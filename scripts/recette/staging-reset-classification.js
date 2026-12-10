@@ -100,6 +100,9 @@ const ENTRIES = [
   V('hub_supplier_receipt_checks', 'constats qualité des PO de recette, enfants FK des achats purgeables'),
   V('hub_supplier_receipt_check_lines', 'lignes des constats qualité, enfants FK des constats purgeables'),
   V('hub_supplier_return_attestations', 'preuves de retours fournisseur de recette, enfants FK des lignes de constat purgeables'),
+  V('order_reference_units', 'ordinaux V2 des commandes de recette, enfants FK des commandes et lignes purgees'),
+  V('order_reference_unit_labels', 'liaisons V2 des etiquettes physiques de recette, enfants FK des unites et etiquettes purgees'),
+  V('order_reference_unit_receipts', 'preuves V2 de reception de recette, enfants FK des unites et receptions purgees'),
   V('hub_box_custody_scans', 'preuves de garde de recette, enfants FK des expeditions et unites Hub purgees'),
   ...`basket_items cash_confirmation_controls cash_custody_provenance_edges catalog_enrichment_runs catalog_field_overrides catalog_media
 catalog_media_recovery_audit catalog_media_visual_fr_reviews catalog_publication_decision_audit catalog_stock_sync_state competitor_prices
@@ -138,6 +141,7 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   F('economic_structure_cost_events', 'structure de couts par periode (saisie admin)', true),
   F('economic_group_period_closures', 'historique append-only des clotures groupe'),
   F('hub_internal_invoices', 'factures internes Hub figees et preuve du reglement'),
+  F('order_reference_v2_cursors', 'compteurs de racines commerciales V2 non recyclables : conserver dans tous les modes de reset, y compris si un relais fixture est encore reference (blocage FK explicite)'),
   F('finance_operation_closures', 'registre terminal append-only de reprise Finance; conserver les clés closes et enregistrées pour interdire les écritures tardives, notamment sur les factures Hub préservées'),
   F('economic_cost_centers', 'referentiel des centres de couts'),
   F('economic_cost_families', 'familles de postes du referentiel'),

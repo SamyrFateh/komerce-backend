@@ -121,6 +121,12 @@
       link.href=nav.withEntityReturnTo('/admin/orders/'+encodeURIComponent(orderRef),nav.currentReturnTarget('/admin/clients?market='+encodeURIComponent(marketCode)),'Retour aux litiges');
       copy.appendChild(link);
     }
+    if (dispute.order_reference_version === 2 && dispute.type === 'product_return') {
+      const refs = dispute.return_line_article_references || [];
+      copy.appendChild(el('small', '', refs.length
+        ? 'Unités de la ligne concernée (pas une preuve de retour) : ' + refs.map(unit => unit.article_reference).join(' · ')
+        : 'Références de la ligne indisponibles — à contrôler'));
+    }
     copy.appendChild(el('small', '', dispute.description || ''));
     head.appendChild(copy);
     head.appendChild(pill(STATUS_LABEL[dispute.status] || dispute.status, dispute.status === 'resolved' || dispute.status === 'closed'));

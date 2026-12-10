@@ -8,7 +8,7 @@
  * @outputs       response_or_domain_result, side_effects
  * @depends       db.js, middleware/auth.js, services/order-read-authorization.js, services/parcel-order-membership.js, services/*
  * @used-by       bootstrap/api-routes.js
- * @db-read       assignment_capability_ceiling, assignment_memberships, capability_registry, market_operating_assignments, markets, membership_capabilities, order_items, order_status_history, orders, parcel_items, parcels, products, relais, users
+ * @db-read       order_reference_units, assignment_capability_ceiling, assignment_memberships, capability_registry, market_operating_assignments, markets, membership_capabilities, order_items, order_status_history, orders, parcel_items, parcels, products, relais, users
  * @db-write      none
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change
@@ -32,12 +32,32 @@ const { authenticate } = require('../../middleware/auth');
 const { softAuthenticate } = require('../../middleware/soft-auth'); // F3 LOT-387
 const { memberParcelPredicate } = require('../../services/parcel-order-membership');
 const { canReadOrder } = require('../../services/order-read-authorization');
+const referenceV2 = require('../../services/order-reference-v2');
 
 // ─── GET /api/orders/:ref — détail + suivi (public par référence) ─────────────
 
 router.get('/:ref', softAuthenticate, async (req, res, next) => {
   try {
-    const isUuid = /^[0-9a-f-]{36}$/.test(req.params.ref);
+    let lookup = req.params.ref;
+    // Explicit, contextual short search only: legacy exact references are never
+    // reinterpreted without scope. Existing canReadOrder is still authoritative.
+    const scoped = req.query.market_code !== undefined || req.query.relay_code !== undefined;
+    if (referenceV2.isShortReference(lookup) && scoped) {
+      if (!req.user) return res.status(404).json({ error: 'Commande introuvable' });
+      try {
+        lookup = referenceV2.expandShortReference(lookup, {
+          marketCode: req.query.market_code, relayCode: req.query.relay_code,
+        });
+      } catch {
+        return res.status(400).json({ code: 'ORDER_REFERENCE_V2_SCOPE_REQUIRED', error: 'Marché et relais requis pour le numéro court.' });
+      }
+    }
+    const requestedUnit = referenceV2.parseReference(lookup);
+    if (requestedUnit?.ordinal > 0) {
+      if (!req.user) return res.status(404).json({ error: 'Commande introuvable' });
+      lookup = requestedUnit.orderReference;
+    }
+    const isUuid = /^[0-9a-f-]{36}$/.test(lookup);
 
     // Deux requêtes explicites pour éviter l'interpolation de nom de colonne
     const { rows: [order] } = isUuid
@@ -45,13 +65,13 @@ router.get('/:ref', softAuthenticate, async (req, res, next) => {
           `SELECT o.*, r.name AS relais_name, r.address AS relais_address,
                   r.phone AS relais_phone, r.hours AS relais_hours, r.zone AS relais_zone
            FROM orders o LEFT JOIN relais r ON r.id = o.relais_id WHERE o.id = $1`,
-          [req.params.ref]
+          [lookup]
         )
       : await db.query(
           `SELECT o.*, r.name AS relais_name, r.address AS relais_address,
                   r.phone AS relais_phone, r.hours AS relais_hours, r.zone AS relais_zone
            FROM orders o LEFT JOIN relais r ON r.id = o.relais_id WHERE o.reference = $1`,
-          [req.params.ref]
+          [lookup]
         );
 
     if (!order) return res.status(404).json({ error: 'Commande introuvable' });
@@ -60,6 +80,16 @@ router.get('/:ref', softAuthenticate, async (req, res, next) => {
     // belong to this customer, relay, or delegated market before loading details.
     if (req.user && !(await canReadOrder(req.user, order))) {
       return res.status(404).json({ error: 'Commande introuvable' });
+    }
+
+    // V2 unit references are resolved only against a persisted ordinal after authorization.
+    let matchedArticle = null;
+    if (requestedUnit?.ordinal > 0) {
+      const { rows: [unit] } = await db.query(
+        'SELECT order_item_id,ordinal FROM order_reference_units WHERE order_id=$1 AND ordinal=$2',
+        [order.id, requestedUnit.ordinal]);
+      if (!unit || order.reference !== requestedUnit.orderReference) return res.status(404).json({ error: 'Article introuvable' });
+      matchedArticle = { order_item_id: unit.order_item_id, ...referenceV2.projectUnit(order.reference, unit.ordinal) };
     }
 
     // Articles de la commande
@@ -105,7 +135,21 @@ router.get('/:ref', softAuthenticate, async (req, res, next) => {
       });
     }
 
+    let projectedItems = items;
+    if (referenceV2.isOrderReference(order.reference)) {
+      const { rows: units } = await db.query(
+        'SELECT order_item_id,ordinal FROM order_reference_units WHERE order_id=$1 ORDER BY ordinal', [order.id]);
+      const byItem = new Map();
+      for (const unit of units) {
+        if (!byItem.has(unit.order_item_id)) byItem.set(unit.order_item_id, []);
+        byItem.get(unit.order_item_id).push(referenceV2.projectUnit(order.reference, unit.ordinal));
+      }
+      projectedItems = items.map(item => ({ ...item, article_references: byItem.get(item.id) || [] }));
+    }
+
     res.json({
+      ...referenceV2.orderProjection(order.reference),
+      ...(matchedArticle ? { matched_article: matchedArticle } : {}),
       id:                  order.id,
       reference:           order.reference,
       status:              order.status,
@@ -136,7 +180,7 @@ router.get('/:ref', softAuthenticate, async (req, res, next) => {
         supplier_name:        order.supplier_name        || null,
         supplier_invoice_url: order.supplier_invoice_url || null,
       } : {}),
-      items,
+      items: projectedItems,
       relais: order.relais_name ? {
         name:    order.relais_name,
         address: order.relais_address,

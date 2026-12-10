@@ -18,7 +18,7 @@ const U = { client: 'c1', relay: 'r1', relay2: 'r2', agent: 'a1' };
 const agent = { id: U.agent, role: 'agent_relais', relais_id: U.relay };
 
 // In-memory double of the statements the session authority issues.
-function fakeDb({ units, labels, skuCodes = {}, orders }) {
+function fakeDb({ units, labels, skuCodes = {}, orders, receivedUnits = [] }) {
   const sessions = []; const items = [];
   const client = {
     query: jest.fn(async (sql, a = []) => {
@@ -62,14 +62,24 @@ function fakeDb({ units, labels, skuCodes = {}, orders }) {
         return { rows: [] };
       }
       if (sql.includes('DELETE FROM pickup_client_session_items')) { items.splice(0, items.length, ...items.filter(i => i.session_id !== a[0])); return { rows: [] }; }
+      if (sql.includes('FROM order_reference_unit_receipts r JOIN orders o')) {
+        return { rows: receivedUnits.filter(u=>a[2].includes(u.order_item_id) && !items.some(i=>i.order_id===u.order_id&&i.reference_ordinal===u.ordinal&&i.session_id!==a[3]))
+          .map(u=>({...u,selected:items.some(i=>i.order_id===u.order_id&&i.reference_ordinal===u.ordinal&&i.session_id===a[3])})) };
+      }
+      if (sql.includes('FROM order_reference_unit_receipts r')&&sql.includes('JOIN order_reference_unit_labels')) {
+        return {rows:receivedUnits.filter(u=>u.order_id===a[0]&&u.order_item_id===a[1]&&u.label_id===a[2])};
+      }
+      if(sql.includes('FROM order_reference_unit_receipts')&&sql.includes('local_scan_id IS NOT NULL')) {
+        return {rows:receivedUnits.filter(u=>a[0].includes(u.order_item_id)&&u.ordinal===a[1]&&u.local_unit)};
+      }
       if (sql.includes('FROM hub_scan_labels l')) {
         const l = labels.find(x => (x.qr === a[0] || x.alias === a[0]) && x.relais_id === a[1]);
         return { rows: l ? [{ id: l.id, order_item_id: l.order_item_id }] : [] };
       }
       if (sql.includes('FROM product_sku_physical_codes')) return { rows: (skuCodes[a[0]] || []).map(product_sku_id => ({ product_sku_id })) };
       if (sql.includes('INSERT INTO pickup_client_session_items')) {
-        if (a[3] && items.some(i => i.label_id === a[3])) return { rows: [] };
-        const it = { id: 'i' + (items.length + 1), session_id: a[0], order_id: a[1], order_item_id: a[2], label_id: a[3] };
+        if ((a[3] && items.some(i => i.label_id === a[3])) || (a[5] && items.some(i=>i.order_id===a[1]&&i.reference_ordinal===a[5]))) return { rows: [] };
+        const it = { id: 'i' + (items.length + 1), session_id: a[0], order_id: a[1], order_item_id: a[2], label_id: a[3], ...(a[5]?{reference_ordinal:a[5]}:{}) };
         items.push(it); return { rows: [{ id: it.id }] };
       }
       if (sql.includes('GROUP BY order_id, order_item_id')) {
@@ -241,5 +251,32 @@ describe('lecture de reprise de session, sans effet métier', () => {
     expect(db.client.query).toHaveBeenCalledTimes(1);
     db.sessions[0].status = 'CONSUMED';
     await expect(read(db, sessionId)).resolves.toMatchObject({ status:'CONSUMED', orders:[] });
+  });
+});
+
+describe('V2 exact receipt and pickup',()=>{
+  const parent='KM-MO01-B7Q4X00';
+  const received={order_id:'o1',order_item_id:'it1',ordinal:2,local_unit:false,label_id:'b',reference:parent};
+  const local={order_id:'o1',order_item_id:'it2',ordinal:3,local_unit:true,reference:parent};
+  const make=()=>fakeDb({units:[unit('o1','it1',1,{reference:parent}),unit('o1','it2',1,{reference:parent,fulfillment_source:'LOCAL_STOCK'})],
+    labels:[label('a','it1','AAAAAAA2'),label('b','it1','BBBBBBB2')],orders:[ord('o1',{reference:parent})],
+    skuCodes:{'6000000000001':['sku-it2']},receivedUnits:[received,local]});
+  test('missing label of a received line cannot be handed over; only ordinal 02 was received',async()=>{
+    const db=make(),s=await open(db);
+    expect(s.orders[0].article_references.map(u=>u.article_short_reference)).toEqual(['B7Q4X02','B7Q4X03']);
+    expect((await scan(db,s.sessionId,'AAAAAAA2')).refused).toBe(true);
+    expect((await scan(db,s.sessionId,'BBBBBBB2')).refused).toBe(false);
+    expect(db.items[0].reference_ordinal).toBe(2);
+    expect((await scan(db,s.sessionId,'BBBBBBB2')).refused).toBe(true);
+    await core.confirmClientPickupSession({client:db.client,sessionId:s.sessionId,agent});
+    expect(recordCanonicalCollection).toHaveBeenCalledWith(expect.objectContaining({pickupSessionId:s.sessionId,units:[{order_item_id:'it1',quantity:1}]}));
+  });
+  test('local SKU alone cannot choose V2 ordinal; explicit authorized unit attestation can',async()=>{
+    const db=make(),s=await open(db);
+    expect((await scan(db,s.sessionId,'6000000000001')).refused).toBe(true);
+    expect((await scan(db,s.sessionId,'ARTICLE:KM-MO01-B7Q4X99')).refused).toBe(true);
+    expect((await scan(db,s.sessionId,'ARTICLE:KM-MO01-B7Q4X03')).refused).toBe(false);
+    expect(db.items[0]).toMatchObject({label_id:null,reference_ordinal:3});
+    expect((await scan(db,s.sessionId,'ARTICLE:B7Q4X03')).refused).toBe(true);
   });
 });

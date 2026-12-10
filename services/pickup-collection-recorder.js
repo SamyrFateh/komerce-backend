@@ -6,9 +6,10 @@
  * @criticality   critical
  * @inputs        client, order, agentId, role, pickupMethod, notes, authorizationVersion?, documentChecked?
  * @outputs       { scanId, collectedAt, parcelId, parcelReference, orderStatus, partial }
- * @depends       services/order-delivery-wave-service.js, services/order-status-machine.js, services/order-mutation-service.js, services/pickup-secret-rotation-service.js, utils/parcelSync.js
+ * @depends       services/order-reference-v2.js, services/order-delivery-wave-service.js, services/order-status-machine.js, services/order-mutation-service.js, services/pickup-secret-rotation-service.js, utils/parcelSync.js
  * @used-by       services/pickup-collection-service.js, services/pickup-exceptional-collection-service.js
  * @db-write      scans, pickup_reveal_codes, pickup_print_tokens
+ * @db-write-via:order-reference-v2 pickup_client_session_items
  * @db-write-via:order-status-machine product_variants, order_status_history, orders, products
  * @db-write-via:order-mutation-service orders
  * @db-write-via:parcelSync parcels, parcel_items
@@ -29,6 +30,7 @@ const { rotatePickupSecretAfterPartialCollection } = require('./pickup-secret-ro
 const { safeSyncScanToParcels } = require('../utils/parcelSync');
 const { collectPickupUnits } = require('./scan-engine');
 const { closeWaveWhenFullyHandedOff } = require('./order-delivery-wave-service');
+const referenceV2 = require('./order-reference-v2');
 
 async function purgePickupCaches(client, orderId) {
   await client.query('DELETE FROM pickup_reveal_codes WHERE order_id = $1', [orderId]);
@@ -45,6 +47,7 @@ async function recordCanonicalCollection({
   authorizationVersion = null,
   documentChecked = false,
   parcelId = null, // colis précis ; null = comportement historique
+  pickupSessionId = null, // V2: exact persisted received unit reservations
   units = null, // V35 : liste exacte d'unités [{order_item_id, quantity}] remises atomiquement (retrait partiel)
 }) {
   if (!client) throw new Error('_recordCanonicalCollection: client transactionnel requis');
@@ -52,6 +55,10 @@ async function recordCanonicalCollection({
     throw new Error('_recordCanonicalCollection: commande non disponible au retrait');
   }
 
+  const isV2 = referenceV2.isOrderReference(order.reference);
+  if (isV2 && (!pickupSessionId || !units)) {
+    throw Object.assign(new Error('Remise V2 : session client et unités identifiées requises.'),{code:'PICKUP_V2_EXACT_UNIT_REQUIRED'});
+  }
   const isExceptional = pickupMethod === 'AUTHORIZED_NAME_ID_CHECK';
   if (pickupMethod !== 'PICKUP_CODE' && !isExceptional) {
     throw new Error('_recordCanonicalCollection: méthode de retrait inconnue');
@@ -84,6 +91,7 @@ async function recordCanonicalCollection({
   );
 
   if (units) {
+    const articleReferences = isV2 ? await referenceV2.bindPickupCollectionProof(client,{order,sessionId:pickupSessionId,scanId:scan.id,units}) : null;
     // V35 : remise atomique d'une liste d'unités. Le scan article n'est qu'une attestation de présence ;
     // la quantité remise vient d'ici, par le seul owner de qty_collected (scan-engine).
     const physical = await collectPickupUnits(client, units);
@@ -115,6 +123,7 @@ async function recordCanonicalCollection({
       scanId: scan.id, collectedAt: new Date(), parcelId: firstParcel ? firstParcel.parcelId : null,
       parcelReference: firstParcel ? firstParcel.parcelReference : null,
       orderStatus: finalStatus, partial: unitsPartial,
+      ...(isV2 ? {article_references:articleReferences} : {}),
     };
   }
 
@@ -232,6 +241,8 @@ function mapCanonicalCollectionError(err) {
     PARCEL_SYNC_INCOMPLETE: 409,
     NO_PARCEL_AVAILABLE: 409,
     PICKUP_UNITS_NOT_AVAILABLE: 409,
+    PICKUP_V2_EXACT_UNIT_REQUIRED: 409,
+    PICKUP_V2_COLLECTION_PROOF_REQUIRED: 409,
   };
   const status = err && statusByCode[err.code];
   if (!status) return null;

@@ -6,10 +6,11 @@
  * @criticality   critical
  * @inputs        authorized_market_scope, verified_allocation_or_box, actor_id
  * @outputs       immutable_opaque_qr_label, print_document, read_only_scan_resolution
- * @depends       crypto, qrcode, db
+ * @depends       crypto, qrcode, db, services/order-reference-v2.js
  * @used-by       routes/admin-operations-workspace.js, services/hub-physical-identity.js
  * @db-read       hub_scan_labels, hub_scan_label_box_scans, hub_purchase_allocations, hub_physical_unit_placements, hub_physical_units, orders, relais, markets
  * @db-write      hub_scan_labels
+ * @db-write-via:order-reference-v2 order_reference_unit_labels
  * @db-txn        issue transaction caller-owned; scan resolution read-only
  * @doctrine      QR_is_identity_not_authorization; no_personal_data_or_commercial_reference_on_paper
  * @impact-areas  hub, relay, logistics, scanning, G6
@@ -19,6 +20,7 @@
 
 const { randomBytes } = require('crypto');
 const QRCode = require('qrcode');
+const referenceV2 = require('./order-reference-v2');
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const OPAQUE = /^KQ1_[A-F0-9]{32}$/;
 const ALIAS = /^[A-HJ-NP-Z2-9]{8}$/;
@@ -49,7 +51,7 @@ function normalizeScan(input) {
 }
 async function loadArticle(q, allocationId, marketId) {
   const { rows:[row] } = await q.query(
-    `SELECT a.id,a.market_id,a.order_id,a.product_sku_id,o.relais_id
+    `SELECT a.id,a.market_id,a.order_id,a.order_item_id,a.product_sku_id,o.relais_id,o.reference AS order_reference
        FROM hub_purchase_allocations a JOIN orders o ON o.id=a.order_id
       WHERE a.id=$1 AND a.market_id=$2 AND o.market_id=$2
       FOR UPDATE OF a`, [validId(allocationId), validScope(marketId)]
@@ -90,16 +92,23 @@ async function insertOpaque(q, {type,allocationId=null,number=null,boxId=null,ma
 }
 async function issueArticleLabels(q,{allocationId,marketId,actorId}) {
   const item=await loadArticle(q,allocationId,marketId);
+  const unitReferences = new Map();
   for(let number=1;number<=item.count;number++) {
-    await insertOpaque(q,{type:'ARTICLE',allocationId:item.id,number,
+    const label = await insertOpaque(q,{type:'ARTICLE',allocationId:item.id,number,
       marketId:item.market_id,relaisId:item.relais_id,actorId:validId(actorId)});
+    if (referenceV2.isOrderReference(item.order_reference)) {
+      unitReferences.set(label.id, await referenceV2.bindHubLabel(q, {
+        orderId:item.order_id, orderItemId:item.order_item_id, labelId:label.id,
+        parentReference:item.order_reference,
+      }));
+    }
   }
   const {rows} = await q.query(
     "SELECT * FROM hub_scan_labels WHERE target_type='ARTICLE' AND allocation_id=$1 ORDER BY unit_number",
     [item.id]
   );
   if(rows.length!==item.count) throw new LabelError(409,'HUB_LABEL_RECEIVED_QUANTITY_MISMATCH');
-  return rows;
+  return rows.map(row=>unitReferences.has(row.id)?{...row,...unitReferences.get(row.id)}:row);
 }
 async function issueBoxLabel(q,{boxId,marketId,relaisId=null,actorId}) {
   const {rows:[box]}=await q.query(
@@ -177,19 +186,24 @@ async function resolveLabel(q,{code,marketId,relaisId=null}) {
   const {rows:[row]}=await q.query(
     `SELECT l.id,l.target_type,l.allocation_id,l.unit_number,l.physical_unit_id,
             l.market_id,l.relais_id,l.short_alias,l.qr_value,
-            a.product_sku_id,a.purchase_order_id,a.order_id,a.order_item_id,u.reference AS box_reference
+            a.product_sku_id,a.purchase_order_id,a.order_id,a.order_item_id,o.reference AS order_reference,u.reference AS box_reference
        FROM hub_scan_labels l
        LEFT JOIN hub_purchase_allocations a ON a.id=l.allocation_id
+       LEFT JOIN orders o ON o.id=a.order_id
        LEFT JOIN hub_physical_units u ON u.id=l.physical_unit_id
       WHERE (l.qr_value=$1 OR l.short_alias=$1) AND l.market_id=$2
         AND ($3::uuid IS NULL OR l.relais_id=$3)`, [scan,validScope(marketId),relaisId?validId(relaisId):null]
   );
   if(!row) throw new LabelError(404,'HUB_LABEL_NOT_FOUND');
+  const unitReference = row.target_type==='ARTICLE'
+    ? await referenceV2.readHubLabelReference(q,{orderId:row.order_id,labelId:row.id,parentReference:row.order_reference})
+    : null;
   return {label_id:row.id,target_type:row.target_type,allocation_id:row.allocation_id,
     unit_number:row.unit_number,physical_unit_id:row.physical_unit_id,
     market_id:row.market_id,relais_id:row.relais_id,short_alias:row.short_alias,
     product_sku_id:row.product_sku_id,purchase_order_id:row.purchase_order_id,
-    order_id:row.order_id,order_item_id:row.order_item_id||null,box_reference:row.box_reference};
+    order_id:row.order_id,order_item_id:row.order_item_id||null,box_reference:row.box_reference,
+    ...(unitReference||{})};
 }
 async function listLabels(q,{targetType,targetId,marketId}) {
   const {rows}=await q.query(
@@ -299,7 +313,7 @@ async function boxRequiresOpaqueQr(db, unitId) {
         WHERE p.physical_unit_id=$1 AND p.removed_at IS NULL
           AND o.reference ~ $2
       )
-    ) AS qr_required`,[unitId,'^[A-Z]{2}-[A-Z]{2}[0-9]{2}-[A-Z][A-Z0-9]{2}[0-9]{2}$']);
+    ) AS qr_required`,[unitId,'^[A-Z]{2}-[A-Z]{2}[0-9]{2}-[A-Z]([A-Z0-9]{2}[0-9]{2}|[A-HJ-NP-Z2-9]{4}00)$']);
   return qrPolicy?.qr_required === true;
 }
 module.exports={LabelError,normalizeScan,issueArticleLabels,issueBoxLabel,resolveLabel,inspectLabelAcrossActiveMarkets,listLabels,listArticlePlacementLabels,listMarketLabelGroups,printHtml,boxRequiresOpaqueQr};

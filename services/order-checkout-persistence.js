@@ -9,10 +9,11 @@
  * @depends       services/order-status-machine.js, services/wallet-service.js,
  *                services/pickup-secret-service.js, services/local-stock-service.js,
  *                services/order-payment-confirmation.js, services/customs-classification.js,
- *                services/order-cost-snapshot.js
+ *                services/order-cost-snapshot.js, services/order-reference-v2.js
  * @used-by       services/order-checkout-service.js
  * @db-read       orders, order_items, order_item_cost_imputations
  * @db-write      order_items, order_status_history, orders
+ * @db-write-via:order-reference-v2 order_reference_units
  * @db-txn        participant (reçoit le client transactionnel de l'appelant, ne BEGIN/COMMIT/ROLLBACK jamais lui-même)
  * @doctrine      docs/doctrine/DOCTRINE_FULFILLMENT_MIXTE.md, resolve_before_behavior_change
  * @impact-areas  orders, checkout, local-stock
@@ -43,6 +44,7 @@ const { randomUUID: uuidv4 } = require('crypto');
 const { appendOrderHistoryNote } = require('./order-status-machine');
 const { ensureSecretGenerated } = require('./pickup-secret-service');
 const walletService = require('./wallet-service');
+const referenceV2 = require('./order-reference-v2');
 const {
   FULFILLMENT_SOURCE,
   allocateForOrderItem,
@@ -53,7 +55,7 @@ const FULFILLMENT_VALUES = new Set(Object.values(FULFILLMENT_SOURCE));
 
 async function insertOrderRow(client, params) {
   const {
-    reference, userId, recipientId, relaisId, deliveryWaveId = null, trackingPhone,
+    reference, userId, recipientId, relaisId, deliveryWaveId = null, referenceV2UnitCount = null, trackingPhone,
     totalKmf, totalEur, paymentMode, stripePaymentIntent, cashRefCode,
     confectionType, confectionInstructions, confectionDelayDays, confectionArtisanId,
     moduleType, moduleFabricId, moduleFabricType, moduleSize, moduleRetouche,
@@ -64,6 +66,9 @@ async function insertOrderRow(client, params) {
     displayAmount, displayCurrency, displayMeta, marketId, transportPricingSnapshot, fxSnapshot,
   } = params;
 
+  const v2 = referenceV2.isOrderReference(reference);
+  if (v2 ? !Number.isSafeInteger(referenceV2UnitCount) || referenceV2UnitCount < 1 || referenceV2UnitCount > 99
+    : referenceV2UnitCount !== null) throw new Error('ORDER_REFERENCE_V2_PERSISTENCE_CONTRACT_MISMATCH');
   const { rows: [order] } = await client.query(
 
   `INSERT INTO orders (
@@ -84,7 +89,7 @@ async function insertOrderRow(client, params) {
      transport_price_kmf,
      pickup_code_recipient, pickup_code_recipient_user_id,
      display_total_amount, display_currency, display_parity_snapshot,
-     market_id, transport_pricing_snapshot, fx_snapshot
+     market_id, transport_pricing_snapshot, fx_snapshot${v2 ? ', reference_v2_unit_count' : ''}
    ) VALUES (
      $1,$2,$3,$4,$5,$42,
      $6,
@@ -103,7 +108,7 @@ async function insertOrderRow(client, params) {
      $33,
      $34,$35,
      $36,$37,$38,
-     $39,$40,$41
+     $39,$40,$41${v2 ? ',$43' : ''}
    ) RETURNING *`,
   [
     uuidv4(), reference, userId, recipientId, relaisId || null,
@@ -143,6 +148,7 @@ async function insertOrderRow(client, params) {
     transportPricingSnapshot ? JSON.stringify(transportPricingSnapshot) : null,
     fxSnapshot ? JSON.stringify(fxSnapshot) : null,
     deliveryWaveId,
+    ...(v2 ? [referenceV2UnitCount] : []),
   ]
 );
 
@@ -170,8 +176,13 @@ async function applyWalletDebit(client, { userId, amountKmf, walletDebit, wallet
   );
 }
 
-async function insertOrderItemsWithStock(client, { items, productMap, order, relais }) {
+async function insertOrderItemsWithStock(client, { items, productMap, order, relais, referenceV2Enabled = false }) {
   const { resolveFrozenClassification } = require('./customs-classification');
+  const v2 = referenceV2.isOrderReference(order.reference);
+  if (v2 !== referenceV2Enabled) throw new Error('ORDER_REFERENCE_V2_PERSISTENCE_CONTRACT_MISMATCH');
+  const expectedUnits = v2 ? referenceV2.checkoutUnitCount(items) : 0;
+  if (v2 && Number(order.reference_v2_unit_count) !== expectedUnits) throw new Error('ORDER_REFERENCE_V2_UNIT_RESERVATION_INCOMPLETE');
+  let nextOrdinal = 1;
 
   for (const item of items) {
     const product = productMap[item.product_id];
@@ -196,7 +207,7 @@ async function insertOrderItemsWithStock(client, { items, productMap, order, rel
     // Gel de la classification douanière — I-DOUANE-1
     const clf = await resolveFrozenClassification(client, product.category);
 
-    await client.query(
+    const inserted = await client.query(
       `INSERT INTO order_items (
          order_id, product_id, quantity, price_kmf,
          module_type, module_fabric_id, module_fabric_type,
@@ -207,7 +218,7 @@ async function insertOrderItemsWithStock(client, { items, productMap, order, rel
          requested_transport_rail,
          shared_cart_item_id,
          fulfillment_source, procure_on_order
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING id`,
       [
         order.id,
         item.product_id,
@@ -237,6 +248,13 @@ async function insertOrderItemsWithStock(client, { items, productMap, order, rel
       ]
     );
 
+    if (v2) {
+      const orderItemId = inserted?.rows?.[0]?.id;
+      await referenceV2.reserveOrderUnits(client, { orderId: order.id, orderItemId,
+        firstOrdinal: nextOrdinal, quantity: qty });
+      nextOrdinal += qty;
+    }
+
     // Le snapshot et l'allocation doivent raconter la même vérité. Une ligne
     // IMPORT n'essaie jamais opportunistement de s'allouer un stock local qui
     // aurait changé après le verdict. Une ligne LOCAL_STOCK est revalidée et
@@ -246,6 +264,9 @@ async function insertOrderItemsWithStock(client, { items, productMap, order, rel
         productId: item.product_id, marketId: relais?.market_id || null, orderId: order.id, quantity: qty,
       });
     }
+  }
+  if (v2 && nextOrdinal !== expectedUnits + 1) {
+    throw new Error('ORDER_REFERENCE_V2_UNIT_RESERVATION_INCOMPLETE');
   }
 }
 

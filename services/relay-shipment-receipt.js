@@ -6,10 +6,11 @@
  * @criticality   high
  * @inputs        authenticated_relay_actor, server_resolved_market, shipment_reference, per_item_received_quantities
  * @outputs       shipment_content_tree, immutable_relay_receipts, traceable_incidents
- * @depends       db, services/incident-write-service.js
+ * @depends       db, services/incident-write-service.js, services/order-reference-v2.js
  * @used-by       routes/admin-operations-workspace.js
- * @db-read       international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels, order_delivery_waves, hub_scan_labels, hub_scan_label_box_scans
+ * @db-read       order_reference_unit_labels, international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels, order_delivery_waves, hub_scan_labels, hub_scan_label_box_scans
  * @db-write      international_shipment_relay_receipts, international_shipments, international_shipment_events, incidents
+ * @db-write-via:order-reference-v2 order_reference_unit_receipts
  * @db-txn        withTransaction
  * @doctrine      relay_reception_attested_by_relay, no_status_deduced_from_hub_or_admin, market_scope_server_owned
  * @impact-areas  logistics, relay
@@ -22,6 +23,7 @@
  */
 'use strict';
 const db = require('../db');
+const referenceV2 = require('./order-reference-v2');
 const { createScanIncident } = require('./incident-write-service');
 const { projectRelayReceiptToClientParcels, makeAttestedQuantitiesAvailable } = require('./relay-parcel-item-reconciliation');
 
@@ -132,12 +134,39 @@ async function readBoxExpectation({ marketId, relaisId, label }, q = db) {
   const { rows: waves } = orderIds.length ? await q.query(
     `SELECT o.id AS order_id, w.client_code FROM orders o
        LEFT JOIN order_delivery_waves w ON w.id = o.delivery_wave_id WHERE o.id = ANY($1::uuid[])`, [orderIds]) : { rows: [] };
-  const codeBy = new Map(waves.map((w) => [w.order_id, w.client_code || null]));
+  const codeBy = new Map(waves.map((w) => [w.order_id, referenceV2.waveDisplayCode(w.client_code)]));
+  const unitByItem = new Map();
+  const v2Expected = expected.filter(e => referenceV2.isOrderReference(e.order_ref));
+  if (v2Expected.length) {
+    // Only physical labels actually associated with this box, never all
+    // commercial units of the line (which may be split across other boxes).
+    const { rows: labels } = await q.query(
+      `SELECT b.order_id,b.order_item_id,b.ordinal,o.reference AS order_ref
+         FROM hub_scan_label_box_scans s
+         JOIN hub_scan_labels l ON l.id=s.label_id AND l.allocation_id=s.allocation_id
+         JOIN order_reference_unit_labels b ON b.label_id=l.id
+         JOIN orders o ON o.id=b.order_id
+        WHERE s.box_unit_id=$1 AND s.removed_at IS NULL
+          AND l.market_id=$2 AND l.relais_id=$3 AND o.market_id=$2 AND o.relais_id=$3
+          AND b.order_item_id=ANY($4::uuid[])
+        ORDER BY b.ordinal`,
+      [label.physical_unit_id,marketId,relaisId,v2Expected.map(e=>e.order_item_id)]);
+    for (const unit of labels) {
+      if (!unitByItem.has(unit.order_item_id)) unitByItem.set(unit.order_item_id, []);
+      unitByItem.get(unit.order_item_id).push(referenceV2.projectUnit(unit.order_ref,unit.ordinal));
+    }
+  }
   return {
     shipment_reference: h.shipment_reference, stage: h.stage, box_reference: expected[0] ? expected[0].unit_ref : null,
     items: expected.map((e) => ({
       order_item_id: e.order_item_id, product: e.product_name, expected_in_box: Number(e.in_box),
-      repere: codeBy.get(e.order_id) || null, // repère du moteur ; null si le moteur est désactivé
+      repere: codeBy.get(e.order_id) || null, // repère du moteur ; jamais le jeton interne
+      ...(referenceV2.isOrderReference(e.order_ref) ? {
+        order_reference: e.order_ref,
+        order_short_reference: referenceV2.parseReference(e.order_ref).shortReference,
+        article_references: unitByItem.get(e.order_item_id) || [],
+        article_references_complete: (unitByItem.get(e.order_item_id) || []).length === Number(e.in_box),
+      } : {}),
       attested: receiptBy.has(e.order_item_id),
       received: receiptBy.has(e.order_item_id) ? receiptBy.get(e.order_item_id) : null,
     })),
@@ -196,6 +225,7 @@ async function deriveLinesFromScannedLabels(client, shipmentId, relaisId, codes)
   const byCode = new Map();
   rows.forEach((r) => { byCode.set(r.qr_value, r); byCode.set(r.short_alias, r); });
   const seenLabels = new Set();
+  const labelsByItem = new Map();
   const perItem = new Map(); // clé `${box}|${article}` : une attestation par (article, KOMBOX)
   for (const code of normalized) {
     const label = byCode.get(code);
@@ -206,8 +236,10 @@ async function deriveLinesFromScannedLabels(client, shipmentId, relaisId, codes)
     seenLabels.add(label.label_id);
     const key = `${label.box_unit_id}|${label.order_item_id}`;
     perItem.set(key, (perItem.get(key) || 0) + 1);
+    if (!labelsByItem.has(key)) labelsByItem.set(key, []);
+    labelsByItem.get(key).push(label.label_id);
   }
-  return { perItem, boxIds: new Set(normalized.map((c) => byCode.get(c).box_unit_id)) };
+  return { perItem, labelsByItem, boxIds: new Set(normalized.map((c) => byCode.get(c).box_unit_id)) };
 }
 
 /** Attestation de réception par le relais (agent_relais rattaché à un relais) pour une expédition arrivée en local. */
@@ -247,9 +279,11 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
     if (scanned) {
       let boxIds;
       let counted = new Map();
+      let labelIds = new Map();
       if (scanned.length) {
         const derived = await deriveLinesFromScannedLabels(client, s.id, actor.relais_id, scanned);
         counted = derived.perItem;
+        labelIds = derived.labelsByItem;
         boxIds = derived.boxIds;
       } else if (boxReference) {
         boxIds = new Set(mine.filter((e) => e.unit_ref === boxReference).map((e) => e.unit_id));
@@ -260,7 +294,7 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
       const scope = mine.filter((e) => boxIds.has(e.unit_id));
       const scopeKeys = new Set(scope.map((e) => `${e.unit_id}|${e.order_item_id}`));
       for (const key of counted.keys()) if (!scopeKeys.has(key)) fail(409, 'RELAY_RECEIPT_ITEM_NOT_EXPECTED', 'Article non attendu par ce relais dans cette KOMBOX');
-      lines = scope.map((e) => ({ itemId: e.order_item_id, boxId: e.unit_id, expected: Number(e.in_box), info: e, qty: counted.get(`${e.unit_id}|${e.order_item_id}`) || 0 }));
+      lines = scope.map((e) => ({ itemId: e.order_item_id, boxId: e.unit_id, expected: Number(e.in_box), info: e, qty: counted.get(`${e.unit_id}|${e.order_item_id}`) || 0, labelIds: labelIds.get(`${e.unit_id}|${e.order_item_id}`) || [] }));
       if (scanned.length && !closeWithGap && lines.some((l) => l.qty < l.expected)) {
         fail(409, 'RELAY_RECEIPT_BOX_INCOMPLETE', 'Scan incomplet : scanner tous les articles de la KOMBOX ou clôturer explicitement avec écart');
       }
@@ -271,6 +305,12 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
         if (!expectedByItem.has(l.itemId)) fail(409, 'RELAY_RECEIPT_ITEM_NOT_EXPECTED', 'Article non attendu par ce relais dans cette expédition');
         return { itemId: l.itemId, boxId: null, expected: expectedByItem.get(l.itemId), info: mine.find((e) => e.order_item_id === l.itemId), qty: l.qty };
       });
+    }
+    // A partial manual quantity cannot identify which V2 physical labels arrived.
+    for (const l of lines) {
+      if (referenceV2.isOrderReference(l.info.order_ref) && !scanned && l.qty>0 && l.qty<l.expected) {
+        fail(409, 'RELAY_RECEIPT_V2_EXACT_UNITS_REQUIRED', 'Réception partielle V2 : saisir les alias ou scanner les étiquettes des unités réellement reçues.');
+      }
     }
     const results = [];
     for (const l of lines) {
@@ -290,16 +330,26 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
         });
         incidentId = inc.id;
       }
+      let receipt;
       try {
-        await client.query(`
+        const inserted = await client.query(`
           INSERT INTO international_shipment_relay_receipts (shipment_id, order_item_id, box_unit_id, relais_id, expected_qty, received_qty, received_by, proof_ref, incident_id)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [s.id, l.itemId, l.boxId, actor.relais_id, expected, l.qty, actor.id, proof, incidentId]);
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [s.id, l.itemId, l.boxId, actor.relais_id, expected, l.qty, actor.id, proof, incidentId]);
+        receipt = inserted.rows[0];
       } catch (error) {
         if (error && (error.code === '23505' || error.code === '23514')) fail(409, 'RELAY_RECEIPT_ALREADY_ATTESTED', 'Réception déjà attestée pour cet article dans cette KOMBOX');
         throw error;
       }
+      const isV2 = referenceV2.isOrderReference(info.order_ref);
+      let articleReferences;
+      if (isV2 && l.qty>0) {
+        articleReferences = await referenceV2.bindImportReceiptUnits(client, {
+          orderId:info.order_id,orderItemId:l.itemId,parentReference:info.order_ref,
+          receiptId:receipt?.id,quantity:l.qty,labelIds:scanned ? l.labelIds : null,
+        });
+      }
       const projection = await projectRelayReceiptToClientParcels(client, l.itemId);
-      results.push({ order_item_id: l.itemId, box_unit_id: l.boxId, expected, received: l.qty, incident_id: incidentId, ...projection });
+      results.push({ order_item_id: l.itemId, box_unit_id: l.boxId, expected, received: l.qty, incident_id: incidentId, ...projection, ...(isV2 ? {article_references:articleReferences || []} : {}) });
     }
 
     // L'attestation devient effective : colis puis commande disponibles pour les quantités attestées.
