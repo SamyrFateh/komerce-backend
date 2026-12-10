@@ -37,3 +37,7 @@ Le plan ne fait aucune connexion. Le statut attend NODE_ENV=test, KOMERCE_ENV=te
 ## Wrapper Windows (prévol seulement)
 
 Le wrapper versionné `scripts/recette/local/komerce.ps1` propose les commandes `plan M06`, `plan all` et `status -ExpectedSha <sha du serveur> -ExpectedFingerprint <empreinte approuvée>`. `status` utilise le coffre DPAPI existant et Node/PG déjà présents, sans modifier la configuration du serveur ni le pare-feu. Les pins sont explicites, jamais approuvés automatiquement depuis une réponse HTTP. Les protections TCP du runner sont distinctes du garde serveur. `test` et `resume` restent volontairement indisponibles. Le wrapper nécessite une validation Windows ; ne pas le présenter comme installé.
+
+## Journal M06 (socle, pas encore relié aux gestes)
+
+`recipe-journal.js` persiste l'intention avant mutation et le readback après, dans des fichiers numérotés créés exclusivement et synchronisés. Une intention non rapprochée bloque toute nouvelle étape. Le journal lie SHA, empreinte, scénario, marché, run et commande ; il refuse le rejeu, la divergence d'identité, les trous et fichiers partiels. Le digest de chaîne n'authentifie pas les preuves par lui-même ; l'adaptateur indépendant Chromium/PG reste à raccorder et le verdict demeure NOT_PROVEN. Le contrat initial est limité à M06/KM. Ne pas supprimer un journal incomplet pour reprendre ; rapprocher l'état PostgreSQL et les preuves, conserver le journal. Ce module n'autorise aucune mutation métier et n'est pas encore exposé comme commande test/resume.
