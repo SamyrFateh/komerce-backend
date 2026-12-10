@@ -85,3 +85,28 @@ test('onglet fournisseurs Sourcing : l’écran « Qualifier un fournisseur huma
  expect(src).toContain('V44HumanSupplierQualification.mount(root, { actor: user && user.actor })');
  expect(src).toContain('V44QualifiedOfferApproval.authority');
 });
+
+
+test('R-A : achat contextuel admin uniquement, hors des destinations principales', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(src).toContain("caps.role === 'admin' && caps.contextual?.includes('purchase')");
+  expect(src).toContain('rights[profile] = [...destinations, ...contextual]');
+  expect(src).toContain('kmNavAllowed = key => destinations.includes(key)');
+  expect(src).toContain("message.type === 'km-v43-navigate' && canNavigate(message.page)");
+  expect(src).toContain('event.source !== workspaceFrame()?.contentWindow');
+  expect(src).toContain('!record && canNavigate(page) && Object.hasOwn(workspaces, page)');
+});
+test('R-A : Hub consultation réutilise le lecteur V43 sans modifier les postes physiques', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(src).toContain("hub: { directory: 'hub', localScope: true, available: () =>");
+  expect(src).toContain("['agent_relais','finance','sourcing','support'].includes(caps.role)");
+  expect(src).toContain("['admin', 'agent_hub', 'market_operator'].includes(caps.role) ? 'hub' : null");
+});
+test('R-A : supervision douane limitée aux marchés délégués, jamais au transport', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(src).toContain("entry.capabilities?.includes('hub.supervise')");
+  expect(src).toContain("if (delegatedCustoms) tab = 'En douane'");
+  expect(src).toContain("delegatedCustoms && tab === 'En douane' && customsMarkets.includes(market)");
+  expect(src).toContain('(delegatedCustoms && !customsSupervisor)');
+  expect(src).toContain("if (control.textContent.trim() !== 'En douane') control.remove()");
+});
