@@ -45,6 +45,10 @@ Total output lines: 292
 - **Doctrine :** AGENTS §7.0.1 (mise au point locale, coordination toutes les ~5 min, handoff intégré, convergence, publication de PR).
 - **Prochaine action :** Opus code les mocks après accord de Work sur les fichiers réservés ; Work raccorde « Ma caisse » et poursuit M06 KUUIL5C en local.
 
+## V44 Full Sweep design — #5750 (10/12/2026)
+
+**Responsable du lot V44 : GPT.** D1 design #5756 fusionné (`5eaec50b`), Railway staging SUCCESS, contre-recette lecture seule #5760 déclenchée ; résultat à établir. D2.1 : revue des 20 destinations admin aux tailles 390/1440 à partir de l'artefact du run [48527136737](https://github.com/SamyrFateh/komerce-backend/actions/runs/48527136737). Candidat `fix/5750-v44-d2-presentation` : suppression de la seule copie textuelle réellement identique dans neuf lecteurs supplémentaires, grille Opérations mobile adaptative, tests de contrat ; aucune modification des tokens, de la maquette gelée, des droits ou des writers. Coordonné dans [#5427](https://github.com/SamyrFateh/komerce-backend/issues/5427#issuecomment-7585396388), la responsabilité de Work sur son lot V43 reste intacte ; #5605 scanner hors périmètre. **Preuves restantes :** prévol canonique, CI et contre-recette réelle sur SHA exact. D2.2 : densité, formulaires, tableaux et dossiers sur captures actualisées ; boutique séparée.
+
 ## V43 conformité post-convergence — 04/12/2026
 
 Mandat [7422165861](https://github.com/SamyrFateh/komerce-backend/pull/5403#issuecomment-7422165861) : GPT responsable des étages 1 et 2, revue Opus, validation visuelle propriétaire. Sourcing : candidat d'isolation du panneau historique publié en branche dédiée par API GitHub, **prévol et Chromium à établir**. Aucun déploiement, aucune certification. Finance et les autres destinations restent ouvertes. M01/G6 gelés.

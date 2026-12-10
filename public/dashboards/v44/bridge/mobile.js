@@ -48,6 +48,28 @@
   // A heading belongs to one layer. Keep the live reader's heading (and scope)
   // for these workspaces, but never suppress a shell heading containing actions.
   const readerHeading = new Set(['clients','cash','eco']);
+  // D2: only literal duplicate copy is suppressed; context, controls and
+  // unique summaries remain visible. These readers were observed in #5750.
+  const repeatedReaderHeading = new Set(['pilot','action','ops','stock','users','providers','settings','docs','communications']);
+  function sameHeadingText(left,right) {
+    const normalize = value => String(value ?? '').normalize('NFC').replace(/\s+/gu,' ').trim();
+    const text = normalize(left);
+    return Boolean(text && text === normalize(right));
+  }
+  function markDuplicateCopy(shell,reader) {
+    if (!shell) return;
+    const visible = el => el && el.getClientRects().length &&
+      el.ownerDocument.defaultView.getComputedStyle(el).visibility === 'visible';
+    for (const selector of ['h1','.sub']) {
+      const outer = shell.querySelector(selector);
+      const inner = reader?.querySelector(selector);
+      if (!outer) continue;
+      const interactive = outer.matches('a,button,input,select,textarea,[role=button]') ||
+        outer.querySelector('a[href],button,input,select,textarea,[role=button],[tabindex],[contenteditable]');
+      outer.toggleAttribute('data-v44-duplicate-copy',Boolean(!interactive && visible(inner) &&
+        sameHeadingText(outer.textContent,inner.textContent)));
+    }
+  }
   function sourcingFramePath(pathname,search) {
     return pathname === '/dashboards/v43/sourcing/index.html' &&
       ['overview','passages'].includes(new URLSearchParams(search).get('v44_tab'));
@@ -66,6 +88,18 @@
   html.km-mobile-components :is(main, #app) :is(.sl-flow,.overview-kpis,.op-types) {
     grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
   }
+  /* Six desktop workflow phases must wrap as readable cards, not narrow
+     columns of vertically broken words. No state/filter button is removed. */
+  html.km-mobile-components main .ops52-flow {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));
+    gap:var(--km-space-sm,8px);
+  }
+  html.km-mobile-components main .ops52-col { min-width:0; max-width:100%; }
+  html.km-mobile-components main .ops52-col::after { content:none; }
+  html.km-mobile-components main .ops52-identity { flex-wrap:wrap; align-items:flex-start; min-width:0; }
+  html.km-mobile-components main .ops52-identity .ops52-number { flex:none; }
+  html.km-mobile-components main .ops52-identity b { flex:1 1 5rem; min-width:0; overflow-wrap:break-word; }
+  html.km-mobile-components main .ops52-countline { min-width:0; gap:var(--km-space-xs,4px); }
   html.km-mobile-components :is(main, #app) .sl-flow button {
     min-width:0; max-width:100%; flex-wrap:wrap; overflow-wrap:anywhere; text-align:left;
   }
@@ -132,11 +166,13 @@
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, embeddedSourcingCss };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss };
     return;
   }
 
   const css = `
+/* D2: suppress only text already visible verbatim in the active reader. */
+body > main#main > .heading [data-v44-duplicate-copy] { display:none; }
 /* Only suppress a redundant, non-interactive shell heading after the live
  * iframe has rendered its own heading. Keep reader controls and scope labels. */
 body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[href],input,select,textarea,[role=button])) {
@@ -436,6 +472,11 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
     }
     const presentationBindings = new WeakMap();
     function syncPresentation() {
+      const shellHeading = document.querySelector('#main > .heading');
+      const activeReader = document.querySelector('#main > [data-v44-workspace] > iframe');
+      // Reset stale duplicate marks on navigation/reload; only the current
+      // authorized same-origin reader is allowed to suppress identical copy.
+      if (shellHeading && !activeReader) markDuplicateCopy(shellHeading,null);
       for (const frame of document.querySelectorAll('#main > [data-v44-workspace] > iframe, #main [data-v44-sourcing] > iframe')) {
         if (!frameBindings.has(frame)) {
           frameBindings.add(frame);
@@ -443,9 +484,29 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         }
         try {
           const doc = frame.contentDocument;
-          if (!doc?.body || doc.location.origin !== location.origin) continue;
+          if (!doc?.body || doc.location.origin !== location.origin) {
+            if (frame === activeReader) markDuplicateCopy(shellHeading,null);
+            continue;
+          }
           const host = frame.parentElement;
           const key = host.dataset.v44Workspace;
+          if (frame === activeReader && !repeatedReaderHeading.has(key)) markDuplicateCopy(shellHeading,null);
+          if (repeatedReaderHeading.has(key)) {
+            const updateCopy = () => {
+              if (!frame.isConnected || frame.parentElement.dataset.v44Workspace !== current()) return;
+              const heading = document.querySelector('#main > .heading');
+              const authorized = destinations.includes(key) && doc.location.origin === location.origin &&
+                workspacePath(key,doc.location.pathname);
+              const reader = authorized ? doc.querySelector('main > .heading, main > .km-compact-hero') : null;
+              markDuplicateCopy(heading,reader);
+            };
+            if (!presentationBindings.has(doc)) {
+              const observer = new MutationObserver(updateCopy);
+              observer.observe(doc.body,{childList:true,subtree:true,characterData:true});
+              presentationBindings.set(doc,observer);
+            }
+            updateCopy();
+          }
           if (readerHeading.has(key) && workspacePath(key,doc.location.pathname) && destinations.includes(key)) {
             const update = () => {
               const title = doc.querySelector('main h1');

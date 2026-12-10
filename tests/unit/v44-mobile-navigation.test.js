@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, embeddedSourcingCss } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -80,5 +80,24 @@ test('design sweep adapts Sourcing and ECO grids and relay forms without hiding 
   expect(componentCss).toContain('.tablewrap');
   expect(componentCss).toContain('#other-actions, dialog');
   expect(componentCss).toContain('min-height:44px');
+  expect(componentCss).not.toContain('display:none');
+});
+
+
+test('D2 duplicate copy is limited to observed readers and exact nonempty text', () => {
+  expect([...repeatedReaderHeading]).toEqual(['pilot','action','ops','stock','users','providers','settings','docs','communications']);
+  expect(repeatedReaderHeading.has('hub')).toBe(false);
+  expect(repeatedReaderHeading.has('relay')).toBe(false);
+  expect(repeatedReaderHeading.has('shipping')).toBe(false);
+  expect(sameHeadingText(' Alertes  & exceptions ', 'Alertes & exceptions')).toBe(true);
+  expect(sameHeadingText('Opérations', 'Ope\u0301rations')).toBe(true);
+  expect(sameHeadingText('Marché KM', 'Marché CM')).toBe(false);
+  expect(sameHeadingText('Clients', 'Détail client')).toBe(false);
+  expect(sameHeadingText('', '  ')).toBe(false);
+});
+test('D2 operations cards wrap without removing state and drill-down controls', () => {
+  expect(componentCss).toContain('main .ops52-flow');
+  expect(componentCss).toContain('repeat(auto-fit,minmax(min(100%,9rem),1fr))');
+  expect(componentCss).toContain('.ops52-col::after { content:none; }');
   expect(componentCss).not.toContain('display:none');
 });
