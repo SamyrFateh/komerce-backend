@@ -84,7 +84,12 @@ async function loadScope(q, v) {
        FROM products p JOIN product_skus k ON k.product_id = p.id
       WHERE p.product_ref = $1 AND k.sku = $2 AND k.is_active = TRUE`, [v.productRef, v.sku]);
   if (rows.length !== 1) throw fail('HUMAN_QUALIFICATION_UNIT_NOT_FOUND', 404);
-  return { supplier, unit: rows[0] };
+  // Produit déjà constitué par import puis promotion chez CE fournisseur : même référence produit fournisseur, sinon la résolution canonique créerait une seconde entité.
+  const { rows: [prior] } = await q.query(
+    `SELECT supplier_product_id, normalized_source_contract AS contract FROM sourcing_candidates
+      WHERE product_id = $1 AND supplier_name = $2 AND supplier_product_id IS NOT NULL
+      ORDER BY created_at LIMIT 1`, [rows[0].product_id, supplier.name]);
+  return { supplier, unit: { ...rows[0], prior_supplier_product_id: prior?.supplier_product_id || null, prior_contract: prior?.contract || null } };
 }
 
 function buildContract({ supplier, unit, v, identity, unitRef, proof, actorId, at }) {
@@ -94,11 +99,15 @@ function buildContract({ supplier, unit, v, identity, unitRef, proof, actorId, a
   const contract = {
     schema_version: '2',
     supplier_name: supplier.name,
-    supplier_product_id: `human:${unit.product_ref}`,
-    product_name: unit.name && unit.name.length >= 2 ? unit.name : unit.product_ref,
+    supplier_product_id: unit.prior_supplier_product_id || `human:${unit.product_ref}`,
+    product_name: unit.prior_contract?.product_name || (unit.name && unit.name.length >= 2 ? unit.name : unit.product_ref),
+    // Mêmes indices d'identité que l'import initial : la résolution canonique rattache l'observation à l'entité existante.
+    ...Object.fromEntries(['supplier_category', 'description', 'image_url', 'product_url'].filter((k) => unit.prior_contract?.[k]).map((k) => [k, unit.prior_contract[k]])),
     purchase_price: v.price,
     currency: v.currency,
     stock_available: v.stock,
+    // Médias fournisseur de l'offre déjà constituée : conservés tels quels (le contrat source remplace le précédent).
+    ...(Array.isArray(unit.prior_contract?.media) && unit.prior_contract.media.length ? { media: unit.prior_contract.media } : {}),
     option_axes: Object.entries(combo).map(([key, value]) => ({ key, values: [value] })),
     sellable_units: [{
       supplier_sku: supplierSku,
@@ -177,12 +186,12 @@ async function qualifyHumanSupplierUnit(input, proofInput, actor, deps = {}) {
     throw fail('HUMAN_QUALIFICATION_SUPPLIER_MAPPING_REQUIRED');
   }
 
-  const unitRef = unitRefFor(supplier.id, unit.product_id, unit.sku_id);
+  // Référence d'unité déjà posée par la constitution de l'offre (import puis promotion) : conservée ; sinon dérivée de façon stable.
+  const unitRef = unit.supplier_unit_ref || unitRefFor(supplier.id, unit.product_id, unit.sku_id);
   const identity = normalizeIdentity({ provider: supplier.platform, version: 1, payload: { supplier_id: supplier.id, supplier_unit_ref: unitRef } }, unitRef);
   if (unit.supplier_order_identity && !identitiesMatch(unit.supplier_order_identity, identity)) throw fail('HUMAN_QUALIFICATION_IDENTITY_CONFLICT');
-  if (unit.supplier_unit_ref && unit.supplier_unit_ref !== unitRef) throw fail('HUMAN_QUALIFICATION_IDENTITY_CONFLICT');
 
-  const supplierProductId = `human:${unit.product_ref}`;
+  const supplierProductId = unit.prior_supplier_product_id || `human:${unit.product_ref}`;
   const base = { product_ref: unit.product_ref, sku: unit.sku, supplier_id: supplier.id, supplier_unit_ref: unitRef, supplier_order_identity: identity };
 
   // Idempotence : même preuve, même prix/devise/stock, déjà lu côté serveur = même résultat, aucune écriture.

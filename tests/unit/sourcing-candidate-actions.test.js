@@ -344,6 +344,13 @@ describe('linkCandidateToExistingProduct (qualification fournisseur humain)', ()
     expect(JSON.parse(ev[1][2])).toMatchObject({ action: 'HUMAN_SUPPLIER_QUALIFIED', proof_sha256: 'h' });
     expect(ev[1][3]).toBe('a1');
   });
+  it('retrouve aussi le candidat déjà promu de ce produit (offre constituée avant la qualification)', async () => {
+    const c = clientWith({ id: 'c1', state: 'imported_to_catalog', product_id: 'p1' });
+    await linkCandidateToExistingProduct(c, args);
+    const sel = c.query.mock.calls.find(([s]) => s.includes('SELECT id, state'));
+    expect(sel[0]).toMatch(/import_id = \$1 OR product_id = \$4/);
+    expect(sel[1]).toEqual(['i1', 'F', 'human:P', 'p1']);
+  });
   it.each([[{ id: 'c1', state: 'rejected', product_id: null }, 'candidate_not_linkable'], [{ id: 'c1', state: 'scanned', product_id: 'other' }, 'candidate_linked_elsewhere'], [null, 'candidate_not_found']])('refuse %j', async (row, code) => {
     await expect(linkCandidateToExistingProduct(clientWith(row), args)).rejects.toMatchObject({ code });
   });
