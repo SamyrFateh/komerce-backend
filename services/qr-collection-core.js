@@ -9,7 +9,7 @@
  *                { ok:true, order, token, expiresAt, rotated } | { ok:false, response:{status,body} }
  * @depends       services/order-reference-v2.js, db.js (via client fourni par l'appelant), services/order-status-machine.js, services/scan-write-service.js, utils/parcelSync.js
  * @used-by       services/verify-qr-collection.js, services/scan-operations.js, routes/orders/qr.js
- * @db-read       order_reference_unit_receipts, order_reference_unit_labels, orders, recipients, relais, users, hub_purchase_allocations, hub_scan_labels, parcel_items, parcels, pickup_client_sessions, pickup_client_session_items, order_items, product_sku_physical_codes
+ * @db-read       order_reference_unit_receipts, order_reference_unit_labels, orders, recipients, relais, users, hub_purchase_allocations, hub_scan_labels, parcel_items, parcels, parcel_events, pickup_client_sessions, pickup_client_session_items, order_items, product_sku_physical_codes
  * @db-write      orders, pickup_client_sessions, pickup_client_session_items
  * @db-write-via:scan-write-service scans
  * @db-txn        caller_transaction_required
@@ -483,7 +483,32 @@ async function resolveScannedUnit(client, session, scan) {
   const { rows: skus } = await client.query(`SELECT DISTINCT product_sku_id FROM product_sku_physical_codes WHERE code=$1`, [scan]);
   const skuIds = new Set(skus.map(r => r.product_sku_id));
   const unit = units.find(u => u.fulfillment_source === 'LOCAL_STOCK' && !referenceV2.isOrderReference(u.reference) && skuIds.has(u.sku_id) && u.remaining > 0);
-  return unit ? { unit, labelId: null } : null;
+  if (unit) return { unit, labelId: null };
+  // Legacy local only: a physically attested parcel may identify ONE line
+  // with no SKU code. Never use a parcel to guess a V2 ordinal or choose
+  // between distinct lines, including lines already scanned in this session.
+  if (skuIds.size) return null;
+  const legacy = units.filter(u => u.fulfillment_source === 'LOCAL_STOCK'
+    && !referenceV2.isOrderReference(u.reference));
+  if (!legacy.some(u => u.remaining > 0)) return null;
+  const { rows: matched } = await client.query(
+    `SELECT p.id AS parcel_id, pi.order_item_id, (pi.qty_received - pi.qty_collected)::int AS available
+       FROM parcels p
+       JOIN parcel_items pi ON pi.parcel_id=p.id
+       JOIN order_items oi ON oi.id=pi.order_item_id AND oi.order_id=p.order_id
+      WHERE UPPER(BTRIM(p.reference))=$2 AND p.relais_id=$3
+        AND p.cancelled_at IS NULL AND p.status='available'
+        AND pi.qty_received > pi.qty_collected AND pi.qty_shipped=0
+        AND oi.fulfillment_source='LOCAL_STOCK' AND pi.order_item_id=ANY($1::uuid[])
+        AND NOT EXISTS (SELECT 1 FROM product_sku_physical_codes c WHERE c.product_sku_id=oi.sku_id)
+        AND EXISTS (SELECT 1 FROM parcel_events pe WHERE pe.parcel_id=p.id
+          AND pe.event_type='available' AND pe.metadata->>'source'='local_relay_receipt')`,
+    [legacy.map(u=>u.order_item_id),scan,session.relais_id]);
+  if (matched.length > 1) return { ambiguous:true };
+  if (matched.length !== 1) return null;
+  const local = legacy.find(u=>String(u.order_item_id)===String(matched[0].order_item_id));
+  return local && local.remaining > 0 && Number(matched[0].available) > local.scanned
+    ? {unit:local,labelId:null} : null;
 }
 
 async function recordClientSessionScan({ client, sessionId, agent, code }) {
@@ -491,6 +516,7 @@ async function recordClientSessionScan({ client, sessionId, agent, code }) {
   const scan = String(code || '').trim().toUpperCase();
   if (!scan || scan.length > 128) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_INVALID', 400);
   const resolved = await resolveScannedUnit(client, session, scan);
+  if (resolved?.ambiguous) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_AMBIGUOUS');
   if (!resolved) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE'); // other client/relay, unavailable, unknown
   const { rows: ins } = resolved.ordinal ? await client.query(
     `INSERT INTO pickup_client_session_items(session_id,order_id,order_item_id,label_id,scanned_by,reference_ordinal)

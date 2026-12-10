@@ -508,13 +508,14 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 > Faire exister une commande, de la creation au statut final, avec un cout figure et une reference lisible.
 
+- migrations: 3
 - utils: 1
-- services: 35
+- services: 36
 - routes: 11
 - boutique: 3
-- tests: 69
-- tables owned (lifecycle): 14 — `order_items`, `orders`, `disputes`, `order_comments`, `order_item_cost_imputations`, `order_status_history`, `recipients`, `sms_log`, `customs_history`, `pickup_client_sessions`, `pickup_client_session_items`, `relay_return_compensations`, `order_delivery_waves`, `order_checkout_idempotency`
-- tables written: 16
+- tests: 71
+- tables owned (lifecycle): 18 — `order_items`, `orders`, `disputes`, `order_comments`, `order_item_cost_imputations`, `order_status_history`, `order_reference_units`, `recipients`, `sms_log`, `pickup_client_sessions`, `pickup_client_session_items`, `order_reference_unit_receipts`, `order_reference_unit_labels`, `customs_history`, `relay_return_compensations`, `order_delivery_waves`, `order_reference_v2_cursors`, `order_checkout_idempotency`
+- tables written: 20
 - interfaces exposed: 27
 - internal APIs: 30
 - dependencies (consumes): 27 — sourcing, supplier-connectivity, dashboard, market-control-plane, market-delegation, platform-ops, infrastructure, decision-signals, incident-management, business-rules, wallet, economic-engine, logistics, catalog, market-autonomy, local-stock, market, purchasing, loyalty, payments, auth, auth-identity, customs, documents, notifications, refunds, shared-cart
@@ -827,9 +828,9 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `hub_internal_invoices` | `settlement` | declared-table-owner | settlement | — |
 | `hub_physical_unit_placements` | `logistics` | declared-table-owner | logistics | dashboard |
 | `hub_physical_units` | `logistics` | declared-table-owner | logistics | dashboard |
-| `hub_purchase_allocations` | `logistics` | declared-table-owner | logistics | dashboard |
-| `hub_scan_label_box_scans` | `logistics` | declared-table-owner | logistics | — |
-| `hub_scan_labels` | `logistics` | declared-table-owner | logistics | — |
+| `hub_purchase_allocations` | `logistics` | declared-table-owner | logistics | dashboard, orders |
+| `hub_scan_label_box_scans` | `logistics` | declared-table-owner | logistics | orders |
+| `hub_scan_labels` | `logistics` | declared-table-owner | logistics | orders |
 | `hub_supplier_receipt_check_lines` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_receipt_checks` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_return_attestations` | `logistics` | declared-table-owner | logistics | — |
@@ -840,7 +841,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `international_n1_reconciliations` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `international_shipment_charges` | `logistics` | declared-table-owner | logistics | — |
 | `international_shipment_events` | `logistics` | declared-table-owner | logistics | — |
-| `international_shipment_hub_units` | `logistics` | declared-table-owner | logistics | — |
+| `international_shipment_hub_units` | `logistics` | declared-table-owner | logistics | orders |
 | `international_shipment_relay_receipts` | `logistics` | declared-table-owner | logistics | orders, refunds |
 | `international_shipments` | `logistics` | declared-table-owner | logistics | — |
 | `inventory_items` | `inventory` | single-writer | inventory | — |
@@ -885,6 +886,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `order_item_real_cost_allocations` | `economic-engine` | declared-table-owner | customs, economic-engine | dashboard |
 | `order_item_refund_reservations` | `refunds` | single-writer | refunds | orders |
 | `order_items` | `orders` | declared-table-owner | dashboard, logistics, orders | auth-identity, catalog, customs, documents, economic-engine, inventory, payments, platform-ops, purchasing, recommendations, refunds, shared-cart |
+| `order_reference_unit_labels` | `orders` | declared-table-owner | orders | logistics |
+| `order_reference_unit_receipts` | `orders` | declared-table-owner | orders | logistics |
+| `order_reference_units` | `orders` | declared-table-owner | orders | dashboard, logistics |
+| `order_reference_v2_cursors` | `orders` | declared-table-owner | orders | — |
 | `order_status_history` | `orders` | multi-writer-resolved-by-classification-signal | dashboard, orders | — |
 | `orders` | `orders` | declared-table-owner | dashboard, economic-engine, orders | auth-identity, catalog, customs, documents, incident-management, inventory, logistics, loyalty, market-control-plane, notifications, payments, platform-ops, purchasing, recommendations, refunds, shared-cart, unsold-resolution, wallet |
 | `otp_codes` | `auth-identity` | single-writer | auth-identity | — |
@@ -896,8 +901,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `paypal_events_processed` | `payments` | single-writer | payments | — |
 | `physical_offers` | `providers-services` | single-writer | providers-services | market-delegation |
 | `physical_outcome_receipts` | `infrastructure` | single-writer | infrastructure | — |
-| `pickup_client_session_items` | `orders` | declared-table-owner | orders | — |
-| `pickup_client_sessions` | `orders` | declared-table-owner | orders | — |
+| `pickup_client_session_items` | `orders` | declared-table-owner | orders | logistics |
+| `pickup_client_sessions` | `orders` | declared-table-owner | orders | logistics |
 | `pickup_code_generations` | `logistics` | declared-table-owner | logistics | — |
 | `pickup_collect_failures` | `logistics` | declared-table-owner | logistics | — |
 | `pickup_print_tokens` | `logistics` | declared-table-owner | infrastructure, logistics | — |
@@ -2460,7 +2465,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2721 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2724 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 15 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2547,7 +2552,7 @@ Meta Graph monté : oui.
 | dashboard | market-control-plane | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-delegation | static-code | 36 | **DECLARED_AND_OBSERVED** |
 | dashboard | notifications | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| dashboard | orders | static-code, data-write, data-read | 17 | **DECLARED_AND_OBSERVED** |
+| dashboard | orders | static-code, data-write, data-read | 20 | **DECLARED_AND_OBSERVED** |
 | dashboard | payments | static-code | 10 | **DECLARED_AND_OBSERVED** |
 | dashboard | platform | static-code | 1 | **OBSERVED_UNDECLARED** |
 | dashboard | purchasing | static-code, data-read | 8 | **DECLARED_AND_OBSERVED** |
@@ -2653,7 +2658,7 @@ Meta Graph monté : oui.
 | logistics | market | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | logistics | market-delegation | static-code | 12 | **DECLARED_AND_OBSERVED** |
 | logistics | notifications | static-code | 17 | **DECLARED_AND_OBSERVED** |
-| logistics | orders | static-code, data-write, data-read | 51 | **DECLARED_AND_OBSERVED** |
+| logistics | orders | static-code, data-write, data-read | 61 | **DECLARED_AND_OBSERVED** |
 | logistics | payments | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | purchasing | static-code, data-read | 16 | **DECLARED_AND_OBSERVED** |
 | logistics | refunds | static-code | 4 | **DECLARED_AND_OBSERVED** |
@@ -2734,7 +2739,7 @@ Meta Graph monté : oui.
 | orders | incident-management | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | orders | infrastructure | static-code, interface | 72 | **DECLARED_AND_OBSERVED** |
 | orders | local-stock | static-code, interface | 5 | **DECLARED_AND_OBSERVED** |
-| orders | logistics | static-code, interface, data-read | 45 | **DECLARED_AND_OBSERVED** |
+| orders | logistics | static-code, interface, data-read | 50 | **DECLARED_AND_OBSERVED** |
 | orders | loyalty | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | orders | market | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | orders | market-autonomy | static-code | 5 | **DECLARED_AND_OBSERVED** |
