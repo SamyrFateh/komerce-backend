@@ -56,7 +56,7 @@
     "healthy": 33,
     "attention": 7,
     "blocked": 0,
-    "businessDependencies": 361,
+    "businessDependencies": 362,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
@@ -8612,6 +8612,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v44/bridge/global-access-admin.js",
+                "resolvedPath": "public/dashboards/v44/bridge/global-access-admin.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v44/bridge/hub.js",
                 "resolvedPath": "public/dashboards/v44/bridge/hub.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8644,11 +8649,6 @@
               {
                 "declared": "dashboards/v44/bridge/relay.js",
                 "resolvedPath": "public/dashboards/v44/bridge/relay.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": "dashboards/v44/bridge/sourcing-access-admin.js",
-                "resolvedPath": "public/dashboards/v44/bridge/sourcing-access-admin.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -14462,7 +14462,7 @@
           },
           {
             "table": "pricing_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           },
           {
             "table": "product_variants",
@@ -14976,7 +14976,7 @@
           },
           {
             "table": "pricing_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           },
           {
             "table": "product_variants",
@@ -15144,6 +15144,13 @@
         },
         {
           "provider": "refunds",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "data-read"
+          ]
+        },
+        {
+          "provider": "sourcing",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "data-read"
@@ -24591,15 +24598,15 @@
           },
           {
             "table": "catalog_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           },
           {
             "table": "dashboard_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           },
           {
             "table": "decision_signal_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           },
           {
             "table": "market_cash_control_policies",
@@ -24631,7 +24638,7 @@
           },
           {
             "table": "pricing_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           },
           {
             "table": "relais",
@@ -24673,15 +24680,15 @@
           },
           {
             "table": "catalog_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           },
           {
             "table": "dashboard_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           },
           {
             "table": "decision_signal_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           },
           {
             "table": "market_cash_control_policies",
@@ -24713,7 +24720,7 @@
           },
           {
             "table": "pricing_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           },
           {
             "table": "relais",
@@ -37277,12 +37284,22 @@
             ]
           },
           "services": {
-            "count": 42,
+            "count": 44,
             "files": [
+              {
+                "declared": "migrations/476_global_authority_revocation_audit.sql",
+                "resolvedPath": "migrations/476_global_authority_revocation_audit.sql",
+                "status": "resolved-on-disk-no-header"
+              },
               {
                 "declared": "services/catalog-product-read-cutover-trial.js",
                 "resolvedPath": "services/catalog-product-read-cutover-trial.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/global-authority-grants-admin.js",
+                "resolvedPath": "services/global-authority-grants-admin.js",
+                "status": "resolved-on-disk-no-header"
               },
               {
                 "declared": "services/import-runtime-item-events.js",
@@ -37492,7 +37509,7 @@
             ]
           },
           "tests": {
-            "count": 66,
+            "count": 68,
             "files": [
               {
                 "declared": "tests/integration/catalog-change-sku-identity-proof-real-db.test.js",
@@ -37507,6 +37524,11 @@
               {
                 "declared": "tests/integration/catalog-change-unit-stock-observation-real-db.test.js",
                 "resolvedPath": "tests/integration/catalog-change-unit-stock-observation-real-db.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/global-authority-grants-admin-postgres.test.js",
+                "resolvedPath": "tests/integration/global-authority-grants-admin-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -37592,6 +37614,11 @@
               {
                 "declared": "tests/unit/catalog-promotion-human-identity.test.js",
                 "resolvedPath": "tests/unit/catalog-promotion-human-identity.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/global-authority-grants-admin.test.js",
+                "resolvedPath": "tests/unit/global-authority-grants-admin.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -37815,19 +37842,19 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "tests/unit/v44-human-supplier-qualification.test.js",
-                "resolvedPath": "tests/unit/v44-human-supplier-qualification.test.js",
+                "declared": "tests/unit/v44-global-access-admin.test.js",
+                "resolvedPath": "tests/unit/v44-global-access-admin.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "tests/unit/v44-sourcing-access-admin.test.js",
-                "resolvedPath": "tests/unit/v44-sourcing-access-admin.test.js",
+                "declared": "tests/unit/v44-human-supplier-qualification.test.js",
+                "resolvedPath": "tests/unit/v44-human-supplier-qualification.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           }
         },
-        "totalFiles": 135,
+        "totalFiles": 139,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -37837,12 +37864,28 @@
       "ownership": {
         "ownsTables": [
           {
+            "table": "catalog_global_access_grants",
+            "resolution": "single-writer"
+          },
+          {
+            "table": "dashboard_global_access_grants",
+            "resolution": "single-writer"
+          },
+          {
+            "table": "decision_signal_global_access_grants",
+            "resolution": "single-writer"
+          },
+          {
             "table": "import_runtime_item_events",
             "resolution": "declared-table-owner"
           },
           {
             "table": "import_runtime_runs",
             "resolution": "declared-table-owner"
+          },
+          {
+            "table": "pricing_global_access_grants",
+            "resolution": "single-writer"
           },
           {
             "table": "provider_credentials",
@@ -37923,6 +37966,24 @@
         ],
         "writesTables": [
           {
+            "table": "catalog_global_access_grants",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "dashboard_global_access_grants",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "decision_signal_global_access_grants",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "import_runtime_item_events",
             "mode": "RW",
             "lifecycleOwner": "sourcing",
@@ -37930,6 +37991,12 @@
           },
           {
             "table": "import_runtime_runs",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "pricing_global_access_grants",
             "mode": "RW",
             "lifecycleOwner": "sourcing",
             "ownershipStatus": "owner"
@@ -38083,12 +38150,28 @@
       "data": {
         "ownsTables": [
           {
+            "table": "catalog_global_access_grants",
+            "resolution": "single-writer"
+          },
+          {
+            "table": "dashboard_global_access_grants",
+            "resolution": "single-writer"
+          },
+          {
+            "table": "decision_signal_global_access_grants",
+            "resolution": "single-writer"
+          },
+          {
             "table": "import_runtime_item_events",
             "resolution": "declared-table-owner"
           },
           {
             "table": "import_runtime_runs",
             "resolution": "declared-table-owner"
+          },
+          {
+            "table": "pricing_global_access_grants",
+            "resolution": "single-writer"
           },
           {
             "table": "provider_credentials",
@@ -38169,6 +38252,24 @@
         ],
         "writesTables": [
           {
+            "table": "catalog_global_access_grants",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "dashboard_global_access_grants",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "decision_signal_global_access_grants",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "import_runtime_item_events",
             "mode": "RW",
             "lifecycleOwner": "sourcing",
@@ -38176,6 +38277,12 @@
           },
           {
             "table": "import_runtime_runs",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "pricing_global_access_grants",
             "mode": "RW",
             "lifecycleOwner": "sourcing",
             "ownershipStatus": "owner"
@@ -38539,6 +38646,13 @@
           ]
         },
         {
+          "consumer": "economic-engine",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "data-read"
+          ]
+        },
+        {
           "consumer": "market-control-plane",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -38573,9 +38687,17 @@
       },
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
-        "testOnlyRelations": 1,
+        "testOnlyRelations": 3,
         "compositionRootRelations": 0,
         "details": [
+          {
+            "to": "decision-signals",
+            "family": "NON_RUNTIME_TEST"
+          },
+          {
+            "to": "market-delegation",
+            "family": "NON_RUNTIME_TEST"
+          },
           {
             "to": "orders",
             "family": "NON_RUNTIME_TEST"

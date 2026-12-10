@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-10T11:31:39.082Z",
+  "generatedAt": "2026-12-10T13:22:55.134Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 980,
-    "protected": 923,
+    "total": 992,
+    "protected": 935,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -2147,6 +2147,48 @@
       ]
     },
     {
+      "key": "DELETE /api/admin/users/{id}/catalog-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/users/{id}/catalog-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/users/{id}/dashboard-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/users/{id}/dashboard-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/users/{id}/decision-signal-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/users/{id}/decision-signal-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "DELETE /api/admin/users/{id}/market-scopes/{marketCode}",
       "level": "PROTECTED",
       "roles": [
@@ -2169,6 +2211,20 @@
     },
     {
       "key": "PUT /api/admin/users/{id}/password",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/users/{id}/pricing-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/users/{id}/pricing-access",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -2210,7 +2266,35 @@
       ]
     },
     {
+      "key": "GET /api/admin/users/catalog-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/users/dashboard-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/users/decision-signal-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/users/markets",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/users/pricing-access",
       "level": "PROTECTED",
       "roles": [
         "admin"
