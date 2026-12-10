@@ -2,6 +2,12 @@
 (function () {
   'use strict';
 
+  /** Montant {amount, currency} projeté par relay-adapter : devise réelle du marché, même format que cashLabel ; absent = « Non projeté », jamais « [object Object] ». */
+  const amountLabel = value => value && typeof value === 'object' && value.amount != null && value.currency
+    ? new Intl.NumberFormat('fr-FR').format(value.amount) + ' ' + value.currency
+    : (typeof value === 'string' && value ? value : 'Non projeté');
+  window.KomerceV44RelayAmountLabel = amountLabel;
+
   window.KomerceV44Relay = function connect(state) {
     const initialMarket = window.frameElement.dataset.hubMarket;
     if (!state._relay.canScan || !state._relay.relaisId || state._relay.marketCodes.length !== 1 ||
@@ -106,7 +112,7 @@
     v43Paid = order => order.paid;
     v43Facts = order => ({ ...order.facts, atRelay: 0, transit: 0, waiting: 0, regularized: 0 });
     v43Funds = () => status('Caisse', '<a class="btn" href="/admin#cash" target="_blank" rel="noopener">Ouvrir la garde cash</a>');
-    v43History = () => status('Historique', list(state.v43.cash.map(row => esc(row.ref) + ' · ' + esc(row.amount))));
+    v43History = () => status('Historique', list(state.v43.cash.map(row => esc(row.ref) + ' · ' + esc(amountLabel(row.amount)))));
     v43AssistPanel = () => '';
     pickupClientDemo = () => '';
     relayBoxes = () => S.boxes;
@@ -195,11 +201,11 @@
       if (tab() === 'cash') {
         app.querySelectorAll('.v43-client[data-id]').forEach(button => {
           const order = orders().find(row => row.ref === button.dataset.id);
-          if (order) button.lastElementChild.textContent = order.amount;
+          if (order) button.lastElementChild.textContent = amountLabel(order.amount);
         });
         const amount = app.querySelector('.v43-amount strong');
         const selected = orders().find(order => order.ref === v43SelectedOrder);
-        if (amount && selected) amount.textContent = selected.amount;
+        if (amount && selected) amount.textContent = amountLabel(selected.amount);
         const metrics = app.querySelectorAll('.v42-head-metrics strong');
         if (metrics[1]) metrics[1].textContent = state._relay.cashLabel || 'Non projeté';
       }
