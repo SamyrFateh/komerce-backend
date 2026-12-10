@@ -27,7 +27,13 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            public/boutique/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - name: Install Boutique workspace dependencies for canonical preflight
+        if: github.ref == 'refs/heads/feat/order-article-reference-v2'
+        run: npm --prefix public/boutique ci --no-audit --no-fund
       - name: Feature First owner projections
         run: |
           npm run agent:context -- --pack service --feature orders
