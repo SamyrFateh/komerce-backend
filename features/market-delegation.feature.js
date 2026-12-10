@@ -394,7 +394,8 @@ module.exports = {
       { fn: 'listStructureEvents', file: 'services/market-delegation-structure-event-service.js' },
       { fn: 'recordStructureEvent', file: 'services/market-delegation-structure-event-service.js' },
     ],
-    consumes: ['notifications', 'decision-signals', 'local-stock', 'market', 'auth', 'auth-identity', 'infrastructure', 'logistics', 'catalog', 'providers-services', 'orders', 'settlement', 'economic-engine', 'market-autonomy', 'dashboard', 'payments', 'sourcing', 'market-control-plane'],
+    consumes: ['notifications', 'decision-signals', 'local-stock', 'market', 'auth', 'auth-identity', 'infrastructure', 'logistics', 'catalog', 'providers-services', 'orders', 'settlement', 'economic-engine', 'market-autonomy', 'dashboard', 'payments', 'sourcing', 'market-control-plane',
+      'purchasing (seed RM5712 isolé : attribution des autorisations de la Direction Hub via hub-authorization-service, sans modifier les droits produit)'],
   },
 
   authority: 'backend-core — cette feature possède la délégation d’autorité marché et son équipe ; elle ne possède ni le référentiel market, ni operator_market_scopes, ni users.role, ni les règles GROUP, ni les fonctions terrain mutualisées, ni la vérité monétaire du settlement.',
