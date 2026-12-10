@@ -24,13 +24,14 @@ const actor={id:'00000000-0000-0000-0000-000000000033',role:'agent_relais',relai
 const item={id:'00000000-0000-0000-0000-000000000044',product_id:'00000000-0000-0000-0000-000000000055',quantity:2,fulfillment_source:'LOCAL_STOCK'};
 let client;
 
-function setup({status='confirmed',paid='paid',items=[item],consumed=2,allocationProduct=item.product_id,allocationMarket=MARKET,existing=[]}={}) {
+function setup({status='confirmed',paid='paid',items=[item],consumed=2,allocationProduct=item.product_id,allocationMarket=MARKET,existing=[],reference='KOM-2026-1',units=[]}={}) {
   client={release:jest.fn(),query:jest.fn(async(sql)=>{
     if (/^SELECT o.id, o.reference, o.status/.test(sql))
-      return {rows:[{id:ORDER,reference:'KOM-2026-1',relais_id:RELAY,user_id:'u',market_id:MARKET,relais_name:'Relais',status,payment_status:paid}]};
+      return {rows:[{id:ORDER,reference,relais_id:RELAY,user_id:'u',market_id:MARKET,relais_name:'Relais',status,payment_status:paid}]};
     if (/^SELECT id,product_id,quantity/.test(sql))return {rows:items};
     if (sql.includes('FROM local_stock_allocations lsa'))return {rows:[{product_id:allocationProduct,market_id:allocationMarket,consumed}]};
     if (/^SELECT p.id FROM parcels/.test(sql))return {rows:existing};
+    if (sql.includes('FROM order_reference_units'))return {rows:units};
     if (/INSERT INTO scans/.test(sql))return {rows:[{id:'00000000-0000-0000-0000-000000000066'}]};
     return {rows:[],rowCount:1};
   })};
@@ -126,4 +127,26 @@ test('status machine refusal rolls back parcel, scan and availability together',
   expect(written(/^ROLLBACK$/)).toBe(true);
   expect(written(/^COMMIT$/)).toBe(false);
   expect(client.release).toHaveBeenCalledTimes(1);
+});
+
+test('V2 local receipt records persisted units in the same canonical scan/parcel event, not an import receipt',async()=>{
+  setup({reference:'KM-MO01-B7Q4X00',units:[{order_item_id:item.id,ordinal:2},{order_item_id:item.id,ordinal:4}],
+    items:[item,{...item,id:'import',fulfillment_source:'IMPORT',quantity:2}]});
+  const result=await execute();
+  expect(result.body).toMatchObject({reference_version:2,short_reference:'B7Q4X00',article_references:[
+    {article_reference:'KM-MO01-B7Q4X02'},{article_reference:'KM-MO01-B7Q4X04'}]});
+  const event=client.query.mock.calls.find(([sql])=>sql.includes('INSERT INTO parcel_events'));
+  expect(JSON.parse(event[1][3])).toMatchObject({source:'local_relay_receipt',scan_id:result.body.receipt_scan_id,
+    local_unit_receipt:[{order_item_id:item.id,units:result.body.article_references}]});
+  expect(client.query.mock.calls.find(([sql])=>sql.includes('FROM order_reference_units'))[1]).toEqual([ORDER,[item.id]]);
+  expect(written(/hub_scan_labels|hub_purchase_allocations/i)).toBe(false);
+  expect(written(/^COMMIT$/)).toBe(true);
+});
+
+test('V2 missing local unit coverage refuses the physical receipt before writing',async()=>{
+  setup({reference:'KM-MO01-B7Q4X00',units:[{order_item_id:item.id,ordinal:2}]});
+  const result=await execute();
+  expect(result.body.code).toBe('LOCAL_RECEIPT_V2_UNIT_COVERAGE_INVALID');
+  expect(written(/INSERT INTO/)).toBe(false);
+  expect(written(/^ROLLBACK$/)).toBe(true);
 });
