@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -182,4 +182,34 @@ test('R-C3: Hub consultation reader uses mobile presentation only for its exact 
   expect(componentCss).toContain('[data-hub-consult-refresh]');
   expect(componentCss).toContain('overflow-x:auto');
   expect(componentCss).not.toContain('overflow-x:hidden');
+});
+
+test('V44-M phase 2 is scoped to the real orders reader, not clients or physical posts', () => {
+  const doc = (pathname,destination) => ({location:{pathname},body:{dataset:{destination}}});
+  expect(mobileOrdersDocument(doc('/dashboards/v43/orders/index.html','orders'))).toBe(true);
+  expect(mobileOrdersDocument(doc('/dashboards/v43/orders/index.html','clients'))).toBe(false);
+  expect(mobileOrdersDocument(doc('/dashboards/v43/clients/index.html','orders'))).toBe(false);
+  expect(mobileOrdersDocument(null)).toBe(false);
+});
+test('V44-M compact filter projects only the four canonical order queues and selected state', () => {
+  const names = ['Toutes','Bloquées','Paiement en attente','Historique'];
+  const buttons = names.map((value,i) => ({dataset:{recordTab:value},disabled:false,classList:{contains:key=>key==='on'&&i===2}}));
+  expect(orderFilterOptions(buttons)).toEqual(names.map((value,i)=>({value,selected:i===2})));
+  expect(orderFilterOptions(buttons.slice(0,3))).toEqual([]);
+  expect(orderFilterOptions([...buttons].reverse())).toEqual([]);
+  expect(orderFilterOptions(buttons.map(b=>({...b,disabled:true})))).toEqual([]);
+  expect(orderFilterOptions(buttons.map(b=>({...b,classList:{contains:()=>true}})))).toEqual([]);
+});
+test('V44-M flat list preserves all five columns and does not target arbitrary detail tables', () => {
+  expect(orderIndexHeaders(['Référence','Marché','État','Unités','Action'])).toBe(true);
+  expect(orderIndexHeaders(['Article','Quantité'])).toBe(false);
+  expect(orderIndexHeaders(['Référence','Marché','État','Unités','Autre'])).toBe(false);
+  expect(mobileOrdersCss).toContain('@media (max-width:767px)');
+  expect(mobileOrdersCss).toContain('html.km-mobile-components body[data-destination="orders"]');
+  expect(mobileOrdersCss).toContain('table[data-v44-mobile-order-list]');
+  expect(mobileOrdersCss).toContain('grid-template-columns:minmax(0,1fr) auto');
+  for(let n=1;n<=5;n++) expect(mobileOrdersCss).toContain('td:nth-child('+n+')');
+  expect(mobileOrdersCss).toContain('[data-v44-mobile-order-filter] + [data-v44-mobile-order-tabs]');
+  expect(mobileOrdersCss).toContain('min-height:44px');
+  expect(mobileOrdersCss).not.toContain('overflow-x:hidden');
 });
