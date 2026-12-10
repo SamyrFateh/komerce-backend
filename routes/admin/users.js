@@ -675,23 +675,28 @@ router.delete('/users/:id', ...guard, async (req, res, next) => {
   } catch(err) { next(err); }
 });
 
-// Accès Sourcing global (autorité distincte du rôle) : accordé / retiré par un admin, motif obligatoire, relu côté serveur.
-const sourcingAccess = require('../../services/sourcing-global-access-admin');
-function sourcingAccessError(err, res, next) {
+// Autorités globales (Catalogue, Tableau de bord, Signal de décision, Prix, Sourcing) : accordées / retirées par un admin,
+// motif obligatoire, relues côté serveur. Writer : services/global-authority-grants-admin.js.
+const grantsAdmin = require('../../services/global-authority-grants-admin');
+function accessError(err, res, next) {
   if (err && err.status && err.code) return res.status(err.status).json({ error: err.message, code: err.code });
   return next(err);
 }
-router.get('/users/sourcing-access', ...guard, async (req, res, next) => {
-  try { res.set('Cache-Control', 'private, no-store'); res.json(await sourcingAccess.listEligible()); }
-  catch (err) { sourcingAccessError(err, res, next); }
-});
-router.post('/users/:id/sourcing-access', ...guard, async (req, res, next) => {
-  try { res.json({ ok: true, action: 'grant_sourcing_access', result: await sourcingAccess.grant({ userId: req.params.id, reason: (req.body || {}).reason, actor: req.user }) }); }
-  catch (err) { sourcingAccessError(err, res, next); }
-});
-router.delete('/users/:id/sourcing-access', ...guard, async (req, res, next) => {
-  try { res.json({ ok: true, action: 'revoke_sourcing_access', result: await sourcingAccess.revoke({ userId: req.params.id, reason: (req.body || {}).reason, actor: req.user }) }); }
-  catch (err) { sourcingAccessError(err, res, next); }
-});
+for (const domain of grantsAdmin.DOMAINS) {
+  const svc = grantsAdmin.forDomain(domain);
+  const seg = `${domain.replace(/_/g, '-')}-access`;
+  router.get(`/users/${seg}`, ...guard, async (req, res, next) => {
+    try { res.set('Cache-Control', 'private, no-store'); res.json(await svc.listEligible()); }
+    catch (err) { accessError(err, res, next); }
+  });
+  router.post(`/users/:id/${seg}`, ...guard, async (req, res, next) => {
+    try { res.json({ ok: true, action: `grant_${domain}_access`, result: await svc.grant({ userId: req.params.id, reason: (req.body || {}).reason, actor: req.user }) }); }
+    catch (err) { accessError(err, res, next); }
+  });
+  router.delete(`/users/:id/${seg}`, ...guard, async (req, res, next) => {
+    try { res.json({ ok: true, action: `revoke_${domain}_access`, result: await svc.revoke({ userId: req.params.id, reason: (req.body || {}).reason, actor: req.user }) }); }
+    catch (err) { accessError(err, res, next); }
+  });
+}
 
 module.exports = router;
