@@ -80,3 +80,26 @@ describe('Commerce V43 : le module rend les lecteurs E ; aucun KPI inventé', ()
     expect(none).not.toMatch(/<div class="value[^"]*">0<\/div>/); expect(none).toContain('Non projeté');
   });
 });
+
+describe('R-B2 : Pilotage et Commerce partagent le format monétaire exact du serveur', () => {
+  const pilot = require('../../scripts/v43-front/pilot-reader.js');
+  const commerce = require('../../scripts/v43-front/commerce-reader.js');
+  const shared = require('../../scripts/v43-front/kpi-money.js');
+  const normalized = value => value?.replace(/[\u202f\u00a0]/g, ' ');
+  test.each([
+    ['1234.56', 'EUR', '1 234,56 EUR'],
+    ['12.34', 'ETB', '12,34 ETB'],
+    ['1234', 'KMF', '1 234 KMF'],
+    ['1234.5', 'XAF', '1 234,5 XAF'],
+    ['0', 'EUR', '0,00 EUR'],
+    ['-0.125', 'EUR', '-0,125 EUR'],
+    ['9007199254740993.99', 'USD', '9 007 199 254 740 993,99 USD'],
+  ])('%s %s : aucune perte ni conversion', (value, currency, expected) => {
+    expect(pilot.fmt).toBe(shared.fmt);
+    expect(commerce.fmt).toBe(shared.fmt);
+    expect(normalized(shared.fmt(value, currency))).toBe(expected);
+  });
+  test.each([[null,'EUR'], ['', 'EUR'], ['12',null], ['NaN','EUR'], ['12','XXX']])('absence ou montant invalide %s %s ne fabrique pas de zéro', (value, unit) => {
+    expect(shared.fmt(value, unit)).toBeNull();
+  });
+});

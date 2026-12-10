@@ -289,6 +289,7 @@ if (/\son\w+="|localStorage/.test(refJs)) throw new Error(id + '-reference : ré
     generatedSha256: sha256(refJs) }, null, 1) + '\n';
   const pg = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — ' + title + ' V43</title>'
     + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
+    + '<script src="/dashboards/v43/kpi-money.js"></script>'
     + ['adapter', 'reader', 'reference', 'views', 'boot'].map(f => '<script src="/dashboards/v43/' + id + '/' + id + '-' + f + '.js"></script>').join('') + '</body></html>\n';
   kpiModules[id] = { [id + '/provenance.json']: prov, [id + '/' + id + '-reference.js']: refJs, [id + '/index.html']: pg };
 }
@@ -299,7 +300,11 @@ for (const f of ['hub-adapter.js', 'hub-boot.js', 'hub-views.js', 'hub-writer.js
 for (const f of ['relay-adapter.js', 'relay-reader.js', 'relay-writer.js', 'relay-session.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-invoice-actions.js', 'market-settlement-actions.js', 'custody-reversal-actions.js', 'cash-policy-actions.js', 'finance-boot.js']) writes['finance/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['shipping-adapter.js', 'shipping-reader.js', 'shipping-writer.js', 'shipping-views.js', 'shipping-boot.js']) writes['shipping/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
-for (const id of ['pilot', 'commerce']) for (const f of [id + '-adapter.js', id + '-reader.js', id + '-views.js', id + '-boot.js']) writes[id + '/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+writes['kpi-money.js'] = fs.readFileSync(path.join(__dirname, 'v43-front', 'kpi-money.js'));
+for (const id of ['pilot', 'commerce']) for (const f of [id + '-adapter.js', id + '-reader.js', id + '-views.js', id + '-boot.js']) {
+  const source = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+  writes[id + '/' + f] = f.endsWith('-reader.js') ? source.toString('utf8').replace("require('./kpi-money.js')", "require('../kpi-money.js')") : source;
+}
 for (const f of ['action-adapter.js', 'action-reader.js', 'action-views.js', 'action-boot.js']) writes['action/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['ops-adapter.js', 'ops-reader.js', 'ops-views.js', 'ops-boot.js']) writes['ops/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-pricing-actions.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));

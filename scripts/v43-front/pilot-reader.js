@@ -7,7 +7,7 @@
   const NP = 'Non projeté';
   const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const STATUS = { PROVISIONAL: 'provisoire', NOT_RECONCILED: 'non rapproché', MARKET_RESULT_NOT_RECONCILED: 'non rapproché', UNAVAILABLE: NP };
-  const fmt = (v, unit) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Number(v)) + (unit ? ' ' + unit : '');
+  const { fmt } = typeof module !== 'undefined' && module.exports ? require('./kpi-money.js') : root.V43KpiMoney;
   const month = iso => { const m = /^(\d{4})-(\d{2})/.exec(iso || ''); return m ? { name: MONTHS[+m[2] - 1][0].toUpperCase() + MONTHS[+m[2] - 1].slice(1), year: m[1] } : null; };
   const utc = iso => { const d = new Date(iso); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ' UTC'; };
   function make(S, h, label) {
