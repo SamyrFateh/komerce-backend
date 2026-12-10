@@ -580,6 +580,7 @@ module.exports = {
       'dashboards/v44/bridge/relay.js',
       'dashboards/v44/bridge/hub.js',
       'dashboards/v44/bridge/offer-approval.js',
+      'dashboards/v44/bridge/sourcing-access-admin.js',
       'dashboards/v44/bridge/offer-continuity.js',
       'dashboards/v43/v43-boot.js',
       'dashboards/v43/purchase/index.html',
