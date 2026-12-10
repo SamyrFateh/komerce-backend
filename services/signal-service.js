@@ -9,7 +9,7 @@
  * @depends       db, utils/logger.js, utils/rules.js, services/supplier-payment-review.js, services/cash-deposit-service.js, services/financial-journal-reporting.js
  * @used-by       routes/signals.js, bootstrap/feature-wiring.js, services/action-center-workspace.js,
  *                services/incident-escalation.js
- * @db-read       markets, cash_collections, cash_deposits, customs_shipment_parcels, customs_shipments, hub_physical_unit_placements, hub_purchase_allocations, order_items, orders, parcels, purchase_orders, v_purchase_line_progress, supplier_execution_payments, purchase_lines, supplier_execution_events
+ * @db-read       disputes, markets, cash_collections, cash_deposits, customs_shipment_parcels, customs_shipments, hub_physical_unit_placements, hub_purchase_allocations, order_items, orders, parcels, purchase_orders, v_purchase_line_progress, supplier_execution_payments, purchase_lines, supplier_execution_events
  * @db-write      signals
  * @db-txn        optional_caller_owned_transaction_for_upsert
  * @doctrine      resolve_before_behavior_change, market_scope_is_server_authority, preserve_caller_transaction
@@ -861,7 +861,24 @@ async function resolveSignalForEntity(sig, executor = db) {
   return result.rowCount;
 }
 
+// Source-owned lifecycle: invoked with the dispute writer's transaction. No browser market or refund data.
+async function syncDisputeSignal(disputeId, executor) {
+  const { rows: [row] } = await executor.query(`SELECT d.id, d.status, o.reference, o.market_id
+    FROM disputes d JOIN orders o ON o.id = d.order_id
+    WHERE d.id = $1 AND o.market_id IS NOT NULL AND o.simulation_scope IS NULL`, [disputeId]);
+  if (!row) return null;
+  const key = { signal_type: 'client_dispute_open', market_id: row.market_id,
+    entity_type: 'dispute', entity_id: row.id };
+  if (['resolved', 'closed'].includes(row.status)) return resolveSignalForEntity(key, executor);
+  if (!['open', 'processing'].includes(row.status)) return null;
+  return upsertSignal({ ...key, severity: 'warning', title: `Litige client — ${row.reference}`,
+    summary: 'Un litige client nécessite un traitement.', source_module: 'dispute-mutation-service',
+    target_shell: 'bo', target_view: 'clients', target_filters: { order_ref: row.reference },
+    owner_role: 'market_operator', recommendation: 'Examiner le litige dans Clients.' }, executor);
+}
+
 module.exports = {
+  syncDisputeSignal,
   resolveSignalForEntity,
   upsertSignal,
   autoResolveSignals,

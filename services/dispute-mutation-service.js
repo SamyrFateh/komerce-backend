@@ -6,10 +6,11 @@
  * @criticality   critical
  * @inputs        db_or_transaction_executor, dispute workflow payload
  * @outputs       dispute read model, mutated dispute row
- * @depends       none (executor fourni par l'appelant)
+ * @depends       services/signal-service.js
  * @used-by       services/market-delegation-client-case-service.js, services/relay-return-request-service.js
  * @db-read       disputes, orders
  * @db-write      disputes
+ * @db-write-via:signal-service signals
  * @db-txn        caller_transaction_preserved
  * @doctrine      lifecycle_owner_persistence_boundary, refund_authority_never_delegated
  * @impact-areas  orders, market-delegation
@@ -62,6 +63,7 @@ async function createProductReturnRequest(executor, {
                return_order_item_id, return_quantity, return_reason, created_at`,
     [orderId, description || null, orderItemId, quantity, reason, actorId]
   );
+  await require('./signal-service').syncDisputeSignal(request.id, db);
   return request;
 }
 
@@ -159,6 +161,7 @@ async function updateDisputeWorkflow(disputeId, marketId, patch, actorUserId, ex
       RETURNING ${DISPUTE_COLUMNS}`,
     [disputeId, nextStatus, nextResolution, closesNow, actorUserId]
   );
+  await require('./signal-service').syncDisputeSignal(disputeId, db);
   return { before, after: rows[0], changed:true };
 }
 
