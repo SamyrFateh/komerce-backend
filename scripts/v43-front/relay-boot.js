@@ -153,7 +153,7 @@
     const finishCurrent = () => state._relay.receiptDraft
       ? 'Terminer ou quitter le contrôle de la KOMBOX.'
       : 'Terminer ou quitter la session de remise.';
-    const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel']);
+    const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel', 'pickup-attest-local']);
     const reread = async () => {
       const act = app.querySelector('.v43-nav .tab.active button');
       const fresh = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
@@ -276,6 +276,12 @@
         if (!SES.authorized() || !SES.id()) throw new Error('Vérifier d’abord le code de retrait du client.');
         const code = val(c, '#phoneScan'); if (!code) throw new Error('Scanner ou saisir le code de l’article.');
         return { req: W0().sessionScan(SES.id(), { code }), done: (r, c2) => { SES.update(r.data && r.data.orders); wipe(c2, '#phoneScan'); } };
+      },
+      'pickup-attest-local': (c, ref) => {
+        if (currentTab() !== 'pickup' || !SES.id() || !SES.authorized()) throw new Error('Vérifier d’abord la session de retrait.');
+        if (!SES.localUnits().some(unit => unit.ref === ref && unit.selected === false)) throw new Error('Unité locale absente ou déjà attestée dans la session serveur.');
+        return { req: W0().sessionScan(SES.id(), { code: 'ARTICLE:' + ref }),
+          verify: () => SES.localUnits().some(unit => unit.ref === ref && unit.selected === true) };
       },
       'pickup-finish': () => { if (!SES.id() || !SES.authorized()) throw new Error('Vérifier d’abord la session de retrait.'); if (!SES.scanned()) throw new Error('Scanner au moins un article avant confirmation.'); return { req: W0().sessionConfirm(SES.id()), done: () => SES.clear() }; },
     };

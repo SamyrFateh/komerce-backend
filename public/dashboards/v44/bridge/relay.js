@@ -60,6 +60,16 @@
     const received = box => box.orders.length > 0 && box.orders.every(order =>
       order.items.length > 0 && order.items.every(item => item.received != null));
 
+    function localPickupUnits() {
+      const units = session.localUnits();
+      if (!units.length) return '';
+      return '<section><h3>Articles locaux · références unitaires</h3>' +
+        units.map(unit => '<div class="row"><span>' + esc(unit.ref) + '</span>' +
+          (unit.selected ? '<span>Attesté</span>' :
+            btn('Attester la remise de cette unité', 'pickup-attest-local', unit.ref, 'primary')) + '</div>').join('') +
+        '</section>';
+    }
+
     function pickup() {
       const current = session.view();
       if (current) {
@@ -68,7 +78,7 @@
           (ready ? 'Retrait autorisé' : 'Autorisation de retrait') + '</h2>' +
           btn('Quitter la remise', 'pickup-cancel') + '</div>' +
           (ready ? '<p>' + session.refs().map(esc).join(' · ') + '</p><p>' + session.scanned() + ' / ' + session.total() +
-            ' scanné(s)</p>' + (session.total() > 0 && session.scanned() === session.total()
+            ' scanné(s)</p>' + localPickupUnits() + (session.total() > 0 && session.scanned() === session.total()
               ? '<p>Tous les articles disponibles sont scannés</p>' : '') + btn('Confirmer la remise', 'pickup-finish', current.ref, 'good', !session.scanned())
           : '<label>Code de retrait <input id="pickupCode" type="password" maxlength="37" autocomplete="off"></label>' +
             btn('Vérifier le code', 'pickup-auth', current.ref, 'primary')) + '</section>';

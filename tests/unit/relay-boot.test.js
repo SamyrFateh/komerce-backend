@@ -107,7 +107,7 @@ function freshSession(){
  new Function('window','module',code)(win,undefined);
  return win.V43RelaySession;
 }
-async function operational({tab='tri',operator=false,draft=false,keepPending=false,status=200}={}){
+async function operational({tab='tri',operator=false,draft=false,keepPending=false,status=200,v2=false,keepUnitPending=false}={}){
  const events=[];
  const orderId='11111111-1111-4111-8111-111111111111';
  let rows=[{id:orderId,ref:'CMD1'}],scanned=0;
@@ -123,7 +123,8 @@ async function operational({tab='tri',operator=false,draft=false,keepPending=fal
      if(url.endsWith('/local-relay-receipt')&&!keepPending)rows=[];
      if(url.endsWith('/scan'))scanned=1;
    }
-   const data={sessionId:'s1',status:'OPEN',orders:[{reference:'CMD1',available:1,scanned}]};
+   const data={sessionId:'s1',status:'OPEN',orders:[v2?{reference:'KM-MO01-B7Q4X00',reference_version:2,available:1,scanned,
+     article_references:[{article_reference:'KM-MO01-B7Q4X01',local_unit:true,selected:scanned===1&&!keepUnitPending}]}:{reference:'CMD1',available:1,scanned}]};
    return {ok:status<300,status,json:async()=>data};
  });
  const session=freshSession();
@@ -195,4 +196,23 @@ test('réception locale : réponse incertaine 503 bloque le poste sans nouvelle 
  await x.run('relay-local-receipt');
  expect(x.r.app.innerHTML).toContain('Résultat non confirmé');
  await x.run('relay-local-receipt');expect(x.send).toHaveBeenCalledTimes(1);
+});
+
+test('V44 V2 attestation : uniquement une unité locale lue ; POST exact puis GET et relecture',async()=>{
+ const x=await operational({tab:'pickup',v2:true});
+ await x.run('pickup-attest-local','KM-MO01-B7Q4X01');expect(x.send).not.toHaveBeenCalled();
+ await x.run('pickup-open','KM-MO01-B7Q4X00');
+ await x.expectWrite(()=>x.run('pickup-auth'),'/api/pickup/client-session/open',{sessionRead:true});
+ await x.run('pickup-attest-local','KM-MO01-B7Q4X02');expect(x.send).toHaveBeenCalledTimes(2);
+ await x.expectWrite(()=>x.run('pickup-attest-local','KM-MO01-B7Q4X01'),'/api/pickup/client-session/s1/scan',{sessionRead:true});
+ expect(JSON.parse(x.send.mock.calls[2][1].body)).toEqual({code:'ARTICLE:KM-MO01-B7Q4X01'});
+ await x.run('pickup-attest-local','KM-MO01-B7Q4X01');expect(x.send).toHaveBeenCalledTimes(4);
+ expect(x.session.localUnits()).toEqual([{ref:'KM-MO01-B7Q4X01',selected:true}]);
+});
+test('V44 V2 : attestation 2xx sans preuve unitaire dans GET bloque toute autre écriture',async()=>{
+ const x=await operational({tab:'pickup',v2:true,keepUnitPending:true});
+ await x.run('pickup-open','KM-MO01-B7Q4X00');await x.run('pickup-auth');
+ await x.run('pickup-attest-local','KM-MO01-B7Q4X01');
+ expect(x.r.app.innerHTML).toContain('Relecture du comptoir impossible');
+ await x.run('pickup-finish');expect(x.send).toHaveBeenCalledTimes(4);
 });
