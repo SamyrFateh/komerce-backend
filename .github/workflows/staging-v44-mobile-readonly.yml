@@ -184,7 +184,9 @@ jobs:
               const source=urls.map(value=>{try{return new URL(value);}catch{return null;}})
                 .find(url=>url?.origin===origin && /^\/dashboards\/[a-zA-Z0-9_./-]+\.js(?::\d+){0,2}$/.test(url.pathname));
               const name=['Error','TypeError','ReferenceError','SyntaxError','RangeError','URIError','EvalError'].includes(error.name)?error.name:'OtherError';
-              report.failures.push({role,code:'PAGE_ERROR',name,source:source?.pathname.replace(/:\d+(?::\d+)?$/,'')||null});
+              const position=source?.pathname.match(/:(\d+):(\d+)$/);
+              report.failures.push({role,code:'PAGE_ERROR',name,source:source?.pathname.replace(/:\d+(?::\d+)?$/,'')||null,
+                line:position?Number(position[1]):null,column:position?Number(position[2]):null});
             });
             page.on('response',response=>{
               const u=new URL(response.url());

@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -132,4 +132,33 @@ test('D2.3 ECO late-mounted actions and simulation tables fit without hiding inp
   expect(componentCss).toContain('grid-template-columns:minmax(0,1fr)');
   expect(componentCss).not.toContain('overflow-x:hidden');
   expect(componentCss).not.toContain('display:none');
+});
+
+test('R-C: detached/replaced iframe documents cannot feed queued presentation callbacks', () => {
+  const host = {}, doc = { body: {}, defaultView: {} };
+  const frame = { isConnected: true, parentElement: host, contentDocument: doc };
+  expect(liveWorkspaceDocument(frame,doc,host)).toBe(true);
+  frame.contentDocument = { body: {}, defaultView: {} };
+  expect(liveWorkspaceDocument(frame,doc,host)).toBe(false);
+  frame.contentDocument = doc;
+  expect(liveWorkspaceDocument(frame,doc,{})).toBe(false);
+  frame.isConnected = false;
+  expect(liveWorkspaceDocument(frame,doc,host)).toBe(false);
+  frame.isConnected = true;
+  doc.defaultView = null;
+  expect(liveWorkspaceDocument(frame,doc,host)).toBe(false);
+});
+test('R-C: detached reader heading cannot suppress the shell or throw TypeError', () => {
+  const outer = { matches:()=>false, querySelector:()=>null, textContent:'Pilotage', toggleAttribute:jest.fn() };
+  const shell = { querySelector:selector=>selector==='h1'?outer:null };
+  const inner = { isConnected:true, getClientRects:()=>[{}], ownerDocument:{defaultView:null}, textContent:'Pilotage' };
+  const reader = {querySelector:selector=>selector==='h1'?inner:null};
+  expect(()=>markDuplicateCopy(shell,reader)).not.toThrow();
+  expect(outer.toggleAttribute).toHaveBeenLastCalledWith('data-v44-duplicate-copy',false);
+  inner.ownerDocument.defaultView={getComputedStyle:()=>({visibility:'visible'})};
+  markDuplicateCopy(shell,reader);
+  expect(outer.toggleAttribute).toHaveBeenLastCalledWith('data-v44-duplicate-copy',true);
+  inner.isConnected=false;
+  markDuplicateCopy(shell,reader);
+  expect(outer.toggleAttribute).toHaveBeenLastCalledWith('data-v44-duplicate-copy',false);
 });
