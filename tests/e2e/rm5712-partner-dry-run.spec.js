@@ -1470,13 +1470,255 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
       }finally{await carrier.ctx.close();}
     });
     if(transported) note('P02 arrivé, expédition exacte '+transported.shipRef);
+    // Chaque mutation reste un vrai clic sur le dossier exact. Toutes les valeurs métier
+    // sont lues indépendamment en PG; aucun writer SQL de contournement.
+    const customsDone=transported && await step('P02 douane et acheminement local (V44 + PG)',async()=>{
+      const endpoint=WS+'/shipping-customs/market/KM/international/'+encodeURIComponent(transported.shipRef);
+      const mark=label=>console.log('[J01 P02] '+label);
+      const shipment=async()=> (await db.query("SELECT stage,customs_shipment_id FROM international_shipments WHERE id=$1",[transported.shipId])).rows[0];
+      const proof=key=>'RM5712-FICTIF-'+key+'-'+p02Order.reference;
+      const open=async(key,role,hub=false)=>{
+        const req=await actor(key);let id;
+        try{const me=await req.get('/api/auth/me');expect(me.ok()).toBe(true);const user=await me.json();expect(user.role).toBe(role);id=user.id;}finally{await req.dispose();}
+        const ctx=await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-'+key+'.json')});
+        let allowed=null,count=0;
+        try{
+          await ctx.route('**/*',route=>{
+            const req=route.request(),u=new URL(req.url());
+            if(u.origin!==BASE)return route.abort('blockedbyclient');
+            if(['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue();
+            let body;try{body=req.postDataJSON()}catch(_){}
+            if(allowed&&count===0&&req.method()==='POST'&&u.pathname===allowed.path&&require('node:util').isDeepStrictEqual(body,allowed.body)){count++;return route.continue();}
+            if(allowed&&u.pathname===allowed.path)mark('mutation douane refusée ; champs divergents : '+[...new Set([...Object.keys(body||{}),...Object.keys(allowed.body)])].filter(k=>!require('node:util').isDeepStrictEqual(body?.[k],allowed.body[k])).join(','));
+            return route.abort('blockedbyclient');
+          });
+          const hp=await ctx.newPage();hp.setDefaultTimeout(15000);hp.setDefaultNavigationTimeout(20000);
+          const response=await hp.goto(BASE+'/admin'+(hub?'#'+new URLSearchParams({shippingMarket:'KM',shipment:transported.shipRef}):''),{waitUntil:'domcontentloaded'});
+          expect(response?.headers()['x-admin-generation']).toBe('v44-r0');
+          if(hub){
+            await hp.getByRole('button',{name:'Manifestes & preuves',exact:true}).click();
+          }else{
+            const market=hp.locator('#market');
+            await market.locator('option[value="KM"]').waitFor({state:'attached'});
+            if(await market.inputValue()!=='KM')await market.selectOption('KM');
+            const domain=hp.getByRole('navigation',{name:'Domaines',exact:true}).getByRole('button',{name:'Opérations',exact:true});
+            if(await domain.getAttribute('aria-current')!=='true')await domain.click();
+            const nav=hp.getByRole('navigation',{name:'Rubriques du domaine',exact:true}).getByRole('button',{name:'Expéditions & douane',exact:true});
+            if(await nav.getAttribute('aria-current')!=='page')await nav.click();
+            await hp.getByRole('button',{name:'En douane',exact:true}).click();
+            const reader=hp.locator('[data-wform="readJourney"]');
+            const choice=reader.locator('select[name="reference"]');
+            await expect(choice.locator('option[value='+JSON.stringify(transported.shipRef)+']')).toHaveCount(1,{timeout:15000});
+            await choice.selectOption(transported.shipRef);
+            await reader.locator('[data-w="readJourney"]').click();
+          }
+          await expect(hp.locator('[data-carrier-box='+JSON.stringify(transported.boxRef)+']')).toBeVisible({timeout:20000});
+          const post=async(name,kind,url,body,fields,status)=>{
+            mark(name+' : clic');
+            const form=hp.locator('[data-wform='+JSON.stringify(kind)+']');
+            await expect(form).toHaveCount(1);
+            if(kind!=='createCustoms')await expect(form.locator('[name="reference"]')).toHaveValue(transported.shipRef);
+            for(const [field,value] of Object.entries(fields)){
+              const control=form.locator('[name='+JSON.stringify(field)+']');
+              const tag=await control.evaluate(el=>el.tagName);
+              if(await control.getAttribute('type')==='hidden')await expect(control).toHaveValue(String(value));
+              else if(tag==='SELECT')await control.selectOption(String(value));
+              else await control.fill(String(value));
+            }
+            allowed={path:url,body};count=0;
+            try{
+              const [res]=await Promise.all([ctx.waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname===url,timeout:25000}),form.locator('[data-w='+JSON.stringify(kind)+']').click()]);
+              const data=await res.json().catch(()=>({}));expect(count).toBe(1);expect(res.status(),name+' '+String(data.code||data.error||'')).toBe(status);
+              expect(data.ok).toBe(true);expect(data.result).toBeTruthy();mark(name+' HTTP '+res.status());return data.result;
+            }finally{allowed=null;}
+          };
+          return {ctx,hp,id,post};
+        }catch(e){await ctx.close();throw e;}
+      };
+      expect(await shipment()).toMatchObject({stage:'arrived',customs_shipment_id:null});
+      const admin=await open('centre','admin');
+      try{
+        const date=new Date().toISOString().slice(0,10);
+        const created=await admin.post('création dossier douane','createCustoms',WS+'/shipping-customs/market/KM/customs/shipments',{shipment_date:date,cif_value_kmf:1000,parcel_refs:[]},{shipment_date:date,cif_value_kmf:1000},201);
+        const ref=created.shipment?.reference;
+        expect(typeof ref).toBe('string');expect(ref.length).toBeGreaterThan(0);
+        const {rows:customs}=await db.query("SELECT id,reference,created_by,cif_value_kmf,status FROM customs_shipments WHERE reference=$1",[ref]);
+        expect(customs).toHaveLength(1);expect(customs[0]).toMatchObject({reference:ref,created_by:admin.id,status:'pending'});expect(Number(customs[0].cif_value_kmf)).toBe(1000);
+        await expect(admin.hp.locator('[data-wform="linkCustoms"] select[name="customs_reference"] option[value='+JSON.stringify(ref)+']')).toHaveCount(1,{timeout:20000});
+        const link={customs_reference:ref,proof_ref:proof('customs-link')};
+        await admin.post('rattachement douane','linkCustoms',endpoint+'/link-customs',link,link,200);
+        expect(await shipment()).toMatchObject({stage:'arrived',customs_shipment_id:customs[0].id});
+        await expect(admin.hp.locator('[data-wform="customsAmount"]')).toBeVisible({timeout:20000});
+        const amount={amount_kmf:'0',proof_ref:proof('customs-amount')};
+        await admin.post('constat droits et taxes fictifs','customsAmount',endpoint+'/customs-amount',amount,amount,200);
+        const {rows:paid}=await db.query("SELECT status,customs_paid_kmf,declared_by FROM customs_shipments WHERE id=$1",[customs[0].id]);
+        expect(paid[0]).toMatchObject({status:'declared',declared_by:admin.id});expect(paid[0].customs_paid_kmf).not.toBeNull();expect(Number(paid[0].customs_paid_kmf)).toBe(0);
+        await expect(admin.hp.locator('[data-wform="transition"]')).toBeVisible({timeout:20000});
+        const release={to_stage:'customs_released',proof_ref:proof('customs-release')};
+        await admin.post('mainlevée','transition',endpoint+'/transition',release,release,200);
+        expect(await shipment()).toMatchObject({stage:'customs_released',customs_shipment_id:customs[0].id});
+        await expect(admin.hp.locator('[data-v44-stage]')).toHaveAttribute('data-v44-stage','customs_released',{timeout:20000});
+        const {rows:events}=await db.query("SELECT event_type,actor_id,proof_ref FROM international_shipment_events WHERE shipment_id=$1 AND proof_ref=ANY($2::text[]) ORDER BY occurred_at,id",[transported.shipId,[link.proof_ref,amount.proof_ref,release.proof_ref]]);
+        expect(events).toHaveLength(3);expect(events.every(e=>e.actor_id===admin.id)).toBe(true);
+        await admin.hp.screenshot({path:path.join(OUT,'J01-p02-customs-release.png'),timeout:10000});
+      }finally{await admin.ctx.close();}
+      const hub=await open('hub','agent_hub',true);
+      try{
+        const local={to_stage:'local_delivery',proof_ref:proof('local-delivery')};
+        await hub.post('acheminement local','transition',endpoint+'/transition',local,local,200);
+        expect(await shipment()).toMatchObject({stage:'local_delivery'});
+        const {rows:events}=await db.query("SELECT actor_id,proof_ref FROM international_shipment_events WHERE shipment_id=$1 AND event_type='stage_changed' AND to_stage='local_delivery'",[transported.shipId]);
+        expect(events).toEqual([{actor_id:hub.id,proof_ref:local.proof_ref}]);
+      }finally{await hub.ctx.close();}
+      return transported;
+    });
+    const relayReceived=customsDone && await step('P02 réception relais : KOMBOX et article exacts (V44 + PG)',async()=>{
+      const {articleCodesForShipment,planScans}=require('../../scripts/recette/canonical/relay-receipt-scan');
+      const {rows:orders}=await db.query("SELECT o.id,o.relais_id,o.user_id,oi.id AS order_item_id FROM orders o JOIN order_items oi ON oi.order_id=o.id JOIN hub_purchase_allocations a ON a.order_item_id=oi.id WHERE o.id=$1 AND a.id=$2",[p02Order.id,customsDone.allocationId]);
+      expect(orders).toHaveLength(1);const order=orders[0];
+      const labels=await articleCodesForShipment(db,customsDone.shipId,order.relais_id);
+      expect(labels).toHaveLength(1);expect(labels[0]).toMatchObject({order_item_id:order.order_item_id,box_unit_id:customsDone.boxId});
+      const plan=planScans(labels);expect(plan.box.reference).toBe(customsDone.boxRef);expect(plan.codes).toHaveLength(1);
+      const me=await http('relais_KM','GET','/api/auth/me');expect(me.status).toBe(200);const relayId=me.json.id||me.json.user?.id;
+      const cap=await http('relais_KM','GET',MD+'/session/capabilities');expect(cap.status).toBe(200);expect(cap.json.role).toBe('agent_relais');expect(cap.json.relay.market_code).toBe('KM');
+      const ctx=await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-relais_KM.json')});
+      const endpoint=WS+'/operations/market/KM/relay-shipments/'+encodeURIComponent(customsDone.shipRef)+'/receive';
+      const proof='RM5712-FICTIF-RELAIS-'+p02Order.reference;
+      const payload={scanned_labels:plan.codes,proof_ref:proof};
+      let writes=0;
+      try{
+        await ctx.route('**/*',route=>{
+          const req=route.request(),u=new URL(req.url());
+          if(u.origin!==BASE)return route.abort('blockedbyclient');
+          if(['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue();
+          let body;try{body=req.postDataJSON()}catch(_){}
+          if(writes===0&&req.method()==='POST'&&u.pathname===endpoint&&require('node:util').isDeepStrictEqual(body,payload)){writes++;return route.continue();}
+          return route.abort('blockedbyclient');
+        });
+        const hp=await ctx.newPage();hp.setDefaultTimeout(15000);
+        const resp=await hp.goto(BASE+'/admin',{waitUntil:'domcontentloaded'});expect(resp?.headers()['x-admin-generation']).toBe('v44-r0');
+        const frame=hp.frameLocator('#integrated-host iframe'),app=frame.locator('#app');
+        await app.locator('.v43-nav').getByRole('button',{name:/^Réception & tri/}).click();
+        const field=frame.locator('#phoneScan');
+        if(!await field.isVisible())await frame.locator('[data-do="phone-toggle"]').click();
+        const scan=async code=>{await field.fill(code);await field.press('Enter');};
+        await scan(plan.box.code);await expect(frame.locator('#toast')).toContainText('KOMBOX reconnue');
+        await scan(plan.codes[0]);await expect(app.getByText('1 / 1 scanné(s)',{exact:true})).toBeVisible();
+        await frame.locator('#v43ReceiptProof').fill(proof);
+        expect(await frame.locator('#v43ReceiptGap').isChecked()).toBe(false);
+        const [response]=await Promise.all([ctx.waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname===endpoint,timeout:25000}),frame.locator('[data-do="relay-finish"]').click()]);
+        expect(writes).toBe(1);expect(response.status()).toBe(201);
+        const result=(await response.json()).result;
+        expect(result).toMatchObject({reference:customsDone.shipRef,stage:'relay_received',complete:true});
+        expect(result.receipts).toHaveLength(1);expect(result.receipts[0]).toMatchObject({order_item_id:order.order_item_id,box_unit_id:customsDone.boxId,received:1});
+        const {rows:receipts}=await db.query("SELECT order_item_id,box_unit_id,relais_id,expected_qty,received_qty,received_by,proof_ref,incident_id FROM international_shipment_relay_receipts WHERE shipment_id=$1",[customsDone.shipId]);
+        expect(receipts).toEqual([{order_item_id:order.order_item_id,box_unit_id:customsDone.boxId,relais_id:order.relais_id,expected_qty:1,received_qty:1,received_by:relayId,proof_ref:proof,incident_id:null}]);
+        const {rows:physical}=await db.query("SELECT o.status::text AS order_status,p.status::text AS parcel_status,pi.qty_shipped,pi.qty_received,pi.qty_collected FROM orders o JOIN parcels p ON p.order_id=o.id JOIN parcel_items pi ON pi.parcel_id=p.id WHERE o.id=$1",[order.id]);
+        expect(physical).toEqual([{order_status:'available',parcel_status:'available',qty_shipped:1,qty_received:1,qty_collected:0}]);
+        await expect(frame.locator('#toast')).toContainText('Enregistré par le serveur');
+        await hp.screenshot({path:path.join(OUT,'J01-p02-relay-receipt.png'),timeout:10000});
+        console.log('[J01 P02] réception relais HTTP 201, article disponible et non remis');
+        return {...customsDone,order,relayId,articleCode:plan.codes[0]};
+      }finally{await ctx.close();}
+    });
+    if(relayReceived)await step('P02 remise client : code personnel, scan exact, confirmation (V44 + PG)',async()=>{
+      const c=relayReceived, endpoint='/api/pickup/client-session';
+      const {rows:eligible}=await db.query("SELECT o.id AS order_id,oi.id AS order_item_id,SUM(pi.qty_received-pi.qty_collected)::int AS available FROM orders o JOIN order_items oi ON oi.order_id=o.id JOIN parcel_items pi ON pi.order_item_id=oi.id JOIN parcels p ON p.id=pi.parcel_id AND p.cancelled_at IS NULL AND p.status='available' WHERE o.user_id=$1 AND o.relais_id=$2 AND o.payment_status='paid' AND o.status NOT IN ('cancelled','refunded') GROUP BY o.id,oi.id HAVING SUM(pi.qty_received-pi.qty_collected)>0",[c.order.user_id,c.order.relais_id]);
+      expect(eligible).toEqual([{order_id:c.order.id,order_item_id:c.order.order_item_id,available:1}]);
+      const {rows:prior}=await db.query("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('OPEN','ISSUED') AND expires_at>now()",[c.order.user_id,c.order.relais_id]);
+      expect(prior,'aucune session parasite avant délivrance du code').toHaveLength(0);
+      // Code obtenu dans la session authentifiée du client fictif; jamais dans les logs ni les captures.
+      const clientCtx=await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-client.json')});
+      let credential,sid;
+      try{
+        let sent=0;
+        await clientCtx.route('**/*',route=>{
+          const req=route.request(),url=new URL(req.url());
+          if(url.origin!==BASE)return route.abort('blockedbyclient');
+          if(['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue();
+          let body;try{body=req.postDataJSON()}catch(_){}
+          if(sent===0&&req.method()==='POST'&&url.pathname===endpoint+'/credential'&&require('node:util').isDeepStrictEqual(body,{relais_id:c.order.relais_id})){sent++;return route.continue();}
+          return route.abort('blockedbyclient');
+        });
+        const cp=await clientCtx.newPage();cp.setDefaultTimeout(15000);
+        await cp.goto(BASE+'/boutique/?market=KM',{waitUntil:'domcontentloaded'});
+        await cp.locator('.k-header-actions .k-header-nav-btn[data-tab="track"]').click();
+        const card=cp.locator('#k-track-view [data-withdrawal-relay='+JSON.stringify(c.order.relais_id)+']');
+        await expect(card).toHaveCount(1,{timeout:20000});
+        const [res]=await Promise.all([clientCtx.waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname===endpoint+'/credential',timeout:25000}),card.locator('button.k-withdrawal-action').click()]);
+        if(res.status()!==201||sent!==1)throw Error('RM5712_CREDENTIAL_NOT_ISSUED');
+        credential=(await res.json()).code;
+        if(!/^[A-HJ-NP-Z2-9]{8}$/.test(credential||''))throw Error('RM5712_CREDENTIAL_FORMAT');
+        const hash=require('node:crypto').createHash('sha256').update(credential).digest('hex');
+        const {rows:issued}=await db.query("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND code_hash=$3 AND status='ISSUED' AND expires_at>now()",[c.order.user_id,c.order.relais_id,hash]);
+        if(issued.length!==1)throw Error('RM5712_CREDENTIAL_SCOPE');sid=issued[0].id;
+      }catch(_){throw Error('RM5712_P02_CREDENTIAL_UI_RECONCILE');}finally{await clientCtx.close();}
+      const ctx=await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-relais_KM.json')});
+      let allowed=null,sent=0,phase='ouverture écran';
+      try{
+        await ctx.route('**/*',route=>{
+          const req=route.request(),url=new URL(req.url());
+          if(url.origin!==BASE)return route.abort('blockedbyclient');
+          if(['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue();
+          let body;try{body=req.postDataJSON()}catch(_){}
+          if(allowed&&sent===0&&req.method()==='POST'&&url.pathname===allowed.path&&require('node:util').isDeepStrictEqual(body,allowed.body)){sent++;return route.continue();}
+          return route.abort('blockedbyclient');
+        });
+        const hp=await ctx.newPage();hp.setDefaultTimeout(15000);
+        await hp.goto(BASE+'/admin',{waitUntil:'domcontentloaded'});
+        const frame=hp.frameLocator('#integrated-host iframe'),app=frame.locator('#app');
+        await app.locator('.v43-nav').getByRole('button',{name:/^Remise client/}).click();
+        await expect(frame.locator('#pickupActive')).toHaveCount(0);
+        const card=app.locator('.relay-order-card').filter({has:frame.getByRole('heading',{name:p02Order.reference,exact:true})});
+        await expect(card).toHaveCount(1);await card.locator('[data-do="pickup-open"]').click();
+        const post=async(tail,body,gesture)=>{
+          allowed={path:endpoint+tail,body};sent=0;
+          try{
+            const [r]=await Promise.all([ctx.waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname===endpoint+tail,timeout:25000}),gesture()]);
+            if(r.status()!==200||sent!==1)throw Error('RM5712_PICKUP_HTTP_'+r.status());
+            return r.json();
+          }finally{allowed=null;}
+        };
+        phase='autorisation retrait';
+        const code=frame.locator('#pickupCode');if(await code.getAttribute('type')!=='password')throw Error('RM5712_PICKUP_UNMASKED');
+        await code.fill(credential);
+        const opened=await post('/open',{credential},()=>frame.locator('[data-do="pickup-auth"]').click());
+        credential=null;
+        if(opened.sessionId!==sid||opened.orders?.length!==1||opened.orders[0].reference!==p02Order.reference)throw Error('RM5712_PICKUP_OPEN_SCOPE');
+        await expect(frame.locator('#pickupActive')).toContainText('Retrait autorisé');
+        phase='scan article';
+        const scanner=frame.locator('#phoneScan');if(!await scanner.isVisible())await frame.locator('[data-do="phone-toggle"]').click();
+        await scanner.fill(c.articleCode);
+        const scanned=await post('/'+sid+'/scan',{code:c.articleCode},()=>scanner.press('Enter'));
+        if(scanned.refused!==false||scanned.orders?.length!==1||scanned.orders[0].reference!==p02Order.reference||Number(scanned.orders[0].scanned)!==1)throw Error('RM5712_PICKUP_SCAN_SCOPE');
+        const {rows:items}=await db.query("SELECT order_id,order_item_id,label_id,scanned_by FROM pickup_client_session_items WHERE session_id=$1",[sid]);
+        expect(items).toEqual([{order_id:c.order.id,order_item_id:c.order.order_item_id,label_id:c.labelId,scanned_by:c.relayId}]);
+        phase='confirmation';
+        const finish=frame.locator('[data-do="pickup-finish"]');await expect(finish).toBeEnabled();
+        const result=await post('/'+sid+'/confirm',{},()=>finish.click());
+        if(result.success!==true||result.orders?.length!==1||result.orders[0].order_id!==c.order.id||result.orders[0].units!==1)throw Error('RM5712_PICKUP_CONFIRM_SCOPE');
+        const {rows:session}=await db.query("SELECT status,opened_by,user_id,relais_id FROM pickup_client_sessions WHERE id=$1",[sid]);
+        expect(session).toEqual([{status:'CONSUMED',opened_by:c.relayId,user_id:c.order.user_id,relais_id:c.order.relais_id}]);
+        const {rows:scans}=await db.query("SELECT scanned_by,pickup_method,pickup_relais_id FROM scans WHERE order_id=$1 AND step='collected'",[c.order.id]);
+        expect(scans).toEqual([{scanned_by:c.relayId,pickup_method:'PICKUP_CODE',pickup_relais_id:c.order.relais_id}]);
+        await expect(frame.locator('#pickupActive')).toHaveCount(0,{timeout:20000});
+        console.log('[J01 P02] remise client confirmée, session consommée, scan exact PG');
+      }catch(_){throw Error('RM5712_P02_PICKUP_RECONCILE phase '+phase);}finally{credential=null;await ctx.close();}
+    });
   }
   // Ne pas substituer P01 pour obtenir un vert J01.
-  // Le raccordement achat humain -> Hub -> relais est à compléter sur ce même identifiant.
+  // Aucun vert si la chaîne physique et l'encaissement exact ne sont pas prouvés.
   if (p02Order) await step('P02 continuité physique et financière', async () => {
-    const { rows: [state] } = await db.query('SELECT status, payment_status FROM orders WHERE id=$1', [p02Order.id]);
-    note('P02 ' + p02Order.reference + ' : ' + state.status + ' / ' + state.payment_status + ' / PO ' + (po?.id || 'non établie'));
-    expect(['delivered', 'collected', 'completed'], 'J01 P02 non remis : chaînage achat humain / Hub / relais non raccordé').toContain(state.status);
+    const {rows:[state]}=await db.query("SELECT o.status::text AS status,o.payment_status::text AS payment_status,(SELECT count(*)::int FROM cash_collections cc WHERE cc.order_id=o.id) AS cash_count,(SELECT count(*)::int FROM cash_confirmation_controls cc WHERE cc.order_id=o.id AND cc.state='CONFIRMED') AS cash_confirmed FROM orders o WHERE o.id=$1",[p02Order.id]);
+    expect(state).toMatchObject({status:'collected',payment_status:'paid',cash_count:1,cash_confirmed:1});
+    const {rows:physical}=await db.query("SELECT p.status::text AS status,pi.qty_shipped,pi.qty_received,pi.qty_collected FROM parcels p JOIN parcel_items pi ON pi.parcel_id=p.id WHERE p.order_id=$1",[p02Order.id]);
+    expect(physical).toEqual([{status:'collected',qty_shipped:1,qty_received:1,qty_collected:1}]);
+    const finance=await http('manager_KM','GET',WS+'/accounting/market/KM');
+    expect(finance.status).toBe(200);
+    const f=await openV43('cash');
+    await expect(f.locator('body')).toContainText('Encaissements nets attestés');
+    note('P02 remis : '+p02Order.reference+' ; paiement attesté une seule fois ; Finance KM consultable');
+    console.log('[J01 P02] clôture physique et encaissement exact réconciliés PG ; Finance KM lue');
   });
   note(steps.join(' | '));
   expect(blocked, 'étapes bloquantes J01 : ' + blocked.join(' || ')).toEqual([]);
