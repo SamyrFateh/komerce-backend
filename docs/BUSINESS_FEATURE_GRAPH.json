@@ -8503,6 +8503,27 @@
       {
         "feature": "dashboard",
         "category": "tests",
+        "declared": "tests/e2e/v44-r4-relay.spec.js",
+        "resolvedPath": "tests/e2e/v44-r4-relay.spec.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/integration/relay-operational-incidents-postgres.test.js",
+        "resolvedPath": "tests/integration/relay-operational-incidents-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v44-relay-amount-label.test.js",
+        "resolvedPath": "tests/unit/v44-relay-amount-label.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
         "declared": "tests/unit/hub-adapter.test.js",
         "resolvedPath": "tests/unit/hub-adapter.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -41111,6 +41132,10 @@
               {
                 "sourceFileId": "routes/admin/users.js",
                 "targetFile": "services/incident-write-service.js"
+              },
+              {
+                "sourceFileId": "tests/integration/relay-operational-incidents-postgres.test.js",
+                "targetFile": "services/incident-governance.js"
               }
             ]
           },
@@ -41452,6 +41477,10 @@
               {
                 "sourceFileId": "tests/unit/canonical-import-runtime-boundary.test.js",
                 "targetFile": "bootstrap/html-routes.js"
+              },
+              {
+                "sourceFileId": "tests/integration/relay-operational-incidents-postgres.test.js",
+                "targetFile": "db.js"
               },
               {
                 "sourceFileId": "tests/unit/parcel-reference-dashboard-regression.test.js",
@@ -41924,6 +41953,10 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "services/relay-dashboard-queries.js",
+                "targetFile": "services/market-delegation-service.js"
+              },
               {
                 "sourceFileId": "services/finance-accounting-workspace.js",
                 "targetFile": "services/market-delegation-service.js"
@@ -56330,7 +56363,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2741
+        "filesObserved": 2744
       },
       "boutique": {
         "filesObserved": 221,

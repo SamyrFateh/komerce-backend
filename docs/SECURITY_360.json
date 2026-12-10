@@ -2,8 +2,8 @@
   "generatedAt": "2026-12-10T20:09:29.932Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 993,
-    "protected": 936,
+    "total": 994,
+    "protected": 937,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -6570,6 +6570,13 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "POST /api/relay/tracking/{id}/identity",
+      "level": "PROTECTED",
+      "roles": [
         "agent_relais"
       ]
     },
