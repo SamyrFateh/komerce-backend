@@ -16,7 +16,27 @@
     const step = query?.get('recette');
     const recipe = query?.has('recette') ? { market: query.get('market'), order: query.get('order') } : null;
     if (recipe && !['G09', 'G10'].includes(step)) { denied(); return; }
-    const state = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
+    // V44 #5795 : le suivi est le premier écran. Aucune lecture des
+    // dossiers nominatifs opérationnels tant qu'un autre espace n'est pas ouvert.
+    const trackingFirst = embedded && !!nativeMount && !recipe;
+    const A = window.V43RelayAdapter;
+    const trackingCaps = trackingFirst ? await fetchJson('/api/market-delegation/session/capabilities') : null;
+    const trackingState = () => A.build({caps: trackingCaps, orders:{orders:[]}});
+    const state = trackingFirst ? trackingState() : await A.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
+    const trackingAccess = trackingFirst ? {
+      load: async () => {
+        const fresh = await A.load(fetchJson, null, {operational:true});
+        if (fresh.denied || !fresh._relay?.canScan || fresh._relay.relaisId !== state._relay.relaisId)
+          throw new Error('Périmètre du comptoir non relu.');
+        Object.keys(state).forEach(k => delete state[k]);
+        Object.assign(state,fresh);
+      },
+      clear: () => {
+        const fresh = trackingState();
+        Object.keys(state).forEach(k => delete state[k]);
+        Object.assign(state,fresh);
+      },
+    } : null;
     if (state.denied) { denied(); return; }
     // Bandeau du shell V44 : le libellé figé « Consultation · lecture seule » (réécrit à chaque navigation) ne s'applique pas à un responsable de marché qui détient des gestes d'exécution.
     try {
@@ -350,7 +370,7 @@
       },
     };
     new MutationObserver(sync).observe(app, { childList: true });
-    if (nativeMount) native = nativeMount(state);
+    if (nativeMount) native = nativeMount(state, trackingAccess);
     else window.V43HubRender(state);
     if (step) app.querySelector('[data-do="v43-tab"][data-id="'+(step==='G09'?'tri':'pickup')+'"]')?.click();
     sync();
