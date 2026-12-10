@@ -56,10 +56,16 @@
     const text = normalize(left);
     return Boolean(text && text === normalize(right));
   }
+  // A queued observer can outlive an iframe's previous document, even
+  // when the iframe element itself is reused for another navigation.
+  function liveWorkspaceDocument(frame,doc,host) {
+    return Boolean(frame?.isConnected && host && frame.parentElement === host &&
+      doc?.body && doc.defaultView && frame.contentDocument === doc);
+  }
   function markDuplicateCopy(shell,reader) {
     if (!shell) return;
-    const visible = el => el && el.getClientRects().length &&
-      el.ownerDocument.defaultView.getComputedStyle(el).visibility === 'visible';
+    const visible = el => Boolean(el?.isConnected && el.getClientRects().length &&
+      el.ownerDocument.defaultView?.getComputedStyle(el).visibility === 'visible');
     for (const selector of ['h1','.sub']) {
       const outer = shell.querySelector(selector);
       const inner = reader?.querySelector(selector);
@@ -251,7 +257,7 @@
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy };
     return;
   }
 
@@ -532,7 +538,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       if (physical) doc.documentElement.classList.add('km-mobile-physical');
       function tables() {
         for (const table of doc.querySelectorAll(tableScopeSelector)) {
-          if (table.closest('[data-km-mobile-table-scroll]') || table.parentElement.closest('table')) continue;
+          if (!table.isConnected || !table.parentElement || table.closest('[data-km-mobile-table-scroll]') || table.parentElement.closest('table')) continue;
           const wrapper = doc.createElement('div');
           wrapper.className = 'km-mobile-table-scroll';
           wrapper.dataset.kmMobileTableScroll = '';
@@ -541,6 +547,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         }
       }
       function refreshPhysical() {
+        if (!documents.has(doc) || !doc.defaultView || !doc.body) return;
         tables();
         if (physical === 'hub') syncPoPicker(doc);
         if (physical === 'relay' && scannerAllowed(actor, destinations)) {
@@ -560,8 +567,9 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       documents.set(doc,{style,observer});
       refreshPhysical();
     }
-    const presentationBindings = new WeakMap();
+    const presentationBindings = new Map();
     function syncPresentation() {
+      const keepPresentation = new Set();
       const shellHeading = document.querySelector('#main > .heading');
       const activeReader = document.querySelector('#main > [data-v44-workspace] > iframe');
       // Reset stale duplicate marks on navigation/reload; only the current
@@ -579,11 +587,18 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
             continue;
           }
           const host = frame.parentElement;
+          if (!liveWorkspaceDocument(frame,doc,host)) continue;
           const key = host.dataset.v44Workspace;
+          const previousBinding = presentationBindings.get(doc);
+          if (previousBinding && (previousBinding.host !== host || previousBinding.frame !== frame)) {
+            previousBinding.observer.disconnect();
+            presentationBindings.delete(doc);
+          }
           if (frame === activeReader && !repeatedReaderHeading.has(key)) markDuplicateCopy(shellHeading,null);
           if (repeatedReaderHeading.has(key)) {
+            keepPresentation.add(doc);
             const updateCopy = () => {
-              if (!frame.isConnected || frame.parentElement.dataset.v44Workspace !== current()) return;
+              if (!liveWorkspaceDocument(frame,doc,host) || host.dataset.v44Workspace !== current()) return;
               const heading = document.querySelector('#main > .heading');
               const authorized = destinations.includes(key) && doc.location.origin === location.origin &&
                 workspacePath(key,doc.location.pathname);
@@ -593,19 +608,21 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
             if (!presentationBindings.has(doc)) {
               const observer = new MutationObserver(updateCopy);
               observer.observe(doc.body,{childList:true,subtree:true,characterData:true});
-              presentationBindings.set(doc,observer);
+              presentationBindings.set(doc,{observer,host,frame});
             }
             updateCopy();
           }
           if (readerHeading.has(key) && workspacePath(key,doc.location.pathname) && destinations.includes(key)) {
+            keepPresentation.add(doc);
             const update = () => {
+              if (!liveWorkspaceDocument(frame,doc,host) || host.dataset.v44Workspace !== current()) return;
               const title = doc.querySelector('main h1');
               host.toggleAttribute('data-v44-reader-heading',Boolean(title?.textContent.trim()));
             };
             if (!presentationBindings.has(doc)) {
               const observer = new MutationObserver(update);
               observer.observe(doc.body,{childList:true,subtree:true,characterData:true});
-              presentationBindings.set(doc,observer);
+              presentationBindings.set(doc,{observer,host,frame});
             }
             update();
           }
@@ -623,6 +640,12 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
             }
           }
         } catch { /* Do not alter foreign or inaccessible documents. */ }
+      }
+      for (const [doc,binding] of presentationBindings) {
+        if (!keepPresentation.has(doc)) {
+          binding.observer.disconnect();
+          presentationBindings.delete(doc);
+        }
       }
     }
     function syncComponents() {
