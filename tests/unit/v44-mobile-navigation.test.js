@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, embeddedSourcingCss } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -34,7 +34,8 @@ test('mobile components attach only to canonical consultation workspace paths', 
   expect(workspacePath('orders','/dashboards/v43/orders/index.html')).toBe(true);
   expect(workspacePath('cash','/dashboards/v43/finance/index.html')).toBe(true);
   expect(workspacePath('orders','/dashboards/v43/clients/index.html')).toBe(false);
-  expect(workspacePath('relay','/dashboards/v43/relay/index.html')).toBe(false);
+  expect(workspacePath('relay','/dashboards/v43/relay/index.html')).toBe(true);
+  expect(workspacePath('relay','/dashboards/v43/hub/index.html')).toBe(false);
   expect(workspacePath('hub','/dashboards/v43/hub/index.html')).toBe(false);
   expect(workspacePath('shipping','/dashboards/v43/shipping/index.html')).toBe(false);
 });
@@ -58,4 +59,26 @@ test('physical srcdoc projection requires active page and authorized actor', () 
   expect(physicalFrameAllowed('hub','relay','agent_hub',['hub','relay'])).toBe(false);
   expect(physicalFrameAllowed('hub','hub','agent_relais',['hub'])).toBe(false);
   expect(physicalFrameAllowed('hub','hub','admin',[])).toBe(false);
+});
+
+
+test('design sweep keeps live reader headings and scopes on selected embedded workspaces only', () => {
+  expect([...readerHeading]).toEqual(['clients','cash','eco']);
+  expect(readerHeading.has('hub')).toBe(false);
+  expect(readerHeading.has('relay')).toBe(false);
+  expect(sourcingFramePath('/dashboards/v43/sourcing/index.html','?v44_tab=overview')).toBe(true);
+  expect(sourcingFramePath('/dashboards/v43/sourcing/index.html','?v44_tab=passages')).toBe(true);
+  expect(sourcingFramePath('/dashboards/v43/sourcing/index.html','')).toBe(false);
+  expect(sourcingFramePath('/dashboards/v43/sourcing/index.html','?v44_tab=sources')).toBe(false);
+  expect(sourcingFramePath('/dashboards/v43/clients/index.html','?v44_tab=overview')).toBe(false);
+  expect(embeddedSourcingCss).toContain('nav.tabs[aria-label="Rubriques Sourcing"]');
+  expect(embeddedSourcingCss).not.toContain('sl-back');
+});
+test('design sweep adapts Sourcing and ECO grids and relay forms without hiding controls', () => {
+  expect(componentCss).toContain('.sl-flow');
+  expect(componentCss).toContain('.workspace aside');
+  expect(componentCss).toContain('.tablewrap');
+  expect(componentCss).toContain('#other-actions, dialog');
+  expect(componentCss).toContain('min-height:44px');
+  expect(componentCss).not.toContain('display:none');
 });
