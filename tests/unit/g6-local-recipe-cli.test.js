@@ -1,3 +1,4 @@
+/** @test-kind unit @test-runner jest @test-requires none */
 'use strict';
 const {plan,assertEnvironment,assertTarget,main}=require('../../scripts/recette/local/recipe-cli');
 const matrix=require('../../docs/recette/G6_PRE_STRESS_BUSINESS_SCENARIOS.json');
