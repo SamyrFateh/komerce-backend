@@ -89,6 +89,8 @@ jobs:
       RM5712_BASE_URL: http://127.0.0.1:3912
       PORT: '3912'
       HOST: 127.0.0.1
+      FRONTEND_URL: http://127.0.0.1:3912
+      ALLOWED_ORIGINS: http://127.0.0.1:3912
       V43_FRONT: '1'
       V44_FRONT: '1'
       KOMERCE_GROUPED_PURCHASING: '1'
