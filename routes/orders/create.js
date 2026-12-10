@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       middleware/auth.js, services/order-checkout-service.js,
+ * @depends       middleware/auth.js, services/order-reference-v2.js, services/order-checkout-service.js,
  *                services/cart-share-service.js, utils/rates.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       finance_config
@@ -40,6 +40,7 @@ const { authenticateOrCreateGuest }      = require('../../middleware/auth-guest'
 const { validate }                       = require('../../middleware/validate');
 const { orders }                         = require('../../validators');
 const { runOrderCheckout }               = require('../../services/order-checkout-service');
+const { orderProjection } = require('../../services/order-reference-v2');
 const { renderCartQuotePdf } = require('../../services/documents/cart-quote-pdf');
 const { quotePublicCart, PublicQuoteError } = require('../../services/public-cart-quote-service');
 const { MarketCommercialPriceError } = require('../../services/market-commercial-price-service');
@@ -135,6 +136,7 @@ router.post('/', authenticateOrCreateGuest, validate(orderCreateSchema), async (
     order: {
       id: order.id,
       reference: order.reference,
+      ...orderProjection(order.reference),
       status: order.status,
       total_kmf: order.total_kmf,
       total_eur: order.total_eur,

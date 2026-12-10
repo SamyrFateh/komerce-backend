@@ -43,6 +43,22 @@ function parseReference(value) {
     reference: value, shortReference: root + suffix, orderReference: prefix + '00' };
 }
 
+function isShortReference(value) {
+  return typeof value === 'string' && SHORT.test(value);
+}
+
+function orderProjection(value) {
+  const ref = parseReference(value);
+  return ref?.ordinal === 0 ? { short_reference: ref.shortReference, reference_version: 2 } : {};
+}
+
+// Internal UUID-based wave tokens are never exposed to an operator.
+function waveDisplayCode(value) {
+  if (typeof value !== 'string') return null;
+  if (/^[A-Z]:[0-9a-f]{32}$/.test(value)) return value[0];
+  return /^[A-Z][A-HJ-NP-Z2-9]{2}$/.test(value) ? value : null;
+}
+
 function isOrderReference(value) {
   const ref = parseReference(value);
   return Boolean(ref && ref.ordinal === 0);
@@ -132,7 +148,7 @@ async function reserveOrderUnits(client, { orderId, orderItemId, firstOrdinal, q
   }
   const { rowCount } = await client.query(
     `INSERT INTO order_reference_units(order_id,order_item_id,ordinal,item_ordinal)
-     SELECT $1,$2,$3+n-1,n FROM generate_series(1,$4::integer) n`,
+     SELECT $1,$2,$3::integer+n-1,n FROM generate_series(1,$4::integer) n`,
     [orderId, orderItemId, firstOrdinal, quantity]);
   if (rowCount !== quantity) throw failure('ORDER_REFERENCE_V2_UNIT_RESERVATION_INCOMPLETE');
 }
@@ -184,7 +200,8 @@ async function readHubLabelReference(client, { orderId, labelId, parentReference
 
 module.exports = {
   LETTERS, SYMBOLS, CAPACITY_PER_LETTER, MAX_UNITS, requested, parseReference,
-  isOrderReference, buildUnitReference, expandShortReference, checkoutUnitCount,
+  isOrderReference, isShortReference, orderProjection, waveDisplayCode, projectUnit,
+  buildUnitReference, expandShortReference, checkoutUnitCount,
   encodeSlot, saturatedLetters, reserveRoot, reserveOrderUnits, bindHubLabel,
   readHubLabelReference,
 };

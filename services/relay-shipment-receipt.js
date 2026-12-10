@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        authenticated_relay_actor, server_resolved_market, shipment_reference, per_item_received_quantities
  * @outputs       shipment_content_tree, immutable_relay_receipts, traceable_incidents
- * @depends       db, services/incident-write-service.js
+ * @depends       db, services/incident-write-service.js, services/order-reference-v2.js
  * @used-by       routes/admin-operations-workspace.js
- * @db-read       international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels, order_delivery_waves, hub_scan_labels, hub_scan_label_box_scans
+ * @db-read       order_reference_unit_labels, international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels, order_delivery_waves, hub_scan_labels, hub_scan_label_box_scans
  * @db-write      international_shipment_relay_receipts, international_shipments, international_shipment_events, incidents
  * @db-txn        withTransaction
  * @doctrine      relay_reception_attested_by_relay, no_status_deduced_from_hub_or_admin, market_scope_server_owned
@@ -22,6 +22,7 @@
  */
 'use strict';
 const db = require('../db');
+const referenceV2 = require('./order-reference-v2');
 const { createScanIncident } = require('./incident-write-service');
 const { projectRelayReceiptToClientParcels, makeAttestedQuantitiesAvailable } = require('./relay-parcel-item-reconciliation');
 
@@ -132,12 +133,39 @@ async function readBoxExpectation({ marketId, relaisId, label }, q = db) {
   const { rows: waves } = orderIds.length ? await q.query(
     `SELECT o.id AS order_id, w.client_code FROM orders o
        LEFT JOIN order_delivery_waves w ON w.id = o.delivery_wave_id WHERE o.id = ANY($1::uuid[])`, [orderIds]) : { rows: [] };
-  const codeBy = new Map(waves.map((w) => [w.order_id, w.client_code || null]));
+  const codeBy = new Map(waves.map((w) => [w.order_id, referenceV2.waveDisplayCode(w.client_code)]));
+  const unitByItem = new Map();
+  const v2Expected = expected.filter(e => referenceV2.isOrderReference(e.order_ref));
+  if (v2Expected.length) {
+    // Only physical labels actually associated with this box, never all
+    // commercial units of the line (which may be split across other boxes).
+    const { rows: labels } = await q.query(
+      `SELECT b.order_id,b.order_item_id,b.ordinal,o.reference AS order_ref
+         FROM hub_scan_label_box_scans s
+         JOIN hub_scan_labels l ON l.id=s.label_id AND l.allocation_id=s.allocation_id
+         JOIN order_reference_unit_labels b ON b.label_id=l.id
+         JOIN orders o ON o.id=b.order_id
+        WHERE s.box_unit_id=$1 AND s.removed_at IS NULL
+          AND l.market_id=$2 AND l.relais_id=$3 AND o.market_id=$2 AND o.relais_id=$3
+          AND b.order_item_id=ANY($4::uuid[])
+        ORDER BY b.ordinal`,
+      [label.physical_unit_id,marketId,relaisId,v2Expected.map(e=>e.order_item_id)]);
+    for (const unit of labels) {
+      if (!unitByItem.has(unit.order_item_id)) unitByItem.set(unit.order_item_id, []);
+      unitByItem.get(unit.order_item_id).push(referenceV2.projectUnit(unit.order_ref,unit.ordinal));
+    }
+  }
   return {
     shipment_reference: h.shipment_reference, stage: h.stage, box_reference: expected[0] ? expected[0].unit_ref : null,
     items: expected.map((e) => ({
       order_item_id: e.order_item_id, product: e.product_name, expected_in_box: Number(e.in_box),
-      repere: codeBy.get(e.order_id) || null, // repère du moteur ; null si le moteur est désactivé
+      repere: codeBy.get(e.order_id) || null, // repère du moteur ; jamais le jeton interne
+      ...(referenceV2.isOrderReference(e.order_ref) ? {
+        order_reference: e.order_ref,
+        order_short_reference: referenceV2.parseReference(e.order_ref).shortReference,
+        article_references: unitByItem.get(e.order_item_id) || [],
+        article_references_complete: (unitByItem.get(e.order_item_id) || []).length === Number(e.in_box),
+      } : {}),
       attested: receiptBy.has(e.order_item_id),
       received: receiptBy.has(e.order_item_id) ? receiptBy.get(e.order_item_id) : null,
     })),
