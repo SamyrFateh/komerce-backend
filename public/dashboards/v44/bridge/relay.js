@@ -103,7 +103,34 @@
       const summary=make('p','muted');summary.setAttribute('role','status');
       const rows=make('div');const pager=make('div','row');const prev=button('Précédent'),next=button('Suivant');pager.append(prev,next);
       slot.append(head,subtitle,form,summary,rows,pager);
-      let offset=0,reference='',status='';
+      let offset=0,reference='',status='',activeIdentity=null;
+      const clearIdentity=()=>{if(activeIdentity){activeIdentity.clear();activeIdentity=null;}};
+      const identityControl=(detail,order)=>{
+        const area=make('div','row'),out=make('div','muted');
+        const reveal=button('Consulter l’identité du client');out.setAttribute('role','status');
+        area.append(reveal,out);let revision=0,opened=false;
+        const clear=()=>{revision++;opened=false;out.replaceChildren();reveal.disabled=false;reveal.textContent='Consulter l’identité du client';};
+        const entry={clear};
+        detail.addEventListener('toggle',()=>{if(!detail.open){clear();if(activeIdentity===entry)activeIdentity=null;}});
+        reveal.addEventListener('click',async()=>{
+          if(opened){clear();if(activeIdentity===entry)activeIdentity=null;return;}
+          if(!detail.open||tab()!=='tracking'||trackingSlot!==slot)return;
+          clearIdentity();activeIdentity=entry;
+          const seq=++revision;reveal.disabled=true;out.textContent='Consultation…';
+          try{
+            const res=await fetch('/api/relay/tracking/'+encodeURIComponent(order.id)+'/identity',{
+              method:'POST',credentials:'same-origin',cache:'no-store',
+              headers:{Accept:'application/json','Content-Type':'application/json'},body:'{}'});
+            if(!res.ok)throw Error('Consultation refusée');
+            const data=await res.json();
+            if(seq!==revision||!detail.open||!area.isConnected||tab()!=='tracking'||trackingSlot!==slot)return;
+            out.replaceChildren(make('strong','',typeof data.name==='string'?data.name:'Nom non renseigné'),make('p','muted',typeof data.phone==='string'?data.phone:'Téléphone non renseigné'));
+            opened=true;reveal.textContent='Masquer l’identité';
+          }catch(e){if(seq===revision&&detail.open&&area.isConnected&&tab()==='tracking'&&trackingSlot===slot)out.textContent='Consultation indisponible.';}
+          finally{if(seq===revision)reveal.disabled=false;}
+        });
+        return area;
+      };
       const card=order=>{
         const f=trackingFacts(order),article=make('article','relay-order-card');
         article.dataset.trackingOrder=order.reference;
@@ -112,21 +139,32 @@
         const phase=make('span','state-tag',trackingStatus(order));heading.append(title,phase);
         const metrics=make('div','relay-order-counts');
         for(const [label,value] of [['Commandés',f.total],['Disponibles',f.ready],['Remis',f.handed]]){const metric=make('div');metric.append(make('strong','',numberLabel(value)),make('small','',label));metrics.append(metric);}
-        detail.append(heading,metrics,make('p','muted',order.payment_status==='paid'?'Paiement confirmé':order.payment_status==='pending'?'Paiement attendu':'Paiement : non projeté'));
+        heading.append(metrics);
+        detail.append(heading,make('p','muted',order.payment_status==='paid'?'Paiement confirmé':order.payment_status==='pending'?'Paiement attendu':'Paiement : non projeté'));
         if(Number(order.incidents_open)>0)detail.append(make('p','notice warn',String(order.incidents_open)+' incident(s) ouvert(s)'));
         for(const item of order.items||[]){
           const line=make('div','relay-order-unit v34-surface');line.dataset.trackingItem=item.id;
           const meta=make('div','relay-unit-meta grow');meta.append(make('strong','',item.product||'Article non projeté'));
+          if(typeof item.variant==='string'&&item.variant.trim())meta.append(make('small','muted',item.variant));
+          // Existing same-origin media only; no new external call on this privacy screen.
+          try {
+            const origin=window.parent.location.origin;
+            const url=new URL(item.image_url||'',origin);
+            if(item.image_url&&url.origin===origin&&/^https?:$/.test(url.protocol)&&!url.username&&!url.password){
+              const img=make('img','thumb');img.src=url.href;img.alt='';img.loading='lazy';img.width=48;img.height=48;img.referrerPolicy='no-referrer';line.append(img);
+            }
+          }catch{/* miniature non projetée */}
           const refs=(item.article_references||[]).map(u=>u.article_short_reference).filter(Boolean);
           if(refs.length)meta.append(make('small','muted',refs.join(' · ')));
           meta.append(make('small','muted','Quantité '+numberLabel(item.quantity)+' · Expédiés '+numberLabel(item.shipped)+' · Reçus '+numberLabel(item.received)));
           meta.append(make('small','muted','Disponibles '+numberLabel(item.ready)+' · Remis '+numberLabel(item.handed)));
           line.append(meta);detail.append(line);
         }
-        detail.append(make('p','muted','Identité du client protégée.'));
+        detail.append(make('p','muted','Identité du client protégée.'),identityControl(detail,order));
         article.append(detail);return article;
       };
       async function load(){
+        clearIdentity();
         const seq=++trackingRevision;
         summary.textContent='Lecture des commandes…';rows.replaceChildren();prev.disabled=true;next.disabled=true;
         try{
@@ -239,6 +277,8 @@
     window.kmCashSnapshot = window.kmCashAction = () => undefined;
     function project() {
       S.v43 = state.v43;
+      S._relay = state._relay;
+      S._product = state._product;
       S.ships = shipments().map(ship => ({ id: ship.reference, state: 'departed' }));
       S.boxes = shipments().flatMap(ship => ship.boxes.map(box => ({
         id: box.ref, ship: ship.reference, state: box.state, relayReceipt: received(box),
@@ -342,7 +382,9 @@
         }
         if(tab()==='tracking'){
           openingOperation=true;
-          trackingRevision++;trackingSlot=null;
+          trackingRevision++;
+          trackingSlot?.replaceChildren();
+          trackingSlot=null;
           Promise.resolve(trackingAccess.load()).then(()=>{
             S.relayTab=id;scannerEnabled=false;render();
           }).catch(()=>{tell('Lecture du poste impossible. Réessayez.',true);render();})

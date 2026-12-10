@@ -525,3 +525,36 @@ describe('getRelayTracking (#5795)', () => {
     expect(db.query).not.toHaveBeenCalled();
   });
 });
+
+describe('revealRelayTrackingIdentity (#5795)',()=>{
+  const actor={role:'agent_relais',id:'11111111-1111-4111-8111-111111111111',relais_id:'22222222-2222-4222-8222-222222222222'};
+  const orderId='33333333-3333-4333-8333-333333333333';
+  const marketId='44444444-4444-4444-8444-444444444444';
+  const row={id:orderId,market_id:marketId,relais_id:actor.relais_id,name:'Client test',phone:'+2690000000',email:'NEVER'};
+  test('lecture bornée, audit sans coordonnées avant réponse minimale',async()=>{
+    db.query.mockResolvedValueOnce({rows:[row]}).mockResolvedValueOnce({rows:[]});
+    const result=await relayQueries.revealRelayTrackingIdentity(actor,orderId);
+    expect(db.query.mock.calls[0][0]).toContain('o.id=$2 AND o.relais_id=$1');
+    expect(db.query.mock.calls[0][0]).toContain('o.simulation_scope IS NULL');
+    expect(db.query.mock.calls[0][1]).toEqual([actor.relais_id,orderId]);
+    const [sql,args]=db.query.mock.calls[1];
+    expect(sql).toContain('INSERT INTO market_delegation_audit');
+    expect(args).toContain('RELAY_TRACKING_IDENTITY_REVEALED');
+    expect(JSON.stringify(args)).not.toContain(row.name);
+    expect(JSON.stringify(args)).not.toContain(row.phone);
+    expect(result).toEqual({name:row.name,phone:row.phone});
+  });
+  test('hors relais ou commande inexistante : aucune révélation ni audit',async()=>{
+    db.query.mockResolvedValueOnce({rows:[]});
+    await expect(relayQueries.revealRelayTrackingIdentity(actor,orderId)).resolves.toBeNull();
+    expect(db.query).toHaveBeenCalledTimes(1);
+  });
+  test('échec audit : aucune identité retournée',async()=>{
+    db.query.mockResolvedValueOnce({rows:[row]}).mockRejectedValueOnce(Error('journal indisponible'));
+    await expect(relayQueries.revealRelayTrackingIdentity(actor,orderId)).rejects.toThrow('journal indisponible');
+  });
+  test('acteur non affecté : refus avant toute lecture',async()=>{
+    await expect(relayQueries.revealRelayTrackingIdentity({...actor,relais_id:null},orderId)).rejects.toMatchObject({status:403});
+    expect(db.query).not.toHaveBeenCalled();
+  });
+});

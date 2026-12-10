@@ -83,6 +83,7 @@ jest.mock('../../services/relay-dashboard-queries', () => ({
   getOrders: jest.fn(),
   getOrderDetail: jest.fn(),
   getRelayTracking: jest.fn(),
+  revealRelayTrackingIdentity: jest.fn(),
 }));
 
 const compensation = require('../../services/relay-return-compensation-service');
@@ -146,6 +147,28 @@ describe('routes/relay-dashboard', () => {
     });
   });
 
+  describe('POST /tracking/:id/identity (#5795)',()=>{
+    test('révélation explicite, réponse privée et identité acteur serveur',async()=>{
+      queries.revealRelayTrackingIdentity.mockResolvedValueOnce({name:'Test',phone:'123'});
+      const res=await request(buildApp()).post('/api/relay-dashboard/tracking/order-1/identity').send({relais_id:'other'});
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('private, no-store');
+      expect(queries.revealRelayTrackingIdentity).toHaveBeenCalledWith(mockUser,'order-1',{includeSimulation:expect.any(Boolean)});
+      expect(res.body).toEqual({name:'Test',phone:'123'});
+    });
+    test('aucune identité hors périmètre',async()=>{
+      queries.revealRelayTrackingIdentity.mockResolvedValueOnce(null);
+      const res=await request(buildApp()).post('/api/relay-dashboard/tracking/order-1/identity');
+      expect(res.status).toBe(404);
+      expect(res.body).not.toHaveProperty('name');
+    });
+    test('refuse les autres rôles avant lecture',async()=>{
+      mockUser={id:'admin-1',role:'admin'};
+      const res=await request(buildApp()).post('/api/relay-dashboard/tracking/order-1/identity');
+      expect(res.status).toBe(403);
+      expect(queries.revealRelayTrackingIdentity).not.toHaveBeenCalled();
+    });
+  });
   describe('GET /dashboard', () => {
     test('renvoie les KPIs pour un agent relais', async () => {
       queries.getDashboardKPIs.mockResolvedValueOnce({ pending: 3, delivered: 10 });
