@@ -91,6 +91,7 @@ async function main() {
   const hubId = await ensureUser(db, vault, 'hub', { fullName: 'RM5712 Agent Hub', email: 'rm5712.hub@rm5712.local', role: 'agent_hub', phone: null, currency: 'KMF' });
   // Direction Hub distincte : ne jamais transformer l'agent ordinaire en autorité financière.
   const directorId = await ensureUser(db, vault, 'hub_director', { fullName: 'RM5712 Direction Hub', email: 'rm5712.hub.director@rm5712.local', role: 'agent_hub', phone: null, currency: 'KMF' });
+  const carrierId = await ensureUser(db, vault, 'transitaire_KM', { fullName: 'RM5712 Transitaire fictif', email: 'rm5712.transitaire@rm5712.local', role: 'agent_transitaire', phone: null, currency: 'KMF' });
   for (const authorizationType of ['purchase_commitment', 'supplier_payment']) {
     await require('../../services/hub-authorization-service').grant({userId: directorId, authorizationType, actor: {id: adminId, role:'admin'}}, db);
   }
@@ -171,6 +172,7 @@ async function main() {
     try { await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: hubId, actorUserId: adminId, capabilities: hubCaps, actorIsCentral: true }); }
     catch (e) { report.gaps.push('membership agent Hub : ' + e.message); }
     await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: directorId, actorUserId: adminId, capabilities: hubCaps, actorIsCentral: true });
+    await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: carrierId, actorUserId: adminId, capabilities: ['logistics.read','execution.transit.confirm'], actorIsCentral: true });
     await require('../../services/market-scope-projector').projectAssignment(db, km.assignmentId);
   }
 
