@@ -3,12 +3,23 @@
 const fs = require('fs');
 const path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/', f), 'utf8');
-const el = () => ({ innerHTML: '', dataset: {}, addEventListener: jest.fn(), setAttribute() {} });
+const el = () => {
+  let html = '';
+  const node = {
+    dataset: {}, children: [], addEventListener: jest.fn(), setAttribute() {},
+    get innerHTML() { return html; },
+    set innerHTML(value) { html = value; this.children.length = 0; },
+    querySelector: () => null,
+    append(...children) { this.children.push(...children); },
+    contains(child) { return this.children.includes(child); },
+  };
+  return node;
+};
 
 async function boot(file, { adapterKey, adapter, viewsKey, views, ids, standalone = false, extra = {} }) {
   const nodes = Object.fromEntries(ids.map(i => [i, el()]));
   const main = el();
-  const document = { querySelector: () => main, getElementById: id => nodes[id] || main, addEventListener: jest.fn() };
+  const document = { querySelector: () => main, getElementById: id => nodes[id] || main, createElement: el, addEventListener: jest.fn() };
   const parent = { postMessage: jest.fn() };
   const window = { [adapterKey]: adapter, [viewsKey]: views, parent, addEventListener: jest.fn(), ...extra };
   const fetch = jest.fn(async () => ({ ok: true, json: async () => ({}) }));

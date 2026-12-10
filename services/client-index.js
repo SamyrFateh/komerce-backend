@@ -145,7 +145,7 @@ async function listClients(query = {}, options = {}) {
       SELECT *
       FROM filtered
       ORDER BY ${SORTS[sort]}
-      LIMIT ${limitIndex} OFFSET ${offsetIndex}
+      LIMIT $${limitIndex} OFFSET $${offsetIndex}
     ), census AS (
       SELECT COUNT(*)::int AS total_count FROM filtered
     )
