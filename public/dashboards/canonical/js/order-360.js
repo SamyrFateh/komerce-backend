@@ -87,6 +87,9 @@
     if (order.reference_version === 2 && order.short_reference) {
       header.appendChild(text(doc, 'p', 'kmc-entity-subtitle', 'N° court : ' + order.short_reference));
     }
+    if (payload.matched_article) {
+      header.appendChild(text(doc, 'p', 'kmc-entity-subtitle', 'Article recherché : ' + payload.matched_article.article_reference));
+    }
     header.appendChild(text(
       doc,
       'p',
@@ -712,7 +715,12 @@
 
     ui.UIState.render(rootNode, 'loading', 'Chargement de la commande…');
     try {
-      const endpoint = ENDPOINT_PREFIX + encodeURIComponent(reference);
+      const context = new URLSearchParams(options.location?.search || globalThis.location?.search || '');
+      const scope = new URLSearchParams();
+      for (const key of ['market_code', 'relay_code']) {
+        for (const value of context.getAll(key)) scope.append(key, value);
+      }
+      const endpoint = ENDPOINT_PREFIX + encodeURIComponent(reference) + (scope.toString() ? '?' + scope.toString() : '');
       const payload = await jsonRequest(fetchFn, endpoint);
       renderPayload(rootNode, ui, doc, payload);
       renderRecipeCancellation(options, payload.order);

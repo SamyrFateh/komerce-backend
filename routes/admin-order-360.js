@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        authenticated_admin, order_reference
  * @outputs       authorized_order_360_projection, purchasing_projection_only_when_admin_guard_matches
- * @depends       middleware/auth, middleware/require-market-delegated-role, middleware/require-market-delegated-capability, middleware/require-dashboard-global-authority, services/order-360, services/checkout-observation-reader, services/golden-upstream-evidence
+ * @depends       middleware/auth, middleware/require-market-delegated-role, middleware/require-market-delegated-capability, middleware/require-dashboard-global-authority, services/order-360, services/checkout-observation-reader, services/golden-upstream-evidence, services/order-reference-v2.js
  * @used-by       bootstrap/api-routes.js
- * @db-read       orders, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, dashboard_global_access_grants
+ * @db-read       orders, order_reference_units, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, dashboard_global_access_grants
  * @db-write      none
  * @db-txn        none
  * @doctrine      entity_360_reunites_without_recomputing, capability_is_the_authority_not_role, fail_closed_unresolved_market
@@ -24,6 +24,7 @@ const { attachMarketDelegatedRoleFor } = require('../middleware/require-market-d
 const { attachAuthorizedMarketsForCapability } = require('../middleware/require-market-delegated-capability');
 const { hasDashboardGlobalAuthority } = require('../middleware/require-dashboard-global-authority');
 const order360 = require('../services/order-360');
+const referenceV2 = require('../services/order-reference-v2');
 const {readCheckoutObservation}=require('../services/checkout-observation-reader');
 const { listAuthorizedMarketsForCapability } = require('../services/market-delegation-service');
 const { projectGoldenEvidence } = require('../services/golden-e2e-cockpit');
@@ -50,7 +51,25 @@ async function attachOrder360Authority(req, res, next) {
 
 async function resolveOrderReference(req, res, next) {
   try {
-    const resolved = await order360.resolveOrder(req.params.orderReference);
+    let lookup = req.params.orderReference;
+    // A contextual short reference is explicit; without context, preserve
+    // historical exact lookup (K+6 can overlap the short V2 alphabet).
+    const scoped = req.query.market_code !== undefined || req.query.relay_code !== undefined;
+    if (scoped && referenceV2.isShortReference(lookup)) {
+      try {
+        lookup = referenceV2.expandShortReference(lookup, {
+          marketCode: req.query.market_code, relayCode: req.query.relay_code,
+        });
+      } catch {
+        return res.status(400).json({ code: 'ORDER_REFERENCE_V2_SCOPE_REQUIRED', error: 'Marché et relais requis pour le numéro court.' });
+      }
+    }
+    const requested = referenceV2.parseReference(lookup);
+    if (requested?.ordinal > 0) {
+      req.requestedArticleV2 = requested;
+      lookup = requested.orderReference;
+    }
+    const resolved = await order360.resolveOrder(lookup);
     if (resolved.invalid) {
       return res.status(400).json({ error: 'Référence commande invalide', code: 'invalid_order_reference' });
     }
@@ -109,13 +128,26 @@ router.get(
   async (req, res, next) => {
     try {
       res.set('Cache-Control', 'private, no-store');
+      // Only after the existing market authorization can a persisted unit
+      // prove article membership. Never infer existence from its suffix.
+      let matchedArticle;
+      if (req.requestedArticleV2) {
+        const { ordinal, orderReference } = req.requestedArticleV2;
+        const { rows: [unit] } = await db.query(
+          'SELECT ordinal FROM order_reference_units WHERE order_id=$1 AND ordinal=$2',
+          [req.order360Order.id, ordinal]);
+        if (!unit || req.order360Order.reference !== orderReference) {
+          return res.status(404).json({ code: 'article_not_found', error: 'Article introuvable' });
+        }
+        matchedArticle = referenceV2.projectUnit(orderReference, unit.ordinal);
+      }
       // Deux projections: détails Achats pour Admin uniquement ; statut fournisseur
       // expurgé et non navigable pour le responsable du marché déjà autorisé.
       const payload = await order360.loadOrder360(req.order360Order, {
         includePurchasing: req.user.role === 'admin' ? true : 'market',
         includeCosts: await canReadOrderCosts(req),
       });
-      return res.json(payload);
+      return res.json(matchedArticle ? { ...payload, matched_article: matchedArticle } : payload);
     } catch (err) {
       log.error({ err, orderReference: req.params.orderReference }, '[admin-order-360] read failed');
       return next(err);
