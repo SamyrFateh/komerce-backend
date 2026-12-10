@@ -567,7 +567,38 @@ async function recoverMissingSourceSkus(candidateRef, actorId = null) {
   }
 }
 
+/**
+ * Rattache le candidat issu d'une qualification humaine à un produit Catalogue
+ * EXISTANT (jamais de second brouillon) et journalise l'audit
+ * (acteur, preuve, date). Transaction à la charge de l'appelant.
+ */
+async function linkCandidateToExistingProduct(client, { importId, supplierName, supplierProductId, productId, actorId, audit }) {
+  const { rows: [cand] } = await client.query(
+    `SELECT id, state, product_id FROM sourcing_candidates
+      WHERE import_id = $1 AND supplier_name = $2 AND supplier_product_id = $3 FOR UPDATE`,
+    [importId, supplierName, supplierProductId]
+  );
+  if (!cand) throw new SourcingCandidateActionError(404, 'Candidat de qualification introuvable', 'candidate_not_found');
+  if (cand.state === 'rejected' || cand.state === 'quarantined') {
+    throw new SourcingCandidateActionError(409, 'Candidat de qualification refusé par le Sourcing', 'candidate_not_linkable');
+  }
+  if (cand.product_id && cand.product_id !== productId) {
+    throw new SourcingCandidateActionError(409, 'Candidat déjà lié à un autre produit', 'candidate_linked_elsewhere');
+  }
+  await client.query(
+    `UPDATE sourcing_candidates SET state = 'imported_to_catalog', product_id = $1, updated_by = $2 WHERE id = $3`,
+    [productId, actorId || null, cand.id]
+  );
+  await client.query(
+    `INSERT INTO sourcing_candidate_events (candidate_id, event_type, old_state, new_state, changes, triggered_by)
+     VALUES ($1, 'data_correction', $2, 'imported_to_catalog', $3, $4)`,
+    [cand.id, cand.state, JSON.stringify({ action: 'HUMAN_SUPPLIER_QUALIFIED', ...audit }), actorId || null]
+  );
+  return { candidate_id: cand.id };
+}
+
 module.exports = {
+  linkCandidateToExistingProduct,
   SourcingCandidateActionError,
   SourcingCatalogueHandoffError,
   requireCandidate,

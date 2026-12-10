@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        authenticated_session, sourcing_global_grant, business_references, action_payloads
  * @outputs       global_sourcing_projection, sourcing_action_results, source_autopilot_switch_results, source_registry_results
- * @depends       middleware/auth.js, middleware/require-sourcing-global-authority.js, services/import-runtime-runs.js, services/import-lot-registry.js, services/sourcing-workspace.js, services/sourcing-integrity-service.js, services/sourcing-catalog-change-observation.js
+ * @depends       services/sourcing-human-supplier-qualification.js, middleware/auth.js, middleware/require-sourcing-global-authority.js, services/import-runtime-runs.js, services/import-lot-registry.js, services/sourcing-workspace.js, services/sourcing-integrity-service.js, services/sourcing-catalog-change-observation.js
  * @used-by       bootstrap/api-routes.js, canonical sourcing workspace
  * @db-read       none
  * @db-write      none
@@ -481,6 +481,33 @@ const offerContinuityWorklist=require('../services/sourcing-qualified-continuity
 router.get('/offer-continuity', async(req,res,next)=>{
  try {res.set('Cache-Control','private, no-store');res.json(await offerContinuityWorklist.list(req.query));}
  catch(e){handleError(e,res,next);}
+});
+
+// Qualifier un fournisseur humain (local / whatsapp) : preuve obligatoire téléversée
+// côté serveur (jamais d'URL fournie par le navigateur), identité produite par le service canonique.
+const humanQualification = require('../services/sourcing-human-supplier-qualification');
+const productMediaStorage = require('../services/product-media-storage');
+const proofUpload = require('../middleware/upload');
+const HUMAN_QUALIFICATION_FIELDS = ['supplier_id', 'product_ref', 'sku', 'supplier_price', 'currency', 'stock_available', 'note'];
+router.post('/human-supplier-qualifications', proofUpload.single('proof'), proofUpload.validateMagicBytes, async (req, res, next) => {
+  let stored = null;
+  try {
+    const body = req.body || {};
+    if (Object.keys(body).some(k => !HUMAN_QUALIFICATION_FIELDS.includes(k))) {
+      return res.status(400).json({ error: 'Champ non autorisé.', code: 'HUMAN_QUALIFICATION_FIELD_FORBIDDEN' });
+    }
+    if (!req.file) return res.status(422).json({ error: 'La preuve (image) est obligatoire.', code: 'HUMAN_QUALIFICATION_PROOF_REQUIRED' });
+    humanQualification.validateInput(body);
+    const sha256 = require('crypto').createHash('sha256').update(req.file.buffer).digest('hex');
+    stored = await productMediaStorage.uploadProductImage(req.file, `human-qualification/${String(body.supplier_id).toLowerCase()}`);
+    const result = await humanQualification.qualifyHumanSupplierUnit(body, { sha256, url: stored.url, file_id: stored.fileId }, req.user);
+    if (result.idempotent) { try { await productMediaStorage.deleteProductImage(stored.fileId); } catch (_) { /* doublon best-effort */ } }
+    stored = null;
+    sendAction(res, 'qualify_human_supplier', result, result.idempotent ? 200 : 201);
+  } catch (err) {
+    if (stored?.fileId) { try { await productMediaStorage.deleteProductImage(stored.fileId); } catch (_) { /* nettoyage best-effort */ } }
+    handleError(err, res, next);
+  }
 });
 
 module.exports = router;

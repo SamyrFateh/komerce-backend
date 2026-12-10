@@ -623,7 +623,38 @@ async function restoreMissingSourceSkusOnly(client, productId, contract) {
   return {restored: mapped.size};
 }
 
+/**
+ * Écrivain Catalog borné : pose l'identité de commande d'un fournisseur HUMAIN
+ * (local / whatsapp) sur UN SKU actif existant, sans rejouer titre, médias,
+ * contenu, prix ni approbation. Ne remplace jamais une identité différente.
+ */
+async function applyHumanSupplierIdentityToSku(client, { productId, skuId, supplierSku, supplierUnitRef, identity }) {
+  const { normalizeIdentity, identitiesMatch } = require('./suppliers/supplier-order-identity');
+  const fail = (code, status = 409) => Object.assign(new Error(code), { code, status });
+  const ref = String(supplierUnitRef || '').trim();
+  const normalized = normalizeIdentity(identity, ref);
+  if (!['local', 'whatsapp'].includes(normalized.provider)) throw fail('HUMAN_IDENTITY_PROVIDER_INVALID', 422);
+  const { rows: [sku] } = await client.query(
+    `SELECT id, supplier_sku, supplier_unit_ref, supplier_order_identity
+       FROM product_skus WHERE id = $1 AND product_id = $2 AND is_active = TRUE FOR UPDATE`,
+    [skuId, productId]
+  );
+  if (!sku) throw fail('SKU_NOT_FOUND', 404);
+  if (sku.supplier_order_identity && !identitiesMatch(sku.supplier_order_identity, normalized)) throw fail('SKU_IDENTITY_CONFLICT');
+  if (sku.supplier_unit_ref && sku.supplier_unit_ref !== ref) throw fail('SKU_IDENTITY_CONFLICT');
+  if (sku.supplier_sku && supplierSku && sku.supplier_sku !== supplierSku) throw fail('SKU_IDENTITY_CONFLICT');
+  await client.query(
+    `UPDATE product_skus
+        SET supplier_unit_ref = $1, supplier_order_identity = $2::jsonb,
+            supplier_sku = COALESCE(supplier_sku, $3), updated_at = now()
+      WHERE id = $4`,
+    [ref, JSON.stringify(normalized), supplierSku || null, skuId]
+  );
+  return { sku_id: skuId, supplier_unit_ref: ref, supplier_order_identity: normalized };
+}
+
 module.exports = {
+  applyHumanSupplierIdentityToSku,
   restoreSourceMediaOnly,
   restoreMissingSourceSkusOnly,
   validateForPromotion,
