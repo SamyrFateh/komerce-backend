@@ -208,7 +208,7 @@ for (const width of SIZES) {
         panelGap: panel.top - Math.max(gallery.bottom, buybox.bottom),
         brandCount: document.querySelectorAll('#k-modal .k-modal-brand').length,
         cartIconDisplay: getComputedStyle(q('#k-modal .k-modal-cart-btn')).display,
-        longDescriptionClamped: Boolean(q('#k-modal-long-description .k-modal-enriched-read-more')),
+        detailsDisclosure: Boolean(q('#k-modal-long-details [data-desktop-details-toggle]')),
       };
     });
     expect(fidelity.emptyMediaTail).toBeLessThanOrEqual(35);
@@ -217,8 +217,59 @@ for (const width of SIZES) {
     expect(fidelity.panelGap).toBeLessThanOrEqual(65);
     expect(fidelity.brandCount).toBe(1);
     expect(fidelity.cartIconDisplay).toBe('none');
-    expect(fidelity.longDescriptionClamped).toBe(false);
-    fs.writeFileSync(path.join(OUT, 'fidelity-' + width + '.json'), JSON.stringify(fidelity, null, 2));
+    // #4305 supersedes the older full-description-at-open contract: four
+    // lines / four characteristics in preview, full content on native click.
+    // Do not infer clipping from the mere presence of the shared disclosure.
+    const detailState = () => page.locator('#k-modal-long-details').evaluate(panel => {
+      const description = panel.querySelector('#k-modal-long-description .k-modal-enriched-text');
+      const specs = [...panel.querySelectorAll('#k-modal-desktop-specifications dt')];
+      const button = panel.querySelector('[data-desktop-details-toggle]');
+      return {
+        text: description?.textContent || '',
+        textHeight: description?.clientHeight || 0,
+        textScrollHeight: description?.scrollHeight || 0,
+        visibleSpecs: specs.filter(e => !e.hidden).length,
+        allSpecs: specs.map(e => [e.textContent, e.nextElementSibling?.textContent || '']),
+        expanded: button?.getAttribute('aria-expanded') ?? null,
+        controls: button?.getAttribute('aria-controls') || '',
+      };
+    });
+    const collapsed = await detailState();
+    expect(collapsed.text.length).toBeGreaterThan(10);
+    expect(collapsed.allSpecs.length).toBeGreaterThan(0);
+    expect(collapsed.visibleSpecs).toBe(Math.min(4, collapsed.allSpecs.length));
+    const needsDisclosure = collapsed.textScrollHeight > collapsed.textHeight + 1 ||
+      collapsed.allSpecs.length > 4;
+    expect(fidelity.detailsDisclosure).toBe(needsDisclosure);
+    let expanded = null;
+    let restored = null;
+    if (needsDisclosure) {
+      const toggle = page.locator('#k-modal-long-details [data-desktop-details-toggle]');
+      await expect(toggle).toHaveCount(1);
+      await expect(toggle).toHaveAccessibleName('Voir tous les détails');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(collapsed.controls.split(' ')).toContain('k-modal-long-description');
+      expect(collapsed.controls.split(' ')).toContain('k-modal-desktop-specifications');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggle).toHaveAccessibleName('Réduire');
+      expanded = await detailState();
+      expect(expanded.text).toBe(collapsed.text);
+      expect(expanded.allSpecs).toEqual(collapsed.allSpecs);
+      expect(expanded.visibleSpecs).toBe(collapsed.allSpecs.length);
+      expect(expanded.textScrollHeight - expanded.textHeight).toBeLessThanOrEqual(1);
+      await page.screenshot({path: path.join(OUT, 'pdp-expanded-' + width + '.png'), animations:'disabled'});
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      restored = await detailState();
+      expect(restored.text).toBe(collapsed.text);
+      expect(restored.allSpecs).toEqual(collapsed.allSpecs);
+      expect(restored.visibleSpecs).toBe(collapsed.visibleSpecs);
+    } else {
+      expect(collapsed.visibleSpecs).toBe(collapsed.allSpecs.length);
+      expect(collapsed.textScrollHeight - collapsed.textHeight).toBeLessThanOrEqual(1);
+    }
+    fs.writeFileSync(path.join(OUT, 'fidelity-' + width + '.json'), JSON.stringify({ ...fidelity, collapsed, expanded, restored }, null, 2));
     await page.locator('#k-modal .k-modal-main').evaluate(el => { el.scrollTop = 420; });
     await page.screenshot({
       path: path.join(OUT, 'pdp-below-hero-' + width + '.png'),
