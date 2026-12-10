@@ -11,7 +11,7 @@
   // #5795 — projection pure, commande mère et lignes commerciales. Ne jamais
   // attribuer une preuve physique à un ordinal sans preuve serveur unitaire.
   const trackingLabels = Object.freeze({pending:'En attente',confirmed:'Confirmée',ordered:'Achat en cours',preparation:'En préparation',shipped:'Expédiée',in_transit:'En transit',available:'Disponible au relais',collected:'Remise effectuée',cancelled:'Annulée',refunded:'Remboursée'});
-  const trackingNumber = value => value == null || !Number.isSafeInteger(Number(value)) || Number(value)<0 ? null : Number(value);
+  const trackingNumber = value => value == null || value === '' || typeof value === 'boolean' || !Number.isSafeInteger(Number(value)) || Number(value)<0 ? null : Number(value);
   function trackingFacts(order) {
     const lines = Array.isArray(order.items) ? order.items : [];
     const sum = key => !lines.length || lines.some(i=>trackingNumber(i[key])===null) ? null : lines.reduce((n,i)=>n+trackingNumber(i[key]),0);
@@ -134,9 +134,9 @@
       const card=order=>{
         const f=trackingFacts(order),article=make('article','relay-order-card');
         article.dataset.trackingOrder=order.reference;
-        const detail=make('details');const heading=make('summary','row');
-        const title=make('div','grow');title.append(make('strong','code',order.reference),make('div','muted',[order.short_reference,order.created_at?new Date(order.created_at).toLocaleDateString('fr-FR'):null].filter(Boolean).join(' · ')));
-        const phase=make('span','state-tag',trackingStatus(order));heading.append(title,phase);
+        const detail=make('details');const heading=make('summary','v44-tracking-heading');
+        const title=make('div','grow v44-tracking-reference');title.append(make('strong','code',order.reference),make('div','muted',[order.short_reference,order.created_at?new Date(order.created_at).toLocaleDateString('fr-FR'):null].filter(Boolean).join(' · ')));
+        const phase=make('span','tag',trackingStatus(order));heading.append(title,phase);
         const metrics=make('div','relay-order-counts');
         for(const [label,value] of [['Commandés',f.total],['Disponibles',f.ready],['Remis',f.handed]]){const metric=make('div');metric.append(make('strong','',numberLabel(value)),make('small','',label));metrics.append(metric);}
         heading.append(metrics);
@@ -372,18 +372,19 @@
       if (savWritePending && ['v43-tab', 'relay-tab'].includes(name) && id !== tab()) {
         return tell('Terminez le geste SAV en cours.', true);
       }
+      if (trackingAccess && name === 'v43-back-client') return action('v43-tab','tracking',button);
       if (trackingAccess && name === 'v43-tab' && id !== tab() && v43Tabs.some(([key])=>key===id)) {
         if(openingOperation)return;
         if(id==='tracking'){
           trackingAccess.clear();
           S.relayTab='tracking';scannerEnabled=false;
-          v43Client=null;v43SelectedOrder=null;v43Query='';
+          v43Client=null;v43SelectedOrder=null;v43Query='';v43Receipt=null;v43Assist=false;
           render();return;
         }
         if(tab()==='tracking'){
           openingOperation=true;
           trackingRevision++;
-          trackingSlot?.replaceChildren();
+          if(trackingSlot)trackingSlot.textContent='Lecture du poste opérationnel…';
           trackingSlot=null;
           Promise.resolve(trackingAccess.load()).then(()=>{
             S.relayTab=id;scannerEnabled=false;render();
