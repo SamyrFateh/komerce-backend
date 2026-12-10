@@ -5,7 +5,7 @@
  */
 (function (root) {
   'use strict';
-  const TYPES = [['relais', 'Relais'], ['agent_hub', 'Agent Hub'], ['sourcing', 'Sourcing'], ['logistique', 'Logistique'], ['personnalise', 'Personnalisé']];
+  const TYPES = [['relais_simple', 'Relais simple'], ['relais_showroom', 'Relais showroom'], ['partenaire_avance', 'Partenaire avancé'], ['atelier_couture', 'Atelier de couture'], ['artisan_retouche', 'Artisan retoucheur'], ['franchise_s5', 'Franchise S5']];
   const CUR = ['KMF', 'EUR', 'USD', 'AED', 'CNY'];
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const scope = caps => ((caps && caps.markets) || []).map(m => ({ code: m.market_code, read: (m.capabilities || []).includes('partners.read'), manage: (m.capabilities || []).includes('partners.manage') })).filter(m => m.read || m.manage);
@@ -44,7 +44,7 @@
       if (ev.target.closest('[data-rm-market]')) { code = ev.target.value; msg = ''; await load(); draw(); return; }
       const f = ev.target.closest('[data-rm-partner-form]');
       if (f && ev.target.name === 'id' && rows) { const p = rows.find(x => x.id === ev.target.value) || {}; const set = (n, v) => { if (f.elements[n]) f.elements[n].value = v == null ? '' : v; };
-        ['name', 'contact_name', 'contact_phone', 'address'].forEach(n => set(n, p[n])); set('partner_type', p.partner_type || 'relais'); set('currency', p.currency); set('is_active', p.is_active === false ? 'false' : 'true'); }
+        ['name', 'contact_name', 'contact_phone', 'address'].forEach(n => set(n, p[n])); set('partner_type', p.partner_type || 'relais_simple'); set('currency', p.currency); set('is_active', p.is_active === false ? 'false' : 'true'); }
     });
     host.addEventListener('submit', async ev => {
       const f = ev.target.closest && ev.target.closest('[data-rm-partner-form]'); if (!f || !live()) return; ev.preventDefault();
