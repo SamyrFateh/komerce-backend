@@ -168,6 +168,12 @@ async function main() {
       await taxonomy.createCategory({ key: 'rm5712-demo', label: 'Démonstration RM5712', db_keys: ['rm5712-demo'] }, db, { id: adminId, source_surface: 'rm5712_seed' });
     } catch (e) { report.gaps.push('taxonomie : ' + e.message); }
   }
+  // Sous-catégorie boutique (service canonique) : requise pour confirmer la catégorie d'un candidat Sourcing avant promotion.
+  const { rows: [sub] } = await db.query(`SELECT 1 FROM boutique_subcategories WHERE category_key='rm5712-demo' AND key='rm5712-demo-general'`);
+  if (!sub) {
+    try { await taxonomy.createSubcategory('rm5712-demo', { key: 'rm5712-demo-general', label: 'Général' }, db, { id: adminId, source_surface: 'rm5712_seed' }); }
+    catch (e) { report.gaps.push('sous-catégorie : ' + e.message); }
+  }
   const pa = require('../../services/product-admin-service');
   const fixtures = workshops.fixtures;
   for (const f of fixtures) {
