@@ -5927,8 +5927,8 @@
       {
         "feature": "dashboard",
         "category": "dash",
-        "declared": "dashboards/v44/bridge/sourcing-access-admin.js",
-        "resolvedPath": "public/dashboards/v44/bridge/sourcing-access-admin.js",
+        "declared": "dashboards/v44/bridge/global-access-admin.js",
+        "resolvedPath": "public/dashboards/v44/bridge/global-access-admin.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -24064,6 +24064,20 @@
       {
         "feature": "sourcing",
         "category": "services",
+        "declared": "services/global-authority-grants-admin.js",
+        "resolvedPath": "services/global-authority-grants-admin.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "sourcing",
+        "category": "services",
+        "declared": "migrations/476_global_authority_revocation_audit.sql",
+        "resolvedPath": "migrations/476_global_authority_revocation_audit.sql",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "sourcing",
+        "category": "services",
         "declared": "services/sourcing-human-supplier-qualification.js",
         "resolvedPath": "services/sourcing-human-supplier-qualification.js",
         "status": "resolved-in-technical-graph"
@@ -24477,6 +24491,20 @@
       {
         "feature": "sourcing",
         "category": "tests",
+        "declared": "tests/unit/global-authority-grants-admin.test.js",
+        "resolvedPath": "tests/unit/global-authority-grants-admin.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/integration/global-authority-grants-admin-postgres.test.js",
+        "resolvedPath": "tests/integration/global-authority-grants-admin-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
         "declared": "tests/unit/admin-users-sourcing-access-route.test.js",
         "resolvedPath": "tests/unit/admin-users-sourcing-access-route.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -24484,8 +24512,8 @@
       {
         "feature": "sourcing",
         "category": "tests",
-        "declared": "tests/unit/v44-sourcing-access-admin.test.js",
-        "resolvedPath": "tests/unit/v44-sourcing-access-admin.test.js",
+        "declared": "tests/unit/v44-global-access-admin.test.js",
+        "resolvedPath": "tests/unit/v44-global-access-admin.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -33439,6 +33467,12 @@
       },
       {
         "from": "economic-engine",
+        "to": "sourcing",
+        "raw": "sourcing (lecture de pricing_global_access_grants, dont le writer admin est le service générique d autorités globales)",
+        "resolved": true
+      },
+      {
+        "from": "economic-engine",
         "to": "local-stock",
         "raw": "local-stock (provenance LOCAL_STOCK : applicabilité de la chaîne import au CDR ; preuve: services/pricing-engine.js -> services/local-stock-service.js)",
         "resolved": true
@@ -42339,7 +42373,7 @@
               },
               {
                 "sourceFileId": "routes/admin/users.js",
-                "targetFile": "services/sourcing-global-access-admin.js"
+                "targetFile": "services/global-authority-grants-admin.js"
               },
               {
                 "sourceFileId": "tests/unit/import-runtime-journey.test.js",
@@ -44051,6 +44085,22 @@
             "evidence": [
               {
                 "table": "refunds",
+                "mode": "R"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "economic-engine",
+        "to": "sourcing",
+        "channels": [
+          {
+            "channel": "data-read",
+            "evidence": [
+              {
+                "table": "pricing_global_access_grants",
                 "mode": "R"
               }
             ]
@@ -47867,6 +47917,22 @@
           {
             "channel": "data-read",
             "evidence": [
+              {
+                "table": "pricing_global_access_grants",
+                "mode": "R"
+              },
+              {
+                "table": "dashboard_global_access_grants",
+                "mode": "R"
+              },
+              {
+                "table": "catalog_global_access_grants",
+                "mode": "R"
+              },
+              {
+                "table": "decision_signal_global_access_grants",
+                "mode": "R"
+              },
               {
                 "table": "sourcing_global_access_grants",
                 "mode": "R"
@@ -55038,6 +55104,10 @@
                 "targetFile": "services/catalog-promotion.js"
               },
               {
+                "sourceFileId": "tests/integration/global-authority-grants-admin-postgres.test.js",
+                "targetFile": "middleware/require-catalog-global-authority.js"
+              },
+              {
                 "sourceFileId": "tests/unit/catalog-promotion-human-identity.test.js",
                 "targetFile": "services/catalog-promotion.js"
               },
@@ -55119,6 +55189,10 @@
                 "targetFile": "services/import-lot-registry.js"
               },
               {
+                "sourceFileId": "tests/integration/global-authority-grants-admin-postgres.test.js",
+                "targetFile": "middleware/require-dashboard-global-authority.js"
+              },
+              {
                 "sourceFileId": "tests/unit/admin-users-sourcing-access-route.test.js",
                 "targetFile": "routes/admin/users.js"
               }
@@ -55126,6 +55200,22 @@
           }
         ],
         "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "sourcing",
+        "to": "decision-signals",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "tests/integration/global-authority-grants-admin-postgres.test.js",
+                "targetFile": "middleware/require-decision-signal-global-authority.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "OBSERVED_UNDECLARED"
       },
       {
         "from": "sourcing",
@@ -55157,6 +55247,10 @@
               {
                 "sourceFileId": "routes/sourcing-scanner.js",
                 "targetFile": "services/pricing-engine.js"
+              },
+              {
+                "sourceFileId": "tests/integration/global-authority-grants-admin-postgres.test.js",
+                "targetFile": "middleware/require-pricing-global-authority.js"
               }
             ]
           }
@@ -55291,7 +55385,7 @@
                 "targetFile": "db.js"
               },
               {
-                "sourceFileId": "services/sourcing-global-access-admin.js",
+                "sourceFileId": "services/global-authority-grants-admin.js",
                 "targetFile": "db.js"
               },
               {
@@ -55395,6 +55489,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/global-authority-grants-admin-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/sourcing-global-access-admin-postgres.test.js",
                 "targetFile": "db.js"
               },
@@ -55414,6 +55512,22 @@
           }
         ],
         "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "sourcing",
+        "to": "market-delegation",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "tests/unit/global-authority-grants-admin.test.js",
+                "targetFile": "config/market-delegation-capabilities.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "OBSERVED_UNDECLARED"
       },
       {
         "from": "sourcing",
@@ -56183,7 +56297,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2737
+        "filesObserved": 2740
       },
       "boutique": {
         "filesObserved": 221,
@@ -56219,7 +56333,7 @@
     "familySummary": {
       "PROJECTION": 0,
       "COMPOSITION_ROOT_WIRING": 17,
-      "NON_RUNTIME_TEST": 19,
+      "NON_RUNTIME_TEST": 21,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
       "CROSS_FEATURE_DIRECT_IMPORT": 0,
@@ -56725,6 +56839,36 @@
       },
       {
         "from": "sourcing",
+        "to": "decision-signals",
+        "family": "NON_RUNTIME_TEST",
+        "evidenceRole": "TEST_ONLY",
+        "consumerKind": "business-feature",
+        "providerKind": "piloting-capability",
+        "channels": [
+          "static-code"
+        ],
+        "couplingObserved": "technical-primitive",
+        "policy": "non-runtime-evidence",
+        "exceptionRequired": false,
+        "exceptionReasons": []
+      },
+      {
+        "from": "sourcing",
+        "to": "market-delegation",
+        "family": "NON_RUNTIME_TEST",
+        "evidenceRole": "TEST_ONLY",
+        "consumerKind": "business-feature",
+        "providerKind": "business-feature",
+        "channels": [
+          "static-code"
+        ],
+        "couplingObserved": "business-file-import",
+        "policy": "non-runtime-evidence",
+        "exceptionRequired": false,
+        "exceptionReasons": []
+      },
+      {
+        "from": "sourcing",
         "to": "orders",
         "family": "NON_RUNTIME_TEST",
         "evidenceRole": "TEST_ONLY",
@@ -56779,7 +56923,7 @@
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|business-file-import": 2,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-foundation|business-feature|business-file-import": 2,
       "COMPOSITION_ROOT_WIRING|MIXED|technical-foundation|business-feature|business-file-import": 1,
-      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 7,
+      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 8,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 3,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|unclassified|business-file-import": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-transversal|business-feature|business-file-import": 3,
@@ -56788,6 +56932,7 @@
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-transversal|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-transversal|technical-transversal|technical-primitive": 1,
+      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|technical-primitive": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|integration-adapter|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|technical-primitive": 1
     },
@@ -58877,13 +59022,20 @@
       "resolution": "single-writer"
     },
     "pricing_global_access_grants": {
-      "writers": [],
+      "writers": [
+        {
+          "feature": "sourcing",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
+        }
+      ],
       "readers": [
         "economic-engine",
         "market-control-plane"
       ],
-      "lifecycleOwner": null,
-      "resolution": "no-declared-writer"
+      "lifecycleOwner": "sourcing",
+      "resolution": "single-writer"
     },
     "pricing_strategy_history": {
       "writers": [
@@ -59679,28 +59831,49 @@
       "resolution": "single-writer"
     },
     "dashboard_global_access_grants": {
-      "writers": [],
+      "writers": [
+        {
+          "feature": "sourcing",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
+        }
+      ],
       "readers": [
         "market-control-plane"
       ],
-      "lifecycleOwner": null,
-      "resolution": "no-declared-writer"
+      "lifecycleOwner": "sourcing",
+      "resolution": "single-writer"
     },
     "catalog_global_access_grants": {
-      "writers": [],
+      "writers": [
+        {
+          "feature": "sourcing",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
+        }
+      ],
       "readers": [
         "market-control-plane"
       ],
-      "lifecycleOwner": null,
-      "resolution": "no-declared-writer"
+      "lifecycleOwner": "sourcing",
+      "resolution": "single-writer"
     },
     "decision_signal_global_access_grants": {
-      "writers": [],
+      "writers": [
+        {
+          "feature": "sourcing",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
+        }
+      ],
       "readers": [
         "market-control-plane"
       ],
-      "lifecycleOwner": null,
-      "resolution": "no-declared-writer"
+      "lifecycleOwner": "sourcing",
+      "resolution": "single-writer"
     },
     "sourcing_global_access_grants": {
       "writers": [
@@ -61039,6 +61212,16 @@
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
+        "ref": "sourcing -> decision-signals",
+        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"decision-signals\""
+      },
+      {
+        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
+        "ref": "sourcing -> market-delegation",
+        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"market-delegation\""
+      },
+      {
+        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "sourcing -> orders",
         "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"orders\""
       },
@@ -61163,9 +61346,9 @@
     "summary": {
       "signals": 6,
       "debt": 6,
-      "expectedTopology": 47,
+      "expectedTopology": 49,
       "generatorLimitations": 12,
-      "classifiedCandidates": 65
+      "classifiedCandidates": 67
     }
   }
 }
