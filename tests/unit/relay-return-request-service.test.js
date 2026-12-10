@@ -8,6 +8,7 @@ const OTHER='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
 const ITEM='cccccccc-cccc-4ccc-cccc-cccccccccccc';
 const ORDER='dddddddd-dddd-4ddd-dddd-dddddddddddd';
 const USER='eeeeeeee-eeee-4eee-eeee-eeeeeeeeeeee';
+const MARKET='ffffffff-ffff-4fff-ffff-ffffffffffff';
 const agent = { id:USER, role:'agent_relais', relais_id:RELAY };
 
 function makeDb({ order=true, collected=2, requested=0, active=0, badItem=false, simulated=false, signalFailure=false }={}) {
@@ -25,13 +26,13 @@ function makeDb({ order=true, collected=2, requested=0, active=0, badItem=false,
         expect(sql).toContain('FOR UPDATE OF d');
         expect(sql).toContain('o.simulation_scope IS NULL');
         expect(params).toEqual([OTHER]);
-        return {rows:simulated?[]:[{id:OTHER,status:'open',reference:'KOM-00458',market_id:RELAY}]};
+        return {rows:simulated?[]:[{id:OTHER,status:'open',reference:'KOM-00458',market_id:MARKET}]};
       }
       if (/INSERT INTO signals/.test(sql)) {
         expect(params[0]).toBe('client_dispute_open');
         expect(params[9]).toBe('dispute');
         expect(params[10]).toBe(OTHER);
-        expect(params[15]).toBe(RELAY);
+        expect(params[15]).toBe(MARKET);
         if(signalFailure)throw Error('Signal persistence failed');
         return {rows:[{id:'signal-1',signal_ref:'KSG-000001'}]};
       }
