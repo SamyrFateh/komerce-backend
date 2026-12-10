@@ -89,6 +89,11 @@ async function main() {
 
   const adminId = await ensureUser(db, vault, 'centre', { fullName: 'RM5712 Centre', email: 'rm5712.centre@rm5712.local', role: 'admin', phone: null, currency: 'EUR' });
   const hubId = await ensureUser(db, vault, 'hub', { fullName: 'RM5712 Agent Hub', email: 'rm5712.hub@rm5712.local', role: 'agent_hub', phone: null, currency: 'KMF' });
+  // Direction Hub distincte : ne jamais transformer l'agent ordinaire en autorité financière.
+  const directorId = await ensureUser(db, vault, 'hub_director', { fullName: 'RM5712 Direction Hub', email: 'rm5712.hub.director@rm5712.local', role: 'agent_hub', phone: null, currency: 'KMF' });
+  for (const authorizationType of ['purchase_commitment', 'supplier_payment']) {
+    await require('../../services/hub-authorization-service').grant({userId: directorId, authorizationType, actor: {id: adminId, role:'admin'}}, db);
+  }
   const clientId = await ensureUser(db, vault, 'client', { fullName: 'RM5712 Client Test', email: 'rm5712.client@rm5712.local', role: 'client', phone: CLIENT_PHONE, currency: 'KMF' });
   // J01 : le client se connecte par OTP (code reçu par le faux service de messages, jamais affiché) ; son numéro doit donc être porté par le compte.
   await db.query(`UPDATE users SET phone=$2, whatsapp_phone=$2 WHERE id=$1 AND email LIKE '%@rm5712.local' AND phone IS DISTINCT FROM $2`, [clientId, CLIENT_PHONE]);
@@ -158,6 +163,8 @@ async function main() {
     const hubCaps = ['execution.distribution.run', 'execution.parcel.ship', 'execution.inventory.assign', 'execution.transit.confirm', ...readCaps];
     try { await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: hubId, actorUserId: adminId, capabilities: hubCaps, actorIsCentral: true }); }
     catch (e) { report.gaps.push('membership agent Hub : ' + e.message); }
+    await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: directorId, actorUserId: adminId, capabilities: hubCaps, actorIsCentral: true });
+    await require('../../services/market-scope-projector').projectAssignment(db, km.assignmentId);
   }
 
   // Taxonomie minimale (service canonique) puis produits P01-P04.
