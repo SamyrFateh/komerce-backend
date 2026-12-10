@@ -34169,6 +34169,12 @@
         "resolved": true
       },
       {
+        "from": "market-delegation",
+        "to": "purchasing",
+        "raw": "purchasing (seed RM5712 isolé : attribution des autorisations de la Direction Hub via hub-authorization-service, sans modifier les droits produit)",
+        "resolved": true
+      },
+      {
         "from": "market-operator-dashboard",
         "to": "market",
         "raw": "market (markets, Currency Boundary ; operator_market_scopes uniquement comme projection de compatibilité des surfaces non encore migrées)",
@@ -48667,6 +48673,22 @@
               {
                 "table": "physical_offers",
                 "mode": "R"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "market-delegation",
+        "to": "purchasing",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "scripts/recette/rm5712-local-seed.js",
+                "targetFile": "services/hub-authorization-service.js"
               }
             ]
           }

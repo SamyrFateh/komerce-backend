@@ -56,7 +56,7 @@
     "healthy": 33,
     "attention": 7,
     "blocked": 0,
-    "businessDependencies": 362,
+    "businessDependencies": 363,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
@@ -26604,6 +26604,13 @@
           ]
         },
         {
+          "provider": "purchasing",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "provider": "settlement",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -34474,6 +34481,13 @@
           "channels": [
             "static-code",
             "data-read"
+          ]
+        },
+        {
+          "consumer": "market-delegation",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
           ]
         },
         {
