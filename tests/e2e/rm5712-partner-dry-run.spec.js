@@ -1157,7 +1157,7 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
         return line;
       } catch(e) { console.log('[J01 P02 FAIL] '+String(e.message).split('\n')[0]); throw e; } finally {await ctx.close();}
     });
-    if(runPurchase) await step('P02 réception physique au Hub (V44 + PG)', async () => {
+    const received = runPurchase && await step('P02 réception physique au Hub (V44 + PG)', async () => {
       const ctx=await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-hub.json')});
       try {
         const hp=await ctx.newPage();
@@ -1206,8 +1206,144 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
         note('P02 réception physique et allocation exacte '+alloc[0].id);
         console.log('[J01 P02] réception Hub vérifiée PG');
         await hp.screenshot({path:path.join(OUT,'J01-p02-hub-receipt.png')});
+        return alloc[0];
       }finally{await ctx.close();}
     });
+    const departure = received && await step('P02 KOMBOX, étiquettes, fermeture et départ Hub (V44 + PG)', async () => {
+      const {nativeDossier,nativePack,manualScan,articleScanPlan}=require('../../scripts/recette/v44-r1-browser-controls');
+      const ctx=await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-hub.json')});
+      const api=WS+'/operations/market/KM';
+      try {
+        const hp=await ctx.newPage();hp.setDefaultTimeout(15000);hp.setDefaultNavigationTimeout(20000);
+        const mark=label=>console.log('[J01 P02] '+label);
+        let allowed=null,writes=0;
+        await ctx.route('**/*',route=>{
+          const req=route.request(),url=new URL(req.url());
+          if(url.origin!==BASE)return route.abort('blockedbyclient');
+          if(['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue();
+          let body;try{body=req.postDataJSON()}catch(_){}
+          if(allowed&&req.method()==='POST'&&url.pathname===allowed.path&&writes===0&&allowed.valid(body,req)){writes++;return route.continue();}
+          if(url.pathname.startsWith(api))mark('mutation refusée : '+url.pathname.split('/').pop());
+          return route.abort('blockedbyclient');
+        });
+        const post=async(name,endpoint,button,valid)=>{
+          mark(name+' : clic');allowed={path:endpoint,valid};writes=0;
+          try{
+            await expect(button).toHaveCount(1);await expect(button).toBeEnabled();
+            const [r]=await Promise.all([ctx.waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname===endpoint,timeout:25000}),button.click()]);
+            const json=await r.json().catch(()=>({}));
+            expect(writes).toBe(1);expect(r.status(),name+' '+String(json.code||json.error||'')).toBeLessThan(300);
+            mark(name+' HTTP '+r.status());return json;
+          }finally{allowed=null;}
+        };
+        const dossier=async()=>{const r=await hp.request.get('/api/hub/dossier?market=KM',{timeout:15000});expect(r.ok()).toBe(true);return r.json();};
+        const res=await hp.goto(BASE+'/admin',{waitUntil:'domcontentloaded'});
+        expect(res.headers()['x-admin-generation']).toBe('v44-r0');
+        await hp.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}).click();
+        await hp.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}).click();
+        const frame=hp.frameLocator('iframe:visible');
+        const {rows:alloc}=await db.query("SELECT a.id AS allocation_id,a.quantity::int AS quantity,a.order_item_id,p.physical_unit_id AS receipt_unit_id FROM hub_purchase_allocations a JOIN hub_physical_unit_placements p ON p.allocation_id=a.id AND p.operation_type='RECEIVE' WHERE a.id=$1 AND a.order_id=$2 AND p.removed_at IS NULL",[received.id,p02Order.id]);
+        expect(alloc).toHaveLength(1);expect(alloc[0].quantity).toBe(1);
+        const allocation=alloc[0];
+        const d=await dossier();
+        const match=d.fillable.filter(x=>x.allocation_id===allocation.allocation_id&&x.purchase_order_id===po.id&&x.from_unit_id===allocation.receipt_unit_id);
+        expect(match).toHaveLength(1);expect(Number(match[0].quantity)).toBe(1);
+        const f=match[0], rail=f.effective_transport_rail, relay=f.relais_code, mode={SEA_STANDARD:'SEA',AIR_EXPRESS:'AIR'}[rail];
+        expect(rail).toBe(require('../../services/hub-combox-destination-guard').effectiveRail(f.requested_transport_rail));
+        expect(mode).toBeTruthy();expect(relay).toMatch(/^[A-Z0-9_-]+$/i);
+        const group=['KM',relay,mode].join('|');
+        const board=await hp.request.get('/api/hub/board?view=po');
+        expect(board.ok()).toBe(true);
+        const pos=(await board.json()).purchase_orders.filter(x=>x.id===po.id&&x.market==='KM');
+        expect(pos).toHaveLength(1);
+        await nativePack(frame,hp,group);
+        const created=(await post('création KOMBOX',api+'/boxes',frame.locator('[data-do="new-box"]'),(b,req)=>Object.keys(b||{}).length===1&&b.workshop?.relay===relay&&b.workshop?.rail===rail&&!!req.headers()['idempotency-key'])).physical_unit;
+        expect(created?.id).toBeTruthy();expect(created?.reference).toBeTruthy();
+        expect(d.boxes.some(x=>x.unit_id===created.id||x.reference===created.reference)).toBe(false);
+        const boxRef=created.reference, boxId=created.id;
+        const boxState=async()=> (await db.query("SELECT id,state,unit_type,gross_weight_kg FROM hub_physical_units WHERE id=$1 AND reference=$2",[boxId,boxRef])).rows;
+        expect(await boxState()).toEqual([expect.objectContaining({id:boxId,state:'RECEIVED',unit_type:'MARKET_PARCEL'})]);
+        const {rows:bl}=await db.query("SELECT short_alias,qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[boxId]);
+        expect(bl).toHaveLength(1);expect(bl[0].qr_value).toMatch(/^KQ1_[A-F0-9]{32}$/);
+        const boxQr=bl[0].qr_value;
+        const print=async(link,endpoint,alias,name)=>{
+          mark(name);
+          const http=ctx.waitForEvent('response',{predicate:r=>r.url()===BASE+endpoint&&r.request().method()==='GET',timeout:25000});
+          const pop=ctx.waitForEvent('page',{timeout:25000});
+          await link.click();
+          const [preview,response]=await Promise.all([pop,http]);
+          try{
+            expect(response.status()).toBe(200);
+            await preview.waitForLoadState('domcontentloaded');
+            expect(preview.url()).toBe(BASE+endpoint);
+            await expect(preview.locator('.ticket .alias')).toHaveText(alias);
+            await expect(preview.locator('.ticket img.qr')).toHaveAttribute('src',/^data:image\/png;base64,/);
+            expect(await preview.locator('body').innerText()).not.toContain(p02Order.reference);
+          }finally{await preview.close();}
+        };
+        const printing=frame.locator('[data-wform="issueBoxLabel"]');
+        await printing.locator('[name="target"]').selectOption('KM|'+boxId);
+        await print(printing.locator('[data-print="boxes"]'),api+'/labels/boxes/'+boxId+'/print',bl[0].short_alias,'étiquette KOMBOX');
+        await frame.getByRole('navigation',{name:'Dossiers ouverts'}).getByRole('button',{name:'Tableau',exact:true}).click();
+        const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+JSON.stringify(pos[0].reference)+']');
+        await expect(card).toHaveCount(1,{timeout:20000});await card.click();
+        const issued=await post('édition étiquette article',api+'/labels/articles/'+allocation.allocation_id+'/issue',frame.locator('[data-c10="article-issue"][data-allocation='+JSON.stringify(allocation.allocation_id)+']'),b=>!!b&&Object.keys(b).length===0);
+        expect(issued.type).toBe('ARTICLE');expect(issued.count).toBe(1);
+        const {rows:labels}=await db.query("SELECT id::text AS label_id,short_alias,qr_value,allocation_id FROM hub_scan_labels WHERE allocation_id=$1 AND target_type='ARTICLE'",[allocation.allocation_id]);
+        const scans=articleScanPlan({quantity:1,allocationId:allocation.allocation_id,aliases:issued.labels.map(x=>x.alias),labels});
+        const scan=scans[0];
+        await print(frame.locator('[data-c10="article-print"][data-allocation='+JSON.stringify(allocation.allocation_id)+']'),api+'/labels/articles/'+allocation.allocation_id+'/print?format=thermal',scan.alias,'étiquette article exacte');
+        await nativePack(frame,hp,group);
+        const identify=async()=>{await manualScan(frame,hp);await frame.locator('#boxScan').fill(boxQr);await frame.locator('[data-do="identify-box"]').click();await expect(frame.locator('#toast')).toContainText('KOMBOX reconnue');};
+        await identify();
+        await manualScan(frame,hp,'#unitScan');await frame.locator('#unitScan').fill(scan.qr);
+        await post('scan article dans KOMBOX',api+'/boxes/'+boxId+'/fill',frame.locator('[data-do="scan-unit"][data-id='+JSON.stringify(boxRef)+']'),b=>b?.from_unit_id===allocation.receipt_unit_id&&b.allocation_id===allocation.allocation_id&&Number(b.quantity)===1&&b.box_reference_scan===boxQr&&b.evidence_method==='SCAN'&&b.evidence_code===scan.qr);
+        const {rows:placements}=await db.query("SELECT allocation_id,quantity::int AS quantity,operation_type,evidence_method FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL",[boxId]);
+        expect(placements).toEqual([{allocation_id:allocation.allocation_id,quantity:1,operation_type:'REPACK',evidence_method:'SCAN'}]);
+        const {rows:scanned}=await db.query("SELECT label_id,allocation_id FROM hub_scan_label_box_scans WHERE box_unit_id=$1 AND removed_at IS NULL",[boxId]);
+        expect(scanned).toEqual([{label_id:scan.label_id,allocation_id:allocation.allocation_id}]);
+        await expect(frame.locator('#toast')).toContainText('Enregistré par le serveur');
+        await identify();
+        await frame.locator('#weight').fill('0.7');await frame.locator('#sealChecked').check();
+        const closed=await post('fermeture KOMBOX',api+'/boxes/'+boxId+'/close',frame.locator('[data-do="seal"][data-id='+JSON.stringify(boxRef)+']'),b=>b?.box_reference_scan===boxQr&&Number(b.weight_kg)===0.7);
+        expect(closed.state).toBe('PACKED');expect((await boxState())[0].state).toBe('PACKED');
+        await hp.screenshot({path:path.join(OUT,'J01-p02-kombox-packed.png'),timeout:10000});
+        const afterPack=(await dossier()).boxes.filter(x=>x.unit_id===boxId&&x.reference===boxRef);
+        expect(afterPack).toHaveLength(1);expect(afterPack[0].shipment_ref).toBeFalsy();
+        expect(afterPack[0].contents).toHaveLength(1);
+        expect(afterPack[0].contents[0].allocation_id).toBe(allocation.allocation_id);
+        expect(Number(afterPack[0].contents[0].qty)).toBe(1);
+        await nativeDossier(frame,hp,'ship:'+group);
+        const opened=await post('constitution expédition',api+'/boxes/shipment',frame.locator('[data-c14="shipment-open"]'),b=>b&&b.reference===undefined&&Array.isArray(b.hub_unit_ids)&&b.hub_unit_ids.length===0&&Object.keys(b).length===1);
+        const shipRef=opened.result?.reference;
+        expect(shipRef).toMatch(/^EXP-\d{4}-\d{4,}$/);
+        expect(opened.result.stage).toBe('hub_ready');
+        const {rows:ships}=await db.query("SELECT id,reference,stage,hub_draft FROM international_shipments WHERE reference=$1",[shipRef]);
+        expect(ships).toHaveLength(1);expect(ships[0]).toMatchObject({stage:'hub_ready',hub_draft:true});
+        const shipId=ships[0].id;
+        const select=frame.locator('[data-c14-select]');
+        await select.locator('option[value='+JSON.stringify(shipRef)+']').waitFor({state:'attached'});
+        if(await select.inputValue()!==shipRef)await select.selectOption(shipRef);
+        await frame.locator('[data-c14-scan]').fill(boxQr);
+        const linked=await post('rattachement KOMBOX',api+'/boxes/'+boxId+'/shipment',frame.locator('[data-c14="shipment-attach"]'),b=>b?.shipment_reference===shipRef&&Object.keys(b).length===1);
+        expect(linked).toMatchObject({unit_id:boxId,shipment_id:shipId,shipment_reference:shipRef,already_attached:false});
+        const {rows:links}=await db.query("SELECT shipment_id,physical_unit_id FROM international_shipment_hub_units WHERE shipment_id=$1",[shipId]);
+        expect(links).toEqual([{shipment_id:shipId,physical_unit_id:boxId}]);
+        await frame.locator('.dispatch-panel').first().getByText(boxRef,{exact:true}).waitFor({state:'visible',timeout:20000});
+        await nativeDossier(frame,hp,'pack:all');
+        await manualScan(frame,hp);await frame.locator('#boxScan').fill(boxQr);
+        await post('vérification étiquette départ Hub',api+'/boxes/'+boxId+'/advance',frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(boxRef)+']'),b=>b?.to_state==='DISPATCHED'&&b.box_qr_scan===boxQr&&b.label_applied_confirmed===true);
+        expect((await boxState())[0].state).toBe('DISPATCHED');
+        const {rows:final}=await db.query("SELECT stage FROM international_shipments WHERE id=$1",[shipId]);
+        expect(final).toEqual([{stage:'hub_ready'}]);
+        const finalBox=(await dossier()).boxes.filter(x=>x.unit_id===boxId&&x.shipment_ref===shipRef);
+        expect(finalBox).toHaveLength(1);expect(finalBox[0].state).toBe('DISPATCHED');
+        mark('départ Hub vérifié PG (pas encore remise au transitaire)');
+        await hp.screenshot({path:path.join(OUT,'J01-p02-hub-departure.png'),timeout:10000});
+        return {boxId,boxRef,shipId,shipRef,allocationId:allocation.allocation_id,labelId:scan.label_id};
+      }finally{await ctx.close();}
+    });
+    if(departure) note('P02 départ Hub exact '+departure.shipRef+' / '+departure.boxRef);
   }
   // Ne pas substituer P01 pour obtenir un vert J01.
   // Le raccordement achat humain -> Hub -> relais est à compléter sur ce même identifiant.
