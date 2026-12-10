@@ -79,7 +79,12 @@ async function main(args){
  if(args[0]==='plan'&&args.length===2)return plan(args[1]);
  if(args[0]==='status'&&args.length===1)return status();
  if(args[0]==='diagnose'&&args.length===2&&args[1]==='M06')return status(process.env,{diagnostic:true});
- throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06');
+ if(args[0]==='prepare'&&args.length===2&&args[1]==='M06'){
+  const identity=await status();
+  const preparation=await require('./m06-prepare-command').prepare({env:process.env,identity,getHealth});
+  return {preparation,diagnostic:await status(process.env,{diagnostic:true})};
+ }
+ throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06 | prepare M06');
 }
 if(require.main===module)main(process.argv.slice(2)).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{
  // Do not log raw driver errors, credentials or response bodies.

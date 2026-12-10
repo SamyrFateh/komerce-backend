@@ -25,7 +25,7 @@ function assertSyntheticHistory({history,scope,old,identity,stock,imports,identi
  check(facts.supplier_unit_ref===UNIT&&facts.supplier_sku===SUPPLIER_SKU&&facts.purchase_price===25&&facts.currency==='AED'&&
  facts.availability==='available'&&facts.is_active===true&&identitiesMatch(facts.supplier_order_identity,identity)&&
  Number.isSafeInteger(stock)&&stock>=3&&stock<=50,'LOCAL_FIXTURE_FACTS_INVALID');
- check(imports.length===1&&imports[0].supplier_id===scope.supplier_id&&imports[0].supplier_name===SELLER&&
+ check(imports.length===1&&imports[0].product_id===scope.product_id&&imports[0].supplier_product_id===PRODUCT&&imports[0].supplier_name===SELLER&&
  imports[0].source_type==='manual'&&imports[0].notes==='M06 fixture locale simulee','LOCAL_FIXTURE_IMPORT_INVALID');
  return [po,oo,uo];
 }
@@ -63,7 +63,7 @@ async function loadScope(db,services){
  JOIN sourcing_captures cap ON cap.capture_id=o.capture_id
  WHERE o.capture_id=(SELECT capture_id FROM sourcing_observations WHERE observation_id=$1) ORDER BY o.grain`,[old.observation_id]);
  const importId=history.find(h=>h.grain==='unit')?.stats?.import_id;
- const imports=await queryRows(db,'SELECT id,supplier_id,supplier_name,source_type,notes FROM supplier_catalog_imports WHERE id::text=$1',[String(importId||'')]);
+ const imports=await queryRows(db,"SELECT i.id,i.supplier_name,i.source_type,i.notes,sc.product_id,sc.supplier_product_id FROM supplier_catalog_imports i JOIN sourcing_candidates sc ON sc.import_id=i.id AND sc.product_id=$2 AND sc.supplier_product_id=$3 AND sc.state='imported_to_catalog' WHERE i.id::text=$1",[String(importId||''),c.product_id,PRODUCT]);
  const lineage=assertSyntheticHistory({history,scope,old,identity:c.supplier_order_identity,stock:Number(c.stock),imports,identitiesMatch:services.identitiesMatch});
  return {c,scope,old,lineage};
 }
@@ -118,7 +118,7 @@ async function prepareSynthetic({db,services,assertRuntime}){
   check((await services.checkQualifiedCheckout({client:db,items}))?.ok===true,'LOCAL_FIXTURE_POSTCHECK_REFUSED');
   await assertRuntime();
   await db.query('COMMIT');
-  return {mode:'LOCAL_SYNTHETIC_FIXTURE_ONLY',qualification_before:before,qualification_after:'PASS',renewal,lifecycle_normalized:normalized,
+  return {mode:'LOCAL_SYNTHETIC_FIXTURE_ONLY',product_id:c.product_id,sku_id:c.sku_id,qualification_before:before,qualification_after:'PASS',renewal,lifecycle_normalized:normalized,
    policy_unchanged:true,approval_unchanged:true,orders_mutated:false,media_mutated:false,execution_authorized:false,verdict:'NOT_PROVEN'};
  }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e;}
 }

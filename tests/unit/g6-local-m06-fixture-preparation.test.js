@@ -9,15 +9,15 @@ function facts(){
  {...base,grain:'offer',source_ref:'E2E-M06-DUO1-SP-offer',observation_id:'o',parent_observation_id:'p'},
  {...base,grain:'unit',source_ref:'E2E-M06-DUO1-REF-U',observation_id:'u',parent_observation_id:'o',canonical_entity_id:unit,
  normalized:{supplier_unit_ref:'E2E-M06-DUO1-REF-U',supplier_sku:'E2E-M06-DUO1-REF',purchase_price:25,currency:'AED',availability:'available',is_active:true,supplier_order_identity:identity}}];
- return {history,scope:{supplier_id:seller,canonical_unit_id:unit},old:{observation_id:'u'},identity,stock:47,
- imports:[{supplier_id:seller,supplier_name:'E2E-M06-DUO1-SUPPLIER (fixture locale)',source_type:'manual',notes:'M06 fixture locale simulee'}],identitiesMatch:(a,b)=>a===b};
+ return {history,scope:{supplier_id:seller,canonical_unit_id:unit,product_id:'product-1'},old:{observation_id:'u'},identity,stock:47,
+ imports:[{product_id:'product-1',supplier_product_id:'E2E-M06-DUO1-SP',supplier_name:'E2E-M06-DUO1-SUPPLIER (fixture locale)',source_type:'manual',notes:'M06 fixture locale simulee'}],identitiesMatch:(a,b)=>a===b};
 }
 test('only the exact synthetic lineage may be renewed',()=>{
  expect(assertSyntheticHistory(facts()).map(r=>r.grain)).toEqual(['product','offer','unit']);
  const a=facts();a.history[1].raw_fragment={fixture:'M06-LOCAL',simulated:false};
  expect(()=>assertSyntheticHistory(a)).toThrow('LOCAL_FIXTURE_PROVENANCE_INVALID');
  const b=facts();b.history[2].parent_observation_id='other';expect(()=>assertSyntheticHistory(b)).toThrow('LOCAL_FIXTURE_ANCESTRY_INVALID');
- const c=facts();c.imports[0].supplier_id='other';expect(()=>assertSyntheticHistory(c)).toThrow('LOCAL_FIXTURE_IMPORT_INVALID');
+ const c=facts();c.imports[0].product_id='other';expect(()=>assertSyntheticHistory(c)).toThrow('LOCAL_FIXTURE_IMPORT_INVALID');
  const d=facts();d.history[2].normalized.purchase_price=26;expect(()=>assertSyntheticHistory(d)).toThrow('LOCAL_FIXTURE_FACTS_INVALID');
  expect(()=>assertSyntheticHistory({...facts(),stock:51})).toThrow('LOCAL_FIXTURE_FACTS_INVALID');
 });
