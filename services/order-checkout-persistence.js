@@ -55,7 +55,7 @@ const FULFILLMENT_VALUES = new Set(Object.values(FULFILLMENT_SOURCE));
 
 async function insertOrderRow(client, params) {
   const {
-    reference, userId, recipientId, relaisId, deliveryWaveId = null, trackingPhone,
+    reference, userId, recipientId, relaisId, deliveryWaveId = null, referenceV2UnitCount = null, trackingPhone,
     totalKmf, totalEur, paymentMode, stripePaymentIntent, cashRefCode,
     confectionType, confectionInstructions, confectionDelayDays, confectionArtisanId,
     moduleType, moduleFabricId, moduleFabricType, moduleSize, moduleRetouche,
@@ -66,6 +66,9 @@ async function insertOrderRow(client, params) {
     displayAmount, displayCurrency, displayMeta, marketId, transportPricingSnapshot, fxSnapshot,
   } = params;
 
+  const v2 = referenceV2.isOrderReference(reference);
+  if (v2 ? !Number.isSafeInteger(referenceV2UnitCount) || referenceV2UnitCount < 1 || referenceV2UnitCount > 99
+    : referenceV2UnitCount !== null) throw new Error('ORDER_REFERENCE_V2_PERSISTENCE_CONTRACT_MISMATCH');
   const { rows: [order] } = await client.query(
 
   `INSERT INTO orders (
@@ -86,7 +89,7 @@ async function insertOrderRow(client, params) {
      transport_price_kmf,
      pickup_code_recipient, pickup_code_recipient_user_id,
      display_total_amount, display_currency, display_parity_snapshot,
-     market_id, transport_pricing_snapshot, fx_snapshot
+     market_id, transport_pricing_snapshot, fx_snapshot${v2 ? ', reference_v2_unit_count' : ''}
    ) VALUES (
      $1,$2,$3,$4,$5,$42,
      $6,
@@ -105,7 +108,7 @@ async function insertOrderRow(client, params) {
      $33,
      $34,$35,
      $36,$37,$38,
-     $39,$40,$41
+     $39,$40,$41${v2 ? ',$43' : ''}
    ) RETURNING *`,
   [
     uuidv4(), reference, userId, recipientId, relaisId || null,
@@ -145,6 +148,7 @@ async function insertOrderRow(client, params) {
     transportPricingSnapshot ? JSON.stringify(transportPricingSnapshot) : null,
     fxSnapshot ? JSON.stringify(fxSnapshot) : null,
     deliveryWaveId,
+    ...(v2 ? [referenceV2UnitCount] : []),
   ]
 );
 
@@ -177,6 +181,7 @@ async function insertOrderItemsWithStock(client, { items, productMap, order, rel
   const v2 = referenceV2.isOrderReference(order.reference);
   if (v2 !== referenceV2Enabled) throw new Error('ORDER_REFERENCE_V2_PERSISTENCE_CONTRACT_MISMATCH');
   const expectedUnits = v2 ? referenceV2.checkoutUnitCount(items) : 0;
+  if (v2 && Number(order.reference_v2_unit_count) !== expectedUnits) throw new Error('ORDER_REFERENCE_V2_UNIT_RESERVATION_INCOMPLETE');
   let nextOrdinal = 1;
 
   for (const item of items) {

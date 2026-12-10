@@ -655,6 +655,7 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
     const order = await insertOrderRow(client, {
       reference, userId: user.id, recipientId: recipient_id, relaisId: relais?.id || null,
       deliveryWaveId: waveRef ? waveRef.waveId : null,
+      ...(waveRef?.version === 2 ? { referenceV2UnitCount: referenceV2.checkoutUnitCount(items) } : {}),
       trackingPhone: tracking_phone,
       totalKmf: total_kmf, totalEur: fxSnapshotBuilt.totalEur,
       paymentMode: payment_mode, stripePaymentIntent: null, cashRefCode: cash_ref_code,

@@ -35,7 +35,7 @@ function requested(env = process.env) {
 }
 
 function parseReference(value) {
-  const match = typeof value === 'string' && FULL.exec(value);
+  const match = typeof value === 'string' && value.length === 15 && FULL.exec(value);
   if (!match) return null;
   const [, marketCode, relayCode, root, suffix] = match;
   const prefix = marketCode + '-' + relayCode + '-' + root;
@@ -44,7 +44,7 @@ function parseReference(value) {
 }
 
 function isShortReference(value) {
-  return typeof value === 'string' && SHORT.test(value);
+  return typeof value === 'string' && value.length === 7 && SHORT.test(value);
 }
 
 function orderProjection(value) {
@@ -75,8 +75,9 @@ function buildUnitReference(orderReference, ordinal) {
 
 // A short code never establishes a scope or grants authority.
 function expandShortReference(value, scope) {
-  if (typeof value !== 'string' || !SHORT.test(value) ||
-      !scope || !/^[A-Z]{2}$/.test(scope.marketCode || '') ||
+  if (!isShortReference(value) ||
+      !scope || typeof scope.marketCode !== 'string' || typeof scope.relayCode !== 'string' ||
+      !/^[A-Z]{2}$/.test(scope.marketCode || '') ||
       !/^[A-Z]{2}(?:0[1-9]|[1-9][0-9])$/.test(scope.relayCode || '')) {
     throw failure('ORDER_REFERENCE_V2_SCOPE_REQUIRED');
   }
