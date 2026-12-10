@@ -35,5 +35,5 @@ describe('decision-signals — owner déclaré de signals (Lot A2)', () => {
 
 test('litige client : projection dérivée, dépendance Orders déclarée en lecture seule',()=>{
  expect(capability.contract.consumes.some(c=>/^orders \(/.test(c)&&c.includes('lecture seule'))).toBe(true);
- expect(capability.invariants.some(i=>i.includes('client_dispute_open')&&i.includes('fermeture par la source'))).toBe(true);
+ expect(capability.perimeter.in.some(i=>i.includes('client_dispute_open')&&i.includes('fermeture par la source'))).toBe(true);
 });
