@@ -274,8 +274,126 @@
 }
 `;
 
+
+  // V44-M phase 2: opt in only to the actual, authorized Orders reader.
+  function mobileOrdersDocument(doc) {
+    return doc?.location?.pathname === '/dashboards/v43/orders/index.html' &&
+      doc.body?.dataset.destination === 'orders';
+  }
+  function orderFilterOptions(buttons) {
+    const expected = ['Toutes','Bloquées','Paiement en attente','Historique'];
+    const values = buttons.map(button => button.dataset.recordTab);
+    if (values.length !== expected.length || expected.some((value,i) => values[i] !== value) ||
+        buttons.some(button => button.disabled) || buttons.filter(button => button.classList.contains('on')).length !== 1) return [];
+    return buttons.map(button => ({value:button.dataset.recordTab, selected:button.classList.contains('on')}));
+  }
+  // Project native tab controls, not a second filter authority. Keep the
+  // original buttons and delegate to their existing event handlers.
+  function mountOrderFilter(doc) {
+    const main = doc.getElementById('main');
+    const tabs = main?.querySelector(':scope > .tabs');
+    const buttons = tabs && main.querySelector(':scope > [data-record-results]')
+      ? [...tabs.querySelectorAll(':scope > button[data-record-tab]')] : [];
+    const choices = orderFilterOptions(buttons);
+    const previous = main?.querySelector('[data-v44-mobile-order-filter]');
+    if (!choices.length) {
+      previous?.remove();
+      main?.querySelectorAll('[data-v44-mobile-order-tabs]').forEach(node => node.removeAttribute('data-v44-mobile-order-tabs'));
+      return;
+    }
+    const selected = choices.find(choice => choice.selected).value;
+    if (previous && previous.nextElementSibling === tabs && previous.value === selected) return;
+    previous?.remove();
+    const filter = doc.createElement('select');
+    filter.dataset.v44MobileOrderFilter = '';
+    filter.setAttribute('aria-label','Filtrer les commandes');
+    for (const choice of choices) {
+      const option = doc.createElement('option');
+      option.value = choice.value;
+      option.textContent = choice.value;
+      option.selected = choice.selected;
+      filter.append(option);
+    }
+    filter.addEventListener('change', () => {
+      const target = buttons.find(button => button.dataset.recordTab === filter.value);
+      if (target?.isConnected && !target.disabled) target.click();
+    });
+    tabs.before(filter);
+    tabs.dataset.v44MobileOrderTabs = '';
+  }
+  const mobileOrdersCss = `
+@media (max-width:767px) {
+  html.km-mobile-components body[data-destination="orders"] { background:var(--km-color-surface,#fff); }
+  html.km-mobile-components body[data-destination="orders"] main#main {
+    padding:12px; margin:0; width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main > :is(.heading,.km-compact-hero) {
+    background:transparent; border:0; box-shadow:none; border-radius:0; padding:0;
+    margin:0 0 8px; min-height:0; gap:4px 8px;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main > :is(.heading,.km-compact-hero) h1 {
+    font-size:22px; line-height:1.15; margin:0;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main > :is(.heading,.km-compact-hero) .sub {
+    font-size:12px; line-height:1.3;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main > :is(.heading,.km-compact-hero) > .pill {
+    border:0; padding:0; background:transparent; font-size:12px;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main > .toolbar {
+    margin:0 0 4px; gap:4px;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main > .toolbar #match-count {
+    font-size:12px; margin-inline-start:0;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main > [data-v44-mobile-order-filter] {
+    width:100%; margin:0 0 8px; min-height:44px;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main > [data-v44-mobile-order-filter] + [data-v44-mobile-order-tabs] {
+    display:none;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main > [data-record-results] > .panel,
+  html.km-mobile-components body[data-destination="orders"] main#main:has(> [data-record-command="back"]) > .panel {
+    background:transparent; border:0; border-radius:0; box-shadow:none; padding:0; margin:8px 0;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main > [data-record-results] > details > summary {
+    font-size:12px; min-height:44px; align-content:center; cursor:pointer;
+  }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet,
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet > .km-mobile-table-scroll {
+    border:0; border-radius:0; padding:0; margin:0; background:transparent; overflow:visible;
+  }
+  /* Only the known five-column order index; complex detail tables stay native. */
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) {
+    display:grid; width:100%; min-width:0; max-width:100%; position:relative;
+  }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > thead {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody {
+    display:grid; min-width:0;
+  }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px;
+    align-items:center; padding:8px 0; border-bottom:1px solid var(--km-color-line,#dfe5ec); min-width:0;
+  }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td {
+    border:0; padding:0; text-align:start; min-width:0; white-space:normal; overflow-wrap:anywhere; background:transparent;
+  }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(1) {
+    grid-area:1 / 1; font-weight:700; font-size:15px;
+  }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(2) { grid-area:2 / 1; }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(3) { grid-area:3 / 1; }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(4) { grid-area:2 / 2; text-align:end; }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(4)::before { content:"Unités : "; }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(5) { grid-area:1 / 2; text-align:end; }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet .open-row { min-height:44px; white-space:normal; }
+}
+`;
+
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, mobileOrdersCss };
     return;
   }
 
@@ -539,6 +657,8 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       const binding = documents.get(doc);
       if (!binding) return;
       binding.observer.disconnect();
+      doc.querySelectorAll('[data-v44-mobile-order-filter]').forEach(node => node.remove());
+      doc.querySelectorAll('[data-v44-mobile-order-tabs]').forEach(node => node.removeAttribute('data-v44-mobile-order-tabs'));
       for (const wrapper of doc.querySelectorAll('[data-km-mobile-table-scroll]')) {
         wrapper.replaceWith(...wrapper.childNodes);
       }
@@ -550,7 +670,8 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
     function mountComponents(doc, physical = '') {
       if (!doc?.head || !doc.body || documents.has(doc)) return;
       const style = doc.createElement('style');
-      style.textContent = componentCss + (physical ? physicalCss : '');
+      const orders = !physical && mobileOrdersDocument(doc);
+      style.textContent = componentCss + (physical ? physicalCss : '') + (orders ? mobileOrdersCss : '');
       doc.head.append(style);
       doc.documentElement.classList.add('km-mobile-components');
       if (physical) doc.documentElement.classList.add('km-mobile-physical');
@@ -567,6 +688,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       function refreshPhysical() {
         if (!documents.has(doc) || !doc.defaultView || !doc.body) return;
         tables();
+        if (orders) mountOrderFilter(doc);
         if (physical === 'hub') syncPoPicker(doc);
         if (physical === 'relay' && scannerAllowed(actor, destinations)) {
           const app = doc.getElementById('app');
