@@ -150,6 +150,13 @@ async function main() {
         r = await relaisMutation.createRelais(db, { marketId: km.marketId, marketCode: 'KM', name: `${NS} Relais KM`, agentName: 'Agent relais RM5712', phone: '+2693000000', address: 'Adresse fictive RM5712', zone: 'Moroni', hours: '08:00-18:00', island: 'Grande Comore', islandCode: 'MORONI' });
       } catch (e) { report.gaps.push('création relais KM : ' + e.message); }
     }
+    // Le relais fictif doit être routable dans les ateliers Hub, même si la génération
+    // de référence commerciale V2 n'est pas activée. Réutiliser l'autorité canonique
+    // avec son verrou transactionnel, jamais un code arbitraire ou une écriture SQL de contournement.
+    if (!r) throw Error('RM5712_RELAY_SEED_MISSING');
+    const shortCode = await db.withTransaction(tx => relaisMutation.ensureRelaisShortCode(tx, {marketId: km.marketId, relaisId: r.id}));
+    if (!/^[A-Z]{2}[0-9]{2}$/.test(shortCode)) throw Error('RM5712_RELAY_SHORT_CODE_MISSING');
+    console.log('RM5712_RELAY_ROUTABLE '+shortCode);
     const agentId = await ensureUser(db, vault, 'relais_KM', { fullName: 'RM5712 Agent Relais', email: 'rm5712.relais@rm5712.local', role: 'agent_relais', phone: null, currency: 'KMF' });
     const readCaps = ['network.read', 'finance.read', 'client.read', 'pricing.read']; // lecture seule, comptes RM5712 uniquement
     const execCaps = ['execution.parcel.receive', 'execution.parcel.collect', 'execution.cash.confirm', ...readCaps];
