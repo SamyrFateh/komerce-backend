@@ -204,7 +204,7 @@ async function qualifyHumanSupplierUnit(input, proofInput, actor, deps = {}) {
   const imported = await d.importCatalog(
     { source_type: 'manual', supplier_id: supplier.id, supplier_name: supplier.name, notes: `human_supplier_qualification:${proof.sha256}` },
     actorId,
-    async () => ({ products: [contract], invalid: [] })
+    async () => ({ products: [contract], invalid: [], principal_ref: `human-supplier:${supplier.id}` })
   );
   if (imported.status >= 400 || !imported.body?.import_id) throw fail('HUMAN_QUALIFICATION_IMPORT_REFUSED', imported.status || 422, { reason: imported.body?.error || null });
   if (Number(imported.body.accepted || 0) !== 1) throw fail('HUMAN_QUALIFICATION_IMPORT_REFUSED', 422, { errors: imported.body.errors || [] });

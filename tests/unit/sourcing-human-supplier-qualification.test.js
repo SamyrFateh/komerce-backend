@@ -27,8 +27,8 @@ function harness({ platform = 'whatsapp', unit = unitRow, mapping = { status: 'R
     db: { query: q, getClient: async () => client },
     resolveSource: async () => mapping,
     importCatalog: jest.fn(async (body, actor, dispatch) => {
-      const { products } = await dispatch(body);
-      calls.import.push({ body, actor, product: products[0] });
+      const { products, principal_ref } = await dispatch(body);
+      calls.import.push({ body, actor, product: products[0], principal_ref });
       return { status: 200, body: { import_id: 'imp1', accepted: 1, shadow_ingestion: { status: 'recorded' } } };
     }),
     link: jest.fn(async (_c, a) => { calls.link.push(a); return { candidate_id: 'c1' }; }),
@@ -45,6 +45,7 @@ test('qualification : capture complète, observation unit avec identité humaine
   const unit = h.calls.import[0].product.sellable_units[0];
   expect(out).toMatchObject({ status: 'QUALIFIED', idempotent: false, canonical_unit_id: 'cu1', observation_id: 'ob1', currency: 'EUR' });
   expect(unit.supplier_order_identity).toEqual({ provider: 'whatsapp', version: 1, payload: { supplier_id: SUP, supplier_unit_ref: unit.supplier_unit_ref } });
+  expect(h.calls.import[0].principal_ref).toBe(`human-supplier:${SUP}`);
   expect(h.calls.import[0].body).toMatchObject({ source_type: 'manual', supplier_id: SUP });
   expect(h.calls.link[0].audit).toMatchObject({ proof_sha256: proof.sha256, supplier_id: SUP, note: 'devis' });
   expect(h.calls.link[0].actorId).toBe(ACTOR.id);
