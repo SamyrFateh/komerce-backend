@@ -5927,6 +5927,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/human-supplier-qualification.js",
+        "resolvedPath": "public/dashboards/v44/bridge/human-supplier-qualification.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/offer-continuity.js",
         "resolvedPath": "public/dashboards/v44/bridge/offer-continuity.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -24050,6 +24057,13 @@
       {
         "feature": "sourcing",
         "category": "services",
+        "declared": "services/sourcing-human-supplier-qualification-read.js",
+        "resolvedPath": "services/sourcing-human-supplier-qualification-read.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "sourcing",
+        "category": "services",
         "declared": "services/sourcing-workspace.js",
         "resolvedPath": "services/sourcing-workspace.js",
         "status": "resolved-in-technical-graph"
@@ -24444,6 +24458,13 @@
         "category": "tests",
         "declared": "tests/unit/sourcing-human-supplier-qualification.test.js",
         "resolvedPath": "tests/unit/sourcing-human-supplier-qualification.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/v44-human-supplier-qualification.test.js",
+        "resolvedPath": "tests/unit/v44-human-supplier-qualification.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -29649,7 +29670,7 @@
         "entry": "GET /api/market-delegation/markets/:marketCode/settlements/operations/:action/:operationKey",
         "method": "GET",
         "path": "/api/market-delegation/markets/{id}/settlements/operations/{id}/{id}",
-        "routeFile": "routes/market-delegation-team.js",
+        "routeFile": "routes/market-delegation-settlement.js",
         "status": "resolved-owned"
       },
       {
@@ -29657,7 +29678,7 @@
         "entry": "POST /api/market-delegation/markets/:marketCode/settlements/operations/:action/:operationKey/close",
         "method": "POST",
         "path": "/api/market-delegation/markets/{id}/settlements/operations/{id}/{id}/close",
-        "routeFile": "routes/market-delegation-team.js",
+        "routeFile": "routes/market-delegation-settlement.js",
         "status": "resolved-owned"
       },
       {
@@ -55215,6 +55236,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "services/sourcing-human-supplier-qualification-read.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "services/sourcing-workspace.js",
                 "targetFile": "db.js"
               },
@@ -56091,7 +56116,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2728
+        "filesObserved": 2731
       },
       "boutique": {
         "filesObserved": 221,
@@ -60598,8 +60623,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 778,
-        "technicalNodesOwned": 778,
+        "technicalNodesTotal": 779,
+        "technicalNodesOwned": 779,
         "technicalOrphans": 0
       },
       "dash": {
