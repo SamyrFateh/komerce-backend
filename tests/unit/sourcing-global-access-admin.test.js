@@ -38,3 +38,8 @@ test('liste : rôles éligibles avec état relu', async () => {
   const out = await svc.listEligible(q({ rows: [{ id: U, full_name: 'A', email: 'a@x', role: 'sourcing', active: true, granted_at: 't', reason: 'r' }, { id: 'v', full_name: 'B', email: 'b@x', role: 'admin', active: false, granted_at: 't', reason: 'r' }] }));
   expect(out.users.map(u => [u.active, u.reason])).toEqual([[true, 'r'], [false, null]]);
 });
+
+test('façade : même contrat que le writer générique du domaine sourcing', () => {
+  expect(Object.keys(svc).sort()).toEqual(['ELIGIBLE_ROLES', 'grant', 'listEligible', 'revoke']);
+  expect(svc.ELIGIBLE_ROLES).toEqual(['admin', 'sourcing']);
+});

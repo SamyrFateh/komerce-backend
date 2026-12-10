@@ -67,13 +67,13 @@ test('le pont charge les composants canoniques avant leur montage, sans nouvelle
  expect(bridge.indexOf('/dashboards/v44/bridge/hub.js')).toBeGreaterThan(bridge.indexOf('/dashboards/canonical/js/purchasing-workspace.js'));
 });
 
-test('page Utilisateurs : l’action « Accès Sourcing global » n’est montée que pour un admin, après le workspace', () => {
+test('page Utilisateurs : l’action « Accès global » n’est montée que pour un admin, après le workspace', () => {
  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
  const replace = src.indexOf('main.replaceChildren(...(heading ? [heading] : []), host);');
  const mount = src.indexOf("page === 'users' && caps.role === 'admin'");
  expect(replace).toBeGreaterThan(-1);
  expect(mount).toBeGreaterThan(replace);
- expect(src).toContain('V44SourcingAccessAdmin.mount(accessHost)');
+ expect(src).toContain('V44GlobalAccessAdmin.mount(accessHost)');
 });
 
 test('onglet fournisseurs Sourcing : l’écran « Qualifier un fournisseur humain » est monté après la surveillance, sous autorité d’opération', () => {
@@ -84,4 +84,29 @@ test('onglet fournisseurs Sourcing : l’écran « Qualifier un fournisseur huma
  expect(human).toBeGreaterThan(continuity);
  expect(src).toContain('V44HumanSupplierQualification.mount(root, { actor: user && user.actor })');
  expect(src).toContain('V44QualifiedOfferApproval.authority');
+});
+
+
+test('R-A : achat contextuel admin uniquement, hors des destinations principales', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(src).toContain("caps.role === 'admin' && caps.contextual?.includes('purchase')");
+  expect(src).toContain('rights[profile] = [...destinations, ...contextual]');
+  expect(src).toContain('kmNavAllowed = key => destinations.includes(key)');
+  expect(src).toContain("message.type === 'km-v43-navigate' && canNavigate(message.page)");
+  expect(src).toContain('event.source !== workspaceFrame()?.contentWindow');
+  expect(src).toContain('!record && canNavigate(page) && Object.hasOwn(workspaces, page)');
+});
+test('R-A : Hub consultation réutilise le lecteur V43 sans modifier les postes physiques', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(src).toContain("hub: { directory: 'hub', localScope: true, available: () =>");
+  expect(src).toContain("['agent_relais','finance','sourcing','support'].includes(caps.role)");
+  expect(src).toContain("['admin', 'agent_hub', 'market_operator'].includes(caps.role) ? 'hub' : null");
+});
+test('R-A : supervision douane limitée aux marchés délégués, jamais au transport', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(src).toContain("entry.capabilities?.includes('hub.supervise')");
+  expect(src).toContain("if (delegatedCustoms) tab = 'En douane'");
+  expect(src).toContain("delegatedCustoms && tab === 'En douane' && customsMarkets.includes(market)");
+  expect(src).toContain('(delegatedCustoms && !customsSupervisor)');
+  expect(src).toContain("if (control.textContent.trim() !== 'En douane') control.remove()");
 });
