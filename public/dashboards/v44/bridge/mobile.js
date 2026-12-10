@@ -30,7 +30,7 @@
 
   // Only V44-owned, same-origin consultation workspaces; physical posts remain M3.
   const consultation = new Set(['orders','clients','action','ops','purchase','sourcing','catalog','stock',
-    'cash','eco','pilot','commerce','markets','users','providers','settings','docs','communications']);
+    'cash','eco','pilot','commerce','markets','users','providers','settings','docs','communications','relay']);
   function scannerAllowed(actor, destinations) {
     const required = { agent_hub:'hub', agent_relais:'relay', agent_transitaire:'shipping' };
     return Object.hasOwn(required, actor) && destinations.includes(required[actor]);
@@ -45,13 +45,47 @@
       (key === 'cash' ? 'finance' : key) + '/index.html';
   }
 
+  // A heading belongs to one layer. Keep the live reader's heading (and scope)
+  // for these workspaces, but never suppress a shell heading containing actions.
+  const readerHeading = new Set(['clients','cash','eco']);
+  function sourcingFramePath(pathname,search) {
+    return pathname === '/dashboards/v43/sourcing/index.html' &&
+      ['overview','passages'].includes(new URLSearchParams(search).get('v44_tab'));
+  }
+  const embeddedSourcingCss = `
+    #main > .sl-root > .heading:not(:has(button,a[href],input,select,textarea,[role=button])) { display:none; }
+    #main > .sl-root > nav.tabs[aria-label="Rubriques Sourcing"] { display:none; }
+  `;
   const componentCss = `
 @media (max-width:767px) {
   html.km-mobile-components :is(main, #app) { min-width:0; max-width:100%; overflow-wrap:anywhere; }
   html.km-mobile-components :is(main, #app) :is(.heading,.toolbar,.tabs,.v4-period,.cg-row,.sl-row,.km-compact-context,.cc-filters) {
     flex-wrap:wrap; gap:8px; min-width:0;
   }
-  html.km-mobile-components :is(main, #app) :is(.heading,.toolbar,.cc-filters) > * { min-width:0; max-width:100%; }
+  html.km-mobile-components :is(main, #app) :is(.heading,.toolbar,.cc-filters,.sl-row,.row,.sl-filters) > * { min-width:0; max-width:100%; }
+  html.km-mobile-components :is(main, #app) :is(.sl-flow,.overview-kpis,.op-types) {
+    grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+  }
+  html.km-mobile-components :is(main, #app) .sl-flow button {
+    min-width:0; max-width:100%; flex-wrap:wrap; overflow-wrap:anywhere; text-align:left;
+  }
+  html.km-mobile-components :is(main, #app) :is(.workspace,.two,.centers,.allocation-row) {
+    grid-template-columns:minmax(0,1fr);
+  }
+  html.km-mobile-components :is(main, #app) :is(.workspace,.workspace aside,.content,#root,#context,.sl-filters,.sl-table-wrap,.tablewrap,.sheet) {
+    min-width:0; max-width:100%; box-sizing:border-box;
+  }
+  html.km-mobile-components main .workspace aside { position:static; width:auto; }
+  html.km-mobile-components main #context { flex-wrap:wrap; }
+  html.km-mobile-components :is(main, #app) :is(.sl-table-wrap,.tablewrap,.sheet) {
+    overflow-x:auto; overscroll-behavior-x:contain;
+  }
+  html.km-mobile-components :is(main, #app) :is(.allocation-row,.allocation-amount,.allocation-track) {
+    grid-column:auto; grid-row:auto; min-width:0;
+  }
+  html.km-mobile-components :is(main, #app) :is(.sl-filters input,.sl-filters select,.toolbar input) {
+    min-width:0; max-width:100%;
+  }
   html.km-mobile-components :is(main, #app) .heading > :is(h1, :has(> h1)) {
     flex:1 0 100%;
   }
@@ -64,8 +98,8 @@
   html.km-mobile-components :is(main, #app) :is(.panel,.card,.sheet,.cg-panel,.sl-metric,.cg-metric) {
     min-width:0; max-width:100%; overflow-wrap:anywhere;
   }
-  html.km-mobile-components :is(main, #app) :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea) {
-    min-height:44px; max-width:100%; box-sizing:border-box;
+  html.km-mobile-components :is(main, #app, #other-actions, dialog) :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea) {
+    min-height:44px; min-width:min(44px,100%); max-width:100%; box-sizing:border-box;
   }
   html.km-mobile-components :is(main, #app) :is(button,select) { white-space:normal; }
   html.km-mobile-components :is(main, #app) :is(.toolbar input,.cc-filter input,.cc-filter select,.v4-form textarea) {
@@ -98,11 +132,16 @@
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, embeddedSourcingCss };
     return;
   }
 
   const css = `
+/* Only suppress a redundant, non-interactive shell heading after the live
+ * iframe has rendered its own heading. Keep reader controls and scope labels. */
+body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[href],input,select,textarea,[role=button])) {
+  display:none;
+}
 @media (max-width:767px) {
   body.km-mobile-m1 { --km-mobile-bottom:calc(68px + env(safe-area-inset-bottom, 0px)); }
   body.km-mobile-m1 > header { height:auto; min-height:52px; flex-wrap:wrap; gap:5px 8px; padding:8px 12px; overflow:visible; }
@@ -395,13 +434,54 @@
       documents.set(doc,{style,observer});
       refreshPhysical();
     }
+    const presentationBindings = new WeakMap();
+    function syncPresentation() {
+      for (const frame of document.querySelectorAll('#main > [data-v44-workspace] > iframe, #main [data-v44-sourcing] > iframe')) {
+        if (!frameBindings.has(frame)) {
+          frameBindings.add(frame);
+          frame.addEventListener('load',syncComponents);
+        }
+        try {
+          const doc = frame.contentDocument;
+          if (!doc?.body || doc.location.origin !== location.origin) continue;
+          const host = frame.parentElement;
+          const key = host.dataset.v44Workspace;
+          if (readerHeading.has(key) && workspacePath(key,doc.location.pathname) && destinations.includes(key)) {
+            const update = () => {
+              const title = doc.querySelector('main h1');
+              host.toggleAttribute('data-v44-reader-heading',Boolean(title?.textContent.trim()));
+            };
+            if (!presentationBindings.has(doc)) {
+              const observer = new MutationObserver(update);
+              observer.observe(doc.body,{childList:true,subtree:true,characterData:true});
+              presentationBindings.set(doc,observer);
+            }
+            update();
+          }
+          if (current() === 'sourcing' && destinations.includes('sourcing') &&
+              host.hasAttribute('data-v44-sourcing') && sourcingFramePath(doc.location.pathname,doc.location.search)) {
+            // The outer Sourcing tabs are the authority; the reader's detail/return controls remain.
+            const outer = host.closest('.sl-root');
+            const labels = [...(outer?.querySelectorAll('nav.tabs button, .tabs button') || [])].map(b=>b.textContent.trim());
+            if (['Suivi','Sources','Passages'].every(label=>labels.includes(label)) &&
+                !doc.getElementById('v44-sourcing-presentation')) {
+              const style = doc.createElement('style');
+              style.id = 'v44-sourcing-presentation';
+              style.textContent = embeddedSourcingCss;
+              doc.head.append(style);
+            }
+          }
+        } catch { /* Do not alter foreign or inaccessible documents. */ }
+      }
+    }
     function syncComponents() {
+      syncPresentation();
       const active = media.matches && document.body.classList.contains('km-mobile-m1');
       const keep = new Set();
       if (active) {
         keep.add(document);
         mountComponents(document);
-        for (const frame of document.querySelectorAll('#main > [data-v44-workspace] > iframe, #integrated-host iframe[data-v44-mobile-post]')) {
+        for (const frame of document.querySelectorAll('#main > [data-v44-workspace] > iframe, #main [data-v44-sourcing] > iframe, #integrated-host iframe[data-v44-mobile-post]')) {
           if (!frameBindings.has(frame)) {
             frameBindings.add(frame);
             frame.addEventListener('load',syncComponents);
@@ -415,7 +495,10 @@
               continue;
             }
             const key = frame.parentElement.dataset.v44Workspace;
-            if (doc && doc.location.origin === location.origin && workspacePath(key,doc.location.pathname)) {
+            if (doc && doc.location.origin === location.origin &&
+                (workspacePath(key,doc.location.pathname) ||
+                 (current() === 'sourcing' && destinations.includes('sourcing') &&
+                  frame.parentElement.hasAttribute('data-v44-sourcing') && sourcingFramePath(doc.location.pathname,doc.location.search)))) {
               keep.add(doc);
               mountComponents(doc);
             }
@@ -437,7 +520,7 @@
       syncComponents();
     }
     new MutationObserver(refresh).observe(nav,{childList:true,subtree:true});
-    new MutationObserver(syncComponents).observe(document.getElementById('main'),{childList:true});
+    new MutationObserver(syncComponents).observe(document.getElementById('main'),{childList:true,subtree:true});
     new MutationObserver(syncComponents).observe(document.getElementById('integrated-host'),{childList:true,subtree:true});
     new ResizeObserver(height).observe(header);
     media.addEventListener('change',layout);
