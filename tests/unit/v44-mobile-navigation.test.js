@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor, relaySpaceChoices, transportChoices } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor, relaySpaceChoices, transportChoices, financeTabChoices, mobileSupportCss } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -268,4 +268,23 @@ test('V44-M transport jump inventory excludes customs, arbitrary and incomplete 
   expect(transportChoices(choices.slice(1))).toEqual([]);
   expect(transportChoices([...choices,{key:'createCustoms',label:'Douane'}])).toEqual([]);
   expect(transportChoices([...choices,choices[1]])).toEqual([]);
+});
+
+test('V44-M Finance normal tabs are compacted only when the canonical active tab is unique',()=>{
+  const keys=['Synthèse','À valider','Garde cash','PSP','Rapprochements','Factures internes Hub','Clôtures & exports'];
+  const choices=keys.map((key,i)=>({key,label:key,active:i===2,disabled:false}));
+  expect(financeTabChoices(choices)).toEqual(choices);
+  expect(financeTabChoices(choices.map(e=>({...e,active:false})))).toEqual([]);
+  expect(financeTabChoices(choices.slice(1))).toEqual([]);
+  expect(financeTabChoices([...choices].reverse())).toEqual([]);
+  expect(financeTabChoices(choices.map(e=>({...e,disabled:true})))).toEqual([]);
+});
+test('V44-M support surfaces preserve canonical metric and source lists, without changing business tables',()=>{
+  expect(mobileSupportCss).toContain('@media (max-width:767px)');
+  expect(mobileSupportCss).toContain('.v4-pilot > .grid > button[data-km-metric]');
+  expect(mobileSupportCss).toContain('[data-v44-sourcing] .sl-source-grid');
+  expect(flatListAllowed(['Référence','Produit','Fournisseur','État'],[4],false)).toBe(true);
+  expect(flatListAllowed(['Référence','Produit','Fournisseur','État'],[4],true)).toBe(false);
+  expect(flatListAllowed(['Référence','Fournisseur','Statut'],[3],false)).toBe(true);
+  expect(flatListAllowed(['Produit','Identifiant source','Situation'],[3],false)).toBe(true);
 });

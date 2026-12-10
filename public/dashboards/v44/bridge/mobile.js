@@ -507,6 +507,9 @@
     'Passage|Source|Date / heure|État|Reçus|Retenus|Écartés|Action requise|Remis',
     'Fournisseur|Source souhaitée|État',
     'Produit|Motif|Destination',
+    'Produit|Identifiant source|Situation',
+    'Référence|Produit|Fournisseur|État',
+    'Référence|Fournisseur|Statut',
     'Commande|Montant|État|Créée|Relais',
     'Commande|Montant|Date|Relais',
     'Commande|Montant (base KMF)|Mode|Finalisé',
@@ -531,8 +534,8 @@
       node.removeAttribute('data-v44-flat-role');
     }
   }
-  function markFlatLists(doc) {
-    for (const table of doc.querySelectorAll('main table,#app table')) {
+  function markFlatLists(doc, scope='main table,#app table') {
+    for (const table of doc.querySelectorAll(scope)) {
       if (table.matches('[data-v44-mobile-order-list]') || table.parentElement.closest('table') ||
           table.closest('form,[data-wform],[data-v44-transaction-forms]')) {
         clearFlatTable(table);
@@ -791,8 +794,101 @@
     label.append(select);root.prepend(label);
   }
 
+
+  // Finance normal tabs remain canonical. Special action screens may have
+  // no active normal tab: keep the original controls in that case.
+  const financeTabs=['Synthèse','À valider','Garde cash','PSP','Rapprochements','Factures internes Hub','Clôtures & exports'];
+  function financeTabChoices(entries) {
+    return entries.length===financeTabs.length &&
+      entries.every((entry,i)=>entry.key===financeTabs[i]&&entry.label&&!entry.disabled) &&
+      entries.filter(entry=>entry.active).length===1 ? entries : [];
+  }
+  function syncFinanceTabs(doc) {
+    const main=doc.getElementById('main');
+    const tabs=main?.querySelector(':scope > .tabs');
+    const old=main?.querySelector('[data-v44-finance-tabs]');
+    const read=()=>financeTabChoices([...(tabs?.querySelectorAll(':scope > button[data-tab]')||[])].map(button=>({
+      key:button.dataset.tab,label:button.textContent.trim(),active:button.classList.contains('on'),disabled:button.disabled
+    })));
+    const choices=read();
+    if(!choices.length || tabs.closest('[inert]')){
+      old?.remove(); tabs?.removeAttribute('data-v44-finance-native-tabs'); return;
+    }
+    const signature=JSON.stringify(choices);
+    if(old?.dataset.v44FinanceTabs===signature&&old.nextElementSibling===tabs)return;
+    old?.remove();
+    const label=doc.createElement('label');
+    label.dataset.v44FinanceTabs=signature;
+    label.append(doc.createTextNode('Rubrique financière'));
+    const select=doc.createElement('select');
+    select.setAttribute('aria-label','Rubrique financière');
+    for(const entry of choices){
+      const option=doc.createElement('option');
+      option.value=entry.key;option.textContent=entry.label;option.selected=entry.active;select.append(option);
+    }
+    select.addEventListener('change',()=>{
+      const active=read().find(entry=>entry.active);
+      const button=[...tabs.querySelectorAll(':scope > button[data-tab]')].find(el=>el.dataset.tab===select.value);
+      if(button?.isConnected&&!button.disabled&&!button.closest('[inert]'))button.click();
+      if(select.isConnected&&active)select.value=active.key;
+    });
+    label.append(select);tabs.before(label);tabs.dataset.v44FinanceNativeTabs='';
+  }
+  const mobileSupportCss = `
+@media (max-width:767px) {
+  /* Pilotage: priority metrics are readable lines, not a row of tiny cards.
+     Preserve the metric text, source, scope, freshness and native control. */
+  html.km-mobile-reader main .v4-pilot > .grid {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:0;
+  }
+  html.km-mobile-reader main .v4-pilot > .grid > button[data-km-metric] {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 8px;
+    align-items:start; text-align:start; border-radius:0; border-inline:0;
+    box-shadow:none; padding:10px 0; min-height:44px;
+  }
+  html.km-mobile-reader main .v4-pilot > .grid > button[data-km-metric] > .label {
+    grid-column:1; grid-row:1; font-weight:650;
+  }
+  html.km-mobile-reader main .v4-pilot > .grid > button[data-km-metric] > .value {
+    grid-column:2; grid-row:1; font-size:clamp(16px,5vw,22px); max-width:9rem;
+  }
+  html.km-mobile-reader main .v4-pilot > .grid > button[data-km-metric] > :is(.muted,.kpi-hint) { grid-column:1/-1; }
+  html.km-mobile-reader main .v4-pilot .v4-period { margin:8px 0 4px; padding:0; }
+  html.km-mobile-reader main .v4-pilot .v4-period-pair { display:grid; gap:10px; grid-template-columns:minmax(0,1fr); }
+  html.km-mobile-reader main .v4-pilot > section.panel {
+    padding:10px 0; border:0; border-radius:0; box-shadow:none;
+    border-bottom:1px solid var(--km-color-line,#dfe5ec); background:transparent;
+  }
+  html.km-mobile-reader main .v4-pilot .line { flex-wrap:wrap; gap:6px; min-width:0; }
+  html.km-mobile-reader main [data-v44-finance-tabs] { display:grid; gap:4px; margin:4px 0 8px; }
+  html.km-mobile-reader main [data-v44-finance-tabs] select { width:100%; min-height:44px; }
+  html.km-mobile-reader main [data-v44-finance-tabs] + [data-v44-finance-native-tabs]:not([inert]) { display:none; }
+  html.km-mobile-reader main [data-v44-finance-tabs]:has(+ [data-v44-finance-native-tabs][inert]) { display:none; }
+  html.km-mobile-reader main .sl-root .sl-filters { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; }
+  html.km-mobile-reader main .sl-root .sl-filters :is(input,select) { width:100%; min-height:44px; }
+  html.km-mobile-reader main .sl-root .sl-back button { min-height:44px; width:100%; text-align:start; }
+  html.km-mobile-reader main .sl-root .sl-kv { margin:8px 0; }
+  html.km-mobile-reader main .sl-root .sl-kv > div { min-width:0; overflow-wrap:anywhere; }
+  html.km-mobile-components main [data-v44-sourcing] .sl-source-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
+  html.km-mobile-components main [data-v44-sourcing] .sl-source-grid > section.sl-source {
+    padding:12px 0; margin:0; border-inline:0; border-radius:0; box-shadow:none; background:transparent;
+  }
+  html.km-mobile-components main [data-v44-sourcing] .sl-source-grid > section.sl-source > .sl-row { flex-wrap:wrap; }
+  html.km-mobile-components main [data-v44-sourcing] .sl-source-grid > section.sl-source .sl-kv { margin:6px 0; }
+  html.km-mobile-components main [data-v44-sourcing] > section.panel { border:0; border-radius:0; box-shadow:none; padding:8px 0; background:transparent; }
+  html.km-mobile-components main [data-v44-sourcing] :is(.sl-table-wrap,.km-mobile-table-scroll):has(table[data-v44-flat-list]) { overflow:visible; border:0; padding:0; }
+  html.km-mobile-components main [data-v44-sourcing] table[data-v44-flat-list] { display:grid; position:relative; min-width:0; width:100%; }
+  html.km-mobile-components main [data-v44-sourcing] .km-mobile-table-scroll > table[data-v44-flat-list] { min-width:0; }
+  html.km-mobile-components main [data-v44-sourcing] table[data-v44-flat-list] > thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  html.km-mobile-components main [data-v44-sourcing] table[data-v44-flat-list] > tbody { display:grid; min-width:0; }
+  html.km-mobile-components main [data-v44-sourcing] table[data-v44-flat-list] > tbody > tr { display:grid; gap:4px; padding:10px 0; border-bottom:1px solid var(--km-color-line,#dfe5ec); }
+  html.km-mobile-components main [data-v44-sourcing] table[data-v44-flat-list] td { display:block; min-width:0; padding:0; border:0; white-space:normal; overflow-wrap:anywhere; }
+  html.km-mobile-components main [data-v44-sourcing] table[data-v44-flat-list] td::before { content:attr(data-v44-flat-label); margin-inline-end:8px; font-size:12px; color:var(--km-color-muted,#647581); }
+}
+`;
+
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor, relaySpaceChoices, transportChoices };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor, relaySpaceChoices, transportChoices, financeTabChoices, mobileSupportCss };
     return;
   }
 
@@ -1141,6 +1237,8 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       binding.observer.disconnect();
       binding.orderReturn?.dispose();
       binding.relayTracking?.dispose();
+      doc.querySelectorAll('[data-v44-finance-tabs]').forEach(node=>node.remove());
+      doc.querySelectorAll('[data-v44-finance-native-tabs]').forEach(node=>node.removeAttribute('data-v44-finance-native-tabs'));
       doc.querySelectorAll('[data-v44-relay-spaces],[data-v44-transport-jump]').forEach(node=>node.remove());
       doc.querySelectorAll('[data-v44-relay-native-spaces]').forEach(node=>node.removeAttribute('data-v44-relay-native-spaces'));
       doc.querySelectorAll('table[data-v44-flat-list]').forEach(clearFlatTable);
@@ -1164,7 +1262,8 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       const style = doc.createElement('style');
       const reader = doc !== document;
       const orders = reader && !physical && mobileOrdersDocument(doc);
-      style.textContent = componentCss + (reader ? mobileReaderCss : '') + (physical ? physicalCss : '') + (orders ? mobileOrdersCss : '');
+      const finance = reader && !physical && doc.location.pathname==='/dashboards/v43/finance/index.html';
+      style.textContent = componentCss + mobileSupportCss + (reader ? mobileReaderCss : '') + (physical ? physicalCss : '') + (orders ? mobileOrdersCss : '');
       doc.head.append(style);
       doc.documentElement.classList.add('km-mobile-components');
       if (physical) doc.documentElement.classList.add('km-mobile-physical');
@@ -1186,6 +1285,8 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         tables();
         if (orders) { mountOrderFilter(doc); markOrderIndex(doc); orderReturn.refresh(); }
         if (reader) markFlatLists(doc);
+        else if(current()==='sourcing'&&destinations.includes('sourcing'))markFlatLists(doc,'main [data-v44-sourcing] table');
+        if(finance)syncFinanceTabs(doc);
         if (!reader) syncTransportJump(doc);
         if (physical === 'hub') syncPoPicker(doc);
         if (relayTracking) { syncRelaySpaces(doc); relayTracking.refresh(); }
