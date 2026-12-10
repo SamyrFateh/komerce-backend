@@ -573,7 +573,7 @@ test('RM06-I2 politique de prix sans pricing.policy.set (G2)', async () => {
 test('RM07-01 client.read VISIBILITÉ : clients du marché', async () => {
   const r = await http('manager_KM', 'GET', '/api/admin/entities/clients/market/KM');
   note(brief(r));
-  expect(r.status).toBe(200);
+  expect(r.status, brief(r) + ' ' + String(r.json?.detail || '').slice(0,200)).toBe(200);
   const u = await ui('clients');
   expect(u.menu).toBe(true);
 });
@@ -949,7 +949,13 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
       expect(line.platform).toBe('whatsapp');
       expect(Number(line.quantity)).toBe(1);
       if (!line.purchase_order_id) {
-        const ctx = await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-hub.json')});
+        const director = await actor('hub_director');
+        try {
+          const rights = await director.get('/api/hub/administration');
+          expect(rights.ok()).toBe(true);
+          expect((await rights.json()).viewer_grants.purchase_commitment).toBe(true);
+        } finally { await director.dispose(); }
+        const ctx = await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-hub_director.json')});
         try {
           const hp = await ctx.newPage();
           const response = await hp.goto(BASE+'/admin#page=pilot&market=KM&period=30');
@@ -1029,13 +1035,26 @@ test('J02 vente sur stock local P01, parcours distinct', async () => {
       const [resp] = await Promise.all([rpage.waitForResponse(r => /confirm-cash$/.test(r.url()), { timeout: 20000 }), f.locator('button', { hasText: /Confirmer l.encaissement/ }).click()]);
       note('confirm-cash ' + resp.status()); expect(resp.status()).toBeLessThan(400);
     });
-    await step('Hub : distribution (rien à répartir pour du stock local, constat)', async () => {
-      const h = await http('hub', 'POST', `${WS}/operations/market/KM/orders/${ord.reference}/distribute`, {});
-      note('distribute (API, effet de la commande locale) ' + brief(h) + ' ' + JSON.stringify(h.json && h.json.result).slice(0, 120));
-    });
-    await step('relais : réception du stock local (aucun écran V44, API seule)', async () => {
-      const r = await A.relais_KM.fetch(`/api/orders/${ord.id}/local-relay-receipt`, { method: 'POST', headers: { 'content-type': 'application/json' }, data: { physical_received: true, note: 'Réception de recette locale' }, failOnStatusCode: false });
-      note('local-relay-receipt ' + r.status()); expect(r.status()).toBe(200);
+    await step('relais : réception physique du stock local (V44 + PG)', async () => {
+      // Stock local : aucune distribution Hub ni mutation de colis artificielle.
+      const {rows:[o]} = await db.query('SELECT payment_status::text AS payment_status FROM orders WHERE id=$1',[ord.id]);
+      expect(o.payment_status).toBe('paid');
+      await rpage.goto(BASE+'/admin');
+      await rpage.reload({waitUntil:'domcontentloaded'});
+      const f = await frameWithText(rpage,/Encaissements/); expect(f).toBeTruthy();
+      await f.getByText(/Réception & tri/).first().click();
+      const card = f.locator('[data-v44-local-receipt='+JSON.stringify(ord.reference)+']');
+      await expect(card).toHaveCount(1,{timeout:20000});
+      await card.locator('[data-local-proof]').check();
+      await card.locator('[data-local-note]').fill('RM5712 P01 réception physique fictive');
+      const [r] = await Promise.all([
+        rpage.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/orders/'+ord.id+'/local-relay-receipt',{timeout:20000}),
+        card.locator('[data-do="relay-local-receipt"]').click()
+      ]);
+      expect(r.status()).toBe(200);
+      await expect(card).toHaveCount(0,{timeout:20000});
+      note('P01 local-relay-receipt '+r.status()+' ; retrait de la file de réception');
+      await rpage.screenshot({path:path.join(OUT,'J02-p01-receipt.png')});
     });
     await step('remise client : code de retrait puis scan de l\'article (clics du poste relais)', async () => {
       const { rows: [rl] } = await db.query(`SELECT id FROM relais WHERE name = 'RM5712 Relais KM'`);
@@ -1043,22 +1062,51 @@ test('J02 vente sur stock local P01, parcours distinct', async () => {
       expect(cr.status(), 'code de retrait client').toBeLessThan(300);
       const cred = (await cr.json()).code;
       await rpage.bringToFront();
-      await rpage.evaluate(() => changePage('relay')); await rpage.waitForTimeout(1500);
+      await rpage.goto(BASE+'/admin');
+      await rpage.reload({waitUntil:'domcontentloaded'});
       const f = await frameWithText(rpage, /Remise client/); expect(f).toBeTruthy();
       await f.getByText(/Remise client/).first().click();
-      note('écran Remise client : ' + (await f.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 400));
+      await expect(f.locator('#pickupActive'), 'session de remise parasite').toHaveCount(0);
       const card = f.locator('.relay-order-card').filter({ has: f.getByRole('heading', { name: ord.reference, exact: true }) });
       await expect(card, 'commande P01 exacte absente du poste relais ; aucune autre remise ne sera ouverte').toHaveCount(1);
       await card.locator('[data-do="pickup-open"]').click();
       await f.locator('#pickupCode').fill(cred);
       const [o] = await Promise.all([rpage.waitForResponse(r => /client-session\/open$/.test(r.url()), { timeout: 20000 }), f.getByText('Vérifier le code').first().click()]);
       note('client-session/open ' + o.status()); expect(o.status(), 'ouverture de session').toBeLessThan(400);
-      await f.getByText('Activer le scanner').first().click();
-      const { rows: [pc] } = await db.query(`SELECT p.reference FROM parcels p WHERE p.order_id = $1 LIMIT 1`, [ord.id]);
-      await f.locator('#phoneScan').fill(pc.reference);
-      const [sc] = await Promise.all([rpage.waitForResponse(r => /client-session\/.*\/scan$/.test(r.url()), { timeout: 12000 }), f.locator('[data-do="phone-submit"]:visible').first().click()]).catch(async e => { throw new Error('aucun scan émis ; écran : « ' + (await f.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(120, 420) + ' »'); });
-      const body = await sc.text().catch(() => '');
-      note('scan article (référence colis) ' + sc.status() + ' ' + body.slice(0, 90)); expect(sc.status(), 'scan de l\'article du stock local (aucun code physique SKU) : ' + body.slice(0, 80)).toBeLessThan(400);
+      const opened = await o.json();
+      const exactOrders = (opened.orders || []).filter(order=>order.reference===ord.reference);
+      expect(exactOrders).toHaveLength(1);
+      const exact = exactOrders[0];
+      // Le code client peut autoriser plusieurs commandes : ne sélectionner que l'unité de P01.
+      if (exact.reference_version===2) {
+        const units=(exact.article_references||[]).filter(unit=>unit.local_unit===true&&unit.selected===false);
+        expect(units,'unité locale exacte P01').toHaveLength(1);
+        const unit = units[0].article_reference;
+        expect(unit.slice(0,-2)+'00').toBe(ord.reference);
+        const button = f.locator('[data-do="pickup-attest-local"][data-id='+JSON.stringify(unit)+']');
+        const [scan]=await Promise.all([
+          rpage.waitForResponse(r=>r.request().method()==='POST'&&/client-session\/.*\/scan$/.test(r.url()),{timeout:20000}),
+          button.click()
+        ]);
+        expect(scan.status()).toBeLessThan(400);
+        const result=await scan.json();
+        const matched=result.orders.find(order=>order.reference===ord.reference);
+        expect(matched.article_references.find(u=>u.article_reference===unit).selected).toBe(true);
+        expect(result.orders.filter(order=>order.reference!==ord.reference).every(order=>Number(order.scanned||0)===0)).toBe(true);
+        note('P01 attestation de remise de l’unité '+unit);
+      } else {
+        const {rows: parcels}=await db.query('SELECT reference FROM parcels WHERE order_id=$1',[ord.id]);
+        expect(parcels).toHaveLength(1);
+        await f.getByText('Activer le scanner').first().click();
+        await f.locator('#phoneScan').fill(parcels[0].reference);
+        const [scan]=await Promise.all([
+          rpage.waitForResponse(r=>r.request().method()==='POST'&&/client-session\/.*\/scan$/.test(r.url()),{timeout:20000}),
+          f.locator('[data-do="phone-submit"]:visible').click()
+        ]);
+        expect(scan.status()).toBeLessThan(400);
+        const result=await scan.json();
+        expect(result.orders.filter(order=>order.reference!==ord.reference).every(order=>Number(order.scanned||0)===0)).toBe(true);
+      }
       const [cf] = await Promise.all([rpage.waitForResponse(r => /client-session\/.*\/confirm$/.test(r.url()), { timeout: 20000 }), f.locator('button', { hasText: 'Confirmer la remise' }).first().click()]);
       note('confirm remise ' + cf.status()); expect(cf.status(), 'confirmation de remise').toBeLessThan(400);
     });
