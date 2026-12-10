@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -99,5 +99,20 @@ test('D2 operations cards wrap without removing state and drill-down controls', 
   expect(componentCss).toContain('main .ops52-flow');
   expect(componentCss).toContain('repeat(auto-fit,minmax(min(100%,9rem),1fr))');
   expect(componentCss).toContain('.ops52-col::after { content:none; }');
+  expect(componentCss).not.toContain('display:none');
+});
+
+
+test('D2.2 includes late-mounted canonical action tables without wrapping navigation', () => {
+  expect(tableScopeSelector.split(', ')).toEqual(['main table','#app table','#other-actions table','#rm-client-case table']);
+  expect(componentCss).toContain('#rm-client-case) .km-mobile-table-scroll');
+  expect(componentCss).toContain('#rm-client-case [data-rm-case] :is(th,td)');
+  expect(componentCss).toContain('overflow-x:auto');
+  expect(componentCss).not.toContain('overflow-x:hidden');
+});
+test('D2.2 economic cards and amount rows shrink without suppressing values or actions', () => {
+  expect(componentCss).toContain('.result-line,.sub,.row.spread');
+  expect(componentCss).toContain('font-variant-numeric:tabular-nums');
+  expect(componentCss).toContain('.overview-kpis,.metrics');
   expect(componentCss).not.toContain('display:none');
 });
