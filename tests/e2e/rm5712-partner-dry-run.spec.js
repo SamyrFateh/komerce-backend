@@ -1048,8 +1048,9 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
           } finally {allowed=null;}
         };
         const open = async (payment=false) => {
-          const res=await hp.goto(BASE+'/admin#page=pilot&market=KM&period=30');
-          expect(res.headers()['x-admin-generation']).toBe('v44-r0');
+          // Une navigation hash-only renvoie null (même document). Relire réellement le shell.
+          const res=(await hp.goto(BASE+'/admin',{waitUntil:'domcontentloaded'})) || await hp.reload({waitUntil:'domcontentloaded'});
+          expect(res?.headers()['x-admin-generation']).toBe('v44-r0');
           await hp.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}).click();
           await hp.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}).click();
           const br=await hp.request.get('/api/hub/board?view=po');
@@ -1233,6 +1234,8 @@ test('J02 vente sur stock local P01, parcours distinct', async () => {
       await rpage.screenshot({path:path.join(OUT,'J02-p01-receipt.png')});
     });
     await step('remise client : code de retrait puis scan de l\'article (clics du poste relais)', async () => {
+      let phase='initialisation';
+      try {
       const { rows: [rl] } = await db.query(`SELECT id FROM relais WHERE name = 'RM5712 Relais KM'`);
       const cr = await A.client.post('/api/pickup/client-session/credential', { data: { relais_id: rl.id }, failOnStatusCode: false });
       expect(cr.status(), 'code de retrait client').toBeLessThan(300);
@@ -1245,11 +1248,18 @@ test('J02 vente sur stock local P01, parcours distinct', async () => {
       await expect(f.locator('#pickupActive'), 'session de remise parasite').toHaveCount(0);
       const card = f.locator('.relay-order-card').filter({ has: f.getByRole('heading', { name: ord.reference, exact: true }) });
       await expect(card, 'commande P01 exacte absente du poste relais ; aucune autre remise ne sera ouverte').toHaveCount(1);
+      phase='préparation de la commande exacte';
       await card.locator('[data-do="pickup-open"]').click();
+      await expect(f.locator('#pickupActive')).toBeVisible();
       await f.locator('#pickupCode').fill(cred);
-      const [o] = await Promise.all([rpage.waitForResponse(r => /client-session\/open$/.test(r.url()), { timeout: 20000 }), f.getByText('Vérifier le code').first().click()]);
+      phase='ouverture session';
+      const [o] = await Promise.all([rpage.context().waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/pickup/client-session/open',timeout:30000}), f.locator('#pickupActive [data-do="pickup-auth"]').click()]);
       note('client-session/open ' + o.status()); expect(o.status(), 'ouverture de session').toBeLessThan(400);
       const opened = await o.json();
+      await expect(f.locator('#pickupActive')).toContainText('Retrait autorisé');
+      expect(opened.sessionId).toBeTruthy();
+      const sid=opened.sessionId;
+      phase='sélection unité P01';
       const exactOrders = (opened.orders || []).filter(order=>order.reference===ord.reference);
       expect(exactOrders).toHaveLength(1);
       const exact = exactOrders[0];
@@ -1261,7 +1271,7 @@ test('J02 vente sur stock local P01, parcours distinct', async () => {
         expect(unit.slice(0,-2)+'00').toBe(ord.reference);
         const button = f.locator('[data-do="pickup-attest-local"][data-id='+JSON.stringify(unit)+']');
         const [scan]=await Promise.all([
-          rpage.waitForResponse(r=>r.request().method()==='POST'&&/client-session\/.*\/scan$/.test(r.url()),{timeout:20000}),
+          rpage.context().waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/pickup/client-session/'+sid+'/scan',timeout:30000}),
           button.click()
         ]);
         expect(scan.status()).toBeLessThan(400);
@@ -1276,15 +1286,20 @@ test('J02 vente sur stock local P01, parcours distinct', async () => {
         await f.getByText('Activer le scanner').first().click();
         await f.locator('#phoneScan').fill(parcels[0].reference);
         const [scan]=await Promise.all([
-          rpage.waitForResponse(r=>r.request().method()==='POST'&&/client-session\/.*\/scan$/.test(r.url()),{timeout:20000}),
+          rpage.context().waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/pickup/client-session/'+sid+'/scan',timeout:30000}),
           f.locator('[data-do="phone-submit"]:visible').click()
         ]);
         expect(scan.status()).toBeLessThan(400);
         const result=await scan.json();
         expect(result.orders.filter(order=>order.reference!==ord.reference).every(order=>Number(order.scanned||0)===0)).toBe(true);
       }
-      const [cf] = await Promise.all([rpage.waitForResponse(r => /client-session\/.*\/confirm$/.test(r.url()), { timeout: 20000 }), f.locator('button', { hasText: 'Confirmer la remise' }).first().click()]);
+      phase='confirmation de la remise';
+      const finish=f.locator('#pickupActive [data-do="pickup-finish"]');
+      await expect(finish).toBeEnabled({timeout:20000});
+      const [cf] = await Promise.all([rpage.context().waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/pickup/client-session/'+sid+'/confirm',timeout:30000}),finish.click()]);
       note('confirm remise ' + cf.status()); expect(cf.status(), 'confirmation de remise').toBeLessThan(400);
+      await expect.poll(async()=> (await db.query('SELECT status::text AS status FROM orders WHERE id=$1',[ord.id])).rows[0].status).toMatch(/^(collected|delivered|completed)$/);
+      } catch(e) { throw new Error('P01 phase '+phase+' : '+String(e.message).split('\n')[0]); }
     });
     await step('effets financiers : encaissement attesté relu côté Finance, commande remise', async () => {
       const { rows: [o2] } = await db.query('SELECT status, payment_status FROM orders WHERE id = $1', [ord.id]);
