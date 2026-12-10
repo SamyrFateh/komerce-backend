@@ -640,6 +640,7 @@ module.exports = {
       'dashboards/v43/action/provenance.json',
       'dashboards/v43/pilot/index.html',
       'dashboards/v43/pilot/pilot-adapter.js',
+      'dashboards/v43/kpi-money.js',
       'dashboards/v43/pilot/pilot-reader.js',
       'dashboards/v43/pilot/pilot-reference.js',
       'dashboards/v43/pilot/pilot-views.js',
