@@ -293,3 +293,19 @@ describe('staging prudent — conservation des auteurs d audit immuable', () => 
     expect(result.summary.users_retained_due_to_delegation_audit).toBe(0);
   });
 });
+
+ test('V2: le reset ne recycle jamais les racines commerciales et conserve le garde FK du relais',()=>{
+  const cursor='order_reference_v2_cursors';
+  expect(c.classOf(cursor)).toBe('foundation');
+  for(const scope of c.RESET_SCOPES){
+    expect(c.protectedSet(scope).has(cursor)).toBe(true);
+    expect(c.rootsTruncate(scope)).not.toContain(cursor);
+    expect(c.rootsDelete(scope)).not.toContain(cursor);
+    for(const table of ['order_reference_units','order_reference_unit_labels','order_reference_unit_receipts']){
+      expect(c.classOf(table)).toBe('purge_via_fk');
+      expect(c.isPurgeClass(table,scope)).toBe(true);
+    }
+  }
+  const graph=fixtures.buildDeleteGraph([{child:cursor,parent:'relais',cols:['relais_id'],parent_cols:['id'],deltype:'r'}],new Set());
+  expect(graph.classified.find(x=>x.child===cursor).action).toBe('guard');
+});
