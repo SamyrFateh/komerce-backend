@@ -5927,6 +5927,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/sourcing-access-admin.js",
+        "resolvedPath": "public/dashboards/v44/bridge/sourcing-access-admin.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/human-supplier-qualification.js",
         "resolvedPath": "public/dashboards/v44/bridge/human-supplier-qualification.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -24050,6 +24057,13 @@
       {
         "feature": "sourcing",
         "category": "services",
+        "declared": "services/sourcing-global-access-admin.js",
+        "resolvedPath": "services/sourcing-global-access-admin.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "sourcing",
+        "category": "services",
         "declared": "services/sourcing-human-supplier-qualification.js",
         "resolvedPath": "services/sourcing-human-supplier-qualification.js",
         "status": "resolved-in-technical-graph"
@@ -24451,6 +24465,34 @@
         "category": "tests",
         "declared": "tests/unit/sourcing-candidate-actions.test.js",
         "resolvedPath": "tests/unit/sourcing-candidate-actions.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/sourcing-global-access-admin.test.js",
+        "resolvedPath": "tests/unit/sourcing-global-access-admin.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/admin-users-sourcing-access-route.test.js",
+        "resolvedPath": "tests/unit/admin-users-sourcing-access-route.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/v44-sourcing-access-admin.test.js",
+        "resolvedPath": "tests/unit/v44-sourcing-access-admin.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/integration/sourcing-global-access-admin-postgres.test.js",
+        "resolvedPath": "tests/integration/sourcing-global-access-admin-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -42296,6 +42338,10 @@
                 "targetFile": "services/sourcing-qualified-continuity-write.js"
               },
               {
+                "sourceFileId": "routes/admin/users.js",
+                "targetFile": "services/sourcing-global-access-admin.js"
+              },
+              {
                 "sourceFileId": "tests/unit/import-runtime-journey.test.js",
                 "targetFile": "services/import-runtime-runs.js"
               }
@@ -47815,6 +47861,15 @@
               {
                 "sourceFileId": "services/central-authority.js",
                 "targetFile": "middleware/require-sourcing-global-authority.js"
+              }
+            ]
+          },
+          {
+            "channel": "data-read",
+            "evidence": [
+              {
+                "table": "sourcing_global_access_grants",
+                "mode": "R"
               }
             ]
           }
@@ -55062,6 +55117,10 @@
               {
                 "sourceFileId": "routes/admin-sourcing-workspace.js",
                 "targetFile": "services/import-lot-registry.js"
+              },
+              {
+                "sourceFileId": "tests/unit/admin-users-sourcing-access-route.test.js",
+                "targetFile": "routes/admin/users.js"
               }
             ]
           }
@@ -55232,6 +55291,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "services/sourcing-global-access-admin.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "services/sourcing-human-supplier-qualification.js",
                 "targetFile": "db.js"
               },
@@ -55329,6 +55392,10 @@
               },
               {
                 "sourceFileId": "tests/unit/sourcing-candidate-actions.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/sourcing-global-access-admin-postgres.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -56116,7 +56183,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2731
+        "filesObserved": 2737
       },
       "boutique": {
         "filesObserved": 221,
@@ -59636,12 +59703,19 @@
       "resolution": "no-declared-writer"
     },
     "sourcing_global_access_grants": {
-      "writers": [],
+      "writers": [
+        {
+          "feature": "sourcing",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
       "readers": [
         "market-control-plane"
       ],
-      "lifecycleOwner": null,
-      "resolution": "no-declared-writer"
+      "lifecycleOwner": "sourcing",
+      "resolution": "declared-table-owner"
     },
     "capability_registry": {
       "writers": [

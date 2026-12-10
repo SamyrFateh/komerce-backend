@@ -6979,7 +6979,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 346,
+            "count": 347,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8644,6 +8644,11 @@
               {
                 "declared": "dashboards/v44/bridge/relay.js",
                 "resolvedPath": "public/dashboards/v44/bridge/relay.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/sourcing-access-admin.js",
+                "resolvedPath": "public/dashboards/v44/bridge/sourcing-access-admin.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10649,7 +10654,7 @@
             ]
           }
         },
-        "totalFiles": 728,
+        "totalFiles": 729,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -24634,7 +24639,7 @@
           },
           {
             "table": "sourcing_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           }
         ]
       },
@@ -24716,7 +24721,7 @@
           },
           {
             "table": "sourcing_global_access_grants",
-            "lifecycleOwner": null
+            "lifecycleOwner": "sourcing"
           }
         ]
       },
@@ -24883,7 +24888,8 @@
           "provider": "sourcing",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code"
+            "static-code",
+            "data-read"
           ]
         }
       ],
@@ -37271,7 +37277,7 @@
             ]
           },
           "services": {
-            "count": 41,
+            "count": 42,
             "files": [
               {
                 "declared": "services/catalog-product-read-cutover-trial.js",
@@ -37367,6 +37373,11 @@
                 "declared": "services/sourcing-certification.js",
                 "resolvedPath": "services/sourcing-certification.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/sourcing-global-access-admin.js",
+                "resolvedPath": "services/sourcing-global-access-admin.js",
+                "status": "resolved-on-disk-no-header"
               },
               {
                 "declared": "services/sourcing-golden-e2e-service.js",
@@ -37481,7 +37492,7 @@
             ]
           },
           "tests": {
-            "count": 62,
+            "count": 66,
             "files": [
               {
                 "declared": "tests/integration/catalog-change-sku-identity-proof-real-db.test.js",
@@ -37519,6 +37530,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/integration/sourcing-global-access-admin-postgres.test.js",
+                "resolvedPath": "tests/integration/sourcing-global-access-admin-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
                 "resolvedPath": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -37546,6 +37562,11 @@
               {
                 "declared": "tests/unit/admin-sourcing-workspace-route.test.js",
                 "resolvedPath": "tests/unit/admin-sourcing-workspace-route.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/admin-users-sourcing-access-route.test.js",
+                "resolvedPath": "tests/unit/admin-users-sourcing-access-route.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -37679,6 +37700,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/sourcing-global-access-admin.test.js",
+                "resolvedPath": "tests/unit/sourcing-global-access-admin.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/sourcing-golden-e2e-service.test.js",
                 "resolvedPath": "tests/unit/sourcing-golden-e2e-service.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -37792,11 +37818,16 @@
                 "declared": "tests/unit/v44-human-supplier-qualification.test.js",
                 "resolvedPath": "tests/unit/v44-human-supplier-qualification.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v44-sourcing-access-admin.test.js",
+                "resolvedPath": "tests/unit/v44-sourcing-access-admin.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           }
         },
-        "totalFiles": 130,
+        "totalFiles": 135,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -37835,6 +37866,10 @@
           },
           {
             "table": "sourcing_captures",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "sourcing_global_access_grants",
             "resolution": "declared-table-owner"
           },
           {
@@ -37931,6 +37966,12 @@
           },
           {
             "table": "sourcing_captures",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "sourcing_global_access_grants",
             "mode": "RW",
             "lifecycleOwner": "sourcing",
             "ownershipStatus": "owner"
@@ -38074,6 +38115,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "sourcing_global_access_grants",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "sourcing_match_proposals",
             "resolution": "declared-table-owner"
           },
@@ -38167,6 +38212,12 @@
           },
           {
             "table": "sourcing_captures",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "sourcing_global_access_grants",
             "mode": "RW",
             "lifecycleOwner": "sourcing",
             "ownershipStatus": "owner"
@@ -38491,7 +38542,8 @@
           "consumer": "market-control-plane",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code"
+            "static-code",
+            "data-read"
           ]
         },
         {
