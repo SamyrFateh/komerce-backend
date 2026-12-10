@@ -37471,7 +37471,7 @@
             ]
           },
           "tests": {
-            "count": 60,
+            "count": 61,
             "files": [
               {
                 "declared": "tests/integration/catalog-change-sku-identity-proof-real-db.test.js",
@@ -37506,6 +37506,11 @@
               {
                 "declared": "tests/integration/sourcing-candidate-stock-zero-real-db.test.js",
                 "resolvedPath": "tests/integration/sourcing-candidate-stock-zero-real-db.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
+                "resolvedPath": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -37776,7 +37781,7 @@
             ]
           }
         },
-        "totalFiles": 127,
+        "totalFiles": 128,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

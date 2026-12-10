@@ -2672,13 +2672,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 127 fichier(s) déclaré(s)
+**Implementation** : 128 fichier(s) déclaré(s)
   - middleware : 1
   - migrations : 16
   - routes : 2
   - scripts : 8
   - services : 40
-  - tests : 60
+  - tests : 61
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="sourcing"]_
 

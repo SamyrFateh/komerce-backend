@@ -24456,6 +24456,13 @@
       {
         "feature": "sourcing",
         "category": "tests",
+        "declared": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
+        "resolvedPath": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
         "declared": "tests/unit/sourcing-catalogue-handoff.test.js",
         "resolvedPath": "tests/unit/sourcing-catalogue-handoff.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -55300,6 +55307,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/sourcing-catalogue-handoff.test.js",
                 "targetFile": "db.js"
               },
@@ -55337,6 +55348,10 @@
             "evidence": [
               {
                 "sourceFileId": "tests/unit/sourcing-human-supplier-qualification.test.js",
+                "targetFile": "services/checkout-qualified-supplier-guard.js"
+              },
+              {
+                "sourceFileId": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
                 "targetFile": "services/checkout-qualified-supplier-guard.js"
               }
             ]
@@ -56076,7 +56091,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2727
+        "filesObserved": 2728
       },
       "boutique": {
         "filesObserved": 221,
@@ -60926,7 +60941,7 @@
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "sourcing -> orders",
-        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"orders\""
+        "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"orders\""
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
