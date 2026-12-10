@@ -43,7 +43,7 @@ const { beginCashHandoff, confirmCashHandoff } = require('../services/local-cash
 const { attachMarketDelegatedRoleFor } = require('../middleware/require-market-delegated-role');
 const { attachAuthorizedMarketsForCapability, requireMarketDelegatedCapability } = require('../middleware/require-market-delegated-capability');
 const log = require('../utils/logger').child({ module: 'relay-dashboard' });
-const { getDashboardKPIs, getOrders, getOrderDetail, getRelayOperationalIncidents, getRelayTracking } = require('../services/relay-dashboard-queries');
+const { getDashboardKPIs, getOrders, getOrderDetail, getRelayOperationalIncidents, getRelayTracking, revealRelayTrackingIdentity } = require('../services/relay-dashboard-queries');
 const relayReturns = require('../services/relay-return-request-service');
 const returnIntake = require('../services/relay-product-return-intake-service');
 const { wantsSimulation, isE2eTestAccount } = require('../services/simulation-visibility');
@@ -259,6 +259,20 @@ router.get('/tracking', authenticate, requireRole(['agent_relais']), async (req,
     res.json(await getRelayTracking(req.user, { reference, status, limit, offset }, { includeSimulation }));
   } catch (err) {
     if (err.status === 400 || err.status === 403) return res.status(err.status).json({ error: err.message, code: err.code });
+    next(err);
+  }
+});
+
+// Explicit privacy-sensitive read: POST records the disclosure in the audit journal.
+router.post('/tracking/:id/identity', authenticate, requireRole(['agent_relais']), async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    const includeSimulation = v44Enabled() && await isE2eTestAccount(req.user.id);
+    const identity = await revealRelayTrackingIdentity(req.user, req.params.id, { includeSimulation });
+    if (!identity) return res.status(404).json({error:'Commande introuvable'});
+    res.json(identity);
+  } catch (err) {
+    if (err.status === 403) return res.status(403).json({error:err.message,code:err.code});
     next(err);
   }
 });
