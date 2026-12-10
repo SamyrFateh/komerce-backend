@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        transactional_pg_client, verified_buyer_id, verified_recipient_id, market_id, relais_id, market_code, expected_units
  * @outputs       unique_structured_order_reference, invisible_wave_id
- * @depends       services/relais-mutation-service.js, crypto
+ * @depends       services/relais-mutation-service.js, services/order-reference-v2.js, crypto
  * @used-by       services/order-checkout-service.js, services/pickup-collection-recorder.js
  * @db-read       orders, order_delivery_waves, relais, recipients, e2e_test_accounts
  * @db-write      order_delivery_waves
@@ -18,7 +18,8 @@
  */
 'use strict';
 
-const { randomInt } = require('crypto');
+const { randomInt, randomUUID } = require('crypto');
+const referenceV2 = require('./order-reference-v2');
 const { ensureRelaisShortCode } = require('./relais-mutation-service');
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -107,20 +108,59 @@ function buildReference({ marketCode, relayCode, clientCode, orderNumber }) {
   return marketCode + '-' + relayCode + '-' + clientCode + String(orderNumber).padStart(2, '0');
 }
 
-function chooseLetter(rows) {
+function chooseLetter(rows, excluded = new Set()) {
   const totals = new Map(LETTERS.split('').map(letter => [letter, 0]));
   for (const row of rows) {
     const letter = String(row.letter || '');
     if (totals.has(letter)) totals.set(letter, totals.get(letter) + Number(row.units || 0));
   }
-  const min = Math.min(...totals.values());
+  const available = [...totals].filter(([letter]) => !excluded.has(letter));
+  if (!available.length) throw Object.assign(new Error('ORDER_WAVE_LETTER_UNAVAILABLE'), { code: 'ORDER_WAVE_LETTER_UNAVAILABLE', status: 409 });
+  const min = Math.min(...available.map(([, units]) => units));
   // For ties, start at the relay-local rotation cursor and advance clockwise.
   const allocated = rows.reduce((sum, row) => sum + Number(row.allocations || 0), 0);
   for (let offset = 0; offset < LETTERS.length; offset++) {
     const letter = LETTERS[(allocated + offset) % LETTERS.length];
-    if (totals.get(letter) === min) return letter;
+    if (!excluded.has(letter) && totals.get(letter) === min) return letter;
   }
   throw new Error('ORDER_WAVE_LETTER_UNAVAILABLE');
+}
+
+// V2 shares the same recipient/relay scope and advisory lock as V1.
+// An open wave's letter remains stable; only a new wave may choose a new letter.
+// Its internal token is deliberately not a commercial order root.
+async function reserveV2Wave(client, { wave, recipientId, marketId, relaisId, marketCode, relayCode, expectedUnits }) {
+  const excluded = await referenceV2.saturatedLetters(client, { marketId, relaisId });
+  let letter;
+  if (wave) {
+    letter = wave.client_code[0];
+    if (excluded.has(letter)) {
+      throw Object.assign(new Error('ORDER_REFERENCE_V2_OPEN_WAVE_LETTER_EXHAUSTED'),
+        { code: 'ORDER_REFERENCE_V2_OPEN_WAVE_LETTER_EXHAUSTED', status: 409 });
+    }
+  } else {
+    const { rows: loads } = await client.query(
+      `SELECT left(client_code,1) AS letter,
+         sum(CASE WHEN closed_at IS NULL THEN planned_units ELSE 0 END)::bigint AS units,
+         count(*)::int AS allocations
+       FROM order_delivery_waves
+       WHERE market_id=$1 AND relais_id=$2 GROUP BY left(client_code,1)`,
+      [marketId, relaisId]);
+    letter = chooseLetter(loads, excluded);
+    const token = letter + ':' + randomUUID().replace(/-/g, '');
+    const { rows: [created] } = await client.query(
+      `INSERT INTO order_delivery_waves(subject_recipient_id,market_id,relais_id,client_code,planned_units,next_order_number)
+       VALUES($1,$2,$3,$4,0,1) RETURNING id,client_code`,
+      [recipientId, marketId, relaisId, token]);
+    if (!created) throw new Error('ORDER_REFERENCE_V2_WAVE_NOT_CREATED');
+    wave = created;
+  }
+  const root = await referenceV2.reserveRoot(client, { marketId, relaisId, marketCode, relayCode, letter });
+  const { rows: [allocated] } = await client.query(
+    `UPDATE order_delivery_waves SET planned_units=planned_units+$2
+      WHERE id=$1 AND closed_at IS NULL RETURNING id`, [wave.id, expectedUnits]);
+  if (!allocated) throw new Error('ORDER_REFERENCE_V2_WAVE_NOT_OPEN');
+  return { reference: root.reference, version: 2, waveId: wave.id, relayCode, letter };
 }
 
 /**
@@ -134,6 +174,13 @@ async function reserveWaveReference(client, { userId, recipientId, marketId, rel
   }
   if (!Number.isSafeInteger(expectedUnits) || expectedUnits < 1) throw new Error('ORDER_WAVE_UNITS_INVALID');
   validateMarketCode(marketCode);
+  const v2 = referenceV2.requested();
+  if (v2) {
+    if (!wavesEnabled()) throw Object.assign(new Error('ORDER_REFERENCE_V2_WAVES_REQUIRED'),
+      { code: 'ORDER_REFERENCE_V2_WAVES_REQUIRED', status: 409 });
+    if (expectedUnits > referenceV2.MAX_UNITS) throw Object.assign(new Error('ORDER_REFERENCE_V2_MAX_99_UNITS'),
+      { code: 'ORDER_REFERENCE_V2_MAX_99_UNITS', status: 409 });
+  }
   if (process.env.KOMERCE_ORDER_WAVES_ENABLED === '1' && process.env.KOMERCE_ENV !== 'staging') {
     wavesEnabled();
     await assertLocalWaveTarget(client, { userId });
@@ -160,6 +207,15 @@ async function reserveWaveReference(client, { userId, recipientId, marketId, rel
     [recipientId, marketId, relaisId]
   );
   let wave = open[0] || null;
+  if (v2) return reserveV2Wave(client, {
+    wave, recipientId, marketId, relaisId, marketCode, relayCode, expectedUnits,
+  });
+  // Rolling back a flag must never reinterpret an internal V2 wave as a V1
+  // commercial group or silently open a second group for the same recipient.
+  if (wave && !/^[A-Z][A-HJ-NP-Z2-9]{2}$/.test(wave.client_code)) {
+    throw Object.assign(new Error('ORDER_WAVE_V2_OPEN_LEGACY_DISABLED'),
+      { code: 'ORDER_WAVE_V2_OPEN_LEGACY_DISABLED', status: 409 });
+  }
   if (wave && (new Date(wave.opened_at).getTime() <= Date.now() - MAX_WAVE_AGE_DAYS * 86400000 ||
       Number(wave.next_order_number) > MAX_ORDERS_PER_WAVE)) {
     await client.query(

@@ -28,7 +28,7 @@ module.exports = {
   perimeter: {
     in: [
       'creation, annulation, machine de statut de la commande',
-      'vague de tri temporaire, avec référence commerciale structurée unique CM-YA01-B7Q01 pour les nouvelles commandes staging',
+      'vague de tri temporaire interne, références V1 historiques et V2 commande 00 / unités 01–99 sous opt-in distinct, non activé avant certification',
       'snapshot de cout a la commande',
       'rattachement aux colis et aux achats fournisseurs',
       'collecte QR au retrait',
@@ -51,6 +51,7 @@ module.exports = {
   // ── Perimetre fichiers ───────────────────────────────────────────────────
   docs: [
     'docs/doctrine/DOCTRINE_ANNULATION.md',
+    'docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md',
     'docs/doctrine/CHECKOUT_UNIFIED_ATTACK.md',
     'docs/contract/LOCAL_RELAY_RECEIPT_P0_20261102.md',
     'docs/doctrine/DOCTRINE_RETOURS_PRODUIT.md',
@@ -64,6 +65,7 @@ module.exports = {
       'services/checkout-qualified-supplier-guard.js',
       'services/order-service.js',
       'services/order-delivery-wave-service.js',
+      'services/order-reference-v2.js',
       'services/order-read-authorization.js',
       'services/verify-qr-collection.js',
       'services/qr-collection-core.js',
@@ -185,6 +187,7 @@ module.exports = {
       'tests/unit/payment-service.test.js',
       'tests/unit/order-service.test.js',
       'tests/unit/order-delivery-wave-service.test.js',
+      'tests/unit/order-reference-v2.test.js',
       'tests/integration/order-delivery-wave-migration-postgres.test.js',
       'tests/unit/orderParcelLinkRules.test.js',
       'tests/unit/orders-parcels-route.test.js',
@@ -246,7 +249,10 @@ module.exports = {
       'incidents: R',
       'international_shipment_relay_receipts: R',
       'relay_return_compensations: RW!', // Compensation SAV, décision unique (A1)
-      'order_delivery_waves: RW!', // staging-only, grouped by verified recipient ID
+      'order_delivery_waves: RW!', // staging/isolated test, grouped by verified recipient ID
+      'order_reference_v2_cursors: RW!', // immutable allocation cursor, no recycled roots
+      'order_reference_units: RW!', // immutable commercial unit ordinals
+      'order_reference_unit_labels: RW!', // canonical received QR mapping
       'order_checkout_idempotency: RW!', // Unique checkout claim (migration 408 ; staged, pas encore live)
       'parcel_items: R',
       'parcels: R',
@@ -389,6 +395,7 @@ module.exports = {
 
   // ── Invariants propres ───────────────────────────────────────────────────
   invariants: [
+    { statement: 'V2 : racine non recyclable par marché/relais, commande 00, unités 01 à 99 réservées atomiquement ; numéro court strictement contextualisé ; QR opaque distinct', test: 'tests/unit/order-reference-v2.test.js' },
     { statement: 'les détails, historiques et colis d’une commande sont lus uniquement par son client, un agent du relais lié, un agent Hub central ou un market_operator délégué à operations.read ; les autres lectures échouent sans divulgation',
       test: 'tests/unit/order-read-authorization.test.js' },
     'annulation libre et 100% avant ordered (plancher 24h) ; commande ferme des ordered — demande wallet-only ensuite (DOCTRINE_ANNULATION)',
