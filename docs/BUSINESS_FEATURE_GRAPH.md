@@ -245,8 +245,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tables written: 1
 - interfaces exposed: 9
 - internal APIs: 0
-- dependencies (consumes): 9 — auth, infrastructure, logistics, purchasing, business-rules, market-delegation, payments, economic-engine, dashboard
-- consumers: 6 — dashboard, incident-management, market-control-plane, market-delegation, orders, admin-dashboard
+- dependencies (consumes): 10 — auth, infrastructure, logistics, purchasing, orders, business-rules, market-delegation, payments, economic-engine, dashboard
+- consumers: 7 — dashboard, incident-management, market-control-plane, market-delegation, orders, orders, admin-dashboard
 
 ### documents _(business-transversal)_
 
@@ -518,8 +518,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tables written: 20
 - interfaces exposed: 27
 - internal APIs: 30
-- dependencies (consumes): 27 — sourcing, supplier-connectivity, dashboard, market-control-plane, market-delegation, platform-ops, infrastructure, decision-signals, incident-management, business-rules, wallet, economic-engine, logistics, catalog, market-autonomy, local-stock, market, purchasing, loyalty, payments, auth, auth-identity, customs, documents, notifications, refunds, shared-cart
-- consumers: 24 — auth-identity, catalog, customs, dashboard, documents, economic-engine, incident-management, infrastructure, inventory, logistics, loyalty, market-control-plane, market-delegation, market-operator-dashboard, notifications, payments, platform-ops, purchasing, recommendations, refunds, shared-cart, unsold-resolution, wallet, admin-dashboard
+- dependencies (consumes): 28 — sourcing, supplier-connectivity, dashboard, market-control-plane, market-delegation, platform-ops, infrastructure, decision-signals, decision-signals, incident-management, business-rules, wallet, economic-engine, logistics, catalog, market-autonomy, local-stock, market, purchasing, loyalty, payments, auth, auth-identity, customs, documents, notifications, refunds, shared-cart
+- consumers: 25 — auth-identity, catalog, customs, dashboard, documents, economic-engine, incident-management, infrastructure, inventory, logistics, loyalty, market-control-plane, market-delegation, market-operator-dashboard, notifications, payments, platform-ops, purchasing, recommendations, refunds, shared-cart, unsold-resolution, wallet, admin-dashboard, decision-signals
 
 ### payments _(business-feature)_
 
@@ -2224,6 +2224,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | orders | platform-ops (`platform-ops (monitoring/exploitation transverse observé dans le code)`) | ✔ |
 | orders | infrastructure (`infrastructure (dépendance technique transversale observée : DB, logger, helpers ou bootstrap possédés par infrastructure)`) | ✔ |
 | orders | decision-signals (`decision-signals (sink durable Action Center pour le signal de clôture financière en attente des faits économiques via signal-service)`) | ✔ |
+| orders | decision-signals (`decision-signals (projection transactionnelle du cycle de vie des litiges clients via signal-service)`) | ✔ |
 | orders | incident-management (`incident-management (G6-CLEANUP : création gouvernée d’un incident de quarantaine pour chaque unité physique conservée au Hub, via incident-write-service)`) | ✔ |
 | orders | business-rules (`business-rules (FF-C1 2026-07-29 — lecture du référentiel de règles métier ; preuve: routes/orders/create.js -> utils/rules.js ; routes/orders/qr.js -> utils/rules.js ; routes/orders/list.js -> utils/rules.js ; +1)`) | ✔ |
 | orders | wallet (`wallet (application credit)`) | ✔ |
@@ -2366,6 +2367,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | decision-signals | infrastructure (`infrastructure (acces DB et transaction partagée)`) | ✔ |
 | decision-signals | logistics (`logistics (lecture ou orchestration logistique)`) | ✔ |
 | decision-signals | purchasing (`purchasing (lecture de la population canonique supplier_payment_review ; aucune mutation du paiement fournisseur)`) | ✔ |
+| decision-signals | orders (`orders (lecture seule des litiges et du marché de la commande, aucun statut métier modifié)`) | ✔ |
 | decision-signals | business-rules (`business-rules (lecture du referentiel de regles metier)`) | ✔ |
 | decision-signals | market-delegation (`market-delegation (resolution serveur du Market ID, capability dashboard.market.read / decision_signal.manage et audit des mutations pays)`) | ✔ |
 | decision-signals | payments (`payments (services/cash-deposit-service.js — couverture cash canonique UNCOVERED_COLLECTIONS_CTE : seul un depot verifie couvre un encaissement ; lecture seule, aucune mutation de depot)`) | ✔ |
@@ -2733,7 +2735,7 @@ Meta Graph monté : oui.
 | orders | catalog | static-code, data-read | 14 | **DECLARED_AND_OBSERVED** |
 | orders | customs | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | orders | dashboard | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| orders | decision-signals | static-code, data-write | 2 | **DECLARED_AND_OBSERVED** |
+| orders | decision-signals | static-code, data-write | 4 | **DECLARED_AND_OBSERVED** |
 | orders | documents | static-code, interface | 10 | **DECLARED_AND_OBSERVED** |
 | orders | economic-engine | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | orders | incident-management | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
@@ -2856,7 +2858,7 @@ Meta Graph monté : oui.
 | sourcing | infrastructure | static-code | 54 | **DECLARED_AND_OBSERVED** |
 | sourcing | notifications | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | sourcing | purchasing | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
-| sourcing | supplier-connectivity | static-code | 3 | **DECLARED_AND_OBSERVED** |
+| sourcing | supplier-connectivity | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | supplier-connectivity | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | supplier-connectivity | purchasing | static-code | 5 | **OBSERVED_UNDECLARED** |
 | unsold-resolution | auth | static-code | 2 | **DECLARED_AND_OBSERVED** |
@@ -2923,6 +2925,7 @@ Meta Graph monté : oui.
 - `market-operator-dashboard` → `logistics` (déclaré : `logistics (Hub/Relais, expéditions, douane et primitives de suivi market-scoped)`)
 - `orders` → `market-control-plane` (déclaré : `market-control-plane (destination relais actif : marché de rattachement et disponibilité du relais validés au checkout ; attestation transporteur non requise)`)
 - `admin-dashboard` → `sourcing` (déclaré : `sourcing`)
+- `decision-signals` → `orders` (déclaré : `orders (lecture seule des litiges et du marché de la commande, aucun statut métier modifié)`)
 
 ### Transversal topology (consumer = local-manifest frontend-transversal, hors ontology gap)
 
