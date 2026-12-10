@@ -321,3 +321,36 @@ test('G07 propose uniquement la KomBox corrélée par le dossier Hub avant le d�
  expect(main.innerHTML).not.toContain('INT-88');
  expect(calls.every(([,method])=>!method)).toBe(true);
 });
+
+
+test.each([
+  ['orders','dashboard.market.read','orders','/api/admin/dashboard/orders/market/KM','?v44_records=1'],
+  ['clients','client.read','clients','/api/admin/entities/clients/market/KM',''],
+])('%s : la page devenue vide revient à la dernière page du serveur', async (id,capability,rowsKey,endpoint,search) => {
+  const origin='https://komerce.test',parent={postMessage:jest.fn()},events={},listeners={};
+  const main={querySelector:()=>null,addEventListener:(key,fn)=>events[key]=fn};
+  const caps={role:'market_operator',destinations:[id],markets:[{market_code:'KM',capabilities:[capability]}]};
+  let shrinking=false;
+  const fetch=jest.fn(async url=>{
+    if(url.endsWith('capabilities'))return{ok:true,json:async()=>caps};
+    const params=new URL(url,origin).searchParams;
+    const page=Number(params.get('page'));
+    const totalPages=shrinking?1:2;
+    return {ok:true,json:async()=>({scope:{mode:'market',market:{code:'KM'}},
+      [rowsKey]:[],pagination:{page,total_pages:totalPages,total:totalPages*25}})};
+  });
+  const window={parent,addEventListener:(key,fn)=>listeners[key]=fn,
+    V43RecordsView:()=>({clientConfig:{tabs:[],cols:[]},heading:()=>'',searchToolbar:()=>'',tabs:()=>'',panel:(_,body)=>body,listTable:()=>''})};
+  const document={getElementById:()=>main,body:{dataset:{destination:id}}};
+  await vm.runInNewContext(code,{window,document,fetch,location:{origin,search},AbortController,URLSearchParams,clearTimeout});
+  listeners.message({origin,source:parent,data:{type:'km-v43-records-market',market:'KM'}});
+  await new Promise(setImmediate);
+  expect(main.innerHTML).toContain('Page 1 sur 2');
+  shrinking=true;
+  events.click({target:{closest:s=>s==='[data-record-command]'?{dataset:{recordCommand:'next'}}:null}});
+  await new Promise(setImmediate);
+  const calls=fetch.mock.calls.map(([url])=>url).filter(url=>url.startsWith(endpoint));
+  expect(calls.map(url=>new URL(url,origin).searchParams.get('page'))).toEqual(['1','2','1']);
+  expect(main.innerHTML).not.toContain('Page 2 sur');
+  expect(main.innerHTML).not.toContain('Lecture indisponible');
+});

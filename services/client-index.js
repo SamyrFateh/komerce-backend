@@ -138,18 +138,25 @@ async function listClients(query = {}, options = {}) {
       FROM scoped_orders
       GROUP BY phone
     ), filtered AS (
-      SELECT *, COUNT(*) OVER()::int AS total_count
+      SELECT *
       FROM client_agg
       ${searchSql}
+    ), paged AS (
+      SELECT *
+      FROM filtered
+      ORDER BY ${SORTS[sort]}
+      LIMIT ${limitIndex} OFFSET ${offsetIndex}
+    ), census AS (
+      SELECT COUNT(*)::int AS total_count FROM filtered
     )
-    SELECT *
-    FROM filtered
+    SELECT paged.*, census.total_count
+    FROM census LEFT JOIN paged ON TRUE
     ORDER BY ${SORTS[sort]}
-    LIMIT $${limitIndex} OFFSET $${offsetIndex}
   `, params);
 
   const total = rows.length ? Number(rows[0].total_count) || 0 : 0;
-  const clients = rows.map(row => Object.freeze({
+  // The census-only row carries the total even outside the last page.
+  const clients = rows.filter(row => row.phone != null).map(row => Object.freeze({
     name: row.name || null,
     phone: row.phone,
     orders_total: Number(row.orders_total) || 0,
