@@ -900,11 +900,105 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
     note('J01 commande P02 ' + o.order.reference);
     return o.order;
   });
+  // Le paiement cash précède le déclencheur d'achat (contrat purchasing).
+  // Les deux gestes sont effectués sur la commande P02 exacte, jamais sur une commande de substitution.
+  let po = null;
+  if (p02Order) {
+    const cash = await step('P02 encaissement relais (clic exact + PG)', async () => {
+      const { rows } = await db.query("SELECT id,reference,relais_id,user_id,payment_status,payment_mode FROM orders WHERE id=$1", [p02Order.id]);
+      expect(rows).toHaveLength(1);
+      const order = rows[0];
+      expect(order.reference).toBe(p02Order.reference);
+      expect(order.payment_mode).toBe('cash_relais');
+      const me = await http('relais_KM', 'GET', '/api/auth/me');
+      expect(me.status).toBe(200);
+      const before = await db.query('SELECT count(*)::int AS n FROM cash_collections WHERE order_id=$1', [order.id]);
+      if (order.payment_status === 'paid') {
+        expect(before.rows[0].n, 'paiement déjà attesté exactement une fois').toBe(1);
+        note('P02 encaissement déjà acquis : aucune répétition');
+        return true;
+      }
+      expect(order.payment_status).toBe('pending');
+      expect(before.rows[0].n).toBe(0);
+      const action = await require('../../scripts/recette/canonical/actors/v44-relay-cash').v44CashAction(rpage, {base: BASE, order, actor: {id: me.json.id}});
+      const endpoint = '/api/orders/' + order.id + '/confirm-cash';
+      const [response] = await Promise.all([
+        rpage.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === endpoint, {timeout: 30000}),
+        action.click()
+      ]);
+      expect(response.status(), 'P02 confirm-cash').toBeLessThan(400);
+      await expect.poll(async () => (await db.query("SELECT payment_status::text AS status FROM orders WHERE id=$1", [order.id])).rows[0].status).toBe('paid');
+      const paid = await db.query("SELECT count(*)::int AS n FROM cash_collections WHERE order_id=$1", [order.id]);
+      const controls = await db.query("SELECT count(*)::int AS n FROM cash_confirmation_controls WHERE order_id=$1 AND state='CONFIRMED'", [order.id]);
+      expect(paid.rows[0].n).toBe(1);
+      expect(controls.rows[0].n).toBe(1);
+      await rpage.screenshot({path: path.join(OUT, 'J01-p02-cash.png')});
+      note('P02 cash HTTP ' + response.status() + ', un encaissement et un contrôle confirmés en PG');
+      return true;
+    });
+    if (cash) po = await step('P02 préparation PO humaine (clic exact + PG)', async () => {
+      const readLines = async () => (await db.query(`SELECT pl.id,pl.purchase_order_id,pl.supplier_id,pl.procurement_hub_ref,pl.quantity,
+        oi.product_id,oi.fulfillment_source::text AS fulfillment_source,s.name AS supplier_name,s.platform
+        FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN suppliers s ON s.id=pl.supplier_id
+        WHERE oi.order_id=$1 AND pl.cancelled_at IS NULL`, [p02Order.id])).rows;
+      await expect.poll(async () => (await readLines()).length, {timeout: 60000, message: 'déclenchement automatique de la ligne P02 après cash'}).toBe(1);
+      const [line] = await readLines();
+      expect(line.product_id).toBe(p02.id);
+      expect(line.fulfillment_source).toBe('IMPORT');
+      expect(line.supplier_name).toBe('RM5712 Fournisseur WhatsApp');
+      expect(line.platform).toBe('whatsapp');
+      expect(Number(line.quantity)).toBe(1);
+      if (!line.purchase_order_id) {
+        const ctx = await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-hub.json')});
+        try {
+          const hp = await ctx.newPage();
+          const response = await hp.goto(BASE+'/admin#page=pilot&market=KM&period=30');
+          expect(response.headers()['x-admin-generation']).toBe('v44-r0');
+          await hp.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}).click();
+          await hp.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}).click();
+          const frame = hp.frameLocator('iframe:visible');
+          const purchases = frame.locator('[data-v44-purchase-preparation]');
+          await purchases.locator('summary').click({timeout:25000});
+          const prepare = purchases.locator(`[data-v44-prepare-order="${p02Order.id}"]`);
+          await expect(prepare).toHaveCount(1);
+          // N'autoriser que la préparation de la ligne exacte, sans exécution fournisseur.
+          await hp.route('**/api/purchasing/po/prepare', route => {
+            const req = route.request();
+            let body; try { body = req.postDataJSON(); } catch (_) { body = null; }
+            if (req.method() === 'POST' && body?.supplier_id === line.supplier_id &&
+                body.procurement_hub_ref === line.procurement_hub_ref && Array.isArray(body.line_ids) &&
+                body.line_ids.length === 1 && body.line_ids[0] === line.id && !body.execution_mode) return route.continue();
+            return route.abort('blockedbyclient');
+          });
+          const [prepared] = await Promise.all([
+            hp.waitForResponse(r => r.request().method()==='POST' && new URL(r.url()).pathname==='/api/purchasing/po/prepare', {timeout:30000}),
+            prepare.click()
+          ]);
+          expect(prepared.status()).toBeLessThan(400);
+          await hp.screenshot({path:path.join(OUT,'J01-p02-draft.png')});
+          note('P02 préparation PO HTTP '+prepared.status());
+        } finally { await ctx.close(); }
+      }
+      const [after] = await readLines();
+      expect(after.id).toBe(line.id);
+      expect(after.purchase_order_id).toBeTruthy();
+      const { rows: peers } = await db.query(`SELECT po.id,po.status::text AS status,po.trigger_mode,oi.order_id,pl.id AS line_id
+        FROM purchase_orders po JOIN purchase_lines pl ON pl.purchase_order_id=po.id AND pl.cancelled_at IS NULL
+        JOIN order_items oi ON oi.id=pl.order_item_id WHERE po.id=$1`, [after.purchase_order_id]);
+      expect(peers).toHaveLength(1);
+      expect(peers[0].order_id).toBe(p02Order.id);
+      expect(peers[0].line_id).toBe(line.id);
+      expect(peers[0].trigger_mode).not.toBe('auto');
+      expect(peers[0].status).toBe('draft');
+      note('P02 PO exclusive relue en PG : '+peers[0].id);
+      return peers[0];
+    });
+  }
   // Ne pas substituer P01 pour obtenir un vert J01.
   // Le raccordement achat humain -> Hub -> relais est à compléter sur ce même identifiant.
   if (p02Order) await step('P02 continuité physique et financière', async () => {
     const { rows: [state] } = await db.query('SELECT status, payment_status FROM orders WHERE id=$1', [p02Order.id]);
-    note('P02 ' + p02Order.reference + ' : ' + state.status + ' / ' + state.payment_status);
+    note('P02 ' + p02Order.reference + ' : ' + state.status + ' / ' + state.payment_status + ' / PO ' + (po?.id || 'non établie'));
     expect(['delivered', 'collected', 'completed'], 'J01 P02 non remis : chaînage achat humain / Hub / relais non raccordé').toContain(state.status);
   });
   note(steps.join(' | '));
@@ -914,7 +1008,7 @@ test('J02 vente sur stock local P01, parcours distinct', async () => {
   test.setTimeout(240000);
   const db = require('../../db');
   const steps = []; const blocked = [];
-  const step = async (name, fn) => { try { const r = await fn(); steps.push(name + ' OK'); return r; } catch (e) { blocked.push(name + ' : ' + String(e.message).split('\\n')[0]); return null; } };
+  const step = async (name, fn) => { try { const r = await fn(); steps.push(name + ' OK'); return r; } catch (e) { blocked.push(name + ' : ' + String(e.message).split('\n')[0]); return null; } };
   // P01 est une commande distincte, jamais une preuve du fil rouge J01.
 
   const p01 = await productRow('RM5712-P01');
