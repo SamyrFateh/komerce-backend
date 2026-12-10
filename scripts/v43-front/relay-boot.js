@@ -246,6 +246,16 @@
       document.querySelector('[data-do="phone-submit"]')?.click();
     }, true);
     const GESTURES = {
+      'relay-local-receipt': (c, id, b) => {
+        if (currentTab() !== 'tri' || state._relay.receiptDraft || SES.active()) throw new Error('Terminer le contrôle en cours.');
+        const market = state._relay.marketCodes[0];
+        const row = state._relay.workspace?.markets[market]?.localReceiptPending?.find(x => x.ref === id);
+        const card = b?.closest('[data-v44-local-receipt]');
+        const note = String(card?.querySelector('[data-local-note]')?.value || '').trim();
+        if (!row || !card || card.dataset.v44LocalReceipt !== id) throw new Error('Commande absente de la file serveur.');
+        if (!card.querySelector('[data-local-proof]')?.checked || !note || note.length > 500) throw new Error('Attester la réception physique et saisir une référence ou observation.');
+        return { req: W0().receiveLocalOrder(row.id, note), verify: () => { const queue = state._relay.workspace?.markets[market]?.localReceiptPending; return Array.isArray(queue) && !queue.some(x => x.id === row.id); } };
+      },
       'relay-finish': (c, id) => {
         const d = state._relay.receiptDraft;
         if (!d || d.box !== id) throw new Error('Scanner d’abord la KOMBOX à réceptionner.');
@@ -307,7 +317,7 @@
           return;
         }
         let g;
-        try { g = a === 'pickup-cancel' ? { req: W0().sessionCancel(SES.id()), done: () => SES.clear() } : GESTURES[a](c, id); } catch (e) { return c.tell(e.message, true); }
+        try { g = a === 'pickup-cancel' ? { req: W0().sessionCancel(SES.id()), done: () => SES.clear() } : GESTURES[a](c, id, b); } catch (e) { return c.tell(e.message, true); }
         busy = true; if (b) b.disabled = true;
         try {
           const r = await W0().run(fetch, g.req);
@@ -328,7 +338,7 @@
             c.render();
             return c.tell('Enregistré par le serveur ; session non relue. ' + e.message + ' Utilisez Vérifier le code sans saisir de nouveau code.', true);
           }
-          try { await reread(); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }
+          try { await reread(); if (g.verify && !g.verify()) throw new Error('Réception non confirmée par la file serveur.'); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }
           catch (e) { invalidate(); }
         } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
       },

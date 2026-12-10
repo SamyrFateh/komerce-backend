@@ -102,6 +102,16 @@
     relayBoxes = () => S.boxes;
     relayScope = box => S.boxes.includes(box);
 
+    function drawLocalReceipts() {
+      if (tab() !== 'tri' || state._relay.receiptDraft || session.active()) return;
+      const rows = state._relay.workspace?.markets[initialMarket]?.localReceiptPending;
+      const cards = rows?.map(row => '<article class="relay-order-card" data-v44-local-receipt="' + esc(row.ref) + '"><h3>' + esc(row.ref) + '</h3><p>Articles : ' + esc(row.items ?? 'Non projeté') + '</p>' +
+        '<label><input type="checkbox" data-local-proof> Articles physiquement reçus et contrôlés</label>' +
+        '<label>Référence ou observation <input type="text" maxlength="500" data-local-note></label>' +
+        btn('Attester la réception', 'relay-local-receipt', row.ref, 'good') + '</article>').join('');
+      app.insertAdjacentHTML('beforeend', status('Réception locale directe', rows == null ? '<p>File serveur non disponible.</p>' : cards || '<p>Aucune commande locale en attente de réception physique.</p>'));
+    }
+
     function drawReceipt() {
       const draft = state._relay.receiptDraft;
       if (!draft || tab() !== 'tri') return;
@@ -157,6 +167,7 @@
             if (node.textContent === '✓ Tri confirmé') node.textContent = 'Réception attestée';
           });
           drawReceipt();
+          drawLocalReceipts();
         }
       } else {
         app.querySelector('.scannerbar')?.remove();

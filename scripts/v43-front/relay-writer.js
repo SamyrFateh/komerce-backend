@@ -26,6 +26,7 @@
     return { method: 'POST', url: ops(market, 'relay-shipments', ref, 'receive'), body };
   }
   const receiveParcel = (market, ref, f) => ({ method: 'POST', url: ops(market, 'parcels', ref, 'receive'), body: s(f.note) ? { reason: s(f.reason), note: s(f.note) } : { reason: s(f.reason) } });
+  const receiveLocalOrder = (id, note) => ({ method: 'POST', url: '/api/orders/' + e(s(id)) + '/local-relay-receipt', body: { physical_received: true, note: s(note) } });
   const sessionOpen = f => ({ method: 'POST', url: '/api/pickup/client-session/open', body: { credential: s(f.credential), ...(s(f.relais_id) ? { relais_id: s(f.relais_id) } : {}) } });
   const sessionScan = (id, f) => ({ method: 'POST', url: '/api/pickup/client-session/' + e(s(id)) + '/scan', body: { code: s(f.code) } });
   const sessionConfirm = id => ({ method: 'POST', url: '/api/pickup/client-session/' + e(s(id)) + '/confirm', body: {} });
@@ -41,6 +42,6 @@
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { receiveShipment, receiveParcel, sessionOpen, sessionScan, sessionConfirm, sessionCancel, sessionRead, confirmCash, run };
+  const api = { receiveShipment, receiveParcel, receiveLocalOrder, sessionOpen, sessionScan, sessionConfirm, sessionCancel, sessionRead, confirmCash, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);
