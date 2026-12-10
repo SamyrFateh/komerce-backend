@@ -149,7 +149,7 @@ jobs:
             npx playwright test --config=playwright.rm5712-dry-run.config.js
           else
             echo "RM5712_SCOPE=J01_ONLY_NOT_CERTIFICATION"
-            npx playwright test --config=playwright.rm5712-dry-run.config.js --grep '^J01 '
+            npx playwright test --config=playwright.rm5712-dry-run.config.js --grep '\bJ01 '
           fi
       - name: Preserve verdicts and only synthetic screenshots
         if: always()
