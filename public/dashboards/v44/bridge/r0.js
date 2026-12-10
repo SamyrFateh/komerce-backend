@@ -505,6 +505,23 @@
       }
     });
 
+    // A reader with a local scope owns its displayed market and period.
+    // The frozen shell may still hold the previous navigation context; do
+    // not present it as if it were the active reader's data authority.
+    function projectWorkspaceControls(heading, config, controls, scopeText, periodText) {
+      const local = config.localScope === true;
+      const single = controls.market.options.length <= 1;
+      controls.market.hidden = local || single;
+      controls.marketLabel.hidden = local || !single;
+      controls.period.hidden = !config.period;
+      if (!heading || !local) return;
+      const contextLabels = new Set([scopeText, periodText, 'Maintenant']);
+      for (const pill of heading.querySelectorAll(':scope > span.pill')) {
+        if (contextLabels.has(pill.textContent.trim()) &&
+            !pill.querySelector('button,a[href],input,select,textarea,[role=button]')) pill.remove();
+      }
+    }
+
     function projectWorkspace(config) {
       if (main.querySelector('[data-v44-workspace]')) return;
       const heading = main.querySelector('.heading');
@@ -532,8 +549,11 @@
           .catch(() => { accessHost.textContent = 'Accès Sourcing indisponible.'; });
       }
       suppressProfilePreview();
-      document.getElementById('market').hidden = config.localScope === true;
-      document.getElementById('period').hidden = !config.period;
+      projectWorkspaceControls(heading, config, {
+        market: document.getElementById('market'),
+        marketLabel: document.getElementById('market-label'),
+        period: document.getElementById('period'),
+      }, scopeName(), period);
       if (page !== 'orders') orderContext = undefined;
       if (page !== 'communications') communicationsContext = undefined;
       sendWorkspaceContext();
