@@ -6,9 +6,9 @@
  * @criticality   critical
  * @inputs        db_or_transaction_executor, dispute workflow payload
  * @outputs       dispute read model, mutated dispute row
- * @depends       none (executor fourni par l'appelant)
+ * @depends       services/order-reference-v2.js (executor fourni par l'appelant)
  * @used-by       services/market-delegation-client-case-service.js, services/relay-return-request-service.js
- * @db-read       disputes, orders
+ * @db-read       disputes, orders, order_reference_units
  * @db-write      disputes
  * @db-txn        caller_transaction_preserved
  * @doctrine      lifecycle_owner_persistence_boundary, refund_authority_never_delegated
@@ -16,6 +16,8 @@
  * @version       2026-09
  */
 'use strict';
+
+const referenceV2 = require('./order-reference-v2');
 
 function requireExecutor(executor) {
   if (!executor || typeof executor.query !== 'function') {
@@ -76,7 +78,28 @@ async function listDisputesForMarket(marketId, executor) {
       ORDER BY (d.status = 'open') DESC, (d.status = 'processing') DESC, d.created_at DESC`,
     [marketId]
   );
-  return rows;
+  // The return request identifies a sold line and a quantity, not which
+  // individual physical units were returned. Expose only line membership.
+  const v2Returns = rows.filter(row => row.type === 'product_return' && referenceV2.isOrderReference(row.order_reference));
+  const byDispute = new Map();
+  if (v2Returns.length) {
+    const { rows: units } = await db.query(`SELECT d.id AS dispute_id, u.ordinal
+      FROM disputes d JOIN orders o ON o.id=d.order_id
+      JOIN order_reference_units u ON u.order_id=o.id AND u.order_item_id=d.return_order_item_id
+      WHERE o.market_id=$1 AND d.id=ANY($2::uuid[]) ORDER BY d.id,u.ordinal`,
+      [marketId, v2Returns.map(row => row.id)]);
+    for (const unit of units) {
+      const key = String(unit.dispute_id);
+      if (!byDispute.has(key)) byDispute.set(key, []);
+      byDispute.get(key).push(unit.ordinal);
+    }
+  }
+  return rows.map(row => {
+    const projection = referenceV2.orderProjection(row.order_reference);
+    if (projection.reference_version !== 2) return row;
+    return { ...row, order_short_reference: projection.short_reference, order_reference_version: 2,
+      ...(row.type === 'product_return' ? { return_line_article_references: (byDispute.get(String(row.id)) || []).map(ordinal => referenceV2.projectUnit(row.order_reference, ordinal)) } : {}) };
+  });
 }
 
 /**
