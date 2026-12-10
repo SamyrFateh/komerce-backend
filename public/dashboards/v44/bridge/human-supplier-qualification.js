@@ -1,0 +1,97 @@
+(function(root){
+ 'use strict';
+ const API='/api/admin/workspaces/sourcing/human-supplier-qualifications';
+ const MAX_PROOF=5*1024*1024;
+ const PROOF_TYPES=['image/jpeg','image/png','image/webp','image/gif'];
+ function validate(v,file){
+  const e=[];
+  if(!v.supplier_id)e.push('Choisissez le fournisseur.');
+  if(!v.unit)e.push('Choisissez le produit et l’unité.');
+  const price=Number(v.supplier_price);
+  if(!String(v.supplier_price||'').trim()||!Number.isFinite(price)||price<=0)e.push('Prix fournisseur invalide.');
+  if(!v.currency)e.push('Choisissez la devise du fournisseur.');
+  if(!/^\d+$/.test(String(v.stock_available??'').trim()))e.push('Disponibilité : entier supérieur ou égal à 0.');
+  if(!file)e.push('La preuve (capture WhatsApp, facture ou bon) est obligatoire.');
+  else if(!PROOF_TYPES.includes(file.type)||file.size>MAX_PROOF||file.size<=0)e.push('Preuve : image JPG, PNG, WebP ou GIF de 5 Mo maximum.');
+  return e;
+ }
+ function buildFormData(v,file,FormDataCtor=root.FormData){
+  const [product_ref,sku]=JSON.parse(v.unit);
+  const f=new FormDataCtor();
+  f.append('supplier_id',v.supplier_id);f.append('product_ref',product_ref);f.append('sku',sku);
+  f.append('supplier_price',String(v.supplier_price).trim());f.append('currency',v.currency);
+  f.append('stock_available',String(v.stock_available).trim());
+  if(v.note&&v.note.trim())f.append('note',v.note.trim());
+  f.append('proof',file);
+  return f;
+ }
+ // Succès affiché uniquement si le serveur relit l'unité comme qualifiée pour CE fournisseur.
+ function verifiedByReread(options,unit){
+  const [product_ref,sku]=JSON.parse(unit);
+  return options?.scope==='human_supplier_qualification'&&Array.isArray(options.units)
+   &&options.units.some(u=>u.product_ref===product_ref&&u.sku===sku&&u.qualified===true);
+ }
+ function errorText(body,status){
+  const map={HUMAN_QUALIFICATION_SUPPLIER_MAPPING_REQUIRED:'Ce produit n’est pas rattaché à ce fournisseur.',HUMAN_QUALIFICATION_IDENTITY_CONFLICT:'Cette unité porte déjà une autre identité fournisseur.',HUMAN_QUALIFICATION_PROOF_REQUIRED:'La preuve est obligatoire.',HUMAN_QUALIFICATION_NOT_RESOLVED:'Le serveur n’a pas pu relire l’unité : rien n’a été validé.'};
+  return map[body?.code]||('Qualification refusée ('+status+').');
+ }
+ async function getJson(fetcher,url){
+  const res=await fetcher(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+  if(!res.ok)throw Error('Lecture indisponible ('+res.status+').');return res.json();
+ }
+ async function mount(host,{fetcher=root.fetch.bind(root),actor=null,win=root}={}){
+  const doc=host.ownerDocument;
+  const el=(tag,text,parent)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(parent)parent.append(n);return n;};
+  const section=el('section',null,host);section.className='panel';section.dataset.humanSupplierQualification='true';
+  el('h2','Qualifier un fournisseur humain',section);
+  el('p','Fournisseurs locaux et WhatsApp : une preuve, un prix et une disponibilité rendent l’unité commandable après approbation de continuité.',section);
+  const status=el('p','Chargement…',section);status.setAttribute('role','status');
+  let options;
+  try{options=await getJson(fetcher,API+'/options');}catch(e){status.textContent='Lecture indisponible ou accès refusé.';return;}
+  if(!actor){status.textContent='Consultation uniquement : vous n’avez pas le droit de qualifier.';return;}
+  const form=el('form',null,section);form.noValidate=true;
+  const field=(label,node)=>{const l=el('label',label+' ',form);l.append(node);el('br',null,form);return node;};
+  const supplier=field('Fournisseur',doc.createElement('select'));
+  const unit=field('Produit et unité',doc.createElement('select'));
+  const price=field('Prix fournisseur (par unité)',doc.createElement('input'));price.type='number';price.min='0';price.step='any';
+  const currency=field('Devise du fournisseur',doc.createElement('select'));
+  const stock=field('Disponibilité confirmée (quantité)',doc.createElement('input'));stock.type='number';stock.min='0';stock.step='1';
+  const proof=field('Preuve (capture WhatsApp, facture ou bon)',doc.createElement('input'));proof.type='file';proof.accept=PROOF_TYPES.join(',');
+  const note=field('Note',doc.createElement('input'));note.type='text';note.maxLength=1000;
+  const submit=el('button','Qualifier cette unité',form);submit.type='submit';
+  const opt=(sel,value,text,disabled)=>{const o=el('option',text,sel);o.value=value;if(disabled)o.disabled=true;return o;};
+  opt(supplier,'','— Choisir —');for(const s of options.suppliers)opt(supplier,s.supplier_id,s.name+' ('+(s.provider==='whatsapp'?'WhatsApp':'Local')+')');
+  opt(currency,'','— Choisir —');for(const c of options.currencies)opt(currency,c,c);
+  const resetUnits=t=>{unit.replaceChildren();opt(unit,'',t);};resetUnits('Choisissez d’abord un fournisseur');
+  status.textContent=options.suppliers.length?'Prêt.':'Aucun fournisseur local ou WhatsApp actif.';
+  supplier.addEventListener('change',async()=>{
+   resetUnits('Chargement…');if(!supplier.value)return resetUnits('Choisissez d’abord un fournisseur');
+   try{
+    const data=await getJson(fetcher,API+'/options?supplier_id='+encodeURIComponent(supplier.value));
+    resetUnits(data.units.length?'— Choisir —':'Aucun produit rattaché à ce fournisseur');
+    for(const u of data.units)opt(unit,JSON.stringify([u.product_ref,u.sku]),u.product_name+' · '+u.sku+(u.option_label?' ('+u.option_label+')':'')+(u.qualified?' — déjà qualifiée':''));
+   }catch(e){resetUnits('Lecture indisponible');}
+  });
+  let busy=false;
+  form.addEventListener('submit',async ev=>{
+   ev.preventDefault();if(busy)return;
+   const values={supplier_id:supplier.value,unit:unit.value,supplier_price:price.value,currency:currency.value,stock_available:stock.value,note:note.value};
+   const file=proof.files&&proof.files[0]||null;
+   const errors=validate(values,file);
+   if(errors.length){status.textContent=errors.join(' ');return;}
+   if(win.confirm&&!win.confirm('Qualifier cette unité avec ces conditions et cette preuve ?'))return;
+   busy=true;submit.disabled=true;status.textContent='Qualification en cours…';
+   try{
+    const res=await fetcher(API,{method:'POST',credentials:'same-origin',headers:{'X-Sourcing-Actor':actor,Accept:'application/json'},body:buildFormData(values,file)});
+    const body=await res.json().catch(()=>({}));
+    if(!res.ok)throw Error(errorText(body,res.status));
+    const reread=await getJson(fetcher,API+'/options?supplier_id='+encodeURIComponent(values.supplier_id));
+    if(!verifiedByReread(reread,values.unit))throw Error('Le serveur ne confirme pas la qualification : rien n’est validé.');
+    status.textContent=(body?.result?.idempotent?'Déjà qualifiée à l’identique. ':'Unité qualifiée et relue côté serveur. ')+'Prochaine étape : politique et approbation de l’offre (surveillance ci-dessous).';
+    form.reset();resetUnits('Choisissez d’abord un fournisseur');
+   }catch(e){status.textContent=e.message;}finally{busy=false;submit.disabled=false;}
+  });
+ }
+ const api={validate,buildFormData,verifiedByReread,errorText,mount};
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V44HumanSupplierQualification=api;
+})(typeof window!=='undefined'?window:globalThis);

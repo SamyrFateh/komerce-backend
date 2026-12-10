@@ -367,6 +367,12 @@
           if (!candidates) {
             loadScript('/dashboards/v44/bridge/offer-continuity.js').then(() => window.KomerceSourcingOperationTools || loadScript('/dashboards/v43/sourcing/sourcing-tools.js')).then(() => loadScript('/dashboards/v44/bridge/offer-approval.js')).then(() => {
               if (root.isConnected) return window.V44QualifiedOfferContinuity.mount(root);
+            }).then(() => loadScript('/dashboards/v44/bridge/human-supplier-qualification.js')).then(() => {
+              if (!root.isConnected) return null;
+              const tools = window.KomerceSourcingOperationTools;
+              const authority = tools && window.V44QualifiedOfferApproval
+                ? window.V44QualifiedOfferApproval.authority(window.fetch.bind(window), tools).catch(() => null) : Promise.resolve(null);
+              return authority.then(user => window.V44HumanSupplierQualification.mount(root, { actor: user && user.actor }));
             }).catch(() => {
               if (root.isConnected) { const note=document.createElement('p'); note.textContent='Surveillance des offres indisponible.'; root.append(note); }
             });

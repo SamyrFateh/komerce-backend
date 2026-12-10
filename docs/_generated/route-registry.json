@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-10T10:16:27.755Z",
+  "generatedAt": "2026-12-10T10:51:39.759Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 979,
+  "count": 980,
   "routes": [
     {
       "method": "GET",
@@ -4528,6 +4528,16 @@
       "fullPath": "/api/admin/workspaces/sourcing/human-supplier-qualifications",
       "mountPrefix": "/api/admin/workspaces/sourcing",
       "localPath": "/human-supplier-qualifications",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/sourcing/human-supplier-qualifications/options",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/human-supplier-qualifications/options",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

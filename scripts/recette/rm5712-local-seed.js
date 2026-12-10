@@ -171,6 +171,8 @@ async function main() {
   const pa = require('../../services/product-admin-service');
   const fixtures = workshops.fixtures;
   for (const f of fixtures) {
+    // P02 (fournisseur humain) est créé par la chaîne Catalogue réelle (rm5712-qualify-p02.js : import, promotion, approbation, publication, qualification).
+    if (f.key === 'RM5712-P02') continue;
     const { rows: [ex] } = await db.query('SELECT id FROM products WHERE name=$1', [`${f.name} (${f.key})`]);
     if (ex) { report.products.push({ key: f.key, id: ex.id, existing: true }); continue; }
     const payload = { name: `${f.name} (${f.key})`, category: 'rm5712-demo', price_kmf: 5000, stock: f.kind === 'local_stock' ? 10 : 0,
