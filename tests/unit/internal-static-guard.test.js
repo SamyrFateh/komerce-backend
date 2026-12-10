@@ -170,10 +170,11 @@ describe('V43 — garde statique avant express.static et deux assets documentair
 });
 
 
-describe('V44 — distribution HTTP des cinq ponts applicatifs autorisés', () => {
+describe('V44 — distribution HTTP des ponts applicatifs autorisés', () => {
   const keys = ['V44_FRONT', 'KOMERCE_ENV', 'RAILWAY_ENVIRONMENT_NAME'];
   const original = Object.fromEntries(keys.map(key => [key, process.env[key]]));
-  const assets = ['r0.js', 'hub.js', 'relay.js', 'transport.js', 'customs.js']
+  const assets = ['r0.js', 'hub.js', 'relay.js', 'transport.js', 'customs.js', 'mobile.js',
+    'offer-approval.js', 'offer-continuity.js', 'human-supplier-qualification.js', 'global-access-admin.js']
     .map(name => '/dashboards/v44/bridge/' + name);
   function app() {
     const server = express();
@@ -200,6 +201,19 @@ describe('V44 — distribution HTTP des cinq ponts applicatifs autorisés', () =
     expect(res.text.length).toBeGreaterThan(0);
     expect((await request(server).head(url)).status).toBe(200);
   });
+  test('every literal V44 bridge loaded by r0 is served by the exact static guard', async () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const source = fs.readFileSync(path.join(__dirname, '..', '..', 'public/dashboards/v44/bridge/r0.js'), 'utf8');
+    const references = [...new Set([...source.matchAll(/loadScript\(['"](\/dashboards\/v44\/bridge\/[a-z0-9-]+\.js)['"]\)/g)].map(match => match[1]))];
+    expect(references).toContain('/dashboards/v44/bridge/mobile.js');
+    for (const url of references) {
+      const result = await request(app()).get(url);
+      expect({url,status:result.status}).toEqual({url,status:200});
+      expect(result.headers['content-type']).toMatch(/javascript/);
+      expect((await request(app()).head(url)).status).toBe(200);
+    }
+  });
   test.each(assets)('%s : fermé si V44 inactive ou hors staging', async url => {
     process.env.V44_FRONT = '0';
     expect((await request(app()).get(url)).status).toBe(404);
@@ -212,7 +226,7 @@ describe('V44 — distribution HTTP des cinq ponts applicatifs autorisés', () =
     process.env.KOMERCE_ENV = 'production';
     expect((await request(app()).get(url)).status).toBe(404);
   });
-  test.each(['/dashboards/v44/', '/dashboards/v44/bridge/unknown.js', '/dashboards/v44/docs/internal.md'])(
+  test.each(['/dashboards/v44/', '/dashboards/v44/bridge/unknown.js', '/dashboards/v44/bridge/sourcing-access-admin.js', '/dashboards/v44/docs/internal.md'])(
     '%s : aucun élargissement de la liste fermée', async url => {
       expect((await request(app()).get(url)).status).toBe(404);
       expect((await request(app()).head(url)).status).toBe(404);

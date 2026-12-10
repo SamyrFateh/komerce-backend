@@ -113,7 +113,11 @@
     if (!profile || !destinations.length) throw new Error('Accès refusé.');
 
     for (const key of Object.keys(rights)) rights[key] = [];
-    rights[profile] = destinations;
+    // Contextual destinations remain outside the main navigation.
+    const contextual = caps.role === 'admin' && caps.contextual?.includes('purchase') &&
+      Object.hasOwn(pages,'purchase') ? ['purchase'] : [];
+    const canNavigate = key => destinations.includes(key) || contextual.includes(key);
+    rights[profile] = [...destinations, ...contextual];
     role = profile;
     const marketCodes = caps.role === 'agent_relais'
       ? [caps.relay?.market_code] : (caps.markets || []).map(entry => entry.market_code);
@@ -151,7 +155,7 @@
     const entryMarket = entry.get('market');
     const entryPeriod = entry.get('period');
     // Entry intent cannot expand server-issued destinations or market rights.
-    if (destinations.includes(requestedPage)) {
+    if (canNavigate(requestedPage)) {
       page = requestedPage;
       if (scopes.includes(entryMarket)) market = entryMarket;
       if (['7','30','90'].includes(entryPeriod)) {
@@ -178,6 +182,16 @@
     }
     simAction = kcFinAction = requestSupport = launchDemoRole = () => {};
     slContent = () => '<div data-v44-sourcing></div>';
+    // The delegated shipping destination is the customs station, not the
+    // transitaire's transport tabs. The frozen engine remains the renderer.
+    const customsMarkets = (caps.markets || []).filter(entry =>
+      codes.includes(entry.market_code) && entry.capabilities?.includes('hub.supervise')).map(entry => entry.market_code);
+    const delegatedCustoms = caps.role === 'market_operator' && destinations.includes('shipping') && customsMarkets.length > 0;
+    const nativeShipping = shippingV4;
+    shippingV4 = () => {
+      if (delegatedCustoms) tab = 'En douane';
+      return nativeShipping();
+    };
     const nativeFinance = financeV4;
     financeV4 = () => {
       if (!tab) tab = 'Garde cash';
@@ -241,6 +255,9 @@
       action: { directory: 'action', context: 'compact', localScope: true },
       ops: { directory: 'ops', context: 'compact', localScope: true },
       purchase: { directory: 'purchase', localScope: true },
+      // Existing V43 board-only reader, with role and scope rechecked by its adapter.
+      hub: { directory: 'hub', localScope: true, available: () =>
+        ['agent_relais','finance','sourcing','support'].includes(caps.role) },
       catalog: { directory: 'catalog', context: 'catalog' },
       stock: { directory: 'stock', context: 'stock' },
       cash: { directory: 'finance', localScope: true, available: () => location.hash !== '#cash' },
@@ -257,7 +274,7 @@
 
       relay: { directory: 'relay', localScope: true, available: () => caps.role !== 'agent_relais' },
     };
-    const activeWorkspace = () => !record && destinations.includes(page) && Object.hasOwn(workspaces, page)
+    const activeWorkspace = () => !record && canNavigate(page) && Object.hasOwn(workspaces, page)
       && (workspaces[page].available?.() ?? true)
       ? workspaces[page] : null;
     const integratedRoute = routeIntegrated;
@@ -467,7 +484,7 @@
         select.value = message.value;
         select.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      if (message.type === 'km-v43-navigate' && destinations.includes(message.page)) changePage(message.page);
+      if (message.type === 'km-v43-navigate' && canNavigate(message.page)) changePage(message.page);
       if (page === 'action' && message.type === 'km-v43-order-open' && destinations.includes('orders') &&
           typeof message.reference === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(message.reference) &&
           codes.includes(message.orderMarket) && (caps.central === true || caps.markets?.some(entry =>
@@ -551,9 +568,8 @@
         return;
       }
       // Responsable de marché : uniquement l'onglet En douane (retenir / libérer), sur un marché où hub.supervise est détenue.
-      const customsSupervisor = caps.role === 'market_operator' && tab === 'En douane' &&
-        caps.markets?.some(entry => entry.market_code === market && entry.capabilities?.includes('hub.supervise'));
-      if (page !== 'shipping' || record || (!['admin', 'agent_hub', 'agent_transitaire'].includes(caps.role) && !customsSupervisor)) {
+      const customsSupervisor = delegatedCustoms && tab === 'En douane' && customsMarkets.includes(market);
+      if (page !== 'shipping' || record || (!['admin', 'agent_hub', 'agent_transitaire'].includes(caps.role) && !delegatedCustoms)) {
         suppressUnavailableData();
         return;
       }
@@ -562,16 +578,23 @@
       const nativePanel = main.querySelector('.tabs + .panel');
       if (!nativePanel || nativePanel.dataset.v44ShippingMounted) return;
       nativePanel.dataset.v44ShippingMounted = 'true';
+      if (delegatedCustoms) {
+        const tabs = nativePanel.previousElementSibling;
+        for (const control of tabs?.querySelectorAll('button') || []) {
+          if (control.textContent.trim() !== 'En douane') control.remove();
+        }
+      }
       main.querySelectorAll(':scope > p.muted, :scope > .notice, :scope > .footer, :scope > .integrated-launch').forEach(element => element.remove());
       for (const element of [...nativePanel.children]) {
         if (element.tagName !== 'H2') element.remove();
       }
       suppressProfilePreview();
 
-      if (market === 'ALL' || !codes.includes(market)) {
+      if (market === 'ALL' || !codes.includes(market) || (delegatedCustoms && !customsSupervisor)) {
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
-        status.textContent = 'Sélectionnez un marché pour ouvrir le poste.';
+        status.textContent = delegatedCustoms ? 'Sélectionnez un marché où vous disposez de la supervision douane.' :
+          'Sélectionnez un marché pour ouvrir le poste.';
         nativePanel.append(status);
         return;
       }
