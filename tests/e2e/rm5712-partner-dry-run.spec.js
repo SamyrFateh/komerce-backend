@@ -1346,6 +1346,111 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
       }finally{await ctx.close();}
     });
     if(departure) note('P02 départ Hub exact '+departure.shipRef+' / '+departure.boxRef);
+    const transported=departure && await step('P02 remise transitaire, prise en charge et transport (V44 + PG)',async()=>{
+      const endpoint=WS+'/shipping-customs/market/KM/international/'+encodeURIComponent(departure.shipRef);
+      const mark=label=>console.log('[J01 P02] '+label);
+      const {rows:labels}=await db.query("SELECT id,short_alias FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[departure.boxId]);
+      expect(labels).toHaveLength(1);
+      const alias=labels[0].short_alias;
+      const stage=async()=> (await db.query("SELECT stage FROM international_shipments WHERE id=$1 AND reference=$2",[departure.shipId,departure.shipRef])).rows[0].stage;
+      const custody=async type=>(await db.query("SELECT actor_id,proof_ref,label_id,box_unit_id FROM hub_box_custody_scans WHERE shipment_id=$1 AND event_type=$2",[departure.shipId,type])).rows;
+      const proof=key=>'RM5712-FICTIF-'+key+'-'+p02Order.reference;
+      const shipActor=async(key,role,hub=false)=>{
+        const req=await actor(key);let id;
+        try{const me=await req.get('/api/auth/me');expect(me.ok()).toBe(true);const user=await me.json();expect(user.role).toBe(role);id=user.id;}finally{await req.dispose();}
+        const ctx=await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-'+key+'.json')});
+        let allowed=null,count=0;
+        try{
+          await ctx.route('**/*',route=>{
+            const req=route.request(),u=new URL(req.url());
+            if(u.origin!==BASE)return route.abort('blockedbyclient');
+            if(['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue();
+            let body;try{body=req.postDataJSON()}catch(_){}
+            if(allowed&&count===0&&req.method()==='POST'&&u.pathname===allowed.path&&require('node:util').isDeepStrictEqual(body,allowed.body)){count++;return route.continue();}
+            if(u.pathname.startsWith(endpoint))mark('mutation refusée : '+u.pathname.split('/').pop());
+            return route.abort('blockedbyclient');
+          });
+          const hp=await ctx.newPage();hp.setDefaultTimeout(15000);hp.setDefaultNavigationTimeout(20000);
+          const response=await hp.goto(BASE+'/admin'+(hub?'#'+new URLSearchParams({shippingMarket:'KM',shipment:departure.shipRef}):''),{waitUntil:'domcontentloaded'});
+          expect(response?.headers()['x-admin-generation']).toBe('v44-r0');
+          const caps=await hp.request.get('/api/market-delegation/session/capabilities');
+          expect(caps.ok()).toBe(true);const cap=await caps.json();expect(cap.role).toBe(role);expect(cap.destinations).toContain('shipping');
+          const market=hp.locator('#market');
+          if(await market.isVisible()&&await market.inputValue()!=='KM')await market.selectOption('KM');
+          const tab=hp.getByRole('button',{name:'Manifestes & preuves',exact:true});
+          await tab.click();
+          await expect(hp.getByRole('heading',{name:'Manifestes & preuves',exact:true})).toBeVisible();
+          if(!hub){
+            const reader=hp.locator('[data-wform="readJourney"]');
+            await reader.locator('[name="reference"]').fill(departure.shipRef);
+            await reader.locator('[data-w="readJourney"]').click();
+          }
+          await expect(hp.locator('[data-carrier-box='+JSON.stringify(departure.boxRef)+']')).toBeVisible({timeout:20000});
+          const post=async(name,verb,kind,body,status)=>{
+            mark(name+' : clic');
+            const form=hp.locator('[data-wform='+JSON.stringify(kind)+']');
+            await expect(form).toHaveCount(1);
+            await expect(form.locator('[name="reference"]')).toHaveValue(departure.shipRef);
+            for(const [field,value] of Object.entries(body)){
+              const control=form.locator('[name='+JSON.stringify(field)+']');
+              if(typeof value==='boolean')await control.setChecked(value);
+              else if(['event_type','to_stage','transport_mode'].includes(field))await control.selectOption(value);
+              else await control.fill(String(value));
+            }
+            allowed={path:endpoint+'/'+verb,body};count=0;
+            try{
+              const [res]=await Promise.all([ctx.waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname===allowed.path,timeout:25000}),form.locator('[data-w='+JSON.stringify(kind)+']').click()]);
+              const data=await res.json().catch(()=>({}));expect(count).toBe(1);expect(res.status(),name+' '+String(data.code||data.error||'')).toBe(status);
+              mark(name+' HTTP '+res.status());return data;
+            }finally{allowed=null;}
+          };
+          return {ctx,hp,id,post};
+        }catch(e){await ctx.close();throw e;}
+      };
+      const scan=async(actor,event_type,extra={})=>{
+        const body={event_type,qr_code:alias,confirmed:true,proof_ref:proof(event_type),...extra};
+        expect(await custody(event_type)).toHaveLength(0);
+        const result=await actor.post(event_type,'box-scan','boxScan',body,201);
+        expect(result).toMatchObject({confirmed:true,event_type,box_unit_id:departure.boxId,shipment_reference:departure.shipRef});
+        expect(await custody(event_type)).toEqual([{actor_id:actor.id,proof_ref:body.proof_ref,label_id:labels[0].id,box_unit_id:departure.boxId}]);
+      };
+      const transition=async(actor,from,to,extra={})=>{
+        expect(await stage()).toBe(from);
+        const body={to_stage:to,proof_ref:proof(to),...extra};
+        const result=await actor.post(to,'transition','transition',body,200);
+        expect(result.reference).toBe(departure.shipRef);
+        expect(await stage()).toBe(to);
+        const {rows:events}=await db.query("SELECT actor_id,proof_ref FROM international_shipment_events WHERE shipment_id=$1 AND event_type='stage_changed' AND from_stage=$2 AND to_stage=$3",[departure.shipId,from,to]);
+        expect(events).toEqual([{actor_id:actor.id,proof_ref:body.proof_ref}]);
+      };
+      const hub=await shipActor('hub','agent_hub',true);
+      try{
+        expect(await stage()).toBe('hub_ready');
+        await scan(hub,'HUB_HANDOVER');
+        await transition(hub,'hub_ready','handed_over',{forwarder_name:'RM5712 Transitaire fictif',transport_mode:'sea'});
+        const {rows:parcels}=await db.query("SELECT p.status::text AS status,pi.qty_shipped FROM parcels p JOIN parcel_items pi ON pi.parcel_id=p.id WHERE p.order_id=$1",[p02Order.id]);
+        expect(parcels).toEqual([{status:'shipped',qty_shipped:1}]);
+        await hub.hp.screenshot({path:path.join(OUT,'J01-p02-handover.png'),timeout:10000});
+      }finally{await hub.ctx.close();}
+      const carrier=await shipActor('transitaire_KM','agent_transitaire');
+      try{
+        expect(carrier.id).not.toBe(hub.id);
+        await scan(carrier,'CARRIER_ACCEPTED');
+        await transition(carrier,'handed_over','forwarder_received');
+        const tracking={tracking_reference:'RM5712-TRK-'+p02Order.reference,container_reference:'RM5712-CONT-'+p02Order.reference,bill_of_lading_ref:'RM5712-BL-'+p02Order.reference,proof_ref:proof('tracking')};
+        await carrier.post('tracking','tracking','tracking',tracking,200);
+        const {rows:track}=await db.query("SELECT proof_ref,actor_id FROM international_shipment_events WHERE shipment_id=$1 AND event_type='tracking_updated'",[departure.shipId]);
+        expect(track).toEqual([{proof_ref:tracking.proof_ref,actor_id:carrier.id}]);
+        await scan(carrier,'CARRIER_LOADED');
+        await scan(carrier,'CARRIER_DEPARTED',{container_sealed:true});
+        await transition(carrier,'forwarder_received','in_transit');
+        await transition(carrier,'in_transit','arrived');
+        await carrier.hp.screenshot({path:path.join(OUT,'J01-p02-arrived.png'),timeout:10000});
+        mark('transport arrivé, quatre scans de garde contrôlés PG');
+        return {...departure,stage:'arrived'};
+      }finally{await carrier.ctx.close();}
+    });
+    if(transported) note('P02 arrivé, expédition exacte '+transported.shipRef);
   }
   // Ne pas substituer P01 pour obtenir un vert J01.
   // Le raccordement achat humain -> Hub -> relais est à compléter sur ce même identifiant.
