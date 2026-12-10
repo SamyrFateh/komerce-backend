@@ -38,6 +38,9 @@
     PICKUP_SESSION_ITEM_DUPLICATE: 'Article déjà scanné dans cette session.',
     PICKUP_SESSION_NOT_OPEN: 'La session n’est plus ouverte.',
     PICKUP_SESSION_EMPTY: 'Scannez au moins un article avant de confirmer.',
+    PICKUP_V2_RECEIPT_COVERAGE_INVALID: 'Réception unitaire incohérente : contrôler le dossier.',
+    PICKUP_V2_EXACT_UNIT_REQUIRED: 'Identifier chaque unité dans la session client.',
+    PICKUP_V2_COLLECTION_PROOF_REQUIRED: 'Preuve unitaire de remise incomplète.',
   });
   const messageFor = (error) => MESSAGES[error && error.code] || (error && error.message) || 'Action refusée.';
 
@@ -157,6 +160,19 @@
       orderList.replaceChildren(...session.orders.map(o => {
         const li = el(doc, 'li', 'kmc-relay-pickup-order', String(o.reference) + ' · ' + Number(o.scanned || 0) + ' / ' + Number(o.available || 0));
         li.setAttribute('data-pickup-order', String(o.reference));
+        if(o.reference_version===2 && Array.isArray(o.article_references)) {
+          const detail=el(doc,'ul','kmc-relay-pickup-orders');
+          for(const unit of o.article_references) {
+            const row=el(doc,'li','',unit.article_reference+(unit.selected?' · attesté':''));
+            if(unit.local_unit&&!unit.selected) {
+              const attest=el(doc,'button','kmc-workspace-action is-secondary','Attester la remise de cette unité locale');
+              attest.type='button';attest.disabled=finishing||pendingScans>0;
+              attest.addEventListener('click',()=>queueScan('ARTICLE:'+unit.article_reference));row.appendChild(attest);
+            }
+            detail.appendChild(row);
+          }
+          li.appendChild(detail);
+        }
         return li;
       }));
       remaining.textContent=pendingScans?'Contrôle des scans en cours…':scanned<total?
@@ -195,8 +211,12 @@
 
     function scan() {
       const code=String(scanInput.value||'').trim();
-      if(!session||!code||finishing){focusReader();return;}
       scanInput.value='';
+      return queueScan(code);
+    }
+
+    function queueScan(code) {
+      if(!session||!code||finishing){focusReader();return;}
       const current=session;
       pendingScans++;render();
       scanChain=scanChain.then(async()=>{
