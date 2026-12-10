@@ -52,6 +52,17 @@ describe('sourcing shadow observation persistence', () => {
     expect(shadowResolution.resolveCaptureShadow).toHaveBeenCalledWith(out.capture_id);
   });
 
+  test('principalRef du contexte est ecrit sur chaque observation', async () => {
+    const calls = [];
+    const client = { query: jest.fn(async (sql, params) => { calls.push([String(sql), params]); return { rows: [] }; }), release: jest.fn() };
+    db.getClient.mockResolvedValue(client);
+    await shadow.recordCatalogImportObservationsShadow({
+      importId: 'i', supplierName: 'F', sourceType: 'manual', products: [product()], principalRef: 'human-supplier:s1',
+    });
+    const [, params] = calls.find(([s]) => s.includes('INSERT INTO sourcing_observations'));
+    expect(params.filter((v) => v === 'human-supplier:s1')).toHaveLength(3);
+  });
+
   test('un echec Resolution reste non bloquant apres la persistance des Observations', async () => {
     const client = { query: jest.fn(async () => ({ rows: [] })), release: jest.fn() };
     db.getClient.mockResolvedValue(client);
