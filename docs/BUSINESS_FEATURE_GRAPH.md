@@ -224,7 +224,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - routes: 29
 - migrations: 3
 - dash: 348
-- tests: 301
+- tests: 304
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
 - interfaces exposed: 107
@@ -2472,7 +2472,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2741 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2744 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 15 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2548,8 +2548,8 @@ Meta Graph monté : oui.
 | dashboard | documents | static-code, data-write, data-read | 3 | **DECLARED_AND_OBSERVED** |
 | dashboard | economic-engine | static-code, data-read | 33 | **DECLARED_AND_OBSERVED** |
 | dashboard | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| dashboard | incident-management | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
-| dashboard | infrastructure | static-code | 116 | **DECLARED_AND_OBSERVED** |
+| dashboard | incident-management | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
+| dashboard | infrastructure | static-code | 117 | **DECLARED_AND_OBSERVED** |
 | dashboard | inventory | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | logistics | static-code, data-read, data-write | 41 | **DECLARED_AND_OBSERVED** |
@@ -2557,7 +2557,7 @@ Meta Graph monté : oui.
 | dashboard | market | static-code, data-read | 8 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-autonomy | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-control-plane | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| dashboard | market-delegation | static-code | 36 | **DECLARED_AND_OBSERVED** |
+| dashboard | market-delegation | static-code | 37 | **DECLARED_AND_OBSERVED** |
 | dashboard | notifications | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | dashboard | orders | static-code, data-write, data-read | 21 | **DECLARED_AND_OBSERVED** |
 | dashboard | payments | static-code | 10 | **DECLARED_AND_OBSERVED** |

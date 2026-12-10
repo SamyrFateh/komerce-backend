@@ -9149,7 +9149,7 @@
             ]
           },
           "tests": {
-            "count": 301,
+            "count": 304,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -9392,6 +9392,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/e2e/v44-r4-relay.spec.js",
+                "resolvedPath": "tests/e2e/v44-r4-relay.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/e2e/v44-rm-case-structure.spec.js",
                 "resolvedPath": "tests/e2e/v44-rm-case-structure.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9424,6 +9429,11 @@
               {
                 "declared": "tests/integration/dashboard-orders-real-db.test.js",
                 "resolvedPath": "tests/integration/dashboard-orders-real-db.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/relay-operational-incidents-postgres.test.js",
+                "resolvedPath": "tests/integration/relay-operational-incidents-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10637,6 +10647,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v44-relay-amount-label.test.js",
+                "resolvedPath": "tests/unit/v44-relay-amount-label.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/v44-rm-case-structure-screens.test.js",
                 "resolvedPath": "tests/unit/v44-rm-case-structure-screens.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -10659,7 +10674,7 @@
             ]
           }
         },
-        "totalFiles": 730,
+        "totalFiles": 733,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
