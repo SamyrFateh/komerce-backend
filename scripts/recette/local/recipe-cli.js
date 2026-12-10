@@ -1,0 +1,74 @@
+/** @komerce-arch-lite
+ * @role g6-local-recipe-preflight
+ * @domain recette
+ * @layer script
+ * @owner backend-core
+ * @purpose Read-only local target attestation and canonical scenario planning; never grants execution.
+ * @impact-areas recette, safety
+ */
+'use strict';
+const {graphFor,SCENARIO_STAGE_IDS}=require('../canonical/stage-registry');
+const matrix=require('../../../docs/recette/G6_PRE_STRESS_BUSINESS_SCENARIOS.json');
+const {computeDbFingerprint}=require('../../../services/target-identity');
+const BASE='http://127.0.0.1:3917';
+const DATABASE='komerce_m06_test';
+const SHA=/^[a-f0-9]{40}$/;
+const FINGERPRINT=/^[a-f0-9]{24}$/;
+const check=(condition,code)=>{if(!condition)throw Error(code)};
+const aliases=Object.freeze({M04:['M01'],M05:['M01'],N26:['N26a','N26b'],N39:['N39F1','N39F2','N39F3']});
+function plan(id){
+ const selected=id==='all'?matrix.scenarios:matrix.scenarios.filter(s=>s.id===id);
+ check(selected.length>0,'LOCAL_SCENARIO_UNKNOWN');
+ return {mode:'LOCAL_PLAN_ONLY',execution_authorized:false,verdict:'NOT_PROVEN',
+  scenarios:selected.map(s=>({id:s.id,markets:s.markets,profiles:(aliases[s.id]||[s.id]).map(profile=>
+   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:'NOT_BOUND'}:
+   {profile,stages:[],adapter:'NOT_REGISTERED'})}))};
+}
+function assertEnvironment(env){
+ check(env.NODE_ENV==='test'&&env.KOMERCE_ENV==='test','LOCAL_TEST_ENV_REQUIRED');
+ check(!Object.keys(env).some(k=>k.startsWith('RAILWAY_')&&env[k]),'LOCAL_RAILWAY_FORBIDDEN');
+ check(SHA.test(env.KOMERCE_RECIPE_SHA||''),'LOCAL_EXPECTED_SHA_REQUIRED');
+ check(FINGERPRINT.test(env.KOMERCE_RECIPE_DB_FINGERPRINT||''),'LOCAL_EXPECTED_FINGERPRINT_REQUIRED');
+ check(typeof env.KOMERCE_RECIPE_PG_PASSWORD==='string'&&env.KOMERCE_RECIPE_PG_PASSWORD.length>0,'LOCAL_VAULT_REQUIRED');
+}
+function assertTarget({version,target,local,socket,expectedSha,expectedFingerprint}){
+ check(version?.commit===expectedSha,'LOCAL_SHA_DRIFT');
+ check(target?.identity?.komerce_env==='test'&&!target.identity.railway_environment,'LOCAL_HTTP_ENV_MISMATCH');
+ check(local?.database===DATABASE&&socket?.host==='127.0.0.1'&&Number(socket?.port)===5433&&socket?.ro==='on','LOCAL_PG_ADDRESS_OR_READONLY_MISMATCH');
+ check(local.fingerprint===expectedFingerprint&&target.db_fingerprint===expectedFingerprint,'LOCAL_DB_FINGERPRINT_MISMATCH');
+ return {mode:'LOCAL_STATUS_ONLY',sha:expectedSha,db_fingerprint:expectedFingerprint,
+  environment:'LOCAL_TEST_ONLY',target_confirmed:true,execution_authorized:false,verdict:'NOT_PROVEN'};
+}
+async function getHealth(pathname){
+ check(['/health/version','/health','/api/health'].includes(pathname),'LOCAL_HEALTH_PATH_FORBIDDEN');
+ const response=await fetch(BASE+pathname,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000)});
+ check(response.ok&&response.status===200,'LOCAL_HEALTH_HTTP_'+response.status);
+ return response.json();
+}
+async function status(env=process.env){
+ assertEnvironment(env);
+ const {Client}=require('pg');
+ const db=new Client({host:'127.0.0.1',port:5433,database:DATABASE,user:'postgres',
+  password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,
+  statement_timeout:8000,options:'-c default_transaction_read_only=on'});
+ try{
+  await db.connect();
+  const version=await getHealth('/health/version');
+  let health=await getHealth('/health');
+  if(!health?.target?.db_fingerprint)health=await getHealth('/api/health');
+  const local=await computeDbFingerprint(db);
+  const {rows:[socket]}=await db.query("SELECT host(inet_server_addr()) AS host,inet_server_port() AS port,current_setting('transaction_read_only') AS ro");
+  return assertTarget({version,target:health.target,local,socket,expectedSha:env.KOMERCE_RECIPE_SHA,expectedFingerprint:env.KOMERCE_RECIPE_DB_FINGERPRINT});
+ }finally{await db.end().catch(()=>{});}
+}
+async function main(args){
+ if(args[0]==='plan'&&args.length===2)return plan(args[1]);
+ if(args[0]==='status'&&args.length===1)return status();
+ throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status');
+}
+if(require.main===module)main(process.argv.slice(2)).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{
+ // Do not log raw driver errors, credentials or response bodies.
+ const code=String(e.message).split(':')[0];
+ console.error(/^[A-Z0-9_]+$/.test(code)?code:'LOCAL_PREFLIGHT_FAILED');process.exitCode=1;
+});
+module.exports={plan,assertEnvironment,assertTarget,status,main};
