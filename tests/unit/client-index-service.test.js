@@ -101,3 +101,18 @@ test('index Clients : une page hors limite conserve le total du filtre serveur',
   expect(sql).toContain('FROM census LEFT JOIN paged ON TRUE');
   expect(params).toEqual([[MARKET_ID], '%amina%', 10, 30]);
 });
+
+
+test.each([
+  [{}, {}, 2],
+  [{page:'2'}, {marketIds:[MARKET_ID]}, 3],
+  [{search:'Amina',page:'2'}, {marketIds:[MARKET_ID],simulationScope:'RCT1'}, 5],
+])('B3 regression: SQL binds every supplied parameter (%j, %j)', async (query, options, count) => {
+  db.query.mockResolvedValue({rows:[row({phone:null,total_count:26})]});
+  await service.listClients(query,options);
+  const [sql,params]=db.query.mock.calls[0];
+  expect(params).toHaveLength(count);
+  const placeholders=[...new Set([...sql.matchAll(/\$(\d+)/g)].map(m=>Number(m[1])))].sort((a,b)=>a-b);
+  expect(placeholders).toEqual(Array.from({length:count},(_,i)=>i+1));
+  expect(sql).toContain('LIMIT $'+(count-1)+' OFFSET $'+count);
+});

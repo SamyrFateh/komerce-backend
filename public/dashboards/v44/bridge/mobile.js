@@ -40,6 +40,13 @@
       (mode === 'hub' && ['admin','agent_hub','market_operator'].includes(actor) ||
        mode === 'relay' && actor === 'agent_relais');
   }
+  // The R0 Hub consultation reader is not a physical post. Keep its exact
+  // route, current destination and role contract separate from srcdoc writers.
+  function hubConsultationAllowed(key, page, actor, destinations, pathname) {
+    return key === 'hub' && page === key && destinations.includes(key) &&
+      ['agent_relais','finance','sourcing','support'].includes(actor) &&
+      pathname === '/dashboards/v43/hub/index.html';
+  }
   function workspacePath(key, pathname) {
     return consultation.has(key) && pathname === '/dashboards/v43/' +
       (key === 'cash' ? 'finance' : key) + '/index.html';
@@ -166,6 +173,17 @@
     grid-template-columns:repeat(2,minmax(0,1fr));
   }
   html.km-mobile-components :is(main, #app) :is(.table,table) { max-width:100%; }
+  /* Hub consultation: preserve both filters, explicit refresh and all columns.
+     The common table scroll wrapper contains wide references locally. */
+  html.km-mobile-components #app .card > div:has(> label #hub-consultation-market) {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:8px;
+  }
+  html.km-mobile-components #app .card > div:has(> label #hub-consultation-market) > label {
+    display:grid; gap:4px; min-width:0; max-width:100%;
+  }
+  html.km-mobile-components #app :is(#hub-consultation-market,#hub-consultation-reference,[data-hub-consult-refresh]) {
+    width:100%; min-width:0; max-width:100%;
+  }
   /* Preserve table semantics, every column and native row actions; scroll complex tables locally. */
   html.km-mobile-components :is(main, #app, #other-actions, #rm-client-case, #rm-pricing-actions, #rm-structure-actions) .km-mobile-table-scroll {
     max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
@@ -257,7 +275,7 @@
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed };
     return;
   }
 
@@ -671,6 +689,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
             const key = frame.parentElement.dataset.v44Workspace;
             if (doc && doc.location.origin === location.origin &&
                 (workspacePath(key,doc.location.pathname) ||
+                 hubConsultationAllowed(key,current(),actor,destinations,doc.location.pathname) ||
                  (current() === 'sourcing' && destinations.includes('sourcing') &&
                   frame.parentElement.hasAttribute('data-v44-sourcing') && sourcingFramePath(doc.location.pathname,doc.location.search)))) {
               keep.add(doc);

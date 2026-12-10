@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -161,4 +161,25 @@ test('R-C: detached reader heading cannot suppress the shell or throw TypeError'
   inner.isConnected=false;
   markDuplicateCopy(shell,reader);
   expect(outer.toggleAttribute).toHaveBeenLastCalledWith('data-v44-duplicate-copy',false);
+});
+
+
+test('R-C3: Hub consultation reader uses mobile presentation only for its exact authorized context', () => {
+  const path = '/dashboards/v43/hub/index.html';
+  for (const actor of ['agent_relais','finance','sourcing','support']) {
+    expect(hubConsultationAllowed('hub','hub',actor,['hub'],path)).toBe(true);
+    expect(physicalFrameAllowed('hub','hub',actor,['hub'])).toBe(false);
+  }
+  for (const actor of ['admin','agent_hub','market_operator','agent_transitaire','unknown']) {
+    expect(hubConsultationAllowed('hub','hub',actor,['hub'],path)).toBe(false);
+  }
+  expect(hubConsultationAllowed('hub','hub','finance',[],path)).toBe(false);
+  expect(hubConsultationAllowed('hub','cash','finance',['hub','cash'],path)).toBe(false);
+  expect(hubConsultationAllowed('relay','hub','finance',['hub'],path)).toBe(false);
+  expect(hubConsultationAllowed('hub','hub','finance',['hub'],'/dashboards/v43/relay/index.html')).toBe(false);
+  expect(componentCss).toContain('#hub-consultation-market');
+  expect(componentCss).toContain('#hub-consultation-reference');
+  expect(componentCss).toContain('[data-hub-consult-refresh]');
+  expect(componentCss).toContain('overflow-x:auto');
+  expect(componentCss).not.toContain('overflow-x:hidden');
 });
