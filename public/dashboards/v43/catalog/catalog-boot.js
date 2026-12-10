@@ -25,6 +25,7 @@
       const r=await surface.load(fetchJson,req);
       if(current!==generation)return;
       main.innerHTML=r.body;others.innerHTML=r.others;
+      if(market!=='ALL')void appendPriceEntry(current,market);
     }catch(e){if(current===generation){main.textContent='Lecture impossible ou accès refusé.';others.textContent='';}}
   }
   window.addEventListener('message',e=>{
@@ -43,15 +44,23 @@
       return show(market,market===scope?view:{});
     }).catch(()=>{if(current===generation){scope=null;main.textContent='Lecture impossible ou accès refusé.';}});
   });
-  function appendPriceEntry(){
-    if(!scope||scope==='ALL'||!others.innerHTML)return;
+  async function appendPriceEntry(current,market){
+    if(!scope||scope==='ALL'||scope!==market||!others.innerHTML)return;
     const details=others.querySelector('details');
     if(!details)return;
-    for(const [label,open] of [['Décider les prix pays',openPricing],['Offres et stock locaux',openLocalOffer]]){
+    let caps;
+    try{caps=await fetchJson('/api/market-delegation/session/capabilities');}catch{return;}
+    if(current!==generation||scope!==market||!details.isConnected)return;
+    const held=new Set((caps.markets||[]).find(m=>m.market_code===market)?.capabilities||[]);
+    // Canonical pricing list itself checks the same three capabilities before any decision.
+    if(!['pricing.decide','pricing.activate','catalog.expose'].every(c=>held.has(c)))return;
+    if(details.querySelector('[data-v44-price-entry]'))return;
+    for(const [label,open] of [['Décider les prix pays',openPricing]]){
       const entry=document.createElement('button');
       entry.type='button';
       entry.className='button';
       entry.textContent=label;
+      entry.setAttribute('data-v44-price-entry','');
       entry.addEventListener('click',()=>void open());
       details.append(entry);
     }
@@ -292,6 +301,7 @@
       if(current!==generation)return;
       const rendered=surface.renderMarket(result.current,view);
       main.innerHTML=rendered.body;others.innerHTML=rendered.others;
+      void appendPriceEntry(current,selected);
       feedback=result.refused?'Ce geste est indisponible sur ce produit.'
         :[result.feedback,result.confirmed?'État relu sur le marché.':'État attendu non confirmé par la relecture.'].filter(Boolean).join(' ');
     }catch{

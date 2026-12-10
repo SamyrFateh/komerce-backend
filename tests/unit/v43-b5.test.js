@@ -325,3 +325,13 @@ test('invitation membre existant : union des droits avant et demandés, aucun dr
  const expected=['network.read','team.read'];
  expect(a.managementPlan('KM','team',url,'POST',body,{...receipt,capabilities:expected},before).verify({market,members:[{...member,capabilities:expected}]})).toBe(true);
 });
+
+
+test('RM5712: le boot préserve les entrées de gestion déléguées, distinctes des contrôles centraux',()=>{
+ const boot=fs.readFileSync(path.join(__dirname,'../../scripts/v43-front/b5-boot.js'),'utf8');
+ expect(boot).not.toContain("'[data-b5-market-manager],[data-b5-market-control],[data-b5-doc-guide]')||[]) control.remove()");
+ expect(boot).toContain('!permitted||details.code!==code||!state.codes.includes(code)');
+ const pricing=fs.readFileSync(path.join(__dirname,'../../scripts/v43-front/catalog/catalog-boot.js'),'utf8');
+ expect(pricing).toContain('void appendPriceEntry(current,market)');
+ expect(pricing).toContain("['pricing.decide','pricing.activate','catalog.expose'].every");
+});
