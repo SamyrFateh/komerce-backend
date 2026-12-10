@@ -36,6 +36,7 @@
     if (!scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
     const $c = valid(data?.commerce, market, PERIODS.includes(period) ? period : '30 jours') ? data.commerce : null;
     const $b = $c && $c.buyer_cohort ? $c.buyer_cohort : null;
+    const displayCurrency = market === 'ALL' ? 'EUR' : $c?.scope?.market?.currency;
     return { denied: false, role: $caps.role, scopes, market, period: PERIODS.includes(period) ? period : '30 jours', caps: $caps,
       scope: $c && market === 'ALL' ? { name: 'Global · Tous les marchés', currency: 'EUR' } : ($c && $c.scope && $c.scope.market ? { name: nz($c.scope.market.name), currency: nz($c.scope.market.currency) } : null),
       generatedAt: $c && $c.data_quality ? nz($c.data_quality.generated_at) : null,
@@ -43,7 +44,9 @@
         basket: amount(find($c.kpis, 'panier_moyen')), soldProducts: ($k => ($k && $k.value != null ? String($k.value) : null))(find($c.kpis, 'produits_actifs_vendus')) } : null,
       buyers: $b ? { paid: $b.paid_buyers == null ? null : String($b.paid_buyers), completeness: nz($b.completeness), unidentified: $b.unidentified_paid_orders == null ? null : String($b.unidentified_paid_orders) } : null,
       products: $c ? ($c.top_products || []).map($p => ({ ref: nz($p.product_ref), name: nz($p.name), image: nz($p.image_url), quantity: $p.quantity == null ? null : String($p.quantity),
-        revenue: $p.revenue_display && $p.revenue_display.value != null ? { value: String($p.revenue_display.value), unit: nz($p.revenue_display.unit) } : ($p.revenue_kmf == null ? null : { value: String($p.revenue_kmf), unit: 'KMF' }) })) : null,
+        revenue: $p.revenue_display != null
+          ? ($p.revenue_display.unit === displayCurrency ? amount($p.revenue_display) : null)
+          : (displayCurrency === 'KMF' && $p.revenue_kmf != null ? { value: String($p.revenue_kmf), unit: 'KMF' } : null) })) : null,
       signals: $c ? ($c.decision_signals || []).filter($s => !NOT_MARGIN.includes($s.kind)).map($s => ({ key: nz($s.key), severity: nz($s.severity), label: nz($s.label), helper: nz($s.helper), count: $s.value_count == null ? null : String($s.value_count) })) : null,
       window: $c && $c.period_definition ? { from: nz($c.period_definition.from), to: nz($c.period_definition.to), timezone: nz($c.period_definition.timezone) } : null };
   }
