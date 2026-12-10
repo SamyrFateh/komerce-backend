@@ -1256,16 +1256,6 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
         expect(board.ok()).toBe(true);
         const pos=(await board.json()).purchase_orders.filter(x=>x.id===po.id&&x.market==='KM');
         expect(pos).toHaveLength(1);
-        await nativePack(frame,hp,group);
-        const created=(await post('création KOMBOX',api+'/boxes',frame.locator('[data-do="new-box"]'),(b,req)=>Object.keys(b||{}).length===1&&b.workshop?.relay===relay&&b.workshop?.rail===rail&&!!req.headers()['idempotency-key'])).physical_unit;
-        expect(created?.id).toBeTruthy();expect(created?.reference).toBeTruthy();
-        expect(d.boxes.some(x=>x.unit_id===created.id||x.reference===created.reference)).toBe(false);
-        const boxRef=created.reference, boxId=created.id;
-        const boxState=async()=> (await db.query("SELECT id,state,unit_type,gross_weight_kg FROM hub_physical_units WHERE id=$1 AND reference=$2",[boxId,boxRef])).rows;
-        expect(await boxState()).toEqual([expect.objectContaining({id:boxId,state:'RECEIVED',unit_type:'MARKET_PARCEL'})]);
-        const {rows:bl}=await db.query("SELECT short_alias,qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[boxId]);
-        expect(bl).toHaveLength(1);expect(bl[0].qr_value).toMatch(/^KQ1_[A-F0-9]{32}$/);
-        const boxQr=bl[0].qr_value;
         const print=async(link,endpoint,alias,name)=>{
           mark(name);
           const http=ctx.waitForEvent('response',{predicate:r=>r.url()===BASE+endpoint&&r.request().method()==='GET',timeout:25000});
@@ -1281,9 +1271,7 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
             expect(await preview.locator('body').innerText()).not.toContain(p02Order.reference);
           }finally{await preview.close();}
         };
-        const printing=frame.locator('[data-wform="issueBoxLabel"]');
-        await printing.locator('[name="target"]').selectOption('KM|'+boxId);
-        await print(printing.locator('[data-print="boxes"]'),api+'/labels/boxes/'+boxId+'/print',bl[0].short_alias,'étiquette KOMBOX');
+        // Un atelier de destination n'est projeté qu'après émission de l'étiquette article.
         await frame.getByRole('navigation',{name:'Dossiers ouverts'}).getByRole('button',{name:'Tableau',exact:true}).click();
         const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+JSON.stringify(pos[0].reference)+']');
         await expect(card).toHaveCount(1,{timeout:20000});await card.click();
@@ -1293,7 +1281,21 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
         const scans=articleScanPlan({quantity:1,allocationId:allocation.allocation_id,aliases:issued.labels.map(x=>x.alias),labels});
         const scan=scans[0];
         await print(frame.locator('[data-c10="article-print"][data-allocation='+JSON.stringify(allocation.allocation_id)+']'),api+'/labels/articles/'+allocation.allocation_id+'/print?format=thermal',scan.alias,'étiquette article exacte');
+        await expect.poll(async()=> (await dossier()).fillable.filter(row=>row.allocation_id===allocation.allocation_id&&Number(row.issued_label_count)===1).length,{timeout:15000}).toBe(1);
+        mark('article étiqueté, ouverture atelier '+group);
         await nativePack(frame,hp,group);
+        const created=(await post('création KOMBOX',api+'/boxes',frame.locator('[data-do="new-box"]'),(b,req)=>Object.keys(b||{}).length===1&&b.workshop?.relay===relay&&b.workshop?.rail===rail&&!!req.headers()['idempotency-key'])).physical_unit;
+        expect(created?.id).toBeTruthy();expect(created?.reference).toBeTruthy();
+        expect(d.boxes.some(x=>x.unit_id===created.id||x.reference===created.reference)).toBe(false);
+        const boxRef=created.reference, boxId=created.id;
+        const boxState=async()=> (await db.query("SELECT id,state,unit_type,gross_weight_kg FROM hub_physical_units WHERE id=$1 AND reference=$2",[boxId,boxRef])).rows;
+        expect(await boxState()).toEqual([expect.objectContaining({id:boxId,state:'RECEIVED',unit_type:'MARKET_PARCEL'})]);
+        const {rows:bl}=await db.query("SELECT short_alias,qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[boxId]);
+        expect(bl).toHaveLength(1);expect(bl[0].qr_value).toMatch(/^KQ1_[A-F0-9]{32}$/);
+        const boxQr=bl[0].qr_value;
+        const printing=frame.locator('[data-wform="issueBoxLabel"]');
+        await printing.locator('[name="target"]').selectOption('KM|'+boxId);
+        await print(printing.locator('[data-print="boxes"]'),api+'/labels/boxes/'+boxId+'/print',bl[0].short_alias,'étiquette KOMBOX');
         const identify=async()=>{await manualScan(frame,hp);await frame.locator('#boxScan').fill(boxQr);await frame.locator('[data-do="identify-box"]').click();await expect(frame.locator('#toast')).toContainText('KOMBOX reconnue');};
         await identify();
         await manualScan(frame,hp,'#unitScan');await frame.locator('#unitScan').fill(scan.qr);
