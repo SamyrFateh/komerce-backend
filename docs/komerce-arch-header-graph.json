@@ -13,21 +13,21 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 884,
-    "filesWithFullHeaders": 808,
+    "scannedCodeFiles": 886,
+    "filesWithFullHeaders": 810,
     "filesWithLiteHeaders": 76,
-    "filesWithAnyHeaders": 884,
+    "filesWithAnyHeaders": 886,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2293,
-    "edges": 11470,
-    "dbTables": 277,
+    "graphNodes": 2299,
+    "edges": 11566,
+    "dbTables": 281,
     "doctrines": 917,
     "impactAreas": 215,
-    "unresolvedCodeEdges": 1065,
+    "unresolvedCodeEdges": 1067,
     "dbWriteViaOverlapWarnings": 13,
-    "multiWriterTables": 105
+    "multiWriterTables": 106
   },
   "byDomain": {
     "infrastructure": 26,
@@ -41,7 +41,7 @@
     "decision-signals": 14,
     "market": 10,
     "economic-engine": 77,
-    "sourcing": 42,
+    "sourcing": 43,
     "logistics": 79,
     "boutique": 25,
     "checkout": 4,
@@ -53,7 +53,7 @@
     "auth-passkey": 7,
     "tracking": 1,
     "wallet": 3,
-    "orders": 46,
+    "orders": 47,
     "providers-services": 7,
     "customs": 8,
     "dashboard": 34,
@@ -116,7 +116,7 @@
     "schema": 1,
     "route": 144,
     "entrypoint": 1,
-    "service": 550,
+    "service": 552,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -127,9 +127,9 @@
     "validators": 1
   },
   "byCriticality": {
-    "critical": 133,
+    "critical": 134,
     "medium": 160,
-    "high": 503,
+    "high": 504,
     "low": 86,
     "unknown": 2
   },
@@ -7158,13 +7158,15 @@
         "middleware/require-dashboard-global-authority",
         "services/order-360",
         "services/checkout-observation-reader",
-        "services/golden-upstream-evidence"
+        "services/golden-upstream-evidence",
+        "services/order-reference-v2.js"
       ],
       "usedBy": [
         "bootstrap/api-routes.js"
       ],
       "dbRead": [
         "orders",
+        "order_reference_units",
         "market_operating_assignments",
         "assignment_memberships",
         "membership_capabilities",
@@ -7730,6 +7732,7 @@
         "source_registry_results"
       ],
       "depends": [
+        "services/sourcing-human-supplier-qualification.js",
         "middleware/auth.js",
         "middleware/require-sourcing-global-authority.js",
         "services/import-runtime-runs.js",
@@ -11582,6 +11585,7 @@
       ],
       "depends": [
         "middleware/auth.js",
+        "services/order-reference-v2.js",
         "services/order-checkout-service.js"
       ],
       "usedBy": [
@@ -11655,6 +11659,7 @@
         "bootstrap/api-routes.js"
       ],
       "dbRead": [
+        "order_reference_units",
         "assignment_capability_ceiling",
         "assignment_memberships",
         "capability_registry",
@@ -13799,7 +13804,8 @@
         "products",
         "parcels",
         "cash_collections",
-        "supplier_execution_payments"
+        "supplier_execution_payments",
+        "disputes"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -15405,7 +15411,9 @@
       "outputs": [],
       "depends": [],
       "usedBy": [],
-      "dbRead": [],
+      "dbRead": [
+        "sourcing_candidates"
+      ],
       "dbWrite": [],
       "dbWriteVia": [],
       "dbTxn": [],
@@ -19522,7 +19530,8 @@
         "mutated dispute row"
       ],
       "depends": [
-        "none (executor fourni par l'appelant)"
+        "services/order-reference-v2.js",
+        "services/signal-service.js (executor fourni par l'appelant)"
       ],
       "usedBy": [
         "services/market-delegation-client-case-service.js",
@@ -19530,12 +19539,20 @@
       ],
       "dbRead": [
         "disputes",
-        "orders"
+        "orders",
+        "order_reference_units"
       ],
       "dbWrite": [
         "disputes"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "signal-service",
+          "tables": [
+            "signals"
+          ]
+        }
+      ],
       "dbTxn": [
         "caller_transaction_preserved"
       ],
@@ -22511,7 +22528,8 @@
       "depends": [
         "crypto",
         "qrcode",
-        "db"
+        "db",
+        "services/order-reference-v2.js"
       ],
       "usedBy": [
         "routes/admin-operations-workspace.js",
@@ -22530,7 +22548,14 @@
       "dbWrite": [
         "hub_scan_labels"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "order-reference-v2",
+          "tables": [
+            "order_reference_unit_labels"
+          ]
+        }
+      ],
       "dbTxn": [
         "issue transaction caller-owned; scan resolution read-only"
       ],
@@ -22806,6 +22831,7 @@
       ],
       "depends": [
         "db",
+        "services/order-reference-v2.js",
         "services/supplier-source-resolution.js",
         "services/suppliers/provider-authority.js",
         "services/hub-combox-destination-guard.js"
@@ -24144,6 +24170,7 @@
         "services/parcel-item-mutation-service.js",
         "services/parcel-operations.js",
         "services/order-item-availability-service.js",
+        "services/order-reference-v2.js",
         "utils/reference.js"
       ],
       "usedBy": [
@@ -24155,7 +24182,8 @@
         "relais",
         "parcels",
         "local_stock",
-        "local_stock_allocations"
+        "local_stock_allocations",
+        "order_reference_units"
       ],
       "dbWrite": [
         "parcels",
@@ -24188,6 +24216,12 @@
           "via": "order-item-availability-service",
           "tables": [
             "order_items"
+          ]
+        },
+        {
+          "via": "order-reference-v2",
+          "tables": [
+            "order_reference_unit_receipts"
           ]
         }
       ],
@@ -27839,12 +27873,14 @@
         "db",
         "logistics-control-chain-projection",
         "dashboard-finance-canonical",
-        "relay-collect-amount"
+        "relay-collect-amount",
+        "order-reference-v2"
       ],
       "usedBy": [
         "routes/admin-order-360.js"
       ],
       "dbRead": [
+        "order_reference_units",
         "orders",
         "users",
         "relais",
@@ -28020,7 +28056,14 @@
         "order_status_history",
         "orders"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "order-reference-v2",
+          "tables": [
+            "order_reference_units"
+          ]
+        }
+      ],
       "dbTxn": [
         "participant (reçoit le client transactionnel de l'appelant",
         "ne BEGIN/COMMIT/ROLLBACK jamais lui-même)"
@@ -28056,6 +28099,7 @@
         "side_effects"
       ],
       "depends": [
+        "services/order-reference-v2.js",
         "services/order-delivery-wave-service.js",
         "services/market-transport-sale-rates.js",
         "services/order-fx-snapshot.js",
@@ -28178,6 +28222,7 @@
       ],
       "depends": [
         "services/relais-mutation-service.js",
+        "services/order-reference-v2.js",
         "crypto"
       ],
       "usedBy": [
@@ -28188,7 +28233,8 @@
         "orders",
         "order_delivery_waves",
         "relais",
-        "recipients"
+        "recipients",
+        "e2e_test_accounts"
       ],
       "dbWrite": [
         "order_delivery_waves"
@@ -28763,6 +28809,74 @@
         "security"
       ],
       "version": null
+    },
+    {
+      "id": "services/order-reference-v2.js",
+      "file": "services/order-reference-v2.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "order-reference-v2",
+      "domain": "orders",
+      "layer": "service",
+      "criticality": "critical",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "caller_owned_checkout_or_receipt_transaction",
+        "verified_market_relay_wave",
+        "immutable_order_item",
+        "opaque_label"
+      ],
+      "outputs": [
+        "unique_order_root",
+        "stable_unit_ordinals",
+        "contextual_short_reference"
+      ],
+      "depends": [
+        "crypto"
+      ],
+      "usedBy": [
+        "services/order-delivery-wave-service.js",
+        "services/order-checkout-persistence.js",
+        "services/hub-opaque-labels.js",
+        "services/relay-shipment-receipt.js",
+        "services/local-relay-receipt-service.js",
+        "services/pickup-collection-recorder.js"
+      ],
+      "dbRead": [
+        "order_reference_v2_cursors",
+        "order_reference_units",
+        "order_reference_unit_labels",
+        "order_items",
+        "international_shipment_relay_receipts",
+        "hub_scan_label_box_scans",
+        "international_shipment_hub_units",
+        "pickup_client_sessions",
+        "pickup_client_session_items"
+      ],
+      "dbWrite": [
+        "order_reference_v2_cursors",
+        "order_reference_units",
+        "order_reference_unit_labels",
+        "order_reference_unit_receipts",
+        "pickup_client_session_items"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "participant",
+        "never owns transaction"
+      ],
+      "doctrine": [
+        "docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md"
+      ],
+      "impactAreas": [
+        "orders",
+        "checkout",
+        "logistics",
+        "hub",
+        "relay"
+      ],
+      "version": "2026-12-10"
     },
     {
       "id": "services/order-service.js",
@@ -30327,6 +30441,7 @@
         "partial }"
       ],
       "depends": [
+        "services/order-reference-v2.js",
         "services/order-delivery-wave-service.js",
         "services/order-status-machine.js",
         "services/order-mutation-service.js",
@@ -30344,6 +30459,12 @@
         "pickup_print_tokens"
       ],
       "dbWriteVia": [
+        {
+          "via": "order-reference-v2",
+          "tables": [
+            "pickup_client_session_items"
+          ]
+        },
         {
           "via": "order-status-machine",
           "tables": [
@@ -33741,6 +33862,7 @@
         "body} }"
       ],
       "depends": [
+        "services/order-reference-v2.js",
         "db.js (via client fourni par l'appelant)",
         "services/order-status-machine.js",
         "services/scan-write-service.js",
@@ -33752,6 +33874,8 @@
         "routes/orders/qr.js"
       ],
       "dbRead": [
+        "order_reference_unit_receipts",
+        "order_reference_unit_labels",
         "orders",
         "recipients",
         "relais",
@@ -33760,6 +33884,7 @@
         "hub_scan_labels",
         "parcel_items",
         "parcels",
+        "parcel_events",
         "pickup_client_sessions",
         "pickup_client_session_items",
         "order_items",
@@ -34812,12 +34937,14 @@
       ],
       "depends": [
         "db",
-        "services/incident-write-service.js"
+        "services/incident-write-service.js",
+        "services/order-reference-v2.js"
       ],
       "usedBy": [
         "routes/admin-operations-workspace.js"
       ],
       "dbRead": [
+        "order_reference_unit_labels",
         "international_shipments",
         "international_shipment_hub_units",
         "international_shipment_relay_receipts",
@@ -34841,7 +34968,14 @@
         "international_shipment_events",
         "incidents"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "order-reference-v2",
+          "tables": [
+            "order_reference_unit_receipts"
+          ]
+        }
+      ],
       "dbTxn": [
         "withTransaction"
       ],
@@ -35067,7 +35201,8 @@
         "services/order-service.js",
         "services/order-status-machine.js",
         "services/order-checkout-persistence.js",
-        "services/purchasing-trigger-service.js"
+        "services/purchasing-trigger-service.js",
+        "services/order-reference-v2.js"
       ],
       "usedBy": [
         "services/relay-return-compensation-service.js"
@@ -35943,6 +36078,7 @@
         "services/action-center-workspace.js"
       ],
       "dbRead": [
+        "disputes",
         "markets",
         "cash_collections",
         "cash_deposits",
@@ -36008,7 +36144,8 @@
       ],
       "dbRead": [
         "orders",
-        "parcels"
+        "parcels",
+        "disputes"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -36731,7 +36868,8 @@
       "depends": [
         "db.js",
         "services/sourcing-catalog-product-linkage.js",
-        "services/sourcing-canonical-unit-projection.js"
+        "services/sourcing-canonical-unit-projection.js",
+        "services/suppliers/supplier-order-identity.js"
       ],
       "usedBy": [
         "services/suppliers/canonical-unit-purchasing-gate.js"
@@ -36740,7 +36878,11 @@
         "product_skus",
         "sourcing_canonical_entities",
         "sourcing_canonical_entity_refs",
-        "sourcing_sources"
+        "sourcing_sources",
+        "sourcing_resolution_bindings",
+        "sourcing_observations",
+        "sourcing_captures",
+        "supplier_catalog_imports"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -37144,6 +37286,97 @@
         "supplier-integration"
       ],
       "version": "2026-09"
+    },
+    {
+      "id": "services/sourcing-human-supplier-qualification.js",
+      "file": "services/sourcing-human-supplier-qualification.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "sourcing-human-supplier-qualification",
+      "domain": "sourcing",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "supplier_id",
+        "product_ref",
+        "sku",
+        "supplier_price",
+        "currency",
+        "stock_available",
+        "proof_file",
+        "note",
+        "actor"
+      ],
+      "outputs": [
+        "qualified_human_supplier_unit (capture",
+        "observation unit",
+        "supplier_order_identity",
+        "liaison active)"
+      ],
+      "depends": [
+        "db.js",
+        "services/suppliers/catalog-import-orchestrator.js",
+        "services/suppliers/supplier-order-identity.js",
+        "services/suppliers/normalized-product.js",
+        "services/supplier-source-resolution.js",
+        "services/sourcing-canonical-unit-product-sku-resolution.js",
+        "services/sourcing-qualified-continuity-write.js",
+        "services/sourcing-candidate-actions.js",
+        "services/catalog-promotion.js",
+        "services/product-media-storage.js"
+      ],
+      "usedBy": [
+        "routes/admin-sourcing-workspace.js"
+      ],
+      "dbRead": [
+        "suppliers",
+        "products",
+        "product_skus",
+        "sourcing_candidates",
+        "sourcing_candidate_events"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [
+        {
+          "via": "catalog-import-orchestrator",
+          "tables": [
+            "supplier_catalog_imports",
+            "sourcing_candidates",
+            "sourcing_sources",
+            "sourcing_captures",
+            "sourcing_observations",
+            "sourcing_canonical_entities",
+            "sourcing_resolution_bindings"
+          ]
+        },
+        {
+          "via": "sourcing-candidate-actions",
+          "tables": [
+            "sourcing_candidates",
+            "sourcing_candidate_events"
+          ]
+        },
+        {
+          "via": "catalog-promotion",
+          "tables": [
+            "product_skus"
+          ]
+        }
+      ],
+      "dbTxn": [
+        "liaison_sku_candidat_relecture_in_one_transaction"
+      ],
+      "doctrine": [
+        "docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md"
+      ],
+      "impactAreas": [
+        "sourcing",
+        "purchasing",
+        "catalog"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "services/sourcing-import-dispatch.js",
@@ -43505,6 +43738,11 @@
       "table": "hub_scan_labels"
     },
     {
+      "id": "db:order_reference_units",
+      "type": "db-table",
+      "table": "order_reference_units"
+    },
+    {
       "id": "db:pricing_components",
       "type": "db-table",
       "table": "pricing_components"
@@ -44335,6 +44573,11 @@
       "table": "hub_scan_label_box_scans"
     },
     {
+      "id": "db:order_reference_unit_labels",
+      "type": "db-table",
+      "table": "order_reference_unit_labels"
+    },
+    {
       "id": "db:outbox_events",
       "type": "db-table",
       "table": "outbox_events"
@@ -44385,6 +44628,11 @@
       "table": "inventory_items"
     },
     {
+      "id": "db:order_reference_unit_receipts",
+      "type": "db-table",
+      "table": "order_reference_unit_receipts"
+    },
+    {
       "id": "db:product_market_price_draft_events",
       "type": "db-table",
       "table": "product_market_price_draft_events"
@@ -44408,6 +44656,11 @@
       "id": "db:market_central_collection_modes",
       "type": "db-table",
       "table": "market_central_collection_modes"
+    },
+    {
+      "id": "db:order_reference_v2_cursors",
+      "type": "db-table",
+      "table": "order_reference_v2_cursors"
     },
     {
       "id": "db:physical_outcome_receipts",
@@ -60710,6 +60963,12 @@
       "label": "services/golden-upstream-evidence"
     },
     {
+      "from": "routes/admin-order-360.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
+    },
+    {
       "from": "bootstrap/api-routes.js",
       "to": "routes/admin-order-360.js",
       "type": "uses",
@@ -60720,6 +60979,12 @@
       "to": "db:orders",
       "type": "db-read",
       "label": "orders"
+    },
+    {
+      "from": "routes/admin-order-360.js",
+      "to": "db:order_reference_units",
+      "type": "db-read",
+      "label": "order_reference_units"
     },
     {
       "from": "routes/admin-order-360.js",
@@ -61676,6 +61941,12 @@
       "to": "impact:market-authorization",
       "type": "impact",
       "label": "market-authorization"
+    },
+    {
+      "from": "routes/admin-sourcing-workspace.js",
+      "to": "services/sourcing-human-supplier-qualification.js",
+      "type": "depends",
+      "label": "services/sourcing-human-supplier-qualification.js"
     },
     {
       "from": "routes/admin-sourcing-workspace.js",
@@ -67449,6 +67720,12 @@
     },
     {
       "from": "routes/orders/create.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
+    },
+    {
+      "from": "routes/orders/create.js",
       "to": "services/order-checkout-service.js",
       "type": "depends",
       "label": "services/order-checkout-service.js"
@@ -67584,6 +67861,12 @@
       "to": "routes/orders/detail.js",
       "type": "uses",
       "label": "bootstrap/api-routes.js"
+    },
+    {
+      "from": "routes/orders/detail.js",
+      "to": "db:order_reference_units",
+      "type": "db-read",
+      "label": "order_reference_units"
     },
     {
       "from": "routes/orders/detail.js",
@@ -71175,6 +71458,12 @@
     },
     {
       "from": "services/action-center-workspace.js",
+      "to": "db:disputes",
+      "type": "db-read",
+      "label": "disputes"
+    },
+    {
+      "from": "services/action-center-workspace.js",
       "to": "doctrine:action_center_manages_derived_signals_only",
       "type": "doctrine",
       "label": "action_center_manages_derived_signals_only"
@@ -73755,6 +74044,12 @@
       "to": "catalog",
       "type": "owned-by",
       "label": "catalog"
+    },
+    {
+      "from": "services/catalog-media-visual-fr-proof.js",
+      "to": "db:sourcing_candidates",
+      "type": "db-read",
+      "label": "sourcing_candidates"
     },
     {
       "from": "services/catalog-media-visual-fr-proof.js",
@@ -80693,9 +80988,15 @@
     },
     {
       "from": "services/dispute-mutation-service.js",
-      "to": "none (executor fourni par l'appelant)",
+      "to": "services/order-reference-v2.js",
       "type": "depends",
-      "label": "none (executor fourni par l'appelant)"
+      "label": "services/order-reference-v2.js"
+    },
+    {
+      "from": "services/dispute-mutation-service.js",
+      "to": "services/signal-service.js (executor fourni par l'appelant)",
+      "type": "depends",
+      "label": "services/signal-service.js (executor fourni par l'appelant)"
     },
     {
       "from": "services/market-delegation-client-case-service.js",
@@ -80723,9 +81024,22 @@
     },
     {
       "from": "services/dispute-mutation-service.js",
+      "to": "db:order_reference_units",
+      "type": "db-read",
+      "label": "order_reference_units"
+    },
+    {
+      "from": "services/dispute-mutation-service.js",
       "to": "db:disputes",
       "type": "db-write",
       "label": "disputes"
+    },
+    {
+      "from": "services/dispute-mutation-service.js",
+      "to": "db:signals",
+      "type": "db-write-via",
+      "label": "signals",
+      "via": "signal-service"
     },
     {
       "from": "services/dispute-mutation-service.js",
@@ -86119,6 +86433,12 @@
       "label": "db"
     },
     {
+      "from": "services/hub-opaque-labels.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
+    },
+    {
       "from": "routes/admin-operations-workspace.js",
       "to": "services/hub-opaque-labels.js",
       "type": "uses",
@@ -86183,6 +86503,13 @@
       "to": "db:hub_scan_labels",
       "type": "db-write",
       "label": "hub_scan_labels"
+    },
+    {
+      "from": "services/hub-opaque-labels.js",
+      "to": "db:order_reference_unit_labels",
+      "type": "db-write-via",
+      "label": "order_reference_unit_labels",
+      "via": "order-reference-v2"
     },
     {
       "from": "services/hub-opaque-labels.js",
@@ -86647,6 +86974,12 @@
       "to": "db",
       "type": "depends",
       "label": "db"
+    },
+    {
+      "from": "services/hub-procurement-dossier.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
     },
     {
       "from": "services/hub-procurement-dossier.js",
@@ -89147,6 +89480,12 @@
     },
     {
       "from": "services/local-relay-receipt-service.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
+    },
+    {
+      "from": "services/local-relay-receipt-service.js",
       "to": "utils/reference.js",
       "type": "depends",
       "label": "utils/reference.js"
@@ -89192,6 +89531,12 @@
       "to": "db:local_stock_allocations",
       "type": "db-read",
       "label": "local_stock_allocations"
+    },
+    {
+      "from": "services/local-relay-receipt-service.js",
+      "to": "db:order_reference_units",
+      "type": "db-read",
+      "label": "order_reference_units"
     },
     {
       "from": "services/local-relay-receipt-service.js",
@@ -89258,6 +89603,13 @@
       "type": "db-write-via",
       "label": "order_items",
       "via": "order-item-availability-service"
+    },
+    {
+      "from": "services/local-relay-receipt-service.js",
+      "to": "db:order_reference_unit_receipts",
+      "type": "db-write-via",
+      "label": "order_reference_unit_receipts",
+      "via": "order-reference-v2"
     },
     {
       "from": "services/local-relay-receipt-service.js",
@@ -95299,10 +95651,22 @@
       "label": "relay-collect-amount"
     },
     {
+      "from": "services/order-360.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "order-reference-v2"
+    },
+    {
       "from": "routes/admin-order-360.js",
       "to": "services/order-360.js",
       "type": "uses",
       "label": "routes/admin-order-360.js"
+    },
+    {
+      "from": "services/order-360.js",
+      "to": "db:order_reference_units",
+      "type": "db-read",
+      "label": "order_reference_units"
     },
     {
       "from": "services/order-360.js",
@@ -95690,6 +96054,13 @@
     },
     {
       "from": "services/order-checkout-persistence.js",
+      "to": "db:order_reference_units",
+      "type": "db-write-via",
+      "label": "order_reference_units",
+      "via": "order-reference-v2"
+    },
+    {
+      "from": "services/order-checkout-persistence.js",
       "to": "doctrine:docs/doctrine/DOCTRINE_FULFILLMENT_MIXTE.md",
       "type": "doctrine",
       "label": "docs/doctrine/DOCTRINE_FULFILLMENT_MIXTE.md"
@@ -95717,6 +96088,12 @@
       "to": "impact:local-stock",
       "type": "impact",
       "label": "local-stock"
+    },
+    {
+      "from": "services/order-checkout-service.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
     },
     {
       "from": "services/order-checkout-service.js",
@@ -95978,6 +96355,12 @@
     },
     {
       "from": "services/order-delivery-wave-service.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
+    },
+    {
+      "from": "services/order-delivery-wave-service.js",
       "to": "crypto",
       "type": "depends",
       "label": "crypto"
@@ -96017,6 +96400,12 @@
       "to": "db:recipients",
       "type": "db-read",
       "label": "recipients"
+    },
+    {
+      "from": "services/order-delivery-wave-service.js",
+      "to": "db:e2e_test_accounts",
+      "type": "db-read",
+      "label": "e2e_test_accounts"
     },
     {
       "from": "services/order-delivery-wave-service.js",
@@ -97006,6 +97395,168 @@
       "to": "impact:security",
       "type": "impact",
       "label": "security"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "crypto",
+      "type": "depends",
+      "label": "crypto"
+    },
+    {
+      "from": "services/order-delivery-wave-service.js",
+      "to": "services/order-reference-v2.js",
+      "type": "uses",
+      "label": "services/order-delivery-wave-service.js"
+    },
+    {
+      "from": "services/order-checkout-persistence.js",
+      "to": "services/order-reference-v2.js",
+      "type": "uses",
+      "label": "services/order-checkout-persistence.js"
+    },
+    {
+      "from": "services/hub-opaque-labels.js",
+      "to": "services/order-reference-v2.js",
+      "type": "uses",
+      "label": "services/hub-opaque-labels.js"
+    },
+    {
+      "from": "services/relay-shipment-receipt.js",
+      "to": "services/order-reference-v2.js",
+      "type": "uses",
+      "label": "services/relay-shipment-receipt.js"
+    },
+    {
+      "from": "services/local-relay-receipt-service.js",
+      "to": "services/order-reference-v2.js",
+      "type": "uses",
+      "label": "services/local-relay-receipt-service.js"
+    },
+    {
+      "from": "services/pickup-collection-recorder.js",
+      "to": "services/order-reference-v2.js",
+      "type": "uses",
+      "label": "services/pickup-collection-recorder.js"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:order_reference_v2_cursors",
+      "type": "db-read",
+      "label": "order_reference_v2_cursors"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:order_reference_units",
+      "type": "db-read",
+      "label": "order_reference_units"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:order_reference_unit_labels",
+      "type": "db-read",
+      "label": "order_reference_unit_labels"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:international_shipment_relay_receipts",
+      "type": "db-read",
+      "label": "international_shipment_relay_receipts"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:hub_scan_label_box_scans",
+      "type": "db-read",
+      "label": "hub_scan_label_box_scans"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:international_shipment_hub_units",
+      "type": "db-read",
+      "label": "international_shipment_hub_units"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:pickup_client_sessions",
+      "type": "db-read",
+      "label": "pickup_client_sessions"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:pickup_client_session_items",
+      "type": "db-read",
+      "label": "pickup_client_session_items"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:order_reference_v2_cursors",
+      "type": "db-write",
+      "label": "order_reference_v2_cursors"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:order_reference_units",
+      "type": "db-write",
+      "label": "order_reference_units"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:order_reference_unit_labels",
+      "type": "db-write",
+      "label": "order_reference_unit_labels"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:order_reference_unit_receipts",
+      "type": "db-write",
+      "label": "order_reference_unit_receipts"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "db:pickup_client_session_items",
+      "type": "db-write",
+      "label": "pickup_client_session_items"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "doctrine:docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md",
+      "type": "doctrine",
+      "label": "docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "impact:orders",
+      "type": "impact",
+      "label": "orders"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "impact:checkout",
+      "type": "impact",
+      "label": "checkout"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "impact:logistics",
+      "type": "impact",
+      "label": "logistics"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "impact:hub",
+      "type": "impact",
+      "label": "hub"
+    },
+    {
+      "from": "services/order-reference-v2.js",
+      "to": "impact:relay",
+      "type": "impact",
+      "label": "relay"
     },
     {
       "from": "services/order-service.js",
@@ -99319,6 +99870,12 @@
     },
     {
       "from": "services/pickup-collection-recorder.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
+    },
+    {
+      "from": "services/pickup-collection-recorder.js",
       "to": "services/order-delivery-wave-service.js",
       "type": "depends",
       "label": "services/order-delivery-wave-service.js"
@@ -99376,6 +99933,13 @@
       "to": "db:pickup_print_tokens",
       "type": "db-write",
       "label": "pickup_print_tokens"
+    },
+    {
+      "from": "services/pickup-collection-recorder.js",
+      "to": "db:pickup_client_session_items",
+      "type": "db-write-via",
+      "label": "pickup_client_session_items",
+      "via": "order-reference-v2"
     },
     {
       "from": "services/pickup-collection-recorder.js",
@@ -105046,6 +105610,12 @@
     },
     {
       "from": "services/qr-collection-core.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
+    },
+    {
+      "from": "services/qr-collection-core.js",
       "to": "db.js (via client fourni par l'appelant)",
       "type": "depends",
       "label": "db.js (via client fourni par l'appelant)"
@@ -105085,6 +105655,18 @@
       "to": "services/qr-collection-core.js",
       "type": "uses",
       "label": "routes/orders/qr.js"
+    },
+    {
+      "from": "services/qr-collection-core.js",
+      "to": "db:order_reference_unit_receipts",
+      "type": "db-read",
+      "label": "order_reference_unit_receipts"
+    },
+    {
+      "from": "services/qr-collection-core.js",
+      "to": "db:order_reference_unit_labels",
+      "type": "db-read",
+      "label": "order_reference_unit_labels"
     },
     {
       "from": "services/qr-collection-core.js",
@@ -105133,6 +105715,12 @@
       "to": "db:parcels",
       "type": "db-read",
       "label": "parcels"
+    },
+    {
+      "from": "services/qr-collection-core.js",
+      "to": "db:parcel_events",
+      "type": "db-read",
+      "label": "parcel_events"
     },
     {
       "from": "services/qr-collection-core.js",
@@ -106719,10 +107307,22 @@
       "label": "services/incident-write-service.js"
     },
     {
+      "from": "services/relay-shipment-receipt.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
+    },
+    {
       "from": "routes/admin-operations-workspace.js",
       "to": "services/relay-shipment-receipt.js",
       "type": "uses",
       "label": "routes/admin-operations-workspace.js"
+    },
+    {
+      "from": "services/relay-shipment-receipt.js",
+      "to": "db:order_reference_unit_labels",
+      "type": "db-read",
+      "label": "order_reference_unit_labels"
     },
     {
       "from": "services/relay-shipment-receipt.js",
@@ -106843,6 +107443,13 @@
       "to": "db:incidents",
       "type": "db-write",
       "label": "incidents"
+    },
+    {
+      "from": "services/relay-shipment-receipt.js",
+      "to": "db:order_reference_unit_receipts",
+      "type": "db-write-via",
+      "label": "order_reference_unit_receipts",
+      "via": "order-reference-v2"
     },
     {
       "from": "services/relay-shipment-receipt.js",
@@ -107143,6 +107750,12 @@
       "to": "services/purchasing-trigger-service.js",
       "type": "depends",
       "label": "services/purchasing-trigger-service.js"
+    },
+    {
+      "from": "services/sav-replacement-order.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
     },
     {
       "from": "services/relay-return-compensation-service.js",
@@ -108734,6 +109347,12 @@
     },
     {
       "from": "services/signal-service.js",
+      "to": "db:disputes",
+      "type": "db-read",
+      "label": "disputes"
+    },
+    {
+      "from": "services/signal-service.js",
       "to": "db:markets",
       "type": "db-read",
       "label": "markets"
@@ -108935,6 +109554,12 @@
       "to": "db:parcels",
       "type": "db-read",
       "label": "parcels"
+    },
+    {
+      "from": "services/signal-simulation-scope.js",
+      "to": "db:disputes",
+      "type": "db-read",
+      "label": "disputes"
     },
     {
       "from": "services/signal-simulation-scope.js",
@@ -109958,6 +110583,12 @@
       "label": "services/sourcing-canonical-unit-projection.js"
     },
     {
+      "from": "services/sourcing-canonical-unit-product-sku-resolution.js",
+      "to": "services/suppliers/supplier-order-identity.js",
+      "type": "depends",
+      "label": "services/suppliers/supplier-order-identity.js"
+    },
+    {
       "from": "services/suppliers/canonical-unit-purchasing-gate.js",
       "to": "services/sourcing-canonical-unit-product-sku-resolution.js",
       "type": "uses",
@@ -109986,6 +110617,30 @@
       "to": "db:sourcing_sources",
       "type": "db-read",
       "label": "sourcing_sources"
+    },
+    {
+      "from": "services/sourcing-canonical-unit-product-sku-resolution.js",
+      "to": "db:sourcing_resolution_bindings",
+      "type": "db-read",
+      "label": "sourcing_resolution_bindings"
+    },
+    {
+      "from": "services/sourcing-canonical-unit-product-sku-resolution.js",
+      "to": "db:sourcing_observations",
+      "type": "db-read",
+      "label": "sourcing_observations"
+    },
+    {
+      "from": "services/sourcing-canonical-unit-product-sku-resolution.js",
+      "to": "db:sourcing_captures",
+      "type": "db-read",
+      "label": "sourcing_captures"
+    },
+    {
+      "from": "services/sourcing-canonical-unit-product-sku-resolution.js",
+      "to": "db:supplier_catalog_imports",
+      "type": "db-read",
+      "label": "supplier_catalog_imports"
     },
     {
       "from": "services/sourcing-canonical-unit-product-sku-resolution.js",
@@ -110616,6 +111271,196 @@
       "to": "impact:supplier-integration",
       "type": "impact",
       "label": "supplier-integration"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "services/suppliers/catalog-import-orchestrator.js",
+      "type": "depends",
+      "label": "services/suppliers/catalog-import-orchestrator.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "services/suppliers/supplier-order-identity.js",
+      "type": "depends",
+      "label": "services/suppliers/supplier-order-identity.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "services/suppliers/normalized-product.js",
+      "type": "depends",
+      "label": "services/suppliers/normalized-product.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "services/supplier-source-resolution.js",
+      "type": "depends",
+      "label": "services/supplier-source-resolution.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "services/sourcing-canonical-unit-product-sku-resolution.js",
+      "type": "depends",
+      "label": "services/sourcing-canonical-unit-product-sku-resolution.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "services/sourcing-qualified-continuity-write.js",
+      "type": "depends",
+      "label": "services/sourcing-qualified-continuity-write.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "services/sourcing-candidate-actions.js",
+      "type": "depends",
+      "label": "services/sourcing-candidate-actions.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "services/catalog-promotion.js",
+      "type": "depends",
+      "label": "services/catalog-promotion.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "services/product-media-storage.js",
+      "type": "depends",
+      "label": "services/product-media-storage.js"
+    },
+    {
+      "from": "routes/admin-sourcing-workspace.js",
+      "to": "services/sourcing-human-supplier-qualification.js",
+      "type": "uses",
+      "label": "routes/admin-sourcing-workspace.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:sourcing_candidates",
+      "type": "db-read",
+      "label": "sourcing_candidates"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:sourcing_candidate_events",
+      "type": "db-read",
+      "label": "sourcing_candidate_events"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:supplier_catalog_imports",
+      "type": "db-write-via",
+      "label": "supplier_catalog_imports",
+      "via": "catalog-import-orchestrator"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:sourcing_candidates",
+      "type": "db-write-via",
+      "label": "sourcing_candidates",
+      "via": "catalog-import-orchestrator"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:sourcing_sources",
+      "type": "db-write-via",
+      "label": "sourcing_sources",
+      "via": "catalog-import-orchestrator"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:sourcing_captures",
+      "type": "db-write-via",
+      "label": "sourcing_captures",
+      "via": "catalog-import-orchestrator"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:sourcing_observations",
+      "type": "db-write-via",
+      "label": "sourcing_observations",
+      "via": "catalog-import-orchestrator"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:sourcing_canonical_entities",
+      "type": "db-write-via",
+      "label": "sourcing_canonical_entities",
+      "via": "catalog-import-orchestrator"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:sourcing_resolution_bindings",
+      "type": "db-write-via",
+      "label": "sourcing_resolution_bindings",
+      "via": "catalog-import-orchestrator"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:sourcing_candidates",
+      "type": "db-write-via",
+      "label": "sourcing_candidates",
+      "via": "sourcing-candidate-actions"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:sourcing_candidate_events",
+      "type": "db-write-via",
+      "label": "sourcing_candidate_events",
+      "via": "sourcing-candidate-actions"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db:product_skus",
+      "type": "db-write-via",
+      "label": "product_skus",
+      "via": "catalog-promotion"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md",
+      "type": "doctrine",
+      "label": "docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
     },
     {
       "from": "services/sourcing-import-dispatch.js",
@@ -126865,7 +127710,8 @@
         "middleware/require-dashboard-global-authority",
         "services/order-360",
         "services/checkout-observation-reader",
-        "services/golden-upstream-evidence"
+        "services/golden-upstream-evidence",
+        "services/order-reference-v2.js"
       ],
       "directUsedBy": [
         "bootstrap/api-routes.js"
@@ -126873,6 +127719,7 @@
       "ownedFiles": [],
       "dbRead": [
         "orders",
+        "order_reference_units",
         "market_operating_assignments",
         "assignment_memberships",
         "membership_capabilities",
@@ -126899,6 +127746,7 @@
         "db:dashboard_global_access_grants",
         "db:market_operating_assignments",
         "db:membership_capabilities",
+        "db:order_reference_units",
         "db:orders",
         "doctrine:capability_is_the_authority_not_role",
         "doctrine:entity_360_reunites_without_recomputing",
@@ -126908,7 +127756,8 @@
         "impact:orders",
         "impact:purchasing",
         "services/checkout-observation-reader.js",
-        "services/order-360.js"
+        "services/order-360.js",
+        "services/order-reference-v2.js"
       ]
     },
     "routes/admin-pricing-components.js": {
@@ -127438,6 +128287,7 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
+        "services/sourcing-human-supplier-qualification.js",
         "middleware/auth.js",
         "middleware/require-sourcing-global-authority.js",
         "services/import-runtime-runs.js",
@@ -127484,6 +128334,7 @@
         "services/import-runtime-runs.js",
         "services/provider-credential-service.js",
         "services/sourcing-catalog-change-observation.js",
+        "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-integrity-service.js",
         "services/sourcing-provider-control-policy.js",
         "services/sourcing-workspace.js"
@@ -131233,6 +132084,7 @@
       "purpose": null,
       "directDependsOn": [
         "middleware/auth.js",
+        "services/order-reference-v2.js",
         "services/order-checkout-service.js"
       ],
       "directUsedBy": [
@@ -131296,6 +132148,7 @@
         "services/loyalty-service.js",
         "services/order-checkout-service.js",
         "services/order-cost-snapshot.js",
+        "services/order-reference-v2.js",
         "services/routing.js",
         "services/transport-pricing.js",
         "utils/logger.js",
@@ -131321,6 +132174,7 @@
       ],
       "ownedFiles": [],
       "dbRead": [
+        "order_reference_units",
         "assignment_capability_ceiling",
         "assignment_memberships",
         "capability_registry",
@@ -131354,6 +132208,7 @@
         "db:markets",
         "db:membership_capabilities",
         "db:order_items",
+        "db:order_reference_units",
         "db:order_status_history",
         "db:orders",
         "db:parcel_items",
@@ -133526,7 +134381,8 @@
         "products",
         "parcels",
         "cash_collections",
-        "supplier_execution_payments"
+        "supplier_execution_payments",
+        "disputes"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -133546,6 +134402,7 @@
       ],
       "mustCheck": [
         "db:cash_collections",
+        "db:disputes",
         "db:orders",
         "db:parcels",
         "db:products",
@@ -135157,7 +136014,9 @@
       "directDependsOn": [],
       "directUsedBy": [],
       "ownedFiles": [],
-      "dbRead": [],
+      "dbRead": [
+        "sourcing_candidates"
+      ],
       "dbWrite": [],
       "dbWriteVia": [],
       "doctrines": [],
@@ -135167,6 +136026,7 @@
       ],
       "mustCheck": [
         "catalog",
+        "db:sourcing_candidates",
         "impact:catalog",
         "impact:sourcing"
       ]
@@ -135596,6 +136456,7 @@
         "services/catalog-promotion/sku-media.js",
         "services/catalog-promotion/sku.js",
         "services/sourcing-candidate-actions.js",
+        "services/sourcing-human-supplier-qualification.js",
         "services/suppliers/normalized-product.js"
       ]
     },
@@ -139361,7 +140222,8 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
-        "none (executor fourni par l'appelant)"
+        "services/order-reference-v2.js",
+        "services/signal-service.js (executor fourni par l'appelant)"
       ],
       "directUsedBy": [
         "services/market-delegation-client-case-service.js",
@@ -139370,12 +140232,20 @@
       "ownedFiles": [],
       "dbRead": [
         "disputes",
-        "orders"
+        "orders",
+        "order_reference_units"
       ],
       "dbWrite": [
         "disputes"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "signal-service",
+          "tables": [
+            "signals"
+          ]
+        }
+      ],
       "doctrines": [
         "lifecycle_owner_persistence_boundary",
         "refund_authority_never_delegated"
@@ -139386,12 +140256,15 @@
       ],
       "mustCheck": [
         "db:disputes",
+        "db:order_reference_units",
         "db:orders",
+        "db:signals",
         "doctrine:lifecycle_owner_persistence_boundary",
         "doctrine:refund_authority_never_delegated",
         "impact:market-delegation",
         "impact:orders",
         "services/market-delegation-client-case-service.js",
+        "services/order-reference-v2.js",
         "services/relay-return-request-service.js"
       ]
     },
@@ -142481,7 +143354,8 @@
       "directDependsOn": [
         "crypto",
         "qrcode",
-        "db"
+        "db",
+        "services/order-reference-v2.js"
       ],
       "directUsedBy": [
         "routes/admin-operations-workspace.js",
@@ -142501,7 +143375,14 @@
       "dbWrite": [
         "hub_scan_labels"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "order-reference-v2",
+          "tables": [
+            "order_reference_unit_labels"
+          ]
+        }
+      ],
       "doctrines": [
         "QR_is_identity_not_authorization; no_personal_data_or_commercial_reference_on_paper"
       ],
@@ -142519,6 +143400,7 @@
         "db:hub_scan_label_box_scans",
         "db:hub_scan_labels",
         "db:markets",
+        "db:order_reference_unit_labels",
         "db:orders",
         "db:relais",
         "doctrine:QR_is_identity_not_authorization; no_personal_data_or_commercial_reference_on_paper",
@@ -142529,7 +143411,8 @@
         "impact:scanning",
         "routes/admin-operations-workspace.js",
         "services/hub-box-article-removal.js",
-        "services/hub-physical-identity.js"
+        "services/hub-physical-identity.js",
+        "services/order-reference-v2.js"
       ]
     },
     "services/hub-operations.js": {
@@ -142786,6 +143669,7 @@
       "purpose": null,
       "directDependsOn": [
         "db",
+        "services/order-reference-v2.js",
         "services/supplier-source-resolution.js",
         "services/suppliers/provider-authority.js",
         "services/hub-combox-destination-guard.js"
@@ -142875,6 +143759,7 @@
         "services/hub-administration-board.js",
         "services/hub-combox-destination-guard.js",
         "services/hub-global-board.js",
+        "services/order-reference-v2.js",
         "services/supplier-source-resolution.js",
         "services/suppliers/provider-authority.js"
       ]
@@ -144173,6 +145058,7 @@
         "services/parcel-item-mutation-service.js",
         "services/parcel-operations.js",
         "services/order-item-availability-service.js",
+        "services/order-reference-v2.js",
         "utils/reference.js"
       ],
       "directUsedBy": [
@@ -144185,7 +145071,8 @@
         "relais",
         "parcels",
         "local_stock",
-        "local_stock_allocations"
+        "local_stock_allocations",
+        "order_reference_units"
       ],
       "dbWrite": [
         "parcels",
@@ -144219,6 +145106,12 @@
           "tables": [
             "order_items"
           ]
+        },
+        {
+          "via": "order-reference-v2",
+          "tables": [
+            "order_reference_unit_receipts"
+          ]
         }
       ],
       "doctrines": [],
@@ -144232,6 +145125,8 @@
         "db:local_stock",
         "db:local_stock_allocations",
         "db:order_items",
+        "db:order_reference_unit_receipts",
+        "db:order_reference_units",
         "db:order_status_history",
         "db:orders",
         "db:parcel_events",
@@ -144245,6 +145140,7 @@
         "impact:pickup",
         "routes/orders/status.js",
         "services/order-item-availability-service.js",
+        "services/order-reference-v2.js",
         "services/order-status-machine.js",
         "services/parcel-item-mutation-service.js",
         "services/parcel-operations.js",
@@ -147959,13 +148855,15 @@
         "db",
         "services/logistics-control-chain-projection.js",
         "dashboard-finance-canonical",
-        "relay-collect-amount"
+        "relay-collect-amount",
+        "services/order-reference-v2.js"
       ],
       "directUsedBy": [
         "routes/admin-order-360.js"
       ],
       "ownedFiles": [],
       "dbRead": [
+        "order_reference_units",
         "orders",
         "users",
         "relais",
@@ -148008,6 +148906,7 @@
         "db:order_comments",
         "db:order_incidents",
         "db:order_items",
+        "db:order_reference_units",
         "db:order_status_history",
         "db:orders",
         "db:parcel_items",
@@ -148031,7 +148930,8 @@
         "impact:orders",
         "impact:purchasing",
         "routes/admin-order-360.js",
-        "services/logistics-control-chain-projection.js"
+        "services/logistics-control-chain-projection.js",
+        "services/order-reference-v2.js"
       ]
     },
     "services/order-checkout-idempotency.js": {
@@ -148160,7 +149060,14 @@
         "order_status_history",
         "orders"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "order-reference-v2",
+          "tables": [
+            "order_reference_units"
+          ]
+        }
+      ],
       "doctrines": [
         "docs/doctrine/DOCTRINE_FULFILLMENT_MIXTE.md",
         "resolve_before_behavior_change"
@@ -148173,6 +149080,7 @@
       "mustCheck": [
         "db:order_item_cost_imputations",
         "db:order_items",
+        "db:order_reference_units",
         "db:order_status_history",
         "db:orders",
         "doctrine:docs/doctrine/DOCTRINE_FULFILLMENT_MIXTE.md",
@@ -148181,6 +149089,7 @@
         "impact:local-stock",
         "impact:orders",
         "services/order-checkout-service.js",
+        "services/order-reference-v2.js",
         "services/order-status-machine.js",
         "services/sav-replacement-order.js",
         "services/wallet-service.js"
@@ -148194,6 +149103,7 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
+        "services/order-reference-v2.js",
         "services/order-delivery-wave-service.js",
         "services/market-transport-sale-rates.js",
         "services/order-fx-snapshot.js",
@@ -148271,7 +149181,8 @@
         "services/order-checkout-persistence.js",
         "services/order-delivery-wave-service.js",
         "services/order-fx-snapshot.js",
-        "services/order-post-commit-hooks.js"
+        "services/order-post-commit-hooks.js",
+        "services/order-reference-v2.js"
       ]
     },
     "services/order-cost-snapshot.js": {
@@ -148331,6 +149242,7 @@
       "purpose": null,
       "directDependsOn": [
         "services/relais-mutation-service.js",
+        "services/order-reference-v2.js",
         "crypto"
       ],
       "directUsedBy": [
@@ -148342,7 +149254,8 @@
         "orders",
         "order_delivery_waves",
         "relais",
-        "recipients"
+        "recipients",
+        "e2e_test_accounts"
       ],
       "dbWrite": [
         "order_delivery_waves"
@@ -148370,6 +149283,7 @@
         "G6"
       ],
       "mustCheck": [
+        "db:e2e_test_accounts",
         "db:order_delivery_waves",
         "db:orders",
         "db:recipients",
@@ -148385,6 +149299,7 @@
         "impact:pickup",
         "impact:relay",
         "services/order-checkout-service.js",
+        "services/order-reference-v2.js",
         "services/pickup-collection-recorder.js",
         "services/relais-mutation-service.js"
       ]
@@ -148951,6 +149866,87 @@
         "impact:security",
         "routes/orders/detail.js",
         "routes/orders/parcels.js"
+      ]
+    },
+    "services/order-reference-v2.js": {
+      "role": "order-reference-v2",
+      "domain": "orders",
+      "criticality": "critical",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "crypto"
+      ],
+      "directUsedBy": [
+        "services/order-delivery-wave-service.js",
+        "services/order-checkout-persistence.js",
+        "services/hub-opaque-labels.js",
+        "services/relay-shipment-receipt.js",
+        "services/local-relay-receipt-service.js",
+        "services/pickup-collection-recorder.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "order_reference_v2_cursors",
+        "order_reference_units",
+        "order_reference_unit_labels",
+        "order_items",
+        "international_shipment_relay_receipts",
+        "hub_scan_label_box_scans",
+        "international_shipment_hub_units",
+        "pickup_client_sessions",
+        "pickup_client_session_items"
+      ],
+      "dbWrite": [
+        "order_reference_v2_cursors",
+        "order_reference_units",
+        "order_reference_unit_labels",
+        "order_reference_unit_receipts",
+        "pickup_client_session_items"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md"
+      ],
+      "impactAreas": [
+        "orders",
+        "checkout",
+        "logistics",
+        "hub",
+        "relay"
+      ],
+      "mustCheck": [
+        "db:hub_scan_label_box_scans",
+        "db:international_shipment_hub_units",
+        "db:international_shipment_relay_receipts",
+        "db:order_items",
+        "db:order_reference_unit_labels",
+        "db:order_reference_unit_receipts",
+        "db:order_reference_units",
+        "db:order_reference_v2_cursors",
+        "db:pickup_client_session_items",
+        "db:pickup_client_sessions",
+        "doctrine:docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md",
+        "impact:checkout",
+        "impact:hub",
+        "impact:logistics",
+        "impact:orders",
+        "impact:relay",
+        "routes/admin-order-360.js",
+        "routes/orders/create.js",
+        "services/dispute-mutation-service.js",
+        "services/hub-opaque-labels.js",
+        "services/hub-procurement-dossier.js",
+        "services/local-relay-receipt-service.js",
+        "services/order-360.js",
+        "services/order-checkout-persistence.js",
+        "services/order-checkout-service.js",
+        "services/order-delivery-wave-service.js",
+        "services/pickup-collection-recorder.js",
+        "services/qr-collection-core.js",
+        "services/relay-shipment-receipt.js",
+        "services/sav-replacement-order.js"
       ]
     },
     "services/order-service.js": {
@@ -150487,6 +151483,7 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
+        "services/order-reference-v2.js",
         "services/order-delivery-wave-service.js",
         "services/order-status-machine.js",
         "services/order-mutation-service.js",
@@ -150505,6 +151502,12 @@
         "pickup_print_tokens"
       ],
       "dbWriteVia": [
+        {
+          "via": "order-reference-v2",
+          "tables": [
+            "pickup_client_session_items"
+          ]
+        },
         {
           "via": "order-status-machine",
           "tables": [
@@ -150547,6 +151550,7 @@
         "db:orders",
         "db:parcel_items",
         "db:parcels",
+        "db:pickup_client_session_items",
         "db:pickup_print_tokens",
         "db:pickup_reveal_codes",
         "db:product_variants",
@@ -150557,6 +151561,7 @@
         "impact:pickup",
         "services/order-delivery-wave-service.js",
         "services/order-mutation-service.js",
+        "services/order-reference-v2.js",
         "services/order-status-machine.js",
         "services/pickup-collection-service.js",
         "services/pickup-exceptional-collection-service.js",
@@ -152394,7 +153399,8 @@
         "doctrine:produit_reference_stable",
         "doctrine:resolve_before_behavior_change",
         "routes/admin-catalog-workspace.js",
-        "routes/products.js"
+        "routes/products.js",
+        "services/sourcing-human-supplier-qualification.js"
       ]
     },
     "services/product-price-audit.js": {
@@ -153944,6 +154950,7 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
+        "services/order-reference-v2.js",
         "db.js (via client fourni par l'appelant)",
         "services/order-status-machine.js",
         "services/scan-write-service.js",
@@ -153956,6 +154963,8 @@
       ],
       "ownedFiles": [],
       "dbRead": [
+        "order_reference_unit_receipts",
+        "order_reference_unit_labels",
         "orders",
         "recipients",
         "relais",
@@ -153964,6 +154973,7 @@
         "hub_scan_labels",
         "parcel_items",
         "parcels",
+        "parcel_events",
         "pickup_client_sessions",
         "pickup_client_session_items",
         "order_items",
@@ -153992,7 +155002,10 @@
         "db:hub_purchase_allocations",
         "db:hub_scan_labels",
         "db:order_items",
+        "db:order_reference_unit_labels",
+        "db:order_reference_unit_receipts",
         "db:orders",
+        "db:parcel_events",
         "db:parcel_items",
         "db:parcels",
         "db:pickup_client_session_items",
@@ -154005,6 +155018,7 @@
         "doctrine:qr_pickup_single_validation (P5-L5)",
         "impact:orders",
         "routes/orders/qr.js",
+        "services/order-reference-v2.js",
         "services/order-status-machine.js",
         "services/scan-operations.js",
         "services/scan-write-service.js",
@@ -154994,13 +156008,15 @@
       "purpose": null,
       "directDependsOn": [
         "db",
-        "services/incident-write-service.js"
+        "services/incident-write-service.js",
+        "services/order-reference-v2.js"
       ],
       "directUsedBy": [
         "routes/admin-operations-workspace.js"
       ],
       "ownedFiles": [],
       "dbRead": [
+        "order_reference_unit_labels",
         "international_shipments",
         "international_shipment_hub_units",
         "international_shipment_relay_receipts",
@@ -155024,7 +156040,14 @@
         "international_shipment_events",
         "incidents"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "order-reference-v2",
+          "tables": [
+            "order_reference_unit_receipts"
+          ]
+        }
+      ],
       "doctrines": [
         "relay_reception_attested_by_relay",
         "no_status_deduced_from_hub_or_admin",
@@ -155048,6 +156071,8 @@
         "db:international_shipments",
         "db:order_delivery_waves",
         "db:order_items",
+        "db:order_reference_unit_labels",
+        "db:order_reference_unit_receipts",
         "db:orders",
         "db:parcel_items",
         "db:parcels",
@@ -155060,6 +156085,7 @@
         "impact:relay",
         "routes/admin-operations-workspace.js",
         "services/incident-write-service.js",
+        "services/order-reference-v2.js",
         "services/relay-parcel-item-reconciliation.js"
       ]
     },
@@ -155247,7 +156273,8 @@
         "services/order-service.js",
         "services/order-status-machine.js",
         "services/order-checkout-persistence.js",
-        "services/purchasing-trigger-service.js"
+        "services/purchasing-trigger-service.js",
+        "services/order-reference-v2.js"
       ],
       "directUsedBy": [
         "services/relay-return-compensation-service.js"
@@ -155286,6 +156313,7 @@
         "impact:orders",
         "impact:purchasing",
         "services/order-checkout-persistence.js",
+        "services/order-reference-v2.js",
         "services/order-service.js",
         "services/order-status-machine.js",
         "services/purchasing-trigger-service.js",
@@ -156149,6 +157177,7 @@
       ],
       "ownedFiles": [],
       "dbRead": [
+        "disputes",
         "markets",
         "cash_collections",
         "cash_deposits",
@@ -156188,6 +157217,7 @@
         "db:cash_deposits",
         "db:customs_shipment_parcels",
         "db:customs_shipments",
+        "db:disputes",
         "db:hub_physical_unit_placements",
         "db:hub_purchase_allocations",
         "db:markets",
@@ -156242,7 +157272,8 @@
       "ownedFiles": [],
       "dbRead": [
         "orders",
-        "parcels"
+        "parcels",
+        "disputes"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -156257,6 +157288,7 @@
         "rct1"
       ],
       "mustCheck": [
+        "db:disputes",
         "db:orders",
         "db:parcels",
         "doctrine:fail_safe_filter",
@@ -156723,6 +157755,7 @@
         "services/import-runtime-runs.js",
         "services/pricing-engine.js",
         "services/sourcing-certification.js",
+        "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-source-autopilot.js",
         "services/sourcing-workspace.js",
         "services/supplier-catalog-scanner.js",
@@ -156941,7 +157974,8 @@
       "directDependsOn": [
         "db.js",
         "services/sourcing-catalog-product-linkage.js",
-        "services/sourcing-canonical-unit-projection.js"
+        "services/sourcing-canonical-unit-projection.js",
+        "services/suppliers/supplier-order-identity.js"
       ],
       "directUsedBy": [
         "services/suppliers/canonical-unit-purchasing-gate.js"
@@ -156951,7 +157985,11 @@
         "product_skus",
         "sourcing_canonical_entities",
         "sourcing_canonical_entity_refs",
-        "sourcing_sources"
+        "sourcing_sources",
+        "sourcing_resolution_bindings",
+        "sourcing_observations",
+        "sourcing_captures",
+        "supplier_catalog_imports"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -156966,7 +158004,11 @@
         "db:product_skus",
         "db:sourcing_canonical_entities",
         "db:sourcing_canonical_entity_refs",
+        "db:sourcing_captures",
+        "db:sourcing_observations",
+        "db:sourcing_resolution_bindings",
         "db:sourcing_sources",
+        "db:supplier_catalog_imports",
         "doctrine:docs/doctrine/DOCTRINE_CANONICAL_UNIT_PURCHASING.md",
         "impact:purchasing",
         "impact:sourcing",
@@ -156974,8 +158016,10 @@
         "services/sourcing-canonical-unit-projection.js",
         "services/sourcing-catalog-product-linkage.js",
         "services/sourcing-golden-e2e-service.js",
+        "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-integrity-service.js",
-        "services/suppliers/canonical-unit-purchasing-gate.js"
+        "services/suppliers/canonical-unit-purchasing-gate.js",
+        "services/suppliers/supplier-order-identity.js"
       ]
     },
     "services/sourcing-canonical-unit-projection.js": {
@@ -157375,6 +158419,100 @@
         "services/sourcing-canonical-product-projection.js",
         "services/sourcing-canonical-unit-product-sku-resolution.js",
         "services/sourcing-integrity-service.js"
+      ]
+    },
+    "services/sourcing-human-supplier-qualification.js": {
+      "role": "sourcing-human-supplier-qualification",
+      "domain": "sourcing",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/suppliers/catalog-import-orchestrator.js",
+        "services/suppliers/supplier-order-identity.js",
+        "services/suppliers/normalized-product.js",
+        "services/supplier-source-resolution.js",
+        "services/sourcing-canonical-unit-product-sku-resolution.js",
+        "services/sourcing-qualified-continuity-write.js",
+        "services/sourcing-candidate-actions.js",
+        "services/catalog-promotion.js",
+        "services/product-media-storage.js"
+      ],
+      "directUsedBy": [
+        "routes/admin-sourcing-workspace.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "suppliers",
+        "products",
+        "product_skus",
+        "sourcing_candidates",
+        "sourcing_candidate_events"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [
+        {
+          "via": "catalog-import-orchestrator",
+          "tables": [
+            "supplier_catalog_imports",
+            "sourcing_candidates",
+            "sourcing_sources",
+            "sourcing_captures",
+            "sourcing_observations",
+            "sourcing_canonical_entities",
+            "sourcing_resolution_bindings"
+          ]
+        },
+        {
+          "via": "sourcing-candidate-actions",
+          "tables": [
+            "sourcing_candidates",
+            "sourcing_candidate_events"
+          ]
+        },
+        {
+          "via": "catalog-promotion",
+          "tables": [
+            "product_skus"
+          ]
+        }
+      ],
+      "doctrines": [
+        "docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md"
+      ],
+      "impactAreas": [
+        "sourcing",
+        "purchasing",
+        "catalog"
+      ],
+      "mustCheck": [
+        "db:product_skus",
+        "db:products",
+        "db:sourcing_candidate_events",
+        "db:sourcing_candidates",
+        "db:sourcing_canonical_entities",
+        "db:sourcing_captures",
+        "db:sourcing_observations",
+        "db:sourcing_resolution_bindings",
+        "db:sourcing_sources",
+        "db:supplier_catalog_imports",
+        "db:suppliers",
+        "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md",
+        "impact:catalog",
+        "impact:purchasing",
+        "impact:sourcing",
+        "routes/admin-sourcing-workspace.js",
+        "services/catalog-promotion.js",
+        "services/product-media-storage.js",
+        "services/sourcing-candidate-actions.js",
+        "services/sourcing-canonical-unit-product-sku-resolution.js",
+        "services/sourcing-qualified-continuity-write.js",
+        "services/supplier-source-resolution.js",
+        "services/suppliers/catalog-import-orchestrator.js",
+        "services/suppliers/normalized-product.js",
+        "services/suppliers/supplier-order-identity.js"
       ]
     },
     "services/sourcing-import-dispatch.js": {
@@ -157880,7 +159018,8 @@
         "db:supplier_offer_continuity_policies",
         "db:suppliers",
         "impact:purchasing",
-        "impact:sourcing"
+        "impact:sourcing",
+        "services/sourcing-human-supplier-qualification.js"
       ]
     },
     "services/sourcing-resolution-evidence.js": {
@@ -158965,7 +160104,8 @@
         "services/catalog-public-view.js",
         "services/hub-procurement-dossier.js",
         "services/purchasing-admin-service.js",
-        "services/purchasing-trigger-service.js"
+        "services/purchasing-trigger-service.js",
+        "services/sourcing-human-supplier-qualification.js"
       ]
     },
     "services/suppliers/aliexpress-discovery.js": {
@@ -159540,6 +160680,7 @@
         "services/pricing-engine.js",
         "services/sourcing-candidate-import-service.js",
         "services/sourcing-certification.js",
+        "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-observation-shadow-service.js",
         "services/sourcing-provider-control-policy.js",
         "services/sourcing-source-autopilot.js",
@@ -160695,6 +161836,7 @@
         "impact:product-detail",
         "impact:product-discovery",
         "services/catalog-promotion.js",
+        "services/sourcing-human-supplier-qualification.js",
         "services/suppliers/catalog-import-orchestrator.js",
         "services/suppliers/connectors/aliexpress-connector.js",
         "services/suppliers/connectors/allegro-connector.js",
@@ -161320,6 +162462,8 @@
         "services/purchase-line-snapshot.js",
         "services/purchasing-canonical-money.js",
         "services/purchasing-trigger-service.js",
+        "services/sourcing-canonical-unit-product-sku-resolution.js",
+        "services/sourcing-human-supplier-qualification.js",
         "services/suppliers/aliexpress-purchase-preflight.js",
         "services/suppliers/canonical-unit-purchasing-gate.js",
         "services/suppliers/supplier-fulfillment-readiness.js"
@@ -164289,6 +165433,14 @@
       "writers": [
         "services/payment-paypal-events.js",
         "services/payment-paypal.js"
+      ]
+    },
+    {
+      "table": "pickup_client_session_items",
+      "writerCount": 2,
+      "writers": [
+        "services/order-reference-v2.js",
+        "services/qr-collection-core.js"
       ]
     },
     {
@@ -167615,9 +168767,9 @@
     },
     {
       "from": "services/dispute-mutation-service.js",
-      "to": "none (executor fourni par l'appelant)",
+      "to": "services/signal-service.js (executor fourni par l'appelant)",
       "type": "depends",
-      "label": "none (executor fourni par l'appelant)"
+      "label": "services/signal-service.js (executor fourni par l'appelant)"
     },
     {
       "from": "services/documents/cart-quote-pdf.js",
@@ -168748,6 +169900,12 @@
       "label": "backend-core"
     },
     {
+      "from": "services/order-reference-v2.js",
+      "to": "crypto",
+      "type": "depends",
+      "label": "crypto"
+    },
+    {
       "from": "services/order-service.js",
       "to": "db.js",
       "type": "depends",
@@ -169784,6 +170942,12 @@
       "to": "services/sourcing-golden-e2e-service.js",
       "type": "uses",
       "label": "tests/unit/sourcing-golden-e2e-service.test.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
     },
     {
       "from": "services/sourcing-integrity-service.js",

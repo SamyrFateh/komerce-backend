@@ -6,20 +6,20 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 884
-- Files with full headers: 808
+- Scanned code files: 886
+- Files with full headers: 810
 - Files with lite headers: 76
-- Files with any headers: 884
+- Files with any headers: 886
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2293
-- Edges: 11470
-- DB tables: 277
+- Graph nodes: 2299
+- Edges: 11566
+- DB tables: 281
 - Doctrines: 917
 - Impact areas: 215
-- Unresolved code edges: 1065
-- Tables multi-écrivains directs (>=2): 105
+- Unresolved code edges: 1067
+- Tables multi-écrivains directs (>=2): 106
 - Avertissements db-write / db-write-via en chevauchement: 13
 
 ## Domains
@@ -56,7 +56,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - notification: 22
 - notifications: 2
 - operations: 11
-- orders: 46
+- orders: 47
 - payment: 32
 - payments: 1
 - platform-ops: 2
@@ -68,7 +68,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - shared: 1
 - shared-cart: 25
 - shared-cart-modal: 7
-- sourcing: 42
+- sourcing: 43
 - supplier-connectivity: 4
 - tracking: 1
 - unsold-resolution: 1
@@ -96,7 +96,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 144
 - route-manifest: 1
 - schema: 1
-- service: 550
+- service: 552
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -214,6 +214,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/order-mutation-service.js — orders-cross-feature-mutation-boundary (orders, critical, full)
 - services/order-payment-confirmation.js — payment-to-stock-single-entry (orders, critical, full)
 - services/order-physical-coverage-service.js — order-physical-coverage-service (logistics, critical, full)
+- services/order-reference-v2.js — order-reference-v2 (orders, critical, full)
 - services/order-status-machine.js — order-status-state-machine (orders, critical, full)
 - services/outbox-producer.js — outbox-producer (infrastructure, critical, full)
 - services/outbox-worker.js — outbox-worker (infrastructure, critical, full)
@@ -671,6 +672,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/sourcing-certification-gate-a.js — sourcing-certification-gate-a (sourcing, high, full)
 - services/sourcing-certification.js — sourcing-certification (sourcing, high, full)
 - services/sourcing-golden-e2e-service.js — sourcing-golden-e2e-read-model (sourcing, high, full)
+- services/sourcing-human-supplier-qualification.js — sourcing-human-supplier-qualification (sourcing, high, full)
 - services/sourcing-integrity-service.js — sourcing-integrity-health-service (sourcing, high, full)
 - services/sourcing-observation-shadow-service.js — sourcing-observation-shadow-owner (sourcing, high, full)
 - services/sourcing-product-read-comparison.js — sourcing-product-read-comparison (sourcing, high, full)

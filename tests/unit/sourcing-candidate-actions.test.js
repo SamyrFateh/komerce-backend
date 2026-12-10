@@ -332,3 +332,19 @@ describe('G13 existing draft native CJ source SKU recovery',()=>{
     expect(client.query.mock.calls.at(-1)[0]).toBe('ROLLBACK');
   });
 });
+
+describe('linkCandidateToExistingProduct (qualification fournisseur humain)', () => {
+  const { linkCandidateToExistingProduct } = require('../../services/sourcing-candidate-actions');
+  const args = { importId: 'i1', supplierName: 'F', supplierProductId: 'human:P', productId: 'p1', actorId: 'a1', audit: { proof_sha256: 'h' } };
+  const clientWith = (row) => ({ query: jest.fn(async (sql) => (sql.includes('SELECT id, state') ? { rows: row ? [row] : [] } : { rows: [] })) });
+  it('lie au produit existant et journalise acteur/preuve', async () => {
+    const c = clientWith({ id: 'c1', state: 'scanned', product_id: null });
+    await expect(linkCandidateToExistingProduct(c, args)).resolves.toEqual({ candidate_id: 'c1' });
+    const ev = c.query.mock.calls.find(([s]) => s.includes('INSERT INTO sourcing_candidate_events'));
+    expect(JSON.parse(ev[1][2])).toMatchObject({ action: 'HUMAN_SUPPLIER_QUALIFIED', proof_sha256: 'h' });
+    expect(ev[1][3]).toBe('a1');
+  });
+  it.each([[{ id: 'c1', state: 'rejected', product_id: null }, 'candidate_not_linkable'], [{ id: 'c1', state: 'scanned', product_id: 'other' }, 'candidate_linked_elsewhere'], [null, 'candidate_not_found']])('refuse %j', async (row, code) => {
+    await expect(linkCandidateToExistingProduct(clientWith(row), args)).rejects.toMatchObject({ code });
+  });
+});

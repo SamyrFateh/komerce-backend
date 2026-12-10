@@ -61,13 +61,13 @@ function buildSourceDescriptor({ sourceType, supplierName, supplierId, sourceIns
   };
 }
 
-async function insertRows(client, rows) {
+async function insertRows(client, rows, principalRef = null) {
   for (let offset = 0; offset < rows.length; offset += CHUNK) {
     const chunk = rows.slice(offset, offset + CHUNK);
     const params = [];
     const tuples = chunk.map((r, i) => {
       const b = i * 10;
-      params.push(r.id, r.captureId, r.grain, r.sourceRef, null, r.parentId, r.observedAt,
+      params.push(r.id, r.captureId, r.grain, r.sourceRef, principalRef, r.parentId, r.observedAt,
         JSON.stringify(r.normalized), '{}', JSON.stringify(r.raw));
       const p = (n) => '$' + (b + n);
       return `(${p(1)},${p(2)},${p(3)},${p(4)},${p(5)},${p(6)},${p(7)},${p(8)}::jsonb,${p(9)}::jsonb,${p(10)}::jsonb)`;
@@ -120,7 +120,7 @@ async function persistShadow(client, context) {
      VALUES ($1,$2,'complete',$3,$3,$4::jsonb)`,
     [captureId, descriptor.sourceId, observedAt, JSON.stringify(stats)]
   );
-  await insertRows(client, plan.rows);
+  await insertRows(client, plan.rows, context.principalRef || null);
 
   return {
     status: 'recorded', source_id: descriptor.sourceId, capture_id: captureId,

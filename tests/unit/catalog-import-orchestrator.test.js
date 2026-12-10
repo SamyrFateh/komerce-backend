@@ -202,6 +202,21 @@ describe('importCatalog', () => {
     );
   });
 
+  test('principal_ref fourni par le dispatcher serveur est transmis au shadow, jamais celui du corps HTTP', async () => {
+    jest.clearAllMocks();
+    const dispatch = jest.fn().mockResolvedValue({ products: [makeV2Product({ supplier_name: 'AliExpress', supplier_product_id: 'P1', product_name: 'Produit test' })], invalid: [], principal_ref: 'human-supplier:s1' });
+    db.query.mockImplementation((sql) => {
+      if (sql.includes('INSERT INTO supplier_catalog_imports')) return Promise.resolve({ rows: [{ id: 'imp-1' }] });
+      if (sql.includes('INSERT INTO sourcing_candidates')) return Promise.resolve({ rows: [{ id: 'c1', data_sources: {}, was_updated: false }] });
+      return Promise.resolve({ rows: [] });
+    });
+    scanner.normalizeCandidate.mockResolvedValue(makeNormalized());
+    scanner.scanCandidate.mockResolvedValue(makeScan());
+    shadow.recordCatalogImportObservationsShadow.mockResolvedValue({ status: 'recorded', capture_id: 'cap' });
+    await importCatalog({ supplier_name: 'AliExpress', source_type: 'api', supplier_id: 'aliexpress', principal_ref: 'spoof' }, 1, dispatch);
+    expect(shadow.recordCatalogImportObservationsShadow).toHaveBeenCalledWith(expect.objectContaining({ principalRef: 'human-supplier:s1' }));
+  });
+
   test('API TEST sans contrat source V2 reste PARTIAL_BLOCKED et UNACCOUNTED', async () => {
     jest.clearAllMocks();
     const dispatch = jest.fn().mockResolvedValue({
