@@ -27,7 +27,9 @@ async function mount(page,session=core,open='/admin/v43'){
       const active=url.searchParams.get('sort')==='recent';
       const name=url.searchParams.get('page')==='2'?'Client B':'Client A';
       const clients=name.includes(url.searchParams.get('search')||'')?[{name,phone:'+2693210000',orders_total:1,last_order_at:active?'2026-12-01T10:00:00Z':null}]:[];
-      return route.fulfill({json:{scope:{mode:'global'},pagination:{total_pages:2},clients}});
+      const page=Number(url.searchParams.get('page')||'1');
+      const total=clients.length?26:0;
+      return route.fulfill({json:{scope:{mode:'global'},pagination:{page,page_size:25,total,total_pages:Math.ceil(total/25)},clients}});
     }
     if(p==='/api/admin/entities/clients/%2B2693210000')return route.fulfill({json:{scope:{mode:'global'},client:{name:'Client B',phone:'+2693210000'},summary:{orders_total:1},orders:[],...(url.searchParams.get('include_communications_context')==='1'?{communications:{client_id:clientId}}:{})}});
     return route.fulfill({status:404});
