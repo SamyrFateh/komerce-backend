@@ -3,8 +3,8 @@
 > Fichier généré depuis `docs/contract/openapi.json` par `scripts/contract-debt-sync.js`.
 > Ne pas maintenir cette liste à la main.
 
-- Routes dans le contrat : **905**
-- Réponses 200 `UNKNOWN` : **134**
+- Routes dans le contrat : **906**
+- Réponses 200 `UNKNOWN` : **135**
 
 | # | Opération | Source route |
 |---:|---|---|
@@ -108,40 +108,41 @@
 | 98 | `POST /api/admin/workspaces/sourcing/candidates/{candidateRef}/confirm-boutique-category` | `routes/admin-sourcing-workspace.js` |
 | 99 | `POST /api/admin/workspaces/sourcing/candidates/{candidateRef}/resolve-category` | `routes/admin-sourcing-workspace.js` |
 | 100 | `POST /api/admin/workspaces/sourcing/human-supplier-qualifications` | `routes/admin-sourcing-workspace.js` |
-| 101 | `GET /api/hub-dash/dubai` | `routes/hub-dashboard.js` |
-| 102 | `POST /api/hub-dash/parcels/{id}/reassign-item` | `routes/hub-dashboard.js` |
-| 103 | `GET /api/hub/physical-codes/resolve` | `routes/hub.js` |
-| 104 | `GET /api/market-delegation/catalog/authorized-markets` | `routes/market-delegation-catalog.js` |
-| 105 | `GET /api/market-delegation/markets/{marketCode}/cash-custody` | `routes/market-delegation-cash-control.js` |
-| 106 | `POST /api/market-delegation/markets/{marketCode}/cash-custody/destinations` | `routes/market-delegation-cash-control.js` |
-| 107 | `POST /api/market-delegation/markets/{marketCode}/cash-custody/destinations/{destinationId}/{verb}` | `routes/market-delegation-cash-control.js` |
-| 108 | `GET /api/market-delegation/markets/{marketCode}/network/relais-agents` | `routes/market-delegation-network.js` |
-| 109 | `POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents` | `routes/market-delegation-network.js` |
-| 110 | `GET /api/markets/{marketCode}/local-stock` | `routes/market-local-stock.js` |
-| 111 | `PUT /api/markets/{marketCode}/local-stock/{productId}/exposure` | `routes/market-local-stock.js` |
-| 112 | `POST /api/markets/{marketCode}/local-stock/receipts` | `routes/market-local-stock.js` |
-| 113 | `POST /api/orders/{id}/close-g6-hub-recipe` | `routes/orders/cancel.js` |
-| 114 | `GET /api/public/markets` | `server.js` |
-| 115 | `GET /api/purchasing/authorizations/grants` | `routes/purchasing.js` |
-| 116 | `POST /api/purchasing/authorizations/grants` | `routes/purchasing.js` |
-| 117 | `POST /api/purchasing/authorizations/grants/{grant_id}/revoke` | `routes/purchasing.js` |
-| 118 | `POST /api/purchasing/lines/{id}/change-supplier` | `routes/purchasing.js` |
-| 119 | `POST /api/purchasing/po/{po_id}/authorize-commitment` | `routes/purchasing.js` |
-| 120 | `POST /api/purchasing/po/{po_id}/authorize-payment` | `routes/purchasing.js` |
-| 121 | `POST /api/purchasing/po/{po_id}/cancel-g6-recipe` | `routes/purchasing.js` |
-| 122 | `GET /api/purchasing/po/{po_id}/reconciliation` | `routes/purchasing.js` |
-| 123 | `POST /api/purchasing/po/{po_id}/variance-decision` | `routes/purchasing.js` |
-| 124 | `GET /api/relay/local-cash-refunds` | `routes/relay-dashboard.js` |
-| 125 | `POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/confirm` | `routes/relay-dashboard.js` |
-| 126 | `POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/start` | `routes/relay-dashboard.js` |
-| 127 | `POST /api/relay/returns/{id}/compensation` | `routes/relay-dashboard.js` |
-| 128 | `GET /api/relay/returns/{id}/compensation-proposal` | `routes/relay-dashboard.js` |
-| 129 | `GET /api/scan-terminal` | `routes/scan-terminal.js` |
-| 130 | `POST /api/scan-terminal` | `routes/scan-terminal.js` |
-| 131 | `POST /api/scan-terminal/logout` | `routes/scan-terminal.js` |
-| 132 | `POST /api/scan-terminal/pair` | `routes/scan-terminal.js` |
-| 133 | `GET /api/scan-terminal/pickup/{sessionId}` | `routes/scan-terminal.js` |
-| 134 | `GET /api/scans/hub/receivable` | `routes/scans.js` |
+| 101 | `GET /api/admin/workspaces/sourcing/human-supplier-qualifications/options` | `routes/admin-sourcing-workspace.js` |
+| 102 | `GET /api/hub-dash/dubai` | `routes/hub-dashboard.js` |
+| 103 | `POST /api/hub-dash/parcels/{id}/reassign-item` | `routes/hub-dashboard.js` |
+| 104 | `GET /api/hub/physical-codes/resolve` | `routes/hub.js` |
+| 105 | `GET /api/market-delegation/catalog/authorized-markets` | `routes/market-delegation-catalog.js` |
+| 106 | `GET /api/market-delegation/markets/{marketCode}/cash-custody` | `routes/market-delegation-cash-control.js` |
+| 107 | `POST /api/market-delegation/markets/{marketCode}/cash-custody/destinations` | `routes/market-delegation-cash-control.js` |
+| 108 | `POST /api/market-delegation/markets/{marketCode}/cash-custody/destinations/{destinationId}/{verb}` | `routes/market-delegation-cash-control.js` |
+| 109 | `GET /api/market-delegation/markets/{marketCode}/network/relais-agents` | `routes/market-delegation-network.js` |
+| 110 | `POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents` | `routes/market-delegation-network.js` |
+| 111 | `GET /api/markets/{marketCode}/local-stock` | `routes/market-local-stock.js` |
+| 112 | `PUT /api/markets/{marketCode}/local-stock/{productId}/exposure` | `routes/market-local-stock.js` |
+| 113 | `POST /api/markets/{marketCode}/local-stock/receipts` | `routes/market-local-stock.js` |
+| 114 | `POST /api/orders/{id}/close-g6-hub-recipe` | `routes/orders/cancel.js` |
+| 115 | `GET /api/public/markets` | `server.js` |
+| 116 | `GET /api/purchasing/authorizations/grants` | `routes/purchasing.js` |
+| 117 | `POST /api/purchasing/authorizations/grants` | `routes/purchasing.js` |
+| 118 | `POST /api/purchasing/authorizations/grants/{grant_id}/revoke` | `routes/purchasing.js` |
+| 119 | `POST /api/purchasing/lines/{id}/change-supplier` | `routes/purchasing.js` |
+| 120 | `POST /api/purchasing/po/{po_id}/authorize-commitment` | `routes/purchasing.js` |
+| 121 | `POST /api/purchasing/po/{po_id}/authorize-payment` | `routes/purchasing.js` |
+| 122 | `POST /api/purchasing/po/{po_id}/cancel-g6-recipe` | `routes/purchasing.js` |
+| 123 | `GET /api/purchasing/po/{po_id}/reconciliation` | `routes/purchasing.js` |
+| 124 | `POST /api/purchasing/po/{po_id}/variance-decision` | `routes/purchasing.js` |
+| 125 | `GET /api/relay/local-cash-refunds` | `routes/relay-dashboard.js` |
+| 126 | `POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/confirm` | `routes/relay-dashboard.js` |
+| 127 | `POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/start` | `routes/relay-dashboard.js` |
+| 128 | `POST /api/relay/returns/{id}/compensation` | `routes/relay-dashboard.js` |
+| 129 | `GET /api/relay/returns/{id}/compensation-proposal` | `routes/relay-dashboard.js` |
+| 130 | `GET /api/scan-terminal` | `routes/scan-terminal.js` |
+| 131 | `POST /api/scan-terminal` | `routes/scan-terminal.js` |
+| 132 | `POST /api/scan-terminal/logout` | `routes/scan-terminal.js` |
+| 133 | `POST /api/scan-terminal/pair` | `routes/scan-terminal.js` |
+| 134 | `GET /api/scan-terminal/pickup/{sessionId}` | `routes/scan-terminal.js` |
+| 135 | `GET /api/scans/hub/receivable` | `routes/scans.js` |
 
 Chaque ligne doit être fermée par une preuve de forme de réponse (test, lecture de route/service fiable ou contrat explicite), jamais par une forme inventée.
 

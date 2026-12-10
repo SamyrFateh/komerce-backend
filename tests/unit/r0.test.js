@@ -75,3 +75,13 @@ test('page Utilisateurs : l’action « Accès Sourcing global » n’est monté
  expect(mount).toBeGreaterThan(replace);
  expect(src).toContain('V44SourcingAccessAdmin.mount(accessHost)');
 });
+
+test('onglet fournisseurs Sourcing : l’écran « Qualifier un fournisseur humain » est monté après la surveillance, sous autorité d’opération', () => {
+ const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+ const continuity = src.indexOf('V44QualifiedOfferContinuity.mount(root)');
+ const human = src.indexOf('/dashboards/v44/bridge/human-supplier-qualification.js');
+ expect(continuity).toBeGreaterThan(-1);
+ expect(human).toBeGreaterThan(continuity);
+ expect(src).toContain('V44HumanSupplierQualification.mount(root, { actor: user && user.actor })');
+ expect(src).toContain('V44QualifiedOfferApproval.authority');
+});

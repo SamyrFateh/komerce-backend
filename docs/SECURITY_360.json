@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-10T11:23:32.381Z",
+  "generatedAt": "2026-12-10T11:31:39.082Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 979,
-    "protected": 922,
+    "total": 980,
+    "protected": 923,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -3543,6 +3543,14 @@
     },
     {
       "key": "GET /api/admin/workspaces/sourcing/catalog-suppliers",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/human-supplier-qualifications/options",
       "level": "PROTECTED",
       "roles": [
         "admin",
