@@ -589,6 +589,11 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
           const host = frame.parentElement;
           if (!liveWorkspaceDocument(frame,doc,host)) continue;
           const key = host.dataset.v44Workspace;
+          const previousBinding = presentationBindings.get(doc);
+          if (previousBinding && (previousBinding.host !== host || previousBinding.frame !== frame)) {
+            previousBinding.observer.disconnect();
+            presentationBindings.delete(doc);
+          }
           if (frame === activeReader && !repeatedReaderHeading.has(key)) markDuplicateCopy(shellHeading,null);
           if (repeatedReaderHeading.has(key)) {
             keepPresentation.add(doc);
@@ -603,7 +608,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
             if (!presentationBindings.has(doc)) {
               const observer = new MutationObserver(updateCopy);
               observer.observe(doc.body,{childList:true,subtree:true,characterData:true});
-              presentationBindings.set(doc,observer);
+              presentationBindings.set(doc,{observer,host,frame});
             }
             updateCopy();
           }
@@ -617,7 +622,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
             if (!presentationBindings.has(doc)) {
               const observer = new MutationObserver(update);
               observer.observe(doc.body,{childList:true,subtree:true,characterData:true});
-              presentationBindings.set(doc,observer);
+              presentationBindings.set(doc,{observer,host,frame});
             }
             update();
           }
@@ -636,9 +641,9 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
           }
         } catch { /* Do not alter foreign or inaccessible documents. */ }
       }
-      for (const [doc,observer] of presentationBindings) {
+      for (const [doc,binding] of presentationBindings) {
         if (!keepPresentation.has(doc)) {
-          observer.disconnect();
+          binding.observer.disconnect();
           presentationBindings.delete(doc);
         }
       }
