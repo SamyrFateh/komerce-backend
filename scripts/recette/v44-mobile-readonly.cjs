@@ -67,7 +67,7 @@ const widths=rawWidths.length?allWidths.filter(n=>rawWidths.includes(String(n)))
 const out = local ? 'lab-artifacts/v44-mobile-ux-'+new Date().toISOString().replace(/[:.]/g,'-') : 'v44-mobile-proof';
 fs.mkdirSync(out,{recursive:true});
 const report = {sha:expected, environment:local?'local':'staging', run_id:process.env.GITHUB_RUN_ID, business_actions:false,
-  browser_write_methods_blocked:true, captures:[], failures:[], navigation:[], links:[], requests:[], unproven:[], expectedCells:[],orderReturns:[]};
+  browser_write_methods_blocked:true, captures:[], failures:[], navigation:[], links:[], requests:[], unproven:[], expectedCells:[],orderReturns:[],terrain:[]};
 const allProfiles = [
   ['admin','ADMIN',['orders','hub','shipping','relay']],
   ['market_operator','MARKET_OPERATOR_KM',['orders','hub']],
@@ -230,6 +230,53 @@ async function orderReturnProof(page,role,width) {
   // Do not export search input, references or identity values.
   report.orderReturns.push({role,width,pass,detailScroll,offsetDelta:Math.abs(after.offset-before.offset)});
   if(!pass)report.failures.push({role,width,target:'orders',code:'ORDER_RETURN_CONTEXT_LOST'});
+}
+
+
+async function relayMobileProof(page,role,width) {
+  const post=page.frameLocator('iframe[data-v44-mobile-post="relay"]');
+  const spaces=post.getByRole('combobox',{name:'Espace relais',exact:true});
+  await spaces.waitFor({state:'visible',timeout:12000});
+  if(!await spaces.locator('option[value="tracking"]').count()){
+    report.unproven.push({role,width,target:'relay',code:'RELAY_TRACKING_NOT_AVAILABLE'});
+    return;
+  }
+  await spaces.selectOption('tracking');
+  const slot=post.locator('[data-v44-relay-tracking]');
+  await slot.waitFor({state:'visible',timeout:12000});
+  await slot.locator('[role=status]').first().filter({hasNotText:'Lecture des commandes…'}).waitFor({timeout:12000});
+  const cards=slot.locator('article[data-tracking-order]');
+  if(!await cards.count()){
+    report.unproven.push({role,width,target:'relay',code:'NO_RELAY_ORDER_FOR_DETAIL'});
+    return;
+  }
+  const first=cards.first();
+  await first.locator('summary').click();
+  await first.locator('details[open] [data-v44-relay-return]').waitFor({state:'visible'});
+  assert.equal(await slot.locator('article[data-tracking-order]:visible').count(),1,'RELAY_DETAIL_NOT_EXCLUSIVE');
+  assert.equal(await slot.locator('form').isVisible(),false,'RELAY_LIST_FILTER_VISIBLE_IN_DETAIL');
+  await first.locator('[data-v44-relay-return]').click();
+  await slot.locator('form').waitFor({state:'visible'});
+  assert.equal(await slot.locator('details[open]').count(),0,'RELAY_DETAIL_NOT_CLOSED');
+  report.terrain.push({role,width,target:'relay',verdict:'PASS',proof:'TRACKING_DETAIL_RETURN_WITHOUT_IDENTITY'});
+}
+async function transportMobileProof(page,role,width) {
+  const jump=page.getByRole('combobox',{name:'Accéder à un geste',exact:true});
+  if(!await jump.isVisible()){
+    report.unproven.push({role,width,target:'shipping',code:'TRANSPORT_JUMP_NOT_AVAILABLE'});
+    return;
+  }
+  const scan=page.locator('[data-v44-shipping-mounted] [data-wform="boxScan"]');
+  if(!await jump.locator('option[value="boxScan"]').count()){
+    report.unproven.push({role,width,target:'shipping',code:'NO_TRANSPORT_SCAN_SECTION'});
+    return;
+  }
+  await jump.selectOption('boxScan');
+  await scan.locator('h3:focus').waitFor({timeout:5000});
+  assert.equal(await jump.inputValue(),'','TRANSPORT_JUMP_NOT_RESET');
+  assert.ok(await scan.locator('[data-w="boxScan"]').isVisible(),'TRANSPORT_NATIVE_GESTURE_MISSING');
+  report.terrain.push({role,width,target:'shipping',verdict:'PASS',proof:'JUMP_TO_NATIVE_SCAN_NO_WRITE'});
+  await page.evaluate(()=>window.scrollTo(0,0));
 }
 
 async function setup(browser,role,key) {
@@ -492,6 +539,8 @@ async function contextLinks(page,caps,groups,role,source,width,mobile) {
               entry.surfaces=docs;
               if(local&&mobile)entry.mobileUx=await inspectMobileUx(page,role,target,width);
               if(local&&mobile&&target==='orders')await orderReturnProof(page,role,width);
+              if(local&&mobile&&target==='relay'&&role==='agent_relais')await relayMobileProof(page,role,width);
+              if(local&&mobile&&target==='shipping'&&role==='agent_transitaire')await transportMobileProof(page,role,width);
               entry.apiReads=report.requests.slice(requestStart).filter(r=>r.path.startsWith('/api/')&&r.status>=200&&r.status<300);
               if(!entry.apiReads.length)report.unproven.push({role,target,width,code:'NO_FRESH_API_READ_OBSERVED',reason:'May be a cached workspace; wiring not inferred.'});
               await contextLinks(page,caps,groups,role,target,width,mobile);
