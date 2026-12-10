@@ -12,6 +12,13 @@
     const decimals = (match[3] || '').padEnd(digits, '0');
     return match[1] + integer.format(BigInt(match[2])) + (decimals ? ',' + decimals : '') + ' ' + unit;
   }
-  const api = { fmt };
+  // Counts are server facts, not monetary values or booleans. Keep zero
+  // explicit, reject unavailable/malformed values, and never aggregate here.
+  function count(value) {
+    if (typeof value === 'number' && (!Number.isSafeInteger(value) || value < 0)) return null;
+    if (typeof value !== 'number' && typeof value !== 'string') return null;
+    return /^\d+$/.test(String(value)) ? String(value) : null;
+  }
+  const api = { fmt, count };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43KpiMoney = api;
 })(typeof window !== 'undefined' ? window : globalThis);
