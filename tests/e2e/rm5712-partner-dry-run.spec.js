@@ -394,11 +394,11 @@ test('RM04-I3 rattacher un agent sans team.grant (G2)', async () => {
 
 // ───────────── Fixtures de dépendance (autres acteurs : client, centre) ─────────────
 const productRow = async key => { const db = require('../../db'); return (await db.query(`SELECT id, product_ref FROM products WHERE name LIKE $1`, [`%(${key})`])).rows[0]; };
-async function managerPrepare(key, amount) {
+async function managerPrepare(key, amount, { forceExposure = true } = {}) {
   // Préparation du catalogue par le responsable (validation, exposition, prix local actif) : API déjà jouée par vrais clics sur RM05-02 / RM06 ; ici simple remise en état idempotente.
   const pr = await productRow(key);
   await http('manager_KM', 'POST', `${MD}/markets/KM/catalog/review/${pr.id}/validate`, {});
-  await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${pr.id}`, { commercial_exposure: 'ENABLED' });
+  if (forceExposure) await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${pr.id}`, { commercial_exposure: 'ENABLED' });
   const lp = `${WS}/pricing/market/KM/products/${pr.product_ref}/local-price`;
   await http('manager_KM', 'POST', lp, { amount, reason: 'RM5712 tir à blanc : prix de préparation' });
   const act = await http('manager_KM', 'POST', lp + '/activate', { amount, reason: 'RM5712 tir à blanc : prix de préparation' });
@@ -863,23 +863,60 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
   const me = await http('client', 'GET', '/api/auth/me');
   steps.push('client connecté par OTP ' + me.status);
   expect(me.status, 'client de test non connecté').toBe(200);
-  // 1. P02 (approvisionnement manuel Hub) : exposition par clic, prix, fiche publique, commande.
+  // P02 (approvisionnement manuel Hub). La validation peut activer l'exposition ;
+  // ne jamais masquer un produit uniquement pour fabriquer une preuve de clic.
   const p02 = await productRow('RM5712-P02');
-  await step('P02 prix local actif', async () => { const m = await managerPrepare('RM5712-P02', 9000); expect(m.act.status).toBeLessThan(400); });
-  await step('P02 exposition (clic Exposer)', async () => {
-    // La validation marché active l'exposition : valider d'abord, puis désactiver, pour que « Exposer » soit le geste réel offert.
-    await http('manager_KM', 'POST', `${MD}/markets/KM/catalog/review/${p02.id}/validate`, {});
-    await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${p02.id}`, { commercial_exposure: 'DISABLED' });
+  expect(p02, 'P02 absent de la chaîne Catalogue').toBeTruthy();
+  await step('P02 prix local actif', async () => {
+    const m = await managerPrepare('RM5712-P02', 9000, { forceExposure: false });
+    expect(m.act.status).toBeLessThan(400);
+  });
+  await step('P02 exposition réelle (lecture API / UI / PG)', async () => {
+    const exposure = await http('manager_KM', 'GET', MD + '/markets/KM/catalog/exposure');
+    expect(exposure.status).toBe(200);
+    const matches = (exposure.json.exposure || []).filter(row => row.product_id === p02.id);
+    expect(matches, 'P02 absent ou ambigu dans la lecture marché').toHaveLength(1);
+    expect(matches[0].commercial_exposure).toBe('ENABLED');
+    expect(matches[0].decision_recorded).toBe(true);
+    const { rows } = await db.query("SELECT e.commercial_exposure FROM product_market_exposure e JOIN markets m ON m.id=e.market_id WHERE e.product_id=$1 AND m.code='KM'", [p02.id]);
+    expect(rows).toEqual([{ commercial_exposure: 'ENABLED' }]);
     const f = await openV43('catalog', 'Marchés & prix');
-    await f.locator('summary', { hasText: 'Autres actions' }).first().click();
-    page.once('dialog', d => d.accept());
-    const btn = f.locator(`button[data-market-decision="enable"][data-product-id="${p02.id}"]`);
-    const r = await clickWrite(btn, /api\//).catch(async e => { throw new Error('aucune écriture après le clic (boutons Exposer P02 : ' + await btn.count() + ', activé : ' + await btn.first().isEnabled().catch(() => 'n/a') + ') ; message écran : « ' + ((await f.locator('[data-catalog-decision-feedback]').first().innerText().catch(() => '')) || 'aucun') + ' »'); });
-    expect(r.status()).toBeLessThan(400);
+    const details = f.locator('details').filter({ has: f.locator('summary', { hasText: 'Autres actions' }) }).first();
+    if (!(await details.getAttribute('open').catch(() => null))) {
+      // Un attribut open vide signifie également que le détail est ouvert.
+      if (!(await details.evaluate(el => el.open))) await details.locator('summary').click();
+    }
+    await expect(f.locator(`button[data-market-decision="disable"][data-product-id="${p02.id}"]`)).toBeVisible();
+    await expect(f.locator(`button[data-market-decision="enable"][data-product-id="${p02.id}"]`)).toHaveCount(0);
+    note('P02 exposé : décision API, PostgreSQL et action Masquer visible ; aucune mutation artificielle');
   });
   await step('P02 fiche publique', async () => { expect((await http('client', 'GET', `/api/products/${p02.id}?market=KM`)).status).toBe(200); });
-  await step('P02 commande client', async () => { const o = await clientOrder('RM5712-P02', 9000); expect(o.order, `commande P02 ${o.status} ${o.code || ''}`).toBeTruthy(); });
-  // 2. Variante jouable de bout en bout : P01 vendu depuis le stock local du marché.
+  const p02Order = await step('P02 commande client', async () => {
+    const o = await clientOrder('RM5712-P02', 9000);
+    expect(o.order, `commande P02 ${o.status} ${o.code || ''}`).toBeTruthy();
+    const { rows } = await db.query('SELECT product_id FROM order_items WHERE order_id=$1', [o.order.id]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].product_id).toBe(p02.id);
+    note('J01 commande P02 ' + o.order.reference);
+    return o.order;
+  });
+  // Ne pas substituer P01 pour obtenir un vert J01.
+  // Le raccordement achat humain -> Hub -> relais est à compléter sur ce même identifiant.
+  if (p02Order) await step('P02 continuité physique et financière', async () => {
+    const { rows: [state] } = await db.query('SELECT status, payment_status FROM orders WHERE id=$1', [p02Order.id]);
+    note('P02 ' + p02Order.reference + ' : ' + state.status + ' / ' + state.payment_status);
+    expect(['delivered', 'collected', 'completed'], 'J01 P02 non remis : chaînage achat humain / Hub / relais non raccordé').toContain(state.status);
+  });
+  note(steps.join(' | '));
+  expect(blocked, 'étapes bloquantes J01 : ' + blocked.join(' || ')).toEqual([]);
+});
+test('J02 vente sur stock local P01, parcours distinct', async () => {
+  test.setTimeout(240000);
+  const db = require('../../db');
+  const steps = []; const blocked = [];
+  const step = async (name, fn) => { try { const r = await fn(); steps.push(name + ' OK'); return r; } catch (e) { blocked.push(name + ' : ' + String(e.message).split('\\n')[0]); return null; } };
+  // P01 est une commande distincte, jamais une preuve du fil rouge J01.
+
   const p01 = await productRow('RM5712-P01');
   const ord = await step('P01 prix + commande client (stock local)', async () => {
     await managerPrepare('RM5712-P01', 7000);
@@ -916,7 +953,9 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
       const f = await frameWithText(rpage, /Remise client/); expect(f).toBeTruthy();
       await f.getByText(/Remise client/).first().click();
       note('écran Remise client : ' + (await f.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 400));
-      await f.getByText('Préparer la remise').first().click();
+      const card = f.locator('.relay-order-card').filter({ has: f.getByRole('heading', { name: ord.reference, exact: true }) });
+      await expect(card, 'commande P01 exacte absente du poste relais ; aucune autre remise ne sera ouverte').toHaveCount(1);
+      await card.locator('[data-do="pickup-open"]').click();
       await f.locator('#pickupCode').fill(cred);
       const [o] = await Promise.all([rpage.waitForResponse(r => /client-session\/open$/.test(r.url()), { timeout: 20000 }), f.getByText('Vérifier le code').first().click()]);
       note('client-session/open ' + o.status()); expect(o.status(), 'ouverture de session').toBeLessThan(400);
@@ -940,10 +979,8 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
     });
   }
   note(steps.join(' | '));
-  expect(blocked, 'étapes bloquantes J01 : ' + blocked.join(' || ')).toEqual([]);
-});
-test('J02 vente sur stock local P01', async () => {
-  const db = require('../../db');
+  expect(blocked, 'étapes bloquantes J02 : ' + blocked.join(' || ')).toEqual([]);
+  // Contrôle de disponibilité conservé dans le même identifiant J02.
   const { rows: [pr] } = await db.query(`SELECT id, stock FROM products WHERE name LIKE '%(RM5712-P01)'`);
   note('stock P01 en base : ' + pr.stock);
   const r = await http('client', 'GET', `/api/local-stock/availability?product_id=${pr.id}&market=KM`);
