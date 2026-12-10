@@ -1391,7 +1391,12 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
           await expect(hp.getByRole('heading',{name:'Manifestes & preuves',exact:true})).toBeVisible();
           if(!hub){
             const reader=hp.locator('[data-wform="readJourney"]');
-            await reader.locator('[name="reference"]').fill(departure.shipRef);
+            const choice=reader.locator('select[name="reference"]');
+            await expect(choice).toBeVisible();
+            await expect(choice.locator('option[value='+JSON.stringify(departure.shipRef)+']')).toHaveCount(1,{timeout:15000});
+            await choice.selectOption(departure.shipRef);
+            await expect(choice).toHaveValue(departure.shipRef);
+            mark('expédition exacte sélectionnée par le transitaire');
             await reader.locator('[data-w="readJourney"]').click();
           }
           await expect(hp.locator('[data-carrier-box='+JSON.stringify(departure.boxRef)+']')).toBeVisible({timeout:20000});
