@@ -37,7 +37,7 @@ function dossierFactory(root,market,poId,orderId,check,humanGoto,humanClick,huma
  source=source.replaceAll("'KM'","market");
  return new Function('check','humanGoto','humanClick','humanFill','humanSelect','env','report','market',source+'\nreturn nativePo;')(check,humanGoto,humanClick,humanFill,humanSelect,{G6_CANONICAL_PO_ID:poId,G6_CANONICAL_ORDER_ID:orderId},{},market);
 }
-async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check}){
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario='M01',restricted=null,probe=null,oracles=null}){
  const page=director.page;
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const expected=pos.map(p=>({po:p,quote:quoteFor(p),open:dossierFactory(root,market,p.id,order.id,check,humanGoto,humanClick,humanFill,humanSelect)}));
@@ -58,6 +58,11 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   const previous=await button.elementHandle();check(previous,'LOCAL_IMPORT_VENDOR_BUTTON_HANDLE');
   try{const response=await post(director,key,'/api/purchasing/po/'+po.id+'/'+suffix,validate,()=>humanClick(page,button),statuses);await previous.waitForElementState('hidden',{timeout:30000});return response;}finally{await previous.dispose().catch(()=>{});}
  }
+ const edge=async()=>{
+  check(expected.length===1,'LOCAL_PURCHASING_EDGE_SINGLE_PO_REQUIRED');
+  return require('./campaign-import-purchasing-edge').run({scenario,req,db,order,pos,director,restricted,open:expected[0].open,read,stage,pass,probe,post,attest,shot,humanClick,oracles});
+ };
+ if(scenario==='N11')return edge();
  const bodyMoney=(b,quote,proof)=>b?.proof_ref===proof&&(b.amount==null||b.amount===''||Number(b.amount)===quote.amount)&&(b.currency==null||b.currency===''||b.currency===quote.currency);
  stage('HUB_COMMITMENT');const commitment=[];
  for(const {po,quote,open} of expected){
@@ -84,6 +89,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   readiness.push({po_id:po.id,local_simulation_action_visible:true,live_supplier_readiness_certified:false});
  }
  pass('HUB_VENDOR_READINESS',{pos:readiness,screenshot:await shot(director,'05-local-readiness')});
+ if(['N13','N40'].includes(scenario))return {prefix:true,reason:'LOCAL_VARIABLE_CONFIRMATION_GESTURE_NOT_BOUND',pos:readiness};
  stage('HUB_VENDOR_SIMULATION');const finished=[];
  const {nativePaymentFields}=req('./scripts/recette/v44-r1-browser-controls');
  for(const {po,quote,open} of expected){
@@ -99,6 +105,9 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   check(lines.length===po.lines.length&&po.lines.every(l=>lines.some(x=>x.id===l.id&&Number(x.confirmed_quantity)===l.quantity&&Number(x.confirmed_unit_price??x.supplier_unit_price)===l.unit_price&&(x.confirmed_currency||x.supplier_currency)===l.currency)),'LOCAL_IMPORT_CONFIRM_LINE_DRIFT');
   const executions=await q('SELECT purchase_line_id,quantity,amount,currency,proof_ref,recorded_by FROM manual_purchase_executions WHERE purchase_order_id=$1 ORDER BY purchase_line_id',[po.id]);
   check(executions.length===po.lines.length&&po.lines.every(l=>executions.some(x=>x.purchase_line_id===l.id&&Number(x.quantity)===l.quantity&&Math.abs(Number(x.amount)-l.quantity*l.unit_price)<0.0001&&x.currency===l.currency&&x.proof_ref==='SIM-LOCAL-ACHAT-'+po.id&&x.recorded_by===director.identity.id)),'LOCAL_IMPORT_CONFIRM_EXECUTION_DRIFT');
+  if(['N12','N14'].includes(scenario)){
+   finished.push({po_id:po.id,units:po.lines.reduce((n,l)=>n+l.quantity,0),money:quote,simulated:true,external_orders:0,external_payments:0,live_preflight_performed:false,payment_authorization_skipped:true});continue;
+  }
   const paymentPanel=await open(page,{payment:true}),proof='SIM-LOCAL-PAY-AUTH-'+po.id;
   const payButton=await nativePaymentFields(page,paymentPanel,{amount:quote.amount,proof_ref:proof});
   await gesture(po,'internal-payment-auth','authorize-payment',payButton,b=>b?.proof_ref===proof&&Number(b.amount)===quote.amount&&b.currency===quote.currency,[201]);
@@ -106,6 +115,8 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   finished.push({po_id:po.id,units:po.lines.reduce((n,l)=>n+l.quantity,0),money:quote,simulated:true,external_orders:0,external_payments:0,live_preflight_performed:false});
  }
  pass('HUB_VENDOR_SIMULATION',{pos:finished,screenshot:await shot(director,'06-local-vendor')});
+ if(scenario==='N12')return edge();
+ if(scenario==='N14')return {prefix:true,reason:'LOCAL_INVALID_RECEIPT_GESTURE_NOT_BOUND',pos:finished};
  return finished;
 }
 module.exports={run,quoteFor,simulatedPayload,matchesSimulation};
