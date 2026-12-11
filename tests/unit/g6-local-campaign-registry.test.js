@@ -20,7 +20,7 @@ describe('local campaign scope',()=>{
   expect(cells).toEqual(expect.arrayContaining([
    expect.objectContaining({key:'M04-C03-CM',profile:'M01',market:'CM'}),
    expect.objectContaining({key:'M05-C02-CG',profile:'M01',market:'CG'}),
-   expect.objectContaining({key:'M06-C04-KM',ready:false,binding:'PARTIAL_SCOPE'}),
+   expect.objectContaining({key:'M06-C04-KM',ready:true,binding:'BOUND_TECHNICAL'}),
    expect.objectContaining({key:'N05-SOI_INCOMPLETE-CM',profile:'N05'}),
    expect.objectContaining({key:'N26-N26b-CG',profile:'N26b'}),
    expect.objectContaining({key:'N39-N39F3-KM',profile:'N39F3'})
@@ -151,8 +151,8 @@ test('M03 import ordinal subset must exclude exactly the previously collected lo
 
 test('remaining cells have exact actionable blockers without changing readiness',()=>{
  const {closureReport,expand}=require('../../scripts/recette/local/campaign-registry');const r=closureReport();
- expect(r.fully_bound_scenarios).toBe(44);expect(r.bound_cells).toBe(145);expect(r.unclassified).toEqual([]);
- expect(r.blockers.map(x=>x.profile)).toEqual(['M06','N34']);
+ expect(r.fully_bound_scenarios).toBe(45);expect(r.bound_cells).toBe(146);expect(r.unclassified).toEqual([]);
+ expect(r.blockers.map(x=>x.profile)).toEqual(['N34']);
  expect(r.blockers.flatMap(x=>x.cells).sort()).toEqual(expand().filter(x=>!x.ready).map(x=>x.key).sort());
  expect(r.execution_authorized).toBe(false);
 });
@@ -199,5 +199,5 @@ test('current C04 is separate from the historical staging fixture plan',()=>{
  const m=require('../../docs/recette/scenarios/M06.json');
  expect(m.binding_status).toBe('NOT_BOUND');
  expect(m.fixture_plan.contract_status).toBe('HISTORICAL_STAGING_PLAN_NOT_CURRENT_C04');
- expect(m.local_fixture_plan).toMatchObject({configuration:'C04',status:'PREPARED_BLOCKED',basket:{distinct_products:3,distinct_qualified_sellers:3,central_hub_is_seller:false},purchase_orders:{count:3,commitment_authorizations:3,supplier_payment_authorizations:3,external_payment:false},runtime_admission:{status:'BLOCKED',execution_authorized:false},historical_orders_replay:false});
+ expect(m.local_fixture_plan).toMatchObject({configuration:'C04',status:'BOUND_TECHNICAL_NOT_EXECUTED',basket:{distinct_products:3,distinct_qualified_sellers:3,central_hub_is_seller:false},purchase_orders:{count:3,commitment_authorizations:3,supplier_payment_authorizations:3,external_payment:false},runtime_admission:{status:'OPT_IN_EXACT_SYNTHETIC_SET_REQUIRED',execution_authorized:false},historical_orders_replay:false});
 });

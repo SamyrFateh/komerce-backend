@@ -58,12 +58,11 @@ const handlers=Object.freeze({
  N03:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_SUSPENDED_AND_ROUTE_ABSENT_CANDIDATE',ready:true}),
  N05:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N06:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_NATIVE_MARKET_REPRICE_RECONFIRM_AND_RESTORE_CANDIDATE',ready:true}),
- M06:Object.freeze({family:'MANUAL_IMPORT',module:'./m06-complete-journey',scope:'C04_QUALIFIED_THREE_SELLERS_PREFLIGHT_BOUND_MANUAL_PO_EXECUTION_PENDING',ready:false})
+ M06:Object.freeze({family:'MANUAL_IMPORT',module:'./campaign-local-stock',scope:'C04_EXACT_QUALIFIED_SYNTHETIC_TRIPLET_OPT_IN_14_STAGE_LOCAL_CHROMIUM_PG',ready:true})
 });
 // A blocker describes an actual missing requirement; it is not an executable
 // adapter and must never increase the binding coverage.
 const OPEN_GAPS=Object.freeze({
- M06:Object.freeze({code:'C04_QUALIFIED_MULTI_SELLER_CONTRACT',type:'PRODUCT_CONTRACT',detail:'Revised C04 requires one customer order, three distinct qualified manual sellers, three single-seller POs, shared Hub consolidation. Read-only basket selection and separate M06-contract-KM PostgreSQL test are wired: actual PO writers, continuity reader, six authorization decisions, seller/price/proof refusals, synthetic readiness/observations and no provider calls. The G6-LOCAL runtime excludes local/whatsapp by design; Chromium checkout, manual PO execution and common Hub consolidation remain unqualified. Do not weaken the existing guard or replay archived M06.'}),
  N34:Object.freeze({code:'DEDICATED_SOURCE_INTEGRITY_PROOF',type:'BLOCKED_TOOL_PUBLICATION',detail:'Dedicated system-supplier guard and original explicit-source lineage proof remain unpublished. Do not substitute catalogue reads for actual immutability negatives.'})
 });
 function baseProfile(id){return canonical.SCENARIO_PROFILES[id]?.base||id;}
@@ -145,7 +144,7 @@ async function runAll({env,identity,getHealth}){
   const run=require(h.module).run;check(typeof run==='function','LOCAL_CAMPAIGN_HANDLER_CONTRACT');
   try{
    if(cell.profile==='N31')check(refundProofs.has(cell.market),'LOCAL_CAMPAIGN_N31_F1_PROOF_REQUIRED');
-   const proof=await run({env:{...env},identity,getHealth,market:cell.market,scenario:cell.profile,branch:cell.branch,configuration:cell.config,importPrefix:h.family==='IMPORT'||h.family==='MIXED_MULTI_PO',...(cell.profile==='N31'?{sharedRefundProof:refundProofs.get(cell.market)}:{})});
+   const proof=await run({env:{...env},identity,getHealth,market:cell.market,scenario:cell.profile,branch:cell.branch,configuration:cell.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family),...(cell.profile==='N31'?{sharedRefundProof:refundProofs.get(cell.market)}:{})});
    check(proof?.sha===identity.sha&&proof.db_fingerprint===identity.db_fingerprint&&proof.market===cell.market&&proof.external_effects===false&&(proof.scenario_id===cell.profile||(Array.isArray(proof.results)&&proof.results.length===1&&proof.results[0].id===cell.profile&&proof.results[0].branch===cell.branch)),'LOCAL_CAMPAIGN_RESULT_SCOPE_DRIFT');
    if(cell.profile==='N39F1')refundProofs.set(cell.market,proof);
    result.results.push({key:cell.key,verdict:proof.verdict,report_sha256:createHash('sha256').update(JSON.stringify(proof)).digest('hex')});save();

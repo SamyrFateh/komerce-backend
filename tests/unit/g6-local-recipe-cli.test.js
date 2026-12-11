@@ -11,7 +11,7 @@ function env(){return {NODE_ENV:'test',KOMERCE_ENV:'test',KOMERCE_RECIPE_SHA:sha
 describe('G6 permanent local recipe read-only boundary',()=>{
  test('M06 plan uses canonical 14 stages and grants no execution',()=>{
   const p=plan('M06');expect(p.scenarios[0].profiles[0].stages).toEqual(M06_STAGE_IDS);
-  expect(p.scenarios[0].profiles[0].stages).toHaveLength(14);expect(p.scenarios[0].profiles[0]).toMatchObject({adapter:'PARTIAL_SCOPE',blocker:{code:'C04_QUALIFIED_MULTI_SELLER_CONTRACT'},cells:[{key:'M06-C04-KM',ready:false,binding:'PARTIAL_SCOPE'}]});expect(p.execution_authorized).toBe(false);expect(p.verdict).toBe('NOT_PROVEN');
+  expect(p.scenarios[0].profiles[0].stages).toHaveLength(14);expect(p.scenarios[0].profiles[0]).toMatchObject({adapter:'BOUND_TECHNICAL',cells:[{key:'M06-C04-KM',ready:true,binding:'BOUND_TECHNICAL'}]});expect(p.execution_authorized).toBe(false);expect(p.verdict).toBe('NOT_PROVEN');
  });
  test('all preserves the exact official 46 ids and explicit subcases',()=>{
   const p=plan('all');expect(p.scenarios.map(s=>s.id)).toEqual(matrix.scenarios.map(s=>s.id));expect(p.scenarios).toHaveLength(46);

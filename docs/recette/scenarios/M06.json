@@ -88,7 +88,7 @@
   ],
   "binding_status": "NOT_BOUND",
   "local_fixture_plan": {
-    "status": "PREPARED_BLOCKED",
+    "status": "BOUND_TECHNICAL_NOT_EXECUTED",
     "configuration": "C04",
     "market": "KM",
     "basket": {
@@ -120,15 +120,18 @@
     },
     "runtime_admission": {
       "scope": "G6-LOCAL",
-      "status": "BLOCKED",
-      "code": "LOCAL_RECIPE_FIXED_QUOTE_REQUIRED",
+      "status": "OPT_IN_EXACT_SYNTHETIC_SET_REQUIRED",
+      "flag": "KOMERCE_LOCAL_C04_ENABLED",
+      "fixture_ids": "KOMERCE_LOCAL_C04_SKU_IDS",
+      "server_runner_matching_fixture_set": true,
       "execution_authorized": false
     },
     "proofs": {
       "candidate_inventory": "READ_ONLY",
       "isolated_contract": "M06-contract-KM",
-      "full_chromium": "NOT_PROVEN"
+      "full_chromium": "WIRED_14_STAGES_NOT_EXECUTED"
     },
-    "historical_orders_replay": false
+    "historical_orders_replay": false,
+    "batch": "M06-C04-KM"
   }
 }
