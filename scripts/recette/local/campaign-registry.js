@@ -14,6 +14,7 @@ const check=(v,c)=>{if(!v)throw Error(c)};
 const SPLITS=Object.freeze({N03:['SUSPENDED','ROUTE_MISSING'],N05:['NO_ACTIVE_SKU','SOI_INCOMPLETE'],N26:['N26a','N26b'],N39:['N39F1','N39F2','N39F3']});
 const handlers=Object.freeze({
  M02:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
+ N09:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_TECHNICAL_UI_REFUSAL',ready:true}),
  N31:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'DISPLAY_ONLY_NO_REFUND',ready:false}),
  N01:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N02:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
@@ -86,7 +87,7 @@ async function runAll({env,identity,getHealth}){
   const run=require(h.module).run;check(typeof run==='function','LOCAL_CAMPAIGN_HANDLER_CONTRACT');
   try{
    const proof=await run({env:{...env},identity,getHealth,market:cell.market,scenario:cell.profile,branch:cell.branch,configuration:cell.config});
-   check(proof?.sha===identity.sha&&proof.db_fingerprint===identity.db_fingerprint&&proof.market===cell.market&&proof.external_effects===false,'LOCAL_CAMPAIGN_RESULT_SCOPE_DRIFT');
+   check(proof?.sha===identity.sha&&proof.db_fingerprint===identity.db_fingerprint&&proof.market===cell.market&&proof.external_effects===false&&(proof.scenario_id===cell.profile||(Array.isArray(proof.results)&&proof.results.length===1&&proof.results[0].id===cell.profile&&proof.results[0].branch===cell.branch)),'LOCAL_CAMPAIGN_RESULT_SCOPE_DRIFT');
    result.results.push({key:cell.key,verdict:proof.verdict,report_sha256:createHash('sha256').update(JSON.stringify(proof)).digest('hex')});save();
   }catch(e){
    result.results.push({key:cell.key,verdict:'BLOCKED',reason:/^[A-Z0-9_]+$/.test(String(e.message))?e.message:'LOCAL_CAMPAIGN_CELL_FAILED'});save();throw e;
