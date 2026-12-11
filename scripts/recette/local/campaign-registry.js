@@ -58,13 +58,12 @@ const handlers=Object.freeze({
  N03:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_SUSPENDED_AND_ROUTE_ABSENT_CANDIDATE',ready:true}),
  N05:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N06:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_NATIVE_MARKET_REPRICE_RECONFIRM_AND_RESTORE_CANDIDATE',ready:true}),
+ N34:Object.freeze({family:'SOURCE_INTEGRITY',module:'./campaign-n34-source',scope:'LOCAL_GLOBAL_HUB_IMMUTABILITY_AND_ORIGINAL_KM_SOURCE_LINEAGE_NOT_NEW_IMPORT',ready:true}),
  M06:Object.freeze({family:'MANUAL_IMPORT',module:'./campaign-local-stock',scope:'C04_EXACT_QUALIFIED_SYNTHETIC_TRIPLET_OPT_IN_14_STAGE_LOCAL_CHROMIUM_PG',ready:true})
 });
 // A blocker describes an actual missing requirement; it is not an executable
 // adapter and must never increase the binding coverage.
-const OPEN_GAPS=Object.freeze({
- N34:Object.freeze({code:'DEDICATED_SOURCE_INTEGRITY_PROOF',type:'BLOCKED_TOOL_PUBLICATION',detail:'Dedicated system-supplier guard and original explicit-source lineage proof remain unpublished. Do not substitute catalogue reads for actual immutability negatives.'})
-});
+const OPEN_GAPS=Object.freeze({});
 function baseProfile(id){return canonical.SCENARIO_PROFILES[id]?.base||id;}
 function family(profile){
  if(canonical.DIRECT_CHROMIUM_SCENARIOS[profile])return 'CATALOGUE';
@@ -130,7 +129,8 @@ function executionOrder(cells){
 async function runAll({env,identity,getHealth}){
  const inventory=expand();
  assertReady(inventory);
- if(inventory.some(c=>c.profile==='N38'))await require('./campaign-n38-integration').inspect({env,identity});const cells=executionOrder(inventory),refundProofs=new Map();
+ if(inventory.some(c=>c.profile==='N38'))await require('./campaign-n38-integration').inspect({env,identity});
+ if(inventory.some(c=>c.profile==='N34'))await require('./campaign-n34-source').inspect({env,identity,getHealth});const cells=executionOrder(inventory),refundProofs=new Map();
  const cache=env.KOMERCE_RECIPE_CACHE;check(typeof cache==='string'&&path.isAbsolute(cache),'LOCAL_CAMPAIGN_CACHE_REQUIRED');
  const pending=path.join(cache,'g6-local-M02-pending-'+identity.db_fingerprint+'.json');
  check(!fs.existsSync(pending),'LOCAL_CAMPAIGN_PENDING_STOCK_RECONCILIATION');
