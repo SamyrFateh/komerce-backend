@@ -138,3 +138,6 @@ Le module `campaign-import-physical` réutilise la navigation Hub, l'atelier, le
 
 ### Réception qualité V3
 Le même candidat sélectionne désormais le contrat projeté par la vraie UI : historique ou V3. V3 relit supply/éligibilité, contrôle chaque observation conforme, POST receipt-checks natif, vérifie la réponse (pas un rejeu), les lignes de contrôle API et PostgreSQL, le colis conforme `V3-...` en QUALITY_CHECKED et ses allocations. Aucun défaut qualité, reliquat ou retour fournisseur n'est encore déclaré testé. Les preuves historiques et V3 restent distinctes. Aucun lancement.
+
+## Départ Hub et remise au transitaire
+Préfixe `campaign-import-departure` : contrôle de la population V2 et des placements directs avant toute expédition ; références EXP générées par le serveur, ouverture vide, rattachement de la KOMBOX exacte, avance DISPATCHED, puis vrai formulaire R4 HUB_HANDOVER et transition handed_over. Une expédition par atelier/relais/rail, preuves SIM-LOCAL, contrôle des lignes API/PG et conservation des placements ; projection client shipped uniquement lorsque le colis est entièrement parti, sans faux statut partiel. Le préfixe s'arrête à FORWARDER et demeure non exposé au lancement Windows. Pas de preuve de transport physique, ni de nouveau PASS. Le chemin de transit, douane, réception relais et remise reste à raccorder.
