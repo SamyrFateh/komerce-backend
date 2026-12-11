@@ -19,11 +19,11 @@ const handlers=Object.freeze({
  N07:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_DOUBLE_CLICK_DELTA_WITH_FIN_ORACLE',ready:true}),
  N08:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_CANONICAL_REPLAY_DELTA_WITH_FIN_ORACLE',ready:true}),
  N33:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_STOCK_TWO_VARIANT_CANDIDATE_ONLY',ready:false}),
- N11:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_REFUSAL_CANDIDATE_RUNTIME_QUALIFICATION_REQUIRED',ready:false}),
- N12:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_REFUSAL_CANDIDATE_RUNTIME_QUALIFICATION_REQUIRED',ready:false}),
- N13:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_PREFIX_READY_FOR_VARIABLE_SUPPLIER_CONFIRMATION',ready:false}),
- N14:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_PREFIX_READY_FOR_INVALID_RECEIPT_WITHOUT_PAYMENT_AUTHORIZATION',ready:false}),
- N40:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_PREFIX_READY_FOR_VARIABLE_PRICE_CONFIRMATION',ready:false}),
+ N11:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_SHARED_PURCHASING_EDGE_CANDIDATE',ready:true}),
+ N12:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_SHARED_PURCHASING_EDGE_CANDIDATE',ready:true}),
+ N13:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_SHARED_PURCHASING_EDGE_CANDIDATE',ready:true}),
+ N14:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_SHARED_PURCHASING_EDGE_CANDIDATE',ready:true}),
+ N40:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_SHARED_PURCHASING_EDGE_CANDIDATE',ready:true}),
  N21:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_V44_V2_EDGE_CANDIDATE',ready:true}),
  N23:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_V44_V2_EDGE_CANDIDATE',ready:true}),
  N24:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_V44_V2_EDGE_CANDIDATE',ready:true}),
@@ -105,7 +105,7 @@ async function runAll({env,identity,getHealth}){
   const h=handlers[cell.profile];check(h?.ready===true,'LOCAL_CAMPAIGN_HANDLER_NOT_READY');
   const run=require(h.module).run;check(typeof run==='function','LOCAL_CAMPAIGN_HANDLER_CONTRACT');
   try{
-   const proof=await run({env:{...env},identity,getHealth,market:cell.market,scenario:cell.profile,branch:cell.branch,configuration:cell.config});
+   const proof=await run({env:{...env},identity,getHealth,market:cell.market,scenario:cell.profile,branch:cell.branch,configuration:cell.config,importPrefix:h.family==='IMPORT'||h.family==='MIXED_MULTI_PO'});
    check(proof?.sha===identity.sha&&proof.db_fingerprint===identity.db_fingerprint&&proof.market===cell.market&&proof.external_effects===false&&(proof.scenario_id===cell.profile||(Array.isArray(proof.results)&&proof.results.length===1&&proof.results[0].id===cell.profile&&proof.results[0].branch===cell.branch)),'LOCAL_CAMPAIGN_RESULT_SCOPE_DRIFT');
    result.results.push({key:cell.key,verdict:proof.verdict,report_sha256:createHash('sha256').update(JSON.stringify(proof)).digest('hex')});save();
   }catch(e){
