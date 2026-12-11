@@ -118,11 +118,11 @@ async function main(args){
   const preparation=await require('./m06-prepare-command').prepare({env:process.env,identity,getHealth});
   return {preparation,diagnostic:await status(process.env,{diagnostic:true})};
  }
- if(['test','resume'].includes(args[0])&&args.length===2&&args[1]==='M06'){
+ if(['test','resume','retest'].includes(args[0])&&args.length===2&&args[1]==='M06'){
   const identity=await status();
   return require('./m06-complete-journey').runJourney({env:process.env,identity,getHealth,diagnose:()=>status(process.env,{diagnostic:true}),mode:args[0]});
  }
- throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06 | prepare M06 | test M06 | resume M06');
+ throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06 | prepare M06 | test M06 | resume M06 | retest M06');
 }
 if(require.main===module)main(process.argv.slice(2)).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{
  // Do not log raw driver errors, credentials or response bodies.
