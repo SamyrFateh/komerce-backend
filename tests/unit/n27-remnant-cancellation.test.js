@@ -90,6 +90,9 @@ describe('N27 remaining quantity decision',()=>{
     result=await readN27RemnantContext({orderReference:'K0N27A',actor:admin,db});
     expect(result.candidates).toEqual([]);
     expect(result.items.every(x=>x.phase==='UNKNOWN')).toBe(true);
+    db.query.mockResolvedValue({rows:[{order_item_id:ITEM1,supplier_pending:null,transport_pending:false}]});
+    result=await readN27RemnantContext({orderReference:'K0N27A',actor:admin,db});
+    expect(result.items[0].phase).toBe('UNKNOWN');expect(result.candidates).toEqual([]);
     base.blocked=true;
     db.query.mockResolvedValue({rows:[{order_item_id:ITEM1,supplier_pending:false,transport_pending:false}]});
     expect((await readN27RemnantContext({orderReference:'K0N27A',actor:admin,db})).candidates).toEqual([]);

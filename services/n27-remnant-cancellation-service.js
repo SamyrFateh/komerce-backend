@@ -43,7 +43,7 @@ async function readN27RemnantContext({ orderReference, actor, db = dbDefault }) 
   const byItem = new Map(phases.map(row => [String(row.order_item_id), row]));
   const phaseOf = itemId => {
     const row = byItem.get(String(itemId));
-    if (!row) return { phase: 'UNKNOWN', blocked_reason: 'phase_unresolved' };
+    if (typeof row?.supplier_pending !== 'boolean' || typeof row?.transport_pending !== 'boolean') return { phase: 'UNKNOWN', blocked_reason: 'phase_unresolved' };
     if (row?.transport_pending) return { phase: 'F3', blocked_reason: 'transport_pending' };
     if (row?.supplier_pending) return { phase: 'F2', blocked_reason: 'supplier_commitment_pending' };
     return { phase: 'F1', blocked_reason: null };
@@ -53,6 +53,7 @@ async function readN27RemnantContext({ orderReference, actor, db = dbDefault }) 
     ...phaseOf(item.id),
     uncollected_quantity: Math.max(0, item.quantity - item.qty_collected - item.qty_refunded),
   }));
+  const blocked = base.blocked || !['cash_relais', 'mobile_money'].includes(base.order.payment_mode);
   const itemById = new Map(items.map(item => [String(item.id), item]));
   const candidates = base.candidates.map(candidate => {
     const item = itemById.get(String(candidate.order_item_id));
@@ -60,7 +61,7 @@ async function readN27RemnantContext({ orderReference, actor, db = dbDefault }) 
     const available = Number(candidate.available_quantity);
     return {
       ...candidate, ...phase,
-      available_quantity: base.blocked || !item || phase.blocked_reason ||
+      available_quantity: blocked || !item || phase.blocked_reason ||
         !Number.isSafeInteger(available) || available < 1
         ? 0 : Math.min(available, item.uncollected_quantity),
     };
@@ -69,7 +70,7 @@ async function readN27RemnantContext({ orderReference, actor, db = dbDefault }) 
     ...base,
     items,
     candidates: candidates.filter(candidate => candidate.available_quantity > 0),
-    blocked: base.blocked || !['cash_relais', 'mobile_money'].includes(base.order.payment_mode),
+    blocked,
   };
 }
 
