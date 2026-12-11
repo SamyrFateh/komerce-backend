@@ -49,8 +49,8 @@ function matchesCheckout(b,f,relay,quote){
 }
 async function run({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false}){
  const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario);
- const relayV2=['N21','N23','N24','N29'].includes(scenario);
- const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||vendorEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||mixed||importing&&(['C01','C02','C03'].includes(configuration)||vendorEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
+ const relayV2=['N21','N23','N24','N29'].includes(scenario),savEdge=['N25','N26b'].includes(scenario);
+ const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||vendorEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||vendorEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
  const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33';
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check([root,cache,chrome].every(x=>typeof x==='string'&&path.isAbsolute(x)),'LOCAL_STOCK_CONFIG_INVALID');
@@ -73,7 +73,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  fs.mkdirSync(out);const report={schema:'G6_LOCAL_STOCK_V1',scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_effects:false,steps:[],writes:[],verdict:'NOT_PROVEN'};
  const save=()=>fs.writeFileSync(path.join(out,'journey.json'),JSON.stringify(report,null,2));
  const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
- const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:vendorEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
+ const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:scenario==='N26b'?'N26-N26b-'+MARKET:vendorEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
  const journalDir=path.join(out,'journal'),evidenceDir=path.join(out,'evidence');
  journal.create(journalDir,context);fs.mkdirSync(evidenceDir);
  let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false,intent=null,basket=null;
@@ -185,6 +185,14 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    }
   }else scope=pickActorScope(eligiblePairs,vault,MARKET);
   accounts.client=vault[scope.client_email];accounts.relay=vault[scope.agent_email];
+  if(savEdge){
+   check(/@komerce\.test$/i.test(scope.client_email)&&/@komerce\.test$/i.test(scope.agent_email),'LOCAL_SAV_MARKED_ACTORS_REQUIRED');
+   if(scenario==='N26b'){
+    const admins=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='admin' AND u.email=ANY($1::text[]) ORDER BY u.email",[Object.keys(vault)]);
+    const admin=admins.find(x=>vault[x.email]?.password);
+    check(admin,'LOCAL_N26B_PREREQ_MARKED_ADMIN');accounts.admin={...vault[admin.email],id:admin.id};
+   }
+  }
   report.actor_scope={user_id:scope.user_id,relais_id:scope.relais_id,agent_id:scope.agent_id};save();
   if(importing){
    // A previous unfinished M02 writer remains an absolute block for this
@@ -231,6 +239,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    const restricted=await actor('hub');try{const gr=await restricted.page.request.get('/api/hub/administration',{maxRedirects:0}),data=await gr.json();check(gr.ok()&&data.viewer_grants&&data.viewer_grants.supplier_payment!==true,'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB');}finally{await restricted.ctx.close();}
   }
   if(relayV2&&['N21','N24'].includes(scenario)){const witness=await actor(scenario==='N21'?'foreign':'agent2');await witness.ctx.close();}
+  if(scenario==='N26b'){const admin=await actor('admin');await admin.ctx.close();}
   stage('BUYER');const buyer=await actor('client'),p=buyer.page;
   await humanGoto(p,BASE+'/boutique/?market='+MARKET,{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>{const e=document.getElementById('k-hero-count');return e&&!e.hidden&&/[1-9]/.test(e.textContent||'')},{},{timeout:30000});
@@ -497,6 +506,10 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   check(final.length===1&&final[0].status==='CONSUMED'&&Number(final[0].reference_ordinal)===localOrdinal&&final[0].collection_scan_id,'LOCAL_STOCK_FINAL_SESSION_DRIFT');
   const oracle=mixed?{...(await mixedOracle.assertMixedPhase(db,order.id,'local_collected')),isolation:await localIsolation()}:await oracles.assertNoHubOrTransport(db,order.id,'collected');
   pass('LOCAL_CLIENT_PICKUP',{oracle,screenshot:await shot(relay,'04-pickup'),manual_v2_attestation:true});
+  if(savEdge){
+   report.sav=await relayEdges.sav({scenario,db,order,scope,relay,actor,market:MARKET,BASE,stage,pass,post,attest,persistIntent,report,save,shot,humanGoto,humanFill,humanClick,humanSelect,negative:req('./scripts/recette/canonical/negative-scenarios'),oracles});
+   assertFinished();await attest();report.verdict='LOCAL_'+scenario+'_SAV_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Native SAV and internal wallet only; no external payment; not yet executed in global campaign'];save();fs.unlinkSync(lock);lockHeld=false;return report;
+  }
   if(mixed){
    stage('M03_NOT_COLLECTED');
    const fact=await mixedOracle.assertMixedPhase(db,order.id,'local_collected');
