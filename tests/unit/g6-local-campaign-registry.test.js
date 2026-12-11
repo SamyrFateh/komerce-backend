@@ -214,3 +214,20 @@ test('N34 API refusal and business snapshots fail closed; no false successful de
  expect(()=>assertUnchanged({po_count:1},{po_count:1})).not.toThrow();
  expect(()=>assertUnchanged({po_count:1},{po_count:2})).toThrow('LOCAL_N34_BUSINESS_EFFECT_DRIFT');
 });
+
+
+test('global campaign fence survives failure and SHA changes: no automatic replay',()=>{
+ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+ const {campaignFencePath,reserveCampaign}=require('../../scripts/recette/local/campaign-registry');
+ const cache=fs.mkdtempSync(path.join(os.tmpdir(),'g6-campaign-fence-'));
+ const identity={sha:'a'.repeat(40),db_fingerprint:'b'.repeat(24)};
+ const out=path.join(cache,'g6-local-campaign-first','campaign.json');
+ try{
+  const fence=reserveCampaign(cache,identity,out);
+  expect(fence).toBe(campaignFencePath(cache,identity.db_fingerprint));
+  expect(JSON.parse(fs.readFileSync(fence,'utf8'))).toEqual({...identity,report:out,automatic_replay:false});
+  expect(()=>reserveCampaign(cache,identity,out)).toThrow('LOCAL_CAMPAIGN_ALREADY_STARTED_RECONCILE_FIRST');
+  expect(()=>reserveCampaign(cache,{...identity,sha:'c'.repeat(40)},out)).toThrow('LOCAL_CAMPAIGN_ALREADY_STARTED_RECONCILE_FIRST');
+  expect(()=>campaignFencePath(cache,'invalid')).toThrow('LOCAL_CAMPAIGN_CACHE_OR_FINGERPRINT_INVALID');
+ }finally{fs.rmSync(cache,{recursive:true,force:true});}
+});
