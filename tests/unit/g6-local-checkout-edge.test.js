@@ -5,6 +5,9 @@
  * @owner backend-core
  * @purpose Verify grouped local checkout probe scope, deltas and exact variants.
  * @impact-areas recette, checkout, safety
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
  */
 'use strict';
 const {checkEffects,replayPlan,twoLocalVariants,observeResponses}=require('../../scripts/recette/local/campaign-checkout-edge');
