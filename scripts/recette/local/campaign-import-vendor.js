@@ -89,7 +89,28 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   readiness.push({po_id:po.id,local_simulation_action_visible:true,live_supplier_readiness_certified:false});
  }
  pass('HUB_VENDOR_READINESS',{pos:readiness,screenshot:await shot(director,'05-local-readiness')});
- if(['N13','N40'].includes(scenario))return {prefix:true,reason:'LOCAL_VARIABLE_CONFIRMATION_GESTURE_NOT_BOUND',pos:readiness};
+ if(['N13','N40'].includes(scenario)){
+  check(expected.length===1&&pos[0].lines.length===1,'LOCAL_VARIABLE_CONFIRMATION_SINGLE_LINE');
+  const {po,open}=expected[0],line=po.lines[0],action=scenario==='N13'?'N13_SUPPLIER_BACKORDER':'N40_SUPPLIER_PRICE_GAP',oracleId=scenario==='N13'?'N13_BACKORDER_ORACLE':'N40_PRICE_GAP_ORACLE';
+  stage(action);
+  const panel=await open(page);
+  const sent=await gesture(po,'edge-sim-local-sent','sent',panel.locator('[data-v44-vendor-simulation="sent"]'),b=>matchesSimulation(b,po,false),[200]);
+  check(sent.simulated===true,'LOCAL_VARIABLE_CONFIRMATION_SEND_NOT_SIMULATED');const h=await read(po,'notified');
+  check(h.sent_at&&h.supplier_order_id==='SIM-LOCAL-'+po.id,'LOCAL_VARIABLE_CONFIRMATION_SENT_SCOPE');
+  const body=simulatedPayload(po,true),typed=scenario==='N13'?line.quantity-1:line.quantity,price=scenario==='N40'?Math.round(line.unit_price*1.1*100)/100+0.01:null;
+  body.lines[0].confirmed_quantity=typed;if(price!==null)body.lines[0].confirmed_unit_price=price;
+  // V44 offers a fixed-quantity/fixed-price simulation button. The variable
+  // supplier response is an explicit authenticated HTTP probe, not a fake UI.
+  const confirm=await probe(director,'negative-'+scenario+'-confirm','/api/purchasing/po/'+po.id+'/confirm',body);
+  const negative=req('./scripts/recette/canonical/negative-scenarios');
+  const oracle=()=>scenario==='N13'?negative.oracleN13(db,{orderId:order.id,poId:po.id,ordered:line.quantity,typed}):negative.oracleN40(db,{orderId:order.id,poId:po.id,confirm,quoted:line.unit_price});
+  if(scenario==='N13')check(confirm.http===200,'LOCAL_N13_BACKORDER_HTTP_'+confirm.http);
+  else check([400,409,422].includes(confirm.http),'LOCAL_N40_PRICE_VARIANCE_NOT_REFUSED');
+  await oracle();
+  pass(action,{confirm,typed_quantity:typed,typed_price:price,via:'AUTHENTICATED_API_PROBE',screenshot:await shot(director,'negative-'+scenario)});
+  stage(oracleId);const facts=await oracle(),finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
+  pass(oracleId,{oracle:facts,finance});return {scenario,confirm,oracle:facts};
+ }
  stage('HUB_VENDOR_SIMULATION');const finished=[];
  const {nativePaymentFields}=req('./scripts/recette/v44-r1-browser-controls');
  for(const {po,quote,open} of expected){
@@ -116,7 +137,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  }
  pass('HUB_VENDOR_SIMULATION',{pos:finished,screenshot:await shot(director,'06-local-vendor')});
  if(scenario==='N12')return edge();
- if(scenario==='N14')return {prefix:true,reason:'LOCAL_INVALID_RECEIPT_GESTURE_NOT_BOUND',pos:finished};
+ if(scenario==='N14')return {pos:finished,receiptEdge:true};
  return finished;
 }
 module.exports={run,quoteFor,simulatedPayload,matchesSimulation};
