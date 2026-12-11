@@ -76,7 +76,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
   }
   transition='READ_JOURNAL';j=journalState(cache,identity);
   if(mode==='resume')check(j,'LOCAL_NO_JOURNAL_TO_RESUME');
-  check(!j?.state.pending||(mode==='resume'&&((j.state.completed.length===8&&j.state.pending.stage_id==='M06_SHIPMENT_HANDOVER')||(j.state.completed.length===9&&j.state.pending.stage_id==='M06_FORWARDER')||(j.state.completed.length===10&&j.state.pending.stage_id==='M06_CUSTOMS'))),'LOCAL_RECONCILIATION_REQUIRED');
+  check(!j?.state.pending||(mode==='resume'&&((j.state.completed.length===8&&j.state.pending.stage_id==='M06_SHIPMENT_HANDOVER')||(j.state.completed.length===9&&j.state.pending.stage_id==='M06_FORWARDER')||(j.state.completed.length===10&&j.state.pending.stage_id==='M06_CUSTOMS')||(j.state.completed.length===12&&j.state.pending.stage_id==='M06_CLIENT_PICKUP'))),'LOCAL_RECONCILIATION_REQUIRED');
   if(!j?.state.completed.length){
    const d=await diagnose();
    check(d.visibility_ready===true,'LOCAL_BOUTIQUE_NOT_READY');
@@ -136,7 +136,8 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
   while(j.state.next_stage){
    const retryForwarder=mode==='resume'&&j.state.completed.length===9&&j.state.pending?.stage_id==='M06_FORWARDER';
    const retryCustoms=mode==='resume'&&j.state.completed.length===10&&j.state.pending?.stage_id==='M06_CUSTOMS';
-   check(!j.state.pending||retryForwarder||retryCustoms,'LOCAL_RECONCILIATION_REQUIRED');
+   const retryPickup=mode==='resume'&&j.state.completed.length===12&&j.state.pending?.stage_id==='M06_CLIENT_PICKUP';
+   check(!j.state.pending||retryForwarder||retryCustoms||retryPickup,'LOCAL_RECONCILIATION_REQUIRED');
    const g=groupFor(j.state.next_stage);check(g,'LOCAL_STAGE_ADAPTER_MISSING');
    transition='ATTEST_'+j.state.next_stage;await runtime();const completed=j.state.completed.map(c=>c.stage_id);
    const scope=g.name==='early'?{}:await bindScope();
@@ -148,7 +149,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    transition='BIND_ADAPTER_'+g.name.toUpperCase();const c=k=>accounts[k];
    const params={early:{accounts},receipt:{...c('hub'),director:c('director').email,directorPassword:c('director').password},kombox:c('hub'),departure:c('hub'),forwarder:c('forwarder'),customs:{actors:{admin:c('admin'),agent_hub:c('hub')}},relay:{actors:{admin:c('admin'),agent_relais:c('relay')}},pickup:{actors:{client:c('client'),agent_relais:c('relay')}},sav:{actors:{agent_relais:c('relay')}}}[g.name];
    const out=path.join(runRoot,g.name);
-   let forwarderResume=null,customsResume=null;
+   let forwarderResume=null,customsResume=null,pickupResume=null;
    if(retryForwarder){
     transition='RECONCILE_FORWARDER_NO_WRITE';
     forwarderResume=require('./m06-stage-checkpoint').validateForwarderNoWrite({out,reference:order.reference,state:j.state});
@@ -157,6 +158,10 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
     transition='RECONCILE_CUSTOMS_NO_WRITE';
     customsResume=require('./m06-stage-checkpoint').validateCustomsNoWrite({out,reference:order.reference,state:j.state});
    }
+   if(retryPickup){
+    transition='RECONCILE_PICKUP_CREDENTIAL_ONLY';
+    pickupResume=require('./m06-stage-checkpoint').validatePickupCredentialOnly({out,reference:order.reference,state:j.state});
+   }
    if(fs.existsSync(out)){
     // Preserve every old attempt; pending Forwarder requires a no-write proof.
     const history=path.join(runRoot,'attempt-history');fs.mkdirSync(history,{recursive:true});
@@ -164,9 +169,10 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
     fs.renameSync(out,archived);
     if(forwarderResume)forwarderResume.archived=archived;
     if(customsResume)customsResume.archived=archived;
+    if(pickupResume)pickupResume.archived=archived;
    }
    fs.mkdirSync(out);
-   const payload={...scope,...params,forwarderResume,customsResume,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,fingerprint:identity.db_fingerprint,sha:identity.sha,root,chrome:env.KOMERCE_RECIPE_CHROME,run:path.basename(runRoot),slow:450,pause:1,out,completed,
+   const payload={...scope,...params,forwarderResume,customsResume,pickupResume,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,fingerprint:identity.db_fingerprint,sha:identity.sha,root,chrome:env.KOMERCE_RECIPE_CHROME,run:path.basename(runRoot),slow:450,pause:1,out,completed,
     journal:{dir:j.dir,context:j.context,cache,name:g.name,group:g.stages}};
    transition='EXECUTE_'+g.name.toUpperCase();await closeDb();
    const child=await runActor(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'adapters',g.name+'.cjs')],{
