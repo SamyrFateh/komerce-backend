@@ -28,7 +28,7 @@
     { proof_ref: s(f.proof_ref), amount: s(f.amount) !== '' && Number.isFinite(Number(s(f.amount).replace(',', '.'))) ? Number(s(f.amount).replace(',', '.')) : s(f.amount), currency: s(f.currency) });
   const confirmPo = (id, f) => post(po(id, 'confirm'), only({}, f, ['supplier_order_id', 'tracking_url', 'tracking_number', 'notes', 'purchase_proof_ref', 'seller_label']));
   const simulateVendor = (id, lines, scope) => {
-    if(scope!==undefined&&scope!=='G6-LOCAL')throw new Error('Simulation scope invalid');
+    if(scope!==undefined&&scope!=='G6-LOCAL')throw new Error('LOCAL_VENDOR_SCOPE_INVALID');
     const prefix=scope==='G6-LOCAL'?'LOCAL':'STAGING';
     return lines
       ? post(po(id, 'confirm'), { simulated: true, supplier_order_id: 'SIM-'+prefix+'-' + id,
