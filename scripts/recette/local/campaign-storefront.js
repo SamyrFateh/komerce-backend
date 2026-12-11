@@ -8,7 +8,7 @@
  */
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module'),{randomUUID,createHash}=require('node:crypto'),{isDeepStrictEqual:equal}=require('node:util');
-const BASE='http://127.0.0.1:3917',MARKET='KM',EMAIL='g6-e2e-60bc319d@komerce.test';
+const BASE='http://127.0.0.1:3917',EMAIL='g6-e2e-60bc319d@komerce.test';
 const CELLS=Object.freeze([{id:'N01',branch:null},{id:'N02',branch:null},{id:'N05',branch:'NO_ACTIVE_SKU'},{id:'N05',branch:'SOI_INCOMPLETE'}].map(Object.freeze));
 const check=(v,code)=>{if(!v)throw Error(code)};
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -16,14 +16,14 @@ function safeCode(e){
  const s=String(e?.message||'');
  return /^[A-Z0-9_]+$/.test(s)?s:e?.name==='TimeoutError'?'LOCAL_STOREFRONT_UI_TIMEOUT':'LOCAL_STOREFRONT_ERROR';
 }
-function canonicalReads(source,{db,cell,branches,report}){
+function canonicalReads(source,{db,cell,branches,report,market='KM'}){
  // Only the read-only fixture selection and before/after functions are imported.
  // The staging guard, user provisioner, OTP, writes and main are NEVER evaluated.
  const start=source.indexOf('async function productFixture()'),end=source.indexOf('async function fixtureBuyer()',start);
  check(start>=0&&end>start,'LOCAL_STOREFRONT_CANONICAL_ANCHORS');
  const readSource=source.slice(start,end);
  check(!/\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP)\b/i.test(readSource),'LOCAL_STOREFRONT_CANONICAL_WRITE_FORBIDDEN');
- return new Function('db','SCENARIO','MARKET','BRANCH','env','report','check','assertRouteMissing','readRouteAvailability','assertSupplierPublicationBlocked',readSource+'\nreturn {productFixture,productMarketTruth,stockAvailable};')(db,cell.id,MARKET,cell.branch,{},report,check,branches.assertRouteMissing,branches.readRouteAvailability,branches.assertSupplierPublicationBlocked);
+ return new Function('db','SCENARIO','MARKET','BRANCH','env','report','check','assertRouteMissing','readRouteAvailability','assertSupplierPublicationBlocked',readSource+'\nreturn {productFixture,productMarketTruth,stockAvailable};')(db,cell.id,market,cell.branch,{},report,check,branches.assertRouteMissing,branches.readRouteAvailability,branches.assertSupplierPublicationBlocked);
 }
 function assertNoEffects(before,after,stockBefore,stockAfter,truthBefore,truthAfter){
  check(equal(before,after),'LOCAL_STOREFRONT_BUYER_EFFECT_DRIFT');
@@ -42,7 +42,9 @@ async function search(page,name,humanFill){
  check(await drop.locator('.k-search-empty, .k-search-item').count()>0,'LOCAL_STOREFRONT_SEARCH_NOT_RENDERED');
  return drop;
 }
-async function run({env,identity,getHealth}){
+async function run({env,identity,getHealth,market='KM',scenario=null}){
+ const MARKET=market;check(['KM','CM','CG'].includes(MARKET),'LOCAL_STOREFRONT_MARKET_INVALID');
+ const cells=scenario?CELLS.filter(x=>x.id===scenario):CELLS;check(cells.length>0,'LOCAL_STOREFRONT_SCENARIO_INVALID');
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check(path.isAbsolute(root)&&path.isAbsolute(cache)&&path.isAbsolute(chrome),'LOCAL_STOREFRONT_CONFIG_INVALID');
  const accounts=JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'null');delete env.KOMERCE_RECIPE_ACCOUNTS;
@@ -71,11 +73,14 @@ async function run({env,identity,getHealth}){
   const {rows:buyers}=await db.query("SELECT u.id FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.email=$1 AND u.role='client'",[EMAIL]);
   check(buyers.length===1,'LOCAL_STOREFRONT_MARKED_CLIENT_REQUIRED');
   const buyerId=buyers[0].id;
-  const {rows:positive}=await db.query("SELECT id,name FROM products WHERE product_ref='E2E-M06-DUO1-LOCAL' AND is_active AND is_available");
+  const sellable=await req('./scripts/recette/canonical/m03-prereq').readSellable(db,MARKET);
+  const control=sellable.find(x=>x.local_available>=1)||sellable.find(x=>x.import_ready);
+  check(control,'LOCAL_STOREFRONT_POSITIVE_CONTROL_MISSING');
+  const {rows:positive}=await db.query('SELECT id,name FROM products WHERE id=$1 AND is_active AND is_available',[control.id]);
   check(positive.length===1,'LOCAL_STOREFRONT_POSITIVE_CONTROL_MISSING');
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
   browser=await chromium.launch({executablePath:chrome,headless:false,slowMo:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
-  for(const cell of CELLS){
+  for(const cell of cells){
    const key=cell.id+(cell.branch?'-'+cell.branch:''),dir=path.join(out,key);fs.mkdirSync(dir);
    const report={scenario_id:cell.id,branch:cell.branch,market:MARKET,environment:'LOCAL_TECHNICAL_ONLY',certified:false,gesture_source:'CHROMIUM',canonical_source_sha256:hash(source),verdict:'NOT_PROVEN',blocked:[]};
    const persist=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2));
@@ -83,7 +88,7 @@ async function run({env,identity,getHealth}){
    console.log('[RUNNING] '+key+' / '+MARKET);persist();
    try{
     await attest();
-    reader=canonicalReads(source,{db,cell,branches,report});
+    reader=canonicalReads(source,{db,cell,branches,report,market:MARKET});
     f=await reader.productFixture();checkPrecondition(cell.id,f.precondition);
     report.product_ref=f.ref;report.precondition=f.precondition;
     before=await snapshotBuyerEffects(db,buyerId);
@@ -99,14 +104,14 @@ async function run({env,identity,getHealth}){
      report.blocked.push({method:r.method(),path:u.pathname});unsafe=true;persist();return route.abort();
     });
     page=await ctx.newPage();
-    await humanGoto(page,BASE+'/login.html?next='+encodeURIComponent('/boutique/?market=KM'));
+    await humanGoto(page,BASE+'/login.html?next='+encodeURIComponent('/boutique/?market='+MARKET));
     await humanFill(null,page.locator('#email'),EMAIL);await humanFill(null,page.locator('#password'),client.password);
     const login=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST',{timeout:20000});
     await humanClick(null,page.locator('#btn-submit'));check((await login).status()===200&&!auth,'LOCAL_STOREFRONT_LOGIN_FAILED');
     await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html',{timeout:20000});
     const me=await page.request.get('/api/auth/me'),who=await me.json();
     check(me.ok()&&(who.user||who).id===buyerId&&(who.user||who).role==='client','LOCAL_STOREFRONT_ACTOR_DRIFT');
-    await humanGoto(page,BASE+'/boutique/?market=KM',{waitUntil:'domcontentloaded'});
+    await humanGoto(page,BASE+'/boutique/?market='+MARKET,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>{const e=document.getElementById('k-hero-count');return e&&!e.hidden&&/[1-9]/.test(e.textContent||'')},{},{timeout:30000});
     const good=await search(page,positive[0].name,humanFill);
     check(await good.locator('.k-search-item[data-id="'+positive[0].id+'"]').count()===1,'LOCAL_STOREFRONT_POSITIVE_CONTROL_NOT_VISIBLE');
