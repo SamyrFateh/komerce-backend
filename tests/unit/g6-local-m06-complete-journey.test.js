@@ -141,3 +141,15 @@ test('native shipment chooser selects the exact existing option and refuses wron
  control.evaluate=async()=>({tag:'INPUT',readOnly:true});await chooseExistingReference(page,control,value,{humanSelect,humanFill});
  observed='EXP-2026-0007';await expect(chooseExistingReference(page,control,value,{humanSelect,humanFill})).rejects.toThrow('LOCAL_SHIPMENT_READONLY_REFERENCE_DRIFT');
 });
+
+test('generated customs reference is strict and original no-write attempt is retained',()=>{
+ const {isCustomsReference,validateCustomsNoWrite}=require('../../scripts/recette/local/m06-stage-checkpoint');
+ expect(isCustomsReference('CUS-20261211-ABC234')).toBe(true);expect(isCustomsReference('SIM-LOCAL-DOU-ABC')).toBe(false);
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'m06-customs-')),out=path.join(root,'customs'),reference='KM-MO01-B7Q4X00';fs.mkdirSync(out);
+ try{const state={completed:ids.slice(0,10),pending:{stage_id:ids[10],intent_id:'existing'},next_stage:ids[10],order:{order_reference:reference}};
+ const p={reference,environment:'LOCAL_TECHNICAL_ONLY',certified:false,steps:[...ids.slice(0,10).map(id=>({id,state:'PASS'})),{id:ids[10],state:'RUNNING'},{id:ids[10],state:'FAIL'}]};
+ fs.writeFileSync(path.join(out,'progress.json'),JSON.stringify(p));fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({reference,environment:'LOCAL_TECHNICAL_ONLY',certified:false,events:[],customs:[]}));
+ expect(validateCustomsNoWrite({out,reference,state}).intent_id).toBe('existing');
+ fs.writeFileSync(path.join(root,'m06-local-customs-'+reference+'.write-journal.json'),'[]');expect(()=>validateCustomsNoWrite({out,reference,state})).toThrow('LOCAL_CUSTOMS_WRITE_JOURNAL_EXISTS');
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
