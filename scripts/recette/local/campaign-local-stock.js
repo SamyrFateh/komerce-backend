@@ -47,10 +47,20 @@ function matchesCheckout(b,f,relay,quote){
  const i=b?.items?.[0];
  return b?.items?.length===1&&i.product_id===f.product_id&&Number(i.quantity)===1&&deep(Object.entries(i.variant_combo||{}).sort(),Object.entries(f.variant_combo||{}).sort())&&b.payment_mode==='cash_relais'&&!b.use_wallet&&(relay===undefined||b.relais_id===relay)&&(quote===undefined||Number(b.expected_total_kmf)===quote);
 }
+function projectDashboardTruth(detail,dashboard,scope){
+ const o=detail?.order,s=detail?.summary,p=dashboard?.period_definition;
+ const numeric=x=>(typeof x==='number'||typeof x==='string'&&x.trim()!=='')&&Number.isFinite(Number(x));
+ check(typeof scope==='string'&&scope.trim()&&o?.simulation_scope===scope,'LOCAL_N30_SIMULATION_SCOPE_DRIFT');
+ check(o.status==='available'&&o.payment?.status==='paid'&&numeric(o.payment.total_kmf)&&Number(o.payment.total_kmf)>0&&[s?.items,s?.quantity,s?.parcels].every(x=>Number.isSafeInteger(x)&&x>=0)&&s.items===1&&s.quantity===1,'LOCAL_N30_ORDER_360_SHAPE');
+ const candidates=Array.isArray(dashboard?.kpis)?dashboard.kpis.filter(k=>k?.key==='ca_encaisse'):[];
+ check(candidates.length===1&&numeric(candidates[0].value)&&Number(candidates[0].value)>=0,'LOCAL_N30_COMMERCIAL_KPI_MISSING_OR_AMBIGUOUS');
+ check(typeof p?.from==='string'&&typeof p?.to==='string'&&Number.isFinite(Date.parse(p.from))&&Number.isFinite(Date.parse(p.to))&&Date.parse(p.from)<Date.parse(p.to),'LOCAL_N30_KPI_WINDOW_INVALID');
+ return {order360:{http:200,status:o.status,payment_status:o.payment.status,total_kmf:o.payment.total_kmf,simulation_scope:scope,items:s.items,quantity:s.quantity,parcels:s.parcels},commerce:{http:200,ca_value:candidates[0].value,from:p.from,to:p.to}};
+}
 async function run({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false}){
  const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),importEdge=vendorEdge||logisticsEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
- const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
+ const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N30','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
  const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33';
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check([root,cache,chrome].every(x=>typeof x==='string'&&path.isAbsolute(x)),'LOCAL_STOCK_CONFIG_INVALID');
@@ -223,6 +233,11 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
     check(admin,'LOCAL_N26B_PREREQ_MARKED_ADMIN');accounts.admin={...vault[admin.email],id:admin.id};
    }
   }
+  if(scenario==='N30'){
+   const admins=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='admin' AND u.email=ANY($1::text[]) ORDER BY u.email",[Object.keys(vault)]);
+   const admin=admins.find(x=>vault[x.email]?.password&&x.id!==scope.user_id&&x.id!==scope.agent_id);
+   check(admin,'LOCAL_N30_PREREQ_MARKED_ADMIN');accounts.admin={...vault[admin.email],id:admin.id};
+  }
   report.actor_scope={user_id:scope.user_id,relais_id:scope.relais_id,agent_id:scope.agent_id};save();
   if(importing){
    // A previous unfinished M02 writer remains an absolute block for this
@@ -298,7 +313,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   if(relayV2&&['N21','N22','N24'].includes(scenario)){const witness=await actor(scenario==='N24'?'agent2':'foreign');await witness.ctx.close();}
   if(scenario==='N22'){const witness=await actor('client2');const {relays}=await (await witness.page.request.get('/api/pickup/client-session/relays')).json();check(relays?.filter(x=>x.relais_id===secondOrder.relais_id&&x.available===1&&x.orders===1).length===1,'LOCAL_N22_SECOND_ELIGIBILITY');await witness.ctx.close();}
   if(crossMarket){const witness=await actor('hub');await witness.ctx.close();}
-  if(scenario==='N26b'){const admin=await actor('admin');await admin.ctx.close();}
+  if(['N26b','N30'].includes(scenario)){const admin=await actor('admin');await admin.ctx.close();}
   stage('BUYER');const buyer=await actor('client'),p=buyer.page;
   await humanGoto(p,BASE+'/boutique/?market='+MARKET,{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>{const e=document.getElementById('k-hero-count');return e&&!e.hidden&&/[1-9]/.test(e.textContent||'')},{},{timeout:30000});
@@ -553,6 +568,26 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    report.cross_market=await relayEdges.crossMarket({db,order,foreign:foreignOrder,scope,market:MARKET,BASE,relay,customer,hub,stage,pass,attest,persistIntent,report,save,humanGoto,negative:req('./scripts/recette/canonical/negative-scenarios'),oracles});
    await customer.ctx.close();await hub.ctx.close();assertFinished();await attest();report.verdict='LOCAL_N32_CROSS_MARKET_TECHNICAL_ONLY';report.full_chain_certified=false;save();fs.unlinkSync(lock);lockHeld=false;return report;
   }
+  if(scenario==='N30'){
+   const admin=await actor('admin');
+   try{
+    await attest();stage('N30_TRUTH_COMPARE');
+    const before=await orderRead(),writes=report.writes.length;
+    check(typeof before.simulation_scope==='string'&&before.simulation_scope.length>0,'LOCAL_N30_PREREQ_SIMULATION_SCOPE');
+    const get=async endpoint=>{check(!admin.ticket&&admin.blocked.length===0,'LOCAL_N30_READ_SCOPE');const response=await admin.page.request.get(BASE+endpoint,{maxRedirects:0,maxRetries:0,timeout:30000});check(response.status()===200,'LOCAL_N30_READ_HTTP_'+response.status());return response.json();};
+    const detail=await get('/api/admin/entities/orders/'+encodeURIComponent(order.reference));
+    const dashboard=await get('/api/admin/dashboard/commerce?period=7');
+    const reads=projectDashboardTruth(detail,dashboard,before.simulation_scope);
+    check(admin.blocked.length===0&&writes===report.writes.length&&deep(before,await orderRead()),'LOCAL_N30_READ_MUTATION_OR_SCOPE_DRIFT');
+    pass('N30_TRUTH_COMPARE',{...reads,via:'AUTHENTICATED_CHROMIUM_CONTEXT_GET_NOT_UI'});
+    stage('N30_TRUTH_ORACLE');await attest();
+    const oracle=await req('./scripts/recette/canonical/negative-scenarios').oracleN30(db,{orderId:order.id,...reads});
+    check(oracle.order_360_matches_pg===true&&oracle.order_in_window===true&&oracle.order_simulation_scope===before.simulation_scope&&Number(oracle.scoped_fixtures_excluded_kmf)>0,'LOCAL_N30_CANONICAL_ORACLE_INCOMPLETE');
+    check(admin.blocked.length===0&&writes===report.writes.length&&deep(before,await orderRead()),'LOCAL_N30_ORDER_MUTATED_DURING_ORACLE');
+    pass('N30_TRUTH_ORACLE',{oracle});assertFinished();await attest();
+    report.verdict='LOCAL_N30_DASHBOARD_TRUTH_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Authenticated GET through Chromium context, not dashboard UI navigation proof; available simulated order retained; marked admin and quiet window required'];save();fs.unlinkSync(lock);lockHeld=false;return report;
+   }finally{await admin.ctx.close();}
+  }
   if(scenario==='N31'){
    stage('N31_FX_SNAPSHOT_ORACLE');
    const fx=await req('./scripts/recette/canonical/negative-scenarios').oracleN31(db,{orderId:order.id,market:MARKET});
@@ -620,4 +655,4 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  }catch(e){report.failure={stage:phase,reason:safe(e)};report.verdict='BLOCKED';save();console.log('[ROUGE] '+phase+' '+report.failure.reason);console.log('RAPPORT '+path.join(out,'journey.json'));throw Error(report.failure.reason);}
  finally{if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});save();}
 }
-module.exports={matchesCheckout,selectStockSku,exactLocalPickupOrders,exactLocalScan,pickActorScope,STOCK_REFS,run};
+module.exports={matchesCheckout,selectStockSku,exactLocalPickupOrders,exactLocalScan,pickActorScope,projectDashboardTruth,STOCK_REFS,run};

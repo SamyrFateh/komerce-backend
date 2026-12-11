@@ -33,6 +33,7 @@ describe('local campaign scope',()=>{
   expect(c.proof_scope).toBe('WIRING_ONLY_NOT_EXECUTION');
   expect(c.byScenario.find(x=>x.id==='M02')).toMatchObject({required:3,bound:3});
   expect(c.byScenario.find(x=>x.id==='N09')).toMatchObject({required:3,bound:3});
+  expect(c.byScenario.find(x=>x.id==='N30')).toMatchObject({required:3,bound:3});
   expect(c.byScenario.find(x=>x.id==='N31')).toMatchObject({required:3,bound:0,partial:3});
  });
 });
@@ -72,4 +73,14 @@ describe('existing durable journal admits explicitly bound canonical profiles wi
    expect(()=>journal.inspect(dir,{...context,market:'KM'})).toThrow();
   }finally{fs.rmSync(root,{recursive:true,force:true});}
  });
+});
+
+test('N30 projection requires simulated order, one KPI and a valid window',()=>{
+ const {projectDashboardTruth:project}=require('../../scripts/recette/local/campaign-local-stock');
+ const detail={order:{status:'available',payment:{status:'paid',total_kmf:100},simulation_scope:'G6-LOCAL'},summary:{items:1,quantity:1,parcels:1}};
+ const dashboard={kpis:[{key:'ca_encaisse',value:200}],period_definition:{from:'2026-12-01T00:00:00Z',to:'2026-12-08T00:00:00Z'}};
+ expect(project(detail,dashboard,'G6-LOCAL').commerce.ca_value).toBe(200);
+ expect(()=>project({...detail,order:{...detail.order,simulation_scope:null}},dashboard,'G6-LOCAL')).toThrow('LOCAL_N30_SIMULATION_SCOPE_DRIFT');
+ expect(()=>project(detail,{...dashboard,kpis:[...dashboard.kpis,...dashboard.kpis]},'G6-LOCAL')).toThrow('LOCAL_N30_COMMERCIAL_KPI_MISSING_OR_AMBIGUOUS');
+ expect(()=>project(detail,{...dashboard,period_definition:{from:'bad',to:'bad'}},'G6-LOCAL')).toThrow('LOCAL_N30_KPI_WINDOW_INVALID');
 });

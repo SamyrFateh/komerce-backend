@@ -39,6 +39,7 @@ const handlers=Object.freeze({
  N26b:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_SAV_NATIVE_SUFFIX_CANDIDATE',ready:true}),
  N32:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_CANONICAL_RIGHTS_TABLE_REQUIRES_MARKED_FOREIGN_PO_AND_RESTRICTED_HUB',ready:true}),
  N09:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_TECHNICAL_UI_REFUSAL',ready:true}),
+ N30:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_ORDER_360_AND_GLOBAL_COMMERCIAL_KPI_GET_CANDIDATE',ready:true}),
  N31:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'DISPLAY_ONLY_NO_REFUND',ready:false}),
  N01:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N02:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
