@@ -85,9 +85,33 @@ async function status(env=process.env,{diagnostic=false}={}){
   return {...identity,...result};
  }finally{await db.end().catch(()=>{});}
 }
+async function inspectPickup(env=process.env){
+ const identity=await status(env),fs=require('node:fs'),path=require('node:path');
+ const {journalState}=require('./m06-complete-journey');
+ const j=journalState(env.KOMERCE_RECIPE_CACHE,identity);
+ check(j?.state.completed.length===12&&j.state.pending?.stage_id==='M06_CLIENT_PICKUP','LOCAL_PICKUP_DIAG_STAGE_REQUIRED');
+ const run=path.join(env.KOMERCE_RECIPE_CACHE,'m06-permanent-run-'+j.context.run_id);
+ const marker=JSON.parse(fs.readFileSync(path.join(run,'m06-local-pickup-'+j.state.order.order_reference+'.write-journal.json'),'utf8'));
+ const report=JSON.parse(fs.readFileSync(path.join(run,'pickup','report.json'),'utf8'));
+ check(report.reference===j.state.order.order_reference&&Array.isArray(marker)&&Array.isArray(report.events),'LOCAL_PICKUP_DIAG_SCOPE_DRIFT');
+ const {Client}=require('pg');
+ const db=new Client({host:'127.0.0.1',port:5433,database:DATABASE,user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:8000,options:'-c default_transaction_read_only=on'});
+ try{
+  await db.connect();
+  const local=await computeDbFingerprint(db),{rows:[socket]}=await db.query("SELECT host(inet_server_addr()) AS host,inet_server_port() AS port,current_setting('transaction_read_only') AS ro");
+  check(local.fingerprint===identity.db_fingerprint&&socket.host==='127.0.0.1'&&Number(socket.port)===5433&&socket.ro==='on','LOCAL_PICKUP_DIAG_DB_DRIFT');
+  const {rows:[order]}=await db.query("SELECT o.id,o.reference,o.status,o.payment_status,COALESCE((SELECT sum(pi.qty_received)::int FROM parcel_items pi JOIN order_items oi ON oi.id=pi.order_item_id WHERE oi.order_id=o.id),0) received,COALESCE((SELECT sum(pi.qty_collected)::int FROM parcel_items pi JOIN order_items oi ON oi.id=pi.order_item_id WHERE oi.order_id=o.id),0) collected FROM orders o WHERE o.id=$1 AND o.reference=$2",[j.state.order.order_id,j.state.order.order_reference]);
+  check(order,'LOCAL_PICKUP_DIAG_ORDER_MISSING');
+  const {rows:sessions}=await db.query("SELECT s.status,s.expires_at,s.expires_at>now() AS valid,s.opened_at IS NOT NULL AS opened,s.closed_at IS NOT NULL AS closed,s.attempts,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id AND i.order_id=o.id) AS scanned,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id AND i.order_id<>o.id) AS other_order_scans FROM pickup_client_sessions s JOIN orders o ON o.user_id=s.user_id AND o.relais_id=s.relais_id WHERE o.id=$1 AND s.created_at >= $2::timestamptz ORDER BY s.created_at",[order.id,marker[0].time]);
+  const readsPath=path.join(run,'pickup','api-reads.jsonl');
+  const reads=fs.existsSync(readsPath)?fs.readFileSync(readsPath,'utf8').trim().split(/\r?\n/).filter(Boolean).map(x=>JSON.parse(x)):[];
+  return {mode:'LOCAL_PICKUP_READ_ONLY',order:{reference:order.reference,status:order.status,received:order.received,collected:order.collected},sessions,write_keys:marker.map(x=>x.key),http_events:report.events.map(x=>({key:x.key,http:x.http})),recent_read_failures:reads.filter(x=>x.failure||x.status>=400).slice(-12).map(x=>({role:x.role,path:String(x.path||'').replace(/[a-f0-9-]{36}/gi,':id'),status:x.status||null,failure:!!x.failure})),execution_authorized:false};
+ }finally{await db.end().catch(()=>{});}
+}
 async function main(args){
  if(args[0]==='plan'&&args.length===2)return plan(args[1]);
  if(args[0]==='status'&&args.length===1)return status();
+ if(args[0]==='inspect-pickup'&&args.length===2&&args[1]==='M06')return inspectPickup();
  if(args[0]==='diagnose'&&args.length===2&&args[1]==='M06')return status(process.env,{diagnostic:true});
  if(args[0]==='prepare'&&args.length===2&&args[1]==='M06'){
   const identity=await status();
