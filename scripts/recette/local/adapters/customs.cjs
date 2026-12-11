@@ -75,6 +75,9 @@ async function session(role){
  await humanClick(null,page.locator('#btn-submit'));check((await pending).status()===200,'LOCAL_LOGIN_FAILED');await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html',{timeout:20000});
  const me=await page.request.get('/api/auth/me');const identity=await me.json();check(me.ok()&&identity.role===role&&identity.email===account.email,'LOCAL_ACTOR_MISMATCH');return {page,ctx,blocked};
 }
+let actualCustomsReference=null;
+const {isCustomsReference,adaptCustomsR4}=require('../m06-stage-checkpoint');
+function bindCustomsReference(ref){check(isCustomsReference(ref)&&(!actualCustomsReference||actualCustomsReference===ref),'LOCAL_CUSTOMS_REFERENCE_DRIFT');actualCustomsReference=ref;}
 function r4Factory(){
  const source=src('v44-r4-m01-checkpoint.js');
  const referenceFill=/await humanFill\(page,\s*reader\.locator\('\[name="reference"\]'\),\s*checkpoint\.shipment_ref\);/g;
@@ -87,11 +90,11 @@ function r4Factory(){
  const exactHandoverPost=async({page,endpoint,button,body,blocked})=>{
   check(endpoint===BASE+'/api/admin/workspaces/shipping-customs/market/KM/customs/shipments'||endpoint.startsWith(BASE+'/api/admin/workspaces/shipping-customs/market/KM/international/'+input.shipment_binding.shipment_ref+'/'),'LOCAL_R4_ENDPOINT');
   const json=await gesture({page,blocked},activeKey,endpoint.slice(BASE.length),button,b=>isDeepStrictEqual(b,body));
-  check(json.ok===true,'LOCAL_R4_RESPONSE_INVALID');return {status:report.events.at(-1).http,result:json.result};
+  check(json.ok===true,'LOCAL_R4_RESPONSE_INVALID');if(activeKey==='customs-create'){check(report.events.at(-1).http===201&&isCustomsReference(json.result?.shipment?.reference),'LOCAL_CUSTOMS_GENERATED_REFERENCE_INVALID');bindCustomsReference(json.result.shipment.reference);report.customs_reference=actualCustomsReference;save();}return {status:report.events.at(-1).http,result:json.result};
  };
- const bindings={chooseExistingReference:require('../m06-stage-checkpoint').chooseExistingReference,BASE,UUID,REF:/^[A-Za-z0-9_-]{1,96}$/,REFERENCE:REF,requireProof:check,require:localRequire,exactHandoverPost,qualifyPostgres:sharedR4.qualifyPostgres,qualifyApi:sharedR4.qualifyApi,goldenQuantity:req('./scripts/recette/v44-r1-browser-controls').goldenQuantity,isDeepStrictEqual};
+ const bindings={readCustomsReference:()=>actualCustomsReference,bindCustomsReference,isCustomsReference,chooseExistingReference:require('../m06-stage-checkpoint').chooseExistingReference,BASE,UUID,REF:/^[A-Za-z0-9_-]{1,96}$/,REFERENCE:REF,requireProof:check,require:localRequire,exactHandoverPost,qualifyPostgres:sharedR4.qualifyPostgres,qualifyApi:sharedR4.qualifyApi,goldenQuantity:req('./scripts/recette/v44-r1-browser-controls').goldenQuantity,isDeepStrictEqual};
  const transport=section(s,'const TRANSPORT_STEPS =','const customsReference =').replaceAll('SIM-STAGING-','SIM-LOCAL-').replace("step && env.GITHUB_EVENT_NAME === 'issues'","step && env.LOCAL_TECHNICAL_ONLY === true");
- const customs=section(s,'const customsReference =','async function main(').replaceAll('SIM-STAGING-','SIM-LOCAL-').replace("step && env.GITHUB_EVENT_NAME === 'issues'","step && env.LOCAL_TECHNICAL_ONLY === true");
+ const customs=adaptCustomsR4(section(s,'const customsReference =','async function main(').replaceAll('SIM-STAGING-','SIM-LOCAL-').replace("step && env.GITHUB_EVENT_NAME === 'issues'","step && env.LOCAL_TECHNICAL_ONLY === true"));
  const f=new Function(...Object.keys(bindings),section(s,'async function navigateNative(','// Reconcile the exact marked order')+section(s,'async function scanHandover(','async function transitionHandover(')+section(s,'async function openProofPanel(','const TRANSPORT_STEPS =')+transport+customs+'\nreturn {navigateNative,priorScan,continueCustoms,CUSTOMS_STEPS,customsSnapshot};')(...Object.values(bindings));
  return {...f,setKey:key=>{activeKey=key;}};
 }
@@ -123,12 +126,18 @@ async function main(){
  const initial=await r4.customsSnapshot({db,checkpoint:c,page,url,env,actor:identity,completed:0,date});check(initial.physical.stage==='arrived'&&initial.record===null,'LOCAL_CUSTOMS_PRECONDITION');
  console.log('[PASS] DOUANE preflight API / PostgreSQL');
  for(const id of ['BUYER','RELAY_CASH','HUB_PO','HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER'])status(id,'PASS','existing PostgreSQL checkpoint');
+ if(input.customsResume){
+  // The initial snapshot independently verifies the full transport event chain, arrival and no customs link or payment.
+  fs.writeFileSync(path.join(OUT,'reconciliation.json'),JSON.stringify({intent_id:input.customsResume.intent_id,progress_sha256:input.customsResume.progress_sha256,report_sha256:input.customsResume.report_sha256,shipment_id:c.shipment_id,stage:'arrived',customs_link:null,independent_pg_readback:true},null,2),{flag:'wx'});
+  console.log('[VERT] DOUANE : intention sans écriture métier précédente conservée');
+ }
  status('M06_CUSTOMS','RUNNING','V44 customs and local delivery');report.checkpoint=c;report.hubProof=hubProof;report.handoffProof=handoffProof;report.acceptedProof=acceptedProof;report.customsDate=date;report.customs=[];save();
  for(const step of r4.CUSTOMS_STEPS){
   if(role!==step.role){check(blocked.length===0,'LOCAL_UNEXPECTED_ADMIN_WRITE');role=step.role;actor=await session(role);const entry=new URL('/admin',BASE);entry.hash=new URLSearchParams({shippingMarket:'KM',shipment:c.shipment_ref}).toString();await r4.navigateNative(page,entry.href,'LOCAL_R4_NATIVE_HUB_UNAVAILABLE');}
   r4.setKey(step.key);console.log('[RUNNING] DOUANE '+step.key);
   const proof=await r4.continueCustoms({env:{...env,G6_V44_R4_MODE:step.key},page,blocked,db,checkpoint:c,runtime,url});
   check(proof.step===step.key&&proof.stage===step.to,'LOCAL_CUSTOMS_STEP_INVALID');
+  if(step.verb==='create'){check(proof.customs?.reference===actualCustomsReference,'LOCAL_CUSTOMS_GENERATED_PROOF_DRIFT');report.customs_reference=actualCustomsReference;}
   report.customs.push({...proof,verdict:'LOCAL_TECHNICAL_API_PG_PASS'});save();console.log('[PASS] DOUANE '+step.key+' / API / PostgreSQL / '+proof.stage);
  }
  me=await page.request.get('/api/auth/me');identity=await me.json();check(me.ok()&&identity.role==='agent_hub','LOCAL_HUB_IDENTITY_INVALID');
