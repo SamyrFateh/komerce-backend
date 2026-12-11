@@ -5,6 +5,9 @@
  * @owner backend-core
  * @purpose Test exact local transport and customs payload and event history.
  * @impact-areas recette, logistics, customs, safety
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
  */
 'use strict';
 const t=require('../../scripts/recette/local/campaign-import-forwarder');
