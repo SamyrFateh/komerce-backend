@@ -22,7 +22,7 @@ const BASE='http://127.0.0.1:3917',ID=input.order_id,PO=input.po_id,REF=input.re
 const API='/api/admin/workspaces/operations/market/KM',OUT=input.out,UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const check=(ok,code)=>{if(!ok)throw Error(code)};
 const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:input.pg,ssl:false,connectionTimeoutMillis:5000,options:'-c default_transaction_read_only=on'});
-let browser,ctx,page,current='LOCAL_PREFLIGHT',armed=null,auth=true,blocked=[];
+let browser,ctx,page,current='LOCAL_PREFLIGHT',phase='PREFLIGHT',armed=null,auth=true,blocked=[];
 const progress={scenario:'M06',reference:REF,environment:'LOCAL_TECHNICAL_ONLY',certified:false,steps:[],checkpoints:[]};
 const saveProgress=()=>fs.writeFileSync(path.join(OUT,'progress.json'),JSON.stringify(progress,null,2));
 function status(id,state,reason){current=id;progress.steps.push({id,state,reason,time:new Date().toISOString()});saveProgress();require('../m06-stage-checkpoint').onStatus(input,id,state,progress);if(!/^(?:existing PostgreSQL checkpoint|prior local checkpoint)/.test(reason||''))console.log(`[${state}] ${id} ${reason||''}`);}
@@ -54,7 +54,7 @@ async function gesture(actor,key,endpoint,button,validate){
  }finally{armed=null;}
 }
 async function session(){
- ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:{width:1440,height:900}});
+ phase='NEW_CONTEXT';ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:{width:1440,height:900}});
  await ctx.route('**/*',async route=>{
   const r=route.request(),u=new URL(r.url());if(u.origin!==BASE)return route.abort();
   if(['GET','HEAD','OPTIONS'].includes(r.method()))return route.continue();
@@ -62,11 +62,11 @@ async function session(){
   if(armed&&armed.count===0&&r.method()==='POST'&&u.pathname===armed.endpoint&&!u.search){let b;try{b=r.postDataJSON()}catch{}if(armed.validate(b,r)){try{journalWrite(armed.key);}catch(e){blocked.push({path:u.pathname,reason:'journal'});return route.abort();}armed.count++;return route.continue();}}
   blocked.push({method:r.method(),path:u.pathname});return route.abort();
  });
- page=await ctx.newPage();await humanGoto(page,BASE+'/login.html?next='+encodeURIComponent('/admin'));
- await humanFill(null,page.locator('#email'),input.email);await humanFill(null,page.locator('#password'),input.password);
+ phase='LOGIN_NAVIGATION';page=await ctx.newPage();await humanGoto(page,BASE+'/login.html?next='+encodeURIComponent('/admin'));
+ phase='LOGIN_FIELDS';await humanFill(page,page.locator('#email'),input.email);await humanFill(page,page.locator('#password'),input.password);
  const pending=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST',{timeout:20000});
- await humanClick(null,page.locator('#btn-submit'));check((await pending).status()===200,'LOCAL_LOGIN_FAILED');await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html',{timeout:20000});
- const me=await page.request.get('/api/auth/me');const identity=await me.json();check(me.ok()&&identity.role==='agent_transitaire'&&identity.email===input.email,'LOCAL_ACTOR_MISMATCH');return {page,ctx,blocked};
+ phase='LOGIN_SUBMIT';await humanClick(page,page.locator('#btn-submit'));check((await pending).status()===200,'LOCAL_LOGIN_FAILED');await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html',{timeout:20000});
+ phase='LOGIN_IDENTITY';const me=await page.request.get('/api/auth/me');const identity=await me.json();check(me.ok()&&identity.role==='agent_transitaire'&&identity.email===input.email,'LOCAL_ACTOR_MISMATCH');return {page,ctx,blocked};
 }
 function r4Factory(){
  const s=src('v44-r4-m01-checkpoint.js');
@@ -101,17 +101,25 @@ async function main(){
  const ship=(await db.query('SELECT stage,transport_mode,tracking_reference,container_reference,bill_of_lading_ref,departed_at,arrived_at,customs_shipment_id FROM international_shipments WHERE id=$1',[c.shipment_id])).rows;
  check(ship.length===1&&ship[0].stage==='handed_over'&&ship[0].transport_mode==='sea'&&['tracking_reference','container_reference','bill_of_lading_ref','departed_at','arrived_at','customs_shipment_id'].every(k=>ship[0][k]==null),'LOCAL_FORWARDER_PRECONDITION_OR_NON_SEA');
  for(const id of ['BUYER','RELAY_CASH','HUB_PO','HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'])status(id,'PASS','existing PostgreSQL checkpoint');
+ if(input.forwarderResume){
+  const events=(await db.query("SELECT event_type,from_stage,to_stage,proof_ref,actor_id FROM international_shipment_events WHERE shipment_id=$1 AND event_type IN ('stage_changed','tracking_updated','customs_linked','customs_amount_confirmed')",[c.shipment_id])).rows;
+  check(events.length===1&&events[0].event_type==='stage_changed'&&events[0].from_stage==='hub_ready'&&events[0].to_stage==='handed_over'&&events[0].proof_ref===handoffProof&&events[0].actor_id===scan.actor_id,'LOCAL_FORWARDER_RESUME_EVENT_DRIFT');
+  // qualifyPostgres above proves one HUB_HANDOVER custody scan, no relay receipt.
+  // ship precondition proves no tracking, transport, arrival or customs mutations.
+  fs.writeFileSync(path.join(OUT,'reconciliation.json'),JSON.stringify({intent_id:input.forwarderResume.intent_id,progress_sha256:input.forwarderResume.progress_sha256,shipment_id:c.shipment_id,shipment_ref:c.shipment_ref,stage:'handed_over',custody_count:1,transport_events:0,independent_pg_readback:true},null,2),{flag:'wx'});
+  console.log('[VERT] TRANSITAIRE : aucun geste métier précédent enregistré — intention conservée');
+ }
  status('M06_FORWARDER','RUNNING','V44 carrier acceptance and transport through arrival');
- browser=await chromium.launch({executablePath:input.chrome,headless:false,slowMo:input.slow,args:['--no-proxy-server','--disable-background-networking']});
- const actor=await session();const me=await page.request.get('/api/auth/me');const identity=await me.json();check(me.ok()&&UUID.test(identity.id)&&identity.id!==scan.actor_id,'LOCAL_CARRIER_IDENTITY_INVALID');
+ phase='CHROMIUM_LAUNCH';browser=await chromium.launch({executablePath:input.chrome,headless:false,slowMo:input.slow,args:['--no-proxy-server','--disable-background-networking']});
+ const actor=await session();phase='ACTOR_IDENTITY';const me=await page.request.get('/api/auth/me');const identity=await me.json();check(me.ok()&&UUID.test(identity.id)&&identity.id!==scan.actor_id,'LOCAL_CARRIER_IDENTITY_INVALID');
  const url='/api/admin/workspaces/shipping-customs/market/KM/international/'+encodeURIComponent(c.shipment_ref);
- const response=await page.request.get(url,{maxRedirects:0});check(response.status()===200,'LOCAL_R4_API');r4.qualifyApi(await response.json(),c,scan);
- await r4.navigateNative(page,BASE+'/admin','LOCAL_R4_NATIVE_TRANSPORT_UNAVAILABLE');
- const form=await r4.openCarrier(page,c);r4.setKey('carrier-accept');
- const accepted=await r4.scanHandover({page,form,db,checkpoint:c,url,runtime,blocked,proofRef:acceptedProof,scan,actorId:identity.id});
+ phase='SHIPMENT_API_READ';const response=await page.request.get(url,{maxRedirects:0});check(response.status()===200,'LOCAL_R4_API');r4.qualifyApi(await response.json(),c,scan);
+ phase='NATIVE_NAVIGATION';await r4.navigateNative(page,BASE+'/admin','LOCAL_R4_NATIVE_TRANSPORT_UNAVAILABLE');
+ phase='OPEN_CARRIER_FORM';const form=await r4.openCarrier(page,c);r4.setKey('carrier-accept');
+ phase='CARRIER_ACCEPT';const accepted=await r4.scanHandover({page,form,db,checkpoint:c,url,runtime,blocked,proofRef:acceptedProof,scan,actorId:identity.id});
  report.checkpoint=c;report.hubProof=hubProof;report.handoffProof=handoffProof;report.acceptedProof=acceptedProof;report.accepted=accepted;report.transport=[];save();console.log('[PASS] CARRIER_ACCEPTED / API / PostgreSQL');
  for(const step of r4.TRANSPORT_STEPS){
-  r4.setKey(step.key);console.log('[RUNNING] TRANSITAIRE '+step.key);
+  phase='TRANSPORT_'+step.key.replaceAll('-','_').toUpperCase();r4.setKey(step.key);console.log('[RUNNING] TRANSITAIRE '+step.key);
   const env={G6_V44_R4_MODE:step.key,LOCAL_TECHNICAL_ONLY:true,G6_V44_R4_SCAN_PROOF_REF:hubProof,G6_V44_R4_ACCEPTED_PROOF_REF:acceptedProof,G6_V44_R4_HANDOFF_PROOF_REF:handoffProof};
   const proof=await r4.continueTransport({env,page,blocked,db,checkpoint:c,runtime,url});
   check(proof.step===step.key&&proof.stage===step.to,'LOCAL_TRANSPORT_STEP_INVALID');
@@ -122,4 +130,4 @@ async function main(){
  report.after=final;report.checkpoint={...c,stage:'arrived'};report.verdict='LOCAL_M06_FORWARDER_PASS';save();await runtime();await new Promise(r=>setTimeout(r,input.pause*1000));await page.screenshot({path:path.join(OUT,'10-after.png')});
  status('M06_FORWARDER','PASS','V44 + HTTP + API + PostgreSQL; arrived; 4 custody scans total; local technical only');console.log('M06_LOCAL_10_OF_14_PASS no_staging=true certification=false');
 }
-main().catch(async e=>{status(current,'FAIL',require('../m06-stage-checkpoint').safeFailure(e));await require('../m06-stage-checkpoint').holdFailure(browser,page,OUT,current);process.exitCode=1;}).finally(async()=>{if(ctx)await ctx.close().catch(()=>{});if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});});
+main().catch(async e=>{status(current,'FAIL',require('../m06-stage-checkpoint').actorDiagnostic(e,phase));await require('../m06-stage-checkpoint').holdFailure(browser,page,OUT,current);process.exitCode=1;}).finally(async()=>{if(ctx)await ctx.close().catch(()=>{});if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});});
