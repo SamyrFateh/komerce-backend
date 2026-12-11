@@ -118,4 +118,8 @@ async function snapshot(db,orderId,exactSku,quantity,env=process.env){
  check(u&&Number(quantity)===1&&u.supplier_unit_ref===exactSku.supplier_unit_ref&&require('./suppliers/supplier-order-identity').identitiesMatch(u.identity,exactSku.supplier_order_identity),'LOCAL_C04_SNAPSHOT_IDENTITY_DRIFT');
  return {unit_price:u.unit_price,currency:u.currency,canonical_unit_id:u.canonical_unit_id,canonical_unit:u.canonical_unit,supplier_unit_ref:u.supplier_unit_ref,supplier_order_identity:u.identity,preflight:null,provenance:'QUALIFIED_SYNTHETIC_C04_LOCAL',live_preflight_performed:false};
 }
-module.exports={enabled,configuredSkuIds,assertTriplet,assertEvidence,readTriplet,assertOrderRows,assertOrder,assertPoFacts,assertPo,snapshot};
+function assertConfirmation(simulation,body,confirmations){
+ check(simulation?.qualified_c04===true&&body?.simulated===true&&body.seller_supplier_id===simulation.supplier_id&&body.channel==='in_person'&&body.executions==null&&body.variance_reason==null&&Array.isArray(body.lines)&&body.lines.length===1&&confirmations.length===1&&confirmations[0].confirmedQuantity===1&&confirmations[0].price===simulation.unit_price&&confirmations[0].currency===simulation.currency,'LOCAL_C04_CONFIRMATION_EXACT_QUOTE_REQUIRED');
+ return true;
+}
+module.exports={enabled,configuredSkuIds,assertTriplet,assertEvidence,readTriplet,assertOrderRows,assertOrder,assertPoFacts,assertPo,snapshot,assertConfirmation};

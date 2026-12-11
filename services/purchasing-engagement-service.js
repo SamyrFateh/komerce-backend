@@ -669,6 +669,7 @@ async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, cont
       confirmations = asOrdered.map((l) => ({ id: l.id, confirmedQuantity: Number(l.quantity), price: null, currency: null }));
     }
     const simulation = await g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller: true, actor });
+    if(simulation?.qualified_c04)require('./g6-local-c04-qualified-fixtures').assertConfirmation(simulation,body,confirmations);
     if (simulation) {
       const { rows: [sent] } = await client.query(
         'SELECT sent_at, sent_channel, sent_note, sent_by, supplier_order_id FROM purchase_orders WHERE id=$1', [po.id]);

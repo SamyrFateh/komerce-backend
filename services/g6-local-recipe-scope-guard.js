@@ -94,10 +94,10 @@ async function assertPo(executor,po,{actor=null,readOnly=false,env=process.env}=
  let qualified=null;
  if(c04.enabled(env)&&rows.length&&rows.every(r=>['local','whatsapp'].includes(r.provider)))qualified=await c04.assertPo(executor,po,rows,c,env);
  else assertPoRows(rows,po,c);
- return {scope:SCOPE,reference:po.id,tag:TAG,supplierOrderRef:'SIM-LOCAL-'+po.id,purchaseProof:'SIM-LOCAL-ACHAT-'+po.id,sellerLabel:'SIMULATED-LOCAL-FOURNISSEUR-'+po.id,...(qualified?{qualified_c04:true,supplier_id:qualified.supplier_id}:{})};
+ return {scope:SCOPE,reference:po.id,tag:TAG,supplierOrderRef:'SIM-LOCAL-'+po.id,purchaseProof:'SIM-LOCAL-ACHAT-'+po.id,sellerLabel:'SIMULATED-LOCAL-FOURNISSEUR-'+po.id,...(qualified?{qualified_c04:true,supplier_id:qualified.supplier_id,unit_price:qualified.unit_price,currency:qualified.currency}:{})};
 }
 async function readEligibility(executor,po,env=process.env){
  try{const proof=await assertPo(executor,po,{readOnly:true,env});return {eligible:true,scope:SCOPE,...(proof.qualified_c04?{qualified_c04:true}:{})};}
- catch(e){return {eligible:false,scope:SCOPE,reason:/^LOCAL_RECIPE_[A-Z_]+$/.test(e?.code||'')?e.code:'LOCAL_RECIPE_READ_FAILED'};}
+ catch(e){return {eligible:false,scope:SCOPE,reason:/^LOCAL_(?:RECIPE|C04)_[A-Z0-9_]+$/.test(e?.code||'')?e.code:'LOCAL_RECIPE_READ_FAILED'};}
 }
 module.exports={SCOPE,TAG,enabled,config,attest,checkout,assertPaidOrder,assertNoExternalSupplierPayment,assertPoRows,assertPo,readEligibility};

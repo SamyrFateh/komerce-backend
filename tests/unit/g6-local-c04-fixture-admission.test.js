@@ -35,3 +35,24 @@ test('both original approval and latest observation require synthetic provenance
  expect(()=>assertEvidence(r,{...e,approved:{...e.approved,stats:{fixture:'M06-C04-LOCAL',simulated:false}}})).toThrow('LOCAL_C04_SYNTHETIC_PROVENANCE_REQUIRED');
  expect(()=>assertEvidence(r,{...e,latest:{...e.latest,raw_fragment:{fixture:'other',simulated:true}}})).toThrow('LOCAL_C04_SYNTHETIC_PROVENANCE_REQUIRED');
 });
+
+test('C04 confirmation always uses exact seller, price, currency and quantity',()=>{
+ const {assertConfirmation,enabled}=require('../../services/g6-local-c04-qualified-fixtures');
+ const simulation={qualified_c04:true,supplier_id:uuid(20),unit_price:25,currency:'AED'};
+ const body={simulated:true,seller_supplier_id:uuid(20),channel:'in_person',lines:[{purchase_line_id:uuid(40)}]},confirmations=[{confirmedQuantity:1,price:25,currency:'AED'}];
+ expect(enabled({})).toBe(false);expect(assertConfirmation(simulation,body,confirmations)).toBe(true);
+ for(const delta of [{seller_supplier_id:uuid(21)},{simulated:false},{executions:[]},{variance_reason:'change'}])expect(()=>assertConfirmation(simulation,{...body,...delta},confirmations)).toThrow('LOCAL_C04_CONFIRMATION_EXACT_QUOTE_REQUIRED');
+ for(const delta of [{confirmedQuantity:0},{price:26},{currency:'USD'}])expect(()=>assertConfirmation(simulation,body,[{...confirmations[0],...delta}])).toThrow('LOCAL_C04_CONFIRMATION_EXACT_QUOTE_REQUIRED');
+ const W=require('../../public/dashboards/v43/hub/hub-writer');
+ const lines=[{purchase_line_id:uuid(40),confirmed_quantity:1,confirmed_unit_price:25,confirmed_currency:'AED'}];
+ expect(W.simulateVendor(uuid(50),lines,'G6-LOCAL',uuid(20)).body).toMatchObject({simulated:true,seller_supplier_id:uuid(20),channel:'in_person',lines});
+ expect(W.simulateVendor(uuid(50),lines,'G6-LOCAL').body.seller_supplier_id).toBeUndefined();
+ expect(()=>W.simulateVendor(uuid(50),lines,undefined,uuid(20))).toThrow('LOCAL_C04_VENDOR_CONFIRMATION_INVALID');
+});
+test('C04 order requires exactly three distinct configured units on the same local order',()=>{
+ const {assertOrderRows}=require('../../services/g6-local-c04-qualified-fixtures');
+ const lines=rows.map((r,i)=>({id:uuid(40+i),order_id:uuid(90),product_id:r.product_id,sku_id:r.sku_id,market:'KM',simulation_scope:'G6-LOCAL',fulfillment_source:'IMPORT',quantity:1}));
+ expect(assertOrderRows(lines,rows,uuid(90))).toBe(true);
+ expect(()=>assertOrderRows(lines.slice(0,2),rows,uuid(90))).toThrow('LOCAL_C04_EXACT_ORDER_TRIPLET_REQUIRED');
+ expect(()=>assertOrderRows([{...lines[0],quantity:2},...lines.slice(1)],rows,uuid(90))).toThrow('LOCAL_C04_ORDER_LINE_SCOPE');
+});
