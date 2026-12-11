@@ -113,7 +113,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  check(ordinalScope(expectedOrdinals,expectedUnits,mixedCheckpoint?.local_ordinal),'LOCAL_IMPORT_PHYSICAL_ORDINAL_SCOPE');
  if(mixedCheckpoint)await mixedCheckpoint.isolation();
  check((await readAlloc()).length===0&&(await readLabels()).length===0,'LOCAL_IMPORT_PHYSICAL_RECONCILE_FIRST');
- const negative=scenario==='N14',authCount=negative?1:2,receiptStage=negative?'N14_RECEIVING_QTY_ATTEMPTS':'HUB_RECEIVING',attempts=[];
+ const m06=scenario==='M06',negative=scenario==='N14',authCount=negative?1:2,receiptStage=negative?'N14_RECEIVING_QTY_ATTEMPTS':m06?'M06_RECEIVING':'HUB_RECEIVING',attempts=[];
  if(negative)check(pos.length===1&&pos[0].lines.length===1&&typeof probe==='function','LOCAL_N14_SCOPE');
  stage(receiptStage);
  for(const po of pos){
@@ -180,16 +180,20 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   const after=await readPo(po);check(after.length===po.lines.length&&after.every(l=>l.po_status==='hub_received'&&Number(l.received)===Number(l.quantity)&&l.allocations===1&&l.auth_count===authCount&&l.external_count===0),'LOCAL_IMPORT_RECEIPT_PO_READBACK');
   all.push(...allocations);
  }
- pass(receiptStage,{allocations:all,attempts,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
+ if(!m06)pass(receiptStage,{allocations:all,attempts,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
  if(negative){stage('N14_RECEIVING_ORACLE');const oracle=await req('./scripts/recette/canonical/negative-scenarios').oracleN14(db,{orderId:order.id,poId:pos[0].id,ordered:pos[0].lines[0].quantity});pass('N14_RECEIVING_ORACLE',{oracle});return {scenario,attempts,oracle,allocations:all};}
- stage('HUB_RECEIVING_READBACK');
+ if(!m06)stage('HUB_RECEIVING_READBACK');
  const rec=await page.request.get('/api/scans/hub/receivable'),data=await rec.json();
  check(rec.ok()&&Array.isArray(data.purchase_orders)&&data.purchase_orders.filter(p=>pos.some(x=>x.id===p.purchase_order_id)).every(p=>Array.isArray(p.lines)&&p.lines.every(l=>Number(l.remaining_quantity)===0)),'LOCAL_IMPORT_RECEIPT_REMAINING');
  const actual=await readAlloc(),d=await ui.dossier(page);
  check(actual.length===all.length&&actual.reduce((n,r)=>n+r.quantity,0)===expectedUnits&&equal(sorted(actual.map(x=>x.allocation_id)),sorted(all.map(x=>x.allocation_id))),'LOCAL_IMPORT_RECEIPT_TOTAL_DRIFT');
  const workshops=workshopPlan(all,d.fillable,market,effectiveRail);
- pass('HUB_RECEIVING_READBACK',{units:expectedUnits,allocation_ids:all.map(a=>a.allocation_id),workshops:workshops.map(w=>({key:w.key,allocation_ids:w.allocations.map(a=>a.allocation_id)}))});
- const manual=scenario==='N36',incomplete=scenario==='N15',packStage=incomplete?'N15_KOMBOX_INCOMPLETE':'HUB_KOMBOX_DIRECT';
+ const receiptReadback={units:expectedUnits,allocation_ids:all.map(a=>a.allocation_id),workshops:workshops.map(w=>({key:w.key,allocation_ids:w.allocations.map(a=>a.allocation_id)}))};
+ if(m06){
+  check(expectedUnits===3&&all.length===3&&new Set(all.map(a=>a.po_id)).size===3&&workshops.length===1&&workshops[0].allocations.length===3,'LOCAL_C04_SINGLE_WORKSHOP_REQUIRED');
+  pass(receiptStage,{allocations:all,attempts,...receiptReadback,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
+ }else pass('HUB_RECEIVING_READBACK',receiptReadback);
+ const manual=scenario==='N36',incomplete=scenario==='N15',packStage=incomplete?'N15_KOMBOX_INCOMPLETE':m06?'M06_DIRECT_COMBOX':'HUB_KOMBOX_DIRECT';
  if(incomplete)check(workshops.length===1&&all.length===1&&expectedUnits===2&&foreignArticle&&typeof probe==='function','LOCAL_N15_SCOPE');
  stage(packStage);
  const boxes=[],globalOrdinals=[];
@@ -286,7 +290,8 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  }
  check(equal([...globalOrdinals].sort((a,b)=>a-b),expectedOrdinals),'LOCAL_IMPORT_BOX_GLOBAL_ORDINAL_DRIFT');
  const finalAlloc=await readAlloc();check(finalAlloc.length===all.length&&finalAlloc.every(a=>a.receipt_state==='SUPERSEDED'&&a.removed_at),'LOCAL_IMPORT_RECEIPT_NOT_SUPERSEDED');
- pass('HUB_KOMBOX_DIRECT',{boxes,units:expectedUnits,print_events:printReport.events,hardware_status:'HARDWARE_NOT_PROVEN',screenshot:await shot(director,'09-packed')});
+ if(m06)check(boxes.length===1&&boxes[0].units===3&&boxes[0].allocations.length===3,'LOCAL_C04_SINGLE_BOX_REQUIRED');
+ pass(packStage,{boxes,units:expectedUnits,print_events:printReport.events,hardware_status:'HARDWARE_NOT_PROVEN',screenshot:await shot(director,'09-packed')});
  return {allocations:all,boxes,units:expectedUnits,ordinals:expectedOrdinals,...(mixedCheckpoint?{local_ordinal:mixedCheckpoint.local_ordinal}:{})};
 }
 module.exports={planReceipt,receiptPayload,matchesReceipt,qualityPayload,matchesQuality,receiptResponse,workshopPlan,controls,run};
