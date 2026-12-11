@@ -21,8 +21,8 @@ function plan(id){
  check(selected.length>0,'LOCAL_SCENARIO_UNKNOWN');
  return {mode:'LOCAL_PLAN_ONLY',execution_authorized:false,verdict:'NOT_PROVEN',
   scenarios:selected.map(s=>({id:s.id,markets:s.markets,profiles:(aliases[s.id]||[s.id]).map(profile=>
-   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':profile==='M02'?'LOCAL_KM_STOCK_PATH_BOUND':'NOT_BOUND'}:
-   {profile,stages:[],adapter:Object.hasOwn(DIRECT_CHROMIUM_SCENARIOS,profile)?(['N01','N02','N05'].includes(profile)?'LOCAL_KM_STOREFRONT_TRANCHE_BOUND':'CANONICAL_DIRECT_NOT_LOCAL_BOUND'):'NOT_REGISTERED',canonical_script:DIRECT_CHROMIUM_SCENARIOS[profile]||null})}))};
+   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':profile==='M02'?'LOCAL_THREE_MARKET_STOCK_PATH_BOUND':profile==='N31'?'LOCAL_FX_DISPLAY_PARTIAL':'NOT_BOUND'}:
+   {profile,stages:[],adapter:Object.hasOwn(DIRECT_CHROMIUM_SCENARIOS,profile)?(['N01','N02','N05'].includes(profile)?'LOCAL_THREE_MARKET_STOREFRONT_BOUND':'CANONICAL_DIRECT_NOT_LOCAL_BOUND'):'NOT_REGISTERED',canonical_script:DIRECT_CHROMIUM_SCENARIOS[profile]||null})}))};
 }
 function assertEnvironment(env){
  check(env.NODE_ENV==='test'&&env.KOMERCE_ENV==='test','LOCAL_TEST_ENV_REQUIRED');
@@ -110,6 +110,8 @@ async function inspectPickup(env=process.env){
 }
 async function main(args){
  if(args[0]==='plan'&&args.length===2)return plan(args[1]);
+ if(args[0]==='coverage'&&args.length===2&&args[1]==='all')return require('./campaign-registry').coverage();
+ if(args[0]==='batch'&&args.length===2&&args[1]==='all'){require('./campaign-registry').assertReady(require('./campaign-registry').expand());const identity=await status();return require('./campaign-registry').runAll({env:process.env,identity,getHealth});}
  if(args[0]==='status'&&args.length===1)return status();
  if(args[0]==='preflight'&&args[1]==='all'&&args.length===2){const identity=await status();return require('./campaign-preflight').run({env:process.env,identity,getHealth,plan:plan('all')});}
  if(args[0]==='batch'&&args.length===2&&/^(?:local-stock|M02|N31)(?:-(?:KM|CM|CG))?$/.test(args[1])){const identity=await status();const match=/^(local-stock|M02|N31)(?:-(KM|CM|CG))?$/.exec(args[1]);return require('./campaign-local-stock').run({env:process.env,identity,getHealth,scenario:match[1]==='N31'?'N31':'M02',market:match[2]||'KM'});}
