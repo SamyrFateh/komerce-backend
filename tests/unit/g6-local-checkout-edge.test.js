@@ -64,3 +64,11 @@ test('N04 exact cash-only negative bodies and refusal reasons',()=>{
  expect(assertN04NoEffects(snapshot,snapshot)).toBe(true);
  expect(()=>assertN04NoEffects(snapshot,{...snapshot,effects:after})).toThrow('LOCAL_N04_NO_EFFECT_DRIFT');
 });
+
+test('N06 restoration is tied to the exact market writer and append-only price event',()=>{
+ const {assertN06PriceTransition}=require('../../scripts/recette/local/campaign-checkout-edge');
+ const before={amount:100,status:'LOCAL_ACTIVE',commercial_exposure:'ENABLED',currency:'KMF',event_count:3,last_event:{id:'old'}};
+ const after={...before,amount:101,event_count:4,decided_by:'operator',last_event:{id:'new',action:'SET',old_amount:100,new_amount:101,old_status:'LOCAL_ACTIVE',new_status:'LOCAL_ACTIVE',actor_id:'operator',source:'market_catalog_atomic_reprice'}};
+ expect(assertN06PriceTransition(before,after,101,'operator')).toBe(true);
+ for(const a of [{...after,event_count:5},{...after,decided_by:'other'},{...after,commercial_exposure:'DISABLED'},{...after,last_event:{...after.last_event,actor_id:'other'}}])expect(()=>assertN06PriceTransition(before,a,101,'operator')).toThrow('LOCAL_N06_PRICE_EVENT_DRIFT');
+});

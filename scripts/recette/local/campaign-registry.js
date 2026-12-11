@@ -47,6 +47,7 @@ const handlers=Object.freeze({
  N02:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N03:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_SUSPENDED_AND_ROUTE_ABSENT_CANDIDATE',ready:true}),
  N05:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
+ N06:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_NATIVE_MARKET_REPRICE_RECONFIRM_AND_RESTORE_CANDIDATE',ready:true}),
  M06:Object.freeze({family:'MANUAL_IMPORT',module:'./m06-complete-journey',scope:'SINGLE_SYNTHETIC_SELLER_NOT_C04',ready:false})
 });
 function baseProfile(id){return canonical.SCENARIO_PROFILES[id]?.base||id;}

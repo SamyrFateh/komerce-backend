@@ -54,4 +54,8 @@ function n04Refusal(http,body,fixture,qty){
 function assertN04NoEffects(before,after){
  check(before?.stocks?.length===2&&before.stocks.every(x=>x.physical>=x.reserved&&x.reserved>=0)&&KEYS.every(k=>Number.isSafeInteger(before.effects?.[k])&&before.effects[k]>=0)&&equal(before,after),'LOCAL_N04_NO_EFFECT_DRIFT');return true;
 }
-module.exports={checkEffects,replayPlan,twoLocalVariants,observeResponses,n04Body,n04Refusal,assertN04NoEffects};
+function assertN06PriceTransition(before,after,to,actor){
+ const e=after?.last_event;
+ check(before?.status==='LOCAL_ACTIVE'&&after?.status==='LOCAL_ACTIVE'&&before.commercial_exposure==='ENABLED'&&after.commercial_exposure==='ENABLED'&&before.currency===after.currency&&Number.isSafeInteger(to)&&to>0&&Number(before.amount)!==to&&Number(after.amount)===to&&after.decided_by===actor&&Number(after.event_count)===Number(before.event_count)+1&&e?.id&&e.id!==before.last_event?.id&&e.action==='SET'&&Number(e.old_amount)===Number(before.amount)&&Number(e.new_amount)===to&&e.old_status==='LOCAL_ACTIVE'&&e.new_status==='LOCAL_ACTIVE'&&e.actor_id===actor&&e.source==='market_catalog_atomic_reprice','LOCAL_N06_PRICE_EVENT_DRIFT');return true;
+}
+module.exports={checkEffects,replayPlan,twoLocalVariants,observeResponses,n04Body,n04Refusal,assertN04NoEffects,assertN06PriceTransition};

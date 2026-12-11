@@ -64,8 +64,8 @@ function projectDashboardTruth(detail,dashboard,scope){
 async function run({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false}){
  const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),importEdge=vendorEdge||logisticsEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
- const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N28','N30','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
- const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33',stockEdge=scenario==='N04';
+ const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N06','N28','N30','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
+ const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33',stockEdge=scenario==='N04',priceEdge=scenario==='N06';
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check([root,cache,chrome].every(x=>typeof x==='string'&&path.isAbsolute(x)),'LOCAL_STOCK_CONFIG_INVALID');
  const defaults=JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'null');delete env.KOMERCE_RECIPE_ACCOUNTS;
@@ -89,7 +89,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
  const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:scenario==='N26b'?'N26-N26b-'+MARKET:importEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
  const journalDir=path.join(out,'journal'),evidenceDir=path.join(out,'evidence');
- if(!stockEdge)journal.create(journalDir,context);fs.mkdirSync(evidenceDir);
+ if(!stockEdge&&!priceEdge)journal.create(journalDir,context);fs.mkdirSync(evidenceDir);
  let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false,intent=null,basket=null,secondOrder=null,foreignOrder=null,foreignArticle=null,heldCustoms=null,zeroStock=null,n04Baseline=null;
  const matches=(b,relay,quote,partial=false)=>(importing||multi)?importBasket.matchesBasket(b,basket,relay,quote,{partial}):matchesCheckout(b,fixture,relay,quote);
  const stage=(id)=>{phase=id;intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
@@ -105,7 +105,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  const assertFinished=()=>{const state=journal.inspect(journalDir,context);check(!state.pending&&state.next_stage===null&&state.completed.length===graphFor(scenario).order.length,'LOCAL_STOCK_JOURNEY_INCOMPLETE');};
  const attest=async()=>{
   const v=await getHealth('/health/version'),h=await getHealth('/health'),f=await computeDbFingerprint(db);
-  if(importing)check(v.flags?.local_recipe_configured===true,'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED');
+  if(importing||priceEdge)check(v.flags?.local_recipe_configured===true,'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED');
   const [t]=await q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
   require('./m06-stage-checkpoint').assertLocalDbIdentity(t,f,identity.db_fingerprint);
   check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_STOCK_TARGET_DRIFT');
@@ -162,7 +162,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   await humanClick(null,page.locator('#btn-submit'));check((await p).status()===200&&!login,'LOCAL_STOCK_LOGIN_FAILED');
   await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html',{timeout:20000});
   const me=await page.request.get('/api/auth/me'),data=await me.json();o.identity=data.user||data;
-  check(me.ok()&&o.identity.email===ac.email&&o.identity.role===(['client','client2'].includes(role)?'client':['relay','foreign','agent2'].includes(role)?'agent_relais':role==='forwarder'?'agent_transitaire':role==='admin'?'admin':'agent_hub')&&(role==='client'?o.identity.id===scope.user_id:role==='relay'?o.identity.id===scope.agent_id:ac.id===o.identity.id),'LOCAL_STOCK_ACTOR_DRIFT');
+  check(me.ok()&&o.identity.email===ac.email&&o.identity.role===(['client','client2'].includes(role)?'client':['relay','foreign','agent2'].includes(role)?'agent_relais':role==='forwarder'?'agent_transitaire':role==='admin'?'admin':role==='pricing'?'market_operator':'agent_hub')&&(role==='client'?o.identity.id===scope.user_id:role==='relay'?o.identity.id===scope.agent_id:ac.id===o.identity.id),'LOCAL_STOCK_ACTOR_DRIFT');
   if(['foreign','agent2'].includes(role))check(o.identity.relais_id===ac.relais_id,'LOCAL_RELAY_EDGE_ACTOR_RELAY_DRIFT');
   return o;
  }
@@ -260,6 +260,19 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    const admins=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='admin' AND u.email=ANY($1::text[]) ORDER BY u.email",[Object.keys(vault)]);
    const admin=admins.find(x=>vault[x.email]?.password&&x.id!==scope.user_id&&x.id!==scope.agent_id);
    check(admin,'LOCAL_N30_PREREQ_MARKED_ADMIN');accounts.admin={...vault[admin.email],id:admin.id};
+  }
+  if(priceEdge){
+   const operators=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='market_operator' AND lower(u.email) LIKE '%@komerce.test' AND u.email=ANY($1::text[]) ORDER BY u.email",[Object.keys(vault)]);
+   const {listAuthorizedMarketsForCapability}=req('./services/market-delegation-service');
+   for(const candidate of operators){
+    if(!vault[candidate.email]?.password||candidate.id===scope.user_id||candidate.id===scope.agent_id)continue;
+    let valid=true;for(const capability of ['pricing.read','pricing.decide','pricing.activate','catalog.expose']){
+     const grants=await listAuthorizedMarketsForCapability(db,{userId:candidate.id,requiredCapability:capability});
+     if(!grants.some(g=>g.market_code===MARKET)){valid=false;break;}
+    }
+    if(valid){accounts.pricing={...vault[candidate.email],id:candidate.id};break;}
+   }
+   check(accounts.pricing,'LOCAL_N06_PREREQ_MARKED_MARKET_PRICE_OPERATOR');
   }
   report.actor_scope={user_id:scope.user_id,relais_id:scope.relais_id,agent_id:scope.agent_id};save();
   if(importing){
@@ -362,7 +375,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    await attest();n04Baseline=await n04Snapshot();
    check(n04Baseline.stocks.find(x=>x.id===fixture.stock_id).physical-n04Baseline.stocks.find(x=>x.id===fixture.stock_id).reserved===Number(fixture.available)&&n04Baseline.stocks.find(x=>x.id===zeroStock.stock_id).physical===n04Baseline.stocks.find(x=>x.id===zeroStock.stock_id).reserved,'LOCAL_N04_PREREQ_STOCK_DRIFT');
    report.before=n04Baseline;save();phase='BUYER';
-  }else stage('BUYER');
+  }else if(priceEdge)phase='BUYER';else stage('BUYER');
   const buyer=await actor('client'),p=buyer.page;
   await humanGoto(p,BASE+'/boutique/?market='+MARKET,{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>{const e=document.getElementById('k-hero-count');return e&&!e.hidden&&/[1-9]/.test(e.textContent||'')},{},{timeout:30000});
@@ -453,6 +466,88 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    report.steps.push({id:phase,state:'PASS',proof:{no_order_delta:true,no_reservation_delta:true,no_negative_stock:true}});
    report.verdict='LOCAL_N04_STOCK_REFUSALS_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Existing marked buyer; no-order proof uses exact before/after deltas, not fresh staging identity; two stock refusal API probes explicitly distinguished from PDP gesture; pre-existing zero-stock fixture required'];save();
    if(lockHeld){fs.unlinkSync(lock);lockHeld=false;}return report;
+  }
+  if(priceEdge){
+   const initialEffects=await effectSnapshot(),initialStock=await stockSnapshot();
+   const pricing=await actor('pricing'),ref=fixture.product_ref;
+   const readPrice=async()=>{
+    const [state]=await q(`SELECT d.amount,d.currency,d.status,d.decided_by,d.updated_at,e.commercial_exposure,
+     (SELECT count(*)::int FROM product_market_price_draft_events x WHERE x.market_id=m.id AND x.product_id=d.product_id) event_count,
+     (SELECT jsonb_build_object('id',x.id,'action',x.action,'old_amount',x.old_amount,'new_amount',x.new_amount,'old_status',x.old_status,'new_status',x.new_status,'actor_id',x.actor_id,'source',x.source) FROM product_market_price_draft_events x WHERE x.market_id=m.id AND x.product_id=d.product_id ORDER BY x.created_at DESC,x.id DESC LIMIT 1) last_event
+     FROM product_market_price_drafts d JOIN markets m ON m.id=d.market_id JOIN product_market_exposure e ON e.market_id=m.id AND e.product_id=d.product_id WHERE m.code=$1 AND d.product_id=$2`,[MARKET,fixture.product_id]);
+    check(state&&state.status==='LOCAL_ACTIVE'&&state.commercial_exposure==='ENABLED'&&Number.isSafeInteger(Number(state.amount))&&Number(state.amount)>0,'LOCAL_N06_PREREQ_ACTIVE_EXPOSED_PRICE');return state;
+   };
+   const readDisplay=async()=>{const v=Number((await p.locator('#ck-final-total-amount').innerText()).replace(/[^0-9]/g,''));check(Number.isSafeInteger(v)&&v>0,'LOCAL_N06_CHECKOUT_DISPLAY_MISSING');return v;};
+   const pathPrice='/api/admin/workspaces/pricing/market/'+MARKET+'/products/'+encodeURIComponent(ref)+'/local-price/';
+   const uiPrice=async(from,to,label)=>{
+    await attest();check(deep(await readPrice(),from)&&pricing.blocked.length===0&&!pricing.ticket,'LOCAL_N06_PRICE_PREWRITE_DRIFT');
+    const page=pricing.page;
+    await humanGoto(page,BASE+'/dashboards/canonical/market-catalog.html?market='+MARKET+'&price_search='+encodeURIComponent(ref)+'&product_ref='+encodeURIComponent(ref),{waitUntil:'domcontentloaded'});
+    const row=page.locator('[data-market-price-catalog] tr[data-product-ref='+JSON.stringify(ref)+']'),input=row.locator('input[type="number"]'),button=row.locator('button.kmc-price-action-button');
+    await row.waitFor({state:'visible',timeout:30000});check(await row.count()===1&&Number(await input.inputValue())===Number(from.amount),'LOCAL_N06_PRICE_UI_STALE');
+    const preview=await post(pricing,'n06-'+label+'-preview',pathPrice+'price-preview',b=>deep(b,{amount:to}),()=>humanFill(null,input,String(to)),[200]);
+    check(preview.can_proceed===true&&typeof preview.requires_acknowledgement==='boolean','LOCAL_N06_PRICE_PREVIEW_REFUSED');
+    await button.waitFor({state:'visible',timeout:20000});check(await button.isEnabled(),'LOCAL_N06_PRICE_CHANGE_DISABLED');
+    if(preview.requires_acknowledgement){await humanClick(null,button);check(await button.isEnabled()&&deep(await readPrice(),from),'LOCAL_N06_ACK_MUTATED_PRICE');}
+    check(deep(await readPrice(),from),'LOCAL_N06_PRICE_DRIFT_BEFORE_COMMIT');
+    await post(pricing,'n06-'+label,pathPrice+'change-active',b=>deep(b,{amount:to,expected_amount:Number(from.amount),acknowledged_risk:preview.requires_acknowledgement}),()=>humanClick(null,button),[200]);
+    const after=await readPrice();checkoutEdge.assertN06PriceTransition(from,after,to,pricing.identity.id);
+    return after;
+   };
+   const original=await readPrice(),newAmount=Number(original.amount)+1,oldDisplay=await readDisplay();
+   check(Number(original.amount)===Number(fixture.amount)&&Number.isSafeInteger(newAmount)&&oldDisplay===Number(buyer.quote.total_market_amount)&&buyer.quote.market_code===MARKET,'LOCAL_N06_ORIGINAL_PRICE_OR_QUOTE_DRIFT');
+   report.n06={price_before:Number(original.amount),quote_before:quote,display_before:oldDisplay,restore:{required:false,success:false},attempts:[],screens:[await shot(buyer,'n06-before')]};save();
+   // Check both price candidates against the read-only authority before entering the write leg.
+   for(const amount of [Number(original.amount),newAmount]){
+    await attest();const response=await pricing.page.request.post(BASE+pathPrice+'price-preview',{headers:{origin:BASE,'content-type':'application/json'},data:{amount},maxRedirects:0,maxRetries:0,timeout:30000}),j=await response.json();
+    check(response.status()===200&&j.can_proceed===true,'LOCAL_N06_PREREQ_PRICE_PREVIEW_REFUSED');
+   }
+   check(deep(await readPrice(),original)&&deep(await effectSnapshot(),initialEffects)&&deep(await stockSnapshot(),initialStock),'LOCAL_N06_PREVIEW_MUTATED_STATE');
+   let changed=null,restored=null,firstKey=null,secondKey=null,created=null,finance=null,afterQuote=null,newDisplay=null;
+   try{
+    report.n06.restore.required=true;save();changed=await uiPrice(original,newAmount,'change');
+    report.n06.changed_price={amount:Number(changed.amount),event_id:changed.last_event.id};save();
+    check(deep(await effectSnapshot(),initialEffects)&&deep(await stockSnapshot(),initialStock)&&await readDisplay()===oldDisplay,'LOCAL_N06_STALE_QUOTE_PRECONDITION_LOST');
+    buyer.quote=null;
+    const rejected=await post(buyer,'n06-stale-checkout','/api/orders',(b,request)=>{const key=request.headers()['idempotency-key'];if(!key||!matchesCheckout(b,fixture,scope.relais_id,quote))return false;firstKey=key;return true;},()=>humanClick(null,confirm),[409]);
+    check(rejected.code==='price_changed'&&!rejected.order?.id&&Number(rejected.expected_total_kmf)===quote&&Number.isSafeInteger(Number(rejected.current_total_kmf))&&Number(rejected.current_total_kmf)!==quote,'LOCAL_N06_WRONG_STALE_PRICE_REFUSAL');
+    report.n06.attempts.push({http:409,code:'price_changed'});save();
+    check(deep(await effectSnapshot(),initialEffects)&&deep(await stockSnapshot(),initialStock),'LOCAL_N06_STALE_CHECKOUT_MUTATED_STATE');
+    await p.waitForFunction(old=>{const el=document.querySelector('#ck-final-total-amount');return !!el&&Number((el.textContent||'').replace(/[^0-9]/g,''))!==old;},oldDisplay,{timeout:20000});
+    for(let i=0;i<40&&!buyer.quote;i++)await new Promise(r=>setTimeout(r,250));
+    afterQuote=Number(buyer.quote?.total_kmf);newDisplay=await readDisplay();
+    check(afterQuote===Number(rejected.current_total_kmf)&&afterQuote!==quote&&newDisplay!==oldDisplay&&newDisplay===Number(buyer.quote.total_market_amount)&&buyer.quote.market_code===MARKET&&await confirm.isEnabled(),'LOCAL_N06_NEW_QUOTE_NOT_EXPLICITLY_PRESENTED');
+    report.n06.quote_after=afterQuote;report.n06.display_after=newDisplay;report.n06.screens.push(await shot(buyer,'n06-reconfirm'));save();
+    // A second human click is the only permitted new checkout; no reuse of the refused attempt key.
+    const accepted=await post(buyer,'n06-explicit-reconfirm','/api/orders',(b,request)=>{const key=request.headers()['idempotency-key'];if(!key||key===firstKey||!matchesCheckout(b,fixture,scope.relais_id,afterQuote))return false;secondKey=key;return true;},()=>humanClick(null,confirm),[201]);
+    check(secondKey&&accepted.order?.id&&accepted.order.reference,'LOCAL_N06_SECOND_CHECKOUT_RESPONSE');
+    order={id:accepted.order.id,reference:accepted.order.reference};report.order=order;report.n06.attempts.push({http:201,order_id:order.id});save();
+    const o=await orderRead(),newOrders=(await q('SELECT id FROM orders WHERE user_id=$1',[scope.user_id])).filter(x=>!before.includes(x.id));
+    const [display]=await q('SELECT display_total_amount,display_currency FROM orders WHERE id=$1 AND user_id=$2',[order.id,scope.user_id]);
+    check(newOrders.length===1&&newOrders[0].id===order.id&&o.status==='pending'&&o.payment_status==='pending'&&Number(o.total_kmf)===afterQuote&&o.simulation_scope==='G6-LOCAL'&&Number(display?.display_total_amount)===newDisplay&&display.display_currency===original.currency,'LOCAL_N06_ORDER_PRICE_SNAPSHOT_DRIFT');
+    created=order;const delta=checkoutEdge.checkEffects(initialEffects,await effectSnapshot(),1),stock=await stockSnapshot();
+    check(stock.physical===initialStock.physical&&stock.reserved-initialStock.reserved===delta.allocations,'LOCAL_N06_STOCK_DELTA_DRIFT');
+    finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
+    report.n06.delta=delta;report.n06.screens.push(await shot(buyer,'n06-order-created'));save();
+   }finally{
+    // Restore only a price change for which the exact writer and event are proved.
+    // Unknown write, concurrent edit or economic refusal remains blocked with the durable lock.
+    try{
+     if(changed){
+      check(deep(await readPrice(),changed),'LOCAL_N06_RESTORE_CONCURRENT_PRICE_DRIFT');
+      restored=await uiPrice(changed,Number(original.amount),'restore');
+      check(Number(restored.amount)===Number(original.amount)&&restored.currency===original.currency&&restored.commercial_exposure===original.commercial_exposure,'LOCAL_N06_RESTORE_PRICE_DRIFT');
+      report.n06.restore={required:true,success:true,event_id:restored.last_event.id,amount:Number(restored.amount)};
+     }else{
+      const current=await readPrice();
+      check(deep(current,original),'LOCAL_N06_RESTORE_UNCERTAIN_WRITER');
+      report.n06.restore={required:false,success:true,unchanged:true};
+     }
+    }catch(e){report.n06.restore={required:true,success:false,reason:safe(e)};save();throw Error('LOCAL_N06_PRICE_RESTORE_REQUIRES_RECONCILIATION');}
+    finally{save();await pricing.ctx.close();}
+   }
+   await attest();check(created&&restored&&report.n06.restore.success&&report.n06.attempts.length===2&&deep(await readPrice(),restored)&&buyer.blocked.length===0,'LOCAL_N06_FINAL_PROOF_INCOMPLETE');
+   report.n06.finance=finance;report.verdict='LOCAL_N06_EXPLICIT_RECONFIRMATION_RESTORED_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Real local Catalogue pays and buyer gestures; two append-only price decisions remain in audit; existing marked buyer; no PSP or staging action'];save();fs.unlinkSync(lock);lockHeld=false;return report;
   }
   const edgeBefore=edge?await effectSnapshot():null,stockBefore=edge?await stockSnapshot():null;
   let captured=null,res;
