@@ -160,7 +160,8 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    }
    if(retryPickup){
     transition='RECONCILE_PICKUP_CREDENTIAL_ONLY';
-    pickupResume=require('./m06-stage-checkpoint').validatePickupCredentialOnly({out,reference:order.reference,state:j.state});
+    pickupResume=require('./m06-stage-checkpoint').validatePickupResume({out,reference:order.reference,state:j.state});
+    if(pickupResume.kind==='OPEN_PARTIAL')await require('./m06-stage-checkpoint').inspectOpenPickup(db,{orderId:order.id,reference:order.reference,actorEmail:EMAILS.relay,resume:pickupResume});
    }
    if(fs.existsSync(out)){
     // Preserve every old attempt; pending Forwarder requires a no-write proof.
@@ -179,6 +180,10 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
     cwd:root,input:Buffer.from(JSON.stringify(payload)).toString('base64')+'\n',env:childEnv(),windowsHide:true});
    transition='VERIFY_JOURNAL_'+g.name.toUpperCase();j.state=journal.inspect(j.dir,j.context);
    emit();
+   if(j.state.pending&&pickupResume?.kind==='OPEN_PARTIAL'){
+    const marker=path.join(runRoot,'m06-local-pickup-'+order.reference+'.write-journal.json');
+    if(hash(fs.readFileSync(marker))===pickupResume.marker_sha256){const failed=path.join(runRoot,'attempt-history','pickup-recovery-'+Date.now());fs.renameSync(out,failed);fs.renameSync(pickupResume.archived,out);}
+   }
    if(child.status!==0||child.error||j.state.pending){console.error('RAPPORT '+path.join(runRoot,'journey.json'));throw Error(j.state.pending?'LOCAL_RECONCILIATION_REQUIRED':'LOCAL_M06_CHILD_BLOCKED_'+g.name.toUpperCase());}
    check(g.stages.every(id=>j.state.completed.some(c=>c.stage_id===id)),'LOCAL_M06_CHILD_INCOMPLETE_'+g.name.toUpperCase());
    transition='VERIFY_EVIDENCE_'+g.name.toUpperCase();proofs=update();
