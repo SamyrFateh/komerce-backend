@@ -85,6 +85,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  const assertFinished=()=>{const state=journal.inspect(journalDir,context);check(!state.pending&&state.next_stage===null&&state.completed.length===graphFor(scenario).order.length,'LOCAL_STOCK_JOURNEY_INCOMPLETE');};
  const attest=async()=>{
   const v=await getHealth('/health/version'),h=await getHealth('/health'),f=await computeDbFingerprint(db);
+  if(importing)check(v.flags?.local_recipe_configured===true,'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED');
   const [t]=await q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
   require('./m06-stage-checkpoint').assertLocalDbIdentity(t,f,identity.db_fingerprint);
   check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_STOCK_TARGET_DRIFT');
@@ -138,8 +139,8 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   }finally{a.ticket=null;}
  }
  async function orderRead(){
-  const rows=await q("SELECT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.payment_mode::text,o.total_kmf,o.reference_v2_unit_count,m.code AS market,i.id item_id,i.product_id,i.sku_id,i.quantity,i.fulfillment_source::text,(SELECT count(*)::int FROM cash_collections c WHERE c.order_id=o.id) cash_count,(SELECT count(*)::int FROM cash_confirmation_controls c WHERE c.order_id=o.id AND c.state='CONFIRMED') control_count FROM orders o JOIN markets m ON m.id=o.market_id JOIN order_items i ON i.order_id=o.id WHERE o.id=$1 AND o.reference=$2",[order.id,order.reference]);
-  if(importing){importBasket.assertBasketOrder(rows,basket);const o=rows[0];check(rows.every(r=>r.id===order.id&&r.reference===order.reference&&r.user_id===scope.user_id&&r.relais_id===scope.relais_id&&r.market===MARKET&&r.payment_mode==='cash_relais'&&Number(r.reference_v2_unit_count)===basket.length)&&refs.isOrderReference(o.reference),'LOCAL_IMPORT_ORDER_SCOPE');return o;}
+  const rows=await q("SELECT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.payment_mode::text,o.total_kmf,o.simulation_scope,o.reference_v2_unit_count,m.code AS market,i.id item_id,i.product_id,i.sku_id,i.quantity,i.fulfillment_source::text,(SELECT count(*)::int FROM cash_collections c WHERE c.order_id=o.id) cash_count,(SELECT count(*)::int FROM cash_confirmation_controls c WHERE c.order_id=o.id AND c.state='CONFIRMED') control_count FROM orders o JOIN markets m ON m.id=o.market_id JOIN order_items i ON i.order_id=o.id WHERE o.id=$1 AND o.reference=$2",[order.id,order.reference]);
+  if(importing){importBasket.assertBasketOrder(rows,basket);const o=rows[0];check(rows.every(r=>r.id===order.id&&r.reference===order.reference&&r.user_id===scope.user_id&&r.relais_id===scope.relais_id&&r.market===MARKET&&r.payment_mode==='cash_relais'&&r.simulation_scope==='G6-LOCAL'&&Number(r.reference_v2_unit_count)===basket.length)&&refs.isOrderReference(o.reference),'LOCAL_IMPORT_ORDER_SCOPE');return o;}
   check(rows.length===1,'LOCAL_STOCK_ORDER_NOT_UNIQUE');const o=rows[0];
   check(o.user_id===scope.user_id&&o.relais_id===scope.relais_id&&o.market===MARKET&&o.payment_mode==='cash_relais'&&o.product_id===fixture.product_id&&o.sku_id===fixture.sku_id&&Number(o.quantity)===1&&o.fulfillment_source==='LOCAL_STOCK'&&Number(o.reference_v2_unit_count)===1&&refs.isOrderReference(o.reference),'LOCAL_STOCK_ORDER_DRIFT');
   return o;
@@ -279,9 +280,10 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   if(importing){
    await relay.ctx.close();stage('HUB_PO');
    const director=await actor('director'),grants=await director.page.request.get('/api/hub/administration');check(grants.ok()&&(await grants.json()).viewer_grants?.purchase_commitment===true,'LOCAL_IMPORT_DIRECTOR_GRANT');
-   const readLines=()=>q(`SELECT pl.id,pl.purchase_order_id,pl.supplier_id,pl.procurement_hub_ref,pl.product_sku_id,pl.quantity,pl.supplier_unit_ref,oi.order_id,m.code market FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id JOIN markets m ON m.id=o.market_id WHERE o.id=$1 AND pl.cancelled_at IS NULL ORDER BY pl.id`,[order.id]);
+   const readLines=()=>q(`SELECT pl.id,pl.purchase_order_id,pl.supplier_id,pl.procurement_hub_ref,pl.product_sku_id,pl.quantity,pl.supplier_unit_ref,pl.supplier_unit_price,pl.supplier_currency,oi.order_id,m.code market FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id JOIN markets m ON m.id=o.market_id WHERE o.id=$1 AND pl.cancelled_at IS NULL ORDER BY pl.id`,[order.id]);
    let lines=[];for(let i=0;i<60;i++){lines=await readLines();if(lines.length>=basket.length)break;await new Promise(r=>setTimeout(r,500));}
    const groups=importBasket.groupPurchaseLines(lines,basket,order.id,MARKET),pos=[];
+   check(lines.every(l=>basket.some(b=>b.sku_id===l.product_sku_id&&Number(l.supplier_unit_price)===b.supplier_unit_price&&l.supplier_currency===b.supplier_currency)),'LOCAL_IMPORT_CANONICAL_MONEY_DRIFT');
    for(const g of groups){
     const nav=await humanGoto(director.page,BASE+'/admin',{waitUntil:'domcontentloaded'});check(nav?.headers()['x-admin-generation']==='v44-r0','LOCAL_IMPORT_HUB_GENERATION');
     const mk=director.page.locator('#market');if(await mk.isVisible()&&await mk.inputValue()!==MARKET)await humanSelect(director.page,mk,MARKET);
@@ -291,13 +293,13 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
     const result=await post(director,'prepare-po','/api/purchasing/po/prepare',b=>b?.supplier_id===g.supplier_id&&b.procurement_hub_ref===g.procurement_hub_ref&&deep([...b.line_ids].sort(),g.line_ids)&&!b.execution_mode,()=>humanClick(director.page,button),[201]);
     const po=result.purchase_order?.id;check(po,'LOCAL_IMPORT_PO_ID');
     const detail=await director.page.request.get('/api/purchasing/po/'+po),d=await detail.json();check(detail.ok()&&d.purchase_order?.id===po&&d.purchase_order.status==='draft'&&d.purchase_order.supplier_id===g.supplier_id&&d.lines?.every(x=>x.order_id===order.id)&&deep(d.lines.map(x=>x.line_id).sort(),g.line_ids),'LOCAL_IMPORT_PO_API_DRIFT');
-    const dbLines=(await readLines()).filter(x=>x.purchase_order_id===po);const header=await q('SELECT id,supplier_id,procurement_hub_ref,trigger_mode,status::text FROM purchase_orders WHERE id=$1',[po]);check(deep(dbLines.map(x=>x.id).sort(),g.line_ids)&&header.length===1&&header[0].status==='draft'&&header[0].supplier_id===g.supplier_id&&header[0].procurement_hub_ref===g.procurement_hub_ref,'LOCAL_IMPORT_PO_PG_DRIFT');
-    await button.waitFor({state:'hidden',timeout:30000});pos.push({id:po,supplier_id:g.supplier_id,line_ids:g.line_ids,trigger_mode:header[0].trigger_mode});
+    const dbLines=(await readLines()).filter(x=>x.purchase_order_id===po);const header=await q('SELECT id,supplier_id,procurement_hub_ref,trigger_mode,status::text FROM purchase_orders WHERE id=$1',[po]);check(deep(dbLines.map(x=>x.id).sort(),g.line_ids)&&header.length===1&&header[0].status==='draft'&&header[0].trigger_mode==='manual'&&header[0].supplier_id===g.supplier_id&&header[0].procurement_hub_ref===g.procurement_hub_ref,'LOCAL_IMPORT_PO_PG_DRIFT');
+    await button.waitFor({state:'hidden',timeout:30000});pos.push({id:po,supplier_id:g.supplier_id,line_ids:g.line_ids,trigger_mode:header[0].trigger_mode,lines:g.lines.map(l=>({id:l.id,quantity:Number(l.quantity),unit_price:Number(l.supplier_unit_price),currency:l.supplier_currency}))});
    }
    check(pos.length===groups.length&&new Set(pos.map(x=>x.id)).size===pos.length,'LOCAL_IMPORT_PO_COUNT');
    pass('HUB_PO',{pos,screenshot:await shot(director,'03-po')});
-   // Deliberate partial candidate: supplier simulation is currently staging-only.
-   await attest();report.verdict='LOCAL_IMPORT_BUYER_CASH_PO_PREFIX_ONLY';report.next_stage='HUB_COMMITMENT';report.full_chain_certified=false;report.limits=['Draft PO prefix only; supplier simulation requires explicit local product support; no external supplier call'];save();return report;
+   const result=await require('./campaign-import-vendor').run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check});
+   await attest();report.verdict='LOCAL_IMPORT_VENDOR_PREFIX_ONLY';report.next_stage='HUB_RECEIVING';report.vendor=result;report.full_chain_certified=false;report.limits=['Fixed-quote local scope only; simulated supplier send/confirmation, internal authorization; receipt, consolidation, transport, pickup and final oracles not yet wired'];save();return report;
   }
   stage('LOCAL_RELAY_AVAILABLE');
   const frame=relay.page.frameLocator('#integrated-host iframe:visible'),app=frame.locator('#app');
