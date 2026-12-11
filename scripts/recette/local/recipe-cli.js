@@ -7,7 +7,7 @@
  * @impact-areas recette, safety
  */
 'use strict';
-const {graphFor,SCENARIO_STAGE_IDS}=require('../canonical/stage-registry');
+const {graphFor,SCENARIO_STAGE_IDS,DIRECT_CHROMIUM_SCENARIOS,SCENARIO_PROFILES}=require('../canonical/stage-registry');
 const matrix=require('../../../docs/recette/G6_PRE_STRESS_BUSINESS_SCENARIOS.json');
 const {computeDbFingerprint}=require('../../../services/target-identity');
 const BASE='http://127.0.0.1:3917';
@@ -22,7 +22,7 @@ function plan(id){
  return {mode:'LOCAL_PLAN_ONLY',execution_authorized:false,verdict:'NOT_PROVEN',
   scenarios:selected.map(s=>({id:s.id,markets:s.markets,profiles:(aliases[s.id]||[s.id]).map(profile=>
    Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':'NOT_BOUND'}:
-   {profile,stages:[],adapter:'NOT_REGISTERED'})}))};
+   {profile,stages:[],adapter:Object.hasOwn(DIRECT_CHROMIUM_SCENARIOS,profile)?(['N01','N02','N05'].includes(profile)?'LOCAL_KM_STOREFRONT_TRANCHE_BOUND':'CANONICAL_DIRECT_NOT_LOCAL_BOUND'):'NOT_REGISTERED',canonical_script:DIRECT_CHROMIUM_SCENARIOS[profile]||null})}))};
 }
 function assertEnvironment(env){
  check(env.NODE_ENV==='test'&&env.KOMERCE_ENV==='test','LOCAL_TEST_ENV_REQUIRED');
@@ -111,6 +111,7 @@ async function inspectPickup(env=process.env){
 async function main(args){
  if(args[0]==='plan'&&args.length===2)return plan(args[1]);
  if(args[0]==='status'&&args.length===1)return status();
+ if(args[0]==='batch'&&args[1]==='storefront'&&args.length===2){const identity=await status();return require('./campaign-storefront').run({env:process.env,identity,getHealth});}
  if(args[0]==='inspect-pickup'&&args.length===2&&args[1]==='M06')return inspectPickup();
  if(args[0]==='diagnose'&&args.length===2&&args[1]==='M06')return status(process.env,{diagnostic:true});
  if(args[0]==='prepare'&&args.length===2&&args[1]==='M06'){
@@ -122,7 +123,7 @@ async function main(args){
   const identity=await status();
   return require('./m06-complete-journey').runJourney({env:process.env,identity,getHealth,diagnose:()=>status(process.env,{diagnostic:true}),mode:args[0]});
  }
- throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06 | prepare M06 | test M06 | resume M06 | retest M06');
+ throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06 | prepare M06 | test M06 | resume M06 | retest M06 | batch storefront');
 }
 if(require.main===module)main(process.argv.slice(2)).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{
  // Do not log raw driver errors, credentials or response bodies.
