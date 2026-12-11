@@ -40,7 +40,7 @@ describe('local campaign scope',()=>{
   expect(c.byScenario.find(x=>x.id==='N35')).toMatchObject({required:3,bound:3,partial:0});
   expect(c.byScenario.find(x=>x.id==='N38')).toMatchObject({required:3,bound:3,partial:0});
   expect(c.byScenario.find(x=>x.id==='N27')).toMatchObject({required:3,bound:3,partial:0});
-  expect(c.byScenario.find(x=>x.id==='N26')).toMatchObject({required:6,bound:3,partial:3,unbound:0});
+  expect(c.byScenario.find(x=>x.id==='N26')).toMatchObject({required:6,bound:6,partial:0,unbound:0});
   expect(c.byScenario.find(x=>x.id==='N39')).toMatchObject({required:9,bound:9});
   expect(c.byScenario.find(x=>x.id==='M03')).toMatchObject({required:1,bound:1});
   expect(c.byScenario.find(x=>x.id==='N10')).toMatchObject({required:3,bound:3});
@@ -151,8 +151,8 @@ test('M03 import ordinal subset must exclude exactly the previously collected lo
 
 test('remaining cells have exact actionable blockers without changing readiness',()=>{
  const {closureReport,expand}=require('../../scripts/recette/local/campaign-registry');const r=closureReport();
- expect(r.fully_bound_scenarios).toBe(43);expect(r.bound_cells).toBe(142);expect(r.unclassified).toEqual([]);
- expect(r.blockers.map(x=>x.profile)).toEqual(['M06','N26a','N34']);
+ expect(r.fully_bound_scenarios).toBe(44);expect(r.bound_cells).toBe(145);expect(r.unclassified).toEqual([]);
+ expect(r.blockers.map(x=>x.profile)).toEqual(['M06','N34']);
  expect(r.blockers.flatMap(x=>x.cells).sort()).toEqual(expand().filter(x=>!x.ready).map(x=>x.key).sort());
  expect(r.execution_authorized).toBe(false);
 });
