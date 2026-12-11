@@ -82,7 +82,7 @@ async function run(args){
 async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null}){
  const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
- const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N06','N28','N30','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
+ const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N06','N28','N30','N31','N09','N07','N08','N33','N10'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
  const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33',stockEdge=scenario==='N04',priceEdge=scenario==='N06',importVariant=multi&&variantMode==='IMPORT';
  check(!variantMode||multi&&['LOCAL_STOCK','IMPORT'].includes(variantMode),'LOCAL_N33_VARIANT_MODE_INVALID');
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
@@ -614,6 +614,12 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   let o=await orderRead();check(added.length===1&&added[0].id===order.id&&o.status==='pending'&&o.payment_status==='pending'&&Number(o.total_kmf)===quote,'LOCAL_STOCK_CHECKOUT_PG_DRIFT');
   const units=await q('SELECT ordinal,item_ordinal FROM order_reference_units WHERE order_id=$1 ORDER BY ordinal',[order.id]);check(units.length===basket.reduce((n,b)=>n+b.quantity,0)&&units.every((u,i)=>Number(u.ordinal)===i+1&&(['N15','N20'].includes(scenario)?Number(u.item_ordinal)===i+1:Number(u.item_ordinal)===1)),'LOCAL_STOCK_V2_LINEAGE_DRIFT');
   pass('BUYER',{order,oracle:mixed?await mixedOracle.assertMixedPhase(db,order.id,'basket'):(importing||importVariant)?{basket_exact:true,v2_ordinals:units.map(u=>u.ordinal)}:await oracles.assertNoHubOrTransport(db,order.id,'any'),screenshot:await shot(buyer,'01-buyer')});
+  if(scenario==='N10'){
+   await buyer.ctx.close();
+   const proof=await require('./campaign-import-final').webhookRefusals({db,order,scope,market:MARKET,stage,pass,attest,persistIntent,report,save,negative:req('./scripts/recette/canonical/negative-scenarios'),oracles});
+   report.webhook=proof;assertFinished();await attest();
+   report.verdict='LOCAL_N10_UNSIGNED_DUPLICATE_REFUSED_API_PG_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Invalid-signature duplicate probes only; genuine signed duplicates require dedicated PSP fixture; no secret or external call; webhook Chromium not applicable'];save();fs.unlinkSync(lock);lockHeld=false;return report;
+  }
   if(edge){
    const stageId={N07:'N07_NO_DOUBLE_EFFECT',N08:'N08_IDEMPOTENCY_ORACLE',N33:'N33_SKU_ORACLE'}[scenario];stage(stageId);
    let replay=null,variantProof=null;

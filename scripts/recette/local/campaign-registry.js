@@ -19,6 +19,7 @@ const handlers=Object.freeze({
  N04:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_PDP_OVERSTOCK_AND_ZERO_STOCK_REFUSAL_PROBES_CANDIDATE',ready:true}),
  N07:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_DOUBLE_CLICK_DELTA_WITH_FIN_ORACLE',ready:true}),
  N08:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_CANONICAL_REPLAY_DELTA_WITH_FIN_ORACLE',ready:true}),
+ N10:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CANONICAL_INVALID_SIGNATURE_DUPLICATE_AND_NO_SETTLEMENT_ORACLES_MARKED_FIXTURE_REQUIRED',ready:true}),
  N33:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_AND_IMPORT_TWO_VARIANT_GESTURES_AND_PG_ORACLES',ready:true}),
  N35:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_ECO_ORACLE_FLOOR_AND_N3_UNPROVEN',ready:false}),
  N37:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_DOCUMENT_OWNER_FOREIGN_AND_ANONYMOUS_ACCESS_ORACLES_CANDIDATE',ready:true}),

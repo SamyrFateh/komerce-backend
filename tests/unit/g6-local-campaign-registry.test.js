@@ -40,6 +40,7 @@ describe('local campaign scope',()=>{
   for(const id of ['N35','N38'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:0,partial:3});
   expect(c.byScenario.find(x=>x.id==='N39')).toMatchObject({required:9,bound:9});
   expect(c.byScenario.find(x=>x.id==='M03')).toMatchObject({required:1,bound:1});
+  expect(c.byScenario.find(x=>x.id==='N10')).toMatchObject({required:3,bound:3});
   expect(c.byScenario.find(x=>x.id==='N31')).toMatchObject({required:3,bound:3,partial:0});
  });
 });

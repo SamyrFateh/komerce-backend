@@ -133,4 +133,43 @@ function joinFxRefundProof(local,refund,identity,market){
  check(available?.display_currency===want&&available.display_total>0&&available.refunds===0&&Array.isArray(available.snapshot_keys)&&available.snapshot_keys.length>0&&fx?.display_currency===want&&fx.display_total>0&&fx.refunds===0&&Array.isArray(fx.snapshot_keys)&&fx.snapshot_keys.length>0&&c.fx_snapshot_unchanged===true&&c.display_currency===want&&c.display_total===fx.display_total&&c.oracle?.wallet_amount===fx.display_total&&c.oracle.currency===want&&c.oracle.wallet_credits===1&&c.oracle.psp_intents===0&&c.after?.refunds===1&&c.after?.status==='cancelled'&&c.finance?.cohort_violations===0,'LOCAL_N31_REFUND_SNAPSHOT_OR_CURRENCY_DRIFT');
  return {local_order_id:local.order.id,refund_order_id:refund.order.id,refund_run_id:refund.run_id,display_currency:want,original_refund_snapshot_total:fx.display_total,wallet_amount:c.oracle.wallet_amount,snapshot_unchanged:true,external_psp_intents:0};
 }
-module.exports={assertDocumentAccess,documentAccess,finalReadback,dryRun,assertCancelBoundary,cancelAt,joinFxRefundProof};
+async function webhookRefusals({db,order,scope,market,stage,pass,attest,persistIntent,report,save,negative,oracles}){
+ // Only the canonical negative, locally isolated HTTP signatures; never use
+ // a real provider secret, external URL or a non-test order.
+ await attest();
+ const {rows:[owner]}=await db.query("SELECT o.reference,o.user_id,o.relais_id,o.simulation_scope,o.payment_status::text,m.code market FROM orders o JOIN markets m ON m.id=o.market_id JOIN e2e_test_accounts t ON t.user_id=o.user_id WHERE o.id=$1",[order.id]);
+ check(owner?.reference===order.reference&&owner.user_id===scope.user_id&&owner.relais_id===scope.relais_id&&owner.market===market&&owner.simulation_scope==='G6-LOCAL'&&owner.payment_status==='pending','LOCAL_N10_MARKED_ORDER_SCOPE');
+ const {rows:fixtures}=await db.query("SELECT tx.id,tx.provider,tx.external_transaction_id FROM mobile_money_transactions tx JOIN orders o ON o.id=tx.order_id JOIN e2e_test_accounts t ON t.user_id=o.user_id JOIN markets m ON m.id=o.market_id WHERE o.simulation_scope='G6-LOCAL' AND m.code=$1 AND tx.external_transaction_id IS NOT NULL AND tx.provider IN ('orange_money','mtn_momo','kartapay') ORDER BY tx.created_at DESC,tx.id LIMIT 1",[market]);
+ const tx=fixtures[0];
+ check(tx&&tx.external_transaction_id&&['orange_money','mtn_momo','kartapay'].includes(tx.provider),'LOCAL_N10_PREREQ_MARKED_MOBILE_MONEY_FIXTURE');
+ const prefix='evt_g6_n10_'+order.id.replaceAll('-','');
+ const snap=()=>negative.snapN10(db,{orderId:order.id,prefix,txId:tx.id});
+ const before=await snap(),attempts=[];
+ check(before.payment_status==='pending'&&before.cash_count===0&&before.psp_events===0&&before.tx_status!==null,'LOCAL_N10_BASELINE_DRIFT');
+ stage('N10_WEBHOOK_ATTEMPTS');
+ const reject=async(key,endpoint,headers,body,expected)=>{
+  await attest();
+  check(endpoint==='/api/payments/stripe/webhook'||endpoint==='/api/payments/mobile-money/webhook/'+tx.provider,'LOCAL_N10_ENDPOINT_SCOPE');
+  persistIntent(key,endpoint);const w=report.writes.at(-1);
+  const res=await fetch(BASE+endpoint,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(30000)});
+  w.state='HTTP_ACK';w.http=res.status;save();
+  const raw=await res.text();
+  let signatureInvalid=raw==='Webhook signature invalid';
+  if(endpoint.includes('/mobile-money/')){let data;try{data=JSON.parse(raw);}catch{}signatureInvalid=data?.received===false&&data.code==='provider_webhook_signature_invalid';}
+  check(res.status===expected&&signatureInvalid,'LOCAL_N10_SIGNATURE_NOT_REFUSED');
+  negative.oracleN10(before,await snap());
+  attempts.push({key,http:res.status,signature_invalid:true,via:'LOCAL_UNSIGNED_API_PROBE_NO_SCREEN_GESTURE'});
+ };
+ const stripe={id:prefix,object:'event',type:'payment_intent.succeeded',data:{object:{id:'pi_g6_n10_'+order.id.replaceAll('-',''),object:'payment_intent',status:'succeeded',amount:100,currency:'eur',metadata:{order_reference:order.reference}}}};
+ for(let i=0;i<3;i++)await reject('n10-stripe-invalid-'+(i+1),'/api/payments/stripe/webhook',{'stripe-signature':'t='+Math.floor(Date.now()/1000)+',v1='+'0'.repeat(64)},stripe,400);
+ await reject('n10-stripe-missing-signature','/api/payments/stripe/webhook',{},stripe,400);
+ const mm={data:{id:tx.external_transaction_id,clientId:'g6-n10-invalid-test',status:'SUCCESS',submittedAt:new Date().toISOString(),total:{value:'100',currency:'XAF'}}};
+ for(let i=0;i<2;i++)await reject('n10-mobile-invalid-'+(i+1),'/api/payments/mobile-money/webhook/'+tx.provider,{'KartaPay-Signature':'0'.repeat(64)},mm,401);
+ pass('N10_WEBHOOK_ATTEMPTS',{attempts,chromium:'NOT_APPLICABLE',before,fixture_provider:tx.provider,signed_duplicate:'NOT_PROVEN_NO_DEDICATED_PSP_FIXTURE'});
+ stage('N10_NO_SETTLEMENT_ORACLE');
+ const after=await snap(),oracle=negative.oracleN10(before,after);
+ const finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
+ const result={before,after,oracle,finance,attempts,chromium:'NOT_APPLICABLE',external_psp_calls:0,signed_duplicate:'NOT_PROVEN_NO_DEDICATED_PSP_FIXTURE'};
+ pass('N10_NO_SETTLEMENT_ORACLE',result);return result;
+}
+module.exports={assertDocumentAccess,documentAccess,finalReadback,dryRun,assertCancelBoundary,cancelAt,joinFxRefundProof,webhookRefusals};
