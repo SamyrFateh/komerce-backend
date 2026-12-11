@@ -75,6 +75,9 @@ async function session(role){
  await humanClick(null,page.locator('#btn-submit'));check((await pending).status()===200,'LOCAL_LOGIN_FAILED');await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html',{timeout:20000});
  const me=await page.request.get('/api/auth/me');const identity=await me.json();check(me.ok()&&identity.role===role&&identity.email===account.email,'LOCAL_ACTOR_MISMATCH');return {page,ctx,blocked:actorBlocked};
 }
+let actualCustomsReference=null;
+const {isCustomsReference,adaptCustomsR4}=require('../m06-stage-checkpoint');
+function bindCustomsReference(ref){check(isCustomsReference(ref)&&(!actualCustomsReference||actualCustomsReference===ref),'LOCAL_CUSTOMS_REFERENCE_DRIFT');actualCustomsReference=ref;}
 function r4Factory(){
  const source=src('v44-r4-m01-checkpoint.js');
  const referenceFill=/await humanFill\(page,\s*reader\.locator\('\[name="reference"\]'\),\s*checkpoint\.shipment_ref\);/g;
@@ -89,9 +92,9 @@ function r4Factory(){
   const json=await gesture({page,blocked},activeKey,endpoint.slice(BASE.length),button,b=>isDeepStrictEqual(b,body));
   check(json.ok===true,'LOCAL_R4_RESPONSE_INVALID');return {status:report.events.at(-1).http,result:json.result};
  };
- const bindings={chooseExistingReference:require('../m06-stage-checkpoint').chooseExistingReference,BASE,UUID,REF:/^[A-Za-z0-9_-]{1,96}$/,REFERENCE:REF,requireProof:check,require:localRequire,exactHandoverPost,qualifyPostgres:sharedR4.qualifyPostgres,qualifyApi:sharedR4.qualifyApi,goldenQuantity:req('./scripts/recette/v44-r1-browser-controls').goldenQuantity,isDeepStrictEqual};
+ const bindings={readCustomsReference:()=>actualCustomsReference,bindCustomsReference,isCustomsReference,chooseExistingReference:require('../m06-stage-checkpoint').chooseExistingReference,BASE,UUID,REF:/^[A-Za-z0-9_-]{1,96}$/,REFERENCE:REF,requireProof:check,require:localRequire,exactHandoverPost,qualifyPostgres:sharedR4.qualifyPostgres,qualifyApi:sharedR4.qualifyApi,goldenQuantity:req('./scripts/recette/v44-r1-browser-controls').goldenQuantity,isDeepStrictEqual};
  const transport=section(s,'const TRANSPORT_STEPS =','const customsReference =').replaceAll('SIM-STAGING-','SIM-LOCAL-').replace("step && env.GITHUB_EVENT_NAME === 'issues'","step && env.LOCAL_TECHNICAL_ONLY === true");
- const customs=section(s,'const customsReference =','async function main(').replaceAll('SIM-STAGING-','SIM-LOCAL-').replace("step && env.GITHUB_EVENT_NAME === 'issues'","step && env.LOCAL_TECHNICAL_ONLY === true");
+ const customs=adaptCustomsR4(section(s,'const customsReference =','async function main(').replaceAll('SIM-STAGING-','SIM-LOCAL-').replace("step && env.GITHUB_EVENT_NAME === 'issues'","step && env.LOCAL_TECHNICAL_ONLY === true"));
  const f=new Function(...Object.keys(bindings),section(s,'async function navigateNative(','// Reconcile the exact marked order')+section(s,'async function scanHandover(','async function transitionHandover(')+section(s,'async function openProofPanel(','const TRANSPORT_STEPS =')+transport+customs+'\nreturn {navigateNative,priorScan,continueCustoms,CUSTOMS_STEPS,customsSnapshot};')(...Object.values(bindings));
  return {...f,setKey:key=>{activeKey=key;}};
 }
@@ -116,6 +119,7 @@ async function main(){
  check(eligible.length===1,'LOCAL_RELAY_TEST_ACCOUNT_WRONG_SCOPE');
  const r4=r4Factory(),relay=relayFactory(),hubProof='SIM-LOCAL-M06-'+REF+'-HUB-HANDOVER',handoffProof='SIM-LOCAL-M06-'+REF+'-HANDOFF',acceptedProof='SIM-LOCAL-M06-'+REF+'-CARRIER-ACCEPTED';
  check(prev.hubProof===hubProof&&prev.handoffProof===handoffProof&&prev.acceptedProof===acceptedProof,'LOCAL_CUSTOMS_PROOF_DRIFT');
+ check(prev.customs_reference===prev.after?.record?.reference&&prev.customs[0]?.customs?.reference===prev.customs_reference,'LOCAL_CUSTOMS_PROOF_REFERENCE_DRIFT');bindCustomsReference(prev.customs_reference);
  const date=prev.customsDate,env={LOCAL_TECHNICAL_ONLY:true,G6_V44_R4_SCAN_PROOF_REF:hubProof,G6_V44_R4_ACCEPTED_PROOF_REF:acceptedProof,G6_V44_R4_HANDOFF_PROOF_REF:handoffProof,G6_V44_R4_CUSTOMS_DATE:date};check(/^\d{4}-\d{2}-\d{2}$/.test(date),'LOCAL_CUSTOMS_DATE_DRIFT');
  const url='/api/admin/workspaces/shipping-customs/market/KM/international/'+encodeURIComponent(c.shipment_ref);
  browser=await chromium.launch({executablePath:input.chrome,headless:false,slowMo:input.slow,args:['--no-proxy-server','--disable-background-networking']});
