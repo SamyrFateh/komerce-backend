@@ -153,3 +153,12 @@ test('generated customs reference is strict and original no-write attempt is ret
  fs.writeFileSync(path.join(root,'m06-local-customs-'+reference+'.write-journal.json'),'[]');expect(()=>validateCustomsNoWrite({out,reference,state})).toThrow('LOCAL_CUSTOMS_WRITE_JOURNAL_EXISTS');
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('pickup V2 checks unit projections as well as exact order counts',()=>{
+ const {exactPickupV2Orders,exactPickupV2Result}=require('../../scripts/recette/local/m06-stage-checkpoint');
+ const c={order_id:'id',order_reference:'KM-IT01-ASNLQ00',quantity:3},ref={isOrderReference:()=>true,orderProjection:()=>({short_reference:'ASNLQ00'}),projectUnit:(r,n)=>({article_reference:r.slice(0,-2)+'0'+n,article_short_reference:'ASNLQ0'+n})};
+ const articles=[1,2,3].map(n=>({...ref.projectUnit(c.order_reference,n),local_unit:false,selected:n===1}));
+ const order={id:'id',reference:c.order_reference,available:3,scanned:1,reference_version:2,short_reference:'ASNLQ00',article_references:articles};
+ expect(exactPickupV2Orders([order],c,1,ref)).toBe(true);expect(exactPickupV2Orders([order],c,2,ref)).toBe(false);
+ expect(exactPickupV2Result([{order_id:'id',reference:c.order_reference,units:3,order_status:'collected',partial:false,article_references:[1,2,3].map(n=>ref.projectUnit(c.order_reference,n))}],c,ref)).toBe(true);
+});
