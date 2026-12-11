@@ -61,7 +61,31 @@ async function verify(x){
    const c=x.report?.checkpoint;
    check(c?.order_id===id&&c.order_reference===ref&&c.po_id===po.id&&c.quantity===3&&c.stage===stageMap[x.stage]&&c.shipment_ref==='G6-M06-EXP-'+ref,'LOCAL_ORACLE_SHIPMENT_CHECKPOINT_DRIFT');
    shipment=await one('SELECT id,stage,transport_mode FROM international_shipments WHERE id=$1',[c.shipment_id],'LOCAL_ORACLE_SHIPMENT_NOT_FOUND');
-   check(shipment.stage===stageMap[x.stage]&&shipment.transport_mode==='sea','LOCAL_ORACLE_SHIPMENT_STAGE_DRIFT');
+   check(shipment.stage===stageMap[x.stage],'LOCAL_ORACLE_SHIPMENT_STAGE_DRIFT');
+   check(shipment.transport_mode==='sea',shipment.transport_mode==='air'?'LOCAL_ORACLE_SHIPMENT_MODE_AIR':'LOCAL_ORACLE_SHIPMENT_MODE_NOT_SEA');
+   if(at('M06_SHIPMENT_HANDOVER')){
+    const scan=x.report.scan,handoff=x.report.handoff;
+    const hubProof='SIM-LOCAL-M06-'+ref+'-HUB-HANDOVER',handoffProof='SIM-LOCAL-M06-'+ref+'-HANDOFF';
+    check(scan?.event_type==='HUB_HANDOVER'&&scan.proof_ref===hubProof&&handoff?.stage==='handed_over'&&handoff.proof_ref===handoffProof&&scan.actor_id===handoff.actor_id,'LOCAL_ORACLE_HANDOVER_REPORT_PROOF_DRIFT');
+    // Reuse the pinned canonical R4 read-only qualification, changing only the explicit local simulation scope.
+    const filename=path.join(x.root,'scripts/recette/v44-r4-m01-checkpoint.js');
+    const source=fs.readFileSync(filename,'utf8');
+    const start=source.indexOf('async function qualifyPostgres('),end=source.indexOf('function qualifyApi(',start);
+    check(start>=0&&end>start,'LOCAL_ORACLE_R4_READBACK_SOURCE_MISSING');
+    const original=source.slice(start,end),anchor="o.simulation_scope = 'G6-BUYER'";
+    check(original.split(anchor).length===2,'LOCAL_ORACLE_R4_SCOPE_ANCHOR_DRIFT');
+    const qualify=new Function('requireProof','goldenQuantity','resolveOrderItemTransportRail','REFERENCE',original.replace(anchor,'o.simulation_scope IS NULL')+'\nreturn qualifyPostgres;')(
+     check,req('./scripts/recette/v44-r1-browser-controls').goldenQuantity,req('./services/transport-pricing').resolveOrderItemTransportRail,ref);
+    await qualify(db,c,scan,'sea');
+    const event=await one(`SELECT s.reference,s.forwarder_name,p.reference AS parcel_ref,e.actor_id,pe.actor_id AS parcel_actor
+     FROM international_shipments s JOIN international_shipment_events e ON e.shipment_id=s.id
+     JOIN parcels p ON p.id=$2 AND p.order_id=$3
+     JOIN parcel_events pe ON pe.parcel_id=p.id
+     WHERE s.id=$1 AND e.event_type='stage_changed' AND e.from_stage='hub_ready' AND e.to_stage='handed_over' AND e.proof_ref=$4
+      AND pe.event_type='shipped' AND pe.metadata->>'shipment_id'=s.id::text AND pe.metadata->>'proof_ref'=$4`,
+      [c.shipment_id,c.parcel_id,id,handoffProof],'LOCAL_ORACLE_HANDOVER_EVENT_NOT_UNIQUE');
+    check(event.reference===c.shipment_ref&&event.forwarder_name==='SIMULATED-LOCAL-TRANSITAIRE-'+ref&&event.parcel_ref===handoff.parcel_ref&&event.actor_id===scan.actor_id&&event.parcel_actor===scan.actor_id,'LOCAL_ORACLE_HANDOVER_EVENT_DRIFT');
+   }
   }
   if(since('M06_RELAY_RECEIPT'))check(exact(receipts,'ordinal')&&receipts.every(r=>r.shipment_receipt_id&&!r.local_scan_id),'LOCAL_ORACLE_RELAY_RECEIPT_DRIFT');
   if(at('M06_RELAY_RECEIPT'))check(o.status==='available','LOCAL_ORACLE_AVAILABLE_DRIFT');
@@ -71,5 +95,5 @@ async function verify(x){
   return {stage_id:x.stage,order_id:id,order_reference:ref,independent_pg_readback:true,order_status:o.status,paid:true,po_id:po?.id||null,po_status:po?.status||null,shipment_stage:shipment?.stage||null,ordinals:[1,2,3],label_ordinals:labels.map(v=>Number(v.ordinal)),receipt_ordinals:receipts.map(v=>Number(v.ordinal)),pickup_ordinals:pickups.map(v=>Number(v.reference_ordinal)),external_supplier_payment_rows:po?.external_payments||0,certified:false};
  }finally{await db.end().catch(()=>{});}
 }
-if(require.main===module)verify(JSON.parse(fs.readFileSync(0,'utf8'))).then(r=>console.log(JSON.stringify(r))).catch(e=>{const m=String(e.message||'');console.error(/^[A-Z0-9_]+$/.test(m)?m:'LOCAL_STAGE_ORACLE_QUERY_FAILED');process.exitCode=1;});
+if(require.main===module)verify(JSON.parse(fs.readFileSync(0,'utf8'))).then(r=>console.log(JSON.stringify(r))).catch(e=>{const m=String(e.message||''),code=String(e.code||'');console.error(/^(?:LOCAL|G6|V44)_[A-Z0-9_]+$/.test(m)?m:/^[0-9A-Z]{5}$/.test(code)?'LOCAL_STAGE_ORACLE_SQL_'+code:'LOCAL_STAGE_ORACLE_QUERY_FAILED');process.exitCode=1;});
 module.exports={verify};

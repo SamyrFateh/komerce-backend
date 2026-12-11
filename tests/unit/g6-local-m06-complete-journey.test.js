@@ -78,3 +78,22 @@ test('transport errors report safe cause codes rather than opaque TypeError',()=
  const e=new TypeError('fetch failed',{cause:Object.assign(Error('raw secret'),{code:'UND_ERR_SOCKET'})});
  expect(transitionFailure(e,'HTTP_HEALTH')).toBe('LOCAL_TRANSITION_HTTP_HEALTH_UND_ERR_SOCKET');
 });
+
+test('departure reconciliation requires the complete original attempt and never invents HTTP success',()=>{
+ const {validateDepartureArtifacts}=require('../../scripts/recette/local/m06-stage-checkpoint');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'m06-handoff-')),out=path.join(root,'departure'),reference='KM-MO01-B7Q4X00';
+ fs.mkdirSync(out);
+ const keys=['open-shipment','attach-combox','dispatch-box','scan-handover','transition-handover'],http=[201,201,200,201,200];
+ const input={out,buyerProof:{order:{reference}}};
+ const progress={reference,environment:'LOCAL_TECHNICAL_ONLY',certified:false,steps:[...ids.slice(0,8).map(id=>({id,state:'PASS'})),{id:ids[8],state:'RUNNING'},{id:ids[8],state:'PASS'},{id:ids[8],state:'FAIL',reason:'LOCAL_STAGE_ORACLE_FAILED_'+ids[8]}]};
+ const report={reference,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_payment_executed:false,verdict:'LOCAL_M06_SHIPMENT_HANDOVER_PASS',events:keys.map((key,i)=>({key,http:http[i]}))};
+ try{
+  fs.writeFileSync(path.join(root,'m06-local-departure-'+reference+'.write-journal.json'),JSON.stringify(keys.map(key=>({key,evidence:out,time:new Date().toISOString()}))));
+  for(const name of [...keys,'09-after'])fs.writeFileSync(path.join(out,name+'.png'),Buffer.from([137,80,78,71,13,10,26,10,0]));
+  expect(()=>validateDepartureArtifacts(input,progress,report)).not.toThrow();
+  expect(()=>validateDepartureArtifacts(input,progress,{...report,events:report.events.slice(0,4)})).toThrow('LOCAL_DEPARTURE_HTTP_PROOF_INCOMPLETE');
+  expect(()=>validateDepartureArtifacts(input,{...progress,steps:progress.steps.slice(0,-1)},report)).toThrow('LOCAL_DEPARTURE_PROGRESS_NOT_RECONCILABLE');
+  fs.unlinkSync(path.join(out,'09-after.png'));
+  expect(()=>validateDepartureArtifacts(input,progress,report)).toThrow();
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

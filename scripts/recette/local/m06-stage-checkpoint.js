@@ -39,7 +39,7 @@ function verifiedEvidence(cache,state){
  }
  return out;
 }
-function onStatus(input,id,state,progress){
+function onStatus(input,id,state,progress,{reconciliation=false}={}){
  if(state==='FAIL')return;
  check(input.journal?.context&&input.journal?.dir&&input.journal?.cache&&input.journal?.group?.length,'LOCAL_CHILD_JOURNAL_REQUIRED');
  const j=input.journal,st=journal.inspect(j.dir,j.context);
@@ -56,22 +56,54 @@ function onStatus(input,id,state,progress){
  const reportBytes=fs.existsSync(reportPath)?fs.readFileSync(reportPath):null;
  const report=reportBytes?JSON.parse(reportBytes.toString('utf8')):null;
  const p=JSON.parse(progressBytes.toString('utf8'));
- check(p.steps.at(-1)?.id===id&&p.steps.at(-1).state==='PASS','LOCAL_CHILD_PROGRESS_DRIFT');
+ if(reconciliation)validateDepartureArtifacts(input,p,report);
+ else check(p.steps.at(-1)?.id===id&&p.steps.at(-1).state==='PASS','LOCAL_CHILD_PROGRESS_DRIFT');
  const worker=spawnSync(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'m06-stage-oracle.js')],{
   input:JSON.stringify({root:input.root,pg:input.pg,sha:input.sha,fp:input.fingerprint,stage:id,order:input.buyerProof.order,fixture:input.buyerProof.fixture,report,po_id:input.po_id||progress.po_id||null,director_email:'e2e-hub-director@komerce.test'}),
   encoding:'utf8',env:childEnv(),windowsHide:true,timeout:60000,maxBuffer:1024*1024});
- check(worker.status===0&&!worker.error,'LOCAL_STAGE_ORACLE_FAILED_'+id);
+ if(worker.status!==0||worker.error){
+  const reason=String(worker.stderr||'').trim();
+  const safe=/^(?:LOCAL|G6|V44)_[A-Z0-9_]+$/.test(reason)?reason:'LOCAL_ORACLE_UNKNOWN';
+  console.error('[ROUGE] ORACLE '+id+' / '+safe);
+  throw Error('LOCAL_STAGE_ORACLE_FAILED_'+id);
+ }
  let oracle;try{oracle=JSON.parse(worker.stdout.trim());}catch{throw Error('LOCAL_STAGE_ORACLE_BAD_OUTPUT');}
  check(oracle.stage_id===id&&oracle.order_id===st.order.order_id&&oracle.order_reference===st.order.order_reference&&oracle.independent_pg_readback===true,'LOCAL_STAGE_ORACLE_SCOPE_DRIFT');
  const proof={stage_id:id,sha:input.sha,db_fingerprint:input.fingerprint,run_id:j.context.run_id,order:input.buyerProof.order,
   verdict:'LOCAL_STAGE_READBACK_ONLY',environment:'LOCAL_TECHNICAL_ONLY',certified:false,
   progress:p,progress_sha256:hash(progressBytes),report_sha256:reportBytes?hash(reportBytes):null,oracle,
-  group:j.name,artifacts_dir:input.out};
+  group:j.name,artifacts_dir:input.out,...(reconciliation?{reconciliation:'EXISTING_HANDOVER_READ_ONLY',write_marker_sha256:hash(fs.readFileSync(departureMarker(input))),capture_sha256:hash(fs.readFileSync(path.join(input.out,'09-after.png')))}:{})};
  const bytes=Buffer.from(JSON.stringify(proof,null,2));
  const file=evidenceFile(j.cache,j.context.run_id,id);
  const fd=fs.openSync(file,'wx',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
  const done=journal.recordReadback(j.dir,j.context,{stage_id:id,intent_id:st.pending.intent_id,order:st.order,evidence_sha256:hash(bytes)});
  console.log('[VERT] '+done.completed.length+'/14 '+id);
+}
+function departureMarker(input){return path.join(path.dirname(input.out),'m06-local-departure-'+input.buyerProof.order.reference+'.write-journal.json');}
+function validateDepartureArtifacts(input,p,report){
+ const ref=input.buyerProof.order.reference, id='M06_SHIPMENT_HANDOVER';
+ const steps=p?.steps||[],last=steps.at(-1),prior=steps.at(-2);
+ check(p.reference===ref&&p.environment==='LOCAL_TECHNICAL_ONLY'&&p.certified===false&&
+  steps.filter(x=>x.state==='PASS').map(x=>x.id).join(',')===ids.slice(0,9).join(',')&&
+  steps.filter(x=>x.state==='RUNNING').length===1&&steps.some(x=>x.id===id&&x.state==='RUNNING')&&
+  prior?.id===id&&prior.state==='PASS'&&last?.id===id&&last.state==='FAIL'&&last.reason==='LOCAL_STAGE_ORACLE_FAILED_'+id,'LOCAL_DEPARTURE_PROGRESS_NOT_RECONCILABLE');
+ const keys=['open-shipment','attach-combox','dispatch-box','scan-handover','transition-handover'],http=[201,201,200,201,200];
+ check(report?.verdict==='LOCAL_M06_SHIPMENT_HANDOVER_PASS'&&report.reference===ref&&report.environment==='LOCAL_TECHNICAL_ONLY'&&report.certified===false&&report.external_payment_executed===false&&
+  report.events?.length===5&&report.events.every((e,i)=>e.key===keys[i]&&e.http===http[i]),'LOCAL_DEPARTURE_HTTP_PROOF_INCOMPLETE');
+ const marker=read(departureMarker(input));
+ check(Array.isArray(marker)&&marker.length===5&&marker.every((e,i)=>e.key===keys[i]&&path.resolve(e.evidence)===path.resolve(input.out)&&Number.isFinite(Date.parse(e.time))),'LOCAL_DEPARTURE_WRITE_MARKER_DRIFT');
+ for(const name of [...keys,'09-after']){
+  const b=fs.readFileSync(path.join(input.out,name+'.png'));
+  check(b.length>8&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),'LOCAL_DEPARTURE_CAPTURE_INVALID');
+ }
+}
+function reconcileDeparture(input){
+ const j=input.journal,st=journal.inspect(j.dir,j.context);
+ check(st.completed.length===8&&st.pending?.stage_id==='M06_SHIPMENT_HANDOVER'&&st.next_stage==='M06_SHIPMENT_HANDOVER','LOCAL_DEPARTURE_RECONCILIATION_NOT_APPLICABLE');
+ const p=read(path.join(input.out,'progress.json'));
+ onStatus(input,'M06_SHIPMENT_HANDOVER','PASS',p,{reconciliation:true});
+ console.log('[VERT] DEPART RAPPROCHE EN LECTURE SEULE — AUCUN POST REJOUE');
+ return journal.inspect(j.dir,j.context);
 }
 async function holdFailure(browser,page,out,stage){
  if(!browser?.isConnected())return;
@@ -85,4 +117,4 @@ async function holdFailure(browser,page,out,stage){
  console.log('RAPPORT '+path.join(out,'progress.json')+' — navigateur fige. Fermez toutes les fenetres pour rendre la main.');
  await new Promise(resolve=>{if(!browser.isConnected()||browser.contexts().every(c=>c.pages().length===0))return resolve();browser.once('disconnected',resolve);for(const c of browser.contexts())for(const p of c.pages())p.on('close',()=>{if(browser.contexts().every(c=>c.pages().length===0))resolve();});});
 }
-module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity};
+module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture};

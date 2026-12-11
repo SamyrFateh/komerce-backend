@@ -76,7 +76,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
   }
   transition='READ_JOURNAL';j=journalState(cache,identity);
   if(mode==='resume')check(j,'LOCAL_NO_JOURNAL_TO_RESUME');
-  check(!j?.state.pending,'LOCAL_RECONCILIATION_REQUIRED');
+  check(!j?.state.pending||(mode==='resume'&&j.state.completed.length===8&&j.state.pending.stage_id==='M06_SHIPMENT_HANDOVER'),'LOCAL_RECONCILIATION_REQUIRED');
   if(!j?.state.completed.length){
    const d=await diagnose();
    check(d.visibility_ready===true,'LOCAL_BOUTIQUE_NOT_READY');
@@ -84,7 +84,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    await closeDb();await runBuyer({env,identity:d,getHealth});
    j=journalState(cache,identity);
   }
-  check(j?.state.completed[0]?.stage_id==='BUYER'&&!j.state.pending,'LOCAL_BUYER_PROOF_MISSING');
+  check(j?.state.completed[0]?.stage_id==='BUYER','LOCAL_BUYER_PROOF_MISSING');
   const runRoot=path.join(cache,'m06-permanent-run-'+j.context.run_id);
   fs.mkdirSync(runRoot,{recursive:true});
   const update=()=>{j.state=journal.inspect(j.dir,j.context);const p=verifiedEvidence(cache,j.state);assertGroupEvidence(runRoot,p);return p;};
@@ -108,6 +108,14 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
     next_stage:j.state.next_stage,verdict:j.state.completed.length===14?'LOCAL_M06_TECHNICAL_14_OF_14':'NOT_PROVEN',full_chain_certified:false,external_effects:false};
     fs.writeFileSync(path.join(runRoot,'journey.json'),JSON.stringify(result,null,2));return result;};
   transition='WRITE_SUMMARY';emit();
+  if(j.state.pending){
+   transition='RECONCILE_DEPARTURE';
+   await runtime();const scope=await bindScope();await closeDb();
+   j.state=require('./m06-stage-checkpoint').reconcileDeparture({...scope,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,
+    sha:identity.sha,fingerprint:identity.db_fingerprint,root,out:path.join(runRoot,'departure'),
+    journal:{dir:j.dir,context:j.context,cache,name:'departure',group:['M06_SHIPMENT_HANDOVER']}});
+   transition='VERIFY_RECONCILED_DEPARTURE';proofs=update();emit();
+  }
   if(mode==='resume'&&j.state.completed.length>1){
    transition='REVALIDATE_LAST_CHECKPOINT';
    const last=j.state.completed.at(-1),proof=proofs[last.stage_id];
