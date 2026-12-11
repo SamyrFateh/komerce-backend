@@ -23,6 +23,7 @@ const handlers=Object.freeze({
  N31:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'DISPLAY_ONLY_NO_REFUND',ready:false}),
  N01:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N02:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
+ N03:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_SUSPENDED_AND_ROUTE_ABSENT_CANDIDATE',ready:true}),
  N05:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  M06:Object.freeze({family:'MANUAL_IMPORT',module:'./m06-complete-journey',scope:'SINGLE_SYNTHETIC_SELLER_NOT_C04',ready:false})
 });
