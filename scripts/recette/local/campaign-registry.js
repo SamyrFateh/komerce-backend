@@ -126,32 +126,49 @@ function executionOrder(cells){
  for(const c of fx)check(rest.filter(x=>x.profile==='N39F1'&&x.market===c.market).length===1,'LOCAL_CAMPAIGN_N31_F1_DEPENDENCY');
  return [...rest,...fx];
 }
+function campaignFencePath(cache,fingerprint){
+ check(typeof cache==='string'&&path.isAbsolute(cache)&&/^[a-f0-9]{24}$/.test(fingerprint),'LOCAL_CAMPAIGN_CACHE_OR_FINGERPRINT_INVALID');
+ return path.join(cache,'g6-local-campaign-'+fingerprint+'.fence.json');
+}
+function reserveCampaign(cache,identity,report){
+ const fence=campaignFencePath(cache,identity.db_fingerprint);
+ check(path.dirname(report)===cache||path.dirname(path.dirname(report))===cache,'LOCAL_CAMPAIGN_REPORT_PATH_INVALID');
+ try{
+  const fd=fs.openSync(fence,'wx');
+  try{fs.writeFileSync(fd,JSON.stringify({sha:identity.sha,db_fingerprint:identity.db_fingerprint,report,automatic_replay:false}));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ }catch(e){if(e.code==='EEXIST')throw Error('LOCAL_CAMPAIGN_ALREADY_STARTED_RECONCILE_FIRST');throw e;}
+ return fence;
+}
 async function runAll({env,identity,getHealth}){
  const inventory=expand();
  assertReady(inventory);
  if(inventory.some(c=>c.profile==='N38'))await require('./campaign-n38-integration').inspect({env,identity});
  if(inventory.some(c=>c.profile==='N34'))await require('./campaign-n34-source').inspect({env,identity,getHealth});const cells=executionOrder(inventory),refundProofs=new Map();
  const cache=env.KOMERCE_RECIPE_CACHE;check(typeof cache==='string'&&path.isAbsolute(cache),'LOCAL_CAMPAIGN_CACHE_REQUIRED');
+ check(!fs.existsSync(campaignFencePath(cache,identity.db_fingerprint)),'LOCAL_CAMPAIGN_ALREADY_STARTED_RECONCILE_FIRST');
  const pending=path.join(cache,'g6-local-M02-pending-'+identity.db_fingerprint+'.json');
  check(!fs.existsSync(pending),'LOCAL_CAMPAIGN_PENDING_STOCK_RECONCILIATION');
  const out=path.join(cache,'g6-local-campaign-'+randomUUID());fs.mkdirSync(out,{recursive:false});
- const result={mode:'LOCAL_FULL_CAMPAIGN_TECHNICAL_ONLY',sha:identity.sha,db_fingerprint:identity.db_fingerprint,certified:false,external_effects:false,results:[],verdict:'NOT_PROVEN'};
- const save=()=>fs.writeFileSync(path.join(out,'campaign.json'),JSON.stringify(result,null,2));
+ const reportPath=path.join(out,'campaign.json');
+ reserveCampaign(cache,identity,reportPath);
+ const result={mode:'LOCAL_FULL_CAMPAIGN_TECHNICAL_ONLY',sha:identity.sha,db_fingerprint:identity.db_fingerprint,certified:false,external_effects:false,results:[],pending_cell:null,verdict:'NOT_PROVEN'};
+ const save=()=>{const tmp=reportPath+'.tmp',fd=fs.openSync(tmp,'w');try{fs.writeFileSync(fd,JSON.stringify(result,null,2));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}fs.renameSync(tmp,reportPath);};
  save();
  for(const cell of cells){
-  await getHealth('/health/version');
-  const h=handlers[cell.profile];check(h?.ready===true,'LOCAL_CAMPAIGN_HANDLER_NOT_READY');
-  const run=require(h.module).run;check(typeof run==='function','LOCAL_CAMPAIGN_HANDLER_CONTRACT');
+  result.pending_cell=cell.key;save();
   try{
+   check((await getHealth('/health/version')).commit===identity.sha,'LOCAL_CAMPAIGN_SHA_DRIFT');
+   const h=handlers[cell.profile];check(h?.ready===true,'LOCAL_CAMPAIGN_HANDLER_NOT_READY');
+   const run=require(h.module).run;check(typeof run==='function','LOCAL_CAMPAIGN_HANDLER_CONTRACT');
    if(cell.profile==='N31')check(refundProofs.has(cell.market),'LOCAL_CAMPAIGN_N31_F1_PROOF_REQUIRED');
    const proof=await run({env:{...env},identity,getHealth,market:cell.market,scenario:cell.profile,branch:cell.branch,configuration:cell.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family),...(cell.profile==='N31'?{sharedRefundProof:refundProofs.get(cell.market)}:{})});
    check(proof?.sha===identity.sha&&proof.db_fingerprint===identity.db_fingerprint&&proof.market===cell.market&&proof.external_effects===false&&(proof.scenario_id===cell.profile||(Array.isArray(proof.results)&&proof.results.length===1&&proof.results[0].id===cell.profile&&proof.results[0].branch===cell.branch)),'LOCAL_CAMPAIGN_RESULT_SCOPE_DRIFT');
    if(cell.profile==='N39F1')refundProofs.set(cell.market,proof);
-   result.results.push({key:cell.key,verdict:proof.verdict,report_sha256:createHash('sha256').update(JSON.stringify(proof)).digest('hex')});save();
+   result.results.push({key:cell.key,verdict:proof.verdict,report_sha256:createHash('sha256').update(JSON.stringify(proof)).digest('hex')});result.pending_cell=null;save();
   }catch(e){
    result.results.push({key:cell.key,verdict:'BLOCKED',reason:/^[A-Z0-9_]+$/.test(String(e.message))?e.message:'LOCAL_CAMPAIGN_CELL_FAILED'});save();throw e;
   }
  }
  result.verdict='LOCAL_CAMPAIGN_EXECUTED_REVIEW_REQUIRED';save();return result;
 }
-module.exports={expand,coverage,assertReady,runAll,handlers,executionOrder,closureReport,OPEN_GAPS};
+module.exports={expand,coverage,assertReady,runAll,handlers,executionOrder,closureReport,OPEN_GAPS,campaignFencePath,reserveCampaign};
