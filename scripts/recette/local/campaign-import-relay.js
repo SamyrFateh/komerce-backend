@@ -47,7 +47,7 @@ function exactSelected(orders,c,labels,selected,refs){
  });
 }
 function exactResult(orders,c,refs){return exactPickupV2Result(normalizeArticles(orders),c,refs);}
-async function run({req,db,market,order,physical,customs,scope,relay,client,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress}){
+async function run({req,db,market,order,physical,customs,scope,relay,client,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress,humanCheck,scenario='M01'}){
  const BASE='http://127.0.0.1:3917',OPS='/api/admin/workspaces/operations/market/'+market,PATH='/api/pickup/client-session',refs=req('./services/order-reference-v2');
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const page=relay.page,actor=relay.identity.id,plans=bindBoxes(physical,market),quantity=physical.units;
@@ -84,7 +84,9 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
   return rows;
  }
  const all=[],done=[];
- stage('RELAY_RECEIPT');
+ const edge=['N19','N20'].includes(scenario),action=scenario==='N19'?'N19_LOCAL_TRANSPORT_DELAY_LOSS':scenario==='N20'?'N20_RELAY_DISCREPANCY':'RELAY_RECEIPT';
+ if(edge)check(customs.shipments.length===1&&plans.length===1,'LOCAL_RELAY_DISCREPANCY_SCOPE');
+ stage(action);
  const initial=await orderFacts();
  check(initial.o.collection_count===0&&initial.items.every(i=>i.qty_received===0&&i.qty_collected===0&&i.parcel_status==='shipped')&&(await bindings()).length===0,'LOCAL_IMPORT_RELAY_RECONCILE_FIRST');
  for(const ship of customs.shipments){
@@ -92,17 +94,42 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
   const labels=bindLabels(await readLabels(ship),box,order,refs);
   const proof='SIM-LOCAL-R4-'+ship.shipment_ref+'-relay-receipt';
   await shipmentRead(ship,box,labels,false,proof);
+  if(scenario==='N19'){
+   const n=req('./scripts/recette/canonical/negative-scenarios'),delay=await n.snapLocalTransport(db,{orderId:order.id,shipmentId:ship.shipment_id});
+   check(delay.stage==='local_delivery'&&delay.receipts===0&&delay.collected_scans===0&&!['available','collected'].includes(delay.order_status),'LOCAL_N19_DELAY_SCOPE');
+   // The existing canonical loss declaration is a distinct screen gesture,
+   // not an empty physical scan on the V44 normal receipt form.
+   await humanGoto(page,BASE+'/admin/relais-live?view=execute&market='+market,{waitUntil:'domcontentloaded'});
+   const card=page.locator('[data-relay-shipment='+JSON.stringify(ship.shipment_ref)+']');await card.waitFor({state:'visible',timeout:30000});
+   if(!await card.evaluate(e=>e.open))await humanClick(null,card.locator('summary').first());
+   await humanClick(null,card.locator('[data-relay-loss-details] summary'));
+   await humanFill(null,card.locator('input[data-relay-loss-proof]'),proof);await humanCheck(null,card.locator('input[data-relay-confirm-whole]'));
+   const body={proof_ref:proof,scanned_labels:[],declare_unreceived:true,confirm_whole_shipment:true};
+   const endpoint=OPS+'/relay-shipments/'+encodeURIComponent(ship.shipment_ref)+'/receive';
+   const r=await post(relay,'n19-loss',endpoint,b=>equal(b,body),()=>humanClick(null,card.locator('[data-workspace-action="relay-shipment-declare-unreceived"]')),[200,201]);
+   check(r.result?.receipts?.length>0&&r.result.receipts.every(x=>x.incident_id),'LOCAL_N19_INCIDENT_RESPONSE');
+   pass(action,{delay,expected:labels.length,received:0,screenshot:await shot(relay,'n19-loss')});
+   stage('N19_LOSS_INCIDENT_ORACLE');const oracle=await n.oracleN19(db,{orderId:order.id});pass('N19_LOSS_INCIDENT_ORACLE',{oracle});return {scenario,oracle};
+  }
   const tab=app.locator('[data-do="v43-tab"][data-id="tri"]');await tab.waitFor({state:'visible',timeout:25000});check(await tab.count()===1,'LOCAL_IMPORT_RELAY_TAB');await humanClick(page,tab);
   if(!await frame.locator('#phoneScan').isVisible())await humanClick(page,button('phone-toggle'));
   const scan=async code=>{const input=frame.locator('#phoneScan');await humanFill(page,input,code);await humanPress(page,input,'Enter');};
   await scan(labels[0].box_code);await toast.filter({hasText:'KOMBOX reconnue'}).waitFor({state:'visible',timeout:20000});
-  for(const [i,l] of labels.entries()){await scan(l.code);await app.getByText((i+1)+' / '+labels.length+' scanné(s)',{exact:true}).waitFor({state:'visible',timeout:20000});}
+  const scanned=scenario==='N20'?labels.slice(0,-1):labels;
+  check(scanned.length>0&&(scenario!=='N20'||labels.length===2&&new Set(labels.map(x=>x.order_item_id)).size===1),'LOCAL_N20_TWO_UNITS_SAME_LINE_REQUIRED');
+  for(const [i,l] of scanned.entries()){await scan(l.code);await app.getByText((i+1)+' / '+labels.length+' scanné(s)',{exact:true}).waitFor({state:'visible',timeout:20000});}
   await humanFill(page,frame.locator('#v43ReceiptProof'),proof);
-  const finish=button('relay-finish');check(await finish.count()===1&&await finish.isEnabled()&&!await frame.locator('#v43ReceiptGap').isChecked(),'LOCAL_IMPORT_RELAY_FINISH_CONTROL');
+  if(scenario==='N20')await humanCheck(null,frame.locator('#v43ReceiptGap'));
+  const finish=button('relay-finish');check(await finish.count()===1&&await finish.isEnabled()&&(await frame.locator('#v43ReceiptGap').isChecked())===(scenario==='N20'),'LOCAL_IMPORT_RELAY_FINISH_CONTROL');
   await attest();await shipmentRead(ship,box,labels,false,proof);
   const before=await orderFacts();
-  const body={scanned_labels:labels.map(l=>l.code),proof_ref:proof},endpoint=OPS+'/relay-shipments/'+encodeURIComponent(ship.shipment_ref)+'/receive';
+  const body={scanned_labels:scanned.map(l=>l.code),proof_ref:proof,...(scenario==='N20'?{close_with_gap:true}:{})},endpoint=OPS+'/relay-shipments/'+encodeURIComponent(ship.shipment_ref)+'/receive';
   const r=await post(relay,'relay-receipt-'+ship.shipment_id,endpoint,b=>equal(b,body),()=>humanClick(page,finish),[201]);
+  if(scenario==='N20'){
+   check(r.ok===true&&r.result?.reference===ship.shipment_ref&&r.result.receipts?.length===1&&r.result.receipts[0].incident_id,'LOCAL_N20_INCIDENT_RESPONSE');
+   pass(action,{expected:labels.length,scanned:scanned.length,screenshot:await shot(relay,'n20-discrepancy')});
+   stage('N20_DISCREPANCY_ORACLE');const oracle=await req('./scripts/recette/canonical/negative-scenarios').oracleN20(db,{orderId:order.id});check(oracle.received_qty===1&&oracle.expected_qty===2,'LOCAL_N20_EXACT_SHORTAGE');pass('N20_DISCREPANCY_ORACLE',{oracle});return {scenario,oracle};
+  }
   check(r.ok===true&&r.result?.reference===ship.shipment_ref&&r.result.stage==='relay_received'&&r.result.complete===true&&exactReceiptLines(r.result.receipts,labels,box,refs),'LOCAL_IMPORT_RELAY_RESPONSE_DRIFT');
   await toast.filter({hasText:'Enregistré par le serveur ; lecture rafraîchie.'}).waitFor({state:'visible',timeout:25000});
   const rows=await shipmentRead(ship,box,labels,true,proof);
