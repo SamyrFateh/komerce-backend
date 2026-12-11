@@ -61,7 +61,7 @@ function onStatus(input,id,state,progress,{reconciliation=false}={}){
   }
   if(id==='M06_CLIENT_PICKUP'&&input.pickupResume){
    check(st.completed.length===12&&st.pending?.stage_id===id&&st.pending.intent_id===input.pickupResume.intent_id&&st.next_stage===id,'LOCAL_PICKUP_RESUME_INTENT_DRIFT');
-   const previous=validatePickupCredentialOnly({out:input.pickupResume.archived,runRoot:path.dirname(input.out),reference:st.order.order_reference,state:st});
+   const previous=validatePickupResume({out:input.pickupResume.archived,runRoot:path.dirname(input.out),reference:st.order.order_reference,state:st});
    check(previous.progress_sha256===input.pickupResume.progress_sha256&&previous.report_sha256===input.pickupResume.report_sha256&&previous.marker_sha256===input.pickupResume.marker_sha256,'LOCAL_PICKUP_RESUME_PROOF_DRIFT');
    return;
   }
@@ -139,6 +139,26 @@ function validateForwarderNoWrite({out,runRoot=path.dirname(out),reference,state
   check(r.reference===reference&&r.environment==='LOCAL_TECHNICAL_ONLY'&&r.certified===false&&Array.isArray(r.events)&&r.events.length===0&&!r.accepted&&!r.verdict,'LOCAL_FORWARDER_REPORT_HAS_WRITES');
  }
  return {intent_id:state.pending.intent_id,progress_sha256:hash(bytes)};
+}
+function validatePickupResume(args){
+ const {out,runRoot=path.dirname(out),reference,state}=args;
+ const bytes=fs.readFileSync(path.join(runRoot,'m06-local-pickup-'+reference+'.write-journal.json')),marker=JSON.parse(bytes.toString('utf8'));
+ if(marker.length===1)return validatePickupCredentialOnly(args);
+ check(state.completed.length===12&&state.pending?.stage_id==='M06_CLIENT_PICKUP'&&state.next_stage==='M06_CLIENT_PICKUP'&&state.order?.order_reference===reference,'LOCAL_PICKUP_RESUME_NOT_APPLICABLE');
+ const keys=['credential','credential-renewed','open','scan-1','scan-2','scan-3'],n=marker.length-3;
+ check((n===2||n===3)&&marker.every((e,i)=>e.key===keys[i]&&path.resolve(e.evidence)===path.resolve(runRoot,'pickup')&&Number.isFinite(Date.parse(e.time))),'LOCAL_PICKUP_PARTIAL_MARKER_DRIFT');
+ const progressBytes=fs.readFileSync(path.join(out,'progress.json')),p=JSON.parse(progressBytes.toString('utf8')),steps=p.steps||[];
+ check(p.reference===reference&&p.environment==='LOCAL_TECHNICAL_ONLY'&&p.certified===false&&steps.length===14&&steps.slice(0,12).every((x,i)=>x.id===ids[i]&&x.state==='PASS')&&steps[12].id==='M06_CLIENT_PICKUP'&&steps[12].state==='RUNNING'&&steps[13].id==='M06_CLIENT_PICKUP'&&steps[13].state==='FAIL','LOCAL_PICKUP_PARTIAL_PROGRESS_DRIFT');
+ const reportBytes=fs.readFileSync(path.join(out,'report.json')),r=JSON.parse(reportBytes.toString('utf8'));
+ check(r.reference===reference&&r.environment==='LOCAL_TECHNICAL_ONLY'&&r.certified===false&&r.events?.length===n+2&&r.events.every((e,i)=>e.key===keys[i+1]&&e.http===(i===0?201:200))&&!r.pickup&&!r.verdict,'LOCAL_PICKUP_PARTIAL_HTTP_DRIFT');
+ return {kind:'OPEN_PARTIAL',scanned:n,intent_id:state.pending.intent_id,progress_sha256:hash(progressBytes),report_sha256:hash(reportBytes),marker_sha256:hash(bytes),issued_after:marker[1].time,failed_at:steps[13].time,events:r.events};
+}
+async function inspectOpenPickup(db,{orderId,reference,actorEmail,resume}){
+ const {rows}=await db.query("SELECT s.id,s.user_id,s.relais_id,s.opened_by,s.expires_at>now() AS valid,s.attempts,s.opened_at IS NOT NULL AS opened,s.closed_at IS NULL AS not_closed,s.status,o.status AS order_status,o.payment_status,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id) AS item_count,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id AND i.order_id=o.id AND i.scanned_by=s.opened_by AND i.collection_scan_id IS NULL) AS scoped_count FROM pickup_client_sessions s JOIN orders o ON o.user_id=s.user_id AND o.relais_id=s.relais_id JOIN users a ON a.id=s.opened_by AND a.email=$3 AND a.role='agent_relais' JOIN e2e_test_accounts t ON t.user_id=a.id JOIN e2e_test_accounts b ON b.user_id=o.user_id WHERE o.id=$1 AND o.reference=$2 AND s.status='OPEN' AND s.created_at >= $4::timestamptz AND s.created_at <= $5::timestamptz",[orderId,reference,actorEmail,resume.issued_after,resume.failed_at]);
+ check(rows.length===1&&rows[0].valid&&rows[0].opened&&rows[0].not_closed&&rows[0].attempts===0&&rows[0].order_status==='available'&&rows[0].payment_status==='paid'&&rows[0].item_count===resume.scanned&&rows[0].scoped_count===resume.scanned,'LOCAL_PICKUP_OPEN_SESSION_EXPIRED_OR_DRIFT');
+ const row=rows[0],items=(await db.query("SELECT i.label_id,i.order_item_id,i.reference_ordinal FROM pickup_client_session_items i JOIN order_reference_unit_labels l ON l.order_id=i.order_id AND l.order_item_id=i.order_item_id AND l.ordinal=i.reference_ordinal AND l.label_id=i.label_id WHERE i.session_id=$1 AND i.order_id=$2 AND i.collection_scan_id IS NULL ORDER BY i.reference_ordinal",[row.id,orderId])).rows;
+ check(items.length===resume.scanned&&new Set(items.map(i=>i.label_id)).size===resume.scanned&&new Set(items.map(i=>i.order_item_id)).size===1,'LOCAL_PICKUP_PARTIAL_LABEL_DRIFT');
+ return {...row,labelIds:items.map(i=>i.label_id)};
 }
 function validatePickupCredentialOnly({out,runRoot=path.dirname(out),reference,state}){
  check(state.completed.length===12&&state.pending?.stage_id==='M06_CLIENT_PICKUP'&&state.next_stage==='M06_CLIENT_PICKUP'&&state.order?.order_reference===reference,'LOCAL_PICKUP_RESUME_NOT_APPLICABLE');
@@ -232,4 +252,4 @@ async function holdFailure(browser,page,out,stage){
  console.log('RAPPORT '+path.join(out,'progress.json')+' — navigateur fige. Fermez toutes les fenetres pour rendre la main.');
  await new Promise(resolve=>{if(!browser.isConnected()||browser.contexts().every(c=>c.pages().length===0))return resolve();browser.once('disconnected',resolve);for(const c of browser.contexts())for(const p of c.pages())p.on('close',()=>{if(browser.contexts().every(c=>c.pages().length===0))resolve();});});
 }
-module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4,validatePickupCredentialOnly,waitPickupOrderCard,exactPickupV2Orders,exactPickupV2Result};
+module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4,validatePickupCredentialOnly,waitPickupOrderCard,exactPickupV2Orders,exactPickupV2Result,validatePickupResume,inspectOpenPickup};
