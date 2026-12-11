@@ -31,14 +31,22 @@ function exactReceiptLines(rows,labels,box,refs){
   return r.box_unit_id===box.id&&Number(r.expected)===ls.length&&Number(r.received)===ls.length&&r.incident_id===null&&Array.isArray(r.article_references)&&equal([...r.article_references].sort((a,b)=>a.article_reference.localeCompare(b.article_reference)),ls.map(l=>l.article).sort((a,b)=>a.article_reference.localeCompare(b.article_reference)));
  });
 }
+function normalizeArticles(orders){
+ // The API groups by sold item; UUID order of item groups need not match V2 ordinals.
+ // Sort only the unit projections, not the identity or quantities of the order.
+ if(!Array.isArray(orders)||orders.length!==1||!Array.isArray(orders[0].article_references))return orders;
+ return [{...orders[0],article_references:[...orders[0].article_references].sort((a,b)=>String(a.article_reference).localeCompare(String(b.article_reference)))}];
+}
 function exactSelected(orders,c,labels,selected,refs){
- if(!exactPickupV2Orders(orders,c,selected.length,refs)||new Set(selected).size!==selected.length)return false;
+ const normalized=normalizeArticles(orders);
+ if(!exactPickupV2Orders(normalized,c,selected.length,refs)||new Set(selected).size!==selected.length||selected.some(id=>!labels.some(l=>l.label_id===id)))return false;
  const ids=new Set(selected);
- return orders[0].article_references.every(r=>{
+ return normalized[0].article_references.every(r=>{
   const l=labels.find(x=>x.article.article_reference===r.article_reference);
   return l&&r.selected===ids.has(l.label_id);
  });
 }
+function exactResult(orders,c,refs){return exactPickupV2Result(normalizeArticles(orders),c,refs);}
 async function run({req,db,market,order,physical,customs,scope,relay,client,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress}){
  const BASE='http://127.0.0.1:3917',OPS='/api/admin/workspaces/operations/market/'+market,PATH='/api/pickup/client-session',refs=req('./services/order-reference-v2');
  const q=async(s,p)=>(await db.query(s,p)).rows;
@@ -156,7 +164,7 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
  }
  await active.getByText('Tous les articles disponibles sont scannés',{exact:true}).waitFor({state:'visible',timeout:20000});
  const finished=await pickupPost('confirm','/'+sid+'/confirm',{},button('pickup-finish'),()=>humanClick(page,button('pickup-finish')));
- check(finished.success===true&&finished.needs_new_credential===false&&exactPickupV2Result(finished.orders,c,refs),'LOCAL_IMPORT_PICKUP_CONFIRM_SCOPE');
+ check(finished.success===true&&finished.needs_new_credential===false&&exactResult(finished.orders,c,refs),'LOCAL_IMPORT_PICKUP_CONFIRM_SCOPE');
  await active.waitFor({state:'detached',timeout:25000});
  const final=await orderFacts(),items=await session(true);
  const scans=await q("SELECT id,scanned_by,pickup_method,pickup_relais_id FROM scans WHERE order_id=$1 AND step='collected'",[order.id]);
@@ -169,4 +177,4 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
  pass('CLIENT_PICKUP',result);
  return result;
 }
-module.exports={bindLabels,exactReceiptLines,exactSelected,run};
+module.exports={bindLabels,exactReceiptLines,exactSelected,exactResult,run};
