@@ -18,6 +18,15 @@ function selectImportBasket(rows,config,preferred='KPR-000165'){
  let selected;
  if(config==='C01'){selected=pool.filter(x=>x.product_ref===preferred).slice(0,1);}
  else if(config==='C02'){selected=[...bySupplier.values()].find(x=>x.length>=3)?.slice(0,3);}
+ else if(config==='C05'){
+  // Fixed-quote subset of the mixed scenario. Never label a contractual
+  // supplier as central Hub or substitute a fictitious supplier.
+  outerMixed:for(const x of pool)for(const y of pool){
+   if(x.supplier_id===y.supplier_id||x.product_id===y.product_id)continue;
+   const z=pool.find(z=>z.supplier_id!==x.supplier_id&&z.supplier_id!==y.supplier_id&&z.product_id!==x.product_id&&z.product_id!==y.product_id);
+   if(z){selected=[x,y,z];break outerMixed;}
+  }
+ }
  else if(config==='C03'){
   const groups=[...bySupplier.values()];
   // Search all legitimate supplier/product combinations; do not conclude that
@@ -33,10 +42,10 @@ function selectImportBasket(rows,config,preferred='KPR-000165'){
    }
   }
  }
- const wanted={C01:1,C02:3,C03:4}[config];
+ const wanted={C01:1,C02:3,C03:4,C05:3}[config];
  check(wanted&&selected?.length===wanted,'LOCAL_IMPORT_PREREQ_MISSING_'+config);
- check(new Set(selected.map(x=>x.supplier_id)).size===(config==='C03'?3:1),'LOCAL_IMPORT_SUPPLIER_COUNT');
- if(config==='C03')check(new Set(selected.map(x=>x.product_id)).size===4,'LOCAL_IMPORT_PRODUCT_COUNT');
+ check(new Set(selected.map(x=>x.supplier_id)).size===(['C03','C05'].includes(config)?3:1),'LOCAL_IMPORT_SUPPLIER_COUNT');
+ if(['C03','C05'].includes(config))check(new Set(selected.map(x=>x.product_id)).size===wanted,'LOCAL_IMPORT_PRODUCT_COUNT');
  return selected.map(x=>({...x,quantity:1,fulfillment_source:'IMPORT'}));
 }
 async function resolveImportBasket({db,req,market,config,getDetail}){
