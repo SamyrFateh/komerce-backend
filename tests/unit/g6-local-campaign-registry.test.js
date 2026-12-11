@@ -5,6 +5,9 @@
  * @owner backend-core
  * @purpose Verify local campaign inventory, fail-closed dispatch and shared stock contracts.
  * @impact-areas recette, safety
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
  */
 'use strict';
 const {expand,coverage,assertReady}=require('../../scripts/recette/local/campaign-registry');
