@@ -5,6 +5,9 @@
  * @owner backend-core
  * @purpose Test multi-PO exact V2 receipt and pickup contracts.
  * @impact-areas recette, relay, pickup, safety
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
  */
 'use strict';
 const {bindLabels,exactReceiptLines,exactSelected,exactResult}=require('../../scripts/recette/local/campaign-import-relay');
