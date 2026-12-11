@@ -13,6 +13,7 @@ const {randomUUID,createHash}=require('node:crypto'),fs=require('node:fs'),path=
 const check=(v,c)=>{if(!v)throw Error(c)};
 const SPLITS=Object.freeze({N03:['SUSPENDED','ROUTE_MISSING'],N05:['NO_ACTIVE_SKU','SOI_INCOMPLETE'],N26:['N26a','N26b'],N39:['N39F1','N39F2','N39F3']});
 const handlers=Object.freeze({
+ M01:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'BUYER_CASH_DRAFT_PO_PREFIX_ONLY',ready:false}),
  M02:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N09:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_TECHNICAL_UI_REFUSAL',ready:true}),
  N31:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'DISPLAY_ONLY_NO_REFUND',ready:false}),
