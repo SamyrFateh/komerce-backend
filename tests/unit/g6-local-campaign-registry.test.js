@@ -50,3 +50,23 @@ describe('stock exact pickup contract',()=>{
   expect(()=>pickActorScope([row],{'buyer@komerce.test':vault['buyer@komerce.test']},'CM')).toThrow('LOCAL_STOCK_VAULT_PAIR_MISSING_CM');
  });
 });
+
+describe('existing durable journal admits explicitly bound canonical profiles without weakening M06',()=>{
+ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+ const journal=require('../../scripts/recette/local/recipe-journal');
+ test('new M02 market context is exact and checkpoints cannot be repeated',()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'g6-campaign-journal-')),dir=path.join(root,'journal');
+  const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:'M02-CM',scenario_id:'M02',market:'CM',run_id:'5fc6b159-ae93-4cb4-97c5-0215a1379eab',sha:'a'.repeat(40),db_fingerprint:'b'.repeat(24),environment:'LOCAL_TEST_ONLY',production_permitted:false};
+  try{
+   expect(()=>journal.create(path.join(root,'invalid'),{...context,cell_key:'M02-KM'})).toThrow('LOCAL_JOURNAL_PROFILE_NOT_BOUND');
+   expect(()=>journal.create(path.join(root,'legacy-invalid'),{...context,contract:undefined,cell_key:undefined})).toThrow('LOCAL_JOURNAL_PROFILE_NOT_BOUND');
+   const state=journal.create(dir,context);expect(state.next_stage).toBe('BUYER');
+   const intent=journal.prepare(dir,context,'BUYER');
+   expect(()=>journal.prepare(dir,context,'BUYER')).toThrow('LOCAL_RECONCILIATION_REQUIRED');
+   const order={order_id:'d8dafb87-cad3-49b8-a469-f739a6685126',order_reference:'CM-IT01-ASNLQ00'};
+   expect(journal.recordReadback(dir,context,{stage_id:'BUYER',intent_id:intent.intent_id,order,evidence_sha256:'c'.repeat(64)}).next_stage).toBe('RELAY_CASH');
+   expect(()=>journal.prepare(dir,context,'BUYER')).toThrow('LOCAL_STAGE_REPLAY_OR_OUT_OF_ORDER');
+   expect(()=>journal.inspect(dir,{...context,market:'KM'})).toThrow();
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+ });
+});
