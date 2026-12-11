@@ -4,7 +4,7 @@
  * @layer service
  * @owner backend-core
  * @purpose Explicit test-only admission of local checkout and manual fixed-quote supplier simulation.
- * @db-read orders, order_items, purchase_lines, purchase_orders, suppliers, users, e2e_test_accounts
+ * @db-read orders, order_items, purchase_lines, purchase_orders, suppliers, users, e2e_test_accounts, order_cost_entry_events, supplier_execution_orders, supplier_execution_payments
  * @db-write none
  * @impact-areas recette, checkout, purchasing, safety
  */
