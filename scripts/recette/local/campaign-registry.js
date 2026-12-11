@@ -47,6 +47,7 @@ const handlers=Object.freeze({
  N29:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_V44_V2_EDGE_CANDIDATE',ready:true}),
  N22:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_BIDIRECTIONAL_V2_REQUIRES_SECOND_MARKED_AVAILABLE_ORDER_FIXTURE',ready:true}),
  N25:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_SAV_NATIVE_SUFFIX_CANDIDATE',ready:true}),
+ N26a:Object.freeze({family:'ISOLATED_PSP',module:'./campaign-n38-integration',scope:'LOCAL_PG_RESERVATION_RECONCILIATION_PDF_CONTRACT_ONLY',ready:false}),
  N26b:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_SAV_NATIVE_SUFFIX_CANDIDATE',ready:true}),
  N32:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_CANONICAL_RIGHTS_TABLE_REQUIRES_MARKED_FOREIGN_PO_AND_RESTRICTED_HUB',ready:true}),
  N09:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_TECHNICAL_UI_REFUSAL',ready:true}),
@@ -63,7 +64,7 @@ const handlers=Object.freeze({
 // adapter and must never increase the binding coverage.
 const OPEN_GAPS=Object.freeze({
  M06:Object.freeze({code:'C04_QUALIFIED_MULTI_SELLER_CONTRACT',type:'PRODUCT_CONTRACT',detail:'Revised C04 requires one customer order, three distinct qualified manual sellers, three single-seller POs, shared Hub consolidation. Read-only qualified basket selection is wired. The existing G6-LOCAL fixed-quote simulation rejects local/whatsapp providers by design; qualified manual execution and per-PO payment proofs still need a separate bounded adapter. Do not weaken the existing guard or replay archived M06.'}),
- N26a:Object.freeze({code:'LOCAL_PSP_CAPTURE_REFUND_FIXTURE',type:'ISOLATED_PROVIDER_FIXTURE',detail:'Canonical partial-line refund requires confirmed original PSP capture and sandbox execution. No external provider traffic is authorized locally. Dedicated isolated payment adapter/fixture required; wallet SAV is a distinct scenario.'}),
+ N26a:Object.freeze({code:'LOCAL_PSP_CAPTURE_REFUND_FIXTURE',type:'ISOLATED_PROVIDER_FIXTURE',detail:'Dedicated PG contract and batch N26a-KM/CM/CG are wired: original synthetic capture, refused wrong capture, unknown status, verified test adapter evidence, idempotent partial settlement and actual receipt PDF. Canonical browser checkout and guarded PSP sandbox executor are NOT locally qualified; do not activate staging or alias wallet SAV.'}),
  N34:Object.freeze({code:'DEDICATED_SOURCE_INTEGRITY_PROOF',type:'BLOCKED_TOOL_PUBLICATION',detail:'Dedicated system-supplier guard and original explicit-source lineage proof remain unpublished. Do not substitute catalogue reads for actual immutability negatives.'})
 });
 function baseProfile(id){return canonical.SCENARIO_PROFILES[id]?.base||id;}
