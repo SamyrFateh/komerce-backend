@@ -123,7 +123,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   await humanClick(null,page.locator('#btn-submit'));check((await p).status()===200&&!login,'LOCAL_STOCK_LOGIN_FAILED');
   await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html',{timeout:20000});
   const me=await page.request.get('/api/auth/me'),data=await me.json();o.identity=data.user||data;
-  check(me.ok()&&o.identity.email===ac.email&&o.identity.role===(role==='client'?'client':role==='relay'?'agent_relais':role==='forwarder'?'agent_transitaire':'agent_hub')&&(role==='client'?o.identity.id===scope.user_id:role==='relay'?o.identity.id===scope.agent_id:ac.id===o.identity.id),'LOCAL_STOCK_ACTOR_DRIFT');
+  check(me.ok()&&o.identity.email===ac.email&&o.identity.role===(role==='client'?'client':role==='relay'?'agent_relais':role==='forwarder'?'agent_transitaire':role==='admin'?'admin':'agent_hub')&&(role==='client'?o.identity.id===scope.user_id:role==='relay'?o.identity.id===scope.agent_id:ac.id===o.identity.id),'LOCAL_STOCK_ACTOR_DRIFT');
   return o;
  }
  async function post(a,key,endpoint,validate,gesture,statuses){
@@ -175,6 +175,8 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    check(directors.length===1&&defaults.director.password,'LOCAL_IMPORT_DIRECTOR_MARKED_REQUIRED');accounts.director={...defaults.director,id:directors[0].id};
    const carriers=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='agent_transitaire' AND u.email=$1",[defaults?.forwarder?.email]);
    check(carriers.length===1&&defaults.forwarder.password&&carriers[0].id!==directors[0].id,'LOCAL_IMPORT_CARRIER_MARKED_REQUIRED');accounts.forwarder={...defaults.forwarder,id:carriers[0].id};
+   check(defaults?.admin?.email==='admin@komerce.km'&&defaults.admin.password,'LOCAL_IMPORT_ADMIN_VAULT_REQUIRED');
+   const admins=await q("SELECT id,email FROM users WHERE role='admin' AND email=$1",[defaults.admin.email]);check(admins.length===1&&![directors[0].id,carriers[0].id,scope.user_id,scope.agent_id].includes(admins[0].id),'LOCAL_IMPORT_ADMIN_SCOPE');accounts.admin={...defaults.admin,id:admins[0].id};
    report.basket=basket;report.configuration=configuration;save();
   }else{
   const candidates=await q(`SELECT p.id product_id,p.name,p.product_ref,k.id sku_id,k.variant_combo,d.amount,ls.id stock_id,ls.qty_physical-COALESCE((SELECT SUM(a.quantity) FROM local_stock_allocations a WHERE a.local_stock_id=ls.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0) available
@@ -308,7 +310,10 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    report.departure=departure;save();await director.ctx.close();
    const carrier=await actor('forwarder');
    const transport=await require('./campaign-import-forwarder').run({root,db,market:MARKET,order,physical,departure,forwarder:carrier,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,humanCheck});
-   await attest();report.verdict='LOCAL_IMPORT_ARRIVED_PREFIX_ONLY';report.next_stage='CUSTOMS';report.transport=transport;report.full_chain_certified=false;report.limits=['Fixed-quote local scope; simulated physical events and transport; native label preview, no hardware proof; customs, relay pickup and final oracles not yet wired'];save();return report;
+   report.transport=transport;save();await carrier.ctx.close();
+   const administrator=await actor('admin'),hub=await actor('director');
+   const customs=await require('./campaign-import-customs').run({root,db,market:MARKET,order,physical,transport,admin:administrator,hub,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect});
+   await attest();report.verdict='LOCAL_IMPORT_LOCAL_DELIVERY_PREFIX_ONLY';report.next_stage='RELAY_RECEIPT';report.customs=customs;report.full_chain_certified=false;report.limits=['Fixed-quote local scope; simulated physical transport and customs, no hardware proof; relay receipt, pickup and final oracles not yet wired'];save();return report;
   }
   stage('LOCAL_RELAY_AVAILABLE');
   const frame=relay.page.frameLocator('#integrated-host iframe:visible'),app=frame.locator('#app');
