@@ -33,7 +33,7 @@ function section(s,start,end){const a=s.indexOf(start),b=s.indexOf(end,a+start.l
 function extract(s,start,end,bindings){return new Function(...Object.keys(bindings),section(s,start,end)+'\nreturn '+start.match(/function\s+(\w+)/)[1]+';')(...Object.values(bindings));}
 const gestures={check,humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress};
 const marker=path.join(path.dirname(OUT),'m06-local-pickup-'+REF+'.write-journal.json');
-let journal=[],priorCredential=null;
+let journal=[],priorCredential=null,partialSession=null;
 function journalWrite(key){journal.push({key,time:new Date().toISOString(),evidence:OUT});fs.writeFileSync(marker,JSON.stringify(journal,null,2),{flag:journal.length===1?'wx':'w'});}
 async function runtime(){const v=await (await fetch(BASE+'/health/version',{redirect:'error'})).json();check(v.commit===input.sha&&v.flags?.stripe_mode==='test','RUNTIME_SHA_DRIFT');
  const r=await fetch(BASE+'/health',{redirect:'error'});let d=r.ok?await r.json():null;
@@ -81,13 +81,42 @@ function pickupFactory(relay){
  // Wait for the operational card before issuing a private credential.
  replace("const credential=await issueCredential(row);","const pickupFrame=page.frameLocator('#integrated-host iframe'),pickupApp=pickupFrame.locator('#app');\n await waitPickupOrderCard(page,pickupApp,pickupFrame,c.order_reference,humanClick);\n const credential=await issueCredential(row);");
  replace("isDeepStrictEqual(result.orders,\n  [{order_id:c.order_id,reference:c.order_reference || REF,units:quantity,order_status:'collected',partial:false}])","exactPickupV2Result(result.orders,c,referenceV2)");
+ // Local recovery only: re-associate a verified session ID, suspended, then native GET.
+ replace("async function pickup({db,page,blocked,checkpoint:c,runtime,issueCredential})","async function pickup({db,page,blocked,checkpoint:c,runtime,issueCredential,resumeSession})");
+ replace("const credential=await issueCredential(row);","let credential=null;if(!resumeSession)credential=await issueCredential(row);");
+ replace("check(/^[A-HJ-NP-Z2-9]{8}$/.test(credential||''),'SECURE_CLIENT_CREDENTIAL_REQUIRED');","if(!resumeSession)check(/^[A-HJ-NP-Z2-9]{8}$/.test(credential||''),'SECURE_CLIENT_CREDENTIAL_REQUIRED');");
+ replace("const hash=createHash('sha256').update(credential).digest('hex');","const hash=resumeSession?null:createHash('sha256').update(credential).digest('hex');");
+ replace("const issued=(await db.query(","const issued=resumeSession?[{id:resumeSession.id}]:(await db.query(");
+ replace("const used=(await db.query('SELECT 1 FROM pickup_client_session_items WHERE label_id=$1 OR session_id=$2',[labelId,sid])).rows;\n  check(used.length===0,'LABEL_OR_SESSION_ALREADY_USED');","const used=(await db.query('SELECT session_id,order_id,scanned_by FROM pickup_client_session_items WHERE label_id=$1',[labelId])).rows;\n  const already=resumeSession?.labelIds.includes(labelId)===true;\n  check(already?used.length===1&&used[0].session_id===sid&&used[0].order_id===c.order_id&&used[0].scanned_by===actor.id:used.length===0,'LABEL_OR_SESSION_ALREADY_USED');");
+ replace("const scannedIds=[];","const scannedIds=resumeSession?[...resumeSession.labelIds]:[];check(!resumeSession||scannedIds.every(id=>plan.some(x=>x.labelId===id)),'RESUME_LABEL_PLAN_DRIFT');");
+ replace("await humanFill(page,field,credential);","if(!resumeSession){\n await humanFill(page,field,credential);");
+ replace("await sessionSnapshot(db,page,c,row,sid,actor.id,scannedIds,'open');","await sessionSnapshot(db,page,c,row,sid,actor.id,scannedIds,'open');\n }else{\n await restoreOpenPickup(page,app,frame,c,sid,scannedIds.length,blocked);\n await sessionSnapshot(db,page,c,row,sid,actor.id,scannedIds,'scanned');\n }");
+ replace("for(const {code,labelId} of plan){\n  await humanFill","for(const {code,labelId} of plan.filter(x=>!scannedIds.includes(x.labelId))){\n  await humanFill");
  // Replace the canonical HTTP witness with the local context-level single-write journal.
  check(source.indexOf('async function exactSessionPost(')>0&&source.indexOf('async function eligible(')>source.indexOf('async function exactSessionPost('),'LOCAL_PICKUP_SOURCE_ANCHORS');
  const patched=source.slice(0,source.indexOf('async function exactSessionPost('))+
   'const exactSessionPost=localExactSessionPost;\n'+source.slice(source.indexOf('async function eligible('));
  const mod={exports:{}};
- new Function('require','module','exports','localExactSessionPost','waitPickupOrderCard','exactPickupV2Orders','exactPickupV2Result','referenceV2',patched)(localRequire,mod,mod.exports,exactSessionPost,adapt.waitPickupOrderCard,adapt.exactPickupV2Orders,adapt.exactPickupV2Result,req('./services/order-reference-v2'));
+ new Function('require','module','exports','localExactSessionPost','waitPickupOrderCard','exactPickupV2Orders','exactPickupV2Result','referenceV2','restoreOpenPickup',patched)(localRequire,mod,mod.exports,exactSessionPost,adapt.waitPickupOrderCard,adapt.exactPickupV2Orders,adapt.exactPickupV2Result,req('./services/order-reference-v2'),restoreOpenPickup);
  return mod.exports;
+}
+async function restoreOpenPickup(page,app,frame,c,sid,n,blocked){
+ const response=await page.request.get('/api/pickup/client-session/'+sid,{maxRedirects:0}),actual=await response.json();
+ check(response.ok()&&actual.sessionId===sid&&actual.status==='OPEN'&&require('../m06-stage-checkpoint').exactPickupV2Orders(actual.orders,c,n,req('./services/order-reference-v2')),'LOCAL_PICKUP_RESUME_API_DRIFT');
+ // No credential, fake counters or writer injection: bind only the independently proved ID,
+ // suspend authorization, and use the real read-only session re-read action.
+ await app.evaluate((_,args)=>{
+  const ses=window.V43RelaySession;
+  if(!ses||ses.id()||!ses.active()||ses.view()?.ref!==args.ref||ses.authorized())throw Error('LOCAL_PICKUP_RECOVERY_DISPLAY_SCOPE');
+  ses.opened(args.sid,[]);ses.suspend();
+ },{sid,ref:c.order_reference});
+ await humanClick(page,frame.locator('#pickupActive [data-do="pickup-auth"]'));
+ const active=frame.locator('#pickupActive');
+ await active.getByRole('heading',{name:'Retrait autorisé',exact:true}).waitFor({state:'visible',timeout:30000});
+ await active.getByText(n+' / 3 scanné(s)',{exact:true}).waitFor({state:'visible',timeout:30000});
+ await frame.locator('#toast').filter({hasText:'Session relue par le serveur.'}).waitFor({state:'visible',timeout:30000});
+ check(blocked.length===0,'LOCAL_PICKUP_RECOVERY_UNEXPECTED_WRITE');
+ console.log('[VERT] SESSION RELUE — '+n+'/3 scans préservés, aucun POST de reprise');
 }
 const deep=require('node:util').isDeepStrictEqual;
 async function exactSessionPost({page,tail,body,gesture,blocked}){
@@ -174,7 +203,12 @@ async function main(){
  const actor=await session('agent_relais');const relayMe=await actor.page.request.get('/api/auth/me'),identity=await relayMe.json();check(relayMe.ok()&&identity.id===eligible[0].id,'LOCAL_RELAY_IDENTITY_DRIFT');
  const nav=await actor.page.goto(BASE+'/admin',{waitUntil:'domcontentloaded'});const response=nav||await actor.page.reload({waitUntil:'domcontentloaded'});check(response?.status()===200&&response.headers()['x-admin-generation']==='v44-r0'&&new URL(actor.page.url()).origin===BASE&&new URL(actor.page.url()).pathname==='/admin','LOCAL_R4_NATIVE_PICKUP_UNAVAILABLE');
  const before=await relay.snapshot(db,actor.page,c,identity.id,true);check(before.row.order_status==='available'&&Number(before.row.qty_received)===3&&Number(before.row.qty_collected)===0,'LOCAL_PICKUP_PRECONDITION');
- if(input.pickupResume){
+ if(input.pickupResume?.kind==='OPEN_PARTIAL'){
+  partialSession=await require('../m06-stage-checkpoint').inspectOpenPickup(db,{orderId:ID,reference:REF,actorEmail:input.actors.agent_relais.email,resume:input.pickupResume});
+  check(partialSession.opened_by===identity.id&&partialSession.user_id===before.row.user_id&&partialSession.relais_id===before.row.relais_id,'LOCAL_PICKUP_PARTIAL_ACTOR_DRIFT');
+  report.events=[...input.pickupResume.events];report.recovery='LOCAL_TECHNICAL_SESSION_REBIND_THEN_NATIVE_GET';
+  fs.writeFileSync(path.join(OUT,'reconciliation.json'),JSON.stringify({intent_id:input.pickupResume.intent_id,prior_marker_sha256:input.pickupResume.marker_sha256,scanned:input.pickupResume.scanned,independent_pg_readback:true,product_reload_recovery_certified:false},null,2),{flag:'wx'});
+ }else if(input.pickupResume){
   const row=before.row;
   const rows=(await db.query("SELECT s.id,s.status,s.opened_at,s.opened_by,s.closed_at,s.attempts,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id) items FROM pickup_client_sessions s WHERE s.user_id=$1 AND s.relais_id=$2 AND s.status IN ('ISSUED','OPEN') AND s.created_at >= $3::timestamptz AND s.created_at <= $4::timestamptz",[row.user_id,row.relais_id,input.pickupResume.issued_after,input.pickupResume.failed_at])).rows;
   check(rows.length===1&&rows[0].status==='ISSUED'&&rows[0].opened_at===null&&rows[0].opened_by===null&&rows[0].closed_at===null&&rows[0].attempts===0&&rows[0].items===0,'LOCAL_PICKUP_PRIOR_CREDENTIAL_NOT_UNUSED');
@@ -184,12 +218,12 @@ async function main(){
   fs.writeFileSync(path.join(OUT,'reconciliation.json'),JSON.stringify({intent_id:input.pickupResume.intent_id,prior_session_id:priorCredential.id,unused:true,available:3,independent_pg_readback:true},null,2),{flag:'wx'});
   console.log('[VERT] REMISE : ancien justificatif non utilisé, renouvellement client autorisé');
  }
- const client=await session('client');
+ const client=partialSession?null:await session('client');
  for(const id of ['BUYER','RELAY_CASH','HUB_PO','HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_RELAY_RECEIPT'])status(id,'PASS','existing PostgreSQL checkpoint');
  status('M06_CLIENT_PICKUP','RUNNING','V44 client credential + 3 scans + handoff');report.checkpoint=c;save();
- const proof=await pickup.pickup({...actor,db,checkpoint:c,runtime,issueCredential:row=>issueCredential(row,c,client)});
+ const proof=await pickup.pickup({...actor,db,checkpoint:c,runtime,resumeSession:partialSession,issueCredential:row=>issueCredential(row,c,client)});
  const final=await relay.snapshot(db,actor.page,c,identity.id,true,true);
- check(proof.order_status==='collected'&&proof.collected_units===3&&proof.credential_recorded===false&&final.row.order_status==='collected'&&Number(final.row.qty_collected)===3&&journal.length===(priorCredential?7:6)&&actor.blocked.length===0,'LOCAL_PICKUP_FINAL_RECONCILIATION');
+ check(proof.order_status==='collected'&&proof.collected_units===3&&proof.credential_recorded===false&&final.row.order_status==='collected'&&Number(final.row.qty_collected)===3&&journal.length===((priorCredential||partialSession)?7:6)&&actor.blocked.length===0,'LOCAL_PICKUP_FINAL_RECONCILIATION');
  report.after=final;report.pickup={...proof,otp_fixture:undefined,client_auth:'local_existing_password'};report.verdict='LOCAL_M06_CLIENT_PICKUP_PASS';save();await runtime();
  status('M06_CLIENT_PICKUP','PASS','V44 + HTTP + API + PostgreSQL; 3 units collected; local technical only');console.log('M06_LOCAL_13_OF_14_PASS no_staging=true certification=false');
 }
