@@ -48,7 +48,7 @@ const handlers=Object.freeze({
  N32:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_CANONICAL_RIGHTS_TABLE_REQUIRES_MARKED_FOREIGN_PO_AND_RESTRICTED_HUB',ready:true}),
  N09:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_TECHNICAL_UI_REFUSAL',ready:true}),
  N30:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_ORDER_360_AND_GLOBAL_COMMERCIAL_KPI_GET_CANDIDATE',ready:true}),
- N31:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'DISPLAY_ONLY_NO_REFUND',ready:false}),
+ N31:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_DISPLAY_SNAPSHOT_PLUS_SHARED_F1_ORIGINAL_REFUND_FX_ORACLE',ready:true}),
  N01:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N02:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N03:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_SUSPENDED_AND_ROUTE_ABSENT_CANDIDATE',ready:true}),
@@ -106,9 +106,16 @@ function assertReady(cells){
  check(Array.isArray(cells)&&cells.length>0&&cells.every(c=>c.ready&&handlers[c.profile]?.ready&&handlers[c.profile].module===c.module),'LOCAL_CAMPAIGN_ADAPTERS_INCOMPLETE');
  return true;
 }
+function executionOrder(cells){
+ // Run F1 once per market before N31 consumes its exact report, without
+ // replaying F1 or changing cell identities.
+ const rest=cells.filter(c=>c.profile!=='N31'),fx=cells.filter(c=>c.profile==='N31');
+ for(const c of fx)check(rest.filter(x=>x.profile==='N39F1'&&x.market===c.market).length===1,'LOCAL_CAMPAIGN_N31_F1_DEPENDENCY');
+ return [...rest,...fx];
+}
 async function runAll({env,identity,getHealth}){
- const cells=expand();
- assertReady(cells);
+ const inventory=expand();
+ assertReady(inventory);const cells=executionOrder(inventory),refundProofs=new Map();
  const cache=env.KOMERCE_RECIPE_CACHE;check(typeof cache==='string'&&path.isAbsolute(cache),'LOCAL_CAMPAIGN_CACHE_REQUIRED');
  const pending=path.join(cache,'g6-local-M02-pending-'+identity.db_fingerprint+'.json');
  check(!fs.existsSync(pending),'LOCAL_CAMPAIGN_PENDING_STOCK_RECONCILIATION');
@@ -121,8 +128,10 @@ async function runAll({env,identity,getHealth}){
   const h=handlers[cell.profile];check(h?.ready===true,'LOCAL_CAMPAIGN_HANDLER_NOT_READY');
   const run=require(h.module).run;check(typeof run==='function','LOCAL_CAMPAIGN_HANDLER_CONTRACT');
   try{
-   const proof=await run({env:{...env},identity,getHealth,market:cell.market,scenario:cell.profile,branch:cell.branch,configuration:cell.config,importPrefix:h.family==='IMPORT'||h.family==='MIXED_MULTI_PO'});
+   if(cell.profile==='N31')check(refundProofs.has(cell.market),'LOCAL_CAMPAIGN_N31_F1_PROOF_REQUIRED');
+   const proof=await run({env:{...env},identity,getHealth,market:cell.market,scenario:cell.profile,branch:cell.branch,configuration:cell.config,importPrefix:h.family==='IMPORT'||h.family==='MIXED_MULTI_PO',...(cell.profile==='N31'?{sharedRefundProof:refundProofs.get(cell.market)}:{})});
    check(proof?.sha===identity.sha&&proof.db_fingerprint===identity.db_fingerprint&&proof.market===cell.market&&proof.external_effects===false&&(proof.scenario_id===cell.profile||(Array.isArray(proof.results)&&proof.results.length===1&&proof.results[0].id===cell.profile&&proof.results[0].branch===cell.branch)),'LOCAL_CAMPAIGN_RESULT_SCOPE_DRIFT');
+   if(cell.profile==='N39F1')refundProofs.set(cell.market,proof);
    result.results.push({key:cell.key,verdict:proof.verdict,report_sha256:createHash('sha256').update(JSON.stringify(proof)).digest('hex')});save();
   }catch(e){
    result.results.push({key:cell.key,verdict:'BLOCKED',reason:/^[A-Z0-9_]+$/.test(String(e.message))?e.message:'LOCAL_CAMPAIGN_CELL_FAILED'});save();throw e;
@@ -130,4 +139,4 @@ async function runAll({env,identity,getHealth}){
  }
  result.verdict='LOCAL_CAMPAIGN_EXECUTED_REVIEW_REQUIRED';save();return result;
 }
-module.exports={expand,coverage,assertReady,runAll,handlers};
+module.exports={expand,coverage,assertReady,runAll,handlers,executionOrder};

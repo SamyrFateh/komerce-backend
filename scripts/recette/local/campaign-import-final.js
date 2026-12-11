@@ -90,7 +90,11 @@ async function cancelAt({scenario,db,order,scope,customer,market,stage,pass,post
  await attest();
  const {rows:[o]}=await db.query("SELECT o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.simulation_scope,m.code market,o.display_currency,o.display_total_amount,o.display_parity_snapshot FROM orders o JOIN markets m ON m.id=o.market_id WHERE o.id=$1",[order.id]);
  check(o?.reference===order.reference&&o.user_id===scope.user_id&&o.relais_id===scope.relais_id&&o.market===market&&o.payment_status==='paid'&&o.simulation_scope==='G6-LOCAL'&&!['cancelled','refunded','collected'].includes(o.status),'LOCAL_N39_ORDER_SCOPE');
- const before=await negative.cancelEffects(db,order.id);
+ let before=await negative.cancelEffects(db,order.id);
+ if(scenario==='N39F1'){
+  for(let i=0;i<30&&before.active_lines===0;i++){await new Promise(r=>setTimeout(r,500));before=await negative.cancelEffects(db,order.id);}
+ }
+ const fxBefore=scenario==='N39F1'?await negative.oracleN31(db,{orderId:order.id,market}):null;
  check(before.credits===0&&before.refunds===0&&before.psp_intents===0&&before.active_lines>=1&&(scenario==='N39F1'?before.commitments===0:before.commitments>=1),'LOCAL_N39_PRECONDITION_DRIFT');
  if(scenario==='N39F3'){
   const {rows:[x]}=await db.query("SELECT count(DISTINCT s.id)::int n FROM international_shipments s JOIN international_shipment_hub_units h ON h.shipment_id=s.id JOIN hub_box_effective_placements p ON p.box_unit_id=h.physical_unit_id JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$1 AND s.stage='handed_over'",[order.id]);
@@ -101,8 +105,8 @@ async function cancelAt({scenario,db,order,scope,customer,market,stage,pass,post
  await humanGoto(page,BASE+'/boutique/?market='+market+'&tab=track',{waitUntil:'domcontentloaded'});
  const card=page.locator('.k-myorder-card[data-ref='+JSON.stringify(order.reference)+']');
  await card.waitFor({state:'visible',timeout:30000});check(await card.count()===1,'LOCAL_N39_CARD_SCOPE');await humanClick(null,card);
- const detail=page.locator('.k-order-card').filter({has:page.locator('.k-order-ref').getByText(order.reference,{exact:true})});
- await detail.waitFor({state:'visible',timeout:20000});check(await detail.count()===1,'LOCAL_N39_DETAIL_SCOPE');
+ const detail=page.locator('.k-order-card').filter({has:page.locator('.k-order-ref').filter({hasText:order.reference})});
+ await detail.waitFor({state:'visible',timeout:20000});check(await detail.count()===1&&(await detail.locator('.k-order-ref').innerText()).trim()===order.reference,'LOCAL_N39_DETAIL_SCOPE');
  const button=detail.locator('.k-order-cancel-btn'),output=detail.locator('.k-order-cancel-output');
  await button.waitFor({state:'visible',timeout:15000});check(await button.count()===1&&await button.isEnabled(),'LOCAL_N39_CANCEL_ACTION_MISSING');
  let dialogs=0;page.once('dialog',async d=>{if(d.type()==='confirm'&&/Annuler cette commande/.test(d.message())){dialogs++;await d.accept();}else await d.dismiss();});
@@ -119,7 +123,14 @@ async function cancelAt({scenario,db,order,scope,customer,market,stage,pass,post
  const finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
  const {rows:[fx]}=await db.query('SELECT display_currency,display_total_amount,display_parity_snapshot FROM orders WHERE id=$1',[order.id]);
  check(fx&&fx.display_currency===o.display_currency&&Number(fx.display_total_amount)===Number(o.display_total_amount)&&require('node:util').isDeepStrictEqual(fx.display_parity_snapshot,o.display_parity_snapshot),'LOCAL_N39_ORIGINAL_FX_SNAPSHOT_MUTATED');
- const proof={oracle,finance,fx_snapshot_unchanged:true,display_currency:o.display_currency,display_total:Number(o.display_total_amount)};
+ const proof={oracle,finance,fx_snapshot_unchanged:true,fx_before:fxBefore,display_currency:o.display_currency,display_total:Number(o.display_total_amount)};
  pass(oracleId,proof);return {attempt,before,after,...proof};
 }
-module.exports={assertDocumentAccess,documentAccess,finalReadback,dryRun,assertCancelBoundary,cancelAt};
+function joinFxRefundProof(local,refund,identity,market){
+ check(local?.scenario_id==='N31'&&local.verdict==='LOCAL_N31_DISPLAY_SNAPSHOT_4_OF_4'&&refund?.scenario_id==='N39F1'&&refund.verdict==='LOCAL_N39F1_CANCEL_TECHNICAL_ONLY'&&local.order?.id&&refund.order?.id&&local.order.id!==refund.order.id&&[local,refund].every(p=>p.market===market&&p.sha===identity.sha&&p.db_fingerprint===identity.db_fingerprint&&p.external_effects===false),'LOCAL_N31_SHARED_REFUND_SCOPE');
+ const c=refund.cancellation,fx=c?.fx_before,want=market==='KM'?'KMF':'XAF';
+ const available=local.steps?.find(x=>x.id==='N31_FX_SNAPSHOT_ORACLE')?.proof?.oracle;
+ check(available?.display_currency===want&&available.display_total>0&&available.refunds===0&&Array.isArray(available.snapshot_keys)&&available.snapshot_keys.length>0&&fx?.display_currency===want&&fx.display_total>0&&fx.refunds===0&&Array.isArray(fx.snapshot_keys)&&fx.snapshot_keys.length>0&&c.fx_snapshot_unchanged===true&&c.display_currency===want&&c.display_total===fx.display_total&&c.oracle?.wallet_amount===fx.display_total&&c.oracle.currency===want&&c.oracle.wallet_credits===1&&c.oracle.psp_intents===0&&c.after?.refunds===1&&c.after?.status==='cancelled'&&c.finance?.cohort_violations===0,'LOCAL_N31_REFUND_SNAPSHOT_OR_CURRENCY_DRIFT');
+ return {local_order_id:local.order.id,refund_order_id:refund.order.id,refund_run_id:refund.run_id,display_currency:want,original_refund_snapshot_total:fx.display_total,wallet_amount:c.oracle.wallet_amount,snapshot_unchanged:true,external_psp_intents:0};
+}
+module.exports={assertDocumentAccess,documentAccess,finalReadback,dryRun,assertCancelBoundary,cancelAt,joinFxRefundProof};

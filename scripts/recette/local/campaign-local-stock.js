@@ -62,6 +62,15 @@ function projectDashboardTruth(detail,dashboard,scope){
  return {order360:{http:200,status:o.status,payment_status:o.payment.status,total_kmf:o.payment.total_kmf,simulation_scope:scope,items:s.items,quantity:s.quantity,parcels:s.parcels},commerce:{http:200,ca_value:candidates[0].value,from:p.from,to:p.to}};
 }
 async function run(args){
+ if(args.scenario==='N31'){
+  // Keep the canonical local-stock available snapshot leg. Reuse F1's independently
+  // executed cancellation on the original paid import order, never refund the local
+  // snapshot order just to manufacture evidence.
+  const local=await runLeg({...args,env:{...args.env}});
+  const refund=args.sharedRefundProof||await runLeg({...args,env:{...args.env},scenario:'N39F1',configuration:null,importPrefix:true});
+  const proof=require('./campaign-import-final').joinFxRefundProof(local,refund,args.identity,args.market||'KM');
+  return {...local,verdict:'LOCAL_N31_DISPLAY_AND_ORIGINAL_REFUND_SNAPSHOT_TECHNICAL_ONLY',refund_proof:proof,refund_leg_sha256:hash(JSON.stringify(refund)),limits:['Fixed KMF/XAF snapshot on paid local order plus original snapshot preserved on paid F1 cancellation; no floating FX or external PSP; two orders distinguished'],full_chain_certified:false};
+ }
  if(args.scenario!=='N33')return runLeg(args);
  const local=await runLeg({...args,env:{...args.env},variantMode:'LOCAL_STOCK'});
  // Both legs must return their own real order and independent oracle; never retry a failed leg.

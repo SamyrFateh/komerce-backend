@@ -39,7 +39,7 @@ describe('local campaign scope',()=>{
   for(const id of ['M01','M04','M05','N37'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:3});
   for(const id of ['N35','N38'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:0,partial:3});
   expect(c.byScenario.find(x=>x.id==='N39')).toMatchObject({required:9,bound:9});
-  expect(c.byScenario.find(x=>x.id==='N31')).toMatchObject({required:3,bound:0,partial:3});
+  expect(c.byScenario.find(x=>x.id==='N31')).toMatchObject({required:3,bound:3,partial:0});
  });
 });
 describe('stock exact pickup contract',()=>{
@@ -119,4 +119,17 @@ test('N39 shared cancellation rejects silent mutations and wrong phase',()=>{
  expect(assertCancelBoundary('N39F3',committed,committed,refusal)).toBe(true);
  expect(()=>assertCancelBoundary('N39F2',committed,{...committed,credits:1},refusal)).toThrow('LOCAL_N39_REFUSAL_EFFECT_DRIFT');
  expect(()=>assertCancelBoundary('N39F3',committed,{...committed,active_lines:0},refusal)).toThrow('LOCAL_N39_REFUSAL_EFFECT_DRIFT');
+});
+
+test('N31 reuses same-market F1 proof exactly once, never a foreign or stale refund',()=>{
+ const {executionOrder,expand}=require('../../scripts/recette/local/campaign-registry');const cells=executionOrder(expand());
+ for(const market of ['KM','CM','CG'])expect(cells.findIndex(c=>c.profile==='N39F1'&&c.market===market)).toBeLessThan(cells.findIndex(c=>c.profile==='N31'&&c.market===market));
+ expect(new Set(cells.map(c=>c.key)).size).toBe(cells.length);
+ const {joinFxRefundProof}=require('../../scripts/recette/local/campaign-import-final');
+ const identity={sha:'a',db_fingerprint:'b'},common={...identity,market:'CM',external_effects:false},fx={display_currency:'XAF',display_total:100,refunds:0,snapshot_keys:['eur_rate']};
+ const local={...common,scenario_id:'N31',verdict:'LOCAL_N31_DISPLAY_SNAPSHOT_4_OF_4',order:{id:'local'},steps:[{id:'N31_FX_SNAPSHOT_ORACLE',proof:{oracle:fx}}]};
+ const refund={...common,scenario_id:'N39F1',verdict:'LOCAL_N39F1_CANCEL_TECHNICAL_ONLY',order:{id:'refund'},cancellation:{fx_before:fx,fx_snapshot_unchanged:true,display_currency:'XAF',display_total:100,oracle:{wallet_amount:100,currency:'XAF',wallet_credits:1,psp_intents:0},after:{refunds:1,status:'cancelled'},finance:{cohort_violations:0}}};
+ expect(joinFxRefundProof(local,refund,identity,'CM')).toMatchObject({snapshot_unchanged:true,wallet_amount:100});
+ expect(()=>joinFxRefundProof(local,{...refund,market:'CG'},identity,'CM')).toThrow('LOCAL_N31_SHARED_REFUND_SCOPE');
+ expect(()=>joinFxRefundProof(local,{...refund,cancellation:{...refund.cancellation,fx_snapshot_unchanged:false}},identity,'CM')).toThrow('LOCAL_N31_REFUND_SNAPSHOT_OR_CURRENCY_DRIFT');
 });

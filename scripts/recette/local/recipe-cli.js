@@ -21,7 +21,7 @@ function plan(id){
  check(selected.length>0,'LOCAL_SCENARIO_UNKNOWN');
  return {mode:'LOCAL_PLAN_ONLY',execution_authorized:false,verdict:'NOT_PROVEN',
   scenarios:selected.map(s=>({id:s.id,markets:s.markets,profiles:(aliases[s.id]||[s.id]).map(profile=>
-   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':profile==='M02'?'LOCAL_THREE_MARKET_STOCK_PATH_BOUND':profile==='N31'?'LOCAL_FX_DISPLAY_PARTIAL':profile==='N09'?'LOCAL_THREE_MARKET_UNPAID_UI_GATE_BOUND':'NOT_BOUND'}:
+   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':profile==='M02'?'LOCAL_THREE_MARKET_STOCK_PATH_BOUND':profile==='N31'?'LOCAL_FX_DISPLAY_AND_SHARED_F1_REFUND_CANDIDATE':profile==='N09'?'LOCAL_THREE_MARKET_UNPAID_UI_GATE_BOUND':'NOT_BOUND'}:
    {profile,stages:[],adapter:Object.hasOwn(DIRECT_CHROMIUM_SCENARIOS,profile)?(['N01','N02','N05'].includes(profile)?'LOCAL_THREE_MARKET_STOREFRONT_BOUND':'CANONICAL_DIRECT_NOT_LOCAL_BOUND'):'NOT_REGISTERED',canonical_script:DIRECT_CHROMIUM_SCENARIOS[profile]||null})}))};
 }
 function assertEnvironment(env){
