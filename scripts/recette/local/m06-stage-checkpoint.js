@@ -53,6 +53,12 @@ function onStatus(input,id,state,progress,{reconciliation=false}={}){
    check(previous.progress_sha256===input.forwarderResume.progress_sha256,'LOCAL_FORWARDER_RESUME_PROOF_DRIFT');
    return; // Reuse the same durable intent; adapter independently checks PG before this point.
   }
+  if(id==='M06_CUSTOMS'&&input.customsResume){
+   check(st.completed.length===10&&st.pending?.stage_id===id&&st.pending.intent_id===input.customsResume.intent_id&&st.next_stage===id,'LOCAL_CUSTOMS_RESUME_INTENT_DRIFT');
+   const previous=validateCustomsNoWrite({out:input.customsResume.archived,runRoot:path.dirname(input.out),reference:st.order.order_reference,state:st});
+   check(previous.progress_sha256===input.customsResume.progress_sha256&&previous.report_sha256===input.customsResume.report_sha256,'LOCAL_CUSTOMS_RESUME_PROOF_DRIFT');
+   return;
+  }
   journal.prepare(j.dir,j.context,id);
   return;
  }
@@ -128,6 +134,28 @@ function validateForwarderNoWrite({out,runRoot=path.dirname(out),reference,state
  }
  return {intent_id:state.pending.intent_id,progress_sha256:hash(bytes)};
 }
+function validateCustomsNoWrite({out,runRoot=path.dirname(out),reference,state}){
+ check(state.completed.length===10&&state.pending?.stage_id==='M06_CUSTOMS'&&state.next_stage==='M06_CUSTOMS'&&state.order?.order_reference===reference,'LOCAL_CUSTOMS_RESUME_NOT_APPLICABLE');
+ check(!fs.existsSync(path.join(runRoot,'m06-local-customs-'+reference+'.write-journal.json')),'LOCAL_CUSTOMS_WRITE_JOURNAL_EXISTS_RECONCILE_BEFORE_RETRY');
+ const bytes=fs.readFileSync(path.join(out,'progress.json')),p=JSON.parse(bytes.toString('utf8')),steps=p.steps||[];
+ check(p.reference===reference&&p.environment==='LOCAL_TECHNICAL_ONLY'&&p.certified===false&&steps.length===12&&steps.slice(0,10).every((x,i)=>x.id===ids[i]&&x.state==='PASS')&&steps[10].id==='M06_CUSTOMS'&&steps[10].state==='RUNNING'&&steps[11].id==='M06_CUSTOMS'&&steps[11].state==='FAIL','LOCAL_CUSTOMS_NO_WRITE_PROGRESS_DRIFT');
+ const reportBytes=fs.readFileSync(path.join(out,'report.json')),r=JSON.parse(reportBytes.toString('utf8'));
+ check(r.reference===reference&&r.environment==='LOCAL_TECHNICAL_ONLY'&&r.certified===false&&Array.isArray(r.events)&&r.events.length===0&&Array.isArray(r.customs)&&r.customs.length===0&&!r.verdict&&!r.customs_reference,'LOCAL_CUSTOMS_REPORT_HAS_WRITES');
+ return {intent_id:state.pending.intent_id,progress_sha256:hash(bytes),report_sha256:hash(reportBytes)};
+}
+function isCustomsReference(ref){return typeof ref==='string'&&/^CUS-\d{8}-[A-HJ-NP-Z2-9]{6}$/.test(ref);}
+function adaptCustomsR4(source){
+ const replacements=[
+ ["const customsReference = reference => 'SIM-LOCAL-DOU-' + reference;","const customsReference = () => readCustomsReference();"],
+ ["return { reference: customsReference(reference), shipment_date: date, cif_value_kmf: 1000, parcel_refs: [] };","return { shipment_date: date, cif_value_kmf: 1000, parcel_refs: [] };"],
+ ["{customs_reference:body.reference,shipment_date:date,cif_value_kmf:String(body.cif_value_kmf)}","{shipment_date:date,cif_value_kmf:String(body.cif_value_kmf)}"],
+ ["else if (field === 'to_stage') await humanSelect(page,control,value);","else if (field === 'to_stage' || field === 'customs_reference') await humanSelect(page,control,value);"],
+ ["response.result?.shipment?.reference === body.reference","isCustomsReference(response.result?.shipment?.reference)"],
+ ["  const after = await customsSnapshot({...context,completed:completed+1});","  if(step.verb === 'create') bindCustomsReference(response.result.shipment.reference);\n  const after = await customsSnapshot({...context,completed:completed+1});"]
+ ];
+ for(const [old,next] of replacements){check(source.includes(old),'LOCAL_R4_CUSTOMS_SOURCE_DRIFT');source=source.replace(old,next);}
+ return source;
+}
 async function chooseExistingReference(page,control,value,{humanSelect,humanFill}){
  check(isShipmentReference(value),'LOCAL_SHIPMENT_REFERENCE_INVALID');
  await control.waitFor({state:'visible',timeout:25000});
@@ -164,4 +192,4 @@ async function holdFailure(browser,page,out,stage){
  console.log('RAPPORT '+path.join(out,'progress.json')+' — navigateur fige. Fermez toutes les fenetres pour rendre la main.');
  await new Promise(resolve=>{if(!browser.isConnected()||browser.contexts().every(c=>c.pages().length===0))return resolve();browser.once('disconnected',resolve);for(const c of browser.contexts())for(const p of c.pages())p.on('close',()=>{if(browser.contexts().every(c=>c.pages().length===0))resolve();});});
 }
-module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference};
+module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4};
