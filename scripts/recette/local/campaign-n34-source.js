@@ -43,7 +43,7 @@ function config(env,identity){
  for(const a of Object.values(defaults||{}))if(a?.email&&a.password)vault[a.email]=a;
  check(Object.keys(vault).length>0,'LOCAL_N34_ADMIN_VAULT_REQUIRED');
  const base={host:'127.0.0.1',port:5433,user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000};
- return {req,root,cache,chrome,vault,db:new Client({...base,database:'komerce_m06_test',options:'-c default_transaction_read_only=on'}),isolated:()=>new Client({...base,database:'komerce_n38_test'})};
+ return {req,root,cache,chrome,vault,db:new Client({...base,database:'komerce_m06_test',options:'-c default_transaction_read_only=on'}),isolated:(readOnly=false)=>new Client({...base,database:'komerce_n38_test',...(readOnly?{options:'-c default_transaction_read_only=on'}:{})})};
 }
 async function attest(db,req,identity,getHealth){
  const {rows:[t]}=await db.query("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
@@ -63,13 +63,24 @@ async function actorTruth(db,vault){
  const a=rows.find(x=>vault[x.email]?.email===x.email&&typeof vault[x.email]?.password==='string'&&vault[x.email].password.length>0);
  check(a,'LOCAL_N34_MARKED_ADMIN_REQUIRED');return {...a,password:vault[a.email].password};
 }
+async function inspectFixture({db,req,env,identity}){
+ const oracles=req('./scripts/recette/canonical/n34-source-oracles');
+ const hub=await oracles.centralHubIdentity(db),source=await lineage(db,oracles);
+ const isolated=await require('./campaign-n38-integration').inspect({env,identity});
+ return {hub,source,isolated,origin_market:'KM',new_import:false,execution_authorized:false};
+}
 async function inspect({env,identity,getHealth}){
  const c=config(env,identity),{db,req,vault}=c;
  try{
   await db.connect();await attest(db,req,identity,getHealth);
   const oracles=req('./scripts/recette/canonical/n34-source-oracles');
-  await actorTruth(db,vault);await oracles.centralHubIdentity(db);await lineage(db,oracles);
-  await require('./campaign-n38-integration').inspect({env,identity});
+  await actorTruth(db,vault);await inspectFixture({db,req,env,identity});
+  const isolated=c.isolated(true);try{
+   await isolated.connect();
+   const {rows:[t]}=await isolated.query("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
+   check(t?.name==='komerce_n38_test'&&t.host==='127.0.0.1'&&Number(t.port)===5433&&t.ro==='on','LOCAL_N34_ISOLATED_DB_REQUIRED');
+   await oracles.centralHubIdentity(isolated);
+  }finally{await isolated.end().catch(()=>{});}
   return {status:'N34_PREREQUISITES_READ_ONLY',execution_authorized:false};
  }finally{await db.end().catch(()=>{});}
 }
@@ -156,9 +167,11 @@ async function run({env,identity,getHealth,market,scenario='N34'}){
    if(!held){fs.writeFileSync(lock,JSON.stringify({run_id:runId,report:path.join(out,'journey.json'),sha:identity.sha,db_fingerprint:identity.db_fingerprint}),{flag:'wx'});held=true;}
    report.attempts.push({force,state:'INTENT',api_negative:true,ui:false});save();ticket={force,count:0};
    const result=await page.evaluate(async ({endpoint,force})=>{const r=await fetch(endpoint,{method:'DELETE',credentials:'same-origin',redirect:'error',headers:force?{'x-force-delete':'true'}:{}});const b=await r.json().catch(()=>({}));return {status:r.status,code:b.code};},{endpoint,force});
-   const count=ticket.count;ticket=null;assertRefusal(result,count,blocked);
+   const count=ticket.count;ticket=null;
+   Object.assign(report.attempts.at(-1),{http_status:result.status,error_code:typeof result.code==='string'&&/^[A-Z0-9_]+$/.test(result.code)?result.code:null,allowed_count:count,unexpected_requests:blocked});save();
+   assertRefusal(result,count,blocked);
    assertUnchanged(before,await snapshot(db,id));check((await oracles.centralHubIdentity(db)).central_hub_id===id,'LOCAL_N34_HUB_DRIFT');
-   Object.assign(report.attempts.at(-1),result,{state:'REFUSED_PG_UNCHANGED'});save();
+   Object.assign(report.attempts.at(-1),{state:'REFUSED_PG_UNCHANGED'});save();
   }
   await attest(db,req,identity,getHealth);assertUnchanged(sourceBefore,await lineage(db,oracles));assertUnchanged(before,await snapshot(db,id));check(blocked===0,'LOCAL_N34_UNEXPECTED_WRITE');
   report.verdict='LOCAL_N34_GLOBAL_INVARIANTS_AND_ORIGINAL_LINEAGE_REVALIDATED_NOT_NEW_IMPORT';save();
@@ -166,4 +179,4 @@ async function run({env,identity,getHealth,market,scenario='N34'}){
  }catch(e){report.reason=/^[A-Z0-9_]+$/.test(String(e.message))?e.message:'LOCAL_N34_EXECUTION_FAILED';save();throw Error(report.reason);}
  finally{if(ctx)await ctx.close().catch(()=>{});if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});}
 }
-module.exports={run,inspect,assertRefusal,assertUnchanged};
+module.exports={run,inspect,inspectFixture,assertRefusal,assertUnchanged};
