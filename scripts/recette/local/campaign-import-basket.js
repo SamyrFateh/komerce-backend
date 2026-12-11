@@ -18,6 +18,11 @@ function selectImportBasket(rows,config,preferred='KPR-000165'){
  let selected;
  if(config==='C01'){selected=pool.filter(x=>x.product_ref===preferred).slice(0,1);}
  else if(config==='C02'){selected=[...bySupplier.values()].find(x=>x.length>=3)?.slice(0,3);}
+ else if(config==='C33'){
+  outer33:for(const a of pool)for(const z of pool){
+   if(a.product_id===z.product_id&&a.sku_id!==z.sku_id&&a.supplier_id===z.supplier_id&&a.supplier_currency===z.supplier_currency&&Object.keys(a.variant_combo||{}).length>0&&Object.keys(z.variant_combo||{}).length>0&&sig(a.variant_combo)!==sig(z.variant_combo)){selected=[a,z];break outer33;}
+  }
+ }
  else if(config==='C05'){
   // Fixed-quote subset of the mixed scenario. Never label a contractual
   // supplier as central Hub or substitute a fictitious supplier.
@@ -42,7 +47,7 @@ function selectImportBasket(rows,config,preferred='KPR-000165'){
    }
   }
  }
- const wanted={C01:1,C02:3,C03:4,C05:3}[config];
+ const wanted={C01:1,C02:3,C03:4,C05:3,C33:2}[config];
  check(wanted&&selected?.length===wanted,'LOCAL_IMPORT_PREREQ_MISSING_'+config);
  check(new Set(selected.map(x=>x.supplier_id)).size===(['C03','C05'].includes(config)?3:1),'LOCAL_IMPORT_SUPPLIER_COUNT');
  if(['C03','C05'].includes(config))check(new Set(selected.map(x=>x.product_id)).size===wanted,'LOCAL_IMPORT_PRODUCT_COUNT');
@@ -60,6 +65,11 @@ async function resolveImportBasket({db,req,market,config,getDetail,quantity=1}){
  for(const p of candidates){
   const {rows}=await db.query("SELECT p.id product_id,p.product_ref,p.name,k.id sku_id,k.variant_combo,k.stock available,k.supplier_unit_ref,k.supplier_order_identity FROM products p JOIN product_skus k ON k.product_id=p.id AND k.is_active AND k.source='SUPPLIER' AND k.stock>0 WHERE p.id=$1 ORDER BY k.id",[p.id]);
   if(!rows.length)continue;
+  if(config==='C33'){
+   if(rows.length<2)continue;
+   const lane=await db.query("SELECT 1 FROM local_stock ls JOIN markets m ON m.id=ls.market_id WHERE ls.product_id=$1 AND m.code=$2 AND ls.location='KM_MAIN' AND ls.commercial_exposure='ENABLED'",[p.id,market]);
+   if(lane.rows.length)continue; // zero exposed stock is REVIEW_REQUIRED, not IMPORT
+  }
   const detail=await getDetail(p.id);
   if(!Array.isArray(detail?.sellable_units))throw Error('LOCAL_IMPORT_PUBLIC_DETAIL_INVALID');
   for(const row of rows){

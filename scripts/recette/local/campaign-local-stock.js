@@ -61,11 +61,21 @@ function projectDashboardTruth(detail,dashboard,scope){
  check(typeof p?.from==='string'&&typeof p?.to==='string'&&Number.isFinite(Date.parse(p.from))&&Number.isFinite(Date.parse(p.to))&&Date.parse(p.from)<Date.parse(p.to),'LOCAL_N30_KPI_WINDOW_INVALID');
  return {order360:{http:200,status:o.status,payment_status:o.payment.status,total_kmf:o.payment.total_kmf,simulation_scope:scope,items:s.items,quantity:s.quantity,parcels:s.parcels},commerce:{http:200,ca_value:candidates[0].value,from:p.from,to:p.to}};
 }
-async function run({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false}){
+async function run(args){
+ if(args.scenario!=='N33')return runLeg(args);
+ const local=await runLeg({...args,env:{...args.env},variantMode:'LOCAL_STOCK'});
+ // Both legs must return their own real order and independent oracle; never retry a failed leg.
+ check(local.verdict==='LOCAL_N33_CHECKOUT_TECHNICAL_ONLY'&&local.variant_mode==='LOCAL_STOCK'&&local.order?.id,'LOCAL_N33_LOCAL_LEG_INCOMPLETE');
+ const imported=await runLeg({...args,env:{...args.env},variantMode:'IMPORT'});
+ check(imported.verdict==='LOCAL_N33_CHECKOUT_TECHNICAL_ONLY'&&imported.variant_mode==='IMPORT'&&imported.order?.id&&imported.order.id!==local.order.id&&imported.sha===local.sha&&imported.db_fingerprint===local.db_fingerprint,'LOCAL_N33_IMPORT_LEG_INCOMPLETE');
+ return {...imported,verdict:'LOCAL_N33_TWO_VARIANT_PATHS_TECHNICAL_ONLY',variant_mode:'BOTH',variant_legs:[local,imported],full_chain_certified:false};
+}
+async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null}){
  const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),importEdge=vendorEdge||logisticsEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
  const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N06','N28','N30','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
- const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33',stockEdge=scenario==='N04',priceEdge=scenario==='N06';
+ const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33',stockEdge=scenario==='N04',priceEdge=scenario==='N06',importVariant=multi&&variantMode==='IMPORT';
+ check(!variantMode||multi&&['LOCAL_STOCK','IMPORT'].includes(variantMode),'LOCAL_N33_VARIANT_MODE_INVALID');
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check([root,cache,chrome].every(x=>typeof x==='string'&&path.isAbsolute(x)),'LOCAL_STOCK_CONFIG_INVALID');
  const defaults=JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'null');delete env.KOMERCE_RECIPE_ACCOUNTS;
@@ -84,7 +94,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  const q=async(s,p=[])=>(await db.query(s,p)).rows;
  const runId=randomUUID(),out=path.join(cache,'g6-local-'+scenario+'-'+runId),lock=path.join(cache,'g6-local-M02-pending-'+identity.db_fingerprint+'.json');
  check(!fs.existsSync(lock),'LOCAL_M02_PREVIOUS_INTENT_RECONCILE_FIRST');
- fs.mkdirSync(out);const report={schema:'G6_LOCAL_STOCK_V1',scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_effects:false,steps:[],writes:[],verdict:'NOT_PROVEN'};
+ fs.mkdirSync(out);const report={schema:'G6_LOCAL_STOCK_V1',scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_effects:false,steps:[],writes:[],verdict:'NOT_PROVEN',...(multi?{variant_mode:variantMode}:{})};
  const save=()=>fs.writeFileSync(path.join(out,'journey.json'),JSON.stringify(report,null,2));
  const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
  const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:scenario==='N26b'?'N26-N26b-'+MARKET:importEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
@@ -105,7 +115,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  const assertFinished=()=>{const state=journal.inspect(journalDir,context);check(!state.pending&&state.next_stage===null&&state.completed.length===graphFor(scenario).order.length,'LOCAL_STOCK_JOURNEY_INCOMPLETE');};
  const attest=async()=>{
   const v=await getHealth('/health/version'),h=await getHealth('/health'),f=await computeDbFingerprint(db);
-  if(importing||priceEdge)check(v.flags?.local_recipe_configured===true,'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED');
+  if(importing||priceEdge||importVariant)check(v.flags?.local_recipe_configured===true,'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED');
   const [t]=await q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
   require('./m06-stage-checkpoint').assertLocalDbIdentity(t,f,identity.db_fingerprint);
   check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_STOCK_TARGET_DRIFT');
@@ -180,7 +190,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  }
  async function orderRead(){
   const rows=await q("SELECT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.payment_mode::text,o.total_kmf,o.simulation_scope,o.reference_v2_unit_count,m.code AS market,i.id item_id,i.product_id,i.sku_id,i.quantity,i.fulfillment_source::text,(SELECT count(*)::int FROM cash_collections c WHERE c.order_id=o.id) cash_count,(SELECT count(*)::int FROM cash_confirmation_controls c WHERE c.order_id=o.id AND c.state='CONFIRMED') control_count FROM orders o JOIN markets m ON m.id=o.market_id JOIN order_items i ON i.order_id=o.id WHERE o.id=$1 AND o.reference=$2",[order.id,order.reference]);
-  if(multi){importBasket.assertBasketOrder(rows,basket);const o=rows[0];check(rows.every(r=>r.id===order.id&&r.reference===order.reference&&r.user_id===scope.user_id&&r.relais_id===scope.relais_id&&r.market===MARKET&&r.payment_mode==='cash_relais'&&Number(r.reference_v2_unit_count)===2)&&refs.isOrderReference(o.reference),'LOCAL_N33_ORDER_SCOPE');return o;}
+  if(multi){importBasket.assertBasketOrder(rows,basket);const o=rows[0];check(rows.every(r=>r.id===order.id&&r.reference===order.reference&&r.user_id===scope.user_id&&r.relais_id===scope.relais_id&&r.market===MARKET&&r.payment_mode==='cash_relais'&&(!importVariant||r.simulation_scope==='G6-LOCAL')&&Number(r.reference_v2_unit_count)===2)&&refs.isOrderReference(o.reference),'LOCAL_N33_ORDER_SCOPE');return o;}
   if(importing){importBasket.assertBasketOrder(rows,basket);const o=rows[0];check(rows.every(r=>r.id===order.id&&r.reference===order.reference&&r.user_id===scope.user_id&&r.relais_id===scope.relais_id&&r.market===MARKET&&r.payment_mode==='cash_relais'&&r.simulation_scope==='G6-LOCAL'&&Number(r.reference_v2_unit_count)===basket.reduce((n,b)=>n+b.quantity,0))&&refs.isOrderReference(o.reference),'LOCAL_IMPORT_ORDER_SCOPE');return o;}
   check(rows.length===1,'LOCAL_STOCK_ORDER_NOT_UNIQUE');const o=rows[0];
   check(o.user_id===scope.user_id&&o.relais_id===scope.relais_id&&o.market===MARKET&&o.payment_mode==='cash_relais'&&o.product_id===fixture.product_id&&o.sku_id===fixture.sku_id&&Number(o.quantity)===1&&o.fulfillment_source==='LOCAL_STOCK'&&Number(o.reference_v2_unit_count)===1&&refs.isOrderReference(o.reference),'LOCAL_STOCK_ORDER_DRIFT');
@@ -321,7 +331,11 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    }
    report.basket=basket;report.configuration=configuration;save();
   }
-  if(!importing||mixed){
+  if(importVariant){
+   basket=await importBasket.resolveImportBasket({db,req,market:MARKET,config:'C33',getDetail:async id=>{await attest();const response=await fetch(BASE+'/api/products/'+id+'/detail?market='+MARKET,{redirect:'error'});check(response.ok,'LOCAL_N33_IMPORT_DETAIL_HTTP');return response.json();}});
+   fixture=basket[0];report.basket=basket;save();
+  }
+  if(!importVariant&&(!importing||mixed)){
   const candidates=await q(`SELECT p.id product_id,p.name,p.product_ref,k.id sku_id,k.variant_combo,k.stock sku_stock,d.amount,ls.id stock_id,ls.qty_physical-COALESCE((SELECT SUM(a.quantity) FROM local_stock_allocations a WHERE a.local_stock_id=ls.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0) available
     FROM products p JOIN product_skus k ON k.product_id=p.id AND k.is_active JOIN markets m ON m.code=$2 AND m.is_active JOIN local_stock ls ON ls.product_id=p.id AND ls.market_id=m.id AND ls.location='KM_MAIN' AND ls.commercial_exposure='ENABLED'
     JOIN product_market_price_drafts d ON d.product_id=p.id AND d.market_id=m.id AND d.status='LOCAL_ACTIVE' JOIN product_market_exposure e ON e.product_id=p.id AND e.market_id=m.id AND e.commercial_exposure='ENABLED'
@@ -431,6 +445,11 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    return {...base,...key};
   };
   const stockSnapshot=async()=>{
+   if(importVariant){
+    const rows=await q("SELECT id,stock::int FROM product_skus WHERE id=ANY($1::uuid[]) AND is_active ORDER BY id",[basket.map(x=>x.sku_id)]);
+    const exposed=await q("SELECT 1 FROM local_stock ls JOIN markets m ON m.id=ls.market_id WHERE ls.product_id=$1 AND m.code=$2 AND ls.location='KM_MAIN' AND ls.commercial_exposure='ENABLED'",[fixture.product_id,MARKET]);
+    check(rows.length===2&&rows.every(x=>Number.isSafeInteger(x.stock)&&x.stock>=0)&&!exposed.length,'LOCAL_N33_IMPORT_STOCK_DRIFT');return {sku_stock:rows,local_lane:false};
+   }
    const [r]=await q("SELECT l.qty_physical::int physical,COALESCE((SELECT sum(a.quantity) FROM local_stock_allocations a WHERE a.local_stock_id=l.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0)::int reserved FROM local_stock l WHERE l.id=$1",[fixture.stock_id]);
    check(r&&Number.isSafeInteger(r.physical)&&Number.isSafeInteger(r.reserved),'LOCAL_CHECKOUT_STOCK_SNAPSHOT_INVALID');return r;
   };
@@ -579,7 +598,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   const added=(await q('SELECT id FROM orders WHERE user_id=$1',[scope.user_id])).filter(r=>!before.includes(r.id));
   let o=await orderRead();check(added.length===1&&added[0].id===order.id&&o.status==='pending'&&o.payment_status==='pending'&&Number(o.total_kmf)===quote,'LOCAL_STOCK_CHECKOUT_PG_DRIFT');
   const units=await q('SELECT ordinal,item_ordinal FROM order_reference_units WHERE order_id=$1 ORDER BY ordinal',[order.id]);check(units.length===basket.reduce((n,b)=>n+b.quantity,0)&&units.every((u,i)=>Number(u.ordinal)===i+1&&(['N15','N20'].includes(scenario)?Number(u.item_ordinal)===i+1:Number(u.item_ordinal)===1)),'LOCAL_STOCK_V2_LINEAGE_DRIFT');
-  pass('BUYER',{order,oracle:mixed?await mixedOracle.assertMixedPhase(db,order.id,'basket'):importing?{basket_exact:true,v2_ordinals:units.map(u=>u.ordinal)}:await oracles.assertNoHubOrTransport(db,order.id,'any'),screenshot:await shot(buyer,'01-buyer')});
+  pass('BUYER',{order,oracle:mixed?await mixedOracle.assertMixedPhase(db,order.id,'basket'):(importing||importVariant)?{basket_exact:true,v2_ordinals:units.map(u=>u.ordinal)}:await oracles.assertNoHubOrTransport(db,order.id,'any'),screenshot:await shot(buyer,'01-buyer')});
   if(edge){
    const stageId={N07:'N07_NO_DOUBLE_EFFECT',N08:'N08_IDEMPOTENCY_ORACLE',N33:'N33_SKU_ORACLE'}[scenario];stage(stageId);
    let replay=null,variantProof=null;
@@ -607,12 +626,13 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    }
    if(multi)variantProof=await req('./scripts/recette/canonical/negative-scenarios').oracleN33(db,{orderId:order.id,variants:basket,market:MARKET});
    const after=await effectSnapshot(),stockAfter=await stockSnapshot(),delta=checkoutEdge.checkEffects(edgeBefore,after,basket.length);
-   check(stockAfter.physical===stockBefore.physical&&stockAfter.reserved-stockBefore.reserved===delta.allocations,'LOCAL_CHECKOUT_STOCK_DELTA_DRIFT');
+   if(importVariant)check(deep(stockBefore,stockAfter)&&delta.allocations===0,'LOCAL_N33_IMPORT_STOCK_DELTA_DRIFT');
+   else check(stockAfter.physical===stockBefore.physical&&stockAfter.reserved-stockBefore.reserved===delta.allocations,'LOCAL_CHECKOUT_STOCK_DELTA_DRIFT');
    const newIds=(await q('SELECT id FROM orders WHERE user_id=$1',[scope.user_id])).filter(r=>!before.includes(r.id));
    check(newIds.length===1&&newIds[0].id===order.id&&buyer.blocked.length===0,'LOCAL_CHECKOUT_ORDER_DELTA_DRIFT');
    const finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
    pass(stageId,{delta,stock_before:stockBefore,stock_after:stockAfter,finance,variantProof,replay,double_click:report.n07||null,screenshot:await shot(buyer,'02-checkout-edge')});
-   assertFinished();await attest();report.verdict='LOCAL_'+scenario+'_CHECKOUT_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Existing marked buyer; scoped before/after delta, not staging fresh-buyer certification; unpaid order retained',...(multi?['Local-stock variant pair; canonical import variant fixture not yet exercised']:[])];save();fs.unlinkSync(lock);lockHeld=false;return report;
+   assertFinished();await attest();report.verdict='LOCAL_'+scenario+'_CHECKOUT_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Existing marked buyer; scoped before/after delta, not staging fresh-buyer certification; unpaid order retained',...(multi?[variantMode+' pair; separate leg report and independent PG oracle']:[])];save();fs.unlinkSync(lock);lockHeld=false;return report;
   }
   if(scenario==='N09'){
    stage('N09_REMISE_REFUSED');

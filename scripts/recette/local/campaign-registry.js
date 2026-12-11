@@ -19,7 +19,7 @@ const handlers=Object.freeze({
  N04:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_PDP_OVERSTOCK_AND_ZERO_STOCK_REFUSAL_PROBES_CANDIDATE',ready:true}),
  N07:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_DOUBLE_CLICK_DELTA_WITH_FIN_ORACLE',ready:true}),
  N08:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_CANONICAL_REPLAY_DELTA_WITH_FIN_ORACLE',ready:true}),
- N33:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_STOCK_TWO_VARIANT_CANDIDATE_ONLY',ready:false}),
+ N33:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_AND_IMPORT_TWO_VARIANT_GESTURES_AND_PG_ORACLES',ready:true}),
  N11:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_SHARED_PURCHASING_EDGE_CANDIDATE',ready:true}),
  N12:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_SHARED_PURCHASING_EDGE_CANDIDATE',ready:true}),
  N13:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_SHARED_PURCHASING_EDGE_CANDIDATE',ready:true}),

@@ -72,3 +72,11 @@ test('N06 restoration is tied to the exact market writer and append-only price e
  expect(assertN06PriceTransition(before,after,101,'operator')).toBe(true);
  for(const a of [{...after,event_count:5},{...after,decided_by:'other'},{...after,commercial_exposure:'DISABLED'},{...after,last_event:{...after.last_event,actor_id:'other'}}])expect(()=>assertN06PriceTransition(before,a,101,'operator')).toThrow('LOCAL_N06_PRICE_EVENT_DRIFT');
 });
+
+test('N33 import pair requires distinct variants of the same product and explicit same supplier',()=>{
+ const {selectImportBasket}=require('../../scripts/recette/local/campaign-import-basket');
+ const a={product_id:'p',product_ref:'KPR-000165',sku_id:'a',variant_combo:{size:'S'},supplier_id:'s',supplier_currency:'USD'};
+ const b={...a,sku_id:'b',variant_combo:{size:'M'}};
+ expect(selectImportBasket([a,b],'C33').map(x=>x.sku_id)).toEqual(['a','b']);
+ for(const row of [{...b,product_id:'other'},{...b,supplier_id:'other'},{...b,variant_combo:a.variant_combo}])expect(()=>selectImportBasket([a,row],'C33')).toThrow();
+});
