@@ -59,6 +59,12 @@ function onStatus(input,id,state,progress,{reconciliation=false}={}){
    check(previous.progress_sha256===input.customsResume.progress_sha256&&previous.report_sha256===input.customsResume.report_sha256,'LOCAL_CUSTOMS_RESUME_PROOF_DRIFT');
    return;
   }
+  if(id==='M06_CLIENT_PICKUP'&&input.pickupResume){
+   check(st.completed.length===12&&st.pending?.stage_id===id&&st.pending.intent_id===input.pickupResume.intent_id&&st.next_stage===id,'LOCAL_PICKUP_RESUME_INTENT_DRIFT');
+   const previous=validatePickupCredentialOnly({out:input.pickupResume.archived,runRoot:path.dirname(input.out),reference:st.order.order_reference,state:st});
+   check(previous.progress_sha256===input.pickupResume.progress_sha256&&previous.report_sha256===input.pickupResume.report_sha256&&previous.marker_sha256===input.pickupResume.marker_sha256,'LOCAL_PICKUP_RESUME_PROOF_DRIFT');
+   return;
+  }
   journal.prepare(j.dir,j.context,id);
   return;
  }
@@ -134,6 +140,40 @@ function validateForwarderNoWrite({out,runRoot=path.dirname(out),reference,state
  }
  return {intent_id:state.pending.intent_id,progress_sha256:hash(bytes)};
 }
+function validatePickupCredentialOnly({out,runRoot=path.dirname(out),reference,state}){
+ check(state.completed.length===12&&state.pending?.stage_id==='M06_CLIENT_PICKUP'&&state.next_stage==='M06_CLIENT_PICKUP'&&state.order?.order_reference===reference,'LOCAL_PICKUP_RESUME_NOT_APPLICABLE');
+ const markerBytes=fs.readFileSync(path.join(runRoot,'m06-local-pickup-'+reference+'.write-journal.json')),marker=JSON.parse(markerBytes.toString('utf8'));
+ check(Array.isArray(marker)&&marker.length===1&&marker[0].key==='credential'&&path.resolve(marker[0].evidence)===path.resolve(runRoot,'pickup')&&Number.isFinite(Date.parse(marker[0].time)),'LOCAL_PICKUP_NON_CREDENTIAL_WRITE_RECONCILE');
+ const bytes=fs.readFileSync(path.join(out,'progress.json')),p=JSON.parse(bytes.toString('utf8')),steps=p.steps||[];
+ check(p.reference===reference&&p.environment==='LOCAL_TECHNICAL_ONLY'&&p.certified===false&&steps.length===14&&steps.slice(0,12).every((x,i)=>x.id===ids[i]&&x.state==='PASS')&&steps[12].id==='M06_CLIENT_PICKUP'&&steps[12].state==='RUNNING'&&steps[13].id==='M06_CLIENT_PICKUP'&&steps[13].state==='FAIL'&&steps[13].reason==='V44_R4_PICKUP_ORDER_CARD_AMBIGUOUS','LOCAL_PICKUP_CREDENTIAL_PROGRESS_DRIFT');
+ const reportBytes=fs.readFileSync(path.join(out,'report.json')),r=JSON.parse(reportBytes.toString('utf8'));
+ check(r.reference===reference&&r.environment==='LOCAL_TECHNICAL_ONLY'&&r.certified===false&&r.events?.length===1&&r.events[0].key==='credential'&&r.events[0].http===201&&!r.pickup&&!r.verdict,'LOCAL_PICKUP_REPORT_HAS_OTHER_WRITES');
+ return {intent_id:state.pending.intent_id,progress_sha256:hash(bytes),report_sha256:hash(reportBytes),marker_sha256:hash(markerBytes),issued_after:marker[0].time,failed_at:steps[13].time};
+}
+async function waitPickupOrderCard(page,app,frame,reference,humanClick){
+ const tab=app.locator('[data-do="v43-tab"][data-id="pickup"]');
+ await tab.waitFor({state:'visible',timeout:25000});check(await tab.count()===1,'LOCAL_PICKUP_TAB_AMBIGUOUS');
+ await humanClick(page,tab);
+ const card=app.locator('.relay-order-card').filter({has:frame.getByRole('heading',{name:reference,exact:true})}).filter({has:frame.locator('[data-do="pickup-open"]')});
+ await card.waitFor({state:'visible',timeout:30000});
+ check(await card.count()===1&&await card.locator('[data-do="pickup-open"]').count()===1,'LOCAL_PICKUP_ORDER_CARD_AMBIGUOUS');
+ return card;
+}
+function exactPickupV2Orders(orders,c,scanned,referenceV2){
+ const qty=Number(c.quantity),ref=c.order_reference;
+ if(!referenceV2.isOrderReference(ref))return require('node:util').isDeepStrictEqual(orders,[{id:c.order_id,reference:ref,available:qty,scanned}]);
+ if(!Array.isArray(orders)||orders.length!==1)return false;
+ const o=orders[0],articles=o.article_references;
+ if(o.id!==c.order_id||o.reference!==ref||o.available!==qty||o.scanned!==scanned||o.reference_version!==2||o.short_reference!==referenceV2.orderProjection(ref).short_reference||!Array.isArray(articles)||articles.length!==qty)return false;
+ const expected=Array.from({length:qty},(_,i)=>referenceV2.projectUnit(ref,i+1));
+ return articles.every((x,i)=>x.article_reference===expected[i].article_reference&&x.article_short_reference===expected[i].article_short_reference&&x.local_unit===false&&typeof x.selected==='boolean')&&articles.filter(x=>x.selected).length===scanned;
+}
+function exactPickupV2Result(orders,c,referenceV2){
+ const qty=Number(c.quantity),ref=c.order_reference;
+ const expected={order_id:c.order_id,reference:ref,units:qty,order_status:'collected',partial:false};
+ if(referenceV2.isOrderReference(ref))expected.article_references=Array.from({length:qty},(_,i)=>referenceV2.projectUnit(ref,i+1));
+ return require('node:util').isDeepStrictEqual(orders,[expected]);
+}
 function validateCustomsNoWrite({out,runRoot=path.dirname(out),reference,state}){
  check(state.completed.length===10&&state.pending?.stage_id==='M06_CUSTOMS'&&state.next_stage==='M06_CUSTOMS'&&state.order?.order_reference===reference,'LOCAL_CUSTOMS_RESUME_NOT_APPLICABLE');
  check(!fs.existsSync(path.join(runRoot,'m06-local-customs-'+reference+'.write-journal.json')),'LOCAL_CUSTOMS_WRITE_JOURNAL_EXISTS_RECONCILE_BEFORE_RETRY');
@@ -192,4 +232,4 @@ async function holdFailure(browser,page,out,stage){
  console.log('RAPPORT '+path.join(out,'progress.json')+' — navigateur fige. Fermez toutes les fenetres pour rendre la main.');
  await new Promise(resolve=>{if(!browser.isConnected()||browser.contexts().every(c=>c.pages().length===0))return resolve();browser.once('disconnected',resolve);for(const c of browser.contexts())for(const p of c.pages())p.on('close',()=>{if(browser.contexts().every(c=>c.pages().length===0))resolve();});});
 }
-module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4};
+module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4,validatePickupCredentialOnly,waitPickupOrderCard,exactPickupV2Orders,exactPickupV2Result};
