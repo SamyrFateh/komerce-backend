@@ -76,7 +76,8 @@
       "M06_RECEIVING_AND_RELAY_PROJECTION",
       "M06_PICKUP_AND_SAV_UI_ORACLE",
       "N34A_N34B_CHROMIUM_BINDING"
-    ]
+    ],
+    "contract_status": "HISTORICAL_STAGING_PLAN_NOT_CURRENT_C04"
   },
   "expected_oracle_ids": [
     "O-ECO",
@@ -85,5 +86,49 @@
     "O-HUB",
     "O-FIN"
   ],
-  "binding_status": "NOT_BOUND"
+  "binding_status": "NOT_BOUND",
+  "local_fixture_plan": {
+    "status": "PREPARED_BLOCKED",
+    "configuration": "C04",
+    "market": "KM",
+    "basket": {
+      "distinct_products": 3,
+      "distinct_qualified_sellers": 3,
+      "quantity_per_line": 1,
+      "provider_options": [
+        "local",
+        "whatsapp"
+      ],
+      "central_hub_is_seller": false,
+      "qualification_before_sale": true
+    },
+    "purchase_orders": {
+      "count": 3,
+      "seller_per_po": 1,
+      "commitment_authorizations": 3,
+      "supplier_payment_authorizations": 3,
+      "amount_source": "exact_qualified_unit_quote",
+      "external_payment": false
+    },
+    "logistics": {
+      "shared_hub_consolidation": true,
+      "existing_canonical_writers": true
+    },
+    "payment": {
+      "method": "cash_relais",
+      "external_effects": false
+    },
+    "runtime_admission": {
+      "scope": "G6-LOCAL",
+      "status": "BLOCKED",
+      "code": "LOCAL_RECIPE_FIXED_QUOTE_REQUIRED",
+      "execution_authorized": false
+    },
+    "proofs": {
+      "candidate_inventory": "READ_ONLY",
+      "isolated_contract": "M06-contract-KM",
+      "full_chromium": "NOT_PROVEN"
+    },
+    "historical_orders_replay": false
+  }
 }

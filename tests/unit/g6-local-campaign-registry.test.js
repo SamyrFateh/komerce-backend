@@ -171,12 +171,14 @@ test('N35 persisted N1/N2 contribution and floor independently reconcile, exclud
 
 
 test('C04 selects three distinct qualified manual suppliers and refuses synthetic central Hub or API sources',()=>{
- const {selectQualifiedC04,groupPurchaseLines}=require('../../scripts/recette/local/campaign-import-basket');
+ const {selectQualifiedC04,groupPurchaseLines,checkC04Admission}=require('../../scripts/recette/local/campaign-import-basket');
  const row=(n,over={})=>({product_id:'p'+n,product_ref:'P'+n,sku_id:'sku'+n,supplier_id:'s'+n,supplier_platform:'local',supplier_unit_ref:'u'+n,supplier_currency:'AED',supplier_unit_price:25,unit_price:10000,available:3,qualified:true,...over});
  const basket=selectQualifiedC04([row(0,{system_key:'central_hub'}),row(1),row(2),row(3,{supplier_platform:'whatsapp'}),row(4,{supplier_platform:'cj'})]);
  expect(basket.map(x=>x.supplier_id)).toEqual(['s1','s2','s3']);
  const lines=basket.map((x,i)=>({id:'line'+i,order_id:'order',market:'KM',supplier_id:x.supplier_id,product_sku_id:x.sku_id,quantity:1,supplier_unit_ref:x.supplier_unit_ref,purchase_order_id:null,procurement_hub_ref:'DXB'}));
  expect(groupPurchaseLines(lines,basket,'order','KM')).toHaveLength(3);
+ const guard=require('../../services/g6-local-recipe-scope-guard');
+ expect(checkC04Admission(basket,guard)).toMatchObject({status:'BLOCKED',execution_authorized:false,decisions:basket.map(x=>({sku_id:x.sku_id,provider:x.supplier_platform,admitted:false,code:'LOCAL_RECIPE_FIXED_QUOTE_REQUIRED'}))});
  expect(()=>selectQualifiedC04([row(1),row(2,{supplier_id:'s1'}),row(3)])).toThrow('LOCAL_C04_THREE_QUALIFIED_SELLERS_REQUIRED');
  expect(()=>selectQualifiedC04([row(1),row(2),row(3,{qualified:false})])).toThrow('LOCAL_C04_THREE_QUALIFIED_SELLERS_REQUIRED');
 });
@@ -190,4 +192,12 @@ test('N38 requires the actual targeted test to pass, not a skipped or unrelated 
  expect(()=>assertJestProof({...proof,numPassedTests:0})).toThrow('LOCAL_N38_INTEGRATION_NOT_PROVEN');
  expect(()=>assertJestProof({...proof,testResults:[{assertionResults:[{title,status:'pending'}]}]})).toThrow('LOCAL_N38_INTEGRATION_NOT_PROVEN');
  expect(()=>assertJestProof({...proof,testResults:[{assertionResults:[{title:'other',status:'passed'}]}]})).toThrow('LOCAL_N38_INTEGRATION_NOT_PROVEN');
+});
+
+
+test('current C04 is separate from the historical staging fixture plan',()=>{
+ const m=require('../../docs/recette/scenarios/M06.json');
+ expect(m.binding_status).toBe('NOT_BOUND');
+ expect(m.fixture_plan.contract_status).toBe('HISTORICAL_STAGING_PLAN_NOT_CURRENT_C04');
+ expect(m.local_fixture_plan).toMatchObject({configuration:'C04',status:'PREPARED_BLOCKED',basket:{distinct_products:3,distinct_qualified_sellers:3,central_hub_is_seller:false},purchase_orders:{count:3,commitment_authorizations:3,supplier_payment_authorizations:3,external_payment:false},runtime_admission:{status:'BLOCKED',execution_authorized:false},historical_orders_replay:false});
 });

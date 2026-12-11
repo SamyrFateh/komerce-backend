@@ -48,7 +48,28 @@ async function inspectQualifiedC04({db,req,market}){
   }
  }
  const basket=selectQualifiedC04(pool);
- return {basket,qualified_candidates:pool.length,qualified_sellers:new Set(pool.map(x=>x.supplier_id)).size,expected_purchase_orders:3,scope:'READ_ONLY_CANDIDATES_NOT_EXECUTION',execution_authorized:false};
+ // A qualified offer is not an executable local simulation. Reuse the
+ // actual unchanged guard contract, not an invented successful eligibility.
+ const runtime_admission=checkC04Admission(basket,req('./services/g6-local-recipe-scope-guard'));
+ return {basket,qualified_candidates:pool.length,qualified_sellers:new Set(pool.map(x=>x.supplier_id)).size,expected_purchase_orders:3,scope:'READ_ONLY_CANDIDATES_NOT_EXECUTION',runtime_admission,execution_authorized:false};
+}
+function checkC04Admission(basket,guard){
+ check(Array.isArray(basket)&&basket.length===3&&typeof guard?.assertPoRows==='function','LOCAL_C04_ADMISSION_CONTRACT');
+ // Pure synthetic inputs: every ordinary PO scope fact is satisfied solely
+ // to identify the provider-class refusal. These are never persisted or
+ // supplied to an HTTP endpoint and do not attest a buyer or runtime.
+ const buyer='C04-PURE-CONTRACT-BUYER';
+ const decisions=basket.map(x=>{
+  check(['local','whatsapp'].includes(x.supplier_platform),'LOCAL_C04_PROVIDER_SCOPE');
+  const po={supplier_id:x.supplier_id,trigger_mode:'manual'};
+  const row={line_id:x.sku_id,order_id:'C04-PURE-CONTRACT-ORDER',user_id:buyer,simulation_scope:guard.SCOPE,payment_mode:'cash_relais',payment_status:'paid',wallet_applied_kmf:0,buyer_marked:true,scope_event:true,supplier_id:x.supplier_id,supplier_active:true,supplier_deleted:false,supplier_system_key:null,provider:x.supplier_platform,supplier_platform:x.supplier_platform,supplier_unit_ref:x.supplier_unit_ref,product_sku_id:x.sku_id,quantity:x.quantity,supplier_unit_price:x.supplier_unit_price,supplier_currency:x.supplier_currency,external_execution:false};
+  let code=null;
+  try{guard.assertPoRows([row],po,{buyers:new Set([buyer.toLowerCase()])});}
+  catch(e){code=e.code||e.message;}
+  check(code==='LOCAL_RECIPE_FIXED_QUOTE_REQUIRED','LOCAL_C04_PROVIDER_ADMISSION_CONTRACT_CHANGED');
+  return {sku_id:x.sku_id,provider:x.supplier_platform,admitted:false,code};
+ });
+ return {status:'BLOCKED',scope:'PURE_GUARD_CONTRACT_NOT_RUNTIME_PROOF',decisions,execution_authorized:false};
 }
 function selectImportBasket(rows,config,preferred='KPR-000165'){
  const pool=[...rows].sort((a,b)=>(a.product_ref===preferred?-1:0)-(b.product_ref===preferred?-1:0)||a.product_ref.localeCompare(b.product_ref)||a.sku_id.localeCompare(b.sku_id));
@@ -152,4 +173,4 @@ function groupPurchaseLines(rows,basket,orderId,market){
  check(groups.length===new Set(basket.map(x=>x.supplier_id)).size,'LOCAL_IMPORT_HUB_GROUP_DRIFT');
  return groups;
 }
-module.exports={selectImportBasket,resolveImportBasket,matchesBasket,assertBasketOrder,groupPurchaseLines,selectQualifiedC04,inspectQualifiedC04};
+module.exports={selectImportBasket,resolveImportBasket,matchesBasket,assertBasketOrder,groupPurchaseLines,selectQualifiedC04,inspectQualifiedC04,checkC04Admission};
