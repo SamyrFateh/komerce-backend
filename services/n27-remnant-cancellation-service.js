@@ -53,12 +53,18 @@ async function readN27RemnantContext({ orderReference, actor, db = dbDefault }) 
     ...phaseOf(item.id),
     uncollected_quantity: Math.max(0, item.quantity - item.qty_collected - item.qty_refunded),
   }));
-  const candidates = base.candidates.map(candidate => ({
-    ...candidate,
-    ...phaseOf(candidate.order_item_id),
-    available_quantity: phaseOf(candidate.order_item_id).blocked_reason
-      ? 0 : candidate.available_quantity,
-  }));
+  const itemById = new Map(items.map(item => [String(item.id), item]));
+  const candidates = base.candidates.map(candidate => {
+    const item = itemById.get(String(candidate.order_item_id));
+    const phase = phaseOf(candidate.order_item_id);
+    const available = Number(candidate.available_quantity);
+    return {
+      ...candidate, ...phase,
+      available_quantity: base.blocked || !item || phase.blocked_reason ||
+        !Number.isSafeInteger(available) || available < 1
+        ? 0 : Math.min(available, item.uncollected_quantity),
+    };
+  });
   return {
     ...base,
     items,
@@ -73,9 +79,15 @@ async function reserveN27Remnant({ orderId, orderItemId, incidentId, operationKe
     const error = new Error('Décision financière N27 réservée admin');
     error.status = 403; error.code = 'N27_ADMIN_REQUIRED'; throw error;
   }
+  // Validate the human reason before adding the audit prefix. The prefix
+  // is not part of the evidence explaining the financial decision.
+  if (typeof reason !== 'string' || reason.trim().length < 8) {
+    const error = new Error('Motif détaillé obligatoire pour N27');
+    error.status = 400; error.code = 'N27_REASON_REQUIRED'; throw error;
+  }
   return reserveLocalShortage({
     orderId, orderItemId, incidentId, operationKey, quantity,
-    reason: `N27 — ${String(reason || '').trim()}`, actor,
+    reason: `N27 — ${reason.trim()}`, actor,
     requireReleasedSupply: true, db,
   });
 }

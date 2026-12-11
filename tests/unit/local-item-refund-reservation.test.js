@@ -153,6 +153,20 @@ describe('F1/F2 — reserve one verified local debt, not a payout', () => {
       .rejects.toMatchObject({code:'N27_TRANSPORT_PENDING'});
     expect(f.queries.some(x=>x.sql.includes('INSERT INTO local_item_refund_reservations'))).toBe(false);
   });
+  test('N27 prioritizes F3 over F2 and does not reserve anything',async()=>{
+    const f=fixture({supplierPending:true,transportPending:true});
+    await expect(reserveLocalShortage({...basePayload,requireReleasedSupply:true,db:f.db}))
+      .rejects.toMatchObject({code:'N27_TRANSPORT_PENDING'});
+    expect(f.queries.some(x=>x.sql.includes('INSERT INTO'))).toBe(false);
+    expect(f.queries.map(x=>x.sql)).toContain('ROLLBACK');
+  });
+  test('N27 unknown phase rolls back rather than assuming F1',async()=>{
+    const f=fixture({supplierPending:null,transportPending:null});
+    await expect(reserveLocalShortage({...basePayload,requireReleasedSupply:true,db:f.db}))
+      .rejects.toMatchObject({code:'N27_PHASE_UNRESOLVED'});
+    expect(f.queries.some(x=>x.sql.includes('INSERT INTO'))).toBe(false);
+    expect(f.queries.map(x=>x.sql)).toContain('ROLLBACK');
+  });
   test('physical collection quantity blocks a reserved shortage', async () => {
     const f = fixture({ collected: 5 });
     await expect(reserveLocalShortage({ ...basePayload, db: f.db }))
