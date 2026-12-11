@@ -127,8 +127,8 @@ async function run(d){
 // V44 variant: reuse the nominal M02 buyer/cash/receipt/credential/open/scan.
 // Only the scenario-specific action changes. All probes remain confined to the
 // just-issued session of a marked fixture, and never persist its credential.
-async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,persistIntent,report,save,BASE,oracles,negative}){
- check(['N21','N23','N24','N29'].includes(scenario)&&BASE==='http://127.0.0.1:3917'&&relay.identity.id===scope.agent_id&&client.identity.id===scope.user_id,'LOCAL_RELAY_EDGE_SCOPE');
+async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,persistIntent,report,save,BASE,oracles,negative,secondOrder,refs}){
+ check(['N21','N22','N23','N24','N29'].includes(scenario)&&BASE==='http://127.0.0.1:3917'&&relay.identity.id===scope.agent_id&&client.identity.id===scope.user_id,'LOCAL_RELAY_EDGE_SCOPE');
  const root='/api/pickup/client-session',url=root+'/'+sid,attempts=[];
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const session=async()=>{const r=await q("SELECT status,attempts,opened_by,user_id,relais_id,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id) selected FROM pickup_client_sessions s WHERE id=$1",[sid]);check(r.length===1&&r[0].user_id===scope.user_id&&r[0].relais_id===scope.relais_id,'LOCAL_RELAY_EDGE_SESSION_DRIFT');return r[0];};
@@ -174,7 +174,7 @@ async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,pe
    const locked=await refusal(relay,'locked-valid-credential',root+'/open',{credential:code},[429]);
    check(locked.code==='PICKUP_SESSION_AGENT_LOCKED'&&await failureCount()===failures,'LOCAL_N23_LOCKOUT_NOT_PROVEN');
    check((await session()).status==='ISSUED','LOCAL_N23_CREDENTIAL_CONSUMED');
-  }else if(scenario==='N21'){
+  }else if(['N21','N22'].includes(scenario)){
    other=await actor('foreign');
    check(other.identity.id!==scope.agent_id&&other.identity.relais_id!==scope.relais_id,'LOCAL_N21_FOREIGN_SCOPE');
    await refusal(other,'foreign-valid-credential',root+'/open',{credential:code},[403,404]);
@@ -183,7 +183,7 @@ async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,pe
   return {attempts,credential_recorded:false};
  }
  async function afterOpen(art){
-  check(scenario==='N21'&&other&&(await session()).status==='OPEN','LOCAL_N21_OPEN_REQUIRED');
+  check(['N21','N22'].includes(scenario)&&other&&(await session()).status==='OPEN','LOCAL_N21_OPEN_REQUIRED');
   const get=async(a,endpoint)=>{const r=await a.page.request.get(BASE+endpoint,{maxRedirects:0,timeout:20000});return {http:r.status(),body:await r.json().catch(()=>({}))};};
   const positive=await get(relay,url);check(positive.http===200&&positive.body.orders?.length===1&&positive.body.orders[0].id===order.id,'LOCAL_N21_POSITIVE_READ_NOT_PROVEN');
   const denied=await get(other,url);check([403,404].includes(denied.http)&&leaks(denied.body,[order.id,order.reference,scope.user_id,art.article_reference,code]).length===0,'LOCAL_N21_SESSION_READ_DISCLOSED');
@@ -201,7 +201,43 @@ async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,pe
   await refusal(other,'foreign-confirm',url+'/confirm',{},[403,404]);
   const mid=await session();check(mid.status==='OPEN'&&mid.selected===0&&mid.opened_by===scope.agent_id,'LOCAL_N21_SESSION_MUTATED');
   const cancelled=await call(relay,'cleanup',url+'/cancel',{});check(cancelled.http===200&&cancelled.body.cancelled===true&&(await session()).status==='CANCELLED','LOCAL_N21_CLEANUP_UNPROVEN');
-  await clean();await other.ctx.close();return {attempts,credential_recorded:false,legitimate_session_read:true};
+  await clean();
+  if(scenario==='N22'){
+   check(secondOrder&&other.identity.relais_id===secondOrder.relais_id&&secondOrder.user_id!==scope.user_id,'LOCAL_N22_SECOND_SCOPE');
+   const b=secondOrder,baseB=await snap(db,b.id),buyerB=await actor('client2');
+   check(buyerB.identity.id===b.user_id&&baseB.status==='available'&&baseB.collected_scans===0,'LOCAL_N22_SECOND_BASELINE');
+   const bClean=async()=>{await clean();check(unchanged(baseB,await snap(db,b.id),{allowAttempts:false}),'LOCAL_N22_SECOND_MUTATED');await oracles.assertNoHubOrTransport(db,b.id,'available');};
+   const p=async(a,label,endpoint,body)=>{
+    check([root+'/credential',root+'/open',...(['scan','confirm','cancel'].map(k=>root+'/'+sessionB+'/'+k))].includes(endpoint)&&!a.ticket&&a.blocked.length===0,'LOCAL_N22_PROBE_SCOPE');
+    await attest();persistIntent('edge-b-'+label,endpoint);const w=report.writes.at(-1);
+    const r=await a.page.request.post(BASE+endpoint,{headers:{origin:BASE,'content-type':'application/json'},data:body,maxRedirects:0,maxRetries:0,timeout:30000}),data=await r.json().catch(()=>({}));
+    w.state='HTTP_ACK';w.http=r.status();save();attempts.push({label:'reverse-'+label,http:r.status(),code:data.code||null,via:'API_PROBE'});return {http:r.status(),body:data};
+   };
+   let sessionB=null;
+   try{
+    check((await q("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('OPEN','ISSUED')",[b.user_id,b.relais_id])).length===0,'LOCAL_N22_SECOND_ACTIVE_SESSION');
+    const issued=await p(buyerB,'credential',root+'/credential',{relais_id:b.relais_id});
+    check(issued.http===201&&/^[A-HJ-NP-Z2-9]{8}$/.test(issued.body.code||''),'LOCAL_N22_SECOND_CREDENTIAL');
+    const codeB=issued.body.code;
+    const matches=await q("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND code_hash=$3 AND status='ISSUED' AND expires_at>now()",[b.user_id,b.relais_id,require('node:crypto').createHash('sha256').update(codeB).digest('hex')]);check(matches.length===1,'LOCAL_N22_SECOND_SESSION');sessionB=matches[0].id;
+    const denied=await p(relay,'foreign-open',root+'/open',{credential:codeB});check([403,404].includes(denied.http)&&!denied.body.orders&&!denied.body.sessionId,'LOCAL_N22_REVERSE_OPEN_NOT_DENIED');await bClean();
+    const opened=await p(other,'owner-open',root+'/open',{credential:codeB});check(opened.http===200&&opened.body.sessionId===sessionB&&opened.body.orders?.length===1&&opened.body.orders[0].id===b.id&&opened.body.orders[0].available===1,'LOCAL_N22_SECOND_POSITIVE_OPEN');
+    const artB=refs.projectUnit(b.reference,Number(b.ordinal));check(opened.body.orders[0].article_references?.length===1&&opened.body.orders[0].article_references[0].article_reference===artB.article_reference,'LOCAL_N22_SECOND_ARTICLE');
+    const privateB=[b.id,b.reference,b.user_id,artB.article_reference,codeB];
+    const positiveB=await get(other,'/api/orders/'+b.id);check(positiveB.http===200&&leaks(positiveB.body,[b.id,b.reference]).length>0,'LOCAL_N22_REVERSE_CONTROL');
+    for(const [label,endpoint] of [...readPlan(b),['session',root+'/'+sessionB]]){
+     const r=await get(relay,endpoint);check([403,404,200].includes(r.http)&&leaks(r.body,privateB).length===0&&(label!=='session'||r.http!==200),'LOCAL_N22_REVERSE_READ_DISCLOSED');attempts.push({label:'reverse-'+label,http:r.http,via:'API_GET'});
+    }
+    for(const [label,body] of [['scan',{code:'ARTICLE:'+artB.article_reference}],['confirm',{}]]){
+     const r=await p(relay,label,root+'/'+sessionB+'/'+label,body);check([403,404].includes(r.http)&&leaks(r.body,privateB).length===0,'LOCAL_N22_REVERSE_WRITE_NOT_DENIED');await bClean();
+    }
+    const mid=await q("SELECT status,opened_by,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id) selected FROM pickup_client_sessions s WHERE id=$1",[sessionB]);
+    check(mid.length===1&&mid[0].status==='OPEN'&&mid[0].opened_by===other.identity.id&&mid[0].selected===0,'LOCAL_N22_SECOND_SESSION_DRIFT');
+    const closed=await p(other,'cleanup',root+'/'+sessionB+'/cancel',{});check(closed.http===200&&closed.body.cancelled===true,'LOCAL_N22_SECOND_CLEANUP');await bClean();
+   }finally{await buyerB.ctx.close();}
+   await other.ctx.close();return {attempts,second_order_id:b.id,second_order_provenance:'EXISTING_MARKED_LOCAL_FIXTURE',bidirectional:true,credential_recorded:false};
+  }
+  await other.ctx.close();return {attempts,credential_recorded:false,legitimate_session_read:true};
  }
  async function concurrentConfirm(art){
   check(scenario==='N24','LOCAL_N24_SCOPE');
@@ -224,6 +260,7 @@ async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,pe
   if(scenario==='N24')return negative.oracleN24(db,{orderId:order.id,assertNoHubOrTransport:oracles.assertNoHubOrTransport});
   await clean();
   if(scenario==='N23')check(failures===WRONG_BEFORE_LOCK&&await failureCount()===failures,'LOCAL_N23_FINAL_COUNTER_DRIFT');
+  if(scenario==='N22'){const b=await snap(db,secondOrder.id);check(b.status==='available'&&b.collected_scans===0&&b.qty_collected===0,'LOCAL_N22_SECOND_ORACLE');await oracles.assertNoHubOrTransport(db,secondOrder.id,'available');}
   return {order_status:'available',collected_scans:0,session_status:(await session()).status,security_failures:failures,attempts:attempts.map(a=>({label:a.label,http:a.http,code:a.code||null}))};
  }
  return {beforeOpen,afterOpen,concurrentConfirm,oracle};
@@ -308,4 +345,42 @@ async function sav({scenario,db,order,scope,relay,actor,market,BASE,stage,pass,p
  pass(oracleId,{oracle,finance});return {request_id:requestId,attempts,decision,oracle};
 }
 
-module.exports={CELLS,SCENARIOS,MARKETS,WRONG_BEFORE_LOCK,BEYOND_LOCK,N23_MAX_WRONG,boundCells,preflight,leaks,readPlan,collectPlan,snap,unchanged,run,v2,sav};
+
+// N32 reuses the established canonical rights-table checks, with a pre-existing
+// marked foreign PO and a real restricted Hub grant rather than SQL provisioning.
+async function crossMarket({db,order,foreign:f,scope,market,BASE,relay,customer,hub,stage,pass,attest,persistIntent,report,save,humanGoto,negative,oracles}){
+ check(BASE==='http://127.0.0.1:3917'&&relay.identity.id===scope.agent_id&&customer.identity.id===scope.user_id&&hub.identity.role==='agent_hub'&&f.market_code!==market&&f.user_id!==scope.user_id,'LOCAL_N32_ACTOR_SCOPE');
+ const q=async(s,p)=>(await db.query(s,p)).rows;
+ const snapshot=async()=>{const [r]=await q("SELECT (SELECT count(*)::int FROM product_sku_physical_codes) codes,(SELECT md5(status::text||payment_status::text||COALESCE(display_total_amount::text,'')) FROM orders WHERE id=$1) own,(SELECT md5(status::text||payment_status::text||COALESCE(display_total_amount::text,'')) FROM orders WHERE id=$2) foreign_order,(SELECT count(*)::int FROM scans WHERE order_id IN ($1,$2)) scans,(SELECT count(*)::int FROM purchase_lines WHERE purchase_order_id=$3 AND cancelled_at IS NULL) po_lines,(SELECT status::text FROM purchase_orders WHERE id=$3) po_status,(SELECT md5(COALESCE(string_agg(concat_ws('|',id::text,trust::text,printed_on_pack::text,confirmed_by::text,confirmed_at::text,confirmation_proof_ref),',' ORDER BY id),'')) FROM product_sku_physical_codes WHERE product_sku_id=$4) foreign_sku_codes_hash",[order.id,f.id,f.po_id,f.sku_id]);check(r?.own&&r.foreign_order&&r.po_status&&r.po_lines>0,'LOCAL_N32_SNAPSHOT_SCOPE');return r;};
+ const before=await snapshot(),attempts=[];
+ const stable=async()=>check(JSON.stringify(await snapshot())===JSON.stringify(before),'LOCAL_N32_MUTATION_DURING_PROBE');
+ const [action,oracleId]=CELLS.N32.stages;stage(action);
+ for(const a of [customer,relay]){
+  const own=await a.page.request.get(BASE+'/api/orders/'+encodeURIComponent(order.reference),{maxRedirects:0,timeout:20000}),ownBody=await own.json().catch(()=>({}));
+  check(own.status()===200&&leaks(ownBody,[order.reference]).length===1,'LOCAL_N32_POSITIVE_CONTROL');
+  for(const [label,endpoint] of [...readPlan(f).filter(([l])=>l!=='relay_list'),['history','/api/orders/'+f.id+'/history'],['order360','/api/admin/entities/orders/'+encodeURIComponent(f.reference)]]){
+   const r=await a.page.request.get(BASE+endpoint,{maxRedirects:0,timeout:20000}),body=await r.json().catch(()=>({}));
+   check([403,404].includes(r.status())&&leaks(body,[f.reference,f.id,f.user_id]).length===0,'LOCAL_N32_FOREIGN_READ_NOT_DENIED');
+   attempts.push({role:a.identity.role,label,http:r.status(),via:'API_GET'});await stable();
+  }
+ }
+ const endpoint='/api/hub/physical-codes/confirm';
+ const body={purchase_order_id:f.po_id,product_sku_id:f.sku_id,code:'N32PROBE',code_type:'EAN_GTIN',proof_ref:'SIM-LOCAL-N32-'+order.reference};
+ const probe=async(a,label,expected)=>{
+  await attest();check(!a.ticket&&a.blocked.length===0,'LOCAL_N32_PROBE_SCOPE');persistIntent(label,endpoint);const w=report.writes.at(-1);
+  const r=await a.page.request.post(BASE+endpoint,{headers:{origin:BASE,'content-type':'application/json'},data:body,maxRedirects:0,maxRetries:0,timeout:30000}),b=await r.json().catch(()=>({}));
+  w.state='HTTP_ACK';w.http=r.status();save();
+  check(r.status()===403&&(expected?b.code===expected:b.your_role===a.identity.role),'LOCAL_N32_WRONG_REFUSAL');
+  check(leaks(b,[f.id,f.reference,f.user_id]).length===0,'LOCAL_N32_FOREIGN_WRITE_DISCLOSED');
+  attempts.push({role:a.identity.role,label,http:r.status(),code:b.code||null,via:'API_PROBE'});await stable();
+ };
+ await probe(customer,'n32-client-role',null);await probe(relay,'n32-relay-role',null);
+ const nav=await humanGoto(hub.page,BASE+'/admin/workspaces/operations?market='+market,{waitUntil:'domcontentloaded'});
+ check(nav?.status()===200,'LOCAL_N32_HUB_CONTROL');await hub.page.locator('[data-workspace-mode="execution"]').waitFor({state:'visible',timeout:25000});
+ await probe(hub,'n32-hub-foreign-po','HUB_PHYSICAL_MARKET_SCOPE_MISMATCH');
+ pass(action,{attempts,foreign_market:f.market_code,foreign_po:f.po_id,marked_fixture:true});
+ stage(oracleId);const after=await snapshot(),facts=await negative.oracleN32(db,{orderId:order.id,snapshot:{before,after,unchanged:JSON.stringify(before)===JSON.stringify(after)},assertNoHubOrTransport:oracles.assertNoHubOrTransport});
+ pass(oracleId,{oracle:facts,before,after});return {attempts,oracle:facts};
+}
+
+module.exports={CELLS,SCENARIOS,MARKETS,WRONG_BEFORE_LOCK,BEYOND_LOCK,N23_MAX_WRONG,boundCells,preflight,leaks,readPlan,collectPlan,snap,unchanged,run,v2,sav,crossMarket};
