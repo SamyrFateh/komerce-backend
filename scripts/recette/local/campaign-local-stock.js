@@ -62,6 +62,10 @@ function projectDashboardTruth(detail,dashboard,scope){
  return {order360:{http:200,status:o.status,payment_status:o.payment.status,total_kmf:o.payment.total_kmf,simulation_scope:scope,items:s.items,quantity:s.quantity,parcels:s.parcels},commerce:{http:200,ca_value:candidates[0].value,from:p.from,to:p.to}};
 }
 async function run(args){
+ if(args.scenario==='N38'){
+  const isolatedN38=await require('./campaign-n38-integration').run({env:args.env,identity:args.identity,getHealth:args.getHealth,market:args.market||'KM'});
+  return runLeg({...args,isolatedN38});
+ }
  if(args.scenario==='N31'){
   // Keep the canonical local-stock available snapshot leg. Reuse F1's independently
   // executed cancellation on the original paid import order, never refund the local
@@ -79,7 +83,7 @@ async function run(args){
  check(imported.verdict==='LOCAL_N33_CHECKOUT_TECHNICAL_ONLY'&&imported.variant_mode==='IMPORT'&&imported.order?.id&&imported.order.id!==local.order.id&&imported.sha===local.sha&&imported.db_fingerprint===local.db_fingerprint,'LOCAL_N33_IMPORT_LEG_INCOMPLETE');
  return {...imported,verdict:'LOCAL_N33_TWO_VARIANT_PATHS_TECHNICAL_ONLY',variant_mode:'BOTH',variant_legs:[local,imported],full_chain_certified:false};
 }
-async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null}){
+async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null}){
  const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N36','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
  const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N06','N28','N30','N31','N09','N07','N08','N33','N10'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
@@ -814,13 +818,14 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     check(snapshot.floor_total_equals_detail===true&&snapshot.n3_in_order===false,'LOCAL_N35_INCOMPLETE_ECO_ORACLE');
     pass('N35_ECO_ORACLE',{canonical_allocation_oracle:eco,persisted_floor_oracle:snapshot,canonical_legacy_limits_superseded:['floor_total_equals_detail','n3_separated'],full_economic_certification:false});
    }else if(scenario==='N38'){
+    check(isolatedN38?.scope==='DEDICATED_LOCAL_POSTGRES_INTEGRATION_FIXTURE'&&isolatedN38.sha===identity.sha&&isolatedN38.market===MARKET&&isolatedN38.passed_tests===1&&isolatedN38.external_effects===false,'LOCAL_N38_ISOLATED_PROOF_REQUIRED');
     stage('N38_RESUME_DRY_RUN');const admin=await actor('admin');let dryRun;
     try{dryRun=await suffix.dryRun({admin,order,attest,persistIntent,report,save,db,negative:canonicalNegative});}finally{await admin.ctx.close();}
     pass('N38_RESUME_DRY_RUN',dryRun);stage('N38_POSTCOMMIT_ORACLE');
     const oracle=await canonicalNegative.oracleN38(db,{orderId:order.id,reference:order.reference,dryRun});
     const finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
-    pass('N38_POSTCOMMIT_ORACLE',{oracle,finance,full_postcommit_failure_certification:false});
-    report.unproven=['controlled_postcommit_failure_and_real_recovery'];
+    pass('N38_POSTCOMMIT_ORACLE',{oracle,finance,isolated_failure_and_recovery:isolatedN38,same_campaign_order:false,full_postcommit_failure_certification:false});
+    report.n38={isolated_failure_and_recovery:isolatedN38,campaign_dry_run:dryRun,proof_scope:'TWO_COMPLEMENTARY_LOCAL_LEGS_NOT_STAGING_CERTIFICATION'};
    }else{
     if(mixed){
      stage('M03_COLLECTED_FINAL');

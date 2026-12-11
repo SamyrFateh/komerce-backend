@@ -36,7 +36,7 @@ try{
   Require ($Scenario -cmatch '^(M0[1-6]|N(0[1-9]|[1-3][0-9]|40)|all)$') 'LOCAL_SCENARIO_UNKNOWN'
   $psi.Arguments+=' '+$Scenario
  }else{
-  if($Command -eq 'preflight'){Require ($Scenario -ceq 'all') 'LOCAL_PREFLIGHT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'batch'){Require ($Scenario -cmatch '^(all|(storefront|local-stock|M02|N31|N09|N01|N02|N05)(-(KM|CM|CG))?)$') 'LOCAL_BATCH_UNKNOWN';$psi.Arguments+=' '+$Scenario}elseif($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
+  if($Command -eq 'preflight'){Require ($Scenario -ceq 'all') 'LOCAL_PREFLIGHT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'batch'){Require ($Scenario -cmatch '^(all|N38-(KM|CM|CG)|(storefront|local-stock|M02|N31|N09|N01|N02|N05)(-(KM|CM|CG))?)$') 'LOCAL_BATCH_UNKNOWN';$psi.Arguments+=' '+$Scenario}elseif($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
   Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$' -and $ExpectedFingerprint -cmatch '^[a-f0-9]{24}$') 'LOCAL_EXPLICIT_TARGET_PIN_REQUIRED'
   $runtime=Join-Path $root ('komerce-runtime-main-'+$ExpectedSha.Substring(0,9))
   foreach($p in @($chrome,$serverGuard,$vault,(Join-Path $runtime 'node_modules\pg\package.json'))){
@@ -77,7 +77,7 @@ try{
    $psi.EnvironmentVariables['KOMERCE_RECIPE_ACCOUNTS']=ConvertTo-Json -Compress -Depth 4 -InputObject $accounts
    $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache
    $psi.EnvironmentVariables['KOMERCE_RECIPE_CHROME']=$chrome
-   if($Command -ceq 'batch' -and $Scenario -cmatch '^(all|(local-stock|M02|N31|N09)(-(KM|CM|CG))?)$'){
+   if($Command -ceq 'batch' -and $Scenario -cmatch '^(all|N38-(KM|CM|CG)|(local-stock|M02|N31|N09)(-(KM|CM|CG))?)$'){
     $marketVault=@{}
     foreach($entry in $entries){if($entry.UserName -match '@(komerce[.]test|recette[.]komerce[.]invalid)$'){Require (!$marketVault.ContainsKey($entry.UserName)) 'LOCAL_VAULT_DUPLICATE_EMAIL';$marketVault[$entry.UserName]=@{email=$entry.UserName;password=$entry.GetNetworkCredential().Password}}}
     $psi.EnvironmentVariables['KOMERCE_RECIPE_MARKET_VAULT']=ConvertTo-Json -Compress -Depth 4 -InputObject $marketVault

@@ -26,7 +26,14 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
 
   const id = () => crypto.randomUUID();
   const q = (sql, params) => db.query(sql, params);
-  const tag = `V35-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+  const isolatedN38 = process.env.KOMERCE_N38_ISOLATED_TEST === '1';
+  const marketCode = isolatedN38 ? process.env.KOMERCE_N38_TEST_MARKET : 'KM';
+  if(isolatedN38){
+    const target=new URL(process.env.DATABASE_URL);
+    if(process.env.NODE_ENV!=='test'||process.env.KOMERCE_ENV!=='test'||target.hostname!=='127.0.0.1'||target.port!=='5433'||target.pathname!=='/komerce_n38_test'||target.search||target.hash||!['KM','CM','CG'].includes(marketCode))throw Error('N38_ISOLATED_TEST_TARGET_REQUIRED');
+    require('../helpers/e2eDbKit').assertTestDatabase(process.env.DATABASE_URL);
+  }
+  const tag = `${isolatedN38?'N38':'V35'}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
   let km; let relay; let agentUser; let client; let agent;
   const fx = {};
 
@@ -65,7 +72,7 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
       await c.query(`INSERT INTO purchase_orders(id,order_id,supplier_id,status,trigger_mode,procurement_hub_ref,market_id,qty,supplier_sku)
                      VALUES($1,NULL,$2,'hub_received','manual','DXB',$3,NULL,NULL)`, [poId, supplier, km]);
       await c.query(`INSERT INTO hub_purchase_allocations(id,purchase_order_id,order_id,order_item_id,product_sku_id,supplier_id,supplier_unit_ref,supplier_order_identity,quantity,market_id,destination_ref)
-                     VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,'KM')`, [allocId, poId, orderId, itemId, skuId, supplier, `${tag}-${label}-U`, JSON.stringify(identity), quantity, km]);
+                     VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11)`, [allocId, poId, orderId, itemId, skuId, supplier, `${tag}-${label}-U`, JSON.stringify(identity), quantity, km,marketCode]);
       // Trigger 363 : la réception fournisseur (RECEIVE) distincte du REPACK doit exister.
       const inbound = id();
       await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'SUPPLIER_PACKAGE','RECEIVED',$3)", [inbound, `${tag}-IN-${label}`, km]);
@@ -92,7 +99,7 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
     await q('INSERT INTO parcel_items(id,parcel_id,order_item_id,product_id,quantity) VALUES($1,$2,$3,$4,$5)', [id(), parcelId, itemId, productId, quantity]);
     const order = { orderId, itemId, parcelId, aliases, reference, boxLabels };
     // Réception canonique : le relais scanne les articles de la KOMBOX (preuve de bord), une KOMBOX à la fois.
-    order.receiveBox = (index) => relay_.receiveShipment({ market: { id: km, code: 'KM' }, actor: agent, reference, body: { proof_ref: `BORD-${label}-${index + 1}`, scanned_labels: boxLabels[index] } });
+    order.receiveBox = (index) => relay_.receiveShipment({ market: { id: km, code: marketCode }, actor: agent, reference, body: { proof_ref: `BORD-${label}-${index + 1}`, scanned_labels: boxLabels[index] } });
     return order;
   }
   const collected = async (itemId) => Number((await q('SELECT COALESCE(SUM(qty_collected),0)::int AS n FROM parcel_items WHERE order_item_id=$1', [itemId])).rows[0].n);
@@ -100,13 +107,18 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
   const scan = (sessionId, code) => tx(c => core.recordClientSessionScan({ client: c, sessionId, agent, code }));
 
   beforeAll(async () => {
-    km = (await q("SELECT id FROM markets WHERE code='KM'")).rows[0].id;
+    if(isolatedN38){
+      const target=(await q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,EXISTS(SELECT 1 FROM orders WHERE reference NOT LIKE 'N38-%' OR reference IS NULL) foreign_orders")).rows[0];
+      expect(target).toMatchObject({name:'komerce_n38_test',host:'127.0.0.1',port:5433,foreign_orders:false});
+    }
+    km = (await q("SELECT id FROM markets WHERE code=$1",[marketCode])).rows[0].id;
     client = id(); agentUser = id();
     await q("INSERT INTO users(id,full_name,email,phone,role) VALUES($1,'V35 Client',$2,$3,'client')", [client, `c-${tag.toLowerCase()}@komerce.test`, `+2693${String(Date.now()).slice(-7)}`]);
     await q("INSERT INTO users(id,full_name,email,phone,role) VALUES($1,'V35 Agent',$2,$3,'agent_relais')", [agentUser, `a-${tag.toLowerCase()}@komerce.test`, `+2694${String(Date.now()).slice(-7)}`]);
     relay = id();
     await q("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'A','+2693000021','R',$3)", [relay, `R-${tag}`, km]);
     agent = { id: agentUser, role: 'agent_relais', relais_id: relay };
+    if(isolatedN38)return;
     // K7C2D91 : 2 commandées, 1 arrivée. K5A8D24 : 5 commandées, 2 arrivées (box 1) puis 3 (box 2).
     fx.k7 = await makeOrder('K7', 2, [1, 1]); // KOMBOX 1 arrivée, KOMBOX 2 pas encore
     await fx.k7.receiveBox(0);
@@ -170,7 +182,6 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
     expect(opened.orders[0].id).toBe(o.orderId);
     expect((await scan(opened.sessionId,o.aliases[0])).refused).toBe(false);
     const docs = require('../../services/documents/document-service');
-    const pickup = require('../../services/documents/pickup-proof');
     const {confirmClientSession} = require('../../services/verify-qr-collection');
     const {DETECTORS} = require('../../services/documents/document-reconciliation');
     const persist = docs.persistDocument;
@@ -214,8 +225,8 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
     // global reconciliation or emission for other database records.
     const detect=async()=> (await q("SELECT * FROM ("+DETECTORS.pickup_proof.sql.replace('ORDER BY s.created_at, s.id','AND s.order_id=$2 AND s.id=$3 ORDER BY s.created_at, s.id')+") missing",[1,o.orderId,scanId])).rows;
     expect(await detect()).toEqual([{subject_id:scanId,order_id:o.orderId}]);
-    const recovered=await pickup.issueForHandoff(scanId,{issuedBy:agentUser});
-    const replay=await pickup.issueForHandoff(scanId,{issuedBy:agentUser});
+    const recovered=await DETECTORS.pickup_proof.issue({subject_id:scanId,order_id:o.orderId},{issuedBy:agentUser});
+    const replay=await DETECTORS.pickup_proof.issue({subject_id:scanId,order_id:o.orderId},{issuedBy:agentUser});
     const after=await read();expect(after).toHaveLength(1);
     expect(after[0]).toMatchObject({id:before[0].id,reference:before[0].reference,status:'available',subject_id:scanId,owner_user_id:client,metadata:before[0].metadata});
     expect(after[0].pdf_content.subarray(0,4).toString()).toBe('%PDF');

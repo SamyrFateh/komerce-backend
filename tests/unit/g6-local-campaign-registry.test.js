@@ -38,7 +38,7 @@ describe('local campaign scope',()=>{
   expect(c.byScenario.find(x=>x.id==='N33')).toMatchObject({required:3,bound:3});
   for(const id of ['M01','M04','M05','N37'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:3});
   expect(c.byScenario.find(x=>x.id==='N35')).toMatchObject({required:3,bound:3,partial:0});
-  expect(c.byScenario.find(x=>x.id==='N38')).toMatchObject({required:3,bound:0,partial:3});
+  expect(c.byScenario.find(x=>x.id==='N38')).toMatchObject({required:3,bound:3,partial:0});
   expect(c.byScenario.find(x=>x.id==='N39')).toMatchObject({required:9,bound:9});
   expect(c.byScenario.find(x=>x.id==='M03')).toMatchObject({required:1,bound:1});
   expect(c.byScenario.find(x=>x.id==='N10')).toMatchObject({required:3,bound:3});
@@ -149,8 +149,8 @@ test('M03 import ordinal subset must exclude exactly the previously collected lo
 
 test('remaining cells have exact actionable blockers without changing readiness',()=>{
  const {closureReport,expand}=require('../../scripts/recette/local/campaign-registry');const r=closureReport();
- expect(r.fully_bound_scenarios).toBe(41);expect(r.bound_cells).toBe(136);expect(r.unclassified).toEqual([]);
- expect(r.blockers.map(x=>x.profile)).toEqual(['M06','N26a','N27','N34','N38']);
+ expect(r.fully_bound_scenarios).toBe(42);expect(r.bound_cells).toBe(139);expect(r.unclassified).toEqual([]);
+ expect(r.blockers.map(x=>x.profile)).toEqual(['M06','N26a','N27','N34']);
  expect(r.blockers.flatMap(x=>x.cells).sort()).toEqual(expand().filter(x=>!x.ready).map(x=>x.key).sort());
  expect(r.execution_authorized).toBe(false);
 });
@@ -177,4 +177,15 @@ test('C04 selects three distinct qualified manual suppliers and refuses syntheti
  expect(groupPurchaseLines(lines,basket,'order','KM')).toHaveLength(3);
  expect(()=>selectQualifiedC04([row(1),row(2,{supplier_id:'s1'}),row(3)])).toThrow('LOCAL_C04_THREE_QUALIFIED_SELLERS_REQUIRED');
  expect(()=>selectQualifiedC04([row(1),row(2),row(3,{qualified:false})])).toThrow('LOCAL_C04_THREE_QUALIFIED_SELLERS_REQUIRED');
+});
+
+
+test('N38 requires the actual targeted test to pass, not a skipped or unrelated suite',()=>{
+ const {assertJestProof}=require('../../scripts/recette/local/campaign-n38-integration');
+ const title='N38 : panne PDF post-commit, preuve en erreur détectée puis reprise sur le même scan';
+ const proof={success:true,numPassedTests:1,numFailedTests:0,numFailedTestSuites:0,testResults:[{assertionResults:[{title,status:'passed'}]}]};
+ expect(assertJestProof(proof)).toBe(true);
+ expect(()=>assertJestProof({...proof,numPassedTests:0})).toThrow('LOCAL_N38_INTEGRATION_NOT_PROVEN');
+ expect(()=>assertJestProof({...proof,testResults:[{assertionResults:[{title,status:'pending'}]}]})).toThrow('LOCAL_N38_INTEGRATION_NOT_PROVEN');
+ expect(()=>assertJestProof({...proof,testResults:[{assertionResults:[{title:'other',status:'passed'}]}]})).toThrow('LOCAL_N38_INTEGRATION_NOT_PROVEN');
 });
