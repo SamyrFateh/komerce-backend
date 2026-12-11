@@ -62,6 +62,10 @@ function projectDashboardTruth(detail,dashboard,scope){
  return {order360:{http:200,status:o.status,payment_status:o.payment.status,total_kmf:o.payment.total_kmf,simulation_scope:scope,items:s.items,quantity:s.quantity,parcels:s.parcels},commerce:{http:200,ca_value:candidates[0].value,from:p.from,to:p.to}};
 }
 async function run(args){
+ if(args.scenario==='N26a'){
+  const isolatedN26a=await require('./campaign-n38-integration').run({env:args.env,identity:args.identity,getHealth:args.getHealth,market:args.market||'KM',profile:'N26a'});
+  return runLeg({...args,isolatedN26a});
+ }
  if(args.scenario==='N27'){
   const isolatedN27=await require('./campaign-n38-integration').run({env:args.env,identity:args.identity,getHealth:args.getHealth,market:args.market||'KM',profile:'N27'});
   return runLeg({...args,isolatedN27});
@@ -87,10 +91,10 @@ async function run(args){
  check(imported.verdict==='LOCAL_N33_CHECKOUT_TECHNICAL_ONLY'&&imported.variant_mode==='IMPORT'&&imported.order?.id&&imported.order.id!==local.order.id&&imported.sha===local.sha&&imported.db_fingerprint===local.db_fingerprint,'LOCAL_N33_IMPORT_LEG_INCOMPLETE');
  return {...imported,verdict:'LOCAL_N33_TWO_VARIANT_PATHS_TECHNICAL_ONLY',variant_mode:'BOTH',variant_legs:[local,imported],full_chain_certified:false};
 }
-async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null}){
+async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null,isolatedN26a=null}){
  const vendorEdge=['N11','N12','N13','N14','N27','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N36','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
- const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N06','N28','N30','N31','N09','N07','N08','N33','N10'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
+ const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N06','N28','N30','N31','N09','N07','N08','N33','N10','N26a'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
  const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33',stockEdge=scenario==='N04',priceEdge=scenario==='N06',importVariant=multi&&variantMode==='IMPORT';
  check(!variantMode||multi&&['LOCAL_STOCK','IMPORT'].includes(variantMode),'LOCAL_N33_VARIANT_MODE_INVALID');
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
@@ -114,7 +118,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  fs.mkdirSync(out);const report={schema:'G6_LOCAL_STOCK_V1',scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_effects:false,steps:[],writes:[],verdict:'NOT_PROVEN',...(multi?{variant_mode:variantMode}:{})};
  const save=()=>fs.writeFileSync(path.join(out,'journey.json'),JSON.stringify(report,null,2));
  const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
- const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:scenario==='N26b'?'N26-N26b-'+MARKET:cancelEdge?'N39-'+scenario+'-'+MARKET:importEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
+ const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:['N26a','N26b'].includes(scenario)?'N26-'+scenario+'-'+MARKET:cancelEdge?'N39-'+scenario+'-'+MARKET:importEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
  const journalDir=path.join(out,'journal'),evidenceDir=path.join(out,'evidence');
  if(!stockEdge&&!priceEdge)journal.create(journalDir,context);fs.mkdirSync(evidenceDir);
  let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false,intent=null,basket=null,secondOrder=null,foreignOrder=null,foreignArticle=null,heldCustoms=null,zeroStock=null,n04Baseline=null;
@@ -283,10 +287,10 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     check(admin,'LOCAL_N26B_PREREQ_MARKED_ADMIN');accounts.admin={...vault[admin.email],id:admin.id};
    }
   }
-  if(scenario==='N30'){
+  if(scenario==='N30'||scenario==='N26a'){
    const admins=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='admin' AND u.email=ANY($1::text[]) ORDER BY u.email",[Object.keys(vault)]);
    const admin=admins.find(x=>vault[x.email]?.password&&x.id!==scope.user_id&&x.id!==scope.agent_id);
-   check(admin,'LOCAL_N30_PREREQ_MARKED_ADMIN');accounts.admin={...vault[admin.email],id:admin.id};
+   check(admin,'LOCAL_'+scenario.toUpperCase()+'_PREREQ_MARKED_ADMIN');accounts.admin={...vault[admin.email],id:admin.id};
   }
   if(scenario==='N37'){
    const foreign=await q("SELECT u.id,u.email,u.relais_id FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id JOIN relais r ON r.id=u.relais_id AND r.is_active JOIN markets m ON m.id=r.market_id WHERE u.role='agent_relais' AND m.code<>$1 AND u.email=ANY($2::text[]) ORDER BY u.email",[MARKET,Object.keys(vault)]);
@@ -626,6 +630,25 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   let o=await orderRead();check(added.length===1&&added[0].id===order.id&&o.status==='pending'&&o.payment_status==='pending'&&Number(o.total_kmf)===quote,'LOCAL_STOCK_CHECKOUT_PG_DRIFT');
   const units=await q('SELECT ordinal,item_ordinal FROM order_reference_units WHERE order_id=$1 ORDER BY ordinal',[order.id]);check(units.length===basket.reduce((n,b)=>n+b.quantity,0)&&units.every((u,i)=>Number(u.ordinal)===i+1&&(['N15','N20'].includes(scenario)?Number(u.item_ordinal)===i+1:Number(u.item_ordinal)===1)),'LOCAL_STOCK_V2_LINEAGE_DRIFT');
   pass('BUYER',{order,oracle:mixed?await mixedOracle.assertMixedPhase(db,order.id,'basket'):(importing||importVariant)?{basket_exact:true,v2_ordinals:units.map(u=>u.ordinal)}:await oracles.assertNoHubOrTransport(db,order.id,'any'),screenshot:await shot(buyer,'01-buyer')});
+  if(scenario==='N26a'){
+   check(isolatedN26a?.profile==='N26a'&&isolatedN26a.market===MARKET&&isolatedN26a.sha===identity.sha&&isolatedN26a.passed_tests===1&&isolatedN26a.executor_contract?.passed_tests===1&&isolatedN26a.external_effects===false,'LOCAL_N26A_ISOLATED_PROOF_REQUIRED');
+   await buyer.ctx.close();stage('N26A_LINE_REFUND_PSP_DECISION');const admin=await actor('admin');
+   try{
+    await attest();const before=await orderRead();
+    check(before.payment_mode==='cash_relais'&&before.payment_status==='pending'&&before.cash_count===0&&before.control_count===0,'LOCAL_N26A_BROWSER_ORDER_NOT_PENDING');
+    const facts=()=>q("SELECT (SELECT count(*)::int FROM refunds WHERE order_id=$1) refunds,(SELECT count(*)::int FROM refund_execution_intents WHERE order_id=$1) intents,(SELECT count(*)::int FROM order_item_refund_reservations WHERE order_id=$1) reservations,(SELECT coalesce(sum(qty_collected),0)::int FROM order_items WHERE order_id=$1) collected,(SELECT coalesce(sum(qty_refunded),0)::int FROM order_items WHERE order_id=$1) refunded",[order.id]);
+    const initial=await facts();check(initial.length===1&&Object.values(initial[0]).every(x=>x===0),'LOCAL_N26A_BROWSER_EFFECTS_ALREADY_EXIST');
+    const ready=await admin.page.request.get(BASE+'/api/admin/orders/item-refund-readiness',{maxRedirects:0,maxRetries:0});check(ready.ok()&&(await ready.json()).enabled===false,'LOCAL_N26A_ROUTE_GATE_DRIFT');
+    const context=await admin.page.request.get(BASE+'/api/admin/orders/'+encodeURIComponent(order.reference)+'/item-refund-context',{maxRedirects:0,maxRetries:0});
+    check(context.status()===409&&(await context.json()).code==='E7_SANDBOX_PSP_DISABLED','LOCAL_N26A_ROUTE_NOT_CLOSED');
+    const url='/admin/orders/'+encodeURIComponent(order.reference);
+    await humanGoto(admin.page,BASE+url,{waitUntil:'domcontentloaded'});
+    check(new URL(admin.page.url()).origin===BASE&&new URL(admin.page.url()).pathname===url&&admin.blocked.length===0,'LOCAL_N26A_ADMIN_SCREEN_SCOPE');
+    check(JSON.stringify(await orderRead())===JSON.stringify(before)&&JSON.stringify(await facts())===JSON.stringify(initial),'LOCAL_N26A_BROWSER_MUTATION');
+    const proof={browser_order:order,browser_payment_mode:'cash_relais',browser_psp_checkout_proven:false,staging_gate_refused:true,isolated_psp_contract:isolatedN26a,same_campaign_order:false,screenshot:await shot(admin,'N26a-order-360')};
+    pass('N26A_LINE_REFUND_PSP_DECISION',proof);assertFinished();report.n26a=proof;report.verdict='LOCAL_N26A_COMPLEMENTARY_TECHNICAL_LEGS_ONLY';report.next_stage=null;report.full_chain_certified=false;report.limits=['Pending local cash checkout and read-only admin gate proof on campaign order; separate synthetic PSP capture in isolated PG test and existing mocked executor unit contract. No PSP checkout, provider network, actual refund or native refund click on campaign order'];save();fs.unlinkSync(lock);lockHeld=false;return report;
+   }finally{await admin.ctx.close();}
+  }
   if(scenario==='N10'){
    await buyer.ctx.close();
    const proof=await require('./campaign-import-final').webhookRefusals({db,order,scope,market:MARKET,stage,pass,attest,persistIntent,report,save,negative:req('./scripts/recette/canonical/negative-scenarios'),oracles});

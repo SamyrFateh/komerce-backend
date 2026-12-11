@@ -59,7 +59,21 @@ async function run({env,identity,getHealth,market,profile='N38'}){
  delete safeEnv.DATABASE_URL;
  check(child.status===0&&!child.error&&fs.existsSync(resultPath),'LOCAL_N38_INTEGRATION_FAILED');
  const bytes=fs.readFileSync(resultPath);assertJestProof(JSON.parse(bytes.toString('utf8')),title);
+ let executorContract=null;
+ if(n26a){
+  const unitTitle='attestation réservée et claim avant PSP, puis journal financier confirmé';
+  const unitSuite=path.join(root,'tests/unit/item-refund-psp-orchestrator.test.js');
+  const unitBytes=fs.readFileSync(unitSuite);check(unitBytes.toString().includes(unitTitle),'LOCAL_N26A_EXECUTOR_TEST_SOURCE_REQUIRED');
+  const unitResult=path.join(out,'executor-jest.json');
+  // Existing unit suite uses explicit mock DB and mock PSP dependencies.
+  // Never supply PSP credentials or staging settings to the child process.
+  const unit=spawnSync(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),req.resolve('jest/bin/jest'),'--config',path.join(root,'jest.config.js'),'--runTestsByPath',unitSuite,'--runInBand','--forceExit','--ci','--testNamePattern',unitTitle,'--json','--outputFile',unitResult],{cwd:root,env:safeEnv,stdio:'ignore',timeout:60000,windowsHide:true});
+  check(unit.status===0&&!unit.error&&fs.existsSync(unitResult),'LOCAL_N26A_EXECUTOR_UNIT_FAILED');
+  const result=fs.readFileSync(unitResult);assertJestProof(JSON.parse(result.toString('utf8')),unitTitle);
+  check(hash(fs.readFileSync(unitSuite))===hash(unitBytes),'LOCAL_N26A_EXECUTOR_SOURCE_DRIFT');
+  executorContract={scope:'EXISTING_JEST_MOCK_DB_AND_PSP',passed_tests:1,source_sha256:hash(unitBytes),report_sha256:hash(result),external_effects:false};
+ }
  const after=await getHealth('/health/version');check(after.commit===identity.sha&&hash(fs.readFileSync(suite))===hash(source),'LOCAL_N38_RUNTIME_SHA_DRIFT');
- return {scope:'DEDICATED_LOCAL_POSTGRES_INTEGRATION_FIXTURE',profile,market,sha:identity.sha,database:DATABASE,passed_tests:1,source_sha256:hash(source),report_sha256:hash(bytes),failure_leg:m06?'ISOLATED_C04_THREE_PO_SIX_AUTHORIZATIONS_CONTRACT':n26a?'ISOLATED_PSP_READ_EVIDENCE_AND_PARTIAL_RECEIPT_CONTRACT':n27?'PARTIAL_HANDOFF_F1_F2_F3_RESERVATION_NO_PAYOUT':'PDF_WRITE_FAILURE_AFTER_COMMIT_RECOVERED_IDEMPOTENTLY',same_campaign_order:false,external_effects:false};
+ return {scope:'DEDICATED_LOCAL_POSTGRES_INTEGRATION_FIXTURE',profile,market,sha:identity.sha,database:DATABASE,passed_tests:1,source_sha256:hash(source),report_sha256:hash(bytes),failure_leg:m06?'ISOLATED_C04_THREE_PO_SIX_AUTHORIZATIONS_CONTRACT':n26a?'ISOLATED_PSP_READ_EVIDENCE_AND_PARTIAL_RECEIPT_CONTRACT':n27?'PARTIAL_HANDOFF_F1_F2_F3_RESERVATION_NO_PAYOUT':'PDF_WRITE_FAILURE_AFTER_COMMIT_RECOVERED_IDEMPOTENTLY',same_campaign_order:false,external_effects:false,...(n26a?{executor_contract:executorContract}:{})};
 }
 module.exports={inspect,run,assertJestProof};
