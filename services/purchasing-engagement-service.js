@@ -36,6 +36,7 @@
  */
 
 const db = require('../db');
+const localRecipe=require('./g6-local-recipe-scope-guard');
 const { notifyText } = require('./notification-service');
 const { buildSupplierTagRequest } = require('./hub-reference');
 const providerAuthority = require('./suppliers/provider-authority');
@@ -365,6 +366,8 @@ async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {}
       throw fail(409, 'PURCHASE_ORDER_SIMULATION_SCOPE_MIXED', 'PO mixte simulation et activité réelle interdite');
     }
     const ordinaryScope = [...scopes][0];
+    // A local scoped PO may never enter the provider execution path, even if the local runtime flag has since been disabled.
+    if(ordinaryScope===localRecipe.SCOPE)await localRecipe.assertPo(client,po,{actor});
     const fixtureRun = dashboardFixtureRun(lineRows);
     if (fixtureRun && (body.simulated !== true || po.trigger_mode !== 'manual')) {
       throw fail(409, 'DASHBOARD_STAGING_MANUAL_SIMULATION_REQUIRED', 'PO de recette dashboard : soumission manuelle simulée obligatoire');
@@ -665,7 +668,7 @@ async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, cont
       if (!asOrdered.length) throw fail(409, 'PURCHASE_ORDER_HAS_NO_LINES', 'PO sans ligne active : rien à confirmer');
       confirmations = asOrdered.map((l) => ({ id: l.id, confirmedQuantity: Number(l.quantity), price: null, currency: null }));
     }
-    const simulation = await g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller: true });
+    const simulation = await g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller: true, actor });
     if (simulation) {
       const { rows: [sent] } = await client.query(
         'SELECT sent_at, sent_channel, sent_note, sent_by, supplier_order_id FROM purchase_orders WHERE id=$1', [po.id]);
@@ -680,7 +683,7 @@ async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, cont
           throw fail(409, 'G6_CENTRAL_HUB_MANUAL_PURCHASE_PROOF_INVALID',
             'Achat Hub central : plusieurs vendeurs structurés, sans envoi fournisseur fictif ou suivi externe');
         }
-      } else if (!sent?.sent_at || sent.sent_channel !== 'other' || !sent.sent_note?.startsWith(G6_SUPPLIER_SIM_TAG) ||
+      } else if (!sent?.sent_at || sent.sent_channel !== 'other' || !sent.sent_note?.startsWith(simulation.tag||G6_SUPPLIER_SIM_TAG) ||
           supplierOrderId !== simulation.supplierOrderRef || manualProof !== simulation.purchaseProof ||
           optionalText(body.seller_label) !== simulation.sellerLabel ||
           body.tracking_url || body.tracking_number) {
@@ -1106,7 +1109,7 @@ async function changeLineSupplier(lineId, body = {}, { actor = null, context = {
 // G6 M01: an internal, explicitly labelled rehearsal is never an actual supplier transmission.
 // Read source orders under the PO lock; no fixture API/SQL path is offered to the operator.
 const G6_SUPPLIER_SIM_TAG = '[SIMULATED / STAGING ONLY]';
-async function g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller = false } = {}) {
+async function g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller = false, actor = null } = {}) {
   // Toute ligne active participe au contrôle de portée.
   const { rows } = await client.query(`
     SELECT NULLIF(to_jsonb(o)->>'simulation_scope','') AS simulation_scope, o.reference,
@@ -1120,6 +1123,10 @@ async function g6SupplierSimulation(client, po, body, { allowCentralHubMultiSell
      ORDER BY o.created_at, pl.id
   `, [po.id]);
   if (!rows.length) throw fail(409, 'SIMULATED_PO_WITHOUT_ORDER', 'PO sans commande liée');
+  if(rows.some(r=>r.simulation_scope===localRecipe.SCOPE)){
+    if(!rows.every(r=>r.simulation_scope===localRecipe.SCOPE)||body.simulated!==true)throw fail(403,'LOCAL_RECIPE_SIMULATION_SCOPE_MISMATCH','Preuve locale explicite et PO exclusivement locale requises');
+    return localRecipe.assertPo(client,po,{actor});
+  }
   // G6 si toutes les commandes sont de recette G6-BUYER, quel que soit leur nombre.
   const isG6 = rows.every((r) => r.simulation_scope === 'G6-BUYER');
   const fixtureRun = dashboardFixtureRun(rows);
@@ -1160,7 +1167,7 @@ async function recordPurchaseOrderSent(poId, body = {}, { actor = null } = {}) {
 
   return withTransaction(async (client) => {
     const po = await lockGroupedPo(client, poId, { requireDraft: false });
-    const simulation = await g6SupplierSimulation(client, po, body);
+    const simulation = await g6SupplierSimulation(client, po, body,{actor});
     if (simulation && (channel !== 'other' || supplierOrderId !== simulation.supplierOrderRef)) {
       throw fail(400, 'G6_SUPPLIER_SIMULATED_SEND_PROOF_INVALID', 'Canal interne other et référence SIM-STAGING-<id PO> obligatoires');
     }
@@ -1183,7 +1190,7 @@ async function recordPurchaseOrderSent(poId, body = {}, { actor = null } = {}) {
         WHERE id = $1
         RETURNING id, status, sent_at, sent_channel, sent_by, sent_note, supplier_order_id`,
       [po.id, channel, actor && actor.id ? actor.id : null,
-        simulation ? `${G6_SUPPLIER_SIM_TAG} Aucun contact fournisseur; canal interne de recette; ${simulation.supplierOrderRef}` : note,
+        simulation ? `${simulation.tag||G6_SUPPLIER_SIM_TAG} Aucun contact fournisseur; canal interne de recette; ${simulation.supplierOrderRef}` : note,
         supplierOrderId]
     );
     return { simulated: Boolean(simulation), purchase_order_id: updated.id, already_sent: false, status: updated.status, sent_at: updated.sent_at,
