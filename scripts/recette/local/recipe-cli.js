@@ -111,6 +111,7 @@ async function inspectPickup(env=process.env){
 async function main(args){
  if(args[0]==='plan'&&args.length===2)return plan(args[1]);
  if(args[0]==='status'&&args.length===1)return status();
+ if(args[0]==='preflight'&&args[1]==='all'&&args.length===2){const identity=await status();return require('./campaign-preflight').run({env:process.env,identity,getHealth,plan:plan('all')});}
  if(args[0]==='batch'&&args[1]==='storefront'&&args.length===2){const identity=await status();return require('./campaign-storefront').run({env:process.env,identity,getHealth});}
  if(args[0]==='inspect-pickup'&&args.length===2&&args[1]==='M06')return inspectPickup();
  if(args[0]==='diagnose'&&args.length===2&&args[1]==='M06')return status(process.env,{diagnostic:true});
