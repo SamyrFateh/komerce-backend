@@ -72,7 +72,7 @@ function controls(root,req,market,gestures){
  const native=new Function(...Object.keys(bindings),block+'\nreturn {nativeHub,dossier,manualScan,nativeDossier,nativePack,articleScanPlan};')(...Object.values(bindings));
  return {...native,printSource:section(src,'async function printLabels(','// Real native V44 controls only')};
 }
-async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null}){
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,foreignArticle=null}){
  const page=director.page,BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market;
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const gestures={humanGoto,humanClick,humanFill,humanSelect,humanCheck},ui=controls(root,req,market,gestures);
@@ -184,7 +184,9 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  check(actual.length===all.length&&actual.reduce((n,r)=>n+r.quantity,0)===expectedUnits&&equal(sorted(actual.map(x=>x.allocation_id)),sorted(all.map(x=>x.allocation_id))),'LOCAL_IMPORT_RECEIPT_TOTAL_DRIFT');
  const workshops=workshopPlan(all,d.fillable,market,effectiveRail);
  pass('HUB_RECEIVING_READBACK',{units:expectedUnits,allocation_ids:all.map(a=>a.allocation_id),workshops:workshops.map(w=>({key:w.key,allocation_ids:w.allocations.map(a=>a.allocation_id)}))});
- stage('HUB_KOMBOX_DIRECT');
+ const incomplete=scenario==='N15',packStage=incomplete?'N15_KOMBOX_INCOMPLETE':'HUB_KOMBOX_DIRECT';
+ if(incomplete)check(workshops.length===1&&all.length===1&&expectedUnits===2&&foreignArticle&&typeof probe==='function','LOCAL_N15_SCOPE');
+ stage(packStage);
  const boxes=[],globalOrdinals=[];
  for(const w of workshops){
   await attest();const frame=await ui.nativeHub(page);
@@ -211,13 +213,31 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   await ui.nativePack(frame,page,w.key);
   const scanned=[];
   async function identify(){await ui.manualScan(frame,page);await humanFill(page,frame.locator('#boxScan'),bl[0].qr_value);await humanClick(page,frame.locator('[data-do="identify-box"]'));await frame.locator('#toast').filter({hasText:'KOMBOX reconnue'}).waitFor({state:'visible',timeout:15000});}
-  for(const x of scans){
+  for(const x of incomplete?scans.slice(0,1):scans){
    await identify();await ui.manualScan(frame,page,'#unitScan');await humanFill(page,frame.locator('#unitScan'),x.qr);
    await gesture('fill-'+x.label_id,API+'/boxes/'+box.id+'/fill',frame.locator('[data-do="scan-unit"][data-id='+JSON.stringify(box.reference)+']'),b=>equal(b,{from_unit_id:x.receipt_unit_id,allocation_id:x.allocation_id,quantity:1,box_reference_scan:bl[0].qr_value,evidence_method:'SCAN',evidence_code:x.qr}),[200,201]);
    scanned.push(x);
    const pg=await readScans(box.id),placed=await readPlacements(box.id);
    check(pg.length===scanned.length&&scanned.every(s=>pg.some(p=>p.label_id===s.label_id&&p.allocation_id===s.allocation_id&&p.box_unit_id===box.id))&&placed.reduce((n,p)=>n+Number(p.quantity),0)===scanned.length&&placed.every(p=>!p.bag_unit_id&&scanned.some(s=>s.allocation_id===p.allocation_id))&&w.allocations.every(a=>placed.filter(p=>p.allocation_id===a.allocation_id).reduce((n,p)=>n+Number(p.quantity),0)===scanned.filter(s=>s.allocation_id===a.allocation_id).length),'LOCAL_IMPORT_BOX_SCAN_PG_DRIFT');
    await frame.locator('#toast').filter({hasText:'Enregistré par le serveur ; lecture rafraîchie.'}).waitFor({state:'visible',timeout:20000});
+  }
+  if(incomplete){
+   const f=foreignArticle,x=scanned[0],endpoint=API+'/boxes/'+box.id;
+   const n=req('./scripts/recette/canonical/negative-scenarios');
+   check(f.order_id!==order.id&&x&&scanned.length===1&&scans.length===2,'LOCAL_N15_PROBE_SCOPE');
+   const foreign=()=>q("SELECT l.id,l.qr_value,a.order_id,o.relais_id,p.physical_unit_id,(SELECT count(*)::int FROM hub_scan_label_box_scans z WHERE z.label_id=l.id AND z.removed_at IS NULL) scans FROM hub_scan_labels l JOIN hub_purchase_allocations a ON a.id=l.allocation_id JOIN orders o ON o.id=a.order_id JOIN hub_physical_unit_placements p ON p.allocation_id=a.id AND p.operation_type='RECEIVE' AND p.removed_at IS NULL WHERE l.id=$1 AND a.id=$2",[f.label_id,f.allocation_id]);
+   const other=await foreign();check(other.length===1&&other[0].order_id===f.order_id&&other[0].relais_id===f.relais_id&&other[0].physical_unit_id===f.receipt_unit_id&&other[0].qr_value===f.qr_value&&other[0].scans===0,'LOCAL_N15_FOREIGN_FIXTURE_DRIFT');
+   const first=await readScans(box.id),placed=await readPlacements(box.id);
+   const attempts=[],scope={orderId:order.id,otherOrderId:f.order_id,boxRef:box.reference,shipmentRef:'LOCAL-N15-NO-DEPARTURE-'+order.reference};
+   const invariant=async()=>{await n.oracleN15(db,scope);check(equal(await foreign(),other)&&equal(await readScans(box.id),first)&&equal(await readPlacements(box.id),placed),'LOCAL_N15_COMPOSITION_MUTATED');};
+   const fill=a=>({from_unit_id:a.receipt_unit_id,allocation_id:a.allocation_id,quantity:1,box_reference_scan:bl[0].qr_value,evidence_method:'SCAN',evidence_code:a.qr||a.qr_value});
+   const tests=[['foreign-relay',endpoint+'/fill',fill(f)],['duplicate',endpoint+'/fill',fill(x)],['missing-weight',endpoint+'/close',{box_reference_scan:bl[0].qr_value}],['zero-weight',endpoint+'/close',{box_reference_scan:bl[0].qr_value,weight_kg:0}],['packed',endpoint+'/advance',{to_state:'PACKED'}],['dispatched',endpoint+'/advance',{to_state:'DISPATCHED'}],['departure',API+'/boxes/shipment',{hub_unit_ids:[box.id]}]];
+   await invariant();
+   for(const [key,url,body] of tests){
+    const r=await probe(director,'n15-'+key,url,body);check([400,409,422].includes(r.http),'LOCAL_N15_REFUSAL_NOT_PROVEN_'+key.toUpperCase());await invariant();attempts.push({label:key,http:r.http,code:r.code,via:'AUTHENTICATED_API_PROBE'});
+   }
+   pass(packStage,{attempts,box_id:box.id,expected_units:2,scanned_units:1,other_order_id:f.order_id,screenshot:await shot(director,'n15-incomplete')});
+   stage('N15_NO_CLOSURE_ORACLE');const oracle=await n.oracleN15(db,scope);pass('N15_NO_CLOSURE_ORACLE',{oracle});return {scenario,attempts,oracle};
   }
   const weight='1.5'; // Explicit simulated measurement; not carrier weight evidence.
   await identify();await humanFill(page,frame.locator('#weight'),weight);await humanCheck(page,frame.locator('#sealChecked'));
