@@ -56,7 +56,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  const accounts={};
  const req=createRequire(path.join(root,'package.json')),{Client}=req('pg'),{chromium}=req('playwright');
  const {computeDbFingerprint}=req('./services/target-identity'),refs=req('./services/order-reference-v2');
- const {humanGoto,humanFill,humanClick,humanCheck,humanSelect}=req('./scripts/recette/canonical/actors/human-gestures');
+ const {humanGoto,humanFill,humanClick,humanCheck,humanSelect,humanPress}=req('./scripts/recette/canonical/actors/human-gestures');
  const {v44CashAction}=require('../canonical/actors/v44-relay-cash');
  const oracles=req('./scripts/recette/canonical/local-stock-oracles');
  const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});
@@ -313,7 +313,10 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    report.transport=transport;save();await carrier.ctx.close();
    const administrator=await actor('admin'),hub=await actor('director');
    const customs=await require('./campaign-import-customs').run({root,db,market:MARKET,order,physical,transport,admin:administrator,hub,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect});
-   await attest();report.verdict='LOCAL_IMPORT_LOCAL_DELIVERY_PREFIX_ONLY';report.next_stage='RELAY_RECEIPT';report.customs=customs;report.full_chain_certified=false;report.limits=['Fixed-quote local scope; simulated physical transport and customs, no hardware proof; relay receipt, pickup and final oracles not yet wired'];save();return report;
+   report.customs=customs;save();await administrator.ctx.close();await hub.ctx.close();
+   const receivingRelay=await actor('relay'),pickupClient=await actor('client');
+   const pickup=await require('./campaign-import-relay').run({req,db,market:MARKET,order,physical,customs,scope,relay:receivingRelay,client:pickupClient,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress});
+   assertFinished();await attest();report.verdict='LOCAL_IMPORT_NOMINAL_14_OF_14_TECHNICAL_ONLY';report.next_stage=null;report.pickup=pickup;report.full_chain_certified=false;report.limits=['Fixed-quote local scope; simulated physical and supplier events; no hardware proof; finance, documents, notifications and full certification not proven'];save();fs.unlinkSync(lock);lockHeld=false;return report;
   }
   stage('LOCAL_RELAY_AVAILABLE');
   const frame=relay.page.frameLocator('#integrated-host iframe:visible'),app=frame.locator('#app');
