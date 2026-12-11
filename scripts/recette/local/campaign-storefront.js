@@ -42,9 +42,9 @@ async function search(page,name,humanFill){
  check(await drop.locator('.k-search-empty, .k-search-item').count()>0,'LOCAL_STOREFRONT_SEARCH_NOT_RENDERED');
  return drop;
 }
-async function run({env,identity,getHealth,market='KM',scenario=null}){
+async function run({env,identity,getHealth,market='KM',scenario=null,branch=null}){
  const MARKET=market;check(['KM','CM','CG'].includes(MARKET),'LOCAL_STOREFRONT_MARKET_INVALID');
- const cells=scenario?CELLS.filter(x=>x.id===scenario):CELLS;check(cells.length>0,'LOCAL_STOREFRONT_SCENARIO_INVALID');
+ const cells=CELLS.filter(x=>(!scenario||x.id===scenario)&&(!branch||x.branch===branch));check(cells.length>0,'LOCAL_STOREFRONT_SCENARIO_INVALID');
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check(path.isAbsolute(root)&&path.isAbsolute(cache)&&path.isAbsolute(chrome),'LOCAL_STOREFRONT_CONFIG_INVALID');
  const accounts=JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'null');delete env.KOMERCE_RECIPE_ACCOUNTS;
