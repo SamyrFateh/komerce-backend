@@ -65,9 +65,22 @@ async function run({env,identity,getHealth,market='KM',scenario='M02'}){
  check(!fs.existsSync(lock),'LOCAL_M02_PREVIOUS_INTENT_RECONCILE_FIRST');
  fs.mkdirSync(out);const report={schema:'G6_LOCAL_STOCK_V1',scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_effects:false,steps:[],writes:[],verdict:'NOT_PROVEN'};
  const save=()=>fs.writeFileSync(path.join(out,'journey.json'),JSON.stringify(report,null,2));
- let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false;
- const stage=(id)=>{phase=id;console.log('[RUNNING] '+id);};
- const pass=(id,proof)=>{report.steps.push({id,state:'PASS',proof});save();console.log('[VERT] '+report.steps.length+'/'+(scenario==='N09'?3:4)+' '+id);};
+ const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
+ const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
+ const journalDir=path.join(out,'journal'),evidenceDir=path.join(out,'evidence');
+ journal.create(journalDir,context);fs.mkdirSync(evidenceDir);
+ let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false,intent=null;
+ const stage=(id)=>{phase=id;intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
+ const pass=(id,proof)=>{
+  check(intent?.stage_id===id&&order?.id&&order.reference,'LOCAL_STOCK_STAGE_PROOF_SCOPE');
+  const data={context,stage_id:id,order,proof,external_effects:false,full_chain_certified:false};
+  const bytes=Buffer.from(JSON.stringify(data,null,2)),digest=hash(bytes),file=path.join(evidenceDir,id+'.json');
+  const fd=fs.openSync(file,'wx',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+  const state=journal.recordReadback(journalDir,context,{stage_id:id,intent_id:intent.intent_id,order:{order_id:order.id,order_reference:order.reference},evidence_sha256:digest});
+  intent=null;report.steps.push({id,state:'PASS',proof,evidence_sha256:digest});save();
+  console.log('[VERT] '+state.completed.length+'/'+graphFor(scenario).order.length+' '+id);
+ };
+ const assertFinished=()=>{const state=journal.inspect(journalDir,context);check(!state.pending&&state.next_stage===null&&state.completed.length===graphFor(scenario).order.length,'LOCAL_STOCK_JOURNEY_INCOMPLETE');};
  const attest=async()=>{
   const v=await getHealth('/health/version'),h=await getHealth('/health'),f=await computeDbFingerprint(db);
   const [t]=await q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
@@ -234,7 +247,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02'}){
    pass('N09_REMISE_REFUSED',{refusal_point:'V44_CLIENT_CREDENTIAL_AND_RELAY_ACTION_ABSENT',eligible:false,unpaid_order_visible_in_cash:true,client_screenshot:clientShot,relay_screenshot:relayShot});
    stage('N09_NOT_COLLECTED_ORACLE');
    const oracle=await req('./scripts/recette/canonical/negative-scenarios').oracleN09(db,{orderId:order.id,assertNoHubOrTransport:oracles.assertNoHubOrTransport});
-   pass('N09_NOT_COLLECTED_ORACLE',{oracle});await attest();
+   pass('N09_NOT_COLLECTED_ORACLE',{oracle});assertFinished();await attest();
    report.verdict='LOCAL_N09_UNPAID_UI_GATE_3_OF_3';report.full_chain_certified=false;
    report.limits=['V44 refuses through absence of eligible credential/action; no fabricated POST or bypass; unpaid order retained; O-FIN full suite not executed'];save();
    fs.unlinkSync(lock);lockHeld=false;return report;
@@ -258,7 +271,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02'}){
    stage('N31_FX_SNAPSHOT_ORACLE');
    const fx=await req('./scripts/recette/canonical/negative-scenarios').oracleN31(db,{orderId:order.id,market:MARKET});
    pass('N31_FX_SNAPSHOT_ORACLE',{oracle:fx});
-   await attest();report.verdict='LOCAL_N31_DISPLAY_SNAPSHOT_4_OF_4';report.full_chain_certified=false;
+   assertFinished();await attest();report.verdict='LOCAL_N31_DISPLAY_SNAPSHOT_4_OF_4';report.full_chain_certified=false;
    report.limits=['Display snapshot and fixed parity only; refund not exercised; separate available order retained'];save();
    fs.unlinkSync(lock);lockHeld=false;return report;
   }
@@ -292,7 +305,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02'}){
   check(final.length===1&&final[0].status==='CONSUMED'&&Number(final[0].reference_ordinal)===1&&final[0].collection_scan_id,'LOCAL_STOCK_FINAL_SESSION_DRIFT');
   const oracle=await oracles.assertNoHubOrTransport(db,order.id,'collected');
   pass('LOCAL_CLIENT_PICKUP',{oracle,screenshot:await shot(relay,'04-pickup'),manual_v2_attestation:true});
-  await attest();report.verdict='LOCAL_M02_TECHNICAL_4_OF_4';report.full_chain_certified=false;report.limits=['One local unit; native V2 manual attestation; finance/doc/notification full certification not yet run'];save();
+  assertFinished();await attest();report.verdict='LOCAL_M02_TECHNICAL_4_OF_4';report.full_chain_certified=false;report.limits=['One local unit; native V2 manual attestation; finance/doc/notification full certification not yet run'];save();
   fs.unlinkSync(lock);lockHeld=false;console.log('RAPPORT '+path.join(out,'journey.json'));return report;
  }catch(e){report.failure={stage:phase,reason:safe(e)};report.verdict='BLOCKED';save();console.log('[ROUGE] '+phase+' '+report.failure.reason);console.log('RAPPORT '+path.join(out,'journey.json'));throw Error(report.failure.reason);}
  finally{if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});save();}
