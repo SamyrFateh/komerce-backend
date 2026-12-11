@@ -1,0 +1,209 @@
+/** @komerce-arch-lite
+ * @role g6-local-stock-campaign
+ * @domain recette
+ * @layer script
+ * @owner backend-core
+ * @purpose Shared fresh local stock path, V44 gestures and independent PostgreSQL proofs, no staging bypass.
+ * @impact-areas recette, checkout, relais, safety
+ */
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module'),{randomUUID,createHash}=require('node:crypto'),{isDeepStrictEqual:deep}=require('node:util');
+const BASE='http://127.0.0.1:3917',MARKET='KM',REF='KPR-000241',EMAIL='g6-e2e-60bc319d@komerce.test',RELAY='e2emt4sbc7iea41-collect-9249@komerce.test';
+const check=(v,c)=>{if(!v)throw Error(c)};
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const norm=s=>String(s||'').trim().replace(/\s+\d{10,}(?:-[a-z0-9-]+)?$/i,'').toLowerCase();
+function safe(e){return /^[A-Z0-9_]+$/.test(String(e?.message||''))?e.message:e?.name==='TimeoutError'?'LOCAL_STOCK_UI_TIMEOUT':'LOCAL_STOCK_EXECUTION_FAILURE';}
+function matchesCheckout(b,f,relay,quote){
+ const i=b?.items?.[0];
+ return b?.items?.length===1&&i.product_id===f.product_id&&Number(i.quantity)===1&&deep(Object.entries(i.variant_combo||{}).sort(),Object.entries(f.variant_combo||{}).sort())&&b.payment_mode==='cash_relais'&&!b.use_wallet&&b.relais_id===relay&&(quote===undefined||Number(b.expected_total_kmf)===quote);
+}
+async function run({env,identity,getHealth}){
+ const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
+ check([root,cache,chrome].every(x=>typeof x==='string'&&path.isAbsolute(x)),'LOCAL_STOCK_CONFIG_INVALID');
+ const accounts=JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'null');delete env.KOMERCE_RECIPE_ACCOUNTS;
+ check(accounts?.client?.email===EMAIL&&accounts?.relay?.email===RELAY&&accounts.client.password&&accounts.relay.password,'LOCAL_STOCK_ACTORS_REQUIRED');
+ const req=createRequire(path.join(root,'package.json')),{Client}=req('pg'),{chromium}=req('playwright');
+ const {computeDbFingerprint}=req('./services/target-identity'),refs=req('./services/order-reference-v2');
+ const {humanGoto,humanFill,humanClick,humanCheck,humanSelect}=req('./scripts/recette/canonical/actors/human-gestures');
+ const {v44CashAction}=req('./scripts/recette/canonical/actors/v44-relay-cash');
+ const oracles=req('./scripts/recette/canonical/local-stock-oracles');
+ const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});
+ db.on('error',()=>{});
+ const q=async(s,p=[])=>(await db.query(s,p)).rows;
+ const runId=randomUUID(),out=path.join(cache,'g6-local-M02-'+runId),lock=path.join(cache,'g6-local-M02-pending-'+identity.db_fingerprint+'.json');
+ check(!fs.existsSync(lock),'LOCAL_M02_PREVIOUS_INTENT_RECONCILE_FIRST');
+ fs.mkdirSync(out);const report={schema:'G6_LOCAL_STOCK_V1',scenario_id:'M02',market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_effects:false,steps:[],writes:[],verdict:'NOT_PROVEN'};
+ const save=()=>fs.writeFileSync(path.join(out,'journey.json'),JSON.stringify(report,null,2));
+ let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false;
+ const stage=(id)=>{phase=id;console.log('[RUNNING] '+id);};
+ const pass=(id,proof)=>{report.steps.push({id,state:'PASS',proof});save();console.log('[VERT] '+report.steps.length+'/4 '+id);};
+ const attest=async()=>{
+  const v=await getHealth('/health/version'),h=await getHealth('/health'),f=await computeDbFingerprint(db);
+  const [t]=await q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
+  require('./m06-stage-checkpoint').assertLocalDbIdentity(t,f,identity.db_fingerprint);
+  check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_STOCK_TARGET_DRIFT');
+ };
+ const persistIntent=(key,endpoint)=>{
+  if(!lockHeld){fs.writeFileSync(lock,JSON.stringify({run_id:runId,report:path.join(out,'journey.json'),sha:identity.sha,db_fingerprint:identity.db_fingerprint}),{flag:'wx'});lockHeld=true;}
+  const fd=fs.openSync(path.join(out,'writes.jsonl'),'a');
+  try{fs.writeFileSync(fd,JSON.stringify({key,endpoint,time:new Date().toISOString()})+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+  report.writes.push({key,endpoint,state:'SENT'});save();
+ };
+ const shot=async(actor,name)=>{const file=path.join(out,name+'.png');await actor.page.screenshot({path:file,animations:'disabled',timeout:10000});return hash(fs.readFileSync(file));};
+ async function actor(role){
+  const ac=accounts[role],ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:{width:1440,height:900},locale:'fr-FR'});
+  const o={ctx,page:null,ticket:null,blocked:[],quote:null};let login=true;
+  await ctx.route('**/*',async route=>{
+   const r=route.request(),u=new URL(r.url());
+   if(await require('./m06-synthetic-media').fulfillSyntheticMedia(route))return;
+   if(u.origin!==BASE)return route.abort();
+   if(['GET','HEAD','OPTIONS'].includes(r.method()))return route.continue();
+   let b;try{b=r.postDataJSON()}catch{}
+   if(login&&r.method()==='POST'&&u.pathname==='/api/auth/login'&&b?.email===ac.email&&b.password===ac.password){login=false;return route.continue();}
+   if(!login&&role==='client'&&phase==='BUYER'&&r.method()==='POST'&&u.pathname==='/api/orders/preview'&&matchesCheckout(b,fixture,scope.relais_id))return route.continue();
+   const t=o.ticket;
+   if(t&&t.count===0&&r.method()==='POST'&&u.pathname===t.endpoint&&!u.search&&t.validate(b,r)){
+    try{persistIntent(t.key,t.endpoint);}catch(e){o.blocked.push({path:u.pathname,reason:'journal'});return route.abort();}
+    t.count++;return route.continue();
+   }
+   o.blocked.push({method:r.method(),path:u.pathname});return route.abort();
+  });
+  const page=o.page=await ctx.newPage();page.setDefaultTimeout(20000);
+  page.on('response',async r=>{try{if(role==='client'&&phase==='BUYER'&&r.url()===BASE+'/api/orders/preview'&&r.request().method()==='POST'&&r.ok()&&matchesCheckout(r.request().postDataJSON(),fixture,scope.relais_id))o.quote=await r.json();}catch{}});
+  await humanGoto(page,BASE+'/login.html?next='+encodeURIComponent(role==='client'?'/boutique/?market=KM':'/admin'));
+  await humanFill(null,page.locator('#email'),ac.email);await humanFill(null,page.locator('#password'),ac.password);
+  const p=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST',{timeout:20000});
+  await humanClick(null,page.locator('#btn-submit'));check((await p).status()===200&&!login,'LOCAL_STOCK_LOGIN_FAILED');
+  await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html',{timeout:20000});
+  const me=await page.request.get('/api/auth/me'),data=await me.json();o.identity=data.user||data;
+  check(me.ok()&&o.identity.id===(role==='client'?scope.user_id:scope.agent_id)&&o.identity.role===(role==='client'?'client':'agent_relais'),'LOCAL_STOCK_ACTOR_DRIFT');
+  return o;
+ }
+ async function post(a,key,endpoint,validate,gesture,statuses){
+  await attest();check(!a.ticket&&a.blocked.length===0,'LOCAL_STOCK_WRITE_SCOPE_DRIFT');
+  const t={key,endpoint,validate,count:0};a.ticket=t;
+  try{
+   console.log('[RUNNING] '+key);
+   const [r]=await Promise.all([a.page.waitForResponse(r=>r.url()===BASE+endpoint&&r.request().method()==='POST',{timeout:35000}),gesture()]);
+   check(t.count===1&&statuses.includes(r.status())&&a.blocked.length===0,'LOCAL_STOCK_HTTP_'+r.status());
+   report.writes.at(-1).state='HTTP_ACK';report.writes.at(-1).http=r.status();save();
+   console.log('[PASS] HTTP '+r.status()+' / '+key);
+   return await r.json();
+  }finally{a.ticket=null;}
+ }
+ async function orderRead(){
+  const rows=await q("SELECT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.payment_mode::text,o.total_kmf,o.reference_v2_unit_count,m.code AS market,i.id item_id,i.product_id,i.sku_id,i.quantity,i.fulfillment_source::text,(SELECT count(*)::int FROM cash_collections c WHERE c.order_id=o.id) cash_count,(SELECT count(*)::int FROM cash_confirmation_controls c WHERE c.order_id=o.id AND c.state='CONFIRMED') control_count FROM orders o JOIN markets m ON m.id=o.market_id JOIN order_items i ON i.order_id=o.id WHERE o.id=$1 AND o.reference=$2",[order.id,order.reference]);
+  check(rows.length===1,'LOCAL_STOCK_ORDER_NOT_UNIQUE');const o=rows[0];
+  check(o.user_id===scope.user_id&&o.relais_id===scope.relais_id&&o.market===MARKET&&o.payment_mode==='cash_relais'&&o.product_id===fixture.product_id&&o.sku_id===fixture.sku_id&&Number(o.quantity)===1&&o.fulfillment_source==='LOCAL_STOCK'&&Number(o.reference_v2_unit_count)===1&&refs.isOrderReference(o.reference),'LOCAL_STOCK_ORDER_DRIFT');
+  return o;
+ }
+ async function waitRefresh(frame,previous){
+  await previous.waitForElementState('hidden',{timeout:30000});
+  await frame.locator('#toast').filter({hasText:'Enregistré par le serveur ; lecture rafraîchie.'}).waitFor({state:'visible',timeout:30000});
+ }
+ async function uiPost(a,frame,button,key,endpoint,body,statuses=[200]){
+  await button.waitFor({state:'visible',timeout:25000});check(await button.count()===1&&await button.isEnabled(),'LOCAL_STOCK_ACTION_NOT_READY');
+  const old=await button.elementHandle();check(old,'LOCAL_STOCK_ACTION_HANDLE');
+  try{const response=await post(a,key,endpoint,b=>deep(b,body),()=>humanClick(a.page,button),statuses);await waitRefresh(frame,old);return response;}finally{await old.dispose().catch(()=>{});}
+ }
+ try{
+  save();await db.connect();await attest();
+  const accountsPg=await q("SELECT o.user_id,o.relais_id,r.name AS relay_name,a.id agent_id FROM orders o JOIN users u ON u.id=o.user_id JOIN e2e_test_accounts t ON t.user_id=u.id JOIN relais r ON r.id=o.relais_id AND r.is_active JOIN markets m ON m.id=r.market_id AND m.code='KM' JOIN users a ON a.relais_id=r.id AND a.email=$2 AND a.role='agent_relais' JOIN e2e_test_accounts at ON at.user_id=a.id WHERE o.reference='K5JK1ZY' AND u.email=$1 AND u.role='client'",[EMAIL,RELAY]);
+  check(accountsPg.length===1,'LOCAL_STOCK_RELAY_SCOPE_NOT_PROVEN');scope=accountsPg[0];
+  const candidates=await q(`SELECT p.id product_id,p.name,p.product_ref,k.id sku_id,k.variant_combo,d.amount,ls.id stock_id,ls.qty_physical-COALESCE((SELECT SUM(a.quantity) FROM local_stock_allocations a WHERE a.local_stock_id=ls.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0) available
+    FROM products p JOIN product_skus k ON k.product_id=p.id AND k.is_active JOIN markets m ON m.code='KM' AND m.is_active JOIN local_stock ls ON ls.product_id=p.id AND ls.market_id=m.id AND ls.location='KM_MAIN' AND ls.commercial_exposure='ENABLED'
+    JOIN product_market_price_drafts d ON d.product_id=p.id AND d.market_id=m.id AND d.status='LOCAL_ACTIVE' JOIN product_market_exposure e ON e.product_id=p.id AND e.market_id=m.id AND e.commercial_exposure='ENABLED'
+    WHERE p.product_ref=$1 AND p.lifecycle_status='active' AND p.is_active AND p.is_available ORDER BY k.id`,[REF]);
+  check(candidates.length===1&&Number(candidates[0].available)>=1,'LOCAL_STOCK_EXACT_SKU_FIXTURE_MISSING_OR_AMBIGUOUS');fixture=candidates[0];
+  check((await q("SELECT 1 FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('OPEN','ISSUED')",[scope.user_id,scope.relais_id])).length===0,'LOCAL_STOCK_ACTIVE_PICKUP_SESSION');
+  // Do not open a credential for a cohort that includes a different eligible order.
+  check((await q("SELECT 1 FROM orders WHERE user_id=$1 AND relais_id=$2 AND status='available' AND payment_status='paid'",[scope.user_id,scope.relais_id])).length===0,'LOCAL_STOCK_OTHER_AVAILABLE_ORDER');
+  report.fixture={product_ref:REF,product_id:fixture.product_id,sku_id:fixture.sku_id,available_before:Number(fixture.available),quantity:1};save();
+  const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
+  browser=await chromium.launch({executablePath:chrome,headless:false,slowMo:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
+  stage('BUYER');const buyer=await actor('client'),p=buyer.page;
+  await humanGoto(p,BASE+'/boutique/?market=KM',{waitUntil:'domcontentloaded'});
+  await p.waitForFunction(()=>{const e=document.getElementById('k-hero-count');return e&&!e.hidden&&/[1-9]/.test(e.textContent||'')},{},{timeout:30000});
+  await humanFill(null,p.locator('#k-search-input'),fixture.name);
+  const item=p.locator('#k-search-dropdown .k-search-item[data-id="'+fixture.product_id+'"]');await item.waitFor({state:'visible',timeout:25000});await humanClick(null,item);
+  await p.locator('#k-modal-name').waitFor({state:'visible'});await p.locator('#k-modal-variants [data-pdc5-root]').waitFor({state:'attached'});
+  const axes=p.locator('#k-modal-variants [data-axis-key]'),combo=fixture.variant_combo||{};
+  check(await axes.count()===Object.keys(combo).length,'LOCAL_STOCK_VARIANT_DRIFT');
+  for(let i=0;i<await axes.count();i++){
+   const a=axes.nth(i),key=await a.getAttribute('data-axis-key'),k=Object.keys(combo).find(z=>z.toLowerCase()===key.toLowerCase());check(k!==undefined,'LOCAL_STOCK_VARIANT_AXIS');
+   const choices=a.locator('button[data-option-state="AVAILABLE"][data-option-value]');let chosen=null;
+   for(let j=0;j<await choices.count();j++)if(await choices.nth(j).getAttribute('data-option-value')===String(combo[k]))chosen=choices.nth(j);
+   check(chosen,'LOCAL_STOCK_VARIANT_UNAVAILABLE');if(await chosen.getAttribute('aria-pressed')!=='true')await humanClick(null,chosen);
+  }
+  const add=p.locator('#k-add-cart-btn'),badge=p.locator('#k-modal-cart-badge');check(await add.isEnabled()&&(Number(await badge.innerText().catch(()=> '0'))||0)===0,'LOCAL_STOCK_CART_NOT_EMPTY_OR_DISABLED');
+  await humanClick(null,add);await p.waitForFunction(()=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)===1);
+  await humanClick(null,p.locator('#k-modal-close'));await p.locator('#k-side-cart.has-items').waitFor({state:'visible'});await humanClick(null,p.locator('#k-sc-checkout'));await p.locator('#k-order-modal.open').waitFor({state:'visible'});
+  const summary=p.locator('#ck-relais-summary');await summary.waitFor({state:'visible'});
+  if(!norm(await summary.locator('.ck-step-header-text').innerText().catch(()=>summary.innerText())).includes(norm(scope.relay_name))){
+   await humanClick(null,summary);const picker=p.locator('.ck-relais-overlay.is-open');await picker.waitFor({state:'visible'});
+   const match=async()=>norm(await picker.locator('.ck-relais-auto-name').innerText().catch(()=>''))===norm(scope.relay_name);
+   for(const island of await picker.locator('button[data-ile]').allTextContents()){if(await match())break;await humanClick(null,picker.locator('button[data-ile]').filter({hasText:island}).first());}
+   check(await match(),'LOCAL_STOCK_RELAY_NOT_SELECTABLE');await humanClick(null,picker.locator('.ck-relais-sheet-cta'));
+  }
+  const cash=p.locator('input[name="payment_mode"][value="cash_relais"]');if(await cash.count()&&!(await cash.isChecked()))await humanCheck(null,cash);
+  const confirm=p.locator('#btn-confirm-order');await confirm.waitFor({state:'visible'});await p.waitForFunction(()=>{const e=document.getElementById('btn-confirm-order');return e&&!e.disabled});
+  for(let t=0;t<40&&!buyer.quote;t++)await new Promise(r=>setTimeout(r,250));
+  const quote=Number(buyer.quote?.total_kmf);check(Number.isSafeInteger(quote)&&quote>0,'LOCAL_STOCK_QUOTE_REQUIRED');
+  const before=(await q('SELECT id FROM orders WHERE user_id=$1',[scope.user_id])).map(r=>r.id);
+  const res=await post(buyer,'checkout','/api/orders',(b,r)=>matchesCheckout(b,fixture,scope.relais_id,quote)&&!!r.headers()['idempotency-key'],()=>humanClick(null,confirm),[201]);
+  check(res.order?.id&&res.order.reference,'LOCAL_STOCK_CHECKOUT_RESPONSE');order={id:res.order.id,reference:res.order.reference};report.order=order;save();
+  const added=(await q('SELECT id FROM orders WHERE user_id=$1',[scope.user_id])).filter(r=>!before.includes(r.id));
+  let o=await orderRead();check(added.length===1&&added[0].id===order.id&&o.status==='pending'&&o.payment_status==='pending'&&Number(o.total_kmf)===quote,'LOCAL_STOCK_CHECKOUT_PG_DRIFT');
+  const units=await q('SELECT ordinal,item_ordinal FROM order_reference_units WHERE order_id=$1',[order.id]);check(units.length===1&&Number(units[0].ordinal)===1&&Number(units[0].item_ordinal)===1,'LOCAL_STOCK_V2_LINEAGE_DRIFT');
+  pass('BUYER',{order,oracle:await oracles.assertNoHubOrTransport(db,order.id,'any'),screenshot:await shot(buyer,'01-buyer')});await buyer.ctx.close();
+  stage('RELAY_CASH');const relay=await actor('relay');
+  const button=await v44CashAction(relay.page,{base:BASE,order:o,actor:relay.identity,resume:true});
+  await post(relay,'cash','/api/admin/workspaces/operations/market/KM/orders/'+order.reference+'/confirm-cash',()=>true,()=>humanClick(null,button),[200,201]);
+  o=await orderRead();check(o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_STOCK_CASH_PG_DRIFT');
+  pass('RELAY_CASH',{oracle:await oracles.assertNoHubOrTransport(db,order.id,'cash'),screenshot:await shot(relay,'02-cash')});
+  stage('LOCAL_RELAY_AVAILABLE');
+  const frame=relay.page.frameLocator('#integrated-host iframe:visible'),app=frame.locator('#app');
+  const tab=app.locator('[data-do="v43-tab"][data-id="tri"]');await tab.waitFor({state:'visible',timeout:25000});check(await tab.count()===1,'LOCAL_STOCK_RECEIPT_TAB_AMBIGUOUS');await humanClick(relay.page,tab);
+  const card=app.locator('[data-v44-local-receipt='+JSON.stringify(order.reference)+']');await card.waitFor({state:'visible',timeout:30000});check(await card.count()===1,'LOCAL_STOCK_RECEIPT_CARD_AMBIGUOUS');
+  const note='SIMULATED-LOCAL-M02-'+order.reference;await humanCheck(null,card.locator('[data-local-proof]'));await humanFill(null,card.locator('[data-local-note]'),note);
+  await uiPost(relay,frame,card.locator('[data-do="relay-local-receipt"]'),'local-receipt','/api/orders/'+order.id+'/local-relay-receipt',{physical_received:true,note});
+  await card.waitFor({state:'detached',timeout:25000});o=await orderRead();check(o.status==='available','LOCAL_STOCK_RECEIPT_STATUS');
+  const receipts=await q('SELECT ordinal,local_scan_id,shipment_receipt_id FROM order_reference_unit_receipts WHERE order_id=$1',[order.id]);check(receipts.length===1&&Number(receipts[0].ordinal)===1&&receipts[0].local_scan_id&&!receipts[0].shipment_receipt_id,'LOCAL_STOCK_RECEIPT_V2_DRIFT');
+  pass('LOCAL_RELAY_AVAILABLE',{oracle:await oracles.assertNoHubOrTransport(db,order.id,'available'),screenshot:await shot(relay,'03-receipt')});
+  stage('LOCAL_CLIENT_PICKUP');const pickupCard=await require('./m06-stage-checkpoint').waitPickupOrderCard(relay.page,app,frame,order.reference,humanClick);
+  const c=await actor('client'),cp=c.page;await humanGoto(cp,BASE+'/boutique/?market=KM',{waitUntil:'domcontentloaded'});
+  const eligible=await cp.request.get('/api/pickup/client-session/relays'),data=await eligible.json(),available=data.relays?.filter(x=>x.relais_id===scope.relais_id)||[];
+  check(eligible.ok()&&available.length===1&&available[0].available===1&&available[0].orders===1,'LOCAL_STOCK_PICKUP_SCOPE');
+  const nav=cp.locator('.k-header-actions .k-header-nav-btn[data-tab="track"]');await nav.waitFor({state:'visible',timeout:20000});check(await nav.count()===1,'LOCAL_STOCK_TRACK_NAV');await humanClick(cp,nav);
+  const withdrawal=cp.locator('#k-track-view [data-withdrawal-relay='+JSON.stringify(scope.relais_id)+']');await withdrawal.waitFor({state:'visible',timeout:25000});
+  const codeEl=withdrawal.locator('[data-withdrawal-code]'),issue=withdrawal.locator('button.k-withdrawal-action');
+  check(await withdrawal.count()===1&&await codeEl.count()===0&&await issue.count()===1&&await issue.isEnabled(),'LOCAL_STOCK_CREDENTIAL_CONTROL');
+  const issued=await post(c,'credential','/api/pickup/client-session/credential',b=>deep(b,{relais_id:scope.relais_id}),()=>humanClick(null,issue),[201]);
+  await codeEl.waitFor({state:'visible',timeout:20000});await withdrawal.locator('img.k-withdrawal-qr').waitFor({state:'visible',timeout:10000});
+  const code=await codeEl.getAttribute('data-withdrawal-code');check(/^[A-HJ-NP-Z2-9]{8}$/.test(code||'')&&issued.code===code,'LOCAL_STOCK_CREDENTIAL_DRIFT');
+  const sessionRows=await q("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND code_hash=$3 AND status='ISSUED' AND expires_at>now()",[scope.user_id,scope.relais_id,hash(code)]);
+  check(sessionRows.length===1,'LOCAL_STOCK_CREDENTIAL_PG');const sid=sessionRows[0].id;await c.ctx.close();
+  await humanClick(relay.page,pickupCard.locator('[data-do="pickup-open"]'));const field=frame.locator('#pickupCode');check(await field.getAttribute('type')==='password','LOCAL_STOCK_CODE_NOT_MASKED');await humanFill(relay.page,field,code);
+  const opened=await uiPost(relay,frame,frame.locator('[data-do="pickup-auth"]'),'open','/api/pickup/client-session/open',{credential:code});
+  const art=refs.projectUnit(order.reference,1);
+  const valid=(r,n)=>r.sessionId===sid&&r.orders?.length===1&&r.orders[0].id===order.id&&r.orders[0].reference===order.reference&&r.orders[0].available===1&&r.orders[0].scanned===n&&r.orders[0].article_references?.length===1&&r.orders[0].article_references[0].article_reference===art.article_reference&&r.orders[0].article_references[0].local_unit===true&&r.orders[0].article_references[0].selected===(n===1);
+  check(valid(opened,0),'LOCAL_STOCK_OPEN_SCOPE');
+  const active=frame.locator('#pickupActive');await active.getByRole('heading',{name:'Retrait autorisé',exact:true}).waitFor({state:'visible',timeout:25000});await active.getByText('0 / 1 scanné(s)',{exact:true}).waitFor({state:'visible',timeout:25000});
+  const scan=await uiPost(relay,frame,active.locator('[data-do="pickup-attest-local"][data-id='+JSON.stringify(art.article_reference)+']'),'attest-unit','/api/pickup/client-session/'+sid+'/scan',{code:'ARTICLE:'+art.article_reference});
+  check(scan.refused===false&&valid(scan,1),'LOCAL_STOCK_SCAN_SCOPE');
+  await active.getByText('1 / 1 scanné(s)',{exact:true}).waitFor({state:'visible',timeout:25000});
+  const selected=await q('SELECT reference_ordinal,collection_scan_id FROM pickup_client_session_items WHERE session_id=$1 AND order_id=$2',[sid,order.id]);check(selected.length===1&&Number(selected[0].reference_ordinal)===1&&!selected[0].collection_scan_id,'LOCAL_STOCK_SCAN_PG_DRIFT');
+  await oracles.assertNoHubOrTransport(db,order.id,'available');
+  const result=await uiPost(relay,frame,active.locator('[data-do="pickup-finish"]'),'confirm','/api/pickup/client-session/'+sid+'/confirm',{});
+  check(result.success===true&&result.orders?.length===1&&result.orders[0].order_id===order.id&&result.orders[0].units===1&&result.orders[0].order_status==='collected','LOCAL_STOCK_CONFIRM_SCOPE');
+  await active.waitFor({state:'detached',timeout:25000});
+  const final=await q("SELECT s.status,i.reference_ordinal,i.collection_scan_id FROM pickup_client_sessions s JOIN pickup_client_session_items i ON i.session_id=s.id WHERE s.id=$1 AND i.order_id=$2",[sid,order.id]);
+  check(final.length===1&&final[0].status==='CONSUMED'&&Number(final[0].reference_ordinal)===1&&final[0].collection_scan_id,'LOCAL_STOCK_FINAL_SESSION_DRIFT');
+  const oracle=await oracles.assertNoHubOrTransport(db,order.id,'collected');
+  pass('LOCAL_CLIENT_PICKUP',{oracle,screenshot:await shot(relay,'04-pickup'),manual_v2_attestation:true});
+  await attest();report.verdict='LOCAL_M02_TECHNICAL_4_OF_4';report.full_chain_certified=false;report.limits=['KM only; one local unit; native V2 manual attestation; finance/doc/notification full certification not yet run'];save();
+  fs.unlinkSync(lock);lockHeld=false;console.log('RAPPORT '+path.join(out,'journey.json'));return report;
+ }catch(e){report.failure={stage:phase,reason:safe(e)};report.verdict='BLOCKED';save();console.log('[ROUGE] '+phase+' '+report.failure.reason);console.log('RAPPORT '+path.join(out,'journey.json'));throw Error(report.failure.reason);}
+ finally{if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});save();}
+}
+module.exports={matchesCheckout,run};
