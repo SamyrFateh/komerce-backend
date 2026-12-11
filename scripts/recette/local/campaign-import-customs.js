@@ -32,7 +32,7 @@ function expectedEvents(c,adminId,hubId,completed){
  check(Number.isInteger(completed)&&completed>=0&&completed<=STEPS.length&&adminId&&hubId===c.actor_id&&adminId!==hubId&&adminId!==c.forwarder_actor_id,'LOCAL_CUSTOMS_ACTOR_SCOPE');
  return [...c.events,...STEPS.slice(0,completed).filter(s=>s.type).map(s=>({event_type:s.type,from_stage:s.from,to_stage:s.to,proof_ref:'SIM-LOCAL-R4-'+c.shipment_ref+'-'+s.key,actor_id:s.role==='admin'?adminId:hubId}))];
 }
-async function run({root,db,market,order,physical,transport,admin,hub,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect}){
+async function run({root,db,market,order,physical,transport,admin,hub,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,scenario='M01',probe=null,negative=null,humanGoto=null}){
  const BASE='http://127.0.0.1:3917',R4='/api/admin/workspaces/shipping-customs/market/'+market;
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const plans=bindBoxes(physical,market),results=[],date=new Date().toISOString().slice(0,10);
@@ -78,12 +78,15 @@ async function run({root,db,market,order,physical,transport,admin,hub,stage,pass
   await page.locator('[data-carrier-box='+JSON.stringify(c.box_ref)+']').waitFor({state:'visible',timeout:25000});
   const form=page.locator('[data-wform='+JSON.stringify(step.kind)+']');await form.waitFor({state:'visible',timeout:25000});check(await form.count()===1&&(step.verb==='create'||await form.locator('[name="reference"]').inputValue()===c.shipment_ref),'LOCAL_CUSTOMS_FORM_SCOPE');return form;
  }
- stage('CUSTOMS');
+ const edge=scenario==='N18',action=edge?'N18_CUSTOMS_HOLD_ATTEMPTS':'CUSTOMS',attempts=[];
+ if(edge)check(transport.shipments.length===1&&probe&&negative&&humanGoto,'LOCAL_N18_SCOPE');
+ stage(action);
  for(const c of transport.shipments){
   const b=plans.find(p=>p.id===c.box_id);check(b&&c.market===market&&c.stage==='arrived'&&c.actor_id===hub.identity.id&&c.forwarder_actor_id!==admin.identity.id,'LOCAL_CUSTOMS_BINDING_DRIFT');
   let reference=null;
   const baseline=await ids();let before=await snapshot(admin,c,b,0,null);
   for(const [i,step] of STEPS.entries()){
+   if(edge&&step.key==='local-delivery')break;
    const actor=step.role==='admin'?admin:hub,page=actor.page;
    await attest();const form=await open(actor,c,step),body=bodyFor(c,step,date,reference);
    const fields=step.verb==='create'?{shipment_date:date,cif_value_kmf:'1000'}:body;
@@ -104,6 +107,36 @@ async function run({root,db,market,order,physical,transport,admin,hub,stage,pass
    check(equal(after.custody,before.custody)&&equal(after.events.slice(0,before.events.length),before.events)&&(!before.record||after.record.id===before.record.id),'LOCAL_CUSTOMS_HISTORY_DRIFT');
    const newIds=(await ids()).filter(id=>!baseline.includes(id));check(newIds.length===1&&newIds[0]===after.record.id,'LOCAL_CUSTOMS_NEW_RECORD_SCOPE');
    before=after;
+   if(edge&&step.key==='customs-link'){
+    const proof='SIM-LOCAL-N18-HOLD-'+c.shipment_ref,endpoint=R4+'/customs/shipments/'+encodeURIComponent(reference),journey=R4+'/international/'+encodeURIComponent(c.shipment_ref);
+    const openHold=async()=>{
+     await humanGoto(page,BASE+'/admin/workspaces/shipping-customs?market='+market,{waitUntil:'domcontentloaded'});
+     await page.locator('[data-international-journey]').first().waitFor({state:'visible',timeout:25000});
+     const tab=page.locator('.kmc-journey-tab').filter({hasText:'Arrivée & douane'});
+     if(!await tab.evaluate(e=>e.classList.contains('is-active')))await humanClick(null,tab);
+     const row=page.locator('tr[data-shipment-ref='+JSON.stringify(reference)+']');await row.waitFor({state:'visible',timeout:25000});return row;
+    };
+    let row=await openHold();await humanClick(null,row.locator('[data-workspace-action="hold-customs"]'));
+    const form=page.locator('[data-customs-hold-form='+JSON.stringify(reference)+']');await form.waitFor({state:'visible',timeout:15000});
+    await humanFill(null,form.locator('[data-customs-hold-reason]'),proof);
+    await post(admin,'n18-hold',endpoint+'/hold',b=>equal(b,{reason:proof}),()=>humanClick(null,form.locator('[data-workspace-action="confirm-hold-customs"]')),[200,201]);
+    const holds=()=>q("SELECT status,held_by,released_by,reason FROM customs_shipment_holds WHERE shipment_id=$1",[before.record.id]);
+    const held=await holds();check(held.length===1&&held[0].status==='held'&&held[0].held_by===admin.identity.id&&held[0].reason===proof,'LOCAL_N18_HOLD_NOT_ATTESTED');
+    const base=await negative.snapJourney(db,c.shipment_ref);
+    for(const [key,body] of [['customs-amount',{amount_kmf:'0',proof_ref:proof+'-amount'}],['transition',{to_stage:'customs_released',proof_ref:proof+'-release'}]]){
+     const r=await probe(admin,'n18-'+key,journey+'/'+key,body);
+     check(r.http===409&&equal(await negative.snapJourney(db,c.shipment_ref),base)&&equal(await holds(),held),'LOCAL_N18_TRANSIT_WHILE_HELD');
+     attempts.push({label:key,http:r.http,code:r.code,via:'AUTHENTICATED_API_PROBE'});
+    }
+    row=await openHold();page.once('dialog',d=>d.accept());
+    await post(admin,'n18-release-hold',endpoint+'/release',b=>equal(b,{}),()=>humanClick(null,row.locator('[data-workspace-action="release-customs"]')),[200,201]);
+    const released=await holds();check(released.length===1&&released[0].status==='released'&&released[0].released_by===admin.identity.id,'LOCAL_N18_RELEASE_NOT_ATTESTED');
+    check(equal(await snapshot(admin,c,b,i+1,reference),before),'LOCAL_N18_HOLD_RELEASE_JOURNEY_CHANGED');
+   }
+  }
+  if(edge){
+   pass(action,{attempts,customs_reference:reference,shipment_ref:c.shipment_ref,screenshot:await shot(admin,'n18-released')});
+   stage('N18_HOLD_RELEASE_ORACLE');const oracle=await negative.oracleN18(db,{orderId:order.id,shipmentRef:c.shipment_ref,customsRef:reference});pass('N18_HOLD_RELEASE_ORACLE',{oracle});return {scenario,attempts,oracle};
   }
   results.push({...c,stage:'local_delivery',customs_id:before.record.id,customs_reference:reference,customs_actor_id:admin.identity.id,customs_paid_kmf:0,events:before.events,customs_proof:'SIMULATED_LOCAL_NOT_ACTUAL_DECLARATION'});
  }
