@@ -16,6 +16,8 @@ const N27_TEST='N27 : retrait partiel F1 F2 F3 et réservation sans décaissemen
 const N27_SUITE='tests/integration/n27-remnant-postgres.test.js';
 const N26A_TEST='N26a : remboursement partiel avant retrait et avoir PSP simulé';
 const N26A_SUITE='tests/integration/n26a-psp-contract-postgres.test.js';
+const M06_TEST='M06 : trois vendeurs qualifiés trois PO six autorisations et preuves exactes';
+const M06_SUITE='tests/integration/purchase-lines-engagement-postgres.test.js';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 function targetUrl(password){
  check(typeof password==='string'&&password.length>0,'LOCAL_N38_TEST_VAULT_REQUIRED');
@@ -41,8 +43,8 @@ async function inspect({env,identity}){
  }finally{await db.end().catch(()=>{});}
 }
 async function run({env,identity,getHealth,market,profile='N38'}){
- check(['N38','N27','N26a'].includes(profile),'LOCAL_ISOLATED_TEST_PROFILE');const n27=profile==='N27',n26a=profile==='N26a',title=n26a?N26A_TEST:n27?N27_TEST:TEST,suitePath=n26a?N26A_SUITE:n27?N27_SUITE:SUITE;
- check(['KM','CM','CG'].includes(market),'LOCAL_N38_MARKET_SCOPE');
+ check(['N38','N27','N26a','M06'].includes(profile),'LOCAL_ISOLATED_TEST_PROFILE');const n27=profile==='N27',n26a=profile==='N26a',m06=profile==='M06',title=m06?M06_TEST:n26a?N26A_TEST:n27?N27_TEST:TEST,suitePath=m06?M06_SUITE:n26a?N26A_SUITE:n27?N27_SUITE:SUITE;
+ check(['KM','CM','CG'].includes(market)&&(!m06||market==='KM'),'LOCAL_N38_MARKET_SCOPE');
  await inspect({env,identity});
  const v=await getHealth('/health/version');check(v.commit===identity.sha,'LOCAL_N38_RUNTIME_SHA_DRIFT');
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,req=createRequire(path.join(root,'package.json'));
@@ -58,6 +60,6 @@ async function run({env,identity,getHealth,market,profile='N38'}){
  check(child.status===0&&!child.error&&fs.existsSync(resultPath),'LOCAL_N38_INTEGRATION_FAILED');
  const bytes=fs.readFileSync(resultPath);assertJestProof(JSON.parse(bytes.toString('utf8')),title);
  const after=await getHealth('/health/version');check(after.commit===identity.sha&&hash(fs.readFileSync(suite))===hash(source),'LOCAL_N38_RUNTIME_SHA_DRIFT');
- return {scope:'DEDICATED_LOCAL_POSTGRES_INTEGRATION_FIXTURE',profile,market,sha:identity.sha,database:DATABASE,passed_tests:1,source_sha256:hash(source),report_sha256:hash(bytes),failure_leg:n26a?'ISOLATED_PSP_READ_EVIDENCE_AND_PARTIAL_RECEIPT_CONTRACT':n27?'PARTIAL_HANDOFF_F1_F2_F3_RESERVATION_NO_PAYOUT':'PDF_WRITE_FAILURE_AFTER_COMMIT_RECOVERED_IDEMPOTENTLY',same_campaign_order:false,external_effects:false};
+ return {scope:'DEDICATED_LOCAL_POSTGRES_INTEGRATION_FIXTURE',profile,market,sha:identity.sha,database:DATABASE,passed_tests:1,source_sha256:hash(source),report_sha256:hash(bytes),failure_leg:m06?'ISOLATED_C04_THREE_PO_SIX_AUTHORIZATIONS_CONTRACT':n26a?'ISOLATED_PSP_READ_EVIDENCE_AND_PARTIAL_RECEIPT_CONTRACT':n27?'PARTIAL_HANDOFF_F1_F2_F3_RESERVATION_NO_PAYOUT':'PDF_WRITE_FAILURE_AFTER_COMMIT_RECOVERED_IDEMPOTENTLY',same_campaign_order:false,external_effects:false};
 }
 module.exports={inspect,run,assertJestProof};
