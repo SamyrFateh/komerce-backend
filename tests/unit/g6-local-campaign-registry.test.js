@@ -39,6 +39,7 @@ describe('local campaign scope',()=>{
   for(const id of ['M01','M04','M05','N37'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:3});
   for(const id of ['N35','N38'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:0,partial:3});
   expect(c.byScenario.find(x=>x.id==='N39')).toMatchObject({required:9,bound:9});
+  expect(c.byScenario.find(x=>x.id==='M03')).toMatchObject({required:1,bound:1});
   expect(c.byScenario.find(x=>x.id==='N31')).toMatchObject({required:3,bound:3,partial:0});
  });
 });
@@ -132,4 +133,13 @@ test('N31 reuses same-market F1 proof exactly once, never a foreign or stale ref
  expect(joinFxRefundProof(local,refund,identity,'CM')).toMatchObject({snapshot_unchanged:true,wallet_amount:100});
  expect(()=>joinFxRefundProof(local,{...refund,market:'CG'},identity,'CM')).toThrow('LOCAL_N31_SHARED_REFUND_SCOPE');
  expect(()=>joinFxRefundProof(local,{...refund,cancellation:{...refund.cancellation,fx_snapshot_unchanged:false}},identity,'CM')).toThrow('LOCAL_N31_REFUND_SNAPSHOT_OR_CURRENCY_DRIFT');
+});
+
+test('M03 import ordinal subset must exclude exactly the previously collected local unit',()=>{
+ const {importOrdinalScope}=require('../../scripts/recette/local/campaign-import-departure');
+ expect(importOrdinalScope([1,3,4],3,2)).toBe(true);
+ expect(importOrdinalScope([2,3,4],3,1)).toBe(true);
+ expect(importOrdinalScope([1,2,3],3)).toBe(true);
+ expect(importOrdinalScope([1,2,3],3,2)).toBe(false);
+ expect(importOrdinalScope([2,2,4],3,1)).toBe(false);
 });

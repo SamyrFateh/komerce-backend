@@ -14,7 +14,7 @@ const check=(v,c)=>{if(!v)throw Error(c)};
 const SPLITS=Object.freeze({N03:['SUSPENDED','ROUTE_MISSING'],N05:['NO_ACTIVE_SKU','SOI_INCOMPLETE'],N26:['N26a','N26b'],N39:['N39F1','N39F2','N39F3']});
 const handlers=Object.freeze({
  M01:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'NOMINAL_14_STAGE_WITH_FINANCE_DOCUMENT_NOTIFICATION_AND_CANONICAL_ECO_ORACLES_CANDIDATE',ready:true}),
- M03:Object.freeze({family:'MIXED_MULTI_PO',module:'./campaign-local-stock',scope:'LOCAL_FIRST_PICKUP_PREFIX_ONLY_THREE_CONTRACTUAL_SOURCES',ready:false}),
+ M03:Object.freeze({family:'MIXED_MULTI_PO',module:'./campaign-local-stock',scope:'LOCAL_TWO_PICKUPS_SAME_ORDER_THREE_IMPORT_SOURCES_AND_LOCAL_LANE_CANDIDATE',ready:true}),
  M02:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N04:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_PDP_OVERSTOCK_AND_ZERO_STOCK_REFUSAL_PROBES_CANDIDATE',ready:true}),
  N07:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_DOUBLE_CLICK_DELTA_WITH_FIN_ORACLE',ready:true}),

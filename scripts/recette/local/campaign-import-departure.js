@@ -21,6 +21,13 @@ function contentSignature(rows){
  }
  return [...by].sort((a,b)=>a[0].localeCompare(b[0]));
 }
+function importOrdinalScope(ordinals,quantity,localOrdinal=null){
+ if(!Number.isSafeInteger(quantity)||quantity<1||!Array.isArray(ordinals)||ordinals.length!==quantity||ordinals.some(x=>!Number.isSafeInteger(x)))return false;
+ const mixed=localOrdinal!=null;
+ if(mixed&&(!Number.isSafeInteger(localOrdinal)||localOrdinal<1||localOrdinal>quantity+1))return false;
+ const expected=Array.from({length:quantity+(mixed?1:0)},(_,i)=>i+1).filter(x=>x!==localOrdinal);
+ return equal([...ordinals].sort((a,b)=>a-b),expected);
+}
 function bindBoxes(physical,market){
  check(physical?.boxes?.length>0&&physical.allocations?.length>0&&new Set(physical.allocations.map(a=>a.allocation_id)).size===physical.allocations.length&&new Set(physical.boxes.map(b=>b.id)).size===physical.boxes.length,'LOCAL_IMPORT_SHIPMENT_PLAN_INVALID');
  const ids=[],ordinals=[],groups=new Set();
@@ -33,7 +40,7 @@ function bindBoxes(physical,market){
   ordinals.push(...b.ordinals);
   return {...b,mode,key,lines:allocations};
  });
- check(equal(sorted(ids),sorted(physical.allocations.map(a=>a.allocation_id)))&&equal(ordinals.map(Number).sort((a,b)=>a-b),Array.from({length:physical.units},(_,i)=>i+1)),'LOCAL_IMPORT_SHIPMENT_GLOBAL_SCOPE_DRIFT');
+ check(equal(sorted(ids),sorted(physical.allocations.map(a=>a.allocation_id)))&&importOrdinalScope(ordinals.map(Number),physical.units,physical.local_ordinal)&&(!physical.ordinals||equal(ordinals.map(Number).sort((a,b)=>a-b),physical.ordinals)),'LOCAL_IMPORT_SHIPMENT_GLOBAL_SCOPE_DRIFT');
  return result;
 }
 async function run({root,req,db,market,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null}){
@@ -158,4 +165,4 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
  pass('HUB_SHIPMENT',{shipments:results,parcel_ids:[...new Set(final.map(i=>i.parcel_id))],units:physical.units,screenshot:await shot(director,'10-handover'),physical_event_simulated:true});
  return {shipments:results,parcel_items:final};
 }
-module.exports={contentSignature,bindBoxes,run};
+module.exports={importOrdinalScope,contentSignature,bindBoxes,run};

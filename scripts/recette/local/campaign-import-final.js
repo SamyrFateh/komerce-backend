@@ -55,7 +55,7 @@ async function documentAccess({owner,relay,foreign,order,attest}){
  assertDocumentAccess(ownerProof,foreignProof,anonymous);
  return {owner:ownerProof,foreign:foreignProof,anonymous,via:'AUTHENTICATED_READ_PROBES_NOT_UI',external_effects:false};
 }
-async function finalReadback({db,order,poIds,pickup,negative,oracles,attest}){
+async function finalReadback({db,order,poIds,pickup,negative,oracles,attest,expectedHandoffs=1}){
  await attest();
  check(pickup?.order_status==='collected'&&pickup.collection_scan_id&&poIds.length>0&&new Set(poIds).size===poIds.length,'LOCAL_IMPORT_FINAL_SCOPE');
  const {rows:[o]}=await db.query("SELECT status::text,payment_status::text,simulation_scope,reference FROM orders WHERE id=$1",[order.id]);
@@ -63,7 +63,7 @@ async function finalReadback({db,order,poIds,pickup,negative,oracles,attest}){
  const finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
  // Existing canonical document and notification oracle is shared by every import profile.
  let documents=null;
- for(let i=0;i<6;i++){try{documents=[];for(const poId of poIds)documents.push(await negative.oracleN37(db,{orderId:order.id,reference:order.reference,poId}));break;}catch(e){if(i===5)throw e;await new Promise(r=>setTimeout(r,2000));}}
+ for(let i=0;i<6;i++){try{documents=[];for(const poId of poIds)documents.push(await negative.oracleN37(db,{orderId:order.id,reference:order.reference,poId,expectedHandoffs}));break;}catch(e){if(i===5)throw e;await new Promise(r=>setTimeout(r,2000));}}
  const eco=await negative.oracleN35(db,{orderId:order.id});
  await attest();return {finance,documents,eco,limits:['Canonical O-ECO retains explicit floor/N3 gaps; not certified']};
 }

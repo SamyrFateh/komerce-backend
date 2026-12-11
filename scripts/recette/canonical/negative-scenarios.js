@@ -445,13 +445,14 @@ async function docState(db,orderId){
  return {invoices:inv.n,invoice_pdf:inv.pdf,handoffs:sc.length,pickup_proofs:pp.length,pickup_proof_duplicates:pp.filter(r=>r.n>1).length,duplicate_documents:dup.length};
 }
 // N37 (O-DOC, O-NOTIF) : un seul document par événement confirmé, aucun doublon, aucun envoi réel ; l'accès (O-SEC-DOC) est jugé par le script.
-async function oracleN37(db,{orderId,reference,poId}){
+async function oracleN37(db,{orderId,reference,poId,expectedHandoffs=1}){
+ ok([1,2].includes(expectedHandoffs),'G6_N37_HANDOFF_SCOPE_INVALID');
  const o=await orderRows(db,orderId);
  ok(o.status==='collected'&&o.payment_status==='paid','G6_N37_PRODUCT_GAP_ORDER_NOT_COLLECTED_PAID');
  const d=await docState(db,orderId);
  ok(d.invoices===1,'G6_N37_PRODUCT_GAP_INVOICE_COUNT_'+d.invoices);
  ok(d.duplicate_documents===0&&d.pickup_proof_duplicates===0,'G6_N37_PRODUCT_GAP_DUPLICATE_DOCUMENT');
- ok(d.pickup_proofs===d.handoffs&&d.handoffs===1,'G6_N37_PRODUCT_GAP_PICKUP_PROOF_'+d.pickup_proofs+'_OF_'+d.handoffs);
+ ok(d.pickup_proofs===d.handoffs&&d.handoffs===expectedHandoffs,'G6_N37_PRODUCT_GAP_PICKUP_PROOF_'+d.pickup_proofs+'_OF_'+d.handoffs);
  const {rows:po}=poId?await db.query("SELECT count(*)::int AS n FROM transaction_documents WHERE document_type='purchase_order' AND subject_id=$1",[poId]):{rows:[{n:null}]};
  ok(po[0].n===null||po[0].n<=1,'G6_N37_PRODUCT_GAP_PO_DOCUMENT_DUPLICATED');
  const {rows:nl}=await db.query('SELECT channel,event,status FROM notification_log WHERE order_ref=$1',[reference]);

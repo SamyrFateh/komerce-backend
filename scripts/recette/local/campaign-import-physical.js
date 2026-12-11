@@ -72,7 +72,7 @@ function controls(root,req,market,gestures){
  const native=new Function(...Object.keys(bindings),block+'\nreturn {nativeHub,dossier,manualScan,nativeDossier,nativePack,articleScanPlan};')(...Object.values(bindings));
  return {...native,printSource:section(src,'async function printLabels(','// Real native V44 controls only')};
 }
-async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,foreignArticle=null}){
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,foreignArticle=null,mixedCheckpoint=null}){
  const page=director.page,BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market;
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const gestures={humanGoto,humanClick,humanFill,humanSelect,humanCheck},ui=controls(root,req,market,gestures);
@@ -107,6 +107,11 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  const readScans=id=>q('SELECT label_id,allocation_id,box_unit_id FROM hub_scan_label_box_scans WHERE box_unit_id=$1 AND removed_at IS NULL ORDER BY label_id',[id]);
  const readPlacements=id=>q('SELECT placement_id,box_unit_id,bag_unit_id,allocation_id,quantity FROM hub_box_effective_placements WHERE box_unit_id=$1 ORDER BY placement_id',[id]);
  const expectedUnits=pos.flatMap(p=>p.lines).reduce((n,l)=>n+l.quantity,0),all=[];
+ check((scenario==='M03')===Boolean(mixedCheckpoint),'LOCAL_IMPORT_PHYSICAL_MIXED_SCOPE');
+ const expectedOrdinals=(await q("SELECT u.ordinal FROM order_reference_units u JOIN order_items i ON i.id=u.order_item_id WHERE u.order_id=$1 AND i.order_id=$1 AND i.fulfillment_source='IMPORT' ORDER BY u.ordinal",[order.id])).map(x=>Number(x.ordinal));
+ const ordinalScope=require('./campaign-import-departure').importOrdinalScope;
+ check(ordinalScope(expectedOrdinals,expectedUnits,mixedCheckpoint?.local_ordinal),'LOCAL_IMPORT_PHYSICAL_ORDINAL_SCOPE');
+ if(mixedCheckpoint)await mixedCheckpoint.isolation();
  check((await readAlloc()).length===0&&(await readLabels()).length===0,'LOCAL_IMPORT_PHYSICAL_RECONCILE_FIRST');
  const negative=scenario==='N14',authCount=negative?1:2,receiptStage=negative?'N14_RECEIVING_QTY_ATTEMPTS':'HUB_RECEIVING',attempts=[];
  if(negative)check(pos.length===1&&pos[0].lines.length===1&&typeof probe==='function','LOCAL_N14_SCOPE');
@@ -250,9 +255,9 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   globalOrdinals.push(...ord.map(x=>Number(x.ordinal)));
   boxes.push({id:box.id,reference:box.reference,market,relay:w.relay,rail:w.rail,allocations:w.allocations.map(a=>a.allocation_id),units:scans.length,ordinals:ord.map(x=>Number(x.ordinal)),simulated_weight_kg:Number(weight)});
  }
- check(equal([...globalOrdinals].sort((a,b)=>a-b),Array.from({length:expectedUnits},(_,i)=>i+1)),'LOCAL_IMPORT_BOX_GLOBAL_ORDINAL_DRIFT');
+ check(equal([...globalOrdinals].sort((a,b)=>a-b),expectedOrdinals),'LOCAL_IMPORT_BOX_GLOBAL_ORDINAL_DRIFT');
  const finalAlloc=await readAlloc();check(finalAlloc.length===all.length&&finalAlloc.every(a=>a.receipt_state==='SUPERSEDED'&&a.removed_at),'LOCAL_IMPORT_RECEIPT_NOT_SUPERSEDED');
  pass('HUB_KOMBOX_DIRECT',{boxes,units:expectedUnits,print_events:printReport.events,hardware_status:'HARDWARE_NOT_PROVEN',screenshot:await shot(director,'09-packed')});
- return {allocations:all,boxes,units:expectedUnits};
+ return {allocations:all,boxes,units:expectedUnits,ordinals:expectedOrdinals,...(mixedCheckpoint?{local_ordinal:mixedCheckpoint.local_ordinal}:{})};
 }
 module.exports={planReceipt,receiptPayload,matchesReceipt,qualityPayload,matchesQuality,receiptResponse,workshopPlan,controls,run};
