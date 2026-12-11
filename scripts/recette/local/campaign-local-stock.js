@@ -13,9 +13,20 @@ const check=(v,c)=>{if(!v)throw Error(c)};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const norm=s=>String(s||'').trim().replace(/\s+\d{10,}(?:-[a-z0-9-]+)?$/i,'').toLowerCase();
 function safe(e){return /^[A-Z0-9_]+$/.test(String(e?.message||''))?e.message:e?.name==='TimeoutError'?'LOCAL_STOCK_UI_TIMEOUT':'LOCAL_STOCK_EXECUTION_FAILURE';}
+function optionSignature(v){return JSON.stringify(Object.entries(v||{}).filter(([,x])=>x!=null).map(([k,x])=>[k,String(x)]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0));}
+function selectStockSku(rows,units){
+ check(Array.isArray(rows)&&rows.length>0,'LOCAL_STOCK_PRODUCT_OR_STOCK_MISSING');
+ check(Array.isArray(units),'LOCAL_STOCK_PUBLIC_UNITS_MISSING');
+ check(new Set(rows.map(r=>r.product_id)).size===1,'LOCAL_STOCK_PRODUCT_AMBIGUOUS');
+ const ready=rows.filter(r=>Number(r.available)>=1&&units.filter(u=>u.sku_id===r.sku_id&&u.stock_status==='AVAILABLE'&&Number(u.available_quantity)>=1&&optionSignature(u.option_values)===optionSignature(r.variant_combo)).length===1);
+ check(ready.length>0,'LOCAL_STOCK_NO_PUBLIC_AVAILABLE_SKU');
+ const selected=ready[0];
+ check(ready.filter(r=>r.sku_id===selected.sku_id).length===1,'LOCAL_STOCK_SELECTED_SKU_AMBIGUOUS');
+ return selected;
+}
 function matchesCheckout(b,f,relay,quote){
  const i=b?.items?.[0];
- return b?.items?.length===1&&i.product_id===f.product_id&&Number(i.quantity)===1&&deep(Object.entries(i.variant_combo||{}).sort(),Object.entries(f.variant_combo||{}).sort())&&b.payment_mode==='cash_relais'&&!b.use_wallet&&b.relais_id===relay&&(quote===undefined||Number(b.expected_total_kmf)===quote);
+ return b?.items?.length===1&&i.product_id===f.product_id&&Number(i.quantity)===1&&deep(Object.entries(i.variant_combo||{}).sort(),Object.entries(f.variant_combo||{}).sort())&&b.payment_mode==='cash_relais'&&!b.use_wallet&&(relay===undefined||b.relais_id===relay)&&(quote===undefined||Number(b.expected_total_kmf)===quote);
 }
 async function run({env,identity,getHealth}){
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
@@ -60,7 +71,7 @@ async function run({env,identity,getHealth}){
    if(['GET','HEAD','OPTIONS'].includes(r.method()))return route.continue();
    let b;try{b=r.postDataJSON()}catch{}
    if(login&&r.method()==='POST'&&u.pathname==='/api/auth/login'&&b?.email===ac.email&&b.password===ac.password){login=false;return route.continue();}
-   if(!login&&role==='client'&&phase==='BUYER'&&r.method()==='POST'&&u.pathname==='/api/orders/preview'&&matchesCheckout(b,fixture,scope.relais_id))return route.continue();
+   if(!login&&role==='client'&&phase==='BUYER'&&r.method()==='POST'&&u.pathname==='/api/orders/preview'&&matchesCheckout(b,fixture))return route.continue();
    const t=o.ticket;
    if(t&&t.count===0&&r.method()==='POST'&&u.pathname===t.endpoint&&!u.search&&t.validate(b,r)){
     try{persistIntent(t.key,t.endpoint);}catch(e){o.blocked.push({path:u.pathname,reason:'journal'});return route.abort();}
@@ -114,7 +125,15 @@ async function run({env,identity,getHealth}){
     FROM products p JOIN product_skus k ON k.product_id=p.id AND k.is_active JOIN markets m ON m.code='KM' AND m.is_active JOIN local_stock ls ON ls.product_id=p.id AND ls.market_id=m.id AND ls.location='KM_MAIN' AND ls.commercial_exposure='ENABLED'
     JOIN product_market_price_drafts d ON d.product_id=p.id AND d.market_id=m.id AND d.status='LOCAL_ACTIVE' JOIN product_market_exposure e ON e.product_id=p.id AND e.market_id=m.id AND e.commercial_exposure='ENABLED'
     WHERE p.product_ref=$1 AND p.lifecycle_status='active' AND p.is_active AND p.is_available ORDER BY k.id`,[REF]);
-  check(candidates.length===1&&Number(candidates[0].available)>=1,'LOCAL_STOCK_EXACT_SKU_FIXTURE_MISSING_OR_AMBIGUOUS');fixture=candidates[0];
+  report.preflight={sql_candidates:candidates.length,active_skus:new Set(candidates.map(x=>x.sku_id)).size,stock_rows:new Set(candidates.map(x=>x.stock_id)).size,positive_stock_skus:new Set(candidates.filter(x=>Number(x.available)>=1).map(x=>x.sku_id)).size};save();
+  check(candidates.length>0&&new Set(candidates.map(x=>x.product_id)).size===1,'LOCAL_STOCK_PRODUCT_OR_STOCK_MISSING');
+  await attest();
+  const detailResponse=await fetch(BASE+'/api/products/'+candidates[0].product_id+'/detail?market=KM',{redirect:'error'});
+  const detail=await detailResponse.json();
+  check(detailResponse.ok&&Array.isArray(detail.sellable_units),'LOCAL_STOCK_PUBLIC_DETAIL_INVALID');
+  report.preflight.public_units=detail.sellable_units.length;report.preflight.public_available=detail.sellable_units.filter(x=>x.stock_status==='AVAILABLE'&&Number(x.available_quantity)>0).length;save();
+  fixture=selectStockSku(candidates,detail.sellable_units);
+  console.log('[VERT] SKU sélectionné parmi '+report.preflight.active_skus+' actifs / '+report.preflight.public_available+' disponibles');
   check((await q("SELECT 1 FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('OPEN','ISSUED')",[scope.user_id,scope.relais_id])).length===0,'LOCAL_STOCK_ACTIVE_PICKUP_SESSION');
   // Do not open a credential for a cohort that includes a different eligible order.
   check((await q("SELECT 1 FROM orders WHERE user_id=$1 AND relais_id=$2 AND status='available' AND payment_status='paid'",[scope.user_id,scope.relais_id])).length===0,'LOCAL_STOCK_OTHER_AVAILABLE_ORDER');
@@ -206,4 +225,4 @@ async function run({env,identity,getHealth}){
  }catch(e){report.failure={stage:phase,reason:safe(e)};report.verdict='BLOCKED';save();console.log('[ROUGE] '+phase+' '+report.failure.reason);console.log('RAPPORT '+path.join(out,'journey.json'));throw Error(report.failure.reason);}
  finally{if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});save();}
 }
-module.exports={matchesCheckout,run};
+module.exports={matchesCheckout,selectStockSku,run};
