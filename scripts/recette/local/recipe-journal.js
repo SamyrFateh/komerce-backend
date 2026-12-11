@@ -22,7 +22,7 @@ function targetOf(c){
  const extended=c?.contract==='G6-LOCAL-CANONICAL-v2';
  if(extended){
   const cell=require('./campaign-registry').expand().find(x=>x.key===c.cell_key&&x.profile===c.scenario_id&&x.market===c.market);
-  check(cell&&cell.stage_ids[0]==='BUYER','LOCAL_JOURNAL_PROFILE_NOT_BOUND');
+  check(cell&&cell.stage_ids[0]==='BUYER'&&(c.scenario_id!=='M06'||c.cell_key==='M06-C04-KM'),'LOCAL_JOURNAL_PROFILE_NOT_BOUND');
  }else check(c?.scenario_id==='M06'&&c.market==='KM'&&!c?.contract&&!c?.cell_key,'LOCAL_JOURNAL_PROFILE_NOT_BOUND');
  check(UUID.test(c.run_id||'')&&SHA.test(c.sha||'')&&FP.test(c.db_fingerprint||'')&&
  c.environment==='LOCAL_TEST_ONLY'&&c.production_permitted===false,'LOCAL_JOURNAL_TARGET_INVALID');

@@ -41,6 +41,7 @@ function assertEvidence(r,e){
  return true;
 }
 function enabled(env=process.env){return env.KOMERCE_LOCAL_C04_ENABLED==='1';}
+function fixtureSetHash(env=process.env){return require('node:crypto').createHash('sha256').update(configuredSkuIds(env).join(',')).digest('hex');}
 async function readTriplet(db,env=process.env){
  const ids=configuredSkuIds(env);
  const {rows}=await db.query(`SELECT k.id sku_id,k.sku,k.source,k.is_active sku_active,k.stock,k.supplier_sku,k.supplier_unit_ref,k.supplier_order_identity identity,
@@ -122,4 +123,4 @@ function assertConfirmation(simulation,body,confirmations){
  check(simulation?.qualified_c04===true&&body?.simulated===true&&body.seller_supplier_id===simulation.supplier_id&&body.channel==='in_person'&&body.executions==null&&body.variance_reason==null&&Array.isArray(body.lines)&&body.lines.length===1&&confirmations.length===1&&confirmations[0].confirmedQuantity===1&&confirmations[0].price===simulation.unit_price&&confirmations[0].currency===simulation.currency,'LOCAL_C04_CONFIRMATION_EXACT_QUOTE_REQUIRED');
  return true;
 }
-module.exports={enabled,configuredSkuIds,assertTriplet,assertEvidence,readTriplet,assertOrderRows,assertOrder,assertPoFacts,assertPo,snapshot,assertConfirmation};
+module.exports={enabled,fixtureSetHash,configuredSkuIds,assertTriplet,assertEvidence,readTriplet,assertOrderRows,assertOrder,assertPoFacts,assertPo,snapshot,assertConfirmation};
