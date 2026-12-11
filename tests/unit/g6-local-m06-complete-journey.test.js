@@ -113,3 +113,19 @@ test('server-assigned shipment reference is bound to the exact authenticated lin
   expect(source).not.toContain('G6-M06-EXP-');
  }
 });
+
+test('forwarder no-write reconciliation preserves the original intent and rejects any write marker',()=>{
+ const {validateForwarderNoWrite,actorDiagnostic}=require('../../scripts/recette/local/m06-stage-checkpoint');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'m06-forwarder-')),out=path.join(root,'forwarder'),reference='KM-MO01-B7Q4X00';fs.mkdirSync(out);
+ try{
+  const state={completed:ids.slice(0,9),pending:{stage_id:ids[9],intent_id:'existing'},next_stage:ids[9],order:{order_reference:reference}};
+  const p={reference,environment:'LOCAL_TECHNICAL_ONLY',certified:false,steps:[...ids.slice(0,9).map(id=>({id,state:'PASS'})),{id:ids[9],state:'RUNNING'},{id:ids[9],state:'FAIL'}]};
+  fs.writeFileSync(path.join(out,'progress.json'),JSON.stringify(p));
+  expect(validateForwarderNoWrite({out,reference,state}).intent_id).toBe('existing');
+  const marker=path.join(root,'m06-local-forwarder-'+reference+'.write-journal.json');fs.writeFileSync(marker,'[]');
+  expect(()=>validateForwarderNoWrite({out,reference,state})).toThrow('LOCAL_FORWARDER_WRITE_JOURNAL_EXISTS');fs.unlinkSync(marker);
+  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({reference,environment:'LOCAL_TECHNICAL_ONLY',certified:false,events:[{key:'carrier-accept'}]}));
+  expect(()=>validateForwarderNoWrite({out,reference,state})).toThrow('LOCAL_FORWARDER_REPORT_HAS_WRITES');
+  expect(actorDiagnostic(new ReferenceError('secret is not defined'),'OPEN_CARRIER_FORM')).toBe('LOCAL_FORWARDER_OPEN_CARRIER_FORM_UNDEFINED_SYMBOL');
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
