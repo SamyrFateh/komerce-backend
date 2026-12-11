@@ -79,6 +79,11 @@ function onStatus(input,id,state,progress,{reconciliation=false}={}){
  const done=journal.recordReadback(j.dir,j.context,{stage_id:id,intent_id:st.pending.intent_id,order:st.order,evidence_sha256:hash(bytes)});
  console.log('[VERT] '+done.completed.length+'/14 '+id);
 }
+function isShipmentReference(ref){return typeof ref==='string'&&/^EXP-\d{4}-\d{4,}$/.test(ref);}
+function assertShipmentBinding(checkpoint,binding){
+ check(isShipmentReference(checkpoint?.shipment_ref)&&checkpoint.shipment_ref===binding?.shipment_ref&&checkpoint.shipment_id===binding.shipment_id&&
+ checkpoint.box_id===binding.box_id&&checkpoint.allocation_id===binding.allocation_id&&checkpoint.parcel_id===binding.parcel_id,'LOCAL_SHIPMENT_BINDING_DRIFT');
+}
 function departureMarker(input){return path.join(path.dirname(input.out),'m06-local-departure-'+input.buyerProof.order.reference+'.write-journal.json');}
 function validateDepartureArtifacts(input,p,report){
  const ref=input.buyerProof.order.reference, id='M06_SHIPMENT_HANDOVER';
@@ -117,4 +122,4 @@ async function holdFailure(browser,page,out,stage){
  console.log('RAPPORT '+path.join(out,'progress.json')+' — navigateur fige. Fermez toutes les fenetres pour rendre la main.');
  await new Promise(resolve=>{if(!browser.isConnected()||browser.contexts().every(c=>c.pages().length===0))return resolve();browser.once('disconnected',resolve);for(const c of browser.contexts())for(const p of c.pages())p.on('close',()=>{if(browser.contexts().every(c=>c.pages().length===0))resolve();});});
 }
-module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture};
+module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding};

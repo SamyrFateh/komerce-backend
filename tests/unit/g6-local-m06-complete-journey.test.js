@@ -97,3 +97,19 @@ test('departure reconciliation requires the complete original attempt and never 
   expect(()=>validateDepartureArtifacts(input,progress,report)).toThrow();
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('server-assigned shipment reference is bound to the exact authenticated lineage across all downstream actors',()=>{
+ const {isShipmentReference,assertShipmentBinding}=require('../../scripts/recette/local/m06-stage-checkpoint');
+ const binding={shipment_ref:'EXP-2026-0008',shipment_id:'shipment',box_id:'box',allocation_id:'allocation',parcel_id:'parcel'};
+ expect(isShipmentReference('EXP-2026-0008')).toBe(true);
+ expect(isShipmentReference('EXP-2027-12345')).toBe(true);
+ expect(isShipmentReference('G6-M06-EXP-KM-IT01-ASNLQ00')).toBe(false);
+ expect(isShipmentReference('EXP-2026-0008/transition')).toBe(false);
+ expect(()=>assertShipmentBinding(binding,binding)).not.toThrow();
+ for(const k of Object.keys(binding))expect(()=>assertShipmentBinding({...binding,[k]:'other'},binding)).toThrow('LOCAL_SHIPMENT_BINDING_DRIFT');
+ for(const name of ['forwarder','customs','relay','pickup']){
+  const source=fs.readFileSync(path.join(__dirname,'../../scripts/recette/local/adapters',name+'.cjs'),'utf8');
+  expect(source).toContain('assertShipmentBinding(c,input.shipment_binding)');
+  expect(source).not.toContain('G6-M06-EXP-');
+ }
+});

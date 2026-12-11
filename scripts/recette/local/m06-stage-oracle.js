@@ -59,8 +59,18 @@ async function verify(x){
   const stageMap={M06_SHIPMENT_HANDOVER:'handed_over',M06_FORWARDER:'arrived',M06_CUSTOMS:'local_delivery',M06_RELAY_RECEIPT:'relay_received'};
   if(stageMap[x.stage]){
    const c=x.report?.checkpoint;
-   check(c?.order_id===id&&c.order_reference===ref&&c.po_id===po.id&&c.quantity===3&&c.stage===stageMap[x.stage]&&c.shipment_ref==='G6-M06-EXP-'+ref,'LOCAL_ORACLE_SHIPMENT_CHECKPOINT_DRIFT');
-   shipment=await one('SELECT id,stage,transport_mode FROM international_shipments WHERE id=$1',[c.shipment_id],'LOCAL_ORACLE_SHIPMENT_NOT_FOUND');
+   check(c?.order_id===id&&c.order_reference===ref&&c.po_id===po.id&&c.quantity===3&&c.stage===stageMap[x.stage]&&require('./m06-stage-checkpoint').isShipmentReference(c.shipment_ref),'LOCAL_ORACLE_SHIPMENT_CHECKPOINT_DRIFT');
+   shipment=await one(`SELECT s.id,s.reference,s.stage,s.transport_mode FROM international_shipments s
+     JOIN international_shipment_hub_units l ON l.shipment_id=s.id AND l.physical_unit_id=$2
+     JOIN hub_physical_units b ON b.id=l.physical_unit_id AND b.reference=$3
+     JOIN markets m ON m.id=s.market_id AND m.id=b.market_id AND m.code='KM'
+     WHERE s.id=$1 AND s.reference=$4 AND EXISTS(
+      SELECT 1 FROM hub_box_effective_placements e JOIN hub_purchase_allocations a ON a.id=e.allocation_id
+      JOIN purchase_lines pl ON pl.id=a.purchase_line_id JOIN order_items i ON i.id=pl.order_item_id
+      WHERE e.box_unit_id=b.id AND a.id=$5 AND a.order_id=$6 AND i.order_id=$6 AND pl.purchase_order_id=$7)
+     AND EXISTS(SELECT 1 FROM parcels p WHERE p.id=$8 AND p.order_id=$6)
+     AND (SELECT count(*) FROM international_shipment_hub_units h WHERE h.shipment_id=s.id)=1`,
+    [c.shipment_id,c.box_id,c.box_ref,c.shipment_ref,c.allocation_id,id,po.id,c.parcel_id],'LOCAL_ORACLE_SHIPMENT_LINEAGE_NOT_UNIQUE');
    check(shipment.stage===stageMap[x.stage],'LOCAL_ORACLE_SHIPMENT_STAGE_DRIFT');
    check(shipment.transport_mode==='sea',shipment.transport_mode==='air'?'LOCAL_ORACLE_SHIPMENT_MODE_AIR':'LOCAL_ORACLE_SHIPMENT_MODE_NOT_SEA');
    if(at('M06_SHIPMENT_HANDOVER')){
@@ -92,7 +102,7 @@ async function verify(x){
   if(since('M06_CLIENT_PICKUP'))check(o.status==='collected'&&exact(pickups,'reference_ordinal')&&pickups.every(r=>r.collection_scan_id),'LOCAL_ORACLE_PICKUP_DRIFT');
   if(at('M06_SAV_ORACLE'))check(x.report?.screen?.remaining_returnable===3&&x.report.screen.sav_create_post_count===0&&x.report.screen.dossier_opened===false,'LOCAL_ORACLE_SAV_REPORT_DRIFT');
   await runtime();
-  return {stage_id:x.stage,order_id:id,order_reference:ref,independent_pg_readback:true,order_status:o.status,paid:true,po_id:po?.id||null,po_status:po?.status||null,shipment_stage:shipment?.stage||null,ordinals:[1,2,3],label_ordinals:labels.map(v=>Number(v.ordinal)),receipt_ordinals:receipts.map(v=>Number(v.ordinal)),pickup_ordinals:pickups.map(v=>Number(v.reference_ordinal)),external_supplier_payment_rows:po?.external_payments||0,certified:false};
+  return {stage_id:x.stage,order_id:id,order_reference:ref,independent_pg_readback:true,order_status:o.status,paid:true,po_id:po?.id||null,po_status:po?.status||null,shipment_stage:shipment?.stage||null,shipment_binding:shipment?{shipment_id:shipment.id,shipment_ref:shipment.reference,box_id:x.report.checkpoint.box_id,allocation_id:x.report.checkpoint.allocation_id,parcel_id:x.report.checkpoint.parcel_id}:null,ordinals:[1,2,3],label_ordinals:labels.map(v=>Number(v.ordinal)),receipt_ordinals:receipts.map(v=>Number(v.ordinal)),pickup_ordinals:pickups.map(v=>Number(v.reference_ordinal)),external_supplier_payment_rows:po?.external_payments||0,certified:false};
  }finally{await db.end().catch(()=>{});}
 }
 if(require.main===module)verify(JSON.parse(fs.readFileSync(0,'utf8'))).then(r=>console.log(JSON.stringify(r))).catch(e=>{const m=String(e.message||''),code=String(e.code||'');console.error(/^(?:LOCAL|G6|V44)_[A-Z0-9_]+$/.test(m)?m:/^[0-9A-Z]{5}$/.test(code)?'LOCAL_STAGE_ORACLE_SQL_'+code:'LOCAL_STAGE_ORACLE_QUERY_FAILED');process.exitCode=1;});

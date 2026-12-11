@@ -41,7 +41,7 @@ async function runtime(){const v=await (await fetch(BASE+'/health/version',{redi
  check(d?.target?.db_fingerprint===input.fingerprint&&d.target.identity?.komerce_env==='test'&&!d.target.identity?.railway_environment,'LOCAL_RUNTIME_DRIFT');
 }
 async function gesture(actor,key,endpoint,button,validate){
- check(!armed&&endpoint.startsWith('/api/admin/workspaces/shipping-customs/market/KM/international/G6-M06-EXP-'+REF+'/')&&/\/(box-scan|transition|tracking)$/.test(endpoint)&&!endpoint.includes('?'),'LOCAL_GESTURE_SCOPE');await runtime();
+ check(!armed&&endpoint.startsWith('/api/admin/workspaces/shipping-customs/market/KM/international/'+input.shipment_binding.shipment_ref+'/')&&/\/(box-scan|transition|tracking)$/.test(endpoint)&&!endpoint.includes('?'),'LOCAL_GESTURE_SCOPE');await runtime();
  await button.waitFor({state:'visible',timeout:20000});check(await button.isEnabled(),'LOCAL_UI_DISABLED_'+key);
  console.log('[RUNNING] M06_FORWARDER / '+key);
  const ticket={key,endpoint,validate,count:0};armed=ticket;
@@ -91,7 +91,8 @@ async function main(){
  const previous=path.join(path.dirname(OUT),'departure');
  const prev=JSON.parse(fs.readFileSync(path.join(previous,'report.json'),'utf8')),pr=JSON.parse(fs.readFileSync(path.join(previous,'progress.json'),'utf8'));
  const c=prev.checkpoint;
- check(prev.reference===REF&&prev.environment==='LOCAL_TECHNICAL_ONLY'&&prev.certified===false&&prev.verdict==='LOCAL_M06_SHIPMENT_HANDOVER_PASS'&&pr.steps.filter(x=>x.state==='PASS').length===9&&c?.scenario_id==='M06'&&c.quantity===3&&c.order_id===ID&&c.po_id===PO&&c.order_reference===REF&&c.stage==='handed_over'&&c.box_state==='DISPATCHED'&&c.shipment_ref==='G6-M06-EXP-'+REF&&[c.parcel_id,c.allocation_id,c.box_id,c.shipment_id].every(x=>UUID.test(x)),'LOCAL_DEPARTURE_EVIDENCE_INVALID');
+ require('../m06-stage-checkpoint').assertShipmentBinding(c,input.shipment_binding);
+ check(prev.reference===REF&&prev.environment==='LOCAL_TECHNICAL_ONLY'&&prev.certified===false&&prev.verdict==='LOCAL_M06_SHIPMENT_HANDOVER_PASS'&&pr.steps.filter(x=>x.state==='PASS').length===9&&c?.scenario_id==='M06'&&c.quantity===3&&c.order_id===ID&&c.po_id===PO&&c.order_reference===REF&&c.stage==='handed_over'&&c.box_state==='DISPATCHED'&&c.shipment_ref===input.shipment_binding.shipment_ref&&[c.parcel_id,c.allocation_id,c.box_id,c.shipment_id].every(x=>UUID.test(x)),'LOCAL_DEPARTURE_EVIDENCE_INVALID');
  const finances=(await db.query(`SELECT (SELECT count(*)::int FROM purchase_order_authorizations WHERE purchase_order_id=$1 AND authorization_type='supplier_payment') AS authorizations,(SELECT count(*)::int FROM supplier_execution_payments WHERE purchase_order_id=$1) AS external_payments,(SELECT count(*)::int FROM local_stock_allocations WHERE order_id=$2) AS local_allocations`,[PO,ID])).rows[0];
  check(finances.authorizations===1&&finances.external_payments===0&&finances.local_allocations===0,'LOCAL_FINANCE_DRIFT');
  const r4=r4Factory(),hubProof='SIM-LOCAL-M06-'+REF+'-HUB-HANDOVER',handoffProof='SIM-LOCAL-M06-'+REF+'-HANDOFF',acceptedProof='SIM-LOCAL-M06-'+REF+'-CARRIER-ACCEPTED';

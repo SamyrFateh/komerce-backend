@@ -138,6 +138,11 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    const g=groupFor(j.state.next_stage);check(g,'LOCAL_STAGE_ADAPTER_MISSING');
    transition='ATTEST_'+j.state.next_stage;await runtime();const completed=j.state.completed.map(c=>c.stage_id);
    const scope=g.name==='early'?{}:await bindScope();
+   if(['forwarder','customs','relay','pickup','sav'].includes(g.name)){
+    const binding=proofs.M06_SHIPMENT_HANDOVER?.oracle?.shipment_binding;
+    check(require('./m06-stage-checkpoint').isShipmentReference(binding?.shipment_ref),'LOCAL_AUTHENTICATED_SHIPMENT_BINDING_REQUIRED');
+    scope.shipment_binding=binding;
+   }
    transition='BIND_ADAPTER_'+g.name.toUpperCase();const c=k=>accounts[k];
    const params={early:{accounts},receipt:{...c('hub'),director:c('director').email,directorPassword:c('director').password},kombox:c('hub'),departure:c('hub'),forwarder:c('forwarder'),customs:{actors:{admin:c('admin'),agent_hub:c('hub')}},relay:{actors:{admin:c('admin'),agent_relais:c('relay')}},pickup:{actors:{client:c('client'),agent_relais:c('relay')}},sav:{actors:{agent_relais:c('relay')}}}[g.name];
    const out=path.join(runRoot,g.name);

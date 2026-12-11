@@ -41,7 +41,7 @@ async function runtime(){const v=await (await fetch(BASE+'/health/version',{redi
  check(d?.target?.db_fingerprint===input.fingerprint&&d.target.identity?.komerce_env==='test'&&!d.target.identity?.railway_environment,'LOCAL_RUNTIME_DRIFT');
 }
 async function gesture(actor,key,endpoint,button,validate){
- check(!armed&&endpoint===API+'/relay-shipments/G6-M06-EXP-'+REF+'/receive','LOCAL_GESTURE_SCOPE');await runtime();
+ check(!armed&&endpoint===API+'/relay-shipments/'+input.shipment_binding.shipment_ref+'/receive','LOCAL_GESTURE_SCOPE');await runtime();
  await button.waitFor({state:'visible',timeout:20000});check(await button.isEnabled(),'LOCAL_UI_DISABLED_'+key);
  console.log('[RUNNING] M06_RELAY_RECEIPT / '+key);
  const ticket={key,endpoint,validate,count:0,ctx:actor.page.context()};armed=ticket;
@@ -82,7 +82,7 @@ function r4Factory(){
  const localRequire=name=>{if(name==='./canonical/actors/human-gestures')return gestures;throw Error('LOCAL_R4_REQUIRE '+name);};
  let activeKey='customs-create';
  const exactHandoverPost=async({page,endpoint,button,body,blocked})=>{
-  check(endpoint===BASE+'/api/admin/workspaces/shipping-customs/market/KM/customs/shipments'||endpoint.startsWith(BASE+'/api/admin/workspaces/shipping-customs/market/KM/international/G6-M06-EXP-'+REF+'/'),'LOCAL_R4_ENDPOINT');
+  check(endpoint===BASE+'/api/admin/workspaces/shipping-customs/market/KM/customs/shipments'||endpoint.startsWith(BASE+'/api/admin/workspaces/shipping-customs/market/KM/international/'+input.shipment_binding.shipment_ref+'/'),'LOCAL_R4_ENDPOINT');
   const json=await gesture({page,blocked},activeKey,endpoint.slice(BASE.length),button,b=>isDeepStrictEqual(b,body));
   check(json.ok===true,'LOCAL_R4_RESPONSE_INVALID');return {status:report.events.at(-1).http,result:json.result};
  };
@@ -105,7 +105,8 @@ async function main(){
  const previous=path.join(path.dirname(OUT),'customs');
  const prev=JSON.parse(fs.readFileSync(path.join(previous,'report.json'),'utf8')),pr=JSON.parse(fs.readFileSync(path.join(previous,'progress.json'),'utf8'));
  const c=prev.checkpoint;
- check(prev.reference===REF&&prev.environment==='LOCAL_TECHNICAL_ONLY'&&prev.certified===false&&prev.verdict==='LOCAL_M06_CUSTOMS_PASS'&&pr.steps.filter(x=>x.state==='PASS').length===11&&c?.scenario_id==='M06'&&c.quantity===3&&c.order_id===ID&&c.po_id===PO&&c.order_reference===REF&&c.stage==='local_delivery'&&c.box_state==='DISPATCHED'&&c.shipment_ref==='G6-M06-EXP-'+REF&&[c.parcel_id,c.allocation_id,c.box_id,c.shipment_id].every(x=>UUID.test(x))&&prev.customs?.length===5&&prev.after?.physical?.custody?.length===4&&prev.after?.record?.status==='declared','LOCAL_CUSTOMS_EVIDENCE_INVALID');
+ require('../m06-stage-checkpoint').assertShipmentBinding(c,input.shipment_binding);
+ check(prev.reference===REF&&prev.environment==='LOCAL_TECHNICAL_ONLY'&&prev.certified===false&&prev.verdict==='LOCAL_M06_CUSTOMS_PASS'&&pr.steps.filter(x=>x.state==='PASS').length===11&&c?.scenario_id==='M06'&&c.quantity===3&&c.order_id===ID&&c.po_id===PO&&c.order_reference===REF&&c.stage==='local_delivery'&&c.box_state==='DISPATCHED'&&c.shipment_ref===input.shipment_binding.shipment_ref&&[c.parcel_id,c.allocation_id,c.box_id,c.shipment_id].every(x=>UUID.test(x))&&prev.customs?.length===5&&prev.after?.physical?.custody?.length===4&&prev.after?.record?.status==='declared','LOCAL_CUSTOMS_EVIDENCE_INVALID');
  const finances=(await db.query(`SELECT (SELECT count(*)::int FROM purchase_order_authorizations WHERE purchase_order_id=$1 AND authorization_type='supplier_payment') AS authorizations,(SELECT count(*)::int FROM supplier_execution_payments WHERE purchase_order_id=$1) AS external_payments,(SELECT count(*)::int FROM local_stock_allocations WHERE order_id=$2) AS local_allocations`,[PO,ID])).rows[0];
  check(finances.authorizations===1&&finances.external_payments===0&&finances.local_allocations===0,'LOCAL_FINANCE_DRIFT');
  const {rows:eligible}=await db.query("SELECT u.id FROM users u JOIN e2e_test_accounts e ON e.user_id=u.id JOIN orders o ON o.relais_id=u.relais_id WHERE o.id=$1 AND u.email=$2 AND u.role='agent_relais'",[ID,input.actors.agent_relais.email]);
