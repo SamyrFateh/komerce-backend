@@ -315,7 +315,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 > Infrastructure transversale consommée par toutes les features : middleware non-auth (error-handler, rate-limit, request-id, upload, validate), utilitaires partagés (logger, phone, rates, reference, rules), barrel de validation Joi, et bootstrap applicatif (Express, routes, crons, env, sécurité, migrations startup).
 
-- services: 3
+- services: 4
 - middleware: 7
 - utils: 5
 - validators: 1
@@ -328,11 +328,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - db: 16
 - routes: 1
 - config: 12
-- tests: 109
+- tests: 110
 - tables owned (lifecycle): 3 — `schema_migrations`, `outbox_events`, `physical_outcome_receipts`
 - tables written: 10
 - interfaces exposed: 4
-- internal APIs: 11
+- internal APIs: 12
 - dependencies (consumes): 18 — market, auth, auth-identity, catalog, customs, dashboard, economic-engine, inventory, logistics, market-delegation, notifications, platform-ops, orders, payments, recommendations, shared-cart, settlement, wallet
 - consumers: 34 — auth, auth-identity, auth-passkey, business-rules, catalog, customs, dashboard, documents, economic-engine, external-provider-contracts, incident-management, inventory, local-stock, logistics, loyalty, market, market-autonomy, market-control-plane, market-delegation, market-operator-dashboard, notifications, orders, payments, platform-ops, providers-services, purchasing, recommendations, refunds, settlement, shared-cart, sourcing, unsold-resolution, wallet, decision-signals
 
@@ -1799,6 +1799,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `seedIncident` | `services/incident-write-service.js` | incident-management | resolved |
 | `scanOverdueIncidents` | `services/incident-escalation.js` | incident-management | resolved |
 | `assertParcelTransitionAllowed` | `services/parcel-transition-guard.js` | incident-management | resolved |
+| `—` | `services/g6-local-recipe-scope-guard.js` | infrastructure | resolved |
 | `—` | `middleware/error-handler.js` | infrastructure | resolved |
 | `—` | `middleware/rate-limit.js` | infrastructure | resolved |
 | `—` | `middleware/request-id.js` | infrastructure | resolved |
@@ -2472,7 +2473,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2744 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2746 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 15 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2746,7 +2747,7 @@ Meta Graph monté : oui.
 | orders | documents | static-code, interface | 10 | **DECLARED_AND_OBSERVED** |
 | orders | economic-engine | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | orders | incident-management | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| orders | infrastructure | static-code, interface | 72 | **DECLARED_AND_OBSERVED** |
+| orders | infrastructure | static-code, interface | 73 | **DECLARED_AND_OBSERVED** |
 | orders | local-stock | static-code, interface | 5 | **DECLARED_AND_OBSERVED** |
 | orders | logistics | static-code, interface, data-read | 50 | **DECLARED_AND_OBSERVED** |
 | orders | loyalty | static-code | 7 | **DECLARED_AND_OBSERVED** |
@@ -2786,7 +2787,7 @@ Meta Graph monté : oui.
 | platform-ops | documents | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | platform-ops | economic-engine | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | platform-ops | incident-management | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| platform-ops | infrastructure | static-code, interface | 32 | **DECLARED_AND_OBSERVED** |
+| platform-ops | infrastructure | static-code, interface | 33 | **DECLARED_AND_OBSERVED** |
 | platform-ops | logistics | static-code, interface, data-read | 14 | **DECLARED_AND_OBSERVED** |
 | platform-ops | notifications | static-code | 4 | **OBSERVED_UNDECLARED** |
 | platform-ops | orders | static-code, interface, data-read | 21 | **DECLARED_AND_OBSERVED** |
@@ -2812,7 +2813,7 @@ Meta Graph monté : oui.
 | purchasing | economic-engine | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | purchasing | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | incident-management | static-code | 4 | **DECLARED_AND_OBSERVED** |
-| purchasing | infrastructure | static-code | 68 | **DECLARED_AND_OBSERVED** |
+| purchasing | infrastructure | static-code | 73 | **DECLARED_AND_OBSERVED** |
 | purchasing | logistics | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
 | purchasing | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | notifications | static-code | 15 | **DECLARED_AND_OBSERVED** |
