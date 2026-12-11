@@ -20,6 +20,8 @@ jest.mock('../../services/hub-authorization-service', () => ({
   assertPaymentAuthorized: (...a) => mockAssertPaymentAuthorized(...a),
 }));
 
+const mockNoExternalPayment=jest.fn();
+jest.mock('../../services/g6-local-recipe-scope-guard',()=>({assertNoExternalSupplierPayment:(...args)=>mockNoExternalPayment(...args)}));
 const state = require('../../services/supplier-payment-state');
 const { executeSupplierPayment } = require('../../services/supplier-payment-orchestrator');
 
@@ -35,6 +37,7 @@ const prepared = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockNoExternalPayment.mockReset();mockNoExternalPayment.mockResolvedValue(undefined);
   state.prepareSupplierPayment.mockResolvedValue(prepared);
   state.canInvokeProviderPayment.mockResolvedValue({
     allowed:true,
@@ -192,4 +195,11 @@ test('P04 : sans autorisation de paiement de la directrice, aucun appel fourniss
     .rejects.toMatchObject({ code: 'SUPPLIER_PAYMENT_NOT_AUTHORIZED' });
   expect(invoke).not.toHaveBeenCalled();
   expect(state.markPaymentRequested).not.toHaveBeenCalled();
+});
+
+test('refuse le paiement fournisseur local avant preparation et appel distant',async()=>{
+ mockNoExternalPayment.mockRejectedValueOnce(Object.assign(new Error('LOCAL_RECIPE_EXTERNAL_PAYMENT_FORBIDDEN'),{code:'LOCAL_RECIPE_EXTERNAL_PAYMENT_FORBIDDEN'}));
+ const invoke=jest.fn();
+ await expect(executeSupplierPayment({}, {payment:{purchaseOrderId:'po-1'},invokeProviderPayment:invoke})).rejects.toThrow('LOCAL_RECIPE_EXTERNAL_PAYMENT_FORBIDDEN');
+ expect(state.prepareSupplierPayment).not.toHaveBeenCalled();expect(invoke).not.toHaveBeenCalled();
 });

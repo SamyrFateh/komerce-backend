@@ -31814,6 +31814,12 @@
       {
         "feature": "infrastructure",
         "fn": null,
+        "file": "services/g6-local-recipe-scope-guard.js",
+        "status": "resolved"
+      },
+      {
+        "feature": "infrastructure",
+        "fn": null,
         "file": "middleware/error-handler.js",
         "status": "resolved"
       },
