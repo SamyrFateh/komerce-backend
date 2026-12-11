@@ -80,7 +80,7 @@ async function run(args){
  return {...imported,verdict:'LOCAL_N33_TWO_VARIANT_PATHS_TECHNICAL_ONLY',variant_mode:'BOTH',variant_legs:[local,imported],full_chain_certified:false};
 }
 async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null}){
- const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
+ const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N36','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
  const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N06','N28','N30','N31','N09','N07','N08','N33','N10'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
  const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33',stockEdge=scenario==='N04',priceEdge=scenario==='N06',importVariant=multi&&variantMode==='IMPORT';
@@ -804,6 +804,10 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     for(const poId of poIds)documents.push(await canonicalNegative.oracleN37(db,{orderId:order.id,reference:order.reference,poId}));
     const finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
     pass('N37_DOCUMENTS_ORACLE',{documents,finance});
+   }else if(scenario==='N36'){
+    stage('N36_MANUAL_PROVENANCE_ORACLE');const oracle=await canonicalNegative.oracleN36(db,{orderId:order.id});
+    const finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
+    pass('N36_MANUAL_PROVENANCE_ORACLE',{oracle,finance,typed_aliases_only:true,canonical_manual_fill:true,hardware_scanner_used:false});
    }else if(scenario==='N35'){
     stage('N35_ECO_ORACLE');const eco=await canonicalNegative.oracleN35(db,{orderId:order.id});
     pass('N35_ECO_ORACLE',{eco,full_economic_certification:false});

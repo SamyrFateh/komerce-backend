@@ -189,12 +189,12 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  check(actual.length===all.length&&actual.reduce((n,r)=>n+r.quantity,0)===expectedUnits&&equal(sorted(actual.map(x=>x.allocation_id)),sorted(all.map(x=>x.allocation_id))),'LOCAL_IMPORT_RECEIPT_TOTAL_DRIFT');
  const workshops=workshopPlan(all,d.fillable,market,effectiveRail);
  pass('HUB_RECEIVING_READBACK',{units:expectedUnits,allocation_ids:all.map(a=>a.allocation_id),workshops:workshops.map(w=>({key:w.key,allocation_ids:w.allocations.map(a=>a.allocation_id)}))});
- const incomplete=scenario==='N15',packStage=incomplete?'N15_KOMBOX_INCOMPLETE':'HUB_KOMBOX_DIRECT';
+ const manual=scenario==='N36',incomplete=scenario==='N15',packStage=incomplete?'N15_KOMBOX_INCOMPLETE':'HUB_KOMBOX_DIRECT';
  if(incomplete)check(workshops.length===1&&all.length===1&&expectedUnits===2&&foreignArticle&&typeof probe==='function','LOCAL_N15_SCOPE');
  stage(packStage);
  const boxes=[],globalOrdinals=[];
  for(const w of workshops){
-  await attest();const frame=await ui.nativeHub(page);
+  await attest();let frame=await ui.nativeHub(page);
   await ui.nativePack(frame,page,w.key);
   const created=await gesture('create-box-'+w.key,API+'/boxes',frame.locator('[data-do="new-box"]'),(b,r)=>equal(b,{workshop:{relay:w.relay,rail:w.rail}})&&!!r.headers()['idempotency-key'],[201]);
   const box=created.physical_unit;check(UUID.test(box?.id||'')&&/^[A-Za-z0-9_.:-]{3,128}$/.test(box.reference||''),'LOCAL_IMPORT_BOX_ID');
@@ -217,15 +217,44 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   check(new Set(scans.map(x=>x.label_id)).size===scans.length&&new Set(scans.map(x=>x.qr)).size===scans.length,'LOCAL_IMPORT_BOX_DUPLICATE_LABEL');
   await ui.nativePack(frame,page,w.key);
   const scanned=[];
-  async function identify(){await ui.manualScan(frame,page);await humanFill(page,frame.locator('#boxScan'),bl[0].qr_value);await humanClick(page,frame.locator('[data-do="identify-box"]'));await frame.locator('#toast').filter({hasText:'KOMBOX reconnue'}).waitFor({state:'visible',timeout:15000});}
+  const boxCode=manual?bl[0].short_alias:bl[0].qr_value;
+  check(!manual||/^[A-HJ-NP-Z2-9]{8}$/.test(boxCode),'LOCAL_N36_BOX_ALIAS');
+  async function identify(){await ui.manualScan(frame,page);await humanFill(page,frame.locator('#boxScan'),boxCode);await humanClick(page,frame.locator('[data-do="identify-box"]'));await frame.locator('#toast').filter({hasText:'KOMBOX reconnue'}).waitFor({state:'visible',timeout:15000});}
   for(const x of incomplete?scans.slice(0,1):scans){
-   await identify();await ui.manualScan(frame,page,'#unitScan');await humanFill(page,frame.locator('#unitScan'),x.qr);
-   await gesture('fill-'+x.label_id,API+'/boxes/'+box.id+'/fill',frame.locator('[data-do="scan-unit"][data-id='+JSON.stringify(box.reference)+']'),b=>equal(b,{from_unit_id:x.receipt_unit_id,allocation_id:x.allocation_id,quantity:1,box_reference_scan:bl[0].qr_value,evidence_method:'SCAN',evidence_code:x.qr}),[200,201]);
+   if(manual){
+    // Use the canonical explicit MANUAL field, not the native SCAN gesture
+    // with an alias substituted. Same physical writer and same allocation.
+    await humanGoto(page,BASE+'/admin/hub-live?view=execute&market='+market,{waitUntil:'domcontentloaded'});
+    const tab=page.getByRole('tab',{name:'Dossiers'});await tab.waitFor({state:'visible',timeout:25000});await humanClick(null,tab);
+    const details=page.locator('[data-hub-physical-details]');await details.waitFor({state:'attached',timeout:25000});
+    if(!await details.evaluate(e=>e.open))await humanClick(null,details.locator('summary').first());
+    const section=page.locator('[data-supply-boxes]');await section.waitFor({state:'visible',timeout:25000});
+    const row=section.locator('tr').filter({has:page.getByText(box.reference,{exact:true})});await row.waitFor({state:'visible',timeout:25000});
+    check(await row.count()===1&&/^[A-HJ-NP-Z2-9]{8}$/.test(x.alias),'LOCAL_N36_MANUAL_FORM_SCOPE');
+    const alloc=w.allocations.find(a=>a.allocation_id===x.allocation_id);check(alloc?.receipt_reference,'LOCAL_N36_ALLOCATION_SCOPE');
+    await humanFill(null,row.locator('[data-hub-box-scan]'),box.reference);
+    const item=row.getByRole('combobox',{name:'Article réceptionné à placer dans '+box.reference});await item.waitFor({state:'visible',timeout:15000});
+    const opts=[];for(const opt of await item.locator('option').all())if(((await opt.textContent())||'').includes(alloc.receipt_reference))opts.push(await opt.getAttribute('value'));
+    check(opts.length===1,'LOCAL_N36_FILLABLE_UNIT_AMBIGUOUS');await humanSelect(null,item,opts[0]);
+    await humanSelect(null,row.getByRole('combobox',{name:'Mode de preuve du scan article dans '+box.reference}),'MANUAL');
+    await humanFill(null,row.getByRole('textbox',{name:'Code physique de l’article à placer dans '+box.reference}),x.alias);
+    const proof='SIM-LOCAL-N36-'+order.reference;
+    await humanFill(null,row.getByRole('textbox',{name:'Preuve du constat manuel pour '+box.reference}),proof);
+    await humanFill(null,row.getByRole('spinbutton',{name:'Quantité de cet article à placer dans '+box.reference}),'1');
+    const want={from_unit_id:x.receipt_unit_id,allocation_id:x.allocation_id,quantity:1,box_reference_scan:box.reference,evidence_method:'MANUAL',evidence_code:x.alias,evidence_ref:proof};
+    await gesture('fill-manual-'+x.label_id,API+'/boxes/'+box.id+'/fill',row.locator('[data-workspace-action="fill-box"]'),b=>equal(b,want),[200,201]);
+    const manualRows=await q("SELECT p.evidence_method::text,p.evidence_ref FROM hub_box_effective_placements e JOIN hub_physical_unit_placements p ON p.id=e.placement_id WHERE e.box_unit_id=$1",[box.id]);
+    check(manualRows.length===scanned.length+1&&manualRows.every(y=>y.evidence_method==='MANUAL'&&y.evidence_ref===proof),'LOCAL_N36_MANUAL_PLACEMENT_DRIFT');
+   }else{
+    await identify();await ui.manualScan(frame,page,'#unitScan');await humanFill(page,frame.locator('#unitScan'),x.qr);
+    await gesture('fill-'+x.label_id,API+'/boxes/'+box.id+'/fill',frame.locator('[data-do="scan-unit"][data-id='+JSON.stringify(box.reference)+']'),b=>equal(b,{from_unit_id:x.receipt_unit_id,allocation_id:x.allocation_id,quantity:1,box_reference_scan:bl[0].qr_value,evidence_method:'SCAN',evidence_code:x.qr}),[200,201]);
+   }
    scanned.push(x);
    const pg=await readScans(box.id),placed=await readPlacements(box.id);
    check(pg.length===scanned.length&&scanned.every(s=>pg.some(p=>p.label_id===s.label_id&&p.allocation_id===s.allocation_id&&p.box_unit_id===box.id))&&placed.reduce((n,p)=>n+Number(p.quantity),0)===scanned.length&&placed.every(p=>!p.bag_unit_id&&scanned.some(s=>s.allocation_id===p.allocation_id))&&w.allocations.every(a=>placed.filter(p=>p.allocation_id===a.allocation_id).reduce((n,p)=>n+Number(p.quantity),0)===scanned.filter(s=>s.allocation_id===a.allocation_id).length),'LOCAL_IMPORT_BOX_SCAN_PG_DRIFT');
-   await frame.locator('#toast').filter({hasText:'Enregistré par le serveur ; lecture rafraîchie.'}).waitFor({state:'visible',timeout:20000});
+   if(!manual)await frame.locator('#toast').filter({hasText:'Enregistré par le serveur ; lecture rafraîchie.'}).waitFor({state:'visible',timeout:20000});
   }
+  if(manual){frame=await ui.nativeHub(page);await ui.nativeDossier(frame,page,'pack:'+w.key);}
   if(incomplete){
    const f=foreignArticle,x=scanned[0],endpoint=API+'/boxes/'+box.id;
    const n=req('./scripts/recette/canonical/negative-scenarios');
@@ -246,7 +275,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   }
   const weight='1.5'; // Explicit simulated measurement; not carrier weight evidence.
   await identify();await humanFill(page,frame.locator('#weight'),weight);await humanCheck(page,frame.locator('#sealChecked'));
-  const closed=await gesture('close-'+box.id,API+'/boxes/'+box.id+'/close',frame.locator('[data-do="seal"][data-id='+JSON.stringify(box.reference)+']'),b=>b?.box_reference_scan===bl[0].qr_value&&Number(b.weight_kg)===Number(weight)&&Object.keys(b).length===2,[200,201]);
+  const closed=await gesture('close-'+box.id,API+'/boxes/'+box.id+'/close',frame.locator('[data-do="seal"][data-id='+JSON.stringify(box.reference)+']'),b=>b?.box_reference_scan===boxCode&&Number(b.weight_kg)===Number(weight)&&Object.keys(b).length===2,[200,201]);
   check(closed.state==='PACKED','LOCAL_IMPORT_BOX_CLOSE_RESPONSE');
   const pg=await readBox(box.id),fresh=await ui.dossier(page),match=fresh.boxes.filter(x=>x.unit_id===box.id&&x.reference===box.reference&&x.state==='PACKED');
   check(pg.length===1&&pg[0].state==='PACKED'&&Number(pg[0].gross_weight_kg)===Number(weight)&&match.length===1&&w.allocations.every(a=>match[0].contents?.filter(c=>c.allocation_id===a.allocation_id).reduce((n,c)=>n+Number(c.qty),0)===a.quantity),'LOCAL_IMPORT_BOX_CLOSE_READBACK');

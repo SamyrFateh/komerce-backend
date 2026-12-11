@@ -66,6 +66,8 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
  const importOrdinals=physical.ordinals||Array.from({length:quantity},(_,i)=>i+1);
  check(require('./campaign-import-departure').importOrdinalScope(importOrdinals,quantity,physical.local_ordinal),'LOCAL_IMPORT_RELAY_ORDINAL_SCOPE');
  const c={order_id:order.id,order_reference:order.reference,quantity,...(mixed?{ordinals:importOrdinals}:{})};
+ const manual=scenario==='N36';
+ const typed=l=>{if(!manual)return l.code;check(/^[A-HJ-NP-Z2-9]{8}$/.test(l.alias||''),'LOCAL_N36_RELAY_ALIAS_SCOPE');return l.alias;};
  const checkLocal=async()=>{
   if(!mixed)return;
   await mixedCheckpoint.isolation();
@@ -89,7 +91,7 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
   return {o,items};
  };
  const bindings=async()=>q("SELECT r.ordinal,r.order_item_id,r.shipment_receipt_id,r.local_scan_id,l.label_id,s.shipment_id,s.box_unit_id FROM order_reference_unit_receipts r JOIN order_reference_unit_labels l ON l.order_id=r.order_id AND l.ordinal=r.ordinal JOIN international_shipment_relay_receipts s ON s.id=r.shipment_receipt_id WHERE r.order_id=$1 ORDER BY r.ordinal",[order.id]);
- const readLabels=async(ship)=>q("SELECT l.id label_id,l.qr_value code,a.id allocation_id,a.order_id,a.order_item_id,b.id box_unit_id,b.reference box_reference,bl.short_alias box_code,u.ordinal FROM hub_scan_labels l JOIN hub_purchase_allocations a ON a.id=l.allocation_id JOIN hub_scan_label_box_scans bs ON bs.label_id=l.id AND bs.removed_at IS NULL JOIN international_shipment_hub_units h ON h.physical_unit_id=bs.box_unit_id AND h.shipment_id=$1 JOIN hub_physical_units b ON b.id=h.physical_unit_id JOIN hub_scan_labels bl ON bl.physical_unit_id=b.id AND bl.target_type='COMBOX' AND bl.market_id=l.market_id AND bl.relais_id=l.relais_id JOIN order_reference_unit_labels u ON u.label_id=l.id AND u.order_id=a.order_id WHERE l.target_type='ARTICLE' AND l.relais_id=$2 ORDER BY u.ordinal",[ship.shipment_id,scope.relais_id]);
+ const readLabels=async(ship)=>q("SELECT l.id label_id,l.qr_value code,l.short_alias alias,a.id allocation_id,a.order_id,a.order_item_id,b.id box_unit_id,b.reference box_reference,bl.short_alias box_code,u.ordinal FROM hub_scan_labels l JOIN hub_purchase_allocations a ON a.id=l.allocation_id JOIN hub_scan_label_box_scans bs ON bs.label_id=l.id AND bs.removed_at IS NULL JOIN international_shipment_hub_units h ON h.physical_unit_id=bs.box_unit_id AND h.shipment_id=$1 JOIN hub_physical_units b ON b.id=h.physical_unit_id JOIN hub_scan_labels bl ON bl.physical_unit_id=b.id AND bl.target_type='COMBOX' AND bl.market_id=l.market_id AND bl.relais_id=l.relais_id JOIN order_reference_unit_labels u ON u.label_id=l.id AND u.order_id=a.order_id WHERE l.target_type='ARTICLE' AND l.relais_id=$2 ORDER BY u.ordinal",[ship.shipment_id,scope.relais_id]);
  const events=ship=>q("SELECT event_type,from_stage,to_stage,proof_ref,actor_id FROM international_shipment_events WHERE shipment_id=$1 AND event_type IN ('stage_changed','tracking_updated','customs_linked','customs_amount_confirmed') ORDER BY occurred_at,id",[ship.shipment_id]);
  const receipts=ship=>q("SELECT id,shipment_id,order_item_id,box_unit_id,relais_id,expected_qty,received_qty,received_by,proof_ref,incident_id FROM international_shipment_relay_receipts WHERE shipment_id=$1 ORDER BY order_item_id",[ship.shipment_id]);
  async function shipmentRead(ship,box,labels,received,proof,collected=false){
@@ -137,13 +139,13 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
   await scan(labels[0].box_code);await toast.filter({hasText:'KOMBOX reconnue'}).waitFor({state:'visible',timeout:20000});
   const scanned=scenario==='N20'?labels.slice(0,-1):labels;
   check(scanned.length>0&&(scenario!=='N20'||labels.length===2&&new Set(labels.map(x=>x.order_item_id)).size===1),'LOCAL_N20_TWO_UNITS_SAME_LINE_REQUIRED');
-  for(const [i,l] of scanned.entries()){await scan(l.code);await app.getByText((i+1)+' / '+labels.length+' scanné(s)',{exact:true}).waitFor({state:'visible',timeout:20000});}
+  for(const [i,l] of scanned.entries()){await scan(typed(l));await app.getByText((i+1)+' / '+labels.length+' scanné(s)',{exact:true}).waitFor({state:'visible',timeout:20000});}
   await humanFill(page,frame.locator('#v43ReceiptProof'),proof);
   if(scenario==='N20')await humanCheck(null,frame.locator('#v43ReceiptGap'));
   const finish=button('relay-finish');check(await finish.count()===1&&await finish.isEnabled()&&(await frame.locator('#v43ReceiptGap').isChecked())===(scenario==='N20'),'LOCAL_IMPORT_RELAY_FINISH_CONTROL');
   await attest();await shipmentRead(ship,box,labels,false,proof);
   const before=await orderFacts();
-  const body={scanned_labels:scanned.map(l=>l.code),proof_ref:proof,...(scenario==='N20'?{close_with_gap:true}:{})},endpoint=OPS+'/relay-shipments/'+encodeURIComponent(ship.shipment_ref)+'/receive';
+  const body={scanned_labels:scanned.map(typed),proof_ref:proof,...(scenario==='N20'?{close_with_gap:true}:{})},endpoint=OPS+'/relay-shipments/'+encodeURIComponent(ship.shipment_ref)+'/receive';
   const r=await post(relay,'relay-receipt-'+ship.shipment_id,endpoint,b=>equal(b,body),()=>humanClick(page,finish),[201]);
   if(scenario==='N20'){
    check(r.ok===true&&r.result?.reference===ship.shipment_ref&&r.result.receipts?.length===1&&r.result.receipts[0].incident_id,'LOCAL_N20_INCIDENT_RESPONSE');
@@ -202,8 +204,8 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
  for(const l of [...all].sort((a,b)=>a.ordinal-b.ordinal)){
   const scanner=frame.locator('#phoneScan'),action=button('phone-submit');
   check(await scanner.inputValue()===''&&await action.isEnabled(),'LOCAL_IMPORT_PICKUP_SCANNER_NOT_READY');
-  await humanFill(page,scanner,l.code);
-  const r=await pickupPost('scan-'+l.ordinal,'/'+sid+'/scan',{code:l.code},action,()=>humanPress(page,scanner,'Enter'));
+  await humanFill(page,scanner,typed(l));
+  const r=await pickupPost('scan-'+l.ordinal,'/'+sid+'/scan',{code:typed(l)},action,()=>humanPress(page,scanner,'Enter'));
   selected.push(l.label_id);
   check(r.refused===false&&exactSelected(r.orders,c,all,selected,refs),'LOCAL_IMPORT_PICKUP_SCAN_SCOPE');
   await active.getByText(selected.length+' / '+quantity+' scanné(s)',{exact:true}).waitFor({state:'visible',timeout:25000});

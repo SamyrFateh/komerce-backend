@@ -22,6 +22,7 @@ const handlers=Object.freeze({
  N10:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CANONICAL_INVALID_SIGNATURE_DUPLICATE_AND_NO_SETTLEMENT_ORACLES_MARKED_FIXTURE_REQUIRED',ready:true}),
  N33:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_AND_IMPORT_TWO_VARIANT_GESTURES_AND_PG_ORACLES',ready:true}),
  N35:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_ECO_ORACLE_FLOOR_AND_N3_UNPROVEN',ready:false}),
+ N36:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_MANUAL_PLACEMENT_AND_TYPED_ALIASES_ON_SHARED_CHAIN_CANDIDATE',ready:true}),
  N37:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_DOCUMENT_OWNER_FOREIGN_AND_ANONYMOUS_ACCESS_ORACLES_CANDIDATE',ready:true}),
  N38:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_RESUME_DRY_RUN_ONLY_NO_FAULT_INJECTION',ready:false}),
  N39F1:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_CLIENT_CANCEL_AT_CASH_WALLET_FULL_REFUND',ready:true}),
