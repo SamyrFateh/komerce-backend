@@ -90,6 +90,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   readiness.push({po_id:po.id,local_simulation_action_visible:true,live_supplier_readiness_certified:false});
  }
  pass('HUB_VENDOR_READINESS',{pos:readiness,screenshot:await shot(director,'05-local-readiness')});
+ if(scenario==='N27')return {readiness_only:true,pos:readiness};
  if(['N13','N40'].includes(scenario)){
   check(expected.length===1&&pos[0].lines.length===1,'LOCAL_VARIABLE_CONFIRMATION_SINGLE_LINE');
   const {po,open}=expected[0],line=po.lines[0],action=scenario==='N13'?'N13_SUPPLIER_BACKORDER':'N40_SUPPLIER_PRICE_GAP',oracleId=scenario==='N13'?'N13_BACKORDER_ORACLE':'N40_PRICE_GAP_ORACLE';

@@ -62,6 +62,10 @@ function projectDashboardTruth(detail,dashboard,scope){
  return {order360:{http:200,status:o.status,payment_status:o.payment.status,total_kmf:o.payment.total_kmf,simulation_scope:scope,items:s.items,quantity:s.quantity,parcels:s.parcels},commerce:{http:200,ca_value:candidates[0].value,from:p.from,to:p.to}};
 }
 async function run(args){
+ if(args.scenario==='N27'){
+  const isolatedN27=await require('./campaign-n38-integration').run({env:args.env,identity:args.identity,getHealth:args.getHealth,market:args.market||'KM',profile:'N27'});
+  return runLeg({...args,isolatedN27});
+ }
  if(args.scenario==='N38'){
   const isolatedN38=await require('./campaign-n38-integration').run({env:args.env,identity:args.identity,getHealth:args.getHealth,market:args.market||'KM'});
   return runLeg({...args,isolatedN38});
@@ -83,8 +87,8 @@ async function run(args){
  check(imported.verdict==='LOCAL_N33_CHECKOUT_TECHNICAL_ONLY'&&imported.variant_mode==='IMPORT'&&imported.order?.id&&imported.order.id!==local.order.id&&imported.sha===local.sha&&imported.db_fingerprint===local.db_fingerprint,'LOCAL_N33_IMPORT_LEG_INCOMPLETE');
  return {...imported,verdict:'LOCAL_N33_TWO_VARIANT_PATHS_TECHNICAL_ONLY',variant_mode:'BOTH',variant_legs:[local,imported],full_chain_certified:false};
 }
-async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null}){
- const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N36','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
+async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null}){
+ const vendorEdge=['N11','N12','N13','N14','N27','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N36','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
  const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N06','N28','N30','N31','N09','N07','N08','N33','N10'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
  const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33',stockEdge=scenario==='N04',priceEdge=scenario==='N06',importVariant=multi&&variantMode==='IMPORT';
@@ -340,6 +344,10 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    if(scenario==='N12'){
     const restricted=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='agent_hub' AND u.email=$1",[defaults?.hub?.email]);
     check(restricted.length===1&&defaults.hub.password&&restricted[0].id!==directors[0].id,'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB');accounts.hub={...defaults.hub,id:restricted[0].id};
+   }
+   if(scenario==='N27'){
+    const admins=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='admin' AND u.email=ANY($1::text[]) ORDER BY u.email",[Object.keys(vault)]);
+    const chosen=admins.find(x=>vault[x.email]?.password&&![directors[0].id,scope.user_id,scope.agent_id].includes(x.id));check(chosen,'LOCAL_N27_MARKED_ADMIN_REQUIRED');accounts.admin={...vault[chosen.email],email:chosen.email,id:chosen.id};
    }
    if(!vendorEdge){
    const carriers=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='agent_transitaire' AND u.email=$1",[defaults?.forwarder?.email]);
@@ -743,6 +751,18 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    };
    const result=await vendor.run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario,restricted:scenario==='N12'?await actor('hub'):null,probe,oracles});
    if(scenario==='N39F2'){check(result?.commitment_only===true,'LOCAL_N39F2_COMMITMENT_CHECKPOINT');await director.ctx.close();return await cancelAt();}
+   if(scenario==='N27'){
+    check(result?.readiness_only===true&&isolatedN27?.profile==='N27'&&isolatedN27.market===MARKET&&isolatedN27.sha===identity.sha&&isolatedN27.passed_tests===1,'LOCAL_N27_ISOLATED_PROOF_REQUIRED');
+    stage('N27_REMNANT_CANCEL_SCREEN_PROBE');await director.ctx.close();const admin=await actor('admin');
+    try{
+     await attest();const before=await orderRead();const readiness=await admin.page.request.get(BASE+'/api/admin/orders/n27-remnant-readiness',{maxRedirects:0,maxRetries:0});check(readiness.ok()&&(await readiness.json()).enabled===false,'LOCAL_N27_ROUTE_GATE_DRIFT');
+     const guarded=await admin.page.request.get(BASE+'/api/admin/orders/'+encodeURIComponent(order.reference)+'/n27-remnant-context',{maxRedirects:0,maxRetries:0});check(guarded.status()===409&&(await guarded.json()).code==='N27_RESERVATIONS_NOT_CERTIFIED','LOCAL_N27_ROUTE_NOT_CLOSED');
+     const screens=[];for(const [name,url] of [['order-360','/admin/orders/'+encodeURIComponent(order.reference)],['purchasing','/admin/workspaces/purchasing']]){await humanGoto(admin.page,BASE+url,{waitUntil:'domcontentloaded'});check(new URL(admin.page.url()).origin===BASE&&new URL(admin.page.url()).pathname===url,'LOCAL_N27_SCREEN_SCOPE');screens.push({name,screenshot:await shot(admin,'N27-'+name)});}
+     check(deep(await orderRead(),before)&&admin.blocked.length===0,'LOCAL_N27_SCREEN_MUTATION');
+     pass('N27_REMNANT_CANCEL_SCREEN_PROBE',{screens,staging_gate_refused:true,isolated_service_proof:isolatedN27,same_campaign_order:false});
+     assertFinished();report.n27={isolated_service_proof:isolatedN27,screen_probe:screens,staging_gate_refused:true};report.verdict='LOCAL_N27_TWO_LEG_TECHNICAL_ONLY';report.next_stage=null;report.full_chain_certified=false;report.limits=['Real local screen probe; separate isolated PostgreSQL service contract for a distinct collected item and remaining item; synthetic capture/phase facts; not a browser cancellation or payout'];save();fs.unlinkSync(lock);lockHeld=false;return report;
+    }finally{await admin.ctx.close();}
+   }
    if(vendorEdge){
     report.vendor=result;save();await attest();
     if(scenario==='N14'){report.receipt=await require('./campaign-import-physical').run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario,probe});save();}
