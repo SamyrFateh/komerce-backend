@@ -219,4 +219,4 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  pass('HUB_KOMBOX_DIRECT',{boxes,units:expectedUnits,print_events:printReport.events,hardware_status:'HARDWARE_NOT_PROVEN',screenshot:await shot(director,'09-packed')});
  return {allocations:all,boxes,units:expectedUnits};
 }
-module.exports={planReceipt,receiptPayload,matchesReceipt,qualityPayload,matchesQuality,receiptResponse,workshopPlan,run};
+module.exports={planReceipt,receiptPayload,matchesReceipt,qualityPayload,matchesQuality,receiptResponse,workshopPlan,controls,run};
