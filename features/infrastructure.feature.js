@@ -559,6 +559,8 @@ module.exports = {
       'bootstrap/* — démarrage Express, routage, crons, migrations',
     ],
     consumes: [
+      'purchasing — le garde technique C04 réutilise les contrôles canoniques de qualification checkout et de disponibilité achat, sans nouvelle autorité métier',
+      'supplier-connectivity — le garde technique C04 compare les identités fournisseur exactes via le contrat canonique, sans appel externe',
       'market — utils/rates.js lit l\'autorité de conversion FX unique (services/fx-authority.js), plus aucun taux propre',
       'auth — bootstrap/api-routes.js monte les routes auth',
       'auth-identity — le provisionneur E2E appelle le writer canonique createAdminUser / setUserPasswordHash pour les comptes de recette',
