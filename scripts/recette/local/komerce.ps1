@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
- [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup')][string]$Command,
+ [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch')][string]$Command,
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
  [string]$ExpectedFingerprint
@@ -36,7 +36,7 @@ try{
   Require ($Scenario -cmatch '^(M0[1-6]|N(0[1-9]|[1-3][0-9]|40)|all)$') 'LOCAL_SCENARIO_UNKNOWN'
   $psi.Arguments+=' '+$Scenario
  }else{
-  if($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
+  if($Command -eq 'batch'){Require ($Scenario -ceq 'storefront') 'LOCAL_BATCH_UNKNOWN';$psi.Arguments+=' storefront'}elseif($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
   Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$' -and $ExpectedFingerprint -cmatch '^[a-f0-9]{24}$') 'LOCAL_EXPLICIT_TARGET_PIN_REQUIRED'
   $runtime=Join-Path $root ('komerce-runtime-main-'+$ExpectedSha.Substring(0,9))
   foreach($p in @($chrome,$serverGuard,$vault,(Join-Path $runtime 'node_modules\pg\package.json'))){
@@ -68,7 +68,7 @@ try{
   $psi.EnvironmentVariables['KOMERCE_RECIPE_DB_FINGERPRINT']=$ExpectedFingerprint
   $psi.EnvironmentVariables['KOMERCE_RECIPE_PG_PASSWORD']=$cred.GetNetworkCredential().Password
   if($Command -eq 'inspect-pickup'){$psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache}
-  if($Command -in @('test','resume','retest')){
+  if($Command -in @('test','resume','retest','batch')){
    Require (!(Test-Path -LiteralPath (Join-Path $cache ('m06-v2-checkout-'+$ExpectedFingerprint+'.json')))) 'LOCAL_HISTORIC_LEDGER_RECONCILE_FIRST'
    $names=@{client='g6-e2e-60bc319d@komerce.test';relay='e2emt4sbc7iea41-collect-9249@komerce.test';admin='admin@komerce.km';hub='e2e.chromium.hub@recette.komerce.invalid';director='e2e-hub-director@komerce.test';forwarder='e2e-agent-transitaire@komerce.test'}
    $entries=@(Get-ChildItem -LiteralPath (Split-Path $vault) -Filter '*.xml'|ForEach-Object {$a=Import-Clixml -LiteralPath $_.FullName;if($a -is [PSCredential]){$a}})
@@ -100,7 +100,7 @@ try{
   }
  }
  $proc=[Diagnostics.Process]::Start($psi)
- if($Command -in @('test','resume','retest')){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}
+ if($Command -in @('test','resume','retest','batch')){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}
  exit $proc.ExitCode
 }catch{
  $message=$_.Exception.Message
