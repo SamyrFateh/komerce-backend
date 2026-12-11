@@ -229,4 +229,83 @@ async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,pe
  return {beforeOpen,afterOpen,concurrentConfirm,oracle};
 }
 
-module.exports={CELLS,SCENARIOS,MARKETS,WRONG_BEFORE_LOCK,BEYOND_LOCK,N23_MAX_WRONG,boundCells,preflight,leaks,readPlan,collectPlan,snap,unchanged,run,v2};
+
+// N25/N26b: only a SAV suffix after M02. Reuse the canonical returns and finance
+// screens and their exact request contracts; no synthetic SQL state or PSP.
+async function sav({scenario,db,order,scope,relay,actor,market,BASE,stage,pass,post,attest,persistIntent,report,save,shot,humanGoto,humanFill,humanClick,humanSelect,negative,oracles}){
+ check(['N25','N26b'].includes(scenario)&&BASE==='http://127.0.0.1:3917'&&relay.identity.id===scope.agent_id,'LOCAL_SAV_SCOPE');
+ const q=async(s,p)=>(await db.query(s,p)).rows;
+ const rows=await q("SELECT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.simulation_scope,i.id item_id FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=$1",[order.id]);
+ check(rows.length===1&&rows[0].reference===order.reference&&rows[0].user_id===scope.user_id&&rows[0].relais_id===scope.relais_id&&rows[0].status==='collected'&&rows[0].payment_status==='paid','LOCAL_SAV_ORDER_SCOPE');
+ const o=rows[0],stock=async()=>(await q("SELECT COALESCE(SUM(ls.qty_physical),0)::int n FROM local_stock ls JOIN orders o ON o.market_id=ls.market_id JOIN order_items i ON i.order_id=o.id AND i.product_id=ls.product_id WHERE o.id=$1",[order.id]))[0].n;
+ const before=await stock(),baseline=await snap(db,order.id);
+ check(baseline.disputes===0&&baseline.refunds===0&&baseline.psp_intents===0,'LOCAL_SAV_BASELINE');
+ const [action,oracleId]=CELLS[scenario].stages;stage(action);
+ const page=relay.page,attempts=[];
+ const open=async()=>{await humanGoto(page,BASE+'/admin/relais-live?view=execute&market='+market+'&focus=returns',{waitUntil:'domcontentloaded'});const root=page.locator('[data-relay-return-requests]');await root.waitFor({state:'visible',timeout:30000});return root;};
+ const lookup=async section=>{const f=section.locator('form[data-relay-return-lookup]');await humanFill(null,f.locator('[data-relay-return-reference]'),order.reference);await humanClick(null,f.locator('button[type="submit"]'));};
+ let section=await open();await lookup(section);
+ const create=section.locator('form[data-relay-return-create]');await create.waitFor({state:'visible',timeout:20000});
+ check(await create.locator('[data-relay-return-product]').inputValue()===o.item_id,'LOCAL_SAV_ITEM_SCOPE');
+ const body={order_reference:order.reference,order_item_id:o.item_id,quantity:1,reason:'defective',note:''};
+ const matchCreate=b=>b?.order_reference===body.order_reference&&b.order_item_id===body.order_item_id&&b.quantity===1&&b.reason===body.reason&&(!b.note||b.note==='')&&Object.keys(b).every(k=>Object.hasOwn(body,k));
+ await post(relay,'sav-create','/api/relay/returns',matchCreate,()=>humanClick(null,create.locator('[data-relay-return-submit]')),[200,201]);
+ const d=await q("SELECT id,return_quantity FROM disputes WHERE order_id=$1 AND type='product_return'",[order.id]);
+ check(d.length===1&&Number(d[0].return_quantity)===1,'LOCAL_SAV_DOSSIER_DRIFT');
+ const requestId=d[0].id,intake=section.locator('form[data-relay-return-intake]');
+ await intake.waitFor({state:'visible',timeout:20000});
+ check(await intake.locator('[data-relay-intake-request]').inputValue()===requestId,'LOCAL_SAV_INTAKE_SCOPE');
+ const want={request_id:requestId,condition_code:'opened',storage_zone:'A',observation:'SIMULATED-LOCAL-SAV '+order.reference};
+ await humanSelect(null,intake.locator('select[aria-label="État physique constaté"]'),want.condition_code);
+ await humanFill(null,intake.locator('input[aria-label="Lettre de zone facultative"]'),want.storage_zone);
+ await humanFill(null,intake.locator('textarea[aria-label="Constat physique de reprise"]'),want.observation);
+ const equal=(a,b)=>a&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(k=>a[k]===b[k]);
+ await post(relay,'sav-intake','/api/relay/returns/intake',b=>equal(b,want),()=>humanClick(null,intake.locator('[data-relay-intake-submit]')),[201]);
+ const single=()=>negative.oracleN25(db,{orderId:order.id,stockBefore:before});
+ await single();
+ section=await open();check(!await section.locator('form[data-relay-return-intake]').isVisible(),'LOCAL_SAV_SECOND_INTAKE_OFFERED');
+ await lookup(section);
+ // Wait for the canonical lookup feedback instead of relying on an empty frame.
+ await section.locator('[data-relay-return-feedback]').filter({hasText:/\S/}).waitFor({state:'visible',timeout:20000});
+ check(!await section.locator('form[data-relay-return-create]').isVisible(),'LOCAL_SAV_SECOND_DOSSIER_OFFERED');
+ const probe=async(label,endpoint,b)=>{
+  check(['/api/relay/returns','/api/relay/returns/intake'].includes(endpoint)&&relay.blocked.length===0&&!relay.ticket,'LOCAL_SAV_PROBE_SCOPE');
+  await attest();persistIntent(label,endpoint);const w=report.writes.at(-1);
+  const r=await page.request.post(BASE+endpoint,{headers:{origin:BASE,'content-type':'application/json'},data:b,maxRedirects:0,maxRetries:0,timeout:30000});
+  const data=await r.json();w.state='HTTP_ACK';w.http=r.status();save();
+  const v={label,http:r.status(),code:data.code||null,replayed:data.replayed===true};attempts.push(v);return v;
+ };
+ const duplicate=await probe('sav-duplicate-dossier','/api/relay/returns',body);check([400,409,422].includes(duplicate.http),'LOCAL_SAV_DUPLICATE_DOSSIER_ACCEPTED');await single();
+ const replay=await probe('sav-replay-intake','/api/relay/returns/intake',want);check(replay.http===200&&replay.replayed,'LOCAL_SAV_INTAKE_REPLAY_DRIFT');await single();
+ const altered=await probe('sav-altered-intake','/api/relay/returns/intake',{...want,observation:want.observation+' seconde reprise'});check([400,409,422].includes(altered.http),'LOCAL_SAV_DOUBLE_INTAKE_ACCEPTED');await single();
+ let decision=null;
+ if(scenario==='N26b'){
+  const admin=await actor('admin'),p=admin.page;
+  try{
+   await humanGoto(p,BASE+'/g8-remboursements.html',{waitUntil:'domcontentloaded'});
+   const entry=p.locator('[data-g6-sav-compensation-entry]');await entry.waitFor({state:'visible',timeout:20000});await humanClick(null,entry);
+   await p.locator('#sav-lookup').waitFor({state:'visible',timeout:15000});await humanFill(null,p.locator('#sav-id'),requestId);
+   const endpoint='/api/relay/returns/'+requestId+'/compensation-proposal',wait=p.waitForResponse(r=>r.url()===BASE+endpoint&&r.request().method()==='GET',{timeout:20000});
+   await humanClick(null,p.locator('#sav-lookup button[type="submit"]'));const response=await wait,proposal=await response.json();
+   const amount=Number(proposal.suggested_amount),currency=market==='KM'?'KMF':'XAF',reason='Défaut constaté après reprise physique locale G6';
+   check(response.ok()&&proposal.request_id===requestId&&proposal.currency===currency&&Number.isSafeInteger(amount)&&amount>0,'LOCAL_N26B_PROPOSAL_SCOPE');
+   await p.locator('#sav-proposal').waitFor({state:'visible',timeout:20000});
+   check(Number(await p.locator('#sav-amount').inputValue())===amount,'LOCAL_N26B_AMOUNT_DRIFT');
+   await humanFill(null,p.locator('#sav-reason'),reason);p.once('dialog',dialog=>dialog.accept());
+   await post(admin,'sav-wallet','/api/relay/returns/'+requestId+'/compensation',b=>b?.movement==='wallet_credit'&&b.amount===amount&&b.reason===reason&&typeof b.scale_code==='string'&&Object.keys(b).every(k=>['movement','amount','reason','scale_code'].includes(k)),()=>humanClick(null,p.locator('#sav-submit')),[200,201]);
+   const c=await q("SELECT request_id,order_id,payer_user_id,movement,amount,currency,reason,wallet_transaction_id FROM relay_return_compensations WHERE request_id=$1",[requestId]);
+   check(c.length===1&&c[0].order_id===order.id&&c[0].payer_user_id===scope.user_id&&c[0].movement==='wallet_credit'&&c[0].currency===currency&&Number(c[0].amount)===amount&&c[0].reason===reason&&c[0].wallet_transaction_id,'LOCAL_N26B_DECISION_DRIFT');
+   let docs=[];for(let i=0;i<30;i++){docs=await q("SELECT status FROM transaction_documents WHERE document_type='wallet_receipt' AND subject_type='wallet_tx' AND subject_id=$1",[c[0].wallet_transaction_id]);if(docs.length===1&&docs[0].status==='available')break;await new Promise(r=>setTimeout(r,500));}
+   check(docs.length===1&&docs[0].status==='available','LOCAL_N26B_WALLET_RECEIPT_MISSING');
+   decision={request_id:requestId,amount,currency,movement:'wallet_credit',wallet_transaction_id:c[0].wallet_transaction_id};
+  }finally{await admin.ctx.close();}
+ }
+ await attest();check(relay.blocked.length===0,'LOCAL_SAV_UNEXPECTED_WRITE');
+ pass(action,{request_id:requestId,attempts,decision,stock_before:before,screenshot:await shot(relay,'sav-return')});
+ stage(oracleId);
+ const oracle=scenario==='N25'?await single():await negative.oracleN26b(db,{orderId:order.id,stockBefore:before});
+ const finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
+ pass(oracleId,{oracle,finance});return {request_id:requestId,attempts,decision,oracle};
+}
+
+module.exports={CELLS,SCENARIOS,MARKETS,WRONG_BEFORE_LOCK,BEYOND_LOCK,N23_MAX_WRONG,boundCells,preflight,leaks,readPlan,collectPlan,snap,unchanged,run,v2,sav};
