@@ -123,4 +123,110 @@ async function run(d){
  pass(oracleId,{oracle,before,after});
  return {scenario,verdict:'NOT_PROVEN_UNTIL_RUNTIME',attempts:reports.attempts,oracle};
 }
-module.exports={CELLS,SCENARIOS,MARKETS,WRONG_BEFORE_LOCK,BEYOND_LOCK,N23_MAX_WRONG,boundCells,preflight,leaks,readPlan,collectPlan,snap,unchanged,run};
+
+// V44 variant: reuse the nominal M02 buyer/cash/receipt/credential/open/scan.
+// Only the scenario-specific action changes. All probes remain confined to the
+// just-issued session of a marked fixture, and never persist its credential.
+async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,persistIntent,report,save,BASE,oracles,negative}){
+ check(['N21','N23','N24','N29'].includes(scenario)&&BASE==='http://127.0.0.1:3917'&&relay.identity.id===scope.agent_id&&client.identity.id===scope.user_id,'LOCAL_RELAY_EDGE_SCOPE');
+ const root='/api/pickup/client-session',url=root+'/'+sid,attempts=[];
+ const q=async(s,p)=>(await db.query(s,p)).rows;
+ const session=async()=>{const r=await q("SELECT status,attempts,opened_by,user_id,relais_id,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id) selected FROM pickup_client_sessions s WHERE id=$1",[sid]);check(r.length===1&&r[0].user_id===scope.user_id&&r[0].relais_id===scope.relais_id,'LOCAL_RELAY_EDGE_SESSION_DRIFT');return r[0];};
+ const baseline=await snap(db,order.id),initial=await session();
+ check(baseline.status==='available'&&baseline.collected_scans===0&&initial.status==='ISSUED'&&initial.selected===0,'LOCAL_RELAY_EDGE_PRECONDITION');
+ const clean=async()=>{check(unchanged(baseline,await snap(db,order.id),{allowAttempts:false}),'LOCAL_RELAY_EDGE_ORDER_MUTATED');await oracles.assertNoHubOrTransport(db,order.id,'available');};
+ let other=null,failures=null;
+ const call=async(a,label,endpoint,body,{prepared=null,expired=false}={})=>{
+  check(a&&a.blocked.length===0&&!a.ticket&&[root+'/open',url+'/scan',url+'/confirm',url+'/cancel'].includes(endpoint),'LOCAL_RELAY_EDGE_PROBE_SCOPE');
+  await attest();
+  if(!prepared){persistIntent('edge-'+label,endpoint);prepared=report.writes.at(-1);}
+  if(expired)await a.ctx.clearCookies();
+  const response=await a.page.request.post(BASE+endpoint,{headers:{origin:BASE,'content-type':'application/json'},data:body,maxRedirects:0,maxRetries:0,timeout:30000});
+  const data=await response.json().catch(()=>({})),http=response.status();
+  prepared.state='HTTP_ACK';prepared.http=http;save();
+  const safeCode=typeof data.code==='string'&&/^[A-Z0-9_]+$/.test(data.code)?data.code:null;
+  attempts.push({label,http,code:safeCode,via:'API_PROBE'});
+  return {http,code:safeCode,body:data};
+ };
+ const refusal=async(a,label,endpoint,body,statuses,opts)=>{
+  const r=await call(a,label,endpoint,body,opts);
+  check(statuses.includes(r.http)&&!r.body.success&&!r.body.orders&&!r.body.sessionId,'LOCAL_'+scenario+'_REFUSAL_NOT_PROVEN');
+  check(leaks(r.body,[order.id,order.reference,scope.user_id,code]).length===0,'LOCAL_'+scenario+'_DATA_DISCLOSED');
+  await clean();return r;
+ };
+ const failureCount=async()=>{const [r]=await q("SELECT count(*)::int n FROM pickup_collect_failures WHERE agent_id=$1 AND relais_id=$2 AND created_at>now()-interval '15 minutes'",[scope.agent_id,scope.relais_id]);return r.n;};
+ async function beforeOpen(){
+  if(scenario==='N29'){
+   // Real credential, wrong role, then the legitimate session with its cookies removed.
+   await refusal(client,'wrong-role',root+'/open',{credential:code},[403]);
+   await refusal(relay,'session-expired',root+'/open',{credential:code},[401],{expired:true});
+   const final=await session();check(final.status==='ISSUED'&&final.selected===0&&final.opened_by===null,'LOCAL_N29_SESSION_MUTATED');
+  }else if(scenario==='N23'){
+   const {MAX_FAILURES}=require('../../../services/pickup-agent-lockout');
+   check(MAX_FAILURES===WRONG_BEFORE_LOCK&&await failureCount()===0,'LOCAL_N23_PREREQ_CLEAN_AGENT');
+   // The actual V2 lockout service counts invalid credentials (including missing/last4).
+   const invalid=[{}, {credential:code.slice(-4)}, ...Array.from({length:MAX_FAILURES},()=>({credential:'INVALID'}))];
+   for(const [i,b] of invalid.entries()){
+    if(await failureCount()>=MAX_FAILURES)break;
+    await refusal(relay,'invalid-'+i,root+'/open',b,[400,404]);
+   }
+   failures=await failureCount();check(failures===MAX_FAILURES,'LOCAL_N23_COUNTER_NOT_PROVEN');
+   const locked=await refusal(relay,'locked-valid-credential',root+'/open',{credential:code},[429]);
+   check(locked.code==='PICKUP_SESSION_AGENT_LOCKED'&&await failureCount()===failures,'LOCAL_N23_LOCKOUT_NOT_PROVEN');
+   check((await session()).status==='ISSUED','LOCAL_N23_CREDENTIAL_CONSUMED');
+  }else if(scenario==='N21'){
+   other=await actor('foreign');
+   check(other.identity.id!==scope.agent_id&&other.identity.relais_id!==scope.relais_id,'LOCAL_N21_FOREIGN_SCOPE');
+   await refusal(other,'foreign-valid-credential',root+'/open',{credential:code},[403,404]);
+   check((await session()).status==='ISSUED','LOCAL_N21_FOREIGN_OPENED');
+  }
+  return {attempts,credential_recorded:false};
+ }
+ async function afterOpen(art){
+  check(scenario==='N21'&&other&&(await session()).status==='OPEN','LOCAL_N21_OPEN_REQUIRED');
+  const get=async(a,endpoint)=>{const r=await a.page.request.get(BASE+endpoint,{maxRedirects:0,timeout:20000});return {http:r.status(),body:await r.json().catch(()=>({}))};};
+  const positive=await get(relay,url);check(positive.http===200&&positive.body.orders?.length===1&&positive.body.orders[0].id===order.id,'LOCAL_N21_POSITIVE_READ_NOT_PROVEN');
+  const denied=await get(other,url);check([403,404].includes(denied.http)&&leaks(denied.body,[order.id,order.reference,scope.user_id,art.article_reference,code]).length===0,'LOCAL_N21_SESSION_READ_DISCLOSED');
+  attempts.push({label:'foreign-session-read',http:denied.http,via:'API_GET'});
+  const privateMarkers=[order.id,order.reference,scope.user_id,art.article_reference,code];
+  // Retain Sonnet's order read probes, but require a real positive control on the exact order endpoint.
+  const owner=await get(relay,'/api/orders/'+order.id);
+  check(owner.http===200&&leaks(owner.body,[order.id,order.reference]).length>0,'LOCAL_N21_ORDER_POSITIVE_READ_NOT_PROVEN');
+  for(const [label,endpoint] of readPlan(order)){
+   const r=await get(other,endpoint);check([403,404].includes(r.http)||r.http===200,'LOCAL_N21_READ_STATUS');
+   check(leaks(r.body,privateMarkers).length===0,'LOCAL_N21_ORDER_DATA_DISCLOSED');
+   attempts.push({label,http:r.http,via:'API_GET'});
+  }
+  await refusal(other,'foreign-scan',url+'/scan',{code:'ARTICLE:'+art.article_reference},[403,404]);
+  await refusal(other,'foreign-confirm',url+'/confirm',{},[403,404]);
+  const mid=await session();check(mid.status==='OPEN'&&mid.selected===0&&mid.opened_by===scope.agent_id,'LOCAL_N21_SESSION_MUTATED');
+  const cancelled=await call(relay,'cleanup',url+'/cancel',{});check(cancelled.http===200&&cancelled.body.cancelled===true&&(await session()).status==='CANCELLED','LOCAL_N21_CLEANUP_UNPROVEN');
+  await clean();await other.ctx.close();return {attempts,credential_recorded:false,legitimate_session_read:true};
+ }
+ async function concurrentConfirm(art){
+  check(scenario==='N24','LOCAL_N24_SCOPE');
+  other=await actor('agent2');check(other.identity.id!==scope.agent_id&&other.identity.relais_id===scope.relais_id,'LOCAL_N24_SECOND_AGENT_SCOPE');
+  const mid=await session();check(mid.status==='OPEN'&&mid.selected===1,'LOCAL_N24_SELECTED_UNIT_REQUIRED');
+  const writes=[];
+  for(let i=0;i<2;i++){persistIntent('edge-confirm-'+i,url+'/confirm');writes.push(report.writes.at(-1));}
+  const out=await Promise.allSettled([relay,other].map((a,i)=>call(a,'confirm-'+i,url+'/confirm',{},{prepared:writes[i]})));
+  check(out.every(r=>r.status==='fulfilled'),'LOCAL_N24_UNCERTAIN_RESPONSE');
+  const results=out.map(x=>x.value),ok=results.filter(r=>r.http===200);
+  check(ok.length===1&&results.filter(r=>r.http===409&&r.code==='PICKUP_SESSION_NOT_OPEN').length===1,'LOCAL_N24_SINGLE_CONFIRM_NOT_PROVEN');
+  const r=ok[0].body;
+  check(r.success===true&&r.orders?.length===1&&r.orders[0].order_id===order.id&&r.orders[0].units===1&&r.orders[0].order_status==='collected'&&r.orders[0].article_references?.length===1&&r.orders[0].article_references[0].article_reference===art.article_reference,'LOCAL_N24_CONFIRM_SCOPE');
+  const fin=await session();check(fin.status==='CONSUMED'&&fin.selected===1,'LOCAL_N24_SESSION_NOT_CONSUMED');
+  const items=await q("SELECT i.collection_scan_id,s.scanned_by FROM pickup_client_session_items i JOIN scans s ON s.id=i.collection_scan_id WHERE i.session_id=$1 AND i.order_id=$2 AND s.step='collected'",[sid,order.id]);
+  check(items.length===1&&[scope.agent_id,other.identity.id].includes(items[0].scanned_by),'LOCAL_N24_ATTESTATION_DRIFT');
+  await other.ctx.close();return {attempts,credential_recorded:false,collection_scan_id:items[0].collection_scan_id};
+ }
+ async function oracle(){
+  if(scenario==='N24')return negative.oracleN24(db,{orderId:order.id,assertNoHubOrTransport:oracles.assertNoHubOrTransport});
+  await clean();
+  if(scenario==='N23')check(failures===WRONG_BEFORE_LOCK&&await failureCount()===failures,'LOCAL_N23_FINAL_COUNTER_DRIFT');
+  return {order_status:'available',collected_scans:0,session_status:(await session()).status,security_failures:failures,attempts:attempts.map(a=>({label:a.label,http:a.http,code:a.code||null}))};
+ }
+ return {beforeOpen,afterOpen,concurrentConfirm,oracle};
+}
+
+module.exports={CELLS,SCENARIOS,MARKETS,WRONG_BEFORE_LOCK,BEYOND_LOCK,N23_MAX_WRONG,boundCells,preflight,leaks,readPlan,collectPlan,snap,unchanged,run,v2};
