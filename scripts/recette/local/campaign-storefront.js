@@ -9,7 +9,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module'),{randomUUID,createHash}=require('node:crypto'),{isDeepStrictEqual:equal}=require('node:util');
 const BASE='http://127.0.0.1:3917',EMAIL='g6-e2e-60bc319d@komerce.test';
-const CELLS=Object.freeze([{id:'N01',branch:null},{id:'N02',branch:null},{id:'N05',branch:'NO_ACTIVE_SKU'},{id:'N05',branch:'SOI_INCOMPLETE'}].map(Object.freeze));
+const CELLS=Object.freeze([{id:'N01',branch:null},{id:'N02',branch:null},{id:'N03',branch:'SUSPENDED'},{id:'N03',branch:'ROUTE_MISSING'},{id:'N05',branch:'NO_ACTIVE_SKU'},{id:'N05',branch:'SOI_INCOMPLETE'}].map(Object.freeze));
 const check=(v,code)=>{if(!v)throw Error(code)};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function safeCode(e){
@@ -42,6 +42,17 @@ async function search(page,name,humanFill){
  check(await drop.locator('.k-search-empty, .k-search-item').count()>0,'LOCAL_STOREFRONT_SEARCH_NOT_RENDERED');
  return drop;
 }
+function exactRouteBody(body,fixture,{order=false}={}){
+ const i=body?.items?.[0];
+ return !!(body?.items?.length===1&&i.product_id===fixture.id&&Number(i.quantity)===1&&body.payment_mode==='cash_relais'&&!body.use_wallet&&!body.share_token&&!body.stripe_payment_intent&&!i.shared_cart_item_id&&(!order||!body.relais_id));
+}
+function routeProbe(source,{market,dir,report,persist,humanGoto,humanFill,humanClick}){
+ const start=source.indexOf('async function probeRouteMissing('),end=source.indexOf('async function probe(page',start);
+ check(start>=0&&end>start,'LOCAL_N03_CANONICAL_GESTURE_ANCHOR');
+ const body=source.slice(start,end);
+ check(!/\b(?:fetch|INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP)\b/i.test(body)&&!body.includes('page.request.post')&&!body.includes('page.evaluate'),'LOCAL_N03_CANONICAL_GESTURE_DRIFT');
+ return new Function('BASE','MARKET','OUT','report','save','check','path','humanGoto','humanFill','humanClick',body+'\nreturn probeRouteMissing;')(BASE,market,dir,report,persist,check,path,humanGoto,humanFill,humanClick);
+}
 async function run({env,identity,getHealth,market='KM',scenario=null,branch=null}){
  const MARKET=market;check(['KM','CM','CG'].includes(MARKET),'LOCAL_STOREFRONT_MARKET_INVALID');
  const cells=CELLS.filter(x=>(!scenario||x.id===scenario)&&(!branch||x.branch===branch));check(cells.length>0,'LOCAL_STOREFRONT_SCENARIO_INVALID');
@@ -73,24 +84,33 @@ async function run({env,identity,getHealth,market='KM',scenario=null,branch=null
   const {rows:buyers}=await db.query("SELECT u.id FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.email=$1 AND u.role='client'",[EMAIL]);
   check(buyers.length===1,'LOCAL_STOREFRONT_MARKED_CLIENT_REQUIRED');
   const buyerId=buyers[0].id;
-  const sellable=await req('./scripts/recette/canonical/m03-prereq').readSellable(db,MARKET);
-  const control=sellable.find(x=>x.local_available>=1)||sellable.find(x=>x.import_ready);
-  check(control,'LOCAL_STOREFRONT_POSITIVE_CONTROL_MISSING');
-  const {rows:positive}=await db.query('SELECT id,name FROM products WHERE id=$1 AND is_active AND is_available',[control.id]);
-  check(positive.length===1,'LOCAL_STOREFRONT_POSITIVE_CONTROL_MISSING');
+  async function positiveFor(code){
+   const sellable=await req('./scripts/recette/canonical/m03-prereq').readSellable(db,code);
+   const control=sellable.find(x=>x.local_available>=1)||sellable.find(x=>x.import_ready);
+   check(control,'LOCAL_STOREFRONT_POSITIVE_CONTROL_MISSING');
+   const {rows}=await db.query('SELECT id,name FROM products WHERE id=$1 AND is_active AND is_available',[control.id]);
+   check(rows.length===1,'LOCAL_STOREFRONT_POSITIVE_CONTROL_MISSING');return rows[0];
+  }
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
   browser=await chromium.launch({executablePath:chrome,headless:false,slowMo:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   for(const cell of cells){
    const key=cell.id+(cell.branch?'-'+cell.branch:''),dir=path.join(out,key);fs.mkdirSync(dir);
    const report={scenario_id:cell.id,branch:cell.branch,market:MARKET,environment:'LOCAL_TECHNICAL_ONLY',certified:false,gesture_source:'CHROMIUM',canonical_source_sha256:hash(source),verdict:'NOT_PROVEN',blocked:[]};
    const persist=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2));
-   let ctx,page,before=null,f,reader,auth=true,unsafe=false;
+   let ctx,page,before=null,f,reader,auth=true,unsafe=false,orderPosts=0,lockHeld=false;
+   const routeMissing=cell.id==='N03'&&cell.branch==='ROUTE_MISSING',suspended=cell.id==='N03'&&cell.branch==='SUSPENDED';
+   const lock=path.join(cache,'g6-local-M02-pending-'+identity.db_fingerprint+'.json');
+   report.http_attempts=[];report.screens=[];
    console.log('[RUNNING] '+key+' / '+MARKET);persist();
    try{
     await attest();
     reader=canonicalReads(source,{db,cell,branches,report,market:MARKET});
     f=await reader.productFixture();checkPrecondition(cell.id,f.precondition);
     report.product_ref=f.ref;report.precondition=f.precondition;
+    if(routeMissing)check(!fs.existsSync(lock),'LOCAL_N03_PREVIOUS_INTENT_RECONCILE_FIRST');
+    let witnessMarket=MARKET;
+    if(suspended){const {rows}=await db.query("SELECT code FROM markets WHERE lifecycle_status='ACTIVE' AND is_active AND code<>$1 AND code IN ('KM','CM','CG') ORDER BY code",[MARKET]);check(rows.length>0,'LOCAL_N03_PREREQ_MISSING_ACTIVE_CONTROL_MARKET');witnessMarket=rows[0].code;}
+    const positive=await positiveFor(witnessMarket);
     before=await snapshotBuyerEffects(db,buyerId);
     report.before=before;report.stock_before=await reader.stockAvailable(f.id);report.truth_before=await reader.productMarketTruth(f.id);persist();
     ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:{width:1440,height:900},locale:'fr-FR'});
@@ -101,6 +121,16 @@ async function run({env,identity,getHealth,market='KM',scenario=null,branch=null
      if(['GET','HEAD','OPTIONS'].includes(r.method()))return route.continue();
      let body;try{body=r.postDataJSON()}catch{}
      if(auth&&r.method()==='POST'&&u.pathname==='/api/auth/login'&&body?.email===EMAIL&&body.password===client.password){auth=false;return route.continue();}
+     if(routeMissing&&!auth&&r.method()==='POST'&&u.pathname==='/api/orders/preview'&&!u.search&&exactRouteBody(body,f))return route.continue();
+     if(routeMissing&&!auth&&r.method()==='POST'&&u.pathname==='/api/orders'&&!u.search&&orderPosts===0&&exactRouteBody(body,f,{order:true})&&r.headers()['idempotency-key']){
+      try{
+       // Shared lock: an unanswered or incorrectly accepted checkout may not be replayed.
+       await attest();check(equal(report.route_before,branches.assertRouteMissing(await branches.readRouteAvailability(db,MARKET))),'LOCAL_N03_ROUTE_DRIFT');
+       fs.writeFileSync(lock,JSON.stringify({run_id:runId,report:path.join(dir,'report.json'),sha:identity.sha,db_fingerprint:identity.db_fingerprint}),{flag:'wx'});lockHeld=true;
+       const fd=fs.openSync(path.join(dir,'writes.jsonl'),'ax');try{fs.writeFileSync(fd,JSON.stringify({key:'route-missing-checkout',endpoint:'/api/orders',time:new Date().toISOString()})+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+       orderPosts++;return route.continue();
+      }catch{unsafe=true;report.blocked.push({method:r.method(),path:u.pathname,reason:'prewrite_guard'});persist();return route.abort();}
+     }
      report.blocked.push({method:r.method(),path:u.pathname});unsafe=true;persist();return route.abort();
     });
     page=await ctx.newPage();
@@ -111,10 +141,24 @@ async function run({env,identity,getHealth,market='KM',scenario=null,branch=null
     await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html',{timeout:20000});
     const me=await page.request.get('/api/auth/me'),who=await me.json();
     check(me.ok()&&(who.user||who).id===buyerId&&(who.user||who).role==='client','LOCAL_STOREFRONT_ACTOR_DRIFT');
-    await humanGoto(page,BASE+'/boutique/?market='+MARKET,{waitUntil:'domcontentloaded'});
+    await humanGoto(page,BASE+'/boutique/?market='+witnessMarket,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>{const e=document.getElementById('k-hero-count');return e&&!e.hidden&&/[1-9]/.test(e.textContent||'')},{},{timeout:30000});
-    const good=await search(page,positive[0].name,humanFill);
-    check(await good.locator('.k-search-item[data-id="'+positive[0].id+'"]').count()===1,'LOCAL_STOREFRONT_POSITIVE_CONTROL_NOT_VISIBLE');
+    const good=await search(page,positive.name,humanFill);
+    check(await good.locator('.k-search-item[data-id="'+positive.id+'"]').count()===1,'LOCAL_STOREFRONT_POSITIVE_CONTROL_NOT_VISIBLE');
+    if(routeMissing){
+     const probe=routeProbe(source,{market:MARKET,dir,report,persist,humanGoto,humanFill,humanClick});
+     report.ui={positive_control:true,...await probe(page,f)};
+     check(report.ui.route_checkout_attempted===true&&report.ui.route_checkout_refused===true&&report.ui.public_routable_relais===0,'LOCAL_N03_ROUTE_REFUSAL_NOT_PROVEN');
+     check(orderPosts===report.http_attempts.length&&report.http_attempts.every(x=>x.status===400&&x.code==='relay_required'),'LOCAL_N03_UNCERTAIN_ORDER_RESPONSE');
+     report.route_after=branches.assertRouteMissing(await branches.readRouteAvailability(db,MARKET));
+     check(equal(report.route_before,report.route_after),'LOCAL_N03_ROUTE_READBACK_DRIFT');
+     report.screenshot_sha256=hash(fs.readFileSync(path.join(dir,report.screens[0])));
+    }else{
+    if(suspended){
+     const load=page.waitForResponse(r=>{const u=new URL(r.url());return u.origin===BASE&&u.pathname==='/api/products'&&u.searchParams.get('market')===MARKET&&r.request().method()==='GET'&&r.ok();},{timeout:30000});
+     await humanGoto(page,BASE+'/boutique/?market='+MARKET,{waitUntil:'domcontentloaded'});await load;
+     report.positive_control_market=witnessMarket;
+    }
     const drop=await search(page,f.name,humanFill);
     const item=drop.locator('.k-search-item[data-id="'+f.id+'"]');
     check(await item.count()<=1,'LOCAL_STOREFRONT_NEGATIVE_CARD_AMBIGUOUS');
@@ -136,14 +180,17 @@ async function run({env,identity,getHealth,market='KM',scenario=null,branch=null
     await page.screenshot({path:path.join(dir,'storefront.png'),animations:'disabled',timeout:10000});
     report.screenshot_sha256=hash(fs.readFileSync(path.join(dir,'storefront.png')));
     check(!allowed&&!published&&!found,'LOCAL_STOREFRONT_PRODUCT_GAP_NEGATIVE_PRODUCT_VISIBLE');
+    }
     check(!unsafe&&report.blocked.length===0,'LOCAL_STOREFRONT_UNEXPECTED_WRITE_ATTEMPT');
     report.after=await snapshotBuyerEffects(db,buyerId);report.stock_after=await reader.stockAvailable(f.id);report.truth_after=await reader.productMarketTruth(f.id);
     assertNoEffects(before,report.after,report.stock_before,report.stock_after,report.truth_before,report.truth_after);
     if(cell.id==='N05')check(equal(f.precondition,await branches.assertSupplierPublicationBlocked(db,f.id,cell.branch)),'LOCAL_STOREFRONT_CERTIFICATION_DRIFT');
     await attest();
     report.verdict='LOCAL_CHROMIUM_PG_NO_PURCHASE_PASS';
+    if(lockHeld){fs.unlinkSync(lock);lockHeld=false;}
     console.log('[VERT] '+key+' / '+MARKET+' — UI + GET + PG sans mutation');
    }catch(e){
+    if(lockHeld)unsafe=true;
     report.reason=safeCode(e);
     report.verdict=report.reason.includes('PREREQ_MISSING')?'PREREQ_MISSING':'NOT_PROVEN';
     if(before){try{report.after=await snapshotBuyerEffects(db,buyerId);report.stock_after=await reader.stockAvailable(f.id);report.truth_after=await reader.productMarketTruth(f.id);assertNoEffects(before,report.after,report.stock_before,report.stock_after,report.truth_before,report.truth_after);}catch(x){unsafe=true;report.non_effect_failure=safeCode(x);}}
@@ -156,4 +203,4 @@ async function run({env,identity,getHealth,market='KM',scenario=null,branch=null
   save();console.log('RAPPORT '+path.join(out,'campaign.json'));return summary;
  }finally{if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});save();}
 }
-module.exports={CELLS,canonicalReads,assertNoEffects,run};
+module.exports={CELLS,canonicalReads,assertNoEffects,exactRouteBody,routeProbe,run};
