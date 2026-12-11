@@ -21,7 +21,7 @@ function plan(id){
  check(selected.length>0,'LOCAL_SCENARIO_UNKNOWN');
  return {mode:'LOCAL_PLAN_ONLY',execution_authorized:false,verdict:'NOT_PROVEN',
   scenarios:selected.map(s=>({id:s.id,markets:s.markets,profiles:(aliases[s.id]||[s.id]).map(profile=>
-   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':'NOT_BOUND'}:
+   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':profile==='M02'?'LOCAL_KM_STOCK_PATH_BOUND':'NOT_BOUND'}:
    {profile,stages:[],adapter:Object.hasOwn(DIRECT_CHROMIUM_SCENARIOS,profile)?(['N01','N02','N05'].includes(profile)?'LOCAL_KM_STOREFRONT_TRANCHE_BOUND':'CANONICAL_DIRECT_NOT_LOCAL_BOUND'):'NOT_REGISTERED',canonical_script:DIRECT_CHROMIUM_SCENARIOS[profile]||null})}))};
 }
 function assertEnvironment(env){
@@ -112,6 +112,7 @@ async function main(args){
  if(args[0]==='plan'&&args.length===2)return plan(args[1]);
  if(args[0]==='status'&&args.length===1)return status();
  if(args[0]==='preflight'&&args[1]==='all'&&args.length===2){const identity=await status();return require('./campaign-preflight').run({env:process.env,identity,getHealth,plan:plan('all')});}
+ if(args[0]==='batch'&&args[1]==='local-stock'&&args.length===2){const identity=await status();return require('./campaign-local-stock').run({env:process.env,identity,getHealth});}
  if(args[0]==='batch'&&args[1]==='storefront'&&args.length===2){const identity=await status();return require('./campaign-storefront').run({env:process.env,identity,getHealth});}
  if(args[0]==='inspect-pickup'&&args.length===2&&args[1]==='M06')return inspectPickup();
  if(args[0]==='diagnose'&&args.length===2&&args[1]==='M06')return status(process.env,{diagnostic:true});
