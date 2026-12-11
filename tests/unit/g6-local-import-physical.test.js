@@ -31,3 +31,10 @@ test('multiple POs consolidate only within exact effective workshop',()=>{
  expect(()=>workshopPlan(as,[...fs,fs[0]],'KM',x=>x)).toThrow('LOCAL_IMPORT_FILLABLE_NOT_UNIQUE');
  expect(()=>workshopPlan(as,fs.map((f,i)=>i===1?{...f,purchase_order_id:'wrong'}:f),'KM',x=>x)).toThrow('LOCAL_IMPORT_FILLABLE_SCOPE_DRIFT');
 });
+
+test('N14 exact receipt retains one commitment but no supplier payment authorization',()=>{
+ const single={...po,lines:[po.lines[0]]},r=[{...rows[0],auth_count:1}];
+ expect(()=>planReceipt(single,order,r)).toThrow('LOCAL_IMPORT_RECEIPT_SCOPE_DRIFT');
+ expect(planReceipt(single,order,r,{authCount:1}).lines[0].quantity).toBe(1);
+ expect(()=>planReceipt(single,order,[{...r[0],external_count:1}],{authCount:1})).toThrow('LOCAL_IMPORT_RECEIPT_SCOPE_DRIFT');
+});
