@@ -33,7 +33,7 @@ function section(s,start,end){const a=s.indexOf(start),b=s.indexOf(end,a+start.l
 function extract(s,start,end,bindings){return new Function(...Object.keys(bindings),section(s,start,end)+'\nreturn '+start.match(/function\s+(\w+)/)[1]+';')(...Object.values(bindings));}
 const gestures={check,humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress};
 const marker=path.join(path.dirname(OUT),'m06-local-pickup-'+REF+'.write-journal.json');
-let journal=[];
+let journal=[],priorCredential=null;
 function journalWrite(key){journal.push({key,time:new Date().toISOString(),evidence:OUT});fs.writeFileSync(marker,JSON.stringify(journal,null,2),{flag:journal.length===1?'wx':'w'});}
 async function runtime(){const v=await (await fetch(BASE+'/health/version',{redirect:'error'})).json();check(v.commit===input.sha&&v.flags?.stripe_mode==='test','RUNTIME_SHA_DRIFT');
  const r=await fetch(BASE+'/health',{redirect:'error'});let d=r.ok?await r.json():null;
@@ -70,16 +70,23 @@ function relayFactory(){
 }
 
 function pickupFactory(relay){
- const source=src('v44-r4-pickup.js').replace("const BASE='https://komerce-backend-production.up.railway.app';", "const BASE='http://127.0.0.1:3917';");
+ let source=src('v44-r4-pickup.js').replace("const BASE='https://komerce-backend-production.up.railway.app';", "const BASE='http://127.0.0.1:3917';");
  check(source.includes("const BASE='http://127.0.0.1:3917';")&&!source.includes('railway.app'),'LOCAL_PICKUP_SOURCE_SCOPE');
  const localReq=createRequire(path.join(root,'scripts/recette/v44-r4-pickup.js'));
  const localRequire=name=>name==='./v44-r4-relay-receipt'?relay:localReq(name);
- // Replace only the canonical HTTP witness with the local context-level single-write journal.
+ const adapt=require('../m06-stage-checkpoint');
+ const replace=(old,next)=>{check(source.includes(old),'LOCAL_PICKUP_SOURCE_DRIFT');source=source.replace(old,next);};
+ replace("return isDeepStrictEqual(orders,[{id:c.order_id,reference:c.order_reference || REF,available:goldenQuantity(c),scanned}]);","return exactPickupV2Orders(orders,c,scanned,referenceV2);");
+ replace("await humanClick(page,app.locator('.v43-nav').getByRole('button',{name:/^Remise client/}));\n const card=app.locator('.relay-order-card').filter({has:frame.getByRole('heading',{name:c.order_reference || REF,exact:true})});\n check(await card.count()===1,'ORDER_CARD_AMBIGUOUS');","const card=await waitPickupOrderCard(page,app,frame,c.order_reference,humanClick);");
+ // Wait for the operational card before issuing a private credential.
+ replace("const credential=await issueCredential(row);","const pickupFrame=page.frameLocator('#integrated-host iframe'),pickupApp=pickupFrame.locator('#app');\n await waitPickupOrderCard(page,pickupApp,pickupFrame,c.order_reference,humanClick);\n const credential=await issueCredential(row);");
+ replace("isDeepStrictEqual(result.orders,\n  [{order_id:c.order_id,reference:c.order_reference || REF,units:quantity,order_status:'collected',partial:false}])","exactPickupV2Result(result.orders,c,referenceV2)");
+ // Replace the canonical HTTP witness with the local context-level single-write journal.
  check(source.indexOf('async function exactSessionPost(')>0&&source.indexOf('async function eligible(')>source.indexOf('async function exactSessionPost('),'LOCAL_PICKUP_SOURCE_ANCHORS');
  const patched=source.slice(0,source.indexOf('async function exactSessionPost('))+
   'const exactSessionPost=localExactSessionPost;\n'+source.slice(source.indexOf('async function eligible('));
  const mod={exports:{}};
- new Function('require','module','exports','localExactSessionPost',patched)(localRequire,mod,mod.exports,exactSessionPost);
+ new Function('require','module','exports','localExactSessionPost','waitPickupOrderCard','exactPickupV2Orders','exactPickupV2Result','referenceV2',patched)(localRequire,mod,mod.exports,exactSessionPost,adapt.waitPickupOrderCard,adapt.exactPickupV2Orders,adapt.exactPickupV2Result,req('./services/order-reference-v2'));
  return mod.exports;
 }
 const deep=require('node:util').isDeepStrictEqual;
@@ -100,7 +107,8 @@ async function issueCredential(row,checkpoint,client){
  check(pg.length===1&&pg[0].id===row.user_id,'LOCAL_MARKED_BUYER_REQUIRED');
  const cp=client.page,me=await cp.request.get('/api/auth/me'),who=await me.json();check(me.ok()&&who.id===row.user_id&&who.role==='client','LOCAL_BUYER_IDENTITY_DRIFT');
  const live=async()=> (await db.query("SELECT id,status FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('ISSUED','OPEN')",[row.user_id,row.relais_id])).rows;
- check((await live()).length===0,'LOCAL_EXISTING_SESSION_RECONCILE');
+ const safeLive=async()=>{const rows=await live();return priorCredential?rows.length===1&&rows[0].id===priorCredential.id&&rows[0].status==='ISSUED':rows.length===0;};
+ check(await safeLive(),'LOCAL_EXISTING_SESSION_RECONCILE');
  if(new URL(cp.url()).pathname!=='/boutique/')await humanGoto(cp,BASE+'/boutique/?market=KM',{waitUntil:'domcontentloaded'});
  const res=await cp.request.get('/api/pickup/client-session/relays'),data=await res.json();
  const scope=data.relays?.filter(r=>r.relais_id===row.relais_id)||[];
@@ -109,8 +117,8 @@ async function issueCredential(row,checkpoint,client){
  const card=cp.locator('#k-track-view [data-withdrawal-relay="'+row.relais_id+'"]');await card.waitFor({state:'visible',timeout:25000});
  const codeEl=card.locator('[data-withdrawal-code]'),button=card.locator('button.k-withdrawal-action');
  check(await card.count()===1&&await codeEl.count()===0&&await button.count()===1&&await button.isEnabled(),'LOCAL_FIRST_ISSUE_REQUIRED');
- await runtime();check((await live()).length===0&&client.blocked.length===0,'LOCAL_EXISTING_SESSION_RECONCILE');
- const endpoint='/api/pickup/client-session/credential';const ticket={key:'credential',endpoint,validate:b=>deep(b,{relais_id:row.relais_id}),count:0,ctx:client.ctx};armed=ticket;
+ await runtime();check(await safeLive()&&client.blocked.length===0,'LOCAL_EXISTING_SESSION_RECONCILE');
+ const endpoint='/api/pickup/client-session/credential';const ticket={key:priorCredential?'credential-renewed':'credential',endpoint,validate:b=>deep(b,{relais_id:row.relais_id}),count:0,ctx:client.ctx};armed=ticket;
  console.log('[RUNNING] M06_CLIENT_PICKUP / credential (private)');
  try{
   const [response]=await Promise.all([cp.waitForResponse(r=>r.url()===BASE+endpoint&&r.request().method()==='POST',{timeout:30000}),button.click({timeout:15000})]);
@@ -121,13 +129,14 @@ async function issueCredential(row,checkpoint,client){
   const hash=require('node:crypto').createHash('sha256').update(code).digest('hex');
   const rows=(await db.query("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND code_hash=$3 AND status='ISSUED' AND expires_at>now()",[row.user_id,row.relais_id,hash])).rows;
   const sessions=await live();check(rows.length===1&&sessions.length===1&&sessions[0].id===rows[0].id,'LOCAL_CREDENTIAL_PG_SCOPE');
-  report.events.push({key:'credential',http:201});save();console.log('[PASS] credential HTTP 201 / PostgreSQL (not recorded)');return code;
+  if(priorCredential){const old=(await db.query('SELECT status,opened_at,closed_at FROM pickup_client_sessions WHERE id=$1',[priorCredential.id])).rows;check(old.length===1&&['REVOKED','EXPIRED'].includes(old[0].status)&&old[0].opened_at===null&&old[0].closed_at!==null&&rows[0].id!==priorCredential.id,'LOCAL_PICKUP_OLD_CREDENTIAL_NOT_REVOKED');}
+  report.events.push({key:priorCredential?'credential-renewed':'credential',http:201});save();console.log('[PASS] credential HTTP 201 / PostgreSQL (not recorded)');return code;
  }finally{armed=null;await client.ctx.close();}
 }
 async function main(){
  await db.connect();const {rows:[t]}=await db.query("SELECT current_database() AS name, host(inet_server_addr()) AS host, inet_server_port() AS port, current_setting('transaction_read_only') AS ro");const fp=await computeDbFingerprint(db);
  require('../m06-stage-checkpoint').assertLocalDbIdentity(t,fp,input.fingerprint);await runtime();
- check(!fs.existsSync(marker),'LOCAL_PICKUP_WRITE_JOURNAL_EXISTS_RECONCILE_BEFORE_RETRY');
+ if(input.pickupResume){const bytes=fs.readFileSync(marker);check(require('../m06-stage-checkpoint').hash(bytes)===input.pickupResume.marker_sha256,'LOCAL_PICKUP_MARKER_DRIFT');journal=JSON.parse(bytes.toString('utf8'));}else check(!fs.existsSync(marker),'LOCAL_PICKUP_WRITE_JOURNAL_EXISTS_RECONCILE_BEFORE_RETRY');
  const previous=path.join(path.dirname(OUT),'relay');
  const prev=JSON.parse(fs.readFileSync(path.join(previous,'report.json'),'utf8')),pr=JSON.parse(fs.readFileSync(path.join(previous,'progress.json'),'utf8'));
  const c=prev.checkpoint;
@@ -141,12 +150,22 @@ async function main(){
  const actor=await session('agent_relais');const relayMe=await actor.page.request.get('/api/auth/me'),identity=await relayMe.json();check(relayMe.ok()&&identity.id===eligible[0].id,'LOCAL_RELAY_IDENTITY_DRIFT');
  const nav=await actor.page.goto(BASE+'/admin',{waitUntil:'domcontentloaded'});const response=nav||await actor.page.reload({waitUntil:'domcontentloaded'});check(response?.status()===200&&response.headers()['x-admin-generation']==='v44-r0'&&new URL(actor.page.url()).origin===BASE&&new URL(actor.page.url()).pathname==='/admin','LOCAL_R4_NATIVE_PICKUP_UNAVAILABLE');
  const before=await relay.snapshot(db,actor.page,c,identity.id,true);check(before.row.order_status==='available'&&Number(before.row.qty_received)===3&&Number(before.row.qty_collected)===0,'LOCAL_PICKUP_PRECONDITION');
+ if(input.pickupResume){
+  const row=before.row;
+  const rows=(await db.query("SELECT s.id,s.status,s.opened_at,s.opened_by,s.closed_at,s.attempts,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id) items FROM pickup_client_sessions s WHERE s.user_id=$1 AND s.relais_id=$2 AND s.status IN ('ISSUED','OPEN') AND s.created_at >= $3::timestamptz AND s.created_at <= $4::timestamptz",[row.user_id,row.relais_id,input.pickupResume.issued_after,input.pickupResume.failed_at])).rows;
+  check(rows.length===1&&rows[0].status==='ISSUED'&&rows[0].opened_at===null&&rows[0].opened_by===null&&rows[0].closed_at===null&&rows[0].attempts===0&&rows[0].items===0,'LOCAL_PICKUP_PRIOR_CREDENTIAL_NOT_UNUSED');
+  const used=(await db.query("SELECT count(*)::int n FROM pickup_client_session_items WHERE order_id=$1",[ID])).rows;
+  check(used[0]?.n===0,'LOCAL_PICKUP_PRIOR_ARTICLE_SCAN');
+  priorCredential=rows[0];
+  fs.writeFileSync(path.join(OUT,'reconciliation.json'),JSON.stringify({intent_id:input.pickupResume.intent_id,prior_session_id:priorCredential.id,unused:true,available:3,independent_pg_readback:true},null,2),{flag:'wx'});
+  console.log('[VERT] REMISE : ancien justificatif non utilisé, renouvellement client autorisé');
+ }
  const client=await session('client');
  for(const id of ['BUYER','RELAY_CASH','HUB_PO','HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_RELAY_RECEIPT'])status(id,'PASS','existing PostgreSQL checkpoint');
  status('M06_CLIENT_PICKUP','RUNNING','V44 client credential + 3 scans + handoff');report.checkpoint=c;save();
  const proof=await pickup.pickup({...actor,db,checkpoint:c,runtime,issueCredential:row=>issueCredential(row,c,client)});
  const final=await relay.snapshot(db,actor.page,c,identity.id,true,true);
- check(proof.order_status==='collected'&&proof.collected_units===3&&proof.credential_recorded===false&&final.row.order_status==='collected'&&Number(final.row.qty_collected)===3&&journal.length===6&&actor.blocked.length===0,'LOCAL_PICKUP_FINAL_RECONCILIATION');
+ check(proof.order_status==='collected'&&proof.collected_units===3&&proof.credential_recorded===false&&final.row.order_status==='collected'&&Number(final.row.qty_collected)===3&&journal.length===(priorCredential?7:6)&&actor.blocked.length===0,'LOCAL_PICKUP_FINAL_RECONCILIATION');
  report.after=final;report.pickup={...proof,otp_fixture:undefined,client_auth:'local_existing_password'};report.verdict='LOCAL_M06_CLIENT_PICKUP_PASS';save();await runtime();
  status('M06_CLIENT_PICKUP','PASS','V44 + HTTP + API + PostgreSQL; 3 units collected; local technical only');console.log('M06_LOCAL_13_OF_14_PASS no_staging=true certification=false');
 }
