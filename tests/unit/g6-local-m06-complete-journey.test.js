@@ -162,3 +162,14 @@ test('pickup V2 checks unit projections as well as exact order counts',()=>{
  expect(exactPickupV2Orders([order],c,1,ref)).toBe(true);expect(exactPickupV2Orders([order],c,2,ref)).toBe(false);
  expect(exactPickupV2Result([{order_id:'id',reference:c.order_reference,units:3,order_status:'collected',partial:false,article_references:[1,2,3].map(n=>ref.projectUnit(c.order_reference,n))}],c,ref)).toBe(true);
 });
+
+test('retest permits only complete archived fixture orders and refuses unknown or uncollected orders',()=>{
+ const {assertRetestOrders}=require('../../scripts/recette/local/m06-stage-checkpoint');
+ const fixture={product_id:'p',sku_id:'s',supplier_id:'supplier'},acct={user_id:'u',relais_id:'r'};
+ const old={state:{order:{order_id:'old',order_reference:'KM-IT01-ASNLQ00'}},buyer:{fixture}};
+ const row={id:'old',reference:'KM-IT01-ASNLQ00',...acct,status:'collected',payment_status:'paid',reference_v2_unit_count:3,collected_units:3,collection_proofs:3};
+ expect(()=>assertRetestOrders([row],[old],fixture,acct)).not.toThrow();
+ expect(()=>assertRetestOrders([row,{...row,id:'unknown'}],[old],fixture,acct)).toThrow('LOCAL_RETEST_UNPROVEN_EXISTING_V2_ORDER');
+ expect(()=>assertRetestOrders([{...row,collected_units:2}],[old],fixture,acct)).toThrow('LOCAL_RETEST_PREVIOUS_ORDER_NOT_CLOSED');
+ expect(()=>assertRetestOrders([row],[old],{...fixture,sku_id:'other'},acct)).toThrow('LOCAL_RETEST_PREVIOUS_ORDER_NOT_CLOSED');
+});
