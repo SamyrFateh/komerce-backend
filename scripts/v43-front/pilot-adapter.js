@@ -45,7 +45,7 @@
       generatedAt: $u && $u.data_quality ? nz($u.data_quality.generated_at) : null,
       kpis: $u ? { paid: value(find($all, 'ca_encaisse')), alerts: value(find($all, 'alertes_critiques')), delays: value(find($all, 'retards_critiques')),
         result: $res ? { ...value($res), status: nz($dq.status), month: nz($dq.period_start), reasons: reasonsOf($dq) } : null } : null,
-      cash: $native ? { value: String($native.total), unit: cur, partial: $col.eur_partial === true } : null,
+      cash: $native && $native.total != null && $native.total !== '' ? { value: String($native.total), unit: cur, partial: $col.eur_partial === true } : null,
       clocks: $u && $u.decision_clocks ? { flow: $u.decision_clocks.flow || null, economic: $u.decision_clocks.economic || null } : null };
   }
   const scoped = (payload, code) => payload?.scope?.mode === 'market' &&

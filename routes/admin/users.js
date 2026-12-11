@@ -11,6 +11,7 @@
  * @db-read       orders, users
  * @db-write      order_status_history, recipients, scan_events, sms_log, wallet_transactions, wallets
  * @db-write-via:user-mutation-service users
+ * @db-write-via:sourcing-global-access-admin sourcing_global_access_grants
  * @db-write-via:market-scope-admin-service operator_market_scopes (revocations)
  * @db-write-via:market-operator-provisioning market_operating_assignments, assignment_memberships, membership_capabilities, operator_market_scopes
  * @db-write-via:incident-write-service incidents
@@ -673,5 +674,36 @@ router.delete('/users/:id', ...guard, async (req, res, next) => {
     res.json({ success: true, message: `Utilisateur ${user.full_name} supprimé définitivement`, type: 'hard_delete', deleted: { id, email: user.email, full_name: user.full_name } });
   } catch(err) { next(err); }
 });
+
+// Autorités globales (Catalogue, Tableau de bord, Signal de décision, Prix, Sourcing) : accordées / retirées par un admin,
+// motif obligatoire, relues côté serveur. Writer : services/global-authority-grants-admin.js.
+const grantsAdmin = require('../../services/global-authority-grants-admin');
+function accessError(err, res, next) {
+  if (err && err.status && err.code) return res.status(err.status).json({ error: err.message, code: err.code });
+  return next(err);
+}
+const accessList = (domain) => async (req, res, next) => {
+  try { res.set('Cache-Control', 'private, no-store'); res.json(await grantsAdmin.forDomain(domain).listEligible()); }
+  catch (err) { accessError(err, res, next); }
+};
+const accessWrite = (domain, verb) => async (req, res, next) => {
+  try { res.json({ ok: true, action: `${verb}_${domain}_access`, result: await grantsAdmin.forDomain(domain)[verb]({ userId: req.params.id, reason: (req.body || {}).reason, actor: req.user }) }); }
+  catch (err) { accessError(err, res, next); }
+};
+router.get('/users/catalog-access', ...guard, accessList('catalog'));
+router.post('/users/:id/catalog-access', ...guard, accessWrite('catalog', 'grant'));
+router.delete('/users/:id/catalog-access', ...guard, accessWrite('catalog', 'revoke'));
+router.get('/users/dashboard-access', ...guard, accessList('dashboard'));
+router.post('/users/:id/dashboard-access', ...guard, accessWrite('dashboard', 'grant'));
+router.delete('/users/:id/dashboard-access', ...guard, accessWrite('dashboard', 'revoke'));
+router.get('/users/decision-signal-access', ...guard, accessList('decision_signal'));
+router.post('/users/:id/decision-signal-access', ...guard, accessWrite('decision_signal', 'grant'));
+router.delete('/users/:id/decision-signal-access', ...guard, accessWrite('decision_signal', 'revoke'));
+router.get('/users/pricing-access', ...guard, accessList('pricing'));
+router.post('/users/:id/pricing-access', ...guard, accessWrite('pricing', 'grant'));
+router.delete('/users/:id/pricing-access', ...guard, accessWrite('pricing', 'revoke'));
+router.get('/users/sourcing-access', ...guard, accessList('sourcing'));
+router.post('/users/:id/sourcing-access', ...guard, accessWrite('sourcing', 'grant'));
+router.delete('/users/:id/sourcing-access', ...guard, accessWrite('sourcing', 'revoke'));
 
 module.exports = router;

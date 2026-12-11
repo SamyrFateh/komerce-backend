@@ -30,6 +30,7 @@ async function v44CashAction(page,{base,order,actor,resume=false}){
   const frame=page.frameLocator('#integrated-host iframe:visible');
   await humanClick(page,frame.getByRole('navigation',{name:'Espaces relais'}).getByRole('button',{name:/^Encaissements/}));
   const row=frame.locator('[data-do="v43-cash-open"][data-id='+JSON.stringify(order.reference)+']');
+  await row.first().waitFor({state:'visible'});
   check(await row.count()===1,'G6_V44_CASH_ORDER_CARD_NOT_UNIQUE');
   await humanClick(page,row);
   const action=frame.locator('[data-do="v43-confirm-cash"][data-id='+JSON.stringify(order.reference)+']');

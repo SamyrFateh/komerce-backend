@@ -481,3 +481,80 @@ test('comptoir ne remplace jamais le filtre explicite ou la portée autorisée',
   await relayQueries.getOrders(MARKET_OPERATOR,{}, {counter:true,authorizedMarkets:MARKETS_KM});
   expect(db.query.mock.calls[1][0]).toContain("o.status IN ('shipped','in_transit','available','collected')");
 });
+
+describe('getRelayTracking (#5795)', () => {
+  const agent = { role:'agent_relais', relais_id:'11111111-1111-4111-8111-111111111111' };
+  const parent = {
+    id:'order-1', reference:'KM-MO01-B7Q4X00', status:'shipped', payment_status:'paid',
+    created_at:'2026-12-10', incidents_open:1,
+    client_nom:'PRIVATE', client_phone:'PRIVATE', pickup_secret_last4:'PRIVATE',
+    items:[
+      {id:'item-1',product:'Article A',quantity:2,shipped:2,received:1,ready:1,handed:0,ordinals:[1,2],supplier_price:'PRIVATE'},
+      {id:'item-2',product:'Article B',quantity:1,shipped:0,received:0,ready:0,handed:0,ordinals:[3]}
+    ]
+  };
+  test('scope exact, commandes dès création, pagination et références réelles ; aucun PII/secret/coût', async () => {
+    db.query.mockResolvedValueOnce({rows:[parent,{...parent,id:'order-2'}]});
+    const result = await relayQueries.getRelayTracking(agent,{reference:'B7Q4X02',limit:1,offset:10});
+    const [sql,args] = db.query.mock.calls[0];
+    expect(args).toEqual([agent.relais_id,[],'B7Q4X02',2,10]);
+    expect(sql).toContain('o.relais_id=$1');
+    expect(sql).toContain('o.simulation_scope IS NULL');
+    expect(sql).toContain('pa.relais_id=page.relais_id');
+    expect(sql).toContain('u.order_id=page.id AND u.order_item_id=oi.id');
+    expect(sql).not.toMatch(/pickup_secret|JOIN users|JOIN recipients|supplier_price|SELECT\s+\*/i);
+    expect(result.has_more).toBe(true);
+    expect(result.orders).toHaveLength(1);
+    expect(result.orders[0].short_reference).toBe('B7Q4X00');
+    expect(result.orders[0].items[0]).toMatchObject({quantity:2,received:1,ready:1,handed:0,article_references:[{article_reference:'KM-MO01-B7Q4X01'},{article_reference:'KM-MO01-B7Q4X02'}]});
+    expect(result.orders[0].items[1]).toMatchObject({quantity:1,ready:0,article_references:[{article_reference:'KM-MO01-B7Q4X03'}]});
+    expect(JSON.stringify(result)).not.toContain('PRIVATE');
+  });
+  test('anciennes références sans identifiant article inventé', async () => {
+    db.query.mockResolvedValueOnce({rows:[{...parent,reference:'LEGACY1'}]});
+    const result = await relayQueries.getRelayTracking(agent);
+    expect(result.orders[0].items[0].article_references).toEqual([]);
+    expect(result.has_more).toBe(false);
+  });
+  test.each([{role:'admin',relais_id:agent.relais_id},{role:'agent_relais'},{role:'market_operator',relais_id:agent.relais_id}])('scope refusé avant SQL : %j', async user => {
+    await expect(relayQueries.getRelayTracking(user)).rejects.toMatchObject({status:403});
+    expect(db.query).not.toHaveBeenCalled();
+  });
+  test.each([{limit:-1},{limit:101},{offset:-1},{reference:['x']},{status:'paid;DROP'}])('filtres invalides avant SQL : %j', async filters => {
+    await expect(relayQueries.getRelayTracking(agent,filters)).rejects.toMatchObject({status:400});
+    expect(db.query).not.toHaveBeenCalled();
+  });
+});
+
+describe('revealRelayTrackingIdentity (#5795)',()=>{
+  const actor={role:'agent_relais',id:'11111111-1111-4111-8111-111111111111',relais_id:'22222222-2222-4222-8222-222222222222'};
+  const orderId='33333333-3333-4333-8333-333333333333';
+  const marketId='44444444-4444-4444-8444-444444444444';
+  const row={id:orderId,market_id:marketId,relais_id:actor.relais_id,name:'Client test',phone:'+2690000000',email:'NEVER'};
+  test('lecture bornée, audit sans coordonnées avant réponse minimale',async()=>{
+    db.query.mockResolvedValueOnce({rows:[row]}).mockResolvedValueOnce({rows:[]});
+    const result=await relayQueries.revealRelayTrackingIdentity(actor,orderId);
+    expect(db.query.mock.calls[0][0]).toContain('o.id=$2 AND o.relais_id=$1');
+    expect(db.query.mock.calls[0][0]).toContain('o.simulation_scope IS NULL');
+    expect(db.query.mock.calls[0][1]).toEqual([actor.relais_id,orderId]);
+    const [sql,args]=db.query.mock.calls[1];
+    expect(sql).toContain('INSERT INTO market_delegation_audit');
+    expect(args).toContain('RELAY_TRACKING_IDENTITY_REVEALED');
+    expect(JSON.stringify(args)).not.toContain(row.name);
+    expect(JSON.stringify(args)).not.toContain(row.phone);
+    expect(result).toEqual({name:row.name,phone:row.phone});
+  });
+  test('hors relais ou commande inexistante : aucune révélation ni audit',async()=>{
+    db.query.mockResolvedValueOnce({rows:[]});
+    await expect(relayQueries.revealRelayTrackingIdentity(actor,orderId)).resolves.toBeNull();
+    expect(db.query).toHaveBeenCalledTimes(1);
+  });
+  test('échec audit : aucune identité retournée',async()=>{
+    db.query.mockResolvedValueOnce({rows:[row]}).mockRejectedValueOnce(Error('journal indisponible'));
+    await expect(relayQueries.revealRelayTrackingIdentity(actor,orderId)).rejects.toThrow('journal indisponible');
+  });
+  test('acteur non affecté : refus avant toute lecture',async()=>{
+    await expect(relayQueries.revealRelayTrackingIdentity({...actor,relais_id:null},orderId)).rejects.toMatchObject({status:403});
+    expect(db.query).not.toHaveBeenCalled();
+  });
+});

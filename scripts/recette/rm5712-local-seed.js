@@ -89,6 +89,12 @@ async function main() {
 
   const adminId = await ensureUser(db, vault, 'centre', { fullName: 'RM5712 Centre', email: 'rm5712.centre@rm5712.local', role: 'admin', phone: null, currency: 'EUR' });
   const hubId = await ensureUser(db, vault, 'hub', { fullName: 'RM5712 Agent Hub', email: 'rm5712.hub@rm5712.local', role: 'agent_hub', phone: null, currency: 'KMF' });
+  // Direction Hub distincte : ne jamais transformer l'agent ordinaire en autorité financière.
+  const directorId = await ensureUser(db, vault, 'hub_director', { fullName: 'RM5712 Direction Hub', email: 'rm5712.hub.director@rm5712.local', role: 'agent_hub', phone: null, currency: 'KMF' });
+  const carrierId = await ensureUser(db, vault, 'transitaire_KM', { fullName: 'RM5712 Transitaire fictif', email: 'rm5712.transitaire@rm5712.local', role: 'agent_transitaire', phone: null, currency: 'KMF' });
+  for (const authorizationType of ['purchase_commitment', 'supplier_payment']) {
+    await require('../../services/hub-authorization-service').grant({userId: directorId, authorizationType, actor: {id: adminId, role:'admin'}}, db);
+  }
   const clientId = await ensureUser(db, vault, 'client', { fullName: 'RM5712 Client Test', email: 'rm5712.client@rm5712.local', role: 'client', phone: CLIENT_PHONE, currency: 'KMF' });
   // J01 : le client se connecte par OTP (code reçu par le faux service de messages, jamais affiché) ; son numéro doit donc être porté par le compte.
   await db.query(`UPDATE users SET phone=$2, whatsapp_phone=$2 WHERE id=$1 AND email LIKE '%@rm5712.local' AND phone IS DISTINCT FROM $2`, [clientId, CLIENT_PHONE]);
@@ -145,6 +151,13 @@ async function main() {
         r = await relaisMutation.createRelais(db, { marketId: km.marketId, marketCode: 'KM', name: `${NS} Relais KM`, agentName: 'Agent relais RM5712', phone: '+2693000000', address: 'Adresse fictive RM5712', zone: 'Moroni', hours: '08:00-18:00', island: 'Grande Comore', islandCode: 'MORONI' });
       } catch (e) { report.gaps.push('création relais KM : ' + e.message); }
     }
+    // Le relais fictif doit être routable dans les ateliers Hub, même si la génération
+    // de référence commerciale V2 n'est pas activée. Réutiliser l'autorité canonique
+    // avec son verrou transactionnel, jamais un code arbitraire ou une écriture SQL de contournement.
+    if (!r) throw Error('RM5712_RELAY_SEED_MISSING');
+    const shortCode = await db.withTransaction(tx => relaisMutation.ensureRelaisShortCode(tx, {marketId: km.marketId, relaisId: r.id}));
+    if (!/^[A-Z]{2}[0-9]{2}$/.test(shortCode)) throw Error('RM5712_RELAY_SHORT_CODE_MISSING');
+    console.log('RM5712_RELAY_ROUTABLE '+shortCode);
     const agentId = await ensureUser(db, vault, 'relais_KM', { fullName: 'RM5712 Agent Relais', email: 'rm5712.relais@rm5712.local', role: 'agent_relais', phone: null, currency: 'KMF' });
     const readCaps = ['network.read', 'finance.read', 'client.read', 'pricing.read']; // lecture seule, comptes RM5712 uniquement
     const execCaps = ['execution.parcel.receive', 'execution.parcel.collect', 'execution.cash.confirm', ...readCaps];
@@ -158,6 +171,13 @@ async function main() {
     const hubCaps = ['execution.distribution.run', 'execution.parcel.ship', 'execution.inventory.assign', 'execution.transit.confirm', ...readCaps];
     try { await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: hubId, actorUserId: adminId, capabilities: hubCaps, actorIsCentral: true }); }
     catch (e) { report.gaps.push('membership agent Hub : ' + e.message); }
+    await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: directorId, actorUserId: adminId, capabilities: hubCaps, actorIsCentral: true });
+    await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: carrierId, actorUserId: adminId, capabilities: ['logistics.read','execution.transit.confirm'], actorIsCentral: true });
+    // La création/écriture douane exige le rôle admin ET une autorité de marché.
+    // Accorder au seul compte fictif centre la capacité minimale logistics.read sur KM,
+    // sans grant dashboard global ni modification du contrôle d'accès produit.
+    await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: adminId, actorUserId: adminId, capabilities: ['logistics.read'], actorIsCentral: true });
+    await require('../../services/market-scope-projector').projectAssignment(db, km.assignmentId);
   }
 
   // Taxonomie minimale (service canonique) puis produits P01-P04.
@@ -168,9 +188,17 @@ async function main() {
       await taxonomy.createCategory({ key: 'rm5712-demo', label: 'Démonstration RM5712', db_keys: ['rm5712-demo'] }, db, { id: adminId, source_surface: 'rm5712_seed' });
     } catch (e) { report.gaps.push('taxonomie : ' + e.message); }
   }
+  // Sous-catégorie boutique (service canonique) : requise pour confirmer la catégorie d'un candidat Sourcing avant promotion.
+  const { rows: [sub] } = await db.query(`SELECT 1 FROM boutique_subcategories WHERE category_key='rm5712-demo' AND key='rm5712-demo-general'`);
+  if (!sub) {
+    try { await taxonomy.createSubcategory('rm5712-demo', { key: 'rm5712-demo-general', label: 'Général' }, db, { id: adminId, source_surface: 'rm5712_seed' }); }
+    catch (e) { report.gaps.push('sous-catégorie : ' + e.message); }
+  }
   const pa = require('../../services/product-admin-service');
   const fixtures = workshops.fixtures;
   for (const f of fixtures) {
+    // P02 (fournisseur humain) est créé par la chaîne Catalogue réelle (rm5712-qualify-p02.js : import, promotion, approbation, publication, qualification).
+    if (f.key === 'RM5712-P02') continue;
     const { rows: [ex] } = await db.query('SELECT id FROM products WHERE name=$1', [`${f.name} (${f.key})`]);
     if (ex) { report.products.push({ key: f.key, id: ex.id, existing: true }); continue; }
     const payload = { name: `${f.name} (${f.key})`, category: 'rm5712-demo', price_kmf: 5000, stock: f.kind === 'local_stock' ? 10 : 0,

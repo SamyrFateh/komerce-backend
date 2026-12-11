@@ -66,3 +66,96 @@ test('le pont charge les composants canoniques avant leur montage, sans nouvelle
  expect(bridge.indexOf('/dashboards/canonical/js/purchasing-workspace.js')).toBeGreaterThan(-1);
  expect(bridge.indexOf('/dashboards/v44/bridge/hub.js')).toBeGreaterThan(bridge.indexOf('/dashboards/canonical/js/purchasing-workspace.js'));
 });
+
+test('page Utilisateurs : l’action « Accès global » n’est montée que pour un admin, après le workspace', () => {
+ const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+ const replace = src.indexOf('main.replaceChildren(...(heading ? [heading] : []), host);');
+ const mount = src.indexOf("page === 'users' && caps.role === 'admin'");
+ expect(replace).toBeGreaterThan(-1);
+ expect(mount).toBeGreaterThan(replace);
+ expect(src).toContain('V44GlobalAccessAdmin.mount(accessHost)');
+});
+
+test('onglet fournisseurs Sourcing : l’écran « Qualifier un fournisseur humain » est monté après la surveillance, sous autorité d’opération', () => {
+ const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+ const continuity = src.indexOf('V44QualifiedOfferContinuity.mount(root)');
+ const human = src.indexOf('/dashboards/v44/bridge/human-supplier-qualification.js');
+ expect(continuity).toBeGreaterThan(-1);
+ expect(human).toBeGreaterThan(continuity);
+ expect(src).toContain('V44HumanSupplierQualification.mount(root, { actor: user && user.actor })');
+ expect(src).toContain('V44QualifiedOfferApproval.authority');
+});
+
+
+test('R-A : achat contextuel admin uniquement, hors des destinations principales', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(src).toContain("caps.role === 'admin' && caps.contextual?.includes('purchase')");
+  expect(src).toContain('rights[profile] = [...destinations, ...contextual]');
+  expect(src).toContain('kmNavAllowed = key => destinations.includes(key)');
+  expect(src).toContain("message.type === 'km-v43-navigate' && canNavigate(message.page)");
+  expect(src).toContain('event.source !== workspaceFrame()?.contentWindow');
+  expect(src).toContain('!record && canNavigate(page) && Object.hasOwn(workspaces, page)');
+});
+test('R-A : Hub consultation réutilise le lecteur V43 sans modifier les postes physiques', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(src).toContain("hub: { directory: 'hub', localScope: true, available: () =>");
+  expect(src).toContain("['agent_relais','finance','sourcing','support'].includes(caps.role)");
+  expect(src).toContain("['admin', 'agent_hub', 'market_operator'].includes(caps.role) ? 'hub' : null");
+});
+test('R-A : supervision douane limitée aux marchés délégués, jamais au transport', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(src).toContain("entry.capabilities?.includes('hub.supervise')");
+  expect(src).toContain("if (delegatedCustoms) tab = 'En douane'");
+  expect(src).toContain("delegatedCustoms && tab === 'En douane' && customsMarkets.includes(market)");
+  expect(src).toContain('(delegatedCustoms && !customsSupervisor)');
+  expect(src).toContain("if (control.textContent.trim() !== 'En douane') control.remove()");
+});
+
+
+describe('R-B1 : une seule autorité visible pour le contexte du lecteur', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  let project;
+  traverse(parse(src), {
+    FunctionDeclaration(path) {
+      if (path.node.id.name === 'projectWorkspaceControls') {
+        project = require('node:vm').runInNewContext('(' + src.slice(path.node.start, path.node.end) + ')');
+      }
+    }
+  });
+  const control = n => ({ hidden: false, options: Array(n).fill({}) });
+  const pill = (textContent, interactive = false) => ({
+    textContent, querySelector: () => interactive ? {} : null, remove: jest.fn()
+  });
+  const make = n => ({
+    market: control(n), marketLabel: control(0), period: control(0)
+  });
+  test('local : supprime le contexte figé, préserve les actions et les labels métier', () => {
+    const controls = make(3);
+    const market = pill('Comores · KMF'), period = pill('Maintenant'),
+      other = pill('Dossier ouvert'), action = pill('Comores · KMF', true);
+    project({ querySelectorAll: selector => {
+      expect(selector).toBe(':scope > span.pill');
+      return [market, period, other, action];
+    } }, {localScope: true}, controls, 'Comores · KMF', '30 jours');
+    expect(controls.market.hidden).toBe(true);
+    expect(controls.marketLabel.hidden).toBe(true);
+    expect(controls.period.hidden).toBe(true);
+    expect(market.remove).toHaveBeenCalledTimes(1);
+    expect(period.remove).toHaveBeenCalledTimes(1);
+    expect(other.remove).not.toHaveBeenCalled();
+    expect(action.remove).not.toHaveBeenCalled();
+  });
+  test.each([1, 3])('retour au contexte shell : %i marchés, rétablit le contrôle correct', n => {
+    const controls = make(n);
+    project(null, {localScope: true}, controls, 'Comores · KMF', '30 jours');
+    project(null, {context: 'compact', period: true}, controls, 'Comores · KMF', '30 jours');
+    expect(controls.market.hidden).toBe(n === 1);
+    expect(controls.marketLabel.hidden).toBe(n !== 1);
+    expect(controls.period.hidden).toBe(false);
+  });
+  test('le pont appelle le helper partagé pour tous les lecteurs autorisés', () => {
+    expect(src).toContain('projectWorkspaceControls(heading, config, {');
+    expect(src).toContain("marketLabel: document.getElementById('market-label')");
+    expect(src).toContain("market: module.localScope ? null : selectOptions('market')");
+  });
+});

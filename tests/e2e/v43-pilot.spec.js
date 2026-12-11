@@ -113,3 +113,30 @@ test.afterAll(() => {
   const ids = new Set(results.map(r => r.id));
   fs.writeFileSync(file, JSON.stringify({ ...prev, resultats: prev.resultats.filter(r => !ids.has(r.id)).concat(results) }, null, 2));
 });
+
+test('Pilot : actualisation explicite du même marché, une seule relecture et reprise après erreur', async ({ page }) => {
+  const reads = [], writes = [], localModels = { KM: { ...models.KM, paid: '101 KMF' } };
+  await mountPilot(page, { role: 'admin', markets: ['KM'], models: localModels, reads, writes });
+  const button = page.getByRole('button', { name: 'Actualiser les données', exact: true });
+  const paid = page.locator('.card[data-kpi="paid"]');
+  await expect(paid).toContainText('101 KMF');
+  await expect(button).toBeVisible();
+  const business = () => reads.filter(url => url.includes('/dashboard/'));
+  const before = business().length;
+  localModels.KM.paid = '202 KMF';
+  await button.click();
+  await expect(paid).toContainText('202 KMF');
+  expect(business().length - before).toBe(2);
+  expect(business().every(url => url.endsWith('/KM?period=30'))).toBe(true);
+  let fail = true;
+  await page.route('http://komerce.test/api/admin/dashboard/unified/market/KM?period=30', route =>
+    fail ? route.fulfill({ status: 503, json: { code: 'unavailable' } }) : route.fallback());
+  await button.click();
+  await expect(page.locator('[data-v43-read-error]')).toBeVisible();
+  await expect(paid).toHaveCount(0);
+  fail = false;
+  localModels.KM.paid = '303 KMF';
+  await button.click();
+  await expect(paid).toContainText('303 KMF');
+  expect(writes).toEqual([]);
+});

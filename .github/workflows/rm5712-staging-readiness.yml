@@ -1,0 +1,166 @@
+name: RM5712 — isolated Chromium rehearsal
+
+# The existing local seed and spec mutate market-level policies and depend on a private OTP capture.
+# Never point those at the shared Railway database. Existing owner-triggered inventory is separate.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'tests/e2e/rm5712-partner-dry-run.spec.js'
+      - 'scripts/recette/rm5712-*.js'
+      - '.github/workflows/rm5712-staging-readiness.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm5712-readiness-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-rehearsal:
+    # Same spec, same canonical writers, disposable PG16; never a staging certification.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/rm5712-staging-continuity' && github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: komerce
+          POSTGRES_PASSWORD: komerce
+          POSTGRES_DB: komerce_rm5712
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U komerce -d komerce_rm5712"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 6
+    env:
+      CI: 'true'
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      KOMERCE_DISABLE_CRONS: 'true'
+      DATABASE_URL: postgresql://komerce:komerce@127.0.0.1:5432/komerce_rm5712
+      RM5712_BASE_URL: http://localhost:3912
+      PORT: '3912'
+      HOST: 127.0.0.1
+      FRONTEND_URL: http://localhost:3912
+      ALLOWED_ORIGINS: http://localhost:3912
+      V43_FRONT: '1'
+      V44_FRONT: '1'
+      KOMERCE_GROUPED_PURCHASING: '1'
+      DISABLE_RATE_LIMIT: '1'
+      JWT_SECRET: isolated-ci-rm5712-test-token-only
+      ADMIN_PASSWORD: isolated-ci-rm5712-no-real-admin
+      STRIPE_SECRET_KEY: sk_test_ci_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_ci_placeholder
+      QR_SECRET: isolated-ci-rm5712-qr
+      AUTHKEY_API_KEY: isolated-ci-rm5712-no-provider
+      AUTHKEY_ALLOWED_PHONES: '+2693250001'
+      PAYPAL_CLIENT_ID: isolated-ci-client
+      PAYPAL_CLIENT_SECRET: isolated-ci-secret
+      PAYPAL_WEBHOOK_ID: isolated-ci-webhook
+      META_WA_APP_SECRET: isolated-ci-meta
+      IMAGEKIT_PRIVATE_KEY: isolated-ci-imagekit
+      LAB_CAPTURE_OTP_FILE: lab-artifacts/rm5712-last-otp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          # ci-migrate derives its baseline from the actual schema snapshot commit.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Confirm disposable scope and syntax
+        run: |
+          test "$DATABASE_URL" = 'postgresql://komerce:komerce@127.0.0.1:5432/komerce_rm5712'
+          test "$RM5712_BASE_URL" = 'http://localhost:3912'
+          test "$(git rev-parse --is-shallow-repository)" = false
+          node --check tests/e2e/rm5712-partner-dry-run.spec.js
+          node -e "if(require('./scripts/lab/external-mocks/guard').checkGuard(process.env))process.exit(1)"
+      - name: Seed dedicated PG16 using the existing canonical seed
+        run: |
+          PGPASSWORD=komerce psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U komerce -d komerce_rm5712 -f docs/db/railway-live-schema.sql > /dev/null
+          node scripts/ci-db-bootstrap.js
+          node scripts/recette/rm5712-local-seed.js
+      - name: Start V44 with existing fail-closed external mocks
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -r ./scripts/lab/external-mocks server.js > "$RUNNER_TEMP/rm5712-server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/rm5712-server.pid"
+          for i in $(seq 1 60); do
+            if curl -fsS "$RM5712_BASE_URL/api/health" >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo 'RM5712_SERVER_NOT_READY'; exit 2
+      - name: Qualify P02 with the existing catalogue chain
+        run: node scripts/recette/rm5712-qualify-p02.js
+      - name: Verify actual secure cookie session before installing Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs');
+          const {request} = require('@playwright/test');
+          (async () => {
+            const base = process.env.RM5712_BASE_URL;
+            if (base !== 'http://localhost:3912') throw Error('RM5712_AUTH_LOCALHOST_REQUIRED');
+            const vault = JSON.parse(fs.readFileSync('lab-artifacts/rm5712-accounts.json', 'utf8'));
+            const ctx = await request.newContext({baseURL:base,extraHTTPHeaders:{origin:base}});
+            try {
+              const login = await ctx.post('/api/auth/login',{data:{email:vault.manager_KM.email,password:vault.manager_KM.password},failOnStatusCode:false});
+              if (!login.ok()) throw Error('RM5712_AUTH_LOGIN_'+login.status());
+              const state = await ctx.storageState();
+              if (!state.cookies.some(c=>c.name==='__Host-kmrc_jwt'&&c.secure&&c.httpOnly)) throw Error('RM5712_AUTH_SECURE_COOKIE_MISSING');
+              const me = await ctx.get('/api/auth/me',{failOnStatusCode:false});
+              if (!me.ok()) throw Error('RM5712_AUTH_SESSION_'+me.status());
+              if ((await me.json()).role !== 'market_operator') throw Error('RM5712_AUTH_ROLE_MISMATCH');
+              const caps = await ctx.get('/api/market-delegation/session/capabilities',{failOnStatusCode:false});
+              if (!caps.ok()) throw Error('RM5712_AUTH_CAPABILITIES_'+caps.status());
+              const data = await caps.json();
+              if (data.role !== 'market_operator' || data.central !== false || JSON.stringify(data.markets.map(m=>m.market_code)) !== '["KM"]') throw Error('RM5712_AUTH_SCOPE_MISMATCH');
+              fs.mkdirSync('test-results/rm5712-dry-run',{recursive:true});
+              fs.writeFileSync('test-results/rm5712-dry-run/.session-manager_KM.json',JSON.stringify(state),{mode:0o600});
+              console.log('RM5712_AUTH_SECURE_COOKIE_AND_KM_CAPABILITIES_PASS');
+            } finally { await ctx.dispose(); }
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
+          NODE
+      - name: Cache Chromium binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: rm5712-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Chromium and required OS libraries
+        run: npx playwright install --with-deps chromium
+      - name: Run J01 only during development; full 81 with certification label
+        env:
+          FULL_CERTIFICATION: ${{ contains(github.event.pull_request.labels.*.name, 'rm5712-full-certification') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$FULL_CERTIFICATION" == "true" ]]; then
+            echo "RM5712_SCOPE=FULL_81"
+            npx playwright test --config=playwright.rm5712-dry-run.config.js
+          else
+            echo "RM5712_SCOPE=J01_ONLY_NOT_CERTIFICATION"
+            npx playwright test --config=playwright.rm5712-dry-run.config.js --grep '\bJ01 '
+          fi
+      - name: Preserve verdicts and only synthetic screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rm5712-isolated-not-staging-${{ github.run_id }}
+          path: |
+            test-results/rm5712-dry-run/verdicts.jsonl
+            test-results/rm5712-dry-run/*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Declare proof scope
+        if: always()
+        run: echo 'RM5712 isolated GitHub PG16/real Chromium rehearsal; not a Railway staging transaction or certification.' >> "$GITHUB_STEP_SUMMARY"

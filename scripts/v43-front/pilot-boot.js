@@ -9,7 +9,7 @@
   };
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Pilotage non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès au pilotage.</p></section>'; };
   const embedded = window.parent !== window;
-  let state = null, requested = null, sequence = 0, controller = null, hasRead = false;
+  let state = null, requested = null, sequence = 0, controller = null, hasRead = false, reading = false, lastContext = null;
   const loading = () => {
     state = null;
     delete main.dataset.compactMarket;
@@ -17,10 +17,23 @@
     const slot = document.getElementById('other-actions');
     if (slot) slot.innerHTML = '';
   };
-  async function reload(market, period) {
+  // Explicit readback uses the same adapter and context. It never writes,
+  // changes scope, or turns duplicate shell messages into extra API calls.
+  function refreshControl() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'link';
+    button.dataset.kpiRefresh = '';
+    button.textContent = 'Actualiser les données';
+    const heading = main.querySelector('.heading, .km-compact-hero');
+    (heading || main).append(button);
+  }
+  async function reload(market, period, { refresh = false } = {}) {
     const key = JSON.stringify([market || '', period || '30 jours']);
-    if (requested === key) return;
+    if (refresh ? reading : requested === key) return;
     requested = key;
+    lastContext = { market, period };
+    reading = true;
     const run = ++sequence;
     controller?.abort();
     controller = new AbortController();
@@ -34,16 +47,25 @@
       main.dataset.compactMarket = state.market;
       window.V43PilotViews.render(main, state);
       hasRead = true;
+      refreshControl();
     } catch (err) {
       if (run !== sequence) return;
       requested = null;
       if (err && (err.status === 401 || err.status === 403)) { denied(); return; }
       // Le shell connaît le marqueur d'indisponibilité après relecture. Le libellé reste distinct d'un refus d'autorisation (401/403).
       main.innerHTML = '<section class="panel" data-v43-read-error' + (hasRead ? ' data-v43-denied' : '') + '><h2>Lecture impossible</h2><p class="muted">Les lectures du pilotage ne sont pas disponibles pour le moment. Aucune valeur n’est affichée.</p></section>';
+      refreshControl();
       console.error('v43-pilot', err);
+    } finally {
+      if (run === sequence) reading = false;
     }
   }
   document.addEventListener('click', ev => {
+    const refresh = ev.target.closest && ev.target.closest('[data-kpi-refresh]');
+    if (refresh && main.contains(refresh) && lastContext && !reading) {
+      void reload(lastContext.market, lastContext.period, { refresh: true });
+      return;
+    }
     if (!state) return;
     const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
     if (nav && embedded) window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin);

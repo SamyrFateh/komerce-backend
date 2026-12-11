@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-10T10:17:27.573Z",
+  "generatedAt": "2026-12-10T20:09:29.932Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 976,
-    "protected": 919,
+    "total": 994,
+    "protected": 937,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -2147,6 +2147,48 @@
       ]
     },
     {
+      "key": "DELETE /api/admin/users/{id}/catalog-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/users/{id}/catalog-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/users/{id}/dashboard-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/users/{id}/dashboard-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/users/{id}/decision-signal-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/users/{id}/decision-signal-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "DELETE /api/admin/users/{id}/market-scopes/{marketCode}",
       "level": "PROTECTED",
       "roles": [
@@ -2175,6 +2217,20 @@
       ]
     },
     {
+      "key": "DELETE /api/admin/users/{id}/pricing-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/users/{id}/pricing-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/users/{id}/resend-invitation",
       "level": "PROTECTED",
       "roles": [
@@ -2189,6 +2245,20 @@
       ]
     },
     {
+      "key": "DELETE /api/admin/users/{id}/sourcing-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/users/{id}/sourcing-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "DELETE /api/admin/users/{id}",
       "level": "PROTECTED",
       "roles": [
@@ -2196,7 +2266,42 @@
       ]
     },
     {
+      "key": "GET /api/admin/users/catalog-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/users/dashboard-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/users/decision-signal-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/users/markets",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/users/pricing-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/users/sourcing-access",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -3522,6 +3627,14 @@
     },
     {
       "key": "GET /api/admin/workspaces/sourcing/catalog-suppliers",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/human-supplier-qualifications/options",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -6457,6 +6570,20 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "POST /api/relay/tracking/{id}/identity",
+      "level": "PROTECTED",
+      "roles": [
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/relay/tracking",
+      "level": "PROTECTED",
+      "roles": [
         "agent_relais"
       ]
     },

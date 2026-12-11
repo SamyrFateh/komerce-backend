@@ -45,6 +45,10 @@ Total output lines: 292
 - **Doctrine :** AGENTS §7.0.1 (mise au point locale, coordination toutes les ~5 min, handoff intégré, convergence, publication de PR).
 - **Prochaine action :** Opus code les mocks après accord de Work sur les fichiers réservés ; Work raccorde « Ma caisse » et poursuit M06 KUUIL5C en local.
 
+## V44 Full Sweep design — #5750 (10/12/2026)
+
+**Responsable du lot V44 : GPT.** D1 #5756, D2.1 #5761 et D2.2 #5762 fusionnées ; CI obligatoire verte. Candidat consolidé déployé sur Railway staging (`62bdafde`). Contre-recette [48547406309](https://github.com/SamyrFateh/komerce-backend/actions/runs/48547406309), artefact 16406422097 : 188 captures, 20/20 destinations ; Clients 364/364 (avant 424), Sourcing admin/agent 364/364 (avant 377), Relais aucune alerte tactile, ECO manager/finance 364/502, doublons Sourcing persistants. D2.3 `fix/5750-v44-d2-3-finishing` : étendre l'adaptateur aux deux panneaux économiques tardifs #rm-pricing-actions/#rm-structure-actions, traiter les onglets Sourcing déplacés dans le titre par le compact, réduire le bandeau Opérations sans masquer les périmètres. Cause ECO issue des sources, à confirmer en Chromium. Prévol, CI et validation réelle sur SHA exact à établir. Coordination [#5427](https://github.com/SamyrFateh/komerce-backend/issues/5427), responsabilité Work inchangée ; #5605 scanner hors périmètre. Aucun changement de maquette gelée, de droits, API, lecteurs/writers ou données. Les 404/429, liens/raccordements et écarts de contexte marché restent des constats distincts ; boutique séparée.
+
 ## V43 conformité post-convergence — 04/12/2026
 
 Mandat [7422165861](https://github.com/SamyrFateh/komerce-backend/pull/5403#issuecomment-7422165861) : GPT responsable des étages 1 et 2, revue Opus, validation visuelle propriétaire. Sourcing : candidat d'isolation du panneau historique publié en branche dédiée par API GitHub, **prévol et Chromium à établir**. Aucun déploiement, aucune certification. Finance et les autres destinations restent ouvertes. M01/G6 gelés.

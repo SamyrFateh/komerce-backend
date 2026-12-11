@@ -40,3 +40,17 @@ describe('V44 relais : montant à encaisser', () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe('V44 suivi par commande (#5795)',()=>{
+ const facts=sandbox.window.KomerceV44RelayTrackingFacts;
+ const status=sandbox.window.KomerceV44RelayTrackingStatus;
+ test('une arrivée partielle ne devient jamais disponible intégralement',()=>{
+  const order={status:'available',payment_status:'paid',items:[{quantity:2,ready:1,handed:0,received:1},{quantity:1,ready:0,handed:0,received:0}]};
+  expect(facts(order)).toEqual({total:3,ready:1,handed:0,received:1});
+  expect(status(order)).toBe('Disponibilité partielle');
+ });
+ test('aucune disponibilité sans preuve physique et aucune donnée absente inventée',()=>{
+  expect(status({status:'available',items:[]})).toBe('Situation physique à vérifier');
+  expect(facts({items:[{quantity:1,ready:null}]}).ready).toBeNull();
+ });
+});

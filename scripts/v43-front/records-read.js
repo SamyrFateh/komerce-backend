@@ -592,7 +592,11 @@
     main.innerHTML=view.heading()+view.searchToolbar()+tabs+'<div data-record-results>'+body+'</div>';
   }
   async function loadList({preserveList=false}={}){
+    clearTimeout(searchTimer);
+    searchTimer=undefined;
     record=null;
+    rows=[];
+    totalPages=0;
     if((!central||market!=='ALL')&&!marketCodes.includes(market)){
       pending?.abort();
       rows=[];
@@ -615,8 +619,23 @@
       target.innerHTML=notProjected;
       return;
     }
+    const pagination=result.pagination;
+    // Never infer a total from the number of rows on this page.
+    const paginated=!orders||fullOrderList;
+    if(paginated&&pagination&&(!Number.isSafeInteger(pagination.page)||pagination.page!==page||
+        !Number.isSafeInteger(pagination.total_pages)||pagination.total_pages<0)){
+      const target=preserveList?main.querySelector('[data-record-results]'):main;
+      if(target)target.innerHTML=notProjected+'<button class="link" data-record-command="retry">Réessayer</button>';
+      return;
+    }
+    totalPages=Number.isSafeInteger(pagination?.total_pages)?pagination.total_pages:0;
+    if(paginated&&pagination&&page>Math.max(1,totalPages)){
+      // Rows may disappear between reads; re-read the last valid server page.
+      // No client-side synthesis and no change of market, queue or search.
+      page=Math.max(1,totalPages);
+      return loadList({preserveList});
+    }
     rows=entries;
-    totalPages=Number.isSafeInteger(result.pagination?.total_pages)?result.pagination.total_pages:0;
     listView({preserveList});
   }
   function orderBody(view,payload){
@@ -662,6 +681,8 @@
     return openRecord(orders?row.reference:row.phone);
   }
   async function openRecord(key){
+    clearTimeout(searchTimer);
+    searchTimer=undefined;
     record=null;
     const contextQuery=!orders&&window.parent!==window&&caps.destinations.includes('communications')?'?include_communications_context=1':'';
     const result=await load('/api/admin/entities/'+id+'/'+encodeURIComponent(key)+contextQuery);
