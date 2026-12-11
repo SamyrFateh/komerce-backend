@@ -308,4 +308,23 @@ async function evaluateCanonicalProcurementReadiness({
   };
 }
 
-module.exports = { BLOCKED, READY, prepareCanonicalUnitPurchase, evaluateCanonicalProcurementReadiness };
+// Read-only snapshot for an explicitly authorized local recipe order. Not a
+// procurement readiness result: never returns ready=true, never has adapters,
+// preflight or a native payload. Caller must prove G6-LOCAL scope first.
+async function readCanonicalUnitLocalSnapshot({
+ productSkuId,quantity,soldIdentity,query,resolveFn=canonicalResolver.resolveCanonicalUnitForProductSku
+}={}){
+ const step=await resolveCanonicalUnitAndIdentity({productSkuId,quantity,query,resolveFn});
+ if(step.blockedResult)return {snapshot_valid:false,reason:step.blockedResult.reason||step.blockedResult.status};
+ const {resolution,identity,requestedQuantity}=step;
+ if(!soldIdentity||!identityContract.identitiesMatch(identity,soldIdentity))return {snapshot_valid:false,reason:'LOCAL_SNAPSHOT_IDENTITY_MISMATCH'};
+ if(['local','whatsapp','ebay'].includes(identity.provider)||providerAuthority.remotePreflightRequirement(identity.provider)===providerAuthority.PREFLIGHT_REQUIREMENT.UNKNOWN)
+  return {snapshot_valid:false,reason:'LOCAL_SNAPSHOT_PROVIDER_NOT_SUPPORTED'};
+ const availability=checkNativeAvailability(resolution,requestedQuantity);
+ if(availability.blockedResult)return {snapshot_valid:false,reason:availability.blockedResult.reason||availability.blockedResult.status};
+ if(!/^[A-Z]{3}$/.test(availability.money.currency))return {snapshot_valid:false,reason:'LOCAL_SNAPSHOT_CURRENCY_INVALID'};
+ return {snapshot_valid:true,provenance:'CANONICAL_LOCAL_DB_SNAPSHOT_NOT_LIVE',canonical_unit_id:resolution.canonical_unit_id,
+  canonical_unit:resolution.canonical_unit,supplier_unit_ref:resolution.supplier_unit_ref,identity,money:availability.money,
+  live_preflight_performed:false,place_order_invoked:false};
+}
+module.exports = { BLOCKED, READY, prepareCanonicalUnitPurchase, evaluateCanonicalProcurementReadiness, readCanonicalUnitLocalSnapshot };

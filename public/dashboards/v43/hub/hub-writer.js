@@ -27,10 +27,14 @@
   const authorize = (id, kind, f) => post(po(id, kind === 'payment' ? 'authorize-payment' : 'authorize-commitment'),
     { proof_ref: s(f.proof_ref), amount: s(f.amount) !== '' && Number.isFinite(Number(s(f.amount).replace(',', '.'))) ? Number(s(f.amount).replace(',', '.')) : s(f.amount), currency: s(f.currency) });
   const confirmPo = (id, f) => post(po(id, 'confirm'), only({}, f, ['supplier_order_id', 'tracking_url', 'tracking_number', 'notes', 'purchase_proof_ref', 'seller_label']));
-  const simulateVendor = (id, lines) => lines
-    ? post(po(id, 'confirm'), { simulated: true, supplier_order_id: 'SIM-STAGING-' + id,
-      purchase_proof_ref: 'SIM-STAGING-ACHAT-' + id, seller_label: 'SIMULATED-STAGING-FOURNISSEUR-' + id, lines })
-    : post(po(id, 'sent'), { simulated: true, channel: 'other', supplier_order_id: 'SIM-STAGING-' + id });
+  const simulateVendor = (id, lines, scope) => {
+    if(scope!==undefined&&scope!=='G6-LOCAL')throw new Error('LOCAL_VENDOR_SCOPE_INVALID');
+    const prefix=scope==='G6-LOCAL'?'LOCAL':'STAGING';
+    return lines
+      ? post(po(id, 'confirm'), { simulated: true, supplier_order_id: 'SIM-'+prefix+'-' + id,
+        purchase_proof_ref: 'SIM-'+prefix+'-ACHAT-' + id, seller_label: 'SIMULATED-'+prefix+'-FOURNISSEUR-' + id, lines })
+      : post(po(id, 'sent'), { simulated: true, channel: 'other', supplier_order_id: 'SIM-'+prefix+'-' + id });
+  };
   const readAnomalies = id => ({method:'GET',url:po(id,'anomalies')});
   const reportAnomaly = (id,line,reason) => post(po(id,'lines/'+e(s(line))+'/anomaly'),{reason:s(reason),notify_clients:false});
   const resolveAnomaly = (id,incident,f) => post(po(id,'anomalies/'+e(s(incident))+'/resolve'),{reference:s(f.reference),action:s(f.action)});

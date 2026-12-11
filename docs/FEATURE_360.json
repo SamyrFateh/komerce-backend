@@ -17727,8 +17727,13 @@
             ]
           },
           "services": {
-            "count": 3,
+            "count": 4,
             "files": [
+              {
+                "declared": "services/g6-local-recipe-scope-guard.js",
+                "resolvedPath": "services/g6-local-recipe-scope-guard.js",
+                "status": "resolved-on-disk-no-header"
+              },
               {
                 "declared": "services/outbox-producer.js",
                 "resolvedPath": "services/outbox-producer.js",
@@ -17747,7 +17752,7 @@
             ]
           },
           "tests": {
-            "count": 109,
+            "count": 110,
             "files": [
               {
                 "declared": "tests/e2e-api/infrastructure.audit-logic-detectors.e2e.test.js",
@@ -18032,6 +18037,11 @@
               {
                 "declared": "tests/unit/feature-invariant-check.test.js",
                 "resolvedPath": "tests/unit/feature-invariant-check.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/g6-local-recipe-scope-guard.test.js",
+                "resolvedPath": "tests/unit/g6-local-recipe-scope-guard.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -18337,7 +18347,7 @@
             ]
           }
         },
-        "totalFiles": 415,
+        "totalFiles": 417,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -18532,6 +18542,11 @@
           {
             "fn": null,
             "file": "middleware/validate.js",
+            "status": "resolved"
+          },
+          {
+            "fn": null,
+            "file": "services/g6-local-recipe-scope-guard.js",
             "status": "resolved"
           },
           {

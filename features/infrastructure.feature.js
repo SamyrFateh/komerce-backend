@@ -49,6 +49,8 @@ module.exports = {
   files: {
     services: [
       'services/target-identity.js',
+      // Garde technique de recette locale, partagée checkout/achats ; aucune autorité de mutation métier.
+      'services/g6-local-recipe-scope-guard.js',
       'services/outbox-producer.js',
       'services/outbox-worker.js',
     ],
@@ -391,6 +393,7 @@ module.exports = {
       'tests/unit/impact-check-security-conventions.test.js',
       'tests/unit/require-non-production.test.js',
       'tests/unit/target-identity.test.js',
+      'tests/unit/g6-local-recipe-scope-guard.test.js',
       'tests/unit/ensure-staging-market-relays.test.js',
       'tests/unit/relay-map-csp.test.js',
       'tests/unit/r5-prod-guard.test.js',
@@ -538,6 +541,7 @@ module.exports = {
       'GET /*.html',
     ],
     internalApi: [
+      'services/g6-local-recipe-scope-guard.js — admission fail-closed de la recette locale, identité DB et acteurs marqués, refus des effets fournisseur externes',
       'middleware/error-handler.js — gestion centralisée des erreurs Express',
       'middleware/rate-limit.js — rate limiting par IP/route',
       'middleware/request-id.js — injection X-Request-Id',
