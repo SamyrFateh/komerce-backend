@@ -104,6 +104,8 @@ describeDb('migration 426 — real PostgreSQL transactional smoke', () => {
     const root2=await referenceV2.reserveRoot(pg,scope);
     expect(root1.reference).not.toBe(root2.reference);
     expect(root1.letter).toBe(root2.letter);
+    expect(referenceV2.isMixedCode(root1.root.slice(1))).toBe(true);
+    expect(referenceV2.isMixedCode(root2.root.slice(1))).toBe(true);
     // An uncommitted reservation must roll back with the checkout transaction.
     const cursorBefore=(await pg.query('SELECT next_index,code_offset FROM order_reference_v2_cursors WHERE market_id=$1 AND relais_id=$2 AND letter=$3',[mkt,relay1,'B'])).rows[0];
     await pg.query('SAVEPOINT v2_root_rollback');
@@ -243,7 +245,14 @@ describeDb('V2 cursor concurrency across real PostgreSQL sessions',()=>{
         return out;
       }))).flat();
       expect(new Set(roots).size).toBe(32);
-      expect((await clients[0].query('SELECT next_index FROM order_reference_v2_cursors')).rows[0].next_index).toBe(32);
+      const cursor=(await clients[0].query('SELECT next_index,code_offset FROM order_reference_v2_cursors')).rows[0];
+      expect(cursor.next_index).toBeGreaterThanOrEqual(32);
+      const expected=[];
+      for(let i=0;i<cursor.next_index;i++){
+        const code=referenceV2.encodeSlot(i,cursor.code_offset);
+        if(referenceV2.isMixedCode(code)) expected.push('KM-MO01-B'+code+'00');
+      }
+      expect(new Set(roots)).toEqual(new Set(expected));
     }finally{
       for(const c of clients)await c.query('ROLLBACK').catch(()=>{});
       await clients[0].query('DROP SCHEMA IF EXISTS '+schema+' CASCADE').catch(()=>{});
