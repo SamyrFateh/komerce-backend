@@ -47,6 +47,10 @@ function matchesCheckout(b,f,relay,quote){
  const i=b?.items?.[0];
  return b?.items?.length===1&&i.product_id===f.product_id&&Number(i.quantity)===1&&deep(Object.entries(i.variant_combo||{}).sort(),Object.entries(f.variant_combo||{}).sort())&&b.payment_mode==='cash_relais'&&!b.use_wallet&&(relay===undefined||b.relais_id===relay)&&(quote===undefined||Number(b.expected_total_kmf)===quote);
 }
+function assertN28State(state,committed){
+ check(state?.unit_count===1&&state.order_status===(committed?'collected':'available')&&state.session_status===(committed?'CONSUMED':'OPEN')&&state.scans===(committed?1:0)&&state.collected_units===(committed?1:0),'LOCAL_N28_PG_STATE_DRIFT');
+ return true;
+}
 function projectDashboardTruth(detail,dashboard,scope){
  const o=detail?.order,s=detail?.summary,p=dashboard?.period_definition;
  const numeric=x=>(typeof x==='number'||typeof x==='string'&&x.trim()!=='')&&Number.isFinite(Number(x));
@@ -60,7 +64,7 @@ function projectDashboardTruth(detail,dashboard,scope){
 async function run({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false}){
  const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),importEdge=vendorEdge||logisticsEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
- const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N30','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
+ const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N28','N30','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
  const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33';
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check([root,cache,chrome].every(x=>typeof x==='string'&&path.isAbsolute(x)),'LOCAL_STOCK_CONFIG_INVALID');
@@ -127,7 +131,26 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    const t=o.ticket;
    if(t&&t.count<(t.max||1)&&r.method()==='POST'&&u.pathname===t.endpoint&&!u.search&&t.validate(b,r)){
     try{persistIntent(t.max===2?t.key+'-'+(t.count+1):t.key,t.endpoint);}catch(e){o.blocked.push({path:u.pathname,reason:'journal'});return route.abort();}
-    t.count++;return route.continue();
+    t.count++;
+    if(t.fault){
+     check(scenario==='N28'&&role==='relay'&&/^\/api\/pickup\/client-session\/[a-f0-9-]{36}\/confirm$/.test(t.endpoint)&&t.count===1&&deep(b,{}),'LOCAL_N28_FAULT_SCOPE');
+     const w=report.writes.at(-1);
+     if(t.fault==='HTTP500'){
+      w.state='SIMULATED_NO_SERVER_REQUEST';w.http=500;save();
+      return route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:'Erreur serveur simulée'})});
+     }
+     if(t.fault==='RESPONSE_LOST'){
+      try{
+       const res=await route.fetch({maxRedirects:0,maxRetries:0,timeout:30000});
+       t.serverHttp=res.status();w.state='SERVER_RESPONSE_LOST_TO_UI';w.http=t.serverHttp;save();
+       const payload=await res.json().catch(()=>null);
+       t.serverConfirmed=t.serverHttp===200&&payload?.success===true&&payload.orders?.length===1&&payload.orders[0].order_id===order.id&&payload.orders[0].units===1&&payload.orders[0].order_status==='collected';
+      }catch{t.serverConfirmed=false;w.state='SERVER_RESULT_UNCERTAIN';save();}
+      return route.abort('connectionreset');
+     }
+     throw Error('LOCAL_N28_UNKNOWN_FAULT');
+    }
+    return route.continue();
    }
    o.blocked.push({method:r.method(),path:u.pathname});return route.abort();
   });
@@ -596,7 +619,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    report.limits=['Display snapshot and fixed parity only; refund not exercised; separate available order retained'];save();
    fs.unlinkSync(lock);lockHeld=false;return report;
   }
-  const edgeStage=relayV2?relayEdges.CELLS[scenario].stages[0]:'LOCAL_CLIENT_PICKUP';stage(edgeStage);const pickupCard=await require('./m06-stage-checkpoint').waitPickupOrderCard(relay.page,app,frame,order.reference,humanClick);
+  const edgeStage=relayV2?relayEdges.CELLS[scenario].stages[0]:scenario==='N28'?'N28_NETWORK_FAILURE_RETRY':'LOCAL_CLIENT_PICKUP';stage(edgeStage);const pickupCard=await require('./m06-stage-checkpoint').waitPickupOrderCard(relay.page,app,frame,order.reference,humanClick);
   const c=await actor('client'),cp=c.page;await humanGoto(cp,BASE+'/boutique/?market='+MARKET,{waitUntil:'domcontentloaded'});
   const eligible=await cp.request.get('/api/pickup/client-session/relays'),data=await eligible.json(),available=data.relays?.filter(x=>x.relais_id===scope.relais_id)||[];
   check(eligible.ok()&&available.length===1&&available[0].available===1&&available[0].orders===1,'LOCAL_STOCK_PICKUP_SCOPE');
@@ -630,6 +653,54 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   const selected=await q('SELECT reference_ordinal,collection_scan_id FROM pickup_client_session_items WHERE session_id=$1 AND order_id=$2',[sid,order.id]);check(selected.length===1&&Number(selected[0].reference_ordinal)===localOrdinal&&!selected[0].collection_scan_id,'LOCAL_STOCK_SCAN_PG_DRIFT');
   if(mixed){await mixedOracle.assertMixedPhase(db,order.id,'local_available');await localIsolation();}else await oracles.assertNoHubOrTransport(db,order.id,'available');
   if(v2edge&&scenario==='N24')return await finishEdge(await v2edge.concurrentConfirm(art));
+  if(scenario==='N28'){
+   const endpoint='/api/pickup/client-session/'+sid,finish=active.locator('[data-do="pickup-finish"]'),toast=frame.locator('#toast');
+   const pgState=async()=>{
+    const [state]=await q("SELECT o.status::text AS order_status,s.status::text AS session_status,(SELECT count(*)::int FROM scans x WHERE x.order_id=o.id AND x.step='collected') scans,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id AND i.order_id=o.id AND i.reference_ordinal=$3) unit_count,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id AND i.order_id=o.id AND i.reference_ordinal=$3 AND i.collection_scan_id IS NOT NULL) collected_units FROM orders o CROSS JOIN pickup_client_sessions s WHERE o.id=$1 AND s.id=$2 AND s.user_id=o.user_id AND s.relais_id=o.relais_id",[order.id,sid,localOrdinal]);return state;
+   };
+   const reconcile=async expected=>{
+    await attest();check(!relay.ticket&&relay.blocked.length===0,'LOCAL_N28_RECONCILE_SCOPE');
+    const beforeWrites=report.writes.length,read=relay.page.waitForResponse(r=>r.url()===BASE+endpoint&&r.request().method()==='GET',{timeout:30000});
+    const verify=active.locator('[data-do="pickup-auth"]');
+    check(await verify.count()===1&&await verify.isEnabled(),'LOCAL_N28_RECONCILE_CONTROL_MISSING');
+    check(await active.locator('#pickupCode').inputValue()==='','LOCAL_N28_RECONCILE_REQUIRES_NEW_CREDENTIAL');
+    await humanClick(relay.page,verify);
+    const response=await read,body=await response.json();check(response.status()===200&&body.sessionId===sid&&body.status===expected,'LOCAL_N28_SESSION_READBACK_DRIFT');
+    if(expected==='OPEN'){
+     check(exactLocalPickupOrders(body,order,art,1),'LOCAL_N28_OPEN_READBACK_UNIT_DRIFT');
+     await finish.waitFor({state:'visible',timeout:20000});await active.getByText('1 / 1 scanné(s)',{exact:true}).waitFor({state:'visible',timeout:20000});
+    }else await active.waitFor({state:'detached',timeout:20000});
+    await toast.filter({hasText:'Session relue par le serveur.'}).waitFor({state:'visible',timeout:20000});
+    check(relay.blocked.length===0&&report.writes.length===beforeWrites,'LOCAL_N28_RECONCILE_MUST_BE_READ_ONLY');
+    return {http:200,status:expected,via:'NATIVE_VERIFY_CODE_GET'};
+   };
+   const fault=async kind=>{
+    await attest();check(!relay.ticket&&relay.blocked.length===0&&await finish.count()===1&&await finish.isEnabled(),'LOCAL_N28_CONFIRM_NOT_READY');
+    const ticket={key:'n28-'+kind.toLowerCase(),endpoint:endpoint+'/confirm',validate:b=>deep(b,{}),count:0,fault:kind};relay.ticket=ticket;
+    try{
+     const event=kind==='HTTP500'?relay.page.waitForResponse(r=>r.url()===BASE+ticket.endpoint&&r.request().method()==='POST',{timeout:35000}):relay.page.waitForEvent('requestfailed',{predicate:r=>r.url()===BASE+ticket.endpoint&&r.method()==='POST',timeout:35000});
+     await humanClick(relay.page,finish);const response=await event;
+     if(kind==='HTTP500')check(response.status()===500,'LOCAL_N28_EXPECTED_HTTP500');
+     else check(ticket.serverConfirmed===true&&ticket.serverHttp===200,'LOCAL_N28_LOST_SERVER_COMMIT_UNCERTAIN');
+     await toast.filter({hasText:'Résultat non confirmé.'}).waitFor({state:'visible',timeout:20000});
+     await finish.waitFor({state:'detached',timeout:20000});check(ticket.count===1&&relay.blocked.length===0,'LOCAL_N28_UNEXPECTED_REPLAY');
+     return {kind,request_seen:true,client_saw_failure:true,screen_claims_success:false,server_http:kind==='HTTP500'?null:ticket.serverHttp,screenshot:await shot(relay,'n28-'+kind.toLowerCase())};
+    }finally{relay.ticket=null;}
+   };
+   assertN28State(await pgState(),false);
+   const http500=await fault('HTTP500');const after500=await pgState();assertN28State(after500,false);
+   await oracles.assertNoHubOrTransport(db,order.id,'available');
+   const beforeRetry=await reconcile('OPEN');assertN28State(await pgState(),false);
+   const lost=await fault('RESPONSE_LOST');const afterLost=await pgState();assertN28State(afterLost,true);
+   const afterRetry=await reconcile('CONSUMED');const final=await pgState();assertN28State(final,true);check(deep(final,afterLost),'LOCAL_N28_DUPLICATE_EFFECT_AFTER_RECONCILE');
+   const writes=report.writes.filter(w=>w.endpoint===endpoint+'/confirm');
+   check(writes.length===2&&writes[0].state==='SIMULATED_NO_SERVER_REQUEST'&&writes[1].state==='SERVER_RESPONSE_LOST_TO_UI','LOCAL_N28_CONFIRM_COUNT_DRIFT');
+   pass(edgeStage,{attempts:[http500,lost],after_http500:after500,after_lost_response:afterLost,retry_before_commit:beforeRetry,reconcile_after_commit:afterRetry,committed_before_retry:true,actual_confirm_posts:1});
+   stage('N28_SINGLE_EFFECT_ORACLE');await attest();
+   const oracle=await req('./scripts/recette/canonical/negative-scenarios').oracleN28(db,{orderId:order.id,committedBeforeRetry:true,assertNoHubOrTransport:oracles.assertNoHubOrTransport});
+   pass('N28_SINGLE_EFFECT_ORACLE',{oracle,final_session:final});assertFinished();await attest();
+   report.verdict='LOCAL_N28_NATIVE_RECONCILIATION_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Injected browser transport faults; one real confirm and two native GET reconciliations; no blind POST replay after commit'];save();fs.unlinkSync(lock);lockHeld=false;return report;
+  }
   const result=await uiPost(relay,frame,active.locator('[data-do="pickup-finish"]'),'confirm','/api/pickup/client-session/'+sid+'/confirm',{});
   check(result.success===true&&result.orders?.length===1&&result.orders[0].order_id===order.id&&result.orders[0].units===1&&(mixed?result.orders[0].order_status!=='collected'&&result.orders[0].partial===true&&result.needs_new_credential===true&&deep(result.orders[0].article_references,[art]):result.orders[0].order_status==='collected'),'LOCAL_STOCK_CONFIRM_SCOPE');
   await active.waitFor({state:'detached',timeout:25000});
@@ -655,4 +726,4 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  }catch(e){report.failure={stage:phase,reason:safe(e)};report.verdict='BLOCKED';save();console.log('[ROUGE] '+phase+' '+report.failure.reason);console.log('RAPPORT '+path.join(out,'journey.json'));throw Error(report.failure.reason);}
  finally{if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});save();}
 }
-module.exports={matchesCheckout,selectStockSku,exactLocalPickupOrders,exactLocalScan,pickActorScope,projectDashboardTruth,STOCK_REFS,run};
+module.exports={matchesCheckout,selectStockSku,exactLocalPickupOrders,exactLocalScan,pickActorScope,projectDashboardTruth,assertN28State,STOCK_REFS,run};

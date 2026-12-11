@@ -33,6 +33,7 @@ const handlers=Object.freeze({
  N21:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_V44_V2_EDGE_CANDIDATE',ready:true}),
  N23:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_V44_V2_EDGE_CANDIDATE',ready:true}),
  N24:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_V44_V2_EDGE_CANDIDATE',ready:true}),
+ N28:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_NATIVE_PICKUP_500_LOST_RESPONSE_AND_READBACK_CANDIDATE',ready:true}),
  N29:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_V44_V2_EDGE_CANDIDATE',ready:true}),
  N22:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_BIDIRECTIONAL_V2_REQUIRES_SECOND_MARKED_AVAILABLE_ORDER_FIXTURE',ready:true}),
  N25:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_SAV_NATIVE_SUFFIX_CANDIDATE',ready:true}),

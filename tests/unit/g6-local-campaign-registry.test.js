@@ -33,6 +33,7 @@ describe('local campaign scope',()=>{
   expect(c.proof_scope).toBe('WIRING_ONLY_NOT_EXECUTION');
   expect(c.byScenario.find(x=>x.id==='M02')).toMatchObject({required:3,bound:3});
   expect(c.byScenario.find(x=>x.id==='N09')).toMatchObject({required:3,bound:3});
+  expect(c.byScenario.find(x=>x.id==='N28')).toMatchObject({required:3,bound:3});
   expect(c.byScenario.find(x=>x.id==='N30')).toMatchObject({required:3,bound:3});
   expect(c.byScenario.find(x=>x.id==='N31')).toMatchObject({required:3,bound:0,partial:3});
  });
@@ -83,4 +84,14 @@ test('N30 projection requires simulated order, one KPI and a valid window',()=>{
  expect(()=>project({...detail,order:{...detail.order,simulation_scope:null}},dashboard,'G6-LOCAL')).toThrow('LOCAL_N30_SIMULATION_SCOPE_DRIFT');
  expect(()=>project(detail,{...dashboard,kpis:[...dashboard.kpis,...dashboard.kpis]},'G6-LOCAL')).toThrow('LOCAL_N30_COMMERCIAL_KPI_MISSING_OR_AMBIGUOUS');
  expect(()=>project(detail,{...dashboard,period_definition:{from:'bad',to:'bad'}},'G6-LOCAL')).toThrow('LOCAL_N30_KPI_WINDOW_INVALID');
+});
+
+test('N28 rejects phantom or duplicate collection effects',()=>{
+ const {assertN28State}=require('../../scripts/recette/local/campaign-local-stock');
+ const open={order_status:'available',session_status:'OPEN',scans:0,unit_count:1,collected_units:0};
+ const consumed={order_status:'collected',session_status:'CONSUMED',scans:1,unit_count:1,collected_units:1};
+ expect(assertN28State(open,false)).toBe(true);expect(assertN28State(consumed,true)).toBe(true);
+ expect(()=>assertN28State({...open,scans:1},false)).toThrow('LOCAL_N28_PG_STATE_DRIFT');
+ expect(()=>assertN28State({...consumed,scans:2},true)).toThrow('LOCAL_N28_PG_STATE_DRIFT');
+ expect(()=>assertN28State({...consumed,session_status:'OPEN'},true)).toThrow('LOCAL_N28_PG_STATE_DRIFT');
 });
