@@ -47,6 +47,24 @@ async function checkout(executor,user,body,env=process.env){
    Array.isArray(body.items)&&body.items.length>0&&body.items.every(i=>Number.isSafeInteger(Number(i?.quantity))&&Number(i.quantity)>0),'LOCAL_RECIPE_CHECKOUT_CASH_ONLY');
  return true;
 }
+async function assertPaidOrder(executor,orderId,env=process.env){
+ const c=await attest(executor,env);
+ requireFact(UUID.test(String(orderId||'')),'LOCAL_RECIPE_ORDER_ID_REQUIRED');
+ const {rows}=await executor.query(`SELECT o.id,o.user_id,o.simulation_scope,o.payment_mode,o.payment_status::text,
+    COALESCE(o.wallet_applied_kmf,0) wallet_applied_kmf,
+    EXISTS(SELECT 1 FROM order_cost_entry_events e WHERE e.order_id=o.id AND e.event_type='simulation_scope_assigned' AND e.new_value->>'simulation_scope'=$2 AND e.actor_id=o.user_id) scope_event
+    FROM orders o WHERE o.id=$1`,[orderId,SCOPE]);
+ const o=rows[0];
+ requireFact(rows.length===1&&o.simulation_scope===SCOPE&&o.payment_mode==='cash_relais'&&o.payment_status==='paid'&&Number(o.wallet_applied_kmf)===0&&o.scope_event===true,'LOCAL_RECIPE_PAID_ORDER_SCOPE');
+ await marked(executor,o.user_id,'client',c.buyers);
+ return true;
+}
+async function assertNoExternalSupplierPayment(executor,poId){
+ // A persisted local marker remains prohibited even if the feature flag or
+ // runtime is later switched off. Inspect all lines, including cancelled ones.
+ const {rows}=await executor.query(`SELECT 1 FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id WHERE pl.purchase_order_id=$1 AND o.simulation_scope=$2 LIMIT 1`,[poId,SCOPE]);
+ requireFact(rows.length===0,'LOCAL_RECIPE_EXTERNAL_PAYMENT_FORBIDDEN');
+}
 function assertPoRows(rows,po,c){
  requireFact(po?.trigger_mode==='manual'&&Array.isArray(rows)&&rows.length>0,'LOCAL_RECIPE_PO_MANUAL_REQUIRED');
  requireFact(new Set(rows.map(r=>r.order_id)).size===1&&new Set(rows.map(r=>r.line_id)).size===rows.length,'LOCAL_RECIPE_PO_ORDER_SCOPE');
@@ -55,6 +73,7 @@ function assertPoRows(rows,po,c){
  requireFact(rows.every(r=>r.supplier_id===po.supplier_id&&r.supplier_active===true&&r.supplier_deleted===false&&
    r.supplier_system_key!=='central_hub'&&typeof r.provider==='string'&&r.provider===r.supplier_platform&&!['local','whatsapp','ebay'].includes(r.provider)&&
    r.supplier_unit_ref&&r.product_sku_id&&Number.isSafeInteger(Number(r.quantity))&&Number(r.quantity)>0&&Number(r.supplier_unit_price)>0&&/^[A-Z]{3}$/.test(r.supplier_currency||'')),'LOCAL_RECIPE_FIXED_QUOTE_REQUIRED');
+ requireFact(new Set(rows.map(r=>r.supplier_currency)).size===1,'LOCAL_RECIPE_PO_CURRENCY_MIXED');
  requireFact(rows.every(r=>r.external_execution===false),'LOCAL_RECIPE_EXTERNAL_EXECUTION_EXISTS');
  return true;
 }
@@ -68,7 +87,7 @@ async function assertPo(executor,po,{actor=null,readOnly=false,env=process.env}=
     EXISTS(SELECT 1 FROM order_cost_entry_events e WHERE e.order_id=o.id AND e.event_type='simulation_scope_assigned' AND e.new_value->>'simulation_scope'=$2 AND e.actor_id=o.user_id) scope_event,
     (EXISTS(SELECT 1 FROM supplier_execution_orders e WHERE e.purchase_order_id=$1) OR EXISTS(SELECT 1 FROM supplier_execution_payments e WHERE e.purchase_order_id=$1)) external_execution
     FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id
-    JOIN suppliers s ON s.id=pl.supplier_id WHERE pl.purchase_order_id=$1 AND pl.cancelled_at IS NULL ORDER BY pl.id`,[po.id,SCOPE]);
+    LEFT JOIN suppliers s ON s.id=pl.supplier_id WHERE pl.purchase_order_id=$1 AND pl.cancelled_at IS NULL ORDER BY pl.id`,[po.id,SCOPE]);
  assertPoRows(rows,po,c);
  return {scope:SCOPE,reference:po.id,tag:TAG,supplierOrderRef:'SIM-LOCAL-'+po.id,purchaseProof:'SIM-LOCAL-ACHAT-'+po.id,sellerLabel:'SIMULATED-LOCAL-FOURNISSEUR-'+po.id};
 }
@@ -76,4 +95,4 @@ async function readEligibility(executor,po,env=process.env){
  try{await assertPo(executor,po,{readOnly:true,env});return {eligible:true,scope:SCOPE};}
  catch(e){return {eligible:false,scope:SCOPE,reason:/^LOCAL_RECIPE_[A-Z_]+$/.test(e?.code||'')?e.code:'LOCAL_RECIPE_READ_FAILED'};}
 }
-module.exports={SCOPE,TAG,enabled,config,attest,checkout,assertPoRows,assertPo,readEligibility};
+module.exports={SCOPE,TAG,enabled,config,attest,checkout,assertPaidOrder,assertNoExternalSupplierPayment,assertPoRows,assertPo,readEligibility};
