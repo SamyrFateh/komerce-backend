@@ -1,0 +1,191 @@
+/** @komerce-arch-lite
+ * @role g6-local-import-physical
+ * @domain logistics
+ * @layer script
+ * @owner backend-core
+ * @purpose Native Hub receiving and direct KOMBOX consolidation per exact PO/line/ordinal, isolated local rehearsal only.
+ * @impact-areas recette, hub, logistics, safety
+ */
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const {isDeepStrictEqual:equal}=require('node:util');
+const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const check=(v,c)=>{if(!v)throw Error(c)};
+const sorted=x=>[...x].sort();
+function planReceipt(po,order,rows){
+ check(po.trigger_mode==='manual'&&Array.isArray(po.lines)&&po.lines.length>0&&rows.length===po.lines.length,'LOCAL_IMPORT_RECEIPT_LINE_COUNT');
+ const byId=new Map(po.lines.map(l=>[l.id,l]));
+ check(byId.size===po.lines.length&&new Set(rows.map(r=>r.id)).size===rows.length&&new Set(rows.map(r=>r.product_sku_id)).size===rows.length,'LOCAL_IMPORT_RECEIPT_DUPLICATE_SKU');
+ const lines=rows.map(r=>{
+  const l=byId.get(r.id);
+  check(l&&r.purchase_order_id===po.id&&r.order_id===order.id&&r.simulation_scope==='G6-LOCAL'&&r.fulfillment_source==='IMPORT'&&r.payment_status==='paid'&&r.po_status==='confirmed'&&r.supplier_id===po.supplier_id&&UUID.test(r.product_sku_id||'')&&Number(r.quantity)===l.quantity&&Number(r.confirmed_quantity)===l.quantity&&Number(r.received)===0&&Number(r.allocations)===0&&Number(r.confirmed_unit_price??r.supplier_unit_price)===l.unit_price&&(r.confirmed_currency||r.supplier_currency)===l.currency&&r.auth_count===2&&r.external_count===0,'LOCAL_IMPORT_RECEIPT_SCOPE_DRIFT');
+  return {line_id:l.id,sku_id:r.product_sku_id,order_item_id:r.order_item_id,quantity:l.quantity};
+ });
+ return {po_id:po.id,reference:'SUPPLIER_PACKAGE-'+po.id,proof:'SIM-LOCAL-RECEIPT-'+po.id,lines};
+}
+function receiptPayload(plan){
+ return {reference:plan.reference,contents:plan.lines.map(l=>({purchase_order_id:plan.po_id,product_sku_id:l.sku_id,quantity:l.quantity,evidence_method:'MANUAL',evidence_ref:plan.proof}))};
+}
+function matchesReceipt(body,plan){
+ if(!body||!Array.isArray(body.contents))return false;
+ const norm=b=>({...b,contents:[...b.contents].sort((a,b)=>String(a.product_sku_id).localeCompare(String(b.product_sku_id)))});
+ return equal(norm(body),norm(receiptPayload(plan)));
+}
+function receiptResponse(json,plan,order){
+ const u=json?.unit,alloc=json?.allocations;
+ check(json?.quarantined===false&&json?.reconciliation_pending!==true&&UUID.test(json?.operation_id||'')&&UUID.test(u?.id||'')&&u.reference===plan.reference&&u.state==='RECEIVED'&&u.unit_type==='SUPPLIER_PACKAGE'&&Array.isArray(alloc)&&alloc.length===plan.lines.length,'LOCAL_IMPORT_RECEIPT_RESPONSE_SCOPE');
+ const result=alloc.map(r=>{
+  const a=r.allocation,l=plan.lines.find(l=>l.sku_id===a?.product_sku_id);
+  check(l&&UUID.test(a.id||'')&&a.purchase_order_id===plan.po_id&&a.order_id===order.id&&Number(a.quantity)===l.quantity&&Number(r.quantity)===l.quantity,'LOCAL_IMPORT_RECEIPT_RESPONSE_LINE');
+  return {...l,allocation_id:a.id,receipt_unit_id:u.id,po_id:plan.po_id,receipt_reference:plan.reference};
+ });
+ check(new Set(result.map(l=>l.allocation_id)).size===result.length&&new Set(result.map(l=>l.line_id)).size===plan.lines.length,'LOCAL_IMPORT_RECEIPT_RESPONSE_DUPLICATE');
+ return result;
+}
+function workshopPlan(allocations,fillable,market,effectiveRail){
+ check(allocations.length>0&&new Set(allocations.map(x=>x.allocation_id)).size===allocations.length,'LOCAL_IMPORT_ALLOCATIONS_INVALID');
+ const groups=new Map();
+ for(const a of allocations){
+  const found=fillable.filter(x=>x.allocation_id===a.allocation_id);
+  check(found.length===1,'LOCAL_IMPORT_FILLABLE_NOT_UNIQUE');const f=found[0];
+  const rail=f.effective_transport_rail,mode={SEA_STANDARD:'SEA',AIR_EXPRESS:'AIR'}[rail],relay=f.relais_code;
+  check(f.purchase_order_id===a.po_id&&f.from_unit_id===a.receipt_unit_id&&Number(f.quantity)===a.quantity&&rail===effectiveRail(f.requested_transport_rail)&&mode&&/^[A-Z0-9_-]+$/i.test(relay||''),'LOCAL_IMPORT_FILLABLE_SCOPE_DRIFT');
+  const key=[market,relay,mode].join('|');
+  if(!groups.has(key))groups.set(key,{key,market,relay,rail,mode,allocations:[]});
+  groups.get(key).allocations.push(a);
+ }
+ return [...groups.values()];
+}
+function section(src,start,end){const i=src.indexOf(start),j=src.indexOf(end,i+start.length);check(i>=0&&j>i,'LOCAL_IMPORT_PHYSICAL_CANONICAL_ANCHOR');return src.slice(i,j);}
+function controls(root,req,market,gestures){
+ const src=fs.readFileSync(path.join(root,'scripts/recette/g6-hub-kombox-direct-chromium.js'),'utf8');
+ const block=section(src,'async function nativeHub(','async function nativeKombox(').replace("require('./v44-r1-browser-controls')","req('./scripts/recette/v44-r1-browser-controls')");
+ const bindings={...gestures,req,MK:{code:market},check};
+ const native=new Function(...Object.keys(bindings),block+'\nreturn {nativeHub,dossier,manualScan,nativePack,articleScanPlan};')(...Object.values(bindings));
+ return {...native,printSource:section(src,'async function printLabels(','// Real native V44 controls only')};
+}
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck}){
+ const page=director.page,BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market;
+ const q=async(s,p)=>(await db.query(s,p)).rows;
+ const gestures={humanGoto,humanClick,humanFill,humanSelect,humanCheck},ui=controls(root,req,market,gestures);
+ const {effectiveRail}=req('./services/hub-combox-destination-guard');
+ const printReport={events:[]};const printLabels=new Function('BASE','V44','check','humanClick','REF','report','save',ui.printSource+'\nreturn printLabels;')(BASE,true,check,humanClick,order.reference,printReport,()=>{});
+ async function poRef(poId){
+  const r=await page.request.get('/api/hub/board?view=po'),d=await r.json(),rows=d.purchase_orders?.filter(p=>p.id===poId&&p.market===market)||[];
+  check(r.ok()&&rows.length===1&&/^[A-Za-z0-9_.:-]+$/.test(rows[0].reference),'LOCAL_IMPORT_PHYSICAL_PO_BOARD');return rows[0].reference;
+ }
+ async function openPo(frame,ref){
+  const nav=frame.getByRole('navigation',{name:'Dossiers ouverts'});await humanClick(page,nav.getByRole('button',{name:'Tableau',exact:true}));
+  const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+JSON.stringify(ref)+']');await card.waitFor({state:'visible',timeout:30000});check(await card.count()===1,'LOCAL_IMPORT_PHYSICAL_PO_CARD');await humanClick(page,card);
+  await nav.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+JSON.stringify(ref)+']').waitFor();
+ }
+ async function gesture(key,endpoint,button,validate,statuses=[200,201]){
+  await button.waitFor({state:'visible',timeout:30000});check(await button.count()===1&&await button.isEnabled(),'LOCAL_IMPORT_PHYSICAL_BUTTON_SCOPE');
+  const previous=await button.elementHandle();check(previous,'LOCAL_IMPORT_PHYSICAL_BUTTON_HANDLE');
+  try{const r=await post(director,key,endpoint,validate,()=>humanClick(page,button),statuses);await previous.waitForElementState('hidden',{timeout:30000});return r;}finally{await previous.dispose().catch(()=>{});}
+ }
+ const readPo=po=>q(`SELECT pl.id,pl.purchase_order_id,pl.product_sku_id,pl.order_item_id,pl.quantity,pl.confirmed_quantity,pl.confirmed_unit_price,pl.confirmed_currency,pl.supplier_unit_price,pl.supplier_currency,pl.supplier_id,
+  o.id order_id,o.simulation_scope,o.payment_status::text,oi.fulfillment_source::text,p.status::text po_status,
+  (SELECT COALESCE(sum(v.received_quantity),0)::int FROM v_purchase_line_progress v WHERE v.line_id=pl.id) received,
+  (SELECT count(*)::int FROM hub_purchase_allocations a WHERE a.purchase_line_id=pl.id) allocations,
+  (SELECT count(*)::int FROM purchase_order_authorizations a WHERE a.purchase_order_id=p.id AND a.authorization_type IN ('purchase_commitment','supplier_payment')) auth_count,
+  ((SELECT count(*)::int FROM supplier_execution_orders e WHERE e.purchase_order_id=p.id)+(SELECT count(*)::int FROM supplier_execution_payments e WHERE e.purchase_order_id=p.id)) external_count
+  FROM purchase_lines pl JOIN purchase_orders p ON p.id=pl.purchase_order_id JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id WHERE p.id=$1 AND pl.cancelled_at IS NULL ORDER BY pl.id`,[po.id]);
+ const readAlloc=()=>q(`SELECT a.id allocation_id,a.purchase_order_id po_id,a.purchase_line_id line_id,a.order_item_id,a.quantity::int quantity,a.product_sku_id sku_id,u.id receipt_unit_id,u.reference receipt_reference,u.state::text receipt_state,p.quantity::int received_quantity,p.removed_at,p.evidence_method::text,p.evidence_ref,p.created_by
+  FROM hub_purchase_allocations a JOIN hub_physical_unit_placements p ON p.allocation_id=a.id AND p.operation_type='RECEIVE'
+  JOIN hub_physical_units u ON u.id=p.physical_unit_id WHERE a.order_id=$1 ORDER BY a.id`,[order.id]);
+ const readLabels=()=>q(`SELECT l.id::text label_id,l.short_alias,l.qr_value,l.allocation_id FROM hub_scan_labels l JOIN hub_purchase_allocations a ON a.id=l.allocation_id WHERE a.order_id=$1 AND l.target_type='ARTICLE' ORDER BY l.allocation_id,l.unit_number`,[order.id]);
+ const readBox=id=>q('SELECT id,reference,state::text,unit_type::text,gross_weight_kg FROM hub_physical_units WHERE id=$1',[id]);
+ const readScans=id=>q('SELECT label_id,allocation_id,box_unit_id FROM hub_scan_label_box_scans WHERE box_unit_id=$1 AND removed_at IS NULL ORDER BY label_id',[id]);
+ const readPlacements=id=>q('SELECT placement_id,box_unit_id,bag_unit_id,allocation_id,quantity FROM hub_box_effective_placements WHERE box_unit_id=$1 ORDER BY placement_id',[id]);
+ const expectedUnits=pos.flatMap(p=>p.lines).reduce((n,l)=>n+l.quantity,0),all=[];
+ check((await readAlloc()).length===0&&(await readLabels()).length===0,'LOCAL_IMPORT_PHYSICAL_RECONCILE_FIRST');
+ stage('HUB_RECEIVING');
+ for(const po of pos){
+  await attest();const plan=planReceipt(po,order,await readPo(po));
+  const frame=await ui.nativeHub(page),ref=await poRef(po.id);
+  const rec=await page.request.get('/api/scans/hub/receivable'),data=await rec.json(),candidates=data.purchase_orders?.filter(x=>x.purchase_order_id===po.id)||[];
+  check(rec.ok()&&candidates.length===1&&Array.isArray(candidates[0].lines),'LOCAL_IMPORT_RECEIVABLE_PO_SCOPE');
+  const active=candidates[0].lines.filter(x=>Number(x.remaining_quantity)>0);
+  check(active.length===plan.lines.length&&new Set(active.map(x=>x.product_sku_id)).size===active.length&&active.every(x=>plan.lines.some(l=>l.sku_id===x.product_sku_id&&l.quantity===Number(x.remaining_quantity))),'LOCAL_IMPORT_RECEIVABLE_LINE_SCOPE');
+  check((await q('SELECT id FROM hub_physical_units WHERE reference=$1',[plan.reference])).length===0,'LOCAL_IMPORT_RECEIPT_REFERENCE_EXISTS');
+  await openPo(frame,ref);
+  const panel=frame.locator('.receipt-work'),button=panel.locator('[data-do="receive-legacy"][data-id='+JSON.stringify(ref)+']');
+  // Do not disable quality V3 or switch the server flag to obtain the old gesture.
+  await panel.locator('[data-quality-submit]').waitFor({state:'visible',timeout:25000});
+  check(await button.count()===1&&await panel.locator('[data-quality-row]').count()===active.length,'LOCAL_IMPORT_RECEIPT_V3_OR_UI_SCOPE_UNBOUND');
+  await humanFill(page,panel.locator('[data-quality-reference]'),plan.reference);
+  for(let i=0;i<active.length;i++){
+   const r=active[i],n=Number(r.remaining_quantity),row=panel.locator('[data-quality-row='+JSON.stringify(String(i))+']'),proof=panel.locator('[data-quality-proof='+JSON.stringify(String(i))+']');
+   check(await row.locator('td').first().innerText()===r.product_name&&Number(await row.locator('.receipt-expected b').innerText())===n,'LOCAL_IMPORT_RECEIPT_UI_LINE_DRIFT');
+   if(n===1)await humanCheck(page,row.locator('input[value="good"]'));
+   else{await humanFill(page,row.locator('[data-quality-good]'),String(n));await humanFill(page,row.locator('[data-quality-bad]'),'0');await humanCheck(page,proof.locator('[data-quality-confirmed]'));}
+   await humanSelect(page,proof.locator('[data-quality-mode]'),'MANUAL');await humanFill(page,proof.locator('[data-quality-code]'),plan.proof);
+  }
+  await humanCheck(page,panel.locator('[data-quality-physical]'));
+  const response=await gesture('receive-'+po.id,'/api/scans/hub/receive',button,b=>matchesReceipt(b,plan),[201]);
+  const allocations=receiptResponse(response,plan,order),pg=(await readAlloc()).filter(r=>r.po_id===po.id);
+  check(pg.length===allocations.length&&allocations.every(a=>pg.some(r=>r.allocation_id===a.allocation_id&&r.line_id===a.line_id&&r.order_item_id===a.order_item_id&&r.sku_id===a.sku_id&&r.quantity===a.quantity&&r.received_quantity===a.quantity&&r.receipt_unit_id===a.receipt_unit_id&&r.receipt_reference===plan.reference&&r.receipt_state==='RECEIVED'&&r.removed_at===null&&r.evidence_method==='MANUAL'&&r.evidence_ref===plan.proof&&r.created_by===director.identity.id)),'LOCAL_IMPORT_RECEIPT_PG_DRIFT');
+  const after=await readPo(po);check(after.length===po.lines.length&&after.every(l=>l.po_status==='hub_received'&&Number(l.received)===Number(l.quantity)&&l.allocations===1&&l.auth_count===2&&l.external_count===0),'LOCAL_IMPORT_RECEIPT_PO_READBACK');
+  all.push(...allocations);
+ }
+ pass('HUB_RECEIVING',{allocations:all,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
+ stage('HUB_RECEIVING_READBACK');
+ const rec=await page.request.get('/api/scans/hub/receivable'),data=await rec.json();
+ check(rec.ok()&&Array.isArray(data.purchase_orders)&&data.purchase_orders.filter(p=>pos.some(x=>x.id===p.purchase_order_id)).every(p=>Array.isArray(p.lines)&&p.lines.every(l=>Number(l.remaining_quantity)===0)),'LOCAL_IMPORT_RECEIPT_REMAINING');
+ const actual=await readAlloc(),d=await ui.dossier(page);
+ check(actual.length===all.length&&actual.reduce((n,r)=>n+r.quantity,0)===expectedUnits&&equal(sorted(actual.map(x=>x.allocation_id)),sorted(all.map(x=>x.allocation_id))),'LOCAL_IMPORT_RECEIPT_TOTAL_DRIFT');
+ const workshops=workshopPlan(all,d.fillable,market,effectiveRail);
+ pass('HUB_RECEIVING_READBACK',{units:expectedUnits,allocation_ids:all.map(a=>a.allocation_id),workshops:workshops.map(w=>({key:w.key,allocation_ids:w.allocations.map(a=>a.allocation_id)}))});
+ stage('HUB_KOMBOX_DIRECT');
+ const boxes=[],globalOrdinals=[];
+ for(const w of workshops){
+  await attest();const frame=await ui.nativeHub(page);
+  await ui.nativePack(frame,page,w.key);
+  const created=await gesture('create-box-'+w.key,API+'/boxes',frame.locator('[data-do="new-box"]'),(b,r)=>equal(b,{workshop:{relay:w.relay,rail:w.rail}})&&!!r.headers()['idempotency-key'],[201]);
+  const box=created.physical_unit;check(UUID.test(box?.id||'')&&/^[A-Za-z0-9_.:-]{3,128}$/.test(box.reference||''),'LOCAL_IMPORT_BOX_ID');
+  const h=await readBox(box.id);check(h.length===1&&h[0].reference===box.reference&&h[0].state==='RECEIVED'&&h[0].unit_type==='MARKET_PARCEL'&&(await readPlacements(box.id)).length===0,'LOCAL_IMPORT_BOX_CREATE_PG');
+  const bl=await q("SELECT short_alias,qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[box.id]);
+  check(bl.length===1&&/^KQ1_[A-F0-9]{32}$/.test(bl[0].qr_value||''),'LOCAL_IMPORT_BOX_QR');
+  const print=frame.locator('[data-wform="issueBoxLabel"]');await humanSelect(page,print.locator('[name="target"]'),market+'|'+box.id);
+  await printLabels(director,print.locator('[data-print="boxes"]'),API+'/labels/boxes/'+box.id+'/print','box-print',[bl[0].short_alias]);
+  const scans=[];
+  // Issue and print each PO's article labels before consolidating into the shared box.
+  for(const a of w.allocations){
+   await openPo(frame,await poRef(a.po_id));
+   const issued=await gesture('issue-label-'+a.allocation_id,API+'/labels/articles/'+a.allocation_id+'/issue',frame.locator('[data-c10="article-issue"][data-allocation='+JSON.stringify(a.allocation_id)+']'),b=>equal(b,{}),[201]);
+   check(issued.type==='ARTICLE'&&issued.count===a.quantity,'LOCAL_IMPORT_LABEL_COUNT');
+   const aliases=issued.labels?.map(x=>x.alias);
+   const p=ui.articleScanPlan({quantity:a.quantity,allocationId:a.allocation_id,aliases,labels:await readLabels()});
+   await printLabels(director,frame.locator('[data-c10="article-print"][data-allocation='+JSON.stringify(a.allocation_id)+']'),API+'/labels/articles/'+a.allocation_id+'/print?format=thermal','article-print',aliases);
+   scans.push(...p.map(l=>({...l,allocation_id:a.allocation_id,receipt_unit_id:a.receipt_unit_id})));
+  }
+  check(new Set(scans.map(x=>x.label_id)).size===scans.length&&new Set(scans.map(x=>x.qr)).size===scans.length,'LOCAL_IMPORT_BOX_DUPLICATE_LABEL');
+  await ui.nativePack(frame,page,w.key);
+  const scanned=[];
+  async function identify(){await ui.manualScan(frame,page);await humanFill(page,frame.locator('#boxScan'),bl[0].qr_value);await humanClick(page,frame.locator('[data-do="identify-box"]'));await frame.locator('#toast').filter({hasText:'KOMBOX reconnue'}).waitFor({state:'visible',timeout:15000});}
+  for(const x of scans){
+   await identify();await ui.manualScan(frame,page,'#unitScan');await humanFill(page,frame.locator('#unitScan'),x.qr);
+   await gesture('fill-'+x.label_id,API+'/boxes/'+box.id+'/fill',frame.locator('[data-do="scan-unit"][data-id='+JSON.stringify(box.reference)+']'),b=>equal(b,{from_unit_id:x.receipt_unit_id,allocation_id:x.allocation_id,quantity:1,box_reference_scan:bl[0].qr_value,evidence_method:'SCAN',evidence_code:x.qr}),[200,201]);
+   scanned.push(x);
+   const pg=await readScans(box.id),placed=await readPlacements(box.id);
+   check(pg.length===scanned.length&&scanned.every(s=>pg.some(p=>p.label_id===s.label_id&&p.allocation_id===s.allocation_id&&p.box_unit_id===box.id))&&placed.reduce((n,p)=>n+Number(p.quantity),0)===scanned.length&&placed.every(p=>!p.bag_unit_id&&scanned.some(s=>s.allocation_id===p.allocation_id))&&w.allocations.every(a=>placed.filter(p=>p.allocation_id===a.allocation_id).reduce((n,p)=>n+Number(p.quantity),0)===scanned.filter(s=>s.allocation_id===a.allocation_id).length),'LOCAL_IMPORT_BOX_SCAN_PG_DRIFT');
+   await frame.locator('#toast').filter({hasText:'Enregistré par le serveur ; lecture rafraîchie.'}).waitFor({state:'visible',timeout:20000});
+  }
+  const weight='1.5'; // Explicit simulated measurement; not carrier weight evidence.
+  await identify();await humanFill(page,frame.locator('#weight'),weight);await humanCheck(page,frame.locator('#sealChecked'));
+  const closed=await gesture('close-'+box.id,API+'/boxes/'+box.id+'/close',frame.locator('[data-do="seal"][data-id='+JSON.stringify(box.reference)+']'),b=>b?.box_reference_scan===bl[0].qr_value&&Number(b.weight_kg)===Number(weight)&&Object.keys(b).length===2,[200,201]);
+  check(closed.state==='PACKED','LOCAL_IMPORT_BOX_CLOSE_RESPONSE');
+  const pg=await readBox(box.id),fresh=await ui.dossier(page),match=fresh.boxes.filter(x=>x.unit_id===box.id&&x.reference===box.reference&&x.state==='PACKED');
+  check(pg.length===1&&pg[0].state==='PACKED'&&Number(pg[0].gross_weight_kg)===Number(weight)&&match.length===1&&w.allocations.every(a=>match[0].contents?.filter(c=>c.allocation_id===a.allocation_id).reduce((n,c)=>n+Number(c.qty),0)===a.quantity),'LOCAL_IMPORT_BOX_CLOSE_READBACK');
+  const ord=await q(`SELECT u.ordinal,u.label_id FROM order_reference_unit_labels u JOIN hub_scan_label_box_scans s ON s.label_id=u.label_id AND s.removed_at IS NULL WHERE u.order_id=$1 AND s.box_unit_id=$2 ORDER BY u.ordinal`,[order.id,box.id]);
+  check(ord.length===scans.length&&equal(sorted(ord.map(x=>x.label_id)),sorted(scans.map(x=>x.label_id))),'LOCAL_IMPORT_BOX_V2_LINEAGE');
+  globalOrdinals.push(...ord.map(x=>Number(x.ordinal)));
+  boxes.push({id:box.id,reference:box.reference,market,relay:w.relay,rail:w.rail,allocations:w.allocations.map(a=>a.allocation_id),units:scans.length,ordinals:ord.map(x=>Number(x.ordinal)),simulated_weight_kg:Number(weight)});
+ }
+ check(equal([...globalOrdinals].sort((a,b)=>a-b),Array.from({length:expectedUnits},(_,i)=>i+1)),'LOCAL_IMPORT_BOX_GLOBAL_ORDINAL_DRIFT');
+ const finalAlloc=await readAlloc();check(finalAlloc.length===all.length&&finalAlloc.every(a=>a.receipt_state==='SUPERSEDED'&&a.removed_at),'LOCAL_IMPORT_RECEIPT_NOT_SUPERSEDED');
+ pass('HUB_KOMBOX_DIRECT',{boxes,units:expectedUnits,print_events:printReport.events,hardware_status:'HARDWARE_NOT_PROVEN',screenshot:await shot(director,'09-packed')});
+ return {allocations:all,boxes,units:expectedUnits};
+}
+module.exports={planReceipt,receiptPayload,matchesReceipt,receiptResponse,workshopPlan,run};
