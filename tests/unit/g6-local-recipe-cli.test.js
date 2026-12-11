@@ -21,7 +21,7 @@ describe('G6 permanent local recipe read-only boundary',()=>{
   expect(p.scenarios.find(s=>s.id==='M05').markets).toEqual(['CG']);
   expect(p.scenarios.find(s=>s.id==='N01').profiles[0].adapter).toBe('BOUND_TECHNICAL');
   expect(p.scenarios.find(s=>s.id==='N35').profiles[0].adapter).toBe('BOUND_TECHNICAL');
-  expect(p.scenarios.find(s=>s.id==='N27').profiles[0].adapter).toBe('UNBOUND');
+  expect(p.scenarios.find(s=>s.id==='N27').profiles[0].adapter).toBe('BOUND_TECHNICAL');
  });
  test('unknown scenario and unimplemented execution fail closed',async()=>{
   expect(()=>plan('UNKNOWN')).toThrow('LOCAL_SCENARIO_UNKNOWN');

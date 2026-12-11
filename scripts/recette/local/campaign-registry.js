@@ -24,6 +24,7 @@ const handlers=Object.freeze({
  N35:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_CAUSAL_ALLOCATIONS_AND_PERSISTED_N1_N2_MINIMUM_SAFE_FLOOR_DETAIL_CANDIDATE',ready:true}),
  N36:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_MANUAL_PLACEMENT_AND_TYPED_ALIASES_ON_SHARED_CHAIN_CANDIDATE',ready:true}),
  N37:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_DOCUMENT_OWNER_FOREIGN_AND_ANONYMOUS_ACCESS_ORACLES_CANDIDATE',ready:true}),
+ N27:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_READONLY_SCREEN_AND_REQUIRED_ISOLATED_POSTGRES_PARTIAL_HANDOFF_PHASE_RESERVATION',ready:true}),
  N38:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_DRY_RUN_AND_REQUIRED_MARKET_SCOPED_ISOLATED_PG_PDF_FAILURE_RECOVERY',ready:true}),
  N39F1:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_CLIENT_CANCEL_AT_CASH_WALLET_FULL_REFUND',ready:true}),
  N39F2:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_CLIENT_CANCEL_AT_COMMITMENT_REFUSAL',ready:true}),
@@ -63,7 +64,6 @@ const handlers=Object.freeze({
 const OPEN_GAPS=Object.freeze({
  M06:Object.freeze({code:'C04_QUALIFIED_MULTI_SELLER_CONTRACT',type:'PRODUCT_CONTRACT',detail:'Revised C04 requires one customer order, three distinct qualified manual sellers, three single-seller POs, shared Hub consolidation. Read-only qualified basket selection is wired. The existing G6-LOCAL fixed-quote simulation rejects local/whatsapp providers by design; qualified manual execution and per-PO payment proofs still need a separate bounded adapter. Do not weaken the existing guard or replay archived M06.'}),
  N26a:Object.freeze({code:'LOCAL_PSP_CAPTURE_REFUND_FIXTURE',type:'ISOLATED_PROVIDER_FIXTURE',detail:'Canonical partial-line refund requires confirmed original PSP capture and sandbox execution. No external provider traffic is authorized locally. Dedicated isolated payment adapter/fixture required; wallet SAV is a distinct scenario.'}),
- N27:Object.freeze({code:'RELIQUAT_STAGING_ONLY_RESERVATION',type:'ENVIRONMENT_CONTRACT',detail:'N27 read projection now defensively excludes collected/refunded units, invalid reasons and unresolved phases; the transactional owner aligns F3/F2 priority and fails closed on unknown phase. Unit cases are written. HTTP routes explicitly require staging and N27_REMNANT_RESERVATIONS_ENABLED=1; keep this gate. Isolated PostgreSQL qualification and campaign binding remain required.'}),
  N34:Object.freeze({code:'DEDICATED_SOURCE_INTEGRITY_PROOF',type:'BLOCKED_TOOL_PUBLICATION',detail:'Dedicated system-supplier guard and original explicit-source lineage proof remain unpublished. Do not substitute catalogue reads for actual immutability negatives.'})
 });
 function baseProfile(id){return canonical.SCENARIO_PROFILES[id]?.base||id;}
