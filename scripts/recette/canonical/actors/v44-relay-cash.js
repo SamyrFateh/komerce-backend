@@ -3,7 +3,8 @@
 const {humanGoto,humanClick,humanCheck}=require('./human-gestures');
 const check=(condition,code)=>{if(!condition)throw Error(code);};
 
-async function v44CashAction(page,{base,order,actor,resume=false}){
+async function v44CashAction(page,{base,order,actor,resume=false,market='KM'}){
+  check(['KM','CM','CG'].includes(market),'G6_V44_CASH_MARKET_INVALID');
   const response=await humanGoto(page,base+'/admin',{waitUntil:'domcontentloaded'});
   check(response?.headers()['x-admin-generation']==='v44-r0','G6_V44_CASH_GENERATION_REQUIRED');
   const [identity,caps]=await page.evaluate(async()=>{
@@ -15,14 +16,14 @@ async function v44CashAction(page,{base,order,actor,resume=false}){
     return Promise.all([read('/api/auth/me'),read('/api/market-delegation/session/capabilities')]);
   });
   check(identity.id===actor.id&&identity.role==='agent_relais','G6_V44_CASH_ACTOR_MISMATCH');
-  check(caps.role==='agent_relais'&&caps.relay?.market_code==='KM'&&caps.relay?.relais_id===order.relais_id&&
+  check(caps.role==='agent_relais'&&caps.relay?.market_code===market&&caps.relay?.relais_id===order.relais_id&&
     caps.destinations?.includes('relay'),'G6_V44_CASH_CAPABILITIES_MISMATCH');
   if(resume){
-    const readback=await page.evaluate(async reference=>{
-      const response=await fetch('/api/relay/orders?view=counter&market=KM&reference='+encodeURIComponent(reference)+'&limit=100',
+    const readback=await page.evaluate(async ({reference,market})=>{
+      const response=await fetch('/api/relay/orders?view=counter&market='+encodeURIComponent(market)+'&reference='+encodeURIComponent(reference)+'&limit=100',
         {credentials:'same-origin',cache:'no-store'});
       return {ok:response.ok,data:response.ok?await response.json():null};
-    },order.reference);
+    },{reference:order.reference,market});
     check(readback.ok,'V44_FRESH_RESUME_RELAY_READ_FAILED');
     const matches=readback.data?.orders?.filter(row=>row.id===order.id&&row.reference===order.reference);
     check(matches?.length===1&&matches[0].payment_status==='pending','V44_FRESH_RESUME_RELAY_NOT_PENDING');
