@@ -46,7 +46,7 @@ function matchesCheckout(b,f,relay,quote){
  return b?.items?.length===1&&i.product_id===f.product_id&&Number(i.quantity)===1&&deep(Object.entries(i.variant_combo||{}).sort(),Object.entries(f.variant_combo||{}).sort())&&b.payment_mode==='cash_relais'&&!b.use_wallet&&(relay===undefined||b.relais_id===relay)&&(quote===undefined||Number(b.expected_total_kmf)===quote);
 }
 async function run({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false}){
- const MARKET=market,importing=importPrefix===true&&scenario==='M01',REF=importing?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N31','N09'].includes(scenario)||importing&&['C01','C02','C03'].includes(configuration)),'LOCAL_STOCK_PROFILE_INVALID');
+ const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N31','N09'].includes(scenario)||mixed||importing&&['C01','C02','C03'].includes(configuration)),'LOCAL_STOCK_PROFILE_INVALID');
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check([root,cache,chrome].every(x=>typeof x==='string'&&path.isAbsolute(x)),'LOCAL_STOCK_CONFIG_INVALID');
  const defaults=JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'null');delete env.KOMERCE_RECIPE_ACCOUNTS;
@@ -59,6 +59,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  const {humanGoto,humanFill,humanClick,humanCheck,humanSelect,humanPress}=req('./scripts/recette/canonical/actors/human-gestures');
  const {v44CashAction}=require('../canonical/actors/v44-relay-cash');
  const oracles=req('./scripts/recette/canonical/local-stock-oracles');
+ const mixedOracle=mixed?req('./scripts/recette/canonical/m03-oracles'):null;
  const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});
  db.on('error',()=>{});
  const q=async(s,p=[])=>(await db.query(s,p)).rows;
@@ -67,7 +68,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  fs.mkdirSync(out);const report={schema:'G6_LOCAL_STOCK_V1',scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_effects:false,steps:[],writes:[],verdict:'NOT_PROVEN'};
  const save=()=>fs.writeFileSync(path.join(out,'journey.json'),JSON.stringify(report,null,2));
  const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
- const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
+ const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
  const journalDir=path.join(out,'journal'),evidenceDir=path.join(out,'evidence');
  journal.create(journalDir,context);fs.mkdirSync(evidenceDir);
  let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false,intent=null,basket=null;
@@ -178,7 +179,8 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    check(defaults?.admin?.email==='admin@komerce.km'&&defaults.admin.password,'LOCAL_IMPORT_ADMIN_VAULT_REQUIRED');
    const admins=await q("SELECT id,email FROM users WHERE role='admin' AND email=$1",[defaults.admin.email]);check(admins.length===1&&![directors[0].id,carriers[0].id,scope.user_id,scope.agent_id].includes(admins[0].id),'LOCAL_IMPORT_ADMIN_SCOPE');accounts.admin={...defaults.admin,id:admins[0].id};
    report.basket=basket;report.configuration=configuration;save();
-  }else{
+  }
+  if(!importing||mixed){
   const candidates=await q(`SELECT p.id product_id,p.name,p.product_ref,k.id sku_id,k.variant_combo,d.amount,ls.id stock_id,ls.qty_physical-COALESCE((SELECT SUM(a.quantity) FROM local_stock_allocations a WHERE a.local_stock_id=ls.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0) available
     FROM products p JOIN product_skus k ON k.product_id=p.id AND k.is_active JOIN markets m ON m.code=$2 AND m.is_active JOIN local_stock ls ON ls.product_id=p.id AND ls.market_id=m.id AND ls.location='KM_MAIN' AND ls.commercial_exposure='ENABLED'
     JOIN product_market_price_drafts d ON d.product_id=p.id AND d.market_id=m.id AND d.status='LOCAL_ACTIVE' JOIN product_market_exposure e ON e.product_id=p.id AND e.market_id=m.id AND e.commercial_exposure='ENABLED'
@@ -196,7 +198,8 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   // Do not open a credential for a cohort that includes a different eligible order.
   check((await q("SELECT 1 FROM orders WHERE user_id=$1 AND relais_id=$2 AND status='available' AND payment_status='paid'",[scope.user_id,scope.relais_id])).length===0,'LOCAL_STOCK_OTHER_AVAILABLE_ORDER');
   report.fixture={product_ref:REF,product_id:fixture.product_id,sku_id:fixture.sku_id,available_before:Number(fixture.available),quantity:1};save();
-  basket=[{...fixture,quantity:1,fulfillment_source:'LOCAL_STOCK'}];}
+  const local={...fixture,quantity:1,fulfillment_source:'LOCAL_STOCK'};
+  if(mixed){check(basket.length===3&&new Set(basket.map(x=>x.supplier_id)).size===3&&basket.every(x=>x.product_id!==local.product_id),'LOCAL_M03_MIXED_BASKET_SCOPE');basket=[local,...basket];report.basket=basket;report.configuration='C05';save();}else basket=[local];}
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
   browser=await chromium.launch({executablePath:chrome,headless:false,slowMo:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   stage('BUYER');const buyer=await actor('client'),p=buyer.page;
@@ -238,7 +241,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   const added=(await q('SELECT id FROM orders WHERE user_id=$1',[scope.user_id])).filter(r=>!before.includes(r.id));
   let o=await orderRead();check(added.length===1&&added[0].id===order.id&&o.status==='pending'&&o.payment_status==='pending'&&Number(o.total_kmf)===quote,'LOCAL_STOCK_CHECKOUT_PG_DRIFT');
   const units=await q('SELECT ordinal,item_ordinal FROM order_reference_units WHERE order_id=$1 ORDER BY ordinal',[order.id]);check(units.length===basket.length&&units.every((u,i)=>Number(u.ordinal)===i+1&&Number(u.item_ordinal)===1),'LOCAL_STOCK_V2_LINEAGE_DRIFT');
-  pass('BUYER',{order,oracle:importing?{basket_exact:true,v2_ordinals:units.map(u=>u.ordinal)}:await oracles.assertNoHubOrTransport(db,order.id,'any'),screenshot:await shot(buyer,'01-buyer')});
+  pass('BUYER',{order,oracle:mixed?await mixedOracle.assertMixedPhase(db,order.id,'basket'):importing?{basket_exact:true,v2_ordinals:units.map(u=>u.ordinal)}:await oracles.assertNoHubOrTransport(db,order.id,'any'),screenshot:await shot(buyer,'01-buyer')});
   if(scenario==='N09'){
    stage('N09_REMISE_REFUSED');
    const sessionsBefore=await q("SELECT id,status,attempts FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 ORDER BY id",[scope.user_id,scope.relais_id]);
@@ -280,8 +283,8 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   const button=await v44CashAction(relay.page,{base:BASE,order:o,actor:relay.identity,resume:true,market:MARKET});
   await post(relay,'cash','/api/admin/workspaces/operations/market/'+MARKET+'/orders/'+order.reference+'/confirm-cash',()=>true,()=>humanClick(null,button),[200,201]);
   o=await orderRead();check(o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_STOCK_CASH_PG_DRIFT');
-  pass('RELAY_CASH',{oracle:importing?{paid:true,cash_count:o.cash_count,control_count:o.control_count}:await oracles.assertNoHubOrTransport(db,order.id,'cash'),screenshot:await shot(relay,'02-cash')});
-  if(importing){
+  pass('RELAY_CASH',{oracle:mixed?await mixedOracle.assertMixedPhase(db,order.id,'structure'):importing?{paid:true,cash_count:o.cash_count,control_count:o.control_count}:await oracles.assertNoHubOrTransport(db,order.id,'cash'),screenshot:await shot(relay,'02-cash')});
+  if(importing&&!mixed){
    await relay.ctx.close();stage('HUB_PO');
    const director=await actor('director'),grants=await director.page.request.get('/api/hub/administration');check(grants.ok()&&(await grants.json()).viewer_grants?.purchase_commitment===true,'LOCAL_IMPORT_DIRECTOR_GRANT');
    const readLines=()=>q(`SELECT pl.id,pl.purchase_order_id,pl.supplier_id,pl.procurement_hub_ref,pl.product_sku_id,pl.quantity,pl.supplier_unit_ref,pl.supplier_unit_price,pl.supplier_currency,oi.order_id,m.code market FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id JOIN markets m ON m.id=o.market_id WHERE o.id=$1 AND pl.cancelled_at IS NULL ORDER BY pl.id`,[order.id]);
@@ -324,9 +327,15 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   const card=app.locator('[data-v44-local-receipt='+JSON.stringify(order.reference)+']');await card.waitFor({state:'visible',timeout:30000});check(await card.count()===1,'LOCAL_STOCK_RECEIPT_CARD_AMBIGUOUS');
   const note='SIMULATED-LOCAL-M02-'+order.reference;await humanCheck(null,card.locator('[data-local-proof]'));await humanFill(null,card.locator('[data-local-note]'),note);
   await uiPost(relay,frame,card.locator('[data-do="relay-local-receipt"]'),'local-receipt','/api/orders/'+order.id+'/local-relay-receipt',{physical_received:true,note});
-  await card.waitFor({state:'detached',timeout:25000});o=await orderRead();check(o.status==='available','LOCAL_STOCK_RECEIPT_STATUS');
-  const receipts=await q('SELECT ordinal,local_scan_id,shipment_receipt_id FROM order_reference_unit_receipts WHERE order_id=$1',[order.id]);check(receipts.length===1&&Number(receipts[0].ordinal)===1&&receipts[0].local_scan_id&&!receipts[0].shipment_receipt_id,'LOCAL_STOCK_RECEIPT_V2_DRIFT');
-  pass('LOCAL_RELAY_AVAILABLE',{oracle:await oracles.assertNoHubOrTransport(db,order.id,'available'),screenshot:await shot(relay,'03-receipt')});
+  await card.waitFor({state:'detached',timeout:25000});o=await orderRead();check(mixed?o.status!=='collected':o.status==='available','LOCAL_STOCK_RECEIPT_STATUS');
+  const receipts=await q('SELECT r.ordinal,r.local_scan_id,r.shipment_receipt_id,i.fulfillment_source::text,i.sku_id FROM order_reference_unit_receipts r JOIN order_items i ON i.id=r.order_item_id WHERE r.order_id=$1',[order.id]);
+  check(receipts.length===1&&Number.isSafeInteger(Number(receipts[0].ordinal))&&Number(receipts[0].ordinal)>0&&(mixed||Number(receipts[0].ordinal)===1)&&receipts[0].local_scan_id&&!receipts[0].shipment_receipt_id&&receipts[0].fulfillment_source==='LOCAL_STOCK'&&receipts[0].sku_id===fixture.sku_id,'LOCAL_STOCK_RECEIPT_V2_DRIFT');
+  const localOrdinal=Number(receipts[0].ordinal);
+  const localIsolation=async()=>{
+   const facts=await q("SELECT (SELECT count(*)::int FROM purchase_lines p JOIN order_items i ON i.id=p.order_item_id WHERE i.order_id=$1 AND i.fulfillment_source='LOCAL_STOCK') po,(SELECT count(*)::int FROM hub_purchase_allocations a JOIN order_items i ON i.id=a.order_item_id WHERE i.order_id=$1 AND i.fulfillment_source='LOCAL_STOCK') hub,(SELECT count(*)::int FROM international_shipment_relay_receipts r JOIN order_items i ON i.id=r.order_item_id WHERE i.order_id=$1 AND i.fulfillment_source='LOCAL_STOCK') transport,(SELECT count(*)::int FROM local_stock_allocations a WHERE a.order_id=$1 AND a.consumed_at IS NOT NULL AND a.released_at IS NULL) consumed",[order.id]);
+   check(facts.length===1&&facts[0].po===0&&facts[0].hub===0&&facts[0].transport===0&&facts[0].consumed===1,'LOCAL_M03_LOCAL_LANE_DRIFT');return facts[0];
+  };
+  pass('LOCAL_RELAY_AVAILABLE',{oracle:mixed?{...(await mixedOracle.assertMixedPhase(db,order.id,'local_available')),isolation:await localIsolation()}:await oracles.assertNoHubOrTransport(db,order.id,'available'),screenshot:await shot(relay,'03-receipt')});
   if(scenario==='N31'){
    stage('N31_FX_SNAPSHOT_ORACLE');
    const fx=await req('./scripts/recette/canonical/negative-scenarios').oracleN31(db,{orderId:order.id,market:MARKET});
@@ -350,21 +359,30 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   check(sessionRows.length===1,'LOCAL_STOCK_CREDENTIAL_PG');const sid=sessionRows[0].id;await c.ctx.close();
   await humanClick(relay.page,pickupCard.locator('[data-do="pickup-open"]'));const field=frame.locator('#pickupCode');check(await field.getAttribute('type')==='password','LOCAL_STOCK_CODE_NOT_MASKED');await humanFill(relay.page,field,code);
   const opened=await uiPost(relay,frame,frame.locator('[data-do="pickup-auth"]'),'open','/api/pickup/client-session/open',{credential:code});
-  const art=refs.projectUnit(order.reference,1);
+  const art=refs.projectUnit(order.reference,localOrdinal);
   check(opened.sessionId===sid&&exactLocalPickupOrders(opened,order,art,0),'LOCAL_STOCK_OPEN_SCOPE');
   const active=frame.locator('#pickupActive');await active.getByRole('heading',{name:'Retrait autorisé',exact:true}).waitFor({state:'visible',timeout:25000});await active.getByText('0 / 1 scanné(s)',{exact:true}).waitFor({state:'visible',timeout:25000});
   const scan=await uiPost(relay,frame,active.locator('[data-do="pickup-attest-local"][data-id='+JSON.stringify(art.article_reference)+']'),'attest-unit','/api/pickup/client-session/'+sid+'/scan',{code:'ARTICLE:'+art.article_reference});
   check(exactLocalScan(scan,order,art),'LOCAL_STOCK_SCAN_SCOPE');
   await active.getByText('1 / 1 scanné(s)',{exact:true}).waitFor({state:'visible',timeout:25000});
-  const selected=await q('SELECT reference_ordinal,collection_scan_id FROM pickup_client_session_items WHERE session_id=$1 AND order_id=$2',[sid,order.id]);check(selected.length===1&&Number(selected[0].reference_ordinal)===1&&!selected[0].collection_scan_id,'LOCAL_STOCK_SCAN_PG_DRIFT');
-  await oracles.assertNoHubOrTransport(db,order.id,'available');
+  const selected=await q('SELECT reference_ordinal,collection_scan_id FROM pickup_client_session_items WHERE session_id=$1 AND order_id=$2',[sid,order.id]);check(selected.length===1&&Number(selected[0].reference_ordinal)===localOrdinal&&!selected[0].collection_scan_id,'LOCAL_STOCK_SCAN_PG_DRIFT');
+  if(mixed){await mixedOracle.assertMixedPhase(db,order.id,'local_available');await localIsolation();}else await oracles.assertNoHubOrTransport(db,order.id,'available');
   const result=await uiPost(relay,frame,active.locator('[data-do="pickup-finish"]'),'confirm','/api/pickup/client-session/'+sid+'/confirm',{});
-  check(result.success===true&&result.orders?.length===1&&result.orders[0].order_id===order.id&&result.orders[0].units===1&&result.orders[0].order_status==='collected','LOCAL_STOCK_CONFIRM_SCOPE');
+  check(result.success===true&&result.orders?.length===1&&result.orders[0].order_id===order.id&&result.orders[0].units===1&&(mixed?result.orders[0].order_status!=='collected'&&result.orders[0].partial===true&&result.needs_new_credential===true&&deep(result.orders[0].article_references,[art]):result.orders[0].order_status==='collected'),'LOCAL_STOCK_CONFIRM_SCOPE');
   await active.waitFor({state:'detached',timeout:25000});
   const final=await q("SELECT s.status,i.reference_ordinal,i.collection_scan_id FROM pickup_client_sessions s JOIN pickup_client_session_items i ON i.session_id=s.id WHERE s.id=$1 AND i.order_id=$2",[sid,order.id]);
-  check(final.length===1&&final[0].status==='CONSUMED'&&Number(final[0].reference_ordinal)===1&&final[0].collection_scan_id,'LOCAL_STOCK_FINAL_SESSION_DRIFT');
-  const oracle=await oracles.assertNoHubOrTransport(db,order.id,'collected');
+  check(final.length===1&&final[0].status==='CONSUMED'&&Number(final[0].reference_ordinal)===localOrdinal&&final[0].collection_scan_id,'LOCAL_STOCK_FINAL_SESSION_DRIFT');
+  const oracle=mixed?{...(await mixedOracle.assertMixedPhase(db,order.id,'local_collected')),isolation:await localIsolation()}:await oracles.assertNoHubOrTransport(db,order.id,'collected');
   pass('LOCAL_CLIENT_PICKUP',{oracle,screenshot:await shot(relay,'04-pickup'),manual_v2_attestation:true});
+  if(mixed){
+   stage('M03_NOT_COLLECTED');
+   const fact=await mixedOracle.assertMixedPhase(db,order.id,'local_collected');
+   const scan=await q("SELECT id,scanned_by,pickup_method,pickup_relais_id FROM scans WHERE order_id=$1 AND step='collected'",[order.id]);
+   check(scan.length===1&&scan[0].id===final[0].collection_scan_id&&scan[0].scanned_by===scope.agent_id&&scan[0].pickup_method==='PICKUP_CODE'&&scan[0].pickup_relais_id===scope.relais_id,'LOCAL_M03_PARTIAL_PROOF_DRIFT');
+   check((await q("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('OPEN','ISSUED')",[scope.user_id,scope.relais_id])).length===0,'LOCAL_M03_PARTIAL_CREDENTIAL_NOT_CONSUMED');
+   pass('M03_NOT_COLLECTED',{oracle:fact,local_ordinal:localOrdinal,collection_scan_id:scan[0].id,isolation:await localIsolation(),needs_new_credential:true});
+   await attest();report.verdict='LOCAL_M03_LOCAL_BRANCH_PREFIX_ONLY';report.next_stage='HUB_PO';report.full_chain_certified=false;report.limits=['Three fixed-quote contractual import sources, no central Hub vendor coverage; first partial local pickup only; downstream import branch and final mixed oracles require explicit wiring; lock retained'];save();return report;
+  }
   assertFinished();await attest();report.verdict='LOCAL_M02_TECHNICAL_4_OF_4';report.full_chain_certified=false;report.limits=['One local unit; native V2 manual attestation; finance/doc/notification full certification not yet run'];save();
   fs.unlinkSync(lock);lockHeld=false;console.log('RAPPORT '+path.join(out,'journey.json'));return report;
  }catch(e){report.failure={stage:phase,reason:safe(e)};report.verdict='BLOCKED';save();console.log('[ROUGE] '+phase+' '+report.failure.reason);console.log('RAPPORT '+path.join(out,'journey.json'));throw Error(report.failure.reason);}
