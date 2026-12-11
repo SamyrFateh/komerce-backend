@@ -20,8 +20,18 @@ function selectImportBasket(rows,config,preferred='KPR-000165'){
  else if(config==='C02'){selected=[...bySupplier.values()].find(x=>x.length>=3)?.slice(0,3);}
  else if(config==='C03'){
   const groups=[...bySupplier.values()];
-  const first=groups.find(g=>new Set(g.map(x=>x.product_id)).size>=2);
-  if(first){const pair=[first[0],first.find(x=>x.product_id!==first[0].product_id)],others=groups.filter(g=>g!==first).map(g=>g.find(x=>!pair.some(p=>p.product_id===x.product_id))).filter(Boolean);if(others.length>=2&&others[0].product_id!==others[1].product_id)selected=[...pair,...others.slice(0,2)];}
+  // Search all legitimate supplier/product combinations; do not conclude that
+  // a fixture is missing merely because the first group cannot supply it.
+  outer:for(let i=0;i<groups.length;i++){
+   const first=groups[i],products=[...new Map(first.map(x=>[x.product_id,x])).values()];
+   for(let j=0;j<products.length;j++)for(let k=j+1;k<products.length;k++){
+    const pair=[products[j],products[k]],used=new Set(pair.map(x=>x.product_id));
+    for(let b=0;b<groups.length;b++)for(let c=b+1;c<groups.length;c++){
+     if(b===i||c===i)continue;
+     for(const x of groups[b]){if(used.has(x.product_id))continue;const y=groups[c].find(y=>!used.has(y.product_id)&&y.product_id!==x.product_id);if(y){selected=[...pair,x,y];break outer;}}
+    }
+   }
+  }
  }
  const wanted={C01:1,C02:3,C03:4}[config];
  check(wanted&&selected?.length===wanted,'LOCAL_IMPORT_PREREQ_MISSING_'+config);
@@ -65,7 +75,7 @@ function assertBasketOrder(rows,basket){
  return true;
 }
 function groupPurchaseLines(rows,basket,orderId,market){
- check(rows.length===basket.length&&new Set(rows.map(x=>x.id)).size===rows.length,'LOCAL_IMPORT_PURCHASE_LINE_COUNT');
+ check(rows.length===basket.length&&new Set(rows.map(x=>x.id)).size===rows.length&&new Set(rows.map(x=>x.product_sku_id)).size===basket.length,'LOCAL_IMPORT_PURCHASE_LINE_COUNT');
  const grouped=new Map();
  for(const r of rows){
   const b=basket.find(x=>x.sku_id===r.product_sku_id);
