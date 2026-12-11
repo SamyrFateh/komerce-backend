@@ -39,10 +39,11 @@ function config(env,identity){
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check([root,cache,chrome].every(x=>typeof x==='string'&&path.isAbsolute(x))&&path.basename(root)==='komerce-runtime-main-'+identity.sha.slice(0,9),'LOCAL_N34_PINNED_RUNTIME_REQUIRED');
  const req=createRequire(path.join(root,'package.json')),{Client}=req('pg');
- const admin=JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'null')?.admin;
- check(typeof admin?.email==='string'&&typeof admin?.password==='string'&&admin.password.length>0,'LOCAL_N34_ADMIN_VAULT_REQUIRED');
+ const defaults=JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'null'),vault=Object.assign(Object.create(null),JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}'));
+ for(const a of Object.values(defaults||{}))if(a?.email&&a.password)vault[a.email]=a;
+ check(Object.keys(vault).length>0,'LOCAL_N34_ADMIN_VAULT_REQUIRED');
  const base={host:'127.0.0.1',port:5433,user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000};
- return {req,root,cache,chrome,admin,db:new Client({...base,database:'komerce_m06_test',options:'-c default_transaction_read_only=on'}),isolated:()=>new Client({...base,database:'komerce_n38_test'})};
+ return {req,root,cache,chrome,vault,db:new Client({...base,database:'komerce_m06_test',options:'-c default_transaction_read_only=on'}),isolated:()=>new Client({...base,database:'komerce_n38_test'})};
 }
 async function attest(db,req,identity,getHealth){
  const {rows:[t]}=await db.query("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
@@ -57,16 +58,17 @@ async function lineage(db,oracles){
  check(rows.length===1&&rows[0].candidate_ref==='KSC-000828','LOCAL_N34_ORIGINAL_FIXTURE_MISSING');
  return evidence;
 }
-async function actorTruth(db,admin){
- const {rows}=await db.query("SELECT DISTINCT u.id FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.email=$1 AND u.role='admin'",[admin.email]);
- check(rows.length===1,'LOCAL_N34_MARKED_ADMIN_REQUIRED');return rows[0].id;
+async function actorTruth(db,vault){
+ const {rows}=await db.query("SELECT DISTINCT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='admin' AND u.email=ANY($1::text[]) ORDER BY u.email",[Object.keys(vault)]);
+ const a=rows.find(x=>vault[x.email]?.email===x.email&&typeof vault[x.email]?.password==='string'&&vault[x.email].password.length>0);
+ check(a,'LOCAL_N34_MARKED_ADMIN_REQUIRED');return {...a,password:vault[a.email].password};
 }
 async function inspect({env,identity,getHealth}){
- const c=config(env,identity),{db,req,admin}=c;
+ const c=config(env,identity),{db,req,vault}=c;
  try{
   await db.connect();await attest(db,req,identity,getHealth);
   const oracles=req('./scripts/recette/canonical/n34-source-oracles');
-  await actorTruth(db,admin);await oracles.centralHubIdentity(db);await lineage(db,oracles);
+  await actorTruth(db,vault);await oracles.centralHubIdentity(db);await lineage(db,oracles);
   await require('./campaign-n38-integration').inspect({env,identity});
   return {status:'N34_PREREQUISITES_READ_ONLY',execution_authorized:false};
  }finally{await db.end().catch(()=>{});}
@@ -98,7 +100,7 @@ async function isolatedRefusals({env,identity,c,oracles}){
 }
 async function run({env,identity,getHealth,market,scenario='N34'}){
  check(scenario==='N34'&&['KM','CM','CG'].includes(market),'LOCAL_N34_SCOPE_INVALID');
- const c=config(env,identity),{req,db,admin,cache,chrome}=c;
+ const c=config(env,identity),{req,db,vault,cache,chrome}=c;
  const {chromium}=req('playwright'),oracles=req('./scripts/recette/canonical/n34-source-oracles');
  const {humanGoto,humanFill,humanClick,humanSelect}=req('./scripts/recette/canonical/actors/human-gestures');
  const runId=randomUUID(),out=path.join(cache,'g6-local-N34-'+runId),lock=path.join(cache,'g6-local-M02-pending-'+identity.db_fingerprint+'.json');
@@ -109,7 +111,7 @@ async function run({env,identity,getHealth,market,scenario='N34'}){
  try{
   save();await db.connect();await attest(db,req,identity,getHealth);
   const id=(await oracles.centralHubIdentity(db)).central_hub_id;
-  const before=await snapshot(db,id),sourceBefore=await lineage(db,oracles),adminId=await actorTruth(db,admin);
+  const before=await snapshot(db,id),sourceBefore=await lineage(db,oracles),admin=await actorTruth(db,vault);
   report.isolated_guard=await isolatedRefusals({env,identity,c,oracles});save();
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['systemroot','windir','temp','tmp','userprofile','appdata','localappdata','path','comspec','pathext','systemdrive','username','homedrive','homepath','programdata'].includes(k.toLowerCase())));
   browser=await chromium.launch({executablePath:chrome,headless:false,slowMo:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
@@ -133,7 +135,7 @@ async function run({env,identity,getHealth,market,scenario='N34'}){
   await humanClick(null,page.locator('#btn-submit'));check((await loginResponse).status()===200&&!login,'LOCAL_N34_LOGIN_FAILED');
   await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html');
   const me=await page.request.get('/api/auth/me',{maxRedirects:0}),data=await me.json(),actor=data.user||data;
-  check(me.ok()&&actor.id===adminId&&actor.email===admin.email&&actor.role==='admin','LOCAL_N34_ACTOR_DRIFT');
+  check(me.ok()&&actor.id===admin.id&&actor.email===admin.email&&actor.role==='admin','LOCAL_N34_ACTOR_DRIFT');
   await humanGoto(page,BASE+'/admin/suppliers/'+id);
   const heading=page.locator('.kmc-entity-title');await heading.waitFor({state:'visible'});
   check((await heading.innerText()).trim()==='Fournisseur central Hub'&&await page.getByRole('button',{name:/supprimer|désactiver|modifier|archiver/i}).count()===0,'LOCAL_N34_DESTRUCTIVE_UI_PRESENT');
