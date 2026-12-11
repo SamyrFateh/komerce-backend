@@ -56,12 +56,12 @@ const handlers=Object.freeze({
  N03:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_SUSPENDED_AND_ROUTE_ABSENT_CANDIDATE',ready:true}),
  N05:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N06:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_NATIVE_MARKET_REPRICE_RECONFIRM_AND_RESTORE_CANDIDATE',ready:true}),
- M06:Object.freeze({family:'MANUAL_IMPORT',module:'./m06-complete-journey',scope:'SINGLE_SYNTHETIC_SELLER_NOT_C04',ready:false})
+ M06:Object.freeze({family:'MANUAL_IMPORT',module:'./m06-complete-journey',scope:'QUALIFIED_SINGLE_SELLER_14_STAGE_JOURNEY_NOT_LEGACY_C04',ready:false})
 });
 // A blocker describes an actual missing requirement; it is not an executable
 // adapter and must never increase the binding coverage.
 const OPEN_GAPS=Object.freeze({
- M06:Object.freeze({code:'C04_QUALIFIED_MULTI_SELLER_CONTRACT',type:'PRODUCT_CONTRACT',detail:'Current qualified local purchase form requires one exact registered seller and explicitly hides legacy multi-seller allocations. C04 requires three distinct vendors and balanced actual proof; do not replay archived M06 or loosen supplier qualification.'}),
+ M06:Object.freeze({code:'C04_QUALIFIED_MULTI_SELLER_CONTRACT',type:'PRODUCT_CONTRACT',detail:'C04 specifies a central-Hub PO with sellers chosen at confirmation. Current validateQualifiedConfirmation rejects central_hub (MANUAL_CONFIRM_CENTRAL_HUB_FORBIDDEN) and requires each execution seller to equal the PO supplier (MANUAL_CONFIRM_SELLER_MISMATCH), with exact identity and quote. Three separately qualified seller POs are a possible successor configuration, not equivalent to historical C04. Owner doctrine decision required; preserve existing M06 journal and guard.'}),
  N26a:Object.freeze({code:'LOCAL_PSP_CAPTURE_REFUND_FIXTURE',type:'ISOLATED_PROVIDER_FIXTURE',detail:'Canonical partial-line refund requires confirmed original PSP capture and sandbox execution. No external provider traffic is authorized locally. Dedicated isolated payment adapter/fixture required; wallet SAV is a distinct scenario.'}),
  N27:Object.freeze({code:'RELIQUAT_STAGING_ONLY_RESERVATION',type:'ENVIRONMENT_CONTRACT',detail:'Existing n27-remnant-cancellation-service reads F1/F2/F3 and delegates to local refund liability reservation; the HTTP routes explicitly require staging and N27_REMNANT_RESERVATIONS_ENABLED=1. Keep this gate. A dedicated isolated qualification of the reservation and collected-unit exclusion is still needed.'}),
  N34:Object.freeze({code:'DEDICATED_SOURCE_INTEGRITY_PROOF',type:'BLOCKED_TOOL_PUBLICATION',detail:'Dedicated system-supplier guard and original explicit-source lineage proof remain unpublished. Do not substitute catalogue reads for actual immutability negatives.'}),

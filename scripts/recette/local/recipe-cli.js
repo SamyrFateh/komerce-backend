@@ -19,10 +19,18 @@ const aliases=Object.freeze({M04:['M01'],M05:['M01'],N26:['N26a','N26b'],N39:['N
 function plan(id){
  const selected=id==='all'?matrix.scenarios:matrix.scenarios.filter(s=>s.id===id);
  check(selected.length>0,'LOCAL_SCENARIO_UNKNOWN');
+ const registry=require('./campaign-registry'),cells=registry.expand();
  return {mode:'LOCAL_PLAN_ONLY',execution_authorized:false,verdict:'NOT_PROVEN',
-  scenarios:selected.map(s=>({id:s.id,markets:s.markets,profiles:(aliases[s.id]||[s.id]).map(profile=>
-   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':profile==='M02'?'LOCAL_THREE_MARKET_STOCK_PATH_BOUND':profile==='N31'?'LOCAL_FX_DISPLAY_AND_SHARED_F1_REFUND_CANDIDATE':profile==='N09'?'LOCAL_THREE_MARKET_UNPAID_UI_GATE_BOUND':'NOT_BOUND'}:
-   {profile,stages:[],adapter:Object.hasOwn(DIRECT_CHROMIUM_SCENARIOS,profile)?(['N01','N02','N05'].includes(profile)?'LOCAL_THREE_MARKET_STOREFRONT_BOUND':'CANONICAL_DIRECT_NOT_LOCAL_BOUND'):'NOT_REGISTERED',canonical_script:DIRECT_CHROMIUM_SCENARIOS[profile]||null})}))};
+  scenarios:selected.map(s=>({id:s.id,markets:s.markets,profiles:(aliases[s.id]||[s.id]).map(profile=>{
+   const scope=cells.filter(c=>c.id===s.id&&c.profile===profile);
+   check(scope.length>0,'LOCAL_PLAN_PROFILE_SCOPE_MISSING');
+   const binding=scope.every(c=>c.ready)?'BOUND_TECHNICAL':scope.some(c=>c.binding==='PARTIAL_SCOPE')?'PARTIAL_SCOPE':'UNBOUND';
+   return {profile,stages:Object.hasOwn(SCENARIO_STAGE_IDS,profile)?graphFor(profile).order:[],
+    adapter:binding,scope:registry.handlers[profile]?.scope||null,
+    cells:scope.map(c=>({key:c.key,ready:c.ready,binding:c.binding})),
+    blocker:registry.OPEN_GAPS[profile]||null,
+    canonical_script:DIRECT_CHROMIUM_SCENARIOS[profile]||null};
+  })}))};
 }
 function assertEnvironment(env){
  check(env.NODE_ENV==='test'&&env.KOMERCE_ENV==='test','LOCAL_TEST_ENV_REQUIRED');
