@@ -5,6 +5,9 @@
  * @owner backend-core
  * @purpose Check supplier simulation proof payloads and exact PO quote.
  * @impact-areas recette, purchasing
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
  */
 'use strict';
 const {quoteFor,simulatedPayload,matchesSimulation}=require('../../scripts/recette/local/campaign-import-vendor');
