@@ -5,6 +5,9 @@
  * @owner backend-core
  * @purpose Validate exact receipt payload and multi-PO workshop partition before browser execution.
  * @impact-areas recette, safety
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
  */
 'use strict';
 const {planReceipt,receiptPayload,matchesReceipt,qualityPayload,matchesQuality,workshopPlan}=require('../../scripts/recette/local/campaign-import-physical');
