@@ -78,7 +78,11 @@ async function runBuyer({env,identity,getHealth}){
   const q=await checkQualifiedCheckout({client:db,items:[{product_id:fixture.product_id,_resolved_sku_id:fixture.sku_id,quantity:3,_fulfillment_source:'IMPORT'}]});
   check(q.ok===true,'LOCAL_FIXTURE_QUALIFICATION_REFUSED_'+String(q.body?.reason||'UNKNOWN'));
   check((await rows("SELECT 1 FROM local_stock ls JOIN markets m ON m.id=ls.market_id WHERE ls.product_id=$1 AND m.code='KM' AND ls.commercial_exposure='ENABLED'",[fixture.product_id])).length===0,'LOCAL_FIXTURE_LOCAL_STOCK_UNEXPECTED');
-  check((await rows('SELECT 1 FROM orders o JOIN order_items i ON i.order_id=o.id WHERE i.product_id=$1 AND o.reference_v2_unit_count IS NOT NULL LIMIT 1',[fixture.product_id])).length===0,'LOCAL_EXISTING_V2_ORDER_RECONCILE_FIRST');
+  const past=await rows("SELECT DISTINCT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.reference_v2_unit_count,(SELECT COALESCE(sum(oi.qty_collected),0)::int FROM order_items oi WHERE oi.order_id=o.id) AS collected_units,(SELECT count(*)::int FROM pickup_client_session_items p WHERE p.order_id=o.id AND p.collection_scan_id IS NOT NULL) AS collection_proofs FROM orders o JOIN order_items i ON i.order_id=o.id WHERE i.product_id=$1 AND o.reference_v2_unit_count IS NOT NULL",[fixture.product_id]);
+  const {retestHistory,assertRetestOrders}=require('./m06-stage-checkpoint');
+  const history=retestHistory(cache,identity);
+  if(past.length||history.length)assertRetestOrders(past,history,fixture,acct);
+  check((await rows("SELECT 1 FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('OPEN','ISSUED')",[acct.user_id,acct.relais_id])).length===0,'LOCAL_BUYER_ACTIVE_PICKUP_SESSION');
   const before=(await rows('SELECT id FROM orders WHERE user_id=$1',[acct.user_id])).map(r=>r.id);
   report.fixture={product_ref:REF,product_id:fixture.product_id,sku_id:fixture.sku_id,supplier_id:fixture.supplier_id,quantity:3,unit_price:Number(fixture.amount),relay_id:acct.relais_id};
   ok('PREFLIGHT');
