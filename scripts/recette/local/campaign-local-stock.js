@@ -49,8 +49,8 @@ function matchesCheckout(b,f,relay,quote){
 }
 async function run({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false}){
  const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario);
- const relayV2=['N21','N23','N24','N29'].includes(scenario),savEdge=['N25','N26b'].includes(scenario);
- const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||vendorEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||vendorEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
+ const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
+ const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||vendorEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||vendorEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
  const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33';
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check([root,cache,chrome].every(x=>typeof x==='string'&&path.isAbsolute(x)),'LOCAL_STOCK_CONFIG_INVALID');
@@ -76,7 +76,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:scenario==='N26b'?'N26-N26b-'+MARKET:vendorEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
  const journalDir=path.join(out,'journal'),evidenceDir=path.join(out,'evidence');
  journal.create(journalDir,context);fs.mkdirSync(evidenceDir);
- let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false,intent=null,basket=null;
+ let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false,intent=null,basket=null,secondOrder=null,foreignOrder=null;
  const matches=(b,relay,quote,partial=false)=>(importing||multi)?importBasket.matchesBasket(b,basket,relay,quote,{partial}):matchesCheckout(b,fixture,relay,quote);
  const stage=(id)=>{phase=id;intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
  const pass=(id,proof)=>{
@@ -123,13 +123,13 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   });
   const page=o.page=await ctx.newPage();page.setDefaultTimeout(20000);
   page.on('response',async r=>{try{if(role==='client'&&phase==='BUYER'&&r.url()===BASE+'/api/orders/preview'&&r.request().method()==='POST'&&r.ok()&&matches(r.request().postDataJSON(),scope.relais_id))o.quote=await r.json();}catch{}});
-  await humanGoto(page,BASE+'/login.html?next='+encodeURIComponent(role==='client'?'/boutique/?market='+MARKET:'/admin'));
+  await humanGoto(page,BASE+'/login.html?next='+encodeURIComponent(['client','client2'].includes(role)?'/boutique/?market='+MARKET:'/admin'));
   await humanFill(null,page.locator('#email'),ac.email);await humanFill(null,page.locator('#password'),ac.password);
   const p=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST',{timeout:20000});
   await humanClick(null,page.locator('#btn-submit'));check((await p).status()===200&&!login,'LOCAL_STOCK_LOGIN_FAILED');
   await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html',{timeout:20000});
   const me=await page.request.get('/api/auth/me'),data=await me.json();o.identity=data.user||data;
-  check(me.ok()&&o.identity.email===ac.email&&o.identity.role===(role==='client'?'client':['relay','foreign','agent2'].includes(role)?'agent_relais':role==='forwarder'?'agent_transitaire':role==='admin'?'admin':'agent_hub')&&(role==='client'?o.identity.id===scope.user_id:role==='relay'?o.identity.id===scope.agent_id:ac.id===o.identity.id),'LOCAL_STOCK_ACTOR_DRIFT');
+  check(me.ok()&&o.identity.email===ac.email&&o.identity.role===(['client','client2'].includes(role)?'client':['relay','foreign','agent2'].includes(role)?'agent_relais':role==='forwarder'?'agent_transitaire':role==='admin'?'admin':'agent_hub')&&(role==='client'?o.identity.id===scope.user_id:role==='relay'?o.identity.id===scope.agent_id:ac.id===o.identity.id),'LOCAL_STOCK_ACTOR_DRIFT');
   if(['foreign','agent2'].includes(role))check(o.identity.relais_id===ac.relais_id,'LOCAL_RELAY_EDGE_ACTOR_RELAY_DRIFT');
   return o;
  }
@@ -173,15 +173,45 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
     AND NOT EXISTS (SELECT 1 FROM orders pending WHERE pending.user_id=u.id AND pending.relais_id=r.id AND pending.payment_status='paid' AND pending.status='available')
     ORDER BY u.email,a.email,o.relais_id`,[MARKET,Object.keys(vault)]);
   let eligiblePairs=accountsPg;
-  if(relayV2){
+  if(relayV2||crossMarket){
    const marked=await q("SELECT u.id,u.email,u.relais_id,m.code market FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id JOIN relais r ON r.id=u.relais_id AND r.is_active JOIN markets m ON m.id=r.market_id WHERE u.role='agent_relais' AND u.email=ANY($1::text[]) AND lower(u.email) LIKE '%@komerce.test' ORDER BY u.email",[Object.keys(vault)]);
    const recent=await q("SELECT agent_id,count(*)::int n FROM pickup_collect_failures WHERE created_at>now()-interval '15 minutes' GROUP BY agent_id");
    const clean=id=>!recent.some(r=>r.agent_id===id&&r.n>0);
-   eligiblePairs=accountsPg.filter(x=>marked.some(m=>m.id===x.agent_id)&&clean(x.agent_id)&&((scenario==='N21'||scenario==='N24')?marked.some(m=>m.id!==x.agent_id&&m.market===MARKET&&clean(m.id)&&(scenario==='N21'?m.relais_id!==x.relais_id:m.relais_id===x.relais_id)):true));
+   const second=scenario==='N22'?await q(`SELECT o.id,o.reference,o.user_id,o.relais_id,u.email client_email,r.name relay_name,ord.ordinal
+    FROM orders o JOIN users u ON u.id=o.user_id AND u.role='client' JOIN e2e_test_accounts t ON t.user_id=u.id
+    JOIN relais r ON r.id=o.relais_id AND r.is_active JOIN markets m ON m.id=r.market_id AND m.code=$1
+    JOIN order_reference_unit_receipts ord ON ord.order_id=o.id AND ord.local_scan_id IS NOT NULL AND ord.shipment_receipt_id IS NULL
+    WHERE o.payment_status='paid' AND o.status='available' AND o.simulation_scope IS NOT NULL
+    AND o.reference_v2_unit_count=1 AND u.email=ANY($2::text[]) AND lower(u.email) LIKE '%@komerce.test'
+    AND NOT EXISTS (SELECT 1 FROM pickup_client_sessions s WHERE s.user_id=o.user_id AND s.relais_id=o.relais_id AND s.status IN ('OPEN','ISSUED'))
+    AND NOT EXISTS (SELECT 1 FROM orders p WHERE p.user_id=o.user_id AND p.relais_id=o.relais_id AND p.id<>o.id AND p.payment_status='paid' AND p.status='available')
+    ORDER BY o.id`,[MARKET,Object.keys(vault)]):[];
+   const secondFor=x=>second.find(b=>b.user_id!==x.user_id&&b.relais_id!==x.relais_id&&refs.isOrderReference(b.reference)&&marked.some(m=>m.relais_id===b.relais_id&&m.market===MARKET&&clean(m.id)));
+   eligiblePairs=accountsPg.filter(x=>marked.some(m=>m.id===x.agent_id)&&clean(x.agent_id)&&((scenario==='N21'||scenario==='N24')?marked.some(m=>m.id!==x.agent_id&&m.market===MARKET&&clean(m.id)&&(scenario==='N21'?m.relais_id!==x.relais_id:m.relais_id===x.relais_id)):true)&& (scenario!=='N22'||secondFor(x)));
+   if(scenario==='N22')check(eligiblePairs.length>0,'LOCAL_N22_PREREQ_SECOND_AVAILABLE_MARKED_ORDER');
    scope=pickActorScope(eligiblePairs,vault,MARKET);
-   if(scenario==='N21'||scenario==='N24'){
-    const other=marked.find(m=>m.id!==scope.agent_id&&m.market===MARKET&&clean(m.id)&&(scenario==='N21'?m.relais_id!==scope.relais_id:m.relais_id===scope.relais_id));
-    check(other,'LOCAL_RELAY_EDGE_SECOND_AGENT_REQUIRED');accounts[scenario==='N21'?'foreign':'agent2']={...vault[other.email],id:other.id,relais_id:other.relais_id};
+   if(['N21','N22','N24'].includes(scenario)){
+    if(scenario==='N22'){secondOrder=secondFor(scope);check(secondOrder,'LOCAL_N22_SECOND_ORDER_REQUIRED');accounts.client2={...vault[secondOrder.client_email],id:secondOrder.user_id};}
+    const other=marked.find(m=>m.id!==scope.agent_id&&m.market===MARKET&&clean(m.id)&&(scenario==='N22'?m.relais_id===secondOrder.relais_id:scenario==='N21'?m.relais_id!==scope.relais_id:m.relais_id===scope.relais_id));
+    check(other,'LOCAL_RELAY_EDGE_SECOND_AGENT_REQUIRED');accounts[scenario==='N24'?'agent2':'foreign']={...vault[other.email],id:other.id,relais_id:other.relais_id};
+   }
+   if(crossMarket){
+    const foreign=await q(`SELECT DISTINCT o.id,o.reference,o.user_id,o.market_id,po.id po_id,pl.product_sku_id sku_id,m.code market_code
+      FROM orders o JOIN e2e_test_accounts t ON t.user_id=o.user_id JOIN markets m ON m.id=o.market_id
+      JOIN order_items oi ON oi.order_id=o.id JOIN purchase_lines pl ON pl.order_item_id=oi.id AND pl.cancelled_at IS NULL
+      JOIN purchase_orders po ON po.id=pl.purchase_order_id AND po.status NOT IN ('draft','cancelled')
+      WHERE m.code<>$1 AND o.user_id<>$2 AND o.simulation_scope IS NOT NULL AND pl.product_sku_id IS NOT NULL
+      AND EXISTS (SELECT 1 FROM v_purchase_line_market v WHERE v.purchase_order_id=po.id AND v.market_id=o.market_id AND NOT v.cancelled)
+      ORDER BY o.id,o.reference,o.user_id,o.market_id,po.id,pl.product_sku_id,m.code`,[MARKET,scope.user_id]);
+    foreignOrder=foreign[0];check(foreignOrder,'LOCAL_N32_PREREQ_MARKED_FOREIGN_PO');
+    const hubs=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='agent_hub' AND u.email=ANY($1::text[]) ORDER BY u.email",[Object.keys(vault)]);
+    const [ownMarket]=await q('SELECT id FROM markets WHERE code=$1',[MARKET]);
+    const {listAuthorizedMarketsForCapability}=req('./services/market-delegation-service');
+    for(const hub of hubs){
+     const grants=await listAuthorizedMarketsForCapability(db,{userId:hub.id,requiredCapability:'operations.read'});
+     if(grants.length===1&&grants[0].market_id===ownMarket.id){accounts.hub={...vault[hub.email],id:hub.id};break;}
+    }
+    check(accounts.hub,'LOCAL_N32_PREREQ_RESTRICTED_HUB');
    }
   }else scope=pickActorScope(eligiblePairs,vault,MARKET);
   accounts.client=vault[scope.client_email];accounts.relay=vault[scope.agent_email];
@@ -238,7 +268,9 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   if(scenario==='N12'){
    const restricted=await actor('hub');try{const gr=await restricted.page.request.get('/api/hub/administration',{maxRedirects:0}),data=await gr.json();check(gr.ok()&&data.viewer_grants&&data.viewer_grants.supplier_payment!==true,'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB');}finally{await restricted.ctx.close();}
   }
-  if(relayV2&&['N21','N24'].includes(scenario)){const witness=await actor(scenario==='N21'?'foreign':'agent2');await witness.ctx.close();}
+  if(relayV2&&['N21','N22','N24'].includes(scenario)){const witness=await actor(scenario==='N24'?'agent2':'foreign');await witness.ctx.close();}
+  if(scenario==='N22'){const witness=await actor('client2');const {relays}=await (await witness.page.request.get('/api/pickup/client-session/relays')).json();check(relays?.filter(x=>x.relais_id===secondOrder.relais_id&&x.available===1&&x.orders===1).length===1,'LOCAL_N22_SECOND_ELIGIBILITY');await witness.ctx.close();}
+  if(crossMarket){const witness=await actor('hub');await witness.ctx.close();}
   if(scenario==='N26b'){const admin=await actor('admin');await admin.ctx.close();}
   stage('BUYER');const buyer=await actor('client'),p=buyer.page;
   await humanGoto(p,BASE+'/boutique/?market='+MARKET,{waitUntil:'domcontentloaded'});
@@ -457,6 +489,11 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    check(facts.length===1&&facts[0].po===0&&facts[0].hub===0&&facts[0].transport===0&&facts[0].consumed===1,'LOCAL_M03_LOCAL_LANE_DRIFT');return facts[0];
   };
   pass('LOCAL_RELAY_AVAILABLE',{oracle:mixed?{...(await mixedOracle.assertMixedPhase(db,order.id,'local_available')),isolation:await localIsolation()}:await oracles.assertNoHubOrTransport(db,order.id,'available'),screenshot:await shot(relay,'03-receipt')});
+  if(crossMarket){
+   const customer=await actor('client'),hub=await actor('hub');
+   report.cross_market=await relayEdges.crossMarket({db,order,foreign:foreignOrder,scope,market:MARKET,BASE,relay,customer,hub,stage,pass,attest,persistIntent,report,save,humanGoto,negative:req('./scripts/recette/canonical/negative-scenarios'),oracles});
+   await customer.ctx.close();await hub.ctx.close();assertFinished();await attest();report.verdict='LOCAL_N32_CROSS_MARKET_TECHNICAL_ONLY';report.full_chain_certified=false;save();fs.unlinkSync(lock);lockHeld=false;return report;
+  }
   if(scenario==='N31'){
    stage('N31_FX_SNAPSHOT_ORACLE');
    const fx=await req('./scripts/recette/canonical/negative-scenarios').oracleN31(db,{orderId:order.id,market:MARKET});
@@ -479,20 +516,20 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   const sessionRows=await q("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND code_hash=$3 AND status='ISSUED' AND expires_at>now()",[scope.user_id,scope.relais_id,hash(code)]);
   check(sessionRows.length===1,'LOCAL_STOCK_CREDENTIAL_PG');const sid=sessionRows[0].id;
   // Use the very same V44 credential and local fixture for each edge. No legacy collect endpoint.
-  const v2edge=relayV2?await relayEdges.v2({scenario,db,order,scope,sid,code,relay,client:c,actor,attest,persistIntent,report,save,BASE,oracles,negative:req('./scripts/recette/canonical/negative-scenarios')}):null;
-  await c.ctx.close();
+  const v2edge=relayV2?await relayEdges.v2({scenario,db,order,scope,sid,code,relay,client:c,actor,attest,persistIntent,report,save,BASE,oracles,secondOrder,refs,negative:req('./scripts/recette/canonical/negative-scenarios')}):null;
+  if(scenario!=='N29')await c.ctx.close();
   const finishEdge=async(proof)=>{
    pass(edgeStage,proof);const oracleId=relayEdges.CELLS[scenario].stages[1];stage(oracleId);
    const facts=await v2edge.oracle();pass(oracleId,facts);assertFinished();await attest();report.verdict='LOCAL_'+scenario+'_V2_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Real V44 local candidate; no external effects; qualification by global campaign remains required'];save();fs.unlinkSync(lock);lockHeld=false;return report;
   };
   if(v2edge&&['N23','N29'].includes(scenario))return await finishEdge(await v2edge.beforeOpen());
-  if(v2edge&&scenario==='N21')await v2edge.beforeOpen();
+  if(v2edge&&['N21','N22'].includes(scenario))await v2edge.beforeOpen();
   await humanClick(relay.page,pickupCard.locator('[data-do="pickup-open"]'));const field=frame.locator('#pickupCode');check(await field.getAttribute('type')==='password','LOCAL_STOCK_CODE_NOT_MASKED');await humanFill(relay.page,field,code);
   const opened=await uiPost(relay,frame,frame.locator('[data-do="pickup-auth"]'),'open','/api/pickup/client-session/open',{credential:code});
   const art=refs.projectUnit(order.reference,localOrdinal);
   check(opened.sessionId===sid&&exactLocalPickupOrders(opened,order,art,0),'LOCAL_STOCK_OPEN_SCOPE');
   const active=frame.locator('#pickupActive');await active.getByRole('heading',{name:'Retrait autorisé',exact:true}).waitFor({state:'visible',timeout:25000});await active.getByText('0 / 1 scanné(s)',{exact:true}).waitFor({state:'visible',timeout:25000});
-  if(v2edge&&scenario==='N21')return await finishEdge(await v2edge.afterOpen(art));
+  if(v2edge&&['N21','N22'].includes(scenario))return await finishEdge(await v2edge.afterOpen(art));
   const scan=await uiPost(relay,frame,active.locator('[data-do="pickup-attest-local"][data-id='+JSON.stringify(art.article_reference)+']'),'attest-unit','/api/pickup/client-session/'+sid+'/scan',{code:'ARTICLE:'+art.article_reference});
   check(exactLocalScan(scan,order,art),'LOCAL_STOCK_SCAN_SCOPE');
   await active.getByText('1 / 1 scanné(s)',{exact:true}).waitFor({state:'visible',timeout:25000});
