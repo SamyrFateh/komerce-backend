@@ -12,13 +12,13 @@ const {isDeepStrictEqual:equal}=require('node:util');
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const check=(v,c)=>{if(!v)throw Error(c)};
 const sorted=x=>[...x].sort();
-function planReceipt(po,order,rows){
+function planReceipt(po,order,rows,{authCount=2}={}){
  check(po.trigger_mode==='manual'&&Array.isArray(po.lines)&&po.lines.length>0&&rows.length===po.lines.length,'LOCAL_IMPORT_RECEIPT_LINE_COUNT');
  const byId=new Map(po.lines.map(l=>[l.id,l]));
  check(byId.size===po.lines.length&&new Set(rows.map(r=>r.id)).size===rows.length&&new Set(rows.map(r=>r.product_sku_id)).size===rows.length,'LOCAL_IMPORT_RECEIPT_DUPLICATE_SKU');
  const lines=rows.map(r=>{
   const l=byId.get(r.id);
-  check(l&&r.purchase_order_id===po.id&&r.order_id===order.id&&r.simulation_scope==='G6-LOCAL'&&r.fulfillment_source==='IMPORT'&&r.payment_status==='paid'&&r.po_status==='confirmed'&&r.supplier_id===po.supplier_id&&UUID.test(r.product_sku_id||'')&&Number(r.quantity)===l.quantity&&Number(r.confirmed_quantity)===l.quantity&&Number(r.received)===0&&Number(r.allocations)===0&&Number(r.confirmed_unit_price??r.supplier_unit_price)===l.unit_price&&(r.confirmed_currency||r.supplier_currency)===l.currency&&r.auth_count===2&&r.external_count===0,'LOCAL_IMPORT_RECEIPT_SCOPE_DRIFT');
+  check(l&&r.purchase_order_id===po.id&&r.order_id===order.id&&r.simulation_scope==='G6-LOCAL'&&r.fulfillment_source==='IMPORT'&&r.payment_status==='paid'&&r.po_status==='confirmed'&&r.supplier_id===po.supplier_id&&UUID.test(r.product_sku_id||'')&&Number(r.quantity)===l.quantity&&Number(r.confirmed_quantity)===l.quantity&&Number(r.received)===0&&Number(r.allocations)===0&&Number(r.confirmed_unit_price??r.supplier_unit_price)===l.unit_price&&(r.confirmed_currency||r.supplier_currency)===l.currency&&r.auth_count===authCount&&r.external_count===0,'LOCAL_IMPORT_RECEIPT_SCOPE_DRIFT');
   return {line_id:l.id,sku_id:r.product_sku_id,order_item_id:r.order_item_id,quantity:l.quantity};
  });
  return {po_id:po.id,reference:'SUPPLIER_PACKAGE-'+po.id,proof:'SIM-LOCAL-RECEIPT-'+po.id,lines};
@@ -72,7 +72,7 @@ function controls(root,req,market,gestures){
  const native=new Function(...Object.keys(bindings),block+'\nreturn {nativeHub,dossier,manualScan,nativeDossier,nativePack,articleScanPlan};')(...Object.values(bindings));
  return {...native,printSource:section(src,'async function printLabels(','// Real native V44 controls only')};
 }
-async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck}){
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null}){
  const page=director.page,BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market;
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const gestures={humanGoto,humanClick,humanFill,humanSelect,humanCheck},ui=controls(root,req,market,gestures);
@@ -108,9 +108,11 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  const readPlacements=id=>q('SELECT placement_id,box_unit_id,bag_unit_id,allocation_id,quantity FROM hub_box_effective_placements WHERE box_unit_id=$1 ORDER BY placement_id',[id]);
  const expectedUnits=pos.flatMap(p=>p.lines).reduce((n,l)=>n+l.quantity,0),all=[];
  check((await readAlloc()).length===0&&(await readLabels()).length===0,'LOCAL_IMPORT_PHYSICAL_RECONCILE_FIRST');
- stage('HUB_RECEIVING');
+ const negative=scenario==='N14',authCount=negative?1:2,receiptStage=negative?'N14_RECEIVING_QTY_ATTEMPTS':'HUB_RECEIVING',attempts=[];
+ if(negative)check(pos.length===1&&pos[0].lines.length===1&&typeof probe==='function','LOCAL_N14_SCOPE');
+ stage(receiptStage);
  for(const po of pos){
-  await attest();const plan=planReceipt(po,order,await readPo(po));
+  await attest();const plan=planReceipt(po,order,await readPo(po),{authCount});
   const frame=await ui.nativeHub(page),ref=await poRef(po.id);
   const rec=await page.request.get('/api/scans/hub/receivable'),data=await rec.json(),candidates=data.purchase_orders?.filter(x=>x.purchase_order_id===po.id)||[];
   check(rec.ok()&&candidates.length===1&&Array.isArray(candidates[0].lines),'LOCAL_IMPORT_RECEIVABLE_PO_SCOPE');
@@ -132,6 +134,19 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
    const lines=pos[0].lines?.filter(l=>l.missing>0)||[];
    check(lines.length===plan.lines.length&&new Set(lines.map(l=>l.product_sku_id)).size===lines.length&&lines.every(l=>plan.lines.some(p=>p.sku_id===l.product_sku_id&&p.quantity===l.missing)),'LOCAL_IMPORT_V3_RECEIPT_LINE_SCOPE');
    ordered=lines.map(l=>({product_sku_id:l.product_sku_id,product_name:l.product,remaining_quantity:l.missing}));
+  }
+  if(negative){
+   const line=plan.lines[0],endpoint=v3?API+'/supply/receipt-checks':'/api/scans/hub/receive';
+   // Same receipt contract as the actual V44 form, differing only in quantity.
+   for(const [label,quantity] of [['excess',line.quantity+1],['negative',-1],['zero',0]]){
+    const altered={...plan,reference:plan.reference+'-'+label,lines:[{...line,quantity}]};
+    const r=await probe(director,'n14-'+label,endpoint,v3?qualityPayload(altered):receiptPayload(altered));
+    check([400,409,422].includes(r.http)||(r.http===202&&r.quarantined===true),'LOCAL_N14_INVALID_RECEIPT_ACCEPTED_'+label.toUpperCase());
+    const pg=await readPo(po);
+    check(pg.length===1&&pg[0].po_status==='confirmed'&&Number(pg[0].received)===0&&pg[0].allocations===0&&pg[0].auth_count===1&&pg[0].external_count===0,'LOCAL_N14_INVALID_RECEIPT_EFFECT');
+    attempts.push({label,quantity,http:r.http,code:r.code,via:'AUTHENTICATED_API_PROBE'});
+   }
+   await openPo(frame,ref);
   }
   check(await panel.locator('[data-quality-row]').count()===ordered.length,'LOCAL_IMPORT_RECEIPT_UI_LINE_COUNT');
   await humanFill(page,panel.locator('[data-quality-reference]'),plan.reference);
@@ -157,10 +172,11 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   }else allocations=receiptResponse(response,plan,order);
   check(pg.length===allocations.length&&allocations.every(a=>pg.some(r=>r.allocation_id===a.allocation_id&&r.line_id===a.line_id&&r.order_item_id===a.order_item_id&&r.sku_id===a.sku_id&&r.quantity===a.quantity&&r.received_quantity===a.quantity&&r.receipt_unit_id===a.receipt_unit_id&&r.receipt_reference===(v3?'V3-':'')+plan.reference&&r.receipt_state===(v3?'QUALITY_CHECKED':'RECEIVED')&&r.removed_at===null&&r.evidence_method==='MANUAL'&&r.evidence_ref===plan.proof&&r.created_by===director.identity.id)),'LOCAL_IMPORT_RECEIPT_PG_DRIFT');
   allocations=allocations.map(x=>({...x,receipt_contract:v3?'QUALITY_V3':'LEGACY'}));
-  const after=await readPo(po);check(after.length===po.lines.length&&after.every(l=>l.po_status==='hub_received'&&Number(l.received)===Number(l.quantity)&&l.allocations===1&&l.auth_count===2&&l.external_count===0),'LOCAL_IMPORT_RECEIPT_PO_READBACK');
+  const after=await readPo(po);check(after.length===po.lines.length&&after.every(l=>l.po_status==='hub_received'&&Number(l.received)===Number(l.quantity)&&l.allocations===1&&l.auth_count===authCount&&l.external_count===0),'LOCAL_IMPORT_RECEIPT_PO_READBACK');
   all.push(...allocations);
  }
- pass('HUB_RECEIVING',{allocations:all,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
+ pass(receiptStage,{allocations:all,attempts,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
+ if(negative){stage('N14_RECEIVING_ORACLE');const oracle=await req('./scripts/recette/canonical/negative-scenarios').oracleN14(db,{orderId:order.id,poId:pos[0].id,ordered:pos[0].lines[0].quantity});pass('N14_RECEIVING_ORACLE',{oracle});return {scenario,attempts,oracle,allocations:all};}
  stage('HUB_RECEIVING_READBACK');
  const rec=await page.request.get('/api/scans/hub/receivable'),data=await rec.json();
  check(rec.ok()&&Array.isArray(data.purchase_orders)&&data.purchase_orders.filter(p=>pos.some(x=>x.id===p.purchase_order_id)).every(p=>Array.isArray(p.lines)&&p.lines.every(l=>Number(l.remaining_quantity)===0)),'LOCAL_IMPORT_RECEIPT_REMAINING');
