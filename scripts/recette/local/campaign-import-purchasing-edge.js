@@ -12,7 +12,7 @@ const check=(v,c)=>{if(!v)throw Error(c)};
 const REFUSALS=Object.freeze({
  submit:'PURCHASE_COMMITMENT_NOT_AUTHORIZED',
  sent:'PURCHASE_ORDER_NOT_SUBMITTED',
- confirm:'PURCHASE_ORDER_NOT_NOTIFIED',
+ confirm:'G6_SUPPLIER_SIMULATED_CONFIRMATION_PROOF_INVALID',
  'authorize-payment':'AUTHORIZATION_GRANT_REQUIRED'
 });
 function acceptRefusal(tail,status,code){
