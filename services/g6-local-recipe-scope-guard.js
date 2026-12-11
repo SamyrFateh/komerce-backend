@@ -88,11 +88,16 @@ async function assertPo(executor,po,{actor=null,readOnly=false,env=process.env}=
     (EXISTS(SELECT 1 FROM supplier_execution_orders e WHERE e.purchase_order_id=$1) OR EXISTS(SELECT 1 FROM supplier_execution_payments e WHERE e.purchase_order_id=$1)) external_execution
     FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id
     LEFT JOIN suppliers s ON s.id=pl.supplier_id WHERE pl.purchase_order_id=$1 AND pl.cancelled_at IS NULL ORDER BY pl.id`,[po.id,SCOPE]);
- assertPoRows(rows,po,c);
- return {scope:SCOPE,reference:po.id,tag:TAG,supplierOrderRef:'SIM-LOCAL-'+po.id,purchaseProof:'SIM-LOCAL-ACHAT-'+po.id,sellerLabel:'SIMULATED-LOCAL-FOURNISSEUR-'+po.id};
+ // The original fixed-quote guard is unchanged. The separate opt-in
+ // admits only a wholly qualified exact C04 order in the same local scope.
+ const c04=require('./g6-local-c04-qualified-fixtures');
+ let qualified=null;
+ if(c04.enabled(env)&&rows.length&&rows.every(r=>['local','whatsapp'].includes(r.provider)))qualified=await c04.assertPo(executor,po,rows,c,env);
+ else assertPoRows(rows,po,c);
+ return {scope:SCOPE,reference:po.id,tag:TAG,supplierOrderRef:'SIM-LOCAL-'+po.id,purchaseProof:'SIM-LOCAL-ACHAT-'+po.id,sellerLabel:'SIMULATED-LOCAL-FOURNISSEUR-'+po.id,...(qualified?{qualified_c04:true,supplier_id:qualified.supplier_id}:{})};
 }
 async function readEligibility(executor,po,env=process.env){
- try{await assertPo(executor,po,{readOnly:true,env});return {eligible:true,scope:SCOPE};}
+ try{const proof=await assertPo(executor,po,{readOnly:true,env});return {eligible:true,scope:SCOPE,...(proof.qualified_c04?{qualified_c04:true}:{})};}
  catch(e){return {eligible:false,scope:SCOPE,reason:/^LOCAL_RECIPE_[A-Z_]+$/.test(e?.code||'')?e.code:'LOCAL_RECIPE_READ_FAILED'};}
 }
 module.exports={SCOPE,TAG,enabled,config,attest,checkout,assertPaidOrder,assertNoExternalSupplierPayment,assertPoRows,assertPo,readEligibility};
