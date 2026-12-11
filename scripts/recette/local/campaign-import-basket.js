@@ -14,7 +14,7 @@ function selectImportBasket(rows,config,preferred='KPR-000165'){
  const pool=[...rows].sort((a,b)=>(a.product_ref===preferred?-1:0)-(b.product_ref===preferred?-1:0)||a.product_ref.localeCompare(b.product_ref)||a.sku_id.localeCompare(b.sku_id));
  check(new Set(pool.map(unitKey)).size===pool.length&&new Set(pool.map(x=>x.sku_id)).size===pool.length,'LOCAL_IMPORT_SKU_AMBIGUOUS');
  const bySupplier=new Map();
- for(const x of pool){const list=bySupplier.get(x.supplier_id)||[];list.push(x);bySupplier.set(x.supplier_id,list);}
+ for(const x of pool){const key=x.supplier_id+'|'+(x.supplier_currency||'');const list=bySupplier.get(key)||[];list.push(x);bySupplier.set(key,list);}
  let selected;
  if(config==='C01'){selected=pool.filter(x=>x.product_ref===preferred).slice(0,1);}
  else if(config==='C02'){selected=[...bySupplier.values()].find(x=>x.length>=3)?.slice(0,3);}
@@ -27,7 +27,7 @@ function selectImportBasket(rows,config,preferred='KPR-000165'){
    for(let j=0;j<products.length;j++)for(let k=j+1;k<products.length;k++){
     const pair=[products[j],products[k]],used=new Set(pair.map(x=>x.product_id));
     for(let b=0;b<groups.length;b++)for(let c=b+1;c<groups.length;c++){
-     if(b===i||c===i)continue;
+     if(b===i||c===i||new Set([first[0].supplier_id,groups[b][0].supplier_id,groups[c][0].supplier_id]).size!==3)continue;
      for(const x of groups[b]){if(used.has(x.product_id))continue;const y=groups[c].find(y=>!used.has(y.product_id)&&y.product_id!==x.product_id);if(y){selected=[...pair,x,y];break outer;}}
     }
    }
@@ -43,6 +43,8 @@ async function resolveImportBasket({db,req,market,config,getDetail}){
  const {readSellable}=req('./scripts/recette/canonical/m03-prereq');
  const {resolveSupplierSource,SOURCE_STATUS}=req('./services/supplier-source-resolution');
  const {checkQualifiedCheckout}=req('./services/checkout-qualified-supplier-guard');
+ const {readCanonicalUnitLocalSnapshot}=req('./services/suppliers/canonical-unit-purchasing-gate');
+ check(typeof readCanonicalUnitLocalSnapshot==='function','LOCAL_IMPORT_SNAPSHOT_RUNTIME_REQUIRED');
  const candidates=(await readSellable(db,market)).filter(p=>p.local_available<1&&p.import_ready&&p.source_key?.startsWith('supplier:'));
  const pool=[];
  for(const p of candidates){
@@ -52,14 +54,16 @@ async function resolveImportBasket({db,req,market,config,getDetail}){
   if(!Array.isArray(detail?.sellable_units))throw Error('LOCAL_IMPORT_PUBLIC_DETAIL_INVALID');
   for(const row of rows){
    const identity=row.supplier_order_identity;
-   if(!identity?.provider||!row.supplier_unit_ref)continue;
+   if(!identity?.provider||['local','whatsapp','ebay'].includes(identity.provider)||!row.supplier_unit_ref)continue;
    const source=await resolveSupplierSource(db,{productId:p.id,provider:identity.provider,...(['local','whatsapp'].includes(identity.provider)?{requiredSupplierId:identity.payload?.supplier_id||null}:{})});
    if(source.status!==SOURCE_STATUS.RESOLVED||!source.mapping?.supplier_id||source.mapping.system_key==='central_hub')continue;
    const units=detail.sellable_units.filter(u=>u.sku_id===row.sku_id&&u.stock_status==='AVAILABLE'&&Number(u.available_quantity)>=1&&sig(u.option_values)===sig(row.variant_combo));
    if(units.length!==1)continue;
    const gate=await checkQualifiedCheckout({client:db,items:[{product_id:p.id,_resolved_sku_id:row.sku_id,quantity:1,_fulfillment_source:'IMPORT'}]});
    if(gate.ok!==true)continue;
-   pool.push({product_id:row.product_id,product_ref:row.product_ref,name:row.name,sku_id:row.sku_id,variant_combo:row.variant_combo||{},supplier_id:source.mapping.supplier_id,supplier_name:source.mapping.supplier_name,supplier_platform:source.mapping.platform,supplier_unit_ref:row.supplier_unit_ref,unit_price:p.price,available:Number(row.available)});
+   const snapshot=await readCanonicalUnitLocalSnapshot({productSkuId:row.sku_id,quantity:1,soldIdentity:identity,query:db.query.bind(db)});
+   if(!snapshot.snapshot_valid||snapshot.supplier_unit_ref!==row.supplier_unit_ref||snapshot.live_preflight_performed!==false||snapshot.place_order_invoked!==false)continue;
+   pool.push({product_id:row.product_id,product_ref:row.product_ref,name:row.name,sku_id:row.sku_id,variant_combo:row.variant_combo||{},supplier_id:source.mapping.supplier_id,supplier_name:source.mapping.supplier_name,supplier_platform:source.mapping.platform,supplier_unit_ref:row.supplier_unit_ref,unit_price:p.price,supplier_unit_price:snapshot.money.unit_price,supplier_currency:snapshot.money.currency,snapshot_provenance:snapshot.provenance,available:Number(row.available)});
   }
  }
  return selectImportBasket(pool,config);
