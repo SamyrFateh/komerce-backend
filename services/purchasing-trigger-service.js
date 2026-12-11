@@ -24,12 +24,14 @@ const {
   requireSupplierMoney,
   loadExactSoldSku,
   resolveExactSkuProcurementReadiness,
+  resolveLocalRecipeSkuSnapshot,
   buildPurchaseTarget,
   buildManualCatalogPurchaseTarget,
   insertOpenPurchaseLine,
   findItemCoverage,
   resolveProcurementHubRef,
 } = require('./purchase-line-snapshot');
+const localRecipe=require('./g6-local-recipe-scope-guard');
 const { resolveSupplierSource, SOURCE_STATUS } = require('./supplier-source-resolution');
 const { shared: { assertCommercialPurchaseItem, commercialRead } } = require('./purchasing-grouped-service');
 const { hasRetryState, recordFailure, recordSuccess } = require('./purchasing-retry-service');
@@ -45,7 +47,7 @@ async function notifyAdminNoSupplier(order, item) {
     'Aucun fournisseur mappé pour ce produit.',
     '→ Sourcer manuellement et mapper via /api/purchasing/suppliers/:id/map',
   ].join('\n');
-  if (process.env.ADMIN_PHONE) {
+  if (order.simulation_scope!==localRecipe.SCOPE && process.env.ADMIN_PHONE) {
     notifyText(process.env.ADMIN_PHONE, msg, 'sourcing_alert', order.id).catch(err => log.error({ err }, 'Notification sourcing_alert failed'));
   }
   log.warn('[PURCHASING] Aucun fournisseur pour produit:', item.product_name, '— commande:', order.reference);
@@ -178,9 +180,11 @@ async function triggerPurchasing(orderId, options = {}) {
       const prep = { exactSku: null, canonicalMoney: null, ps: null, readinessErr: null, supplierErr: null };
       try {
         prep.exactSku = await loadExactSoldSku(client, item);
-        prep.canonicalMoney = prep.exactSku && !prep.exactSku.manualCatalogSku
-          ? await resolveExactSkuProcurementReadiness(client, prep.exactSku, item.quantity, readinessContext)
-          : null;
+        prep.canonicalMoney = order.simulation_scope===localRecipe.SCOPE
+          ? await resolveLocalRecipeSkuSnapshot(client,orderId,prep.exactSku,item.quantity)
+          : prep.exactSku && !prep.exactSku.manualCatalogSku
+            ? await resolveExactSkuProcurementReadiness(client, prep.exactSku, item.quantity, readinessContext)
+            : null;
       } catch (e) { prep.readinessErr = e; }
       if (!prep.readinessErr) {
         try { prep.ps = await loadSupplierMapping(client, item, prep.exactSku); } catch (e) { prep.supplierErr = e; }
