@@ -26,7 +26,8 @@ describe('local campaign scope',()=>{
    expect.objectContaining({key:'N39-N39F3-KM',profile:'N39F3'})
   ]));
   expect(coverage(cells).execution_authorized).toBe(false);
-  expect(()=>assertReady(cells)).toThrow('LOCAL_CAMPAIGN_ADAPTERS_INCOMPLETE');
+  expect(assertReady(cells)).toBe(true);
+  expect(()=>assertReady([{...cells[0],ready:false}])).toThrow('LOCAL_CAMPAIGN_ADAPTERS_INCOMPLETE');
  });
  test('local technical connections are not staging certification',()=>{
   const c=coverage();
@@ -151,8 +152,10 @@ test('M03 import ordinal subset must exclude exactly the previously collected lo
 
 test('remaining cells have exact actionable blockers without changing readiness',()=>{
  const {closureReport,expand}=require('../../scripts/recette/local/campaign-registry');const r=closureReport();
- expect(r.fully_bound_scenarios).toBe(45);expect(r.bound_cells).toBe(146);expect(r.unclassified).toEqual([]);
- expect(r.blockers.map(x=>x.profile)).toEqual(['N34']);
+ expect(r.fully_bound_scenarios).toBe(46);expect(r.bound_cells).toBe(149);expect(r.unclassified).toEqual([]);
+ expect(r.blockers).toEqual([]);
+ expect(expand().filter(x=>x.profile==='N34')).toHaveLength(3);
+ expect(expand().filter(x=>x.profile==='N34').every(x=>x.module==='./campaign-n34-source'&&x.ready)).toBe(true);
  expect(r.blockers.flatMap(x=>x.cells).sort()).toEqual(expand().filter(x=>!x.ready).map(x=>x.key).sort());
  expect(r.execution_authorized).toBe(false);
 });
@@ -200,4 +203,14 @@ test('current C04 is separate from the historical staging fixture plan',()=>{
  expect(m.binding_status).toBe('NOT_BOUND');
  expect(m.fixture_plan.contract_status).toBe('HISTORICAL_STAGING_PLAN_NOT_CURRENT_C04');
  expect(m.local_fixture_plan).toMatchObject({configuration:'C04',status:'BOUND_TECHNICAL_NOT_EXECUTED',basket:{distinct_products:3,distinct_qualified_sellers:3,central_hub_is_seller:false},purchase_orders:{count:3,commitment_authorizations:3,supplier_payment_authorizations:3,external_payment:false},runtime_admission:{status:'OPT_IN_EXACT_SYNTHETIC_SET_REQUIRED',execution_authorized:false},historical_orders_replay:false});
+});
+
+
+test('N34 API refusal and business snapshots fail closed; no false successful deletion',()=>{
+ const {assertRefusal,assertUnchanged}=require('../../scripts/recette/local/campaign-n34-source');
+ const r={status:409,code:'CENTRAL_HUB_SUPPLIER_IMMUTABLE'};
+ expect(()=>assertRefusal(r,1,0)).not.toThrow();
+ for(const a of [[{...r,status:200},1,0],[{...r,code:'OTHER'},1,0],[r,2,0],[r,1,1]])expect(()=>assertRefusal(...a)).toThrow('LOCAL_N34_DELETE_NOT_REFUSED');
+ expect(()=>assertUnchanged({po_count:1},{po_count:1})).not.toThrow();
+ expect(()=>assertUnchanged({po_count:1},{po_count:2})).toThrow('LOCAL_N34_BUSINESS_EFFECT_DRIFT');
 });
