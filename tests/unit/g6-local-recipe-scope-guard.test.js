@@ -5,6 +5,9 @@
  * @owner backend-core
  * @purpose Prove local simulation guards never treat staging/production/remote or unmarked identities as authorized.
  * @impact-areas recette, checkout, purchasing, safety
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
  */
 'use strict';
 jest.mock('../../services/target-identity',()=>({computeDbFingerprint:jest.fn()}));
