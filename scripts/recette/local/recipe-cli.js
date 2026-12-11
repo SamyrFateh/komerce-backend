@@ -21,7 +21,7 @@ function plan(id){
  check(selected.length>0,'LOCAL_SCENARIO_UNKNOWN');
  return {mode:'LOCAL_PLAN_ONLY',execution_authorized:false,verdict:'NOT_PROVEN',
   scenarios:selected.map(s=>({id:s.id,markets:s.markets,profiles:(aliases[s.id]||[s.id]).map(profile=>
-   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:'NOT_BOUND'}:
+   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':'NOT_BOUND'}:
    {profile,stages:[],adapter:'NOT_REGISTERED'})}))};
 }
 function assertEnvironment(env){
@@ -84,11 +84,11 @@ async function main(args){
   const preparation=await require('./m06-prepare-command').prepare({env:process.env,identity,getHealth});
   return {preparation,diagnostic:await status(process.env,{diagnostic:true})};
  }
- if(args[0]==='test'&&args.length===2&&args[1]==='M06'){
-  const identity=await status(process.env,{diagnostic:true});
-  return require('./m06-buyer-adapter').runBuyer({env:process.env,identity,getHealth});
+ if(['test','resume'].includes(args[0])&&args.length===2&&args[1]==='M06'){
+  const identity=await status();
+  return require('./m06-complete-journey').runJourney({env:process.env,identity,getHealth,diagnose:()=>status(process.env,{diagnostic:true}),mode:args[0]});
  }
- throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06 | prepare M06 | test M06');
+ throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06 | prepare M06 | test M06 | resume M06');
 }
 if(require.main===module)main(process.argv.slice(2)).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{
  // Do not log raw driver errors, credentials or response bodies.

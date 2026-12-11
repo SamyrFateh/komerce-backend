@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
- [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test')][string]$Command,
+ [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume')][string]$Command,
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
  [string]$ExpectedFingerprint
@@ -36,7 +36,7 @@ try{
   Require ($Scenario -cmatch '^(M0[1-6]|N(0[1-9]|[1-3][0-9]|40)|all)$') 'LOCAL_SCENARIO_UNKNOWN'
   $psi.Arguments+=' '+$Scenario
  }else{
-  if($Command -in @('diagnose','prepare','test')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
+  if($Command -in @('diagnose','prepare','test','resume')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
   Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$' -and $ExpectedFingerprint -cmatch '^[a-f0-9]{24}$') 'LOCAL_EXPLICIT_TARGET_PIN_REQUIRED'
   $runtime=Join-Path $root ('komerce-runtime-main-'+$ExpectedSha.Substring(0,9))
   foreach($p in @($chrome,$serverGuard,$vault,(Join-Path $runtime 'node_modules\pg\package.json'))){
@@ -67,15 +67,19 @@ try{
   $psi.EnvironmentVariables['KOMERCE_RECIPE_SHA']=$ExpectedSha
   $psi.EnvironmentVariables['KOMERCE_RECIPE_DB_FINGERPRINT']=$ExpectedFingerprint
   $psi.EnvironmentVariables['KOMERCE_RECIPE_PG_PASSWORD']=$cred.GetNetworkCredential().Password
-  if($Command -ieq 'test'){
+  if($Command -in @('test','resume')){
    Require (!(Test-Path -LiteralPath (Join-Path $cache ('m06-v2-checkout-'+$ExpectedFingerprint+'.json')))) 'LOCAL_HISTORIC_LEDGER_RECONCILE_FIRST'
-   $clients=@(Get-ChildItem -LiteralPath (Split-Path $vault) -Filter '*.xml'|ForEach-Object {$a=Import-Clixml -LiteralPath $_.FullName;if($a -is [PSCredential] -and $a.UserName -ieq 'g6-e2e-60bc319d@komerce.test'){$a}})
-   Require ($clients.Count -eq 1) 'LOCAL_BUYER_VAULT_MISMATCH'
-   $psi.EnvironmentVariables['KOMERCE_RECIPE_CLIENT_PASSWORD']=$clients[0].GetNetworkCredential().Password
+   $names=@{client='g6-e2e-60bc319d@komerce.test';relay='e2emt4sbc7iea41-collect-9249@komerce.test';admin='admin@komerce.km';hub='e2e.chromium.hub@recette.komerce.invalid';director='e2e-hub-director@komerce.test';forwarder='e2e-agent-transitaire@komerce.test'}
+   $entries=@(Get-ChildItem -LiteralPath (Split-Path $vault) -Filter '*.xml'|ForEach-Object {$a=Import-Clixml -LiteralPath $_.FullName;if($a -is [PSCredential]){$a}})
+   $accounts=@{}
+   foreach($key in $names.Keys){$m=@($entries|Where-Object {$_.UserName -ceq $names[$key]});Require ($m.Count -eq 1) ('LOCAL_ACCOUNT_MISSING_'+$key.ToUpperInvariant());$accounts[$key]=@{email=$m[0].UserName;password=$m[0].GetNetworkCredential().Password}}
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_ACCOUNTS']=ConvertTo-Json -Compress -Depth 4 -InputObject $accounts
    $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache
    $psi.EnvironmentVariables['KOMERCE_RECIPE_CHROME']=$chrome
+   $accounts=$null;$entries=$null
   }
   if($Command -ieq 'prepare'){
+   Require (!(Test-Path -LiteralPath (Join-Path $cache ('m06-permanent-'+$ExpectedFingerprint)))) 'LOCAL_PERMANENT_JOURNAL_EXISTS_RECONCILE_FIRST'
    Require (!(Test-Path -LiteralPath (Join-Path $cache ('m06-v2-checkout-'+$ExpectedFingerprint+'.json')))) 'LOCAL_EXISTING_V2_LEDGER_RECONCILE_FIRST'
    $asset=Join-Path $PSScriptRoot 'fixtures\m06-product.svg'
    Require (Test-Path -LiteralPath $asset) 'LOCAL_FIXTURE_MEDIA_MISSING'
@@ -95,7 +99,7 @@ try{
   }
  }
  $proc=[Diagnostics.Process]::Start($psi)
- if($Command -ieq 'test'){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}
+ if($Command -in @('test','resume')){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}
  exit $proc.ExitCode
 }catch{
  $message=$_.Exception.Message
@@ -104,7 +108,7 @@ try{
  exit 1
 }finally{
  if($proc){$proc.Dispose()}
- if($psi){$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_PG_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_ADMIN_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_CLIENT_PASSWORD')}
+ if($psi){$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_PG_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_ADMIN_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_CLIENT_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_ACCOUNTS')}
  if($lock){$lock.Dispose()}
  $cred=$null
 }

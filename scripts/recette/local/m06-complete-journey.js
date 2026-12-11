@@ -1,0 +1,125 @@
+/** @komerce-arch-lite
+ * @role g6-local-m06-complete-journey
+ * @domain recette
+ * @layer script
+ * @owner backend-core
+ * @purpose Run all 14 local M06 stages through the permanent journal and pinned canonical gestures.
+ * @impact-areas recette, orders, safety
+ */
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process'),{createRequire}=require('node:module');
+const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
+const {hash,childEnv,verifiedEvidence,evidenceFile}=require('./m06-stage-checkpoint');
+const {runBuyer}=require('./m06-buyer-adapter');
+const ids=graphFor('M06').order;
+const GROUPS=Object.freeze([
+ {name:'early',stages:ids.slice(1,5)},
+ {name:'receipt',stages:ids.slice(5,7)},
+ ...['kombox','departure','forwarder','customs','relay','pickup','sav'].map((name,i)=>({name,stages:[ids[i+7]]}))
+]);
+const EMAILS=Object.freeze({client:'g6-e2e-60bc319d@komerce.test',relay:'e2emt4sbc7iea41-collect-9249@komerce.test',hub:'e2e.chromium.hub@recette.komerce.invalid',director:'e2e-hub-director@komerce.test',forwarder:'e2e-agent-transitaire@komerce.test',admin:'admin@komerce.km'});
+const ROLES={client:'client',relay:'agent_relais',hub:'agent_hub',director:'agent_hub',forwarder:'agent_transitaire',admin:'admin'};
+const check=(v,code)=>{if(!v)throw Error(code)};
+const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+function groupFor(stage){return GROUPS.find(g=>g.stages.includes(stage))||null;}
+function assertAccounts(accounts){check(accounts&&Object.keys(EMAILS).every(k=>accounts[k]?.email===EMAILS[k]&&typeof accounts[k].password==='string'&&accounts[k].password.length>0),'LOCAL_FULL_CAMPAIGN_VAULT_REQUIRED');return accounts;}
+function journalState(cache,identity){
+ const dir=path.join(cache,'m06-permanent-'+identity.db_fingerprint);
+ if(!fs.existsSync(dir))return null;
+ const initial=read(path.join(dir,'000000.json')).event.context;
+ const context={...initial,scenario_id:'M06',market:'KM',sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
+ return {dir,context,state:journal.inspect(dir,context)};
+}
+function assertGroupEvidence(root,proofs){
+ for(const g of GROUPS){
+  const e=proofs[g.stages.at(-1)];if(!e)continue;
+  const dir=path.join(root,g.name);
+  check(e.group===g.name&&path.resolve(e.artifacts_dir)===path.resolve(dir),'LOCAL_GROUP_EVIDENCE_PATH_DRIFT');
+  check(hash(fs.readFileSync(path.join(dir,'progress.json')))===e.progress_sha256,'LOCAL_GROUP_PROGRESS_HASH_DRIFT_'+g.name);
+  if(e.report_sha256)check(hash(fs.readFileSync(path.join(dir,'report.json')))===e.report_sha256,'LOCAL_GROUP_REPORT_HASH_DRIFT_'+g.name);
+ }
+}
+async function runJourney({env,identity,getHealth,diagnose,mode}){
+ const cache=env.KOMERCE_RECIPE_CACHE,root=env.KOMERCE_RECIPE_RUNTIME;
+ check(path.isAbsolute(cache)&&path.isAbsolute(root)&&path.isAbsolute(env.KOMERCE_RECIPE_CHROME),'LOCAL_CAMPAIGN_CONFIG_INVALID');
+ check(GROUPS.flatMap(g=>g.stages).join(',')===ids.slice(1).join(',')&&ids.length===14,'LOCAL_STAGE_REGISTRY_DRIFT');
+ for(const g of GROUPS)check(fs.existsSync(path.join(__dirname,'adapters',g.name+'.cjs')),'LOCAL_M06_ADAPTER_MISSING_'+g.name);
+ const accounts=assertAccounts(JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'null'));
+ delete env.KOMERCE_RECIPE_ACCOUNTS;
+ check(!fs.existsSync(path.join(cache,'m06-v2-checkout-'+identity.db_fingerprint+'.json')),'LOCAL_HISTORIC_LEDGER_RECONCILE_FIRST');
+ const req=createRequire(path.join(root,'package.json')),{Client}=req('pg');
+ const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});
+ const q=async(s,p=[])=>(await db.query(s,p)).rows;
+ const runtime=async()=>{
+  const [h,v,f,t]=await Promise.all([getHealth('/health'),getHealth('/health/version'),req('./services/target-identity').computeDbFingerprint(db),q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro")]);
+  check(h.target?.db_fingerprint===identity.db_fingerprint&&h.target.identity?.komerce_env==='test'&&!h.target.identity.railway_environment&&v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&f.fingerprint===identity.db_fingerprint&&t[0].name==='komerce_m06_test'&&t[0].host==='127.0.0.1'&&Number(t[0].port)===5433&&t[0].ro==='on','LOCAL_CAMPAIGN_TARGET_DRIFT');
+ };
+ let j;
+ try{
+  await db.connect();await runtime();
+  for(const [key,email] of Object.entries(EMAILS)){
+   const a=await q('SELECT u.id,u.role,EXISTS(SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=u.id) AS test_account FROM users u WHERE u.email=$1',[email]);
+   check(a.length===1&&a[0].role===ROLES[key]&&(!['client','relay'].includes(key)||a[0].test_account===true),'LOCAL_ACTOR_PREFLIGHT_'+key.toUpperCase());
+  }
+  j=journalState(cache,identity);
+  if(mode==='resume')check(j,'LOCAL_NO_JOURNAL_TO_RESUME');
+  check(!j?.state.pending,'LOCAL_RECONCILIATION_REQUIRED');
+  if(!j?.state.completed.length){
+   const d=await diagnose();
+   check(d.visibility_ready===true,'LOCAL_BOUTIQUE_NOT_READY');
+   env.KOMERCE_RECIPE_CLIENT_PASSWORD=accounts.client.password;
+   await runBuyer({env,identity:d,getHealth});
+   j=journalState(cache,identity);
+  }
+  check(j?.state.completed[0]?.stage_id==='BUYER'&&!j.state.pending,'LOCAL_BUYER_PROOF_MISSING');
+  const runRoot=path.join(cache,'m06-permanent-run-'+j.context.run_id);
+  fs.mkdirSync(runRoot,{recursive:true});
+  const update=()=>{j.state=journal.inspect(j.dir,j.context);const p=verifiedEvidence(cache,j.state);assertGroupEvidence(runRoot,p);return p;};
+  let proofs=update();
+  const original=proofs.BUYER;
+  check(['M06_BUYER_V2_PASS','LOCAL_BUYER_CHROMIUM_PG_PASS'].includes(original.verdict)&&original.order_http?.status===201&&original.post_sent===1&&original.fixture?.quantity===3&&original.fixture?.product_id&&original.fixture?.sku_id&&original.fixture?.supplier_id,'LOCAL_BUYER_PROOF_INVALID');
+  const buyerProof={...original,verdict:'M06_BUYER_V2_PASS',fixture:{...original.fixture,product_ref:'E2E-M06-DUO1-LOCAL'}};
+  const order=buyerProof.order;
+  const bindScope=async()=>{
+   const p=await q(`SELECT po.id AS po_id,po.supplier_id,po.trigger_mode,pl.product_sku_id,pl.quantity,pl.confirmed_quantity,pl.supplier_unit_price,pl.supplier_currency
+    FROM purchase_orders po JOIN purchase_lines pl ON pl.purchase_order_id=po.id AND pl.cancelled_at IS NULL JOIN order_items i ON i.id=pl.order_item_id WHERE i.order_id=$1`,[order.id]);
+   check(p.length===1&&p[0].supplier_id===buyerProof.fixture.supplier_id&&p[0].product_sku_id===buyerProof.fixture.sku_id&&p[0].trigger_mode==='manual'&&Number(p[0].quantity)===3&&Number(p[0].confirmed_quantity)===3&&Number(p[0].supplier_unit_price)===25&&p[0].supplier_currency==='AED','LOCAL_CAMPAIGN_PO_SCOPE_DRIFT');
+   const a=await q('SELECT id,email FROM users WHERE email=ANY($1::text[]) AND role=\'agent_hub\'',[ [EMAILS.hub,EMAILS.director] ]);
+   check(a.length===2,'LOCAL_HUB_SCOPE_ACTORS_MISSING');
+   return {order_id:order.id,reference:order.reference,po_id:p[0].po_id,product_ref:'E2E-M06-DUO1-LOCAL',sku_id:buyerProof.fixture.sku_id,supplier_id:buyerProof.fixture.supplier_id,
+    director_id:a.find(z=>z.email===EMAILS.director).id,hub_agent_id:a.find(z=>z.email===EMAILS.hub).id,quantity:3,total:75,currency:'AED'};
+  };
+  const emit=()=>{const result={scenario:'M06',sha:identity.sha,db_fingerprint:identity.db_fingerprint,order:buyerProof.order,run_id:j.context.run_id,
+    steps:ids.map(id=>({id,state:j.state.completed.some(c=>c.stage_id===id)?'PASS':j.state.pending?.stage_id===id?'RECONCILE_REQUIRED':'PENDING'})),
+    next_stage:j.state.next_stage,verdict:j.state.completed.length===14?'LOCAL_M06_TECHNICAL_14_OF_14':'NOT_PROVEN',full_chain_certified:false,external_effects:false};
+    fs.writeFileSync(path.join(runRoot,'journey.json'),JSON.stringify(result,null,2));return result;};
+  emit();
+  while(j.state.next_stage){
+   check(!j.state.pending,'LOCAL_RECONCILIATION_REQUIRED');
+   const g=groupFor(j.state.next_stage);check(g,'LOCAL_STAGE_ADAPTER_MISSING');
+   await runtime();const completed=j.state.completed.map(c=>c.stage_id);
+   const scope=g.name==='early'?{}:await bindScope();
+   const c=k=>accounts[k];
+   const params={early:{accounts},receipt:{...c('hub'),director:c('director').email,directorPassword:c('director').password},kombox:c('hub'),departure:c('hub'),forwarder:c('forwarder'),customs:{actors:{admin:c('admin'),agent_hub:c('hub')}},relay:{actors:{admin:c('admin'),agent_relais:c('relay')}},pickup:{actors:{client:c('client'),agent_relais:c('relay')}},sav:{actors:{agent_relais:c('relay')}}}[g.name];
+   const out=path.join(runRoot,g.name);
+   if(fs.existsSync(out)){
+    // Only when the journal has no unresolved intent; preserve every old attempt.
+    const history=path.join(runRoot,'attempt-history');fs.mkdirSync(history,{recursive:true});
+    fs.renameSync(out,path.join(history,g.name+'-'+Date.now()));
+   }
+   fs.mkdirSync(out);
+   const payload={...scope,...params,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,fingerprint:identity.db_fingerprint,sha:identity.sha,root,chrome:env.KOMERCE_RECIPE_CHROME,run:path.basename(runRoot),slow:450,pause:1,out,completed,
+    journal:{dir:j.dir,context:j.context,cache,name:g.name,group:g.stages}};
+   const child=spawnSync(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'adapters',g.name+'.cjs')],{
+    cwd:root,input:Buffer.from(JSON.stringify(payload)).toString('base64')+'\n',stdio:['pipe','inherit','inherit'],env:childEnv(),windowsHide:true});
+   j.state=journal.inspect(j.dir,j.context);
+   emit();
+   if(child.status!==0||child.error||j.state.pending){console.error('RAPPORT '+path.join(runRoot,'journey.json'));throw Error(j.state.pending?'LOCAL_RECONCILIATION_REQUIRED':'LOCAL_M06_CHILD_BLOCKED_'+g.name.toUpperCase());}
+   check(g.stages.every(id=>j.state.completed.some(c=>c.stage_id===id)),'LOCAL_M06_CHILD_INCOMPLETE_'+g.name.toUpperCase());
+   proofs=update();
+  }
+  const result=emit();console.log('[VERT] M06 14/14 technique local — revue finale independante requise');
+  return {...result,report:path.join(runRoot,'journey.json'),limits:['One qualified manual synthetic seller; no multi-seller proof','Simulated physical operations, internal supplier payment authorization only','SAV eligibility only; not staging certification']};
+ }finally{delete env.KOMERCE_RECIPE_CLIENT_PASSWORD;await db.end().catch(()=>{});}
+}
+module.exports={GROUPS,groupFor,assertAccounts,journalState,runJourney};

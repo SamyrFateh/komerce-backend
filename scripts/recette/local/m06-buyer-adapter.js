@@ -80,7 +80,7 @@ async function runBuyer({env,identity,getHealth}){
   check((await rows("SELECT 1 FROM local_stock ls JOIN markets m ON m.id=ls.market_id WHERE ls.product_id=$1 AND m.code='KM' AND ls.commercial_exposure='ENABLED'",[fixture.product_id])).length===0,'LOCAL_FIXTURE_LOCAL_STOCK_UNEXPECTED');
   check((await rows('SELECT 1 FROM orders o JOIN order_items i ON i.order_id=o.id WHERE i.product_id=$1 AND o.reference_v2_unit_count IS NOT NULL LIMIT 1',[fixture.product_id])).length===0,'LOCAL_EXISTING_V2_ORDER_RECONCILE_FIRST');
   const before=(await rows('SELECT id FROM orders WHERE user_id=$1',[acct.user_id])).map(r=>r.id);
-  report.fixture={product_id:fixture.product_id,sku_id:fixture.sku_id,supplier_id:fixture.supplier_id,quantity:3,unit_price:Number(fixture.amount),relay_id:acct.relais_id};
+  report.fixture={product_ref:REF,product_id:fixture.product_id,sku_id:fixture.sku_id,supplier_id:fixture.supplier_id,quantity:3,unit_price:Number(fixture.amount),relay_id:acct.relais_id};
   ok('PREFLIGHT');
   mark('CHROMIUM_VISIBLE');
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
@@ -169,7 +169,7 @@ async function runBuyer({env,identity,getHealth}){
   check(physical.labels===0&&physical.cash===0&&physical.local_allocations===0,'LOCAL_PREMATURE_PHYSICAL_OR_CASH_EFFECT');
   await runtime();
   report.order={id,reference:o.reference,short_reference:parsed.shortReference,units:units.map(u=>({ordinal:Number(u.ordinal),reference:o.reference.slice(0,-2)+String(u.ordinal).padStart(2,'0')})),total_kmf:quote,status:o.status};
-  report.verdict='LOCAL_BUYER_CHROMIUM_PG_PASS';ok('BUYER_CHROMIUM_POSTGRES_V2',report.order);
+  report.verdict='M06_BUYER_V2_PASS';ok('BUYER_CHROMIUM_POSTGRES_V2',report.order);
   const evidence=Buffer.from(JSON.stringify(report,null,2)),evidencePath=path.join(cache,'m06-buyer-proof-'+j.context.run_id+'.json');
   const fd=fs.openSync(evidencePath,'wx');try{fs.writeFileSync(fd,evidence);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
   const state=journal.recordReadback(j.dir,j.context,{stage_id:'BUYER',intent_id:intent.intent_id,order:{order_id:id,order_reference:o.reference},evidence_sha256:createHash('sha256').update(evidence).digest('hex')});
@@ -181,11 +181,7 @@ async function runBuyer({env,identity,getHealth}){
   // Login errors can contain a locator dump; retain only a generic code until authenticated.
   if(phase==='CLIENT_LOGIN')report.first_ko.reason='LOCAL_BUYER_LOGIN_FAILED';
   save();console.error('[ROUGE] '+phase+' / '+report.first_ko.reason);
-  if(page&&phase!=='CLIENT_LOGIN'){
-   try{await shot('KO');console.log('CAPTURE '+path.join(out,'KO.png'));}catch{console.log('[ROUGE] CAPTURE_KO_UNAVAILABLE');}
-   console.log('RAPPORT '+reportPath+' — Chromium reste ouvert. Fermez la fenetre pour rendre la main.');
-   await new Promise(resolve=>{if(!browser.isConnected()||page.isClosed())resolve();else{page.once('close',resolve);browser.once('disconnected',resolve);}});
-  }
+  if(page&&phase!=='CLIENT_LOGIN')await require('./m06-stage-checkpoint').holdFailure(browser,page,out,phase);
   throw Error(intent?'LOCAL_RECONCILIATION_REQUIRED':'LOCAL_BUYER_BLOCKED');
  }finally{delete env.KOMERCE_RECIPE_CLIENT_PASSWORD;if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});console.log('RAPPORT '+reportPath);}
 }
