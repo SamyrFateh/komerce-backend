@@ -202,7 +202,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   check((await q("SELECT 1 FROM orders WHERE user_id=$1 AND relais_id=$2 AND status='available' AND payment_status='paid'",[scope.user_id,scope.relais_id])).length===0,'LOCAL_STOCK_OTHER_AVAILABLE_ORDER');
   report.fixture={product_ref:REF,product_id:fixture.product_id,sku_id:fixture.sku_id,available_before:Number(fixture.available),quantity:1};save();
   const local={...fixture,quantity:1,fulfillment_source:'LOCAL_STOCK'};
-  if(mixed){check(basket.length===3&&new Set(basket.map(x=>x.supplier_id)).size===3&&basket.every(x=>x.product_id!==local.product_id),'LOCAL_M03_MIXED_BASKET_SCOPE');basket=[local,...basket];report.basket=basket;report.configuration='C05';save();}else if(multi)basket=checkoutEdge.twoLocalVariants(candidates,detail.sellable_units,optionSignature);else basket=[local];}
+  if(mixed){check(basket.length===3&&new Set(basket.map(x=>x.supplier_id)).size===3&&basket.every(x=>x.product_id!==local.product_id),'LOCAL_M03_MIXED_BASKET_SCOPE');basket=[local,...basket];report.basket=basket;report.configuration='C05';save();}else if(multi){basket=checkoutEdge.twoLocalVariants(candidates,detail.sellable_units,optionSignature);fixture=basket[0];}else basket=[local];}
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
   browser=await chromium.launch({executablePath:chrome,headless:false,slowMo:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   stage('BUYER');const buyer=await actor('client'),p=buyer.page;
@@ -258,7 +258,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   if(scenario==='N07'){
    await attest();check(!buyer.ticket&&buyer.blocked.length===0,'LOCAL_N07_WRITE_SCOPE');
    const ticket={key:'double-click',endpoint:'/api/orders',validate:capture,count:0,max:2},responses=[],pending=[];
-   const onResponse=r=>{if(r.url()===BASE+'/api/orders'&&r.request().method()==='POST')pending.push((async()=>({http:r.status(),body:await r.json()}))());};
+   const onResponse=r=>{if(r.url()===BASE+'/api/orders'&&r.request().method()==='POST')pending.push((async()=>({http:r.status(),body:await r.json()}))().catch(()=>({http:null,body:null})));};
    p.on('response',onResponse);buyer.ticket=ticket;
    try{
     await humanDoubleClickOnce(null,confirm,{allowedFor:'N07',scenario:'N07'});
@@ -295,7 +295,13 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
      return {http:response.status(),code:String(b.code||b.error?.code||'').slice(0,60)||null,order_id:b.order?.id||null};
     };
     const parallel=await Promise.allSettled(probes.parallel.map(probe));check(parallel.every(x=>x.status==='fulfilled'),'LOCAL_N08_UNCERTAIN_PROBE');
-    replay={parallel_same_key:parallel.map(x=>x.value),different_content:await probe(probes.different),no_key:await probe(probes.noKey),no_accepted_total:await probe(probes.noTotal),via:'API_PROBE_NO_SCREEN_GESTURE'};
+    const same=parallel.map(x=>x.value);check(same.every(x=>(([200,201].includes(x.http)&&x.order_id===order.id)||(x.http===409&&x.code==='idempotency_in_progress'))),'LOCAL_N08_SAME_KEY_GAP');
+    const assertDelta=async()=>checkoutEdge.checkEffects(edgeBefore,await effectSnapshot(),1);
+    await assertDelta();
+    const different=await probe(probes.different);check(different.http===409&&different.code==='idempotency_key_reused'&&!different.order_id,'LOCAL_N08_DIFFERENT_CONTENT_GAP');await assertDelta();
+    const noKey=await probe(probes.noKey);check([400,428].includes(noKey.http)&&!noKey.order_id,'LOCAL_N08_NO_KEY_GAP');await assertDelta();
+    const noTotal=await probe(probes.noTotal);check(noTotal.http===428&&!noTotal.order_id,'LOCAL_N08_NO_TOTAL_GAP');await assertDelta();
+    replay={parallel_same_key:same,different_content:different,no_key:noKey,no_accepted_total:noTotal,via:'API_PROBE_NO_SCREEN_GESTURE'};
     check(judgeN08(replay,order.id).length===0,'LOCAL_N08_CANONICAL_RESPONSE_GAP');captured=null;
    }
    if(multi)variantProof=await req('./scripts/recette/canonical/negative-scenarios').oracleN33(db,{orderId:order.id,variants:basket,market:MARKET});
