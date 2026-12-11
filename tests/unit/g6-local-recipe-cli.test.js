@@ -19,7 +19,7 @@ describe('G6 permanent local recipe read-only boundary',()=>{
   expect(p.scenarios.find(s=>s.id==='N39').profiles.map(s=>s.profile)).toEqual(['N39F1','N39F2','N39F3']);
   expect(p.scenarios.find(s=>s.id==='M04').markets).toEqual(['CM']);
   expect(p.scenarios.find(s=>s.id==='M05').markets).toEqual(['CG']);
-  expect(p.scenarios.find(s=>s.id==='N01').profiles[0].adapter).toBe('NOT_REGISTERED');
+  expect(p.scenarios.find(s=>s.id==='N01').profiles[0].adapter).toBe('LOCAL_THREE_MARKET_STOREFRONT_BOUND');
  });
  test('unknown scenario and unimplemented execution fail closed',async()=>{
   expect(()=>plan('UNKNOWN')).toThrow('LOCAL_SCENARIO_UNKNOWN');
