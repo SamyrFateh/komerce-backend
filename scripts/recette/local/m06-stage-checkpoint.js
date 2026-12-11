@@ -47,6 +47,12 @@ function onStatus(input,id,state,progress,{reconciliation=false}={}){
  if(state==='PASS'&&st.completed.some(c=>c.stage_id===id))return; // verified predecessor, never new evidence
  check(j.group.includes(id),'LOCAL_CHILD_STAGE_NOT_BOUND_'+id);
  if(state==='RUNNING'){
+  if(id==='M06_FORWARDER'&&input.forwarderResume){
+   check(st.completed.length===9&&st.pending?.stage_id===id&&st.pending.intent_id===input.forwarderResume.intent_id&&st.next_stage===id,'LOCAL_FORWARDER_RESUME_INTENT_DRIFT');
+   const previous=validateForwarderNoWrite({out:input.forwarderResume.archived,runRoot:path.dirname(input.out),reference:st.order.order_reference,state:st});
+   check(previous.progress_sha256===input.forwarderResume.progress_sha256,'LOCAL_FORWARDER_RESUME_PROOF_DRIFT');
+   return; // Reuse the same durable intent; adapter independently checks PG before this point.
+  }
   journal.prepare(j.dir,j.context,id);
   return;
  }
@@ -110,6 +116,27 @@ function reconcileDeparture(input){
  console.log('[VERT] DEPART RAPPROCHE EN LECTURE SEULE — AUCUN POST REJOUE');
  return journal.inspect(j.dir,j.context);
 }
+function validateForwarderNoWrite({out,runRoot=path.dirname(out),reference,state}){
+ check(state.completed.length===9&&state.pending?.stage_id==='M06_FORWARDER'&&state.next_stage==='M06_FORWARDER'&&state.order?.order_reference===reference,'LOCAL_FORWARDER_RESUME_NOT_APPLICABLE');
+ check(!fs.existsSync(path.join(runRoot,'m06-local-forwarder-'+reference+'.write-journal.json')),'LOCAL_FORWARDER_WRITE_JOURNAL_EXISTS_RECONCILE_BEFORE_RETRY');
+ const bytes=fs.readFileSync(path.join(out,'progress.json')),p=JSON.parse(bytes.toString('utf8')),steps=p.steps||[];
+ check(p.reference===reference&&p.environment==='LOCAL_TECHNICAL_ONLY'&&p.certified===false&&steps.length===11&&steps.slice(0,9).every((x,i)=>x.id===ids[i]&&x.state==='PASS')&&steps[9].id==='M06_FORWARDER'&&steps[9].state==='RUNNING'&&steps[10].id==='M06_FORWARDER'&&steps[10].state==='FAIL','LOCAL_FORWARDER_NO_WRITE_PROGRESS_DRIFT');
+ const reportPath=path.join(out,'report.json');
+ if(fs.existsSync(reportPath)){
+  const r=read(reportPath);
+  check(r.reference===reference&&r.environment==='LOCAL_TECHNICAL_ONLY'&&r.certified===false&&Array.isArray(r.events)&&r.events.length===0&&!r.accepted&&!r.verdict,'LOCAL_FORWARDER_REPORT_HAS_WRITES');
+ }
+ return {intent_id:state.pending.intent_id,progress_sha256:hash(bytes)};
+}
+function actorDiagnostic(e,phase){
+ const safePhase=/^[A-Z0-9_]+$/.test(phase)?phase:'UNKNOWN';
+ const code=safeFailure(e);
+ if(code!=='LOCAL_UI_OR_READ_FAILURE')return code;
+ const name=['TypeError','ReferenceError','SyntaxError','RangeError','GestureBlockedError'].includes(e?.name)?e.name.toUpperCase():'ERROR';
+ const m=String(e?.message||'');
+ const detail=/ERR_ABORTED/.test(m)?'ERR_ABORTED':/ERR_CONNECTION_REFUSED/.test(m)?'ERR_CONNECTION_REFUSED':/Target page, context or browser has been closed/.test(m)?'TARGET_CLOSED':/strict mode violation/.test(m)?'STRICT_MODE':/is not defined/.test(m)?'UNDEFINED_SYMBOL':name;
+ return 'LOCAL_FORWARDER_'+safePhase+'_'+detail;
+}
 async function holdFailure(browser,page,out,stage){
  if(!browser?.isConnected())return;
  // Freeze all future HTTP activity, even if a legacy UI had an armed gesture.
@@ -122,4 +149,4 @@ async function holdFailure(browser,page,out,stage){
  console.log('RAPPORT '+path.join(out,'progress.json')+' — navigateur fige. Fermez toutes les fenetres pour rendre la main.');
  await new Promise(resolve=>{if(!browser.isConnected()||browser.contexts().every(c=>c.pages().length===0))return resolve();browser.once('disconnected',resolve);for(const c of browser.contexts())for(const p of c.pages())p.on('close',()=>{if(browser.contexts().every(c=>c.pages().length===0))resolve();});});
 }
-module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding};
+module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic};
