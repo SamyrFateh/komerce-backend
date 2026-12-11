@@ -48,6 +48,7 @@ async function run({env,identity,getHealth,plan}){
     count(*) FILTER(WHERE p.lifecycle_status='candidate' AND NOT EXISTS(SELECT 1 FROM product_skus k WHERE k.product_id=p.id AND k.source='SUPPLIER' AND k.is_active))::int n05_no_active_sku,
     count(*) FILTER(WHERE p.lifecycle_status='candidate' AND EXISTS(SELECT 1 FROM product_skus k WHERE k.product_id=p.id AND k.source='SUPPLIER' AND k.is_active AND k.stock>0 AND (NULLIF(BTRIM(k.supplier_unit_ref),'') IS NULL OR k.supplier_order_identity IS NULL OR jsonb_typeof(k.supplier_order_identity)<>'object' OR k.supplier_order_identity='{}'::jsonb)))::int n05_soi_incomplete
     FROM products p CROSS JOIN markets m LEFT JOIN product_market_exposure e ON e.product_id=p.id AND e.market_id=m.id WHERE m.code=$1`,[market]).then(x=>x[0]));
+   const qualifiedC04=market==='KM'?await probe(()=>require('./campaign-import-basket').inspectQualifiedC04({db,req,market})):null;
    const providerFixtures=await probe(async()=>{
     const [x]=await q(`SELECT
       (SELECT count(*)::int FROM mobile_money_transactions tx JOIN orders o ON o.id=tx.order_id JOIN e2e_test_accounts t ON t.user_id=o.user_id WHERE o.market_id=m.id AND o.simulation_scope='G6-LOCAL' AND tx.external_transaction_id IS NOT NULL AND tx.provider IN ('orange_money','mtn_momo','kartapay')) n10_mobile_marked,
@@ -56,7 +57,7 @@ async function run({env,identity,getHealth,plan}){
       FROM markets m WHERE m.code=$1`,[market]);
     check(x,'LOCAL_CAMPAIGN_MARKET_MISSING');return {...x,provider_capture_authorized:false,inventory_only:true};
    });
-   result.markets.push({market,route,candidates,variants,relayActors,negative_candidates:negative,provider_and_economic_fixtures:providerFixtures});
+   result.markets.push({market,route,candidates,variants,relayActors,negative_candidates:negative,qualified_C04:qualifiedC04,provider_and_economic_fixtures:providerFixtures});
    console.log('[INFO] '+market+' — prévol données terminé');
   }
   result.marked_accounts=await q("SELECT u.role::text AS role,count(*)::int AS marked FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id GROUP BY u.role ORDER BY u.role");

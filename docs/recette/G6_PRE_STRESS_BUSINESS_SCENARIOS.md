@@ -20,7 +20,7 @@
 | M03 | KM | Panier mixte stock local + import, deux branches de traitement, deux retraits possibles | Pas de statut collected tant que les lignes import n'ont pas été remises |
 | M04 | CM | M01 avec responsable marché CM, caisse, fournisseur, transitaire et Relais CM | Prix XAF, clients et stocks CM, aucune fuite KM/CG |
 | M05 | CG | M01 avec responsable marché CG, caisse, fournisseur, transitaire et Relais CG | Prix XAF, clients et stocks CG, aucune fuite KM/CM |
-| M06 | KM | Produit manuel -> Fournisseur central Hub -> vrai achat client -> sourcing physique Hub -> PO deux autorisations -> Hub -> Relais -> remise -> SAV | Produit rattaché au Fournisseur central sans fournisseur inventé ; confirmation refusée sans justificatif (MANUAL_PURCHASE_PROOF_REQUIRED) ni prix (CONFIRMED_PRICE_REQUIRED) ; vendeur réel structuré par achat à la confirmation, jamais central_hub ; rapprochement achats <-> paiement autorisé ; aucun SOI, stock, dette ou paiement fabriqué ; même circuit Hub/Relais canonique |
+| M06 | KM | Commande client unique -> trois vendeurs manuels qualifiés -> trois PO à deux autorisations -> consolidation Hub -> Relais -> remise -> SAV | Une commande de trois articles auprès de trois vendeurs manuels distincts préalablement qualifiés ; une PO mono-vendeur par source exacte, cotation et continuité vérifiées ; refus sans justificatif, sans prix qualifié ou si vendeur différent ; rapprochement des achats et des deux autorisations pour chaque PO ; consolidation commune au Hub, mêmes writers de réception, retrait et SAV ; aucun SOI, stock, dette ou paiement fabriqué ; aucun rejeu de la preuve historique C04. |
 
 ## N — Comportements métier attendus avant stress
 
@@ -84,7 +84,7 @@
 | C01 | M01, M04, M05 | 1 produit, 1 variante, 1 fournisseur connu |
 | C02 | M01, M04, M05 | 3 SKU chez un seul fournisseur, achat groupé, lignes préservées |
 | C03 | M01, M04, M05 | 4 produits chez 3 fournisseurs contractuels ; PO mono-marché par fournisseur, arrivages asynchrones, consolidation Hub |
-| C04 | M06 | Commande spéciale, achats physiques chez plusieurs petits vendeurs A/B/C sous coordination du Fournisseur central (L-A2) |
+| C04 | M06 | Commande unique, trois vendeurs physiques A/B/C qualifiés avant vente, trois PO mono-vendeur, consolidation Hub (L-A2, C04 révisé 11/12/2026) |
 | C05 | M03 | Import multi-fournisseurs + stock local Relais ; branche locale `NOT_APPLICABLE` pour Hub/PO |
 
 Variations à jouer quand elles s'appliquent : deux variantes du même produit et quantités multiples ; réception partielle, backorder ou excès ; consolidation multi-PO et carton multi-commandes ; écart de prix confirmé (N40) ; annulation ou remboursement partiel. Arbre de corrélation commun : `order_item → source/supplier → PO/purchase_line → achat physique (C04) → réception Hub → KOMBOX directe/expédition → réception Relais → parcel_item → scan de retrait → finance/document/notification`.
@@ -263,3 +263,6 @@ Les requêtes Fable restent **inchangées** et en lecture seule ; la portée se 
 ## Limite connue N24 : stock local
 
 Un article de stock local n a pas d identite par unite (code physique au niveau SKU). Un doublon physique n est donc pas detectable : seul le plafond de quantite restante s applique (une attestation de remise maximum par unite disponible, jamais au-dela de qty_received moins qty_collected). L oracle N24 ne pretend pas prouver l unicite physique d une unite de stock local.
+
+
+**Amendement C04 (11/12/2026)** — Le modèle de confirmation multi-vendeurs sur une PO central_hub est remplacé par trois PO mono-vendeur qualifiées sur une commande client unique. Le Hub reste coordinateur physique, jamais vendeur de substitution. Les preuves historiques restent archivées sans requalification ni rejeu. Les invariants L-A2, L-A5, O-ECO/O-DOC/O-NOTIF/O-HUB/O-FIN restent exigibles. La campagne locale n'est pas autorisée par cet amendement seul.

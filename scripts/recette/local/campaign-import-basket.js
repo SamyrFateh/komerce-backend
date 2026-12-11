@@ -10,6 +10,46 @@
 const check=(v,c)=>{if(!v)throw Error(c)};
 const sig=v=>JSON.stringify(Object.entries(v||{}).filter(([,x])=>x!=null).map(([k,x])=>[k,String(x)]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0));
 const unitKey=x=>x.product_id+'|'+sig(x.variant_combo);
+// C04 has a different authority from fixed-quote API imports: the sold
+// identity, exact qualified source and approved continuity precede checkout.
+function selectQualifiedC04(rows){
+ const pool=rows.filter(x=>['local','whatsapp'].includes(x.supplier_platform)&&x.qualified===true&&x.supplier_id&&x.product_id&&x.sku_id&&x.supplier_unit_ref&&x.system_key!=='central_hub'&&Number(x.available)>=1&&Number(x.supplier_unit_price)>0&&/^[A-Z]{3}$/.test(x.supplier_currency||'')&&Number(x.unit_price)>0).sort((a,b)=>a.product_ref.localeCompare(b.product_ref)||a.sku_id.localeCompare(b.sku_id));
+ check(new Set(pool.map(unitKey)).size===pool.length,'LOCAL_C04_AMBIGUOUS_UNIT');
+ for(const a of pool)for(const z of pool){
+  if(a.supplier_id===z.supplier_id||a.product_id===z.product_id)continue;
+  const c=pool.find(c=>c.supplier_id!==a.supplier_id&&c.supplier_id!==z.supplier_id&&c.product_id!==a.product_id&&c.product_id!==z.product_id);
+  if(c)return [a,z,c].map(x=>({...x,quantity:1,fulfillment_source:'IMPORT'}));
+ }
+ throw Error('LOCAL_C04_THREE_QUALIFIED_SELLERS_REQUIRED');
+}
+async function inspectQualifiedC04({db,req,market}){
+ check(market==='KM','LOCAL_C04_MARKET_SCOPE');
+ const {readSellable}=req('./scripts/recette/canonical/m03-prereq');
+ const {resolveSupplierSource,SOURCE_STATUS}=req('./services/supplier-source-resolution');
+ const {checkQualifiedCheckout}=req('./services/checkout-qualified-supplier-guard');
+ const {evaluateCanonicalProcurementReadiness}=req('./services/suppliers/canonical-unit-purchasing-gate');
+ const products=(await readSellable(db,market)).filter(p=>p.local_available<1&&p.import_ready&&p.source_key?.startsWith('supplier:'));
+ const pool=[];
+ for(const p of products){
+  const {rows}=await db.query(`SELECT p.id product_id,p.product_ref,k.id sku_id,k.variant_combo,k.stock available,k.supplier_unit_ref,k.supplier_order_identity
+   FROM products p JOIN product_skus k ON k.product_id=p.id AND k.is_active AND k.source='SUPPLIER' AND k.stock>0
+   WHERE p.id=$1 AND k.supplier_order_identity->>'provider' IN ('local','whatsapp')
+   AND NOT EXISTS(SELECT 1 FROM local_stock ls JOIN markets m ON m.id=ls.market_id WHERE ls.product_id=p.id AND m.code=$2 AND ls.location='KM_MAIN' AND ls.commercial_exposure='ENABLED') ORDER BY k.id`,[p.id,market]);
+  for(const row of rows){
+   const identity=row.supplier_order_identity,sid=identity?.payload?.supplier_id;
+   if(!sid||!row.supplier_unit_ref)continue;
+   const source=await resolveSupplierSource(db,{productId:p.id,provider:identity.provider,requiredSupplierId:sid});
+   if(source.status!==SOURCE_STATUS.RESOLVED||source.mapping?.supplier_id!==sid||source.mapping.system_key==='central_hub')continue;
+   const approved=await checkQualifiedCheckout({client:db,items:[{product_id:p.id,_resolved_sku_id:row.sku_id,quantity:1,_fulfillment_source:'IMPORT'}]});
+   if(!approved.ok)continue;
+   const ready=await evaluateCanonicalProcurementReadiness({productSkuId:row.sku_id,quantity:1,soldIdentity:identity,query:db.query.bind(db),adapters:{}});
+   if(!ready.ready||ready.supplier_unit_ref!==row.supplier_unit_ref)continue;
+   pool.push({product_id:row.product_id,product_ref:row.product_ref,sku_id:row.sku_id,variant_combo:row.variant_combo||{},supplier_id:sid,supplier_platform:source.mapping.platform,system_key:source.mapping.system_key,supplier_unit_ref:row.supplier_unit_ref,unit_price:p.price,supplier_unit_price:ready.money?.unit_price,supplier_currency:ready.money?.currency,available:Number(row.available),qualified:true});
+  }
+ }
+ const basket=selectQualifiedC04(pool);
+ return {basket,qualified_candidates:pool.length,qualified_sellers:new Set(pool.map(x=>x.supplier_id)).size,expected_purchase_orders:3,scope:'READ_ONLY_CANDIDATES_NOT_EXECUTION',execution_authorized:false};
+}
 function selectImportBasket(rows,config,preferred='KPR-000165'){
  const pool=[...rows].sort((a,b)=>(a.product_ref===preferred?-1:0)-(b.product_ref===preferred?-1:0)||a.product_ref.localeCompare(b.product_ref)||a.sku_id.localeCompare(b.sku_id));
  check(new Set(pool.map(unitKey)).size===pool.length&&new Set(pool.map(x=>x.sku_id)).size===pool.length,'LOCAL_IMPORT_SKU_AMBIGUOUS');
@@ -112,4 +152,4 @@ function groupPurchaseLines(rows,basket,orderId,market){
  check(groups.length===new Set(basket.map(x=>x.supplier_id)).size,'LOCAL_IMPORT_HUB_GROUP_DRIFT');
  return groups;
 }
-module.exports={selectImportBasket,resolveImportBasket,matchesBasket,assertBasketOrder,groupPurchaseLines};
+module.exports={selectImportBasket,resolveImportBasket,matchesBasket,assertBasketOrder,groupPurchaseLines,selectQualifiedC04,inspectQualifiedC04};
