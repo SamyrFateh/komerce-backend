@@ -1,9 +1,3 @@
-Warning: truncated output (original token count: 12865)
-Total output lines: 161
-
-Warning: truncated output (original token count: 39374)
-Total output lines: 292
-
 # STATUS — registre commun des chantiers Komerce
 
 > Dernière vérification : **2026-11-14**, GitHub.  
