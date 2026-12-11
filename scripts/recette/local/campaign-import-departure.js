@@ -54,7 +54,7 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
  const boxState=box=>q("SELECT id,reference,state::text,unit_type::text,market_id FROM hub_physical_units WHERE id=$1",[box.id]);
  const links=box=>q("SELECT shipment_id FROM international_shipment_hub_units WHERE physical_unit_id=$1",[box.id]);
  const ship=ref=>q("SELECT s.id,s.reference,s.stage,s.hub_draft,s.forwarder_name,s.transport_mode,m.code market FROM international_shipments s JOIN markets m ON m.id=s.market_id WHERE s.reference=$1",[ref]);
- const scanRead=(id,box)=>q("SELECT event_type,actor_id,proof_ref,label_id FROM hub_box_custody_scans WHERE shipment_id=$1 AND box_unit_id=$2 ORDER BY created_at,id",[id,box.id]);
+ const scanRead=(id,box)=>q("SELECT event_type,actor_id,proof_ref,label_id FROM hub_box_custody_scans WHERE shipment_id=$1 AND box_unit_id=$2 ORDER BY occurred_at,id",[id,box.id]);
  function exactPlacement(rows,box,previous){
   check(rows.length===box.units&&new Set(rows.map(r=>r.placement_id)).size===rows.length&&rows.every(r=>r.quantity===1&&!r.bag_unit_id&&r.operation_type==='REPACK'&&r.evidence_method==='SCAN'&&r.order_id===order.id&&box.lines.some(l=>l.allocation_id===r.allocation_id&&l.line_id===r.line_id&&l.po_id===r.po_id&&l.sku_id===r.sku_id))&&equal(contentSignature(rows),contentSignature(box.lines))&&(!previous||equal(sorted(rows.map(r=>r.placement_id)),previous)),'LOCAL_IMPORT_SHIPMENT_PLACEMENT_DRIFT');
   return sorted(rows.map(r=>r.placement_id));
