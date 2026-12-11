@@ -64,6 +64,7 @@
 const db      = require('../db');
 const { assignOrderSimulationScope } = require('./simulation-scope-service');
 const {verifyMarkedG6Buyer}=require('./g6-staging-buyer-identity-guard');
+const localRecipe=require('./g6-local-recipe-scope-guard');
 const { reserveRct1OrderReference, expectedProductTotalKmf, isAllowedRct1Reference } = require('./rct1-checkout-reference-guard');
 const { reserveHubFixtureReference, isAllowedHubFixtureReference, assertHubFixtureOwnership } = require('./hub-v1-fixture-checkout-guard');
 const { getLoyaltyDiscount }             = require('./loyalty-service');
@@ -210,6 +211,8 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
     // and only in staging. Set their simulation scope in the SAME checkout
     // transaction, so no post-commit notification can run.
     const g6Buyer=await verifyMarkedG6Buyer(client,user);
+    // Server configuration only; never infer a simulation scope from client payload.
+    const localBuyer=await localRecipe.checkout(client,user,body);
     // Décision propriétaire 17/11 : plusieurs lignes et unités permises, en cash relais
     // et mobile money simulé (aucun PSP : Stripe/PayPal restent refusés).
     if (g6Buyer && (!['cash_relais','mobile_money'].includes(payment_mode)||use_wallet||
@@ -681,6 +684,9 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
         reason: internalSimulation.reason, env: { KOMERCE_ENV: 'staging' },
       });
       order.simulation_scope = internalSimulation.scope;
+    } else if (localBuyer) {
+      await assignOrderSimulationScope(client,{orderId:order.id,scope:localRecipe.SCOPE,actorId:user.id,reason:'Owner-enabled local isolated G6 checkout; no external effects'});
+      order.simulation_scope=localRecipe.SCOPE;
     } else if (g6Buyer) {
       await assignOrderSimulationScope(client, {
         orderId:order.id,scope:'G6-BUYER',actorId:user.id,

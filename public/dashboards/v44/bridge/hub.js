@@ -489,19 +489,22 @@
             lines.some(line => line.market_code !== po.market ||
               line.cancelled !== false || !uuid.test(line.line_id))) return null;
         const scopes = new Set(lines.map(line => line.simulation_scope || null));
-        if (scopes.size !== 1 || (!scopes.has(null) &&
+        const local=scopes.has('G6-LOCAL')&&detail.local_recipe?.scope==='G6-LOCAL'&&detail.local_recipe?.eligible===true;
+        if (scopes.size !== 1 || (!scopes.has(null) && !local &&
             (!scopes.has('G6-BUYER') || detail.g6_recipe?.eligible !== true))) return null;
         return detail;
       };
       try {
         const detail = await read();
         if (!current() || !detail) return;
+        const local=detail.local_recipe?.scope==='G6-LOCAL'&&detail.local_recipe?.eligible===true&&detail.lines.every(line=>line.simulation_scope==='G6-LOCAL');
         if (manualCaptureRequired(detail)) {
+          if(local)return; // Fixed quote only: never invent a qualified manual supplier proof.
           mountManualCapture(panel, po, detail, current, read);
           return;
         }
         // The original fixed-quote simulation is unchanged and remains recipe-only.
-        if (detail.g6_recipe?.eligible !== true || !detail.lines.every(line => line.simulation_scope === 'G6-BUYER')) return;
+        if (!local&&(detail.g6_recipe?.eligible !== true || !detail.lines.every(line => line.simulation_scope === 'G6-BUYER'))) return;
         const confirming = Boolean(detail.purchase_order.sent_at);
         const button = document.createElement('button');
         button.type = 'button';
@@ -509,7 +512,7 @@
         button.dataset.v44VendorSimulation = confirming ? 'confirm' : 'sent';
         button.textContent = confirming ? 'Confirmer l’achat fournisseur simulé' : 'Attester l’envoi fournisseur simulé';
         const note = document.createElement('p');
-        note.textContent = 'Recette staging · aucun contact fournisseur.';
+        note.textContent = local?'Recette locale isolée · aucun contact fournisseur.':'Recette staging · aucun contact fournisseur.';
         panel.replaceChildren(note, button);
         button.addEventListener('click', async () => {
           if (!current() || auxiliaryBusy || G.isBusy()) return;
@@ -519,10 +522,10 @@
           try {
             const fresh = await read();
             if (!current()) return;
-            if (!fresh || fresh.g6_recipe?.eligible !== true ||
-                !fresh.lines.every(line => line.simulation_scope === 'G6-BUYER') || manualCaptureRequired(fresh) ||
+            const scoped=fresh&&(local?fresh.local_recipe?.scope==='G6-LOCAL'&&fresh.local_recipe?.eligible===true&&fresh.lines.every(line=>line.simulation_scope==='G6-LOCAL'):fresh.g6_recipe?.eligible===true&&fresh.lines.every(line=>line.simulation_scope==='G6-BUYER'));
+            if (!scoped || manualCaptureRequired(fresh) ||
                 Boolean(fresh.purchase_order.sent_at) !== confirming ||
-                (confirming && fresh.purchase_order.supplier_order_id !== 'SIM-STAGING-' + po.id))
+                (confirming && fresh.purchase_order.supplier_order_id !== (local?'SIM-LOCAL-':'SIM-STAGING-') + po.id))
               throw new Error('Dossier fournisseur modifié. Relisez le dossier.');
             const lines = confirming ? fresh.lines.map(line => {
               if (!Number.isSafeInteger(Number(line.quantity)) || Number(line.quantity) <= 0 ||
@@ -531,7 +534,7 @@
               return { purchase_line_id: line.line_id, confirmed_quantity: Number(line.quantity) };
             }) : null;
             sent = true;
-            const result = await W.run(fetch, W.simulateVendor(po.id, lines));
+            const result = await W.run(fetch, W.simulateVendor(po.id, lines, local?'G6-LOCAL':undefined));
             if (!result.ok) {
               if (!result.status || result.status >= 500) blocked = true;
               return report(message(result), true);

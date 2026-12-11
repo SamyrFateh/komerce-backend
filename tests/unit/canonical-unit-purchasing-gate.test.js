@@ -4,7 +4,7 @@
  * @test-runner jest
  * @test-requires none
  */
-const { prepareCanonicalUnitPurchase, evaluateCanonicalProcurementReadiness } = require('../../services/suppliers/canonical-unit-purchasing-gate');
+const { prepareCanonicalUnitPurchase, evaluateCanonicalProcurementReadiness, readCanonicalUnitLocalSnapshot } = require('../../services/suppliers/canonical-unit-purchasing-gate');
 
 const soi = (provider, payload) => ({ provider, version: 1, payload });
 const resolved = (identity, state = {}) => ({
@@ -175,4 +175,22 @@ describe('evaluateCanonicalProcurementReadiness (GAP-4A)', () => {
     });
     expect(noPrice.reason).toBe('PRICE_UNAVAILABLE');
   });
+});
+
+describe('local canonical snapshot is not live procurement readiness',()=>{
+ const identity=soi('allegro',{offer_id:'1'});
+ test('required remote provider remains blocked by regular gate; local snapshot has no ready flag',async()=>{
+  const args={productSkuId:'sku1',quantity:2,soldIdentity:identity,resolveFn:async()=>resolved(identity)};
+  const snapshot=await readCanonicalUnitLocalSnapshot(args);
+  expect(snapshot).toMatchObject({snapshot_valid:true,provenance:'CANONICAL_LOCAL_DB_SNAPSHOT_NOT_LIVE',money:{unit_price:10,currency:'USD'},live_preflight_performed:false,place_order_invoked:false});
+  expect(snapshot).not.toHaveProperty('ready');expect(snapshot).not.toHaveProperty('payload');
+  await expect(evaluateCanonicalProcurementReadiness(args)).resolves.toMatchObject({ready:false,reason:'REMOTE_PREFLIGHT_ADAPTER_UNAVAILABLE'});
+ });
+ test('identity divergence, no identity, insufficient stock and unpriced unit fail closed',async()=>{
+  const args={productSkuId:'sku1',quantity:2,soldIdentity:identity,resolveFn:async()=>resolved(identity)};
+  await expect(readCanonicalUnitLocalSnapshot({...args,soldIdentity:soi('allegro',{offer_id:'2'})})).resolves.toMatchObject({snapshot_valid:false,reason:'LOCAL_SNAPSHOT_IDENTITY_MISMATCH'});
+  await expect(readCanonicalUnitLocalSnapshot({...args,soldIdentity:null})).resolves.toMatchObject({snapshot_valid:false});
+  await expect(readCanonicalUnitLocalSnapshot({...args,resolveFn:async()=>resolved(identity,{stock_available:1})})).resolves.toMatchObject({snapshot_valid:false,reason:'OUT_OF_STOCK'});
+  await expect(readCanonicalUnitLocalSnapshot({...args,resolveFn:async()=>resolved(identity,{purchase_price:null})})).resolves.toMatchObject({snapshot_valid:false,reason:'PRICE_UNAVAILABLE'});
+ });
 });

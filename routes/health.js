@@ -258,11 +258,14 @@ router.get('/detailed', authenticate, requireRole(['admin']), async (req, res, n
 // ── GET /health/version — Version info (toy route P2-2) ─────────────────────
 
 router.get('/version', (req, res) => {
+  const localRecipe=require('../services/g6-local-recipe-scope-guard');
+  let localRecipeConfigured=false;try{localRecipe.config();localRecipeConfigured=true;}catch{/* Off or invalid: no local admission. */}
   res.json({
     version: process.env.npm_package_version || 'unknown',
     commit: process.env.RAILWAY_GIT_COMMIT_SHA || process.env.GIT_SHA || 'local',
     // Etat de configuration non secret (jamais de valeur de cle) : preuve de ce que le service deploye execute reellement.
     flags: {
+      ...(localRecipeConfigured?{local_recipe_configured:true}:{}),
       order_cost_snapshot_active: String(process.env.ORDER_COST_SNAPSHOT_ACTIVE || '').toLowerCase() === 'true',
       stripe_mode: /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY || '') ? 'test'
         : /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY || '') ? 'live' : 'absent',

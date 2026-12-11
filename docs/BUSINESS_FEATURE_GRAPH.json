@@ -12381,6 +12381,13 @@
       {
         "feature": "infrastructure",
         "category": "services",
+        "declared": "services/g6-local-recipe-scope-guard.js",
+        "resolvedPath": "services/g6-local-recipe-scope-guard.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "services",
         "declared": "services/outbox-producer.js",
         "resolvedPath": "services/outbox-producer.js",
         "status": "resolved-in-technical-graph"
@@ -14581,6 +14588,13 @@
         "category": "tests",
         "declared": "tests/unit/target-identity.test.js",
         "resolvedPath": "tests/unit/target-identity.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "tests",
+        "declared": "tests/unit/g6-local-recipe-scope-guard.test.js",
+        "resolvedPath": "tests/unit/g6-local-recipe-scope-guard.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -31809,6 +31823,12 @@
         "feature": "incident-management",
         "fn": "assertParcelTransitionAllowed",
         "file": "services/parcel-transition-guard.js",
+        "status": "resolved"
+      },
+      {
+        "feature": "infrastructure",
+        "fn": null,
+        "file": "services/g6-local-recipe-scope-guard.js",
         "status": "resolved"
       },
       {
@@ -49669,6 +49689,10 @@
               },
               {
                 "sourceFileId": "services/order-checkout-service.js",
+                "targetFile": "services/g6-local-recipe-scope-guard.js"
+              },
+              {
+                "sourceFileId": "services/order-checkout-service.js",
                 "targetFile": "utils/rates.js"
               },
               {
@@ -52194,6 +52218,10 @@
                 "targetFile": "services/target-identity.js"
               },
               {
+                "sourceFileId": "routes/health.js",
+                "targetFile": "services/g6-local-recipe-scope-guard.js"
+              },
+              {
                 "sourceFileId": "routes/ops-api.js",
                 "targetFile": "db.js"
               },
@@ -53037,6 +53065,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "services/purchasing-order-detail.js",
+                "targetFile": "services/g6-local-recipe-scope-guard.js"
+              },
+              {
                 "sourceFileId": "services/purchasing-stage-notes.js",
                 "targetFile": "db.js"
               },
@@ -53058,11 +53090,19 @@
               },
               {
                 "sourceFileId": "services/purchasing-trigger-service.js",
+                "targetFile": "services/g6-local-recipe-scope-guard.js"
+              },
+              {
+                "sourceFileId": "services/purchasing-trigger-service.js",
                 "targetFile": "utils/logger.js"
               },
               {
                 "sourceFileId": "services/supplier-payment-review.js",
                 "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/supplier-payment-orchestrator.js",
+                "targetFile": "services/g6-local-recipe-scope-guard.js"
               },
               {
                 "sourceFileId": "services/supplier-execution-persistence.js",
@@ -53101,6 +53141,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "services/purchase-line-snapshot.js",
+                "targetFile": "services/g6-local-recipe-scope-guard.js"
+              },
+              {
                 "sourceFileId": "services/purchasing-grouped-service.js",
                 "targetFile": "db.js"
               },
@@ -53111,6 +53155,10 @@
               {
                 "sourceFileId": "services/purchasing-engagement-service.js",
                 "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/purchasing-engagement-service.js",
+                "targetFile": "services/g6-local-recipe-scope-guard.js"
               },
               {
                 "sourceFileId": "services/purchasing-engagement-service.js",
@@ -56363,7 +56411,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2744
+        "filesObserved": 2746
       },
       "boutique": {
         "filesObserved": 221,
