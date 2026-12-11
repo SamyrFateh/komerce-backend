@@ -5,6 +5,9 @@
  * @owner backend-core
  * @purpose Check exact multi-PO box and ordinal lineage before shipment.
  * @impact-areas recette, logistics
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
  */
 'use strict';
 const {bindBoxes,contentSignature}=require('../../scripts/recette/local/campaign-import-departure');
