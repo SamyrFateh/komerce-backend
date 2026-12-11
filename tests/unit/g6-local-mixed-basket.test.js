@@ -5,6 +5,9 @@
  * @owner backend-core
  * @purpose Check fixed-quote C05 basket prerequisites and no early collection.
  * @impact-areas recette, checkout, pickup
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
  */
 'use strict';
 const {selectImportBasket,assertBasketOrder}=require('../../scripts/recette/local/campaign-import-basket');
