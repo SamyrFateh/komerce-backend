@@ -14,6 +14,11 @@ const check=(v,code)=>{if(!v)throw Error(code)};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const ids=graphFor('M06').order;
+function assertLocalDbIdentity(target,fp,expected){
+ check(typeof expected==='string'&&/^[a-f0-9]{24}$/.test(expected)&&
+  target?.name==='komerce_m06_test'&&target.host==='127.0.0.1'&&Number(target.port)===5433&&target.ro==='on'&&
+  fp?.database==='komerce_m06_test'&&fp.fingerprint===expected,'LOCAL_DB_IDENTITY_MISMATCH');
+}
 function safeFailure(e){const m=String(e?.message||'');return /^[A-Z0-9_-]+$/.test(m)?m:(e?.name==='TimeoutError'?'LOCAL_UI_TIMEOUT':'LOCAL_UI_OR_READ_FAILURE');}
 function childEnv(env=process.env){
  const keep=['systemroot','windir','temp','tmp','userprofile','appdata','localappdata','path','comspec','pathext','systemdrive','username','homedrive','homepath','programdata','node_path'];
@@ -80,4 +85,4 @@ async function holdFailure(browser,page,out,stage){
  console.log('RAPPORT '+path.join(out,'progress.json')+' — navigateur fige. Fermez toutes les fenetres pour rendre la main.');
  await new Promise(resolve=>{if(!browser.isConnected()||browser.contexts().every(c=>c.pages().length===0))return resolve();browser.once('disconnected',resolve);for(const c of browser.contexts())for(const p of c.pages())p.on('close',()=>{if(browser.contexts().every(c=>c.pages().length===0))resolve();});});
 }
-module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure};
+module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity};

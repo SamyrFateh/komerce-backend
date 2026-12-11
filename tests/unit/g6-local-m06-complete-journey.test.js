@@ -45,3 +45,20 @@ test('transition errors identify the stage and SQLSTATE without leaking exceptio
  expect(transitionFailure(new TypeError('raw secret'),'BIND_ADAPTER_RECEIPT')).toBe('LOCAL_TRANSITION_BIND_ADAPTER_RECEIPT_TYPEERROR');
  expect(transitionFailure(Error('raw secret'),'ATTEST_M06_RECEIVING')).not.toContain('secret');
 });
+
+test('all eight downstream adapters use the current attested fingerprint, not a frozen instance',()=>{
+ const {assertLocalDbIdentity}=require('../../scripts/recette/local/m06-stage-checkpoint');
+ const t={name:'komerce_m06_test',host:'127.0.0.1',port:5433,ro:'on'};
+ const fingerprint='f'.repeat(24),fp={database:t.name,fingerprint};
+ expect(()=>assertLocalDbIdentity(t,fp,fingerprint)).not.toThrow();
+ expect(()=>assertLocalDbIdentity(t,fp,'b'.repeat(24))).toThrow('LOCAL_DB_IDENTITY_MISMATCH');
+ expect(()=>assertLocalDbIdentity({...t,ro:'off'},fp,fingerprint)).toThrow('LOCAL_DB_IDENTITY_MISMATCH');
+ expect(()=>assertLocalDbIdentity({...t,port:5432},fp,fingerprint)).toThrow('LOCAL_DB_IDENTITY_MISMATCH');
+ expect(()=>assertLocalDbIdentity({...t,host:'192.0.2.1'},fp,fingerprint)).toThrow('LOCAL_DB_IDENTITY_MISMATCH');
+ expect(()=>assertLocalDbIdentity(t,{...fp,database:'other'},fingerprint)).toThrow('LOCAL_DB_IDENTITY_MISMATCH');
+ for(const name of ['receipt','kombox','departure','forwarder','customs','relay','pickup','sav']){
+  const source=fs.readFileSync(path.join(__dirname,'../../scripts/recette/local/adapters',name+'.cjs'),'utf8');
+  expect(source).toContain('assertLocalDbIdentity(t,fp,input.fingerprint)');
+  expect(source).not.toMatch(/fp\.fingerprint\s*===\s*['"][a-f0-9]{24}['"]/);
+ }
+});

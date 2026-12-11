@@ -85,8 +85,8 @@ async function snapshot(){
  }catch(e){await db.query('ROLLBACK');throw e;}
 }
 async function main(){
- await db.connect();const {rows:[t]}=await db.query('SELECT current_database() AS name, host(inet_server_addr()) AS host, inet_server_port() AS port');const fp=await computeDbFingerprint(db);
- check(t.name==='komerce_m06_test'&&t.host==='127.0.0.1'&&Number(t.port)===5433&&fp.fingerprint===input.fingerprint&&fp.fingerprint==='5b616172e5761d455543217e','LOCAL_DB_IDENTITY_MISMATCH');await runtime();
+ await db.connect();const {rows:[t]}=await db.query("SELECT current_database() AS name, host(inet_server_addr()) AS host, inet_server_port() AS port, current_setting('transaction_read_only') AS ro");const fp=await computeDbFingerprint(db);
+ require('../m06-stage-checkpoint').assertLocalDbIdentity(t,fp,input.fingerprint);await runtime();
  const before=await snapshot();report.pickup={status:before.item.status,qty_collected:Number(before.item.qty_collected),session_status:before.sessions[0].status,collection_scans:before.scans.length,external_payments:before.fin.external_payments};save();
  // The first twelve are inherited from the previously executed local campaign, not replayed.
  for(const id of ['BUYER','RELAY_CASH','HUB_PO','HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_RELAY_RECEIPT'])status(id,'PASS','prior local checkpoint (not replayed)');

@@ -83,8 +83,8 @@ function nativeFactory(){
  return new Function(...Object.keys(bindings),'let BOXREF='+JSON.stringify(initialRef)+';\n'+state+print+native+'\nreturn {nativeKombox,readState};')(...Object.values(bindings));
 }
 async function main(){
- await db.connect();const {rows:[t]}=await db.query('SELECT current_database() AS name, host(inet_server_addr()) AS host, inet_server_port() AS port');const fp=await computeDbFingerprint(db);
- check(t.name==='komerce_m06_test'&&t.host==='127.0.0.1'&&Number(t.port)===5433&&fp.fingerprint===input.fingerprint&&fp.fingerprint==='5b616172e5761d455543217e','LOCAL_DB_IDENTITY_MISMATCH');await runtime();
+ await db.connect();const {rows:[t]}=await db.query("SELECT current_database() AS name, host(inet_server_addr()) AS host, inet_server_port() AS port, current_setting('transaction_read_only') AS ro");const fp=await computeDbFingerprint(db);
+ require('../m06-stage-checkpoint').assertLocalDbIdentity(t,fp,input.fingerprint);await runtime();
  check(!fs.existsSync(marker),'LOCAL_KOMBOX_WRITE_JOURNAL_EXISTS_RECONCILE_BEFORE_RETRY');
  const receipt=await receiptState(),before=await m06State(initialRef);
  const plan=buildM06ComboxPlan({...before,scenario_id:'M06'},'SIMULATED-LOCAL-M06-KOMBOX-'+REF+'-NO-PHYSICAL-EVENT');

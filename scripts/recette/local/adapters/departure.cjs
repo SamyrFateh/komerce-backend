@@ -106,8 +106,8 @@ function r4Factory(){
  return new Function(...Object.keys(bindings),section(s,'async function navigateNative(','// Reconcile the exact marked order')+section(s,'async function scanHandover(','async function openCarrier(')+'\nreturn {navigateNative,scanHandover,priorScan,transitionHandover,openProofPanel,qualifyPostgres,qualifyApi};')(...Object.values(bindings));
 }
 async function main(){
- await db.connect();const {rows:[t]}=await db.query('SELECT current_database() AS name, host(inet_server_addr()) AS host, inet_server_port() AS port');const fp=await computeDbFingerprint(db);
- check(t.name==='komerce_m06_test'&&t.host==='127.0.0.1'&&Number(t.port)===5433&&fp.fingerprint===input.fingerprint&&fp.fingerprint==='5b616172e5761d455543217e','LOCAL_DB_IDENTITY_MISMATCH');await runtime();
+ await db.connect();const {rows:[t]}=await db.query("SELECT current_database() AS name, host(inet_server_addr()) AS host, inet_server_port() AS port, current_setting('transaction_read_only') AS ro");const fp=await computeDbFingerprint(db);
+ require('../m06-stage-checkpoint').assertLocalDbIdentity(t,fp,input.fingerprint);await runtime();
  check(!fs.existsSync(marker),'LOCAL_DEPARTURE_WRITE_JOURNAL_EXISTS_RECONCILE_BEFORE_RETRY');
  const previous=path.join(path.dirname(OUT),'kombox');
  const prev=JSON.parse(fs.readFileSync(path.join(previous,'report.json'),'utf8')),pr=JSON.parse(fs.readFileSync(path.join(previous,'progress.json'),'utf8'));
