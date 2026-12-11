@@ -810,8 +810,9 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     pass('N36_MANUAL_PROVENANCE_ORACLE',{oracle,finance,typed_aliases_only:true,canonical_manual_fill:true,hardware_scanner_used:false});
    }else if(scenario==='N35'){
     stage('N35_ECO_ORACLE');const eco=await canonicalNegative.oracleN35(db,{orderId:order.id});
-    pass('N35_ECO_ORACLE',{eco,full_economic_certification:false});
-    report.unproven=['floor_total_equals_detail','n3_separated'];
+    const snapshot=await suffix.economicSnapshot({db,order,classify:req('./services/cost-allocation/cost-types').classifyOrderAllocationCostType});
+    pass('N35_ECO_ORACLE',{eco,snapshot,full_economic_certification:false});
+    report.unproven=['floor_total_equals_detail'];
    }else if(scenario==='N38'){
     stage('N38_RESUME_DRY_RUN');const admin=await actor('admin');let dryRun;
     try{dryRun=await suffix.dryRun({admin,order,attest,persistIntent,report,save,db,negative:canonicalNegative});}finally{await admin.ctx.close();}

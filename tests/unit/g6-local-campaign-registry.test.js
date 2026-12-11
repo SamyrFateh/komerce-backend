@@ -145,3 +145,21 @@ test('M03 import ordinal subset must exclude exactly the previously collected lo
  expect(importOrdinalScope([1,2,3],3,2)).toBe(false);
  expect(importOrdinalScope([2,2,4],3,1)).toBe(false);
 });
+
+test('remaining cells have exact actionable blockers without changing readiness',()=>{
+ const {closureReport,expand}=require('../../scripts/recette/local/campaign-registry');const r=closureReport();
+ expect(r.fully_bound_scenarios).toBe(40);expect(r.bound_cells).toBe(133);expect(r.unclassified).toEqual([]);
+ expect(r.blockers.map(x=>x.profile)).toEqual(['M06','N26a','N27','N34','N35','N38']);
+ expect(r.blockers.flatMap(x=>x.cells).sort()).toEqual(expand().filter(x=>!x.ready).map(x=>x.key).sort());
+ expect(r.execution_authorized).toBe(false);
+});
+test('N35 persisted N1/N2 contribution excludes N3, floor remains explicitly unproven',()=>{
+ const {assertEconomicSnapshot}=require('../../scripts/recette/local/campaign-import-final');
+ const classify=x=>({freight:'variable_actual',risk_provision:'provision',fixed_overhead:'structure_legacy'})[x]||'unknown';
+ const r={item_id:'i',imputation_id:'p',order_id:'o',snapshot_order_id:'o',product_id:'p',snapshot_product_id:'p',quantity:1,snapshot_quantity:1,pricing_source:'pricing-engine',n1:'50.00',n2:'10.00',n3:null,variable_total:'60.00',sale_total:'100.00',margin:'40.00',unit_price:'100.00',cost_types:['freight']};
+ expect(assertEconomicSnapshot([r],60,classify)).toMatchObject({n3_in_order:false,contribution_kmf:40,floor_total_equals_detail:'NOT_PROVEN_NO_PERSISTED_DECISIONAL_FLOOR'});
+ expect(()=>assertEconomicSnapshot([{...r,n3:1}],60,classify)).toThrow('LOCAL_N35_N3_OR_INCOMPLETE_SNAPSHOT');
+ expect(()=>assertEconomicSnapshot([{...r,cost_types:['fixed_overhead']}],60,classify)).toThrow('LOCAL_N35_STRUCTURE_IN_ORDER_COST');
+ expect(()=>assertEconomicSnapshot([{...r,margin:'60.00'}],60,classify)).toThrow('LOCAL_N35_N1_N2_CONTRIBUTION_DRIFT');
+ expect(()=>assertEconomicSnapshot([r],61,classify)).toThrow('LOCAL_N35_ORDER_ESTIMATE_DRIFT');
+});

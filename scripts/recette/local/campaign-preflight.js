@@ -48,10 +48,19 @@ async function run({env,identity,getHealth,plan}){
     count(*) FILTER(WHERE p.lifecycle_status='candidate' AND NOT EXISTS(SELECT 1 FROM product_skus k WHERE k.product_id=p.id AND k.source='SUPPLIER' AND k.is_active))::int n05_no_active_sku,
     count(*) FILTER(WHERE p.lifecycle_status='candidate' AND EXISTS(SELECT 1 FROM product_skus k WHERE k.product_id=p.id AND k.source='SUPPLIER' AND k.is_active AND k.stock>0 AND (NULLIF(BTRIM(k.supplier_unit_ref),'') IS NULL OR k.supplier_order_identity IS NULL OR jsonb_typeof(k.supplier_order_identity)<>'object' OR k.supplier_order_identity='{}'::jsonb)))::int n05_soi_incomplete
     FROM products p CROSS JOIN markets m LEFT JOIN product_market_exposure e ON e.product_id=p.id AND e.market_id=m.id WHERE m.code=$1`,[market]).then(x=>x[0]));
-   result.markets.push({market,route,candidates,variants,relayActors,negative_candidates:negative});
+   const providerFixtures=await probe(async()=>{
+    const [x]=await q(`SELECT
+      (SELECT count(*)::int FROM mobile_money_transactions tx JOIN orders o ON o.id=tx.order_id JOIN e2e_test_accounts t ON t.user_id=o.user_id WHERE o.market_id=m.id AND o.simulation_scope='G6-LOCAL' AND tx.external_transaction_id IS NOT NULL AND tx.provider IN ('orange_money','mtn_momo','kartapay')) n10_mobile_marked,
+      (SELECT count(*)::int FROM orders o JOIN e2e_test_accounts t ON t.user_id=o.user_id WHERE o.market_id=m.id AND o.simulation_scope='G6-LOCAL' AND o.payment_status='paid' AND o.payment_mode IN ('stripe_eur','paypal_eur') AND (o.stripe_payment_id IS NOT NULL OR o.paypal_capture_id IS NOT NULL)) n26a_existing_capture_rows,
+      (SELECT count(*)::int FROM orders o WHERE o.market_id=m.id AND o.simulation_scope='G6-LOCAL' AND EXISTS (SELECT 1 FROM order_item_cost_imputations p WHERE p.order_id=o.id AND p.estimated_business_variable_cost_kmf IS NOT NULL AND p.estimated_fixed_overhead_kmf IS NULL)) n35_snapshot_rows
+      FROM markets m WHERE m.code=$1`,[market]);
+    check(x,'LOCAL_CAMPAIGN_MARKET_MISSING');return {...x,provider_capture_authorized:false,inventory_only:true};
+   });
+   result.markets.push({market,route,candidates,variants,relayActors,negative_candidates:negative,provider_and_economic_fixtures:providerFixtures});
    console.log('[INFO] '+market+' — prévol données terminé');
   }
   result.marked_accounts=await q("SELECT u.role::text AS role,count(*)::int AS marked FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id GROUP BY u.role ORDER BY u.role");
+  result.closure=require('./campaign-registry').closureReport();
   result.plan=plan.scenarios.map(s=>({id:s.id,markets:s.markets,profiles:s.profiles.map(p=>({profile:p.profile,adapter:p.adapter,canonical_stage_count:p.stages.length}))}));
   await attest();
   result.limits=['Inventory only; no fixture creation, no credential check, no Chromium execution','FOUND is not scenario PASS; supplier qualification, actor vault and exact branch still required','N03 suspended/route absent cannot be manufactured on shared active markets','N06 price changes and PSP variants require isolated controlled fixtures'];

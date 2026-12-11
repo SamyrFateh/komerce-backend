@@ -21,7 +21,7 @@ const handlers=Object.freeze({
  N08:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_CANONICAL_REPLAY_DELTA_WITH_FIN_ORACLE',ready:true}),
  N10:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CANONICAL_INVALID_SIGNATURE_DUPLICATE_AND_NO_SETTLEMENT_ORACLES_MARKED_FIXTURE_REQUIRED',ready:true}),
  N33:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_AND_IMPORT_TWO_VARIANT_GESTURES_AND_PG_ORACLES',ready:true}),
- N35:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_ECO_ORACLE_FLOOR_AND_N3_UNPROVEN',ready:false}),
+ N35:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_ECO_AND_N3_SNAPSHOT_READBACK_FLOOR_UNPROVEN',ready:false}),
  N36:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_MANUAL_PLACEMENT_AND_TYPED_ALIASES_ON_SHARED_CHAIN_CANDIDATE',ready:true}),
  N37:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_DOCUMENT_OWNER_FOREIGN_AND_ANONYMOUS_ACCESS_ORACLES_CANDIDATE',ready:true}),
  N38:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_RESUME_DRY_RUN_ONLY_NO_FAULT_INJECTION',ready:false}),
@@ -57,6 +57,16 @@ const handlers=Object.freeze({
  N05:Object.freeze({family:'CATALOGUE',module:'./campaign-storefront',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N06:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_NATIVE_MARKET_REPRICE_RECONFIRM_AND_RESTORE_CANDIDATE',ready:true}),
  M06:Object.freeze({family:'MANUAL_IMPORT',module:'./m06-complete-journey',scope:'SINGLE_SYNTHETIC_SELLER_NOT_C04',ready:false})
+});
+// A blocker describes an actual missing requirement; it is not an executable
+// adapter and must never increase the binding coverage.
+const OPEN_GAPS=Object.freeze({
+ M06:Object.freeze({code:'C04_QUALIFIED_MULTI_SELLER_CONTRACT',type:'PRODUCT_CONTRACT',detail:'Current qualified local purchase form requires one exact registered seller and explicitly hides legacy multi-seller allocations. C04 requires three distinct vendors and balanced actual proof; do not replay archived M06 or loosen supplier qualification.'}),
+ N26a:Object.freeze({code:'LOCAL_PSP_CAPTURE_REFUND_FIXTURE',type:'ISOLATED_PROVIDER_FIXTURE',detail:'Canonical partial-line refund requires confirmed original PSP capture and sandbox execution. No external provider traffic is authorized locally. Dedicated isolated payment adapter/fixture required; wallet SAV is a distinct scenario.'}),
+ N27:Object.freeze({code:'RELIQUAT_AFTER_PARTIAL_PICKUP_AUTHORITY',type:'PRODUCT_CONTRACT',detail:'Canonical runner stops at a screen survey and has no line-level cancellation oracle. Need explicit F1/F2/F3 authority on only uncollected articles, without cancelling the collected unit.'}),
+ N34:Object.freeze({code:'DEDICATED_SOURCE_INTEGRITY_PROOF',type:'BLOCKED_TOOL_PUBLICATION',detail:'Dedicated system-supplier guard and original explicit-source lineage proof remain unpublished. Do not substitute catalogue reads for actual immutability negatives.'}),
+ N35:Object.freeze({code:'DECISIONAL_FLOOR_DETAIL_PERSISTENCE',type:'ECONOMIC_CONTRACT',detail:'Canonical allocations and new N1/N2 contribution/N3 snapshot readback are wired; persisted decisional floor versus its detailed components is not demonstrated.'}),
+ N38:Object.freeze({code:'SCOPED_POSTCOMMIT_FAILURE_AND_RECOVERY',type:'ISOLATED_FAULT_FIXTURE',detail:'Dry-run reconciliation is wired. Real scoped post-commit failure, trace and idempotent recovery are missing. Never execute unrestricted global document reconciliation on cloned data.'})
 });
 function baseProfile(id){return canonical.SCENARIO_PROFILES[id]?.base||id;}
 function family(profile){
@@ -104,6 +114,11 @@ function coverage(cells=expand()){
  });
  return {mode:'LOCAL_CAMPAIGN_BINDING_COVERAGE',scenario_count:byScenario.length,cell_count:cells.length,bound_cells:cells.filter(c=>c.ready).length,partial_cells:cells.filter(c=>c.binding==='PARTIAL_SCOPE').length,unbound_cells:cells.filter(c=>c.binding==='UNBOUND').length,fully_bound_scenarios:byScenario.filter(s=>s.required===s.bound).length,all_ready:cells.every(c=>c.ready),proof_scope:'WIRING_ONLY_NOT_EXECUTION',execution_authorized:false,byScenario,cells};
 }
+function closureReport(cells=expand()){
+ const c=coverage(cells),pending=cells.filter(x=>!x.ready);
+ const blockers=Object.entries(OPEN_GAPS).map(([profile,reason])=>({profile,...reason,cells:pending.filter(x=>x.profile===profile).map(x=>x.key)})).filter(b=>b.cells.length);
+ return {scenario_count:c.scenario_count,cell_count:c.cell_count,fully_bound_scenarios:c.fully_bound_scenarios,bound_cells:c.bound_cells,partial_cells:c.partial_cells,unbound_cells:c.unbound_cells,blockers,unclassified:pending.filter(x=>!Object.hasOwn(OPEN_GAPS,x.profile)).map(x=>x.key),execution_authorized:false,verdict:'WIRING_REVIEW_ONLY'};
+}
 function assertReady(cells){
  check(Array.isArray(cells)&&cells.length>0&&cells.every(c=>c.ready&&handlers[c.profile]?.ready&&handlers[c.profile].module===c.module),'LOCAL_CAMPAIGN_ADAPTERS_INCOMPLETE');
  return true;
@@ -141,4 +156,4 @@ async function runAll({env,identity,getHealth}){
  }
  result.verdict='LOCAL_CAMPAIGN_EXECUTED_REVIEW_REQUIRED';save();return result;
 }
-module.exports={expand,coverage,assertReady,runAll,handlers,executionOrder};
+module.exports={expand,coverage,assertReady,runAll,handlers,executionOrder,closureReport,OPEN_GAPS};

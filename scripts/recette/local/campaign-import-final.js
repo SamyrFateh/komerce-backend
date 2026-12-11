@@ -55,6 +55,34 @@ async function documentAccess({owner,relay,foreign,order,attest}){
  assertDocumentAccess(ownerProof,foreignProof,anonymous);
  return {owner:ownerProof,foreign:foreignProof,anonymous,via:'AUTHENTICATED_READ_PROBES_NOT_UI',external_effects:false};
 }
+function assertEconomicSnapshot(rows,orderEstimate,classification){
+ check(Array.isArray(rows)&&rows.length>0&&new Set(rows.map(r=>r.item_id)).size===rows.length&&typeof classification==='function','LOCAL_N35_SNAPSHOT_SCOPE');
+ let total=0,sales=0,contribution=0;
+ for(const r of rows){
+  check(r.imputation_id&&r.snapshot_order_id===r.order_id&&r.snapshot_product_id===r.product_id&&Number(r.snapshot_quantity)===Number(r.quantity)&&r.quantity>0&&r.pricing_source!=='fallback','LOCAL_N35_SNAPSHOT_IDENTITY');
+  const vals=[r.n1,r.n2,r.variable_total,r.sale_total,r.margin,r.unit_price];
+  check(vals.every(v=>v!==null&&v!==''&&Number.isFinite(Number(v)))&&r.n3===null,'LOCAL_N35_N3_OR_INCOMPLETE_SNAPSHOT');
+  const [n1,n2,n12,sale,margin,unit]=vals.map(Number);
+  // Persisted costs have cent precision. Compare cent-rounded values and allow one
+  // cent of independently rounded components, not arbitrary business tolerance.
+  check(n1>=0&&n2>=0&&n12>=0&&sale>0&&Math.abs(n1+n2-n12)<=0.011&&Math.abs(sale-unit*Number(r.quantity))<=0.011&&Math.abs(sale-n12-margin)<=0.011,'LOCAL_N35_N1_N2_CONTRIBUTION_DRIFT');
+  check(Array.isArray(r.cost_types)&&r.cost_types.every(c=>classification(c)==='variable_actual'||classification(c)==='provision'),'LOCAL_N35_STRUCTURE_IN_ORDER_COST');
+  total+=n12;sales+=sale;contribution+=margin;
+ }
+ check(orderEstimate!==null&&orderEstimate!==''&&Number.isFinite(Number(orderEstimate))&&Math.abs(Math.round(total)-Number(orderEstimate))<=0.0001,'LOCAL_N35_ORDER_ESTIMATE_DRIFT');
+ return {items:rows.length,variable_cost_kmf:Number(total.toFixed(2)),sale_kmf:Number(sales.toFixed(2)),contribution_kmf:Number(contribution.toFixed(2)),n3_in_order:false,estimated_cost_matches_lines:true,floor_total_equals_detail:'NOT_PROVEN_NO_PERSISTED_DECISIONAL_FLOOR'};
+}
+async function economicSnapshot({db,order,classify}){
+ const {rows:[o]}=await db.query("SELECT reference,simulation_scope,cost_estimated_kmf FROM orders WHERE id=$1",[order.id]);
+ check(o?.reference===order.reference&&o.simulation_scope==='G6-LOCAL','LOCAL_N35_ORDER_SCOPE');
+ const {rows}=await db.query(`SELECT i.id item_id,i.order_id,i.product_id,i.quantity,i.price_kmf unit_price,
+   p.id imputation_id,p.order_id snapshot_order_id,p.product_id snapshot_product_id,p.quantity snapshot_quantity,p.pricing_source,
+   p.estimated_landed_relay_cost_kmf n1,p.estimated_business_variable_cost_kmf n2,p.estimated_fixed_overhead_kmf n3,
+   p.estimated_business_complete_cost_kmf variable_total,p.sale_total_kmf sale_total,p.estimated_margin_kmf margin,
+   ARRAY(SELECT DISTINCT a.cost_type::text FROM order_item_real_cost_allocations a WHERE a.order_id=i.order_id AND a.order_item_id=i.id ORDER BY a.cost_type::text) cost_types
+   FROM order_items i LEFT JOIN order_item_cost_imputations p ON p.order_item_id=i.id WHERE i.order_id=$1 ORDER BY i.id`,[order.id]);
+ return assertEconomicSnapshot(rows,o.cost_estimated_kmf,classify);
+}
 async function finalReadback({db,order,poIds,pickup,negative,oracles,attest,expectedHandoffs=1}){
  await attest();
  check(pickup?.order_status==='collected'&&pickup.collection_scan_id&&poIds.length>0&&new Set(poIds).size===poIds.length,'LOCAL_IMPORT_FINAL_SCOPE');
@@ -172,4 +200,4 @@ async function webhookRefusals({db,order,scope,market,stage,pass,attest,persistI
  const result={before,after,oracle,finance,attempts,chromium:'NOT_APPLICABLE',external_psp_calls:0,signed_duplicate:'NOT_PROVEN_NO_DEDICATED_PSP_FIXTURE'};
  pass('N10_NO_SETTLEMENT_ORACLE',result);return result;
 }
-module.exports={assertDocumentAccess,documentAccess,finalReadback,dryRun,assertCancelBoundary,cancelAt,joinFxRefundProof,webhookRefusals};
+module.exports={assertDocumentAccess,documentAccess,finalReadback,dryRun,assertCancelBoundary,cancelAt,joinFxRefundProof,webhookRefusals,assertEconomicSnapshot,economicSnapshot};
