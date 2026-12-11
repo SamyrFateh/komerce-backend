@@ -75,6 +75,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    check(a.length===1&&a[0].role===ROLES[key]&&(!['client','relay'].includes(key)||a[0].test_account===true),'LOCAL_ACTOR_PREFLIGHT_'+key.toUpperCase());
   }
   transition='READ_JOURNAL';j=journalState(cache,identity);
+  if(mode==='retest')check(j?.state.completed.length===14&&!j.state.pending,'LOCAL_RETEST_REQUIRES_COMPLETED_CAMPAIGN');
   if(mode==='resume')check(j,'LOCAL_NO_JOURNAL_TO_RESUME');
   check(!j?.state.pending||(mode==='resume'&&((j.state.completed.length===8&&j.state.pending.stage_id==='M06_SHIPMENT_HANDOVER')||(j.state.completed.length===9&&j.state.pending.stage_id==='M06_FORWARDER')||(j.state.completed.length===10&&j.state.pending.stage_id==='M06_CUSTOMS')||(j.state.completed.length===12&&j.state.pending.stage_id==='M06_CLIENT_PICKUP'))),'LOCAL_RECONCILIATION_REQUIRED');
   if(!j?.state.completed.length){
@@ -116,7 +117,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
     journal:{dir:j.dir,context:j.context,cache,name:'departure',group:['M06_SHIPMENT_HANDOVER']}});
    transition='VERIFY_RECONCILED_DEPARTURE';proofs=update();emit();
   }
-  if(mode==='resume'&&j.state.completed.length>1){
+  if((mode==='resume'||mode==='retest')&&j.state.completed.length>1){
    transition='REVALIDATE_LAST_CHECKPOINT';
    const last=j.state.completed.at(-1),proof=proofs[last.stage_id];
    const group=groupFor(last.stage_id);
@@ -132,6 +133,32 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    const result=JSON.parse(worker.stdout.trim());
    check(result.stage_id===last.stage_id&&result.order_id===order.id&&result.order_reference===order.reference&&result.independent_pg_readback===true,'LOCAL_RESUME_READBACK_SCOPE_DRIFT');
    console.log('[VERT] REPRISE : '+j.state.completed.length+'/14 checkpoints relus, commande '+order.reference+' conservee');
+  }
+  if(mode==='retest'){
+   transition='RETEST_PREFLIGHT';
+   const old=require('./m06-stage-checkpoint').completedCampaign(cache,j.dir,identity);
+   const archiveRoot=path.join(cache,'m06-permanent-history-'+identity.db_fingerprint);
+   const archived=path.join(archiveRoot,j.context.run_id);
+   check(!fs.existsSync(archived),'LOCAL_RETEST_ARCHIVE_ALREADY_EXISTS');
+   const d=await diagnose();check(d.visibility_ready===true,'LOCAL_BOUTIQUE_NOT_READY');
+   await runtime();
+   const history=require('./m06-stage-checkpoint').retestHistory(cache,identity);
+   const rows=await q("SELECT DISTINCT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.reference_v2_unit_count,(SELECT COALESCE(sum(oi.qty_collected),0)::int FROM order_items oi WHERE oi.order_id=o.id) AS collected_units,(SELECT count(*)::int FROM pickup_client_session_items p WHERE p.order_id=o.id AND p.collection_scan_id IS NOT NULL) AS collection_proofs FROM orders o JOIN order_items i ON i.order_id=o.id WHERE i.product_id=$1 AND o.reference_v2_unit_count IS NOT NULL",[old.buyer.fixture.product_id]);
+   const account=await q("SELECT o.user_id,o.relais_id FROM orders o JOIN users u ON u.id=o.user_id AND u.email=$2 WHERE o.id=$1",[old.state.order.order_id,EMAILS.client]);
+   check(account.length===1,'LOCAL_RETEST_CLIENT_SCOPE_DRIFT');
+   require('./m06-stage-checkpoint').assertRetestOrders(rows,[...history,old],old.buyer.fixture,account[0]);
+   const live=await q("SELECT 1 FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('OPEN','ISSUED')",[account[0].user_id,account[0].relais_id]);
+   check(live.length===0,'LOCAL_RETEST_ACTIVE_PICKUP_SESSION');
+   await closeDb();
+   // Only the completed, verified journal is moved. All run evidence stays in place.
+   fs.mkdirSync(archiveRoot,{recursive:true});
+   const previousRun=j.context.run_id;
+   fs.renameSync(j.dir,archived);
+   journal.create(j.dir,{...j.context,run_id:require('node:crypto').randomUUID()});
+   console.log('[VERT] CAMPAGNE PRECEDENTE ARCHIVEE '+previousRun+' — aucune donnee metier modifiee');
+   // Re-enter the standard engine with a fresh journal, not a replay of a stage.
+   env.KOMERCE_RECIPE_ACCOUNTS=JSON.stringify(accounts);
+   return await runJourney({env,identity,getHealth,diagnose,mode:'test'});
   }
   while(j.state.next_stage){
    const retryForwarder=mode==='resume'&&j.state.completed.length===9&&j.state.pending?.stage_id==='M06_FORWARDER';
