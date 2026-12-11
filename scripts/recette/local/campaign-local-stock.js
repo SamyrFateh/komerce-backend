@@ -446,15 +446,16 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    const vendor=require('./campaign-import-vendor');
    const negative=require('./campaign-import-purchasing-edge');
    const probe=async(a,key,endpoint,body)=>{
-    await attest();check(vendorEdge&&['N11','N12'].includes(scenario)&&!a.ticket&&a.blocked.length===0&&pos.length===1&&endpoint.startsWith('/api/purchasing/po/'+pos[0].id+'/'),'LOCAL_PURCHASING_PROBE_SCOPE');
+    await attest();const tails=['submit','sent','confirm','authorize-payment'].map(t=>'/api/purchasing/po/'+pos[0]?.id+'/'+t);const receiptEndpoints=['/api/scans/hub/receive','/api/admin/workspaces/operations/market/'+MARKET+'/supply/receipt-checks'];check(vendorEdge&&!a.ticket&&a.blocked.length===0&&pos.length===1&&(tails.includes(endpoint)||scenario==='N14'&&receiptEndpoints.includes(endpoint)),'LOCAL_PURCHASING_PROBE_SCOPE');
     persistIntent(key,endpoint);const w=report.writes.at(-1);
     const r=await a.page.request.post(BASE+endpoint,{headers:{origin:BASE,'content-type':'application/json'},data:body,maxRedirects:0,maxRetries:0,timeout:30000});
-    const b=await r.json();w.state='HTTP_ACK';w.http=r.status();save();return {http:r.status(),code:b.code||b.error?.code||null};
+    const b=await r.json();w.state='HTTP_ACK';w.http=r.status();save();return {http:r.status(),code:b.code||b.error?.code||null,quarantined:b.quarantined===true};
    };
    const result=await vendor.run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario,restricted:scenario==='N12'?await actor('hub'):null,probe,oracles});
    if(vendorEdge){
     report.vendor=result;save();await attest();
-    if(['N11','N12'].includes(scenario)){
+    if(scenario==='N14'){report.receipt=await require('./campaign-import-physical').run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario,probe});save();}
+    if(['N11','N12','N13','N14','N40'].includes(scenario)){
      assertFinished();report.verdict='LOCAL_'+scenario+'_PURCHASING_REFUSAL_TECHNICAL_ONLY';report.next_stage=null;report.full_chain_certified=false;report.limits=['G6-LOCAL runtime qualification required; exact canonical refusal oracle, simulated supplier scope'];save();fs.unlinkSync(lock);lockHeld=false;return report;
     }
     report.verdict='LOCAL_'+scenario+'_PURCHASING_PREFIX_ONLY';report.next_stage=journal.inspect(journalDir,context).next_stage;report.full_chain_certified=false;report.limits=['Negative gesture not yet connected; checkpoint retained, no PASS'];save();return report;
