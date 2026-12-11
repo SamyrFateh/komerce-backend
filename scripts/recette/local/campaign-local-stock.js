@@ -299,7 +299,9 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    check(pos.length===groups.length&&new Set(pos.map(x=>x.id)).size===pos.length,'LOCAL_IMPORT_PO_COUNT');
    pass('HUB_PO',{pos,screenshot:await shot(director,'03-po')});
    const result=await require('./campaign-import-vendor').run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check});
-   await attest();report.verdict='LOCAL_IMPORT_VENDOR_PREFIX_ONLY';report.next_stage='HUB_RECEIVING';report.vendor=result;report.full_chain_certified=false;report.limits=['Fixed-quote local scope only; simulated supplier send/confirmation, internal authorization; receipt, consolidation, transport, pickup and final oracles not yet wired'];save();return report;
+   report.vendor=result;save();
+   const physical=await require('./campaign-import-physical').run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck});
+   await attest();report.verdict='LOCAL_IMPORT_PACKED_PREFIX_ONLY';report.next_stage='HUB_SHIPMENT';report.physical=physical;report.full_chain_certified=false;report.limits=['Fixed-quote local scope; legacy receipt path only; simulated physical events; native label preview, no hardware proof; shipment, transport, pickup and final oracles not yet wired'];save();return report;
   }
   stage('LOCAL_RELAY_AVAILABLE');
   const frame=relay.page.frameLocator('#integrated-host iframe:visible'),app=frame.locator('#app');
