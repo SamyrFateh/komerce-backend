@@ -38,4 +38,20 @@ function observeResponses(responses,orderId,ref){
  check(responses.length>=1&&responses.length<=2&&responses.some(x=>x.http===201&&x.order_id===orderId)&&responses.every(x=>([200,201].includes(x.http)&&x.order_id===orderId&&x.reference===ref)||(x.http===409&&!x.order_id&&x.code==='idempotency_in_progress')),'LOCAL_N07_DOUBLE_CLICK_RESPONSE_DRIFT');
  return true;
 }
-module.exports={checkEffects,replayPlan,twoLocalVariants,observeResponses};
+function n04Body(base,original,target,relay,qty,quote){
+ const i=base?.items?.[0];
+ check(base?.items?.length===1&&i.product_id===original.product_id&&Number(i.quantity)===1&&base.relais_id===relay&&base.payment_mode==='cash_relais'&&!base.use_wallet&&!base.share_token&&!base.stripe_payment_intent&&!i.shared_cart_item_id&&Number.isSafeInteger(qty)&&qty>=1&&qty<=41&&Number.isSafeInteger(quote)&&quote>0,'LOCAL_N04_PROBE_BODY_SCOPE');
+ return {items:[{product_id:target.product_id,quantity:qty,variant_combo:target.variant_combo||null,confection_type:'aucun',requested_transport_rail:null}],relais_id:relay,payment_mode:'cash_relais',expected_total_kmf:quote};
+}
+function n04Refusal(http,body,fixture,qty){
+ check(http===409&&!body?.order?.id,'LOCAL_N04_STOCK_REFUSAL_NOT_PROVEN');
+ if(body?.code==='local_stock_insufficient')return body.code;
+ // The canonical SKU/legacy resolver can refuse before local allocation.
+ const available=Number(fixture.sku_stock);
+ check(fixture.sku_stock!=null&&Number.isSafeInteger(available)&&available>=0&&available<qty&&typeof body?.error==='string'&&/^Stock insuffisant pour /.test(body.error)&&Number(body.available_stock)===available,'LOCAL_N04_STOCK_REFUSAL_NOT_PROVEN');
+ return 'CANONICAL_SKU_STOCK_INSUFFICIENT';
+}
+function assertN04NoEffects(before,after){
+ check(before?.stocks?.length===2&&before.stocks.every(x=>x.physical>=x.reserved&&x.reserved>=0)&&KEYS.every(k=>Number.isSafeInteger(before.effects?.[k])&&before.effects[k]>=0)&&equal(before,after),'LOCAL_N04_NO_EFFECT_DRIFT');return true;
+}
+module.exports={checkEffects,replayPlan,twoLocalVariants,observeResponses,n04Body,n04Refusal,assertN04NoEffects};

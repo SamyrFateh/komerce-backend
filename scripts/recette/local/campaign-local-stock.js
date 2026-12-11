@@ -64,8 +64,8 @@ function projectDashboardTruth(detail,dashboard,scope){
 async function run({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false}){
  const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),importEdge=vendorEdge||logisticsEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
- const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N28','N30','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
- const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33';
+ const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N28','N30','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
+ const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33',stockEdge=scenario==='N04';
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check([root,cache,chrome].every(x=>typeof x==='string'&&path.isAbsolute(x)),'LOCAL_STOCK_CONFIG_INVALID');
  const defaults=JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'null');delete env.KOMERCE_RECIPE_ACCOUNTS;
@@ -89,8 +89,8 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
  const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
  const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:scenario==='N26b'?'N26-N26b-'+MARKET:importEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
  const journalDir=path.join(out,'journal'),evidenceDir=path.join(out,'evidence');
- journal.create(journalDir,context);fs.mkdirSync(evidenceDir);
- let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false,intent=null,basket=null,secondOrder=null,foreignOrder=null,foreignArticle=null,heldCustoms=null;
+ if(!stockEdge)journal.create(journalDir,context);fs.mkdirSync(evidenceDir);
+ let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false,intent=null,basket=null,secondOrder=null,foreignOrder=null,foreignArticle=null,heldCustoms=null,zeroStock=null,n04Baseline=null;
  const matches=(b,relay,quote,partial=false)=>(importing||multi)?importBasket.matchesBasket(b,basket,relay,quote,{partial}):matchesCheckout(b,fixture,relay,quote);
  const stage=(id)=>{phase=id;intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
  const pass=(id,proof)=>{
@@ -155,7 +155,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    o.blocked.push({method:r.method(),path:u.pathname});return route.abort();
   });
   const page=o.page=await ctx.newPage();page.setDefaultTimeout(20000);
-  page.on('response',async r=>{try{if(role==='client'&&phase==='BUYER'&&r.url()===BASE+'/api/orders/preview'&&r.request().method()==='POST'&&r.ok()&&matches(r.request().postDataJSON(),scope.relais_id))o.quote=await r.json();}catch{}});
+  page.on('response',async r=>{try{if(role==='client'&&phase==='BUYER'&&r.url()===BASE+'/api/orders/preview'&&r.request().method()==='POST'&&r.ok()&&matches(r.request().postDataJSON(),scope.relais_id)){o.quote=await r.json();if(stockEdge)o.quoteBody=r.request().postDataJSON();}}catch{}});
   await humanGoto(page,BASE+'/login.html?next='+encodeURIComponent(['client','client2'].includes(role)?'/boutique/?market='+MARKET:'/admin'));
   await humanFill(null,page.locator('#email'),ac.email);await humanFill(null,page.locator('#password'),ac.password);
   const p=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST',{timeout:20000});
@@ -309,7 +309,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    report.basket=basket;report.configuration=configuration;save();
   }
   if(!importing||mixed){
-  const candidates=await q(`SELECT p.id product_id,p.name,p.product_ref,k.id sku_id,k.variant_combo,d.amount,ls.id stock_id,ls.qty_physical-COALESCE((SELECT SUM(a.quantity) FROM local_stock_allocations a WHERE a.local_stock_id=ls.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0) available
+  const candidates=await q(`SELECT p.id product_id,p.name,p.product_ref,k.id sku_id,k.variant_combo,k.stock sku_stock,d.amount,ls.id stock_id,ls.qty_physical-COALESCE((SELECT SUM(a.quantity) FROM local_stock_allocations a WHERE a.local_stock_id=ls.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0) available
     FROM products p JOIN product_skus k ON k.product_id=p.id AND k.is_active JOIN markets m ON m.code=$2 AND m.is_active JOIN local_stock ls ON ls.product_id=p.id AND ls.market_id=m.id AND ls.location='KM_MAIN' AND ls.commercial_exposure='ENABLED'
     JOIN product_market_price_drafts d ON d.product_id=p.id AND d.market_id=m.id AND d.status='LOCAL_ACTIVE' JOIN product_market_exposure e ON e.product_id=p.id AND e.market_id=m.id AND e.commercial_exposure='ENABLED'
     WHERE p.product_ref=$1 AND p.lifecycle_status='active' AND p.is_active AND p.is_available ORDER BY k.id`,[REF,MARKET]);
@@ -326,6 +326,20 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   // Do not open a credential for a cohort that includes a different eligible order.
   check((await q("SELECT 1 FROM orders WHERE user_id=$1 AND relais_id=$2 AND status='available' AND payment_status='paid'",[scope.user_id,scope.relais_id])).length===0,'LOCAL_STOCK_OTHER_AVAILABLE_ORDER');
   report.fixture={product_ref:REF,product_id:fixture.product_id,sku_id:fixture.sku_id,available_before:Number(fixture.available),quantity:1};save();
+  if(stockEdge){
+   check(Number.isSafeInteger(Number(fixture.available))&&Number(fixture.available)>=1&&Number(fixture.available)<=40,'LOCAL_N04_PREREQ_AVAILABLE_RANGE');
+   const zeros=await q(`SELECT p.id product_id,p.product_ref,k.id sku_id,k.variant_combo,k.stock sku_stock,ls.id stock_id
+     FROM products p JOIN product_skus k ON k.product_id=p.id AND k.is_active JOIN markets m ON m.code=$2 AND m.is_active
+     JOIN local_stock ls ON ls.product_id=p.id AND ls.market_id=m.id AND ls.location='KM_MAIN' AND ls.commercial_exposure='ENABLED'
+     JOIN product_market_price_drafts d ON d.product_id=p.id AND d.market_id=m.id AND d.status='LOCAL_ACTIVE'
+     JOIN product_market_exposure e ON e.product_id=p.id AND e.market_id=m.id AND e.commercial_exposure='ENABLED'
+     WHERE p.product_ref=ANY($1::text[]) AND p.id<>$3 AND p.lifecycle_status='active' AND p.is_active AND p.is_available
+     AND ls.qty_physical=COALESCE((SELECT SUM(a.quantity) FROM local_stock_allocations a WHERE a.local_stock_id=ls.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0)
+     ORDER BY p.product_ref,k.id`,[Object.values(STOCK_REFS),MARKET,fixture.product_id]);
+   zeroStock=zeros.find(z=>zeros.filter(x=>x.product_id===z.product_id&&optionSignature(x.variant_combo)===optionSignature(z.variant_combo)).length===1);
+   check(zeroStock,'LOCAL_N04_PREREQ_MISSING_ZERO_STOCK_FIXTURE');
+   report.zero_fixture={product_ref:zeroStock.product_ref,sku_id:zeroStock.sku_id,stock_id:zeroStock.stock_id};save();
+  }
   const local={...fixture,quantity:1,fulfillment_source:'LOCAL_STOCK'};
   if(mixed){check(basket.length===3&&new Set(basket.map(x=>x.supplier_id)).size===3&&basket.every(x=>x.product_id!==local.product_id),'LOCAL_M03_MIXED_BASKET_SCOPE');basket=[local,...basket];report.basket=basket;report.configuration='C05';save();}else if(multi){basket=checkoutEdge.twoLocalVariants(candidates,detail.sellable_units,optionSignature);fixture=basket[0];}else basket=[local];}
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
@@ -337,7 +351,19 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   if(scenario==='N22'){const witness=await actor('client2');const {relays}=await (await witness.page.request.get('/api/pickup/client-session/relays')).json();check(relays?.filter(x=>x.relais_id===secondOrder.relais_id&&x.available===1&&x.orders===1).length===1,'LOCAL_N22_SECOND_ELIGIBILITY');await witness.ctx.close();}
   if(crossMarket){const witness=await actor('hub');await witness.ctx.close();}
   if(['N26b','N30'].includes(scenario)){const admin=await actor('admin');await admin.ctx.close();}
-  stage('BUYER');const buyer=await actor('client'),p=buyer.page;
+  const n04Snapshot=async()=>{
+   const facts=await req('./scripts/recette/canonical/g5a-checkout-negative-oracles').snapshotBuyerEffects(db,scope.user_id);
+   const [keys]=await q('SELECT count(*)::int AS completed_keys FROM order_checkout_idempotency WHERE user_id=$1 AND response_snapshot IS NOT NULL',[scope.user_id]);
+   const stocks=await q(`SELECT l.id,l.commercial_exposure,l.qty_physical::int physical,COALESCE((SELECT sum(a.quantity) FROM local_stock_allocations a WHERE a.local_stock_id=l.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0)::int reserved FROM local_stock l WHERE l.id=ANY($1::uuid[]) ORDER BY l.id`,[[fixture.stock_id,zeroStock.stock_id]]);
+   check(stocks.length===2&&stocks.every(x=>x.commercial_exposure==='ENABLED'&&Number.isSafeInteger(x.physical)&&Number.isSafeInteger(x.reserved)&&x.physical>=x.reserved&&x.reserved>=0),'LOCAL_N04_STOCK_SNAPSHOT_INVALID');
+   return {effects:{...facts,...keys},stocks};
+  };
+  if(stockEdge){
+   await attest();n04Baseline=await n04Snapshot();
+   check(n04Baseline.stocks.find(x=>x.id===fixture.stock_id).physical-n04Baseline.stocks.find(x=>x.id===fixture.stock_id).reserved===Number(fixture.available)&&n04Baseline.stocks.find(x=>x.id===zeroStock.stock_id).physical===n04Baseline.stocks.find(x=>x.id===zeroStock.stock_id).reserved,'LOCAL_N04_PREREQ_STOCK_DRIFT');
+   report.before=n04Baseline;save();phase='BUYER';
+  }else stage('BUYER');
+  const buyer=await actor('client'),p=buyer.page;
   await humanGoto(p,BASE+'/boutique/?market='+MARKET,{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>{const e=document.getElementById('k-hero-count');return e&&!e.hidden&&/[1-9]/.test(e.textContent||'')},{},{timeout:30000});
   for(const selected of basket){
@@ -357,6 +383,21 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
   }
   const add=p.locator('#k-add-cart-btn'),badge=p.locator('#k-modal-cart-badge');const prior=Number(await badge.innerText().catch(()=> '0'))||0;check(await add.isEnabled()&&(importing||multi||prior===0),'LOCAL_STOCK_CART_NOT_EMPTY_OR_DISABLED');
   for(let n=0;n<fixture.quantity;n++){const previous=Number(await badge.innerText().catch(()=> '0'))||0;await humanClick(null,add);await p.waitForFunction(v=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)>v,previous);}
+  if(stockEdge){
+   const count=async()=>Number(await badge.innerText()),plus=p.locator('#k-qty-plus'),minus=p.locator('#k-qty-minus'),target=Number(fixture.available)+1;
+   let current=await count();check(current===1,'LOCAL_N04_INITIAL_CART_SCOPE');let attempted=0,capped=false;
+   while(current<target){
+    if(!(await plus.isVisible())||!(await plus.isEnabled())){capped=true;break;}
+    attempted++;await humanClick(null,plus);
+    const moved=await p.waitForFunction(v=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)>v,current,{timeout:3000}).then(()=>true,e=>{if(e.name!=='TimeoutError')throw e;return false;});
+    if(!moved){capped=true;break;}
+    const next=await count();check(next===current+1,'LOCAL_N04_CART_QUANTITY_DRIFT');current=next;
+   }
+   report.n04_ui={target,quantity_observed:current,plus_clicks:attempted,capped,screenshot:await shot(buyer,'n04-overstock-ui')};save();
+   check(current===target||capped,'LOCAL_N04_UI_ATTEMPT_MISSING');
+   // Restore only the browser cart; do not touch the actual stock or create a nominal order.
+   while(current>1){check(await minus.isVisible()&&await minus.isEnabled(),'LOCAL_N04_CART_RESET_MISSING');await humanClick(null,minus);await p.waitForFunction(v=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)===v,current-1,{timeout:5000});current--;}
+  }
   await humanClick(null,p.locator('#k-modal-close'));
   }await p.locator('#k-side-cart.has-items').waitFor({state:'visible'});await humanClick(null,p.locator('#k-sc-checkout'));await p.locator('#k-order-modal.open').waitFor({state:'visible'});
   const summary=p.locator('#ck-relais-summary');await summary.waitFor({state:'visible'});
@@ -380,6 +421,39 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    const [r]=await q("SELECT l.qty_physical::int physical,COALESCE((SELECT sum(a.quantity) FROM local_stock_allocations a WHERE a.local_stock_id=l.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0)::int reserved FROM local_stock l WHERE l.id=$1",[fixture.stock_id]);
    check(r&&Number.isSafeInteger(r.physical)&&Number.isSafeInteger(r.reserved),'LOCAL_CHECKOUT_STOCK_SNAPSHOT_INVALID');return r;
   };
+  if(stockEdge){
+   phase='N04_QTY_OVER_STOCK';await attest();
+   const body=buyer.quoteBody;
+   check(matchesCheckout(body,fixture,scope.relais_id)&&buyer.identity.id===scope.user_id&&!buyer.ticket&&buyer.blocked.length===0,'LOCAL_N04_NOMINAL_QUOTE_SCOPE');
+   const assertStable=async()=>{const current=await n04Snapshot();checkoutEdge.assertN04NoEffects(n04Baseline,current);return current;};
+   const projection=async(f,qty,want)=>{
+    await attest();const url=BASE+'/api/local-stock/checkout-preview?'+new URLSearchParams({relais_id:scope.relais_id,product_id:f.product_id,quantity:String(qty)}).toString();
+    const res=await p.request.get(url,{maxRedirects:0,maxRetries:0,timeout:30000}),j=await res.json();
+    check(res.status()===200&&j.preview===true&&j.relais_id===scope.relais_id&&j.items?.length===1&&j.items[0].product_id===f.product_id&&j.items[0].state===want,'LOCAL_N04_FULFILLMENT_PROJECTION_DRIFT');return want;
+   };
+   await projection(fixture,1,'LOCAL_STOCK');await assertStable();
+   const proofs=[];
+   for(const [kind,f,qty] of [['overstock',fixture,Number(fixture.available)+1],['zero',zeroStock,1]]){
+    await assertStable();const state=await projection(f,qty,'REVIEW_REQUIRED');
+    const probeBody=checkoutEdge.n04Body(body,fixture,f,scope.relais_id,qty,quote);
+    const preview=await p.request.post(BASE+'/api/orders/preview',{headers:{origin:BASE,'content-type':'application/json'},data:probeBody,maxRedirects:0,maxRetries:0,timeout:30000});
+    const pj=await preview.json();const previewReason=checkoutEdge.n04Refusal(preview.status(),pj,f,qty);await assertStable();
+    // One scoped refusal probe, not a human checkout and never a blind retry.
+    await attest();check(buyer.blocked.length===0&&!buyer.ticket,'LOCAL_N04_PROBE_SCOPE');
+    persistIntent('n04-'+kind,'/api/orders');const w=report.writes.at(-1);
+    const response=await p.request.post(BASE+'/api/orders',{headers:{origin:BASE,'content-type':'application/json','idempotency-key':'g6-n04-'+runId+'-'+kind},data:probeBody,maxRedirects:0,maxRetries:0,timeout:30000});
+    const result=await response.json();w.state='HTTP_ACK';w.http=response.status();save();
+    const reason=checkoutEdge.n04Refusal(response.status(),result,f,qty);await assertStable();
+    proofs.push({kind,product_ref:f.product_ref,sku_id:f.sku_id,quantity:qty,projection:state,preview_http:preview.status(),preview_reason:previewReason,order_http:response.status(),order_reason:reason,via:'AUTHENTICATED_API_PROBE_NO_SCREEN_GESTURE'});
+    report.n04_attempts=proofs;save();
+   }
+   check(proofs.length===2&&buyer.blocked.length===0,'LOCAL_N04_PROOF_INCOMPLETE');
+   report.steps.push({id:'N04_QTY_OVER_STOCK',state:'PASS',proof:{ui:report.n04_ui,attempts:proofs}});
+   phase='N04_NO_EFFECT_ORACLE';report.after=await assertStable();await attest();
+   report.steps.push({id:phase,state:'PASS',proof:{no_order_delta:true,no_reservation_delta:true,no_negative_stock:true}});
+   report.verdict='LOCAL_N04_STOCK_REFUSALS_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Existing marked buyer; no-order proof uses exact before/after deltas, not fresh staging identity; two stock refusal API probes explicitly distinguished from PDP gesture; pre-existing zero-stock fixture required'];save();
+   if(lockHeld){fs.unlinkSync(lock);lockHeld=false;}return report;
+  }
   const edgeBefore=edge?await effectSnapshot():null,stockBefore=edge?await stockSnapshot():null;
   let captured=null,res;
   const capture=(b,r)=>{

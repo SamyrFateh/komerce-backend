@@ -16,6 +16,7 @@ const handlers=Object.freeze({
  M01:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'NOMINAL_14_STAGE_CANDIDATE_REQUIRES_RUNTIME_QUALIFICATION_AND_FINAL_ORACLES',ready:false}),
  M03:Object.freeze({family:'MIXED_MULTI_PO',module:'./campaign-local-stock',scope:'LOCAL_FIRST_PICKUP_PREFIX_ONLY_THREE_CONTRACTUAL_SOURCES',ready:false}),
  M02:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
+ N04:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_PDP_OVERSTOCK_AND_ZERO_STOCK_REFUSAL_PROBES_CANDIDATE',ready:true}),
  N07:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_DOUBLE_CLICK_DELTA_WITH_FIN_ORACLE',ready:true}),
  N08:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_CANONICAL_REPLAY_DELTA_WITH_FIN_ORACLE',ready:true}),
  N33:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_STOCK_TWO_VARIANT_CANDIDATE_ONLY',ready:false}),
