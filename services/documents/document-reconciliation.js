@@ -57,7 +57,9 @@ const DETECTORS = {
              AND NOT EXISTS (SELECT 1 FROM transaction_documents td
                               WHERE td.document_type = 'pickup_proof'
                                 AND td.subject_type = 'pickup_handoff'
-                                AND td.subject_id = s.id)
+                                AND td.subject_id = s.id
+                                AND td.pdf_content IS NOT NULL
+                                AND td.status = 'available')
            ORDER BY s.created_at, s.id
            LIMIT $1`,
     issue: (row, opts) => pickupProof.issueForHandoff(row.subject_id, { issuedBy: opts.issuedBy }),

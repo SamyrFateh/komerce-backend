@@ -202,3 +202,7 @@ N36 ajoute le mode MANUAL sur le writer de placement canonique (formulaire Hub e
 
 ### N35 : rapprochement du plancher économique à la commande
 Le moteur existant publie désormais, dans `cost_breakdown.minimum_safe_floor` déjà figé par le writer de snapshot au checkout, ses entrées N1/N2, marge de sécurité, arrondi et plancher unitaire. Pas de nouvelle table, de recalcul sur anciennes commandes, ni d'autorité de prix marché. La recette N35 contrôle indépendamment le détail, le total par quantité, les allocations causales et l'exclusion de N3. Les commandes antérieures sans photographie restent non prouvées. Le registre passe à 41/46 (136/149, 4 partielles, 9 non raccordées). N27 : le service de réservation existe déjà, mais ses routes demeurent staging-only avec activation explicite; ne pas désactiver cette garde.
+
+
+### N38 — défaut PDF et qualification isolée
+Le détecteur de remise ne considère une preuve complète que si son PDF est disponible. L'émetteur `issueForHandoff` reprend un document déjà présent via `ensurePdf`, sans changer le sujet, la référence ni les métadonnées. Le test d'intégration V35-REF/N38 injecte uniquement une panne de persistance PDF sur sa propre preuve, vérifie le commit de la remise, la détection de cette preuve en erreur, puis sa réémission idempotente et l'empreinte PDF. Aucune suppression de document ni exécution de réconciliation globale. Le test PostgreSQL reste à exécuter et à rattacher au lot N38; N38 reste PARTIAL_SCOPE (41/46, 136/149).

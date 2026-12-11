@@ -158,4 +158,73 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
     await expect(tx(c => core.issueClientPickupCredential({ client: c, userId: client, relaisId: relay })))
       .rejects.toMatchObject({ code: 'PICKUP_SESSION_NO_ELIGIBLE_ORDER' });
   });
+
+  test('N38 : panne PDF post-commit, preuve en erreur détectée puis reprise sur le même scan', async () => {
+    // Use only the dedicated fixture created by this integration test. The
+    // preceding test leaves the other client orders unpaid or collected.
+    const o = await makeOrder('N38', 1, [1]);
+    await o.receiveBox(0);
+    const credential = await tx(c => core.issueClientPickupCredential({client:c,userId:client,relaisId:relay}));
+    const opened = await session(credential.code);
+    expect(opened.orders).toHaveLength(1);
+    expect(opened.orders[0].id).toBe(o.orderId);
+    expect((await scan(opened.sessionId,o.aliases[0])).refused).toBe(false);
+    const docs = require('../../services/documents/document-service');
+    const pickup = require('../../services/documents/pickup-proof');
+    const {confirmClientSession} = require('../../services/verify-qr-collection');
+    const {DETECTORS} = require('../../services/documents/document-reconciliation');
+    const persist = docs.persistDocument;
+    const fault = new Error('N38_TEST_PDF_WRITE_FAILURE');
+    let injected=0, committedAtFailure=null, resolveFailure;
+    const failure = new Promise(resolve=>{resolveFailure=resolve;});
+    const spy = jest.spyOn(docs,'persistDocument').mockImplementation(async opts=>{
+      if(opts.orderId!==o.orderId || opts.documentType!=='pickup_proof' || opts.subjectType!=='pickup_handoff')return persist(opts);
+      const real=opts.dbClient||db;
+      const scoped={query:async(sql,params)=>{
+        if(/UPDATE transaction_documents\s+SET pdf_content/i.test(sql)){
+          expect(injected).toBe(0);
+          const rows=await q("SELECT o.status::text,o.payment_status::text,s.id FROM orders o JOIN scans s ON s.order_id=o.id AND s.step='collected' WHERE o.id=$1 AND s.id=$2",[o.orderId,opts.subjectId]);
+          expect(rows.rows).toHaveLength(1);
+          committedAtFailure=rows.rows[0];
+          expect(committedAtFailure).toMatchObject({status:'collected',payment_status:'paid',id:opts.subjectId});
+          injected++;
+          throw fault;
+        }
+        return real.query(sql,params);
+      }};
+      try{return await persist({...opts,dbClient:scoped});}
+      catch(err){resolveFailure(err);throw err;}
+    });
+    let outcome,err;
+    try{
+      outcome=await confirmClientSession({sessionId:opened.sessionId,agent});
+      expect(outcome).toMatchObject({status:200,body:{success:true,orders:[{order_id:o.orderId,units:1,order_status:'collected',partial:false}]}});
+      // The service schedules the document after COMMIT. Await the actual
+      // rejection, not a fixed sleep; never delete an already issued document.
+      let timer;try{err=await Promise.race([failure,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('N38_POSTCOMMIT_FAULT_NOT_OBSERVED')),15000);})]);}finally{clearTimeout(timer);}
+      expect(err).toBe(fault);
+      expect(injected).toBe(1);
+    }finally{spy.mockRestore();}
+    const scanId=committedAtFailure.id;
+    const read=async()=> (await q("SELECT id,reference,status,subject_id,owner_user_id,pdf_sha256,pdf_content,metadata FROM transaction_documents WHERE order_id=$1 AND document_type='pickup_proof' AND subject_type='pickup_handoff' AND subject_id=$2",[o.orderId,scanId])).rows;
+    const before=await read();expect(before).toHaveLength(1);
+    expect(before[0]).toMatchObject({status:'error',subject_id:scanId,owner_user_id:client,pdf_content:null});
+    expect(await collected(o.itemId)).toBe(1);
+    // Inspect the canonical detector, narrowed to the exact handoff. No
+    // global reconciliation or emission for other database records.
+    const detect=async()=> (await q("SELECT * FROM ("+DETECTORS.pickup_proof.sql.replace('ORDER BY s.created_at, s.id','AND s.order_id=$2 AND s.id=$3 ORDER BY s.created_at, s.id')+") missing",[1,o.orderId,scanId])).rows;
+    expect(await detect()).toEqual([{subject_id:scanId,order_id:o.orderId}]);
+    const recovered=await pickup.issueForHandoff(scanId,{issuedBy:agentUser});
+    const replay=await pickup.issueForHandoff(scanId,{issuedBy:agentUser});
+    const after=await read();expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({id:before[0].id,reference:before[0].reference,status:'available',subject_id:scanId,owner_user_id:client,metadata:before[0].metadata});
+    expect(after[0].pdf_content.subarray(0,4).toString()).toBe('%PDF');
+    expect(after[0].pdf_sha256).toBe(crypto.createHash('sha256').update(after[0].pdf_content).digest('hex'));
+    expect(recovered.id).toBe(before[0].id);expect(replay.id).toBe(before[0].id);
+    expect(replay.pdf_sha256).toBe(recovered.pdf_sha256);
+    expect(await detect()).toEqual([]);
+    expect(await collected(o.itemId)).toBe(1);
+    const business=(await q("SELECT o.status::text,o.payment_status::text,(SELECT count(*)::int FROM scans s WHERE s.order_id=o.id AND s.step='collected') handoffs,(SELECT count(*)::int FROM notification_log n WHERE n.order_ref=o.reference AND lower(n.status) IN ('sent','delivered','success','ok')) real_sends FROM orders o WHERE o.id=$1",[o.orderId])).rows[0];
+    expect(business).toMatchObject({status:'collected',payment_status:'paid',handoffs:1,real_sends:0});
+  });
 }

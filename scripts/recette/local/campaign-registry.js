@@ -24,7 +24,7 @@ const handlers=Object.freeze({
  N35:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_CAUSAL_ALLOCATIONS_AND_PERSISTED_N1_N2_MINIMUM_SAFE_FLOOR_DETAIL_CANDIDATE',ready:true}),
  N36:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_MANUAL_PLACEMENT_AND_TYPED_ALIASES_ON_SHARED_CHAIN_CANDIDATE',ready:true}),
  N37:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_DOCUMENT_OWNER_FOREIGN_AND_ANONYMOUS_ACCESS_ORACLES_CANDIDATE',ready:true}),
- N38:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_RESUME_DRY_RUN_ONLY_NO_FAULT_INJECTION',ready:false}),
+ N38:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_DRY_RUN_PLUS_SEPARATE_N38_PDF_POSTCOMMIT_INTEGRATION_TEST_NOT_CAMPAIGN_BOUND',ready:false}),
  N39F1:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_CLIENT_CANCEL_AT_CASH_WALLET_FULL_REFUND',ready:true}),
  N39F2:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_CLIENT_CANCEL_AT_COMMITMENT_REFUSAL',ready:true}),
  N39F3:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_CLIENT_CANCEL_AT_HANDOVER_REFUSAL',ready:true}),
@@ -65,7 +65,7 @@ const OPEN_GAPS=Object.freeze({
  N26a:Object.freeze({code:'LOCAL_PSP_CAPTURE_REFUND_FIXTURE',type:'ISOLATED_PROVIDER_FIXTURE',detail:'Canonical partial-line refund requires confirmed original PSP capture and sandbox execution. No external provider traffic is authorized locally. Dedicated isolated payment adapter/fixture required; wallet SAV is a distinct scenario.'}),
  N27:Object.freeze({code:'RELIQUAT_STAGING_ONLY_RESERVATION',type:'ENVIRONMENT_CONTRACT',detail:'Existing n27-remnant-cancellation-service reads F1/F2/F3 and delegates to local refund liability reservation; the HTTP routes explicitly require staging and N27_REMNANT_RESERVATIONS_ENABLED=1. Keep this gate. A dedicated isolated qualification of the reservation and collected-unit exclusion is still needed.'}),
  N34:Object.freeze({code:'DEDICATED_SOURCE_INTEGRITY_PROOF',type:'BLOCKED_TOOL_PUBLICATION',detail:'Dedicated system-supplier guard and original explicit-source lineage proof remain unpublished. Do not substitute catalogue reads for actual immutability negatives.'}),
- N38:Object.freeze({code:'SCOPED_POSTCOMMIT_FAILURE_AND_RECOVERY',type:'ISOLATED_FAULT_FIXTURE',detail:'Dry-run reconciliation is wired. Real scoped post-commit failure, trace and idempotent recovery are missing. Never execute unrestricted global document reconciliation on cloned data.'})
+ N38:Object.freeze({code:'SCOPED_POSTCOMMIT_FAILURE_AND_RECOVERY',type:'ISOLATED_FAULT_FIXTURE',detail:'Dry-run reconciliation is wired. Existing errored pickup PDF is now detectable and retryable; a separate PostgreSQL integration test injects one failed PDF write, then verifies committed pickup and same-document recovery. Test execution and its binding to each campaign cell remain required. Never execute unrestricted global reconciliation on cloned data.'})
 });
 function baseProfile(id){return canonical.SCENARIO_PROFILES[id]?.base||id;}
 function family(profile){

@@ -15,6 +15,7 @@ jest.mock('../../db', () => ({ query: jest.fn(), getClient: jest.fn() }));
 jest.mock('../../services/documents/document-service', () => ({
   findExistingDocument: jest.fn(),
   persistDocument: jest.fn(),
+  ensurePdf: jest.fn(async doc => doc),
 }));
 jest.mock('../../utils/logger', () => ({
   child: jest.fn(() => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() })),
@@ -156,7 +157,7 @@ describe('issueForHandoff / issueForLatestHandoff (#3927 trou 2)', () => {
     created_at: new Date('2026-11-12T10:00:00Z'), order_reference: 'ORD-1', owner_user_id: 'u1', order_relais_id: 'r1',
     parcel_reference: 'PCL-1', relais_name: 'Moroni', agent_name: 'Agent', recipient_name: 'Client', ...over,
   });
-  beforeEach(() => { db.query.mockReset(); documentService.findExistingDocument.mockReset(); documentService.persistDocument.mockReset(); });
+  beforeEach(() => { db.query.mockReset(); documentService.findExistingDocument.mockReset(); documentService.persistDocument.mockReset(); documentService.ensurePdf.mockReset().mockImplementation(async doc=>doc); });
 
   it('ancre la preuve sur scans.id avec colis, articles, quantités, relais, agent et mode', async () => {
     documentService.findExistingDocument.mockResolvedValue(null);
@@ -177,6 +178,17 @@ describe('issueForHandoff / issueForLatestHandoff (#3927 trou 2)', () => {
   it('mode exceptionnel et idempotence : un rejeu du même scan ne régénère rien', async () => {
     documentService.findExistingDocument.mockResolvedValue({ id: 'd1', reference: 'RET-1' });
     await expect(issueForHandoff(SCAN)).resolves.toEqual({ id: 'd1', reference: 'RET-1' });
+    expect(db.query).not.toHaveBeenCalled();
+    expect(documentService.persistDocument).not.toHaveBeenCalled();
+  });
+
+  it('N38 : une preuve en erreur reprend le même PDF sans nouvelle référence', async () => {
+    const existing = { id:'d1', reference:'RET-1', status:'error', pdf_content:null };
+    const recovered = { ...existing, status:'available', pdf_content:Buffer.from('%PDF-1.4') };
+    documentService.findExistingDocument.mockResolvedValue(existing);
+    documentService.ensurePdf.mockResolvedValue(recovered);
+    await expect(issueForHandoff(SCAN)).resolves.toEqual(recovered);
+    expect(documentService.ensurePdf).toHaveBeenCalledWith(existing,{dbClient:db});
     expect(db.query).not.toHaveBeenCalled();
     expect(documentService.persistDocument).not.toHaveBeenCalled();
   });
