@@ -63,6 +63,7 @@ async function run({env,identity,getHealth,plan}){
   }
   result.marked_accounts=await q("SELECT u.role::text AS role,count(*)::int AS marked FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id GROUP BY u.role ORDER BY u.role");
   result.n38_isolated_fixture=await probe(()=>require('./campaign-n38-integration').inspect({env,identity}));
+  result.n34_source_fixture=await probe(()=>require('./campaign-n34-source').inspectFixture({db,req,env,identity}));
   result.closure=require('./campaign-registry').closureReport();
   result.plan=plan.scenarios.map(s=>({id:s.id,markets:s.markets,profiles:s.profiles.map(p=>({profile:p.profile,adapter:p.adapter,canonical_stage_count:p.stages.length}))}));
   await attest();
