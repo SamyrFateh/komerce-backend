@@ -129,3 +129,15 @@ test('forwarder no-write reconciliation preserves the original intent and reject
   expect(actorDiagnostic(new ReferenceError('secret is not defined'),'OPEN_CARRIER_FORM')).toBe('LOCAL_FORWARDER_OPEN_CARRIER_FORM_UNDEFINED_SYMBOL');
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('native shipment chooser selects the exact existing option and refuses wrong readonly references',async()=>{
+ const {chooseExistingReference}=require('../../scripts/recette/local/m06-stage-checkpoint');
+ const value='EXP-2026-0008',page={};let observed='EXP-2026-0007';
+ const control={waitFor:jest.fn(),count:async()=>1,evaluate:async()=>({tag:'SELECT',matches:1}),inputValue:async()=>observed};
+ const humanSelect=jest.fn(async(_p,_c,v)=>{observed=v;}),humanFill=jest.fn();
+ await chooseExistingReference(page,control,value,{humanSelect,humanFill});
+ expect(humanSelect).toHaveBeenCalledWith(page,control,value);expect(humanFill).not.toHaveBeenCalled();
+ control.evaluate=async()=>({tag:'SELECT',matches:0});await expect(chooseExistingReference(page,control,value,{humanSelect,humanFill})).rejects.toThrow('LOCAL_SHIPMENT_OPTION_NOT_UNIQUE_OR_MISSING');
+ control.evaluate=async()=>({tag:'INPUT',readOnly:true});await chooseExistingReference(page,control,value,{humanSelect,humanFill});
+ observed='EXP-2026-0007';await expect(chooseExistingReference(page,control,value,{humanSelect,humanFill})).rejects.toThrow('LOCAL_SHIPMENT_READONLY_REFERENCE_DRIFT');
+});
