@@ -45,7 +45,7 @@ function matchesCheckout(b,f,relay,quote){
  return b?.items?.length===1&&i.product_id===f.product_id&&Number(i.quantity)===1&&deep(Object.entries(i.variant_combo||{}).sort(),Object.entries(f.variant_combo||{}).sort())&&b.payment_mode==='cash_relais'&&!b.use_wallet&&(relay===undefined||b.relais_id===relay)&&(quote===undefined||Number(b.expected_total_kmf)===quote);
 }
 async function run({env,identity,getHealth,market='KM',scenario='M02'}){
- const MARKET=market,REF=STOCK_REFS[MARKET];check(REF&&['M02','N31'].includes(scenario),'LOCAL_STOCK_PROFILE_INVALID');
+ const MARKET=market,REF=STOCK_REFS[MARKET];check(REF&&['M02','N31','N09'].includes(scenario),'LOCAL_STOCK_PROFILE_INVALID');
  const root=env.KOMERCE_RECIPE_RUNTIME,cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  check([root,cache,chrome].every(x=>typeof x==='string'&&path.isAbsolute(x)),'LOCAL_STOCK_CONFIG_INVALID');
  const defaults=JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'null');delete env.KOMERCE_RECIPE_ACCOUNTS;
@@ -67,7 +67,7 @@ async function run({env,identity,getHealth,market='KM',scenario='M02'}){
  const save=()=>fs.writeFileSync(path.join(out,'journey.json'),JSON.stringify(report,null,2));
  let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false;
  const stage=(id)=>{phase=id;console.log('[RUNNING] '+id);};
- const pass=(id,proof)=>{report.steps.push({id,state:'PASS',proof});save();console.log('[VERT] '+report.steps.length+'/4 '+id);};
+ const pass=(id,proof)=>{report.steps.push({id,state:'PASS',proof});save();console.log('[VERT] '+report.steps.length+'/'+(scenario==='N09'?3:4)+' '+id);};
  const attest=async()=>{
   const v=await getHealth('/health/version'),h=await getHealth('/health'),f=await computeDbFingerprint(db);
   const [t]=await q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
@@ -202,7 +202,44 @@ async function run({env,identity,getHealth,market='KM',scenario='M02'}){
   const added=(await q('SELECT id FROM orders WHERE user_id=$1',[scope.user_id])).filter(r=>!before.includes(r.id));
   let o=await orderRead();check(added.length===1&&added[0].id===order.id&&o.status==='pending'&&o.payment_status==='pending'&&Number(o.total_kmf)===quote,'LOCAL_STOCK_CHECKOUT_PG_DRIFT');
   const units=await q('SELECT ordinal,item_ordinal FROM order_reference_units WHERE order_id=$1',[order.id]);check(units.length===1&&Number(units[0].ordinal)===1&&Number(units[0].item_ordinal)===1,'LOCAL_STOCK_V2_LINEAGE_DRIFT');
-  pass('BUYER',{order,oracle:await oracles.assertNoHubOrTransport(db,order.id,'any'),screenshot:await shot(buyer,'01-buyer')});await buyer.ctx.close();
+  pass('BUYER',{order,oracle:await oracles.assertNoHubOrTransport(db,order.id,'any'),screenshot:await shot(buyer,'01-buyer')});
+  if(scenario==='N09'){
+   stage('N09_REMISE_REFUSED');
+   const sessionsBefore=await q("SELECT id,status,attempts FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 ORDER BY id",[scope.user_id,scope.relais_id]);
+   await humanGoto(p,BASE+'/boutique/?market='+MARKET,{waitUntil:'domcontentloaded'});
+   const track=p.locator('.k-header-actions .k-header-nav-btn[data-tab="track"]');
+   await track.waitFor({state:'visible',timeout:20000});check(await track.count()===1,'LOCAL_N09_TRACK_NAV');
+   const eligibilityPromise=p.waitForResponse(r=>r.url()===BASE+'/api/pickup/client-session/relays'&&r.request().method()==='GET',{timeout:30000});
+   await humanClick(p,track);
+   const eligibility=await eligibilityPromise,data=await eligibility.json();
+   check(eligibility.ok()&&Array.isArray(data.relays)&&!data.relays.some(x=>x.relais_id===scope.relais_id),'LOCAL_N09_UNPAID_ELIGIBLE');
+   const own=p.locator('#k-track-orders-panel-wrap .k-myorder-card[data-ref='+JSON.stringify(order.reference)+']');
+   await own.waitFor({state:'visible',timeout:25000});check(await own.count()===1&&await own.getAttribute('data-action-required')==='false','LOCAL_N09_ORDER_SCREEN_DRIFT');
+   check(await p.locator('#k-track-orders-panel-wrap [data-withdrawal-relay='+JSON.stringify(scope.relais_id)+']').count()===0&&buyer.blocked.length===0,'LOCAL_N09_CREDENTIAL_VISIBLE');
+   const clientShot=await shot(buyer,'02-no-credential');await buyer.ctx.close();
+   const r=await actor('relay');
+   // Positive witness: the exact unpaid order is present in the cash queue, so absence
+   // of a pickup action is not confused with an empty/unloaded dashboard.
+   const cash=await v44CashAction(r.page,{base:BASE,order:o,actor:r.identity,resume:true,market:MARKET});
+   check(await cash.isVisible()&&await cash.isEnabled(),'LOCAL_N09_CASH_POSITIVE_CONTROL');
+   const frame=r.page.frameLocator('#integrated-host iframe:visible'),app=frame.locator('#app');
+   const tab=app.locator('[data-do="v43-tab"][data-id="pickup"]');await tab.waitFor({state:'visible',timeout:25000});
+   check(await tab.count()===1,'LOCAL_N09_PICKUP_TAB');await humanClick(r.page,tab);
+   const heading=app.getByRole('heading',{name:'Remise client',exact:true});await heading.waitFor({state:'visible',timeout:30000});
+   const card=app.locator('.relay-order-card').filter({has:frame.getByRole('heading',{name:order.reference,exact:true})});
+   check(await card.count()===0&&await app.locator('#pickupActive').count()===0&&r.blocked.length===0,'LOCAL_N09_PICKUP_ACTION_VISIBLE');
+   const relayShot=await shot(r,'03-no-pickup-action');
+   const sessionsAfter=await q("SELECT id,status,attempts FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 ORDER BY id",[scope.user_id,scope.relais_id]);
+   check(deep(sessionsBefore,sessionsAfter)&&report.writes.length===1&&report.writes[0].key==='checkout','LOCAL_N09_UNEXPECTED_SESSION_OR_WRITE');
+   pass('N09_REMISE_REFUSED',{refusal_point:'V44_CLIENT_CREDENTIAL_AND_RELAY_ACTION_ABSENT',eligible:false,unpaid_order_visible_in_cash:true,client_screenshot:clientShot,relay_screenshot:relayShot});
+   stage('N09_NOT_COLLECTED_ORACLE');
+   const oracle=await req('./scripts/recette/canonical/negative-scenarios').oracleN09(db,{orderId:order.id,assertNoHubOrTransport:oracles.assertNoHubOrTransport});
+   pass('N09_NOT_COLLECTED_ORACLE',{oracle});await attest();
+   report.verdict='LOCAL_N09_UNPAID_UI_GATE_3_OF_3';report.full_chain_certified=false;
+   report.limits=['V44 refuses through absence of eligible credential/action; no fabricated POST or bypass; unpaid order retained; O-FIN full suite not executed'];save();
+   fs.unlinkSync(lock);lockHeld=false;return report;
+  }
+  await buyer.ctx.close();
   stage('RELAY_CASH');const relay=await actor('relay');
   const button=await v44CashAction(relay.page,{base:BASE,order:o,actor:relay.identity,resume:true,market:MARKET});
   await post(relay,'cash','/api/admin/workspaces/operations/market/'+MARKET+'/orders/'+order.reference+'/confirm-cash',()=>true,()=>humanClick(null,button),[200,201]);
