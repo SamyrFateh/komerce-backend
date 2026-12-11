@@ -21,7 +21,7 @@ function plan(id){
  check(selected.length>0,'LOCAL_SCENARIO_UNKNOWN');
  return {mode:'LOCAL_PLAN_ONLY',execution_authorized:false,verdict:'NOT_PROVEN',
   scenarios:selected.map(s=>({id:s.id,markets:s.markets,profiles:(aliases[s.id]||[s.id]).map(profile=>
-   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':profile==='M02'?'LOCAL_THREE_MARKET_STOCK_PATH_BOUND':profile==='N31'?'LOCAL_FX_DISPLAY_PARTIAL':'NOT_BOUND'}:
+   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':profile==='M02'?'LOCAL_THREE_MARKET_STOCK_PATH_BOUND':profile==='N31'?'LOCAL_FX_DISPLAY_PARTIAL':profile==='N09'?'LOCAL_THREE_MARKET_UNPAID_UI_GATE_BOUND':'NOT_BOUND'}:
    {profile,stages:[],adapter:Object.hasOwn(DIRECT_CHROMIUM_SCENARIOS,profile)?(['N01','N02','N05'].includes(profile)?'LOCAL_THREE_MARKET_STOREFRONT_BOUND':'CANONICAL_DIRECT_NOT_LOCAL_BOUND'):'NOT_REGISTERED',canonical_script:DIRECT_CHROMIUM_SCENARIOS[profile]||null})}))};
 }
 function assertEnvironment(env){
@@ -114,7 +114,7 @@ async function main(args){
  if(args[0]==='batch'&&args.length===2&&args[1]==='all'){require('./campaign-registry').assertReady(require('./campaign-registry').expand());const identity=await status();return require('./campaign-registry').runAll({env:process.env,identity,getHealth});}
  if(args[0]==='status'&&args.length===1)return status();
  if(args[0]==='preflight'&&args[1]==='all'&&args.length===2){const identity=await status();return require('./campaign-preflight').run({env:process.env,identity,getHealth,plan:plan('all')});}
- if(args[0]==='batch'&&args.length===2&&/^(?:local-stock|M02|N31)(?:-(?:KM|CM|CG))?$/.test(args[1])){const identity=await status();const match=/^(local-stock|M02|N31)(?:-(KM|CM|CG))?$/.exec(args[1]);return require('./campaign-local-stock').run({env:process.env,identity,getHealth,scenario:match[1]==='N31'?'N31':'M02',market:match[2]||'KM'});}
+ if(args[0]==='batch'&&args.length===2&&/^(?:local-stock|M02|N31|N09)(?:-(?:KM|CM|CG))?$/.test(args[1])){const identity=await status();const match=/^(local-stock|M02|N31|N09)(?:-(KM|CM|CG))?$/.exec(args[1]);return require('./campaign-local-stock').run({env:process.env,identity,getHealth,scenario:match[1]==='local-stock'?'M02':match[1],market:match[2]||'KM'});}
  if(args[0]==='batch'&&args.length===2&&/^(?:storefront|N01|N02|N05)(?:-(?:KM|CM|CG))?$/.test(args[1])){const identity=await status();const match=/^(storefront|N01|N02|N05)(?:-(KM|CM|CG))?$/.exec(args[1]);return require('./campaign-storefront').run({env:process.env,identity,getHealth,market:match[2]||'KM',scenario:match[1]==='storefront'?null:match[1]});}
  if(args[0]==='inspect-pickup'&&args.length===2&&args[1]==='M06')return inspectPickup();
  if(args[0]==='diagnose'&&args.length===2&&args[1]==='M06')return status(process.env,{diagnostic:true});
