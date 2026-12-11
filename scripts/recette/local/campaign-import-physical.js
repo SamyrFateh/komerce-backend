@@ -69,7 +69,7 @@ function controls(root,req,market,gestures){
  const src=fs.readFileSync(path.join(root,'scripts/recette/g6-hub-kombox-direct-chromium.js'),'utf8');
  const block=section(src,'async function nativeHub(','async function nativeKombox(').replace("require('./v44-r1-browser-controls')","req('./scripts/recette/v44-r1-browser-controls')");
  const bindings={...gestures,req,MK:{code:market},check};
- const native=new Function(...Object.keys(bindings),block+'\nreturn {nativeHub,dossier,manualScan,nativePack,articleScanPlan};')(...Object.values(bindings));
+ const native=new Function(...Object.keys(bindings),block+'\nreturn {nativeHub,dossier,manualScan,nativeDossier,nativePack,articleScanPlan};')(...Object.values(bindings));
  return {...native,printSource:section(src,'async function printLabels(','// Real native V44 controls only')};
 }
 async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck}){
