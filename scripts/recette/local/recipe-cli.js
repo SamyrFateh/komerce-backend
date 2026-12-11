@@ -93,6 +93,6 @@ async function main(args){
 if(require.main===module)main(process.argv.slice(2)).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{
  // Do not log raw driver errors, credentials or response bodies.
  const code=String(e.message).split(':')[0];
- console.error(/^[A-Z0-9_]+$/.test(code)?code:'LOCAL_PREFLIGHT_FAILED');process.exitCode=1;
+ console.error(/^(?:LOCAL|G6)_[A-Za-z0-9_]+$/.test(code)?code.toUpperCase():'LOCAL_PREFLIGHT_FAILED');process.exitCode=1;
 });
 module.exports={plan,assertEnvironment,assertTarget,status,main};

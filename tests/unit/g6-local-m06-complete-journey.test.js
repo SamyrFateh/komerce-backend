@@ -37,3 +37,11 @@ test('stage begins with durable intent, never records a pass for an unstarted st
   expect(()=>verifiedEvidence(root,journal.inspect(dir,c))).toThrow();
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('transition errors identify the stage and SQLSTATE without leaking exception messages',()=>{
+ const {transitionFailure}=require('../../scripts/recette/local/m06-complete-journey');
+ expect(transitionFailure(Error('LOCAL_GROUP_PROGRESS_HASH_DRIFT_early'),'VERIFY_EVIDENCE_EARLY')).toBe('LOCAL_TRANSITION_VERIFY_EVIDENCE_EARLY_LOCAL_GROUP_PROGRESS_HASH_DRIFT_EARLY');
+ expect(transitionFailure(Object.assign(Error('raw secret'),{code:'42703'}),'BIND_PO_QUERY')).toBe('LOCAL_TRANSITION_BIND_PO_QUERY_42703');
+ expect(transitionFailure(new TypeError('raw secret'),'BIND_ADAPTER_RECEIPT')).toBe('LOCAL_TRANSITION_BIND_ADAPTER_RECEIPT_TYPEERROR');
+ expect(transitionFailure(Error('raw secret'),'ATTEST_M06_RECEIVING')).not.toContain('secret');
+});
