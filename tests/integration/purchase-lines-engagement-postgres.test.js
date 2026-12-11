@@ -155,6 +155,11 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
   }
 
   beforeAll(() => {
+    if(process.env.KOMERCE_M06_ISOLATED_TEST==='1'){
+      const target=new URL(process.env.DATABASE_URL);
+      if(target.hostname!=='127.0.0.1'||target.port!=='5433'||target.pathname!=='/komerce_n38_test'||process.env.NODE_ENV!=='test'||process.env.KOMERCE_ENV!=='test'||process.env.KOMERCE_M06_TEST_MARKET!=='KM')throw Error('M06_DEDICATED_TEST_TARGET_REQUIRED');
+      require('../helpers/e2eDbKit').assertTestDatabase(process.env.DATABASE_URL);
+    }
     db.getClient.mockImplementation(async () => {
       const c = await pool.connect();
       await c.query(`SET search_path TO ${current}`);
