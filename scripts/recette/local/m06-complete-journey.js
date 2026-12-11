@@ -7,7 +7,7 @@
  * @impact-areas recette, orders, safety
  */
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process'),{createRequire}=require('node:module');
+const fs=require('node:fs'),path=require('node:path'),{spawn,spawnSync}=require('node:child_process'),{createRequire}=require('node:module');
 const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
 const {hash,childEnv,verifiedEvidence,evidenceFile}=require('./m06-stage-checkpoint');
 const {runBuyer}=require('./m06-buyer-adapter');
@@ -48,15 +48,28 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
  delete env.KOMERCE_RECIPE_ACCOUNTS;
  check(!fs.existsSync(path.join(cache,'m06-v2-checkout-'+identity.db_fingerprint+'.json')),'LOCAL_HISTORIC_LEDGER_RECONCILE_FIRST');
  const req=createRequire(path.join(root,'package.json')),{Client}=req('pg');
- const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});
+ const newDb=()=>new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});
+ let db=null;
+ const closeDb=async()=>{if(db){const old=db;db=null;await old.end();}};
  const q=async(s,p=[])=>(await db.query(s,p)).rows;
  const runtime=async()=>{
-  const [h,v,f,t]=await Promise.all([getHealth('/health'),getHealth('/health/version'),req('./services/target-identity').computeDbFingerprint(db),q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro")]);
-  check(h.target?.db_fingerprint===identity.db_fingerprint&&h.target.identity?.komerce_env==='test'&&!h.target.identity.railway_environment&&v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&f.fingerprint===identity.db_fingerprint&&t[0].name==='komerce_m06_test'&&t[0].host==='127.0.0.1'&&Number(t[0].port)===5433&&t[0].ro==='on','LOCAL_CAMPAIGN_TARGET_DRIFT');
+  // The parent must not carry a pooled HTTP socket or an idle PG session over a long Chromium actor.
+  await closeDb();
+  const part=async(label,fn)=>{try{return await fn();}catch(e){throw Error(transitionFailure(e,label));}};
+  db=newDb();
+  // pg may signal a disconnected idle connection via an error event; query/readback must still fail closed.
+  db.on('error',()=>{});
+  await part('PG_CONNECT',()=>db.connect());
+  const h=await part('HTTP_HEALTH',()=>getHealth('/health'));
+  const v=await part('HTTP_VERSION',()=>getHealth('/health/version'));
+  const f=await part('PG_FINGERPRINT',()=>req('./services/target-identity').computeDbFingerprint(db));
+  const t=await part('PG_SOCKET',()=>q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro"));
+  check(h?.target?.db_fingerprint===identity.db_fingerprint&&h.target.identity?.komerce_env==='test'&&!h.target.identity.railway_environment&&v?.commit===identity.sha&&v.flags?.stripe_mode==='test','LOCAL_CAMPAIGN_HTTP_TARGET_DRIFT');
+  require('./m06-stage-checkpoint').assertLocalDbIdentity(t[0],f,identity.db_fingerprint);
  };
  let j,transition='CONNECT';
  try{
-  await db.connect();await runtime();
+  await runtime();
   for(const [key,email] of Object.entries(EMAILS)){
    const a=await q('SELECT u.id,u.role,EXISTS(SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=u.id) AS test_account FROM users u WHERE u.email=$1',[email]);
    check(a.length===1&&a[0].role===ROLES[key]&&(!['client','relay'].includes(key)||a[0].test_account===true),'LOCAL_ACTOR_PREFLIGHT_'+key.toUpperCase());
@@ -68,7 +81,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    const d=await diagnose();
    check(d.visibility_ready===true,'LOCAL_BOUTIQUE_NOT_READY');
    env.KOMERCE_RECIPE_CLIENT_PASSWORD=accounts.client.password;
-   await runBuyer({env,identity:d,getHealth});
+   await closeDb();await runBuyer({env,identity:d,getHealth});
    j=journalState(cache,identity);
   }
   check(j?.state.completed[0]?.stage_id==='BUYER'&&!j.state.pending,'LOCAL_BUYER_PROOF_MISSING');
@@ -101,7 +114,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    const group=groupFor(last.stage_id);
    const reportPath=path.join(runRoot,group.name,'report.json');
    const report=fs.existsSync(reportPath)?read(reportPath):null;
-   const worker=spawnSync(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'m06-stage-oracle.js')],{
+   await closeDb();const worker=spawnSync(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'m06-stage-oracle.js')],{
     input:JSON.stringify({root,pg:env.KOMERCE_RECIPE_PG_PASSWORD,sha:identity.sha,fp:identity.db_fingerprint,stage:last.stage_id,order,fixture:buyerProof.fixture,report,po_id:proof.oracle?.po_id||null,director_email:EMAILS.director}),
     encoding:'utf8',env:childEnv(),windowsHide:true,timeout:60000,maxBuffer:1024*1024});
    if(worker.error||worker.status!==0){
@@ -128,8 +141,9 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    fs.mkdirSync(out);
    const payload={...scope,...params,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,fingerprint:identity.db_fingerprint,sha:identity.sha,root,chrome:env.KOMERCE_RECIPE_CHROME,run:path.basename(runRoot),slow:450,pause:1,out,completed,
     journal:{dir:j.dir,context:j.context,cache,name:g.name,group:g.stages}};
-   transition='EXECUTE_'+g.name.toUpperCase();const child=spawnSync(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'adapters',g.name+'.cjs')],{
-    cwd:root,input:Buffer.from(JSON.stringify(payload)).toString('base64')+'\n',stdio:['pipe','inherit','inherit'],env:childEnv(),windowsHide:true});
+   transition='EXECUTE_'+g.name.toUpperCase();await closeDb();
+   const child=await runActor(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'adapters',g.name+'.cjs')],{
+    cwd:root,input:Buffer.from(JSON.stringify(payload)).toString('base64')+'\n',env:childEnv(),windowsHide:true});
    transition='VERIFY_JOURNAL_'+g.name.toUpperCase();j.state=journal.inspect(j.dir,j.context);
    emit();
    if(child.status!==0||child.error||j.state.pending){console.error('RAPPORT '+path.join(runRoot,'journey.json'));throw Error(j.state.pending?'LOCAL_RECONCILIATION_REQUIRED':'LOCAL_M06_CHILD_BLOCKED_'+g.name.toUpperCase());}
@@ -143,16 +157,31 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
   console.error('[ROUGE] '+reason);
   if(j)console.error('JOURNAL '+j.dir);
   throw Error(reason);
- }finally{delete env.KOMERCE_RECIPE_CLIENT_PASSWORD;await db.end().catch(()=>{});}
+ }finally{delete env.KOMERCE_RECIPE_CLIENT_PASSWORD;await closeDb().catch(()=>{});}
+}
+// Wait without freezing the parent event loop. Keep the child output live and send credentials only through stdin.
+function runActor(executable,args,{input,...options}){
+ return new Promise(resolve=>{
+  let child;
+  try{child=spawn(executable,args,{...options,stdio:['pipe','inherit','inherit']});}
+  catch(e){resolve({status:null,error:e});return;}
+  let error;
+  child.once('error',e=>{error=e;});
+  child.stdin.on('error',e=>{error=e;});
+  child.once('close',(status,signal)=>resolve({status,signal,error}));
+  child.stdin.end(input);
+ });
 }
 // Allow only known code-like diagnostics. Never emit raw SQL, credential values or response bodies.
 function transitionFailure(e,phase){
  const safePhase=/^[A-Z0-9_]+$/.test(phase)?phase:'UNKNOWN';
  const message=String(e?.message||'');
  const code=String(e?.code||'');
+ const causeCode=String(e?.cause?.code||'');
  const reason=/^(?:LOCAL|G6)_[A-Za-z0-9_]+$/.test(message)?message.toUpperCase():
+  /^(?:UND_ERR_[A-Z_]+|E[A-Z0-9_]{2,30})$/.test(causeCode)?causeCode:
   /^[A-Z0-9_]{2,64}$/.test(code)?code:
   ['TypeError','ReferenceError','SyntaxError','RangeError'].includes(e?.name)?e.name.toUpperCase():'UNCLASSIFIED';
  return 'LOCAL_TRANSITION_'+safePhase+'_'+reason;
 }
-module.exports={GROUPS,groupFor,assertAccounts,journalState,runJourney,transitionFailure};
+module.exports={GROUPS,groupFor,assertAccounts,journalState,runJourney,transitionFailure,runActor};

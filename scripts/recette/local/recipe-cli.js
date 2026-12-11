@@ -41,9 +41,19 @@ function assertTarget({version,target,local,socket,expectedSha,expectedFingerpri
 }
 async function getHealth(pathname){
  check(['/health/version','/health','/api/health'].includes(pathname),'LOCAL_HEALTH_PATH_FORBIDDEN');
- const response=await fetch(BASE+pathname,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000)});
- check(response.ok&&response.status===200,'LOCAL_HEALTH_HTTP_'+response.status);
- return response.json();
+ // GET only: fresh connection, one bounded retry on a transient transport failure, never on a target mismatch or HTTP error.
+ for(let attempt=0;attempt<2;attempt++){
+  let response;
+  try{response=await fetch(BASE+pathname,{method:'GET',headers:{connection:'close'},redirect:'error',signal:AbortSignal.timeout(8000)});}
+  catch(e){
+   const code=String(e?.cause?.code||e?.code||'');
+   const transient=['UND_ERR_SOCKET','UND_ERR_CONNECT_TIMEOUT','ECONNRESET','ECONNREFUSED','ETIMEDOUT','EPIPE'].includes(code)||e?.name==='TimeoutError';
+   if(!transient||attempt===1)throw e;
+   await new Promise(resolve=>setTimeout(resolve,250));continue;
+  }
+  check(response.ok&&response.status===200,'LOCAL_HEALTH_HTTP_'+response.status);
+  return response.json();
+ }
 }
 async function status(env=process.env,{diagnostic=false}={}){
  assertEnvironment(env);

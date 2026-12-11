@@ -62,3 +62,19 @@ test('all eight downstream adapters use the current attested fingerprint, not a 
   expect(source).not.toMatch(/fp\.fingerprint\s*===\s*['"][a-f0-9]{24}['"]/);
  }
 });
+
+test('actor wait leaves the parent event loop responsive and does not expose stdin',async()=>{
+ const {runActor}=require('../../scripts/recette/local/m06-complete-journey');
+ let ticks=0;
+ const t=setInterval(()=>ticks++,10);
+ try{
+  const result=await runActor(process.execPath,['-e','process.stdin.resume();process.stdin.on("end",()=>setTimeout(()=>process.exit(0),100));'],{input:'test-input'});
+  expect(result.status).toBe(0);
+  expect(ticks).toBeGreaterThan(1);
+ }finally{clearInterval(t);}
+});
+test('transport errors report safe cause codes rather than opaque TypeError',()=>{
+ const {transitionFailure}=require('../../scripts/recette/local/m06-complete-journey');
+ const e=new TypeError('fetch failed',{cause:Object.assign(Error('raw secret'),{code:'UND_ERR_SOCKET'})});
+ expect(transitionFailure(e,'HTTP_HEALTH')).toBe('LOCAL_TRANSITION_HTTP_HEALTH_UND_ERR_SOCKET');
+});
