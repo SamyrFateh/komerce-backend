@@ -36,7 +36,7 @@ function bindBoxes(physical,market){
  check(equal(sorted(ids),sorted(physical.allocations.map(a=>a.allocation_id)))&&equal(ordinals.map(Number).sort((a,b)=>a-b),Array.from({length:physical.units},(_,i)=>i+1)),'LOCAL_IMPORT_SHIPMENT_GLOBAL_SCOPE_DRIFT');
  return result;
 }
-async function run({root,req,db,market,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck}){
+async function run({root,req,db,market,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null}){
  const page=director.page,BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market,R4='/api/admin/workspaces/shipping-customs/market/'+market+'/international';
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const ui=controls(root,req,market,{humanGoto,humanClick,humanFill,humanSelect,humanCheck});
@@ -69,7 +69,9 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
   if(scanned)check(boxes[0].proofs[0].event_type==='HUB_HANDOVER'&&boxes[0].proofs[0].actor_id===director.identity.id&&boxes[0].proofs[0].proof_ref===scanned,'LOCAL_IMPORT_R4_HANDOVER_API_PROOF');
   return d;
  }
- stage('HUB_SHIPMENT');
+ const edge=scenario==='N16',action=edge?'N16_BOX_NOT_DISPATCHED_FROZEN':'HUB_SHIPMENT',attempts=[];if(edge)check(plans.length===1&&typeof probe==='function','LOCAL_N16_SCOPE');
+ const negative=edge?req('./scripts/recette/canonical/negative-scenarios'):null;
+ stage(action);
  const shippedAllocations=new Set();
  for(const box of plans){
   await attest();
@@ -92,6 +94,15 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
   const linked=await q('SELECT physical_unit_id,attached_by FROM international_shipment_hub_units WHERE shipment_id=$1',[id]);
   check(linked.length===1&&linked[0].physical_unit_id===box.id&&linked[0].attached_by===director.identity.id,'LOCAL_IMPORT_SHIPMENT_ATTACH_PG');
   exactPlacement(await placement(box),box,ids);
+  if(edge){
+   const scope={orderId:order.id,boxRef:box.reference,shipmentRef:ref};
+   const before=await negative.snapN16(db,scope),custody=await scanRead(id,box);
+   check(before.box_state==='PACKED'&&before.shipment_stage==='hub_ready'&&!before.forwarder&&before.parcel_shipped===0&&custody.length===0,'LOCAL_N16_EARLY_SCOPE');
+   const body={to_stage:'handed_over',forwarder_name:'SIM-LOCAL-TRANSITAIRE-'+ref,transport_mode:box.mode,proof_ref:'SIM-LOCAL-N16-EARLY-'+ref};
+   const r=await probe(director,'n16-early',R4+'/'+encodeURIComponent(ref)+'/transition',body);
+   check([400,409,422].includes(r.http)&&equal(await negative.snapN16(db,scope),before)&&equal(await scanRead(id,box),custody),'LOCAL_N16_EARLY_HANDOVER_EFFECT');
+   attempts.push({label:'early-handover',http:r.http,code:r.code,via:'AUTHENTICATED_API_PROBE'});
+  }
   await frame.locator('.dispatch-panel').first().getByText(box.reference,{exact:true}).waitFor({state:'visible',timeout:20000});
   await ui.nativeDossier(frame,page,'pack:all');await ui.manualScan(frame,page);await humanFill(page,frame.locator('#boxScan'),label[0].qr_value);
   await gesture('dispatch-'+box.id,API+'/boxes/'+box.id+'/advance',frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(box.reference)+']'),b=>equal(b,{to_state:'DISPATCHED',box_qr_scan:label[0].qr_value,label_applied_confirmed:true}));
@@ -126,6 +137,21 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
   const parcelIds=[...new Set(items.map(i=>i.parcel_id))];for(const pid of parcelIds){const rs=items.filter(i=>i.parcel_id===pid),full=rs.every(i=>i.qty_shipped===i.quantity);check(rs.every(i=>i.parcel_status===(full?'shipped':'preparation')),'LOCAL_IMPORT_R4_PARTIAL_PARCEL_STATUS');}
   const parcelEvents=await q("SELECT p.reference,e.actor_id,e.metadata FROM parcel_events e JOIN parcels p ON p.id=e.parcel_id WHERE p.order_id=$1 AND e.event_type='shipped' AND e.metadata->>'shipment_id'=$2",[order.id,id]);
   check(equal(sorted(parcelEvents.map(e=>e.reference)),sorted(moved.result.client_parcels_shipped))&&parcelEvents.every(e=>e.actor_id===director.identity.id&&e.metadata?.proof_ref===hand.proof_ref),'LOCAL_IMPORT_R4_PARCEL_EVENT_DRIFT');
+  if(edge){
+   const scope={orderId:order.id,boxRef:box.reference,shipmentRef:ref},baseline=await negative.snapN16(db,scope),custody=await scanRead(id,box);
+   const one=box.lines[0],article=await q("SELECT l.qr_value FROM hub_scan_labels l JOIN hub_scan_label_box_scans s ON s.label_id=l.id WHERE s.box_unit_id=$1 AND s.removed_at IS NULL AND l.allocation_id=$2 ORDER BY l.unit_number LIMIT 1",[box.id,one.allocation_id]);
+   check(article.length===1,'LOCAL_N16_ARTICLE_SCOPE');
+   const b=API+'/boxes/'+box.id;
+   const plans=[['detach',{},b+'/detach'],['fill',{from_unit_id:one.receipt_unit_id,allocation_id:one.allocation_id,quantity:1,box_reference_scan:label[0].qr_value,evidence_method:'SCAN',evidence_code:article[0].qr_value},b+'/fill'],['close',{box_reference_scan:label[0].qr_value,weight_kg:2},b+'/close'],['advance',{to_state:'PACKED'},b+'/advance']];
+   for(const [key,body,endpoint] of plans){
+    const r=await probe(director,'n16-'+key,endpoint,body);
+    check([400,409,422].includes(r.http),'LOCAL_N16_POST_HANDOVER_MUTATION_ACCEPTED');
+    await negative.oracleN16(db,{...scope,baseline});check(equal(await scanRead(id,box),custody),'LOCAL_N16_CUSTODY_MUTATED');
+    attempts.push({label:key,http:r.http,code:r.code,via:'AUTHENTICATED_API_PROBE'});
+   }
+   pass(action,{attempts,box_id:box.id,shipment_ref:ref,screenshot:await shot(director,'n16-frozen')});
+   stage('N16_BOX_FROZEN_ORACLE');const oracle=await negative.oracleN16(db,{...scope,baseline});pass('N16_BOX_FROZEN_ORACLE',{oracle});return {scenario,attempts,oracle};
+  }
   results.push({shipment_id:id,shipment_ref:ref,stage:'handed_over',box_id:box.id,box_ref:box.reference,market,transport_mode:box.mode,allocations:box.allocations,units:box.units,ordinals:box.ordinals,hub_proof:proof,handoff_proof:hand.proof_ref,actor_id:director.identity.id});
  }
  const final=await allItems();check(final.every(i=>i.qty_shipped===i.quantity&&i.parcel_status==='shipped')&&final.reduce((n,i)=>n+i.qty_shipped,0)===physical.units,'LOCAL_IMPORT_R4_FINAL_SHIPPED_SCOPE');
