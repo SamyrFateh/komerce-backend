@@ -301,7 +301,9 @@ async function run({env,identity,getHealth,market='KM',scenario='M02',configurat
    const result=await require('./campaign-import-vendor').run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check});
    report.vendor=result;save();
    const physical=await require('./campaign-import-physical').run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck});
-   await attest();report.verdict='LOCAL_IMPORT_PACKED_PREFIX_ONLY';report.next_stage='HUB_SHIPMENT';report.physical=physical;report.full_chain_certified=false;report.limits=['Fixed-quote local scope; legacy or V3 conforming receipt; simulated physical events; native label preview, no hardware proof; shipment, transport, pickup and final oracles not yet wired'];save();return report;
+   report.physical=physical;save();
+   const departure=await require('./campaign-import-departure').run({root,req,db,market:MARKET,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck});
+   await attest();report.verdict='LOCAL_IMPORT_HANDED_OVER_PREFIX_ONLY';report.next_stage='FORWARDER';report.departure=departure;report.full_chain_certified=false;report.limits=['Fixed-quote local scope; legacy or V3 conforming receipt; simulated physical events; native label preview, no hardware proof; transport after Hub handover, pickup and final oracles not yet wired'];save();return report;
   }
   stage('LOCAL_RELAY_AVAILABLE');
   const frame=relay.page.frameLocator('#integrated-host iframe:visible'),app=frame.locator('#app');
