@@ -128,6 +128,21 @@ function validateForwarderNoWrite({out,runRoot=path.dirname(out),reference,state
  }
  return {intent_id:state.pending.intent_id,progress_sha256:hash(bytes)};
 }
+async function chooseExistingReference(page,control,value,{humanSelect,humanFill}){
+ check(isShipmentReference(value),'LOCAL_SHIPMENT_REFERENCE_INVALID');
+ await control.waitFor({state:'visible',timeout:25000});
+ check(await control.count()===1,'LOCAL_SHIPMENT_CONTROL_AMBIGUOUS');
+ const kind=await control.evaluate((e,ref)=>({tag:e.tagName,readOnly:e.readOnly===true,matches:e.tagName==='SELECT'?Array.from(e.options).filter(o=>o.value===ref&&!o.disabled).length:0}),value);
+ if(kind.tag==='SELECT'){
+  check(kind.matches===1,'LOCAL_SHIPMENT_OPTION_NOT_UNIQUE_OR_MISSING');
+  await humanSelect(page,control,value);
+ }else if(kind.tag==='INPUT'&&kind.readOnly){
+  check(await control.inputValue()===value,'LOCAL_SHIPMENT_READONLY_REFERENCE_DRIFT');
+ }else if(kind.tag==='INPUT'){
+  await humanFill(page,control,value);
+ }else throw Error('LOCAL_SHIPMENT_CONTROL_UNSUPPORTED');
+ check(await control.inputValue()===value,'LOCAL_SHIPMENT_SELECTED_REFERENCE_DRIFT');
+}
 function actorDiagnostic(e,phase){
  const safePhase=/^[A-Z0-9_]+$/.test(phase)?phase:'UNKNOWN';
  const code=safeFailure(e);
@@ -149,4 +164,4 @@ async function holdFailure(browser,page,out,stage){
  console.log('RAPPORT '+path.join(out,'progress.json')+' — navigateur fige. Fermez toutes les fenetres pour rendre la main.');
  await new Promise(resolve=>{if(!browser.isConnected()||browser.contexts().every(c=>c.pages().length===0))return resolve();browser.once('disconnected',resolve);for(const c of browser.contexts())for(const p of c.pages())p.on('close',()=>{if(browser.contexts().every(c=>c.pages().length===0))resolve();});});
 }
-module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic};
+module.exports={hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference};
