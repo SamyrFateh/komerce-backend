@@ -69,7 +69,10 @@ async function session(){
  phase='LOGIN_IDENTITY';const me=await page.request.get('/api/auth/me');const identity=await me.json();check(me.ok()&&identity.role==='agent_transitaire'&&identity.email===input.email,'LOCAL_ACTOR_MISMATCH');return {page,ctx,blocked};
 }
 function r4Factory(){
- const s=src('v44-r4-m01-checkpoint.js');
+ const source=src('v44-r4-m01-checkpoint.js');
+ const referenceFill=/await humanFill\(page,\s*reader\.locator\('\[name="reference"\]'\),\s*checkpoint\.shipment_ref\);/g;
+ check([...source.matchAll(referenceFill)].length===2,'LOCAL_R4_REFERENCE_SOURCE_DRIFT');
+ const s=source.replace(referenceFill,'await chooseExistingReference(page, reader.locator(\'[name="reference"]\'), checkpoint.shipment_ref, {humanSelect,humanFill});');
  const sharedR4=req('./scripts/recette/v44-r4-m01-checkpoint');
  const isDeepStrictEqual=require('node:util').isDeepStrictEqual;
  const localRequire=name=>{if(name==='./canonical/actors/human-gestures')return gestures;throw Error('LOCAL_R4_REQUIRE '+name);};
@@ -79,7 +82,7 @@ function r4Factory(){
   const json=await gesture({page,blocked},activeKey,endpoint.slice(BASE.length),button,b=>isDeepStrictEqual(b,body));
   check(json.ok===true,'LOCAL_R4_RESPONSE_INVALID');return {status:report.events.at(-1).http,result:json.result};
  };
- const bindings={BASE,UUID,REF:/^[A-Za-z0-9_-]{1,96}$/,REFERENCE:REF,requireProof:check,require:localRequire,exactHandoverPost,qualifyPostgres:sharedR4.qualifyPostgres,qualifyApi:sharedR4.qualifyApi,goldenQuantity:req('./scripts/recette/v44-r1-browser-controls').goldenQuantity,isDeepStrictEqual};
+ const bindings={chooseExistingReference:require('../m06-stage-checkpoint').chooseExistingReference,BASE,UUID,REF:/^[A-Za-z0-9_-]{1,96}$/,REFERENCE:REF,requireProof:check,require:localRequire,exactHandoverPost,qualifyPostgres:sharedR4.qualifyPostgres,qualifyApi:sharedR4.qualifyApi,goldenQuantity:req('./scripts/recette/v44-r1-browser-controls').goldenQuantity,isDeepStrictEqual};
  const transport=section(s,'const TRANSPORT_STEPS =','const customsReference =').replaceAll('SIM-STAGING-','SIM-LOCAL-').replace("step && env.GITHUB_EVENT_NAME === 'issues'","step && env.LOCAL_TECHNICAL_ONLY === true");
  const f=new Function(...Object.keys(bindings),section(s,'async function navigateNative(','// Reconcile the exact marked order')+section(s,'async function scanHandover(','async function transitionHandover(')+section(s,'async function openProofPanel(','const TRANSPORT_STEPS =')+transport+'\nreturn {navigateNative,scanHandover,priorScan,openCarrier,qualifyPostgres,qualifyApi,continueTransport,TRANSPORT_STEPS,transportSnapshot};')(...Object.values(bindings));
  return {...f,setKey:key=>{activeKey=key;}};
