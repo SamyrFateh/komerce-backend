@@ -94,13 +94,37 @@ async function exactSessionPost({page,tail,body,gesture,blocked}){
  const endpoint='/api/pickup/client-session'+tail;
  check(!armed&&(/^\/api\/pickup\/client-session\/open$/.test(endpoint)||/^\/api\/pickup\/client-session\/[a-f0-9-]{36}\/(scan|confirm)$/.test(endpoint)),'LOCAL_PICKUP_ENDPOINT');
  const key=endpoint.endsWith('/open')?'open':endpoint.endsWith('/scan')?'scan-'+(journal.filter(x=>x.key.startsWith('scan-')).length+1):'confirm';
+ const frame=page.frameLocator('#integrated-host iframe');
+ const action=frame.locator('[data-do="'+(key==='open'?'pickup-auth':key==='confirm'?'pickup-finish':'phone-submit')+'"]');
+ await action.waitFor({state:'visible',timeout:25000});check(await action.count()===1&&await action.isEnabled(),'LOCAL_PICKUP_ACTION_NOT_READY');
+ const previous=await action.elementHandle();check(previous,'LOCAL_PICKUP_ACTION_HANDLE_MISSING');
  await runtime();console.log('[RUNNING] M06_CLIENT_PICKUP / '+key);
  const ticket={key,endpoint,validate:b=>deep(b,body),count:0,ctx:page.context()};armed=ticket;
  try{
   const [response]=await Promise.all([page.waitForResponse(r=>r.url()===BASE+endpoint&&r.request().method()==='POST',{timeout:35000}),gesture()]);
   check(ticket.count===1&&response.status()===200&&blocked.length===0,'LOCAL_PICKUP_HTTP_'+key+'_'+response.status());
-  report.events.push({key,http:response.status()});save();console.log('[PASS] HTTP 200 / '+key);return await response.json();
- }finally{armed=null;}
+  report.events.push({key,http:response.status()});save();console.log('[PASS] HTTP 200 / '+key);
+  const json=await response.json();
+  // A 200 only proves the mutation. Wait for a new render AND the server reread acknowledgement.
+  try{
+   await previous.waitForElementState('hidden',{timeout:30000});
+   const active=frame.locator('#pickupActive');
+   if(key==='confirm')await active.waitFor({state:'detached',timeout:30000});
+   else{
+    check(Array.isArray(json.orders)&&json.orders.length===1&&json.orders[0].reference===REF&&Number.isInteger(json.orders[0].scanned)&&json.orders[0].available===3,'LOCAL_PICKUP_REFRESH_RESPONSE_SCOPE');
+    await active.getByRole('heading',{name:'Retrait autorisé',exact:true}).waitFor({state:'visible',timeout:30000});
+    await active.getByText(json.orders[0].scanned+' / 3 scanné(s)',{exact:true}).waitFor({state:'visible',timeout:30000});
+    if(key.startsWith('scan-')){
+     const scanner=frame.locator('#phoneScan');
+     await scanner.waitFor({state:'visible',timeout:30000});
+     check(await scanner.inputValue()===''&&await frame.locator('[data-do="phone-submit"]').isEnabled(),'LOCAL_PICKUP_SCANNER_NOT_READY_AFTER_REFRESH');
+    }
+   }
+   await frame.locator('#toast').filter({hasText:'Enregistré par le serveur ; lecture rafraîchie.'}).waitFor({state:'visible',timeout:30000});
+   console.log('[PASS] RELECTURE UI / '+key);
+  }catch(e){const m=String(e?.message||'');throw Error(/^LOCAL_PICKUP_[A-Z_]+$/.test(m)?m:'LOCAL_PICKUP_REFRESH_NOT_CONFIRMED_'+key.replaceAll('-','_').toUpperCase());}
+  return json;
+ }finally{armed=null;await previous.dispose().catch(()=>{});}
 }
 async function issueCredential(row,checkpoint,client){
  const pg=(await db.query("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts e ON e.user_id=u.id JOIN orders o ON o.user_id=u.id WHERE o.id=$1 AND o.reference=$2 AND o.relais_id=$3 AND o.status='available' AND o.payment_status='paid' AND o.simulation_scope IS NULL AND u.role='client' AND u.email=$4",[ID,REF,row.relais_id,input.actors.client.email])).rows;
