@@ -36,6 +36,8 @@ describe('local campaign scope',()=>{
   expect(c.byScenario.find(x=>x.id==='N28')).toMatchObject({required:3,bound:3});
   expect(c.byScenario.find(x=>x.id==='N30')).toMatchObject({required:3,bound:3});
   expect(c.byScenario.find(x=>x.id==='N33')).toMatchObject({required:3,bound:3});
+  for(const id of ['M01','M04','M05','N37'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:3});
+  for(const id of ['N35','N38'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:0,partial:3});
   expect(c.byScenario.find(x=>x.id==='N31')).toMatchObject({required:3,bound:0,partial:3});
  });
 });
@@ -95,4 +97,13 @@ test('N28 rejects phantom or duplicate collection effects',()=>{
  expect(()=>assertN28State({...open,scans:1},false)).toThrow('LOCAL_N28_PG_STATE_DRIFT');
  expect(()=>assertN28State({...consumed,scans:2},true)).toThrow('LOCAL_N28_PG_STATE_DRIFT');
  expect(()=>assertN28State({...consumed,session_status:'OPEN'},true)).toThrow('LOCAL_N28_PG_STATE_DRIFT');
+});
+
+test('N37 requires actual PDF owner download, two other actors and anonymous denial',()=>{
+ const {assertDocumentAccess}=require('../../scripts/recette/local/campaign-import-final');
+ const downloads=[{type:'invoice',http:200,pdf:true},{type:'pickup_proof',http:200,pdf:true}],owner={list_http:200,downloads};
+ const refused=downloads.map(x=>({...x,http:403,pdf:false})),other={list_http:200,count:0,downloads:refused},anonymous=downloads.map(x=>({type:x.type,http:401}));
+ expect(assertDocumentAccess(owner,[other,other],anonymous)).toBe(true);
+ expect(()=>assertDocumentAccess(owner,[other,{...other,count:1}],anonymous)).toThrow('LOCAL_N37_FOREIGN_DOCUMENT_DISCLOSURE');
+ expect(()=>assertDocumentAccess(owner,[other,other],[{http:200},{http:401}])).toThrow('LOCAL_N37_ANONYMOUS_DOCUMENT_DISCLOSURE');
 });

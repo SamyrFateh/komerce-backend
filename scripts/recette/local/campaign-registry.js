@@ -13,13 +13,16 @@ const {randomUUID,createHash}=require('node:crypto'),fs=require('node:fs'),path=
 const check=(v,c)=>{if(!v)throw Error(c)};
 const SPLITS=Object.freeze({N03:['SUSPENDED','ROUTE_MISSING'],N05:['NO_ACTIVE_SKU','SOI_INCOMPLETE'],N26:['N26a','N26b'],N39:['N39F1','N39F2','N39F3']});
 const handlers=Object.freeze({
- M01:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'NOMINAL_14_STAGE_CANDIDATE_REQUIRES_RUNTIME_QUALIFICATION_AND_FINAL_ORACLES',ready:false}),
+ M01:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'NOMINAL_14_STAGE_WITH_FINANCE_DOCUMENT_NOTIFICATION_AND_CANONICAL_ECO_ORACLES_CANDIDATE',ready:true}),
  M03:Object.freeze({family:'MIXED_MULTI_PO',module:'./campaign-local-stock',scope:'LOCAL_FIRST_PICKUP_PREFIX_ONLY_THREE_CONTRACTUAL_SOURCES',ready:false}),
  M02:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_TECHNICAL_ONLY',ready:true}),
  N04:Object.freeze({family:'LOCAL_STOCK',module:'./campaign-local-stock',scope:'LOCAL_PDP_OVERSTOCK_AND_ZERO_STOCK_REFUSAL_PROBES_CANDIDATE',ready:true}),
  N07:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_DOUBLE_CLICK_DELTA_WITH_FIN_ORACLE',ready:true}),
  N08:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_CANONICAL_REPLAY_DELTA_WITH_FIN_ORACLE',ready:true}),
  N33:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_AND_IMPORT_TWO_VARIANT_GESTURES_AND_PG_ORACLES',ready:true}),
+ N35:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_ECO_ORACLE_FLOOR_AND_N3_UNPROVEN',ready:false}),
+ N37:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_DOCUMENT_OWNER_FOREIGN_AND_ANONYMOUS_ACCESS_ORACLES_CANDIDATE',ready:true}),
+ N38:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_RESUME_DRY_RUN_ONLY_NO_FAULT_INJECTION',ready:false}),
  N11:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_SHARED_PURCHASING_EDGE_CANDIDATE',ready:true}),
  N12:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_SHARED_PURCHASING_EDGE_CANDIDATE',ready:true}),
  N13:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_SHARED_PURCHASING_EDGE_CANDIDATE',ready:true}),
