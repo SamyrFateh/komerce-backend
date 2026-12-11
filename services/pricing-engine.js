@@ -351,6 +351,21 @@ async function recommend(input, options = {}) {
       // la douane n'est jamais estimée par taux théorique ; la marge cible du moment.
       customs_status: cdr.customs_estimate_status || 'not_estimated',
       target_margin_pct: prices.target_margin_pct,
+      // Persist through the existing immutable checkout cost snapshot. This is
+      // an economic reference, not a market price decision or a new cost writer.
+      minimum_safe_floor: {
+        schema: 'N1_N2_MINIMUM_SAFE_V1',
+        authority: prices.price_authority,
+        fixed_structure_in_price: prices.fixed_structure_in_price,
+        n1_unit_kmf: flowVariableCost,
+        n2_unit_kmf: businessVariableCost,
+        variable_unit_kmf: cdr.variable_cost_estimated_kmf,
+        safety_margin_pct: prices.safety_margin_pct,
+        minimum_safe_unit_kmf: prices.minimum_safe_price_kmf,
+        safety_buffer_unit_kmf: cdr.variable_cost_estimated_kmf * prices.safety_margin_pct / 100,
+        rounding_adjustment_unit_kmf: prices.minimum_safe_price_kmf -
+          cdr.variable_cost_estimated_kmf * (1 + prices.safety_margin_pct / 100),
+      },
     },
 
     current_price_kmf: currentPrice == null ? null : r(currentPrice),

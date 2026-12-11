@@ -21,7 +21,7 @@ const handlers=Object.freeze({
  N08:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CHECKOUT_CANONICAL_REPLAY_DELTA_WITH_FIN_ORACLE',ready:true}),
  N10:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_CANONICAL_INVALID_SIGNATURE_DUPLICATE_AND_NO_SETTLEMENT_ORACLES_MARKED_FIXTURE_REQUIRED',ready:true}),
  N33:Object.freeze({family:'CHECKOUT',module:'./campaign-local-stock',scope:'LOCAL_AND_IMPORT_TWO_VARIANT_GESTURES_AND_PG_ORACLES',ready:true}),
- N35:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_ECO_AND_N3_SNAPSHOT_READBACK_FLOOR_UNPROVEN',ready:false}),
+ N35:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_CAUSAL_ALLOCATIONS_AND_PERSISTED_N1_N2_MINIMUM_SAFE_FLOOR_DETAIL_CANDIDATE',ready:true}),
  N36:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_MANUAL_PLACEMENT_AND_TYPED_ALIASES_ON_SHARED_CHAIN_CANDIDATE',ready:true}),
  N37:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'LOCAL_DOCUMENT_OWNER_FOREIGN_AND_ANONYMOUS_ACCESS_ORACLES_CANDIDATE',ready:true}),
  N38:Object.freeze({family:'IMPORT',module:'./campaign-local-stock',scope:'CANONICAL_RESUME_DRY_RUN_ONLY_NO_FAULT_INJECTION',ready:false}),
@@ -63,9 +63,8 @@ const handlers=Object.freeze({
 const OPEN_GAPS=Object.freeze({
  M06:Object.freeze({code:'C04_QUALIFIED_MULTI_SELLER_CONTRACT',type:'PRODUCT_CONTRACT',detail:'Current qualified local purchase form requires one exact registered seller and explicitly hides legacy multi-seller allocations. C04 requires three distinct vendors and balanced actual proof; do not replay archived M06 or loosen supplier qualification.'}),
  N26a:Object.freeze({code:'LOCAL_PSP_CAPTURE_REFUND_FIXTURE',type:'ISOLATED_PROVIDER_FIXTURE',detail:'Canonical partial-line refund requires confirmed original PSP capture and sandbox execution. No external provider traffic is authorized locally. Dedicated isolated payment adapter/fixture required; wallet SAV is a distinct scenario.'}),
- N27:Object.freeze({code:'RELIQUAT_AFTER_PARTIAL_PICKUP_AUTHORITY',type:'PRODUCT_CONTRACT',detail:'Canonical runner stops at a screen survey and has no line-level cancellation oracle. Need explicit F1/F2/F3 authority on only uncollected articles, without cancelling the collected unit.'}),
+ N27:Object.freeze({code:'RELIQUAT_STAGING_ONLY_RESERVATION',type:'ENVIRONMENT_CONTRACT',detail:'Existing n27-remnant-cancellation-service reads F1/F2/F3 and delegates to local refund liability reservation; the HTTP routes explicitly require staging and N27_REMNANT_RESERVATIONS_ENABLED=1. Keep this gate. A dedicated isolated qualification of the reservation and collected-unit exclusion is still needed.'}),
  N34:Object.freeze({code:'DEDICATED_SOURCE_INTEGRITY_PROOF',type:'BLOCKED_TOOL_PUBLICATION',detail:'Dedicated system-supplier guard and original explicit-source lineage proof remain unpublished. Do not substitute catalogue reads for actual immutability negatives.'}),
- N35:Object.freeze({code:'DECISIONAL_FLOOR_DETAIL_PERSISTENCE',type:'ECONOMIC_CONTRACT',detail:'Canonical allocations and new N1/N2 contribution/N3 snapshot readback are wired; persisted decisional floor versus its detailed components is not demonstrated.'}),
  N38:Object.freeze({code:'SCOPED_POSTCOMMIT_FAILURE_AND_RECOVERY',type:'ISOLATED_FAULT_FIXTURE',detail:'Dry-run reconciliation is wired. Real scoped post-commit failure, trace and idempotent recovery are missing. Never execute unrestricted global document reconciliation on cloned data.'})
 });
 function baseProfile(id){return canonical.SCENARIO_PROFILES[id]?.base||id;}

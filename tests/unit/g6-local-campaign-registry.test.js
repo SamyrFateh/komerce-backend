@@ -37,7 +37,8 @@ describe('local campaign scope',()=>{
   expect(c.byScenario.find(x=>x.id==='N30')).toMatchObject({required:3,bound:3});
   expect(c.byScenario.find(x=>x.id==='N33')).toMatchObject({required:3,bound:3});
   for(const id of ['M01','M04','M05','N37'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:3});
-  for(const id of ['N35','N38'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:0,partial:3});
+  expect(c.byScenario.find(x=>x.id==='N35')).toMatchObject({required:3,bound:3,partial:0});
+  expect(c.byScenario.find(x=>x.id==='N38')).toMatchObject({required:3,bound:0,partial:3});
   expect(c.byScenario.find(x=>x.id==='N39')).toMatchObject({required:9,bound:9});
   expect(c.byScenario.find(x=>x.id==='M03')).toMatchObject({required:1,bound:1});
   expect(c.byScenario.find(x=>x.id==='N10')).toMatchObject({required:3,bound:3});
@@ -148,18 +149,20 @@ test('M03 import ordinal subset must exclude exactly the previously collected lo
 
 test('remaining cells have exact actionable blockers without changing readiness',()=>{
  const {closureReport,expand}=require('../../scripts/recette/local/campaign-registry');const r=closureReport();
- expect(r.fully_bound_scenarios).toBe(40);expect(r.bound_cells).toBe(133);expect(r.unclassified).toEqual([]);
- expect(r.blockers.map(x=>x.profile)).toEqual(['M06','N26a','N27','N34','N35','N38']);
+ expect(r.fully_bound_scenarios).toBe(41);expect(r.bound_cells).toBe(136);expect(r.unclassified).toEqual([]);
+ expect(r.blockers.map(x=>x.profile)).toEqual(['M06','N26a','N27','N34','N38']);
  expect(r.blockers.flatMap(x=>x.cells).sort()).toEqual(expand().filter(x=>!x.ready).map(x=>x.key).sort());
  expect(r.execution_authorized).toBe(false);
 });
-test('N35 persisted N1/N2 contribution excludes N3, floor remains explicitly unproven',()=>{
+test('N35 persisted N1/N2 contribution and floor independently reconcile, excluding N3',()=>{
  const {assertEconomicSnapshot}=require('../../scripts/recette/local/campaign-import-final');
  const classify=x=>({freight:'variable_actual',risk_provision:'provision',fixed_overhead:'structure_legacy'})[x]||'unknown';
- const r={item_id:'i',imputation_id:'p',order_id:'o',snapshot_order_id:'o',product_id:'p',snapshot_product_id:'p',quantity:1,snapshot_quantity:1,pricing_source:'pricing-engine',n1:'50.00',n2:'10.00',n3:null,variable_total:'60.00',sale_total:'100.00',margin:'40.00',unit_price:'100.00',cost_types:['freight']};
- expect(assertEconomicSnapshot([r],60,classify)).toMatchObject({n3_in_order:false,contribution_kmf:40,floor_total_equals_detail:'NOT_PROVEN_NO_PERSISTED_DECISIONAL_FLOOR'});
+ const r={item_id:'i',imputation_id:'p',order_id:'o',snapshot_order_id:'o',product_id:'p',snapshot_product_id:'p',quantity:1,snapshot_quantity:1,pricing_source:'pricing-engine',n1:'50.00',n2:'10.00',n3:null,variable_total:'60.00',sale_total:'100.00',margin:'40.00',unit_price:'100.00',cost_types:['freight'],cost_breakdown:{landed_relay:{product_purchase:30,sourcing:0,hub:0,packaging:0,freight:20,customs:0,port_transitary:0,local_distribution:0,relay:0},business:{payment:8,risk_provision:2,fixed_overhead:999},minimum_safe_floor:{schema:'N1_N2_MINIMUM_SAFE_V1',authority:'ECONOMIC_REFERENCE_NOT_MARKET_DECISION',fixed_structure_in_price:false,n1_unit_kmf:50,n2_unit_kmf:10,variable_unit_kmf:60,safety_margin_pct:10,minimum_safe_unit_kmf:70,safety_buffer_unit_kmf:6,rounding_adjustment_unit_kmf:4}}};
+ expect(assertEconomicSnapshot([r],60,classify)).toMatchObject({n3_in_order:false,contribution_kmf:40,floor_total_equals_detail:true,minimum_safe_floor_total_kmf:70});
  expect(()=>assertEconomicSnapshot([{...r,n3:1}],60,classify)).toThrow('LOCAL_N35_N3_OR_INCOMPLETE_SNAPSHOT');
  expect(()=>assertEconomicSnapshot([{...r,cost_types:['fixed_overhead']}],60,classify)).toThrow('LOCAL_N35_STRUCTURE_IN_ORDER_COST');
  expect(()=>assertEconomicSnapshot([{...r,margin:'60.00'}],60,classify)).toThrow('LOCAL_N35_N1_N2_CONTRIBUTION_DRIFT');
  expect(()=>assertEconomicSnapshot([r],61,classify)).toThrow('LOCAL_N35_ORDER_ESTIMATE_DRIFT');
+ expect(()=>assertEconomicSnapshot([{...r,cost_breakdown:null}],60,classify)).toThrow('LOCAL_N35_FLOOR_DETAIL_MISSING');
+ expect(()=>assertEconomicSnapshot([{...r,cost_breakdown:{...r.cost_breakdown,minimum_safe_floor:{...r.cost_breakdown.minimum_safe_floor,minimum_safe_unit_kmf:80}}}],60,classify)).toThrow('LOCAL_N35_FLOOR_SUM_DRIFT');
 });
