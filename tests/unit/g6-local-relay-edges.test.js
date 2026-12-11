@@ -67,3 +67,17 @@ test('N29 refuses wrong status codes',async()=>{
  const base={scenario:'N29',db:{query:async()=>({rows:[row]})},order:{id:'o',reference:'R'},actors:{agent:act('a'),client:act('c')},fixture:{},identity:ident,stage:()=>{},pass:()=>{},attest:async()=>{},shot:async()=>'s',oracles:{},negative:{},syntheticCode:()=>'Z'};
  await expect(e.run({...base,probe:async()=>({http:403})})).rejects.toThrow('401_NOT_PROVEN');
 });
+
+test('native SAV suffix rejects non-loopback and a non-collected order before any writer',async()=>{
+ const stage=jest.fn(),post=jest.fn(),db={query:jest.fn(async()=>({rows:[{reference:'R',user_id:'u',relais_id:'r',status:'available',payment_status:'paid'}]}))};
+ const base={scenario:'N25',db,order:{id:'o',reference:'R'},scope:{user_id:'u',relais_id:'r',agent_id:'a'},relay:{identity:{id:'a'}},stage,post};
+ await expect(e.sav({...base,BASE:'https://example.invalid'})).rejects.toThrow('LOCAL_SAV_SCOPE');
+ await expect(e.sav({...base,BASE:'http://127.0.0.1:3917'})).rejects.toThrow('LOCAL_SAV_ORDER_SCOPE');
+ expect(stage).not.toHaveBeenCalled();expect(post).not.toHaveBeenCalled();
+});
+test('N25/N26b share the post-collection canonical checkpoint',()=>{
+ for(const id of ['N25','N26b']){
+  const stages=canonical.SCENARIO_STAGE_IDS[id];
+  expect(stages.slice(-3)).toEqual(['LOCAL_CLIENT_PICKUP',...e.CELLS[id].stages]);
+ }
+});
