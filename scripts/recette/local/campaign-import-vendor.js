@@ -81,6 +81,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   commitment.push({po_id:po.id,amount:quote.amount,currency:quote.currency,internal_only:true});
  }
  pass('HUB_COMMITMENT',{pos:commitment,screenshot:await shot(director,'04-commitment')});
+ if(scenario==='N39F2')return {commitment_only:true,pos:commitment};
  stage('HUB_VENDOR_READINESS');const readiness=[];
  for(const {po,open} of expected){
   const h=await read(po,'notified');check(!h.sent_at&&!h.supplier_order_id,'LOCAL_IMPORT_VENDOR_ALREADY_SENT');

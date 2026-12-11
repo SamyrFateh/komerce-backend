@@ -71,7 +71,7 @@ async function run(args){
  return {...imported,verdict:'LOCAL_N33_TWO_VARIANT_PATHS_TECHNICAL_ONLY',variant_mode:'BOTH',variant_legs:[local,imported],full_chain_certified:false};
 }
 async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null}){
- const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N37','N38'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge;
+ const vendorEdge=['N11','N12','N13','N14','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
  const MARKET=market,mixed=importPrefix===true&&scenario==='M03'&&market==='KM'&&configuration==='C05',importing=importPrefix===true&&(scenario==='M01'||mixed||importEdge),REF=importing&&!mixed?'KPR-000165':STOCK_REFS[MARKET];check(STOCK_REFS[MARKET]&&(['M02','N04','N06','N28','N30','N31','N09','N07','N08','N33'].includes(scenario)||relayV2||crossMarket||savEdge||mixed||importing&&(['C01','C02','C03'].includes(configuration)||importEdge&&configuration===null)),'LOCAL_STOCK_PROFILE_INVALID');
  const edge=['N07','N08','N33'].includes(scenario),multi= scenario==='N33',stockEdge=scenario==='N04',priceEdge=scenario==='N06',importVariant=multi&&variantMode==='IMPORT';
@@ -97,7 +97,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  fs.mkdirSync(out);const report={schema:'G6_LOCAL_STOCK_V1',scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_effects:false,steps:[],writes:[],verdict:'NOT_PROVEN',...(multi?{variant_mode:variantMode}:{})};
  const save=()=>fs.writeFileSync(path.join(out,'journey.json'),JSON.stringify(report,null,2));
  const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
- const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:scenario==='N26b'?'N26-N26b-'+MARKET:importEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
+ const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:scenario==='N26b'?'N26-N26b-'+MARKET:cancelEdge?'N39-'+scenario+'-'+MARKET:importEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
  const journalDir=path.join(out,'journal'),evidenceDir=path.join(out,'evidence');
  if(!stockEdge&&!priceEdge)journal.create(journalDir,context);fs.mkdirSync(evidenceDir);
  let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false,intent=null,basket=null,secondOrder=null,foreignOrder=null,foreignArticle=null,heldCustoms=null,zeroStock=null,n04Baseline=null;
@@ -682,6 +682,14 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   await post(relay,'cash','/api/admin/workspaces/operations/market/'+MARKET+'/orders/'+order.reference+'/confirm-cash',()=>true,()=>humanClick(null,button),[200,201]);
   o=await orderRead();check(o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_STOCK_CASH_PG_DRIFT');
   pass('RELAY_CASH',{oracle:mixed?await mixedOracle.assertMixedPhase(db,order.id,'structure'):importing?{paid:true,cash_count:o.cash_count,control_count:o.control_count}:await oracles.assertNoHubOrTransport(db,order.id,'cash'),screenshot:await shot(relay,'02-cash')});
+  const cancelAt=async()=>{
+   const customer=await actor('client');
+   try{
+    report.cancellation=await require('./campaign-import-final').cancelAt({scenario,db,order,scope,customer,market:MARKET,stage,pass,post,attest,shot,humanGoto,humanClick,report,negative:req('./scripts/recette/canonical/negative-scenarios'),oracles});
+    assertFinished();await attest();report.verdict='LOCAL_'+scenario+'_CANCEL_TECHNICAL_ONLY';report.next_stage=null;report.full_chain_certified=false;report.limits=['Real local customer cancellation, exact canonical phase and wallet/PO readback; no external payment or staging certification'];save();fs.unlinkSync(lock);lockHeld=false;return report;
+   }finally{await customer.ctx.close();}
+  };
+  if(scenario==='N39F1'){await relay.ctx.close();return await cancelAt();}
   if(importing&&!mixed){
    await relay.ctx.close();stage('HUB_PO');
    const director=await actor('director'),grants=await director.page.request.get('/api/hub/administration');check(grants.ok()&&(await grants.json()).viewer_grants?.purchase_commitment===true,'LOCAL_IMPORT_DIRECTOR_GRANT');
@@ -712,6 +720,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     const b=await r.json();w.state='HTTP_ACK';w.http=r.status();save();return {http:r.status(),code:b.code||b.error?.code||null,quarantined:b.quarantined===true};
    };
    const result=await vendor.run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario,restricted:scenario==='N12'?await actor('hub'):null,probe,oracles});
+   if(scenario==='N39F2'){check(result?.commitment_only===true,'LOCAL_N39F2_COMMITMENT_CHECKPOINT');await director.ctx.close();return await cancelAt();}
    if(vendorEdge){
     report.vendor=result;save();await attest();
     if(scenario==='N14'){report.receipt=await require('./campaign-import-physical').run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario,probe});save();}
@@ -733,6 +742,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    const departure=await require('./campaign-import-departure').run({root,req,db,market:MARKET,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario,probe:logProbe});
    if(scenario==='N16')return await finishLogistics(departure);
    report.departure=departure;save();await director.ctx.close();
+   if(scenario==='N39F3')return await cancelAt();
    const carrier=await actor('forwarder');
    if(scenario==='N17'){
     const hub=await actor('director'),localRelay=await actor('relay');

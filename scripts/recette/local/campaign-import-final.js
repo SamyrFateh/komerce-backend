@@ -76,4 +76,50 @@ async function dryRun({admin,order,attest,persistIntent,report,save,db,negative}
  check(r.status()===200&&j.dry_run===true&&j.issued===0&&j.failed===0&&j.families,'LOCAL_N38_DRY_RUN_NOT_PROVEN');
  return {via:'API_PROBE_NO_SCREEN_GESTURE',http:200,dry_run:true,issued:0,failed:0,families:j.families};
 }
-module.exports={assertDocumentAccess,documentAccess,finalReadback,dryRun};
+function assertCancelBoundary(scenario,before,after,attempt){
+ check(before?.credits===0&&before.refunds===0&&before.psp_intents===0&&after?.psp_intents===0,'LOCAL_N39_BASELINE_OR_EXTERNAL_INTENT');
+ if(scenario==='N39F1'){
+  check(before.commitments===0&&before.active_lines>=1&&attempt?.http===200&&attempt.request_sent===true&&after.status==='cancelled'&&after.credits===1&&after.refunds===1&&after.active_lines===0,'LOCAL_N39_F1_EFFECT_DRIFT');
+ }else{
+  check(['N39F2','N39F3'].includes(scenario)&&before.commitments>=1&&before.active_lines>=1&&after.status===before.status&&after.commitments===before.commitments&&after.active_lines===before.active_lines&&after.credits===0&&after.refunds===0&&attempt?.request_sent===true&&[403,422].includes(attempt.http)&&attempt.message_visible===true,'LOCAL_N39_REFUSAL_EFFECT_DRIFT');
+ }
+ return true;
+}
+async function cancelAt({scenario,db,order,scope,customer,market,stage,pass,post,attest,shot,humanGoto,humanClick,report,negative,oracles}){
+ check(['N39F1','N39F2','N39F3'].includes(scenario)&&customer.identity.id===scope.user_id&&customer.identity.role==='client','LOCAL_N39_ACTOR_SCOPE');
+ await attest();
+ const {rows:[o]}=await db.query("SELECT o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.simulation_scope,m.code market,o.display_currency,o.display_total_amount,o.display_parity_snapshot FROM orders o JOIN markets m ON m.id=o.market_id WHERE o.id=$1",[order.id]);
+ check(o?.reference===order.reference&&o.user_id===scope.user_id&&o.relais_id===scope.relais_id&&o.market===market&&o.payment_status==='paid'&&o.simulation_scope==='G6-LOCAL'&&!['cancelled','refunded','collected'].includes(o.status),'LOCAL_N39_ORDER_SCOPE');
+ const before=await negative.cancelEffects(db,order.id);
+ check(before.credits===0&&before.refunds===0&&before.psp_intents===0&&before.active_lines>=1&&(scenario==='N39F1'?before.commitments===0:before.commitments>=1),'LOCAL_N39_PRECONDITION_DRIFT');
+ if(scenario==='N39F3'){
+  const {rows:[x]}=await db.query("SELECT count(DISTINCT s.id)::int n FROM international_shipments s JOIN international_shipment_hub_units h ON h.shipment_id=s.id JOIN hub_box_effective_placements p ON p.box_unit_id=h.physical_unit_id JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$1 AND s.stage='handed_over'",[order.id]);
+  check(x?.n>=1,'LOCAL_N39F3_HANDOVER_NOT_PROVEN');
+ }
+ const action=scenario+'_CLIENT_CANCEL_ATTEMPT',oracleId=scenario+'_CANCEL_EFFECTS_ORACLE';stage(action);
+ const page=customer.page;
+ await humanGoto(page,BASE+'/boutique/?market='+market+'&tab=track',{waitUntil:'domcontentloaded'});
+ const card=page.locator('.k-myorder-card[data-ref='+JSON.stringify(order.reference)+']');
+ await card.waitFor({state:'visible',timeout:30000});check(await card.count()===1,'LOCAL_N39_CARD_SCOPE');await humanClick(null,card);
+ const detail=page.locator('.k-order-card').filter({has:page.locator('.k-order-ref').getByText(order.reference,{exact:true})});
+ await detail.waitFor({state:'visible',timeout:20000});check(await detail.count()===1,'LOCAL_N39_DETAIL_SCOPE');
+ const button=detail.locator('.k-order-cancel-btn'),output=detail.locator('.k-order-cancel-output');
+ await button.waitFor({state:'visible',timeout:15000});check(await button.count()===1&&await button.isEnabled(),'LOCAL_N39_CANCEL_ACTION_MISSING');
+ let dialogs=0;page.once('dialog',async d=>{if(d.type()==='confirm'&&/Annuler cette commande/.test(d.message())){dialogs++;await d.accept();}else await d.dismiss();});
+ const endpoint='/api/orders/'+order.id+'/cancel';
+ const response=await post(customer,'cancel-'+scenario,endpoint,b=>b!=null&&Object.keys(b).length===0,()=>humanClick(null,button),scenario==='N39F1'?[200]:[403,422]);
+ const http=report.writes.at(-1)?.http;check(dialogs===1,'LOCAL_N39_HUMAN_CONFIRMATION_MISSING');
+ await output.filter({hasText:/\S/}).waitFor({state:'visible',timeout:15000});
+ const message=await output.innerText(),attempt={button_visible:true,http,request_sent:true,message_visible:!!message.trim(),response_code:response.code||null};
+ check(attempt.message_visible&&(scenario==='N39F1'?await button.isHidden():/^Annulation refusée/.test(message))&&customer.blocked.length===0,'LOCAL_N39_UI_OUTCOME_DRIFT');
+ const after=await negative.cancelEffects(db,order.id);assertCancelBoundary(scenario,before,after,attempt);
+ pass(action,{attempt,before,after,screenshot:await shot(customer,'cancel-'+scenario)});
+ stage(oracleId);
+ const oracle=await negative['oracle'+scenario](db,{orderId:order.id,cancel:attempt});
+ const finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
+ const {rows:[fx]}=await db.query('SELECT display_currency,display_total_amount,display_parity_snapshot FROM orders WHERE id=$1',[order.id]);
+ check(fx&&fx.display_currency===o.display_currency&&Number(fx.display_total_amount)===Number(o.display_total_amount)&&require('node:util').isDeepStrictEqual(fx.display_parity_snapshot,o.display_parity_snapshot),'LOCAL_N39_ORIGINAL_FX_SNAPSHOT_MUTATED');
+ const proof={oracle,finance,fx_snapshot_unchanged:true,display_currency:o.display_currency,display_total:Number(o.display_total_amount)};
+ pass(oracleId,proof);return {attempt,before,after,...proof};
+}
+module.exports={assertDocumentAccess,documentAccess,finalReadback,dryRun,assertCancelBoundary,cancelAt};

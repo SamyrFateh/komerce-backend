@@ -38,6 +38,7 @@ describe('local campaign scope',()=>{
   expect(c.byScenario.find(x=>x.id==='N33')).toMatchObject({required:3,bound:3});
   for(const id of ['M01','M04','M05','N37'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:3});
   for(const id of ['N35','N38'])expect(c.byScenario.find(x=>x.id===id)).toMatchObject({required:3,bound:0,partial:3});
+  expect(c.byScenario.find(x=>x.id==='N39')).toMatchObject({required:9,bound:9});
   expect(c.byScenario.find(x=>x.id==='N31')).toMatchObject({required:3,bound:0,partial:3});
  });
 });
@@ -106,4 +107,16 @@ test('N37 requires actual PDF owner download, two other actors and anonymous den
  expect(assertDocumentAccess(owner,[other,other],anonymous)).toBe(true);
  expect(()=>assertDocumentAccess(owner,[other,{...other,count:1}],anonymous)).toThrow('LOCAL_N37_FOREIGN_DOCUMENT_DISCLOSURE');
  expect(()=>assertDocumentAccess(owner,[other,other],[{http:200},{http:401}])).toThrow('LOCAL_N37_ANONYMOUS_DOCUMENT_DISCLOSURE');
+});
+
+test('N39 shared cancellation rejects silent mutations and wrong phase',()=>{
+ const {assertCancelBoundary}=require('../../scripts/recette/local/campaign-import-final');
+ const before={status:'ordered',commitments:0,active_lines:1,credits:0,refunds:0,psp_intents:0};
+ const after={...before,status:'cancelled',active_lines:0,credits:1,refunds:1};
+ expect(assertCancelBoundary('N39F1',before,after,{http:200,request_sent:true})).toBe(true);
+ const committed={...before,commitments:1},refusal={http:422,request_sent:true,message_visible:true};
+ expect(assertCancelBoundary('N39F2',committed,committed,refusal)).toBe(true);
+ expect(assertCancelBoundary('N39F3',committed,committed,refusal)).toBe(true);
+ expect(()=>assertCancelBoundary('N39F2',committed,{...committed,credits:1},refusal)).toThrow('LOCAL_N39_REFUSAL_EFFECT_DRIFT');
+ expect(()=>assertCancelBoundary('N39F3',committed,{...committed,active_lines:0},refusal)).toThrow('LOCAL_N39_REFUSAL_EFFECT_DRIFT');
 });
