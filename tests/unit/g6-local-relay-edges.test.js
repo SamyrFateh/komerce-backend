@@ -1,4 +1,7 @@
 /** @komerce-arch-lite
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
  * @role g6-local-relay-edges-contract-tests
  * @domain recette
  * @layer test
