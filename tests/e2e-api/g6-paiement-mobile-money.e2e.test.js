@@ -3,73 +3,72 @@
  * @test-kind e2e
  * @test-runner jest
  * @test-requires postgres
+ * G6 N10 L11: three provider/market contracts; only provider read is simulated.
  */
-const { describeE2E, createCleanup, uuid, tag } = require('../helpers/e2eDbKit');
+const {describeE2E,createCleanup,uuid,tag}=require('../helpers/e2eDbKit');
 jest.setTimeout(30000);
-
-const adapter = require('../../services/mobile-money/orange-money-cm');
-const registry = require('../../services/mobile-money/registry');
-const statusQueue = [];
-const testAdapter = { ...adapter, isConfigured: () => true, getStatus: async () => {
-  const next = statusQueue.shift();
-  if (next instanceof Error) throw next;
-  if (!next) throw new Error('S5 provider status queue exhausted');
-  return next;
-}};
-jest.spyOn(registry, 'getAdapter').mockImplementation((provider) => provider === adapter.name ? testAdapter : registry.getAdapter(provider));
-const mobileMoney = require('../../services/payment-mobile-money');
-
-describeE2E('G6 paiement — Mobile Money', ({ db }) => {
-  const marketId = uuid();
-  const userId = uuid();
-  const productId = uuid();
-  const relaisId = uuid();
-  let cleanup;
-
-  async function seedAttempt(label) {
-    const orderId = uuid(); const txId = uuid();
-    const ref = tag(`mm-${label}`); const external = tag(`provider-${label}`);
-    await db.query(`INSERT INTO orders (id,reference,user_id,market_id,relais_id,total_kmf,payment_mode,payment_status,status) VALUES ($1,$2,$3,$4,$5,10000,'mobile_money','pending','pending')`, [orderId,ref,userId,marketId,relaisId]);
-    cleanup.track('orders','id',orderId);
-    cleanup.trackSql('DELETE FROM invoices WHERE order_id=$1',[orderId]);
-    cleanup.trackSql('DELETE FROM order_items WHERE order_id=$1',[orderId]);
-    cleanup.trackSql('DELETE FROM order_status_history WHERE order_id=$1',[orderId]);
-    await db.query(`INSERT INTO order_items (order_id,product_id,quantity,price_kmf) VALUES ($1,$2,1,10000)`,[orderId,productId]);
-    await db.query(`INSERT INTO mobile_money_transactions (id,order_id,market_id,provider,currency,minor_unit,amount_minor,external_transaction_id,status,provider_status) VALUES ($1,$2,$3,'orange_money','XAF',0,13334,$4,'pending','PENDING')`,[txId,orderId,marketId,external]);
-    cleanup.track('mobile_money_transactions','id',txId);
-    return {orderId,txId};
+const mockStatusQueue=[];
+jest.mock('../../services/mobile-money/registry',()=>{
+ const actual=jest.requireActual('../../services/mobile-money/registry');
+ return {...actual,getAdapter(provider){
+  const adapter=actual.getAdapter(provider);
+  return {...adapter,isConfigured:()=>true,getStatus:async()=>{
+   const next=mockStatusQueue.shift();
+   if(!next)throw Error('G6 provider status queue exhausted');
+   return next;
+  }};
+ }};
+});
+const mobileMoney=require('../../services/payment-mobile-money');
+const markets=[['KM','kartapay','KMF'],['CM','orange_money','XAF'],['CG','mtn_momo','XAF']];
+describeE2E('G6 paiement — Mobile Money',({db})=>{
+ const q=(s,p)=>db.query(s,p);
+ const user=uuid(),product=uuid(),fixtures={};
+ let cleanup;
+ beforeAll(async()=>{
+  cleanup=createCleanup(db);
+  await q("INSERT INTO users(id,full_name,email,phone,role) VALUES($1,'G6 Client',$2,$3,'client')",[user,tag('mm')+'@komerce.test','+2693'+Date.now().toString().slice(-7)]);
+  cleanup.track('users','id',user);
+  await q("INSERT INTO products(id,name,price_kmf,stock) VALUES($1,$2,10000,100)",[product,tag('mm-product')]);
+  cleanup.track('products','id',product);
+  for(const [code,provider,currency] of markets){
+   const {rows:[market]}=await q('SELECT id,currency FROM markets WHERE code=$1',[code]);
+   if(!market||market.currency!==currency)throw Error('G6_FIXTURE_MARKET_CURRENCY_'+code);
+   const relay=uuid();
+   await q("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'G6 Agent','+269000111','Test',$3)",[relay,tag('mm-relay'),market.id]);
+   cleanup.track('relais','id',relay);
+   fixtures[code]={marketId:market.id,relay,provider,currency};
   }
-
-  async function snapshot(orderId,txId) {
-    const {rows:[order]}=await db.query('SELECT status,payment_status,confirmed_at FROM orders WHERE id=$1',[orderId]);
-    const {rows:[tx]}=await db.query('SELECT status,provider_status,completed_at FROM mobile_money_transactions WHERE id=$1',[txId]);
-    const {rows:[h]}=await db.query('SELECT count(*)::int AS n FROM order_status_history WHERE order_id=$1',[orderId]);
-    return {order,tx,history:h.n};
-  }
-
-  beforeAll(async()=>{
-    cleanup=createCleanup(db);
-    await db.query(`INSERT INTO markets (id,code,name,currency,minor_unit,is_active,lifecycle_status) VALUES ($1,$2,$3,'XAF',0,true,'ACTIVE')`,[marketId,tag('S5').slice(0,12).toUpperCase(),'S5 Mobile Money Market']); cleanup.track('markets','id',marketId);
-    await db.query(`INSERT INTO relais (id,name,agent_name,phone,address,market_id) VALUES ($1,$2,'S5 Agent','+237600000001','S5 Relay',$3)`,[relaisId,tag('S5 Relay'),marketId]); cleanup.track('relais','id',relaisId);
-    await db.query(`INSERT INTO users (id,full_name,email,phone,role) VALUES ($1,'S5 Client',$2,$3,'client')`,[userId,`${tag('s5')}@komerce.test`,`+2693${Date.now().toString().slice(-7)}`]); cleanup.track('users','id',userId);
-    await db.query(`INSERT INTO products (id,name,price_kmf,stock) VALUES ($1,$2,10000,100)`,[productId,tag('S5 Product')]); cleanup.track('products','id',productId);
-  });
-  afterEach(()=>{statusQueue.length=0;});
-  afterAll(async()=>{if(cleanup) await cleanup.run();});
-
-  it.each([
-    ['montant absent', {currency:'XAF'}, 'amount_missing'],
-    ['devise absente', {amount:13334}, 'currency_missing']
-  ])('G6 N10 L11 — Mobile Money %s : aucun encaissement', async (label,fields,reason)=>{
-    const a=await seedAttempt(reason);
-    cleanup.trackSql("DELETE FROM alerts WHERE entity_type='order' AND entity_id=$1",[a.orderId]);
-    const before=await snapshot(a.orderId,a.txId);
-    statusQueue.push({status:'succeeded',providerStatus:'SUCCESSFUL',safePayload:{},...fields});
-    await expect(mobileMoney.reconcileMobileMoneyTransaction(a.txId)).rejects.toMatchObject({code:'mobile_money_payment_contract_mismatch'});
-    expect(await snapshot(a.orderId,a.txId)).toEqual(before);
-    expect(before.order.payment_status).toBe('pending');
-    const alerts=(await db.query("SELECT description FROM alerts WHERE entity_type='order' AND entity_id=$1 AND type='mobile_money_payment_contract_mismatch'",[a.orderId])).rows;
-    expect(alerts).toHaveLength(1);
-    expect(alerts[0].description).toContain(reason);
-  });
+ });
+ afterEach(()=>{mockStatusQueue.length=0;});
+ afterAll(async()=>{if(cleanup)await cleanup.run();});
+ async function seed(code){
+  const f=fixtures[code],orderId=uuid(),txId=uuid();
+  await q("INSERT INTO orders(id,reference,user_id,market_id,relais_id,total_kmf,payment_mode,payment_status,status) VALUES($1,$2,$3,$4,$5,10000,'mobile_money','pending','pending')",[orderId,tag('mm-order'),user,f.marketId,f.relay]);
+  cleanup.track('orders','id',orderId);
+  cleanup.trackSql('DELETE FROM invoices WHERE order_id=$1',[orderId]);
+  cleanup.trackSql('DELETE FROM order_items WHERE order_id=$1',[orderId]);
+  cleanup.trackSql('DELETE FROM order_status_history WHERE order_id=$1',[orderId]);
+  await q('INSERT INTO order_items(order_id,product_id,quantity,price_kmf) VALUES($1,$2,1,10000)',[orderId,product]);
+  await q("INSERT INTO mobile_money_transactions(id,order_id,market_id,provider,currency,minor_unit,amount_minor,external_transaction_id,status,provider_status) VALUES($1,$2,$3,$4,$5,0,13334,$6,'pending','PENDING')",[txId,orderId,f.marketId,f.provider,f.currency,tag('mm-provider')]);
+  cleanup.track('mobile_money_transactions','id',txId);
+  cleanup.trackSql("DELETE FROM alerts WHERE entity_type='order' AND entity_id=$1",[orderId]);
+  return {orderId,txId};
+ }
+ async function snapshot({orderId,txId}){
+  const {rows:[order]}=await q('SELECT status,payment_status,confirmed_at FROM orders WHERE id=$1',[orderId]);
+  const {rows:[tx]}=await q('SELECT status,provider_status,completed_at FROM mobile_money_transactions WHERE id=$1',[txId]);
+  const {rows:[history]}=await q('SELECT count(*)::int AS n FROM order_status_history WHERE order_id=$1',[orderId]);
+  return {order,tx,history:history.n};
+ }
+ test.each(markets.flatMap(([code,provider,currency])=>[[code,provider,currency,'amount_missing',{currency}],[code,provider,currency,'currency_missing',{amount:13334}]]))('G6 N10 L11 %s / %s / %s — %s : aucun encaissement',async(code,provider,currency,reason,fields)=>{
+  const a=await seed(code),before=await snapshot(a);
+  mockStatusQueue.push({status:'succeeded',providerStatus:'SUCCESSFUL',safePayload:{},...fields});
+  await expect(mobileMoney.reconcileMobileMoneyTransaction(a.txId,{expectedProvider:provider})).rejects.toMatchObject({code:'mobile_money_payment_contract_mismatch'});
+  expect(await snapshot(a)).toEqual(before);
+  expect(before.order.payment_status).toBe('pending');
+  const {rows}=await q("SELECT description FROM alerts WHERE entity_type='order' AND entity_id=$1 AND type='mobile_money_payment_contract_mismatch'",[a.orderId]);
+  expect(rows).toHaveLength(1);
+  expect(rows[0].description).toContain(reason);
+ });
 });

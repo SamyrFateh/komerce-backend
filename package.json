@@ -13,6 +13,7 @@
     "test:verbose": "jest --config jest.unit.config.js --runInBand --forceExit --detectOpenHandles --verbose",
     "test:status": "node scripts/test-status.js",
     "test:integration": "node scripts/run-integration-tests.js",
+    "test:g6:local": "node scripts/recette/g6-level-a.cjs",
     "test:e2e:features": "node scripts/run-e2e-feature-tests.js",
     "test:e2e:feature": "node scripts/run-e2e-feature-tests.js",
     "test:e2e:lot": "node scripts/run-e2e-feature-tests.js",

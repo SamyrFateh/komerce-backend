@@ -1,0 +1,9 @@
+# G6 — campagne locale niveau A
+
+Une branche consolidée, une commande Jest, un rapport. Base **jetable distincte** de M06 : PostgreSQL 127.0.0.1:5433/komerce_g6_test, schéma canonique de ce commit, puis scripts/ci-db-bootstrap.js. Ne jamais utiliser komerce_m06_test, Railway, ou un clone contenant des secrets. Préparer un checkout sans .env avec les dépendances installées et le runtime Node local isolé par pare-feu. DATABASE_URL doit être fourni au processus (ne jamais le journaliser). Après vérification effective de l'isolation réseau, définir KOMERCE_G6_NETWORK_ISOLATED=1.
+
+`npm run test:g6:local` ou `node scripts/recette/g6-level-a.cjs <rapport.json>`.
+
+Le lancement sélectionne les suites API/PG du palier A et les suites existantes complémentaires. Le JSON Jest est enrichi des scénarios étiquetés, des tests non étiquetés et des erreurs de suite. Un test rouge n'arrête pas Jest ; une absence de base, un skip, une suite manquante ou un scénario sans test étiqueté ne donnent jamais un verdict global vert. TAGGED_TESTS_PASS signifie uniquement que les tests identifiés passent, pas que toutes les obligations métier sont certifiées. FAIL_TO_TRIAGE demande de distinguer assertion métier et problème technique ; aucun défaut Chromium n'est déduit de ces tests.
+
+N26a : contrat isolé Stripe/PayPal simulé sur KM/CM/CG (ou marché imposé pour l'ancien appel isolé). N26b : suite PG compensation existante sur les trois marchés. N30 : lectures Order 360 et dashboard vs PG, exclusion commerciale des commandes de recette. N10 L11 : KartaPay, Orange Money et MTN avec preuve réseau simulée. N17/N18 : trois marchés réels. Les autres différences cash, délégation, corridor et devises restent à qualifier à partir des résultats, sans déclarer une couverture exhaustive. Aucun test local exécuté par ce commit.
