@@ -16,7 +16,7 @@ function projectUsers(raw,market,codes){
  if(!Array.isArray(raw))return null;
  return raw.filter(u=>STAFF_ROLES.includes(u.role)).map(u=>{
    const scopes=Array.isArray(u.market_scopes)?u.market_scopes.map(s=>s.market_code).filter(c=>codes.includes(c)):[];
-   return {name:u.full_name??NP,email:u.email??NP,role:u.role,scopes,state:u.account_activation_required===true?'Activation requise':u.account_activation_required===false?'Activation non requise':NP};
+   return {...(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(u.id||'')?{id:u.id}:{}),name:u.full_name??NP,email:u.email??NP,role:u.role,scopes,state:u.account_activation_required===true?'Activation requise':u.account_activation_required===false?'Activation non requise':NP};
  }).filter(u=>market==='ALL'||u.scopes.includes(market));
 }
 function projectTeams(raw,codes){

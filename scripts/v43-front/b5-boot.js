@@ -17,6 +17,7 @@ for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
  const permitted=kind==='team'?details?.teamActions:kind==='network'?details?.networkActions:kind==='provider'?details?.canManage:false;
  if(!permitted||details.code!==code||!state.codes.includes(code))control.remove();
 }
+if(id==='users'&&state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
 }
 function wrapLegacyActions(){
  for(const button of main.querySelectorAll?.('[data-b5-market-manager],[data-b5-market-control],[data-b5-doc-guide]')||[]){
@@ -426,9 +427,82 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('[data-b5-market-control]');
  if(button&&main.contains(button))void openCentralMarket(button.dataset.b5MarketControl,button.closest('details')||main);
 });
+// V44 native administration. Frozen B5 reference remains a read projection.
+function mountNativeUserEntries(){
+ const create=main.querySelector('.toolbar button.primary[disabled]');
+ if(create){create.disabled=false;create.removeAttribute('title');create.textContent='+ Inviter un responsable marché';create.dataset.b5CentralUsers='invite';}
+ for(const tr of main.querySelectorAll('.l5-identities tbody tr')){
+  const identity=tr.querySelector('.l5-identity'),email=identity?.querySelector('span')?.textContent;
+  const matches=state.users.filter(u=>u.id&&u.email===email);
+  if(matches.length!==1)continue;
+  const u=matches[0],name=identity.querySelector('strong');
+  if(!name||name.textContent!==u.name)continue;
+  const button=document.createElement('button');button.type='button';button.className='link';button.textContent=u.name;
+  button.dataset.b5CentralUsers=u.id;name.replaceWith(button);
+  const actions=tr.querySelector('.l5-user-actions');
+  if(actions){actions.replaceChildren();const info=document.createElement('span');info.className='muted';info.textContent=u.role==='market_operator'?'Affectations et sécurité dans la fiche':'Consulter la fiche';actions.append(info);}
+ }
+}
+async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current}){
+ const doc=root.ownerDocument;
+ const add=(parent,tag,text)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;parent.append(n);return n;};
+ const markets=allowed.markets.filter(m=>/^[A-Z]{2}$/.test(m.code||''));
+ const msg=add(root,'p','');msg.setAttribute('role','status');
+ const btn=(p,label,action)=>{const n=add(p,'button',label);n.type='button';n.className='button';n.addEventListener('click',action);return n;};
+ const field=(p,label,type,max)=>{const l=add(p,'label',label),n=add(l,'input');n.type=type;n.required=true;n.maxLength=max;return n;};
+ const select=(p,label,choices)=>{const l=add(p,'label',label),n=add(l,'select');for(const [v,t] of choices){const o=add(n,'option',t);o.value=v;}return n;};
+ const options={credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'}};
+ let busy=false,uncertain=false;
+ const run=async(action)=>{
+  if(busy||uncertain||!current())return;
+  busy=true;const controls=[...root.querySelectorAll('button,input,select')];controls.forEach(n=>n.disabled=true);
+  try{await action();}catch(e){uncertain=true;if(current())msg.textContent=e.message+' — fermer et relire le registre avant toute reprise.';}
+  finally{busy=false;if(current()&&!uncertain)controls.forEach(n=>{if(n.isConnected)n.disabled=false;});}
+ };
+ const write=async(url,method,body)=>{
+  const response=await guardedFetch(url,{...options,method,...(body===undefined?{}:{body:JSON.stringify(body)})});
+  if(!response.ok)throw Error('Geste refusé ('+response.status+').');
+  return response.json();
+ };
+ if(!selectedUser){
+  add(root,'h2','Inviter un responsable marché');
+  const form=add(root,'form');form.className='v4-form';
+  const name=field(form,'Nom complet','text',120),email=field(form,'Adresse e-mail professionnelle','email',254);
+  name.autocomplete='name';email.autocomplete='email';
+  const group=add(form,'fieldset');add(group,'legend','Marchés autorisés');
+  const boxes=markets.map(m=>{const label=add(group,'label'),input=add(label,'input');input.type='checkbox';input.value=m.code;add(label,'span',m.name?m.name+' · '+m.code:m.code);return input;});
+  const send=add(form,'button','Envoyer une invitation sécurisée');send.type='submit';send.className='primary';send.disabled=!boxes.length;
+  form.addEventListener('submit',e=>{e.preventDefault();const codes=boxes.filter(x=>x.checked).map(x=>x.value);if(!codes.length||!name.value.trim()){msg.textContent='Nom et au moins un marché requis.';return;}
+   void run(async()=>{const result=await write('/api/admin/users','POST',{full_name:name.value.trim(),email:email.value.trim(),role:'market_operator',market_codes:codes,invite:true});if(!current())return;form.remove();msg.textContent=result.invitation_sent?'Compte créé et invitation envoyée, affectations relues.':'Compte créé et affectations relues ; invitation non envoyée.';});
+  });return;
+ }
+ const endpoint='/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/market-scopes';
+ const read=async()=>{const r=await guardedFetch(endpoint,options),data=r.ok?await r.json():null;if(!current()||data?.user?.id!==selectedUser.id||!Array.isArray(data.active)||!Array.isArray(data.history))throw Error('Fiche utilisateur indisponible.');return data;};
+ const detail=add(root,'section');detail.className='panel';
+ const render=async()=>{
+  const data=await read();if(!current())return;
+  detail.replaceChildren();add(detail,'h2',data.user.full_name||data.user.email);add(detail,'p',data.user.email);add(detail,'p','Profil : '+data.user.role);add(detail,'p',selectedUser.state);
+  add(detail,'h3','Affectations actives');
+  const list=add(detail,'ul');if(!data.active.length)add(list,'li','Aucune affectation active.');
+  for(const scope of data.active)add(list,'li',scope.market_code+' · '+(scope.scope_role==='manager'?'Gestion':scope.scope_role==='viewer'?'Lecture':scope.scope_role));
+  if(data.user.role!=='market_operator'){add(detail,'p','Modification du profil, réinitialisation et suppression non raccordées dans ce poste.');return;}
+  if(markets.length){
+   const code=select(detail,'Marché',markets.map(m=>[m.code,m.name?m.name+' · '+m.code:m.code]));
+   const level=select(detail,'Niveau',[['viewer','Lecture'],['manager','Gestion']]);
+   btn(detail,'Enregistrer l’affectation',()=>run(async()=>{await write(endpoint,'POST',{market_code:code.value,scope_role:level.value});await render();msg.textContent='Affectation enregistrée et relue.';}));
+   const removable=data.active.filter(s=>markets.some(m=>m.code===s.market_code));
+   if(removable.length){const revoke=select(detail,'Affectation à retirer',removable.map(s=>[s.market_code,s.market_code+' · '+s.scope_role]));btn(detail,'Retirer cette affectation',()=>{if(window.confirm('Retirer l’affectation '+revoke.value+' de '+data.user.email+' ?'))void run(async()=>{await write(endpoint+'/'+encodeURIComponent(revoke.value),'DELETE');await render();msg.textContent='Retrait enregistré et relu.';});});}
+  }
+  if(selectedUser.state==='Activation requise')btn(detail,'Renvoyer l’invitation',()=>{if(window.confirm('Renvoyer le lien d’activation à '+data.user.email+' ?'))void run(async()=>{const result=await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/resend-invitation','POST');msg.textContent=result.invitation_sent?'Invitation envoyée.':'Invitation non envoyée ; identité relue.';});});
+  add(detail,'p','Modification du profil, réinitialisation et suppression non raccordées dans ce poste.');
+ };
+ await render();
+}
 let openingUsers=false;
-async function openCentralUsers(panel=main){
+async function openCentralUsers(panel=main,selection='invite'){
  if(id!=='users'||!state?.central||!state.canManageUsers||openingUsers||main.querySelector('dialog[open]'))return;
+ const selectedUser=selection==='invite'?null:state.users?.find(u=>u.id===selection);
+ if(selection!=='invite'&&!selectedUser)return;
  const v=version;
  openingUsers=true;
  let dialog,active=false;
@@ -517,8 +591,7 @@ async function openCentralUsers(panel=main){
   dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();});
   dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
   dialog.append(heading,close,status,recoverButton,cancelButton,root);panel.append(dialog);dialog.showModal();active=true;showRecovery();
-  const legacy=await window.V43B5LegacyFrame(root,'Invitations et affectations',['users-invitation-v1','users-market-assignments-v1'],['decision-primitives','users-admin']);
-  if(current())await legacy.KomerceCanonicalUsersAdmin.render(root,{document:legacy.document,ui:legacy.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true});
+  if(current())await mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current});
  }catch{
   if(dialog&&active){dialog.close();}
   else if(v===version&&state){await draw();}
@@ -526,7 +599,7 @@ async function openCentralUsers(panel=main){
 }
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-b5-central-users]');
- if(button&&main.contains(button))void openCentralUsers(button.closest('details')||main);
+ if(button&&main.contains(button))void openCentralUsers(main,button.dataset.b5CentralUsers);
 });
 async function openMarketManager(kind,code,panel=main){
  // The extracted market dossier identifies its selected market in state.

@@ -37,12 +37,16 @@ test('les gestionnaires montés dans le dossier marché réutilisent les dépend
  expect(src).toContain('component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind===\'provider\'})');
 });
 
-test('le poste Utilisateurs réutilise le composant canonique et revalide le grant',()=>{
+test('le poste Utilisateurs utilise un formulaire natif et conserve le writer canonique journalisé',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/users/index.html'),'utf8');
  expect(html).not.toContain('/dashboards/canonical/js/users-admin.js');
- expect(src).toContain("['decision-primitives','users-admin']");
+ expect(src).toContain('mountNativeCentralUser');
+ expect(src).toContain("state.central&&state.canManageUsers&&state.users");
+ expect(src).toContain("button.dataset.b5CentralUsers=u.id");
  expect(src).toContain("await fetchJson('/api/admin/users/markets')");
- expect(src).toContain('await legacy.KomerceCanonicalUsersAdmin.render(root,{document:legacy.document,ui:legacy.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true})');
+ expect(src).toContain('await mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current})');
+ expect(src).toContain("'X-Management-Preparation':'user-v43'");
+ expect(src).toContain('if(!create&&!grant&&!revoke&&!resend)');
  expect(src).toContain('root.isConnected');
 });
 
