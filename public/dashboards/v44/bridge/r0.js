@@ -518,6 +518,7 @@
         receiver.postMessage({
           type: 'km-v43-compact-context', market: module.localScope ? null : selectOptions('market'),
           period: module.period ? selectOptions('period') : null, back: '',
+          shellOwnsContext: page === 'pilot',
         }, location.origin);
       } else if (module.context) {
         const context = page === 'orders' ? orderContext : page === 'communications' ? communicationsContext : undefined;
@@ -573,7 +574,7 @@
       controls.market.hidden = local || single;
       controls.marketLabel.hidden = local || !single;
       controls.period.hidden = !config.period;
-      if (!heading || !local) return;
+      if (!heading || (!local && page !== 'pilot')) return;
       const contextLabels = new Set([scopeText, periodText, 'Maintenant']);
       for (const pill of heading.querySelectorAll(':scope > span.pill')) {
         if (contextLabels.has(pill.textContent.trim()) &&

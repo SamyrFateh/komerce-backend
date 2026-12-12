@@ -569,3 +569,9 @@ form[data-unsold-action] button{justify-self:start}
  .km-user-register .l5-user-actions .muted{white-space:normal;overflow-wrap:anywhere}
  .km-user-register .km-user-identity{min-height:44px}
 }
+
+/* V44 Pilotage: shell owns the scope and period; avoid a second copy in its reader. */
+main[data-pilot-shell-context] > .km-compact-hero > :is(span.pill,label.pill:has(> select#market)){
+ display:none!important;
+}
+main[data-pilot-shell-context] > .km-compact-hero{gap:8px;align-items:flex-start}

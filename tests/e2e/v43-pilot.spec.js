@@ -73,7 +73,7 @@ test('Pilotage intégré : suit le marché du shell, renvoie le geste de sélect
   reads.length = 0;
   await page.route('http://komerce.test/pilot-parent', route => route.fulfill({ contentType: 'text/html', body:
     '<iframe id="pilot" src="/dashboards/v43/pilot/index.html"></iframe><script>' +
-    'let selected="CM";function context(){document.querySelector("#pilot").contentWindow.postMessage({type:"km-v43-compact-context",market:{label:"Marché",value:selected,options:[{value:"ALL",text:"Tous"},{value:"KM",text:"KM"},{value:"CM",text:"CM"}]},period:{value:"30 jours",options:[{value:"30 jours",text:"30 jours"}]}},location.origin)}' +
+    'let selected="CM",shellOwnsContext=false;function context(){document.querySelector("#pilot").contentWindow.postMessage({type:"km-v43-compact-context",shellOwnsContext,market:{label:"Marché",value:selected,options:[{value:"ALL",text:"Tous"},{value:"KM",text:"KM"},{value:"CM",text:"CM"}]},period:{value:"30 jours",options:[{value:"30 jours",text:"30 jours"}]}},location.origin)}' +
     'addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==document.querySelector("#pilot").contentWindow)return;if(e.data?.type==="km-v43-compact-ready")context();if(e.data?.type==="km-v43-compact-action"&&e.data.action==="market"){selected=e.data.value;context()}});</script>' }));
   await page.goto('http://komerce.test/pilot-parent');
   const frame = page.frameLocator('#pilot');
@@ -86,6 +86,14 @@ test('Pilotage intégré : suit le marché du shell, renvoie le geste de sélect
   await expect(frame.locator('#market')).toHaveValue('KM');
   await expect(frame.locator('#main')).not.toContainText('Comparatif des marchés autorisés');
   await expect(frame.locator('#main')).toContainText(models.KM.paid);
+  // In V44 the persistent shell provides these two exact controls.
+  await page.evaluate(() => { shellOwnsContext = true; context(); });
+  await expect(frame.locator('#main')).toHaveAttribute('data-pilot-shell-context','');
+  await expect(frame.locator('#main #market')).toBeHidden();
+  await expect(frame.locator('#main .km-compact-context select')).toHaveCount(0);
+  await expect(frame.getByRole('button',{name:'Actualiser les données'})).toBeVisible();
+  await page.evaluate(() => { selected = 'CM'; context(); });
+  await expect(frame.locator('#main')).toContainText(models.CM.paid);
 });
 
 const results = [];

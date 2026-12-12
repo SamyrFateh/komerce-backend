@@ -141,7 +141,9 @@ jobs:
                 if(!(await (await f.frameElement()).isVisible()))return;
                 await f.waitForFunction(()=>{
                   const main=document.querySelector('#main,#app,main')||document.body;
-                  return !!main?.getClientRects().length && !!main.innerText.trim();
+                  const text=main?.innerText.trim()||'';
+                  const loading=/^(Lecture serveur…|Lecture du pilotage…|Chargement…|Chargement des sources…|Chargement des expéditions…)$/u;
+                  return !!main?.getClientRects().length && !!text && !loading.test(text);
                 },null,{timeout:8000});
               } catch { /* inspectSurface reports any still empty or inaccessible frame. */ }
             }));
@@ -309,7 +311,7 @@ jobs:
                     return {width:Math.round(r.width),height:Math.round(r.height),type:el.type||el.tagName.toLowerCase()};
                   });
                   return {path:location.pathname,shell:isShell,visible:visible(main),body:main.innerText.trim().length,
-                    pending:[...main.querySelectorAll('[data-v44-pending],[role=status]')].filter(visible).some(el=>/^(En cours de raccordement|Poste Expéditions indisponible\.|Chargement des expéditions…)$/u.test(el.innerText.trim())),
+                    pending:/^(Lecture serveur…|Lecture du pilotage…|Chargement…|Chargement des sources…|Chargement des expéditions…)$/u.test(main.innerText.trim())||[...main.querySelectorAll('[data-v44-pending],[role=status]')].filter(visible).some(el=>/^(En cours de raccordement|Poste Expéditions indisponible\.|Chargement des expéditions…)$/u.test(el.innerText.trim())),
                     anchors,controls};
                 },frame===page.mainFrame());
                 docs.push(data);

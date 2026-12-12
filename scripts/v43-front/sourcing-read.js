@@ -9,6 +9,10 @@ const runRef=v=>typeof v==='string'&&/^KIR-\d{6,}$/.test(v);
 const candidateRef=v=>typeof v==='string'&&/^KSC-[A-Za-z0-9_-]{1,80}$/.test(v);
 const srcRef=v=>typeof v==='string'&&/^[A-Za-z0-9:_.-]{1,160}$/.test(v);
 const date=v=>str(v)||NP;
+// Values from services/import-runtime-runs.js, not a second certification rule.
+const runtimeLabels=Object.freeze({NOT_APPLICABLE:'Non applicable',PENDING:'En attente',BLOCKED:'Bloquée',CERTIFIED:'Certifiée'});
+const passageLabels=Object.freeze({DONE:'Terminé',ACTION_REQUIRED:'Action requise',RUNNING:'En cours',BLOCKED:'Bloqué',NO_RESULT:'Sans résultat'});
+const knownLabel=(labels,key)=>Object.hasOwn(labels,key)?labels[key]:str(key)?'État non reconnu':NP;
 const rows=v=>Array.isArray(v)?v:[];
 let serial=0, state={tab:'overview',run:null,view:null,source:null,kind:null,item:null,offset:0};
 let snapshot=null;
@@ -22,7 +26,7 @@ function selected(r){
  const c=counts(r.accounting);
  c.action=num(r.action_required?.total)??num(r.accounting?.action_required);
  const items=rows(r.action_items).map(i=>({ref:str(i.supplier_product_id),name:str(i.product_name),reason:str(i.reason)}));
- return {ref:r.run_ref,provider:str(r.provider),source:r.source_ref,date:date(r.started_at),status:str(r.sourcing_status),runtime:str(r.diagnostics?.provider_runtime_status),counts:c,items};
+ return {ref:r.run_ref,provider:str(r.provider),source:r.source_ref,date:date(r.started_at),status:str(r.sourcing_status),runtime:knownLabel(runtimeLabels,r.diagnostics?.provider_runtime_status),counts:c,items};
 }
 const attrs=(fn,disabled=false)=>{
  if(disabled||typeof fn!=='string')return 'disabled';
@@ -45,7 +49,7 @@ function render(data){
  const v=window.V43SourcingReference(e);
  let body;
  if(state.view==='source')body=v.source();
- else if(state.view==='history')body=run?v.panel('Détail technique du passage',v.kv([['Passage',run.ref],['Source',run.provider],['Date',run.date],['État',run.status],['Certification fournisseur',run.runtime]])+v.table(['Étape','État','Traités','Total'],rows(c.selected?.stages).map(s=>[esc(s.key),esc(s.status),esc(num(s.processed)),esc(num(s.total))]))):'<p>Non projeté</p>';
+ else if(state.view==='history')body=run?v.panel('Détail technique du passage',v.kv([['Passage',run.ref],['Source',run.provider],['Date',run.date],['État',knownLabel(passageLabels,run.status)],['Certification fournisseur',run.runtime]])+v.table(['Étape','État','Traités','Total'],rows(c.selected?.stages).map(s=>[esc(s.key),esc(s.status),esc(num(s.processed)),esc(num(s.total))]))):'<p>Non projeté</p>';
  else if(state.view==='population'){
   const p=data.population;
   body=v.panel(({received:'Produits reçus',ready:'Retenus par Sourcing',deferred:'Mis de côté',discarded:'Écartés automatiquement'})[state.kind]+' · '+esc(num(p?.total)),v.table(['Produit','Identifiant source','Situation'],rows(p?.items).map(i=>[str(i.supplier_product_id)?btn(i.product_name??NP,'item',i.supplier_product_id):esc(i.product_name),esc(i.supplier_product_id),esc(i.issue_label)]))+rows(p?.unlisted).map(i=>'<p class="muted">'+esc(i.label)+' : '+esc(num(i.count))+'</p>').join('')+'<p class="muted">Lignes projetées : '+esc(num(p?.listed))+' / '+esc(num(p?.total))+'</p>');
