@@ -102,6 +102,7 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
       next();
     });
     app.use('/api/orders', require('../../routes/orders'));
+    app.use('/api/pickup', require('../../routes/pickup-secret'));
     app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: err.message, code: err.code }));
   });
 
@@ -317,5 +318,67 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
       expect((await tx.query('SELECT stock FROM products WHERE id=$1',[c.productId])).rows[0].stock).toBe(50);
       expect((await tx.query('SELECT payment_status FROM orders WHERE id=$1',[orderId])).rows[0].payment_status).toBe('paid');
     }finally{await tx.query('ROLLBACK');tx.release();}
+  });
+
+  it.each([false,true])('G6 M02/M03 — checkout cash, réserve locale, remise au clavier ; mixte=%s',async mixed=>{
+    const c=await seed('KM',{stock:0}), stockId=uuid(), agentId=uuid();
+    await db.query("INSERT INTO local_stock(id,product_id,market_id,location,qty_physical,commercial_exposure) VALUES($1,$2,$3,'KM_MAIN',5,'ENABLED')",[stockId,c.productId,c.marketId]);
+    cleanup.track('local_stock','id',stockId);
+    await db.query("INSERT INTO users(id,full_name,email,phone,role,relais_id) VALUES($1,'Agent G6',$2,$3,'agent_relais',$4)",[agentId,tag('m02-agent')+'@komerce.test','+2694'+String(Math.floor(1000000+Math.random()*9000000)),c.relaisId]);
+    cleanup.track('users','id',agentId);
+    const agent=signAuthToken({id:agentId,role:'agent_relais'},{method:'e2e'});
+    const items=[{product_id:c.productId,quantity:2}];
+    let imported=null;
+    if(mixed){imported=await seed('KM',{stock:10});items.push({product_id:imported.productId,quantity:1});}
+    const created=await post(c,{payment_mode:'cash_relais',items});
+    if(created.body?.order?.id)trackOrder(created.body.order.id);
+    expect(created.status).toBe(201);
+    const orderId=created.body.order.id;
+    cleanup.trackSql(`BEGIN; SET LOCAL session_replication_role=replica;
+      DELETE FROM cash_confirmation_controls WHERE order_id='${orderId}';
+      DELETE FROM local_stock_allocations WHERE order_id='${orderId}';
+      DELETE FROM client_notifications WHERE entity_type='order' AND entity_id='${orderId}';
+      DELETE FROM parcel_events WHERE parcel_id IN (SELECT id FROM parcels WHERE order_id='${orderId}');
+      DELETE FROM parcel_items WHERE parcel_id IN (SELECT id FROM parcels WHERE order_id='${orderId}');
+      DELETE FROM purchase_lines WHERE order_item_id IN (SELECT id FROM order_items WHERE order_id='${orderId}');
+      DELETE FROM purchase_orders WHERE order_id='${orderId}';
+      COMMIT;`);
+    const lines=async()=> (await db.query('SELECT id,product_id,quantity,fulfillment_source,qty_collected FROM order_items WHERE order_id=$1 ORDER BY product_id',[orderId])).rows;
+    const allocations=async()=> (await db.query('SELECT quantity,consumed_at,released_at FROM local_stock_allocations WHERE order_id=$1 AND local_stock_id=$2',[orderId,stockId])).rows;
+    const physical=async()=>Number((await db.query('SELECT qty_physical FROM local_stock WHERE id=$1',[stockId])).rows[0].qty_physical);
+    const initial=await lines();
+    expect(initial).toHaveLength(mixed?2:1);
+    expect(initial.find(x=>x.product_id===c.productId)).toMatchObject({quantity:2,fulfillment_source:'LOCAL_STOCK',qty_collected:0});
+    if(mixed)expect(initial.find(x=>x.product_id===imported.productId)).toMatchObject({quantity:1,fulfillment_source:'IMPORT',qty_collected:0});
+    expect(await physical()).toBe(5);
+    expect(await allocations()).toEqual([expect.objectContaining({quantity:2,consumed_at:null,released_at:null})]);
+    const payment=await request(app).post('/api/pickup/pay-cash/'+orderId).set('Authorization','Bearer '+agent).send({payer_name:'Client G6',tracking_phone_primary:'+2693333333'});
+    expect(payment.status).toBe(200);
+    expect(payment.body.code).toBeTruthy();
+    expect(await physical()).toBe(3);
+    expect(await allocations()).toEqual([expect.objectContaining({quantity:2,consumed_at:expect.any(Date),released_at:null})]);
+    const cash=await db.query('SELECT amount_kmf,relais_id,collected_by FROM cash_collections WHERE order_id=$1',[orderId]);
+    expect(cash.rows).toHaveLength(1);
+    expect(cash.rows[0]).toMatchObject({relais_id:c.relaisId,collected_by:agentId});
+    expect(Number(cash.rows[0].amount_kmf)).toBe(Number(created.body.order.total_kmf));
+    const received=await request(app).post('/api/orders/'+orderId+'/local-relay-receipt').set('Authorization','Bearer '+agent).send({physical_received:true,note:'Présence physique contrôlée au relais'});
+    expect(received.status).toBe(200);
+    const parcel=received.body.parcel_id;
+    const proof=await db.query('SELECT status,shipment_id,shipped_at,in_transit_at FROM parcels WHERE id=$1',[parcel]);
+    expect(proof.rows).toEqual([{status:'available',shipment_id:null,shipped_at:null,in_transit_at:null}]);
+    const localLine=initial.find(x=>x.product_id===c.productId);
+    const qty=await db.query('SELECT order_item_id,qty_received,qty_shipped FROM parcel_items WHERE parcel_id=$1',[parcel]);
+    expect(qty.rows).toEqual([{order_item_id:localLine.id,qty_received:2,qty_shipped:0}]);
+    const pickup=await request(app).post('/api/pickup/collect/'+orderId).set('Authorization','Bearer '+agent).send({collected_by_name:'Client G6',pickup_code:payment.body.code});
+    expect(pickup.status).toBe(200);
+    const after=await lines();
+    expect(after.find(x=>x.id===localLine.id).qty_collected).toBe(2);
+    const {rows:[order]}=await db.query('SELECT status,payment_status FROM orders WHERE id=$1',[orderId]);
+    expect(order).toEqual({status:mixed?'available':'collected',payment_status:'paid'});
+    if(mixed)expect(after.find(x=>x.product_id===imported.productId).qty_collected).toBe(0);
+    const po=await db.query('SELECT count(*)::int AS n FROM purchase_orders WHERE order_item_id=$1',[localLine.id]);
+    expect(po.rows[0].n).toBe(0);
+    expect(await physical()).toBe(3);
+    expect((await db.query('SELECT count(*)::int AS n FROM cash_collections WHERE order_id=$1',[orderId])).rows[0].n).toBe(1);
   });
 });
