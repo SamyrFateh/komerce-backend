@@ -440,3 +440,19 @@ test('quarantine accepts exact acknowledged prefix but not a fourth write or cha
  expect(()=>validatePrefix({...p,checkpoint_refusals:{N11:{...p.checkpoint_refusals.N11,write_start:4}}},log)).toThrow('LOCAL_QUARANTINE_CHECKPOINT_UNCERTAIN');
  po.lines[0].unit_price=4;expect(()=>validatePrefix(p,log)).toThrow('LOCAL_QUARANTINE_PO_PROOF');
 });
+
+test('generic pre-receipt fence rejects unacknowledged writes, foreign scope and all side effects',()=>{
+ const {validatePrefix}=require('../../scripts/recette/local/campaign-diagnostic-fence');
+ const src=nominal(),p=src.proof,id='55555555-5555-4555-8555-555555555555',sku='66666666-6666-4666-8666-666666666666',supplier='77777777-7777-4777-8777-777777777777',line='88888888-8888-4888-8888-888888888888';
+ const po={id,supplier_id:supplier,trigger_mode:'manual',line_ids:[line],lines:[{id:line,quantity:1,unit_price:3.35,currency:'USD'}]},money={amount:3.35,currency:'USD'};
+ const finish=[{po_id:id,units:1,money,simulated:true,external_orders:0,external_payments:0,live_preflight_performed:false}];
+ const steps=['BUYER','RELAY_CASH','HUB_PO','HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION'].map((id,j)=>({id,state:'PASS',evidence_sha256:'a'.repeat(64),proof:{screenshot:'a'.repeat(64),...[{order,oracle:{basket_exact:true,v2_ordinals:[1]}},{oracle:{paid:true,cash_count:1,control_count:1}},{pos:[po]},{pos:[{po_id:po.id,...money,internal_only:true}]},{pos:[{po_id:po.id,local_simulation_action_visible:true,live_supplier_readiness_certified:false}]},{pos:finish}][j]}}));
+ const writes=[['checkout','/api/orders',201],['cash','/api/admin/workspaces/operations/market/KM/orders/'+order.reference+'/confirm-cash',200],['prepare-po','/api/purchasing/po/prepare',201],...['authorize-commitment','submit','sent','confirm','authorize-payment'].map((suffix,j)=>[['commitment','internal-submit','sim-local-sent','sim-local-confirm','internal-payment-auth'][j],'/api/purchasing/po/'+id+'/'+suffix,[201,200,200,200,201][j]])].map(([key,endpoint,http])=>({key,endpoint,http,state:'HTTP_ACK'}));
+ const log=writes.map((w,j)=>({key:w.key,endpoint:w.endpoint,time:new Date(j*1000).toISOString()}));
+ const report={...p,...identity,schema:'G6_LOCAL_STOCK_V1',environment:'LOCAL_TECHNICAL_ONLY',scenario_id:'M01',market:'KM',configuration:'C01',run_id:sku,certified:false,external_effects:false,verdict:'BLOCKED',failure:{stage:'HUB_RECEIVING',reason:'LOCAL_STOCK_UI_TIMEOUT'},actor_scope:actorScope,order,steps,writes,vendor:finish,basket:[{product_id:sku,sku_id:sku,supplier_id:supplier,quantity:1,fulfillment_source:'IMPORT'}]};
+ expect(validatePrefix(report,log,identity).cell.key).toBe('M01-C01-KM');
+ expect(()=>validatePrefix({...report,writes:[...writes,{key:'receive-'+id,state:'SENT'}]},log,identity)).toThrow('LOCAL_DIAGNOSTIC_WRITE_UNCERTAIN');
+ expect(()=>validatePrefix({...report,market:'XX'},log,identity)).toThrow('LOCAL_DIAGNOSTIC_RECEIPT_SCOPE');
+ expect(()=>validatePrefix({...report,checkpoint_refusals:{N11:{status:'RUNNING'}}},log,identity)).toThrow('LOCAL_DIAGNOSTIC_SIDE_EFFECTS_REQUIRE_REVIEW');
+ expect(()=>validatePrefix({...report,steps:steps.slice(0,5)},log,identity)).toThrow('LOCAL_DIAGNOSTIC_PREFIX_PROOF');
+});

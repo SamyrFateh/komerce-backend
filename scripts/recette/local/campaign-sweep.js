@@ -14,6 +14,7 @@ const qualification=require('./campaign-qualification');
 const reusedSuffix=require('./campaign-reused-suffix');
 const inlineRefusals=require('./campaign-inline-refusals');
 const quarantine=require('./campaign-quarantine');
+const diagnostic=require('./campaign-diagnostic-fence');
 const check=(v,c)=>{if(!v)throw Error(c);};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
@@ -298,7 +299,21 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   if(mode==='dry-run'){const released=quarantine.releaseUnstarted(r.cells);console.log('[ISOLE] '+frozen.reference+' ; '+released.length+' checkpoints non commencés libérés');}
   save();
  }else check(!r.quarantined_order,'LOCAL_QUARANTINE_ARCHIVE_MISSING');
- const verifyFrozen=async()=>{if(frozen){const current=await quarantine.verify(quarantineArgs);check(current.report_sha256===frozen.report_sha256&&current.lock_sha256===frozen.lock_sha256,'LOCAL_QUARANTINE_LEDGER_DRIFT');}};
+ let diagnosticOrders=await diagnostic.collect(quarantineArgs,r.cells);
+ for(const old of r.diagnostic_orders||[]){const fresh=diagnosticOrders.find(x=>x.run_id===old.run_id);check(fresh&&JSON.stringify(fresh)===JSON.stringify(old),'LOCAL_DIAGNOSTIC_ARCHIVE_DRIFT');}
+ const isolatePending=async()=>{
+  if(mode!=='dry-run'||r.safety_hold||!fs.existsSync(stockLock(cache,identity)))return;
+  try{
+   const proof=await diagnostic.isolate(quarantineArgs,r.cells);
+   if(proof){check(!diagnosticOrders.some(x=>x.cell===proof.cell||x.order.id===proof.order.id),'LOCAL_DIAGNOSTIC_DUPLICATE_QUARANTINE');diagnosticOrders.push(proof);r.diagnostic_orders=diagnosticOrders;save();console.log('[ISOLE DIAGNOSTIC] '+proof.cell+' '+proof.order.reference);}
+  }catch(e){if(!fs.existsSync(stockLock(cache,identity)))throw e;console.log('[FENCE CONSERVE] '+clean(e));}
+ };
+ await isolatePending();
+ r.diagnostic_orders=diagnosticOrders;save();
+ const verifyFrozen=async()=>{
+  if(frozen){const current=await quarantine.verify(quarantineArgs);check(current.report_sha256===frozen.report_sha256&&current.lock_sha256===frozen.lock_sha256,'LOCAL_QUARANTINE_LEDGER_DRIFT');}
+  for(const old of diagnosticOrders){const fresh=await diagnostic.verifyFile(quarantineArgs,old.archive,r.cells);check(JSON.stringify(fresh)===JSON.stringify(old),'LOCAL_DIAGNOSTIC_ARCHIVE_DRIFT');}
+ };
  r.completed_pass=false;r.pass_number++;r.inventory=inventory;r.runner_revisions??=[];r.runner_revisions.push({pass:r.pass_number,sha:runnerSha});
  r.pending_write=await inspectPending(cache,identity,env);save();
  console.log('RAPPORT '+file);
@@ -359,7 +374,10 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   }
   let reason=prerequisite(c,inventory,version),shared=null,isolated=null;
   const blockers=[reason].filter(Boolean);
-  if(!readonly(c)&&(r.safety_hold||fs.existsSync(stockLock(cache,identity))))blockers.push('LOCAL_SHARED_WRITE_INTENT_RECONCILIATION');
+  if(!readonly(c)&&(r.safety_hold||fs.existsSync(stockLock(cache,identity)))){
+   blockers.push('LOCAL_SHARED_WRITE_INTENT_RECONCILIATION');
+   const census=r.bulk_admission.rows.find(z=>z.key===c.key&&z.status==='BLOCKED');if(census?.reason)blockers.push(census.reason);
+  }
   if(c.profile==='M06'){const m=inventory.markets.find(z=>z.market===c.market);if(m?.synthetic_C04_admission?.status!=='FOUND')blockers.push(m?.synthetic_C04_admission?.reason||'LOCAL_C04_EXACT_FIXTURE_REQUIRED');}
   reason=blockers[0]||null;
   if(!reason&&c.profile==='N31'){
@@ -400,7 +418,8 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    else if(!readonly(c)&&!fs.existsSync(stockLock(cache,identity)))r.safety_hold=true;
    else if(readonly(c))r.safety_hold=true;
    await attest();
-   if(!readonly(c)&&frozen){try{await verifyFrozen();}catch(e){r.safety_hold=true;x.reason=clean(e);x.status='REVIEW_REQUIRED';}}
+   if(!readonly(c)&&(frozen||diagnosticOrders.length)){try{await verifyFrozen();}catch(e){r.safety_hold=true;x.reason=clean(e);x.status='REVIEW_REQUIRED';}}
+   if(!readonly(c)&&x.status==='REVIEW_REQUIRED'&&!requestedInline.length&&mode==='dry-run'&&!r.safety_hold)await isolatePending();
   }
   // If the source failed after a possible write, never replay its requested side probes.
   for(const key of inlineRefusals.holdUncertain(r.cells,requestedInline,x.status,c.key))console.log('[REVUE CHECKPOINT] '+key);
@@ -410,7 +429,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  for(const x of r.cells){const row=byKey.get(x.key);if(row.kind==='SHARED')resolveShared(x,row);}
  await attest();r.pending_write=await inspectPending(cache,identity,env);r.completed_pass=true;r.verdict='LOCAL_EXHAUSTIVE_SWEEP_REVIEW_REQUIRED';
  r.pass_metrics??=[];r.pass_metrics.push({pass:r.pass_number,runner_sha:runnerSha,elapsed_ms:elapsed(passStarted),execution_and_readback_ms:elapsed(executionStarted),...passMetrics,scope:'OBSERVED_SWEEP_NOT_COMPARATIVE_SPEEDUP'});save();
- console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null},null,2));
- return {report:file,pass_number:r.pass_number,summary:r.summary,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,certified:false,verdict:r.verdict};
+ console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[]},null,2));
+ return {report:file,pass_number:r.pass_number,summary:r.summary,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],certified:false,verdict:r.verdict};
 }
 module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof,optimizationPlan};
