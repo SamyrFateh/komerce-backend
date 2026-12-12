@@ -100,6 +100,14 @@
   `;
   // Some canonical action panels are appended after main, not inside it.
   // Limit the mobile adapter to known reader roots; never wrap shell/nav tables.
+  // A direct reader owns its vertical scroll only when it is the last
+  // workspace in the shell. A short viewport must remain scrollable.
+  function readerFrameHeight(viewport,top,tail){
+    if(![viewport,top,tail].every(Number.isFinite)||viewport<=0||top<0||tail<0)return null;
+    const available=Math.floor(viewport-top-tail);
+    return available>=260?available:null;
+  }
+  function needsTableWrapper(businessTable,ordersDocument){return !businessTable||ordersDocument;}
   const tableScopeSelector = 'main table, #app table, #other-actions table, #rm-client-case table, #rm-pricing-actions table, #rm-structure-actions table';
   const componentCss = `
 @media (max-width:767px) {
@@ -411,11 +419,17 @@
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, readerFrameHeight, needsTableWrapper };
     return;
   }
 
   const css = `
+/* The authorized reader gets exactly the remaining viewport, not a second
+ * page-height canvas beneath the shell navigation. No overflow is hidden. */
+body > main#main > [data-v44-fit-reader] > iframe.integrated-frame {
+  box-sizing:border-box; height:var(--v44-reader-height); min-height:0; max-height:none;
+  width:100%; min-width:0; display:block;
+}
 /* D2: suppress only text already visible verbatim in the active reader. */
 body > main#main > .heading [data-v44-duplicate-copy] { display:none; }
 /* Keep the distinct market context visible until the scope contract is
@@ -448,10 +462,20 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   body.km-mobile-m1 > main#main:has(> [data-v44-workspace="orders"]) > .heading {
     display:none;
   }
-  body.km-mobile-m1 > main#main > [data-v44-workspace="orders"] {
+  /* One outer surface for a direct workspace; preserve controls and appended actions. */
+  body.km-mobile-m1 > main#main > [data-v44-workspace] {
     padding:0;
     border:0;
     border-radius:0;
+    background:transparent;
+    box-shadow:none;
+    min-width:0;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-workspace] > iframe.integrated-frame {
+    border:0;
+    border-radius:0;
+    min-width:0;
+    max-width:100%;
   }
   body.km-mobile-m1 > #overlay { bottom:var(--km-mobile-bottom); }
   body.km-mobile-m1 > .km-mobile-bar {
@@ -669,6 +693,33 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         document.documentElement.style.setProperty('--km-shell-height',header.getBoundingClientRect().height + 'px');
       }
     }
+    const main = document.getElementById('main');
+    let fitScheduled=false;
+    function fitReader(){
+      fitScheduled=false;
+      const host=main.querySelector(':scope > [data-v44-workspace]');
+      if(!host)return;
+      const clear=()=>{host.removeAttribute('data-v44-fit-reader');host.style.removeProperty('--v44-reader-height');};
+      const frame=host.querySelector(':scope > iframe.integrated-frame');
+      const key=host.dataset.v44Workspace;
+      if(!frame||host!==main.lastElementChild||main.hidden||key!==current()||!destinations.includes(key)){clear();return;}
+      try{
+        const doc=frame.contentDocument;
+        if(!liveWorkspaceDocument(frame,doc,host)||doc.location.origin!==location.origin||
+           !workspacePath(key,doc.location.pathname)||!frame.getClientRects().length){clear();return;}
+        const pixels=(element,property)=>Math.max(0,parseFloat(getComputedStyle(element)[property])||0);
+        const tail=pixels(main,'paddingBottom')+pixels(main,'borderBottomWidth')+pixels(main,'marginBottom')+
+          pixels(host,'paddingBottom')+pixels(host,'borderBottomWidth')+pixels(host,'marginBottom')+pixels(frame,'marginBottom');
+        const size=readerFrameHeight(document.documentElement.clientHeight,frame.getBoundingClientRect().top+window.scrollY,tail);
+        if(size===null){clear();return;}
+        const value=size+'px';
+        if(host.style.getPropertyValue('--v44-reader-height')!==value)host.style.setProperty('--v44-reader-height',value);
+        if(!host.hasAttribute('data-v44-fit-reader'))host.setAttribute('data-v44-fit-reader','');
+      }catch{clear();}
+    }
+    function scheduleFit(){
+      if(!fitScheduled){fitScheduled=true;window.requestAnimationFrame(fitReader);}
+    }
     const frameBindings = new WeakSet();
     const documents = new Map();
     function unmountComponents(doc) {
@@ -700,7 +751,13 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       if (physical) doc.documentElement.classList.add('km-mobile-physical');
       function tables() {
         for (const table of doc.querySelectorAll(tableScopeSelector)) {
-          if (!table.isConnected || !table.parentElement || table.closest('[data-km-mobile-table-scroll]') || table.parentElement.closest('table')) continue;
+          if (!table.isConnected || !table.parentElement || table.parentElement.closest('table')) continue;
+          const existing=table.closest('[data-km-mobile-table-scroll]');
+          if(!needsTableWrapper(table.classList.contains('km-business-table'),orders)){
+            if(existing&&existing.parentNode)existing.replaceWith(...existing.childNodes);
+            continue;
+          }
+          if(existing)continue;
           const wrapper = doc.createElement('div');
           wrapper.className = 'km-mobile-table-scroll';
           wrapper.dataset.kmMobileTableScroll = '';
@@ -813,6 +870,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
     }
     function syncComponents() {
       syncPresentation();
+      scheduleFit();
       const active = media.matches && document.body.classList.contains('km-mobile-m1');
       const keep = new Set();
       if (active) {
@@ -861,6 +919,9 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
     new MutationObserver(syncComponents).observe(document.getElementById('main'),{childList:true,subtree:true});
     new MutationObserver(syncComponents).observe(document.getElementById('integrated-host'),{childList:true,subtree:true});
     new ResizeObserver(height).observe(header);
+    const fitObserver=new ResizeObserver(scheduleFit);
+    [header,nav,main].forEach(element=>fitObserver.observe(element));
+    window.addEventListener('resize',scheduleFit);
     media.addEventListener('change',layout);
     layout();
   };

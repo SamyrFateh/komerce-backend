@@ -120,6 +120,7 @@ module.exports = {
       'POST /api/admin/action-center/market/:marketCode/signals/:signalRef/resolve',
     ],
     consumes: [
+      "market (utils/currency.js — projection en lecture seule du reliquat cash dans la devise du marché serveur, sans modifier la base comptable ni les signaux stockés)",
       "auth (garde de route et contexte d’identité)",
       "infrastructure (acces DB et transaction partagée)",
       "logistics (lecture ou orchestration logistique)",

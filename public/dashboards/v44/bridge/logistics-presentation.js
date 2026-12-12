@@ -7,9 +7,30 @@
   if(!stages.some(([key])=>key===stage))return '<p>Étape du dossier non projetée.</p>';
   return '<ol class="v44-logistics-progress" aria-label="Étape du dossier attestée par le serveur">'+stages.map(([key,label])=>'<li'+(key===stage?' aria-current="step"':'')+'>'+escape(label)+'</li>').join('')+'</ol>';
  }
+ const boxStatuses=Object.freeze({
+  not_started:'En attente de remise',hub_handed_over:'Remise par le Hub',
+  carrier_accepted:'Prise en charge confirmée',loaded_awaiting_departure:'Chargée · départ du dossier à confirmer',
+  in_transit:'En transit',arrived_awaiting_relay:'Arrivée · en attente du relais',relay_received:'Reçue au relais'
+ });
+ const proofLabels=Object.freeze({HUB_HANDOVER:'Remise par le Hub',CARRIER_ACCEPTED:'Prise en charge',CARRIER_LOADED:'Chargement',CARRIER_DEPARTED:'Départ de cette KomBox'});
+ const boxStatusLabel=key=>Object.hasOwn(boxStatuses,key)?boxStatuses[key]:'Non projeté';
+ const proofLabel=key=>Object.hasOwn(proofLabels,key)?proofLabels[key]:'Événement non reconnu';
+ function manifestCounts(boxes){
+  if(!Array.isArray(boxes))return [['Au manifeste',null],['Prises en charge',null],['Chargées',null]];
+  const complete=boxes.every(box=>Array.isArray(box?.proofs));
+  const count=type=>complete?boxes.filter(box=>box.proofs.some(event=>event?.event_type===type)).length:null;
+  return [['Au manifeste',boxes.length],['Prises en charge',count('CARRIER_ACCEPTED')],['Chargées',count('CARRIER_LOADED')]];
+ }
  function boxSummary(rows){
   const n=rows.length,opened=rows.filter(b=>b.state==='open').length,sealed=rows.filter(b=>b.state==='sealed').length;
   return n+' KOMBOX · '+opened+' ouverte(s) · '+sealed+' fermée(s)'+(n>opened+sealed?' · '+(n-opened-sealed)+' autre(s)':'');
+ }
+ function boxContext(group){
+  const [market,relay,rail]=typeof group==='string'?group.split('|'):[];
+  const known=value=>typeof value==='string'&&value.trim()&&!['—','-','undefined','null'].includes(value.trim().toLowerCase());
+  const parts=[known(market)?market:'Marché non projeté',known(relay)?relay:'Relais non projeté'];
+  parts.push(rail==='SEA'?'Maritime':rail==='AIR'?'Aérien express':'Transport non projeté');
+  return parts.join(' · ');
  }
  function boxDetails(identity,lines){
   if(!identity||identity.closest('details.v44-box-detail')||!Array.isArray(lines))return;
@@ -34,7 +55,7 @@
   const img=doc.createElement('img');img.className='thumb';img.alt='';img.width=48;img.height=48;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
   img.addEventListener('error',fallback,{once:true});img.src=url;host.append(img);return host;
  }
- const api=Object.freeze({progression,boxSummary,boxDetails,mediaUrl,productThumbnail});
+ const api=Object.freeze({progression,boxSummary,boxContext,boxDetails,mediaUrl,productThumbnail,boxStatusLabel,proofLabel,manifestCounts});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  root.KomerceV44LogisticsPresentation=api;
 })(typeof window==='undefined'?globalThis:window);

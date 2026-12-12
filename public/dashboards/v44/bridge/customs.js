@@ -46,9 +46,12 @@
     if (shipment) {
       const paid = shipment.customs_paid_kmf == null ? 'Non projeté' : escape(shipment.customs_paid_kmf) + ' KMF';
       controls += '<div class="v44-logistics-context"><p>Dossier ' + escape(shipment.reference) + ' · <span data-v44-stage="' + escape(shipment.stage) + '">' + escape(stageLabel(shipment.stage)) + '</span></p>' + (window.KomerceV44LogisticsPresentation?.progression(shipment.stage) || '') + '</div>';
-      const boxes = state.journey.box_journey?.boxes || [];
+      const presentation = window.KomerceV44LogisticsPresentation;
+      const projectedBoxes = state.journey.box_journey?.boxes;
+      const boxes = Array.isArray(projectedBoxes) ? projectedBoxes : [];
       if (boxes.length) controls += '<ul class="v44-logistics-boxes" aria-label="Manifeste des KomBox">' + boxes.map(box =>
-        '<li data-carrier-box="' + escape(box.reference) + '"><details class="v44-box-detail"><summary class="v44-box-identity">' + escape(box.reference) + '</summary><p>État : ' + escape(box.status?.key || 'Non projeté') + '</p>' + (box.proofs || []).map(event=>'<p class="v44-proof-event">'+escape(event.event_type)+' · '+escape(event.proof_ref || 'Non projeté')+'</p>').join('') + '</details></li>').join('') + '</ul>';
+        '<li data-carrier-box="' + escape(box.reference) + '"><details class="v44-box-detail"><summary class="v44-box-identity">' + escape(box.reference) + '</summary><p>État : ' + escape(presentation?.boxStatusLabel(box.status?.key) || 'Non projeté') + '</p>' + (box.proofs || []).map(event=>'<p class="v44-proof-event">'+escape(presentation?.proofLabel(event.event_type) || 'Événement non reconnu')+' · '+escape(event.proof_ref || 'Non projeté')+'</p>').join('') + '</details></li>').join('') + '</ul>';
+      else controls += Array.isArray(projectedBoxes) ? '<p>Aucune KomBox dans le manifeste.</p>' : '<p>Manifeste non projeté.</p>';
       if (shipment.customs_reference) controls += '<p class="v44-logistics-context">Douane ' + escape(shipment.customs_reference) + ' · Droits et taxes ' + paid + '</p>';
     }
     controls += box('createCustoms', 'Créer un dossier de douane',

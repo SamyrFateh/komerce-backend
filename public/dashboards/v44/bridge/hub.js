@@ -558,6 +558,20 @@
     function mountContracts() {
       if (!V || !S._hub) return;
       mountPreparation();
+      // Project exact group keys rather than parsing the frozen renderer's labels.
+      const physicalPresentation=window.KomerceV44LogisticsPresentation;
+      if(physicalPresentation){
+        for(const button of app.querySelectorAll('.ticket[data-do="open"][data-id^="pack:"],.ticket[data-do="open"][data-id^="ship:"]')){
+          const key=button.dataset.id.slice(5);
+          if(key.split('|').length!==3||!marketOK(key.split('|')[0]))continue;
+          const title=button.querySelector(':scope > strong');
+          if(title)title.textContent=physicalPresentation.boxContext(key);
+        }
+        for(const option of app.querySelectorAll('#packFilter option')){
+          const key=option.value;
+          if(key.split('|').length===3&&marketOK(key.split('|')[0]))option.textContent=physicalPresentation.boxContext(key);
+        }
+      }
       if(view.startsWith('pack:')){
         const presentation=window.KomerceV44LogisticsPresentation;
         const other=app.querySelector('.other-boxes'),summary=other?.querySelector(':scope > summary');
@@ -571,7 +585,19 @@
         for(const node of cards){
           const b=lookup(node);
           if(!presentation||!b)continue;
-          presentation.boxDetails(node.querySelector('b.code'),boxContents(b).map(u=>[u.id,u.po].filter(Boolean).join(' · ')));
+          const identity=node.querySelector('b.code'),meta=identity?.parentElement;
+          const context=meta?.querySelector(':scope > .muted');
+          if(context)context.textContent=presentation.boxContext(b.group);
+          const label=node.querySelector(':scope > .qr-label');
+          // Keep the emitted physical label and its controls when usable; in consultation
+          // only, the identical printed reference need not occupy a second column.
+          if(label&&!label.querySelector('button,a,input,[data-do]')){
+            const printed=label.querySelector('.code');
+            if(printed?.textContent.trim()===b.id)printed.remove();
+            label.classList.add('v44-label-issued-only');
+          }
+          if(meta)meta.classList.add('v44-box-meta');
+          presentation.boxDetails(identity,boxContents(b).map(u=>[u.id,u.po].filter(Boolean).join(' · ')));
           node.classList.add('v44-kombox-card');
         }
         const heading=app.querySelector('.pack-head');if(heading)heading.classList.add('v44-logistics-post-context');

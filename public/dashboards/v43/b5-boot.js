@@ -17,9 +17,55 @@ for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
  const permitted=kind==='team'?details?.teamActions:kind==='network'?details?.networkActions:kind==='provider'?details?.canManage:false;
  if(!permitted||details.code!==code||!state.codes.includes(code))control.remove();
 }
-if(id==='users'&&state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
+if(id==='users'){
+ if(state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
+ mountUserRegisters();
+}
 if(id==='providers'&&state.central&&Array.isArray(state.certificationRows))mountCertificationGroups();
 if(id==='markets'&&state.selected&&detailTab==='overview')mountMarketReadiness();
+if(id==='communications'&&Array.isArray(state.communicationRows))mountCommunicationRegister();
+}
+function communicationOrderTarget(row){
+ if(!row||!caps?.destinations?.includes('orders')||!caps.destinations.includes('communications')||
+    typeof row.ord!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(row.ord)||
+    !/^[A-Z]{2}$/.test(row.m||'')||(market!=='ALL'&&market!==row.m))return null;
+ const grant=caps.markets?.find(m=>m.market_code===row.m);
+ if(!grant||(!state.central&&(caps.role!=='market_operator'||
+    !['client.read','dashboard.market.read','operations.read'].every(k=>grant.capabilities?.includes(k)))))return null;
+ return {reference:row.ord,orderMarket:row.m};
+}
+function mountCommunicationRegister(){
+ const table=main.querySelector('.sheet table');
+ if(!table)return;
+ table.classList.add('km-communication-register','km-business-table');
+ table.closest('.sheet')?.classList.add('km-business-register');
+ const headings=[...table.querySelectorAll('thead th')];
+ if(headings.length!==9)return;
+ headings[8].remove();
+ headings[1].textContent='Client lié';
+ for(const row of table.querySelectorAll('tbody tr')){
+  const button=row.querySelector('button[data-b5-cc-open]');
+  if(!button){const cell=row.querySelector('td[colspan="9"]');if(cell)cell.colSpan=8;continue;}
+  const record=state.communicationRows.find(r=>r.id===button.dataset.b5CcOpen);
+  const cells=[...row.cells];if(!record||cells.length!==9)continue;
+  const client=cells[1],identity=client.querySelector('strong');
+  if(identity){
+   identity.textContent=record.clientName||(record.clientId?'Identité non projetée':'Non rattaché');
+   if(record.clientId)identity.title=record.clientId;
+  }
+  const target=window.parent!==window&&communicationOrderTarget(record);
+  if(target){
+   const link=document.createElement('button');link.type='button';link.className='km-record-identity';
+   link.textContent=target.reference;link.dataset.b5CcOrder=record.id;link.setAttribute('aria-label','Ouvrir la commande '+target.reference);
+   cells[4].replaceChildren(link);
+  }
+  const ref=cells[5].textContent.trim();
+  button.textContent=ref;button.className='km-communication-identity';
+  button.setAttribute('aria-label','Consulter '+ref);
+  cells[5].replaceChildren(button);cells[8].remove();
+  if(record.amount&&!record.channel)cells[6].classList.add('km-number');
+  for(let i=0;i<8;i++)cells[i].dataset.label=headings[i].textContent;
+ }
 }
 function mountMarketReadiness(){
  const panel=[...main.querySelectorAll('.card')].find(p=>p.querySelector('h2')?.textContent==='Préparation et prérequis d’ouverture');
@@ -480,6 +526,19 @@ document.addEventListener('click',event=>{
  if(button&&main.contains(button))void openCentralMarket(button.dataset.b5MarketControl,button.closest('details')||main);
 });
 // V44 native administration. Frozen B5 reference remains a read projection.
+function mountUserRegisters(){
+ // Use the common responsive register; preserve every column and native action.
+ for(const table of main.querySelectorAll('.sheet > table.table')){
+  const headings=[...table.querySelectorAll('thead th')];
+  if(!headings.length)continue;
+  table.classList.add('km-business-table','km-user-register');
+  table.closest('.sheet')?.classList.add('km-business-register');
+  for(const row of table.querySelectorAll('tbody tr')){
+   if(row.cells.length!==headings.length)continue;
+   for(let i=0;i<row.cells.length;i++)row.cells[i].dataset.label=headings[i].textContent.trim();
+  }
+ }
+}
 function mountNativeUserEntries(){
  const create=main.querySelector('.toolbar button.primary[disabled]');
  if(create){create.disabled=false;create.removeAttribute('title');create.textContent='+ Inviter un responsable marché';create.dataset.b5CentralUsers='invite';}
@@ -489,7 +548,7 @@ function mountNativeUserEntries(){
   if(matches.length!==1)continue;
   const u=matches[0],name=identity.querySelector('strong');
   if(!name||name.textContent!==u.name)continue;
-  const button=document.createElement('button');button.type='button';button.className='link';button.textContent=u.name;
+  const button=document.createElement('button');button.type='button';button.className='km-user-identity';button.textContent=u.name;
   button.dataset.b5CentralUsers=u.id;name.replaceWith(button);
   const actions=tr.querySelector('.l5-user-actions');
   if(actions){actions.replaceChildren();const info=document.createElement('span');info.className='muted';info.textContent=u.role==='market_operator'?'Affectations et sécurité dans la fiche':'Consulter la fiche';actions.append(info);}
@@ -499,6 +558,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
  const doc=root.ownerDocument;
  const add=(parent,tag,text)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;parent.append(n);return n;};
  const markets=allowed.markets.filter(m=>/^[A-Z]{2}$/.test(m.code||''));
+ const labels={client:'Client',agent_relais:'Agent relais',agent_hub:'Agent Hub',agent_transitaire:'Transitaire',admin:'Administration',market_operator:'Responsable marché',finance:'Finance',sourcing:'Sourcing',support:'Assistance'};
  const msg=add(root,'p','');msg.setAttribute('role','status');
  const btn=(p,label,action)=>{const n=add(p,'button',label);n.type='button';n.className='button';n.addEventListener('click',action);return n;};
  const field=(p,label,type,max)=>{const l=add(p,'label',label),n=add(l,'input');n.type=type;n.required=true;n.maxLength=max;n.setAttribute('aria-label',label);return n;};
@@ -530,18 +590,18 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
  }
  const endpoint='/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/market-scopes';
  const read=async()=>{const r=await guardedFetch(endpoint,options),data=r.ok?await r.json():null;if(!current()||data?.user?.id!==selectedUser.id||!Array.isArray(data.active)||!Array.isArray(data.history))throw Error('Fiche utilisateur indisponible.');return data;};
- const detail=add(root,'section');detail.className='panel';
+ const detail=add(root,'section');detail.className='km-central-user-detail';
  const render=async()=>{
   const data=await read();if(!current())return;
-  detail.replaceChildren();add(detail,'h2',data.user.full_name||data.user.email);add(detail,'p',data.user.email);add(detail,'p','Profil : '+data.user.role);add(detail,'p',selectedUser.state);
+  detail.replaceChildren();add(detail,'h2',data.user.full_name||data.user.email);add(detail,'p',data.user.email);const roleText=add(detail,'p','Profil : '+(labels[data.user.role]||'Profil non reconnu'));roleText.title=data.user.role||'';add(detail,'p',selectedUser.state);
   if(data.user.email==='deleted_'+data.user.id+'@komerce.deleted'){add(detail,'p','Compte anonymisé définitivement · accès désactivé.');return;}
   add(detail,'h3','Affectations actives');
-  const list=add(detail,'ul');if(!data.active.length)add(list,'li','Aucune affectation active.');
+  const list=add(detail,'ul');list.setAttribute('aria-label','Affectations actives');if(!data.active.length)add(list,'li','Aucune affectation active.');
   for(const scope of data.active)add(list,'li',scope.market_code+' · '+(scope.scope_role==='manager'?'Gestion':scope.scope_role==='viewer'?'Lecture':scope.scope_role));
   if(data.user.id!==actor){
-   const profile=add(detail,'section');add(profile,'h3','Modifier le profil');
-   const labels={client:'Client',agent_relais:'Agent relais',agent_hub:'Agent Hub',agent_transitaire:'Transitaire',admin:'Administration',market_operator:'Responsable marché',finance:'Finance',sourcing:'Sourcing'};
-   const role=select(profile,'Nouveau profil',Object.entries(labels));role.value=data.user.role;
+   const profile=add(detail,'section');profile.className='km-central-user-section';add(profile,'h3','Modifier le profil');
+   const roleChoices=Object.entries(labels).filter(([key])=>key!=='support');
+   const role=select(profile,'Nouveau profil',roleChoices);role.value=data.user.role;
    const group=add(profile,'fieldset');add(group,'legend','Marchés du nouveau responsable');
    const boxes=markets.map(m=>{const label=add(group,'label'),input=add(label,'input');input.type='checkbox';input.value=m.code;add(label,'span',m.name?m.name+' · '+m.code:m.code);return input;});
    const sync=()=>{group.hidden=role.value!=='market_operator'||role.value===data.user.role;};
@@ -555,7 +615,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
    });
   }else add(detail,'p','Modification de votre propre profil indisponible.');
   if(data.user.id!==actor){
-   const security=add(detail,'section');add(security,'h3','Sécurité du compte');
+   const security=add(detail,'section');security.className='km-central-user-section';add(security,'h3','Sécurité du compte');
    if(selectedUser.state==='Activation non requise'){
     const form=add(security,'form'),password=field(form,'Nouveau mot de passe','password',72);
     password.autocomplete='new-password';password.minLength=8;password.pattern='(?=.*[A-Z])(?=.*[0-9]).{8,}';
@@ -569,7 +629,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
     });
    }else add(security,'p','Compte non activé : utiliser le circuit d’invitation.');
    if(data.user.role!=='admin'){
-    const removal=add(security,'section');add(removal,'h3','Suppression du compte');
+    const removal=add(security,'section');removal.className='km-central-user-danger';add(removal,'h3','Suppression du compte');
     add(removal,'p','Anonymisation définitive : accès désactivé, coordonnées effacées et historique conservé. Aucune suppression physique.');
     const confirm=field(removal,'Saisir l’adresse e-mail du compte pour confirmer','text',254);
     btn(removal,'Anonymiser définitivement',()=>{
@@ -581,11 +641,12 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
   }
   if(data.user.role!=='market_operator')return;
   if(markets.length){
-   const code=select(detail,'Marché',markets.map(m=>[m.code,m.name?m.name+' · '+m.code:m.code]));
-   const level=select(detail,'Niveau',[['viewer','Lecture'],['manager','Gestion']]);
-   btn(detail,'Enregistrer l’affectation',()=>run(async()=>{await write(endpoint,'POST',{market_code:code.value,scope_role:level.value});await render();msg.textContent='Affectation enregistrée et relue.';}));
+   const assignment=add(detail,'section');assignment.className='km-central-user-section';add(assignment,'h3','Gérer les affectations');
+   const code=select(assignment,'Marché',markets.map(m=>[m.code,m.name?m.name+' · '+m.code:m.code]));
+   const level=select(assignment,'Niveau',[['viewer','Lecture'],['manager','Gestion']]);
+   btn(assignment,'Enregistrer l’affectation',()=>run(async()=>{await write(endpoint,'POST',{market_code:code.value,scope_role:level.value});await render();msg.textContent='Affectation enregistrée et relue.';}));
    const removable=data.active.filter(s=>markets.some(m=>m.code===s.market_code));
-   if(removable.length){const revoke=select(detail,'Affectation à retirer',removable.map(s=>[s.market_code,s.market_code+' · '+s.scope_role]));btn(detail,'Retirer cette affectation',()=>{if(window.confirm('Retirer l’affectation '+revoke.value+' de '+data.user.email+' ?'))void run(async()=>{await write(endpoint+'/'+encodeURIComponent(revoke.value),'DELETE');await render();msg.textContent='Retrait enregistré et relu.';});});}
+   if(removable.length){const revoke=select(assignment,'Affectation à retirer',removable.map(s=>[s.market_code,s.market_code+' · '+(s.scope_role==='manager'?'Gestion':s.scope_role==='viewer'?'Lecture':s.scope_role)]));btn(assignment,'Retirer cette affectation',()=>{if(window.confirm('Retirer l’affectation '+revoke.value+' de '+data.user.email+' ?'))void run(async()=>{await write(endpoint+'/'+encodeURIComponent(revoke.value),'DELETE');await render();msg.textContent='Retrait enregistré et relu.';});});}
   }
   if(selectedUser.state==='Activation requise')btn(detail,'Renvoyer l’invitation',()=>{if(window.confirm('Renvoyer le lien d’activation à '+data.user.email+' ?'))void run(async()=>{const result=await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/resend-invitation','POST');msg.textContent=result.invitation_sent?'Invitation envoyée.':'Invitation non envoyée ; identité relue.';});});
 
@@ -606,7 +667,8 @@ async function openCentralUsers(panel=main,selection='invite'){
   if(v!==version||!state?.central||!state.canManageUsers)return;
   if(!Array.isArray(allowed?.markets)||!allowed.markets.length){await draw();return;}
   dialog=document.createElement('dialog');
-  const root=document.createElement('div'),close=document.createElement('button');
+  dialog.className='km-central-users-dialog';dialog.dataset.mode=selectedUser?'detail':'invite';dialog.setAttribute('aria-label',selectedUser?'Fiche utilisateur':'Invitation et affectation');
+  const root=document.createElement('div'),close=document.createElement('button');root.className='km-central-user-content';
   close.type='button';close.className='button';close.textContent='Fermer';
   const heading=document.createElement('p');heading.textContent='Administration centrale · tous marchés autorisés.';
   const actor=await centralIdentity();
@@ -696,13 +758,25 @@ async function openCentralUsers(panel=main,selection='invite'){
    }catch(error){if(current()){status.textContent=error.message;showRecovery();}throw error;}
    finally{pendingWrites--;close.disabled=pendingWrites>0;}
   };
-  close.addEventListener('click',()=>{if(!pendingWrites)dialog.close();});
-  dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();});
-  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
-  dialog.append(heading,close,status,recoverButton,cancelButton,root);panel.append(dialog);dialog.showModal();active=true;showRecovery();
+  const disableEntries=()=>{for(const entry of main.querySelectorAll('[data-b5-central-users]'))entry.disabled=true;};
+  close.addEventListener('click',()=>{if(!pendingWrites){disableEntries();dialog.close();}});
+  dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();else disableEntries();});
+  dialog.addEventListener('close',()=>{
+   active=false;dialog.remove();
+   if(v===version&&state){
+    disableEntries();
+    void draw().then(()=>{
+     if(!state||main.querySelector('dialog[open]'))return;
+     const entry=[...main.querySelectorAll('[data-b5-central-users]')].find(n=>n.dataset.b5CentralUsers===selection);
+     entry?.focus({preventScroll:true});
+    });
+   }
+  },{once:true});
+  const header=document.createElement('header');header.className='km-central-users-header';header.append(heading,close);
+  dialog.append(header,status,recoverButton,cancelButton,root);panel.append(dialog);dialog.showModal();active=true;showRecovery();
   if(current())await mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current,actor});
- }catch{
-  if(dialog&&active){dialog.close();}
+ }catch(error){
+  if(dialog&&active){const status=dialog.querySelector('[role=status]');if(status)status.textContent='Lecture de la fiche indisponible. Fermez puis relisez le registre.';dialog.querySelector('.km-central-user-content')?.replaceChildren();}
   else if(v===version&&state){await draw();}
  }finally{openingUsers=false;}
 }
@@ -910,7 +984,7 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('[data-b5-market-manager]');
  if(button&&main.contains(button))openMarketManager(button.dataset.b5MarketManager,button.dataset.marketCode,button.closest('details')||main);
 });
-document.addEventListener('click',ev=>{if(!state)return;if(id==='communications'){const t=ev.target.closest('[data-b5-cc-tab]');if(t){tab=t.dataset.b5CcTab;communicationFilter.cat='';communicationFilter.channel='';communicationFilter.state='';communicationSelected='';renderState();return;}if(ev.target.closest('[data-b5-cc-reset]')){communicationFilter=emptyCommunicationFilter();communicationSelected='';if(orderReference)communicationFilter.context=orderReference;renderState();return;}const o=ev.target.closest('[data-b5-cc-open]');if(o){communicationSelected=o.dataset.b5CcOpen;renderState();return;}const d=ev.target.closest('[data-b5-cc-download]');if(d){downloadCommunication(d.dataset.b5CcDownload);return;}}if(id==='markets'){const open=ev.target.closest('[data-b5-market-open]');if(open){selected=open.dataset.b5MarketOpen;detailTab='overview';draw();return;}if(ev.target.closest('[data-b5-market-back]')){selected='';detailTab='overview';draw();return;}const f=ev.target.closest('[data-b5-market-filter]');if(f){filter=f.dataset.b5MarketFilter;renderState();return;}const t=ev.target.closest('[data-b5-market-tab]');if(t){detailTab=t.dataset.b5MarketTab;renderState();return;}if(ev.target.closest('[data-b5-market-search]')){query=String(document.getElementById('mk-q')?.value||'');renderState();return;}}const b=ev.target.closest('[data-b5-tab]');if(b){tab=b.dataset.b5Tab;draw();return;}const nav=ev.target.closest('[data-km-nav]');if(nav&&state.allowed(nav.dataset.kmNav)){window.parent.postMessage({type:'km-v43-navigate',page:nav.dataset.kmNav},location.origin);return;}if(ev.target.closest('[data-b5-golden]')&&state.central&&id==='docs')window.top.location.assign('/admin/golden-e2e?guide=hub#extendedRecipe');});
+document.addEventListener('click',ev=>{if(!state)return;if(id==='communications'){const order=ev.target.closest('[data-b5-cc-order]');if(order&&main.contains(order)){const row=state.communicationRows?.find(r=>r.id===order.dataset.b5CcOrder);const target=communicationOrderTarget(row);if(target&&window.parent!==window)window.parent.postMessage({type:'km-v43-order-open',...target},location.origin);return;}const t=ev.target.closest('[data-b5-cc-tab]');if(t){tab=t.dataset.b5CcTab;communicationFilter.cat='';communicationFilter.channel='';communicationFilter.state='';communicationSelected='';renderState();return;}if(ev.target.closest('[data-b5-cc-reset]')){communicationFilter=emptyCommunicationFilter();communicationSelected='';if(orderReference)communicationFilter.context=orderReference;renderState();return;}const o=ev.target.closest('[data-b5-cc-open]');if(o){communicationSelected=o.dataset.b5CcOpen;renderState();return;}const d=ev.target.closest('[data-b5-cc-download]');if(d){downloadCommunication(d.dataset.b5CcDownload);return;}}if(id==='markets'){const open=ev.target.closest('[data-b5-market-open]');if(open){selected=open.dataset.b5MarketOpen;detailTab='overview';draw();return;}if(ev.target.closest('[data-b5-market-back]')){selected='';detailTab='overview';draw();return;}const f=ev.target.closest('[data-b5-market-filter]');if(f){filter=f.dataset.b5MarketFilter;renderState();return;}const t=ev.target.closest('[data-b5-market-tab]');if(t){detailTab=t.dataset.b5MarketTab;renderState();return;}if(ev.target.closest('[data-b5-market-search]')){query=String(document.getElementById('mk-q')?.value||'');renderState();return;}}const b=ev.target.closest('[data-b5-tab]');if(b){tab=b.dataset.b5Tab;draw();return;}const nav=ev.target.closest('[data-km-nav]');if(nav&&state.allowed(nav.dataset.kmNav)){window.parent.postMessage({type:'km-v43-navigate',page:nav.dataset.kmNav},location.origin);return;}if(ev.target.closest('[data-b5-golden]')&&state.central&&id==='docs')window.top.location.assign('/admin/golden-e2e?guide=hub#extendedRecipe');});
 window.addEventListener('message',ev=>{
  if(ev.origin!==location.origin||ev.source!==window.parent||ev.data?.type!=='km-v43-b5-market')return;
  const {market:next,orderReference:ref='',clientId:client=''}=ev.data;

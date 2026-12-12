@@ -518,6 +518,7 @@
         receiver.postMessage({
           type: 'km-v43-compact-context', market: module.localScope ? null : selectOptions('market'),
           period: module.period ? selectOptions('period') : null, back: '',
+          shellOwnsContext: page === 'pilot',
         }, location.origin);
       } else if (module.context) {
         const context = page === 'orders' ? orderContext : page === 'communications' ? communicationsContext : undefined;
@@ -540,7 +541,11 @@
         select.dispatchEvent(new Event('change', { bubbles: true }));
       }
       if (message.type === 'km-v43-navigate' && canNavigate(message.page)) changePage(message.page);
-      if (page === 'action' && message.type === 'km-v43-order-open' && destinations.includes('orders') &&
+      const fromCommunications = page === 'communications' && destinations.includes('communications') &&
+        (market === 'ALL' || market === message.orderMarket) &&
+        (caps.central === true || (caps.role === 'market_operator' && caps.markets?.some(entry =>
+          entry.market_code === message.orderMarket && ['client.read','dashboard.market.read','operations.read'].every(key => entry.capabilities?.includes(key)))));
+      if ((page === 'action' || fromCommunications) && message.type === 'km-v43-order-open' && destinations.includes('orders') &&
           typeof message.reference === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(message.reference) &&
           codes.includes(message.orderMarket) && (caps.central === true || caps.markets?.some(entry =>
             entry.market_code === message.orderMarket && entry.capabilities?.includes('operations.read')))) {
@@ -569,7 +574,7 @@
       controls.market.hidden = local || single;
       controls.marketLabel.hidden = local || !single;
       controls.period.hidden = !config.period;
-      if (!heading || !local) return;
+      if (!heading || (!local && page !== 'pilot')) return;
       const contextLabels = new Set([scopeText, periodText, 'Maintenant']);
       for (const pill of heading.querySelectorAll(':scope > span.pill')) {
         if (contextLabels.has(pill.textContent.trim()) &&

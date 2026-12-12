@@ -57,6 +57,7 @@ test('Ouvrir relit l’identité et affiche le signal exact sans écriture ni ge
   await first.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(el=>{const b=el.getBoundingClientRect();return Math.abs(b.right-innerWidth)<=1&&b.width<=480&&b.top>=-1&&b.bottom<=innerHeight+1;})).toBe(true);
   await expect(dialog.getByRole('status')).toContainText(ref);
   await expect(dialog.locator('button[type="submit"]')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: /Ouvrir la commande|Ouvrir le dossier fournisseur/ })).toHaveCount(0);

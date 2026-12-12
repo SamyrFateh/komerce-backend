@@ -213,7 +213,7 @@ html[data-v44-physical-post] #app .table-wrap {
 .v44-business-table th { background:var(--km-color-canvas,#f4f6f9); color:var(--km-color-muted,#68788a); font-weight:600; }
 .v44-business-table .v44-numeric { text-align:right; font-variant-numeric:tabular-nums; }
 .v44-business-table .v44-empty { text-align:center; color:var(--km-color-muted,#68788a); padding:24px; }
-.v44-object-link { appearance:none; border:0; background:none; padding:0; color:#08776b; font:inherit; font-weight:600; text-align:left; text-decoration:underline; text-underline-offset:2px; cursor:pointer; overflow-wrap:anywhere; }
+.v44-object-link { appearance:none; border:0; background:transparent; padding:4px 0; max-width:100%; color:var(--km-color-brand,#16846d); font:inherit; font-weight:650; text-align:left; text-decoration:underline; text-underline-offset:2px; cursor:pointer; white-space:normal; overflow-wrap:anywhere; }
 .v44-object-link:focus-visible { outline:2px solid var(--km-color-accent,#195b95); outline-offset:3px; }
 .v44-business-status { font-weight:600; }
 .v44-business-status.is-suspended { color:#9b302a; }
@@ -274,7 +274,8 @@ html[data-v44-physical-post] #app .table-wrap {
 
 /* Same consultation identity on physical Hub, relay and international dossiers. */
 .v44-box-detail{min-width:0;max-width:100%;overflow-wrap:anywhere}
-.v44-box-identity{cursor:pointer;color:var(--km-color-accent,#195b95);text-decoration:underline;text-underline-offset:2px;font-weight:600}
+.v44-box-identity{cursor:pointer;color:var(--km-color-brand,#16846d);text-decoration:underline;text-underline-offset:2px;font-weight:650;text-align:left;overflow-wrap:anywhere}
+@media(max-width:767px){.v44-object-link,.v44-box-identity{min-height:44px}}
 .v44-box-identity:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .v44-box-lines ul{margin:8px 0;padding-left:18px}
 .v44-kombox-card{min-height:0;align-items:flex-start}
@@ -292,7 +293,7 @@ html[data-v44-physical-post] #app .table-wrap {
 }
 
 /* Physical readers: bounded real thumbnails, explicit missing evidence, no extra scroll container. */
-.v44-product-thumbnail{display:grid;place-items:center;flex:0 0 48px;width:48px;min-height:48px;max-width:100%;border:1px solid var(--km-color-line,#dfe5ec);border-radius:6px;background:var(--km-color-surface,#fff);box-sizing:border-box}
+.v44-product-thumbnail{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;min-width:48px;max-width:100%;border:1px solid var(--km-color-line,#dfe5ec);border-radius:6px;background:var(--km-color-surface,#fff);box-sizing:border-box;overflow:hidden}
 .v44-product-thumbnail img{display:block;width:46px;height:46px;max-width:100%;object-fit:contain}
 .v44-product-placeholder{font-size:10px;line-height:1.15;text-align:center;overflow-wrap:anywhere;color:var(--km-color-muted,#68788a);padding:3px}
 @media(max-width:767px){
@@ -312,4 +313,57 @@ html[data-v44-physical-post] #app .table-wrap {
  .v44-business-table[data-v44-sourcing-registry="candidates"] tr{display:grid;min-width:0;padding:8px 0;border-bottom:1px solid var(--km-color-line,#dfe5ec)}
  .v44-business-table[data-v44-sourcing-registry="candidates"] td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;min-width:0}
  .v44-business-table[data-v44-sourcing-registry="candidates"] td[data-label]::before{content:attr(data-label);color:var(--km-color-muted,#68788a);font-weight:400}
+}
+
+/* Actual staging captures: keep the physical label usable without squeezing its identity. */
+.v44-kombox-card{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px}
+.v44-kombox-card>.v44-box-meta{order:-1;min-width:0;width:100%;display:grid;gap:6px;overflow-wrap:anywhere}
+.v44-kombox-card .v44-box-identity{line-height:1.4;padding:2px 0}
+.v44-kombox-card .qr-label{max-width:100%;min-width:0;align-self:start;overflow-wrap:anywhere}
+.v44-kombox-card .v44-label-issued-only{border:0;padding:0;display:block;font-size:12px}
+.v44-kombox-card .box-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+[data-human-supplier-qualification] .v44-human-qualification-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:920px;margin:16px 0 0}
+[data-human-supplier-qualification] .v44-qualification-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;font-weight:600;color:#334155}
+[data-human-supplier-qualification] .v44-qualification-field :is(input,select){box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#152238;font:inherit;font-weight:400}
+[data-human-supplier-qualification] .v44-qualification-field input[type=file]{padding:8px;white-space:normal}
+[data-human-supplier-qualification] .v44-qualification-field input::file-selector-button{border:1px solid #cbd5e1;border-radius:5px;background:#f4f6f9;padding:6px 10px;margin-right:8px}
+[data-human-supplier-qualification] .v44-qualification-submit{justify-self:start;min-height:44px;border:1px solid #076653;border-radius:8px;background:#076653;color:#fff;font-weight:650;padding:10px 18px}
+[data-human-supplier-qualification] .v44-qualification-submit:disabled{opacity:.5;cursor:not-allowed}
+[data-human-supplier-qualification] :focus-visible{outline:2px solid #087c66;outline-offset:2px}
+@media(max-width:700px){[data-human-supplier-qualification] .v44-human-qualification-form{grid-template-columns:minmax(0,1fr);gap:12px}[data-human-supplier-qualification] .v44-qualification-submit{width:100%}}
+
+/* An embedded physical post has its own viewport, not the shell's offset. */
+html[data-v44-physical-post] [data-v44-transaction-forms] > .v44-logistics-context:first-of-type{top:0}
+
+/* Same action grammar for canonical transactions and supplier qualification.
+ * No inferred status: feedback tones depend only on explicit writer state. */
+:is([data-v44-transaction-forms] .v4-form,.v44-human-qualification-form)
+ :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea){
+ box-sizing:border-box;min-height:44px;min-width:0;max-width:100%;
+ border:1px solid var(--km-color-line,#dfe5ec);border-radius:6px;
+ background:var(--km-color-surface,#fff);color:var(--km-color-ink,#182336);
+}
+:is([data-v44-transaction-forms] .v4-form,.v44-human-qualification-form) input[readonly]{background:var(--km-color-canvas,#f4f6f9)}
+:is([data-v44-transaction-forms] .v4-form,.v44-human-qualification-form) button{min-height:44px;max-width:100%;white-space:normal}
+:is([data-v44-transaction-forms] .v4-form,.v44-human-qualification-form) button:disabled{opacity:.55;cursor:not-allowed}
+[data-human-supplier-qualification] [role=status]:not(:empty){
+ border:1px solid var(--km-color-line,#dfe5ec);border-radius:6px;padding:10px 12px;
+ background:var(--km-color-canvas,#f4f6f9);line-height:1.5;overflow-wrap:anywhere;
+}
+[data-human-supplier-qualification] [data-feedback-state=error]{border-inline-start:3px solid var(--km-color-danger,#b43b38)}
+[data-human-supplier-qualification] [data-feedback-state=verified]{border-inline-start:3px solid var(--km-color-success,#16846d)}
+
+/* Physical consultation: shared card and count hierarchy, never infer a step. */
+.v44-physical-metric{min-width:0;display:grid;gap:4px;align-content:start;overflow-wrap:anywhere}
+.v44-physical-metric strong{font-variant-numeric:tabular-nums;font-weight:700;color:var(--km-color-ink,#182336);line-height:1.25}
+.v44-physical-metric :is(span,small){color:var(--km-color-muted,#68788a);font-size:12px;line-height:1.4}
+.v44-logistics-counts>.v44-physical-metric{display:grid;justify-content:stretch;align-items:start}
+.v44-physical-dossier,.v44-box-detail{min-width:0;overflow-wrap:anywhere}
+.v44-physical-dossier .v44-tracking-reference strong{color:var(--km-color-brand,#16846d);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.v44-physical-dossier summary:focus-visible{outline:2px solid var(--km-color-accent,#195b95);outline-offset:3px}
+.v44-box-detail[open]>.v44-box-identity{margin-bottom:8px}
+.v44-box-detail .v44-proof-event{overflow-wrap:anywhere;min-width:0}
+@media(max-width:767px){
+ .v44-physical-dossier .relay-order-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr));gap:8px}
+ .v44-physical-dossier summary{min-height:44px}
 }

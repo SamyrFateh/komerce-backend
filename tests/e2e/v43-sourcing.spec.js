@@ -52,6 +52,8 @@ async function mount(page,session=caps,deny=false,writeFixture=null,entry='/'){
 test('suivi, population, détail, sources, passages; GET uniquement',async({page})=>{
  const {f,calls}=await mount(page);
  await expect(f.getByRole('heading',{name:'Sourcing Live'})).toBeVisible();
+ await expect(f.getByText('Certifiée',{exact:true})).toBeVisible();
+ await expect(f.getByText('CERTIFIED',{exact:true})).toHaveCount(0);
  await expect(f.getByRole('button',{name:'Import manuel'})).toHaveCount(0);
  await f.getByRole('button',{name:/Produits reçus.*7|7.*Produits reçus/}).click();
  await expect(f.getByRole('heading',{name:'Produits reçus · 7'})).toBeVisible();
