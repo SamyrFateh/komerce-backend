@@ -397,3 +397,21 @@ test('N39F3 remains between handover and the first N17 probe or carrier acceptan
  expect(()=>inline.validateCheckpoint('N39F3',p,{...b,shipment_after:{...shipment,stage:'carrier_accepted'}})).toThrow('LOCAL_INLINE_N39_F3_BOUNDARY');
  p.writes[2].key='n17-release-hold';p.checkpoint_refusals.N17={write_start:2};expect(inline.validateCheckpoint('N39F3',p,b)).toBe(true);
 });
+
+test('native PO market substitution never shadows the Chromium market locator',async()=>{
+ const {dossierFactory}=require('../../scripts/recette/local/campaign-import-vendor');
+ const root=path.resolve(__dirname,'../..'),poId='55555555-5555-4555-8555-555555555555';
+ const check=(v,c)=>{if(!v)throw Error(c);};
+ for(const marketCode of ['KM','CM','CG']){
+  const locator={isVisible:async()=>true,inputValue:async()=>marketCode==='KM'?'CM':'KM'};
+  const select=jest.fn().mockResolvedValue(undefined),navigate=jest.fn().mockResolvedValue({headers:()=>({'x-admin-generation':'v44-r0'})});
+  const board={purchase_orders:[{id:poId,market:marketCode,reference:'PO-EXACT'},{id:'other',market:marketCode,reference:'PO-OTHER'}]};
+  const role={getByRole:()=>role};
+  const page={locator:()=>locator,getByRole:()=>role,request:{get:async()=>({ok:()=>true,json:async()=>board})},frameLocator:()=>{throw Error('BOARD_IDENTITY_ACCEPTED');}};
+  const open=dossierFactory(root,marketCode,poId,order.id,check,navigate,async()=>{},async()=>{},select);
+  await expect(open(page)).rejects.toThrow('BOARD_IDENTITY_ACCEPTED');
+  expect(select).toHaveBeenCalledWith(page,locator,marketCode);
+  board.purchase_orders[0].market=marketCode==='KM'?'CM':'KM';
+  await expect(open(page)).rejects.toThrow('G6_V44_COMMITMENT_PO_SCOPE');
+ }
+});

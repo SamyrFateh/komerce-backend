@@ -34,8 +34,10 @@ function dossierFactory(root,market,poId,orderId,check,humanGoto,humanClick,huma
  check(start>=0&&end>start,'LOCAL_IMPORT_CANONICAL_DOSSIER_MISSING');
  let source=raw.slice(start,end);
  check((source.match(/'KM'/g)||[]).length===3,'LOCAL_IMPORT_CANONICAL_MARKET_ANCHOR_DRIFT');
- source=source.replaceAll("'KM'","market");
- return new Function('check','humanGoto','humanClick','humanFill','humanSelect','env','report','market',source+'\nreturn nativePo;')(check,humanGoto,humanClick,humanFill,humanSelect,{G6_CANONICAL_PO_ID:poId,G6_CANONICAL_ORDER_ID:orderId},{},market);
+ // The canonical nativePo already declares a local locator named market.
+ // Keep the injected code distinct from that locator; do not weaken the board identity check.
+ source=source.replaceAll("'KM'","marketCode");
+ return new Function('check','humanGoto','humanClick','humanFill','humanSelect','env','report','marketCode',source+'\nreturn nativePo;')(check,humanGoto,humanClick,humanFill,humanSelect,{G6_CANONICAL_PO_ID:poId,G6_CANONICAL_ORDER_ID:orderId},{},market);
 }
 async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario='M01',restricted=null,probe=null,oracles=null,checkpoint=null,onCommitted=null,onPriceGap=null}){
  const m06=scenario==='M06';if(m06)check(market==='KM'&&pos.length===3&&new Set(pos.map(p=>p.supplier_id)).size===3&&pos.every(p=>p.lines.length===1&&p.lines[0].quantity===1),'LOCAL_C04_THREE_PO_SCOPE');
@@ -162,4 +164,4 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  if(scenario==='N14')return {pos:finished,receiptEdge:true};
  return finished;
 }
-module.exports={run,quoteFor,simulatedPayload,matchesSimulation};
+module.exports={run,quoteFor,simulatedPayload,matchesSimulation,dossierFactory};
