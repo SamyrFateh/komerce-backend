@@ -33,7 +33,8 @@
   }
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
   /** Chargement : capacités, puis deux lectures du marché choisi (actifs, résolus) ; un marché hors périmètre n'appelle rien. */
-  async function load(fetchJson, { market } = {}) {
+  async function load(fetchJson, { market, severity = '' } = {}) {
+    if (!['', 'critical', 'urgent', 'warning', 'info'].includes(severity)) throw Error('Invalid severity filter');
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
     if (isAgent(caps.role) && caps.destinations?.includes('action')) {
       const active = await optional(fetchJson, AGENT);
@@ -46,9 +47,10 @@
     const code = market || scopes[0];
     if (!scopes.includes(code)) return { ...build({ caps, market: code }), caps, data: {} };
     const u = AC + encodeURIComponent(code);
-    const [active, history] = await Promise.all([optional(fetchJson, u), optional(fetchJson, u + '?status=resolved')]);
+    const filter = severity ? 'severity=' + encodeURIComponent(severity) : '';
+    const [active, history] = await Promise.all([optional(fetchJson, u + (filter ? '?' + filter : '')), optional(fetchJson, u + '?status=resolved' + (filter ? '&' + filter : ''))]);
     const data = { active, history };
-    return { ...build({ caps, market: code, data }), caps, data };
+    return { ...build({ caps, market: code, data }), caps, data, severity };
   }
   async function verifySignal(fetchJson, { market, ref, expected, role, actor, receiptVersion, snoozedUntil }) {
     try {

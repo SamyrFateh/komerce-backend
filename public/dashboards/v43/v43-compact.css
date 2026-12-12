@@ -393,3 +393,16 @@ body.km-compact-module:has(#tabs[aria-label="Navigation économique"]) .rule-tab
   .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(4)::before { content: "Mesure attendue"; }
   .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(5)::before { content: "Si mesure indisponible"; }
 }
+
+/* Alertes : registre et consultation native, sans toucher au writer. */
+.km-signal-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; font-weight: 650; }
+.km-signal-filter select { min-height: 44px; max-width: 100%; }
+button.km-signal-identity { background: transparent; border: 0; color: var(--km-color-brand); text-align: left; text-decoration: underline; text-underline-offset: 2px; white-space: normal; overflow-wrap: anywhere; }
+button.km-signal-identity:focus-visible, dialog[data-signal-dialog] :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+dialog[data-signal-dialog] { box-sizing: border-box; width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; border: 1px solid var(--km-color-line); border-radius: 12px; padding: 20px; color: var(--km-color-ink); background: var(--km-color-surface); }
+dialog[data-signal-dialog]::backdrop { background: rgb(0 0 0 / 40%); }
+dialog[data-signal-dialog] form { display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
+dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 100%; }
+@media(max-width: 600px) {
+  dialog[data-signal-dialog] { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border-radius: 0; }
+}

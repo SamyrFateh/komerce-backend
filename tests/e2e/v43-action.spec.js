@@ -113,3 +113,26 @@ test.afterAll(() => {
   const ids = new Set(results.map(r => r.id));
   fs.writeFileSync(file, JSON.stringify({ ...prev, resultats: prev.resultats.filter(r => !ids.has(r.id)).concat(results) }, null, 2));
 });
+
+test('priorité serveur, identité du signal et retour clavier sans écriture', async ({ page }) => {
+  const reads = [], writes = [];
+  const models = { KM: { name: 'Comores', currency: 'KMF', rows: [
+    { id: 'INC-001', priority: 'Critique', owner: 'hub', motif: 'Contrôle', status: 'Ouvert' },
+    { id: 'INC-002', priority: 'Urgent', owner: 'hub', motif: 'Retard', status: 'Ouvert' },
+  ] } };
+  await mountAction(page, { role: 'admin', markets: ['KM'], models, reads, writes });
+  await page.getByLabel('Priorité', { exact: true }).selectOption('critical');
+  const identity = page.getByRole('button', { name: 'Ouvrir le signal KSG-000001' });
+  await expect(identity).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ouvrir le signal KSG-000002' })).toHaveCount(0);
+  expect(reads).toContain('/api/admin/action-center/market/KM?severity=critical');
+  expect(reads).toContain('/api/admin/action-center/market/KM?status=resolved&severity=critical');
+  await identity.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Contrôle' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(identity).toBeFocused();
+  expect(writes).toEqual([]);
+});
