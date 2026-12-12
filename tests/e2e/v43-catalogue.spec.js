@@ -5,12 +5,12 @@ const {test,expect}=require('@playwright/test');
 const ORIGIN='http://komerce.test';
 const V43=path.join(__dirname,'../../public/dashboards/v43');
 const caps={role:'admin',destinations:['catalog'],markets:[{market_code:'KM'},{market_code:'CM'}]};
-async function mount(page,session=caps,{writable=false}={}){
- const calls=[];let exposure='DISABLED';
+async function mount(page,session=caps,{writable=false,globalWrite=false}={}){
+ const calls=[];let exposure='DISABLED',active=false,shortDescription=null;
  const productId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  await page.route(ORIGIN+'/**',async route=>{
   const req=route.request(),u=new URL(req.url());
-  if(req.method()!=='GET'){calls.push({method:req.method(),path:u.pathname,body:req.postDataJSON()});if(writable&&req.method()==='PUT'&&u.pathname==='/api/market-delegation/markets/KM/catalog/exposure/'+productId&&req.postDataJSON()?.commercial_exposure==='ENABLED'){exposure='ENABLED';return route.fulfill({json:{success:true}});}return route.fulfill({status:405});}
+  if(req.method()!=='GET'){calls.push({method:req.method(),path:u.pathname,body:req.postDataJSON()});if(writable&&req.method()==='PUT'&&u.pathname==='/api/market-delegation/markets/KM/catalog/exposure/'+productId&&req.postDataJSON()?.commercial_exposure==='ENABLED'){exposure='ENABLED';return route.fulfill({json:{success:true}});}if(globalWrite&&req.method()==='POST'&&u.pathname==='/api/admin/workspaces/catalog/products/KPR-TEST-1/update'){shortDescription=req.postDataJSON().editorial.short_description;return route.fulfill({json:{ok:true}});}if(globalWrite&&req.method()==='POST'&&u.pathname==='/api/admin/workspaces/catalog/approval/KPR-TEST-1/approve'){active=true;return route.fulfill({json:{ok:true}});}return route.fulfill({status:405});}
   if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><iframe title="Catalogue" src="/dashboards/v43/catalog/index.html" style="width:1200px;height:900px"></iframe>'});
   if(u.pathname.startsWith('/dashboards/v43/'))return route.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
   if(u.pathname.startsWith('/dashboards/canonical/'))return route.fulfill({path:path.join(V43,'../canonical',u.pathname.slice('/dashboards/canonical/'.length))});
@@ -19,7 +19,9 @@ async function mount(page,session=caps,{writable=false}={}){
   if(u.pathname.endsWith('/session/capabilities'))return route.fulfill({json:session});
   if(u.pathname.endsWith('/catalog/authorized-markets'))return route.fulfill({json:{market_codes:['KM']}});
   if(u.pathname==='/api/admin/workspaces/catalog'){
-   if(u.searchParams.has('dossier_product_ref'))return route.fulfill({json:{product_ref:'KPR-TEST-1',identity:{title_fr:'Produit test',description_fr:'Dossier serveur'},catalogue_gate:{technically_certified:false},media:{gallery:[]}}});
+   if(u.searchParams.has('write_authority'))return route.fulfill({json:{can_write:globalWrite}});
+   if(u.searchParams.has('diagnose_product_ref'))return route.fulfill({json:{product_ref:'KPR-TEST-1',phase:'catalog_approval',certification:{certified:globalWrite}}});
+   if(u.searchParams.has('dossier_product_ref'))return route.fulfill({json:{product_ref:'KPR-TEST-1',identity:{title_fr:'Produit test',description_fr:'Dossier serveur'},availability:{lifecycle_status:active?'active':'candidate',is_active:active},editorial:{short_description:shortDescription},catalogue_gate:{technically_certified:globalWrite},media:{gallery:[]},markets:[]}});
    if(u.searchParams.has('refinery_view'))return route.fulfill({json:{scope:{mode:'refinery_preparation'},refinery:{scope:'refinery_readonly_diagnostic',coverage:{in_approval_queue:0},unprepared:[],recheck:[]},approval:[]}});
    return route.fulfill({json:{scope:{mode:'global_catalog_registry'},products:[{product_ref:'KPR-TEST-1',candidate_ref:'KSC-TEST-1',name:'Produit test',work_status:'approval_pending',requires_arbitration:true},{candidate_ref:'KSC-TEST-2',name:'Candidat seul'}],categories:[{key:'test',label:'Catégorie test',is_active:true,subcategories:[]}],summary:{registry_total:2,operator_arbitrations:1},registry_page:{total:2}}});
   }
@@ -46,6 +48,8 @@ test('registre, taxonomie, dossier produit et retour, mutations inertes',async({
  await expect(f.locator('dd').filter({hasText:/^Dossier serveur$/})).toHaveCount(1);
  await expect(f.locator('dd').filter({hasText:/^Dossier serveur$/})).toBeVisible();
  await expect(f.getByRole('button',{name:'Approuver la fiche'})).toBeDisabled();
+ await expect(f.getByText('Consultation uniquement : autorisation Catalogue requise.')).toBeVisible();
+ await expect(f.getByRole('button',{name:'Valider le Catalogue'})).toHaveCount(0);
  await f.getByRole('button',{name:'← Registre produits'}).click();
  await expect(f.getByRole('heading',{name:'Registre produits'})).toBeVisible();
  expect(calls.some(c=>c.query.includes('dossier_product_ref=KPR-TEST-1'))).toBe(true);
@@ -111,4 +115,23 @@ test('Catalogue pays : geste depuis la fiche, relecture exacte, prix natif sur a
  await expect(f.locator('iframe')).toHaveCount(0);
  await f.getByRole('button',{name:'Fermer',exact:true}).click();
  expect(calls.filter(c=>c.method!=='GET')).toHaveLength(1);
+});
+
+test('Catalogue global : accroche et approbation relues, aucun writer marché',async({page})=>{
+ const {frame:f,send,calls}=await mount(page,caps,{globalWrite:true});
+ await send('ALL');await f.locator('[data-catalog-ref="KPR-TEST-1"]').click();
+ const actions=f.locator('[data-global-catalog-actions]');
+ await actions.getByText('Présentation éditoriale',{exact:true}).click();
+ await actions.getByLabel('Accroche boutique (240 caractères)').fill('Une présentation utile.');
+ await actions.getByRole('button',{name:'Enregistrer l’accroche'}).click();
+ await expect(actions.getByText('État enregistré et relu.')).toBeVisible();
+ await actions.getByRole('button',{name:'Actualiser la fiche'}).click();
+ await actions.getByText('Approbation Catalogue',{exact:true}).click();
+ await expect(actions.getByRole('button',{name:'Valider le Catalogue'})).toBeDisabled();
+ await actions.getByRole('button',{name:'Contrôler les prérequis'}).click();
+ await expect(actions.getByText('Prérequis techniques satisfaits.')).toBeVisible();
+ await actions.getByRole('checkbox').check();
+ await actions.getByRole('button',{name:'Valider le Catalogue'}).click();
+ await expect(actions.getByText('État enregistré et relu.')).toBeVisible();
+ expect(calls.filter(c=>c.method!=='GET').map(c=>c.path)).toEqual(['/api/admin/workspaces/catalog/products/KPR-TEST-1/update','/api/admin/workspaces/catalog/approval/KPR-TEST-1/approve']);
 });
