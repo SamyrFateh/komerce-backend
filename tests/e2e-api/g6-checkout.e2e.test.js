@@ -89,6 +89,17 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     app = express();
     app.use(require('cookie-parser')());
     app.use(express.json());
+    // Injection uniquement sur la frontière de réponse HTTP, après le commit métier.
+    app.use((req,res,next)=>{
+      if(req.method==='POST' && req.path==='/api/orders' && req.get('X-G6-Lose-Response')==='1'){
+        const send=res.json.bind(res);
+        res.json=value=>{
+          if(res.statusCode===201 && value?.order?.id) { res.status(500); return send({error:'G6 simulated response failure after commit',code:'G6_RESPONSE_LOST'}); }
+          return send(value);
+        };
+      }
+      next();
+    });
     app.use('/api/orders', require('../../routes/orders'));
     app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: err.message, code: err.code }));
   });
@@ -206,5 +217,35 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
       expect(Number(refund.amount_kmf)).toBe(amount.kmf);
       expect(Number(refund.amount_eur)).toBe(amount.eur);
     }finally{await tx.query('ROLLBACK');tx.release();}
+  });
+
+  it('G6 N28 — HTTP 500 après COMMIT, réessai même clé sans double commande',async()=>{
+    const c=await seed('KM'), key=uuid();
+    const before=await effects(c);
+    const preview=await request(app).post('/api/orders/preview').set('Authorization','Bearer '+token).send(body(c));
+    expect(preview.status).toBe(200);
+    const payload=body(c,{expected_total_kmf:preview.body.total_kmf});
+    const send=(lose=false)=>{
+      const req=request(app).post('/api/orders').set('Authorization','Bearer '+token).set('Idempotency-Key',key);
+      if(lose)req.set('X-G6-Lose-Response','1');
+      return req.send(payload);
+    };
+    const first=await send(true);
+    const {rows:claimed}=await db.query('SELECT o.id,o.payment_status FROM orders o JOIN order_checkout_idempotency k ON k.order_id=o.id WHERE k.user_id=$1 AND k.idempotency_key=$2',[buyerId,key]);
+    for(const o of claimed)trackOrder(o.id);
+    expect(first.status).toBe(500);
+    expect(first.body).toMatchObject({code:'G6_RESPONSE_LOST'});
+    expect(first.body.order).toBeUndefined();
+    expect(claimed).toHaveLength(1);
+    expect(claimed[0].payment_status).toBe('pending');
+    const committed=await effects(c);
+    expect(committed.orders-before.orders).toBe(1);
+    expect(committed.items-before.items).toBe(1);
+    expect(committed.cash).toBe(before.cash);
+    expect(committed.purchases).toBe(before.purchases);
+    const retry=await send();
+    expect(retry.status).toBe(200);
+    expect(retry.body).toMatchObject({replayed:true,order:{id:claimed[0].id}});
+    expect(await effects(c)).toEqual(committed);
   });
 });
