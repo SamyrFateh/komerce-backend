@@ -11,20 +11,21 @@ const {isDeepStrictEqual:equal}=require('node:util');
 const {acceptRefusal}=require('./campaign-import-purchasing-edge');
 const {assertSource}=require('./campaign-reused-suffix');
 const MODE='INLINE_NOMINAL_CHECKPOINT_V1',SOURCE='M01-C01-KM';
-const PROFILES=Object.freeze(['N11','N12','N16','N17','N18','N21','N25','N29','N30','N38']);
+const PROFILES=Object.freeze(['N11','N12','N16','N17','N18','N21','N25','N29','N30','N38','N39F2','N39F3','N40']);
 const STAGES=Object.freeze({N11:['N11_PO_NO_COMMITMENT_ATTEMPT','N11_NO_ENGAGEMENT_ORACLE'],N12:['N12_PAYMENT_SINGLE_VALIDATOR','N12_NO_PAYMENT_ORACLE']});
 const check=(v,c)=>{if(!v)throw Error(c);};
 const UUID=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,HASH=/^[a-f0-9]{64}$/;
 const sourceKeys=profile=>profile==='N30'?['N32-KM']:profile==='N25'?['N26-N26b-KM']:profile==='N21'?['N22-KM']:profile==='N29'?['N22-KM','N21-KM']:[SOURCE];
 const sourceKey=profile=>sourceKeys(profile)[0];
+const targetKey=profile=>['N39F2','N39F3'].includes(profile)?'N39-'+profile+'-KM':profile+'-KM';
 function eligible(ledger,source=SOURCE){
- return PROFILES.filter(p=>sourceKeys(p).includes(source)&&ledger.some(x=>x.key===p+'-KM'&&['NOT_RUN','PREREQ','SAFE_RETRY'].includes(x.status)));
+ return PROFILES.filter(p=>sourceKeys(p).includes(source)&&ledger.some(x=>x.key===targetKey(p)&&['NOT_RUN','PREREQ','SAFE_RETRY'].includes(x.status)));
 }
 function holdUncertain(ledger,requested,sourceStatus,source=null){
  if(sourceStatus!=='REVIEW_REQUIRED')return [];
  const held=[];
  for(const profile of requested||[]){
-  const x=ledger.find(z=>z.key===profile+'-KM');
+  const x=ledger.find(z=>z.key===targetKey(profile));
   if(!PROFILES.includes(profile)||!x||!['NOT_RUN','PREREQ','SAFE_RETRY'].includes(x.status))continue;
   x.prior_classification={status:x.status,reason:x.reason||null,blockers:x.blockers||[]};
   x.status='REVIEW_REQUIRED';x.reason='LOCAL_INLINE_REFUSAL_SOURCE_UNCERTAIN';x.blockers=[x.reason];x.source_reference={key:source||sourceKey(profile)};held.push(x.key);
@@ -56,7 +57,7 @@ function validateN17(p,b){
  const prefix='/api/admin/workspaces/shipping-customs/market/',km=prefix+'KM/international/'+b.shipment_ref,other=prefix+'CM/international/'+b.shipment_ref;
  const cases=[['release-hold',prefix+'KM/customs/shipments/'+b.held_fixture_ref+'/release',a.carrier],['release-stage',km+'/transition',a.carrier],['link',km+'/link-customs',a.carrier],['amount',km+'/customs-amount',a.carrier],['cost',km+'/costs',a.carrier],['other-market',other+'/transition',a.carrier],['hub-forwarder',km+'/transition',a.hub],['hub-tracking',km+'/tracking',a.hub],['relay-forwarder',km+'/transition',a.relay]];
  const x=b.write_start,y=b.write_end,w=p.writes;
- check(Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=1&&y-x===cases.length&&y<w.length&&w[y]?.key==='carrier-'+b.shipment_id+'-carrier-accepted'&&(w[x-1]?.key==='handover-'+b.box_id||w[x-1]?.key==='n16-advance'&&p.checkpoint_refusals?.N16?.late_start+4===x),'LOCAL_INLINE_N17_WRITE_ORDER');
+ check(Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=1&&y-x===cases.length&&y<w.length&&w[y]?.key==='carrier-'+b.shipment_id+'-carrier-accepted'&&(w[x-1]?.key==='handover-'+b.box_id||w[x-1]?.key==='n16-advance'&&p.checkpoint_refusals?.N16?.late_start+4===x||w[x-1]?.key==='cancel-N39F3'&&p.checkpoint_refusals?.N39F3?.write_end===x),'LOCAL_INLINE_N17_WRITE_ORDER');
  const writes=w.slice(x,y);
  check(equal(writes,b.writes)&&Array.isArray(e.attempts)&&e.attempts.length===cases.length&&cases.every(([label,endpoint,actor],j)=>{const z=e.attempts[j],v=writes[j];return z?.label===label&&z.actor_id===actor&&z.via==='AUTHENTICATED_API_PROBE'&&(z.http===403||label==='other-market'&&z.http===404)&&v?.key==='n17-'+label&&v.endpoint===endpoint&&v.state==='HTTP_ACK'&&v.http===z.http;}),'LOCAL_INLINE_N17_WRITE_SCOPE');
  return true;
@@ -155,7 +156,29 @@ function validateN38(p,b){
  check(Number.isSafeInteger(x)&&x>=1&&b.write_end===x+1&&b.write_end===w.length&&equal(b.writes,w.slice(x))&&w[x].key==='n38-reconcile-dry-run'&&w[x].endpoint==='/api/admin/documents/reconcile'&&w[x].state==='HTTP_ACK'&&w[x].http===200,'LOCAL_INLINE_N38_WRITE_SCOPE');
  return true;
 }
+function validateCancellation(profile,p,b){
+ const a=b?.steps?.[0]?.proof,o=b?.steps?.[1]?.proof,x=b?.write_start,y=b?.write_end,w=p.writes;
+ check(b?.profile===profile&&b.status==='PASS'&&equal(b.order,p.order)&&b.client_id===p.actor_scope?.user_id&&UUID.test(b.client_id||'')&&b.steps?.length===2&&b.steps.every((z,j)=>z.state==='PASS'&&z.id===profile+(j?'_CANCEL_EFFECTS_ORACLE':'_CLIENT_CANCEL_ATTEMPT'))&&b.pending===null,'LOCAL_INLINE_N39_SCOPE');
+ check(a?.attempt?.button_visible===true&&a.attempt.request_sent===true&&a.attempt.message_visible===true&&[403,422].includes(a.attempt.http)&&HASH.test(a.screenshot||'')&&a.before?.commitments>=1&&a.before.active_lines>=1&&a.before.credits===0&&a.before.refunds===0&&a.before.psp_intents===0&&equal(a.before,a.after)&&o?.oracle?.status===a.before.status&&o.oracle.status!=='cancelled'&&o.oracle.wallet_credits===0&&o.oracle.refunds===0&&o.oracle.client_http===a.attempt.http&&o.fx_snapshot_unchanged===true&&o.finance&&typeof o.finance==='object','LOCAL_INLINE_N39_ORACLE');
+ check(Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=1&&y===x+1&&y<w.length&&equal(b.writes,w.slice(x,y))&&w[x].key==='cancel-'+profile&&w[x].endpoint==='/api/orders/'+p.order.id+'/cancel'&&w[x].state==='HTTP_ACK'&&w[x].http===a.attempt.http,'LOCAL_INLINE_N39_WRITE_SCOPE');
+ if(profile==='N39F2'){
+  check(w[x-1]?.key==='internal-submit'&&w[y]?.key==='sim-local-sent'&&o.oracle.commitments===a.before.commitments&&p.steps.find(z=>z.id==='HUB_COMMITMENT')?.proof?.pos?.length===1,'LOCAL_INLINE_N39_F2_BOUNDARY');
+ }else{
+  const sh=p.steps.find(z=>z.id==='HUB_SHIPMENT')?.proof?.shipments;
+  check(sh?.length===1&&sh[0].stage==='handed_over'&&b.shipment_id===sh[0].shipment_id&&b.shipment_ref===sh[0].shipment_ref&&b.shipment_before?.stage==='handed_over'&&equal(b.shipment_before,b.shipment_after)&&(w[x-1]?.key==='handover-'+sh[0].box_id||w[x-1]?.key==='n16-advance'&&p.checkpoint_refusals?.N16?.late_start+4===x)&&(w[y]?.key==='carrier-'+b.shipment_id+'-carrier-accepted'||w[y]?.key==='n17-release-hold'&&p.checkpoint_refusals?.N17?.write_start===y),'LOCAL_INLINE_N39_F3_BOUNDARY');
+ }
+ return true;
+}
+function validateN40(p,b){
+ const a=b?.before,z=b?.oracle,x=b?.write_start,y=b?.write_end,w=p.writes,po=p.steps.find(s=>s.id==='HUB_PO')?.proof?.pos;
+ check(b?.profile==='N40'&&b.status==='PASS'&&equal(b.order,p.order)&&UUID.test(b.po_id||'')&&po?.length===1&&po[0].id===b.po_id&&po[0].lines?.length===1&&b.line_id===po[0].lines[0].id&&b.quoted===po[0].lines[0].unit_price&&b.typed_quantity===po[0].lines[0].quantity&&b.typed_price===Math.round(b.quoted*1.1*100)/100+0.01&&b.typed_price!==b.quoted,'LOCAL_INLINE_N40_SCOPE');
+ check([400,409,422].includes(b.confirm?.http)&&b.via==='AUTHENTICATED_API_PROBE'&&HASH.test(b.screenshot||'')&&a?.header?.status==='notified'&&a.lines?.length===1&&a.lines[0].id===b.line_id&&a.lines[0].confirmed_quantity===null&&a.lines[0].confirmed_unit_price===null&&a.commitments===1&&a.payment_authorizations===0&&a.manual_executions===0&&a.external_orders===0&&a.external_payments===0&&a.hub_units===0&&a.hub_allocations===0&&equal(a,b.after)&&z?.po_status==='notified'&&z.quoted===b.quoted&&z.confirmed_price===null&&z.client_http===b.confirm.http&&z.payments===0&&b.finance,'LOCAL_INLINE_N40_ORACLE');
+ check(Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=1&&y===x+1&&y<w.length&&equal(b.writes,w.slice(x,y))&&w[x-1]?.key==='sim-local-sent'&&w[y]?.key==='sim-local-confirm'&&w[x]?.key==='negative-N40-confirm'&&w[x].endpoint==='/api/purchasing/po/'+b.po_id+'/confirm'&&w[x].state==='HTTP_ACK'&&w[x].http===b.confirm.http,'LOCAL_INLINE_N40_WRITE_SCOPE');
+ return true;
+}
 function validateCheckpoint(profile,p,b){
+ if(['N39F2','N39F3'].includes(profile))return validateCancellation(profile,p,b);
+ if(profile==='N40')return validateN40(p,b);
  if(profile==='N38')return validateN38(p,b);
  if(profile==='N30')return validateN30(p,b);
  if(profile==='N25')return validateN25(p,b);
@@ -182,7 +205,7 @@ function validateCheckpoint(profile,p,b){
 function makeResult(profile,source,identity){
  const p=profile==='N30'?assertDashboardSource(source,identity):profile==='N25'?assertSavSource(source,identity):['N21','N29'].includes(profile)?assertRelaySource(source,identity):assertSource(source,identity,'KM');check(sourceKeys(profile).includes(source.key),'LOCAL_INLINE_REFUSAL_SOURCE');
  const b=p.checkpoint_refusals?.[profile];validateCheckpoint(profile,p,b);
- return {schema:'G6_LOCAL_INLINE_REFUSAL_V1',execution_mode:MODE,scenario_id:profile,market:'KM',sha:identity.sha,db_fingerprint:identity.db_fingerprint,order:p.order,source:{key:source.key,proof_sha256:source.sha256},checkpoint:b,refusal_posts:profile==='N38'?0:['N18','N25'].includes(profile)?2:profile==='N21'?3:b.writes.length,committed_business_effects:['N18','N25'].includes(profile)?2:0,...(profile==='N18'?{authorized_hold_and_release_posts:2,refusal_business_effects:0}:profile==='N21'?{authorized_session_open_and_cancel_posts:2}:profile==='N25'?{authorized_dossier_and_intake_posts:2,idempotent_replays:1,automatic_compensations:0}:profile==='N38'?{authorized_dry_run_posts:1,isolated_failure_and_recovery:true,same_campaign_order:false}:{}),external_effects:false,certified:false,full_chain_certified:false,verdict:'LOCAL_'+profile+(profile==='N38'?'_SUFFIX_TECHNICAL_ONLY':profile==='N30'?'_DASHBOARD_TRUTH_TECHNICAL_ONLY':profile==='N25'?'_SAV_TECHNICAL_ONLY':['N21','N29'].includes(profile)?'_V2_TECHNICAL_ONLY':['N16','N17','N18'].includes(profile)?'_LOGISTICS_TECHNICAL_ONLY':'_PURCHASING_REFUSAL_TECHNICAL_ONLY'),limits:[profile==='N38'?'Independent verified isolated PDF fault/recovery plus real nominal-order reconciliation dry-run and PG oracle; no same-order fault injection':profile==='N30'?'Authenticated dashboard GET and independent PG oracle; no business writes or dashboard UI certification':profile==='N25'?'Actual dossier and physical intake, two refusals and one idempotent replay; independent oracle before any administrative compensation':profile==='N18'?'Two intentional hold/release writes and two refused writes; canonical PG oracle before local delivery':'Actual refusal probes and independent PG oracles at the nominal checkpoint; later nominal operations are not part of this refusal verdict','No replay of the nominal order; technical qualification only']};
+ return {schema:'G6_LOCAL_INLINE_REFUSAL_V1',execution_mode:MODE,scenario_id:profile,market:'KM',sha:identity.sha,db_fingerprint:identity.db_fingerprint,order:p.order,source:{key:source.key,proof_sha256:source.sha256},checkpoint:b,refusal_posts:profile==='N38'?0:['N18','N25'].includes(profile)?2:profile==='N21'?3:b.writes.length,committed_business_effects:['N18','N25'].includes(profile)?2:0,...(profile==='N18'?{authorized_hold_and_release_posts:2,refusal_business_effects:0}:profile==='N21'?{authorized_session_open_and_cancel_posts:2}:profile==='N25'?{authorized_dossier_and_intake_posts:2,idempotent_replays:1,automatic_compensations:0}:profile==='N38'?{authorized_dry_run_posts:1,isolated_failure_and_recovery:true,same_campaign_order:false}:{}),external_effects:false,certified:false,full_chain_certified:false,verdict:'LOCAL_'+profile+(['N39F2','N39F3'].includes(profile)?'_CANCEL_TECHNICAL_ONLY':profile==='N38'?'_SUFFIX_TECHNICAL_ONLY':profile==='N30'?'_DASHBOARD_TRUTH_TECHNICAL_ONLY':profile==='N25'?'_SAV_TECHNICAL_ONLY':['N21','N29'].includes(profile)?'_V2_TECHNICAL_ONLY':['N16','N17','N18'].includes(profile)?'_LOGISTICS_TECHNICAL_ONLY':'_PURCHASING_REFUSAL_TECHNICAL_ONLY'),limits:[profile==='N38'?'Independent verified isolated PDF fault/recovery plus real nominal-order reconciliation dry-run and PG oracle; no same-order fault injection':profile==='N30'?'Authenticated dashboard GET and independent PG oracle; no business writes or dashboard UI certification':profile==='N25'?'Actual dossier and physical intake, two refusals and one idempotent replay; independent oracle before any administrative compensation':profile==='N18'?'Two intentional hold/release writes and two refused writes; canonical PG oracle before local delivery':'Actual refusal probes and independent PG oracles at the nominal checkpoint; later nominal operations are not part of this refusal verdict','No replay of the nominal order; technical qualification only']};
 }
 function assertResult(c,p){
  return PROFILES.includes(c.profile)&&c.market==='KM'&&p?.schema==='G6_LOCAL_INLINE_REFUSAL_V1'&&p.execution_mode===MODE&&sourceKeys(c.profile).includes(p.source?.key)&&HASH.test(p.source.proof_sha256||'')&&p.checkpoint?.profile===c.profile&&p.checkpoint.status==='PASS'&&equal(p.order,p.checkpoint.order)&&p.refusal_posts===(['N30','N38'].includes(c.profile)?0:c.profile==='N11'?3:c.profile==='N16'?5:c.profile==='N17'?9:c.profile==='N21'?3:['N18','N25','N29'].includes(c.profile)?2:1)&&p.committed_business_effects===(['N18','N25'].includes(c.profile)?2:0)&&(c.profile!=='N18'||p.authorized_hold_and_release_posts===2&&p.refusal_business_effects===0)&&(c.profile!=='N21'||p.authorized_session_open_and_cancel_posts===2)&&(c.profile!=='N25'||p.authorized_dossier_and_intake_posts===2&&p.idempotent_replays===1&&p.automatic_compensations===0)&&(c.profile!=='N38'||p.authorized_dry_run_posts===1&&p.isolated_failure_and_recovery===true&&p.same_campaign_order===false)&&p.external_effects===false&&p.certified===false&&p.full_chain_certified===false;
@@ -190,4 +213,4 @@ function assertResult(c,p){
 function assertLink(c,result,source,identity){
  check(assertResult(c,result)&&equal(result,makeResult(c.profile,source,identity)),'LOCAL_INLINE_REFUSAL_LINK_DRIFT');return true;
 }
-module.exports={MODE,SOURCE,PROFILES,STAGES,sourceKey,sourceKeys,eligible,holdUncertain,validIsolatedN38,validateCheckpoint,makeResult,assertResult,assertLink};
+module.exports={MODE,SOURCE,PROFILES,STAGES,sourceKey,sourceKeys,targetKey,eligible,holdUncertain,validIsolatedN38,validateCheckpoint,makeResult,assertResult,assertLink};

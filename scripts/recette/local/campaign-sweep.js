@@ -141,7 +141,7 @@ function executionIndices(cells){
  return indices;
 }
 function reuseRelayAdmission(c,rows){
- return ['N19','N20','N24','N28','N31','N32','N33','N36','N38'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===(c.profile==='N33'?2:1)&&x.legs.every(z=>z.status==='READY'&&z.verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED')&&(c.profile!=='N33'||x.legs[0].variant_mode==='LOCAL_STOCK'&&x.legs[1].variant_mode==='IMPORT'));
+ return ['N19','N20','N24','N28','N31','N32','N33','N36','N38','N39F1','N39F2','N39F3','N40'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===(c.profile==='N33'?2:1)&&x.legs.every(z=>z.status==='READY'&&z.verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED')&&(c.profile!=='N33'||x.legs[0].variant_mode==='LOCAL_STOCK'&&x.legs[1].variant_mode==='IMPORT'));
 }
 function safePrewrite(cache,before,c,i){
  if(fs.existsSync(stockLock(cache,i)))return false;

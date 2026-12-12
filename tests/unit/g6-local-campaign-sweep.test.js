@@ -351,3 +351,32 @@ test('N33 skips duplicate census only with both exact variant admissions; N36/N3
  expect(reuseRelayAdmission(c,[{...row,legs:[ready('LOCAL_STOCK')]}])).toBe(false);
  for(const profile of ['N36','N38']){const c=cell(profile+'-KM');expect(reuseRelayAdmission(c,[{key:c.key,status:'READY',reason:null,legs:[ready(null)]}])).toBe(true);}
 });
+
+test('F2/F3 split keys and N40 are planned only from unresolved KM nominal checkpoints',()=>{
+ const rows=['N39-N39F2-KM','N39-N39F3-KM','N40-KM'].map(key=>({key,status:'NOT_RUN'}));
+ expect(inline.eligible(rows)).toEqual(['N39F2','N39F3','N40']);
+ expect(inline.holdUncertain(rows,['N39F2','N39F3','N40'],'REVIEW_REQUIRED')).toEqual(rows.map(x=>x.key));
+ expect(inline.eligible(rows)).toEqual([]);
+ expect(inline.eligible([{key:'N39-N39F1-KM',status:'NOT_RUN'},{key:'N39-N39F2-CM',status:'NOT_RUN'}])).toEqual([]);
+});
+test('N39F2 must prove the real refusal at commitment before supplier sent, without wallet or PO changes',()=>{
+ const src=nominal(),p=src.proof,po='55555555-5555-4555-8555-555555555555';
+ const before={status:'paid',credits:0,refunds:0,psp_intents:0,commitments:1,active_lines:1};
+ const attempt={button_visible:true,request_sent:true,message_visible:true,http:403},w={key:'cancel-N39F2',endpoint:'/api/orders/'+order.id+'/cancel',state:'HTTP_ACK',http:403};
+ const b={profile:'N39F2',status:'PASS',order,client_id:actorScope.user_id,pending:null,write_start:1,write_end:2,writes:[w],steps:[{id:'N39F2_CLIENT_CANCEL_ATTEMPT',state:'PASS',proof:{attempt,before,after:{...before},screenshot:'a'.repeat(64)}},{id:'N39F2_CANCEL_EFFECTS_ORACLE',state:'PASS',proof:{oracle:{status:'paid',wallet_credits:0,refunds:0,commitments:1,client_http:403},finance:{},fx_snapshot_unchanged:true}}]};
+ p.steps.find(z=>z.id==='HUB_COMMITMENT').proof={pos:[{po_id:po}]};
+ p.writes=[{key:'internal-submit',state:'HTTP_ACK'},w,{key:'sim-local-sent',state:'HTTP_ACK'}];p.checkpoint_refusals={N39F2:b};
+ const c=cell('N39-N39F2-KM'),res=inline.makeResult('N39F2',src,identity);expect(positive(c,res,identity)).toBe(true);expect(inline.assertLink(c,res,src,identity)).toBe(true);
+ expect(()=>inline.validateCheckpoint('N39F2',p,{...b,steps:[{...b.steps[0],proof:{...b.steps[0].proof,after:{...before,credits:1}}},b.steps[1]]})).toThrow('LOCAL_INLINE_N39_ORACLE');
+ p.writes[2].key='sim-local-confirm';expect(()=>inline.validateCheckpoint('N39F2',p,b)).toThrow('LOCAL_INLINE_N39_F2_BOUNDARY');
+});
+test('N40 requires exact price variance refusal and unchanged PO before normal confirmation',()=>{
+ const src=nominal(),p=src.proof,po='55555555-5555-4555-8555-555555555555',line='66666666-6666-4666-8666-666666666666';
+ const before={header:{status:'notified'},lines:[{id:line,confirmed_quantity:null,confirmed_unit_price:null}],commitments:1,payment_authorizations:0,manual_executions:0,external_orders:0,external_payments:0,hub_units:0,hub_allocations:0};
+ const w={key:'negative-N40-confirm',endpoint:'/api/purchasing/po/'+po+'/confirm',state:'HTTP_ACK',http:409};
+ const b={profile:'N40',status:'PASS',order,po_id:po,line_id:line,quoted:100,typed_quantity:1,typed_price:110.01,confirm:{http:409},via:'AUTHENTICATED_API_PROBE',screenshot:'a'.repeat(64),before,after:JSON.parse(JSON.stringify(before)),oracle:{po_status:'notified',quoted:100,confirmed_price:null,client_http:409,payments:0},finance:{},write_start:1,write_end:2,writes:[w]};
+ p.steps.find(z=>z.id==='HUB_PO').proof={pos:[{id:po,lines:[{id:line,quantity:1,unit_price:100}]}]};p.writes=[{key:'sim-local-sent',state:'HTTP_ACK'},w,{key:'sim-local-confirm',state:'HTTP_ACK'}];p.checkpoint_refusals={N40:b};
+ const c=cell('N40-KM'),res=inline.makeResult('N40',src,identity);expect(positive(c,res,identity)).toBe(true);expect(inline.assertLink(c,res,src,identity)).toBe(true);
+ expect(()=>inline.validateCheckpoint('N40',p,{...b,typed_price:100})).toThrow('LOCAL_INLINE_N40_SCOPE');
+ expect(()=>inline.validateCheckpoint('N40',p,{...b,after:{...before,manual_executions:1}})).toThrow('LOCAL_INLINE_N40_ORACLE');
+});

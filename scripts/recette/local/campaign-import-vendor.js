@@ -37,7 +37,7 @@ function dossierFactory(root,market,poId,orderId,check,humanGoto,humanClick,huma
  source=source.replaceAll("'KM'","market");
  return new Function('check','humanGoto','humanClick','humanFill','humanSelect','env','report','market',source+'\nreturn nativePo;')(check,humanGoto,humanClick,humanFill,humanSelect,{G6_CANONICAL_PO_ID:poId,G6_CANONICAL_ORDER_ID:orderId},{},market);
 }
-async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario='M01',restricted=null,probe=null,oracles=null,checkpoint=null}){
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario='M01',restricted=null,probe=null,oracles=null,checkpoint=null,onCommitted=null,onPriceGap=null}){
  const m06=scenario==='M06';if(m06)check(market==='KM'&&pos.length===3&&new Set(pos.map(p=>p.supplier_id)).size===3&&pos.every(p=>p.lines.length===1&&p.lines[0].quantity===1),'LOCAL_C04_THREE_PO_SCOPE');
  const page=director.page;
  const q=async(s,p)=>(await db.query(s,p)).rows;
@@ -84,6 +84,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  }
  pass('HUB_COMMITMENT',{pos:commitment,screenshot:await shot(director,'04-commitment')});
  if(scenario==='N39F2')return {commitment_only:true,pos:commitment};
+ if(onCommitted){check(scenario==='M01'&&market==='KM'&&expected.length===1,'LOCAL_INLINE_N39_F2_SCOPE');await onCommitted();}
  if(!m06)stage('HUB_VENDOR_READINESS');const readiness=[];
  for(const {po,open} of expected){
   const h=await read(po,'notified');check(!h.sent_at&&!h.supplier_order_id,'LOCAL_IMPORT_VENDOR_ALREADY_SENT');
@@ -123,6 +124,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   check(sent.simulated===true,'LOCAL_IMPORT_SEND_NOT_SIMULATED');
   const afterSend=await read(po,'notified');
   check(afterSend.sent_at&&afterSend.sent_channel==='other'&&afterSend.supplier_order_id==='SIM-LOCAL-'+po.id&&afterSend.sent_note?.startsWith('[SIMULATED / LOCAL ONLY]'),'LOCAL_IMPORT_SEND_PG_DRIFT');
+  if(onPriceGap){check(scenario==='M01'&&market==='KM'&&expected.length===1,'LOCAL_INLINE_N40_SCOPE');await onPriceGap(po,read);}
   // Stay on the active tab and wait for the real re-rendered confirmation action.
   await gesture(po,'sim-local-confirm','confirm',panel.locator('[data-v44-vendor-simulation="confirm"]'),b=>matchesSimulation(b,po,true,m06),[200]);
   await read(po,'confirmed');
