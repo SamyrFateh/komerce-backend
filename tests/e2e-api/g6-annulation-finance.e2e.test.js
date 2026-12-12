@@ -214,8 +214,43 @@ describeE2E('E2E-P0-ORDERS — orders · annulation, référence, snapshot', ({ 
     const before=await money(order.id);
     const poBefore=(await db.query('SELECT to_jsonb(p) AS po FROM purchase_orders p WHERE id=$1',[po])).rows[0];
     const res=await cancel(order.id);
-    expect([202,409,422]).toContain(res.status);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('CANCEL_REQUEST_REQUIRED');
     expect(await money(order.id)).toEqual(before);
     expect((await db.query('SELECT to_jsonb(p) AS po FROM purchase_orders p WHERE id=$1',[po])).rows[0]).toEqual(poBefore);
+  });
+  it.each(['draft','notified'])('G6 N39 F2 — PO groupée %s engagée avant projection ordered : refus exact et zéro mutation',async(status)=>{
+    const order=await paidOrder('f2-grouped-'+status);
+    const {rows:[item]}=await db.query('SELECT id FROM order_items WHERE order_id=$1',[order.id]);
+    const supplier=uuid(),po=uuid(),line=uuid();
+    await db.query("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'local',true)",[supplier,tag('f2-grouped-supplier')]);
+    cleanup.trackSql(`BEGIN; SET LOCAL session_replication_role=replica;
+      DELETE FROM purchase_order_authorizations WHERE purchase_order_id='${po}';
+      DELETE FROM purchase_lines WHERE id='${line}';
+      DELETE FROM purchase_orders WHERE id='${po}';
+      DELETE FROM suppliers WHERE id='${supplier}'; COMMIT;`);
+    // Isolate only the starting state; execute the actual HTTP cancel route.
+    await db.withTransaction(async tx=>{
+      await tx.query('SET LOCAL session_replication_role=replica');
+      await tx.query("UPDATE orders SET status='confirmed',ordered_at=NULL,created_at=now()-interval '48 hours' WHERE id=$1",[order.id]);
+      const {rows:[column]}=await tx.query("SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='orders' AND column_name='confirmed_at'");
+      if(column)await tx.query("UPDATE orders SET confirmed_at=now()-interval '48 hours' WHERE id=$1",[order.id]);
+      await tx.query("INSERT INTO purchase_orders(id,order_id,supplier_id,status,trigger_mode,procurement_hub_ref,market_id,qty,supplier_sku) SELECT $1,NULL,$2,$3,'manual','DXB',market_id,NULL,NULL FROM orders WHERE id=$4",[po,supplier,status,order.id]);
+      await tx.query("INSERT INTO purchase_lines(id,purchase_order_id,order_item_id,supplier_id,supplier_sku,quantity,supplier_unit_price,supplier_currency,procurement_hub_ref) VALUES($1,$2,$3,$4,'F2-GROUPED',1,25,'AED','DXB')",[line,po,item.id,supplier]);
+      await tx.query("INSERT INTO purchase_order_authorizations(purchase_order_id,authorization_type,decided_by,amount,currency,proof_ref) VALUES($1,'purchase_commitment',$2,25,'AED',$3)",[po,adminId,tag('f2-commitment')]);
+    });
+    const snapshot=async()=>({money:await money(order.id),
+      po:(await db.query('SELECT to_jsonb(p) AS po FROM purchase_orders p WHERE id=$1',[po])).rows,
+      lines:(await db.query('SELECT to_jsonb(l) AS line FROM purchase_lines l WHERE id=$1',[line])).rows,
+      authorizations:(await db.query('SELECT to_jsonb(a) AS authorization FROM purchase_order_authorizations a WHERE purchase_order_id=$1',[po])).rows,
+      documents:(await db.query('SELECT id FROM transaction_documents WHERE order_id=$1 ORDER BY id',[order.id])).rows});
+    const before=await snapshot();
+    expect(before.money.status).toBe('confirmed');
+    for(let i=0;i<2;i++){
+      const res=await cancel(order.id);
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('CANCEL_REQUEST_REQUIRED');
+      expect(await snapshot()).toEqual(before);
+    }
   });
 });

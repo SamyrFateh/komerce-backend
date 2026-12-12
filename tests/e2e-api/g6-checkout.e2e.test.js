@@ -320,6 +320,38 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     }finally{await tx.query('ROLLBACK');tx.release();}
   });
 
+  it('G6 M02 — disponibilité réservée exactement une fois et libérée à l’annulation avant paiement',async()=>{
+    const c=await seed('KM',{stock:0}),stockId=uuid();
+    await db.query("INSERT INTO local_stock(id,product_id,market_id,location,qty_physical,commercial_exposure) VALUES($1,$2,$3,'KM_MAIN',5,'ENABLED')",[stockId,c.productId,c.marketId]);
+    cleanup.track('local_stock','id',stockId);
+    const stock=async()=> (await db.query(`SELECT s.qty_physical,
+      (s.qty_physical-COALESCE((SELECT SUM(a.quantity) FROM local_stock_allocations a
+        WHERE a.local_stock_id=s.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0))::int available
+      FROM local_stock s WHERE s.id=$1`,[stockId])).rows[0];
+    expect(await stock()).toEqual({qty_physical:5,available:5});
+    const created=await post(c,{payment_mode:'cash_relais',items:[{product_id:c.productId,quantity:2}]});
+    if(created.body?.order?.id)trackOrder(created.body.order.id);
+    expect(created.status).toBe(201);
+    const orderId=created.body.order.id;
+    cleanup.trackSql(`BEGIN; SET LOCAL session_replication_role=replica;
+      DELETE FROM local_stock_allocations WHERE order_id='${orderId}';
+      DELETE FROM client_notifications WHERE entity_type='order' AND entity_id='${orderId}'; COMMIT;`);
+    const allocations=async()=> (await db.query('SELECT quantity,consumed_at,released_at FROM local_stock_allocations WHERE order_id=$1 AND local_stock_id=$2',[orderId,stockId])).rows;
+    expect(await stock()).toEqual({qty_physical:5,available:3});
+    expect(await allocations()).toEqual([{quantity:2,consumed_at:null,released_at:null}]);
+    const cancel=()=>request(app).post('/api/orders/'+orderId+'/cancel').set('Authorization','Bearer '+token).send({reason:'Annulation G6 avant paiement'});
+    const response=await cancel();
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('cancelled');
+    expect(await stock()).toEqual({qty_physical:5,available:5});
+    const released=await allocations();
+    expect(released).toEqual([{quantity:2,consumed_at:null,released_at:expect.any(Date)}]);
+    expect((await cancel()).status).toBe(422);
+    expect(await allocations()).toEqual(released);
+    expect(await stock()).toEqual({qty_physical:5,available:5});
+    expect((await db.query('SELECT stock FROM products WHERE id=$1',[c.productId])).rows[0].stock).toBe(0);
+  });
+
   it.each([false,true])('G6 M02/M03 — checkout cash, réserve locale, remise au clavier ; mixte=%s',async mixed=>{
     const c=await seed('KM',{stock:0}), stockId=uuid(), agentId=uuid();
     await db.query("INSERT INTO local_stock(id,product_id,market_id,location,qty_physical,commercial_exposure) VALUES($1,$2,$3,'KM_MAIN',5,'ENABLED')",[stockId,c.productId,c.marketId]);
