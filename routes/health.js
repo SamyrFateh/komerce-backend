@@ -260,12 +260,15 @@ router.get('/detailed', authenticate, requireRole(['admin']), async (req, res, n
 router.get('/version', (req, res) => {
   const localRecipe=require('../services/g6-local-recipe-scope-guard');
   let localRecipeConfigured=false;try{localRecipe.config();localRecipeConfigured=true;}catch{/* Off or invalid: no local admission. */}
+  let localC04FixtureSet=null;
+  if(localRecipeConfigured){try{const c04=require('../services/g6-local-c04-qualified-fixtures');if(c04.enabled())localC04FixtureSet=c04.fixtureSetHash();}catch{/* Unconfigured: no C04 admission. */}}
   res.json({
     version: process.env.npm_package_version || 'unknown',
     commit: process.env.RAILWAY_GIT_COMMIT_SHA || process.env.GIT_SHA || 'local',
     // Etat de configuration non secret (jamais de valeur de cle) : preuve de ce que le service deploye execute reellement.
     flags: {
       ...(localRecipeConfigured?{local_recipe_configured:true}:{}),
+      ...(localC04FixtureSet?{local_c04_fixture_set:localC04FixtureSet}:{}),
       order_cost_snapshot_active: String(process.env.ORDER_COST_SNAPSHOT_ACTIVE || '').toLowerCase() === 'true',
       stripe_mode: /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY || '') ? 'test'
         : /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY || '') ? 'live' : 'absent',

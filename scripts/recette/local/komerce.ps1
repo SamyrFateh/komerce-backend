@@ -3,7 +3,8 @@ param(
  [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage')][string]$Command,
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
- [string]$ExpectedFingerprint
+ [string]$ExpectedFingerprint,
+ [string]$ExpectedRunnerSha
 )
 $ErrorActionPreference='Stop'
 $root='D:\Komerce\Recette'
@@ -31,13 +32,26 @@ try{
  $psi.EnvironmentVariables['NODE_ENV']='test'
  $psi.EnvironmentVariables['KOMERCE_ENV']='test'
  $psi.EnvironmentVariables['NO_PROXY']='*'
+ # Pass only the explicit, non-secret fixture IDs. The server independently attests its own opt-in and matching set.
+ if($env:KOMERCE_LOCAL_C04_SKU_IDS){
+  $c04=@($env:KOMERCE_LOCAL_C04_SKU_IDS.Split(',')|ForEach-Object {$_.Trim().ToLowerInvariant()})
+  Require ($c04.Count -eq 3 -and @($c04|Sort-Object -Unique).Count -eq 3 -and @($c04|Where-Object {$_ -cnotmatch '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$'}).Count -eq 0) 'LOCAL_C04_EXACT_THREE_FIXTURE_SKUS_REQUIRED'
+  $psi.EnvironmentVariables['KOMERCE_LOCAL_C04_SKU_IDS']=($c04 -join ',')
+ }
  $psi.Arguments='--require "'+$runnerGuard+'" "'+$cli+'" '+$Command
  if($Command -ceq 'coverage'){Require ($Scenario -ceq 'all') 'LOCAL_COVERAGE_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -ceq 'plan'){
   Require ($Scenario -cmatch '^(M0[1-6]|N(0[1-9]|[1-3][0-9]|40)|all)$') 'LOCAL_SCENARIO_UNKNOWN'
   $psi.Arguments+=' '+$Scenario
  }else{
-  if($Command -eq 'preflight'){Require ($Scenario -ceq 'all') 'LOCAL_PREFLIGHT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'batch'){Require ($Scenario -cmatch '^(all|(storefront|local-stock|M02|N31|N09|N01|N02|N05)(-(KM|CM|CG))?)$') 'LOCAL_BATCH_UNKNOWN';$psi.Arguments+=' '+$Scenario}elseif($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
+  if($Command -eq 'preflight'){Require ($Scenario -ceq 'all') 'LOCAL_PREFLIGHT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'batch'){Require ($Scenario -cmatch '^(all|sweep|retry|dry-run|M06-C04-KM|M06-contract-KM|N(26a|27|38)-(KM|CM|CG)|(storefront|local-stock|M02|N31|N09|N01|N02|N05)(-(KM|CM|CG))?)$') 'LOCAL_BATCH_UNKNOWN';$psi.Arguments+=' '+$Scenario}elseif($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
   Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$' -and $ExpectedFingerprint -cmatch '^[a-f0-9]{24}$') 'LOCAL_EXPLICIT_TARGET_PIN_REQUIRED'
+  if($Command -ceq 'batch' -and $Scenario -in @('sweep','retry','dry-run')){
+   Require ($ExpectedRunnerSha -cmatch '^[a-f0-9]{40}$') 'LOCAL_EXPLICIT_RUNNER_PIN_REQUIRED'
+   $runnerRoot=& git.exe -C $PSScriptRoot rev-parse --show-toplevel;Require ($LASTEXITCODE -eq 0) 'LOCAL_RUNNER_ROOT_REQUIRED'
+   $runnerHead=& git.exe -C $runnerRoot rev-parse HEAD;Require ($LASTEXITCODE -eq 0 -and $runnerHead -ceq $ExpectedRunnerSha) 'LOCAL_RUNNER_SHA_DRIFT'
+   $runnerDirty=@(& git.exe -C $runnerRoot status --porcelain --untracked-files=normal -- scripts/recette/local scripts/recette/canonical docs/recette);Require ($LASTEXITCODE -eq 0 -and $runnerDirty.Count -eq 0) 'LOCAL_RUNNER_DIRTY'
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_RUNNER_SHA']=$ExpectedRunnerSha
+  }
   $runtime=Join-Path $root ('komerce-runtime-main-'+$ExpectedSha.Substring(0,9))
   foreach($p in @($chrome,$serverGuard,$vault,(Join-Path $runtime 'node_modules\pg\package.json'))){
    Require (Test-Path -LiteralPath $p) 'LOCAL_DEPENDENCY_MISSING'
@@ -77,8 +91,18 @@ try{
    $psi.EnvironmentVariables['KOMERCE_RECIPE_ACCOUNTS']=ConvertTo-Json -Compress -Depth 4 -InputObject $accounts
    $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache
    $psi.EnvironmentVariables['KOMERCE_RECIPE_CHROME']=$chrome
-   if($Command -ceq 'batch' -and $Scenario -cmatch '^(all|(local-stock|M02|N31|N09)(-(KM|CM|CG))?)$'){
-    $marketVault=@{}
+   if($Command -ceq 'batch' -and $Scenario -cmatch '^(all|sweep|retry|dry-run|M06-C04-KM|M06-contract-KM|N(26a|27|38)-(KM|CM|CG)|(local-stock|M02|N31|N09)(-(KM|CM|CG))?)$'){
+    $launcher=Join-Path $serviceHome 'Komerce-Service-Local.ps1'
+   $vv=Invoke-RestMethod 'http://127.0.0.1:3917/health/version' -TimeoutSec 5
+   Require ($vv.commit -ceq $ExpectedSha) 'LOCAL_RUNTIME_SHA_DRIFT'
+   if($vv.flags.local_recipe_configured -eq $true){
+    $scopeMatches=[regex]::Matches([IO.File]::ReadAllText($launcher),'(?m)^\s*\$psi\.EnvironmentVariables\[''KOMERCE_LOCAL_RECIPE_BUYER_IDS''\]=''([a-f0-9,-]+)''\s*$')
+    Require ($scopeMatches.Count -eq 1) 'LOCAL_RECIPE_BUYER_SCOPE_SOURCE_INVALID'
+    $ids=@($scopeMatches[0].Groups[1].Value.Split(','))
+    Require ($ids.Count -gt 0 -and @($ids|Sort-Object -Unique).Count -eq $ids.Count -and @($ids|Where-Object {$_ -cnotmatch '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$'}).Count -eq 0) 'LOCAL_RECIPE_BUYER_SCOPE_INVALID'
+    $psi.EnvironmentVariables['KOMERCE_RECIPE_BUYER_IDS']=($ids -join ',')
+   }
+   $marketVault=@{}
     foreach($entry in $entries){if($entry.UserName -match '@(komerce[.]test|recette[.]komerce[.]invalid)$'){Require (!$marketVault.ContainsKey($entry.UserName)) 'LOCAL_VAULT_DUPLICATE_EMAIL';$marketVault[$entry.UserName]=@{email=$entry.UserName;password=$entry.GetNetworkCredential().Password}}}
     $psi.EnvironmentVariables['KOMERCE_RECIPE_MARKET_VAULT']=ConvertTo-Json -Compress -Depth 4 -InputObject $marketVault
     $marketVault=$null
@@ -107,6 +131,7 @@ try{
  }
  $proc=[Diagnostics.Process]::Start($psi)
  if($Command -in @('test','resume','retest','batch')){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}
+ Write-Host ('[RUNNER EXIT] '+$proc.ExitCode)
  exit $proc.ExitCode
 }catch{
  $message=$_.Exception.Message

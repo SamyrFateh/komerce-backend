@@ -25,3 +25,25 @@ describe('confirmation achat manuel qualifié',()=>{
  ])('refuse %s',(reason,change)=>{const x=context();change(x);expect(validateQualifiedConfirmation(x)).toEqual({ok:false,reason});});
  test('le mode API conserve sa frontière de réconciliation',()=>{const x=context();x.po.trigger_mode='auto';expect(validateQualifiedConfirmation(x)).toEqual({ok:true,scoped:false});});
 });
+
+
+describe('M06 C04 — distinguish historical hub coordination from current qualified purchases',()=>{
+ function sellerContext(id){
+  const x=context();x.po.supplier_id=id;x.supplier.id=id;
+  x.lines[0]={...x.lines[0],supplier_id:id,supplier_order_identity:{provider:'local',version:1,payload:{supplier_id:id,supplier_sku:'SKU'}},supplier_unit_ref:'U-'+id};
+  x.byId.set('l1',{confirmedQuantity:1,price:10,currency:'EUR'});
+  x.manualExecutions.execs=[{lineId:'l1',sid:id,channel:'in_person',quantity:1,amount:10,currency:'EUR',proof:'receipt-'+id}];
+  return x;
+ }
+ test('trois vendeurs qualifiés distincts peuvent chacun confirmer leur propre PO',()=>{
+  const sellers=['seller-a','seller-b','seller-c'];
+  for(const id of sellers)expect(validateQualifiedConfirmation(sellerContext(id))).toEqual({ok:true,scoped:true});
+ });
+ test('la même ventilation A/B/C ne constitue pas une confirmation valide sur PO unique',()=>{
+  const x=sellerContext('seller-a');x.byId.set('l1',{confirmedQuantity:3,price:10,currency:'EUR'});
+  x.manualExecutions.execs=['seller-a','seller-b','seller-c'].map(sid=>({lineId:'l1',sid,channel:'in_person',quantity:1,amount:10,currency:'EUR',proof:'receipt-'+sid}));
+  expect(validateQualifiedConfirmation(x)).toEqual({ok:false,reason:'MANUAL_CONFIRM_SELLER_MISMATCH'});
+  x.supplier.system_key='central_hub';
+  expect(validateQualifiedConfirmation(x)).toEqual({ok:false,reason:'MANUAL_CONFIRM_CENTRAL_HUB_FORBIDDEN'});
+ });
+});

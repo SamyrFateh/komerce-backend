@@ -498,8 +498,10 @@
         const detail = await read();
         if (!current() || !detail) return;
         const local=detail.local_recipe?.scope==='G6-LOCAL'&&detail.local_recipe?.eligible===true&&detail.lines.every(line=>line.simulation_scope==='G6-LOCAL');
-        if (manualCaptureRequired(detail)) {
-          if(local)return; // Fixed quote only: never invent a qualified manual supplier proof.
+        const c04=local&&detail.local_recipe?.qualified_c04===true;
+        if(c04&&(!manualCaptureRequired(detail)||detail.lines.length!==1||!uuid.test(detail.purchase_order.supplier_id)))return;
+        if (manualCaptureRequired(detail)&&!c04) {
+          if(local)return; // No other qualified manual simulation is admitted.
           mountManualCapture(panel, po, detail, current, read);
           return;
         }
@@ -512,7 +514,7 @@
         button.dataset.v44VendorSimulation = confirming ? 'confirm' : 'sent';
         button.textContent = confirming ? 'Confirmer l’achat fournisseur simulé' : 'Attester l’envoi fournisseur simulé';
         const note = document.createElement('p');
-        note.textContent = local?'Recette locale isolée · aucun contact fournisseur.':'Recette staging · aucun contact fournisseur.';
+        note.textContent = c04?'Recette C04 synthétique · vendeur qualifié exact · aucun contact fournisseur ni paiement externe.':local?'Recette locale isolée · aucun contact fournisseur.':'Recette staging · aucun contact fournisseur.';
         panel.replaceChildren(note, button);
         button.addEventListener('click', async () => {
           if (!current() || auxiliaryBusy || G.isBusy()) return;
@@ -523,7 +525,7 @@
             const fresh = await read();
             if (!current()) return;
             const scoped=fresh&&(local?fresh.local_recipe?.scope==='G6-LOCAL'&&fresh.local_recipe?.eligible===true&&fresh.lines.every(line=>line.simulation_scope==='G6-LOCAL'):fresh.g6_recipe?.eligible===true&&fresh.lines.every(line=>line.simulation_scope==='G6-BUYER'));
-            if (!scoped || manualCaptureRequired(fresh) ||
+            if (!scoped || (local&&Boolean(fresh.local_recipe?.qualified_c04)!==c04) || (c04?(fresh.lines.length!==1||fresh.purchase_order.supplier_id!==detail.purchase_order.supplier_id||!manualCaptureRequired(fresh)):manualCaptureRequired(fresh)) ||
                 Boolean(fresh.purchase_order.sent_at) !== confirming ||
                 (confirming && fresh.purchase_order.supplier_order_id !== (local?'SIM-LOCAL-':'SIM-STAGING-') + po.id))
               throw new Error('Dossier fournisseur modifié. Relisez le dossier.');
@@ -531,10 +533,10 @@
               if (!Number.isSafeInteger(Number(line.quantity)) || Number(line.quantity) <= 0 ||
                   !(Number(line.expected_unit_price) > 0) || !/^[A-Z]{3}$/.test(line.supplier_currency || ''))
                 throw new Error('Quantité, prix ou devise fournisseur indisponible.');
-              return { purchase_line_id: line.line_id, confirmed_quantity: Number(line.quantity) };
+              return { purchase_line_id: line.line_id, confirmed_quantity: Number(line.quantity),...(c04?{confirmed_unit_price:Number(line.expected_unit_price),confirmed_currency:line.supplier_currency}:{}) };
             }) : null;
             sent = true;
-            const result = await W.run(fetch, W.simulateVendor(po.id, lines, local?'G6-LOCAL':undefined));
+            const result = await W.run(fetch, W.simulateVendor(po.id, lines, local?'G6-LOCAL':undefined,c04&&confirming?fresh.purchase_order.supplier_id:null));
             if (!result.ok) {
               if (!result.status || result.status >= 500) blocked = true;
               return report(message(result), true);

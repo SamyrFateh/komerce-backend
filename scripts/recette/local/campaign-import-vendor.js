@@ -16,17 +16,17 @@ function quoteFor(po){
  if(!Number.isFinite(amount)||amount<=0)throw Error('LOCAL_IMPORT_PO_AMOUNT_INVALID');
  return {amount,currency:po.lines[0].currency};
 }
-function simulatedPayload(po,confirming){
+function simulatedPayload(po,confirming,qualified=false){
  const supplier_order_id='SIM-LOCAL-'+po.id;
  return confirming?{simulated:true,supplier_order_id,purchase_proof_ref:'SIM-LOCAL-ACHAT-'+po.id,seller_label:'SIMULATED-LOCAL-FOURNISSEUR-'+po.id,
-  lines:po.lines.map(l=>({purchase_line_id:l.id,confirmed_quantity:l.quantity})).sort((a,b)=>a.purchase_line_id.localeCompare(b.purchase_line_id))}
+  lines:po.lines.map(l=>({purchase_line_id:l.id,confirmed_quantity:l.quantity,...(qualified?{confirmed_unit_price:l.unit_price,confirmed_currency:l.currency}:{})})).sort((a,b)=>a.purchase_line_id.localeCompare(b.purchase_line_id)),...(qualified?{seller_supplier_id:po.supplier_id,channel:'in_person'}:{})}
  :{simulated:true,channel:'other',supplier_order_id};
 }
-function matchesSimulation(body,po,confirming){
+function matchesSimulation(body,po,confirming,qualified=false){
  if(!body||typeof body!=='object')return false;
  if(confirming&&!Array.isArray(body.lines))return false;
  const normalized=confirming?{...body,lines:[...body.lines].sort((a,b)=>String(a.purchase_line_id).localeCompare(String(b.purchase_line_id)))}:body;
- return equal(normalized,simulatedPayload(po,confirming));
+ return equal(normalized,simulatedPayload(po,confirming,qualified));
 }
 function dossierFactory(root,market,poId,orderId,check,humanGoto,humanClick,humanFill,humanSelect){
  const raw=fs.readFileSync(path.join(root,'scripts/recette/g6-hub-commitment-chromium.js'),'utf8');
@@ -34,16 +34,19 @@ function dossierFactory(root,market,poId,orderId,check,humanGoto,humanClick,huma
  check(start>=0&&end>start,'LOCAL_IMPORT_CANONICAL_DOSSIER_MISSING');
  let source=raw.slice(start,end);
  check((source.match(/'KM'/g)||[]).length===3,'LOCAL_IMPORT_CANONICAL_MARKET_ANCHOR_DRIFT');
- source=source.replaceAll("'KM'","market");
- return new Function('check','humanGoto','humanClick','humanFill','humanSelect','env','report','market',source+'\nreturn nativePo;')(check,humanGoto,humanClick,humanFill,humanSelect,{G6_CANONICAL_PO_ID:poId,G6_CANONICAL_ORDER_ID:orderId},{},market);
+ // The canonical nativePo already declares a local locator named market.
+ // Keep the injected code distinct from that locator; do not weaken the board identity check.
+ source=source.replaceAll("'KM'","marketCode");
+ return new Function('check','humanGoto','humanClick','humanFill','humanSelect','env','report','marketCode',source+'\nreturn nativePo;')(check,humanGoto,humanClick,humanFill,humanSelect,{G6_CANONICAL_PO_ID:poId,G6_CANONICAL_ORDER_ID:orderId},{},market);
 }
-async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario='M01',restricted=null,probe=null,oracles=null}){
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario='M01',restricted=null,probe=null,oracles=null,checkpoint=null,onCommitted=null,onPriceGap=null}){
+ const m06=scenario==='M06';if(m06)check(market==='KM'&&pos.length===3&&new Set(pos.map(p=>p.supplier_id)).size===3&&pos.every(p=>p.lines.length===1&&p.lines[0].quantity===1),'LOCAL_C04_THREE_PO_SCOPE');
  const page=director.page;
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const expected=pos.map(p=>({po:p,quote:quoteFor(p),open:dossierFactory(root,market,p.id,order.id,check,humanGoto,humanClick,humanFill,humanSelect)}));
  async function read(po,status){
   const res=await page.request.get('/api/purchasing/po/'+po.id,{maxRedirects:0}),d=await res.json();
-  check(res.ok()&&d.purchase_order?.id===po.id&&d.purchase_order.supplier_id===po.supplier_id&&d.purchase_order.trigger_mode==='manual'&&d.purchase_order.status===status&&d.local_recipe?.scope==='G6-LOCAL'&&d.local_recipe?.eligible===true&&
+  check(res.ok()&&d.purchase_order?.id===po.id&&d.purchase_order.supplier_id===po.supplier_id&&d.purchase_order.trigger_mode==='manual'&&d.purchase_order.status===status&&d.local_recipe?.scope==='G6-LOCAL'&&d.local_recipe?.eligible===true&&Boolean(d.local_recipe?.qualified_c04)===m06&&
    equal(d.lines?.map(l=>l.line_id).sort(),[...po.line_ids].sort())&&d.lines.every(l=>l.order_id===order.id&&l.market_code===market&&l.simulation_scope==='G6-LOCAL'),'LOCAL_IMPORT_VENDOR_API_SCOPE_DRIFT');
   const h=await q("SELECT id,status::text,supplier_id,trigger_mode,sent_at,sent_channel,sent_note,supplier_order_id,(SELECT count(*)::int FROM supplier_execution_orders e WHERE e.purchase_order_id=p.id) external_orders,(SELECT count(*)::int FROM supplier_execution_payments e WHERE e.purchase_order_id=p.id) external_payments FROM purchase_orders p WHERE p.id=$1",[po.id]);
   check(h.length===1&&h[0].status===status&&h[0].supplier_id===po.supplier_id&&h[0].trigger_mode==='manual'&&h[0].external_orders===0&&h[0].external_payments===0,'LOCAL_IMPORT_VENDOR_PG_SCOPE_DRIFT');
@@ -67,6 +70,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  stage('HUB_COMMITMENT');const commitment=[];
  for(const {po,quote,open} of expected){
   await attest();const before=await read(po,'draft');check(!before.sent_at&&!before.supplier_order_id,'LOCAL_IMPORT_DRAFT_SENT');
+  if(checkpoint)await checkpoint('N11',{po,open,read});
   const panel=await open(page),proof='SIM-LOCAL-COMMIT-'+po.id;
   const field=panel.locator('#proof');await field.waitFor({state:'visible',timeout:20000});check(await field.count()===1&&await field.isEditable(),'LOCAL_IMPORT_COMMITMENT_FIELD');
   // Quoted POs derive money on the server; never invent an amount for an unpriced PO.
@@ -81,14 +85,17 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   commitment.push({po_id:po.id,amount:quote.amount,currency:quote.currency,internal_only:true});
  }
  pass('HUB_COMMITMENT',{pos:commitment,screenshot:await shot(director,'04-commitment')});
- stage('HUB_VENDOR_READINESS');const readiness=[];
+ if(scenario==='N39F2')return {commitment_only:true,pos:commitment};
+ if(onCommitted){check(scenario==='M01'&&market==='KM'&&expected.length===1,'LOCAL_INLINE_N39_F2_SCOPE');await onCommitted();}
+ if(!m06)stage('HUB_VENDOR_READINESS');const readiness=[];
  for(const {po,open} of expected){
   const h=await read(po,'notified');check(!h.sent_at&&!h.supplier_order_id,'LOCAL_IMPORT_VENDOR_ALREADY_SENT');
   const panel=await open(page),button=panel.locator('[data-v44-vendor-simulation="sent"]');
   await button.waitFor({state:'visible',timeout:25000});check(await button.count()===1&&await button.isEnabled(),'LOCAL_IMPORT_SIMULATION_SEND_NOT_READY');
   readiness.push({po_id:po.id,local_simulation_action_visible:true,live_supplier_readiness_certified:false});
  }
- pass('HUB_VENDOR_READINESS',{pos:readiness,screenshot:await shot(director,'05-local-readiness')});
+ if(!m06)pass('HUB_VENDOR_READINESS',{pos:readiness,screenshot:await shot(director,'05-local-readiness')});
+ if(scenario==='N27')return {readiness_only:true,pos:readiness};
  if(['N13','N40'].includes(scenario)){
   check(expected.length===1&&pos[0].lines.length===1,'LOCAL_VARIABLE_CONFIRMATION_SINGLE_LINE');
   const {po,open}=expected[0],line=po.lines[0],action=scenario==='N13'?'N13_SUPPLIER_BACKORDER':'N40_SUPPLIER_PRICE_GAP',oracleId=scenario==='N13'?'N13_BACKORDER_ORACLE':'N40_PRICE_GAP_ORACLE';
@@ -111,7 +118,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   stage(oracleId);const facts=await oracle(),finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
   pass(oracleId,{oracle:facts,finance});return {scenario,confirm,oracle:facts};
  }
- stage('HUB_VENDOR_SIMULATION');const finished=[];
+ stage(m06?'M06_MANUAL_PURCHASE':'HUB_VENDOR_SIMULATION');const finished=[];
  const {nativePaymentFields}=req('./scripts/recette/v44-r1-browser-controls');
  for(const {po,quote,open} of expected){
   const panel=await open(page);
@@ -119,25 +126,42 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   check(sent.simulated===true,'LOCAL_IMPORT_SEND_NOT_SIMULATED');
   const afterSend=await read(po,'notified');
   check(afterSend.sent_at&&afterSend.sent_channel==='other'&&afterSend.supplier_order_id==='SIM-LOCAL-'+po.id&&afterSend.sent_note?.startsWith('[SIMULATED / LOCAL ONLY]'),'LOCAL_IMPORT_SEND_PG_DRIFT');
+  if(onPriceGap){check(scenario==='M01'&&market==='KM'&&expected.length===1,'LOCAL_INLINE_N40_SCOPE');await onPriceGap(po,read);}
   // Stay on the active tab and wait for the real re-rendered confirmation action.
-  await gesture(po,'sim-local-confirm','confirm',panel.locator('[data-v44-vendor-simulation="confirm"]'),b=>matchesSimulation(b,po,true),[200]);
+  await gesture(po,'sim-local-confirm','confirm',panel.locator('[data-v44-vendor-simulation="confirm"]'),b=>matchesSimulation(b,po,true,m06),[200]);
   await read(po,'confirmed');
   const lines=await q('SELECT id,confirmed_quantity,confirmed_unit_price,confirmed_currency,supplier_unit_price,supplier_currency FROM purchase_lines WHERE purchase_order_id=$1 AND cancelled_at IS NULL ORDER BY id',[po.id]);
   check(lines.length===po.lines.length&&po.lines.every(l=>lines.some(x=>x.id===l.id&&Number(x.confirmed_quantity)===l.quantity&&Number(x.confirmed_unit_price??x.supplier_unit_price)===l.unit_price&&(x.confirmed_currency||x.supplier_currency)===l.currency)),'LOCAL_IMPORT_CONFIRM_LINE_DRIFT');
-  const executions=await q('SELECT purchase_line_id,quantity,amount,currency,proof_ref,recorded_by FROM manual_purchase_executions WHERE purchase_order_id=$1 ORDER BY purchase_line_id',[po.id]);
-  check(executions.length===po.lines.length&&po.lines.every(l=>executions.some(x=>x.purchase_line_id===l.id&&Number(x.quantity)===l.quantity&&Math.abs(Number(x.amount)-l.quantity*l.unit_price)<0.0001&&x.currency===l.currency&&x.proof_ref==='SIM-LOCAL-ACHAT-'+po.id&&x.recorded_by===director.identity.id)),'LOCAL_IMPORT_CONFIRM_EXECUTION_DRIFT');
+  const executions=await q('SELECT purchase_line_id,seller_supplier_id,quantity,amount,currency,proof_ref,recorded_by FROM manual_purchase_executions WHERE purchase_order_id=$1 ORDER BY purchase_line_id',[po.id]);
+  check(executions.length===po.lines.length&&po.lines.every(l=>executions.some(x=>x.purchase_line_id===l.id&&Number(x.quantity)===l.quantity&&Math.abs(Number(x.amount)-l.quantity*l.unit_price)<0.0001&&x.currency===l.currency&&x.proof_ref==='SIM-LOCAL-ACHAT-'+po.id&&x.recorded_by===director.identity.id&&(!m06||x.seller_supplier_id===po.supplier_id))),'LOCAL_IMPORT_CONFIRM_EXECUTION_DRIFT');
+  if(m06){finished.push({po_id:po.id,seller_supplier_id:po.supplier_id,units:1,money:quote,executions,simulated:true,external_orders:0,external_payments:0});continue;}
   if(['N12','N14'].includes(scenario)){
    finished.push({po_id:po.id,units:po.lines.reduce((n,l)=>n+l.quantity,0),money:quote,simulated:true,external_orders:0,external_payments:0,live_preflight_performed:false,payment_authorization_skipped:true});continue;
   }
+  if(checkpoint)await checkpoint('N12',{po,open,read});
   const paymentPanel=await open(page,{payment:true}),proof='SIM-LOCAL-PAY-AUTH-'+po.id;
   const payButton=await nativePaymentFields(page,paymentPanel,{amount:quote.amount,proof_ref:proof});
   await gesture(po,'internal-payment-auth','authorize-payment',payButton,b=>b?.proof_ref===proof&&Number(b.amount)===quote.amount&&b.currency===quote.currency,[201]);
   await authorization(po,'supplier_payment',quote,proof);await read(po,'confirmed');
   finished.push({po_id:po.id,units:po.lines.reduce((n,l)=>n+l.quantity,0),money:quote,simulated:true,external_orders:0,external_payments:0,live_preflight_performed:false});
  }
+ if(m06){
+  pass('M06_MANUAL_PURCHASE',{pos:finished,readiness,screenshot:await shot(director,'06-c04-purchases')});
+  stage('M06_PAYMENT_AUTHORIZATION');const paid=[];
+  for(const {po,quote,open} of expected){
+   await attest();await read(po,'confirmed');
+   const panel=await open(page,{payment:true}),proof='SIM-LOCAL-PAY-AUTH-'+po.id;
+   const button=await nativePaymentFields(page,panel,{amount:quote.amount,proof_ref:proof});
+   await gesture(po,'internal-payment-auth','authorize-payment',button,b=>b?.proof_ref===proof&&Number(b.amount)===quote.amount&&b.currency===quote.currency,[201]);
+   await authorization(po,'supplier_payment',quote,proof);await read(po,'confirmed');
+   paid.push({po_id:po.id,seller_supplier_id:po.supplier_id,money:quote,internal_only:true,external_payments:0});
+  }
+  pass('M06_PAYMENT_AUTHORIZATION',{pos:paid,screenshot:await shot(director,'06-c04-payment-authorizations')});
+  return finished.map(x=>({...x,payment_authorization:paid.find(y=>y.po_id===x.po_id)}));
+ }
  pass('HUB_VENDOR_SIMULATION',{pos:finished,screenshot:await shot(director,'06-local-vendor')});
  if(scenario==='N12')return edge();
  if(scenario==='N14')return {pos:finished,receiptEdge:true};
  return finished;
 }
-module.exports={run,quoteFor,simulatedPayload,matchesSimulation};
+module.exports={run,quoteFor,simulatedPayload,matchesSimulation,dossierFactory};

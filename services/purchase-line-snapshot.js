@@ -120,6 +120,8 @@ async function resolveExactSkuProcurementReadiness(client, exactSku, quantity, c
 async function resolveLocalRecipeSkuSnapshot(client,orderId,exactSku,quantity){
  await localRecipe.assertPaidOrder(client,orderId);
  if(!exactSku||exactSku.manualCatalogSku)throw blockedSupplierIdentity('LOCAL_RECIPE_EXACT_SKU_REQUIRED');
+ const c04=require('./g6-local-c04-qualified-fixtures');
+ if(c04.enabled()&&['local','whatsapp'].includes(exactSku.supplier_order_identity?.provider))return c04.snapshot(client,orderId,exactSku,quantity);
  const snapshot=await readCanonicalUnitLocalSnapshot({productSkuId:exactSku.id,quantity,soldIdentity:exactSku.supplier_order_identity,query:client.query.bind(client)});
  if(!snapshot.snapshot_valid||snapshot.supplier_unit_ref!==exactSku.supplier_unit_ref)throw blockedSupplierIdentity(snapshot.reason||'LOCAL_RECIPE_SNAPSHOT_UNIT_DRIFT');
  return {unit_price:snapshot.money.unit_price,currency:snapshot.money.currency,canonical_unit_id:snapshot.canonical_unit_id,

@@ -88,8 +88,10 @@ function sortBy(arr, keyFn) {
 
 // ── Construction ─────────────────────────────────────────────────────────
 
-function build() {
-  const bfg = loadBFG();
+// The CLI reads the persisted canonical graph by default. A caller may also
+// supply the model reconstructed by the canonical generator, without writing docs.
+function build({ businessFeatureGraph = loadBFG() } = {}) {
+  const bfg = businessFeatureGraph;
   const featureNodes = sortBy(bfg.nodes.features, n => n.name);
   const names = new Set(featureNodes.map(n => n.name));
 

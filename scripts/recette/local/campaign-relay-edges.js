@@ -127,7 +127,7 @@ async function run(d){
 // V44 variant: reuse the nominal M02 buyer/cash/receipt/credential/open/scan.
 // Only the scenario-specific action changes. All probes remain confined to the
 // just-issued session of a marked fixture, and never persist its credential.
-async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,persistIntent,report,save,BASE,oracles,negative,secondOrder,refs}){
+async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,persistIntent,report,save,BASE,oracles,negative,secondOrder,refs,onForwardProof=null}){
  check(['N21','N22','N23','N24','N29'].includes(scenario)&&BASE==='http://127.0.0.1:3917'&&relay.identity.id===scope.agent_id&&client.identity.id===scope.user_id,'LOCAL_RELAY_EDGE_SCOPE');
  const root='/api/pickup/client-session',url=root+'/'+sid,attempts=[];
  const q=async(s,p)=>(await db.query(s,p)).rows;
@@ -203,6 +203,7 @@ async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,pe
   const cancelled=await call(relay,'cleanup',url+'/cancel',{});check(cancelled.http===200&&cancelled.body.cancelled===true&&(await session()).status==='CANCELLED','LOCAL_N21_CLEANUP_UNPROVEN');
   await clean();
   if(scenario==='N22'){
+   if(onForwardProof){const fin=await session(),after=await snap(db,order.id);check(fin.status==='CANCELLED'&&fin.selected===0&&unchanged(baseline,after,{allowAttempts:false}),'LOCAL_INLINE_N21_FORWARD_ORACLE');await onForwardProof({session_id:sid,foreign_agent_id:other.identity.id,foreign_relais_id:other.identity.relais_id,attempts:attempts.map(x=>({...x})),credential_recorded:false,legitimate_session_read:true,legitimate_order_read:true},{order_status:after.status,collected_scans:after.collected_scans,session_status:fin.status,selected:fin.selected,before:baseline,after});}
    check(secondOrder&&other.identity.relais_id===secondOrder.relais_id&&secondOrder.user_id!==scope.user_id,'LOCAL_N22_SECOND_SCOPE');
    const b=secondOrder,baseB=await snap(db,b.id),buyerB=await actor('client2');
    check(buyerB.identity.id===b.user_id&&baseB.status==='available'&&baseB.collected_scans===0,'LOCAL_N22_SECOND_BASELINE');
@@ -253,7 +254,8 @@ async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,pe
   check(r.success===true&&r.orders?.length===1&&r.orders[0].order_id===order.id&&r.orders[0].units===1&&r.orders[0].order_status==='collected'&&r.orders[0].article_references?.length===1&&r.orders[0].article_references[0].article_reference===art.article_reference,'LOCAL_N24_CONFIRM_SCOPE');
   const fin=await session();check(fin.status==='CONSUMED'&&fin.selected===1,'LOCAL_N24_SESSION_NOT_CONSUMED');
   const items=await q("SELECT i.collection_scan_id,s.scanned_by FROM pickup_client_session_items i JOIN scans s ON s.id=i.collection_scan_id WHERE i.session_id=$1 AND i.order_id=$2 AND s.step='collected'",[sid,order.id]);
-  check(items.length===1&&[scope.agent_id,other.identity.id].includes(items[0].scanned_by),'LOCAL_N24_ATTESTATION_DRIFT');
+  const winner=[relay,other][results.findIndex(r=>r.http===200)].identity.id;
+  check(items.length===1&&items[0].scanned_by===winner,'LOCAL_N24_ATTESTATION_DRIFT');
   await other.ctx.close();return {attempts,credential_recorded:false,collection_scan_id:items[0].collection_scan_id};
  }
  async function oracle(){
@@ -269,7 +271,8 @@ async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,pe
 
 // N25/N26b: only a SAV suffix after M02. Reuse the canonical returns and finance
 // screens and their exact request contracts; no synthetic SQL state or PSP.
-async function sav({scenario,db,order,scope,relay,actor,market,BASE,stage,pass,post,attest,persistIntent,report,save,shot,humanGoto,humanFill,humanClick,humanSelect,negative,oracles}){
+async function sav({scenario,db,order,scope,relay,actor,market,BASE,stage,pass,post,attest,persistIntent,report,save,shot,humanGoto,humanFill,humanClick,humanSelect,negative,oracles,onN25=null}){
+ check(!onN25||scenario==='N26b'&&market==='KM','LOCAL_INLINE_N25_SCOPE');
  check(['N25','N26b'].includes(scenario)&&BASE==='http://127.0.0.1:3917'&&relay.identity.id===scope.agent_id,'LOCAL_SAV_SCOPE');
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const rows=await q("SELECT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.simulation_scope,i.id item_id FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=$1",[order.id]);
@@ -315,6 +318,13 @@ async function sav({scenario,db,order,scope,relay,actor,market,BASE,stage,pass,p
  const duplicate=await probe('sav-duplicate-dossier','/api/relay/returns',body);check([400,409,422].includes(duplicate.http),'LOCAL_SAV_DUPLICATE_DOSSIER_ACCEPTED');await single();
  const replay=await probe('sav-replay-intake','/api/relay/returns/intake',want);check(replay.http===200&&replay.replayed,'LOCAL_SAV_INTAKE_REPLAY_DRIFT');await single();
  const altered=await probe('sav-altered-intake','/api/relay/returns/intake',{...want,observation:want.observation+' seconde reprise'});check([400,409,422].includes(altered.http),'LOCAL_SAV_DOUBLE_INTAKE_ACCEPTED');await single();
+ if(onN25){
+  await attest();check(relay.blocked.length===0&&!relay.ticket,'LOCAL_INLINE_N25_UNEXPECTED_WRITE');
+  const oracle=await single(),finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
+  const receipts=await q('SELECT request_id,relay_id,quantity FROM relay_product_return_receipts WHERE request_id=$1',[requestId]);
+  check(receipts.length===1&&receipts[0].relay_id===scope.relais_id&&Number(receipts[0].quantity)===1,'LOCAL_INLINE_N25_RECEIPT_SCOPE');
+  onN25({request_id:requestId,item_id:o.item_id,receipt:receipts[0],stock_before:before,attempts:attempts.map(x=>({...x})),oracle,finance,screenshot:await shot(relay,'n25-before-compensation')});
+ }
  let decision=null;
  if(scenario==='N26b'){
   const admin=await actor('admin'),p=admin.page;

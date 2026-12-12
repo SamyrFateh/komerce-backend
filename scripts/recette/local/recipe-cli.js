@@ -19,10 +19,18 @@ const aliases=Object.freeze({M04:['M01'],M05:['M01'],N26:['N26a','N26b'],N39:['N
 function plan(id){
  const selected=id==='all'?matrix.scenarios:matrix.scenarios.filter(s=>s.id===id);
  check(selected.length>0,'LOCAL_SCENARIO_UNKNOWN');
+ const registry=require('./campaign-registry'),cells=registry.expand();
  return {mode:'LOCAL_PLAN_ONLY',execution_authorized:false,verdict:'NOT_PROVEN',
-  scenarios:selected.map(s=>({id:s.id,markets:s.markets,profiles:(aliases[s.id]||[s.id]).map(profile=>
-   Object.hasOwn(SCENARIO_STAGE_IDS,profile)?{profile,stages:graphFor(profile).order,adapter:profile==='M06'?'LOCAL_ADAPTER_BOUND':profile==='M02'?'LOCAL_THREE_MARKET_STOCK_PATH_BOUND':profile==='N31'?'LOCAL_FX_DISPLAY_PARTIAL':profile==='N09'?'LOCAL_THREE_MARKET_UNPAID_UI_GATE_BOUND':'NOT_BOUND'}:
-   {profile,stages:[],adapter:Object.hasOwn(DIRECT_CHROMIUM_SCENARIOS,profile)?(['N01','N02','N05'].includes(profile)?'LOCAL_THREE_MARKET_STOREFRONT_BOUND':'CANONICAL_DIRECT_NOT_LOCAL_BOUND'):'NOT_REGISTERED',canonical_script:DIRECT_CHROMIUM_SCENARIOS[profile]||null})}))};
+  scenarios:selected.map(s=>({id:s.id,markets:s.markets,profiles:(aliases[s.id]||[s.id]).map(profile=>{
+   const scope=cells.filter(c=>c.id===s.id&&c.profile===profile);
+   check(scope.length>0,'LOCAL_PLAN_PROFILE_SCOPE_MISSING');
+   const binding=scope.every(c=>c.ready)?'BOUND_TECHNICAL':scope.some(c=>c.binding==='PARTIAL_SCOPE')?'PARTIAL_SCOPE':'UNBOUND';
+   return {profile,stages:Object.hasOwn(SCENARIO_STAGE_IDS,profile)?graphFor(profile).order:[],
+    adapter:binding,scope:registry.handlers[profile]?.scope||null,
+    cells:scope.map(c=>({key:c.key,ready:c.ready,binding:c.binding})),
+    blocker:registry.OPEN_GAPS[profile]||null,
+    canonical_script:DIRECT_CHROMIUM_SCENARIOS[profile]||null};
+  })}))};
 }
 function assertEnvironment(env){
  check(env.NODE_ENV==='test'&&env.KOMERCE_ENV==='test','LOCAL_TEST_ENV_REQUIRED');
@@ -111,9 +119,14 @@ async function inspectPickup(env=process.env){
 async function main(args){
  if(args[0]==='plan'&&args.length===2)return plan(args[1]);
  if(args[0]==='coverage'&&args.length===2&&args[1]==='all')return require('./campaign-registry').coverage();
+ if(args[0]==='batch'&&args.length===2&&['sweep','retry','dry-run'].includes(args[1])){const identity=await status();const inventory=await require('./campaign-preflight').run({env:process.env,identity,getHealth,plan:plan('all')});return require('./campaign-sweep').run({env:process.env,identity,getHealth,inventory,mode:args[1]});}
  if(args[0]==='batch'&&args.length===2&&args[1]==='all'){require('./campaign-registry').assertReady(require('./campaign-registry').expand());const identity=await status();return require('./campaign-registry').runAll({env:process.env,identity,getHealth});}
  if(args[0]==='status'&&args.length===1)return status();
  if(args[0]==='preflight'&&args[1]==='all'&&args.length===2){const identity=await status();return require('./campaign-preflight').run({env:process.env,identity,getHealth,plan:plan('all')});}
+ if(args[0]==='batch'&&args.length===2&&args[1]==='M06-C04-KM'){const identity=await status();return require('./campaign-local-stock').run({env:{...process.env},identity,getHealth,market:'KM',scenario:'M06',configuration:'C04',importPrefix:true});}
+ if(args[0]==='batch'&&args.length===2&&args[1]==='M06-contract-KM'){const identity=await status();const proof=await require('./campaign-n38-integration').run({env:process.env,identity,getHealth,market:'KM',profile:'M06'});return {...proof,scenario_id:'M06',db_fingerprint:identity.db_fingerprint,verdict:'LOCAL_M06_ISOLATED_PURCHASING_CONTRACT_ONLY',certified:false,checkout_browser_proven:false,logistics_proven:false};}
+ if(args[0]==='batch'&&args.length===2&&/^N26a-(KM|CM|CG)$/.test(args[1])){const identity=await status();return require('./campaign-local-stock').run({env:process.env,identity,getHealth,market:args[1].slice(5),scenario:'N26a'});}
+ if(args[0]==='batch'&&args.length===2&&/^N(?:27|38)-(KM|CM|CG)$/.test(args[1])){const identity=await status();return require('./campaign-local-stock').run({env:process.env,identity,getHealth,scenario:args[1].slice(0,3),market:args[1].slice(4),importPrefix:true});}
  if(args[0]==='batch'&&args.length===2&&/^(?:local-stock|M02|N31|N09)(?:-(?:KM|CM|CG))?$/.test(args[1])){const identity=await status();const match=/^(local-stock|M02|N31|N09)(?:-(KM|CM|CG))?$/.exec(args[1]);return require('./campaign-local-stock').run({env:process.env,identity,getHealth,scenario:match[1]==='local-stock'?'M02':match[1],market:match[2]||'KM'});}
  if(args[0]==='batch'&&args.length===2&&/^(?:storefront|N01|N02|N05)(?:-(?:KM|CM|CG))?$/.test(args[1])){const identity=await status();const match=/^(storefront|N01|N02|N05)(?:-(KM|CM|CG))?$/.exec(args[1]);return require('./campaign-storefront').run({env:process.env,identity,getHealth,market:match[2]||'KM',scenario:match[1]==='storefront'?null:match[1]});}
  if(args[0]==='inspect-pickup'&&args.length===2&&args[1]==='M06')return inspectPickup();
@@ -129,9 +142,9 @@ async function main(args){
  }
  throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06 | prepare M06 | test M06 | resume M06 | retest M06 | batch storefront');
 }
-if(require.main===module)main(process.argv.slice(2)).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{
+if(require.main===module){let finished=false;process.on('beforeExit',()=>{if(!finished){console.error('LOCAL_RUNNER_EVENT_LOOP_EMPTY_BEFORE_COMPLETION');process.exitCode=1;}});main(process.argv.slice(2)).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{
  // Do not log raw driver errors, credentials or response bodies.
  const code=String(e.message).split(':')[0];
  console.error(/^(?:LOCAL|G6)_[A-Za-z0-9_]+$/.test(code)?code.toUpperCase():'LOCAL_PREFLIGHT_FAILED');process.exitCode=1;
-});
+}).finally(()=>{finished=true;});}
 module.exports={plan,assertEnvironment,assertTarget,status,main};

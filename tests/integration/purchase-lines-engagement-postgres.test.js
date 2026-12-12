@@ -155,6 +155,11 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
   }
 
   beforeAll(() => {
+    if(process.env.KOMERCE_M06_ISOLATED_TEST==='1'){
+      const target=new URL(process.env.DATABASE_URL);
+      if(target.hostname!=='127.0.0.1'||target.port!=='5433'||target.pathname!=='/komerce_n38_test'||process.env.NODE_ENV!=='test'||process.env.KOMERCE_ENV!=='test'||process.env.KOMERCE_M06_TEST_MARKET!=='KM')throw Error('M06_DEDICATED_TEST_TARGET_REQUIRED');
+      require('../helpers/e2eDbKit').assertTestDatabase(process.env.DATABASE_URL);
+    }
     db.getClient.mockImplementation(async () => {
       const c = await pool.connect();
       await c.query(`SET search_path TO ${current}`);
@@ -242,6 +247,101 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
     await q('INSERT INTO hub_physical_unit_placements(allocation_id, physical_unit_id, operation_type, quantity) VALUES ($1,$2,$3,$4)',
       [alloc.id, unit.id, 'RECEIVE', quantity]);
   }
+
+  // C04 amended: this is a service contract on a synthetic test schema,
+  // not a G6-LOCAL purchase or a certification of a supplier transaction.
+  it('M06 : trois vendeurs qualifiés trois PO six autorisations et preuves exactes', async () => {
+    const target=new URL(process.env.DATABASE_URL);
+    if(!['127.0.0.1','localhost','::1'].includes(target.hostname))throw Error('M06_LOCAL_TEST_ONLY');
+    require('../helpers/e2eDbKit').assertTestDatabase(process.env.DATABASE_URL);
+    if(process.env.KOMERCE_M06_ISOLATED_TEST==='1'&&(target.hostname!=='127.0.0.1'||target.port!=='5433'||target.pathname!=='/komerce_n38_test'||process.env.NODE_ENV!=='test'||process.env.KOMERCE_ENV!=='test'||process.env.KOMERCE_M06_TEST_MARKET!=='KM'))throw Error('M06_DEDICATED_TEST_TARGET_REQUIRED');
+    // Synthetic role and observation tables for the real continuity reader.
+    await q('ALTER TABLE users ADD COLUMN role text');
+    await q('ALTER TABLE suppliers ADD COLUMN is_active boolean NOT NULL DEFAULT true');
+    await q(migrationSql('411_hub_purchase_commitment_pdf.sql'));
+    for(const sql of [
+      'CREATE TABLE supplier_offer_continuity_policies(supplier_id uuid,max_age_ms bigint,renew_before_ms bigint)',
+      'CREATE TABLE supplier_offer_continuity_approvals(id uuid,product_sku_id uuid,supplier_id uuid,canonical_unit_id uuid,observation_id uuid,approved_at timestamptz)',
+      'CREATE TABLE sourcing_captures(capture_id uuid,source_id text,status text)',
+      'CREATE TABLE sourcing_observations(observation_id uuid,capture_id uuid,normalized jsonb,grain text,observed_at timestamptz,principal_ref text)',
+      'CREATE TABLE sourcing_resolution_bindings(observation_id uuid,canonical_entity_id uuid,ended_at timestamptz)'
+    ])await q(sql);
+    const auth=require('../../services/hub-authorization-service');
+    const database={query:q,withTransaction:async fn=>{
+      const c=await pool.connect();try{
+        await c.query('SET search_path TO '+current);await c.query('BEGIN');
+        const result=await fn(c);await c.query('COMMIT');return result;
+      }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+    }};
+    const admin={id:id(),role:'admin'},director={id:id(),role:'agent_hub'},agent={id:id(),role:'agent_hub'};
+    await q('INSERT INTO users(id,role) VALUES($1,$2),($3,$4),($5,$6)',[admin.id,admin.role,director.id,director.role,agent.id,agent.role]);
+    await auth.grant({userId:director.id,authorizationType:'purchase_commitment',actor:admin},database);
+    await auth.grant({userId:director.id,authorizationType:'supplier_payment',actor:admin},database);
+    const first=await seedItem({quantity:1,market:'KM'}),order=first.order;
+    const plans=[],units=new Map();
+    for(let n=0;n<3;n++){
+      const supplier=await seedSupplier({platform:'local',name:'SYNTHETIC-C04-'+n});
+      let item=first.item;
+      if(n){
+        item=id();const product=id();await q('INSERT INTO products(id,name) VALUES($1,$2)',[product,'C04 product '+n]);
+        await q('INSERT INTO order_items(id,order_id,product_id,quantity) VALUES($1,$2,$3,1)',[item,order,product]);
+      }
+      const unitRef='C04-'+n,price=10+n,identity={provider:'local',version:1,payload:{supplier_id:supplier,supplier_sku:'SKU-'+unitRef}};
+      const a=await seedLine({supplier,item,quantity:1,identity:JSON.stringify(identity),unitRef,price});
+      const {product_sku_id:sku}=await row('SELECT product_sku_id FROM purchase_lines WHERE id=$1',[a.line]);
+      const canonical=id(),observation=id(),capture=id(),source='SYNTHETIC-C04-SOURCE-'+n,principal='SYNTHETIC-C04-SELLER-'+n;
+      const normalized={supplier_unit_ref:unitRef,supplier_order_identity:identity,stock_available:3,purchase_price:price,currency:'USD'};
+      await q('INSERT INTO supplier_offer_continuity_policies VALUES($1,3600000,60000)',[supplier]);
+      await q("INSERT INTO sourcing_captures VALUES($1,$2,'complete')",[capture,source]);
+      await q("INSERT INTO sourcing_observations VALUES($1,$2,$3,'unit',now()-interval '10 seconds',$4)",[observation,capture,JSON.stringify(normalized),principal]);
+      await q('INSERT INTO sourcing_resolution_bindings VALUES($1,$2,NULL)',[observation,canonical]);
+      await q('INSERT INTO supplier_offer_continuity_approvals VALUES($1,$2,$3,$4,$5,now())',[id(),sku,supplier,canonical,observation]);
+      units.set(sku,{canonical_unit_id:canonical,supplier_unit_ref:unitRef,identity,money:{unit_price:price,currency:'USD'}});
+      plans.push({supplier,item,line:a.line,price,unitRef});
+    }
+    // Existing suite mocks the canonical remote/readiness boundary.
+    // Continuity SQL, qualification guard, PO writers and authorization
+    // decisions remain real. No provider or notification traffic.
+    mockReadiness.mockImplementation(async x=>{
+      const u=units.get(x.productSkuId);
+      return u?{ready:true,status:'FULFILLMENT_READY',...u,preflight:null,place_order_invoked:false}:{ready:false,status:'BLOCKED'};
+    });
+    const pos=[];
+    for(const x of plans){
+      const po=await preparedPo(x.supplier,[x.line],'manual');pos.push(po.id);
+      const decide=(authorizationType,body,actor=director)=>auth.decide({purchaseOrderId:po.id,authorizationType,actor,body},database);
+      await expect(engagement.submitPurchaseOrder(po.id,{actor:director})).rejects.toMatchObject({code:'PURCHASE_COMMITMENT_NOT_AUTHORIZED'});
+      const commitment='C04-COMMIT-'+po.id,purchase='C04-PURCHASE-'+po.id,payment='C04-PAY-'+po.id;
+      await expect(decide('purchase_commitment',{proof_ref:commitment},agent)).rejects.toMatchObject({code:'AUTHORIZATION_GRANT_REQUIRED'});
+      const decision=await decide('purchase_commitment',{proof_ref:commitment});expect(Number(decision.amount)).toBe(x.price);expect(decision.currency).toBe('USD');
+      const pdf=await auth.getCommitmentPdf(po.id,database);expect(pdf.subarray(0,4).toString()).toBe('%PDF');
+      expect((await decide('purchase_commitment',{proof_ref:commitment})).idempotent_replay).toBe(true);
+      const submitted=await engagement.submitPurchaseOrder(po.id,{actor:director});expect(submitted.purchase_order.status).toBe('notified');expect(submitted.place_order_invoked).toBe(false);
+      const body={seller_supplier_id:x.supplier,channel:'in_person',purchase_proof_ref:purchase,lines:[{purchase_line_id:x.line,confirmed_quantity:1,confirmed_unit_price:x.price}]};
+      const wrong=plans.find(z=>z.supplier!==x.supplier).supplier;
+      await expect(engagement.confirmGroupedPurchaseOrder(po.id,{...body,seller_supplier_id:wrong},{actor:director})).rejects.toMatchObject({code:'MANUAL_CONFIRM_SELLER_MISMATCH'});
+      await expect(engagement.confirmGroupedPurchaseOrder(po.id,{...body,purchase_proof_ref:''},{actor:director})).rejects.toMatchObject({code:'MANUAL_PURCHASE_PROOF_REQUIRED'});
+      await expect(engagement.confirmGroupedPurchaseOrder(po.id,{...body,lines:[{...body.lines[0],confirmed_unit_price:x.price+1}]},{actor:director})).rejects.toMatchObject({code:'MANUAL_CONFIRM_PRICE_REVIEW_REQUIRED'});
+      expect((await row('SELECT COUNT(*)::int n FROM manual_purchase_executions WHERE purchase_order_id=$1',[po.id])).n).toBe(0);
+      const confirmed=await engagement.confirmGroupedPurchaseOrder(po.id,body,{actor:director});
+      expect(confirmed.purchase_order.status).toBe('confirmed');expect(confirmed.remnants).toEqual([]);
+      const exec=await row('SELECT seller_supplier_id,purchase_line_id,quantity,amount,currency,proof_ref,recorded_by FROM manual_purchase_executions WHERE purchase_order_id=$1',[po.id]);
+      expect(exec).toMatchObject({seller_supplier_id:x.supplier,purchase_line_id:x.line,quantity:1,currency:'USD',proof_ref:purchase,recorded_by:director.id});expect(Number(exec.amount)).toBe(x.price);
+      await expect(decide('supplier_payment',{proof_ref:payment,amount:x.price+1,currency:'USD'})).rejects.toMatchObject({code:'SUPPLIER_PAYMENT_AUTHORIZATION_EXCEEDS_COMMITMENT'});
+      await expect(decide('supplier_payment',{proof_ref:payment,amount:x.price,currency:'EUR'})).rejects.toMatchObject({code:'SUPPLIER_PAYMENT_AUTHORIZATION_EXCEEDS_COMMITMENT'});
+      const pay=await decide('supplier_payment',{proof_ref:payment,amount:x.price,currency:'USD'});expect(Number(pay.amount)).toBe(x.price);expect(pay.currency).toBe('USD');
+      expect((await decide('supplier_payment',{proof_ref:payment,amount:x.price,currency:'USD'})).idempotent_replay).toBe(true);
+    }
+    const result=await row(`SELECT count(DISTINCT po.id)::int pos,count(DISTINCT po.supplier_id)::int sellers,
+      count(DISTINCT oi.order_id)::int customer_orders,count(DISTINCT a.id)::int authorizations
+      FROM purchase_orders po JOIN purchase_lines pl ON pl.purchase_order_id=po.id
+      JOIN order_items oi ON oi.id=pl.order_item_id JOIN purchase_order_authorizations a ON a.purchase_order_id=po.id
+      WHERE po.id=ANY($1::uuid[]) AND po.status='confirmed'`,[pos]);
+    expect(result).toEqual({pos:3,sellers:3,customer_orders:1,authorizations:6});
+    const totals=await row('SELECT count(*)::int n,sum(amount)::numeric total FROM manual_purchase_executions WHERE purchase_order_id=ANY($1::uuid[])',[pos]);
+    expect(totals.n).toBe(3);expect(Number(totals.total)).toBe(33);
+    expect((await row("SELECT sum(amount)::numeric total FROM purchase_order_authorizations WHERE purchase_order_id=ANY($1::uuid[]) AND authorization_type='supplier_payment'",[pos])).total).toBe(totals.total);
+  });
 
   // ─── submit ───────────────────────────────────────────────────────────────────────────────────
   describe('submit', () => {

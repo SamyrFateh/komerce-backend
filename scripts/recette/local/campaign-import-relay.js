@@ -39,19 +39,43 @@ function normalizeArticles(orders){
 }
 function exactSelected(orders,c,labels,selected,refs){
  const normalized=normalizeArticles(orders);
- if(!exactPickupV2Orders(normalized,c,selected.length,refs)||new Set(selected).size!==selected.length||selected.some(id=>!labels.some(l=>l.label_id===id)))return false;
+ const valid=c.ordinals?exactImportUnits(normalized,c,selected.length,refs):exactPickupV2Orders(normalized,c,selected.length,refs);
+ if(!valid||new Set(selected).size!==selected.length||selected.some(id=>!labels.some(l=>l.label_id===id)))return false;
  const ids=new Set(selected);
  return normalized[0].article_references.every(r=>{
   const l=labels.find(x=>x.article.article_reference===r.article_reference);
   return l&&r.selected===ids.has(l.label_id);
  });
 }
-function exactResult(orders,c,refs){return exactPickupV2Result(normalizeArticles(orders),c,refs);}
-async function run({req,db,market,order,physical,customs,scope,relay,client,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress,humanCheck,scenario='M01'}){
+function exactImportUnits(orders,c,scanned,refs){
+ const o=orders?.[0],articles=o?.article_references;
+ if(orders?.length!==1||o.id!==c.order_id||o.reference!==c.order_reference||o.available!==c.quantity||o.scanned!==scanned||o.reference_version!==2||o.short_reference!==refs.orderProjection(c.order_reference).short_reference||articles?.length!==c.quantity)return false;
+ const expected=c.ordinals.map(x=>refs.projectUnit(c.order_reference,x));
+ return articles.every((x,i)=>x.article_reference===expected[i].article_reference&&x.article_short_reference===expected[i].article_short_reference&&x.local_unit===false&&typeof x.selected==='boolean')&&articles.filter(x=>x.selected).length===scanned;
+}
+function exactResult(orders,c,refs){
+ if(!c.ordinals)return exactPickupV2Result(normalizeArticles(orders),c,refs);
+ return equal(normalizeArticles(orders),[{order_id:c.order_id,reference:c.order_reference,units:c.quantity,order_status:'collected',partial:false,article_references:c.ordinals.map(x=>refs.projectUnit(c.order_reference,x))}]);
+}
+function requiresPickupClient(scenario){return !['N19','N20'].includes(scenario);}
+async function run({req,db,market,order,physical,customs,scope,relay,client,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress,humanCheck,scenario='M01',mixedCheckpoint=null}){
+ check(requiresPickupClient(scenario)?Boolean(client?.page&&client?.identity):true,'LOCAL_IMPORT_PICKUP_CLIENT_REQUIRED');
  const BASE='http://127.0.0.1:3917',OPS='/api/admin/workspaces/operations/market/'+market,PATH='/api/pickup/client-session',refs=req('./services/order-reference-v2');
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const page=relay.page,actor=relay.identity.id,plans=bindBoxes(physical,market),quantity=physical.units;
- const c={order_id:order.id,order_reference:order.reference,quantity};
+ const mixed=scenario==='M03',baseCollections=mixed?1:0;
+ check(mixed===Boolean(mixedCheckpoint)&&(!mixed||physical.local_ordinal===mixedCheckpoint.local_ordinal),'LOCAL_IMPORT_RELAY_MIXED_SCOPE');
+ const importOrdinals=physical.ordinals||Array.from({length:quantity},(_,i)=>i+1);
+ check(require('./campaign-import-departure').importOrdinalScope(importOrdinals,quantity,physical.local_ordinal),'LOCAL_IMPORT_RELAY_ORDINAL_SCOPE');
+ const c={order_id:order.id,order_reference:order.reference,quantity,...(mixed?{ordinals:importOrdinals}:{})};
+ const manual=scenario==='N36';
+ const typed=l=>{if(!manual)return l.code;check(/^[A-HJ-NP-Z2-9]{8}$/.test(l.alias||''),'LOCAL_N36_RELAY_ALIAS_SCOPE');return l.alias;};
+ const checkLocal=async()=>{
+  if(!mixed)return;
+  await mixedCheckpoint.isolation();
+  const facts=await q("SELECT s.status::text session_status,i.reference_ordinal,i.collection_scan_id,sc.scanned_by,sc.pickup_relais_id FROM pickup_client_sessions s JOIN pickup_client_session_items i ON i.session_id=s.id JOIN scans sc ON sc.id=i.collection_scan_id WHERE s.id=$1 AND i.order_id=$2 AND s.user_id=$3 AND s.relais_id=$4",[mixedCheckpoint.session_id,order.id,scope.user_id,scope.relais_id]);
+  check(facts.length===1&&facts[0].session_status==='CONSUMED'&&Number(facts[0].reference_ordinal)===mixedCheckpoint.local_ordinal&&facts[0].collection_scan_id===mixedCheckpoint.collection_scan_id&&facts[0].scanned_by===scope.agent_id&&facts[0].pickup_relais_id===scope.relais_id,'LOCAL_M03_FIRST_PICKUP_PROOF_DRIFT');
+ };
  check(refs.isOrderReference(order.reference)&&actor===scope.agent_id&&relay.identity.role==='agent_relais'&&customs.shipments.length===plans.length,'LOCAL_IMPORT_RELAY_ACTOR_SCOPE');
  const capsRes=await page.request.get('/api/market-delegation/session/capabilities'),caps=await capsRes.json();
  check(capsRes.ok()&&caps.role==='agent_relais'&&caps.relay?.market_code===market&&caps.destinations?.includes('relay'),'LOCAL_IMPORT_RELAY_CAPABILITY');
@@ -62,14 +86,14 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
  await app.waitFor({state:'visible',timeout:25000});
  const orderFacts=async()=>{
   const rows=await q("SELECT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.simulation_scope,o.reference_v2_unit_count,m.code market,(SELECT count(*)::int FROM cash_collections c WHERE c.order_id=o.id) cash_count,(SELECT count(*)::int FROM cash_confirmation_controls c WHERE c.order_id=o.id AND c.state='CONFIRMED') cash_confirmed,(SELECT count(*)::int FROM scans s WHERE s.order_id=o.id AND s.step='collected') collection_count,(SELECT count(*)::int FROM local_stock_allocations a WHERE a.order_id=o.id) local_count FROM orders o JOIN markets m ON m.id=o.market_id WHERE o.id=$1",[order.id]);
-  const o=rows[0];check(rows.length===1&&o.reference===order.reference&&o.user_id===scope.user_id&&o.relais_id===scope.relais_id&&o.market===market&&o.simulation_scope==='G6-LOCAL'&&o.payment_status==='paid'&&Number(o.reference_v2_unit_count)===quantity&&o.cash_count===1&&o.cash_confirmed===1&&o.local_count===0,'LOCAL_IMPORT_RELAY_ORDER_SCOPE');
-  const items=await q("SELECT pi.id,pi.order_item_id,pi.quantity::int quantity,pi.qty_shipped::int qty_shipped,pi.qty_received::int qty_received,pi.qty_collected::int qty_collected,p.id parcel_id,p.status::text parcel_status FROM parcel_items pi JOIN parcels p ON p.id=pi.parcel_id WHERE p.order_id=$1 AND p.cancelled_at IS NULL ORDER BY pi.id",[order.id]);
+  const o=rows[0];check(rows.length===1&&o.reference===order.reference&&o.user_id===scope.user_id&&o.relais_id===scope.relais_id&&o.market===market&&o.simulation_scope==='G6-LOCAL'&&o.payment_status==='paid'&&Number(o.reference_v2_unit_count)===quantity+baseCollections&&o.cash_count===1&&o.cash_confirmed===1&&o.local_count===baseCollections,'LOCAL_IMPORT_RELAY_ORDER_SCOPE');
+  const items=await q("SELECT pi.id,pi.order_item_id,pi.quantity::int quantity,pi.qty_shipped::int qty_shipped,pi.qty_received::int qty_received,pi.qty_collected::int qty_collected,p.id parcel_id,p.status::text parcel_status FROM parcel_items pi JOIN parcels p ON p.id=pi.parcel_id JOIN order_items oi ON oi.id=pi.order_item_id WHERE p.order_id=$1 AND p.cancelled_at IS NULL AND oi.order_id=p.order_id AND oi.fulfillment_source='IMPORT' ORDER BY pi.id",[order.id]);
   const prior=customs.parcel_items;
   check(items.length===prior.length&&items.every(i=>prior.some(p=>p.id===i.id&&p.order_item_id===i.order_item_id&&p.parcel_id===i.parcel_id&&p.quantity===i.quantity&&p.qty_shipped===i.qty_shipped)&&i.qty_received>=i.qty_collected&&i.qty_shipped>=i.qty_received)&&items.reduce((n,i)=>n+i.quantity,0)===quantity,'LOCAL_IMPORT_RELAY_PARCEL_LINEAGE');
   return {o,items};
  };
  const bindings=async()=>q("SELECT r.ordinal,r.order_item_id,r.shipment_receipt_id,r.local_scan_id,l.label_id,s.shipment_id,s.box_unit_id FROM order_reference_unit_receipts r JOIN order_reference_unit_labels l ON l.order_id=r.order_id AND l.ordinal=r.ordinal JOIN international_shipment_relay_receipts s ON s.id=r.shipment_receipt_id WHERE r.order_id=$1 ORDER BY r.ordinal",[order.id]);
- const readLabels=async(ship)=>q("SELECT l.id label_id,l.qr_value code,a.id allocation_id,a.order_id,a.order_item_id,b.id box_unit_id,b.reference box_reference,bl.short_alias box_code,u.ordinal FROM hub_scan_labels l JOIN hub_purchase_allocations a ON a.id=l.allocation_id JOIN hub_scan_label_box_scans bs ON bs.label_id=l.id AND bs.removed_at IS NULL JOIN international_shipment_hub_units h ON h.physical_unit_id=bs.box_unit_id AND h.shipment_id=$1 JOIN hub_physical_units b ON b.id=h.physical_unit_id JOIN hub_scan_labels bl ON bl.physical_unit_id=b.id AND bl.target_type='COMBOX' AND bl.market_id=l.market_id AND bl.relais_id=l.relais_id JOIN order_reference_unit_labels u ON u.label_id=l.id AND u.order_id=a.order_id WHERE l.target_type='ARTICLE' AND l.relais_id=$2 ORDER BY u.ordinal",[ship.shipment_id,scope.relais_id]);
+ const readLabels=async(ship)=>q("SELECT l.id label_id,l.qr_value code,l.short_alias alias,a.id allocation_id,a.order_id,a.order_item_id,b.id box_unit_id,b.reference box_reference,bl.short_alias box_code,u.ordinal FROM hub_scan_labels l JOIN hub_purchase_allocations a ON a.id=l.allocation_id JOIN hub_scan_label_box_scans bs ON bs.label_id=l.id AND bs.removed_at IS NULL JOIN international_shipment_hub_units h ON h.physical_unit_id=bs.box_unit_id AND h.shipment_id=$1 JOIN hub_physical_units b ON b.id=h.physical_unit_id JOIN hub_scan_labels bl ON bl.physical_unit_id=b.id AND bl.target_type='COMBOX' AND bl.market_id=l.market_id AND bl.relais_id=l.relais_id JOIN order_reference_unit_labels u ON u.label_id=l.id AND u.order_id=a.order_id WHERE l.target_type='ARTICLE' AND l.relais_id=$2 ORDER BY u.ordinal",[ship.shipment_id,scope.relais_id]);
  const events=ship=>q("SELECT event_type,from_stage,to_stage,proof_ref,actor_id FROM international_shipment_events WHERE shipment_id=$1 AND event_type IN ('stage_changed','tracking_updated','customs_linked','customs_amount_confirmed') ORDER BY occurred_at,id",[ship.shipment_id]);
  const receipts=ship=>q("SELECT id,shipment_id,order_item_id,box_unit_id,relais_id,expected_qty,received_qty,received_by,proof_ref,incident_id FROM international_shipment_relay_receipts WHERE shipment_id=$1 ORDER BY order_item_id",[ship.shipment_id]);
  async function shipmentRead(ship,box,labels,received,proof,collected=false){
@@ -88,7 +112,7 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
  if(edge)check(customs.shipments.length===1&&plans.length===1,'LOCAL_RELAY_DISCREPANCY_SCOPE');
  stage(action);
  const initial=await orderFacts();
- check(initial.o.collection_count===0&&initial.items.every(i=>i.qty_received===0&&i.qty_collected===0&&i.parcel_status==='shipped')&&(await bindings()).length===0,'LOCAL_IMPORT_RELAY_RECONCILE_FIRST');
+ await checkLocal();check(initial.o.collection_count===baseCollections&&initial.items.every(i=>i.qty_received===0&&i.qty_collected===0&&i.parcel_status==='shipped')&&(await bindings()).length===0,'LOCAL_IMPORT_RELAY_RECONCILE_FIRST');
  for(const ship of customs.shipments){
   const box=plans.find(x=>x.id===ship.box_id);check(box&&ship.stage==='local_delivery'&&ship.market===market&&ship.box_ref===box.reference,'LOCAL_IMPORT_RELAY_BOX_SCOPE');
   const labels=bindLabels(await readLabels(ship),box,order,refs);
@@ -117,13 +141,13 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
   await scan(labels[0].box_code);await toast.filter({hasText:'KOMBOX reconnue'}).waitFor({state:'visible',timeout:20000});
   const scanned=scenario==='N20'?labels.slice(0,-1):labels;
   check(scanned.length>0&&(scenario!=='N20'||labels.length===2&&new Set(labels.map(x=>x.order_item_id)).size===1),'LOCAL_N20_TWO_UNITS_SAME_LINE_REQUIRED');
-  for(const [i,l] of scanned.entries()){await scan(l.code);await app.getByText((i+1)+' / '+labels.length+' scanné(s)',{exact:true}).waitFor({state:'visible',timeout:20000});}
+  for(const [i,l] of scanned.entries()){await scan(typed(l));await app.getByText((i+1)+' / '+labels.length+' scanné(s)',{exact:true}).waitFor({state:'visible',timeout:20000});}
   await humanFill(page,frame.locator('#v43ReceiptProof'),proof);
   if(scenario==='N20')await humanCheck(null,frame.locator('#v43ReceiptGap'));
   const finish=button('relay-finish');check(await finish.count()===1&&await finish.isEnabled()&&(await frame.locator('#v43ReceiptGap').isChecked())===(scenario==='N20'),'LOCAL_IMPORT_RELAY_FINISH_CONTROL');
   await attest();await shipmentRead(ship,box,labels,false,proof);
   const before=await orderFacts();
-  const body={scanned_labels:scanned.map(l=>l.code),proof_ref:proof,...(scenario==='N20'?{close_with_gap:true}:{})},endpoint=OPS+'/relay-shipments/'+encodeURIComponent(ship.shipment_ref)+'/receive';
+  const body={scanned_labels:scanned.map(typed),proof_ref:proof,...(scenario==='N20'?{close_with_gap:true}:{})},endpoint=OPS+'/relay-shipments/'+encodeURIComponent(ship.shipment_ref)+'/receive';
   const r=await post(relay,'relay-receipt-'+ship.shipment_id,endpoint,b=>equal(b,body),()=>humanClick(page,finish),[201]);
   if(scenario==='N20'){
    check(r.ok===true&&r.result?.reference===ship.shipment_ref&&r.result.receipts?.length===1&&r.result.receipts[0].incident_id,'LOCAL_N20_INCIDENT_RESPONSE');
@@ -135,10 +159,10 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
   const rows=await shipmentRead(ship,box,labels,true,proof);
   all.push(...labels);done.push({ship,box,labels,proof,rows});
   const actual=await bindings(),facts=await orderFacts();
-  check(actual.length===all.length&&all.every(l=>actual.filter(a=>Number(a.ordinal)===l.ordinal&&a.order_item_id===l.order_item_id&&a.label_id===l.label_id&&a.box_unit_id===l.box_unit_id&&!a.local_scan_id&&done.some(d=>d.ship.shipment_id===a.shipment_id&&d.rows.some(r=>r.id===a.shipment_receipt_id&&r.order_item_id===l.order_item_id))).length===1)&&facts.items.reduce((n,i)=>n+i.qty_received,0)===all.length&&facts.items.every(i=>i.qty_collected===0)&&facts.o.collection_count===0&&facts.items.every(i=>i.qty_received>=before.items.find(b=>b.id===i.id).qty_received),'LOCAL_IMPORT_RELAY_V2_RECEIPT_DRIFT');
+  check(actual.length===all.length&&all.every(l=>actual.filter(a=>Number(a.ordinal)===l.ordinal&&a.order_item_id===l.order_item_id&&a.label_id===l.label_id&&a.box_unit_id===l.box_unit_id&&!a.local_scan_id&&done.some(d=>d.ship.shipment_id===a.shipment_id&&d.rows.some(r=>r.id===a.shipment_receipt_id&&r.order_item_id===l.order_item_id))).length===1)&&facts.items.reduce((n,i)=>n+i.qty_received,0)===all.length&&facts.items.every(i=>i.qty_collected===0)&&facts.o.collection_count===baseCollections&&facts.items.every(i=>i.qty_received>=before.items.find(b=>b.id===i.id).qty_received),'LOCAL_IMPORT_RELAY_V2_RECEIPT_DRIFT');
  }
  const ready=await orderFacts(),beforeBindings=await bindings();
- check(equal(all.map(l=>l.ordinal).sort((a,b)=>a-b),Array.from({length:quantity},(_,i)=>i+1))&&ready.o.status==='available'&&ready.items.every(i=>i.qty_received===i.quantity&&i.qty_collected===0&&i.parcel_status==='available'),'LOCAL_IMPORT_RELAY_AVAILABLE_SCOPE');
+ check(equal(all.map(l=>l.ordinal).sort((a,b)=>a-b),importOrdinals)&&ready.o.status==='available'&&ready.items.every(i=>i.qty_received===i.quantity&&i.qty_collected===0&&i.parcel_status==='available'),'LOCAL_IMPORT_RELAY_AVAILABLE_SCOPE');
  pass('RELAY_RECEIPT',{shipments:done.map(d=>({shipment_id:d.ship.shipment_id,box_id:d.box.id,receipt_ids:d.rows.map(r=>r.id),units:d.labels.length})),ordinals:all.map(l=>l.ordinal),screenshot:await shot(relay,'13-relay-receipt'),physical_event_simulated:true});
  stage('CLIENT_PICKUP');
  const card=await waitPickupOrderCard(page,app,frame,order.reference,humanClick);
@@ -156,7 +180,7 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
  await codeEl.waitFor({state:'visible',timeout:20000});await withdrawal.locator('img.k-withdrawal-qr').waitFor({state:'visible',timeout:10000});
  let code=await codeEl.getAttribute('data-withdrawal-code');check(/^[A-HJ-NP-Z2-9]{8}$/.test(code||'')&&issued.code===code,'LOCAL_IMPORT_PICKUP_CREDENTIAL_DRIFT');
  const sessions=await q("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND code_hash=$3 AND status='ISSUED' AND expires_at>now()",[scope.user_id,scope.relais_id,createHash('sha256').update(code).digest('hex')]);
- check(sessions.length===1,'LOCAL_IMPORT_PICKUP_ISSUE_PG');const sid=sessions[0].id;await client.ctx.close();
+ check(sessions.length===1,'LOCAL_IMPORT_PICKUP_ISSUE_PG');const sid=sessions[0].id;check(!mixed||sid!==mixedCheckpoint.session_id,'LOCAL_M03_PICKUP_SESSION_REUSED');await client.ctx.close();
  const selected=[];
  async function session(consumed=false){
   const ss=await q("SELECT user_id,relais_id,status,opened_by,opened_at IS NOT NULL opened,closed_at IS NOT NULL closed,expires_at>now() valid FROM pickup_client_sessions WHERE id=$1",[sid]);
@@ -182,8 +206,8 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
  for(const l of [...all].sort((a,b)=>a.ordinal-b.ordinal)){
   const scanner=frame.locator('#phoneScan'),action=button('phone-submit');
   check(await scanner.inputValue()===''&&await action.isEnabled(),'LOCAL_IMPORT_PICKUP_SCANNER_NOT_READY');
-  await humanFill(page,scanner,l.code);
-  const r=await pickupPost('scan-'+l.ordinal,'/'+sid+'/scan',{code:l.code},action,()=>humanPress(page,scanner,'Enter'));
+  await humanFill(page,scanner,typed(l));
+  const r=await pickupPost('scan-'+l.ordinal,'/'+sid+'/scan',{code:typed(l)},action,()=>humanPress(page,scanner,'Enter'));
   selected.push(l.label_id);
   check(r.refused===false&&exactSelected(r.orders,c,all,selected,refs),'LOCAL_IMPORT_PICKUP_SCAN_SCOPE');
   await active.getByText(selected.length+' / '+quantity+' scanné(s)',{exact:true}).waitFor({state:'visible',timeout:25000});
@@ -194,8 +218,10 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
  check(finished.success===true&&finished.needs_new_credential===false&&exactResult(finished.orders,c,refs),'LOCAL_IMPORT_PICKUP_CONFIRM_SCOPE');
  await active.waitFor({state:'detached',timeout:25000});
  const final=await orderFacts(),items=await session(true);
- const scans=await q("SELECT id,scanned_by,pickup_method,pickup_relais_id FROM scans WHERE order_id=$1 AND step='collected'",[order.id]);
- check(final.o.status==='collected'&&final.o.collection_count===1&&final.items.every(i=>i.qty_collected===i.quantity&&i.parcel_status==='collected')&&scans.length===1&&scans[0].scanned_by===actor&&scans[0].pickup_method==='PICKUP_CODE'&&scans[0].pickup_relais_id===scope.relais_id&&items.every(i=>i.collection_scan_id===scans[0].id)&&equal(await bindings(),beforeBindings),'LOCAL_IMPORT_PICKUP_FINAL_DRIFT');
+ const allScans=await q("SELECT id,scanned_by,pickup_method,pickup_relais_id FROM scans WHERE order_id=$1 AND step='collected'",[order.id]);
+ const scans=allScans.filter(x=>!mixed||x.id!==mixedCheckpoint.collection_scan_id);
+ await checkLocal();
+ check(final.o.status==='collected'&&final.o.collection_count===baseCollections+1&&allScans.length===baseCollections+1&&final.items.every(i=>i.qty_collected===i.quantity&&i.parcel_status==='collected')&&scans.length===1&&scans[0].scanned_by===actor&&scans[0].pickup_method==='PICKUP_CODE'&&scans[0].pickup_relais_id===scope.relais_id&&items.every(i=>i.collection_scan_id===scans[0].id)&&equal(await bindings(),beforeBindings),'LOCAL_IMPORT_PICKUP_FINAL_DRIFT');
  for(const d of done)check(equal(await shipmentRead(d.ship,d.box,d.labels,true,d.proof,true),d.rows),'LOCAL_IMPORT_PICKUP_RECEIPT_MUTATED');
  const external=await q("SELECT (SELECT count(*)::int FROM supplier_execution_orders e WHERE e.purchase_order_id IN (SELECT DISTINCT pl.purchase_order_id FROM purchase_lines pl JOIN order_items i ON i.id=pl.order_item_id WHERE i.order_id=$1)) external_orders,(SELECT count(*)::int FROM supplier_execution_payments e WHERE e.purchase_order_id IN (SELECT DISTINCT pl.purchase_order_id FROM purchase_lines pl JOIN order_items i ON i.id=pl.order_item_id WHERE i.order_id=$1)) external_payments",[order.id]);
  check(external[0]?.external_orders===0&&external[0].external_payments===0&&relay.blocked.length===0&&client.blocked.length===0,'LOCAL_IMPORT_PICKUP_EXTERNAL_OR_BLOCKED');
@@ -204,4 +230,4 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
  pass('CLIENT_PICKUP',result);
  return result;
 }
-module.exports={bindLabels,exactReceiptLines,exactSelected,exactResult,run};
+module.exports={bindLabels,exactReceiptLines,exactSelected,exactResult,requiresPickupClient,run};

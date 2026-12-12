@@ -50,3 +50,33 @@ test('N03 possible real refused POST confined to same product and cash without r
   expect(exactRouteBody({...b,...changed},{id:'p'},{order:true})).toBe(false);
  }
 });
+
+test('N04 exact cash-only negative bodies and refusal reasons',()=>{
+ const {n04Body,n04Refusal,assertN04NoEffects}=require('../../scripts/recette/local/campaign-checkout-edge');
+ const f={product_id:'p',variant_combo:{size:'M'},sku_stock:3},z={product_id:'z',variant_combo:{size:'S'},sku_stock:0};
+ const b={items:[{product_id:'p',quantity:1}],relais_id:'r',payment_mode:'cash_relais'};
+ expect(n04Body(b,f,z,'r',1,100)).toEqual({items:[{product_id:'z',quantity:1,variant_combo:{size:'S'},confection_type:'aucun',requested_transport_rail:null}],relais_id:'r',payment_mode:'cash_relais',expected_total_kmf:100});
+ expect(()=>n04Body({...b,use_wallet:true},f,z,'r',1,100)).toThrow('LOCAL_N04_PROBE_BODY_SCOPE');
+ expect(n04Refusal(409,{code:'local_stock_insufficient'},f,4)).toBe('local_stock_insufficient');
+ expect(n04Refusal(409,{error:'Stock insuffisant pour Produit',available_stock:0},z,1)).toBe('CANONICAL_SKU_STOCK_INSUFFICIENT');
+ for(const body of [{code:'price_changed'},{error:'Stock insuffisant pour Produit',available_stock:2},{code:'local_stock_insufficient',order:{id:'unexpected'}}])expect(()=>n04Refusal(409,body,z,1)).toThrow('LOCAL_N04_STOCK_REFUSAL_NOT_PROVEN');
+ const snapshot={effects:before,stocks:[{id:'p',physical:3,reserved:0},{id:'z',physical:0,reserved:0}]};
+ expect(assertN04NoEffects(snapshot,snapshot)).toBe(true);
+ expect(()=>assertN04NoEffects(snapshot,{...snapshot,effects:after})).toThrow('LOCAL_N04_NO_EFFECT_DRIFT');
+});
+
+test('N06 restoration is tied to the exact market writer and append-only price event',()=>{
+ const {assertN06PriceTransition}=require('../../scripts/recette/local/campaign-checkout-edge');
+ const before={amount:100,status:'LOCAL_ACTIVE',commercial_exposure:'ENABLED',currency:'KMF',event_count:3,last_event:{id:'old'}};
+ const after={...before,amount:101,event_count:4,decided_by:'operator',last_event:{id:'new',action:'SET',old_amount:100,new_amount:101,old_status:'LOCAL_ACTIVE',new_status:'LOCAL_ACTIVE',actor_id:'operator',source:'market_catalog_atomic_reprice'}};
+ expect(assertN06PriceTransition(before,after,101,'operator')).toBe(true);
+ for(const a of [{...after,event_count:5},{...after,decided_by:'other'},{...after,commercial_exposure:'DISABLED'},{...after,last_event:{...after.last_event,actor_id:'other'}}])expect(()=>assertN06PriceTransition(before,a,101,'operator')).toThrow('LOCAL_N06_PRICE_EVENT_DRIFT');
+});
+
+test('N33 import pair requires distinct variants of the same product and explicit same supplier',()=>{
+ const {selectImportBasket}=require('../../scripts/recette/local/campaign-import-basket');
+ const a={product_id:'p',product_ref:'KPR-000165',sku_id:'a',variant_combo:{size:'S'},supplier_id:'s',supplier_currency:'USD'};
+ const b={...a,sku_id:'b',variant_combo:{size:'M'}};
+ expect(selectImportBasket([a,b],'C33').map(x=>x.sku_id)).toEqual(['a','b']);
+ for(const row of [{...b,product_id:'other'},{...b,supplier_id:'other'},{...b,variant_combo:a.variant_combo}])expect(()=>selectImportBasket([a,row],'C33')).toThrow();
+});

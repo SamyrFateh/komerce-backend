@@ -81,3 +81,24 @@ test('proof must include role-screen actions, before/after screenshots, observed
  expect(valid({...x,gestures:[{...x.gestures[0],screenshots:{before:'a'}}]})).toBe(false);
  expect(valid({...x,oracles:[{...x.oracles[0],read_only:false}]})).toBe(false);
 });
+
+
+test('M06 local C04 contract is strict, separate from historical staging and never grants execution',()=>{
+ const valid=new Ajv({allErrors:true,strict:false}).compile(manifestSchema);
+ const m=loadManifest('M06');
+ expect(valid(m)).toBe(true);
+ expect(m.binding_status).toBe('NOT_BOUND');
+ expect(m.fixture_plan.contract_status).toBe('HISTORICAL_STAGING_PLAN_NOT_CURRENT_C04');
+ const l=m.local_fixture_plan;
+ expect(l.runtime_admission.execution_authorized).toBe(false);
+ expect(valid({...m,scenario_id:'M01'})).toBe(false);
+ expect(valid({...m,binding_status:'READY_FOR_REVIEW'})).toBe(false);
+ expect(valid({...m,fixture_plan:{...m.fixture_plan,contract_status:'OTHER'}})).toBe(false);
+ expect(valid({...m,local_fixture_plan:{...l,unexpected:true}})).toBe(false);
+ expect(valid({...m,local_fixture_plan:{...l,runtime_admission:{...l.runtime_admission,execution_authorized:true}}})).toBe(false);
+ expect(valid({...m,local_fixture_plan:{...l,purchase_orders:{...l.purchase_orders,external_payment:true}}})).toBe(false);
+ expect(valid({...m,local_fixture_plan:{...l,basket:{...l.basket,distinct_qualified_sellers:1}}})).toBe(false);
+ expect(valid({...m,local_fixture_plan:{...l,historical_orders_replay:true}})).toBe(false);
+ expect(valid({...m,local_fixture_plan:{...l,proofs:{...l.proofs,full_chromium:'PASS'}}})).toBe(false);
+ expect(()=>requireExecutableManifest('M06',{market:'KM',cohort:'GPT-G6'})).toThrow('G6_MANIFEST_NOT_BOUND_M06');
+});
