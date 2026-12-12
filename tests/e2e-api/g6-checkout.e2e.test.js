@@ -405,6 +405,85 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     expect((await db.query("SELECT count(*)::int AS n FROM refunds WHERE order_id=$1 AND status='completed'",[orderId])).rows[0].n).toBe(1);
   });
 
+  // Actual canonical markets, not the disposable market aliases used by
+  // the existing price tests. New products, agents and relays per case.
+  async function seedActualLocal(code){
+    const {rows:[market]}=await db.query('SELECT id,currency FROM markets WHERE code=$1',[code]);
+    if(!market)throw Error('G6_FIXTURE_MARKET_MISSING_'+code);
+    const c={marketId:market.id,currency:market.currency,relaisId:uuid(),productId:uuid(),stockId:uuid(),agentId:uuid()};
+    cleanup.track('relais','id',c.relaisId);
+    cleanup.trackSql('DELETE FROM recipients WHERE relais_id=$1',[c.relaisId]);
+    await db.query("INSERT INTO relais(id,name,agent_name,phone,address,island,market_id) VALUES($1,$2,'Agent G6','+269000555','Test G6','Ngazidja',$3)",[c.relaisId,tag('delta-relay'),market.id]);
+    cleanup.track('products','id',c.productId);
+    await db.query("INSERT INTO products(id,name,price_kmf,stock,inventory_model) VALUES($1,$2,25000,0,'LEGACY_VARIANTS')",[c.productId,tag('delta-product')]);
+    await activateLocalPrice(db,cleanup,{marketId:c.marketId,productId:c.productId,amount:code==='KM'?25000:38000,currency:c.currency});
+    cleanup.track('local_stock','id',c.stockId);
+    await db.query("INSERT INTO local_stock(id,product_id,market_id,location,qty_physical,commercial_exposure) VALUES($1,$2,$3,'KM_MAIN',5,'ENABLED')",[c.stockId,c.productId,c.marketId]);
+    cleanup.track('users','id',c.agentId);
+    await db.query("INSERT INTO users(id,full_name,email,phone,role,relais_id) VALUES($1,'Agent G6',$2,$3,'agent_relais',$4)",[c.agentId,tag('delta-agent')+'@komerce.test','+2694'+String(Math.floor(1000000+Math.random()*9000000)),c.relaisId]);
+    c.auth='Bearer '+signAuthToken({id:c.agentId,role:'agent_relais'},{method:'e2e'});
+    const created=await post(c,{payment_mode:'cash_relais',items:[{product_id:c.productId,quantity:2}]});
+    if(created.body?.order?.id){
+      c.orderId=created.body.order.id;
+      trackOrder(c.orderId);
+      cleanup.trackSql(`BEGIN; SET LOCAL session_replication_role=replica;
+        DELETE FROM cash_confirmation_controls WHERE order_id='${c.orderId}';
+        DELETE FROM local_stock_allocations WHERE order_id='${c.orderId}';
+        DELETE FROM client_notifications WHERE entity_type='order' AND entity_id='${c.orderId}';
+        DELETE FROM parcel_events WHERE parcel_id IN (SELECT id FROM parcels WHERE order_id='${c.orderId}');
+        DELETE FROM parcel_items WHERE parcel_id IN (SELECT id FROM parcels WHERE order_id='${c.orderId}');
+        DELETE FROM purchase_lines WHERE order_item_id IN (SELECT id FROM order_items WHERE order_id='${c.orderId}');
+        DELETE FROM purchase_orders WHERE order_id='${c.orderId}';
+        COMMIT;`);
+    }
+    expect({status:created.status,body:created.body}).toMatchObject({status:201});
+    return c;
+  }
+  async function actualSnapshot(c){
+    return (await db.query(`SELECT o.market_id,o.status,o.payment_status,o.total_kmf,o.display_currency,o.display_total_amount,
+      (SELECT qty_physical FROM local_stock WHERE id=$2) AS physical,
+      ARRAY(SELECT to_jsonb(a) FROM local_stock_allocations a WHERE a.order_id=o.id ORDER BY a.id) AS allocations,
+      ARRAY(SELECT to_jsonb(p) FROM parcels p WHERE p.order_id=o.id ORDER BY p.id) AS parcels,
+      ARRAY(SELECT to_jsonb(x) FROM cash_collections x WHERE x.order_id=o.id ORDER BY x.id) AS cash,
+      ARRAY(SELECT to_jsonb(i) FROM order_items i WHERE i.order_id=o.id ORDER BY i.id) AS items
+      FROM orders o WHERE o.id=$1`,[c.orderId,c.stockId])).rows[0];
+  }
+  const receiveActual=c=>request(app).post('/api/orders/'+c.orderId+'/local-relay-receipt').set('Authorization',c.auth).send({physical_received:true,note:'Présence physique contrôlée au relais'});
+  it.each(['KM','CM','CG'])('G6 DELTA N09 %s — cash impayé, aucune réception ni remise ni consommation',async(code)=>{
+    const c=await seedActualLocal(code), before=await actualSnapshot(c);
+    expect(before).toMatchObject({market_id:c.marketId,payment_status:'pending',physical:5,cash:[],parcels:[]});
+    const refused=await receiveActual(c);
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe('LOCAL_RECEIPT_ORDER_NOT_READY');
+    const pickup=await request(app).post('/api/pickup/collect/'+c.orderId).set('Authorization',c.auth).send({collected_by_name:'Client G6'});
+    expect(pickup.status).toBe(409);
+    expect(await actualSnapshot(c)).toEqual(before);
+  });
+  it.each(['KM','CM','CG'])('G6 DELTA M02 %s — cash, stock local et remise réelle, devise du marché',async(code)=>{
+    const c=await seedActualLocal(code),before=await actualSnapshot(c);
+    expect(before).toMatchObject({market_id:c.marketId,payment_status:'pending',display_currency:c.currency,physical:5,cash:[],parcels:[]});
+    expect(Number(before.display_total_amount)).toBeGreaterThan(0);
+    expect(before.allocations).toHaveLength(1);
+    expect(before.items).toMatchObject([{quantity:2,fulfillment_source:'LOCAL_STOCK',qty_collected:0}]);
+    const payment=await request(app).post('/api/pickup/pay-cash/'+c.orderId).set('Authorization',c.auth).send({payer_name:'Client G6',tracking_phone_primary:'+2693333333'});
+    expect(payment.status).toBe(200);
+    expect(payment.body.code).toBeTruthy();
+    const paid=await actualSnapshot(c);
+    expect(paid).toMatchObject({payment_status:'paid',physical:3,cash:[{relais_id:c.relaisId,collected_by:c.agentId}]});
+    expect(Number(paid.cash[0].amount_kmf)).toBe(Number(before.total_kmf));
+    expect(paid.allocations).toHaveLength(1);
+    expect(paid.allocations[0].consumed_at).toBeTruthy();
+    expect((await receiveActual(c)).status).toBe(200);
+    expect((await request(app).post('/api/pickup/collect/'+c.orderId).set('Authorization',c.auth).send({collected_by_name:'Client G6',pickup_code:payment.body.code})).status).toBe(200);
+    const after=await actualSnapshot(c);
+    expect(after).toMatchObject({market_id:c.marketId,status:'collected',payment_status:'paid',physical:3,display_currency:c.currency});
+    expect(after.items).toMatchObject([{quantity:2,qty_collected:2,fulfillment_source:'LOCAL_STOCK'}]);
+    expect(after.cash).toEqual(paid.cash);
+    expect(after.allocations).toEqual(paid.allocations);
+    expect((await db.query('SELECT count(*)::int AS n FROM purchase_lines l JOIN order_items i ON i.id=l.order_item_id WHERE i.order_id=$1',[c.orderId])).rows[0].n).toBe(0);
+    expect((await db.query('SELECT count(*)::int AS n FROM purchase_orders WHERE order_id=$1',[c.orderId])).rows[0].n).toBe(0);
+  });
+
   it.each([false,true])('G6 M02/M03 — checkout cash, réserve locale, remise au clavier ; mixte=%s',async mixed=>{
     const c=await seed('KM',{stock:0}), stockId=uuid(), agentId=uuid();
     await db.query("INSERT INTO local_stock(id,product_id,market_id,location,qty_physical,commercial_exposure) VALUES($1,$2,$3,'KM_MAIN',5,'ENABLED')",[stockId,c.productId,c.marketId]);
