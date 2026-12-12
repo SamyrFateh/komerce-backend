@@ -70,6 +70,7 @@ async function fenceFixture(source,assert){
  ['team',input.spec],
  ['network',{marketCode:'KM',expectedAssignment:A,operation:'relay_assign',targetId:T,agentId:U}],
  ['user',{operation:'grant',targetId:T,marketCodes:['KM'],scopeRole:'viewer'}],
+ ['user',{operation:'role',targetId:T,marketCodes:[],scopeRole:null,targetRole:'finance'}],
  ['market',{marketCode:'KM',operation:'assignment',selection:'ENDED',marketId:M,assignmentId:A,marketStatus:'ACTIVE',assignmentStatus:'ACTIVE'}]
  ];
  for(const [family,spec] of cases){
