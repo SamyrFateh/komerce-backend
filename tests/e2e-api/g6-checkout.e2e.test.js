@@ -332,7 +332,7 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     if(mixed){imported=await seed('KM',{stock:10});items.push({product_id:imported.productId,quantity:1});}
     const created=await post(c,{payment_mode:'cash_relais',items});
     if(created.body?.order?.id)trackOrder(created.body.order.id);
-    expect(created.status).toBe(201);
+    expect({status:created.status,body:created.body}).toMatchObject({status:201});
     const orderId=created.body.order.id;
     cleanup.trackSql(`BEGIN; SET LOCAL session_replication_role=replica;
       DELETE FROM cash_confirmation_controls WHERE order_id='${orderId}';
@@ -356,6 +356,8 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     expect(payment.status).toBe(200);
     expect(payment.body.code).toBeTruthy();
     expect(await physical()).toBe(3);
+    expect((await db.query('SELECT stock FROM products WHERE id=$1',[c.productId])).rows[0].stock).toBe(0);
+    if(mixed)expect((await db.query('SELECT stock FROM products WHERE id=$1',[imported.productId])).rows[0].stock).toBe(9);
     expect(await allocations()).toEqual([expect.objectContaining({quantity:2,consumed_at:expect.any(Date),released_at:null})]);
     const cash=await db.query('SELECT amount_kmf,relais_id,collected_by FROM cash_collections WHERE order_id=$1',[orderId]);
     expect(cash.rows).toHaveLength(1);
