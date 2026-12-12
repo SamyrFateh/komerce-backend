@@ -98,7 +98,7 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
 
   async function seed(label,{stock=50,sku=false,activePrice=true,exposed=true}={}){
     const c={...ctx[label],productId:uuid()};
-    await db.query("INSERT INTO products(id,name,price_kmf,stock,inventory_model) VALUES($1,$2,25000,$3,$4)",[c.productId,tag('g6-product'),stock,sku?'SKU':'LEGACY']);
+    await db.query("INSERT INTO products(id,name,price_kmf,stock,inventory_model) VALUES($1,$2,25000,$3,$4)",[c.productId,tag('g6-product'),stock,sku?'SKU':'LEGACY_VARIANTS']);
     cleanup.track('products','id',c.productId);
     await activateLocalPrice(db,cleanup,{marketId:c.marketId,productId:c.productId,amount:c.price,currency:c.currency});
     if(!activePrice)await db.query('DELETE FROM product_market_price_drafts WHERE product_id=$1 AND market_id=$2',[c.productId,c.marketId]);
