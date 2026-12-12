@@ -241,3 +241,33 @@ html[data-v44-physical-post] #app .table-wrap {
 .v44-business-table[data-v44-sourcing-registry="candidates"] th:nth-child(1) { width:16%; }
 .v44-business-table[data-v44-sourcing-registry="candidates"] th:nth-child(3) { width:27%; }
 .v44-business-table[data-v44-sourcing-registry="candidates"] th:nth-child(4) { width:18%; }
+
+/* Shared physical dossier presentation. The writer contracts stay untouched. */
+[data-v44-transaction-forms] .v44-logistics-context {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:8px 16px; padding:10px 12px; margin:0;
+  border:1px solid var(--km-color-line,#dfe5ec); border-radius:8px;
+  background:var(--km-color-canvas,#f4f6f9); min-width:0;
+}
+[data-v44-transaction-forms] .v44-logistics-context :is(h3,p) { margin:0; }
+[data-v44-transaction-forms] [data-v44-stage] { font-weight:600; color:var(--km-color-ink,#182336); }
+[data-v44-transaction-forms] .v44-logistics-manifest { display:grid; gap:10px; min-width:0; }
+[data-v44-transaction-forms] .v44-logistics-manifest > p { margin:0; color:var(--km-color-muted,#68788a); }
+[data-v44-transaction-forms] .v44-logistics-counts {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:8px;
+}
+[data-v44-transaction-forms] .v44-logistics-counts > .panel {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; margin:0;
+}
+[data-v44-transaction-forms] .v44-logistics-boxes {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));
+  gap:8px; list-style:none; margin:0; padding:0;
+}
+[data-v44-transaction-forms] .v44-logistics-boxes > [data-carrier-box] {
+  min-width:0; margin:0; padding:10px 12px; border:1px solid var(--km-color-line,#dfe5ec);
+  border-radius:8px; background:var(--km-color-surface,#fff); overflow-wrap:anywhere;
+}
+[data-v44-transaction-forms] .v44-logistics-boxes > [data-carrier-box] > p { margin:4px 0 0; }
+@media (max-width:767px) {
+  [data-v44-transaction-forms] .v44-logistics-boxes { grid-template-columns:minmax(0,1fr); }
+}
