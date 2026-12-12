@@ -106,3 +106,9 @@ test('la preuve prix exige le marché, la référence, l’id, le prix actif et 
  await expect(adapter.verifyPrice(read,{market:'KM',row,amount:12000,exposed:false})).resolves.toBe(false);
  await expect(adapter.verifyPrice(read,{market:'CG',row,amount:12000,exposed:true})).resolves.toBe(false);
 });
+
+test('couverture : ne projeter que l’éligibilité visuelle exacte et le rang canonique',()=>{
+ const caps={role:'admin',destinations:['catalog']},ref='KPR-000001';
+ const d=adapter.buildDossier(caps,ref,{product_ref:ref,media:{gallery:[{media_id:'a',source_media_id:'s1',display_order:-1,url:'https://example.test/a.jpg'},{media_id:'b',source_media_id:'s2',url:'https://example.test/b.jpg'}],visual_fr:{results:[{source_media_id:'s1',ready:true},{source_media_id:'s2',ready:false}]}}});
+ expect(d.media.gallery.map(x=>[x.media_id,x.display_order,x.cover_eligible])).toEqual([['a',-1,true],['b',null,false]]);
+});

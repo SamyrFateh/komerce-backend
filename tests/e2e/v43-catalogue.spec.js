@@ -6,11 +6,11 @@ const ORIGIN='http://komerce.test';
 const V43=path.join(__dirname,'../../public/dashboards/v43');
 const caps={role:'admin',destinations:['catalog'],markets:[{market_code:'KM'},{market_code:'CM'}]};
 async function mount(page,session=caps,{writable=false,globalWrite=false}={}){
- const calls=[];let exposure='DISABLED',active=false,shortDescription=null;
+ const calls=[];let exposure='DISABLED',active=false,shortDescription=null,category=null,subcategory=null,hold=null,notes=[],history=[];const at='2026-12-12T12:00:00.000Z';
  const productId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  await page.route(ORIGIN+'/**',async route=>{
   const req=route.request(),u=new URL(req.url());
-  if(req.method()!=='GET'){calls.push({method:req.method(),path:u.pathname,body:req.postDataJSON()});if(writable&&req.method()==='PUT'&&u.pathname==='/api/market-delegation/markets/KM/catalog/exposure/'+productId&&req.postDataJSON()?.commercial_exposure==='ENABLED'){exposure='ENABLED';return route.fulfill({json:{success:true}});}if(globalWrite&&req.method()==='POST'&&u.pathname==='/api/admin/workspaces/catalog/products/KPR-TEST-1/update'){shortDescription=req.postDataJSON().editorial.short_description;return route.fulfill({json:{ok:true}});}if(globalWrite&&req.method()==='POST'&&u.pathname==='/api/admin/workspaces/catalog/approval/KPR-TEST-1/approve'){active=true;return route.fulfill({json:{ok:true}});}return route.fulfill({status:405});}
+  if(req.method()!=='GET'){calls.push({method:req.method(),path:u.pathname,body:req.postDataJSON()});if(writable&&req.method()==='PUT'&&u.pathname==='/api/market-delegation/markets/KM/catalog/exposure/'+productId&&req.postDataJSON()?.commercial_exposure==='ENABLED'){exposure='ENABLED';return route.fulfill({json:{success:true}});}if(globalWrite&&req.method()==='POST'&&u.pathname==='/api/admin/workspaces/catalog/products/KPR-TEST-1/update'){shortDescription=req.postDataJSON().editorial.short_description;return route.fulfill({json:{ok:true}});}if(globalWrite&&req.method()==='POST'&&u.pathname==='/api/admin/workspaces/catalog/products/KPR-TEST-1/classify'){({category,subcategory}=req.postDataJSON());return route.fulfill({json:{ok:true}});}if(globalWrite&&req.method()==='POST'&&u.pathname.endsWith('/KPR-TEST-1/quality/note')){notes=[{note:req.postDataJSON().comment,created_at:at}];return route.fulfill({json:{ok:true,result:{product_ref:'KPR-TEST-1',action:'note',noted_at:at}}});}if(globalWrite&&req.method()==='POST'&&u.pathname.endsWith('/KPR-TEST-1/quality/freeze')){hold={...req.postDataJSON(),frozen_at:at};history=[hold];return route.fulfill({json:{ok:true,result:{product_ref:'KPR-TEST-1',action:'freeze',frozen_at:at}}});}if(globalWrite&&req.method()==='POST'&&u.pathname.endsWith('/KPR-TEST-1/quality/release')){history=[{...hold,released_at:at,release_comment:req.postDataJSON().comment}];hold=null;return route.fulfill({json:{ok:true,result:{product_ref:'KPR-TEST-1',action:'release',released_at:at}}});}if(globalWrite&&req.method()==='POST'&&u.pathname==='/api/admin/workspaces/catalog/approval/KPR-TEST-1/approve'){active=true;return route.fulfill({json:{ok:true}});}return route.fulfill({status:405});}
   if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><iframe title="Catalogue" src="/dashboards/v43/catalog/index.html" style="width:1200px;height:900px"></iframe>'});
   if(u.pathname.startsWith('/dashboards/v43/'))return route.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
   if(u.pathname.startsWith('/dashboards/canonical/'))return route.fulfill({path:path.join(V43,'../canonical',u.pathname.slice('/dashboards/canonical/'.length))});
@@ -21,11 +21,11 @@ async function mount(page,session=caps,{writable=false,globalWrite=false}={}){
   if(u.pathname==='/api/admin/workspaces/catalog'){
    if(u.searchParams.has('write_authority'))return route.fulfill({json:{can_write:globalWrite}});
    if(u.searchParams.has('diagnose_product_ref'))return route.fulfill({json:{product_ref:'KPR-TEST-1',phase:'catalog_approval',certification:{certified:globalWrite}}});
-   if(u.searchParams.has('dossier_product_ref'))return route.fulfill({json:{product_ref:'KPR-TEST-1',identity:{title_fr:'Produit test',description_fr:'Dossier serveur'},availability:{lifecycle_status:active?'active':'candidate',is_active:active},editorial:{short_description:shortDescription},catalogue_gate:{technically_certified:globalWrite},media:{gallery:[]},markets:[]}});
+   if(u.searchParams.has('dossier_product_ref'))return route.fulfill({json:{product_ref:'KPR-TEST-1',identity:{title_fr:'Produit test',description_fr:'Dossier serveur',boutique_category_key:category,boutique_subcategory_key:subcategory,customs_category:'autre'},availability:{lifecycle_status:active?'active':'candidate',is_active:active},editorial:{short_description:shortDescription},catalogue_gate:{technically_certified:globalWrite},media:{gallery:[]},markets:[]}});
    if(u.searchParams.has('refinery_view'))return route.fulfill({json:{scope:{mode:'refinery_preparation'},refinery:{scope:'refinery_readonly_diagnostic',coverage:{in_approval_queue:0},unprepared:[],recheck:[]},approval:[]}});
-   return route.fulfill({json:{scope:{mode:'global_catalog_registry'},products:[{product_ref:'KPR-TEST-1',candidate_ref:'KSC-TEST-1',name:'Produit test',work_status:'approval_pending',requires_arbitration:true},{candidate_ref:'KSC-TEST-2',name:'Candidat seul'}],categories:[{key:'test',label:'Catégorie test',is_active:true,subcategories:[]}],summary:{registry_total:2,operator_arbitrations:1},registry_page:{total:2}}});
+   return route.fulfill({json:{scope:{mode:'global_catalog_registry'},products:[{product_ref:'KPR-TEST-1',candidate_ref:'KSC-TEST-1',name:'Produit test',work_status:'approval_pending',requires_arbitration:true},{candidate_ref:'KSC-TEST-2',name:'Candidat seul'}],categories:[{key:'test',label:'Catégorie test',is_active:true,subcategories:[{key:'test-sub',label:'Sous-catégorie test',is_active:true}]}],summary:{registry_total:2,operator_arbitrations:1},registry_page:{total:2}}});
   }
-  if(u.pathname.endsWith('/KPR-TEST-1/quality'))return route.fulfill({json:{product_ref:'KPR-TEST-1',frozen:false,reports:0,active_reports:0,notes:[]}});
+  if(u.pathname.endsWith('/KPR-TEST-1/quality'))return route.fulfill({json:{product_ref:'KPR-TEST-1',frozen:!!hold,active_hold:hold,hold_history:history,reports:0,active_reports:0,notes}});
   if(u.pathname.endsWith('/KM/catalog/exposure'))return route.fulfill({json:{market:{code:'KM',currency:'KMF'},actor_capabilities:session.markets.find(m=>m.market_code==='KM')?.capabilities||[],exposure:[{product_id:productId,product_ref:'KPR-TEST-1',product_name:'Assortiment KM',decision_recorded:true,commercial_exposure:exposure}],ready_to_sell:{market:{code:'KM',currency:'KMF'},items:[],summary:{total:0},pagination:{total:0}}}});
   return route.fulfill({status:404});
  });
@@ -134,4 +134,33 @@ test('Catalogue global : accroche et approbation relues, aucun writer marché',a
  await actions.getByRole('button',{name:'Valider le Catalogue'}).click();
  await expect(actions.getByText('État enregistré et relu.')).toBeVisible();
  expect(calls.filter(c=>c.method!=='GET').map(c=>c.path)).toEqual(['/api/admin/workspaces/catalog/products/KPR-TEST-1/update','/api/admin/workspaces/catalog/approval/KPR-TEST-1/approve']);
+});
+
+test('Catalogue global : classement et qualité relus sans écrire un marché',async({page})=>{
+ const {frame:f,send,calls}=await mount(page,caps,{globalWrite:true});
+ await send('ALL');await f.locator('[data-catalog-ref="KPR-TEST-1"]').click();
+ const a=f.locator('[data-global-catalog-actions]');
+ const reload=()=>a.getByRole('button',{name:'Actualiser la fiche'}).click();
+ await a.getByText('Classement boutique',{exact:true}).click();
+ await a.getByLabel('Catégorie boutique',{exact:true}).selectOption('test');
+ await a.getByLabel('Sous-catégorie boutique',{exact:true}).selectOption('test-sub');
+ await a.getByRole('button',{name:'Enregistrer le classement'}).click();
+ await expect(a.getByText('État enregistré et relu.')).toBeVisible();await reload();
+ await a.getByText('Qualité et gel des ventes',{exact:true}).click();
+ await a.getByLabel('Remarque qualité',{exact:true}).fill('Contrôle qualité demandé.');
+ await a.getByRole('button',{name:'Enregistrer la remarque'}).click();
+ await expect(a.getByText('État enregistré et relu.')).toBeVisible();await reload();
+ await a.getByText('Qualité et gel des ventes',{exact:true}).click();
+ await a.getByLabel('Motif de gel',{exact:true}).selectOption('quality_review');
+ await a.getByLabel('Justification du gel',{exact:true}).fill('Contrôle qualité nécessaire.');
+ await a.getByLabel('Je confirme le gel des ventes sur tous les marchés.').check();
+ await a.getByRole('button',{name:'Geler les ventes',exact:true}).click();
+ await expect(a.getByText('État enregistré et relu.')).toBeVisible();await reload();
+ await a.getByText('Qualité et gel des ventes',{exact:true}).click();
+ await expect(a.getByText('Ventes gelées globalement',{exact:true})).toBeVisible();
+ await a.getByLabel('Motif de levée du gel',{exact:true}).fill('Contrôle qualité terminé.');
+ await a.getByLabel('Je confirme la levée du gel global.').check();
+ await a.getByRole('button',{name:'Lever le gel',exact:true}).click();
+ await expect(a.getByText('État enregistré et relu.')).toBeVisible();
+ expect(calls.filter(c=>c.method!=='GET').map(c=>c.path)).toEqual(['classify','quality/note','quality/freeze','quality/release'].map(x=>'/api/admin/workspaces/catalog/products/KPR-TEST-1/'+x));
 });
