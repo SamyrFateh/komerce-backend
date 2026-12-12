@@ -211,7 +211,7 @@ router.get('/users/markets', ...marketAuthorityGuard, async (req, res, next) => 
   try {
     if(req.get('X-Recovery-User-Operation')!==undefined){
       const codes=req.get('X-Recovery-User-Markets');
-      const recovery=await withTransaction(client=>readCentralUserOperation(client,centralUserArgs(req,req.get('X-Recovery-User-Operation'),req.get('X-Recovery-User-Target')??null,codes?codes.split(','):[],req.get('X-Recovery-User-Scope')??null)));
+      const recovery=await withTransaction(client=>readCentralUserOperation(client,centralUserArgs(req,req.get('X-Recovery-User-Operation'),req.get('X-Recovery-User-Target')??null,codes?codes.split(','):[],req.get('X-Recovery-User-Scope')??null,req.get('X-Recovery-User-Role'))));
       res.set('Cache-Control','private, no-store');return res.json(recovery);
     }
     const markets = await listActiveMarkets(db);
@@ -422,12 +422,16 @@ router.put('/users/:id/role', ...marketAuthorityGuard, async (req, res, next) =>
 
     const marketCodes = parseMarketCodes(req.body);
     const marketScope = marketCodes ? null : parseMarketScope(req.body);
+    const marked=req.get('X-Management-Preparation')!==undefined;
+    if(marked&&(id===String(req.user.id)||marketScope||(role==='market_operator'?!marketCodes:!!marketCodes)))throw new ProvisioningError(400,'CENTRAL_USER_PREPARATION','Changement de profil préparé invalide.');
     const result = await withTransaction(async (client) => {
+      const prepared=await prepareCentralUserOperation(client,centralUserArgs(req,'role',id,marketCodes||[],role==='market_operator'?'manager':null,role));
       const { rows: [existing] } = await client.query(
         'SELECT id, full_name, email, role FROM users WHERE id = $1::uuid FOR UPDATE',
         [id]
       );
       if (!existing) throw new ProvisioningError(404, 'USER_NOT_FOUND', 'Utilisateur introuvable');
+      if(prepared&&existing.role===role)throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Profil inchangé : aucune nouvelle décision.');
 
       if (role === 'market_operator' && existing.role !== 'market_operator' && !marketScope && !marketCodes) {
         throw new ProvisioningError(
@@ -459,8 +463,12 @@ router.put('/users/:id/role', ...marketAuthorityGuard, async (req, res, next) =>
       if (role !== 'market_operator') {
         await revokeAllOperatorScopes(client, { userId: id, revokedBy: req.user.id });
       }
+      if(prepared){
+        const active=(await listUserMarketScopeHistory(client,id)).filter(scope=>!scope.revoked_at);
+        await recordCentralUserOperation(client,prepared,{userId:id,resultRole:updatedUser.role,scopes:active});
+      }
       return { user: updatedUser, scopes };
-    });
+    },marked?req:undefined);
 
     log.info(`🔑 Admin changed role of ${result.user.email} to ${role} by ${req.user.email}`);
     res.json({

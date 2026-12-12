@@ -33,7 +33,7 @@ function same(a,b){
 function normalize(input){
  if(!input||typeof input!=='object'||Array.isArray(input)||input.protocol!==protocol||!Object.hasOwn(keys,input.family)||!uuid(input.correlationId)||Object.keys(input).sort().join(',')!=='correlationId,family,protocol,spec')
    fail('MANAGEMENT_PREPARATION_INVALID','Préparation non clôturable.',400);
- const spec=input.spec,allowed=keys[input.family];
+ const spec=input.spec,allowed=input.family==='user'&&spec?.operation==='role'?[...keys.user,'targetRole']:keys[input.family];
  if(!spec||typeof spec!=='object'||Array.isArray(spec)||Object.keys(spec).length!==allowed.length||allowed.some(k=>!Object.hasOwn(spec,k)))
    fail('MANAGEMENT_PREPARATION_INVALID','Préparation non clôturable.',400);
  const canonical=Object.fromEntries(allowed.map(k=>[k,spec[k]]));

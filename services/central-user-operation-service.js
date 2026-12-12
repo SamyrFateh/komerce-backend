@@ -20,21 +20,24 @@
 const {audit,delegationError}=require('./market-delegation-service');
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
 const fail=(code,message,status=409)=>{throw delegationError(code,message,status);};
-const operations=['invite','grant','revoke','resend'];
-function requestArgs(req,operation,targetId,marketCodes,scopeRole){
+const operations=['invite','grant','revoke','resend','role'];
+const roles=['client','agent_relais','agent_hub','agent_transitaire','admin','market_operator','finance','sourcing'];
+function requestArgs(req,operation,targetId,marketCodes,scopeRole,targetRole){
  return {actorUserId:req.user.id,actorRole:req.user.role,expectedActor:req.get('X-Delegation-Actor'),
- correlationId:req.get('X-Correlation-Id'),marker:req.get('X-Management-Preparation'),operation,targetId,marketCodes,scopeRole};
+ correlationId:req.get('X-Correlation-Id'),marker:req.get('X-Management-Preparation'),operation,targetId,marketCodes,scopeRole,targetRole};
 }
-function normalizedSpec({operation,targetId,marketCodes,scopeRole}){
+function normalizedSpec({operation,targetId,marketCodes,scopeRole,targetRole}){
  if(!operations.includes(operation)||!Array.isArray(marketCodes)||marketCodes.length>20||
  marketCodes.some(c=>typeof c!=='string'||!/^[A-Z]{2}$/.test(c))||new Set(marketCodes).size!==marketCodes.length||
  (operation==='invite'?targetId!==null:!uuid(targetId))||
  (operation==='invite'&&(marketCodes.length===0||scopeRole!=='manager'))||
  (operation==='grant'&&(marketCodes.length!==1||!['viewer','manager'].includes(scopeRole)))||
  (operation==='revoke'&&(marketCodes.length!==1||scopeRole!==null))||
- (operation==='resend'&&(marketCodes.length!==0||scopeRole!==null)))
+ (operation==='resend'&&(marketCodes.length!==0||scopeRole!==null))||
+ (operation==='role'&&(!roles.includes(targetRole)||(targetRole==='market_operator'?(marketCodes.length===0||scopeRole!=='manager'):(marketCodes.length!==0||scopeRole!==null))))||
+ (operation!=='role'&&targetRole!==undefined))
  fail('CENTRAL_USER_PREPARATION','Préparation utilisateur invalide.',400);
- return {operation,target_id:targetId,market_codes:[...marketCodes].sort(),scope_role:scopeRole};
+ return {operation,target_id:targetId,market_codes:[...marketCodes].sort(),scope_role:scopeRole,...(operation==='role'?{target_role:targetRole}:{})};
 }
 async function prepare(db,args,forWrite){
  if(args.marker!=='user-v43'||args.actorRole!=='admin'||args.expectedActor!==args.actorUserId||!uuid(args.correlationId))
@@ -58,9 +61,11 @@ function factFor(p,userId){
 }
 // Global identity action: multi-market creation cannot be attributed to one
 // arbitrary market. Exact scope codes, no names/email/tokens in the proof.
-async function recordCentralUserOperation(db,p,{userId,scopes=null,revoked=null}){
+async function recordCentralUserOperation(db,p,{userId,scopes=null,revoked=null,resultRole=null}){
  if(!p)return;
  const fact=factFor(p,userId);
+ if(p.spec.operation==='role'&&(resultRole!==p.spec.target_role||!Array.isArray(scopes)||scopes.length!==p.spec.market_codes.length||!p.spec.market_codes.every(code=>scopes.some(s=>s?.user_id===userId&&s.market_code===code&&s.scope_role===p.spec.scope_role))))
+ fail('CENTRAL_USER_FACT_INVALID','Profil ou affectations résultants divergents.');
  if(['invite','grant'].includes(p.spec.operation)&&(!Array.isArray(scopes)||scopes.length!==p.spec.market_codes.length||!p.spec.market_codes.every(code=>scopes.some(s=>s?.user_id===userId&&s.market_code===code&&s.scope_role===p.spec.scope_role))))
  fail('CENTRAL_USER_FACT_INVALID','Affectations résultantes divergentes.');
  if(p.spec.operation==='revoke'&&(!revoked||revoked.market_code!==p.spec.market_codes[0]||!revoked.revoked_at))
@@ -73,7 +78,7 @@ async function readCentralUserOperation(db,args){
  const f=p.rows[0].payload_after;
  if(p.rows.length!==1||f?.state!=='COMMITTED'||f.actor_id!==p.actorUserId||f.correlation_id!==p.correlationId||
  f.operation!==p.spec.operation||f.target_id!==p.spec.target_id||JSON.stringify(f.market_codes)!==JSON.stringify(p.spec.market_codes)||
- f.scope_role!==p.spec.scope_role||f.invitation_sent!==null)
+ f.scope_role!==p.spec.scope_role||f.target_role!==p.spec.target_role||f.invitation_sent!==null)
  fail('CENTRAL_USER_FACT_INVALID','Preuve de reprise divergente.');
  return {user_recovery:factFor(p,f.user_id)};
 }
