@@ -292,3 +292,21 @@ body.km-compact-module .cg-detail-head{top:0;padding:6px 0 8px}
 .km-product-link:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .cg-table:has(.km-product-link) th:last-child,.cg-table:has(.km-product-link) td:last-child:empty{width:1%;padding:0}
 @media(max-width:700px){.km-product-link img{width:36px;height:36px}}
+
+/* Catalogue pays : workspace unique, actions dans les identités produit. */
+.km-market-catalog-context{background:var(--km-color-canvas);min-width:0}
+.km-market-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:8px;margin:10px 0}
+.km-market-metrics>div{background:var(--km-color-surface);border:1px solid var(--km-color-line);border-radius:8px;padding:8px 12px;min-width:0}
+.km-market-metrics small,.km-market-product small{display:block;color:var(--km-color-muted)}
+.km-market-metrics strong{display:block;font-size:18px;overflow-wrap:anywhere}
+.km-market-catalog-context .tabs,.km-market-pager,.km-market-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.km-market-register{min-width:0;max-width:100%;overflow-x:auto}
+.km-market-product summary{cursor:pointer;min-width:0}
+.km-market-product dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:4px 12px;margin:10px 0}
+.km-market-product dd{margin:0;overflow-wrap:anywhere}
+.km-market-product dt{color:var(--km-color-muted)}
+[data-market-price-entry-host]:not(:empty){margin-bottom:12px}
+.km-market-price-dialog{width:min(95vw,1440px);max-width:95vw;max-height:90vh;overflow:auto;box-sizing:border-box;padding:12px;border:1px solid var(--km-color-line);border-radius:8px;background:var(--km-color-surface)}
+.km-market-price-dialog>button{position:sticky;top:0;z-index:2}
+@media(min-width:1000px){.km-market-register th:first-child{width:45%}}
+@media(max-width:700px){.km-market-product dl{grid-template-columns:minmax(0,1fr)}.km-market-price-dialog{width:100%;max-width:100%;max-height:100%;margin:auto 0 0}.km-market-catalog-context .tabs button{min-height:44px}}

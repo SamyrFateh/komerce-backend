@@ -21,7 +21,7 @@
     try{
       scope=market;view=nextView;
       const statuses={work:'arbitration',approved:'validated'};
-      const req=market==='ALL'?{mode:'global',refinery:true,ui:{tab:view.tab,status:view.status,q:view.q},filters:{status:statuses[view.status],search:view.q},productRef:view.productRef}:{mode:'market',market,ui:{tab:view.tab,priceSearch:view.priceSearch,priceOpen:view.priceOpen,reviewSearch:view.reviewSearch},filters:marketFilters()};
+      const req=market==='ALL'?{mode:'global',refinery:true,ui:{tab:view.tab,status:view.status,q:view.q},filters:{status:statuses[view.status],search:view.q},productRef:view.productRef}:{mode:'market',market,ui:{tab:view.tab,priceSearch:view.priceSearch,priceOpen:view.priceOpen,reviewSearch:view.reviewSearch,assortmentSearch:view.assortmentSearch,assortmentPage:view.assortmentPage},filters:marketFilters()};
       const r=await surface.load(fetchJson,req);
       if(current!==generation)return;
       main.innerHTML=r.body;others.innerHTML=r.others;
@@ -70,7 +70,8 @@
     const held=new Set((caps.markets||[]).find(m=>m.market_code===market)?.capabilities||[]);
     // Canonical pricing list itself checks the same three capabilities before any decision.
     if(!['pricing.decide','pricing.activate','catalog.expose'].every(c=>held.has(c)))return;
-    if(details.querySelector('[data-v44-price-entry]'))return;
+    const host=others.ownerDocument?.getElementById('main')?.querySelector('[data-market-price-entry-host]')||details;
+    if(host.querySelector('[data-v44-price-entry]'))return;
     for(const [label,open] of [['Décider les prix pays',openPricing]]){
       const entry=document.createElement('button');
       entry.type='button';
@@ -78,9 +79,10 @@
       entry.textContent=label;
       entry.setAttribute('data-v44-price-entry','');
       entry.addEventListener('click',()=>void open());
-      details.append(entry);
+      host.append(entry);
     }
   }
+  let pricingAssets;
   async function openPricing(){
     if(deciding||priceDialog?.open||!scope||scope==='ALL')return;
     const selected=scope,v=generation,adapter=window.V43CatalogAdapter;
@@ -94,7 +96,8 @@
     close.addEventListener('click',()=>{if(!locked)dialog.close();});
     dialog.addEventListener('cancel',e=>{if(locked)e.preventDefault();});
     dialog.addEventListener('close',()=>{closed=true;revision++;dialog.remove();if(priceDialog===dialog)priceDialog=null;if(v===generation&&dirty)void show(selected,{...view,priceOpen:true});},{once:true});
-    dialog.append(close,status,root);others.querySelector('details').append(dialog);dialog.showModal();
+    root.id='market-catalog-root';root.dataset.workspaceKind='market-catalog';dialog.className='km-market-price-dialog';
+    dialog.append(close,status,root);document.body.append(dialog);dialog.showModal();
     async function render(filters={}){
       if(!current())return;
       const serial=++revision;
@@ -132,8 +135,14 @@
       }catch{if(valid())root.textContent='Lecture des prix impossible. Fermez puis rouvrez le dossier.';}
     }
     try {
-      const legacy=await window.V43B5LegacyFrame(root,'Décisions de prix pays',['market-catalog-pricing-list'],['market-ready-to-sell','market-catalog-pricing-list']);
-      component=legacy.KomerceMarketCatalogPricingList;
+      pricingAssets ||= (async()=>{
+        const load=(tag,url)=>new Promise((resolve,reject)=>{const el=document.createElement(tag);el.onload=resolve;el.onerror=()=>{el.remove();reject(Error('Ressource de prix indisponible'));};if(tag==='link'){el.rel='stylesheet';el.href=url;}else el.src=url;document.head.append(el);});
+        await load('link','/dashboards/canonical/css/market-catalog-pricing-list.css');
+        if(!window.KomerceMarketReadyToSell)await load('script','/dashboards/canonical/js/market-ready-to-sell.js');
+        if(!window.KomerceMarketCatalogPricingList)await load('script','/dashboards/canonical/js/market-catalog-pricing-list.js');
+      })().catch(error=>{pricingAssets=null;throw error;});
+      await pricingAssets;
+      component=window.KomerceMarketCatalogPricingList;
       if(current())await render();
     } catch {notice('Actions de prix indisponibles. Fermez puis rouvrez le dossier.');}
   }
@@ -288,7 +297,7 @@
     }catch(e){note(e.message);}
   }
   async function decide(button){
-    if(deciding||!scope||scope==='ALL'||!others.contains(button))return;
+    if(deciding||!scope||scope==='ALL'||(!others.contains(button)&&!main.contains(button)))return;
     const { marketDecision:action, productId:id }=button.dataset;
     const message={enable:'Exposer ce produit sur le marché ?',disable:'Masquer ce produit sur le marché ?',
       validate:'Valider et exposer ce produit sur le marché ? La première validation peut aussi publier sa fiche globale.'}[action];
@@ -296,7 +305,7 @@
     const selected=scope;
     const current=generation;
     const adapter=window.V43CatalogAdapter;
-    const requests=others.querySelectorAll('[data-market-decision]');
+    const requests=[...others.querySelectorAll('[data-market-decision]'),...main.querySelectorAll('[data-market-decision]')];
     requests.forEach(control=>{control.disabled=true;});
     deciding=true;
     const requestJson=async(url,method,body)=>{
@@ -328,30 +337,32 @@
       if(current===generation&&feedback){
         const status=document.createElement('p');
         status.className='note';status.setAttribute('role','status');status.textContent=feedback;
-        others.prepend(status);
+        main.prepend(status);
       }
     }
   }
-  others.addEventListener('click',event=>{
+  const marketClick=event=>{
     const button=event.target.closest?.('[data-market-decision]');
     if(button&&!button.disabled){void decide(button);return;}
     const pageButton=event.target.closest?.('[data-catalog-queue-page]');
     if(!pageButton||pageButton.disabled||deciding||!scope||scope==='ALL')return;
     const {catalogQueue:kind,catalogQueuePage}=pageButton.dataset;
-    if(!['price','review'].includes(kind))return;
+    if(!['price','review','assortment'].includes(kind))return;
     const page=Number(catalogQueuePage);
     if(Number.isSafeInteger(page)&&page>=1&&page<=10000)
       void show(scope,{...view,[kind+'Page']:page,priceOpen:true});
-  });
-  others.addEventListener('submit',event=>{
+  };
+  others.addEventListener('click',marketClick);main.addEventListener('click',marketClick);
+  const marketSearch=event=>{
     if(!event.target.matches('[data-catalog-queue-search]'))return;
     event.preventDefault();
     if(deciding||!scope||scope==='ALL')return;
     const kind=event.target.dataset.catalogQueueSearch;
-    if(!['price','review'].includes(kind))return;
+    if(!['price','review','assortment'].includes(kind))return;
     const search=event.target.elements.namedItem('search').value.trim().slice(0,120);
     void show(scope,{...view,[kind+'Search']:search,[kind+'Page']:1,priceOpen:true});
-  });
+  };
+  others.addEventListener('submit',marketSearch);main.addEventListener('submit',marketSearch);
   document.addEventListener('click',e=>{
     const el=e.target.closest?.('[data-catalog-read]');
     if(!el||el.disabled||!main.contains(el)||!scope)return;
@@ -365,7 +376,7 @@
       else if(action==='product'){const ref=el.getAttribute('data-catalog-ref');if(ref){registryScroll=window.scrollY||0;void show(scope,{...view,tab:'registry',productRef:ref});}}
     }else if(action==='market-tab'){
       const tab=el.getAttribute('data-catalog-tab');
-      if(['Assortiment','Marchés & prix','En observation','Suspendus'].includes(tab))void show(scope,{...view,tab});
+      if(!deciding&&['Assortiment','Marchés & prix','Produits entrants','À revoir','Masqués'].includes(tab))void show(scope,{...view,tab,assortmentPage:1});
     }
   });
   function search(){

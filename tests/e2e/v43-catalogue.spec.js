@@ -50,11 +50,16 @@ test('registre, taxonomie, dossier produit et retour, mutations inertes',async({
  expect(calls.some(c=>c.query.includes('dossier_product_ref=KPR-TEST-1'))).toBe(true);
  expect(calls.every(c=>c.method==='GET')).toBe(true);
 });
-test('marché autorisé, onglets non projetés et refus sans repli global',async({page})=>{
+test('marché autorisé, dossier produit, masquage explicite et refus sans repli global',async({page})=>{
  const {frame:f,send,calls}=await mount(page);
  await send('KM');await expect(f.getByText('Assortiment KM',{exact:true})).toBeVisible();
- await f.getByRole('button',{name:'Suspendus'}).click();
- await expect(f.getByText('Non projeté : lecture indisponible pour cet onglet.')).toBeVisible();
+ await f.locator('.km-market-product summary').click();
+ await expect(f.locator('.km-market-product[open] dd').getByText('KPR-TEST-1',{exact:true})).toBeVisible();
+ await expect(f.locator('[data-market-decision]')).toHaveCount(0);
+ await f.getByRole('button',{name:'Masqués',exact:true}).click();
+ await expect(f.getByText('Assortiment KM',{exact:true})).toBeVisible();
+ await f.getByRole('button',{name:'À revoir',exact:true}).click();
+ await expect(f.getByText('Aucun produit dans ce périmètre.')).toBeVisible();
  await send('CM');await expect(f.getByRole('alert')).toHaveText('Accès refusé ou lecture indisponible.');
  expect(calls.some(c=>c.path.endsWith('/CM/catalog/exposure'))).toBe(false);
  expect(calls.some(c=>c.path==='/api/admin/workspaces/catalog')).toBe(false);
