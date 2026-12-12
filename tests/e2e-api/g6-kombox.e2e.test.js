@@ -42,10 +42,10 @@ if (!process.env.DATABASE_URL) {
       `SELECT DISTINCT a.purchase_order_id FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id = p.allocation_id
         WHERE p.physical_unit_id = $1 AND p.removed_at IS NULL`, [boxId])).rows.map((r) => r.purchase_order_id).sort();
 
-    async function seedArticle(c, key, { relaisId, units, label }) {
-      const orderId = id(); const itemId = id(); const productId = id(); const skuId = id(); const supplier = id();
+    async function seedArticle(c, key, { relaisId, units, label, sharedOrderId=null }) {
+      const orderId = sharedOrderId || id(); const itemId = id(); const productId = id(); const skuId = id(); const supplier = id();
       po[key] = id(); alloc[key] = id(); inbound[key] = id(); codes[key] = [];
-      await c.query(`INSERT INTO orders(id,user_id,relais_id,market_id,reference,status,payment_status,payment_mode,total_kmf,total_eur)
+      if(!sharedOrderId) await c.query(`INSERT INTO orders(id,user_id,relais_id,market_id,reference,status,payment_status,payment_mode,total_kmf,total_eur)
                      VALUES($1,$2,$3,$4,$5,'ordered','paid','stripe_eur',10000,20)`, [orderId, user, relaisId, km, `${tag}-${key}-O`]);
       await c.query("INSERT INTO products(id,name,price_kmf,cost_kmf,volume_cm3,stock,price_aed,inventory_model) VALUES($1,$2,10000,3000,1000,0,100,'SKU')", [productId, `${label} ${tag}`]);
       await c.query("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'local',true)", [supplier, `S ${key} ${tag}`]);
@@ -157,6 +157,54 @@ if (!process.env.DATABASE_URL) {
       ]));
       expect(active(both)).toHaveLength(2);
       expect(both.labels).toHaveLength(2);
+    });
+
+    test('G6 M06 — consolidation physique de trois PO mono-vendeur d’une même commande',async()=>{
+      const target=require('../helpers/e2eDbKit').assertTestDatabase();
+      if(!['127.0.0.1','localhost','::1'].includes(target.host))throw Error('M06_LOCAL_TEST_ONLY');
+      const c=await db.getClient(), orderId=id(), boxId=id(), keys=['C04-A','C04-B','C04-C'];
+      try{
+        await c.query('BEGIN');
+        // Précondition de réception des trois PO, identique au helper V42.
+        // Le contrat d'achat/autorisation est exercé séparément par M06 C04.
+        await c.query("SET LOCAL session_replication_role='replica'");
+        await c.query(`INSERT INTO orders(id,user_id,relais_id,market_id,reference,status,payment_status,payment_mode,total_kmf,total_eur)
+          VALUES($1,$2,$3,$4,$5,'ordered','paid','stripe_eur',30000,60)`,[orderId,user,relais1,km,tag+'-C04']);
+        for(const key of keys)await seedArticle(c,key,{relaisId:relais1,units:1,label:key,sharedOrderId:orderId});
+        await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'MARKET_PARCEL','RECEIVED',$3)",[boxId,tag+'-C04-BOX',km]);
+        await c.query("SET LOCAL session_replication_role='origin'");
+        const read=async()=> (await c.query(`SELECT a.purchase_order_id,a.order_id,a.order_item_id,a.supplier_id,a.product_sku_id,
+          p.physical_unit_id,p.quantity,p.evidence_method,p.evidence_code,p.evidence_ref
+          FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id
+          WHERE a.order_id=$1 AND p.removed_at IS NULL ORDER BY a.purchase_order_id`,[orderId])).rows;
+        const before=await read();
+        expect(before).toHaveLength(3);
+        expect(new Set(before.map(x=>x.purchase_order_id)).size).toBe(3);
+        expect(new Set(before.map(x=>x.supplier_id)).size).toBe(3);
+        expect(new Set(before.map(x=>x.order_item_id)).size).toBe(3);
+        expect(before.every(x=>x.quantity===1&&x.order_id===orderId)).toBe(true);
+        for(const key of keys){
+          const {rows:[label]}=await c.query('SELECT short_alias FROM hub_scan_labels WHERE allocation_id=$1',[alloc[key]]);
+          await identity.moveAllocationQuantity(c,{fromUnitId:inbound[key],toUnitId:boxId,allocationId:alloc[key],quantity:1,operationType:'REPACK',
+            evidenceMethod:'MANUAL',evidenceCode:label.short_alias,evidenceRef:'G6 C04 contrôle physique clavier',actorId:user});
+        }
+        const packed=await read();
+        expect(packed).toHaveLength(3);
+        expect(packed.every(x=>x.physical_unit_id===boxId&&x.evidence_method==='MANUAL'&&x.quantity===1)).toBe(true);
+        const lineage=rows=>rows.map(({purchase_order_id,order_id,order_item_id,supplier_id,product_sku_id,quantity})=>({purchase_order_id,order_id,order_item_id,supplier_id,product_sku_id,quantity}));
+        expect(lineage(packed)).toEqual(lineage(before));
+        expect(new Set(packed.map(x=>x.evidence_code)).size).toBe(3);
+        const {rows:[labels]}=await c.query(`SELECT count(DISTINCT s.label_id)::int AS n FROM hub_scan_label_box_scans s JOIN hub_scan_labels l ON l.id=s.label_id
+          JOIN hub_purchase_allocations a ON a.id=l.allocation_id WHERE a.order_id=$1 AND s.removed_at IS NULL`,[orderId]);
+        expect(labels.n).toBe(3);
+        await identity.recordBoxGrossWeight(c,{unitId:boxId,weightKg:3.25});
+        for(const toState of ['IDENTIFIED','QUALITY_CHECKED','LOCATED','ALLOCATED','PICKED','PACKED'])
+          await identity.transitionPhysicalUnit(c,{unitId:boxId,toState,actorId:user});
+        const {rows:[closed]}=await c.query('SELECT state,gross_weight_kg,market_id FROM hub_physical_units WHERE id=$1',[boxId]);
+        expect(closed).toMatchObject({state:'PACKED',market_id:km});
+        expect(Number(closed.gross_weight_kg)).toBe(3.25);
+        expect(await read()).toEqual(packed);
+      }finally{await c.query('ROLLBACK');c.release();}
     });
   });
 }
