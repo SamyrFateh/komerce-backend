@@ -201,11 +201,11 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   for(let i=0;i<ordered.length;i++){
    const r=ordered[i],n=Number(r.remaining_quantity),row=panel.locator('[data-quality-row='+JSON.stringify(String(i))+']'),proof=panel.locator('[data-quality-proof='+JSON.stringify(String(i))+']');
    await diagnostic('ROW',async()=>check(await row.locator('td').first().innerText({timeout:5000})===r.product_name&&Number(await row.locator('.receipt-expected b').innerText({timeout:5000}))===n,'LOCAL_IMPORT_RECEIPT_UI_LINE_DRIFT'));
-   if(n===1)await diagnostic('CONFORME',()=>humanCheck(page,row.locator('input[value="good"]')));
-   else{await diagnostic('QTY',async()=>{await humanFill(page,row.locator('[data-quality-good]'),String(n));await humanFill(page,row.locator('[data-quality-bad]'),'0');await humanCheck(page,proof.locator('[data-quality-confirmed]'));});}
+   if(n===1)await diagnostic('CONFORME',()=>humanCheck(page,row.locator('input[value="good"]'),{viaLabel:true}));
+   else{await diagnostic('QTY',async()=>{await humanFill(page,row.locator('[data-quality-good]'),String(n));await humanFill(page,row.locator('[data-quality-bad]'),'0');await humanCheck(page,proof.locator('[data-quality-confirmed]'),{viaLabel:true});});}
    await diagnostic('MODE',()=>humanSelect(page,proof.locator('[data-quality-mode]'),'MANUAL'));await diagnostic('PROOF',()=>humanFill(page,proof.locator('[data-quality-code]'),plan.proof));
   }
-  await diagnostic('PHYSICAL',()=>humanCheck(page,panel.locator('[data-quality-physical]')));console.log('[VERT] constat physique saisi '+ref);
+  await diagnostic('PHYSICAL',()=>humanCheck(page,panel.locator('[data-quality-physical]'),{viaLabel:true}));console.log('[VERT] constat physique saisi '+ref);
   const response=await gesture('receive-'+po.id,v3?API+'/supply/receipt-checks':'/api/scans/hub/receive',button,b=>v3?matchesQuality(b,plan):matchesReceipt(b,plan),[201]);
   const pg=(await readAlloc()).filter(r=>r.po_id===po.id);
   let allocations;

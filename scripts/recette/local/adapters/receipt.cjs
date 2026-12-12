@@ -35,7 +35,7 @@ const receiptHelper=String.raw`async function fillV44ReceiptQuantity(page,panel,
  if(quantity===1){
   const radio=row.locator('input[value="good"]');
   check(await radio.count()===1,'G6_RECEIPT_V44_SINGLE_QUALITY_CONTROL');
-  await humanCheck(page,radio);
+  await humanCheck(page,radio,{viaLabel:true});
   check(await radio.isChecked(),'G6_RECEIPT_V44_SINGLE_QUALITY_DRIFT');
  }else{
   const good=row.locator('[data-quality-good]'),bad=row.locator('[data-quality-bad]');
@@ -43,7 +43,7 @@ const receiptHelper=String.raw`async function fillV44ReceiptQuantity(page,panel,
   check(await good.count()===1&&await bad.count()===1&&await confirmed.count()===1,'G6_RECEIPT_V44_MULTI_QUALITY_CONTROL');
   await humanFill(page,good,String(quantity));
   await humanFill(page,bad,'0');
-  await humanCheck(page,confirmed);
+  await humanCheck(page,confirmed,{viaLabel:true});
   check(await good.inputValue()===String(quantity)&&await bad.inputValue()==='0'&&await confirmed.isChecked(),'G6_RECEIPT_V44_MULTI_QUALITY_DRIFT');
  }
 }
