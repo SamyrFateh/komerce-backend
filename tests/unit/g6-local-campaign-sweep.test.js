@@ -328,3 +328,26 @@ test('N30 qualifies actual zero-write dashboard reads on the exact N32 available
  expect(()=>inline.validateCheckpoint('N30',p,{...b,after:{...b0,status:'collected'}})).toThrow('LOCAL_INLINE_N30_SCOPE');
  expect(require('../../scripts/recette/local/campaign-sweep').executionIndices([c,cell('N32-KM')])).toEqual([1,0]);
 });
+
+test('N38 links an independently verified isolated PDF recovery and one nominal dry-run, never claims same-order fault',()=>{
+ const src=nominal(),p=src.proof,admin='55555555-5555-4555-8555-555555555555';
+ const isolated={scope:'DEDICATED_LOCAL_POSTGRES_INTEGRATION_FIXTURE',profile:'N38',market:'KM',sha:identity.sha,database:'komerce_n38_test',passed_tests:1,source_sha256:'a'.repeat(64),report_sha256:'b'.repeat(64),failure_leg:'PDF_WRITE_FAILURE_AFTER_COMMIT_RECOVERED_IDEMPOTENTLY',same_campaign_order:false,external_effects:false};
+ const dry_run={via:'API_PROBE_NO_SCREEN_GESTURE',http:200,dry_run:true,issued:0,failed:0,families:{invoice:{missing:0},pickup_proof:{missing:0}}};
+ const oracle={handoffs:1,invoices:1,invoice_pdf:1,pickup_proofs:1,duplicate_documents:0,pickup_proof_duplicates:0,real_sends:0,failure_leg:'NOT_PROVEN_NO_FAULT_INJECTION_ON_STAGING',missing_for_order:{invoice:0,pickup_proof:0},resume_detects_missing:false,dry_run_global_missing:{invoice:0,pickup_proof:0}};
+ const w={key:'n38-reconcile-dry-run',endpoint:'/api/admin/documents/reconcile',state:'HTTP_ACK',http:200};p.writes.push(w);
+ const b={profile:'N38',status:'PASS',order,admin_id:admin,collection_scan_id:p.pickup.collection_scan_id,isolated_failure_and_recovery:isolated,same_campaign_order:false,full_postcommit_failure_certification:false,dry_run,oracle,finance:{},write_start:1,write_end:2,writes:[w]};
+ p.checkpoint_refusals={N38:b};const c=cell('N38-KM'),res=inline.makeResult('N38',src,identity);expect(positive(c,res,identity)).toBe(true);expect(inline.assertLink(c,res,src,identity)).toBe(true);
+ expect(res).toMatchObject({refusal_posts:0,committed_business_effects:0,authorized_dry_run_posts:1,same_campaign_order:false});
+ expect(()=>inline.validateCheckpoint('N38',p,{...b,isolated_failure_and_recovery:{...isolated,passed_tests:0}})).toThrow('LOCAL_INLINE_N38_SCOPE');
+ expect(()=>inline.validateCheckpoint('N38',p,{...b,dry_run:{...dry_run,issued:1}})).toThrow('LOCAL_INLINE_N38_DRY_RUN');
+ expect(()=>inline.validateCheckpoint('N38',p,{...b,oracle:{...oracle,duplicate_documents:1}})).toThrow('LOCAL_INLINE_N38_ORACLE');
+ expect(()=>inline.validateCheckpoint('N38',p,{...b,write_end:3})).toThrow('LOCAL_INLINE_N38_WRITE_SCOPE');
+});
+test('N33 skips duplicate census only with both exact variant admissions; N36/N38 keep runtime admission',()=>{
+ const {reuseRelayAdmission}=require('../../scripts/recette/local/campaign-sweep'),ready=variant_mode=>({variant_mode,status:'READY',verdict:'LOCAL_ADMISSION_READY_NOT_EXECUTED'});
+ const c=cell('N33-KM'),row={key:c.key,status:'READY',reason:null,legs:[ready('LOCAL_STOCK'),ready('IMPORT')]};
+ expect(reuseRelayAdmission(c,[row])).toBe(true);
+ expect(reuseRelayAdmission(c,[{...row,legs:[ready('IMPORT'),ready('LOCAL_STOCK')]}])).toBe(false);
+ expect(reuseRelayAdmission(c,[{...row,legs:[ready('LOCAL_STOCK')]}])).toBe(false);
+ for(const profile of ['N36','N38']){const c=cell(profile+'-KM');expect(reuseRelayAdmission(c,[{key:c.key,status:'READY',reason:null,legs:[ready(null)]}])).toBe(true);}
+});

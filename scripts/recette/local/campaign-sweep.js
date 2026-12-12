@@ -141,7 +141,7 @@ function executionIndices(cells){
  return indices;
 }
 function reuseRelayAdmission(c,rows){
- return ['N19','N20','N24','N28','N31','N32'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===1&&x.legs[0].status==='READY'&&x.legs[0].verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED');
+ return ['N19','N20','N24','N28','N31','N32','N33','N36','N38'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===(c.profile==='N33'?2:1)&&x.legs.every(z=>z.status==='READY'&&z.verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED')&&(c.profile!=='N33'||x.legs[0].variant_mode==='LOCAL_STOCK'&&x.legs[1].variant_mode==='IMPORT'));
 }
 function safePrewrite(cache,before,c,i){
  if(fs.existsSync(stockLock(cache,i)))return false;
@@ -230,13 +230,14 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   r={mode:'LOCAL_EXHAUSTIVE_SWEEP_V1',sha:identity.sha,db_fingerprint:identity.db_fingerprint,certified:false,external_effects:false,pending_cell:null,completed_pass:false,safety_hold:false,pass_number:0,cells:cells.map(c=>({key:c.key,status:'NOT_RUN',attempts:[]}))};
  }
  const save=()=>{r.summary=summary(r);atomic(file,r);};
+ const verifyN38Isolated=(c,p)=>{if(c.profile==='N38'&&p.execution_mode===inlineRefusals.MODE){const retained=isolatedPrior(cache,c,identity,env.KOMERCE_RECIPE_RUNTIME);check(retained&&JSON.stringify(retained)===JSON.stringify(p.checkpoint?.isolated_failure_and_recovery),'LOCAL_INLINE_N38_RETAINED_PROOF_DRIFT');}};
  const verifyProof=x=>{
   const f=path.join(out,x.key+'.proof.json'),b=fs.readFileSync(f);check(hash(b)===x.proof_sha256,'LOCAL_SWEEP_RETAINED_PROOF_DRIFT');const p=JSON.parse(b.toString('utf8'));
   if([reusedSuffix.MODE,inlineRefusals.MODE].includes(p.execution_mode)){
    const c=cells.find(c=>c.key===x.key),src=r.cells.find(z=>z.key===p.source?.key),sc=cells.find(z=>z.key===p.source?.key);
    check(c&&src?.status==='PASS'&&(p.execution_mode===inlineRefusals.MODE?inlineRefusals.sourceKeys(c.profile).includes(sc?.key):sc?.profile==='M01')&&src.proof_sha256===p.source.proof_sha256,'LOCAL_SUFFIX_RETAINED_REFERENCE_MISSING');
    const sourceProof=verifyProof(src);check(positive(sc,sourceProof,identity),'LOCAL_SUFFIX_RETAINED_REFERENCE_DRIFT');
-   (p.execution_mode===inlineRefusals.MODE?inlineRefusals:reusedSuffix).assertLink(c,p,{key:src.key,sha256:src.proof_sha256,proof:sourceProof},identity);
+   (p.execution_mode===inlineRefusals.MODE?inlineRefusals:reusedSuffix).assertLink(c,p,{key:src.key,sha256:src.proof_sha256,proof:sourceProof},identity);verifyN38Isolated(c,p);
   }
   return p;
  };
@@ -317,7 +318,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
     const src=r.cells.find(z=>z.key===key&&z.status==='PASS');if(!src)continue;
     const proof=verifyProof(src);
     if(!proof.checkpoint_refusals?.[c.profile])continue;
-    try{const p=inlineRefusals.makeResult(c.profile,{key:src.key,sha256:src.proof_sha256,proof},identity);record(c,x,p);console.log('[VERT CHECKPOINT CONSERVE] '+c.key);}
+    try{const p=inlineRefusals.makeResult(c.profile,{key:src.key,sha256:src.proof_sha256,proof},identity);verifyN38Isolated(c,p);record(c,x,p);console.log('[VERT CHECKPOINT CONSERVE] '+c.key);}
     catch(e){x.status='REVIEW_REQUIRED';x.reason=clean(e);x.blockers=[];}
     save();consumed=true;break;
    }
@@ -351,12 +352,16 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    if(!a.ready){reason=a.legs.find(x=>x.status==='BLOCKED')?.reason||'LOCAL_BULK_ADMISSION_REQUIRED';blockers.push(reason);}
   }
   if(reason){x.status='PREREQ';x.reason=reason;x.blockers=[...new Set([...blockers,reason])];save();console.log('[ORANGE] '+c.key+' '+reason);continue;}
-  const requestedInline=inlineRefusals.eligible(r.cells,c.key);
+  const requestedInline=inlineRefusals.eligible(r.cells,c.key);let inlineIsolatedN38=null;
+  if(requestedInline.includes('N38')){
+   try{inlineIsolatedN38=isolatedPrior(cache,cells.find(z=>z.key==='N38-KM'),identity,env.KOMERCE_RECIPE_RUNTIME);}catch(e){console.log('[ORANGE CHECKPOINT N38] '+clean(e));}
+   if(!inlineRefusals.validIsolatedN38(inlineIsolatedN38,identity)){requestedInline.splice(requestedInline.indexOf('N38'),1);inlineIsolatedN38=null;}
+  }
   const before=new Set(dirs(cache));r.pending_cell=c.key;x.blockers=[];x.attempts.push({started_at:new Date().toISOString(),runner_sha:runnerSha,...(reuseAdmission?{admission_mode:'CENSUS_READY_RUNTIME_REVALIDATES'}:{}),...(requestedInline.length?{inline_requested:requestedInline}:{})});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
   let p;
   try{
    const h=registry.handlers[c.profile];
-   p=await require(h.module).run({env:{...env,KOMERCE_RECIPE_HEADLESS:'1'},identity,getHealth,market:c.market,scenario:c.profile,branch:c.branch,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family),...(requestedInline.length?{inlineRefusals:requestedInline}:{}),...(shared?{sharedRefundProof:shared}:{}),...(isolated?{retainedIsolatedProof:isolated}:{})});
+   p=await require(h.module).run({env:{...env,KOMERCE_RECIPE_HEADLESS:'1'},identity,getHealth,market:c.market,scenario:c.profile,branch:c.branch,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family),...(requestedInline.length?{inlineRefusals:requestedInline}:{}),...(inlineIsolatedN38?{inlineIsolatedN38}:{}),...(shared?{sharedRefundProof:shared}:{}),...(isolated?{retainedIsolatedProof:isolated}:{})});
    await attest();
    if(positive(c,p,identity)){check(readonly(c)||!fs.existsSync(stockLock(cache,identity)),'LOCAL_SWEEP_PASS_WITH_PENDING_INTENT');record(c,x,p);}
    else{
