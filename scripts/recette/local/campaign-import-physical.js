@@ -12,6 +12,17 @@ const {isDeepStrictEqual:equal}=require('node:util');
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const check=(v,c)=>{if(!v)throw Error(c)};
 const sorted=x=>[...x].sort();
+// The runtime is pinned separately from this runner. Use its existing native
+// humanClick contract, not newer optional arguments on its humanCheck helper.
+async function checkReceiptLabel(page,input,humanClick){
+ check(await input.count()===1,'LOCAL_IMPORT_RECEIPT_CONTROL_SCOPE');
+ if(await input.isChecked())return;
+ check(await input.isEnabled(),'LOCAL_IMPORT_RECEIPT_CONTROL_DISABLED');
+ const label=input.locator('xpath=parent::label');
+ check(await label.count()===1,'LOCAL_IMPORT_RECEIPT_LABEL_SCOPE');
+ await humanClick(page,label);
+ check(await input.isChecked(),'LOCAL_IMPORT_RECEIPT_LABEL_NOT_CHECKED');
+}
 function planReceipt(po,order,rows,{authCount=2}={}){
  check(po.trigger_mode==='manual'&&Array.isArray(po.lines)&&po.lines.length>0&&rows.length===po.lines.length,'LOCAL_IMPORT_RECEIPT_LINE_COUNT');
  const byId=new Map(po.lines.map(l=>[l.id,l]));
@@ -171,7 +182,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   await diagnostic('FORM',()=>button.waitFor({state:'visible',timeout:25000}));
   check(await button.count()===1,'LOCAL_IMPORT_RECEIPT_UI_SCOPE');
   const action=await diagnostic('ACTION',()=>button.getAttribute('data-do',{timeout:5000})),v3=action==='receive-quality';
-  console.log('[VERT] formulaire réception '+ref+' '+action);
+  console.log('[VERT] formulaire réception '+ref+' '+action+' ; geste label natif runner');
   check(v3||action==='receive-legacy','LOCAL_IMPORT_RECEIPT_UI_ACTION');
   let ordered=active;
   if(v3){
@@ -201,11 +212,11 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   for(let i=0;i<ordered.length;i++){
    const r=ordered[i],n=Number(r.remaining_quantity),row=panel.locator('[data-quality-row='+JSON.stringify(String(i))+']'),proof=panel.locator('[data-quality-proof='+JSON.stringify(String(i))+']');
    await diagnostic('ROW',async()=>check(await row.locator('td').first().innerText({timeout:5000})===r.product_name&&Number(await row.locator('.receipt-expected b').innerText({timeout:5000}))===n,'LOCAL_IMPORT_RECEIPT_UI_LINE_DRIFT'));
-   if(n===1)await diagnostic('CONFORME',()=>humanCheck(page,row.locator('input[value="good"]'),{viaLabel:true}));
-   else{await diagnostic('QTY',async()=>{await humanFill(page,row.locator('[data-quality-good]'),String(n));await humanFill(page,row.locator('[data-quality-bad]'),'0');await humanCheck(page,proof.locator('[data-quality-confirmed]'),{viaLabel:true});});}
+   if(n===1)await diagnostic('CONFORME',()=>checkReceiptLabel(page,row.locator('input[value="good"]'),humanClick));
+   else{await diagnostic('QTY',async()=>{await humanFill(page,row.locator('[data-quality-good]'),String(n));await humanFill(page,row.locator('[data-quality-bad]'),'0');await checkReceiptLabel(page,proof.locator('[data-quality-confirmed]'),humanClick);});}
    await diagnostic('MODE',()=>humanSelect(page,proof.locator('[data-quality-mode]'),'MANUAL'));await diagnostic('PROOF',()=>humanFill(page,proof.locator('[data-quality-code]'),plan.proof));
   }
-  await diagnostic('PHYSICAL',()=>humanCheck(page,panel.locator('[data-quality-physical]'),{viaLabel:true}));console.log('[VERT] constat physique saisi '+ref);
+  await diagnostic('PHYSICAL',()=>checkReceiptLabel(page,panel.locator('[data-quality-physical]'),humanClick));console.log('[VERT] constat physique saisi '+ref);
   const response=await gesture('receive-'+po.id,v3?API+'/supply/receipt-checks':'/api/scans/hub/receive',button,b=>v3?matchesQuality(b,plan):matchesReceipt(b,plan),[201]);
   const pg=(await readAlloc()).filter(r=>r.po_id===po.id);
   let allocations;
@@ -337,4 +348,4 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  pass(packStage,{boxes,units:expectedUnits,print_events:printReport.events,hardware_status:'HARDWARE_NOT_PROVEN',screenshot:await shot(director,'09-packed')});
  return {allocations:all,boxes,units:expectedUnits,ordinals:expectedOrdinals,...(mixedCheckpoint?{local_ordinal:mixedCheckpoint.local_ordinal}:{})};
 }
-module.exports={planReceipt,receiptPayload,matchesReceipt,qualityPayload,matchesQuality,receiptResponse,workshopPlan,controls,run};
+module.exports={checkReceiptLabel,planReceipt,receiptPayload,matchesReceipt,qualityPayload,matchesQuality,receiptResponse,workshopPlan,controls,run};
