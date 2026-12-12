@@ -6,19 +6,19 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 887
-- Files with full headers: 811
-- Files with lite headers: 76
-- Files with any headers: 887
+- Scanned code files: 890
+- Files with full headers: 813
+- Files with lite headers: 77
+- Files with any headers: 890
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2300
-- Edges: 11576
+- Graph nodes: 2304
+- Edges: 11622
 - DB tables: 281
-- Doctrines: 917
+- Doctrines: 918
 - Impact areas: 215
-- Unresolved code edges: 1068
+- Unresolved code edges: 1070
 - Tables multi-écrivains directs (>=2): 106
 - Avertissements db-write / db-write-via en chevauchement: 13
 
@@ -29,6 +29,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - auth: 15
 - auth-identity: 13
 - auth-passkey: 7
+- authorization: 1
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
@@ -62,13 +63,14 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - platform-ops: 2
 - providers-services: 7
 - purchasing: 62
+- recette: 1
 - recommendations: 6
 - refunds: 13
 - settlement: 3
 - shared: 1
 - shared-cart: 25
 - shared-cart-modal: 7
-- sourcing: 44
+- sourcing: 45
 - supplier-connectivity: 4
 - tracking: 1
 - unsold-resolution: 1
@@ -96,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 144
 - route-manifest: 1
 - schema: 1
-- service: 553
+- service: 556
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -512,6 +514,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/finance-metrics/payments.js — economic-engine-payments-detail (economic-engine, high, full)
 - services/finance-metrics/sales-analysis.js — economic-engine-sales-analysis (economic-engine, high, full)
 - services/fx-engine-rates.js — fx-engine-rates (market, high, full)
+- services/global-authority-grants-admin.js — global-authority-grants-admin (authorization, high, full)
 - services/hub-administration-board.js — hub-administration-board-reader (purchasing, high, full)
 - services/hub-box-shipment-service.js — hub-box-shipment (logistics, high, full)
 - services/hub-dashboard-queries.js — dashboard-hub-dashboard-queries (dashboard, high, full)
@@ -671,6 +674,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/sourcing-certification-gate-a-fixture-harness.js — sourcing-gate-a-fixture-harness (sourcing, high, full)
 - services/sourcing-certification-gate-a.js — sourcing-certification-gate-a (sourcing, high, full)
 - services/sourcing-certification.js — sourcing-certification (sourcing, high, full)
+- services/sourcing-global-access-admin.js — sourcing-global-access-admin (sourcing, high, full)
 - services/sourcing-golden-e2e-service.js — sourcing-golden-e2e-read-model (sourcing, high, full)
 - services/sourcing-human-supplier-qualification.js — sourcing-human-supplier-qualification (sourcing, high, full)
 - services/sourcing-integrity-service.js — sourcing-integrity-health-service (sourcing, high, full)
@@ -820,6 +824,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/commercial-taxonomy-semantics.js -> owner backend-core (commercial-taxonomy-semantic-intent)
 - services/dashboard-rct1-orders.js -> owner backend-core (rct1-orders-readonly-projection)
 - services/g6-hub-recipe-closure.js -> owner backend-core (g6-hub-recipe-closure)
+- services/g6-local-recipe-scope-guard.js -> owner backend-core (g6-local-recipe-scope-guard)
 - services/g6-recipe-po-cancel-service.js -> owner backend-core (g6-recipe-po-cancel-service)
 - services/g6-staging-buyer-identity-guard.js -> owner backend-core (g6-staging-buyer-identity-guard)
 - services/hub-label-pdf.js -> owner backend-core (hub-opaque-labels-pdf)
@@ -905,6 +910,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/product-admin-service.js -> catalog_field_overrides
 - WRITE services/refinery-fr-recheck.js -> catalog_field_overrides
 - WRITE services/catalog-field-sync-application.js -> catalog_field_sync_state
+- WRITE services/global-authority-grants-admin.js -> catalog_global_access_grants
 - WRITE services/catalog-media-recovery.js -> catalog_media_recovery_audit
 - WRITE services/catalog-visual-fr-human-review-write.js -> catalog_media_visual_fr_reviews
 - WRITE services/catalog-product-mutation-service.js -> catalog_media
@@ -942,6 +948,8 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/customs-shipment-service.js -> customs_shipment_parcels
 - WRITE routes/admin-customs-shipments.js -> customs_shipments
 - WRITE services/customs-shipment-service.js -> customs_shipments
+- WRITE services/global-authority-grants-admin.js -> dashboard_global_access_grants
+- WRITE services/global-authority-grants-admin.js -> decision_signal_global_access_grants
 - WRITE routes/admin/delete-order-cascade.js -> disputes
 - WRITE services/dispute-mutation-service.js -> disputes
 - WRITE services/economic-cost-budget-service.js -> economic_cost_budget_revisions
@@ -960,9 +968,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/pricing-period-structure.js -> economic_structure_cost_events
 - WRITE routes/modules.js -> fabrics
 - WRITE bootstrap/startup-migrations.js -> finance_config
-- WRITE routes/admin-costing.js -> finance_config
-- WRITE routes/admin-finance-config.js -> finance_config
-- WRITE services/economic-config.js -> finance_config
 
 ## DB Write-Via Edges (délégation déclarée)
 

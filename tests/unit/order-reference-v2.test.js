@@ -48,8 +48,16 @@ describe('V2 order and unit identity #5741', () => {
     expect(v2.CAPACITY_PER_LETTER).toBe(1048576);
     // Check full capacity without one million Jest assertion calls.
     const all = new Set();
-    for(let i=0;i<v2.CAPACITY_PER_LETTER;i++) all.add(v2.encodeSlot(i,721));
+    let mixed = 0;
+    for(let i=0;i<v2.CAPACITY_PER_LETTER;i++) {
+      const code=v2.encodeSlot(i,721);
+      all.add(code);
+      if(v2.isMixedCode(code)) mixed++;
+    }
     expect(all.size).toBe(v2.CAPACITY_PER_LETTER);
+    expect(mixed).toBe(221184);
+    expect(v2.MIXED_CAPACITY_PER_LETTER).toBe(mixed);
+    expect(v2.MIXED_CAPACITY_PER_LETTER*26).toBe(5750784);
     expect(()=>v2.encodeSlot(v2.CAPACITY_PER_LETTER,0)).toThrow('ORDER_REFERENCE_V2_CURSOR_INVALID');
   });
   test('separate V2 opt-in is off by default', () => {
@@ -59,15 +67,34 @@ describe('V2 order and unit identity #5741', () => {
   test('root reservation uses returned immutable offset and monotonic slot', async () => {
     const query=jest.fn().mockResolvedValueOnce({rows:[{slot:0,code_offset:0}]})
       .mockResolvedValueOnce({rows:[{slot:1,code_offset:0}]})
+      .mockResolvedValueOnce({rows:[{slot:2,code_offset:0}]})
+      .mockResolvedValueOnce({rows:[{slot:3,code_offset:0}]})
+      .mockResolvedValueOnce({rows:[{slot:4,code_offset:0}]})
       .mockResolvedValueOnce({rows:[]});
     const scope={marketId:'m1',relaisId:'r1',marketCode:'KM',relayCode:'MO01',letter:'B'};
     const a=await v2.reserveRoot({query},scope);
     const b=await v2.reserveRoot({query},scope);
-    expect(a.reference).toBe('KM-MO01-BAAAA00');
+    expect(a.reference).toBe('KM-MO01-BA87X00');
+    expect(b.reference).toBe('KM-MO01-BYV6600');
+    expect(query).toHaveBeenCalledTimes(5);
     expect(b.reference).not.toBe(a.reference);
     expect(a.letter).toBe(b.letter);
     expect(query.mock.calls[0][0]).toContain('ON CONFLICT(market_id,relais_id,letter)');
     await expect(v2.reserveRoot({query},scope)).rejects.toThrow('ORDER_REFERENCE_V2_LETTER_EXHAUSTED');
+  });
+  test('historical roots remain readable; only new emissions are filtered', () => {
+    expect(v2.isOrderReference('KM-IT01-ASNLQ00')).toBe(true);
+    expect(v2.buildUnitReference('KM-IT01-ASNLQ00',1)).toBe('KM-IT01-ASNLQ01');
+    for (const code of ['7N4Q','74NQ','N7Q4']) expect(v2.isMixedCode(code)).toBe(true);
+    for (const code of ['SNLQ','2345','7NQX','7N41','7I4Q']) expect(v2.isMixedCode(code)).toBe(false);
+  });
+  test('saturation measures the remaining mixed slots, not the old numerical bound', async () => {
+    const query=jest.fn().mockResolvedValue({rows:[
+      {letter:'A',next_index:1048571,code_offset:721},
+      {letter:'B',next_index:1048570,code_offset:721},
+      {letter:'C',next_index:1048576,code_offset:721}
+    ]});
+    expect(await v2.saturatedLetters({query},{marketId:'m',relaisId:'r'})).toEqual(new Set(['A','C']));
   });
   test('unit reservations preserve exact sold line and global ordinal', async () => {
     const query=jest.fn().mockResolvedValue({rowCount:2});
