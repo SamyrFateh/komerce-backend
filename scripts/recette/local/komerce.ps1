@@ -131,6 +131,7 @@ try{
  }
  $proc=[Diagnostics.Process]::Start($psi)
  if($Command -in @('test','resume','retest','batch')){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}
+ Write-Host ('[RUNNER EXIT] '+$proc.ExitCode)
  exit $proc.ExitCode
 }catch{
  $message=$_.Exception.Message

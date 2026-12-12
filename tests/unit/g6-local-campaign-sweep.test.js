@@ -456,3 +456,21 @@ test('generic pre-receipt fence rejects unacknowledged writes, foreign scope and
  expect(()=>validatePrefix({...report,checkpoint_refusals:{N11:{status:'RUNNING'}}},log,identity)).toThrow('LOCAL_DIAGNOSTIC_SIDE_EFFECTS_REQUIRE_REVIEW');
  expect(()=>validatePrefix({...report,steps:steps.slice(0,5)},log,identity)).toThrow('LOCAL_DIAGNOSTIC_PREFIX_PROOF');
 });
+
+test('progress separates cells traversed from independently or canonically proven cells',()=>{
+ const {progress}=require('../../scripts/recette/local/campaign-sweep');
+ const r={cells:[{key:'a',status:'PASS'},{key:'b',status:'COVERED_CANONICAL'},{key:'c',status:'HISTORICAL_RECONCILED'},{key:'d',status:'PREREQ'},{key:'e',status:'REVIEW_REQUIRED'},{key:'f',status:'SHARED_PENDING'}]};
+ expect(progress(r,4)).toEqual({visited:4,total:6,remaining_to_visit:2,covered:2,remaining_to_prove:4,coverage_pct:33.3,review:1,prereq:1,shared_pending:1,historical:1});
+ expect(()=>progress(r,7)).toThrow('LOCAL_SWEEP_PROGRESS_INVALID');
+});
+test('interruption recovery is pre-dispatch only and refuses an active durable fence',()=>{
+ const {interruptionCandidate}=require('../../scripts/recette/local/campaign-sweep');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'g6-resume-'));
+ try{
+  const a={started_at:'2026-12-12T11:12:47.131Z',dispatch_state:'VERIFYING_FROZEN'},x={key:'N06-KM',status:'PREREQ',attempts:[a]},r={completed_pass:false,safety_hold:false,pending_cell:x.key,cells:[x]};
+  expect(interruptionCandidate(r,dir,identity,'dry-run').legacy).toBe(false);
+  a.dispatch_state='ADAPTER_ENTERED';expect(()=>interruptionCandidate(r,dir,identity,'dry-run')).toThrow('LOCAL_SWEEP_INTERRUPTED_LEGACY_UNPROVEN');
+  a.dispatch_state='VERIFYING_FROZEN';fs.writeFileSync(path.join(dir,'g6-local-M02-pending-'+identity.db_fingerprint+'.json'),'{}');
+  expect(()=>interruptionCandidate(r,dir,identity,'dry-run')).toThrow('LOCAL_SWEEP_INTERRUPTED_RECONCILE_FIRST');
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});

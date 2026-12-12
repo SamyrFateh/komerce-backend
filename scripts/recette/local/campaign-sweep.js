@@ -219,6 +219,38 @@ function summary(r){
  const groups={};for(const x of r.cells.filter(x=>!['PASS','COVERED_CANONICAL'].includes(x.status)))for(const reason of new Set([x.reason||x.status,...(x.blockers||[])]))(groups[reason]??=[]).push(x.key);
  return {...counts,reused_nominal_suffixes:r.cells.filter(x=>x.status==='PASS'&&x.execution_mode===reusedSuffix.MODE).length,inline_nominal_refusals:r.cells.filter(x=>x.status==='PASS'&&x.execution_mode===inlineRefusals.MODE).length,total:r.cells.length,causes:Object.entries(groups).map(([reason,keys])=>({reason,count:keys.length,keys}))};
 }
+function progress(r,visited){
+ const counts=summary(r),covered=counts.PASS+counts.COVERED_CANONICAL;
+ check(Number.isSafeInteger(visited)&&visited>=0&&visited<=counts.total,'LOCAL_SWEEP_PROGRESS_INVALID');
+ return {visited,total:counts.total,remaining_to_visit:counts.total-visited,covered,remaining_to_prove:counts.total-covered,coverage_pct:Number((100*covered/counts.total).toFixed(1)),review:counts.REVIEW_REQUIRED,prereq:counts.PREREQ,shared_pending:counts.SHARED_PENDING,historical:counts.HISTORICAL_RECONCILED};
+}
+function interruptionCandidate(r,cache,i,mode){
+ check(mode==='dry-run'&&r.completed_pass===false&&r.safety_hold===false&&r.pending_cell&&!fs.existsSync(stockLock(cache,i)),'LOCAL_SWEEP_INTERRUPTED_RECONCILE_FIRST');
+ const x=r.cells.find(z=>z.key===r.pending_cell),a=x?.attempts?.at(-1);
+ check(x&&a&&!a.ended_at&&Number.isFinite(Date.parse(a.started_at))&&!a.inline_requested?.length&&!a.execution_mode&&['PREREQ','SAFE_RETRY','NOT_RUN','SHARED_PENDING'].includes(x.status),'LOCAL_SWEEP_INTERRUPTED_ATTEMPT_SCOPE');
+ if(a.dispatch_state==='VERIFYING_FROZEN')return {x,a,legacy:false};
+ check(r.pass_number===6&&x.key==='N06-KM'&&a.runner_sha==='6e94d2df5517dc55939f26254fa85599d777417e'&&a.started_at==='2026-12-12T11:12:47.131Z'&&r.sha==='a3cbbfaa5f7413713435f26de5bc0c11186a12a8'&&r.db_fingerprint==='fe7f91d374d2cd65f0834159'&&!dirs(cache).some(n=>n.startsWith('g6-local-N06-')),'LOCAL_SWEEP_INTERRUPTED_LEGACY_UNPROVEN');
+ return {x,a,legacy:true};
+}
+async function recoverPreDispatch(r,cache,identity,env,mode){
+ const {x,a,legacy}=interruptionCandidate(r,cache,identity,mode);
+ if(legacy){
+  const {createRequire}=require('node:module'),req=createRequire(path.join(env.KOMERCE_RECIPE_RUNTIME,'package.json')),{Client}=req('pg');
+  const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:10000,options:'-c default_transaction_read_only=on'});
+  try{
+   await db.connect();
+   const {rows:[target]}=await db.query("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
+   require('./m06-stage-checkpoint').assertLocalDbIdentity(target,await req('./services/target-identity').computeDbFingerprint(db),identity.db_fingerprint);
+   const {rows:[z]}=await db.query("SELECT (SELECT count(*)::int FROM orders WHERE created_at >= $1::timestamptz) orders,(SELECT count(*)::int FROM product_market_price_draft_events WHERE created_at >= $1::timestamptz) price_events",[a.started_at]);
+   check(z?.orders===0&&z.price_events===0,'LOCAL_SWEEP_INTERRUPTED_PG_EFFECTS');
+  }finally{await db.end().catch(()=>{});}
+ }
+ check(!fs.existsSync(stockLock(cache,identity)),'LOCAL_SWEEP_INTERRUPTED_LOCK_APPEARED');
+ a.ended_at=new Date().toISOString();a.status='SAFE_RETRY';a.reason='LOCAL_PRE_DISPATCH_INTERRUPTION_NO_WRITE';a.recovery={legacy,dispatch_proven_absent:true};
+ x.status='SAFE_RETRY';x.reason=a.reason;x.blockers=[];r.pending_cell=null;
+ r.interrupted_passes??=[];r.interrupted_passes.push({pass:r.pass_number,cell:x.key,attempt:a.started_at,reason:a.reason});
+ console.log('[REPRISE SANS ECRITURE] '+x.key);
+}
 async function run({env,identity,getHealth,inventory,mode='sweep'}){
  const passStarted=process.hrtime.bigint();const elapsed=start=>Number((process.hrtime.bigint()-start)/1000000n);
  const cells=registry.executionOrder(registry.expand());registry.assertReady(cells);
@@ -231,7 +263,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   const marker=read(fence);file=path.resolve(marker.report);out=path.dirname(file);
   check(marker.sha===identity.sha&&marker.db_fingerprint===identity.db_fingerprint&&path.dirname(out)===cache,'LOCAL_SWEEP_FENCE_DRIFT');
   r=read(file);
-  check(r.mode==='LOCAL_EXHAUSTIVE_SWEEP_V1'&&r.sha===identity.sha&&r.db_fingerprint===identity.db_fingerprint&&r.pending_cell===null&&r.completed_pass===true,'LOCAL_SWEEP_INTERRUPTED_RECONCILE_FIRST');
+  check(r.mode==='LOCAL_EXHAUSTIVE_SWEEP_V1'&&r.sha===identity.sha&&r.db_fingerprint===identity.db_fingerprint&&(r.pending_cell===null&&r.completed_pass===true||mode==='dry-run'&&r.completed_pass===false&&r.pending_cell),'LOCAL_SWEEP_INTERRUPTED_RECONCILE_FIRST');
   check(r.cells.length===cells.length&&r.cells.every((x,j)=>x.key===cells[j].key),'LOCAL_SWEEP_MATRIX_DRIFT');
  }else{
   check(!fs.existsSync(fence),'LOCAL_CAMPAIGN_ALREADY_STARTED_RECONCILE_FIRST');
@@ -239,6 +271,8 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   r={mode:'LOCAL_EXHAUSTIVE_SWEEP_V1',sha:identity.sha,db_fingerprint:identity.db_fingerprint,certified:false,external_effects:false,pending_cell:null,completed_pass:false,safety_hold:false,pass_number:0,cells:cells.map(c=>({key:c.key,status:'NOT_RUN',attempts:[]}))};
  }
  const save=()=>{r.summary=summary(r);atomic(file,r);};
+ const interrupted=r.completed_pass===false&&r.pending_cell!==null;
+ if(interrupted)interruptionCandidate(r,cache,identity,mode);
  const verifyN38Isolated=(c,p)=>{if(c.profile==='N38'&&p.execution_mode===inlineRefusals.MODE){const retained=isolatedPrior(cache,c,identity,env.KOMERCE_RECIPE_RUNTIME);check(retained&&JSON.stringify(retained)===JSON.stringify(p.checkpoint?.isolated_failure_and_recovery),'LOCAL_INLINE_N38_RETAINED_PROOF_DRIFT');}};
  const verifyProof=x=>{
   const f=path.join(out,x.key+'.proof.json'),b=fs.readFileSync(f);check(hash(b)===x.proof_sha256,'LOCAL_SWEEP_RETAINED_PROOF_DRIFT');const p=JSON.parse(b.toString('utf8'));
@@ -314,6 +348,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   if(frozen){const current=await quarantine.verify(quarantineArgs);check(current.report_sha256===frozen.report_sha256&&current.lock_sha256===frozen.lock_sha256,'LOCAL_QUARANTINE_LEDGER_DRIFT');}
   for(const old of diagnosticOrders){const fresh=await diagnostic.verifyFile(quarantineArgs,old.archive,r.cells);check(JSON.stringify(fresh)===JSON.stringify(old),'LOCAL_DIAGNOSTIC_ARCHIVE_DRIFT');}
  };
+ if(interrupted){await attest();await verifyFrozen();await recoverPreDispatch(r,cache,identity,env,mode);save();}
  r.completed_pass=false;r.pass_number++;r.inventory=inventory;r.runner_revisions??=[];r.runner_revisions.push({pass:r.pass_number,sha:runnerSha});
  r.pending_write=await inspectPending(cache,identity,env);save();
  console.log('RAPPORT '+file);
@@ -338,7 +373,12 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  }
  passMetrics.bulk_admission_ms=elapsed(censusStarted);save();
  const executionStarted=process.hrtime.bigint();
+ let visited=0;
+ const emitProgress=()=>{r.progress=progress(r,visited);save();const p=r.progress;console.log('[PROGRESSION] '+p.visited+'/'+p.total+' parcourues | reste '+p.remaining_to_visit+' a parcourir | '+p.covered+'/'+p.total+' couvertes ('+p.coverage_pct+'%) | '+p.remaining_to_prove+' a prouver | '+p.review+' revue | '+p.prereq+' prerequis | '+p.shared_pending+' dependances | '+passMetrics.direct_adapter_attempts+' tirs directs / '+passMetrics.suffix_adapter_attempts+' suffixes');};
+ emitProgress();
  for(const j of executionIndices(cells)){
+  let visitComplete=true;
+  try{
   const c=cells[j],x=r.cells[j];
   if(['PASS','HISTORICAL_RECONCILED','REVIEW_REQUIRED'].includes(x.status))continue;
   const row=byKey.get(x.key);
@@ -398,11 +438,12 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    if(!inlineRefusals.validIsolatedN38(inlineIsolatedN38,identity)){requestedInline.splice(requestedInline.indexOf('N38'),1);inlineIsolatedN38=null;}
   }
   if(reuseAdmission)passMetrics.redundant_admissions_skipped++;
-  const before=new Set(dirs(cache));r.pending_cell=c.key;x.blockers=[];x.attempts.push({started_at:new Date().toISOString(),runner_sha:runnerSha,...(reuseAdmission?{admission_mode:'CENSUS_READY_RUNTIME_REVALIDATES'}:{}),...(requestedInline.length?{inline_requested:requestedInline}:{})});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
+  const before=new Set(dirs(cache));r.pending_cell=c.key;x.blockers=[];x.attempts.push({started_at:new Date().toISOString(),runner_sha:runnerSha,dispatch_state:'VERIFYING_FROZEN',...(reuseAdmission?{admission_mode:'CENSUS_READY_RUNTIME_REVALIDATES'}:{}),...(requestedInline.length?{inline_requested:requestedInline}:{})});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
   let p;
   try{
    const h=registry.handlers[c.profile];
-   if(!readonly(c))await verifyFrozen();
+   if(!readonly(c)){console.log('[CONTROLE QUARANTAINES] '+c.key);await verifyFrozen();console.log('[VERT QUARANTAINES] '+c.key);}
+   x.attempts.at(-1).dispatch_state='ADAPTER_ENTERED';save();
    passMetrics.direct_adapter_attempts++;
    p=await require(h.module).run({env:{...env,KOMERCE_RECIPE_HEADLESS:'1'},identity,getHealth,market:c.market,scenario:c.profile,branch:c.branch,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family),...(requestedInline.length?{inlineRefusals:requestedInline}:{}),...(inlineIsolatedN38?{inlineIsolatedN38}:{}),...(shared?{sharedRefundProof:shared}:{}),...(isolated?{retainedIsolatedProof:isolated}:{})});
    await attest();if(!readonly(c))await verifyFrozen();
@@ -425,11 +466,12 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   for(const key of inlineRefusals.holdUncertain(r.cells,requestedInline,x.status,c.key))console.log('[REVUE CHECKPOINT] '+key);
   x.attempts.at(-1).ended_at=new Date().toISOString();x.attempts.at(-1).status=x.status;x.attempts.at(-1).reason=x.reason||null;r.pending_cell=null;save();
   console.log((x.status==='PASS'?'[VERT] ':'[ROUGE] ')+c.key+' '+(x.reason||x.verdict));
+  }catch(e){visitComplete=false;throw e;}finally{if(visitComplete&&r.pending_cell===null){visited++;emitProgress();}}
  }
  for(const x of r.cells){const row=byKey.get(x.key);if(row.kind==='SHARED')resolveShared(x,row);}
- await attest();r.pending_write=await inspectPending(cache,identity,env);r.completed_pass=true;r.verdict='LOCAL_EXHAUSTIVE_SWEEP_REVIEW_REQUIRED';
+ emitProgress();await attest();r.pending_write=await inspectPending(cache,identity,env);r.completed_pass=true;r.verdict='LOCAL_EXHAUSTIVE_SWEEP_REVIEW_REQUIRED';
  r.pass_metrics??=[];r.pass_metrics.push({pass:r.pass_number,runner_sha:runnerSha,elapsed_ms:elapsed(passStarted),execution_and_readback_ms:elapsed(executionStarted),...passMetrics,scope:'OBSERVED_SWEEP_NOT_COMPARATIVE_SPEEDUP'});save();
- console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[]},null,2));
- return {report:file,pass_number:r.pass_number,summary:r.summary,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],certified:false,verdict:r.verdict};
+ console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[]},null,2));
+ return {report:file,pass_number:r.pass_number,summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],certified:false,verdict:r.verdict};
 }
-module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof,optimizationPlan};
+module.exports={progress,interruptionCandidate,run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof,optimizationPlan};
