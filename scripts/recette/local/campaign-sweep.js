@@ -252,7 +252,9 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   const c=cells[j],x=r.cells[j],row=byKey.get(x.key);
   if(row.kind==='SHARED'||['PASS','HISTORICAL_RECONCILED','REVIEW_REQUIRED'].includes(x.status))continue;
   if(reusedSuffix.supports(c.profile)){
-   const source=chooseNominal(c);r.bulk_admission.rows.push({key:c.key,status:source?'READY_SUFFIX':'DEFERRED_NOMINAL_REFERENCE',reason:source?null:'LOCAL_SUFFIX_NOMINAL_REFERENCE_REQUIRED',source:source?.key||null});continue;
+   try{const source=chooseNominal(c);r.bulk_admission.rows.push({key:c.key,status:source?'READY_SUFFIX':'DEFERRED_NOMINAL_REFERENCE',reason:source?null:'LOCAL_SUFFIX_NOMINAL_REFERENCE_REQUIRED',source:source?.key||null});}
+   catch(e){r.bulk_admission.rows.push({key:c.key,status:'BLOCKED',reason:clean(e)});}
+   continue;
   }
   const reason=prerequisite(c,inventory,admissionVersion);
   let a={key:c.key,status:reason?'BLOCKED':'NOT_PROBED',reason:reason||null};
@@ -311,11 +313,12 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    if(!a.ready){reason=a.legs.find(x=>x.status==='BLOCKED')?.reason||'LOCAL_BULK_ADMISSION_REQUIRED';blockers.push(reason);}
   }
   if(reason){x.status='PREREQ';x.reason=reason;x.blockers=[...new Set([...blockers,reason])];save();console.log('[ORANGE] '+c.key+' '+reason);continue;}
-  const before=new Set(dirs(cache));r.pending_cell=c.key;x.blockers=[];x.attempts.push({started_at:new Date().toISOString(),runner_sha:runnerSha});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
+  const requestedInline=c.key===inlineRefusals.SOURCE?inlineRefusals.eligible(r.cells):[];
+  const before=new Set(dirs(cache));r.pending_cell=c.key;x.blockers=[];x.attempts.push({started_at:new Date().toISOString(),runner_sha:runnerSha,...(requestedInline.length?{inline_requested:requestedInline}:{})});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
   let p;
   try{
    const h=registry.handlers[c.profile];
-   p=await require(h.module).run({env:{...env,KOMERCE_RECIPE_HEADLESS:'1'},identity,getHealth,market:c.market,scenario:c.profile,branch:c.branch,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family),...(c.key===inlineRefusals.SOURCE?{inlineRefusals:inlineRefusals.eligible(r.cells)}:{}),...(shared?{sharedRefundProof:shared}:{}),...(isolated?{retainedIsolatedProof:isolated}:{})});
+   p=await require(h.module).run({env:{...env,KOMERCE_RECIPE_HEADLESS:'1'},identity,getHealth,market:c.market,scenario:c.profile,branch:c.branch,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family),...(requestedInline.length?{inlineRefusals:requestedInline}:{}),...(shared?{sharedRefundProof:shared}:{}),...(isolated?{retainedIsolatedProof:isolated}:{})});
    await attest();
    if(positive(c,p,identity)){check(readonly(c)||!fs.existsSync(stockLock(cache,identity)),'LOCAL_SWEEP_PASS_WITH_PENDING_INTENT');record(c,x,p);}
    else{
@@ -330,6 +333,8 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    else if(readonly(c))r.safety_hold=true;
    await attest();
   }
+  // If the source failed after a possible write, never replay its requested side probes.
+  for(const key of inlineRefusals.holdUncertain(r.cells,requestedInline,x.status))console.log('[REVUE CHECKPOINT] '+key);
   x.attempts.at(-1).ended_at=new Date().toISOString();x.attempts.at(-1).status=x.status;x.attempts.at(-1).reason=x.reason||null;r.pending_cell=null;save();
   console.log((x.status==='PASS'?'[VERT] ':'[ROUGE] ')+c.key+' '+(x.reason||x.verdict));
  }

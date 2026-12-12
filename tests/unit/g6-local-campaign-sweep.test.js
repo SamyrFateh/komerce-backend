@@ -159,3 +159,11 @@ test('N11 inline proof is bound to the exact draft PO and three refusals before 
  expect(()=>inline.validateCheckpoint('N11',{...p,writes:[...p.writes.slice(0,4),{key:'internal-payment-auth'}]},b)).toThrow('LOCAL_INLINE_REFUSAL_CHECKPOINT_ORDER');
  expect(()=>inline.validateCheckpoint('N11',p,{...b,pending:'N11_NO_ENGAGEMENT_ORACLE'})).toThrow('LOCAL_INLINE_REFUSAL_STAGES');
 });
+
+test('uncertain nominal source holds requested side probes without invalidating existing passes',()=>{
+ const ledger=[{key:'N11-KM',status:'PREREQ',reason:'OLD'},{key:'N12-KM',status:'PASS'}];
+ expect(inline.holdUncertain(ledger,['N11','N12'],'SAFE_RETRY')).toEqual([]);
+ expect(inline.holdUncertain(ledger,['N11','N12'],'REVIEW_REQUIRED')).toEqual(['N11-KM']);
+ expect(ledger[0]).toMatchObject({status:'REVIEW_REQUIRED',reason:'LOCAL_INLINE_REFUSAL_SOURCE_UNCERTAIN',prior_classification:{status:'PREREQ',reason:'OLD'}});
+ expect(ledger[1].status).toBe('PASS');expect(inline.eligible(ledger)).toEqual([]);
+});

@@ -18,6 +18,17 @@ const UUID=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,HASH=/^[a-f0-9]{64}$/;
 function eligible(ledger){
  return PROFILES.filter(p=>ledger.some(x=>x.key===p+'-KM'&&['NOT_RUN','PREREQ','SAFE_RETRY'].includes(x.status)));
 }
+function holdUncertain(ledger,requested,sourceStatus){
+ if(sourceStatus!=='REVIEW_REQUIRED')return [];
+ const held=[];
+ for(const profile of requested||[]){
+  const x=ledger.find(z=>z.key===profile+'-KM');
+  if(!PROFILES.includes(profile)||!x||!['NOT_RUN','PREREQ','SAFE_RETRY'].includes(x.status))continue;
+  x.prior_classification={status:x.status,reason:x.reason||null,blockers:x.blockers||[]};
+  x.status='REVIEW_REQUIRED';x.reason='LOCAL_INLINE_REFUSAL_SOURCE_UNCERTAIN';x.blockers=[x.reason];x.source_reference={key:SOURCE};held.push(x.key);
+ }
+ return held;
+}
 function validateCheckpoint(profile,p,b){
  check(PROFILES.includes(profile)&&b?.status==='PASS'&&b.profile===profile&&UUID.test(b.po_id||'')&&equal(b.order,p.order),'LOCAL_INLINE_REFUSAL_SCOPE');
  const stages=STAGES[profile];check(b.pending===null&&b.steps?.length===2&&b.steps.every((x,i)=>x.id===stages[i]&&x.state==='PASS'),'LOCAL_INLINE_REFUSAL_STAGES');
@@ -45,4 +56,4 @@ function assertResult(c,p){
 function assertLink(c,result,source,identity){
  check(assertResult(c,result)&&equal(result,makeResult(c.profile,source,identity)),'LOCAL_INLINE_REFUSAL_LINK_DRIFT');return true;
 }
-module.exports={MODE,SOURCE,PROFILES,STAGES,eligible,validateCheckpoint,makeResult,assertResult,assertLink};
+module.exports={MODE,SOURCE,PROFILES,STAGES,eligible,holdUncertain,validateCheckpoint,makeResult,assertResult,assertLink};
