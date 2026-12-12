@@ -129,8 +129,39 @@ async function inspectPending(cache,identity,env){
  }catch(e){result.diagnostic=clean(e);}
  return result;
 }
+// An old interrupted M02 can be completed by the native pickup recovery
+// adapter. Preserve it without pretending its historical stages ran on this SHA.
+async function retainedLegacyM02(cache,i,env){
+ const fence=path.join(cache,'m02-legacy-pickup-resume-'+i.db_fingerprint+'.json');
+ if(!fs.existsSync(fence))return null;
+ const marker=read(fence),f=path.resolve(marker.report),dir=path.dirname(f);
+ check(path.dirname(dir)===cache&&path.basename(f)==='report.json'&&marker.sha===i.sha&&marker.db_fingerprint===i.db_fingerprint&&marker.automatic_replay===false,'LOCAL_SWEEP_LEGACY_FENCE_DRIFT');
+ const bytes=fs.readFileSync(f),r=JSON.parse(bytes.toString('utf8')),arch=path.join(dir,'original-pending-lock.json');
+ check(r.mode==='LOCAL_LEGACY_M02_PICKUP_RESUME'&&r.verdict==='LEGACY_M02_PICKUP_RECONCILED_NOT_CURRENT_FULL_CELL'&&r.lock_cleared===true&&r.fence_reserved===true&&r.external_effects===false&&r.full_chain_certified===false&&r.sha===i.sha&&r.db_fingerprint===i.db_fingerprint&&r.prior_sha!==i.sha&&/^[a-f0-9]{40}$/.test(r.prior_sha),'LOCAL_SWEEP_LEGACY_NOT_RECONCILED');
+ check(r.order?.id===marker.order?.id&&r.order?.reference===marker.order?.reference&&/^KM-/.test(r.order.reference)&&r.session?.id===r.session_id&&r.session.status==='CONSUMED'&&r.session.selected===1&&r.session.collected===1&&r.session.foreign_items===0&&r.session.opened_by===r.scope?.agent_id,'LOCAL_SWEEP_LEGACY_PICKUP_SCOPE');
+ check(r.writes?.map(w=>w.key).join(',')==='credential,open,attest-unit,confirm'&&r.writes.every((w,j)=>w.state==='HTTP_ACK'&&w.http===[201,200,200,200][j])&&r.writes[3].endpoint==='/api/pickup/client-session/'+r.session_id+'/confirm','LOCAL_SWEEP_LEGACY_WRITES_DRIFT');
+ check(hash(fs.readFileSync(arch))===r.archived_lock_sha256&&hash(fs.readFileSync(path.join(dir,'pickup-final.png')))===r.screenshot_sha256,'LOCAL_SWEEP_LEGACY_ARTIFACT_DRIFT');
+ const archived=read(arch),oldPath=path.resolve(archived.report);
+ check(archived.sha===r.prior_sha&&archived.db_fingerprint===i.db_fingerprint&&path.dirname(path.dirname(oldPath))===cache,'LOCAL_SWEEP_LEGACY_ARCHIVE_SCOPE');
+ const oldBytes=fs.readFileSync(oldPath),old=JSON.parse(oldBytes.toString('utf8'));
+ check(old.sha===r.prior_sha&&old.db_fingerprint===i.db_fingerprint&&old.scenario_id==='M02'&&old.market==='KM'&&old.run_id===archived.run_id&&old.order?.id===r.order.id&&old.order.reference===r.order.reference&&old.steps?.filter(x=>x.state==='PASS').map(x=>x.id).join(',')==='BUYER,RELAY_CASH,LOCAL_RELAY_AVAILABLE'&&old.failure?.stage==='LOCAL_CLIENT_PICKUP','LOCAL_SWEEP_LEGACY_HISTORY_SCOPE');
+ const {createRequire}=require('node:module'),req=createRequire(path.join(env.KOMERCE_RECIPE_RUNTIME,'package.json')),{Client}=req('pg');
+ const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});
+ try{
+  await db.connect();
+  const {rows:[t]}=await db.query("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
+  const fp=await req('./services/target-identity').computeDbFingerprint(db);
+  check(t.name==='komerce_m06_test'&&t.host==='127.0.0.1'&&Number(t.port)===5433&&t.ro==='on'&&fp.fingerprint===i.db_fingerprint,'LOCAL_SWEEP_LEGACY_DB_DRIFT');
+  const {rows:[o]}=await db.query("SELECT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,m.code market,(SELECT count(*)::int FROM cash_collections c WHERE c.order_id=o.id) cash_count,(SELECT count(*)::int FROM scans x WHERE x.order_id=o.id AND x.step='collected') collected_scans FROM orders o JOIN markets m ON m.id=o.market_id WHERE o.id=$1 AND o.reference=$2",[r.order.id,r.order.reference]);
+  check(o?.market==='KM'&&o.status==='collected'&&o.payment_status==='paid'&&o.user_id===r.scope.user_id&&o.relais_id===r.scope.relais_id&&o.cash_count===1&&o.collected_scans===1,'LOCAL_SWEEP_LEGACY_ORDER_DRIFT');
+  const {rows:[session]}=await db.query("SELECT s.status,s.opened_by,(SELECT count(*)::int FROM pickup_client_session_items x WHERE x.session_id=s.id AND x.order_id=$2 AND x.reference_ordinal=1 AND x.collection_scan_id IS NOT NULL) collected,(SELECT count(*)::int FROM pickup_client_session_items x WHERE x.session_id=s.id) total FROM pickup_client_sessions s WHERE s.id=$1 AND s.user_id=$3 AND s.relais_id=$4",[r.session_id,o.id,o.user_id,o.relais_id]);
+  check(session?.status==='CONSUMED'&&session.opened_by===r.scope.agent_id&&session.collected===1&&session.total===1,'LOCAL_SWEEP_LEGACY_SESSION_DRIFT');
+  const oracle=await req('./scripts/recette/canonical/local-stock-oracles').assertNoHubOrTransport(db,o.id,'collected');
+  return {source:f,source_sha256:hash(bytes),historical_sha:r.prior_sha,pickup_sha:i.sha,original_report_sha256:hash(oldBytes),order:r.order,session_id:r.session_id,oracle,current_full_cell:false};
+ }finally{await db.end().catch(()=>{});}
+}
 function summary(r){
- const counts={PASS:0,PREREQ:0,SAFE_RETRY:0,REVIEW_REQUIRED:0,NOT_RUN:0};
+ const counts={PASS:0,HISTORICAL_RECONCILED:0,PREREQ:0,SAFE_RETRY:0,REVIEW_REQUIRED:0,NOT_RUN:0};
  for(const x of r.cells)counts[x.status]++;
  const groups={};for(const x of r.cells.filter(x=>x.status!=='PASS'))for(const reason of new Set([x.reason||x.status,...(x.blockers||[])]))(groups[reason]??=[]).push(x.key);
  return {...counts,total:r.cells.length,causes:Object.entries(groups).map(([reason,keys])=>({reason,count:keys.length,keys}))};
@@ -160,12 +191,23 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   const x=r.cells[j];check(positive(cells[j],verifyProof(x),identity),'LOCAL_SWEEP_RETAINED_PROOF_SCOPE');
   if(x.prior){const p=priorStorefront(cache,cells[j],identity);check(p&&p.source===x.prior.source&&p.source_sha256===x.prior.sha256,'LOCAL_SWEEP_PRIOR_PROOF_DRIFT');}
  }
+ // Resolve the legacy marker before any new transaction. A malformed
+ // recovery report is not permission to start M02 again.
+ const legacy=r.cells.find(x=>x.key==='M02-KM');
+ if(legacy&&legacy.status!=='PASS'){
+  try{
+   const proof=await retainedLegacyM02(cache,identity,env);
+   if(proof){if(legacy.historical)check(legacy.historical.source_sha256===proof.source_sha256,'LOCAL_SWEEP_LEGACY_RETAINED_DRIFT');
+    legacy.status='HISTORICAL_RECONCILED';legacy.reason='LOCAL_M02_LEGACY_MIXED_SHA_NO_REPLAY';legacy.blockers=[];legacy.historical=proof;console.log('[VERT HISTORIQUE CONSERVE] M02-KM');
+   }else if(legacy.status==='HISTORICAL_RECONCILED')throw Error('LOCAL_SWEEP_LEGACY_FENCE_MISSING');
+  }catch(e){legacy.status='REVIEW_REQUIRED';legacy.reason=clean(e);legacy.blockers=[];}
+ }
  r.completed_pass=false;r.pass_number++;r.inventory=inventory;r.runner_revisions??=[];r.runner_revisions.push({pass:r.pass_number,sha:runnerSha});
  r.pending_write=await inspectPending(cache,identity,env);save();
  console.log('RAPPORT '+file);
  for(let j=0;j<cells.length;j++){
   const c=cells[j],x=r.cells[j];
-  if(x.status==='PASS'||x.status==='REVIEW_REQUIRED')continue;
+  if(['PASS','HISTORICAL_RECONCILED','REVIEW_REQUIRED'].includes(x.status))continue;
   const version=await attest();
   try{
    if(readonly(c)){const prior=priorStorefront(cache,c,identity);if(prior){record(c,x,prior.proof,prior);save();console.log('[VERT CONSERVE] '+c.key);continue;}}

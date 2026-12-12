@@ -47,3 +47,5 @@ test('group all non-pass cells without counting prerequisites as executed',()=>{
  const r=summary({cells:[{key:'a',status:'PASS'},{key:'b',status:'PREREQ',reason:'LOCK'},{key:'c',status:'PREREQ',reason:'LOCK'},{key:'d',status:'REVIEW_REQUIRED',reason:'UNCERTAIN'}]});
  expect(r).toMatchObject({total:4,PASS:1,PREREQ:2,REVIEW_REQUIRED:1,causes:[{reason:'LOCK',count:2,keys:['b','c']},{reason:'UNCERTAIN',count:1,keys:['d']}]});
 });
+
+ test('mixed-SHA historical reconciliation is not counted as current PASS',()=>{const r=summary({cells:[{key:'M02-KM',status:'HISTORICAL_RECONCILED',reason:'LOCAL_M02_LEGACY_MIXED_SHA_NO_REPLAY'},{key:'N01-KM',status:'PASS'}]});expect(r).toMatchObject({total:2,PASS:1,HISTORICAL_RECONCILED:1,PREREQ:0});});
