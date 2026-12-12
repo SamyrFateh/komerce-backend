@@ -89,6 +89,17 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     app = express();
     app.use(require('cookie-parser')());
     app.use(express.json());
+    // Injection uniquement sur la frontière de réponse HTTP, après le commit métier.
+    app.use((req,res,next)=>{
+      if(req.method==='POST' && req.path==='/api/orders' && req.get('X-G6-Lose-Response')==='1'){
+        const send=res.json.bind(res);
+        res.json=value=>{
+          if(res.statusCode===201 && value?.order?.id) { res.status(500); return send({error:'G6 simulated response failure after commit',code:'G6_RESPONSE_LOST'}); }
+          return send(value);
+        };
+      }
+      next();
+    });
     app.use('/api/orders', require('../../routes/orders'));
     app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: err.message, code: err.code }));
   });
@@ -171,5 +182,70 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     const c=await seed('KM',{sku:true});
     const res=await refuse(c,{});
     expect(res.body.error).toMatch(/combinaison indisponible/i);
+  });
+
+  it.each(['KM','CM','CG'])('G6 N31 %s — snapshot checkout conservé et remboursement sur encaissement figé',async label=>{
+    const c=await seed(label);
+    const ok=await post(c);
+    if(ok.body?.order?.id)trackOrder(ok.body.order.id);
+    expect(ok.status).toBe(201);
+    const orderId=ok.body.order.id;
+    const tx=await db.getClient();
+    try{
+      await tx.query('BEGIN');
+      // État initial payé cash sur fixture uniquement; aucun PSP ni envoi externe.
+      await tx.query("UPDATE orders SET payment_status='paid',payment_mode='cash_relais',stripe_payment_id=NULL WHERE id=$1",[orderId]);
+      const {rows:[order]}=await tx.query('SELECT * FROM orders WHERE id=$1',[orderId]);
+      const frozen=order.fx_snapshot;
+      expect(frozen.market.currency).toBe(c.currency);
+      await tx.query("INSERT INTO cash_collections(order_id,amount_kmf,collected_by,relais_id) VALUES($1,$2,$3,$4)",[orderId,order.total_kmf,buyerId,c.relaisId]);
+      await tx.query('UPDATE product_market_price_drafts SET amount=amount+2000 WHERE market_id=$1 AND product_id=$2',[c.marketId,c.productId]);
+      const {processRefund}=require('../../services/refund-service');
+      const {computeClosingRefund}=require('../../services/order-fx-snapshot');
+      const amount=await computeClosingRefund(tx,order,100);
+      expect(amount.kmf).toBe(Number(order.total_kmf));
+      expect(amount.eur).toBe(Number(order.total_eur));
+      const out=await processRefund(tx,order,amount.kmf,amount.eur,amount.type,'N31 test encaissement figé',buyerId);
+      expect(out.method).toBe('wallet_credit');
+      const {rows:[credit]}=await tx.query('SELECT w.user_id,w.currency,t.amount_kmf FROM wallet_transactions t JOIN wallets w ON w.id=t.wallet_id WHERE t.id=$1',[out.walletTxId]);
+      expect(credit).toMatchObject({user_id:buyerId,currency:c.currency});
+      expect(Number(credit.amount_kmf)).toBe(c.currency==='KMF'?Number(order.total_kmf):Number(frozen.market.amount));
+      const {rows:[after]}=await tx.query('SELECT fx_snapshot,total_kmf,total_eur FROM orders WHERE id=$1',[orderId]);
+      expect(after).toEqual({fx_snapshot:frozen,total_kmf:order.total_kmf,total_eur:order.total_eur});
+      const {rows:[refund]}=await tx.query('SELECT amount_kmf,amount_eur,status FROM refunds WHERE order_id=$1',[orderId]);
+      expect(refund.status).toBe('completed');
+      expect(Number(refund.amount_kmf)).toBe(amount.kmf);
+      expect(Number(refund.amount_eur)).toBe(amount.eur);
+    }finally{await tx.query('ROLLBACK');tx.release();}
+  });
+
+  it('G6 N28 — HTTP 500 après COMMIT, réessai même clé sans double commande',async()=>{
+    const c=await seed('KM'), key=uuid();
+    const before=await effects(c);
+    const preview=await request(app).post('/api/orders/preview').set('Authorization','Bearer '+token).send(body(c));
+    expect(preview.status).toBe(200);
+    const payload=body(c,{expected_total_kmf:preview.body.total_kmf});
+    const send=(lose=false)=>{
+      const req=request(app).post('/api/orders').set('Authorization','Bearer '+token).set('Idempotency-Key',key);
+      if(lose)req.set('X-G6-Lose-Response','1');
+      return req.send(payload);
+    };
+    const first=await send(true);
+    const {rows:claimed}=await db.query('SELECT o.id,o.payment_status FROM orders o JOIN order_checkout_idempotency k ON k.order_id=o.id WHERE k.user_id=$1 AND k.idempotency_key=$2',[buyerId,key]);
+    for(const o of claimed)trackOrder(o.id);
+    expect(first.status).toBe(500);
+    expect(first.body).toMatchObject({code:'G6_RESPONSE_LOST'});
+    expect(first.body.order).toBeUndefined();
+    expect(claimed).toHaveLength(1);
+    expect(claimed[0].payment_status).toBe('pending');
+    const committed=await effects(c);
+    expect(committed.orders-before.orders).toBe(1);
+    expect(committed.items-before.items).toBe(1);
+    expect(committed.cash).toBe(before.cash);
+    expect(committed.purchases).toBe(before.purchases);
+    const retry=await send();
+    expect(retry.status).toBe(200);
+    expect(retry.body).toMatchObject({replayed:true,order:{id:claimed[0].id}});
+    expect(await effects(c)).toEqual(committed);
   });
 });
