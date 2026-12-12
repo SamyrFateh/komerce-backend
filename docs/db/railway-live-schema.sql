@@ -1843,6 +1843,19 @@ END $$;
 
 
 --
+-- Name: guard_finance_operation_closure(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_finance_operation_closure() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'finance_operation_closures are append-only';
+END;
+$$;
+
+
+--
 -- Name: guard_hub_internal_invoice(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3312,6 +3325,247 @@ $$;
 
 
 --
+-- Name: order_reference_unit_label_scope_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.order_reference_unit_label_scope_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.hub_scan_labels l
+    JOIN public.hub_purchase_allocations a ON a.id=l.allocation_id
+    JOIN public.orders o ON o.id=a.order_id
+    WHERE l.id=NEW.label_id AND l.target_type='ARTICLE'
+      AND a.order_id=NEW.order_id AND a.order_item_id=NEW.order_item_id
+      AND l.market_id=a.market_id AND l.market_id=o.market_id AND l.relais_id=o.relais_id
+  ) THEN
+    RAISE EXCEPTION 'ORDER_REFERENCE_V2_LABEL_SCOPE_MISMATCH' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: order_reference_unit_scope_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.order_reference_unit_scope_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $_$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.order_items i JOIN public.orders o ON o.id=i.order_id
+     WHERE i.id=NEW.order_item_id AND o.id=NEW.order_id
+       AND o.reference ~ '^[A-Z]{2}-[A-Z]{2}(0[1-9]|[1-9][0-9])-[A-Z][A-HJ-NP-Z2-9]{4}00$'
+       AND NEW.item_ordinal<=i.quantity
+  ) THEN
+    RAISE EXCEPTION 'ORDER_REFERENCE_V2_UNIT_SCOPE_INVALID' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $_$;
+
+
+--
+-- Name: order_reference_v2_checkout_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.order_reference_v2_checkout_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE
+  expected integer;
+  actual integer;
+  last_ordinal integer;
+  parent public.orders%ROWTYPE;
+BEGIN
+  IF TG_TABLE_NAME='orders' THEN
+    SELECT * INTO parent FROM public.orders WHERE id=NEW.id;
+  ELSE
+    SELECT * INTO parent FROM public.orders WHERE id=NEW.order_id;
+  END IF;
+  IF NOT FOUND THEN RETURN NEW; END IF;
+  IF parent.reference !~ '^[A-Z]{2}-[A-Z]{2}(0[1-9]|[1-9][0-9])-[A-Z][A-HJ-NP-Z2-9]{4}00$' THEN
+    RETURN NEW;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.relais r
+    JOIN public.markets m ON m.id=r.market_id
+    JOIN public.order_delivery_waves w ON w.id=parent.delivery_wave_id
+    WHERE r.id=parent.relais_id AND m.id=parent.market_id
+      AND m.code=left(parent.reference,2) AND r.short_code=substr(parent.reference,4,4)
+      AND w.relais_id=r.id AND w.market_id=m.id AND w.subject_recipient_id=parent.recipient_id
+      AND left(w.client_code,1)=substr(parent.reference,9,1)
+  ) THEN
+    RAISE EXCEPTION 'ORDER_REFERENCE_V2_SCOPE_MISMATCH' USING ERRCODE='23514';
+  END IF;
+  SELECT COALESCE(sum(quantity),0)::integer INTO expected
+    FROM public.order_items WHERE order_id=parent.id;
+  SELECT count(*)::integer,COALESCE(max(ordinal),0)::integer INTO actual,last_ordinal
+    FROM public.order_reference_units WHERE order_id=parent.id;
+  IF expected NOT BETWEEN 1 AND 99 OR expected IS DISTINCT FROM parent.reference_v2_unit_count
+     OR actual<>expected OR last_ordinal<>expected
+     OR EXISTS (
+       SELECT 1 FROM public.order_items i LEFT JOIN public.order_reference_units u
+         ON u.order_item_id=i.id AND u.order_id=i.order_id
+       WHERE i.order_id=parent.id GROUP BY i.id,i.quantity
+       HAVING count(u.ordinal)<>i.quantity
+     ) THEN
+    RAISE EXCEPTION 'ORDER_REFERENCE_V2_UNIT_COVERAGE_INVALID' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $_$;
+
+
+--
+-- Name: order_reference_v2_cursor_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.order_reference_v2_cursor_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='DELETE' THEN
+    RAISE EXCEPTION 'ORDER_REFERENCE_V2_CURSOR_IMMUTABLE' USING ERRCODE='23514';
+  END IF;
+  IF TG_OP='INSERT' THEN
+    IF NEW.next_index<>1 OR NOT EXISTS (
+      SELECT 1 FROM public.relais r WHERE r.id=NEW.relais_id AND r.market_id=NEW.market_id
+    ) THEN
+      RAISE EXCEPTION 'ORDER_REFERENCE_V2_CURSOR_SCOPE_INVALID' USING ERRCODE='23514';
+    END IF;
+  ELSIF NEW.market_id IS DISTINCT FROM OLD.market_id OR
+        NEW.relais_id IS DISTINCT FROM OLD.relais_id OR
+        NEW.letter IS DISTINCT FROM OLD.letter OR
+        NEW.code_offset IS DISTINCT FROM OLD.code_offset OR
+        NEW.next_index<>OLD.next_index+1 THEN
+    RAISE EXCEPTION 'ORDER_REFERENCE_V2_CURSOR_IMMUTABLE' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: order_reference_v2_identity_immutable(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.order_reference_v2_identity_immutable() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'ORDER_REFERENCE_V2_UNIT_IMMUTABLE' USING ERRCODE='23514';
+END $$;
+
+
+--
+-- Name: order_reference_v2_line_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.order_reference_v2_line_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND (NEW.order_id IS DISTINCT FROM OLD.order_id OR NEW.quantity IS DISTINCT FROM OLD.quantity)
+     AND EXISTS (SELECT 1 FROM public.order_reference_units u WHERE u.order_item_id=OLD.id) THEN
+    RAISE EXCEPTION 'ORDER_REFERENCE_V2_SOLD_QUANTITY_IMMUTABLE' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: order_reference_v2_parent_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.order_reference_v2_parent_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $_$
+BEGIN
+  IF OLD.reference ~ '^[A-Z]{2}-[A-Z]{2}(0[1-9]|[1-9][0-9])-[A-Z][A-HJ-NP-Z2-9]{4}00$' THEN
+    IF TG_OP='DELETE' THEN
+      RAISE EXCEPTION 'ORDER_REFERENCE_V2_PARENT_IMMUTABLE' USING ERRCODE='23514';
+    END IF;
+    IF NEW.reference IS DISTINCT FROM OLD.reference OR NEW.market_id IS DISTINCT FROM OLD.market_id
+       OR NEW.relais_id IS DISTINCT FROM OLD.relais_id OR NEW.delivery_wave_id IS DISTINCT FROM OLD.delivery_wave_id
+       OR NEW.recipient_id IS DISTINCT FROM OLD.recipient_id OR NEW.user_id IS DISTINCT FROM OLD.user_id
+       OR NEW.reference_v2_unit_count IS DISTINCT FROM OLD.reference_v2_unit_count THEN
+      RAISE EXCEPTION 'ORDER_REFERENCE_V2_PARENT_IMMUTABLE' USING ERRCODE='23514';
+    END IF;
+  ELSIF TG_OP='UPDATE' AND NEW.reference ~ '^[A-Z]{2}-[A-Z]{2}(0[1-9]|[1-9][0-9])-[A-Z][A-HJ-NP-Z2-9]{4}00$' THEN
+    RAISE EXCEPTION 'ORDER_REFERENCE_V2_NO_RETROACTIVE_REFERENCE' USING ERRCODE='23514';
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END $_$;
+
+
+--
+-- Name: order_reference_v2_receipt_coverage_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.order_reference_v2_receipt_coverage_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE receipt public.international_shipment_relay_receipts%ROWTYPE;
+BEGIN
+  IF TG_TABLE_NAME='international_shipment_relay_receipts' THEN
+    receipt:=NEW;
+  ELSE
+    IF NEW.shipment_receipt_id IS NULL THEN RETURN NEW; END IF;
+    SELECT * INTO receipt FROM public.international_shipment_relay_receipts WHERE id=NEW.shipment_receipt_id;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.order_items i JOIN public.orders o ON o.id=i.order_id
+    WHERE i.id=receipt.order_item_id AND o.reference_v2_unit_count IS NOT NULL
+  ) AND (SELECT count(*) FROM public.order_reference_unit_receipts u WHERE u.shipment_receipt_id=receipt.id)<>receipt.received_qty THEN
+    RAISE EXCEPTION 'ORDER_REFERENCE_V2_RECEIPT_COVERAGE_INVALID' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: order_reference_v2_receipt_scope_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.order_reference_v2_receipt_scope_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.shipment_receipt_id IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.international_shipment_relay_receipts r
+      JOIN public.order_reference_unit_labels b ON b.order_id=NEW.order_id
+        AND b.order_item_id=NEW.order_item_id AND b.ordinal=NEW.ordinal
+      JOIN public.hub_scan_label_box_scans bs ON bs.label_id=b.label_id AND bs.removed_at IS NULL
+      JOIN public.international_shipment_hub_units h ON h.shipment_id=r.shipment_id AND h.physical_unit_id=bs.box_unit_id
+      JOIN public.orders o ON o.id=b.order_id
+      JOIN public.order_items i ON i.id=b.order_item_id AND i.order_id=o.id
+      JOIN public.hub_scan_labels l ON l.id=b.label_id AND l.allocation_id=bs.allocation_id
+      WHERE r.id=NEW.shipment_receipt_id AND r.order_item_id=i.id AND r.received_qty>0
+        AND r.relais_id=o.relais_id AND l.relais_id=o.relais_id AND l.market_id=o.market_id
+        AND i.fulfillment_source='IMPORT' AND (r.box_unit_id IS NULL OR r.box_unit_id=bs.box_unit_id)
+    ) THEN
+      RAISE EXCEPTION 'ORDER_REFERENCE_V2_IMPORT_RECEIPT_SCOPE_INVALID' USING ERRCODE='23514';
+    END IF;
+  ELSIF NOT EXISTS (
+    SELECT 1 FROM public.scans s
+    JOIN public.parcels p ON p.id=s.parcel_id AND p.order_id=s.order_id
+    JOIN public.parcel_items pi ON pi.parcel_id=p.id AND pi.order_item_id=NEW.order_item_id
+    JOIN public.orders o ON o.id=s.order_id
+    JOIN public.order_items i ON i.id=pi.order_item_id AND i.order_id=o.id
+    WHERE s.id=NEW.local_scan_id AND s.order_id=NEW.order_id AND s.step='relais_received'
+      AND s.scanned_by IS NOT NULL AND p.relais_id=o.relais_id
+      AND i.fulfillment_source='LOCAL_STOCK' AND pi.qty_received=i.quantity
+      AND pi.quantity=i.quantity AND pi.qty_shipped=0
+  ) THEN
+    RAISE EXCEPTION 'ORDER_REFERENCE_V2_LOCAL_RECEIPT_SCOPE_INVALID' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: orders_snapshots_immutable(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3407,6 +3661,119 @@ BEGIN
   IF v_other + NEW.qty_received > v_attested THEN
     RAISE EXCEPTION 'parcel_item_not_relay_attested: qty_received % > attesté par le relais % pour l''article %', v_other + NEW.qty_received, v_attested, NEW.order_item_id
       USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: pickup_v2_consumed_session_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.pickup_v2_consumed_session_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF NEW.status='CONSUMED' AND EXISTS (
+   SELECT 1 FROM public.pickup_client_session_items i WHERE i.session_id=NEW.id
+   AND i.reference_ordinal IS NOT NULL AND i.collection_scan_id IS NULL
+ ) THEN RAISE EXCEPTION 'PICKUP_V2_COLLECTION_PROOF_REQUIRED' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: pickup_v2_order_completion_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.pickup_v2_order_completion_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF NEW.reference_v2_unit_count IS NOT NULL AND NEW.status::text IN ('collected','delivered')
+ AND NEW.status IS DISTINCT FROM OLD.status
+ AND (SELECT count(*) FROM public.pickup_client_session_items i
+ JOIN public.pickup_client_sessions s ON s.id=i.session_id AND s.status='CONSUMED'
+ WHERE i.order_id=NEW.id AND i.reference_ordinal IS NOT NULL AND i.collection_scan_id IS NOT NULL)<>NEW.reference_v2_unit_count
+ THEN RAISE EXCEPTION 'PICKUP_V2_COLLECTION_PROOF_REQUIRED' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: pickup_v2_parcel_quantity_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.pickup_v2_parcel_quantity_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE parent_id uuid; total bigint; proof_count bigint;
+BEGIN
+ IF TG_OP='INSERT' AND COALESCE(NEW.qty_collected,0)=0 THEN RETURN NEW; END IF;
+ IF TG_OP='UPDATE' AND NEW.qty_collected IS NOT DISTINCT FROM OLD.qty_collected THEN RETURN NEW; END IF;
+ SELECT o.id INTO parent_id FROM public.order_items i JOIN public.orders o ON o.id=i.order_id
+  WHERE i.id=NEW.order_item_id AND o.reference_v2_unit_count IS NOT NULL FOR UPDATE OF o;
+ IF NOT FOUND THEN RETURN NEW; END IF;
+ IF TG_OP='UPDATE' AND NEW.qty_collected<OLD.qty_collected THEN
+   RAISE EXCEPTION 'PICKUP_V2_COLLECTION_PROOF_IMMUTABLE' USING ERRCODE='23514';
+ END IF;
+ SELECT COALESCE(SUM(pi.qty_collected),0)+NEW.qty_collected INTO total
+  FROM public.parcel_items pi JOIN public.parcels p ON p.id=pi.parcel_id
+  WHERE pi.order_item_id=NEW.order_item_id AND pi.id IS DISTINCT FROM NEW.id AND p.cancelled_at IS NULL;
+ SELECT count(*) INTO proof_count FROM public.pickup_client_session_items i
+  JOIN public.pickup_client_sessions s ON s.id=i.session_id AND s.status='CONSUMED'
+  WHERE i.order_id=parent_id AND i.order_item_id=NEW.order_item_id AND i.reference_ordinal IS NOT NULL AND i.collection_scan_id IS NOT NULL;
+ IF total>proof_count THEN RAISE EXCEPTION 'PICKUP_V2_COLLECTION_PROOF_REQUIRED' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: pickup_v2_session_unit_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.pickup_v2_session_unit_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE session_status text;
+BEGIN
+  IF TG_OP='DELETE' THEN
+    IF OLD.reference_ordinal IS NOT NULL THEN
+      SELECT status INTO session_status FROM public.pickup_client_sessions WHERE id=OLD.session_id;
+      IF session_status='CONSUMED' OR OLD.collection_scan_id IS NOT NULL THEN
+        RAISE EXCEPTION 'PICKUP_V2_UNIT_IMMUTABLE' USING ERRCODE='23514';
+      END IF;
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF TG_OP='UPDATE' AND OLD.reference_ordinal IS NOT NULL THEN
+    IF NEW.order_id IS DISTINCT FROM OLD.order_id OR NEW.order_item_id IS DISTINCT FROM OLD.order_item_id
+      OR NEW.reference_ordinal IS DISTINCT FROM OLD.reference_ordinal OR NEW.label_id IS DISTINCT FROM OLD.label_id
+      OR NEW.session_id IS DISTINCT FROM OLD.session_id OR NEW.scanned_by IS DISTINCT FROM OLD.scanned_by
+      OR NEW.scanned_at IS DISTINCT FROM OLD.scanned_at OR OLD.collection_scan_id IS NOT NULL
+      OR NEW.collection_scan_id IS NULL THEN
+      RAISE EXCEPTION 'PICKUP_V2_UNIT_IMMUTABLE' USING ERRCODE='23514';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.scans c JOIN public.pickup_client_sessions s ON s.id=NEW.session_id
+      WHERE c.id=NEW.collection_scan_id AND c.order_id=NEW.order_id
+        AND c.step='collected' AND c.pickup_relais_id=s.relais_id AND s.status='CONSUMED'
+    ) THEN RAISE EXCEPTION 'PICKUP_V2_COLLECTION_PROOF_INVALID' USING ERRCODE='23514'; END IF;
+    RETURN NEW;
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.orders o WHERE o.id=NEW.order_id AND o.reference_v2_unit_count IS NOT NULL) THEN
+    IF TG_OP<>'INSERT' OR NEW.reference_ordinal IS NULL OR NEW.collection_scan_id IS NOT NULL OR NOT EXISTS (
+      SELECT 1 FROM public.order_reference_unit_receipts r
+      JOIN public.orders o ON o.id=r.order_id
+      JOIN public.pickup_client_sessions s ON s.id=NEW.session_id AND s.relais_id=o.relais_id AND s.user_id=o.user_id
+      LEFT JOIN public.order_reference_unit_labels b ON b.order_id=r.order_id AND b.ordinal=r.ordinal
+      WHERE r.order_id=NEW.order_id AND r.order_item_id=NEW.order_item_id AND r.ordinal=NEW.reference_ordinal
+        AND s.status='OPEN' AND NEW.scanned_by IS NOT NULL
+        AND ((r.shipment_receipt_id IS NOT NULL AND NEW.label_id=b.label_id)
+          OR (r.local_scan_id IS NOT NULL AND NEW.label_id IS NULL))
+    ) THEN RAISE EXCEPTION 'PICKUP_V2_EXACT_UNIT_REQUIRED' USING ERRCODE='23514'; END IF;
+  ELSIF NEW.reference_ordinal IS NOT NULL OR NEW.collection_scan_id IS NOT NULL THEN
+    RAISE EXCEPTION 'PICKUP_V2_LEGACY_UNIT_INVALID' USING ERRCODE='23514';
   END IF;
   RETURN NEW;
 END $$;
@@ -5747,7 +6114,8 @@ CREATE TABLE public.catalog_global_access_grants (
     granted_by uuid,
     reason text,
     revoked_at timestamp with time zone,
-    revoked_by uuid
+    revoked_by uuid,
+    revoke_reason text
 );
 
 
@@ -6875,7 +7243,8 @@ CREATE TABLE public.dashboard_global_access_grants (
     granted_by uuid,
     reason text,
     revoked_at timestamp with time zone,
-    revoked_by uuid
+    revoked_by uuid,
+    revoke_reason text
 );
 
 
@@ -6902,7 +7271,9 @@ CREATE TABLE public.decision_signal_global_access_grants (
     granted_at timestamp with time zone DEFAULT now() NOT NULL,
     granted_by uuid,
     reason text,
-    revoked_at timestamp with time zone
+    revoked_at timestamp with time zone,
+    revoked_by uuid,
+    revoke_reason text
 );
 
 
@@ -7829,6 +8200,47 @@ COMMENT ON COLUMN public.finance_config.taux_pln_kmf IS 'KMF per PLN, explicitly
 
 
 --
+-- Name: finance_operation_closures; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.finance_operation_closures (
+    namespace text NOT NULL,
+    operation_key text NOT NULL,
+    actor_id uuid NOT NULL,
+    market_id uuid,
+    assignment_id uuid,
+    action text NOT NULL,
+    request jsonb NOT NULL,
+    closed_at timestamp with time zone DEFAULT now() NOT NULL,
+    outcome text DEFAULT 'CLOSED'::text NOT NULL,
+    CONSTRAINT finance_operation_closures_action_check CHECK ((action = ANY (ARRAY['READY'::text, 'REQUESTED'::text, 'PAID'::text, 'RECEIVED'::text, 'SUPPLIER_SETTLEMENT'::text, 'CASH_DECLARE'::text, 'CASH_RECEIPT'::text, 'CASH_CONTROL'::text, 'CASH_VERIFY'::text, 'CASH_DISPUTE'::text, 'CASH_REVERSAL'::text, 'CASH_LOSS'::text, 'CASH_REVERSE_LOSS'::text, 'HUB_INVOICE_ISSUE'::text, 'HUB_INVOICE_PAYMENT'::text]))),
+    CONSTRAINT finance_operation_closures_check CHECK (((outcome = 'CLOSED'::text) OR (namespace = ANY (ARRAY['hub-invoice-issue'::text, 'hub-invoice-payment'::text])))),
+    CONSTRAINT finance_operation_closures_check1 CHECK (((namespace = 'market-settlement-ready'::text) = (action = 'READY'::text))),
+    CONSTRAINT finance_operation_closures_check2 CHECK (((namespace = 'supplier-settlement'::text) = (action = 'SUPPLIER_SETTLEMENT'::text))),
+    CONSTRAINT finance_operation_closures_check3 CHECK (
+CASE
+    WHEN (namespace = 'supplier-settlement'::text) THEN ((market_id IS NULL) AND (assignment_id IS NULL))
+    WHEN ((namespace ~~ 'cash-%'::text) OR (namespace ~~ 'hub-invoice-%'::text)) THEN ((market_id IS NOT NULL) AND (assignment_id IS NULL) AND (operation_key ~~ ((((actor_id)::text || ':'::text) || (market_id)::text) || ':%'::text)) AND (length(operation_key) = 110))
+    ELSE ((market_id IS NOT NULL) AND (assignment_id IS NOT NULL) AND (operation_key ~ '^[a-zA-Z0-9][a-zA-Z0-9_-]{15,127}$'::text))
+END),
+    CONSTRAINT finance_operation_closures_check4 CHECK (
+CASE namespace
+    WHEN 'cash-deposit-create'::text THEN (action = 'CASH_DECLARE'::text)
+    WHEN 'cash-custody-receipt'::text THEN (action = ANY (ARRAY['CASH_RECEIPT'::text, 'CASH_CONTROL'::text]))
+    WHEN 'cash-deposit-review'::text THEN (action = ANY (ARRAY['CASH_VERIFY'::text, 'CASH_DISPUTE'::text]))
+    WHEN 'cash-custody-reversal'::text THEN (action = ANY (ARRAY['CASH_REVERSAL'::text, 'CASH_LOSS'::text, 'CASH_REVERSE_LOSS'::text]))
+    WHEN 'hub-invoice-issue'::text THEN (action = 'HUB_INVOICE_ISSUE'::text)
+    WHEN 'hub-invoice-payment'::text THEN (action = 'HUB_INVOICE_PAYMENT'::text)
+    ELSE ((action !~~ 'CASH_%'::text) AND (action !~~ 'HUB_INVOICE_%'::text))
+END),
+    CONSTRAINT finance_operation_closures_namespace_check CHECK ((namespace = ANY (ARRAY['market-settlement-ready'::text, 'market-settlement-transition'::text, 'supplier-settlement'::text, 'cash-deposit-create'::text, 'cash-custody-receipt'::text, 'cash-deposit-review'::text, 'cash-custody-reversal'::text, 'hub-invoice-issue'::text, 'hub-invoice-payment'::text]))),
+    CONSTRAINT finance_operation_closures_operation_key_check CHECK (((length(operation_key) >= 16) AND (length(operation_key) <= 237))),
+    CONSTRAINT finance_operation_closures_outcome_check CHECK ((outcome = ANY (ARRAY['CLOSED'::text, 'RECORDED'::text]))),
+    CONSTRAINT finance_operation_closures_request_check CHECK ((jsonb_typeof(request) = 'object'::text))
+);
+
+
+--
 -- Name: financial_movement_documents; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8648,8 +9060,8 @@ CREATE TABLE public.international_shipment_events (
     notes text,
     occurred_at timestamp with time zone DEFAULT now() NOT NULL,
     payload jsonb DEFAULT '{}'::jsonb NOT NULL,
-    CONSTRAINT chk_international_events_evidence CHECK ((((event_type = ANY (ARRAY['opened'::text, 'box_attached'::text, 'box_detached'::text])) AND (proof_ref IS NULL)) OR ((event_type <> ALL (ARRAY['opened'::text, 'box_attached'::text, 'box_detached'::text])) AND (proof_ref IS NOT NULL) AND (length(btrim(proof_ref)) > 0)))),
-    CONSTRAINT international_shipment_events_event_type_check CHECK ((event_type = ANY (ARRAY['created'::text, 'opened'::text, 'box_attached'::text, 'box_detached'::text, 'stage_changed'::text, 'tracking_updated'::text, 'freight_recorded'::text, 'customs_linked'::text, 'customs_amount_confirmed'::text])))
+    CONSTRAINT chk_international_events_evidence CHECK ((((event_type = ANY (ARRAY['opened'::text, 'box_attached'::text, 'box_detached'::text, 'planned_departure_set'::text])) AND (proof_ref IS NULL)) OR ((event_type <> ALL (ARRAY['opened'::text, 'box_attached'::text, 'box_detached'::text, 'planned_departure_set'::text])) AND (proof_ref IS NOT NULL) AND (length(btrim(proof_ref)) > 0)))),
+    CONSTRAINT international_shipment_events_event_type_check CHECK ((event_type = ANY (ARRAY['created'::text, 'opened'::text, 'box_attached'::text, 'box_detached'::text, 'stage_changed'::text, 'tracking_updated'::text, 'freight_recorded'::text, 'customs_linked'::text, 'customs_amount_confirmed'::text, 'planned_departure_set'::text])))
 );
 
 
@@ -8713,6 +9125,7 @@ CREATE TABLE public.international_shipments (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     hub_draft boolean DEFAULT false NOT NULL,
+    planned_departure_at timestamp with time zone,
     CONSTRAINT chk_international_handover_transport CHECK (((stage = 'hub_ready'::text) OR ((forwarder_name IS NOT NULL) AND (transport_mode IS NOT NULL)))),
     CONSTRAINT chk_international_invoice_proof CHECK (((freight_invoice_kmf IS NULL) OR ((freight_invoice_ref IS NOT NULL) AND (length(btrim(freight_invoice_ref)) > 0)))),
     CONSTRAINT international_shipments_forwarder_name_check CHECK (((length(btrim(forwarder_name)) >= 2) AND (length(btrim(forwarder_name)) <= 180))),
@@ -9752,7 +10165,7 @@ CREATE TABLE public.mobile_money_transactions (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT mobile_money_currency_chk CHECK ((currency ~ '^[A-Z]{3}$'::text)),
     CONSTRAINT mobile_money_provider_chk CHECK ((provider = ANY (ARRAY['orange_money'::text, 'mtn_momo'::text, 'kartapay'::text]))),
-    CONSTRAINT mobile_money_status_chk CHECK ((status = ANY (ARRAY['initiated'::text, 'pending'::text, 'succeeded'::text, 'failed'::text, 'expired'::text]))),
+    CONSTRAINT mobile_money_status_chk CHECK ((status = ANY (ARRAY['initiated'::text, 'pending'::text, 'uncertain'::text, 'succeeded'::text, 'failed'::text, 'expired'::text]))),
     CONSTRAINT mobile_money_transactions_amount_minor_check CHECK ((amount_minor > 0)),
     CONSTRAINT mobile_money_transactions_minor_unit_check CHECK (((minor_unit >= 0) AND (minor_unit <= 4)))
 );
@@ -9895,7 +10308,7 @@ CREATE TABLE public.order_delivery_waves (
     opened_at timestamp with time zone DEFAULT now() NOT NULL,
     closed_at timestamp with time zone,
     close_reason text,
-    CONSTRAINT chk_order_wave_client_code CHECK ((client_code ~ '^[A-Z][A-HJ-NP-Z2-9]{2}$'::text)),
+    CONSTRAINT chk_order_wave_client_code CHECK ((client_code ~ '^[A-Z]([A-HJ-NP-Z2-9]{2}|:[0-9a-f]{32})$'::text)),
     CONSTRAINT chk_order_wave_close CHECK ((((closed_at IS NULL) AND (close_reason IS NULL)) OR ((closed_at IS NOT NULL) AND (close_reason = ANY (ARRAY['FIRST_HANDOFF'::text, 'ALL_HANDED_OFF'::text, 'EXPIRED'::text, 'LAST_ORDER_CONFIRMED'::text, 'ALL_CANCELLED'::text]))))),
     CONSTRAINT order_delivery_waves_next_order_number_check CHECK (((next_order_number >= 1) AND (next_order_number <= 100))),
     CONSTRAINT order_delivery_waves_planned_units_check CHECK ((planned_units >= 0))
@@ -10224,6 +10637,90 @@ CREATE SEQUENCE public.order_ref_seq
 
 
 --
+-- Name: order_reference_unit_labels; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.order_reference_unit_labels (
+    order_id uuid NOT NULL,
+    order_item_id uuid NOT NULL,
+    ordinal smallint NOT NULL,
+    label_id uuid NOT NULL
+);
+
+
+--
+-- Name: TABLE order_reference_unit_labels; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.order_reference_unit_labels IS 'Immutable verified mapping from one reserved unit to one received opaque ARTICLE label.';
+
+
+--
+-- Name: order_reference_unit_receipts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.order_reference_unit_receipts (
+    order_id uuid NOT NULL,
+    order_item_id uuid NOT NULL,
+    ordinal smallint NOT NULL,
+    shipment_receipt_id uuid,
+    local_scan_id uuid,
+    CONSTRAINT order_reference_unit_receipts_check CHECK (((shipment_receipt_id IS NULL) <> (local_scan_id IS NULL)))
+);
+
+
+--
+-- Name: TABLE order_reference_unit_receipts; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.order_reference_unit_receipts IS 'Orders-owned immutable link between a reserved V2 unit and its actual canonical import or local relay receipt.';
+
+
+--
+-- Name: order_reference_units; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.order_reference_units (
+    order_id uuid NOT NULL,
+    order_item_id uuid NOT NULL,
+    ordinal smallint NOT NULL,
+    item_ordinal smallint NOT NULL,
+    CONSTRAINT order_reference_units_item_ordinal_check CHECK (((item_ordinal >= 1) AND (item_ordinal <= 99))),
+    CONSTRAINT order_reference_units_ordinal_check CHECK (((ordinal >= 1) AND (ordinal <= 99)))
+);
+
+
+--
+-- Name: TABLE order_reference_units; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.order_reference_units IS 'Immutable ordinal per sold unit reserved at checkout; not physical receipt or a pickup secret.';
+
+
+--
+-- Name: order_reference_v2_cursors; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.order_reference_v2_cursors (
+    market_id uuid NOT NULL,
+    relais_id uuid NOT NULL,
+    letter text NOT NULL,
+    next_index integer NOT NULL,
+    code_offset integer NOT NULL,
+    CONSTRAINT order_reference_v2_cursors_code_offset_check CHECK (((code_offset >= 0) AND (code_offset <= 1048575))),
+    CONSTRAINT order_reference_v2_cursors_letter_check CHECK ((letter ~ '^[A-Z]$'::text)),
+    CONSTRAINT order_reference_v2_cursors_next_index_check CHECK (((next_index >= 1) AND (next_index <= 1048576)))
+);
+
+
+--
+-- Name: TABLE order_reference_v2_cursors; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.order_reference_v2_cursors IS 'Monotonic non-recycled V2 order root allocation per market/relay/letter, no buyer identity.';
+
+
+--
 -- Name: order_status_history; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -10370,9 +10867,11 @@ CREATE TABLE public.orders (
     transport_pricing_snapshot jsonb,
     fx_snapshot jsonb,
     delivery_wave_id uuid,
+    reference_v2_unit_count smallint,
     CONSTRAINT chk_orders_discount CHECK (((discount_pct >= (0)::numeric) AND (discount_pct <= (100)::numeric))),
     CONSTRAINT chk_orders_total CHECK ((total_kmf >= (0)::numeric)),
     CONSTRAINT chk_sav_replacement_no_charge CHECK ((((payment_mode)::text <> 'sav_replacement'::text) OR ((total_kmf = (0)::numeric) AND (NOT (total_eur IS DISTINCT FROM (0)::numeric)) AND (stripe_payment_id IS NULL) AND (paypal_capture_id IS NULL) AND (COALESCE(wallet_applied_kmf, (0)::numeric) = (0)::numeric) AND (remaining_cash_kmf = (0)::numeric)))),
+    CONSTRAINT order_reference_v2_count_shape CHECK ((((reference ~ '^[A-Z]{2}-[A-Z]{2}(0[1-9]|[1-9][0-9])-[A-Z][A-HJ-NP-Z2-9]{4}00$'::text) AND (reference_v2_unit_count IS NOT NULL) AND ((reference_v2_unit_count >= 1) AND (reference_v2_unit_count <= 99))) OR ((reference !~ '^[A-Z]{2}-[A-Z]{2}(0[1-9]|[1-9][0-9])-[A-Z][A-HJ-NP-Z2-9]{4}00$'::text) AND (reference_v2_unit_count IS NULL)))),
     CONSTRAINT orders_pickup_code_recipient_check CHECK (((pickup_code_recipient)::text = ANY ((ARRAY['buyer'::character varying, 'organizer'::character varying])::text[]))),
     CONSTRAINT orders_simulation_scope_format CHECK (((simulation_scope IS NULL) OR (simulation_scope ~ '^[A-Z][A-Z0-9-]{1,31}$'::text)))
 );
@@ -10891,7 +11390,7 @@ CREATE TABLE public.partners (
     name text NOT NULL,
     partner_type text CONSTRAINT partners_type_not_null NOT NULL,
     location text,
-    island text DEFAULT 'Anjouan'::text NOT NULL,
+    island text,
     country character(2) DEFAULT 'KM'::bpchar NOT NULL,
     phone text,
     email text,
@@ -11068,7 +11567,9 @@ CREATE TABLE public.pickup_client_session_items (
     order_item_id uuid NOT NULL,
     label_id uuid,
     scanned_by uuid,
-    scanned_at timestamp with time zone DEFAULT now() NOT NULL
+    scanned_at timestamp with time zone DEFAULT now() NOT NULL,
+    reference_ordinal smallint,
+    collection_scan_id uuid
 );
 
 
@@ -11366,7 +11867,9 @@ CREATE TABLE public.pricing_global_access_grants (
     granted_at timestamp with time zone DEFAULT now() NOT NULL,
     granted_by uuid,
     reason text,
-    revoked_at timestamp with time zone
+    revoked_at timestamp with time zone,
+    revoked_by uuid,
+    revoke_reason text
 );
 
 
@@ -12265,6 +12768,43 @@ COMMENT ON COLUMN public.provider_credentials.oauth_session_key IS 'Pour auth_ty
 
 
 --
+-- Name: provider_health_hourly; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.provider_health_hourly (
+    provider text NOT NULL,
+    operation text NOT NULL,
+    hour timestamp with time zone NOT NULL,
+    success_count integer DEFAULT 0 NOT NULL,
+    retry_count integer DEFAULT 0 NOT NULL,
+    definitive_count integer DEFAULT 0 NOT NULL,
+    refused_count integer DEFAULT 0 NOT NULL,
+    latency_ms_sum bigint DEFAULT 0 NOT NULL,
+    call_count integer DEFAULT 0 NOT NULL,
+    CONSTRAINT provider_health_hourly_operation_check CHECK ((operation ~ '^[a-z0-9_]{1,40}$'::text)),
+    CONSTRAINT provider_health_hourly_provider_check CHECK ((provider ~ '^[a-z0-9_]{1,40}$'::text))
+);
+
+
+--
+-- Name: provider_health_state; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.provider_health_state (
+    provider text NOT NULL,
+    status text NOT NULL,
+    since timestamp with time zone NOT NULL,
+    last_success_at timestamp with time zone,
+    last_error_kind text,
+    recent jsonb DEFAULT '[]'::jsonb NOT NULL,
+    red_alerted_at timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT provider_health_state_provider_check CHECK ((provider ~ '^[a-z0-9_]{1,40}$'::text)),
+    CONSTRAINT provider_health_state_status_check CHECK ((status = ANY (ARRAY['green'::text, 'orange'::text, 'red'::text])))
+);
+
+
+--
 -- Name: providers; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -12571,6 +13111,30 @@ CREATE TABLE public.purchase_variance_decisions (
     CONSTRAINT purchase_variance_decisions_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
     CONSTRAINT purchase_variance_decisions_proof_ref_check CHECK ((length(btrim(proof_ref)) > 0)),
     CONSTRAINT purchase_variance_decisions_reason_check CHECK ((length(btrim(reason)) >= 5))
+);
+
+
+--
+-- Name: purchasing_retry_state; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.purchasing_retry_state (
+    order_item_id uuid NOT NULL,
+    order_id uuid NOT NULL,
+    first_failed_at timestamp with time zone NOT NULL,
+    attempts integer DEFAULT 1 NOT NULL,
+    next_retry_at timestamp with time zone,
+    last_outcome text NOT NULL,
+    last_error_class text,
+    last_error_message text,
+    deadline_at timestamp with time zone NOT NULL,
+    stopped_at timestamp with time zone,
+    fallback_alerted_at timestamp with time zone,
+    blocked_alerted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT purchasing_retry_state_attempts_check CHECK ((attempts >= 1)),
+    CONSTRAINT purchasing_retry_state_last_outcome_check CHECK ((last_outcome = ANY (ARRAY['retry'::text, 'definitive'::text])))
 );
 
 
@@ -13492,7 +14056,9 @@ CREATE TABLE public.sourcing_global_access_grants (
     granted_at timestamp with time zone DEFAULT now() NOT NULL,
     granted_by uuid,
     reason text,
-    revoked_at timestamp with time zone
+    revoked_at timestamp with time zone,
+    revoked_by uuid,
+    revoke_reason text
 );
 
 
@@ -14319,6 +14885,36 @@ COMMENT ON COLUMN public.supplier_oauth_connections.refresh_expires_at IS 'Provi
 
 
 --
+-- Name: supplier_offer_continuity_approvals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.supplier_offer_continuity_approvals (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    product_sku_id uuid NOT NULL,
+    supplier_id uuid NOT NULL,
+    canonical_unit_id uuid NOT NULL,
+    observation_id uuid NOT NULL,
+    approved_by uuid NOT NULL,
+    approved_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: supplier_offer_continuity_policies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.supplier_offer_continuity_policies (
+    supplier_id uuid NOT NULL,
+    max_age_ms bigint NOT NULL,
+    renew_before_ms bigint NOT NULL,
+    configured_by uuid NOT NULL,
+    configured_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT supplier_offer_continuity_policies_check CHECK (((renew_before_ms >= 0) AND (renew_before_ms < max_age_ms))),
+    CONSTRAINT supplier_offer_continuity_policies_max_age_ms_check CHECK (((max_age_ms > 0) AND (max_age_ms <= '9007199254740991'::bigint)))
+);
+
+
+--
 -- Name: supplier_payment_settlements; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -14404,7 +15000,9 @@ CREATE TABLE public.suppliers (
     owner_scope text,
     created_by uuid,
     system_key text,
+    hub_transit_hours integer,
     CONSTRAINT suppliers_central_hub_shape CHECK (((system_key IS DISTINCT FROM 'central_hub'::text) OR ((name = 'Fournisseur central Hub'::text) AND (platform = 'local'::text) AND (owner_scope = 'hub'::text) AND (auto_order = false) AND (is_active = true) AND (deleted_at IS NULL)))),
+    CONSTRAINT suppliers_hub_transit_hours_check CHECK (((hub_transit_hours IS NULL) OR (hub_transit_hours >= 0))),
     CONSTRAINT suppliers_owner_scope_check CHECK (((owner_scope IS NULL) OR ((owner_scope = 'hub'::text) AND (platform = ANY (ARRAY['local'::text, 'whatsapp'::text])) AND (auto_order = false)))),
     CONSTRAINT suppliers_platform_check CHECK ((platform = ANY (ARRAY['noon'::text, 'amazon_uae'::text, 'aliexpress'::text, 'local'::text, 'whatsapp'::text, 'allegro'::text, 'cj'::text])))
 );
@@ -16229,6 +16827,14 @@ ALTER TABLE ONLY public.finance_config
 
 
 --
+-- Name: finance_operation_closures finance_operation_closures_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.finance_operation_closures
+    ADD CONSTRAINT finance_operation_closures_pkey PRIMARY KEY (namespace, operation_key);
+
+
+--
 -- Name: financial_movement_documents financial_movement_documents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -17005,6 +17611,70 @@ ALTER TABLE ONLY public.order_items
 
 
 --
+-- Name: order_reference_unit_labels order_reference_unit_labels_label_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_unit_labels
+    ADD CONSTRAINT order_reference_unit_labels_label_id_key UNIQUE (label_id);
+
+
+--
+-- Name: order_reference_unit_labels order_reference_unit_labels_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_unit_labels
+    ADD CONSTRAINT order_reference_unit_labels_pkey PRIMARY KEY (order_id, ordinal);
+
+
+--
+-- Name: order_reference_unit_receipts order_reference_unit_receipts_order_id_order_item_id_ordina_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_unit_receipts
+    ADD CONSTRAINT order_reference_unit_receipts_order_id_order_item_id_ordina_key UNIQUE (order_id, order_item_id, ordinal);
+
+
+--
+-- Name: order_reference_unit_receipts order_reference_unit_receipts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_unit_receipts
+    ADD CONSTRAINT order_reference_unit_receipts_pkey PRIMARY KEY (order_id, ordinal);
+
+
+--
+-- Name: order_reference_units order_reference_units_order_id_order_item_id_ordinal_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_units
+    ADD CONSTRAINT order_reference_units_order_id_order_item_id_ordinal_key UNIQUE (order_id, order_item_id, ordinal);
+
+
+--
+-- Name: order_reference_units order_reference_units_order_item_id_item_ordinal_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_units
+    ADD CONSTRAINT order_reference_units_order_item_id_item_ordinal_key UNIQUE (order_item_id, item_ordinal);
+
+
+--
+-- Name: order_reference_units order_reference_units_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_units
+    ADD CONSTRAINT order_reference_units_pkey PRIMARY KEY (order_id, ordinal);
+
+
+--
+-- Name: order_reference_v2_cursors order_reference_v2_cursors_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_v2_cursors
+    ADD CONSTRAINT order_reference_v2_cursors_pkey PRIMARY KEY (market_id, relais_id, letter);
+
+
+--
 -- Name: order_status_history order_status_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -17453,6 +18123,22 @@ ALTER TABLE ONLY public.provider_credentials
 
 
 --
+-- Name: provider_health_hourly provider_health_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.provider_health_hourly
+    ADD CONSTRAINT provider_health_hourly_pkey PRIMARY KEY (provider, operation, hour);
+
+
+--
+-- Name: provider_health_state provider_health_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.provider_health_state
+    ADD CONSTRAINT provider_health_state_pkey PRIMARY KEY (provider);
+
+
+--
 -- Name: providers providers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -17506,6 +18192,14 @@ ALTER TABLE ONLY public.purchase_variance_decisions
 
 ALTER TABLE ONLY public.purchase_variance_decisions
     ADD CONSTRAINT purchase_variance_decisions_purchase_order_id_currency_key UNIQUE (purchase_order_id, currency);
+
+
+--
+-- Name: purchasing_retry_state purchasing_retry_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_retry_state
+    ADD CONSTRAINT purchasing_retry_state_pkey PRIMARY KEY (order_item_id);
 
 
 --
@@ -18098,6 +18792,22 @@ ALTER TABLE ONLY public.supplier_execution_payments
 
 ALTER TABLE ONLY public.supplier_oauth_connections
     ADD CONSTRAINT supplier_oauth_connections_pkey PRIMARY KEY (supplier_key);
+
+
+--
+-- Name: supplier_offer_continuity_approvals supplier_offer_continuity_approvals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_offer_continuity_approvals
+    ADD CONSTRAINT supplier_offer_continuity_approvals_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: supplier_offer_continuity_policies supplier_offer_continuity_policies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_offer_continuity_policies
+    ADD CONSTRAINT supplier_offer_continuity_policies_pkey PRIMARY KEY (supplier_id);
 
 
 --
@@ -19972,6 +20682,13 @@ CREATE INDEX idx_order_items_variant_combo ON public.order_items USING gin (vari
 
 
 --
+-- Name: idx_order_reference_unit_receipts_shipment; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_order_reference_unit_receipts_shipment ON public.order_reference_unit_receipts USING btree (shipment_receipt_id) WHERE (shipment_receipt_id IS NOT NULL);
+
+
+--
 -- Name: idx_order_status_history_order_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -20812,6 +21529,13 @@ CREATE INDEX idx_provider_credentials_provider ON public.provider_credentials US
 
 
 --
+-- Name: idx_provider_health_hourly_hour; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_provider_health_hourly_hour ON public.provider_health_hourly USING btree (hour);
+
+
+--
 -- Name: idx_purchase_lines_open_group; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -20886,6 +21610,13 @@ CREATE INDEX idx_purchase_orders_supplier ON public.purchase_orders USING btree 
 --
 
 CREATE INDEX idx_purchase_orders_supplier_id ON public.purchase_orders USING btree (supplier_id);
+
+
+--
+-- Name: idx_purchasing_retry_state_due; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_purchasing_retry_state_due ON public.purchasing_retry_state USING btree (next_retry_at) WHERE (stopped_at IS NULL);
 
 
 --
@@ -21925,6 +22656,13 @@ CREATE INDEX sourcing_source_principal_refs_principal_idx ON public.sourcing_sou
 
 
 --
+-- Name: supplier_offer_continuity_approvals_latest_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX supplier_offer_continuity_approvals_latest_idx ON public.supplier_offer_continuity_approvals USING btree (product_sku_id, supplier_id, approved_at DESC, id DESC);
+
+
+--
 -- Name: uniq_active_assignment_ceiling_capability; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -22139,6 +22877,13 @@ CREATE UNIQUE INDEX uq_pickup_client_session_items_label ON public.pickup_client
 --
 
 CREATE UNIQUE INDEX uq_pickup_client_sessions_live ON public.pickup_client_sessions USING btree (user_id, relais_id) WHERE (status = ANY (ARRAY['ISSUED'::text, 'OPEN'::text]));
+
+
+--
+-- Name: uq_pickup_v2_unit_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_pickup_v2_unit_once ON public.pickup_client_session_items USING btree (order_id, reference_ordinal) WHERE (reference_ordinal IS NOT NULL);
 
 
 --
@@ -22877,6 +23622,13 @@ CREATE TRIGGER guard_customs_freight_after_international_n1 BEFORE UPDATE OF fre
 
 
 --
+-- Name: finance_operation_closures guard_finance_operation_closure; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER guard_finance_operation_closure BEFORE DELETE OR UPDATE ON public.finance_operation_closures FOR EACH ROW EXECUTE FUNCTION public.guard_finance_operation_closure();
+
+
+--
 -- Name: hub_internal_invoices guard_hub_internal_invoice; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -22940,10 +23692,129 @@ CREATE TRIGGER international_events_immutable BEFORE DELETE OR UPDATE ON public.
 
 
 --
+-- Name: order_reference_unit_labels order_reference_unit_label_scope_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER order_reference_unit_label_scope_guard BEFORE INSERT ON public.order_reference_unit_labels FOR EACH ROW EXECUTE FUNCTION public.order_reference_unit_label_scope_guard();
+
+
+--
+-- Name: order_reference_unit_labels order_reference_unit_labels_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER order_reference_unit_labels_immutable BEFORE DELETE OR UPDATE ON public.order_reference_unit_labels FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_identity_immutable();
+
+
+--
+-- Name: order_reference_units order_reference_unit_scope_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER order_reference_unit_scope_guard BEFORE INSERT ON public.order_reference_units FOR EACH ROW EXECUTE FUNCTION public.order_reference_unit_scope_guard();
+
+
+--
+-- Name: order_reference_units order_reference_units_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER order_reference_units_immutable BEFORE DELETE OR UPDATE ON public.order_reference_units FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_identity_immutable();
+
+
+--
+-- Name: orders order_reference_v2_checkout_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER order_reference_v2_checkout_guard AFTER INSERT ON public.orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_checkout_guard();
+
+
+--
+-- Name: order_reference_v2_cursors order_reference_v2_cursor_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER order_reference_v2_cursor_guard BEFORE INSERT OR DELETE OR UPDATE ON public.order_reference_v2_cursors FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_cursor_guard();
+
+
+--
+-- Name: order_items order_reference_v2_line_coverage_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER order_reference_v2_line_coverage_guard AFTER INSERT ON public.order_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_checkout_guard();
+
+
+--
+-- Name: order_items order_reference_v2_line_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER order_reference_v2_line_guard BEFORE UPDATE OF order_id, quantity ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_line_guard();
+
+
+--
+-- Name: orders order_reference_v2_parent_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER order_reference_v2_parent_guard BEFORE DELETE OR UPDATE OF reference, market_id, relais_id, delivery_wave_id, recipient_id, user_id, reference_v2_unit_count ON public.orders FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_parent_guard();
+
+
+--
+-- Name: international_shipment_relay_receipts order_reference_v2_receipt_coverage_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER order_reference_v2_receipt_coverage_guard AFTER INSERT ON public.international_shipment_relay_receipts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_receipt_coverage_guard();
+
+
+--
+-- Name: order_reference_unit_receipts order_reference_v2_receipt_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER order_reference_v2_receipt_immutable BEFORE DELETE OR UPDATE ON public.order_reference_unit_receipts FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_identity_immutable();
+
+
+--
+-- Name: order_reference_unit_receipts order_reference_v2_receipt_scope_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER order_reference_v2_receipt_scope_guard BEFORE INSERT ON public.order_reference_unit_receipts FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_receipt_scope_guard();
+
+
+--
+-- Name: order_reference_unit_receipts order_reference_v2_unit_receipt_coverage_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER order_reference_v2_unit_receipt_coverage_guard AFTER INSERT ON public.order_reference_unit_receipts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_receipt_coverage_guard();
+
+
+--
 -- Name: orders orders_snapshots_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER orders_snapshots_immutable BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.orders_snapshots_immutable();
+
+
+--
+-- Name: pickup_client_sessions pickup_v2_consumed_session_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER pickup_v2_consumed_session_guard AFTER UPDATE ON public.pickup_client_sessions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.pickup_v2_consumed_session_guard();
+
+
+--
+-- Name: orders pickup_v2_order_completion_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER pickup_v2_order_completion_guard BEFORE UPDATE OF status ON public.orders FOR EACH ROW EXECUTE FUNCTION public.pickup_v2_order_completion_guard();
+
+
+--
+-- Name: parcel_items pickup_v2_parcel_quantity_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER pickup_v2_parcel_quantity_guard BEFORE INSERT OR UPDATE OF qty_collected ON public.parcel_items FOR EACH ROW EXECUTE FUNCTION public.pickup_v2_parcel_quantity_guard();
+
+
+--
+-- Name: pickup_client_session_items pickup_v2_session_unit_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER pickup_v2_session_unit_guard BEFORE INSERT OR DELETE OR UPDATE ON public.pickup_client_session_items FOR EACH ROW EXECUTE FUNCTION public.pickup_v2_session_unit_guard();
 
 
 --
@@ -25298,6 +26169,30 @@ ALTER TABLE ONLY public.economic_structure_cost_events
 
 
 --
+-- Name: finance_operation_closures finance_operation_closures_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.finance_operation_closures
+    ADD CONSTRAINT finance_operation_closures_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: finance_operation_closures finance_operation_closures_assignment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.finance_operation_closures
+    ADD CONSTRAINT finance_operation_closures_assignment_id_fkey FOREIGN KEY (assignment_id) REFERENCES public.market_operating_assignments(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: finance_operation_closures finance_operation_closures_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.finance_operation_closures
+    ADD CONSTRAINT finance_operation_closures_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: financial_movement_documents financial_movement_documents_movement_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -26978,6 +27873,78 @@ ALTER TABLE ONLY public.order_items
 
 
 --
+-- Name: order_reference_unit_labels order_reference_unit_labels_label_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_unit_labels
+    ADD CONSTRAINT order_reference_unit_labels_label_id_fkey FOREIGN KEY (label_id) REFERENCES public.hub_scan_labels(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: order_reference_unit_labels order_reference_unit_labels_order_id_order_item_id_ordinal_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_unit_labels
+    ADD CONSTRAINT order_reference_unit_labels_order_id_order_item_id_ordinal_fkey FOREIGN KEY (order_id, order_item_id, ordinal) REFERENCES public.order_reference_units(order_id, order_item_id, ordinal) ON DELETE RESTRICT;
+
+
+--
+-- Name: order_reference_unit_receipts order_reference_unit_receipts_local_scan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_unit_receipts
+    ADD CONSTRAINT order_reference_unit_receipts_local_scan_id_fkey FOREIGN KEY (local_scan_id) REFERENCES public.scans(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: order_reference_unit_receipts order_reference_unit_receipts_order_id_order_item_id_ordin_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_unit_receipts
+    ADD CONSTRAINT order_reference_unit_receipts_order_id_order_item_id_ordin_fkey FOREIGN KEY (order_id, order_item_id, ordinal) REFERENCES public.order_reference_units(order_id, order_item_id, ordinal) ON DELETE RESTRICT;
+
+
+--
+-- Name: order_reference_unit_receipts order_reference_unit_receipts_shipment_receipt_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_unit_receipts
+    ADD CONSTRAINT order_reference_unit_receipts_shipment_receipt_id_fkey FOREIGN KEY (shipment_receipt_id) REFERENCES public.international_shipment_relay_receipts(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: order_reference_units order_reference_units_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_units
+    ADD CONSTRAINT order_reference_units_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: order_reference_units order_reference_units_order_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_units
+    ADD CONSTRAINT order_reference_units_order_item_id_fkey FOREIGN KEY (order_item_id) REFERENCES public.order_items(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: order_reference_v2_cursors order_reference_v2_cursors_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_v2_cursors
+    ADD CONSTRAINT order_reference_v2_cursors_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: order_reference_v2_cursors order_reference_v2_cursors_relais_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_reference_v2_cursors
+    ADD CONSTRAINT order_reference_v2_cursors_relais_id_fkey FOREIGN KEY (relais_id) REFERENCES public.relais(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: order_status_history order_status_history_changed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -27234,6 +28201,14 @@ ALTER TABLE ONLY public.physical_outcome_receipts
 
 
 --
+-- Name: pickup_client_session_items pickup_client_session_items_collection_scan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_session_items
+    ADD CONSTRAINT pickup_client_session_items_collection_scan_id_fkey FOREIGN KEY (collection_scan_id) REFERENCES public.scans(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: pickup_client_session_items pickup_client_session_items_label_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -27319,6 +28294,14 @@ ALTER TABLE ONLY public.pickup_print_tokens
 
 ALTER TABLE ONLY public.pickup_reveal_codes
     ADD CONSTRAINT pickup_reveal_codes_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE CASCADE;
+
+
+--
+-- Name: pickup_client_session_items pickup_v2_received_unit_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_session_items
+    ADD CONSTRAINT pickup_v2_received_unit_fk FOREIGN KEY (order_id, order_item_id, reference_ordinal) REFERENCES public.order_reference_unit_receipts(order_id, order_item_id, ordinal) ON DELETE RESTRICT;
 
 
 --
@@ -27799,6 +28782,22 @@ ALTER TABLE ONLY public.purchase_variance_decisions
 
 ALTER TABLE ONLY public.purchase_variance_decisions
     ADD CONSTRAINT purchase_variance_decisions_purchase_order_id_fkey FOREIGN KEY (purchase_order_id) REFERENCES public.purchase_orders(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: purchasing_retry_state purchasing_retry_state_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_retry_state
+    ADD CONSTRAINT purchasing_retry_state_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE CASCADE;
+
+
+--
+-- Name: purchasing_retry_state purchasing_retry_state_order_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_retry_state
+    ADD CONSTRAINT purchasing_retry_state_order_item_id_fkey FOREIGN KEY (order_item_id) REFERENCES public.order_items(id) ON DELETE CASCADE;
 
 
 --
@@ -28607,6 +29606,62 @@ ALTER TABLE ONLY public.supplier_execution_payments
 
 ALTER TABLE ONLY public.supplier_execution_payments
     ADD CONSTRAINT supplier_execution_payments_supplier_execution_order_id_fkey FOREIGN KEY (supplier_execution_order_id) REFERENCES public.supplier_execution_orders(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: supplier_offer_continuity_approvals supplier_offer_continuity_approvals_approved_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_offer_continuity_approvals
+    ADD CONSTRAINT supplier_offer_continuity_approvals_approved_by_fkey FOREIGN KEY (approved_by) REFERENCES public.users(id);
+
+
+--
+-- Name: supplier_offer_continuity_approvals supplier_offer_continuity_approvals_canonical_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_offer_continuity_approvals
+    ADD CONSTRAINT supplier_offer_continuity_approvals_canonical_unit_id_fkey FOREIGN KEY (canonical_unit_id) REFERENCES public.sourcing_canonical_entities(canonical_entity_id);
+
+
+--
+-- Name: supplier_offer_continuity_approvals supplier_offer_continuity_approvals_observation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_offer_continuity_approvals
+    ADD CONSTRAINT supplier_offer_continuity_approvals_observation_id_fkey FOREIGN KEY (observation_id) REFERENCES public.sourcing_observations(observation_id);
+
+
+--
+-- Name: supplier_offer_continuity_approvals supplier_offer_continuity_approvals_product_sku_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_offer_continuity_approvals
+    ADD CONSTRAINT supplier_offer_continuity_approvals_product_sku_id_fkey FOREIGN KEY (product_sku_id) REFERENCES public.product_skus(id);
+
+
+--
+-- Name: supplier_offer_continuity_approvals supplier_offer_continuity_approvals_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_offer_continuity_approvals
+    ADD CONSTRAINT supplier_offer_continuity_approvals_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id);
+
+
+--
+-- Name: supplier_offer_continuity_policies supplier_offer_continuity_policies_configured_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_offer_continuity_policies
+    ADD CONSTRAINT supplier_offer_continuity_policies_configured_by_fkey FOREIGN KEY (configured_by) REFERENCES public.users(id);
+
+
+--
+-- Name: supplier_offer_continuity_policies supplier_offer_continuity_policies_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_offer_continuity_policies
+    ADD CONSTRAINT supplier_offer_continuity_policies_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id);
 
 
 --

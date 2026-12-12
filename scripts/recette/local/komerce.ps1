@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
- [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage')][string]$Command,
+ [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44')][string]$Command,
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
  [string]$ExpectedFingerprint,
@@ -43,7 +43,7 @@ try{
   Require ($Scenario -cmatch '^(M0[1-6]|N(0[1-9]|[1-3][0-9]|40)|all)$') 'LOCAL_SCENARIO_UNKNOWN'
   $psi.Arguments+=' '+$Scenario
  }else{
-  if($Command -eq 'preflight'){Require ($Scenario -ceq 'all') 'LOCAL_PREFLIGHT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'batch'){Require ($Scenario -cmatch '^(all|sweep|retry|dry-run|M06-C04-KM|M06-contract-KM|N(26a|27|38)-(KM|CM|CG)|(storefront|local-stock|M02|N31|N09|N01|N02|N05)(-(KM|CM|CG))?)$') 'LOCAL_BATCH_UNKNOWN';$psi.Arguments+=' '+$Scenario}elseif($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
+  if($Command -eq 'audit-v44'){Require ($Scenario -ceq 'all') 'LOCAL_AUDIT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'preflight'){Require ($Scenario -ceq 'all') 'LOCAL_PREFLIGHT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'batch'){Require ($Scenario -cmatch '^(all|sweep|retry|dry-run|M06-C04-KM|M06-contract-KM|N(26a|27|38)-(KM|CM|CG)|(storefront|local-stock|M02|N31|N09|N01|N02|N05)(-(KM|CM|CG))?)$') 'LOCAL_BATCH_UNKNOWN';$psi.Arguments+=' '+$Scenario}elseif($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
   Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$' -and $ExpectedFingerprint -cmatch '^[a-f0-9]{24}$') 'LOCAL_EXPLICIT_TARGET_PIN_REQUIRED'
   if($Command -ceq 'batch' -and $Scenario -in @('sweep','retry','dry-run')){
    Require ($ExpectedRunnerSha -cmatch '^[a-f0-9]{40}$') 'LOCAL_EXPLICIT_RUNNER_PIN_REQUIRED'
@@ -108,6 +108,55 @@ try{
     $marketVault=$null
    }
    $accounts=$null;$entries=$null
+  }
+  if($Command -ceq 'audit-v44'){
+   $marketVault=@{}
+   foreach($entry in (Get-ChildItem -LiteralPath (Split-Path $vault) -Filter '*.xml')){
+    $a=Import-Clixml -LiteralPath $entry.FullName
+    if($a -is [PSCredential] -and ($a.UserName -ceq 'admin@komerce.km' -or $a.UserName -match '@(komerce[.]test|recette[.]komerce[.]invalid){
+   Require (!(Test-Path -LiteralPath (Join-Path $cache ('m06-permanent-'+$ExpectedFingerprint)))) 'LOCAL_PERMANENT_JOURNAL_EXISTS_RECONCILE_FIRST'
+   Require (!(Test-Path -LiteralPath (Join-Path $cache ('m06-v2-checkout-'+$ExpectedFingerprint+'.json')))) 'LOCAL_EXISTING_V2_LEDGER_RECONCILE_FIRST'
+   $asset=Join-Path $PSScriptRoot 'fixtures\m06-product.svg'
+   Require (Test-Path -LiteralPath $asset) 'LOCAL_FIXTURE_MEDIA_MISSING'
+   $assetHash=(Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+   $admins=@(Get-ChildItem -LiteralPath (Split-Path $vault) -Filter '*.xml'|ForEach-Object {$a=Import-Clixml -LiteralPath $_.FullName;if($a -is [PSCredential] -and $a.UserName -ieq 'admin@komerce.km'){$a}})
+   Require ($admins.Count -eq 1) 'LOCAL_ADMIN_VAULT_MISMATCH'
+   Invoke-Item -LiteralPath $asset
+   Write-Host 'Revue visuelle unique : illustration SYNTHETIQUE M06. Verifiez que le dessin ne contient aucun texte visible.'
+   Write-Host 'Cette confirmation sera enregistree via le compte admin local, sans appel fournisseur.'
+   $confirm=Read-Host 'Si vous avez inspecte et confirme aucun texte, tapez REVUE M06'
+   Require ($confirm -ceq 'REVUE M06') 'LOCAL_VISUAL_REVIEW_CANCELLED'
+   Require ((Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $assetHash) 'LOCAL_FIXTURE_MEDIA_CHANGED'
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_HUMAN_REVIEW']='M06-NONE'
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_REVIEWED_ASSET_SHA']=$assetHash
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_ADMIN_PASSWORD']=$admins[0].GetNetworkCredential().Password
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache
+  }
+ }
+ $proc=[Diagnostics.Process]::Start($psi)
+ if($Command -in @('test','resume','retest','batch','audit-v44')){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}
+ Write-Host ('[RUNNER EXIT] '+$proc.ExitCode)
+ exit $proc.ExitCode
+}catch{
+ $message=$_.Exception.Message
+ if($message -notmatch '^LOCAL_[A-Z0-9_]+$'){$message='LOCAL_WRAPPER_FAILED'}
+ Write-Host ('[ROUGE] '+$message) -ForegroundColor Red
+ exit 1
+}finally{
+ if($proc){$proc.Dispose()}
+ if($psi){$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_PG_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_ADMIN_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_CLIENT_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_ACCOUNTS');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_MARKET_VAULT')}
+ if($lock){$lock.Dispose()}
+ $cred=$null
+}
+)){
+     Require (!$marketVault.ContainsKey($a.UserName)) 'LOCAL_VAULT_DUPLICATE_EMAIL'
+     $marketVault[$a.UserName]=@{email=$a.UserName;password=$a.GetNetworkCredential().Password}
+    }
+   }
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_MARKET_VAULT']=ConvertTo-Json -Compress -Depth 4 -InputObject $marketVault
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_CHROME']=$chrome
+   $marketVault=$null;$a=$null
   }
   if($Command -ieq 'prepare'){
    Require (!(Test-Path -LiteralPath (Join-Path $cache ('m06-permanent-'+$ExpectedFingerprint)))) 'LOCAL_PERMANENT_JOURNAL_EXISTS_RECONCILE_FIRST'

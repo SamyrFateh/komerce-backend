@@ -68,6 +68,7 @@ describe('catalog-market-exposure-service (catalog write boundary)', () => {
     expect(sql).toMatch(/WHERE p\.is_active = TRUE/i);
     expect(sql).toMatch(/COALESCE\(pme\.commercial_exposure, 'DISABLED'\)/i);
     expect(sql).toMatch(/pme\.product_id IS NOT NULL\) AS decision_recorded/i);
+    expect(sql).toMatch(/catalog_product_sale_holds h WHERE h.product_id=p.id AND h.released_at IS NULL\) AS quality_frozen/i);
     expect(params).toEqual(['mkt-cm']);
   });
 

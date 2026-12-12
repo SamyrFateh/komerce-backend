@@ -22,6 +22,7 @@ const { randomInt } = require('crypto');
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const SYMBOLS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CAPACITY_PER_LETTER = 32 ** 4;
+const MIXED_CAPACITY_PER_LETTER = 6 * 24 ** 2 * 8 ** 2;
 const MAX_UNITS = 99;
 const FULL = /^([A-Z]{2})-([A-Z]{2}(?:0[1-9]|[1-9][0-9]))-([A-Z][A-HJ-NP-Z2-9]{4})([0-9]{2})$/;
 const SHORT = /^[A-Z][A-HJ-NP-Z2-9]{4}[0-9]{2}$/;
@@ -114,11 +115,26 @@ function encodeSlot(slot, offset) {
   return code;
 }
 
+// Keep the original cursor permutation forever. Filtering its unused suffix
+// preserves historical allocations, including mixed roots already emitted.
+function isMixedCode(code) {
+  return typeof code === 'string' && /^[A-HJ-NP-Z2-9]{4}$/.test(code)
+    && (code.match(/[2-9]/g) || []).length === 2;
+}
+
+function hasMixedSlot(nextIndex, offset) {
+  for (let slot = nextIndex; slot < CAPACITY_PER_LETTER; slot++) {
+    if (isMixedCode(encodeSlot(slot, offset))) return true;
+  }
+  return false;
+}
+
 async function saturatedLetters(client, { marketId, relaisId }) {
   const { rows } = await client.query(
-    'SELECT letter FROM order_reference_v2_cursors WHERE market_id=$1 AND relais_id=$2 AND next_index=$3',
-    [marketId, relaisId, CAPACITY_PER_LETTER]);
-  return new Set(rows.map(row => row.letter));
+    'SELECT letter, next_index, code_offset FROM order_reference_v2_cursors WHERE market_id=$1 AND relais_id=$2',
+    [marketId, relaisId]);
+  return new Set(rows.filter(row => !hasMixedSlot(Number(row.next_index), Number(row.code_offset)))
+    .map(row => row.letter));
 }
 
 // Caller already owns the checkout transaction and the canonical relay lock.
@@ -128,7 +144,10 @@ async function reserveRoot(client, { marketId, relaisId, marketCode, relayCode, 
       !/^[A-Z]{2}(?:0[1-9]|[1-9][0-9])$/.test(relayCode || '')) {
     throw failure('ORDER_REFERENCE_V2_SCOPE_REQUIRED');
   }
-  const { rows: [row] } = await client.query(
+  // A skipped slot is consumed using the same guarded single-step increment.
+  // Never change the offset, modulus or historical read grammar.
+  for (;;) {
+    const { rows: [row] } = await client.query(
     `INSERT INTO order_reference_v2_cursors(market_id,relais_id,letter,next_index,code_offset)
      VALUES($1,$2,$3,1,$4)
      ON CONFLICT(market_id,relais_id,letter) DO UPDATE
@@ -136,10 +155,12 @@ async function reserveRoot(client, { marketId, relaisId, marketCode, relayCode, 
      WHERE order_reference_v2_cursors.next_index<$5
      RETURNING next_index-1 AS slot,code_offset`,
     [marketId, relaisId, letter, randomInt(CAPACITY_PER_LETTER), CAPACITY_PER_LETTER]);
-  if (!row) throw failure('ORDER_REFERENCE_V2_LETTER_EXHAUSTED');
-  const root = letter + encodeSlot(Number(row.slot), Number(row.code_offset));
-  const reference = marketCode + '-' + relayCode + '-' + root + '00';
-  return parseReference(reference);
+    if (!row) throw failure('ORDER_REFERENCE_V2_LETTER_EXHAUSTED');
+    const code = encodeSlot(Number(row.slot), Number(row.code_offset));
+    if (!isMixedCode(code)) continue;
+    const reference = marketCode + '-' + relayCode + '-' + letter + code + '00';
+    return parseReference(reference);
+  }
 }
 
 async function reserveOrderUnits(client, { orderId, orderItemId, firstOrdinal, quantity }) {
@@ -255,9 +276,9 @@ async function bindPickupCollectionProof(client, { order, sessionId, scanId, uni
 }
 
 module.exports = {
-  LETTERS, SYMBOLS, CAPACITY_PER_LETTER, MAX_UNITS, requested, parseReference,
+  LETTERS, SYMBOLS, CAPACITY_PER_LETTER, MIXED_CAPACITY_PER_LETTER, MAX_UNITS, requested, parseReference,
   isOrderReference, isShortReference, orderProjection, waveDisplayCode, projectUnit,
   buildUnitReference, expandShortReference, checkoutUnitCount,
-  encodeSlot, saturatedLetters, reserveRoot, reserveOrderUnits, bindHubLabel,
+  encodeSlot, isMixedCode, hasMixedSlot, saturatedLetters, reserveRoot, reserveOrderUnits, bindHubLabel,
   readHubLabelReference, bindImportReceiptUnits, bindLocalReceiptUnits, bindPickupCollectionProof,
 };

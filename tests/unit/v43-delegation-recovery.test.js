@@ -302,14 +302,19 @@ async function centralUserOperationFixture(front,server,assert){
  Function('require','module',server)(()=>({delegationError:(code,msg,status)=>Object.assign(Error(msg),{code,status}),audit:async(db,a)=>{audits.push(a);rows=[{payload_after:a.after}];}}),mod);
  const core=mod.exports,db={query:async(sql,params)=>{queries.push(sql);return {rows:sql.includes('dashboard_global_access_grants')?(global?[{}]:[]):rows};}};
  const args={actorUserId:U,actorRole:'admin',expectedActor:U,correlationId:K,marker:'user-v43'};
- for(const [operation,targetId,marketCodes,scopeRole] of [['invite',null,['KM','CM'],'manager'],['grant',T,['KM'],'viewer'],['revoke',T,['KM'],null],['resend',T,[],null]]){
-  rows=[];const input={...args,operation,targetId,marketCodes,scopeRole};
+ for(const [operation,targetId,marketCodes,scopeRole,targetRole] of [['invite',null,['KM','CM'],'manager'],['grant',T,['KM'],'viewer'],['revoke',T,['KM'],null],['resend',T,[],null],['role',T,[],null,'finance'],['role',T,['KM','CM'],'manager','market_operator'],['password',T,[],null],['anonymize',T,[],null]]){
+  rows=[];const input={...args,operation,targetId,marketCodes,scopeRole,...(targetRole?{targetRole}:{})};
   assert((await core.readCentralUserOperation(db,input)).user_recovery===null,'absence not terminal '+operation);
   const p=await core.prepareCentralUserOperation(db,input);
   const scopes=marketCodes.map(code=>({user_id:T,market_code:code,scope_role:scopeRole,email:'PRIVATE'}));
-  await core.recordCentralUserOperation(db,p,{userId:T,scopes,revoked:{market_code:'KM',revoked_at:'date'}});
+  if(operation==='role')assert(Boolean(await error(()=>core.recordCentralUserOperation(db,p,{userId:T,scopes,resultRole:'admin'}))),'wrong role refused');
+  if(['password','anonymize'].includes(operation)){
+   assert(Boolean(await error(()=>core.recordCentralUserOperation(db,p,{userId:T,scopes}))),'missing security fact refused');
+   assert(Boolean(await error(()=>core.prepareCentralUserOperation(db,{...input,targetId:U}))),'self action refused');
+  }
+  await core.recordCentralUserOperation(db,p,{userId:T,scopes,revoked:{market_code:'KM',revoked_at:'date'},resultRole:targetRole,credentialChanged:operation==='password',anonymized:operation==='anonymize'});
   const f=(await core.readCentralUserOperation(db,input)).user_recovery;
-  assert(f.state==='COMMITTED'&&f.user_id===T&&f.invitation_sent===null&&!JSON.stringify(f).includes('PRIVATE'),'minimal exact '+operation);
+  assert(f.state==='COMMITTED'&&f.user_id===T&&f.invitation_sent===null&&f.target_role===targetRole&&!JSON.stringify(f).includes('PRIVATE'),'minimal exact '+operation);
   assert(Boolean(await error(()=>core.prepareCentralUserOperation(db,input))),'duplicate blocked');
   assert(Boolean(await error(()=>core.readCentralUserOperation(db,{...input,expectedActor:T}))),'actor refused');
  }
@@ -319,7 +324,7 @@ async function centralUserOperationFixture(front,server,assert){
  global=false;assert(Boolean(await error(()=>core.readCentralUserOperation(db,input))),'global grant required');global=true;
  assert(Boolean(await error(()=>core.readCentralUserOperation(db,{...input,actorRole:'market_operator'}))),'admin only');
  assert(await core.prepareCentralUserOperation(db,{...input,marker:undefined})===null,'legacy unchanged');
- assert(audits.length===4&&audits.every(a=>a.action==='CENTRAL_USER_OPERATION_COMMITTED'&&!Object.hasOwn(a,'marketId')),'global exact facts not attributed to arbitrary market');
+ assert(audits.length===8&&audits.every(a=>a.action==='CENTRAL_USER_OPERATION_COMMITTED'&&!Object.hasOwn(a,'marketId')),'global exact facts not attributed to arbitrary market');
  assert(queries.some(q=>q.includes('pg_advisory_xact_lock')),'serialized correlation');
  const x=fixture(),key='km-v43-central-management:'+U;
  let mode='lost',identity=U,active=true,calls=0;
@@ -342,6 +347,32 @@ async function centralUserOperationFixture(front,server,assert){
  active=false;const beforeCalls=calls;assert(Boolean(await error(recover))&&calls===beforeCalls,'closed context');active=true;
  mode='committed';assert((await recover()).user_id===T&&x.storage.getItem(key)===null,'exact release');
 }
+test('V44 : reprise du changement de profil, preuve divergente refusée et clôture exacte',async()=>{
+ const U='11111111-1111-4111-8111-111111111111',T='22222222-2222-4222-8222-222222222222',K='33333333-3333-4333-8333-333333333333';
+ const x=fixture(),key='km-v43-central-management:'+U,front=read('scripts/v43-front/b5-boot.js');
+ const w={localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
+ let wrong=true;
+ const f={state:'COMMITTED',actor_id:U,correlation_id:K,operation:'role',target_id:T,market_codes:[],scope_role:null,target_role:'finance',user_id:T,invitation_sent:null};
+ const fetch=async(url,o)=>{expect(o.headers['X-Recovery-User-Role']).toBe('finance');expect(o.headers['X-Recovery-User-Operation']).toBe('role');return response({user_recovery:wrong?{...f,target_role:'admin'}:f});};
+ const h=Function('window','centralIdentity','fetch',front.slice(front.indexOf('const centralJournal='),front.indexOf('let controlOpening='))+'\nreturn {centralWrite,recoverCentralUser,centralUserCancelInput};')(w,async()=>U,fetch);
+ await expect(h.centralWrite(U,'PUT role',T,async(_headers,prepare)=>{prepare({userOperation:'role',marketCodes:[],scopeRole:null,targetRole:'finance'});throw Error('lost');})).rejects.toThrow('Rapprochement');
+ const raw=x.storage.getItem(key);expect(h.centralUserCancelInput(raw,U).spec).toEqual({operation:'role',targetId:T,marketCodes:[],scopeRole:null,targetRole:'finance'});
+ await expect(h.recoverCentralUser(U,()=>true,async()=>{})).rejects.toThrow('Aucune preuve');
+ expect(x.storage.getItem(key)).toBe(raw);wrong=false;
+ await expect(h.recoverCentralUser(U,()=>true,async()=>{})).resolves.toEqual(f);expect(x.storage.getItem(key)).toBeNull();
+});
+test.each([['password','PUT password'],['anonymize','DELETE anonymize']])('V44 : reprise %s sans secret ni réémission',async(operation,action)=>{
+ const U='11111111-1111-4111-8111-111111111111',T='22222222-2222-4222-8222-222222222222',K='33333333-3333-4333-8333-333333333333';
+ const x=fixture(),key='km-v43-central-management:'+U,front=read('scripts/v43-front/b5-boot.js');
+ const w={localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
+ const f={state:'COMMITTED',actor_id:U,correlation_id:K,operation,target_id:T,market_codes:[],scope_role:null,user_id:T,invitation_sent:null};
+ const fetch=jest.fn(async(url,o)=>{expect(o.method).toBeUndefined();expect(o.headers['X-Recovery-User-Operation']).toBe(operation);return response({user_recovery:f});});
+ const h=Function('window','centralIdentity','fetch',front.slice(front.indexOf('const centralJournal='),front.indexOf('let controlOpening='))+'\nreturn {centralWrite,recoverCentralUser,centralUserCancelInput};')(w,async()=>U,fetch);
+ await expect(h.centralWrite(U,action,T,async(_headers,prepare)=>{prepare({userOperation:operation,marketCodes:[],scopeRole:null,password:'TEST_SECRET_NOT_PERSISTED'});throw Error('lost');})).rejects.toThrow('Rapprochement');
+ const raw=x.storage.getItem(key);expect(raw).not.toContain('TEST_SECRET_NOT_PERSISTED');
+ expect(h.centralUserCancelInput(raw,U).spec).toEqual({operation,targetId:T,marketCodes:[],scopeRole:null});
+ await expect(h.recoverCentralUser(U,()=>true,async()=>{})).resolves.toEqual(f);expect(x.storage.getItem(key)).toBeNull();expect(fetch).toHaveBeenCalledTimes(1);
+});
 test('A3 : preuve centrale utilisateur, affectations exactes et aucun renvoi',async()=>{
  await centralUserOperationFixture(read('scripts/v43-front/b5-boot.js'),read('services/central-user-operation-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
 });

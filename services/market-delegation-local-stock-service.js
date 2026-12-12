@@ -63,7 +63,7 @@ async function authorizeStockRead(db, actor) {
 async function listMarketStock(db, { actorUserId, actorRole, marketCode }) {
   const authz = await authorizeStockRead(db, { actorUserId, actorRole, marketCode });
   const { rows } = await db.query(
-    `SELECT ls.product_id, p.name, ls.location, ls.qty_physical, ls.commercial_exposure, ls.updated_at
+    `SELECT ls.product_id, p.name, p.image_url, ls.location, ls.qty_physical, ls.commercial_exposure, ls.updated_at
        FROM local_stock ls JOIN products p ON p.id = ls.product_id
       WHERE ls.market_id = $1::uuid ORDER BY ls.updated_at DESC LIMIT 200`,
     [authz.market_id]

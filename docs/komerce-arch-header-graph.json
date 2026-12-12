@@ -13,19 +13,19 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 887,
-    "filesWithFullHeaders": 811,
-    "filesWithLiteHeaders": 76,
-    "filesWithAnyHeaders": 887,
+    "scannedCodeFiles": 890,
+    "filesWithFullHeaders": 813,
+    "filesWithLiteHeaders": 77,
+    "filesWithAnyHeaders": 890,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2300,
-    "edges": 11576,
+    "graphNodes": 2304,
+    "edges": 11622,
     "dbTables": 281,
-    "doctrines": 917,
+    "doctrines": 918,
     "impactAreas": 215,
-    "unresolvedCodeEdges": 1068,
+    "unresolvedCodeEdges": 1070,
     "dbWriteViaOverlapWarnings": 13,
     "multiWriterTables": 106
   },
@@ -41,7 +41,7 @@
     "decision-signals": 14,
     "market": 10,
     "economic-engine": 77,
-    "sourcing": 44,
+    "sourcing": 45,
     "logistics": 79,
     "boutique": 25,
     "checkout": 4,
@@ -71,6 +71,8 @@
     "notifications": 2,
     "external-provider-contracts": 1,
     "finance": 3,
+    "recette": 1,
+    "authorization": 1,
     "logistics,purchasing": 1,
     "incident-management": 5,
     "refunds": 13,
@@ -116,7 +118,7 @@
     "schema": 1,
     "route": 144,
     "entrypoint": 1,
-    "service": 553,
+    "service": 556,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -129,8 +131,8 @@
   "byCriticality": {
     "critical": 134,
     "medium": 161,
-    "high": 504,
-    "low": 86,
+    "high": 506,
+    "low": 87,
     "unknown": 2
   },
   "nodes": [
@@ -8443,6 +8445,12 @@
           "via": "user-mutation-service",
           "tables": [
             "users"
+          ]
+        },
+        {
+          "via": "sourcing-global-access-admin",
+          "tables": [
+            "sourcing_global_access_grants"
           ]
         },
         {
@@ -21578,6 +21586,45 @@
       "version": null
     },
     {
+      "id": "services/g6-local-recipe-scope-guard.js",
+      "file": "services/g6-local-recipe-scope-guard.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "g6-local-recipe-scope-guard",
+      "domain": "recette",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Explicit test-only admission of local checkout and manual fixed-quote supplier simulation.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [
+        "orders",
+        "order_items",
+        "purchase_lines",
+        "purchase_orders",
+        "suppliers",
+        "users",
+        "e2e_test_accounts",
+        "order_cost_entry_events",
+        "supplier_execution_orders",
+        "supplier_execution_payments"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "recette",
+        "checkout",
+        "purchasing",
+        "safety"
+      ],
+      "version": null
+    },
+    {
       "id": "services/g6-recipe-po-cancel-service.js",
       "file": "services/g6-recipe-po-cancel-service.js",
       "type": "file-lite",
@@ -21658,6 +21705,64 @@
         "checkout"
       ],
       "version": null
+    },
+    {
+      "id": "services/global-authority-grants-admin.js",
+      "file": "services/global-authority-grants-admin.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "global-authority-grants-admin",
+      "domain": "authorization",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "domain",
+        "actor_admin",
+        "target_user_id",
+        "reason"
+      ],
+      "outputs": [
+        "global_authority_grant_state"
+      ],
+      "depends": [
+        "db.js"
+      ],
+      "usedBy": [
+        "routes/admin/users.js",
+        "services/sourcing-global-access-admin.js"
+      ],
+      "dbRead": [
+        "users",
+        "catalog_global_access_grants",
+        "dashboard_global_access_grants",
+        "decision_signal_global_access_grants",
+        "pricing_global_access_grants",
+        "sourcing_global_access_grants"
+      ],
+      "dbWrite": [
+        "catalog_global_access_grants",
+        "dashboard_global_access_grants",
+        "decision_signal_global_access_grants",
+        "pricing_global_access_grants",
+        "sourcing_global_access_grants"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "single_statement_or_caller_owned"
+      ],
+      "doctrine": [
+        "central_authority_explicit_grants"
+      ],
+      "impactAreas": [
+        "authorization",
+        "admin-dashboard",
+        "catalog",
+        "pricing",
+        "sourcing"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "services/golden-checkout-thread.js",
@@ -34624,6 +34729,8 @@
       "depends": [
         "db",
         "services/relay-collect-amount.js",
+        "services/order-reference-v2.js",
+        "services/market-delegation-service.js",
         "utils/logger.js"
       ],
       "usedBy": [
@@ -34643,10 +34750,18 @@
         "sms_log",
         "users",
         "parcels",
-        "parcel_items"
+        "parcel_items",
+        "order_reference_units"
       ],
       "dbWrite": [],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "market-delegation-service",
+          "tables": [
+            "market_delegation_audit"
+          ]
+        }
+      ],
       "dbTxn": [
         "resolve_before_behavior_change"
       ],
@@ -37236,6 +37351,45 @@
         "ci"
       ],
       "version": "2026-09-v1"
+    },
+    {
+      "id": "services/sourcing-global-access-admin.js",
+      "file": "services/sourcing-global-access-admin.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "sourcing-global-access-admin",
+      "domain": "sourcing",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "actor_admin",
+        "target_user_id",
+        "reason"
+      ],
+      "outputs": [
+        "sourcing_global_access_grant_state"
+      ],
+      "depends": [
+        "services/global-authority-grants-admin.js"
+      ],
+      "usedBy": [
+        "routes/admin/users.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "global_sourcing_authority"
+      ],
+      "impactAreas": [
+        "sourcing",
+        "authorization",
+        "admin-dashboard"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "services/sourcing-golden-e2e-service.js",
@@ -47346,6 +47500,11 @@
       "doctrine": "no_rate_fallback"
     },
     {
+      "id": "doctrine:central_authority_explicit_grants",
+      "type": "doctrine",
+      "doctrine": "central_authority_explicit_grants"
+    },
+    {
       "id": "doctrine:projection_only_no_business_authority",
       "type": "doctrine",
       "doctrine": "projection_only_no_business_authority"
@@ -50411,6 +50570,11 @@
       "area": "staging-only"
     },
     {
+      "id": "impact:safety",
+      "type": "impact-area",
+      "area": "safety"
+    },
+    {
       "id": "impact:alerts",
       "type": "impact-area",
       "area": "alerts"
@@ -50504,11 +50668,6 @@
       "id": "impact:boutique-e2e",
       "type": "impact-area",
       "area": "boutique-e2e"
-    },
-    {
-      "id": "impact:safety",
-      "type": "impact-area",
-      "area": "safety"
     },
     {
       "id": "impact:session",
@@ -63263,6 +63422,13 @@
       "type": "db-write-via",
       "label": "users",
       "via": "user-mutation-service"
+    },
+    {
+      "from": "routes/admin/users.js",
+      "to": "db:sourcing_global_access_grants",
+      "type": "db-write-via",
+      "label": "sourcing_global_access_grants",
+      "via": "sourcing-global-access-admin"
     },
     {
       "from": "routes/admin/users.js",
@@ -84765,6 +84931,96 @@
       "label": "staging-only"
     },
     {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "db:purchase_lines",
+      "type": "db-read",
+      "label": "purchase_lines"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "db:e2e_test_accounts",
+      "type": "db-read",
+      "label": "e2e_test_accounts"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "db:order_cost_entry_events",
+      "type": "db-read",
+      "label": "order_cost_entry_events"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "db:supplier_execution_orders",
+      "type": "db-read",
+      "label": "supplier_execution_orders"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "db:supplier_execution_payments",
+      "type": "db-read",
+      "label": "supplier_execution_payments"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "impact:recette",
+      "type": "impact",
+      "label": "recette"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "impact:checkout",
+      "type": "impact",
+      "label": "checkout"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "impact:safety",
+      "type": "impact",
+      "label": "safety"
+    },
+    {
       "from": "services/g6-recipe-po-cancel-service.js",
       "to": "backend-core",
       "type": "owned-by",
@@ -84902,6 +85158,126 @@
       "to": "impact:checkout",
       "type": "impact",
       "label": "checkout"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "routes/admin/users.js",
+      "to": "services/global-authority-grants-admin.js",
+      "type": "uses",
+      "label": "routes/admin/users.js"
+    },
+    {
+      "from": "services/sourcing-global-access-admin.js",
+      "to": "services/global-authority-grants-admin.js",
+      "type": "uses",
+      "label": "services/sourcing-global-access-admin.js"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db:catalog_global_access_grants",
+      "type": "db-read",
+      "label": "catalog_global_access_grants"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db:dashboard_global_access_grants",
+      "type": "db-read",
+      "label": "dashboard_global_access_grants"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db:decision_signal_global_access_grants",
+      "type": "db-read",
+      "label": "decision_signal_global_access_grants"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db:pricing_global_access_grants",
+      "type": "db-read",
+      "label": "pricing_global_access_grants"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db:sourcing_global_access_grants",
+      "type": "db-read",
+      "label": "sourcing_global_access_grants"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db:catalog_global_access_grants",
+      "type": "db-write",
+      "label": "catalog_global_access_grants"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db:dashboard_global_access_grants",
+      "type": "db-write",
+      "label": "dashboard_global_access_grants"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db:decision_signal_global_access_grants",
+      "type": "db-write",
+      "label": "decision_signal_global_access_grants"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db:pricing_global_access_grants",
+      "type": "db-write",
+      "label": "pricing_global_access_grants"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db:sourcing_global_access_grants",
+      "type": "db-write",
+      "label": "sourcing_global_access_grants"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "doctrine:central_authority_explicit_grants",
+      "type": "doctrine",
+      "label": "central_authority_explicit_grants"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "impact:authorization",
+      "type": "impact",
+      "label": "authorization"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "impact:admin-dashboard",
+      "type": "impact",
+      "label": "admin-dashboard"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "impact:pricing",
+      "type": "impact",
+      "label": "pricing"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
     },
     {
       "from": "services/golden-checkout-thread.js",
@@ -106699,6 +107075,18 @@
     },
     {
       "from": "services/relay-dashboard-queries.js",
+      "to": "services/order-reference-v2.js",
+      "type": "depends",
+      "label": "services/order-reference-v2.js"
+    },
+    {
+      "from": "services/relay-dashboard-queries.js",
+      "to": "services/market-delegation-service.js",
+      "type": "depends",
+      "label": "services/market-delegation-service.js"
+    },
+    {
+      "from": "services/relay-dashboard-queries.js",
       "to": "utils/logger.js",
       "type": "depends",
       "label": "utils/logger.js"
@@ -106792,6 +107180,19 @@
       "to": "db:parcel_items",
       "type": "db-read",
       "label": "parcel_items"
+    },
+    {
+      "from": "services/relay-dashboard-queries.js",
+      "to": "db:order_reference_units",
+      "type": "db-read",
+      "label": "order_reference_units"
+    },
+    {
+      "from": "services/relay-dashboard-queries.js",
+      "to": "db:market_delegation_audit",
+      "type": "db-write-via",
+      "label": "market_delegation_audit",
+      "via": "market-delegation-service"
     },
     {
       "from": "services/relay-dashboard-queries.js",
@@ -111206,6 +111607,42 @@
       "to": "impact:ci",
       "type": "impact",
       "label": "ci"
+    },
+    {
+      "from": "services/sourcing-global-access-admin.js",
+      "to": "services/global-authority-grants-admin.js",
+      "type": "depends",
+      "label": "services/global-authority-grants-admin.js"
+    },
+    {
+      "from": "routes/admin/users.js",
+      "to": "services/sourcing-global-access-admin.js",
+      "type": "uses",
+      "label": "routes/admin/users.js"
+    },
+    {
+      "from": "services/sourcing-global-access-admin.js",
+      "to": "doctrine:global_sourcing_authority",
+      "type": "doctrine",
+      "label": "global_sourcing_authority"
+    },
+    {
+      "from": "services/sourcing-global-access-admin.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
+      "from": "services/sourcing-global-access-admin.js",
+      "to": "impact:authorization",
+      "type": "impact",
+      "label": "authorization"
+    },
+    {
+      "from": "services/sourcing-global-access-admin.js",
+      "to": "impact:admin-dashboard",
+      "type": "impact",
+      "label": "admin-dashboard"
     },
     {
       "from": "services/sourcing-golden-e2e-service.js",
@@ -129130,6 +129567,12 @@
           ]
         },
         {
+          "via": "sourcing-global-access-admin",
+          "tables": [
+            "sourcing_global_access_grants"
+          ]
+        },
+        {
           "via": "market-scope-admin-service",
           "tables": [
             "operator_market_scopes (revocations)"
@@ -129179,6 +129622,7 @@
         "db:scan_events",
         "db:scans",
         "db:sms_log",
+        "db:sourcing_global_access_grants",
         "db:users",
         "db:wallet_transactions",
         "db:wallets",
@@ -129188,8 +129632,10 @@
         "impact:market",
         "middleware/auth.js",
         "services/central-user-operation-service.js",
+        "services/global-authority-grants-admin.js",
         "services/market-operator-provisioning.js",
         "services/scan-write-service.js",
+        "services/sourcing-global-access-admin.js",
         "utils/logger.js"
       ]
     },
@@ -142491,6 +142937,55 @@
         "impact:staging-only"
       ]
     },
+    "services/g6-local-recipe-scope-guard.js": {
+      "role": "g6-local-recipe-scope-guard",
+      "domain": "recette",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "Explicit test-only admission of local checkout and manual fixed-quote supplier simulation.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [
+        "orders",
+        "order_items",
+        "purchase_lines",
+        "purchase_orders",
+        "suppliers",
+        "users",
+        "e2e_test_accounts",
+        "order_cost_entry_events",
+        "supplier_execution_orders",
+        "supplier_execution_payments"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "recette",
+        "checkout",
+        "purchasing",
+        "safety"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "db:e2e_test_accounts",
+        "db:order_cost_entry_events",
+        "db:order_items",
+        "db:orders",
+        "db:purchase_lines",
+        "db:purchase_orders",
+        "db:supplier_execution_orders",
+        "db:supplier_execution_payments",
+        "db:suppliers",
+        "db:users",
+        "impact:checkout",
+        "impact:purchasing",
+        "impact:recette",
+        "impact:safety"
+      ]
+    },
     "services/g6-recipe-po-cancel-service.js": {
       "role": "g6-recipe-po-cancel-service",
       "domain": "purchasing",
@@ -142577,6 +143072,64 @@
         "impact:auth",
         "impact:checkout",
         "impact:orders"
+      ]
+    },
+    "services/global-authority-grants-admin.js": {
+      "role": "global-authority-grants-admin",
+      "domain": "authorization",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js"
+      ],
+      "directUsedBy": [
+        "routes/admin/users.js",
+        "services/sourcing-global-access-admin.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "users",
+        "catalog_global_access_grants",
+        "dashboard_global_access_grants",
+        "decision_signal_global_access_grants",
+        "pricing_global_access_grants",
+        "sourcing_global_access_grants"
+      ],
+      "dbWrite": [
+        "catalog_global_access_grants",
+        "dashboard_global_access_grants",
+        "decision_signal_global_access_grants",
+        "pricing_global_access_grants",
+        "sourcing_global_access_grants"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "central_authority_explicit_grants"
+      ],
+      "impactAreas": [
+        "authorization",
+        "admin-dashboard",
+        "catalog",
+        "pricing",
+        "sourcing"
+      ],
+      "mustCheck": [
+        "db:catalog_global_access_grants",
+        "db:dashboard_global_access_grants",
+        "db:decision_signal_global_access_grants",
+        "db:pricing_global_access_grants",
+        "db:sourcing_global_access_grants",
+        "db:users",
+        "doctrine:central_authority_explicit_grants",
+        "impact:admin-dashboard",
+        "impact:authorization",
+        "impact:catalog",
+        "impact:pricing",
+        "impact:sourcing",
+        "routes/admin/users.js",
+        "services/sourcing-global-access-admin.js"
       ]
     },
     "services/golden-checkout-thread.js": {
@@ -146698,7 +147251,8 @@
         "services/market-operator-provisioning.js",
         "services/market-payment-account-service.js",
         "services/market-provisioning-service.js",
-        "services/market-transport-sale-rate-command.js"
+        "services/market-transport-sale-rate-command.js",
+        "services/relay-dashboard-queries.js"
       ]
     },
     "services/market-delegation-settlement-service.js": {
@@ -150050,6 +150604,7 @@
         "services/order-delivery-wave-service.js",
         "services/pickup-collection-recorder.js",
         "services/qr-collection-core.js",
+        "services/relay-dashboard-queries.js",
         "services/relay-shipment-receipt.js",
         "services/sav-replacement-order.js"
       ]
@@ -155784,6 +156339,8 @@
       "directDependsOn": [
         "db",
         "services/relay-collect-amount.js",
+        "services/order-reference-v2.js",
+        "services/market-delegation-service.js",
         "utils/logger.js"
       ],
       "directUsedBy": [
@@ -155804,10 +156361,18 @@
         "sms_log",
         "users",
         "parcels",
-        "parcel_items"
+        "parcel_items",
+        "order_reference_units"
       ],
       "dbWrite": [],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "market-delegation-service",
+          "tables": [
+            "market_delegation_audit"
+          ]
+        }
+      ],
       "doctrines": [
         "resolve_before_behavior_change",
         "market_operator_scoping (GAP-2)"
@@ -155819,10 +156384,12 @@
       ],
       "mustCheck": [
         "db:incidents",
+        "db:market_delegation_audit",
         "db:markets",
         "db:order_comments",
         "db:order_incidents",
         "db:order_items",
+        "db:order_reference_units",
         "db:order_status_history",
         "db:orders",
         "db:parcel_items",
@@ -155838,7 +156405,9 @@
         "impact:dashboard",
         "impact:market",
         "routes/relay-dashboard.js",
+        "services/market-delegation-service.js",
         "services/operations-relay-projection.js",
+        "services/order-reference-v2.js",
         "services/relay-collect-amount.js",
         "utils/logger.js"
       ]
@@ -158465,6 +159034,40 @@
         "services/suppliers/catalog-import-json.js",
         "services/suppliers/catalog-import-orchestrator.js",
         "utils/certification-accounting.js"
+      ]
+    },
+    "services/sourcing-global-access-admin.js": {
+      "role": "sourcing-global-access-admin",
+      "domain": "sourcing",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "services/global-authority-grants-admin.js"
+      ],
+      "directUsedBy": [
+        "routes/admin/users.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "global_sourcing_authority"
+      ],
+      "impactAreas": [
+        "sourcing",
+        "authorization",
+        "admin-dashboard"
+      ],
+      "mustCheck": [
+        "doctrine:global_sourcing_authority",
+        "impact:admin-dashboard",
+        "impact:authorization",
+        "impact:sourcing",
+        "routes/admin/users.js",
+        "services/global-authority-grants-admin.js"
       ]
     },
     "services/sourcing-golden-e2e-service.js": {
@@ -169217,6 +169820,12 @@
       "label": "backend-core"
     },
     {
+      "from": "services/g6-local-recipe-scope-guard.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
       "from": "services/g6-recipe-po-cancel-service.js",
       "to": "backend-core",
       "type": "owned-by",
@@ -169227,6 +169836,12 @@
       "to": "backend-core",
       "type": "owned-by",
       "label": "backend-core"
+    },
+    {
+      "from": "services/global-authority-grants-admin.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
     },
     {
       "from": "services/golden-checkout-thread.js",

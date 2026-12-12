@@ -313,6 +313,15 @@
           app.querySelectorAll('.relay-tile .carrier-status').forEach(node => {
             if (node.textContent === '✓ Tri confirmé') node.textContent = 'Réception attestée';
           });
+          const presentation=window.KomerceV44LogisticsPresentation;
+          for(const node of app.querySelectorAll('.relay-tile .dispatch-meta')){
+            const identity=node.querySelector('b.code'),ref=identity?.textContent?.trim();
+            const matches=boxes.filter(b=>b.ref===ref);
+            if(!presentation||matches.length!==1)continue;
+            const b=matches[0];
+            presentation.boxDetails(identity,b.orders.flatMap(order=>order.items.map(item=>[order.ref,item.product,'Attendu : '+(item.expected??'Non projeté'),'Reçu : '+(item.received??'Non projeté')].filter(Boolean).join(' · '))));
+            node.closest('.relay-tile').classList.add('v44-kombox-card');
+          }
           drawReceipt();
           drawLocalReceipts();
         }

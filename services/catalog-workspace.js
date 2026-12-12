@@ -590,6 +590,7 @@ function publicProductDossier(facts, product, marketHandoff = null, details = {}
         .filter(item => typeof item.url === 'string' && /^https:\/\//i.test(item.url))
         .slice(0, 24).map(item => ({
           media_id: row.has_sourcing_candidate === true ? item.media_id : null,
+          display_order: item.display_order ?? null,
           option_values: item.option_values || {},
           review: item.review_source_media_id ? {
             source_media_id: item.review_source_media_id,

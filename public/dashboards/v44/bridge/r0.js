@@ -234,6 +234,7 @@
           .replace('</body>', '<div id="other-actions"></div>' + dependencies +
             '<script src="/dashboards/canonical/js/primitives.js"></script>' +
             '<script src="/dashboards/canonical/js/operations-workspace.js"></script>' +
+            '<script src="/dashboards/v44/bridge/logistics-presentation.js"></script>' +
             '<script src="/dashboards/v44/bridge/relay.js"></script>' +
             '<script src="/dashboards/v43/relay/relay-boot.js" data-v44-embedded="true"></script></body>');
       }
@@ -242,6 +243,7 @@
         ? ['v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures', 'hub-views'].map(name =>
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
           '<script src="/dashboards/canonical/js/purchasing-workspace.js"></script>' +
+          '<script src="/dashboards/v44/bridge/logistics-presentation.js"></script>' +
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
       const documentHtml = live ? decodeModule(source).replace('</head>',
         '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css">' +
@@ -299,6 +301,7 @@
     }
 
     let journeyLabels;
+    let logisticsPresentation;
     let shippingContracts;
     let transportAsset;
     function loadShippingAssets(customs) {
@@ -308,7 +311,8 @@
         ? (customsAsset ||= loadScript('/dashboards/v44/bridge/customs.js'))
         : (transportAsset ||= loadScript('/dashboards/v44/bridge/transport.js'));
       journeyLabels ||= loadScript('/dashboards/canonical/js/international-journey-panel.js');
-      return Promise.all([shippingContracts, controls, journeyLabels]);
+      logisticsPresentation ||= loadScript('/dashboards/v44/bridge/logistics-presentation.js');
+      return Promise.all([shippingContracts, controls, journeyLabels, logisticsPresentation]);
     }
 
     let customsAsset;
@@ -365,7 +369,7 @@
       }
       if (['candidates', 'portfolio'].includes(sl.tab) && !sl.view) {
         const candidates = sl.tab === 'candidates';
-        const title = candidates ? 'Candidats à qualifier' : 'Portefeuille fournisseurs';
+        const title = candidates ? 'Registre des candidats' : 'Portefeuille fournisseurs';
         status.textContent = 'Chargement…';
         fetch('/api/admin/workspaces/sourcing', {
           credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
@@ -378,9 +382,11 @@
           if (payload?.scope?.mode !== 'global_sourcing' || !Array.isArray(rows)) throw new Error('Périmètre Sourcing invalide.');
           const columns = candidates ? ['Référence', 'Produit', 'Fournisseur', 'État'] : ['Référence', 'Fournisseur', 'Statut'];
           const values = rows.map(row => candidates
-            ? [row.candidate_ref, row.product_name, row.supplier_name, row.state]
+            ? [row.candidate_ref, row.product_name, row.supplier_name, row.state === 'imported_to_catalog' ? 'Importé au catalogue' : row.state]
             : [row.partner_ref, row.name, row.status ?? (typeof row.is_active === 'boolean' ? (row.is_active ? 'Actif' : 'Inactif') : null)]);
           root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non projeté')))));
+          const registry = root.querySelector('table');
+          if (registry) { registry.classList.add('v44-business-table'); registry.dataset.v44SourcingRegistry = candidates ? 'candidates' : 'suppliers'; }
           if (!candidates) {
             loadScript('/dashboards/v44/bridge/offer-continuity.js').then(() => window.KomerceSourcingOperationTools || loadScript('/dashboards/v43/sourcing/sourcing-tools.js')).then(() => loadScript('/dashboards/v44/bridge/offer-approval.js')).then(() => {
               if (root.isConnected) return window.V44QualifiedOfferContinuity.mount(root);
