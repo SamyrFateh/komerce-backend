@@ -5,11 +5,12 @@ const {test,expect}=require('@playwright/test');
 const ORIGIN='http://komerce.test';
 const V43=path.join(__dirname,'../../public/dashboards/v43');
 const caps={role:'admin',destinations:['catalog'],markets:[{market_code:'KM'},{market_code:'CM'}]};
-async function mount(page,session=caps){
- const calls=[];
+async function mount(page,session=caps,{writable=false}={}){
+ const calls=[];let exposure='DISABLED';
+ const productId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  await page.route(ORIGIN+'/**',async route=>{
   const req=route.request(),u=new URL(req.url());
-  if(req.method()!=='GET'){calls.push({method:req.method(),path:u.pathname});return route.fulfill({status:405});}
+  if(req.method()!=='GET'){calls.push({method:req.method(),path:u.pathname,body:req.postDataJSON()});if(writable&&req.method()==='PUT'&&u.pathname==='/api/market-delegation/markets/KM/catalog/exposure/'+productId&&req.postDataJSON()?.commercial_exposure==='ENABLED'){exposure='ENABLED';return route.fulfill({json:{success:true}});}return route.fulfill({status:405});}
   if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><iframe title="Catalogue" src="/dashboards/v43/catalog/index.html" style="width:1200px;height:900px"></iframe>'});
   if(u.pathname.startsWith('/dashboards/v43/'))return route.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
   if(u.pathname.startsWith('/dashboards/canonical/'))return route.fulfill({path:path.join(V43,'../canonical',u.pathname.slice('/dashboards/canonical/'.length))});
@@ -23,7 +24,7 @@ async function mount(page,session=caps){
    return route.fulfill({json:{scope:{mode:'global_catalog_registry'},products:[{product_ref:'KPR-TEST-1',candidate_ref:'KSC-TEST-1',name:'Produit test',work_status:'approval_pending',requires_arbitration:true},{candidate_ref:'KSC-TEST-2',name:'Candidat seul'}],categories:[{key:'test',label:'Catégorie test',is_active:true,subcategories:[]}],summary:{registry_total:2,operator_arbitrations:1},registry_page:{total:2}}});
   }
   if(u.pathname.endsWith('/KPR-TEST-1/quality'))return route.fulfill({json:{product_ref:'KPR-TEST-1',frozen:false,reports:0,active_reports:0,notes:[]}});
-  if(u.pathname.endsWith('/KM/catalog/exposure'))return route.fulfill({json:{market:{code:'KM',currency:'KMF'},exposure:[{product_ref:'KPR-TEST-1',product_name:'Assortiment KM',decision_recorded:true,commercial_exposure:'DISABLED'}],ready_to_sell:{market:{code:'KM',currency:'KMF'},items:[],summary:{total:0},pagination:{total:0}}}});
+  if(u.pathname.endsWith('/KM/catalog/exposure'))return route.fulfill({json:{market:{code:'KM',currency:'KMF'},actor_capabilities:session.markets.find(m=>m.market_code==='KM')?.capabilities||[],exposure:[{product_id:productId,product_ref:'KPR-TEST-1',product_name:'Assortiment KM',decision_recorded:true,commercial_exposure:exposure}],ready_to_sell:{market:{code:'KM',currency:'KMF'},items:[],summary:{total:0},pagination:{total:0}}}});
   return route.fulfill({status:404});
  });
  await page.goto(ORIGIN+'/');
@@ -54,7 +55,7 @@ test('marché autorisé, dossier produit, masquage explicite et refus sans repli
  const {frame:f,send,calls}=await mount(page);
  await send('KM');await expect(f.getByText('Assortiment KM',{exact:true})).toBeVisible();
  await f.locator('.km-market-product summary').click();
- await expect(f.locator('.km-market-product[open] dd').getByText('KPR-TEST-1',{exact:true})).toBeVisible();
+ await expect(f.locator('.km-market-product[open] dd').filter({hasText:/^KPR-TEST-1$/})).toBeVisible();
  await expect(f.locator('[data-market-decision]')).toHaveCount(0);
  await f.getByRole('button',{name:'Masqués',exact:true}).click();
  await expect(f.getByText('Assortiment KM',{exact:true})).toBeVisible();
@@ -93,4 +94,21 @@ test('Catalogue ne monte aucun cadre historique dans Autres actions',async({page
  await expect(f.getByRole('button',{name:'Offres et stock locaux'})).toHaveCount(0);
  expect(assets).toEqual([]);
  expect(calls.every(call=>call.method==='GET')).toBe(true);
+});
+
+test('Catalogue pays : geste depuis la fiche, relecture exacte, prix natif sur action explicite',async({page})=>{
+ const grants={role:'market_operator',destinations:['catalog'],markets:[{market_code:'KM',capabilities:['catalog.read','catalog.expose','pricing.decide','pricing.activate']}]};
+ const {frame:f,send,calls}=await mount(page,grants,{writable:true});
+ await send('KM');await f.locator('.km-market-product summary').click();
+ page.once('dialog',d=>d.accept());
+ await f.getByRole('button',{name:'Exposer',exact:true}).click();
+ await expect(f.getByText('État relu sur le marché.',{exact:true})).toBeVisible();
+ await expect(f.locator('[data-label="Exposition"]')).toHaveText('Exposé');
+ expect(calls.filter(c=>c.method!=='GET')).toEqual([{method:'PUT',path:'/api/market-delegation/markets/KM/catalog/exposure/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',body:{commercial_exposure:'ENABLED'}}]);
+ await f.getByRole('button',{name:'Marchés & prix',exact:true}).click();
+ await f.getByRole('button',{name:'Décider les prix pays',exact:true}).click();
+ await expect(f.getByRole('heading',{name:'Catalogue des prix'})).toBeVisible();
+ await expect(f.locator('iframe')).toHaveCount(0);
+ await f.getByRole('button',{name:'Fermer',exact:true}).click();
+ expect(calls.filter(c=>c.method!=='GET')).toHaveLength(1);
 });
