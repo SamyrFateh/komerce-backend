@@ -90,6 +90,8 @@ test('Pilotage intégré : suit le marché du shell, renvoie le geste de sélect
   await page.evaluate(() => { shellOwnsContext = true; context(); });
   await expect(frame.locator('#main')).toHaveAttribute('data-pilot-shell-context','');
   await expect(frame.locator('#main #market')).toBeHidden();
+  await expect(frame.locator('#main label.pill:has(select#market)')).toBeHidden();
+  await expect(frame.locator('#main .km-market:has(select#market) .km-market-trigger')).toBeHidden();
   await expect(frame.locator('#main .km-compact-context select')).toHaveCount(0);
   await expect(frame.getByRole('button',{name:'Actualiser les données'})).toBeVisible();
   await page.evaluate(() => { selected = 'CM'; context(); });

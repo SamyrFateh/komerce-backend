@@ -571,7 +571,7 @@ form[data-unsold-action] button{justify-self:start}
 }
 
 /* V44 Pilotage: shell owns the scope and period; avoid a second copy in its reader. */
-main[data-pilot-shell-context] > .km-compact-hero > :is(span.pill,label.pill:has(> select#market)){
+main[data-pilot-shell-context] > .km-compact-hero > :is(span.pill,label.pill:has(select#market)){
  display:none!important;
 }
 main[data-pilot-shell-context] > .km-compact-hero{gap:8px;align-items:flex-start}
