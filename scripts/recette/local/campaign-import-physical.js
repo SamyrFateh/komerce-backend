@@ -83,21 +83,28 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   const r=await page.request.get('/api/hub/board?view=po'),d=await r.json(),rows=d.purchase_orders?.filter(p=>p.id===poId&&p.market===market)||[];
   check(r.ok()&&rows.length===1&&/^[A-Za-z0-9_.:-]+$/.test(rows[0].reference),'LOCAL_IMPORT_PHYSICAL_PO_BOARD');return rows[0].reference;
  }
- async function openPo(frame,ref){
+ async function openPo(frame,ref,{initial=false}={}){
   const id=JSON.stringify(ref),nav=frame.getByRole('navigation',{name:'Dossiers ouverts'});
   const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+id+']'),tab=frame.locator('[data-do="hub-tab-focus"][data-id='+id+']');
-  // Same tab-or-tile navigation as the proven commitment adapter; do not
-  // re-render an already visible board or rely on a remembered active dossier.
-  if(!await tab.isVisible()&&!await card.isVisible()){
-   const board=nav.getByRole('button',{name:'Tableau',exact:true});
-   await board.waitFor({state:'visible',timeout:20000});await humanClick(page,board);
+  let action='wait-dossier';
+  try{
+   // A fresh C04 context starts on the board asynchronously: wait exactly as
+   // the proven purchase adapter does, rather than clicking Tableau mid-load.
+   if(!initial&&!await tab.isVisible()&&!await card.isVisible()){
+    action='return-board';await humanClick(page,nav.getByRole('button',{name:'Tableau',exact:true}));
+   }
+   action='wait-dossier';await tab.or(card).first().waitFor({state:'visible',timeout:25000});
+   action='open-dossier';
+   if(await tab.isVisible()){check(await tab.count()===1,'LOCAL_IMPORT_PHYSICAL_PO_TAB');if(await tab.getAttribute('aria-current')!=='page')await humanClick(page,tab);}
+   else{check(await card.count()===1,'LOCAL_IMPORT_PHYSICAL_PO_CARD');await humanClick(page,card);}
+   action='active-dossier';await frame.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+id+']').waitFor({timeout:20000});
+   console.log('[VERT] dossier actif '+ref);
+  }catch(e){
+   if(e.name!=='TimeoutError')throw e;
+   console.log('[DIAG] dossier '+ref+' action='+action+' ; '+String(e.message).slice(0,1200));
+   console.log('[DIAG] nav='+await nav.innerText({timeout:2000}).catch(()=>'<absente>')+' ; cartes='+await frame.locator('#app .board .ticket').count().catch(()=>-1));
+   throw Error('LOCAL_IMPORT_PHYSICAL_'+action.toUpperCase().replaceAll('-','_')+'_TIMEOUT');
   }
-  try{await tab.or(card).first().waitFor({state:'visible',timeout:25000});}
-  catch(e){if(e.name!=='TimeoutError')throw e;console.log('[DIAG] dossier '+ref+' tabs='+await nav.innerText().catch(()=>'<absent>')+' cards='+await frame.locator('#app .board .ticket').count());throw Error('LOCAL_IMPORT_PHYSICAL_DOSSIER_NOT_VISIBLE');}
-  if(await tab.isVisible()){check(await tab.count()===1,'LOCAL_IMPORT_PHYSICAL_PO_TAB');if(await tab.getAttribute('aria-current')!=='page')await humanClick(page,tab);}
-  else{check(await card.count()===1,'LOCAL_IMPORT_PHYSICAL_PO_CARD');await humanClick(page,card);}
-  try{await frame.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+id+']').waitFor({timeout:20000});}
-  catch(e){if(e.name!=='TimeoutError')throw e;throw Error('LOCAL_IMPORT_PHYSICAL_DOSSIER_NOT_ACTIVE');}
  }
  async function gesture(key,endpoint,button,validate,statuses=[200,201]){
   await button.waitFor({state:'visible',timeout:30000});check(await button.count()===1&&await button.isEnabled(),'LOCAL_IMPORT_PHYSICAL_BUTTON_SCOPE');
@@ -147,7 +154,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   const active=candidates[0].lines.filter(x=>Number(x.remaining_quantity)>0);
   check(active.length===plan.lines.length&&new Set(active.map(x=>x.product_sku_id)).size===active.length&&active.every(x=>plan.lines.some(l=>l.sku_id===x.product_sku_id&&l.quantity===Number(x.remaining_quantity))),'LOCAL_IMPORT_RECEIVABLE_LINE_SCOPE');
   check((await q('SELECT id FROM hub_physical_units WHERE reference=ANY($1::text[])',[[plan.reference,'V3-'+plan.reference]])).length===0&&(await q('SELECT id FROM hub_supplier_receipt_checks WHERE reference=$1',[plan.reference])).length===0,'LOCAL_IMPORT_RECEIPT_REFERENCE_EXISTS');
-  await openPo(frame,ref);
+  await openPo(frame,ref,{initial:m06});
   const panel=frame.locator('.receipt-work'),button=panel.locator('[data-quality-submit][data-id='+JSON.stringify(ref)+']');
   try{await button.waitFor({state:'visible',timeout:25000});}catch(e){if(e.name!=='TimeoutError')throw e;console.log('[DIAG] receipt panel='+await panel.count()+' ; '+((await panel.count()===1)?(await panel.innerText()).slice(0,400):'absent'));throw Error('LOCAL_IMPORT_RECEIPT_FORM_NOT_VISIBLE');}
   check(await button.count()===1,'LOCAL_IMPORT_RECEIPT_UI_SCOPE');
