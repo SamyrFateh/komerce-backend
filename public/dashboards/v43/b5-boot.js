@@ -22,6 +22,15 @@ if(id==='providers'&&state.central&&Array.isArray(state.certificationRows))mount
 if(id==='markets'&&state.selected&&detailTab==='overview')mountMarketReadiness();
 if(id==='communications'&&Array.isArray(state.communicationRows))mountCommunicationRegister();
 }
+function communicationOrderTarget(row){
+ if(!row||!caps?.destinations?.includes('orders')||!caps.destinations.includes('communications')||
+    typeof row.ord!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(row.ord)||
+    !/^[A-Z]{2}$/.test(row.m||'')||(market!=='ALL'&&market!==row.m))return null;
+ const grant=caps.markets?.find(m=>m.market_code===row.m);
+ if(!grant||(!state.central&&(caps.role!=='market_operator'||
+    !['client.read','dashboard.market.read','operations.read'].every(k=>grant.capabilities?.includes(k)))))return null;
+ return {reference:row.ord,orderMarket:row.m};
+}
 function mountCommunicationRegister(){
  const table=main.querySelector('.sheet table');
  if(!table)return;
@@ -40,6 +49,12 @@ function mountCommunicationRegister(){
   if(identity){
    identity.textContent=record.clientName||(record.clientId?'Identité non projetée':'Non rattaché');
    if(record.clientId)identity.title=record.clientId;
+  }
+  const target=window.parent!==window&&communicationOrderTarget(record);
+  if(target){
+   const link=document.createElement('button');link.type='button';link.className='km-record-identity';
+   link.textContent=target.reference;link.dataset.b5CcOrder=record.id;link.setAttribute('aria-label','Ouvrir la commande '+target.reference);
+   cells[4].replaceChildren(link);
   }
   const ref=cells[5].textContent.trim();
   button.textContent=ref;button.className='km-communication-identity';
@@ -565,7 +580,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
   detail.replaceChildren();add(detail,'h2',data.user.full_name||data.user.email);add(detail,'p',data.user.email);const roleText=add(detail,'p','Profil : '+(labels[data.user.role]||'Profil non reconnu'));roleText.title=data.user.role||'';add(detail,'p',selectedUser.state);
   if(data.user.email==='deleted_'+data.user.id+'@komerce.deleted'){add(detail,'p','Compte anonymisé définitivement · accès désactivé.');return;}
   add(detail,'h3','Affectations actives');
-  const list=add(detail,'ul');if(!data.active.length)add(list,'li','Aucune affectation active.');
+  const list=add(detail,'ul');list.setAttribute('aria-label','Affectations actives');if(!data.active.length)add(list,'li','Aucune affectation active.');
   for(const scope of data.active)add(list,'li',scope.market_code+' · '+(scope.scope_role==='manager'?'Gestion':scope.scope_role==='viewer'?'Lecture':scope.scope_role));
   if(data.user.id!==actor){
    const profile=add(detail,'section');profile.className='km-central-user-section';add(profile,'h3','Modifier le profil');
@@ -953,7 +968,7 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('[data-b5-market-manager]');
  if(button&&main.contains(button))openMarketManager(button.dataset.b5MarketManager,button.dataset.marketCode,button.closest('details')||main);
 });
-document.addEventListener('click',ev=>{if(!state)return;if(id==='communications'){const t=ev.target.closest('[data-b5-cc-tab]');if(t){tab=t.dataset.b5CcTab;communicationFilter.cat='';communicationFilter.channel='';communicationFilter.state='';communicationSelected='';renderState();return;}if(ev.target.closest('[data-b5-cc-reset]')){communicationFilter=emptyCommunicationFilter();communicationSelected='';if(orderReference)communicationFilter.context=orderReference;renderState();return;}const o=ev.target.closest('[data-b5-cc-open]');if(o){communicationSelected=o.dataset.b5CcOpen;renderState();return;}const d=ev.target.closest('[data-b5-cc-download]');if(d){downloadCommunication(d.dataset.b5CcDownload);return;}}if(id==='markets'){const open=ev.target.closest('[data-b5-market-open]');if(open){selected=open.dataset.b5MarketOpen;detailTab='overview';draw();return;}if(ev.target.closest('[data-b5-market-back]')){selected='';detailTab='overview';draw();return;}const f=ev.target.closest('[data-b5-market-filter]');if(f){filter=f.dataset.b5MarketFilter;renderState();return;}const t=ev.target.closest('[data-b5-market-tab]');if(t){detailTab=t.dataset.b5MarketTab;renderState();return;}if(ev.target.closest('[data-b5-market-search]')){query=String(document.getElementById('mk-q')?.value||'');renderState();return;}}const b=ev.target.closest('[data-b5-tab]');if(b){tab=b.dataset.b5Tab;draw();return;}const nav=ev.target.closest('[data-km-nav]');if(nav&&state.allowed(nav.dataset.kmNav)){window.parent.postMessage({type:'km-v43-navigate',page:nav.dataset.kmNav},location.origin);return;}if(ev.target.closest('[data-b5-golden]')&&state.central&&id==='docs')window.top.location.assign('/admin/golden-e2e?guide=hub#extendedRecipe');});
+document.addEventListener('click',ev=>{if(!state)return;if(id==='communications'){const order=ev.target.closest('[data-b5-cc-order]');if(order&&main.contains(order)){const row=state.communicationRows?.find(r=>r.id===order.dataset.b5CcOrder);const target=communicationOrderTarget(row);if(target&&window.parent!==window)window.parent.postMessage({type:'km-v43-order-open',...target},location.origin);return;}const t=ev.target.closest('[data-b5-cc-tab]');if(t){tab=t.dataset.b5CcTab;communicationFilter.cat='';communicationFilter.channel='';communicationFilter.state='';communicationSelected='';renderState();return;}if(ev.target.closest('[data-b5-cc-reset]')){communicationFilter=emptyCommunicationFilter();communicationSelected='';if(orderReference)communicationFilter.context=orderReference;renderState();return;}const o=ev.target.closest('[data-b5-cc-open]');if(o){communicationSelected=o.dataset.b5CcOpen;renderState();return;}const d=ev.target.closest('[data-b5-cc-download]');if(d){downloadCommunication(d.dataset.b5CcDownload);return;}}if(id==='markets'){const open=ev.target.closest('[data-b5-market-open]');if(open){selected=open.dataset.b5MarketOpen;detailTab='overview';draw();return;}if(ev.target.closest('[data-b5-market-back]')){selected='';detailTab='overview';draw();return;}const f=ev.target.closest('[data-b5-market-filter]');if(f){filter=f.dataset.b5MarketFilter;renderState();return;}const t=ev.target.closest('[data-b5-market-tab]');if(t){detailTab=t.dataset.b5MarketTab;renderState();return;}if(ev.target.closest('[data-b5-market-search]')){query=String(document.getElementById('mk-q')?.value||'');renderState();return;}}const b=ev.target.closest('[data-b5-tab]');if(b){tab=b.dataset.b5Tab;draw();return;}const nav=ev.target.closest('[data-km-nav]');if(nav&&state.allowed(nav.dataset.kmNav)){window.parent.postMessage({type:'km-v43-navigate',page:nav.dataset.kmNav},location.origin);return;}if(ev.target.closest('[data-b5-golden]')&&state.central&&id==='docs')window.top.location.assign('/admin/golden-e2e?guide=hub#extendedRecipe');});
 window.addEventListener('message',ev=>{
  if(ev.origin!==location.origin||ev.source!==window.parent||ev.data?.type!=='km-v43-b5-market')return;
  const {market:next,orderReference:ref='',clientId:client=''}=ev.data;

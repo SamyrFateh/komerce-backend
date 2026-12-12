@@ -257,7 +257,7 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
  await dialog.getByLabel('Niveau',{exact:true}).selectOption('viewer');
  await dialog.getByRole('button',{name:'Enregistrer l’affectation'}).click();
  await expect(dialog.getByText('Affectation enregistrée et relue.')).toBeVisible();
- await expect(dialog.getByText('KM · Lecture',{exact:true})).toBeVisible();
+ await expect(dialog.getByRole('list',{name:'Affectations actives'}).getByText('KM · Lecture',{exact:true})).toBeVisible();
  expect(writes).toEqual([{body:{market_code:'KM',scope_role:'viewer'},actor,preparation:'user-v43'}]);
  expect(await page.evaluate(a=>localStorage.getItem('km-v43-central-management:'+a),actor)).toBeNull();
  await dialog.getByLabel('Nouveau profil',{exact:true}).selectOption('finance');
@@ -283,4 +283,24 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
  expect(await page.evaluate(a=>localStorage.getItem('km-v43-central-management:'+a),actor)).toBeNull();
  await dialog.getByRole('button',{name:'Fermer',exact:true}).click();
  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
+
+test('Communications embarquées : lien commande exact, sans écriture',async({page})=>{
+ const reads=[];
+ await mount(page,'communications',{...caps,destinations:[...caps.destinations,'orders']},reads);
+ await page.route(ORIGIN+'/shell-test-communications',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><script>
+ window.messages=[];
+ addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.source!==document.querySelector('iframe').contentWindow)return;
+  if(e.data.type==='km-v43-b5-ready')e.source.postMessage({type:'km-v43-b5-market',market:'KM'},location.origin);
+  if(e.data.type==='km-v43-order-open')window.messages.push(e.data);
+ });
+ </script><iframe src="/dashboards/v43/communications/index.html"></iframe>`}));
+ await page.goto(ORIGIN+'/shell-test-communications');
+ const frame=page.frameLocator('iframe');
+ const order=frame.getByRole('button',{name:'Ouvrir la commande K000001',exact:true});
+ await expect(order).toBeVisible();
+ await order.focus();await order.press('Enter');
+ await expect.poll(()=>page.evaluate(()=>window.messages)).toEqual([{type:'km-v43-order-open',reference:'K000001',orderMarket:'KM'}]);
 });
