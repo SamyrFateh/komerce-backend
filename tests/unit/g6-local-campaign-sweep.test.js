@@ -99,3 +99,42 @@ test('N30 requires scope configuration before its available-order dashboard prob
  expect(prerequisite(cell('N30-KM'),inventory,{flags:{}})).toBe('LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED');
  expect(prerequisite(cell('N30-KM'),inventory,{flags:{local_recipe_configured:true}})).toBeNull();
 });
+
+const reusedSuffix=require('../../scripts/recette/local/campaign-reused-suffix');
+const prefix=require('../../scripts/recette/canonical/stage-registry').STAGE_IDS;
+const order={id:'11111111-1111-4111-8111-111111111111',reference:'KM-IT01-AAAAA00'};
+const actorScope={user_id:'22222222-2222-4222-8222-222222222222',relais_id:'33333333-3333-4333-8333-333333333333',agent_id:'44444444-4444-4444-8444-444444444444'};
+function nominal(){
+ const p={...identity,schema:'G6_LOCAL_STOCK_V1',scenario_id:'M01',market:'KM',configuration:'C01',verdict:expected(cell('M01-C01-KM')),external_effects:false,order,actor_scope:actorScope,steps:prefix.map(id=>({id,state:'PASS',proof:id==='BUYER'?{order}:{},evidence_sha256:'c'.repeat(64)})),writes:[{state:'HTTP_ACK'}],pickup:{order_status:'collected',collection_scan_id:order.id},final_oracles:{finance:{},documents:[{}],eco:{}},full_chain_certified:false};
+ return {key:'M01-C01-KM',sha256:'d'.repeat(64),proof:p};
+}
+function econResult(){
+ return {...identity,execution_mode:reusedSuffix.MODE,scenario_id:'N35',market:'KM',external_effects:false,certified:false,full_chain_certified:false,verdict:expected(cell('N35-KM')),order,source:{key:'M01-C01-KM',proof_sha256:'d'.repeat(64)},reused_prefix:[...prefix],writes:[],business_writes:0,auth_posts:0,steps:[{id:'N35_ECO_ORACLE',state:'PASS',proof:{canonical_allocation_oracle:{freight_doubled:0},persisted_floor_oracle:{floor_total_equals_detail:true,n3_in_order:false}}}]};
+}
+test('reuse is limited to N35/N37 and direct same-market nominal cells',()=>{
+ expect(reusedSuffix.sourceKeys('KM')).toEqual(['M01-C01-KM','M01-C02-KM','M01-C03-KM']);
+ expect(reusedSuffix.sourceKeys('CM')).toEqual(['M04-C03-CM']);
+ expect(reusedSuffix.sourceKeys('CG')).toEqual(['M05-C03-CG']);
+ expect(reusedSuffix.supports('N36')).toBe(false);
+ const src=nominal();expect(reusedSuffix.assertSource(src,identity,'KM')).toBe(src.proof);
+ expect(()=>reusedSuffix.assertSource(src,identity,'CM')).toThrow('LOCAL_SUFFIX_SOURCE_REFERENCE_DRIFT');
+ expect(()=>reusedSuffix.assertSource({...src,proof:{...src.proof,steps:src.proof.steps.slice(0,-1)}},identity,'KM')).toThrow('LOCAL_SUFFIX_SOURCE_PREFIX_NOT_PROVEN');
+ expect(()=>reusedSuffix.assertSource({...src,proof:{...src.proof,writes:[{state:'SENT'}]}},identity,'KM')).toThrow('LOCAL_SUFFIX_SOURCE_WRITE_UNCERTAIN');
+});
+test('N35 suffix requires fresh economic oracle and exact linked nominal proof, no copied prefix or writes',()=>{
+ const c=cell('N35-KM'),p=econResult(),src=nominal();
+ expect(positive(c,p,identity)).toBe(true);
+ expect(reusedSuffix.assertLink(c,p,src,identity)).toBe(true);
+ for(const q of [{...p,business_writes:1},{...p,reused_prefix:[]},{...p,steps:[]},{...p,auth_posts:1},{...p,steps:[{...p.steps[0],proof:{canonical_allocation_oracle:{freight_doubled:1},persisted_floor_oracle:{floor_total_equals_detail:true,n3_in_order:false}}}]}])expect(positive(c,q,identity)).toBe(false);
+ expect(()=>reusedSuffix.assertLink(c,{...p,source:{...p.source,proof_sha256:'e'.repeat(64)}},src,identity)).toThrow('LOCAL_SUFFIX_RESULT_REFERENCE_DRIFT');
+ expect(()=>reusedSuffix.assertLink(c,{...p,order:{...order,id:actorScope.user_id}},src,identity)).toThrow('LOCAL_SUFFIX_RESULT_REFERENCE_DRIFT');
+});
+test('N37 suffix requires real three-actor document access and no foreign disclosure',()=>{
+ const c=cell('N37-KM'),d=[{type:'invoice',http:200,pdf:true},{type:'pickup_proof',http:200,pdf:true}];
+ const foreign=[1,2].map(()=>({list_http:200,count:0,downloads:d.map(x=>({...x,http:403,pdf:false}))}));
+ const a={owner:{list_http:200,downloads:d},foreign,anonymous:d.map(x=>({type:x.type,http:401})),external_effects:false};
+ const p={...econResult(),scenario_id:'N37',verdict:expected(c),auth_posts:3,steps:[{id:'N37_DOCUMENT_ACCESS',state:'PASS',proof:a},{id:'N37_DOCUMENTS_ORACLE',state:'PASS',proof:{documents:[{invoices:1,handoffs:1,pickup_proofs:1,duplicate_documents:0,real_sends:0}],finance:{}}}]};
+ expect(positive(c,p,identity)).toBe(true);
+ expect(positive(c,{...p,auth_posts:0},identity)).toBe(false);
+ expect(positive(c,{...p,steps:[{...p.steps[0],proof:{...a,foreign:[{...foreign[0],count:1},foreign[1]]}},p.steps[1]]},identity)).toBe(false);
+});

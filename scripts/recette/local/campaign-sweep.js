@@ -11,6 +11,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {randomUUID,createHash}=require('node:crypto');
 const registry=require('./campaign-registry');
 const qualification=require('./campaign-qualification');
+const reusedSuffix=require('./campaign-reused-suffix');
 const check=(v,c)=>{if(!v)throw Error(c);};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
@@ -36,6 +37,7 @@ function expected(c){
 function positive(c,p,i){
  if(!scope(c,p,i)||p.verdict!==expected(c)||(c.config&&p.configuration!==c.config))return false;
  if(c.module==='./campaign-storefront')return p.results[0].verdict==='LOCAL_CHROMIUM_PG_NO_PURCHASE_PASS'&&/^[a-f0-9]{64}$/.test(p.results[0].report_sha256||'');
+ if(p.execution_mode===reusedSuffix.MODE)return reusedSuffix.assertResult(c,p);
  return true;
 }
 function priorStorefront(cache,c,i){
@@ -169,7 +171,7 @@ function summary(r){
  const counts={PASS:0,HISTORICAL_RECONCILED:0,COVERED_CANONICAL:0,SHARED_PENDING:0,PREREQ:0,SAFE_RETRY:0,REVIEW_REQUIRED:0,NOT_RUN:0};
  for(const x of r.cells)counts[x.status]++;
  const groups={};for(const x of r.cells.filter(x=>!['PASS','COVERED_CANONICAL'].includes(x.status)))for(const reason of new Set([x.reason||x.status,...(x.blockers||[])]))(groups[reason]??=[]).push(x.key);
- return {...counts,total:r.cells.length,causes:Object.entries(groups).map(([reason,keys])=>({reason,count:keys.length,keys}))};
+ return {...counts,reused_nominal_suffixes:r.cells.filter(x=>x.status==='PASS'&&x.execution_mode===reusedSuffix.MODE).length,total:r.cells.length,causes:Object.entries(groups).map(([reason,keys])=>({reason,count:keys.length,keys}))};
 }
 async function run({env,identity,getHealth,inventory,mode='sweep'}){
  const cells=registry.executionOrder(registry.expand());registry.assertReady(cells);
@@ -190,8 +192,22 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   r={mode:'LOCAL_EXHAUSTIVE_SWEEP_V1',sha:identity.sha,db_fingerprint:identity.db_fingerprint,certified:false,external_effects:false,pending_cell:null,completed_pass:false,safety_hold:false,pass_number:0,cells:cells.map(c=>({key:c.key,status:'NOT_RUN',attempts:[]}))};
  }
  const save=()=>{r.summary=summary(r);atomic(file,r);};
- const verifyProof=x=>{const p=path.join(out,x.key+'.proof.json'),b=fs.readFileSync(p);check(hash(b)===x.proof_sha256,'LOCAL_SWEEP_RETAINED_PROOF_DRIFT');return JSON.parse(b.toString('utf8'));};
- const record=(c,x,p,prior)=>{check(positive(c,p,identity),'LOCAL_SWEEP_POSITIVE_PROOF_REQUIRED');const f=path.join(out,c.key+'.proof.json');check(!fs.existsSync(f),'LOCAL_SWEEP_PROOF_ALREADY_EXISTS');atomic(f,p);x.proof_sha256=hash(fs.readFileSync(f));x.status='PASS';x.verdict=p.verdict;x.reason=null;x.runner_sha=prior?null:runnerSha;x.blockers=[];if(prior)x.prior={source:prior.source,sha256:prior.source_sha256};};
+ const verifyProof=x=>{
+  const f=path.join(out,x.key+'.proof.json'),b=fs.readFileSync(f);check(hash(b)===x.proof_sha256,'LOCAL_SWEEP_RETAINED_PROOF_DRIFT');const p=JSON.parse(b.toString('utf8'));
+  if(p.execution_mode===reusedSuffix.MODE){
+   const c=cells.find(c=>c.key===x.key),src=r.cells.find(z=>z.key===p.source?.key),sc=cells.find(z=>z.key===p.source?.key);
+   check(c&&src?.status==='PASS'&&sc?.profile==='M01'&&src.proof_sha256===p.source.proof_sha256,'LOCAL_SUFFIX_RETAINED_REFERENCE_MISSING');
+   const sourceProof=verifyProof(src);check(positive(sc,sourceProof,identity),'LOCAL_SUFFIX_RETAINED_REFERENCE_DRIFT');
+   reusedSuffix.assertLink(c,p,{key:src.key,sha256:src.proof_sha256,proof:sourceProof},identity);
+  }
+  return p;
+ };
+ const chooseNominal=c=>{
+  const src=reusedSuffix.sourceKeys(c.market).map(k=>r.cells.find(x=>x.key===k)).find(x=>x?.status==='PASS');
+  if(!src)return null;
+  const source={key:src.key,sha256:src.proof_sha256,proof:verifyProof(src)};reusedSuffix.assertSource(source,identity,c.market);return source;
+ };
+ const record=(c,x,p,prior)=>{check(positive(c,p,identity),'LOCAL_SWEEP_POSITIVE_PROOF_REQUIRED');const f=path.join(out,c.key+'.proof.json');check(!fs.existsSync(f),'LOCAL_SWEEP_PROOF_ALREADY_EXISTS');atomic(f,p);x.proof_sha256=hash(fs.readFileSync(f));x.status='PASS';x.verdict=p.verdict;x.reason=null;x.runner_sha=prior?null:runnerSha;x.blockers=[];if(p.execution_mode===reusedSuffix.MODE){x.execution_mode=p.execution_mode;x.source_reference=p.source;}if(prior)x.prior={source:prior.source,sha256:prior.source_sha256};};
  const attest=async()=>{const v=await getHealth('/health/version'),h=await getHealth('/health');check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_SWEEP_TARGET_DRIFT');return v;};
  for(let j=0;j<cells.length;j++)if(r.cells[j].status==='PASS'){
   const x=r.cells[j];check(positive(cells[j],verifyProof(x),identity),'LOCAL_SWEEP_RETAINED_PROOF_SCOPE');
@@ -233,6 +249,9 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  for(let j=0;j<cells.length;j++){
   const c=cells[j],x=r.cells[j],row=byKey.get(x.key);
   if(row.kind==='SHARED'||['PASS','HISTORICAL_RECONCILED','REVIEW_REQUIRED'].includes(x.status))continue;
+  if(reusedSuffix.supports(c.profile)){
+   const source=chooseNominal(c);r.bulk_admission.rows.push({key:c.key,status:source?'READY_SUFFIX':'DEFERRED_NOMINAL_REFERENCE',reason:source?null:'LOCAL_SUFFIX_NOMINAL_REFERENCE_REQUIRED',source:source?.key||null});continue;
+  }
   const reason=prerequisite(c,inventory,admissionVersion);
   let a={key:c.key,status:reason?'BLOCKED':'NOT_PROBED',reason:reason||null};
   if(!reason&&c.module==='./campaign-local-stock'&&!r.safety_hold&&!fs.existsSync(stockLock(cache,identity))){
@@ -251,6 +270,17 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   try{
    if(readonly(c)){const prior=priorStorefront(cache,c,identity);if(prior){record(c,x,prior.proof,prior);save();console.log('[VERT CONSERVE] '+c.key);continue;}}
   }catch(e){x.status='REVIEW_REQUIRED';x.reason=clean(e);save();continue;}
+  // N35/N37 are fresh read-only suffixes on a committed, same-market nominal order.
+  // No fallback to a full transaction, even if the required source is missing.
+  if(reusedSuffix.supports(c.profile)){
+   let source;try{source=chooseNominal(c);}catch(e){x.status='REVIEW_REQUIRED';x.reason=clean(e);x.blockers=[];save();continue;}
+   if(!source){x.status='PREREQ';x.reason='LOCAL_SUFFIX_NOMINAL_REFERENCE_REQUIRED';x.blockers=[x.reason];save();console.log('[ORANGE] '+c.key+' '+x.reason);continue;}
+   r.pending_cell=c.key;x.blockers=[];x.attempts.push({started_at:new Date().toISOString(),runner_sha:runnerSha,execution_mode:reusedSuffix.MODE,source:source.key});save();console.log('[RUNNING SUFFIX] '+c.key+' <- '+source.key);
+   try{
+    const p=await reusedSuffix.run({env:{...env},identity,getHealth,cell:c,source});await attest();reusedSuffix.assertLink(c,p,source,identity);record(c,x,p);
+   }catch(e){x.reason=clean(e);x.status=x.reason==='LOCAL_SUFFIX_PREREQ_MARKED_DOCUMENT_ACTORS'?'PREREQ':'REVIEW_REQUIRED';await attest();}
+   x.attempts.at(-1).ended_at=new Date().toISOString();x.attempts.at(-1).status=x.status;x.attempts.at(-1).reason=x.reason||null;r.pending_cell=null;save();console.log((x.status==='PASS'?'[VERT SUFFIX] ':'[ORANGE SUFFIX] ')+c.key+' '+(x.reason||x.verdict));continue;
+  }
   let reason=prerequisite(c,inventory,version),shared=null,isolated=null;
   const blockers=[reason].filter(Boolean);
   if(!readonly(c)&&(r.safety_hold||fs.existsSync(stockLock(cache,identity))))blockers.push('LOCAL_SHARED_WRITE_INTENT_RECONCILIATION');
