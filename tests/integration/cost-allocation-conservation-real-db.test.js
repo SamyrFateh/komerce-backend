@@ -234,5 +234,28 @@ if (!hasIntegrationEnv) {
       const sum = secondRun.rows.reduce((s, r) => s + Number(r.amount_kmf), 0);
       expect(sum).toBe(1000);
     });
+
+    it('G6 N35 — chaque coût réel est causal, fret et douane conservés après rejeu', async()=>{
+      const shipmentId=await seedThreeEqualParcelShipment({customsPaidKmf:2001,freightKmf:1001});
+      const read=async()=> (await db.query(`SELECT a.order_id,a.order_item_id,a.parcel_id,a.cost_type,a.amount_kmf,
+        EXISTS(SELECT 1 FROM customs_shipment_parcels csp WHERE csp.shipment_id=a.shipment_id AND csp.parcel_id=a.parcel_id) AS shipment_link,
+        EXISTS(SELECT 1 FROM parcel_items pi JOIN order_items oi ON oi.id=pi.order_item_id
+          WHERE pi.parcel_id=a.parcel_id AND pi.order_item_id=a.order_item_id AND oi.order_id=a.order_id) AS item_link
+        FROM order_item_real_cost_allocations a
+        WHERE a.shipment_id=$1 ORDER BY a.order_item_id,a.cost_type`,[shipmentId])).rows;
+      expect(await read()).toEqual([]);
+      expect((await allocateShipmentRealCosts(shipmentId)).error).toBeUndefined();
+      const first=await read();
+      expect(first).toHaveLength(6);
+      expect(first.every(x=>x.shipment_link&&x.item_link)).toBe(true);
+      expect(new Set(first.map(x=>x.order_item_id+':'+x.cost_type)).size).toBe(6);
+      for(const [type,amount] of [['customs',2001],['freight',1001]]){
+        const parts=first.filter(x=>x.cost_type===type);
+        expect(parts).toHaveLength(3);
+        expect(parts.reduce((sum,x)=>sum+Number(x.amount_kmf),0)).toBe(amount);
+      }
+      expect((await allocateShipmentRealCosts(shipmentId)).error).toBeUndefined();
+      expect(await read()).toEqual(first);
+    });
   });
 }

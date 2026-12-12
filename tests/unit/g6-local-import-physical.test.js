@@ -10,7 +10,7 @@
  * @test-requires none
  */
 'use strict';
-const {planReceipt,receiptPayload,matchesReceipt,qualityPayload,matchesQuality,workshopPlan}=require('../../scripts/recette/local/campaign-import-physical');
+const {checkReceiptLabel,planReceipt,receiptPayload,matchesReceipt,qualityPayload,matchesQuality,workshopPlan}=require('../../scripts/recette/local/campaign-import-physical');
 const po={id:'11111111-1111-4111-8111-111111111111',trigger_mode:'manual',supplier_id:'supplier',lines:[{id:'one',quantity:1,unit_price:25,currency:'AED'},{id:'two',quantity:2,unit_price:12.5,currency:'AED'}]};
 const order={id:'order'};
 const rows=po.lines.map((l,i)=>({id:l.id,purchase_order_id:po.id,order_id:order.id,simulation_scope:'G6-LOCAL',fulfillment_source:'IMPORT',payment_status:'paid',po_status:'confirmed',supplier_id:po.supplier_id,product_sku_id:(i?'2':'3').repeat(8)+'-1111-4111-8111-111111111111',order_item_id:'item'+i,quantity:l.quantity,confirmed_quantity:l.quantity,received:0,allocations:0,supplier_unit_price:l.unit_price,supplier_currency:l.currency,auth_count:2,external_count:0}));
@@ -37,4 +37,18 @@ test('N14 exact receipt retains one commitment but no supplier payment authoriza
  expect(()=>planReceipt(single,order,r)).toThrow('LOCAL_IMPORT_RECEIPT_SCOPE_DRIFT');
  expect(planReceipt(single,order,r,{authCount:1}).lines[0].quantity).toBe(1);
  expect(()=>planReceipt(single,order,[{...r[0],external_count:1}],{authCount:1})).toThrow('LOCAL_IMPORT_RECEIPT_SCOPE_DRIFT');
+});
+
+test('receipt label uses the existing runtime click, then verifies checked state',async()=>{
+ const page={},label={count:jest.fn().mockResolvedValue(1)},input={count:jest.fn().mockResolvedValue(1),isEnabled:jest.fn().mockResolvedValue(true),isChecked:jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true),locator:jest.fn().mockReturnValue(label)};
+ const click=jest.fn().mockResolvedValue({});
+ await checkReceiptLabel(page,input,click);
+ expect(input.locator).toHaveBeenCalledWith('xpath=parent::label');
+ expect(click).toHaveBeenCalledTimes(1);expect(click).toHaveBeenCalledWith(page,label);
+ await checkReceiptLabel(page,{...input,isChecked:jest.fn().mockResolvedValue(true)},click);
+ expect(click).toHaveBeenCalledTimes(1);
+});
+test('receipt label refuses a click that does not select the control',async()=>{
+ const label={count:jest.fn().mockResolvedValue(1)},input={count:jest.fn().mockResolvedValue(1),isEnabled:jest.fn().mockResolvedValue(true),isChecked:jest.fn().mockResolvedValue(false),locator:jest.fn().mockReturnValue(label)};
+ await expect(checkReceiptLabel({},input,jest.fn().mockResolvedValue({}))).rejects.toThrow('LOCAL_IMPORT_RECEIPT_LABEL_NOT_CHECKED');
 });

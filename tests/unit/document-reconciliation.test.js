@@ -63,6 +63,8 @@ describe('document-reconciliation', () => {
     expect(sqls).toMatch(/s\.step = 'collected'/);
     expect(sqls).toMatch(/td\.subject_type = 'pickup_handoff'/);
     expect(sqls).toMatch(/td\.subject_id = s\.id/);
+    expect(sqls).toMatch(/td\.pdf_content IS NOT NULL/);
+    expect(sqls).toMatch(/td\.status = 'available'/);
     expect(sqls).toMatch(/r\.status = 'completed'/);
   });
 });

@@ -188,7 +188,10 @@ async function issueForHandoff(scanId, { dbClient, issuedBy } = {}) {
   const existing = await documentService.findExistingDocument({
     documentType: 'pickup_proof', subjectType: HANDOFF_SUBJECT, subjectId: scanId, dbClient: db,
   });
-  if (existing) return existing;
+  // A committed handoff may already have a document row but no PDF if
+  // rendering failed. Resume the same subject and frozen metadata, never
+  // allocate a new reference. ensurePdf leaves available PDFs immutable.
+  if (existing) return documentService.ensurePdf(existing, { dbClient: db });
 
   const { rows: [scan] } = await db.query(
     `SELECT s.id, s.order_id, s.step, s.parcel_id, s.pickup_method, s.scanned_by, s.created_at,

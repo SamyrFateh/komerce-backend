@@ -464,7 +464,12 @@ async function transitionOrderStatus({
     // cancel.js, chaos simulateur, abandon cash automatique via
     // cash-reminder-service.js) sans aucun code nouveau dans ces
     // appelants — les trois passent déjà par transitionOrderStatus.
-    await releaseAllocationsForOrder(q, orderId);
+    // La restitution d'une allocation déjà consommée exige le verrou de
+    // commande de la transaction d'annulation et un état antérieur précoce.
+    // Les circuits physiques, SAV et quarantaine ne sont pas un retour en stock.
+    const restoreConsumedLocal = Boolean(dbClient) && source !== 'g6_hub_recipe' &&
+      ['confirmed','ordered','preparation'].includes(previousStatus);
+    await releaseAllocationsForOrder(q, orderId, { restoreConsumed: restoreConsumedLocal });
 
     // Wallet reversal (idempotent via idempotency_key)
     const { rows: [orderInfo] } = await q.query(
@@ -526,14 +531,17 @@ async function transitionOrderStatus({
       // backorder jusqu'ici — ce chemin de restauration générale était le deuxième
       // moteur non corrigé).
       const { rows: items } = await q.query(
-        `SELECT oi.product_id, oi.quantity, oi.variant_combo, oi.sku_id, oi.procure_on_order, p.has_variants, p.inventory_model
+        `SELECT oi.product_id, oi.quantity, oi.variant_combo, oi.sku_id, oi.procure_on_order, oi.fulfillment_source, p.has_variants, p.inventory_model
            FROM order_items oi
            JOIN products p ON p.id = oi.product_id
           WHERE oi.order_id = $1`,
         [orderId]
       );
       // Never restore a stock unit that an on-order sale never consumed.
-      const stockItems = items.filter(item => item.procure_on_order !== true);
+      // Le stock import n'est pas consommé par les ventes locales.
+      // Les anciens doubles débits éventuels relèvent d'un rapprochement
+      // historique distinct, pas d'une restitution automatique supposée.
+      const stockItems = items.filter(item => item.procure_on_order !== true && item.fulfillment_source !== 'LOCAL_STOCK');
       await adjustStock(q, stockItems, 'increment');
       cancelEffects.stockItemsRestored = stockItems.length;
       if (items.length > 0) {

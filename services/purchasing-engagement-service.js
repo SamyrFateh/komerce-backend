@@ -669,6 +669,14 @@ async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, cont
       confirmations = asOrdered.map((l) => ({ id: l.id, confirmedQuantity: Number(l.quantity), price: null, currency: null }));
     }
     const simulation = await g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller: true, actor });
+    // A scoped local quote is deliberately fixed. The ordinary qualified
+    // confirmation authority below still verifies the actual seller and money.
+    if(simulation?.qualified_human&&(body.seller_supplier_id!==simulation.supplier_id||
+       body.executions!=null||body.variance_reason!=null||confirmations.length!==1||
+       confirmations[0].confirmedQuantity!==simulation.quantity||
+       confirmations[0].price!==simulation.unit_price||confirmations[0].currency!==simulation.currency)){
+      throw fail(409,'LOCAL_RECIPE_HUMAN_QUOTE_DRIFT','Confirmation locale différente de la ligne qualifiée.');
+    }
     if (simulation) {
       const { rows: [sent] } = await client.query(
         'SELECT sent_at, sent_channel, sent_note, sent_by, supplier_order_id FROM purchase_orders WHERE id=$1', [po.id]);

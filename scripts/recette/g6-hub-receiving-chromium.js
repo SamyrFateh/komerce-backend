@@ -84,7 +84,7 @@ async function fillV44ReceiptQuantity(page,panel,quantity){
  if(quantity===1){
   const radio=row.locator('input[value="good"]');
   check(await radio.count()===1,'G6_RECEIPT_V44_SINGLE_QUALITY_CONTROL');
-  await humanCheck(page,radio);
+  await humanCheck(page,radio,{viaLabel:true});
   check(await radio.isChecked(),'G6_RECEIPT_V44_SINGLE_QUALITY_DRIFT');
  }else{
   const good=row.locator('[data-quality-good]'),bad=row.locator('[data-quality-bad]');
@@ -92,7 +92,7 @@ async function fillV44ReceiptQuantity(page,panel,quantity){
   check(await good.count()===1&&await bad.count()===1&&await confirmed.count()===1,'G6_RECEIPT_V44_MULTI_QUALITY_CONTROL');
   await humanFill(page,good,String(quantity));
   await humanFill(page,bad,'0');
-  await humanCheck(page,confirmed);
+  await humanCheck(page,confirmed,{viaLabel:true});
   check(await good.inputValue()===String(quantity)&&await bad.inputValue()==='0'&&await confirmed.isChecked(),'G6_RECEIPT_V44_MULTI_QUALITY_DRIFT');
  }
 }
@@ -145,7 +145,7 @@ async function openV44Receipt(page,before,proof,reference,{quantity=1,onPrefligh
  await fillV44ReceiptQuantity(page,panel,quantity);
  await humanSelect(page,panel.locator('[data-quality-mode]'),'MANUAL');
  await humanFill(page,panel.locator('[data-quality-code]'),proof);
- await humanCheck(page,panel.locator('[data-quality-physical]'));
+ await humanCheck(page,panel.locator('[data-quality-physical]'),{viaLabel:true});
  onPreflight({purchase_order_id:PO,po_reference:poRef,product_sku_id:before.product_sku_id,remaining:quantity});
  return button;
 }

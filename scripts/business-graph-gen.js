@@ -1682,4 +1682,4 @@ if (require.main === module) {
   runMain();
 }
 
-module.exports = { stableReadDir, parseDbTables, resolveTableOwnership, runMain };
+module.exports = { stableReadDir, parseDbTables, resolveTableOwnership, build, runMain };

@@ -107,8 +107,19 @@ const humanFill=(page,target,value,{mutation=null,...opts}={})=>
    if(n(v)!==n(value))throw Error('G6_GESTURE_FILL_VALUE_NOT_STABLE');}});
 const humanSelect=(page,target,value,{mutation=null,...opts}={})=>
  gesture(page,target,{action:'selectOption',args:[value,opts],mutation});
-const humanCheck=(page,target,{mutation=null,...opts}={})=>
- gesture(page,target,{action:'check',args:[opts],mutation});
+async function humanCheck(page,target,{mutation=null,viaLabel=false,...opts}={}){
+ if(!viaLabel)return gesture(page,target,{action:'check',args:[opts],mutation});
+ // The receipt form wraps its radio/checkbox in the actual human click target.
+ // Never force a click or assign checked in the DOM.
+ if(mutation)throw Error('G6_GESTURE_LABEL_CHECK_FORM_ONLY');
+ const {loc}=resolve(page,target);
+ if(await loc.isChecked())return {attempts:0,mutations:[],response:null};
+ const label=loc.locator('xpath=parent::label');
+ if(await label.count()!==1)throw Error('G6_GESTURE_LABEL_CHECK_AMBIGUOUS');
+ const result=await gesture(page,label,{action:'click',args:[opts]});
+ if(!await loc.isChecked())throw Error('G6_GESTURE_LABEL_CHECK_NOT_SELECTED');
+ return result;
+}
 const humanPress=(page,target,key,{mutation=null,...opts}={})=>
  gesture(page,target,{action:'press',args:[key,opts],mutation});
 const humanSetInputFiles=(page,target,files,opts={})=>

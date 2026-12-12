@@ -251,10 +251,196 @@
           }
         },
         "external_effects": { "const": false },
+        "contract_status": { "const": "HISTORICAL_STAGING_PLAN_NOT_CURRENT_C04" },
         "blocking_capabilities": {
           "type": "array",
           "uniqueItems": true,
           "items": { "type": "string" }
+        }
+      }
+    },
+    "local_fixture_plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "configuration",
+        "market",
+        "basket",
+        "purchase_orders",
+        "logistics",
+        "payment",
+        "runtime_admission",
+        "proofs",
+        "historical_orders_replay",
+        "batch"
+      ],
+      "properties": {
+        "status": {
+          "const": "BOUND_TECHNICAL_NOT_EXECUTED"
+        },
+        "configuration": {
+          "const": "C04"
+        },
+        "market": {
+          "const": "KM"
+        },
+        "basket": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "distinct_products",
+            "distinct_qualified_sellers",
+            "quantity_per_line",
+            "provider_options",
+            "central_hub_is_seller",
+            "qualification_before_sale"
+          ],
+          "properties": {
+            "distinct_products": {
+              "const": 3
+            },
+            "distinct_qualified_sellers": {
+              "const": 3
+            },
+            "quantity_per_line": {
+              "const": 1
+            },
+            "provider_options": {
+              "const": [
+                "local",
+                "whatsapp"
+              ]
+            },
+            "central_hub_is_seller": {
+              "const": false
+            },
+            "qualification_before_sale": {
+              "const": true
+            }
+          }
+        },
+        "purchase_orders": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "seller_per_po",
+            "commitment_authorizations",
+            "supplier_payment_authorizations",
+            "amount_source",
+            "external_payment"
+          ],
+          "properties": {
+            "count": {
+              "const": 3
+            },
+            "seller_per_po": {
+              "const": 1
+            },
+            "commitment_authorizations": {
+              "const": 3
+            },
+            "supplier_payment_authorizations": {
+              "const": 3
+            },
+            "amount_source": {
+              "const": "exact_qualified_unit_quote"
+            },
+            "external_payment": {
+              "const": false
+            }
+          }
+        },
+        "logistics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "shared_hub_consolidation",
+            "existing_canonical_writers"
+          ],
+          "properties": {
+            "shared_hub_consolidation": {
+              "const": true
+            },
+            "existing_canonical_writers": {
+              "const": true
+            }
+          }
+        },
+        "payment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "external_effects"
+          ],
+          "properties": {
+            "method": {
+              "const": "cash_relais"
+            },
+            "external_effects": {
+              "const": false
+            }
+          }
+        },
+        "runtime_admission": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scope",
+            "status",
+            "flag",
+            "fixture_ids",
+            "server_runner_matching_fixture_set",
+            "execution_authorized"
+          ],
+          "properties": {
+            "scope": {
+              "const": "G6-LOCAL"
+            },
+            "status": {
+              "const": "OPT_IN_EXACT_SYNTHETIC_SET_REQUIRED"
+            },
+            "flag": {
+              "const": "KOMERCE_LOCAL_C04_ENABLED"
+            },
+            "fixture_ids": {
+              "const": "KOMERCE_LOCAL_C04_SKU_IDS"
+            },
+            "server_runner_matching_fixture_set": {
+              "const": true
+            },
+            "execution_authorized": {
+              "const": false
+            }
+          }
+        },
+        "proofs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "candidate_inventory",
+            "isolated_contract",
+            "full_chromium"
+          ],
+          "properties": {
+            "candidate_inventory": {
+              "const": "READ_ONLY"
+            },
+            "isolated_contract": {
+              "const": "M06-contract-KM"
+            },
+            "full_chromium": {
+              "const": "WIRED_14_STAGES_NOT_EXECUTED"
+            }
+          }
+        },
+        "historical_orders_replay": {
+          "const": false
+        },
+        "batch": {
+          "const": "M06-C04-KM"
         }
       }
     },
@@ -302,5 +488,32 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "local_fixture_plan"
+        ]
+      },
+      "then": {
+        "required": [
+          "fixture_plan"
+        ],
+        "properties": {
+          "scenario_id": {
+            "const": "M06"
+          },
+          "binding_status": {
+            "const": "NOT_BOUND"
+          },
+          "fixture_plan": {
+            "required": [
+              "contract_status"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }
