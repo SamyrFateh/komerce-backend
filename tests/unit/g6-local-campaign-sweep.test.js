@@ -93,3 +93,9 @@ test('N10 exact fixture helper rejects absent and invalid provider without a wri
  await expect(readN10Fixture(db,'KM')).resolves.toMatchObject({provider:'kartapay'});
  expect(db.query.mock.calls.every(([sql,args])=>sql.startsWith('SELECT ')&&args[0]==='KM')).toBe(true);
 });
+
+test('N30 requires scope configuration before its available-order dashboard probe',()=>{
+ const inventory={markets:[{market:'KM'}]};
+ expect(prerequisite(cell('N30-KM'),inventory,{flags:{}})).toBe('LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED');
+ expect(prerequisite(cell('N30-KM'),inventory,{flags:{local_recipe_configured:true}})).toBeNull();
+});

@@ -93,7 +93,7 @@ function prerequisite(c,inventory,version){
  const m=inventory.markets.find(x=>x.market===c.market),route=m?.route?.facts;
  if(c.profile==='N03'&&c.branch==='SUSPENDED'&&route?.market_lifecycle!=='SUSPENDED')return 'LOCAL_N03_ISOLATED_SUSPENDED_MARKET_REQUIRED';
  if(c.profile==='N03'&&c.branch==='ROUTE_MISSING'&&(route?.market_lifecycle!=='ACTIVE'||route.route_available!==false))return 'LOCAL_N03_ISOLATED_ROUTE_MISSING_REQUIRED';
- if((hasImport(c)||c.profile==='N10')&&version.flags?.local_recipe_configured!==true)return 'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED';
+ if((hasImport(c)||['N10','N30'].includes(c.profile))&&version.flags?.local_recipe_configured!==true)return 'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED';
  if(c.profile==='N10'){
   const p=m?.provider_and_economic_fixtures;
   if(p?.status!=='FOUND'||!Number.isSafeInteger(p.facts?.n10_mobile_marked)||p.facts.n10_mobile_marked<1)return 'LOCAL_N10_PREREQ_MARKED_MOBILE_MONEY_FIXTURE';
@@ -227,6 +227,21 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  r.completed_pass=false;r.pass_number++;r.inventory=inventory;r.runner_revisions??=[];r.runner_revisions.push({pass:r.pass_number,sha:runnerSha});
  r.pending_write=await inspectPending(cache,identity,env);save();
  console.log('RAPPORT '+file);
+ // A read-only global census first: no order or browser session is created. Dynamic
+ // dependencies may become ready during the sweep; the real adapter rechecks all facts.
+ const admissionVersion=await attest();r.bulk_admission={mode:'READ_ONLY_NOT_EXECUTION',rows:[]};
+ for(let j=0;j<cells.length;j++){
+  const c=cells[j],x=r.cells[j],row=byKey.get(x.key);
+  if(row.kind==='SHARED'||['PASS','HISTORICAL_RECONCILED','REVIEW_REQUIRED'].includes(x.status))continue;
+  const reason=prerequisite(c,inventory,admissionVersion);
+  let a={key:c.key,status:reason?'BLOCKED':'NOT_PROBED',reason:reason||null};
+  if(!reason&&c.module==='./campaign-local-stock'&&!r.safety_hold&&!fs.existsSync(stockLock(cache,identity))){
+   const h=registry.handlers[c.profile],p=await require(h.module).admission({env:{...env},identity,getHealth,market:c.market,scenario:c.profile,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family)});
+   a={key:c.key,status:p.ready?'READY':'BLOCKED',reason:p.legs.find(x=>x.status==='BLOCKED')?.reason||null,legs:p.legs};
+  }
+  r.bulk_admission.rows.push(a);console.log('[PREVOL '+a.status+'] '+c.key+(a.reason?' '+a.reason:''));
+ }
+ save();
  for(let j=0;j<cells.length;j++){
   const c=cells[j],x=r.cells[j];
   if(['PASS','HISTORICAL_RECONCILED','REVIEW_REQUIRED'].includes(x.status))continue;
@@ -247,6 +262,10 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    else shared=verifyProof(r.cells[f1]);
   }
   try{isolated=isolatedPrior(cache,c,identity,env.KOMERCE_RECIPE_RUNTIME);}catch(e){blockers.push(clean(e));reason=reason||clean(e);}
+  if(!reason&&c.module==='./campaign-local-stock'){
+   const h=registry.handlers[c.profile],a=await require(h.module).admission({env:{...env},identity,getHealth,market:c.market,scenario:c.profile,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family)});
+   if(!a.ready){reason=a.legs.find(x=>x.status==='BLOCKED')?.reason||'LOCAL_BULK_ADMISSION_REQUIRED';blockers.push(reason);}
+  }
   if(reason){x.status='PREREQ';x.reason=reason;x.blockers=[...new Set([...blockers,reason])];save();console.log('[ORANGE] '+c.key+' '+reason);continue;}
   const before=new Set(dirs(cache));r.pending_cell=c.key;x.blockers=[];x.attempts.push({started_at:new Date().toISOString(),runner_sha:runnerSha});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
   let p;
