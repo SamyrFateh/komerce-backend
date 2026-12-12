@@ -217,3 +217,15 @@ test('N18 preserves the actual hold and authorized release, with two refused wri
  expect(()=>inline.validateCheckpoint('N18',p,{...b,released_proof:{...b.released_proof,released:[{...released[0],released_by:actorScope.user_id}]}})).toThrow('LOCAL_INLINE_N18_HOLD_ACTORS');
  expect(()=>inline.validateCheckpoint('N18',p,{...b,write_end:4})).toThrow('LOCAL_INLINE_N18_WRITE_ORDER');
 });
+
+test('N19/N20 skip only duplicate ready census, never fresh runtime admission or another scenario',()=>{
+ const {reuseRelayAdmission}=require('../../scripts/recette/local/campaign-sweep'),{requiresPickupClient}=require('../../scripts/recette/local/campaign-import-relay');
+ for(const profile of ['N19','N20']){
+  const c=cell(profile+'-KM'),row={key:c.key,status:'READY',reason:null,legs:[{status:'READY',verdict:'LOCAL_ADMISSION_READY_NOT_EXECUTED'}]};
+  expect(reuseRelayAdmission(c,[row])).toBe(true);
+  for(const rows of [[],[row,row],[{...row,status:'BLOCKED'}],[{...row,reason:'STALE'}],[{...row,legs:[]}],[{...row,key:profile+'-CM'}],[{...row,legs:[{status:'READY',verdict:'PASS'}]}]])expect(reuseRelayAdmission(c,rows)).toBe(false);
+  expect(requiresPickupClient(profile)).toBe(false);
+ }
+ expect(reuseRelayAdmission(cell('M01-C01-KM'),[{key:'M01-C01-KM',status:'READY',reason:null,legs:[{status:'READY',verdict:'LOCAL_ADMISSION_READY_NOT_EXECUTED'}]}])).toBe(false);
+ for(const p of ['M01','M03','M06','N36','N37','N38'])expect(requiresPickupClient(p)).toBe(true);
+});

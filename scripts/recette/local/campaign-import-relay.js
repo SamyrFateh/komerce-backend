@@ -57,7 +57,9 @@ function exactResult(orders,c,refs){
  if(!c.ordinals)return exactPickupV2Result(normalizeArticles(orders),c,refs);
  return equal(normalizeArticles(orders),[{order_id:c.order_id,reference:c.order_reference,units:c.quantity,order_status:'collected',partial:false,article_references:c.ordinals.map(x=>refs.projectUnit(c.order_reference,x))}]);
 }
+function requiresPickupClient(scenario){return !['N19','N20'].includes(scenario);}
 async function run({req,db,market,order,physical,customs,scope,relay,client,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress,humanCheck,scenario='M01',mixedCheckpoint=null}){
+ check(requiresPickupClient(scenario)?Boolean(client?.page&&client?.identity):true,'LOCAL_IMPORT_PICKUP_CLIENT_REQUIRED');
  const BASE='http://127.0.0.1:3917',OPS='/api/admin/workspaces/operations/market/'+market,PATH='/api/pickup/client-session',refs=req('./services/order-reference-v2');
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const page=relay.page,actor=relay.identity.id,plans=bindBoxes(physical,market),quantity=physical.units;
@@ -228,4 +230,4 @@ async function run({req,db,market,order,physical,customs,scope,relay,client,stag
  pass('CLIENT_PICKUP',result);
  return result;
 }
-module.exports={bindLabels,exactReceiptLines,exactSelected,exactResult,run};
+module.exports={bindLabels,exactReceiptLines,exactSelected,exactResult,requiresPickupClient,run};

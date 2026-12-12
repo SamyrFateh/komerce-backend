@@ -926,8 +926,9 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    const customs=await require('./campaign-import-customs').run({root,db,market:MARKET,order,physical,transport,admin:administrator,hub,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,scenario,probe:logProbe,negative:canonicalNegative,humanGoto,onN18});
    if(scenario==='N18')return await finishLogistics(customs);
    report.customs=customs;save();await administrator.ctx.close();await hub.ctx.close();
-   const receivingRelay=await actor('relay'),pickupClient=await actor('client');
-   const pickup=await require('./campaign-import-relay').run({req,db,market:MARKET,order,physical,customs,scope,relay:receivingRelay,client:pickupClient,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress,humanCheck,scenario,mixedCheckpoint});
+   const relayAdapter=require('./campaign-import-relay'),receivingRelay=await actor('relay');
+   const pickupClient=relayAdapter.requiresPickupClient(scenario)?await actor('client'):null;
+   const pickup=await relayAdapter.run({req,db,market:MARKET,order,physical,customs,scope,relay:receivingRelay,client:pickupClient,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress,humanCheck,scenario,mixedCheckpoint});
    if(['N19','N20'].includes(scenario))return await finishLogistics(pickup);
    const suffix=require('./campaign-import-final');
    report.pickup=pickup;save();

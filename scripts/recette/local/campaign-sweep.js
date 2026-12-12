@@ -107,6 +107,13 @@ function prerequisite(c,inventory,version){
  if(c.profile==='N34'&&inventory.n34_source_fixture?.status!=='FOUND')return inventory.n34_source_fixture?.reason||'LOCAL_N34_SOURCE_FIXTURE_REQUIRED';
  return null;
 }
+// A READY census row is diagnostic, not execution authority. Only the two
+// destructive relay branches opt out of repeating the same standalone census;
+// runLeg still reselects and validates actors, basket, scope and target before
+// launching Chromium or recording any business write.
+function reuseRelayAdmission(c,rows){
+ return ['N19','N20'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===1&&x.legs[0].status==='READY'&&x.legs[0].verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED');
+}
 function safePrewrite(cache,before,c,i){
  if(fs.existsSync(stockLock(cache,i)))return false;
  const added=dirs(cache).filter(n=>!before.has(n)&&n.startsWith('g6-local-'));
@@ -308,13 +315,14 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    else shared=verifyProof(r.cells[f1]);
   }
   try{isolated=isolatedPrior(cache,c,identity,env.KOMERCE_RECIPE_RUNTIME);}catch(e){blockers.push(clean(e));reason=reason||clean(e);}
-  if(!reason&&c.module==='./campaign-local-stock'){
+  const reuseAdmission=!reason&&reuseRelayAdmission(c,r.bulk_admission.rows);
+  if(!reason&&c.module==='./campaign-local-stock'&&!reuseAdmission){
    const h=registry.handlers[c.profile],a=await require(h.module).admission({env:{...env},identity,getHealth,market:c.market,scenario:c.profile,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family)});
    if(!a.ready){reason=a.legs.find(x=>x.status==='BLOCKED')?.reason||'LOCAL_BULK_ADMISSION_REQUIRED';blockers.push(reason);}
   }
   if(reason){x.status='PREREQ';x.reason=reason;x.blockers=[...new Set([...blockers,reason])];save();console.log('[ORANGE] '+c.key+' '+reason);continue;}
   const requestedInline=c.key===inlineRefusals.SOURCE?inlineRefusals.eligible(r.cells):[];
-  const before=new Set(dirs(cache));r.pending_cell=c.key;x.blockers=[];x.attempts.push({started_at:new Date().toISOString(),runner_sha:runnerSha,...(requestedInline.length?{inline_requested:requestedInline}:{})});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
+  const before=new Set(dirs(cache));r.pending_cell=c.key;x.blockers=[];x.attempts.push({started_at:new Date().toISOString(),runner_sha:runnerSha,...(reuseAdmission?{admission_mode:'CENSUS_READY_RUNTIME_REVALIDATES'}:{}),...(requestedInline.length?{inline_requested:requestedInline}:{})});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
   let p;
   try{
    const h=registry.handlers[c.profile];
@@ -343,4 +351,4 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,safety_hold:r.safety_hold,pending_write:r.pending_write},null,2));
  return {report:file,pass_number:r.pass_number,summary:r.summary,safety_hold:r.safety_hold,pending_write:r.pending_write,certified:false,verdict:r.verdict};
 }
-module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior};
+module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission};
