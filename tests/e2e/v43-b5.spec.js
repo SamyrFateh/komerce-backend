@@ -225,10 +225,26 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
  });
  await page.goto(origin+'/dashboards/v43/users/index.html');
  await expect(page.getByRole('button',{name:'+ Inviter un responsable marché'})).toBeEnabled();
+ // A4: the native invitation must render as a bounded, labelled dialog before any write.
+ for(const width of [1440,900,390]){
+  await page.setViewportSize({width,height:844});
+  await page.getByRole('button',{name:'+ Inviter un responsable marché'}).click();
+  const invite=page.getByRole('dialog',{name:'Invitation et affectation'});
+  await expect(invite.getByRole('heading',{name:'Inviter un responsable marché'})).toBeVisible();
+  await expect(invite.getByLabel('Nom complet',{exact:true})).toBeVisible();
+  await expect(invite.getByRole('button',{name:'Envoyer une invitation sécurisée'})).toBeVisible();
+  expect(await invite.evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&b.top>=-1&&b.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;})).toBe(true);
+  await invite.getByRole('button',{name:'Fermer',exact:true}).click();
+  await expect(invite).toHaveCount(0);
+ }
+ expect(writes).toEqual([]);
+ await page.setViewportSize({width:390,height:844});
  await page.getByRole('button',{name:'Responsable test',exact:true}).click();
  const dialog=page.locator('dialog[open]');
  await expect(dialog.getByRole('heading',{name:'Responsable test'})).toBeVisible();
  await expect(dialog.locator('iframe')).toHaveCount(0);
+ await expect(dialog).toHaveClass(/km-central-users-dialog/);
+ expect(await dialog.evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&b.top>=-1&&b.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;})).toBe(true);
  await dialog.getByLabel('Niveau',{exact:true}).selectOption('viewer');
  await dialog.getByRole('button',{name:'Enregistrer l’affectation'}).click();
  await expect(dialog.getByText('Affectation enregistrée et relue.')).toBeVisible();
@@ -239,7 +255,7 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
  page.once('dialog',d=>d.accept());
  await dialog.getByRole('button',{name:'Confirmer le changement de profil'}).click();
  await expect(dialog.getByText('Profil et affectations enregistrés et relus.')).toBeVisible();
- await expect(dialog.getByText('Profil : finance',{exact:true})).toBeVisible();
+ await expect(dialog.getByText('Profil : Finance',{exact:true})).toBeVisible();
  await expect(dialog.getByText('Aucune affectation active.')).toBeVisible();
  expect(writes[1]).toEqual({body:{role:'finance'},actor,preparation:'user-v43'});
  await dialog.getByLabel('Nouveau mot de passe',{exact:true}).fill('TestSecret987');
