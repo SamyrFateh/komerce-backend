@@ -18,10 +18,16 @@
         && ($mk.capabilities || []).includes('dashboard.market.read')))
       .map($mk => $mk.market_code);
   }
+  function signalTitle(signal) {
+    if (signal.signal_type !== 'cash_expiring') return nz(signal.title);
+    const amount = signal.amount_display;
+    return 'Cash non couvert — ' + (amount && Number.isFinite(amount.value) && typeof amount.label === 'string' && amount.label.trim()
+      ? amount.label : 'montant non projeté');
+  }
   function list($w) {
     if (!$w || !Array.isArray($w.signals)) return null;
     const $pg = $w.pagination || {};
-    return { total: nz($pg.total), rows: $w.signals.map($s => ({ ref: nz($s.signal_ref), severity: nz($s.severity), title: nz($s.title), owner: nz($s.owner_role), status: nz($s.status), createdAt: nz($s.created_at), actions: Array.isArray($s.actions) ? $s.actions : [], href: $s.work_item ? nz($s.work_item.href) : null })) };
+    return { total: nz($pg.total), rows: $w.signals.map($s => ({ ref: nz($s.signal_ref), severity: nz($s.severity), title: signalTitle($s), owner: nz($s.owner_role), status: nz($s.status), createdAt: nz($s.created_at), actions: Array.isArray($s.actions) ? $s.actions : [], href: $s.work_item ? nz($s.work_item.href) : null })) };
   }
   function build({ caps, market, data }) {
     const $caps = caps || {}, scopes = scopesFor($caps);

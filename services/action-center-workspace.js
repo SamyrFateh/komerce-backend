@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        signal_ref, signal_filters, authenticated_actor, server_resolved_market
  * @outputs       canonical_action_center_projection, signal_lifecycle_results
- * @depends       db.js, services/signal-admin-service.js, services/signal-service.js
+ * @depends       db.js, services/signal-admin-service.js, services/signal-service.js, utils/currency.js
  * @used-by       routes/admin-action-center.js
- * @db-read       orders, products, parcels, cash_collections, supplier_execution_payments, disputes
+ * @db-read       orders, products, parcels, cash_collections, supplier_execution_payments, disputes, markets, currency_parities
  * @db-write      none
  * @db-txn        none
  * @doctrine      action_center_manages_derived_signals_only, browser_business_refs_only, exact_market_scope_or_global_null
@@ -21,6 +21,7 @@
 const db = require('../db');
 const signalAdminService = require('./signal-admin-service');
 const signalService = require('./signal-service');
+const currency = require('../utils/currency');
 
 const SIGNAL_REF_RE = /^KSG-\d{6,}$/;
 
@@ -167,6 +168,28 @@ async function resolveEntityBusinessRefs(signals, marketId = null) {
   return maps;
 }
 
+// The uncovered balance is stored in the economic base. Never recover a
+// numeric amount by parsing a legacy human-readable title.
+function uncoveredBase(signal) {
+  const raw = signal.meta?.amount_kmf;
+  if (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim())) return null;
+  const amount = Number(raw);
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+
+async function cashDisplay(signal, market, target) {
+  const base = uncoveredBase(signal);
+  const unit = market ? market.currency || null : 'KMF';
+  if (base === null || !unit || !target || target.currency !== unit) return { value: null, unit, label: null };
+  try {
+    const value = currency.roundToMinorUnit(await currency.projectAmount(base, 'KMF', unit), target.minor_unit);
+    if (!Number.isFinite(value)) throw new Error('Montant non fini');
+    return { value, unit, label: currency.formatAmount(value, target) };
+  } catch (_) {
+    return { value: null, unit, label: null };
+  }
+}
+
 function publicSignal(signal, entityMaps, canManage = true) {
   const entityMap = entityMaps[signal.entity_type];
   const entity = signal.entity_id && entityMap
@@ -182,7 +205,8 @@ function publicSignal(signal, entityMaps, canManage = true) {
     family: signalAdminService.familyForType(signal.signal_type),
     signal_type: signal.signal_type,
     severity: signal.severity,
-    title: signal.title,
+    title: signal.signal_type === 'cash_expiring' ? 'Cash non couvert' : signal.title,
+    ...(signal.signal_type === 'cash_expiring' ? { amount: { value: uncoveredBase(signal), unit: 'KMF' } } : {}),
     summary: signal.summary || null,
     recommendation,
     confidence: signal.confidence || null,
@@ -260,6 +284,19 @@ async function buildScopedWorkspace({ market = null, filters = {}, canManage = t
     signalAdminService.getStats({ market_id: marketId }),
   ]);
   const entityMaps = await resolveEntityBusinessRefs(list.signals, marketId);
+  const hasCash = list.signals.some(signal => signal.signal_type === 'cash_expiring');
+  let target = market ? null : { currency: 'KMF', minor_unit: 0 };
+  if (hasCash && market) {
+    try {
+      const resolved = await currency.getMarketCurrency(marketId);
+      if (resolved.currency === market.currency && Number.isInteger(resolved.minor_unit) && resolved.minor_unit >= 0) target = resolved;
+    } catch (_) { /* Preserve the alert; the amount remains explicitly unavailable. */ }
+  }
+  const signals = await Promise.all(list.signals.map(async signal => {
+    const projected = publicSignal(signal, entityMaps, canManage);
+    if (signal.signal_type === 'cash_expiring') projected.amount_display = await cashDisplay(signal, market, target);
+    return projected;
+  }));
 
   return {
     scope: market ? {
@@ -282,7 +319,7 @@ async function buildScopedWorkspace({ market = null, filters = {}, canManage = t
     summary: summaryFromStats(stats),
     work_queues: workQueues(list.signals),
     work_queues_basis: 'visible_page',
-    signals: list.signals.map(signal => publicSignal(signal, entityMaps, canManage)),
+    signals,
     pagination: { total: list.total, limit: list.limit, offset: list.offset },
   };
 }
