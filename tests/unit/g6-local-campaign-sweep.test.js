@@ -380,3 +380,20 @@ test('N40 requires exact price variance refusal and unchanged PO before normal c
  expect(()=>inline.validateCheckpoint('N40',p,{...b,typed_price:100})).toThrow('LOCAL_INLINE_N40_SCOPE');
  expect(()=>inline.validateCheckpoint('N40',p,{...b,after:{...before,manual_executions:1}})).toThrow('LOCAL_INLINE_N40_ORACLE');
 });
+
+test('optimization count is derived from all 149 obligations, not a measured runtime speedup',()=>{
+ const {optimizationPlan}=require('../../scripts/recette/local/campaign-sweep'),p=optimizationPlan(expand());
+ expect(p).toMatchObject({total_cells:149,shared_cells:72,independent_before_checkpoint_reuse:77,targeted_suffix_cells:6,conditional_checkpoint_cells:13,minimum_independent_cells_if_all_reuse_succeeds:58,measured:false});
+ expect(new Set([...p.conditional_checkpoint_keys,...p.targeted_suffix_keys]).size).toBe(19);
+});
+test('N39F3 remains between handover and the first N17 probe or carrier acceptance',()=>{
+ const src=nominal(),p=src.proof,box=actorScope.agent_id,sh='55555555-5555-4555-8555-555555555555',ref='EXP-2026-1234';
+ const before={status:'shipped',credits:0,refunds:0,psp_intents:0,commitments:1,active_lines:1},shipment={stage:'handed_over',events:1};
+ const attempt={button_visible:true,request_sent:true,message_visible:true,http:403},w={key:'cancel-N39F3',endpoint:'/api/orders/'+order.id+'/cancel',state:'HTTP_ACK',http:403};
+ const b={profile:'N39F3',status:'PASS',order,client_id:actorScope.user_id,pending:null,write_start:1,write_end:2,writes:[w],shipment_id:sh,shipment_ref:ref,shipment_before:shipment,shipment_after:{...shipment},steps:[{id:'N39F3_CLIENT_CANCEL_ATTEMPT',state:'PASS',proof:{attempt,before,after:{...before},screenshot:'a'.repeat(64)}},{id:'N39F3_CANCEL_EFFECTS_ORACLE',state:'PASS',proof:{oracle:{status:'shipped',wallet_credits:0,refunds:0,client_http:403},finance:{},fx_snapshot_unchanged:true}}]};
+ p.steps.find(z=>z.id==='HUB_SHIPMENT').proof={shipments:[{shipment_id:sh,shipment_ref:ref,box_id:box,stage:'handed_over'}]};
+ p.writes=[{key:'handover-'+box,state:'HTTP_ACK'},w,{key:'carrier-'+sh+'-carrier-accepted',state:'HTTP_ACK'}];p.checkpoint_refusals={N39F3:b};
+ const c=cell('N39-N39F3-KM'),res=inline.makeResult('N39F3',src,identity);expect(positive(c,res,identity)).toBe(true);
+ expect(()=>inline.validateCheckpoint('N39F3',p,{...b,shipment_after:{...shipment,stage:'carrier_accepted'}})).toThrow('LOCAL_INLINE_N39_F3_BOUNDARY');
+ p.writes[2].key='n17-release-hold';p.checkpoint_refusals.N17={write_start:2};expect(inline.validateCheckpoint('N39F3',p,b)).toBe(true);
+});
