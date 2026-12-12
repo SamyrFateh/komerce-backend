@@ -141,10 +141,10 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  if(!resumeC04){if(!stockEdge&&!priceEdge)journal.create(journalDir,context);fs.mkdirSync(evidenceDir);}
  let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=resumeC04,intent=null,basket=null,secondOrder=null,foreignOrder=null,foreignArticle=null,heldCustoms=null,zeroStock=null,n04Baseline=null;
  const retained=resumeC04?require('./campaign-c04-resume').verify({report,marker,context,journal,dir:out,identity}):null;
- if(retained){order=report.order;intent=retained.pending;phase='HUB_PO';}
+ if(retained){order=report.order;intent=retained.pending;phase=retained.stage;}
  const matches=(b,relay,quote,partial=false)=>(importing||multi)?importBasket.matchesBasket(b,basket,relay,quote,{partial}):matchesCheckout(b,fixture,relay,quote);
  const stageId=id=>c04?({HUB_SHIPMENT:'M06_SHIPMENT_HANDOVER',FORWARDER:'M06_FORWARDER',CUSTOMS:'M06_CUSTOMS',RELAY_RECEIPT:'M06_RELAY_RECEIPT',CLIENT_PICKUP:'M06_CLIENT_PICKUP'}[id]||id):id;
- const stage=(raw)=>{const id=stageId(raw);phase=id;intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
+ const stage=(raw)=>{const id=stageId(raw);phase=id;if(!(retained?.stage==='HUB_COMMITMENT'&&intent?.stage_id===id&&id==='HUB_COMMITMENT'))intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
  const pass=(raw,proof)=>{const id=stageId(raw);
   check(intent?.stage_id===id&&order?.id&&order.reference,'LOCAL_STOCK_STAGE_PROOF_SCOPE');
   const data={context,stage_id:id,order,proof,external_effects:false,full_chain_certified:false};
@@ -818,7 +818,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    check(mixed===Boolean(mixedCheckpoint),'LOCAL_IMPORT_MIXED_CHECKPOINT_SCOPE');
    const importItems=basket.filter(b=>b.fulfillment_source==='IMPORT');
    check(importItems.length>0&&(mixed?importItems.length===3&&basket.length===4:importItems.length===basket.length),'LOCAL_IMPORT_BASKET_SCOPE');
-   if(!resumeC04){await relay.ctx.close();stage('HUB_PO');}else check(intent?.stage_id==='HUB_PO','LOCAL_C04_RESUME_INTENT');
+   if(!resumeC04){await relay.ctx.close();stage('HUB_PO');}else check(intent?.stage_id===retained.stage,'LOCAL_C04_RESUME_INTENT');
    let director=await actor('director');const assertGrant=async a=>{const grants=await a.page.request.get('/api/hub/administration');check(grants.ok()&&(await grants.json()).viewer_grants?.purchase_commitment===true,'LOCAL_IMPORT_DIRECTOR_GRANT');};await assertGrant(director);
    const readLines=()=>q(`SELECT pl.id,pl.purchase_order_id,pl.supplier_id,pl.procurement_hub_ref,pl.product_sku_id,pl.quantity,pl.supplier_unit_ref,pl.supplier_unit_price,pl.supplier_currency,oi.order_id,m.code market FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id JOIN markets m ON m.id=o.market_id WHERE o.id=$1 AND pl.cancelled_at IS NULL ORDER BY pl.id`,[order.id]);
    let lines=[];for(let i=0;i<60;i++){lines=await readLines();if(lines.length>=importItems.length)break;await new Promise(r=>setTimeout(r,500));}
@@ -836,10 +836,11 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    };
    if(resumeC04){
     for(const g of groups.filter(g=>existing.has(g.supplier_id)))pos.push(await readDraft(g,existing.get(g.supplier_id)));
+    if(retained.stage==='HUB_COMMITMENT'){const ordered=x=>[...x].sort((a,b)=>a.id.localeCompare(b.id));check(deep(ordered(pos),ordered(report.steps[2].proof.pos)),'LOCAL_C04_RESUME_PO_EVIDENCE_DRIFT');}
     await attest();
     const archived=path.join(out,'journey-before-resume-'+randomUUID()+'.json');fs.copyFileSync(marker.report,archived,fs.constants.COPYFILE_EXCL);
     (report.resume_history??=[]).push({archive:path.basename(archived),failure:report.failure,at:new Date().toISOString(),reused_po_ids:pos.map(p=>p.id)});
-    delete report.failure;report.verdict='NOT_PROVEN';resumeReady=true;save();console.log('[VERT] REPRISE HUB_PO : '+pos.length+' PO conservees ; checkout et paiement non rejoues');
+    delete report.failure;report.verdict='NOT_PROVEN';resumeReady=true;save();console.log('[VERT] REPRISE '+retained.stage+' : '+pos.length+' PO conservees ; checkout et paiement non rejoues');
    }
    for(const g of groups){
     if(existing.has(g.supplier_id))continue;
@@ -856,7 +857,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    }
    check(pos.length===groups.length&&new Set(pos.map(x=>x.id)).size===pos.length,'LOCAL_IMPORT_PO_COUNT');
    if(c04)check(pos.length===3&&new Set(pos.map(x=>x.supplier_id)).size===3&&pos.every(p=>p.lines.length===1&&p.lines[0].quantity===1),'LOCAL_C04_THREE_PO_SCOPE');
-   pass('HUB_PO',{pos,screenshot:await shot(director,'03-po')});
+   if(retained?.stage!=='HUB_COMMITMENT')pass('HUB_PO',{pos,screenshot:await shot(director,'03-po')});
    const vendor=require('./campaign-import-vendor');
    const negative=require('./campaign-import-purchasing-edge');
    let inlineActive=null;
@@ -907,7 +908,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
      Object.assign(b,{confirm,oracle,finance,after,via:'AUTHENTICATED_API_PROBE',screenshot:await shot(director,'n40-price-gap'),write_end:report.writes.length,writes:report.writes.slice(b.write_start),status:'PASS'});save();
     }finally{inlineActive=null;}
    }:null;
-   const result=await vendor.run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario,restricted:scenario==='N12'?await actor('hub'):null,probe,oracles,checkpoint:activeInline.length?checkpoint:null,onCommitted:activeInline.includes('N39F2')?()=>inlineCancel('N39F2'):null,onPriceGap});
+   const result=await vendor.run({root,req,db,market:MARKET,order,pos,director,freshDirector:c04?async()=>{await director.ctx.close();director=await actor('director');await assertGrant(director);return director;}:null,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario,restricted:scenario==='N12'?await actor('hub'):null,probe,oracles,checkpoint:activeInline.length?checkpoint:null,onCommitted:activeInline.includes('N39F2')?()=>inlineCancel('N39F2'):null,onPriceGap});
    if(inlineRestricted){await inlineRestricted.ctx.close();inlineRestricted=null;}
    if(scenario==='N39F2'){check(result?.commitment_only===true,'LOCAL_N39F2_COMMITMENT_CHECKPOINT');await director.ctx.close();return await cancelAt();}
    if(scenario==='N27'){

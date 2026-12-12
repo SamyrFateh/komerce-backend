@@ -39,11 +39,17 @@ function dossierFactory(root,market,poId,orderId,check,humanGoto,humanClick,huma
  source=source.replaceAll("'KM'","marketCode");
  return new Function('check','humanGoto','humanClick','humanFill','humanSelect','env','report','marketCode',source+'\nreturn nativePo;')(check,humanGoto,humanClick,humanFill,humanSelect,{G6_CANONICAL_PO_ID:poId,G6_CANONICAL_ORDER_ID:orderId},{},market);
 }
-async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario='M01',restricted=null,probe=null,oracles=null,checkpoint=null,onCommitted=null,onPriceGap=null}){
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario='M01',restricted=null,probe=null,oracles=null,checkpoint=null,onCommitted=null,onPriceGap=null,freshDirector=null}){
  const m06=scenario==='M06';if(m06)check(market==='KM'&&pos.length===3&&new Set(pos.map(p=>p.supplier_id)).size===3&&pos.every(p=>p.lines.length===1&&p.lines[0].quantity===1),'LOCAL_C04_THREE_PO_SCOPE');
- const page=director.page;
+ let page=director.page;
  const q=async(s,p)=>(await db.query(s,p)).rows;
- const expected=pos.map(p=>({po:p,quote:quoteFor(p),open:dossierFactory(root,market,p.id,order.id,check,humanGoto,humanClick,humanFill,humanSelect)}));
+ const expected=pos.map(p=>{const native=dossierFactory(root,market,p.id,order.id,check,humanGoto,humanClick,humanFill,humanSelect);
+ return {po:p,quote:quoteFor(p),open:async(current,options)=>{
+  if(m06&&freshDirector){director=await freshDirector();page=director.page;}
+  console.log('[RUNNING] dossier '+p.id+(options?.payment?' paiement':''));
+  return native(m06&&freshDirector?page:current,options);
+ }};
+ });
  async function read(po,status){
   const res=await page.request.get('/api/purchasing/po/'+po.id,{maxRedirects:0}),d=await res.json();
   check(res.ok()&&d.purchase_order?.id===po.id&&d.purchase_order.supplier_id===po.supplier_id&&d.purchase_order.trigger_mode==='manual'&&d.purchase_order.status===status&&d.local_recipe?.scope==='G6-LOCAL'&&d.local_recipe?.eligible===true&&Boolean(d.local_recipe?.qualified_human)===m06&&
