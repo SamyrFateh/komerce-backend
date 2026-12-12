@@ -45,11 +45,11 @@
         (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : ''), 'Ouvrir le dossier', !journeys.length);
     if (shipment) {
       const paid = shipment.customs_paid_kmf == null ? 'Non projeté' : escape(shipment.customs_paid_kmf) + ' KMF';
-      controls += '<p>Dossier ' + escape(shipment.reference) + ' · <span data-v44-stage="' + escape(shipment.stage) + '">' + escape(stageLabel(shipment.stage)) + '</span></p>';
+      controls += '<p class="v44-logistics-context">Dossier ' + escape(shipment.reference) + ' · <span data-v44-stage="' + escape(shipment.stage) + '">' + escape(stageLabel(shipment.stage)) + '</span></p>';
       const boxes = state.journey.box_journey?.boxes || [];
-      if (boxes.length) controls += '<ul aria-label="Manifeste des KomBox">' + boxes.map(box =>
+      if (boxes.length) controls += '<ul class="v44-logistics-boxes" aria-label="Manifeste des KomBox">' + boxes.map(box =>
         '<li data-carrier-box="' + escape(box.reference) + '">' + escape(box.reference) + '</li>').join('') + '</ul>';
-      if (shipment.customs_reference) controls += '<p>Douane ' + escape(shipment.customs_reference) + ' · Droits et taxes ' + paid + '</p>';
+      if (shipment.customs_reference) controls += '<p class="v44-logistics-context">Douane ' + escape(shipment.customs_reference) + ' · Droits et taxes ' + paid + '</p>';
     }
     controls += box('createCustoms', 'Créer un dossier de douane',
       '<p>La référence du dossier est générée par le serveur.</p>' + input('shipment_date', 'Date d’expédition', 'type="date" required') +
