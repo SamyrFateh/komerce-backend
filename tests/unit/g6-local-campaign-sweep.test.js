@@ -456,12 +456,14 @@ test('generic pre-receipt fence rejects unacknowledged writes, foreign scope and
  expect(()=>validatePrefix({...report,checkpoint_refusals:{N11:{status:'RUNNING'}}},log,identity)).toThrow('LOCAL_DIAGNOSTIC_SIDE_EFFECTS_REQUIRE_REVIEW');
  expect(()=>validatePrefix({...report,steps:steps.slice(0,5)},log,identity)).toThrow('LOCAL_DIAGNOSTIC_PREFIX_PROOF');
  // Same confirmed prefix, but N12 and N14 must have only commitment authorization.
- const beforePayment=structuredClone(report);beforePayment.scenario_id='N12';beforePayment.configuration=null;beforePayment.failure.stage='N12_PAYMENT_SINGLE_VALIDATOR';delete beforePayment.vendor;beforePayment.steps[5].proof.pos[0].payment_authorization_skipped=true;beforePayment.writes.pop();
+ // Match the JSON-on-disk loader, not a native structuredClone from outside Jest's realm.
+ const beforePayment=JSON.parse(JSON.stringify(report));beforePayment.scenario_id='N12';beforePayment.configuration=null;beforePayment.failure.stage='N12_PAYMENT_SINGLE_VALIDATOR';delete beforePayment.vendor;beforePayment.steps[5].proof.pos[0].payment_authorization_skipped=true;beforePayment.writes.pop();
  expect(validatePrefix(beforePayment,log.slice(0,-1),identity).rule.authCount).toBe(1);
  expect(()=>validatePrefix({...beforePayment,writes},log,identity)).toThrow('LOCAL_DIAGNOSTIC_WRITE_UNCERTAIN');
  expect(()=>validatePrefix({...beforePayment,failure:{stage:'N12_NO_PAYMENT_ORACLE',reason:'LOCAL_STOCK_UI_TIMEOUT'}},log.slice(0,-1),identity)).toThrow('LOCAL_DIAGNOSTIC_RECEIPT_SCOPE');
- const beforeReceipt=structuredClone(beforePayment);beforeReceipt.scenario_id='N14';beforeReceipt.failure.stage='N14_RECEIVING_QTY_ATTEMPTS';beforeReceipt.vendor=beforeReceipt.steps[5].proof.pos;
+ const beforeReceipt=JSON.parse(JSON.stringify(beforePayment));beforeReceipt.scenario_id='N14';beforeReceipt.failure.stage='N14_RECEIVING_QTY_ATTEMPTS';beforeReceipt.vendor={pos:beforeReceipt.steps[5].proof.pos,receiptEdge:true};
  expect(validatePrefix(beforeReceipt,log.slice(0,-1),identity).rule.authCount).toBe(1);
+ expect(()=>validatePrefix({...beforeReceipt,vendor:beforeReceipt.steps[5].proof.pos},log.slice(0,-1),identity)).toThrow('LOCAL_DIAGNOSTIC_VENDOR_PROOF');
  expect(()=>validatePrefix({...beforeReceipt,writes:[...beforeReceipt.writes,{key:'n14-excess',state:'SENT'}]},log.slice(0,-1),identity)).toThrow('LOCAL_DIAGNOSTIC_WRITE_UNCERTAIN');
 });
 

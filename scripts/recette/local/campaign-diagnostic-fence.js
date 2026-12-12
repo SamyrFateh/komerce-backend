@@ -23,7 +23,7 @@ function cellFor(p){
 }
 function policy(p){
  if(p.scenario_id==='N12'&&p.failure?.stage==='N12_PAYMENT_SINGLE_VALIDATOR')return {authCount:1,requireVendor:false};
- if(p.scenario_id==='N14'&&p.failure?.stage==='N14_RECEIVING_QTY_ATTEMPTS')return {authCount:1,requireVendor:true};
+ if(p.scenario_id==='N14'&&p.failure?.stage==='N14_RECEIVING_QTY_ATTEMPTS')return {authCount:1,requireVendor:true,receiptEdge:true};
  if(!['N12','N14'].includes(p.scenario_id)&&p.failure?.stage==='HUB_RECEIVING')return {authCount:2,requireVendor:true};
  return null;
 }
@@ -37,7 +37,7 @@ function validatePrefix(p,log,i){
  const lines=pos.flatMap(po=>{check(UUID.test(po.id||'')&&UUID.test(po.supplier_id||'')&&po.trigger_mode==='manual'&&Array.isArray(po.lines)&&po.lines.length>0&&equal(sort(po.line_ids),sort(po.lines.map(l=>l.id)))&&po.lines.every(l=>UUID.test(l.id||'')),'LOCAL_DIAGNOSTIC_PO_SCOPE');vendor.quoteFor(po);return po.lines;});
  check(lines.length===basket.length&&new Set(lines.map(l=>l.id)).size===lines.length&&equal(p.steps[0].proof.oracle.v2_ordinals,Array.from({length:basket.reduce((n,b)=>n+b.quantity,0)},(_,j)=>j+1)),'LOCAL_DIAGNOSTIC_BASKET_SCOPE');
  const commit=p.steps[3].proof.pos,ready=p.steps[4].proof.pos,finish=p.steps[5].proof.pos;
- check([commit,ready,finish].every(x=>Array.isArray(x)&&x.length===pos.length&&equal(sort(x.map(z=>z.po_id)),sort(pos.map(z=>z.id))))&&(rule.requireVendor?equal(p.vendor,finish):p.vendor===undefined),'LOCAL_DIAGNOSTIC_VENDOR_PROOF');
+ check([commit,ready,finish].every(x=>Array.isArray(x)&&x.length===pos.length&&equal(sort(x.map(z=>z.po_id)),sort(pos.map(z=>z.id))))&&(rule.requireVendor?equal(p.vendor,rule.receiptEdge?{pos:finish,receiptEdge:true}:finish):p.vendor===undefined),'LOCAL_DIAGNOSTIC_VENDOR_PROOF');
  if(rule.authCount===1)check(pos.length===1&&pos[0].lines.length===1&&pos[0].lines[0].quantity===1,'LOCAL_DIAGNOSTIC_SINGLE_PO_SCOPE');
  for(const po of pos){
   const money=vendor.quoteFor(po),c=commit.find(z=>z.po_id===po.id),v=ready.find(z=>z.po_id===po.id),f=finish.find(z=>z.po_id===po.id);
