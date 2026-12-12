@@ -95,3 +95,6 @@ Commande ajoutée `scripts/recette/local/komerce.ps1 audit-v44 all -ExpectedSha 
 | Transversal | UX01–13 : 1440/900/390, clavier, focus, scroll, sticky, miniatures, contrastes et absence de débordements ; preuve visuelle avant/après, aucune erreur non expliquée. |
 
 Le rapport recense les sous-onglets visibles sans les cliquer indistinctement (un contrôle classé comme onglet peut être un geste d'écriture) et les signale NOT_PROVEN. Les scénarios canoniques existants et des cas UI ciblés doivent lever ces écarts. Conserver les verts historiques de la campagne métier ; rejouer seulement les obligations impactées. Pas de mock métier dans la recette réelle, pas de rejeu automatique sur un résultat incertain. Aucun vert global si une cellule obligatoire manque.
+
+## Déblocage de la classification staging
+Les dix tables ajoutées par les migrations 466/468/469/470/472/473 sont classées preserve conformément à la doctrine du 29/11 : clôtures append-only, unités/étiquettes/reçus immuables, curseurs anti-réutilisation, politiques/approbations fournisseurs, états de santé/relance. Les dépendances peuvent bloquer une purge ; c'est volontaire. Aucun nettoyage exécuté, aucun élargissement de suppression ni modification des triggers. Test de protection explicite ajouté.
