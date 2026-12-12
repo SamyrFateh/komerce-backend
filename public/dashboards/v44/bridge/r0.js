@@ -234,6 +234,7 @@
           .replace('</body>', '<div id="other-actions"></div>' + dependencies +
             '<script src="/dashboards/canonical/js/primitives.js"></script>' +
             '<script src="/dashboards/canonical/js/operations-workspace.js"></script>' +
+            '<script src="/dashboards/v44/bridge/logistics-presentation.js"></script>' +
             '<script src="/dashboards/v44/bridge/relay.js"></script>' +
             '<script src="/dashboards/v43/relay/relay-boot.js" data-v44-embedded="true"></script></body>');
       }
@@ -242,6 +243,7 @@
         ? ['v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures', 'hub-views'].map(name =>
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
           '<script src="/dashboards/canonical/js/purchasing-workspace.js"></script>' +
+          '<script src="/dashboards/v44/bridge/logistics-presentation.js"></script>' +
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
       const documentHtml = live ? decodeModule(source).replace('</head>',
         '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css">' +
@@ -299,6 +301,7 @@
     }
 
     let journeyLabels;
+    let logisticsPresentation;
     let shippingContracts;
     let transportAsset;
     function loadShippingAssets(customs) {
@@ -308,7 +311,8 @@
         ? (customsAsset ||= loadScript('/dashboards/v44/bridge/customs.js'))
         : (transportAsset ||= loadScript('/dashboards/v44/bridge/transport.js'));
       journeyLabels ||= loadScript('/dashboards/canonical/js/international-journey-panel.js');
-      return Promise.all([shippingContracts, controls, journeyLabels]);
+      logisticsPresentation ||= loadScript('/dashboards/v44/bridge/logistics-presentation.js');
+      return Promise.all([shippingContracts, controls, journeyLabels, logisticsPresentation]);
     }
 
     let customsAsset;

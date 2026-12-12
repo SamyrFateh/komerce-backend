@@ -98,3 +98,6 @@ Le rapport recense les sous-onglets visibles sans les cliquer indistinctement (u
 
 ## Déblocage de la classification staging
 Les dix tables ajoutées par les migrations 466/468/469/470/472/473 sont classées preserve conformément à la doctrine du 29/11 : clôtures append-only, unités/étiquettes/reçus immuables, curseurs anti-réutilisation, politiques/approbations fournisseurs, états de santé/relance. Les dépendances peuvent bloquer une purge ; c'est volontaire. Aucun nettoyage exécuté, aucun élargissement de suppression ni modification des triggers. Test de protection explicite ajouté.
+
+## Logistique — identité KOMBOX et étape réelle
+Composant de présentation partagé, utilisé dans les bridges Hub/Relais/Transitaire/Douane. Liste atelier : décompte des cartes réellement affichées, ouvertes/fermées/autres distinctes. Référence cliquable pour lire le contenu déjà projeté (sans activation, ni scan, ni writer). Manifeste transport/douane : détails et preuves au clic ; étape courante serveur seule marquée, aucune étape passée réputée prouvée par simple position. Contexte desktop sticky, mobile compact ; validation géométrique réelle encore nécessaire. Tests unitaires de projection ajoutés. Pas de modification des contrats de mutation.

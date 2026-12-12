@@ -39,19 +39,19 @@
       carrier_accepted: 'Prise en charge confirmée', loaded_awaiting_departure: 'Chargée · départ du dossier à confirmer',
       in_transit: 'En transit', arrived_awaiting_relay: 'Arrivée · en attente du relais', relay_received: 'Reçue au relais',
     };
-    return '<section class="v44-logistics-manifest" aria-label="Manifeste des KomBox"><div class="v44-logistics-context"><h3>' + escape(ship.reference) + '</h3><p>' + value(ship.forwarder_name) +
-      ' · <span data-v44-stage="' + escape(ship.stage) + '">' + escape(stageLabel(ship.stage)) + '</span></p></div><p>Suivi ' + value(ship.tracking_reference) + ' · Conteneur ' + value(ship.container_reference) +
+    return '<div class="v44-logistics-context"><h3>' + escape(ship.reference) + '</h3><p>' + value(ship.forwarder_name) +
+      ' · <span data-v44-stage="' + escape(ship.stage) + '">' + escape(stageLabel(ship.stage)) + '</span></p>' + (window.KomerceV44LogisticsPresentation?.progression(ship.stage) || '') + '</div><section class="v44-logistics-manifest" aria-label="Manifeste des KomBox"><p>Suivi ' + value(ship.tracking_reference) + ' · Conteneur ' + value(ship.container_reference) +
       ' · Connaissement ' + value(ship.bill_of_lading_ref) + '</p>' +
       '<div class="v44-logistics-counts" aria-label="Progression des scans">' + counts.map(([label, count]) =>
         '<div class="panel">' + label + ' <strong class="value">' + count + '</strong></div>').join('') + '</div>' +
       (boxes.length ? '<ul class="v44-logistics-boxes">' + boxes.map(box => '<li data-carrier-box="' + escape(box.reference) + '">' +
-        '<strong>' + escape(box.reference) + '</strong> · ' + value(statuses[box.status?.key]) +
+        '<details class="v44-box-detail"><summary class="v44-box-identity"><strong>' + escape(box.reference) + '</strong> · ' + value(statuses[box.status?.key]) + '</summary>' +
         '<p>Poids brut ' + value(weights.get(box.unit_id), ' kg') + '</p>' +
         (box.proofs || []).map(event => '<div class="v44-proof-event" data-v44-event="' + escape(event.event_type) + '"><strong>' + escape(({ HUB_HANDOVER: 'Remise par le Hub', CARRIER_ACCEPTED: 'Prise en charge', CARRIER_LOADED: 'Chargement', CARRIER_DEPARTED: 'Départ de cette KomBox' })[event.event_type] || event.event_type) + '</strong><span>Preuve : ' + value(event.proof_ref) +
           ' · Acteur ' + value(event.actor_id) + ' · ' + value(event.occurred_at) +
           (event.transport ? ' · Suivi ' + value(event.transport.tracking_reference || event.transport.bill_of_lading_ref) +
             ' · Conteneur ' + value(event.transport.container_reference) : '') + '</span></div>').join('') +
-        '</li>').join('') + '</ul>' : '<p>Aucune KomBox dans le manifeste.</p>') + '</section>';
+        '</details></li>').join('') + '</ul>' : '<p>Aucune KomBox dans le manifeste.</p>') + '</section>';
   }
 
   window.KomerceV44Transport = (state, reference) => {
