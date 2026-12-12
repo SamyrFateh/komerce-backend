@@ -12383,7 +12383,7 @@
         "category": "services",
         "declared": "services/g6-local-recipe-scope-guard.js",
         "resolvedPath": "services/g6-local-recipe-scope-guard.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "infrastructure",
@@ -24101,14 +24101,14 @@
         "category": "services",
         "declared": "services/sourcing-global-access-admin.js",
         "resolvedPath": "services/sourcing-global-access-admin.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "sourcing",
         "category": "services",
         "declared": "services/global-authority-grants-admin.js",
         "resolvedPath": "services/global-authority-grants-admin.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "sourcing",
@@ -60984,8 +60984,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 779,
-        "technicalNodesOwned": 779,
+        "technicalNodesTotal": 782,
+        "technicalNodesOwned": 782,
         "technicalOrphans": 0
       },
       "dash": {

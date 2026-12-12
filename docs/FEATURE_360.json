@@ -17732,7 +17732,7 @@
               {
                 "declared": "services/g6-local-recipe-scope-guard.js",
                 "resolvedPath": "services/g6-local-recipe-scope-guard.js",
-                "status": "resolved-on-disk-no-header"
+                "status": "resolved-in-technical-graph"
               },
               {
                 "declared": "services/outbox-producer.js",
@@ -37348,7 +37348,7 @@
               {
                 "declared": "services/global-authority-grants-admin.js",
                 "resolvedPath": "services/global-authority-grants-admin.js",
-                "status": "resolved-on-disk-no-header"
+                "status": "resolved-in-technical-graph"
               },
               {
                 "declared": "services/import-runtime-item-events.js",
@@ -37443,7 +37443,7 @@
               {
                 "declared": "services/sourcing-global-access-admin.js",
                 "resolvedPath": "services/sourcing-global-access-admin.js",
-                "status": "resolved-on-disk-no-header"
+                "status": "resolved-in-technical-graph"
               },
               {
                 "declared": "services/sourcing-golden-e2e-service.js",
