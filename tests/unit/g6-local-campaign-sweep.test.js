@@ -167,3 +167,18 @@ test('uncertain nominal source holds requested side probes without invalidating 
  expect(ledger[0]).toMatchObject({status:'REVIEW_REQUIRED',reason:'LOCAL_INLINE_REFUSAL_SOURCE_UNCERTAIN',prior_classification:{status:'PREREQ',reason:'OLD'}});
  expect(ledger[1].status).toBe('PASS');expect(inline.eligible(ledger)).toEqual([]);
 });
+
+test('N16 nominal logistics checkpoint requires five refused writes around the real dispatch and handover',()=>{
+ const src=nominal(),p=src.proof,box=actorScope.agent_id,ref='EXP-2026-1234',boxRef='KOM-BOX-TEST';
+ const attempts=['early-handover','detach','fill','close','advance'].map(label=>({label,http:409,code:'REFUSED',via:'AUTHENTICATED_API_PROBE'}));
+ const writes=attempts.map((a,j)=>({key:'n16-'+(j?a.label:'early'),endpoint:j?'/api/admin/workspaces/operations/market/KM/boxes/'+box+'/'+a.label:'/api/admin/workspaces/shipping-customs/market/KM/international/'+ref+'/transition',state:'HTTP_ACK',http:409}));
+ const ack=key=>({key,state:'HTTP_ACK'});p.writes=[ack('attach-'+box),writes[0],ack('dispatch-'+box),ack('handover-'+box),...writes.slice(1),ack('forwarder')];
+ p.steps.find(x=>x.id==='HUB_SHIPMENT').proof={shipments:[{box_id:box,box_ref:boxRef,shipment_ref:ref,stage:'handed_over'}]};
+ const before={box_state:'PACKED',shipment_stage:'hub_ready',forwarder:null,parcel_shipped:0},baseline={box_state:'DISPATCHED',shipment_stage:'handed_over',forwarder:'SIM'},custody=[{event_type:'HUB_HANDOVER'}];
+ const b={profile:'N16',status:'PASS',order,box_id:box,box_ref:boxRef,shipment_ref:ref,early_index:1,late_start:4,writes,early:{before,after:{...before},custody_before:[],custody_after:[],attempt:attempts[0]},late:{attempts,baseline,oracle:{...baseline},custody_before:custody,custody_after:custody,screenshot:'a'.repeat(64)}};
+ p.checkpoint_refusals={N16:b};const result=inline.makeResult('N16',src,identity);expect(positive(cell('N16-KM'),result,identity)).toBe(true);expect(inline.assertLink(cell('N16-KM'),result,src,identity)).toBe(true);
+ expect(()=>inline.validateCheckpoint('N16',p,{...b,late_start:3})).toThrow('LOCAL_INLINE_N16_WRITE_ORDER');
+ expect(()=>inline.validateCheckpoint('N16',p,{...b,early:{...b.early,after:{...before,parcel_shipped:1}}})).toThrow('LOCAL_INLINE_N16_EARLY_ORACLE');
+ expect(()=>inline.validateCheckpoint('N16',p,{...b,late:{...b.late,oracle:{...baseline,box_state:'PACKED'}}})).toThrow('LOCAL_INLINE_N16_FROZEN_ORACLE');
+ expect(inline.eligible([{key:'N16-KM',status:'NOT_RUN'},{key:'N16-CM',status:'NOT_RUN'}])).toEqual(['N16']);
+});

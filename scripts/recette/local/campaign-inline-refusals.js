@@ -3,7 +3,7 @@
  * @domain recette
  * @layer script
  * @owner backend-core
- * @purpose Bind actual refusal probes to the exact nominal purchasing checkpoints, without replay or copied stage proofs.
+ * @purpose Bind actual refusal probes to the exact nominal purchasing and logistics checkpoints, without replay or copied stage proofs.
  * @impact-areas recette, purchasing, safety
  */
 'use strict';
@@ -11,7 +11,7 @@ const {isDeepStrictEqual:equal}=require('node:util');
 const {acceptRefusal}=require('./campaign-import-purchasing-edge');
 const {assertSource}=require('./campaign-reused-suffix');
 const MODE='INLINE_NOMINAL_CHECKPOINT_V1',SOURCE='M01-C01-KM';
-const PROFILES=Object.freeze(['N11','N12']);
+const PROFILES=Object.freeze(['N11','N12','N16']);
 const STAGES=Object.freeze({N11:['N11_PO_NO_COMMITMENT_ATTEMPT','N11_NO_ENGAGEMENT_ORACLE'],N12:['N12_PAYMENT_SINGLE_VALIDATOR','N12_NO_PAYMENT_ORACLE']});
 const check=(v,c)=>{if(!v)throw Error(c);};
 const UUID=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,HASH=/^[a-f0-9]{64}$/;
@@ -29,7 +29,22 @@ function holdUncertain(ledger,requested,sourceStatus){
  }
  return held;
 }
+function validateN16(p,b){
+ check(b?.profile==='N16'&&b.status==='PASS'&&equal(b.order,p.order)&&UUID.test(b.box_id||'')&&typeof b.box_ref==='string'&&b.box_ref.length>0&&/^EXP-\d{4}-\d{4,}$/.test(b.shipment_ref||''),'LOCAL_INLINE_N16_SCOPE');
+ const e=b.early,z=b.late,a=z?.attempts;
+ check(e?.before?.box_state==='PACKED'&&e.before.shipment_stage==='hub_ready'&&!e.before.forwarder&&e.before.parcel_shipped===0&&equal(e.before,e.after)&&Array.isArray(e.custody_before)&&e.custody_before.length===0&&equal(e.custody_before,e.custody_after),'LOCAL_INLINE_N16_EARLY_ORACLE');
+ check(z?.baseline?.box_state==='DISPATCHED'&&z.baseline.shipment_stage==='handed_over'&&!!z.baseline.forwarder&&equal(z.baseline,z.oracle)&&Array.isArray(z.custody_before)&&z.custody_before.length===1&&z.custody_before[0].event_type==='HUB_HANDOVER'&&equal(z.custody_before,z.custody_after)&&HASH.test(z.screenshot||''),'LOCAL_INLINE_N16_FROZEN_ORACLE');
+ const labels=['early-handover','detach','fill','close','advance'],keys=['early','detach','fill','close','advance'];
+ check(Array.isArray(a)&&a.length===5&&equal(a[0],e.attempt)&&a.every((x,j)=>x.label===labels[j]&&[400,409,422].includes(x.http)&&x.via==='AUTHENTICATED_API_PROBE'),'LOCAL_INLINE_N16_HTTP');
+ const early=b.early_index,late=b.late_start,w=p.writes;
+ check(Number.isSafeInteger(early)&&Number.isSafeInteger(late)&&early>=1&&late>early+1&&late+4<w.length&&w[early-1]?.key==='attach-'+b.box_id&&w[early+1]?.key==='dispatch-'+b.box_id&&w[late-1]?.key==='handover-'+b.box_id,'LOCAL_INLINE_N16_WRITE_ORDER');
+ const writes=[w[early],...w.slice(late,late+4)],ops='/api/admin/workspaces/operations/market/KM/boxes/'+b.box_id,shipping='/api/admin/workspaces/shipping-customs/market/KM/international/'+b.shipment_ref;
+ check(equal(writes,b.writes)&&writes.every((x,j)=>x.key==='n16-'+keys[j]&&x.state==='HTTP_ACK'&&x.http===a[j].http&&x.endpoint===(j===0?shipping+'/transition':ops+'/'+keys[j])),'LOCAL_INLINE_N16_WRITE_SCOPE');
+ const shipments=p.steps.find(x=>x.id==='HUB_SHIPMENT')?.proof?.shipments;
+ check(shipments?.length===1&&shipments[0].box_id===b.box_id&&shipments[0].box_ref===b.box_ref&&shipments[0].shipment_ref===b.shipment_ref&&shipments[0].stage==='handed_over','LOCAL_INLINE_N16_NOMINAL_LINK');return true;
+}
 function validateCheckpoint(profile,p,b){
+ if(profile==='N16')return validateN16(p,b);
  check(PROFILES.includes(profile)&&b?.status==='PASS'&&b.profile===profile&&UUID.test(b.po_id||'')&&equal(b.order,p.order),'LOCAL_INLINE_REFUSAL_SCOPE');
  const stages=STAGES[profile];check(b.pending===null&&b.steps?.length===2&&b.steps.every((x,i)=>x.id===stages[i]&&x.state==='PASS'),'LOCAL_INLINE_REFUSAL_STAGES');
  const a=b.steps[0].proof,o=b.steps[1].proof;
@@ -48,10 +63,10 @@ function validateCheckpoint(profile,p,b){
 function makeResult(profile,source,identity){
  const p=assertSource(source,identity,'KM');check(source.key===SOURCE,'LOCAL_INLINE_REFUSAL_SOURCE');
  const b=p.checkpoint_refusals?.[profile];validateCheckpoint(profile,p,b);
- return {schema:'G6_LOCAL_INLINE_REFUSAL_V1',execution_mode:MODE,scenario_id:profile,market:'KM',sha:identity.sha,db_fingerprint:identity.db_fingerprint,order:p.order,source:{key:SOURCE,proof_sha256:source.sha256},checkpoint:b,refusal_posts:b.writes.length,committed_business_effects:0,external_effects:false,certified:false,full_chain_certified:false,verdict:'LOCAL_'+profile+'_PURCHASING_REFUSAL_TECHNICAL_ONLY',limits:['Actual refusal probes and independent PG oracles at the nominal checkpoint; later nominal operations are not part of this refusal verdict','No replay of the nominal order; technical qualification only']};
+ return {schema:'G6_LOCAL_INLINE_REFUSAL_V1',execution_mode:MODE,scenario_id:profile,market:'KM',sha:identity.sha,db_fingerprint:identity.db_fingerprint,order:p.order,source:{key:SOURCE,proof_sha256:source.sha256},checkpoint:b,refusal_posts:b.writes.length,committed_business_effects:0,external_effects:false,certified:false,full_chain_certified:false,verdict:'LOCAL_'+profile+(profile==='N16'?'_LOGISTICS_TECHNICAL_ONLY':'_PURCHASING_REFUSAL_TECHNICAL_ONLY'),limits:['Actual refusal probes and independent PG oracles at the nominal checkpoint; later nominal operations are not part of this refusal verdict','No replay of the nominal order; technical qualification only']};
 }
 function assertResult(c,p){
- return PROFILES.includes(c.profile)&&c.market==='KM'&&p?.schema==='G6_LOCAL_INLINE_REFUSAL_V1'&&p.execution_mode===MODE&&p.source?.key===SOURCE&&HASH.test(p.source.proof_sha256||'')&&p.checkpoint?.profile===c.profile&&p.checkpoint.status==='PASS'&&equal(p.order,p.checkpoint.order)&&p.refusal_posts===(c.profile==='N11'?3:1)&&p.committed_business_effects===0&&p.external_effects===false&&p.certified===false&&p.full_chain_certified===false;
+ return PROFILES.includes(c.profile)&&c.market==='KM'&&p?.schema==='G6_LOCAL_INLINE_REFUSAL_V1'&&p.execution_mode===MODE&&p.source?.key===SOURCE&&HASH.test(p.source.proof_sha256||'')&&p.checkpoint?.profile===c.profile&&p.checkpoint.status==='PASS'&&equal(p.order,p.checkpoint.order)&&p.refusal_posts===(c.profile==='N11'?3:c.profile==='N16'?5:1)&&p.committed_business_effects===0&&p.external_effects===false&&p.certified===false&&p.full_chain_certified===false;
 }
 function assertLink(c,result,source,identity){
  check(assertResult(c,result)&&equal(result,makeResult(c.profile,source,identity)),'LOCAL_INLINE_REFUSAL_LINK_DRIFT');return true;
