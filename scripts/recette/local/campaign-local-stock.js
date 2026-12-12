@@ -99,7 +99,7 @@ async function run(args){
  check(imported.verdict==='LOCAL_N33_CHECKOUT_TECHNICAL_ONLY'&&imported.variant_mode==='IMPORT'&&imported.order?.id&&imported.order.id!==local.order.id&&imported.sha===local.sha&&imported.db_fingerprint===local.db_fingerprint,'LOCAL_N33_IMPORT_LEG_INCOMPLETE');
  return {...imported,verdict:'LOCAL_N33_TWO_VARIANT_PATHS_TECHNICAL_ONLY',variant_mode:'BOTH',variant_legs:[local,imported],full_chain_certified:false};
 }
-async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null,isolatedN26a=null,admissionOnly=false,inlineRefusals=[],inlineIsolatedN38=null}){
+async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null,isolatedN26a=null,admissionOnly=false,inlineRefusals=[],inlineIsolatedN38=null,resumeC04=false}){
  const inline=require('./campaign-inline-refusals');
  check(Array.isArray(inlineRefusals)&&inlineRefusals.every(p=>inline.PROFILES.includes(p))&&new Set(inlineRefusals).size===inlineRefusals.length&&(!inlineRefusals.length||market==='KM'&&!admissionOnly&&(scenario==='M01'&&configuration==='C01'&&importPrefix&&inlineRefusals.every(p=>inline.sourceKey(p)===inline.SOURCE)||['N21','N22'].includes(scenario)&&!importPrefix&&inlineRefusals.every(p=>inline.sourceKeys(p).includes(scenario+'-KM'))||scenario==='N26b'&&!importPrefix&&inlineRefusals.every(p=>p==='N25')||scenario==='N32'&&!importPrefix&&inlineRefusals.every(p=>p==='N30'))),'LOCAL_INLINE_REFUSAL_ADMISSION_SCOPE');
  check(!inlineRefusals.includes('N38')||inline.validIsolatedN38(inlineIsolatedN38,identity,market),'LOCAL_INLINE_N38_ISOLATED_REQUIRED');
@@ -126,15 +126,22 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});
  db.on('error',()=>{});
  const q=async(s,p=[])=>(await db.query(s,p)).rows;
- const runId=randomUUID(),out=path.join(cache,(admissionOnly?'g6-admission-':'g6-local-')+scenario+'-'+runId),lock=path.join(cache,'g6-local-M02-pending-'+identity.db_fingerprint+'.json');
- check(admissionOnly||!fs.existsSync(lock),'LOCAL_M02_PREVIOUS_INTENT_RECONCILE_FIRST');
- fs.mkdirSync(out);const report={schema:'G6_LOCAL_STOCK_V1',scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_effects:false,steps:[],writes:[],verdict:'NOT_PROVEN',...(multi?{variant_mode:variantMode}:{})};
- const save=()=>fs.writeFileSync(path.join(out,'journey.json'),JSON.stringify(report,null,2));
+ const lock=path.join(cache,'g6-local-M02-pending-'+identity.db_fingerprint+'.json');
+ check(!resumeC04||c04&&!admissionOnly&&!inlineRefusals.length,'LOCAL_C04_RESUME_SCOPE');
+ check(resumeC04?fs.existsSync(lock):admissionOnly||!fs.existsSync(lock),'LOCAL_M02_PREVIOUS_INTENT_RECONCILE_FIRST');
+ const marker=resumeC04?JSON.parse(fs.readFileSync(lock,'utf8')):null;
+ if(marker)check(/^[a-f0-9-]{36}$/.test(marker.run_id)&&marker.sha===identity.sha&&marker.db_fingerprint===identity.db_fingerprint&&path.resolve(marker.report)===path.join(cache,'g6-local-M06-'+marker.run_id,'journey.json'),'LOCAL_C04_RESUME_MARKER');
+ const runId=marker?.run_id||randomUUID(),out=path.join(cache,(admissionOnly?'g6-admission-':'g6-local-')+scenario+'-'+runId);
+ if(!marker)fs.mkdirSync(out);const report=marker?JSON.parse(fs.readFileSync(marker.report,'utf8')):{schema:'G6_LOCAL_STOCK_V1',scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_effects:false,steps:[],writes:[],verdict:'NOT_PROVEN',...(multi?{variant_mode:variantMode}:{})};
+ let resumeReady=!resumeC04;
+ const save=()=>{if(resumeReady)fs.writeFileSync(path.join(out,'journey.json'),JSON.stringify(report,null,2));};
  const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
  const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:c04?'M06-C04-KM':['N26a','N26b'].includes(scenario)?'N26-'+scenario+'-'+MARKET:cancelEdge?'N39-'+scenario+'-'+MARKET:importEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
  const journalDir=path.join(out,'journal'),evidenceDir=path.join(out,'evidence');
- if(!stockEdge&&!priceEdge)journal.create(journalDir,context);fs.mkdirSync(evidenceDir);
- let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=false,intent=null,basket=null,secondOrder=null,foreignOrder=null,foreignArticle=null,heldCustoms=null,zeroStock=null,n04Baseline=null;
+ if(!resumeC04){if(!stockEdge&&!priceEdge)journal.create(journalDir,context);fs.mkdirSync(evidenceDir);}
+ let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=resumeC04,intent=null,basket=null,secondOrder=null,foreignOrder=null,foreignArticle=null,heldCustoms=null,zeroStock=null,n04Baseline=null;
+ const retained=resumeC04?require('./campaign-c04-resume').verify({report,marker,context,journal,dir:out,identity}):null;
+ if(retained){order=report.order;intent=retained.pending;phase='HUB_PO';}
  const matches=(b,relay,quote,partial=false)=>(importing||multi)?importBasket.matchesBasket(b,basket,relay,quote,{partial}):matchesCheckout(b,fixture,relay,quote);
  const stageId=id=>c04?({HUB_SHIPMENT:'M06_SHIPMENT_HANDOVER',FORWARDER:'M06_FORWARDER',CUSTOMS:'M06_CUSTOMS',RELAY_RECEIPT:'M06_RELAY_RECEIPT',CLIENT_PICKUP:'M06_CLIENT_PICKUP'}[id]||id):id;
  const stage=(raw)=>{const id=stageId(raw);phase=id;intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
@@ -295,7 +302,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     }
     check(accounts.hub,'LOCAL_N32_PREREQ_RESTRICTED_HUB');
    }
-  }else scope=pickActorScope(eligiblePairs,vault,MARKET);
+  }else scope=pickActorScope(resumeC04?eligiblePairs.filter(x=>['user_id','relais_id','agent_id'].every(k=>x[k]===report.actor_scope[k])):eligiblePairs,vault,MARKET);
   accounts.client=vault[scope.client_email];accounts.relay=vault[scope.agent_email];
   if(savEdge){
    check(/@komerce\.test$/i.test(scope.client_email)&&/@komerce\.test$/i.test(scope.agent_email),'LOCAL_SAV_MARKED_ACTORS_REQUIRED');
@@ -338,7 +345,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    if(c04){
     const fixtureService=require('./c04-qualified-fixtures'),units=await fixtureService.readTriplet(db,env);
     check((await q("SELECT 1 FROM orders WHERE user_id=$1 AND relais_id=$2 AND status='available' AND payment_status='paid'",[scope.user_id,scope.relais_id])).length===0,'LOCAL_C04_OTHER_AVAILABLE_ORDER');
-    check((await q("SELECT 1 FROM orders o JOIN order_items i ON i.order_id=o.id WHERE i.sku_id=ANY($1::uuid[]) AND o.status NOT IN ('cancelled','collected') LIMIT 1",[units.map(u=>u.sku_id)])).length===0,'LOCAL_C04_EXISTING_ORDER_RECONCILE_FIRST');
+    check((await q("SELECT 1 FROM orders o JOIN order_items i ON i.order_id=o.id WHERE i.sku_id=ANY($1::uuid[]) AND o.status NOT IN ('cancelled','collected') AND ($2::uuid IS NULL OR o.id<>$2::uuid) LIMIT 1",[units.map(u=>u.sku_id),resumeC04?order.id:null])).length===0,'LOCAL_C04_EXISTING_ORDER_RECONCILE_FIRST');
     basket=[];
     for(const u of units){
      const response=await fetch(BASE+'/api/products/'+u.product_id+'/detail?market=KM',{redirect:'error'});check(response.ok,'LOCAL_C04_PUBLIC_DETAIL_HTTP');
@@ -347,6 +354,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
      basket.push({product_id:u.product_id,product_ref:u.product_ref,name:u.name,sku_id:u.sku_id,variant_combo:u.variant_combo,supplier_id:u.supplier_id,supplier_name:u.supplier_name,supplier_platform:u.supplier_platform,supplier_unit_ref:u.supplier_unit_ref,unit_price:u.market_price,supplier_unit_price:Number(u.unit_price),supplier_currency:u.currency,quantity:1,available:Number(available[0].available_quantity),fulfillment_source:'IMPORT'});
     }
     check(basket.length===3&&new Set(basket.map(x=>x.supplier_id)).size===3,'LOCAL_C04_EXACT_BASKET');
+    if(resumeC04){const shape=b=>b.map(({available,...rest})=>rest).sort((a,b)=>a.sku_id.localeCompare(b.sku_id));check(deep(shape(basket),shape(report.basket)),'LOCAL_C04_RESUME_BASKET_DRIFT');basket=report.basket;}
    }else{basket=await importBasket.resolveImportBasket({db,req,market:MARKET,config:importEdge?'C01':configuration,quantity:['N15','N20'].includes(scenario)?2:1,getDetail:async id=>{const response=await fetch(BASE+'/api/products/'+id+'/detail?market='+MARKET,{redirect:'error'});check(response.ok,'LOCAL_IMPORT_PUBLIC_DETAIL_HTTP');return response.json();}});}
    if(scenario==='N15'){
     const rows=await q(`SELECT a.id allocation_id,a.order_id,u.id receipt_unit_id,l.id label_id,l.qr_value,o.relais_id
@@ -438,6 +446,12 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   if(admissionOnly){await attest();check(report.writes.length===0&&report.steps.length===0&&!order&&!lockHeld,'LOCAL_ADMISSION_UNEXPECTED_EFFECT');report.verdict='LOCAL_ADMISSION_READY_NOT_EXECUTED';report.execution_authorized=false;save();return report;}
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
   browser=await chromium.launch({executablePath:chrome,headless:env.KOMERCE_RECIPE_HEADLESS==='1',slowMo:env.KOMERCE_RECIPE_HEADLESS==='1'?0:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
+  if(resumeC04){
+   const o=await orderRead();
+   check(o.status==='ordered'&&o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_C04_RESUME_PAYMENT_DRIFT');
+   await require('./campaign-c04-resume').assertNoDownstream(q,order.id);
+   return await runImport(null);
+  }
   if(activeInline.includes('N12')){
    try{inlineRestricted=await actor('hub');const gr=await inlineRestricted.page.request.get('/api/hub/administration',{maxRedirects:0}),data=await gr.json();check(gr.ok()&&data.viewer_grants&&data.viewer_grants.supplier_payment!==true,'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB');}
    catch(e){if(inlineRestricted)await inlineRestricted.ctx.close().catch(()=>{});inlineRestricted=null;activeInline.splice(activeInline.indexOf('N12'),1);(report.inline_skipped??={}).N12=safe(e);save();}
@@ -804,13 +818,32 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    check(mixed===Boolean(mixedCheckpoint),'LOCAL_IMPORT_MIXED_CHECKPOINT_SCOPE');
    const importItems=basket.filter(b=>b.fulfillment_source==='IMPORT');
    check(importItems.length>0&&(mixed?importItems.length===3&&basket.length===4:importItems.length===basket.length),'LOCAL_IMPORT_BASKET_SCOPE');
-   await relay.ctx.close();stage('HUB_PO');
-   const director=await actor('director'),grants=await director.page.request.get('/api/hub/administration');check(grants.ok()&&(await grants.json()).viewer_grants?.purchase_commitment===true,'LOCAL_IMPORT_DIRECTOR_GRANT');
+   if(!resumeC04){await relay.ctx.close();stage('HUB_PO');}else check(intent?.stage_id==='HUB_PO','LOCAL_C04_RESUME_INTENT');
+   let director=await actor('director');const assertGrant=async a=>{const grants=await a.page.request.get('/api/hub/administration');check(grants.ok()&&(await grants.json()).viewer_grants?.purchase_commitment===true,'LOCAL_IMPORT_DIRECTOR_GRANT');};await assertGrant(director);
    const readLines=()=>q(`SELECT pl.id,pl.purchase_order_id,pl.supplier_id,pl.procurement_hub_ref,pl.product_sku_id,pl.quantity,pl.supplier_unit_ref,pl.supplier_unit_price,pl.supplier_currency,oi.order_id,m.code market FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id JOIN markets m ON m.id=o.market_id WHERE o.id=$1 AND pl.cancelled_at IS NULL ORDER BY pl.id`,[order.id]);
    let lines=[];for(let i=0;i<60;i++){lines=await readLines();if(lines.length>=importItems.length)break;await new Promise(r=>setTimeout(r,500));}
-   const groups=importBasket.groupPurchaseLines(lines,importItems,order.id,MARKET),pos=[];
+   const groups=importBasket.groupPurchaseLines(resumeC04?lines.map(x=>({...x,purchase_order_id:null})):lines,importItems,order.id,MARKET),pos=[];
    check(lines.every(l=>importItems.some(b=>b.sku_id===l.product_sku_id&&Number(l.supplier_unit_price)===b.supplier_unit_price&&l.supplier_currency===b.supplier_currency)),'LOCAL_IMPORT_CANONICAL_MONEY_DRIFT');
+   const existing=new Map();
+   if(resumeC04){
+    for(const g of groups){const ids=[...new Set(lines.filter(x=>g.line_ids.includes(x.id)).map(x=>x.purchase_order_id))];check(ids.length===1,'LOCAL_C04_RESUME_GROUP_SPLIT');if(ids[0])existing.set(g.supplier_id,ids[0]);}
+    check(existing.size===retained.prepareCount&&new Set(existing.values()).size===existing.size,'LOCAL_C04_RESUME_ACK_DRIFT');
+   }
+   const readDraft=async(g,po)=>{
+    const detail=await director.page.request.get('/api/purchasing/po/'+po),d=await detail.json();check(detail.ok()&&d.purchase_order?.id===po&&d.purchase_order.status==='draft'&&d.purchase_order.supplier_id===g.supplier_id&&d.lines?.every(x=>x.order_id===order.id)&&deep(d.lines.map(x=>x.line_id).sort(),g.line_ids),'LOCAL_IMPORT_PO_API_DRIFT');
+    const dbLines=(await readLines()).filter(x=>x.purchase_order_id===po);const header=await q('SELECT id,supplier_id,procurement_hub_ref,trigger_mode,status::text FROM purchase_orders WHERE id=$1',[po]);check(deep(dbLines.map(x=>x.id).sort(),g.line_ids)&&header.length===1&&header[0].status==='draft'&&header[0].trigger_mode==='manual'&&header[0].supplier_id===g.supplier_id&&header[0].procurement_hub_ref===g.procurement_hub_ref,'LOCAL_IMPORT_PO_PG_DRIFT');
+    return {id:po,supplier_id:g.supplier_id,line_ids:g.line_ids,trigger_mode:header[0].trigger_mode,lines:g.lines.map(l=>({id:l.id,quantity:Number(l.quantity),unit_price:Number(l.supplier_unit_price),currency:l.supplier_currency}))};
+   };
+   if(resumeC04){
+    for(const g of groups.filter(g=>existing.has(g.supplier_id)))pos.push(await readDraft(g,existing.get(g.supplier_id)));
+    await attest();
+    const archived=path.join(out,'journey-before-resume-'+randomUUID()+'.json');fs.copyFileSync(marker.report,archived,fs.constants.COPYFILE_EXCL);
+    (report.resume_history??=[]).push({archive:path.basename(archived),failure:report.failure,at:new Date().toISOString(),reused_po_ids:pos.map(p=>p.id)});
+    delete report.failure;report.verdict='NOT_PROVEN';resumeReady=true;save();console.log('[VERT] REPRISE HUB_PO : '+pos.length+' PO conservees ; checkout et paiement non rejoues');
+   }
    for(const g of groups){
+    if(existing.has(g.supplier_id))continue;
+    if(c04){await director.ctx.close();director=await actor('director');await assertGrant(director);}
     const nav=await humanGoto(director.page,BASE+'/admin',{waitUntil:'domcontentloaded'});check(nav?.headers()['x-admin-generation']==='v44-r0','LOCAL_IMPORT_HUB_GENERATION');
     const mk=director.page.locator('#market');if(await mk.isVisible()&&await mk.inputValue()!==MARKET)await humanSelect(director.page,mk,MARKET);
     await humanClick(director.page,director.page.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}));await humanClick(director.page,director.page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
@@ -818,9 +851,8 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     const button=panel.locator('.list-row').filter({hasText:g.supplier_name}).locator('[data-v44-prepare-order='+JSON.stringify(order.id)+']');await button.waitFor({state:'visible',timeout:25000});check(await button.count()===1,'LOCAL_IMPORT_PREPARE_BUTTON_AMBIGUOUS');
     const result=await post(director,'prepare-po','/api/purchasing/po/prepare',b=>b?.supplier_id===g.supplier_id&&b.procurement_hub_ref===g.procurement_hub_ref&&deep([...b.line_ids].sort(),g.line_ids)&&!b.execution_mode,()=>humanClick(director.page,button),[201]);
     const po=result.purchase_order?.id;check(po,'LOCAL_IMPORT_PO_ID');
-    const detail=await director.page.request.get('/api/purchasing/po/'+po),d=await detail.json();check(detail.ok()&&d.purchase_order?.id===po&&d.purchase_order.status==='draft'&&d.purchase_order.supplier_id===g.supplier_id&&d.lines?.every(x=>x.order_id===order.id)&&deep(d.lines.map(x=>x.line_id).sort(),g.line_ids),'LOCAL_IMPORT_PO_API_DRIFT');
-    const dbLines=(await readLines()).filter(x=>x.purchase_order_id===po);const header=await q('SELECT id,supplier_id,procurement_hub_ref,trigger_mode,status::text FROM purchase_orders WHERE id=$1',[po]);check(deep(dbLines.map(x=>x.id).sort(),g.line_ids)&&header.length===1&&header[0].status==='draft'&&header[0].trigger_mode==='manual'&&header[0].supplier_id===g.supplier_id&&header[0].procurement_hub_ref===g.procurement_hub_ref,'LOCAL_IMPORT_PO_PG_DRIFT');
-    await button.waitFor({state:'hidden',timeout:30000});pos.push({id:po,supplier_id:g.supplier_id,line_ids:g.line_ids,trigger_mode:header[0].trigger_mode,lines:g.lines.map(l=>({id:l.id,quantity:Number(l.quantity),unit_price:Number(l.supplier_unit_price),currency:l.supplier_currency}))});
+    const confirmed=await readDraft(g,po);
+    await button.waitFor({state:'hidden',timeout:30000});pos.push(confirmed);
    }
    check(pos.length===groups.length&&new Set(pos.map(x=>x.id)).size===pos.length,'LOCAL_IMPORT_PO_COUNT');
    if(c04)check(pos.length===3&&new Set(pos.map(x=>x.supplier_id)).size===3&&pos.every(p=>p.lines.length===1&&p.lines[0].quantity===1),'LOCAL_C04_THREE_PO_SCOPE');
