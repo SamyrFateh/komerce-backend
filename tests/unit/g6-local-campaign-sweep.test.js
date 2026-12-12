@@ -201,3 +201,19 @@ test('N17 binds nine denied actor/market probes before the first nominal carrier
  expect(()=>inline.validateCheckpoint('N17',p,{...b,write_end:9})).toThrow('LOCAL_INLINE_N17_WRITE_ORDER');
  expect(inline.eligible([{key:'N17-KM',status:'NOT_RUN'},{key:'N17-CM',status:'NOT_RUN'}])).toEqual(['N17']);
 });
+
+test('N18 preserves the actual hold and authorized release, with two refused writes before normal customs progression',()=>{
+ const src=nominal(),p=src.proof,shipment='55555555-5555-4555-8555-555555555555',customs='66666666-6666-4666-8666-666666666666',admin=actorScope.agent_id,ref='EXP-2026-1234',customsRef='DOUANE-TEST',reason='SIM-LOCAL-N18-HOLD-'+ref;
+ const prefix='/api/admin/workspaces/shipping-customs/market/KM',c=prefix+'/customs/shipments/'+customsRef,j=prefix+'/international/'+ref,key='customs-'+shipment+'-';
+ const writes=[['hold',c+'/hold',200],['customs-amount',j+'/customs-amount',409],['transition',j+'/transition',409],['release-hold',c+'/release',200]].map(([label,endpoint,http])=>({key:'n18-'+label,endpoint,http,state:'HTTP_ACK'}));
+ const ack=x=>({key:key+x,state:'HTTP_ACK'});p.writes=[ack('customs-link'),...writes,ack('customs-amount'),ack('customs-release'),ack('local-delivery')];
+ p.steps.find(x=>x.id==='CUSTOMS').proof={shipments:[{shipment_id:shipment,shipment_ref:ref,customs_id:customs,customs_reference:customsRef,customs_actor_id:admin,stage:'local_delivery'}]};
+ const baseline={stage:'arrived',customs_shipment_id:customs,receipts:0},before={stage:'arrived',record:{id:customs,status:'pending',holds:0,customs_paid_kmf:null}},held=[{status:'held',held_by:admin,released_by:null,reason}],released=[{...held[0],status:'released',released_by:admin}];
+ const b={profile:'N18',status:'PASS',order,shipment_id:shipment,shipment_ref:ref,customs_id:customs,customs_reference:customsRef,admin_id:admin,reason,write_start:1,write_end:5,writes,released_proof:{held,released,baseline,after:{...baseline},before,restored:before,screenshot:'a'.repeat(64),attempts:['customs-amount','transition'].map(label=>({label,http:409,via:'AUTHENTICATED_API_PROBE'}))},oracle:{held_by_role:'admin',events_during_hold:0,stage:'customs_released',customs_paid_kmf:0}};
+ p.checkpoint_refusals={N18:b};const cell18=cell('N18-KM'),res=inline.makeResult('N18',src,identity);expect(positive(cell18,res,identity)).toBe(true);expect(inline.assertLink(cell18,res,src,identity)).toBe(true);
+ expect(res).toMatchObject({refusal_posts:2,committed_business_effects:2,authorized_hold_and_release_posts:2,refusal_business_effects:0});
+ expect(positive(cell18,{...res,committed_business_effects:0},identity)).toBe(false);
+ expect(()=>inline.validateCheckpoint('N18',p,{...b,oracle:{...b.oracle,events_during_hold:1}})).toThrow('LOCAL_INLINE_N18_ORACLE');
+ expect(()=>inline.validateCheckpoint('N18',p,{...b,released_proof:{...b.released_proof,released:[{...released[0],released_by:actorScope.user_id}]}})).toThrow('LOCAL_INLINE_N18_HOLD_ACTORS');
+ expect(()=>inline.validateCheckpoint('N18',p,{...b,write_end:4})).toThrow('LOCAL_INLINE_N18_WRITE_ORDER');
+});

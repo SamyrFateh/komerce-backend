@@ -853,7 +853,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    report.vendor=result;save();
    const finishLogistics=async proof=>{report.logistics_edge=proof;assertFinished();await attest();report.verdict='LOCAL_'+scenario+'_LOGISTICS_TECHNICAL_ONLY';report.next_stage=null;report.full_chain_certified=false;report.limits=['Real local routes; simulated physical events; no staging execution'];save();fs.unlinkSync(lock);lockHeld=false;return report;};
    const logProbe=async(a,key,endpoint,body)=>{
-    await attest();check((logisticsEdge||activeInline.includes('N16')&&report.checkpoint_refusals?.N16?.status==='RUNNING'&&/^n16-(?:early|detach|fill|close|advance)$/.test(key)||activeInline.includes('N17')&&report.checkpoint_refusals?.N17?.status==='RUNNING'&&/^n17-(?:release-hold|release-stage|link|amount|cost|other-market|hub-forwarder|hub-tracking|relay-forwarder)$/.test(key))&&!a.ticket&&a.blocked.length===0&&/^\/api\/admin\/workspaces\/(?:operations|shipping-customs)\/market\/(?:KM|CM|CG)\/(?:boxes\/(?:shipment|[a-f0-9-]{36}\/(?:detach|fill|close|advance|shipment))|international\/EXP-\d{4}-\d{4,}\/(?:transition|link-customs|customs-amount|costs|tracking)|customs\/shipments\/[^/?]+\/release)$/.test(endpoint),'LOCAL_LOGISTICS_PROBE_SCOPE');
+    await attest();check((logisticsEdge||activeInline.includes('N16')&&report.checkpoint_refusals?.N16?.status==='RUNNING'&&/^n16-(?:early|detach|fill|close|advance)$/.test(key)||activeInline.includes('N17')&&report.checkpoint_refusals?.N17?.status==='RUNNING'&&/^n17-(?:release-hold|release-stage|link|amount|cost|other-market|hub-forwarder|hub-tracking|relay-forwarder)$/.test(key)||activeInline.includes('N18')&&report.checkpoint_refusals?.N18?.status==='RUNNING'&&/^n18-(?:customs-amount|transition)$/.test(key))&&!a.ticket&&a.blocked.length===0&&/^\/api\/admin\/workspaces\/(?:operations|shipping-customs)\/market\/(?:KM|CM|CG)\/(?:boxes\/(?:shipment|[a-f0-9-]{36}\/(?:detach|fill|close|advance|shipment))|international\/EXP-\d{4}-\d{4,}\/(?:transition|link-customs|customs-amount|costs|tracking)|customs\/shipments\/[^/?]+\/release)$/.test(endpoint),'LOCAL_LOGISTICS_PROBE_SCOPE');
     persistIntent(key,endpoint);const w=report.writes.at(-1),r=await a.page.request.post(BASE+endpoint,{headers:{origin:BASE,'content-type':'application/json'},data:body,maxRedirects:0,maxRetries:0,timeout:30000}),b=await r.json().catch(()=>({}));w.state='HTTP_ACK';w.http=r.status();save();return {http:r.status(),code:b.code||b.error?.code||null};
    };
    const canonicalNegative=req('./scripts/recette/canonical/negative-scenarios');
@@ -914,7 +914,16 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    const transport=await require('./campaign-import-forwarder').run({root,db,market:MARKET,order,physical,departure,forwarder:carrier,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,humanCheck});
    report.transport=transport;save();await carrier.ctx.close();
    const administrator=await actor('admin'),hub=await actor('director');
-   const customs=await require('./campaign-import-customs').run({root,db,market:MARKET,order,physical,transport,admin:administrator,hub,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,scenario,probe:logProbe,negative:canonicalNegative,humanGoto});
+   const onN18=activeInline.includes('N18')?(event,proof)=>{
+    check(scenario==='M01'&&MARKET==='KM'&&configuration==='C01'&&lockHeld,'LOCAL_INLINE_N18_SCOPE');
+    const all=(report.checkpoint_refusals??={});
+    if(event==='begin'){check(!all.N18,'LOCAL_INLINE_N18_ALREADY_RUN');all.N18={profile:'N18',status:'RUNNING',order:{...order},...proof,write_start:report.writes.length};}
+    else{const b=all.N18;check(b?.status==='RUNNING','LOCAL_INLINE_N18_NOT_RUNNING');
+     if(event==='released'){check(!b.released_proof&&report.writes.length===b.write_start+4,'LOCAL_INLINE_N18_WRITE_RANGE');b.released_proof=proof;b.write_end=report.writes.length;b.writes=report.writes.slice(b.write_start,b.write_end);}
+     else{check(event==='finish'&&b.released_proof&&report.writes.length===b.write_end+2,'LOCAL_INLINE_N18_EVENT');b.oracle=proof.oracle;b.status='PASS';console.log('[VERT CHECKPOINT] N18');}
+    }save();
+   }:null;
+   const customs=await require('./campaign-import-customs').run({root,db,market:MARKET,order,physical,transport,admin:administrator,hub,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,scenario,probe:logProbe,negative:canonicalNegative,humanGoto,onN18});
    if(scenario==='N18')return await finishLogistics(customs);
    report.customs=customs;save();await administrator.ctx.close();await hub.ctx.close();
    const receivingRelay=await actor('relay'),pickupClient=await actor('client');
