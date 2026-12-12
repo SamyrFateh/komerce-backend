@@ -150,7 +150,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   if(c04)check(v.flags?.local_c04_fixture_set===req('./services/g6-local-c04-qualified-fixtures').fixtureSetHash(env),'LOCAL_C04_EXACT_RUNTIME_OPT_IN_REQUIRED');
   const [t]=await q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
   require('./m06-stage-checkpoint').assertLocalDbIdentity(t,f,identity.db_fingerprint);
-  check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_STOCK_TARGET_DRIFT');
+  check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_STOCK_TARGET_DRIFT');return v;
  };
  const persistIntent=(key,endpoint)=>{
   if(!lockHeld){fs.writeFileSync(lock,JSON.stringify({run_id:runId,report:path.join(out,'journey.json'),sha:identity.sha,db_fingerprint:identity.db_fingerprint}),{flag:'wx'});lockHeld=true;}
@@ -238,8 +238,10 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   try{const response=await post(a,key,endpoint,b=>deep(b,body),()=>humanClick(a.page,button),statuses);await waitRefresh(frame,old);return response;}finally{await old.dispose().catch(()=>{});}
  }
  try{
-  save();await db.connect();await attest();
-  const accountsPg=await q(`SELECT DISTINCT o.user_id,o.relais_id,r.name AS relay_name,a.id agent_id,u.email client_email,a.email agent_email
+  save();await db.connect();const version=await attest();
+  const allowed=String(env.KOMERCE_RECIPE_BUYER_IDS||'').split(',').filter(Boolean);
+  if(version.flags?.local_recipe_configured===true)check(allowed.length>0&&allowed.every(x=>/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x)),'LOCAL_RECIPE_BUYER_SCOPE_REQUIRED');
+  const allPairs=await q(`SELECT DISTINCT o.user_id,o.relais_id,r.name AS relay_name,a.id agent_id,u.email client_email,a.email agent_email
     FROM orders o JOIN users u ON u.id=o.user_id AND u.role='client' JOIN e2e_test_accounts t ON t.user_id=u.id
     JOIN relais r ON r.id=o.relais_id AND r.is_active JOIN markets m ON m.id=r.market_id AND m.code=$1
     JOIN users a ON a.relais_id=r.id AND a.role='agent_relais' JOIN e2e_test_accounts at ON at.user_id=a.id
@@ -247,6 +249,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     AND NOT EXISTS (SELECT 1 FROM pickup_client_sessions s WHERE s.user_id=u.id AND s.relais_id=r.id AND s.status IN ('OPEN','ISSUED'))
     AND NOT EXISTS (SELECT 1 FROM orders pending WHERE pending.user_id=u.id AND pending.relais_id=r.id AND pending.payment_status='paid' AND pending.status='available')
     ORDER BY u.email,a.email,o.relais_id`,[MARKET,Object.keys(vault)]);
+  const accountsPg=version.flags?.local_recipe_configured===true?allPairs.filter(x=>allowed.includes(x.user_id)&&/@komerce\.test$/i.test(x.client_email)):allPairs;
   let eligiblePairs=accountsPg;
   if(relayV2||crossMarket){
    const marked=await q("SELECT u.id,u.email,u.relais_id,m.code market FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id JOIN relais r ON r.id=u.relais_id AND r.is_active JOIN markets m ON m.id=r.market_id WHERE u.role='agent_relais' AND u.email=ANY($1::text[]) AND lower(u.email) LIKE '%@komerce.test' ORDER BY u.email",[Object.keys(vault)]);

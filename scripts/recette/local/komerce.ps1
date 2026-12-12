@@ -92,7 +92,17 @@ try{
    $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache
    $psi.EnvironmentVariables['KOMERCE_RECIPE_CHROME']=$chrome
    if($Command -ceq 'batch' -and $Scenario -cmatch '^(all|sweep|retry|M06-C04-KM|M06-contract-KM|N(26a|27|38)-(KM|CM|CG)|(local-stock|M02|N31|N09)(-(KM|CM|CG))?)$'){
-    $marketVault=@{}
+    $launcher=Join-Path $serviceHome 'Komerce-Service-Local.ps1'
+   $vv=Invoke-RestMethod 'http://127.0.0.1:3917/health/version' -TimeoutSec 5
+   Require ($vv.commit -ceq $ExpectedSha) 'LOCAL_RUNTIME_SHA_DRIFT'
+   if($vv.flags.local_recipe_configured -eq $true){
+    $scopeMatches=[regex]::Matches([IO.File]::ReadAllText($launcher),'(?m)^\s*\$psi\.EnvironmentVariables\[''KOMERCE_LOCAL_RECIPE_BUYER_IDS''\]=''([a-f0-9,-]+)''\s*$')
+    Require ($scopeMatches.Count -eq 1) 'LOCAL_RECIPE_BUYER_SCOPE_SOURCE_INVALID'
+    $ids=@($scopeMatches[0].Groups[1].Value.Split(','))
+    Require ($ids.Count -gt 0 -and @($ids|Sort-Object -Unique).Count -eq $ids.Count -and @($ids|Where-Object {$_ -cnotmatch '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$'}).Count -eq 0) 'LOCAL_RECIPE_BUYER_SCOPE_INVALID'
+    $psi.EnvironmentVariables['KOMERCE_RECIPE_BUYER_IDS']=($ids -join ',')
+   }
+   $marketVault=@{}
     foreach($entry in $entries){if($entry.UserName -match '@(komerce[.]test|recette[.]komerce[.]invalid)$'){Require (!$marketVault.ContainsKey($entry.UserName)) 'LOCAL_VAULT_DUPLICATE_EMAIL';$marketVault[$entry.UserName]=@{email=$entry.UserName;password=$entry.GetNetworkCredential().Password}}}
     $psi.EnvironmentVariables['KOMERCE_RECIPE_MARKET_VAULT']=ConvertTo-Json -Compress -Depth 4 -InputObject $marketVault
     $marketVault=$null
