@@ -213,3 +213,19 @@ test('V44-M flat list preserves all five columns and does not target arbitrary d
   expect(mobileOrdersCss).toContain('min-height:44px');
   expect(mobileOrdersCss).not.toContain('overflow-x:hidden');
 });
+
+
+test('direct consultation reader uses the actual remaining viewport and preserves a short page fallback',()=>{
+ const {readerFrameHeight}=require('../../public/dashboards/v44/bridge/mobile');
+ expect(readerFrameHeight(900,170,24)).toBe(706);
+ expect(readerFrameHeight(844,206,80)).toBe(558);
+ expect(readerFrameHeight(500,240,24)).toBeNull();
+ expect(readerFrameHeight(900,NaN,24)).toBeNull();
+ expect(readerFrameHeight(900,170,-1)).toBeNull();
+});
+test('responsive business registers do not acquire a second table wrapper; orders special layout is preserved',()=>{
+ const {needsTableWrapper}=require('../../public/dashboards/v44/bridge/mobile');
+ expect(needsTableWrapper(true,false)).toBe(false);
+ expect(needsTableWrapper(true,true)).toBe(true);
+ expect(needsTableWrapper(false,false)).toBe(true);
+});

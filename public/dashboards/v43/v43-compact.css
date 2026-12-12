@@ -276,7 +276,10 @@ body:has(> header #km-global-navigation) > header .profile { display: inline; co
 .km-business-table .km-number{text-align:right!important;font-variant-numeric:tabular-nums}
 .km-runtime-allowed{color:var(--km-color-success);font-weight:600}
 .km-runtime-denied{color:#9b302a;font-weight:600}
-body.km-compact-module .cg-detail-head{top:0;padding:6px 0 8px}
+/* The shell already pins navigation. An embedded catalogue dossier uses
+ * normal document flow so its own heading cannot cover its KPI/action rows. */
+body:not(:has(> header)) .cg-detail-head{position:static;top:auto;padding:6px 0 8px}
+body.km-compact-module:has(> header) .cg-detail-head{top:0;padding:6px 0 8px}
 @media(max-width:767px){
  .km-business-table,.km-business-table tbody{display:block;width:100%;min-width:0}
  .km-business-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -482,3 +485,7 @@ dialog.km-central-users-dialog[data-mode=detail]{width:min(780px,calc(100% - 24p
 
 /* Communications only retains a domain-specific column width. */
 @media(min-width:768px){.km-communication-register td:nth-child(2){min-width:9rem}}
+
+/* Native opt-in registers never introduce a vertical scroll inside a reader. */
+.km-business-register,.km-stock-register{max-height:none;overflow:visible}
+@media(min-width:768px){:is(.km-business-register,.km-stock-register) .km-business-table thead th{position:sticky;top:0;z-index:1;background:var(--km-color-surface,#fff)}}
