@@ -17,7 +17,10 @@ for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
  const permitted=kind==='team'?details?.teamActions:kind==='network'?details?.networkActions:kind==='provider'?details?.canManage:false;
  if(!permitted||details.code!==code||!state.codes.includes(code))control.remove();
 }
-if(id==='users'&&state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
+if(id==='users'){
+ if(state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
+ mountUserRegisters();
+}
 if(id==='providers'&&state.central&&Array.isArray(state.certificationRows))mountCertificationGroups();
 if(id==='markets'&&state.selected&&detailTab==='overview')mountMarketReadiness();
 if(id==='communications'&&Array.isArray(state.communicationRows))mountCommunicationRegister();
@@ -523,6 +526,19 @@ document.addEventListener('click',event=>{
  if(button&&main.contains(button))void openCentralMarket(button.dataset.b5MarketControl,button.closest('details')||main);
 });
 // V44 native administration. Frozen B5 reference remains a read projection.
+function mountUserRegisters(){
+ // Use the common responsive register; preserve every column and native action.
+ for(const table of main.querySelectorAll('.sheet > table.table')){
+  const headings=[...table.querySelectorAll('thead th')];
+  if(!headings.length)continue;
+  table.classList.add('km-business-table','km-user-register');
+  table.closest('.sheet')?.classList.add('km-business-register');
+  for(const row of table.querySelectorAll('tbody tr')){
+   if(row.cells.length!==headings.length)continue;
+   for(let i=0;i<row.cells.length;i++)row.cells[i].dataset.label=headings[i].textContent.trim();
+  }
+ }
+}
 function mountNativeUserEntries(){
  const create=main.querySelector('.toolbar button.primary[disabled]');
  if(create){create.disabled=false;create.removeAttribute('title');create.textContent='+ Inviter un responsable marché';create.dataset.b5CentralUsers='invite';}

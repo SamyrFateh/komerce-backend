@@ -42,3 +42,8 @@ test('physical manifests: missing projection is not zero, only exact proof event
  expect(proofLabel('CARRIER_LOADED')).toBe('Chargement');
  expect(proofLabel('constructor')).toBe('Événement non reconnu');
 });
+
+test('Hub board group labels preserve missing destination without exposing undefined',()=>{
+ const {boxContext}=require('../../public/dashboards/v44/bridge/logistics-presentation');
+ expect(boxContext('KM||')).toBe('KM · Relais non projeté · Transport non projeté');
+});

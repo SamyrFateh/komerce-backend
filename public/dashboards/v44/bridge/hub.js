@@ -558,6 +558,20 @@
     function mountContracts() {
       if (!V || !S._hub) return;
       mountPreparation();
+      // Project exact group keys rather than parsing the frozen renderer's labels.
+      const physicalPresentation=window.KomerceV44LogisticsPresentation;
+      if(physicalPresentation){
+        for(const button of app.querySelectorAll('.ticket[data-do="open"][data-id^="pack:"],.ticket[data-do="open"][data-id^="ship:"]')){
+          const key=button.dataset.id.slice(5);
+          if(key.split('|').length!==3||!marketOK(key.split('|')[0]))continue;
+          const title=button.querySelector(':scope > strong');
+          if(title)title.textContent=physicalPresentation.boxContext(key);
+        }
+        for(const option of app.querySelectorAll('#packFilter option')){
+          const key=option.value;
+          if(key.split('|').length===3&&marketOK(key.split('|')[0]))option.textContent=physicalPresentation.boxContext(key);
+        }
+      }
       if(view.startsWith('pack:')){
         const presentation=window.KomerceV44LogisticsPresentation;
         const other=app.querySelector('.other-boxes'),summary=other?.querySelector(':scope > summary');

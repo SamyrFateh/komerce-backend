@@ -558,3 +558,14 @@ form[data-unsold-action]{display:grid;grid-template-columns:repeat(auto-fit,minm
 form[data-unsold-action] label{display:grid;gap:5px;font-weight:600}
 form[data-unsold-action] button{justify-self:start}
 @media(max-width:767px){form[data-unsold-action]{grid-template-columns:minmax(0,1fr)}}
+
+/* Native user register: identity takes the full row on a phone. */
+@media(max-width:700px){
+ .km-user-register td[data-label]:first-child{display:block;padding:6px 0}
+ .km-user-register td[data-label]:first-child::before{display:none}
+ .km-user-register td[data-label]:not(:first-child){padding:4px 0}
+ .km-user-register .l5-identity,.km-user-register .l5-identity span{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+ .km-user-register .l5-user-actions{min-width:0;flex-wrap:wrap}
+ .km-user-register .l5-user-actions .muted{white-space:normal;overflow-wrap:anywhere}
+ .km-user-register .km-user-identity{min-height:44px}
+}

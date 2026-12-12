@@ -248,6 +248,11 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
  await page.setViewportSize({width:390,height:844});
  const userLink=page.getByRole('button',{name:'Responsable test',exact:true});
  await expect(userLink).toHaveClass('km-user-identity');
+ const register=page.locator('.l5-identities');
+ await expect(register).toHaveClass(/km-business-table/);
+ await expect(register).toHaveCSS('display','block');
+ await expect(register.locator('tbody tr').filter({has:userLink}).locator('td[data-label="Profil"]')).toBeVisible();
+ expect(await register.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  await userLink.focus();
  await page.keyboard.press('Enter');
  const dialog=page.locator('dialog[open]');

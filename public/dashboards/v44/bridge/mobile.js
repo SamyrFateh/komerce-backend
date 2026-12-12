@@ -462,10 +462,20 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   body.km-mobile-m1 > main#main:has(> [data-v44-workspace="orders"]) > .heading {
     display:none;
   }
-  body.km-mobile-m1 > main#main > [data-v44-workspace="orders"] {
+  /* One outer surface for a direct workspace; preserve controls and appended actions. */
+  body.km-mobile-m1 > main#main > [data-v44-workspace] {
     padding:0;
     border:0;
     border-radius:0;
+    background:transparent;
+    box-shadow:none;
+    min-width:0;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-workspace] > iframe.integrated-frame {
+    border:0;
+    border-radius:0;
+    min-width:0;
+    max-width:100%;
   }
   body.km-mobile-m1 > #overlay { bottom:var(--km-mobile-bottom); }
   body.km-mobile-m1 > .km-mobile-bar {
