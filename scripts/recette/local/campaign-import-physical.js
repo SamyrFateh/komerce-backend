@@ -84,9 +84,20 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   check(r.ok()&&rows.length===1&&/^[A-Za-z0-9_.:-]+$/.test(rows[0].reference),'LOCAL_IMPORT_PHYSICAL_PO_BOARD');return rows[0].reference;
  }
  async function openPo(frame,ref){
-  const nav=frame.getByRole('navigation',{name:'Dossiers ouverts'});await humanClick(page,nav.getByRole('button',{name:'Tableau',exact:true}));
-  const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+JSON.stringify(ref)+']');await card.waitFor({state:'visible',timeout:30000});check(await card.count()===1,'LOCAL_IMPORT_PHYSICAL_PO_CARD');await humanClick(page,card);
-  await nav.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+JSON.stringify(ref)+']').waitFor();
+  const id=JSON.stringify(ref),nav=frame.getByRole('navigation',{name:'Dossiers ouverts'});
+  const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+id+']'),tab=frame.locator('[data-do="hub-tab-focus"][data-id='+id+']');
+  // Same tab-or-tile navigation as the proven commitment adapter; do not
+  // re-render an already visible board or rely on a remembered active dossier.
+  if(!await tab.isVisible()&&!await card.isVisible()){
+   const board=nav.getByRole('button',{name:'Tableau',exact:true});
+   await board.waitFor({state:'visible',timeout:20000});await humanClick(page,board);
+  }
+  try{await tab.or(card).first().waitFor({state:'visible',timeout:25000});}
+  catch(e){if(e.name!=='TimeoutError')throw e;console.log('[DIAG] dossier '+ref+' tabs='+await nav.innerText().catch(()=>'<absent>')+' cards='+await frame.locator('#app .board .ticket').count());throw Error('LOCAL_IMPORT_PHYSICAL_DOSSIER_NOT_VISIBLE');}
+  if(await tab.isVisible()){check(await tab.count()===1,'LOCAL_IMPORT_PHYSICAL_PO_TAB');if(await tab.getAttribute('aria-current')!=='page')await humanClick(page,tab);}
+  else{check(await card.count()===1,'LOCAL_IMPORT_PHYSICAL_PO_CARD');await humanClick(page,card);}
+  try{await frame.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+id+']').waitFor({timeout:20000});}
+  catch(e){if(e.name!=='TimeoutError')throw e;throw Error('LOCAL_IMPORT_PHYSICAL_DOSSIER_NOT_ACTIVE');}
  }
  async function gesture(key,endpoint,button,validate,statuses=[200,201]){
   await button.waitFor({state:'visible',timeout:30000});check(await button.count()===1&&await button.isEnabled(),'LOCAL_IMPORT_PHYSICAL_BUTTON_SCOPE');
@@ -120,7 +131,17 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  for(const po of pos){
   await attest();const plan=planReceipt(po,order,await readPo(po),{authCount});
   await fresh();console.log('[RUNNING] reception dossier '+po.id);
-  const frame=await ui.nativeHub(page),ref=await poRef(po.id);
+  let frame;
+  if(m06){
+   // Replicate the navigation already proven for all C04 purchase dossiers.
+   const response=await humanGoto(page,'/admin',{waitUntil:'domcontentloaded'});
+   check(response?.headers()['x-admin-generation']==='v44-r0','G6_KOMBOX_V44_GENERATION');
+   const mk=page.locator('#market');if(await mk.isVisible()&&await mk.inputValue()!==market)await humanSelect(page,mk,market);
+   await humanClick(page,page.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}));
+   await humanClick(page,page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
+   frame=page.frameLocator('iframe:visible');
+  }else frame=await ui.nativeHub(page);
+  const ref=await poRef(po.id);console.log('[RUNNING] dossier reception '+ref);
   const rec=await page.request.get('/api/scans/hub/receivable'),data=await rec.json(),candidates=data.purchase_orders?.filter(x=>x.purchase_order_id===po.id)||[];
   check(rec.ok()&&candidates.length===1&&Array.isArray(candidates[0].lines),'LOCAL_IMPORT_RECEIVABLE_PO_SCOPE');
   const active=candidates[0].lines.filter(x=>Number(x.remaining_quantity)>0);
