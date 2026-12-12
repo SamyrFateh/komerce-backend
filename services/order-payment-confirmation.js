@@ -192,6 +192,9 @@ async function confirmPaymentCycle({ orderId, actor, source, dbClient, note }) {
       }
       continue;
     }
+    // LOCAL_STOCK a déjà été consommé atomiquement par la transition confirmed.
+    // Les stocks produit/SKU import ne sont pas un second stock à débiter.
+    if (item.fulfillment_source === 'LOCAL_STOCK') continue;
     if (item.inventory_model === 'SKU') {
       if (!item.sku_id) {
         // Bug de résolution en amont (création de commande) — jamais un
@@ -318,7 +321,7 @@ async function confirmPaymentCycle({ orderId, actor, source, dbClient, note }) {
 
   // Stock suffisant pour tous les articles → décrémenter
   // (produits + variantes dans la même TX — VAGUE 3, via product-admin-service)
-  await adjustStock(dbClient, items.filter(item => item.procure_on_order !== true), 'decrement');
+  await adjustStock(dbClient, items.filter(item => item.procure_on_order !== true && item.fulfillment_source !== 'LOCAL_STOCK'), 'decrement');
 
   // LOY-01 : hook fidélité branché en post-commit dans chaque chemin de paiement
   // (payment-stripe, payment-paypal ×2, payment-cash-confirm, routes/cash,
