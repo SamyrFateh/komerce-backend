@@ -472,3 +472,19 @@ dialog.km-central-users-dialog::backdrop{background:#15233866}
 .km-central-users-dialog :focus-visible{outline:2px solid var(--km-color-accent);outline-offset:2px}
 @media(min-width:701px){.km-central-users-dialog[data-mode=invite] .v4-form>label{grid-template-columns:110px minmax(0,1fr);align-items:center}}
 @media(max-width:700px){dialog.km-central-users-dialog,dialog.km-central-users-dialog[data-mode=detail]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:16px}.km-central-user-content button,.km-central-users-dialog .km-central-users-header button{min-height:44px}}
+
+/* Communications: the exact document/event identity opens its existing reader. */
+.km-communication-register{width:100%;table-layout:auto}
+.km-communication-register td{vertical-align:middle;overflow-wrap:anywhere}
+.km-communication-register td:nth-child(2){min-width:9rem}
+.km-communication-register td:nth-child(7){text-align:right;font-variant-numeric:tabular-nums}
+.km-communication-register button.km-communication-identity{padding:4px 0;border:0;background:transparent;color:var(--km-color-brand);font:inherit;font-weight:650;text-align:left;text-decoration:underline;text-underline-offset:2px;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.km-communication-register button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:767px){
+ .km-communication-register,.km-communication-register tbody{display:block;width:100%;min-width:0}
+ .km-communication-register thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .km-communication-register tr{display:grid;padding:10px 0;border-bottom:1px solid var(--km-color-line)}
+ .km-communication-register td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;min-width:0;text-align:left}
+ .km-communication-register td[data-label]::before{content:attr(data-label);font-weight:400;color:var(--km-color-muted)}
+ .km-communication-register button.km-communication-identity{min-height:44px}
+}

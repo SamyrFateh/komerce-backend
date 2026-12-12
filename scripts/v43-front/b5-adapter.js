@@ -113,7 +113,7 @@ function projectCommunications(raw,market,codes,isCentral){
   if((market!=='ALL'&&r.market_code!==market)||(!isCentral&&!codes.includes(r.market_code)))return null;
   ids.add(r.id);
   const date=typeof r.emitted_at==='string'&&Number.isFinite(Date.parse(r.emitted_at))?new Date(r.emitted_at).toISOString().replace('T',' ').slice(0,19):NP;
-  rows.push({id:r.id,reference:r.reference??null,kind:r.kind,cat:r.category,m:r.market_code??NP,client:r.client_id??NP,ord:r.order_reference??NP,date,event:r.event??null,channel:r.channel??null,state:r.state??'unknown',amount:r.amount??null,pdfReady:isCentral&&r.kind==='doc'&&r.pdf_ready===true});
+  rows.push({id:r.id,reference:r.reference??null,kind:r.kind,cat:r.category,m:r.market_code??NP,client:r.client_name&&r.client_id&&r.market_code&&r.order_reference?String(r.client_name)+' · '+r.client_id:r.client_id??NP,clientName:r.client_name&&r.client_id&&r.market_code&&r.order_reference?String(r.client_name):null,clientId:r.client_id??null,ord:r.order_reference??NP,date,event:r.event??null,channel:r.channel??null,state:r.state??'unknown',amount:r.amount??null,pdfReady:isCentral&&r.kind==='doc'&&r.pdf_ready===true});
  }
  return rows;
 }

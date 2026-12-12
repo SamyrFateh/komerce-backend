@@ -20,6 +20,32 @@ for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
 if(id==='users'&&state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
 if(id==='providers'&&state.central&&Array.isArray(state.certificationRows))mountCertificationGroups();
 if(id==='markets'&&state.selected&&detailTab==='overview')mountMarketReadiness();
+if(id==='communications'&&Array.isArray(state.communicationRows))mountCommunicationRegister();
+}
+function mountCommunicationRegister(){
+ const table=main.querySelector('.sheet table');
+ if(!table)return;
+ table.classList.add('km-communication-register');
+ const headings=[...table.querySelectorAll('thead th')];
+ if(headings.length!==9)return;
+ headings[8].remove();
+ headings[1].textContent='Client lié';
+ for(const row of table.querySelectorAll('tbody tr')){
+  const button=row.querySelector('button[data-b5-cc-open]');
+  if(!button){const cell=row.querySelector('td[colspan="9"]');if(cell)cell.colSpan=8;continue;}
+  const record=state.communicationRows.find(r=>r.id===button.dataset.b5CcOpen);
+  const cells=[...row.cells];if(!record||cells.length!==9)continue;
+  const client=cells[1],identity=client.querySelector('strong');
+  if(identity){
+   identity.textContent=record.clientName||(record.clientId?'Identité non projetée':'Non rattaché');
+   if(record.clientId)identity.title=record.clientId;
+  }
+  const ref=cells[5].textContent.trim();
+  button.textContent=ref;button.className='km-communication-identity';
+  button.setAttribute('aria-label','Consulter '+ref);
+  cells[5].replaceChildren(button);cells[8].remove();
+  for(let i=0;i<8;i++)cells[i].dataset.label=headings[i].textContent;
+ }
 }
 function mountMarketReadiness(){
  const panel=[...main.querySelectorAll('.card')].find(p=>p.querySelector('h2')?.textContent==='Préparation et prérequis d’ouverture');
