@@ -42,7 +42,7 @@
     add(slot,'h2','Actions Catalogue global');
     const status=add(slot,'p','Vérification de l’autorisation d’écriture…');status.setAttribute('role','status');
     const current=()=>valid()&&slot.isConnected;
-    const authority=async()=>{const result=await fetchJson(base+'/write-authority');return current()&&result.can_write===true;};
+    const authority=async()=>{const result=await fetchJson(base+'?write_authority=1');return current()&&result.can_write===true;};
     try{if(!await authority()){if(current())status.textContent='Consultation uniquement : autorisation Catalogue requise.';return;}}
     catch{if(current())status.textContent='Autorisation d’écriture non vérifiée. Consultation uniquement.';return;}
     if(!current())return;status.textContent='Autorisation Catalogue vérifiée. Les décisions pays restent indépendantes.';

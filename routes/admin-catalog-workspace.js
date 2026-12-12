@@ -61,15 +61,6 @@ function sendError(err, res, next) {
 
 router.use(...guard, rejectMarketDimension);
 
-// GET reads are intentionally broader than writes; expose only the current
-// actor's actual grant, never a list of other users or an inferred admin right.
-router.get('/write-authority', async (req,res,next)=>{
-  try{
-    res.set('Cache-Control','private, no-store');
-    res.json({can_write:await hasCatalogGlobalAuthority(req.user.id) === true});
-  }catch(err){next(err);}
-});
-
 // Consolidated projection reads pre-handoff supplier data. Catalogue grants
 // do NOT implicitly authorize Sourcing reads. Preserve both authorities.
 router.get('/', (req, res, next) => {
@@ -80,6 +71,10 @@ router.get('/', (req, res, next) => {
 }, async (req, res, next) => {
   try {
     res.set('Cache-Control', 'private, no-store');
+    // Reads by admin do not imply an explicit Catalogue write grant.
+    if (req.query?.write_authority === '1') {
+      return res.json({can_write:await hasCatalogGlobalAuthority(req.user.id) === true});
+    }
     if (req.query && req.query.diagnose_product_ref) {
       return res.json(await workspace.getRegistryReadiness(String(req.query.diagnose_product_ref)));
     }
