@@ -37,7 +37,7 @@ test('both original approval and latest observation require synthetic provenance
 });
 
 test('C04 confirmation always uses exact seller, price, currency and quantity',()=>{
- const {assertConfirmation,enabled}=require('../../services/g6-local-c04-qualified-fixtures');
+ const {assertConfirmation,enabled}=require('../../scripts/recette/local/c04-qualified-fixtures');
  const simulation={qualified_c04:true,supplier_id:uuid(20),unit_price:25,currency:'AED'};
  const body={simulated:true,seller_supplier_id:uuid(20),channel:'in_person',lines:[{purchase_line_id:uuid(40)}]},confirmations=[{confirmedQuantity:1,price:25,currency:'AED'}];
  expect(enabled({})).toBe(false);expect(assertConfirmation(simulation,body,confirmations)).toBe(true);
@@ -50,7 +50,7 @@ test('C04 confirmation always uses exact seller, price, currency and quantity',(
  expect(()=>W.simulateVendor(uuid(50),lines,undefined,uuid(20))).toThrow('LOCAL_C04_VENDOR_CONFIRMATION_INVALID');
 });
 test('C04 order requires exactly three distinct configured units on the same local order',()=>{
- const {assertOrderRows}=require('../../services/g6-local-c04-qualified-fixtures');
+ const {assertOrderRows}=require('../../scripts/recette/local/c04-qualified-fixtures');
  const lines=rows.map((r,i)=>({id:uuid(40+i),order_id:uuid(90),product_id:r.product_id,sku_id:r.sku_id,market:'KM',simulation_scope:'G6-LOCAL',fulfillment_source:'IMPORT',quantity:1}));
  expect(assertOrderRows(lines,rows,uuid(90))).toBe(true);
  expect(()=>assertOrderRows(lines.slice(0,2),rows,uuid(90))).toThrow('LOCAL_C04_EXACT_ORDER_TRIPLET_REQUIRED');

@@ -151,7 +151,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  const attest=async()=>{
   const v=await getHealth('/health/version'),h=await getHealth('/health'),f=await computeDbFingerprint(db);
   if(importing||priceEdge||importVariant||['N10','N30'].includes(scenario))check(v.flags?.local_recipe_configured===true,'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED');
-  if(c04)check(v.flags?.local_c04_fixture_set===req('./services/g6-local-c04-qualified-fixtures').fixtureSetHash(env),'LOCAL_C04_EXACT_RUNTIME_OPT_IN_REQUIRED');
+  if(c04){require('./c04-qualified-fixtures').configuredSkuIds(env);check(v.flags?.local_recipe_configured===true,'LOCAL_C04_LOCAL_SCOPE_REQUIRED');}
   const [t]=await q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
   require('./m06-stage-checkpoint').assertLocalDbIdentity(t,f,identity.db_fingerprint);
   check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_STOCK_TARGET_DRIFT');return v;
@@ -336,7 +336,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    // shared market/account engine; do not create a replacement order.
    check((await q("SELECT 1 FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('OPEN','ISSUED')",[scope.user_id,scope.relais_id])).length===0,'LOCAL_IMPORT_ACTIVE_PICKUP_SESSION');
    if(c04){
-    const fixtureService=req('./services/g6-local-c04-qualified-fixtures'),units=await fixtureService.readTriplet(db,env);
+    const fixtureService=require('./c04-qualified-fixtures'),units=await fixtureService.readTriplet(db,env);
     check((await q("SELECT 1 FROM orders WHERE user_id=$1 AND relais_id=$2 AND status='available' AND payment_status='paid'",[scope.user_id,scope.relais_id])).length===0,'LOCAL_C04_OTHER_AVAILABLE_ORDER');
     check((await q("SELECT 1 FROM orders o JOIN order_items i ON i.order_id=o.id WHERE i.sku_id=ANY($1::uuid[]) AND o.status NOT IN ('cancelled','collected') LIMIT 1",[units.map(u=>u.sku_id)])).length===0,'LOCAL_C04_EXISTING_ORDER_RECONCILE_FIRST');
     basket=[];

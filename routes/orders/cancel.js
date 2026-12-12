@@ -8,7 +8,7 @@
  * @outputs       response_or_domain_result, side_effects
  * @depends       db.js, middleware/auth.js, services/*
  * @used-by       bootstrap/api-routes.js
- * @db-read       orders, recipients, refunds, refund_execution_intents, users, purchase_orders, purchase_lines, order_items
+ * @db-read       orders, recipients, refunds, refund_execution_intents, users, purchase_orders, purchase_lines, order_items, purchase_order_authorizations
  * @db-write      order_status_history, orders
  * @db-write-via:refund-service      refunds
  * @db-write-via:stripe-refund-authority refund_execution_intents
@@ -89,7 +89,11 @@ router.post('/:id/cancel', authenticate, validate(orders.cancelOrder), async (re
        `SELECT o.*,
               EXISTS (
                 SELECT 1 FROM purchase_orders po
-                WHERE po.status::text IN ('notified','confirmed','shipped','hub_received')
+                WHERE (po.status::text IN ('notified','confirmed','shipped','hub_received')
+                       OR (po.status::text <> 'cancelled' AND EXISTS (
+                         SELECT 1 FROM purchase_order_authorizations a
+                         WHERE a.purchase_order_id = po.id AND a.authorization_type = 'purchase_commitment'
+                       )))
                   AND (po.order_id = o.id OR EXISTS (
                     SELECT 1 FROM purchase_lines pl
                     JOIN order_items oi ON oi.id = pl.order_item_id
