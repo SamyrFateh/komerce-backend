@@ -72,9 +72,56 @@ if (!process.env.DATABASE_URL) {
     await expect(auth.decide({ purchaseOrderId: po, authorizationType: 'purchase_commitment', actor: admin, body: { proof_ref: 'P' } })).rejects.toMatchObject({ status: 403, code: 'AUTHORIZATION_GRANT_REQUIRED' });
   });
 
-  test('une PO préparée n\'est pas un engagement validé : la soumission est refusée tant que la directrice n\'a pas décidé', async () => {
-    await expect(engagement.submitPurchaseOrder(po, { actor: agent })).rejects.toMatchObject({ status: 409, code: 'PURCHASE_COMMITMENT_NOT_AUTHORIZED' });
-    expect((await q('SELECT status FROM purchase_orders WHERE id=$1', [po])).rows[0].status).toBe('draft');
+  function postPurchase(candidate, action, actor, body = {}) {
+    const app = require('express')();
+    app.use(require('cookie-parser')());
+    app.use(require('express').json());
+    app.use('/api/purchasing', require('../../routes/purchasing'));
+    const token = require('../../utils/auth-session').signAuthToken(actor, { method: 'e2e' });
+    return require('supertest')(app).post(`/api/purchasing/po/${candidate}/${action}`)
+      .set('Authorization', `Bearer ${token}`).send(body);
+  }
+
+  test('G6 N11 — sans engagement, soumission, envoi et confirmation refusés sans effet', async () => {
+    const candidate = await draftPo(10);
+    const before = await purchaseSnapshot(candidate);
+    expect(before.header.status).toBe('draft');
+    expect(before.decisions).toEqual([]);
+    expect(before.effects).toEqual({ executions: 0, payments: 0, allocations: 0 });
+    for (const [action, code, body] of [
+      ['submit', 'PURCHASE_COMMITMENT_NOT_AUTHORIZED', {}],
+      ['sent', 'PURCHASE_ORDER_NOT_SUBMITTED', { channel: 'other' }],
+      ['confirm', 'PURCHASE_ORDER_NOT_NOTIFIED', { purchase_proof_ref: 'TEST-N11', seller_label: 'Vendeur test' }],
+    ]) {
+      const result = await postPurchase(candidate, action, admin, body);
+      expect(result.status).toBe(409);
+      expect(result.body.code).toBe(code);
+      expect(await purchaseSnapshot(candidate)).toEqual(before);
+    }
+  });
+
+  test('G6 N12 — le droit engagement seul ne peut pas autoriser le paiement fournisseur', async () => {
+    const candidate = await draftPo(10);
+    const buyer = await user('agent_hub', 'n12-achats');
+    const approver = await user('agent_hub', 'n12-paiements');
+    await auth.grant({ userId: buyer.id, authorizationType: 'purchase_commitment', actor: admin });
+    await auth.grant({ userId: approver.id, authorizationType: 'supplier_payment', actor: admin });
+    await auth.decide({ purchaseOrderId: candidate, authorizationType: 'purchase_commitment', actor: buyer,
+      body: { proof_ref: 'TEST-N12-ENGAGEMENT' } });
+    await q("UPDATE purchase_orders SET status='confirmed' WHERE id=$1", [candidate]);
+    const before = await purchaseSnapshot(candidate);
+    expect(before.decisions.map(row => row.authorization_type)).toEqual(['purchase_commitment']);
+    expect(before.effects).toEqual({ executions: 0, payments: 0, allocations: 0 });
+    const body = { proof_ref: 'TEST-N12-PAIEMENT', amount: 30, currency: 'AED' };
+    const denied = await postPurchase(candidate, 'authorize-payment', buyer, body);
+    expect(denied.status).toBe(403);
+    expect(denied.body.code).toBe('AUTHORIZATION_GRANT_REQUIRED');
+    expect(await purchaseSnapshot(candidate)).toEqual(before);
+
+    const allowed = await postPurchase(candidate, 'authorize-payment', approver, body);
+    expect(allowed.status).toBe(201);
+    expect(allowed.body).toMatchObject({ authorization_type: 'supplier_payment', decided_by: approver.id });
+    expect((await purchaseSnapshot(candidate)).effects).toEqual(before.effects);
   });
 
   test('les deux autorisations sont distinctes : le grant engagement ne vaut pas autorisation de paiement', async () => {
@@ -145,10 +192,14 @@ if (!process.env.DATABASE_URL) {
     expect(persisted).toEqual({status,payment_status:paymentStatus});
   }
   async function purchaseSnapshot(poId){
-    const {rows:[header]}=await q('SELECT status::text,updated_at,notes FROM purchase_orders WHERE id=$1',[poId]);
+    const {rows:[header]}=await q('SELECT status::text,updated_at,notes,ordered_at,sent_at,supplier_order_id FROM purchase_orders WHERE id=$1',[poId]);
     const {rows:lines}=await q('SELECT id,purchase_order_id,quantity,confirmed_quantity,cancelled_at,updated_at FROM purchase_lines WHERE purchase_order_id=$1 ORDER BY id',[poId]);
     const {rows:decisions}=await q('SELECT id,authorization_type,amount,currency,proof_ref FROM purchase_order_authorizations WHERE purchase_order_id=$1 ORDER BY id',[poId]);
-    return {header,lines,decisions};
+    const {rows:[effects]}=await q(`
+      SELECT (SELECT count(*)::int FROM manual_purchase_executions WHERE purchase_order_id=$1) AS executions,
+             (SELECT count(*)::int FROM supplier_execution_payments WHERE purchase_order_id=$1) AS payments,
+             (SELECT count(*)::int FROM hub_purchase_allocations WHERE purchase_order_id=$1) AS allocations`,[poId]);
+    return {header,lines,decisions,effects};
   }
   test.each(commercialCases)('P0 engagement refusé : %s, aucune mutation',async(label,status,paymentStatus)=>{
     const candidate=await draftPo(10);
