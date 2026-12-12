@@ -20,11 +20,11 @@ describeE2E('N26a isolated contract',({db})=>{
  const q=(sql,args)=>c.query(sql,args);
  const connection=()=>({query:q,release(){}});
  const adapter={query:q,getClient:async()=>connection(),connect:async()=>connection()};
- const market=process.env.KOMERCE_N26a_TEST_MARKET||'KM';
+ const markets=process.env.KOMERCE_N26a_TEST_MARKET?[process.env.KOMERCE_N26a_TEST_MARKET]:['KM','CM','CG'];
  beforeAll(async()=>{
   const url=new URL(process.env.DATABASE_URL);
   if(!['127.0.0.1','localhost','::1'].includes(url.hostname))throw Error('N26A_LOCAL_TEST_ONLY');
-  if(process.env.KOMERCE_N26a_ISOLATED_TEST==='1'&&(url.hostname!=='127.0.0.1'||url.port!=='5433'||url.pathname!=='/komerce_n38_test'||process.env.NODE_ENV!=='test'||process.env.KOMERCE_ENV!=='test'||!['KM','CM','CG'].includes(market)))throw Error('N26A_DEDICATED_TEST_TARGET_REQUIRED');
+  if(process.env.KOMERCE_N26a_ISOLATED_TEST==='1'&&(url.hostname!=='127.0.0.1'||url.port!=='5433'||url.pathname!=='/komerce_n38_test'||process.env.NODE_ENV!=='test'||process.env.KOMERCE_ENV!=='test'||markets.some(m=>!['KM','CM','CG'].includes(m))))throw Error('N26A_DEDICATED_TEST_TARGET_REQUIRED');
   c=await db.getClient();await q('CREATE SCHEMA '+schema);created=true;await q('SET search_path TO '+schema);
   for(const sql of [
    'CREATE TABLE users(id uuid PRIMARY KEY)',
@@ -46,7 +46,7 @@ describeE2E('N26a isolated contract',({db})=>{
  afterAll(async()=>{
   if(c){await c.query('RESET search_path').catch(()=>{});if(created)await c.query('DROP SCHEMA '+schema+' CASCADE');c.release();}
  });
- test(TEST,async()=>{
+ test.each(markets)('G6 '+TEST+' — %s',async(market)=>{
   for(const provider of ['stripe','paypal']){
    const order=uid(),item=uid(),other=uid(),incident=uid(),marketId=uid(),owner=uid(),actor={id:uid(),role:'admin'},product=uid(),sku=uid(),invoice=uid();
    const capture='SYNTHETIC-N26A-'+uid(),providerRef='SYNTHETIC-REFUND-'+uid();

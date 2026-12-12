@@ -24,7 +24,6 @@ if (!process.env.DATABASE_URL) {
 
   beforeAll(async () => {
     require('../helpers/e2eDbKit').assertTestDatabase();
-    ({ rows: [market] } = await db.query(`SELECT id, code, name, currency, lifecycle_status FROM markets WHERE code='KM'`));
     ({ rows: [{ id: userId }] } = await db.query(`INSERT INTO users (full_name) VALUES ($1) RETURNING id`, [TAG]));
     for (const role of ['agent_hub','agent_transitaire']) {
       const id=crypto.randomUUID();
@@ -33,15 +32,19 @@ if (!process.env.DATABASE_URL) {
     }
     app=makeApp([{mount:'/api/admin/workspaces/shipping-customs',modulePath:'../../routes/admin-shipping-customs-workspace'}]);
   });
-  beforeEach(async () => {
+  async function seed(marketCode) {
+    csId=null; isRef=null;
+    ({ rows: [market] } = await db.query('SELECT id, code, name, currency, lifecycle_status FROM markets WHERE code=$1',[marketCode]));
+    if(!market)throw Error('G6_FIXTURE_MARKET_MISSING_'+marketCode);
     csId = crypto.randomUUID();
     customsRef = `${TAG}-C-${csId}`;
     await db.query(`INSERT INTO customs_shipments (id, reference, shipment_date, transport_mode, cif_value_kmf, allocation_method, status, market_id)
                     VALUES ($1,$2,CURRENT_DATE,'sea',1000,'by_cif_value','pending',$3)`, [csId, customsRef, market.id]);
     isRef = `${TAG}-I-${csId}`;
     await db.query(`INSERT INTO international_shipments (market_id, reference, created_by, customs_shipment_id, stage, forwarder_name, transport_mode) VALUES ($1,$2,$3,$4,'handed_over','Transitaire test','sea')`, [market.id, isRef, userId, csId]);
-  });
+  }
   afterEach(async () => {
+    if(!csId)return;
     const { host } = require('../helpers/e2eDbKit').assertTestDatabase();
     if (!['localhost', '127.0.0.1', '::1'].includes(host)) {
       throw new Error('Nettoyage des preuves immuables réservé à PostgreSQL local');
@@ -72,36 +75,38 @@ if (!process.env.DATABASE_URL) {
   const endpoint=(marketCode,tail='transition')=>'/api/admin/workspaces/shipping-customs/market/'+marketCode+'/international/'+isRef+'/'+tail;
   const post=(marketCode,actor,body,tail)=>request(app).post(endpoint(marketCode,tail)).set('Authorization',bearer(actor.id,actor.role)).send(body);
   const transitaire=()=>({id:transitId,role:'agent_transitaire'});
-  it('G6 N17 — HTTP : Hub refuse réception transitaire et autre marché ne révèle pas le dossier',async()=>{
+  it.each(['KM','CM','CG'])('G6 N17 %s — HTTP : Hub refuse réception transitaire et autre marché ne révèle pas le dossier',async(code)=>{
+    await seed(code);
     const before=await snapshot(), body={to_stage:'forwarder_received',proof_ref:'N17-HTTP'};
-    const roleDenied=await post('KM',{id:hubId,role:'agent_hub'},body);
+    const roleDenied=await post(code,{id:hubId,role:'agent_hub'},body);
     expect(roleDenied.status).toBe(403);
     expect(roleDenied.body.code).toBe('JOURNEY_ROLE_FORBIDDEN');
     expect(await snapshot()).toEqual(before);
-    const foreign=await post('CM',transitaire(),body);
+    const foreign=await post(['KM','CM','CG'].find(x=>x!==code),transitaire(),body);
     expect([403,404]).toContain(foreign.status);
     expect(await snapshot()).toEqual(before);
-    const accepted=await post('KM',transitaire(),body);
+    const accepted=await post(code,transitaire(),body);
     expect(accepted.status).toBe(200);
     expect(await snapshot()).toMatchObject({stage:'forwarder_received',departed_at:null,events:1});
   });
 
-  it('G6 N18 — retenue avant transit : pas de départ, puis départ traçable après mainlevée et suivi',async()=>{
+  it.each(['KM','CM','CG'])('G6 N18 %s — retenue avant transit : pas de départ, puis départ traçable après mainlevée et suivi',async(code)=>{
+    await seed(code);
     const actor=transitaire();
-    const receive=await post('KM',actor,{to_stage:'forwarder_received',proof_ref:'N18-RECEPTION'});
+    const receive=await post(code,actor,{to_stage:'forwarder_received',proof_ref:'N18-RECEPTION'});
     expect(receive.status).toBe(200);
-    const tracking=await post('KM',actor,{tracking_reference:'TRACK-'+csId,proof_ref:'N18-SUIVI'},'tracking');
+    const tracking=await post(code,actor,{tracking_reference:'TRACK-'+csId,proof_ref:'N18-SUIVI'},'tracking');
     expect(tracking.status).toBe(200);
     await ws.holdCustomsShipment(customsRef,{reason:'Contrôle douanier N18'},market,{id:userId,role:'admin'});
     const before=await snapshot();
     expect(before).toMatchObject({stage:'forwarder_received',departed_at:null});
     const body={to_stage:'in_transit',proof_ref:'N18-DEPART',container_sealed:true};
-    const denied=await post('KM',actor,body);
+    const denied=await post(code,actor,body);
     expect(denied.status).toBe(409);
     expect(denied.body.code).toBe('JOURNEY_CUSTOMS_HELD');
     expect(await snapshot()).toEqual(before);
     await ws.releaseCustomsShipment(customsRef,{},market,{id:userId,role:'market_operator'});
-    const accepted=await post('KM',actor,body);
+    const accepted=await post(code,actor,body);
     expect(accepted.status).toBe(200);
     const after=await snapshot();
     expect(after.stage).toBe('in_transit');
