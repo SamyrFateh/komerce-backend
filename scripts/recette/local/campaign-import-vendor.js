@@ -37,7 +37,7 @@ function dossierFactory(root,market,poId,orderId,check,humanGoto,humanClick,huma
  source=source.replaceAll("'KM'","market");
  return new Function('check','humanGoto','humanClick','humanFill','humanSelect','env','report','market',source+'\nreturn nativePo;')(check,humanGoto,humanClick,humanFill,humanSelect,{G6_CANONICAL_PO_ID:poId,G6_CANONICAL_ORDER_ID:orderId},{},market);
 }
-async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario='M01',restricted=null,probe=null,oracles=null}){
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario='M01',restricted=null,probe=null,oracles=null,checkpoint=null}){
  const m06=scenario==='M06';if(m06)check(market==='KM'&&pos.length===3&&new Set(pos.map(p=>p.supplier_id)).size===3&&pos.every(p=>p.lines.length===1&&p.lines[0].quantity===1),'LOCAL_C04_THREE_PO_SCOPE');
  const page=director.page;
  const q=async(s,p)=>(await db.query(s,p)).rows;
@@ -68,6 +68,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  stage('HUB_COMMITMENT');const commitment=[];
  for(const {po,quote,open} of expected){
   await attest();const before=await read(po,'draft');check(!before.sent_at&&!before.supplier_order_id,'LOCAL_IMPORT_DRAFT_SENT');
+  if(checkpoint)await checkpoint('N11',{po,open,read});
   const panel=await open(page),proof='SIM-LOCAL-COMMIT-'+po.id;
   const field=panel.locator('#proof');await field.waitFor({state:'visible',timeout:20000});check(await field.count()===1&&await field.isEditable(),'LOCAL_IMPORT_COMMITMENT_FIELD');
   // Quoted POs derive money on the server; never invent an amount for an unpriced PO.
@@ -133,6 +134,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   if(['N12','N14'].includes(scenario)){
    finished.push({po_id:po.id,units:po.lines.reduce((n,l)=>n+l.quantity,0),money:quote,simulated:true,external_orders:0,external_payments:0,live_preflight_performed:false,payment_authorization_skipped:true});continue;
   }
+  if(checkpoint)await checkpoint('N12',{po,open,read});
   const paymentPanel=await open(page,{payment:true}),proof='SIM-LOCAL-PAY-AUTH-'+po.id;
   const payButton=await nativePaymentFields(page,paymentPanel,{amount:quote.amount,proof_ref:proof});
   await gesture(po,'internal-payment-auth','authorize-payment',payButton,b=>b?.proof_ref===proof&&Number(b.amount)===quote.amount&&b.currency===quote.currency,[201]);

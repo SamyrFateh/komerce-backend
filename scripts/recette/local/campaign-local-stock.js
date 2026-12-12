@@ -99,7 +99,10 @@ async function run(args){
  check(imported.verdict==='LOCAL_N33_CHECKOUT_TECHNICAL_ONLY'&&imported.variant_mode==='IMPORT'&&imported.order?.id&&imported.order.id!==local.order.id&&imported.sha===local.sha&&imported.db_fingerprint===local.db_fingerprint,'LOCAL_N33_IMPORT_LEG_INCOMPLETE');
  return {...imported,verdict:'LOCAL_N33_TWO_VARIANT_PATHS_TECHNICAL_ONLY',variant_mode:'BOTH',variant_legs:[local,imported],full_chain_certified:false};
 }
-async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null,isolatedN26a=null,admissionOnly=false}){
+async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null,isolatedN26a=null,admissionOnly=false,inlineRefusals=[]}){
+ const inline=require('./campaign-inline-refusals');
+ check(Array.isArray(inlineRefusals)&&inlineRefusals.every(p=>inline.PROFILES.includes(p))&&new Set(inlineRefusals).size===inlineRefusals.length&&(!inlineRefusals.length||scenario==='M01'&&market==='KM'&&configuration==='C01'&&importPrefix&&!admissionOnly),'LOCAL_INLINE_REFUSAL_ADMISSION_SCOPE');
+ const activeInline=[...inlineRefusals];let inlineRestricted=null;
  const vendorEdge=['N11','N12','N13','N14','N27','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N36','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
  const c04=importPrefix===true&&scenario==='M06'&&market==='KM'&&configuration==='C04';
@@ -372,9 +375,11 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    }
    const directors=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='agent_hub' AND u.email=$1",[defaults?.director?.email]);
    check(directors.length===1&&defaults.director.password,'LOCAL_IMPORT_DIRECTOR_MARKED_REQUIRED');accounts.director={...defaults.director,id:directors[0].id};
-   if(scenario==='N12'){
+   if(scenario==='N12'||activeInline.includes('N12')){
     const restricted=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='agent_hub' AND u.email=$1",[defaults?.hub?.email]);
-    check(restricted.length===1&&defaults.hub.password&&restricted[0].id!==directors[0].id,'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB');accounts.hub={...defaults.hub,id:restricted[0].id};
+    const valid=restricted.length===1&&defaults?.hub?.password&&restricted[0].id!==directors[0].id;
+    if(scenario==='N12')check(valid,'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB');
+    if(valid)accounts.hub={...defaults.hub,id:restricted[0].id};else if(activeInline.includes('N12')){activeInline.splice(activeInline.indexOf('N12'),1);report.inline_skipped={N12:'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB'};save();}
    }
    if(scenario==='N27'){
     const admins=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='admin' AND u.email=ANY($1::text[]) ORDER BY u.email",[Object.keys(vault)]);
@@ -429,6 +434,10 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   if(admissionOnly){await attest();check(report.writes.length===0&&report.steps.length===0&&!order&&!lockHeld,'LOCAL_ADMISSION_UNEXPECTED_EFFECT');report.verdict='LOCAL_ADMISSION_READY_NOT_EXECUTED';report.execution_authorized=false;save();return report;}
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
   browser=await chromium.launch({executablePath:chrome,headless:env.KOMERCE_RECIPE_HEADLESS==='1',slowMo:env.KOMERCE_RECIPE_HEADLESS==='1'?0:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
+  if(activeInline.includes('N12')){
+   try{inlineRestricted=await actor('hub');const gr=await inlineRestricted.page.request.get('/api/hub/administration',{maxRedirects:0}),data=await gr.json();check(gr.ok()&&data.viewer_grants&&data.viewer_grants.supplier_payment!==true,'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB');}
+   catch(e){if(inlineRestricted)await inlineRestricted.ctx.close().catch(()=>{});inlineRestricted=null;activeInline.splice(activeInline.indexOf('N12'),1);report.inline_skipped={N12:safe(e)};save();}
+  }
   if(scenario==='N12'){
    const restricted=await actor('hub');try{const gr=await restricted.page.request.get('/api/hub/administration',{maxRedirects:0}),data=await gr.json();check(gr.ok()&&data.viewer_grants&&data.viewer_grants.supplier_payment!==true,'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB');}finally{await restricted.ctx.close();}
   }
@@ -795,13 +804,29 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    pass('HUB_PO',{pos,screenshot:await shot(director,'03-po')});
    const vendor=require('./campaign-import-vendor');
    const negative=require('./campaign-import-purchasing-edge');
+   let inlineActive=null;
    const probe=async(a,key,endpoint,body)=>{
-    await attest();const tails=['submit','sent','confirm','authorize-payment'].map(t=>'/api/purchasing/po/'+pos[0]?.id+'/'+t);const receiptEndpoints=['/api/scans/hub/receive','/api/admin/workspaces/operations/market/'+MARKET+'/supply/receipt-checks'];check(vendorEdge&&!a.ticket&&a.blocked.length===0&&pos.length===1&&(tails.includes(endpoint)||scenario==='N14'&&receiptEndpoints.includes(endpoint)),'LOCAL_PURCHASING_PROBE_SCOPE');
+    await attest();const tails=['submit','sent','confirm','authorize-payment'].map(t=>'/api/purchasing/po/'+pos[0]?.id+'/'+t);const receiptEndpoints=['/api/scans/hub/receive','/api/admin/workspaces/operations/market/'+MARKET+'/supply/receipt-checks'];check((vendorEdge||inlineActive!==null)&&!a.ticket&&a.blocked.length===0&&pos.length===1&&(tails.includes(endpoint)||scenario==='N14'&&receiptEndpoints.includes(endpoint)),'LOCAL_PURCHASING_PROBE_SCOPE');
     persistIntent(key,endpoint);const w=report.writes.at(-1);
     const r=await a.page.request.post(BASE+endpoint,{headers:{origin:BASE,'content-type':'application/json'},data:body,maxRedirects:0,maxRetries:0,timeout:30000});
     const b=await r.json();w.state='HTTP_ACK';w.http=r.status();save();return {http:r.status(),code:b.code||b.error?.code||null,quarantined:b.quarantined===true};
    };
-   const result=await vendor.run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario,restricted:scenario==='N12'?await actor('hub'):null,probe,oracles});
+   const checkpoint=async(profile,{po,open,read})=>{
+    if(!activeInline.includes(profile))return;
+    check(scenario==='M01'&&MARKET==='KM'&&configuration==='C01'&&pos.length===1&&pos[0].id===po.id&&lockHeld&&!inlineActive,'LOCAL_INLINE_REFUSAL_CHECKPOINT_SCOPE');
+    check(!report.checkpoint_refusals?.[profile],'LOCAL_INLINE_REFUSAL_ALREADY_RUN');
+    const stages=inline.STAGES[profile],b={profile,status:'RUNNING',order:{...order},po_id:po.id,steps:[],pending:null,write_start:report.writes.length};
+    (report.checkpoint_refusals??={})[profile]=b;inlineActive=profile;save();
+    const begin=id=>{check(!b.pending&&id===stages[b.steps.length],'LOCAL_INLINE_REFUSAL_STAGE_ORDER');b.pending=id;save();console.log('[RUNNING CHECKPOINT] '+id);};
+    const done=(id,proof)=>{check(b.pending===id,'LOCAL_INLINE_REFUSAL_STAGE_DRIFT');b.steps.push({id,state:'PASS',proof});b.pending=null;save();};
+    try{
+     await negative.run({scenario:profile,req,db,order,pos,director,restricted:inlineRestricted,open,read,stage:begin,pass:done,probe,post,attest,shot,humanClick,oracles});
+     check(b.pending===null&&b.steps.length===2,'LOCAL_INLINE_REFUSAL_INCOMPLETE');
+     b.write_end=report.writes.length;b.writes=report.writes.slice(b.write_start,b.write_end);b.status='PASS';save();console.log('[VERT CHECKPOINT] '+profile);
+    }finally{inlineActive=null;}
+   };
+   const result=await vendor.run({root,req,db,market:MARKET,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,check,scenario,restricted:scenario==='N12'?await actor('hub'):null,probe,oracles,checkpoint:activeInline.length?checkpoint:null});
+   if(inlineRestricted){await inlineRestricted.ctx.close();inlineRestricted=null;}
    if(scenario==='N39F2'){check(result?.commitment_only===true,'LOCAL_N39F2_COMMITMENT_CHECKPOINT');await director.ctx.close();return await cancelAt();}
    if(scenario==='N27'){
     check(result?.readiness_only===true&&isolatedN27?.profile==='N27'&&isolatedN27.market===MARKET&&isolatedN27.sha===identity.sha&&isolatedN27.passed_tests===1,'LOCAL_N27_ISOLATED_PROOF_REQUIRED');

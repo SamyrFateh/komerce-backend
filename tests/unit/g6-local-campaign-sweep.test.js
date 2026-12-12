@@ -138,3 +138,24 @@ test('N37 suffix requires real three-actor document access and no foreign disclo
  expect(positive(c,{...p,auth_posts:0},identity)).toBe(false);
  expect(positive(c,{...p,steps:[{...p.steps[0],proof:{...a,foreign:[{...foreign[0],count:1},foreign[1]]}},p.steps[1]]},identity)).toBe(false);
 });
+
+const inline=require('../../scripts/recette/local/campaign-inline-refusals');
+test('only unresolved N11/N12 KM obligations can be added to a fresh nominal chain',()=>{
+ expect(inline.eligible([{key:'N11-KM',status:'PREREQ'},{key:'N12-KM',status:'REVIEW_REQUIRED'}])).toEqual(['N11']);
+ expect(inline.eligible([{key:'N11-KM',status:'PASS'},{key:'N12-KM',status:'SAFE_RETRY'}])).toEqual(['N12']);
+ expect(inline.eligible([{key:'N11-CM',status:'PREREQ'}])).toEqual([]);
+});
+test('N11 inline proof is bound to the exact draft PO and three refusals before commitment',()=>{
+ const src=nominal(),p=src.proof,po=actorScope.agent_id;
+ p.steps.find(x=>x.id==='HUB_PO').proof={pos:[{id:po}]};
+ const attempts=[{tail:'submit',http:409,code:'PURCHASE_COMMITMENT_NOT_AUTHORIZED'},{tail:'sent',http:409,code:'PURCHASE_ORDER_NOT_SUBMITTED'},{tail:'confirm',http:409,code:'G6_SUPPLIER_SIMULATED_CONFIRMATION_PROOF_INVALID'}];
+ const writes=attempts.map(a=>({key:'negative-N11-'+a.tail,endpoint:'/api/purchasing/po/'+po+'/'+a.tail,state:'HTTP_ACK',http:a.http}));
+ p.writes=[{key:'prepare-po',state:'HTTP_ACK'},...writes,{key:'commitment',state:'HTTP_ACK'}];
+ const b={status:'PASS',profile:'N11',order,po_id:po,pending:null,write_start:1,write_end:4,writes,steps:[{id:inline.STAGES.N11[0],state:'PASS',proof:{screen:[],attempts,screenshot:'a'.repeat(64)}},{id:inline.STAGES.N11[1],state:'PASS',proof:{finance:{},external_supplier_orders:0,oracle:{po_status:'draft',commitments:0,payment_authorizations:0,manual_executions:0,supplier_payments:0,hub_units:0}}}]};
+ p.checkpoint_refusals={N11:b};
+ const r=inline.makeResult('N11',src,identity);expect(positive(cell('N11-KM'),r,identity)).toBe(true);
+ expect(inline.assertLink(cell('N11-KM'),r,src,identity)).toBe(true);
+ expect(()=>inline.assertLink(cell('N11-KM'),{...r,source:{...r.source,proof_sha256:'e'.repeat(64)}},src,identity)).toThrow('LOCAL_INLINE_REFUSAL_LINK_DRIFT');
+ expect(()=>inline.validateCheckpoint('N11',{...p,writes:[...p.writes.slice(0,4),{key:'internal-payment-auth'}]},b)).toThrow('LOCAL_INLINE_REFUSAL_CHECKPOINT_ORDER');
+ expect(()=>inline.validateCheckpoint('N11',p,{...b,pending:'N11_NO_ENGAGEMENT_ORACLE'})).toThrow('LOCAL_INLINE_REFUSAL_STAGES');
+});
