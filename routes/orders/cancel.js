@@ -295,14 +295,14 @@ router.post('/:id/cancel', authenticate, validate(orders.cancelOrder), async (re
       }
     }
 
-    // ── 8. Reçu de remboursement (post-commit, non bloquant) ──────────────
+    // ── 8. Reçu de remboursement (post-commit, non fatal) ──────────────────
     // Doctrine : refund_confirmed → reçu émis. Jamais avant COMMIT.
     // refundResult.walletTxId ou stripeRefundId est dans la table refunds.
     // On cherche le refund row pour récupérer son id.
     if (refundResult) {
       // Le refundRowId n'est pas exposé par processRefund — on le retrouve
       // via la clé stable (order_id + refund_type + status completed).
-      db.query(
+      await db.query(
         `SELECT id FROM refunds
          WHERE order_id = $1 AND status = 'completed'
          ORDER BY completed_at DESC LIMIT 1`,

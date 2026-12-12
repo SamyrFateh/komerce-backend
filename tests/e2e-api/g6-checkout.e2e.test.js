@@ -386,7 +386,11 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('cancelled');
     expect(await stock()).toEqual({qty_physical:5,available:5});
+    const allocation=async()=> (await db.query('SELECT consumed_at,released_at,restored_at FROM local_stock_allocations WHERE order_id=$1',[orderId])).rows;
+    const restored=await allocation();
+    expect(restored).toEqual([{consumed_at:expect.any(Date),released_at:null,restored_at:expect.any(Date)}]);
     expect((await cancel()).status).toBe(422);
+    expect(await allocation()).toEqual(restored);
     expect(await stock()).toEqual({qty_physical:5,available:5});
     expect((await db.query('SELECT stock FROM products WHERE id=$1',[c.productId])).rows[0].stock).toBe(0);
     expect((await db.query("SELECT count(*)::int AS n FROM refunds WHERE order_id=$1 AND status='completed'",[orderId])).rows[0].n).toBe(1);

@@ -69,7 +69,7 @@ async function recordLocalRelayReceipt({orderId, actor, physicalReceived, note =
       `SELECT ls.product_id,ls.market_id,COALESCE(SUM(lsa.quantity),0)::int AS consumed
          FROM local_stock_allocations lsa
          JOIN local_stock ls ON ls.id=lsa.local_stock_id
-        WHERE lsa.order_id=$1 AND lsa.consumed_at IS NOT NULL AND lsa.released_at IS NULL
+        WHERE lsa.order_id=$1 AND lsa.consumed_at IS NOT NULL AND lsa.released_at IS NULL AND lsa.restored_at IS NULL
         GROUP BY ls.product_id,ls.market_id`,
       [orderId]);
     const expectedByProduct = new Map();
