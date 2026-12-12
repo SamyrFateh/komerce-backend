@@ -317,3 +317,5 @@ body.km-compact-module .cg-detail-head{top:0;padding:6px 0 8px}
 .km-global-catalog-actions label{display:block;margin:10px 0}
 .km-global-catalog-actions textarea{display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:80px}
 .km-global-catalog-actions button{margin:4px 8px 4px 0;white-space:normal}
+
+.km-catalog-cover-preview{display:block;width:min(180px,100%);height:140px;object-fit:contain;margin:8px 0}

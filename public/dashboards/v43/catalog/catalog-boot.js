@@ -25,13 +25,13 @@
       const r=await surface.load(fetchJson,req);
       if(current!==generation)return;
       main.innerHTML=r.body;others.innerHTML=r.others;
-      if(market==='ALL'){enhanceRegistry(r.productImages||[]);if(r.globalProduct)void mountGlobalActions(current,r.globalProduct);}
+      if(market==='ALL'){enhanceRegistry(r.productImages||[]);if(r.globalProduct)void mountGlobalActions(current,r.globalProduct,r.globalCategories);}
       if(nextView.restoreRegistryScroll){window.scrollTo?.(0,registryScroll);delete view.restoreRegistryScroll;}
       else if(nextView.productRef)window.scrollTo?.(0,0);
       if(market!=='ALL')void appendPriceEntry(current,market);
     }catch(e){if(current===generation){main.textContent='Lecture impossible ou accès refusé.';others.textContent='';}}
   }
-  async function mountGlobalActions(version,product){
+  async function mountGlobalActions(version,product,categories){
     const base='/api/admin/workspaces/catalog',ref=product.productRef;
     if(product.denied||!product.available||!ref||ref!==view.productRef)return;
     const valid=()=>generation===version&&scope==='ALL'&&view.productRef===ref;
@@ -54,20 +54,20 @@
     let busy=false,uncertain=false;
     const run=async fn=>{
       if(busy||uncertain||!current())return;busy=true;deciding=true;
-      const controls=[...slot.querySelectorAll('button,input,textarea')].map(n=>[n,n.disabled]);controls.forEach(([n])=>n.disabled=true);
-      try{await fn();}catch(e){if(current())status.textContent=e.message+' — relire la fiche avant de reprendre.';}
+      const controls=[...slot.querySelectorAll('button,input,textarea,select')].map(n=>[n,n.disabled]);controls.forEach(([n])=>n.disabled=true);
+      try{await fn();}catch(e){if(current()){status.textContent=e.message+' — relire la fiche avant de reprendre.';if(uncertain)btn(slot,'Actualiser la fiche',()=>void show('ALL',{...view,status:'all',q:'',productRef:ref}));}}
       finally{busy=false;deciding=false;if(current()&&!uncertain)controls.forEach(([n,disabled])=>{if(n.isConnected)n.disabled=disabled;});}
     };
     const write=async(url,body,verify)=>{
       if(!await authority())throw Error('Autorisation Catalogue non confirmée');
       // One explicit POST. Even on a lost response, verify the exact resulting
       // dossier and never repeat the write automatically.
-      let acknowledgement=false;
-      try{const r=await fetch(base+url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});const result=await r.json();acknowledgement=r.ok&&result.ok===true;}
+      let acknowledgement=false,receipt=null;
+      try{const r=await fetch(base+url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});const result=await r.json();acknowledgement=r.ok&&result.ok===true;if(acknowledgement)receipt=result.result;}
       catch{/* readback below */}
       let after;
       try{after=await read();}catch{uncertain=true;throw Error('Résultat inconnu : aucun rejeu automatique');}
-      if(!verify(after)){uncertain=true;throw Error('État attendu non confirmé : aucun rejeu automatique');}
+      if(!verify(after,receipt)){uncertain=true;throw Error('État attendu non confirmé : aucun rejeu automatique');}
       if(current())status.textContent=acknowledgement?'État enregistré et relu.':'État attendu relu ; accusé non confirmé.';
       // Require a fresh page before another write, because a product may have
       // left the selected registry filter or changed lifecycle.
@@ -80,6 +80,57 @@
       const value=short.value.trim();if((product.editorial?.short_description||'')===value){status.textContent='Aucun changement.';return;}
       await read();await write('/products/'+path+'/update',{editorial:{short_description:value}},d=>(d.editorial?.short_description||'')===value);
     }));
+    const choose=(parent,label,options)=>{const l=add(parent,'label',label),n=add(l,'select');n.setAttribute('aria-label',label);for(const [value,title] of options){const o=add(n,'option',title);o.value=value;}return n;};
+    const taxonomy=Array.isArray(categories)?categories.filter(c=>c.is_active===true&&typeof c.key==='string'&&Array.isArray(c.subcategories)&&c.subcategories.some(s=>s.is_active===true)): [];
+    if(taxonomy.length&&product.availability?.lifecycle_status!=='rejected'){
+      const section=add(slot,'details');add(section,'summary','Classement boutique');
+      add(section,'p','Le classement boutique ne modifie ni la famille douanière ni les décisions des marchés.');
+      const cat=choose(section,'Catégorie boutique',[['','Choisir…'],...taxonomy.map(c=>[c.key,c.label||c.key])]);
+      const sub=choose(section,'Sous-catégorie boutique',[['','Choisir…']]);
+      const sync=()=>{sub.replaceChildren();for(const [key,label] of [['','Choisir…'],...(taxonomy.find(c=>c.key===cat.value)?.subcategories||[]).filter(s=>s.is_active===true).map(s=>[s.key,s.label||s.key])]){const o=add(sub,'option',label);o.value=key;}};
+      cat.value=product.identity?.boutique_category_key||'';sync();sub.value=product.identity?.boutique_subcategory_key||'';cat.addEventListener('change',sync);
+      btn(section,'Enregistrer le classement',()=>void run(async()=>{
+        const c=cat.value,s=sub.value;if(!taxonomy.some(x=>x.key===c&&x.subcategories.some(y=>y.key===s&&y.is_active===true)))throw Error('Paire de classement invalide');
+        const before=await read();if(before.identity?.boutique_category_key===c&&before.identity?.boutique_subcategory_key===s){status.textContent='Aucun changement.';return;}
+        await write('/products/'+path+'/classify',{category:c,subcategory:s},d=>d.identity?.boutique_category_key===c&&d.identity?.boutique_subcategory_key===s&&d.identity?.customs_category===before.identity?.customs_category);
+      }));
+    }
+    const media=product.media?.gallery||[],eligible=media.filter(m=>m.media_id&&m.cover_eligible===true);
+    if(eligible.length){
+      const section=add(slot,'details');add(section,'summary','Photo de couverture');
+      add(section,'p','Seuls les médias actifs dont le contrôle visuel est validé peuvent devenir la couverture.');
+      const chosen=choose(section,'Photo de couverture',[['','Choisir…'],...eligible.map((m,i)=>[m.media_id,(m.alt||'Photo')+' · '+(i+1)])]);
+      const preview=add(section,'div');const showPhoto=()=>{preview.replaceChildren();const m=eligible.find(x=>x.media_id===chosen.value);if(!m)return;try{const u=new URL(m.url);if(u.protocol==='https:'&&!u.username&&!u.password){const img=add(preview,'img');img.src=u.href;img.alt=m.alt||'Photo sélectionnée';img.referrerPolicy='no-referrer';img.className='km-catalog-cover-preview';}}catch{}};
+      chosen.addEventListener('change',showPhoto);const cover=eligible.find(m=>m.display_order===-1);if(cover){chosen.value=cover.media_id;showPhoto();}
+      btn(section,'Enregistrer la couverture',()=>void run(async()=>{
+        const id=chosen.value,before=await read();if(!before.media?.gallery?.some(m=>m.media_id===id&&m.cover_eligible===true))throw Error('Média non éligible');
+        if(before.media.gallery.some(m=>m.media_id===id&&m.display_order===-1)){status.textContent='Aucun changement.';return;}
+        await write('/products/'+path+'/update',{editorial:{cover_media_id:id}},d=>d.media?.gallery?.some(m=>m.media_id===id&&m.display_order===-1)===true);
+      }));
+    }
+    if(product.quality?.product_ref===ref&&typeof product.quality.frozen==='boolean'){
+      const section=add(slot,'details');add(section,'summary','Qualité et gel des ventes');
+      const q=product.quality;add(section,'p',q.frozen?'Ventes gelées globalement':'Aucun gel actif');
+      add(section,'p','Les commandes déjà engagées restent inchangées. Un retour client ne déclenche pas automatiquement un gel.');
+      if(q.activeHold)add(section,'p',[q.activeHold.reason,q.activeHold.comment].filter(Boolean).join(' · '));
+      const note=field(section,'Remarque qualité','',2000);
+      btn(section,'Enregistrer la remarque',()=>void run(async()=>{
+        const comment=note.value.trim();if(comment.length<5)throw Error('Remarque : 5 caractères minimum');
+        await read();await write('/products/'+path+'/quality/note',{comment},(d,r)=>r?.product_ref===ref&&r.action==='note'&&!!r.noted_at&&d.quality?.notes?.some(n=>n.note===comment&&new Date(n.created_at).getTime()===new Date(r.noted_at).getTime())===true);
+      }));
+      const reason=q.frozen?null:choose(section,'Motif de gel',[['','Choisir…'],['safety','Sécurité'],['defect','Défaut'],['repeated_returns','Retours répétés'],['quality_review','Contrôle qualité'],['other','Autre']]);
+      const comment=field(section,q.frozen?'Motif de levée du gel':'Justification du gel','',2000);
+      const confirmation=add(section,'label',q.frozen?'Je confirme la levée du gel global.':'Je confirme le gel des ventes sur tous les marchés.');const check=add(confirmation,'input');check.type='checkbox';
+      btn(section,q.frozen?'Lever le gel':'Geler les ventes',()=>void run(async()=>{
+        const c=comment.value.trim(),r=reason?.value;if(!check.checked||c.length<10||(!q.frozen&&!r))throw Error('Confirmation et justification explicite requises');
+        const before=await read();if(before.quality?.frozen!==q.frozen)throw Error('État qualité modifié');
+        const action=q.frozen?'release':'freeze';
+        await write('/products/'+path+'/quality/'+action,{comment:c,...(reason?{reason:r}:{})},(d,receipt)=>{
+          if(d.quality?.frozen!==!q.frozen||receipt?.product_ref!==ref||receipt.action!==action)return false;
+          return q.frozen?d.quality.history?.some(h=>h.release_comment===c&&!!receipt.released_at&&new Date(h.released_at).getTime()===new Date(receipt.released_at).getTime())===true:d.quality.activeHold?.comment===c&&d.quality.activeHold?.reason===r&&!!receipt.frozen_at&&new Date(d.quality.activeHold.frozen_at).getTime()===new Date(receipt.frozen_at).getTime();
+        });
+      }));
+    }
     if(candidate(product)){
       const french=add(slot,'details');add(french,'summary','Préparation française');
       const name=field(french,'Titre français',product.identity?.title_fr),description=field(french,'Description française',product.identity?.description_fr);
