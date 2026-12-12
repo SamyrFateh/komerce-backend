@@ -31,6 +31,16 @@ describe('Expéditions V44 : transport', () => {
     expect(failed).toContain('Liste des dossiers indisponible');
     expect(failed).toContain('Lecture des dossiers impossible');
   });
+  test('transport : dossier relu une fois, les gestes portent sa référence exacte sans sélecteur redondant', () => {
+    const w = load('public/dashboards/v44/bridge/transport.js');
+    const active = { ...base, role: 'agent_transitaire', journey: { shipment: { reference: 'INT-2', stage: 'in_transit' }, box_journey: { boxes: [] } } };
+    const html = w.KomerceV44Transport(active, null);
+    expect(html.match(/<select name="reference" data-pick>/g)).toHaveLength(2); // dossier + colis indépendant
+    expect(html.match(/<input type="hidden" name="reference" value="INT-2">/g)).toHaveLength(3);
+    expect(html).toContain('value="INT-2" selected');
+    expect(html).toContain('class="v44-logistics-context"');
+    expect(w.KomerceV44Transport({ ...active, journeys: null }, null)).toContain('data-w="boxScan" disabled');
+  });
   test('transport : dossier imposé par le contexte = lecture seule, pas une saisie', () => {
     const html = load('public/dashboards/v44/bridge/transport.js').KomerceV44Transport(base, 'INT-2');
     expect(html).toContain('readonly value="INT-2"');
