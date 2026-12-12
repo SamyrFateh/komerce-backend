@@ -269,3 +269,22 @@ test('N21 qualifies only the proven forward portion of direct N22 with exact ses
  expect(()=>inline.validateCheckpoint('N21',p,{...b,foreign_relais_id:actorScope.relais_id})).toThrow('LOCAL_INLINE_N21_SCOPE');
  expect(()=>inline.validateCheckpoint('N21',p,{...b,write_end:5})).toThrow('LOCAL_INLINE_N21_WRITE_ORDER');
 });
+
+test('N25 uses the exact N26b intake checkpoint before administrative wallet credit',()=>{
+ const request='55555555-5555-4555-8555-555555555555',item='66666666-6666-4666-8666-666666666666',wallet='77777777-7777-4777-8777-777777777777',root='/api/relay/returns';
+ const attempts=[{label:'sav-duplicate-dossier',http:409,replayed:false},{label:'sav-replay-intake',http:200,replayed:true},{label:'sav-altered-intake',http:409,replayed:false}];
+ const ack=(key,endpoint,http)=>({key,endpoint,http,state:'HTTP_ACK'}),writes=[ack('sav-create',root,201),ack('sav-intake',root+'/intake',201),...attempts.map((z,j)=>ack(z.label,j===0?root:root+'/intake',z.http))];
+ const oracle={dossiers:1,physical_receipts:1,compensations:0,wallet_credits:0,refunds:0,stock_unchanged:true,dossier_status:'open'};
+ const b={profile:'N25',status:'PASS',order,request_id:request,item_id:item,relay_id:actorScope.relais_id,receipt:{request_id:request,relay_id:actorScope.relais_id,quantity:1},stock_before:4,attempts,oracle,finance:{},screenshot:'a'.repeat(64),write_start:1,write_end:6,writes};
+ const decision={request_id:request,movement:'wallet_credit',currency:'KMF',wallet_transaction_id:wallet};
+ const final={dossiers:1,physical_receipts:1,wallet_receipts:1,wallet_transaction_id:wallet,payer_matches_order:true,refunds:0,psp_intents:0,stock_unchanged:true};
+ const p={...identity,schema:'G6_LOCAL_STOCK_V1',scenario_id:'N26b',market:'KM',order,actor_scope:actorScope,external_effects:false,full_chain_certified:false,certified:false,verdict:'LOCAL_N26b_SAV_TECHNICAL_ONLY',writes:[ack('confirm','/api/pickup/client-session/x/confirm',200),...writes,ack('sav-wallet',root+'/'+request+'/compensation',201)],checkpoint_refusals:{N25:b}};
+ p.steps=require('../../scripts/recette/canonical/stage-registry').N26B_STAGE_IDS.map(id=>({id,state:'PASS',evidence_sha256:'a'.repeat(64),proof:id==='BUYER'?{order}:id==='N26B_SAV_COMPENSATION_DECISION'?{request_id:request,stock_before:4,attempts,decision}:id==='N26B_SAV_COMPENSATION_ORACLE'?{oracle:final}:{}}));
+ const src={key:'N26-N26b-KM',sha256:'d'.repeat(64),proof:p},c=cell('N25-KM'),res=inline.makeResult('N25',src,identity);expect(positive(c,res,identity)).toBe(true);expect(inline.assertLink(c,res,src,identity)).toBe(true);
+ expect(res).toMatchObject({refusal_posts:2,committed_business_effects:2,authorized_dossier_and_intake_posts:2,idempotent_replays:1,automatic_compensations:0});
+ expect(()=>inline.validateCheckpoint('N25',p,{...b,oracle:{...oracle,wallet_credits:1}})).toThrow('LOCAL_INLINE_N25_ORACLE');
+ expect(()=>inline.validateCheckpoint('N25',p,{...b,attempts:attempts.map((z,j)=>j===1?{...z,replayed:false}:z)})).toThrow('LOCAL_INLINE_N25_ATTEMPTS');
+ expect(()=>inline.validateCheckpoint('N25',p,{...b,write_end:5})).toThrow('LOCAL_INLINE_N25_WRITE_ORDER');
+ expect(inline.eligible([{key:'N25-KM',status:'NOT_RUN'}],'N26-N26b-KM')).toEqual(['N25']);
+ expect(require('../../scripts/recette/local/campaign-sweep').executionIndices([c,cell('N26-N26b-KM')])).toEqual([1,0]);
+});

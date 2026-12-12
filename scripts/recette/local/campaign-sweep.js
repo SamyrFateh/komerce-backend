@@ -113,8 +113,11 @@ function prerequisite(c,inventory,version){
 // launching Chromium or recording any business write.
 // Preserve persisted ledger order; only schedule the stronger KM N22 before N21.
 function executionIndices(cells){
- const indices=cells.map((_,j)=>j),a=cells.findIndex(c=>c.key==='N21-KM'),b=cells.findIndex(c=>c.key==='N22-KM');
- if(a>=0&&b>a){indices.splice(b,1);indices.splice(a,0,b);}
+ const indices=cells.map((_,j)=>j);
+ for(const [target,source] of [['N21-KM','N22-KM'],['N25-KM','N26-N26b-KM']]){
+  const a=indices.findIndex(j=>cells[j].key===target),b=indices.findIndex(j=>cells[j].key===source);
+  if(a>=0&&b>a){const [index]=indices.splice(b,1);indices.splice(a,0,index);}
+ }
  return indices;
 }
 function reuseRelayAdmission(c,rows){

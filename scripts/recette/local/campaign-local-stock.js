@@ -101,7 +101,7 @@ async function run(args){
 }
 async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null,isolatedN26a=null,admissionOnly=false,inlineRefusals=[]}){
  const inline=require('./campaign-inline-refusals');
- check(Array.isArray(inlineRefusals)&&inlineRefusals.every(p=>inline.PROFILES.includes(p))&&new Set(inlineRefusals).size===inlineRefusals.length&&(!inlineRefusals.length||market==='KM'&&!admissionOnly&&(scenario==='M01'&&configuration==='C01'&&importPrefix&&inlineRefusals.every(p=>inline.sourceKey(p)===inline.SOURCE)||['N21','N22'].includes(scenario)&&!importPrefix&&inlineRefusals.every(p=>inline.sourceKeys(p).includes(scenario+'-KM')))),'LOCAL_INLINE_REFUSAL_ADMISSION_SCOPE');
+ check(Array.isArray(inlineRefusals)&&inlineRefusals.every(p=>inline.PROFILES.includes(p))&&new Set(inlineRefusals).size===inlineRefusals.length&&(!inlineRefusals.length||market==='KM'&&!admissionOnly&&(scenario==='M01'&&configuration==='C01'&&importPrefix&&inlineRefusals.every(p=>inline.sourceKey(p)===inline.SOURCE)||['N21','N22'].includes(scenario)&&!importPrefix&&inlineRefusals.every(p=>inline.sourceKeys(p).includes(scenario+'-KM'))||scenario==='N26b'&&!importPrefix&&inlineRefusals.every(p=>p==='N25'))),'LOCAL_INLINE_REFUSAL_ADMISSION_SCOPE');
  const activeInline=[...inlineRefusals];let inlineRestricted=null;
  const vendorEdge=['N11','N12','N13','N14','N27','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N36','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
@@ -1158,7 +1158,14 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   const oracle=mixed?{...(await mixedOracle.assertMixedPhase(db,order.id,'local_collected')),isolation:await localIsolation()}:await oracles.assertNoHubOrTransport(db,order.id,'collected');
   pass('LOCAL_CLIENT_PICKUP',{oracle,screenshot:await shot(relay,'04-pickup'),manual_v2_attestation:true});
   if(savEdge){
-   report.sav=await relayEdges.sav({scenario,db,order,scope,relay,actor,market:MARKET,BASE,stage,pass,post,attest,persistIntent,report,save,shot,humanGoto,humanFill,humanClick,humanSelect,negative:req('./scripts/recette/canonical/negative-scenarios'),oracles});
+   let onN25=null;
+   if(activeInline.includes('N25')){
+    check(scenario==='N26b'&&MARKET==='KM'&&lockHeld,'LOCAL_INLINE_N25_RUNTIME_SCOPE');
+    const all=(report.checkpoint_refusals??={});check(!all.N25,'LOCAL_INLINE_N25_ALREADY_RUN');
+    const b=all.N25={profile:'N25',status:'RUNNING',order:{...order},relay_id:scope.relais_id,write_start:report.writes.length};save();
+    onN25=proof=>{check(b.status==='RUNNING'&&report.writes.length===b.write_start+5,'LOCAL_INLINE_N25_WRITE_RANGE');Object.assign(b,proof,{write_end:report.writes.length,writes:report.writes.slice(b.write_start),status:'PASS'});save();console.log('[VERT CHECKPOINT] N25');};
+   }
+   report.sav=await relayEdges.sav({scenario,db,order,scope,relay,actor,market:MARKET,BASE,stage,pass,post,attest,persistIntent,report,save,shot,humanGoto,humanFill,humanClick,humanSelect,negative:req('./scripts/recette/canonical/negative-scenarios'),oracles,onN25});
    assertFinished();await attest();report.verdict='LOCAL_'+scenario+'_SAV_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Native SAV and internal wallet only; no external payment; not yet executed in global campaign'];save();fs.unlinkSync(lock);lockHeld=false;return report;
   }
   if(mixed){

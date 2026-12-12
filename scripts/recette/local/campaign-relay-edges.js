@@ -270,7 +270,8 @@ async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,pe
 
 // N25/N26b: only a SAV suffix after M02. Reuse the canonical returns and finance
 // screens and their exact request contracts; no synthetic SQL state or PSP.
-async function sav({scenario,db,order,scope,relay,actor,market,BASE,stage,pass,post,attest,persistIntent,report,save,shot,humanGoto,humanFill,humanClick,humanSelect,negative,oracles}){
+async function sav({scenario,db,order,scope,relay,actor,market,BASE,stage,pass,post,attest,persistIntent,report,save,shot,humanGoto,humanFill,humanClick,humanSelect,negative,oracles,onN25=null}){
+ check(!onN25||scenario==='N26b'&&market==='KM','LOCAL_INLINE_N25_SCOPE');
  check(['N25','N26b'].includes(scenario)&&BASE==='http://127.0.0.1:3917'&&relay.identity.id===scope.agent_id,'LOCAL_SAV_SCOPE');
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const rows=await q("SELECT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.simulation_scope,i.id item_id FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=$1",[order.id]);
@@ -316,6 +317,13 @@ async function sav({scenario,db,order,scope,relay,actor,market,BASE,stage,pass,p
  const duplicate=await probe('sav-duplicate-dossier','/api/relay/returns',body);check([400,409,422].includes(duplicate.http),'LOCAL_SAV_DUPLICATE_DOSSIER_ACCEPTED');await single();
  const replay=await probe('sav-replay-intake','/api/relay/returns/intake',want);check(replay.http===200&&replay.replayed,'LOCAL_SAV_INTAKE_REPLAY_DRIFT');await single();
  const altered=await probe('sav-altered-intake','/api/relay/returns/intake',{...want,observation:want.observation+' seconde reprise'});check([400,409,422].includes(altered.http),'LOCAL_SAV_DOUBLE_INTAKE_ACCEPTED');await single();
+ if(onN25){
+  await attest();check(relay.blocked.length===0&&!relay.ticket,'LOCAL_INLINE_N25_UNEXPECTED_WRITE');
+  const oracle=await single(),finance=await oracles.financeOracle(db,{orderId:order.id,reference:order.reference});
+  const receipts=await q('SELECT request_id,relay_id,quantity FROM relay_product_return_receipts WHERE request_id=$1',[requestId]);
+  check(receipts.length===1&&receipts[0].relay_id===scope.relais_id&&Number(receipts[0].quantity)===1,'LOCAL_INLINE_N25_RECEIPT_SCOPE');
+  onN25({request_id:requestId,item_id:o.item_id,receipt:receipts[0],stock_before:before,attempts:attempts.map(x=>({...x})),oracle,finance,screenshot:await shot(relay,'n25-before-compensation')});
+ }
  let decision=null;
  if(scenario==='N26b'){
   const admin=await actor('admin'),p=admin.page;
