@@ -111,6 +111,12 @@ function prerequisite(c,inventory,version){
 // destructive relay branches opt out of repeating the same standalone census;
 // runLeg still reselects and validates actors, basket, scope and target before
 // launching Chromium or recording any business write.
+// Preserve persisted ledger order; only schedule the stronger KM N22 before N21.
+function executionIndices(cells){
+ const indices=cells.map((_,j)=>j),a=cells.findIndex(c=>c.key==='N21-KM'),b=cells.findIndex(c=>c.key==='N22-KM');
+ if(a>=0&&b>a){indices.splice(b,1);indices.splice(a,0,b);}
+ return indices;
+}
 function reuseRelayAdmission(c,rows){
  return ['N19','N20'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===1&&x.legs[0].status==='READY'&&x.legs[0].verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED');
 }
@@ -205,7 +211,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   const f=path.join(out,x.key+'.proof.json'),b=fs.readFileSync(f);check(hash(b)===x.proof_sha256,'LOCAL_SWEEP_RETAINED_PROOF_DRIFT');const p=JSON.parse(b.toString('utf8'));
   if([reusedSuffix.MODE,inlineRefusals.MODE].includes(p.execution_mode)){
    const c=cells.find(c=>c.key===x.key),src=r.cells.find(z=>z.key===p.source?.key),sc=cells.find(z=>z.key===p.source?.key);
-   check(c&&src?.status==='PASS'&&(p.execution_mode===inlineRefusals.MODE?sc?.key===inlineRefusals.sourceKey(c.profile):sc?.profile==='M01')&&src.proof_sha256===p.source.proof_sha256,'LOCAL_SUFFIX_RETAINED_REFERENCE_MISSING');
+   check(c&&src?.status==='PASS'&&(p.execution_mode===inlineRefusals.MODE?inlineRefusals.sourceKeys(c.profile).includes(sc?.key):sc?.profile==='M01')&&src.proof_sha256===p.source.proof_sha256,'LOCAL_SUFFIX_RETAINED_REFERENCE_MISSING');
    const sourceProof=verifyProof(src);check(positive(sc,sourceProof,identity),'LOCAL_SUFFIX_RETAINED_REFERENCE_DRIFT');
    (p.execution_mode===inlineRefusals.MODE?inlineRefusals:reusedSuffix).assertLink(c,p,{key:src.key,sha256:src.proof_sha256,proof:sourceProof},identity);
   }
@@ -272,7 +278,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   r.bulk_admission.rows.push(a);console.log('[PREVOL '+a.status+'] '+c.key+(a.reason?' '+a.reason:''));
  }
  save();
- for(let j=0;j<cells.length;j++){
+ for(const j of executionIndices(cells)){
   const c=cells[j],x=r.cells[j];
   if(['PASS','HISTORICAL_RECONCILED','REVIEW_REQUIRED'].includes(x.status))continue;
   const row=byKey.get(x.key);
@@ -283,15 +289,16 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   }catch(e){x.status='REVIEW_REQUIRED';x.reason=clean(e);save();continue;}
   // Consume actual checkpoint refusals from the nominal proof, never rerun its prefix.
   if(inlineRefusals.PROFILES.includes(c.profile)&&c.market==='KM'){
-   const src=r.cells.find(z=>z.key===inlineRefusals.sourceKey(c.profile)&&z.status==='PASS');
-   if(src){
+   let consumed=false;
+   for(const key of inlineRefusals.sourceKeys(c.profile)){
+    const src=r.cells.find(z=>z.key===key&&z.status==='PASS');if(!src)continue;
     const proof=verifyProof(src);
-    if(proof.checkpoint_refusals?.[c.profile]){
-     try{const p=inlineRefusals.makeResult(c.profile,{key:src.key,sha256:src.proof_sha256,proof},identity);record(c,x,p);console.log('[VERT CHECKPOINT CONSERVE] '+c.key);}
-     catch(e){x.status='REVIEW_REQUIRED';x.reason=clean(e);x.blockers=[];}
-     save();continue;
-    }
+    if(!proof.checkpoint_refusals?.[c.profile])continue;
+    try{const p=inlineRefusals.makeResult(c.profile,{key:src.key,sha256:src.proof_sha256,proof},identity);record(c,x,p);console.log('[VERT CHECKPOINT CONSERVE] '+c.key);}
+    catch(e){x.status='REVIEW_REQUIRED';x.reason=clean(e);x.blockers=[];}
+    save();consumed=true;break;
    }
+   if(consumed)continue;
   }
   // N35/N37 are fresh read-only suffixes on a committed, same-market nominal order.
   // No fallback to a full transaction, even if the required source is missing.
@@ -342,7 +349,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    await attest();
   }
   // If the source failed after a possible write, never replay its requested side probes.
-  for(const key of inlineRefusals.holdUncertain(r.cells,requestedInline,x.status))console.log('[REVUE CHECKPOINT] '+key);
+  for(const key of inlineRefusals.holdUncertain(r.cells,requestedInline,x.status,c.key))console.log('[REVUE CHECKPOINT] '+key);
   x.attempts.at(-1).ended_at=new Date().toISOString();x.attempts.at(-1).status=x.status;x.attempts.at(-1).reason=x.reason||null;r.pending_cell=null;save();
   console.log((x.status==='PASS'?'[VERT] ':'[ROUGE] ')+c.key+' '+(x.reason||x.verdict));
  }
@@ -351,4 +358,4 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,safety_hold:r.safety_hold,pending_write:r.pending_write},null,2));
  return {report:file,pass_number:r.pass_number,summary:r.summary,safety_hold:r.safety_hold,pending_write:r.pending_write,certified:false,verdict:r.verdict};
 }
-module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission};
+module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices};

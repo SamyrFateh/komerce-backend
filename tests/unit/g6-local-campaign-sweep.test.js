@@ -245,3 +245,27 @@ test('N29 uses only N21 direct same-market evidence and two real refusals before
  expect(inline.eligible([{key:'N29-KM',status:'NOT_RUN'}],'N21-KM')).toEqual(['N29']);
  expect(inline.eligible([{key:'N29-KM',status:'NOT_RUN'}])).toEqual([]);
 });
+
+test('N22 precedes N21 without reindexing persisted cells and requests N21/N29 only when pending',()=>{
+ const {executionIndices}=require('../../scripts/recette/local/campaign-sweep');
+ const cells=[cell('N21-KM'),cell('N21-CM'),cell('N22-KM'),cell('N29-KM')];
+ expect(executionIndices(cells)).toEqual([2,0,1,3]);expect(cells[0].key).toBe('N21-KM');
+ expect(inline.eligible([{key:'N21-KM',status:'NOT_RUN'},{key:'N29-KM',status:'PREREQ'}],'N22-KM')).toEqual(['N21','N29']);
+ expect(inline.eligible([{key:'N21-KM',status:'PASS'},{key:'N29-KM',status:'REVIEW_REQUIRED'}],'N22-KM')).toEqual([]);
+ const ledger=[{key:'N21-KM',status:'NOT_RUN'},{key:'N29-KM',status:'NOT_RUN'}];expect(inline.holdUncertain(ledger,['N21','N29'],'REVIEW_REQUIRED','N22-KM')).toEqual(['N21-KM','N29-KM']);expect(ledger.every(x=>x.source_reference.key==='N22-KM')).toBe(true);
+});
+test('N21 qualifies only the proven forward portion of direct N22 with exact session and nonmutating order',()=>{
+ const sid='55555555-5555-4555-8555-555555555555',foreign='66666666-6666-4666-8666-666666666666',otherRelay='77777777-7777-4777-8777-777777777777',second='88888888-8888-4888-8888-888888888888',root='/api/pickup/client-session';
+ const labels=['foreign-valid-credential','foreign-session-read','order_by_id','order_by_ref','parcels','relay_list','foreign-scan','foreign-confirm','cleanup'];
+ const attempts=labels.map((label,j)=>({label,http:j===8?200:403,via:j>=1&&j<=5?'API_GET':'API_PROBE'}));
+ const ack=(key,endpoint,http)=>({key,endpoint,http,state:'HTTP_ACK'}),writes=[ack('edge-foreign-valid-credential',root+'/open',403),ack('open',root+'/open',200),ack('edge-foreign-scan',root+'/'+sid+'/scan',403),ack('edge-foreign-confirm',root+'/'+sid+'/confirm',403),ack('edge-cleanup',root+'/'+sid+'/cancel',200)];
+ const before={status:'available',collected_scans:0,qty_collected:0},evidence={attempts,credential_recorded:false,legitimate_session_read:true,legitimate_order_read:true,session_id:sid,foreign_agent_id:foreign,foreign_relais_id:otherRelay};
+ const b={profile:'N21',status:'PASS',order,session_id:sid,agent_id:actorScope.agent_id,foreign_agent_id:foreign,foreign_relais_id:otherRelay,evidence,oracle:{order_status:'available',collected_scans:0,session_status:'CANCELLED',selected:0,before,after:{...before}},screenshot:'a'.repeat(64),write_start:1,write_end:6,writes};
+ const p={...identity,schema:'G6_LOCAL_STOCK_V1',scenario_id:'N22',market:'KM',order,actor_scope:actorScope,external_effects:false,full_chain_certified:false,verdict:expected(cell('N22-KM')),writes:[ack('credential',root+'/credential',201),...writes,ack('edge-b-credential',root+'/credential',201)],checkpoint_refusals:{N21:b}};
+ p.steps=require('../../scripts/recette/canonical/stage-registry').N22_STAGE_IDS.map(id=>({id,state:'PASS',evidence_sha256:'a'.repeat(64),proof:id==='BUYER'?{order}:id==='N22_TWO_RELAYS_ATTEMPTS'?{bidirectional:true,second_order_id:second,attempts}:id==='N22_TWO_RELAYS_ORACLE'?{order_status:'available',collected_scans:0,session_status:'CANCELLED'}:{}}));
+ const src={key:'N22-KM',sha256:'d'.repeat(64),proof:p},c=cell('N21-KM'),res=inline.makeResult('N21',src,identity);expect(positive(c,res,identity)).toBe(true);expect(inline.assertLink(c,res,src,identity)).toBe(true);
+ expect(res).toMatchObject({refusal_posts:3,authorized_session_open_and_cancel_posts:2});
+ expect(()=>inline.validateCheckpoint('N21',p,{...b,oracle:{...b.oracle,after:{...before,qty_collected:1}}})).toThrow('LOCAL_INLINE_N21_ORACLE');
+ expect(()=>inline.validateCheckpoint('N21',p,{...b,foreign_relais_id:actorScope.relais_id})).toThrow('LOCAL_INLINE_N21_SCOPE');
+ expect(()=>inline.validateCheckpoint('N21',p,{...b,write_end:5})).toThrow('LOCAL_INLINE_N21_WRITE_ORDER');
+});

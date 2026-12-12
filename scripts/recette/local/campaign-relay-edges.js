@@ -127,7 +127,7 @@ async function run(d){
 // V44 variant: reuse the nominal M02 buyer/cash/receipt/credential/open/scan.
 // Only the scenario-specific action changes. All probes remain confined to the
 // just-issued session of a marked fixture, and never persist its credential.
-async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,persistIntent,report,save,BASE,oracles,negative,secondOrder,refs}){
+async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,persistIntent,report,save,BASE,oracles,negative,secondOrder,refs,onForwardProof=null}){
  check(['N21','N22','N23','N24','N29'].includes(scenario)&&BASE==='http://127.0.0.1:3917'&&relay.identity.id===scope.agent_id&&client.identity.id===scope.user_id,'LOCAL_RELAY_EDGE_SCOPE');
  const root='/api/pickup/client-session',url=root+'/'+sid,attempts=[];
  const q=async(s,p)=>(await db.query(s,p)).rows;
@@ -203,6 +203,7 @@ async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,pe
   const cancelled=await call(relay,'cleanup',url+'/cancel',{});check(cancelled.http===200&&cancelled.body.cancelled===true&&(await session()).status==='CANCELLED','LOCAL_N21_CLEANUP_UNPROVEN');
   await clean();
   if(scenario==='N22'){
+   if(onForwardProof){const fin=await session(),after=await snap(db,order.id);check(fin.status==='CANCELLED'&&fin.selected===0&&unchanged(baseline,after,{allowAttempts:false}),'LOCAL_INLINE_N21_FORWARD_ORACLE');await onForwardProof({session_id:sid,foreign_agent_id:other.identity.id,foreign_relais_id:other.identity.relais_id,attempts:attempts.map(x=>({...x})),credential_recorded:false,legitimate_session_read:true,legitimate_order_read:true},{order_status:after.status,collected_scans:after.collected_scans,session_status:fin.status,selected:fin.selected,before:baseline,after});}
    check(secondOrder&&other.identity.relais_id===secondOrder.relais_id&&secondOrder.user_id!==scope.user_id,'LOCAL_N22_SECOND_SCOPE');
    const b=secondOrder,baseB=await snap(db,b.id),buyerB=await actor('client2');
    check(buyerB.identity.id===b.user_id&&baseB.status==='available'&&baseB.collected_scans===0,'LOCAL_N22_SECOND_BASELINE');

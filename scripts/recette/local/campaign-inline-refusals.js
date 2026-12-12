@@ -11,22 +11,23 @@ const {isDeepStrictEqual:equal}=require('node:util');
 const {acceptRefusal}=require('./campaign-import-purchasing-edge');
 const {assertSource}=require('./campaign-reused-suffix');
 const MODE='INLINE_NOMINAL_CHECKPOINT_V1',SOURCE='M01-C01-KM';
-const PROFILES=Object.freeze(['N11','N12','N16','N17','N18','N29']);
+const PROFILES=Object.freeze(['N11','N12','N16','N17','N18','N21','N29']);
 const STAGES=Object.freeze({N11:['N11_PO_NO_COMMITMENT_ATTEMPT','N11_NO_ENGAGEMENT_ORACLE'],N12:['N12_PAYMENT_SINGLE_VALIDATOR','N12_NO_PAYMENT_ORACLE']});
 const check=(v,c)=>{if(!v)throw Error(c);};
 const UUID=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,HASH=/^[a-f0-9]{64}$/;
-const sourceKey=profile=>profile==='N29'?'N21-KM':SOURCE;
+const sourceKeys=profile=>profile==='N21'?['N22-KM']:profile==='N29'?['N22-KM','N21-KM']:[SOURCE];
+const sourceKey=profile=>sourceKeys(profile)[0];
 function eligible(ledger,source=SOURCE){
- return PROFILES.filter(p=>sourceKey(p)===source&&ledger.some(x=>x.key===p+'-KM'&&['NOT_RUN','PREREQ','SAFE_RETRY'].includes(x.status)));
+ return PROFILES.filter(p=>sourceKeys(p).includes(source)&&ledger.some(x=>x.key===p+'-KM'&&['NOT_RUN','PREREQ','SAFE_RETRY'].includes(x.status)));
 }
-function holdUncertain(ledger,requested,sourceStatus){
+function holdUncertain(ledger,requested,sourceStatus,source=null){
  if(sourceStatus!=='REVIEW_REQUIRED')return [];
  const held=[];
  for(const profile of requested||[]){
   const x=ledger.find(z=>z.key===profile+'-KM');
   if(!PROFILES.includes(profile)||!x||!['NOT_RUN','PREREQ','SAFE_RETRY'].includes(x.status))continue;
   x.prior_classification={status:x.status,reason:x.reason||null,blockers:x.blockers||[]};
-  x.status='REVIEW_REQUIRED';x.reason='LOCAL_INLINE_REFUSAL_SOURCE_UNCERTAIN';x.blockers=[x.reason];x.source_reference={key:sourceKey(profile)};held.push(x.key);
+  x.status='REVIEW_REQUIRED';x.reason='LOCAL_INLINE_REFUSAL_SOURCE_UNCERTAIN';x.blockers=[x.reason];x.source_reference={key:source||sourceKey(profile)};held.push(x.key);
  }
  return held;
 }
@@ -86,14 +87,29 @@ function validateN29(p,b){
  return true;
 }
 function assertRelaySource(source,identity){
- const p=source.proof,stages=require('../canonical/stage-registry').N21_STAGE_IDS;
- check(source.key==='N21-KM'&&HASH.test(source.sha256||'')&&p?.schema==='G6_LOCAL_STOCK_V1'&&p.scenario_id==='N21'&&p.market==='KM'&&p.sha===identity.sha&&p.db_fingerprint===identity.db_fingerprint&&p.external_effects===false&&p.full_chain_certified===false&&p.verdict==='LOCAL_N21_V2_TECHNICAL_ONLY'&&p.execution_mode!==MODE,'LOCAL_INLINE_N29_SOURCE');
+ const p=source.proof,profile=source.key==='N22-KM'?'N22':'N21',stages=require('../canonical/stage-registry')[profile+'_STAGE_IDS'];
+ check(source.key===profile+'-KM'&&HASH.test(source.sha256||'')&&p?.schema==='G6_LOCAL_STOCK_V1'&&p.scenario_id===profile&&p.market==='KM'&&p.sha===identity.sha&&p.db_fingerprint===identity.db_fingerprint&&p.external_effects===false&&p.full_chain_certified===false&&p.verdict==='LOCAL_'+profile+'_V2_TECHNICAL_ONLY'&&p.execution_mode!==MODE,'LOCAL_INLINE_N29_SOURCE');
  check(UUID.test(p.order?.id||'')&&p.order.reference?.startsWith('KM-')&&p.steps?.length===stages.length&&p.steps.every((z,j)=>z.id===stages[j]&&z.state==='PASS'&&HASH.test(z.evidence_sha256||''))&&p.steps[0].proof?.order?.id===p.order.id&&p.steps[0].proof?.order?.reference===p.order.reference&&p.writes?.length>0&&p.writes.every(z=>z.state==='HTTP_ACK'),'LOCAL_INLINE_N29_SOURCE_PROOF');
  const o=p.steps.at(-1).proof;
  check(o?.order_status==='available'&&o.collected_scans===0&&o.session_status==='CANCELLED','LOCAL_INLINE_N29_SOURCE_ORACLE');
  return p;
 }
+function validateN21(p,b){
+ check(b?.profile==='N21'&&b.status==='PASS'&&p.scenario_id==='N22'&&equal(b.order,p.order)&&[b.session_id,b.agent_id,b.foreign_agent_id,b.foreign_relais_id].every(x=>UUID.test(x||''))&&b.agent_id===p.actor_scope?.agent_id&&b.foreign_agent_id!==b.agent_id&&b.foreign_relais_id!==p.actor_scope?.relais_id,'LOCAL_INLINE_N21_SCOPE');
+ const e=b.evidence,o=b.oracle,labels=['foreign-valid-credential','foreign-session-read','order_by_id','order_by_ref','parcels','relay_list','foreign-scan','foreign-confirm','cleanup'];
+ check(e?.credential_recorded===false&&e.legitimate_session_read===true&&e.legitimate_order_read===true&&e.session_id===b.session_id&&e.foreign_agent_id===b.foreign_agent_id&&e.foreign_relais_id===b.foreign_relais_id&&e.attempts?.length===labels.length&&e.attempts.every((z,j)=>z.label===labels[j]&&z.via===(j>=1&&j<=5?'API_GET':'API_PROBE')&&(j===8?z.http===200:j>=2&&j<=5?[200,403,404].includes(z.http):[403,404].includes(z.http)))&&HASH.test(b.screenshot||''),'LOCAL_INLINE_N21_ATTEMPTS');
+ check(o?.order_status==='available'&&o.collected_scans===0&&o.session_status==='CANCELLED'&&o.selected===0&&equal(o.before,o.after)&&o.before?.status==='available'&&o.before.collected_scans===0&&o.before.qty_collected===0,'LOCAL_INLINE_N21_ORACLE');
+ const x=b.write_start,y=b.write_end,w=p.writes,root='/api/pickup/client-session',url=root+'/'+b.session_id;
+ const cases=[['edge-foreign-valid-credential',root+'/open',e.attempts[0].http],['open',root+'/open',200],['edge-foreign-scan',url+'/scan',e.attempts[6].http],['edge-foreign-confirm',url+'/confirm',e.attempts[7].http],['edge-cleanup',url+'/cancel',200]];
+ check(Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=1&&y-x===5&&y<w.length&&w[y]?.key==='edge-b-credential'&&(w[x-1]?.key==='credential'||w[x-1]?.key==='edge-session-expired'&&p.checkpoint_refusals?.N29?.write_end===x),'LOCAL_INLINE_N21_WRITE_ORDER');
+ const writes=w.slice(x,y);
+ check(equal(writes,b.writes)&&cases.every(([key,endpoint,http],j)=>writes[j]?.key===key&&writes[j].endpoint===endpoint&&writes[j].http===http&&writes[j].state==='HTTP_ACK'),'LOCAL_INLINE_N21_WRITE_SCOPE');
+ const final=p.steps.find(z=>z.id==='N22_TWO_RELAYS_ATTEMPTS')?.proof;
+ check(final?.bidirectional===true&&UUID.test(final.second_order_id||'')&&final.second_order_id!==p.order.id&&equal(final.attempts?.slice(0,labels.length),e.attempts),'LOCAL_INLINE_N21_N22_LINK');
+ return true;
+}
 function validateCheckpoint(profile,p,b){
+ if(profile==='N21')return validateN21(p,b);
  if(profile==='N29')return validateN29(p,b);
  if(profile==='N18')return validateN18(p,b);
  if(profile==='N16')return validateN16(p,b);
@@ -114,14 +130,14 @@ function validateCheckpoint(profile,p,b){
  return true;
 }
 function makeResult(profile,source,identity){
- const p=profile==='N29'?assertRelaySource(source,identity):assertSource(source,identity,'KM');check(source.key===sourceKey(profile),'LOCAL_INLINE_REFUSAL_SOURCE');
+ const p=['N21','N29'].includes(profile)?assertRelaySource(source,identity):assertSource(source,identity,'KM');check(sourceKeys(profile).includes(source.key),'LOCAL_INLINE_REFUSAL_SOURCE');
  const b=p.checkpoint_refusals?.[profile];validateCheckpoint(profile,p,b);
- return {schema:'G6_LOCAL_INLINE_REFUSAL_V1',execution_mode:MODE,scenario_id:profile,market:'KM',sha:identity.sha,db_fingerprint:identity.db_fingerprint,order:p.order,source:{key:sourceKey(profile),proof_sha256:source.sha256},checkpoint:b,refusal_posts:profile==='N18'?2:b.writes.length,committed_business_effects:profile==='N18'?2:0,...(profile==='N18'?{authorized_hold_and_release_posts:2,refusal_business_effects:0}:{}),external_effects:false,certified:false,full_chain_certified:false,verdict:'LOCAL_'+profile+(profile==='N29'?'_V2_TECHNICAL_ONLY':['N16','N17','N18'].includes(profile)?'_LOGISTICS_TECHNICAL_ONLY':'_PURCHASING_REFUSAL_TECHNICAL_ONLY'),limits:[profile==='N18'?'Two intentional hold/release writes and two refused writes; canonical PG oracle before local delivery':'Actual refusal probes and independent PG oracles at the nominal checkpoint; later nominal operations are not part of this refusal verdict','No replay of the nominal order; technical qualification only']};
+ return {schema:'G6_LOCAL_INLINE_REFUSAL_V1',execution_mode:MODE,scenario_id:profile,market:'KM',sha:identity.sha,db_fingerprint:identity.db_fingerprint,order:p.order,source:{key:source.key,proof_sha256:source.sha256},checkpoint:b,refusal_posts:profile==='N18'?2:profile==='N21'?3:b.writes.length,committed_business_effects:profile==='N18'?2:0,...(profile==='N18'?{authorized_hold_and_release_posts:2,refusal_business_effects:0}:profile==='N21'?{authorized_session_open_and_cancel_posts:2}:{}),external_effects:false,certified:false,full_chain_certified:false,verdict:'LOCAL_'+profile+(['N21','N29'].includes(profile)?'_V2_TECHNICAL_ONLY':['N16','N17','N18'].includes(profile)?'_LOGISTICS_TECHNICAL_ONLY':'_PURCHASING_REFUSAL_TECHNICAL_ONLY'),limits:[profile==='N18'?'Two intentional hold/release writes and two refused writes; canonical PG oracle before local delivery':'Actual refusal probes and independent PG oracles at the nominal checkpoint; later nominal operations are not part of this refusal verdict','No replay of the nominal order; technical qualification only']};
 }
 function assertResult(c,p){
- return PROFILES.includes(c.profile)&&c.market==='KM'&&p?.schema==='G6_LOCAL_INLINE_REFUSAL_V1'&&p.execution_mode===MODE&&p.source?.key===sourceKey(c.profile)&&HASH.test(p.source.proof_sha256||'')&&p.checkpoint?.profile===c.profile&&p.checkpoint.status==='PASS'&&equal(p.order,p.checkpoint.order)&&p.refusal_posts===(c.profile==='N11'?3:c.profile==='N16'?5:c.profile==='N17'?9:['N18','N29'].includes(c.profile)?2:1)&&p.committed_business_effects===(c.profile==='N18'?2:0)&&(c.profile!=='N18'||p.authorized_hold_and_release_posts===2&&p.refusal_business_effects===0)&&p.external_effects===false&&p.certified===false&&p.full_chain_certified===false;
+ return PROFILES.includes(c.profile)&&c.market==='KM'&&p?.schema==='G6_LOCAL_INLINE_REFUSAL_V1'&&p.execution_mode===MODE&&sourceKeys(c.profile).includes(p.source?.key)&&HASH.test(p.source.proof_sha256||'')&&p.checkpoint?.profile===c.profile&&p.checkpoint.status==='PASS'&&equal(p.order,p.checkpoint.order)&&p.refusal_posts===(c.profile==='N11'?3:c.profile==='N16'?5:c.profile==='N17'?9:c.profile==='N21'?3:['N18','N29'].includes(c.profile)?2:1)&&p.committed_business_effects===(c.profile==='N18'?2:0)&&(c.profile!=='N18'||p.authorized_hold_and_release_posts===2&&p.refusal_business_effects===0)&&(c.profile!=='N21'||p.authorized_session_open_and_cancel_posts===2)&&p.external_effects===false&&p.certified===false&&p.full_chain_certified===false;
 }
 function assertLink(c,result,source,identity){
  check(assertResult(c,result)&&equal(result,makeResult(c.profile,source,identity)),'LOCAL_INLINE_REFUSAL_LINK_DRIFT');return true;
 }
-module.exports={MODE,SOURCE,PROFILES,STAGES,sourceKey,eligible,holdUncertain,validateCheckpoint,makeResult,assertResult,assertLink};
+module.exports={MODE,SOURCE,PROFILES,STAGES,sourceKey,sourceKeys,eligible,holdUncertain,validateCheckpoint,makeResult,assertResult,assertLink};

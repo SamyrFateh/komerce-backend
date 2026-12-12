@@ -101,7 +101,7 @@ async function run(args){
 }
 async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null,isolatedN26a=null,admissionOnly=false,inlineRefusals=[]}){
  const inline=require('./campaign-inline-refusals');
- check(Array.isArray(inlineRefusals)&&inlineRefusals.every(p=>inline.PROFILES.includes(p))&&new Set(inlineRefusals).size===inlineRefusals.length&&(!inlineRefusals.length||market==='KM'&&!admissionOnly&&(scenario==='M01'&&configuration==='C01'&&importPrefix&&inlineRefusals.every(p=>inline.sourceKey(p)===inline.SOURCE)||scenario==='N21'&&!importPrefix&&inlineRefusals.every(p=>p==='N29'))),'LOCAL_INLINE_REFUSAL_ADMISSION_SCOPE');
+ check(Array.isArray(inlineRefusals)&&inlineRefusals.every(p=>inline.PROFILES.includes(p))&&new Set(inlineRefusals).size===inlineRefusals.length&&(!inlineRefusals.length||market==='KM'&&!admissionOnly&&(scenario==='M01'&&configuration==='C01'&&importPrefix&&inlineRefusals.every(p=>inline.sourceKey(p)===inline.SOURCE)||['N21','N22'].includes(scenario)&&!importPrefix&&inlineRefusals.every(p=>inline.sourceKeys(p).includes(scenario+'-KM')))),'LOCAL_INLINE_REFUSAL_ADMISSION_SCOPE');
  const activeInline=[...inlineRefusals];let inlineRestricted=null;
  const vendorEdge=['N11','N12','N13','N14','N27','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N36','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
@@ -1063,9 +1063,15 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   const sessionRows=await q("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND code_hash=$3 AND status='ISSUED' AND expires_at>now()",[scope.user_id,scope.relais_id,hash(code)]);
   check(sessionRows.length===1,'LOCAL_STOCK_CREDENTIAL_PG');const sid=sessionRows[0].id;
   // Use the very same V44 credential and local fixture for each edge. No legacy collect endpoint.
-  const v2edge=relayV2?await relayEdges.v2({scenario,db,order,scope,sid,code,relay,client:c,actor,attest,persistIntent,report,save,BASE,oracles,secondOrder,refs,negative:req('./scripts/recette/canonical/negative-scenarios')}):null;
+  const onForwardProof=activeInline.includes('N21')?async(evidence,oracle)=>{
+   check(scenario==='N22'&&MARKET==='KM'&&lockHeld,'LOCAL_INLINE_N21_RUNTIME_SCOPE');
+   const b=report.checkpoint_refusals?.N21;check(b?.status==='RUNNING'&&evidence.session_id===sid,'LOCAL_INLINE_N21_NOT_RUNNING');
+   b.foreign_agent_id=evidence.foreign_agent_id;b.foreign_relais_id=evidence.foreign_relais_id;b.evidence=evidence;b.oracle=oracle;
+   b.screenshot=await shot(relay,'n21-inline-forward');b.write_end=report.writes.length;b.writes=report.writes.slice(b.write_start,b.write_end);check(b.writes.length===5,'LOCAL_INLINE_N21_WRITE_RANGE');b.status='PASS';save();
+  }:null;
+  const v2edge=relayV2?await relayEdges.v2({scenario,db,order,scope,sid,code,relay,client:c,actor,attest,persistIntent,report,save,BASE,oracles,secondOrder,refs,negative:req('./scripts/recette/canonical/negative-scenarios'),onForwardProof}):null;
   if(activeInline.includes('N29')){
-   check(scenario==='N21'&&MARKET==='KM'&&lockHeld&&v2edge,'LOCAL_INLINE_N29_RUNTIME_SCOPE');
+   check(['N21','N22'].includes(scenario)&&MARKET==='KM'&&lockHeld&&v2edge,'LOCAL_INLINE_N29_RUNTIME_SCOPE');
    const expiredRelay=await actor('relay');
    try{
     check(expiredRelay.ctx!==relay.ctx&&expiredRelay.identity.id===scope.agent_id,'LOCAL_INLINE_N29_CONTEXT_SCOPE');
@@ -1082,6 +1088,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    const facts=await v2edge.oracle();pass(oracleId,facts);assertFinished();await attest();report.verdict='LOCAL_'+scenario+'_V2_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Real V44 local candidate; no external effects; qualification by global campaign remains required'];save();fs.unlinkSync(lock);lockHeld=false;return report;
   };
   if(v2edge&&['N23','N29'].includes(scenario))return await finishEdge(await v2edge.beforeOpen());
+  if(onForwardProof){const all=(report.checkpoint_refusals??={});check(!all.N21,'LOCAL_INLINE_N21_ALREADY_RUN');all.N21={profile:'N21',status:'RUNNING',order:{...order},session_id:sid,agent_id:scope.agent_id,write_start:report.writes.length};save();}
   if(v2edge&&['N21','N22'].includes(scenario))await v2edge.beforeOpen();
   await humanClick(relay.page,pickupCard.locator('[data-do="pickup-open"]'));const field=frame.locator('#pickupCode');check(await field.getAttribute('type')==='password','LOCAL_STOCK_CODE_NOT_MASKED');await humanFill(relay.page,field,code);
   const opened=await uiPost(relay,frame,frame.locator('[data-do="pickup-auth"]'),'open','/api/pickup/client-session/open',{credential:code});
