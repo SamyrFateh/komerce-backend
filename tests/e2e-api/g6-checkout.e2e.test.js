@@ -172,4 +172,39 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     const res=await refuse(c,{});
     expect(res.body.error).toMatch(/combinaison indisponible/i);
   });
+
+  it.each(['KM','CM','CG'])('G6 N31 %s — snapshot checkout conservé et remboursement sur encaissement figé',async label=>{
+    const c=await seed(label);
+    const ok=await post(c);
+    if(ok.body?.order?.id)trackOrder(ok.body.order.id);
+    expect(ok.status).toBe(201);
+    const orderId=ok.body.order.id;
+    const tx=await db.getClient();
+    try{
+      await tx.query('BEGIN');
+      // État initial payé cash sur fixture uniquement; aucun PSP ni envoi externe.
+      await tx.query("UPDATE orders SET payment_status='paid',payment_mode='cash_relais',stripe_payment_id=NULL WHERE id=$1",[orderId]);
+      const {rows:[order]}=await tx.query('SELECT * FROM orders WHERE id=$1',[orderId]);
+      const frozen=order.fx_snapshot;
+      expect(frozen.market.currency).toBe(c.currency);
+      await tx.query("INSERT INTO cash_collections(order_id,amount_kmf,collected_by,relais_id) VALUES($1,$2,$3,$4)",[orderId,order.total_kmf,buyerId,c.relaisId]);
+      await tx.query('UPDATE product_market_price_drafts SET amount=amount+2000 WHERE market_id=$1 AND product_id=$2',[c.marketId,c.productId]);
+      const {processRefund}=require('../../services/refund-service');
+      const {computeClosingRefund}=require('../../services/order-fx-snapshot');
+      const amount=await computeClosingRefund(tx,order,100);
+      expect(amount.kmf).toBe(Number(order.total_kmf));
+      expect(amount.eur).toBe(Number(order.total_eur));
+      const out=await processRefund(tx,order,amount.kmf,amount.eur,amount.type,'N31 test encaissement figé',buyerId);
+      expect(out.method).toBe('wallet_credit');
+      const {rows:[credit]}=await tx.query('SELECT w.user_id,w.currency,t.amount_kmf FROM wallet_transactions t JOIN wallets w ON w.id=t.wallet_id WHERE t.id=$1',[out.walletTxId]);
+      expect(credit).toMatchObject({user_id:buyerId,currency:c.currency});
+      expect(Number(credit.amount_kmf)).toBe(c.currency==='KMF'?Number(order.total_kmf):Number(frozen.market.amount));
+      const {rows:[after]}=await tx.query('SELECT fx_snapshot,total_kmf,total_eur FROM orders WHERE id=$1',[orderId]);
+      expect(after).toEqual({fx_snapshot:frozen,total_kmf:order.total_kmf,total_eur:order.total_eur});
+      const {rows:[refund]}=await tx.query('SELECT amount_kmf,amount_eur,status FROM refunds WHERE order_id=$1',[orderId]);
+      expect(refund.status).toBe('completed');
+      expect(Number(refund.amount_kmf)).toBe(amount.kmf);
+      expect(Number(refund.amount_eur)).toBe(amount.eur);
+    }finally{await tx.query('ROLLBACK');tx.release();}
+  });
 });
