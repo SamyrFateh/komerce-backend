@@ -254,7 +254,8 @@ async function v2({scenario,db,order,scope,sid,code,relay,client,actor,attest,pe
   check(r.success===true&&r.orders?.length===1&&r.orders[0].order_id===order.id&&r.orders[0].units===1&&r.orders[0].order_status==='collected'&&r.orders[0].article_references?.length===1&&r.orders[0].article_references[0].article_reference===art.article_reference,'LOCAL_N24_CONFIRM_SCOPE');
   const fin=await session();check(fin.status==='CONSUMED'&&fin.selected===1,'LOCAL_N24_SESSION_NOT_CONSUMED');
   const items=await q("SELECT i.collection_scan_id,s.scanned_by FROM pickup_client_session_items i JOIN scans s ON s.id=i.collection_scan_id WHERE i.session_id=$1 AND i.order_id=$2 AND s.step='collected'",[sid,order.id]);
-  check(items.length===1&&[scope.agent_id,other.identity.id].includes(items[0].scanned_by),'LOCAL_N24_ATTESTATION_DRIFT');
+  const winner=[relay,other][results.findIndex(r=>r.http===200)].identity.id;
+  check(items.length===1&&items[0].scanned_by===winner,'LOCAL_N24_ATTESTATION_DRIFT');
   await other.ctx.close();return {attempts,credential_recorded:false,collection_scan_id:items[0].collection_scan_id};
  }
  async function oracle(){

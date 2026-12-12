@@ -288,3 +288,28 @@ test('N25 uses the exact N26b intake checkpoint before administrative wallet cre
  expect(inline.eligible([{key:'N25-KM',status:'NOT_RUN'}],'N26-N26b-KM')).toEqual(['N25']);
  expect(require('../../scripts/recette/local/campaign-sweep').executionIndices([c,cell('N26-N26b-KM')])).toEqual([1,0]);
 });
+
+test('N24 and N28 retain distinct effect proofs and skip only redundant ready admissions',()=>{
+ const {validatePickupEffectProof,reuseRelayAdmission}=require('../../scripts/recette/local/campaign-sweep'),stages=require('../../scripts/recette/canonical/stage-registry');
+ const root='/api/pickup/client-session/',sid='55555555-5555-4555-8555-555555555555',url=root+sid;
+ const ack=(key,endpoint,http,state='HTTP_ACK')=>({key,endpoint,http,state});
+ const pg=committed=>({unit_count:1,order_status:committed?'collected':'available',session_status:committed?'CONSUMED':'OPEN',scans:committed?1:0,collected_units:committed?1:0});
+ const read=status=>({http:200,status,via:'NATIVE_VERIFY_CODE_GET'});
+ const make=(profile,action,oracle,confirm)=>({schema:'G6_LOCAL_STOCK_V1',...identity,scenario_id:profile,market:'KM',order,certified:false,full_chain_certified:false,external_effects:false,verdict:expected(cell(profile+'-KM')),steps:stages[profile+'_STAGE_IDS'].map((id,j,all)=>({id,state:'PASS',evidence_sha256:'a'.repeat(64),proof:j===0?{order}:j===all.length-2?action:j===all.length-1?oracle:{}})),writes:[ack('attest-unit',url+'/scan',200),...confirm]});
+ const a24={credential_recorded:false,collection_scan_id:sid,attempts:[{label:'confirm-1',http:409,code:'PICKUP_SESSION_NOT_OPEN',via:'API_PROBE'},{label:'confirm-0',http:200,via:'API_PROBE'}]};
+ const o24={status:'collected',collected_scans:1,qty_collected:1};
+ const p24=make('N24',a24,o24,[ack('edge-confirm-0',url+'/confirm',200),ack('edge-confirm-1',url+'/confirm',409)]);
+ const a28={attempts:['HTTP500','RESPONSE_LOST'].map((kind,j)=>({kind,request_seen:true,client_saw_failure:true,screen_claims_success:false,server_http:j?200:null,screenshot:'a'.repeat(64)})),after_http500:pg(false),after_lost_response:pg(true),retry_before_commit:read('OPEN'),reconcile_after_commit:read('CONSUMED'),committed_before_retry:true,actual_confirm_posts:1};
+ const o28={oracle:{...o24,committed_before_retry:true},final_session:pg(true)};
+ const p28=make('N28',a28,o28,[ack('n28-http500',url+'/confirm',500,'SIMULATED_NO_SERVER_REQUEST'),ack('n28-response_lost',url+'/confirm',200,'SERVER_RESPONSE_LOST_TO_UI')]);
+ for(const [profile,p] of [['N24',p24],['N28',p28]]){
+  const c=cell(profile+'-KM'),row={key:c.key,status:'READY',reason:null,legs:[{status:'READY',verdict:'LOCAL_ADMISSION_READY_NOT_EXECUTED'}]};
+  expect(positive(c,p,identity)).toBe(true);expect(reuseRelayAdmission(c,[row])).toBe(true);
+  expect(reuseRelayAdmission(c,[{...row,status:'BLOCKED'}])).toBe(false);
+  expect(positive(c,{...p,writes:[...p.writes,ack('extra',url+'/confirm',200)]},identity)).toBe(false);
+  expect(validatePickupEffectProof(c,{...p,steps:p.steps.slice(0,-1)})).toBe(false);
+ }
+ expect(validatePickupEffectProof(cell('N24-KM'),p28)).toBe(false);
+ expect(validatePickupEffectProof(cell('N28-KM'),p24)).toBe(false);
+ expect(positive(cell('N28-KM'),{...p28,writes:p28.writes.map(w=>({...w,state:'HTTP_ACK'}))},identity)).toBe(false);
+});

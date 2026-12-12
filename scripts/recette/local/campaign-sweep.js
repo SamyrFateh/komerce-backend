@@ -40,7 +40,27 @@ function positive(c,p,i){
  if(c.module==='./campaign-storefront')return p.results[0].verdict==='LOCAL_CHROMIUM_PG_NO_PURCHASE_PASS'&&/^[a-f0-9]{64}$/.test(p.results[0].report_sha256||'');
  if(p.execution_mode===reusedSuffix.MODE)return reusedSuffix.assertResult(c,p);
  if(p.execution_mode===inlineRefusals.MODE)return inlineRefusals.assertResult(c,p);
+ if(['N24','N28'].includes(c.profile))return validatePickupEffectProof(c,p);
  return true;
+}
+// Both scenarios end in one physical collection, but their HTTP obligations
+// are mutually exclusive. Validate the existing proof shape, not just its verdict.
+function validatePickupEffectProof(c,p){
+ const stages=require('../canonical/stage-registry')[c.profile+'_STAGE_IDS'],uuid=/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,hash=/^[a-f0-9]{64}$/;
+ if(!['N24','N28'].includes(c.profile)||!stages||p?.schema!=='G6_LOCAL_STOCK_V1'||p.certified!==false||p.full_chain_certified!==false||!uuid.test(p.order?.id||'')||!p.order.reference?.startsWith(c.market+'-')||p.steps?.length!==stages.length||!p.steps.every((z,j)=>z.id===stages[j]&&z.state==='PASS'&&hash.test(z.evidence_sha256||''))||p.steps[0].proof?.order?.id!==p.order.id||p.steps[0].proof?.order?.reference!==p.order.reference||!Array.isArray(p.writes))return false;
+ const a=p.steps.at(-2).proof,o=p.steps.at(-1).proof,root='/api/pickup/client-session/';
+ const writes=p.writes.filter(w=>/^\/api\/pickup\/client-session\/[a-f0-9-]{36}\/confirm$/.test(w.endpoint||''));
+ if(writes.length!==2||writes[0].endpoint!==writes[1].endpoint||!p.writes.every(w=>writes.includes(w)||w.state==='HTTP_ACK'))return false;
+ const sid=writes[0].endpoint.slice(root.length,-'/confirm'.length);
+ if(!uuid.test(sid)||!p.writes.some(w=>w.key==='attest-unit'&&w.endpoint===root+sid+'/scan'&&w.state==='HTTP_ACK'&&w.http===200))return false;
+ if(c.profile==='N24'){
+  const attempts=a?.attempts;
+  return a?.credential_recorded===false&&uuid.test(a.collection_scan_id||'')&&attempts?.length===2&&writes.every((w,j)=>w.key==='edge-confirm-'+j&&w.state==='HTTP_ACK'&&attempts.some(z=>z.label==='confirm-'+j&&z.http===w.http&&z.via==='API_PROBE'))&&attempts.filter(z=>z.http===200).length===1&&attempts.filter(z=>z.http===409&&z.code==='PICKUP_SESSION_NOT_OPEN').length===1&&o?.status==='collected'&&o.collected_scans===1&&o.qty_collected===1;
+ }
+ const state=(z,committed)=>z?.unit_count===1&&z.order_status===(committed?'collected':'available')&&z.session_status===(committed?'CONSUMED':'OPEN')&&z.scans===(committed?1:0)&&z.collected_units===(committed?1:0);
+ const read=(z,status)=>z?.http===200&&z.status===status&&z.via==='NATIVE_VERIFY_CODE_GET';
+ const attempts=a?.attempts;
+ return writes[0].key==='n28-http500'&&writes[0].state==='SIMULATED_NO_SERVER_REQUEST'&&writes[0].http===500&&writes[1].key==='n28-response_lost'&&writes[1].state==='SERVER_RESPONSE_LOST_TO_UI'&&writes[1].http===200&&attempts?.length===2&&attempts.every((z,j)=>z.kind===(j?'RESPONSE_LOST':'HTTP500')&&z.request_seen===true&&z.client_saw_failure===true&&z.screen_claims_success===false&&z.server_http===(j?200:null)&&hash.test(z.screenshot||''))&&state(a.after_http500,false)&&state(a.after_lost_response,true)&&read(a.retry_before_commit,'OPEN')&&read(a.reconcile_after_commit,'CONSUMED')&&a.committed_before_retry===true&&a.actual_confirm_posts===1&&state(o?.final_session,true)&&o.oracle?.status==='collected'&&o.oracle.collected_scans===1&&o.oracle.qty_collected===1&&o.oracle.committed_before_retry===true;
 }
 function priorStorefront(cache,c,i){
  if(!readonly(c))return null;
@@ -108,7 +128,7 @@ function prerequisite(c,inventory,version){
  return null;
 }
 // A READY census row is diagnostic, not execution authority. Only the two
-// destructive relay branches opt out of repeating the same standalone census;
+// explicitly listed relay branches opt out of repeating the same standalone census;
 // runLeg still reselects and validates actors, basket, scope and target before
 // launching Chromium or recording any business write.
 // Preserve persisted ledger order; only schedule the stronger KM N22 before N21.
@@ -121,7 +141,7 @@ function executionIndices(cells){
  return indices;
 }
 function reuseRelayAdmission(c,rows){
- return ['N19','N20'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===1&&x.legs[0].status==='READY'&&x.legs[0].verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED');
+ return ['N19','N20','N24','N28'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===1&&x.legs[0].status==='READY'&&x.legs[0].verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED');
 }
 function safePrewrite(cache,before,c,i){
  if(fs.existsSync(stockLock(cache,i)))return false;
@@ -361,4 +381,4 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,safety_hold:r.safety_hold,pending_write:r.pending_write},null,2));
  return {report:file,pass_number:r.pass_number,summary:r.summary,safety_hold:r.safety_hold,pending_write:r.pending_write,certified:false,verdict:r.verdict};
 }
-module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices};
+module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof};
