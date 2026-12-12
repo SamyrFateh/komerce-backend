@@ -385,6 +385,15 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     const res=await cancel();
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('cancelled');
+    // Le reçu est émis après COMMIT, en asynchrone. Ne pas supprimer
+    // le remboursement pendant que son document est encore en cours d'émission.
+    let receipt;
+    for(let i=0;i<80;i++){
+      receipt=(await db.query("SELECT d.status FROM transaction_documents d JOIN refunds r ON r.id=d.refund_id WHERE r.order_id=$1 AND d.document_type='refund_receipt'",[orderId])).rows[0];
+      if(receipt&&['available','error'].includes(receipt.status))break;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    expect(receipt).toMatchObject({status:'available'});
     expect(await stock()).toEqual({qty_physical:5,available:5});
     const allocation=async()=> (await db.query('SELECT consumed_at,released_at,restored_at FROM local_stock_allocations WHERE order_id=$1',[orderId])).rows;
     const restored=await allocation();

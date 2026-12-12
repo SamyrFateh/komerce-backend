@@ -476,7 +476,7 @@ async function releaseAllocationsForOrder(client, orderId, { restoreConsumed = f
       WITH changed AS (
         UPDATE local_stock_allocations a
            SET released_at = CASE WHEN a.consumed_at IS NULL THEN now() ELSE a.released_at END,
-               restored_at = CASE WHEN a.consumed_at IS NOT NULL THEN now() ELSE a.restored_at END
+               restored_at = CASE WHEN a.consumed_at IS NOT NULL THEN clock_timestamp() ELSE a.restored_at END
          WHERE a.order_id = $1 AND a.released_at IS NULL AND a.restored_at IS NULL
            AND (a.consumed_at IS NULL OR (
              EXISTS (SELECT 1 FROM orders o WHERE o.id = a.order_id AND o.status = 'cancelled')
