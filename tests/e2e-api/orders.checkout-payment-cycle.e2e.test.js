@@ -40,6 +40,7 @@ const request = require('../helpers/supertest-order-key');
 const express = require('express');
 const Stripe = require('stripe');
 const { signAuthToken } = require('../../utils/auth-session');
+const { setStripePaymentId } = require('../../services/order-mutation-service');
 
 const { describeE2E, createCleanup, activateLocalPrice, authorizeCentralCollectionForTest, RUN_TAG, tag, uuid } = require('../helpers/e2eDbKit');
 
@@ -127,6 +128,7 @@ describeE2E('E2E-L1-01 — orders · commande payée par webhook Stripe', ({ db 
       [relaisId]
     );
     cleanup.track('relais', 'id', relaisId);
+    cleanup.trackSql('DELETE FROM recipients WHERE relais_id = $1', [relaisId]);
 
     token = signAuthToken(
       { id: userId, role: 'client' },
@@ -149,11 +151,7 @@ describeE2E('E2E-L1-01 — orders · commande payée par webhook Stripe', ({ db 
     if (cleanup) await cleanup.run();
   });
 
-  // ─────────────────────────────────────────────────────────────────────────
-  let orderId;
-  let orderReference;
-
-  it('1 — une identité valide crée une commande en attente de paiement', async () => {
+  async function createPendingOrder() {
     const res = await request(app)
       .post('/api/orders')
       .set('Authorization', `Bearer ${token}`)
@@ -165,22 +163,18 @@ describeE2E('E2E-L1-01 — orders · commande payée par webhook Stripe', ({ db 
         recipient_phone: '+269000222',
         tracking_phone: '+269000222',
       });
-
     expect(res.status).toBe(201);
     expect(res.body).toHaveProperty('order');
+    const order = res.body.order;
+    cleanup.track('orders', 'id', order.id);
+    cleanup.trackSql('DELETE FROM invoices WHERE order_id = $1', [order.id]);
+    cleanup.trackSql('DELETE FROM order_items WHERE order_id = $1', [order.id]);
+    cleanup.trackSql('DELETE FROM order_status_history WHERE order_id = $1', [order.id]);
+    return order;
+  }
 
-    orderId = res.body.order.id;
-    orderReference = res.body.order.reference;
-    // Pile LIFO : on empile parent -> enfant pour dépiler enfant -> parent.
-    // recipients est empilé avant orders car orders.recipient_id le référence.
-    cleanup.trackSql('DELETE FROM recipients WHERE relais_id = $1', [relaisId]);
-    cleanup.track('orders', 'id', orderId);
-    // invoices n'a pas de ON DELETE CASCADE : la facture éventuellement émise
-    // par documents doit partir avant la commande.
-    cleanup.trackSql('DELETE FROM invoices WHERE order_id = $1', [orderId]);
-    cleanup.trackSql('DELETE FROM order_items WHERE order_id = $1', [orderId]);
-    cleanup.trackSql('DELETE FROM order_status_history WHERE order_id = $1', [orderId]);
-
+  it('1 — une identité valide crée une commande en attente de paiement', async () => {
+    const { id: orderId, reference: orderReference } = await createPendingOrder();
     // Résultat métier observable, pas un simple 201.
     const { rows } = await db.query(
       'SELECT status, payment_status, total_kmf, user_id FROM orders WHERE id = $1',
@@ -198,6 +192,7 @@ describeE2E('E2E-L1-01 — orders · commande payée par webhook Stripe', ({ db 
   });
 
   it('2 — le webhook Stripe signé fait transiter la commande vers confirmed/paid', async () => {
+    const { id: orderId } = await createPendingOrder();
     const eventId = `evt_${tag('ok')}`;
     const intentId = `pi_${tag('ok')}`;
 
@@ -252,48 +247,47 @@ describeE2E('E2E-L1-01 — orders · commande payée par webhook Stripe', ({ db 
     cleanup.trackSql('DELETE FROM stripe_events_processed WHERE stripe_event_id = $1', [eventId]);
   });
 
-  it('3 — rejouer le même événement ne produit aucun second effet (idempotence)', async () => {
+  it('G6 N10 — rejouer exactement le même événement Stripe ne produit aucun second encaissement', async () => {
+    const { id: orderId } = await createPendingOrder();
     const eventId = `evt_${tag('replay')}`;
     const intentId = `pi_${tag('replay')}`;
-
-    const { rows: [snapshot] } = await db.query(
-      'SELECT status, payment_status, confirmed_at FROM orders WHERE id = $1',
-      [orderId]
-    );
-    const { rows: historyBefore } = await db.query(
-      'SELECT count(*)::int AS n FROM order_status_history WHERE order_id = $1',
-      [orderId]
-    );
-
-    const event = paymentIntentSucceeded({ eventId, intentId, orderId, amountCents: 1000 });
-    const { raw, signature } = signedWebhook(event);
-
-    const res = await request(app)
-      .post('/api/payments/stripe/webhook')
+    await setStripePaymentId(db, { orderId, stripePaymentId: intentId });
+    const { rows: [order] } = await db.query('SELECT reference, total_eur FROM orders WHERE id = $1', [orderId]);
+    const amountCents = Math.round(Number(order.total_eur) * 100);
+    expect(amountCents).toBeGreaterThan(0);
+    const { raw, signature } = signedWebhook(paymentIntentSucceeded({
+      eventId, intentId, orderId, amountCents, orderReference: order.reference,
+    }));
+    const send = () => request(app).post('/api/payments/stripe/webhook')
       .set('stripe-signature', signature)
       .set('Content-Type', 'application/json')
       .send(raw);
+    const readSettlement = async () => {
+      const { rows: [state] } = await db.query(`
+        SELECT status,payment_status,confirmed_at,stripe_payment_id,
+          ARRAY(SELECT to_jsonb(h) FROM order_status_history h WHERE h.order_id=o.id ORDER BY h.id) AS history,
+          (SELECT count(*)::int FROM stripe_events_processed WHERE stripe_event_id=$2) AS event_count,
+          (SELECT stock FROM products WHERE id=$3) AS stock
+        FROM orders o WHERE id=$1`, [orderId, eventId, productId]);
+      return state;
+    };
+    expect(await readSettlement()).toMatchObject({ payment_status: 'pending', event_count: 0 });
     cleanup.trackSql('DELETE FROM stripe_events_processed WHERE stripe_event_id = $1', [eventId]);
+    const first = await send();
+    expect(first.status).toBe(200);
+    expect(first.body.rejected).toBeUndefined();
+    const settled = await readSettlement();
+    expect(settled).toMatchObject({ status: 'ordered', payment_status: 'paid', stripe_payment_id: intentId, event_count: 1 });
+    expect(settled.confirmed_at).not.toBeNull();
 
-    expect(res.status).toBe(200);
-
-    // ── Absence d'effet interdit : l'état métier est strictement inchangé.
-    const { rows: [after] } = await db.query(
-      'SELECT status, payment_status, confirmed_at FROM orders WHERE id = $1',
-      [orderId]
-    );
-    expect(after.status).toBe(snapshot.status);
-    expect(after.payment_status).toBe(snapshot.payment_status);
-    expect(after.confirmed_at).toEqual(snapshot.confirmed_at);
-
-    const { rows: historyAfter } = await db.query(
-      'SELECT count(*)::int AS n FROM order_status_history WHERE order_id = $1',
-      [orderId]
-    );
-    expect(historyAfter[0].n).toBe(historyBefore[0].n);
+    const replay = await send();
+    expect(replay.status).toBe(200);
+    expect(replay.body).toMatchObject({ received: true, idempotent: true });
+    expect(await readSettlement()).toEqual(settled);
   });
 
-  it('4 — un événement non signé par Stripe est rejeté et ne laisse aucune trace', async () => {
+  it('G6 N10 — un événement non signé par Stripe est rejeté et ne laisse aucune trace', async () => {
+    const { id: orderId } = await createPendingOrder();
     const forgedEventId = `evt_${tag('forged')}`;
 
     const { rows: [before] } = await db.query(

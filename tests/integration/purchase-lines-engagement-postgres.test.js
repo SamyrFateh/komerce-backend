@@ -487,7 +487,7 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
       expect((await row('SELECT confirmed_currency FROM purchase_lines WHERE id=$1', [a.line])).confirmed_currency).toBeNull();
     });
 
-    it('confirmation partielle : la ligne d\'origine baisse d\'abord, le reliquat naît ouvert avec parent_line_id et le même marché', async () => {
+    it('G6 N13 — confirmation partielle : reliquat ouvert sur le même marché, sans réception fictive', async () => {
       const supplier = await seedSupplier();
       const a = await seedLine({ supplier, quantity: 5, market: 'KM' });
       const b = await seedLine({ supplier, quantity: 2, market: 'KM', unitRef: 'U2' });
@@ -526,6 +526,48 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
       expect(quote.supplier_currency).toBe('USD');
       expect(quote.confirmed_currency).toBeNull();
       expect(Number(quote.supplier_unit_price)).toBe(10);
+      const persisted = await row(`
+        SELECT pl.quantity,pl.confirmed_quantity,purchase_line_received_quantity(pl.id)::int AS received,
+          (SELECT count(*)::int FROM hub_purchase_allocations WHERE purchase_order_id=$2) AS allocations,
+          (SELECT count(*)::int FROM purchase_order_authorizations
+             WHERE purchase_order_id=$2 AND authorization_type='supplier_payment') AS payment_authorizations
+        FROM purchase_lines pl WHERE pl.id=$1`, [a.line, po.id]);
+      expect(persisted).toEqual({ quantity: 5, confirmed_quantity: 3, received: 0, allocations: 0, payment_authorizations: 0 });
+      const { rows: remnants } = await q(`
+        SELECT parent_line_id,quantity,purchase_order_id,cancelled_at
+        FROM purchase_lines WHERE parent_line_id=$1`, [a.line]);
+      expect(remnants).toEqual([{ parent_line_id: a.line, quantity: 2, purchase_order_id: null, cancelled_at: null }]);
+    });
+
+    it('G6 N40 — écart du justificatif vendeur : motif obligatoire, aucun paiement implicite', async () => {
+      const supplier = await seedSupplier();
+      const item = await seedLine({ supplier, quantity: 1, market: 'KM', price: 10 });
+      const po = await submittedPo(supplier, [item.line]);
+      const payload = {
+        purchase_proof_ref: 'TEST-N40-RECEIPT',
+        lines: [{ purchase_line_id: item.line, confirmed_quantity: 1, confirmed_unit_price: 12 }],
+        executions: [{ purchase_line_id: item.line, quantity: 1, amount: 10, currency: 'USD', seller_label: 'Vendeur test' }],
+      };
+      const state = () => row(`
+        SELECT po.status,pl.supplier_unit_price,pl.confirmed_unit_price,
+          (SELECT count(*)::int FROM manual_purchase_executions WHERE purchase_order_id=po.id) AS executions,
+          (SELECT count(*)::int FROM purchase_order_authorizations
+             WHERE purchase_order_id=po.id AND authorization_type='supplier_payment') AS payment_authorizations
+        FROM purchase_orders po JOIN purchase_lines pl ON pl.purchase_order_id=po.id
+        WHERE po.id=$1 AND pl.id=$2`, [po.id, item.line]);
+      const before = await state();
+      expect(before).toMatchObject({ status: 'notified', confirmed_unit_price: null, executions: 0, payment_authorizations: 0 });
+      await expect(engagement.confirmGroupedPurchaseOrder(po.id, payload))
+        .rejects.toMatchObject({ status: 409, code: 'MANUAL_PURCHASE_VARIANCE_REASON_REQUIRED' });
+      expect(await state()).toEqual(before);
+
+      const reason = 'Écart documenté sur justificatif vendeur';
+      await engagement.confirmGroupedPurchaseOrder(po.id, { ...payload, variance_reason: reason });
+      expect(await state()).toMatchObject({
+        status: 'confirmed', supplier_unit_price: before.supplier_unit_price, executions: 1, payment_authorizations: 0,
+      });
+      const proof = await row('SELECT variance_reason FROM manual_purchase_executions WHERE purchase_order_id=$1', [po.id]);
+      expect(proof.variance_reason).toBe(reason);
     });
 
     it.each([['cancelled','paid','ORDER_CANCELLED'],['ordered','refunded','ORDER_PAYMENT_NOT_CONFIRMED']])(
