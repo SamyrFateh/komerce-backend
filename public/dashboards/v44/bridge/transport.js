@@ -62,7 +62,7 @@
     const carrier = state.role !== 'agent_hub';
     const rows = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference, row.reference + (row.stage ? ' · ' + stageLabel(row.stage) : '')]);
     const active = state.journey?.shipment?.reference;
-    const noJourney = reference ? false : !rows.length && !active;
+    const noJourney = reference ? false : !rows.length;
     const ref = () => reference ? input('reference', 'Dossier international', 'required readonly value="' + escape(reference) + '"')
       : pick('reference', 'Dossier international', rows, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', state.journey?.shipment.reference) +
         (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : '');
@@ -80,7 +80,7 @@
     const seal = checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime');
     const parcels = state.transit.ready.concat(state.transit.inTransit).filter(row => row.parcel)
       .map(row => [row.parcel, row.parcel + ' · commande ' + (row.order || '—') + ' · ' + (row.units ?? 0) + ' article(s)']);
-    return controls('readJourney', 'Dossier international', ref(), 'Ouvrir le dossier', reference ? false : !rows.length) + manifest(state.journey) +
+    return controls('readJourney', 'Dossier international', ref(), 'Ouvrir le dossier', noJourney) + manifest(state.journey) +
       controls('boxScan', 'Scanner une KomBox', actionRef() + select('event_type', 'Geste', scans) +
         (carrier ? stageFields('CARRIER_DEPARTED', seal) : '') + input('qr_code', 'Code du carton', 'required') + proof() +
         checkbox('confirmed', 'Je confirme le geste physique après scan'), 'Confirmer le scan', noJourney) +
