@@ -190,3 +190,12 @@ test('filtre priorité transmis aux deux lectures, jamais hors périmètre', asy
   expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
   await expect(adapter.load(route(calls), { market: 'KM', severity: 'unknown' })).rejects.toThrow('Invalid severity filter');
 });
+
+test('un résultat alertes retourné pour un autre marché ne peut pas être affiché', () => {
+  const active=fx.workspace('KM', model, null);
+  const history=fx.workspace('CM', model, 'resolved');
+  const s=adapter.build({caps:caps('admin'),market:'CM',data:{active,history}});
+  expect(s.active).toBeNull();
+  expect(s.scope).toBeNull();
+  expect(s.history.total).toBe(1);
+});

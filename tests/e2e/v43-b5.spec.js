@@ -18,7 +18,7 @@ async function mount(page,id,session=caps,reads=[]){
  if(u.pathname.endsWith('/network/relais'))return r.fulfill({json:{market:{code:'KM'},relais:[{name:'Relais test',address:'Adresse test',is_active:true}]}});
  if(u.pathname==='/api/admin/communications')return r.fulfill({json:{market_code:u.searchParams.get('market'),total:2,records:[{id:'invoice:11111111-1111-4111-8111-111111111111',kind:'doc',category:'Facture',market_code:'KM',reference:'FAC-1',client_id:'22222222-2222-4222-8222-222222222222',order_reference:'K000001',emitted_at:'2026-11-29T10:00:00Z',state:'generated',pdf_ready:true,amount:'12 EUR'},{id:'outbound:33333333-3333-4333-8333-333333333333',kind:'notif',category:'Commandes',market_code:'KM',event:'order_created',channel:'WhatsApp',state:'sent',order_reference:'K000001',emitted_at:'2026-11-29T10:01:00Z'}]}});
  if(u.pathname==='/api/admin/markets')return r.fulfill({json:{markets:[{code:'KM',name:'Comores',currency:'KMF',lifecycle_status:'ACTIVE',assignment_status:'ACTIVE'},{code:'DJ',name:'Djibouti',currency:'DJF',lifecycle_status:'PLANNED'}]}});
- if(u.pathname.endsWith('/control-plane'))return r.fulfill({json:{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true}}});
+ if(u.pathname.endsWith('/control-plane'))return r.fulfill({json:{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true,platform:{ready:true,blockers:[]},operations:{ready:true,blockers:[]}}}});
  if(u.pathname.endsWith('/team'))return r.fulfill({json:{market:{code:'KM'},members:[]}});
  if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:[{market:{code:'KM'},members:[{full_name:'Equipe KM',user_role:'market_operator',status:'ACTIVE',is_operating_lead:true}]}]}});
  if(u.pathname==='/api/admin/users'){const role=u.searchParams.get('role');return r.fulfill({json:role==='agent_hub'?{total:1,users:[{role,full_name:'Agent test',email:'agent@example.test',account_activation_required:true,market_scopes:[{market_code:'KM'}]}]}:{total:0,users:[]}});}
@@ -132,6 +132,10 @@ test('Marchés : registre, dossier propriétaire et accès, sans écriture',asyn
  await page.locator('[data-b5-market-open="KM"]').click();
  await expect(page.getByText('Préparation et prérequis d’ouverture')).toBeVisible();
  await expect(page.getByText('Prêt à l’ouverture')).toBeVisible();
+ const readiness=page.locator('[data-market-readiness]');
+ await expect(readiness.getByRole('heading',{name:'Plateforme'})).toBeVisible();
+ await expect(readiness.getByRole('heading',{name:'Exploitation'})).toBeVisible();
+ await expect(readiness).not.toContainText('Non vérifié');
  await page.getByRole('button',{name:'Équipe & accès'}).click();
  await expect(page.getByRole('heading',{name:'Équipe et accès au marché'})).toBeVisible();
  await expect(page.getByText('Equipe KM').first()).toBeVisible();

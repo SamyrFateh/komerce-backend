@@ -19,6 +19,35 @@ for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
 }
 if(id==='users'&&state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
 if(id==='providers'&&state.central&&Array.isArray(state.certificationRows))mountCertificationGroups();
+if(id==='markets'&&state.selected&&detailTab==='overview')mountMarketReadiness();
+}
+function mountMarketReadiness(){
+ const panel=[...main.querySelectorAll('.card')].find(p=>p.querySelector('h2')?.textContent==='Préparation et prérequis d’ouverture');
+ if(!panel)return;
+ const title=panel.querySelector('h2');
+ const add=(parent,tag,text,cls)=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node;};
+ const root=document.createElement('div');root.dataset.marketReadiness='';
+ const value=state.selected.readiness;
+ add(root,'p', 'Cycle de vie : '+({ACTIVE:'Ouvert',PROVISIONING:'En préparation',SUSPENDED:'Suspendu',PLANNED:'Planifié',CLOSED:'Fermé'}[state.selected.status]||'Non projeté'),'hint');
+ if(!value) add(root,'p','Préparation non projetée : verdict détaillé du serveur indisponible.','hint');
+ else {
+  add(root,'p',value.ready?'Prêt à l’ouverture':'Préparation non conforme',value.ready?'chip good':'chip warn');
+  for(const [key,label] of [['platform','Plateforme'],['operations','Exploitation']]){
+   const group=value[key],section=add(root,'section','','checkrow');
+   const body=add(section,'div','');
+   add(body,'h3',label);
+   add(body,'p',group.ready?'Conforme selon le serveur':'À traiter');
+   if(group.blockers.length){
+    const list=add(body,'ul','');
+    for(const item of group.blockers){
+     const li=add(list,'li',item.message);
+     add(li,'small',' · '+item.code,'hint');
+    }
+   }
+  }
+  add(root,'p','Ces contrôles évaluent les conditions applicables à l’état actuel du marché. Ils ne remplacent pas son cycle de vie.','hint');
+ }
+ panel.replaceChildren(title,root);
 }
 function mountCertificationGroups(){
  const panel=[...main.querySelectorAll('.panel')].find(p=>p.querySelector('h2')?.textContent==='Certifications des prestataires');
