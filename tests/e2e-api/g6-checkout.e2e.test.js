@@ -454,6 +454,22 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     const proof=await db.query('SELECT status,shipment_id,shipped_at,in_transit_at FROM parcels WHERE id=$1',[parcel]);
     expect(proof.rows).toEqual([{status:'available',shipment_id:null,shipped_at:null,in_transit_at:null}]);
     const localLine=initial.find(x=>x.product_id===c.productId);
+    // Negative oracle: even if an administrative cancellation has already
+    // changed the header, a real physical receipt must forbid restocking.
+    // The artificial header is only a rollback-only starting condition;
+    // the receipt and restoration writer are real, and the order is unchanged.
+    const tx=await db.getClient();
+    try{
+      await tx.query('BEGIN');
+      await tx.query("SELECT id FROM orders WHERE id=$1 FOR UPDATE",[orderId]);
+      await tx.query("SET LOCAL session_replication_role='replica'");
+      await tx.query("UPDATE orders SET status='cancelled' WHERE id=$1",[orderId]);
+      await tx.query("SET LOCAL session_replication_role='origin'");
+      const service=require('../../services/local-stock-service');
+      expect(await service.releaseAllocationsForOrder(tx,orderId,{restoreConsumed:true})).toBe(0);
+      expect((await tx.query('SELECT qty_physical FROM local_stock WHERE id=$1',[stockId])).rows[0].qty_physical).toBe(3);
+      expect((await tx.query('SELECT restored_at FROM local_stock_allocations WHERE order_id=$1',[orderId])).rows).toEqual([{restored_at:null}]);
+    }finally{await tx.query('ROLLBACK');tx.release();}
     const qty=await db.query('SELECT order_item_id,qty_received,qty_shipped FROM parcel_items WHERE parcel_id=$1',[parcel]);
     expect(qty.rows).toEqual([{order_item_id:localLine.id,qty_received:2,qty_shipped:0}]);
     const pickup=await request(app).post('/api/pickup/collect/'+orderId).set('Authorization','Bearer '+agent).send({collected_by_name:'Client G6',pickup_code:payment.body.code});
