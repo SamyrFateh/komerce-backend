@@ -323,3 +323,73 @@ body.km-compact-module .cg-detail-head{top:0;padding:6px 0 8px}
 .km-catalog-review-image{display:block;width:min(100%,520px);max-height:420px;object-fit:contain;margin:8px 0}
 .km-taxonomy-entry{padding:8px 0;border-bottom:1px solid var(--km-color-line)}
 .km-taxonomy-entry input:not([type=checkbox]){max-width:100%;box-sizing:border-box}
+
+/* ECO : lecture des règles et navigation compacte, sans modifier la projection. */
+body.km-compact-module:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) :is(th,td) {
+  text-align: left;
+}
+@media (max-width: 760px) {
+  body.km-compact-module:has(#tabs[aria-label="Navigation économique"]) .workspace aside:not([hidden]) {
+    padding: 6px;
+    margin-bottom: var(--km-space-sm);
+  }
+  #tabs[aria-label="Navigation économique"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) :is(#tabs,#extra) button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 8px;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) #extra {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) #extra button { width: 100%; }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) #context {
+    flex-wrap: wrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) {
+    display: block;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) tbody {
+    display: block;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 8px;
+    border-bottom: 1px solid var(--km-color-line);
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td {
+    display: block;
+    padding: 4px 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(n+2)::before {
+    display: block;
+    color: var(--km-color-muted);
+    font-size: var(--km-font-12);
+    font-weight: 650;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(2)::before { content: "Nature"; }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(3)::before { content: "Objet / règle"; }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(4)::before { content: "Mesure attendue"; }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(5)::before { content: "Si mesure indisponible"; }
+}

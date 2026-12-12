@@ -87,3 +87,29 @@ test.afterAll(() => {
   const ids = new Set(results.map(r => r.id));
   fs.writeFileSync(file, JSON.stringify({ ...prev, resultats: prev.resultats.filter(r => !ids.has(r.id)).concat(results) }, null, 2));
 });
+
+test('ECO : menu compact et règles lisibles sur mobile, tablette et desktop sans écriture', async ({ page }) => {
+  const writes = [];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, 'eco', { role: 'admin', writes });
+  await expect(page.locator('#root')).toContainText('Situation économique');
+  await tab(page, 'Règles d’imputation');
+  await expect(page.locator('#root')).toContainText('Personnel Hub');
+  const menu = page.locator('#tabs[aria-label="Navigation économique"]');
+  const rows = page.locator('#root .rule-table tbody tr');
+  await expect(rows.first().locator('td')).toHaveCount(5);
+  for (const width of [390, 900, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(rows.first().locator('td').nth(2)).toHaveCSS('text-align', 'left');
+    if (width === 390) {
+      await expect(menu).toHaveCSS('display', 'grid');
+      await expect(rows.first()).toHaveCSS('display', 'grid');
+      expect(await menu.locator('button').first().evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+      expect(await page.locator('#root .rule-table').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    } else {
+      await expect(rows.first()).toHaveCSS('display', 'table-row');
+    }
+    await expect(rows.first().locator('td').nth(4)).toBeVisible();
+  }
+  expect(writes).toEqual([]);
+});
