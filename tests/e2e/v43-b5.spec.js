@@ -184,3 +184,41 @@ test('Documentation et Achats conservent leurs lectures sans cadre historique',a
  await expect(page.locator('details,iframe')).toHaveCount(0);
  expect(assets).toEqual([]);
 });
+
+
+test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre historique',async({page})=>{
+ const origin='http://localhost:3917',actor='11111111-1111-4111-8111-111111111111',target='22222222-2222-4222-8222-222222222222';
+ let active=[],writes=[];
+ const user={id:target,role:'market_operator',full_name:'Responsable test',email:'responsable@example.test',account_activation_required:true};
+ await page.route(origin+'/**',async r=>{
+  const req=r.request(),u=new URL(req.url()),method=req.method();
+  if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
+  if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:caps});
+  if(u.pathname==='/api/auth/me')return r.fulfill({json:{id:actor,role:'admin'}});
+  if(u.pathname==='/api/admin/users/markets')return r.fulfill({json:{markets:[{code:'KM',name:'Comores'}]}});
+  if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:[]}});
+  if(u.pathname==='/api/admin/users')return r.fulfill({json:u.searchParams.get('role')==='market_operator'?{total:1,users:[{...user,market_scopes:active}]}:{total:0,users:[]}});
+  if(u.pathname==='/api/admin/users/'+target+'/market-scopes'){
+   if(method==='POST'){
+    writes.push({body:req.postDataJSON(),actor:req.headers()['x-delegation-actor'],preparation:req.headers()['x-management-preparation']});
+    active=[{market_code:'KM',scope_role:'viewer'}];return r.fulfill({json:{success:true}});
+   }
+   return r.fulfill({json:{user,active,history:active}});
+  }
+  return r.fulfill({status:403});
+ });
+ await page.goto(origin+'/dashboards/v43/users/index.html');
+ await expect(page.getByRole('button',{name:'+ Inviter un responsable marché'})).toBeEnabled();
+ await page.getByRole('button',{name:'Responsable test',exact:true}).click();
+ const dialog=page.locator('dialog[open]');
+ await expect(dialog.getByRole('heading',{name:'Responsable test'})).toBeVisible();
+ await expect(dialog.locator('iframe')).toHaveCount(0);
+ await dialog.getByLabel('Niveau',{exact:true}).selectOption('viewer');
+ await dialog.getByRole('button',{name:'Enregistrer l’affectation'}).click();
+ await expect(dialog.getByText('Affectation enregistrée et relue.')).toBeVisible();
+ await expect(dialog.getByText('KM · Lecture',{exact:true})).toBeVisible();
+ expect(writes).toEqual([{body:{market_code:'KM',scope_role:'viewer'},actor,preparation:'user-v43'}]);
+ expect(await page.evaluate(a=>localStorage.getItem('km-v43-central-management:'+a),actor)).toBeNull();
+ await dialog.getByRole('button',{name:'Fermer',exact:true}).click();
+ await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
