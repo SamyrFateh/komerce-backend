@@ -302,3 +302,14 @@ html[data-v44-physical-post] #app .table-wrap {
  [data-v44-transaction-forms] .v44-logistics-counts > .panel{min-width:0;flex-wrap:wrap;padding:8px}
  [data-v44-relay-tracking] .relay-order-unit{align-items:flex-start}
 }
+
+.v44-candidate-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.v44-candidate-toolbar label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.v44-candidate-toolbar :is(select,button){min-height:44px;max-width:100%}
+@media(max-width:767px){
+ .v44-business-table[data-v44-sourcing-registry="candidates"],.v44-business-table[data-v44-sourcing-registry="candidates"] tbody{display:block;width:100%;min-width:0}
+ .v44-business-table[data-v44-sourcing-registry="candidates"] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .v44-business-table[data-v44-sourcing-registry="candidates"] tr{display:grid;min-width:0;padding:8px 0;border-bottom:1px solid var(--km-color-line,#dfe5ec)}
+ .v44-business-table[data-v44-sourcing-registry="candidates"] td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;min-width:0}
+ .v44-business-table[data-v44-sourcing-registry="candidates"] td[data-label]::before{content:attr(data-label);color:var(--km-color-muted,#68788a);font-weight:400}
+}
