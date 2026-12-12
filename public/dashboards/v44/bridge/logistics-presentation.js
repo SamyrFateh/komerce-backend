@@ -11,6 +11,13 @@
   const n=rows.length,opened=rows.filter(b=>b.state==='open').length,sealed=rows.filter(b=>b.state==='sealed').length;
   return n+' KOMBOX · '+opened+' ouverte(s) · '+sealed+' fermée(s)'+(n>opened+sealed?' · '+(n-opened-sealed)+' autre(s)':'');
  }
+ function boxContext(group){
+  const [market,relay,rail]=typeof group==='string'?group.split('|'):[];
+  const known=value=>typeof value==='string'&&value.trim()&&!['—','-','undefined','null'].includes(value.trim().toLowerCase());
+  const parts=[known(market)?market:'Marché non projeté',known(relay)?relay:'Relais non projeté'];
+  parts.push(rail==='SEA'?'Maritime':rail==='AIR'?'Aérien express':'Transport non projeté');
+  return parts.join(' · ');
+ }
  function boxDetails(identity,lines){
   if(!identity||identity.closest('details.v44-box-detail')||!Array.isArray(lines))return;
   const doc=identity.ownerDocument,details=doc.createElement('details'),summary=doc.createElement('summary'),body=doc.createElement('div');
@@ -34,7 +41,7 @@
   const img=doc.createElement('img');img.className='thumb';img.alt='';img.width=48;img.height=48;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
   img.addEventListener('error',fallback,{once:true});img.src=url;host.append(img);return host;
  }
- const api=Object.freeze({progression,boxSummary,boxDetails,mediaUrl,productThumbnail});
+ const api=Object.freeze({progression,boxSummary,boxContext,boxDetails,mediaUrl,productThumbnail});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  root.KomerceV44LogisticsPresentation=api;
 })(typeof window==='undefined'?globalThis:window);

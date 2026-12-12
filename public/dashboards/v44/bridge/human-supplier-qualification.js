@@ -49,8 +49,8 @@
   let options;
   try{options=await getJson(fetcher,API+'/options');}catch(e){status.textContent='Lecture indisponible ou accès refusé.';return;}
   if(!actor){status.textContent='Consultation uniquement : vous n’avez pas le droit de qualifier.';return;}
-  const form=el('form',null,section);form.noValidate=true;
-  const field=(label,node)=>{const l=el('label',label+' ',form);l.append(node);el('br',null,form);return node;};
+  const form=el('form',null,section);form.noValidate=true;form.className='v44-human-qualification-form';
+  const field=(label,node)=>{const l=el('label',null,form);l.className='v44-qualification-field';el('span',label,l);l.append(node);return node;};
   const supplier=field('Fournisseur',doc.createElement('select'));
   const unit=field('Produit et unité',doc.createElement('select'));
   const price=field('Prix fournisseur (par unité)',doc.createElement('input'));price.type='number';price.min='0';price.step='any';
@@ -58,7 +58,7 @@
   const stock=field('Disponibilité confirmée (quantité)',doc.createElement('input'));stock.type='number';stock.min='0';stock.step='1';
   const proof=field('Preuve (capture WhatsApp, facture ou bon)',doc.createElement('input'));proof.type='file';proof.accept=PROOF_TYPES.join(',');
   const note=field('Note',doc.createElement('input'));note.type='text';note.maxLength=1000;
-  const submit=el('button','Qualifier cette unité',form);submit.type='submit';
+  const submit=el('button','Qualifier cette unité',form);submit.type='submit';submit.className='v44-qualification-submit';
   const opt=(sel,value,text,disabled)=>{const o=el('option',text,sel);o.value=value;if(disabled)o.disabled=true;return o;};
   opt(supplier,'','— Choisir —');for(const s of options.suppliers)opt(supplier,s.supplier_id,s.name+' ('+(s.provider==='whatsapp'?'WhatsApp':'Local')+')');
   opt(currency,'','— Choisir —');for(const c of options.currencies)opt(currency,c,c);

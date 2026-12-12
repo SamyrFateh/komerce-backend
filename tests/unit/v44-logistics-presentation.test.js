@@ -20,3 +20,12 @@ test('miniature physique : uniquement le média projeté sur la même origine, j
  expect(mediaUrl('https://komerce.test/media/product.png',origin)).toBe(origin+'/media/product.png');
  for(const url of [null,'','https://other.test/product.png','//other.test/img','javascript:alert(1)','data:image/png;base64,abc','https://user@komerce.test/img'])expect(mediaUrl(url,origin)).toBeNull();
 });
+
+
+test('contexte KOMBOX : un rail absent reste non projeté, jamais undefined',()=>{
+ const {boxContext}=require('../../public/dashboards/v44/bridge/logistics-presentation');
+ expect(boxContext('CG|—|')).toBe('CG · Relais non projeté · Transport non projeté');
+ expect(boxContext('KM|AJ01|SEA')).toBe('KM · AJ01 · Maritime');
+ expect(boxContext('CM|R1|AIR')).toBe('CM · R1 · Aérien express');
+ expect(boxContext('CG|undefined|null')).not.toMatch(/undefined|null/);
+});

@@ -431,3 +431,13 @@ dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 1
   .km-business-register .km-business-table td[colspan] { display:block; }
   .km-business-register .km-business-table :is(.km-record-identity,.km-signal-identity) { min-height:44px; }
 }
+
+/* Signal detail: semantic hierarchy, not a stack of native grey controls. */
+dialog[data-signal-dialog] h2{margin:0;font-size:19px;line-height:1.35}
+dialog[data-signal-dialog] [role=status]{margin:0 0 6px;color:#516478;line-height:1.5}
+dialog[data-signal-dialog] button{border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#203348;padding:10px 14px;font:inherit;font-weight:600;text-align:center;white-space:normal}
+dialog[data-signal-dialog] button.km-signal-open-record{background:#076653;border-color:#076653;color:#fff}
+dialog[data-signal-dialog] button.km-signal-close{background:#f4f6f9;margin-top:4px}
+dialog[data-signal-dialog] button:not(:disabled):hover{filter:brightness(.96)}
+dialog[data-signal-dialog] button:disabled{opacity:.5;cursor:not-allowed}
+dialog[data-signal-dialog] textarea{box-sizing:border-box;width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px}

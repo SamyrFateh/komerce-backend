@@ -52,6 +52,7 @@
     if (destination && window.parent !== window) {
       const openRecord = document.createElement('button');
       openRecord.type = 'button';
+      openRecord.className = 'km-signal-open-record';
       openRecord.textContent = refMatch ? 'Ouvrir la commande' : 'Ouvrir le dossier fournisseur';
       openRecord.addEventListener('click', () => window.parent.postMessage(destination, location.origin));
       form.append(openRecord);
@@ -87,6 +88,7 @@
     const close = document.createElement('button');
     close.autofocus = true;
     close.type = 'button';
+    close.className = 'km-signal-close';
     close.textContent = 'Fermer';
     close.addEventListener('click', () => dialog.close());
     const buttons = Object.entries(labels).filter(([action]) => !pending(row) && row.actions.includes(action) && (!state.agent || action !== 'resolve')).map(([action, label]) => {

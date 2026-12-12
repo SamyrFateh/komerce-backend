@@ -313,3 +313,20 @@ html[data-v44-physical-post] #app .table-wrap {
  .v44-business-table[data-v44-sourcing-registry="candidates"] td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;min-width:0}
  .v44-business-table[data-v44-sourcing-registry="candidates"] td[data-label]::before{content:attr(data-label);color:var(--km-color-muted,#68788a);font-weight:400}
 }
+
+/* Actual staging captures: keep the physical label usable without squeezing its identity. */
+.v44-kombox-card{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px}
+.v44-kombox-card>.v44-box-meta{order:-1;min-width:0;width:100%;display:grid;gap:6px;overflow-wrap:anywhere}
+.v44-kombox-card .v44-box-identity{line-height:1.4;padding:2px 0}
+.v44-kombox-card .qr-label{max-width:100%;min-width:0;align-self:start;overflow-wrap:anywhere}
+.v44-kombox-card .v44-label-issued-only{border:0;padding:0;display:block;font-size:12px}
+.v44-kombox-card .box-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+[data-human-supplier-qualification] .v44-human-qualification-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:920px;margin:16px 0 0}
+[data-human-supplier-qualification] .v44-qualification-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;font-weight:600;color:#334155}
+[data-human-supplier-qualification] .v44-qualification-field :is(input,select){box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#152238;font:inherit;font-weight:400}
+[data-human-supplier-qualification] .v44-qualification-field input[type=file]{padding:8px;white-space:normal}
+[data-human-supplier-qualification] .v44-qualification-field input::file-selector-button{border:1px solid #cbd5e1;border-radius:5px;background:#f4f6f9;padding:6px 10px;margin-right:8px}
+[data-human-supplier-qualification] .v44-qualification-submit{justify-self:start;min-height:44px;border:1px solid #076653;border-radius:8px;background:#076653;color:#fff;font-weight:650;padding:10px 18px}
+[data-human-supplier-qualification] .v44-qualification-submit:disabled{opacity:.5;cursor:not-allowed}
+[data-human-supplier-qualification] :focus-visible{outline:2px solid #087c66;outline-offset:2px}
+@media(max-width:700px){[data-human-supplier-qualification] .v44-human-qualification-form{grid-template-columns:minmax(0,1fr);gap:12px}[data-human-supplier-qualification] .v44-qualification-submit{width:100%}}
