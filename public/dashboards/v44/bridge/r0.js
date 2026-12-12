@@ -365,7 +365,7 @@
       }
       if (['candidates', 'portfolio'].includes(sl.tab) && !sl.view) {
         const candidates = sl.tab === 'candidates';
-        const title = candidates ? 'Candidats à qualifier' : 'Portefeuille fournisseurs';
+        const title = candidates ? 'Registre des candidats' : 'Portefeuille fournisseurs';
         status.textContent = 'Chargement…';
         fetch('/api/admin/workspaces/sourcing', {
           credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
@@ -378,9 +378,11 @@
           if (payload?.scope?.mode !== 'global_sourcing' || !Array.isArray(rows)) throw new Error('Périmètre Sourcing invalide.');
           const columns = candidates ? ['Référence', 'Produit', 'Fournisseur', 'État'] : ['Référence', 'Fournisseur', 'Statut'];
           const values = rows.map(row => candidates
-            ? [row.candidate_ref, row.product_name, row.supplier_name, row.state]
+            ? [row.candidate_ref, row.product_name, row.supplier_name, row.state === 'imported_to_catalog' ? 'Importé au catalogue' : row.state]
             : [row.partner_ref, row.name, row.status ?? (typeof row.is_active === 'boolean' ? (row.is_active ? 'Actif' : 'Inactif') : null)]);
           root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non projeté')))));
+          const registry = root.querySelector('table');
+          if (registry) { registry.classList.add('v44-business-table'); registry.dataset.v44SourcingRegistry = candidates ? 'candidates' : 'suppliers'; }
           if (!candidates) {
             loadScript('/dashboards/v44/bridge/offer-continuity.js').then(() => window.KomerceSourcingOperationTools || loadScript('/dashboards/v43/sourcing/sourcing-tools.js')).then(() => loadScript('/dashboards/v44/bridge/offer-approval.js')).then(() => {
               if (root.isConnected) return window.V44QualifiedOfferContinuity.mount(root);
