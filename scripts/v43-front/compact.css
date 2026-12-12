@@ -319,3 +319,7 @@ body.km-compact-module .cg-detail-head{top:0;padding:6px 0 8px}
 .km-global-catalog-actions button{margin:4px 8px 4px 0;white-space:normal}
 
 .km-catalog-cover-preview{display:block;width:min(180px,100%);height:140px;object-fit:contain;margin:8px 0}
+
+.km-catalog-review-image{display:block;width:min(100%,520px);max-height:420px;object-fit:contain;margin:8px 0}
+.km-taxonomy-entry{padding:8px 0;border-bottom:1px solid var(--km-color-line)}
+.km-taxonomy-entry input:not([type=checkbox]){max-width:100%;box-sizing:border-box}

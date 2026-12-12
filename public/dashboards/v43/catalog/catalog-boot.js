@@ -209,6 +209,73 @@
       for(const b of main.querySelectorAll('button[disabled]'))if(b.textContent.trim()==='Approuver la fiche')b.remove();
     }
   }
+  async function mountTaxonomy(version,categories){
+    const base='/api/admin/workspaces/catalog',adapter=window.V43CatalogAdapter;
+    const valid=()=>generation===version&&scope==='ALL'&&view.tab==='taxonomy'&&!view.productRef;
+    const authority=async()=>{const r=await fetchJson(base+'?write_authority=1');return valid()&&r.can_write===true;};
+    if(!Array.isArray(categories)||!valid())return;
+    const add=(parent,tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;parent.append(n);return n;};
+    const slot=document.createElement('section');slot.className='panel km-global-catalog-actions';slot.dataset.nativeTaxonomy='';
+    const previous=[...main.querySelectorAll('.cg-panel')].find(n=>n.querySelector('h2')?.textContent==='Taxonomie boutique');
+    if(!previous)return;
+    const status=add(slot,'p','');status.setAttribute('role','status');
+    try{if(!await authority())return;}catch{return;}
+    if(!valid())return;
+    previous.replaceWith(slot);const title=add(slot,'h2','Taxonomie boutique');slot.insertBefore(title,status);
+    add(slot,'p','Clés stables, libellés, activation. Référentiel global, sans duplication pays ni suppression physique.');
+    const current=()=>valid()&&slot.isConnected;
+    const button=(parent,label,fn)=>{const n=add(parent,'button',label);n.type='button';n.className='button';n.addEventListener('click',fn);return n;};
+    const field=(parent,label,value='',max=80)=>{const l=add(parent,'label',label),n=add(l,'input');n.setAttribute('aria-label',label);n.value=value;n.maxLength=max;return n;};
+    const read=async()=>{const r=await adapter.loadGlobal(fetchJson,{});if(!current()||r.denied||!r.available||!Array.isArray(r.categories))throw Error('Référentiel non relu');return r.categories;};
+    let busy=false,uncertain=false;
+    const reload=()=>button(slot,'Actualiser la taxonomie',()=>void show('ALL',{...view,tab:'taxonomy',productRef:null}));
+    async function write(url,body,verify,beforeCheck){
+      if(busy||uncertain||!current())return;busy=true;deciding=true;
+      const controls=[...slot.querySelectorAll('button,input')].map(n=>[n,n.disabled]);controls.forEach(([n])=>n.disabled=true);
+      try{
+        const before=await read();if(!beforeCheck(before)||!await authority())throw Error('État ou autorisation modifié');
+        let acknowledged=false;
+        try{const response=await fetch(base+url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();acknowledged=response.ok&&result.ok===true;}catch{}
+        uncertain=true;
+        const after=await read();if(!verify(after))throw Error('État attendu non confirmé : aucun rejeu automatique');
+        if(current())status.textContent=acknowledged?'Référentiel enregistré et relu.':'État attendu relu ; accusé non confirmé.';
+      }catch(e){if(current())status.textContent=e.message;}
+      finally{busy=false;deciding=false;if(current()){if(uncertain)reload();else controls.forEach(([n,disabled])=>{if(n.isConnected)n.disabled=disabled;});}}
+    }
+    const keyValid=k=>/^[a-z0-9][a-z0-9_-]{0,79}$/.test(k);
+    const find=(rows,key)=>rows.find(c=>c.key===key);
+    const child=(rows,key,sub)=>find(rows,key)?.subcategories?.find(s=>s.key===sub);
+    function create(parent,cat){
+      const section=add(parent,'details');add(section,'summary',cat?'Ajouter une sous-catégorie':'Créer une catégorie');
+      const key=field(section,'Clé stable'),label=field(section,'Libellé');
+      button(section,cat?'Créer la sous-catégorie':'Créer la catégorie',()=>{
+        const k=key.value.trim(),l=label.value.trim();if(!keyValid(k)||!l){status.textContent='Clé stable et libellé requis.';return;}
+        const target=rows=>cat?child(rows,cat.key,k):find(rows,k),url=cat?'/categories/'+encodeURIComponent(cat.key)+'/subcategories':'/categories';
+        void write(url,{key:k,label:l},rows=>target(rows)?.label===l&&target(rows)?.is_active===true,rows=>!target(rows)&&(!cat||find(rows,cat.key)?.is_active===true));
+      });
+    }
+    function edit(parent,row,cat){
+      const target=rows=>cat?child(rows,cat.key,row.key):find(rows,row.key),url='/categories/'+encodeURIComponent(cat?cat.key:row.key)+(cat?'/subcategories/'+encodeURIComponent(row.key):'');
+      const group=add(parent,'div');group.className='km-taxonomy-entry';
+      const label=field(group,'Libellé · '+row.key,row.label||'');
+      add(group,'p',row.is_active===true?'Actif':row.is_active===false?'Inactif':'État non projeté');
+      button(group,'Enregistrer le libellé',()=>{const l=label.value.trim();if(!l||l===row.label){status.textContent='Libellé inchangé ou vide.';return;}void write(url+'/update',{label:l},rows=>target(rows)?.label===l,rows=>target(rows)?.label===row.label);});
+      if(typeof row.is_active==='boolean'){
+        const l=add(group,'label','Je confirme '+(row.is_active?'la désactivation':'la réactivation')+' de '+row.key);const check=add(l,'input');check.type='checkbox';
+        button(group,row.is_active?'Désactiver':'Réactiver',()=>{
+          if(!check.checked){status.textContent='Confirmation explicite requise.';return;}
+          void write(url+(row.is_active?'/deactivate':'/update'),row.is_active?{}:{is_active:true},rows=>target(rows)?.is_active===!row.is_active,rows=>target(rows)?.is_active===row.is_active);
+        });
+      }
+    }
+    create(slot,null);
+    for(const category of categories){
+      if(!keyValid(category.key||''))continue;
+      const section=add(slot,'details');add(section,'summary',(category.label||category.key)+' · '+category.key+' · '+(category.is_active===true?'Actif':category.is_active===false?'Inactif':'Non projeté'));
+      edit(section,category,null);if(category.is_active===true)create(section,category);
+      for(const sub of category.subcategories||[]){if(!keyValid(sub.key||''))continue;const detail=add(section,'details');add(detail,'summary',sub.label||sub.key);edit(detail,sub,category);}
+    }
+  }
   function enhanceRegistry(images){
     const rows=main.querySelectorAll?.('.cg-table tbody tr')||[];
     for(const row of rows){

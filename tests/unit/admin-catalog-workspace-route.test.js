@@ -32,6 +32,7 @@ jest.mock('../../middleware/require-catalog-global-authority', () => ({
 }));
 
 jest.mock('../../middleware/require-sourcing-global-authority', () => ({
+  hasSourcingGlobalAuthority: async () => mockSourcingAllowed,
   requireSourcingGlobalAuthority: (req,res,next) => {
     if (!mockSourcingAllowed) return res.status(403).json({code:'sourcing_global_access_denied'});
     req.sourcingGlobalAuthority=true;
@@ -394,3 +395,9 @@ test('la présentation boutique passe par l’autorité Catalogue globale', asyn
   expect(allowed.body).toEqual({can_write:true});
   mockActorRole='market_operator';expect((await request(app()).get('/api/admin/workspaces/catalog?write_authority=1')).status).toBe(403);
  });
+
+test('ajout média exige les deux grants explicites',async()=>{
+ mockWriteGrant=true;mockSourcingAllowed=false;
+ expect((await request(app()).get('/api/admin/workspaces/catalog?write_authority=media')).body).toEqual({can_write:false});
+ mockSourcingAllowed=true;expect((await request(app()).get('/api/admin/workspaces/catalog?write_authority=media')).body).toEqual({can_write:true});
+});

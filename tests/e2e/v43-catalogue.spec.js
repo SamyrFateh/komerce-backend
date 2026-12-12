@@ -26,7 +26,7 @@ async function mount(page,session=caps,{writable=false,globalWrite=false}={}){
    return route.fulfill({json:{scope:{mode:'global_catalog_registry'},products:[{product_ref:'KPR-TEST-1',candidate_ref:'KSC-TEST-1',name:'Produit test',work_status:'approval_pending',requires_arbitration:true},{candidate_ref:'KSC-TEST-2',name:'Candidat seul'}],categories:[{key:'test',label:'Catégorie test',is_active:true,subcategories:[{key:'test-sub',label:'Sous-catégorie test',is_active:true}]}],summary:{registry_total:2,operator_arbitrations:1},registry_page:{total:2}}});
   }
   if(u.pathname.endsWith('/KPR-TEST-1/quality'))return route.fulfill({json:{product_ref:'KPR-TEST-1',frozen:!!hold,active_hold:hold,hold_history:history,reports:0,active_reports:0,notes}});
-  if(u.pathname.endsWith('/KM/catalog/exposure'))return route.fulfill({json:{market:{code:'KM',currency:'KMF'},actor_capabilities:session.markets.find(m=>m.market_code==='KM')?.capabilities||[],exposure:[{product_id:productId,product_ref:'KPR-TEST-1',product_name:'Assortiment KM',decision_recorded:true,commercial_exposure:exposure}],ready_to_sell:{market:{code:'KM',currency:'KMF'},items:[],summary:{total:0},pagination:{total:0}}}});
+  if(u.pathname.endsWith('/KM/catalog/exposure'))return route.fulfill({json:{market:{code:'KM',currency:'KMF'},actor_capabilities:session.markets.find(m=>m.market_code==='KM')?.capabilities||[],exposure:[{product_id:productId,product_ref:'KPR-TEST-1',product_name:'Assortiment KM',decision_recorded:true,quality_frozen:!!hold,commercial_exposure:exposure}],ready_to_sell:{market:{code:'KM',currency:'KMF'},items:[],summary:{total:0},pagination:{total:0}}}});
   return route.fulfill({status:404});
  });
  await page.goto(ORIGIN+'/');
@@ -63,6 +63,8 @@ test('marché autorisé, dossier produit, masquage explicite et refus sans repli
  await expect(f.locator('[data-market-decision]')).toHaveCount(0);
  await f.getByRole('button',{name:'Masqués',exact:true}).click();
  await expect(f.getByText('Assortiment KM',{exact:true})).toBeVisible();
+ await f.getByRole('button',{name:'Suspendus',exact:true}).click();
+ await expect(f.getByText('Aucun produit dans ce périmètre.')).toBeVisible();
  await f.getByRole('button',{name:'À revoir',exact:true}).click();
  await expect(f.getByText('Aucun produit dans ce périmètre.')).toBeVisible();
  await send('CM');await expect(f.getByRole('alert')).toHaveText('Accès refusé ou lecture indisponible.');
@@ -130,7 +132,7 @@ test('Catalogue global : accroche et approbation relues, aucun writer marché',a
  await expect(actions.getByRole('button',{name:'Valider le Catalogue'})).toBeDisabled();
  await actions.getByRole('button',{name:'Contrôler les prérequis'}).click();
  await expect(actions.getByText('Prérequis techniques satisfaits.')).toBeVisible();
- await actions.getByRole('checkbox').check();
+ await actions.getByLabel('Je confirme avoir relu le titre, la description, les médias et le classement.').check();
  await actions.getByRole('button',{name:'Valider le Catalogue'}).click();
  await expect(actions.getByText('État enregistré et relu.')).toBeVisible();
  expect(calls.filter(c=>c.method!=='GET').map(c=>c.path)).toEqual(['/api/admin/workspaces/catalog/products/KPR-TEST-1/update','/api/admin/workspaces/catalog/approval/KPR-TEST-1/approve']);

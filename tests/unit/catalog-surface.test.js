@@ -112,3 +112,9 @@ test('couverture : ne projeter que l’éligibilité visuelle exacte et le rang 
  const d=adapter.buildDossier(caps,ref,{product_ref:ref,media:{gallery:[{media_id:'a',source_media_id:'s1',display_order:-1,url:'https://example.test/a.jpg'},{media_id:'b',source_media_id:'s2',url:'https://example.test/b.jpg'}],visual_fr:{results:[{source_media_id:'s1',ready:true},{source_media_id:'s2',ready:false}]}}});
  expect(d.media.gallery.map(x=>[x.media_id,x.display_order,x.cover_eligible])).toEqual([['a',-1,true],['b',null,false]]);
 });
+
+test('un gel qualité ne devient pas un masquage et interdit l’exposition depuis le lecteur',()=>{
+ const id='8d881e23-6ba7-4b54-b106-9f4e61d98472';
+ const state=adapter.buildMarket('KM',{market:{code:'KM',currency:'KMF'},actor_capabilities:['catalog.expose'],exposure:[{product_id:id,quality_frozen:true,commercial_exposure:'DISABLED',decision_recorded:true}]});
+ expect(state.exposure[0].quality_frozen).toBe(true);expect(state.exposure[0].commercial_exposure).toBe('DISABLED');expect(adapter.decisionTarget(state,id,'enable')).toBeNull();
+});
