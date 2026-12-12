@@ -154,7 +154,8 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
   });
   it('G6 N03 — marché suspendu et route relais absente : aucun achat',async()=>{
     const c=await seed('KM');
-    await refuse(c,{relais_id:null},'relay_required',400);
+    const missing=await refuse(c,{relais_id:undefined},null,400);
+    expect(missing.body).toMatchObject({error:'Données invalides',details:expect.arrayContaining([expect.objectContaining({source:'body',field:'relais_id',type:'any.required'})])});
     await db.query("UPDATE markets SET lifecycle_status='SUSPENDED' WHERE id=$1",[c.marketId]);
     try{await refuse(c,{},'MARKET_SUSPENDED');}
     finally{await db.query("UPDATE markets SET lifecycle_status='ACTIVE' WHERE id=$1",[c.marketId]);}
