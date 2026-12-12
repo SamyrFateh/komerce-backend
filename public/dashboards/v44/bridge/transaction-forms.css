@@ -227,6 +227,17 @@ html[data-v44-physical-post] #app .table-wrap {
 [data-qualified-offer-continuity] .v44-offer-review:not(:empty) { margin-top:12px; padding:16px; border:1px solid var(--km-color-line,#dfe5ec); border-radius:8px; scroll-margin-top:16px; }
 @media (max-width:767px) {
   .v44-business-table :is(th,td) { padding:8px; }
-  [data-qualified-offer-continuity] .v44-business-table { min-width:52rem; }
+  [data-qualified-offer-continuity] .v44-business-table { display:block; min-width:0; }
+  [data-qualified-offer-continuity] .v44-business-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  [data-qualified-offer-continuity] .v44-business-table tbody { display:grid; gap:10px; }
+  [data-qualified-offer-continuity] .v44-business-table tr { display:grid; border:1px solid var(--km-color-line,#dfe5ec); border-radius:8px; padding:6px; min-width:0; }
+  [data-qualified-offer-continuity] .v44-business-table td { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 3fr); gap:8px; text-align:left; }
+  [data-qualified-offer-continuity] .v44-business-table td[data-label]::before { content:attr(data-label); color:var(--km-color-muted,#68788a); font-weight:400; }
+  [data-qualified-offer-continuity] .v44-business-table td.v44-empty { display:block; }
+  [data-qualified-offer-continuity] .v44-business-table td:last-child { border-bottom:0; }
   [data-qualified-offer-continuity] .v44-table-pager button { min-height:44px; }
 }
+
+.v44-business-table[data-v44-sourcing-registry="candidates"] th:nth-child(1) { width:16%; }
+.v44-business-table[data-v44-sourcing-registry="candidates"] th:nth-child(3) { width:27%; }
+.v44-business-table[data-v44-sourcing-registry="candidates"] th:nth-child(4) { width:18%; }
