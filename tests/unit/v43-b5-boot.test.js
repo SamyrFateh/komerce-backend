@@ -46,7 +46,7 @@ test('le poste Utilisateurs utilise un formulaire natif et conserve le writer ca
  expect(src).toContain("await fetchJson('/api/admin/users/markets')");
  expect(src).toContain('await mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current,actor})');
  expect(src).toContain("'X-Management-Preparation':'user-v43'");
- expect(src).toContain('if(!create&&!grant&&!revoke&&!resend&&!roleChange)');
+ expect(src).toContain('if(!create&&!grant&&!revoke&&!resend&&!roleChange&&!passwordReset&&!anonymize)');
  expect(src).toContain('root.isConnected');
 });
 

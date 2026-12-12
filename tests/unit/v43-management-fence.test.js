@@ -71,6 +71,8 @@ async function fenceFixture(source,assert){
  ['network',{marketCode:'KM',expectedAssignment:A,operation:'relay_assign',targetId:T,agentId:U}],
  ['user',{operation:'grant',targetId:T,marketCodes:['KM'],scopeRole:'viewer'}],
  ['user',{operation:'role',targetId:T,marketCodes:[],scopeRole:null,targetRole:'finance'}],
+ ['user',{operation:'password',targetId:T,marketCodes:[],scopeRole:null}],
+ ['user',{operation:'anonymize',targetId:T,marketCodes:[],scopeRole:null}],
  ['market',{marketCode:'KM',operation:'assignment',selection:'ENDED',marketId:M,assignmentId:A,marketStatus:'ACTIVE',assignmentStatus:'ACTIVE'}]
  ];
  for(const [family,spec] of cases){
@@ -84,7 +86,7 @@ test('A3 : clôture transactionnelle, concurrence et six familles de preuves',as
  await fenceFixture(read('services/management-preparation-fence.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
 });
 test('A3 : les 26 gestes passent par la même barrière dans leur transaction',()=>{
- const routes={'routes/market-delegation-team.js':4,'routes/market-delegation-network.js':6,'routes/market-delegation-provider.js':4,'routes/admin/users.js':4,'routes/admin-market-control-plane.js':8};
+ const routes={'routes/market-delegation-team.js':4,'routes/market-delegation-network.js':6,'routes/market-delegation-provider.js':4,'routes/admin/users.js':6,'routes/admin-market-control-plane.js':8};
  for(const [file,count] of Object.entries(routes)){
   const s=read(file);
   expect((s.match(/,req\);/g)||[]).length).toBe(count);
