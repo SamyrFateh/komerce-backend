@@ -306,7 +306,6 @@ if (!process.env.DATABASE_URL) {
       const before = await hold(fx.managerA.id);
       const done = await receive(fx.viewerA.id, fin.deposit_ref, { receivedAmount: 40000, proofRef: `BORD-${tag}` });
       expect(done.state).toBe('TO_CONTROL');
-      expect(await closureCount()).toBe(0);
       expect(await hold(fx.managerA.id)).toBe(before);
       const row = (await custody.transferRows(db, A())).find(r => r.deposit_ref === fin.deposit_ref);
       expect(row).toMatchObject({ state: 'TO_CONTROL', controlled_net_kmf: null });
@@ -494,6 +493,7 @@ if (!process.env.DATABASE_URL) {
       await grant(memId, 'cash.custody.receive');
       const done = await rec(receiver, f.deposit_ref, { receivedAmount: 95000 / 0.75, proofRef: `RELEVE-${tag}` });
       expect(done.state).toBe('TO_CONTROL');
+      expect(await closureCount()).toBe(0);
       expect(await heldB(fx.managerB.id)).toBe(95000);
       const closed = await custody.recordControl(db, { actorId: fx.central.id, marketId: marketB, depositRef: f.deposit_ref });
       expect(closed).toMatchObject({ state: 'CLOSED', controlled_kmf: 95000 });
