@@ -43,9 +43,9 @@ try{
   Require ($Scenario -cmatch '^(M0[1-6]|N(0[1-9]|[1-3][0-9]|40)|all)$') 'LOCAL_SCENARIO_UNKNOWN'
   $psi.Arguments+=' '+$Scenario
  }else{
-  if($Command -eq 'preflight'){Require ($Scenario -ceq 'all') 'LOCAL_PREFLIGHT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'batch'){Require ($Scenario -cmatch '^(all|sweep|retry|M06-C04-KM|M06-contract-KM|N(26a|27|38)-(KM|CM|CG)|(storefront|local-stock|M02|N31|N09|N01|N02|N05)(-(KM|CM|CG))?)$') 'LOCAL_BATCH_UNKNOWN';$psi.Arguments+=' '+$Scenario}elseif($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
+  if($Command -eq 'preflight'){Require ($Scenario -ceq 'all') 'LOCAL_PREFLIGHT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'batch'){Require ($Scenario -cmatch '^(all|sweep|retry|dry-run|M06-C04-KM|M06-contract-KM|N(26a|27|38)-(KM|CM|CG)|(storefront|local-stock|M02|N31|N09|N01|N02|N05)(-(KM|CM|CG))?)$') 'LOCAL_BATCH_UNKNOWN';$psi.Arguments+=' '+$Scenario}elseif($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
   Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$' -and $ExpectedFingerprint -cmatch '^[a-f0-9]{24}$') 'LOCAL_EXPLICIT_TARGET_PIN_REQUIRED'
-  if($Command -ceq 'batch' -and $Scenario -in @('sweep','retry')){
+  if($Command -ceq 'batch' -and $Scenario -in @('sweep','retry','dry-run')){
    Require ($ExpectedRunnerSha -cmatch '^[a-f0-9]{40}$') 'LOCAL_EXPLICIT_RUNNER_PIN_REQUIRED'
    $runnerRoot=& git.exe -C $PSScriptRoot rev-parse --show-toplevel;Require ($LASTEXITCODE -eq 0) 'LOCAL_RUNNER_ROOT_REQUIRED'
    $runnerHead=& git.exe -C $runnerRoot rev-parse HEAD;Require ($LASTEXITCODE -eq 0 -and $runnerHead -ceq $ExpectedRunnerSha) 'LOCAL_RUNNER_SHA_DRIFT'
@@ -91,7 +91,7 @@ try{
    $psi.EnvironmentVariables['KOMERCE_RECIPE_ACCOUNTS']=ConvertTo-Json -Compress -Depth 4 -InputObject $accounts
    $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache
    $psi.EnvironmentVariables['KOMERCE_RECIPE_CHROME']=$chrome
-   if($Command -ceq 'batch' -and $Scenario -cmatch '^(all|sweep|retry|M06-C04-KM|M06-contract-KM|N(26a|27|38)-(KM|CM|CG)|(local-stock|M02|N31|N09)(-(KM|CM|CG))?)$'){
+   if($Command -ceq 'batch' -and $Scenario -cmatch '^(all|sweep|retry|dry-run|M06-C04-KM|M06-contract-KM|N(26a|27|38)-(KM|CM|CG)|(local-stock|M02|N31|N09)(-(KM|CM|CG))?)$'){
     $launcher=Join-Path $serviceHome 'Komerce-Service-Local.ps1'
    $vv=Invoke-RestMethod 'http://127.0.0.1:3917/health/version' -TimeoutSec 5
    Require ($vv.commit -ceq $ExpectedSha) 'LOCAL_RUNTIME_SHA_DRIFT'

@@ -415,3 +415,28 @@ test('native PO market substitution never shadows the Chromium market locator',a
   await expect(open(page)).rejects.toThrow('G6_V44_COMMITMENT_PO_SCOPE');
  }
 });
+
+test('diagnostic quarantine releases only the seven never-started dependent checkpoints',()=>{
+ const {PIN,releaseUnstarted}=require('../../scripts/recette/local/campaign-quarantine');
+ const src={key:'M01-C01-KM',status:'REVIEW_REQUIRED',reason:PIN.failure};
+ const make=key=>({key,status:'REVIEW_REQUIRED',reason:'LOCAL_INLINE_REFUSAL_SOURCE_UNCERTAIN',source_reference:{key:src.key}});
+ const n11=make('N11-KM'),n12=make('N12-KM'),f3=make('N39-N39F3-KM'),other={...make('N18-KM'),source_reference:{key:'OTHER'}},done={key:'N16-KM',status:'PASS'};
+ const rows=[src,n11,n12,f3,other,done];
+ expect(releaseUnstarted(rows)).toEqual(['N12-KM','N39-N39F3-KM']);
+ expect(src.status).toBe('REVIEW_REQUIRED');expect(n11.status).toBe('REVIEW_REQUIRED');
+ expect(n12.status).toBe('PREREQ');expect(f3.status).toBe('PREREQ');expect(other.status).toBe('REVIEW_REQUIRED');expect(done.status).toBe('PASS');
+ expect(releaseUnstarted(rows)).toEqual([]);
+ expect(()=>releaseUnstarted([{...src,reason:'UNKNOWN'}])).toThrow('LOCAL_QUARANTINE_LEDGER_SCOPE');
+});
+test('quarantine accepts exact acknowledged prefix but not a fourth write or changed PO',()=>{
+ const {PIN,validatePrefix}=require('../../scripts/recette/local/campaign-quarantine'),order={id:PIN.order_id,reference:PIN.reference};
+ const po={id:PIN.po_id,supplier_id:PIN.supplier_id,trigger_mode:'manual',line_ids:[PIN.line_id],lines:[{id:PIN.line_id,quantity:1,unit_price:3.35,currency:'USD'}]};
+ const writes=['checkout','cash','prepare-po'].map((key,j)=>({key,endpoint:['/api/orders','/api/admin/workspaces/operations/market/KM/orders/'+PIN.reference+'/confirm-cash','/api/purchasing/po/prepare'][j],state:'HTTP_ACK',http:[201,200,201][j]}));
+ const log=writes.map((w,j)=>({key:w.key,endpoint:w.endpoint,time:new Date(1000*(j+1)).toISOString()}));
+ const p={schema:'G6_LOCAL_STOCK_V1',scenario_id:'M01',market:'KM',configuration:'C01',run_id:PIN.run_id,sha:PIN.sha,db_fingerprint:PIN.db_fingerprint,external_effects:false,certified:false,verdict:'BLOCKED',failure:{stage:'HUB_COMMITMENT',reason:PIN.failure},order,actor_scope:{user_id:PIN.user_id,relais_id:PIN.relais_id,agent_id:PIN.agent_id},steps:['BUYER','RELAY_CASH','HUB_PO'].map((id,j)=>({id,state:'PASS',proof:{screenshot:'a'.repeat(64),...[{order,oracle:{basket_exact:true,v2_ordinals:[1]}},{oracle:{paid:true,cash_count:1,control_count:1}},{pos:[po]}][j]},evidence_sha256:'b'.repeat(64)})),basket:[{product_id:PIN.product_id,sku_id:PIN.sku_id,supplier_id:PIN.supplier_id,quantity:1,supplier_unit_price:3.35,supplier_currency:'USD',fulfillment_source:'IMPORT'}],writes,checkpoint_refusals:{N11:{profile:'N11',status:'RUNNING',order,po_id:PIN.po_id,steps:[],pending:'N11_PO_NO_COMMITMENT_ATTEMPT',write_start:3}}};
+ expect(validatePrefix(p,log)).toBe(true);
+ expect(()=>validatePrefix({...p,writes:[...writes,{key:'commitment',state:'SENT'}]},log)).toThrow('LOCAL_QUARANTINE_WRITE_UNCERTAIN');
+ expect(()=>validatePrefix(p,[...log,log[2]])).toThrow('LOCAL_QUARANTINE_WRITE_UNCERTAIN');
+ expect(()=>validatePrefix({...p,checkpoint_refusals:{N11:{...p.checkpoint_refusals.N11,write_start:4}}},log)).toThrow('LOCAL_QUARANTINE_CHECKPOINT_UNCERTAIN');
+ po.lines[0].unit_price=4;expect(()=>validatePrefix(p,log)).toThrow('LOCAL_QUARANTINE_PO_PROOF');
+});

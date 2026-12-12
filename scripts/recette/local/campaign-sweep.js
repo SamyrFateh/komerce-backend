@@ -13,6 +13,7 @@ const registry=require('./campaign-registry');
 const qualification=require('./campaign-qualification');
 const reusedSuffix=require('./campaign-reused-suffix');
 const inlineRefusals=require('./campaign-inline-refusals');
+const quarantine=require('./campaign-quarantine');
 const check=(v,c)=>{if(!v)throw Error(c);};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
@@ -225,7 +226,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  const runnerSha=env.KOMERCE_RECIPE_RUNNER_SHA;check(/^[a-f0-9]{40}$/.test(runnerSha||''),'LOCAL_SWEEP_RUNNER_PIN_REQUIRED');
  const fence=registry.campaignFencePath(cache,identity.db_fingerprint);
  let out,file,r;
- if(mode==='retry'){
+ if(['retry','dry-run'].includes(mode)){
   const marker=read(fence);file=path.resolve(marker.report);out=path.dirname(file);
   check(marker.sha===identity.sha&&marker.db_fingerprint===identity.db_fingerprint&&path.dirname(out)===cache,'LOCAL_SWEEP_FENCE_DRIFT');
   r=read(file);
@@ -287,6 +288,17 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   }catch(e){legacy.status='REVIEW_REQUIRED';legacy.reason=clean(e);legacy.blockers=[];}
  }
  for(const x of r.cells){const row=byKey.get(x.key);x.qualification_kind=row.kind;if(row.kind==='SHARED')resolveShared(x,row);}
+ let frozen=null;
+ const quarantineArgs={env,identity,getHealth};
+ if(quarantine.archived(cache,identity))frozen=await quarantine.verify(quarantineArgs);
+ else if(mode==='dry-run'&&fs.existsSync(stockLock(cache,identity))){check(!r.safety_hold,'LOCAL_SWEEP_SAFETY_HOLD');frozen=await quarantine.isolate(quarantineArgs,r.cells);}
+ if(frozen){
+  if(r.quarantined_order)check(r.quarantined_order.report_sha256===frozen.report_sha256&&r.quarantined_order.lock_sha256===frozen.lock_sha256,'LOCAL_QUARANTINE_LEDGER_DRIFT');
+  r.quarantined_order=frozen;
+  if(mode==='dry-run'){const released=quarantine.releaseUnstarted(r.cells);console.log('[ISOLE] '+frozen.reference+' ; '+released.length+' checkpoints non commencés libérés');}
+  save();
+ }else check(!r.quarantined_order,'LOCAL_QUARANTINE_ARCHIVE_MISSING');
+ const verifyFrozen=async()=>{if(frozen){const current=await quarantine.verify(quarantineArgs);check(current.report_sha256===frozen.report_sha256&&current.lock_sha256===frozen.lock_sha256,'LOCAL_QUARANTINE_LEDGER_DRIFT');}};
  r.completed_pass=false;r.pass_number++;r.inventory=inventory;r.runner_revisions??=[];r.runner_revisions.push({pass:r.pass_number,sha:runnerSha});
  r.pending_write=await inspectPending(cache,identity,env);save();
  console.log('RAPPORT '+file);
@@ -303,7 +315,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   }
   const reason=prerequisite(c,inventory,admissionVersion);
   let a={key:c.key,status:reason?'BLOCKED':'NOT_PROBED',reason:reason||null};
-  if(!reason&&c.module==='./campaign-local-stock'&&!r.safety_hold&&!fs.existsSync(stockLock(cache,identity))){
+  if(!reason&&c.module==='./campaign-local-stock'&&(!r.safety_hold&&!fs.existsSync(stockLock(cache,identity))||mode==='dry-run')){
    const h=registry.handlers[c.profile],p=await require(h.module).admission({env:{...env},identity,getHealth,market:c.market,scenario:c.profile,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family)});
    a={key:c.key,status:p.ready?'READY':'BLOCKED',reason:p.legs.find(x=>x.status==='BLOCKED')?.reason||null,legs:p.legs};
   }
@@ -372,9 +384,10 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   let p;
   try{
    const h=registry.handlers[c.profile];
+   if(!readonly(c))await verifyFrozen();
    passMetrics.direct_adapter_attempts++;
    p=await require(h.module).run({env:{...env,KOMERCE_RECIPE_HEADLESS:'1'},identity,getHealth,market:c.market,scenario:c.profile,branch:c.branch,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family),...(requestedInline.length?{inlineRefusals:requestedInline}:{}),...(inlineIsolatedN38?{inlineIsolatedN38}:{}),...(shared?{sharedRefundProof:shared}:{}),...(isolated?{retainedIsolatedProof:isolated}:{})});
-   await attest();
+   await attest();if(!readonly(c))await verifyFrozen();
    if(positive(c,p,identity)){check(readonly(c)||!fs.existsSync(stockLock(cache,identity)),'LOCAL_SWEEP_PASS_WITH_PENDING_INTENT');record(c,x,p);}
    else{
     x.reason=p?.results?.[0]?.reason||'LOCAL_SWEEP_RETURNED_NOT_PROVEN';x.status='REVIEW_REQUIRED';
@@ -387,6 +400,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    else if(!readonly(c)&&!fs.existsSync(stockLock(cache,identity)))r.safety_hold=true;
    else if(readonly(c))r.safety_hold=true;
    await attest();
+   if(!readonly(c)&&frozen){try{await verifyFrozen();}catch(e){r.safety_hold=true;x.reason=clean(e);x.status='REVIEW_REQUIRED';}}
   }
   // If the source failed after a possible write, never replay its requested side probes.
   for(const key of inlineRefusals.holdUncertain(r.cells,requestedInline,x.status,c.key))console.log('[REVUE CHECKPOINT] '+key);
@@ -396,7 +410,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  for(const x of r.cells){const row=byKey.get(x.key);if(row.kind==='SHARED')resolveShared(x,row);}
  await attest();r.pending_write=await inspectPending(cache,identity,env);r.completed_pass=true;r.verdict='LOCAL_EXHAUSTIVE_SWEEP_REVIEW_REQUIRED';
  r.pass_metrics??=[];r.pass_metrics.push({pass:r.pass_number,runner_sha:runnerSha,elapsed_ms:elapsed(passStarted),execution_and_readback_ms:elapsed(executionStarted),...passMetrics,scope:'OBSERVED_SWEEP_NOT_COMPARATIVE_SPEEDUP'});save();
- console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write},null,2));
- return {report:file,pass_number:r.pass_number,summary:r.summary,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,certified:false,verdict:r.verdict};
+ console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null},null,2));
+ return {report:file,pass_number:r.pass_number,summary:r.summary,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,certified:false,verdict:r.verdict};
 }
 module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof,optimizationPlan};

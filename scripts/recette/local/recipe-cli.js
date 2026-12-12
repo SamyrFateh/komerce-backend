@@ -119,7 +119,7 @@ async function inspectPickup(env=process.env){
 async function main(args){
  if(args[0]==='plan'&&args.length===2)return plan(args[1]);
  if(args[0]==='coverage'&&args.length===2&&args[1]==='all')return require('./campaign-registry').coverage();
- if(args[0]==='batch'&&args.length===2&&['sweep','retry'].includes(args[1])){const identity=await status();const inventory=await require('./campaign-preflight').run({env:process.env,identity,getHealth,plan:plan('all')});return require('./campaign-sweep').run({env:process.env,identity,getHealth,inventory,mode:args[1]});}
+ if(args[0]==='batch'&&args.length===2&&['sweep','retry','dry-run'].includes(args[1])){const identity=await status();const inventory=await require('./campaign-preflight').run({env:process.env,identity,getHealth,plan:plan('all')});return require('./campaign-sweep').run({env:process.env,identity,getHealth,inventory,mode:args[1]});}
  if(args[0]==='batch'&&args.length===2&&args[1]==='all'){require('./campaign-registry').assertReady(require('./campaign-registry').expand());const identity=await status();return require('./campaign-registry').runAll({env:process.env,identity,getHealth});}
  if(args[0]==='status'&&args.length===1)return status();
  if(args[0]==='preflight'&&args[1]==='all'&&args.length===2){const identity=await status();return require('./campaign-preflight').run({env:process.env,identity,getHealth,plan:plan('all')});}
