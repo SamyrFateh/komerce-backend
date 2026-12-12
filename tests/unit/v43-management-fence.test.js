@@ -85,13 +85,14 @@ async function fenceFixture(source,assert){
 test('A3 : clôture transactionnelle, concurrence et six familles de preuves',async()=>{
  await fenceFixture(read('services/management-preparation-fence.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
 });
-test('A3 : les 26 gestes passent par la même barrière dans leur transaction',()=>{
+test('A3 : les gestes préparés passent par la même barrière dans leur transaction',()=>{
  const routes={'routes/market-delegation-team.js':4,'routes/market-delegation-network.js':6,'routes/market-delegation-provider.js':4,'routes/admin/users.js':6,'routes/admin-market-control-plane.js':8};
  for(const [file,count] of Object.entries(routes)){
   const s=read(file);
   expect((s.match(/,req\);/g)||[]).length).toBe(count);
   expect(s.indexOf('if(preparedRequest)await guardPreparedWrite(client,preparedRequest);')<s.indexOf('const result = await work(client);')).toBe(true);
  }
+ expect(read('routes/admin/users.js')).toContain('},marked?req:undefined);');
  const route=read('routes/market-delegation-management-recovery.js');
  expect(route.includes("router.post('/management/recovery/cancel',authenticate")).toBe(true);
  expect(route.indexOf("await client.query('COMMIT');")<route.indexOf('res.json({recovery:fact})')).toBe(true);

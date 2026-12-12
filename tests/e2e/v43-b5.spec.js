@@ -189,15 +189,23 @@ test('Documentation et Achats conservent leurs lectures sans cadre historique',a
 test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre historique',async({page})=>{
  const origin='http://localhost:3917',actor='11111111-1111-4111-8111-111111111111',target='22222222-2222-4222-8222-222222222222';
  let active=[],writes=[];
- const user={id:target,role:'market_operator',full_name:'Responsable test',email:'responsable@example.test',account_activation_required:true};
+ const user={id:target,role:'market_operator',full_name:'Responsable test',email:'responsable@example.test',account_activation_required:false};
+ let proof=null;
  await page.route(origin+'/**',async r=>{
   const req=r.request(),u=new URL(req.url()),method=req.method();
   if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
   if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:caps});
   if(u.pathname==='/api/auth/me')return r.fulfill({json:{id:actor,role:'admin'}});
-  if(u.pathname==='/api/admin/users/markets')return r.fulfill({json:{markets:[{code:'KM',name:'Comores'}]}});
+  if(u.pathname==='/api/admin/users/markets')return r.fulfill({json:req.headers()['x-recovery-user-operation']?{user_recovery:proof}:{markets:[{code:'KM',name:'Comores'}]}});
   if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:[]}});
   if(u.pathname==='/api/admin/users')return r.fulfill({json:u.searchParams.get('role')===user.role?{total:1,users:[{...user,market_scopes:active}]}:{total:0,users:[]}});
+  if((u.pathname==='/api/admin/users/'+target+'/password'&&method==='PUT')||(u.pathname==='/api/admin/users/'+target&&method==='DELETE')){
+   const operation=method==='PUT'?'password':'anonymize';
+   proof={state:'COMMITTED',actor_id:actor,correlation_id:req.headers()['x-correlation-id'],operation,target_id:target,market_codes:[],scope_role:null,user_id:target,invitation_sent:null};
+   writes.push({operation,actor:req.headers()['x-delegation-actor'],preparation:req.headers()['x-management-preparation']});
+   if(operation==='anonymize'){user.full_name='[Compte supprimé]';user.email='deleted_'+target+'@komerce.deleted';user.account_activation_required=true;active=[];}
+   return r.fulfill({json:{success:true,user_id:target,...(operation==='anonymize'?{type:'soft_delete'}:{})}});
+  }
   if(u.pathname==='/api/admin/users/'+target+'/role'&&method==='PUT'){
    writes.push({body:req.postDataJSON(),actor:req.headers()['x-delegation-actor'],preparation:req.headers()['x-management-preparation']});
    user.role=req.postDataJSON().role;active=[];return r.fulfill({json:{success:true,user}});
@@ -230,6 +238,19 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
  await expect(dialog.getByText('Profil : finance',{exact:true})).toBeVisible();
  await expect(dialog.getByText('Aucune affectation active.')).toBeVisible();
  expect(writes[1]).toEqual({body:{role:'finance'},actor,preparation:'user-v43'});
+ await dialog.getByLabel('Nouveau mot de passe',{exact:true}).fill('TestSecret987');
+ await dialog.getByLabel('Confirmer le mot de passe',{exact:true}).fill('TestSecret987');
+ page.once('dialog',d=>d.accept());
+ await dialog.getByRole('button',{name:'Réinitialiser le mot de passe'}).click();
+ await expect(dialog.getByText('Mot de passe réinitialisé ; preuve serveur relue.')).toBeVisible();
+ await expect(dialog.getByLabel('Nouveau mot de passe',{exact:true})).toHaveValue('');
+ expect(writes[2]).toEqual({operation:'password',actor,preparation:'user-v43'});
+ await dialog.getByLabel('Saisir l’adresse e-mail du compte pour confirmer').fill('responsable@example.test');
+ page.once('dialog',d=>d.accept());
+ await dialog.getByRole('button',{name:'Anonymiser définitivement'}).click();
+ await expect(dialog.getByText('Compte anonymisé ; preuve serveur relue.')).toBeVisible();
+ await expect(dialog.getByText('Compte anonymisé définitivement · accès désactivé.')).toBeVisible();
+ expect(writes[3]).toEqual({operation:'anonymize',actor,preparation:'user-v43'});
  expect(await page.evaluate(a=>localStorage.getItem('km-v43-central-management:'+a),actor)).toBeNull();
  await dialog.getByRole('button',{name:'Fermer',exact:true}).click();
  await expect(page.locator('dialog[open]')).toHaveCount(0);

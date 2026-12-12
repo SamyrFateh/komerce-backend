@@ -104,6 +104,9 @@ describe('user-mutation-service', () => {
     expect(sql).toContain(
       "'@komerce.deleted'"
     );
+    expect(sql).toContain('whatsapp_phone = NULL');
+    expect(sql).toContain('credentials_changed_at = NOW()');
+    expect(sql).toContain('account_activation_required = TRUE');
     expect(params).toEqual(['u1']);
   });
 
