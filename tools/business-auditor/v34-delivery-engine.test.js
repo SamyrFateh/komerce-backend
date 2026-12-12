@@ -3,6 +3,8 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {DOMAINS,ADAPTERS,validate,assertProof,physicalDescriptors}=require('./v34-experiment-registry');
 const {run,assemble,digest}=require('./v34-delivery-engine');
+const {scenarioEvidence,financeAuthorityDrift}=require('./v29-metadata-selector');
+const {validateDiscovery}=require('./v29-unified-discovery');
 const sha='a'.repeat(40),hash='b'.repeat(64);
 function baseline(dir){
  return {contract:'komerce-unified-business-logic-auditor/v29',sha,
@@ -113,4 +115,45 @@ test('full mode fails before source/SQL work with a remote DB',async()=>{
   baseRun:async()=>{invoked=true}
  }),/Only local komerce_test allowed/);
  assert.equal(invoked,false);
+});
+
+test('durable Finance drift is visible in quick mode and blocks legacy physical calibration',()=>{
+ const paths=['routes/orders/cancel.js','services/payment-paypal.js',
+  'services/paypal-refund-authority.js','services/refund-service.js'];
+ const texts=[
+  "const { processRefund } = require('../../services/refund-service'); await processRefund(client);",
+  "return require('./paypal-refund-authority').refundPaypalOrder(args);",
+  "const { recordExternalRefund } = require('./refund-service'); await recordExternalRefund(client, {a:1}); await reserveRefundIntent({}); await claimRefundIntent({}); await reconcileRefundIntent({}); fail('REFUND_NOT_PROVIDER_VERIFIED');",
+  "async function processRefund(c){await c.query('INSERT INTO refunds');} async function recordExternalRefund(c){await c.query('INSERT INTO refunds');}"
+ ];
+ const read=p=>texts[paths.indexOf(p)];
+ const inventory={contract:'komerce-business-writer-inventory/v1',writes:[
+  ...[12,24].map(line=>({file:paths[3],line,table:'refunds',action:'INSERT INTO',physicalTableDeclared:true,binding:'DIRECT_QUERY_ARGUMENT'})),
+  {file:'services/auto-parcel.js',line:8,table:'parcel_items',physicalTableDeclared:true,binding:'DIRECT_QUERY_ARGUMENT'}
+ ]};
+ const ranking={contract:'komerce-prioritized-pair-selector/v22',rankHash:hash,rank:[]};
+ const q=scenarioEvidence(inventory,ranking,{paths,read,staticOnly:true});
+ assert.deepEqual(q.selected.map(x=>x.id),['LOG-PARCEL-NOMINAL','LOG-PARCEL-CANCELLED']);
+ assert.equal(q.blocked.length,1);
+ assert.equal(q.blocked[0].status,'RECALIBRATION_REQUIRED');
+ assert.equal(q.blocked[0].ownerEvidence.runtimeReachabilityProven,false);
+ assert.equal(q.blocked[0].ownerEvidence.writerLines.length,2);
+ assert.throws(()=>scenarioEvidence(inventory,ranking,{paths,read}),/requires reviewed recalibration/);
+ assert.equal(financeAuthorityDrift(inventory,paths,p=>p===paths[1]?'// '+texts[1]:read(p)),null);
+ assert.throws(()=>scenarioEvidence(inventory,ranking,{paths,read:p=>p===paths[2]?'':read(p),staticOnly:true}),/writer no longer present/);
+ assert.throws(()=>scenarioEvidence({...inventory,writes:inventory.writes.slice(1)},ranking,{paths,read,staticOnly:true}),/writer no longer present/);
+ const finance=scenarioEvidence(inventory,ranking,{paths,read,domains:['finance'],staticOnly:true});
+ assert.equal(finance.selected.length,0);
+ const report={contract:'komerce-metadata-driven-selection/v29',sha,selectionHash:hash,
+  pairs:{equivalenceClasses:1,reviewQueue:[{}]},inventory:{summary:{candidateWrites:3}},
+  rules:{count:7},calibration:finance,summary:{requiresNewAdapterForFullCoverage:true}};
+ assert.doesNotThrow(()=>validateDiscovery(report,sha,{staticOnly:true}));
+ assert.throws(()=>validateDiscovery(report,sha),/non-static deferred calibration/);
+ assert.throws(()=>validateDiscovery({...report,calibration:{...finance,blocked:[]}},sha,{staticOnly:true}),/missing source-derived evidence/);
+ const source=baseline('/tmp/mock');
+ source.sourceDiscovery.calibration=q;
+ const base=assemble({...source,mode:'quick',physical:null,data:{status:'NOT_RUN',rules:[]},
+  coverage:source.coverage.map(c=>({...c,physicalCaseIds:[],status:'NOT_PHYSICALLY_COVERED'}))},{},false);
+ assert.equal(base.summary.physicalCasesTotal,0);
+ assert.match(digest(base),/finance : RECALIBRATION_REQUIRED.*NOT_PHYSICALLY_COVERED/);
 });
