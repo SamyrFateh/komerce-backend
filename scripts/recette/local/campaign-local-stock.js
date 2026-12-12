@@ -63,15 +63,15 @@ function projectDashboardTruth(detail,dashboard,scope){
 }
 async function run(args){
  if(args.scenario==='N26a'){
-  const isolatedN26a=await require('./campaign-n38-integration').run({env:args.env,identity:args.identity,getHealth:args.getHealth,market:args.market||'KM',profile:'N26a'});
+  const isolatedN26a=args.retainedIsolatedProof||await require('./campaign-n38-integration').run({env:args.env,identity:args.identity,getHealth:args.getHealth,market:args.market||'KM',profile:'N26a'});
   return runLeg({...args,isolatedN26a});
  }
  if(args.scenario==='N27'){
-  const isolatedN27=await require('./campaign-n38-integration').run({env:args.env,identity:args.identity,getHealth:args.getHealth,market:args.market||'KM',profile:'N27'});
+  const isolatedN27=args.retainedIsolatedProof||await require('./campaign-n38-integration').run({env:args.env,identity:args.identity,getHealth:args.getHealth,market:args.market||'KM',profile:'N27'});
   return runLeg({...args,isolatedN27});
  }
  if(args.scenario==='N38'){
-  const isolatedN38=await require('./campaign-n38-integration').run({env:args.env,identity:args.identity,getHealth:args.getHealth,market:args.market||'KM'});
+  const isolatedN38=args.retainedIsolatedProof||await require('./campaign-n38-integration').run({env:args.env,identity:args.identity,getHealth:args.getHealth,market:args.market||'KM'});
   return runLeg({...args,isolatedN38});
  }
  if(args.scenario==='N31'){
@@ -415,7 +415,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   const local={...fixture,quantity:1,fulfillment_source:'LOCAL_STOCK'};
   if(mixed){check(basket.length===3&&new Set(basket.map(x=>x.supplier_id)).size===3&&basket.every(x=>x.product_id!==local.product_id),'LOCAL_M03_MIXED_BASKET_SCOPE');basket=[local,...basket];report.basket=basket;report.configuration='C05';save();}else if(multi){basket=checkoutEdge.twoLocalVariants(candidates,detail.sellable_units,optionSignature);fixture=basket[0];}else basket=[local];}
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
-  browser=await chromium.launch({executablePath:chrome,headless:false,slowMo:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
+  browser=await chromium.launch({executablePath:chrome,headless:env.KOMERCE_RECIPE_HEADLESS==='1',slowMo:env.KOMERCE_RECIPE_HEADLESS==='1'?0:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   if(scenario==='N12'){
    const restricted=await actor('hub');try{const gr=await restricted.page.request.get('/api/hub/administration',{maxRedirects:0}),data=await gr.json();check(gr.ok()&&data.viewer_grants&&data.viewer_grants.supplier_payment!==true,'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB');}finally{await restricted.ctx.close();}
   }

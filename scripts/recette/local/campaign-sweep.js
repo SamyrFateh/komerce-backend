@@ -1,0 +1,181 @@
+/** @komerce-arch-lite
+ * @role g6-local-exhaustive-campaign
+ * @domain recette
+ * @layer script
+ * @owner backend-core
+ * @purpose Exhaustive local inventory, durable cell results, safe targeted retry and proof reuse.
+ * @impact-areas recette, safety
+ */
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const {randomUUID,createHash}=require('node:crypto');
+const registry=require('./campaign-registry');
+const check=(v,c)=>{if(!v)throw Error(c);};
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
+const clean=e=>/^[A-Z0-9_]{2,120}$/.test(String(e?.message||''))?e.message:'LOCAL_SWEEP_CELL_FAILED';
+const atomic=(f,v)=>{const t=f+'.tmp',fd=fs.openSync(t,'w');try{fs.writeFileSync(fd,JSON.stringify(v,null,2));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}fs.renameSync(t,f);};
+const readonly=c=>['N01','N02','N05'].includes(c.profile)||(c.profile==='N03'&&c.branch==='SUSPENDED');
+const hasImport=c=>['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(registry.handlers[c.profile].family)||['N06','N33'].includes(c.profile);
+const stockLock=(cache,identity)=>path.join(cache,'g6-local-M02-pending-'+identity.db_fingerprint+'.json');
+const dirs=cache=>fs.readdirSync(cache,{withFileTypes:true}).filter(x=>x.isDirectory()).map(x=>x.name);
+function scope(c,p,i){
+ return p?.sha===i.sha&&p.db_fingerprint===i.db_fingerprint&&p.market===c.market&&p.external_effects===false&&
+ (p.scenario_id===c.profile||(Array.isArray(p.results)&&p.results.length===1&&p.results[0].id===c.profile&&p.results[0].branch===c.branch&&p.results[0].market===c.market));
+}
+function expected(c){
+ const p=c.profile;
+ if(['N01','N02','N03','N05'].includes(p))return 'LOCAL_STOREFRONT_TRANCHE_PASS';
+ if(p==='M01')return 'LOCAL_IMPORT_NOMINAL_WITH_FINAL_ORACLES_TECHNICAL_ONLY';
+ const fixed={M02:'LOCAL_M02_TECHNICAL_4_OF_4',M03:'LOCAL_M03_TWO_PICKUPS_SAME_ORDER_TECHNICAL_ONLY',M06:'LOCAL_M06_C04_THREE_PO_SINGLE_BOX_TECHNICAL_ONLY',N04:'LOCAL_N04_STOCK_REFUSALS_TECHNICAL_ONLY',N06:'LOCAL_N06_EXPLICIT_RECONFIRMATION_RESTORED_TECHNICAL_ONLY',N09:'LOCAL_N09_UNPAID_UI_GATE_3_OF_3',N10:'LOCAL_N10_UNSIGNED_DUPLICATE_REFUSED_API_PG_TECHNICAL_ONLY',N26a:'LOCAL_N26A_COMPLEMENTARY_TECHNICAL_LEGS_ONLY',N27:'LOCAL_N27_TWO_LEG_TECHNICAL_ONLY',N28:'LOCAL_N28_NATIVE_RECONCILIATION_TECHNICAL_ONLY',N30:'LOCAL_N30_DASHBOARD_TRUTH_TECHNICAL_ONLY',N31:'LOCAL_N31_DISPLAY_AND_ORIGINAL_REFUND_SNAPSHOT_TECHNICAL_ONLY',N32:'LOCAL_N32_CROSS_MARKET_TECHNICAL_ONLY',N33:'LOCAL_N33_TWO_VARIANT_PATHS_TECHNICAL_ONLY',N34:'LOCAL_N34_GLOBAL_INVARIANTS_AND_ORIGINAL_LINEAGE_REVALIDATED_NOT_NEW_IMPORT'};
+ if(fixed[p])return fixed[p];
+ const suffix=['N07','N08'].includes(p)?'CHECKOUT_TECHNICAL_ONLY':['N11','N12','N13','N14','N40'].includes(p)?'PURCHASING_REFUSAL_TECHNICAL_ONLY':['N15','N16','N17','N18','N19','N20'].includes(p)?'LOGISTICS_TECHNICAL_ONLY':['N21','N22','N23','N24','N29'].includes(p)?'V2_TECHNICAL_ONLY':['N25','N26b'].includes(p)?'SAV_TECHNICAL_ONLY':['N35','N36','N37','N38'].includes(p)?'SUFFIX_TECHNICAL_ONLY':['N39F1','N39F2','N39F3'].includes(p)?'CANCEL_TECHNICAL_ONLY':null;
+ check(suffix,'LOCAL_SWEEP_VERDICT_UNREGISTERED');return 'LOCAL_'+p+'_'+suffix;
+}
+function positive(c,p,i){
+ if(!scope(c,p,i)||p.verdict!==expected(c))return false;
+ if(c.module==='./campaign-storefront')return p.results[0].verdict==='LOCAL_CHROMIUM_PG_NO_PURCHASE_PASS'&&/^[a-f0-9]{64}$/.test(p.results[0].report_sha256||'');
+ return true;
+}
+function priorStorefront(cache,c,i){
+ if(!readonly(c))return null;
+ const matches=[];
+ for(const n of dirs(cache).filter(x=>/^g6-local-storefront-[a-f0-9-]{36}$/.test(x))){
+  const f=path.join(cache,n,'campaign.json');if(!fs.existsSync(f))continue;
+  const outer=read(f);
+  if(outer.sha!==i.sha||outer.db_fingerprint!==i.db_fingerprint||outer.market!==c.market||outer.external_effects!==false||outer.schema!=='G6_LOCAL_STOREFRONT_BATCH_V1')continue;
+  const entries=outer.results.filter(r=>r.id===c.profile&&r.branch===c.branch&&r.market===c.market&&r.verdict==='LOCAL_CHROMIUM_PG_NO_PURCHASE_PASS');
+  for(const entry of entries){
+   const sub=path.join(cache,n,c.profile+(c.branch?'-'+c.branch:''));
+   const bytes=fs.readFileSync(path.join(sub,'report.json')),r=JSON.parse(bytes.toString('utf8'));
+   check(hash(bytes)===entry.report_sha256&&r.scenario_id===c.profile&&r.market===c.market&&r.branch===c.branch&&r.gesture_source==='CHROMIUM'&&r.verdict===entry.verdict,'LOCAL_SWEEP_PRIOR_REPORT_DRIFT');
+   check(r.ui?.positive_control===true&&r.ui?.product_visible===false&&r.ui?.purchase_control_enabled===false&&r.api?.status===200&&r.api?.product_published===false&&r.blocked?.length===0,'LOCAL_SWEEP_PRIOR_UI_NOT_PROVEN');
+   require('../canonical/g5a-checkout-negative-oracles').checkPrecondition(c.profile,r.precondition);
+   require('./campaign-storefront').assertNoEffects(r.before,r.after,r.stock_before,r.stock_after,r.truth_before,r.truth_after);
+   check(hash(fs.readFileSync(path.join(sub,'storefront.png')))===r.screenshot_sha256,'LOCAL_SWEEP_PRIOR_SCREEN_DRIFT');
+   matches.push({proof:{...outer,results:[entry],verdict:'LOCAL_STOREFRONT_TRANCHE_PASS'},source:f,source_sha256:hash(fs.readFileSync(f))});
+  }
+ }
+ check(matches.length<=1,'LOCAL_SWEEP_MULTIPLE_PRIOR_PASSES_REVIEW');
+ return matches[0]||null;
+}
+const isolatedDefs={
+ N26a:['N26a : remboursement partiel avant retrait et avoir PSP simulé','tests/integration/n26a-psp-contract-postgres.test.js'],
+ N27:['N27 : retrait partiel F1 F2 F3 et réservation sans décaissement','tests/integration/n27-remnant-postgres.test.js'],
+ N38:['N38 : panne PDF post-commit, preuve en erreur détectée puis reprise sur le même scan','tests/integration/pickup-client-session-v35-ref-postgres.test.js']
+};
+function isolatedPrior(cache,c,i,root){
+ if(!isolatedDefs[c.profile])return null;
+ const fence=path.join(cache,'isolated-contracts-'+i.db_fingerprint+'.lock.json');
+ if(!fs.existsSync(fence))return null;
+ const marker=read(fence),f=path.resolve(marker.report);
+ check(marker.sha===i.sha&&marker.db_fingerprint===i.db_fingerprint&&marker.automatic_replay===false&&path.dirname(path.dirname(f))===cache,'LOCAL_SWEEP_ISOLATED_FENCE_DRIFT');
+ const r=read(f);check(r.sha===i.sha&&r.source_fingerprint===i.db_fingerprint&&r.target_database==='komerce_n38_test'&&r.pending===null,'LOCAL_SWEEP_ISOLATED_REPORT_DRIFT');
+ const rows=r.results.filter(x=>x.profile===c.profile&&x.market===c.market);
+ check(rows.length===1,'LOCAL_SWEEP_ISOLATED_CELL_REQUIRED');
+ const row=rows[0];check(row.status==='PASS_ISOLATED_CONTRACT','LOCAL_SWEEP_ISOLATED_EXIT_RECONCILIATION_REQUIRED');
+ const p=row.proof,[title,suite]=isolatedDefs[c.profile];
+ check(p?.profile===c.profile&&p.market===c.market&&p.sha===i.sha&&p.scope==='DEDICATED_LOCAL_POSTGRES_INTEGRATION_FIXTURE'&&p.database==='komerce_n38_test'&&p.external_effects===false&&p.passed_tests===1,'LOCAL_SWEEP_ISOLATED_PROOF_DRIFT');
+ check(hash(fs.readFileSync(path.join(root,suite)))===p.source_sha256,'LOCAL_SWEEP_ISOLATED_SOURCE_DRIFT');
+ const base=path.dirname(f),matches=dirs(base).filter(x=>x.startsWith(c.profile.toLowerCase()+'-isolated-')).filter(x=>{const j=path.join(base,x,'jest.json');return fs.existsSync(j)&&hash(fs.readFileSync(j))===p.report_sha256;});
+ check(matches.length===1,'LOCAL_SWEEP_ISOLATED_REPORT_HASH_DRIFT');
+ require('./campaign-n38-integration').assertJestProof(read(path.join(base,matches[0],'jest.json')),title);
+ if(c.profile==='N26a'){
+  const e=p.executor_contract;
+  check(e?.passed_tests===1&&e.external_effects===false&&hash(fs.readFileSync(path.join(root,'tests/unit/item-refund-psp-orchestrator.test.js')))===e.source_sha256,'LOCAL_SWEEP_ISOLATED_EXECUTOR_DRIFT');
+  const j=path.join(base,matches[0],'executor-jest.json');check(hash(fs.readFileSync(j))===e.report_sha256,'LOCAL_SWEEP_ISOLATED_EXECUTOR_HASH_DRIFT');
+  require('./campaign-n38-integration').assertJestProof(read(j),'attestation réservée et claim avant PSP, puis journal financier confirmé');
+ }
+ return p;
+}
+function prerequisite(c,inventory,version){
+ const m=inventory.markets.find(x=>x.market===c.market),route=m?.route?.facts;
+ if(c.profile==='N03'&&c.branch==='SUSPENDED'&&route?.market_lifecycle!=='SUSPENDED')return 'LOCAL_N03_ISOLATED_SUSPENDED_MARKET_REQUIRED';
+ if(c.profile==='N03'&&c.branch==='ROUTE_MISSING'&&(route?.market_lifecycle!=='ACTIVE'||route.route_available!==false))return 'LOCAL_N03_ISOLATED_ROUTE_MISSING_REQUIRED';
+ if(hasImport(c)&&version.flags?.local_recipe_configured!==true)return 'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED';
+ if(c.profile==='M06'&&(!m?.synthetic_C04_admission||m.synthetic_C04_admission.status!=='FOUND'))return m?.synthetic_C04_admission?.reason||'LOCAL_C04_EXACT_FIXTURE_REQUIRED';
+ if(['N27','N38','N26a','N34'].includes(c.profile)&&inventory.n38_isolated_fixture?.status!=='FOUND')return inventory.n38_isolated_fixture?.reason||'LOCAL_N38_ISOLATED_DB_REQUIRED';
+ if(c.profile==='N34'&&inventory.n34_source_fixture?.status!=='FOUND')return inventory.n34_source_fixture?.reason||'LOCAL_N34_SOURCE_FIXTURE_REQUIRED';
+ return null;
+}
+function safePrewrite(cache,before,c,i){
+ if(fs.existsSync(stockLock(cache,i)))return false;
+ const added=dirs(cache).filter(n=>!before.has(n)&&n.startsWith('g6-local-'));
+ if(added.length!==1)return false;
+ const f=path.join(cache,added[0],'journey.json');
+ if(!fs.existsSync(f))return false;
+ const p=read(f);
+ return p.scenario_id===c.profile&&p.market===c.market&&p.sha===i.sha&&p.db_fingerprint===i.db_fingerprint&&p.verdict==='BLOCKED'&&p.failure?.stage==='PREFLIGHT'&&Array.isArray(p.writes)&&p.writes.length===0&&Array.isArray(p.steps)&&p.steps.length===0&&!p.order&&!fs.existsSync(path.join(cache,added[0],'writes.jsonl'));
+}
+function summary(r){
+ const counts={PASS:0,PREREQ:0,SAFE_RETRY:0,REVIEW_REQUIRED:0,NOT_RUN:0};
+ for(const x of r.cells)counts[x.status]++;
+ const groups={};for(const x of r.cells.filter(x=>x.status!=='PASS'))(groups[x.reason||x.status]??=[]).push(x.key);
+ return {...counts,total:r.cells.length,causes:Object.entries(groups).map(([reason,keys])=>({reason,count:keys.length,keys}))};
+}
+async function run({env,identity,getHealth,inventory,mode='sweep'}){
+ const cells=registry.executionOrder(registry.expand());registry.assertReady(cells);
+ const cache=env.KOMERCE_RECIPE_CACHE;check(path.isAbsolute(cache),'LOCAL_SWEEP_CACHE_REQUIRED');
+ const fence=registry.campaignFencePath(cache,identity.db_fingerprint);
+ let out,file,r;
+ if(mode==='retry'){
+  const marker=read(fence);file=path.resolve(marker.report);out=path.dirname(file);
+  check(marker.sha===identity.sha&&marker.db_fingerprint===identity.db_fingerprint&&path.dirname(out)===cache,'LOCAL_SWEEP_FENCE_DRIFT');
+  r=read(file);
+  check(r.mode==='LOCAL_EXHAUSTIVE_SWEEP_V1'&&r.sha===identity.sha&&r.db_fingerprint===identity.db_fingerprint&&r.pending_cell===null&&r.completed_pass===true,'LOCAL_SWEEP_INTERRUPTED_RECONCILE_FIRST');
+  check(r.cells.length===cells.length&&r.cells.every((x,j)=>x.key===cells[j].key),'LOCAL_SWEEP_MATRIX_DRIFT');
+ }else{
+  check(!fs.existsSync(fence),'LOCAL_CAMPAIGN_ALREADY_STARTED_RECONCILE_FIRST');
+  out=path.join(cache,'g6-local-campaign-'+randomUUID());fs.mkdirSync(out);file=path.join(out,'campaign.json');registry.reserveCampaign(cache,identity,file);
+  r={mode:'LOCAL_EXHAUSTIVE_SWEEP_V1',sha:identity.sha,db_fingerprint:identity.db_fingerprint,certified:false,external_effects:false,pending_cell:null,completed_pass:false,safety_hold:false,pass_number:0,cells:cells.map(c=>({key:c.key,status:'NOT_RUN',attempts:[]}))};
+ }
+ const save=()=>{r.summary=summary(r);atomic(file,r);};
+ const verifyProof=x=>{const p=path.join(out,x.key+'.proof.json'),b=fs.readFileSync(p);check(hash(b)===x.proof_sha256,'LOCAL_SWEEP_RETAINED_PROOF_DRIFT');return JSON.parse(b.toString('utf8'));};
+ const record=(c,x,p,prior)=>{check(positive(c,p,identity),'LOCAL_SWEEP_POSITIVE_PROOF_REQUIRED');const f=path.join(out,c.key+'.proof.json');check(!fs.existsSync(f),'LOCAL_SWEEP_PROOF_ALREADY_EXISTS');atomic(f,p);x.proof_sha256=hash(fs.readFileSync(f));x.status='PASS';x.verdict=p.verdict;x.reason=null;if(prior)x.prior={source:prior.source,sha256:prior.source_sha256};};
+ const attest=async()=>{const v=await getHealth('/health/version'),h=await getHealth('/health');check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_SWEEP_TARGET_DRIFT');return v;};
+ for(let j=0;j<cells.length;j++)if(r.cells[j].status==='PASS')check(positive(cells[j],verifyProof(r.cells[j]),identity),'LOCAL_SWEEP_RETAINED_PROOF_SCOPE');
+ r.completed_pass=false;r.pass_number++;r.inventory=inventory;save();
+ console.log('RAPPORT '+file);
+ for(let j=0;j<cells.length;j++){
+  const c=cells[j],x=r.cells[j];
+  if(x.status==='PASS'||x.status==='REVIEW_REQUIRED')continue;
+  const version=await attest();
+  try{
+   if(readonly(c)){const prior=priorStorefront(cache,c,identity);if(prior){record(c,x,prior.proof,prior);save();console.log('[VERT CONSERVE] '+c.key);continue;}}
+  }catch(e){x.status='REVIEW_REQUIRED';x.reason=clean(e);save();continue;}
+  let reason=prerequisite(c,inventory,version),shared=null,isolated=null;
+  if(!readonly(c)&&!reason&&(r.safety_hold||fs.existsSync(stockLock(cache,identity))))reason='LOCAL_SHARED_WRITE_INTENT_RECONCILIATION';
+  if(!reason&&c.profile==='N31'){
+   const f1=cells.findIndex(z=>z.profile==='N39F1'&&z.market===c.market);
+   if(f1<0||r.cells[f1].status!=='PASS')reason='LOCAL_CAMPAIGN_N31_F1_PROOF_REQUIRED';
+   else shared=verifyProof(r.cells[f1]);
+  }
+  if(!reason){try{isolated=isolatedPrior(cache,c,identity,env.KOMERCE_RECIPE_RUNTIME);}catch(e){reason=clean(e);}}
+  if(reason){x.status='PREREQ';x.reason=reason;save();console.log('[ORANGE] '+c.key+' '+reason);continue;}
+  const before=new Set(dirs(cache));r.pending_cell=c.key;x.attempts.push({started_at:new Date().toISOString()});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
+  let p;
+  try{
+   const h=registry.handlers[c.profile];
+   p=await require(h.module).run({env:{...env,KOMERCE_RECIPE_HEADLESS:'1'},identity,getHealth,market:c.market,scenario:c.profile,branch:c.branch,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family),...(shared?{sharedRefundProof:shared}:{}),...(isolated?{retainedIsolatedProof:isolated}:{})});
+   await attest();
+   if(positive(c,p,identity)){check(readonly(c)||!fs.existsSync(stockLock(cache,identity)),'LOCAL_SWEEP_PASS_WITH_PENDING_INTENT');record(c,x,p);}
+   else{
+    x.reason=p?.results?.[0]?.reason||'LOCAL_SWEEP_RETURNED_NOT_PROVEN';x.status='REVIEW_REQUIRED';
+    if(readonly(c)&&scope(c,p,identity)&&p.verdict==='LOCAL_STOREFRONT_TRANCHE_INCOMPLETE'&&p.results[0].verdict==='PREREQ_MISSING')x.status='SAFE_RETRY';
+    else if(!readonly(c)&&!fs.existsSync(stockLock(cache,identity)))r.safety_hold=true;
+   }
+  }catch(e){
+   x.reason=clean(e);x.status='REVIEW_REQUIRED';
+   if(c.module==='./campaign-local-stock'&&safePrewrite(cache,before,c,identity))x.status='SAFE_RETRY';
+   else if(!readonly(c)&&!fs.existsSync(stockLock(cache,identity)))r.safety_hold=true;
+   else if(readonly(c))r.safety_hold=true;
+   await attest();
+  }
+  x.attempts.at(-1).ended_at=new Date().toISOString();x.attempts.at(-1).status=x.status;x.attempts.at(-1).reason=x.reason||null;r.pending_cell=null;save();
+  console.log((x.status==='PASS'?'[VERT] ':'[ROUGE] ')+c.key+' '+(x.reason||x.verdict));
+ }
+ r.completed_pass=true;r.verdict='LOCAL_EXHAUSTIVE_SWEEP_REVIEW_REQUIRED';save();
+ console.log(JSON.stringify({report:file,pass_number:r.pass_number,summary:r.summary,safety_hold:r.safety_hold},null,2));
+ return {report:file,pass_number:r.pass_number,summary:r.summary,safety_hold:r.safety_hold,certified:false,verdict:r.verdict};
+}
+module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior};

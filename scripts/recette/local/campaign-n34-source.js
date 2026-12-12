@@ -125,7 +125,7 @@ async function run({env,identity,getHealth,market,scenario='N34'}){
   const before=await snapshot(db,id),sourceBefore=await lineage(db,oracles),admin=await actorTruth(db,vault);
   report.isolated_guard=await isolatedRefusals({env,identity,c,oracles});save();
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['systemroot','windir','temp','tmp','userprofile','appdata','localappdata','path','comspec','pathext','systemdrive','username','homedrive','homepath','programdata'].includes(k.toLowerCase())));
-  browser=await chromium.launch({executablePath:chrome,headless:false,slowMo:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
+  browser=await chromium.launch({executablePath:chrome,headless:env.KOMERCE_RECIPE_HEADLESS==='1',slowMo:env.KOMERCE_RECIPE_HEADLESS==='1'?0:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:{width:1440,height:900},locale:'fr-FR'});
   const endpoint='/api/purchasing/suppliers/'+id;
   await ctx.route('**/*',async route=>{
