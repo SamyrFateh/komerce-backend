@@ -33,7 +33,7 @@ function expected(c){
  check(suffix,'LOCAL_SWEEP_VERDICT_UNREGISTERED');return 'LOCAL_'+p+'_'+suffix;
 }
 function positive(c,p,i){
- if(!scope(c,p,i)||p.verdict!==expected(c))return false;
+ if(!scope(c,p,i)||p.verdict!==expected(c)||(c.config&&p.configuration!==c.config))return false;
  if(c.module==='./campaign-storefront')return p.results[0].verdict==='LOCAL_CHROMIUM_PG_NO_PURCHASE_PASS'&&/^[a-f0-9]{64}$/.test(p.results[0].report_sha256||'');
  return true;
 }
@@ -107,15 +107,38 @@ function safePrewrite(cache,before,c,i){
  const p=read(f);
  return p.scenario_id===c.profile&&p.market===c.market&&p.sha===i.sha&&p.db_fingerprint===i.db_fingerprint&&p.verdict==='BLOCKED'&&p.failure?.stage==='PREFLIGHT'&&Array.isArray(p.writes)&&p.writes.length===0&&Array.isArray(p.steps)&&p.steps.length===0&&!p.order&&!fs.existsSync(path.join(cache,added[0],'writes.jsonl'));
 }
+async function inspectPending(cache,identity,env){
+ const f=stockLock(cache,identity);if(!fs.existsSync(f))return null;
+ const result={status:'RECONCILIATION_REQUIRED',lock_sha256:hash(fs.readFileSync(f)),cleared:false};
+ try{
+  const marker=read(f),p=path.resolve(marker.report);
+  check(marker.db_fingerprint===identity.db_fingerprint&&path.dirname(path.dirname(p))===cache&&['journey.json','report.json'].includes(path.basename(p)),'LOCAL_SWEEP_PENDING_MARKER_SCOPE');
+  const r=read(p);check(r.sha===marker.sha&&r.db_fingerprint===identity.db_fingerprint&&r.run_id===marker.run_id,'LOCAL_SWEEP_PENDING_REPORT_SCOPE');
+  Object.assign(result,{source_sha:marker.sha,report:p,scenario:r.scenario_id,market:r.market,verdict:r.verdict,failure:r.failure||null,completed:(r.steps||[]).filter(x=>x.state==='PASS').map(x=>x.id),writes:(r.writes||[]).map(x=>({key:x.key,state:x.state,http:x.http||null})),order:r.order?{id:r.order.id,reference:r.order.reference}:null});
+  if(result.order?.id){
+   const {createRequire}=require('node:module'),req=createRequire(path.join(env.KOMERCE_RECIPE_RUNTIME,'package.json')),{Client}=req('pg');
+   const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:8000,options:'-c default_transaction_read_only=on'});
+   try{
+    await db.connect();
+    const {rows:[t]}=await db.query("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
+    const fp=await req('./services/target-identity').computeDbFingerprint(db);
+    check(t.name==='komerce_m06_test'&&t.host==='127.0.0.1'&&Number(t.port)===5433&&t.ro==='on'&&fp.fingerprint===identity.db_fingerprint,'LOCAL_SWEEP_PENDING_DB_DRIFT');
+    const {rows}=await db.query('SELECT id,reference,status,payment_status,simulation_scope FROM orders WHERE id=$1 AND reference=$2',[result.order.id,result.order.reference]);result.pg=rows[0]||null;
+   }finally{await db.end().catch(()=>{});}
+  }
+ }catch(e){result.diagnostic=clean(e);}
+ return result;
+}
 function summary(r){
  const counts={PASS:0,PREREQ:0,SAFE_RETRY:0,REVIEW_REQUIRED:0,NOT_RUN:0};
  for(const x of r.cells)counts[x.status]++;
- const groups={};for(const x of r.cells.filter(x=>x.status!=='PASS'))(groups[x.reason||x.status]??=[]).push(x.key);
+ const groups={};for(const x of r.cells.filter(x=>x.status!=='PASS'))for(const reason of new Set([x.reason||x.status,...(x.blockers||[])]))(groups[reason]??=[]).push(x.key);
  return {...counts,total:r.cells.length,causes:Object.entries(groups).map(([reason,keys])=>({reason,count:keys.length,keys}))};
 }
 async function run({env,identity,getHealth,inventory,mode='sweep'}){
  const cells=registry.executionOrder(registry.expand());registry.assertReady(cells);
  const cache=env.KOMERCE_RECIPE_CACHE;check(path.isAbsolute(cache),'LOCAL_SWEEP_CACHE_REQUIRED');
+ const runnerSha=env.KOMERCE_RECIPE_RUNNER_SHA;check(/^[a-f0-9]{40}$/.test(runnerSha||''),'LOCAL_SWEEP_RUNNER_PIN_REQUIRED');
  const fence=registry.campaignFencePath(cache,identity.db_fingerprint);
  let out,file,r;
  if(mode==='retry'){
@@ -131,10 +154,14 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  }
  const save=()=>{r.summary=summary(r);atomic(file,r);};
  const verifyProof=x=>{const p=path.join(out,x.key+'.proof.json'),b=fs.readFileSync(p);check(hash(b)===x.proof_sha256,'LOCAL_SWEEP_RETAINED_PROOF_DRIFT');return JSON.parse(b.toString('utf8'));};
- const record=(c,x,p,prior)=>{check(positive(c,p,identity),'LOCAL_SWEEP_POSITIVE_PROOF_REQUIRED');const f=path.join(out,c.key+'.proof.json');check(!fs.existsSync(f),'LOCAL_SWEEP_PROOF_ALREADY_EXISTS');atomic(f,p);x.proof_sha256=hash(fs.readFileSync(f));x.status='PASS';x.verdict=p.verdict;x.reason=null;if(prior)x.prior={source:prior.source,sha256:prior.source_sha256};};
+ const record=(c,x,p,prior)=>{check(positive(c,p,identity),'LOCAL_SWEEP_POSITIVE_PROOF_REQUIRED');const f=path.join(out,c.key+'.proof.json');check(!fs.existsSync(f),'LOCAL_SWEEP_PROOF_ALREADY_EXISTS');atomic(f,p);x.proof_sha256=hash(fs.readFileSync(f));x.status='PASS';x.verdict=p.verdict;x.reason=null;x.runner_sha=prior?null:runnerSha;x.blockers=[];if(prior)x.prior={source:prior.source,sha256:prior.source_sha256};};
  const attest=async()=>{const v=await getHealth('/health/version'),h=await getHealth('/health');check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_SWEEP_TARGET_DRIFT');return v;};
- for(let j=0;j<cells.length;j++)if(r.cells[j].status==='PASS')check(positive(cells[j],verifyProof(r.cells[j]),identity),'LOCAL_SWEEP_RETAINED_PROOF_SCOPE');
- r.completed_pass=false;r.pass_number++;r.inventory=inventory;save();
+ for(let j=0;j<cells.length;j++)if(r.cells[j].status==='PASS'){
+  const x=r.cells[j];check(positive(cells[j],verifyProof(x),identity),'LOCAL_SWEEP_RETAINED_PROOF_SCOPE');
+  if(x.prior){const p=priorStorefront(cache,cells[j],identity);check(p&&p.source===x.prior.source&&p.source_sha256===x.prior.sha256,'LOCAL_SWEEP_PRIOR_PROOF_DRIFT');}
+ }
+ r.completed_pass=false;r.pass_number++;r.inventory=inventory;r.runner_revisions??=[];r.runner_revisions.push({pass:r.pass_number,sha:runnerSha});
+ r.pending_write=await inspectPending(cache,identity,env);save();
  console.log('RAPPORT '+file);
  for(let j=0;j<cells.length;j++){
   const c=cells[j],x=r.cells[j];
@@ -144,15 +171,18 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    if(readonly(c)){const prior=priorStorefront(cache,c,identity);if(prior){record(c,x,prior.proof,prior);save();console.log('[VERT CONSERVE] '+c.key);continue;}}
   }catch(e){x.status='REVIEW_REQUIRED';x.reason=clean(e);save();continue;}
   let reason=prerequisite(c,inventory,version),shared=null,isolated=null;
-  if(!readonly(c)&&!reason&&(r.safety_hold||fs.existsSync(stockLock(cache,identity))))reason='LOCAL_SHARED_WRITE_INTENT_RECONCILIATION';
+  const blockers=[reason].filter(Boolean);
+  if(!readonly(c)&&(r.safety_hold||fs.existsSync(stockLock(cache,identity))))blockers.push('LOCAL_SHARED_WRITE_INTENT_RECONCILIATION');
+  if(c.profile==='M06'){const m=inventory.markets.find(z=>z.market===c.market);if(m?.synthetic_C04_admission?.status!=='FOUND')blockers.push(m?.synthetic_C04_admission?.reason||'LOCAL_C04_EXACT_FIXTURE_REQUIRED');}
+  reason=blockers[0]||null;
   if(!reason&&c.profile==='N31'){
    const f1=cells.findIndex(z=>z.profile==='N39F1'&&z.market===c.market);
    if(f1<0||r.cells[f1].status!=='PASS')reason='LOCAL_CAMPAIGN_N31_F1_PROOF_REQUIRED';
    else shared=verifyProof(r.cells[f1]);
   }
-  if(!reason){try{isolated=isolatedPrior(cache,c,identity,env.KOMERCE_RECIPE_RUNTIME);}catch(e){reason=clean(e);}}
-  if(reason){x.status='PREREQ';x.reason=reason;save();console.log('[ORANGE] '+c.key+' '+reason);continue;}
-  const before=new Set(dirs(cache));r.pending_cell=c.key;x.attempts.push({started_at:new Date().toISOString()});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
+  try{isolated=isolatedPrior(cache,c,identity,env.KOMERCE_RECIPE_RUNTIME);}catch(e){blockers.push(clean(e));reason=reason||clean(e);}
+  if(reason){x.status='PREREQ';x.reason=reason;x.blockers=[...new Set([...blockers,reason])];save();console.log('[ORANGE] '+c.key+' '+reason);continue;}
+  const before=new Set(dirs(cache));r.pending_cell=c.key;x.blockers=[];x.attempts.push({started_at:new Date().toISOString(),runner_sha:runnerSha});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
   let p;
   try{
    const h=registry.handlers[c.profile];
@@ -174,8 +204,8 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   x.attempts.at(-1).ended_at=new Date().toISOString();x.attempts.at(-1).status=x.status;x.attempts.at(-1).reason=x.reason||null;r.pending_cell=null;save();
   console.log((x.status==='PASS'?'[VERT] ':'[ROUGE] ')+c.key+' '+(x.reason||x.verdict));
  }
- r.completed_pass=true;r.verdict='LOCAL_EXHAUSTIVE_SWEEP_REVIEW_REQUIRED';save();
- console.log(JSON.stringify({report:file,pass_number:r.pass_number,summary:r.summary,safety_hold:r.safety_hold},null,2));
- return {report:file,pass_number:r.pass_number,summary:r.summary,safety_hold:r.safety_hold,certified:false,verdict:r.verdict};
+ await attest();r.pending_write=await inspectPending(cache,identity,env);r.completed_pass=true;r.verdict='LOCAL_EXHAUSTIVE_SWEEP_REVIEW_REQUIRED';save();
+ console.log(JSON.stringify({report:file,pass_number:r.pass_number,summary:r.summary,safety_hold:r.safety_hold,pending_write:r.pending_write},null,2));
+ return {report:file,pass_number:r.pass_number,summary:r.summary,safety_hold:r.safety_hold,pending_write:r.pending_write,certified:false,verdict:r.verdict};
 }
 module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior};
