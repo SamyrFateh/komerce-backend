@@ -140,7 +140,7 @@ test('N37 suffix requires real three-actor document access and no foreign disclo
 });
 
 const inline=require('../../scripts/recette/local/campaign-inline-refusals');
-test('only unresolved N11/N12 KM obligations can be added to a fresh nominal chain',()=>{
+test('only unresolved supported KM obligations can be added to a fresh nominal chain',()=>{
  expect(inline.eligible([{key:'N11-KM',status:'PREREQ'},{key:'N12-KM',status:'REVIEW_REQUIRED'}])).toEqual(['N11']);
  expect(inline.eligible([{key:'N11-KM',status:'PASS'},{key:'N12-KM',status:'SAFE_RETRY'}])).toEqual(['N12']);
  expect(inline.eligible([{key:'N11-CM',status:'PREREQ'}])).toEqual([]);
@@ -181,4 +181,23 @@ test('N16 nominal logistics checkpoint requires five refused writes around the r
  expect(()=>inline.validateCheckpoint('N16',p,{...b,early:{...b.early,after:{...before,parcel_shipped:1}}})).toThrow('LOCAL_INLINE_N16_EARLY_ORACLE');
  expect(()=>inline.validateCheckpoint('N16',p,{...b,late:{...b.late,oracle:{...baseline,box_state:'PACKED'}}})).toThrow('LOCAL_INLINE_N16_FROZEN_ORACLE');
  expect(inline.eligible([{key:'N16-KM',status:'NOT_RUN'},{key:'N16-CM',status:'NOT_RUN'}])).toEqual(['N16']);
+});
+
+test('N17 binds nine denied actor/market probes before the first nominal carrier scan',()=>{
+ const src=nominal(),p=src.proof,box=actorScope.user_id,shipment='55555555-5555-4555-8555-555555555555',held='66666666-6666-4666-8666-666666666666',ref='EXP-2026-1234',heldRef='DOUANE-TEST';
+ const actors={carrier:actorScope.relais_id,hub:actorScope.user_id,relay:actorScope.agent_id};
+ const prefix='/api/admin/workspaces/shipping-customs/market/',km=prefix+'KM/international/'+ref,other=prefix+'CM/international/'+ref;
+ const cases=[['release-hold',prefix+'KM/customs/shipments/'+heldRef+'/release',actors.carrier],['release-stage',km+'/transition',actors.carrier],['link',km+'/link-customs',actors.carrier],['amount',km+'/customs-amount',actors.carrier],['cost',km+'/costs',actors.carrier],['other-market',other+'/transition',actors.carrier],['hub-forwarder',km+'/transition',actors.hub],['hub-tracking',km+'/tracking',actors.hub],['relay-forwarder',km+'/transition',actors.relay]];
+ const attempts=cases.map(([label,endpoint,actor_id])=>({label,actor_id,http:label==='other-market'?404:403,via:'AUTHENTICATED_API_PROBE'}));
+ const writes=cases.map(([label,endpoint],j)=>({key:'n17-'+label,endpoint,state:'HTTP_ACK',http:attempts[j].http}));
+ p.writes=[{key:'handover-'+box,state:'HTTP_ACK'},...writes,{key:'carrier-'+shipment+'-carrier-accepted',state:'HTTP_ACK'}];
+ p.steps.find(x=>x.id==='HUB_SHIPMENT').proof={shipments:[{shipment_id:shipment,shipment_ref:ref,box_id:box,stage:'handed_over',actor_id:actors.hub}]};
+ const baseline={stage:'handed_over',customs_shipment_id:null,tracking_reference:null,charges:0,receipts:0,events:1},holds=[{status:'held'}];
+ const b={profile:'N17',status:'PASS',order,shipment_id:shipment,shipment_ref:ref,box_id:box,held_fixture_id:held,held_fixture_ref:heldRef,actors,baseline,after:{...baseline},holds_before:holds,holds_after:holds,write_start:1,write_end:10,writes,evidence:{attempts,tasks:['Suivre'],positive_read:true,held_fixture_id:held,screenshot:'a'.repeat(64)},oracle:{stage:'handed_over',events:1,charges:0,customs_linked:false,tracking:false}};
+ p.checkpoint_refusals={N17:b};const c=cell('N17-KM'),res=inline.makeResult('N17',src,identity);expect(positive(c,res,identity)).toBe(true);expect(inline.assertLink(c,res,src,identity)).toBe(true);
+ expect(()=>inline.validateCheckpoint('N17',p,{...b,holds_after:[{status:'released'}]})).toThrow('LOCAL_INLINE_N17_ORACLE');
+ expect(()=>inline.validateCheckpoint('N17',p,{...b,evidence:{...b.evidence,attempts:attempts.map((z,j)=>j===8?{...z,actor_id:actors.carrier}:z)}})).toThrow('LOCAL_INLINE_N17_WRITE_SCOPE');
+ expect(()=>inline.validateCheckpoint('N17',p,{...b,evidence:{...b.evidence,tasks:['Mainlevée']}})).toThrow('LOCAL_INLINE_N17_UI');
+ expect(()=>inline.validateCheckpoint('N17',p,{...b,write_end:9})).toThrow('LOCAL_INLINE_N17_WRITE_ORDER');
+ expect(inline.eligible([{key:'N17-KM',status:'NOT_RUN'},{key:'N17-CM',status:'NOT_RUN'}])).toEqual(['N17']);
 });
