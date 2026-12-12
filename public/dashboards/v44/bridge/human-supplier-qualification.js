@@ -78,18 +78,19 @@
    const values={supplier_id:supplier.value,unit:unit.value,supplier_price:price.value,currency:currency.value,stock_available:stock.value,note:note.value};
    const file=proof.files&&proof.files[0]||null;
    const errors=validate(values,file);
-   if(errors.length){status.textContent=errors.join(' ');return;}
+   if(errors.length){status.dataset.feedbackState='error';status.textContent=errors.join(' ');return;}
    if(win.confirm&&!win.confirm('Qualifier cette unité avec ces conditions et cette preuve ?'))return;
-   busy=true;submit.disabled=true;status.textContent='Qualification en cours…';
+   busy=true;submit.disabled=true;form.setAttribute('aria-busy','true');status.dataset.feedbackState='pending';status.textContent='Qualification en cours…';
    try{
     const res=await fetcher(API,{method:'POST',credentials:'same-origin',headers:{'X-Sourcing-Actor':actor,Accept:'application/json'},body:buildFormData(values,file)});
     const body=await res.json().catch(()=>({}));
     if(!res.ok)throw Error(errorText(body,res.status));
     const reread=await getJson(fetcher,API+'/options?supplier_id='+encodeURIComponent(values.supplier_id));
     if(!verifiedByReread(reread,values.unit))throw Error('Le serveur ne confirme pas la qualification : rien n’est validé.');
+    status.dataset.feedbackState='verified';
     status.textContent=(body?.result?.idempotent?'Déjà qualifiée à l’identique. ':'Unité qualifiée et relue côté serveur. ')+'Prochaine étape : politique et approbation de l’offre (surveillance ci-dessous).';
     form.reset();resetUnits('Choisissez d’abord un fournisseur');
-   }catch(e){status.textContent=e.message;}finally{busy=false;submit.disabled=false;}
+   }catch(e){status.dataset.feedbackState='error';status.textContent=e.message;}finally{busy=false;submit.disabled=false;form.removeAttribute('aria-busy');}
   });
  }
  const api={validate,buildFormData,verifiedByReread,errorText,mount};

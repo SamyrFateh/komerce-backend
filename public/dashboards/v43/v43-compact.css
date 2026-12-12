@@ -505,3 +505,56 @@ dialog.km-central-users-dialog[data-mode=detail]{width:min(780px,calc(100% - 24p
 }
 .km-product-link > :is(div,span):not(.km-product-thumbnail){min-width:0;max-width:100%;overflow-wrap:anywhere}
 @media(max-width:767px){.km-product-link > .km-product-thumbnail{width:48px;height:48px}}
+
+/* Native action forms share the same control and feedback grammar. Scope is
+ * explicit: filters, scanner docks and unrelated navigation are not forms. */
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) {
+  --km-action-control-height:44px;
+  min-width:0;max-width:100%;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) label{
+  min-width:0;overflow-wrap:anywhere;line-height:1.4;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions)
+  :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea){
+  box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:var(--km-action-control-height);
+  padding:8px 10px;border:1px solid var(--km-color-line,#dfe5ec);border-radius:6px;
+  background:var(--km-color-surface,#fff);color:var(--km-color-ink,#182336);font:inherit;font-weight:400;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) input[readonly]{
+  background:var(--km-color-canvas,#f4f6f9);
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) button{
+  min-height:var(--km-action-control-height);max-width:100%;white-space:normal;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) :focus-visible{
+  outline:2px solid var(--km-color-accent,#195b95);outline-offset:2px;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) button:disabled{
+  opacity:.55;cursor:not-allowed;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) :is([role=status],[role=alert]):not(:empty),
+[data-unsold-feedback]:not(:empty){
+  box-sizing:border-box;min-width:0;max-width:100%;padding:10px 12px;border:1px solid var(--km-color-line,#dfe5ec);
+  border-radius:6px;background:var(--km-color-canvas,#f4f6f9);line-height:1.5;overflow-wrap:anywhere;
+}
+form[data-unsold-action]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:end;gap:12px;padding:12px 0;border-bottom:1px solid var(--km-color-line)}
+form[data-unsold-action] label{display:grid;gap:5px;font-weight:600}
+form[data-unsold-action] button{justify-self:start}
+@media(max-width:767px){form[data-unsold-action]{grid-template-columns:minmax(0,1fr)}}

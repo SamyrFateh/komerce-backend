@@ -237,6 +237,7 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
   const invite=page.getByRole('dialog',{name:'Invitation et affectation'});
   await expect(invite.getByRole('heading',{name:'Inviter un responsable marché'})).toBeVisible();
   await expect(invite.getByLabel('Nom complet',{exact:true})).toBeVisible();
+  await expect(invite.getByLabel('Nom complet',{exact:true})).toHaveCSS('min-height','44px');
   await expect(invite.getByRole('button',{name:'Envoyer une invitation sécurisée'})).toBeVisible();
   expect(await invite.evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&b.top>=-1&&b.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;})).toBe(true);
   await invite.getByRole('button',{name:'Fermer',exact:true}).click();
@@ -299,7 +300,7 @@ test('Communications embarquées : lien commande exact, sans écriture',async({p
  </script><iframe src="/dashboards/v43/communications/index.html"></iframe>`}));
  await page.goto(ORIGIN+'/shell-test-communications');
  const frame=page.frameLocator('iframe');
- const order=frame.getByRole('button',{name:'Ouvrir la commande K000001',exact:true});
+ const order=frame.getByRole('row').filter({hasText:'FAC-1'}).getByRole('button',{name:'Ouvrir la commande K000001',exact:true});
  await expect(order).toBeVisible();
  await order.focus();await order.press('Enter');
  await expect.poll(()=>page.evaluate(()=>window.messages)).toEqual([{type:'km-v43-order-open',reference:'K000001',orderMarket:'KM'}]);
