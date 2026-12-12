@@ -15,6 +15,7 @@ const reusedSuffix=require('./campaign-reused-suffix');
 const inlineRefusals=require('./campaign-inline-refusals');
 const quarantine=require('./campaign-quarantine');
 const diagnostic=require('./campaign-diagnostic-fence');
+const priceRecovery=require('./campaign-price-recovery');
 const check=(v,c)=>{if(!v)throw Error(c);};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
@@ -342,6 +343,9 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    if(proof){check(!diagnosticOrders.some(x=>x.cell===proof.cell||x.order.id===proof.order.id),'LOCAL_DIAGNOSTIC_DUPLICATE_QUARANTINE');diagnosticOrders.push(proof);r.diagnostic_orders=diagnosticOrders;save();console.log('[ISOLE DIAGNOSTIC] '+proof.cell+' '+proof.order.reference);}
   }catch(e){if(!fs.existsSync(stockLock(cache,identity)))throw e;console.log('[FENCE CONSERVE] '+clean(e));}
  };
+ if(mode==='dry-run'&&!r.safety_hold&&priceRecovery.applies(cache,identity)){
+  const proof=await priceRecovery.recover(quarantineArgs,r.cells);if(r.price_recovery)check(JSON.stringify(proof)===JSON.stringify(r.price_recovery),'LOCAL_PRICE_RECOVERY_LEDGER_DRIFT');r.price_recovery=proof;save();
+ }else if(r.price_recovery)check(priceRecovery.applies(cache,identity),'LOCAL_PRICE_RECOVERY_ARCHIVE_MISSING');
  await isolatePending();
  r.diagnostic_orders=diagnosticOrders;save();
  const verifyFrozen=async()=>{
@@ -471,7 +475,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  for(const x of r.cells){const row=byKey.get(x.key);if(row.kind==='SHARED')resolveShared(x,row);}
  emitProgress();await attest();r.pending_write=await inspectPending(cache,identity,env);r.completed_pass=true;r.verdict='LOCAL_EXHAUSTIVE_SWEEP_REVIEW_REQUIRED';
  r.pass_metrics??=[];r.pass_metrics.push({pass:r.pass_number,runner_sha:runnerSha,elapsed_ms:elapsed(passStarted),execution_and_readback_ms:elapsed(executionStarted),...passMetrics,scope:'OBSERVED_SWEEP_NOT_COMPARATIVE_SPEEDUP'});save();
- console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[]},null,2));
- return {report:file,pass_number:r.pass_number,summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],certified:false,verdict:r.verdict};
+ console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],price_recovery:r.price_recovery||null},null,2));
+ return {report:file,pass_number:r.pass_number,summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],price_recovery:r.price_recovery||null,certified:false,verdict:r.verdict};
 }
 module.exports={progress,interruptionCandidate,run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof,optimizationPlan};

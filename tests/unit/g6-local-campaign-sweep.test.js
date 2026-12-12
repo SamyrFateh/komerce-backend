@@ -474,3 +474,15 @@ test('interruption recovery is pre-dispatch only and refuses an active durable f
   expect(()=>interruptionCandidate(r,dir,identity,'dry-run')).toThrow('LOCAL_SWEEP_INTERRUPTED_RECONCILE_FIRST');
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('price recovery recognizes only the exact committed event and inverse audit event',()=>{
+ const {PIN,originalEvent,restoredEvent}=require('../../scripts/recette/local/campaign-price-recovery');
+ const event={id:PIN.event,action:'SET',old_amount:'3990.0000',new_amount:'3991.0000',old_status:'LOCAL_ACTIVE',new_status:'LOCAL_ACTIVE',actor_id:PIN.actor,source:'market_catalog_atomic_reprice',created_at:PIN.committed};
+ expect(originalEvent(event)).toBe(true);
+ expect(originalEvent({...event,actor_id:'other'})).toBe(false);
+ expect(originalEvent({...event,created_at:'2026-12-12T11:21:10Z'})).toBe(false);
+ const intent={started_at:'2026-12-12T11:23:00Z'},inverse={...event,id:'new',old_amount:'3991',new_amount:'3990',created_at:'2026-12-12T11:23:01Z'};
+ expect(restoredEvent(inverse,intent)).toBe(true);
+ expect(restoredEvent({...inverse,new_amount:3992},intent)).toBe(false);
+ expect(restoredEvent({...inverse,created_at:PIN.committed},intent)).toBe(false);
+});
