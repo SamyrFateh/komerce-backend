@@ -88,6 +88,7 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
 
     app = express();
     app.use(require('cookie-parser')());
+    app.use('/api/payments', require('../../routes/payments'));
     app.use(express.json());
     // Injection uniquement sur la frontière de réponse HTTP, après le commit métier.
     app.use((req,res,next)=>{
@@ -247,5 +248,74 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     expect(retry.status).toBe(200);
     expect(retry.body).toMatchObject({replayed:true,order:{id:claimed[0].id}});
     expect(await effects(c)).toEqual(committed);
+  });
+
+  it('G6 N10 — webhook non signé et remboursement avant encaissement : aucune mutation',async()=>{
+    const c=await seed('KM'), created=await post(c);
+    if(created.body?.order?.id)trackOrder(created.body.order.id);
+    expect(created.status).toBe(201);
+    const orderId=created.body.order.id,eventId='evt_'+tag('unsigned');
+    const read=async()=> (await db.query(`SELECT to_jsonb(o) AS order_state,
+      (SELECT count(*)::int FROM refunds WHERE order_id=o.id) AS refunds,
+      (SELECT count(*)::int FROM refund_execution_intents WHERE order_id=o.id) AS intents,
+      (SELECT count(*)::int FROM wallet_transactions WHERE reference_id=o.id) AS wallet,
+      (SELECT count(*)::int FROM stripe_events_processed WHERE stripe_event_id=$2) AS events,
+      (SELECT count(*)::int FROM cash_collections WHERE order_id=o.id) AS cash,
+      (SELECT stock FROM products WHERE id=$3) AS stock
+      FROM orders o WHERE id=$1`,[orderId,eventId,c.productId])).rows[0];
+    const before=await read();
+    expect(before.order_state.payment_status).toBe('pending');
+    const unsigned=await request(app).post('/api/payments/stripe/webhook')
+      .set('Content-Type','application/json')
+      .send(JSON.stringify({id:eventId,type:'payment_intent.succeeded',data:{object:{id:'pi_'+tag('unsigned'),metadata:{order_id:orderId},currency:'eur',amount:Math.round(Number(created.body.order.total_eur)*100)}}}));
+    expect(unsigned.status).toBe(400);
+    expect(await read()).toEqual(before);
+    const cancel=await request(app).post('/api/orders/'+orderId+'/cancel').set('Authorization','Bearer '+token).send({reason:'Annulation avant paiement G6'});
+    expect(cancel.status).toBe(200);
+    const cancelled=await read();
+    expect(cancelled.order_state.status).toBe('cancelled');
+    expect(cancelled.order_state.payment_status).toBe('pending');
+    expect(cancelled).toMatchObject({refunds:0,intents:0,wallet:0,cash:0,events:0});
+    const {refundCancelledOrder}=require('../../services/admin-order-refund');
+    // Le service reçoit une identité admin authentifiée par sa route en production.
+    // Aucune écriture d'identité ni appel PSP sur le chemin de refus.
+    for(const dryRun of [true,false]){
+      const res=await refundCancelledOrder({orderId,user:{id:buyerId,role:'admin'},dryRun,cashMode:'wallet_credit',reason:'G6 avant encaissement'});
+      expect(res).toMatchObject({status:409,body:{code:'ORDER_NOT_PAID_NO_REFUND'}});
+      expect(await read()).toEqual(cancelled);
+    }
+  });
+
+  it('G6 N33 — deux tailles du même produit : identités, quantités, total et stock indépendants',async()=>{
+    const c=await seed('KM',{sku:true,stock:50});
+    const small=uuid(),large=uuid();
+    for(const [id,size,stock] of [[small,'M',7],[large,'L',11]]){
+      await db.query("INSERT INTO product_skus(id,product_id,sku,variant_combo,stock,is_active) VALUES($1,$2,$3,$4::jsonb,$5,true)",[id,c.productId,tag('SKU-'+size),JSON.stringify({size}),stock]);
+      cleanup.track('product_skus','id',id);
+    }
+    const res=await post(c,{items:[{product_id:c.productId,quantity:2,variant_combo:{size:'M'}},{product_id:c.productId,quantity:3,variant_combo:{size:'L'}}]});
+    if(res.body?.order?.id)trackOrder(res.body.order.id);
+    expect(res.status).toBe(201);
+    const orderId=res.body.order.id;
+    expect(Number(res.body.order.total_kmf)).toBe(c.price*5);
+    const {rows:items}=await db.query('SELECT sku_id,quantity,price_kmf,variant_combo FROM order_items WHERE order_id=$1',[orderId]);
+    expect(items).toHaveLength(2);
+    expect(items).toEqual(expect.arrayContaining([
+      expect.objectContaining({sku_id:small,quantity:2,variant_combo:{size:'M'}}),
+      expect.objectContaining({sku_id:large,quantity:3,variant_combo:{size:'L'}})
+    ]));
+    expect(items.reduce((sum,i)=>sum+Number(i.price_kmf)*i.quantity,0)).toBe(c.price*5);
+    const tx=await db.getClient();
+    try{
+      await tx.query('BEGIN');
+      const read=async()=> (await tx.query('SELECT id,stock FROM product_skus WHERE id=ANY($1::uuid[]) ORDER BY id',[[small,large]])).rows;
+      expect(await read()).toEqual(expect.arrayContaining([{id:small,stock:7},{id:large,stock:11}]));
+      const {confirmPaymentCycle}=require('../../services/order-payment-confirmation');
+      const payment=await confirmPaymentCycle({orderId,actor:{id:null,role:'system'},source:'stripe_webhook',dbClient:tx,note:'G6 paiement simulé sans PSP'});
+      expect(payment).toMatchObject({success:true,stockBlocked:false});
+      expect(await read()).toEqual(expect.arrayContaining([{id:small,stock:5},{id:large,stock:8}]));
+      expect((await tx.query('SELECT stock FROM products WHERE id=$1',[c.productId])).rows[0].stock).toBe(50);
+      expect((await tx.query('SELECT payment_status FROM orders WHERE id=$1',[orderId])).rows[0].payment_status).toBe('paid');
+    }finally{await tx.query('ROLLBACK');tx.release();}
   });
 });
