@@ -48,13 +48,13 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 
 | Objet | Compte | Note |
 |---|---|---|
-| Tables | 268 | Vérifié sur le dump live Railway. |
+| Tables | 278 | Vérifié sur le dump live Railway. |
 | Vues | 21 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 573 | Performance + contraintes uniques |
-| Foreign keys | 580 | Cohérence relationnelle |
-| Fonctions | 165 | Fonctions présentes dans le dump live Railway. |
-| Triggers | 237 | Triggers présents dans le dump live Railway. |
+| Index | 578 | Performance + contraintes uniques |
+| Foreign keys | 603 | Cohérence relationnelle |
+| Fonctions | 179 | Fonctions présentes dans le dump live Railway. |
+| Triggers | 250 | Triggers présents dans le dump live Railway. |
 | Extensions | `pgcrypto`, `uuid-ossp` | UUID + chiffrement |
 
 ---
@@ -359,6 +359,8 @@ Trigger `trg_customs_anomaly` détecte les anomalies de taux.
 | `sourcing_provider_control_events` | Journal append-only des changements Discovery Sync Import Production avec avant/après, opérateur, motif et horodatage. **Migration 255 — promue le 2026-10-16 (schema-promote, dump live verifie).** |
 | `import_runtime_runs` | Identite et chronologie d'un run d'import reel Sourcing vers Catalogue, avec business ref KIR et projection live fail-closed. **Migration 257 — promue le 2026-10-16 (schema-promote, dump live verifie).** |
 | `import_runtime_item_events` | Evenement par produit d'un run d'import (debut, fin, issue, prix source) pour le cockpit live, telemetrie best-effort sans autorite metier. **Migration 258 — promue le 2026-10-16 (schema-promote, dump live verifie).** |
+| `supplier_offer_continuity_policies` | Politique explicite de fraîcheur par fournisseur ; supplier_id UUID PK/FK suppliers, max_age_ms bigint positif borné à MAX_SAFE_INTEGER, renew_before_ms bigint entre zéro inclus et max_age_ms exclu, configured_by FK users et configured_at timestamptz. **Migration 469 — promue le 2026-12-12 (schema-promote, dump live verifie).** | Sourcing, qualification checkout/paiement/achats. |
+| `supplier_offer_continuity_approvals` | Approbations explicites rattachées au SKU, fournisseur, unité canonique et observation via FK ; id UUID PK, approved_by FK users, approved_at timestamptz ; index (product_sku_id, supplier_id, approved_at DESC, id DESC). **Migration 469 — promue le 2026-12-12 (schema-promote, dump live verifie).** | Sourcing, qualification checkout/paiement/achats. |
 
 
 ### 4.11 Scans et opérations terrain (5 tables)
@@ -1154,21 +1156,5 @@ Colonnes ajoutées (intended_migration_schema, nullables) : `international_shipm
 
 ### Continuité des offres fournisseurs (migration 469, schéma visé non attesté live)
 
-<!-- schema-pending
-object: supplier_offer_continuity_policies
-kind: table
-migration: 469
-section: ### 4.10 Sourcing et fournisseurs
-role: Politique explicite de fraîcheur par fournisseur ; supplier_id UUID PK/FK suppliers, max_age_ms bigint positif borné à MAX_SAFE_INTEGER, renew_before_ms bigint entre zéro inclus et max_age_ms exclu, configured_by FK users et configured_at timestamptz.
-consumers: Sourcing, qualification checkout/paiement/achats.
--->
-<!-- schema-pending
-object: supplier_offer_continuity_approvals
-kind: table
-migration: 469
-section: ### 4.10 Sourcing et fournisseurs
-role: Approbations explicites rattachées au SKU, fournisseur, unité canonique et observation via FK ; id UUID PK, approved_by FK users, approved_at timestamptz ; index (product_sku_id, supplier_id, approved_at DESC, id DESC).
-consumers: Sourcing, qualification checkout/paiement/achats.
--->
 
 Migration additive : appliquer avant activation des lecteurs/écrivains de continuité. Vérifier les objets sur le dump live avant promotion ; aucune donnée historique requalifiée par la migration. Pour un rollback applicatif, conserver ces preuves et tables, sans DROP automatique.
