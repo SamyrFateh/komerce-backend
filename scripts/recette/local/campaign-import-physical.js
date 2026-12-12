@@ -72,9 +72,10 @@ function controls(root,req,market,gestures){
  const native=new Function(...Object.keys(bindings),block+'\nreturn {nativeHub,dossier,manualScan,nativeDossier,nativePack,articleScanPlan};')(...Object.values(bindings));
  return {...native,printSource:section(src,'async function printLabels(','// Real native V44 controls only')};
 }
-async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,foreignArticle=null,mixedCheckpoint=null}){
- const page=director.page,BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market;
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,foreignArticle=null,mixedCheckpoint=null,freshDirector=null}){
+ let page=director.page;const BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market;
  const q=async(s,p)=>(await db.query(s,p)).rows;
+ const fresh=async()=>{if(scenario==='M06'&&freshDirector){director=await freshDirector();page=director.page;}};
  const gestures={humanGoto,humanClick,humanFill,humanSelect,humanCheck},ui=controls(root,req,market,gestures);
  const {effectiveRail}=req('./services/hub-combox-destination-guard');
  const printReport={events:[]};const printLabels=new Function('BASE','V44','check','humanClick','REF','report','save',ui.printSource+'\nreturn printLabels;')(BASE,true,check,humanClick,order.reference,printReport,()=>{});
@@ -118,6 +119,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  stage(receiptStage);
  for(const po of pos){
   await attest();const plan=planReceipt(po,order,await readPo(po),{authCount});
+  await fresh();console.log('[RUNNING] reception dossier '+po.id);
   const frame=await ui.nativeHub(page),ref=await poRef(po.id);
   const rec=await page.request.get('/api/scans/hub/receivable'),data=await rec.json(),candidates=data.purchase_orders?.filter(x=>x.purchase_order_id===po.id)||[];
   check(rec.ok()&&candidates.length===1&&Array.isArray(candidates[0].lines),'LOCAL_IMPORT_RECEIVABLE_PO_SCOPE');
@@ -126,7 +128,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   check((await q('SELECT id FROM hub_physical_units WHERE reference=ANY($1::text[])',[[plan.reference,'V3-'+plan.reference]])).length===0&&(await q('SELECT id FROM hub_supplier_receipt_checks WHERE reference=$1',[plan.reference])).length===0,'LOCAL_IMPORT_RECEIPT_REFERENCE_EXISTS');
   await openPo(frame,ref);
   const panel=frame.locator('.receipt-work'),button=panel.locator('[data-quality-submit][data-id='+JSON.stringify(ref)+']');
-  await button.waitFor({state:'visible',timeout:25000});
+  try{await button.waitFor({state:'visible',timeout:25000});}catch(e){if(e.name!=='TimeoutError')throw e;console.log('[DIAG] receipt panel='+await panel.count()+' ; '+((await panel.count()===1)?(await panel.innerText()).slice(0,400):'absent'));throw Error('LOCAL_IMPORT_RECEIPT_FORM_NOT_VISIBLE');}
   check(await button.count()===1,'LOCAL_IMPORT_RECEIPT_UI_SCOPE');
   const action=await button.getAttribute('data-do'),v3=action==='receive-quality';
   check(v3||action==='receive-legacy','LOCAL_IMPORT_RECEIPT_UI_ACTION');
@@ -198,7 +200,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  stage(packStage);
  const boxes=[],globalOrdinals=[];
  for(const w of workshops){
-  await attest();let frame=await ui.nativeHub(page);
+  await attest();await fresh();let frame=await ui.nativeHub(page);
   await ui.nativePack(frame,page,w.key);
   const created=await gesture('create-box-'+w.key,API+'/boxes',frame.locator('[data-do="new-box"]'),(b,r)=>equal(b,{workshop:{relay:w.relay,rail:w.rail}})&&!!r.headers()['idempotency-key'],[201]);
   const box=created.physical_unit;check(UUID.test(box?.id||'')&&/^[A-Za-z0-9_.:-]{3,128}$/.test(box.reference||''),'LOCAL_IMPORT_BOX_ID');

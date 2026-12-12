@@ -11,18 +11,31 @@ const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node
 const check=(v,c)=>{if(!v)throw Error(c);};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function verify({report:r,marker,context,journal,dir,identity}){
- check(r.schema==='G6_LOCAL_STOCK_V1'&&r.scenario_id==='M06'&&r.market==='KM'&&r.configuration==='C04'&&r.run_id===marker.run_id&&r.sha===identity.sha&&r.db_fingerprint===identity.db_fingerprint&&r.verdict==='BLOCKED'&&['HUB_PO','HUB_COMMITMENT'].includes(r.failure?.stage)&&r.certified===false&&r.external_effects===false&&r.environment==='LOCAL_TECHNICAL_ONLY','LOCAL_C04_RESUME_REPORT');
+ check(r.schema==='G6_LOCAL_STOCK_V1'&&r.scenario_id==='M06'&&r.market==='KM'&&r.configuration==='C04'&&r.run_id===marker.run_id&&r.sha===identity.sha&&r.db_fingerprint===identity.db_fingerprint&&r.verdict==='BLOCKED'&&['HUB_PO','HUB_COMMITMENT','M06_RECEIVING'].includes(r.failure?.stage)&&r.certified===false&&r.external_effects===false&&r.environment==='LOCAL_TECHNICAL_ONLY','LOCAL_C04_RESUME_REPORT');
  const state=journal.inspect(path.join(dir,'journal'),context);
- const stage=r.failure.stage,completed=stage==='HUB_PO'?['BUYER','RELAY_CASH']:['BUYER','RELAY_CASH','HUB_PO'];
+ const stage=r.failure.stage,completed=['BUYER','RELAY_CASH',...(stage==='HUB_PO'?[]:['HUB_PO']),...(stage==='M06_RECEIVING'?['HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION']:[])];
  check(state.pending?.stage_id===stage&&equal(state.completed.map(x=>x.stage_id),completed)&&equal(state.order,{order_id:r.order.id,order_reference:r.order.reference})&&r.steps?.length===completed.length,'LOCAL_C04_RESUME_JOURNAL');
- for(let i=0;i<completed.length;i++){const s=r.steps[i],c=state.completed[i],bytes=fs.readFileSync(path.join(dir,'evidence',c.stage_id+'.json')),e=JSON.parse(bytes);check(s.id===c.stage_id&&s.state==='PASS'&&s.evidence_sha256===c.evidence_sha256&&hash(bytes)===c.evidence_sha256&&equal(e.context,context)&&equal(e.order,r.order)&&equal(e.proof,s.proof)&&hash(fs.readFileSync(path.join(dir,['01-buyer.png','02-cash.png','03-po.png'][i])))===s.proof.screenshot,'LOCAL_C04_RESUME_EVIDENCE');}
+ for(let i=0;i<completed.length;i++){const s=r.steps[i],c=state.completed[i],bytes=fs.readFileSync(path.join(dir,'evidence',c.stage_id+'.json')),e=JSON.parse(bytes);check(s.id===c.stage_id&&s.state==='PASS'&&s.evidence_sha256===c.evidence_sha256&&hash(bytes)===c.evidence_sha256&&equal(e.context,context)&&equal(e.order,r.order)&&equal(e.proof,s.proof)&&hash(fs.readFileSync(path.join(dir,['01-buyer.png','02-cash.png','03-po.png','04-commitment.png','06-c04-purchases.png','06-c04-payment-authorizations.png'][i])))===s.proof.screenshot,'LOCAL_C04_RESUME_EVIDENCE');}
  check(r.steps[0].proof.oracle?.basket_exact===true&&equal(r.steps[1].proof.oracle,{paid:true,cash_count:1,control_count:1}),'LOCAL_C04_RESUME_PREFIX');
  const w=r.writes,log=fs.readFileSync(path.join(dir,'writes.jsonl'),'utf8').trim().split(/\r?\n/).map(JSON.parse);
- check(Array.isArray(w)&&w.length>=2&&w.length<=5&&log.length===w.length&&w.every((x,i)=>x.state==='HTTP_ACK'&&x.key===(i===0?'checkout':i===1?'cash':'prepare-po')&&x.endpoint===(i===0?'/api/orders':i===1?'/api/admin/workspaces/operations/market/KM/orders/'+r.order.reference+'/confirm-cash':'/api/purchasing/po/prepare')&&(i===1?[200,201].includes(x.http):x.http===201)&&log[i].key===x.key&&log[i].endpoint===x.endpoint&&Number.isFinite(Date.parse(log[i].time))),'LOCAL_C04_RESUME_UNCERTAIN_WRITE');
- if(stage==='HUB_COMMITMENT')check(w.length===5&&r.steps[2].proof?.pos?.length===3&&new Set(r.steps[2].proof.pos.map(p=>p.id)).size===3,'LOCAL_C04_RESUME_COMMITMENT_PREFIX');
- return {pending:state.pending,prepareCount:w.length-2,stage};
+ const prefix=[{key:'checkout',endpoint:'/api/orders',http:[201]},{key:'cash',endpoint:'/api/admin/workspaces/operations/market/KM/orders/'+r.order.reference+'/confirm-cash',http:[200,201]}];
+ const prepared=stage==='HUB_PO'?w.length-2:3;
+ check(prepared>=0&&prepared<=3,'LOCAL_C04_RESUME_PREPARE_COUNT');
+ for(let i=0;i<prepared;i++)prefix.push({key:'prepare-po',endpoint:'/api/purchasing/po/prepare',http:[201]});
+ if(stage!=='HUB_PO')check(r.steps[2].proof?.pos?.length===3&&new Set(r.steps[2].proof.pos.map(p=>p.id)).size===3,'LOCAL_C04_RESUME_PO_PREFIX');
+ if(stage==='M06_RECEIVING'){
+  const pos=r.steps[2].proof.pos;
+  const ids=x=>x.map(p=>p.po_id).sort();
+  check([3,4,5].every(i=>r.steps[i].proof?.pos?.length===3&&equal(ids(r.steps[i].proof.pos),pos.map(p=>p.id).sort())),'LOCAL_C04_RESUME_PURCHASE_PREFIX');
+  const step=(p,key,suffix,http)=>prefix.push({key,endpoint:'/api/purchasing/po/'+p.po_id+'/'+suffix,http});
+  for(const p of r.steps[3].proof.pos){step(p,'commitment','authorize-commitment',[201]);step(p,'internal-submit','submit',[200,201]);}
+  for(const p of r.steps[4].proof.pos){step(p,'sim-local-sent','sent',[200]);step(p,'sim-local-confirm','confirm',[200]);}
+  for(const p of r.steps[5].proof.pos)step(p,'internal-payment-auth','authorize-payment',[201]);
+ }
+ check(Array.isArray(w)&&w.length===prefix.length&&log.length===w.length&&w.every((x,i)=>x.state==='HTTP_ACK'&&x.key===prefix[i].key&&x.endpoint===prefix[i].endpoint&&prefix[i].http.includes(x.http)&&log[i].key===x.key&&log[i].endpoint===x.endpoint&&Number.isFinite(Date.parse(log[i].time))),'LOCAL_C04_RESUME_UNCERTAIN_WRITE');
+ return {pending:state.pending,prepareCount:prepared,stage};
 }
-async function assertNoDownstream(q,id){
+async function assertNoDownstream(q,id,stage){
  const [z]=await q(`SELECT
  (SELECT count(*)::int FROM refunds WHERE order_id=$1) refunds,
  (SELECT count(*)::int FROM hub_purchase_allocations WHERE order_id=$1) allocations,
@@ -31,6 +44,24 @@ async function assertNoDownstream(q,id){
  (SELECT count(*)::int FROM manual_purchase_executions WHERE purchase_order_id IN (SELECT pl.purchase_order_id FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1)) executions,
  (SELECT count(*)::int FROM supplier_execution_orders WHERE purchase_order_id IN (SELECT pl.purchase_order_id FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1)) external_orders,
  (SELECT count(*)::int FROM supplier_execution_payments WHERE purchase_order_id IN (SELECT pl.purchase_order_id FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1)) external_payments`,[id]);
- check(z&&Object.values(z).every(n=>n===0),'LOCAL_C04_RESUME_DOWNSTREAM_EFFECT');
+ check(z&&Object.entries(z).every(([k,n])=>n===(stage==='M06_RECEIVING'?(k==='authorizations'?6:k==='executions'?3:0):0)),'LOCAL_C04_RESUME_DOWNSTREAM_EFFECT');
 }
-module.exports={verify,assertNoDownstream};
+async function verifyPurchased(q,pos,report,actorId){
+ const quoteFor=require('./campaign-import-vendor').quoteFor;
+ for(const po of pos){
+  const quote=quoteFor(po);
+  const [p]=await q('SELECT status::text,supplier_id,trigger_mode,sent_at,sent_channel,sent_note,supplier_order_id FROM purchase_orders WHERE id=$1',[po.id]);
+  check(p?.status==='confirmed'&&p.supplier_id===po.supplier_id&&p.trigger_mode==='manual'&&p.sent_at&&p.sent_channel==='other'&&p.sent_note?.startsWith('[SIMULATED / LOCAL ONLY]')&&p.supplier_order_id==='SIM-LOCAL-'+po.id,'LOCAL_C04_RESUME_SENT_DRIFT');
+  const auth=await q('SELECT authorization_type,amount,currency,proof_ref,decided_by FROM purchase_order_authorizations WHERE purchase_order_id=$1',[po.id]);
+  check(auth.length===2&&[['purchase_commitment','SIM-LOCAL-COMMIT-'],['supplier_payment','SIM-LOCAL-PAY-AUTH-']].every(([type,prefix])=>auth.filter(a=>a.authorization_type===type&&Number(a.amount)===quote.amount&&a.currency===quote.currency&&a.proof_ref===prefix+po.id&&a.decided_by===actorId).length===1),'LOCAL_C04_RESUME_AUTH_DRIFT');
+  const lines=await q('SELECT id,confirmed_quantity,confirmed_unit_price,confirmed_currency,supplier_unit_price,supplier_currency FROM purchase_lines WHERE purchase_order_id=$1 AND cancelled_at IS NULL',[po.id]);
+  check(lines.length===po.lines.length&&po.lines.every(l=>lines.some(x=>x.id===l.id&&Number(x.confirmed_quantity)===l.quantity&&Number(x.confirmed_unit_price??x.supplier_unit_price)===l.unit_price&&(x.confirmed_currency||x.supplier_currency)===l.currency)),'LOCAL_C04_RESUME_CONFIRM_DRIFT');
+  const executions=await q('SELECT purchase_line_id,seller_supplier_id,quantity,amount,currency,proof_ref,recorded_by FROM manual_purchase_executions WHERE purchase_order_id=$1 ORDER BY purchase_line_id',[po.id]);
+  check(executions.length===po.lines.length&&po.lines.every(l=>executions.some(x=>x.purchase_line_id===l.id&&x.seller_supplier_id===po.supplier_id&&Number(x.quantity)===l.quantity&&Math.abs(Number(x.amount)-l.quantity*l.unit_price)<0.0001&&x.currency===l.currency&&x.proof_ref==='SIM-LOCAL-ACHAT-'+po.id&&x.recorded_by===actorId)),'LOCAL_C04_RESUME_EXECUTION_DRIFT');
+  const c=report.steps[3].proof.pos.find(x=>x.po_id===po.id),m=report.steps[4].proof.pos.find(x=>x.po_id===po.id),a=report.steps[5].proof.pos.find(x=>x.po_id===po.id);
+  check(c.internal_only===true&&c.amount===quote.amount&&c.currency===quote.currency&&m.simulated===true&&m.seller_supplier_id===po.supplier_id&&m.external_orders===0&&m.external_payments===0&&equal(m.money,quote)&&equal(m.executions,executions)&&a.internal_only===true&&a.external_payments===0&&a.seller_supplier_id===po.supplier_id&&equal(a.money,quote),'LOCAL_C04_RESUME_PURCHASE_EVIDENCE_DRIFT');
+ }
+ const expected=report.steps[4].proof.pos.map(x=>({...x,payment_authorization:report.steps[5].proof.pos.find(y=>y.po_id===x.po_id)}));
+ check(equal(report.vendor,expected),'LOCAL_C04_RESUME_VENDOR_DRIFT');return expected;
+}
+module.exports={verify,assertNoDownstream,verifyPurchased};
