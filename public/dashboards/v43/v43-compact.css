@@ -285,3 +285,10 @@ body.km-compact-module .cg-detail-head{top:0;padding:6px 0 8px}
  .km-business-table td[data-label]::before{content:attr(data-label);font-weight:400;color:var(--km-color-muted)}
  body.km-compact-module .cg-detail-head{position:static}
 }
+
+.km-product-link{display:inline-flex;gap:10px;align-items:center;text-align:left;background:transparent;color:var(--km-color-brand);padding:4px 0;max-width:100%;font-weight:600;text-decoration:underline;text-underline-offset:2px;white-space:normal;overflow-wrap:anywhere}
+.km-product-link img{width:44px;height:44px;object-fit:contain;border-radius:6px;flex:none}
+.km-product-link>div{min-width:0}
+.km-product-link:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.cg-table:has(.km-product-link) th:last-child,.cg-table:has(.km-product-link) td:last-child:empty{width:1%;padding:0}
+@media(max-width:700px){.km-product-link img{width:36px;height:36px}}

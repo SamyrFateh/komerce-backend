@@ -3,7 +3,7 @@
   'use strict';
   const main=document.getElementById('main'), others=document.getElementById('other-actions');
   const surface=window.V43CatalogSurface;
-  let generation=0, scope=null, view={}, shellMarket=null, deciding=false, priceDialog=null;
+  let generation=0, scope=null, view={}, shellMarket=null, deciding=false, priceDialog=null, registryScroll=0;
   const fetchJson=async url=>{
     const r=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
     if(!r.ok){const e=new Error('Lecture indisponible');e.status=r.status;throw e;}
@@ -25,8 +25,24 @@
       const r=await surface.load(fetchJson,req);
       if(current!==generation)return;
       main.innerHTML=r.body;others.innerHTML=r.others;
+      if(market==='ALL')enhanceRegistry(r.productImages||[]);
+      if(nextView.restoreRegistryScroll){window.scrollTo?.(0,registryScroll);delete view.restoreRegistryScroll;}
+      else if(nextView.productRef)window.scrollTo?.(0,0);
       if(market!=='ALL')void appendPriceEntry(current,market);
     }catch(e){if(current===generation){main.textContent='Lecture impossible ou accès refusé.';others.textContent='';}}
+  }
+  function enhanceRegistry(images){
+    const rows=main.querySelectorAll?.('.cg-table tbody tr')||[];
+    for(const row of rows){
+      const action=row.querySelector('button[data-catalog-read="product"][data-catalog-ref]');
+      const identity=row.querySelector('.cg-product');if(!action||action.disabled||!identity)continue;
+      const title=identity.querySelector('b');if(!title)continue;
+      const link=document.createElement('button');link.type='button';link.className='km-product-link';
+      link.dataset.catalogRead='product';link.dataset.catalogRef=action.dataset.catalogRef;
+      const media=images.find(x=>x.ref===link.dataset.catalogRef);
+      if(media?.url){try{const u=new URL(media.url);if(u.protocol==='https:'&&!u.username&&!u.password){const img=document.createElement('img');img.src=u.href;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';link.append(img);}}catch{}}
+      const copy=identity.querySelector('div');if(copy){link.append(copy);identity.replaceWith(link);action.remove();}
+    }
   }
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='km-v43-catalog-market')return;
@@ -342,11 +358,11 @@
     const action=el.getAttribute('data-catalog-read');
     if(scope==='ALL'){
       if(action==='registry'||action==='taxonomy')void show(scope,{...view,tab:action,productRef:null});
-      else if(action==='back')void show(scope,{...view,tab:'registry',productRef:null});
+      else if(action==='back')void show(scope,{...view,tab:'registry',productRef:null,restoreRegistryScroll:true});
       else if(action==='search')search();
       else if(action==='reset')void show(scope,{tab:'registry',q:'',status:'all'});
       else if(action==='status')setStatus(el.dataset.catalogStatus);
-      else if(action==='product'){const ref=el.getAttribute('data-catalog-ref');if(ref)void show(scope,{...view,tab:'registry',productRef:ref});}
+      else if(action==='product'){const ref=el.getAttribute('data-catalog-ref');if(ref){registryScroll=window.scrollY||0;void show(scope,{...view,tab:'registry',productRef:ref});}}
     }else if(action==='market-tab'){
       const tab=el.getAttribute('data-catalog-tab');
       if(['Assortiment','Marchés & prix','En observation','Suspendus'].includes(tab))void show(scope,{...view,tab});
