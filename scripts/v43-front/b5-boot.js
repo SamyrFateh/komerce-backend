@@ -25,7 +25,8 @@ if(id==='communications'&&Array.isArray(state.communicationRows))mountCommunicat
 function mountCommunicationRegister(){
  const table=main.querySelector('.sheet table');
  if(!table)return;
- table.classList.add('km-communication-register');
+ table.classList.add('km-communication-register','km-business-table');
+ table.closest('.sheet')?.classList.add('km-business-register');
  const headings=[...table.querySelectorAll('thead th')];
  if(headings.length!==9)return;
  headings[8].remove();
@@ -44,6 +45,7 @@ function mountCommunicationRegister(){
   button.textContent=ref;button.className='km-communication-identity';
   button.setAttribute('aria-label','Consulter '+ref);
   cells[5].replaceChildren(button);cells[8].remove();
+  if(record.amount&&!record.channel)cells[6].classList.add('km-number');
   for(let i=0;i<8;i++)cells[i].dataset.label=headings[i].textContent;
  }
 }

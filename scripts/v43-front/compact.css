@@ -271,14 +271,14 @@ body:has(> header #km-global-navigation) > header .profile { display: inline; co
 .km-certification-group{border:1px solid var(--km-color-line);border-radius:8px;background:var(--km-color-surface)}
 .km-certification-group summary{padding:12px;cursor:pointer;overflow-wrap:anywhere}
 .km-certification-group summary span{display:block;color:var(--km-color-muted);font-size:12px;margin:4px 0 0 16px}
-.km-business-table{width:100%;table-layout:auto}
+.km-business-table{width:100%;table-layout:auto;min-width:0}
 .km-business-table :is(td,th){text-align:left!important;vertical-align:middle;overflow-wrap:anywhere}
 .km-business-table .km-number{text-align:right!important;font-variant-numeric:tabular-nums}
 .km-runtime-allowed{color:var(--km-color-success);font-weight:600}
 .km-runtime-denied{color:#9b302a;font-weight:600}
 body.km-compact-module .cg-detail-head{top:0;padding:6px 0 8px}
-@media(max-width:700px){
- .km-business-table,.km-business-table tbody{display:block;width:100%}
+@media(max-width:767px){
+ .km-business-table,.km-business-table tbody{display:block;width:100%;min-width:0}
  .km-business-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .km-business-table tr{display:grid;gap:2px;padding:8px;border-bottom:1px solid var(--km-color-line)}
  .km-business-table td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;padding:6px}
@@ -397,29 +397,32 @@ body.km-compact-module:has(#tabs[aria-label="Navigation économique"]) .rule-tab
 /* Alertes : registre et consultation native, sans toucher au writer. */
 .km-signal-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; font-weight: 650; }
 .km-signal-filter select { min-height: 44px; max-width: 100%; }
-button.km-signal-identity { background: transparent; border: 0; color: var(--km-color-brand); text-align: left; text-decoration: underline; text-underline-offset: 2px; white-space: normal; overflow-wrap: anywhere; }
-button.km-signal-identity:focus-visible, dialog[data-signal-dialog] :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-dialog[data-signal-dialog] { box-sizing: border-box; width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; border: 1px solid var(--km-color-line); border-radius: 12px; padding: 20px; color: var(--km-color-ink); background: var(--km-color-surface); }
-dialog[data-signal-dialog]::backdrop { background: rgb(0 0 0 / 40%); }
+/* Shared business identity: no action semantics or routing in this layer. */
+button:is(.km-signal-identity,.km-record-identity,.km-communication-identity) {
+ display:inline-block;max-width:100%;padding:4px 0;border:0;background:transparent;
+ color:var(--km-color-brand);font:inherit;font-weight:650;text-align:left;
+ text-decoration:underline;text-underline-offset:2px;white-space:normal;overflow-wrap:anywhere;cursor:pointer
+}
+button:is(.km-signal-identity,.km-record-identity,.km-communication-identity):focus-visible,
+dialog[data-signal-dialog] :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:767px){button:is(.km-signal-identity,.km-record-identity,.km-communication-identity){min-height:44px}}
+/* One native overlay surface, two modes: short dialog or contextual side sheet. */
+dialog:is([data-signal-dialog],.km-central-users-dialog,.km-market-price-dialog){
+ box-sizing:border-box;max-width:100%;max-height:calc(100dvh - 24px);overflow-y:auto;overflow-x:hidden;
+ border:1px solid var(--km-color-line);border-radius:12px;padding:24px;
+ color:var(--km-color-ink);background:var(--km-color-surface,#fff);box-shadow:0 12px 40px #18233626
+}
+dialog:is([data-signal-dialog],.km-central-users-dialog,.km-market-price-dialog)::backdrop{background:#15233866}
+dialog[data-signal-dialog]{width:min(480px,100%);height:100dvh;max-height:100dvh;margin:0 0 0 auto;border-radius:12px 0 0 12px}
 dialog[data-signal-dialog] form { display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
 dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 100%; }
-@media(max-width: 600px) {
-  dialog[data-signal-dialog] { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border-radius: 0; }
-}
+@media(max-width:767px){dialog:is([data-signal-dialog],.km-central-users-dialog,.km-market-price-dialog){width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:16px}}
 
 /* Native readers opt in to one flexible register; no changes to route or action. */
 .km-business-register { min-width:0; max-width:100%; overflow:visible; }
 .km-business-register .km-business-table { min-width:0; width:100%; }
 .km-business-register .km-business-table :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
 .km-business-register .km-business-table .km-number { text-align:right!important; }
-.km-business-register .km-record-identity {
-  display:inline-block; max-width:100%; white-space:normal; overflow-wrap:anywhere;
-  border:0; background:transparent; color:var(--km-color-brand);
-  text-align:left; text-decoration:underline; text-underline-offset:2px;
-}
-.km-business-register :is(.km-record-identity,.km-signal-identity):focus-visible {
-  outline:2px solid currentColor; outline-offset:2px;
-}
 @media(min-width:701px) {
   .km-business-register .km-business-table thead th {
     position:sticky; top:0; z-index:1; background:var(--km-color-surface);
@@ -429,7 +432,7 @@ dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 1
   .km-business-register .km-business-table tr { min-width:0; padding:8px 0; }
   .km-business-register .km-business-table td[data-label] { min-width:0; }
   .km-business-register .km-business-table td[colspan] { display:block; }
-  .km-business-register .km-business-table :is(.km-record-identity,.km-signal-identity) { min-height:44px; }
+ 
 }
 
 /* Signal detail: semantic hierarchy, not a stack of native grey controls. */
@@ -443,9 +446,8 @@ dialog[data-signal-dialog] button:disabled{opacity:.5;cursor:not-allowed}
 dialog[data-signal-dialog] textarea{box-sizing:border-box;width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px}
 
 /* A4: invitation compacte de la maquette gelée, contrôles natifs raccordés. */
-dialog.km-central-users-dialog{box-sizing:border-box;width:min(480px,calc(100% - 24px));max-width:100%;max-height:calc(100dvh - 24px);overflow-y:auto;overflow-x:hidden;border:1px solid var(--km-color-line);border-radius:14px;padding:24px;color:var(--km-color-ink);background:var(--km-color-surface,#fff);box-shadow:0 12px 40px #18233626}
+dialog.km-central-users-dialog{width:min(480px,calc(100% - 24px))}
 dialog.km-central-users-dialog[data-mode=detail]{width:min(780px,calc(100% - 24px))}
-dialog.km-central-users-dialog::backdrop{background:#15233866}
 .km-central-users-dialog .km-central-users-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
 .km-central-users-dialog .km-central-users-header p{margin:0;color:var(--km-color-muted);font-size:12px;line-height:1.5}
 .km-central-users-dialog .km-central-users-header button{background:var(--km-color-canvas);border:1px solid var(--km-color-line);color:var(--km-color-ink);min-height:36px;border-radius:6px;flex-shrink:0}
@@ -471,20 +473,7 @@ dialog.km-central-users-dialog::backdrop{background:#15233866}
 .km-central-user-danger button{border-color:var(--km-color-danger);color:var(--km-color-danger);background:#fff}
 .km-central-users-dialog :focus-visible{outline:2px solid var(--km-color-accent);outline-offset:2px}
 @media(min-width:701px){.km-central-users-dialog[data-mode=invite] .v4-form>label{grid-template-columns:110px minmax(0,1fr);align-items:center}}
-@media(max-width:700px){dialog.km-central-users-dialog,dialog.km-central-users-dialog[data-mode=detail]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:16px}.km-central-user-content button,.km-central-users-dialog .km-central-users-header button{min-height:44px}}
+@media(max-width:767px){dialog.km-central-users-dialog,dialog.km-central-users-dialog[data-mode=detail]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:16px}.km-central-user-content button,.km-central-users-dialog .km-central-users-header button{min-height:44px}}
 
-/* Communications: the exact document/event identity opens its existing reader. */
-.km-communication-register{width:100%;table-layout:auto}
-.km-communication-register td{vertical-align:middle;overflow-wrap:anywhere}
-.km-communication-register td:nth-child(2){min-width:9rem}
-.km-communication-register td:nth-child(7){text-align:right;font-variant-numeric:tabular-nums}
-.km-communication-register button.km-communication-identity{padding:4px 0;border:0;background:transparent;color:var(--km-color-brand);font:inherit;font-weight:650;text-align:left;text-decoration:underline;text-underline-offset:2px;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
-.km-communication-register button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
-@media(max-width:767px){
- .km-communication-register,.km-communication-register tbody{display:block;width:100%;min-width:0}
- .km-communication-register thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- .km-communication-register tr{display:grid;padding:10px 0;border-bottom:1px solid var(--km-color-line)}
- .km-communication-register td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;min-width:0;text-align:left}
- .km-communication-register td[data-label]::before{content:attr(data-label);font-weight:400;color:var(--km-color-muted)}
- .km-communication-register button.km-communication-identity{min-height:44px}
-}
+/* Communications only retains a domain-specific column width. */
+@media(min-width:768px){.km-communication-register td:nth-child(2){min-width:9rem}}
