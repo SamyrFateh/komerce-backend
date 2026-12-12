@@ -205,7 +205,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   const f=path.join(out,x.key+'.proof.json'),b=fs.readFileSync(f);check(hash(b)===x.proof_sha256,'LOCAL_SWEEP_RETAINED_PROOF_DRIFT');const p=JSON.parse(b.toString('utf8'));
   if([reusedSuffix.MODE,inlineRefusals.MODE].includes(p.execution_mode)){
    const c=cells.find(c=>c.key===x.key),src=r.cells.find(z=>z.key===p.source?.key),sc=cells.find(z=>z.key===p.source?.key);
-   check(c&&src?.status==='PASS'&&sc?.profile==='M01'&&src.proof_sha256===p.source.proof_sha256,'LOCAL_SUFFIX_RETAINED_REFERENCE_MISSING');
+   check(c&&src?.status==='PASS'&&(p.execution_mode===inlineRefusals.MODE?sc?.key===inlineRefusals.sourceKey(c.profile):sc?.profile==='M01')&&src.proof_sha256===p.source.proof_sha256,'LOCAL_SUFFIX_RETAINED_REFERENCE_MISSING');
    const sourceProof=verifyProof(src);check(positive(sc,sourceProof,identity),'LOCAL_SUFFIX_RETAINED_REFERENCE_DRIFT');
    (p.execution_mode===inlineRefusals.MODE?inlineRefusals:reusedSuffix).assertLink(c,p,{key:src.key,sha256:src.proof_sha256,proof:sourceProof},identity);
   }
@@ -283,7 +283,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   }catch(e){x.status='REVIEW_REQUIRED';x.reason=clean(e);save();continue;}
   // Consume actual checkpoint refusals from the nominal proof, never rerun its prefix.
   if(inlineRefusals.PROFILES.includes(c.profile)&&c.market==='KM'){
-   const src=r.cells.find(z=>z.key===inlineRefusals.SOURCE&&z.status==='PASS');
+   const src=r.cells.find(z=>z.key===inlineRefusals.sourceKey(c.profile)&&z.status==='PASS');
    if(src){
     const proof=verifyProof(src);
     if(proof.checkpoint_refusals?.[c.profile]){
@@ -321,7 +321,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    if(!a.ready){reason=a.legs.find(x=>x.status==='BLOCKED')?.reason||'LOCAL_BULK_ADMISSION_REQUIRED';blockers.push(reason);}
   }
   if(reason){x.status='PREREQ';x.reason=reason;x.blockers=[...new Set([...blockers,reason])];save();console.log('[ORANGE] '+c.key+' '+reason);continue;}
-  const requestedInline=c.key===inlineRefusals.SOURCE?inlineRefusals.eligible(r.cells):[];
+  const requestedInline=inlineRefusals.eligible(r.cells,c.key);
   const before=new Set(dirs(cache));r.pending_cell=c.key;x.blockers=[];x.attempts.push({started_at:new Date().toISOString(),runner_sha:runnerSha,...(reuseAdmission?{admission_mode:'CENSUS_READY_RUNTIME_REVALIDATES'}:{}),...(requestedInline.length?{inline_requested:requestedInline}:{})});save();console.log('[RUNNING '+(j+1)+'/'+cells.length+'] '+c.key);
   let p;
   try{

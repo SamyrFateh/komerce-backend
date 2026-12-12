@@ -101,7 +101,7 @@ async function run(args){
 }
 async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null,isolatedN26a=null,admissionOnly=false,inlineRefusals=[]}){
  const inline=require('./campaign-inline-refusals');
- check(Array.isArray(inlineRefusals)&&inlineRefusals.every(p=>inline.PROFILES.includes(p))&&new Set(inlineRefusals).size===inlineRefusals.length&&(!inlineRefusals.length||scenario==='M01'&&market==='KM'&&configuration==='C01'&&importPrefix&&!admissionOnly),'LOCAL_INLINE_REFUSAL_ADMISSION_SCOPE');
+ check(Array.isArray(inlineRefusals)&&inlineRefusals.every(p=>inline.PROFILES.includes(p))&&new Set(inlineRefusals).size===inlineRefusals.length&&(!inlineRefusals.length||market==='KM'&&!admissionOnly&&(scenario==='M01'&&configuration==='C01'&&importPrefix&&inlineRefusals.every(p=>inline.sourceKey(p)===inline.SOURCE)||scenario==='N21'&&!importPrefix&&inlineRefusals.every(p=>p==='N29'))),'LOCAL_INLINE_REFUSAL_ADMISSION_SCOPE');
  const activeInline=[...inlineRefusals];let inlineRestricted=null;
  const vendorEdge=['N11','N12','N13','N14','N27','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N36','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
@@ -1064,6 +1064,18 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   check(sessionRows.length===1,'LOCAL_STOCK_CREDENTIAL_PG');const sid=sessionRows[0].id;
   // Use the very same V44 credential and local fixture for each edge. No legacy collect endpoint.
   const v2edge=relayV2?await relayEdges.v2({scenario,db,order,scope,sid,code,relay,client:c,actor,attest,persistIntent,report,save,BASE,oracles,secondOrder,refs,negative:req('./scripts/recette/canonical/negative-scenarios')}):null;
+  if(activeInline.includes('N29')){
+   check(scenario==='N21'&&MARKET==='KM'&&lockHeld&&v2edge,'LOCAL_INLINE_N29_RUNTIME_SCOPE');
+   const expiredRelay=await actor('relay');
+   try{
+    check(expiredRelay.ctx!==relay.ctx&&expiredRelay.identity.id===scope.agent_id,'LOCAL_INLINE_N29_CONTEXT_SCOPE');
+    const all=(report.checkpoint_refusals??={});check(!all.N29,'LOCAL_INLINE_N29_ALREADY_RUN');
+    const b=all.N29={profile:'N29',status:'RUNNING',order:{...order},session_id:sid,agent_id:scope.agent_id,client_id:scope.user_id,write_start:report.writes.length};save();
+    const edge=await relayEdges.v2({scenario:'N29',db,order,scope,sid,code,relay:expiredRelay,client:c,actor,attest,persistIntent,report,save,BASE,oracles,secondOrder,refs,negative:req('./scripts/recette/canonical/negative-scenarios')});
+    b.evidence=await edge.beforeOpen();b.oracle=await edge.oracle();b.screenshot=await shot(relay,'n29-inline-refusals');
+    b.write_end=report.writes.length;b.writes=report.writes.slice(b.write_start,b.write_end);check(b.writes.length===2,'LOCAL_INLINE_N29_WRITE_RANGE');b.status='PASS';save();
+   }finally{await expiredRelay.ctx.close();}
+  }
   if(scenario!=='N29')await c.ctx.close();
   const finishEdge=async(proof)=>{
    pass(edgeStage,proof);const oracleId=relayEdges.CELLS[scenario].stages[1];stage(oracleId);

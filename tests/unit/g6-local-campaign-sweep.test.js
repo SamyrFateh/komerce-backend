@@ -229,3 +229,19 @@ test('N19/N20 skip only duplicate ready census, never fresh runtime admission or
  expect(reuseRelayAdmission(cell('M01-C01-KM'),[{key:'M01-C01-KM',status:'READY',reason:null,legs:[{status:'READY',verdict:'LOCAL_ADMISSION_READY_NOT_EXECUTED'}]}])).toBe(false);
  for(const p of ['M01','M03','M06','N36','N37','N38'])expect(requiresPickupClient(p)).toBe(true);
 });
+
+test('N29 uses only N21 direct same-market evidence and two real refusals before its authorized open',()=>{
+ const source={key:'N21-KM',sha256:'d'.repeat(64),proof:{...identity,schema:'G6_LOCAL_STOCK_V1',scenario_id:'N21',market:'KM',order,actor_scope:actorScope,external_effects:false,full_chain_certified:false,verdict:expected(cell('N21-KM'))}};
+ const p=source.proof,sid='55555555-5555-4555-8555-555555555555',root='/api/pickup/client-session';
+ p.steps=require('../../scripts/recette/canonical/stage-registry').N21_STAGE_IDS.map(id=>({id,state:'PASS',proof:id==='BUYER'?{order}:id==='N21_CROSS_RELAY_ORACLE'?{order_status:'available',collected_scans:0,session_status:'CANCELLED'}:{},evidence_sha256:'a'.repeat(64)}));
+ const attempts=[{label:'wrong-role',http:403,code:null,via:'API_PROBE'},{label:'session-expired',http:401,code:null,via:'API_PROBE'}];
+ const writes=attempts.map(z=>({key:'edge-'+z.label,endpoint:root+'/open',state:'HTTP_ACK',http:z.http}));
+ p.writes=[{key:'credential',state:'HTTP_ACK'},...writes,{key:'edge-foreign-valid-credential',state:'HTTP_ACK'},{key:'edge-cleanup',endpoint:root+'/'+sid+'/cancel',state:'HTTP_ACK',http:200}];
+ const b={profile:'N29',status:'PASS',order,session_id:sid,agent_id:actorScope.agent_id,client_id:actorScope.user_id,write_start:1,write_end:3,writes,screenshot:'a'.repeat(64),evidence:{attempts,credential_recorded:false},oracle:{order_status:'available',collected_scans:0,session_status:'ISSUED',attempts:attempts.map(({label,http,code})=>({label,http,code}))}};
+ p.checkpoint_refusals={N29:b};const c=cell('N29-KM'),res=inline.makeResult('N29',source,identity);expect(positive(c,res,identity)).toBe(true);expect(inline.assertLink(c,res,source,identity)).toBe(true);
+ expect(()=>inline.validateCheckpoint('N29',p,{...b,oracle:{...b.oracle,session_status:'OPEN'}})).toThrow('LOCAL_INLINE_N29_ORACLE');
+ expect(()=>inline.validateCheckpoint('N29',p,{...b,session_id:actorScope.agent_id})).toThrow('LOCAL_INLINE_N29_WRITE_SCOPE');
+ expect(()=>inline.makeResult('N29',{...source,key:'M01-C01-KM'},identity)).toThrow('LOCAL_INLINE_N29_SOURCE');
+ expect(inline.eligible([{key:'N29-KM',status:'NOT_RUN'}],'N21-KM')).toEqual(['N29']);
+ expect(inline.eligible([{key:'N29-KM',status:'NOT_RUN'}])).toEqual([]);
+});
