@@ -561,6 +561,25 @@
     const ref=search.trim();
     return orders&&allowedReference(ref)&&(central||orderDetailMarkets.has(market))?ref:null;
   }
+  // Display only the established order-state vocabulary; unknown codes remain visible.
+  const orderLabels=Object.freeze({
+    pending:'En attente',pending_group_payment:'Paiement groupé en attente',confirmed:'Confirmée',
+    ordered:'Commandée au fournisseur',preparation:'En préparation',shipped:'Expédiée',
+    in_transit:'En transit',available:'Disponible au relais',collected:'Remise client',
+    cancelled:'Annulée',refunded:'Remboursée'
+  });
+  const orderLabel=value=>value==null?'Non projeté':Object.hasOwn(orderLabels,value)?orderLabels[value]:'État non reconnu ('+value+')';
+  function businessList(cols,entries,visible){
+    const headers=cols.map(c=>'<th scope="col">'+esc(c)+'</th>').join('');
+    const body=entries.map((cells,i)=>'<tr>'+cells.map((value,j)=>{
+      const label=esc(cols[j]);
+      let content=esc(value);
+      if(j===0&&canOpen(i))content='<button type="button" class="open-row km-record-identity" data-b4-open="'+i+'" aria-label="'+esc((orders?'Ouvrir la commande ':'Ouvrir le dossier client ')+String(value??'Non projeté'))+'">'+esc(value)+'</button>';
+      if(orders&&j===2&&!(fullOrderList&&listTab==='Bloquées'))content='<span title="'+esc(visible[i].status)+'">'+esc(orderLabel(visible[i].status))+'</span>';
+      return '<td data-label="'+label+'"'+(orders&&j===3?' class="km-number"':'')+'>'+content+'</td>';
+    }).join('')+'</tr>').join('');
+    return '<div class="sheet km-business-register"><table class="table km-business-table"><thead><tr>'+headers+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+  }
   function listView({preserveList=false}={}){
     const visible=visibleRows();
     const label=visible.length+' dossier(s) affiché(s)';
@@ -579,7 +598,7 @@
     const checkoutGuide=checkoutScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><input type="hidden" name="observe_checkout" value="1"><strong>G01 · Observer avant création</strong> <label>Marché <select name="market">'+checkoutScopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la recette checkout</button></form>':'';
     const orderNotice = fullOrderList && listTab === 'Bloquées' ? '<p class="note">Commandes payées portant un blocage sourcing.</p>' : !fullOrderList && orders && listTab === 'Toutes' ? '<p class="note">Liste complète non projetée. Le serveur fournit ici les commandes prioritaires.</p>' : '';
     const table = !fullOrderList && orders && listTab !== 'Toutes' ? '<p class="note" data-projection="non-projete">Non projeté : aucune liste dédiée fournie par le serveur pour cet onglet.</p>'
-      : entries.length ? view.listTable(cols,entries) : '<p>Aucun résultat.</p>';
+      : entries.length ? businessList(cols,entries,visible) : '<p>Aucun résultat.</p>';
     const body=direct+checkoutGuide+objectGuide+view.panel(orders&&!fullOrderList&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
@@ -642,8 +661,8 @@
     const order=payload.order;
     if(tab==='Articles')return view.table(['Article','Quantité'],(payload.items??[]).map(row=>[row.product_name,row.quantity]));
     if(tab==='Paiements')return view.infoRows([['État',order.payment?.status],['Mode',order.payment?.mode],['Montant',order.payment?.market_total_available?order.payment.market_total+' '+order.payment.market_currency:null]]);
-    if(tab==='Traçabilité')return view.table(['État','Date','Note'],(payload.history??[]).map(row=>[row.status,row.created_at,row.note]));
-    return view.infoRows([['Référence',order.reference],['Marché',order.market?.code],['État',order.status],['Relais',order.destination?.relais?.name],['Créée le',order.created_at]]);
+    if(tab==='Traçabilité')return view.table(['État','Date','Note'],(payload.history??[]).map(row=>[orderLabel(row.status)+' · '+String(row.status??'Non projeté'),row.created_at,row.note]));
+    return view.infoRows([['Référence',order.reference],['Marché',order.market?.code],['État',orderLabel(order.status)],['Code état',order.status],['Relais',order.destination?.relais?.name],['Créée le',order.created_at]]);
   }
   function clientBody(view,payload){
     if(tab==='Commandes')return view.table(['Référence','État','Marché'],(payload.orders??[]).map(row=>[row.reference,row.status,row.market?.code]));

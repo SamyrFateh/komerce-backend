@@ -406,3 +406,28 @@ dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 1
 @media(max-width: 600px) {
   dialog[data-signal-dialog] { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border-radius: 0; }
 }
+
+/* Native readers opt in to one flexible register; no changes to route or action. */
+.km-business-register { min-width:0; max-width:100%; overflow:visible; }
+.km-business-register .km-business-table { min-width:0; width:100%; }
+.km-business-register .km-business-table :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
+.km-business-register .km-business-table .km-number { text-align:right!important; }
+.km-business-register .km-record-identity {
+  display:inline-block; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  border:0; background:transparent; color:var(--km-color-brand);
+  text-align:left; text-decoration:underline; text-underline-offset:2px;
+}
+.km-business-register :is(.km-record-identity,.km-signal-identity):focus-visible {
+  outline:2px solid currentColor; outline-offset:2px;
+}
+@media(min-width:701px) {
+  .km-business-register .km-business-table thead th {
+    position:sticky; top:0; z-index:1; background:var(--km-color-surface);
+  }
+}
+@media(max-width:700px) {
+  .km-business-register .km-business-table tr { min-width:0; padding:8px 0; }
+  .km-business-register .km-business-table td[data-label] { min-width:0; }
+  .km-business-register .km-business-table td[colspan] { display:block; }
+  .km-business-register .km-business-table :is(.km-record-identity,.km-signal-identity) { min-height:44px; }
+}

@@ -53,6 +53,16 @@
       });
       const headings = table.querySelectorAll('thead th');
       if (headings.length === 9) headings[8].remove();
+      table.classList.add('km-business-table');
+      table.closest('.sheet')?.classList.add('km-business-register');
+      const labels = [...table.querySelectorAll('thead th')].map(th => {
+        th.scope = 'col';
+        return th.textContent;
+      });
+      table.querySelectorAll('tbody tr').forEach(row => {
+        if (row.cells.length !== labels.length) return;
+        [...row.cells].forEach((cell, i) => { cell.dataset.label = labels[i]; });
+      });
     }
     return ref.tab();
   }
