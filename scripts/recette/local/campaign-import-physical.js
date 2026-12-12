@@ -156,9 +156,22 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   check((await q('SELECT id FROM hub_physical_units WHERE reference=ANY($1::text[])',[[plan.reference,'V3-'+plan.reference]])).length===0&&(await q('SELECT id FROM hub_supplier_receipt_checks WHERE reference=$1',[plan.reference])).length===0,'LOCAL_IMPORT_RECEIPT_REFERENCE_EXISTS');
   await openPo(frame,ref,{initial:m06});
   const panel=frame.locator('.receipt-work'),button=panel.locator('[data-quality-submit][data-id='+JSON.stringify(ref)+']');
-  try{await button.waitFor({state:'visible',timeout:25000});}catch(e){if(e.name!=='TimeoutError')throw e;console.log('[DIAG] receipt panel='+await panel.count()+' ; '+((await panel.count()===1)?(await panel.innerText()).slice(0,400):'absent'));throw Error('LOCAL_IMPORT_RECEIPT_FORM_NOT_VISIBLE');}
+  const physicalLink=frame.locator('[data-do="v14-physical"][data-id='+JSON.stringify(ref)+']');
+  // A PO may be opened in purchase focus. Use its explicit native receipt action.
+  if(await physicalLink.isVisible()){check(await physicalLink.count()===1,'LOCAL_IMPORT_RECEIPT_NAV_AMBIGUOUS');console.log('[RUNNING] Voir la réception '+ref);await humanClick(page,physicalLink);}
+  const diagnostic=async(label,fn)=>{
+   try{return await fn();}
+   catch(e){
+    if(e.name!=='TimeoutError')throw e;
+    const state=await frame.locator('#app').evaluate(el=>({headings:[...el.querySelectorAll('h1,h2')].slice(0,12).map(x=>x.textContent.trim()),receipt:[...el.querySelectorAll('.receipt-work')].map(x=>({text:x.innerText.slice(0,500),rows:x.querySelectorAll('[data-quality-row]').length,buttons:[...x.querySelectorAll('button')].map(b=>({do:b.dataset.do||'',id:b.dataset.id||'',disabled:b.disabled,text:b.textContent.trim().slice(0,80)}))})),physicalLink:el.querySelectorAll('[data-do="v14-physical"]').length}),undefined,{timeout:2000}).catch(()=>null);
+    console.log('[DIAG] '+label+' : '+String(e.message).slice(0,1600));console.log('[DIAG] '+JSON.stringify(state));
+    throw Error('LOCAL_IMPORT_RECEIPT_'+label+'_TIMEOUT');
+   }
+  };
+  await diagnostic('FORM',()=>button.waitFor({state:'visible',timeout:25000}));
   check(await button.count()===1,'LOCAL_IMPORT_RECEIPT_UI_SCOPE');
-  const action=await button.getAttribute('data-do'),v3=action==='receive-quality';
+  const action=await diagnostic('ACTION',()=>button.getAttribute('data-do',{timeout:5000})),v3=action==='receive-quality';
+  console.log('[VERT] formulaire réception '+ref+' '+action);
   check(v3||action==='receive-legacy','LOCAL_IMPORT_RECEIPT_UI_ACTION');
   let ordered=active;
   if(v3){
@@ -184,15 +197,15 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
    await openPo(frame,ref);
   }
   check(await panel.locator('[data-quality-row]').count()===ordered.length,'LOCAL_IMPORT_RECEIPT_UI_LINE_COUNT');
-  await humanFill(page,panel.locator('[data-quality-reference]'),plan.reference);
+  await diagnostic('REFERENCE',()=>humanFill(page,panel.locator('[data-quality-reference]'),plan.reference));
   for(let i=0;i<ordered.length;i++){
    const r=ordered[i],n=Number(r.remaining_quantity),row=panel.locator('[data-quality-row='+JSON.stringify(String(i))+']'),proof=panel.locator('[data-quality-proof='+JSON.stringify(String(i))+']');
-   check(await row.locator('td').first().innerText()===r.product_name&&Number(await row.locator('.receipt-expected b').innerText())===n,'LOCAL_IMPORT_RECEIPT_UI_LINE_DRIFT');
-   if(n===1)await humanCheck(page,row.locator('input[value="good"]'));
-   else{await humanFill(page,row.locator('[data-quality-good]'),String(n));await humanFill(page,row.locator('[data-quality-bad]'),'0');await humanCheck(page,proof.locator('[data-quality-confirmed]'));}
-   await humanSelect(page,proof.locator('[data-quality-mode]'),'MANUAL');await humanFill(page,proof.locator('[data-quality-code]'),plan.proof);
+   await diagnostic('ROW',async()=>check(await row.locator('td').first().innerText({timeout:5000})===r.product_name&&Number(await row.locator('.receipt-expected b').innerText({timeout:5000}))===n,'LOCAL_IMPORT_RECEIPT_UI_LINE_DRIFT'));
+   if(n===1)await diagnostic('CONFORME',()=>humanCheck(page,row.locator('input[value="good"]')));
+   else{await diagnostic('QTY',async()=>{await humanFill(page,row.locator('[data-quality-good]'),String(n));await humanFill(page,row.locator('[data-quality-bad]'),'0');await humanCheck(page,proof.locator('[data-quality-confirmed]'));});}
+   await diagnostic('MODE',()=>humanSelect(page,proof.locator('[data-quality-mode]'),'MANUAL'));await diagnostic('PROOF',()=>humanFill(page,proof.locator('[data-quality-code]'),plan.proof));
   }
-  await humanCheck(page,panel.locator('[data-quality-physical]'));
+  await diagnostic('PHYSICAL',()=>humanCheck(page,panel.locator('[data-quality-physical]')));console.log('[VERT] constat physique saisi '+ref);
   const response=await gesture('receive-'+po.id,v3?API+'/supply/receipt-checks':'/api/scans/hub/receive',button,b=>v3?matchesQuality(b,plan):matchesReceipt(b,plan),[201]);
   const pg=(await readAlloc()).filter(r=>r.po_id===po.id);
   let allocations;
