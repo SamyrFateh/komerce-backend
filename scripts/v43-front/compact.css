@@ -288,7 +288,12 @@ body.km-compact-module .cg-detail-head{top:0;padding:6px 0 8px}
 
 .km-product-link{display:inline-flex;gap:10px;align-items:center;text-align:left;background:transparent;color:var(--km-color-brand);padding:4px 0;max-width:100%;font-weight:600;text-decoration:underline;text-underline-offset:2px;white-space:normal;overflow-wrap:anywhere}
 .km-product-link img{width:44px;height:44px;object-fit:contain;border-radius:6px;flex:none}
-.km-product-link>div{min-width:0}
+.km-product-link>:is(div,span){min-width:0;text-align:left}
+.km-product-link :is(b,strong){display:block;font-weight:650;line-height:1.4}
+.km-product-link :is(small,.muted){display:block;margin-top:3px;color:var(--km-color-muted);font-size:12px;font-weight:400;text-decoration:none;overflow-wrap:anywhere}
+.km-product-link{border:0;cursor:pointer}
+.l5-identity .km-user-identity{justify-self:start;text-align:left;width:auto}
+@media(max-width:767px){.km-product-link{min-height:44px}}
 .km-product-link:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .cg-table:has(.km-product-link) th:last-child,.cg-table:has(.km-product-link) td:last-child:empty{width:1%;padding:0}
 @media(max-width:700px){.km-product-link img{width:36px;height:36px}}
@@ -398,14 +403,14 @@ body.km-compact-module:has(#tabs[aria-label="Navigation économique"]) .rule-tab
 .km-signal-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; font-weight: 650; }
 .km-signal-filter select { min-height: 44px; max-width: 100%; }
 /* Shared business identity: no action semantics or routing in this layer. */
-button:is(.km-signal-identity,.km-record-identity,.km-communication-identity) {
+:is(button,a[href]):is(.km-signal-identity,.km-record-identity,.km-communication-identity,.km-user-identity) {
  display:inline-block;max-width:100%;padding:4px 0;border:0;background:transparent;
  color:var(--km-color-brand);font:inherit;font-weight:650;text-align:left;
  text-decoration:underline;text-underline-offset:2px;white-space:normal;overflow-wrap:anywhere;cursor:pointer
 }
-button:is(.km-signal-identity,.km-record-identity,.km-communication-identity):focus-visible,
+:is(button,a[href]):is(.km-signal-identity,.km-record-identity,.km-communication-identity,.km-user-identity):focus-visible,
 dialog[data-signal-dialog] :focus-visible{outline:2px solid currentColor;outline-offset:3px}
-@media(max-width:767px){button:is(.km-signal-identity,.km-record-identity,.km-communication-identity){min-height:44px}}
+@media(max-width:767px){:is(button,a[href]):is(.km-signal-identity,.km-record-identity,.km-communication-identity,.km-user-identity){min-height:44px}}
 /* One native overlay surface, two modes: short dialog or contextual side sheet. */
 dialog:is([data-signal-dialog],.km-central-users-dialog,.km-market-price-dialog){
  box-sizing:border-box;max-width:100%;max-height:calc(100dvh - 24px);overflow-y:auto;overflow-x:hidden;

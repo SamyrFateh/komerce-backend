@@ -241,10 +241,14 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
   expect(await invite.evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&b.top>=-1&&b.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;})).toBe(true);
   await invite.getByRole('button',{name:'Fermer',exact:true}).click();
   await expect(invite).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'+ Inviter un responsable marché'})).toBeFocused();
  }
  expect(writes).toEqual([]);
  await page.setViewportSize({width:390,height:844});
- await page.getByRole('button',{name:'Responsable test',exact:true}).click();
+ const userLink=page.getByRole('button',{name:'Responsable test',exact:true});
+ await expect(userLink).toHaveClass('km-user-identity');
+ await userLink.focus();
+ await page.keyboard.press('Enter');
  const dialog=page.locator('dialog[open]');
  await expect(dialog.getByRole('heading',{name:'Responsable test'})).toBeVisible();
  await expect(dialog.locator('iframe')).toHaveCount(0);

@@ -213,7 +213,7 @@ html[data-v44-physical-post] #app .table-wrap {
 .v44-business-table th { background:var(--km-color-canvas,#f4f6f9); color:var(--km-color-muted,#68788a); font-weight:600; }
 .v44-business-table .v44-numeric { text-align:right; font-variant-numeric:tabular-nums; }
 .v44-business-table .v44-empty { text-align:center; color:var(--km-color-muted,#68788a); padding:24px; }
-.v44-object-link { appearance:none; border:0; background:none; padding:0; color:#08776b; font:inherit; font-weight:600; text-align:left; text-decoration:underline; text-underline-offset:2px; cursor:pointer; overflow-wrap:anywhere; }
+.v44-object-link { appearance:none; border:0; background:transparent; padding:4px 0; max-width:100%; color:var(--km-color-brand,#16846d); font:inherit; font-weight:650; text-align:left; text-decoration:underline; text-underline-offset:2px; cursor:pointer; white-space:normal; overflow-wrap:anywhere; }
 .v44-object-link:focus-visible { outline:2px solid var(--km-color-accent,#195b95); outline-offset:3px; }
 .v44-business-status { font-weight:600; }
 .v44-business-status.is-suspended { color:#9b302a; }
@@ -274,7 +274,8 @@ html[data-v44-physical-post] #app .table-wrap {
 
 /* Same consultation identity on physical Hub, relay and international dossiers. */
 .v44-box-detail{min-width:0;max-width:100%;overflow-wrap:anywhere}
-.v44-box-identity{cursor:pointer;color:var(--km-color-accent,#195b95);text-decoration:underline;text-underline-offset:2px;font-weight:600}
+.v44-box-identity{cursor:pointer;color:var(--km-color-brand,#16846d);text-decoration:underline;text-underline-offset:2px;font-weight:650;text-align:left;overflow-wrap:anywhere}
+@media(max-width:767px){.v44-object-link,.v44-box-identity{min-height:44px}}
 .v44-box-identity:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .v44-box-lines ul{margin:8px 0;padding-left:18px}
 .v44-kombox-card{min-height:0;align-items:flex-start}

@@ -517,7 +517,7 @@ function mountNativeUserEntries(){
   if(matches.length!==1)continue;
   const u=matches[0],name=identity.querySelector('strong');
   if(!name||name.textContent!==u.name)continue;
-  const button=document.createElement('button');button.type='button';button.className='link';button.textContent=u.name;
+  const button=document.createElement('button');button.type='button';button.className='km-user-identity';button.textContent=u.name;
   button.dataset.b5CentralUsers=u.id;name.replaceWith(button);
   const actions=tr.querySelector('.l5-user-actions');
   if(actions){actions.replaceChildren();const info=document.createElement('span');info.className='muted';info.textContent=u.role==='market_operator'?'Affectations et sécurité dans la fiche':'Consulter la fiche';actions.append(info);}
@@ -727,9 +727,20 @@ async function openCentralUsers(panel=main,selection='invite'){
    }catch(error){if(current()){status.textContent=error.message;showRecovery();}throw error;}
    finally{pendingWrites--;close.disabled=pendingWrites>0;}
   };
-  close.addEventListener('click',()=>{if(!pendingWrites)dialog.close();});
-  dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();});
-  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
+  const disableEntries=()=>{for(const entry of main.querySelectorAll('[data-b5-central-users]'))entry.disabled=true;};
+  close.addEventListener('click',()=>{if(!pendingWrites){disableEntries();dialog.close();}});
+  dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();else disableEntries();});
+  dialog.addEventListener('close',()=>{
+   active=false;dialog.remove();
+   if(v===version&&state){
+    disableEntries();
+    void draw().then(()=>{
+     if(!state||main.querySelector('dialog[open]'))return;
+     const entry=[...main.querySelectorAll('[data-b5-central-users]')].find(n=>n.dataset.b5CentralUsers===selection);
+     entry?.focus({preventScroll:true});
+    });
+   }
+  },{once:true});
   const header=document.createElement('header');header.className='km-central-users-header';header.append(heading,close);
   dialog.append(header,status,recoverButton,cancelButton,root);panel.append(dialog);dialog.showModal();active=true;showRecovery();
   if(current())await mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current,actor});
