@@ -496,3 +496,8 @@ test('price recovery recognizes only the exact committed event and inverse audit
  expect(restoredEvent({...inverse,new_amount:3992},intent)).toBe(false);
  expect(restoredEvent({...inverse,created_at:PIN.committed},intent)).toBe(false);
 });
+
+test('archived price recovery awaits the PostgreSQL proof before closing its connection',()=>{
+ const source=fs.readFileSync(require.resolve('../../scripts/recette/local/campaign-price-recovery'),'utf8');
+ expect(source).toMatch(/if\(archived\)\{[^\n]*return await validateProof\(read\(f\.proof\)\);\}/);
+});

@@ -73,7 +73,7 @@ async function recover({env,identity,getHealth},cells){
    check(j>=0&&restoredEvent(all[j],intent)&&all[j+1]?.id===PIN.event&&originalEvent(all[j+1]),'LOCAL_PRICE_RECOVERY_RESTORED_EVENT_DRIFT');
    return proof;
   };
-  if(archived){check(fs.existsSync(f.proof),'LOCAL_PRICE_RECOVERY_PROOF_MISSING');return validateProof(read(f.proof));}
+  if(archived){check(fs.existsSync(f.proof),'LOCAL_PRICE_RECOVERY_PROOF_MISSING');return await validateProof(read(f.proof));}
   if(!fs.existsSync(f.proof)){
    let intent;
    if(!fs.existsSync(f.intent)){

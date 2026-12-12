@@ -334,7 +334,8 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   if(mode==='dry-run'){const released=quarantine.releaseUnstarted(r.cells);console.log('[ISOLE] '+frozen.reference+' ; '+released.length+' checkpoints non commencés libérés');}
   save();
  }else check(!r.quarantined_order,'LOCAL_QUARANTINE_ARCHIVE_MISSING');
- let diagnosticOrders=await diagnostic.collect(quarantineArgs,r.cells);
+ console.log('[CONTROLE ARCHIVES COMMANDES]');
+ let diagnosticOrders=await diagnostic.collect(quarantineArgs,r.cells);console.log('[VERT ARCHIVES COMMANDES] '+diagnosticOrders.length);
  for(const old of r.diagnostic_orders||[]){const fresh=diagnosticOrders.find(x=>x.run_id===old.run_id);check(fresh&&JSON.stringify(fresh)===JSON.stringify(old),'LOCAL_DIAGNOSTIC_ARCHIVE_DRIFT');}
  const isolatePending=async()=>{
   if(mode!=='dry-run'||r.safety_hold||!fs.existsSync(stockLock(cache,identity)))return;
@@ -344,7 +345,8 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   }catch(e){if(!fs.existsSync(stockLock(cache,identity)))throw e;console.log('[FENCE CONSERVE] '+clean(e));}
  };
  if(mode==='dry-run'&&!r.safety_hold&&priceRecovery.applies(cache,identity)){
-  const proof=await priceRecovery.recover(quarantineArgs,r.cells);if(r.price_recovery)check(JSON.stringify(proof)===JSON.stringify(r.price_recovery),'LOCAL_PRICE_RECOVERY_LEDGER_DRIFT');r.price_recovery=proof;save();
+  console.log('[CONTROLE RECONCILIATION PRIX N06]');
+  const proof=await priceRecovery.recover(quarantineArgs,r.cells);console.log('[VERT RECONCILIATION PRIX N06]');if(r.price_recovery)check(JSON.stringify(proof)===JSON.stringify(r.price_recovery),'LOCAL_PRICE_RECOVERY_LEDGER_DRIFT');r.price_recovery=proof;save();
  }else if(r.price_recovery)check(priceRecovery.applies(cache,identity),'LOCAL_PRICE_RECOVERY_ARCHIVE_MISSING');
  await isolatePending();
  r.diagnostic_orders=diagnosticOrders;save();
