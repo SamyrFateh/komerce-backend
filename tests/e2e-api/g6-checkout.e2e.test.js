@@ -1,0 +1,174 @@
+'use strict';
+/** @test-kind e2e
+ * @test-runner jest
+ * @test-requires postgres
+ * G6: fixtures multi-marché de multi-market.certification; aucun paiement réel.
+ */
+const request = require('../helpers/supertest-order-key');
+const express = require('express');
+const { signAuthToken } = require('../../utils/auth-session');
+const {
+  describeE2E, createCleanup, activateLocalPrice, authorizeCentralCollectionForTest,
+  tag, uuid,
+} = require('../helpers/e2eDbKit');
+
+jest.setTimeout(120000);
+
+// Tarif de vente transport par marché (par kg) dans la devise commerciale ; KM utilise le tarif global KMF.
+const MARKETS = [
+  { label: 'KM', currency: 'KMF', price: 25000, tariff: null },
+  { label: 'CM', currency: 'XAF', price: 38000, tariff: 90 },
+  { label: 'CG', currency: 'XAF', price: 41000, tariff: 95 },
+];
+const CODES = ['GA', 'SN', 'BJ', 'TG', 'GH', 'KE', 'TZ', 'UG', 'RW', 'ML', 'NE', 'BF'];
+
+describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
+  let cleanup; let app; let token; const buyerId = uuid(); const ctx = {};
+
+  const body = (c, extra = {}) => ({
+    items: [{ product_id: c.productId, quantity: 1 }], relais_id: c.relaisId,
+    payment_mode: 'stripe_eur', tracking_phone: '+269000999', ...extra,
+  });
+  const post = (c, extra) => request(app).post('/api/orders').set('Authorization', `Bearer ${token}`).send(body(c, extra));
+  const trackOrder = (orderId) => {
+    cleanup.trackSql(`SET session_replication_role = replica;
+      DELETE FROM refunds WHERE order_id='${orderId}';
+      DELETE FROM invoices WHERE order_id='${orderId}';
+      DELETE FROM order_item_cost_imputations WHERE order_id='${orderId}';
+      DELETE FROM order_item_real_cost_allocations WHERE order_id='${orderId}';
+      DELETE FROM order_cost_entry_events WHERE order_id='${orderId}';
+      DELETE FROM pickup_reveal_codes WHERE order_id='${orderId}';
+      DELETE FROM pickup_print_tokens WHERE order_id='${orderId}';
+      DELETE FROM transaction_documents WHERE order_id='${orderId}';
+      DELETE FROM sms_log WHERE order_id='${orderId}';
+      DELETE FROM scans WHERE order_id='${orderId}';
+      DELETE FROM parcels WHERE order_id='${orderId}';
+      DELETE FROM mobile_money_transactions WHERE order_id='${orderId}';
+      DELETE FROM cash_collections WHERE order_id='${orderId}';
+      DELETE FROM order_items WHERE order_id='${orderId}';
+      DELETE FROM order_status_history WHERE order_id='${orderId}';
+      DELETE FROM orders WHERE id='${orderId}';
+      SET session_replication_role = origin;`);
+  };
+
+  beforeAll(async () => {
+    const target=require('../helpers/e2eDbKit').assertTestDatabase();
+    if(!['127.0.0.1','localhost','::1','[::1]'].includes(target.host)) throw new Error('G6 loopback PostgreSQL uniquement');
+    cleanup = createCleanup(db);
+    const { rows: used } = await db.query('SELECT code FROM markets');
+    const occupied = new Set(used.map((r) => r.code));
+    const free = CODES.filter((c) => !occupied.has(c));
+    if (free.length < MARKETS.length) throw new Error('Pas assez de codes marché E2E libres');
+
+    await db.query(`INSERT INTO users (id, full_name, email, phone, role) VALUES ($1,'E2E Certif Buyer',$2,$3,'client')`,
+      [buyerId, `${tag('certif')}@komerce.test`, `+2693${Math.floor(Math.random() * 9e6 + 1e6)}`]);
+    cleanup.trackSql(`DELETE FROM users WHERE id='${buyerId}'`);
+    token = signAuthToken({ id: buyerId, role: 'client' }, { method: 'e2e' });
+
+    for (const [i, m] of MARKETS.entries()) {
+      const c = { ...m, marketId: uuid(), relaisId: uuid(), code: free[i] };
+      await db.query(`INSERT INTO markets (id,code,name,currency,minor_unit,is_active,lifecycle_status)
+                      VALUES ($1,$2,$3,$4,0,true,'ACTIVE')`, [c.marketId, c.code, `E2E Certif ${m.label}`, m.currency]);
+      cleanup.trackSql(`SET session_replication_role = replica;
+        DELETE FROM market_transport_sale_rates WHERE market_id='${c.marketId}';
+        DELETE FROM market_central_collection_modes WHERE market_id='${c.marketId}';
+        DELETE FROM market_delivery_attestations WHERE market_id='${c.marketId}';
+        DELETE FROM product_market_exposure WHERE market_id='${c.marketId}';
+        DELETE FROM product_market_price_drafts WHERE market_id='${c.marketId}';
+        DELETE FROM recipients WHERE relais_id='${c.relaisId}';
+        DELETE FROM relais WHERE id='${c.relaisId}';
+        DELETE FROM markets WHERE id='${c.marketId}';
+        SET session_replication_role = origin;`);
+      await db.query(`INSERT INTO relais (id,name,agent_name,phone,address,island,market_id)
+                      VALUES ($1,$2,'E2E Agent','+269000555','E2E Certif','Ngazidja',$3)`,
+      [c.relaisId, `E2E Relais ${m.label} ${tag('r')}`, c.marketId]);
+      await authorizeCentralCollectionForTest(db,cleanup,c.marketId,'stripe_eur');
+      ctx[m.label] = c;
+    }
+
+    app = express();
+    app.use(require('cookie-parser')());
+    app.use(express.json());
+    app.use('/api/orders', require('../../routes/orders'));
+    app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: err.message, code: err.code }));
+  });
+
+  afterAll(async () => { if (cleanup) await cleanup.run(); });
+
+
+  async function seed(label,{stock=50,sku=false,activePrice=true,exposed=true}={}){
+    const c={...ctx[label],productId:uuid()};
+    await db.query("INSERT INTO products(id,name,price_kmf,stock,inventory_model) VALUES($1,$2,25000,$3,$4)",[c.productId,tag('g6-product'),stock,sku?'SKU':'LEGACY']);
+    cleanup.track('products','id',c.productId);
+    await activateLocalPrice(db,cleanup,{marketId:c.marketId,productId:c.productId,amount:c.price,currency:c.currency});
+    if(!activePrice)await db.query('DELETE FROM product_market_price_drafts WHERE product_id=$1 AND market_id=$2',[c.productId,c.marketId]);
+    if(!exposed)await db.query("UPDATE product_market_exposure SET commercial_exposure='DISABLED' WHERE product_id=$1 AND market_id=$2",[c.productId,c.marketId]);
+    return c;
+  }
+  async function effects(c){
+    const {rows:[s]}=await db.query(`SELECT p.stock,
+      (SELECT count(*)::int FROM orders WHERE user_id=$2) AS orders,
+      (SELECT count(*)::int FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.user_id=$2) AS items,
+      (SELECT count(*)::int FROM local_stock_allocations a JOIN orders o ON o.id=a.order_id WHERE o.user_id=$2) AS allocations,
+      (SELECT count(*)::int FROM cash_collections a JOIN orders o ON o.id=a.order_id WHERE o.user_id=$2) AS cash,
+      (SELECT count(*)::int FROM purchase_lines l JOIN order_items i ON i.id=l.order_item_id JOIN orders o ON o.id=i.order_id WHERE o.user_id=$2) AS purchases
+      FROM products p WHERE p.id=$1`,[c.productId,buyerId]);
+    return s;
+  }
+  async function refuse(c,extra,code,status=409){
+    const before=await effects(c);
+    const res=await post(c,{expected_total_kmf:25000,...extra});
+    if(res.body?.order?.id)trackOrder(res.body.order.id);
+    expect(res.status).toBe(status);
+    if(code)expect(res.body.code).toBe(code);
+    expect(res.body.order).toBeUndefined();
+    expect(await effects(c)).toEqual(before);
+    return res;
+  }
+  describe.each(['KM','CM','CG'])('%s — prix/exposition en devise marché',(label)=>{
+    it('G6 N01 — prix local absent : aucun achat ni réserve',async()=>{
+      await refuse(await seed(label,{activePrice:false}),{},'market_price_not_purchasable');
+    });
+    it('G6 N02 — exposition OFF malgré prix actif : aucun achat',async()=>{
+      await refuse(await seed(label,{exposed:false}),{},'market_product_not_exposed');
+    });
+    it('G6 N06 — montant devenu obsolète : refus puis acceptation explicite du nouveau montant',async()=>{
+      const c=await seed(label);
+      const preview=await request(app).post('/api/orders/preview').set('Authorization','Bearer '+token).send(body(c));
+      expect(preview.status).toBe(200);
+      const old=preview.body.total_kmf;
+      expect(Number.isSafeInteger(old)).toBe(true);
+      // Nouvelle décision de prix comme précondition de checkout, sur produit de test uniquement.
+      await db.query('UPDATE product_market_price_drafts SET amount=$3 WHERE product_id=$1 AND market_id=$2',[c.productId,c.marketId,c.price+1000]);
+      const rejected=await refuse(c,{expected_total_kmf:old},'price_changed');
+      const current=rejected.body.current_total_kmf;
+      expect(current).toBeGreaterThan(old);
+      const ok=await post(c,{expected_total_kmf:current});
+      if(ok.body?.order?.id)trackOrder(ok.body.order.id);
+      expect(ok.status).toBe(201);
+      const {rows:[o]}=await db.query('SELECT total_kmf,payment_status,market_id FROM orders WHERE id=$1',[ok.body.order.id]);
+      expect(Number(o.total_kmf)).toBe(current);
+      expect(o.payment_status).toBe('pending');
+      expect(o.market_id).toBe(c.marketId);
+    });
+  });
+  it('G6 N03 — marché suspendu et route relais absente : aucun achat',async()=>{
+    const c=await seed('KM');
+    await refuse(c,{relais_id:null},'relay_required',400);
+    await db.query("UPDATE markets SET lifecycle_status='SUSPENDED' WHERE id=$1",[c.marketId]);
+    try{await refuse(c,{},'MARKET_SUSPENDED');}
+    finally{await db.query("UPDATE markets SET lifecycle_status='ACTIVE' WHERE id=$1",[c.marketId]);}
+  });
+  it('G6 N04 — stock zéro ou quantité excessive : aucun achat ni stock négatif',async()=>{
+    const zero=await seed('KM',{stock:0}), one=await seed('KM',{stock:1});
+    for(const [c,qty,available] of [[zero,1,0],[one,2,1]]){
+      const res=await refuse(c,{items:[{product_id:c.productId,quantity:qty}]});
+      expect(res.body.available_stock).toBe(available);
+    }
+  });
+  it('G6 N05 — modèle SKU sans variante active : aucun achat',async()=>{
+    const c=await seed('KM',{sku:true});
+    const res=await refuse(c,{});
+    expect(res.body.error).toMatch(/combinaison indisponible/i);
+  });
+});
