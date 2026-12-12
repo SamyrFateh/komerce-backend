@@ -197,7 +197,11 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
   if(u.pathname==='/api/auth/me')return r.fulfill({json:{id:actor,role:'admin'}});
   if(u.pathname==='/api/admin/users/markets')return r.fulfill({json:{markets:[{code:'KM',name:'Comores'}]}});
   if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:[]}});
-  if(u.pathname==='/api/admin/users')return r.fulfill({json:u.searchParams.get('role')==='market_operator'?{total:1,users:[{...user,market_scopes:active}]}:{total:0,users:[]}});
+  if(u.pathname==='/api/admin/users')return r.fulfill({json:u.searchParams.get('role')===user.role?{total:1,users:[{...user,market_scopes:active}]}:{total:0,users:[]}});
+  if(u.pathname==='/api/admin/users/'+target+'/role'&&method==='PUT'){
+   writes.push({body:req.postDataJSON(),actor:req.headers()['x-delegation-actor'],preparation:req.headers()['x-management-preparation']});
+   user.role=req.postDataJSON().role;active=[];return r.fulfill({json:{success:true,user}});
+  }
   if(u.pathname==='/api/admin/users/'+target+'/market-scopes'){
    if(method==='POST'){
     writes.push({body:req.postDataJSON(),actor:req.headers()['x-delegation-actor'],preparation:req.headers()['x-management-preparation']});
@@ -218,6 +222,14 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
  await expect(dialog.getByText('Affectation enregistrée et relue.')).toBeVisible();
  await expect(dialog.getByText('KM · Lecture',{exact:true})).toBeVisible();
  expect(writes).toEqual([{body:{market_code:'KM',scope_role:'viewer'},actor,preparation:'user-v43'}]);
+ expect(await page.evaluate(a=>localStorage.getItem('km-v43-central-management:'+a),actor)).toBeNull();
+ await dialog.getByLabel('Nouveau profil',{exact:true}).selectOption('finance');
+ page.once('dialog',d=>d.accept());
+ await dialog.getByRole('button',{name:'Confirmer le changement de profil'}).click();
+ await expect(dialog.getByText('Profil et affectations enregistrés et relus.')).toBeVisible();
+ await expect(dialog.getByText('Profil : finance',{exact:true})).toBeVisible();
+ await expect(dialog.getByText('Aucune affectation active.')).toBeVisible();
+ expect(writes[1]).toEqual({body:{role:'finance'},actor,preparation:'user-v43'});
  expect(await page.evaluate(a=>localStorage.getItem('km-v43-central-management:'+a),actor)).toBeNull();
  await dialog.getByRole('button',{name:'Fermer',exact:true}).click();
  await expect(page.locator('dialog[open]')).toHaveCount(0);

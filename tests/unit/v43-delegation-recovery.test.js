@@ -350,7 +350,7 @@ test('V44 : reprise du changement de profil, preuve divergente refusée et clôt
  let wrong=true;
  const f={state:'COMMITTED',actor_id:U,correlation_id:K,operation:'role',target_id:T,market_codes:[],scope_role:null,target_role:'finance',user_id:T,invitation_sent:null};
  const fetch=async(url,o)=>{expect(o.headers['X-Recovery-User-Role']).toBe('finance');expect(o.headers['X-Recovery-User-Operation']).toBe('role');return response({user_recovery:wrong?{...f,target_role:'admin'}:f});};
- const h=Function('window','centralIdentity','fetch',front.slice(front.indexOf('const centralJournal='),front.indexOf('let controlOpening='))+'\\nreturn {centralWrite,recoverCentralUser,centralUserCancelInput};')(w,async()=>U,fetch);
+ const h=Function('window','centralIdentity','fetch',front.slice(front.indexOf('const centralJournal='),front.indexOf('let controlOpening='))+'\nreturn {centralWrite,recoverCentralUser,centralUserCancelInput};')(w,async()=>U,fetch);
  await expect(h.centralWrite(U,'PUT role',T,async(_headers,prepare)=>{prepare({userOperation:'role',marketCodes:[],scopeRole:null,targetRole:'finance'});throw Error('lost');})).rejects.toThrow('Rapprochement');
  const raw=x.storage.getItem(key);expect(h.centralUserCancelInput(raw,U).spec).toEqual({operation:'role',targetId:T,marketCodes:[],scopeRole:null,targetRole:'finance'});
  await expect(h.recoverCentralUser(U,()=>true,async()=>{})).rejects.toThrow('Aucune preuve');
