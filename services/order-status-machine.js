@@ -464,7 +464,12 @@ async function transitionOrderStatus({
     // cancel.js, chaos simulateur, abandon cash automatique via
     // cash-reminder-service.js) sans aucun code nouveau dans ces
     // appelants — les trois passent déjà par transitionOrderStatus.
-    await releaseAllocationsForOrder(q, orderId);
+    // La restitution d'une allocation déjà consommée exige le verrou de
+    // commande de la transaction d'annulation et un état antérieur précoce.
+    // Les circuits physiques, SAV et quarantaine ne sont pas un retour en stock.
+    const restoreConsumedLocal = Boolean(dbClient) && source !== 'g6_hub_recipe' &&
+      ['confirmed','ordered','preparation'].includes(previousStatus);
+    await releaseAllocationsForOrder(q, orderId, { restoreConsumed: restoreConsumedLocal });
 
     // Wallet reversal (idempotent via idempotency_key)
     const { rows: [orderInfo] } = await q.query(

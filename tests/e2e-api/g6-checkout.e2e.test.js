@@ -352,6 +352,59 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     expect((await db.query('SELECT stock FROM products WHERE id=$1',[c.productId])).rows[0].stock).toBe(0);
   });
 
+  it('G6 M02 — annulation payée avant réception physique : restitue le stock local une seule fois',async()=>{
+    const c=await seed('KM',{stock:0}),stockId=uuid(),agentId=uuid();
+    await db.query("INSERT INTO local_stock(id,product_id,market_id,location,qty_physical,commercial_exposure) VALUES($1,$2,$3,'KM_MAIN',5,'ENABLED')",[stockId,c.productId,c.marketId]);
+    cleanup.track('local_stock','id',stockId);
+    await db.query("INSERT INTO users(id,full_name,email,phone,role,relais_id) VALUES($1,'Agent G6',$2,$3,'agent_relais',$4)",[agentId,tag('cancel-paid-agent')+'@komerce.test','+2694'+String(Math.floor(1000000+Math.random()*9000000)),c.relaisId]);
+    cleanup.track('users','id',agentId);
+    const agent=signAuthToken({id:agentId,role:'agent_relais'},{method:'e2e'});
+    const created=await post(c,{payment_mode:'cash_relais',items:[{product_id:c.productId,quantity:2}]});
+    if(created.body?.order?.id)trackOrder(created.body.order.id);
+    expect(created.status).toBe(201);
+    const orderId=created.body.order.id;
+    cleanup.trackSql(`BEGIN; SET LOCAL session_replication_role=replica;
+      DELETE FROM cash_confirmation_controls WHERE order_id='${orderId}';
+      DELETE FROM local_stock_allocations WHERE order_id='${orderId}';
+      DELETE FROM client_notifications WHERE entity_type='order' AND entity_id='${orderId}';
+      DELETE FROM wallet_credit_lots WHERE source_order_id='${orderId}';
+      DELETE FROM refunds WHERE order_id='${orderId}';
+      DELETE FROM wallet_transactions WHERE reference_id='${orderId}';
+      DELETE FROM refund_execution_intents WHERE order_id='${orderId}';
+      COMMIT;`);
+    const stock=async()=> (await db.query(`SELECT s.qty_physical,
+      (s.qty_physical-COALESCE((SELECT SUM(a.quantity) FROM local_stock_allocations a
+        WHERE a.local_stock_id=s.id AND a.consumed_at IS NULL AND a.released_at IS NULL),0))::int available
+      FROM local_stock s WHERE s.id=$1`,[stockId])).rows[0];
+    expect(await stock()).toEqual({qty_physical:5,available:3});
+    const payment=await request(app).post('/api/pickup/pay-cash/'+orderId).set('Authorization','Bearer '+agent).send({payer_name:'Client G6',tracking_phone_primary:'+2693333333'});
+    expect(payment.status).toBe(200);
+    expect(await stock()).toEqual({qty_physical:3,available:3});
+    expect((await db.query('SELECT count(*)::int AS n FROM parcel_items pi JOIN parcels p ON p.id=pi.parcel_id WHERE p.order_id=$1',[orderId])).rows[0].n).toBe(0);
+    const cancel=()=>request(app).post('/api/orders/'+orderId+'/cancel').set('Authorization','Bearer '+token).send({reason:'Annulation G6 avant remise physique'});
+    const res=await cancel();
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('cancelled');
+    // Le reçu est émis après COMMIT, en asynchrone. Ne pas supprimer
+    // le remboursement pendant que son document est encore en cours d'émission.
+    let receipt;
+    for(let i=0;i<80;i++){
+      receipt=(await db.query("SELECT d.status FROM transaction_documents d JOIN refunds r ON r.id=d.refund_id WHERE r.order_id=$1 AND d.document_type='refund_receipt'",[orderId])).rows[0];
+      if(receipt&&['available','error'].includes(receipt.status))break;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    expect(receipt).toMatchObject({status:'available'});
+    expect(await stock()).toEqual({qty_physical:5,available:5});
+    const allocation=async()=> (await db.query('SELECT consumed_at,released_at,restored_at FROM local_stock_allocations WHERE order_id=$1',[orderId])).rows;
+    const restored=await allocation();
+    expect(restored).toEqual([{consumed_at:expect.any(Date),released_at:null,restored_at:expect.any(Date)}]);
+    expect((await cancel()).status).toBe(422);
+    expect(await allocation()).toEqual(restored);
+    expect(await stock()).toEqual({qty_physical:5,available:5});
+    expect((await db.query('SELECT stock FROM products WHERE id=$1',[c.productId])).rows[0].stock).toBe(0);
+    expect((await db.query("SELECT count(*)::int AS n FROM refunds WHERE order_id=$1 AND status='completed'",[orderId])).rows[0].n).toBe(1);
+  });
+
   it.each([false,true])('G6 M02/M03 — checkout cash, réserve locale, remise au clavier ; mixte=%s',async mixed=>{
     const c=await seed('KM',{stock:0}), stockId=uuid(), agentId=uuid();
     await db.query("INSERT INTO local_stock(id,product_id,market_id,location,qty_physical,commercial_exposure) VALUES($1,$2,$3,'KM_MAIN',5,'ENABLED')",[stockId,c.productId,c.marketId]);
@@ -401,6 +454,22 @@ describeE2E('G6 checkout — refus et acceptation explicite', ({ db }) => {
     const proof=await db.query('SELECT status,shipment_id,shipped_at,in_transit_at FROM parcels WHERE id=$1',[parcel]);
     expect(proof.rows).toEqual([{status:'available',shipment_id:null,shipped_at:null,in_transit_at:null}]);
     const localLine=initial.find(x=>x.product_id===c.productId);
+    // Negative oracle: even if an administrative cancellation has already
+    // changed the header, a real physical receipt must forbid restocking.
+    // The artificial header is only a rollback-only starting condition;
+    // the receipt and restoration writer are real, and the order is unchanged.
+    const tx=await db.getClient();
+    try{
+      await tx.query('BEGIN');
+      await tx.query("SELECT id FROM orders WHERE id=$1 FOR UPDATE",[orderId]);
+      await tx.query("SET LOCAL session_replication_role='replica'");
+      await tx.query("UPDATE orders SET status='cancelled' WHERE id=$1",[orderId]);
+      await tx.query("SET LOCAL session_replication_role='origin'");
+      const service=require('../../services/local-stock-service');
+      expect(await service.releaseAllocationsForOrder(tx,orderId,{restoreConsumed:true})).toBe(0);
+      expect((await tx.query('SELECT qty_physical FROM local_stock WHERE id=$1',[stockId])).rows[0].qty_physical).toBe(3);
+      expect((await tx.query('SELECT restored_at FROM local_stock_allocations WHERE order_id=$1',[orderId])).rows).toEqual([{restored_at:null}]);
+    }finally{await tx.query('ROLLBACK');tx.release();}
     const qty=await db.query('SELECT order_item_id,qty_received,qty_shipped FROM parcel_items WHERE parcel_id=$1',[parcel]);
     expect(qty.rows).toEqual([{order_item_id:localLine.id,qty_received:2,qty_shipped:0}]);
     const pickup=await request(app).post('/api/pickup/collect/'+orderId).set('Authorization','Bearer '+agent).send({collected_by_name:'Client G6',pickup_code:payment.body.code});
