@@ -138,7 +138,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  const assertFinished=()=>{const state=journal.inspect(journalDir,context);check(!state.pending&&state.next_stage===null&&state.completed.length===graphFor(scenario).order.length,'LOCAL_STOCK_JOURNEY_INCOMPLETE');};
  const attest=async()=>{
   const v=await getHealth('/health/version'),h=await getHealth('/health'),f=await computeDbFingerprint(db);
-  if(importing||priceEdge||importVariant)check(v.flags?.local_recipe_configured===true,'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED');
+  if(importing||priceEdge||importVariant||scenario==='N10')check(v.flags?.local_recipe_configured===true,'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED');
   if(c04)check(v.flags?.local_c04_fixture_set===req('./services/g6-local-c04-qualified-fixtures').fixtureSetHash(env),'LOCAL_C04_EXACT_RUNTIME_OPT_IN_REQUIRED');
   const [t]=await q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
   require('./m06-stage-checkpoint').assertLocalDbIdentity(t,f,identity.db_fingerprint);
@@ -314,6 +314,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    check(accounts.pricing,'LOCAL_N06_PREREQ_MARKED_MARKET_PRICE_OPERATOR');
   }
   report.actor_scope={user_id:scope.user_id,relais_id:scope.relais_id,agent_id:scope.agent_id};save();
+  if(scenario==='N10')await require('./campaign-import-final').readN10Fixture(db,MARKET);
   if(importing){
    // A previous unfinished M02 writer remains an absolute block for this
    // shared market/account engine; do not create a replacement order.

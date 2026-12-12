@@ -93,7 +93,11 @@ function prerequisite(c,inventory,version){
  const m=inventory.markets.find(x=>x.market===c.market),route=m?.route?.facts;
  if(c.profile==='N03'&&c.branch==='SUSPENDED'&&route?.market_lifecycle!=='SUSPENDED')return 'LOCAL_N03_ISOLATED_SUSPENDED_MARKET_REQUIRED';
  if(c.profile==='N03'&&c.branch==='ROUTE_MISSING'&&(route?.market_lifecycle!=='ACTIVE'||route.route_available!==false))return 'LOCAL_N03_ISOLATED_ROUTE_MISSING_REQUIRED';
- if(hasImport(c)&&version.flags?.local_recipe_configured!==true)return 'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED';
+ if((hasImport(c)||c.profile==='N10')&&version.flags?.local_recipe_configured!==true)return 'LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED';
+ if(c.profile==='N10'){
+  const p=m?.provider_and_economic_fixtures;
+  if(p?.status!=='FOUND'||!Number.isSafeInteger(p.facts?.n10_mobile_marked)||p.facts.n10_mobile_marked<1)return 'LOCAL_N10_PREREQ_MARKED_MOBILE_MONEY_FIXTURE';
+ }
  if(c.profile==='M06'&&(!m?.synthetic_C04_admission||m.synthetic_C04_admission.status!=='FOUND'))return m?.synthetic_C04_admission?.reason||'LOCAL_C04_EXACT_FIXTURE_REQUIRED';
  if(['N27','N38','N26a','N34'].includes(c.profile)&&inventory.n38_isolated_fixture?.status!=='FOUND')return inventory.n38_isolated_fixture?.reason||'LOCAL_N38_ISOLATED_DB_REQUIRED';
  if(c.profile==='N34'&&inventory.n34_source_fixture?.status!=='FOUND')return inventory.n34_source_fixture?.reason||'LOCAL_N34_SOURCE_FIXTURE_REQUIRED';

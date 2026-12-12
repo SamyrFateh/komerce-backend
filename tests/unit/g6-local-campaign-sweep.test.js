@@ -76,3 +76,20 @@ test('mutualization requires direct verified positives, not history, review or i
  expect(()=>qualification.shareState(row,ledger,()=>{throw Error('BAD_HASH');})).toThrow('BAD_HASH');
  expect(summary({cells:[{key:'A',status:'PASS'},{key:'B',status:'COVERED_CANONICAL'},{key:'C',status:'SHARED_PENDING'}]})).toMatchObject({total:3,PASS:1,COVERED_CANONICAL:1,SHARED_PENDING:1});
 });
+
+test('N10 requires runtime scope and an existing marked mobile fixture before checkout',()=>{
+ const c=cell('N10-KM'),inventory={markets:[{market:'KM',provider_and_economic_fixtures:{status:'FOUND',facts:{n10_mobile_marked:0}}}]};
+ expect(prerequisite(c,inventory,{flags:{}})).toBe('LOCAL_IMPORT_OPT_IN_RUNTIME_REQUIRED');
+ const v={flags:{local_recipe_configured:true}};
+ expect(prerequisite(c,inventory,v)).toBe('LOCAL_N10_PREREQ_MARKED_MOBILE_MONEY_FIXTURE');
+ inventory.markets[0].provider_and_economic_fixtures.facts.n10_mobile_marked=1;
+ expect(prerequisite(c,inventory,v)).toBeNull();
+});
+test('N10 exact fixture helper rejects absent and invalid provider without a writer',async()=>{
+ const {readN10Fixture}=require('../../scripts/recette/local/campaign-import-final');
+ const db={query:jest.fn().mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{id:'x',provider:'unknown',external_transaction_id:'synthetic'}]}).mockResolvedValueOnce({rows:[{id:'x',provider:'kartapay',external_transaction_id:'synthetic'}]})};
+ await expect(readN10Fixture(db,'KM')).rejects.toThrow('LOCAL_N10_PREREQ_MARKED_MOBILE_MONEY_FIXTURE');
+ await expect(readN10Fixture(db,'KM')).rejects.toThrow('LOCAL_N10_PREREQ_MARKED_MOBILE_MONEY_FIXTURE');
+ await expect(readN10Fixture(db,'KM')).resolves.toMatchObject({provider:'kartapay'});
+ expect(db.query.mock.calls.every(([sql,args])=>sql.startsWith('SELECT ')&&args[0]==='KM')).toBe(true);
+});
