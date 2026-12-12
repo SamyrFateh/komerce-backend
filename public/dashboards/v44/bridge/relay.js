@@ -134,11 +134,11 @@
       const card=order=>{
         const f=trackingFacts(order),article=make('article','relay-order-card');
         article.dataset.trackingOrder=order.reference;
-        const detail=make('details');const heading=make('summary','v44-tracking-heading');
+        const detail=make('details','v44-physical-dossier');const heading=make('summary','v44-tracking-heading');
         const title=make('div','grow v44-tracking-reference');title.append(make('strong','code',order.reference),make('div','muted',[order.short_reference,order.created_at?new Date(order.created_at).toLocaleDateString('fr-FR'):null].filter(Boolean).join(' · ')));
         const phase=make('span','tag',trackingStatus(order));heading.append(title,phase);
         const metrics=make('div','relay-order-counts');
-        for(const [label,value] of [['Commandés',f.total],['Disponibles',f.ready],['Remis',f.handed]]){const metric=make('div');metric.append(make('strong','',numberLabel(value)),make('small','',label));metrics.append(metric);}
+        for(const [label,value] of [['Commandés',f.total],['Disponibles',f.ready],['Remis',f.handed]]){const metric=make('div','v44-physical-metric');metric.append(make('strong','',numberLabel(value)),make('small','',label));metrics.append(metric);}
         heading.append(metrics);
         detail.append(heading,make('p','muted',order.payment_status==='paid'?'Paiement confirmé':order.payment_status==='pending'?'Paiement attendu':'Paiement : non projeté'));
         if(Number(order.incidents_open)>0)detail.append(make('p','notice warn',String(order.incidents_open)+' incident(s) ouvert(s)'));

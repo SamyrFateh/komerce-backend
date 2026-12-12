@@ -26,32 +26,25 @@
   function manifest(detail) {
     if (!detail) return '';
     const ship = detail.shipment;
-    const boxes = detail.box_journey?.boxes || [];
+    const presentation = window.KomerceV44LogisticsPresentation;
+    const projectedBoxes = detail.box_journey?.boxes;
+    const boxes = Array.isArray(projectedBoxes) ? projectedBoxes : [];
     const weights = new Map((detail.hub_units || []).map(unit => [unit.unit_id, unit.gross_weight_kg]));
     const value = (data, suffix = '') => data == null || data === '' ? 'Non projeté' : escape(data) + suffix;
-    const counts = [
-      ['Au manifeste', boxes.length],
-      ['Prises en charge', boxes.filter(box => box.proofs?.some(event => event.event_type === 'CARRIER_ACCEPTED')).length],
-      ['Chargées', boxes.filter(box => box.proofs?.some(event => event.event_type === 'CARRIER_LOADED')).length],
-    ];
-    const statuses = {
-      not_started: 'En attente de remise', hub_handed_over: 'Remise par le Hub',
-      carrier_accepted: 'Prise en charge confirmée', loaded_awaiting_departure: 'Chargée · départ du dossier à confirmer',
-      in_transit: 'En transit', arrived_awaiting_relay: 'Arrivée · en attente du relais', relay_received: 'Reçue au relais',
-    };
+    const counts = presentation?.manifestCounts(projectedBoxes) || [['Au manifeste',null],['Prises en charge',null],['Chargées',null]];
     return '<div class="v44-logistics-context"><h3>' + escape(ship.reference) + '</h3><p>' + value(ship.forwarder_name) +
       ' · <span data-v44-stage="' + escape(ship.stage) + '">' + escape(stageLabel(ship.stage)) + '</span></p>' + (window.KomerceV44LogisticsPresentation?.progression(ship.stage) || '') + '</div><section class="v44-logistics-manifest" aria-label="Manifeste des KomBox"><p>Suivi ' + value(ship.tracking_reference) + ' · Conteneur ' + value(ship.container_reference) +
       ' · Connaissement ' + value(ship.bill_of_lading_ref) + '</p>' +
       '<div class="v44-logistics-counts" aria-label="Progression des scans">' + counts.map(([label, count]) =>
-        '<div class="panel">' + label + ' <strong class="value">' + count + '</strong></div>').join('') + '</div>' +
+        '<div class="panel v44-physical-metric"><span>' + escape(label) + '</span> <strong class="value">' + value(count) + '</strong></div>').join('') + '</div>' +
       (boxes.length ? '<ul class="v44-logistics-boxes">' + boxes.map(box => '<li data-carrier-box="' + escape(box.reference) + '">' +
-        '<details class="v44-box-detail"><summary class="v44-box-identity"><strong>' + escape(box.reference) + '</strong> · ' + value(statuses[box.status?.key]) + '</summary>' +
+        '<details class="v44-box-detail"><summary class="v44-box-identity"><strong>' + escape(box.reference) + '</strong> · ' + value(presentation?.boxStatusLabel(box.status?.key)) + '</summary>' +
         '<p>Poids brut ' + value(weights.get(box.unit_id), ' kg') + '</p>' +
-        (box.proofs || []).map(event => '<div class="v44-proof-event" data-v44-event="' + escape(event.event_type) + '"><strong>' + escape(({ HUB_HANDOVER: 'Remise par le Hub', CARRIER_ACCEPTED: 'Prise en charge', CARRIER_LOADED: 'Chargement', CARRIER_DEPARTED: 'Départ de cette KomBox' })[event.event_type] || event.event_type) + '</strong><span>Preuve : ' + value(event.proof_ref) +
+        (box.proofs || []).map(event => '<div class="v44-proof-event" data-v44-event="' + escape(event.event_type) + '"><strong>' + escape(presentation?.proofLabel(event.event_type) || 'Événement non reconnu') + '</strong><span>Preuve : ' + value(event.proof_ref) +
           ' · Acteur ' + value(event.actor_id) + ' · ' + value(event.occurred_at) +
           (event.transport ? ' · Suivi ' + value(event.transport.tracking_reference || event.transport.bill_of_lading_ref) +
             ' · Conteneur ' + value(event.transport.container_reference) : '') + '</span></div>').join('') +
-        '</details></li>').join('') + '</ul>' : '<p>Aucune KomBox dans le manifeste.</p>') + '</section>';
+        '</details></li>').join('') + '</ul>' : (Array.isArray(projectedBoxes)?'<p>Aucune KomBox dans le manifeste.</p>':'<p>Manifeste non projeté.</p>')) + '</section>';
   }
 
   window.KomerceV44Transport = (state, reference) => {

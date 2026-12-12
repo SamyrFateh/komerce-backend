@@ -352,3 +352,18 @@ html[data-v44-physical-post] [data-v44-transaction-forms] > .v44-logistics-conte
 }
 [data-human-supplier-qualification] [data-feedback-state=error]{border-inline-start:3px solid var(--km-color-danger,#b43b38)}
 [data-human-supplier-qualification] [data-feedback-state=verified]{border-inline-start:3px solid var(--km-color-success,#16846d)}
+
+/* Physical consultation: shared card and count hierarchy, never infer a step. */
+.v44-physical-metric{min-width:0;display:grid;gap:4px;align-content:start;overflow-wrap:anywhere}
+.v44-physical-metric strong{font-variant-numeric:tabular-nums;font-weight:700;color:var(--km-color-ink,#182336);line-height:1.25}
+.v44-physical-metric :is(span,small){color:var(--km-color-muted,#68788a);font-size:12px;line-height:1.4}
+.v44-logistics-counts>.v44-physical-metric{display:grid;justify-content:stretch;align-items:start}
+.v44-physical-dossier,.v44-box-detail{min-width:0;overflow-wrap:anywhere}
+.v44-physical-dossier .v44-tracking-reference strong{color:var(--km-color-brand,#16846d);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.v44-physical-dossier summary:focus-visible{outline:2px solid var(--km-color-accent,#195b95);outline-offset:3px}
+.v44-box-detail[open]>.v44-box-identity{margin-bottom:8px}
+.v44-box-detail .v44-proof-event{overflow-wrap:anywhere;min-width:0}
+@media(max-width:767px){
+ .v44-physical-dossier .relay-order-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr));gap:8px}
+ .v44-physical-dossier summary{min-height:44px}
+}

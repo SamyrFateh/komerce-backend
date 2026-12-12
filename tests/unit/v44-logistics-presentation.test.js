@@ -29,3 +29,16 @@ test('contexte KOMBOX : un rail absent reste non projeté, jamais undefined',()=
  expect(boxContext('CM|R1|AIR')).toBe('CM · R1 · Aérien express');
  expect(boxContext('CG|undefined|null')).not.toMatch(/undefined|null/);
 });
+
+
+test('physical manifests: missing projection is not zero, only exact proof events count',()=>{
+ const {manifestCounts,boxStatusLabel,proofLabel}=require('../../public/dashboards/v44/bridge/logistics-presentation');
+ expect(manifestCounts(undefined)).toEqual([['Au manifeste',null],['Prises en charge',null],['Chargées',null]]);
+ expect(manifestCounts([])).toEqual([['Au manifeste',0],['Prises en charge',0],['Chargées',0]]);
+ expect(manifestCounts([{proofs:[{event_type:'CARRIER_ACCEPTED'},{event_type:'CARRIER_ACCEPTED'}]},{proofs:[]}])).toEqual([['Au manifeste',2],['Prises en charge',1],['Chargées',0]]);
+ expect(manifestCounts([{proofs:[]},{}])).toEqual([['Au manifeste',2],['Prises en charge',null],['Chargées',null]]);
+ expect(boxStatusLabel('loaded_awaiting_departure')).toContain('départ du dossier à confirmer');
+ expect(boxStatusLabel('constructor')).toBe('Non projeté');
+ expect(proofLabel('CARRIER_LOADED')).toBe('Chargement');
+ expect(proofLabel('constructor')).toBe('Événement non reconnu');
+});
