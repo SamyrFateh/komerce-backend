@@ -78,3 +78,20 @@ Taxonomie : création, libellés, activation/désactivation des catégories et s
 
 ## Recette finale locale — balayage exhaustif
 Commande ajoutée `scripts/recette/local/komerce.ps1 audit-v44 all -ExpectedSha <SHA40> -ExpectedFingerprint <empreinte24>`. Réutilise les gardes Windows, le verrou local, le coffre DPAPI, l'attestation HTTP/PG et Chromium isolé. Recense les comptes de test attestés et l'admin local explicite, destinations serveur, KM/CM/CG autorisés et ALL admin, 1440/900/390, captures privées locales, débordements, défilements imbriqués, erreurs HTTP et JS, mutations imprévues bloquées. Aucune route d'écriture métier autorisée ; seule la connexion exacte est autorisée. Rapport JSON et PNG sous cache local. Toute destination contextuelle, identité manquante ou marché non exercé reste non prouvé. Ce premier balayage ne certifie pas les sous-onglets, les gestes métier, les droits négatifs ni la vérité SQL ; compléter via les scénarios canoniques existants et la matrice UX01–13/F01–07. Aucun verdict global vert sur la seule inspection visuelle.
+
+### Matrice de sortie de recette — obligatoire avant fusion
+| Lot | Preuves à obtenir sur la V44 réelle, en plus du recensement |
+|---|---|
+| Catalogue global | Registre, filtres, pagination, retour, taxonomie catégorie/sous-catégorie création/renommage/activation, classement sans modification douane, FR candidat et actif, ajout/récupération média, revue exacte, couverture, approbation sans publication pays, qualité note/gel/levée ; refus sans grant et sans double grant. |
+| Catalogue pays KM/CM/CG | Assortiment, prix local, entrants, à revoir, masqués, suspendus ; exposition/masquage et prix par gestes UI, gel global indépendant ; devise et lecture PostgreSQL, refus inter-marchés. |
+| Utilisateurs | Invitation, affectations et retraits, rôle, renvoi, reset et anonymisation sur comptes jetables ; refus non-admin, protections auto/admin, reprise après coupure sans rejeu et sans secret journalisé. |
+| Sourcing / achats | Sources, import, candidats, offres, arbitrages, continuité, paiement fournisseur ; preuves positives/négatives et image/référence exacte. |
+| Hub / KOMBOX | Réception, contrôle, PO, unités multi-PO, compteurs ouvertes/fermées, scan et saisie manuelle, contenu, départ, actions sticky, progression réelle et étape consultée distinctes. |
+| Transitaire / Douane | Remise, acceptation, chargement, transit, arrivée, manifeste, tracking, dossier douane, montant y compris 0, preuve, mainlevée, retenue/libération autorisées, refus sur marché étranger. |
+| Relais | Réception, commandes du relais, scan et manuel, remise, stock et invendus, litige, garde cash ; aucune visibilité du client hors autorité. |
+| Pilotage / dossiers | Tous les onglets, recherche, pages 1/2/dernière, états vides/non vides, fiches et retour ; API + PG pour totaux et statuts ; contrôles readiness. |
+| Finance / ECO / PSP | Devises réelles, CG XAF, montants 0, filtres périodes, garde et clôture, imputation et justificatifs, pas de mutation en lecture seule. |
+| Alertes / exceptions | Tous marchés, filtres et action réelle, objet cliquable, panneau contextuel, fermeture/focus, non-régression d'autorité. |
+| Transversal | UX01–13 : 1440/900/390, clavier, focus, scroll, sticky, miniatures, contrastes et absence de débordements ; preuve visuelle avant/après, aucune erreur non expliquée. |
+
+Le rapport recense les sous-onglets visibles sans les cliquer indistinctement (un contrôle classé comme onglet peut être un geste d'écriture) et les signale NOT_PROVEN. Les scénarios canoniques existants et des cas UI ciblés doivent lever ces écarts. Conserver les verts historiques de la campagne métier ; rejouer seulement les obligations impactées. Pas de mock métier dans la recette réelle, pas de rejeu automatique sur un résultat incertain. Aucun vert global si une cellule obligatoire manque.
