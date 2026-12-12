@@ -304,8 +304,15 @@ describeE2E('CERTIFICATION multi-marché KM/CM/CG/DJ', ({ db }) => {
         const frozen = o.s.market.amount_text;
         const { rows: [obs] } = await db.query(
           `INSERT INTO fx_rate_observations (rate, source_label, source_ref, as_of, entered_by)
-           VALUES ((SELECT rate * 1.1 FROM fx_rate_observations WHERE approved_by IS NOT NULL ORDER BY as_of DESC LIMIT 1),
-                   'FIXTURE DE TEST — taux fictif non réel', 'e2e-fixture-2', now(), 'e2e-fixture-c') RETURNING id`);
+           VALUES ((SELECT CASE WHEN rate < 1.2 THEN 1.4 ELSE 1.0 END
+                      FROM fx_rate_observations WHERE approved_by IS NOT NULL ORDER BY as_of DESC LIMIT 1),
+                   'FIXTURE DE TEST — taux fictif non réel', $1, now(), 'e2e-fixture-c') RETURNING id`,
+          [tag('dj-rate-change')]);
+        cleanup.trackSql(`
+          BEGIN;
+          SET LOCAL session_replication_role = replica;
+          DELETE FROM fx_rate_observations WHERE id='${obs.id}';
+          COMMIT;`);
         await db.query("UPDATE fx_rate_observations SET approved_by='e2e-fixture-d' WHERE id=$1", [obs.id]);
         const now = await fx.convert({ amount: String(o.total_kmf), from: 'KMF', to: 'DJF' });
         expect(now.amount_text).not.toBe(frozen);
