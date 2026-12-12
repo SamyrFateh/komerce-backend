@@ -49,3 +49,30 @@ test('group all non-pass cells without counting prerequisites as executed',()=>{
 });
 
  test('mixed-SHA historical reconciliation is not counted as current PASS',()=>{const r=summary({cells:[{key:'M02-KM',status:'HISTORICAL_RECONCILED',reason:'LOCAL_M02_LEGACY_MIXED_SHA_NO_REPLAY'},{key:'N01-KM',status:'PASS'}]});expect(r).toMatchObject({total:2,PASS:1,HISTORICAL_RECONCILED:1,PREREQ:0});});
+
+const qualification=require('../../scripts/recette/local/campaign-qualification');
+test('canonical-first policy accounts for every original cell and keeps distinct obligations',()=>{
+ const p=qualification.plan(expand()),get=k=>p.rows.find(x=>x.key===k);
+ expect(p.total).toBe(149);expect(p.rows).toHaveLength(149);
+ expect(p.planned_executions).toBe(p.total-p.counts.SHARED);
+ expect(get('N07-CM')).toMatchObject({kind:'SHARED',references:['N07-KM']});
+ expect(get('N08-CG')).toMatchObject({kind:'SHARED',references:['N08-KM']});
+ expect(get('N03-ROUTE_MISSING-CG')).toMatchObject({kind:'SHARED',references:['N03-ROUTE_MISSING-KM']});
+ expect(get('M04-C01-CM')).toMatchObject({kind:'SHARED',references:['M01-C01-KM','M04-C03-CM']});
+ expect(get('M05-C03-CG').kind).toBe('INTEGRATION');
+ expect(get('M02-CG').kind).toBe('INTEGRATION');
+ for(const k of ['N31-CG','N39-N39F1-CG','N32-CM','N10-CM','N35-CG'])expect(get(k).kind).toBe('DIFFERENTIAL');
+ expect(()=>qualification.plan(expand().filter(c=>c.key!=='N07-KM'))).toThrow('LOCAL_QUALIFICATION_CANONICAL_SIGNATURE_DRIFT');
+});
+test('mutualization requires direct verified positives, not history, review or inherited proof',()=>{
+ const row={kind:'SHARED',references:['A','B']},digest='a'.repeat(64),verify=jest.fn();
+ const ledger=[{key:'A',status:'PASS',proof_sha256:digest},{key:'B',status:'HISTORICAL_RECONCILED',proof_sha256:digest}];
+ expect(qualification.shareState(row,ledger,verify).status).toBe('SHARED_PENDING');expect(verify).not.toHaveBeenCalled();
+ for(const status of ['REVIEW_REQUIRED','COVERED_CANONICAL','SAFE_RETRY','PREREQ']){
+  ledger[1].status=status;expect(qualification.shareState(row,ledger,verify).status).toBe('SHARED_PENDING');
+ }
+ ledger[1].status='PASS';expect(qualification.shareState(row,ledger,verify)).toMatchObject({status:'COVERED_CANONICAL',proofs:[{key:'A',proof_sha256:digest},{key:'B',proof_sha256:digest}]});
+ expect(verify).toHaveBeenCalledTimes(2);
+ expect(()=>qualification.shareState(row,ledger,()=>{throw Error('BAD_HASH');})).toThrow('BAD_HASH');
+ expect(summary({cells:[{key:'A',status:'PASS'},{key:'B',status:'COVERED_CANONICAL'},{key:'C',status:'SHARED_PENDING'}]})).toMatchObject({total:3,PASS:1,COVERED_CANONICAL:1,SHARED_PENDING:1});
+});

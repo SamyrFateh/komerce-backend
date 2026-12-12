@@ -10,6 +10,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const {randomUUID,createHash}=require('node:crypto');
 const registry=require('./campaign-registry');
+const qualification=require('./campaign-qualification');
 const check=(v,c)=>{if(!v)throw Error(c);};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
@@ -161,13 +162,14 @@ async function retainedLegacyM02(cache,i,env){
  }finally{await db.end().catch(()=>{});}
 }
 function summary(r){
- const counts={PASS:0,HISTORICAL_RECONCILED:0,PREREQ:0,SAFE_RETRY:0,REVIEW_REQUIRED:0,NOT_RUN:0};
+ const counts={PASS:0,HISTORICAL_RECONCILED:0,COVERED_CANONICAL:0,SHARED_PENDING:0,PREREQ:0,SAFE_RETRY:0,REVIEW_REQUIRED:0,NOT_RUN:0};
  for(const x of r.cells)counts[x.status]++;
- const groups={};for(const x of r.cells.filter(x=>x.status!=='PASS'))for(const reason of new Set([x.reason||x.status,...(x.blockers||[])]))(groups[reason]??=[]).push(x.key);
+ const groups={};for(const x of r.cells.filter(x=>!['PASS','COVERED_CANONICAL'].includes(x.status)))for(const reason of new Set([x.reason||x.status,...(x.blockers||[])]))(groups[reason]??=[]).push(x.key);
  return {...counts,total:r.cells.length,causes:Object.entries(groups).map(([reason,keys])=>({reason,count:keys.length,keys}))};
 }
 async function run({env,identity,getHealth,inventory,mode='sweep'}){
  const cells=registry.executionOrder(registry.expand());registry.assertReady(cells);
+ const strategy=qualification.plan(cells),byKey=new Map(strategy.rows.map(x=>[x.key,x]));
  const cache=env.KOMERCE_RECIPE_CACHE;check(path.isAbsolute(cache),'LOCAL_SWEEP_CACHE_REQUIRED');
  const runnerSha=env.KOMERCE_RECIPE_RUNNER_SHA;check(/^[a-f0-9]{40}$/.test(runnerSha||''),'LOCAL_SWEEP_RUNNER_PIN_REQUIRED');
  const fence=registry.campaignFencePath(cache,identity.db_fingerprint);
@@ -191,6 +193,21 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   const x=r.cells[j];check(positive(cells[j],verifyProof(x),identity),'LOCAL_SWEEP_RETAINED_PROOF_SCOPE');
   if(x.prior){const p=priorStorefront(cache,cells[j],identity);check(p&&p.source===x.prior.source&&p.source_sha256===x.prior.sha256,'LOCAL_SWEEP_PRIOR_PROOF_DRIFT');}
  }
+ // A new policy can reclassify only cells with no unresolved execution.
+ // Preserve all previous direct passes, historical proofs, and review holds.
+ if(r.strategy)check(r.strategy.version===strategy.version&&JSON.stringify(r.strategy.rows)===JSON.stringify(strategy.rows),'LOCAL_QUALIFICATION_POLICY_DRIFT_REVIEW_FIRST');
+ r.strategy=strategy;
+ const verifyReference=x=>{const c=cells.find(c=>c.key===x.key);check(c&&positive(c,verifyProof(x),identity),'LOCAL_QUALIFICATION_REFERENCE_SCOPE');};
+ const resolveShared=(x,row)=>{
+  if(['PASS','HISTORICAL_RECONCILED','REVIEW_REQUIRED'].includes(x.status))return;
+  const was=x.status;
+  check(['NOT_RUN','PREREQ','SAFE_RETRY','SHARED_PENDING','COVERED_CANONICAL'].includes(was),'LOCAL_QUALIFICATION_UNCERTAIN_CELL');
+  const next=qualification.shareState(row,r.cells,verifyReference);
+  if(was==='COVERED_CANONICAL')check(next.status==='COVERED_CANONICAL'&&JSON.stringify(x.shared_proofs)===JSON.stringify(next.proofs),'LOCAL_QUALIFICATION_RETAINED_LINK_DRIFT');
+  if(!['SHARED_PENDING','COVERED_CANONICAL'].includes(was)&&x.reason)x.prior_classification={status:was,reason:x.reason,blockers:x.blockers||[]};
+  x.status=next.status;x.reason=next.reason;x.blockers=[];x.shared_references=next.references;x.shared_proofs=next.proofs;x.executed_by_mutualization=false;
+  if(was!==x.status)console.log((x.status==='COVERED_CANONICAL'?'[COUVERT CANONIQUE] ':'[ATTENTE PREUVE CANONIQUE] ')+x.key+' -> '+next.references.join(','));
+ };
  // Resolve the legacy marker before any new transaction. A malformed
  // recovery report is not permission to start M02 again.
  const legacy=r.cells.find(x=>x.key==='M02-KM');
@@ -202,12 +219,15 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    }else if(legacy.status==='HISTORICAL_RECONCILED')throw Error('LOCAL_SWEEP_LEGACY_FENCE_MISSING');
   }catch(e){legacy.status='REVIEW_REQUIRED';legacy.reason=clean(e);legacy.blockers=[];}
  }
+ for(const x of r.cells){const row=byKey.get(x.key);x.qualification_kind=row.kind;if(row.kind==='SHARED')resolveShared(x,row);}
  r.completed_pass=false;r.pass_number++;r.inventory=inventory;r.runner_revisions??=[];r.runner_revisions.push({pass:r.pass_number,sha:runnerSha});
  r.pending_write=await inspectPending(cache,identity,env);save();
  console.log('RAPPORT '+file);
  for(let j=0;j<cells.length;j++){
   const c=cells[j],x=r.cells[j];
   if(['PASS','HISTORICAL_RECONCILED','REVIEW_REQUIRED'].includes(x.status))continue;
+  const row=byKey.get(x.key);
+  if(row.kind==='SHARED'){resolveShared(x,row);save();continue;}
   const version=await attest();
   try{
    if(readonly(c)){const prior=priorStorefront(cache,c,identity);if(prior){record(c,x,prior.proof,prior);save();console.log('[VERT CONSERVE] '+c.key);continue;}}
@@ -246,8 +266,9 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   x.attempts.at(-1).ended_at=new Date().toISOString();x.attempts.at(-1).status=x.status;x.attempts.at(-1).reason=x.reason||null;r.pending_cell=null;save();
   console.log((x.status==='PASS'?'[VERT] ':'[ROUGE] ')+c.key+' '+(x.reason||x.verdict));
  }
+ for(const x of r.cells){const row=byKey.get(x.key);if(row.kind==='SHARED')resolveShared(x,row);}
  await attest();r.pending_write=await inspectPending(cache,identity,env);r.completed_pass=true;r.verdict='LOCAL_EXHAUSTIVE_SWEEP_REVIEW_REQUIRED';save();
- console.log(JSON.stringify({report:file,pass_number:r.pass_number,summary:r.summary,safety_hold:r.safety_hold,pending_write:r.pending_write},null,2));
+ console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,safety_hold:r.safety_hold,pending_write:r.pending_write},null,2));
  return {report:file,pass_number:r.pass_number,summary:r.summary,safety_hold:r.safety_hold,pending_write:r.pending_write,certified:false,verdict:r.verdict};
 }
 module.exports={run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior};
