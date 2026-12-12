@@ -134,14 +134,14 @@ function prerequisite(c,inventory,version){
 // Preserve persisted ledger order; only schedule the stronger KM N22 before N21.
 function executionIndices(cells){
  const indices=cells.map((_,j)=>j);
- for(const [target,source] of [['N21-KM','N22-KM'],['N25-KM','N26-N26b-KM']]){
+ for(const [target,source] of [['N21-KM','N22-KM'],['N25-KM','N26-N26b-KM'],['N30-KM','N32-KM']]){
   const a=indices.findIndex(j=>cells[j].key===target),b=indices.findIndex(j=>cells[j].key===source);
   if(a>=0&&b>a){const [index]=indices.splice(b,1);indices.splice(a,0,index);}
  }
  return indices;
 }
 function reuseRelayAdmission(c,rows){
- return ['N19','N20','N24','N28'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===1&&x.legs[0].status==='READY'&&x.legs[0].verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED');
+ return ['N19','N20','N24','N28','N31','N32'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===1&&x.legs[0].status==='READY'&&x.legs[0].verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED');
 }
 function safePrewrite(cache,before,c,i){
  if(fs.existsSync(stockLock(cache,i)))return false;

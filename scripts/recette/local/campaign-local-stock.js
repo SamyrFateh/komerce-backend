@@ -101,7 +101,7 @@ async function run(args){
 }
 async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null,isolatedN26a=null,admissionOnly=false,inlineRefusals=[]}){
  const inline=require('./campaign-inline-refusals');
- check(Array.isArray(inlineRefusals)&&inlineRefusals.every(p=>inline.PROFILES.includes(p))&&new Set(inlineRefusals).size===inlineRefusals.length&&(!inlineRefusals.length||market==='KM'&&!admissionOnly&&(scenario==='M01'&&configuration==='C01'&&importPrefix&&inlineRefusals.every(p=>inline.sourceKey(p)===inline.SOURCE)||['N21','N22'].includes(scenario)&&!importPrefix&&inlineRefusals.every(p=>inline.sourceKeys(p).includes(scenario+'-KM'))||scenario==='N26b'&&!importPrefix&&inlineRefusals.every(p=>p==='N25'))),'LOCAL_INLINE_REFUSAL_ADMISSION_SCOPE');
+ check(Array.isArray(inlineRefusals)&&inlineRefusals.every(p=>inline.PROFILES.includes(p))&&new Set(inlineRefusals).size===inlineRefusals.length&&(!inlineRefusals.length||market==='KM'&&!admissionOnly&&(scenario==='M01'&&configuration==='C01'&&importPrefix&&inlineRefusals.every(p=>inline.sourceKey(p)===inline.SOURCE)||['N21','N22'].includes(scenario)&&!importPrefix&&inlineRefusals.every(p=>inline.sourceKeys(p).includes(scenario+'-KM'))||scenario==='N26b'&&!importPrefix&&inlineRefusals.every(p=>p==='N25')||scenario==='N32'&&!importPrefix&&inlineRefusals.every(p=>p==='N30'))),'LOCAL_INLINE_REFUSAL_ADMISSION_SCOPE');
  const activeInline=[...inlineRefusals];let inlineRestricted=null;
  const vendorEdge=['N11','N12','N13','N14','N27','N40'].includes(scenario),logisticsEdge=['N15','N16','N17','N18','N19','N20'].includes(scenario),finalEdge=['N35','N36','N37','N38'].includes(scenario),cancelEdge=['N39F1','N39F2','N39F3'].includes(scenario),importEdge=vendorEdge||logisticsEdge||finalEdge||cancelEdge;
  const relayV2=['N21','N22','N23','N24','N29'].includes(scenario),crossMarket=scenario==='N32',savEdge=['N25','N26b'].includes(scenario);
@@ -304,10 +304,11 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     check(admin,'LOCAL_N26B_PREREQ_MARKED_ADMIN');accounts.admin={...vault[admin.email],id:admin.id};
    }
   }
-  if(scenario==='N30'||scenario==='N26a'){
+  if(scenario==='N30'||scenario==='N26a'||activeInline.includes('N30')){
    const admins=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='admin' AND u.email=ANY($1::text[]) ORDER BY u.email",[Object.keys(vault)]);
    const admin=admins.find(x=>vault[x.email]?.password&&x.id!==scope.user_id&&x.id!==scope.agent_id);
-   check(admin,'LOCAL_'+scenario.toUpperCase()+'_PREREQ_MARKED_ADMIN');accounts.admin={...vault[admin.email],id:admin.id};
+   if(activeInline.includes('N30')&&(!admin||version.flags?.local_recipe_configured!==true)){activeInline.splice(activeInline.indexOf('N30'),1);(report.inline_skipped??={}).N30='LOCAL_N30_PREREQ_MARKED_ADMIN_OR_RUNTIME';save();}
+   else{check(admin,'LOCAL_'+scenario.toUpperCase()+'_PREREQ_MARKED_ADMIN');accounts.admin={...vault[admin.email],id:admin.id};}
   }
   if(scenario==='N37'){
    const foreign=await q("SELECT u.id,u.email,u.relais_id FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id JOIN relais r ON r.id=u.relais_id AND r.is_active JOIN markets m ON m.id=r.market_id WHERE u.role='agent_relais' AND m.code<>$1 AND u.email=ANY($2::text[]) ORDER BY u.email",[MARKET,Object.keys(vault)]);
@@ -448,6 +449,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   if(crossMarket){const witness=await actor('hub');await witness.ctx.close();}
   if(scenario==='N37'){const witness=await actor('foreign');await witness.ctx.close();}
   if(['N26b','N30'].includes(scenario)){const admin=await actor('admin');await admin.ctx.close();}
+  if(activeInline.includes('N30')){let witness;try{witness=await actor('admin');}catch(e){activeInline.splice(activeInline.indexOf('N30'),1);(report.inline_skipped??={}).N30=safe(e);save();}finally{if(witness)await witness.ctx.close();}}
   const n04Snapshot=async()=>{
    const facts=await req('./scripts/recette/canonical/g5a-checkout-negative-oracles').snapshotBuyerEffects(db,scope.user_id);
    const [keys]=await q('SELECT count(*)::int AS completed_keys FROM order_checkout_idempotency WHERE user_id=$1 AND response_snapshot IS NOT NULL',[scope.user_id]);
@@ -1016,30 +1018,32 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    check(facts.length===1&&facts[0].po===0&&facts[0].hub===0&&facts[0].transport===0&&facts[0].consumed===1,'LOCAL_M03_LOCAL_LANE_DRIFT');return facts[0];
   };
   pass('LOCAL_RELAY_AVAILABLE',{oracle:mixed?{...(await mixedOracle.assertMixedPhase(db,order.id,'local_available')),isolation:await localIsolation()}:await oracles.assertNoHubOrTransport(db,order.id,'available'),screenshot:await shot(relay,'03-receipt')});
-  if(crossMarket){
-   const customer=await actor('client'),hub=await actor('hub');
-   report.cross_market=await relayEdges.crossMarket({db,order,foreign:foreignOrder,scope,market:MARKET,BASE,relay,customer,hub,stage,pass,attest,persistIntent,report,save,humanGoto,negative:req('./scripts/recette/canonical/negative-scenarios'),oracles});
-   await customer.ctx.close();await hub.ctx.close();assertFinished();await attest();report.verdict='LOCAL_N32_CROSS_MARKET_TECHNICAL_ONLY';report.full_chain_certified=false;save();fs.unlinkSync(lock);lockHeld=false;return report;
-  }
-  if(scenario==='N30'){
+  if(scenario==='N30'||activeInline.includes('N30')){
+   const inlineN30=scenario!=='N30';
    const admin=await actor('admin');
    try{
-    await attest();stage('N30_TRUTH_COMPARE');
+    await attest();if(!inlineN30)stage('N30_TRUTH_COMPARE');
     const before=await orderRead(),writes=report.writes.length;
     check(typeof before.simulation_scope==='string'&&before.simulation_scope.length>0,'LOCAL_N30_PREREQ_SIMULATION_SCOPE');
+    let b=null;if(inlineN30){check(scenario==='N32'&&MARKET==='KM'&&lockHeld,'LOCAL_INLINE_N30_RUNTIME_SCOPE');const all=(report.checkpoint_refusals??={});check(!all.N30,'LOCAL_INLINE_N30_ALREADY_RUN');b=all.N30={profile:'N30',status:'RUNNING',order:{...order},admin_id:admin.identity.id,before,write_start:writes};save();}
     const get=async endpoint=>{check(!admin.ticket&&admin.blocked.length===0,'LOCAL_N30_READ_SCOPE');const response=await admin.page.request.get(BASE+endpoint,{maxRedirects:0,maxRetries:0,timeout:30000});check(response.status()===200,'LOCAL_N30_READ_HTTP_'+response.status());return response.json();};
     const detail=await get('/api/admin/entities/orders/'+encodeURIComponent(order.reference));
     const dashboard=await get('/api/admin/dashboard/commerce?period=7');
     const reads=projectDashboardTruth(detail,dashboard,before.simulation_scope);
     check(admin.blocked.length===0&&writes===report.writes.length&&deep(before,await orderRead()),'LOCAL_N30_READ_MUTATION_OR_SCOPE_DRIFT');
-    pass('N30_TRUTH_COMPARE',{...reads,via:'AUTHENTICATED_CHROMIUM_CONTEXT_GET_NOT_UI'});
-    stage('N30_TRUTH_ORACLE');await attest();
+    const evidence={...reads,via:'AUTHENTICATED_CHROMIUM_CONTEXT_GET_NOT_UI'};
+    if(!inlineN30){pass('N30_TRUTH_COMPARE',evidence);stage('N30_TRUTH_ORACLE');}await attest();
     const oracle=await req('./scripts/recette/canonical/negative-scenarios').oracleN30(db,{orderId:order.id,...reads});
     check(oracle.order_360_matches_pg===true&&oracle.order_in_window===true&&oracle.order_simulation_scope===before.simulation_scope&&Number(oracle.scoped_fixtures_excluded_kmf)>0,'LOCAL_N30_CANONICAL_ORACLE_INCOMPLETE');
     check(admin.blocked.length===0&&writes===report.writes.length&&deep(before,await orderRead()),'LOCAL_N30_ORDER_MUTATED_DURING_ORACLE');
-    pass('N30_TRUTH_ORACLE',{oracle});assertFinished();await attest();
-    report.verdict='LOCAL_N30_DASHBOARD_TRUTH_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Authenticated GET through Chromium context, not dashboard UI navigation proof; available simulated order retained; marked admin and quiet window required'];save();fs.unlinkSync(lock);lockHeld=false;return report;
+    if(inlineN30){Object.assign(b,{reads:evidence,oracle,after:await orderRead(),write_end:report.writes.length,writes:[],status:'PASS'});check(deep(b.before,b.after),'LOCAL_INLINE_N30_FINAL_DRIFT');save();console.log('[VERT CHECKPOINT] N30');}
+    else{pass('N30_TRUTH_ORACLE',{oracle});assertFinished();await attest();report.verdict='LOCAL_N30_DASHBOARD_TRUTH_TECHNICAL_ONLY';report.full_chain_certified=false;report.limits=['Authenticated GET through Chromium context, not dashboard UI navigation proof; available simulated order retained; marked admin and quiet window required'];save();fs.unlinkSync(lock);lockHeld=false;return report;}
    }finally{await admin.ctx.close();}
+  }
+  if(crossMarket){
+   const customer=await actor('client'),hub=await actor('hub');
+   report.cross_market=await relayEdges.crossMarket({db,order,foreign:foreignOrder,scope,market:MARKET,BASE,relay,customer,hub,stage,pass,attest,persistIntent,report,save,humanGoto,negative:req('./scripts/recette/canonical/negative-scenarios'),oracles});
+   await customer.ctx.close();await hub.ctx.close();assertFinished();await attest();report.verdict='LOCAL_N32_CROSS_MARKET_TECHNICAL_ONLY';report.full_chain_certified=false;save();fs.unlinkSync(lock);lockHeld=false;return report;
   }
   if(scenario==='N31'){
    stage('N31_FX_SNAPSHOT_ORACLE');

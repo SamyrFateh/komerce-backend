@@ -313,3 +313,18 @@ test('N24 and N28 retain distinct effect proofs and skip only redundant ready ad
  expect(validatePickupEffectProof(cell('N28-KM'),p24)).toBe(false);
  expect(positive(cell('N28-KM'),{...p28,writes:p28.writes.map(w=>({...w,state:'HTTP_ACK'}))},identity)).toBe(false);
 });
+
+test('N30 qualifies actual zero-write dashboard reads on the exact N32 available order',()=>{
+ const b0={...order,user_id:actorScope.user_id,relais_id:actorScope.relais_id,market:'KM',status:'available',payment_status:'paid',fulfillment_source:'LOCAL_STOCK',quantity:1,simulation_scope:'G6-LOCAL',total_kmf:1000};
+ const reads={via:'AUTHENTICATED_CHROMIUM_CONTEXT_GET_NOT_UI',order360:{http:200,status:'available',payment_status:'paid',total_kmf:1000,simulation_scope:'G6-LOCAL',items:1,quantity:1,parcels:1},commerce:{http:200,ca_value:2000,from:'2026-12-01T00:00:00Z',to:'2026-12-12T00:00:00Z'}};
+ const oracle={order_360_matches_pg:true,kpi_ca_pg:2000,kpi_ca_api:2000,scoped_fixtures_excluded_kmf:1000,order_in_window:true,order_simulation_scope:'G6-LOCAL'};
+ const b={profile:'N30',status:'PASS',order,admin_id:'55555555-5555-4555-8555-555555555555',before:b0,after:{...b0},reads,oracle,write_start:1,write_end:1,writes:[]};
+ const p={...identity,schema:'G6_LOCAL_STOCK_V1',scenario_id:'N32',market:'KM',order,actor_scope:actorScope,external_effects:false,full_chain_certified:false,certified:false,verdict:expected(cell('N32-KM')),writes:[{key:'local-receipt',endpoint:'/api/orders/'+order.id+'/local-relay-receipt',state:'HTTP_ACK',http:200},{key:'n32-client-role',state:'HTTP_ACK',http:403}],checkpoint_refusals:{N30:b}};
+ p.steps=require('../../scripts/recette/canonical/stage-registry').N32_STAGE_IDS.map(id=>({id,state:'PASS',evidence_sha256:'a'.repeat(64),proof:id==='BUYER'?{order}:id==='N32_NO_MUTATION_ORACLE'?{oracle:{status:'available',collected_scans:0,qty_collected:0},before:{codes:1},after:{codes:1}}:{}}));
+ const src={key:'N32-KM',sha256:'d'.repeat(64),proof:p},c=cell('N30-KM'),res=inline.makeResult('N30',src,identity);expect(positive(c,res,identity)).toBe(true);expect(inline.assertLink(c,res,src,identity)).toBe(true);
+ expect(res).toMatchObject({refusal_posts:0,committed_business_effects:0});
+ expect(()=>inline.validateCheckpoint('N30',p,{...b,oracle:{...oracle,kpi_ca_api:3000}})).toThrow('LOCAL_INLINE_N30_ORACLE');
+ expect(()=>inline.validateCheckpoint('N30',p,{...b,write_end:2})).toThrow('LOCAL_INLINE_N30_WRITE_ORDER');
+ expect(()=>inline.validateCheckpoint('N30',p,{...b,after:{...b0,status:'collected'}})).toThrow('LOCAL_INLINE_N30_SCOPE');
+ expect(require('../../scripts/recette/local/campaign-sweep').executionIndices([c,cell('N32-KM')])).toEqual([1,0]);
+});
