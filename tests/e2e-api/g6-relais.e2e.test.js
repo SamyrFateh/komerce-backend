@@ -173,6 +173,10 @@ describeE2E('G6 — relais / retrait', ({ db }) => {
       opened.push(r.body.sessionId);
     }
     for (let i=0;i<2;i++) {
+      const foreign = f.tokens[1-i], id=opened[i], order=f.orders[i];
+      expectUnknown(await get('/'+id,foreign));
+      expectUnknown(await post('/'+id+'/scan',foreign,{code:order.parcel}));
+      expectUnknown(await post('/'+id+'/confirm',foreign,{}));
       const wrong = await post('/'+opened[i]+'/scan',f.tokens[i],{code:f.orders[1-i].parcel});
       expect(wrong.status).toBe(409);
       expect(wrong.body).toEqual({code:'PICKUP_SESSION_ITEM_OUT_OF_SCOPE',feedback:'red'});
@@ -217,4 +221,70 @@ describeE2E('G6 — relais / retrait', ({ db }) => {
     expect(ok.status).toBe(200);
     expect(ok.body.orders.map(o=>o.id)).toEqual([order.id]);
   });
+  test('G6 N29 — session JWT expirée, absente ou rôle interdit : aucune mutation', async () => {
+    const f=await seed(), order=f.orders[0], own=f.tokens[0];
+    const code=await credential(f,0), before=await snapshot(order), initial=await session(code);
+    const jwt=require('jsonwebtoken');
+    const claims=jwt.decode(own.slice(7));
+    delete claims.exp; delete claims.iat;
+    const expired='Bearer '+jwt.sign(claims,process.env.JWT_SECRET,{expiresIn:-60});
+    const body={credential:code};
+    expect((await request(app).post(path+'/open').send(body)).status).toBe(401);
+    const denied=await post('/open',expired,body);
+    expect(denied.status).toBe(401);
+    expect(denied.body.error).toMatch(/expir/i);
+    expect((await post('/open',f.client,body)).status).toBe(403);
+    expect(await session(code)).toEqual(initial);
+    expect(await snapshot(order)).toEqual(before);
+    const ok=await post('/open',own,body);
+    expect(ok.status).toBe(200);
+    expect(ok.body.orders.map(o=>o.id)).toEqual([order.id]);
+    const id=ok.body.sessionId, opened=await session(code);
+    expect((await get('/'+id,expired)).status).toBe(401);
+    expect((await post('/'+id+'/confirm',expired,{})).status).toBe(401);
+    expect((await get('/'+id,f.client)).status).toBe(403);
+    expect((await post('/'+id+'/confirm',f.client,{})).status).toBe(403);
+    expect(await session(code)).toEqual(opened);
+    expect(await snapshot(order)).toEqual(before);
+    expect((await get('/'+id,own)).status).toBe(200);
+  });
+
+  test('G6 N24 — deux confirmations concurrentes : une seule remise et encaissement invariant', async () => {
+    const f=await seed(), order=f.orders[0], first=f.tokens[0], secondId=uuid();
+    cleanup.trackSql('DELETE FROM users WHERE id=$1',[secondId]);
+    cleanup.trackSql('DELETE FROM cash_collections WHERE order_id=$1',[order.id]);
+    await q("INSERT INTO users (id,full_name,email,phone,role,relais_id) VALUES ($1,'G6 Concurrent',$2,$3,'agent_relais',$4)",[secondId,tag('race')+'@komerce.test',phone(),order.relay]);
+    // État initial payé en espèces, trace d'encaissement attestée dans la fixture.
+    await q('INSERT INTO cash_collections (order_id,amount_kmf,collected_by,relais_id) VALUES ($1,10000,$2,$3)',[order.id,f.agents[0],order.relay]);
+    const finance=async()=> (await q(`SELECT payment_status,payment_mode,total_kmf,total_eur,wallet_applied_kmf,
+      ARRAY(SELECT to_jsonb(c) FROM cash_collections c WHERE c.order_id=o.id ORDER BY c.id) AS cash,
+      ARRAY(SELECT to_jsonb(r) FROM refunds r WHERE r.order_id=o.id ORDER BY r.id) AS refunds,
+      ARRAY(SELECT to_jsonb(w) FROM wallet_transactions w WHERE w.reference_id=o.id ORDER BY w.id) AS wallet,
+      ARRAY(SELECT to_jsonb(i) FROM refund_execution_intents i WHERE i.order_id=o.id ORDER BY i.id) AS refund_intents
+      FROM orders o WHERE o.id=$1`,[order.id])).rows[0];
+    const code=await credential(f,0);
+    const opened=await post('/open',first,{credential:code});
+    expect(opened.status).toBe(200);
+    const id=opened.body.sessionId;
+    expect((await post('/'+id+'/scan',first,{code:order.parcel})).status).toBe(200);
+    const before=await finance();
+    expect(before.cash).toHaveLength(1);
+    expect(before.payment_status).toBe('paid');
+    expect(before.refunds).toEqual([]);
+    expect(before.wallet).toEqual([]);
+    expect(before.refund_intents).toEqual([]);
+    const results=await Promise.all([first,auth(secondId,'agent_relais')].map(t=>post('/'+id+'/confirm',t,{})));
+    expect(results.map(x=>x.status).sort()).toEqual([200,409]);
+    const winner=results.findIndex(x=>x.status===200);
+    expect(results[1-winner].body.code).toBe('PICKUP_SESSION_NOT_OPEN');
+    expect(results[winner].body.orders).toMatchObject([{order_id:order.id,units:1,order_status:'collected'}]);
+    const after=await snapshot(order);
+    expect(after.order_state.status).toBe('collected');
+    expect(after.items).toMatchObject([{qty_collected:1}]);
+    expect(after.scans.filter(s=>s.step==='collected')).toMatchObject([{scanned_by:[f.agents[0],secondId][winner]}]);
+    expect((await session(code)).status).toBe('CONSUMED');
+    expect(after.selections).toHaveLength(1);
+    expect(await finance()).toEqual(before);
+  });
+
 });
