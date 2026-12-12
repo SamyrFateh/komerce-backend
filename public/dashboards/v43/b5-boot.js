@@ -472,8 +472,8 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
  const markets=allowed.markets.filter(m=>/^[A-Z]{2}$/.test(m.code||''));
  const msg=add(root,'p','');msg.setAttribute('role','status');
  const btn=(p,label,action)=>{const n=add(p,'button',label);n.type='button';n.className='button';n.addEventListener('click',action);return n;};
- const field=(p,label,type,max)=>{const l=add(p,'label',label),n=add(l,'input');n.type=type;n.required=true;n.maxLength=max;return n;};
- const select=(p,label,choices)=>{const l=add(p,'label',label),n=add(l,'select');for(const [v,t] of choices){const o=add(n,'option',t);o.value=v;}return n;};
+ const field=(p,label,type,max)=>{const l=add(p,'label',label),n=add(l,'input');n.type=type;n.required=true;n.maxLength=max;n.setAttribute('aria-label',label);return n;};
+ const select=(p,label,choices)=>{const l=add(p,'label',label),n=add(l,'select');n.setAttribute('aria-label',label);for(const [v,t] of choices){const o=add(n,'option',t);o.value=v;}return n;};
  const options={credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'}};
  let busy=false,uncertain=false;
  const run=async(action)=>{
