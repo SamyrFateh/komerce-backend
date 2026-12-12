@@ -1,7 +1,7 @@
 /** @komerce-arch-lite
  * @role g6-local-c04-qualified-fixtures
  * @domain recette
- * @layer service
+ * @layer script
  * @owner backend-core
  * @purpose Exact qualified synthetic C04 fixture and order verification; no database writes or provider calls.
  * @db-read orders, order_items, markets, product_skus, products, suppliers, product_market_price_drafts, product_market_exposure, local_stock, supplier_offer_continuity_approvals, sourcing_observations, sourcing_captures, sourcing_resolution_bindings, purchase_lines
@@ -56,8 +56,8 @@ async function readTriplet(db,env=process.env){
  JOIN product_market_exposure e ON e.product_id=p.id AND e.market_id=m.id
  WHERE k.id=ANY($1::uuid[]) ORDER BY k.id`,[ids]);
  assertTriplet(rows,ids);
- const {checkQualifiedCheckout}=require('./checkout-qualified-supplier-guard');
- const {evaluateCanonicalProcurementReadiness}=require('./suppliers/canonical-unit-purchasing-gate');
+ const {checkQualifiedCheckout}=require('../../../services/checkout-qualified-supplier-guard');
+ const {evaluateCanonicalProcurementReadiness}=require('../../../services/suppliers/canonical-unit-purchasing-gate');
  const units=[];
  for(const r of rows){
   const qualified=await checkQualifiedCheckout({client:db,items:[{product_id:r.product_id,_resolved_sku_id:r.sku_id,quantity:1,_fulfillment_source:'IMPORT'}]});
@@ -91,7 +91,7 @@ async function assertOrder(db,orderId,env=process.env){
  check(enabled(env),'LOCAL_C04_RUNTIME_DISABLED');
  // Reuse the existing local environment, DB fingerprint, marked buyer,
  // immutable scope event and paid-cash/no-wallet guard. No alternate scope.
- await require('./g6-local-recipe-scope-guard').assertPaidOrder(db,orderId,env);
+ await require('../../../services/g6-local-recipe-scope-guard').assertPaidOrder(db,orderId,env);
  const units=await readTriplet(db,env);
  const {rows}=await db.query(`SELECT i.id,i.order_id,i.product_id,i.sku_id,i.quantity,i.fulfillment_source,
    o.simulation_scope,m.code market FROM order_items i JOIN orders o ON o.id=i.order_id
@@ -105,7 +105,7 @@ function assertPoFacts(rows,po,c,order,allLines){
  check(u&&line.id===r.line_id&&line.cancelled_at===null&&line.order_item_id===order.rows.find(i=>i.sku_id===u.sku_id)?.id,'LOCAL_C04_PO_LINE_SCOPE');
  check(r.simulation_scope==='G6-LOCAL'&&r.payment_mode==='cash_relais'&&r.payment_status==='paid'&&Number(r.wallet_applied_kmf)===0&&c.buyers.has(String(r.user_id).toLowerCase())&&r.buyer_marked===true&&r.scope_event===true,'LOCAL_C04_PO_BUYER_SCOPE');
  check(r.supplier_id===po.supplier_id&&u.supplier_id===po.supplier_id&&r.supplier_active===true&&r.supplier_deleted===false&&r.supplier_system_key===null&&manual(r.provider)&&r.provider===r.supplier_platform&&r.provider===u.supplier_platform&&r.supplier_unit_ref===u.supplier_unit_ref&&Number(r.quantity)===1&&Number(r.supplier_unit_price)===u.unit_price&&r.supplier_currency===u.currency&&r.external_execution===false,'LOCAL_C04_PO_QUOTE_OR_SUPPLIER_DRIFT');
- check(require('./suppliers/supplier-order-identity').identitiesMatch(line.supplier_order_identity,u.identity),'LOCAL_C04_PO_IDENTITY_DRIFT');
+ check(require('../../../services/suppliers/supplier-order-identity').identitiesMatch(line.supplier_order_identity,u.identity),'LOCAL_C04_PO_IDENTITY_DRIFT');
  return u;
 }
 async function assertPo(db,po,rows,c,env=process.env){
@@ -116,7 +116,7 @@ async function assertPo(db,po,rows,c,env=process.env){
 }
 async function snapshot(db,orderId,exactSku,quantity,env=process.env){
  const order=await assertOrder(db,orderId,env),u=order.units.find(x=>x.sku_id===exactSku.id);
- check(u&&Number(quantity)===1&&u.supplier_unit_ref===exactSku.supplier_unit_ref&&require('./suppliers/supplier-order-identity').identitiesMatch(u.identity,exactSku.supplier_order_identity),'LOCAL_C04_SNAPSHOT_IDENTITY_DRIFT');
+ check(u&&Number(quantity)===1&&u.supplier_unit_ref===exactSku.supplier_unit_ref&&require('../../../services/suppliers/supplier-order-identity').identitiesMatch(u.identity,exactSku.supplier_order_identity),'LOCAL_C04_SNAPSHOT_IDENTITY_DRIFT');
  return {unit_price:u.unit_price,currency:u.currency,canonical_unit_id:u.canonical_unit_id,canonical_unit:u.canonical_unit,supplier_unit_ref:u.supplier_unit_ref,supplier_order_identity:u.identity,preflight:null,provenance:'QUALIFIED_SYNTHETIC_C04_LOCAL',live_preflight_performed:false};
 }
 function assertConfirmation(simulation,body,confirmations){

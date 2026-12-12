@@ -46,7 +46,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  const expected=pos.map(p=>({po:p,quote:quoteFor(p),open:dossierFactory(root,market,p.id,order.id,check,humanGoto,humanClick,humanFill,humanSelect)}));
  async function read(po,status){
   const res=await page.request.get('/api/purchasing/po/'+po.id,{maxRedirects:0}),d=await res.json();
-  check(res.ok()&&d.purchase_order?.id===po.id&&d.purchase_order.supplier_id===po.supplier_id&&d.purchase_order.trigger_mode==='manual'&&d.purchase_order.status===status&&d.local_recipe?.scope==='G6-LOCAL'&&d.local_recipe?.eligible===true&&Boolean(d.local_recipe?.qualified_c04)===m06&&
+  check(res.ok()&&d.purchase_order?.id===po.id&&d.purchase_order.supplier_id===po.supplier_id&&d.purchase_order.trigger_mode==='manual'&&d.purchase_order.status===status&&d.local_recipe?.scope==='G6-LOCAL'&&d.local_recipe?.eligible===true&&Boolean(d.local_recipe?.qualified_human)===m06&&
    equal(d.lines?.map(l=>l.line_id).sort(),[...po.line_ids].sort())&&d.lines.every(l=>l.order_id===order.id&&l.market_code===market&&l.simulation_scope==='G6-LOCAL'),'LOCAL_IMPORT_VENDOR_API_SCOPE_DRIFT');
   const h=await q("SELECT id,status::text,supplier_id,trigger_mode,sent_at,sent_channel,sent_note,supplier_order_id,(SELECT count(*)::int FROM supplier_execution_orders e WHERE e.purchase_order_id=p.id) external_orders,(SELECT count(*)::int FROM supplier_execution_payments e WHERE e.purchase_order_id=p.id) external_payments FROM purchase_orders p WHERE p.id=$1",[po.id]);
   check(h.length===1&&h[0].status===status&&h[0].supplier_id===po.supplier_id&&h[0].trigger_mode==='manual'&&h[0].external_orders===0&&h[0].external_payments===0,'LOCAL_IMPORT_VENDOR_PG_SCOPE_DRIFT');
