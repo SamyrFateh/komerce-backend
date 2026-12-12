@@ -146,14 +146,9 @@
           const line=make('div','relay-order-unit v34-surface');line.dataset.trackingItem=item.id;
           const meta=make('div','relay-unit-meta grow');meta.append(make('strong','',item.product||'Article non projeté'));
           if(typeof item.variant==='string'&&item.variant.trim())meta.append(make('small','muted',item.variant));
-          // Existing same-origin media only; no new external call on this privacy screen.
-          try {
-            const origin=window.parent.location.origin;
-            const url=new URL(item.image_url||'',origin);
-            if(item.image_url&&url.origin===origin&&/^https?:$/.test(url.protocol)&&!url.username&&!url.password){
-              const img=make('img','thumb');img.src=url.href;img.alt='';img.loading='lazy';img.width=48;img.height=48;img.referrerPolicy='no-referrer';line.append(img);
-            }
-          }catch{/* miniature non projetée */}
+          // Only the actual projected same-origin media; never fetch a substitute.
+          const presentation=window.KomerceV44LogisticsPresentation;
+          if(presentation?.productThumbnail)line.append(presentation.productThumbnail(document,item.image_url,window.parent.location.origin));
           const refs=(item.article_references||[]).map(u=>u.article_short_reference).filter(Boolean);
           if(refs.length)meta.append(make('small','muted',refs.join(' · ')));
           meta.append(make('small','muted','Quantité '+numberLabel(item.quantity)+' · Expédiés '+numberLabel(item.shipped)+' · Reçus '+numberLabel(item.received)));

@@ -19,7 +19,22 @@
   if(!lines.length){body.textContent='Aucun article projeté dans cette KOMBOX.';return;}
   const list=doc.createElement('ul');for(const line of lines){const li=doc.createElement('li');li.textContent=line;list.append(li);}body.append(list);
  }
- const api=Object.freeze({progression,boxSummary,boxDetails});
+ function mediaUrl(value,origin){
+  if(typeof value!=='string'||!value.trim()||typeof origin!=='string')return null;
+  try{
+   const url=new URL(value,origin);
+   return url.origin===origin&&/^https?:$/.test(url.protocol)&&!url.username&&!url.password?url.href:null;
+  }catch{return null;}
+ }
+ function productThumbnail(doc,value,origin){
+  const host=doc.createElement('span');host.className='v44-product-thumbnail';
+  const fallback=()=>{host.replaceChildren();const text=doc.createElement('span');text.className='v44-product-placeholder';text.textContent='Photo non disponible';host.append(text);};
+  const url=mediaUrl(value,origin);
+  if(!url){fallback();return host;}
+  const img=doc.createElement('img');img.className='thumb';img.alt='';img.width=48;img.height=48;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
+  img.addEventListener('error',fallback,{once:true});img.src=url;host.append(img);return host;
+ }
+ const api=Object.freeze({progression,boxSummary,boxDetails,mediaUrl,productThumbnail});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  root.KomerceV44LogisticsPresentation=api;
 })(typeof window==='undefined'?globalThis:window);

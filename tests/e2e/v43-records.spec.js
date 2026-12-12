@@ -66,6 +66,7 @@ test('Annuaire clients : pagination, dossier central, retour à la même page',a
   await expect(page.getByRole('heading',{name:'Client 360'})).toBeVisible();
   await page.getByRole('button',{name:'Retour aux clients'}).click();
   await expect(page.getByText('Page 2 sur 2')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Ouvrir le dossier client Client B'})).toBeFocused();
 });
 
 test('Dossiers : accès refusé sans capacité, aucune lecture métier',async({page})=>{
@@ -142,4 +143,5 @@ test('registre Commandes : identité, statut exact et reflow aux trois résoluti
   expect(queries.filter(u=>u.pathname==='/api/admin/entities/orders/'+ref)).toHaveLength(1);
   await page.getByRole('button',{name:'Retour aux commandes'}).click();
   await expect(identity).toBeVisible();
+  await expect(identity).toBeFocused();
 });

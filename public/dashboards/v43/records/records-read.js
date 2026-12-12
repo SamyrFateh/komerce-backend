@@ -534,6 +534,7 @@
     await refresh();
   }
   let market=central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab=orders?'Toutes':'Comptes',pending,searchTimer;
+  let listReturn=null;
   const notProjected='<p class="note">Lecture indisponible pour ce périmètre.</p>';
   async function load(path,{preserveList=false}={}){
     pending?.abort();
@@ -694,10 +695,26 @@
     main.innerHTML='<button class="link" data-record-command="back">Retour aux '+(orders?'commandes':'clients')+'</button><h1>'+title+'</h1>'+
       view.tabs(view.labels[id])+scopeNote+view.panel(esc(tab),orders?orderBody(view,record):clientBody(view,record))+communications+purchasingPanel(view)+observation;
   }
+  function rememberList(key,kind){
+    listReturn={market,page,search,listTab,key,kind,y:window.scrollY||0};
+  }
+  async function backToList(){
+    const saved=listReturn;
+    listReturn=null;
+    pending?.abort();
+    record=null;
+    await loadList();
+    if(!saved||saved.market!==market||saved.page!==page||saved.search!==search||saved.listTab!==listTab)return;
+    const i=visibleRows().findIndex(row=>(orders?row.reference:row.phone)===saved.key);
+    const target=saved.kind==='exact'?main.querySelector?.('[data-record-command="exact"]'):i>=0?main.querySelector?.('[data-b4-open="'+i+'"]'):null;
+    target?.focus?.({preventScroll:true});
+    window.scrollTo?.(0,saved.y);
+  }
   async function open(i){
     if(!canOpen(i))return;
-    const row=visibleRows()[i];
-    return openRecord(orders?row.reference:row.phone);
+    const row=visibleRows()[i],key=orders?row.reference:row.phone;
+    rememberList(key,'row');
+    return openRecord(key);
   }
   async function openRecord(key){
     clearTimeout(searchTimer);
@@ -733,9 +750,9 @@
       listTab=next;page=1;loadList();return;
     }
     const action=event.target.closest('[data-record-command]')?.dataset.recordCommand;
-    if(action==='exact'){const ref=exactReference();if(ref)void openRecord(ref);return;}
+    if(action==='exact'){const ref=exactReference();if(ref){rememberList(ref,'exact');void openRecord(ref);}return;}
     if(action==='retry')loadList();
-    if(action==='back'){pending?.abort();record=null;loadList();}
+    if(action==='back'){void backToList();}
     if(action==='previous'&&page>1){page--;loadList();}
     if(action==='next'&&page<totalPages){page++;loadList();}
     if(action==='communications'){
@@ -762,6 +779,7 @@
     if(orders&&allowedReference(reference)&&marketCodes.includes(orderMarket)&&(central||orderDetailMarkets.has(orderMarket))){
       if(record?.order?.reference===reference&&record.order.market?.code===orderMarket)return;
       clearTimeout(searchTimer);
+      listReturn=null;
       market=orderMarket;
       record=null;
       rows=[];
@@ -773,6 +791,7 @@
     const selected=next==='ALL'&&!central?marketCodes[0]:next;
     if(market===selected&&pending&&!pending.signal.aborted)return;
     clearTimeout(searchTimer);
+    listReturn=null;
     market=selected;
     page=1;
     loadList();

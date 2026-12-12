@@ -12,3 +12,11 @@ test('registre KOMBOX: une ouverte parmi treize n’est pas treize ouvertes',()=
  expect(boxSummary([{state:'open'},...Array.from({length:12},()=>({state:'sealed'}))])).toBe('13 KOMBOX · 1 ouverte(s) · 12 fermée(s)');
  expect(boxSummary([{state:'departed'}])).toContain('1 autre(s)');
 });
+
+test('miniature physique : uniquement le média projeté sur la même origine, jamais un substitut externe',()=>{
+ const {mediaUrl}=require('../../public/dashboards/v44/bridge/logistics-presentation');
+ const origin='https://komerce.test';
+ expect(mediaUrl('/media/product.png',origin)).toBe(origin+'/media/product.png');
+ expect(mediaUrl('https://komerce.test/media/product.png',origin)).toBe(origin+'/media/product.png');
+ for(const url of [null,'','https://other.test/product.png','//other.test/img','javascript:alert(1)','data:image/png;base64,abc','https://user@komerce.test/img'])expect(mediaUrl(url,origin)).toBeNull();
+});

@@ -290,3 +290,15 @@ html[data-v44-physical-post] #app .table-wrap {
  .v44-kombox-card .qr-label :is(.qr-trigger,.physical-qr){max-width:100%;height:auto;aspect-ratio:1}
  .v44-logistics-progress{font-size:11px}
 }
+
+/* Physical readers: bounded real thumbnails, explicit missing evidence, no extra scroll container. */
+.v44-product-thumbnail{display:grid;place-items:center;flex:0 0 48px;width:48px;min-height:48px;max-width:100%;border:1px solid var(--km-color-line,#dfe5ec);border-radius:6px;background:var(--km-color-surface,#fff);box-sizing:border-box}
+.v44-product-thumbnail img{display:block;width:46px;height:46px;max-width:100%;object-fit:contain}
+.v44-product-placeholder{font-size:10px;line-height:1.15;text-align:center;overflow-wrap:anywhere;color:var(--km-color-muted,#68788a);padding:3px}
+@media(max-width:767px){
+ [data-v44-transaction-forms] > [data-wform]{padding:12px}
+ [data-v44-transaction-forms] .v44-logistics-context{padding:8px;align-items:flex-start}
+ [data-v44-transaction-forms] .v44-logistics-counts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-v44-transaction-forms] .v44-logistics-counts > .panel{min-width:0;flex-wrap:wrap;padding:8px}
+ [data-v44-relay-tracking] .relay-order-unit{align-items:flex-start}
+}
