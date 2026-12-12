@@ -206,3 +206,87 @@ html[data-v44-physical-post] #app .table-wrap {
   [data-v44-relay-tracking] :is(input,select,button) { min-height:44px; }
   [data-v44-relay-tracking] > form input { flex-basis:100%; }
 }
+
+/* V44 finishing: opt-in business-table primitives, no changes to writers. */
+.v44-business-table { width:100%; border-collapse:collapse; table-layout:auto; font-size:13px; }
+.v44-business-table :is(th,td) { text-align:left; vertical-align:top; padding:10px 12px; border-bottom:1px solid var(--km-color-line,#dfe5ec); overflow-wrap:anywhere; }
+.v44-business-table th { background:var(--km-color-canvas,#f4f6f9); color:var(--km-color-muted,#68788a); font-weight:600; }
+.v44-business-table .v44-numeric { text-align:right; font-variant-numeric:tabular-nums; }
+.v44-business-table .v44-empty { text-align:center; color:var(--km-color-muted,#68788a); padding:24px; }
+.v44-object-link { appearance:none; border:0; background:none; padding:0; color:#08776b; font:inherit; font-weight:600; text-align:left; text-decoration:underline; text-underline-offset:2px; cursor:pointer; overflow-wrap:anywhere; }
+.v44-object-link:focus-visible { outline:2px solid var(--km-color-accent,#195b95); outline-offset:3px; }
+.v44-business-status { font-weight:600; }
+.v44-business-status.is-suspended { color:#9b302a; }
+.v44-business-status.is-warning { color:#80520d; }
+.v44-business-status.is-valid { color:#17664b; }
+[data-qualified-offer-continuity] .v44-business-table th:nth-child(4) { width:7rem; }
+[data-qualified-offer-continuity] .v44-business-table th:nth-child(8) { width:18%; }
+[data-qualified-offer-continuity] .v44-table-pager { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; padding-top:12px; }
+[data-qualified-offer-continuity] .v44-table-pager button { border:1px solid var(--km-color-line,#dfe5ec); background:#fff; border-radius:6px; padding:8px 12px; font:inherit; color:inherit; }
+[data-qualified-offer-continuity] .v44-table-pager button:disabled { opacity:.5; cursor:default; }
+[data-qualified-offer-continuity] .v44-offer-review:not(:empty) { margin-top:12px; padding:16px; border:1px solid var(--km-color-line,#dfe5ec); border-radius:8px; scroll-margin-top:16px; }
+@media (max-width:767px) {
+  .v44-business-table :is(th,td) { padding:8px; }
+  [data-qualified-offer-continuity] .v44-business-table { display:block; min-width:0; }
+  [data-qualified-offer-continuity] .v44-business-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  [data-qualified-offer-continuity] .v44-business-table tbody { display:grid; gap:10px; }
+  [data-qualified-offer-continuity] .v44-business-table tr { display:grid; border:1px solid var(--km-color-line,#dfe5ec); border-radius:8px; padding:6px; min-width:0; }
+  [data-qualified-offer-continuity] .v44-business-table td { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 3fr); gap:8px; text-align:left; }
+  [data-qualified-offer-continuity] .v44-business-table td[data-label]::before { content:attr(data-label); color:var(--km-color-muted,#68788a); font-weight:400; }
+  [data-qualified-offer-continuity] .v44-business-table td.v44-empty { display:block; }
+  [data-qualified-offer-continuity] .v44-business-table td:last-child { border-bottom:0; }
+  [data-qualified-offer-continuity] .v44-table-pager button { min-height:44px; }
+}
+
+.v44-business-table[data-v44-sourcing-registry="candidates"] th:nth-child(1) { width:16%; }
+.v44-business-table[data-v44-sourcing-registry="candidates"] th:nth-child(3) { width:27%; }
+.v44-business-table[data-v44-sourcing-registry="candidates"] th:nth-child(4) { width:18%; }
+
+/* Shared physical dossier presentation. The writer contracts stay untouched. */
+[data-v44-transaction-forms] .v44-logistics-context {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:8px 16px; padding:10px 12px; margin:0;
+  border:1px solid var(--km-color-line,#dfe5ec); border-radius:8px;
+  background:var(--km-color-canvas,#f4f6f9); min-width:0;
+}
+[data-v44-transaction-forms] .v44-logistics-context :is(h3,p) { margin:0; }
+[data-v44-transaction-forms] [data-v44-stage] { font-weight:600; color:var(--km-color-ink,#182336); }
+[data-v44-transaction-forms] .v44-logistics-manifest { display:grid; gap:10px; min-width:0; }
+[data-v44-transaction-forms] .v44-logistics-manifest > p { margin:0; color:var(--km-color-muted,#68788a); }
+[data-v44-transaction-forms] .v44-logistics-counts {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:8px;
+}
+[data-v44-transaction-forms] .v44-logistics-counts > .panel {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; margin:0;
+}
+[data-v44-transaction-forms] .v44-logistics-boxes {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));
+  gap:8px; list-style:none; margin:0; padding:0;
+}
+[data-v44-transaction-forms] .v44-logistics-boxes > [data-carrier-box] {
+  min-width:0; margin:0; padding:10px 12px; border:1px solid var(--km-color-line,#dfe5ec);
+  border-radius:8px; background:var(--km-color-surface,#fff); overflow-wrap:anywhere;
+}
+[data-v44-transaction-forms] .v44-logistics-boxes > [data-carrier-box] > p { margin:4px 0 0; }
+@media (max-width:767px) {
+  [data-v44-transaction-forms] .v44-logistics-boxes { grid-template-columns:minmax(0,1fr); }
+}
+
+/* Same consultation identity on physical Hub, relay and international dossiers. */
+.v44-box-detail{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.v44-box-identity{cursor:pointer;color:var(--km-color-accent,#195b95);text-decoration:underline;text-underline-offset:2px;font-weight:600}
+.v44-box-identity:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.v44-box-lines ul{margin:8px 0;padding-left:18px}
+.v44-kombox-card{min-height:0;align-items:flex-start}
+.v44-kombox-card .dispatch-meta{min-width:0;flex:1}
+.v44-logistics-progress{display:flex;flex-wrap:wrap;gap:4px 8px;list-style:none;padding:0;margin:0;width:100%;font-size:12px}
+.v44-logistics-progress li{padding:4px 7px;border-radius:4px;color:var(--km-color-muted,#68788a);border:1px solid var(--km-color-line,#dfe5ec)}
+.v44-logistics-progress li[aria-current="step"]{color:var(--km-color-ink,#182336);font-weight:700;border-color:currentColor;background:var(--km-color-surface,#fff)}
+@media(min-width:1000px){
+ [data-v44-transaction-forms] > .v44-logistics-context:first-of-type{position:sticky;top:var(--km-shell-height,0px);z-index:3}
+}
+@media(max-width:767px){
+ .v44-kombox-card .qr-label{max-width:36%}
+ .v44-kombox-card .qr-label :is(.qr-trigger,.physical-qr){max-width:100%;height:auto;aspect-ratio:1}
+ .v44-logistics-progress{font-size:11px}
+}

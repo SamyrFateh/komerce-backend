@@ -8,6 +8,7 @@
 
 let mockCatalogAllowed = true;
 let mockActorRole = 'admin';
+let mockWriteGrant = true;
 let mockSourcingAllowed = true;
 
 jest.mock('../../middleware/auth', () => ({
@@ -22,6 +23,7 @@ jest.mock('../../middleware/auth', () => ({
 }));
 
 jest.mock('../../middleware/require-catalog-global-authority', () => ({
+  hasCatalogGlobalAuthority: async () => mockWriteGrant,
   requireCatalogGlobalAuthority: (req, res, next) => {
     if (!mockCatalogAllowed) return res.status(403).json({ code: 'catalog_global_access_denied' });
     req.catalogGlobalAuthority = true;
@@ -30,6 +32,7 @@ jest.mock('../../middleware/require-catalog-global-authority', () => ({
 }));
 
 jest.mock('../../middleware/require-sourcing-global-authority', () => ({
+  hasSourcingGlobalAuthority: async () => mockSourcingAllowed,
   requireSourcingGlobalAuthority: (req,res,next) => {
     if (!mockSourcingAllowed) return res.status(403).json({code:'sourcing_global_access_denied'});
     req.sourcingGlobalAuthority=true;
@@ -112,6 +115,7 @@ function app() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockCatalogAllowed = true;
+  mockWriteGrant = true;
   mockActorRole = 'admin';
   mockSourcingAllowed = true;
   mockBuildWorkspace.mockResolvedValue({ scope: { mode: 'global_commercial_catalog' }, summary: {}, categories: [], products: [], approval: [] });
@@ -380,4 +384,20 @@ test('la présentation boutique passe par l’autorité Catalogue globale', asyn
   const denied = await request(app()).post(url).send({ editorial: change });
   expect(denied.status).toBe(403);
   expect(mockUpdateEditorial).not.toHaveBeenCalled();
+});
+
+ test('lecture admin ne confère pas le grant explicite du Catalogue',async()=>{
+  mockWriteGrant=false;
+  const denied=await request(app()).get('/api/admin/workspaces/catalog?write_authority=1');
+  expect(denied.status).toBe(200);expect(denied.body).toEqual({can_write:false});
+  expect(mockBuildWorkspace).not.toHaveBeenCalled();
+  mockWriteGrant=true;const allowed=await request(app()).get('/api/admin/workspaces/catalog?write_authority=1');
+  expect(allowed.body).toEqual({can_write:true});
+  mockActorRole='market_operator';expect((await request(app()).get('/api/admin/workspaces/catalog?write_authority=1')).status).toBe(403);
+ });
+
+test('ajout média exige les deux grants explicites',async()=>{
+ mockWriteGrant=true;mockSourcingAllowed=false;
+ expect((await request(app()).get('/api/admin/workspaces/catalog?write_authority=media')).body).toEqual({can_write:false});
+ mockSourcingAllowed=true;expect((await request(app()).get('/api/admin/workspaces/catalog?write_authority=media')).body).toEqual({can_write:true});
 });

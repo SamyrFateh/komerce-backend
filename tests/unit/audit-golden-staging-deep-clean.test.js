@@ -41,6 +41,13 @@ describe('politique de classification', () => {
       expect(policy.classes.retention_financial).not.toContain(table);
     }
   });
+  it('conserve les dix nouvelles tables et ne réinitialise pas les identités V2 ni les preuves', () => {
+    for (const table of ["finance_operation_closures","order_reference_unit_labels","order_reference_unit_receipts","order_reference_units","order_reference_v2_cursors","provider_health_hourly","provider_health_state","purchasing_retry_state","supplier_offer_continuity_approvals","supplier_offer_continuity_policies"]) {
+      expect(policy.classes.preserve).toContain(table);
+      expect(policy.classes.delete_all).not.toContain(table);
+      expect(policy.classes.retention_financial).not.toContain(table);
+    }
+  });
   it('une nouvelle table non classée est détectée', () => {
     expect(sc.classifyTables(['orders', 'brand_new_table'], policy).unclassified).toEqual(['brand_new_table']);
   });

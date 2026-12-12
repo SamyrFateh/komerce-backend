@@ -1,0 +1,144 @@
+/** @komerce-arch-lite
+ * @role v44-local-readonly-ux-audit
+ * @domain recette
+ * @layer test
+ * @owner backend-core
+ * @purpose Real isolated local V44 navigation census, without business writes.
+ * @impact-areas recette, dashboard
+ */
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const {createRequire}=require('node:module');
+const BASE='http://127.0.0.1:3917';
+const roles=['admin','agent_hub','agent_transitaire','agent_relais','sourcing','finance','market_operator'];
+const markets=['KM','CM','CG'];
+const sizes=[{width:1440,height:900},{width:900,height:1000},{width:390,height:844}];
+const groups=[
+ ['Pilotage',[['pilot','Pilotage'],['commerce','Commerce']]],
+ ['Opérations',[['action','Alertes & exceptions'],['ops','Supervision des opérations'],['hub','Hub'],['shipping','Expéditions & douane'],['relay','Comptoir Relais']]],
+ ['Offre',[['sourcing','Sourcing & import'],['catalog','Catalogue'],['stock','Stock local & invendus']]],
+ ['Dossiers',[['orders','Commandes'],['clients','Clients']]],
+ ['Gestion',[['eco','Prix & économie'],['cash','Finance & comptabilité'],['markets','Marchés & responsables']]],
+ ['Administration',[['users','Utilisateurs'],['settings','Paramètres'],['providers','Certifications'],['docs','Documentation']]]
+];
+const check=(x,c)=>{if(!x)throw Error(c);};
+const safe=s=>String(s||'').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,80);
+const redact=u=>u.pathname.replace(/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/ig,':id');
+function geometry(){
+ const visible=n=>!!n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden'&&getComputedStyle(n).display!=='none';
+ const root=document.documentElement;
+ const main=[...document.querySelectorAll('main,#integrated-stage,#app')].find(visible)||document.body;
+ const view=root.clientWidth;
+ const scrolling=[...main.querySelectorAll('div,section,main')].filter(n=>visible(n)&&/^(auto|scroll)$/.test(getComputedStyle(n).overflowY)&&n.scrollHeight>n.clientHeight+10&&n.clientHeight>100);
+ const controls=[...main.querySelectorAll('button:not([disabled]),a[href],input:not([type=hidden]),select,textarea')].filter(visible);
+ return {width:view,scrollWidth:root.scrollWidth,overflow:root.scrollWidth>view+4,nestedScroll:scrolling.filter(n=>scrolling.some(p=>p!==n&&p.contains(n))).length,outsideControls:controls.filter(n=>{const r=n.getBoundingClientRect();return r.right>view+4||r.left< -4;}).length,tables:[...main.querySelectorAll('table')].filter(visible).length,controls:controls.length,
+ ready:main.textContent.trim().length>0&&!/^(Lecture serveur…|Périmètre en attente\.|Chargement…)$/.test(main.textContent.trim()),
+ unavailable:/^(Accès refusé ou lecture indisponible\.|Lecture impossible ou accès refusé\.|Session indisponible\.)$/.test(main.textContent.trim())};
+}
+async function run({env,identity,attest}){
+ check(identity?.target_confirmed&&identity.environment==='LOCAL_TEST_ONLY','LOCAL_AUDIT_TARGET_REQUIRED');
+ const req=createRequire(path.join(env.KOMERCE_RECIPE_RUNTIME,'package.json'));
+ const {chromium}=req('playwright'),{Client}=req('pg');
+ const vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
+ const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,options:'-c default_transaction_read_only=on',statement_timeout:8000});
+ const dir=fs.mkdtempSync(path.join(env.KOMERCE_RECIPE_CACHE,'v44-ux-'+identity.sha.slice(0,9)+'-'));
+ const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.']};
+ const save=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
+ let browser;
+ try{
+  await attest();await db.connect();
+  const {rows:accounts}=await db.query("SELECT DISTINCT u.id,u.email,u.role FROM users u WHERE u.email=ANY($1::text[]) AND (u.email='admin@komerce.km' AND u.role='admin' OR EXISTS(SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=u.id)) ORDER BY u.role,u.email",[Object.keys(vault)]);
+  const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>/^(SystemRoot|WINDIR|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|PATH|COMSPEC|PATHEXT|SystemDrive|USERNAME|HOMEDRIVE|HOMEPATH|ProgramData)$/i.test(k)));
+  browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:true,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
+  for(const role of roles){
+   const actors=accounts.filter(a=>a.role===role);report.roleCoverage[role]=[];
+   if(!actors.length){report.gaps.push({role,reason:'TEST_ACCOUNT_MISSING'});continue;}
+   for(const [index,actor] of actors.entries()){
+    const tag=role+'-'+(index+1),ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:sizes[0],locale:'fr-FR'});
+    let login=true,blocked=[],errors=[],http=[],external=0;
+    try{
+     await ctx.route('**/*',async route=>{
+      const r=route.request(),u=new URL(r.url());
+      if(u.origin!==BASE){external++;return route.abort();}
+      if(['GET','HEAD','OPTIONS'].includes(r.method()))return route.continue();
+      let b;try{b=r.postDataJSON()}catch{}
+      if(login&&r.method()==='POST'&&u.pathname==='/api/auth/login'&&b?.email===actor.email&&b.password===vault[actor.email].password){login=false;return route.continue();}
+      blocked.push({method:r.method(),path:redact(u)});return route.abort();
+     });
+     const page=await ctx.newPage();page.setDefaultTimeout(12000);
+     page.on('pageerror',()=>errors.push('PAGE_ERROR'));
+     page.on('response',r=>{const u=new URL(r.url());if(u.origin===BASE&&r.status()>=400&&u.pathname.startsWith('/api/'))http.push({path:redact(u),status:r.status()});});
+     await page.goto('/login.html?next='+encodeURIComponent('/admin'));
+     await page.locator('#email').fill(actor.email);await page.locator('#password').fill(vault[actor.email].password);
+     const pending=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST');
+     await page.locator('#btn-submit').click();check((await pending).status()===200&&!login,'LOCAL_AUDIT_LOGIN_FAILED');
+     await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html');
+     const meResponse=await ctx.request.get('/api/auth/me',{maxRedirects:0});check(meResponse.ok(),'LOCAL_AUDIT_IDENTITY_FAILED');const me=await meResponse.json(),user=me.user||me;
+     check(user.id===actor.id&&user.role===role,'LOCAL_AUDIT_ACTOR_DRIFT');
+     const capsResponse=await ctx.request.get('/api/market-delegation/session/capabilities',{maxRedirects:0});check(capsResponse.ok(),'LOCAL_AUDIT_CAPS_FAILED');const caps=await capsResponse.json();
+     check(caps.role===role&&Array.isArray(caps.destinations),'LOCAL_AUDIT_CAPS_DRIFT');
+     const response=await page.goto('/admin');check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_AUDIT_NOT_V44');
+     const domainNav=page.getByRole('navigation',{name:'Domaines',exact:true});await domainNav.waitFor();
+     const allowed=(caps.markets||[]).map(m=>m.market_code);
+     report.roleCoverage[role].push({actor:tag,markets:allowed,destinations:caps.destinations});
+     const seen=new Set(),marketSelect=page.locator('#market');
+     for(const [domain,entries] of groups)for(const [key,baseLabel] of entries){
+      if(!caps.destinations.includes(key))continue;
+      seen.add(key);
+      const label=role==='market_operator'&&key==='markets'?'Mon marché':role==='market_operator'&&key==='relay'?'Suivi des relais':baseLabel;
+      const domainLabel=domain==='Administration'&&role!=='admin'?'Aide':domain;
+      const scopes=[...(role==='admin'?['ALL']:[]),...allowed.filter(m=>markets.includes(m))];
+      if(!scopes.length)scopes.push(null);
+      for(const market of [...new Set(scopes)]){
+       const row={actor:tag,role,key,market,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
+       const start={blocked:blocked.length,errors:errors.length,http:http.length,external};
+       try{
+        await page.setViewportSize(sizes[0]);
+        await domainNav.getByRole('button',{name:domainLabel,exact:true}).click();
+        await page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:label,exact:true}).click();
+        if(market){
+         const options=await marketSelect.locator('option:not([disabled])').evaluateAll(nodes=>nodes.map(n=>n.value));
+         check(options.includes(market),'LOCAL_AUDIT_SCOPE_UNAVAILABLE');
+         if(await marketSelect.inputValue()!==market)await marketSelect.selectOption(market);
+        }
+        for(const size of sizes){
+         await page.setViewportSize(size);
+         await page.waitForFunction(()=>document.readyState==='complete'&&!!document.querySelector('#main,#integrated-stage'));
+         await page.waitForTimeout(600);
+         const docs=[await page.evaluate(geometry)];
+         for(const frame of page.frames().slice(1)){
+          try{if(await (await frame.frameElement()).isVisible()){await frame.waitForFunction(()=>document.readyState==='complete'&&!!document.body&&document.body.innerText.trim().length>0,null,{timeout:8000});docs.push(await frame.evaluate(geometry));}}catch{docs.push({unavailable:true,ready:false});}
+         }
+         const filename=[tag,key,market||'default',size.width].map(safe).join('-')+'.png';
+         const tabs=[];
+         for(const frame of page.frames()){
+          try{if(frame!==page.mainFrame()&&!(await (await frame.frameElement()).isVisible()))continue;
+           const labels=await frame.locator('.tabs button, [role=tab], [data-record-tab], [data-catalog-tab]').evaluateAll(nodes=>nodes.filter(n=>!n.disabled&&n.getClientRects().length).map(n=>n.textContent.trim()).filter(Boolean));
+           tabs.push(...labels);
+          }catch{}
+         }
+         row.discoveredTabs=[...new Set([...(row.discoveredTabs||[]),...tabs])];
+         await page.screenshot({path:path.join(dir,filename),animations:'disabled',timeout:15000});
+         row.views.push({width:size.width,docs,capture:filename});
+        }
+        row.verdict=row.views.length===sizes.length&&row.views.every(v=>v.docs.every(d=>d.ready&&!d.unavailable&&!d.overflow&&!d.nestedScroll&&!d.outsideControls))?'PASS':'FAIL';
+       }catch(e){row.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'NAVIGATION_OR_RENDER_FAILED';row.verdict='FAIL';}
+       row.http=http.slice(start.http);row.blocked=blocked.slice(start.blocked);row.pageErrors=errors.length-start.errors;row.externalBlocked=external-start.external;
+       if(row.blocked.length||row.pageErrors||row.http.length)row.verdict='FAIL';
+       console.log('['+row.verdict+'] '+tag+' '+key+' '+(market||'default'));save();
+      }
+     }
+     for(const row of report.rows.filter(r=>r.actor===tag&&r.discoveredTabs?.length>1))report.gaps.push({actor:tag,key:row.key,market:row.market,reason:'SUBTAB_NAVIGATION_REQUIRES_EXPLICIT_CASES',tabs:row.discoveredTabs});
+     for(const key of caps.destinations.filter(k=>!seen.has(k)))report.gaps.push({actor:tag,key,reason:'CONTEXTUAL_DESTINATION_NOT_EXERCISED'});
+     if(blocked.length)report.gaps.push({actor:tag,reason:'UNEXPECTED_WRITE_BLOCKED',count:blocked.length});
+    }catch(e){report.gaps.push({actor:tag,reason:/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'ACTOR_SESSION_FAILED'});}
+    finally{await ctx.close();save();}
+   }
+  }
+  for(const role of ['market_operator','agent_relais'])for(const market of markets)if(!report.roleCoverage[role]?.some(a=>a.markets.includes(market)))report.gaps.push({role,market,reason:'MARKET_ROLE_NOT_COVERED'});
+  await attest();
+  report.verdict=report.rows.length&&report.rows.every(r=>r.verdict==='PASS')&&!report.gaps.length?'PASS_READONLY_COVERAGE':'FAIL_OR_NOT_PROVEN';
+ }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
+ return {mode:report.mode,verdict:report.verdict,sha:report.sha,report:path.join(dir,'report.json'),screens:report.rows.length,captures:report.rows.reduce((n,r)=>n+r.views.length,0),failed:report.rows.filter(r=>r.verdict==='FAIL').length,gaps:report.gaps};
+}
+module.exports={run,geometry,groups,roles,sizes};

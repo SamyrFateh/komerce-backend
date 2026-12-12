@@ -18,6 +18,42 @@
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
     el.innerHTML = heading + (s.active ? ref.body() : '<div class="panel"><h2>Exceptions</h2>' + NP + '</div>');
+    if (!s.agent && s.active) {
+      const label = el.ownerDocument.createElement('label');
+      label.className = 'km-signal-filter';
+      label.textContent = 'Priorité';
+      const select = el.ownerDocument.createElement('select');
+      select.id = 'signal-severity';
+      for (const [value, text] of [['', 'Toutes'], ['critical', 'Critique'], ['urgent', 'Urgent'], ['warning', 'À surveiller'], ['info', 'Information']]) {
+        const option = el.ownerDocument.createElement('option');
+        option.value = value;
+        option.textContent = text;
+        select.append(option);
+      }
+      select.value = s.severity || '';
+      label.append(select);
+      el.querySelector('.tabs')?.before(label);
+    }
+    const table = el.querySelector('.v4-queue');
+    if (table) {
+      table.querySelectorAll('tbody tr').forEach(row => {
+        const open = row.querySelector('button[data-v43-signal]');
+        if (!open) {
+          const empty = row.querySelector('td[colspan="9"]');
+          if (empty) empty.colSpan = 8;
+          return;
+        }
+        const identity = row.cells[0];
+        const action = open.closest('td');
+        open.textContent = identity.textContent;
+        open.setAttribute('aria-label', 'Ouvrir le signal ' + identity.textContent);
+        open.classList.add('km-signal-identity');
+        identity.replaceChildren(open);
+        action.remove();
+      });
+      const headings = table.querySelectorAll('thead th');
+      if (headings.length === 9) headings[8].remove();
+    }
     return ref.tab();
   }
   const api = { render, instance };

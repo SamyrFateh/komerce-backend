@@ -265,3 +265,144 @@ body:has(> header #km-global-navigation) > header .profile { display: inline; co
     min-height: 44px;
   }
 }
+
+/* V44 native certification registry and dossier context */
+.km-certification-groups{display:grid;gap:8px;min-width:0}
+.km-certification-group{border:1px solid var(--km-color-line);border-radius:8px;background:var(--km-color-surface)}
+.km-certification-group summary{padding:12px;cursor:pointer;overflow-wrap:anywhere}
+.km-certification-group summary span{display:block;color:var(--km-color-muted);font-size:12px;margin:4px 0 0 16px}
+.km-business-table{width:100%;table-layout:auto}
+.km-business-table :is(td,th){text-align:left!important;vertical-align:middle;overflow-wrap:anywhere}
+.km-business-table .km-number{text-align:right!important;font-variant-numeric:tabular-nums}
+.km-runtime-allowed{color:var(--km-color-success);font-weight:600}
+.km-runtime-denied{color:#9b302a;font-weight:600}
+body.km-compact-module .cg-detail-head{top:0;padding:6px 0 8px}
+@media(max-width:700px){
+ .km-business-table,.km-business-table tbody{display:block;width:100%}
+ .km-business-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .km-business-table tr{display:grid;gap:2px;padding:8px;border-bottom:1px solid var(--km-color-line)}
+ .km-business-table td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;padding:6px}
+ .km-business-table td[data-label]::before{content:attr(data-label);font-weight:400;color:var(--km-color-muted)}
+ body.km-compact-module .cg-detail-head{position:static}
+}
+
+.km-product-link{display:inline-flex;gap:10px;align-items:center;text-align:left;background:transparent;color:var(--km-color-brand);padding:4px 0;max-width:100%;font-weight:600;text-decoration:underline;text-underline-offset:2px;white-space:normal;overflow-wrap:anywhere}
+.km-product-link img{width:44px;height:44px;object-fit:contain;border-radius:6px;flex:none}
+.km-product-link>div{min-width:0}
+.km-product-link:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.cg-table:has(.km-product-link) th:last-child,.cg-table:has(.km-product-link) td:last-child:empty{width:1%;padding:0}
+@media(max-width:700px){.km-product-link img{width:36px;height:36px}}
+
+/* Catalogue pays : workspace unique, actions dans les identités produit. */
+.km-market-catalog-context{background:var(--km-color-canvas);min-width:0}
+.km-market-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:8px;margin:10px 0}
+.km-market-metrics>div{background:var(--km-color-surface);border:1px solid var(--km-color-line);border-radius:8px;padding:8px 12px;min-width:0}
+.km-market-metrics small,.km-market-product small{display:block;color:var(--km-color-muted)}
+.km-market-metrics strong{display:block;font-size:18px;overflow-wrap:anywhere}
+.km-market-catalog-context .tabs,.km-market-pager,.km-market-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.km-market-register{min-width:0;max-width:100%;overflow-x:auto}
+.km-market-product summary{cursor:pointer;min-width:0}
+.km-market-product dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:4px 12px;margin:10px 0}
+.km-market-product dd{margin:0;overflow-wrap:anywhere}
+.km-market-product dt{color:var(--km-color-muted)}
+[data-market-price-entry-host]:not(:empty){margin-bottom:12px}
+.km-market-price-dialog{width:min(95vw,1440px);max-width:95vw;max-height:90vh;overflow:auto;box-sizing:border-box;padding:12px;border:1px solid var(--km-color-line);border-radius:8px;background:var(--km-color-surface)}
+.km-market-price-dialog>button{position:sticky;top:0;z-index:2}
+@media(min-width:1000px){.km-market-register th:first-child{width:45%}}
+@media(max-width:700px){.km-market-product dl{grid-template-columns:minmax(0,1fr)}.km-market-price-dialog{width:100%;max-width:100%;max-height:100%;margin:auto 0 0}.km-market-catalog-context .tabs button{min-height:44px}}
+
+.km-global-catalog-actions{min-width:0;margin:12px 0}
+.km-global-catalog-actions details{border-top:1px solid var(--km-color-line);padding:10px 0}
+.km-global-catalog-actions summary{cursor:pointer;font-weight:600}
+.km-global-catalog-actions label{display:block;margin:10px 0}
+.km-global-catalog-actions textarea{display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:80px}
+.km-global-catalog-actions button{margin:4px 8px 4px 0;white-space:normal}
+
+.km-catalog-cover-preview{display:block;width:min(180px,100%);height:140px;object-fit:contain;margin:8px 0}
+
+.km-catalog-review-image{display:block;width:min(100%,520px);max-height:420px;object-fit:contain;margin:8px 0}
+.km-taxonomy-entry{padding:8px 0;border-bottom:1px solid var(--km-color-line)}
+.km-taxonomy-entry input:not([type=checkbox]){max-width:100%;box-sizing:border-box}
+
+/* ECO : lecture des règles et navigation compacte, sans modifier la projection. */
+body.km-compact-module:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) :is(th,td) {
+  text-align: left;
+}
+@media (max-width: 760px) {
+  body.km-compact-module:has(#tabs[aria-label="Navigation économique"]) .workspace aside:not([hidden]) {
+    padding: 6px;
+    margin-bottom: var(--km-space-sm);
+  }
+  #tabs[aria-label="Navigation économique"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) :is(#tabs,#extra) button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 8px;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) #extra {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) #extra button { width: 100%; }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) #context {
+    flex-wrap: wrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) {
+    display: block;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) tbody {
+    display: block;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 8px;
+    border-bottom: 1px solid var(--km-color-line);
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td {
+    display: block;
+    padding: 4px 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(n+2)::before {
+    display: block;
+    color: var(--km-color-muted);
+    font-size: var(--km-font-12);
+    font-weight: 650;
+  }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(2)::before { content: "Nature"; }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(3)::before { content: "Objet / règle"; }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(4)::before { content: "Mesure attendue"; }
+  .workspace:has(#tabs[aria-label="Navigation économique"]) .rule-table:has(thead tr > th:nth-child(5):last-child) td:nth-child(5)::before { content: "Si mesure indisponible"; }
+}
+
+/* Alertes : registre et consultation native, sans toucher au writer. */
+.km-signal-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; font-weight: 650; }
+.km-signal-filter select { min-height: 44px; max-width: 100%; }
+button.km-signal-identity { background: transparent; border: 0; color: var(--km-color-brand); text-align: left; text-decoration: underline; text-underline-offset: 2px; white-space: normal; overflow-wrap: anywhere; }
+button.km-signal-identity:focus-visible, dialog[data-signal-dialog] :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+dialog[data-signal-dialog] { box-sizing: border-box; width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; border: 1px solid var(--km-color-line); border-radius: 12px; padding: 20px; color: var(--km-color-ink); background: var(--km-color-surface); }
+dialog[data-signal-dialog]::backdrop { background: rgb(0 0 0 / 40%); }
+dialog[data-signal-dialog] form { display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
+dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 100%; }
+@media(max-width: 600px) {
+  dialog[data-signal-dialog] { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border-radius: 0; }
+}

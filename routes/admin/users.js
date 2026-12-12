@@ -26,7 +26,7 @@
 
 const express = require('express');
 const { randomBytes } = require('crypto');
-const { createActionToken } = require('../../services/credential-action-store');
+const { createActionToken, revokeUserActionTokens } = require('../../services/credential-action-store');
 const { sendCredentialLink } = require('../../services/credential-invitation-email');
 const {requestArgs:centralUserArgs,prepareCentralUserOperation,recordCentralUserOperation,readCentralUserOperation}=require('../../services/central-user-operation-service');
 const router  = express.Router();
@@ -80,6 +80,7 @@ const VALID_ROLES = [
   'admin', 'market_operator', 'finance', 'sourcing',
 ];
 const PASSWORD_HASH_ROUNDS = 12;
+const anonymizedIdentity = u => u?.email === 'deleted_'+u.id+'@komerce.deleted';
 
 function validatePasswordPolicy(password) {
   if (typeof password !== 'string' || password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
@@ -211,7 +212,7 @@ router.get('/users/markets', ...marketAuthorityGuard, async (req, res, next) => 
   try {
     if(req.get('X-Recovery-User-Operation')!==undefined){
       const codes=req.get('X-Recovery-User-Markets');
-      const recovery=await withTransaction(client=>readCentralUserOperation(client,centralUserArgs(req,req.get('X-Recovery-User-Operation'),req.get('X-Recovery-User-Target')??null,codes?codes.split(','):[],req.get('X-Recovery-User-Scope')??null)));
+      const recovery=await withTransaction(client=>readCentralUserOperation(client,centralUserArgs(req,req.get('X-Recovery-User-Operation'),req.get('X-Recovery-User-Target')??null,codes?codes.split(','):[],req.get('X-Recovery-User-Scope')??null,req.get('X-Recovery-User-Role'))));
       res.set('Cache-Control','private, no-store');return res.json(recovery);
     }
     const markets = await listActiveMarkets(db);
@@ -390,6 +391,7 @@ router.post('/users/:id/resend-invitation', ...marketAuthorityGuard, async (req,
         [req.params.id]
       );
       if (!user) throw new ProvisioningError(404, 'USER_NOT_FOUND', 'Utilisateur introuvable.');
+      if(anonymizedIdentity(user))throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Compte anonymisé.');
       if(prepared&&user.role!=='market_operator')throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Profil marché requis.');
       if (!user.account_activation_required) {
         throw new ProvisioningError(409, 'ACCOUNT_ALREADY_ACTIVATED', 'Compte déjà activé.');
@@ -422,12 +424,17 @@ router.put('/users/:id/role', ...marketAuthorityGuard, async (req, res, next) =>
 
     const marketCodes = parseMarketCodes(req.body);
     const marketScope = marketCodes ? null : parseMarketScope(req.body);
+    const marked=req.get('X-Management-Preparation')!==undefined;
+    if(marked&&(id===String(req.user.id)||marketScope||(role==='market_operator'?!marketCodes:!!marketCodes)))throw new ProvisioningError(400,'CENTRAL_USER_PREPARATION','Changement de profil préparé invalide.');
     const result = await withTransaction(async (client) => {
+      const prepared=await prepareCentralUserOperation(client,centralUserArgs(req,'role',id,marketCodes||[],role==='market_operator'?'manager':null,role));
       const { rows: [existing] } = await client.query(
         'SELECT id, full_name, email, role FROM users WHERE id = $1::uuid FOR UPDATE',
         [id]
       );
       if (!existing) throw new ProvisioningError(404, 'USER_NOT_FOUND', 'Utilisateur introuvable');
+      if(prepared&&anonymizedIdentity(existing))throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Compte anonymisé.');
+      if(prepared&&existing.role===role)throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Profil inchangé : aucune nouvelle décision.');
 
       if (role === 'market_operator' && existing.role !== 'market_operator' && !marketScope && !marketCodes) {
         throw new ProvisioningError(
@@ -459,8 +466,12 @@ router.put('/users/:id/role', ...marketAuthorityGuard, async (req, res, next) =>
       if (role !== 'market_operator') {
         await revokeAllOperatorScopes(client, { userId: id, revokedBy: req.user.id });
       }
+      if(prepared){
+        const active=(await listUserMarketScopeHistory(client,id)).filter(scope=>!scope.revoked_at);
+        await recordCentralUserOperation(client,prepared,{userId:id,resultRole:updatedUser.role,scopes:active});
+      }
       return { user: updatedUser, scopes };
-    });
+    },marked?req:undefined);
 
     log.info(`🔑 Admin changed role of ${result.user.email} to ${role} by ${req.user.email}`);
     res.json({
@@ -562,11 +573,27 @@ router.put('/users/:id/password', ...marketAuthorityGuard, async (req, res, next
     return res.status(400).json({ error: passwordPolicyError, code: 'WEAK_PASSWORD' });
   }
 
+    if(req.get('X-Management-Preparation')!==undefined){
+      if(id===String(req.user.id))throw new ProvisioningError(403,'CENTRAL_USER_AUTHORITY','Utilisez votre espace de sécurité personnel.');
+      if(Buffer.byteLength(password,'utf8')>72)throw new ProvisioningError(400,'WEAK_PASSWORD','Mot de passe trop long pour le stockage sécurisé.');
+      await withTransaction(async client=>{
+        const prepared=await prepareCentralUserOperation(client,centralUserArgs(req,'password',id,[],null));
+        const {rows:[user]}=await client.query('SELECT id,email,password_hash,account_activation_required FROM users WHERE id=$1::uuid FOR UPDATE',[id]);
+        if(!user||anonymizedIdentity(user)||user.account_activation_required!==false||!user.password_hash)throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Compte non activé ou indisponible.');
+        if(await bcrypt.compare(password,user.password_hash))throw new ProvisioningError(400,'SAME_PASSWORD','Le nouveau mot de passe doit être différent.');
+        const changed=await setUserPasswordHash(client,{userId:id,passwordHash:await bcrypt.hash(password,PASSWORD_HASH_ROUNDS)});
+        await revokeUserActionTokens(client,id);
+        await recordCentralUserOperation(client,prepared,{userId:id,credentialChanged:changed.rowCount===1});
+      },req);
+      invalidateUserCache(id);
+      return res.json({success:true,user_id:id});
+    }
     const { rows: [existing] } = await db.query(
       'SELECT id, full_name, email, password_hash FROM users WHERE id = $1::uuid',
       [id]
     );
     if (!existing) return res.status(404).json({ error: 'Utilisateur introuvable' });
+    if(anonymizedIdentity(existing))return res.status(409).json({error:'Compte anonymisé'});
 
     if (id === req.user.id) {
       if (!current_password) {
@@ -606,7 +633,7 @@ router.put('/users/:id/password', ...marketAuthorityGuard, async (req, res, next
       success: true,
       message: `Mot de passe ${id === req.user.id ? 'modifié' : 'réinitialisé'} pour ${existing.full_name}`,
     });
-  } catch(err) { next(err); }
+  } catch(err) { if (!sendProvisioningError(res,err)) next(err); }
 });
 
 // ─── DELETE /api/admin/users/:id ───────────────────────────────────
@@ -614,6 +641,23 @@ router.delete('/users/:id', ...guard, async (req, res, next) => {
   try {
     const { id } = req.params;
     if (id === req.user.id) return res.status(400).json({ error: 'Vous ne pouvez pas supprimer votre propre compte' });
+    // V44 prepared deletion is deliberately retention-safe: anonymize, never
+    // detach historical facts or perform the legacy best-effort hard cleanup.
+    if(req.get('X-Management-Preparation')!==undefined){
+      await withTransaction(async client=>{
+        const prepared=await prepareCentralUserOperation(client,centralUserArgs(req,'anonymize',id,[],null));
+        const {rows:[user]}=await client.query('SELECT id,email,role FROM users WHERE id=$1::uuid FOR UPDATE',[id]);
+        if(!user||anonymizedIdentity(user)||user.role==='admin')throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Compte absent, déjà anonymisé ou administrateur protégé.');
+        await revokeAllOperatorScopes(client,{userId:id,revokedBy:req.user.id});
+        await revokeUserActionTokens(client,id);
+        const changed=await anonymizeUser(client,id);
+        const {rows:[after]}=await client.query('SELECT id,email,phone,whatsapp_phone,password_hash,account_activation_required,credentials_changed_at FROM users WHERE id=$1::uuid',[id]);
+        const scopes=(await listUserMarketScopeHistory(client,id)).filter(s=>!s.revoked_at);
+        await recordCentralUserOperation(client,prepared,{userId:id,scopes,anonymized:changed.rowCount===1&&anonymizedIdentity(after)&&after.phone===null&&after.whatsapp_phone===null&&after.password_hash===''&&after.account_activation_required===true&&!!after.credentials_changed_at});
+      },req);
+      invalidateUserCache(id);
+      return res.json({success:true,user_id:id,type:'soft_delete'});
+    }
     const { rows: [user] } = await db.query('SELECT id, full_name, email, role FROM users WHERE id = $1::uuid', [id]);
     if (!user) return res.status(404).json({ error: 'Utilisateur introuvable' });
     const { rows: [{ count: orderCount }] } = await db.query('SELECT COUNT(*) FROM orders WHERE user_id = $1::uuid', [id]);
@@ -632,6 +676,7 @@ router.delete('/users/:id', ...guard, async (req, res, next) => {
     if (Number(orderCount) > 0 || hasScopeHistory || hasWalletMovements) {
       await withTransaction(async (client) => {
         await revokeAllOperatorScopes(client, { userId: id, revokedBy: req.user.id });
+        await revokeUserActionTokens(client,id);
         await anonymizeUser(client, id);
       });
       log.info(`🗑️ Admin soft-deleted user ${user.email} by ${req.user.email}`);
@@ -672,7 +717,7 @@ router.delete('/users/:id', ...guard, async (req, res, next) => {
     await deleteUser(db, id);
     log.info(`🗑️ Admin hard-deleted user ${user.email} by ${req.user.email}`);
     res.json({ success: true, message: `Utilisateur ${user.full_name} supprimé définitivement`, type: 'hard_delete', deleted: { id, email: user.email, full_name: user.full_name } });
-  } catch(err) { next(err); }
+  } catch(err) { if (!sendProvisioningError(res,err)) next(err); }
 });
 
 // Autorités globales (Catalogue, Tableau de bord, Signal de décision, Prix, Sourcing) : accordées / retirées par un admin,

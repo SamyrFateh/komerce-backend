@@ -25,7 +25,17 @@
     return window.V43StockView({tab,esc,rows:rows?.map(entry=>entry.cells)??null,note,search,countLabel:countLabel(rows),
       canOpen:index=>Boolean(rows?.[index]),scopeLabel:market==='ALL'||tab==='Invendus'?'Tous les marchés autorisés':'Marché '+market});
   }
-  function renderList(){main.innerHTML=view(filtered()).list();}
+  const imageUrl=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}};
+  function renderBusinessRows(rows){
+    const target=main.querySelector?.('[data-stock-results]');if(!target||!rows)return;
+    const available=tab==='Disponible',cols=['Produit','Marché',available?'État commercial':'État',available?'Stock physique':'Canal'];
+    target.innerHTML='<div class="km-stock-register"><table class="table km-business-table"><thead><tr>'+cols.map(c=>'<th scope="col">'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((entry,i)=>{
+      const url=imageUrl(entry.image),identity='<button type="button" class="km-product-link" data-b4-open="'+i+'">'+(url?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="'+esc(url)+'">':'')+'<span>'+esc(entry.name??entry.cells[0])+'</span></button>';
+      const label=available?({ENABLED:'Exposé',DISABLED:'Masqué'}[entry.cells[1]]??entry.cells[1]):entry.cells[1];
+      return '<tr><td data-label="Produit">'+identity+'</td><td data-label="Marché">'+esc(entry.market??'Non projeté')+'</td><td data-label="'+cols[2]+'">'+esc(label)+'</td><td data-label="'+cols[3]+'"'+(available?' class="km-number"':'')+'>'+esc(available?entry.quantity??'Non projeté':entry.cells[2])+'</td></tr>';
+    }).join('')+(rows.length?'':'<tr><td colspan="4">Aucun produit dans ce périmètre.</td></tr>')+'</tbody></table></div>';
+  }
+  function renderList(){const rows=filtered();main.innerHTML=view(rows).list();renderBusinessRows(rows);}
   async function draw(){
     pending?.abort();
     pending=new AbortController();
@@ -41,7 +51,7 @@
         const data=await read('/api/unsold',signal);
         if(!Array.isArray(data))throw Error('Registre indisponible');
         message='Registre de tous les marchés autorisés. Le sélecteur de marché s’applique au stock disponible.';
-        rows=data.map(row=>({id:row.id,cells:[row.product_name+(row.market_code?' · '+row.market_code:''),row.status,row.channel],detail:[
+        rows=data.map(row=>({id:row.id,name:row.product_name,market:row.market_code,cells:[row.product_name+(row.market_code?' · '+row.market_code:''),row.status,row.channel],detail:[
           ['Produit',row.product_name],['État',row.status],['Canal',row.channel],
           ['Référence commande',row.order_ref],['Prix proposé (KMF)',row.unsold_price_kmf]
         ]}));
@@ -50,7 +60,7 @@
         const pages=await Promise.all(scoped.map(async code=>{
           const page=await read('/api/markets/'+encodeURIComponent(code)+'/local-stock',signal);
           if(page?.market?.code!==code||!Array.isArray(page.stock))throw Error('Périmètre indisponible');
-          return page.stock.map(row=>({cells:[row.name+' · '+code,row.commercial_exposure,row.qty_physical==null?'Non projeté':row.qty_physical+' unité(s) physiques'],detail:[
+          return page.stock.map(row=>({name:row.name,market:code,image:row.image_url,quantity:row.qty_physical,cells:[row.name+' · '+code,row.commercial_exposure,row.qty_physical==null?'Non projeté':row.qty_physical+' unité(s) physiques'],detail:[
             ['Produit',row.name],['Marché',code],['État commercial',row.commercial_exposure],
             ['Unités physiques',row.qty_physical],['Lieu',row.location]
           ]}));
@@ -167,7 +177,7 @@
     search=event.target.value;
     const rows=filtered();
     main.querySelector('#match-count').textContent=countLabel(rows);
-    main.querySelector('[data-stock-results]').innerHTML=view(rows).rows();
+    renderBusinessRows(rows);
   });
   main.addEventListener('click',event=>{
     if(event.target.closest('[data-unsold-message]')){void prepareMessage();return;}

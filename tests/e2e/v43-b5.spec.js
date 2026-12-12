@@ -18,7 +18,7 @@ async function mount(page,id,session=caps,reads=[]){
  if(u.pathname.endsWith('/network/relais'))return r.fulfill({json:{market:{code:'KM'},relais:[{name:'Relais test',address:'Adresse test',is_active:true}]}});
  if(u.pathname==='/api/admin/communications')return r.fulfill({json:{market_code:u.searchParams.get('market'),total:2,records:[{id:'invoice:11111111-1111-4111-8111-111111111111',kind:'doc',category:'Facture',market_code:'KM',reference:'FAC-1',client_id:'22222222-2222-4222-8222-222222222222',order_reference:'K000001',emitted_at:'2026-11-29T10:00:00Z',state:'generated',pdf_ready:true,amount:'12 EUR'},{id:'outbound:33333333-3333-4333-8333-333333333333',kind:'notif',category:'Commandes',market_code:'KM',event:'order_created',channel:'WhatsApp',state:'sent',order_reference:'K000001',emitted_at:'2026-11-29T10:01:00Z'}]}});
  if(u.pathname==='/api/admin/markets')return r.fulfill({json:{markets:[{code:'KM',name:'Comores',currency:'KMF',lifecycle_status:'ACTIVE',assignment_status:'ACTIVE'},{code:'DJ',name:'Djibouti',currency:'DJF',lifecycle_status:'PLANNED'}]}});
- if(u.pathname.endsWith('/control-plane'))return r.fulfill({json:{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true}}});
+ if(u.pathname.endsWith('/control-plane'))return r.fulfill({json:{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true,platform:{ready:true,blockers:[]},operations:{ready:true,blockers:[]}}}});
  if(u.pathname.endsWith('/team'))return r.fulfill({json:{market:{code:'KM'},members:[]}});
  if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:[{market:{code:'KM'},members:[{full_name:'Equipe KM',user_role:'market_operator',status:'ACTIVE',is_operating_lead:true}]}]}});
  if(u.pathname==='/api/admin/users'){const role=u.searchParams.get('role');return r.fulfill({json:role==='agent_hub'?{total:1,users:[{role,full_name:'Agent test',email:'agent@example.test',account_activation_required:true,market_scopes:[{market_code:'KM'}]}]}:{total:0,users:[]}});}
@@ -27,7 +27,7 @@ async function mount(page,id,session=caps,reads=[]){
  await page.goto(ORIGIN+'/dashboards/v43/'+id+'/index.html');}
 test('Documentation : parcours autorisé, pas de lecture métier',async({page})=>{const reads=[];await mount(page,'docs',caps,reads);await expect(page.getByRole('heading',{name:'Procédures par responsabilité'})).toBeVisible();await expect(page.locator('[data-km-nav="hub"]')).toBeVisible();await expect(page.locator('[data-km-nav="shipping"]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
 test('Paramètres : renvois propriétaires du rendu final, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'settings',caps,reads);await expect(page.getByText('Référentiel de devises et autorité FX')).toBeVisible();await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
-test('Certifications : registre direct, décision runtime, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'providers',caps,reads);await expect(page.getByText('Refusé · GAP')).toBeVisible();await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities','/api/admin/providers/capabilities']);});
+test('Certifications : registre direct, décision runtime, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'providers',caps,reads);await expect(page.locator('.km-certification-group')).toHaveCount(1);await page.locator('.km-certification-group summary').click();await expect(page.getByText('Refusé · GAP')).toBeVisible();await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities','/api/admin/providers/capabilities']);});
 test('Accès direct sans destination : refus sans lecture métier',async({page})=>{const reads=[];await mount(page,'settings',{...caps,destinations:[]},reads);await expect(page.locator('[data-v43-denied]')).toBeVisible();expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
 
 // Comparaison finale de ce premier sous-lot à données équivalentes. Les lectures
@@ -132,6 +132,10 @@ test('Marchés : registre, dossier propriétaire et accès, sans écriture',asyn
  await page.locator('[data-b5-market-open="KM"]').click();
  await expect(page.getByText('Préparation et prérequis d’ouverture')).toBeVisible();
  await expect(page.getByText('Prêt à l’ouverture')).toBeVisible();
+ const readiness=page.locator('[data-market-readiness]');
+ await expect(readiness.getByRole('heading',{name:'Plateforme'})).toBeVisible();
+ await expect(readiness.getByRole('heading',{name:'Exploitation'})).toBeVisible();
+ await expect(readiness).not.toContainText('Non vérifié');
  await page.getByRole('button',{name:'Équipe & accès'}).click();
  await expect(page.getByRole('heading',{name:'Équipe et accès au marché'})).toBeVisible();
  await expect(page.getByText('Equipe KM').first()).toBeVisible();
@@ -183,4 +187,75 @@ test('Documentation et Achats conservent leurs lectures sans cadre historique',a
  await expect(page.getByRole('heading',{name:'Bons de commande récents'})).toBeVisible();
  await expect(page.locator('details,iframe')).toHaveCount(0);
  expect(assets).toEqual([]);
+});
+
+
+test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre historique',async({page})=>{
+ const origin='http://localhost:3917',actor='11111111-1111-4111-8111-111111111111',target='22222222-2222-4222-8222-222222222222';
+ let active=[],writes=[];
+ const user={id:target,role:'market_operator',full_name:'Responsable test',email:'responsable@example.test',account_activation_required:false};
+ let proof=null;
+ await page.route(origin+'/**',async r=>{
+  const req=r.request(),u=new URL(req.url()),method=req.method();
+  if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
+  if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:caps});
+  if(u.pathname==='/api/auth/me')return r.fulfill({json:{id:actor,role:'admin'}});
+  if(u.pathname==='/api/admin/users/markets')return r.fulfill({json:req.headers()['x-recovery-user-operation']?{user_recovery:proof}:{markets:[{code:'KM',name:'Comores'}]}});
+  if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:[]}});
+  if(u.pathname==='/api/admin/users')return r.fulfill({json:u.searchParams.get('role')===user.role?{total:1,users:[{...user,market_scopes:active}]}:{total:0,users:[]}});
+  if((u.pathname==='/api/admin/users/'+target+'/password'&&method==='PUT')||(u.pathname==='/api/admin/users/'+target&&method==='DELETE')){
+   const operation=method==='PUT'?'password':'anonymize';
+   proof={state:'COMMITTED',actor_id:actor,correlation_id:req.headers()['x-correlation-id'],operation,target_id:target,market_codes:[],scope_role:null,user_id:target,invitation_sent:null};
+   writes.push({operation,actor:req.headers()['x-delegation-actor'],preparation:req.headers()['x-management-preparation']});
+   if(operation==='anonymize'){user.full_name='[Compte supprimé]';user.email='deleted_'+target+'@komerce.deleted';user.account_activation_required=true;active=[];}
+   return r.fulfill({json:{success:true,user_id:target,...(operation==='anonymize'?{type:'soft_delete'}:{})}});
+  }
+  if(u.pathname==='/api/admin/users/'+target+'/role'&&method==='PUT'){
+   writes.push({body:req.postDataJSON(),actor:req.headers()['x-delegation-actor'],preparation:req.headers()['x-management-preparation']});
+   user.role=req.postDataJSON().role;active=[];return r.fulfill({json:{success:true,user}});
+  }
+  if(u.pathname==='/api/admin/users/'+target+'/market-scopes'){
+   if(method==='POST'){
+    writes.push({body:req.postDataJSON(),actor:req.headers()['x-delegation-actor'],preparation:req.headers()['x-management-preparation']});
+    active=[{market_code:'KM',scope_role:'viewer'}];return r.fulfill({json:{success:true}});
+   }
+   return r.fulfill({json:{user,active,history:active}});
+  }
+  return r.fulfill({status:403});
+ });
+ await page.goto(origin+'/dashboards/v43/users/index.html');
+ await expect(page.getByRole('button',{name:'+ Inviter un responsable marché'})).toBeEnabled();
+ await page.getByRole('button',{name:'Responsable test',exact:true}).click();
+ const dialog=page.locator('dialog[open]');
+ await expect(dialog.getByRole('heading',{name:'Responsable test'})).toBeVisible();
+ await expect(dialog.locator('iframe')).toHaveCount(0);
+ await dialog.getByLabel('Niveau',{exact:true}).selectOption('viewer');
+ await dialog.getByRole('button',{name:'Enregistrer l’affectation'}).click();
+ await expect(dialog.getByText('Affectation enregistrée et relue.')).toBeVisible();
+ await expect(dialog.getByText('KM · Lecture',{exact:true})).toBeVisible();
+ expect(writes).toEqual([{body:{market_code:'KM',scope_role:'viewer'},actor,preparation:'user-v43'}]);
+ expect(await page.evaluate(a=>localStorage.getItem('km-v43-central-management:'+a),actor)).toBeNull();
+ await dialog.getByLabel('Nouveau profil',{exact:true}).selectOption('finance');
+ page.once('dialog',d=>d.accept());
+ await dialog.getByRole('button',{name:'Confirmer le changement de profil'}).click();
+ await expect(dialog.getByText('Profil et affectations enregistrés et relus.')).toBeVisible();
+ await expect(dialog.getByText('Profil : finance',{exact:true})).toBeVisible();
+ await expect(dialog.getByText('Aucune affectation active.')).toBeVisible();
+ expect(writes[1]).toEqual({body:{role:'finance'},actor,preparation:'user-v43'});
+ await dialog.getByLabel('Nouveau mot de passe',{exact:true}).fill('TestSecret987');
+ await dialog.getByLabel('Confirmer le mot de passe',{exact:true}).fill('TestSecret987');
+ page.once('dialog',d=>d.accept());
+ await dialog.getByRole('button',{name:'Réinitialiser le mot de passe'}).click();
+ await expect(dialog.getByText('Mot de passe réinitialisé ; preuve serveur relue.')).toBeVisible();
+ await expect(dialog.getByLabel('Nouveau mot de passe',{exact:true})).toHaveValue('');
+ expect(writes[2]).toEqual({operation:'password',actor,preparation:'user-v43'});
+ await dialog.getByLabel('Saisir l’adresse e-mail du compte pour confirmer').fill('responsable@example.test');
+ page.once('dialog',d=>d.accept());
+ await dialog.getByRole('button',{name:'Anonymiser définitivement'}).click();
+ await expect(dialog.getByText('Compte anonymisé ; preuve serveur relue.')).toBeVisible();
+ await expect(dialog.getByText('Compte anonymisé définitivement · accès désactivé.')).toBeVisible();
+ expect(writes[3]).toEqual({operation:'anonymize',actor,preparation:'user-v43'});
+ expect(await page.evaluate(a=>localStorage.getItem('km-v43-central-management:'+a),actor)).toBeNull();
+ await dialog.getByRole('button',{name:'Fermer',exact:true}).click();
+ await expect(page.locator('dialog[open]')).toHaveCount(0);
 });

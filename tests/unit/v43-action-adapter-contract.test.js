@@ -179,3 +179,23 @@ test('un report échu ne confirme jamais un accusé même avec une échéance id
     ]});
   await expect(adapter.verifySignal(read,{market:'KM',role,actor,ref,expected:'snoozed',snoozedUntil:date,receiptVersion:date})).resolves.toBe('different');
 });
+
+test('filtre priorité transmis aux deux lectures, jamais hors périmètre', async () => {
+  const calls = [];
+  const state = await adapter.load(route(calls), { market: 'KM', severity: 'critical' });
+  expect(state.severity).toBe('critical');
+  expect(calls.slice(1).sort()).toEqual(['/api/admin/action-center/market/KM?severity=critical', '/api/admin/action-center/market/KM?status=resolved&severity=critical']);
+  calls.length = 0;
+  expect((await adapter.load(route(calls), { market: 'ZZ', severity: 'critical' })).denied).toBe(true);
+  expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
+  await expect(adapter.load(route(calls), { market: 'KM', severity: 'unknown' })).rejects.toThrow('Invalid severity filter');
+});
+
+test('un résultat alertes retourné pour un autre marché ne peut pas être affiché', () => {
+  const active=fx.workspace('KM', model, null);
+  const history=fx.workspace('CM', model, 'resolved');
+  const s=adapter.build({caps:caps('admin'),market:'CM',data:{active,history}});
+  expect(s.active).toBeNull();
+  expect(s.scope).toBeNull();
+  expect(s.history.total).toBe(1);
+});

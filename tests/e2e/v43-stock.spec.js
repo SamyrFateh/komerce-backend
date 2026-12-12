@@ -12,8 +12,8 @@ async function mount(page,session,reads){
     if(pathname.startsWith('/dashboards/v43/'))return route.fulfill({path:path.join(files,pathname.slice('/dashboards/v43/'.length))});
     reads.push(pathname);
     if(pathname==='/api/market-delegation/session/capabilities')return route.fulfill({json:session});
-    if(pathname==='/api/markets/KM/local-stock')return route.fulfill({json:{market:{code:'KM'},stock:[{name:'Casque',commercial_exposure:'LOCAL_ACTIVE',qty_physical:3}]}});
-    if(pathname==='/api/markets/CG/local-stock')return route.fulfill({json:{market:{code:'CG'},stock:[{name:'Lampe',commercial_exposure:'LOCAL_ACTIVE',qty_physical:1}]}});
+    if(pathname==='/api/markets/KM/local-stock')return route.fulfill({json:{market:{code:'KM'},stock:[{name:'Casque',commercial_exposure:'ENABLED',qty_physical:3}]}});
+    if(pathname==='/api/markets/CG/local-stock')return route.fulfill({json:{market:{code:'CG'},stock:[{name:'Lampe',commercial_exposure:'ENABLED',qty_physical:1}]}});
     if(pathname==='/api/unsold')return route.fulfill({json:[{product_name:'Câble',status:'available',channel:'reseller',client_phone:'information non projetée'}]});
     return route.fulfill({status:404});
   });
@@ -27,10 +27,11 @@ async function selectMarket(page,market){
 test('Stock local : un seul marché après sélection et registre invendus borné',async({page})=>{
   const reads=[];
   await mount(page,central,reads);
-  await expect(page.getByText('Lampe · CG')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Lampe',exact:true})).toBeVisible();
+  await expect(page.locator('tr').filter({has:page.getByRole('button',{name:'Lampe',exact:true})}).locator('[data-label="Marché"]')).toHaveText('CG');
   await selectMarket(page,'KM');
-  await expect(page.getByText('Lampe · CG')).toHaveCount(0);
-  await expect(page.getByText('3 unité(s) physiques')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Lampe',exact:true})).toHaveCount(0);
+  await expect(page.locator('tr').filter({has:page.getByRole('button',{name:'Casque',exact:true})}).locator('[data-label="Stock physique"]')).toHaveText('3');
   await page.getByRole('button',{name:'Invendus'}).click();
   await expect(page.getByText('Registre de tous les marchés autorisés.',{exact:false})).toBeVisible();
   expect(reads).toContain('/api/unsold');
@@ -52,10 +53,10 @@ test('Stock local : recherche et retour du détail sur la même liste',async({pa
   await mount(page,central,reads);
   const search=page.getByRole('searchbox',{name:'Rechercher dans les dossiers'});
   await search.fill('Casque');
-  await expect(page.getByText('Lampe · CG')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Lampe',exact:true})).toHaveCount(0);
   await expect(page.getByText('1 dossier(s) affiché(s)')).toBeVisible();
   const before=reads.length;
-  await page.getByRole('button',{name:'Ouvrir ↗'}).click();
+  await page.getByRole('button',{name:'Casque',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Casque · KM'})).toBeVisible();
   await expect(page.getByText('Unités physiques',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Retour au stock'}).click();
