@@ -18,6 +18,27 @@ for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
  if(!permitted||details.code!==code||!state.codes.includes(code))control.remove();
 }
 if(id==='users'&&state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
+if(id==='providers'&&state.central&&Array.isArray(state.certificationRows))mountCertificationGroups();
+}
+function mountCertificationGroups(){
+ const panel=[...main.querySelectorAll('.panel')].find(p=>p.querySelector('h2')?.textContent==='Certifications des prestataires');
+ const sheet=panel?.querySelector('.sheet');if(!sheet)return;
+ const add=(parent,tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;parent.append(n);return n;};
+ const root=document.createElement('div');root.className='km-certification-groups';
+ const groups=new Map();
+ for(const row of state.certificationRows){const key=row[0];if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
+ if(!groups.size)add(root,'p','Aucune certification projetée.');
+ for(const [provider,records] of groups){
+  const block=add(root,'details');block.className='km-certification-group';
+  const summary=add(block,'summary');add(summary,'strong',provider);
+  const allow=records.filter(r=>r[3]==='Autorisé').length,deny=records.filter(r=>String(r[3]).startsWith('Refusé · ')).length;
+  add(summary,'span',records.length+' capacité(s) · '+allow+' autorisée(s) · '+deny+' refusée(s) · '+(records.length-allow-deny)+' non projetée(s)');
+  const table=add(block,'table');table.className='table km-business-table';
+  const header=add(add(table,'thead'),'tr');for(const title of ['Capacité','Preuve documentée','Décision runtime']){const th=add(header,'th',title);th.scope='col';}
+  const body=add(table,'tbody');
+  for(const row of records){const tr=add(body,'tr');for(let i=1;i<4;i++){const td=add(tr,'td',row[i]);td.dataset.label=['Capacité','Preuve documentée','Décision runtime'][i-1];if(i===3)td.className=row[i]==='Autorisé'?'km-runtime-allowed':String(row[i]).startsWith('Refusé · ')?'km-runtime-denied':'';}}
+ }
+ sheet.replaceWith(root);
 }
 function wrapLegacyActions(){
  for(const button of main.querySelectorAll?.('[data-b5-market-manager],[data-b5-market-control],[data-b5-doc-guide]')||[]){
