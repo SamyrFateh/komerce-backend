@@ -78,7 +78,8 @@ if (!process.env.DATABASE_URL) {
         await seedArticle(c, 'ART0003', { relaisId: relais1, units: 3, label: 'ART-0003' }); // KM-PO-0090, répartie sur deux KOMBOX
         await seedArticle(c, 'ART0006', { relaisId: relais1, units: 1, label: 'ART-0006' }); // KM-PO-0091
         await seedArticle(c, 'OTHER', { relaisId: relais2, units: 1, label: 'AUTRE-RELAIS' });
-        for (const [key, ref] of [['A', `${tag}-KM-AJ01-M-001`], ['B', `${tag}-KM-AJ01-M-002`]]) {
+        await seedArticle(c, 'MANUAL', { relaisId: relais1, units: 2, label: 'MANUAL' });
+        for (const [key, ref] of [['A', `${tag}-KM-AJ01-M-001`], ['B', `${tag}-KM-AJ01-M-002`], ['M', `${tag}-KM-AJ01-M-003`]]) {
           boxes[key] = id();
           await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'MARKET_PARCEL','RECEIVED',$3)", [boxes[key], ref, km]);
         }
@@ -123,6 +124,39 @@ if (!process.env.DATABASE_URL) {
       expect(Number(done.box.gross_weight_kg)).toBe(4.25);
       expect(done.placements).toEqual(partial.placements);
       expect(done.events).toBeGreaterThan(partial.events);
+    });
+
+    test('G6 N36 — KOMBOX clavier : même writer, provenance et unicité de l’étiquette en PG',async()=>{
+      const {rows:labels}=await q('SELECT id,short_alias FROM hub_scan_labels WHERE allocation_id=$1 ORDER BY unit_number',[alloc.MANUAL]);
+      const first=labels[0], second=labels[1];
+      const read=async()=> (await q(`SELECT
+        ARRAY(SELECT to_jsonb(p) FROM hub_physical_unit_placements p WHERE p.allocation_id=$1 ORDER BY p.id) AS placements,
+        ARRAY(SELECT to_jsonb(s) FROM hub_scan_label_box_scans s JOIN hub_scan_labels l ON l.id=s.label_id WHERE l.allocation_id=$1 ORDER BY s.label_id) AS labels,
+        ARRAY(SELECT to_jsonb(e) FROM hub_custody_events e WHERE e.physical_unit_id=$2 ORDER BY e.id) AS custody`,[alloc.MANUAL,boxes.M])).rows[0];
+      const move=(label,method,ref)=>db.withTransaction(c=>identity.moveAllocationQuantity(c,{
+        fromUnitId:inbound.MANUAL,toUnitId:boxes.M,allocationId:alloc.MANUAL,quantity:1,operationType:'REPACK',
+        evidenceMethod:method,evidenceCode:label.short_alias,evidenceRef:ref,actorId:user
+      }));
+      const before=await read();
+      await expect(move(first,'MANUAL','court')).rejects.toMatchObject({code:'HUB_BOX_ARTICLE_QR_REQUIRED'});
+      expect(await read()).toEqual(before);
+      await move(first,'MANUAL','Saisie clavier volontaire G6');
+      const manual=await read();
+      const active=state=>state.placements.filter(p=>p.physical_unit_id===boxes.M&&p.removed_at===null);
+      expect(active(manual)).toEqual([expect.objectContaining({quantity:1,evidence_method:'MANUAL',evidence_code:first.short_alias,evidence_ref:'Saisie clavier volontaire G6'})]);
+      expect(manual.labels).toHaveLength(1);
+      expect(manual.labels[0].label_id).toBe(first.id);
+      expect(manual.custody.length).toBeGreaterThan(before.custody.length);
+      await expect(move(first,'MANUAL','Saisie clavier volontaire G6')).rejects.toMatchObject({code:'HUB_BOX_ITEM_LABEL_ALREADY_USED'});
+      expect(await read()).toEqual(manual);
+      await move(second,'SCAN');
+      const both=await read();
+      expect(active(both)).toEqual(expect.arrayContaining([
+        expect.objectContaining({quantity:1,evidence_method:'MANUAL',evidence_code:first.short_alias}),
+        expect.objectContaining({quantity:1,evidence_method:'SCAN',evidence_code:second.short_alias})
+      ]));
+      expect(active(both)).toHaveLength(2);
+      expect(both.labels).toHaveLength(2);
     });
   });
 }
