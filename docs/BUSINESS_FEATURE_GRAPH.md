@@ -81,7 +81,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 779 | 779 | 0 |
+| backend | 36 | 36 | 782 | 782 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 108 | 108 | 0 |
 
@@ -223,7 +223,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 48
 - routes: 29
 - migrations: 3
-- dash: 348
+- dash: 349
 - tests: 304
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
@@ -532,7 +532,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - boutique: 4
 - tests: 45
 - tables owned (lifecycle): 13 — `market_payment_providers`, `market_central_collection_modes`, `cash_collections`, `cash_deposit_allocations`, `cash_deposits`, `market_cash_destinations`, `cash_confirmation_controls`, `mobile_money_transactions`, `paypal_events_processed`, `stripe_events_processed`, `cash_custody_losses`, `cash_custody_receipts`, `market_payment_accounts`
-- tables written: 13
+- tables written: 14
 - interfaces exposed: 25
 - internal APIs: 0
 - dependencies (consumes): 15 — auth-identity, incident-management, infrastructure, platform-ops, auth, refunds, documents, notifications, business-rules, orders, market, logistics, loyalty, purchasing, market-delegation
@@ -594,8 +594,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - migrations: 21
 - scripts: 14
 - tests: 102
-- tables owned (lifecycle): 16 — `suppliers`, `purchase_lines`, `purchase_orders`, `product_suppliers`, `purchase_order_authorizations`, `hub_authorization_grants`, `purchase_order_stage_notes`, `supplier_execution_payments`, `supplier_payment_settlements`, `manual_purchase_executions`, `purchase_variance_decisions`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`
-- tables written: 16
+- tables owned (lifecycle): 19 — `suppliers`, `purchase_lines`, `purchase_orders`, `product_suppliers`, `purchase_order_authorizations`, `hub_authorization_grants`, `purchase_order_stage_notes`, `supplier_execution_payments`, `supplier_payment_settlements`, `provider_health_hourly`, `provider_health_state`, `purchasing_retry_state`, `manual_purchase_executions`, `purchase_variance_decisions`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`
+- tables written: 20
 - interfaces exposed: 25
 - internal APIs: 14
 - dependencies (consumes): 15 — documents, supplier-connectivity, external-provider-contracts, sourcing, catalog, infrastructure, orders, business-rules, auth, dashboard, market, economic-engine, notifications, incident-management, logistics
@@ -639,7 +639,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 2
 - routes: 1
 - tests: 9
-- tables owned (lifecycle): 4 — `market_settlements`, `hub_internal_invoices`, `market_settlement_events`, `finance_operation_closures`
+- tables owned (lifecycle): 4 — `market_settlements`, `finance_operation_closures`, `hub_internal_invoices`, `market_settlement_events`
 - tables written: 4
 - interfaces exposed: 9
 - internal APIs: 5
@@ -815,7 +815,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `exchange_rates` | `economic-engine` | single-writer | economic-engine | dashboard |
 | `fabrics` | `platform-ops` | single-writer | platform-ops | economic-engine |
 | `finance_config` | `economic-engine` | multi-writer-resolved-by-classification-signal | economic-engine, infrastructure | loyalty |
-| `finance_operation_closures` | `settlement` | declared-table-owner | settlement | — |
+| `finance_operation_closures` | `settlement` | declared-table-owner | payments, purchasing, settlement | — |
 | `financial_movement_documents` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `financial_movements` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `fx_public_reference_quotes` | `market` | declared-table-owner | market | — |
@@ -932,12 +932,15 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `product_variants` | `catalog` | declared-table-owner | catalog | economic-engine, logistics, market-autonomy, orders, sourcing |
 | `products` | `catalog` | declared-table-owner | catalog, dashboard, logistics | auth-identity, customs, documents, economic-engine, inventory, local-stock, market-autonomy, market-delegation, orders, platform-ops, purchasing, recommendations, refunds, shared-cart, sourcing, unsold-resolution |
 | `provider_credentials` | `sourcing` | declared-table-owner | sourcing | — |
+| `provider_health_hourly` | `purchasing` | declared-table-owner | purchasing | — |
+| `provider_health_state` | `purchasing` | declared-table-owner | purchasing | — |
 | `providers` | `providers-services` | single-writer | providers-services | market-delegation |
 | `purchase_lines` | `purchasing` | declared-table-owner | purchasing | dashboard, logistics, refunds |
 | `purchase_order_authorizations` | `purchasing` | declared-table-owner | purchasing | logistics |
 | `purchase_order_stage_notes` | `purchasing` | declared-table-owner | purchasing | — |
 | `purchase_orders` | `purchasing` | declared-table-owner | purchasing | dashboard, logistics, refunds |
 | `purchase_variance_decisions` | `purchasing` | declared-table-owner | purchasing | — |
+| `purchasing_retry_state` | `purchasing` | declared-table-owner | purchasing | — |
 | `recipients` | `orders` | multi-writer-resolved-by-classification-signal | dashboard, orders | documents, economic-engine, logistics, notifications |
 | `refund_execution_intents` | `refunds` | single-writer | refunds | orders |
 | `refunds` | `refunds` | single-writer | refunds | documents, economic-engine, orders |
@@ -2473,7 +2476,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2746 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2747 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 15 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_

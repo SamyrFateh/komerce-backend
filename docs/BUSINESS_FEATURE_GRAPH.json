@@ -5906,6 +5906,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/logistics-presentation.js",
+        "resolvedPath": "public/dashboards/v44/bridge/logistics-presentation.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/relay.js",
         "resolvedPath": "public/dashboards/v44/bridge/relay.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -12383,7 +12390,7 @@
         "category": "services",
         "declared": "services/g6-local-recipe-scope-guard.js",
         "resolvedPath": "services/g6-local-recipe-scope-guard.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "infrastructure",
@@ -24101,14 +24108,14 @@
         "category": "services",
         "declared": "services/sourcing-global-access-admin.js",
         "resolvedPath": "services/sourcing-global-access-admin.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "sourcing",
         "category": "services",
         "declared": "services/global-authority-grants-admin.js",
         "resolvedPath": "services/global-authority-grants-admin.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "sourcing",
@@ -56411,7 +56418,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2746
+        "filesObserved": 2747
       },
       "boutique": {
         "filesObserved": 221,
@@ -60358,6 +60365,31 @@
       "lifecycleOwner": "payments",
       "resolution": "single-writer"
     },
+    "finance_operation_closures": {
+      "writers": [
+        {
+          "feature": "payments",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": true
+        },
+        {
+          "feature": "purchasing",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": true
+        },
+        {
+          "feature": "settlement",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "settlement",
+      "resolution": "declared-table-owner"
+    },
     "mobile_money_transactions": {
       "writers": [
         {
@@ -60487,6 +60519,45 @@
       "readers": [],
       "lifecycleOwner": "purchasing",
       "resolution": "single-writer"
+    },
+    "provider_health_hourly": {
+      "writers": [
+        {
+          "feature": "purchasing",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "purchasing",
+      "resolution": "declared-table-owner"
+    },
+    "provider_health_state": {
+      "writers": [
+        {
+          "feature": "purchasing",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "purchasing",
+      "resolution": "declared-table-owner"
+    },
+    "purchasing_retry_state": {
+      "writers": [
+        {
+          "feature": "purchasing",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "purchasing",
+      "resolution": "declared-table-owner"
     },
     "manual_purchase_executions": {
       "writers": [
@@ -60632,19 +60703,6 @@
       "resolution": "declared-table-owner"
     },
     "market_settlement_events": {
-      "writers": [
-        {
-          "feature": "settlement",
-          "mode": "RW",
-          "declaredOwner": true,
-          "technical": false
-        }
-      ],
-      "readers": [],
-      "lifecycleOwner": "settlement",
-      "resolution": "declared-table-owner"
-    },
-    "finance_operation_closures": {
       "writers": [
         {
           "feature": "settlement",
@@ -60984,8 +61042,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 779,
-        "technicalNodesOwned": 779,
+        "technicalNodesTotal": 782,
+        "technicalNodesOwned": 782,
         "technicalOrphans": 0
       },
       "dash": {

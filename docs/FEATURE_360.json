@@ -6979,7 +6979,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 348,
+            "count": 349,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8629,6 +8629,11 @@
               {
                 "declared": "dashboards/v44/bridge/human-supplier-qualification.js",
                 "resolvedPath": "public/dashboards/v44/bridge/human-supplier-qualification.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/logistics-presentation.js",
+                "resolvedPath": "public/dashboards/v44/bridge/logistics-presentation.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10674,7 +10679,7 @@
             ]
           }
         },
-        "totalFiles": 733,
+        "totalFiles": 734,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -17732,7 +17737,7 @@
               {
                 "declared": "services/g6-local-recipe-scope-guard.js",
                 "resolvedPath": "services/g6-local-recipe-scope-guard.js",
-                "status": "resolved-on-disk-no-header"
+                "status": "resolved-in-technical-graph"
               },
               {
                 "declared": "services/outbox-producer.js",
@@ -30616,6 +30621,12 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "finance_operation_closures",
+            "mode": "RW",
+            "lifecycleOwner": "settlement",
+            "ownershipStatus": "writer-not-owner"
+          },
+          {
             "table": "market_cash_destinations",
             "mode": "RW",
             "lifecycleOwner": "payments",
@@ -30788,6 +30799,12 @@
             "mode": "RW",
             "lifecycleOwner": "payments",
             "ownershipStatus": "owner"
+          },
+          {
+            "table": "finance_operation_closures",
+            "mode": "RW",
+            "lifecycleOwner": "settlement",
+            "ownershipStatus": "writer-not-owner"
           },
           {
             "table": "market_cash_destinations",
@@ -33933,6 +33950,14 @@
             "resolution": "single-writer"
           },
           {
+            "table": "provider_health_hourly",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "provider_health_state",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "purchase_lines",
             "resolution": "declared-table-owner"
           },
@@ -33950,6 +33975,10 @@
           },
           {
             "table": "purchase_variance_decisions",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "purchasing_retry_state",
             "resolution": "declared-table-owner"
           },
           {
@@ -33987,6 +34016,12 @@
         ],
         "writesTables": [
           {
+            "table": "finance_operation_closures",
+            "mode": "RW",
+            "lifecycleOwner": "settlement",
+            "ownershipStatus": "writer-not-owner"
+          },
+          {
             "table": "hub_authorization_grants",
             "mode": "RW",
             "lifecycleOwner": "purchasing",
@@ -34000,6 +34035,18 @@
           },
           {
             "table": "product_suppliers",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "provider_health_hourly",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "provider_health_state",
             "mode": "RW",
             "lifecycleOwner": "purchasing",
             "ownershipStatus": "owner"
@@ -34030,6 +34077,12 @@
           },
           {
             "table": "purchase_variance_decisions",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "purchasing_retry_state",
             "mode": "RW",
             "lifecycleOwner": "purchasing",
             "ownershipStatus": "owner"
@@ -34121,6 +34174,14 @@
             "resolution": "single-writer"
           },
           {
+            "table": "provider_health_hourly",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "provider_health_state",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "purchase_lines",
             "resolution": "declared-table-owner"
           },
@@ -34138,6 +34199,10 @@
           },
           {
             "table": "purchase_variance_decisions",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "purchasing_retry_state",
             "resolution": "declared-table-owner"
           },
           {
@@ -34175,6 +34240,12 @@
         ],
         "writesTables": [
           {
+            "table": "finance_operation_closures",
+            "mode": "RW",
+            "lifecycleOwner": "settlement",
+            "ownershipStatus": "writer-not-owner"
+          },
+          {
             "table": "hub_authorization_grants",
             "mode": "RW",
             "lifecycleOwner": "purchasing",
@@ -34188,6 +34259,18 @@
           },
           {
             "table": "product_suppliers",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "provider_health_hourly",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "provider_health_state",
             "mode": "RW",
             "lifecycleOwner": "purchasing",
             "ownershipStatus": "owner"
@@ -34218,6 +34301,12 @@
           },
           {
             "table": "purchase_variance_decisions",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "purchasing_retry_state",
             "mode": "RW",
             "lifecycleOwner": "purchasing",
             "ownershipStatus": "owner"
@@ -37348,7 +37437,7 @@
               {
                 "declared": "services/global-authority-grants-admin.js",
                 "resolvedPath": "services/global-authority-grants-admin.js",
-                "status": "resolved-on-disk-no-header"
+                "status": "resolved-in-technical-graph"
               },
               {
                 "declared": "services/import-runtime-item-events.js",
@@ -37443,7 +37532,7 @@
               {
                 "declared": "services/sourcing-global-access-admin.js",
                 "resolvedPath": "services/sourcing-global-access-admin.js",
-                "status": "resolved-on-disk-no-header"
+                "status": "resolved-in-technical-graph"
               },
               {
                 "declared": "services/sourcing-golden-e2e-service.js",
