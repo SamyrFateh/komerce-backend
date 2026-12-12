@@ -489,3 +489,19 @@ dialog.km-central-users-dialog[data-mode=detail]{width:min(780px,calc(100% - 24p
 /* Native opt-in registers never introduce a vertical scroll inside a reader. */
 .km-business-register,.km-stock-register{max-height:none;overflow:visible}
 @media(min-width:768px){:is(.km-business-register,.km-stock-register) .km-business-table thead th{position:sticky;top:0;z-index:1;background:var(--km-color-surface,#fff)}}
+
+/* One stable product-media footprint, even when the source has no usable image. */
+.km-product-link > .km-product-thumbnail{
+  display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;min-width:48px;
+  box-sizing:border-box;border:1px solid var(--km-color-line,#dfe5ec);border-radius:6px;
+  background:var(--km-color-surface,#fff);overflow:hidden;text-decoration:none;
+}
+.km-product-link > .km-product-thumbnail img{
+  display:block;width:46px;height:46px;max-width:100%;object-fit:contain;flex:none;
+}
+.km-product-link .km-product-placeholder{
+  display:block;padding:3px;color:var(--km-color-muted,#68788a);font-size:10px;font-weight:400;
+  line-height:1.15;text-align:center;text-decoration:none;overflow-wrap:anywhere;
+}
+.km-product-link > :is(div,span):not(.km-product-thumbnail){min-width:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:767px){.km-product-link > .km-product-thumbnail{width:48px;height:48px}}

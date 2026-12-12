@@ -224,6 +224,26 @@
     });
   }
 
+  // Common product presentation. It consumes only already-projected media;
+  // never builds an image URL or changes the exact dossier action.
+  function enhanceProductIdentities() {
+    for (const identity of document.querySelectorAll('.km-product-link')) {
+      if (identity.querySelector(':scope > .km-product-thumbnail')) continue;
+      const image = identity.querySelector(':scope > img');
+      const slot = element('span', 'km-product-thumbnail');
+      slot.setAttribute('aria-hidden', 'true');
+      identity.prepend(slot);
+      const fallback = () => {
+        slot.replaceChildren(element('span', 'km-product-placeholder', 'Photo non disponible'));
+      };
+      if (!image) { fallback(); continue; }
+      // Retain the reader's existing URL policy, request and lazy loading.
+      slot.append(image);
+      image.addEventListener('error', fallback, { once: true });
+      if (image.complete && !image.naturalWidth) fallback();
+    }
+  }
+
   function refresh() {
     const main = document.querySelector('main');
     const hero = !isShell && main ? getHero(main) : null;
@@ -246,6 +266,7 @@
       if ([...select.options].some(option => marketCodes.has(option.value)) || marketControls.has(select)) enhanceMarket(select);
     });
     updateMarketLabels();
+    enhanceProductIdentities();
   }
 
   if (embedded && !isShell) {
