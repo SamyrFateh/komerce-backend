@@ -55,4 +55,7 @@ async function consumeActionToken(client, { token, purpose }) {
   );
   return rows[0] ? rows[0].user_id : null;
 }
-module.exports = { createActionToken, consumeActionToken };
+async function revokeUserActionTokens(client,userId) {
+  return executor(client).query('UPDATE credential_action_tokens SET consumed_at=NOW() WHERE user_id=$1::uuid AND consumed_at IS NULL',[userId]);
+}
+module.exports = { createActionToken, consumeActionToken, revokeUserActionTokens };

@@ -87,6 +87,9 @@ async function authenticate(req, res, next) {
       setCachedUser(decoded.id, user);
     }
 
+    if (user.email === 'deleted_'+user.id+'@komerce.deleted') {
+      return res.status(401).json({ error: 'Compte supprimé' });
+    }
     if (sessionPredatesCredentials(decoded.auth_time, user.credentials_changed_at)) {
       return res.status(401).json({ error: 'Session révoquée — reconnectez-vous', code: 'credentials_changed' });
     }

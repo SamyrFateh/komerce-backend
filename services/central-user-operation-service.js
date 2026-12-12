@@ -20,7 +20,7 @@
 const {audit,delegationError}=require('./market-delegation-service');
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
 const fail=(code,message,status=409)=>{throw delegationError(code,message,status);};
-const operations=['invite','grant','revoke','resend','role'];
+const operations=['invite','grant','revoke','resend','role','password','anonymize'];
 const roles=['client','agent_relais','agent_hub','agent_transitaire','admin','market_operator','finance','sourcing'];
 function requestArgs(req,operation,targetId,marketCodes,scopeRole,targetRole){
  return {actorUserId:req.user.id,actorRole:req.user.role,expectedActor:req.get('X-Delegation-Actor'),
@@ -33,7 +33,7 @@ function normalizedSpec({operation,targetId,marketCodes,scopeRole,targetRole}){
  (operation==='invite'&&(marketCodes.length===0||scopeRole!=='manager'))||
  (operation==='grant'&&(marketCodes.length!==1||!['viewer','manager'].includes(scopeRole)))||
  (operation==='revoke'&&(marketCodes.length!==1||scopeRole!==null))||
- (operation==='resend'&&(marketCodes.length!==0||scopeRole!==null))||
+ (['resend','password','anonymize'].includes(operation)&&(marketCodes.length!==0||scopeRole!==null))||
  (operation==='role'&&(!roles.includes(targetRole)||(targetRole==='market_operator'?(marketCodes.length===0||scopeRole!=='manager'):(marketCodes.length!==0||scopeRole!==null))))||
  (operation!=='role'&&targetRole!==undefined))
  fail('CENTRAL_USER_PREPARATION','Préparation utilisateur invalide.',400);
@@ -43,6 +43,7 @@ async function prepare(db,args,forWrite){
  if(args.marker!=='user-v43'||args.actorRole!=='admin'||args.expectedActor!==args.actorUserId||!uuid(args.correlationId))
  fail('CENTRAL_USER_AUTHORITY','Acteur ou préparation centrale invalide.',403);
  const spec=normalizedSpec(args);
+ if(['password','anonymize'].includes(spec.operation)&&spec.target_id===args.actorUserId)fail('CENTRAL_USER_AUTHORITY','Geste sur son propre compte interdit.',403);
  const {rows:[grant]}=await db.query('SELECT 1 FROM dashboard_global_access_grants WHERE user_id=$1 AND revoked_at IS NULL FOR SHARE',[args.actorUserId]);
  if(!grant)fail('CENTRAL_USER_GLOBAL_REQUIRED','Autorité centrale explicite requise.',403);
  if(forWrite)await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['v43_central_user_operation:'+args.actorUserId+':'+args.correlationId]);
@@ -61,9 +62,11 @@ function factFor(p,userId){
 }
 // Global identity action: multi-market creation cannot be attributed to one
 // arbitrary market. Exact scope codes, no names/email/tokens in the proof.
-async function recordCentralUserOperation(db,p,{userId,scopes=null,revoked=null,resultRole=null}){
+async function recordCentralUserOperation(db,p,{userId,scopes=null,revoked=null,resultRole=null,credentialChanged=false,anonymized=false}){
  if(!p)return;
  const fact=factFor(p,userId);
+ if(p.spec.operation==='password'&&credentialChanged!==true)fail('CENTRAL_USER_FACT_INVALID','Réinitialisation non confirmée.');
+ if(p.spec.operation==='anonymize'&&(anonymized!==true||!Array.isArray(scopes)||scopes.length!==0))fail('CENTRAL_USER_FACT_INVALID','Anonymisation ou retrait des affectations non confirmé.');
  if(p.spec.operation==='role'&&(resultRole!==p.spec.target_role||!Array.isArray(scopes)||scopes.length!==p.spec.market_codes.length||!p.spec.market_codes.every(code=>scopes.some(s=>s?.user_id===userId&&s.market_code===code&&s.scope_role===p.spec.scope_role))))
  fail('CENTRAL_USER_FACT_INVALID','Profil ou affectations résultants divergents.');
  if(['invite','grant'].includes(p.spec.operation)&&(!Array.isArray(scopes)||scopes.length!==p.spec.market_codes.length||!p.spec.market_codes.every(code=>scopes.some(s=>s?.user_id===userId&&s.market_code===code&&s.scope_role===p.spec.scope_role))))
