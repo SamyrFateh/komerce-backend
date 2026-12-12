@@ -22,7 +22,7 @@
 const express = require('express');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { requireCatalogGlobalAuthority, hasCatalogGlobalAuthority } = require('../middleware/require-catalog-global-authority');
-const { requireSourcingGlobalAuthority } = require('../middleware/require-sourcing-global-authority');
+const { requireSourcingGlobalAuthority, hasSourcingGlobalAuthority } = require('../middleware/require-sourcing-global-authority');
 const workspace = require('../services/catalog-workspace');
 const quality = require('../services/catalog-product-quality-service');
 const refineryFrench = require('../services/refinery-fr-recheck');
@@ -72,6 +72,9 @@ router.get('/', (req, res, next) => {
   try {
     res.set('Cache-Control', 'private, no-store');
     // Reads by admin do not imply an explicit Catalogue write grant.
+    if (req.query?.write_authority === 'media') {
+      return res.json({can_write:await hasCatalogGlobalAuthority(req.user.id) === true && await hasSourcingGlobalAuthority(req.user.id) === true});
+    }
     if (req.query?.write_authority === '1') {
       return res.json({can_write:await hasCatalogGlobalAuthority(req.user.id) === true});
     }

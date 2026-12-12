@@ -25,7 +25,7 @@
       const r=await surface.load(fetchJson,req);
       if(current!==generation)return;
       main.innerHTML=r.body;others.innerHTML=r.others;
-      if(market==='ALL'){enhanceRegistry(r.productImages||[]);if(r.globalProduct)void mountGlobalActions(current,r.globalProduct,r.globalCategories);}
+      if(market==='ALL'){enhanceRegistry(r.productImages||[]);if(r.globalProduct)void mountGlobalActions(current,r.globalProduct,r.globalCategories);else if(view.tab==='taxonomy')void mountTaxonomy(current,r.globalCategories);}
       if(nextView.restoreRegistryScroll){window.scrollTo?.(0,registryScroll);delete view.restoreRegistryScroll;}
       else if(nextView.productRef)window.scrollTo?.(0,0);
       if(market!=='ALL')void appendPriceEntry(current,market);
@@ -58,12 +58,12 @@
       try{await fn();}catch(e){if(current()){status.textContent=e.message+' — relire la fiche avant de reprendre.';if(uncertain)btn(slot,'Actualiser la fiche',()=>void show('ALL',{...view,status:'all',q:'',productRef:ref}));}}
       finally{busy=false;deciding=false;if(current()&&!uncertain)controls.forEach(([n,disabled])=>{if(n.isConnected)n.disabled=disabled;});}
     };
-    const write=async(url,body,verify)=>{
+    const write=async(url,body,verify,{endpoint=base,multipart=false,visual=false}={})=>{
       if(!await authority())throw Error('Autorisation Catalogue non confirmée');
       // One explicit POST. Even on a lost response, verify the exact resulting
       // dossier and never repeat the write automatically.
       let acknowledgement=false,receipt=null;
-      try{const r=await fetch(base+url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});const result=await r.json();acknowledgement=r.ok&&result.ok===true;if(acknowledgement)receipt=result.result;}
+      try{const r=await fetch(endpoint+url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(multipart?{}:{'Content-Type':'application/json'})},body:multipart?body:JSON.stringify(body)});const result=await r.json();acknowledgement=r.ok&&(visual?result.code==='VISUAL_FR_REVIEW_RECORDED':result.ok===true);if(acknowledgement)receipt=visual?result:result.result;}
       catch{/* readback below */}
       let after;
       try{after=await read();}catch{uncertain=true;throw Error('Résultat inconnu : aucun rejeu automatique');}
@@ -130,6 +130,61 @@
           return q.frozen?d.quality.history?.some(h=>h.release_comment===c&&!!receipt.released_at&&new Date(h.released_at).getTime()===new Date(receipt.released_at).getTime())===true:d.quality.activeHold?.comment===c&&d.quality.activeHold?.reason===r&&!!receipt.frozen_at&&new Date(d.quality.activeHold.frozen_at).getTime()===new Date(receipt.frozen_at).getTime();
         });
       }));
+    }
+    const activeRecheck=d=>d.availability?.lifecycle_status==='active'&&d.availability?.is_active===true&&(!String(d.identity?.description_fr||'').trim()||d.identity?.needs_review===true||(d.identity?.content_source==='connector_raw'&&!/^fr(?:[-_]|$)/i.test(d.identity?.locale||'')));
+    if(activeRecheck(product)){
+      const french=add(slot,'details');add(french,'summary','Réexamen éditorial du produit actif');
+      add(french,'p','Correction française uniquement : aucune nouvelle approbation, aucun changement de prix ou d’exposition.');
+      const title=field(french,'Titre français du produit actif',product.identity?.title_fr),desc=field(french,'Description française du produit actif',product.identity?.description_fr);
+      const l=add(french,'label','Je valide explicitement la présentation française.');const checked=add(l,'input');checked.type='checkbox';
+      btn(french,'Valider la correction française',()=>void run(async()=>{
+        const n=title.value.trim(),d=desc.value.trim();if(!checked.checked||!n||!d)throw Error('Titre, description et confirmation requis');
+        if(!activeRecheck(await read()))throw Error('Réexamen non requis ou contexte modifié');
+        await write('/refinery/'+path+'/prepare-fr',{name:n,description:d,decision:'accept'},fresh=>fresh.availability?.is_active===true&&fresh.availability?.lifecycle_status==='active'&&fresh.identity?.title_fr===n&&fresh.identity?.description_fr===d&&fresh.identity?.content_source==='manual'&&fresh.identity?.needs_review===false);
+      }));
+    }
+    const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    const mediaAuthority=async()=>{const r=await fetchJson(base+'?write_authority=media');return current()&&r.can_write===true;};
+    if(candidate(product)&&product.media?.sourcing_linked===true){
+      const section=add(slot,'details');add(section,'summary','Ajouter ou récupérer les médias');
+      const info=add(section,'p','Vérification de la double autorisation…');
+      try{
+        if(await mediaAuthority()){
+          info.textContent='Brouillon uniquement. Les médias ajoutés ne sont pas automatiquement certifiés.';
+          const file=add(section,'input');file.type='file';file.accept='image/jpeg,image/png,image/webp,image/gif';file.setAttribute('aria-label','Image à téléverser');
+          btn(section,'Téléverser l’image',()=>void run(async()=>{
+            if(!file.files?.[0])throw Error('Sélectionnez une image');
+            const before=await read();if(!candidate(before)||!await mediaAuthority())throw Error('Autorisation média non confirmée');
+            const body=new FormData();body.append('image',file.files[0]);
+            await write('/products/'+path+'/media',body,(d,r)=>!!r?.media_id&&d.media?.gallery?.some(m=>m.media_id===r.media_id&&m.url===r.image_url)===true,{multipart:true});
+          }));
+          btn(section,'Récupérer les médias de la source',()=>void run(async()=>{
+            const before=await read();if(!candidate(before)||!await mediaAuthority())throw Error('Autorisation média non confirmée');
+            const ids=new Set((before.media?.gallery||[]).map(m=>m.media_id));
+            await write('/products/'+path+'/recover-source-media',{},(d,r)=>r?.product_ref===ref&&r.media_recovered>0&&d.media?.gallery?.some(m=>m.media_id&&!ids.has(m.media_id))===true);
+          }));
+        }else if(current())info.textContent='Double autorisation Catalogue et Sourcing requise.';
+      }catch{if(current())info.textContent='Autorisation média indisponible.';}
+    }
+    if(!current())return;
+    if(uuid.test(product.media?.product_id||'')){
+      const reviewable=media.filter(m=>uuid.test(m.media_id||'')&&m.source_media_id&&m.url&&m.option_values!==null);
+      if(reviewable.length){
+        const section=add(slot,'details');add(section,'summary','Contrôle visuel humain');
+        const image=choose(section,'Média à contrôler',[['','Choisir…'],...reviewable.map((m,i)=>[m.media_id,(m.alt||'Photo')+' · '+(i+1)])]);
+        const preview=add(section,'div'),presence=choose(section,'Texte dans l’image',[['','Choisir…'],['NONE','Aucun texte'],['PRESENT','Texte présent'],['UNREADABLE','Illisible / douteux']]);
+        const transcription=field(section,'Transcription exacte',''),translation=field(section,'Traduction française vérifiée','');
+        const l=add(section,'label','Je confirme avoir examiné cette image et cette variante.');const check=add(l,'input');check.type='checkbox';
+        const sync=()=>{preview.replaceChildren();check.checked=false;presence.value='';transcription.value=translation.value='';const m=reviewable.find(x=>x.media_id===image.value);if(!m)return;const img=add(preview,'img');img.src=m.url;img.alt=m.alt||'Média à contrôler';img.referrerPolicy='no-referrer';img.className='km-catalog-review-image';add(preview,'p','Variante : '+JSON.stringify(m.option_values));};
+        image.addEventListener('change',sync);
+        btn(section,'Enregistrer la revue humaine',()=>void run(async()=>{
+          const m=reviewable.find(x=>x.media_id===image.value),p=presence.value,t=transcription.value.trim(),f=translation.value.trim();
+          if(!m||!check.checked||!['NONE','PRESENT','UNREADABLE'].includes(p)||(p==='PRESENT'&&(!t||!f)))throw Error('Examen, état et traduction si nécessaire requis');
+          const before=await read();if(!before.media?.gallery?.some(x=>x.media_id===m.media_id&&x.source_media_id===m.source_media_id&&x.url===m.url&&JSON.stringify(x.option_values)===JSON.stringify(m.option_values)))throw Error('Source ou variante modifiée');
+          const body={execution_mode:'HUMAN',source_media_id:m.source_media_id,source_url:m.url,option_values:m.option_values,text_presence:p,source_transcription:p==='PRESENT'?t:null,french_translation:p==='PRESENT'?f:null,french_presentation:p==='PRESENT'?{reviewed:true,kind:'caption',text:f}:null};
+          await write('/'+encodeURIComponent(product.media.product_id)+'/media/'+encodeURIComponent(m.media_id)+'/visual-fr-review',body,(d,r)=>r?.media_id===m.media_id&&r.human_attestation===true&&d.media?.gallery?.some(x=>x.media_id===m.media_id&&x.source_media_id===m.source_media_id&&x.url===m.url&&x.review?.text_presence===p&&!!x.review.reviewed_at&&(p!=='PRESENT'||x.review.source_transcription===t&&x.review.french_translation===f))===true,{endpoint:'/api/admin/catalog/approval-queue',visual:true});
+        }));
+      }
     }
     if(candidate(product)){
       const french=add(slot,'details');add(french,'summary','Préparation française');
@@ -499,7 +554,7 @@
       else if(action==='product'){const ref=el.getAttribute('data-catalog-ref');if(ref){registryScroll=window.scrollY||0;void show(scope,{...view,tab:'registry',productRef:ref});}}
     }else if(action==='market-tab'){
       const tab=el.getAttribute('data-catalog-tab');
-      if(!deciding&&['Assortiment','Marchés & prix','Produits entrants','À revoir','Masqués'].includes(tab))void show(scope,{...view,tab,assortmentPage:1});
+      if(!deciding&&['Assortiment','Marchés & prix','Produits entrants','À revoir','Masqués','Suspendus'].includes(tab))void show(scope,{...view,tab,assortmentPage:1});
     }
   });
   function search(){

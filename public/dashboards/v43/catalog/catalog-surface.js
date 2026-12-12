@@ -45,7 +45,7 @@ const factories={
   }
   const rows = (items, project) => Array.isArray(items) ? items.map(project) : null;
   const section = (obj, keys) => obj && typeof obj === 'object' ? pick(obj, keys) : null;
-  const exposureRow = x => pick(x, ['product_id','product_ref','product_name','sku','category','subcategory','image_url','is_available','needs_review','commercial_exposure','decided_at','decision_recorded']);
+  const exposureRow = x => pick(x, ['product_id','product_ref','product_name','sku','category','subcategory','image_url','is_available','needs_review','quality_frozen','commercial_exposure','decided_at','decision_recorded']);
   const reviewRow = x => pick(x, ['product_id','product_ref','product_name','description','sku','category','subcategory','image_url','stock','is_available','media_count','updated_at']);
   const readyRow = x => ({ ...pick(x, ['product_ref','product_name','sku','category','subcategory','catalog_state','decision_recorded','commercial_exposure','exposure_enabled','local_price_active','local_price_status','variable_cost_local','landed_relay_cost_local','minimum_safe_price_local','economic_reference_local','contribution_at_proposed_local','can_approve','bulk_eligible','blocker']),
     proposed: section(x.proposed_price,['amount','currency','source']), decision:section(x.decision_state,['key','label','tone']), corridor:section(x.corridor,['status','confidence','sample_count','low','target','high','currency','viability','viability_label']) });
@@ -68,7 +68,7 @@ const factories={
       supplier:section(d.supplier,['name','reference','internal_source_label','source_contract_v2','source_kind','sourcing_decision']),
       availability:section(d.availability,['lifecycle_status','is_active','is_available','inventory_model','stock','stock_is_authoritative','weight_kg','has_variants']),
       editorial:section(d.editorial,['short_description']),
-      media:m ? {active:value(m.active_canonical),truncated:value(m.gallery_truncated),gallery:rows(m.gallery,x=>({ ...pick(x,['source_media_id','media_id','display_order','alt','role']), cover_eligible:m.visual_fr?.results?.some(r=>r.ready===true&&r.source_media_id===x.source_media_id)===true, url:typeof x.url==='string' && /^https:\/\//i.test(x.url)?x.url:null, review:section(x.review,['text_presence','source_transcription','french_translation','french_presentation','reviewed_at']) }))} : null,
+      media:m ? {product_id:value(m.product_id),sourcing_linked:m.sourcing_linked===true,active:value(m.active_canonical),truncated:value(m.gallery_truncated),gallery:rows(m.gallery,x=>({ ...pick(x,['source_media_id','media_id','display_order','alt','role']), option_values:x.option_values??null, cover_eligible:m.visual_fr?.results?.some(r=>r.ready===true&&r.source_media_id===x.source_media_id)===true, url:typeof x.url==='string' && /^https:\/\//i.test(x.url)?x.url:null, review:section(x.review,['text_presence','source_transcription','french_translation','french_presentation','reviewed_at']) }))} : null,
       variants:v ? {inventoryModel:value(v.inventory_model),stockSemantics:value(v.stock_semantics),truncated:value(v.truncated),rows:rows(v.rows,x=>pick(x,['sku','supplier_sku','supplier_unit_ref','variant_type','variant_value','stock','is_active']))} : null,
       gate:section(d.catalogue_gate,['phase','technically_certified','reasons','note']), marketDataScope:value(d.market_data_scope), markets:rows(d.markets,x=>pick(x,['code','name','currency','commercial_exposure','exposure_decision_recorded','price_status','buyer_visible_according_to_market_thread'])) };
   }
@@ -141,7 +141,7 @@ const factories={
     if (!state?.available || state.scope !== 'market' || !state.canExpose || !productId(id)) return null;
     if (action === 'validate') return state.review?.items?.find(row => row.product_id === id) || null;
     if (action !== 'enable' && action !== 'disable') return null;
-    return state.exposure?.find(row => row.product_id === id && (row.decision_recorded === false
+    return state.exposure?.find(row => row.product_id === id && !(action==='enable'&&row.quality_frozen===true) && (row.decision_recorded === false
       || row.commercial_exposure === (action === 'enable' ? 'DISABLED' : 'ENABLED'))) || null;
   }
   async function decide(fetchJson, requestJson, { market, id, action, filters }) {
@@ -290,21 +290,21 @@ function queueControls(page,search,kind,label){
    +(page.has_more===true&&current<10000?'<button type="button" data-catalog-queue="'+kind+'" data-catalog-queue-page="'+(current+1)+'">Suivante</button>':'')
    +'</div>';
 }
-const marketTabs=['Assortiment','Marchés & prix','Produits entrants','À revoir','Masqués'];
+const marketTabs=['Assortiment','Marchés & prix','Produits entrants','À revoir','Masqués','Suspendus'];
 const exposureLabel=r=>r.decision_recorded===false?'À décider':r.commercial_exposure==='ENABLED'?'Exposé':r.commercial_exposure==='DISABLED'&&r.decision_recorded===true?'Masqué':NP;
 const safeImage=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}};
 function marketIdentity(s,r,tab){
  const url=safeImage(r.image_url),title=r.product_name||r.product_ref||NP;
- const facts=[['Référence',r.product_ref],['SKU',r.sku],['Catégorie',r.category],['Sous-catégorie',r.subcategory],['Disponibilité',r.is_available===true?'Disponible':r.is_available===false?'Indisponible':null]];
+ const facts=[['Référence',r.product_ref],['SKU',r.sku],['Catégorie',r.category],['Sous-catégorie',r.subcategory],['Disponibilité',r.is_available===true?'Disponible':r.is_available===false?'Indisponible':null],['Gel qualité global',r.quality_frozen===true?'Ventes suspendues':r.quality_frozen===false?'Aucun gel actif':null]];
  const controls=['enable','disable','validate'].filter(a=>(tab==='Produits entrants'?a==='validate':a!=='validate')&&A.decisionTarget(s,r.product_id,a)).map(a=>'<button type="button" class="button" data-market-decision="'+a+'" data-product-id="'+esc(r.product_id)+'">'+({enable:'Exposer',disable:'Masquer',validate:'Valider pour le marché'})[a]+'</button>').join('');
  return '<details class="km-market-product"><summary><span class="km-product-link">'+(url?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="'+esc(url)+'">':'')+'<span><strong>'+v(title)+'</strong><small>'+v(r.product_ref)+'</small></span></span></summary><dl>'+facts.map(([k,x])=>'<dt>'+esc(k)+'</dt><dd>'+v(x)+'</dd>').join('')+'</dl>'+(r.description?'<p>'+v(r.description)+'</p>':'')+(controls?'<div class="km-market-actions">'+controls+'</div>':'')+'</details>';
 }
 function renderMarket(s,ui={}){
  if(!s||s.denied||!s.available||s.scope!=='market')return {body:refuse(),others:''};
  const tab=marketTabs.includes(ui.tab)?ui.tab:marketTabs[0],summary=s.summary||{},market=s.market;
- const metrics=[['Assortiment',summary.catalog_products],['Exposés',summary.exposed_products],['À décider',summary.undecided_products],['Masqués explicitement',summary.explicit_hidden_products],['Produits entrants',summary.incoming_products]];
+ const metrics=[['Assortiment',summary.catalog_products],['Exposés',summary.exposed_products],['À décider',summary.undecided_products],['Masqués explicitement',summary.explicit_hidden_products],['Produits entrants',summary.incoming_products],['Suspendus',Array.isArray(s.exposure)&&s.exposure.every(r=>typeof r.quality_frozen==='boolean')?s.exposure.filter(r=>r.quality_frozen).length:null]];
  const head='<div class="km-market-catalog-context"><div class="heading"><div><h1>Catalogue pays · '+v(market.name||market.code)+'</h1><p class="muted">Devise : '+v(market.currency)+' · Décisions commerciales du marché</p></div></div><div class="km-market-metrics">'+metrics.map(([k,n])=>'<div><small>'+esc(k)+'</small><strong>'+v(n)+'</strong></div>').join('')+'</div><nav class="tabs" aria-label="Rubriques du catalogue pays">'+marketTabs.map(t=>'<button type="button" class="'+(t===tab?'on':'')+'" aria-current="'+(t===tab?'page':'false')+'" data-catalog-read="market-tab" data-catalog-tab="'+esc(t)+'">'+esc(t)+'</button>').join('')+'</nav></div>';
- const diagnostics=details(panel('Périmètre des données','<p>Le masquage commercial est distinct d’une suspension. Les suspensions et le registre de surveillance fournisseur ne sont pas projetés dans ce lecteur.</p><p>Les indicateurs proviennent du serveur. Les prix proposés ne sont pas des prix actifs.</p>'));
+ const diagnostics=details(panel('Périmètre des données','<p>Le masquage commercial est distinct d’une suspension. La suspension correspond au gel qualité global ; le registre de surveillance fournisseur reste distinct.</p><p>Les indicateurs proviennent du serveur. Les prix proposés ne sont pas des prix actifs.</p>'));
  let rows=null,tools='',columns=[];
  if(tab==='Marchés & prix'){
   rows=s.ready?.items;columns=['Produit','Prix proposé','Prix actif','Décision'];
@@ -316,17 +316,19 @@ function renderMarket(s,ui={}){
   rows=s.exposure;
   if(Array.isArray(rows)){
    if(tab==='À revoir')rows=rows.filter(r=>r.needs_review===true);
+   if(tab==='Suspendus')rows=rows.every(r=>typeof r.quality_frozen==='boolean')?rows.filter(r=>r.quality_frozen===true):null;
    if(tab==='Masqués')rows=rows.filter(r=>r.decision_recorded===true&&r.commercial_exposure==='DISABLED');
-   const search=String(ui.assortmentSearch||'').trim().toLocaleLowerCase('fr');
+   if(rows){const search=String(ui.assortmentSearch||'').trim().toLocaleLowerCase('fr');
    if(search)rows=rows.filter(r=>[r.product_ref,r.product_name,r.sku,r.category].some(x=>String(x||'').toLocaleLowerCase('fr').includes(search)));
    const total=rows.length,page=Math.min(Math.max(1,Number.isSafeInteger(ui.assortmentPage)?ui.assortmentPage:1),Math.max(1,Math.ceil(total/50)));
    rows=rows.slice((page-1)*50,page*50);
    tools='<form data-catalog-queue-search="assortment"><label>Rechercher un produit <input name="search" maxlength="120" value="'+esc(ui.assortmentSearch||'')+'"></label><button type="submit">Rechercher</button></form><div class="km-market-pager">'+(page>1?'<button type="button" data-catalog-queue="assortment" data-catalog-queue-page="'+(page-1)+'">Précédente</button>':'')+'<span>'+total+' résultat(s) · Page '+page+' / '+Math.max(1,Math.ceil(total/50))+'</span>'+(page*50<total?'<button type="button" data-catalog-queue="assortment" data-catalog-queue-page="'+(page+1)+'">Suivante</button>':'')+'</div>';
   }
-  columns=['Produit','Classement','Exposition','Disponibilité'];
+  }
+  columns=['Produit','Classement','Exposition','Disponibilité / qualité'];
  }
  const list=Array.isArray(rows)?rows.map(r=>{
-  const cells=tab==='Marchés & prix'?[r.proposed?.currency===market.currency&&r.proposed.amount!=null?r.proposed.amount+' '+market.currency:NP,r.local_price_active===true?'Oui':r.local_price_active===false?'Non':NP,r.decision?.label]:tab==='Produits entrants'?[r.category,r.is_available===true?'Disponible':r.is_available===false?'Indisponible':NP]:[[r.category,r.subcategory].filter(Boolean).join(' · '),exposureLabel(r),r.is_available===true?'Disponible':r.is_available===false?'Indisponible':NP];
+  const cells=tab==='Marchés & prix'?[r.proposed?.currency===market.currency&&r.proposed.amount!=null?r.proposed.amount+' '+market.currency:NP,r.local_price_active===true?'Oui':r.local_price_active===false?'Non':NP,r.decision?.label]:tab==='Produits entrants'?[r.category,r.is_available===true?'Disponible':r.is_available===false?'Indisponible':NP]:[[r.category,r.subcategory].filter(Boolean).join(' · '),exposureLabel(r),r.quality_frozen===true?'Suspendu · gel global':r.is_available===true?'Disponible':r.is_available===false?'Indisponible':NP];
   return '<tr><td data-label="Produit">'+marketIdentity(s,r,tab)+'</td>'+cells.map((x,i)=>'<td data-label="'+esc(columns[i+1])+'">'+v(x)+'</td>').join('')+'</tr>';
  }).join(''):'';
  const register='<div class="km-market-register"><table class="table km-business-table"><thead><tr>'+columns.map(c=>'<th scope="col">'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+(list||'<tr><td colspan="'+columns.length+'">'+(Array.isArray(rows)?'Aucun produit dans ce périmètre.':NP+' : lecture indisponible.')+'</td></tr>')+'</tbody></table></div>';

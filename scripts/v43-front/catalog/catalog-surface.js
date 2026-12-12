@@ -34,21 +34,21 @@ function queueControls(page,search,kind,label){
    +(page.has_more===true&&current<10000?'<button type="button" data-catalog-queue="'+kind+'" data-catalog-queue-page="'+(current+1)+'">Suivante</button>':'')
    +'</div>';
 }
-const marketTabs=['Assortiment','Marchés & prix','Produits entrants','À revoir','Masqués'];
+const marketTabs=['Assortiment','Marchés & prix','Produits entrants','À revoir','Masqués','Suspendus'];
 const exposureLabel=r=>r.decision_recorded===false?'À décider':r.commercial_exposure==='ENABLED'?'Exposé':r.commercial_exposure==='DISABLED'&&r.decision_recorded===true?'Masqué':NP;
 const safeImage=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}};
 function marketIdentity(s,r,tab){
  const url=safeImage(r.image_url),title=r.product_name||r.product_ref||NP;
- const facts=[['Référence',r.product_ref],['SKU',r.sku],['Catégorie',r.category],['Sous-catégorie',r.subcategory],['Disponibilité',r.is_available===true?'Disponible':r.is_available===false?'Indisponible':null]];
+ const facts=[['Référence',r.product_ref],['SKU',r.sku],['Catégorie',r.category],['Sous-catégorie',r.subcategory],['Disponibilité',r.is_available===true?'Disponible':r.is_available===false?'Indisponible':null],['Gel qualité global',r.quality_frozen===true?'Ventes suspendues':r.quality_frozen===false?'Aucun gel actif':null]];
  const controls=['enable','disable','validate'].filter(a=>(tab==='Produits entrants'?a==='validate':a!=='validate')&&A.decisionTarget(s,r.product_id,a)).map(a=>'<button type="button" class="button" data-market-decision="'+a+'" data-product-id="'+esc(r.product_id)+'">'+({enable:'Exposer',disable:'Masquer',validate:'Valider pour le marché'})[a]+'</button>').join('');
  return '<details class="km-market-product"><summary><span class="km-product-link">'+(url?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="'+esc(url)+'">':'')+'<span><strong>'+v(title)+'</strong><small>'+v(r.product_ref)+'</small></span></span></summary><dl>'+facts.map(([k,x])=>'<dt>'+esc(k)+'</dt><dd>'+v(x)+'</dd>').join('')+'</dl>'+(r.description?'<p>'+v(r.description)+'</p>':'')+(controls?'<div class="km-market-actions">'+controls+'</div>':'')+'</details>';
 }
 function renderMarket(s,ui={}){
  if(!s||s.denied||!s.available||s.scope!=='market')return {body:refuse(),others:''};
  const tab=marketTabs.includes(ui.tab)?ui.tab:marketTabs[0],summary=s.summary||{},market=s.market;
- const metrics=[['Assortiment',summary.catalog_products],['Exposés',summary.exposed_products],['À décider',summary.undecided_products],['Masqués explicitement',summary.explicit_hidden_products],['Produits entrants',summary.incoming_products]];
+ const metrics=[['Assortiment',summary.catalog_products],['Exposés',summary.exposed_products],['À décider',summary.undecided_products],['Masqués explicitement',summary.explicit_hidden_products],['Produits entrants',summary.incoming_products],['Suspendus',Array.isArray(s.exposure)&&s.exposure.every(r=>typeof r.quality_frozen==='boolean')?s.exposure.filter(r=>r.quality_frozen).length:null]];
  const head='<div class="km-market-catalog-context"><div class="heading"><div><h1>Catalogue pays · '+v(market.name||market.code)+'</h1><p class="muted">Devise : '+v(market.currency)+' · Décisions commerciales du marché</p></div></div><div class="km-market-metrics">'+metrics.map(([k,n])=>'<div><small>'+esc(k)+'</small><strong>'+v(n)+'</strong></div>').join('')+'</div><nav class="tabs" aria-label="Rubriques du catalogue pays">'+marketTabs.map(t=>'<button type="button" class="'+(t===tab?'on':'')+'" aria-current="'+(t===tab?'page':'false')+'" data-catalog-read="market-tab" data-catalog-tab="'+esc(t)+'">'+esc(t)+'</button>').join('')+'</nav></div>';
- const diagnostics=details(panel('Périmètre des données','<p>Le masquage commercial est distinct d’une suspension. Les suspensions et le registre de surveillance fournisseur ne sont pas projetés dans ce lecteur.</p><p>Les indicateurs proviennent du serveur. Les prix proposés ne sont pas des prix actifs.</p>'));
+ const diagnostics=details(panel('Périmètre des données','<p>Le masquage commercial est distinct d’une suspension. La suspension correspond au gel qualité global ; le registre de surveillance fournisseur reste distinct.</p><p>Les indicateurs proviennent du serveur. Les prix proposés ne sont pas des prix actifs.</p>'));
  let rows=null,tools='',columns=[];
  if(tab==='Marchés & prix'){
   rows=s.ready?.items;columns=['Produit','Prix proposé','Prix actif','Décision'];
@@ -60,17 +60,19 @@ function renderMarket(s,ui={}){
   rows=s.exposure;
   if(Array.isArray(rows)){
    if(tab==='À revoir')rows=rows.filter(r=>r.needs_review===true);
+   if(tab==='Suspendus')rows=rows.every(r=>typeof r.quality_frozen==='boolean')?rows.filter(r=>r.quality_frozen===true):null;
    if(tab==='Masqués')rows=rows.filter(r=>r.decision_recorded===true&&r.commercial_exposure==='DISABLED');
-   const search=String(ui.assortmentSearch||'').trim().toLocaleLowerCase('fr');
+   if(rows){const search=String(ui.assortmentSearch||'').trim().toLocaleLowerCase('fr');
    if(search)rows=rows.filter(r=>[r.product_ref,r.product_name,r.sku,r.category].some(x=>String(x||'').toLocaleLowerCase('fr').includes(search)));
    const total=rows.length,page=Math.min(Math.max(1,Number.isSafeInteger(ui.assortmentPage)?ui.assortmentPage:1),Math.max(1,Math.ceil(total/50)));
    rows=rows.slice((page-1)*50,page*50);
    tools='<form data-catalog-queue-search="assortment"><label>Rechercher un produit <input name="search" maxlength="120" value="'+esc(ui.assortmentSearch||'')+'"></label><button type="submit">Rechercher</button></form><div class="km-market-pager">'+(page>1?'<button type="button" data-catalog-queue="assortment" data-catalog-queue-page="'+(page-1)+'">Précédente</button>':'')+'<span>'+total+' résultat(s) · Page '+page+' / '+Math.max(1,Math.ceil(total/50))+'</span>'+(page*50<total?'<button type="button" data-catalog-queue="assortment" data-catalog-queue-page="'+(page+1)+'">Suivante</button>':'')+'</div>';
   }
-  columns=['Produit','Classement','Exposition','Disponibilité'];
+  }
+  columns=['Produit','Classement','Exposition','Disponibilité / qualité'];
  }
  const list=Array.isArray(rows)?rows.map(r=>{
-  const cells=tab==='Marchés & prix'?[r.proposed?.currency===market.currency&&r.proposed.amount!=null?r.proposed.amount+' '+market.currency:NP,r.local_price_active===true?'Oui':r.local_price_active===false?'Non':NP,r.decision?.label]:tab==='Produits entrants'?[r.category,r.is_available===true?'Disponible':r.is_available===false?'Indisponible':NP]:[[r.category,r.subcategory].filter(Boolean).join(' · '),exposureLabel(r),r.is_available===true?'Disponible':r.is_available===false?'Indisponible':NP];
+  const cells=tab==='Marchés & prix'?[r.proposed?.currency===market.currency&&r.proposed.amount!=null?r.proposed.amount+' '+market.currency:NP,r.local_price_active===true?'Oui':r.local_price_active===false?'Non':NP,r.decision?.label]:tab==='Produits entrants'?[r.category,r.is_available===true?'Disponible':r.is_available===false?'Indisponible':NP]:[[r.category,r.subcategory].filter(Boolean).join(' · '),exposureLabel(r),r.quality_frozen===true?'Suspendu · gel global':r.is_available===true?'Disponible':r.is_available===false?'Indisponible':NP];
   return '<tr><td data-label="Produit">'+marketIdentity(s,r,tab)+'</td>'+cells.map((x,i)=>'<td data-label="'+esc(columns[i+1])+'">'+v(x)+'</td>').join('')+'</tr>';
  }).join(''):'';
  const register='<div class="km-market-register"><table class="table km-business-table"><thead><tr>'+columns.map(c=>'<th scope="col">'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+(list||'<tr><td colspan="'+columns.length+'">'+(Array.isArray(rows)?'Aucun produit dans ce périmètre.':NP+' : lecture indisponible.')+'</td></tr>')+'</tbody></table></div>';
