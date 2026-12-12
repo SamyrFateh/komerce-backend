@@ -122,3 +122,6 @@ Le nouveau GET candidate-registry sous l'autorité Sourcing existante filtre en 
 
 ## Retour CI du 12/12 — correctifs ciblés
 Le prévol R4 du SHA fd329e9 a 11 cas verts et 1 rouge : la fixture HTTP Relais ne servait pas logistics-presentation.js, pourtant chargé par le bridge réel. Ajout du fichier réel à la liste de ressources autorisées du test, sans mock ni modification des assertions. Security 360 a détecté uniquement la nouvelle route candidate-registry, PROTECTED admin/sourcing : projection JSON/MD alignée sur le delta exact du run 48989203786 (995 routes dont 938 protégées et 57 publiques, aucun flag). Aucun changement de garde. La fraîcheur du rapport et le Chromium doivent être reconfirmés par CI sur ce commit.
+
+## Dernier verdict CI — correction des contrats de test
+Sur c16185c, 18 842 tests unitaires verts et 3 rouges (B5 et Action), 712 Chromium verts et 1 rouge (nom accessible du filtre). La fixture B5 est alignée sur la projection readiness réelle (groupes plateforme/exploitation), sans accepter un agrégat isolé. Le filtre Priorité dispose d'un nom accessible explicite, le rendu initial reste testable indépendamment du DOM ; les tests navigateur gardent leurs assertions de filtrage et focus. Aucun seuil de couverture ou garde assoupli. Nouveau verdict exigé avant fusion.

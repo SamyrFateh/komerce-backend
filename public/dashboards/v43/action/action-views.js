@@ -17,23 +17,12 @@
     const { ref } = instance(s, tab);
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
-    el.innerHTML = heading + (s.active ? ref.body() : '<div class="panel"><h2>Exceptions</h2>' + NP + '</div>');
-    if (!s.agent && s.active) {
-      const label = el.ownerDocument.createElement('label');
-      label.className = 'km-signal-filter';
-      label.textContent = 'Priorité';
-      const select = el.ownerDocument.createElement('select');
-      select.id = 'signal-severity';
-      for (const [value, text] of [['', 'Toutes'], ['critical', 'Critique'], ['urgent', 'Urgent'], ['warning', 'À surveiller'], ['info', 'Information']]) {
-        const option = el.ownerDocument.createElement('option');
-        option.value = value;
-        option.textContent = text;
-        select.append(option);
-      }
-      select.value = s.severity || '';
-      label.append(select);
-      el.querySelector('.tabs')?.before(label);
-    }
+    const priority = !s.agent && s.active
+      ? '<label class="km-signal-filter" for="signal-severity">Priorité</label><select id="signal-severity" aria-label="Priorité">' +
+        [['', 'Toutes'], ['critical', 'Critique'], ['urgent', 'Urgent'], ['warning', 'À surveiller'], ['info', 'Information']]
+          .map(([value, label]) => '<option value="' + esc(value) + '"' + (value === (s.severity || '') ? ' selected' : '') + '>' + esc(label) + '</option>').join('') + '</select>'
+      : '';
+    el.innerHTML = heading + (priority ? '<div class="km-signal-filter">' + priority + '</div>' : '') + (s.active ? ref.body() : '<div class="panel"><h2>Exceptions</h2>' + NP + '</div>');
     const table = el.querySelector('.v4-queue');
     if (table) {
       table.querySelectorAll('tbody tr').forEach(row => {
