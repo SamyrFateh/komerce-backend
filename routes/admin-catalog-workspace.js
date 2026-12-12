@@ -21,7 +21,7 @@
 
 const express = require('express');
 const { authenticate, requireRole } = require('../middleware/auth');
-const { requireCatalogGlobalAuthority } = require('../middleware/require-catalog-global-authority');
+const { requireCatalogGlobalAuthority, hasCatalogGlobalAuthority } = require('../middleware/require-catalog-global-authority');
 const { requireSourcingGlobalAuthority } = require('../middleware/require-sourcing-global-authority');
 const workspace = require('../services/catalog-workspace');
 const quality = require('../services/catalog-product-quality-service');
@@ -60,6 +60,15 @@ function sendError(err, res, next) {
 }
 
 router.use(...guard, rejectMarketDimension);
+
+// GET reads are intentionally broader than writes; expose only the current
+// actor's actual grant, never a list of other users or an inferred admin right.
+router.get('/write-authority', async (req,res,next)=>{
+  try{
+    res.set('Cache-Control','private, no-store');
+    res.json({can_write:await hasCatalogGlobalAuthority(req.user.id) === true});
+  }catch(err){next(err);}
+});
 
 // Consolidated projection reads pre-handoff supplier data. Catalogue grants
 // do NOT implicitly authorize Sourcing reads. Preserve both authorities.

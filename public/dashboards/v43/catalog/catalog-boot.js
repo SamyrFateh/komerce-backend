@@ -25,11 +25,83 @@
       const r=await surface.load(fetchJson,req);
       if(current!==generation)return;
       main.innerHTML=r.body;others.innerHTML=r.others;
-      if(market==='ALL')enhanceRegistry(r.productImages||[]);
+      if(market==='ALL'){enhanceRegistry(r.productImages||[]);if(r.globalProduct)void mountGlobalActions(current,r.globalProduct);}
       if(nextView.restoreRegistryScroll){window.scrollTo?.(0,registryScroll);delete view.restoreRegistryScroll;}
       else if(nextView.productRef)window.scrollTo?.(0,0);
       if(market!=='ALL')void appendPriceEntry(current,market);
     }catch(e){if(current===generation){main.textContent='Lecture impossible ou accès refusé.';others.textContent='';}}
+  }
+  async function mountGlobalActions(version,product){
+    const base='/api/admin/workspaces/catalog',ref=product.productRef;
+    if(product.denied||!product.available||!ref||ref!==view.productRef)return;
+    const valid=()=>generation===version&&scope==='ALL'&&view.productRef===ref;
+    const header=main.querySelector('.cg-detail-head');
+    if(!header||!valid())return;
+    const add=(parent,tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;parent.append(n);return n;};
+    const slot=document.createElement('section');slot.className='panel km-global-catalog-actions';slot.dataset.globalCatalogActions='';header.after(slot);
+    add(slot,'h2','Actions Catalogue global');
+    const status=add(slot,'p','Vérification de l’autorisation d’écriture…');status.setAttribute('role','status');
+    const current=()=>valid()&&slot.isConnected;
+    const authority=async()=>{const result=await fetchJson(base+'/write-authority');return current()&&result.can_write===true;};
+    try{if(!await authority()){if(current())status.textContent='Consultation uniquement : autorisation Catalogue requise.';return;}}
+    catch{if(current())status.textContent='Autorisation d’écriture non vérifiée. Consultation uniquement.';return;}
+    if(!current())return;status.textContent='Autorisation Catalogue vérifiée. Les décisions pays restent indépendantes.';
+    const path=encodeURIComponent(ref),adapter=window.V43CatalogAdapter;
+    const read=async()=>{if(!current())throw Error('Contexte modifié');const fresh=await adapter.loadDossier(fetchJson,ref);if(!current()||fresh.denied||!fresh.available||fresh.productRef!==ref)throw Error('Dossier non relu');return fresh;};
+    const btn=(parent,label,fn)=>{const b=add(parent,'button',label);b.type='button';b.className='button';b.addEventListener('click',fn);return b;};
+    const field=(parent,label,value,max)=>{const l=add(parent,'label',label),n=add(l,'textarea');n.setAttribute('aria-label',label);n.rows=3;if(max)n.maxLength=max;n.value=value||'';return n;};
+    const candidate=d=>d.availability?.lifecycle_status==='candidate'&&d.availability?.is_active===false;
+    let busy=false,uncertain=false;
+    const run=async fn=>{
+      if(busy||uncertain||!current())return;busy=true;deciding=true;
+      const controls=[...slot.querySelectorAll('button,input,textarea')].map(n=>[n,n.disabled]);controls.forEach(([n])=>n.disabled=true);
+      try{await fn();}catch(e){if(current())status.textContent=e.message+' — relire la fiche avant de reprendre.';}
+      finally{busy=false;deciding=false;if(current()&&!uncertain)controls.forEach(([n,disabled])=>{if(n.isConnected)n.disabled=disabled;});}
+    };
+    const write=async(url,body,verify)=>{
+      if(!await authority())throw Error('Autorisation Catalogue non confirmée');
+      // One explicit POST. Even on a lost response, verify the exact resulting
+      // dossier and never repeat the write automatically.
+      let acknowledgement=false;
+      try{const r=await fetch(base+url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});const result=await r.json();acknowledgement=r.ok&&result.ok===true;}
+      catch{/* readback below */}
+      let after;
+      try{after=await read();}catch{uncertain=true;throw Error('Résultat inconnu : aucun rejeu automatique');}
+      if(!verify(after)){uncertain=true;throw Error('État attendu non confirmé : aucun rejeu automatique');}
+      if(current())status.textContent=acknowledgement?'État enregistré et relu.':'État attendu relu ; accusé non confirmé.';
+      // Require a fresh page before another write, because a product may have
+      // left the selected registry filter or changed lifecycle.
+      uncertain=true;
+      if(current()){const reload=btn(slot,'Actualiser la fiche',()=>void show('ALL',{...view,status:'all',q:'',productRef:ref}));reload.focus();}
+    };
+    const editorial=add(slot,'details');add(editorial,'summary','Présentation éditoriale');
+    const short=field(editorial,'Accroche boutique (240 caractères)',product.editorial?.short_description,240);
+    btn(editorial,'Enregistrer l’accroche',()=>void run(async()=>{
+      const value=short.value.trim();if((product.editorial?.short_description||'')===value){status.textContent='Aucun changement.';return;}
+      await read();await write('/products/'+path+'/update',{editorial:{short_description:value}},d=>(d.editorial?.short_description||'')===value);
+    }));
+    if(candidate(product)){
+      const french=add(slot,'details');add(french,'summary','Préparation française');
+      const name=field(french,'Titre français',product.identity?.title_fr),description=field(french,'Description française',product.identity?.description_fr);
+      btn(french,'Enregistrer le français',()=>void run(async()=>{
+        const n=name.value.trim(),d=description.value.trim();if(!n||!d)throw Error('Titre et description requis');
+        if(!candidate(await read()))throw Error('La fiche n’est plus un candidat inactif');
+        await write('/approval/'+path+'/prepare-fr',{name:n,description:d},fresh=>candidate(fresh)&&fresh.identity?.title_fr===n&&fresh.identity?.description_fr===d&&fresh.identity?.content_source==='manual'&&fresh.identity?.needs_review===false);
+      }));
+      const approval=add(slot,'details');add(approval,'summary','Approbation Catalogue');
+      add(approval,'p','Contrôler les prérequis, relire la fiche, puis approuver. Aucun prix ni marché ne sera activé.');
+      const proof=add(approval,'p','Contrôle non effectué.');proof.setAttribute('role','status');
+      const confirmLabel=add(approval,'label','Je confirme avoir relu le titre, la description, les médias et le classement.');const check=add(confirmLabel,'input');check.type='checkbox';check.disabled=true;
+      const approve=btn(approval,'Valider le Catalogue',()=>void run(async()=>{
+        if(!check.checked||!candidate(await read()))throw Error('Fiche ou confirmation invalide');
+        if(!await diagnose())throw Error('Prérequis non confirmés');
+        await write('/approval/'+path+'/approve',{},d=>d.availability?.lifecycle_status==='active'&&d.availability?.is_active===true);
+      }));approve.disabled=true;
+      const diagnose=async()=>{const data=await fetchJson(base+'?diagnose_product_ref='+path);if(!current())throw Error('Contexte modifié');const ok=data.product_ref===ref&&data.phase==='catalog_approval'&&data.certification?.certified===true;proof.textContent=ok?'Prérequis techniques satisfaits.':('Prérequis non démontrés : '+(data.certification?.reasons||[]).join(' · '));return ok;};
+      btn(approval,'Contrôler les prérequis',async()=>{if(busy||uncertain||!current())return;check.checked=false;check.disabled=approve.disabled=true;busy=true;deciding=true;try{check.disabled=!await diagnose();}catch{proof.textContent='Contrôle indisponible.';}finally{busy=false;deciding=false;}});
+      check.addEventListener('change',()=>{approve.disabled=!check.checked||check.disabled;});
+      for(const b of main.querySelectorAll('button[disabled]'))if(b.textContent.trim()==='Approuver la fiche')b.remove();
+    }
   }
   function enhanceRegistry(images){
     const rows=main.querySelectorAll?.('.cg-table tbody tr')||[];
@@ -365,7 +437,7 @@
   others.addEventListener('submit',marketSearch);main.addEventListener('submit',marketSearch);
   document.addEventListener('click',e=>{
     const el=e.target.closest?.('[data-catalog-read]');
-    if(!el||el.disabled||!main.contains(el)||!scope)return;
+    if(!el||el.disabled||!main.contains(el)||!scope||deciding)return;
     const action=el.getAttribute('data-catalog-read');
     if(scope==='ALL'){
       if(action==='registry'||action==='taxonomy')void show(scope,{...view,tab:action,productRef:null});
