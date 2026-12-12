@@ -2,8 +2,8 @@
   "generatedAt": "2026-12-10T20:09:29.932Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 994,
-    "protected": 937,
+    "total": 995,
+    "protected": 938,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -3551,6 +3551,14 @@
         "agent_hub",
         "agent_transitaire",
         "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/candidate-registry",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
       ]
     },
     {

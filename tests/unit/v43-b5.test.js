@@ -75,7 +75,7 @@ test('Marchés : registre central, mandat et cycle de vie, aucun état de prépa
   reads.push(url);
   if(url==='/api/admin/markets')return{markets:[{code:'KM',name:'Comores',currency:'KMF',lifecycle_status:'ACTIVE',assignment_status:'ACTIVE'},{code:'DJ',name:'Djibouti',currency:'DJF',lifecycle_status:'PLANNED'}]};
   if(url.endsWith('/central/team-matrix'))return{authority:'dashboard_global_access_grants',markets:[{market:{code:'KM'},members:[{full_name:'Responsable KM',is_operating_lead:true}]}]};
-  if(url.endsWith('/control-plane'))return{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true}};
+  if(url.endsWith('/control-plane'))return{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true,platform:{ready:true,blockers:[]},operations:{ready:true,blockers:[]}}};
   if(url.endsWith('/team'))return{market:{code:'KM'},members:[]};
   throw Error(url);
  };

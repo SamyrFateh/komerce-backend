@@ -16,7 +16,7 @@ function projectUsers(raw,market,codes){
  if(!Array.isArray(raw))return null;
  return raw.filter(u=>STAFF_ROLES.includes(u.role)).map(u=>{
    const scopes=Array.isArray(u.market_scopes)?u.market_scopes.map(s=>s.market_code).filter(c=>codes.includes(c)):[];
-   return {name:u.full_name??NP,email:u.email??NP,role:u.role,scopes,state:u.account_activation_required===true?'Activation requise':u.account_activation_required===false?'Activation non requise':NP};
+   return {...(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(u.id||'')?{id:u.id}:{}),name:u.full_name??NP,email:u.email??NP,role:u.role,scopes,state:u.id&&u.email==='deleted_'+u.id+'@komerce.deleted'?'Compte anonymisé':u.account_activation_required===true?'Activation requise':u.account_activation_required===false?'Activation non requise':NP};
  }).filter(u=>market==='ALL'||u.scopes.includes(market));
 }
 function projectTeams(raw,codes){
@@ -57,6 +57,17 @@ function projectMarkets(raw,teams,centralScope,codes){
   return {code:m.code,name:m.name??NP,currency:m.currency??NP,tz:m.business_timezone??null,status:m.lifecycle_status??NP,lead:lead?.full_name??null,leadKnown:known,assignment:m.assignment_status??null,checks:{},history:[],team:known?team.members.map(u=>({name:u.full_name??NP,isLead:u.is_operating_lead===true,level:null})):[],limits:null,ready:null,payment:NP,referent:NP};
  });
 }
+function projectReadiness(value){
+ const group=v=>{
+  if(typeof v?.ready!=='boolean'||!Array.isArray(v.blockers)||v.ready!==(v.blockers.length===0)||
+    v.blockers.some(b=>typeof b?.code!=='string'||!b.code||typeof b.message!=='string'||!b.message))return null;
+  return {ready:v.ready,blockers:v.blockers.map(b=>({code:b.code,message:b.message}))};
+ };
+ const platform=group(value?.platform),operations=group(value?.operations);
+ if(!platform||!operations||typeof value?.ready_for_activation!=='boolean'||
+    value.ready_for_activation!==(platform.ready&&operations.ready))return null;
+ return {platform,operations,ready:value.ready_for_activation};
+}
 function marketDetail(row,raw,team,network,agents){
  if(!row)return null;
  if(raw&&raw.market?.code!==row.code)return null;
@@ -64,6 +75,7 @@ function marketDetail(row,raw,team,network,agents){
  if(network&&network.market?.code!==row.code)return null;
  const members=Array.isArray(team?.members)?team.members:null;
  const checks={};
+ const readiness=projectReadiness(raw?.readiness);
  const relays=Array.isArray(network?.relais)?network.relais.map(r=>({id:r.id,ref:NP,name:r.name??NP,address:r.address??NP,state:r.is_active===true?'Actif':r.is_active===false?'Suspendu':NP})):null;
  // The network reader establishes market membership and current relay binding, not account activation.
  const relayAgents=Array.isArray(agents?.agents)?agents.agents.map(u=>({name:u.full_name??NP,email:u.email??NP,relayId:u.relais_id??null})):null;
@@ -77,7 +89,7 @@ function marketDetail(row,raw,team,network,agents){
  const teamActions = ['team.invite','team.grant','team.revoke'].some(cap => team?.actor_capabilities?.includes(cap));
  const networkActions = ['network.create','network.update','network.suspend','provider.manage'].some(cap =>
    network?.actor_capabilities?.includes(cap));
- return {...row,relays,relayAgents,localTeam,teamActions,networkActions,tz:raw?.market?.business_timezone??row.tz,assignment:raw?.assignment?.status??row.assignment,checks,ready:typeof raw?.readiness?.ready_for_activation==='boolean'?raw.readiness.ready_for_activation:null,team:row.leadKnown?row.team:members?members.map(u=>({name:u.full_name??NP,isLead:null,level:null})):row.team};
+ return {...row,relays,relayAgents,localTeam,teamActions,networkActions,tz:raw?.market?.business_timezone??row.tz,assignment:raw?.assignment?.status??row.assignment,checks,readiness,ready:readiness?.ready??null,team:row.leadKnown?row.team:members?members.map(u=>({name:u.full_name??NP,isLead:null,level:null})):row.team};
 }
 function marketButtonAttrs(act,disabled,canControl=false){
  if(disabled)return 'disabled';

@@ -197,6 +197,7 @@ module.exports = {
       'cash_deposits: RW',
       'market_cash_destinations: RW',
       'cash_confirmation_controls: RW',
+      'finance_operation_closures: RW~', // Journal technique de non-exécution, namespace cash uniquement ; lifecycle owner settlement (migration 466).
       'market_cash_control_policies: R',
       'market_operating_assignments: R',
       'incidents: R',

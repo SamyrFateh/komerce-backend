@@ -558,6 +558,24 @@
     function mountContracts() {
       if (!V || !S._hub) return;
       mountPreparation();
+      if(view.startsWith('pack:')){
+        const presentation=window.KomerceV44LogisticsPresentation;
+        const other=app.querySelector('.other-boxes'),summary=other?.querySelector(':scope > summary');
+        const lookup=node=>{const ref=node.querySelector('b.code')?.textContent?.trim();return S.boxes.find(b=>b.id===ref&&marketOK(b.group.split('|')[0])&&(packFilter==='ALL'||b.group===packFilter));};
+        const cards=[...app.querySelectorAll('.workspace-box')];
+        if(presentation&&summary){
+          const rows=[...other.querySelectorAll('.workspace-box')].map(lookup).filter(Boolean);
+          // Count the exact cards shown, never label closed boxes as open.
+          if(rows.length===other.querySelectorAll('.workspace-box').length)summary.textContent=presentation.boxSummary(rows);
+        }
+        for(const node of cards){
+          const b=lookup(node);
+          if(!presentation||!b)continue;
+          presentation.boxDetails(node.querySelector('b.code'),boxContents(b).map(u=>[u.id,u.po].filter(Boolean).join(' · ')));
+          node.classList.add('v44-kombox-card');
+        }
+        const heading=app.querySelector('.pack-head');if(heading)heading.classList.add('v44-logistics-post-context');
+      }
       const target = findPo(view);
       if (target) {
         const quality = app.querySelector('.receipt-work');

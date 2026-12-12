@@ -190,6 +190,8 @@ test('V44 suivi par commande : données personnelles uniquement après demande e
   await card.locator('summary').click();
   await expect(card).toContainText('Article arrivé');
   await expect(card).toContainText('Article en attente');
+  await expect(card.locator('.v44-product-thumbnail')).toHaveCount(2);
+  await expect(card.getByText('Photo non disponible',{exact:true})).toHaveCount(2);
   await card.getByRole('button',{name:'Consulter l’identité du client'}).click();
   await expect(card).toContainText('Identité privée');
   expect(writes.map(x=>x.path)).toEqual(['/api/relay/tracking/'+api.orders.orders[0].id+'/identity']);

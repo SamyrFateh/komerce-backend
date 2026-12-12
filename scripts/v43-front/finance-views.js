@@ -91,10 +91,10 @@
     const fmt = (v, c) => (v == null ? npText : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(v)) + ' ' + c);
     const rows = p.rows.map(r => [r.reference, 'EUR', r.error ? 'Erreur PSP' : (r.status || npText)]);
     const wide = p.rows.map(r => [r.reference, 'EUR', r.error ? 'Erreur PSP' : (r.status || npText), fmt(r.eur, 'EUR'), r.error ? 'Erreur PSP' : fmt(r.pspEur, 'EUR'), r.at ? String(r.at).slice(0, 10) : npText]);
-    const scopeNote = '<p class="muted">Marché '+esc(s.market)+' · commandes Stripe actuellement payées, créées durant le mois UTC (hors simulation). Montants Komerce d’origine, non recalculés. Ce n’est pas le relevé bancaire du mois.</p>';
+    const scopeNote = '<p class="muted">Marché '+esc(s.market)+' · commandes Stripe actuellement payées, créées durant le mois UTC (hors simulation). Montants Komerce d’origine en EUR, non recalculés. La base comptable historique KMF n’est pas le montant natif du marché. Ce n’est pas le relevé bancaire du mois.</p>';
     if (cols.length > 3) return scopeNote + simpleTable(cols, wide) + '<div class="toolbar">'+monthInput+'</div>' + paging;
     // Table de la référence d'abord (même position) ; contrôles propres au serveur (mois, totaux, pagination) sous la table.
-    return scopeNote + simpleTable(cols, rows) + '<div class="toolbar">' + monthInput + '<span class="muted">Total commandes du mois : ' + num(p.totalEur, 'EUR') + ' · ' + num(p.totalKmf, 'KMF') + ' · ' + esc(p.month) + '/' + esc(p.year) + ' · le montant PSP est lu auprès du PSP, jamais recalculé ici.</span></div>' + paging;
+    return scopeNote + simpleTable(cols, rows) + '<div class="toolbar">' + monthInput + '<span class="muted">Total commandes du mois : ' + num(p.totalEur, 'EUR') + ' · Base comptable historique : ' + num(p.totalKmf, 'KMF') + ' · ' + esc(p.month) + '/' + esc(p.year) + ' · le montant PSP est lu auprès du PSP, jamais recalculé ici.</span></div>' + paging;
   }
   function refundHistory(s) {
     if (!s.rights.journal || s.market === 'ALL') return '';

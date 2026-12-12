@@ -372,3 +372,20 @@ test('le lecteur candidat fournit le classement relisible sur la référence cib
  const ui=require('fs').readFileSync(require.resolve('../../public/dashboards/canonical/js/sourcing-workspace'),'utf8');
  expect(ui).toContain("review?.status !== 'CONFIRMED' || review.category !== pair.category || review.subcategory !== pair.subcategory");
 });
+
+test('registre candidat : filtre SQL exact avant pagination, aucun total extrapolé ni écriture', async()=>{
+ const rows=Array.from({length:51},(_,i)=>({candidate_ref:'KSC-'+i,state:'imported_to_catalog'}));
+ mockQuery.mockResolvedValueOnce({rows});
+ const page=await workspace.listCandidateRegistry({state:'imported_to_catalog',offset:'50'});
+ expect(page).toMatchObject({scope:{mode:'global_sourcing'},state:'imported_to_catalog',offset:50,limit:50,has_more:true});
+ expect(page.candidates).toHaveLength(50);
+ expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining('WHERE ($1::text IS NULL OR sc.state = $1)'),['imported_to_catalog',51,50]);
+ expect(mockQuery.mock.calls[0][0]).toMatch(/^SELECT/);
+ mockQuery.mockResolvedValueOnce({rows:[]});
+ expect(await workspace.listCandidateRegistry()).toMatchObject({state:'all',offset:0,has_more:false,candidates:[]});
+ expect(mockQuery).toHaveBeenLastCalledWith(expect.any(String),[null,51,0]);
+});
+test.each([{state:'fake'},{state:['all']},{offset:'-1'},{offset:'3'}])('registre candidat refuse filtre invalide %j avant SQL',async filters=>{
+ await expect(workspace.listCandidateRegistry(filters)).rejects.toMatchObject({status:400,code:'sourcing_registry_invalid_filter'});
+ expect(mockQuery).not.toHaveBeenCalled();
+});

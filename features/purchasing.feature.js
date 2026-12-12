@@ -302,6 +302,10 @@ module.exports = {
       'relais: R',
       'supplier_execution_payments: RW!',
       'supplier_payment_settlements: RW',
+      'finance_operation_closures: RW~', // Journal technique de non-exécution supplier-settlement ; lifecycle owner settlement (migration 466).
+      'provider_health_hourly: RW!', // Compteurs passifs du service purchasing (migration 470).
+      'provider_health_state: RW!', // État de santé des prestataires (migration 470).
+      'purchasing_retry_state: RW!', // État des relances bornées (migration 468).
       'suppliers: RW',
       'manual_purchase_executions: RW!', // Achats réels justifiés, écriture purchasing
       'purchase_variance_decisions: RW!', // Décision directrice Hub sur écart de prix

@@ -8,7 +8,7 @@
  * @outputs       product_market_exposure read model
  * @depends       services/product-publication-guard.js
  * @used-by       services/market-delegation-catalog-service.js, services/catalog-public-view.js
- * @db-read       product_market_exposure, products, markets, catalog_media, sourcing_candidates
+ * @db-read       product_market_exposure, products, markets, catalog_media, sourcing_candidates, catalog_product_sale_holds
  * @db-write      product_market_exposure
  * @db-txn        caller_transaction_preserved
  * @doctrine      writer_not_owner_boundary, catalog_stays_unique_exposure_is_projection, missing_exposure_is_disabled
@@ -71,6 +71,7 @@ async function listExposureForMarket(marketId, executor = db) {
             p.image_url,
             p.is_available,
             p.needs_review,
+            EXISTS (SELECT 1 FROM catalog_product_sale_holds h WHERE h.product_id=p.id AND h.released_at IS NULL) AS quality_frozen,
             COALESCE(pme.commercial_exposure, 'DISABLED') AS commercial_exposure,
             pme.decided_at,
             (pme.product_id IS NOT NULL) AS decision_recorded

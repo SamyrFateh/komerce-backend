@@ -577,6 +577,7 @@ module.exports = {
       'dashboards/v44/bridge/transaction-forms.css',
       'dashboards/v44/bridge/customs.js',
       'dashboards/v44/bridge/transport.js',
+      'dashboards/v44/bridge/logistics-presentation.js',
       'dashboards/v44/bridge/relay.js',
       'dashboards/v44/bridge/hub.js',
       'dashboards/v44/bridge/offer-approval.js',

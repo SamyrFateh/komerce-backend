@@ -121,6 +121,13 @@ router.get('/', async (req, res, next) => {
   } catch (err) { handleError(err, res, next); }
 });
 
+router.get('/candidate-registry', async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await workspace.listCandidateRegistry({ state: req.query.state, offset: req.query.offset }));
+  } catch (err) { handleError(err, res, next); }
+});
+
 router.get('/catalog-suppliers', async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
