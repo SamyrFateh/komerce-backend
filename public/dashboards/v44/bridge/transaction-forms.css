@@ -476,3 +476,9 @@ html[data-v44-physical-post="relay"] #app .v44-relay-pickup-metrics > div {
   padding:10px; border:1px solid var(--km-color-line,#dfe5ec); border-radius:6px;
   background:var(--km-color-surface,#fff);
 }
+
+/* Transitaire: clickable dossier queue remains the only visible selector. */
+[data-v44-transport-queue-only] label:has(select[name="reference"]),
+[data-v44-transport-queue-only] button[data-w="readJourney"] { display:none !important; }
+[data-v44-transport-primary] { margin-top: .75rem; }
+[data-v44-transport-primary] > section { margin-top:0; }
