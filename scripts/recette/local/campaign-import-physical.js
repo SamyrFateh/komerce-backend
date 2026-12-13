@@ -83,7 +83,7 @@ function controls(root,req,market,gestures){
  const native=new Function(...Object.keys(bindings),block+'\nreturn {nativeHub,dossier,manualScan,nativeDossier,nativePack,articleScanPlan};')(...Object.values(bindings));
  return {...native,printSource:section(src,'async function printLabels(','// Real native V44 controls only')};
 }
-async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,foreignArticle=null,mixedCheckpoint=null,freshDirector=null,retainedReceipt=null}){
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,foreignArticle=null,mixedCheckpoint=null,freshDirector=null,retainedReceipt=null,packingActor=null}){
  let page=director.page;const BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market;
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const fresh=async()=>{if(scenario==='M06'&&freshDirector){director=await freshDirector();page=director.page;}};
@@ -260,9 +260,25 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  const manual=scenario==='N36',incomplete=scenario==='N15',packStage=incomplete?'N15_KOMBOX_INCOMPLETE':m06?'M06_DIRECT_COMBOX':'HUB_KOMBOX_DIRECT';
  if(incomplete)check(workshops.length===1&&all.length===1&&expectedUnits===2&&foreignArticle&&typeof probe==='function','LOCAL_N15_SCOPE');
  stage(packStage);
+ if(m06){check(typeof packingActor==='function','LOCAL_C04_PACKING_AGENT_REQUIRED');director=await packingActor();page=director.page;console.log('[VERT] Emballage : poste Agent Hub distinct de la Direction');}
  const boxes=[],globalOrdinals=[];
  for(const w of workshops){
-  await attest();await fresh();let frame=await ui.nativeHub(page);
+  await attest();if(!m06)await fresh();let frame=await ui.nativeHub(page);
+  const scans=[];
+  async function labelArticles(){
+   for(const a of w.allocations){
+    const ref=await poRef(a.po_id);console.log('[RUNNING] étiquetage '+ref);
+    await openPo(frame,ref,{initial:m06&&scans.length===0});
+    const issued=await gesture('issue-label-'+a.allocation_id,API+'/labels/articles/'+a.allocation_id+'/issue',frame.locator('[data-c10="article-issue"][data-allocation='+JSON.stringify(a.allocation_id)+']'),b=>equal(b,{}),[201]);
+    check(issued.type==='ARTICLE'&&issued.count===a.quantity,'LOCAL_IMPORT_LABEL_COUNT');
+    const aliases=issued.labels?.map(x=>x.alias);
+    const p=ui.articleScanPlan({quantity:a.quantity,allocationId:a.allocation_id,aliases,labels:await readLabels()});
+    await printLabels(director,frame.locator('[data-c10="article-print"][data-allocation='+JSON.stringify(a.allocation_id)+']'),API+'/labels/articles/'+a.allocation_id+'/print?format=thermal','article-print',aliases);
+    scans.push(...p.map(l=>({...l,allocation_id:a.allocation_id,receipt_unit_id:a.receipt_unit_id})));
+   }
+  }
+  if(m06)await labelArticles();
+  console.log('[RUNNING] atelier KOMBOX '+w.key);
   await ui.nativePack(frame,page,w.key);
   const created=await gesture('create-box-'+w.key,API+'/boxes',frame.locator('[data-do="new-box"]'),(b,r)=>equal(b,{workshop:{relay:w.relay,rail:w.rail}})&&!!r.headers()['idempotency-key'],[201]);
   const box=created.physical_unit;check(UUID.test(box?.id||'')&&/^[A-Za-z0-9_.:-]{3,128}$/.test(box.reference||''),'LOCAL_IMPORT_BOX_ID');
@@ -271,17 +287,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   check(bl.length===1&&/^KQ1_[A-F0-9]{32}$/.test(bl[0].qr_value||''),'LOCAL_IMPORT_BOX_QR');
   const print=frame.locator('[data-wform="issueBoxLabel"]');await humanSelect(page,print.locator('[name="target"]'),market+'|'+box.id);
   await printLabels(director,print.locator('[data-print="boxes"]'),API+'/labels/boxes/'+box.id+'/print','box-print',[bl[0].short_alias]);
-  const scans=[];
-  // Issue and print each PO's article labels before consolidating into the shared box.
-  for(const a of w.allocations){
-   await openPo(frame,await poRef(a.po_id));
-   const issued=await gesture('issue-label-'+a.allocation_id,API+'/labels/articles/'+a.allocation_id+'/issue',frame.locator('[data-c10="article-issue"][data-allocation='+JSON.stringify(a.allocation_id)+']'),b=>equal(b,{}),[201]);
-   check(issued.type==='ARTICLE'&&issued.count===a.quantity,'LOCAL_IMPORT_LABEL_COUNT');
-   const aliases=issued.labels?.map(x=>x.alias);
-   const p=ui.articleScanPlan({quantity:a.quantity,allocationId:a.allocation_id,aliases,labels:await readLabels()});
-   await printLabels(director,frame.locator('[data-c10="article-print"][data-allocation='+JSON.stringify(a.allocation_id)+']'),API+'/labels/articles/'+a.allocation_id+'/print?format=thermal','article-print',aliases);
-   scans.push(...p.map(l=>({...l,allocation_id:a.allocation_id,receipt_unit_id:a.receipt_unit_id})));
-  }
+  if(!m06)await labelArticles();
   check(new Set(scans.map(x=>x.label_id)).size===scans.length&&new Set(scans.map(x=>x.qr)).size===scans.length,'LOCAL_IMPORT_BOX_DUPLICATE_LABEL');
   await ui.nativePack(frame,page,w.key);
   const scanned=[];
@@ -342,7 +348,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
    stage('N15_NO_CLOSURE_ORACLE');const oracle=await n.oracleN15(db,scope);pass('N15_NO_CLOSURE_ORACLE',{oracle});return {scenario,attempts,oracle};
   }
   const weight='1.5'; // Explicit simulated measurement; not carrier weight evidence.
-  await identify();await humanFill(page,frame.locator('#weight'),weight);await humanCheck(page,frame.locator('#sealChecked'));
+  await identify();await humanFill(page,frame.locator('#weight'),weight);await checkReceiptLabel(page,frame.locator('#sealChecked'),humanClick);
   const closed=await gesture('close-'+box.id,API+'/boxes/'+box.id+'/close',frame.locator('[data-do="seal"][data-id='+JSON.stringify(box.reference)+']'),b=>b?.box_reference_scan===boxCode&&Number(b.weight_kg)===Number(weight)&&Object.keys(b).length===2,[200,201]);
   check(closed.state==='PACKED','LOCAL_IMPORT_BOX_CLOSE_RESPONSE');
   const pg=await readBox(box.id),refreshed=await ui.dossier(page),match=refreshed.boxes.filter(x=>x.unit_id===box.id&&x.reference===box.reference&&x.state==='PACKED');

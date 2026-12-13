@@ -387,9 +387,10 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    }
    const directors=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='agent_hub' AND u.email=$1",[defaults?.director?.email]);
    check(directors.length===1&&defaults.director.password,'LOCAL_IMPORT_DIRECTOR_MARKED_REQUIRED');accounts.director={...defaults.director,id:directors[0].id};
-   if(scenario==='N12'||activeInline.includes('N12')){
+   if(c04||scenario==='N12'||activeInline.includes('N12')){
     const restricted=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='agent_hub' AND u.email=$1",[defaults?.hub?.email]);
     const valid=restricted.length===1&&defaults?.hub?.password&&restricted[0].id!==directors[0].id;
+    if(c04)check(valid,'LOCAL_C04_PACKING_AGENT_MARKED_REQUIRED');
     if(scenario==='N12')check(valid,'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB');
     if(valid)accounts.hub={...defaults.hub,id:restricted[0].id};else if(activeInline.includes('N12')){activeInline.splice(activeInline.indexOf('N12'),1);(report.inline_skipped??={}).N12='LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB';save();}
    }
@@ -940,7 +941,12 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     persistIntent(key,endpoint);const w=report.writes.at(-1),r=await a.page.request.post(BASE+endpoint,{headers:{origin:BASE,'content-type':'application/json'},data:body,maxRedirects:0,maxRetries:0,timeout:30000}),b=await r.json().catch(()=>({}));w.state='HTTP_ACK';w.http=r.status();save();return {http:r.status(),code:b.code||b.error?.code||null};
    };
    const canonicalNegative=req('./scripts/recette/canonical/negative-scenarios');
-   const physical=await require('./campaign-import-physical').run({root,req,db,market:MARKET,order,pos,director,freshDirector:c04?async()=>{await director.ctx.close();director=await actor('director');await assertGrant(director);return director;}:null,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario,probe:logProbe,foreignArticle,mixedCheckpoint,retainedReceipt:retained?.receipt||null});
+   const physical=await require('./campaign-import-physical').run({root,req,db,market:MARKET,order,pos,director,freshDirector:c04?async()=>{await director.ctx.close();director=await actor('director');await assertGrant(director);return director;}:null,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario,probe:logProbe,foreignArticle,mixedCheckpoint,retainedReceipt:retained?.receipt||null,packingActor:c04?async()=>{
+    const prior=director;const agent=await actor('hub');
+    const gr=await agent.page.request.get('/api/hub/administration',{maxRedirects:0}),data=await gr.json();
+    check(gr.ok()&&data.viewer_grants&&data.viewer_grants.purchase_commitment!==true&&data.viewer_grants.supplier_payment!==true&&agent.identity.id!==prior.identity.id,'LOCAL_C04_PACKING_AGENT_SCOPE');
+    await prior.ctx.close();director=agent;return agent;
+   }:null});
    if(scenario==='N15')return await finishLogistics(physical);
    report.physical=physical;save();
    const onN16=activeInline.includes('N16')?(event,proof)=>{
