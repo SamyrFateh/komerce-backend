@@ -428,3 +428,21 @@ html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] > .lane .ticket
   border:1px solid #dce3eb; border-radius:6px; background:#fff;
   color:#182b3e; text-align:left; white-space:normal; overflow-wrap:anywhere; min-width:0;
 }
+
+/* Relay mock: the actual pickup queue stays beside the selected session;
+ * while a session is open only that dossier has operational controls. */
+html[data-v44-physical-post="relay"] .v44-relay-workbench {
+  display:grid; grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);
+  gap:10px; align-items:start; min-width:0; max-width:100%;
+}
+html[data-v44-physical-post="relay"] :is(.v44-relay-work-queue,.v44-relay-work-detail) { min-width:0; display:grid; gap:10px; }
+html[data-v44-physical-post="relay"] .v44-relay-work-queue .relay-order-card {
+  border:1px solid #dce3eb; border-radius:6px; padding:10px; margin:6px 0; background:#fff; overflow-wrap:anywhere;
+}
+html[data-v44-physical-post="relay"] .v44-relay-work-queue .relay-order-card.selected { border-color:#08786d; background:#edf7f6; }
+html[data-v44-physical-post="relay"] .v44-relay-work-detail .pickup-active { background:#edf5f2; border-color:#dce3eb; }
+html[data-v44-physical-post="relay"] .v44-pickup-reference { color:#08786d; font-weight:700; overflow-wrap:anywhere; }
+@media(max-width:850px) {
+  html[data-v44-physical-post="relay"] .v44-relay-workbench { grid-template-columns:minmax(0,1fr); }
+  html[data-v44-physical-post="relay"] .v44-relay-workbench:has(.pickup-active) .v44-relay-work-detail { order:-1; }
+}

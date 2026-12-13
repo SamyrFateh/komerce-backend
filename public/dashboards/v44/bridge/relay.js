@@ -202,30 +202,33 @@
 
     function pickup() {
       const current = session.view();
+      const eligible = orders().filter(order => order.paid && (order.facts.ready > 0 || order.facts.handed > 0));
+      const card = order => '<article class="relay-order-card'+(current?.ref===order.ref?' selected':'')+'"><div class="row"><h3>' + esc(order.ref) + '</h3>' +
+          (order.facts.ready > 0 && !current ? btn('Préparer la remise', 'pickup-open', order.ref, 'primary') : '') +
+          '</div><div class="relay-order-counts"><div><strong>' + esc(order.facts.ready ?? 'Non projeté') +
+          '</strong><small>Disponibles</small></div><div><strong>' + esc(order.facts.handed ?? 'Non projeté') +
+          '</strong><small>Remis au client</small></div></div></article>';
+      const readyOrders = eligible.filter(order => order.facts.ready > 0);
+      const handed = eligible.filter(order => !(order.facts.ready > 0) && order.facts.handed > 0);
+      // The selected session owns the only live action. Other cards remain
+      // read-only until this session is finished or explicitly cancelled.
+      let detail = '<section class="card"><h2>Dossier sélectionné</h2><p>Choisissez une commande disponible dans la file de remise.</p></section>';
       if (current) {
         const ready = current.authorized;
-        return '<section class="card pickup-active" id="pickupActive"><div class="row"><h2>' +
+        detail = '<section class="card pickup-active" id="pickupActive"><div class="row"><h2>' +
           (ready ? 'Retrait autorisé' : 'Autorisation de retrait') + '</h2>' +
-          btn('Quitter la remise', 'pickup-cancel') + '</div>' +
+          btn('Quitter la remise', 'pickup-cancel') + '</div><p class="v44-pickup-reference">' + esc(current.ref) + '</p>' +
           (ready ? '<p>' + session.refs().map(esc).join(' · ') + '</p><p>' + session.scanned() + ' / ' + session.total() +
             ' scanné(s)</p>' + localPickupUnits() + (session.total() > 0 && session.scanned() === session.total()
               ? '<p>Tous les articles disponibles sont scannés</p>' : '') + btn('Confirmer la remise', 'pickup-finish', current.ref, 'good', !session.scanned())
           : '<label>Code de retrait <input id="pickupCode" type="password" maxlength="37" autocomplete="off"></label>' +
             btn('Vérifier le code', 'pickup-auth', current.ref, 'primary')) + '</section>';
       }
-      const eligible = orders().filter(order => order.paid && (order.facts.ready > 0 || order.facts.handed > 0));
-      const card = order => '<article class="relay-order-card"><div class="row"><h3>' + esc(order.ref) + '</h3>' +
-          (order.facts.ready > 0 ? btn('Préparer la remise', 'pickup-open', order.ref, 'primary') : '') +
-          '</div><div class="relay-order-counts"><div><strong>' + esc(order.facts.ready ?? 'Non projeté') +
-          '</strong><small>Disponibles</small></div><div><strong>' + esc(order.facts.handed ?? 'Non projeté') +
-          '</strong><small>Remis au client</small></div></div></article>';
-      const ready = eligible.filter(order => order.facts.ready > 0);
-      const handed = eligible.filter(order => !(order.facts.ready > 0) && order.facts.handed > 0);
-      // A partially handed order with remaining ready units stays in the work queue.
-      // No claim that this limited server read is the full historical ledger.
-      return status('À remettre au client', ready.map(card).join('') || '<p>Aucune commande disponible.</p>') +
+      const queue = status('À remettre au client', readyOrders.map(card).join('') || '<p>Aucune commande disponible.</p>') +
         '<details class="card" data-v44-relay-pickup-follow><summary>Remises déjà attestées · lecture de la file actuelle</summary>' +
         (handed.map(card).join('') || '<p>Aucune remise attestée dans cette lecture.</p>') + '</details>';
+      return '<div class="v44-relay-workbench"><div class="v44-relay-work-queue" aria-label="File de remise">' + queue +
+        '</div><div class="v44-relay-work-detail" aria-label="Dossier sélectionné">' + detail + '</div></div>';
     }
 
     relayOrdersPanel = pickup;
