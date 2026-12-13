@@ -495,7 +495,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      GUIDE_TARGET_SHA: ${{ inputs.runtime_sha || ((github.event_name == 'push' && github.event.head_commit.message == 'ci(recette): run KM guided audit on validated staging c8a36956') && 'c8a36956a38c9c1ed8eafea816f09553aec34c67') || github.sha }}
+      GUIDE_TARGET_SHA: >-
+        ${{ inputs.runtime_sha || ((github.event_name == 'push' && github.event.head_commit.message == 'Run guided KM audit on validated staging c8a36956') && 'c8a36956a38c9c1ed8eafea816f09553aec34c67') || github.sha }}
       GUIDE_SCOPE: ${{ inputs.roles || 'guided-recipe-KM-market_operator' }}
     steps:
       - name: Validate requested scope and exact candidate
@@ -528,12 +529,13 @@ jobs:
     if: >-
       github.repository == 'SamyrFateh/komerce-backend' &&
       github.ref == 'refs/heads/gpt/recette-guidee-staging-5835' &&
-      ((github.event_name == 'push' && github.event.head_commit.message == 'ci(recette): run KM guided audit on validated staging c8a36956') ||
+      ((github.event_name == 'push' && github.event.head_commit.message == 'Run guided KM audit on validated staging c8a36956') ||
       (github.event_name == 'workflow_dispatch' && inputs.roles != 'guided-preflight'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      GUIDE_TARGET_SHA: ${{ inputs.runtime_sha || ((github.event_name == 'push' && github.event.head_commit.message == 'ci(recette): run KM guided audit on validated staging c8a36956') && 'c8a36956a38c9c1ed8eafea816f09553aec34c67') || github.sha }}
+      GUIDE_TARGET_SHA: >-
+        ${{ inputs.runtime_sha || ((github.event_name == 'push' && github.event.head_commit.message == 'Run guided KM audit on validated staging c8a36956') && 'c8a36956a38c9c1ed8eafea816f09553aec34c67') || github.sha }}
       GUIDE_SCOPE: ${{ inputs.roles || 'guided-recipe-KM-market_operator' }}
     steps:
       - uses: actions/checkout@v4
