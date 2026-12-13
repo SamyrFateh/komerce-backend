@@ -178,6 +178,8 @@
       'hub-history':'[data-v44-hub-native-navigation] [data-do="view"][data-id="archive"]',
       'relay-tracking':'[data-do="v43-tab"][data-id="tracking"]',
       'relay-pickup':'[data-do="v43-tab"][data-id="pickup"]',
+      'relay-tri':'[data-do="v43-tab"][data-id="tri"]',
+      'relay-funds':'[data-do="v43-tab"][data-id="funds"]',
       'relay-sav':'[data-do="v43-tab"][data-id="sav"]',
       'relay-history':'[data-do="v43-tab"][data-id="history"]',
       'finance-validate':'[data-tab="À valider"]',
@@ -190,7 +192,7 @@
     });
     const mockViews=Object.freeze({
       'hub-work':'work','hub-operations':'operations','hub-exceptions':'exceptions','hub-history':'archive',
-      'relay-tracking':'tracking','relay-pickup':'pickup','relay-sav':'sav','relay-history':'history',
+      'relay-tracking':'tracking','relay-pickup':'pickup','relay-tri':'tri','relay-funds':'funds','relay-sav':'sav','relay-history':'history',
       'finance-validate':'À valider','finance-summary':'Synthèse','finance-custody':'Garde cash',
       'finance-reconciliation':'Rapprochements','finance-journal':'Journal & pièces',
       'orders-all':'Toutes','orders-history':'Historique',
