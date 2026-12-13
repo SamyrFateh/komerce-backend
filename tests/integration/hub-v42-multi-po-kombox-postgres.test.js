@@ -68,6 +68,8 @@ if (!process.env.DATABASE_URL) {
     }
 
     beforeAll(async () => {
+      const target=require('../helpers/e2eDbKit').assertTestDatabase();
+      if(!['localhost','127.0.0.1','::1'].includes(target.host)||target.database==='komerce_m06_test')throw Error('G6_TEST_DATABASE_ISOLATED_REQUIRED');
       km = (await q("SELECT id FROM markets WHERE code='KM'")).rows[0].id;
       user = id(); relais1 = id(); relais2 = id();
       await q("INSERT INTO users(id,full_name,email,phone,role) VALUES($1,'V42 Hub',$2,$3,'agent_hub')", [user, `${tag.toLowerCase()}@komerce.test`, `+2693${String(Date.now()).slice(-7)}`]);
@@ -113,6 +115,77 @@ if (!process.env.DATABASE_URL) {
       expect(before).toEqual([po.RELAY1]);
       await expect(fill('OTHER', box, codes.OTHER[0])).rejects.toMatchObject({ code: 'HUB_BOX_RELAY_MISMATCH' });
       expect(await posOfBox(box)).toEqual(before);
+    });
+
+    async function boxSnapshot(box){
+      return (await q(`SELECT to_jsonb(u) AS unit,
+        ARRAY(SELECT to_jsonb(p) FROM hub_physical_unit_placements p WHERE p.physical_unit_id=u.id ORDER BY p.id) AS placements,
+        ARRAY(SELECT to_jsonb(e) FROM hub_custody_events e WHERE e.physical_unit_id=u.id ORDER BY e.id) AS events,
+        ARRAY(SELECT to_jsonb(l) FROM international_shipment_hub_units l WHERE l.physical_unit_id=u.id ORDER BY l.shipment_id) AS links
+        FROM hub_physical_units u WHERE u.id=$1`,[box])).rows[0];
+    }
+    test('G6 N15 — fermeture HTTP refuse poids, référence et carton vide ; départ avant fermeture refusé',async()=>{
+      const {makeApp,bearer}=require('../helpers/marketDelegationE2EKit');
+      const request=require('supertest');
+      const app=makeApp([{mount:'/api/admin/workspaces/operations',modulePath:'../../routes/admin-operations-workspace'}]);
+      const box=id(),reference=tag+'-N15';
+      await fixture(async c=>{
+        await seedArticle(c,'N15',{relaisId:relais1,units:1,label:'N15'});
+        await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'MARKET_PARCEL','RECEIVED',$3)",[box,reference,km]);
+      });
+      const auth=bearer(user,'agent_hub');
+      const close=body=>request(app).post('/api/admin/workspaces/operations/market/KM/boxes/'+box+'/close').set('Authorization',auth).send(body);
+      const before=await boxSnapshot(box);
+      for(const [body,status,code] of [
+        [{box_reference_scan:reference},400,'HUB_BOX_WEIGHT_REQUIRED'],
+        [{box_reference_scan:reference,weight_kg:0},400,'HUB_BOX_WEIGHT_REQUIRED'],
+        [{box_reference_scan:reference,weight_kg:-1},400,'HUB_BOX_WEIGHT_REQUIRED'],
+        [{box_reference_scan:'WRONG',weight_kg:2},409,'HUB_BOX_SCAN_MISMATCH'],
+        [{box_reference_scan:reference,weight_kg:2},409,'HUB_BOX_EMPTY'],
+      ]){
+        const result=await close(body);
+        expect(result.status).toBe(status);
+        expect(result.body.code).toBe(code);
+        expect(await boxSnapshot(box)).toEqual(before);
+      }
+      await fill('N15',box,codes.N15[0]);
+      const filled=await boxSnapshot(box);
+      const journey=require('../../services/international-shipment-journey');
+      const shipmentRef=tag+'-N15-SHIP';
+      await expect(journey.open({id:km,code:'KM'},{id:user,role:'agent_hub'},{reference:shipmentRef,hub_unit_ids:[box]})).rejects.toMatchObject({status:409,code:'HUB_BOX_NOT_PACKED'});
+      expect(await boxSnapshot(box)).toEqual(filled);
+      expect((await q('SELECT count(*)::int n FROM international_shipments WHERE reference=$1',[shipmentRef])).rows[0].n).toBe(0);
+      const accepted=await close({box_reference_scan:reference,weight_kg:2});
+      expect(accepted.status).toBe(200);
+      expect(accepted.body).toMatchObject({id:box,state:'PACKED',already_closed:false});
+      const packed=await boxSnapshot(box);
+      expect(packed.unit.state).toBe('PACKED');
+      expect(Number(packed.unit.gross_weight_kg)).toBe(2);
+      expect((await close({box_reference_scan:reference,weight_kg:3})).body).toMatchObject({already_closed:true});
+      expect(await boxSnapshot(box)).toEqual(packed);
+    });
+
+    test('G6 N36 — placement manuel et scan utilisent le même writer, preuve distincte conservée',async()=>{
+      const box=id();
+      await fixture(async c=>{
+        await seedArticle(c,'N36',{relaisId:relais1,units:2,label:'N36'});
+        await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'MARKET_PARCEL','RECEIVED',$3)",[box,tag+'-N36',km]);
+      });
+      const {rows:[label]}=await q('SELECT short_alias FROM hub_scan_labels WHERE allocation_id=$1 AND unit_number=2',[alloc.N36]);
+      const manual=evidenceRef=>db.withTransaction(c=>identity.moveAllocationQuantity(c,{fromUnitId:inbound.N36,toUnitId:box,allocationId:alloc.N36,quantity:1,operationType:'REPACK',evidenceMethod:'MANUAL',evidenceCode:label.short_alias,evidenceRef,actorId:user}));
+      const before=await boxSnapshot(box);
+      await expect(manual('court')).rejects.toMatchObject({code:'HUB_BOX_ARTICLE_QR_REQUIRED'});
+      expect(await boxSnapshot(box)).toEqual(before);
+      await fill('N36',box,codes.N36[0]);
+      await manual('N36 saisie manuelle vérifiée');
+      const {rows}=await q('SELECT quantity,evidence_method,evidence_code,evidence_ref FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND allocation_id=$2 AND removed_at IS NULL ORDER BY evidence_method',[box,alloc.N36]);
+      expect(rows).toEqual([
+        {quantity:1,evidence_method:'MANUAL',evidence_code:label.short_alias,evidence_ref:'N36 saisie manuelle vérifiée'},
+        {quantity:1,evidence_method:'SCAN',evidence_code:codes.N36[0],evidence_ref:null}
+      ]);
+      const packed=await boxSnapshot(box);
+      await expect(manual('N36 rejeu du même article')).rejects.toMatchObject({code:'HUB_BOX_ITEM_LABEL_ALREADY_USED'});
+      expect(await boxSnapshot(box)).toEqual(packed);
     });
 
     test('poids positif obligatoire à la fermeture, posé une seule fois', async () => {

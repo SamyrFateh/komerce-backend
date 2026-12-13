@@ -105,6 +105,14 @@
       {
         "file": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
         "title": "poids positif obligatoire à la fermeture, posé une seule fois"
+      },
+      {
+        "file": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
+        "title": "G6 N15 — fermeture HTTP refuse poids, référence et carton vide ; départ avant fermeture refusé"
+      },
+      {
+        "file": "tests/integration/hub-p0-transmission-box-shipment-postgres.test.js",
+        "title": "G6 N15 — manifeste vide : aucune remise au transitaire"
       }
     ],
     "N16": [
@@ -251,6 +259,12 @@
       {
         "file": "tests/e2e-api/inventory.stock-never-negative.e2e.test.js",
         "title": "2 — CONTRE-PREUVE : stock insuffisant → encaissement acquis, stock jamais négatif, incident tracé"
+      }
+    ],
+    "N36": [
+      {
+        "file": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
+        "title": "G6 N36 — placement manuel et scan utilisent le même writer, preuve distincte conservée"
       }
     ]
   },
@@ -1093,7 +1107,25 @@
       "key": "N15-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Carton incomplet, poids, destination et départ."
+      "reste": "Valider sur PG les refus de fermeture et d'expédition ainsi que le relais et le poids.",
+      "assertions": [
+        {
+          "file": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
+          "title": "un article d'un autre relais est refusé dans une KOMBOX déjà destinée au relais 1"
+        },
+        {
+          "file": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
+          "title": "poids positif obligatoire à la fermeture, posé une seule fois"
+        },
+        {
+          "file": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
+          "title": "G6 N15 — fermeture HTTP refuse poids, référence et carton vide ; départ avant fermeture refusé"
+        },
+        {
+          "file": "tests/integration/hub-p0-transmission-box-shipment-postgres.test.js",
+          "title": "G6 N15 — manifeste vide : aucune remise au transitaire"
+        }
+      ]
     },
     {
       "key": "N15-CM",
@@ -1102,7 +1134,18 @@
       "references_candidates": [
         "N15-KM"
       ],
-      "reste": "Carton incomplet, poids, destination et départ."
+      "reste": "Carton incomplet, poids, destination et départ.",
+      "mutualisation": {
+        "references": [
+          "N15-KM"
+        ],
+        "chemins": [
+          "routes/admin-operations-workspace.js",
+          "services/hub-physical-identity.js",
+          "services/hub-box-shipment-service.js"
+        ],
+        "justification": "Les gardes de fermeture portent sur le poids, la référence et les placements, le rattachement sur l'état PACKED/DISPATCHED et le marché du dossier ; le contrôle de relais compare les identités. Aucune variation de décision par code de marché."
+      }
     },
     {
       "key": "N15-CG",
@@ -1111,7 +1154,18 @@
       "references_candidates": [
         "N15-KM"
       ],
-      "reste": "Carton incomplet, poids, destination et départ."
+      "reste": "Carton incomplet, poids, destination et départ.",
+      "mutualisation": {
+        "references": [
+          "N15-KM"
+        ],
+        "chemins": [
+          "routes/admin-operations-workspace.js",
+          "services/hub-physical-identity.js",
+          "services/hub-box-shipment-service.js"
+        ],
+        "justification": "Les gardes de fermeture portent sur le poids, la référence et les placements, le rattachement sur l'état PACKED/DISPATCHED et le marché du dossier ; le contrôle de relais compare les identités. Aucune variation de décision par code de marché."
+      }
     },
     {
       "key": "N16-KM",
@@ -1729,7 +1783,7 @@
       "key": "N36-KM",
       "statut": "À ÉCRIRE",
       "triage": "PREUVE_A_RECHERCHER_OU_ECRIRE",
-      "reste": "Parcours physique MANUAL, mêmes writers et audit."
+      "reste": "Placement manuel ciblé ajouté ; réception, départ et remise manuels restent à rapprocher (preuve de bout en bout requise)."
     },
     {
       "key": "N36-CM",
@@ -1738,7 +1792,7 @@
       "references_candidates": [
         "N36-KM"
       ],
-      "reste": "Parcours physique MANUAL, mêmes writers et audit."
+      "reste": "Placement manuel ciblé ajouté ; réception, départ et remise manuels restent à rapprocher (preuve de bout en bout requise)."
     },
     {
       "key": "N36-CG",
@@ -1747,7 +1801,7 @@
       "references_candidates": [
         "N36-KM"
       ],
-      "reste": "Parcours physique MANUAL, mêmes writers et audit."
+      "reste": "Placement manuel ciblé ajouté ; réception, départ et remise manuels restent à rapprocher (preuve de bout en bout requise)."
     },
     {
       "key": "N37-KM",
