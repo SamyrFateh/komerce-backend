@@ -158,6 +158,12 @@
       kmDomainOf = () => postNavigation.groups.find(group => group.keys.includes(page))?.id || nativeDomainOf();
       kmNavLabel = key => postNavigation.labels[key] || nativeNavLabel(key);
     }
+    // The existing shell measures #nav, so the reference strip does not cover the workspace.
+    const nativeNavRender = kmNavRender;
+    kmNavRender = () => {
+      nativeNavRender();
+      window.KomerceV44PostNavigation?.mountChain(document.getElementById('nav'), caps.role, destinations);
+    };
     // Libellé du profil : les marchés réellement délégués au compte (jamais le profil figé « CM + CG » de la maquette).
     if (caps.role === 'market_operator' && codes.length) roles[profile] = 'Responsable ' + codes.join(' + ');
     market = scopes[0];
