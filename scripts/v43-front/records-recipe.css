@@ -54,3 +54,20 @@
 
 .km-recipe-snapshots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
 @media(max-width:680px){.km-recipe-snapshots{grid-template-columns:1fr}}
+
+.km-recipe-shell .km-recipe-bilan{padding:20px;margin:12px 0}
+.km-recipe-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.km-recipe-counts>div{border-bottom:2px solid var(--km-color-line);padding:10px 0}
+.km-recipe-counts strong,.km-recipe-counts span{display:block}
+.km-recipe-counts strong{font-size:24px;line-height:1.2}
+.km-recipe-counts span{font-size:12px;color:var(--km-color-muted)}
+.km-recipe-bilan-list{list-style:none;padding:0;margin:12px 0}
+.km-recipe-bilan-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--km-color-line)}
+.km-recipe-bilan-list button.link{border:0;background:transparent;text-align:left;padding:4px 0;color:var(--km-color-accent);text-decoration:underline}
+.km-recipe-bilan-list span{text-align:right;font-size:13px}
+@media(max-width:680px){
+ .km-recipe-shell .km-recipe-bilan{padding:12px}
+ .km-recipe-counts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .km-recipe-bilan-list li{align-items:flex-start;flex-direction:column;gap:0}
+ .km-recipe-bilan-list span{text-align:left;padding-bottom:4px}
+}
