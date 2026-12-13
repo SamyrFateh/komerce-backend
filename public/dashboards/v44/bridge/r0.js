@@ -211,6 +211,7 @@
       if(!entry.page||!destinations.includes(entry.page))return;
       const request=++mockRequest;
       activeMockEntry=null;mockMessage='';
+      document.querySelectorAll('[data-v44-mock-entry][aria-current]').forEach(node=>node.removeAttribute('aria-current'));
       if(page!==entry.page)nativeChangePage(entry.page);
       const live=()=>request===mockRequest&&page===entry.page;
       if(entry.view?.startsWith('sourcing-')){
