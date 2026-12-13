@@ -1,5 +1,7 @@
 name: V44 dashboard Chromium visual and navigation matrix
 on:
+  push:
+    branches: [gpt/recette-guidee-staging-5835]
   issues:
     types: [opened]
   workflow_dispatch:
@@ -489,14 +491,15 @@ jobs:
     if: >-
       github.repository == 'SamyrFateh/komerce-backend' &&
       github.ref == 'refs/heads/gpt/recette-guidee-staging-5835' &&
-      github.event_name == 'workflow_dispatch' &&
-      (inputs.roles == 'guided-preflight' || startsWith(inputs.roles, 'guided-recipe-'))
+      (github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' &&
+      (inputs.roles == 'guided-preflight' || startsWith(inputs.roles, 'guided-recipe-'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - name: Check exact candidate
         env:
-          EXPECTED: ${{ inputs.runtime_sha }}
+          EXPECTED: ${{ inputs.runtime_sha || github.sha }}
         run: test "$EXPECTED" = "$GITHUB_SHA"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -506,7 +509,7 @@ jobs:
       - name: Guided recipe focused tests
         run: |
           node --check scripts/recette/v44-guided-recipe-staging-audit.js
-          npx jest --config jest.unit.config.js --runInBand --runTestsByPath tests/unit/records-read.test.js tests/unit/v43-finance-boot.test.js tests/unit/v43-finance-custody.test.js tests/unit/v43-market-settlement-actions.test.js tests/unit/v43-recipe-exact-object-entry.test.js
+          npx jest --config jest.unit.config.js --runInBand --runTestsByPath tests/unit/records-read.test.js tests/unit/v43-finance-boot.test.js tests/unit/v43-finance-custody.test.js tests/unit/v43-market-settlement-actions.test.js tests/unit/v43-recipe-exact-object-entry.test.js tests/unit/v43-relay-boot.test.js tests/unit/v43-relay-adapter-contract.test.js
   guided_recipe:
     needs: guided_preflight
     if: >-
