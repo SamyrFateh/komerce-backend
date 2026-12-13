@@ -151,7 +151,7 @@ async function run({env,identity,attest}){
         check(await app.getAttribute('data-v44-mock-view')==='work','LOCAL_AUDIT_HUB_DEFAULT_VIEW_DRIFT');
         const shortcuts=await app.locator('[data-v44-hub-lane-shortcuts] button strong').allTextContents();
         check(JSON.stringify(shortcuts.map(s=>s.trim()))===JSON.stringify((await lanes()).map(l=>l.count)),'LOCAL_AUDIT_HUB_SHORTCUT_COUNTS_DRIFT');
-        step='operations';await sidebar.locator('[data-v44-mock-entry="operations"]').click();
+        step='operations';await app.locator('[data-hub-post-view="operations"]').click();
         await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44MockView==='operations');
         check(JSON.stringify((await lanes()).map(l=>l.title))===JSON.stringify(titles.slice(0,5)),'LOCAL_AUDIT_HUB_OPERATIONS_DRIFT');
         await snapshot('operations');
