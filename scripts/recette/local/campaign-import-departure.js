@@ -86,14 +86,24 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
   await attest();
   const ids=exactPlacement(await placement(box),box),before=(await boxState(box))[0];
   const existingLinks=await links(box);
-  check(before?.reference===box.reference&&before.state==='PACKED'&&before.unit_type==='MARKET_PARCEL'&&existingLinks.length===(retainedShipment?1:0),'LOCAL_IMPORT_SHIPMENT_BOX_PRECONDITION');
-  const frame=await ui.nativeHub(page),d=await ui.dossier(page),match=d.boxes.filter(b=>b.unit_id===box.id&&b.reference===box.reference&&b.state==='PACKED'&&(retainedShipment?!!b.shipment_ref:!b.shipment_ref));
-  check(match.length===1&&match[0].contents?.every(c=>box.allocations.includes(c.allocation_id)&&c.relais_code===box.relay&&c.effective_transport_rail===box.rail)&&match[0].contents.reduce((s,c)=>s+Number(c.qty),0)===box.units,'LOCAL_IMPORT_SHIPMENT_DOSSIER_SCOPE');
+  const dispatched=retainedShipment?.dispatched===true;
+  check(!dispatched||scenario==='M06'&&plans.length===1&&box.id===retainedShipment.box_id,'LOCAL_C04_RESUME_DISPATCH_SCOPE');
+  check(before?.reference===box.reference&&before.state===(dispatched?'DISPATCHED':'PACKED')&&before.unit_type==='MARKET_PARCEL'&&existingLinks.length===(retainedShipment?1:0),'LOCAL_IMPORT_SHIPMENT_BOX_PRECONDITION');
+  // A dispatched carton may no longer be present in the packing work queue.
+  // Exact placement, shipment link and the R4 API remain independently checked.
+  const frame=dispatched?null:await ui.nativeHub(page);
+  const match=dispatched?[]:(await ui.dossier(page)).boxes.filter(b=>b.unit_id===box.id&&b.reference===box.reference&&b.state==='PACKED'&&(retainedShipment?!!b.shipment_ref:!b.shipment_ref));
+  if(!dispatched)check(match.length===1&&match[0].contents?.every(c=>box.allocations.includes(c.allocation_id)&&c.relais_code===box.relay&&c.effective_transport_rail===box.rail)&&match[0].contents.reduce((s,c)=>s+Number(c.qty),0)===box.units,'LOCAL_IMPORT_SHIPMENT_DOSSIER_SCOPE');
   const label=await q("SELECT id,short_alias,qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[box.id]);check(label.length===1&&/^KQ1_[A-F0-9]{32}$/.test(label[0].qr_value||'')&&/^[A-HJ-NP-Z2-9]{8}$/.test(label[0].short_alias||''),'LOCAL_IMPORT_SHIPMENT_LABEL');
   let ref,id;
   if(retainedShipment){
    check(scenario==='M06'&&plans.length===1&&box.id===retainedShipment.box_id,'LOCAL_C04_RESUME_SHIPMENT_SCOPE');
-   ref=match[0].shipment_ref;check(/^EXP-\d{4}-\d{4,}$/.test(ref||'')&&match[0].shipment_stage==='hub_ready','LOCAL_C04_RESUME_SHIPMENT_API');
+   if(dispatched){
+    const rows=await q('SELECT reference FROM international_shipments WHERE id=$1',[existingLinks[0].shipment_id]);
+    check(rows.length===1,'LOCAL_C04_RESUME_DISPATCH_SHIPMENT');
+    ref=rows[0].reference;
+   }else ref=match[0].shipment_ref;
+   check(/^EXP-\d{4}-\d{4,}$/.test(ref||'')&&(dispatched||match[0].shipment_stage==='hub_ready'),'LOCAL_C04_RESUME_SHIPMENT_API');
    const rows=await ship(ref);check(rows.length===1&&rows[0].id===existingLinks[0].shipment_id&&rows[0].market===market&&rows[0].stage==='hub_ready'&&rows[0].hub_draft===true&&!rows[0].forwarder_name&&!rows[0].transport_mode,'LOCAL_C04_RESUME_SHIPMENT_PG');id=rows[0].id;
    const scanned=await q('SELECT label_id,allocation_id FROM hub_scan_label_box_scans WHERE box_unit_id=$1 AND removed_at IS NULL',[box.id]);
    check(scanned.length===3&&equal(sorted(scanned.map(x=>x.label_id)),sorted(retainedShipment.label_ids))&&equal(sorted(scanned.map(x=>x.allocation_id)),sorted(box.allocations)),'LOCAL_C04_RESUME_PACK_SCAN_DRIFT');
@@ -129,6 +139,7 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
    attempts.push({label:'early-handover',http:r.http,code:r.code,via:'AUTHENTICATED_API_PROBE'});
    if(inline)onN16('early',{before,after,custody_before:custody,custody_after:custodyAfter,attempt:attempts[0]});
   }
+  if(!dispatched){
   const reloaded=await ui.dossier(page);check(reloaded.boxes.filter(b=>b.unit_id===box.id&&b.reference===box.reference&&b.shipment_ref===ref&&b.shipment_stage==='hub_ready'&&b.state==='PACKED').length===1,'LOCAL_IMPORT_SHIPMENT_ATTACH_API');
   console.log('[VERT] rattachement confirmé API/PG ; retour atelier KOMBOX');
   if(overlayProof){
@@ -189,11 +200,17 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
   }catch(e){await dispatchDiagnostic(e);throw e;}
   await ui.manualScan(frame,page);const dispatchCode=scenario==='N36'?label[0].short_alias:label[0].qr_value;await humanFill(page,frame.locator('#boxScan'),dispatchCode);
   await gesture('dispatch-'+box.id,API+'/boxes/'+box.id+'/advance',frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(box.reference)+']'),b=>equal(b,{to_state:'DISPATCHED',box_qr_scan:dispatchCode,label_applied_confirmed:true}));
+  }
   check((await boxState(box))[0]?.state==='DISPATCHED'&&(await ship(ref))[0]?.stage==='hub_ready'&&(await scanRead(id,box)).length===0,'LOCAL_IMPORT_SHIPMENT_DISPATCH_PG');
   exactPlacement(await placement(box),box,ids);
   await reread(ref,id,box,'hub_ready',null);
+  if(dispatched)console.log('[VERT] REPRISE DISPATCH : ACK HTTP, API et PostgreSQL rapprochés ; aucun POST rejoué');
   const entry=new URL('/admin',BASE);entry.hash=new URLSearchParams({shippingMarket:market,shipment:ref}).toString();
-  await nav.navigateNative(page,entry.href,'LOCAL_IMPORT_R4_NATIVE_REQUIRED');await nav.openProofPanel(page);
+  console.log('[RUNNING] R4 navigation native '+ref);
+  await nav.navigateNative(page,entry.href,'LOCAL_IMPORT_R4_NATIVE_REQUIRED');
+  console.log('[RUNNING] R4 Manifestes & preuves');
+  await nav.openProofPanel(page);
+  console.log('[VERT] R4 lecteur de dossier visible');
   const form=page.locator('[data-wform="boxScan"]');await form.waitFor({state:'visible',timeout:25000});check(await form.locator('[name="reference"]').inputValue()===ref&&await form.locator('[name="event_type"]').inputValue()==='HUB_HANDOVER','LOCAL_IMPORT_R4_SCAN_SCOPE');
   await page.locator('[data-carrier-box='+JSON.stringify(box.reference)+']').waitFor({state:'visible',timeout:25000});
   const proof='SIM-LOCAL-HUB-HANDOVER-'+ref,body={event_type:'HUB_HANDOVER',qr_code:label[0].short_alias,confirmed:true,proof_ref:proof};
