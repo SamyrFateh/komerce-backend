@@ -464,3 +464,14 @@ dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 1
 [data-v44-finance] [data-v44-finance-indicators] > :is(.mini,.card) {
   min-width:0; overflow-wrap:anywhere;
 }
+
+/* V44 sourcing: retain the original four stages and five indicators in one row.
+ * Do not change the source-card registry or detail workbench. */
+[data-v44-sourcing-layout] .sl-flow,
+[data-v44-sourcing-layout] .sl-metrics {
+  display:grid; grid-template-rows:auto; grid-auto-flow:column;
+  min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain;
+}
+[data-v44-sourcing-layout] .sl-flow { grid-template-columns:repeat(4,minmax(150px,1fr)); }
+[data-v44-sourcing-layout] .sl-metrics { grid-template-columns:repeat(5,minmax(135px,1fr)); }
+[data-v44-sourcing-layout] :is(.sl-flow,.sl-metrics)>* { min-width:0; overflow-wrap:anywhere; }
