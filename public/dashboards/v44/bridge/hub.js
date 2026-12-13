@@ -560,6 +560,7 @@
     // Both operational Hub profiles: agent and Hub director with actual grants.
     // Central and delegated consultation remain unchanged.
     let hubPostMode = 'work', hubPostFilter = null;
+    const dossierTasks = new Map();
     function mountHubPost() {
       if (view !== 'board' || !(isAgent() || isDir()) || operator() || hubConsultation || !app.querySelector('.board')) return;
       app.dataset.v44MockView=hubPostMode==='operations'?'operations':hubPostMode==='follow'?'follow':'work';
@@ -644,6 +645,24 @@
       const head = app.querySelector('.dispatch-head');
       const code = view.startsWith('ship:') ? view.slice(5).split('|')[0] : '';
       if (head && !head.dataset.r1 && S._hub.markets.includes(code) && marketOK(code)) departure(head, code);
+      if ((isAgent() || isDir()) && !operator() && !hubConsultation) {
+        const kind=view==='board'?'board':target?'po':view.startsWith('pack:')?'packing':
+          view.startsWith('ship:')?'shipping':view.startsWith('delivery:')?'delivery':
+          view.startsWith('ex:')?'exception':'reading';
+        const key=integratedHubScope+'|'+view;
+        const nativePo=target&&po(view);
+        const preferred=target&&nativePo?.stage==='arrival'
+          ? (rem(nativePo)>0?'receipt':'labels'):'purchase';
+        // Keep only the presentation preference, never an unsubmitted proof,
+        // amount or scanned identity. Native tabs preserve the actual dossier.
+        const signature=target?[target.status,target.commitment,target.sentAt,target.payment,nativePo?.stage, nativePo?rem(nativePo):null].join('|'):kind;
+        const prior=dossierTasks.get(key);
+        window.KomerceV44HubPost?.mountDossier(app,{
+          key,kind,preferred,saved:prior?.signature===signature?prior.task:null,
+          remember:task=>dossierTasks.set(key,{signature,task}),
+          busy:()=>auxiliaryBusy||G.isBusy(),
+        });
+      }
       if (writable() && !app.querySelector('[data-r1-aux]')) {
         const holder = document.createElement('template');
         holder.innerHTML = V.gestures(S._hub);
