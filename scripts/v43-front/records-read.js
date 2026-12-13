@@ -359,6 +359,72 @@
       +'</section><p>La pratique se déroule dans les vrais postes, avec les droits de chaque acteur. G11 et G12 utilisent des dossiers indépendants si nécessaire.</p>';
   }
 
+  // Imported files are untrusted human declarations, not restored server evidence.
+  const humanVerdicts=['Concordance partielle constatée','Écart constaté','Observation à compléter'];
+  const recipeFileLimit=65536;
+  const isRecipeDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value;
+  async function readHumanReport(file,code){
+    if(!file||!Number.isSafeInteger(file.size)||file.size<2||file.size>recipeFileLimit||typeof file.text!=='function')throw Error('invalid');
+    const raw=await file.text();if(raw.length>recipeFileLimit)throw Error('invalid');
+    const data=JSON.parse(raw);
+    if(data?.format!=='komerce-recipe-human-v1'||data.certification!=='NOT_PROVEN'||data.market!==code||!allowedReference(data.order_reference)
+      ||!(data.simulation_scope===null||typeof data.simulation_scope==='string'&&data.simulation_scope.length<=80)
+      ||!isRecipeDate(data.exported_at)||!Array.isArray(data.observations)||!data.observations.length||data.observations.length>50)throw Error('invalid');
+    const observations=data.observations.map(row=>{
+      if(!row||!guideSteps.some(s=>s[0]===row.step)||!humanVerdicts.includes(row.verdict)||!isRecipeDate(row.after))throw Error('invalid');
+      return {step:row.step,verdict:row.verdict,after:row.after,source:'imported'};
+    });
+    // Derive progress only from allowlisted observations, never from supplied totals or HTML.
+    return {reference:data.order_reference,scope:data.simulation_scope,observations};
+  }
+  function reportRows(observations){
+    return guideSteps.map(([id,label])=>{
+      const entries=observations.filter(entry=>entry.step===id),last=entries[entries.length-1];
+      return {step:id,label,verdict:last?.verdict||'Non joué',at:last?.after||null,observations:entries.length,...(last?.source==='imported'?{source:'imported'}:{})};
+    });
+  }
+  async function marketBilan(code){
+    let reports=[],busy=false,closed=false,controller=null,message='';
+    const permitted=session=>observationAllowed(session,code)&&session.markets?.some(m=>m.market_code===code)===true;
+    const fingerprint=session=>JSON.stringify([session.role,session.central,[...(session.destinations||[])].sort(),[...(session.markets?.find(m=>m.market_code===code)?.capabilities||[])].sort()]);
+    function draw(){
+      const counts=reports.flatMap(r=>reportRows(r.observations));
+      main.innerHTML='<div class="km-recipe-shell"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>Bilan de recette du marché '+esc(code)+'</h1><p>Consolidation documentaire · fichiers explicitement sélectionnés · non certifiante</p><a href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1&amp;market='+encodeURIComponent(code)+'">← Recettes du marché</a></div>'
+        +'<section class="panel km-recipe-guide"><h2>Rassembler les bilans de commande</h2><p>Choisissez jusqu’à 20 bilans JSON exportés par Komerce, un par commande. Chaque référence, marché et périmètre de simulation seront relus sous vos droits actuels. Aucun fichier n’est envoyé au serveur ni conservé automatiquement.</p><label>Bilans JSON <input type="file" accept=".json,application/json" multiple data-market-report-files '+(busy?'disabled':'')+'></label><p role="status">'+esc(message)+'</p>'
+        +(reports.length?'<button type="button" class="km-recipe-btn" data-market-report-clear>Effacer la sélection</button>':'')+'</section>'
+        +(reports.length?'<section class="panel km-recipe-bilan"><h2>'+reports.length+' commande(s) · '+counts.length+' étapes documentaires</h2><p>Uniquement les commandes sélectionnées, pas la population du marché. Les constats importés sont déclaratifs et non authentifiés ; ils ne prouvent aucun geste. Activité réelle et simulation restent identifiées séparément.</p><div class="km-recipe-counts">'+[...humanVerdicts,'Non joué'].map(v=>'<div><strong>'+counts.filter(r=>r.verdict===v).length+'</strong><span>'+esc(v)+'</span></div>').join('')+'</div>'
+          +reports.map(r=>'<details class="km-recipe-market-order"><summary><strong>'+esc(r.reference)+'</strong> · '+esc(r.scope===null?'Activité réelle':'Simulation : '+r.scope)+' · '+reportRows(r.observations).filter(x=>x.verdict!=='Non joué').length+' / 12 constatées</summary><ol class="km-recipe-bilan-list">'+reportRows(r.observations).map(x=>'<li><span>'+esc(x.step+' · '+x.label)+'</span><span>'+esc(x.verdict)+'</span></li>').join('')+'</ol><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe='+encodeURIComponent(r.reference)+'&amp;market='+encodeURIComponent(code)+'">Reprendre cette commande ↗</a></details>').join('')+'</section>':'')+'</div>';
+    }
+    async function readReports(files){
+      if(busy||closed)return;
+      reports=[];busy=true;message='Vérification des fichiers et des droits…';draw();
+      controller=new AbortController();const {signal}=controller;
+      try{
+        if(!files.length||files.length>20)throw Error('invalid');
+        const session=await request('/api/market-delegation/session/capabilities',signal), actor=await request('/api/auth/me',signal);
+        if(!permitted(session)||!allowedClientId(actor?.id)||actor.role!==session.role)throw Error('auth');
+        const parsed=[],refs=new Set();
+        for(const file of files){
+          const report=await readHumanReport(file,code);
+          if(refs.has(report.reference))throw Error('duplicate');
+          refs.add(report.reference);
+          const data=await request('/api/admin/entities/orders/'+encodeURIComponent(report.reference),signal);
+          if(data.order?.reference!==report.reference||data.order.market?.code!==code||(data.order.simulation_scope??null)!==report.scope)throw Error('scope');
+          parsed.push(report);
+        }
+        const end=await request('/api/market-delegation/session/capabilities',signal), finalActor=await request('/api/auth/me',signal);
+        if(!permitted(end)||fingerprint(end)!==fingerprint(session)||finalActor?.id!==actor.id||finalActor.role!==end.role)throw Error('auth');
+        if(closed||signal.aborted)return;
+        reports=parsed;message='Bilans chargés. Les références sont autorisées ; les constats restent déclaratifs.';
+      }catch{reports=[];message='Import refusé : fichier invalide, doublon, périmètre divergent ou accès indisponible. Aucun bilan affiché.';}
+      finally{busy=false;if(!closed)draw();}
+    }
+    main.addEventListener('change',event=>{if(event.target.matches?.('[data-market-report-files]'))void readReports(Array.from(event.target.files||[]));});
+    main.addEventListener('click',event=>{if(!busy&&!closed&&event.target.closest('[data-market-report-clear]')){reports=[];message='';draw();}});
+    window.addEventListener('pagehide',()=>{closed=true;controller?.abort();reports=[];main.innerHTML='';});
+    draw();
+  }
+
   async function observe(reference,code){
     let before=null,latest=null,busy=false,closed=false,controller=null,message='',verdict='',step='G01',history=[],context=null;
     const steps=guideSteps;
@@ -368,18 +434,13 @@
     const maxHistory=50;
     const comparable=()=>!!before&&!!latest&&before!==latest&&!busy&&!closed;
     // Latest human verdict per stage; never equate a filled checklist to proof.
-    function bilanRows(){
-      return steps.map(([id,label])=>{
-        const entries=history.filter(entry=>entry.step===id), last=entries[entries.length-1];
-        return {step:id,label,verdict:last?.verdict||'Non joué',at:last?.after||null,observations:entries.length};
-      });
-    }
+    function bilanRows(){return reportRows(history);}
     function bilan(){
       if(busy||!context||!history.length)return '';
       const rows=bilanRows(), count=label=>rows.filter(r=>r.verdict===label).length;
       return '<section class="panel km-recipe-bilan"><h2>Bilan de recette de la commande</h2><p>Dernier constat par étape. Les anomalies antérieures restent dans le fil ; la couverture ne vaut pas certification.</p>'
         +'<div class="km-recipe-counts">'+[['Concordance partielle constatée','Concordances partielles'],['Écart constaté','Écarts'],['Observation à compléter','À compléter'],['Non joué','Non jouées']].map(([value,label])=>'<div><strong>'+count(value)+'</strong><span>'+esc(label)+'</span></div>').join('')+'</div>'
-        +'<ol class="km-recipe-bilan-list">'+rows.map(r=>'<li><button class="link" type="button" data-observe-stage="'+r.step+'" '+(before?'disabled':'')+'>'+esc(r.step+' · '+r.label)+'</button><span>'+esc(r.verdict)+'</span></li>').join('')+'</ol>'
+        +'<ol class="km-recipe-bilan-list">'+rows.map(r=>'<li><button class="link" type="button" data-observe-stage="'+r.step+'" '+(before?'disabled':'')+'>'+esc(r.step+' · '+r.label)+'</button><span>'+esc(r.verdict+(r.source==='imported'?' · Importé':'') )+'</span></li>').join('')+'</ol>'
         +'<p class="muted">Export local volontaire : références, constats humains et horodatages uniquement, sans données client, détails de paiement ni projections techniques. Aucun enregistrement serveur.</p><button class="km-recipe-btn" type="button" data-observe-export '+(before?'disabled':'')+'>Exporter le bilan (JSON)</button></section>';
     }
     async function exportBilan(){
@@ -387,16 +448,30 @@
       const previous=context;
       await refresh();
       if(closed||busy||!latest||context!==previous||!history.length)return;
-      const report={format:'komerce-recipe-human-v1',market:code,order_reference:reference,simulation_scope:latest.scope,exported_at:new Date().toISOString(),certification:'NOT_PROVEN',stages:bilanRows(),observations:history.map(({step,verdict,after})=>({step,verdict,after}))};
+      const report={format:'komerce-recipe-human-v1',market:code,order_reference:reference,simulation_scope:latest.scope,exported_at:new Date().toISOString(),certification:'NOT_PROVEN',stages:bilanRows(),observations:history.map(({step,verdict,after,source})=>({step,verdict,after,...(source==='imported'?{source}:{})}))};
       if(typeof Blob!=='function'||typeof URL?.createObjectURL!=='function'||!document.createElement){message='Export indisponible dans ce navigateur.';draw();return;}
       const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'}));
       try{const a=document.createElement('a');a.href=url;a.download='komerce-recette-'+code+'-'+reference+'.json';document.body.appendChild(a);a.click();a.remove();message='Bilan humain exporté. Il ne contient pas les preuves techniques.';draw();}
       finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
     }
+    async function importBilan(file){
+      if(busy||closed||before||!context||history.length)return;
+      const previous=context;
+      try{
+        const report=await readHumanReport(file,code);
+        if(report.reference!==reference)throw Error('scope');
+        await refresh();
+        if(closed||busy||!latest||context!==previous||history.length||before||report.scope!==latest.scope)throw Error('scope');
+        history=report.observations.map(row=>({...row,comparison:'<p>Constat humain importé. Aucun état avant/après ni preuve technique restauré.</p>'}));
+        const remaining=bilanRows().find(r=>r.verdict==='Non joué'||r.verdict==='Observation à compléter'||r.verdict==='Écart constaté');
+        if(remaining&&remaining.step!==step){step=remaining.step;latest=null;}
+        message='Bilan importé : constats déclaratifs non authentifiés. Relisez et figez un nouvel état avant tout geste.';draw();
+      }catch{if(!closed){message='Import refusé : fichier invalide, commande, marché, simulation ou autorité divergents.';draw();}}
+    }
     function trace(){
       if(busy||!latest||!history.length)return '';
       return '<section class="panel"><h2>Fil de recette · '+history.length+' constat(s)</h2><p>En mémoire dans cette fenêtre uniquement. Non certifiant ; aucune attribution automatique au geste.</p>'
-        +history.map((entry,i)=>'<details><summary>'+esc((i+1)+' · '+entry.step+' · '+entry.verdict+' · '+entry.after)+'</summary>'+entry.comparison+'</details>').join('')
+        +history.map((entry,i)=>'<details><summary>'+esc((i+1)+' · '+entry.step+' · '+entry.verdict+' · '+entry.after+(entry.source==='imported'?' · Importé':''))+'</summary>'+entry.comparison+'</details>').join('')
         +'<button type="button" data-observe-clear-history>Effacer le fil de recette</button></section>';
     }
     function purchaseLinks(){
@@ -512,6 +587,7 @@
       main.innerHTML='<div class="km-recipe-shell"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>Suivre une commande</h1><p>Marché '+esc(code)+' · '+esc(reference)+' · Observation systémique en lecture seule</p><a target="_blank" rel="noopener" href="/admin/orders?market='+encodeURIComponent(code)+'">← Commandes V44</a></div>'
         +'<p class="km-recipe-status" role="status">'+esc(message)+'</p>'
         +guide()
+        +(!busy&&context&&!before&&!history.length?'<section class="panel km-recipe-guide"><h2>Reprendre une recette</h2><p>Importez un bilan JSON de cette commande. Seuls les constats humains sont restaurés ; aucun état figé ni preuve serveur. Les droits et le contexte seront relus.</p><label>Importer le bilan <input type="file" accept=".json,application/json" data-observe-import></label></section>':'')
         +(latest?'<details class="panel km-recipe-proof"><summary><strong>Détails techniques et preuves · lectures réelles</strong></summary><p>Les lectures ne constituent pas une transaction atomique. Une absence dans une file bornée ne prouve pas une absence d’événement.</p><p>'+esc(latest.order.value.order.simulation_scope?'Recette : '+latest.order.value.order.simulation_scope:'Activité réelle · lecture seule')+' · '+esc(latest.at)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">'
         +card('Commande & paiement',latest.order,d=>table([field('État',d.order.status),field('Paiement',d.order.payment?.status),field('Relais',d.order.destination?.relais?.name),field('Jalon',d.control_position?.stage),field('Santé',d.control_position?.health),field('Dernier mouvement',d.order.updated_at)])+'<h3>Historique</h3><ul>'+lines(d.history||[],['status','created_at','note'])+'</ul>')
         +card('Notifications client · enregistrement et acquittement',latest.order,d=>notificationEvidence(d.notifications))
@@ -675,6 +751,7 @@
     });
     main.addEventListener('change',event=>{
       if(busy||closed)return;
+      if(event.target.matches?.('[data-observe-import]')){void importBilan(event.target.files?.[0]);return;}
       if(event.target.id==='observe-step')selectStep(event.target.value);
       if(event.target.id==='observe-verdict'&&before&&latest&&before!==latest&&(event.target.value===''||verdicts.some(v=>v[0]===event.target.value))){
         verdict=event.target.value;draw();
@@ -754,7 +831,8 @@
     const learnScopes=orders?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
     const learnEntry=learnScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener" class="panel"><input type="hidden" name="learn" value="1"><strong>Découvrir Komerce · les 12 étapes métier</strong> <label>Marché <select name="market">'+learnScopes.map(code=>'<option '+(code===market?'selected':'')+'>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la visite guidée</button><p>Apprendre sans commande, sans action métier ni certification.</p></form>':'';
     const recipeEntry=orders&&fullOrderList&&!recipeMode&&(caps.markets||[]).some(m=>observationAllowed(caps,m.market_code))?'<section class="panel"><h2>Recette guidée</h2><p>Ouvrez une commande pour suivre son parcours ou préparez une recette avant création, un règlement, un dépôt ou un invendu.</p><a class="link" target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1'+(marketCodes.includes(market)?'&amp;market='+encodeURIComponent(market):'')+'">Préparer une recette indépendante ↗</a></section>':'';
-    const body=recipeEntry+direct+checkoutGuide+objectGuide+(recipeMode?learnEntry:'')+view.panel(orders&&!fullOrderList&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
+    const marketBilanEntry=orders&&recipeMode&&learnScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener" class="panel"><input type="hidden" name="market_bilan" value="1"><strong>Bilan du marché</strong> <label>Marché <select name="market">'+learnScopes.map(code=>'<option '+(code===market?'selected':'')+'>'+esc(code)+'</option>').join('')+'</select></label> <button>Consolider les bilans JSON</button></form>':'';
+    const body=recipeEntry+direct+checkoutGuide+objectGuide+marketBilanEntry+(recipeMode?learnEntry:'')+view.panel(orders&&!fullOrderList&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
     if(preserveList&&region){
@@ -952,6 +1030,10 @@
   });
   if(window.parent===window&&orders&&typeof location!=='undefined'&&location.search){
     const params=new URLSearchParams(location.search),reference=params.get('observe'),code=params.get('market');
+    if(params.get('market_bilan')==='1'){
+      if(!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)||!caps.markets?.some(m=>m.market_code===code)){main.textContent='Observation non autorisée.';return;}
+      await marketBilan(code);return;
+    }
     if(params.get('learn')==='1'){
       if(!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)||!caps.markets?.some(m=>m.market_code===code)){main.textContent='Observation non autorisée.';return;}
       learnGuide(code);return;
