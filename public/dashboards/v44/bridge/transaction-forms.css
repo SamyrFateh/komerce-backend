@@ -462,3 +462,17 @@ html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench]>.lane[hidden]{d
 .v44-transport-metrics strong,.v44-post-stage-card strong{font-size:22px}
 .v44-post-stage-card{align-content:start}
 [data-v44-transport-current]~.v44-post-workspace li[hidden]{display:none!important}
+
+/* Relay: preserve the native counter layout as one readable horizontal strip.
+ * Only the dossier and its operational form may stack on a narrow device. */
+html[data-v44-physical-post="relay"] #app .dispatch-summary {
+  display:flex; flex-wrap:nowrap; align-items:stretch; gap:8px;
+  min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain;
+}
+html[data-v44-physical-post="relay"] #app .dispatch-summary > div {
+  flex:1 0 125px; min-width:0;
+}
+html[data-v44-physical-post="relay"] #app .v44-relay-pickup-metrics > div {
+  padding:10px; border:1px solid var(--km-color-line,#dfe5ec); border-radius:6px;
+  background:var(--km-color-surface,#fff);
+}
