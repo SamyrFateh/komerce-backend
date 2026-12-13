@@ -53,7 +53,8 @@ async function run({root,db,market,order,physical,departure,forwarder,stage,pass
  function section(start,end){const i=raw.indexOf(start),j=raw.indexOf(end,i+start.length);check(i>=0&&j>i,'LOCAL_FORWARDER_SOURCE_ANCHOR');return raw.slice(i,j);}
  // Only browser navigation and read-only form selection are reused. The staging
  // execution guards and single-line SQL oracles are not evaluated.
- const carrierSource=section('async function openCarrier(','const TRANSPORT_STEPS =').replaceAll('option[value="KM"]','option[value="'+market+'"]').replaceAll("'KM'",JSON.stringify(market));
+ const rawCarrier=section('async function openCarrier(','const TRANSPORT_STEPS =');
+ const carrierSource=market==='KM'?rawCarrier:rawCarrier.replaceAll('option[value="KM"]','option[value="'+market+'"]').replaceAll("'KM'",JSON.stringify(market));
  const nav=new Function('BASE','requireProof','require','market',section('async function navigateNative(','// Reconcile the exact marked order')+section('async function openProofPanel(','async function openCarrier(')+carrierSource+'\nreturn {navigateNative,openCarrier};')(BASE,check,p=>{check(p==='./canonical/actors/human-gestures','LOCAL_FORWARDER_REQUIRE');return {humanClick,humanFill,humanSelect};},market);
  const actorId=forwarder.identity.id,results=[];
  async function snapshot(c,b,completed){
@@ -88,23 +89,46 @@ async function run({root,db,market,order,physical,departure,forwarder,stage,pass
   check(equal(parcelRows,departure.parcel_items),'LOCAL_FORWARDER_HANDOVER_PARCEL_DRIFT');
   console.log('[VERT] Transitaire : expédition '+c.shipment_ref+' et remise Hub rapprochées API/PG');
   for(const [i,step] of STEPS.entries()){
-   await attest();console.log('[RUNNING] Transitaire '+step.key+' / formulaire natif');await nav.openCarrier(page,c);
+   await attest();console.log('[RUNNING] Transitaire '+step.key+' / formulaire natif');
+   let uiPhase='OPEN_CARRIER_FORM';
+   try{
+   await nav.openCarrier(page,c);
+   console.log('[VERT] Transitaire '+step.key+' / dossier et formulaire ouverts');
+   uiPhase='FORM_SCOPE';
    const kind=step.verb==='box-scan'?'boxScan':step.verb,form=page.locator('[data-wform="'+kind+'"]');
    await form.waitFor({state:'visible',timeout:25000});check(await form.count()===1&&await form.locator('[name="reference"]').inputValue()===c.shipment_ref,'LOCAL_FORWARDER_FORM_SCOPE');
    const body=bodyFor(c,step,before.custody[0].short_alias);
-   for(const [field,value] of Object.entries(body)){
+   // CARRIER_ACCEPTED is already selected by the canonical openCarrier helper.
+   // Preserve the exact historic scan sequence: QR, proof, confirmation.
+   const fields=step.key==='carrier-accepted'?['qr_code','proof_ref','confirmed'].map(key=>[key,body[key]]):Object.entries(body);
+   if(step.key==='carrier-accepted')check(await form.locator('[name="event_type"]').inputValue()==='CARRIER_ACCEPTED','LOCAL_FORWARDER_CARRIER_EVENT_DRIFT');
+   for(const [field,value] of fields){
+    uiPhase='FILL_'+field.toUpperCase();
     const input=form.locator('[name="'+field+'"]');
     if(typeof value==='boolean')await humanCheck(page,input);
     else if(['event_type','to_stage'].includes(field))await humanSelect(page,input,value);
     else await humanFill(page,input,value);
    }
+   uiPhase='PREWRITE_READBACK';
    check(equal(await snapshot(c,b,i),before),'LOCAL_FORWARDER_PREWRITE_DRIFT');
    const button=form.locator('[data-w="'+kind+'"]');check(await button.count()===1&&await button.isEnabled(),'LOCAL_FORWARDER_ACTION_NOT_READY');
+   uiPhase='POST';
    const r=await post(forwarder,'carrier-'+c.shipment_id+'-'+step.key,R4+'/'+encodeURIComponent(c.shipment_ref)+'/'+step.verb,b=>equal(b,body),()=>humanClick(page,button),[step.verb==='box-scan'?201:200]);
    check(r.ok===true&&(step.verb==='box-scan'?r.result?.confirmed===true&&r.result.event_type===step.type&&r.result.box_unit_id===c.box_id&&r.result.shipment_reference===c.shipment_ref:r.result?.reference===c.shipment_ref),'LOCAL_FORWARDER_HTTP_DRIFT');
+   uiPhase='POST_READBACK';
    const after=await snapshot(c,b,i+1);
    check(equal(after.events.slice(0,before.events.length),before.events)&&equal(after.custody.slice(0,before.custody.length),before.custody),'LOCAL_FORWARDER_HISTORY_DRIFT');
    before=after;
+   }catch(e){
+    const type=['Error','TypeError','ReferenceError','TimeoutError','GestureBlockedError'].includes(e?.name)?e.name:'OTHER';
+    const msg=String(e?.message||'');
+    const code=/^[A-Z0-9_]{3,100}$/.test(msg)?msg:null;
+    const hint=/strict mode violation/i.test(msg)?'STRICT_MODE':/not a select/i.test(msg)?'NOT_SELECT':/not an input|not an <input>|not an editable/i.test(msg)?'NOT_INPUT':/is not a function/i.test(msg)?'NOT_FUNCTION':/is not defined/i.test(msg)?'UNDEFINED':/timeout/i.test(msg)?'TIMEOUT':/cannot read properties/i.test(msg)?'MISSING_PROPERTY':null;
+    const frames=String(e?.stack||'').split('\n').flatMap(line=>{const m=line.match(/(?:campaign-import-forwarder\.js|human-gestures\.js|<anonymous>):\d+:\d+/);return m?[m[0]]:[]}).slice(0,5);
+    console.error('[DIAG TRANSITAIRE] '+JSON.stringify({step:step.key,phase:uiPhase,type,code,hint,frames}));
+    // Do not suppress the original failure, and never retry a POST here.
+    throw e;
+   }
   }
   results.push({...c,stage:'arrived',forwarder_actor_id:actorId,tracking:trackingFor(c),custody:before.custody,events:before.events,transport_proof:'SIMULATED_LOCAL_NOT_PHYSICAL'});
  }
