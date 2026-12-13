@@ -94,6 +94,7 @@ async function run({env,identity,attest}){
       try{await visible(checkout.locator('[data-checkout-observation-form]'),'LOCAL_GUIDE_G01_FORM_MISSING');check(new URL(checkout.url()).searchParams.get('market')===market,'LOCAL_GUIDE_G01_MARKET_DRIFT');await visual(checkout,row,dir,'G01-preparation');}finally{await checkout.close();}
       // Independent readers: choose a real authorized object, never seed one or mutate it.
       for(const kind of ['settlement','deposit','unsold']){
+       try{
        const form=independent.locator('form:has(input[name=observe_object][value="'+kind+'"])');
        if(!await form.count()){row.objects.push({kind,verdict:'NOT_AUTHORIZED_OR_NOT_PROJECTED'});continue;}
        const options=await form.locator('select[name=market] option').evaluateAll(nodes=>nodes.map(n=>n.value));
@@ -131,6 +132,7 @@ async function run({env,identity,attest}){
         await visual(objectPage,row,dir,kind+'-constat');
         row.objects.push({kind,verdict:'PASS_OBJECT_CONTROLS',business_gesture:'NOT_PLAYED'});
        }finally{await objectPage.close();}
+       }catch(e){row.objects.push({kind,verdict:'FAIL_OBJECT_CONTROLS',reason:safeError(e)});}
       }
       await independent.close();independent=null;
       const orderButton=frame.locator('[data-b4-open]').first();
@@ -158,6 +160,7 @@ async function run({env,identity,attest}){
        check(await verdict.isDisabled(),'LOCAL_GUIDE_VERDICT_EARLY');
        const links=await guide.locator('.km-recipe-action a[href]').evaluateAll(nodes=>nodes.map(a=>({label:a.textContent.trim(),href:a.getAttribute('href')})));
        for(const link of links){
+        try{
         const u=new URL(link.href,BASE);check(u.origin===BASE,'LOCAL_GUIDE_EXTERNAL_LINK');
         const purchase=u.pathname==='/admin/workspaces/purchasing';
         if(!purchase&&!/\/dashboards\/v43\/(hub|shipping|relay)\/index\.html$/.test(u.pathname))continue;
@@ -183,6 +186,7 @@ async function run({env,identity,attest}){
          check(!/^(Accès (refusé|indisponible)|Lecture (impossible|indisponible)|Session indisponible)/i.test(postText.trim()),'LOCAL_GUIDE_POST_NOT_ACCESSIBLE');
          row.links.push({step,post:purchase?'purchase':u.pathname.split('/')[3],http:result.status(),context:'exact',navigation:'CHROMIUM_OPENED',business_gesture:'NOT_PLAYED'});
         }finally{await post.close();}
+        }catch(e){row.gaps.push({step,reason:safeError(e),verdict:'FAIL_LINK_NAVIGATION'});}
        }
        if(i>=1&&i<=9&&!links.some(l=>/\/(hub|shipping|relay)\/index\.html/.test(l.href)||new URL(l.href,BASE).pathname==='/admin/workspaces/purchasing'))row.gaps.push({step,reason:'EXACT_POST_LINK_NOT_AVAILABLE_FOR_THIS_ACTOR_OR_ORDER'});
        await refresh.click();await guide.waitForFunction(()=>!!document.querySelector('#observe-verdict')&&!document.querySelector('#observe-verdict').disabled);
@@ -247,10 +251,10 @@ async function run({env,identity,attest}){
   for(const market of MARKETS)if(!covered.has(market))report.gaps.push({role:'market_operator',market,reason:'LOCAL_GUIDE_MARKET_NOT_COVERED'});
   await attest();
   report.controlsVerdict=covered.size===3&&!report.gaps.length&&report.rows.every(r=>r.verdict==='PASS_GUIDE_CONTROLS')?'PASS_GUIDE_CONTROLS':'FAIL_OR_NOT_PROVEN';
-  report.linkVerdict=steps.slice(1,10).every(step=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.links.some(l=>l.step===step)))?'PASS_LINK_NAVIGATION':'NOT_PROVEN';
-  report.objectVerdict=['settlement','deposit','unsold'].every(kind=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.objects.some(o=>o.kind===kind&&o.verdict==='PASS_OBJECT_CONTROLS')))?'PASS_OBJECT_CONTROLS':'NOT_PROVEN';
+  report.linkVerdict=report.rows.some(r=>r.gaps.some(g=>g.verdict==='FAIL_LINK_NAVIGATION'))?'FAIL_LINK_NAVIGATION':steps.slice(1,10).every(step=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.links.some(l=>l.step===step)))?'PASS_LINK_NAVIGATION':'NOT_PROVEN';
+  report.objectVerdict=report.rows.some(r=>r.objects.some(o=>o.verdict==='FAIL_OBJECT_CONTROLS'))?'FAIL_OBJECT_CONTROLS':['settlement','deposit','unsold'].every(kind=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.objects.some(o=>o.kind===kind&&o.verdict==='PASS_OBJECT_CONTROLS')))?'PASS_OBJECT_CONTROLS':'NOT_PROVEN';
   report.verdict=report.controlsVerdict==='PASS_GUIDE_CONTROLS'&&report.linkVerdict==='PASS_LINK_NAVIGATION'&&report.objectVerdict==='PASS_OBJECT_CONTROLS'?'PASS_GUIDE_WIRING':'FAIL_OR_NOT_PROVEN';
  }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
- return {mode:report.mode,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,objectVerdict:report.objectVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,objects:r.objects,export:r.export,resume:r.resume,marketReport:r.marketReport,visualChecks:r.visual?.length||0,gaps:r.gaps.length,reason:r.reason})),gaps:report.gaps};
+ return {mode:report.mode,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,objectVerdict:report.objectVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,objects:r.objects,export:r.export,resume:r.resume,marketReport:r.marketReport,visualChecks:r.visual?.length||0,gaps:r.gaps.length,details:r.gaps,reason:r.reason})),gaps:report.gaps};
 }
 module.exports={run,geometry};
