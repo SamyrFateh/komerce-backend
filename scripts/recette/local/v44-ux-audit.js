@@ -10,8 +10,9 @@
 const fs=require('node:fs'),path=require('node:path');
 const {createRequire}=require('node:module');
 const BASE='http://127.0.0.1:3917';
-const roles=['admin','agent_hub','agent_transitaire','agent_relais','sourcing','finance','market_operator'];
+const roles=['admin','agent_hub','agent_transitaire','agent_relais','sourcing','finance','market_operator','support'];
 const markets=['KM','CM','CG'];
+const {compose,chainFor}=require('../../../public/dashboards/v44/bridge/post-navigation');
 const sizes=[{width:1440,height:900},{width:900,height:1000},{width:390,height:844}];
 const groups=[
  ['Pilotage',[['pilot','Pilotage'],['commerce','Commerce']]],
@@ -82,29 +83,68 @@ async function run({env,identity,attest}){
      const allowed=(caps.markets||[]).map(m=>m.market_code);
      report.roleCoverage[role].push({actor:tag,markets:allowed,destinations:caps.destinations});
      const seen=new Set(),marketSelect=page.locator('#market');
-     for(const [domain,entries] of groups)for(const [key,baseLabel] of entries){
-      if(!caps.destinations.includes(key))continue;
+     const model=compose(role,caps.destinations);
+     check(model&&model.home,'LOCAL_AUDIT_POST_MODEL_MISSING');
+     const projected=model.groups.flatMap(g=>g.keys);
+     check(projected.length===new Set(projected).size&&projected.length===new Set(caps.destinations).size&&projected.every(k=>caps.destinations.includes(k)),'LOCAL_AUDIT_DESTINATIONS_DRIFT');
+     const destNav=page.getByRole('navigation',{name:'Rubriques du domaine'});
+     const keySelector=key=>"button[data-km-click=\"changePage('"+key+"')\"]";
+     const initial=await destNav.locator('button[aria-current="page"]').getAttribute('data-km-click');
+     check(initial==="changePage('"+model.home+"')",'LOCAL_AUDIT_HOME_MISMATCH');
+     const actualDomains=await domainNav.locator('button').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-km-click')));
+     check(JSON.stringify(actualDomains)===JSON.stringify(model.groups.map(g=>"kmOpenDomain('"+g.id+"')")),'LOCAL_AUDIT_DOMAINS_DRIFT');
+     report.roleCoverage[role].at(-1).initialPost=model.home;
+     for(const group of model.groups)for(const key of group.keys){
       seen.add(key);
-      const label=role==='market_operator'&&key==='markets'?'Mon marché':role==='market_operator'&&key==='relay'?'Suivi des relais':baseLabel;
-      const domainLabel=domain==='Administration'&&role!=='admin'?'Aide':domain;
+      const domainLabel=group.label;
       const scopes=[...(role==='admin'?['ALL']:[]),...allowed.filter(m=>markets.includes(m))];
+      if(key==='sourcing'){scopes.length=0;scopes.push(null);}
       if(!scopes.length)scopes.push(null);
       for(const market of [...new Set(scopes)]){
-       const row={actor:tag,role,key,market,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
+       const row={actor:tag,role,key,market,scopeKind:key==='sourcing'?'GLOBAL_SOURCING':null,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
        const start={blocked:blocked.length,errors:errors.length,http:http.length,external};
        try{
         await page.setViewportSize(sizes[0]);
         await domainNav.getByRole('button',{name:domainLabel,exact:true}).click();
-        await page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:label,exact:true}).click();
+        const actual=await destNav.locator('button').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-km-click')));
+        check(JSON.stringify(actual)===JSON.stringify(group.keys.map(k=>"changePage('"+k+"')")),'LOCAL_AUDIT_GROUP_DESTINATIONS_DRIFT');
+        await destNav.locator(keySelector(key)).click();
+        check(await destNav.locator(keySelector(key)).getAttribute('aria-current')==='page','LOCAL_AUDIT_ACTIVE_POST_MISMATCH');
         if(market){
-         const options=await marketSelect.locator('option:not([disabled])').evaluateAll(nodes=>nodes.map(n=>n.value));
+         // A local-scope reader may own its market selector. Do not force hidden controls.
+         let control=marketSelect;
+         if(!await control.isVisible()){
+          const candidates=[];
+          for(const frame of page.frames().slice(1)){
+           try{
+            if(!await (await frame.frameElement()).isVisible())continue;
+            const local=frame.locator('select#market');
+            if(await local.count()===1&&await local.isVisible())candidates.push(local);
+           }catch{}
+          }
+          if(candidates.length===1)control=candidates[0];
+         }
+         const options=await control.locator('option:not([disabled])').evaluateAll(nodes=>nodes.map(n=>n.value));
          check(options.includes(market),'LOCAL_AUDIT_SCOPE_UNAVAILABLE');
-         if(await marketSelect.inputValue()!==market)await marketSelect.selectOption(market);
+         if(await control.inputValue()!==market){
+          check(await control.isVisible(),'LOCAL_AUDIT_SCOPE_NOT_EXPOSED');
+          await control.selectOption(market);
+         }
+         check(await control.inputValue()===market,'LOCAL_AUDIT_SCOPE_MISMATCH');
+         row.scopeKind='SELECTED';
         }
         for(const size of sizes){
          await page.setViewportSize(size);
          await page.waitForFunction(()=>document.readyState==='complete'&&!!document.querySelector('#main,#integrated-stage'));
          await page.waitForTimeout(600);
+         const strip=page.locator('[data-v44-value-chain]');
+         await strip.waitFor({state:'visible'});
+         const expected=chainFor(role,caps.destinations);
+         const actualChain=await strip.locator('li').evaluateAll(nodes=>nodes.map(n=>({
+          label:n.lastElementChild?.textContent,
+          focus:n.lastElementChild?.hasAttribute('aria-label')||false
+         })));
+         check(JSON.stringify(actualChain)===JSON.stringify(expected.map(({label,focus})=>({label,focus}))),'LOCAL_AUDIT_CHAIN_DRIFT');
          const docs=[await page.evaluate(geometry)];
          for(const frame of page.frames().slice(1)){
           try{if(await (await frame.frameElement()).isVisible()){await frame.waitForFunction(()=>document.readyState==='complete'&&!!document.body&&document.body.innerText.trim().length>0,null,{timeout:8000});docs.push(await frame.evaluate(geometry));}}catch{docs.push({unavailable:true,ready:false});}
@@ -119,7 +159,7 @@ async function run({env,identity,attest}){
          }
          row.discoveredTabs=[...new Set([...(row.discoveredTabs||[]),...tabs])];
          await page.screenshot({path:path.join(dir,filename),animations:'disabled',timeout:15000});
-         row.views.push({width:size.width,docs,capture:filename});
+         row.views.push({width:size.width,docs,chainVisible:true,capture:filename});
         }
         row.verdict=row.views.length===sizes.length&&row.views.every(v=>v.docs.every(d=>d.ready&&!d.unavailable&&!d.overflow&&!d.nestedScroll&&!d.outsideControls))?'PASS':'FAIL';
        }catch(e){row.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'NAVIGATION_OR_RENDER_FAILED';row.verdict='FAIL';}
