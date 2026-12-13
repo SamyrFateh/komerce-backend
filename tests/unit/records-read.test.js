@@ -354,3 +354,25 @@ test.each([
   expect(main.innerHTML).not.toContain('Page 2 sur');
   expect(main.innerHTML).not.toContain('Lecture indisponible');
 });
+
+test.each([
+ ['KM',true,true],
+ ['CG',true,false],
+ ['KM',false,false],
+])('mode découverte %s / autorité %s : aucun appel métier et contrôle du périmètre',async(market,allowed,visible)=>{
+ const main={addEventListener:jest.fn()};
+ const caps={role:'market_operator',destinations:['orders'],markets:[{market_code:'KM',capabilities:allowed?['operations.read','dashboard.market.read']:['dashboard.market.read']}]};
+ const fetch=jest.fn(async()=>({ok:true,json:async()=>caps}));
+ const document={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+ const window={addEventListener:jest.fn()};window.parent=window;
+ await vm.runInNewContext(code,{window,document,fetch,location:{origin:'https://komerce.test',search:'?learn=1&market='+market},AbortController,URLSearchParams,clearTimeout});
+ expect(fetch.mock.calls.map(([url])=>url)).toEqual(['/api/market-delegation/session/capabilities']);
+ if(!visible){expect(main.textContent).toBe('Observation non autorisée.');return;}
+ expect(main.innerHTML).toContain('Découvrir Komerce');
+ expect(main.innerHTML).toContain('apprentissage sans commande');
+ expect(main.innerHTML.match(/Vérifier ma compréhension/g)).toHaveLength(12);
+ expect(main.innerHTML).toContain('G01 · Commande et encaissement');
+ expect(main.innerHTML).toContain('G12 · Invendus');
+ expect(main.innerHTML).not.toContain('data-observe-before');
+ expect(main.innerHTML).not.toContain('data-observe-record');
+});
