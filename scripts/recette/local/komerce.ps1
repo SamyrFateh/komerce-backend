@@ -167,7 +167,7 @@ try{
  # An explicit, temporary product overlay for the retained M06 journal only.
  # The original runtime SHA and database fingerprint are not changed.
  if($VerifiedKomboxFix){
-  Require ($Command -ceq 'batch' -and $Scenario -ceq 'M06-C04-resume-KM') 'LOCAL_KOMBOX_OVERLAY_SCOPE'
+  Require (($Command -ceq 'batch' -and $Scenario -ceq 'M06-C04-resume-KM') -or ($Command -ceq 'resume' -and $Scenario -ceq 'M06' -and !$VerifiedHistoricalPurchaseFix)) 'LOCAL_KOMBOX_OVERLAY_SCOPE'
   $runnerRoot=& git.exe -C $PSScriptRoot rev-parse --show-toplevel
   Require ($LASTEXITCODE -eq 0) 'LOCAL_RUNNER_ROOT_REQUIRED'
   $rels=@('public/dashboards/v42/v42-adapter.js','public/dashboards/v43/hub/v42-adapter.js')
