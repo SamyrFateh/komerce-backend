@@ -686,6 +686,7 @@ module.exports = {
       'dashboards/v43/clients/provenance.json',
       'dashboards/v43/clients/clients-case-actions.js',
       'dashboards/v43/records/records-read.js',
+      'dashboards/v43/records/records-recipe.css',
       'dashboards/v43/records/records-reference.js',
       // B5 : sources servies du générateur
       'dashboards/v43/b5-adapter.js',
