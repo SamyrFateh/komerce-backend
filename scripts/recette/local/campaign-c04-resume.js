@@ -59,7 +59,19 @@ async function verifyPurchased(q,pos,report,actorId){
   const executions=await q('SELECT purchase_line_id,seller_supplier_id,quantity,amount,currency,proof_ref,recorded_by FROM manual_purchase_executions WHERE purchase_order_id=$1 ORDER BY purchase_line_id',[po.id]);
   check(executions.length===po.lines.length&&po.lines.every(l=>executions.some(x=>x.purchase_line_id===l.id&&x.seller_supplier_id===po.supplier_id&&Number(x.quantity)===l.quantity&&Math.abs(Number(x.amount)-l.quantity*l.unit_price)<0.0001&&x.currency===l.currency&&x.proof_ref==='SIM-LOCAL-ACHAT-'+po.id&&x.recorded_by===actorId)),'LOCAL_C04_RESUME_EXECUTION_DRIFT');
   const c=report.steps[3].proof.pos.find(x=>x.po_id===po.id),m=report.steps[4].proof.pos.find(x=>x.po_id===po.id),a=report.steps[5].proof.pos.find(x=>x.po_id===po.id);
-  check(c.internal_only===true&&c.amount===quote.amount&&c.currency===quote.currency&&m.simulated===true&&m.seller_supplier_id===po.supplier_id&&m.external_orders===0&&m.external_payments===0&&equal(m.money,quote)&&equal(m.executions,executions)&&a.internal_only===true&&a.external_payments===0&&a.seller_supplier_id===po.supplier_id&&equal(a.money,quote),'LOCAL_C04_RESUME_PURCHASE_EVIDENCE_DRIFT');
+  const comparisons=[
+   ['commitment.internal_only',c.internal_only,true],['commitment.amount',c.amount,quote.amount],['commitment.currency',c.currency,quote.currency],
+   ['purchase.simulated',m.simulated,true],['purchase.seller_supplier_id',m.seller_supplier_id,po.supplier_id],['purchase.external_orders',m.external_orders,0],['purchase.external_payments',m.external_payments,0],
+   ['purchase.money',m.money,quote],['purchase.executions',m.executions,executions],
+   ['authorization.internal_only',a.internal_only,true],['authorization.external_payments',a.external_payments,0],['authorization.seller_supplier_id',a.seller_supplier_id,po.supplier_id],['authorization.money',a.money,quote]
+  ];
+  const differences=comparisons.filter(([,archived,current])=>!equal(archived,current));
+  if(differences.length){
+   // Emit the exact failing fields; never rewrite evidence or relax the guard.
+   // These fields contain only synthetic PO facts, not credentials.
+   console.error('[DIAG C04] '+JSON.stringify({po_id:po.id,differences:differences.map(([field,archived,current])=>({field,archived:archived===undefined?'[undefined]':archived,current:current===undefined?'[undefined]':current}))}));
+   check(false,'LOCAL_C04_RESUME_PURCHASE_EVIDENCE_DRIFT');
+  }
  }
  const expected=report.steps[4].proof.pos.map(x=>({...x,payment_authorization:report.steps[5].proof.pos.find(y=>y.po_id===x.po_id)}));
  check(equal(report.vendor,expected),'LOCAL_C04_RESUME_VENDOR_DRIFT');return expected;
