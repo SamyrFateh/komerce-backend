@@ -113,7 +113,9 @@ async function run({env,identity,attest}){
         try{
          await post.waitForLoadState('domcontentloaded');
          check(new URL(post.url()).pathname===u.pathname&&new URL(post.url()).search===u.search,'LOCAL_GUIDE_POST_NAVIGATION_DRIFT');
-         await post.locator('main,body').first().waitFor({state:'visible'});
+         await post.waitForFunction(()=>{const root=document.querySelector('main,#app')||document.body;const text=root?.innerText.trim()||'';return text.length>0&&!/^(Chargement…|Périmètre en attente\.|Lecture serveur…)$/.test(text);},null,{timeout:15000});
+         const postText=await post.locator('main,body').first().innerText();
+         check(!/^(Accès (refusé|indisponible)|Lecture (impossible|indisponible)|Session indisponible)/i.test(postText.trim()),'LOCAL_GUIDE_POST_NOT_ACCESSIBLE');
          row.links.push({step,post:u.pathname.split('/')[3],http:result.status(),context:'exact',navigation:'CHROMIUM_OPENED',business_gesture:'NOT_PLAYED'});
         }finally{await post.close();}
        }
