@@ -34,17 +34,18 @@
       return { lane, title, count: /^\d+$/.test(count || '') ? count : null, ...model };
     }).filter(Boolean);
     const downstream = lanes.some(lane => lane.downstream);
-    const mode = downstream && selected === 'follow' ? 'follow' : 'work';
+    const mode = downstream && selected === 'follow' ? 'follow' : selected === 'operations' ? 'operations' : 'work';
     const eligible = visibleLanes(lanes, mode, null);
     const visible = visibleLanes(lanes, mode, filter);
     board.dataset.v44HubWorkbench = '';
+    board.dataset.v44HubMode=mode;
     for (const row of lanes) {
       row.lane.hidden = !visible.includes(row);
       row.lane.style.display = row.lane.hidden ? 'none' : '';
     }
     // Preserve a horizontal Kanban on small screens; avoid blank grid tracks.
     if (lanes.length && visible.length) board.style.gridTemplateColumns =
-      'repeat(' + visible.length + ', minmax(175px, 1fr))';
+      mode==='operations'?'minmax(0,1fr)':'repeat(' + visible.length + ', minmax(175px, 1fr))';
     // Recreate the mock's metric filters from the native lane counts.
     // The existing cards, search and dossier opening remain authoritative.
     toolbar.querySelector('[data-v44-hub-lane-shortcuts]')?.remove();
@@ -70,10 +71,6 @@
       shortcuts.append(button);
     }
     if (eligible.length) toolbar.append(shortcuts);
-    if (!downstream) {
-      toolbar.querySelector('[data-v44-hub-post-switch]')?.remove();
-      return;
-    }
     let controls = toolbar.querySelector('[data-v44-hub-post-switch]');
     if (!controls) {
       controls = app.ownerDocument.createElement('div');
@@ -81,7 +78,7 @@
       controls.setAttribute('role', 'group');
       controls.setAttribute('aria-label', 'Vue du Kanban Hub');
       controls.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
-      for (const [value, label] of [['work', 'Mon poste'], ['follow', 'Suivi aval (lecture)']]) {
+      for (const [value, label] of [['work', 'Mon poste'], ['operations','Mes opérations'], ['follow', 'Suivi aval (lecture)']]) {
         const button = app.ownerDocument.createElement('button');
         button.type = 'button';
         button.dataset.hubPostView = value;
@@ -92,6 +89,7 @@
       toolbar.append(controls);
     }
     for (const button of controls.querySelectorAll('button')) {
+      button.hidden=button.dataset.hubPostView==='follow'&&!downstream;
       const active = button.dataset.hubPostView === mode;
       button.setAttribute('aria-pressed', String(active));
       button.classList.toggle('primary', active);

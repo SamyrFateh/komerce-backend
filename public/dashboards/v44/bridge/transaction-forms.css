@@ -446,3 +446,14 @@ html[data-v44-physical-post="relay"] .v44-pickup-reference { color:#08786d; font
   html[data-v44-physical-post="relay"] .v44-relay-workbench { grid-template-columns:minmax(0,1fr); }
   html[data-v44-physical-post="relay"] .v44-relay-workbench:has(.pickup-active) .v44-relay-work-detail { order:-1; }
 }
+
+/* Exact four primary entries of mock-portail-par-poste. Authorized legacy
+ * routes remain in the secondary disclosure, not in the primary menu. */
+[data-v44-post-sidebar] [data-v44-mock-menu]{display:grid;gap:4px}
+[data-v44-post-sidebar] [data-v44-mock-menu] button:disabled{opacity:.55;cursor:not-allowed}
+[data-v44-post-sidebar] [data-v44-mock-menu-status]{font-size:11px;color:#a6b8ca;margin:8px;line-height:1.4;overflow-wrap:anywhere}
+[data-v44-post-sidebar] [data-v44-mock-menu-status]:empty{display:none}
+[data-v44-post-sidebar] [data-v44-authorized-access]{margin:14px 0 0;border-top:1px solid #456071;padding-top:10px}
+[data-v44-post-sidebar] [data-v44-authorized-access]>summary{cursor:pointer;color:#a6b8ca;padding:8px;font-size:12px}
+html[data-v44-physical-post="hub"] [data-v44-hub-mode="operations"]>.lane{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
+html[data-v44-physical-post="hub"] [data-v44-hub-mode="operations"]>.lane>:is(h3,.v14lane-owner){grid-column:1/-1}

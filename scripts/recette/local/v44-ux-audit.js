@@ -86,7 +86,7 @@ async function run({env,identity,attest}){
      const domainNav=page.getByRole('navigation',{name:'Domaines',exact:true});
      // Wait for the authenticated shell to finish, not the frozen preview.
      await page.locator('#v44-r0-curtain').waitFor({state:'detached'});
-     await domainNav.waitFor();
+     await domainNav.waitFor({state:'attached'});
      const sidebar=page.locator('[data-v44-post-sidebar]');
      await sidebar.waitFor({state:'visible'});
      const placement=await sidebar.evaluate(n=>({position:getComputedStyle(n).position,left:n.getBoundingClientRect().left,width:n.getBoundingClientRect().width}));
@@ -111,6 +111,11 @@ async function run({env,identity,attest}){
      // Record startup defects without suppressing subsequent independent cells.
      if(JSON.stringify(initial)!==JSON.stringify(["changePage('"+model.home+"')"]))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_HOME_MISMATCH',...coverage.initialPost});
      if(JSON.stringify(actualDomains)!==JSON.stringify(coverage.domains.expected))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_DOMAINS_DRIFT',...coverage.domains});
+     const mockEntries=await sidebar.locator('[data-v44-mock-entry]').evaluateAll(nodes=>nodes.map(n=>({label:n.textContent.trim(),disabled:n.disabled})));
+     coverage.mockMenu=mockEntries;
+     const mockExpected=[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique'];
+     if(JSON.stringify(mockEntries.map(x=>x.label))!==JSON.stringify(mockExpected))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_MOCK_MENU_DRIFT',actual:mockEntries});
+     for(const entry of mockEntries.filter(x=>x.disabled))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_MOCK_READER_MISSING',entry:entry.label});
      const entryFile=tag+'-initial-1440.png';
      await page.screenshot({path:path.join(dir,entryFile),animations:'disabled',timeout:15000});
      coverage.entryCapture=entryFile;save();
@@ -126,6 +131,8 @@ async function run({env,identity,attest}){
        const start={blocked:blocked.length,errors:errors.length,http:http.length,external};
        try{
         await page.setViewportSize(sizes[0]);
+        const extra=sidebar.locator('[data-v44-authorized-access]');
+        if(!await extra.evaluate(n=>n.open))await extra.locator('summary').click();
         await domainNav.getByRole('button',{name:domainLabel,exact:true}).click();
         const actual=await handlers(destNav.locator('button'));
         check(JSON.stringify(actual)===JSON.stringify(group.keys.map(k=>"changePage('"+k+"')")),'LOCAL_AUDIT_GROUP_DESTINATIONS_DRIFT');

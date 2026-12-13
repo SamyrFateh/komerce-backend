@@ -160,10 +160,97 @@
     }
     // The existing shell measures #nav, so the reference strip does not cover the workspace.
     const nativeNavRender = kmNavRender;
+    let activeMockEntry = 'post', mockMessage = '', mockRequest = 0;
+    const nativeChangePage = changePage;
+    changePage = key => {
+      if (!canNavigate(key)) return;
+      ++mockRequest;
+      activeMockEntry = null;
+      mockMessage = '';
+      nativeChangePage(key);
+    };
+    // These are exact existing UI controls, not endpoints or writer commands.
+    // The native actor and busy/recovery guards still decide whether to switch.
+    const mockSelectors = Object.freeze({
+      'hub-work':'[data-hub-post-view="work"]',
+      'hub-operations':'[data-hub-post-view="operations"]',
+      'hub-exceptions':'[data-do="view"][data-id="exceptions"]',
+      'hub-history':'[data-do="view"][data-id="archive"]',
+      'relay-tracking':'[data-do="v43-tab"][data-id="tracking"]',
+      'relay-pickup':'[data-do="v43-tab"][data-id="pickup"]',
+      'relay-sav':'[data-do="v43-tab"][data-id="sav"]',
+      'relay-history':'[data-do="v43-tab"][data-id="history"]',
+      'finance-validate':'[data-tab="À valider"]',
+      'finance-summary':'[data-tab="Synthèse"]',
+      'finance-custody':'[data-tab="Garde cash"]',
+      'finance-reconciliation':'[data-tab="Rapprochements"]',
+      'finance-journal':'[data-tab="Journal & pièces"]',
+      'orders-all':'[data-record-tab="Toutes"]',
+      'orders-history':'[data-record-tab="Historique"]',
+    });
+    function visibleFrame(key) {
+      const frame = key==='hub'||key==='relay' ? frames.hub : workspaceFrame();
+      try {
+        if(!frame?.isConnected||!frame.getClientRects().length||!frame.contentDocument||frame.contentDocument.documentElement.style.visibility==='hidden')return null;
+        return frame.contentDocument;
+      } catch { return null; }
+    }
+    function mockFeedback(message) {
+      mockMessage=message;
+      const status=document.querySelector('[data-v44-mock-menu-status]');
+      if(status)status.textContent=message;
+    }
+    async function openMockEntry(entry) {
+      if(!entry.page||!destinations.includes(entry.page))return;
+      const request=++mockRequest;
+      activeMockEntry=null;mockMessage='';
+      if(page!==entry.page)nativeChangePage(entry.page);
+      const live=()=>request===mockRequest&&page===entry.page;
+      if(entry.view?.startsWith('sourcing-')){
+        const target={ 'sourcing-overview':'overview','sourcing-portfolio':'portfolio','sourcing-passages':'passages' }[entry.view];
+        if(!target||!live())return;
+        activeMockEntry=entry.id;slTab(target);return;
+      }
+      if(!entry.view||entry.view==='transport-work'){
+        if(live()){activeMockEntry=entry.id;kmNavRender();}
+        return;
+      }
+      const selector=mockSelectors[entry.view];
+      if(!selector){mockFeedback('Lecteur non raccordé.');return;}
+      mockFeedback('Ouverture du lecteur métier…');
+      let boardOpened=false;
+      for(let attempt=0;attempt<60&&live();attempt++){
+        const doc=visibleFrame(entry.page);
+        if(doc){
+          // A native board or a list may need to be reopened first. These
+          // commands only navigate; they do not submit a business action.
+          let control=doc.querySelector(selector);
+          if(entry.page==='orders'&&doc.querySelector('[data-record-command="back"]')){
+            if(!boardOpened){boardOpened=true;doc.querySelector('[data-record-command="back"]').click();}
+            control=null;
+          }
+          if(!control&&entry.page==='hub'&&!boardOpened){
+            const board=doc.querySelector('[data-do="view"][data-id="board"]');
+            if(board&&!board.disabled){boardOpened=true;board.click();}
+          }
+          if(control&&!control.disabled&&control.isConnected){
+            const details=control.closest('details');if(details)details.open=true;
+            control.click();
+            // The native handler may refuse navigation while a gesture is
+            // pending. Do not mark the menu as certified merely from a click.
+            if(live())mockFeedback('Lecteur demandé · vérifier la vue active.');
+            return;
+          }
+        }
+        await new Promise(resolve=>setTimeout(resolve,100));
+      }
+      if(live())mockFeedback('Lecteur indisponible ou non raccordé. Aucun geste effectué.');
+    }
     kmNavRender = () => {
       if (postNavigation) {
         window.KomerceV44PostNavigation.mountShell(document.getElementById('nav'), postNavigation,
-          caps.role, destinations, page, kmNavLabel, key => { if (destinations.includes(key)) changePage(key); });
+          caps.role, destinations, page, kmNavLabel, key => { if (destinations.includes(key)) changePage(key); },
+          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry});
       } else nativeNavRender();
     };
     // Libellé du profil : les marchés réellement délégués au compte (jamais le profil figé « CM + CG » de la maquette).

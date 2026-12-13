@@ -1,4 +1,4 @@
-const { compose, chainFor, postContext, sourcingContext } = require('../../public/dashboards/v44/bridge/post-navigation');
+const { compose, mockMenu, chainFor, postContext, sourcingContext } = require('../../public/dashboards/v44/bridge/post-navigation');
 const { destinationsFor } = require('../../services/session-capabilities-service');
 
 describe('V44 functional workspaces', () => {
@@ -88,5 +88,22 @@ describe('V44 common value chain', () => {
     expect(focus(role, keys)).toEqual(expected);
     expect(focus(role, [])).toEqual([]);
     expect(chainFor(role, keys)).toHaveLength(11);
+  });
+});
+
+describe('Contractual mock menu',()=>{
+  const roles=['admin','market_operator','agent_hub','agent_transitaire','agent_relais','finance','sourcing','support'];
+  test.each(roles)('%s keeps exactly four primary entries even when a reader is missing',role=>{
+    const entries=mockMenu(role,[],{});
+    expect(entries.map(x=>x.label)).toEqual([['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique']);
+    expect(entries.every(x=>x.page===null)).toBe(true);
+  });
+  test('real native readers, not fabricated access',()=>{
+    expect(mockMenu('agent_hub',['hub'])[3]).toMatchObject({page:'hub',view:'hub-history'});
+    expect(mockMenu('agent_relais',['relay'])[2]).toMatchObject({page:'relay',view:'relay-sav'});
+    expect(mockMenu('finance',['cash'],{financeMarkets:[]})[3].page).toBeNull();
+    expect(mockMenu('finance',['cash'],{financeMarkets:['KM']})[3].view).toBe('finance-journal');
+    expect(mockMenu('sourcing',['sourcing'])[3].view).toBe('sourcing-passages');
+    expect(mockMenu('support',['docs'])[0].page).toBeNull();
   });
 });

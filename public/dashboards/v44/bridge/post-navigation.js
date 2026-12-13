@@ -153,9 +153,34 @@
     nav.append(strip);
   }
   const postNames = Object.freeze({admin:'Direction',market_operator:'Responsable marché',agent_hub:'Hub',agent_transitaire:'Transitaire',agent_relais:'Relais',finance:'Finance',sourcing:'Sourcing',support:'Support'});
+  // Contractual menu: the four entries of the approved mock, in its exact
+  // order. Route only to a real existing reader; unavailable is NOT an empty queue.
+  function mockMenu(role, destinations, caps = {}) {
+    const allowed = new Set(destinations);
+    const supervisor = ['admin','market_operator'].includes(role);
+    const specs = {
+      agent_hub: [['hub','hub-work'],['hub','hub-operations'],['hub','hub-exceptions'],['hub','hub-history']],
+      agent_relais: [['relay','relay-tracking'],['relay','relay-pickup'],['relay','relay-sav'],['relay','relay-history']],
+      agent_transitaire: [['shipping','transport-work'],['shipping','transport-work'],null,null],
+      finance: [['cash',caps.financePosting===true?'finance-validate':'finance-summary'],
+        caps.financeMarkets?.length?['cash','finance-custody']:null,
+        caps.financeMarkets?.length?['cash','finance-reconciliation']:null,
+        caps.financeMarkets?.length?['cash','finance-journal']:null],
+      sourcing: [['sourcing','sourcing-overview'],['sourcing','sourcing-portfolio'],null,['sourcing','sourcing-passages']],
+      support: [null,null,null,null],
+      admin: [[allowed.has('ops')?'ops':'pilot',null],['orders','orders-all'],['action',null],['orders','orders-history']],
+      market_operator: [[allowed.has('ops')?'ops':'pilot',null],['orders','orders-all'],['action',null],null],
+    };
+    return ['post','operations','exceptions','history'].map((id,i)=>{
+      const target=specs[role]?.[i];
+      const label=[supervisor?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique'][i];
+      return {id,label,page:target&&allowed.has(target[0])?target[0]:null,
+        view:target&&allowed.has(target[0])?target[1]:null};
+    });
+  }
   // One authenticated workspace: the sidebar calls the existing navigation
   // function, without changing its authorization or constructing new routes.
-  function mountShell(nav, model, role, destinations, page, label, navigate) {
+  function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
     const doc = nav.ownerDocument;
     const allowed = new Set(destinations);
     const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k))})).filter(g=>g.keys.length);
@@ -166,6 +191,33 @@
     const heading = doc.createElement('div');
     heading.className = 'v44-post-sidebar-title';
     heading.textContent = postNames[role] || 'Poste métier';
+    const mainMenu = doc.createElement('div');
+    mainMenu.dataset.v44MockMenu='';
+    mainMenu.setAttribute('role','navigation');
+    mainMenu.setAttribute('aria-label','Menu du mock');
+    const status = doc.createElement('p');
+    status.dataset.v44MockMenuStatus='';
+    status.setAttribute('role','status');
+    const entries = mockMenu(role,destinations,contract.caps);
+    for(const entry of entries){
+      const control=doc.createElement('button');
+      control.type='button';control.textContent=entry.label;control.dataset.v44MockEntry=entry.id;
+      if(entry.page===null){
+        control.disabled=true;
+        control.title='Aucun lecteur métier correspondant et autorisé n’a été raccordé.';
+      }else{
+        if(contract.active===entry.id&&page===entry.page)control.setAttribute('aria-current','page');
+        control.addEventListener('click',()=>contract.open?.(entry));
+      }
+      mainMenu.append(control);
+    }
+    const missing=entries.filter(entry=>!entry.page).map(entry=>entry.label);
+    status.textContent=contract.message || (missing.length?'Lecteurs non raccordés : '+missing.join(', ')+'.':'');
+    const extra = doc.createElement('details');
+    extra.dataset.v44AuthorizedAccess='';
+    extra.open=nav.querySelector('[data-v44-authorized-access]')?.open===true;
+    const summary=doc.createElement('summary');summary.textContent='Autres accès autorisés';
+    extra.append(summary);
     const domains = doc.createElement('div');
     domains.setAttribute('role','navigation');
     domains.setAttribute('aria-label','Domaines');
@@ -191,13 +243,14 @@
         if(allowed.has(key))navigate(key);
       }));
     }
-    sidebar.append(heading,domains,items);
+    extra.append(domains,items);
+    sidebar.append(heading,mainMenu,status,extra);
     nav.replaceChildren(sidebar);
     nav.setAttribute('aria-label','Navigation principale');
     doc.body.classList.add('v44-post-shell');
     mountChain(nav,role,destinations,page);
   }
-  const api = { compose, chainFor, mountChain, mountShell, postContext, sourcingContext };
+  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44PostNavigation = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);
