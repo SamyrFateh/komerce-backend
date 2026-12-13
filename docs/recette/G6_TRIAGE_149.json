@@ -47,6 +47,18 @@
       {
         "file": "tests/e2e-api/orders.checkout-payment-cycle.e2e.test.js",
         "title": "G6 N10 — un événement non signé par Stripe est rejeté et ne laisse aucune trace"
+      },
+      {
+        "file": "tests/e2e-api/payments.mobile-money-s5.e2e.test.js",
+        "title": "G6 N10-KM — webhook/callback falsifié sans règlement, confirmation et rejeu uniques"
+      },
+      {
+        "file": "tests/e2e-api/payments.mobile-money-s5.e2e.test.js",
+        "title": "G6 N10-CM — webhook/callback falsifié sans règlement, confirmation et rejeu uniques"
+      },
+      {
+        "file": "tests/e2e-api/payments.mobile-money-s5.e2e.test.js",
+        "title": "G6 N10-CG — webhook/callback falsifié sans règlement, confirmation et rejeu uniques"
       }
     ],
     "N11": [
@@ -868,19 +880,61 @@
       "key": "N10-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Rails applicables à chaque marché, signature et absence de doublon."
+      "reste": "Exécuter les contrats Stripe et Mobile Money : signature KartaPay, callback Orange/MTN non probant, statut provider authentifié et aucun doublon. PayPal reste à rapprocher si autorisé dans le marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.checkout-payment-cycle.e2e.test.js",
+          "title": "G6 N10 — rejouer exactement le même événement Stripe ne produit aucun second encaissement"
+        },
+        {
+          "file": "tests/e2e-api/orders.checkout-payment-cycle.e2e.test.js",
+          "title": "G6 N10 — un événement non signé par Stripe est rejeté et ne laisse aucune trace"
+        },
+        {
+          "file": "tests/e2e-api/payments.mobile-money-s5.e2e.test.js",
+          "title": "G6 N10-KM — webhook/callback falsifié sans règlement, confirmation et rejeu uniques"
+        }
+      ]
     },
     {
       "key": "N10-CM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Rails applicables à chaque marché, signature et absence de doublon."
+      "reste": "Exécuter les contrats Stripe et Mobile Money : signature KartaPay, callback Orange/MTN non probant, statut provider authentifié et aucun doublon. PayPal reste à rapprocher si autorisé dans le marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.checkout-payment-cycle.e2e.test.js",
+          "title": "G6 N10 — rejouer exactement le même événement Stripe ne produit aucun second encaissement"
+        },
+        {
+          "file": "tests/e2e-api/orders.checkout-payment-cycle.e2e.test.js",
+          "title": "G6 N10 — un événement non signé par Stripe est rejeté et ne laisse aucune trace"
+        },
+        {
+          "file": "tests/e2e-api/payments.mobile-money-s5.e2e.test.js",
+          "title": "G6 N10-CM — webhook/callback falsifié sans règlement, confirmation et rejeu uniques"
+        }
+      ]
     },
     {
       "key": "N10-CG",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Rails applicables à chaque marché, signature et absence de doublon."
+      "reste": "Exécuter les contrats Stripe et Mobile Money : signature KartaPay, callback Orange/MTN non probant, statut provider authentifié et aucun doublon. PayPal reste à rapprocher si autorisé dans le marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.checkout-payment-cycle.e2e.test.js",
+          "title": "G6 N10 — rejouer exactement le même événement Stripe ne produit aucun second encaissement"
+        },
+        {
+          "file": "tests/e2e-api/orders.checkout-payment-cycle.e2e.test.js",
+          "title": "G6 N10 — un événement non signé par Stripe est rejeté et ne laisse aucune trace"
+        },
+        {
+          "file": "tests/e2e-api/payments.mobile-money-s5.e2e.test.js",
+          "title": "G6 N10-CG — webhook/callback falsifié sans règlement, confirmation et rejeu uniques"
+        }
+      ]
     },
     {
       "key": "N11-KM",
