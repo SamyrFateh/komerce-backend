@@ -102,3 +102,7 @@
  .km-recipe-phases li[aria-current=step]{border-left:0;border-bottom-color:var(--km-color-accent)}
  .km-recipe-shell .km-recipe-bilan-list button.link{min-height:44px;font-size:15px}
 }
+
+.km-recipe-mobile-jump{display:none}
+#recipe-action{scroll-margin-top:12px}
+@media(max-width:680px){.km-recipe-shell .km-recipe-mobile-jump{display:inline-block;padding:8px 0}}
