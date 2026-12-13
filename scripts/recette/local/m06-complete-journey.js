@@ -122,7 +122,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
   if(j.state.pending?.stage_id==='M06_SHIPMENT_HANDOVER'){
    const departureOut=path.join(runRoot,'departure');
    const priorReport=read(path.join(departureOut,'report.json'));
-   if(mode==='resume'&&priorReport.events?.length===2){
+   if(mode==='resume'&&[2,3].includes(priorReport.events?.length)){
     transition='RECONCILE_ATTACHED_DEPARTURE';
     departureResume=require('./m06-stage-checkpoint').validateAttachedDeparture({out:departureOut,state:j.state,reference:order.reference});
    }else{
