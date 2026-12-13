@@ -419,7 +419,8 @@ html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] button {
 html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] strong { font-size:24px; line-height:1.2; }
 html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] button[aria-pressed="true"] { border-color:#08786d; background:#edf8f5; }
 html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] {
-  gap:8px; align-items:start; overflow-x:auto; min-width:0; max-width:100%;
+  display:grid!important; grid-auto-flow:column; grid-template-rows:auto; gap:8px; align-items:start;
+  overflow-x:auto; overscroll-behavior-x:contain; min-width:0; max-width:100%;
 }
 html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] > .lane {
   min-width:0; background:#e9eef3; border-radius:7px; padding:9px;
@@ -455,8 +456,8 @@ html[data-v44-physical-post="relay"] .v44-pickup-reference { color:#08786d; font
 [data-v44-post-sidebar] [data-v44-mock-menu-status]:empty{display:none}
 [data-v44-post-sidebar] [data-v44-authorized-access]{margin:14px 0 0;border-top:1px solid #456071;padding-top:10px}
 [data-v44-post-sidebar] [data-v44-authorized-access]>summary{cursor:pointer;color:#a6b8ca;padding:8px;font-size:12px}
-html[data-v44-physical-post="hub"] [data-v44-hub-mode="operations"]>.lane{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
-html[data-v44-physical-post="hub"] [data-v44-hub-mode="operations"]>.lane>:is(h3,.v14lane-owner){grid-column:1/-1}
+/* The approved mock keeps each stage in the same horizontal Kanban row. */
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench]>.lane[hidden]{display:none!important}
 
 .v44-transport-menu{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .v44-transport-menu button[aria-pressed=true],.v44-transport-metrics button[aria-pressed=true]{border-color:#08786d;background:#edf7f6;color:#08786d}

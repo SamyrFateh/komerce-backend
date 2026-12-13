@@ -1,4 +1,4 @@
-const { classify, visibleLanes } = require('../../public/dashboards/v44/bridge/hub-post');
+const { classify, visibleLanes, horizontalTracks } = require('../../public/dashboards/v44/bridge/hub-post');
 describe('Hub operational Kanban', () => {
   test.each([
     ['Commandes clients', 'Commandes à préparer', false],
@@ -20,4 +20,11 @@ test('Hub mock metric filter selects only an actual operational lane and never l
   expect(visibleLanes(rows,'work','Réception Relais')).toEqual(rows.slice(0,2));
   expect(visibleLanes(rows,'work','absent')).toEqual(rows.slice(0,2));
   expect(visibleLanes(rows,'follow',null)).toEqual([rows[2]]);
+});
+
+test('all visible stages occupy separate horizontal tracks, including operations',()=>{
+  expect(horizontalTracks(5)).toBe('repeat(5, minmax(165px, 1fr))');
+  expect(horizontalTracks(1)).toBe('repeat(1, minmax(165px, 1fr))');
+  expect(horizontalTracks(0)).toBe('');
+  expect(visibleLanes([{title:'Achats',downstream:false},{title:'Réception Hub',downstream:false}],'operations',null)).toHaveLength(2);
 });

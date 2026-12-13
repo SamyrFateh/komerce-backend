@@ -17,6 +17,9 @@
     const eligible = rows.filter(row => mode === 'follow' ? row.downstream : !row.downstream);
     return filter && eligible.some(row => row.title === filter) ? eligible.filter(row => row.title === filter) : eligible;
   }
+  function horizontalTracks(count) {
+    return Number.isInteger(count)&&count>0?'repeat('+count+', minmax(165px, 1fr))':'';
+  }
   function mount(app, selected = 'work', onChange = () => {}, filter = null, onFilter = () => {}) {
     const board = app.querySelector('.board');
     const toolbar = app.querySelector('.toolbar');
@@ -43,9 +46,9 @@
       row.lane.hidden = !visible.includes(row);
       row.lane.style.display = row.lane.hidden ? 'none' : '';
     }
-    // Preserve a horizontal Kanban on small screens; avoid blank grid tracks.
+    // Same horizontal Kanban in both operational views. Never stack stages.
     if (lanes.length && visible.length) board.style.gridTemplateColumns =
-      mode==='operations'?'minmax(0,1fr)':'repeat(' + visible.length + ', minmax(175px, 1fr))';
+      horizontalTracks(visible.length);
     // Recreate the mock's metric filters from the native lane counts.
     // The existing cards, search and dossier opening remain authoritative.
     toolbar.querySelector('[data-v44-hub-lane-shortcuts]')?.remove();
@@ -95,7 +98,7 @@
       button.classList.toggle('primary', active);
     }
   }
-  const api = { classify, visibleLanes, mount };
+  const api = { classify, visibleLanes, horizontalTracks, mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44HubPost = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);
