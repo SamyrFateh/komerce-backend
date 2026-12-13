@@ -9,7 +9,7 @@ on:
         required: true
         type: string
       roles:
-        description: Optional comma-separated audit roles (empty = all)
+        description: Roles or guided-recipe-KM-admin / guided-recipe-KM-market_operator (also CM, CG)
         required: false
         type: string
       widths:
@@ -490,7 +490,7 @@ jobs:
       github.repository == 'SamyrFateh/komerce-backend' &&
       github.ref == 'refs/heads/gpt/recette-guidee-staging-5835' &&
       github.event_name == 'workflow_dispatch' &&
-      (inputs.roles == 'guided-preflight' || inputs.roles == 'guided-recipe')
+      (inputs.roles == 'guided-preflight' || startsWith(inputs.roles, 'guided-recipe-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -513,7 +513,7 @@ jobs:
       github.repository == 'SamyrFateh/komerce-backend' &&
       github.ref == 'refs/heads/gpt/recette-guidee-staging-5835' &&
       github.event_name == 'workflow_dispatch' &&
-      inputs.roles == 'guided-recipe'
+      startsWith(inputs.roles, 'guided-recipe-')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -530,6 +530,7 @@ jobs:
           STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
           EXPECTED_RAILWAY_ENVIRONMENT: staging
           EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha }}
+          GUIDE_SCOPE: ${{ inputs.roles }}
           DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
           PGOPTIONS: '-c default_transaction_read_only=on'
           E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
