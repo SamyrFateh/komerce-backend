@@ -18,6 +18,75 @@ $serviceHome=Join-Path $env:LOCALAPPDATA 'Komerce\Recette\service'
 $serverGuard=Join-Path $cache 'v44-local\network-guard.cjs'
 $vault=Join-Path $env:LOCALAPPDATA 'Komerce\Recette\coffre\postgres.xml'
 function Require($ok,[string]$code){if(!$ok){throw $code}}
+function AssertStaticGuardDelta($runtime,$rel,$actual){
+ $baseBlob=& git.exe -C $runtime rev-parse ("HEAD:"+$rel)
+ Require ($LASTEXITCODE -eq 0 -and $baseBlob -cmatch '^[a-f0-9]{40}$') 'LOCAL_STATIC_GUARD_BASE_MISSING'
+ $anchor="        '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/transport.js',"
+ $nl=if($actual.Contains(([string][char]13+[char]10))){[string][char]13+[char]10}else{[string][char]10}
+ $added=$anchor+$nl+"        '/dashboards/v44/bridge/logistics-presentation.js',"
+ Require ([regex]::Matches($actual,[regex]::Escape($added)).Count -eq 1) 'LOCAL_STATIC_GUARD_UNEXPECTED_DIFF'
+ $original=$actual.Replace($added,$anchor)
+ Require (!$original.Contains('/dashboards/v44/bridge/logistics-presentation.js')) 'LOCAL_STATIC_GUARD_UNEXPECTED_DIFF'
+ $temp=[IO.Path]::GetTempFileName()
+ try{
+  $utf8=New-Object System.Text.UTF8Encoding($false)
+  [IO.File]::WriteAllBytes($temp,$utf8.GetBytes($original))
+  $actualBlob=& git.exe -C $runtime hash-object ("--path="+$rel) $temp
+  Require ($LASTEXITCODE -eq 0 -and $actualBlob -ceq $baseBlob) 'LOCAL_STATIC_GUARD_UNEXPECTED_DIFF'
+ }finally{Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue}
+}
+function GetSavReadPatch($actual){
+ $anchor='  const order = await findOrder(executor, normalizeReference(reference), scope);'
+ $block=@'
+  // BEGIN G6 local SAV eligibility (read only)
+  const ref = normalizeReference(reference);
+  let order;
+  try {
+    order = await findOrder(executor, ref, scope);
+  } catch (error) {
+    if (error.code !== 'RETURN_ORDER_NOT_FOUND' || !scope ||
+        actor.role !== 'agent_relais' || !UUID.test(String(actor.id || '')) ||
+        process.env.KOMERCE_ENV !== 'test' || process.env.NODE_ENV !== 'test' ||
+        process.env.KOMERCE_LOCAL_RECIPE_ENABLED !== '1' ||
+        Object.keys(process.env).some(k => k.startsWith('RAILWAY_') && process.env[k])) throw error;
+    const { rows } = await executor.query(
+      `SELECT o.id, o.reference, o.status, o.payment_status, o.relais_id, o.market_id
+         FROM orders o
+        WHERE o.reference = $1 AND o.relais_id = $2::uuid AND o.simulation_scope = 'G6-LOCAL'
+          AND EXISTS (SELECT 1 FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id
+                       WHERE u.id=$3::uuid AND u.role='agent_relais' AND u.relais_id=o.relais_id
+                         AND lower(u.email) LIKE '%@komerce.test')`,
+      [ref, scope, actor.id]
+    );
+    if (rows.length !== 1) throw error;
+    try {
+      await require('./g6-local-recipe-scope-guard').assertPaidOrder(executor, rows[0].id);
+    } catch (denied) {
+      if (denied.status === 403 && /^LOCAL_RECIPE_[A-Z0-9_]+$/.test(denied.code || '')) throw error;
+      throw denied;
+    }
+    order = rows[0];
+  }
+  // END G6 local SAV eligibility (read only)
+'@
+ $nl=if($actual.Contains(([string][char]13+[char]10))){[string][char]13+[char]10}else{[string][char]10}
+ $block=$block.Replace(([string][char]13+[char]10),[string][char]10).Replace([string][char]10,$nl)
+ return @{Anchor=$anchor;Block=$block}
+}
+function AssertSavReadDelta($runtime,$rel,$actual){
+ $baseBlob=& git.exe -C $runtime rev-parse ("HEAD:"+$rel)
+ Require ($LASTEXITCODE -eq 0 -and $baseBlob -cmatch '^[a-f0-9]{40}$') 'LOCAL_SAV_BASE_MISSING'
+ $patch=GetSavReadPatch $actual
+ Require ([regex]::Matches($actual,[regex]::Escape($patch.Block)).Count -eq 1) 'LOCAL_SAV_UNEXPECTED_DIFF'
+ $original=$actual.Replace($patch.Block,$patch.Anchor)
+ $temp=[IO.Path]::GetTempFileName()
+ try{
+  $utf8=New-Object System.Text.UTF8Encoding($false)
+  [IO.File]::WriteAllBytes($temp,$utf8.GetBytes($original))
+  $actualBlob=& git.exe -C $runtime hash-object ("--path="+$rel) $temp
+  Require ($LASTEXITCODE -eq 0 -and $actualBlob -ceq $baseBlob) 'LOCAL_SAV_UNEXPECTED_DIFF'
+ }finally{Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue}
+}
 $lock=$null;$cred=$null;$proc=$null;$psi=$null;$overlayBackups=@{}
 try{
  foreach($p in @($node,$cli,$runnerGuard)){Require (Test-Path -LiteralPath $p) 'LOCAL_RUNNER_FILE_MISSING'}
@@ -61,7 +130,17 @@ try{
   $state=Get-Content -LiteralPath (Join-Path $serviceHome 'state.json') -Raw|ConvertFrom-Json
   Require ($state.status -ceq 'READY' -and $state.fingerprint -ceq $ExpectedFingerprint) 'LOCAL_SERVICE_STATE_MISMATCH'
   $head=(& git.exe -C $runtime rev-parse HEAD);Require ($LASTEXITCODE -eq 0 -and $head -ceq $ExpectedSha) 'LOCAL_RUNTIME_SHA_DRIFT'
-  $dirty=@(& git.exe -C $runtime diff --name-only HEAD);Require ($LASTEXITCODE -eq 0 -and @($dirty|Where-Object {$_ -notin @('bootstrap/v44-front.js','middleware/rate-limit.js')}).Count -eq 0) 'LOCAL_RUNTIME_UNEXPECTED_DIFF'
+  $dirty=@(& git.exe -C $runtime diff --name-only HEAD);Require ($LASTEXITCODE -eq 0 -and @($dirty|Where-Object {$_ -notin @('bootstrap/v44-front.js','middleware/rate-limit.js','middleware/internal-static-guard.js','services/relay-return-request-service.js')}).Count -eq 0) 'LOCAL_RUNTIME_UNEXPECTED_DIFF'
+  if($dirty -contains 'middleware/internal-static-guard.js'){
+   $rel='middleware/internal-static-guard.js'
+   AssertStaticGuardDelta $runtime $rel ([IO.File]::ReadAllText((Join-Path $runtime $rel)))
+   Write-Host '[VERT] Garde static : ajout exact logistics-presentation.js uniquement'
+  }
+  if($dirty -contains 'services/relay-return-request-service.js'){
+   $rel='services/relay-return-request-service.js'
+   AssertSavReadDelta $runtime $rel ([IO.File]::ReadAllText((Join-Path $runtime $rel)))
+   Write-Host '[VERT] SAV : correctif de lecture locale exact uniquement'
+  }
   Require (!(Test-Path -LiteralPath (Join-Path $runtime '.env'))) 'LOCAL_RUNTIME_ENV_FILE_PRESENT'
   $listeners=@(Get-NetTCPConnection -LocalPort 3917 -State Listen)
   Require ($listeners.Count -gt 0 -and @($listeners|Where-Object {$_.LocalAddress -ne '127.0.0.1' -or $_.OwningProcess -ne $state.pid}).Count -eq 0) 'LOCAL_LISTENER_MISMATCH'
