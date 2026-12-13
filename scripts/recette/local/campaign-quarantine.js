@@ -89,7 +89,9 @@ async function verifyPg({env,identity,getHealth}){
  }finally{await db.end().catch(()=>{});}
 }
 async function verify(args){
- const files=validateFiles(args.env.KOMERCE_RECIPE_CACHE,args.identity,true),oracle=await verifyPg(args);
+ const artifact=args.artifactIdentity||args.identity;
+ if(args.artifactIdentity){const migration=require('./campaign-revision-migration');check(migration.applies(args.identity)&&artifact.sha===migration.OLD&&artifact.db_fingerprint===args.identity.db_fingerprint,'LOCAL_QUARANTINE_HISTORICAL_SCOPE');}
+ const files=validateFiles(args.env.KOMERCE_RECIPE_CACHE,artifact,true),oracle=await verifyPg(args);
  return {status:'ORDER_QUARANTINED_NOT_PASSED',order_id:PIN.order_id,reference:PIN.reference,po_id:PIN.po_id,run_id:PIN.run_id,report:files.f.report,archive:files.f.archive,report_sha256:files.report_sha256,lock_sha256:files.lock_sha256,oracle,external_effects:false};
 }
 async function isolate(args,cells){
