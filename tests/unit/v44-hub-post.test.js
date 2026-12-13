@@ -29,3 +29,31 @@ describe('Hub operational Kanban', () => {
     expect(visibleLanes(partial, 'follow', null)).toEqual([]);
   });
 });
+
+test('V44 dossier choice keeps an available task and falls back to the native next task',()=>{
+  const {chooseTask}=require('../../public/dashboards/v44/bridge/hub-post');
+  expect(chooseTask(['receipt','labels'],'receipt',null)).toBe('receipt');
+  expect(chooseTask(['receipt','labels'],'receipt','labels')).toBe('labels');
+  expect(chooseTask(['labels'],'receipt','receipt')).toBe('labels');
+  expect(chooseTask([],'receipt',null)).toBeNull();
+});
+test('V44 dossier focus retains native panels and listeners rather than copying forms',()=>{
+  const {mountDossier}=require('../../public/dashboards/v44/bridge/hub-post');
+  const make=()=>({dataset:{},children:[],attrs:{},classList:{toggle(){}},setAttribute(k,v){this.attrs[k]=v},toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k]},append(n){this.children.push(n)},addEventListener(k,fn){this[k]=fn}});
+  const receipt=make(),labels=make(),board=make(),nav=make();board.textContent='Tableau';nav.querySelector=()=>board;
+  let bar=null,remembered=null,blocked=false;nav.after=x=>bar=x;
+  const app={dataset:{},ownerDocument:{createElement:make},querySelector:s=>({'.v22nav':nav,'.receipt-work':receipt,'[data-r1="labels"]':labels,'[data-v44-hub-dossier-tasks]':bar}[s]||null)};
+  mountDossier(app,{key:'KM|PO-1',kind:'po',preferred:'receipt',remember:id=>remembered=id,busy:()=>blocked});
+  expect(board.textContent).toBe('Kanban');
+  expect(receipt.attrs['data-v44-hub-primary']).toBe('');
+  expect(labels.attrs['data-v44-hub-task-hidden']).toBe('');
+  expect(remembered).toBe('receipt');
+  blocked=true;bar.children[1].children[1].click();expect(remembered).toBe('receipt');
+  blocked=false;bar.children[1].children[1].click();
+  expect(receipt.attrs['data-v44-hub-task-hidden']).toBe('');
+  expect(labels.attrs['data-v44-hub-primary']).toBe('');
+  expect(remembered).toBe('labels');
+  const original=bar;
+  mountDossier(app,{key:'KM|PO-1',kind:'po',preferred:'receipt'});
+  expect(bar).toBe(original);
+});
