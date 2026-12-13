@@ -392,7 +392,8 @@
       main.innerHTML='<div class="km-recipe-shell"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>Bilan de recette du marché '+esc(code)+'</h1><p>Consolidation documentaire · fichiers explicitement sélectionnés · non certifiante</p><a href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1&amp;market='+encodeURIComponent(code)+'">← Recettes du marché</a></div>'
         +'<section class="panel km-recipe-guide"><h2>Rassembler les bilans de commande</h2><p>Choisissez jusqu’à 20 bilans JSON exportés par Komerce, un par commande. Chaque référence, marché et périmètre de simulation seront relus sous vos droits actuels. Aucun fichier n’est envoyé au serveur ni conservé automatiquement.</p><label>Bilans JSON <input type="file" accept=".json,application/json" multiple data-market-report-files '+(busy?'disabled':'')+'></label><p role="status">'+esc(message)+'</p>'
         +(reports.length?'<button type="button" class="km-recipe-btn" data-market-report-clear>Effacer la sélection</button>':'')+'</section>'
-        +(reports.length?'<section class="panel km-recipe-bilan"><h2>'+reports.length+' commande(s) · '+counts.length+' étapes documentaires</h2><p>Uniquement les commandes sélectionnées, pas la population du marché. Les constats importés sont déclaratifs et non authentifiés ; ils ne prouvent aucun geste. Activité réelle et simulation restent identifiées séparément.</p><div class="km-recipe-counts">'+[...humanVerdicts,'Non joué'].map(v=>'<div><strong>'+counts.filter(r=>r.verdict===v).length+'</strong><span>'+esc(v)+'</span></div>').join('')+'</div>'
+        +(reports.length?'<section class="panel km-recipe-bilan"><h2>'+reports.length+' commande(s) · '+counts.length+' étapes documentaires</h2><p>Uniquement les commandes sélectionnées, pas la population du marché. Les constats importés sont déclaratifs et non authentifiés ; ils ne prouvent aucun geste. Les totaux ci-dessous mélangent les dossiers sélectionnés ; la ventilation distingue activité réelle et chaque périmètre de simulation.</p><div class="km-recipe-counts">'+[...humanVerdicts,'Non joué'].map(v=>'<div><strong>'+counts.filter(r=>r.verdict===v).length+'</strong><span>'+esc(v)+'</span></div>').join('')+'</div>'
+          +'<h3>Ventilation par périmètre</h3><ul>'+[...new Set(reports.map(r=>r.scope))].map(scope=>{const group=reports.filter(r=>r.scope===scope),items=group.flatMap(r=>reportRows(r.observations));return '<li>'+esc(scope===null?'Activité réelle':'Simulation : '+scope)+' · '+group.length+' commande(s) · '+items.filter(r=>r.verdict!=='Non joué').length+' / '+items.length+' étapes constatées · '+items.filter(r=>r.verdict==='Écart constaté').length+' écart(s)</li>';}).join('')+'</ul>'
           +reports.map(r=>'<details class="km-recipe-market-order"><summary><strong>'+esc(r.reference)+'</strong> · '+esc(r.scope===null?'Activité réelle':'Simulation : '+r.scope)+' · '+reportRows(r.observations).filter(x=>x.verdict!=='Non joué').length+' / 12 constatées</summary><ol class="km-recipe-bilan-list">'+reportRows(r.observations).map(x=>'<li><span>'+esc(x.step+' · '+x.label)+'</span><span>'+esc(x.verdict)+'</span></li>').join('')+'</ol><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe='+encodeURIComponent(r.reference)+'&amp;market='+encodeURIComponent(code)+'">Reprendre cette commande ↗</a></details>').join('')+'</section>':'')+'</div>';
     }
     async function readReports(files){
@@ -457,19 +458,21 @@
     async function importBilan(file){
       if(busy||closed||before||!context||history.length)return;
       const previous=context;
+      busy=true;message='Vérification du bilan…';draw();
       try{
         const report=await readHumanReport(file,code);
-        if(report.reference!==reference)throw Error('scope');
+        if(closed||context!==previous||history.length||before||report.reference!==reference)throw Error('scope');
+        busy=false;
         await refresh();
         if(closed||busy||!latest||context!==previous||history.length||before||report.scope!==latest.scope)throw Error('scope');
         history=report.observations.map(row=>({...row,comparison:'<p>Constat humain importé. Aucun état avant/après ni preuve technique restauré.</p>'}));
         const remaining=bilanRows().find(r=>r.verdict==='Non joué'||r.verdict==='Observation à compléter'||r.verdict==='Écart constaté');
         if(remaining&&remaining.step!==step){step=remaining.step;latest=null;}
         message='Bilan importé : constats déclaratifs non authentifiés. Relisez et figez un nouvel état avant tout geste.';draw();
-      }catch{if(!closed){message='Import refusé : fichier invalide, commande, marché, simulation ou autorité divergents.';draw();}}
+      }catch{busy=false;if(!closed){message='Import refusé : fichier invalide, commande, marché, simulation ou autorité divergents.';draw();}}
     }
     function trace(){
-      if(busy||!latest||!history.length)return '';
+      if(busy||!context||!history.length)return '';
       return '<section class="panel"><h2>Fil de recette · '+history.length+' constat(s)</h2><p>En mémoire dans cette fenêtre uniquement. Non certifiant ; aucune attribution automatique au geste.</p>'
         +history.map((entry,i)=>'<details><summary>'+esc((i+1)+' · '+entry.step+' · '+entry.verdict+' · '+entry.after+(entry.source==='imported'?' · Importé':''))+'</summary>'+entry.comparison+'</details>').join('')
         +'<button type="button" data-observe-clear-history>Effacer le fil de recette</button></section>';
