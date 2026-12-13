@@ -147,11 +147,11 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  const m06=scenario==='M06',negative=scenario==='N14',authCount=negative?1:2,receiptStage=negative?'N14_RECEIVING_QTY_ATTEMPTS':m06?'M06_RECEIVING':'HUB_RECEIVING',attempts=[];
  if(negative)check(pos.length===1&&pos[0].lines.length===1&&typeof probe==='function','LOCAL_N14_SCOPE');
  if(retainedReceipt){
-  check(m06&&expectedUnits===3&&retainedReceipt.units===3&&Array.isArray(retainedReceipt.allocations)&&retainedReceipt.allocations.length===3,'LOCAL_C04_RESUME_RECEIPT_SCOPE');
+  check((m06&&expectedUnits===3||scenario==='N16'&&pos.length===1)&&retainedReceipt.units===expectedUnits&&Array.isArray(retainedReceipt.allocations)&&retainedReceipt.allocations.length===pos.flatMap(x=>x.lines).length,'LOCAL_RESUME_RECEIPT_SCOPE');
   const actual=await readAlloc();
-  check(actual.length===3&&new Set(actual.map(x=>x.allocation_id)).size===3&&retainedReceipt.allocations.every(a=>actual.some(r=>r.allocation_id===a.allocation_id&&r.po_id===a.po_id&&r.line_id===a.line_id&&r.order_item_id===a.order_item_id&&r.sku_id===a.sku_id&&r.quantity===a.quantity&&r.received_quantity===a.quantity&&r.receipt_unit_id===a.receipt_unit_id&&r.receipt_reference===a.receipt_reference&&r.receipt_state===(a.receipt_contract==='QUALITY_V3'?'QUALITY_CHECKED':'RECEIVED')&&r.removed_at===null&&r.evidence_method==='MANUAL'&&r.evidence_ref==='SIM-LOCAL-RECEIPT-'+a.po_id&&r.created_by===director.identity.id)),'LOCAL_C04_RESUME_RECEIPT_PG_DRIFT');
+  check(actual.length===retainedReceipt.allocations.length&&new Set(actual.map(x=>x.allocation_id)).size===actual.length&&retainedReceipt.allocations.every(a=>actual.some(r=>r.allocation_id===a.allocation_id&&r.po_id===a.po_id&&r.line_id===a.line_id&&r.order_item_id===a.order_item_id&&r.sku_id===a.sku_id&&r.quantity===a.quantity&&r.received_quantity===a.quantity&&r.receipt_unit_id===a.receipt_unit_id&&r.receipt_reference===a.receipt_reference&&r.receipt_state===(a.receipt_contract==='QUALITY_V3'?'QUALITY_CHECKED':'RECEIVED')&&r.removed_at===null&&r.evidence_method==='MANUAL'&&r.evidence_ref==='SIM-LOCAL-RECEIPT-'+a.po_id&&r.created_by===director.identity.id)),'LOCAL_C04_RESUME_RECEIPT_PG_DRIFT');
   for(const po of pos){const rows=await readPo(po);check(rows.length===po.lines.length&&rows.every(x=>x.po_status==='hub_received'&&x.order_id===order.id&&x.payment_status==='paid'&&Number(x.received)===Number(x.quantity)&&x.allocations===1&&x.auth_count===2&&x.external_count===0),'LOCAL_C04_RESUME_RECEIPT_PO_DRIFT');}
-  all.push(...retainedReceipt.allocations);await attest();console.log('[VERT] REPRISE : 3 réceptions conservées, aucune réception rejouée');
+  all.push(...retainedReceipt.allocations);await attest();console.log('[VERT] REPRISE : '+all.length+' réceptions conservées, aucune réception rejouée');
  }else{
  stage(receiptStage);
  for(const po of pos){
@@ -243,24 +243,26 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   all.push(...allocations);
  }
  }
- if(!m06)pass(receiptStage,{allocations:all,attempts,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
+ if(!m06&&!retainedReceipt)pass(receiptStage,{allocations:all,attempts,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
  if(negative){stage('N14_RECEIVING_ORACLE');const oracle=await req('./scripts/recette/canonical/negative-scenarios').oracleN14(db,{orderId:order.id,poId:pos[0].id,ordered:pos[0].lines[0].quantity});pass('N14_RECEIVING_ORACLE',{oracle});return {scenario,attempts,oracle,allocations:all};}
- if(!m06)stage('HUB_RECEIVING_READBACK');
+ if(!m06&&!retainedReceipt)stage('HUB_RECEIVING_READBACK');
  const rec=await page.request.get('/api/scans/hub/receivable'),data=await rec.json();
  check(rec.ok()&&Array.isArray(data.purchase_orders)&&data.purchase_orders.filter(p=>pos.some(x=>x.id===p.purchase_order_id)).every(p=>Array.isArray(p.lines)&&p.lines.every(l=>Number(l.remaining_quantity)===0)),'LOCAL_IMPORT_RECEIPT_REMAINING');
  const actual=await readAlloc(),d=await ui.dossier(page);
  check(actual.length===all.length&&actual.reduce((n,r)=>n+r.quantity,0)===expectedUnits&&equal(sorted(actual.map(x=>x.allocation_id)),sorted(all.map(x=>x.allocation_id))),'LOCAL_IMPORT_RECEIPT_TOTAL_DRIFT');
  const workshops=workshopPlan(all,d.fillable,market,effectiveRail);
  const receiptReadback={units:expectedUnits,allocation_ids:all.map(a=>a.allocation_id),workshops:workshops.map(w=>({key:w.key,allocation_ids:w.allocations.map(a=>a.allocation_id)}))};
+ if(retainedReceipt)check(equal(receiptReadback.workshops,retainedReceipt.workshops)&&equal(receiptReadback.allocation_ids,retainedReceipt.allocation_ids),'LOCAL_RESUME_WORKSHOP_DRIFT');
  if(m06){
   check(expectedUnits===3&&all.length===3&&new Set(all.map(a=>a.po_id)).size===3&&workshops.length===1&&workshops[0].allocations.length===3,'LOCAL_C04_SINGLE_WORKSHOP_REQUIRED');
   if(retainedReceipt)check(equal(receiptReadback.workshops,retainedReceipt.workshops),'LOCAL_C04_RESUME_WORKSHOP_DRIFT');
   else pass(receiptStage,{allocations:all,attempts,...receiptReadback,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
- }else pass('HUB_RECEIVING_READBACK',receiptReadback);
+ }else if(!retainedReceipt)pass('HUB_RECEIVING_READBACK',receiptReadback);
  const manual=scenario==='N36',incomplete=scenario==='N15',packStage=incomplete?'N15_KOMBOX_INCOMPLETE':m06?'M06_DIRECT_COMBOX':'HUB_KOMBOX_DIRECT';
  if(incomplete)check(workshops.length===1&&all.length===1&&expectedUnits===2&&foreignArticle&&typeof probe==='function','LOCAL_N15_SCOPE');
  stage(packStage);
- if(m06){check(typeof packingActor==='function','LOCAL_C04_PACKING_AGENT_REQUIRED');director=await packingActor();page=director.page;console.log('[VERT] Emballage : poste Agent Hub distinct de la Direction');}
+ if(m06)check(typeof packingActor==='function','LOCAL_C04_PACKING_AGENT_REQUIRED');
+ if(packingActor){director=await packingActor();page=director.page;console.log('[VERT] Emballage : poste Agent Hub distinct de la Direction');}
  const boxes=[],globalOrdinals=[];
  for(const w of workshops){
   await attest();if(!m06)await fresh();let frame=await ui.nativeHub(page);
@@ -277,7 +279,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
     scans.push(...p.map(l=>({...l,allocation_id:a.allocation_id,receipt_unit_id:a.receipt_unit_id})));
    }
   }
-  if(m06)await labelArticles();
+  if(m06||packingActor)await labelArticles();
   console.log('[RUNNING] atelier KOMBOX '+w.key);
   await ui.nativePack(frame,page,w.key);
   const created=await gesture('create-box-'+w.key,API+'/boxes',frame.locator('[data-do="new-box"]'),(b,r)=>equal(b,{workshop:{relay:w.relay,rail:w.rail}})&&!!r.headers()['idempotency-key'],[201]);
@@ -287,7 +289,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   check(bl.length===1&&/^KQ1_[A-F0-9]{32}$/.test(bl[0].qr_value||''),'LOCAL_IMPORT_BOX_QR');
   const print=frame.locator('[data-wform="issueBoxLabel"]');await humanSelect(page,print.locator('[name="target"]'),market+'|'+box.id);
   await printLabels(director,print.locator('[data-print="boxes"]'),API+'/labels/boxes/'+box.id+'/print','box-print',[bl[0].short_alias]);
-  if(!m06)await labelArticles();
+  if(!m06&&!packingActor)await labelArticles();
   check(new Set(scans.map(x=>x.label_id)).size===scans.length&&new Set(scans.map(x=>x.qr)).size===scans.length,'LOCAL_IMPORT_BOX_DUPLICATE_LABEL');
   await ui.nativePack(frame,page,w.key);
   const scanned=[];
