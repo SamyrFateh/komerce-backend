@@ -98,7 +98,16 @@ async function run({env,identity,attest}){
         const freeze=objectPage.locator('[data-object-before]'),read=objectPage.locator('[data-object-read]');
         await visible(freeze,'LOCAL_GUIDE_OBJECT_FORM_MISSING');
         await objectPage.waitForFunction(()=>!document.querySelector('[data-object-before]')?.disabled);
-        await freeze.click();await visible(objectPage.getByRole('link',{name:/Ouvrir (Stock local|Finance)/}),'LOCAL_GUIDE_OBJECT_POST_MISSING');
+        await freeze.click();const postLink=objectPage.getByRole('link',{name:/Ouvrir (Stock local|Finance)/});await visible(postLink,'LOCAL_GUIDE_OBJECT_POST_MISSING');
+        const href=new URL(await postLink.getAttribute('href'),BASE);
+        check(href.searchParams.get(kind)===reference&&href.searchParams.get('market')===market&&href.searchParams.get('recette')===(kind==='unsold'?'G12':'G11'),'LOCAL_GUIDE_OBJECT_LINK_DRIFT');
+        const popup=ctx.waitForEvent('page');await postLink.click();const post=await popup;
+        try{
+         const marker=kind==='unsold'?post.locator('#main[data-unsold-id="'+reference+'"]'):post.locator('[data-recipe-'+kind+'="'+reference+'"]');
+         await visible(marker,'LOCAL_GUIDE_OBJECT_EXACT_POST_MISSING');
+         const postUrl=new URL(post.url());check(postUrl.searchParams.get(kind)===reference&&postUrl.searchParams.get('market')===market,'LOCAL_GUIDE_OBJECT_POST_DRIFT');
+         const postCapture=actor.role+'-'+market+'-'+kind+'-poste.png';await post.screenshot({path:path.join(dir,postCapture),fullPage:true});row.captures.push(postCapture);
+        }finally{await post.close();}
         await read.click();const verdict=objectPage.locator('#observe-object-verdict');
         await visible(verdict,'LOCAL_GUIDE_OBJECT_DELTA_MISSING');await verdict.selectOption({label:'Observation à compléter'});
         await objectPage.locator('[data-object-record]').click();
