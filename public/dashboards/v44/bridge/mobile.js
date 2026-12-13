@@ -111,14 +111,13 @@
   html.km-mobile-components :is(main, #app) :is(.sl-flow,.overview-kpis,.op-types) {
     grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
   }
-  /* Six desktop workflow phases must wrap as readable cards, not narrow
-     columns of vertically broken words. No state/filter button is removed. */
-  html.km-mobile-components main .ops52-flow {
+  /* Legacy V43 may wrap; V44 preserves its horizontal chain with local scrolling. */
+  html.km-mobile-components main .ops52-flow:not([data-v44-post-load]) {
     grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));
     gap:var(--km-space-sm,8px);
   }
   html.km-mobile-components main .ops52-col { min-width:0; max-width:100%; }
-  html.km-mobile-components main .ops52-col::after { content:none; }
+  html.km-mobile-components main .ops52-flow:not([data-v44-post-load]) .ops52-col::after { content:none; }
   html.km-mobile-components main .ops52-identity { flex-wrap:wrap; align-items:flex-start; min-width:0; }
   html.km-mobile-components main .ops52-identity .ops52-number { flex:none; }
   html.km-mobile-components main .ops52-identity b { flex:1 1 5rem; min-width:0; overflow-wrap:break-word; }
