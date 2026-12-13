@@ -58,6 +58,11 @@ function onStatus(input,id,state,progress,{reconciliation=false}={}){
  if(state==='PASS'&&st.completed.some(c=>c.stage_id===id))return; // verified predecessor, never new evidence
  check(j.group.includes(id),'LOCAL_CHILD_STAGE_NOT_BOUND_'+id);
  if(state==='RUNNING'){
+  if(id==='M06_SHIPMENT_HANDOVER'&&input.departureResume){
+   const previous=validateAttachedDeparture({out:input.departureResume.archived,state:st,reference:st.order.order_reference,markerPath:departureMarker(input)});
+   check(['intent_id','progress_sha256','report_sha256','marker_sha256','shipment_id','shipment_ref','box_id','box_ref'].every(k=>previous[k]===input.departureResume[k]),'LOCAL_DEPARTURE_ATTACH_INTENT_DRIFT');
+   return;
+  }
   if(id==='M06_MANUAL_PURCHASE'&&input.purchaseResume){
    const previous=validatePurchaseSentResume({out:input.purchaseResume.archived,state:st,reference:st.order.order_reference,orderId:st.order.order_id,poId:input.purchaseResume.po_id});
    check(previous.intent_id===input.purchaseResume.intent_id&&previous.progress_sha256===input.purchaseResume.progress_sha256&&progress.po_id===previous.po_id,'LOCAL_PURCHASE_RESUME_INTENT_DRIFT');
@@ -119,6 +124,19 @@ function assertShipmentBinding(checkpoint,binding){
  checkpoint.box_id===binding.box_id&&checkpoint.allocation_id===binding.allocation_id&&checkpoint.parcel_id===binding.parcel_id,'LOCAL_SHIPMENT_BINDING_DRIFT');
 }
 function departureMarker(input){return path.join(path.dirname(input.out),'m06-local-departure-'+input.buyerProof.order.reference+'.write-journal.json');}
+function validateAttachedDeparture({out,state,reference,markerPath=path.join(path.dirname(out),'m06-local-departure-'+reference+'.write-journal.json')}){
+ const id='M06_SHIPMENT_HANDOVER',keys=['open-shipment','attach-combox'];
+ check(state.completed.length===8&&state.completed.every((x,i)=>x.stage_id===ids[i])&&state.pending?.stage_id===id&&state.next_stage===id&&state.order?.order_reference===reference,'LOCAL_DEPARTURE_ATTACH_RESUME_SCOPE');
+ const pb=fs.readFileSync(path.join(out,'progress.json')),rb=fs.readFileSync(path.join(out,'report.json')),mb=fs.readFileSync(markerPath);
+ const p=JSON.parse(pb),r=JSON.parse(rb),m=JSON.parse(mb),steps=p.steps||[];
+ check(p.reference===reference&&p.environment==='LOCAL_TECHNICAL_ONLY'&&p.certified===false&&steps.length===10&&steps.slice(0,8).every((x,i)=>x.id===ids[i]&&x.state==='PASS')&&steps[8].id===id&&steps[8].state==='RUNNING'&&steps[9].id===id&&steps[9].state==='FAIL'&&steps[9].reason==='LOCAL_UI_TIMEOUT','LOCAL_DEPARTURE_ATTACH_PROGRESS_DRIFT');
+ check(r.reference===reference&&r.environment==='LOCAL_TECHNICAL_ONLY'&&r.certified===false&&r.external_payment_executed===false&&r.events?.length===2&&r.events.every((e,i)=>e.key===keys[i]&&e.http===201)&&!r.after_dispatch&&!r.scan&&!r.handoff,'LOCAL_DEPARTURE_ATTACH_HTTP_DRIFT');
+ check(m.length===2&&m.every((x,i)=>x.key===keys[i]&&path.resolve(x.evidence)===path.resolve(path.dirname(markerPath),'departure')&&Number.isFinite(Date.parse(x.time))),'LOCAL_DEPARTURE_ATTACH_MARKER_DRIFT');
+ const a=r.after_attach,b=a?.box?.[0],s=a?.shipments?.[0];
+ check(a?.box?.length===1&&b.state==='PACKED'&&a.shipments.length===1&&s.id===r.shipment_id&&isShipmentReference(s.reference)&&s.stage==='hub_ready'&&s.hub_draft===true&&!s.forwarder_name&&!s.transport_mode&&a.shipmentLinks?.length===1&&a.shipmentLinks[0].shipment_id===s.id&&a.shipmentLinks[0].physical_unit_id===b.id&&a.parcelEvents?.length===0&&a.parcelItems?.every(x=>Number(x.qty_shipped)===0),'LOCAL_DEPARTURE_ATTACH_REPORT_DRIFT');
+ for(const k of keys){const bytes=fs.readFileSync(path.join(out,k+'.png'));check(bytes.length>8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),'LOCAL_DEPARTURE_ATTACH_CAPTURE_DRIFT');}
+ return {intent_id:state.pending.intent_id,progress_sha256:hash(pb),report_sha256:hash(rb),marker_sha256:hash(mb),shipment_id:s.id,shipment_ref:s.reference,box_id:b.id,box_ref:b.reference};
+}
 function validateDepartureArtifacts(input,p,report){
  const ref=input.buyerProof.order.reference, id='M06_SHIPMENT_HANDOVER';
  const steps=p?.steps||[],last=steps.at(-1),prior=steps.at(-2);
@@ -307,4 +325,4 @@ function assertRetestOrders(rows,campaigns,fixture,account){
   check(c.buyer.fixture.product_id===fixture.product_id&&c.buyer.fixture.sku_id===fixture.sku_id&&c.buyer.fixture.supplier_id===fixture.supplier_id&&r.reference===c.state.order.order_reference&&r.user_id===account.user_id&&r.relais_id===account.relais_id&&r.status==='collected'&&r.payment_status==='paid'&&Number(r.reference_v2_unit_count)===3&&r.collected_units===3&&r.collection_proofs===3,'LOCAL_RETEST_PREVIOUS_ORDER_NOT_CLOSED');
  }
 }
-module.exports={validatePurchaseSentResume,historicalRetestSha,completedCampaign,retestHistory,assertRetestOrders,hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4,validatePickupCredentialOnly,waitPickupOrderCard,exactPickupV2Orders,exactPickupV2Result,validatePickupResume,inspectOpenPickup};
+module.exports={validateAttachedDeparture,validatePurchaseSentResume,historicalRetestSha,completedCampaign,retestHistory,assertRetestOrders,hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4,validatePickupCredentialOnly,waitPickupOrderCard,exactPickupV2Orders,exactPickupV2Result,validatePickupResume,inspectOpenPickup};
