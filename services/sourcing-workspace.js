@@ -184,6 +184,26 @@ async function listCandidates(focusedCandidateRef = null) {
   return rows;
 }
 
+// Dedicated read-only registry. Keep the existing workspace/proof contract unchanged.
+const CANDIDATE_REGISTRY_STATES = Object.freeze(['raw_imported','normalized','scanned','test_ready','watchlist','imported_to_catalog','quarantined','rejected','archived']);
+async function listCandidateRegistry({ state = 'all', offset = '0' } = {}) {
+  if (typeof state !== 'string' || (state !== 'all' && !CANDIDATE_REGISTRY_STATES.includes(state))
+      || typeof offset !== 'string' || !/^\d{1,9}$/.test(offset)) {
+    throw new SourcingWorkspaceError(400, 'Filtre ou pagination invalide.', 'sourcing_registry_invalid_filter');
+  }
+  const start = Number(offset), limit = 50;
+  if (start % limit !== 0) throw new SourcingWorkspaceError(400, 'Pagination invalide.', 'sourcing_registry_invalid_filter');
+  const { rows } = await db.query(
+    `SELECT sc.candidate_ref, sc.product_name, sc.supplier_name, sc.state, p.product_ref
+       FROM sourcing_candidates sc
+       LEFT JOIN products p ON p.id = sc.product_id
+      WHERE ($1::text IS NULL OR sc.state = $1)
+      ORDER BY sc.updated_at DESC, sc.candidate_ref ASC
+      LIMIT $2 OFFSET $3`, [state === 'all' ? null : state, limit + 1, start]);
+  return { scope: { mode: 'global_sourcing' }, state, offset: start, limit,
+    has_more: rows.length > limit, candidates: rows.slice(0, limit) };
+}
+
 function sanitizePartner(row) {
   if (!row) return row;
   const { id, partner_type, ...rest } = row;
@@ -826,6 +846,7 @@ module.exports = {
   resolveCandidateRef,
   resolvePartnerRef,
   buildWorkspace,
+  listCandidateRegistry,
   listCatalogSuppliers,
   projectSourceControl,
   listSourceControls,

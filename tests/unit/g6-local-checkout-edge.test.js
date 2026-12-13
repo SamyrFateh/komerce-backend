@@ -1,0 +1,52 @@
+/** @komerce-arch-lite
+ * @role g6-local-checkout-edge-tests
+ * @domain checkout
+ * @layer test
+ * @owner backend-core
+ * @purpose Verify grouped local checkout probe scope, deltas and exact variants.
+ * @impact-areas recette, checkout, safety
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
+'use strict';
+const {checkEffects,replayPlan,twoLocalVariants,observeResponses}=require('../../scripts/recette/local/campaign-checkout-edge');
+const {exactRouteBody}=require('../../scripts/recette/local/campaign-storefront');
+const {judgeN08}=require('../../scripts/recette/canonical/n08-replay');
+const before={orders:4,order_items:5,cash_collections:2,allocations:3,purchase_lines:2,completed_keys:4};
+const after={...before,orders:5,order_items:6,allocations:4,completed_keys:5};
+test('existing buyer uses exact deltas rather than fabricated fresh identity',()=>{
+ expect(checkEffects(before,after,1)).toMatchObject({orders:1,order_items:1,cash_collections:0,allocations:1,purchase_lines:0,completed_keys:1});
+ for(const delta of [{orders:6},{cash_collections:3},{allocations:5},{purchase_lines:3},{completed_keys:6}]){
+  expect(()=>checkEffects(before,{...after,...delta},1)).toThrow('LOCAL_CHECKOUT_DUPLICATE_OR_PREMATURE_EFFECT');
+ }
+});
+test('N07 permits only actual successful order plus scoped idempotent response',()=>{
+ const first={http:201,order_id:'o',reference:'ref'};
+ expect(observeResponses([first], 'o','ref')).toBe(true);
+ expect(observeResponses([first,{http:409,code:'idempotency_in_progress'}],'o','ref')).toBe(true);
+ expect(()=>observeResponses([first,{...first,order_id:'other'}],'o','ref')).toThrow('LOCAL_N07_DOUBLE_CLICK_RESPONSE_DRIFT');
+});
+test('N08 exact replay plan covers canonical contract, no implicit retries',()=>{
+ const body=JSON.stringify({items:[{product_id:'p',quantity:1}],payment_mode:'cash_relais',expected_total_kmf:100});
+ const r=replayPlan({key:'canonical-test-key',body});
+ expect(r.parallel).toHaveLength(5);expect(r.parallel.every(x=>x.key==='canonical-test-key'&&x.body===body)).toBe(true);
+ expect(JSON.parse(r.different.body).items[0].quantity).toBe(2);
+ expect(r.noKey.key).toBeNull();expect(JSON.parse(r.noTotal.body)).not.toHaveProperty('expected_total_kmf');
+ expect(judgeN08({parallel_same_key:r.parallel.map(()=>({http:200,order_id:'o'})),different_content:{http:409,code:'idempotency_key_reused'},no_key:{http:400},no_accepted_total:{http:428}},'o')).toEqual([]);
+ expect(()=>replayPlan({key:'k',body:JSON.stringify({items:[{quantity:1}],payment_mode:'stripe',expected_total_kmf:100})})).toThrow('LOCAL_N08_CAPTURE_SCOPE');
+});
+test('N33 local candidate requires two distinct visible SKU and sufficient shared stock',()=>{
+ const rows=[{product_id:'p',sku_id:'a',stock_id:'s',available:2,variant_combo:{size:'S'}},{product_id:'p',sku_id:'b',stock_id:'s',available:2,variant_combo:{size:'M'}}];
+ const units=rows.map(r=>({sku_id:r.sku_id,stock_status:'AVAILABLE',available_quantity:1,option_values:r.variant_combo}));
+ expect(twoLocalVariants(rows,units,JSON.stringify).map(x=>x.sku_id)).toEqual(['a','b']);
+ expect(()=>twoLocalVariants(rows,units.slice(0,1),JSON.stringify)).toThrow('LOCAL_N33_PREREQ_MISSING_TWO_VARIANTS');
+ expect(()=>twoLocalVariants(rows.map(r=>({...r,available:1})),units,JSON.stringify)).toThrow('LOCAL_N33_PREREQ_MISSING_TWO_VARIANTS');
+});
+test('N03 possible real refused POST confined to same product and cash without relay',()=>{
+ const b={items:[{product_id:'p',quantity:1}],payment_mode:'cash_relais'};
+ expect(exactRouteBody(b,{id:'p'},{order:true})).toBe(true);
+ for(const changed of [{relais_id:'other'},{use_wallet:true},{payment_mode:'stripe'},{items:[{product_id:'other',quantity:1}]},{items:[{product_id:'p',quantity:2}]}]){
+  expect(exactRouteBody({...b,...changed},{id:'p'},{order:true})).toBe(false);
+ }
+});

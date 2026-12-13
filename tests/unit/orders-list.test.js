@@ -229,3 +229,12 @@ describe('GET /api/orders/credits', () => {
     expect(res.body.credits[0].id).toBe('l1');
   });
 });
+
+test('V2 order list returns short and full references in the existing authenticated scope',async()=>{
+  mockState.user={id:'u1',role:'client'};mockDbQuery.mockReset();
+  mockDbQuery.mockResolvedValueOnce({rows:[{reference:'KM-MO01-B7Q4X00'},{reference:'KLEGC6F'}]});
+  const res=await request(buildApp()).get('/api/orders');
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual([{reference:'KM-MO01-B7Q4X00',short_reference:'B7Q4X00',reference_version:2},{reference:'KLEGC6F'}]);
+  expect(mockDbQuery.mock.calls[0][1][0]).toBe('u1');
+});

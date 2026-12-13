@@ -20,7 +20,7 @@ async function mount({denied=false}={}){
  const window={V43HubAdapter:{load:jest.fn(async()=>state)},V43HubViews:{gestures:()=>''},V43HubWriter:{},V43HubGestures:G,V43HubRender:jest.fn(),addEventListener:jest.fn(),parent:{postMessage:jest.fn()}};
  const document={getElementById:id=>id==='app'?app:{innerHTML:''},addEventListener:jest.fn()};
  await vm.runInNewContext(source,{window,document,fetch,location:{origin:'https://komerce.test'},console});
- return {fields,handlers,state,G,fetch,window,app};
+ return {fields,handlers,state,G,fetch,window,app,document};
 }
 test('contrôle et poids : activation seulement après validation, sans requête',async()=>{
  const {fields:f,handlers:h,state,G,fetch}=await mount();
@@ -94,4 +94,22 @@ test('la consultation Hub échappe au montage des écrivains et accepte le march
  expect(boardConsultation).toHaveBeenCalledTimes(1);
  handlers.message({source:parent,origin,data:{type:'km-v43-market',market:'KM'}});
  expect(boardConsultation).toHaveBeenLastCalledWith(state,'KM','',{busy:false,detail:'',notice:''});
+});
+
+test('listes de choix : valeur hors liste refusée avant tout envoi ; choix valide transmis tel quel',async()=>{
+ const {window,document}=await mount();
+ const click=document.addEventListener.mock.calls.filter(([type])=>type==='click').map(([,fn])=>fn).pop();
+ const run=jest.fn(async()=>({ok:false,status:403,message:'Refus serveur'}));
+ window.V43HubWriter.run=run;window.V43HubWriter.receiptQuality=jest.fn((market,unit,f)=>({market,unit,f}));
+ window.V43HubViews.picksValid=jest.fn(()=>false);
+ const out={textContent:''};
+ const button={disabled:false,nextElementSibling:out,getAttribute:()=>'receiptQuality',closest:()=>({getAttribute:()=>'receiptQuality',querySelectorAll:()=>[{name:'target',value:'KM|po1'},{name:'unit_id',value:'u1'}]})};
+ const event={target:{closest:sel=>sel==='[data-w]'?button:null}};
+ await click(event);
+ expect(out.textContent).toBe('Choisissez un élément dans la liste (aucune saisie libre).');
+ expect(run).not.toHaveBeenCalled();
+ window.V43HubViews.picksValid.mockReturnValue(true);
+ await click(event);
+ expect(window.V43HubWriter.receiptQuality).toHaveBeenCalledWith('KM','u1',expect.objectContaining({unit_id:'u1',purchase_order_id:'po1'}));
+ expect(run).toHaveBeenCalledTimes(1);
 });

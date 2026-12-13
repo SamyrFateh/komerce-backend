@@ -84,6 +84,12 @@
     header.className = 'kmc-entity-header';
     header.appendChild(text(doc, 'span', 'kmc-entity-kicker', 'DOSSIER COMMANDE'));
     header.appendChild(text(doc, 'h1', 'kmc-entity-title', order.reference));
+    if (order.reference_version === 2 && order.short_reference) {
+      header.appendChild(text(doc, 'p', 'kmc-entity-subtitle', 'N° court : ' + order.short_reference));
+    }
+    if (payload.matched_article) {
+      header.appendChild(text(doc, 'p', 'kmc-entity-subtitle', 'Article recherché : ' + payload.matched_article.article_reference));
+    }
     header.appendChild(text(
       doc,
       'p',
@@ -463,7 +469,8 @@
     renderTableSection(rootNode, ui, doc, {
       title: 'Articles',
       columns: [
-        { key: 'reference', label: 'Réf. Komerce' },
+        { key: 'reference', label: 'Réf. produit' },
+        ...(payload.order.reference_version === 2 ? [{ key: 'articles', label: 'N° articles' }] : []),
         { key: 'produit', label: 'Produit' },
         { key: 'categorie', label: 'Catégorie' },
         { key: 'quantite', label: 'Qté', align: 'right' },
@@ -471,6 +478,11 @@
       ],
       rows: (payload.items || []).map(row => ({
         reference: row.product_ref,
+        ...(payload.order.reference_version === 2 ? {
+          articles: Array.isArray(row.article_references) && row.article_references.length === Number(row.quantity)
+            ? row.article_references.map(unit => unit.article_reference).join(' · ')
+            : 'Références incomplètes — à contrôler',
+        } : {}),
         produit: row.product_name,
         categorie: row.category,
         quantite: formatNumber(row.quantity),
@@ -703,7 +715,12 @@
 
     ui.UIState.render(rootNode, 'loading', 'Chargement de la commande…');
     try {
-      const endpoint = ENDPOINT_PREFIX + encodeURIComponent(reference);
+      const context = new URLSearchParams(options.location?.search || globalThis.location?.search || '');
+      const scope = new URLSearchParams();
+      for (const key of ['market_code', 'relay_code']) {
+        for (const value of context.getAll(key)) scope.append(key, value);
+      }
+      const endpoint = ENDPOINT_PREFIX + encodeURIComponent(reference) + (scope.toString() ? '?' + scope.toString() : '');
       const payload = await jsonRequest(fetchFn, endpoint);
       renderPayload(rootNode, ui, doc, payload);
       renderRecipeCancellation(options, payload.order);

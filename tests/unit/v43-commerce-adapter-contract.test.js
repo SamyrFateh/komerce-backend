@@ -110,3 +110,22 @@ test('Commerce global: distinct authorized EUR endpoint, never a market fallback
   expect(s.market).toBe('ALL');expect(s.scope.currency).toBe('EUR');expect(calls).toEqual(['/api/market-delegation/session/capabilities','/api/admin/dashboard/commerce?period=30']);
   expect(require('../../scripts/v43-front/commerce-reader').fmt(48.64,'EUR')).toBe('48,64 EUR');
 });
+
+
+test('B4 : aucune substitution KMF lorsque la projection monétaire attendue manque', () => {
+  const session=caps('admin');
+  const build=(market, row, currency='XAF')=>{
+    const payload=fx.commerce(market,{...model,currency},30);
+    if(market==='ALL')payload.scope={mode:'global',market:null};
+    payload.top_products=[{name:'Produit',quantity:0,...row}];
+    return adapter.build({caps:session,market,period:'30 jours',data:{commerce:payload}}).products[0];
+  };
+  expect(build('CM',{revenue_kmf:100,revenue_display:{value:null,unit:'XAF'}}).revenue).toBeNull();
+  expect(build('CM',{revenue_kmf:100}).revenue).toBeNull();
+  expect(build('CM',{revenue_kmf:100,revenue_display:{value:200,unit:'KMF'}}).revenue).toBeNull();
+  expect(build('CM',{revenue_kmf:100,revenue_display:{value:0,unit:'XAF'}}).revenue).toEqual({value:'0',unit:'XAF'});
+  expect(build('ALL',{revenue_kmf:100,revenue_display:{value:null,unit:'EUR'}}).revenue).toBeNull();
+  expect(build('ALL',{revenue_display:{value:0,unit:'EUR'}}).revenue).toEqual({value:'0',unit:'EUR'});
+  expect(build('KM',{revenue_kmf:0},'KMF').revenue).toEqual({value:'0',unit:'KMF'});
+  expect(build('KM',{revenue_kmf:100,revenue_display:{value:null,unit:'KMF'}},'KMF').revenue).toBeNull();
+});

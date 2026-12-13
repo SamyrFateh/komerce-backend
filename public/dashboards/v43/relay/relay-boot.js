@@ -16,8 +16,40 @@
     const step = query?.get('recette');
     const recipe = query?.has('recette') ? { market: query.get('market'), order: query.get('order') } : null;
     if (recipe && !['G09', 'G10'].includes(step)) { denied(); return; }
-    const state = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
+    // V44 #5795 : le suivi est le premier écran. Aucune lecture des
+    // dossiers nominatifs opérationnels tant qu'un autre espace n'est pas ouvert.
+    const trackingFirst = embedded && !!nativeMount && !recipe;
+    const A = window.V43RelayAdapter;
+    const trackingCaps = trackingFirst ? await fetchJson('/api/market-delegation/session/capabilities') : null;
+    const trackingState = () => A.build({caps: trackingCaps, orders:{orders:[]}});
+    const state = trackingFirst ? trackingState() : await A.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
+    const trackingAccess = trackingFirst ? {
+      load: async () => {
+        const fresh = await A.load(fetchJson, null, {operational:true});
+        if (fresh.denied || !fresh._relay?.canScan || fresh._relay.relaisId !== state._relay.relaisId)
+          throw new Error('Périmètre du comptoir non relu.');
+        Object.keys(state).forEach(k => delete state[k]);
+        Object.assign(state,fresh);
+      },
+      clear: () => {
+        const fresh = trackingState();
+        Object.keys(state).forEach(k => delete state[k]);
+        Object.assign(state,fresh);
+      },
+    } : null;
     if (state.denied) { denied(); return; }
+    // Bandeau du shell V44 : le libellé figé « Consultation · lecture seule » (réécrit à chaque navigation) ne s'applique pas à un responsable de marché qui détient des gestes d'exécution.
+    try {
+      const exec = state._relay?.exec;
+      const held = exec ? [...new Set(Object.values(exec).flat())].sort() : [];
+      const banner = window.parent !== window ? window.parent.document.getElementById('integrated-label') : null;
+      if (banner && held.length) {
+        const text = 'Gestes d’exécution délégués · ' + held.join(' + ');
+        const apply = () => { if (window.frameElement?.offsetParent && banner.textContent !== text) banner.textContent = text; };
+        apply();
+        new window.parent.MutationObserver(apply).observe(banner, { childList: true, characterData: true, subtree: true });
+      }
+    } catch { /* bandeau facultatif */ }
     if (recipe) {
       const { market, order } = recipe;
       const R = state._relay;
@@ -40,6 +72,8 @@
       ev.stopImmediatePropagation(); ev.preventDefault();
       const val = id => (document.getElementById(id) || {}).value || '';
       const out = document.getElementById('v43LookupOut');
+      const shipEl = document.getElementById('v43LookupShip');
+      if (shipEl && shipEl.value && shipEl.options && ![...shipEl.options].some(o => o.value === shipEl.value && !o.disabled && (o.dataset.market === undefined || o.dataset.market === val('v43LookupMarket')))) { if (out) out.textContent = 'Choisissez une expédition dans la liste.'; return; }
       let r;
       try { r = await window.V43RelayAdapter.lookup(fetchJson, state._relay, val('v43LookupKind'), { market: val('v43LookupMarket'), code: val('v43LookupCode'), shipment: val('v43LookupShip') }); } catch (e) { r = { unavailable: true }; }
       if (out) out.innerHTML = window.V43RelayViews.lookupOut(r);
@@ -64,7 +98,7 @@
       }
       const wasOpen = actionsTab === tab && other.querySelector?.('#v43OtherActions')?.open;
       actionsTab = tab;
-      other.innerHTML = operational ? window.V43RelayViews.other(tab, state._relay) : '';
+      other.innerHTML = operational || (tab === 'cash' && state._relay.exec?.cash?.length > 0) ? window.V43RelayViews.other(tab, state._relay) : '';
       if (embedded && tab === 'funds' && state._relay.canScan) {
         const link = document.createElement('a');
         link.className = 'btn';
@@ -76,7 +110,10 @@
       }
       const details = other.querySelector?.('#v43OtherActions');
       if (wasOpen && details) details.open = true;
+      window.V43RelayViews.syncPicks?.(other);
     };
+    document.addEventListener('change', ev => { if (ev.target.closest?.('#other-actions')) window.V43RelayViews.syncPicks?.(other); if (ev.target.id === 'v43LookupMarket') window.V43RelayViews.syncPicks?.(document); });
+    let opSession = null; // Session de retrait du responsable de marché : identifiant et marché issus de la réponse serveur, en mémoire de page.
     let busy = false; // Verrou unique du poste, partagé par les formulaires et les boutons de maquette.
     // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.
     document.addEventListener('click', async ev => {
@@ -86,17 +123,40 @@
       const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
       const [mk, ref] = String(f.target || '').split('|');
       const out = b.nextElementSibling;
+      if (window.V43RelayViews.picksValid && !window.V43RelayViews.picksValid(form)) { out.textContent = 'Choisissez un élément dans la liste (aucune saisie libre).'; return; }
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
-      if (state._relay?.canScan !== true) { out.textContent = 'Poste en consultation.'; return; }
+      const need = { receiveShipment: 'receive', receiveParcel: 'receive', confirmCash: 'cash', sessionOpen: 'collect' }[kind];
+      const sessionKind = ['sessionOpen', 'sessionScan', 'sessionConfirm', 'sessionCancel'].includes(kind);
+      // Session de retrait du responsable de marché : capability execution.parcel.collect du marché de la session ; le code du client reste exigé par le serveur.
+      const opMarket = kind === 'sessionOpen' ? mk : opSession?.market;
+      if (sessionKind) {
+        if (kind !== 'sessionOpen' && !opSession) { out.textContent = 'Ouvrir d’abord la session de retrait.'; return; }
+        if (state._relay?.canScan === true || !state._relay?.exec?.collect?.includes(opMarket)) { out.textContent = 'Poste en consultation.'; return; }
+        if (kind === 'sessionOpen' && opSession) { out.textContent = 'Une session est déjà ouverte : la confirmer ou la quitter.'; return; }
+        if (kind === 'sessionOpen' && (!f.relais_id || !f.credential)) { out.textContent = 'Relais et code de retrait requis.'; return; }
+        if (kind === 'sessionOpen' && state._relay?.relays?.[mk] && !state._relay.relays[mk].rows?.some(r => r.id === f.relais_id)) { out.textContent = 'Relais absent de la lecture de ce marché.'; return; }
+        if (kind === 'sessionScan' && !f.code) { out.textContent = 'Saisir le code de l’article.'; return; }
+      } else if (state._relay?.canScan !== true && !(need && state._relay?.exec?.[need]?.includes(mk))) { out.textContent = !mk && need && state._relay?.exec?.[need]?.length ? 'Aucune cible à traiter : la lecture serveur est vide.' : 'Poste en consultation.'; return; }
+      if (kind === 'confirmCash') {
+        if (!f.cash_received) { out.textContent = 'Confirmer que les espèces sont reçues et comptées.'; return; }
+        if (!(state._relay.orders || []).some(o => o.ref === ref && o.market === mk && o.cashPending === true)) { out.textContent = 'Commande absente de la lecture serveur.'; return; }
+      }
       if (state._relay.receiptDraft || SES.active()) { out.textContent = finishCurrent(); return; }
-      const factory = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f) };
+      const factory = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f), confirmCash: () => W.confirmCash(mk, ref),
+        sessionOpen: () => W.sessionOpen({ credential: f.credential, relais_id: f.relais_id }), sessionScan: () => W.sessionScan(opSession.id, { code: f.code }),
+        sessionConfirm: () => W.sessionConfirm(opSession.id), sessionCancel: () => W.sessionCancel(opSession.id) };
       if (!Object.hasOwn(factory, kind)) return;
       const req = factory[kind]();
       busy = true; b.disabled = true; out.textContent = 'Envoi en cours…';
       try {
       const r = await W.run(fetch, req);
+      if (sessionKind) form.querySelectorAll('[name="credential"],[name="code"]').forEach(i => { i.value = ''; });
       if (uncertain(r)) { invalidate(true); return; }
       if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
+      if (kind === 'sessionOpen') {
+        if (!r.data || !r.data.sessionId) { invalidate(true); return; }
+        opSession = { id: r.data.sessionId, market: mk };
+      } else if (kind === 'sessionConfirm' || kind === 'sessionCancel') opSession = null;
       try { await reread(); }
       catch (e) { invalidate(); return; }
       await new Promise(r => setTimeout(r, 0)); // laisse le MutationObserver resynchroniser « Autres actions » avant d'y poser le message
@@ -113,7 +173,7 @@
     const finishCurrent = () => state._relay.receiptDraft
       ? 'Terminer ou quitter le contrôle de la KOMBOX.'
       : 'Terminer ou quitter la session de remise.';
-    const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel']);
+    const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel', 'pickup-attest-local']);
     const reread = async () => {
       const act = app.querySelector('.v43-nav .tab.active button');
       const fresh = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
@@ -206,6 +266,16 @@
       document.querySelector('[data-do="phone-submit"]')?.click();
     }, true);
     const GESTURES = {
+      'relay-local-receipt': (c, id, b) => {
+        if (currentTab() !== 'tri' || state._relay.receiptDraft || SES.active()) throw new Error('Terminer le contrôle en cours.');
+        const market = state._relay.marketCodes[0];
+        const row = state._relay.workspace?.markets[market]?.localReceiptPending?.find(x => x.ref === id);
+        const card = b?.closest('[data-v44-local-receipt]');
+        const note = String(card?.querySelector('[data-local-note]')?.value || '').trim();
+        if (!row || !card || card.dataset.v44LocalReceipt !== id) throw new Error('Commande absente de la file serveur.');
+        if (!card.querySelector('[data-local-proof]')?.checked || !note || note.length > 500) throw new Error('Attester la réception physique et saisir une référence ou observation.');
+        return { req: W0().receiveLocalOrder(row.id, note), verify: () => { const queue = state._relay.workspace?.markets[market]?.localReceiptPending; return Array.isArray(queue) && !queue.some(x => x.id === row.id); } };
+      },
       'relay-finish': (c, id) => {
         const d = state._relay.receiptDraft;
         if (!d || d.box !== id) throw new Error('Scanner d’abord la KOMBOX à réceptionner.');
@@ -226,6 +296,12 @@
         if (!SES.authorized() || !SES.id()) throw new Error('Vérifier d’abord le code de retrait du client.');
         const code = val(c, '#phoneScan'); if (!code) throw new Error('Scanner ou saisir le code de l’article.');
         return { req: W0().sessionScan(SES.id(), { code }), done: (r, c2) => { SES.update(r.data && r.data.orders); wipe(c2, '#phoneScan'); } };
+      },
+      'pickup-attest-local': (c, ref) => {
+        if (currentTab() !== 'pickup' || !SES.id() || !SES.authorized()) throw new Error('Vérifier d’abord la session de retrait.');
+        if (!SES.localUnits().some(unit => unit.ref === ref && unit.selected === false)) throw new Error('Unité locale absente ou déjà attestée dans la session serveur.');
+        return { req: W0().sessionScan(SES.id(), { code: 'ARTICLE:' + ref }),
+          verify: () => SES.localUnits().some(unit => unit.ref === ref && unit.selected === true) };
       },
       'pickup-finish': () => { if (!SES.id() || !SES.authorized()) throw new Error('Vérifier d’abord la session de retrait.'); if (!SES.scanned()) throw new Error('Scanner au moins un article avant confirmation.'); return { req: W0().sessionConfirm(SES.id()), done: () => SES.clear() }; },
     };
@@ -267,7 +343,7 @@
           return;
         }
         let g;
-        try { g = a === 'pickup-cancel' ? { req: W0().sessionCancel(SES.id()), done: () => SES.clear() } : GESTURES[a](c, id); } catch (e) { return c.tell(e.message, true); }
+        try { g = a === 'pickup-cancel' ? { req: W0().sessionCancel(SES.id()), done: () => SES.clear() } : GESTURES[a](c, id, b); } catch (e) { return c.tell(e.message, true); }
         busy = true; if (b) b.disabled = true;
         try {
           const r = await W0().run(fetch, g.req);
@@ -288,13 +364,13 @@
             c.render();
             return c.tell('Enregistré par le serveur ; session non relue. ' + e.message + ' Utilisez Vérifier le code sans saisir de nouveau code.', true);
           }
-          try { await reread(); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }
+          try { await reread(); if (g.verify && !g.verify()) throw new Error('Réception non confirmée par la file serveur.'); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }
           catch (e) { invalidate(); }
         } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
       },
     };
     new MutationObserver(sync).observe(app, { childList: true });
-    if (nativeMount) native = nativeMount(state);
+    if (nativeMount) native = nativeMount(state, trackingAccess);
     else window.V43HubRender(state);
     if (step) app.querySelector('[data-do="v43-tab"][data-id="'+(step==='G09'?'tri':'pickup')+'"]')?.click();
     sync();

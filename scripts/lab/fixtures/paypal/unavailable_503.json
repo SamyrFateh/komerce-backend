@@ -1,0 +1,14 @@
+{
+  "description": "paypal : 503 partout",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "*",
+      "path": "/v*",
+      "status": 503,
+      "body": {
+        "error": "service_unavailable"
+      }
+    }
+  ]
+}

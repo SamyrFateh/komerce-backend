@@ -32,6 +32,7 @@ const router  = express.Router();
 const db      = require('../../db');
 const { authenticate, requireRole } = require('../../middleware/auth');
 const { getRule, getRuleNumber }    = require('../../utils/rules');
+const { orderProjection } = require('../../services/order-reference-v2');
 
 // F25 fix: Load relais_id for agent (not in req.user since BUG-016)
 async function getAgentRelaisId(userId, userRole) {
@@ -96,7 +97,7 @@ router.get('/', authenticate, async (req, res, next) => {
       [...params, Number(limit), Number(offset)]
     );
 
-    res.json(rows);
+    res.json(rows.map(row => ({ ...row, ...orderProjection(row.reference) })));
   } catch(err) { next(err); }
 });
 
@@ -191,7 +192,7 @@ router.get('/relais', authenticate, requireRole(['admin', 'agent_relais']), asyn
       cash_pending: enriched.filter(o => o.status === 'pending' && o.payment_mode === 'cash_relais').length,
     };
 
-    res.json({ summary, orders: enriched });
+    res.json({ summary, orders: enriched.map(row => ({ ...row, ...orderProjection(row.reference) })) });
   } catch(err) { next(err); }
 });
 

@@ -452,8 +452,11 @@ async function assertGrantAllowed(db, { assignmentId, capabilities, actorUserId 
     return !(canDelegateExecution && meta && meta.class === 'EXECUTION' && meta.status === 'LIVE');
   });
   if (forbidden.length) {
-    const error = new Error(`market_delegation_grant_exceeds_grantor:${forbidden.join(',')}`);
+    // Refus métier explicite (4xx) : un droit non détenu ne peut pas être délégué. Le détail liste les droits refusés.
+    const error = new Error(`Droit non détenu, délégation refusée : ${forbidden.join(', ')}.`);
     error.code = 'MARKET_DELEGATION_GRANT_EXCEEDS_GRANTOR';
+    error.status = 403;
+    error.forbidden_capabilities = forbidden;
     throw error;
   }
   return { requested, grantorMembership };

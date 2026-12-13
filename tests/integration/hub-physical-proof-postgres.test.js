@@ -45,9 +45,10 @@ describeDb('Hub lot 2 — preuve physique des quantités du colis client (REAL_D
     relais = id();
     await q("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'A','+2693000002','R',$3)", [relais, `R-${tag}`, km]);
     supplier = id();
-    await q("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'whatsapp',true)", [supplier, `F ${tag}`]);
+    await q("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'noon',true)", [supplier, `F ${tag}`]);
     const productId = id(); const skuId = id();
-    const identity = { provider: 'whatsapp', version: 1, payload: { supplier_sku: `${tag}-S` } };
+    // Ce test de preuve physique utilise une PO manuelle d’un fournisseur API, sans appel externe.
+    const identity = { provider: 'noon', version: 1, payload: { supplier_sku: `${tag}-S` } };
     await q(`INSERT INTO products(id,name,price_kmf,cost_kmf,volume_cm3,stock,price_aed,inventory_model) VALUES($1,$2,10000,3000,1000,0,100,'SKU')`, [productId, `P ${tag}`]);
     await q(`INSERT INTO product_skus(id,product_id,sku,stock,is_active,source,supplier_sku,supplier_unit_ref,supplier_order_identity)
              VALUES($1,$2,$3,0,true,'SUPPLIER',$4,$5,$6::jsonb)`, [skuId, productId, `${tag}-SKU`, identity.payload.supplier_sku, `${tag}-U`, JSON.stringify(identity)]);

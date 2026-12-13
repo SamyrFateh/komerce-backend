@@ -51,7 +51,7 @@ const db = require('../../db');
 const { repairOrderedWithoutPurchaseOrders } = require('../../services/repair-ordered-without-purchase-orders');
 
 let app;
-const ADMIN = { id: 'admin-1', email: 'admin@komerce.km', role: 'admin' };
+const ADMIN = { id: '00000000-0000-0000-0000-000000000001', email: 'admin@komerce.km', role: 'admin' };
 
 function setAuth(user) { mockUser = user; }
 
@@ -172,6 +172,7 @@ describe('POST /api/admin/reset', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.deleted.orders).toBe(5);
     expect(res.body.restocked).toBe(2);
+    expect(client.calls).not.toContain('DELETE FROM supplier_offer_continuity_approvals');
     expect(client.calls).toContain('BEGIN');
     expect(client.calls).toContain('COMMIT');
     expect(client.release).toHaveBeenCalled();
@@ -197,6 +198,9 @@ describe('POST /api/admin/reset', () => {
     const del = client.calls.findIndex((c) => /^DELETE FROM users WHERE role != 'admin'/.test(c));
     expect(catalog).toBeGreaterThan(-1);
     expect(del).toBeGreaterThan(catalog);
+    const approvals = client.calls.indexOf('DELETE FROM supplier_offer_continuity_approvals');
+    expect(approvals).toBeGreaterThan(client.calls.indexOf('BEGIN'));
+    expect(catalog).toBeGreaterThan(approvals);
   });
 
   it('V35 : purge items puis sessions de retrait avant la suppression des relais (FK RESTRICT)', async () => {
@@ -210,6 +214,17 @@ describe('POST /api/admin/reset', () => {
     expect(items).toBeGreaterThan(-1);
     expect(sessions).toBeGreaterThan(items);
     expect(relais).toBeGreaterThan(sessions);
+  });
+
+  it('échec de purge des approbations → rollback intégral, pas de suppression des SKU ni de commit', async () => {
+    const client = makeFlexibleClient({failOn:/^DELETE FROM supplier_offer_continuity_approvals$/});
+    db.getClient.mockResolvedValue(client);
+    const res = await request(app).post('/api/admin/reset').send({mode:'factory',confirm:true});
+    expect(res.status).toBe(500);
+    expect(client.calls).toContain('ROLLBACK');
+    expect(client.calls).not.toContain('DELETE FROM products');
+    expect(client.calls).not.toContain('COMMIT');
+    expect(client.release).toHaveBeenCalled();
   });
 
   it('erreur en cours de transaction → ROLLBACK + 500, client toujours release', async () => {

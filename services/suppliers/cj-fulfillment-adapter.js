@@ -27,7 +27,7 @@ const provider = 'cj';
 async function invoke(path, { method = 'GET', body = null, query = null, accessToken, fetchImpl = fetch } = {}) {
   const url = new URL(`${connector.BASE_URL}${path.replace('/api2.0/v1', '')}`);
   if (query) Object.entries(query).forEach(([key, value]) => url.searchParams.set(key, String(value)));
-  const response = await withTimeout(fetchImpl)(url, {
+  const response = await withTimeout(fetchImpl, undefined, { provider: 'cj', operation: method === 'GET' ? 'fulfillment_read' : 'fulfillment_write' })(url, {
     method,
     headers: {
       Accept: 'application/json',

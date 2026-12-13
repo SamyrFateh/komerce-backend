@@ -1,0 +1,25 @@
+{
+  "description": "kartapay nominal",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "re:^/(staging|prod)/token$",
+      "status": 200,
+      "body": {
+        "access_token": "lab-kartapay-token",
+        "token_type": "Bearer",
+        "expires_in": 3600
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payments",
+      "handler": "kartapay.createPayment"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payments/*",
+      "handler": "kartapay.getPayment"
+    }
+  ]
+}

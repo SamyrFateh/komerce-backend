@@ -1,0 +1,32 @@
+{
+  "description": "mtn-momo nominal",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/collection/token/",
+      "status": 200,
+      "body": {
+        "access_token": "lab-mtn-token",
+        "token_type": "access_token",
+        "expires_in": 3600
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/collection/v1_0/requesttopay",
+      "status": 202,
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/collection/v1_0/requesttopay/*",
+      "status": 200,
+      "body": {
+        "status": "SUCCESSFUL",
+        "financialTransactionId": "lab-mtn-fin-{{seq}}",
+        "amount": "0",
+        "currency": "XAF"
+      }
+    }
+  ]
+}

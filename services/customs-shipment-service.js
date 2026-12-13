@@ -23,6 +23,7 @@
 const { assertMarketOperationAllowed } = require('./market-operation-guard');
 const { markCustomsCleared } = require('./parcel-mutation-service');
 const { recomputeCustomsCosts } = require('./order-mutation-service');
+const { generateCustomsRef } = require('../utils/reference');
 const { shareByWeight } = require('./cost-allocation/_helpers');
 const { normalizeFeeAllocation } = require('./transport-cost-allocation');
 
@@ -578,12 +579,15 @@ async function _linkedParcelIds(client, shipmentId) {
  */
 async function createShipment(db, body, userId, options = {}) {
   const {
-    reference, shipment_date, transitaire_name, transport_mode,
+    shipment_date, transitaire_name, transport_mode,
     cif_value_kmf, customs_paid_kmf, freight_kmf, total_weight_kg,
     nb_parcels, allocation_method, allocation_config, notes,
     supplier_id, parcel_ids,
   } = body;
   const marketId = options.marketId || null;
+  // Référence fournie : inchangée (rétrocompatible) ; absente : générée par le serveur (CUS-YYYYMMDD-XXXXXX).
+  const suppliedRef = typeof body.reference === 'string' ? body.reference.trim() : body.reference;
+  const generateRef = !suppliedRef;
   const effectiveMethod = defaultAllocationMethod(allocation_method, transport_mode);
   const manualShares = normalizeManualShares(body.parcel_shares);
   if (allocation_config != null) {
@@ -597,8 +601,8 @@ async function createShipment(db, body, userId, options = {}) {
 
   // customs_paid_kmf n'est plus requis à la création (workflow en deux étapes)
   // Il est saisi lors de la déclaration (declareCustomsPayment).
-  if (!reference || !shipment_date || !cif_value_kmf) {
-    const e = new Error('Champs requis: reference, shipment_date, cif_value_kmf');
+  if (!shipment_date || !cif_value_kmf) {
+    const e = new Error('Champs requis: shipment_date, cif_value_kmf (reference facultative : générée)');
     e.status = 400; throw e;
   }
 
@@ -619,24 +623,38 @@ async function createShipment(db, body, userId, options = {}) {
     // Q2 : nouvelle expédition refusée hors marché actif ; marché suspendu seulement pour des colis de commandes existantes.
     await assertMarketOperationAllowed(client, marketId, 'customs_shipment_create', { carriesOnlyExistingOrders: Boolean(parcel_ids?.length) });
 
-    const { rows: [shipment] } = await client.query(
-      `INSERT INTO customs_shipments
+    const insertSql = `INSERT INTO customs_shipments
         (reference, shipment_date, transitaire_name, transport_mode,
          cif_value_kmf, customs_paid_kmf, freight_kmf, total_weight_kg,
          nb_parcels, allocation_method, allocation_config, notes, supplier_id, created_by,
          market_id, status)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'pending')
-       RETURNING *`,
-      [
-        reference, shipment_date, transitaire_name || null, transport_mode || null,
+       RETURNING *`;
+    const insertParams = ref => [
+        ref, shipment_date, transitaire_name || null, transport_mode || null,
         cif_value_kmf,
         amount,
         freight == null ? null : freight, total_weight_kg || null,
         nb_parcels || null, effectiveMethod,
         effectiveConfig ? JSON.stringify(effectiveConfig) : null,
         notes || null, supplier_id || null, userId, marketId,
-      ]
-    );
+    ];
+    let shipment;
+    if (!generateRef) {
+      ({ rows: [shipment] } = await client.query(insertSql, insertParams(suppliedRef)));
+    } else {
+      // Collision improbable : nouvelle tentative bornée, isolée par SAVEPOINT (la transaction reste saine).
+      for (let attempt = 1; !shipment; attempt++) {
+        await client.query('SAVEPOINT customs_ref');
+        try {
+          ({ rows: [shipment] } = await client.query(insertSql, insertParams(generateCustomsRef())));
+          await client.query('RELEASE SAVEPOINT customs_ref');
+        } catch (e) {
+          await client.query('ROLLBACK TO SAVEPOINT customs_ref');
+          if (!e || e.code !== '23505' || attempt >= 5) throw e;
+        }
+      }
+    }
 
     if (parcel_ids?.length) await assertShipmentParcelMarket(client, shipment.id, parcel_ids);
     if (parcel_ids?.length) await assertParcelsEligibleForGrouping(client, parcel_ids, shipment.id);

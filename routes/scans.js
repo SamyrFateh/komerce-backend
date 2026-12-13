@@ -39,6 +39,19 @@ const { scans } = require('../validators');
 const scanOps = require('../services/scan-operations');
 const hubOps = require('../services/hub-operations');
 const hubReceivable = require('../services/hub-receivable');
+const { parseInboundTag } = require('../services/hub-reference');
+const { marketOperatorObjectScope, marketsOfPurchaseOrders } = require('../middleware/market-operator-object-scope');
+
+// market_operator : uniquement avec execution.parcel.receive sur le(s) marché(s) de la/des PO visée(s).
+// Une arrivée sans PO identifiable ne prouve aucun marché : refusée pour ce rôle.
+const hubReceiveMarketOperatorScope = marketOperatorObjectScope('execution.parcel.receive', async (req) => {
+  const body = req.body || {};
+  const ids = [];
+  const tag = body.komerce_inbound_tag ? parseInboundTag(String(body.komerce_inbound_tag).trim().toUpperCase()) : null;
+  if (tag) ids.push(tag);
+  for (const c of Array.isArray(body.contents) ? body.contents : []) ids.push(c && c.purchase_order_id);
+  return { markets: await marketsOfPurchaseOrders(ids.filter(Boolean).length === ids.length ? ids : []) };
+});
 
 const requireAuth = authenticate;
 
@@ -80,7 +93,7 @@ router.post('/collect', authenticate, requireRole(['admin', 'agent_relais']), va
  * Le client ne fournit jamais market_id, destination, SKU ou SOI : ces vérités
  * sont résolues côté serveur depuis la Purchase Order exacte par HUB-001.
  */
-router.post('/hub/receive', requireAuth, requireRole(['admin', 'agent_hub']), async (req, res, next) => {
+router.post('/hub/receive', requireAuth, hubReceiveMarketOperatorScope, requireRole(['admin', 'agent_hub', 'market_operator']), async (req, res, next) => {
   try {
     const result = await hubOps.receiveSupplierPackageCommand(req.body || {}, req.user.id);
     return res.status(result.status).json(result.body);

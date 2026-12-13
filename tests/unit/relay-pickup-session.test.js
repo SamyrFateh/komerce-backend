@@ -10,3 +10,10 @@ test('V42: les contrôles de retrait restent explicites et le refus n efface pas
   expect(source).toContain('if(!session||finishing||pendingScans||confirmButton.disabled)return;');
   expect(source).toContain('if(!session||finishing||pendingScans)return;');
 });
+
+test('V2 local attestation is an explicit action within the already opened client session',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/js/relay-pickup-session.js'),'utf8');
+  expect(source).toContain("queueScan('ARTICLE:'+unit.article_reference)");
+  expect(source).toContain('unit.local_unit&&!unit.selected');
+  expect(ui.messageFor({code:'PICKUP_V2_RECEIPT_COVERAGE_INVALID'})).toContain('incohérente');
+});

@@ -1,0 +1,14 @@
+{
+  "description": "stripe : 503 partout",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "*",
+      "path": "/v1/*",
+      "status": 503,
+      "body": {
+        "error": "service_unavailable"
+      }
+    }
+  ]
+}

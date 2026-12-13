@@ -24,7 +24,8 @@
 
 const { blockedSupplierIdentity, normalizeIdentity } = require('./suppliers/supplier-order-identity');
 const { EXECUTION_ADAPTER_REGISTRY } = require('./suppliers/execution-adapter-registry');
-const { evaluateCanonicalProcurementReadiness } = require('./suppliers/canonical-unit-purchasing-gate');
+const { evaluateCanonicalProcurementReadiness,readCanonicalUnitLocalSnapshot } = require('./suppliers/canonical-unit-purchasing-gate');
+const localRecipe=require('./g6-local-recipe-scope-guard');
 
 // Procurement Hub V1 = Dubai (DOCTRINE_PROCUREMENT_FULFILLMENT §5) : un rôle, pas une constante métier.
 const DEFAULT_PROCUREMENT_HUB_REF = 'DXB';
@@ -116,6 +117,16 @@ async function resolveExactSkuProcurementReadiness(client, exactSku, quantity, c
  * Cible d'achat figée pour un item : fusion du mapping fournisseur et, si le SKU vendu est exact,
  * de l'identité et du prix canoniques. Le chemin historique (sans SKU exact) garde le prix AED du mapping.
  */
+async function resolveLocalRecipeSkuSnapshot(client,orderId,exactSku,quantity){
+ await localRecipe.assertPaidOrder(client,orderId);
+ if(!exactSku||exactSku.manualCatalogSku)throw blockedSupplierIdentity('LOCAL_RECIPE_EXACT_SKU_REQUIRED');
+ const snapshot=await readCanonicalUnitLocalSnapshot({productSkuId:exactSku.id,quantity,soldIdentity:exactSku.supplier_order_identity,query:client.query.bind(client)});
+ if(!snapshot.snapshot_valid||snapshot.supplier_unit_ref!==exactSku.supplier_unit_ref)throw blockedSupplierIdentity(snapshot.reason||'LOCAL_RECIPE_SNAPSHOT_UNIT_DRIFT');
+ return {unit_price:snapshot.money.unit_price,currency:snapshot.money.currency,canonical_unit_id:snapshot.canonical_unit_id,
+   canonical_unit:snapshot.canonical_unit,supplier_unit_ref:snapshot.supplier_unit_ref,supplier_order_identity:snapshot.identity,
+   preflight:null,provenance:snapshot.provenance,live_preflight_performed:false};
+}
+
 function buildPurchaseTarget(ps, exactSku, canonicalMoney) {
   const purchaseTarget = exactSku ? {
     ...ps,
@@ -237,6 +248,7 @@ module.exports = {
   requireSupplierMoney,
   loadExactSoldSku,
   resolveExactSkuProcurementReadiness,
+  resolveLocalRecipeSkuSnapshot,
   buildPurchaseTarget,
   buildManualCatalogPurchaseTarget,
   insertHistoricalPurchaseLine,

@@ -59,3 +59,42 @@ test('association physique de lecture : portée exacte et uniquement active',asy
   await expect(receipt.readArticleBoxAssociation({marketId:'m1',relaisId:'r1',label},q)).resolves.toBeNull();
   expect(q.query).not.toHaveBeenCalled();
 });
+
+
+describe('V2 — commercial unit projection scoped to the scanned KOMBOX',()=>{
+  const parent='KM-MO01-B7Q4X00';
+  const baseArgs={marketId:'m1',relaisId:'r1',label};
+  function v2Q(unitRows) {
+    return {query:jest.fn(async(sql)=>{
+      if(sql.includes('FROM international_shipment_hub_units h JOIN international_shipments s'))
+        return {rows:[{shipment_id:'s1',shipment_reference:'EXP-1',stage:'local_delivery'}]};
+      if(sql.includes('FROM international_shipment_hub_units h')&&sql.includes('hub_box_effective_placements'))
+        return {rows:[
+          {unit_id:'u1',unit_ref:'KB1',order_id:'o1',order_ref:parent,order_item_id:'i1',product_name:'A',ordered:3,in_box:2},
+          {unit_id:'u2',unit_ref:'KB2',order_id:'o1',order_ref:parent,order_item_id:'i1',product_name:'A',ordered:3,in_box:1},
+        ]};
+      if(sql.includes('international_shipment_relay_receipts'))return {rows:[]};
+      if(sql.includes('order_delivery_waves'))return {rows:[{order_id:'o1',client_code:'B:0123456789abcdef0123456789abcdef'}]};
+      if(sql.includes('order_reference_unit_labels'))return {rows:unitRows};
+      throw Error('SQL inattendu '+sql);
+    })};
+  }
+  test('projects only persisted physical unit bindings for the scanned box',async()=>{
+    const q=v2Q([{order_id:'o1',order_item_id:'i1',ordinal:1,order_ref:parent},{order_id:'o1',order_item_id:'i1',ordinal:3,order_ref:parent}]);
+    const out=await receipt.readBoxExpectation(baseArgs,q);
+    expect(out.items[0]).toMatchObject({
+      repere:'B',order_reference:parent,order_short_reference:'B7Q4X00',article_references_complete:true,
+      article_references:[{article_reference:'KM-MO01-B7Q4X01',article_short_reference:'B7Q4X01'},
+        {article_reference:'KM-MO01-B7Q4X03',article_short_reference:'B7Q4X03'}]
+    });
+    const [sql,args]=q.query.mock.calls.find(([query])=>query.includes('order_reference_unit_labels'));
+    expect(args).toEqual(['u1','m1','r1',['i1']]);
+    for(const condition of ['s.removed_at IS NULL','s.box_unit_id=$1','l.relais_id=$3','o.relais_id=$3','l.market_id=$2','b.label_id=l.id'])expect(sql).toContain(condition);
+    expect(JSON.stringify(out)).not.toContain('0123456789abcdef');
+  });
+  test('incomplete physical lineage is shown explicitly and never reconstructed from quantities',async()=>{
+    const out=await receipt.readBoxExpectation(baseArgs,v2Q([{order_id:'o1',order_item_id:'i1',ordinal:3,order_ref:parent}]));
+    expect(out.items[0].article_references_complete).toBe(false);
+    expect(out.items[0].article_references).toEqual([{article_reference:'KM-MO01-B7Q4X03',article_short_reference:'B7Q4X03'}]);
+  });
+});

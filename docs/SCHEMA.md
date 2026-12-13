@@ -48,13 +48,13 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 
 | Objet | Compte | Note |
 |---|---|---|
-| Tables | 268 | Vérifié sur le dump live Railway. |
+| Tables | 278 | Vérifié sur le dump live Railway. |
 | Vues | 21 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 573 | Performance + contraintes uniques |
-| Foreign keys | 580 | Cohérence relationnelle |
-| Fonctions | 165 | Fonctions présentes dans le dump live Railway. |
-| Triggers | 237 | Triggers présents dans le dump live Railway. |
+| Index | 578 | Performance + contraintes uniques |
+| Foreign keys | 603 | Cohérence relationnelle |
+| Fonctions | 179 | Fonctions présentes dans le dump live Railway. |
+| Triggers | 250 | Triggers présents dans le dump live Railway. |
 | Extensions | `pgcrypto`, `uuid-ossp` | UUID + chiffrement |
 
 ---
@@ -359,6 +359,8 @@ Trigger `trg_customs_anomaly` détecte les anomalies de taux.
 | `sourcing_provider_control_events` | Journal append-only des changements Discovery Sync Import Production avec avant/après, opérateur, motif et horodatage. **Migration 255 — promue le 2026-10-16 (schema-promote, dump live verifie).** |
 | `import_runtime_runs` | Identite et chronologie d'un run d'import reel Sourcing vers Catalogue, avec business ref KIR et projection live fail-closed. **Migration 257 — promue le 2026-10-16 (schema-promote, dump live verifie).** |
 | `import_runtime_item_events` | Evenement par produit d'un run d'import (debut, fin, issue, prix source) pour le cockpit live, telemetrie best-effort sans autorite metier. **Migration 258 — promue le 2026-10-16 (schema-promote, dump live verifie).** |
+| `supplier_offer_continuity_policies` | Politique explicite de fraîcheur par fournisseur ; supplier_id UUID PK/FK suppliers, max_age_ms bigint positif borné à MAX_SAFE_INTEGER, renew_before_ms bigint entre zéro inclus et max_age_ms exclu, configured_by FK users et configured_at timestamptz. **Migration 469 — promue le 2026-12-12 (schema-promote, dump live verifie).** | Sourcing, qualification checkout/paiement/achats. |
+| `supplier_offer_continuity_approvals` | Approbations explicites rattachées au SKU, fournisseur, unité canonique et observation via FK ; id UUID PK, approved_by FK users, approved_at timestamptz ; index (product_sku_id, supplier_id, approved_at DESC, id DESC). **Migration 469 — promue le 2026-12-12 (schema-promote, dump live verifie).** | Sourcing, qualification checkout/paiement/achats. |
 
 
 ### 4.11 Scans et opérations terrain (5 tables)
@@ -1035,13 +1037,34 @@ La table `order_delivery_waves` n'est **pas encore confirmée live sur Railway**
 
 `relais.short_code` (migration 426) : colonne texte nullable, deux lettres normalisées issues du nom **réel** du relais et suffixe numérique local sur deux chiffres (01 à 99), UNIQUE par marché. Attribuée et persistée en transaction à la première commande structurée ; le renommage du relais ne change pas les références commerciales émises. `orders.delivery_wave_id` (migration 426) : FK UUID nullable vers `order_delivery_waves(id)`, permettant à la commande commerciale de conserver la preuve du regroupement temporaire sans deuxième référence de commande.
 
-La **seule référence commerciale** suit `MARCHÉ-RELAIS-GROUPE+N°COMMANDE` : `CM-YA01-B7Q01` pour la première commande du groupe temporaire `B7Q` au relais `YA01` du marché `CM` ; la suivante devient `CM-YA01-B7Q02`. Les unités physiques reçues se distinguent par `-01`, `-02`, etc. sans altérer `orders.reference`. La lettre initiale est attribuée **par relais**, en rotation A→Z avec équilibrage selon les quantités d'articles attendues ; elle n'est pas tirée au hasard. Le groupe garde sa lettre tant que sa vague est ouverte. `order_delivery_waves.next_order_number` (1..100) assure la réservation atomique des numéros 01..99 ; `planned_units` contribue à l'équilibrage des lettres. À 99 commandes, une nouvelle vague est ouverte, sans renuméroter les références existantes. Le marché/relais cloisonne l'unicité des groupes, qui ne sont jamais recyclés dans ce périmètre.
+**État du schéma et du code V1 (migration 426 ; conservé pour compatibilité historique).** La seule référence commerciale V1 suit `MARCHÉ-RELAIS-GROUPE+N°COMMANDE` : `CM-YA01-B7Q01` pour la première commande du groupe temporaire `B7Q` au relais `YA01` du marché `CM` ; la suivante devient `CM-YA01-B7Q02`. Les unités physiques reçues se distinguent par `-01`, `-02`, etc. sans altérer `orders.reference`. La lettre initiale est attribuée **par relais**, en rotation A→Z avec équilibrage selon les quantités d'articles attendues ; elle n'est pas tirée au hasard. Le groupe garde sa lettre tant que sa vague est ouverte. `order_delivery_waves.next_order_number` (1..100) assure la réservation atomique des numéros 01..99 ; `planned_units` contribue à l'équilibrage des lettres. À 99 commandes, une nouvelle vague est ouverte, sans renuméroter les références existantes. Le marché/relais cloisonne l'unicité des groupes, qui ne sont jamais recyclés dans ce périmètre.
+
+**Cible normative V2 — amendement du 10/12/2026, non implémenté et non certifié :** voir [DOCTRINE_HUB_PHYSICAL_IDENTITY.md §12](doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md#12-hubrelais--doctrine-canonique-complémentaire-23112026-amendée-le-10122026). Une racine par commande, par exemple `KM-MO01-B7Q4X` ; suffixe `00` pour la commande, `01` à `99` pour les unités. Le numéro court `B7Q4X00` ou `B7Q4X01` est une projection exacte, contextualisée au marché et au relais. Les vagues restent internes. Les références K+6, V1 et G6 déjà émises restent immuables. La réservation atomique et le rattachement unitaire devront être implémentés par évolution additive/versionnée, sans réécriture de la migration 426. Ce paragraphe ne décrit pas de nouvelles colonnes existantes et ne constitue aucune activation de V2.
 
 Ni le groupe ni la référence ne constituent une preuve de retrait : les secrets de remise restent séparés. Les COMBOX et manifestes physiques ont leurs propres identités, sans création de sac client numérique. Aucun appariement de destinataires entre acheteurs diaspora par nom ou téléphone seul.
 
-**Activation** : code sous `KOMERCE_ORDER_WAVES_ENABLED=1`, accepté seulement avec `KOMERCE_ENV=staging`, OFF par défaut. Migration à appliquer, puis PostgreSQL, HTTP, Chromium et dashboards à certifier avant GO. Les références des commandes G6 dédiées restent sous leur contrôle de recette ; la persistance de schéma ne signifie pas mise en service commerciale.
+**Activation** : code sous `KOMERCE_ORDER_WAVES_ENABLED=1`, accepté avec `KOMERCE_ENV=staging`, OFF par défaut. Pour la seule recette locale isolée, un second opt-in serveur `KOMERCE_LOCAL_ORDER_WAVES_ENABLED=1` est nécessaire, en `NODE_ENV=test` et `KOMERCE_ENV=test`, sans Railway, crons ni migrations/ensure de démarrage, avec front et PostgreSQL en boucle locale et base dédiée `komerce_*_test`. La transaction vérifie le nom, l'adresse et le port réellement atteints par PostgreSQL et l'inscription de l'acheteur dans `e2e_test_accounts` avant toute réservation ; la fermeture locale est également bornée aux acheteurs marqués. L'isolation réseau et l'empreinte PostgreSQL restent vérifiées par le lanceur. Aucun élargissement à la production, aucune modification rétroactive des références. Migration à appliquer, puis PostgreSQL, HTTP, Chromium et dashboards à certifier avant GO. Les références des commandes G6 dédiées restent sous leur contrôle de recette ; la persistance de schéma ne signifie pas mise en service commerciale.
 <!-- /schema-pending -->
 
+
+<!-- schema-pending: order_reference_v2_cursors, order_reference_units, order_reference_unit_labels (migration 472, intended_migration_schema; non live avant déploiement) -->
+### Nomenclature de commande et d'unité V2 (migration 472 — intended_migration_schema)
+
+Candidat technique #5741 ; non activé, non certifié. Doctrine propriétaire #5740. Migration additive sans backfill. Les commandes K+6, V1 et G6 conservent leurs valeurs.
+
+| Table | Autorité / invariant |
+|---|---|
+| `order_reference_v2_cursors` | Owner Orders, curseur par marché/relais/lettre. Offset immuable et bijection historique sur 32⁴ positions ; incrément atomique d'une seule position, aucun reset/recyclage. Amendement du 11/12 : les nouvelles émissions filtrent exactement deux lettres et deux chiffres dans le suffixe de permutation restant (221 184 candidats nominaux par lettre), sans changer la lecture historique ni la structure SQL. |
+| `order_reference_units` | Owner Orders, réservation immuable d'un ordinal global 1..99 par unité vendue, lié à `order_items.id` et à son ordinal local. Aucune réception physique présumée. |
+| `order_reference_unit_labels` | Owner Orders, lien immuable unitaire vers une étiquette opaque ARTICLE réellement émise par le writer Hub ; FK et garde de l'allocation/commande/ligne/marché/relais. |
+| `order_reference_unit_receipts` | Migration 473, Owner Orders, liaison immuable d'un ordinal à l'attestation relais import ou au scan local réel. Réception import : couverture exacte vérifiée en fin de transaction, réception partielle manuelle sans identité refusée. |
+<!-- schema-pending: order_reference_unit_receipts (migration 473, intended_migration_schema; non live avant déploiement) -->
+Migration 474 : `pickup_client_session_items.reference_ordinal` référence une unité reçue V2 ; index unique par commande/ordinal, `collection_scan_id` lié au scan canonique de remise, gardes de session consommée et de quantités. Anciens retraits inchangés (colonnes NULL).
+
+Le format V2 est `KM-MO01-B7Q4X00` et `KM-MO01-B7Q4X01`, numéro court `B7Q4X00` ou `B7Q4X01` dérivé de la référence pleine sans deuxième identifiant généré. `orders.reference_v2_unit_count` est NULL pour les références historiques et fixe le total d'unités vendues (1..99) pour V2. La DB refuse les réaffectations de référence/portée, les réservations d'unités hors commande/quantité, les ordinaux doublés, les liaisons QR étrangères et une commande V2 sans couverture exacte ; le contrôle différé couvre aussi les ajouts tardifs de lignes. Le code interne des nouvelles vagues peut être lettre + ':' + jeton UUID hexadécimal (sans valeur commerciale) ; les codes V1 restent valides. Une vague déjà ouverte conserve sa lettre. Les QR et secrets de remise restent distincts.
+
+Le nouveau flag `KOMERCE_ORDER_REFERENCE_V2_ENABLED=1` est OFF par défaut ; le gate V1 `KOMERCE_ORDER_WAVES_ENABLED` et son isolation locale/staging restent nécessaires. Aucune activation automatique, aucun déploiement/migration live ni preuve métier revendiqués. Les raccordements lecteurs et écrans doivent être achevés, puis validés avant activation M06.
+<!-- /schema-pending -->
 
 <!-- schema-pending: hub_scan_labels (migration 427, intended_migration_schema; non live avant déploiement) -->
 ### Identités d'étiquettes QR opaques Hub–Relais (migration 427 — intended_migration_schema)
@@ -1115,3 +1138,23 @@ Migration 463 (`intended_migration_schema`) : `hub_scan_label_box_scans` devient
 
 `finance_operation_closures` conserve la clé terminale d’une opération, sans mutation monétaire : clé primaire `(namespace, operation_key)`, acteur `actor_id` (FK `users`), marché `market_id` (FK `markets`), affectation `assignment_id` (FK `market_operating_assignments`), action, requête JSON objet, `closed_at` et `outcome` (`CLOSED` ou `RECORDED`, ce dernier réservé aux factures Hub). Les contraintes bornent les combinaisons namespace/action, les clés et leur périmètre ; les FK sont restrictives. Le trigger `guard_finance_operation_closure` interdit UPDATE et DELETE. Schéma additif visé, non attesté live ; vérifier après déploiement. Aucun nouveau mouvement financier créé par cette migration.
 <!-- /schema-pending -->
+
+<!-- schema-pending: purchasing_retry_state (migration 468, intended_migration_schema; non live avant déploiement) -->
+### Relances d'achat bornées (migration 468)
+
+`purchasing_retry_state` porte, par article de commande (`order_item_id`, clé primaire, FK `order_items` ON DELETE CASCADE), l'état de relance d'un achat en échec : `first_failed_at`, `attempts`, `next_retry_at`, `last_outcome` (`retry` / `definitive`), `last_error_class`, `deadline_at` (min(premier échec + 72 h, départ prévu − délai fournisseur − marge Hub)), `stopped_at`, `fallback_alerted_at` et `blocked_alerted_at` (alertes émises une seule fois). Ligne supprimée dès que l'article est couvert. Aucune donnée métier modifiée.
+
+Colonnes ajoutées (intended_migration_schema, nullables) : `international_shipments.planned_departure_at` (départ prévu saisi par Direction Hub/admin au stade `hub_ready`, audité par l'événement `planned_departure_set`) et `suppliers.hub_transit_hours` (délai fournisseur→Hub propre au fournisseur ; défaut dans `business_rules` PURCHASING_SUPPLIER_TO_HUB_DEFAULT_HOURS, marge Hub PURCHASING_HUB_MARGIN_HOURS). La migration étend aussi les contraintes `international_shipment_events` avec l'événement `planned_departure_set` (sans preuve exigée).
+<!-- /schema-pending -->
+
+<!-- schema-pending: provider_health_hourly, provider_health_state (migration 470, intended_migration_schema; non live avant déploiement) -->
+### Santé des prestataires externes (migration 470)
+
+`provider_health_hourly` : compteurs agrégés par heure, clé `(provider, operation, hour)`, colonnes `success_count`, `retry_count`, `definitive_count`, `refused_count` (refus métier 4xx, hors santé), `latency_ms_sum`, `call_count`. Jamais de corps, d'en-tête, d'URL ni de donnée personnelle ; `provider` et `operation` sont des noms courts `[a-z0-9_]`. `provider_health_state` : une ligne par prestataire, `status` (`green` / `orange` / `red`), `since` (change uniquement au changement d'état), `last_success_at`, `last_error_kind`, `recent` (derniers appels, horodatage et code d'issue seulement) et `red_alerted_at` (alerte unique par épisode rouge). Seuils dans `business_rules` (`PROVIDER_HEALTH_*`). Aucune FK, aucune donnée métier modifiée.
+<!-- /schema-pending -->
+
+
+### Continuité des offres fournisseurs (migration 469, schéma visé non attesté live)
+
+
+Migration additive : appliquer avant activation des lecteurs/écrivains de continuité. Vérifier les objets sur le dump live avant promotion ; aucune donnée historique requalifiée par la migration. Pour un rollback applicatif, conserver ces preuves et tables, sans DROP automatique.

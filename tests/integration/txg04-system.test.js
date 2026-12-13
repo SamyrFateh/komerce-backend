@@ -104,6 +104,32 @@ async function seedFactoryFixtures() {
   `, [marketId]);
 }
 
+// Fixture autonome : rend la régression FK reproductible même en exécutant TXG-04 seul.
+async function seedContinuityApproval() {
+  const { randomUUID } = require('node:crypto');
+  const id = randomUUID(), supplier = randomUUID(), sku = randomUUID();
+  const source = 'txg04:' + id;
+  const product = '00000000-0000-0000-0000-0000000000b1';
+  const unitRef = 'txg04-unit-' + id;
+  const identity = { provider: 'whatsapp', version: 1, payload: { supplier_id: supplier, supplier_sku: unitRef } };
+  await pool.query("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'whatsapp',true)", [supplier, source]);
+  await pool.query("INSERT INTO product_skus(id,product_id,sku,stock,is_active,source,supplier_sku,supplier_unit_ref,supplier_order_identity) VALUES($1,$2,$3,0,true,'SUPPLIER',$3,$3,$4::jsonb)", [sku, product, unitRef, JSON.stringify(identity)]);
+  await pool.query("INSERT INTO sourcing_sources(source_id,adapter_type,acquisition,continuity,status) VALUES($1,'whatsapp','pull','recurring','active')", [source]);
+  const {rows:[capture]} = await pool.query("INSERT INTO sourcing_captures(source_id,status,completed_at) VALUES($1,'complete',now()) RETURNING capture_id", [source]);
+  const observe = async (grain, parent, facts) => (await pool.query(
+    "INSERT INTO sourcing_observations(capture_id,grain,source_ref,principal_ref,parent_observation_id,observed_at,normalized,raw_fragment) VALUES($1,$2,$3,$4,$5,now(),$6::jsonb,'{}'::jsonb) RETURNING observation_id",
+    [capture.capture_id, grain, source+'-'+grain, source, parent, JSON.stringify(facts)]
+  )).rows[0].observation_id;
+  const po = await observe('product', null, {title:source});
+  const oo = await observe('offer', po, {purchase_price:10,currency:'EUR'});
+  const observation = await observe('unit', oo, {supplier_unit_ref:unitRef,supplier_sku:unitRef,supplier_order_identity:identity,purchase_price:10,currency:'EUR',stock_available:1,is_active:true});
+  const entity = async (grain, parent) => (await pool.query("INSERT INTO sourcing_canonical_entities(grain,parent_entity_id) VALUES($1,$2) RETURNING canonical_entity_id", [grain,parent])).rows[0].canonical_entity_id;
+  const cp = await entity('product', null), co = await entity('offer', cp), cu = await entity('unit', co);
+  await pool.query("INSERT INTO supplier_offer_continuity_policies(supplier_id,max_age_ms,renew_before_ms,configured_by) VALUES($1,86400000,3600000,$2)", [supplier, ADMIN_ID]);
+  await pool.query("INSERT INTO supplier_offer_continuity_approvals(id,product_sku_id,supplier_id,canonical_unit_id,observation_id,approved_by) VALUES($1,$2,$3,$4,$5,$6)", [id,sku,supplier,cu,observation,ADMIN_ID]);
+  return {id,supplier,observation,sku};
+}
+
 async function restoreSharedSeed() {
   // Réhydrate TOUTES les fixtures partagées avec les autres TXG. Le mode
   // 'factory' ne se contente pas de vider products/relais : la route exécute
@@ -184,6 +210,7 @@ afterAll(async () => {
 describe('TXG-04 — factory reset partners SAVEPOINT', () => {
   test('GREEN: products/relais vidés malgré partners indisponible', async () => {
     await seedFactoryFixtures();
+    const proof = await seedContinuityApproval();
     const app = buildApp();
     await hidePartners();
     try {
@@ -198,6 +225,11 @@ describe('TXG-04 — factory reset partners SAVEPOINT', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
+      expect(res.body.deleted.supplier_offer_continuity_approvals).toBeGreaterThanOrEqual(1);
+      expect((await pool.query('SELECT id FROM supplier_offer_continuity_approvals WHERE id=$1',[proof.id])).rowCount).toBe(0);
+      expect((await pool.query('SELECT id FROM product_skus WHERE id=$1',[proof.sku])).rowCount).toBe(0);
+      expect((await pool.query('SELECT supplier_id FROM supplier_offer_continuity_policies WHERE supplier_id=$1',[proof.supplier])).rowCount).toBe(1);
+      expect((await pool.query('SELECT observation_id FROM sourcing_observations WHERE observation_id=$1',[proof.observation])).rowCount).toBe(1);
 
       const { rows: prodRows } = await pool.query(
         "SELECT id FROM products WHERE id = '00000000-0000-0000-0000-0000000000b1'"

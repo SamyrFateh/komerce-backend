@@ -18,6 +18,7 @@
 'use strict';
 
 const { validatePublicationUpdate } = require('./product-publication-guard');
+const { evaluateQualifiedSupplierOffer } = require('./catalog-qualified-supplier-offer');
 const { skuSourceResolvedSql } = require('./supplier-source-resolution');
 const { inspectMediaSet } = require('./catalog-media-visual-fr-proof');
 const { reconcileCertificationBatch } = require('../utils/certification-accounting');
@@ -59,9 +60,15 @@ function evaluateCatalogProductCertification(row = {}, options = {}) {
   const requireSupplierSku = options.requireSupplierSku !== false;
   const hubManual = isCentralHubManualContract(row);
 
+  // Legacy Hub-coordinated sourcing is not a qualified commercial offer.
+  // Owned inventory has its separate fulfilment path and no new supplier PO.
   if (row.source_supplier_system_key === 'central_hub'
-      && row.normalized_source_contract?.source_kind === 'central_hub_manual' && !hubManual) {
-    reasons.push('central_hub_source_contract_invalid');
+      || row.normalized_source_contract?.source_kind === 'central_hub_manual') {
+    reasons.push('catalog_real_supplier_required');
+  }
+
+  if (row.has_sourcing_candidate === true && !hubManual) {
+    reasons.push(...evaluateQualifiedSupplierOffer(row));
   }
 
   if (requireSourceIdentity && !hubManual) {
@@ -203,6 +210,10 @@ async function loadCatalogProductCertificationFacts(q, productId) {
             sc.supplier_product_id,
             sc.normalized_source_contract,
             source_supplier.system_key AS source_supplier_system_key,
+            source_supplier.id AS source_supplier_id,
+            source_supplier.is_active AS source_supplier_active,
+            source_supplier.deleted_at AS source_supplier_deleted_at,
+            source_supplier.platform AS source_supplier_platform,
             UPPER(COALESCE(sc.scan_result->>'sourcing_decision','UNKNOWN')) AS sourcing_decision,
             COALESCE(media.active_media,0)::int AS active_media,
             COALESCE(sku.supplier_skus,0)::int AS supplier_skus,

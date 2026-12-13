@@ -221,3 +221,28 @@ Le gate 712 consomme donc le contrat Catalogue partagé et ajoute uniquement les
 > **INV-CERT-BATCH-01 — UNACCOUNTED=0 et OVERFLOW=0 sont des conditions bloquantes de certification batch.**
 
 > **INV-CERT-VERSION-01 — La certification est versionnée ; un dataset et un fournisseur sont des preuves, jamais la définition du contrat.**
+
+
+### Réutilisation locale des preuves visuelles automatisées de staging
+
+La recette locale peut relire une preuve visuelle automatisée existante, sans
+créer ni réécrire de revue. Cette exception de lecture acheteur (liste catalogue
+et fiche détail) ne constitue ni une attestation humaine ni une certification
+de publication, et ne modifie pas les règles d'écriture/validation Catalogue.
+
+- Opt-in serveur explicite `KOMERCE_LOCAL_VISUAL_REPLAY=1`, désactivé par défaut.
+- `NODE_ENV=test` et `KOMERCE_ENV=test`, crons et migrations/ensure de démarrage
+  désactivés, aucune variable Railway active. URL front HTTP et URL PostgreSQL
+  sur `127.0.0.1`, ports explicites, base dédiée `komerce_*_test`.
+- PostgreSQL confirme lui-même son adresse, son port, le nom exact de la base
+  attendue et le rattachement à un candidat importé `TEST`.
+- La preuve conserve son auteur `automation:github-actions:<run>:<acteur>`
+  et sa provenance staging. Identité source, URL, options, date et contrôle
+  du texte/de la présentation FR restent obligatoires.
+- Un candidat normal ou une cible non conforme ne bénéficie pas du rejeu.
+  Les règles staging, production, prix, exposition, stock, blocages de vente
+  et publication demeurent inchangées.
+
+Le lanceur de recette reste responsable de l'isolation réseau, du contrôle de
+l'empreinte PostgreSQL et de l'absence d'effets externes. Le flag ne doit
+jamais être déployé vers une instance publique, même temporairement.

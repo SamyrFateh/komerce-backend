@@ -1,0 +1,200 @@
+{
+  "schema": "komerce.partner-market-recipe/1",
+  "issue": 5712,
+  "stage": "contract-not-seeded",
+  "pilot_market": "KM",
+  "markets": [
+    {
+      "code": "KM",
+      "currency": "KMF"
+    },
+    {
+      "code": "CM",
+      "currency": "XAF"
+    },
+    {
+      "code": "CG",
+      "currency": "XAF"
+    }
+  ],
+  "namespace": "RM5712",
+  "reset_policy": "Dedicated disposable dataset per partner/session; never reset shared staging or M01/M06 records; no external side effects; credentials supplied by existing secure vault.",
+  "actors": [
+    "market_manager",
+    "hub",
+    "relay",
+    "client",
+    "finance_if_authorized"
+  ],
+  "fixtures": [
+    {
+      "key": "RM5712-P01",
+      "name": "Lampe de bureau de démonstration",
+      "kind": "local_stock"
+    },
+    {
+      "key": "RM5712-P02",
+      "name": "Sac de voyage de démonstration",
+      "kind": "manual_hub_procurement"
+    },
+    {
+      "key": "RM5712-P03",
+      "name": "Organiseur de démonstration",
+      "kind": "multi_variant"
+    },
+    {
+      "key": "RM5712-P04",
+      "name": "Accessoire de démonstration",
+      "kind": "not_exposed"
+    }
+  ],
+  "journeys": [
+    {
+      "id": "J01",
+      "purpose": "Catalogue, prix réel calculé, commande et parcours Hub → relais → remise → effets financiers",
+      "fixture": "RM5712-P02"
+    },
+    {
+      "id": "J02",
+      "purpose": "Vente sur stock local",
+      "fixture": "RM5712-P01"
+    },
+    {
+      "id": "J03",
+      "purpose": "Incident de disponibilité et escalade",
+      "fixture": "RM5712-P03"
+    },
+    {
+      "id": "J04",
+      "purpose": "Produit non exposé et contrôle des interdictions",
+      "fixture": "RM5712-P04"
+    },
+    {
+      "id": "J05",
+      "purpose": "Cloisonnement KM/CM/CG, URL et API directes"
+    },
+    {
+      "id": "J06",
+      "purpose": "Réception, remise et suivi sans scanner selon autorisations"
+    }
+  ],
+  "workshops": [
+    {
+      "id": "RM01",
+      "label": "Accueil et pilotage",
+      "capabilities": [
+        "dashboard.market.read",
+        "decision_signal.manage"
+      ]
+    },
+    {
+      "id": "RM02",
+      "label": "Configuration marché",
+      "capabilities": [
+        "market_config.read",
+        "market_config.update",
+        "market.create"
+      ]
+    },
+    {
+      "id": "RM03",
+      "label": "Équipe et délégations",
+      "capabilities": [
+        "team.read",
+        "team.grant",
+        "team.revoke",
+        "team.invite",
+        "user.role.set"
+      ]
+    },
+    {
+      "id": "RM04",
+      "label": "Réseau et partenaires",
+      "capabilities": [
+        "network.read",
+        "network.create",
+        "network.update",
+        "network.suspend",
+        "provider.manage",
+        "partners.read",
+        "partners.manage"
+      ]
+    },
+    {
+      "id": "RM05",
+      "label": "Catalogue",
+      "capabilities": [
+        "catalog.read",
+        "catalog.expose"
+      ]
+    },
+    {
+      "id": "RM06",
+      "label": "Prix et économie",
+      "capabilities": [
+        "pricing.read",
+        "pricing.simulate",
+        "pricing.cost_component.update",
+        "pricing.cost_component.reset",
+        "pricing.decide",
+        "pricing.activate",
+        "pricing.policy.set",
+        "market.observation.record",
+        "local_offer.manage"
+      ]
+    },
+    {
+      "id": "RM07",
+      "label": "Commandes, clients et cash",
+      "capabilities": [
+        "client.read",
+        "cash_control.policy.manage",
+        "execution.cash.confirm",
+        "cash.custody.receive"
+      ]
+    },
+    {
+      "id": "RM08",
+      "label": "Hub, transit, relais et remise",
+      "capabilities": [
+        "operations.read",
+        "hub.supervise",
+        "logistics.read",
+        "execution.distribution.run",
+        "execution.parcel.ship",
+        "execution.inventory.assign",
+        "execution.parcel.receive",
+        "execution.parcel.collect",
+        "execution.transit.confirm"
+      ]
+    },
+    {
+      "id": "RM09",
+      "label": "Incidents et escalade",
+      "capabilities": [
+        "client.case.handle"
+      ]
+    },
+    {
+      "id": "RM10",
+      "label": "Finance et rentabilité",
+      "capabilities": [
+        "finance.read",
+        "finance.act",
+        "settlement.receive",
+        "structure.event.record",
+        "group_cost.allocate",
+        "dashboard.global.read"
+      ]
+    }
+  ],
+  "assertions": [
+    "Actor/session and effective market scope verified before gestures",
+    "Capability list is inventory only, never a grant",
+    "Canonical API/UI effects and read-only PostgreSQL oracle",
+    "Fresh screenshots for each actor and step; no secrets or real customer data",
+    "Amounts and margins come only from canonical engine",
+    "Verdicts PASS/FAIL/BLOCKED/NOT_RUN/NOT_APPLICABLE with evidence",
+    "Uniform V44 layout, visible active states, restrained semantic colors, legibility and no misleading action affordances"
+  ]
+}

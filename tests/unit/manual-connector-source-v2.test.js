@@ -78,19 +78,20 @@ describe('manual rich source — contrat V2', () => {
     )).toBe(false);
   });
 
-  test('le contrat Hub V2 n’invente aucun vendeur, SKU ou identité de commande', () => {
+  test('une offre Hub sans vendeur est refusée sans inventer de référence', () => {
     const result = fetchProducts({
       supplier_name: 'Fournisseur central Hub',
       source_kind: 'central_hub_manual',
       items: [{ product_name: 'Lampe de recette', currency: 'EUR', source_locale: 'fr' }],
     });
-    expect(result.invalid).toEqual([]);
-    const [contract] = result.products;
+    expect(result.products).toHaveLength(0);
+    expect(result.invalid).toHaveLength(1);
+    expect(result.invalid[0].errors.join(' ')).toContain('CATALOG_REAL_SUPPLIER_REQUIRED');
+    const contract = result.invalid[0].product;
     expect(contract).toMatchObject({ schema_version: '2', source_kind: 'central_hub_manual' });
     expect(contract).not.toHaveProperty('supplier_name');
     expect(contract).not.toHaveProperty('supplier_product_id');
     expect(contract).not.toHaveProperty('sellable_units');
-    expect(validateNormalizedProduct(contract).valid).toBe(true);
   });
 
   test('le contrat Hub refuse une identité vendeur ou un SKU prématuré', () => {
@@ -103,7 +104,7 @@ describe('manual rich source — contrat V2', () => {
       }],
     });
     expect(result.products).toHaveLength(0);
-    expect(result.invalid[0].errors.join(' ')).toMatch(/vendeur réel|SKU fournisseur/);
+    expect(result.invalid[0].errors.join(' ')).toContain('CATALOG_REAL_SUPPLIER_REQUIRED');
   });
 
   test('préserve brand, specifications et GTIN pour la Resolution universelle', () => {

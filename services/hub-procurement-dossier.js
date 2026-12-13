@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        market_id, optional_supplier_id, order_or_purchase_order_id
  * @outputs       market_procurement_dossier, physical_trace
- * @depends       db, services/supplier-source-resolution.js, services/suppliers/provider-authority.js, services/hub-combox-destination-guard.js
+ * @depends       db, services/order-reference-v2.js, services/supplier-source-resolution.js, services/suppliers/provider-authority.js, services/hub-combox-destination-guard.js
  * @used-by       routes/hub.js, routes/admin-operations-workspace.js
  * @db-read       markets, orders, order_items, products, product_skus, product_suppliers, suppliers, purchase_lines, purchase_orders, purchase_order_authorizations, hub_authorization_grants, users, relais, v_purchase_line_progress, hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_box_bags, hub_box_effective_placements, hub_custody_events, hub_scan_labels, order_delivery_waves, international_shipments, international_shipment_hub_units, parcels, parcel_items
  * @db-write      (none)
@@ -19,6 +19,7 @@
 'use strict';
 
 const db = require('../db');
+const { waveDisplayCode, orderProjection } = require('./order-reference-v2');
 const { hasEligibleSourceSql } = require('./supplier-source-resolution');
 const providerAuthority = require('./suppliers/provider-authority');
 const { effectiveRail } = require('./hub-combox-destination-guard');
@@ -601,7 +602,8 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
   for (const r of orderRows) {
     if (!orders.has(r.order_id)) orders.set(r.order_id, {
       id: r.order_id, reference: r.order_ref, status: r.order_status, created_at: r.order_created_at || null, relay_name: r.relay_name || null, relay_id: r.relay_id || null, relay_code:r.relay_code||null,
-      delivery_wave:r.delivery_wave_code?{code:r.delivery_wave_code,closed:Boolean(r.delivery_wave_closed_at)}:null, items: [],
+      ...orderProjection(r.order_ref),
+      delivery_wave:waveDisplayCode(r.delivery_wave_code)?{code:waveDisplayCode(r.delivery_wave_code),closed:Boolean(r.delivery_wave_closed_at)}:null, items: [],
     });
     // Le manque de sourcing est un fait calculé depuis la couverture achat
     // effective, pas un statut de commande ni une réception physique inventée.

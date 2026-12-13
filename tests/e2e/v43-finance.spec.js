@@ -111,6 +111,8 @@ test('PSP : ouverture de l\u2019écran = aucune lecture stripe-proofs ; l\u2019o
   const proofs = () => reads.filter(u => u.startsWith('/api/admin/finance/stripe-proofs'));
   expect(proofs()).toEqual([]);
   await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80');
+  await expect(page.locator('#main')).toContainText('Base comptable historique');
+  await expect(page.locator('#main')).toContainText('n’est pas le montant natif du marché');
   await tab(page, 'Rapprochements'); await tab(page, 'PSP');
   expect(proofs().length).toBeGreaterThanOrEqual(1);
   expect(new Set(proofs()).size).toBe(1);
@@ -190,4 +192,38 @@ test.afterAll(() => {
   try { prev = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { /* premier relevé */ }
   const ids = new Set(results.map(r => r.id));
   fs.writeFileSync(file, JSON.stringify({ ...prev, resultats: prev.resultats.filter(r => !ids.has(r.id)).concat(results) }, null, 2));
+});
+
+test('Finance B4 : disposition compacte des champs réels sans règlement ni perte de saisie', async ({ page }) => {
+  const writes = [];
+  await mount(page, 'finance', {
+    role: 'finance', entry: '/admin', markets: ['KM'], writes,
+    caps: { financePosting: true, financeMarkets: ['KM'] },
+    supplierPayments: [{
+      id: '11111111-1111-4111-8111-111111111111', purchase_order_id: 'po-1',
+      supplier_name: 'Fournisseur test', payment_ref: 'PAY-1', currency: 'USD',
+      expected_amount: '12.00', recorded_amount: '0', commitment_proof: 'C',
+      authorization_proof: 'A', can_record: true,
+    }],
+  });
+  const frame = page.frameLocator('iframe[title="Finance & comptabilité"]');
+  await frame.locator('details[data-v43-finance-legacy="supplier"] summary').click();
+  const form = frame.locator('[data-finance-supplier-settlement]');
+  await expect(form).toBeVisible();
+  await expect(form.locator('input, select')).toHaveCount(8);
+  await form.locator('[name="proof_ref"]').fill('BANK-LOCAL-TEST');
+  for (const width of [1440, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(form).toHaveCSS('display', 'grid');
+    await expect(form.locator('[name="proof_ref"]')).toHaveValue('BANK-LOCAL-TEST');
+    const inside = await form.evaluate(node => {
+      const b = node.getBoundingClientRect();
+      return [...node.querySelectorAll('input, select, button')].every(control => {
+        const a = control.getBoundingClientRect();
+        return a.width > 0 && a.left >= b.left - 1 && a.right <= b.right + 1 && a.height >= 40;
+      });
+    });
+    expect(inside).toBe(true);
+  }
+  expect(writes).toEqual([]);
 });

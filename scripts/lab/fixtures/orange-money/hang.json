@@ -1,0 +1,11 @@
+{
+  "description": "orange-money : ne répond jamais",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "*",
+      "path": "*",
+      "hang": true
+    }
+  ]
+}

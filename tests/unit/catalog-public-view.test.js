@@ -247,3 +247,41 @@ describe('publicProductColumns', () => {
     expect(publicProductColumns()).toContain('p.id');
   });
 });
+
+
+describe('isolated local replay in the public SQL gate', () => {
+  const local = {
+    NODE_ENV: 'test', KOMERCE_ENV: 'test', KOMERCE_LOCAL_VISUAL_REPLAY: '1',
+    KOMERCE_DISABLE_CRONS: 'true', KOMERCE_SKIP_STARTUP_MIGRATIONS: 'true',
+    KOMERCE_SKIP_BOOT_ENSURE: 'true',
+    DATABASE_URL: 'postgresql://test@127.0.0.1:5433/komerce_example_test',
+    FRONTEND_URL: 'http://127.0.0.1:3917',
+  };
+  it('only adds a TEST candidate replay clause on an explicitly isolated target', () => {
+    const saved = process.env;
+    try {
+      process.env = { ...local, KOMERCE_LOCAL_VISUAL_REPLAY: '0' };
+      const closed = publicCatalogVisibilitySql('p', { marketCodeParamIndex: 2 });
+      expect(closed).toMatch(/vrev\.reviewed_by NOT LIKE 'automation:github-actions:%'\s+OR FALSE/);
+      process.env = { ...local };
+      const enabled = publicCatalogVisibilitySql('p', { marketCodeParamIndex: 2 });
+      expect(enabled).toContain("replay_candidate.product_id=p.id");
+      expect(enabled).toContain("UPPER(replay_candidate.scan_result->>'sourcing_decision')='TEST'");
+      expect(enabled).toContain("vrev.reviewed_by ~* '^automation:github-actions:");
+      for (const guard of [
+        "p.is_active = TRUE", "p.is_available = TRUE", "pmpd.status = 'LOCAL_ACTIVE'",
+        "pme.commercial_exposure = 'ENABLED'", "vrev.source_media_id=vm.source_media_id",
+        "vrev.source_url=vm.url", "vrev.reviewed_at IS NOT NULL", "vrev.text_presence='NONE'",
+        "vrev.french_presentation->>'reviewed'='true'",
+      ]) expect(enabled).toContain(guard);
+      process.env = { ...local, NODE_ENV: 'production', KOMERCE_ENV: 'production' };
+      expect(publicCatalogVisibilitySql('p', { marketCodeParamIndex: 2 })).toBe(closed);
+      process.env = { ...local, RAILWAY_PROJECT_ID: 'cloud' };
+      expect(publicCatalogVisibilitySql('p', { marketCodeParamIndex: 2 })).toBe(closed);
+      process.env = { ...local, KOMERCE_ENV: 'staging' };
+      const staging = publicCatalogVisibilitySql('p', { marketCodeParamIndex: 2 });
+      expect(staging).toMatch(/vrev\.reviewed_by NOT LIKE 'automation:github-actions:%'\s+OR TRUE/);
+      expect(staging).not.toContain('replay_candidate');
+    } finally { process.env = saved; }
+  });
+});

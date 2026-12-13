@@ -59,3 +59,20 @@ describe('module servi', () => {
     expect(read('relay-views.js')).not.toMatch(/data-wform="session"/);
   });
 });
+
+test('V2 local : uniquement références exactes prouvées de la session autorisée, copies et suspension',()=>{
+ S.clear();S.prepare('KM-MO01-B7Q4X00');
+ const row={reference:'KM-MO01-B7Q4X00',reference_version:2,article_references:[
+   {article_reference:'KM-MO01-B7Q4X01',local_unit:true,selected:false},
+   {article_reference:'KM-MO01-B7Q4X02',local_unit:true,selected:true},
+   {article_reference:'KM-MO01-B7Q4X03',local_unit:false,selected:false},
+   {article_reference:'KM-MO01-B7Q4X00',local_unit:true,selected:false},
+   {article_reference:'CM-DO01-B7Q4X04',local_unit:true,selected:false},
+   {article_reference:'KM-MO01-B7Q4X05',local_unit:true} ]};
+ expect(S.localUnits()).toEqual([]);
+ S.opened('sess-1',[row]);expect(S.localUnits()).toEqual([{ref:'KM-MO01-B7Q4X01',selected:false},{ref:'KM-MO01-B7Q4X02',selected:true}]);
+ S.localUnits()[0].selected=true;expect(S.localUnits()[0].selected).toBe(false);
+ S.suspend();expect(S.localUnits()).toEqual([]);
+ S.restore([{...row,article_references:[{...row.article_references[0],selected:true}]}]);
+ expect(S.localUnits()).toEqual([{ref:'KM-MO01-B7Q4X01',selected:true}]);S.clear();
+});

@@ -32,6 +32,20 @@ describe('market execution capability delegation', () => {
     })).rejects.toMatchObject({ code: 'MARKET_DELEGATION_GRANT_EXCEEDS_GRANTOR' });
   });
 
+  test('RM03-I4 : un droit non détenu donné à un collègue est un refus 4xx explicite, jamais un 500', async () => {
+    const db = executor([
+      { rows: [{ capability: 'finance.act', class: 'DELEGATION', status: 'LIVE' }] },
+      { rows: [{ id: 'm1', assignment_id: 'a1', user_id: 'u1', status: 'ACTIVE' }] },
+      { rows: [{ capability: 'team.grant' }] },
+    ]);
+    await expect(delegation.assertGrantAllowed(db, {
+      assignmentId: 'a1', actorUserId: 'u1', capabilities: ['finance.act'],
+    })).rejects.toMatchObject({ code: 'MARKET_DELEGATION_GRANT_EXCEEDS_GRANTOR', status: 403, forbidden_capabilities: ['finance.act'] });
+    // La route traduit tout refus portant code + status via sendDelegationError (PUT capabilities, POST invitation).
+    const route = fs.readFileSync(path.join(ROOT, 'routes', 'market-delegation-team.js'), 'utf8');
+    expect(route).toMatch(/if \(sendDelegationError\(res, error\)\) return;/);
+  });
+
   test('migration 212 ouvre les 7 ceilings sans auto-grant membership ni users.role', () => {
     const sql = fs.readFileSync(path.join(ROOT, 'migrations', '212_market_delegation_execution_ceiling.sql'), 'utf8');
     expect(sql).toContain("registry.class = 'EXECUTION'");

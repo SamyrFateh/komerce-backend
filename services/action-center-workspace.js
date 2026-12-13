@@ -8,7 +8,7 @@
  * @outputs       canonical_action_center_projection, signal_lifecycle_results
  * @depends       db.js, services/signal-admin-service.js, services/signal-service.js
  * @used-by       routes/admin-action-center.js
- * @db-read       orders, products, parcels, cash_collections, supplier_execution_payments
+ * @db-read       orders, products, parcels, cash_collections, supplier_execution_payments, disputes
  * @db-write      none
  * @db-txn        none
  * @doctrine      action_center_manages_derived_signals_only, browser_business_refs_only, exact_market_scope_or_global_null
@@ -69,6 +69,7 @@ async function resolveEntityBusinessRefs(signals, marketId = null) {
     parcel: new Map(),
     cash_collection: new Map(),
     supplier_payment: new Map(),
+    dispute: new Map(),
   };
 
   const orderIds = [...(idsByType.get('order') || [])];
@@ -76,7 +77,21 @@ async function resolveEntityBusinessRefs(signals, marketId = null) {
   const parcelIds = [...(idsByType.get('parcel') || [])];
   const cashIds = [...(idsByType.get('cash_collection') || [])];
   const supplierPaymentIds = [...(idsByType.get('supplier_payment') || [])];
+  const disputeIds = [...(idsByType.get('dispute') || [])];
   const queries = [];
+  if (disputeIds.length && marketId != null) {
+    queries.push(db.query(
+      `SELECT d.id::text AS internal_id, o.reference AS order_reference
+       FROM disputes d JOIN orders o ON o.id = d.order_id
+       WHERE d.id::text = ANY($1::text[]) AND o.market_id = $2::uuid AND o.simulation_scope IS NULL`,
+      [disputeIds, marketId]
+    ).then(({ rows }) => rows.forEach(row => maps.dispute.set(row.internal_id, {
+      type: 'dispute', ref: row.order_reference || null,
+      label: row.order_reference ? `Litige · ${row.order_reference}` : 'Litige client',
+      parent_order_ref: row.order_reference || null,
+      href: row.order_reference ? `/admin/orders/${encodeURIComponent(row.order_reference)}` : null,
+    }))));
+  }
 
   if (orderIds.length) {
     queries.push(db.query(

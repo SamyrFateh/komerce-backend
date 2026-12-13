@@ -22,11 +22,11 @@ describe('signaux de Pilotage — commandes de simulation exclues (lot 7)', () =
     try {
       await client.query('BEGIN');
       // Tables TEMP : elles masquent orders/signals le temps de la transaction (aucune écriture durable).
-      await client.query('CREATE TEMP TABLE orders (id uuid, simulation_scope text) ON COMMIT DROP');
-      await client.query('CREATE TEMP TABLE signals (ref text, entity_type text, entity_id text) ON COMMIT DROP');
-      await client.query('INSERT INTO orders VALUES ($1, NULL), ($2, \'RCT1\')', [realOrder, simOrder]);
+      await client.query('CREATE TEMP TABLE orders (id uuid, simulation_scope text, market_id uuid) ON COMMIT DROP');
+      await client.query('CREATE TEMP TABLE signals (ref text, entity_type text, entity_id text, market_id uuid) ON COMMIT DROP');
+      await client.query('INSERT INTO orders (id,simulation_scope) VALUES ($1, NULL), ($2, \'RCT1\')', [realOrder, simOrder]);
       await client.query(
-        `INSERT INTO signals VALUES
+        `INSERT INTO signals (ref,entity_type,entity_id) VALUES
            ('order-real', 'order', $1), ('order-sim', 'order', $2),
            ('parcel', 'parcel', $2), ('no-entity', NULL, NULL), ('order-unknown', 'order', $3)`,
         [realOrder, simOrder, crypto.randomUUID()]
@@ -69,7 +69,7 @@ describe('signal admin — PostgreSQL: elapsed snooze is read-only until an expl
     try {
       await client.query('BEGIN');
       // Technical CI fixture: transaction-local tables only; never durable business data.
-      await client.query('CREATE TEMP TABLE orders (id uuid, simulation_scope text) ON COMMIT DROP');
+      await client.query('CREATE TEMP TABLE orders (id uuid, simulation_scope text, market_id uuid) ON COMMIT DROP');
       await client.query('CREATE TEMP TABLE parcels (id uuid, order_id uuid) ON COMMIT DROP');
       await client.query(`CREATE TEMP TABLE signals (
         id uuid PRIMARY KEY, signal_ref text NOT NULL, market_id uuid,
@@ -148,4 +148,21 @@ describe('signal admin — PostgreSQL: elapsed snooze is read-only until an expl
       client.release();
     }
   });
+});
+
+test('litiges : seuls les dossiers réels rattachés au marché exact sont visibles',async()=>{
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE orders (id uuid, simulation_scope text, market_id uuid) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE parcels (id uuid, order_id uuid) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE disputes (id uuid, order_id uuid) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE signals (ref text, entity_type text, entity_id text, market_id uuid) ON COMMIT DROP');
+  const [a,b,o1,o2,d1,d2,missing]=Array.from({length:7},()=>crypto.randomUUID());
+  await c.query("INSERT INTO orders VALUES ($1,NULL,$3),($2,'RCT1',$3)",[o1,o2,a]);
+  await c.query('INSERT INTO disputes VALUES ($1,$3),($2,$4)',[d1,d2,o1,o2]);
+  await c.query("INSERT INTO signals VALUES ('real','dispute',$1,$3),('other','dispute',$1,$4),('sim','dispute',$2,$3),('missing','dispute',$5,$3),('global','dispute',$1,NULL)",[d1,d2,a,b,missing]);
+  const {rows}=await c.query(`SELECT ref FROM signals s WHERE ${EXCLUDE_SIMULATED_ORDER_SIGNALS_SQL} ORDER BY ref`);
+  expect(rows).toEqual([{ref:'real'}]);
+ }finally{await c.query('ROLLBACK');c.release();}
 });

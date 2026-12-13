@@ -46,9 +46,10 @@ function buildRecords({html,js,ast,headings,list}){
     '\n'+headingCode+'\n'+list.code+'\nreturn {heading:headings[E.id],panel,table,tabs,infoRows,listTable,searchToolbar,clientConfig:'+JSON.stringify(clientConfig)+',orderTabs:'+JSON.stringify(orderTabs)+',labels:'+JSON.stringify(labels)+'};};\n';
   const runtime=fs.readFileSync(path.join(__dirname,'../v43-front/records-read.js'),'utf8');
   const files={'records/records-reference.js':code,'records/records-read.js':runtime};
+  files['clients/clients-case-actions.js']=fs.readFileSync(path.join(__dirname,'../v43-front/clients-case-actions.js'),'utf8');
   for(const id of ['orders','clients']){
     const title=id==='orders'?'Commandes':'Clients';
-    files[id+'/index.html']='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body data-destination="'+id+'"><main id="main"></main><script src="/dashboards/v43/records/records-reference.js"></script><script src="/dashboards/v43/records/records-read.js"></script></body></html>\n';
+    files[id+'/index.html']='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body data-destination="'+id+'"><main id="main"></main><script src="/dashboards/v43/records/records-reference.js"></script><script src="/dashboards/v43/records/records-read.js"></script>'+(id==='clients'?'<script src="/dashboards/v43/clients/clients-case-actions.js"></script>':'')+'</body></html>\n';
     files[id+'/provenance.json']=JSON.stringify({destination:id,status:'partial',referenceSha256,statements:[...statements.map(({name,source})=>({selector:'fn:'+name,sha256:sha(source)})),...list.statements,{selector:'var:businessViews.clients',sha256:sha(js.slice(clients.start,clients.end))}],transforms,headingSha256:headings[id].sha256,titlesSha256:headings[id].titlesSha256,generatedSha256:sha(code),readerSha256:sha(runtime)},null,1)+'\n';
   }
   return files;

@@ -1,0 +1,11 @@
+{
+  "description": "kartapay : ne répond jamais",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "*",
+      "path": "*",
+      "hang": true
+    }
+  ]
+}

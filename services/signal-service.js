@@ -9,7 +9,7 @@
  * @depends       db, utils/logger.js, utils/rules.js, services/supplier-payment-review.js, services/cash-deposit-service.js, services/financial-journal-reporting.js
  * @used-by       routes/signals.js, bootstrap/feature-wiring.js, services/action-center-workspace.js,
  *                services/incident-escalation.js
- * @db-read       markets, cash_collections, cash_deposits, customs_shipment_parcels, customs_shipments, hub_physical_unit_placements, hub_purchase_allocations, order_items, orders, parcels, purchase_orders, v_purchase_line_progress, supplier_execution_payments, purchase_lines, supplier_execution_events
+ * @db-read       disputes, markets, cash_collections, cash_deposits, customs_shipment_parcels, customs_shipments, hub_physical_unit_placements, hub_purchase_allocations, order_items, orders, parcels, purchase_orders, v_purchase_line_progress, supplier_execution_payments, purchase_lines, supplier_execution_events
  * @db-write      signals
  * @db-txn        optional_caller_owned_transaction_for_upsert
  * @doctrine      resolve_before_behavior_change, market_scope_is_server_authority, preserve_caller_transaction
@@ -839,6 +839,31 @@ GENERATORS.preparation_stuck = async function() {
   }
 };
 
+// Reconcile previously opened cases as well as cases closed by their source.
+ // Each dispute lock serializes reconciliation with its canonical writer; never
+ // hold a global signal lock while waiting for the dispute lifecycle.
+GENERATORS.client_dispute_open = async function() {
+  let generated = 0;
+  try {
+    const { rows } = await db.query(`SELECT d.id
+      FROM disputes d JOIN orders o ON o.id = d.order_id
+      WHERE o.market_id IS NOT NULL AND o.simulation_scope IS NULL
+        AND (d.status IN ('open','processing') OR EXISTS (
+          SELECT 1 FROM signals s WHERE s.signal_type = 'client_dispute_open'
+            AND s.entity_type = 'dispute' AND s.entity_id = d.id::text
+            AND s.market_id = o.market_id AND s.status IN ('open','acknowledged','snoozed')
+        )) ORDER BY d.id`);
+    for (const row of rows) {
+      const result = await db.withTransaction(client => syncDisputeSignal(row.id, client));
+      if (result && typeof result === 'object') generated++;
+    }
+    return { generated };
+  } catch (e) {
+    log.warn({ err: e }, '[signal-service] client_dispute_open error:');
+    return { generated, error: e.message };
+  }
+};
+
 async function generateSignals(types) {
   const expired = await expireOldSignals();
   const results = { expired, generators: {} };
@@ -861,7 +886,25 @@ async function resolveSignalForEntity(sig, executor = db) {
   return result.rowCount;
 }
 
+// Source-owned lifecycle: invoked with the dispute writer's transaction. No browser market or refund data.
+async function syncDisputeSignal(disputeId, executor) {
+  const { rows: [row] } = await executor.query(`SELECT d.id, d.status, o.reference, o.market_id
+    FROM disputes d JOIN orders o ON o.id = d.order_id
+    WHERE d.id = $1 AND o.market_id IS NOT NULL AND o.simulation_scope IS NULL
+    FOR UPDATE OF d`, [disputeId]);
+  if (!row) return null;
+  const key = { signal_type: 'client_dispute_open', market_id: row.market_id,
+    entity_type: 'dispute', entity_id: row.id };
+  if (['resolved', 'closed'].includes(row.status)) return resolveSignalForEntity(key, executor);
+  if (!['open', 'processing'].includes(row.status)) return null;
+  return upsertSignal({ ...key, severity: 'warning', title: `Litige client — ${row.reference}`,
+    summary: 'Un litige client nécessite un traitement.', source_module: 'dispute-mutation-service',
+    target_shell: 'bo', target_view: 'clients', target_filters: { order_ref: row.reference },
+    owner_role: 'market_operator', recommendation: 'Examiner le litige dans Clients.' }, executor);
+}
+
 module.exports = {
+  syncDisputeSignal,
   resolveSignalForEntity,
   upsertSignal,
   autoResolveSignals,

@@ -26,7 +26,11 @@ const { getAdapter } = require('./mobile-money/registry');
 const { confirmPaymentCycle } = require('./order-payment-confirmation');
 const { appendOrderNote } = require('./order-mutation-service');
 const { createAlert } = require('../utils/alerts');
+const { isUncertainCreate } = require('./suppliers/http-timeout');
 const { generateAndStoreSecret, cacheCodeForReveal } = require('./pickup-secret-service');
+
+// Rails sans relecture par référence : une initiation sans réponse ne peut pas être rejouée (double débit possible).
+const UNCERTAIN_ON_NO_RESPONSE = new Set(['orange_money', 'kartapay']);
 
 const FINAL_TX_STATUSES = new Set(['succeeded', 'failed', 'expired']);
 
@@ -227,12 +231,17 @@ async function findActiveAttempt(orderId, provider) {
        JOIN orders o ON o.id = t.order_id
       WHERE t.order_id = $1
         AND t.provider = $2
-        AND t.status IN ('initiated', 'pending')
-      ORDER BY t.created_at DESC
+        AND t.status IN ('initiated', 'pending', 'uncertain')
+      ORDER BY (t.status = 'uncertain') DESC, t.created_at DESC
       LIMIT 1`,
     [orderId, provider]
   );
-  return rows[0] || null;
+  const found = rows[0] || null;
+  if (found && found.status === 'uncertain') {
+    throw new MobileMoneyError('mobile_money_attempt_uncertain',
+      'Un paiement précédent est en cours de vérification auprès du prestataire ; aucun nouveau paiement possible pour le moment', 409);
+  }
+  return found;
 }
 
 async function initiateMobileMoney({ orderReference, msisdn = null }) {
@@ -291,6 +300,7 @@ async function initiateMobileMoney({ orderReference, msisdn = null }) {
       currency: amount.currency,
       msisdn,
       callbackUrl,
+      idempotencyRef: tx.id,
       returnUrl,
       cancelUrl,
     });
@@ -317,6 +327,29 @@ async function initiateMobileMoney({ orderReference, msisdn = null }) {
     );
     return { reused: false, transaction: publicTransaction({ ...rows[0], order_reference: order.reference }) };
   } catch (err) {
+    if (err.status == null && err.httpStatus != null) err.status = err.httpStatus;
+    if (UNCERTAIN_ON_NO_RESPONSE.has(provider.provider) && err.phase !== 'auth' && isUncertainCreate(err)) {
+      await db.query(
+        `UPDATE mobile_money_transactions
+            SET status = 'uncertain',
+                provider_status = $2,
+                provider_payload = $3::jsonb,
+                updated_at = NOW()
+          WHERE id = $1
+            AND status = 'initiated'`,
+        [tx.id, err.code || 'initiation_no_response', JSON.stringify({ error_code: err.code || 'provider_no_response', provider: { client_id: tx.id.replace(/-/g, '') } })]
+      );
+      await createAlert(db, {
+        type: 'mobile_money_initiation_uncertain',
+        entityType: 'order',
+        entityId: order.id,
+        severity: 'high',
+        title: `Mobile Money : initiation sans réponse — ${order.reference}`,
+        description: `provider=${provider.provider} transaction=${tx.id} : le prestataire n'a pas répondu, le paiement a pu être créé. Aucune relance automatique ; résolution par callback du prestataire.`,
+      }).catch(() => {});
+      throw new MobileMoneyError('mobile_money_initiation_uncertain',
+        'Le prestataire Mobile Money n’a pas répondu ; le paiement est en cours de vérification, ne le relancez pas', 502);
+    }
     await db.query(
       `UPDATE mobile_money_transactions
           SET status = 'failed',
@@ -530,6 +563,15 @@ async function loadTransaction(transactionId) {
   return rows[0] || null;
 }
 
+/** Webhook signé : l'id externe perdu d'une tentative uncertain est adopté (la relecture provider reste obligatoire). */
+async function adoptExternalIdForUncertain(transactionId, externalTransactionId) {
+  await db.query(
+    `UPDATE mobile_money_transactions SET external_transaction_id = $2, updated_at = NOW()
+      WHERE id = $1 AND external_transaction_id IS NULL AND status = 'uncertain'`,
+    [transactionId, externalTransactionId]
+  );
+}
+
 async function reconcileMobileMoneyTransaction(transactionId, { expectedProvider = null } = {}) {
   const tx = await loadTransaction(transactionId);
   if (!tx) throw new MobileMoneyError('mobile_money_transaction_not_found', 'Transaction introuvable', 404);
@@ -622,6 +664,7 @@ module.exports = {
   loadOrderForPayment,
   initiateMobileMoney,
   reconcileMobileMoneyTransaction,
+  adoptExternalIdForUncertain,
   getTransaction,
   publicTransaction,
   providerContractMatches,

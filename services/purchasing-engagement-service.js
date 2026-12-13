@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        purchase_order_id, purchase_line_id, supplier_confirmation, runtime_context
  * @outputs       response_or_domain_result, side_effects
- * @depends       db, services/purchasing-grouped-service.js, services/supplier-shortage-service.js, services/purchase-line-snapshot.js, services/notification-service.js, services/hub-reference.js, services/purchasing-completion-service.js, services/suppliers/provider-authority.js, services/suppliers/canonical-unit-purchasing-gate.js, services/suppliers/purchase-order-confirmation-boundary.js, services/suppliers/execution-adapter-registry.js, services/suppliers/supplier-fulfillment-adapter-contract.js, utils/logger.js
+ * @depends       db, services/purchasing-grouped-service.js, services/supplier-shortage-service.js, services/purchase-line-snapshot.js, services/notification-service.js, services/hub-reference.js, services/purchasing-completion-service.js, services/suppliers/provider-authority.js, services/suppliers/canonical-unit-purchasing-gate.js, services/suppliers/purchase-order-confirmation-boundary.js, services/procurement-execution-context.js, services/purchasing-cj-grouped-execution.js, services/suppliers/procurement-execution-boundary.js, services/supplier-execution-persistence.js, services/suppliers/execution-adapter-registry.js, services/suppliers/supplier-fulfillment-adapter-contract.js, utils/logger.js
  * @used-by       routes/purchasing.js
  * @db-read       manual_purchase_executions, order_items, orders, product_suppliers, products, purchase_lines, purchase_order_authorizations, purchase_orders, supplier_execution_payments, suppliers, v_purchase_line_progress, users
  * @db-write      alerts, incidents, manual_purchase_executions, purchase_lines, purchase_orders
@@ -32,16 +32,21 @@
  *
  * Le marché reste une propriété de chaque ligne (v_purchase_line_market) : les réponses l'exposent par marché en
  * lecture seule (quantités, montants confirmés). Aucune ventilation financière ni refacturation n'est écrite ici.
- * `placeOrder` n'est jamais appelé : place_order_invoked=false reste un invariant.
+ * CJ auto : exécution après COMMIT via la frontière canonique ; aucune preuve d’envoi avant persistance.
  */
 
 const db = require('../db');
+const localRecipe=require('./g6-local-recipe-scope-guard');
 const { notifyText } = require('./notification-service');
 const { buildSupplierTagRequest } = require('./hub-reference');
 const providerAuthority = require('./suppliers/provider-authority');
 const adapterContract = require('./suppliers/supplier-fulfillment-adapter-contract');
 const { EXECUTION_ADAPTER_REGISTRY } = require('./suppliers/execution-adapter-registry');
 const { evaluateCanonicalProcurementReadiness } = require('./suppliers/canonical-unit-purchasing-gate');
+const { buildProcurementExecutionContext } = require('./procurement-execution-context');
+const { executeGroupedCj } = require('./purchasing-cj-grouped-execution');
+const { evaluateProcurementExecutionBoundary } = require('./suppliers/procurement-execution-boundary');
+const { persistSupplierOrderExecution, recordSupplierCreateAmbiguity, hasBlockingSupplierCreateAmbiguity } = require('./supplier-execution-persistence');
 const { verifyProviderEvidenceForConfirmation, COMMITMENT_VERDICT } = require('./suppliers/purchase-order-confirmation-boundary');
 const {
   loadExactSoldSku,
@@ -53,6 +58,7 @@ const {
 const { shared } = require('./purchasing-grouped-service');
 const { assertCommitmentNotAuthorized, assertCommercialPurchaseItem, commercialRead } = shared;
 const { openSupplierShortage } = require('./supplier-shortage-service');
+const { validateQualifiedConfirmation } = require('./purchasing-qualified-confirmation');
 const log = require('../utils/logger').child({ module: 'purchasing-engagement' });
 
 const {
@@ -184,6 +190,9 @@ async function insertRemnant(client, line, quantity, actor) {
 
 // ─── Soumission ───────────────────────────────────────────────────────────────────────────────────
 
+const {checkQualifiedManualGroups,snapshotConflicts}=require('./purchasing-qualified-manual-preflight');
+const {readQualifiedContinuity}=require('./sourcing-qualified-continuity-read');
+
 function groupBySupplierUnitRef(lines) {
   const groups = new Map();
   for (const line of lines) {
@@ -202,6 +211,7 @@ function groupBySupplierUnitRef(lines) {
       });
     }
     const group = groups.get(key);
+    if(snapshotConflicts(group,line)) group.snapshot_conflict=true;
     group.quantity += Number(line.quantity);
     group.line_ids.push(line.id);
   }
@@ -263,7 +273,7 @@ async function prepareGroups(client, groups, context) {
     });
     if (readiness && readiness.ready) {
       if (!readyByProvider.has(provider)) readyByProvider.set(provider, []);
-      readyByProvider.get(provider).push({ group, preflight: readiness.preflight || readiness });
+      readyByProvider.get(provider).push({ group, preflight: readiness.preflight || readiness, readiness });
     }
   }
   return { verdicts, readyByProvider };
@@ -356,6 +366,8 @@ async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {}
       throw fail(409, 'PURCHASE_ORDER_SIMULATION_SCOPE_MIXED', 'PO mixte simulation et activité réelle interdite');
     }
     const ordinaryScope = [...scopes][0];
+    // A local scoped PO may never enter the provider execution path, even if the local runtime flag has since been disabled.
+    if(ordinaryScope===localRecipe.SCOPE)await localRecipe.assertPo(client,po,{actor});
     const fixtureRun = dashboardFixtureRun(lineRows);
     if (fixtureRun && (body.simulated !== true || po.trigger_mode !== 'manual')) {
       throw fail(409, 'DASHBOARD_STAGING_MANUAL_SIMULATION_REQUIRED', 'PO de recette dashboard : soumission manuelle simulée obligatoire');
@@ -369,11 +381,32 @@ async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {}
     }
 
     const groups = groupBySupplierUnitRef(lineRows.map((r) => ({ ...r })));
+    const cjAutomatic = po.trigger_mode === 'auto' && groups.some(g => g.identity?.provider === 'cj');
+    let executionContext = context;
+    if (cjAutomatic) {
+      if (groups.length !== 1 || lineRows.length !== 1 || groups[0].identity?.provider !== 'cj') {
+        throw fail(409, 'CJ_GROUPED_SINGLE_LINE_REQUIRED', 'Exécution CJ regroupée : une seule ligne exacte est actuellement supportée');
+      }
+      const built = buildProcurementExecutionContext({ purchaseOrderId:po.id, purchaseLineId:lineRows[0].id,
+        supplierTagRequest:buildSupplierTagRequest(po.id), env:context.env || process.env });
+      if (built.procurement_hub_ref !== po.procurement_hub_ref) throw fail(409, 'CJ_PROCUREMENT_HUB_MISMATCH', 'Configuration du Hub divergente');
+      executionContext = { ...context, ...built, order_number:`KOM-PO-${po.id}` };
+    }
     // Mode manuel : aucune dépendance API (ni préparation distante ni réconciliation) — le Hub achète puis enregistre.
     const { verdicts, readyByProvider } = po.trigger_mode === 'auto'
-      ? await prepareGroups(client, groups, context)
+      ? await prepareGroups(client, groups, executionContext)
       : manualVerdicts(groups);
-    if (verdicts.every((v) => v.ready)) await buildProviderPayloads(readyByProvider, context, verdicts);
+    // Human suppliers use the same exact-unit readiness, but never a remote API.
+    if (po.trigger_mode !== 'auto') {
+      const checked=await checkQualifiedManualGroups({groups,supplierId:po.supplier_id,evaluate:async g=>{
+        const readiness=await evaluateCanonicalProcurementReadiness({productSkuId:g.product_sku_id,quantity:g.quantity,soldIdentity:g.identity,query:client.query.bind(client),adapters:EXECUTION_ADAPTER_REGISTRY,context});
+        if(!readiness?.ready)return readiness;
+        const continuity=await readQualifiedContinuity({query:client.query.bind(client),group:g,supplierId:po.supplier_id,canonicalUnitId:readiness.canonical_unit_id});
+        return continuity.sellable?readiness:{ready:false,status:'MANUAL_CONTINUITY_REFUSED',reason:continuity.reason};
+      }});
+      for(const check of checked){const idx=verdicts.findIndex(v=>v.supplier_unit_ref===check.supplier_unit_ref);if(idx>=0)verdicts[idx]=check;}
+    }
+    if (!cjAutomatic && verdicts.every((v) => v.ready)) await buildProviderPayloads(readyByProvider, context, verdicts);
     if (verdicts.some((v) => !v.ready)) {
       throw fail(409, 'PURCHASE_ORDER_SUBMIT_REFUSED', 'Soumission refusée : préparation fournisseur non prête, la PO reste en brouillon', {
         verdicts,
@@ -389,6 +422,14 @@ async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {}
 
     // Décision 4 (#3998) : pour une PO automatique, la soumission API vaut preuve d'envoi (canal « api », auteur = acteur) ;
     // le geste manuel « Enregistrer l'envoi » n'existe que pour les PO manuelles/WhatsApp. Jamais en simulation.
+    const platform = String(supplier?.platform || '').toLowerCase();
+    if (header.trigger_mode === 'auto' && (cjAutomatic || platform === 'cj')) {
+      if (!cjAutomatic || platform !== 'cj' || simulationScope) throw fail(409, 'CJ_GROUPED_IDENTITY_REQUIRED', 'Identité CJ exacte et hors simulation métier requise');
+      const readiness = readyByProvider.get('cj')?.[0]?.readiness;
+      if (!readiness?.ready) throw fail(409, 'CJ_GROUPED_READINESS_REQUIRED', 'Readiness CJ absente');
+      return { po_id:po.id, verdicts, groups, adminMessage:messages.admin, waUrl:null, tag, actor, simulationScope,
+        cjPlan:{po, line:lineRows[0], readiness, context:executionContext, actorId:uuidOrNull(actor && actor.id)} };
+    }
     const apiSent = header.trigger_mode === 'auto' && !simulationScope;
     await client.query(
       apiSent
@@ -407,8 +448,14 @@ async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {}
   });
 
   // Notification admin après COMMIT : jamais pour une soumission annulée.
-  const channel = outcome.simulationScope ? 'simulation_no_notification' : (outcome.waUrl ? 'whatsapp' : 'admin_manual');
-  if (!outcome.simulationScope && !outcome.waUrl && process.env.ADMIN_PHONE) {
+  const cjExecution = outcome.cjPlan ? await executeGroupedCj(outcome.cjPlan, {
+    db, fail, lockGroupedPo, assertCommitmentAuthorized:require('./hub-authorization-service').assertCommitmentAuthorized,
+    assertCommercialPurchaseItem, commercialRead, executeBoundary:evaluateProcurementExecutionBoundary,
+    adapters:EXECUTION_ADAPTER_REGISTRY, persist:persistSupplierOrderExecution,
+    recordAmbiguity:recordSupplierCreateAmbiguity, hasBlockingAmbiguity:hasBlockingSupplierCreateAmbiguity,
+  }) : null;
+  const channel = cjExecution ? 'api' : outcome.simulationScope ? 'simulation_no_notification' : (outcome.waUrl ? 'whatsapp' : 'admin_manual');
+  if (!cjExecution && !outcome.simulationScope && !outcome.waUrl && process.env.ADMIN_PHONE) {
     notifyText(process.env.ADMIN_PHONE, outcome.adminMessage, 'purchase_manual', outcome.po_id)
       .catch((err) => log.error({ err }, 'Notification purchase_manual (PO regroupée) failed'));
   }
@@ -424,7 +471,7 @@ async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {}
     })),
     preflights: outcome.verdicts,
     notification: { channel, wa_url: outcome.waUrl, inbound_tag: outcome.tag.reference },
-    place_order_invoked: false,
+    place_order_invoked: cjExecution?.place_order_invoked === true,
     ...summarizeMarkets(lines),
   };
 }
@@ -621,7 +668,7 @@ async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, cont
       if (!asOrdered.length) throw fail(409, 'PURCHASE_ORDER_HAS_NO_LINES', 'PO sans ligne active : rien à confirmer');
       confirmations = asOrdered.map((l) => ({ id: l.id, confirmedQuantity: Number(l.quantity), price: null, currency: null }));
     }
-    const simulation = await g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller: true });
+    const simulation = await g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller: true, actor });
     if (simulation) {
       const { rows: [sent] } = await client.query(
         'SELECT sent_at, sent_channel, sent_note, sent_by, supplier_order_id FROM purchase_orders WHERE id=$1', [po.id]);
@@ -636,7 +683,7 @@ async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, cont
           throw fail(409, 'G6_CENTRAL_HUB_MANUAL_PURCHASE_PROOF_INVALID',
             'Achat Hub central : plusieurs vendeurs structurés, sans envoi fournisseur fictif ou suivi externe');
         }
-      } else if (!sent?.sent_at || sent.sent_channel !== 'other' || !sent.sent_note?.startsWith(G6_SUPPLIER_SIM_TAG) ||
+      } else if (!sent?.sent_at || sent.sent_channel !== 'other' || !sent.sent_note?.startsWith(simulation.tag||G6_SUPPLIER_SIM_TAG) ||
           supplierOrderId !== simulation.supplierOrderRef || manualProof !== simulation.purchaseProof ||
           optionalText(body.seller_label) !== simulation.sellerLabel ||
           body.tracking_url || body.tracking_number) {
@@ -712,6 +759,12 @@ async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, cont
     // A2/A2-bis : vendeur réel structuré, obligatoire à la confirmation d'un achat manuel, même transaction.
     const manualExecutions = (po.trigger_mode !== 'auto' && !allZero)
       ? await buildManualExecutions(client, lines, byId, body, manualProof) : null;
+    if (po.trigger_mode !== 'auto' && !allZero) {
+      const {rows:[supplier]} = await client.query('SELECT id, platform, system_key FROM suppliers WHERE id=$1', [po.supplier_id]);
+      const qualifiedConfirmation = validateQualifiedConfirmation({po,supplier,lines,byId,body,manualExecutions});
+      if (!qualifiedConfirmation.ok) throw fail(409, qualifiedConfirmation.reason,
+        'Achat manuel non conforme aux conditions de la PO. Conserver le justificatif et transmettre le dossier au responsable avant confirmation.');
+    }
     // Réconciliation fournisseur uniquement pour une PO API ; une PO manuelle enregistre la référence/preuve déclarée par le Hub.
     const verifiedRef = (allZero || po.trigger_mode !== 'auto')
       ? supplierOrderId
@@ -1056,7 +1109,7 @@ async function changeLineSupplier(lineId, body = {}, { actor = null, context = {
 // G6 M01: an internal, explicitly labelled rehearsal is never an actual supplier transmission.
 // Read source orders under the PO lock; no fixture API/SQL path is offered to the operator.
 const G6_SUPPLIER_SIM_TAG = '[SIMULATED / STAGING ONLY]';
-async function g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller = false } = {}) {
+async function g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller = false, actor = null } = {}) {
   // Toute ligne active participe au contrôle de portée.
   const { rows } = await client.query(`
     SELECT NULLIF(to_jsonb(o)->>'simulation_scope','') AS simulation_scope, o.reference,
@@ -1070,6 +1123,10 @@ async function g6SupplierSimulation(client, po, body, { allowCentralHubMultiSell
      ORDER BY o.created_at, pl.id
   `, [po.id]);
   if (!rows.length) throw fail(409, 'SIMULATED_PO_WITHOUT_ORDER', 'PO sans commande liée');
+  if(rows.some(r=>r.simulation_scope===localRecipe.SCOPE)){
+    if(!rows.every(r=>r.simulation_scope===localRecipe.SCOPE)||body.simulated!==true)throw fail(403,'LOCAL_RECIPE_SIMULATION_SCOPE_MISMATCH','Preuve locale explicite et PO exclusivement locale requises');
+    return localRecipe.assertPo(client,po,{actor});
+  }
   // G6 si toutes les commandes sont de recette G6-BUYER, quel que soit leur nombre.
   const isG6 = rows.every((r) => r.simulation_scope === 'G6-BUYER');
   const fixtureRun = dashboardFixtureRun(rows);
@@ -1110,7 +1167,7 @@ async function recordPurchaseOrderSent(poId, body = {}, { actor = null } = {}) {
 
   return withTransaction(async (client) => {
     const po = await lockGroupedPo(client, poId, { requireDraft: false });
-    const simulation = await g6SupplierSimulation(client, po, body);
+    const simulation = await g6SupplierSimulation(client, po, body,{actor});
     if (simulation && (channel !== 'other' || supplierOrderId !== simulation.supplierOrderRef)) {
       throw fail(400, 'G6_SUPPLIER_SIMULATED_SEND_PROOF_INVALID', 'Canal interne other et référence SIM-STAGING-<id PO> obligatoires');
     }
@@ -1133,7 +1190,7 @@ async function recordPurchaseOrderSent(poId, body = {}, { actor = null } = {}) {
         WHERE id = $1
         RETURNING id, status, sent_at, sent_channel, sent_by, sent_note, supplier_order_id`,
       [po.id, channel, actor && actor.id ? actor.id : null,
-        simulation ? `${G6_SUPPLIER_SIM_TAG} Aucun contact fournisseur; canal interne de recette; ${simulation.supplierOrderRef}` : note,
+        simulation ? `${simulation.tag||G6_SUPPLIER_SIM_TAG} Aucun contact fournisseur; canal interne de recette; ${simulation.supplierOrderRef}` : note,
         supplierOrderId]
     );
     return { simulated: Boolean(simulation), purchase_order_id: updated.id, already_sent: false, status: updated.status, sent_at: updated.sent_at,

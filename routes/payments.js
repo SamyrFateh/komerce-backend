@@ -83,6 +83,9 @@ router.post('/stripe/intent', authenticate, validate(payments.stripeIntent), asy
       });
     }
 
+    const {checkQualifiedPayment}=require('../services/payment-qualified-supplier-guard');
+    const qualifiedPayment = await checkQualifiedPayment({client:db,orderId:order.id});
+    if (!qualifiedPayment.ok) return res.status(qualifiedPayment.status).json(qualifiedPayment.body);
     const result = await createStripeIntent(order, stripe, db);
     return res.json(result);
   } catch (err) { next(err); }

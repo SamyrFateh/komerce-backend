@@ -37,12 +37,16 @@ test('les gestionnaires montés dans le dossier marché réutilisent les dépend
  expect(src).toContain('component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind===\'provider\'})');
 });
 
-test('le poste Utilisateurs réutilise le composant canonique et revalide le grant',()=>{
+test('le poste Utilisateurs utilise un formulaire natif et conserve le writer canonique journalisé',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/users/index.html'),'utf8');
  expect(html).not.toContain('/dashboards/canonical/js/users-admin.js');
- expect(src).toContain("['decision-primitives','users-admin']");
+ expect(src).toContain('mountNativeCentralUser');
+ expect(src).toContain("state.central&&state.canManageUsers&&state.users");
+ expect(src).toContain("button.dataset.b5CentralUsers=u.id");
  expect(src).toContain("await fetchJson('/api/admin/users/markets')");
- expect(src).toContain('await legacy.KomerceCanonicalUsersAdmin.render(root,{document:legacy.document,ui:legacy.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true})');
+ expect(src).toContain('await mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current,actor})');
+ expect(src).toContain("'X-Management-Preparation':'user-v43'");
+ expect(src).toContain('if(!create&&!grant&&!revoke&&!resend&&!roleChange&&!passwordReset&&!anonymize)');
  expect(src).toContain('root.isConnected');
 });
 
@@ -68,5 +72,17 @@ test('les surfaces B5 n’exposent pas le chargeur de cadres historiques',()=>{
  for(const id of ['markets','users','providers','docs']){
   const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43',id,'index.html'),'utf8');
   expect(html).not.toMatch(/b5-legacy-frame|\/dashboards\/canonical\/js\//);
+ }
+});
+test('RM04 : le registre des partenaires est monté une fois sous Certifications, jamais sur les autres destinations',async()=>{
+ for(const [destination,expected] of [['providers',1],['settings',0]]){
+  const main={innerHTML:''},listeners={},parent={postMessage:jest.fn()},nodes={},appended=[];
+  const doc={getElementById:i=>i==='main'?main:nodes[i]||null,createElement:()=>({dataset:{}}),body:{dataset:{destination,title:'T',subtitle:'S'},appendChild:n=>{nodes[n.id]=n;appended.push(n);}},addEventListener:jest.fn()};
+  const caps={markets:[{market_code:'KM',capabilities:['partners.read']}]},mountPartners=jest.fn(async()=>null);
+  const win={parent,V44PartnersActions:{mount:mountPartners},V43B5Adapter:{load:async()=>({denied:false,caps})},V43B5Reference:()=>({body:()=>'<p>x</p>',heading:()=>'<h1>T</h1>',tab:()=>''}),addEventListener:(k,fn)=>{listeners[k]=fn;}};
+  new Function('window','document','location','fetch',src)(win,doc,{origin:'http://komerce.test'},jest.fn());
+  listeners.message({origin:'http://komerce.test',source:parent,data:{type:'km-v43-b5-market',market:'KM'}});await flush();await flush();
+  expect(mountPartners).toHaveBeenCalledTimes(expected);
+  if(expected)expect(mountPartners).toHaveBeenCalledWith(expect.objectContaining({caps}));
  }
 });

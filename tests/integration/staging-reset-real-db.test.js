@@ -113,6 +113,10 @@ if (!process.env.DATABASE_URL) {
       c = new Client({ connectionString: eph.url });
       await c.connect();
       rows = await seedDirty(c);
+      // Une racine deja consommee sur un relais conserve ne doit jamais etre recyclee.
+      await c.query(`INSERT INTO order_reference_v2_cursors(market_id,relais_id,letter,next_index,code_offset)
+        SELECT market_id,id,'B',1,123 FROM relais WHERE id=$1`, [rows.relReal.id]);
+      await c.query(`UPDATE order_reference_v2_cursors SET next_index=next_index+1 WHERE relais_id=$1 AND letter='B'`, [rows.relReal.id]);
       baseline = await fingerprintAll(c);
     });
     afterAll(async () => {
@@ -165,6 +169,7 @@ if (!process.env.DATABASE_URL) {
       for (const t of purgeTables()) expect({ t, n: after[t].split(':')[0] }).toEqual({ t, n: '0' });
       // fondation : contenu strictement identique (hors updated_at)
       expect(sameExcept(baseline, after, new Set([...purgeTables(), ...classification.namesOf('fixture_scoped')]))).toEqual([]);
+      expect((await c.query('SELECT letter,next_index,code_offset FROM order_reference_v2_cursors WHERE relais_id=$1',[rows.relReal.id])).rows).toEqual([{letter:'B',next_index:2,code_offset:123}]);
       // comptes : seuls l'admin allowlist et le compte reel non reconnu subsistent
       const { rows: users } = await c.query('SELECT email FROM users ORDER BY email');
       expect(users.map((u) => u.email)).toEqual(['admin@komerce.km', 'amina.said@gmail.com']);

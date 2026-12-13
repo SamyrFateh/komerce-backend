@@ -40,6 +40,7 @@ async function confirmCashByReference({ cashRefCode, actor, triggerPurchasing, d
     return { status: 400, body: { error: 'cash_ref_code requis' } };
   }
 
+  const {checkQualifiedPayment}=require('./payment-qualified-supplier-guard');
   const client = await db.pool.connect();
   try {
     await client.query('BEGIN');
@@ -99,6 +100,11 @@ async function confirmCashByReference({ cashRefCode, actor, triggerPurchasing, d
       }
     }
 
+    const qualifiedPayment = await checkQualifiedPayment({client,orderId:order.id});
+    if (!qualifiedPayment.ok) {
+      await client.query('ROLLBACK');
+      return {status:qualifiedPayment.status,body: qualifiedPayment.body};
+    }
     const control = await prepareCashConfirmation({
       dbClient: client,
       order,

@@ -100,7 +100,7 @@ describe('formulaires et adaptateur', () => {
   });
   test('adaptateur : identifiants serveur projetés sans calcul ; écriture seulement pour agent_hub', () => {
     const T = A.writeTargets({ purchase_orders: [{ id: 'P1', reference: 'R', market: 'KM' }] }, { KM: { boxes: [{ unit_id: 'U', reference: 'KB', state: 'OPEN', shipment_ref: null }], fillable: [{ allocation_id: 'A', from_unit_id: 'F', order_ref: 'O', product: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null }] } }, { role: 'agent_hub', markets: [{ market_code: 'KM' }] });
-    expect(T).toEqual({ canWrite: true, rights: { po: true, commitment: null, payment: null }, markets: ['KM'], pos: [{ id: 'P1', reference: 'R', market: 'KM', amount: null, currency: null }], boxes: [{ market: 'KM', id: 'U', reference: 'KB', state: 'OPEN', shipment: null, shipmentStage: null, gross_weight_kg: null, contents: [] }],
+    expect(T).toEqual({ canWrite: true, rights: { po: false, commitment: null, payment: null }, markets: ['KM'], pos: [{ id: 'P1', reference: 'R', market: 'KM', amount: null, currency: null }], boxes: [{ market: 'KM', id: 'U', reference: 'KB', state: 'OPEN', shipment: null, shipmentStage: null, gross_weight_kg: null, contents: [] }],
       fillable: [{ market: 'KM', allocation_id: 'A', from_unit_id: 'F', from_ref: undefined, order: 'O', product: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null, issuedLabelCount: null, relay: null, rail: null }], shipments: [], anomalyLines: [] });
     expect(A.writeTargets({}, {}, { role: 'admin', markets: [] }).canWrite).toBe(false);
   });

@@ -11,6 +11,7 @@
   if (window.parent !== window) {
     const liveHub = document.currentScript.dataset.liveHub === 'true';
     const liveRelay = document.currentScript.dataset.liveRelay === 'true';
+    if (liveHub || liveRelay) document.documentElement.dataset.v44PhysicalPost = liveHub ? 'hub' : 'relay';
     document.documentElement.style.visibility = 'hidden';
     if (liveHub) {
       try { window.localStorage.removeItem('komerce-hub-v43-comptoir-local'); } catch { /* Storage may be disabled. */ }
@@ -57,6 +58,10 @@
     admin: 'admin', market_operator: 'multi', agent_hub: 'agent', agent_relais: 'relay',
     agent_transitaire: 'transit', finance: 'financeGroup', sourcing: 'sourcing', support: 'support',
   };
+  const transactionStyles = document.createElement('link');
+  transactionStyles.rel = 'stylesheet';
+  transactionStyles.href = '/dashboards/v44/bridge/transaction-forms.css';
+  document.head.append(transactionStyles);
   const curtain = document.getElementById('v44-r0-curtain');
   const main = document.getElementById('main');
 
@@ -108,7 +113,11 @@
     if (!profile || !destinations.length) throw new Error('Accès refusé.');
 
     for (const key of Object.keys(rights)) rights[key] = [];
-    rights[profile] = destinations;
+    // Contextual destinations remain outside the main navigation.
+    const contextual = caps.role === 'admin' && caps.contextual?.includes('purchase') &&
+      Object.hasOwn(pages,'purchase') ? ['purchase'] : [];
+    const canNavigate = key => destinations.includes(key) || contextual.includes(key);
+    rights[profile] = [...destinations, ...contextual];
     role = profile;
     const marketCodes = caps.role === 'agent_relais'
       ? [caps.relay?.market_code] : (caps.markets || []).map(entry => entry.market_code);
@@ -127,6 +136,16 @@
     });
     allowedMarkets = () => scopes.slice();
     kmNavAllowed = key => destinations.includes(key);
+    // Responsable de marché : la maquette gelée range Paramètres, Utilisateurs et Certifications sous « Gestion » sans les y lister, et
+    // n'offre qu'« Aide ». Ces rubriques, déjà autorisées par les capabilities effectives (lecture), sont listées sous un domaine unique.
+    const adminPages = ['users', 'settings', 'providers', 'docs'];
+    const baseDomainOf = kmDomainOf;
+    kmDomainOf = () => (isMarketRole() && adminPages.includes(page) ? 'administration' : baseDomainOf());
+    const baseNavGroups = kmNavGroups;
+    kmNavGroups = () => baseNavGroups().map(group => (group.id === 'administration' && group.keys.some(key => key !== 'docs')
+      ? { ...group, label: 'Administration' } : group));
+    // Libellé du profil : les marchés réellement délégués au compte (jamais le profil figé « CM + CG » de la maquette).
+    if (caps.role === 'market_operator' && codes.length) roles[profile] = 'Responsable ' + codes.join(' + ');
     market = scopes[0];
     page = caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0];
     tab = '';
@@ -136,7 +155,7 @@
     const entryMarket = entry.get('market');
     const entryPeriod = entry.get('period');
     // Entry intent cannot expand server-issued destinations or market rights.
-    if (destinations.includes(requestedPage)) {
+    if (canNavigate(requestedPage)) {
       page = requestedPage;
       if (scopes.includes(entryMarket)) market = entryMarket;
       if (['7','30','90'].includes(entryPeriod)) {
@@ -163,6 +182,16 @@
     }
     simAction = kcFinAction = requestSupport = launchDemoRole = () => {};
     slContent = () => '<div data-v44-sourcing></div>';
+    // The delegated shipping destination is the customs station, not the
+    // transitaire's transport tabs. The frozen engine remains the renderer.
+    const customsMarkets = (caps.markets || []).filter(entry =>
+      codes.includes(entry.market_code) && entry.capabilities?.includes('hub.supervise')).map(entry => entry.market_code);
+    const delegatedCustoms = caps.role === 'market_operator' && destinations.includes('shipping') && customsMarkets.length > 0;
+    const nativeShipping = shippingV4;
+    shippingV4 = () => {
+      if (delegatedCustoms) tab = 'En douane';
+      return nativeShipping();
+    };
     const nativeFinance = financeV4;
     financeV4 = () => {
       if (!tab) tab = 'Garde cash';
@@ -199,10 +228,13 @@
         const dependencies = ['relay-writer', 'relay-session', 'relay-adapter']
           .map(name => '<script src="/dashboards/v43/relay/' + name + '.js"></script>').join('');
         return decodeModule(source)
+          .replace('</head>', '<link rel="stylesheet" href="/dashboards/canonical/css/operations-workspace.css?v=261209-sav-layout">' +
+            '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css"></head>')
           .replace('<script>', '<script src="/dashboards/v44/bridge/r0.js" data-live-relay="true"></script><script>')
           .replace('</body>', '<div id="other-actions"></div>' + dependencies +
             '<script src="/dashboards/canonical/js/primitives.js"></script>' +
             '<script src="/dashboards/canonical/js/operations-workspace.js"></script>' +
+            '<script src="/dashboards/v44/bridge/logistics-presentation.js"></script>' +
             '<script src="/dashboards/v44/bridge/relay.js"></script>' +
             '<script src="/dashboards/v43/relay/relay-boot.js" data-v44-embedded="true"></script></body>');
       }
@@ -211,8 +243,12 @@
         ? ['v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures', 'hub-views'].map(name =>
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
           '<script src="/dashboards/canonical/js/purchasing-workspace.js"></script>' +
+          '<script src="/dashboards/v44/bridge/logistics-presentation.js"></script>' +
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
-      return decodeModule(source).replace('<script>', dependencies +
+      const documentHtml = live ? decodeModule(source).replace('</head>',
+        '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css">' +
+        '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css"></head>') : decodeModule(source);
+      return documentHtml.replace('<script>', dependencies +
         '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');
     };
     const workspaces = {
@@ -221,6 +257,9 @@
       action: { directory: 'action', context: 'compact', localScope: true },
       ops: { directory: 'ops', context: 'compact', localScope: true },
       purchase: { directory: 'purchase', localScope: true },
+      // Existing V43 board-only reader, with role and scope rechecked by its adapter.
+      hub: { directory: 'hub', localScope: true, available: () =>
+        ['agent_relais','finance','sourcing','support'].includes(caps.role) },
       catalog: { directory: 'catalog', context: 'catalog' },
       stock: { directory: 'stock', context: 'stock' },
       cash: { directory: 'finance', localScope: true, available: () => location.hash !== '#cash' },
@@ -237,7 +276,7 @@
 
       relay: { directory: 'relay', localScope: true, available: () => caps.role !== 'agent_relais' },
     };
-    const activeWorkspace = () => !record && destinations.includes(page) && Object.hasOwn(workspaces, page)
+    const activeWorkspace = () => !record && canNavigate(page) && Object.hasOwn(workspaces, page)
       && (workspaces[page].available?.() ?? true)
       ? workspaces[page] : null;
     const integratedRoute = routeIntegrated;
@@ -261,6 +300,8 @@
       });
     }
 
+    let journeyLabels;
+    let logisticsPresentation;
     let shippingContracts;
     let transportAsset;
     function loadShippingAssets(customs) {
@@ -269,7 +310,9 @@
       const controls = customs
         ? (customsAsset ||= loadScript('/dashboards/v44/bridge/customs.js'))
         : (transportAsset ||= loadScript('/dashboards/v44/bridge/transport.js'));
-      return Promise.all([shippingContracts, controls]);
+      journeyLabels ||= loadScript('/dashboards/canonical/js/international-journey-panel.js');
+      logisticsPresentation ||= loadScript('/dashboards/v44/bridge/logistics-presentation.js');
+      return Promise.all([shippingContracts, controls, journeyLabels, logisticsPresentation]);
     }
 
     let customsAsset;
@@ -306,6 +349,54 @@
     }
 
     let sourcingReference;
+    function mountCandidateRegistry(root) {
+      const labels = Object.freeze({
+        all:'Tous les états',raw_imported:'Reçu brut',normalized:'Normalisé',scanned:'Contrôlé',
+        test_ready:'Prêt pour test',watchlist:'Sous surveillance',imported_to_catalog:'Importé au Catalogue',
+        quarantined:'En quarantaine',rejected:'Écarté',archived:'Archivé'
+      });
+      const node=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
+      const title=node('h2','Registre des candidats');
+      const note=node('p','Historique de tous les candidats · un état ne constitue pas une action fournisseur à réaliser.');
+      const toolbar=node('div');toolbar.className='v44-candidate-toolbar';
+      const label=node('label','État '),select=node('select');select.setAttribute('aria-label','État du candidat');
+      for(const [key,value] of Object.entries(labels)){const option=node('option',value);option.value=key;select.append(option);}
+      label.append(select);toolbar.append(label);
+      const status=node('p');status.setAttribute('role','status');
+      const table=node('table');table.className='v44-business-table';table.dataset.v44SourcingRegistry='candidates';
+      const columns=['Référence','Produit','Fournisseur','État','Produit Catalogue'];
+      const head=node('thead'),hr=node('tr');for(const col of columns){const th=node('th',col);th.scope='col';hr.append(th);}head.append(hr);
+      const body=node('tbody');table.append(head,body);
+      const pager=node('div');pager.className='v44-candidate-toolbar';
+      const prev=node('button','Précédent'),next=node('button','Suivant');prev.type=next.type='button';pager.append(prev,next);
+      root.replaceChildren(title,note,toolbar,status,table,pager);
+      let offset=0,revision=0;
+      async function load(){
+        const n=++revision,state=select.value,requested=offset;
+        status.textContent='Lecture serveur…';body.replaceChildren();prev.disabled=next.disabled=true;
+        try{
+          const q=new URLSearchParams({state,offset:String(requested)});
+          const res=await fetch('/api/admin/workspaces/sourcing/candidate-registry?'+q,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+          if(!res.ok)throw Error('Lecture indisponible');
+          const data=await res.json();
+          if(!root.isConnected||n!==revision)return;
+          if(data?.scope?.mode!=='global_sourcing'||data.state!==state||data.offset!==requested||data.limit!==50||
+            typeof data.has_more!=='boolean'||!Array.isArray(data.candidates)||data.candidates.length>50||
+            data.candidates.some(row=>!row||typeof row.candidate_ref!=='string'||(state!=='all'&&row.state!==state)))throw Error('Lecture incohérente');
+          for(const row of data.candidates){
+            const tr=node('tr'),values=[row.candidate_ref,row.product_name,row.supplier_name,
+              Object.hasOwn(labels,row.state)&&row.state!=='all'?labels[row.state]:row.state?'État non reconnu ('+row.state+')':'Non projeté',row.product_ref];
+            values.forEach((v,i)=>{const td=node('td',v??'Non projeté');td.dataset.label=columns[i];if(i===3&&row.state)td.title=row.state;tr.append(td);});body.append(tr);
+          }
+          status.textContent=data.candidates.length?'Lignes '+(requested+1)+'–'+(requested+data.candidates.length)+' · '+labels[state]:'Aucun candidat dans ce filtre.';
+          prev.disabled=requested===0;next.disabled=!data.has_more;
+        }catch(error){if(root.isConnected&&n===revision){body.replaceChildren();status.textContent='Lecture indisponible ou incohérente. Aucun résultat attesté.';prev.disabled=requested===0;}}
+      }
+      select.addEventListener('change',()=>{offset=0;void load();});
+      prev.addEventListener('click',()=>{offset=Math.max(0,offset-50);void load();});
+      next.addEventListener('click',()=>{offset+=50;void load();});
+      void load();
+    }
     function projectSourcing() {
       const root = main.querySelector('[data-v44-sourcing]');
       if (!root || root.dataset.mounted) return;
@@ -326,7 +417,8 @@
       }
       if (['candidates', 'portfolio'].includes(sl.tab) && !sl.view) {
         const candidates = sl.tab === 'candidates';
-        const title = candidates ? 'Candidats à qualifier' : 'Portefeuille fournisseurs';
+        if(candidates){mountCandidateRegistry(root);return;}
+        const title = candidates ? 'Registre des candidats' : 'Portefeuille fournisseurs';
         status.textContent = 'Chargement…';
         fetch('/api/admin/workspaces/sourcing', {
           credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
@@ -339,9 +431,24 @@
           if (payload?.scope?.mode !== 'global_sourcing' || !Array.isArray(rows)) throw new Error('Périmètre Sourcing invalide.');
           const columns = candidates ? ['Référence', 'Produit', 'Fournisseur', 'État'] : ['Référence', 'Fournisseur', 'Statut'];
           const values = rows.map(row => candidates
-            ? [row.candidate_ref, row.product_name, row.supplier_name, row.state]
+            ? [row.candidate_ref, row.product_name, row.supplier_name, row.state === 'imported_to_catalog' ? 'Importé au catalogue' : row.state]
             : [row.partner_ref, row.name, row.status ?? (typeof row.is_active === 'boolean' ? (row.is_active ? 'Actif' : 'Inactif') : null)]);
           root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non projeté')))));
+          const registry = root.querySelector('table');
+          if (registry) { registry.classList.add('v44-business-table'); registry.dataset.v44SourcingRegistry = candidates ? 'candidates' : 'suppliers'; }
+          if (!candidates) {
+            loadScript('/dashboards/v44/bridge/offer-continuity.js').then(() => window.KomerceSourcingOperationTools || loadScript('/dashboards/v43/sourcing/sourcing-tools.js')).then(() => loadScript('/dashboards/v44/bridge/offer-approval.js')).then(() => {
+              if (root.isConnected) return window.V44QualifiedOfferContinuity.mount(root);
+            }).then(() => loadScript('/dashboards/v44/bridge/human-supplier-qualification.js')).then(() => {
+              if (!root.isConnected) return null;
+              const tools = window.KomerceSourcingOperationTools;
+              const authority = tools && window.V44QualifiedOfferApproval
+                ? window.V44QualifiedOfferApproval.authority(window.fetch.bind(window), tools).catch(() => null) : Promise.resolve(null);
+              return authority.then(user => window.V44HumanSupplierQualification.mount(root, { actor: user && user.actor }));
+            }).catch(() => {
+              if (root.isConnected) { const note=document.createElement('p'); note.textContent='Surveillance des offres indisponible.'; root.append(note); }
+            });
+          }
         }).catch(() => {
           if (root.isConnected) status.textContent = 'Lecture Sourcing indisponible ou accès refusé.';
         });
@@ -432,7 +539,7 @@
         select.value = message.value;
         select.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      if (message.type === 'km-v43-navigate' && destinations.includes(message.page)) changePage(message.page);
+      if (message.type === 'km-v43-navigate' && canNavigate(message.page)) changePage(message.page);
       if (page === 'action' && message.type === 'km-v43-order-open' && destinations.includes('orders') &&
           typeof message.reference === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(message.reference) &&
           codes.includes(message.orderMarket) && (caps.central === true || caps.markets?.some(entry =>
@@ -453,6 +560,23 @@
       }
     });
 
+    // A reader with a local scope owns its displayed market and period.
+    // The frozen shell may still hold the previous navigation context; do
+    // not present it as if it were the active reader's data authority.
+    function projectWorkspaceControls(heading, config, controls, scopeText, periodText) {
+      const local = config.localScope === true;
+      const single = controls.market.options.length <= 1;
+      controls.market.hidden = local || single;
+      controls.marketLabel.hidden = local || !single;
+      controls.period.hidden = !config.period;
+      if (!heading || !local) return;
+      const contextLabels = new Set([scopeText, periodText, 'Maintenant']);
+      for (const pill of heading.querySelectorAll(':scope > span.pill')) {
+        if (contextLabels.has(pill.textContent.trim()) &&
+            !pill.querySelector('button,a[href],input,select,textarea,[role=button]')) pill.remove();
+      }
+    }
+
     function projectWorkspace(config) {
       if (main.querySelector('[data-v44-workspace]')) return;
       const heading = main.querySelector('.heading');
@@ -471,9 +595,20 @@
       // demonstration payload and retain the V44 heading and role navigation.
       host.append(frame);
       main.replaceChildren(...(heading ? [heading] : []), host);
+      if (page === 'users' && caps.role === 'admin') {
+        // Accès global (5 domaines) : action admin sous la liste des identités (liste de choix, motif, relecture serveur).
+        const accessHost = document.createElement('div');
+        main.append(accessHost);
+        loadScript('/dashboards/v44/bridge/global-access-admin.js')
+          .then(() => { if (accessHost.isConnected) return window.V44GlobalAccessAdmin.mount(accessHost); })
+          .catch(() => { accessHost.textContent = 'Accès Sourcing indisponible.'; });
+      }
       suppressProfilePreview();
-      document.getElementById('market').hidden = config.localScope === true;
-      document.getElementById('period').hidden = !config.period;
+      projectWorkspaceControls(heading, config, {
+        market: document.getElementById('market'),
+        marketLabel: document.getElementById('market-label'),
+        period: document.getElementById('period'),
+      }, scopeName(), period);
       if (page !== 'orders') orderContext = undefined;
       if (page !== 'communications') communicationsContext = undefined;
       sendWorkspaceContext();
@@ -507,7 +642,9 @@
         projectCustody();
         return;
       }
-      if (page !== 'shipping' || record || !['admin', 'agent_hub', 'agent_transitaire'].includes(caps.role)) {
+      // Responsable de marché : uniquement l'onglet En douane (retenir / libérer), sur un marché où hub.supervise est détenue.
+      const customsSupervisor = delegatedCustoms && tab === 'En douane' && customsMarkets.includes(market);
+      if (page !== 'shipping' || record || (!['admin', 'agent_hub', 'agent_transitaire'].includes(caps.role) && !delegatedCustoms)) {
         suppressUnavailableData();
         return;
       }
@@ -516,16 +653,23 @@
       const nativePanel = main.querySelector('.tabs + .panel');
       if (!nativePanel || nativePanel.dataset.v44ShippingMounted) return;
       nativePanel.dataset.v44ShippingMounted = 'true';
+      if (delegatedCustoms) {
+        const tabs = nativePanel.previousElementSibling;
+        for (const control of tabs?.querySelectorAll('button') || []) {
+          if (control.textContent.trim() !== 'En douane') control.remove();
+        }
+      }
       main.querySelectorAll(':scope > p.muted, :scope > .notice, :scope > .footer, :scope > .integrated-launch').forEach(element => element.remove());
       for (const element of [...nativePanel.children]) {
         if (element.tagName !== 'H2') element.remove();
       }
       suppressProfilePreview();
 
-      if (market === 'ALL' || !codes.includes(market)) {
+      if (market === 'ALL' || !codes.includes(market) || (delegatedCustoms && !customsSupervisor)) {
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
-        status.textContent = 'Sélectionnez un marché pour ouvrir le poste.';
+        status.textContent = delegatedCustoms ? 'Sélectionnez un marché où vous disposez de la supervision douane.' :
+          'Sélectionnez un marché pour ouvrir le poste.';
         nativePanel.append(status);
         return;
       }
@@ -543,6 +687,7 @@
         status.textContent = 'Chargement des expéditions…';
         root.append(status);
         const code = market;
+        root.dataset.v44TransactionForms = '';
         shippingPanels.set(panelKey, root);
         loadShippingAssets(customs)
           .then(() => window.V43ShippingBoot.mount({

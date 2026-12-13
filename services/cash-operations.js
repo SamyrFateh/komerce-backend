@@ -83,6 +83,10 @@ async function collectCash({ orderId, agentUser, dbClient }) {
     }
   }
 
+  const {checkQualifiedPayment}=require('./payment-qualified-supplier-guard');
+  const qualifiedPayment = await checkQualifiedPayment({client,orderId});
+  if (!qualifiedPayment.ok) return {cash_control_blocked: true, control_status:qualifiedPayment.status,
+    control_code:qualifiedPayment.body.code,control_message:qualifiedPayment.body.error};
   const control = await prepareCashConfirmation({
     dbClient: client,
     order,

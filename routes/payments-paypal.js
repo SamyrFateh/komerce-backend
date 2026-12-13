@@ -80,6 +80,9 @@ router.post('/create-order', authGuest, async (req, res, next) => {
       return res.status(409).json({ error: 'Montant EUR non disponible pour cette commande' });
     }
 
+    const {checkQualifiedPayment}=require('../services/payment-qualified-supplier-guard');
+    const qualifiedPayment = await checkQualifiedPayment({client:db,orderId:order.id});
+    if (!qualifiedPayment.ok) return res.status(qualifiedPayment.status).json(qualifiedPayment.body);
     const result = await createPaypalOrder(order, paypal, db);
     return res.json(result);
 
@@ -110,6 +113,10 @@ router.post('/capture/:paypalOrderId', authGuest, async (req, res, next) => {
   }
 
   try {
+    if (order.payment_status !== 'paid') {
+      const qualifiedPayment = await require('../services/payment-qualified-supplier-guard').checkQualifiedPayment({client:db,orderId:order.id});
+      if (!qualifiedPayment.ok) return res.status(qualifiedPayment.status).json(qualifiedPayment.body);
+    }
     const result = await capturePaypalOrder(paypalOrderId, order, paypal, db);
 
     if (result.already_paid)         return res.json(result);

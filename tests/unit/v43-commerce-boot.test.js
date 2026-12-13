@@ -90,3 +90,33 @@ test('miniatures Commerce : URL catalogue HTTPS ou locale uniquement, aucune URL
   expect(thumbnailUrl('/uploads/photo.jpg')).toBe('/uploads/photo.jpg');
   for(const value of [null,'','javascript:alert(1)','data:image/svg+xml,test','//evil.example/x','http://example.com/x','https://user:pass@example.com/x'])expect(thumbnailUrl(value)).toBeNull();
 });
+
+
+test.each([
+  ['pilot', require('./v43-boot-harness').pilotCfg],
+  ['commerce', commerceCfg],
+])('%s : actualisation explicite sans requête doublée', async (id, makeCfg) => {
+  let complete;
+  const load = jest.fn()
+    .mockResolvedValueOnce({denied:false,market:'KM',period:'30 jours'})
+    .mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+  const r = await boot(id+'/'+id+'-boot.js', makeCfg(load));
+  const message = r.window.addEventListener.mock.calls.find(c=>c[0]==='message')[1];
+  const context = {origin:'http://x',source:r.parent,data:{type:'km-v43-compact-context',market:{value:'KM'},period:{value:'30 jours'}}};
+  message(context);
+  await new Promise(resolve=>setImmediate(resolve));
+  expect(r.main.children).toHaveLength(1);
+  const button = r.main.children[0];
+  expect(button.textContent).toBe('Actualiser les données');
+  const click = r.document.addEventListener.mock.calls.find(c=>c[0]==='click')[1];
+  const event = {target:{closest:()=>button}};
+  click(event);
+  click(event);
+  message(context);
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(r.main.children).toHaveLength(0);
+  complete({denied:false,market:'KM',period:'30 jours'});
+  await new Promise(resolve=>setImmediate(resolve));
+  expect(r.main.children).toHaveLength(1);
+  expect(r.main.dataset.compactMarket).toBe('KM');
+});

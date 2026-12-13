@@ -402,6 +402,13 @@
     form.noValidate = true;
 
     const manual = po.trigger_mode !== 'auto';
+    const qualifiedManual = manual && ['local','whatsapp'].includes(po.supplier_platform) && po.supplier_system_key !== 'central_hub';
+    const legacyCentral = manual && po.supplier_system_key === 'central_hub';
+    if (qualifiedManual) {
+      form.setAttribute('data-qualified-manual-purchase', '');
+      form.appendChild(text(doc, 'p', 'kmc-workspace-subtitle', 'Fournisseur référencé : ' + (po.supplier_name || 'Non renseigné') + ' · PO ' + (po.reference || shortId(po.id))));
+    }
+    if (legacyCentral) form.appendChild(text(doc, 'p', 'kmc-workspace-subtitle', 'Ancienne offre Hub central : fournisseur réel à qualifier avant tout nouvel achat.'));
     // Server-derived scope on every PO line: a G6 purchase MUST declare simulation.
     // A mixed/unknown scope never acquires simulated=true; the backend also rejects it.
     const activeScopes = new Set(lines.filter(line => !line.cancelled)
@@ -443,6 +450,11 @@
       price.min = '0';
       price.step = 'any';
       price.placeholder = line.expected_unit_price == null ? '' : String(line.expected_unit_price);
+      if (qualifiedManual) {
+        price.readOnly = true;
+        price.value = line.expected_unit_price == null ? '' : String(line.expected_unit_price);
+        if (line.supplier_currency) priceCell.appendChild(text(doc, 'span', '', line.supplier_currency));
+      }
       price.setAttribute('aria-label', `Prix confirmé ${line.order_reference || line.line_id}`);
       price.setAttribute('data-confirmed-price', '');
       priceCell.appendChild(price);
@@ -476,6 +488,7 @@
 
     let seller = null;
     let variance = null;
+    let qualifiedChannel = null;
     const executions = [];
     const proof = doc.createElement('input');
     if (manual) {
@@ -493,7 +506,23 @@
       seller.placeholder = 'Vendeur réel obligatoire : nom du magasin ou du vendeur (pas le Hub central)';
       seller.setAttribute('aria-label', 'Vendeur réel de l’achat manuel (obligatoire)');
       seller.setAttribute('data-purchase-seller-label', '');
-      form.appendChild(seller);
+      if (qualifiedManual) {
+        seller.value = po.supplier_name || '';
+        seller.readOnly = true;
+        const sellerField = text(doc, 'label', 'kmc-purchase-allocation-field', 'Fournisseur référencé');
+        sellerField.appendChild(seller);
+        form.appendChild(sellerField);
+        qualifiedChannel = doc.createElement('select');
+        qualifiedChannel.required = true;
+        qualifiedChannel.setAttribute('aria-label', 'Canal réel de cet achat');
+        qualifiedChannel.setAttribute('data-qualified-purchase-channel', '');
+        [['','Choisir le canal réel'],['in_person','En personne'],['phone','Téléphone'],['whatsapp','WhatsApp'],['email','E-mail'],['other','Autre']].forEach(([value,label]) => {
+          const option = doc.createElement('option'); option.value = value; option.textContent = label; qualifiedChannel.appendChild(option);
+        });
+        qualifiedChannel.value = po.trigger_mode === 'whatsapp' ? 'whatsapp' : '';
+        const channelField = text(doc, 'label', 'kmc-purchase-allocation-field', 'Canal de l’achat (à vérifier)');
+        channelField.appendChild(qualifiedChannel); form.appendChild(channelField);
+      } else form.appendChild(seller);
       const allocationPanel = text(doc, 'section', 'kmc-purchase-allocations', 'Achats chez plusieurs vendeurs');
       const allocationField = (label, input) => {
         const wrap = text(doc, 'label', 'kmc-purchase-allocation-field', label);
@@ -563,13 +592,13 @@
       });
       allocationPanel.appendChild(allocationRows);
       allocationPanel.appendChild(addAllocation);
-      form.appendChild(allocationPanel);
+      if (!qualifiedManual) form.appendChild(allocationPanel);
       variance = doc.createElement('input');
       variance.type = 'text';
       variance.placeholder = 'Motif si le total justifié diffère du total confirmé (sinon laisser vide)';
       variance.setAttribute('aria-label', 'Motif d’écart de justification');
       variance.setAttribute('data-purchase-variance-reason', '');
-      form.appendChild(variance);
+      if (!qualifiedManual) form.appendChild(variance);
     }
 
     const bar = doc.createElement('div');
@@ -649,6 +678,14 @@
         setFeedback(context.root, 'Indiquez le vendeur réel (magasin ou fournisseur) avant de confirmer l’achat manuel.', 'critical');
         return;
       }
+      if (manual && payloadLines.some(l => l.confirmed_quantity > 0)) {
+        if (legacyCentral) {
+          setFeedback(context.root, 'Ancienne offre sans fournisseur référencé : confirmation normale impossible.', 'critical'); return;
+        }
+        if (qualifiedManual && (!po.supplier_id || !po.supplier_name || !qualifiedChannel.value || inputs.some(({line,qty}) => Number(qty.value)>0 && (!(Number(line.expected_unit_price)>0) || !line.supplier_currency || !line.supplier_unit_ref || !line.supplier_sku)))) {
+          setFeedback(context.root, 'Fournisseur, référence exacte, prix, devise et canal doivent être renseignés et conformes à la PO.', 'critical'); return;
+        }
+      }
       context.busy.add('confirm');
       submit.disabled = true;
       context.act(submit, 'confirm', {
@@ -657,7 +694,7 @@
           lines: payloadLines,
           ...(isG6Simulation ? { simulated: true } : {}),
           ...(ref.value.trim() ? { supplier_order_id: ref.value.trim() } : {}),
-          ...(manual ? { purchase_proof_ref: proof.value.trim(), ...(manualExecutions ? { executions: manualExecutions } : { seller_label: seller.value.trim() }) } : {}),
+          ...(manual ? { purchase_proof_ref: proof.value.trim(), ...(qualifiedManual ? { seller_supplier_id: po.supplier_id, seller_label: isG6Simulation ? 'SIMULATED-STAGING-FOURNISSEUR-' + po.id : seller.value.trim(), channel: qualifiedChannel.value } : manualExecutions ? { executions: manualExecutions } : { seller_label: seller.value.trim() }) } : {}),
           ...(manual && variance.value.trim() ? { variance_reason: variance.value.trim() } : {}),
         },
         successMessage: (result) => {
@@ -683,6 +720,33 @@
     return value ? 'Oui' : 'Non';
   }
 
+  // Display only: the exact persisted code remains visible and available for reconciliation.
+  // Never infer a provider outcome or a real debit from a translated label.
+  const EXECUTION_STATUS_LABELS = Object.freeze({
+    prepared: 'Préparé', requested: 'Demande transmise', succeeded: 'Réussi',
+    ambiguous: 'Résultat ambigu', rejected: 'Rejeté', observed: 'Observé',
+  });
+  const RECONCILIATION_LABELS = Object.freeze({
+    pending: 'En attente de rapprochement', matched: 'Rapproché',
+    mismatched: 'Écart constaté', unverified: 'Non vérifié',
+  });
+  const SETTLEMENT_KIND_LABELS = Object.freeze({
+    payment: 'Débit', goods_refund: 'Remboursement marchandise',
+    fee_refund: 'Remboursement frais', other_refund: 'Autre remboursement',
+  });
+  function displayCode(code, labels) {
+    return typeof code === 'string' && Object.hasOwn(labels, code)
+      ? { label: labels[code], code } : code;
+  }
+  function executionCell(doc, value) {
+    if (!value || typeof value !== 'object' || !Object.hasOwn(value, 'code')) return td(doc, value);
+    const cell = td(doc, '');
+    cell.textContent = '';
+    cell.appendChild(text(doc, 'span', 'kmc-execution-label', value.label));
+    cell.appendChild(text(doc, 'small', 'kmc-execution-code', value.code));
+    return cell;
+  }
+
   function renderExecutionTable(doc, parent, title, columns, rows, values, dataName) {
     if (!rows.length) return;
     const block = doc.createElement('div');
@@ -695,7 +759,7 @@
     const tbody = doc.createElement('tbody');
     rows.forEach((row) => {
       const tr = doc.createElement('tr');
-      values(row).forEach((value) => tr.appendChild(td(doc, value)));
+      values(row).forEach((value) => tr.appendChild(executionCell(doc, value)));
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
@@ -741,7 +805,7 @@
         if (!rows.length) historySlot.appendChild(text(doc, 'p', '', 'Aucun règlement consigné.'));
         renderExecutionTable(doc, historySlot, 'Règlements consignés',
           ['Nature', 'Dette fournisseur', 'Débit hors frais', 'Frais', 'Justificatif'], rows,
-          (row) => [row.kind, formatExactAmount(row.amount_currency, row.currency),
+          (row) => [displayCode(row.kind, SETTLEMENT_KIND_LABELS), formatExactAmount(row.amount_currency, row.currency),
             formatExactAmount(row.debit_amount ?? row.amount_kmf, row.debit_currency ?? 'KMF'), formatExactAmount(row.fee_amount ?? row.fees_kmf, row.fee_currency ?? 'KMF'), row.proof_ref],
           'settlements');
       } catch (error) {
@@ -800,7 +864,7 @@
       doc,
       'p',
       'kmc-workspace-subtitle',
-      'Faits persistés par Purchasing : ordres, liens, paiements, preuves et événements. Les statuts sont affichés sans interprétation locale.'
+      'Faits persistés par Achats : ordres, liens, paiements, preuves et événements. Les libellés des états connus accompagnent les codes d’origine, sans interprétation locale.'
     ));
 
     // État bloquant fourni par le serveur (api_ambiguous_blocked) : affiché tel quel, jamais inféré ici.
@@ -857,8 +921,8 @@
         row.payment_ref || row.payment_execution_key,
         formatExactAmount(row.expected_amount, row.currency),
         formatExactAmount(row.observed_amount, row.currency),
-        row.status,
-        row.reconciliation_status,
+        displayCode(row.status, EXECUTION_STATUS_LABELS),
+        displayCode(row.reconciliation_status, RECONCILIATION_LABELS),
         formatBoolean(row.real_debit_verified),
       ],
       'payments');
@@ -884,7 +948,7 @@
     renderExecutionTable(doc, section, 'Événements d’exécution',
       ['Provider', 'Opération', 'Résultat', 'Request ID', 'Code provider', 'Créé'],
       events,
-      (row) => [row.provider, row.operation, row.outcome, row.provider_request_id, row.provider_code, row.created_at],
+      (row) => [row.provider, row.operation, displayCode(row.outcome, EXECUTION_STATUS_LABELS), row.provider_request_id, row.provider_code, row.created_at],
       'events');
 
     slot.appendChild(section);

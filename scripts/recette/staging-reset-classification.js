@@ -40,6 +40,7 @@ const S = (name, why) => [name, 'fixture_scoped', why, {}];
 const ENTRIES = [
   // ── purge_root : racines metier (reprises de l'ancien ROOT_CANDIDATES) ──
   R('orders', 'commandes'), R('purchase_orders', 'achats fournisseur'),
+  R('provider_health_hourly', 'compteurs horaires de telemetrie prestataires (trafic de recette), sans FK'), R('provider_health_state', 'etat de sante prestataires derive du trafic de recette, sans FK'),
   R('client_requests', 'dossiers On Demand de recette, activité client indépendante des commandes'),
   V('conversation_messages', 'messages des dossiers On Demand de recette, enfants FK de client_requests'),
   V('conversation_attachments', 'photos privées de recette, enfants FK de conversation_messages'), 
@@ -64,6 +65,7 @@ const ENTRIES = [
   R('supplier_catalog_imports', 'imports catalogue'), R('supplier_catalog_sync_checkpoints', 'imports catalogue'),
   R('sourcing_candidates', 'sourcing'), R('sourcing_observations', 'sourcing'), R('sourcing_candidate_events', 'sourcing'),
   R('sourcing_canonical_entities', 'sourcing'),
+  V('supplier_offer_continuity_approvals', 'preuves de qualification liées aux SKU et observations sourcing ; conservées en activity'),
   R('sourcing_canonical_entity_refs', 'sourcing'), R('products', 'catalogue produits (reconstruit par API)'),
   R('catalog_product_quality_notes', 'observations SAV et qualité historisées, purgées avec les produits de recette'),
   V('economic_sku_rail_selection_events', 'retraits versionnes des variantes de recette, purges avec leurs SKU hors mode activity'),
@@ -98,6 +100,9 @@ const ENTRIES = [
   V('hub_supplier_receipt_checks', 'constats qualité des PO de recette, enfants FK des achats purgeables'),
   V('hub_supplier_receipt_check_lines', 'lignes des constats qualité, enfants FK des constats purgeables'),
   V('hub_supplier_return_attestations', 'preuves de retours fournisseur de recette, enfants FK des lignes de constat purgeables'),
+  V('order_reference_units', 'ordinaux V2 des commandes de recette, enfants FK des commandes et lignes purgees'),
+  V('order_reference_unit_labels', 'liaisons V2 des etiquettes physiques de recette, enfants FK des unites et etiquettes purgees'),
+  V('order_reference_unit_receipts', 'preuves V2 de reception de recette, enfants FK des unites et receptions purgees'),
   V('hub_box_custody_scans', 'preuves de garde de recette, enfants FK des expeditions et unites Hub purgees'),
   ...`basket_items cash_confirmation_controls cash_custody_provenance_edges catalog_enrichment_runs catalog_field_overrides catalog_media
 catalog_media_recovery_audit catalog_media_visual_fr_reviews catalog_publication_decision_audit catalog_stock_sync_state competitor_prices
@@ -107,7 +112,7 @@ market_price_observation_events market_price_observations mobile_money_transacti
 order_item_cost_imputations order_item_real_cost_allocations order_items order_status_history parcel_events parcel_items
 pickup_client_session_items pickup_code_generations pickup_print_tokens pickup_reveal_codes price_history pricing_maturity_disposition_events pricing_strategies pricing_strategy_history
 product_attributes product_content_profile product_content_sections product_market_exposure product_market_price_draft_events
-product_market_price_drafts product_sku_media product_sku_physical_codes product_skus product_suppliers product_variants purchase_lines purchase_order_authorizations purchase_order_stage_notes manual_purchase_executions purchase_variance_decisions refund_execution_intents order_item_refund_reservations local_item_refund_reservations local_cash_refund_authorizations local_cash_refund_payouts local_mobile_refund_handoffs
+product_market_price_drafts product_sku_media product_sku_physical_codes product_skus product_suppliers product_variants purchase_lines purchasing_retry_state purchase_order_authorizations purchase_order_stage_notes manual_purchase_executions purchase_variance_decisions refund_execution_intents order_item_refund_reservations local_item_refund_reservations local_cash_refund_authorizations local_cash_refund_payouts local_mobile_refund_handoffs
 scans shared_cart_events shared_cart_saved_access sourcing_candidate_observations sourcing_identity_constraints sourcing_match_proposals
 sourcing_observation_evidence sourcing_resolution_bindings sourcing_resolution_decisions store_credits supplier_catalog_import_rejections
 supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/).map((t) => V(t, 'enfant FK d une racine purgee')),
@@ -136,6 +141,7 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   F('economic_structure_cost_events', 'structure de couts par periode (saisie admin)', true),
   F('economic_group_period_closures', 'historique append-only des clotures groupe'),
   F('hub_internal_invoices', 'factures internes Hub figees et preuve du reglement'),
+  F('order_reference_v2_cursors', 'compteurs de racines commerciales V2 non recyclables : conserver dans tous les modes de reset, y compris si un relais fixture est encore reference (blocage FK explicite)'),
   F('finance_operation_closures', 'registre terminal append-only de reprise Finance; conserver les clés closes et enregistrées pour interdire les écritures tardives, notamment sur les factures Hub préservées'),
   F('economic_cost_centers', 'referentiel des centres de couts'),
   F('economic_cost_families', 'familles de postes du referentiel'),
@@ -151,6 +157,7 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   F('supplier_commercial_category_mappings', 'mappings categories fournisseur'),
   F('fabrics', 'modules couture : tissus', true), F('garment_models', 'modules couture : modeles', true),
   F('sourcing_sources', 'registre des sources'), F('sourcing_source_provides', 'capacites des sources'),
+  F('supplier_offer_continuity_policies', 'conditions de continuité négociées par fournisseur, configuration protégée'),
   F('sourcing_source_execution_modes', 'modes d execution des sources'), F('sourcing_commercial_principals', 'principaux commerciaux'),
   F('sourcing_source_principal_refs', 'references principaux'), F('sourcing_merge_policies', 'politiques de fusion'),
   F('sourcing_provider_control_events', 'controle fournisseur sourcing'), F('sourcing_source_requests', 'demandes de sources', true),
@@ -218,7 +225,7 @@ const ACTIVITY_PRESERVED_GROUPS = Object.freeze({
   sourcing: `supplier_catalog_imports supplier_catalog_sync_checkpoints supplier_catalog_import_rejections import_runtime_runs
     import_runtime_item_events sourcing_candidates sourcing_observations sourcing_candidate_events sourcing_canonical_entities
     sourcing_canonical_entity_refs sourcing_captures sourcing_candidate_observations sourcing_identity_constraints sourcing_match_proposals
-    sourcing_observation_evidence sourcing_resolution_bindings sourcing_resolution_decisions`,
+    sourcing_observation_evidence sourcing_resolution_bindings sourcing_resolution_decisions supplier_offer_continuity_approvals`,
   divers: 'inquiries demo_kpr_backup_20261024 demo_kpr_exposure_backup_20261024',
 });
 const ACTIVITY_PRESERVED = Object.freeze(new Set(

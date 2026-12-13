@@ -131,7 +131,10 @@ async function anonymizeUser(executor, userId) {
      SET email = 'deleted_' || id || '@komerce.deleted',
          full_name = '[Compte supprimé]',
          phone = NULL,
+         whatsapp_phone = NULL,
          password_hash = '',
+         account_activation_required = TRUE,
+         credentials_changed_at = NOW(),
          updated_at = NOW()
      WHERE id = $1::uuid`,
     [userId],

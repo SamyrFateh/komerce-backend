@@ -25,7 +25,7 @@ const FAMILY_TYPES = Object.freeze({
   ops: Object.freeze(['parcel_blocked', 'cash_expiring', 'ordered_without_purchase_order', 'purchase_order_overreceived', 'purchase_order_receipt_stuck', 'pickup_overdue', 'preparation_stuck', 'sla_breach', 'hub_tension', 'relay_tension', 'loyalty_pending']),
   eco: Object.freeze(['margin_drift', 'pricing_outlier', 'category_drift', 'recon_anomaly', 'sku_non_viable', 'sku_viable_under_conditions', 'market_evidence_insufficient', 'negative_margin', 'costing_incomplete', 'supplier_payment_review', 'financial_journal_gap', 'financial_close_economic_facts_pending']),
   sourcing: Object.freeze(['sourcing_arbitrage', 'product_dead', 'product_star', 'stock_rupture', 'best_seller_local_unavailable']),
-  disputes: Object.freeze(['dispute_sensitive']),
+  disputes: Object.freeze(['dispute_sensitive', 'client_dispute_open']),
 });
 
 const TYPE_FAMILY = Object.freeze(Object.entries(FAMILY_TYPES).reduce((map, [family, types]) => {
@@ -38,7 +38,7 @@ const TYPE_FAMILY = Object.freeze(Object.entries(FAMILY_TYPES).reduce((map, [fam
 const AUTO_RESOLVED_TYPES = Object.freeze([
   'supplier_payment_review', 'financial_journal_gap', 'customer_payment_attention', 'customs_declaration_pending',
   'supplier_order_ambiguous', 'parcel_blocked', 'cash_expiring', 'ordered_without_purchase_order',
-  'purchase_order_overreceived', 'purchase_order_receipt_stuck', 'pickup_overdue', 'preparation_stuck',
+  'purchase_order_overreceived', 'purchase_order_receipt_stuck', 'pickup_overdue', 'preparation_stuck', 'client_dispute_open',
 ]);
 
 function isAutoResolved(signalType) {

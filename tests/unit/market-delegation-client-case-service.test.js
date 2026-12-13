@@ -28,6 +28,21 @@ describe('market-delegation client-case service — capabilities et audit', () =
       return { rows: [{ id: 'd1', status: 'processing', refund_kmf: 0, refund_eur: 0 }] };
     });
     db.query.mockImplementationOnce(async (sql, params) => {
+      expect(sql).toContain('FROM disputes d JOIN orders o');
+      expect(sql).toContain('FOR UPDATE OF d');
+      expect(sql).toContain('o.simulation_scope IS NULL');
+      expect(params).toEqual(['d1']);
+      return { rows: [{ id: 'd1', status: 'processing', reference: 'CMD-1', market_id: 'mkt-cm' }] };
+    });
+    db.query.mockImplementationOnce(async (sql, params) => {
+      expect(sql).toContain('INSERT INTO signals');
+      expect(params[0]).toBe('client_dispute_open');
+      expect(params[9]).toBe('dispute');
+      expect(params[10]).toBe('d1');
+      expect(params[15]).toBe('mkt-cm');
+      return { rows: [{ id: 's1', signal_ref: 'KSG-000001' }] };
+    });
+    db.query.mockImplementationOnce(async (sql, params) => {
       expect(sql).toMatch(/INSERT INTO market_delegation_audit/);
       expect(params[4]).toBe('CLIENT_CASE_WORKFLOW_UPDATED');
       return { rows: [] };

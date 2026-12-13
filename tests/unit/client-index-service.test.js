@@ -68,6 +68,7 @@ test('index marché applique le scope avant agrégation et ne publie aucune UUID
   expect(sql).toContain('o.market_id = ANY($1::uuid[])');
   expect(sql).toContain('ORDER BY orders_valid DESC');
   expect(sql).toContain('LOWER(COALESCE(name');
+  expect(sql).toContain('LIMIT $3 OFFSET $4');
   expect(params).toEqual([[MARKET_ID], '%amina%', 10, 10]);
   expect(payload.scope).toEqual({ mode: 'market', market: { code: 'KM', name: 'Comores', currency: 'KMF' } });
   expect(payload.pagination).toEqual({ page: 2, page_size: 10, total: 1, total_pages: 1 });
@@ -82,8 +83,36 @@ test('index global sans résultat garde total_pages à zéro et paramètres stri
   const [sql, params] = db.query.mock.calls[0];
   expect(sql).not.toContain('market_id = ANY');
   expect(sql).toContain('ORDER BY last_order_at DESC');
+  expect(sql).toContain('LIMIT $1 OFFSET $2');
   expect(params).toEqual([25, 0]);
   expect(payload.scope).toEqual({ mode: 'global', market: null });
   expect(payload.pagination.total_pages).toBe(0);
   expect(payload.clients).toEqual([]);
+});
+
+
+test('index Clients : une page hors limite conserve le total du filtre serveur', async () => {
+  db.query.mockResolvedValue({ rows: [row({phone: null, total_count: 26})] });
+  const result = await service.listClients({page: 4, page_size: 10, search: 'Amina'}, {marketIds: [MARKET_ID]});
+  expect(result.pagination).toEqual({page: 4, page_size: 10, total: 26, total_pages: 3});
+  expect(result.clients).toEqual([]);
+  const [sql, params] = db.query.mock.calls[0];
+  expect(sql).toContain('SELECT COUNT(*)::int AS total_count FROM filtered');
+  expect(sql).toContain('FROM census LEFT JOIN paged ON TRUE');
+  expect(params).toEqual([[MARKET_ID], '%amina%', 10, 30]);
+});
+
+
+test.each([
+  [{}, {}, 2],
+  [{page:'2'}, {marketIds:[MARKET_ID]}, 3],
+  [{search:'Amina',page:'2'}, {marketIds:[MARKET_ID],simulationScope:'RCT1'}, 5],
+])('B3 regression: SQL binds every supplied parameter (%j, %j)', async (query, options, count) => {
+  db.query.mockResolvedValue({rows:[row({phone:null,total_count:26})]});
+  await service.listClients(query,options);
+  const [sql,params]=db.query.mock.calls[0];
+  expect(params).toHaveLength(count);
+  const placeholders=[...new Set([...sql.matchAll(/\$(\d+)/g)].map(m=>Number(m[1])))].sort((a,b)=>a-b);
+  expect(placeholders).toEqual(Array.from({length:count},(_,i)=>i+1));
+  expect(sql).toContain('LIMIT $'+(count-1)+' OFFSET $'+count);
 });

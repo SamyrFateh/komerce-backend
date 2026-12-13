@@ -1,0 +1,86 @@
+/** @komerce-arch-lite
+ * @role g6-local-campaign-contract-tests
+ * @domain recette
+ * @layer test
+ * @owner backend-core
+ * @purpose Verify local campaign inventory, fail-closed dispatch and shared stock contracts.
+ * @impact-areas recette, safety
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
+'use strict';
+const {expand,coverage,assertReady}=require('../../scripts/recette/local/campaign-registry');
+const {exactLocalPickupOrders,exactLocalScan,pickActorScope}=require('../../scripts/recette/local/campaign-local-stock');
+describe('local campaign scope',()=>{
+ test('all 46 identities, explicit market aliases, configurations and branches',()=>{
+  const cells=expand();
+  expect(new Set(cells.map(c=>c.id)).size).toBe(46);
+  expect(new Set(cells.map(c=>c.key)).size).toBe(cells.length);
+  expect(cells).toEqual(expect.arrayContaining([
+   expect.objectContaining({key:'M04-C03-CM',profile:'M01',market:'CM'}),
+   expect.objectContaining({key:'M05-C02-CG',profile:'M01',market:'CG'}),
+   expect.objectContaining({key:'M06-C04-KM',ready:false,binding:'PARTIAL_SCOPE'}),
+   expect.objectContaining({key:'N05-SOI_INCOMPLETE-CM',profile:'N05'}),
+   expect.objectContaining({key:'N26-N26b-CG',profile:'N26b'}),
+   expect.objectContaining({key:'N39-N39F3-KM',profile:'N39F3'})
+  ]));
+  expect(coverage(cells).execution_authorized).toBe(false);
+  expect(()=>assertReady(cells)).toThrow('LOCAL_CAMPAIGN_ADAPTERS_INCOMPLETE');
+ });
+ test('local technical connections are not staging certification',()=>{
+  const c=coverage();
+  expect(c.proof_scope).toBe('WIRING_ONLY_NOT_EXECUTION');
+  expect(c.byScenario.find(x=>x.id==='M02')).toMatchObject({required:3,bound:3});
+  expect(c.byScenario.find(x=>x.id==='N09')).toMatchObject({required:3,bound:3});
+  expect(c.byScenario.find(x=>x.id==='N30')).toMatchObject({required:3,bound:3});
+  expect(c.byScenario.find(x=>x.id==='N31')).toMatchObject({required:3,bound:0,partial:3});
+ });
+});
+describe('stock exact pickup contract',()=>{
+ const order={id:'order',reference:'KM-IT01-ASNLQ00'},unit={article_reference:'KM-IT01-ASNLQ01',article_short_reference:'ASNLQ01'};
+ const response={refused:false,scanned:1,orders:[{...order,available:1,scanned:1,article_references:[{...unit,local_unit:true,selected:true}]}]};
+ test('scan response intentionally does not carry sessionId',()=>{
+  expect(exactLocalScan(response,order,unit)).toBe(true);
+  expect(exactLocalPickupOrders(response,order,unit,0)).toBe(false);
+  expect(exactLocalScan({...response,scanned:0},order,unit)).toBe(false);
+  expect(exactLocalScan({...response,refused:true},order,unit)).toBe(false);
+  expect(exactLocalScan({...response,orders:[{...response.orders[0],article_references:[{...unit,selected:true,local_unit:false}]}]},order,unit)).toBe(false);
+ });
+ test('actor selection requires both vault entries and a database-proved pair',()=>{
+  const row={user_id:'u',relais_id:'r',agent_id:'a',client_email:'buyer@komerce.test',agent_email:'agent@komerce.test'};
+  const vault={'buyer@komerce.test':{password:'test'},'agent@komerce.test':{password:'test'}};
+  expect(pickActorScope([row],vault,'CM')).toEqual(row);
+  expect(()=>pickActorScope([row],{'buyer@komerce.test':vault['buyer@komerce.test']},'CM')).toThrow('LOCAL_STOCK_VAULT_PAIR_MISSING_CM');
+ });
+});
+
+describe('existing durable journal admits explicitly bound canonical profiles without weakening M06',()=>{
+ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+ const journal=require('../../scripts/recette/local/recipe-journal');
+ test('new M02 market context is exact and checkpoints cannot be repeated',()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'g6-campaign-journal-')),dir=path.join(root,'journal');
+  const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:'M02-CM',scenario_id:'M02',market:'CM',run_id:'5fc6b159-ae93-4cb4-97c5-0215a1379eab',sha:'a'.repeat(40),db_fingerprint:'b'.repeat(24),environment:'LOCAL_TEST_ONLY',production_permitted:false};
+  try{
+   expect(()=>journal.create(path.join(root,'invalid'),{...context,cell_key:'M02-KM'})).toThrow('LOCAL_JOURNAL_PROFILE_NOT_BOUND');
+   expect(()=>journal.create(path.join(root,'legacy-invalid'),{...context,contract:undefined,cell_key:undefined})).toThrow('LOCAL_JOURNAL_PROFILE_NOT_BOUND');
+   const state=journal.create(dir,context);expect(state.next_stage).toBe('BUYER');
+   const intent=journal.prepare(dir,context,'BUYER');
+   expect(()=>journal.prepare(dir,context,'BUYER')).toThrow('LOCAL_RECONCILIATION_REQUIRED');
+   const order={order_id:'d8dafb87-cad3-49b8-a469-f739a6685126',order_reference:'CM-IT01-ASNLQ00'};
+   expect(journal.recordReadback(dir,context,{stage_id:'BUYER',intent_id:intent.intent_id,order,evidence_sha256:'c'.repeat(64)}).next_stage).toBe('RELAY_CASH');
+   expect(()=>journal.prepare(dir,context,'BUYER')).toThrow('LOCAL_STAGE_REPLAY_OR_OUT_OF_ORDER');
+   expect(()=>journal.inspect(dir,{...context,market:'KM'})).toThrow();
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+ });
+});
+
+test('N30 projection requires simulated order, one KPI and a valid window',()=>{
+ const {projectDashboardTruth:project}=require('../../scripts/recette/local/campaign-local-stock');
+ const detail={order:{status:'available',payment:{status:'paid',total_kmf:100},simulation_scope:'G6-LOCAL'},summary:{items:1,quantity:1,parcels:1}};
+ const dashboard={kpis:[{key:'ca_encaisse',value:200}],period_definition:{from:'2026-12-01T00:00:00Z',to:'2026-12-08T00:00:00Z'}};
+ expect(project(detail,dashboard,'G6-LOCAL').commerce.ca_value).toBe(200);
+ expect(()=>project({...detail,order:{...detail.order,simulation_scope:null}},dashboard,'G6-LOCAL')).toThrow('LOCAL_N30_SIMULATION_SCOPE_DRIFT');
+ expect(()=>project(detail,{...dashboard,kpis:[...dashboard.kpis,...dashboard.kpis]},'G6-LOCAL')).toThrow('LOCAL_N30_COMMERCIAL_KPI_MISSING_OR_AMBIGUOUS');
+ expect(()=>project(detail,{...dashboard,period_definition:{from:'bad',to:'bad'}},'G6-LOCAL')).toThrow('LOCAL_N30_KPI_WINDOW_INVALID');
+});

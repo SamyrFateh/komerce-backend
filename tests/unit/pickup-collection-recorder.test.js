@@ -151,3 +151,29 @@ describe('pickup-collection-recorder — V35 remise atomique d’une liste d’u
       order: { id: 'o1', status: 'cancelled', relais_id: 'r1' } })).rejects.toThrow('non disponible');
   });
 });
+
+describe('V2 canonical collection proof',()=>{
+  const order={id:'o1',reference:'KM-MO01-B7Q4X00',status:'available',relais_id:'r1',user_id:'buyer'};
+  const base={order,agentId:'agent-1',role:'agent_relais',pickupMethod:'PICKUP_CODE',notes:'V2'};
+  const {collectPickupUnits}=require('../../services/scan-engine');
+  beforeEach(()=>jest.clearAllMocks());
+  test('rejects legacy order-level collection before a scan is written',async()=>{
+    const client={query:jest.fn()};
+    await expect(recordCanonicalCollection({...base,client})).rejects.toMatchObject({code:'PICKUP_V2_EXACT_UNIT_REQUIRED'});
+    expect(client.query).not.toHaveBeenCalled();
+  });
+  test('binds exact ordinal 02 to the real scan before canonical partial quantity write',async()=>{
+    collectPickupUnits.mockResolvedValue({touchedParcelIds:['p1'],completedParcelIds:[]});
+    const client={query:jest.fn().mockResolvedValueOnce({rows:[{id:'scan-1'}]}).mockResolvedValueOnce({rows:[{order_item_id:'it1',reference_ordinal:2}]})};
+    const units=[{order_item_id:'it1',quantity:1}];
+    const out=await recordCanonicalCollection({...base,client,units,pickupSessionId:'s1'});
+    expect(out).toMatchObject({partial:true,article_references:[{article_reference:'KM-MO01-B7Q4X02',article_short_reference:'B7Q4X02'}]});
+    expect(client.query.mock.calls[1][1]).toEqual(['s1','o1','scan-1','buyer','r1']);
+    expect(collectPickupUnits).toHaveBeenCalledWith(client,units);
+  });
+  test('missing proof rolls back in caller without quantity writer',async()=>{
+    const client={query:jest.fn().mockResolvedValueOnce({rows:[{id:'scan-1'}]}).mockResolvedValueOnce({rows:[]})};
+    await expect(recordCanonicalCollection({...base,client,units:[{order_item_id:'it1',quantity:1}],pickupSessionId:'s1'})).rejects.toMatchObject({code:'PICKUP_V2_COLLECTION_PROOF_REQUIRED'});
+    expect(collectPickupUnits).not.toHaveBeenCalled();
+  });
+});

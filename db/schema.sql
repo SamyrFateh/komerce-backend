@@ -2545,7 +2545,7 @@ CREATE TABLE public.partners (
     name text NOT NULL,
     partner_type text CONSTRAINT partners_type_not_null NOT NULL,
     location text,
-    island text DEFAULT 'Anjouan'::text NOT NULL,
+    island text,
     country character(2) DEFAULT 'KM'::bpchar NOT NULL,
     phone text,
     email text,

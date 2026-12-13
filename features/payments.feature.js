@@ -67,6 +67,7 @@ module.exports = {
       'scripts/stripe-golden-p4.js',
     ],
     services: [
+      'services/payment-qualified-supplier-guard.js',
       'services/payment-status-validator.js',
       'services/cash-reminder-service.js',
       'services/paypal-client.js',
@@ -111,6 +112,7 @@ module.exports = {
       'migrations/307_market_central_collection_modes.sql',
       'migrations/169_mobile_money_foundation.sql',
       'migrations/171_kartapay_km_mobile_money.sql',
+      'migrations/467_mobile_money_uncertain_status.sql',
       'migrations/199_cash_confirmation_control.sql',
     ],
     boutique: [
@@ -135,6 +137,7 @@ module.exports = {
       'tests/e2e-api/payments.paypal-webhook-contract.e2e.test.js',
       'tests/e2e-api/payments.paypal-amount-currency.e2e.test.js',
       'tests/unit/payment-cash-confirm.test.js',
+      'tests/unit/payment-qualified-supplier-guard.test.js',
       'tests/unit/payment-paypal.test.js',
       'tests/unit/payment-paypal-known-logic-bugs.test.js',
       'tests/unit/payment-status-validator.test.js',
@@ -194,6 +197,7 @@ module.exports = {
       'cash_deposits: RW',
       'market_cash_destinations: RW',
       'cash_confirmation_controls: RW',
+      'finance_operation_closures: RW~', // Journal technique de non-exécution, namespace cash uniquement ; lifecycle owner settlement (migration 466).
       'market_cash_control_policies: R',
       'market_operating_assignments: R',
       'incidents: R',

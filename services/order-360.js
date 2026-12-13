@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        server_resolved_order, projection_options
  * @outputs       order_360_projection, authorized_purchasing_projection, authorized_costs_projection, logistics_control_position
- * @depends       db, logistics-control-chain-projection, dashboard-finance-canonical, relay-collect-amount
+ * @depends       db, logistics-control-chain-projection, dashboard-finance-canonical, relay-collect-amount, order-reference-v2
  * @used-by       routes/admin-order-360.js
- * @db-read       orders, users, relais, markets, order_items, products, parcels, parcel_items, order_status_history, scans, order_incidents, order_comments, client_notifications, invoices, transaction_documents, purchase_orders, purchase_lines, suppliers
+ * @db-read       order_reference_units, orders, users, relais, markets, order_items, products, parcels, parcel_items, order_status_history, scans, order_incidents, order_comments, client_notifications, invoices, transaction_documents, purchase_orders, purchase_lines, suppliers
  * @db-write      none
  * @db-txn        none
  * @doctrine      entity_360_reunites_without_recomputing, server_market_scope_is_authority
@@ -23,6 +23,7 @@ const { resolveBusinessTimezone } = require('./market-business-day');
 const controlChain = require('./logistics-control-chain-projection');
 const financeCanonical = require('./dashboard-finance-canonical');
 const { resolveCollectAmount } = require('./relay-collect-amount');
+const referenceV2 = require('./order-reference-v2');
 
 const ORDER_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,79}$/;
 
@@ -70,6 +71,7 @@ function publicOrder(order) {
   });
   return Object.freeze({
     reference: order.reference,
+    ...referenceV2.orderProjection(order.reference),
     status: order.status,
     // Commande de recette (RCT1) : ouverte par référence, jamais masquée, toujours marquée.
     simulation_scope: order.simulation_scope || null,
@@ -269,7 +271,19 @@ async function loadOrder360(order, { includePurchasing = false, includeCosts = f
     });
   });
 
+  // Only sold-unit ordinals persisted at checkout; no inference from parcel quantities.
+  const isV2 = referenceV2.isOrderReference(order.reference);
+  const unitsByItem = new Map();
+  if (isV2) {
+    const { rows } = await db.query('SELECT order_item_id,ordinal FROM order_reference_units WHERE order_id=$1 ORDER BY ordinal', [orderId]);
+    for (const unit of rows) {
+      const key = String(unit.order_item_id);
+      if (!unitsByItem.has(key)) unitsByItem.set(key, []);
+      unitsByItem.get(key).push(Object.freeze(referenceV2.projectUnit(order.reference, unit.ordinal)));
+    }
+  }
   const items = itemsResult.rows.map(row => Object.freeze({
+    ...(isV2 ? { article_references: Object.freeze(unitsByItem.get(String(row.id)) || []) } : {}),
     product_ref: row.product_ref || null,
     product_name: row.product_name || null,
     category: row.category || null,
@@ -373,6 +387,7 @@ async function loadOrder360(order, { includePurchasing = false, includeCosts = f
       generated_at: new Date().toISOString(),
       source_tables: Object.freeze([
         'orders', 'order_items', 'products', 'parcels', 'parcel_items',
+        ...(isV2 ? ['order_reference_units'] : []),
         'order_status_history', 'scans', 'order_incidents', 'order_comments',
         'client_notifications', 'invoices', 'transaction_documents',
         ...(readPurchasing ? ['purchase_orders', 'purchase_lines', 'suppliers'] : []),

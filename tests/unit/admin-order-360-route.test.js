@@ -40,6 +40,9 @@ jest.mock('../../services/market-delegation-service', () => ({
   listAuthorizedMarketsForCapability: (...args) => mockListCostMarkets(...args),
 }));
 
+const mockUnitQuery = jest.fn();
+jest.mock('../../db', () => ({ query: (...args) => mockUnitQuery(...args) }));
+
 const mockResolveOrder = jest.fn();
 const mockLoadOrder360 = jest.fn();
 jest.mock('../../services/order-360', () => ({
@@ -86,6 +89,7 @@ beforeEach(() => {
   mockGlobalAllowed = false;
   mockRole = 'admin';
   mockListCostMarkets.mockResolvedValue([]);
+  mockUnitQuery.mockResolvedValue({ rows: [] });
   mockResolveOrder.mockResolvedValue({ invalid: false, order: resolvedOrder() });
   mockLoadOrder360.mockResolvedValue({
     order: { reference: 'CMD-CM-001', market: { code: 'CM' } },
@@ -272,4 +276,46 @@ test('la corrélation checkout refuse un marché ou des en-têtes invalides sans
  const response=await require('supertest')(app()).get('/api/admin/entities/checkout-observation/ALL');
  expect([400,401,403]).toContain(response.status);
  expect(response.body.order).toBeUndefined();
+});
+
+describe('V2 Order 360 reference resolution', () => {
+  const parent = 'KM-MO01-B7Q4X00';
+  beforeEach(() => {
+    mockResolveOrder.mockResolvedValue({invalid:false,order:{...resolvedOrder(),reference:parent}});
+    mockUnitQuery.mockResolvedValue({rows:[{ordinal:2}]});
+  });
+  test('full unit reference resolves to the parent after verifying the ordinal', async () => {
+    const res = await request(app()).get('/api/admin/entities/orders/KM-MO01-B7Q4X02');
+    expect(res.status).toBe(200);
+    expect(mockResolveOrder).toHaveBeenCalledWith(parent);
+    expect(mockUnitQuery.mock.calls[0][1]).toEqual([resolvedOrder().id,2]);
+    expect(res.body.matched_article).toEqual({article_reference:'KM-MO01-B7Q4X02',article_short_reference:'B7Q4X02'});
+  });
+  test('short reference requires both explicit context dimensions before expansion', async () => {
+    let res = await request(app()).get('/api/admin/entities/orders/B7Q4X02?market_code=KM');
+    expect(res.status).toBe(400);
+    expect(mockResolveOrder).not.toHaveBeenCalled();
+    res = await request(app()).get('/api/admin/entities/orders/B7Q4X02?market_code=KM&relay_code=MO01');
+    expect(res.status).toBe(200);
+    expect(mockResolveOrder).toHaveBeenCalledWith(parent);
+  });
+  test('unscoped short string retains historical exact lookup', async () => {
+    await request(app()).get('/api/admin/entities/orders/B7Q4X02');
+    expect(mockResolveOrder).toHaveBeenCalledWith('B7Q4X02');
+    expect(mockUnitQuery).not.toHaveBeenCalled();
+  });
+  test('unauthorized market never queries unit membership', async () => {
+    mockRole = 'market_operator';
+    mockAllowedMarkets = new Set(['other-market']);
+    const res = await request(app()).get('/api/admin/entities/orders/KM-MO01-B7Q4X02');
+    expect(res.status).toBe(403);
+    expect(mockUnitQuery).not.toHaveBeenCalled();
+    expect(mockLoadOrder360).not.toHaveBeenCalled();
+  });
+  test('unissued ordinal never resolves an article from its syntax alone', async () => {
+    mockUnitQuery.mockResolvedValue({rows:[]});
+    const res = await request(app()).get('/api/admin/entities/orders/KM-MO01-B7Q4X99');
+    expect(res.status).toBe(404);
+    expect(mockLoadOrder360).not.toHaveBeenCalled();
+  });
 });

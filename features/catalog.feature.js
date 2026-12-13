@@ -157,6 +157,7 @@ module.exports = {
       'scripts/catalog-712-production-readonly-audit.js',
     ],
     services: [
+      'services/catalog-qualified-supplier-offer.js',
       // MISSION 1 (KOMERCE_AUDIT_ABSTRACTIONS_CATALOG_CHANGE_INTAKE) — décideur
       // et écriture contrôlée de synchronisation de stock fournisseur, cf.
       // docs/doctrine/DOCTRINE_CATALOG_CHANGE_INTAKE.md.
@@ -435,6 +436,7 @@ module.exports = {
       'tests/unit/catalog-cj-certified-500-materialize.test.js',
       'tests/unit/catalog-e2e-712-acceptance.test.js',
       'tests/unit/catalog-certification.test.js',
+      'tests/unit/catalog-qualified-supplier-offer.test.js',
       'tests/unit/catalog-712-transfer.test.js',
       'tests/unit/aliexpress-native-sku-identity.test.js',
       'tests/unit/aliexpress-promote-authority-regression.test.js',

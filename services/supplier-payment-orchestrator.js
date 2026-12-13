@@ -39,6 +39,7 @@ async function executeSupplierPayment(client, {
   if (!payment || typeof payment !== 'object') throw new Error('SUPPLIER_PAYMENT_INPUT_REQUIRED');
   if (typeof invokeProviderPayment !== 'function') throw new Error('SUPPLIER_PAYMENT_PROVIDER_CALL_REQUIRED');
 
+  await require('./g6-local-recipe-scope-guard').assertNoExternalSupplierPayment(client,payment.purchaseOrderId);
   const prepared = await prepareSupplierPayment(client, payment);
   // P04 : aucun appel fournisseur sans autorisation de paiement de la directrice (montant et devise bornés).
   await require('./hub-authorization-service').assertPaymentAuthorized(

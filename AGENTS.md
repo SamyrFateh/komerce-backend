@@ -304,6 +304,16 @@ npm run map:check
 
 ## 7.1. Économie de tokens — contexte compilé obligatoire
 
+**Règle propriétaire (09/12/2026) : tout agent (GPT/Work, Opus, Sonnet et sous-agents) travaille en mode ultra-éco, en tokens comme en contexte.**
+- Lectures ciblées : grep, plages de lignes et fichiers précis ; jamais de fichier entier ni de dépôt parcouru sans besoin.
+- Sorties courtes : tronquer avec head/tail et ne garder que les erreurs des logs (CI, Playwright, serveur) ; aucune sortie longue recopiée.
+- Rien de relancé ni de relu sans nécessité : les preuves acquises sont capitalisées.
+- Pas de narration intermédiaire. Les rapports sont brefs (un verdict et les écarts), et les mandats délégués rappellent cette règle.
+
+**Règle propriétaire (09/12/2026) : les projections dérivées ne se résolvent jamais à la main.** Ces projections sont `docs/FEATURE_360.*`, `docs/BUSINESS_FEATURE_GRAPH.*`, `docs/SECURITY_360.*` et les autres fichiers régénérés par script. Main les régénère après les merges.
+- En cas de conflit sur l'une d'elles, prendre la version de main puis la régénérer avec son script (`npm run business-graph:gen`, `npm run feature:360:gen`, `npm run security:360:save`).
+- Les PR d'écrans qui touchent les mêmes fichiers d'enregistrement (menu, `playwright.config.js`, fiches de fonctionnalités, build v43) sont enchaînées ou regroupées, jamais menées en parallèle.
+
 La doctrine détaillée est conservée dans `docs/doctrine/AGENT_TOKEN_ECONOMY.md`.
 Le chemin normal est **de ne pas la relire**.
 

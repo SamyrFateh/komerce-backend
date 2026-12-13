@@ -142,11 +142,20 @@ module.exports = {
     config: [
       'config/market-delegation-capabilities.js',
     ],
+    scripts: [
+      'scripts/recette/rm5712-partner-contract-check.js',
+      'scripts/recette/rm5712-local-seed.js',
+    ],
+    docs: [
+      'docs/recette/RM5712_PARTNER_SEED_CONTRACT.json',
+      'docs/recette/RM5712_DRY_RUN_REPORT.md',
+    ],
     middleware: [
       'middleware/deny-transitaire-hub.js',
       'middleware/require-market-delegated-role.js',
       'middleware/require-market-execution-capability.js',
       'middleware/require-market-delegated-capability.js',
+      'middleware/market-operator-object-scope.js',
     ],
     services: [
       'services/capability-registry.js',
@@ -196,6 +205,7 @@ module.exports = {
       'routes/market-delegation-market-config.js',
     ],
     tests: [
+      'tests/unit/rm5712-partner-contract-check.test.js',
       'tests/unit/provision-market-operator.test.js',
       'tests/unit/market-operator-provisioning.test.js',
       'tests/unit/market-delegation-p0.test.js',
@@ -384,7 +394,8 @@ module.exports = {
       { fn: 'listStructureEvents', file: 'services/market-delegation-structure-event-service.js' },
       { fn: 'recordStructureEvent', file: 'services/market-delegation-structure-event-service.js' },
     ],
-    consumes: ['notifications', 'decision-signals', 'local-stock', 'market', 'auth', 'auth-identity', 'infrastructure', 'logistics', 'catalog', 'providers-services', 'orders', 'settlement', 'economic-engine', 'market-autonomy', 'dashboard', 'payments', 'sourcing', 'market-control-plane'],
+    consumes: ['notifications', 'decision-signals', 'local-stock', 'market', 'auth', 'auth-identity', 'infrastructure', 'logistics', 'catalog', 'providers-services', 'orders', 'settlement', 'economic-engine', 'market-autonomy', 'dashboard', 'payments', 'sourcing', 'market-control-plane',
+      'purchasing (seed RM5712 isolé : attribution des autorisations de la Direction Hub via hub-authorization-service, sans modifier les droits produit)'],
   },
 
   authority: 'backend-core — cette feature possède la délégation d’autorité marché et son équipe ; elle ne possède ni le référentiel market, ni operator_market_scopes, ni users.role, ni les règles GROUP, ni les fonctions terrain mutualisées, ni la vérité monétaire du settlement.',

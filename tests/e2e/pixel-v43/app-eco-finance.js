@@ -27,7 +27,7 @@ const journalReconciliation = () => ({ ok: true, checks: [{ name: 'order_payment
 const settlements = code => ({ market: { code, name: 'Marché ' + code, currency: 'XAF' }, assignment_id: 'a1', settlements: [{ id: 's1', amount: '100000', currency: 'XAF', source: 'HUB', source_reference: 'REF', status: 'PAID', requested_at: '2026-11-05T10:00:00Z', paid_at: '2026-11-06T10:00:00Z', payment_reference: 'PAY-1', received_at: null }] });
 const stripeProofs = (market='CM') => ({ market, period_basis:'order_created_at_utc', amount_basis:'stored_order_amounts', month: 11, year: 2026, count: 1, page: 1, limit: 25, total_count: 1, total_pages: 1, total_eur: 61, total_kmf: 30000, transactions: [{ komerce_reference: 'K-80', stripe_payment_id: 'pi_1', amount_eur: 61, amount_kmf: 30000, created_at: '2026-11-12T10:00:00Z', client_name: 'X', client_email: 'x@example.test', stripe_status: 'succeeded', stripe_amount_eur: 61 }] });
 
-async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, relay = null, reads = [], writes = [], deny = {}, models = {}, financeModels = {}, workspaces = {}, proofs = null, caps = {}, entry = null } = {}) {
+async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, relay = null, reads = [], writes = [], deny = {}, models = {}, financeModels = {}, workspaces = {}, proofs = null, caps = {}, entry = null, supplierPayments = [] } = {}) {
   const origin = entry ? ORIGIN.replace(/^http:/, 'https:') : ORIGIN;
   const ms = memberships || (role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['pricing.read', 'finance.read'] })) : null);
   await page.route(origin + '/**', async r => {
@@ -44,7 +44,7 @@ async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], membe
     }
     if (p === '/api/purchasing/supplier-payments/finance-queue') {
       return role === 'finance' && caps.financePosting === true
-        ? r.fulfill({ json: { payments: [] } })
+        ? r.fulfill({ json: { payments: supplierPayments } })
         : r.fulfill({ status: 403, json: { code: 'forbidden' } });
     }
     if (p === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, relay, memberships: ms, ...caps }); return r.fulfill({ status: c.status, json: c.json }); }

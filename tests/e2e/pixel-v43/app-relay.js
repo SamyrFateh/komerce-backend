@@ -48,11 +48,23 @@ async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, mar
       const frozen = readFileSync(path.join(__dirname, '../../../docs/recette/v44/Komerce_V44_maquette.html'));
       return r.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': v44Policy(frozen), 'x-admin-generation': 'v44-r0' }, body: injectV44Bridge(frozen) });
     }
-    if (v44 && ['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/relay.js'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
+    if (v44 && ['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/logistics-presentation.js', '/dashboards/v44/bridge/transaction-forms.css'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
+    // V44 mounts the canonical SAV workspace in the relay iframe; serve its actual scripts.
+    if (v44 && ['/dashboards/canonical/js/primitives.js', '/dashboards/canonical/js/operations-workspace.js', '/dashboards/canonical/css/operations-workspace.css'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
     if (u.pathname.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname.startsWith('/api/')) reads.push(u.pathname);
     if (v44 && u.pathname === '/api/auth/me') return r.fulfill({ json: { id: 'relay-actor', role } });
     if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, relay, memberships: delegated }); return r.fulfill({ status: c.status, json: c.json }); }
+    if (u.pathname === '/api/relay/tracking') {
+      const offset=Number(u.searchParams.get('offset')||0),limit=Number(u.searchParams.get('limit')||30);
+      const ref=(u.searchParams.get('reference')||'').toUpperCase();
+      const statuses=(u.searchParams.get('status')||'').split(',').filter(Boolean);
+      const orders=api.orders.orders.filter(o=>(!ref||o.reference.toUpperCase().includes(ref))&&(!statuses.length||statuses.includes(o.status))).map(o=>({
+        id:o.id,reference:o.reference,status:o.status,payment_status:o.payment_status,created_at:'2026-12-10T00:00:00Z',incidents_open:0,
+        items:(api.details[o.id]?.items||[]).map((i,n)=>({id:o.id+'-'+n,product:i.produit,quantity:i.quantity,ready:n===0?o.relay_ready_units:0,handed:n===0?o.relay_handed_units:0,shipped:0,received:0,article_references:[]}))
+      }));
+      return r.fulfill({json:{orders:orders.slice(offset,offset+limit),offset,limit,has_more:orders.length>offset+limit}});
+    }
     if (u.pathname === '/api/relay/orders') return r.fulfill({ json: api.orders });
     if (u.pathname.startsWith('/api/relay/orders/')) { const d = api.details[decodeURIComponent(u.pathname.split('/').pop())]; return d ? r.fulfill({ json: d }) : r.fulfill({ status: 404, body: '' }); }
     if (u.pathname === '/api/relay/incidents') return r.fulfill({ json: api.incidents });

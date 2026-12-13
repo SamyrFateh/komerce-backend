@@ -80,3 +80,46 @@ describe('Commerce V43 : le module rend les lecteurs E ; aucun KPI inventé', ()
     expect(none).not.toMatch(/<div class="value[^"]*">0<\/div>/); expect(none).toContain('Non projeté');
   });
 });
+
+describe('R-B2 : Pilotage et Commerce partagent le format monétaire exact du serveur', () => {
+  const pilot = require('../../scripts/v43-front/pilot-reader.js');
+  const commerce = require('../../scripts/v43-front/commerce-reader.js');
+  const shared = require('../../scripts/v43-front/kpi-money.js');
+  const normalized = value => value?.replace(/[\u202f\u00a0]/g, ' ');
+  test.each([
+    ['1234.56', 'EUR', '1 234,56 EUR'],
+    ['12.34', 'ETB', '12,34 ETB'],
+    ['1234', 'KMF', '1 234 KMF'],
+    ['1234.5', 'XAF', '1 234,5 XAF'],
+    ['0', 'EUR', '0,00 EUR'],
+    ['-0.125', 'EUR', '-0,125 EUR'],
+    ['9007199254740993.99', 'USD', '9 007 199 254 740 993,99 USD'],
+  ])('%s %s : aucune perte ni conversion', (value, currency, expected) => {
+    expect(pilot.fmt).toBe(shared.fmt);
+    expect(commerce.fmt).toBe(shared.fmt);
+    expect(normalized(shared.fmt(value, currency))).toBe(expected);
+  });
+  test.each([[null,'EUR'], ['', 'EUR'], ['12',null], ['NaN','EUR'], ['12','XXX']])('absence ou montant invalide %s %s ne fabrique pas de zéro', (value, unit) => {
+    expect(shared.fmt(value, unit)).toBeNull();
+  });
+});
+
+
+describe('R-B4 : compteurs partagés, zéro réel et absence distingués', () => {
+  const pilot=require('../../scripts/v43-front/pilot-reader.js');
+  const commerce=require('../../scripts/v43-front/commerce-reader.js');
+  const shared=require('../../scripts/v43-front/kpi-money.js');
+  test.each([[0,'0'],['0','0'],['9007199254740993','9007199254740993'],[null,null],[undefined,null],['',null],[false,null],['NaN',null],[-1,null],[1.5,null]])('count(%s) = %s', (value,expected)=>expect(shared.count(value)).toBe(expected));
+  test('les deux lecteurs projettent le même contrat de compteur',()=>{
+    const h={esc:String}, base={role:'admin',market:'KM',period:'30 jours'};
+    const p=pilot.make({...base,kpis:{alerts:{value:0},delays:{value:''}}},h,'Comores');
+    expect(p.has('alerts')).toBe(true);
+    expect(p.metric('alerts')).toBe('0');
+    expect(p.has('delays')).toBe(false);
+    expect(p.metric('delays')).toBe('Non projeté');
+    const c=commerce.make({...base,kpis:{orders:'0'},buyers:{paid:false},products:[{name:'A',quantity:0},{name:'B',quantity:''}]},h,'Comores');
+    expect(c.metric('orders')).toBe('0');
+    expect(c.has('buyers')).toBe(false);
+    expect(c.assortment()).toEqual([['A','0','Non projeté'],['B','Non projeté','Non projeté']]);
+  });
+});

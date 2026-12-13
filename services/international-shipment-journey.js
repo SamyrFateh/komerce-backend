@@ -15,6 +15,7 @@
  */
 'use strict';
 const db = require('../db');
+const { generateShipmentRef } = require('../utils/reference');
 const boxShipment = require('./hub-box-shipment-service');
 const custodyScans = require('./hub-box-custody-scans');
 const customsService = require('./customs-shipment-service');
@@ -58,6 +59,7 @@ function date(value){
     fail(400,'JOURNEY_INVALID_DATE','Date YYYY-MM-DD requise');
   return v;
 }
+const MAX_REF_ATTEMPTS=5;
 function actorOk(actor,roles){
   if(!actor||!actor.id||!roles.includes(actor.role))fail(403,'JOURNEY_ROLE_FORBIDDEN','Acteur non habilité');
 }
@@ -83,7 +85,9 @@ async function evidence(client,s,type,actor,proof,from,to,payload={},notes=null)
 // Opening a Hub preparation dossier is not evidence of a physical handover.
 async function open(market,actor,input={},database=db){
   marketOk(market);actorOk(actor,['admin','agent_hub']);
-  const reference=ref(input.reference);
+  // Référence fournie : comportement historique ; absente : générée par le serveur (EXP-YYYY-NNNN).
+  const supplied=typeof input.reference==='string'?input.reference.trim():input.reference;
+  const provided=supplied===undefined||supplied===null||supplied===''?null:ref(supplied);
   const hubUnitIds=Array.isArray(input.hub_unit_ids)?input.hub_unit_ids.map(x=>String(x||'').trim()):[];
   if(hubUnitIds.length>500||new Set(hubUnitIds).size!==hubUnitIds.length)
     fail(400,'JOURNEY_HUB_UNITS_INVALID','Au maximum 500 cartons uniques');
@@ -93,9 +97,24 @@ async function open(market,actor,input={},database=db){
     let boxes=[];
     try{boxes=await boxShipment.lockAttachableBoxes(client,{marketId:market.id,unitIds:hubUnitIds});}
     catch(e){throw toJourneyError(e);}
-    const {rows:[s]}=await client.query(
-      'INSERT INTO international_shipments(market_id,reference,forwarder_name,transport_mode,created_by,hub_draft) VALUES ($1,$2,NULL,NULL,$3,TRUE) RETURNING *',
-      [market.id,reference,String(actor.id)]);
+    const insertSql='INSERT INTO international_shipments(market_id,reference,forwarder_name,transport_mode,created_by,hub_draft) VALUES ($1,$2,NULL,NULL,$3,TRUE) RETURNING *';
+    let s;
+    if(provided){
+      ({rows:[s]}=await client.query(insertSql,[market.id,provided,String(actor.id)]));
+    }else{
+      // Collision (référence saisie à la main auparavant) : nouvelle tentative bornée, isolée par SAVEPOINT.
+      for(let attempt=1;!s;attempt++){
+        const generated=await generateShipmentRef(client);
+        await client.query('SAVEPOINT journey_ref');
+        try{
+          ({rows:[s]}=await client.query(insertSql,[market.id,generated,String(actor.id)]));
+          await client.query('RELEASE SAVEPOINT journey_ref');
+        }catch(e){
+          await client.query('ROLLBACK TO SAVEPOINT journey_ref');
+          if(!e||e.code!=='23505'||attempt>=MAX_REF_ATTEMPTS)throw e;
+        }
+      }
+    }
     try{await boxShipment.insertBoxLinks(client,{shipmentId:s.id,units:boxes,actor});}
     catch(e){throw toJourneyError(boxShipment.translate(e));}
     await client.query(
@@ -207,6 +226,30 @@ async function updateTracking(market,actor,reference,body={},database=db){
     await evidence(client,s,'tracking_updated',actor,proof,s.stage,s.stage,
       {tracking_reference:next[0],container_reference:next[1],bill_of_lading_ref:next[2],eta:nextEta});
     return {reference:s.reference,tracking_reference:next[0],estimated_arrival_at:nextEta};
+  });
+}
+// Depart previsionnel (Direction Hub / admin) : modifiable tant que le dossier est hub_ready, date future, change trace en evenement.
+async function setPlannedDeparture(market,actor,reference,body={},database=db,now=()=>new Date()){
+  marketOk(market);actorOk(actor,['admin','agent_hub','market_operator']);
+  const raw=body.planned_departure_at;
+  if(raw===undefined)fail(400,'JOURNEY_PLANNED_DEPARTURE_REQUIRED','Date de départ prévue requise (null pour effacer)');
+  let next=null;
+  if(raw!==null){
+    const ms=typeof raw==='string'?Date.parse(raw):NaN;
+    if(!Number.isFinite(ms))fail(400,'JOURNEY_INVALID_DATE','Date ISO requise');
+    if(ms<=now().getTime())fail(400,'JOURNEY_PLANNED_DEPARTURE_PAST','La date de départ prévue doit être future');
+    next=new Date(ms);
+  }
+  return transact(database,async client=>{
+    const s=await get(client,market,reference,true);
+    if(s.stage!=='hub_ready')fail(409,'JOURNEY_PLANNED_DEPARTURE_STAGE','Départ prévu modifiable uniquement au stade hub_ready');
+    const prev=s.planned_departure_at?new Date(s.planned_departure_at).toISOString():null;
+    const nextIso=next?next.toISOString():null;
+    await client.query('UPDATE international_shipments SET planned_departure_at=$3,updated_at=now() WHERE id=$1 AND market_id=$2',[s.id,market.id,next]);
+    await client.query(
+      "INSERT INTO international_shipment_events(shipment_id,event_type,from_stage,to_stage,proof_ref,actor_id,payload) VALUES ($1,'planned_departure_set',$2,$2,NULL,$3,$4::jsonb)",
+      [s.id,s.stage,String(actor.id),JSON.stringify({from:prev,to:nextIso})]);
+    return {reference:s.reference,planned_departure_at:nextIso};
   });
 }
 async function recordFreight(market,actor,reference,body={},database=db){
@@ -419,5 +462,5 @@ async function detail(market,reference,database=db){
     customs_reference:customs?.customs_reference??null,customs_paid_kmf:customs?.customs_paid_kmf??null,
     customs_status:customs?.customs_status??null},hub_units:[...boxes.values()],box_journey,events:events.rows,charges:charges.rows};
 }
-module.exports={STAGES,STAGE_ROLES,FEE_TYPES,JourneyError,open,transition,updateTracking,recordFreight,linkCustoms,declareCustoms,recordCost,list,detail,deriveBoxStatus,summarizeBoxes,loadBoxJourney,
+module.exports={STAGES,STAGE_ROLES,FEE_TYPES,JourneyError,open,transition,updateTracking,setPlannedDeparture,recordFreight,linkCustoms,declareCustoms,recordCost,list,detail,deriveBoxStatus,summarizeBoxes,loadBoxJourney,
   _internals:{ref,date,number,actorOk}};

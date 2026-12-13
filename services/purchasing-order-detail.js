@@ -20,6 +20,7 @@
 const db = require('../db');
 const { getGroupedPurchaseOrder } = require('./purchasing-grouped-service');
 const {readEligibility} = require('./g6-recipe-po-cancel-service');
+const localRecipe=require('./g6-local-recipe-scope-guard');
 
 // One statement gives the execution collections a shared PostgreSQL snapshot.
 // Explicit columns exclude raw facts/messages. Collections keep their identities:
@@ -87,7 +88,9 @@ async function getPurchaseOrderDetail(poId, q = db) {
   const { rows: [{ execution }] } = await q.query(EXECUTION_SQL, [detail.purchase_order.id]);
   const g6_recipe = ['notified','confirmed'].includes(detail.purchase_order.status)
     ? await readEligibility(poId,q) : {eligible:false};
-  return { ...detail, supplier_execution: execution, g6_recipe };
+  const local=detail.lines?.some(line=>line.simulation_scope===localRecipe.SCOPE)
+    ? {local_recipe:await localRecipe.readEligibility(q,detail.purchase_order)}:{};
+  return { ...detail, supplier_execution: execution, g6_recipe, ...local };
 }
 
 module.exports = { getPurchaseOrderDetail };

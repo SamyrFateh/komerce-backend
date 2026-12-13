@@ -259,3 +259,32 @@ describe('loadOrder360 — section Coûts & écarts (lecture seule, finance.read
     expect(payload).toHaveProperty('costs', null);
   });
 });
+
+test('Order 360 V2 projects persisted global ordinals per sold line, without exposing internal IDs', async () => {
+  mockQuery.mockImplementation(async (sql) => {
+    if (String(sql).includes('FROM order_reference_units')) return { rows: [
+      { order_item_id: 'private-line-a', ordinal: 1 },
+      { order_item_id: 'private-line-a', ordinal: 2 },
+      { order_item_id: 'private-line-b', ordinal: 3 },
+    ] };
+    if (String(sql).includes('FROM order_items oi')) return { rows: [
+      { id: 'private-line-b', quantity: 1 },
+      { id: 'private-line-a', quantity: 2 },
+    ] };
+    return { rows: [] };
+  });
+  const result = await service.loadOrder360({ id: 'private-order', reference: 'KM-MO01-B7Q4X00', market_code: 'KM' });
+  expect(result.order).toMatchObject({ reference: 'KM-MO01-B7Q4X00', short_reference: 'B7Q4X00', reference_version: 2 });
+  expect(result.items.map(item => item.article_references.map(unit => unit.article_short_reference))).toEqual([['B7Q4X03'], ['B7Q4X01', 'B7Q4X02']]);
+  expect(result.items[1].article_references[0].article_reference).toBe('KM-MO01-B7Q4X01');
+  expect(JSON.stringify(result)).not.toContain('private-');
+  expect(result.data_quality.source_tables).toContain('order_reference_units');
+  expect(mockQuery.mock.calls.find(([sql]) => String(sql).includes('FROM order_reference_units'))[1]).toEqual(['private-order']);
+});
+
+test('Order 360 legacy projection does not read V2 reservations or invent short references', async () => {
+  mockQuery.mockResolvedValue({ rows: [] });
+  const result = await service.loadOrder360({ id: 'legacy-order', reference: 'KLEGC6F', market_code: 'KM' });
+  expect(result.order).not.toHaveProperty('short_reference');
+  expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('FROM order_reference_units'))).toBe(false);
+});

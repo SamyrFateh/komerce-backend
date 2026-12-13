@@ -85,9 +85,8 @@
   function customsGestures(s) {
     const shipment = s.journey?.shipment;
     const ref = () => inp('reference', 'Dossier international', ' readonly value="' + esc(shipment?.reference) + '"');
-    const dossier = inp('customs_reference', 'Référence douane', ' required');
     const currency = ' type="number" min="0" step="any" required';
-    return '<div class="panel shipping-action-form" data-wform="createCustoms"><h3>Créer un dossier de douane</h3>' + dossier
+    return '<div class="panel shipping-action-form" data-wform="createCustoms"><h3>Créer un dossier de douane</h3><p>La référence du dossier est générée par le serveur.</p>'
       + inp('shipment_date', 'Date d’expédition', ' type="date" required')
       + inp('cif_value_kmf', 'Valeur CIF (KMF)', currency)
       + btn('createCustoms', 'Créer le dossier de douane') + '</div>'

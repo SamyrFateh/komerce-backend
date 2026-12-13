@@ -101,11 +101,8 @@ function normalizeFormItem(item, supplierName, sourceKind = 'supplier') {
   );
 
   const centralHubManual = sourceKind === 'central_hub_manual';
-  if (centralHubManual && item.supplier_product_id) {
-    errors.push('source fournisseur réel à saisir uniquement à la confirmation d’achat');
-  }
-  if (centralHubManual && Object.prototype.hasOwnProperty.call(item, 'sellable_units')) {
-    errors.push('SKU fournisseur à saisir uniquement à la confirmation d’achat');
+  if (centralHubManual) {
+    errors.push('CATALOG_REAL_SUPPLIER_REQUIRED : le fournisseur réel doit être référencé avant la vente.');
   }
   const obj = {
     ...(centralHubManual ? { source_kind: 'central_hub_manual' } : { supplier_name: supplierName }),

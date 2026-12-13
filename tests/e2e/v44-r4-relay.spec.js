@@ -85,7 +85,12 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   await cash.click();
   await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   await tab('Réception & tri');
+  await expect(app.locator('.scannerbar')).toBeVisible();
+  await expect(app.locator('.scannerbar')).toHaveCSS('position', 'static');
+  await expect(frame.locator('#scanDock')).toBeHidden();
   await button('phone-toggle').click();
+  await expect(frame.locator('#phoneScan')).toBeVisible();
+  await expect(frame.locator('#scanDock')).toBeHidden();
   await scan('KB-TEST-1');
   await expect(toast).toContainText('KOMBOX reconnue');
   await scan('L1');
@@ -119,4 +124,91 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
     '/api/pickup/client-session/' + sid + '/scan',
     '/api/pickup/client-session/' + sid + '/confirm',
   ]);
+});
+
+test('SAV canonique V44 : recherche, reprise et formulaire lisibles sans écriture', async ({ page }) => {
+  const ref = 'KTEST01', writes = [];
+  const api = apiFromRows([{
+    ref, client: 'C1', name: 'Client Relais', rail: 'cash', paid: true, amount: 500,
+    facts: { ready: 0, handed: 1, total: 1 }, items: [{ name: 'Article test', qty: 1 }],
+  }], { relayName: 'Relais B', market: 'KM' });
+  await mountRelay(page, { api, relay: { ...RELAY, name: 'Relais B', market_code: 'KM' }, writes, v44: true });
+  await page.route(/\/api\/relay\/returns(?:\?.*)?$/, route => route.fulfill({ json: {
+    requests: [{ id: 'sav-1', order_reference: ref, product_name: 'Article test',
+      return_quantity: 1, return_reason: 'damaged', status: 'open' }],
+  } }));
+  await page.route(/\/api\/relay\/returns\/eligible\?/, route => route.fulfill({ json: {
+    order: { reference: ref }, items: [{ id: 'item-1', product_name: 'Article test', remaining_returnable: 1 }],
+  } }));
+  const frame = page.frameLocator('#integrated-host iframe');
+  await frame.getByRole('button', { name: 'Retours & SAV', exact: true }).click();
+  const sav = frame.locator('[data-v44-relay-sav]');
+  const root = sav.locator('[data-relay-return-requests]');
+  const create = root.locator('[data-relay-return-create]');
+  const intake = root.locator('[data-relay-return-intake]');
+  await expect(create).toBeHidden();
+  await expect(intake).toBeVisible();
+  await expect(root).toContainText('À examiner');
+  await root.locator('[data-relay-return-reference]').fill(ref);
+  await root.getByRole('button', { name: 'Rechercher', exact: true }).click();
+  await expect(create).toBeVisible();
+  await create.getByRole('textbox', { name: 'Commentaire SAV' }).fill('Commentaire de contrôle');
+  for (const width of [1440, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const form of [create, intake]) {
+      await expect(form).toHaveCSS('display', 'grid');
+      for (const input of await form.locator('input, select, textarea').all()) {
+        await expect(input).toHaveCSS('box-sizing', 'border-box');
+      }
+      const geometry = await form.evaluate(node => ({
+        inside: [...node.querySelectorAll('input, select, textarea, button')].every(control => {
+          const a = control.getBoundingClientRect(), b = node.getBoundingClientRect();
+          return a.width > 0 && a.left >= b.left - 1 && a.right <= b.right + 1 && a.height >= 40;
+        }),
+      }));
+      expect(geometry.inside).toBe(true);
+    }
+    await expect(create.getByRole('textbox', { name: 'Commentaire SAV' })).toHaveValue('Commentaire de contrôle');
+  }
+  expect(writes).toEqual([]);
+});
+
+test('V44 suivi par commande : données personnelles uniquement après demande et effacement',async({page})=>{
+  const writes=[],reads=[],ref='KTRACK01';
+  const api=apiFromRows([{ref,client:'C1',name:'Identité privée',rail:'cash',paid:true,amount:500,
+    facts:{ready:1,handed:0,total:3},items:[{name:'Article arrivé',qty:1},{name:'Article en attente',qty:2}]}],{relayName:'Relais B',market:'KM'});
+  await mountRelay(page,{api,relay:{...RELAY,name:'Relais B',market_code:'KM'},writes,reads,v44:true,
+    onWrite:async(method,path)=>path.endsWith('/identity')?{json:{name:'Identité privée',phone:'+2690000000'}}:{status:405,json:{error:'Écriture inattendue'}}});
+  const frame=page.frameLocator('#integrated-host iframe'),slot=frame.locator('[data-v44-relay-tracking]');
+  await expect(slot).toBeVisible();
+  const card=slot.locator('[data-tracking-order="'+ref+'"]');
+  await expect(card).toContainText('Disponibilité partielle');
+  expect(reads).not.toContain('/api/relay/orders');
+  expect(reads.some(p=>p.startsWith('/api/relay/orders/'))).toBe(false);
+  expect(writes).toEqual([]);
+  await expect(slot).not.toContainText('Identité privée');
+  await card.locator('summary').click();
+  await expect(card).toContainText('Article arrivé');
+  await expect(card).toContainText('Article en attente');
+  await expect(card.locator('.v44-product-thumbnail')).toHaveCount(2);
+  await expect(card.getByText('Photo non disponible',{exact:true})).toHaveCount(2);
+  await card.getByRole('button',{name:'Consulter l’identité du client'}).click();
+  await expect(card).toContainText('Identité privée');
+  expect(writes.map(x=>x.path)).toEqual(['/api/relay/tracking/'+api.orders.orders[0].id+'/identity']);
+  await card.locator('summary').click();
+  await expect(card).not.toContainText('Identité privée');
+  await card.locator('summary').click();
+  await expect(card).not.toContainText('Identité privée');
+  for(const width of [1440,390]){
+    await page.setViewportSize({width,height:900});
+    await expect(slot).toBeVisible();
+    expect(await slot.evaluate(node=>node.scrollWidth<=node.clientWidth+2)).toBe(true);
+  }
+  await frame.getByRole('button',{name:/^Encaissements/}).click();
+  await expect(frame.locator('[data-do="v43-cash-open"]')).toHaveCount(0);
+  await expect(frame.locator('#app')).toContainText('Encaissement à la commande');
+  expect(reads).toContain('/api/relay/orders');
+  await frame.getByRole('button',{name:'Suivi des commandes',exact:true}).click();
+  await expect(slot.locator('[data-tracking-order="'+ref+'"]')).toBeVisible();
+  await expect(slot).not.toContainText('Identité privée');
 });

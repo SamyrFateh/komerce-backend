@@ -37,9 +37,12 @@
     return { method: 'POST', url: url(market, 'international', ref, 'tracking'), body };
   }
   const confirmTransit = (market, ref, f) => ({ method: 'POST', url: url(market, 'parcels', ref, 'confirm-transit'), body: s(f && f.notes) ? { notes: s(f.notes) } : {} });
+  /** Retenue / mainlevée douane : routes serveur existantes (hub.supervise prouvée sur le marché pour le responsable de marché). */
+  const holdCustoms = (market, ref, f) => ({ method: 'POST', url: WS + encodeURIComponent(s(market)) + '/customs/shipments/' + encodeURIComponent(s(ref)) + '/hold', body: { reason: s(f.reason) } });
+  const releaseCustoms = (market, ref, f) => ({ method: 'POST', url: WS + encodeURIComponent(s(market)) + '/customs/shipments/' + encodeURIComponent(s(ref)) + '/release', body: s(f && f.note) ? { note: s(f.note) } : {} });
   const createCustoms = (market, f) => ({
     method: 'POST', url: WS + encodeURIComponent(s(market)) + '/customs/shipments',
-    body: { reference: s(f.customs_reference), shipment_date: s(f.shipment_date), cif_value_kmf: Number(f.cif_value_kmf), parcel_refs: [] },
+    body: { ...(s(f.customs_reference) ? { reference: s(f.customs_reference) } : {}), shipment_date: s(f.shipment_date), cif_value_kmf: Number(f.cif_value_kmf), parcel_refs: [] },
   });
   const linkCustoms = (market, ref, f) => ({
     method: 'POST', url: url(market, 'international', ref, 'link-customs'),
@@ -58,6 +61,6 @@
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { boxScan, transition, tracking, confirmTransit, createCustoms, linkCustoms, customsAmount, run };
+  const api = { boxScan, transition, tracking, confirmTransit, holdCustoms, releaseCustoms, createCustoms, linkCustoms, customsAmount, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43ShippingWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

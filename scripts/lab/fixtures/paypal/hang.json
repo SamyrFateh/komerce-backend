@@ -1,0 +1,11 @@
+{
+  "description": "paypal : ne répond jamais",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "*",
+      "path": "/v*",
+      "hang": true
+    }
+  ]
+}

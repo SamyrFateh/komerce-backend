@@ -27,7 +27,7 @@ const { quoteTransportPriceForItem, TransportPricingError } = require('./transpo
 const { applyCanonicalPromotion } = require('./product-admin-service');
 const { centralHubOnOrderSql } = require('./central-hub-on-order');
 
-const { inspectOne } = require('./catalog-media-visual-fr-proof');
+const { inspectOne, localVisualReplaySql } = require('./catalog-media-visual-fr-proof');
 const CONTRACT_VERSION = '1';
 
 // Le label public appartient à la projection catalogue. Un nouveau rail rendu
@@ -233,7 +233,7 @@ function buildCanonicalMedia(catalogMediaRows, requireSourceReview = false) {
     // Do not trust a review if its exact supplier source or options changed.
     const inspected = requireSourceReview
       ? inspectOne({ source_media_id: row.source_media_id, url: row.url,
-        option_values: row.option_values }, review) : null;
+        option_values: row.option_values }, review, { localReplayEligible: row.local_visual_replay_eligible === true }) : null;
     if (requireSourceReview && inspected.ready !== true) return null;
     const presentation = inspected?.ready === true && review?.text_presence === 'PRESENT'
       ? review.french_presentation : null;
@@ -495,7 +495,8 @@ async function getProductDetail(dbClient, productId) {
               vr.source_media_id AS review_source_media_id,
               vr.source_url AS review_source_url, vr.option_values AS review_option_values,
               vr.text_presence, vr.source_transcription, vr.french_translation,
-              vr.french_presentation, vr.reviewed_by, vr.reviewed_at
+              vr.french_presentation, vr.reviewed_by, vr.reviewed_at,
+              ${localVisualReplaySql('cm.product_id')} AS local_visual_replay_eligible
          FROM catalog_media cm
          LEFT JOIN catalog_media_visual_fr_reviews vr ON vr.media_id=cm.id
         WHERE cm.product_id = $1 AND cm.is_active = TRUE

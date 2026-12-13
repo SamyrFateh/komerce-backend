@@ -85,12 +85,25 @@ async function mountShipping({ main = document.getElementById('main'), market, e
     const events = embedded ? main : document;
     events.addEventListener('click', async ev => {
       const b = ev.target.closest && ev.target.closest('[data-w]');
-      if (!b || b.disabled || !state || state.denied || !state.transit) return;
+      if (!b || b.disabled || !state || state.denied) return;
       const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), W = window.V43ShippingWriter, out = form.querySelector('[data-w-out]');
+      const hold = kind === 'holdCustoms' || kind === 'releaseCustoms';
+      if (!hold && !state.transit) return;
       const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
-      if (!['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) { out.textContent = 'Poste en consultation.'; return; }
+      // Listes de choix : un identifiant vide (liste vide) ou hors des options lues est refusé ici, avant tout envoi.
+      if ([...form.querySelectorAll('select[data-pick]')].some(pick => !pick.value || (pick.options && ![...pick.options].some(o => o.value === pick.value)))) { out.textContent = 'Choisissez un élément dans la liste (aucune saisie libre).'; return; }
       const market = state.market;
+      if (hold) {
+        // Responsable de marché : retenir / libérer en douane, seulement avec hub.supervise détenue sur CE marché ; le serveur re-prouve la capability.
+        const supervise = state.role === 'market_operator' && embedded && !reference &&
+          state.caps?.markets?.some(entry => entry.market_code === market && entry.capabilities?.includes('hub.supervise'));
+        if (!supervise) { out.textContent = 'Geste non délégué sur ce marché.'; return; }
+        f.reference = (f.reference || '').trim();
+        const dossier = state.customs?.shipments?.find(row => row.ref === f.reference && row.active);
+        if (!dossier || dossier.held !== (kind === 'releaseCustoms')) { out.textContent = 'Dossier absent de la lecture serveur ou état inchangé.'; return; }
+        if (kind === 'holdCustoms' && (f.reason || '').trim().length < 3) { out.textContent = 'Motif de retenue obligatoire.'; return; }
+      } else if (!['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) { out.textContent = 'Poste en consultation.'; return; }
       const customsAction = ['createCustoms', 'linkCustoms', 'customsAmount'].includes(kind);
       const release = kind === 'transition' && f.to_stage === 'customs_released';
       if (customsAction && (!embedded || reference || state.role !== 'admin')) return;
@@ -102,7 +115,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
       if (reference && (f.reference !== reference || kind === 'confirmTransit')) return;
       if (customsAction && kind !== 'createCustoms' && f.reference !== state.journey?.shipment.reference) return;
       if (!f.reference && kind !== 'createCustoms') { out.textContent = 'Saisissez une référence.'; return; }
-      const factories = { boxScan: () => W.boxScan(market, f.reference, f), transition: () => W.transition(market, f.reference, f), tracking: () => W.tracking(market, f.reference, f), confirmTransit: () => W.confirmTransit(market, f.reference, f) };
+      const factories = { holdCustoms: () => W.holdCustoms(market, f.reference, f), releaseCustoms: () => W.releaseCustoms(market, f.reference, f), boxScan: () => W.boxScan(market, f.reference, f), transition: () => W.transition(market, f.reference, f), tracking: () => W.tracking(market, f.reference, f), confirmTransit: () => W.confirmTransit(market, f.reference, f) };
       if (customsAction) {
         factories.createCustoms = () => W.createCustoms(market, f);
         factories.linkCustoms = () => W.linkCustoms(market, f.reference, f);
@@ -122,7 +135,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
         }
         const r = await W.run(fetch, factories[kind]());
         const msg = (r.code ? r.code + ' · ' : '') + (r.message || '');
-        const journeyRef = ['confirmTransit', 'createCustoms'].includes(kind) ? state.journey?.shipment.reference : f.reference;
+        const journeyRef = hold ? null : ['confirmTransit', 'createCustoms'].includes(kind) ? state.journey?.shipment.reference : f.reference;
         if (!r.ok) {
           if (r.status === 0 || r.status >= 500) recover(market, journeyRef, 'Résultat non confirmé. Relisez le dossier avant toute autre opération.');
           else out.textContent = msg;
@@ -131,7 +144,8 @@ async function mountShipping({ main = document.getElementById('main'), market, e
         try {
           await reread(market, journeyRef);
           const again = (embedded ? main : document).querySelector('[data-wform="' + kind + '"] [data-w-out]');
-          if (again) again.textContent = 'Enregistré par le serveur ; lecture rafraîchie.';
+          const made = kind === 'createCustoms' ? r.data?.result?.shipment?.reference : null;
+          if (again) again.textContent = made ? 'Dossier de douane créé : ' + made + ' (référence générée). Lecture rafraîchie.' : 'Enregistré par le serveur ; lecture rafraîchie.';
         } catch (e) {
           recover(market, journeyRef, 'Enregistré par le serveur ; relecture impossible.');
         }

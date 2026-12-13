@@ -52,6 +52,7 @@ function mockDb({
   queueCount = 3,
   mediaCount = 1,
   sourceMapped = false,
+  supplierQualified = true,
   supplierSkuCount = 1,
   completeSupplierSkus = 1,
   enabledMarkets = 0,
@@ -68,6 +69,11 @@ function mockDb({
           product_id: product.id,
           taxonomy_active: taxonomyActive,
           has_sourcing_candidate: sourceMapped,
+          source_supplier_id: sourceMapped && supplierQualified ? '11111111-1111-4111-8111-111111111111' : null,
+          source_supplier_active: sourceMapped && supplierQualified,
+          source_supplier_deleted_at: null,
+          source_supplier_platform: sourceMapped ? 'cj' : null,
+          source_supplier_system_key: null,
           supplier_name: sourceMapped ? 'CJdropshipping' : null,
           supplier_product_id: sourceMapped ? 'CJ-1' : null,
           normalized_source_contract: sourceMapped ? { schema_version: '2' } : null,
@@ -212,6 +218,17 @@ describe('approveProduct', () => {
       },
     });
     expect(activateProductSkuInventoryModel).not.toHaveBeenCalled();
+  });
+
+  it('422 sourcing : fournisseur réel non qualifié, aucune activation ni écriture de publication', async () => {
+    const { q, calls } = mockDb({ product: candidateRow(), sourceMapped: true, supplierQualified: false });
+    const result = await approval.approveProduct(q, PRODUCT_ID, { id: 'admin-1' });
+    expect(result).toMatchObject({ status: 422, body: {
+      code: 'catalog_certification_failed',
+      reasons: expect.arrayContaining(['qualified_supplier_required']),
+    } });
+    expect(activateProductSkuInventoryModel).not.toHaveBeenCalled();
+    expect(calls.find(call => call.sql.startsWith('UPDATE products'))).toBeUndefined();
   });
 
   it('422 sourcing : aucune publication si une des images manque de revue humaine', async () => {

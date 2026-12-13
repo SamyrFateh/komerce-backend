@@ -42,7 +42,8 @@ describeDb('Hub P0 — chaîne d\'approvisionnement complète (REAL_DB)', () => 
     const productId = id();
     await q(`INSERT INTO products(id,name,price_kmf,cost_kmf,volume_cm3,stock,price_aed,inventory_model)
              VALUES($1,$2,10000,3000,1000,0,100,'SKU')`, [productId, `Produit ${label} ${tag}`]);
-    const identity = { provider: 'whatsapp', version: 1, payload: { supplier_sku: `${tag}-${label}` } };
+    // Fixture logistique : fournisseur API en mode manuel, aucun appel externe.
+    const identity = { provider: 'noon', version: 1, payload: { supplier_sku: `${tag}-${label}` } };
     await q(
       `INSERT INTO product_skus(id,product_id,sku,stock,is_active,source,supplier_sku,supplier_unit_ref,supplier_order_identity)
        VALUES($1,$2,$3,0,true,'SUPPLIER',$4,$5,$6::jsonb)`,
@@ -111,8 +112,8 @@ describeDb('Hub P0 — chaîne d\'approvisionnement complète (REAL_DB)', () => 
     await q("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'A','+2693000001','R',$3)", [relaisKm, `R-KM-${tag}`, km]);
     await q("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'A','+2370000001','R',$3)", [relaisCm, `R-CM-${tag}`, cm]);
     supplierA = id(); supplierB = id();
-    await q("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'whatsapp',true)", [supplierA, `Fournisseur A ${tag}`]);
-    await q("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'whatsapp',true)", [supplierB, `Fournisseur B ${tag}`]);
+    await q("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'noon',true)", [supplierA, `Fournisseur A ${tag}`]);
+    await q("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'noon',true)", [supplierB, `Fournisseur B ${tag}`]);
     sku1 = await makeSku('S1');
     sku2 = await makeSku('S2');
   });

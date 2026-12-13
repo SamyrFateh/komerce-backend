@@ -114,9 +114,20 @@ describe('POST /api/payments/paypal/create-order', () => {
     expect(paymentPaypal.createPaypalOrder).not.toHaveBeenCalled();
   });
 
+  it('refuse une commande sans article avant tout appel PayPal', async () => {
+    mockCentralAllowed.mockResolvedValue(true);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 'o1', user_id: null, total_eur: 49.9, payment_status: 'pending' }] });
+    db.query.mockResolvedValueOnce({ rows: [] });
+    const res = await request(app).post('/api/payments/paypal/create-order').send({ order_id: 'o1' });
+    expect(res.status).toBe(409);
+    expect(res.body.reason).toBe('ORDER_ITEMS_REQUIRED');
+    expect(paymentPaypal.createPaypalOrder).not.toHaveBeenCalled();
+  });
+
   it('nominal → 200 et delegue a createPaypalOrder', async () => {
     mockCentralAllowed.mockResolvedValue(true);
     db.query.mockResolvedValueOnce({ rows: [{ id: 'o1', user_id: null, total_eur: 49.9, payment_status: 'pending' }] });
+    db.query.mockResolvedValueOnce({ rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] });
     paymentPaypal.createPaypalOrder.mockResolvedValue({ paypal_order_id: 'PP-1', approve_url: 'https://paypal.com/x' });
 
     const res = await request(app).post('/api/payments/paypal/create-order').send({ order_id: 'o1' });
@@ -144,6 +155,7 @@ describe('POST /api/payments/paypal/capture/:paypalOrderId', () => {
 
   it('capture non-COMPLETED → 409', async () => {
     db.query.mockResolvedValueOnce({ rows: [{ id: 'o1', user_id: null }] });
+    db.query.mockResolvedValueOnce({ rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] });
     paymentPaypal.capturePaypalOrder.mockResolvedValue({ capture_not_completed: true, status: 'PENDING' });
     const res = await request(app).post('/api/payments/paypal/capture/PP-1').send({});
     expect(res.status).toBe(409);
@@ -152,6 +164,7 @@ describe('POST /api/payments/paypal/capture/:paypalOrderId', () => {
 
   it('montant capture incoherent → 409 amount_mismatch', async () => {
     db.query.mockResolvedValueOnce({ rows: [{ id: 'o1', user_id: null }] });
+    db.query.mockResolvedValueOnce({ rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] });
     paymentPaypal.capturePaypalOrder.mockResolvedValue({ amount_mismatch: true, expected: 100, actual: 50 });
     const res = await request(app).post('/api/payments/paypal/capture/PP-1').send({});
     expect(res.status).toBe(409);
@@ -160,6 +173,7 @@ describe('POST /api/payments/paypal/capture/:paypalOrderId', () => {
 
   it('cycle de paiement rejete → 502', async () => {
     db.query.mockResolvedValueOnce({ rows: [{ id: 'o1', user_id: null }] });
+    db.query.mockResolvedValueOnce({ rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] });
     paymentPaypal.capturePaypalOrder.mockResolvedValue({ cycle_rejected: true });
     const res = await request(app).post('/api/payments/paypal/capture/PP-1').send({});
     expect(res.status).toBe(502);
@@ -167,6 +181,7 @@ describe('POST /api/payments/paypal/capture/:paypalOrderId', () => {
 
   it('echec capture PayPal (erreur taggee _paypalCaptureFailed) → 502', async () => {
     db.query.mockResolvedValueOnce({ rows: [{ id: 'o1', user_id: null }] });
+    db.query.mockResolvedValueOnce({ rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] });
     const err = new Error('PayPal API down');
     err._paypalCaptureFailed = true;
     paymentPaypal.capturePaypalOrder.mockRejectedValue(err);
@@ -176,6 +191,7 @@ describe('POST /api/payments/paypal/capture/:paypalOrderId', () => {
 
   it('deja payee (already_paid) → 200 idempotent', async () => {
     db.query.mockResolvedValueOnce({ rows: [{ id: 'o1', user_id: null }] });
+    db.query.mockResolvedValueOnce({ rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] });
     paymentPaypal.capturePaypalOrder.mockResolvedValue({ already_paid: true });
     const res = await request(app).post('/api/payments/paypal/capture/PP-1').send({});
     expect(res.status).toBe(200);
@@ -184,6 +200,7 @@ describe('POST /api/payments/paypal/capture/:paypalOrderId', () => {
 
   it('nominal → 200 et delegue a capturePaypalOrder', async () => {
     db.query.mockResolvedValueOnce({ rows: [{ id: 'o1', user_id: null }] });
+    db.query.mockResolvedValueOnce({ rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] });
     paymentPaypal.capturePaypalOrder.mockResolvedValue({ success: true });
     const res = await request(app).post('/api/payments/paypal/capture/PP-1').send({});
     expect(res.status).toBe(200);

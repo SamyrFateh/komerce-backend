@@ -1,0 +1,11 @@
+{
+  "description": "CJ ne répond jamais (le délai de 15 s du produit doit couper).",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "*",
+      "path": "/api2.0/v1/*",
+      "hang": true
+    }
+  ]
+}

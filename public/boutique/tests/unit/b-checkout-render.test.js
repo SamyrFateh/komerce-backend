@@ -517,3 +517,14 @@ describe('applyIdentityToCard', () => {
     expect(after.textContent).toBe('+2699998877');
   });
 });
+
+test('V2 confirmation displays short reference and retains full order identity separately from cash code',()=>{
+  const body=document.createElement('div');
+  buildOrderSuccessDOM(body,{reference:'KM-MO01-B7Q4X00',short_reference:'B7Q4X00',reference_version:2,cash_ref_code:'CASH123',payment_mode:'cash_relais'});
+  expect(body.querySelector('.k-confirm-ref').textContent).toBe('B7Q4X00');
+  expect(body.querySelector('.k-confirm-ref-block').textContent).toContain('KM-MO01-B7Q4X00');
+  expect(body.querySelector('.k-confirm-cash-code').textContent).toBe('CASH123');
+  buildOrderSuccessDOM(body,{reference:'KLEGC6F'});
+  expect(body.querySelector('.k-confirm-ref').textContent).toBe('KLEGC6F');
+  expect(body.querySelectorAll('.k-confirm-ref-label')).toHaveLength(1);
+});

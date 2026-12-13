@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        timers, database_state, rules
  * @outputs       automatic_transitions, purges, reminders, incident_sla_escalations, continuous_decision_signals
- * @depends       services/economic-sku-rail-selection.js, services/fx-public-reference-feed.js, services/outbox-worker.js, services/cash-reminder-service.js, services/inventory-service.js,
+ * @depends       services/purchasing-retry-service.js, services/economic-sku-rail-selection.js, services/fx-public-reference-feed.js, services/outbox-worker.js, services/cash-reminder-service.js, services/inventory-service.js,
  *                services/mobile-money-reconciliation.js, services/incident-escalation.js,
  *                services/signal-service.js, services/financial-journal-projectors.js, utils/rules.js
  * @db-write      fx_public_reference_quotes, economic_snapshots, pickup_print_tokens, pickup_reveal_codes, revoked_tokens, signals, financial_movements, financial_movement_documents
@@ -204,6 +204,7 @@ function startOperationalCrons() {
   startOutboxWorkerCron(); // HUB-000 F0 — consommateur durable de l'outbox (reçus d'audit)
   startFinancialJournalCron(); // Lot 5 — projection idempotente du journal financier
   startPurchasingCompletionSweepCron(); // H1 — rattrapage des commandes reçues restées ordered
+  startPurchasingRetryCron(); // Lot B — relances d'achat bornees
   if (process.env.KOMERCE_ECONOMIC_SELECTION_AUTO_ENABLED === 'true') startEconomicSelectionCron();
 }
 
@@ -441,9 +442,32 @@ function startPurchasingCompletionSweepCron({ intervalMs = 10 * 60 * 1000, initi
   log.info({ interval_min: intervalMs / 60000 }, 'Purchasing completion sweep cron scheduled');
 }
 
+// Lot B — relances bornees des achats en echec (1/5/15 min puis horaire, echeance calee sur l'expedition).
+// Demarre via startOperationalCrons : desactive par KOMERCE_DISABLE_CRONS=true. Passage toutes les 5 min.
+function startPurchasingRetryCron({ intervalMs = 5 * 60 * 1000, initialDelayMs = 150 * 1000 } = {}) {
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const { runDueRetries } = require('../services/purchasing-retry-service');
+      const res = await runDueRetries();
+      if (res.stopped || res.blocked || res.retried || res.errors) log.info(res, 'Purchasing retry pass');
+    } catch (err) {
+      log.error({ err }, 'Purchasing retry pass failed');
+    } finally {
+      running = false;
+    }
+  };
+  setTimeout(run, initialDelayMs).unref?.();
+  setInterval(run, intervalMs).unref?.();
+  log.info({ interval_min: intervalMs / 60000 }, 'Purchasing retry cron scheduled');
+}
+
 // V4.1 — Machine d'état panier partagé.
 module.exports = {
   startPurchasingCompletionSweepCron,
+  startPurchasingRetryCron,
   startOperationalCrons,
   startPublicFxReferenceCron,
   startCashRelaisCron,

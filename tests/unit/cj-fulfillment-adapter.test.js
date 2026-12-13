@@ -444,3 +444,16 @@ test('placeOrder : refus métier définitif (4xx) rendu tel quel, sans relecture
   await expect(adapter.placeOrder(orderPayload, { cj_execution_authorized: true, invoke })).rejects.toBe(refused);
   expect(invoke).toHaveBeenCalledTimes(1);
 });
+
+test('les appels CJ declarent provider et operation (mesure passive), sans URL ni jeton', async () => {
+  const record = jest.fn();
+  jest.resetModules();
+  jest.doMock('../../services/provider-health-service', () => ({ recordCall: record }));
+  const { withTimeout } = require('../../services/suppliers/http-timeout');
+  await withTimeout(async () => ({ status: 200 }), undefined, { provider: 'cj', operation: 'fulfillment_read' })('https://developers.cjdropshipping.com/x?token=SECRET');
+  jest.dontMock('../../services/provider-health-service');
+  expect(record.mock.calls[0][0]).toMatchObject({ provider: 'cj', operation: 'fulfillment_read', outcome: 'success' });
+  expect(JSON.stringify(record.mock.calls)).not.toMatch(/SECRET|developers/);
+  const src = require('node:fs').readFileSync(require.resolve('../../services/suppliers/cj-fulfillment-adapter'), 'utf8');
+  expect(src).toMatch(/provider: 'cj', operation: method === 'GET' \? 'fulfillment_read' : 'fulfillment_write'/);
+});

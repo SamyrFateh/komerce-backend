@@ -29,6 +29,14 @@ const file = 'eco/eco-boot.js', cfg = ecoCfg, deniedText = 'Prix & économie non
     const r = await boot(file, cfg(async () => ({ denied: false, scope: 'GROUP', market: 'KM', period: '2026-11-01', periods: ['2026-11-01'] }), views));
     expect(views.render).toHaveBeenCalled(); expect(r.parent.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: expect.stringMatching(/^km-v43-/) }), 'http://x');
   });
+  test('RM06 : gestes du responsable de marché montés sur le marché courant avec les capabilities de la session ; aucun montage sur le périmètre Groupe refusé', async () => {
+    const mount = jest.fn(async () => null); const caps = { markets: [{ market_code: 'KM', capabilities: ['pricing.simulate'] }] };
+    await boot(file, { ...cfg(async () => ({ denied: false, scope: 'KM', caps, period: '2026-11-01', periods: ['2026-11-01'] })), extra: { V43EcoPricingActions: { mount } } });
+    expect(mount).toHaveBeenCalledWith(expect.objectContaining({ market: 'KM', caps }));
+    const denied = jest.fn(async () => null);
+    await boot(file, { ...cfg(async () => ({ denied: true, periods: [] })), extra: { V43EcoPricingActions: { mount: denied } } });
+    expect(denied).not.toHaveBeenCalled();
+  });
   test('GET same-origin uniquement, aucun stockage navigateur', () => {
     const t = read(file);
     expect(t).toMatch(/credentials: 'same-origin'/); expect(t).not.toMatch(/method:|localStorage|sessionStorage|indexedDB/);

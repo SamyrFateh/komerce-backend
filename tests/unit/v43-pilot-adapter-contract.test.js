@@ -158,3 +158,14 @@ test('le périmètre délégué pilot exige la capacité sur le marché choisi',
   expect(state.denied).toBe(true);
   expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
 });
+
+
+test('B4 : sous-total journal natif absent ou vide non projeté ; zéro réel conservé', () => {
+  const base={caps:caps('admin'),market:'KM',period:'30 jours'};
+  const unified=fx.unified('KM',model,30);
+  const commerce=fx.commerce('KM',model,30);
+  const build=total=>adapter.build({...base,data:{unified,commerce:{...commerce,
+    collected:{available:true,native_net:[{currency:'KMF',total}],eur_partial:false}}}});
+  for(const missing of [null,undefined,''])expect(build(missing).cash).toBeNull();
+  expect(build(0).cash).toEqual({value:'0',unit:'KMF',partial:false});
+});

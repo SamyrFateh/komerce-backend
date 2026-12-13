@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feat/staging-order-wave-reference
+      - feat/order-article-reference-v2
   workflow_dispatch:
 
 permissions:
@@ -26,7 +27,13 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            public/boutique/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - name: Install Boutique workspace dependencies for canonical preflight
+        if: github.ref == 'refs/heads/feat/order-article-reference-v2'
+        run: npm --prefix public/boutique ci --no-audit --no-fund
       - name: Feature First owner projections
         run: |
           npm run agent:context -- --pack service --feature orders
@@ -35,8 +42,15 @@ jobs:
           npm run arch:impact -- services/relais-mutation-service.js
       - name: Targeted unit tests
         run: npx jest --runInBand --no-coverage tests/unit/order-delivery-wave-service.test.js tests/unit/relais-short-code.test.js tests/unit/order-checkout-persistence.test.js tests/unit/pickup-collection-recorder.test.js tests/unit/order-checkout-service.test.js tests/unit/orders-create-route.test.js tests/unit/hub-operations.test.js tests/unit/hub-bag-box-ui-contract.test.js tests/unit/admin-operations-workspace-route.test.js
-      - name: Canonical PR preflight
+      - name: V2 targeted unit tests
+        if: github.ref == 'refs/heads/feat/order-article-reference-v2'
+        run: npx jest --config jest.unit.config.js --runInBand --no-coverage tests/unit/order-reference-v2.test.js tests/unit/order-360-service.test.js tests/unit/admin-order-360-route.test.js tests/unit/orders-detail.test.js tests/unit/relay-box-expectation.test.js tests/unit/relay-shipment-receipt-scan.test.js tests/unit/local-relay-receipt-service.test.js tests/unit/pickup-client-session.test.js tests/unit/pickup-collection-recorder.test.js tests/unit/relay-pickup-session.test.js tests/unit/dispute-mutation-service.test.js tests/unit/sav-replacement-order.test.js
+      - name: Canonical PR preflight (historical branch)
+        if: github.ref != 'refs/heads/feat/order-article-reference-v2'
         run: npm run pr:preflight
+      - name: Canonical V2 quick preflight before PR
+        if: github.ref == 'refs/heads/feat/order-article-reference-v2'
+        run: npm run pr:preflight -- --quick
 
   migration-postgres:
     runs-on: ubuntu-latest
@@ -65,5 +79,5 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Execute migration 426 twice and verify uniqueness against PostgreSQL 16
+      - name: Execute order-wave and V2 migrations against isolated PostgreSQL 16
         run: npx jest --runInBand --no-coverage tests/integration/order-delivery-wave-migration-postgres.test.js

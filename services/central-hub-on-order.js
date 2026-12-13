@@ -19,25 +19,10 @@ function alias(value){
 /** A qualified stock-zero unit is a procurement promise, not a stock reservation. */
 function centralHubOnOrderSql(productAlias='p',skuAlias='k'){
  const p=alias(productAlias),k=alias(skuAlias);
- return `(
-   ${p}.inventory_model='SKU'
-   AND ${k}.product_id=${p}.id
-   AND ${k}.is_active=TRUE AND ${k}.stock=0
-   AND ${k}.source='MANUAL'
-   AND ${k}.supplier_order_identity IS NULL
-   AND EXISTS (
-    SELECT 1 FROM suppliers hub
-     WHERE hub.id=${p}.procurement_supplier_id AND hub.system_key='central_hub'
-       AND hub.is_active=TRUE AND hub.deleted_at IS NULL
-   )
-   AND EXISTS (
-    SELECT 1 FROM sourcing_candidates hub_sc
-     WHERE hub_sc.product_id=${p}.id
-       AND hub_sc.supplier_id=${p}.procurement_supplier_id
-       AND hub_sc.state='imported_to_catalog'
-       AND hub_sc.normalized_source_contract->>'source_kind'='central_hub_manual'
-   )
- )`;
+ // The old stock-zero, unidentified seller exception is retired.
+ // Standard supplier SKU availability applies even when purchase execution is manual.
+ // Preserve the shared SQL call sites until their replacement; no legacy promise.
+ return '(FALSE)';
 }
 
 async function isCentralHubOnOrderSku(dbClient,productId,skuId){

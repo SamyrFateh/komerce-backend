@@ -2,6 +2,8 @@
 
 /** @test-kind unit @test-runner jest @test-requires none */
 
+jest.mock('../../services/signal-service', () => ({ syncDisputeSignal: jest.fn().mockResolvedValue(null) }));
+const { syncDisputeSignal } = require('../../services/signal-service');
 const disputeMutation = require('../../services/dispute-mutation-service');
 
 function executor() {
@@ -9,6 +11,15 @@ function executor() {
 }
 
 describe('dispute-mutation-service (orders write boundary)', () => {
+  beforeEach(() => syncDisputeSignal.mockClear());
+
+  test('creation projects the persisted dispute on the same executor', async () => {
+    const db = executor();
+    db.query.mockResolvedValueOnce({rows:[{id:'d1',status:'open'}]});
+    await disputeMutation.createProductReturnRequest(db,{orderId:'o1',orderItemId:'i1',quantity:1,reason:'other',actorId:'u1'});
+    expect(syncDisputeSignal).toHaveBeenCalledWith('d1',db);
+  });
+
   test('listDisputesForMarket joint orders et scope au marché', async () => {
     const db = executor();
     db.query.mockResolvedValueOnce({ rows: [{ id: 'd1', status: 'open' }] });
@@ -62,6 +73,7 @@ describe('dispute-mutation-service (orders write boundary)', () => {
     });
     const result = await disputeMutation.updateDisputeWorkflow('d1', 'mkt-cm', { status: 'processing' }, 'u1', db);
     expect(result.after.status).toBe('processing');
+    expect(syncDisputeSignal).toHaveBeenCalledWith('d1', db);
   });
 
   test('transition processing -> resolved pose resolved_by/resolved_at, jamais refund_kmf/refund_eur', async () => {
@@ -76,6 +88,7 @@ describe('dispute-mutation-service (orders write boundary)', () => {
     });
     const result = await disputeMutation.updateDisputeWorkflow('d1', 'mkt-cm', { status: 'resolved', resolution: 'Remboursé hors ligne' }, 'u1', db);
     expect(result.after.status).toBe('resolved');
+    expect(syncDisputeSignal).toHaveBeenCalledWith('d1', db);
   });
 
   test('verrou de dossier, preuve de contrôle et rejeu sans nouvelle écriture',async()=>{
@@ -97,4 +110,23 @@ describe('dispute-mutation-service (orders write boundary)', () => {
     expect(source).not.toMatch(/SET[\s\S]*refund_kmf\s*=/);
     expect(source).not.toMatch(/SET[\s\S]*refund_eur\s*=/);
   });
+});
+
+test('V2 return list projects persisted sold-line references, not an assertion of returned units', async () => {
+  const db = executor();
+  db.query.mockResolvedValueOnce({ rows: [
+    { id: 'd1', type: 'product_return', order_reference: 'KM-MO01-B7Q4X00' },
+    { id: 'd2', type: 'product_return', order_reference: 'KLEGC6F' },
+  ] });
+  db.query.mockResolvedValueOnce({ rows: [{ dispute_id: 'd1', ordinal: 2 }, { dispute_id: 'd1', ordinal: 4 }] });
+  const result = await disputeMutation.listDisputesForMarket('market-km', db);
+  expect(result[0]).toMatchObject({ order_short_reference: 'B7Q4X00', order_reference_version: 2,
+    return_line_article_references: [
+      { article_reference: 'KM-MO01-B7Q4X02', article_short_reference: 'B7Q4X02' },
+      { article_reference: 'KM-MO01-B7Q4X04', article_short_reference: 'B7Q4X04' },
+    ] });
+  expect(result[1]).toEqual({ id: 'd2', type: 'product_return', order_reference: 'KLEGC6F' });
+  expect(db.query.mock.calls[1][0]).toContain('u.order_item_id=d.return_order_item_id');
+  expect(db.query.mock.calls[1][0]).toContain('o.market_id=$1');
+  expect(db.query.mock.calls[1][1]).toEqual(['market-km', ['d1']]);
 });

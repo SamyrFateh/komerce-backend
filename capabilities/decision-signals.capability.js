@@ -31,6 +31,7 @@ module.exports = {
       'Action Center Canonical global : uniquement les signaux market_id NULL',
       'Action Center Canonical pays : projection et lifecycle bornes a un Market ID resolu serveur',
       'identite d’un fait actif : signal_type + market_id + entity_type + entity_id',
+      'client_dispute_open : projection du litige ouvert/en cours, même marché canonique, réconciliation des dossiers historiques, fermeture par la source',
     ],
     out: [
       'aucune decision metier engageante : la capability detecte, elle ne tranche aucun statut de commande, colis ou wallet',
@@ -123,6 +124,7 @@ module.exports = {
       "infrastructure (acces DB et transaction partagée)",
       "logistics (lecture ou orchestration logistique)",
       "purchasing (lecture de la population canonique supplier_payment_review ; aucune mutation du paiement fournisseur)",
+      "orders (lecture seule des litiges et du marché de la commande, aucun statut métier modifié)",
       "business-rules (lecture du referentiel de regles metier)",
       "market-delegation (resolution serveur du Market ID, capability dashboard.market.read / decision_signal.manage et audit des mutations pays)",
       "payments (services/cash-deposit-service.js — couverture cash canonique UNCOVERED_COLLECTIONS_CTE : seul un depot verifie couvre un encaissement ; lecture seule, aucune mutation de depot)",

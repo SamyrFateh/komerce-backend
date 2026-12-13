@@ -518,3 +518,19 @@ describe('computeMarketMaturityWatermark — bornes canoniques obligatoires', ()
     ]);
   });
 });
+
+// M01 consolidation: native shipment facts cannot imply article cost attribution.
+describe('native V44 shipment maturity — M01',()=>{
+  const evidence=()=>baseEvidence({import_item_count:1,local_item_count:0});
+  const native={item_id:'item-1',ordered_qty:1,shipment_id:'shipment-1',box_id:'box-1',placed_qty:1,scope_ok:true,stage:'relay_received',expected_qty:1,received_qty:1,incident_id:null,relay_ok:true,receipt_proven:true,customs_known:true,freight_known:true,financially_closed:true};
+  test.each([
+    ['closed',{},true],['stale',{financially_closed:false},false],['partial receipt',{received_qty:0},false],['foreign market',{scope_ok:false},false],
+  ])('%s preserves the order cost attribution gate',async(_name,patch,closed)=>{
+    const client={query:jest.fn().mockResolvedValueOnce({rows:[evidence()]}).mockResolvedValueOnce({rows:[{...native,...patch}]})};
+    const r=await getOrderMaturity('order-1',client);
+    expect(r.v44_shipment_maturity.shipment_financial_close).toBe(closed);
+    expect(r.mature).toBe(false);
+    expect(r.blocking_reasons).toContain('v44_order_cost_attribution_pending');
+    expect(r.v44_shipment_maturity.item_cost_allocation_proven).toBe(false);
+  });
+});

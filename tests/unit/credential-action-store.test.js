@@ -16,3 +16,9 @@ test('tokens are represented by hashes in persistence', async () => {
   expect(db.query).toHaveBeenCalledTimes(2);
   expect(db.query.mock.calls[1][1][1]).not.toEqual(issued.token);
 });
+
+test('révocation des liens d’un compte sans lecture ni stockage de secret',async()=>{
+ const db={query:jest.fn().mockResolvedValue({rowCount:2})};
+ await store.revokeUserActionTokens(db,'target');
+ expect(db.query).toHaveBeenCalledWith(expect.stringContaining('consumed_at IS NULL'),['target']);
+});

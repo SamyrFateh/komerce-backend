@@ -107,7 +107,21 @@ async function generateParcelRef(db) {
   return `KOM-P-${year}-${String(rows[0].seq).padStart(6, '0')}`;
 }
 
+/**
+ * Génère une référence dossier de douane : CUS-YYYYMMDD-XXXXXX (6 car. crypto, alphabet sans ambiguïté).
+ * Sans séquence DB (aucune migration) : l'unicité repose sur la contrainte UNIQUE + nouvelle tentative de l'appelant.
+ * @returns {string}
+ */
+function generateCustomsRef() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.randomBytes(6);
+  let suffix = '';
+  for (let i = 0; i < 6; i++) suffix += chars[bytes[i] % chars.length];
+  return `CUS-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${suffix}`;
+}
+
 module.exports = {
+  generateCustomsRef,
   generateOrderRef,
   generateCashCode,
   generateBasketCode,

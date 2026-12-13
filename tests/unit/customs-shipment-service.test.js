@@ -337,11 +337,9 @@ describe('createShipment — guard 400', () => {
     query: jest.fn(),
   });
 
-  it('lève err.status=400 si reference manquant', async () => {
+  it('lève err.status=400 si shipment_date manquant (reference est désormais générée)', async () => {
     await expect(createShipment(makePoolDb(), {
-      shipment_date: '2026-01-01',
       cif_value_kmf: 100,
-      customs_paid_kmf: 20,
     }, 'user-1')).rejects.toMatchObject({ status: 400 });
   });
 

@@ -1,0 +1,35 @@
+{
+  "description": "SMS/WhatsApp (authkey.io, Meta Graph) et e-mail (Brevo) acceptés.",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/restapi/requestjson.php",
+      "status": 200,
+      "body": {
+        "Status": "Success",
+        "MessageID": "lab-authkey-{{seq}}"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "re:/messages$",
+      "status": 200,
+      "body": {
+        "messaging_product": "whatsapp",
+        "messages": [
+          {
+            "id": "wamid.LAB{{seq}}"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v3/smtp/email",
+      "status": 201,
+      "body": {
+        "messageId": "<lab-{{seq}}@lab.invalid>"
+      }
+    }
+  ]
+}

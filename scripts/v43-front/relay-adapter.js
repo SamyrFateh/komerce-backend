@@ -14,6 +14,16 @@
   const NP = 'Non projeté';
   const ROLES = Object.freeze(['agent_relais', 'admin', 'market_operator']);
   const CONSULT = Object.freeze({ agent_relais: false, admin: true, market_operator: true });
+  // Responsable de marché : gestes d'exécution relais déduits des capabilities effectives par marché (session/capabilities), jamais du rôle.
+  const EXEC = Object.freeze({ receive: 'execution.parcel.receive', cash: 'execution.cash.confirm', collect: 'execution.parcel.collect' });
+  function execution($caps) {
+    if ($caps.role !== 'market_operator') return null;
+    const held = {};
+    for (const [key, capability] of Object.entries(EXEC)) {
+      held[key] = [...new Set(($caps.markets || []).filter($m => ($m.capabilities || []).includes(capability)).map($m => $m.market_code))].sort();
+    }
+    return held;
+  }
   const safe = s => String(s || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
   const money = (amount, currency) => (amount == null || !currency ? null : { amount, currency });
 
@@ -25,7 +35,7 @@
   }
 
   /** Fonction pure : (capacités, commandes, détails par id, incidents, tableau de bord, encaissements, dépôts, garde) -> état. */
-  function build({ caps: $caps, orders: $orders, details = {}, incidents: $inc, dashboard: $dash, collections: $col, deposits: $dep, custody, workspaces, shipments }) {
+  function build({ caps: $caps, orders: $orders, details = {}, incidents: $inc, dashboard: $dash, collections: $col, deposits: $dep, custody, workspaces, shipments, relays = {} }) {
     if (!$caps || !ROLES.includes($caps.role) || !Array.isArray($caps.destinations) || !$caps.destinations.includes('relay')) return { denied: true, role: $caps ? $caps.role : null };
     if ($caps.role === 'agent_relais' && !$caps.relay) return { denied: true, role: $caps.role, reason: 'relay_unassigned' };
     const product = {}, names = {}, rows = [];
@@ -68,6 +78,10 @@
       const mine = $k => $caps.role !== 'agent_relais' || $k.relais_name === $caps.relay.name;
       workspace.markets[code] = !$w || !$w.scope || $w.scope.code !== code || !$w.summary || !$w.queues || !$w.queues.relay ? null : {
         toReceive: $w.summary.relay_to_receive, toCollect: $w.summary.relay_to_collect,
+        // Source: canonical local_receipt_pending queue, exact relay ID (never display-name authority).
+        localReceiptPending: !Array.isArray($w.queues.relay.local_receipt_pending) ? null : $w.queues.relay.local_receipt_pending
+          .filter(row => $caps.role === 'agent_relais' && String(row.relais_id) === String($caps.relay.relais_id) && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(row.id)) && typeof row.reference === 'string')
+          .map(row => ({ id: row.id, ref: row.reference, items: row.item_count })),
         parcels: ($w.queues.relay.to_collect || []).filter(mine).map($k => ({ ref: $k.reference, order: $k.order_ref, status: $k.status, items: $k.item_count })),
         incoming: ($w.queues.relay.to_receive || []).filter(mine).map($k => ({ ref: $k.reference, order: $k.order_ref, status: $k.status, items: $k.item_count })) };
     }
@@ -81,7 +95,7 @@
       _product: product, _upstream: { orders: [], details: {} }, _session: { label: null }, _markets: [],
       _context: { consultation: CONSULT[$caps.role] !== false, market: 'KM' },
       _relay: { orders: rows, names, label, currency: currencies.size === 1 ? [...currencies][0] : null, cashLabel, cashCount: kpi ? kpi.cash_a_encaisser : null,
-        custody: guard, reads: { collections: !!$col, deposits: !!$dep, incidents: !!$inc, dashboard: !!$dash }, kombox, workspace, role: $caps.role, marketCodes: marketCodes($caps), canScan: $caps.role === 'agent_relais', relaisId: $caps.relay ? $caps.relay.relais_id : null } };
+        custody: guard, reads: { collections: !!$col, deposits: !!$dep, incidents: !!$inc, dashboard: !!$dash }, kombox, workspace, role: $caps.role, ...(execution($caps) ? { exec: execution($caps) } : {}), marketCodes: marketCodes($caps), relays, canScan: $caps.role === 'agent_relais', relaisId: $caps.relay ? $caps.relay.relais_id : null } };
   }
 
   /** Lectures existantes. Un refus de la garde cash (rôle sans finance.read) n'est pas une erreur : « Non projeté ». */
@@ -142,7 +156,16 @@
       workspaces[code] = await optional(base + encodeURIComponent(code));
       shipments[code] = await optional(base + encodeURIComponent(code) + '/relay-shipments');
     }
-    return build({ caps, orders, details, incidents, dashboard, collections, deposits, custody, workspaces, shipments });
+    // Liste des relais du marché pour la session de retrait du responsable de marché : lecture existante network.read (null = non délégué, saisie conservée ; error = lecture en échec).
+    const relays = {};
+    for (const code of execution(caps)?.collect || []) {
+      if (!(caps.markets || []).some(entry => entry.market_code === code && entry.capabilities?.includes('network.read'))) { relays[code] = null; continue; }
+      try {
+        const net = await fetchJson('/api/market-delegation/markets/' + encodeURIComponent(code) + '/network/relais');
+        relays[code] = net?.market?.code === code && Array.isArray(net.relais) ? { rows: net.relais.filter(r => r && r.id && r.is_active !== false).map(r => ({ id: String(r.id), name: String(r.name || '') })) } : { error: true };
+      } catch (e) { relays[code] = e && (e.status === 401 || e.status === 403) ? null : { error: true }; }
+    }
+    return build({ caps, orders, details, incidents, dashboard, collections, deposits, custody, workspaces, shipments, relays });
   }
 
   /** Marchés à lire : l'agent relais n'a que le marché de son relais affecté (caps.relay.market_code, lu serveur) ; admin / market_operator : leurs marchés autorisés. */

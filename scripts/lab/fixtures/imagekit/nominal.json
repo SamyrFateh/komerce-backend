@@ -1,0 +1,21 @@
+{
+  "description": "Stockage média ImageKit : upload et suppression acceptés.",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/api/v1/files/upload",
+      "status": 200,
+      "body": {
+        "fileId": "lab-file-{{seq}}",
+        "url": "https://ik.imagekit.io/lab/lab-{{seq}}.jpg",
+        "name": "lab.jpg"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/files/*",
+      "status": 204,
+      "body": null
+    }
+  ]
+}

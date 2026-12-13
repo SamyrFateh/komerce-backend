@@ -27,10 +27,14 @@
   const authorize = (id, kind, f) => post(po(id, kind === 'payment' ? 'authorize-payment' : 'authorize-commitment'),
     { proof_ref: s(f.proof_ref), amount: s(f.amount) !== '' && Number.isFinite(Number(s(f.amount).replace(',', '.'))) ? Number(s(f.amount).replace(',', '.')) : s(f.amount), currency: s(f.currency) });
   const confirmPo = (id, f) => post(po(id, 'confirm'), only({}, f, ['supplier_order_id', 'tracking_url', 'tracking_number', 'notes', 'purchase_proof_ref', 'seller_label']));
-  const simulateVendor = (id, lines) => lines
-    ? post(po(id, 'confirm'), { simulated: true, supplier_order_id: 'SIM-STAGING-' + id,
-      purchase_proof_ref: 'SIM-STAGING-ACHAT-' + id, seller_label: 'SIMULATED-STAGING-FOURNISSEUR-' + id, lines })
-    : post(po(id, 'sent'), { simulated: true, channel: 'other', supplier_order_id: 'SIM-STAGING-' + id });
+  const simulateVendor = (id, lines, scope) => {
+    if(scope!==undefined&&scope!=='G6-LOCAL')throw new Error('LOCAL_VENDOR_SCOPE_INVALID');
+    const prefix=scope==='G6-LOCAL'?'LOCAL':'STAGING';
+    return lines
+      ? post(po(id, 'confirm'), { simulated: true, supplier_order_id: 'SIM-'+prefix+'-' + id,
+        purchase_proof_ref: 'SIM-'+prefix+'-ACHAT-' + id, seller_label: 'SIMULATED-'+prefix+'-FOURNISSEUR-' + id, lines })
+      : post(po(id, 'sent'), { simulated: true, channel: 'other', supplier_order_id: 'SIM-'+prefix+'-' + id });
+  };
   const readAnomalies = id => ({method:'GET',url:po(id,'anomalies')});
   const reportAnomaly = (id,line,reason) => post(po(id,'lines/'+e(s(line))+'/anomaly'),{reason:s(reason),notify_clients:false});
   const resolveAnomaly = (id,incident,f) => post(po(id,'anomalies/'+e(s(incident))+'/resolve'),{reference:s(f.reference),action:s(f.action)});
@@ -66,9 +70,13 @@
   const boxUnfill = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/unfill'), moveBody(f, false));
   const boxClose = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/close'), { box_reference_scan: s(f.box_reference_scan), weight_kg: s(f.weight_kg) === '' ? s(f.weight_kg) : Number(s(f.weight_kg).replace(',', '.')) });
   const boxAdvance = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/advance'), { box_qr_scan: s(f.box_qr_scan), label_applied_confirmed: f.label_applied_confirmed === true, to_state: s(f.to_state) });
-  const shipmentOpen = (m, f) => post(ops(m, 'boxes/shipment'), { hub_unit_ids: list(f.hub_unit_ids), reference: s(f.reference) });
+  const shipmentOpen = (m, f) => post(ops(m, 'boxes/shipment'), { hub_unit_ids: list(f.hub_unit_ids), ...(s(f.reference) ? { reference: s(f.reference) } : {}) });
   const boxAttach = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/shipment'), { shipment_reference: s(f.shipment_reference) });
   const boxDetach = (m, unit) => post(ops(m, 'boxes/' + e(s(unit)) + '/detach'), {});
+  /** Routes serveur existantes (garde execution.distribution.run / execution.inventory.assign) ; aucune nouvelle route. */
+  const runDistribution = m => post(ops(m, 'distribution/run'), {});
+  const distributeOrder = (m, reference) => post(ops(m, 'orders/' + e(s(reference)) + '/distribute'), {});
+  const assignInventory = (m, itemId, parcelRef) => post(ops(m, 'inventory/items/' + e(s(itemId)) + '/assign'), { parcel_ref: s(parcelRef) });
   const boxKeys = new WeakMap();
   async function run(send, req) {
     let r;
@@ -85,6 +93,6 @@
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, simulateVendor, readAnomalies, reportAnomaly, resolveAnomaly, receivePackage, readReceivable, readSupply, readReceiptChecks, receiptCheck, supplierReturn, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
+  const api = { runDistribution, distributeOrder, assignInventory, preparePo, submitPo, sentPo, authorize, confirmPo, simulateVendor, readAnomalies, reportAnomaly, resolveAnomaly, receivePackage, readReceivable, readSupply, readReceiptChecks, receiptCheck, supplierReturn, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

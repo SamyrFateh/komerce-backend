@@ -1,0 +1,37 @@
+{
+  "description": "Produit sans variante vendable.",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api2.0/v1/product/query",
+      "status": 200,
+      "body": {
+        "code": 200,
+        "result": true,
+        "message": "Success",
+        "data": {
+          "pid": "{{query.pid}}",
+          "productNameEn": "Lab invalid product",
+          "variants": []
+        },
+        "requestId": "lab-cj"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api2.0/v1/product/stock/getInventoryByPid",
+      "status": 200,
+      "body": {
+        "code": 200,
+        "result": true,
+        "message": "Success",
+        "data": {
+          "inventories": [],
+          "variantInventories": []
+        },
+        "requestId": "lab-cj"
+      }
+    }
+  ]
+}

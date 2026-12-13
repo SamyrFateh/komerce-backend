@@ -47,9 +47,11 @@ describe('Étiquettes QR opaques Hub — contrat réel',()=>{
     expect(query.mock.calls[0][0]).toContain("l.target_type='COMBOX'");
     expect(query.mock.calls[0][0]).toContain('p.removed_at IS NULL');
     expect(query.mock.calls[0][0]).toContain('o.reference ~ $2');
-    expect(query.mock.calls[0][1]).toEqual([UUID.box,'^[A-Z]{2}-[A-Z]{2}[0-9]{2}-[A-Z][A-Z0-9]{2}[0-9]{2}$']);
+    expect(query.mock.calls[0][1][0]).toBe(UUID.box);
     const refPattern=new RegExp(query.mock.calls[0][1][1]);
     expect(refPattern.test('CM-YA01-B7Q01')).toBe(true);
+    expect(refPattern.test('KM-MO01-B7Q4X00')).toBe(true);
+    expect(refPattern.test('KM-MO01-B7Q4X02')).toBe(false);
     expect(refPattern.test('KABC123')).toBe(false);
     expect(refPattern.test('CM-YA01-B7Q01-01')).toBe(false);
   });
@@ -249,4 +251,24 @@ describe('inspection admin inter-marchés active uniquement',()=>{
   await expect(labels.inspectLabelAcrossActiveMarkets(q,{code:'https://example.test'})).rejects.toThrow('HUB_LABEL_CODE_INVALID');
   expect(q.query).toHaveBeenCalledTimes(2);
  });
+});
+
+test('V2 issuance binds the exact received ordinal without putting commercial identity into the QR',async()=>{
+  const {client,issued}=fakeDb(1);
+  const original=client.query.getMockImplementation();
+  client.query.mockImplementation(async(sql,args=[])=>{
+    if(sql.includes('FROM hub_purchase_allocations a JOIN orders o')){
+      const result=await original(sql,args);
+      return {rows:result.rows.map(row=>({...row,order_reference:'KM-MO01-B7Q4X00',order_item_id:UUID.allocation}))};
+    }
+    if(sql.includes('FROM order_items')&&sql.includes('FOR UPDATE'))return {rows:[{id:UUID.allocation}]};
+    if(sql.includes('INSERT INTO order_reference_unit_labels'))return {rows:[{ordinal:2}]};
+    if(sql.includes('FROM order_reference_unit_labels'))return {rows:[]};
+    return original(sql,args);
+  });
+  const result=await labels.issueArticleLabels(client,{allocationId:UUID.allocation,marketId:UUID.market,actorId:UUID.actor});
+  expect(result).toHaveLength(1);
+  expect(result[0]).toMatchObject({article_reference:'KM-MO01-B7Q4X02',article_short_reference:'B7Q4X02'});
+  expect(issued[0].qr_value).toMatch(/^KQ1_[A-F0-9]{32}$/);
+  expect(issued[0].qr_value).not.toContain('B7Q4X');
 });

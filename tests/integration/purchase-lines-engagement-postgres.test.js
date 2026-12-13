@@ -334,28 +334,31 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
 
   // ─── confirm ──────────────────────────────────────────────────────────────────────────────────
   describe('confirm', () => {
-    it('M03 : confirmation manuelle sans devis crée une devise confirmée append-only sans modifier la devise de devis', async () => {
+    it('M03 historique : refus applicatif sans vendeur qualifié et conservation de l’immutabilité de la devise historique', async () => {
       const supplier = await seedSupplier({ systemKey: 'central_hub' });
       const a = await seedLine({ supplier, quantity: 1, market: 'KM', price: null });
       const po = await submittedPo(supplier, [a.line]);
       const before = await row('SELECT supplier_unit_price, supplier_currency, confirmed_currency FROM purchase_lines WHERE id=$1', [a.line]);
       expect(before).toEqual({ supplier_unit_price: null, supplier_currency: null, confirmed_currency: null });
 
-      const out = await engagement.confirmGroupedPurchaseOrder(po.id, {
+      await expect(engagement.confirmGroupedPurchaseOrder(po.id, {
         purchase_proof_ref: 'SIM-STAGING-MANUAL-PROOF', seller_label: 'SIMULATED-STAGING-SELLER',
         lines: [{ purchase_line_id: a.line, confirmed_quantity: 1, confirmed_unit_price: 10, confirmed_currency: 'EUR' }],
-      });
-      expect(out.purchase_order.status).toBe('confirmed');
-      const after = await row(`SELECT supplier_unit_price, supplier_currency, confirmed_unit_price::numeric AS confirmed_unit_price,
+      })).rejects.toMatchObject({ status: 409, code: 'MANUAL_CONFIRM_CENTRAL_HUB_FORBIDDEN' });
+      expect((await row('SELECT status FROM purchase_orders WHERE id=$1', [po.id])).status).toBe('notified');
+      expect(await row('SELECT supplier_unit_price, supplier_currency, confirmed_currency FROM purchase_lines WHERE id=$1', [a.line])).toEqual(before);
+      expect((await row('SELECT COUNT(*)::int AS n FROM manual_purchase_executions WHERE purchase_line_id=$1', [a.line])).n).toBe(0);
+
+      // Fixture de migration historique, dans le schéma isolé du test uniquement.
+      // Prouve que le fait déjà enregistré sous l’ancienne doctrine reste append-only.
+      await q(`UPDATE purchase_lines SET confirmed_quantity=1, confirmed_unit_price=10,
+        confirmed_currency='EUR', confirmed_at=now() WHERE id=$1`, [a.line]);
+      const after = await row(`SELECT supplier_unit_price, supplier_currency, confirmed_unit_price,
           confirmed_currency, confirmed_quantity FROM purchase_lines WHERE id=$1`, [a.line]);
       expect(after).toMatchObject({
         supplier_unit_price: null, supplier_currency: null, confirmed_unit_price: '10.0000',
         confirmed_currency: 'EUR', confirmed_quantity: 1,
       });
-      expect(out.markets[0].confirmed_amounts).toEqual([{ currency: 'EUR', amount: 10 }]);
-      const executed = await row('SELECT seller_label, amount::numeric AS amount, currency, proof_ref FROM manual_purchase_executions WHERE purchase_line_id=$1', [a.line]);
-      expect(executed).toMatchObject({ seller_label: 'SIMULATED-STAGING-SELLER', currency: 'EUR', proof_ref: 'SIM-STAGING-MANUAL-PROOF' });
-      expect(Number(executed.amount)).toBe(10);
 
       await expect(q('UPDATE purchase_lines SET confirmed_currency=$2 WHERE id=$1', [a.line, 'USD']))
         .rejects.toThrow(/confirmed_currency frozen/);

@@ -534,6 +534,7 @@
     await refresh();
   }
   let market=central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab=orders?'Toutes':'Comptes',pending,searchTimer;
+  let listReturn=null;
   const notProjected='<p class="note">Lecture indisponible pour ce périmètre.</p>';
   async function load(path,{preserveList=false}={}){
     pending?.abort();
@@ -561,6 +562,25 @@
     const ref=search.trim();
     return orders&&allowedReference(ref)&&(central||orderDetailMarkets.has(market))?ref:null;
   }
+  // Display only the established order-state vocabulary; unknown codes remain visible.
+  const orderLabels=Object.freeze({
+    pending:'En attente',pending_group_payment:'Paiement groupé en attente',confirmed:'Confirmée',
+    ordered:'Commandée au fournisseur',preparation:'En préparation',shipped:'Expédiée',
+    in_transit:'En transit',available:'Disponible au relais',collected:'Remise client',
+    cancelled:'Annulée',refunded:'Remboursée'
+  });
+  const orderLabel=value=>value==null?'Non projeté':Object.hasOwn(orderLabels,value)?orderLabels[value]:'État non reconnu ('+value+')';
+  function businessList(cols,entries,visible){
+    const headers=cols.map(c=>'<th scope="col">'+esc(c)+'</th>').join('');
+    const body=entries.map((cells,i)=>'<tr>'+cells.map((value,j)=>{
+      const label=esc(cols[j]);
+      let content=esc(value);
+      if(j===0&&canOpen(i))content='<button type="button" class="open-row km-record-identity" data-b4-open="'+i+'" aria-label="'+esc((orders?'Ouvrir la commande ':'Ouvrir le dossier client ')+String(value??'Non projeté'))+'">'+esc(value)+'</button>';
+      if(orders&&j===2&&!(fullOrderList&&listTab==='Bloquées'))content='<span title="'+esc(visible[i].status)+'">'+esc(orderLabel(visible[i].status))+'</span>';
+      return '<td data-label="'+label+'"'+(orders&&j===3?' class="km-number"':'')+'>'+content+'</td>';
+    }).join('')+'</tr>').join('');
+    return '<div class="sheet km-business-register"><table class="table km-business-table"><thead><tr>'+headers+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+  }
   function listView({preserveList=false}={}){
     const visible=visibleRows();
     const label=visible.length+' dossier(s) affiché(s)';
@@ -579,7 +599,7 @@
     const checkoutGuide=checkoutScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><input type="hidden" name="observe_checkout" value="1"><strong>G01 · Observer avant création</strong> <label>Marché <select name="market">'+checkoutScopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la recette checkout</button></form>':'';
     const orderNotice = fullOrderList && listTab === 'Bloquées' ? '<p class="note">Commandes payées portant un blocage sourcing.</p>' : !fullOrderList && orders && listTab === 'Toutes' ? '<p class="note">Liste complète non projetée. Le serveur fournit ici les commandes prioritaires.</p>' : '';
     const table = !fullOrderList && orders && listTab !== 'Toutes' ? '<p class="note" data-projection="non-projete">Non projeté : aucune liste dédiée fournie par le serveur pour cet onglet.</p>'
-      : entries.length ? view.listTable(cols,entries) : '<p>Aucun résultat.</p>';
+      : entries.length ? businessList(cols,entries,visible) : '<p>Aucun résultat.</p>';
     const body=direct+checkoutGuide+objectGuide+view.panel(orders&&!fullOrderList&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
@@ -592,7 +612,11 @@
     main.innerHTML=view.heading()+view.searchToolbar()+tabs+'<div data-record-results>'+body+'</div>';
   }
   async function loadList({preserveList=false}={}){
+    clearTimeout(searchTimer);
+    searchTimer=undefined;
     record=null;
+    rows=[];
+    totalPages=0;
     if((!central||market!=='ALL')&&!marketCodes.includes(market)){
       pending?.abort();
       rows=[];
@@ -615,16 +639,31 @@
       target.innerHTML=notProjected;
       return;
     }
+    const pagination=result.pagination;
+    // Never infer a total from the number of rows on this page.
+    const paginated=!orders||fullOrderList;
+    if(paginated&&pagination&&(!Number.isSafeInteger(pagination.page)||pagination.page!==page||
+        !Number.isSafeInteger(pagination.total_pages)||pagination.total_pages<0)){
+      const target=preserveList?main.querySelector('[data-record-results]'):main;
+      if(target)target.innerHTML=notProjected+'<button class="link" data-record-command="retry">Réessayer</button>';
+      return;
+    }
+    totalPages=Number.isSafeInteger(pagination?.total_pages)?pagination.total_pages:0;
+    if(paginated&&pagination&&page>Math.max(1,totalPages)){
+      // Rows may disappear between reads; re-read the last valid server page.
+      // No client-side synthesis and no change of market, queue or search.
+      page=Math.max(1,totalPages);
+      return loadList({preserveList});
+    }
     rows=entries;
-    totalPages=Number.isSafeInteger(result.pagination?.total_pages)?result.pagination.total_pages:0;
     listView({preserveList});
   }
   function orderBody(view,payload){
     const order=payload.order;
     if(tab==='Articles')return view.table(['Article','Quantité'],(payload.items??[]).map(row=>[row.product_name,row.quantity]));
     if(tab==='Paiements')return view.infoRows([['État',order.payment?.status],['Mode',order.payment?.mode],['Montant',order.payment?.market_total_available?order.payment.market_total+' '+order.payment.market_currency:null]]);
-    if(tab==='Traçabilité')return view.table(['État','Date','Note'],(payload.history??[]).map(row=>[row.status,row.created_at,row.note]));
-    return view.infoRows([['Référence',order.reference],['Marché',order.market?.code],['État',order.status],['Relais',order.destination?.relais?.name],['Créée le',order.created_at]]);
+    if(tab==='Traçabilité')return view.table(['État','Date','Note'],(payload.history??[]).map(row=>[orderLabel(row.status)+' · '+String(row.status??'Non projeté'),row.created_at,row.note]));
+    return view.infoRows([['Référence',order.reference],['Marché',order.market?.code],['État',orderLabel(order.status)],['Code état',order.status],['Relais',order.destination?.relais?.name],['Créée le',order.created_at]]);
   }
   function clientBody(view,payload){
     if(tab==='Commandes')return view.table(['Référence','État','Marché'],(payload.orders??[]).map(row=>[row.reference,row.status,row.market?.code]));
@@ -656,12 +695,30 @@
     main.innerHTML='<button class="link" data-record-command="back">Retour aux '+(orders?'commandes':'clients')+'</button><h1>'+title+'</h1>'+
       view.tabs(view.labels[id])+scopeNote+view.panel(esc(tab),orders?orderBody(view,record):clientBody(view,record))+communications+purchasingPanel(view)+observation;
   }
+  function rememberList(key,kind){
+    listReturn={market,page,search,listTab,key,kind,y:window.scrollY||0};
+  }
+  async function backToList(){
+    const saved=listReturn;
+    listReturn=null;
+    pending?.abort();
+    record=null;
+    await loadList();
+    if(!saved||saved.market!==market||saved.page!==page||saved.search!==search||saved.listTab!==listTab)return;
+    const i=visibleRows().findIndex(row=>(orders?row.reference:row.phone)===saved.key);
+    const target=saved.kind==='exact'?main.querySelector?.('[data-record-command="exact"]'):i>=0?main.querySelector?.('[data-b4-open="'+i+'"]'):null;
+    target?.focus?.({preventScroll:true});
+    window.scrollTo?.(0,saved.y);
+  }
   async function open(i){
     if(!canOpen(i))return;
-    const row=visibleRows()[i];
-    return openRecord(orders?row.reference:row.phone);
+    const row=visibleRows()[i],key=orders?row.reference:row.phone;
+    rememberList(key,'row');
+    return openRecord(key);
   }
   async function openRecord(key){
+    clearTimeout(searchTimer);
+    searchTimer=undefined;
     record=null;
     const contextQuery=!orders&&window.parent!==window&&caps.destinations.includes('communications')?'?include_communications_context=1':'';
     const result=await load('/api/admin/entities/'+id+'/'+encodeURIComponent(key)+contextQuery);
@@ -693,9 +750,9 @@
       listTab=next;page=1;loadList();return;
     }
     const action=event.target.closest('[data-record-command]')?.dataset.recordCommand;
-    if(action==='exact'){const ref=exactReference();if(ref)void openRecord(ref);return;}
+    if(action==='exact'){const ref=exactReference();if(ref){rememberList(ref,'exact');void openRecord(ref);}return;}
     if(action==='retry')loadList();
-    if(action==='back'){pending?.abort();record=null;loadList();}
+    if(action==='back'){void backToList();}
     if(action==='previous'&&page>1){page--;loadList();}
     if(action==='next'&&page<totalPages){page++;loadList();}
     if(action==='communications'){
@@ -722,6 +779,7 @@
     if(orders&&allowedReference(reference)&&marketCodes.includes(orderMarket)&&(central||orderDetailMarkets.has(orderMarket))){
       if(record?.order?.reference===reference&&record.order.market?.code===orderMarket)return;
       clearTimeout(searchTimer);
+      listReturn=null;
       market=orderMarket;
       record=null;
       rows=[];
@@ -733,6 +791,7 @@
     const selected=next==='ALL'&&!central?marketCodes[0]:next;
     if(market===selected&&pending&&!pending.signal.aborted)return;
     clearTimeout(searchTimer);
+    listReturn=null;
     market=selected;
     page=1;
     loadList();

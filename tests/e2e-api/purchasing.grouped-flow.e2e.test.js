@@ -181,7 +181,7 @@ describeE2E('E2E-P0-PURCHASING — achats regroupés : flux complet', ({ db }) =
     }
     for (const [id, n] of [[supplier1, 'S1'], [supplier2, 'S2']]) {
       await q(`INSERT INTO suppliers (id, name, platform, contact_phone, auto_order, is_active)
-               VALUES ($1, $2, 'whatsapp', '+971500000001', false, true)`, [id, `E2E Fournisseur ${n} ${tag(n)}`]);
+               VALUES ($1, $2, 'noon', '+971500000001', false, true)`, [id, `E2E Fournisseur ${n} ${tag(n)}`]);
     }
     await q(`INSERT INTO suppliers (id, name, platform, contact_phone, auto_order, is_active)
              VALUES ($1, $2, 'noon', '+971500000003', false, true)`,

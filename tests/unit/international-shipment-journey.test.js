@@ -271,3 +271,43 @@ test.each([null,'0.00'])('detail projects scoped customs facts without confusing
   expect(result.shipment).toMatchObject({customs_reference:'DOU-KM-1',customs_paid_kmf:paid,customs_status:paid===null?'pending':'declared'});
   expect(database.query.mock.calls.every(([sql])=>sql.startsWith('SELECT'))).toBe(true);
 });
+
+describe('setPlannedDeparture',()=>{
+  const NOW=new Date('2026-12-10T08:00:00Z');
+  const now=()=>NOW;
+  const future='2026-12-20T00:00:00.000Z';
+  test('role refuse',async()=>{
+    const x=fixture();
+    await expectError(journey.setPlannedDeparture(market,forwarder,'INT-KM-001',{planned_departure_at:future},x.db,now),'JOURNEY_ROLE_FORBIDDEN');
+    expect(x.db.withTransaction).not.toHaveBeenCalled();
+  });
+  test('stade non hub_ready refuse',async()=>{
+    const x=fixture('handed_over');
+    await expectError(journey.setPlannedDeparture(market,hub,'INT-KM-001',{planned_departure_at:future},x.db,now),'JOURNEY_PLANNED_DEPARTURE_STAGE');
+    expect(x.executed.every(e=>!e.sql.includes('UPDATE international_shipments'))).toBe(true);
+  });
+  test('date passee refusee, champ absent refuse',async()=>{
+    const x=fixture();
+    await expectError(journey.setPlannedDeparture(market,hub,'INT-KM-001',{planned_departure_at:'2026-12-01T00:00:00Z'},x.db,now),'JOURNEY_PLANNED_DEPARTURE_PAST');
+    await expectError(journey.setPlannedDeparture(market,hub,'INT-KM-001',{planned_departure_at:'pas une date'},x.db,now),'JOURNEY_INVALID_DATE');
+    await expectError(journey.setPlannedDeparture(market,hub,'INT-KM-001',{},x.db,now),'JOURNEY_PLANNED_DEPARTURE_REQUIRED');
+  });
+  test('definition : mise a jour + evenement d\'audit (acteur, ancienne -> nouvelle valeur)',async()=>{
+    const x=fixture('hub_ready',{planned_departure_at:'2026-12-15T00:00:00.000Z'});
+    const res=await journey.setPlannedDeparture(market,admin,'INT-KM-001',{planned_departure_at:future},x.db,now);
+    expect(res).toEqual({reference:'INT-KM-001',planned_departure_at:future});
+    expect(x.executed.some(q=>q.sql.includes('SET planned_departure_at=$3')&&q.params[2].toISOString()===future)).toBe(true);
+    const ev=x.executed.find(q=>q.sql.includes('INSERT INTO international_shipment_events'));
+    expect(ev.sql).toContain("'planned_departure_set'");
+    expect(ev.params[1]).toBe('hub_ready');
+    expect(ev.params[2]).toBe('actor-admin');
+    expect(JSON.parse(ev.params[3])).toEqual({from:'2026-12-15T00:00:00.000Z',to:future});
+  });
+  test('effacement (null) autorise et trace',async()=>{
+    const x=fixture('hub_ready',{planned_departure_at:'2026-12-15T00:00:00.000Z'});
+    const res=await journey.setPlannedDeparture(market,hub,'INT-KM-001',{planned_departure_at:null},x.db,now);
+    expect(res.planned_departure_at).toBeNull();
+    const ev=x.executed.find(q=>q.sql.includes('INSERT INTO international_shipment_events'));
+    expect(JSON.parse(ev.params[3])).toEqual({from:'2026-12-15T00:00:00.000Z',to:null});
+  });
+});

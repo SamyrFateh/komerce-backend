@@ -14,6 +14,10 @@ const PASS_GUARD = jest.fn(() => ({ ok: true }));
 
 function readyRow(overrides = {}) {
   return {
+    source_supplier_id: '91e387a9-8488-4ed0-92c7-274fd24bc82b',
+    source_supplier_active: true,
+    source_supplier_deleted_at: null,
+    source_supplier_platform: 'cj',
     supplier_name: 'CJdropshipping',
     supplier_product_id: 'CJ-1',
     normalized_source_contract: { schema_version: '2' },
@@ -70,6 +74,17 @@ describe('catalog canonical certification', () => {
     expect(noSupplierUnit.reasons).toContain('supplier_order_identity_incomplete');
   });
 
+  test.each([
+    [{ source_supplier_id: null }, 'qualified_supplier_required'],
+    [{ source_supplier_active: false }, 'qualified_supplier_required'],
+    [{ source_supplier_deleted_at: '2026-12-01T00:00:00Z' }, 'qualified_supplier_required'],
+    [{ source_supplier_platform: 'unknown' }, 'qualified_supplier_platform_required'],
+  ])('refuses a sourced candidate without a qualified supplier: %j', (overrides, reason) => {
+    const verdict = evaluateCatalogProductCertification(readyRow({ has_sourcing_candidate: true, ...overrides }), { publicationGuard: PASS_GUARD });
+    expect(verdict.certified).toBe(false);
+    expect(verdict.reasons).toContain(reason);
+  });
+
   test('certifies a complete provider-independent catalog candidate', () => {
     const result = evaluateCatalogProductCertification(readyRow(), {
       publicationGuard: PASS_GUARD,
@@ -82,7 +97,7 @@ describe('catalog canonical certification', () => {
     });
   });
 
-  test('certifie un brouillon manuel Hub V2 sans vendeur ni SKU, mais refuse le média absent', () => {
+  test('refuse la vente Hub V2 sans fournisseur qualifié même avec média', () => {
     const hub = readyRow({
       source_supplier_system_key: 'central_hub',
       supplier_name: 'Fournisseur central Hub',
@@ -93,7 +108,9 @@ describe('catalog canonical certification', () => {
       complete_supplier_skus: 0,
       unresolved_supplier_skus: 0,
     });
-    expect(evaluateCatalogProductCertification(hub, { publicationGuard: PASS_GUARD }).certified).toBe(true);
+    const verdict = evaluateCatalogProductCertification(hub, { publicationGuard: PASS_GUARD });
+    expect(verdict.certified).toBe(false);
+    expect(verdict.reasons).toContain('catalog_real_supplier_required');
     const noImage = evaluateCatalogProductCertification({ ...hub, active_media: 0 }, { publicationGuard: PASS_GUARD });
     expect(noImage.certified).toBe(false);
     expect(noImage.reasons).toContain('media_missing');
@@ -110,7 +127,7 @@ describe('catalog canonical certification', () => {
       active_supplier_skus: 0, complete_supplier_skus: 0,
     }), { publicationGuard: PASS_GUARD });
     expect(result.certified).toBe(false);
-    expect(result.reasons).toContain('central_hub_source_contract_invalid');
+    expect(result.reasons).toContain('catalog_real_supplier_required');
     expect(result.reasons).toContain('supplier_product_id_missing');
   });
 

@@ -371,6 +371,7 @@
         card.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Engagement : '+(row.commitment_proof||'absent')+' · Autorisation : '+(row.authorization_proof||'absente')));
         if(row.can_record===true&&!blocked){
           const form=doc.createElement('form');
+          form.setAttribute('data-finance-supplier-settlement', '');
           if(v43)form.className='v4-form';
           const fields={};
           const add=(name,label,opts={})=>{

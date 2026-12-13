@@ -260,10 +260,10 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
     expect(html).toContain('operations-workspace.js?v=261202-v42-po-unit-qr');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-live-cockpit.js?v=261201-v42-buy-panels');
-    expect(html).toContain('operations-workspace.css?v=261201-v42-lot2');
+    expect(html).toContain('operations-workspace.css?v=261209-sav-layout');
     expect(html).not.toContain('operations-workspace.js?v=261113-director-h4');
     const hubVersion=html.match(/hub-workstation\.js\?v=([^"]+)"/)?.[1];
-    expect(['261125-hub-kanban-default','261125-hub-v8-fidelity','261125-v8-direction-1','261125-v8-retire-1','261125-v8-stay-1','261126-hub-reception-v3','261126-hub-workshops-c1','261126-hub-canon-market-4','261129-hub-h5-workshops','261129-hub-h6-states','261129-hub-h6-layout','261130-v42-mode','261130-v42-head','261130-v42-cols','261130-v42-cols2','261130-v42-fid1','261130-v42-fid2','261130-v42-fid3','261130-v42-fid4','261201-v42-lot2','261201-eco-v13-v42-integrated','261201-v42-receipt-readonly','261201-v42-dossiers','261201-v42-exception-cycle','261201-v42-purchase-entrypoints','261202-v42-dossier']).toContain(hubVersion);
+    expect(['261125-hub-kanban-default','261125-hub-v8-fidelity','261125-v8-direction-1','261125-v8-retire-1','261125-v8-stay-1','261126-hub-reception-v3','261126-hub-workshops-c1','261126-hub-canon-market-4','261129-hub-h5-workshops','261129-hub-h6-states','261129-hub-h6-layout','261130-v42-mode','261130-v42-head','261130-v42-cols','261130-v42-cols2','261130-v42-fid1','261130-v42-fid2','261130-v42-fid3','261130-v42-fid4','261201-v42-lot2','261201-eco-v13-v42-integrated','261201-v42-receipt-readonly','261201-v42-dossiers','261201-v42-exception-cycle','261201-v42-purchase-entrypoints','261202-v42-dossier','261209-transaction-ui']).toContain(hubVersion);
     expect(html).toContain('hub-workstation.css?v='+hubVersion+'"');
     expect(html).not.toContain('hub-workstation.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-context-actions.js?v=261125-v8-retire-1');

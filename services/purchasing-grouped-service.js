@@ -337,7 +337,7 @@ async function loadPurchaseOrderLines(q, poId) {
 async function getGroupedPurchaseOrder(poId, q = db) {
   requireUuid(poId, 'po_id');
   const { rows: [po] } = await q.query(`
-    SELECT po.*, s.name AS supplier_name
+    SELECT po.*, s.name AS supplier_name, s.platform AS supplier_platform, s.system_key AS supplier_system_key
       FROM purchase_orders po JOIN suppliers s ON s.id = po.supplier_id
      WHERE po.id = $1
   `, [poId]);

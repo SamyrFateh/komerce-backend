@@ -309,3 +309,19 @@ test('D3 — resolution requires a note and auto-resolved types expose no manual
   expect(workspace.actionSet('snoozed', 'parcel_blocked')).toEqual([]);
   expect(workspace.actionSet('open', 'margin_drift')).toEqual(['acknowledge', 'snooze', 'resolve']);
 });
+
+test('litige du marché : référence commande, pas de UUID exposé et aucune lecture centrale',async()=>{
+ const market={id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',code:'KM'};
+ const id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+ mockAdmin.listSignals.mockResolvedValue({signals:[{signal_ref:'KSG-000321',signal_type:'client_dispute_open',entity_type:'dispute',entity_id:id,status:'open',owner_role:'market_operator',recommendation:'Examiner',market_id:market.id}],total:1,limit:100,offset:0});
+ mockDbQuery.mockResolvedValueOnce({rows:[{internal_id:id,order_reference:'CMD-1'}]});
+ const result=await workspace.buildMarketWorkspace(market);
+ expect(mockDbQuery.mock.calls[0][1]).toEqual([[id],market.id]);
+ expect(mockDbQuery.mock.calls[0][0]).toContain('o.simulation_scope IS NULL');
+ expect(result.signals[0].entity).toMatchObject({type:'dispute',ref:'CMD-1',href:'/admin/orders/CMD-1'});
+ expect(JSON.stringify(result)).not.toContain(id);
+ mockDbQuery.mockClear();
+ const global=await workspace.buildWorkspace();
+ expect(mockDbQuery).not.toHaveBeenCalled();
+ expect(global.signals[0].work_item.actionable).toBe(false);
+});
