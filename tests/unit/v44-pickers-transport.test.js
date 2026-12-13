@@ -81,8 +81,21 @@ test('mock transitaire: history only exposes dossiers with prior receipt and no 
   const history=w.KomerceV44Transport(state,null,{mode:'history'});
   expect(history).toContain('data-v44-transport-current="history"');
   expect(history).toContain('P-1');expect(history).not.toContain('value="NEW"');
+  expect(history).not.toContain('À traiter · OLD');
   expect(history).not.toMatch(/data-wform="(?:transition|tracking|boxScan|confirmTransit)"/);
   const work=w.KomerceV44Transport(state,null,{mode:'work',filter:'handed_over'});
   expect(work).toContain('value="NEW"');expect(work).not.toContain('value="OLD"');
   expect(work).not.toContain('data-wform="transition"');
+});
+
+test('douane: les trois groupes proviennent des étapes courantes, sans faux zéro en cas de panne',()=>{
+  const w=load('public/dashboards/v44/bridge/customs.js');
+  const base={role:'admin',market:'KM',transit:{ready:[],inTransit:[]},journey:null};
+  const html=w.KomerceV44Customs({...base,journeys:[{reference:'A',stage:'in_transit'},{reference:'B',stage:'arrived'},{reference:'C',stage:'relay_received'},{reference:'D',stage:'arrived'}]});
+  expect(html).toContain('<strong>1</strong><span>Avant arrivée</span>');
+  expect(html).toContain('<strong>2</strong><span>Arrivés · douane</span>');
+  expect(html).toContain('<strong>1</strong><span>Après mainlevée</span>');
+  expect(html).not.toMatch(/data-wform="(?:transition|customsAmount|createCustoms|linkCustoms)"/);
+  const unavailable=w.KomerceV44Customs({...base,journeys:null});
+  expect(unavailable).toContain('<strong>Non projeté</strong><span>Arrivés · douane</span>');
 });
