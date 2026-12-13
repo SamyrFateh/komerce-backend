@@ -40,17 +40,21 @@ async function run({env,identity,attest}){
  check(identity?.target_confirmed&&identity.environment==='LOCAL_TEST_ONLY','LOCAL_AUDIT_TARGET_REQUIRED');
  const req=createRequire(path.join(env.KOMERCE_RECIPE_RUNTIME,'package.json'));
  const {chromium}=req('playwright'),{Client}=req('pg');
+ const visible=env.KOMERCE_AUDIT_VISIBLE==='1';
+ const slowMo=visible?Number(env.KOMERCE_AUDIT_SLOW_MO||350):0;
+ const screenPause=visible?Number(env.KOMERCE_AUDIT_SCREEN_PAUSE||1800):600;
+ check(Number.isInteger(slowMo)&&slowMo>=0&&slowMo<=2000&&Number.isInteger(screenPause)&&screenPause>=600&&screenPause<=15000,'LOCAL_AUDIT_VISUAL_OPTIONS_INVALID');
  const vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
  const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,options:'-c default_transaction_read_only=on',statement_timeout:8000});
  const dir=fs.mkdtempSync(path.join(env.KOMERCE_RECIPE_CACHE,'v44-ux-'+identity.sha.slice(0,9)+'-'));
- const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.']};
+ const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.']};
  const save=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
  let browser;
  try{
   await attest();await db.connect();
   const {rows:accounts}=await db.query("SELECT DISTINCT u.id,u.email,u.role FROM users u WHERE u.email=ANY($1::text[]) AND (u.email='admin@komerce.km' AND u.role='admin' OR EXISTS(SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=u.id)) ORDER BY u.role,u.email",[Object.keys(vault)]);
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>/^(SystemRoot|WINDIR|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|PATH|COMSPEC|PATHEXT|SystemDrive|USERNAME|HOMEDRIVE|HOMEPATH|ProgramData)$/i.test(k)));
-  browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:true,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
+  browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:!visible,slowMo,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   for(const role of roles){
    const actors=accounts.filter(a=>a.role===role);report.roleCoverage[role]=[];
    if(!actors.length){report.gaps.push({role,reason:'TEST_ACCOUNT_MISSING'});continue;}
@@ -106,6 +110,7 @@ async function run({env,identity,attest}){
      const entryFile=tag+'-initial-1440.png';
      await page.screenshot({path:path.join(dir,entryFile),animations:'disabled',timeout:15000});
      coverage.entryCapture=entryFile;save();
+     if(visible)await page.waitForTimeout(screenPause);
      for(const group of model.groups)for(const key of group.keys){
       seen.add(key);
       const domainLabel=group.label;
@@ -148,7 +153,7 @@ async function run({env,identity,attest}){
         for(const size of sizes){
          await page.setViewportSize(size);
          await page.waitForFunction(()=>document.readyState==='complete'&&!!document.querySelector('#main,#integrated-stage'));
-         await page.waitForTimeout(600);
+         await page.waitForTimeout(screenPause);
          const strip=page.locator('[data-v44-value-chain]');
          await strip.waitFor({state:'visible'});
          const expected=chainFor(role,caps.destinations);

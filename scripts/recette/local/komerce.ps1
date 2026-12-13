@@ -4,7 +4,10 @@ param(
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
  [string]$ExpectedFingerprint,
- [string]$ExpectedRunnerSha
+ [string]$ExpectedRunnerSha,
+ [switch]$Visible,
+ [ValidateRange(0,2000)][int]$SlowMo=350,
+ [ValidateRange(600,15000)][int]$ScreenPause=1800
 )
 $ErrorActionPreference='Stop'
 $root='D:\Komerce\Recette'
@@ -32,6 +35,12 @@ try{
  $psi.EnvironmentVariables['NODE_ENV']='test'
  $psi.EnvironmentVariables['KOMERCE_ENV']='test'
  $psi.EnvironmentVariables['NO_PROXY']='*'
+ if($Visible){
+  Require ($Command -ceq 'audit-v44') 'LOCAL_VISIBLE_AUDIT_ONLY'
+  $psi.EnvironmentVariables['KOMERCE_AUDIT_VISIBLE']='1'
+  $psi.EnvironmentVariables['KOMERCE_AUDIT_SLOW_MO']=[string]$SlowMo
+  $psi.EnvironmentVariables['KOMERCE_AUDIT_SCREEN_PAUSE']=[string]$ScreenPause
+ }
  # Pass only the explicit, non-secret fixture IDs. The server independently attests its own opt-in and matching set.
  if($env:KOMERCE_LOCAL_C04_SKU_IDS){
   $c04=@($env:KOMERCE_LOCAL_C04_SKU_IDS.Split(',')|ForEach-Object {$_.Trim().ToLowerInvariant()})
