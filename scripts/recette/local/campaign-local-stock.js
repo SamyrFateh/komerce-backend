@@ -149,7 +149,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  if(retained){order=report.order;intent=retained.pending;phase=retained.stage;}
  const matches=(b,relay,quote,partial=false)=>(importing||multi)?importBasket.matchesBasket(b,basket,relay,quote,{partial}):matchesCheckout(b,fixture,relay,quote);
  const stageId=id=>c04?({HUB_SHIPMENT:'M06_SHIPMENT_HANDOVER',FORWARDER:'M06_FORWARDER',CUSTOMS:'M06_CUSTOMS',RELAY_RECEIPT:'M06_RELAY_RECEIPT',CLIENT_PICKUP:'M06_CLIENT_PICKUP'}[id]||id):id;
- const stage=(raw)=>{const id=stageId(raw);phase=id;if(!(retained?.stage===id&&intent?.stage_id===id&&['HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS'].includes(id)))intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
+ const stage=(raw)=>{const id=stageId(raw);phase=id;if(!(retained?.stage===id&&intent?.stage_id===id&&['HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(id)))intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
  const pass=(raw,proof)=>{const id=stageId(raw);
   check(intent?.stage_id===id&&order?.id&&order.reference,'LOCAL_STOCK_STAGE_PROOF_SCOPE');
   if(overlayProof)proof={...proof,runtime_overlay:overlayProof};
@@ -455,7 +455,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   browser=await chromium.launch({executablePath:chrome,headless:env.KOMERCE_RECIPE_HEADLESS==='1',slowMo:env.KOMERCE_RECIPE_HEADLESS==='1'?0:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   if(resumeC04){
    const o=await orderRead();
-   check((['M06_FORWARDER','M06_CUSTOMS'].includes(retained.stage)?['ordered','preparation','shipped','in_transit'].includes(o.status):['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(retained.stage)?['ordered','preparation'].includes(o.status):o.status==='ordered')&&o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_C04_RESUME_PAYMENT_DRIFT');
+   check((retained.stage==='M06_SAV_ORACLE'?o.status==='collected':['M06_FORWARDER','M06_CUSTOMS'].includes(retained.stage)?['ordered','preparation','shipped','in_transit'].includes(o.status):['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(retained.stage)?['ordered','preparation'].includes(o.status):o.status==='ordered')&&o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_C04_RESUME_PAYMENT_DRIFT');
    await require('./campaign-c04-resume').assertNoDownstream(q,order.id,retained.stage);
    return await runImport(null);
   }
@@ -843,9 +843,9 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    };
    let retainedVendor=null;
    if(resumeC04){
-    for(const g of groups.filter(g=>existing.has(g.supplier_id)))pos.push(await readDraft(g,existing.get(g.supplier_id),['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS'].includes(retained.stage)?'hub_received':retained.stage==='M06_RECEIVING'?'confirmed':'draft'));
+    for(const g of groups.filter(g=>existing.has(g.supplier_id)))pos.push(await readDraft(g,existing.get(g.supplier_id),['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(retained.stage)?'hub_received':retained.stage==='M06_RECEIVING'?'confirmed':'draft'));
     if(retained.stage!=='HUB_PO'){const ordered=x=>[...x].sort((a,b)=>a.id.localeCompare(b.id));check(deep(ordered(pos),ordered(report.steps[2].proof.pos)),'LOCAL_C04_RESUME_PO_EVIDENCE_DRIFT');}
-    if(['M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS'].includes(retained.stage))retainedVendor=await require('./campaign-c04-resume').verifyPurchased(q,pos,report,director.identity.id,{received:['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS'].includes(retained.stage)});
+    if(['M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(retained.stage))retainedVendor=await require('./campaign-c04-resume').verifyPurchased(q,pos,report,director.identity.id,{received:['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(retained.stage)});
     await attest();
     const archived=path.join(out,'journey-before-resume-'+randomUUID()+'.json');fs.copyFileSync(marker.report,archived,fs.constants.COPYFILE_EXCL);
     (report.resume_history??=[]).push({archive:path.basename(archived),failure:report.failure,at:new Date().toISOString(),reused_po_ids:pos.map(p=>p.id)});
@@ -1023,12 +1023,12 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
      else{check(event==='finish'&&b.released_proof&&report.writes.length===b.write_end+2,'LOCAL_INLINE_N18_EVENT');b.oracle=proof.oracle;b.status='PASS';console.log('[VERT CHECKPOINT] N18');}
     }save();
    }:null;
-   const customs=await require('./campaign-import-customs').run({root,db,market:MARKET,order,physical,transport,admin:administrator,hub,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,scenario,probe:logProbe,negative:canonicalNegative,humanGoto,onN18});
+   const customs=retained?.customs||await require('./campaign-import-customs').run({root,db,market:MARKET,order,physical,transport,admin:administrator,hub,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,scenario,probe:logProbe,negative:canonicalNegative,humanGoto,onN18});
    if(scenario==='N18')return await finishLogistics(customs);
    report.customs=customs;save();await administrator.ctx.close();await hub.ctx.close();
    const relayAdapter=require('./campaign-import-relay'),receivingRelay=await actor('relay');
-   const pickupClient=relayAdapter.requiresPickupClient(scenario)?await actor('client'):null;
-   const pickup=await relayAdapter.run({req,db,market:MARKET,order,physical,customs,scope,relay:receivingRelay,client:pickupClient,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress,humanCheck,scenario,mixedCheckpoint});
+   const pickupClient=!retained?.pickup&&relayAdapter.requiresPickupClient(scenario)?await actor('client'):null;
+   const pickup=retained?.pickup||await relayAdapter.run({req,db,market:MARKET,order,physical,customs,scope,relay:receivingRelay,client:pickupClient,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress,humanCheck,scenario,mixedCheckpoint});
    if(['N19','N20'].includes(scenario))return await finishLogistics(pickup);
    const suffix=require('./campaign-import-final');
    report.pickup=pickup;save();
@@ -1040,6 +1040,14 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
      disputes:await q("SELECT id FROM disputes WHERE order_id=$1 ORDER BY id",[order.id]),
      scans:await q("SELECT id,scanned_by,pickup_method FROM scans WHERE order_id=$1 AND step='collected' ORDER BY id",[order.id])});
     const before=await snapshot();
+    if(retained?.pickup){
+     const sid=retained.shipment.pickup_session_id;
+     const sessions=await q("SELECT id,status,user_id,relais_id,opened_by FROM pickup_client_sessions WHERE id=$1",[sid]);
+     const units=await q("SELECT order_id,order_item_id,reference_ordinal,collection_scan_id,scanned_by FROM pickup_client_session_items WHERE session_id=$1 ORDER BY reference_ordinal",[sid]);
+     const [sh]=await q("SELECT stage,customs_shipment_id FROM international_shipments WHERE id=$1",[customs.shipments[0].shipment_id]);
+     check(sessions.length===1&&sessions[0].status==='CONSUMED'&&sessions[0].user_id===scope.user_id&&sessions[0].relais_id===scope.relais_id&&sessions[0].opened_by===scope.agent_id&&units.length===3&&units.every((u,i)=>u.order_id===order.id&&Number(u.reference_ordinal)===i+1&&u.collection_scan_id===pickup.collection_scan_id&&u.scanned_by===scope.agent_id&&before.items.some(x=>x.id===u.order_item_id))&&new Set(units.map(u=>u.order_item_id)).size===3&&sh?.stage==='relay_received'&&sh.customs_shipment_id===customs.shipments[0].customs_id,'LOCAL_C04_RESUME_COLLECTED_PG_DRIFT');
+     console.log('[VERT] REPRISE SAV : 13 checkpoints, session consommee, 3 articles remis ; aucune mutation rejouee');
+    }
     check(before.items.length===3&&before.items.every(i=>i.status==='collected'&&i.payment_status==='paid'&&i.simulation_scope==='G6-LOCAL'&&Number(i.quantity)===1&&Number(i.qty_collected)===1&&Number(i.qty_refunded)===0)&&before.disputes.length===0&&before.scans.length===1&&before.scans[0].id===pickup.collection_scan_id,'LOCAL_C04_SAV_BASELINE');
     const savActor=await actor('relay');
     try{
@@ -1059,7 +1067,8 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
      const product=form.locator('[data-relay-return-product]');const selectedItem=await product.inputValue();check(before.items.some(i=>i.id===selectedItem),'LOCAL_C04_SAV_FORM_ITEM');
      const qty=form.locator('input[aria-label="Quantité concernée"]');check(await qty.inputValue()==='1'&&Number(await qty.getAttribute('max'))===1,'LOCAL_C04_SAV_FORM_QUANTITY');
      check(savActor.blocked.length===0&&!savActor.ticket&&deep(await snapshot(),before),'LOCAL_C04_SAV_READ_MUTATION');
-     report.final_oracles=await suffix.finalReadback({db,order,poIds,pickup,negative:canonicalNegative,oracles,attest});
+     report.final_oracles=await suffix.finalReadback({db,order,poIds,pickup,negative:canonicalNegative,oracles,attest,operationalOnly:true});
+     if(report.final_oracles.eco.status==='UNRECONCILED')report.unproven=[...new Set([...(report.unproven||[]),'O-ECO / N35 : coûts constatés non rapprochés ; aucune rentabilité réelle attestée'])];
      pass('M06_SAV_ORACLE',{eligible_items:items.map(i=>({id:i.id,remaining:1})),no_dossier_created:true,independent_pg_readback:true,final_oracles:report.final_oracles,screenshot:await shot(savActor,'15-c04-sav')});
     }finally{await savActor.ctx.close();}
    }else if(scenario==='N37'){
@@ -1109,7 +1118,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
      Object.assign(b,{dry_run:dryRun,oracle,finance,write_end:report.writes.length,writes:report.writes.slice(b.write_start),status:'PASS'});save();console.log('[VERT CHECKPOINT] N38');
     }finally{await admin.ctx.close();}
    }
-   assertFinished();await attest();report.verdict=c04?'LOCAL_M06_C04_THREE_PO_SINGLE_BOX_TECHNICAL_ONLY':mixed?'LOCAL_M03_TWO_PICKUPS_SAME_ORDER_TECHNICAL_ONLY':finalEdge?'LOCAL_'+scenario+'_SUFFIX_TECHNICAL_ONLY':'LOCAL_IMPORT_NOMINAL_WITH_FINAL_ORACLES_TECHNICAL_ONLY';report.next_stage=null;report.full_chain_certified=false;report.limits=[c04?'Exact qualified synthetic C04; supplier and physical events simulated; no external payment or full certification':'Fixed-quote local scope; simulated physical and supplier events; no hardware proof; no full certification',...(report.unproven||[]),...(!finalEdge?['O-ECO floor/N3 remain explicitly unproven']:[])];save();fs.unlinkSync(lock);lockHeld=false;return report;
+   assertFinished();await attest();report.verdict=c04?'LOCAL_M06_C04_THREE_PO_SINGLE_BOX_TECHNICAL_ONLY':mixed?'LOCAL_M03_TWO_PICKUPS_SAME_ORDER_TECHNICAL_ONLY':finalEdge?'LOCAL_'+scenario+'_SUFFIX_TECHNICAL_ONLY':'LOCAL_IMPORT_NOMINAL_WITH_FINAL_ORACLES_TECHNICAL_ONLY';report.next_stage=null;report.full_chain_certified=false;report.limits=[c04?'Exact qualified synthetic C04; supplier and physical events simulated; no external payment or full certification':'Fixed-quote local scope; simulated physical and supplier events; no hardware proof; no full certification',...(report.unproven||[]),...(!finalEdge?['Economic reconciliation remains a separate obligation; no actual profitability certification']:[])];save();fs.unlinkSync(lock);lockHeld=false;return report;
   }
   if(importing&&!mixed)return await runImport(relay);
   stage('LOCAL_RELAY_AVAILABLE');
