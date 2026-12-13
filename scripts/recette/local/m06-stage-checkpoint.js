@@ -60,7 +60,7 @@ function onStatus(input,id,state,progress,{reconciliation=false}={}){
  if(state==='RUNNING'){
   if(id==='M06_SHIPMENT_HANDOVER'&&input.departureResume){
    const previous=validateAttachedDeparture({out:input.departureResume.archived,state:st,reference:st.order.order_reference,markerPath:departureMarker(input)});
-   check(['intent_id','progress_sha256','report_sha256','marker_sha256','shipment_id','shipment_ref','box_id','box_ref'].every(k=>previous[k]===input.departureResume[k]),'LOCAL_DEPARTURE_ATTACH_INTENT_DRIFT');
+   check(['dispatched','intent_id','progress_sha256','report_sha256','marker_sha256','shipment_id','shipment_ref','box_id','box_ref'].every(k=>previous[k]===input.departureResume[k]),'LOCAL_DEPARTURE_ATTACH_INTENT_DRIFT');
    return;
   }
   if(id==='M06_MANUAL_PURCHASE'&&input.purchaseResume){
@@ -129,13 +129,19 @@ function validateAttachedDeparture({out,state,reference,markerPath=path.join(pat
  check(state.completed.length===8&&state.completed.every((x,i)=>x.stage_id===ids[i])&&state.pending?.stage_id===id&&state.next_stage===id&&state.order?.order_reference===reference,'LOCAL_DEPARTURE_ATTACH_RESUME_SCOPE');
  const pb=fs.readFileSync(path.join(out,'progress.json')),rb=fs.readFileSync(path.join(out,'report.json')),mb=fs.readFileSync(markerPath);
  const p=JSON.parse(pb),r=JSON.parse(rb),m=JSON.parse(mb),steps=p.steps||[];
+ const dispatched=r.events?.length===3;
+ if(dispatched)keys.push('dispatch-box');
  check(p.reference===reference&&p.environment==='LOCAL_TECHNICAL_ONLY'&&p.certified===false&&steps.length===10&&steps.slice(0,8).every((x,i)=>x.id===ids[i]&&x.state==='PASS')&&steps[8].id===id&&steps[8].state==='RUNNING'&&steps[9].id===id&&steps[9].state==='FAIL'&&steps[9].reason==='LOCAL_UI_TIMEOUT','LOCAL_DEPARTURE_ATTACH_PROGRESS_DRIFT');
- check(r.reference===reference&&r.environment==='LOCAL_TECHNICAL_ONLY'&&r.certified===false&&r.external_payment_executed===false&&r.events?.length===2&&r.events.every((e,i)=>e.key===keys[i]&&e.http===201)&&!r.after_dispatch&&!r.scan&&!r.handoff,'LOCAL_DEPARTURE_ATTACH_HTTP_DRIFT');
- check(m.length===2&&m.every((x,i)=>x.key===keys[i]&&path.resolve(x.evidence)===path.resolve(path.dirname(markerPath),'departure')&&Number.isFinite(Date.parse(x.time))),'LOCAL_DEPARTURE_ATTACH_MARKER_DRIFT');
+ check(r.reference===reference&&r.environment==='LOCAL_TECHNICAL_ONLY'&&r.certified===false&&r.external_payment_executed===false&&r.events?.length===keys.length&&r.events.every((e,i)=>e.key===keys[i]&&e.http===(i===2?200:201))&&Boolean(r.after_dispatch)===dispatched&&!r.scan&&!r.handoff,'LOCAL_DEPARTURE_ATTACH_HTTP_DRIFT');
+ check(m.length===keys.length&&m.every((x,i)=>x.key===keys[i]&&path.resolve(x.evidence)===path.resolve(path.dirname(markerPath),'departure')&&Number.isFinite(Date.parse(x.time))),'LOCAL_DEPARTURE_ATTACH_MARKER_DRIFT');
  const a=r.after_attach,b=a?.box?.[0],s=a?.shipments?.[0];
  check(a?.box?.length===1&&b.state==='PACKED'&&a.shipments.length===1&&s.id===r.shipment_id&&isShipmentReference(s.reference)&&s.stage==='hub_ready'&&s.hub_draft===true&&!s.forwarder_name&&!s.transport_mode&&a.shipmentLinks?.length===1&&a.shipmentLinks[0].shipment_id===s.id&&a.shipmentLinks[0].physical_unit_id===b.id&&a.parcelEvents?.length===0&&a.parcelItems?.every(x=>Number(x.qty_shipped)===0),'LOCAL_DEPARTURE_ATTACH_REPORT_DRIFT');
+ if(dispatched){
+  const z=r.after_dispatch;
+  check(z?.box?.length===1&&z.box[0].id===b.id&&z.box[0].state==='DISPATCHED'&&z.shipments?.length===1&&z.shipments[0].id===s.id&&z.shipments[0].reference===s.reference&&z.shipments[0].stage==='hub_ready'&&z.shipmentLinks?.length===1&&z.shipmentLinks[0].physical_unit_id===b.id&&z.shipmentLinks[0].shipment_id===s.id&&z.parcelEvents?.length===0&&z.parcelItems?.every(x=>Number(x.qty_shipped)===0)&&z.custody?.some(e=>e.event_type==='STATE_TRANSITION'&&e.from_state==='PACKED'&&e.to_state==='DISPATCHED'&&e.actor_id)&&r.api_readback?.state==='DISPATCHED'&&r.api_readback.box_id===b.id&&r.api_readback.shipment_id===s.id&&r.api_readback.shipment_ref===s.reference&&r.api_readback.stage==='hub_ready','LOCAL_DEPARTURE_DISPATCH_REPORT_DRIFT');
+ }
  for(const k of keys){const bytes=fs.readFileSync(path.join(out,k+'.png'));check(bytes.length>8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),'LOCAL_DEPARTURE_ATTACH_CAPTURE_DRIFT');}
- return {intent_id:state.pending.intent_id,progress_sha256:hash(pb),report_sha256:hash(rb),marker_sha256:hash(mb),shipment_id:s.id,shipment_ref:s.reference,box_id:b.id,box_ref:b.reference};
+ return {dispatched,intent_id:state.pending.intent_id,progress_sha256:hash(pb),report_sha256:hash(rb),marker_sha256:hash(mb),shipment_id:s.id,shipment_ref:s.reference,box_id:b.id,box_ref:b.reference};
 }
 function validateDepartureArtifacts(input,p,report){
  const ref=input.buyerProof.order.reference, id='M06_SHIPMENT_HANDOVER';
