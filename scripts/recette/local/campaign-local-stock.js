@@ -141,12 +141,16 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  if(!resumeC04){if(!stockEdge&&!priceEdge)journal.create(journalDir,context);fs.mkdirSync(evidenceDir);}
  let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=resumeC04,intent=null,basket=null,secondOrder=null,foreignOrder=null,foreignArticle=null,heldCustoms=null,zeroStock=null,n04Baseline=null;
  const retained=resumeC04?require('./campaign-c04-resume').verify({report,marker,context,journal,dir:out,identity}):null;
+ const hubOverlay=env.KOMERCE_RECIPE_HUB_OVERLAY_SHA256||null;
+ check(!hubOverlay||resumeC04&&retained?.stage==='M06_SHIPMENT_HANDOVER'&&/^[a-f0-9]{64}$/.test(hubOverlay),'LOCAL_KOMBOX_OVERLAY_SCOPE');
+ const overlayProof=hubOverlay?{base_sha:identity.sha,fix_sha:'9c2a127c9ddcb48859795c5e98aa0f854f69d1ba',asset:'/dashboards/v43/hub/v42-adapter.js',sha256:hubOverlay}:null;
  if(retained){order=report.order;intent=retained.pending;phase=retained.stage;}
  const matches=(b,relay,quote,partial=false)=>(importing||multi)?importBasket.matchesBasket(b,basket,relay,quote,{partial}):matchesCheckout(b,fixture,relay,quote);
  const stageId=id=>c04?({HUB_SHIPMENT:'M06_SHIPMENT_HANDOVER',FORWARDER:'M06_FORWARDER',CUSTOMS:'M06_CUSTOMS',RELAY_RECEIPT:'M06_RELAY_RECEIPT',CLIENT_PICKUP:'M06_CLIENT_PICKUP'}[id]||id):id;
  const stage=(raw)=>{const id=stageId(raw);phase=id;if(!(retained?.stage===id&&intent?.stage_id===id&&['HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(id)))intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
  const pass=(raw,proof)=>{const id=stageId(raw);
   check(intent?.stage_id===id&&order?.id&&order.reference,'LOCAL_STOCK_STAGE_PROOF_SCOPE');
+  if(overlayProof)proof={...proof,runtime_overlay:overlayProof};
   const data={context,stage_id:id,order,proof,external_effects:false,full_chain_certified:false};
   const bytes=Buffer.from(JSON.stringify(data,null,2)),digest=hash(bytes),file=path.join(evidenceDir,id+'.json');
   const fd=fs.openSync(file,'wx',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
@@ -843,6 +847,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     await attest();
     const archived=path.join(out,'journey-before-resume-'+randomUUID()+'.json');fs.copyFileSync(marker.report,archived,fs.constants.COPYFILE_EXCL);
     (report.resume_history??=[]).push({archive:path.basename(archived),failure:report.failure,at:new Date().toISOString(),reused_po_ids:pos.map(p=>p.id)});
+    if(overlayProof)(report.runtime_overlays??=[]).push({...overlayProof,from_stage:retained.stage,at:new Date().toISOString()});
     delete report.failure;report.verdict='NOT_PROVEN';resumeReady=true;save();console.log('[VERT] REPRISE '+retained.stage+' : '+pos.length+' PO conservees ; checkout et paiement non rejoues');
    }
    for(const g of groups){
@@ -960,7 +965,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
      else{check(event==='finish'&&b.early&&!b.late,'LOCAL_INLINE_N16_EVENT');b.late=proof;b.late_start=report.writes.length-4;b.writes=[report.writes[b.early_index],...report.writes.slice(b.late_start)];b.status='PASS';}
     }save();
    }:null;
-   const departure=await require('./campaign-import-departure').run({root,req,db,market:MARKET,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario,probe:logProbe,onN16,retainedShipment:retained?.shipment||null});
+   const departure=await require('./campaign-import-departure').run({root,req,db,market:MARKET,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario,probe:logProbe,onN16,retainedShipment:retained?.shipment||null,overlayProof});
    if(scenario==='N16')return await finishLogistics(departure);
    if(c04)check(departure.shipments.length===1&&physical.boxes.length===1&&physical.units===3,'LOCAL_C04_ONE_CONSOLIDATED_SHIPMENT_REQUIRED');
    report.departure=departure;save();await director.ctx.close();

@@ -43,7 +43,7 @@ function bindBoxes(physical,market){
  check(equal(sorted(ids),sorted(physical.allocations.map(a=>a.allocation_id)))&&importOrdinalScope(ordinals.map(Number),physical.units,physical.local_ordinal)&&(!physical.ordinals||equal(ordinals.map(Number).sort((a,b)=>a-b),physical.ordinals)),'LOCAL_IMPORT_SHIPMENT_GLOBAL_SCOPE_DRIFT');
  return result;
 }
-async function run({root,req,db,market,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,onN16=null,retainedShipment=null}){
+async function run({root,req,db,market,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,onN16=null,retainedShipment=null,overlayProof=null}){
  const page=director.page,BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market,R4='/api/admin/workspaces/shipping-customs/market/'+market+'/international';
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const ui=controls(root,req,market,{humanGoto,humanClick,humanFill,humanSelect,humanCheck});
@@ -129,9 +129,18 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
   }
   const reloaded=await ui.dossier(page);check(reloaded.boxes.filter(b=>b.unit_id===box.id&&b.reference===box.reference&&b.shipment_ref===ref&&b.shipment_stage==='hub_ready'&&b.state==='PACKED').length===1,'LOCAL_IMPORT_SHIPMENT_ATTACH_API');
   console.log('[VERT] rattachement confirmé API/PG ; retour atelier KOMBOX');
+  if(overlayProof){
+   const response=await page.request.get(BASE+overlayProof.asset,{headers:{'cache-control':'no-cache'},maxRedirects:0});
+   check(response.ok()&&require('node:crypto').createHash('sha256').update(await response.body()).digest('hex')===overlayProof.sha256,'LOCAL_KOMBOX_OVERLAY_HTTP_DRIFT');
+   console.log('[VERT] Correctif produit servi par le runtime local ; empreinte vérifiée');
+  }
   await ui.nativeDossier(frame,page,'pack:all');console.log('[RUNNING] vérification QR du carton '+box.reference);
   const verify=frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(box.reference)+']');
-  check(await verify.count()===1&&await verify.isVisible(),'LOCAL_IMPORT_SHIPMENT_VERIFY_BOX_CONTROL_MISSING');
+  await verify.waitFor({state:'attached',timeout:15000}).catch(()=>{throw Error('LOCAL_IMPORT_SHIPMENT_VERIFY_BOX_CONTROL_MISSING');});
+  check(await verify.count()===1,'LOCAL_IMPORT_SHIPMENT_VERIFY_BOX_CONTROL_SCOPE');
+  const others=frame.locator('details.other-boxes').filter({has:verify});
+  if(await others.count()===1&&!await others.evaluate(e=>e.open))await humanClick(page,others.locator('summary').first());
+  check(await verify.isVisible(),'LOCAL_IMPORT_SHIPMENT_VERIFY_BOX_CONTROL_HIDDEN');
   await ui.manualScan(frame,page);const dispatchCode=scenario==='N36'?label[0].short_alias:label[0].qr_value;await humanFill(page,frame.locator('#boxScan'),dispatchCode);
   await gesture('dispatch-'+box.id,API+'/boxes/'+box.id+'/advance',frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(box.reference)+']'),b=>equal(b,{to_state:'DISPATCHED',box_qr_scan:dispatchCode,label_applied_confirmed:true}));
   check((await boxState(box))[0]?.state==='DISPATCHED'&&(await ship(ref))[0]?.stage==='hub_ready'&&(await scanRead(id,box)).length===0,'LOCAL_IMPORT_SHIPMENT_DISPATCH_PG');

@@ -4,7 +4,8 @@ param(
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
  [string]$ExpectedFingerprint,
- [string]$ExpectedRunnerSha
+ [string]$ExpectedRunnerSha,
+ [switch]$VerifiedKomboxFix
 )
 $ErrorActionPreference='Stop'
 $root='D:\Komerce\Recette'
@@ -17,7 +18,7 @@ $serviceHome=Join-Path $env:LOCALAPPDATA 'Komerce\Recette\service'
 $serverGuard=Join-Path $cache 'v44-local\network-guard.cjs'
 $vault=Join-Path $env:LOCALAPPDATA 'Komerce\Recette\coffre\postgres.xml'
 function Require($ok,[string]$code){if(!$ok){throw $code}}
-$lock=$null;$cred=$null;$proc=$null;$psi=$null
+$lock=$null;$cred=$null;$proc=$null;$psi=$null;$overlayBackups=@{}
 try{
  foreach($p in @($node,$cli,$runnerGuard)){Require (Test-Path -LiteralPath $p) 'LOCAL_RUNNER_FILE_MISSING'}
  $psi=New-Object Diagnostics.ProcessStartInfo
@@ -143,6 +144,37 @@ try{
    $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache
   }
  }
+ # An explicit, temporary product overlay for the retained M06 journal only.
+ # The original runtime SHA and database fingerprint are not changed.
+ if($VerifiedKomboxFix){
+  Require ($Command -ceq 'batch' -and $Scenario -ceq 'M06-C04-resume-KM') 'LOCAL_KOMBOX_OVERLAY_SCOPE'
+  $runnerRoot=& git.exe -C $PSScriptRoot rev-parse --show-toplevel
+  Require ($LASTEXITCODE -eq 0) 'LOCAL_RUNNER_ROOT_REQUIRED'
+  $rels=@('public/dashboards/v42/v42-adapter.js','public/dashboards/v43/hub/v42-adapter.js')
+  $oldBlob='71a190328dc487adda5ff561cbb09cb9f284309c'
+  $newBlob='26ebb067a8b985685fc6ad79edf3d011453e5fcc'
+  $updates=@{}
+  foreach($rel in $rels){
+   $target=Join-Path $runtime $rel
+   $source=Join-Path $runnerRoot $rel
+   $baseBlob=& git.exe -C $runtime rev-parse ("${ExpectedSha}:"+$rel)
+   Require ($LASTEXITCODE -eq 0 -and $baseBlob -ceq $oldBlob) 'LOCAL_KOMBOX_OVERLAY_BASE_MISMATCH'
+   $sourceBlob=& git.exe -C $runnerRoot rev-parse ("HEAD:"+$rel)
+   Require ($LASTEXITCODE -eq 0 -and $sourceBlob -ceq $newBlob) 'LOCAL_KOMBOX_OVERLAY_SOURCE_MISMATCH'
+   $originalBlob=& git.exe -C $runtime hash-object ("--path="+$rel) $target
+   Require ($LASTEXITCODE -eq 0 -and $originalBlob -ceq $oldBlob) 'LOCAL_KOMBOX_OVERLAY_BASE_DIRTY'
+   $candidateBlob=& git.exe -C $runnerRoot hash-object ("--path="+$rel) $source
+   Require ($LASTEXITCODE -eq 0 -and $candidateBlob -ceq $newBlob) 'LOCAL_KOMBOX_OVERLAY_SOURCE_DIRTY'
+   $updates[$target]=[IO.File]::ReadAllBytes($source)
+  }
+  foreach($target in $updates.Keys){
+   $overlayBackups[$target]=[IO.File]::ReadAllBytes($target)
+   [IO.File]::WriteAllBytes($target,$updates[$target])
+  }
+  $overlayHash=(Get-FileHash -LiteralPath (Join-Path $runtime $rels[1]) -Algorithm SHA256).Hash.ToLowerInvariant()
+  $psi.EnvironmentVariables['KOMERCE_RECIPE_HUB_OVERLAY_SHA256']=$overlayHash
+  Write-Host ('[VERT] Overlay temporaire KOMBOX 9c2a127c ; SHA256 '+$overlayHash)
+ }
  $proc=[Diagnostics.Process]::Start($psi)
  if($Command -in @('test','resume','retest','batch','audit-v44')){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}
  Write-Host ('[RUNNER EXIT] '+$proc.ExitCode)
@@ -155,6 +187,8 @@ try{
 }finally{
  if($proc){$proc.Dispose()}
  if($psi){$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_PG_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_ADMIN_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_CLIENT_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_ACCOUNTS');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_MARKET_VAULT')}
+ foreach($target in $overlayBackups.Keys){[IO.File]::WriteAllBytes($target,$overlayBackups[$target])}
+ if($overlayBackups.Count -gt 0){Write-Host '[VERT] Runtime initial restaure ; aucun changement permanent du serveur'}
  if($lock){$lock.Dispose()}
  $cred=$null
 }
