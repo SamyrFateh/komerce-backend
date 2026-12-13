@@ -16,6 +16,7 @@ const {describeE2E,createCleanup,assertTestDatabase,tag,uuid}=require('../helper
 jest.setTimeout(90000);
 
 describeE2E('Orders - local relay receipt without hub',({db})=>{
+ for(const marketCode of ['KM','CM','CG']) describe('marché '+marketCode,()=>{
   const user=uuid(),agent=uuid(),foreignAgent=uuid(),relay=uuid(),foreignRelay=uuid();
   const raceAgents=[uuid(),uuid()];
   const product=uuid(),importProduct=uuid(),stock=uuid();
@@ -47,14 +48,15 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
   }
 
   beforeAll(async()=>{
+    if(!['localhost','127.0.0.1','::1'].includes(assertTestDatabase().host))throw Error('Fixtures de retrait réservées à PostgreSQL test local');
     // Teardown executes under one scoped transaction on the disposable PG test DB.
     // Do not bypass immutable physical facts in application routes.
     cleanup=createCleanup({ query:(sql,args)=> {
       if(!cleanupClient)throw new Error('Local test cleanup client unavailable');
       return cleanupClient.query(sql,args);
     } });
-    market=(await q("SELECT id FROM markets WHERE code='KM' LIMIT 1")).rows[0];
-    if(!market)throw new Error('Marché KM requis pour la recette');
+    market=(await q('SELECT id,code FROM markets WHERE code=$1 LIMIT 1',[marketCode])).rows[0];
+    if(!market)throw new Error('Marché '+marketCode+' requis pour la recette');
     const ids=Object.values(orders);
     // E2E database only: teardown all children first; no production writes.
     // createCleanup is LIFO; register parents first and children last.
@@ -145,6 +147,7 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     }
   });
 
+  if(marketCode==='KM'){
   test('paid local -> receipt proof -> available -> secure parcel pickup once',async()=>{
     // Une tentative préalable de répartition Hub ne crée JAMAIS un colis
     // local : seule l'attestation relais peut le faire après preuve physique.
@@ -304,6 +307,7 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     expect(await receiptState('unpaid')).toEqual(before);
   });
 
+  }
   test.each(['relayA','relayB'])('G6 N21/N22 — %s : lecture et réception limitées au relais affecté',async which=>{
     const [legitimate,foreign]=which==='relayA'?[token,foreignToken]:[foreignToken,token];
     const before=await receiptState(which);
@@ -325,9 +329,32 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     const after=await receiptState(which);
     expect(after.order_state.status).toBe('available');
     expect(after.scans.filter(scan=>scan.step==='relais_received')).toHaveLength(1);
+
+    const relayId=which==='relayA'?relay:foreignRelay;
+    const issued=await pickup('/credential',clientToken,{relais_id:relayId});
+    expect(issued.status).toBe(201);
+    const opened=await pickup('/open',legitimate,{credential:issued.body.code});
+    expect(opened.status).toBe(200);
+    const sessionId=opened.body.sessionId;
+    expect(opened.body.orders.map(x=>x.id)).toContain(orders[which]);
+    expect(opened.body.orders.map(x=>x.id)).not.toContain(orders[which==='relayA'?'relayB':'relayA']);
+    const sessionSnapshot=async()=>(await q('SELECT to_jsonb(s) AS session, ARRAY(SELECT to_jsonb(i) FROM pickup_client_session_items i WHERE i.session_id=s.id ORDER BY i.id) AS items FROM pickup_client_sessions s WHERE s.id=$1',[sessionId])).rows[0];
+    const original=await sessionSnapshot(),orderBefore=await receiptState(which);
+    const read=await request(app).get('/api/pickup/client-session/'+sessionId).set('Authorization','Bearer '+foreign);
+    expect(read.status).toBe(404);
+    expect(read.body).toEqual({code:'PICKUP_SESSION_UNKNOWN'});
+    const denied=await pickup('/'+sessionId+'/confirm',foreign,{});
+    expect(denied.status).toBe(404);
+    expect(denied.body).toEqual({code:'PICKUP_SESSION_UNKNOWN'});
+    expect(await sessionSnapshot()).toEqual(original);
+    expect(await receiptState(which)).toEqual(orderBefore);
+    const allowed=await request(app).get('/api/pickup/client-session/'+sessionId).set('Authorization','Bearer '+legitimate);
+    expect(allowed.status).toBe(200);
+    expect(await sessionSnapshot()).toEqual(original);
+    expect((await pickup('/'+sessionId+'/cancel',legitimate,{})).status).toBe(200);
   });
 
-  test('G6 N29 — session absente et client connecté ne peuvent pas ouvrir le retrait',async()=>{
+  if(marketCode==='KM') test('G6 N29 — session absente et client connecté ne peuvent pas ouvrir le retrait',async()=>{
     expect((await send('restricted')).status).toBe(200);
     const issued=await pickup('/credential',clientToken,{relais_id:relay});
     expect(issued.status).toBe(201);
@@ -425,4 +452,5 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
        WHERE s.id=$1 AND i.order_id=$2 GROUP BY s.id`,[sessionId,orders.race]);
     expect(session).toEqual({status:'CONSUMED',selected:1});
   });
+ });
 });
