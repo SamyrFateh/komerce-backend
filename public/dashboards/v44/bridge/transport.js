@@ -102,7 +102,7 @@
     const ship = state.journey?.shipment;
     const active = ship?.reference && (!post||entries.some(row=>row.reference===ship.reference)) ? ship.reference : null;
     const rows = entries.map(row => {
-      const mine = roles[row.stage] && (state.role === 'admin' || roles[row.stage] === state.role);
+      const mine = mode !== 'history' && roles[row.stage] && (state.role === 'admin' || roles[row.stage] === state.role);
       return [row.reference, (mine ? 'À traiter · ' : '') + row.reference +
         (row.stage ? ' · ' + stageLabel(row.stage) + ' · ' + (owner[row.stage] || 'Responsable non projeté') : ''), Boolean(mine)];
     });
