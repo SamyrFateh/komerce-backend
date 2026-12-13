@@ -29,7 +29,7 @@ function assertSyntheticHistory({history,scope,old,identity,stock,imports,identi
  imports[0].source_type==='manual'&&imports[0].notes==='M06 fixture locale simulee','LOCAL_FIXTURE_IMPORT_INVALID');
  return [po,oo,uo];
 }
-async function loadScope(db,services){
+async function loadScope(db,services,historical){
  const rows=await queryRows(db,`SELECT p.id AS product_id,p.product_ref,p.lifecycle_status,p.is_active,p.is_available,p.inventory_model,
  k.id AS sku_id,k.sku,k.stock,k.is_active AS sku_active,k.supplier_order_identity,
  s.id AS supplier_id,s.name AS supplier_name,s.platform,s.is_active AS supplier_active,s.deleted_at,
@@ -50,8 +50,27 @@ async function loadScope(db,services){
  const scope=await services.continuity.loadScope(db,REF,SKU);
  check(scope.id===c.sku_id&&scope.product_id===c.product_id&&scope.supplier_id===c.supplier_id&&scope.supplier_unit_ref===UNIT&&
  services.identitiesMatch(scope.supplier_order_identity,c.supplier_order_identity),'LOCAL_FIXTURE_CANONICAL_SCOPE_DRIFT');
- // No mutation is allowed after a V2 order, even a cancelled one, without a separate reconciliation.
- check((await queryRows(db,'SELECT 1 FROM orders o JOIN order_items i ON i.order_id=o.id WHERE i.product_id=$1 AND o.reference_v2_unit_count IS NOT NULL LIMIT 1',[c.product_id])).length===0,'LOCAL_EXISTING_V2_ORDER_RECONCILE_FIRST');
+ // The standard preparation remains forbidden after any V2 order. The dedicated
+ // historical retest admits only a completely reconciled archive and an empty new journal.
+ if(historical){
+  check(c.lifecycle_status==='active','LOCAL_RETEST_FIXTURE_NOT_ACTIVE');
+  const {cache,identity}=historical,{retestHistory,assertRetestOrders}=require('./m06-stage-checkpoint');
+  const fs=require('node:fs'),path=require('node:path'),journal=require('./recipe-journal');
+  const dir=path.join(cache,'m06-permanent-'+identity.db_fingerprint);
+  const initial=JSON.parse(fs.readFileSync(path.join(dir,'000000.json'),'utf8')).event.context;
+  check(initial.sha===identity.sha&&initial.db_fingerprint===identity.db_fingerprint&&initial.scenario_id==='M06'&&initial.market==='KM','LOCAL_RETEST_NEW_JOURNAL_DRIFT');
+  const state=journal.inspect(dir,initial);
+  check(state.completed.length===0&&!state.pending&&!state.order&&state.next_stage==='BUYER','LOCAL_RETEST_NEW_JOURNAL_NOT_EMPTY');
+  const campaigns=retestHistory(cache,identity);
+  check(campaigns.length>0,'LOCAL_RETEST_HISTORY_REQUIRED');
+  const rows=await queryRows(db,"SELECT DISTINCT o.id,o.reference,o.user_id,o.relais_id,o.status::text,o.payment_status::text,o.reference_v2_unit_count,(SELECT COALESCE(sum(oi.qty_collected),0)::int FROM order_items oi WHERE oi.order_id=o.id) AS collected_units,(SELECT count(*)::int FROM pickup_client_session_items p WHERE p.order_id=o.id AND p.collection_scan_id IS NOT NULL) AS collection_proofs FROM orders o JOIN order_items i ON i.order_id=o.id WHERE i.product_id=$1 AND o.reference_v2_unit_count IS NOT NULL",[c.product_id]);
+  const account=await queryRows(db,"SELECT o.user_id,o.relais_id FROM orders o JOIN users u ON u.id=o.user_id AND u.email='g6-e2e-60bc319d@komerce.test' WHERE o.id=$1",[campaigns[0].state.order.order_id]);
+  check(account.length===1,'LOCAL_RETEST_CLIENT_SCOPE_DRIFT');
+  assertRetestOrders(rows,campaigns,c,account[0]);
+  check((await queryRows(db,"SELECT 1 FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('OPEN','ISSUED')",[account[0].user_id,account[0].relais_id])).length===0,'LOCAL_RETEST_ACTIVE_PICKUP_SESSION');
+ }else{
+  check((await queryRows(db,'SELECT 1 FROM orders o JOIN order_items i ON i.order_id=o.id WHERE i.product_id=$1 AND o.reference_v2_unit_count IS NOT NULL LIMIT 1',[c.product_id])).length===0,'LOCAL_EXISTING_V2_ORDER_RECONCILE_FIRST');
+ }
  check((await queryRows(db,"SELECT 1 FROM local_stock ls JOIN markets m ON m.id=ls.market_id WHERE ls.product_id=$1 AND m.code='KM' AND ls.commercial_exposure='ENABLED' LIMIT 1",[c.product_id])).length===0,'LOCAL_FIXTURE_LOCAL_STOCK_UNEXPECTED');
  const old=await services.continuity.loadObservation(db,scope);
  check(old.source_id===SOURCE&&old.principal_ref===c.supplier_id&&old.capture_status==='complete','LOCAL_FIXTURE_SOURCE_SCOPE');
@@ -91,14 +110,14 @@ async function renew(db,{c,scope,old,lineage},continuity){
  Number(latest.normalized.stock_available)===Number(c.stock),'LOCAL_FIXTURE_RENEWAL_READBACK_FAILED');
  return {old_observation_id:old.observation_id,new_capture_id:cap.capture_id,observations:created,simulated:true};
 }
-async function prepareSynthetic({db,services,assertRuntime}){
+async function prepareSynthetic({db,services,assertRuntime,historical=null}){
  // Caller is responsible for a pinned, separately attested writable local connection and exclusive host lock.
  // Re-attest before taking locks and immediately before commit.
  await assertRuntime();
  await db.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
  try{
   await db.query("SELECT pg_advisory_xact_lock(hashtext('komerce:local:m06:fixture'))");
-  const bound=await loadScope(db,services);
+  const bound=await loadScope(db,services,historical);
   const c=bound.c;
   const items=[{product_id:c.product_id,_resolved_sku_id:c.sku_id,quantity:3,_fulfillment_source:'IMPORT'}];
   let result=await services.checkQualifiedCheckout({client:db,items});
