@@ -105,6 +105,53 @@ if (!hasIntegrationEnv) {
     expect(reread.display_currency).toBe('XAF');
   });
 
+  test.each([['KM','KMF',15000],['CM','XAF',20000],['CG','XAF',20000]])(
+    'G6 N31 — %s : devise figée et remboursements bornés au capturé',async(code,currency,marketTotal)=>{
+      const {assertTestDatabase,uuid}=require('../helpers/e2eDbKit');
+      const target=assertTestDatabase();
+      if(!['localhost','127.0.0.1','::1'].includes(target.host))throw Error('Fixture FX réservée à PostgreSQL test local');
+      const {buildOrderFxSnapshot,refundEurForKmf,computeClosingRefund}=require('../../services/order-fx-snapshot');
+      const {processRefund}=require('../../services/refund-service');
+      const c=await db.getClient();
+      try{
+        await c.query('BEGIN');
+        const {rows:[market]}=await c.query('SELECT id,currency FROM markets WHERE code=$1',[code]);
+        expect(market.currency).toBe(currency);
+        const buyer=uuid(),relay=uuid(),id=uuid();
+        await c.query("INSERT INTO users(id,full_name,email,role) VALUES($1,'FX test',$2,'client')",[buyer,buyer+'@komerce.test']);
+        await c.query("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'FX','0000','Test',$3)",[relay,'FX-'+relay,market.id]);
+        const fx=await buildOrderFxSnapshot({totalKmf:15000,marketId:market.id,marketCurrency:currency,client:c});
+        expect(fx.snapshot.market).toMatchObject({market_id:market.id,currency,amount:marketTotal});
+        // État initial payé synthétique, isolé dans la transaction ; jamais un paiement PSP.
+        await c.query(`INSERT INTO orders(id,user_id,relais_id,market_id,reference,status,payment_status,payment_mode,total_kmf,total_eur,fx_snapshot)
+          VALUES($1,$2,$3,$4,$5,'confirmed','paid','cash_relais',15000,$6,$7::jsonb)`,
+          [id,buyer,relay,market.id,'FX-'+id,fx.totalEur,JSON.stringify(fx.snapshot)]);
+        const read=async()=>(await c.query('SELECT * FROM orders WHERE id=$1',[id])).rows[0];
+        const order=await read();
+        expect(order.fx_snapshot).toEqual(fx.snapshot);
+        const half=7500,eur=refundEurForKmf({order,refundKmf:half});
+        const first=await processRefund(c,order,half,eur,'partial','Fixture N31',null);
+        expect(first.method).toBe('wallet_credit');
+        const closing=await computeClosingRefund(c,order,100);
+        expect(closing).toEqual({kmf:half,eur:Number((Number(order.total_eur)-eur).toFixed(2)),type:'full'});
+        const last=await processRefund(c,order,closing.kmf,closing.eur,closing.type,'Fixture N31 solde',null);
+        expect(last.method).toBe('wallet_credit');
+        const {rows:credits}=await c.query(`SELECT w.user_id,w.currency,wt.amount_kmf
+          FROM wallet_transactions wt JOIN wallets w ON w.id=wt.wallet_id
+          WHERE wt.reference_id=$1 AND wt.type='credit' ORDER BY wt.id`,[id]);
+        expect(credits).toHaveLength(2);
+        expect(credits.every(x=>x.user_id===buyer&&x.currency===currency)).toBe(true);
+        expect(credits.reduce((sum,x)=>sum+Number(x.amount_kmf),0)).toBe(marketTotal);
+        const {rows:[refunds]}=await c.query("SELECT count(*)::int n,SUM(amount_kmf)::text kmf,SUM(amount_eur)::text eur FROM refunds WHERE order_id=$1 AND status='completed'",[id]);
+        expect(refunds.n).toBe(2);
+        expect(Number(refunds.kmf)).toBe(15000);
+        expect(Number(refunds.eur)).toBe(Number(order.total_eur));
+        expect((await read()).fx_snapshot).toEqual(order.fx_snapshot);
+        await expect(processRefund(c,order,half+1,eur,'full','Excès N31',null)).rejects.toMatchObject({code:'REFUND_EXCEEDS_CAPTURED'});
+        expect((await c.query('SELECT count(*)::int n FROM refunds WHERE order_id=$1',[id])).rows[0].n).toBe(2);
+      }finally{await c.query('ROLLBACK');c.release();}
+    });
+
   test('invariant 7 : une commande sans ces colonnes (legacy) reste NULL, jamais un backfill fabriqué', async () => {
     const legacy = await db.query(
       `INSERT INTO relais (name, agent_name, phone, address, island_code, market_id)
