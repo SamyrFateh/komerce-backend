@@ -53,7 +53,7 @@ async function run({root,db,market,order,physical,departure,forwarder,stage,pass
  function section(start,end){const i=raw.indexOf(start),j=raw.indexOf(end,i+start.length);check(i>=0&&j>i,'LOCAL_FORWARDER_SOURCE_ANCHOR');return raw.slice(i,j);}
  // Only browser navigation and read-only form selection are reused. The staging
  // execution guards and single-line SQL oracles are not evaluated.
- const carrierSource=section('async function openCarrier(','const TRANSPORT_STEPS =').replaceAll('option[value="KM"]','option[value="'+market+'"]').replaceAll("'KM'","market");
+ const carrierSource=section('async function openCarrier(','const TRANSPORT_STEPS =').replaceAll('option[value="KM"]','option[value="'+market+'"]').replaceAll("'KM'",JSON.stringify(market));
  const nav=new Function('BASE','requireProof','require','market',section('async function navigateNative(','// Reconcile the exact marked order')+section('async function openProofPanel(','async function openCarrier(')+carrierSource+'\nreturn {navigateNative,openCarrier};')(BASE,check,p=>{check(p==='./canonical/actors/human-gestures','LOCAL_FORWARDER_REQUIRE');return {humanClick,humanFill,humanSelect};},market);
  const actorId=forwarder.identity.id,results=[];
  async function snapshot(c,b,completed){
@@ -80,10 +80,15 @@ async function run({root,db,market,order,physical,departure,forwarder,stage,pass
  stage('FORWARDER');
  for(const {c,b} of bindings){
   const entry=new URL('/admin',BASE);entry.hash=new URLSearchParams({shippingMarket:market,shipment:c.shipment_ref}).toString();
-  await nav.navigateNative(page,entry.href,'LOCAL_FORWARDER_NATIVE_REQUIRED');
+  // The carrier's native home is the known passing historical M06 route.
+  // The deep link is appropriate for Hub handover, not the carrier shell.
+  await nav.navigateNative(page,BASE+'/admin','LOCAL_FORWARDER_NATIVE_REQUIRED');
   let before=await snapshot(c,b,0);
+  const parcelRows=await q("SELECT pi.id,pi.order_item_id,pi.quantity::int quantity,pi.qty_shipped::int qty_shipped,p.id parcel_id,p.reference parcel_ref,p.status::text parcel_status FROM parcels p JOIN parcel_items pi ON pi.parcel_id=p.id JOIN order_items oi ON oi.id=pi.order_item_id AND oi.order_id=p.order_id WHERE p.order_id=$1 AND p.cancelled_at IS NULL AND oi.fulfillment_source='IMPORT' ORDER BY pi.id",[order.id]);
+  check(equal(parcelRows,departure.parcel_items),'LOCAL_FORWARDER_HANDOVER_PARCEL_DRIFT');
+  console.log('[VERT] Transitaire : expédition '+c.shipment_ref+' et remise Hub rapprochées API/PG');
   for(const [i,step] of STEPS.entries()){
-   await attest();await nav.openCarrier(page,c);
+   await attest();console.log('[RUNNING] Transitaire '+step.key+' / formulaire natif');await nav.openCarrier(page,c);
    const kind=step.verb==='box-scan'?'boxScan':step.verb,form=page.locator('[data-wform="'+kind+'"]');
    await form.waitFor({state:'visible',timeout:25000});check(await form.count()===1&&await form.locator('[name="reference"]').inputValue()===c.shipment_ref,'LOCAL_FORWARDER_FORM_SCOPE');
    const body=bodyFor(c,step,before.custody[0].short_alias);
