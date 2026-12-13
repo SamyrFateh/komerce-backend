@@ -297,6 +297,7 @@
     render = function () {
       project();
       nativeRender();
+      app.dataset.v44MockView=tab();
       const postNav = app.querySelector('.v43-nav');
       if (postNav) {
         const description = {

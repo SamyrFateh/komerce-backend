@@ -188,6 +188,13 @@
       'orders-all':'[data-record-tab="Toutes"]',
       'orders-history':'[data-record-tab="Historique"]',
     });
+    const mockViews=Object.freeze({
+      'hub-work':'work','hub-operations':'operations','hub-exceptions':'exceptions','hub-history':'archive',
+      'relay-tracking':'tracking','relay-pickup':'pickup','relay-sav':'sav','relay-history':'history',
+      'finance-validate':'À valider','finance-summary':'Synthèse','finance-custody':'Garde cash',
+      'finance-reconciliation':'Rapprochements','finance-journal':'Journal & pièces',
+      'orders-all':'Toutes','orders-history':'Historique',
+    });
     function visibleFrame(key) {
       const frame = key==='hub'||key==='relay' ? frames.hub : workspaceFrame();
       try {
@@ -218,10 +225,15 @@
       const selector=mockSelectors[entry.view];
       if(!selector){mockFeedback('Lecteur non raccordé.');return;}
       mockFeedback('Ouverture du lecteur métier…');
-      let boardOpened=false;
-      for(let attempt=0;attempt<60&&live();attempt++){
+      let boardOpened=false, clicked=false;
+      for(let attempt=0;attempt<80&&live();attempt++){
         const doc=visibleFrame(entry.page);
         if(doc){
+          const actual=doc.querySelector(entry.page==='hub'||entry.page==='relay'?'#app':'#main')?.dataset.v44MockView;
+          if(actual===mockViews[entry.view]){
+            activeMockEntry=entry.id;mockMessage='';kmNavRender();return;
+          }
+          if(clicked){await new Promise(resolve=>setTimeout(resolve,100));continue;}
           // A native board or a list may need to be reopened first. These
           // commands only navigate; they do not submit a business action.
           let control=doc.querySelector(selector);
@@ -235,16 +247,15 @@
           }
           if(control&&!control.disabled&&control.isConnected){
             const details=control.closest('details');if(details)details.open=true;
+            clicked=true;
             control.click();
-            // The native handler may refuse navigation while a gesture is
-            // pending. Do not mark the menu as certified merely from a click.
-            if(live())mockFeedback('Lecteur demandé · vérifier la vue active.');
-            return;
+            // One click, followed only by readback of the native render state.
+            // Refusal or a pending business gesture must not be bypassed.
           }
         }
         await new Promise(resolve=>setTimeout(resolve,100));
       }
-      if(live())mockFeedback('Lecteur indisponible ou non raccordé. Aucun geste effectué.');
+      if(live())mockFeedback('Vue non confirmée : lecteur indisponible ou opération en cours. Aucun geste effectué.');
     }
     kmNavRender = () => {
       if (postNavigation) {

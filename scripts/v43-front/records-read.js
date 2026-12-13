@@ -582,6 +582,7 @@
     return '<div class="sheet km-business-register"><table class="table km-business-table"><thead><tr>'+headers+'</tr></thead><tbody>'+body+'</tbody></table></div>';
   }
   function listView({preserveList=false}={}){
+    if(fullOrderList)main.dataset.v44MockView=listTab;
     const visible=visibleRows();
     const label=visible.length+' dossier(s) affiché(s)';
     const view=window.V43RecordsView({esc,tab:listTab,canOpen,id,search,countLabel:label,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market});
@@ -612,6 +613,7 @@
     main.innerHTML=view.heading()+view.searchToolbar()+tabs+'<div data-record-results>'+body+'</div>';
   }
   async function loadList({preserveList=false}={}){
+    delete main.dataset.v44MockView;
     clearTimeout(searchTimer);
     searchTimer=undefined;
     record=null;
@@ -686,6 +688,7 @@
   }
   function validObservationLink(order){return allowedReference(order?.reference)&&/^[A-Z]{2}$/.test(order?.market?.code||'')&&observationAllowed(caps,order.market.code);}
   function recordView(){
+    delete main.dataset.v44MockView;
     const view=window.V43RecordsView({esc,tab,list:false});
     const title=orders?'Commande 360':'Client 360';
     const communications=communicationsContext()&&caps.destinations.includes('communications')&&window.parent!==window

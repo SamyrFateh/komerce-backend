@@ -561,6 +561,7 @@
     let hubPostMode = 'work', hubPostFilter = null;
     function mountHubPost() {
       if (view !== 'board' || !isAgent() || operator() || hubConsultation) return;
+      app.dataset.v44MockView=hubPostMode==='operations'?'operations':hubPostMode==='follow'?'follow':'work';
       window.KomerceV44HubPost?.mount(app, hubPostMode, mode => {
         hubPostMode = mode;
         hubPostFilter = null;
@@ -573,6 +574,7 @@
 
     function mountContracts() {
       if (!V || !S._hub) return;
+      app.dataset.v44MockView=String(view);
       mountHubPost();
       mountPreparation();
       if(view.startsWith('pack:')){

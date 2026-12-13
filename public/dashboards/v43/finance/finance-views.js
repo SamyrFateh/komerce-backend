@@ -206,6 +206,7 @@
     const scopeNote=s.workspace?.relayScoped?'<p class="muted">Commandes et encaissements : votre relais. Garde des espèces et remises : votre session. Agrégats des autres détenteurs et clôture marché : non projetés.</p>':'';
     const context = post ? '<section class="panel" data-v44-finance-post><strong>' + esc(post.title) + ' · ' + esc(tab) + '</strong><p class="muted">' + esc(post.description) + '</p></section>' : '';
     el.innerHTML = heading + ref.context() + scopeNote + context + body;
+    if(post)el.dataset.v44MockView=tab;
     if (post) for (const control of el.querySelectorAll('.tabs [data-tab]')) {
       if (control.getAttribute('data-tab') === tab) control.setAttribute('aria-current','page');
     }
