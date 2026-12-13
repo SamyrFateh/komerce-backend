@@ -21,12 +21,10 @@
   function supervision(role, keys) {
     const market = role === 'market_operator';
     const sections = [
-      ['decision','Pilotage',['pilot','action','commerce']],
-      ['operations','Suivi des opérations',['ops','hub','shipping','relay']],
-      ['records','Dossiers',['orders','clients','communications']],
-      ['offer','Offre & stock',['sourcing','catalog','stock']],
-      ['management','Finance & marché',['eco','cash','markets']],
-      ['administration','Administration',['users','settings','providers','docs']],
+      ['decision','Pilotage',['pilot']],
+      ['operations','Mes opérations',['commerce','ops','hub','shipping','relay','sourcing','catalog','stock','orders','clients','communications','eco','cash','markets']],
+      ['exceptions','Mes exceptions',['action']],
+      ['administration','Consultation & administration',['users','settings','providers','docs']],
     ];
     const claimed = new Set();
     const groups = sections.map(([id,label,order]) => {
@@ -59,7 +57,8 @@
       if (owned.length) groups.push({ id, label, keys: owned });
     }
     if (role === 'support') add('administration', 'Aide', ['docs']);
-    add('operations', 'Mon poste', primary);
+    add('operations', 'Mon poste', primary.slice(0,1));
+    add('work', 'Mes opérations', primary.slice(1));
     add('decision', 'Mes exceptions', ['action']);
     add('records', 'Consultation', keys.filter(key => key !== 'docs'));
     add('administration', 'Aide', ['docs']);
@@ -153,7 +152,52 @@
     strip.append(title, list);
     nav.append(strip);
   }
-  const api = { compose, chainFor, mountChain, postContext, sourcingContext };
+  const postNames = Object.freeze({admin:'Direction',market_operator:'Responsable marché',agent_hub:'Hub',agent_transitaire:'Transitaire',agent_relais:'Relais',finance:'Finance',sourcing:'Sourcing',support:'Support'});
+  // One authenticated workspace: the sidebar calls the existing navigation
+  // function, without changing its authorization or constructing new routes.
+  function mountShell(nav, model, role, destinations, page, label, navigate) {
+    const doc = nav.ownerDocument;
+    const allowed = new Set(destinations);
+    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k))})).filter(g=>g.keys.length);
+    const active = groups.find(g=>g.keys.includes(page)) || groups[0];
+    const sidebar = doc.createElement('section');
+    sidebar.dataset.v44PostSidebar = '';
+    sidebar.setAttribute('aria-label','Menu du poste métier');
+    const heading = doc.createElement('div');
+    heading.className = 'v44-post-sidebar-title';
+    heading.textContent = postNames[role] || 'Poste métier';
+    const domains = doc.createElement('div');
+    domains.setAttribute('role','navigation');
+    domains.setAttribute('aria-label','Domaines');
+    const items = doc.createElement('div');
+    items.setAttribute('role','navigation');
+    items.setAttribute('aria-label','Rubriques du domaine');
+    const button = (text,handler,current,action) => {
+      const node=doc.createElement('button');
+      node.type='button'; node.textContent=text; node.dataset.kmClick=handler;
+      if(current)node.setAttribute('aria-current',current);
+      node.addEventListener('click',action);
+      return node;
+    };
+    for(const g of groups){
+      domains.append(button(g.label,"kmOpenDomain('"+g.id+"')",g===active?'true':null,()=>{
+        if(g!==active&&allowed.has(g.keys[0]))navigate(g.keys[0]);
+      }));
+    }
+    if(active) {
+      const caption=doc.createElement('small');caption.textContent=active.label;
+      items.append(caption);
+      for(const key of active.keys)items.append(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{
+        if(allowed.has(key))navigate(key);
+      }));
+    }
+    sidebar.append(heading,domains,items);
+    nav.replaceChildren(sidebar);
+    nav.setAttribute('aria-label','Navigation principale');
+    doc.body.classList.add('v44-post-shell');
+    mountChain(nav,role,destinations,page);
+  }
+  const api = { compose, chainFor, mountChain, mountShell, postContext, sourcingContext };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44PostNavigation = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);

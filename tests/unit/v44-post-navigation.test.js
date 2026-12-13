@@ -18,7 +18,8 @@ describe('V44 functional workspaces', () => {
   });
   test('relay combines only server-issued relay and cash; hub remains a consultation', () => {
     const model = compose('agent_relais', ['hub', 'relay', 'cash', 'docs']);
-    expect(model.groups[0].keys).toEqual(['relay', 'cash']);
+    expect(model.groups[0].keys).toEqual(['relay']);
+    expect(model.groups.find(g=>g.label==='Mes opérations').keys).toEqual(['cash']);
     expect(model.labels.hub).toBe('Suivi Hub (lecture)');
     expect(compose('agent_relais', ['hub', 'relay', 'docs']).groups[0].keys).toEqual(['relay']);
   });
@@ -34,7 +35,8 @@ describe('V44 functional workspaces', () => {
     const keys = ['hub','pilot','docs','action','communications','shipping','future'];
     const model = compose(role, keys);
     expect(model.home).toBe('pilot');
-    expect(model.groups[0].keys).toEqual(['pilot','action']);
+    expect(model.groups[0].keys).toEqual(['pilot']);
+    expect(model.groups.find(g=>g.label==='Mes exceptions').keys).toEqual(['action']);
     expect(model.groups.flatMap(group => group.keys).sort()).toEqual([...keys].sort());
     expect(model.labels.shipping).toBe(role === 'admin' ? 'Transport & douane' : 'Retenues douanières');
     expect(compose(role,['docs']).home).toBe('docs');

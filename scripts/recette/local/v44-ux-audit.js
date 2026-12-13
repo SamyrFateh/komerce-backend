@@ -87,6 +87,10 @@ async function run({env,identity,attest}){
      // Wait for the authenticated shell to finish, not the frozen preview.
      await page.locator('#v44-r0-curtain').waitFor({state:'detached'});
      await domainNav.waitFor();
+     const sidebar=page.locator('[data-v44-post-sidebar]');
+     await sidebar.waitFor({state:'visible'});
+     const placement=await sidebar.evaluate(n=>({position:getComputedStyle(n).position,left:n.getBoundingClientRect().left,width:n.getBoundingClientRect().width}));
+     check(placement.position==='fixed'&&placement.left===0&&placement.width>=140&&placement.width<=200,'LOCAL_AUDIT_MOCK_SIDEBAR_MISMATCH');
      const allowed=(caps.markets||[]).map(m=>m.market_code);
      report.roleCoverage[role].push({actor:tag,markets:allowed,destinations:caps.destinations});
      const seen=new Set(),marketSelect=page.locator('#market');
@@ -127,6 +131,7 @@ async function run({env,identity,attest}){
         check(JSON.stringify(actual)===JSON.stringify(group.keys.map(k=>"changePage('"+k+"')")),'LOCAL_AUDIT_GROUP_DESTINATIONS_DRIFT');
         await destNav.locator(keySelector(key)).click();
         check(await destNav.locator(keySelector(key)).getAttribute('aria-current')==='page','LOCAL_AUDIT_ACTIVE_POST_MISMATCH');
+        check(await sidebar.isVisible(),'LOCAL_AUDIT_MOCK_SIDEBAR_MISSING');
         if(market){
          // A local-scope reader may own its market selector. Do not force hidden controls.
          let control=marketSelect;

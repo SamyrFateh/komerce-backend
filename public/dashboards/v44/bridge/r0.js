@@ -161,8 +161,10 @@
     // The existing shell measures #nav, so the reference strip does not cover the workspace.
     const nativeNavRender = kmNavRender;
     kmNavRender = () => {
-      nativeNavRender();
-      window.KomerceV44PostNavigation?.mountChain(document.getElementById('nav'), caps.role, destinations, page);
+      if (postNavigation) {
+        window.KomerceV44PostNavigation.mountShell(document.getElementById('nav'), postNavigation,
+          caps.role, destinations, page, kmNavLabel, key => { if (destinations.includes(key)) changePage(key); });
+      } else nativeNavRender();
     };
     // Libellé du profil : les marchés réellement délégués au compte (jamais le profil figé « CM + CG » de la maquette).
     if (caps.role === 'market_operator' && codes.length) roles[profile] = 'Responsable ' + codes.join(' + ');
