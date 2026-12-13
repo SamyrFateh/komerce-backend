@@ -484,7 +484,7 @@
       const ids=[...new Set(p.purchase_orders.filter(po=>allowedClientId(po.id)).map(po=>po.id))];
       if(!ids.length)return '<p>Aucune PO exacte projetée ; aucun raccourci ouvert.</p>';
       return '<p>Ouvrir une PO liée dans le poste Achats administratif (session actuelle ; droits vérifiés par le poste). Fermez son onglet pour revenir à cette observation.</p><ul>'
-        +ids.map(id=>'<li><a target="_blank" rel="noopener" href="/dashboards/v43/purchase/index.html?po='+encodeURIComponent(id)+'">Dossier PO '+esc(id)+'</a></li>').join('')+'</ul>';
+        +ids.map(id=>'<li><a target="_blank" rel="noopener" href="/admin/workspaces/purchasing?po='+encodeURIComponent(id)+'">Dossier PO '+esc(id)+'</a></li>').join('')+'</ul>';
     }
     function logisticsLinks(){
       if(!latest||busy||!before||!['G06','G07','G08','G09','G10'].includes(step))return '';
