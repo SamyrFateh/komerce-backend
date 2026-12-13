@@ -133,6 +133,11 @@ async function main(args){
  if(args[0]==='batch'&&args.length===2&&/^(?:storefront|N01|N02|N05)(?:-(?:KM|CM|CG))?$/.test(args[1])){const identity=await status();const match=/^(storefront|N01|N02|N05)(?:-(KM|CM|CG))?$/.exec(args[1]);return require('./campaign-storefront').run({env:process.env,identity,getHealth,market:match[2]||'KM',scenario:match[1]==='storefront'?null:match[1]});}
  if(args[0]==='inspect-pickup'&&args.length===2&&args[1]==='M06')return inspectPickup();
  if(args[0]==='diagnose'&&args.length===2&&args[1]==='M06')return status(process.env,{diagnostic:true});
+ if(args[0]==='refresh'&&args.length===2&&args[1]==='M06'){
+  const identity=await status();
+  const preparation=await require('./m06-prepare-command').prepare({env:process.env,identity,getHealth,refreshOnly:true});
+  return {preparation,diagnostic:await status(process.env,{diagnostic:true})};
+ }
  if(args[0]==='prepare'&&args.length===2&&args[1]==='M06'){
   const identity=await status();
   const preparation=await require('./m06-prepare-command').prepare({env:process.env,identity,getHealth});
