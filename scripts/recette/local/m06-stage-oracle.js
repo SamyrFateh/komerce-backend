@@ -27,9 +27,12 @@ async function verify(x){
  try{
   await db.connect();await runtime();
   const id=x.order.id,ref=x.order.reference;
+  const simulation=require('./m06-simulation-contract');
+  const scope=await simulation.readScope(db,x.order);
+  check(scope===simulation.assertScope(x.simulationScope),'LOCAL_ORACLE_SIMULATION_SCOPE_DRIFT');
   const o=await one(`SELECT o.id,o.reference,o.reference_v2_unit_count,o.status::text,o.payment_status::text,o.payment_mode::text,o.total_kmf,o.relais_id,o.simulation_scope,m.code AS market
    FROM orders o JOIN markets m ON m.id=o.market_id WHERE o.id=$1`,[id],'LOCAL_ORACLE_ORDER_MISSING');
-  check(o.reference===ref&&req('./services/order-reference-v2').parseReference(ref)?.ordinal===0&&Number(o.reference_v2_unit_count)===3&&o.market==='KM'&&o.relais_id===x.fixture.relay_id&&o.simulation_scope===null&&o.payment_mode==='cash_relais'&&o.payment_status==='paid'&&Number(o.total_kmf)===Number(x.order.total_kmf),'LOCAL_ORACLE_ORDER_DRIFT');
+  check(o.reference===ref&&req('./services/order-reference-v2').parseReference(ref)?.ordinal===0&&Number(o.reference_v2_unit_count)===3&&o.market==='KM'&&o.relais_id===x.fixture.relay_id&&o.simulation_scope===scope&&o.payment_mode==='cash_relais'&&o.payment_status==='paid'&&Number(o.total_kmf)===Number(x.order.total_kmf),'LOCAL_ORACLE_ORDER_DRIFT');
   const units=await q('SELECT u.ordinal,u.item_ordinal,i.product_id,i.sku_id,i.quantity,i.fulfillment_source::text FROM order_reference_units u JOIN order_items i ON i.id=u.order_item_id AND i.order_id=u.order_id WHERE u.order_id=$1 ORDER BY u.ordinal',[id]);
   check(exact(units,'ordinal')&&units.every((u,i)=>Number(u.item_ordinal)===i+1&&u.product_id===x.fixture.product_id&&u.sku_id===x.fixture.sku_id&&Number(u.quantity)===3&&u.fulfillment_source==='IMPORT'),'LOCAL_ORACLE_V2_UNIT_DRIFT');
   const cash=await one("SELECT (SELECT count(*)::int FROM cash_collections WHERE order_id=$1) AS n,(SELECT count(*)::int FROM cash_confirmation_controls WHERE order_id=$1 AND state='CONFIRMED') AS c,(SELECT count(*)::int FROM local_stock_allocations WHERE order_id=$1) AS local_count",[id],'LOCAL_ORACLE_CASH_QUERY');
@@ -48,7 +51,7 @@ async function verify(x){
    }
    const executions=await q('SELECT seller_supplier_id,quantity,amount,currency,proof_ref FROM manual_purchase_executions WHERE purchase_order_id=$1',[po.id]);
    check(executions.length===(since('M06_MANUAL_PURCHASE')?1:0),'LOCAL_ORACLE_EXECUTION_COUNT_DRIFT');
-   if(executions.length){const e=executions[0];check(e.seller_supplier_id===x.fixture.supplier_id&&Number(e.quantity)===3&&Number(e.amount)===75&&e.currency==='AED'&&e.proof_ref==='SIMULATED-LOCAL-M06-PURCHASE-'+ref&&Number(po.confirmed_quantity)===3,'LOCAL_ORACLE_MANUAL_EXECUTION_DRIFT');}
+   if(executions.length){const e=executions[0];check(e.seller_supplier_id===x.fixture.supplier_id&&Number(e.quantity)===3&&Number(e.amount)===75&&e.currency==='AED'&&e.proof_ref===simulation.purchaseProof(scope,po.id,ref)&&Number(po.confirmed_quantity)===3,'LOCAL_ORACLE_MANUAL_EXECUTION_DRIFT');}
    check(Number(po.received)===(since('M06_RECEIVING')?3:0),'LOCAL_ORACLE_HUB_RECEIPT_DRIFT');
   }
   const labels=await q('SELECT ordinal,label_id FROM order_reference_unit_labels WHERE order_id=$1 ORDER BY ordinal',[id]);
@@ -84,7 +87,7 @@ async function verify(x){
     check(start>=0&&end>start,'LOCAL_ORACLE_R4_READBACK_SOURCE_MISSING');
     const original=source.slice(start,end),anchor="o.simulation_scope = 'G6-BUYER'";
     check(original.split(anchor).length===2,'LOCAL_ORACLE_R4_SCOPE_ANCHOR_DRIFT');
-    const qualify=new Function('requireProof','goldenQuantity','resolveOrderItemTransportRail','REFERENCE',original.replace(anchor,'o.simulation_scope IS NULL')+'\nreturn qualifyPostgres;')(
+    const qualify=new Function('requireProof','goldenQuantity','resolveOrderItemTransportRail','REFERENCE',original.replace(anchor,simulation.scopeSql(scope))+'\nreturn qualifyPostgres;')(
      check,req('./scripts/recette/v44-r1-browser-controls').goldenQuantity,req('./services/transport-pricing').resolveOrderItemTransportRail,ref);
     await qualify(db,c,scan,'sea');
     const event=await one(`SELECT s.reference,s.forwarder_name,p.reference AS parcel_ref,e.actor_id,pe.actor_id AS parcel_actor
