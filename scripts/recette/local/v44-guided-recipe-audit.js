@@ -69,12 +69,12 @@ async function run({env,identity,attest}){
      const start={blocked:blocked.length,errors:errors.length,bad:bad.length};
      let guide,independent;
      try{
-      const response=await page.goto('/admin#'+new URLSearchParams({page:'orders',market}));check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_GUIDE_NOT_V44');
+      const response=await page.goto('/admin/orders?market='+encodeURIComponent(market));check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_GUIDE_NOT_V44');
       const frame=page.frameLocator('[data-v44-workspace="orders"] iframe');
       const listEntry=frame.getByRole('link',{name:/Préparer une recette indépendante/});await visible(listEntry,'LOCAL_GUIDE_V44_ENTRY_MISSING');
       const independentPopup=ctx.waitForEvent('page');await listEntry.click();independent=await independentPopup;await independent.waitForLoadState('domcontentloaded');
       await visible(independent.getByRole('button',{name:'Ouvrir la recette checkout'}),'LOCAL_GUIDE_G01_ENTRY_MISSING');
-      const checkoutPopup=ctx.waitForEvent('page');await independent.getByRole('button',{name:'Ouvrir la recette checkout'}).click();const checkout=await checkoutPopup;
+      const checkoutPopup=ctx.waitForEvent('page');await independent.locator('form:has(input[name=observe_checkout]) select[name=market]').selectOption(market);await independent.getByRole('button',{name:'Ouvrir la recette checkout'}).click();const checkout=await checkoutPopup;
       try{await visible(checkout.locator('[data-checkout-observation-form]'),'LOCAL_GUIDE_G01_FORM_MISSING');check(new URL(checkout.url()).searchParams.get('market')===market,'LOCAL_GUIDE_G01_MARKET_DRIFT');await checkout.screenshot({path:path.join(dir,actor.role+'-'+market+'-G01-preparation.png')});row.captures.push(actor.role+'-'+market+'-G01-preparation.png');}finally{await checkout.close();}
       await independent.close();independent=null;
       const orderButton=frame.locator('[data-b4-open]').first();
@@ -93,8 +93,8 @@ async function run({env,identity,attest}){
       for(const [i,step] of steps.entries()){
        if(i>0){await enabled(guide.locator('[data-observe-next]'),'LOCAL_GUIDE_NEXT_DISABLED');await guide.locator('[data-observe-next]').click();}
        check(await stepSelect.inputValue()===step,'LOCAL_GUIDE_STEP_DRIFT');
-       await visible(guide.getByText('Votre mission',{exact:true}),'LOCAL_GUIDE_MISSION_MISSING');
-       await visible(guide.getByText('Résultat attendu',{exact:true}),'LOCAL_GUIDE_EXPECTED_MISSING');
+       await visible(guide.locator('.km-recipe-mission').getByText('Votre mission',{exact:true}),'LOCAL_GUIDE_MISSION_MISSING');
+       await visible(guide.locator('.km-recipe-mission').getByText('Résultat attendu',{exact:true}),'LOCAL_GUIDE_EXPECTED_MISSING');
        const readsBefore=reads.filter(p=>p==='/api/admin/entities/orders/'+reference).length;
        if(!(await before.isEnabled())){await refresh.click();await guide.waitForFunction(()=>!document.querySelector('[data-observe-before]')?.disabled);}
        await enabled(before,'LOCAL_GUIDE_BASELINE_DISABLED');await before.click();
@@ -108,7 +108,14 @@ async function run({env,identity,attest}){
         else check(u.searchParams.get('market')===market&&u.searchParams.get('order')===reference,'LOCAL_GUIDE_POST_LINK_SCOPE');
         const result=await ctx.request.get(u.href,{maxRedirects:0});
         check(result.ok(),'LOCAL_GUIDE_POST_LINK_HTTP');
-        row.links.push({step,post:u.pathname.split('/')[3],http:result.status(),context:'exact',navigation:'HTTP_GET_ONLY'});
+        const linkLocator=guide.locator('.km-recipe-action a[href]').filter({hasText:link.label}).first();
+        const opened=ctx.waitForEvent('page');await linkLocator.click();const post=await opened;
+        try{
+         await post.waitForLoadState('domcontentloaded');
+         check(new URL(post.url()).pathname===u.pathname&&new URL(post.url()).search===u.search,'LOCAL_GUIDE_POST_NAVIGATION_DRIFT');
+         await post.locator('main,body').first().waitFor({state:'visible'});
+         row.links.push({step,post:u.pathname.split('/')[3],http:result.status(),context:'exact',navigation:'CHROMIUM_OPENED',business_gesture:'NOT_PLAYED'});
+        }finally{await post.close();}
        }
        if(i>=1&&i<=9&&!links.some(l=>/\/(purchase|hub|shipping|relay)\/index\.html/.test(l.href)))row.gaps.push({step,reason:'EXACT_POST_LINK_NOT_AVAILABLE_FOR_THIS_ACTOR_OR_ORDER'});
        await refresh.click();await guide.waitForFunction(()=>!!document.querySelector('#observe-verdict')&&!document.querySelector('#observe-verdict').disabled);
@@ -137,8 +144,10 @@ async function run({env,identity,attest}){
   }
   for(const market of MARKETS)if(!covered.has(market))report.gaps.push({role:'market_operator',market,reason:'LOCAL_GUIDE_MARKET_NOT_COVERED'});
   await attest();
-  report.verdict=covered.size===3&&!report.gaps.length&&report.rows.every(r=>r.verdict==='PASS_GUIDE_CONTROLS')?'PASS_GUIDE_CONTROLS':'FAIL_OR_NOT_PROVEN';
+  report.controlsVerdict=covered.size===3&&!report.gaps.length&&report.rows.every(r=>r.verdict==='PASS_GUIDE_CONTROLS')?'PASS_GUIDE_CONTROLS':'FAIL_OR_NOT_PROVEN';
+  report.linkVerdict=steps.slice(1,10).every(step=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.links.some(l=>l.step===step)))?'PASS_LINK_NAVIGATION':'NOT_PROVEN';
+  report.verdict=report.controlsVerdict==='PASS_GUIDE_CONTROLS'&&report.linkVerdict==='PASS_LINK_NAVIGATION'?'PASS_GUIDE_WIRING':'FAIL_OR_NOT_PROVEN';
  }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
- return {mode:report.mode,verdict:report.verdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,gaps:r.gaps.length,reason:r.reason})),gaps:report.gaps};
+ return {mode:report.mode,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,gaps:r.gaps.length,reason:r.reason})),gaps:report.gaps};
 }
 module.exports={run,geometry};
