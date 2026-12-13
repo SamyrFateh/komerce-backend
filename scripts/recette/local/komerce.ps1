@@ -150,81 +150,7 @@ try{
   $rel='public/dashboards/v43/hub/hub-writer.js'
   $target=Join-Path $runtime $rel
   $baseBlob=& git.exe -C $runtime rev-parse ("${ExpectedSha}:"+$rel)
-  Require ($LASTEXITCODE -eq 0 -and $baseBlob -cmatch '^[a-f0-9]{40}
- # The original runtime SHA and database fingerprint are not changed.
- if($VerifiedKomboxFix){
-  Require ($Command -ceq 'batch' -and $Scenario -ceq 'M06-C04-resume-KM') 'LOCAL_KOMBOX_OVERLAY_SCOPE'
-  $runnerRoot=& git.exe -C $PSScriptRoot rev-parse --show-toplevel
-  Require ($LASTEXITCODE -eq 0) 'LOCAL_RUNNER_ROOT_REQUIRED'
-  $rels=@('public/dashboards/v42/v42-adapter.js','public/dashboards/v43/hub/v42-adapter.js')
-  $oldBlob='71a190328dc487adda5ff561cbb09cb9f284309c'
-  $newBlob='ccaf80fad4b568ae3b67d7d8d1bb4dcdc579886d'
-  $updates=@{}
-  foreach($rel in $rels){
-   $target=Join-Path $runtime $rel
-   $source=Join-Path $runnerRoot $rel
-   $baseBlob=& git.exe -C $runtime rev-parse ("${ExpectedSha}:"+$rel)
-   Require ($LASTEXITCODE -eq 0 -and $baseBlob -ceq $oldBlob) 'LOCAL_KOMBOX_OVERLAY_BASE_MISMATCH'
-   $sourceBlob=& git.exe -C $runnerRoot rev-parse ("HEAD:"+$rel)
-   Require ($LASTEXITCODE -eq 0 -and $sourceBlob -ceq $newBlob) 'LOCAL_KOMBOX_OVERLAY_SOURCE_MISMATCH'
-   $originalBlob=& git.exe -C $runtime hash-object ("--path="+$rel) $target
-   Require ($LASTEXITCODE -eq 0 -and $originalBlob -ceq $oldBlob) 'LOCAL_KOMBOX_OVERLAY_BASE_DIRTY'
-   $candidateBlob=& git.exe -C $runnerRoot hash-object ("--path="+$rel) $source
-   Require ($LASTEXITCODE -eq 0 -and $candidateBlob -ceq $newBlob) 'LOCAL_KOMBOX_OVERLAY_SOURCE_DIRTY'
-   $updates[$target]=[IO.File]::ReadAllBytes($source)
-  }
-  # Transplant only the reviewed QR guard, not a different release's whole bridge.
-  $qrRel='public/dashboards/v44/bridge/hub.js'
-  $qrTarget=Join-Path $runtime $qrRel
-  $qrSource=Join-Path $runnerRoot $qrRel
-  $qrBase=& git.exe -C $runtime rev-parse ("${ExpectedSha}:"+$qrRel)
-  Require ($LASTEXITCODE -eq 0 -and $qrBase -cmatch '^[a-f0-9]{40}$') 'LOCAL_KOMBOX_QR_BASE_REQUIRED'
-  $qrCurrent=& git.exe -C $runtime hash-object ("--path="+$qrRel) $qrTarget
-  Require ($LASTEXITCODE -eq 0 -and $qrCurrent -ceq $qrBase) 'LOCAL_KOMBOX_QR_BASE_DIRTY'
-  $qrSourceBlob=& git.exe -C $runnerRoot hash-object ("--path="+$qrRel) $qrSource
-  Require ($LASTEXITCODE -eq 0 -and $qrSourceBlob -ceq '2f4b4b97fff633146b3ebbb983c13140dec303bb') 'LOCAL_KOMBOX_QR_SOURCE_DRIFT'
-  $qrSourceText=[IO.File]::ReadAllText($qrSource)
-  $qrPatch=[regex]::Matches($qrSourceText,'(?ms)^    // BEGIN live QR preview guard:.*?^    // END live QR preview guard\r?\n')
-  Require ($qrPatch.Count -eq 1) 'LOCAL_KOMBOX_QR_PATCH_DRIFT'
-  $qrText=[IO.File]::ReadAllText($qrTarget)
-  Require (!$qrText.Contains('// BEGIN live QR preview guard:')) 'LOCAL_KOMBOX_QR_ALREADY_PATCHED'
-  $qrAnchor='  window.KomerceV44Hub = async function connect() {'
-  Require ([regex]::Matches($qrText,[regex]::Escape($qrAnchor)).Count -eq 1) 'LOCAL_KOMBOX_QR_ANCHOR_DRIFT'
-  $nl=if($qrText.Contains("`r`n")){"`r`n"}else{"`n"}
-  $qrBlock=$qrPatch[0].Value.Replace("`r`n","`n").Replace("`n",$nl)
-  $qrUpdated=$qrText.Replace($qrAnchor+$nl,$qrAnchor+$nl+$qrBlock)
-  Require ($qrUpdated -cne $qrText) 'LOCAL_KOMBOX_QR_PATCH_NOT_APPLIED'
-  $utf8=New-Object System.Text.UTF8Encoding($false)
-  $updates[$qrTarget]=$utf8.GetBytes($qrUpdated)
-  foreach($target in $updates.Keys){
-   $overlayBackups[$target]=[IO.File]::ReadAllBytes($target)
-   [IO.File]::WriteAllBytes($target,$updates[$target])
-  }
-  $overlayHash=(Get-FileHash -LiteralPath (Join-Path $runtime $rels[1]) -Algorithm SHA256).Hash.ToLowerInvariant()
-  $psi.EnvironmentVariables['KOMERCE_RECIPE_HUB_OVERLAY_SHA256']=$overlayHash
-  $qrHash=(Get-FileHash -LiteralPath $qrTarget -Algorithm SHA256).Hash.ToLowerInvariant()
-  $psi.EnvironmentVariables['KOMERCE_RECIPE_HUB_QR_OVERLAY_SHA256']=$qrHash
-  Write-Host ('[VERT] Overlay temporaire KOMBOX 9c2a127c + 414ed7ce ; SHA256 '+$overlayHash)
-  Write-Host ('[VERT] Correctif QR f012165c ; SHA256 '+$qrHash)
- }
- $proc=[Diagnostics.Process]::Start($psi)
- if($Command -in @('test','resume','retest','batch','audit-v44')){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}
- Write-Host ('[RUNNER EXIT] '+$proc.ExitCode)
- exit $proc.ExitCode
-}catch{
- $message=$_.Exception.Message
- if($message -notmatch '^LOCAL_[A-Z0-9_]+$'){$message='LOCAL_WRAPPER_FAILED'}
- Write-Host ('[ROUGE] '+$message) -ForegroundColor Red
- exit 1
-}finally{
- if($proc){$proc.Dispose()}
- if($psi){$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_PG_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_ADMIN_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_CLIENT_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_ACCOUNTS');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_MARKET_VAULT')}
- foreach($target in $overlayBackups.Keys){[IO.File]::WriteAllBytes($target,$overlayBackups[$target])}
- if($overlayBackups.Count -gt 0){Write-Host '[VERT] Runtime initial restaure ; aucun changement permanent du serveur'}
- if($lock){$lock.Dispose()}
- $cred=$null
-}
-) 'LOCAL_HISTORICAL_WRITER_BASE_REQUIRED'
+  Require ($LASTEXITCODE -eq 0 -and $baseBlob -cmatch '^[a-f0-9]{40}$') 'LOCAL_HISTORICAL_WRITER_BASE_REQUIRED'
   $actualBlob=& git.exe -C $runtime hash-object ("--path="+$rel) $target
   Require ($LASTEXITCODE -eq 0 -and $actualBlob -ceq $baseBlob) 'LOCAL_HISTORICAL_WRITER_BASE_DIRTY'
   $text=[IO.File]::ReadAllText($target)
@@ -232,7 +158,8 @@ try{
   Require ([regex]::Matches($text,[regex]::Escape($anchor)).Count -eq 1) 'LOCAL_HISTORICAL_WRITER_ANCHOR_DRIFT'
   $updated=$text.Replace($anchor,'(!Number.isSafeInteger(lines[0].confirmed_quantity)||lines[0].confirmed_quantity<1)')
   $overlayBackups[$target]=[IO.File]::ReadAllBytes($target)
-  [IO.File]::WriteAllBytes($target,(New-Object System.Text.UTF8Encoding($false)).GetBytes($updated))
+  $utf8Writer=New-Object System.Text.UTF8Encoding($false)
+  [IO.File]::WriteAllBytes($target,$utf8Writer.GetBytes($updated))
   $writerHash=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
   $psi.EnvironmentVariables['KOMERCE_RECIPE_HUB_WRITER_OVERLAY_SHA256']=$writerHash
   Write-Host ('[VERT] Overlay writer achat temporaire ; SHA256 '+$writerHash)
