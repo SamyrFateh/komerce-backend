@@ -108,7 +108,7 @@
     flex-wrap:wrap; gap:8px; min-width:0;
   }
   html.km-mobile-components :is(main, #app) :is(.heading,.toolbar,.cc-filters,.sl-row,.row,.sl-filters) > * { min-width:0; max-width:100%; }
-  html.km-mobile-components :is(main, #app) :is(.sl-flow,.overview-kpis,.op-types) {
+  html.km-mobile-components :is(main, #app) :is(.sl-flow:not([data-v44-sourcing-layout] .sl-flow),.overview-kpis,.op-types) {
     grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
   }
   /* Legacy V43 may wrap; V44 preserves its horizontal chain with local scrolling. */
@@ -148,7 +148,7 @@
   html.km-mobile-components :is(main, #app) :is(.columns,.record-grid,.record-summary,.record-facts,.preview-layout,.mission-strip,.v4-period-pair,.sl-two,.sl-source-grid,.cg-layout,.cg-field-grid,.cg-facts,.cg-tax,.mk43 .split,.mk43 .fields,.mk43 .facts) {
     grid-template-columns:minmax(0,1fr);
   }
-  html.km-mobile-components :is(main, #app) :is(.grid,.v4-pilot .grid,.sl-metrics,.cg-metrics,.mk43 .metrics) {
+  html.km-mobile-components :is(main, #app) :is(.grid:not([data-v44-finance-indicators]),.v4-pilot .grid,.sl-metrics:not([data-v44-sourcing-layout] .sl-metrics),.cg-metrics,.mk43 .metrics) {
     grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
   }
   html.km-mobile-components :is(main, #app) :is(.panel,.card,.sheet,.cg-panel,.sl-metric,.cg-metric) {
