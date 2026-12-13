@@ -50,7 +50,7 @@ async function run({env,identity,attest}){
  const vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
  const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,options:'-c default_transaction_read_only=on',statement_timeout:8000});
  const dir=fs.mkdtempSync(path.join(env.KOMERCE_RECIPE_CACHE,'v44-ux-'+identity.sha.slice(0,9)+'-'));
- const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},scope:hubOnly?'HUB_READONLY_ONLY':mockOnly?'MOCK_PRIMARY_MENU':'FULL_CENSUS',verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.']};
+ const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},scope:hubOnly?'HUB_AND_SUPERVISION_READONLY_ONLY':mockOnly?'MOCK_PRIMARY_MENU':'FULL_CENSUS',verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.']};
  const save=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
  let browser;
  try{
@@ -158,6 +158,30 @@ async function run({env,identity,attest}){
         await frame.locator('[data-do="view"][data-id="management"]').click();
         await frame.getByRole('heading',{name:'Gestion du Hub',exact:true}).waitFor({state:'visible'});
         await snapshot('management');
+        // The same owner-approved horizontal layout is required in supervision.
+        const opsGroup=model.groups.find(g=>g.keys.includes('ops'));
+        check(opsGroup,'LOCAL_AUDIT_OPS_NOT_AUTHORIZED');
+        const extra=sidebar.locator('[data-v44-authorized-access]');
+        if(!await extra.evaluate(n=>n.open))await extra.locator('summary').click();
+        await domainNav.getByRole('button',{name:opsGroup.label,exact:true}).click();
+        await page.getByRole('navigation',{name:'Rubriques du domaine'}).locator('button[data-km-click="changePage(\'ops\')"],button[onclick="changePage(\'ops\')"]').click();
+        let supervision;
+        for(let i=0;i<100&&!supervision;i++){
+         for(const candidate of page.frames().slice(1)){
+          try{if(await (await candidate.frameElement()).isVisible()&&await candidate.locator('.ops52-flow[data-v44-post-load] > .ops52-col').count()===6){supervision=candidate;break;}}catch{}
+         }
+         if(!supervision)await page.waitForTimeout(100);
+        }
+        check(supervision,'LOCAL_AUDIT_OPS_FLOW_MISSING');
+        for(const width of [1440,900]){
+         await page.setViewportSize({width,height:900});
+         await page.waitForTimeout(screenPause);
+         const positions=await supervision.locator('.ops52-flow > .ops52-col').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {top:r.top,left:r.left,title:n.querySelector('.ops52-identity b')?.textContent};}));
+         check(positions.length===6&&positions.every((p,i)=>Math.abs(p.top-positions[0].top)<4&&(!i||p.left>positions[i-1].left)),'LOCAL_AUDIT_OPS_NOT_HORIZONTAL');
+         check(await supervision.getByRole('heading',{name:'Où en sont les commandes ?',exact:true}).isVisible(),'LOCAL_AUDIT_OPS_NATIVE_HEADING_MISSING');
+         const file=tag+'-supervision-'+width+'.png';await page.screenshot({path:path.join(dir,file),animations:'disabled',timeout:15000});
+         row.views.push({width,capture:file,label:'supervision',lanes:positions});
+        }
        }
        check(!blocked.length&&!errors.length&&!http.length,'LOCAL_AUDIT_HUB_NETWORK_OR_RENDER_ERROR');
        row.verdict='PASS';
