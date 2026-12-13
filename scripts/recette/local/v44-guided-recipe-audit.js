@@ -113,7 +113,7 @@ async function run({env,identity,attest}){
         await objectPage.waitForURL(u=>u.searchParams.get('observe_object')===kind&&u.searchParams.get('reference')===reference&&u.searchParams.get('market')===market);
         const freeze=objectPage.locator('[data-object-before]'),read=objectPage.locator('[data-object-read]');
         await visible(freeze,'LOCAL_GUIDE_OBJECT_FORM_MISSING');
-        await objectPage.waitForFunction(()=>!document.querySelector('[data-object-before]')?.disabled);
+        await objectPage.waitForFunction(()=>{const b=document.querySelector('[data-object-before]');return !!b&&!b.disabled;});
         await freeze.click();const postLink=objectPage.getByRole('link',{name:/Ouvrir (Stock local|Finance)/});await visible(postLink,'LOCAL_GUIDE_OBJECT_POST_MISSING');
         const href=new URL(await postLink.getAttribute('href'),BASE);
         check(href.searchParams.get(kind)===reference&&href.searchParams.get('market')===market&&href.searchParams.get('recette')===(kind==='unsold'?'G12':'G11'),'LOCAL_GUIDE_OBJECT_LINK_DRIFT');
@@ -142,7 +142,7 @@ async function run({env,identity,attest}){
       const href=await entry.getAttribute('href'),target=new URL(href,BASE);
       check(target.searchParams.get('observe')===reference&&target.searchParams.get('market')===market,'LOCAL_GUIDE_LINK_CONTEXT_DRIFT');
       const popup=ctx.waitForEvent('page');await entry.click();guide=await popup;
-      await visible(guide.locator('.km-recipe-guide'),'LOCAL_GUIDE_PAGE_MISSING');
+      await visible(guide.locator('.km-recipe-guide').filter({has:guide.locator('#observe-step')}),'LOCAL_GUIDE_PAGE_MISSING');
       check(new URL(guide.url()).searchParams.get('observe')===reference,'LOCAL_GUIDE_POPUP_CONTEXT_DRIFT');
       const initial=(await db.query('SELECT status,payment_status,updated_at FROM orders WHERE reference=$1',[reference])).rows;check(initial.length===1,'LOCAL_GUIDE_PG_REFERENCE_MISSING');
       const stepSelect=guide.locator('#observe-step'),before=guide.locator('[data-observe-before]'),refresh=guide.locator('[data-observe-refresh]'),verdict=guide.locator('#observe-verdict'),record=guide.locator('[data-observe-record]');
@@ -152,15 +152,16 @@ async function run({env,identity,attest}){
        await visible(guide.locator('.km-recipe-mission').getByText('Votre mission',{exact:true}),'LOCAL_GUIDE_MISSION_MISSING');
        await visible(guide.locator('.km-recipe-mission').getByText('Résultat attendu',{exact:true}),'LOCAL_GUIDE_EXPECTED_MISSING');
        const readsBefore=reads.filter(p=>p==='/api/admin/entities/orders/'+reference).length;
-       if(!(await before.isEnabled())){await refresh.click();await guide.waitForFunction(()=>!document.querySelector('[data-observe-before]')?.disabled);}
+       if(!(await before.isEnabled())){await refresh.click();await guide.waitForFunction(()=>{const b=document.querySelector('[data-observe-before]');return !!b&&!b.disabled;});}
        await enabled(before,'LOCAL_GUIDE_BASELINE_DISABLED');await before.click();
        check(await stepSelect.isDisabled()&&await guide.locator('[data-observe-next]').isDisabled(),'LOCAL_GUIDE_BASELINE_NOT_LOCKED');
        check(await verdict.isDisabled(),'LOCAL_GUIDE_VERDICT_EARLY');
        const links=await guide.locator('.km-recipe-action a[href]').evaluateAll(nodes=>nodes.map(a=>({label:a.textContent.trim(),href:a.getAttribute('href')})));
        for(const link of links){
         const u=new URL(link.href,BASE);check(u.origin===BASE,'LOCAL_GUIDE_EXTERNAL_LINK');
-        if(!/\/dashboards\/v43\/(purchase|hub|shipping|relay)\/index\.html$/.test(u.pathname))continue;
-        if(u.pathname.includes('/purchase/'))check(/^[a-f0-9-]{36}$/i.test(u.searchParams.get('po')||''),'LOCAL_GUIDE_PO_LINK_INVALID');
+        const purchase=u.pathname==='/admin/workspaces/purchasing';
+        if(!purchase&&!/\/dashboards\/v43\/(hub|shipping|relay)\/index\.html$/.test(u.pathname))continue;
+        if(purchase)check(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(u.searchParams.get('po')||''),'LOCAL_GUIDE_PO_LINK_INVALID');
         else check(u.searchParams.get('market')===market&&u.searchParams.get('order')===reference,'LOCAL_GUIDE_POST_LINK_SCOPE');
         const result=await ctx.request.get(u.href,{maxRedirects:0});
         check(result.ok(),'LOCAL_GUIDE_POST_LINK_HTTP');
@@ -170,12 +171,20 @@ async function run({env,identity,attest}){
          await post.waitForLoadState('domcontentloaded');
          check(new URL(post.url()).pathname===u.pathname&&new URL(post.url()).search===u.search,'LOCAL_GUIDE_POST_NAVIGATION_DRIFT');
          await post.waitForFunction(()=>{const root=document.querySelector('main,#app')||document.body;const text=root?.innerText.trim()||'';return text.length>0&&!/^(Chargement…|Périmètre en attente\.|Lecture serveur…)$/.test(text);},null,{timeout:15000});
+         if(purchase){
+          await visible(post.locator('[data-purchasing-po="'+u.searchParams.get('po')+'"]'),'LOCAL_GUIDE_PO_EXACT_POST_MISSING');
+         }else if(u.pathname.includes('/shipping/')){
+          await post.locator('[data-carrier-box="'+u.searchParams.get('box')+'"]') .waitFor({state:'attached',timeout:15000}).catch(()=>{throw Error('LOCAL_GUIDE_SHIPPING_EXACT_BOX_MISSING');});
+         }else{
+          const context=u.searchParams.get('recette')+' · '+market+' · '+reference+(u.searchParams.get('box')?' · '+u.searchParams.get('box'):'');
+          await visible(post.getByRole('status').filter({hasText:context}),'LOCAL_GUIDE_POST_CONTEXT_MISSING');
+         }
          const postText=await post.locator('main,body').first().innerText();
          check(!/^(Accès (refusé|indisponible)|Lecture (impossible|indisponible)|Session indisponible)/i.test(postText.trim()),'LOCAL_GUIDE_POST_NOT_ACCESSIBLE');
-         row.links.push({step,post:u.pathname.split('/')[3],http:result.status(),context:'exact',navigation:'CHROMIUM_OPENED',business_gesture:'NOT_PLAYED'});
+         row.links.push({step,post:purchase?'purchase':u.pathname.split('/')[3],http:result.status(),context:'exact',navigation:'CHROMIUM_OPENED',business_gesture:'NOT_PLAYED'});
         }finally{await post.close();}
        }
-       if(i>=1&&i<=9&&!links.some(l=>/\/(purchase|hub|shipping|relay)\/index\.html/.test(l.href)))row.gaps.push({step,reason:'EXACT_POST_LINK_NOT_AVAILABLE_FOR_THIS_ACTOR_OR_ORDER'});
+       if(i>=1&&i<=9&&!links.some(l=>/\/(hub|shipping|relay)\/index\.html/.test(l.href)||new URL(l.href,BASE).pathname==='/admin/workspaces/purchasing'))row.gaps.push({step,reason:'EXACT_POST_LINK_NOT_AVAILABLE_FOR_THIS_ACTOR_OR_ORDER'});
        await refresh.click();await guide.waitForFunction(()=>!!document.querySelector('#observe-verdict')&&!document.querySelector('#observe-verdict').disabled);
        await visible(guide.getByRole('heading',{name:'Comparaison avant / après'}),'LOCAL_GUIDE_DELTA_MISSING');
        check(reads.filter(p=>p==='/api/admin/entities/orders/'+reference).length>readsBefore,'LOCAL_GUIDE_NO_REAL_ORDER_GET');
@@ -185,7 +194,7 @@ async function run({env,identity,attest}){
        await visible(guide.getByText((i+1)+' / 12 étapes constatées',{exact:true}),'LOCAL_GUIDE_PROGRESS_DRIFT');
        row.steps.push({step,verdict:'PASS_GUIDE_CONTROLS',business_gesture:'NOT_PLAYED'});
       }
-      await guide.locator('#observe-step').selectOption('G01');await refresh.click();await guide.waitForFunction(()=>!document.querySelector('[data-observe-before]')?.disabled);
+      await guide.locator('#observe-step').selectOption('G01');await refresh.click();await guide.waitForFunction(()=>{const b=document.querySelector('[data-observe-before]');return !!b&&!b.disabled;});
       await visible(guide.getByText(/Fil de recette · 12 constat/),'LOCAL_GUIDE_TRACE_MISSING');
       const exportButton=guide.locator('[data-observe-export]');
       await enabled(exportButton,'LOCAL_GUIDE_EXPORT_MISSING');
@@ -203,7 +212,9 @@ async function run({env,identity,attest}){
        await input.setInputFiles(upload);
        await visible(resumed.getByText('12 / 12 étapes constatées',{exact:true}),'LOCAL_GUIDE_IMPORT_PROGRESS');
        await visible(resumed.getByText(/Bilan importé : constats déclaratifs/),'LOCAL_GUIDE_IMPORT_DISCLOSURE');
-       check(await resumed.locator('[data-observe-before]').isEnabled(),'LOCAL_GUIDE_IMPORT_BASELINE_NOT_FRESH');
+       check(!await resumed.locator('[data-observe-reset]').count()&&await resumed.locator('#observe-verdict').isDisabled(),'LOCAL_GUIDE_IMPORT_BASELINE_NOT_FRESH');
+       if(!await resumed.locator('[data-observe-before]').isEnabled())await resumed.locator('[data-observe-refresh]').click();
+       await resumed.waitForFunction(()=>{const b=document.querySelector('[data-observe-before]');return !!b&&!b.disabled;},null,{timeout:15000});
        await visual(resumed,row,dir,'reprise');
        row.resume='PASS_DECLARED_ONLY';
       }finally{await resumed.close();}
