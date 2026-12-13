@@ -66,7 +66,7 @@ try{
   if($dirty -contains 'middleware/internal-static-guard.js'){
    $rel='middleware/internal-static-guard.js'
    $base=@(& git.exe -C $runtime show ("HEAD:"+$rel));Require ($LASTEXITCODE -eq 0) 'LOCAL_STATIC_GUARD_BASE_MISSING'
-   $anchor="        '/dashboards/v44/bridge/customs.js', '/dashboards/v44/bridge/mobile.js',"
+   $anchor="        '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/transport.js',"
    $expected=($base -join "`n")
    Require ([regex]::Matches($expected,[regex]::Escape($anchor)).Count -eq 1 -and !$expected.Contains('/dashboards/v44/bridge/logistics-presentation.js')) 'LOCAL_STATIC_GUARD_BASE_DRIFT'
    $expected=$expected.Replace($anchor,$anchor+"`n        '/dashboards/v44/bridge/logistics-presentation.js',")
