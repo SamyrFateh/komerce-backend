@@ -1,0 +1,143 @@
+{
+ "family": "relais-sav",
+ "base": "work/g6-e2e-locaux",
+ "file": "tests/e2e-api/g6-cells-relais-sav.e2e.test.js",
+ "note": "Fixture directe golden→RELAY_AVAILABLE : POST /api/scans/collect nominal renvoie 409 PARCEL_SYNC_INCOMPLETE (fixture SQL sans parcel_items) ; positif concurrent N24 ancré sur le test pickup-session existant.",
+ "cells": {
+  "N21-KM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/e2e-api/orders.local-relay-receipt.e2e.test.js « G6 N21/N22 — relayA/relayB… » ; tests/e2e-api/g6-cells-relais-sav.e2e.test.js N21-read-foreign, N21-collect-foreign",
+   "reste": ""
+  },
+  "N22-KM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/e2e-api/orders.local-relay-receipt.e2e.test.js « G6 N21/N22 — relayA/relayB… » (relayB = commande d'un autre relais)",
+   "reste": ""
+  },
+  "N23-KM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/e2e-api/orders.local-relay-receipt.e2e.test.js « G6 N23 — justificatifs invalides… » ; tests/e2e-api/g6-cells-relais-sav.e2e.test.js N23-collect-no-code/last4/wrong-code",
+   "reste": ""
+  },
+  "N24-KM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/e2e-api/orders.local-relay-receipt.e2e.test.js « G6 N24 — deux agents confirment la même unité en parallèle… »",
+   "reste": ""
+  },
+  "N25-KM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/integration/relay-return-intake-postgres.test.js « G6 N25 — reprise unique sans remise en stock ni compensation »",
+   "reste": ""
+  },
+  "N29-KM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/e2e-api/orders.local-relay-receipt.e2e.test.js « G6 N29 — session absente et client connecté… » ; tests/e2e-api/g6-cells-relais-sav.e2e.test.js N29-collect-no-session, N29-collect-client-role",
+   "reste": ""
+  },
+  "N32-KM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/e2e-api/market-delegation.operations-read.e2e.test.js « G6 N32 — confirmation physique… » ; tests/e2e-api/g6-cells-relais-sav.e2e.test.js N32-read-client",
+   "reste": ""
+  },
+  "N26-N26a-KM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/integration/n26a-psp-contract-postgres.test.js « N26a : remboursement partiel avant retrait et avoir PSP simulé » avec KOMERCE_N26a_TEST_MARKET=KM (3 runs verts)",
+   "reste": ""
+  },
+  "N26-N26b-KM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/integration/relay-return-compensation-cap-postgres.test.js « G6 N26b — KM : une décision motivée crédite le payeur en KMF, une seule fois »",
+   "reste": ""
+  },
+  "N21-CM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/e2e-api/g6-cells-relais-sav.e2e.test.js N21-collect-foreign-CM (agent d'un relais d'un autre marché refusé 403, PG identique)",
+   "reste": ""
+  },
+  "N22-CM": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N22-KM ; garde relais routes/orders/status.js:110 et routes/pickup-secret.js:390, sans marché ni montant dans la décision",
+   "reste": ""
+  },
+  "N23-CM": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N23-KM ; verrou agent services/verify-qr-collection.js:140, indépendant du marché",
+   "reste": ""
+  },
+  "N24-CM": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N24-KM ; verrou de session services/qr-collection-core.js:460,543, indépendant du marché",
+   "reste": ""
+  },
+  "N25-CM": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N25-KM ; services/relay-return-request-service.js:63 (marché lu pour la portée seulement, aucun montant/devise à l'intake)",
+   "reste": "à relire si la reprise touche un jour la devise"
+  },
+  "N29-CM": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N29-KM ; authenticate/requireRole routes/scans.js:66 et routes/pickup-secret.js, sans marché",
+   "reste": ""
+  },
+  "N32-CM": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N32-KM ; test market-delegation à deux marchés synthétiques (portée par market_id, pas par code pays)",
+   "reste": ""
+  },
+  "N26-N26a-CM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/integration/n26a-psp-contract-postgres.test.js « N26a : remboursement partiel avant retrait et avoir PSP simulé » avec KOMERCE_N26a_TEST_MARKET=CM (3 runs verts)",
+   "reste": ""
+  },
+  "N26-N26b-CM": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/integration/relay-return-compensation-cap-postgres.test.js « G6 N26b — CM : une décision motivée crédite le payeur en XAF, une seule fois »",
+   "reste": ""
+  },
+  "N21-CG": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/e2e-api/g6-cells-relais-sav.e2e.test.js N21-collect-foreign-CG (agent d'un relais d'un autre marché refusé 403, PG identique)",
+   "reste": ""
+  },
+  "N22-CG": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N22-KM ; garde relais routes/orders/status.js:110 et routes/pickup-secret.js:390, sans marché ni montant dans la décision",
+   "reste": ""
+  },
+  "N23-CG": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N23-KM ; verrou agent services/verify-qr-collection.js:140, indépendant du marché",
+   "reste": ""
+  },
+  "N24-CG": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N24-KM ; verrou de session services/qr-collection-core.js:460,543, indépendant du marché",
+   "reste": ""
+  },
+  "N25-CG": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N25-KM ; services/relay-return-request-service.js:63 (marché lu pour la portée seulement, aucun montant/devise à l'intake)",
+   "reste": "à relire si la reprise touche un jour la devise"
+  },
+  "N29-CG": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N29-KM ; authenticate/requireRole routes/scans.js:66 et routes/pickup-secret.js, sans marché",
+   "reste": ""
+  },
+  "N32-CG": {
+   "statut": "MUTUALISÉ",
+   "preuve": "canonique N32-KM ; test market-delegation à deux marchés synthétiques (portée par market_id, pas par code pays)",
+   "reste": ""
+  },
+  "N26-N26a-CG": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/integration/n26a-psp-contract-postgres.test.js « N26a : remboursement partiel avant retrait et avoir PSP simulé » avec KOMERCE_N26a_TEST_MARKET=CG (3 runs verts)",
+   "reste": ""
+  },
+  "N26-N26b-CG": {
+   "statut": "CERTIFIÉ",
+   "preuve": "tests/integration/relay-return-compensation-cap-postgres.test.js « G6 N26b — CG : une décision motivée crédite le payeur en XAF, une seule fois »",
+   "reste": ""
+  }
+ }
+}
