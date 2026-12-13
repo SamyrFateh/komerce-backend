@@ -334,9 +334,10 @@ test('G07 propose uniquement la KomBox corrélée par le dossier Hub avant le d�
   calls.push([url,o?.method]);
   const body=url.endsWith('capabilities')?caps:url.endsWith('/me')?actor:url.endsWith('/orders/K123456')?{order:{reference:'K123456',market:{code:'KM'}}}
    :url.includes('/hub/board')?{scope:'HUB_GLOBAL',markets:['KM'],orders:[{reference:'K123456',market:'KM'}]}
-   :url.includes('/hub/dossier')?{market:{code:'KM'},boxes:[
+   :url.includes('/hub/dossier')?{market:{code:'KM'},open_shipments:[{reference:'INT-77'}],boxes:[
      {reference:'KB-1',shipment_ref:'INT-77',contents:[{order_ref:'K123456'}]},
      {reference:'KB-2',shipment_ref:'INT-88',contents:[{order_ref:'K-OTHER'}]},
+     {reference:'KB-PAST',shipment_ref:'INT-PAST',contents:[{order_ref:'K123456'}]},
    ]}:null;
   return {ok:!!body,json:async()=>body};
  };
@@ -346,6 +347,8 @@ test('G07 propose uniquement la KomBox corrélée par le dossier Hub avant le d�
  const click=key=>events.click({target:{closest:selector=>selector===key?{}:null}});
  click('[data-observe-refresh]');await new Promise(setImmediate);click('[data-observe-before]');
  expect(main.innerHTML).toContain('/shipping/index.html?recette=G07&amp;market=KM&amp;order=K123456&amp;shipment=INT-77&amp;box=KB-1');
+ expect(main.innerHTML).toContain('/hub/index.html?recette=G07&amp;market=KM&amp;order=K123456&amp;shipment=INT-77&amp;box=KB-1');
+ expect(main.innerHTML).not.toContain('/hub/index.html?recette=G07&amp;market=KM&amp;order=K123456&amp;shipment=INT-PAST');
  expect(main.innerHTML).not.toContain('INT-88');
  expect(calls.every(([,method])=>!method)).toBe(true);
 });
