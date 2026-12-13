@@ -12,12 +12,13 @@ if (!process.env.DATABASE_URL) {
 } else {
   const { randomUUID, randomBytes } = require('crypto');
   const db = require('../../db');
+  const { recordIntake } = require('../../services/relay-product-return-intake-service');
   const comp = require('../../services/relay-return-compensation-service');
   const requests = require('../../services/relay-return-request-service');
   const uid = () => randomUUID();
   const tag = 'FA10-' + randomBytes(5).toString('hex').toUpperCase();
   const ids = { orders: [], items: [], products: [], disputes: [], relais: [], users: [] };
-  let admin; let admin2; let payer; let relays; let markets; let seq = 0;
+  let admin; let admin2; let payer; let relayAgent; let relays; let markets; let seq = 0;
   const sql = (s, p) => db.query(s, p);
   // Fixture privilégiée : replica limité à une connexion dédiée (le pool n'est pas collant).
   async function priv(statement, params) {
@@ -37,7 +38,7 @@ if (!process.env.DATABASE_URL) {
                VALUES($1,$2,$3,$4,$5,'collected','paid','cash_relais',${10000 * collected},20,$6)`,
     [order, payer, relays[market], markets[market], `${tag}-${seq}`, xaf ? JSON.stringify({ market: { currency: 'XAF', amount: 15000 * collected, minor_unit: 0 } }) : null]);
     await priv(`INSERT INTO order_items(id,order_id,product_id,quantity,qty_collected,price_kmf,fulfillment_source) VALUES($1,$2,$3,$4,$4,10000,NULL)`, [item, order, product, collected]);
-    return { order, item };
+    return { order, item, product };
   }
   async function dossier(it, status) {
     const id = uid(); ids.disputes.push(id);
@@ -57,7 +58,7 @@ if (!process.env.DATABASE_URL) {
         [id, `SAV ${label} ${tag}`, `${tag}-${label}@komerce.test`.toLowerCase(), '+2693' + String(BigInt('0x' + randomBytes(4).toString('hex')) % 10000000n).padStart(7, '0'), role]);
       return id;
     };
-    admin = await mk('a'); admin2 = await mk('b'); payer = await mk('payer', 'client');
+    admin = await mk('a'); admin2 = await mk('b'); payer = await mk('payer', 'client'); relayAgent = await mk('agent', 'agent_relais');
     relays = {};
     for (const code of ['KM', 'CM', 'CG']) {
       relays[code] = uid(); ids.relais.push(relays[code]);
@@ -73,7 +74,7 @@ if (!process.env.DATABASE_URL) {
       }
       for (const [t, c, v] of [['relay_return_compensations', 'request_id', ids.disputes],
         ['wallet_credit_lots', 'source_order_id', ids.orders], ['wallet_transactions', 'reference_id', ids.orders],
-        ['wallets', 'user_id', payer ? [payer] : []], ['disputes', 'id', ids.disputes], ['order_items', 'id', ids.items],
+        ['wallets', 'user_id', payer ? [payer] : []], ['relay_product_return_receipts', 'request_id', ids.disputes], ['disputes', 'id', ids.disputes], ['order_items', 'id', ids.items],
         ['orders', 'id', ids.orders], ['products', 'id', ids.products], ['relais', 'id', ids.relais], ['users', 'id', ids.users]]) {
         if (v.length) await priv(`DELETE FROM ${t} WHERE ${c} = ANY($1::uuid[])`, [v]);
       }
@@ -87,6 +88,14 @@ if (!process.env.DATABASE_URL) {
       const d = await dossier(it, 'open');
       await expect(decide(d, { id: payer, role: 'client' })).rejects.toMatchObject({ status: 403 });
       expect((await sql('SELECT id FROM relay_return_compensations WHERE request_id=$1', [d])).rows).toEqual([]);
+
+      const actor = { id: relayAgent, role: 'agent_relais', relais_id: relays[market] };
+      const intake = { actor, requestId: d, condition: 'opened', zone: 'A', observation: 'Retour remis au relais.', db };
+      const received = await recordIntake(intake);
+      expect(received).toMatchObject({ replayed: false, receipt: { quantity: 1, storage_zone: 'A' } });
+      expect(await recordIntake(intake)).toMatchObject({ replayed: true, receipt: { id: received.receipt.id } });
+      expect((await sql('SELECT stock FROM products WHERE id=$1', [it.product])).rows).toEqual([{ stock: 0 }]);
+      expect((await sql('SELECT id FROM wallet_transactions WHERE reference_id=$1', [it.order])).rows).toEqual([]);
 
       const result = await decide(d);
       expect(result.replayed).toBe(false);

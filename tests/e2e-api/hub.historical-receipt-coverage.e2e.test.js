@@ -126,6 +126,25 @@ describeE2E('C2 — réception physique d\'une PO historique → préparation', 
     }
   });
 
+  test('G6 N14 — colis sans étiquette : arrivée physique sans allocation ni couverture', async () => {
+    const arrival = await receiveSupplierPackageCommand({ reference: `${reference}-NO-LABEL` }, null);
+    expect(arrival).toMatchObject({
+      status: 201,
+      body: { reconciliation_mode: 'UNRECONCILED', reconciliation_pending: true,
+        expected_purchase_order_id: null, inbound_tag: null },
+    });
+    const unitId = arrival.body.unit.id;
+    const { rows: [persisted] } = await q(`
+      SELECT u.state, u.external_ref,
+        (SELECT count(*)::int FROM hub_physical_unit_placements WHERE physical_unit_id=u.id) AS placements,
+        (SELECT count(*)::int FROM hub_purchase_allocations WHERE purchase_order_id=$2) AS allocations
+      FROM hub_physical_units u WHERE u.id=$1`, [unitId, poId]);
+    expect(persisted).toEqual({ state: 'RECEIVED', external_ref: null, placements: 0, allocations: 0 });
+    const gate = await transitionOrderStatus({ orderId, newStatus: 'preparation', actor: ADMIN, source: 'patch' });
+    expect(gate.coverage[0]).toMatchObject({ needed: 2, usable: 0, missing: 2 });
+    expect(await status()).toBe('ordered');
+  });
+
   test('G6-D — close depuis preparation / PO hub_received avec preuve Hub réelle',async()=>{
     expect((await receive(2, 'CLOSE')).status).toBe(201);
     expect(await status()).toBe('preparation');

@@ -53,13 +53,13 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
   // et `parcel_items.qty_received` dérive de cette attestation.
   const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // CHECK hub_scan_labels_short_alias_check : ^[A-HJ-NP-Z2-9]{8}$
   const alias = () => Array.from(crypto.randomBytes(8), (b) => ALPHABET[b % ALPHABET.length]).join('');
-  async function makeOrder(label, quantity, splits) {
+  async function makeOrder(label, quantity, splits, buyer = client) {
     expect(splits.reduce((a, b) => a + b, 0)).toBe(quantity);
     const orderId = id(); const itemId = id(); const productId = id(); const skuId = id(); const parcelId = id();
     const supplier = id(); const poId = id(); const allocId = id(); const shipmentId = id(); const reference = `${tag}-SHIP-${label}`;
     const identity = { provider: 'local', version: 1, payload: { supplier_sku: `${tag}-S-${label}` } };
     await q(`INSERT INTO orders(id,user_id,relais_id,market_id,reference,status,payment_status,payment_mode,total_kmf,total_eur)
-             VALUES($1,$2,$3,$4,$5,'ordered','paid','stripe_eur',10000,20)`, [orderId, client, relay, km, `${tag}-${label}`]);
+             VALUES($1,$2,$3,$4,$5,'ordered','paid','stripe_eur',10000,20)`, [orderId, buyer, relay, km, `${tag}-${label}`]);
     await q(`INSERT INTO products(id,name,price_kmf,cost_kmf,volume_cm3,stock,price_aed,inventory_model) VALUES($1,$2,10000,3000,1000,0,100,'SKU')`, [productId, `P ${label} ${tag}`]);
     await q(`INSERT INTO product_skus(id,product_id,sku,stock,is_active,source,supplier_sku,supplier_unit_ref,supplier_order_identity)
              VALUES($1,$2,$3,0,true,'SUPPLIER',$4,$5,$6::jsonb)`, [skuId, productId, `${tag}-SKU-${label}`, `${tag}-S-${label}`, `${tag}-${label}-U`, JSON.stringify(identity)]);
@@ -172,11 +172,12 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
   });
 
   test('N38 : panne PDF post-commit, preuve en erreur détectée puis reprise sur le même scan', async () => {
-    // Use only the dedicated fixture created by this integration test. The
-    // preceding test leaves the other client orders unpaid or collected.
-    const o = await makeOrder('N38', 1, [1]);
+    const buyer = id();
+    await q("INSERT INTO users(id,full_name,email,phone,role) VALUES($1,'N38 Client',$2,$3,'client')",
+      [buyer, `n38-${tag.toLowerCase()}@komerce.test`, `+2695${String(Date.now()).slice(-7)}`]);
+    const o = await makeOrder('N38', 1, [1], buyer);
     await o.receiveBox(0);
-    const credential = await tx(c => core.issueClientPickupCredential({client:c,userId:client,relaisId:relay}));
+    const credential = await tx(c => core.issueClientPickupCredential({ client: c, userId: buyer, relaisId: relay }));
     const opened = await session(credential.code);
     expect(opened.orders).toHaveLength(1);
     expect(opened.orders[0].id).toBe(o.orderId);
@@ -219,7 +220,7 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
     const scanId=committedAtFailure.id;
     const read=async()=> (await q("SELECT id,reference,status,subject_id,owner_user_id,pdf_sha256,pdf_content,metadata FROM transaction_documents WHERE order_id=$1 AND document_type='pickup_proof' AND subject_type='pickup_handoff' AND subject_id=$2",[o.orderId,scanId])).rows;
     const before=await read();expect(before).toHaveLength(1);
-    expect(before[0]).toMatchObject({status:'error',subject_id:scanId,owner_user_id:client,pdf_content:null});
+    expect(before[0]).toMatchObject({status:'error',subject_id:scanId,owner_user_id:buyer,pdf_content:null});
     expect(await collected(o.itemId)).toBe(1);
     // Inspect the canonical detector, narrowed to the exact handoff. No
     // global reconciliation or emission for other database records.
@@ -228,7 +229,7 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
     const recovered=await DETECTORS.pickup_proof.issue({subject_id:scanId,order_id:o.orderId},{issuedBy:agentUser});
     const replay=await DETECTORS.pickup_proof.issue({subject_id:scanId,order_id:o.orderId},{issuedBy:agentUser});
     const after=await read();expect(after).toHaveLength(1);
-    expect(after[0]).toMatchObject({id:before[0].id,reference:before[0].reference,status:'available',subject_id:scanId,owner_user_id:client,metadata:before[0].metadata});
+    expect(after[0]).toMatchObject({id:before[0].id,reference:before[0].reference,status:'available',subject_id:scanId,owner_user_id:buyer,metadata:before[0].metadata});
     expect(after[0].pdf_content.subarray(0,4).toString()).toBe('%PDF');
     expect(after[0].pdf_sha256).toBe(crypto.createHash('sha256').update(after[0].pdf_content).digest('hex'));
     expect(recovered.id).toBe(before[0].id);expect(replay.id).toBe(before[0].id);

@@ -102,8 +102,17 @@ if (!process.env.DATABASE_URL) {
     });
 
     test('un article d\'un autre relais est refusé dans une KOMBOX déjà destinée au relais 1', async () => {
-      await expect(fill('OTHER', boxes.A, codes.OTHER[0])).rejects.toMatchObject({ code: 'HUB_BOX_RELAY_MISMATCH' });
-      expect(await posOfBox(boxes.A)).not.toContain(po.OTHER);
+      const box = id();
+      await fixture(async (c) => {
+        await seedArticle(c, 'RELAY1', { relaisId: relais1, units: 1, label: 'RELAIS-1' });
+        await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'MARKET_PARCEL','RECEIVED',$3)",
+          [box, `${tag}-RELAY-GUARD`, km]);
+      });
+      await fill('RELAY1', box, codes.RELAY1[0]);
+      const before = await posOfBox(box);
+      expect(before).toEqual([po.RELAY1]);
+      await expect(fill('OTHER', box, codes.OTHER[0])).rejects.toMatchObject({ code: 'HUB_BOX_RELAY_MISMATCH' });
+      expect(await posOfBox(box)).toEqual(before);
     });
 
     test('poids positif obligatoire à la fermeture, posé une seule fois', async () => {

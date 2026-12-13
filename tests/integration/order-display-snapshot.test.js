@@ -64,7 +64,7 @@ if (!hasIntegrationEnv) {
     expect(snapshot.meta.source).toBe('display_market_code');
   });
 
-  test('stockage réel : INSERT complet, market_id (relais) ≠ display_currency (navigation)', async () => {
+  test('stockage réel et relecture : market_id (relais) ≠ display_currency (navigation)', async () => {
     const snapshot = await resolveDisplaySnapshot({
       totalKmf: 15000,
       displayMarketCode: 'CM',
@@ -94,9 +94,7 @@ if (!hasIntegrationEnv) {
     // Invariant 1 : total_kmf/total_eur inchangés, aucune colonne Payment
     // Boundary touchée par ce chantier.
     expect(Number(order.total_kmf)).toBe(15000);
-  });
 
-  test('immutabilité : une relecture de la commande retourne exactement le même snapshot', async () => {
     const { rows: [reread] } = await db.query(
       `SELECT display_total_amount, display_currency FROM orders WHERE id = $1`,
       [orderId]

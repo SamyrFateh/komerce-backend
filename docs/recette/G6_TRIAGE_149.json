@@ -75,6 +75,26 @@
       {
         "file": "tests/e2e-api/hub.historical-receipt-coverage.e2e.test.js",
         "title": "G6 N14 — quantité nulle, négative ou excessive : aucune matière allouée"
+      },
+      {
+        "file": "tests/integration/hub-live-cockpit-postgres.test.js",
+        "title": "5. réception partielle 2/3 : allocation FIFO sur KOM-101, reliquat 1 conservé sur KOM-102, aucune réception/stock fictif"
+      },
+      {
+        "file": "tests/integration/hub-live-cockpit-postgres.test.js",
+        "title": "7. rejeu de la même saisie de réception = idempotent (aucune seconde réception) ; sur-réception jamais comptée comme reçue"
+      },
+      {
+        "file": "tests/integration/hub-live-cockpit-postgres.test.js",
+        "title": "8. le reliquat évolue sans bloquer la répartition des quantités déjà reçues"
+      },
+      {
+        "file": "tests/e2e-api/hub.historical-receipt-coverage.e2e.test.js",
+        "title": "G6 N14 — colis sans étiquette : arrivée physique sans allocation ni couverture"
+      },
+      {
+        "file": "tests/integration/hub-physical-identity-postgres.test.js",
+        "title": "un SKU étranger à la PO regroupée est refusé"
       }
     ],
     "N15": [
@@ -178,7 +198,7 @@
     "N31": [
       {
         "file": "tests/integration/order-display-snapshot.test.js",
-        "title": "immutabilité : une relecture de la commande retourne exactement le même snapshot"
+        "title": "stockage réel et relecture : market_id (relais) ≠ display_currency (navigation)"
       },
       {
         "file": "tests/integration/order-fx-snapshot-postgres.test.js",
@@ -342,54 +362,102 @@
       "statut": "HISTORIQUE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Refus du checkout pour prix non actif dans chaque marché."
+      "reste": "Refus du checkout pour prix non actif dans chaque marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N01-KM — le checkout refuse un prix local inactif"
+        }
+      ]
     },
     {
       "key": "N01-CM",
       "statut": "HISTORIQUE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Refus du checkout pour prix non actif dans chaque marché."
+      "reste": "Refus du checkout pour prix non actif dans chaque marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N01-CM — le checkout refuse un prix local inactif"
+        }
+      ]
     },
     {
       "key": "N01-CG",
       "statut": "HISTORIQUE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Refus du checkout pour prix non actif dans chaque marché."
+      "reste": "Refus du checkout pour prix non actif dans chaque marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N01-CG — le checkout refuse un prix local inactif"
+        }
+      ]
     },
     {
       "key": "N02-KM",
       "statut": "HISTORIQUE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Exposition OFF sans publication implicite, chaque marché."
+      "reste": "Exposition OFF sans publication implicite, chaque marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N02-KM — un prix actif ne rend pas un produit masqué achetable"
+        }
+      ]
     },
     {
       "key": "N02-CM",
       "statut": "HISTORIQUE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Exposition OFF sans publication implicite, chaque marché."
+      "reste": "Exposition OFF sans publication implicite, chaque marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N02-CM — un prix actif ne rend pas un produit masqué achetable"
+        }
+      ]
     },
     {
       "key": "N02-CG",
       "statut": "HISTORIQUE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Exposition OFF sans publication implicite, chaque marché."
+      "reste": "Exposition OFF sans publication implicite, chaque marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N02-CG — un prix actif ne rend pas un produit masqué achetable"
+        }
+      ]
     },
     {
       "key": "N03-SUSPENDED-KM",
       "statut": "À ÉCRIRE",
       "triage": "PREUVE_A_RECHERCHER_OU_ECRIRE",
-      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées."
+      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N03-SUSPENDED-KM — marché suspendu, aucun checkout persisté"
+        }
+      ]
     },
     {
       "key": "N03-ROUTE_MISSING-KM",
       "statut": "À ÉCRIRE",
       "triage": "PREUVE_A_RECHERCHER_OU_ECRIRE",
-      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées."
+      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N03-ROUTE_MISSING-KM — destination absente, aucun checkout persisté"
+        }
+      ]
     },
     {
       "key": "N03-SUSPENDED-CM",
@@ -398,7 +466,13 @@
       "references_candidates": [
         "N03-SUSPENDED-KM"
       ],
-      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées."
+      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N03-SUSPENDED-CM — marché suspendu, aucun checkout persisté"
+        }
+      ]
     },
     {
       "key": "N03-ROUTE_MISSING-CM",
@@ -407,7 +481,13 @@
       "references_candidates": [
         "N03-ROUTE_MISSING-KM"
       ],
-      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées."
+      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N03-ROUTE_MISSING-CM — destination absente, aucun checkout persisté"
+        }
+      ]
     },
     {
       "key": "N03-SUSPENDED-CG",
@@ -416,7 +496,13 @@
       "references_candidates": [
         "N03-SUSPENDED-KM"
       ],
-      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées."
+      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N03-SUSPENDED-CG — marché suspendu, aucun checkout persisté"
+        }
+      ]
     },
     {
       "key": "N03-ROUTE_MISSING-CG",
@@ -425,13 +511,29 @@
       "references_candidates": [
         "N03-ROUTE_MISSING-KM"
       ],
-      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées."
+      "reste": "Checkout marché suspendu/route absente, sans paiement ; fixtures isolées.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N03-ROUTE_MISSING-CG — destination absente, aucun checkout persisté"
+        }
+      ]
     },
     {
       "key": "N04-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Stock zéro et quantité excessive au checkout, aucune réservation."
+      "reste": "Stock zéro et quantité excessive au checkout, aucune réservation.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N04-KM — stock zéro et limite 100/101 sans mutation"
+        },
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N04-KM — deux clients, une seule réservation de la dernière unité locale"
+        }
+      ]
     },
     {
       "key": "N04-CM",
@@ -440,7 +542,17 @@
       "references_candidates": [
         "N04-KM"
       ],
-      "reste": "Stock zéro et quantité excessive au checkout, aucune réservation."
+      "reste": "Stock zéro et quantité excessive au checkout, aucune réservation.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N04-CM — stock zéro et limite 100/101 sans mutation"
+        },
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N04-CM — deux clients, une seule réservation de la dernière unité locale"
+        }
+      ]
     },
     {
       "key": "N04-CG",
@@ -449,21 +561,43 @@
       "references_candidates": [
         "N04-KM"
       ],
-      "reste": "Stock zéro et quantité excessive au checkout, aucune réservation."
+      "reste": "Stock zéro et quantité excessive au checkout, aucune réservation.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N04-CG — stock zéro et limite 100/101 sans mutation"
+        },
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N04-CG — deux clients, une seule réservation de la dernière unité locale"
+        }
+      ]
     },
     {
       "key": "N05-NO_ACTIVE_SKU-KM",
       "statut": "HISTORIQUE",
       "triage": "PREUVE_A_RECHERCHER_OU_ECRIRE",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches."
+      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N05-NO_ACTIVE_SKU-KM — aucun achat sans SKU actif"
+        }
+      ]
     },
     {
       "key": "N05-SOI_INCOMPLETE-KM",
       "statut": "HISTORIQUE",
       "triage": "PREUVE_A_RECHERCHER_OU_ECRIRE",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches."
+      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N05-SOI_INCOMPLETE-KM — aucun achat avec identité fournisseur incomplète"
+        }
+      ]
     },
     {
       "key": "N05-NO_ACTIVE_SKU-CM",
@@ -473,7 +607,13 @@
         "N05-NO_ACTIVE_SKU-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches."
+      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N05-NO_ACTIVE_SKU-CM — aucun achat sans SKU actif"
+        }
+      ]
     },
     {
       "key": "N05-SOI_INCOMPLETE-CM",
@@ -483,7 +623,13 @@
         "N05-SOI_INCOMPLETE-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches."
+      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N05-SOI_INCOMPLETE-CM — aucun achat avec identité fournisseur incomplète"
+        }
+      ]
     },
     {
       "key": "N05-NO_ACTIVE_SKU-CG",
@@ -493,7 +639,13 @@
         "N05-NO_ACTIVE_SKU-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches."
+      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N05-NO_ACTIVE_SKU-CG — aucun achat sans SKU actif"
+        }
+      ]
     },
     {
       "key": "N05-SOI_INCOMPLETE-CG",
@@ -503,32 +655,62 @@
         "N05-SOI_INCOMPLETE-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches."
+      "reste": "Absence SKU actif ou SOI incomplet ; distinguer les branches.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N05-SOI_INCOMPLETE-CG — aucun achat avec identité fournisseur incomplète"
+        }
+      ]
     },
     {
       "key": "N06-KM",
       "statut": "À ÉCRIRE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
-      "reste": "Reprix et acceptation explicite, montants par marché."
+      "reste": "Reprix et acceptation explicite, montants par marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N06-KM — le nouveau prix exige une acceptation explicite"
+        }
+      ]
     },
     {
       "key": "N06-CM",
       "statut": "À ÉCRIRE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
-      "reste": "Reprix et acceptation explicite, montants par marché."
+      "reste": "Reprix et acceptation explicite, montants par marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N06-CM — le nouveau prix exige une acceptation explicite"
+        }
+      ]
     },
     {
       "key": "N06-CG",
       "statut": "À ÉCRIRE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
-      "reste": "Reprix et acceptation explicite, montants par marché."
+      "reste": "Reprix et acceptation explicite, montants par marché.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N06-CG — le nouveau prix exige une acceptation explicite"
+        }
+      ]
     },
     {
       "key": "N07-KM",
       "statut": "HISTORIQUE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Rapprocher concurrence et geste double clic avec preuve actuelle."
+      "reste": "Rapprocher concurrence et geste double clic avec preuve actuelle.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N07/N08 — deux soumissions concurrentes et rejeu : une seule commande encaissable"
+        }
+      ]
     },
     {
       "key": "N07-CM",
@@ -538,7 +720,17 @@
         "N07-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Rapprocher concurrence et geste double clic avec preuve actuelle."
+      "reste": "Rapprocher concurrence et geste double clic avec preuve actuelle.",
+      "mutualisation": {
+        "references": [
+          "N07-KM"
+        ],
+        "chemins": [
+          "services/order-checkout-service.js",
+          "services/order-checkout-idempotency.js"
+        ],
+        "justification": "Le verrou PostgreSQL s’applique à (utilisateur, clé) avant le calcul des prix et des paiements. Le rejeu exact restitue le même objet avant toute mutation. Le test limite la preuve au dédoublonnage du checkout."
+      }
     },
     {
       "key": "N07-CG",
@@ -548,7 +740,17 @@
         "N07-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Rapprocher concurrence et geste double clic avec preuve actuelle."
+      "reste": "Rapprocher concurrence et geste double clic avec preuve actuelle.",
+      "mutualisation": {
+        "references": [
+          "N07-KM"
+        ],
+        "chemins": [
+          "services/order-checkout-service.js",
+          "services/order-checkout-idempotency.js"
+        ],
+        "justification": "Le verrou PostgreSQL s’applique à (utilisateur, clé) avant le calcul des prix et des paiements. Le rejeu exact restitue le même objet avant toute mutation. Le test limite la preuve au dédoublonnage du checkout."
+      }
     },
     {
       "key": "N08-KM",
@@ -582,7 +784,13 @@
       "statut": "HISTORIQUE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Rapprocher refus impayé avec résultat actuel."
+      "reste": "Rapprocher refus impayé avec résultat actuel.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.local-relay-receipt.e2e.test.js",
+          "title": "G6 N09 — une commande impayée ne peut être réceptionnée ni remise"
+        }
+      ]
     },
     {
       "key": "N09-CM",
@@ -626,7 +834,13 @@
       "key": "N11-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Compléter oracle financier de PO."
+      "reste": "Compléter oracle financier de PO.",
+      "assertions": [
+        {
+          "file": "tests/integration/hub-directrice-authorizations-postgres.test.js",
+          "title": "G6 N11 — sans engagement, soumission, envoi et confirmation refusés sans effet"
+        }
+      ]
     },
     {
       "key": "N11-CM",
@@ -635,7 +849,18 @@
       "references_candidates": [
         "N11-KM"
       ],
-      "reste": "Compléter oracle financier de PO."
+      "reste": "Compléter oracle financier de PO.",
+      "mutualisation": {
+        "references": [
+          "N11-KM"
+        ],
+        "chemins": [
+          "routes/purchasing.js",
+          "services/hub-authorization-service.js",
+          "services/purchasing-engagement-service.js"
+        ],
+        "justification": "Le garde central vérifie la décision liée à la PO puis les statuts du dossier. Les refus et leur absence d’effet financier précèdent tout traitement propre au marché."
+      }
     },
     {
       "key": "N11-CG",
@@ -644,13 +869,30 @@
       "references_candidates": [
         "N11-KM"
       ],
-      "reste": "Compléter oracle financier de PO."
+      "reste": "Compléter oracle financier de PO.",
+      "mutualisation": {
+        "references": [
+          "N11-KM"
+        ],
+        "chemins": [
+          "routes/purchasing.js",
+          "services/hub-authorization-service.js",
+          "services/purchasing-engagement-service.js"
+        ],
+        "justification": "Le garde central vérifie la décision liée à la PO puis les statuts du dossier. Les refus et leur absence d’effet financier précèdent tout traitement propre au marché."
+      }
     },
     {
       "key": "N12-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Vérifier deux décideurs et oracle financier."
+      "reste": "Vérifier deux décideurs et oracle financier.",
+      "assertions": [
+        {
+          "file": "tests/integration/hub-directrice-authorizations-postgres.test.js",
+          "title": "G6 N12 — le droit engagement seul ne peut pas autoriser le paiement fournisseur"
+        }
+      ]
     },
     {
       "key": "N12-CM",
@@ -659,7 +901,17 @@
       "references_candidates": [
         "N12-KM"
       ],
-      "reste": "Vérifier deux décideurs et oracle financier."
+      "reste": "Vérifier deux décideurs et oracle financier.",
+      "mutualisation": {
+        "references": [
+          "N12-KM"
+        ],
+        "chemins": [
+          "routes/purchasing.js",
+          "services/hub-authorization-service.js"
+        ],
+        "justification": "La séparation est imposée par le grant du décideur et le type de décision. Le montant et la devise sont comparés à l’engagement enregistré sur la PO, selon la même règle sur les trois marchés."
+      }
     },
     {
       "key": "N12-CG",
@@ -668,14 +920,30 @@
       "references_candidates": [
         "N12-KM"
       ],
-      "reste": "Vérifier deux décideurs et oracle financier."
+      "reste": "Vérifier deux décideurs et oracle financier.",
+      "mutualisation": {
+        "references": [
+          "N12-KM"
+        ],
+        "chemins": [
+          "routes/purchasing.js",
+          "services/hub-authorization-service.js"
+        ],
+        "justification": "La séparation est imposée par le grant du décideur et le type de décision. Le montant et la devise sont comparés à l’engagement enregistré sur la PO, selon la même règle sur les trois marchés."
+      }
     },
     {
       "key": "N13-KM",
       "statut": "HISTORIQUE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Compléter oracles Hub et finance."
+      "reste": "Compléter oracles Hub et finance.",
+      "assertions": [
+        {
+          "file": "tests/integration/purchase-lines-engagement-postgres.test.js",
+          "title": "G6 N13-KM — confirmation partielle : reliquat ouvert sur le même marché, sans réception fictive"
+        }
+      ]
     },
     {
       "key": "N13-CM",
@@ -685,7 +953,13 @@
         "N13-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Compléter oracles Hub et finance."
+      "reste": "Compléter oracles Hub et finance.",
+      "assertions": [
+        {
+          "file": "tests/integration/purchase-lines-engagement-postgres.test.js",
+          "title": "G6 N13-CM — confirmation partielle : reliquat ouvert sur le même marché, sans réception fictive"
+        }
+      ]
     },
     {
       "key": "N13-CG",
@@ -695,13 +969,49 @@
         "N13-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Compléter oracles Hub et finance."
+      "reste": "Compléter oracles Hub et finance.",
+      "assertions": [
+        {
+          "file": "tests/integration/purchase-lines-engagement-postgres.test.js",
+          "title": "G6 N13-CG — confirmation partielle : reliquat ouvert sur le même marché, sans réception fictive"
+        }
+      ]
     },
     {
       "key": "N14-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "PO regroupée, oracle Hub et quantités."
+      "reste": "Réception groupée, rejeu, solde et excès prouvés. Rapprocher mauvaise variante et colis sans étiquette pour L16.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/hub.historical-receipt-coverage.e2e.test.js",
+          "title": "G6 N14 — réception partielle, rejeu et complément sans double quantité"
+        },
+        {
+          "file": "tests/e2e-api/hub.historical-receipt-coverage.e2e.test.js",
+          "title": "G6 N14 — quantité nulle, négative ou excessive : aucune matière allouée"
+        },
+        {
+          "file": "tests/integration/hub-live-cockpit-postgres.test.js",
+          "title": "5. réception partielle 2/3 : allocation FIFO sur KOM-101, reliquat 1 conservé sur KOM-102, aucune réception/stock fictif"
+        },
+        {
+          "file": "tests/integration/hub-live-cockpit-postgres.test.js",
+          "title": "7. rejeu de la même saisie de réception = idempotent (aucune seconde réception) ; sur-réception jamais comptée comme reçue"
+        },
+        {
+          "file": "tests/integration/hub-live-cockpit-postgres.test.js",
+          "title": "8. le reliquat évolue sans bloquer la répartition des quantités déjà reçues"
+        },
+        {
+          "file": "tests/e2e-api/hub.historical-receipt-coverage.e2e.test.js",
+          "title": "G6 N14 — colis sans étiquette : arrivée physique sans allocation ni couverture"
+        },
+        {
+          "file": "tests/integration/hub-physical-identity-postgres.test.js",
+          "title": "un SKU étranger à la PO regroupée est refusé"
+        }
+      ]
     },
     {
       "key": "N14-CM",
@@ -710,7 +1020,17 @@
       "references_candidates": [
         "N14-KM"
       ],
-      "reste": "PO regroupée, oracle Hub et quantités."
+      "reste": "PO regroupée, oracle Hub et quantités.",
+      "mutualisation": {
+        "references": [
+          "N14-KM"
+        ],
+        "chemins": [
+          "services/hub-operations.js",
+          "services/hub-physical-identity.js"
+        ],
+        "justification": "À PO et réception déjà dans le même marché, la couverture repose sur les quantités rapprochées et le SKU exact. Le rejeu par référence, la quarantaine d’une variante étrangère et l’arrivée sans rapprochement suivent les mêmes règles."
+      }
     },
     {
       "key": "N14-CG",
@@ -719,7 +1039,17 @@
       "references_candidates": [
         "N14-KM"
       ],
-      "reste": "PO regroupée, oracle Hub et quantités."
+      "reste": "PO regroupée, oracle Hub et quantités.",
+      "mutualisation": {
+        "references": [
+          "N14-KM"
+        ],
+        "chemins": [
+          "services/hub-operations.js",
+          "services/hub-physical-identity.js"
+        ],
+        "justification": "À PO et réception déjà dans le même marché, la couverture repose sur les quantités rapprochées et le SKU exact. Le rejeu par référence, la quarantaine d’une variante étrangère et l’arrivée sans rapprochement suivent les mêmes règles."
+      }
     },
     {
       "key": "N15-KM",
@@ -750,7 +1080,21 @@
       "statut": "HISTORIQUE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Refus remise prématurée et toutes mutations après remise ; preuve actuelle."
+      "reste": "Refus remise prématurée et toutes mutations après remise ; preuve actuelle.",
+      "assertions": [
+        {
+          "file": "tests/integration/hub-p0-transmission-box-shipment-postgres.test.js",
+          "title": "G6 N16 — carton emballé, départ Hub absent : aucune remise au transitaire"
+        },
+        {
+          "file": "tests/integration/hub-p0-transmission-box-shipment-postgres.test.js",
+          "title": "refus : expédition déjà remise au transitaire"
+        },
+        {
+          "file": "tests/integration/hub-p0-transmission-box-shipment-postgres.test.js",
+          "title": "refus : le lien est immuable ; détachement permis seulement avant la remise"
+        }
+      ]
     },
     {
       "key": "N16-CM",
@@ -760,7 +1104,17 @@
         "N16-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Refus remise prématurée et toutes mutations après remise ; preuve actuelle."
+      "reste": "Refus remise prématurée et toutes mutations après remise ; preuve actuelle.",
+      "mutualisation": {
+        "references": [
+          "N16-KM"
+        ],
+        "chemins": [
+          "services/international-shipment-journey.js",
+          "migrations/358_hub_po_transmission_and_box_shipment.sql"
+        ],
+        "justification": "À expédition et carton du même marché, la remise dépend de l’état DISPATCHED. Les interdictions d’ajout, de remplacement et de détachement après remise reposent sur l’état de l’expédition et s’appliquent à tous les marchés."
+      }
     },
     {
       "key": "N16-CG",
@@ -770,7 +1124,17 @@
         "N16-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Refus remise prématurée et toutes mutations après remise ; preuve actuelle."
+      "reste": "Refus remise prématurée et toutes mutations après remise ; preuve actuelle.",
+      "mutualisation": {
+        "references": [
+          "N16-KM"
+        ],
+        "chemins": [
+          "services/international-shipment-journey.js",
+          "migrations/358_hub_po_transmission_and_box_shipment.sql"
+        ],
+        "justification": "À expédition et carton du même marché, la remise dépend de l’état DISPATCHED. Les interdictions d’ajout, de remplacement et de détachement après remise reposent sur l’état de l’expédition et s’appliquent à tous les marchés."
+      }
     },
     {
       "key": "N17-KM",
@@ -995,43 +1359,85 @@
       "key": "N26-N26a-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Données PSP simulées et avoir partiel, rails/devise selon marché."
+      "reste": "Données PSP simulées et avoir partiel, rails/devise selon marché.",
+      "assertions": [
+        {
+          "file": "tests/integration/n26a-psp-contract-postgres.test.js",
+          "title": "N26a : remboursement partiel avant retrait et avoir PSP simulé [KM]"
+        }
+      ]
     },
     {
       "key": "N26-N26b-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Reprise physique, gel, décision, payeur, devise et non-duplication."
+      "reste": "Reprise physique, gel, décision, payeur, devise et non-duplication.",
+      "assertions": [
+        {
+          "file": "tests/integration/relay-return-compensation-cap-postgres.test.js",
+          "title": "G6 N26b — KM : une décision motivée crédite le payeur en KMF, une seule fois"
+        }
+      ]
     },
     {
       "key": "N26-N26a-CM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Données PSP simulées et avoir partiel, rails/devise selon marché."
+      "reste": "Données PSP simulées et avoir partiel, rails/devise selon marché.",
+      "assertions": [
+        {
+          "file": "tests/integration/n26a-psp-contract-postgres.test.js",
+          "title": "N26a : remboursement partiel avant retrait et avoir PSP simulé [CM]"
+        }
+      ]
     },
     {
       "key": "N26-N26b-CM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Reprise physique, gel, décision, payeur, devise et non-duplication."
+      "reste": "Reprise physique, gel, décision, payeur, devise et non-duplication.",
+      "assertions": [
+        {
+          "file": "tests/integration/relay-return-compensation-cap-postgres.test.js",
+          "title": "G6 N26b — CM : une décision motivée crédite le payeur en XAF, une seule fois"
+        }
+      ]
     },
     {
       "key": "N26-N26a-CG",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Données PSP simulées et avoir partiel, rails/devise selon marché."
+      "reste": "Données PSP simulées et avoir partiel, rails/devise selon marché.",
+      "assertions": [
+        {
+          "file": "tests/integration/n26a-psp-contract-postgres.test.js",
+          "title": "N26a : remboursement partiel avant retrait et avoir PSP simulé [CG]"
+        }
+      ]
     },
     {
       "key": "N26-N26b-CG",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Reprise physique, gel, décision, payeur, devise et non-duplication."
+      "reste": "Reprise physique, gel, décision, payeur, devise et non-duplication.",
+      "assertions": [
+        {
+          "file": "tests/integration/relay-return-compensation-cap-postgres.test.js",
+          "title": "G6 N26b — CG : une décision motivée crédite le payeur en XAF, une seule fois"
+        }
+      ]
     },
     {
       "key": "N27-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "F1/F2/F3 sur reliquat non remis, ligne remise reste SAV."
+      "reste": "F1/F2/F3 sur reliquat non remis, ligne remise reste SAV.",
+      "assertions": [
+        {
+          "file": "tests/integration/n27-remnant-postgres.test.js",
+          "title": "N27 : retrait partiel F1 F2 F3 et réservation sans décaissement [KM]"
+        }
+      ]
     },
     {
       "key": "N27-CM",
@@ -1040,7 +1446,13 @@
       "references_candidates": [
         "N27-KM"
       ],
-      "reste": "F1/F2/F3 sur reliquat non remis, ligne remise reste SAV."
+      "reste": "F1/F2/F3 sur reliquat non remis, ligne remise reste SAV.",
+      "assertions": [
+        {
+          "file": "tests/integration/n27-remnant-postgres.test.js",
+          "title": "N27 : retrait partiel F1 F2 F3 et réservation sans décaissement [CM]"
+        }
+      ]
     },
     {
       "key": "N27-CG",
@@ -1049,7 +1461,13 @@
       "references_candidates": [
         "N27-KM"
       ],
-      "reste": "F1/F2/F3 sur reliquat non remis, ligne remise reste SAV."
+      "reste": "F1/F2/F3 sur reliquat non remis, ligne remise reste SAV.",
+      "assertions": [
+        {
+          "file": "tests/integration/n27-remnant-postgres.test.js",
+          "title": "N27 : retrait partiel F1 F2 F3 et réservation sans décaissement [CG]"
+        }
+      ]
     },
     {
       "key": "N28-KM",
@@ -1079,7 +1497,13 @@
       "key": "N29-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Navigation sécurisée, preuve 401/403 et état inchangé."
+      "reste": "Navigation sécurisée, preuve 401/403 et état inchangé.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.local-relay-receipt.e2e.test.js",
+          "title": "G6 N29 — session absente et client connecté ne peuvent pas ouvrir le retrait"
+        }
+      ]
     },
     {
       "key": "N29-CM",
@@ -1088,7 +1512,17 @@
       "references_candidates": [
         "N29-KM"
       ],
-      "reste": "Navigation sécurisée, preuve 401/403 et état inchangé."
+      "reste": "Navigation sécurisée, preuve 401/403 et état inchangé.",
+      "mutualisation": {
+        "references": [
+          "N29-KM"
+        ],
+        "chemins": [
+          "routes/pickup-secret.js",
+          "middleware/market-operator-object-scope.js"
+        ],
+        "justification": "L’authentification puis le rôle refusent les appels anonymes et clients avant l’ouverture de session. Le contrôle du marché des opérateurs constitue un scénario distinct."
+      }
     },
     {
       "key": "N29-CG",
@@ -1097,7 +1531,17 @@
       "references_candidates": [
         "N29-KM"
       ],
-      "reste": "Navigation sécurisée, preuve 401/403 et état inchangé."
+      "reste": "Navigation sécurisée, preuve 401/403 et état inchangé.",
+      "mutualisation": {
+        "references": [
+          "N29-KM"
+        ],
+        "chemins": [
+          "routes/pickup-secret.js",
+          "middleware/market-operator-object-scope.js"
+        ],
+        "justification": "L’authentification puis le rôle refusent les appels anonymes et clients avant l’ouverture de session. Le contrôle du marché des opérateurs constitue un scénario distinct."
+      }
     },
     {
       "key": "N30-KM",
@@ -1211,19 +1655,37 @@
       "key": "N35-KM",
       "statut": "À ÉCRIRE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
-      "reste": "Lire minimum_safe_price_kmf de l'API prix, comparer au prix exposé dans une même devise (KM/CM/CG) ; décision #5427, pas de calcul répliqué."
+      "reste": "Lire minimum_safe_price_kmf de l'API prix, comparer au prix exposé dans une même devise (KM/CM/CG) ; décision #5427, pas de calcul répliqué.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/market-delegation.pricing.e2e.test.js",
+          "title": "G6 N35-KM — le prix exposé couvre le plancher du moteur"
+        }
+      ]
     },
     {
       "key": "N35-CM",
       "statut": "À ÉCRIRE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
-      "reste": "Lire minimum_safe_price_kmf de l'API prix, comparer au prix exposé dans une même devise (KM/CM/CG) ; décision #5427, pas de calcul répliqué."
+      "reste": "Lire minimum_safe_price_kmf de l'API prix, comparer au prix exposé dans une même devise (KM/CM/CG) ; décision #5427, pas de calcul répliqué.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/market-delegation.pricing.e2e.test.js",
+          "title": "G6 N35-CM — le prix exposé couvre le plancher du moteur"
+        }
+      ]
     },
     {
       "key": "N35-CG",
       "statut": "À ÉCRIRE",
       "triage": "CAS_DIFFERENTIEL_A_ANCRER",
-      "reste": "Lire minimum_safe_price_kmf de l'API prix, comparer au prix exposé dans une même devise (KM/CM/CG) ; décision #5427, pas de calcul répliqué."
+      "reste": "Lire minimum_safe_price_kmf de l'API prix, comparer au prix exposé dans une même devise (KM/CM/CG) ; décision #5427, pas de calcul répliqué.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/market-delegation.pricing.e2e.test.js",
+          "title": "G6 N35-CG — le prix exposé couvre le plancher du moteur"
+        }
+      ]
     },
     {
       "key": "N36-KM",
@@ -1271,7 +1733,7 @@
       "key": "N38-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Reprise PDF/notification post-commit, idempotence, aucun faux envoi."
+      "reste": "Rapprocher la notification séparément. Le test autonome couvre la panne de PDF après commit et la réconciliation sur le même scan."
     },
     {
       "key": "N38-CM",
@@ -1307,7 +1769,13 @@
       "key": "N39-N39F3-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Embarqué : refus et zéro remboursement."
+      "reste": "Embarqué : refus et zéro remboursement.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N39 F3 — commande payée et embarquée : annulation refusée, aucun remboursement"
+        }
+      ]
     },
     {
       "key": "N39-N39F1-CM",

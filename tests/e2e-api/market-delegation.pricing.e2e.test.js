@@ -22,7 +22,7 @@
  */
 
 const request = require('supertest');
-const { describeE2E } = require('../helpers/e2eDbKit');
+const { describeE2E, activateLocalPrice } = require('../helpers/e2eDbKit');
 const {
   createMarketDelegationFixture,
   makeApp,
@@ -118,6 +118,33 @@ describeE2E('E2E-MA-06 — market-delegation · pricing pays', ({ db }) => {
       );
     }
     await fx.cleanup.run();
+  });
+
+  test.each([
+    ['KM', 'KMF'],
+    ['CM', 'XAF'],
+    ['CG', 'XAF'],
+  ])('G6 N35-%s — le prix exposé couvre le plancher du moteur', async (code, currency) => {
+    const { rows: [market] } = await db.query('SELECT id, currency FROM markets WHERE code = $1', [code]);
+    expect(market?.currency).toBe(currency);
+    const amount = 100000;
+    await activateLocalPrice(db, fx.cleanup, { marketId: market.id, productId: product.id, amount, currency });
+
+    const response = await request(app)
+      .get(`/api/admin/workspaces/pricing/market/${code}/corridor`)
+      .query({ product_ref: product.ref })
+      .set('Authorization', fx.central.token);
+
+    expect(response.status).toBe(200);
+    expect(response.body.market).toMatchObject({ code, currency });
+    expect(response.body.product.product_ref).toBe(product.ref);
+    const selected = response.body.selected;
+    expect(selected).toMatchObject({ source: 'LOCAL_ACTIVE', buyer_effective: true, local_currency: currency });
+    expect(Number(selected.local_amount)).toBe(amount);
+    const floor = selected.economics.minimum_safe_price_kmf;
+    expect(Number.isFinite(floor)).toBe(true);
+    expect(floor).toBeGreaterThan(0);
+    expect(selected.price_kmf).toBeGreaterThanOrEqual(floor);
   });
 
   it('1 — manager et viewer ouvrent réellement l’Atelier de A', async () => {

@@ -487,10 +487,10 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
       expect((await row('SELECT confirmed_currency FROM purchase_lines WHERE id=$1', [a.line])).confirmed_currency).toBeNull();
     });
 
-    it('G6 N13 — confirmation partielle : reliquat ouvert sur le même marché, sans réception fictive', async () => {
+    it.each(['KM', 'CM', 'CG'])('G6 N13-%s — confirmation partielle : reliquat ouvert sur le même marché, sans réception fictive', async (market) => {
       const supplier = await seedSupplier();
-      const a = await seedLine({ supplier, quantity: 5, market: 'KM' });
-      const b = await seedLine({ supplier, quantity: 2, market: 'KM', unitRef: 'U2' });
+      const a = await seedLine({ supplier, quantity: 5, market });
+      const b = await seedLine({ supplier, quantity: 2, market, unitRef: 'U2' });
       const po = await submittedPo(supplier, [a.line, b.line]);
 
       const out = await engagement.confirmGroupedPurchaseOrder(po.id, { purchase_proof_ref: 'TEST-RECEIPT', seller_label: 'Vendeur test',
@@ -505,10 +505,10 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
       expect(out.purchase_order.confirmed_at).not.toBeNull();
       expect(out.remnants).toHaveLength(1);
       expect(out.remnants[0]).toMatchObject({
-        parent_line_id: a.line, quantity: 2, purchase_order_id: null, market_code: 'KM', confirmed_quantity: null,
+        parent_line_id: a.line, quantity: 2, purchase_order_id: null, market_code: market, confirmed_quantity: null,
       });
       const lineA = out.lines.find((l) => l.line_id === a.line);
-      expect(lineA).toMatchObject({ confirmed_quantity: 3, confirmed_unit_price: 12.5, effective_quantity: 3, market_code: 'KM' });
+      expect(lineA).toMatchObject({ confirmed_quantity: 3, confirmed_unit_price: 12.5, effective_quantity: 3, market_code: market });
       expect(out.lines.find((l) => l.line_id === b.line)).toMatchObject({ confirmed_quantity: 2, confirmed_unit_price: 10 });
       // I1 : la somme des effectifs de l'article reste égale au besoin (3 confirmés + 2 en reliquat).
       expect(await need(a.item)).toBe(5);
@@ -516,10 +516,10 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
       expect(out.multi_market).toBe(false);
       expect(out.markets).toHaveLength(1);
       expect(out.markets[0]).toMatchObject({
-        market_code: 'KM', confirmed_quantity: 5, remnant_quantity: 2,
+        market_code: market, confirmed_quantity: 5, remnant_quantity: 2,
         confirmed_amounts: [{ currency: 'USD', amount: 57.5 }],
       });
-      expect(out.purchase_order.market_id).toBe(await seedMarket('KM'));
+      expect(out.purchase_order.market_id).toBe(await seedMarket(market));
       // Even an explicit matching currency must never populate the independent
       // confirmed_currency on a PO already carrying the frozen supplier quote.
       const quote = await row('SELECT supplier_unit_price, supplier_currency, confirmed_currency FROM purchase_lines WHERE id=$1', [a.line]);
