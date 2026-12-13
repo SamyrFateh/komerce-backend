@@ -186,9 +186,12 @@ test('fil de recette : PO exacte, constats indépendants et changement d’ident
  assert(!has('Comparaison avant / après'),'new step requires fresh read');
  change('observe-step','G03');await refresh();
  assert(has('1 constat(s)')&&has('pending → sent'),'history retained');
+ assert(has('Bilan de recette de la commande')&&has('Exporter le bilan (JSON)')&&has('Non joué'),'human summary, unplayed stages remain explicit');
  click('[data-observe-before]');status='confirmed';await refresh();record();await refresh();
  assert(has('2 constat(s)')&&has('sent → confirmed')&&has('pending → sent'),'two independent observations');
+ assert(has('2 / 12 étapes constatées')&&has('data-observe-stage="G03"'),'summary navigation and distinct stage count');
  actor=actorB;await refresh();assert(!has('constat(s)')&&!has('pending → sent')&&has('fil effacé'),'same-role identity change purges history even with no active baseline');
+ assert(!has('Bilan de recette de la commande')&&!has('Exporter le bilan (JSON)'),'summary and export hidden after identity change');
  click('[data-observe-before]');status='paid';await refresh();record();await refresh();
  scope='RCT2';await refresh();assert(!has('constat(s)')&&has('fil effacé'),'simulation change purges history');
  central=false;await refresh();click('[data-observe-before]');assert(!has('/purchase/index.html?po=')&&has('non autorisé'),'no delegated PO link');
