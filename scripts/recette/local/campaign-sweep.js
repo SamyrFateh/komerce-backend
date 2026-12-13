@@ -145,6 +145,14 @@ function isolatedPrior(cache,c,i,root){
  const fence=path.join(cache,'isolated-contracts-'+i.db_fingerprint+'.lock.json');
  if(!fs.existsSync(fence))return null;
  const marker=read(fence),f=path.resolve(marker.report);
+ // A closed historical isolated ledger remains intact. Do not claim its
+ // result on a changed runtime: the existing isolated adapter can run a fresh
+ // contract on its dedicated DB without touching the business campaign.
+ if(revisionMigration.applies(i)&&marker.sha===revisionMigration.OLD){
+  check(marker.db_fingerprint===i.db_fingerprint&&marker.automatic_replay===false&&path.dirname(path.dirname(f))===cache,'LOCAL_SWEEP_ISOLATED_HISTORICAL_FENCE_DRIFT');
+  const old=read(f);check(old.sha===marker.sha&&old.source_fingerprint===i.db_fingerprint&&old.target_database==='komerce_n38_test'&&old.pending===null&&Array.isArray(old.results)&&old.results.every(x=>x.status==='PASS_ISOLATED_CONTRACT'),'LOCAL_SWEEP_ISOLATED_HISTORICAL_NOT_CLOSED');
+  return null;
+ }
  check(marker.sha===i.sha&&marker.db_fingerprint===i.db_fingerprint&&marker.automatic_replay===false&&path.dirname(path.dirname(f))===cache,'LOCAL_SWEEP_ISOLATED_FENCE_DRIFT');
  const r=read(f);check(r.sha===i.sha&&r.source_fingerprint===i.db_fingerprint&&r.target_database==='komerce_n38_test'&&r.pending===null,'LOCAL_SWEEP_ISOLATED_REPORT_DRIFT');
  const rows=r.results.filter(x=>x.profile===c.profile&&x.market===c.market);
