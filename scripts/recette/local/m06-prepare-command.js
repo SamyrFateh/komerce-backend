@@ -13,10 +13,12 @@ const {prepareSynthetic}=require('./m06-fixture-preparation');
 const media=require('./m06-synthetic-media');
 const BASE='http://127.0.0.1:3917';
 const check=(v,code)=>{if(!v)throw Error(code)};
-async function prepare({env,identity,getHealth}){
- check(env.KOMERCE_RECIPE_HUMAN_REVIEW==='M06-NONE'&&env.KOMERCE_RECIPE_ADMIN_PASSWORD,'LOCAL_EXPLICIT_VISUAL_REVIEW_REQUIRED');
+async function prepare({env,identity,getHealth,refreshOnly=false}){
  const assetHash=media.sha256(fs.readFileSync(media.ASSET));
- check(assetHash===env.KOMERCE_RECIPE_REVIEWED_ASSET_SHA,'LOCAL_REVIEWED_MEDIA_HASH_MISMATCH');
+ if(!refreshOnly){
+  check(env.KOMERCE_RECIPE_HUMAN_REVIEW==='M06-NONE'&&env.KOMERCE_RECIPE_ADMIN_PASSWORD,'LOCAL_EXPLICIT_VISUAL_REVIEW_REQUIRED');
+  check(assetHash===env.KOMERCE_RECIPE_REVIEWED_ASSET_SHA,'LOCAL_REVIEWED_MEDIA_HASH_MISMATCH');
+ }
  const root=env.KOMERCE_RECIPE_RUNTIME;
  check(path.isAbsolute(root)&&path.basename(root)==='komerce-runtime-main-'+identity.sha.slice(0,9),'LOCAL_PINNED_RUNTIME_REQUIRED');
  const cache=env.KOMERCE_RECIPE_CACHE;
@@ -40,6 +42,12 @@ async function prepare({env,identity,getHealth}){
  let proof=null;
  try{
   await db.connect();await assertRuntime();
+  if(refreshOnly){
+   const services={continuity:req('./services/sourcing-qualified-continuity-write'),identitiesMatch:req('./services/suppliers/supplier-order-identity').identitiesMatch,
+    checkQualifiedCheckout:req('./services/checkout-qualified-supplier-guard').checkQualifiedCheckout};
+   const fixture=await prepareSynthetic({db,services,assertRuntime,historical:{cache,identity}});
+   return {fixture,media_mutated:false,execution_authorized:false,verdict:'NOT_PROVEN'};
+  }
   const login=await call('POST','/api/auth/login',{email:'admin@komerce.km',password:env.KOMERCE_RECIPE_ADMIN_PASSWORD});
   delete process.env.KOMERCE_RECIPE_ADMIN_PASSWORD;
   check(login.status===200&&login.cookies,'LOCAL_ADMIN_AUTH_FAILED');
