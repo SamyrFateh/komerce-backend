@@ -105,7 +105,67 @@
       button.classList.toggle('primary', active);
     }
   }
-  const api = { classify, visibleLanes, horizontalTracks, mount };
+  // A task is a native panel, not a second dossier or a new writer. Keep
+  // its DOM, IDs and listeners intact when switching between related tasks.
+  function chooseTask(keys, preferred, saved) {
+    return keys.includes(saved) ? saved : keys.includes(preferred) ? preferred : keys[0] || null;
+  }
+  function mountDossier(app, {key, kind, preferred, saved, remember = () => {}, busy = () => false}) {
+    const nav=app.querySelector('.v22nav');
+    const boardButton=nav?.querySelector('[data-do="view"][data-id="board"]');
+    if(boardButton && boardButton.textContent.trim()==='Tableau') boardButton.textContent='Kanban';
+    app.dataset.v44HubDossier=kind;
+    if(!nav || kind==='board')return;
+    const find=selector=>app.querySelector(selector);
+    const purchase=find('[data-r1="purchase"]');
+    const purchasePanel=purchase?.closest('.v21facet,.v12work') || purchase;
+    const receipt=find('.receipt-work');
+    const labels=find('[data-r1="labels"]');
+    const tasks=kind==='po' ? [
+      ['purchase','Achat fournisseur',purchasePanel],
+      ['receipt','Réception & contrôle',receipt],
+      ['labels','Étiquetage & vérification',labels],
+    ].filter(row=>row[2]) : [];
+    // The physical workbenches already coordinate several native controls
+    // and scanners. Keep them intact, with a single active work object.
+    const active=kind==='packing'?find('.box-current'):kind==='shipping'?find('.dispatch-panel'):null;
+    if(active)active.dataset.v44HubPrimary='';
+    const existing=find('[data-v44-hub-dossier-tasks]');
+    if(existing?.dataset.dossierKey===key)return;
+    existing?.remove();
+    if(!tasks.length)return;
+    const selected=chooseTask(tasks.map(row=>row[0]),preferred,saved);
+    const bar=app.ownerDocument.createElement('section');
+    bar.dataset.v44HubDossierTasks='';bar.dataset.dossierKey=key;
+    bar.setAttribute('aria-label','Tâche du dossier actif');
+    const caption=app.ownerDocument.createElement('strong');
+    caption.textContent='Action du dossier';
+    bar.append(caption);
+    const buttons=app.ownerDocument.createElement('div');
+    buttons.className='v44-hub-task-buttons';bar.append(buttons);
+    const apply=id=>{
+      if(!tasks.some(row=>row[0]===id))return;
+      for(const [name,,panel] of tasks){
+        panel.toggleAttribute('data-v44-hub-task-hidden',name!==id);
+        panel.toggleAttribute('data-v44-hub-primary',name===id);
+      }
+      for(const button of buttons.children){
+        const current=button.dataset.hubTask===id;
+        button.setAttribute('aria-pressed',String(current));
+        button.classList.toggle('primary',current);
+      }
+      remember(id);
+    };
+    for(const [id,title] of tasks){
+      const button=app.ownerDocument.createElement('button');
+      button.type='button';button.textContent=title;button.dataset.hubTask=id;
+      button.addEventListener('click',()=>{if(!busy())apply(id);});
+      buttons.append(button);
+    }
+    nav.after(bar);
+    apply(selected);
+  }
+  const api = { classify, visibleLanes, horizontalTracks, mount, chooseTask, mountDossier };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44HubPost = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);
