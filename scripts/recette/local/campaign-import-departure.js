@@ -45,6 +45,8 @@ function bindBoxes(physical,market){
 }
 async function run({root,req,db,market,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,onN16=null,retainedShipment=null,overlayProof=null}){
  const page=director.page,BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market,R4='/api/admin/workspaces/shipping-customs/market/'+market+'/international';
+ const browserErrors=[];
+ page.on('pageerror',error=>{const message=String(error?.stack||error?.message||error).slice(0,2400);browserErrors.push(message);if(browserErrors.length>20)browserErrors.shift();console.log('[DIAG JS HUB] '+message);});
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const ui=controls(root,req,market,{humanGoto,humanClick,humanFill,humanSelect,humanCheck});
  const plans=bindBoxes(physical,market),results=[];
@@ -145,9 +147,14 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
     const buttons=[...el.querySelectorAll('[data-do="verify-box"]')].map(b=>({id:b.dataset.id,hidden:b.hidden,visible:!!b.getClientRects().length,disabled:b.disabled}));
     let loadedAdapterVerified=null;
     try{loadedAdapterVerified=window.V42Adapter.build({session:{role:'agent_hub'},board:{},dossiers:{KM:{boxes:[{reference:'PROJECTION-TEST',state:'PACKED',contents:[]}]}}}).boxes[0].verified;}catch{}
-    return {hydrated:!!state?._hub,actor:state?.actor,canWrite:state?._hub?.canWrite,consultation:state?._context?.consultation,view:typeof view==='undefined'?null:view,filter:typeof filter==='undefined'?null:filter,packFilter:typeof packFilter==='undefined'?null:packFilter,loadedAdapterVerified,projected,server,headings:[...el.querySelectorAll('h1,h2')].slice(0,12).map(x=>x.textContent.trim()),workshopOptions:[...el.querySelectorAll('#packFilter option')].map(o=>({value:o.value,selected:o.selected})),cards:[...el.querySelectorAll('.workspace-box b.code')].map(x=>x.textContent.trim()).filter(x=>x===ref),buttons:buttons.filter(x=>x.id===ref),liveAux:!!el.querySelector('[data-r1-aux]')};
+    // Pure HTML generation only: no render(), no state mutation, no request.
+    const probe=fn=>{try{const html=fn();return {ok:true,length:typeof html==='string'?html.length:null};}catch(e){return {ok:false,error:String(e?.stack||e?.message||e).slice(0,2000)};}};
+    const packingProbe=probe(()=>packing('all'));
+    const oversizedBoxRefs=(state?.boxes||[]).filter(b=>new TextEncoder().encode(String(b.id)).length>32).map(b=>({id:b.id,group:b.group}));
+    const scopedPackingProbe=probe(()=>v38OldPack('all'));
+    return {packingProbe,scopedPackingProbe,oversizedBoxRefs,hydrated:!!state?._hub,actor:state?.actor,canWrite:state?._hub?.canWrite,consultation:state?._context?.consultation,view:typeof view==='undefined'?null:view,filter:typeof filter==='undefined'?null:filter,packFilter:typeof packFilter==='undefined'?null:packFilter,loadedAdapterVerified,projected,server,headings:[...el.querySelectorAll('h1,h2')].slice(0,12).map(x=>x.textContent.trim()),workshopOptions:[...el.querySelectorAll('#packFilter option')].map(o=>({value:o.value,selected:o.selected})),cards:[...el.querySelectorAll('.workspace-box b.code')].map(x=>x.textContent.trim()).filter(x=>x===ref),buttons:buttons.filter(x=>x.id===ref),liveAux:!!el.querySelector('[data-r1-aux]')};
    },box.reference,{timeout:3000}).catch(()=>null);
-   console.log('[DIAG KOMBOX] '+JSON.stringify({error:String(error?.message||error).slice(0,1000),info}));
+   console.log('[DIAG KOMBOX] '+JSON.stringify({error:String(error?.message||error).slice(0,1000),browserErrors,info}));
    const name='10-dispatch-diagnostic-'+Date.now();try{await shot(director,name);console.log('[DIAG KOMBOX CAPTURE] '+name+'.png');}catch{}
   }
   try{
