@@ -6,7 +6,7 @@
     'view', 'open', 'close-tab', 'dir-back', 'dir-jump', 'drawer', 'drawer-mode', 'close-drawer',
     'search', 'choice', 'v12-panel', 'v14-physical', 'v14-purchase', 'v21-management', 'v19-follow',
     'dispatch-mode', 'pack-withdraw-mode', 'phone-toggle', 'phone-resume', 'hub-tab-focus',
-    'hub-tab-close', 'hub-tab-others', 'v44-hub-alerts',
+    'hub-tab-close', 'hub-tab-others', 'v44-hub-alerts', 'hub-review-tab',
   ]);
 
   async function fetchJson(url) {
@@ -560,7 +560,7 @@
     // Only the operational Hub agent; central and delegated consultation remain unchanged.
     let hubPostMode = 'work', hubPostFilter = null;
     function mountHubPost() {
-      if (view !== 'board' || !isAgent() || operator() || hubConsultation) return;
+      if (view !== 'board' || !isAgent() || operator() || hubConsultation || !app.querySelector('.board')) return;
       app.dataset.v44MockView=hubPostMode==='operations'?'operations':hubPostMode==='follow'?'follow':'work';
       window.KomerceV44HubPost?.mount(app, hubPostMode, mode => {
         hubPostMode = mode;
