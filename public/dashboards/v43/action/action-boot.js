@@ -22,14 +22,18 @@
     main.dataset.compactMarket = state.market;
     tab = window.V43ActionViews.render(main, state, tab);
   };
-  function openSignal(row) {
+  function openSignal(row, trigger) {
+    if (document.querySelector('dialog[data-signal-dialog]')) return;
     const dialog = document.createElement('dialog');
+    dialog.dataset.signalDialog = '';
+    dialog.setAttribute('aria-labelledby', 'km-signal-dialog-title');
     const form = document.createElement('form');
     const title = document.createElement('h2');
+    title.id = 'km-signal-dialog-title';
     title.textContent = row.title || row.ref;
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
-    status.textContent = row.ref + ' · ' + row.status;
+    status.textContent = row.ref + ' · ' + (window.V43ActionReader.STATUS[row.status] || 'État non reconnu (' + row.status + ')');
     const note = document.createElement('textarea');
     note.setAttribute('aria-label', 'Motif de résolution');
     note.placeholder = 'Motif de résolution';
@@ -81,6 +85,7 @@
       }
     }
     const close = document.createElement('button');
+    close.autofocus = true;
     close.type = 'button';
     close.textContent = 'Fermer';
     close.addEventListener('click', () => dialog.close());
@@ -152,7 +157,7 @@
       };
       feedback = [feedback, outcomes[verification]].filter(Boolean).join(' ');
       try {
-        state = await window.V43ActionAdapter.load(fetchJson, { market });
+        state = await window.V43ActionAdapter.load(fetchJson, { market, severity: state.severity || '' });
         if (state.denied) denied();
         else {
           draw();
@@ -168,7 +173,11 @@
       }
     });
     dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      const replacement = [...main.querySelectorAll('[data-v43-signal]')].find(el => el.dataset.v43Signal === row.ref);
+      (trigger?.isConnected ? trigger : replacement || main.querySelector('.tabs button.on'))?.focus();
+    }, { once: true });
     dialog.append(form);
     document.body.append(dialog);
     dialog.showModal();
@@ -178,12 +187,20 @@
     if (state.denied) { denied(); return; }
     draw();
     document.addEventListener('click', ev => {
-      if (busy) return;
+      if (busy || document.querySelector('dialog[data-signal-dialog]')) return;
       const signal = ev.target.closest('[data-v43-signal]');
       if (signal && main.contains(signal)) {
         const ref = signal.dataset.v43Signal;
         const row = [...(state.active?.rows || []), ...(state.history?.rows || [])].find(item => item.ref === ref);
-        if (row) void identity().then(me => { actor = me?.id; openSignal(row); }).catch(denied);
+        if (row) {
+          busy = true;
+          const selectedState = state;
+          void identity().then(me => {
+            if (state !== selectedState || !signal.isConnected) return;
+            actor = me?.id;
+            openSignal(row, signal);
+          }).catch(denied).finally(() => { busy = false; });
+        }
         return;
       }
       const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
@@ -192,11 +209,15 @@
       if (t && main.contains(t)) { tab = t.getAttribute('data-tab'); draw(); }
     });
     document.addEventListener('change', async ev => {
-      if (busy || !ev.target || ev.target.id !== 'market') return;
+      if (busy || !ev.target || !['market', 'signal-severity'].includes(ev.target.id)) return;
       busy = true;
       try {
-        tab = '';
-        state = await window.V43ActionAdapter.load(fetchJson, { market: ev.target.value });
+        const isMarket = ev.target.id === 'market';
+        if (isMarket) tab = '';
+        state = await window.V43ActionAdapter.load(fetchJson, {
+          market: isMarket ? ev.target.value : state.market,
+          severity: isMarket ? state.severity || '' : ev.target.value,
+        });
         if (state.denied) { denied(); return; }
         draw();
       } catch (e) { denied(); } finally { busy = false; }

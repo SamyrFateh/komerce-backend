@@ -1,10 +1,10 @@
 # Security 360 — couverture des gardes (hybride runtime + statique)
 
-> 2026-12-10T20:09:29.932Z — 994 endpoints
+> 2026-12-10T20:09:29.932Z — 995 endpoints
 
 | Niveau | Compte |
 |---|---|
-| 🟢 PROTECTED | 937 |
+| 🟢 PROTECTED | 938 |
 | ⚪ PUBLIC (légitime) | 57 |
 | 🟠 UNPROTECTED | 0 |
 | 🔴 ADMIN_NO_GUARD | 0 |

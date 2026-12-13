@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
- [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage')][string]$Command,
+ [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44')][string]$Command,
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
  [string]$ExpectedFingerprint
@@ -36,7 +36,7 @@ try{
   Require ($Scenario -cmatch '^(M0[1-6]|N(0[1-9]|[1-3][0-9]|40)|all)$') 'LOCAL_SCENARIO_UNKNOWN'
   $psi.Arguments+=' '+$Scenario
  }else{
-  if($Command -eq 'preflight'){Require ($Scenario -ceq 'all') 'LOCAL_PREFLIGHT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'batch'){Require ($Scenario -cmatch '^(all|(storefront|local-stock|M02|N31|N09|N01|N02|N05)(-(KM|CM|CG))?)$') 'LOCAL_BATCH_UNKNOWN';$psi.Arguments+=' '+$Scenario}elseif($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
+  if($Command -eq 'audit-v44'){Require ($Scenario -ceq 'all') 'LOCAL_AUDIT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'preflight'){Require ($Scenario -ceq 'all') 'LOCAL_PREFLIGHT_SCOPE_INVALID';$psi.Arguments+=' all'}elseif($Command -eq 'batch'){Require ($Scenario -cmatch '^(all|(storefront|local-stock|M02|N31|N09|N01|N02|N05)(-(KM|CM|CG))?)$') 'LOCAL_BATCH_UNKNOWN';$psi.Arguments+=' '+$Scenario}elseif($Command -in @('diagnose','prepare','test','resume','retest','inspect-pickup')){Require ($Scenario -ceq 'M06') 'LOCAL_DIAGNOSTIC_PROFILE_REQUIRED';$psi.Arguments+=' M06'}else{Require (!$Scenario) 'LOCAL_STATUS_ARGUMENT_INVALID'}
   Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$' -and $ExpectedFingerprint -cmatch '^[a-f0-9]{24}$') 'LOCAL_EXPLICIT_TARGET_PIN_REQUIRED'
   $runtime=Join-Path $root ('komerce-runtime-main-'+$ExpectedSha.Substring(0,9))
   foreach($p in @($chrome,$serverGuard,$vault,(Join-Path $runtime 'node_modules\pg\package.json'))){
@@ -85,6 +85,20 @@ try{
    }
    $accounts=$null;$entries=$null
   }
+  if($Command -ceq 'audit-v44'){
+   $marketVault=@{}
+   foreach($entry in (Get-ChildItem -LiteralPath (Split-Path $vault) -Filter '*.xml')){
+    $a=Import-Clixml -LiteralPath $entry.FullName
+    if($a -is [PSCredential] -and ($a.UserName -ceq 'admin@komerce.km' -or $a.UserName -match '@(komerce[.]test|recette[.]komerce[.]invalid)$')){
+     Require (!$marketVault.ContainsKey($a.UserName)) 'LOCAL_VAULT_DUPLICATE_EMAIL'
+     $marketVault[$a.UserName]=@{email=$a.UserName;password=$a.GetNetworkCredential().Password}
+    }
+   }
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_MARKET_VAULT']=ConvertTo-Json -Compress -Depth 4 -InputObject $marketVault
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_CHROME']=$chrome
+   $marketVault=$null;$a=$null
+  }
   if($Command -ieq 'prepare'){
    Require (!(Test-Path -LiteralPath (Join-Path $cache ('m06-permanent-'+$ExpectedFingerprint)))) 'LOCAL_PERMANENT_JOURNAL_EXISTS_RECONCILE_FIRST'
    Require (!(Test-Path -LiteralPath (Join-Path $cache ('m06-v2-checkout-'+$ExpectedFingerprint+'.json')))) 'LOCAL_EXISTING_V2_LEDGER_RECONCILE_FIRST'
@@ -106,7 +120,7 @@ try{
   }
  }
  $proc=[Diagnostics.Process]::Start($psi)
- if($Command -in @('test','resume','retest','batch')){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}
+ if($Command -in @('test','resume','retest','batch','audit-v44')){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}
  exit $proc.ExitCode
 }catch{
  $message=$_.Exception.Message

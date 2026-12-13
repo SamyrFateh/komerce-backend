@@ -234,6 +234,7 @@
           .replace('</body>', '<div id="other-actions"></div>' + dependencies +
             '<script src="/dashboards/canonical/js/primitives.js"></script>' +
             '<script src="/dashboards/canonical/js/operations-workspace.js"></script>' +
+            '<script src="/dashboards/v44/bridge/logistics-presentation.js"></script>' +
             '<script src="/dashboards/v44/bridge/relay.js"></script>' +
             '<script src="/dashboards/v43/relay/relay-boot.js" data-v44-embedded="true"></script></body>');
       }
@@ -242,6 +243,7 @@
         ? ['v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures', 'hub-views'].map(name =>
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
           '<script src="/dashboards/canonical/js/purchasing-workspace.js"></script>' +
+          '<script src="/dashboards/v44/bridge/logistics-presentation.js"></script>' +
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
       const documentHtml = live ? decodeModule(source).replace('</head>',
         '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css">' +
@@ -299,6 +301,7 @@
     }
 
     let journeyLabels;
+    let logisticsPresentation;
     let shippingContracts;
     let transportAsset;
     function loadShippingAssets(customs) {
@@ -308,7 +311,8 @@
         ? (customsAsset ||= loadScript('/dashboards/v44/bridge/customs.js'))
         : (transportAsset ||= loadScript('/dashboards/v44/bridge/transport.js'));
       journeyLabels ||= loadScript('/dashboards/canonical/js/international-journey-panel.js');
-      return Promise.all([shippingContracts, controls, journeyLabels]);
+      logisticsPresentation ||= loadScript('/dashboards/v44/bridge/logistics-presentation.js');
+      return Promise.all([shippingContracts, controls, journeyLabels, logisticsPresentation]);
     }
 
     let customsAsset;
@@ -345,6 +349,54 @@
     }
 
     let sourcingReference;
+    function mountCandidateRegistry(root) {
+      const labels = Object.freeze({
+        all:'Tous les états',raw_imported:'Reçu brut',normalized:'Normalisé',scanned:'Contrôlé',
+        test_ready:'Prêt pour test',watchlist:'Sous surveillance',imported_to_catalog:'Importé au Catalogue',
+        quarantined:'En quarantaine',rejected:'Écarté',archived:'Archivé'
+      });
+      const node=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
+      const title=node('h2','Registre des candidats');
+      const note=node('p','Historique de tous les candidats · un état ne constitue pas une action fournisseur à réaliser.');
+      const toolbar=node('div');toolbar.className='v44-candidate-toolbar';
+      const label=node('label','État '),select=node('select');select.setAttribute('aria-label','État du candidat');
+      for(const [key,value] of Object.entries(labels)){const option=node('option',value);option.value=key;select.append(option);}
+      label.append(select);toolbar.append(label);
+      const status=node('p');status.setAttribute('role','status');
+      const table=node('table');table.className='v44-business-table';table.dataset.v44SourcingRegistry='candidates';
+      const columns=['Référence','Produit','Fournisseur','État','Produit Catalogue'];
+      const head=node('thead'),hr=node('tr');for(const col of columns){const th=node('th',col);th.scope='col';hr.append(th);}head.append(hr);
+      const body=node('tbody');table.append(head,body);
+      const pager=node('div');pager.className='v44-candidate-toolbar';
+      const prev=node('button','Précédent'),next=node('button','Suivant');prev.type=next.type='button';pager.append(prev,next);
+      root.replaceChildren(title,note,toolbar,status,table,pager);
+      let offset=0,revision=0;
+      async function load(){
+        const n=++revision,state=select.value,requested=offset;
+        status.textContent='Lecture serveur…';body.replaceChildren();prev.disabled=next.disabled=true;
+        try{
+          const q=new URLSearchParams({state,offset:String(requested)});
+          const res=await fetch('/api/admin/workspaces/sourcing/candidate-registry?'+q,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+          if(!res.ok)throw Error('Lecture indisponible');
+          const data=await res.json();
+          if(!root.isConnected||n!==revision)return;
+          if(data?.scope?.mode!=='global_sourcing'||data.state!==state||data.offset!==requested||data.limit!==50||
+            typeof data.has_more!=='boolean'||!Array.isArray(data.candidates)||data.candidates.length>50||
+            data.candidates.some(row=>!row||typeof row.candidate_ref!=='string'||(state!=='all'&&row.state!==state)))throw Error('Lecture incohérente');
+          for(const row of data.candidates){
+            const tr=node('tr'),values=[row.candidate_ref,row.product_name,row.supplier_name,
+              Object.hasOwn(labels,row.state)&&row.state!=='all'?labels[row.state]:row.state?'État non reconnu ('+row.state+')':'Non projeté',row.product_ref];
+            values.forEach((v,i)=>{const td=node('td',v??'Non projeté');td.dataset.label=columns[i];if(i===3&&row.state)td.title=row.state;tr.append(td);});body.append(tr);
+          }
+          status.textContent=data.candidates.length?'Lignes '+(requested+1)+'–'+(requested+data.candidates.length)+' · '+labels[state]:'Aucun candidat dans ce filtre.';
+          prev.disabled=requested===0;next.disabled=!data.has_more;
+        }catch(error){if(root.isConnected&&n===revision){body.replaceChildren();status.textContent='Lecture indisponible ou incohérente. Aucun résultat attesté.';prev.disabled=requested===0;}}
+      }
+      select.addEventListener('change',()=>{offset=0;void load();});
+      prev.addEventListener('click',()=>{offset=Math.max(0,offset-50);void load();});
+      next.addEventListener('click',()=>{offset+=50;void load();});
+      void load();
+    }
     function projectSourcing() {
       const root = main.querySelector('[data-v44-sourcing]');
       if (!root || root.dataset.mounted) return;
@@ -365,7 +417,8 @@
       }
       if (['candidates', 'portfolio'].includes(sl.tab) && !sl.view) {
         const candidates = sl.tab === 'candidates';
-        const title = candidates ? 'Candidats à qualifier' : 'Portefeuille fournisseurs';
+        if(candidates){mountCandidateRegistry(root);return;}
+        const title = candidates ? 'Registre des candidats' : 'Portefeuille fournisseurs';
         status.textContent = 'Chargement…';
         fetch('/api/admin/workspaces/sourcing', {
           credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
@@ -378,9 +431,11 @@
           if (payload?.scope?.mode !== 'global_sourcing' || !Array.isArray(rows)) throw new Error('Périmètre Sourcing invalide.');
           const columns = candidates ? ['Référence', 'Produit', 'Fournisseur', 'État'] : ['Référence', 'Fournisseur', 'Statut'];
           const values = rows.map(row => candidates
-            ? [row.candidate_ref, row.product_name, row.supplier_name, row.state]
+            ? [row.candidate_ref, row.product_name, row.supplier_name, row.state === 'imported_to_catalog' ? 'Importé au catalogue' : row.state]
             : [row.partner_ref, row.name, row.status ?? (typeof row.is_active === 'boolean' ? (row.is_active ? 'Actif' : 'Inactif') : null)]);
           root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non projeté')))));
+          const registry = root.querySelector('table');
+          if (registry) { registry.classList.add('v44-business-table'); registry.dataset.v44SourcingRegistry = candidates ? 'candidates' : 'suppliers'; }
           if (!candidates) {
             loadScript('/dashboards/v44/bridge/offer-continuity.js').then(() => window.KomerceSourcingOperationTools || loadScript('/dashboards/v43/sourcing/sourcing-tools.js')).then(() => loadScript('/dashboards/v44/bridge/offer-approval.js')).then(() => {
               if (root.isConnected) return window.V44QualifiedOfferContinuity.mount(root);

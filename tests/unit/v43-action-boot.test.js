@@ -47,10 +47,11 @@ describe('démarrage d\'Alertes & exceptions V43', () => {
 describe('vues d\'Alertes & exceptions V43 : rendu par le module extrait', () => {
   const rows = [{ ref: 'KSG-000001', severity: 'critical', title: 'Retard', owner: 'customs', status: 'open' }];
   const base = { denied: false, role: 'admin', market: 'KM', scopes: ['KM', 'CM'], scope: { name: 'Comores', currency: 'KMF' }, active: { total: 1, rows }, history: { total: 0, rows: [] } };
-  const out = () => ({ innerHTML: '' });
+  // This string-rendering double has no parsed DOM; browser tests exercise table enhancement.
+  const out = () => ({ innerHTML: '', querySelector: jest.fn(() => null) });
   test('marché lisible : signaux du serveur, sélecteur de marché (plusieurs périmètres), onglet retourné', () => {
     const el = out(); const tab = views.render(el, base, '');
-    expect(el.innerHTML).toContain('data-v43-signal="KSG-000001"'); expect(el.innerHTML).toContain('<select id="market">'); expect(el.innerHTML).toContain('1 exception(s) · En cours'); expect(tab).toBe('En cours');
+    expect(el.innerHTML).toContain('data-v43-signal="KSG-000001"'); expect(el.innerHTML).toContain('id="signal-severity" aria-label="Priorité"'); expect(el.innerHTML).toContain('<select id="market">'); expect(el.innerHTML).toContain('1 exception(s) · En cours'); expect(tab).toBe('En cours');
     const one = out(); views.render(one, { ...base, scopes: ['KM'] }, 'Historique'); expect(one.innerHTML).toContain('Comores · KMF'); expect(one.innerHTML).toContain('0 exception(s) · Historique');
   });
   test('marché refusé par le serveur : « Non projeté », jamais un compteur ; un seul périmètre : pas de sélecteur', () => {

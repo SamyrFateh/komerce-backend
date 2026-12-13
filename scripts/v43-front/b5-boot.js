@@ -17,6 +17,57 @@ for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
  const permitted=kind==='team'?details?.teamActions:kind==='network'?details?.networkActions:kind==='provider'?details?.canManage:false;
  if(!permitted||details.code!==code||!state.codes.includes(code))control.remove();
 }
+if(id==='users'&&state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
+if(id==='providers'&&state.central&&Array.isArray(state.certificationRows))mountCertificationGroups();
+if(id==='markets'&&state.selected&&detailTab==='overview')mountMarketReadiness();
+}
+function mountMarketReadiness(){
+ const panel=[...main.querySelectorAll('.card')].find(p=>p.querySelector('h2')?.textContent==='Préparation et prérequis d’ouverture');
+ if(!panel)return;
+ const title=panel.querySelector('h2');
+ const add=(parent,tag,text,cls)=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node;};
+ const root=document.createElement('div');root.dataset.marketReadiness='';
+ const value=state.selected.readiness;
+ add(root,'p', 'Cycle de vie : '+({ACTIVE:'Ouvert',PROVISIONING:'En préparation',SUSPENDED:'Suspendu',PLANNED:'Planifié',CLOSED:'Fermé'}[state.selected.status]||'Non projeté'),'hint');
+ if(!value) add(root,'p','Préparation non projetée : verdict détaillé du serveur indisponible.','hint');
+ else {
+  add(root,'p',value.ready?'Prêt à l’ouverture':'Préparation non conforme',value.ready?'chip good':'chip warn');
+  for(const [key,label] of [['platform','Plateforme'],['operations','Exploitation']]){
+   const group=value[key],section=add(root,'section','','checkrow');
+   const body=add(section,'div','');
+   add(body,'h3',label);
+   add(body,'p',group.ready?'Conforme selon le serveur':'À traiter');
+   if(group.blockers.length){
+    const list=add(body,'ul','');
+    for(const item of group.blockers){
+     const li=add(list,'li',item.message);
+     add(li,'small',' · '+item.code,'hint');
+    }
+   }
+  }
+  add(root,'p','Ces contrôles évaluent les conditions applicables à l’état actuel du marché. Ils ne remplacent pas son cycle de vie.','hint');
+ }
+ panel.replaceChildren(title,root);
+}
+function mountCertificationGroups(){
+ const panel=[...main.querySelectorAll('.panel')].find(p=>p.querySelector('h2')?.textContent==='Certifications des prestataires');
+ const sheet=panel?.querySelector('.sheet');if(!sheet)return;
+ const add=(parent,tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;parent.append(n);return n;};
+ const root=document.createElement('div');root.className='km-certification-groups';
+ const groups=new Map();
+ for(const row of state.certificationRows){const key=row[0];if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
+ if(!groups.size)add(root,'p','Aucune certification projetée.');
+ for(const [provider,records] of groups){
+  const block=add(root,'details');block.className='km-certification-group';
+  const summary=add(block,'summary');add(summary,'strong',provider);
+  const allow=records.filter(r=>r[3]==='Autorisé').length,deny=records.filter(r=>String(r[3]).startsWith('Refusé · ')).length;
+  add(summary,'span',records.length+' capacité(s) · '+allow+' autorisée(s) · '+deny+' refusée(s) · '+(records.length-allow-deny)+' non projetée(s)');
+  const table=add(block,'table');table.className='table km-business-table';
+  const header=add(add(table,'thead'),'tr');for(const title of ['Capacité','Preuve documentée','Décision runtime']){const th=add(header,'th',title);th.scope='col';}
+  const body=add(table,'tbody');
+  for(const row of records){const tr=add(body,'tr');for(let i=1;i<4;i++){const td=add(tr,'td',row[i]);td.dataset.label=['Capacité','Preuve documentée','Décision runtime'][i-1];if(i===3)td.className=row[i]==='Autorisé'?'km-runtime-allowed':String(row[i]).startsWith('Refusé · ')?'km-runtime-denied':'';}}
+ }
+ sheet.replaceWith(root);
 }
 function wrapLegacyActions(){
  for(const button of main.querySelectorAll?.('[data-b5-market-manager],[data-b5-market-control],[data-b5-doc-guide]')||[]){
@@ -130,14 +181,16 @@ async function recoverCentralLead(actor,scope,current,authority){
 }
 function centralUserPreparation(raw,actor){
  try{
-  const p=JSON.parse(raw),action={invite:'POST invitation',grant:'POST market-scopes',revoke:'DELETE market-scopes',resend:'POST resend-invitation'};
+  const p=JSON.parse(raw),action={invite:'POST invitation',grant:'POST market-scopes',revoke:'DELETE market-scopes',resend:'POST resend-invitation',role:'PUT role',password:'PUT password',anonymize:'DELETE anonymize'};
   if(p?.actor!==actor||!centralLeadUuid(p.id)||!Object.hasOwn(action,p.userOperation)||p.action!==action[p.userOperation]||
   (p.userOperation==='invite'?p.target!==null:!centralLeadUuid(p.target))||!Array.isArray(p.marketCodes)||p.marketCodes.length>20||
   p.marketCodes.some(c=>typeof c!=='string'||!/^[A-Z]{2}$/.test(c))||new Set(p.marketCodes).size!==p.marketCodes.length||
   (p.userOperation==='invite'&&(p.marketCodes.length===0||p.scopeRole!=='manager'))||
   (p.userOperation==='grant'&&(p.marketCodes.length!==1||!['viewer','manager'].includes(p.scopeRole)))||
   (p.userOperation==='revoke'&&(p.marketCodes.length!==1||p.scopeRole!==null))||
-  (p.userOperation==='resend'&&(p.marketCodes.length!==0||p.scopeRole!==null)))return null;
+  (['resend','password','anonymize'].includes(p.userOperation)&&(p.marketCodes.length!==0||p.scopeRole!==null))||
+  (p.userOperation==='role'&&(!['client','agent_relais','agent_hub','agent_transitaire','admin','market_operator','finance','sourcing'].includes(p.targetRole)||(p.targetRole==='market_operator'?(p.marketCodes.length===0||p.scopeRole!=='manager'):(p.marketCodes.length!==0||p.scopeRole!==null))))||
+  (p.userOperation!=='role'&&p.targetRole!==undefined))return null;
   return {...p,marketCodes:[...p.marketCodes].sort()};
  }catch{return null;}
 }
@@ -149,11 +202,11 @@ async function recoverCentralUser(actor,current,authority){
   await authority();
   const raw=storage.getItem(key),p=centralUserPreparation(raw,actor);
   if(!p)throw Error('Préparation utilisateur non rapprochable.');
-  const headers={Accept:'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':p.id,'X-Management-Preparation':'user-v43','X-Recovery-User-Operation':p.userOperation,...(p.target?{'X-Recovery-User-Target':p.target}:{}),...(p.marketCodes.length?{'X-Recovery-User-Markets':p.marketCodes.join(',')}:{}),...(p.scopeRole?{'X-Recovery-User-Scope':p.scopeRole}:{})};
+  const headers={Accept:'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':p.id,'X-Management-Preparation':'user-v43','X-Recovery-User-Operation':p.userOperation,...(p.target?{'X-Recovery-User-Target':p.target}:{}),...(p.marketCodes.length?{'X-Recovery-User-Markets':p.marketCodes.join(',')}:{}),...(p.scopeRole?{'X-Recovery-User-Scope':p.scopeRole}:{}),...(p.targetRole?{'X-Recovery-User-Role':p.targetRole}:{})};
   const response=await fetch('/api/admin/users/markets',{credentials:'same-origin',cache:'no-store',headers});
   const data=await response.json().catch(()=>null),f=data?.user_recovery;
   if(!response.ok||f?.state!=='COMMITTED'||f.actor_id!==actor||f.correlation_id!==p.id||f.operation!==p.userOperation||f.target_id!==p.target||
-  JSON.stringify(f.market_codes)!==JSON.stringify(p.marketCodes)||f.scope_role!==p.scopeRole||!centralLeadUuid(f.user_id)||(p.target!==null&&f.user_id!==p.target)||f.invitation_sent!==null)
+  JSON.stringify(f.market_codes)!==JSON.stringify(p.marketCodes)||f.scope_role!==p.scopeRole||f.target_role!==p.targetRole||!centralLeadUuid(f.user_id)||(p.target!==null&&f.user_id!==p.target)||f.invitation_sent!==null)
    throw Error('Aucune preuve terminale exacte. Préparation conservée.');
   await authority();
   if(await centralIdentity()!==actor||!current()||storage.getItem(key)!==raw)throw Error('Préparation ou contexte modifié.');
@@ -220,7 +273,7 @@ function centralMarketCancelInput(raw,actor,scope){
 }
 function centralUserCancelInput(raw,actor){
  const p=centralUserPreparation(raw,actor);
- return p?managementCancelInput(p,'user',{operation:p.userOperation,targetId:p.target,marketCodes:p.marketCodes,scopeRole:p.scopeRole}):null;
+ return p?managementCancelInput(p,'user',{operation:p.userOperation,targetId:p.target,marketCodes:p.marketCodes,scopeRole:p.scopeRole,...(p.userOperation==='role'?{targetRole:p.targetRole}:{})}):null;
 }
 async function requestManagementCancellation(actor,input){
  if(!input)throw Error('Préparation non clôturable.');
@@ -262,8 +315,8 @@ async function centralWrite(actor,action,target,run){
     entry=JSON.stringify({...JSON.parse(entry),assignment_id,from_membership_id,to_membership_id});
     if(!centralLeadPreparation(entry,actor,target))throw Error('Préparation de transfert invalide.');
    }else if(proof?.userOperation){
-    const {userOperation,marketCodes,scopeRole}=proof;
-    entry=JSON.stringify({...JSON.parse(entry),userOperation,marketCodes,scopeRole});
+    const {userOperation,marketCodes,scopeRole,targetRole}=proof;
+    entry=JSON.stringify({...JSON.parse(entry),userOperation,marketCodes,scopeRole,...(userOperation==='role'?{targetRole}:{})});
     if(!centralUserPreparation(entry,actor))throw Error('Préparation utilisateur invalide.');
    }else if(proof?.marketOperation){
     const {marketOperation,marketId,assignmentId,marketStatus,assignmentStatus,selection}=proof;
@@ -426,9 +479,124 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('[data-b5-market-control]');
  if(button&&main.contains(button))void openCentralMarket(button.dataset.b5MarketControl,button.closest('details')||main);
 });
+// V44 native administration. Frozen B5 reference remains a read projection.
+function mountNativeUserEntries(){
+ const create=main.querySelector('.toolbar button.primary[disabled]');
+ if(create){create.disabled=false;create.removeAttribute('title');create.textContent='+ Inviter un responsable marché';create.dataset.b5CentralUsers='invite';}
+ for(const tr of main.querySelectorAll('.l5-identities tbody tr')){
+  const identity=tr.querySelector('.l5-identity'),email=identity?.querySelector('span')?.textContent;
+  const matches=state.users.filter(u=>u.id&&u.email===email);
+  if(matches.length!==1)continue;
+  const u=matches[0],name=identity.querySelector('strong');
+  if(!name||name.textContent!==u.name)continue;
+  const button=document.createElement('button');button.type='button';button.className='link';button.textContent=u.name;
+  button.dataset.b5CentralUsers=u.id;name.replaceWith(button);
+  const actions=tr.querySelector('.l5-user-actions');
+  if(actions){actions.replaceChildren();const info=document.createElement('span');info.className='muted';info.textContent=u.role==='market_operator'?'Affectations et sécurité dans la fiche':'Consulter la fiche';actions.append(info);}
+ }
+}
+async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current,actor}){
+ const doc=root.ownerDocument;
+ const add=(parent,tag,text)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;parent.append(n);return n;};
+ const markets=allowed.markets.filter(m=>/^[A-Z]{2}$/.test(m.code||''));
+ const msg=add(root,'p','');msg.setAttribute('role','status');
+ const btn=(p,label,action)=>{const n=add(p,'button',label);n.type='button';n.className='button';n.addEventListener('click',action);return n;};
+ const field=(p,label,type,max)=>{const l=add(p,'label',label),n=add(l,'input');n.type=type;n.required=true;n.maxLength=max;n.setAttribute('aria-label',label);return n;};
+ const select=(p,label,choices)=>{const l=add(p,'label',label),n=add(l,'select');n.setAttribute('aria-label',label);for(const [v,t] of choices){const o=add(n,'option',t);o.value=v;}return n;};
+ const options={credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'}};
+ let busy=false,uncertain=false;
+ const run=async(action)=>{
+  if(busy||uncertain||!current())return;
+  busy=true;const controls=[...root.querySelectorAll('button,input,select')];controls.forEach(n=>n.disabled=true);
+  try{await action();}catch(e){uncertain=true;if(current())msg.textContent=e.message+' — fermer et relire le registre avant toute reprise.';}
+  finally{busy=false;if(current()&&!uncertain)controls.forEach(n=>{if(n.isConnected)n.disabled=false;});}
+ };
+ const write=async(url,method,body)=>{
+  const response=await guardedFetch(url,{...options,method,...(body===undefined?{}:{body:JSON.stringify(body)})});
+  if(!response.ok)throw Error('Geste refusé ('+response.status+').');
+  return response.json();
+ };
+ if(!selectedUser){
+  add(root,'h2','Inviter un responsable marché');
+  const form=add(root,'form');form.className='v4-form';
+  const name=field(form,'Nom complet','text',120),email=field(form,'Adresse e-mail professionnelle','email',254);
+  name.autocomplete='name';email.autocomplete='email';
+  const group=add(form,'fieldset');add(group,'legend','Marchés autorisés');
+  const boxes=markets.map(m=>{const label=add(group,'label'),input=add(label,'input');input.type='checkbox';input.value=m.code;add(label,'span',m.name?m.name+' · '+m.code:m.code);return input;});
+  const send=add(form,'button','Envoyer une invitation sécurisée');send.type='submit';send.className='primary';send.disabled=!boxes.length;
+  form.addEventListener('submit',e=>{e.preventDefault();const codes=boxes.filter(x=>x.checked).map(x=>x.value);if(!codes.length||!name.value.trim()){msg.textContent='Nom et au moins un marché requis.';return;}
+   void run(async()=>{const result=await write('/api/admin/users','POST',{full_name:name.value.trim(),email:email.value.trim(),role:'market_operator',market_codes:codes,invite:true});if(!current())return;form.remove();msg.textContent=result.invitation_sent?'Compte créé et invitation envoyée, affectations relues.':'Compte créé et affectations relues ; invitation non envoyée.';});
+  });return;
+ }
+ const endpoint='/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/market-scopes';
+ const read=async()=>{const r=await guardedFetch(endpoint,options),data=r.ok?await r.json():null;if(!current()||data?.user?.id!==selectedUser.id||!Array.isArray(data.active)||!Array.isArray(data.history))throw Error('Fiche utilisateur indisponible.');return data;};
+ const detail=add(root,'section');detail.className='panel';
+ const render=async()=>{
+  const data=await read();if(!current())return;
+  detail.replaceChildren();add(detail,'h2',data.user.full_name||data.user.email);add(detail,'p',data.user.email);add(detail,'p','Profil : '+data.user.role);add(detail,'p',selectedUser.state);
+  if(data.user.email==='deleted_'+data.user.id+'@komerce.deleted'){add(detail,'p','Compte anonymisé définitivement · accès désactivé.');return;}
+  add(detail,'h3','Affectations actives');
+  const list=add(detail,'ul');if(!data.active.length)add(list,'li','Aucune affectation active.');
+  for(const scope of data.active)add(list,'li',scope.market_code+' · '+(scope.scope_role==='manager'?'Gestion':scope.scope_role==='viewer'?'Lecture':scope.scope_role));
+  if(data.user.id!==actor){
+   const profile=add(detail,'section');add(profile,'h3','Modifier le profil');
+   const labels={client:'Client',agent_relais:'Agent relais',agent_hub:'Agent Hub',agent_transitaire:'Transitaire',admin:'Administration',market_operator:'Responsable marché',finance:'Finance',sourcing:'Sourcing'};
+   const role=select(profile,'Nouveau profil',Object.entries(labels));role.value=data.user.role;
+   const group=add(profile,'fieldset');add(group,'legend','Marchés du nouveau responsable');
+   const boxes=markets.map(m=>{const label=add(group,'label'),input=add(label,'input');input.type='checkbox';input.value=m.code;add(label,'span',m.name?m.name+' · '+m.code:m.code);return input;});
+   const sync=()=>{group.hidden=role.value!=='market_operator'||role.value===data.user.role;};
+   role.addEventListener('change',sync);sync();
+   btn(profile,'Confirmer le changement de profil',()=>{
+    if(role.value===data.user.role){msg.textContent='Sélectionnez un profil différent.';return;}
+    const codes=boxes.filter(x=>x.checked).map(x=>x.value);
+    if(role.value==='market_operator'&&!codes.length){msg.textContent='Sélectionnez au moins un marché.';return;}
+    if(!window.confirm('Modifier le profil de '+data.user.email+' vers '+labels[role.value]+' ?'+(data.user.role==='market_operator'?' Les affectations marché existantes seront retirées.':'')))return;
+    void run(async()=>{await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/role','PUT',{role:role.value,...(role.value==='market_operator'?{market_codes:codes}:{})});await render();msg.textContent='Profil et affectations enregistrés et relus.';});
+   });
+  }else add(detail,'p','Modification de votre propre profil indisponible.');
+  if(data.user.id!==actor){
+   const security=add(detail,'section');add(security,'h3','Sécurité du compte');
+   if(selectedUser.state==='Activation non requise'){
+    const form=add(security,'form'),password=field(form,'Nouveau mot de passe','password',72);
+    password.autocomplete='new-password';password.minLength=8;password.pattern='(?=.*[A-Z])(?=.*[0-9]).{8,}';
+    const again=field(form,'Confirmer le mot de passe','password',72);again.autocomplete='new-password';
+    const send=add(form,'button','Réinitialiser le mot de passe');send.type='submit';send.className='button';
+    form.addEventListener('submit',e=>{e.preventDefault();
+     if(password.value!==again.value){msg.textContent='Les mots de passe doivent correspondre.';return;}
+     if(!window.confirm('Réinitialiser le mot de passe de '+data.user.email+' ? Les anciennes sessions et liens seront invalidés.'))return;
+     const secret=password.value;password.value='';again.value='';
+     void run(async()=>{await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/password','PUT',{password:secret});msg.textContent='Mot de passe réinitialisé ; preuve serveur relue.';});
+    });
+   }else add(security,'p','Compte non activé : utiliser le circuit d’invitation.');
+   if(data.user.role!=='admin'){
+    const removal=add(security,'section');add(removal,'h3','Suppression du compte');
+    add(removal,'p','Anonymisation définitive : accès désactivé, coordonnées effacées et historique conservé. Aucune suppression physique.');
+    const confirm=field(removal,'Saisir l’adresse e-mail du compte pour confirmer','text',254);
+    btn(removal,'Anonymiser définitivement',()=>{
+     if(confirm.value.trim()!==data.user.email){msg.textContent='Confirmation d’identité incorrecte.';return;}
+     if(!window.confirm('Anonymiser définitivement '+data.user.email+' ? Cette opération est irréversible.'))return;
+     void run(async()=>{await write('/api/admin/users/'+encodeURIComponent(selectedUser.id),'DELETE');await render();msg.textContent='Compte anonymisé ; preuve serveur relue.';});
+    });
+   }else add(security,'p','Anonymisation d’un administrateur protégée.');
+  }
+  if(data.user.role!=='market_operator')return;
+  if(markets.length){
+   const code=select(detail,'Marché',markets.map(m=>[m.code,m.name?m.name+' · '+m.code:m.code]));
+   const level=select(detail,'Niveau',[['viewer','Lecture'],['manager','Gestion']]);
+   btn(detail,'Enregistrer l’affectation',()=>run(async()=>{await write(endpoint,'POST',{market_code:code.value,scope_role:level.value});await render();msg.textContent='Affectation enregistrée et relue.';}));
+   const removable=data.active.filter(s=>markets.some(m=>m.code===s.market_code));
+   if(removable.length){const revoke=select(detail,'Affectation à retirer',removable.map(s=>[s.market_code,s.market_code+' · '+s.scope_role]));btn(detail,'Retirer cette affectation',()=>{if(window.confirm('Retirer l’affectation '+revoke.value+' de '+data.user.email+' ?'))void run(async()=>{await write(endpoint+'/'+encodeURIComponent(revoke.value),'DELETE');await render();msg.textContent='Retrait enregistré et relu.';});});}
+  }
+  if(selectedUser.state==='Activation requise')btn(detail,'Renvoyer l’invitation',()=>{if(window.confirm('Renvoyer le lien d’activation à '+data.user.email+' ?'))void run(async()=>{const result=await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/resend-invitation','POST');msg.textContent=result.invitation_sent?'Invitation envoyée.':'Invitation non envoyée ; identité relue.';});});
+
+ };
+ await render();
+}
 let openingUsers=false;
-async function openCentralUsers(panel=main){
+async function openCentralUsers(panel=main,selection='invite'){
  if(id!=='users'||!state?.central||!state.canManageUsers||openingUsers||main.querySelector('dialog[open]'))return;
+ const selectedUser=selection==='invite'?null:state.users?.find(u=>u.id===selection);
+ if(selection!=='invite'&&!selectedUser)return;
  const v=version;
  openingUsers=true;
  let dialog,active=false;
@@ -477,37 +645,52 @@ async function openCentralUsers(panel=main){
    const method=(options.method||'GET').toUpperCase();
    if(method==='GET')return fetch(url,{...options,headers:{...options.headers,'X-Delegation-Actor':actor}});
    const base='/api/admin/users';
-   const match=/^\/api\/admin\/users\/([0-9a-f-]{36})\/(market-scopes|resend-invitation)(?:\/([A-Z]{2}))?$/i.exec(url);
+   const match=/^\/api\/admin\/users\/([0-9a-f-]{36})\/(market-scopes|resend-invitation|role|password)(?:\/([A-Z]{2}))?$/i.exec(url);
    const create=method==='POST'&&url===base;
    const grant=method==='POST'&&match?.[2]==='market-scopes'&&!match[3];
    const revoke=method==='DELETE'&&match?.[2]==='market-scopes'&&match[3];
    const resend=method==='POST'&&match?.[2]==='resend-invitation'&&!match[3];
-   if(!create&&!grant&&!revoke&&!resend)throw Error('Geste central hors périmètre.');
+   const roleChange=method==='PUT'&&match?.[2]==='role'&&!match[3]&&match[1]===selectedUser?.id&&match[1]!==actor;
+   const passwordReset=method==='PUT'&&match?.[2]==='password'&&!match[3]&&match[1]===selectedUser?.id&&match[1]!==actor;
+   const anonymize=method==='DELETE'&&selectedUser?.id&&selectedUser.id!==actor&&url===base+'/'+selectedUser.id;
+   if(!create&&!grant&&!revoke&&!resend&&!roleChange&&!passwordReset&&!anonymize)throw Error('Geste central hors périmètre.');
    const body=JSON.parse(options.body||'{}');
    if(create&&(body.role!=='market_operator'||body.invite!==true))throw Error('Invitation hors périmètre.');
    pendingWrites++;close.disabled=true;
    try{
-    return await centralWrite(actor,method+' '+(match?.[2]||'invitation'),match?.[1]||null,async (headers,prepare)=>{
+    return await centralWrite(actor,method+' '+(anonymize?'anonymize':match?.[2]||'invitation'),anonymize?selectedUser.id:match?.[1]||null,async (headers,prepare)=>{
      const authority=await fetch(base+'/markets',{credentials:'same-origin',cache:'no-store',headers});
      if(!authority.ok||!current())throw Error('Autorité centrale indisponible.');
-     const userOperation=create?'invite':grant?'grant':revoke?'revoke':'resend';
-     const marketCodes=create?body.market_codes:grant?[body.market_code]:revoke?[match[3]]:[];
-     const scopeRole=create?'manager':grant?body.scope_role:null;
-     prepare({userOperation,marketCodes,scopeRole});
+     const userOperation=create?'invite':grant?'grant':revoke?'revoke':roleChange?'role':passwordReset?'password':anonymize?'anonymize':'resend';
+     const marketCodes=create?body.market_codes:grant?[body.market_code]:revoke?[match[3]]:roleChange&&body.role==='market_operator'?body.market_codes:[];
+     const scopeRole=create||roleChange&&body.role==='market_operator'?'manager':grant?body.scope_role:null;
+     prepare({userOperation,marketCodes,scopeRole,...(roleChange?{targetRole:body.role}:{})});
      const response=await fetch(url,{...options,credentials:'same-origin',cache:'no-store',headers:{...options.headers,...headers,'X-Management-Preparation':'user-v43'}});
      const receipt=await response.clone().json().catch(()=>null);
      if(!response.ok||!receipt)throw Error('Accusé central indisponible.');
-     const userId=create?receipt.id:match[1];
+     const userId=create?receipt.id:anonymize?selectedUser.id:match[1];
      if(!/^[0-9a-f-]{36}$/i.test(userId||''))throw Error('Identité non confirmée.');
      if(create&&(receipt.role!==body.role||receipt.full_name!==body.full_name||receipt.email!==String(body.email).trim().toLowerCase()))throw Error('Invitation divergente.');
      if(resend&&(receipt.user_id!==userId||typeof receipt.invitation_sent!=='boolean'))throw Error('Renvoi divergent.');
      if((grant||revoke)&&receipt.success!==true)throw Error('Affectation non confirmée.');
+     if(roleChange&&(receipt.success!==true||receipt.user?.id!==userId||receipt.user.role!==body.role))throw Error('Profil non confirmé.');
+     if(passwordReset||anonymize){
+      if(receipt.success!==true||receipt.user_id!==userId||(anonymize&&receipt.type!=='soft_delete'))throw Error('Accusé de sécurité divergent.');
+      const proof=await fetch(base+'/markets',{credentials:'same-origin',cache:'no-store',headers:{...headers,'X-Management-Preparation':'user-v43','X-Recovery-User-Operation':userOperation,'X-Recovery-User-Target':userId}});
+      const fact=proof.ok?(await proof.json()).user_recovery:null;
+      if(!current()||!sameManagementProof(fact,{state:'COMMITTED',actor_id:actor,correlation_id:headers['X-Correlation-Id'],operation:userOperation,target_id:userId,market_codes:[],scope_role:null,user_id:userId,invitation_sent:null}))throw Error('Preuve de sécurité non confirmée.');
+      if(anonymize){
+       const r=await fetch(base+'/'+userId+'/market-scopes',{credentials:'same-origin',cache:'no-store',headers}),d=r.ok?await r.json():null;
+       if(!current()||d?.user?.id!==userId||d.user.email!=='deleted_'+userId+'@komerce.deleted'||!Array.isArray(d.active)||d.active.length)throw Error('Anonymisation non relue.');
+      }
+      return response;
+     }
      const check=await fetch(base+'/'+userId+'/market-scopes',{credentials:'same-origin',cache:'no-store',headers});
      const data=check.ok?await check.json():null;
-     if(!current()||data?.user?.id!==userId||data.user.role!=='market_operator'||!Array.isArray(data.active))throw Error('Identité ou périmètre non relu.');
+     if(!current()||data?.user?.id!==userId||data.user.role!==(roleChange?body.role:'market_operator')||!Array.isArray(data.active))throw Error('Identité ou périmètre non relu.');
      const has=(code,level)=>data.active.filter(s=>s.market_code===code&&s.scope_role===level).length===1;
      if((create&&(data.active.length!==body.market_codes.length||!body.market_codes.every(code=>has(code,'manager'))))
-       ||(grant&&!has(body.market_code,body.scope_role))||(revoke&&data.active.some(s=>s.market_code===match[3])))throw Error('Affectation divergente.');
+       ||(roleChange&&(data.active.length!==marketCodes.length||!marketCodes.every(code=>has(code,'manager'))))||(grant&&!has(body.market_code,body.scope_role))||(revoke&&data.active.some(s=>s.market_code===match[3])))throw Error('Affectation divergente.');
      return response;
     });
    }catch(error){if(current()){status.textContent=error.message;showRecovery();}throw error;}
@@ -517,8 +700,7 @@ async function openCentralUsers(panel=main){
   dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();});
   dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
   dialog.append(heading,close,status,recoverButton,cancelButton,root);panel.append(dialog);dialog.showModal();active=true;showRecovery();
-  const legacy=await window.V43B5LegacyFrame(root,'Invitations et affectations',['users-invitation-v1','users-market-assignments-v1'],['decision-primitives','users-admin']);
-  if(current())await legacy.KomerceCanonicalUsersAdmin.render(root,{document:legacy.document,ui:legacy.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true});
+  if(current())await mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current,actor});
  }catch{
   if(dialog&&active){dialog.close();}
   else if(v===version&&state){await draw();}
@@ -526,7 +708,7 @@ async function openCentralUsers(panel=main){
 }
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-b5-central-users]');
- if(button&&main.contains(button))void openCentralUsers(button.closest('details')||main);
+ if(button&&main.contains(button))void openCentralUsers(main,button.dataset.b5CentralUsers);
 });
 async function openMarketManager(kind,code,panel=main){
  // The extracted market dossier identifies its selected market in state.

@@ -43,7 +43,7 @@ test('Commande 360 vers le registre exact et retour au même dossier',async({pag
   await page.locator('#market').selectOption('KM');
   await page.locator('#km-global-navigation .km-domains').getByRole('button',{name:'Dossiers'}).click();
   const orders=page.frameLocator('iframe[title="Commandes"]');
-  await orders.getByRole('button',{name:'Ouvrir ↗'}).click();
+  await orders.getByRole('button',{name:'Ouvrir la commande '+ref}).click();
   await orders.getByRole('button',{name:'Articles',exact:true}).click();
   await expect(orders.getByText('Article A')).toBeVisible();
   await orders.getByRole('button',{name:'Ouvrir le registre'}).click();
@@ -62,10 +62,11 @@ test('Annuaire clients : pagination, dossier central, retour à la même page',a
   await expect(page.getByText('Client A')).toBeVisible();
   await page.getByRole('button',{name:'Suivant'}).click();
   await expect(page.getByText('Client B')).toBeVisible();
-  await page.getByRole('button',{name:'Ouvrir ↗'}).click();
+  await page.getByRole('button',{name:'Ouvrir le dossier client Client B'}).click();
   await expect(page.getByRole('heading',{name:'Client 360'})).toBeVisible();
   await page.getByRole('button',{name:'Retour aux clients'}).click();
   await expect(page.getByText('Page 2 sur 2')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Ouvrir le dossier client Client B'})).toBeFocused();
 });
 
 test('Dossiers : accès refusé sans capacité, aucune lecture métier',async({page})=>{
@@ -79,7 +80,7 @@ test('Client 360 ouvre les émissions du compte et conserve le dossier au retour
   await page.locator('#km-global-navigation .km-domains').getByRole('button',{name:'Dossiers'}).click();
   await page.locator('#nav .km-destinations').getByRole('button',{name:'Clients',exact:true}).click();
   const clients=page.frameLocator('iframe[title="Clients"]');
-  await clients.getByRole('button',{name:'Ouvrir ↗'}).click();
+  await clients.getByRole('button',{name:'Ouvrir le dossier client Client A'}).click();
   await clients.getByRole('button',{name:'Historique',exact:true}).click();
   await clients.getByRole('button',{name:'Ouvrir le registre'}).click();
   const comm=page.frameLocator('iframe[title="Documents & notifications"]');
@@ -118,4 +119,29 @@ test('l’entrée standard des commandes masque le contrôle G01, la recette le 
   await expect(page.getByRole('button',{name:'Ouvrir la recette checkout'})).toHaveCount(0);
   await page.goto(origin+orders+'?recette=1');
   await expect(page.getByRole('button',{name:'Ouvrir la recette checkout'})).toBeVisible();
+});
+
+test('registre Commandes : identité, statut exact et reflow aux trois résolutions',async({page})=>{
+  const queries=await mount(page,core,'/dashboards/v43/orders/index.html');
+  const identity=page.getByRole('button',{name:'Ouvrir la commande '+ref});
+  await expect(identity).toBeVisible();
+  await expect(page.locator('.km-business-register')).toContainText('Disponible au relais');
+  await expect(page.locator('.km-business-register [title="available"]')).toHaveCount(1);
+  await expect(page.locator('.km-business-register thead th')).toHaveCount(4);
+  for(const width of [1440,900,390]){
+    await page.setViewportSize({width,height:900});
+    const table=page.locator('.km-business-register table');
+    await expect(table).toBeVisible();
+    await expect(table.locator('tbody tr').first()).toHaveCSS('display',width===390?'grid':'table-row');
+    expect(await table.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  }
+  await identity.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading',{name:'Commande 360'})).toBeVisible();
+  await expect(page.getByText('Disponible au relais',{exact:true})).toBeVisible();
+  await expect(page.getByText('available',{exact:true})).toBeVisible();
+  expect(queries.filter(u=>u.pathname==='/api/admin/entities/orders/'+ref)).toHaveLength(1);
+  await page.getByRole('button',{name:'Retour aux commandes'}).click();
+  await expect(identity).toBeVisible();
+  await expect(identity).toBeFocused();
 });

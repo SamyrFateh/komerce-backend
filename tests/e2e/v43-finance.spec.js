@@ -111,6 +111,8 @@ test('PSP : ouverture de l\u2019écran = aucune lecture stripe-proofs ; l\u2019o
   const proofs = () => reads.filter(u => u.startsWith('/api/admin/finance/stripe-proofs'));
   expect(proofs()).toEqual([]);
   await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80');
+  await expect(page.locator('#main')).toContainText('Base comptable historique');
+  await expect(page.locator('#main')).toContainText('n’est pas le montant natif du marché');
   await tab(page, 'Rapprochements'); await tab(page, 'PSP');
   expect(proofs().length).toBeGreaterThanOrEqual(1);
   expect(new Set(proofs()).size).toBe(1);

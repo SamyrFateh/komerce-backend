@@ -18,6 +18,7 @@ jest.mock('../../db', () => ({ query: jest.fn(), getClient: jest.fn() }));
 
 jest.mock('../../services/credential-action-store', () => ({
   createActionToken: jest.fn().mockResolvedValue({ token: 'a'.repeat(64) }),
+  revokeUserActionTokens: jest.fn().mockResolvedValue({rowCount:1}),
 }));
 jest.mock('../../services/credential-invitation-email', () => ({
   sendCredentialLink: jest.fn().mockResolvedValue({ sent: true }),
@@ -115,6 +116,7 @@ beforeEach(() => {
   marketScopes.hasUserMarketScopeHistory.mockResolvedValue(false);
   provisioning.grantOperatorScope.mockResolvedValue({ status: 'granted', scope: null });
   credentialStore.createActionToken.mockResolvedValue({ token: 'a'.repeat(64) });
+  credentialStore.revokeUserActionTokens.mockResolvedValue({rowCount:1});
   invitations.sendCredentialLink.mockResolvedValue({ sent: true });
   provisioning.revokeOperatorScope.mockResolvedValue({ status: 'revoked', revoked: null });
   provisioning.revokeAllOperatorScopes.mockResolvedValue([]);
@@ -725,6 +727,7 @@ describe('DELETE /api/admin/users/:id', () => {
     expect(res.status).toBe(200);
     expect(res.body.type).toBe('soft_delete');
     expect(res.body.message).toMatch(/historique de droits marché/);
+    expect(credentialStore.revokeUserActionTokens).toHaveBeenCalledWith(expect.objectContaining({query:expect.any(Function)}),'u1');
     expect(provisioning.revokeAllOperatorScopes).toHaveBeenCalled();
   });
 

@@ -7,6 +7,7 @@
     return API+'?'+p.toString();
   }
   function statusLabel(item){return !item.sellable?'Suspendue':item.alert?'À renouveler':'Valide';}
+  function reasonLabel(reason){return reason==='CONTINUITY_MANUAL_IDENTITY_REQUIRED'?'Identité à vérifier manuellement':reason||'—';}
   function facts(item){return [item.supplier_name||'Non identifié',item.product_ref,item.sku,statusLabel(item),item.purchase_price==null?'Non renseigné':String(item.purchase_price)+' '+(item.currency||''),item.stock_available==null?'Non renseignée':String(item.stock_available),item.expires_at||'Non renseignée',item.reason||'—'];}
   async function fetchPage(fetcher,cursor){
     const res=await fetcher(pageUrl(cursor),{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
@@ -24,14 +25,16 @@
     el('p','Conditions négociées · Fournisseurs locaux et WhatsApp',section);
     const status=el('p','Chargement…',section);status.setAttribute('role','status');
     const box=el('div',null,section);box.style.overflowX='auto';
-    const table=el('table',null,box);const head=el('thead',null,table);const hr=el('tr',null,head);
-    for(const label of ['Fournisseur','Produit','SKU','État','Coût observé','Disponibilité observée','Échéance','Motif','Revue'])el('th',label,hr).scope='col';
+    const table=el('table',null,box);table.className='v44-business-table';const head=el('thead',null,table);const hr=el('tr',null,head);
+    const labels=['Fournisseur','Produit','SKU','État','Coût observé','Disponibilité observée','Échéance','Motif'];
+    for(const label of labels)el('th',label,hr).scope='col';
     const body=el('tbody',null,table);
-    const reviewHost=el('div',null,section);
-    const prev=el('button','Précédent',section), next=el('button','Suivant',section), refresh=el('button','Actualiser',section);
+    const reviewHost=el('div',null,section);reviewHost.className='v44-offer-review';
+    const pager=el('div',null,section);pager.className='v44-table-pager';
+    const prev=el('button','Précédent',pager), next=el('button','Suivant',pager), refresh=el('button','Actualiser',pager);
     for(const b of [prev,next,refresh])b.type='button';
     let history=[null],index=0,following=null,busy=false;
-    function controls(){prev.disabled=busy||index===0;next.disabled=busy||!following;refresh.disabled=busy;}
+    function controls(){prev.disabled=busy||index===0;next.disabled=busy||!following;refresh.disabled=busy;prev.hidden=next.hidden=!busy&&index===0&&!following;}
     async function load(target,change){
       if(busy||!section.isConnected)return;
       busy=true;controls();status.textContent='Chargement…';
@@ -39,7 +42,15 @@
         const data=await fetchPage(fetcher,target);
         if(!section.isConnected)return;
         change();following=data.next_cursor;body.replaceChildren();
-        for(const item of data.items){const tr=el('tr',null,body);for(const value of facts(item))el('td',value,tr);const td=el('td',null,tr),b=el('button','Examiner',td);b.type='button';b.addEventListener('click',()=>{if(root.V44QualifiedOfferApproval)void root.V44QualifiedOfferApproval.mount(reviewHost,item);else reviewHost.textContent='Revue indisponible.';});}
+        for(const item of data.items){
+          const tr=el('tr',null,body),values=facts(item);
+          values.forEach((value,i)=>{
+            const td=el('td',null,tr);td.dataset.label=labels[i];
+            if(i===1){const b=el('button',value,td);b.type='button';b.className='v44-object-link';b.setAttribute('aria-label','Examiner '+item.product_ref+' / '+item.sku);b.addEventListener('click',()=>{if(root.V44QualifiedOfferApproval)void root.V44QualifiedOfferApproval.mount(reviewHost,item);else reviewHost.textContent='Revue indisponible.';reviewHost.scrollIntoView?.({block:'nearest'});});}
+            else {td.textContent=i===7?reasonLabel(item.reason):value;if(i===7&&item.reason)td.title=item.reason;if(i===3)td.className='v44-business-status '+(!item.sellable?'is-suspended':item.alert?'is-warning':'is-valid');if(i===4||i===5)td.classList.add('v44-numeric');}
+          });
+        }
+        if(!data.items.length){const tr=el('tr',null,body);const td=el('td','Aucune offre sur cette page.',tr);td.colSpan=8;td.className='v44-empty';}
         const alerts=data.items.filter(x=>x.alert).length,suspended=data.items.filter(x=>!x.sellable).length;
         status.textContent='Page '+(index+1)+' · '+data.items.length+' offres · '+alerts+' alertes · '+suspended+' suspendues'+(data.items.length?'':' · Aucune offre sur cette page');
       }catch(e){if(section.isConnected){body.replaceChildren();following=null;status.textContent='Lecture indisponible ou accès refusé. Actualisez pour réessayer.';}}
@@ -50,6 +61,6 @@
     refresh.addEventListener('click',()=>load(history[index],()=>{}));
     controls();return load(null,()=>{});
   }
-  const api={pageUrl,statusLabel,facts,fetchPage,mount};
+  const api={pageUrl,statusLabel,reasonLabel,facts,fetchPage,mount};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V44QualifiedOfferContinuity=api;
 })(typeof window!=='undefined'?window:globalThis);

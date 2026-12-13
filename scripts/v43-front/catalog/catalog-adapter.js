@@ -40,7 +40,7 @@
   }
   const rows = (items, project) => Array.isArray(items) ? items.map(project) : null;
   const section = (obj, keys) => obj && typeof obj === 'object' ? pick(obj, keys) : null;
-  const exposureRow = x => pick(x, ['product_id','product_ref','product_name','sku','category','subcategory','image_url','is_available','needs_review','commercial_exposure','decided_at','decision_recorded']);
+  const exposureRow = x => pick(x, ['product_id','product_ref','product_name','sku','category','subcategory','image_url','is_available','needs_review','quality_frozen','commercial_exposure','decided_at','decision_recorded']);
   const reviewRow = x => pick(x, ['product_id','product_ref','product_name','description','sku','category','subcategory','image_url','stock','is_available','media_count','updated_at']);
   const readyRow = x => ({ ...pick(x, ['product_ref','product_name','sku','category','subcategory','catalog_state','decision_recorded','commercial_exposure','exposure_enabled','local_price_active','local_price_status','variable_cost_local','landed_relay_cost_local','minimum_safe_price_local','economic_reference_local','contribution_at_proposed_local','can_approve','bulk_eligible','blocker']),
     proposed: section(x.proposed_price,['amount','currency','source']), decision:section(x.decision_state,['key','label','tone']), corridor:section(x.corridor,['status','confidence','sample_count','low','target','high','currency','viability','viability_label']) });
@@ -63,7 +63,7 @@
       supplier:section(d.supplier,['name','reference','internal_source_label','source_contract_v2','source_kind','sourcing_decision']),
       availability:section(d.availability,['lifecycle_status','is_active','is_available','inventory_model','stock','stock_is_authoritative','weight_kg','has_variants']),
       editorial:section(d.editorial,['short_description']),
-      media:m ? {active:value(m.active_canonical),truncated:value(m.gallery_truncated),gallery:rows(m.gallery,x=>({ ...pick(x,['source_media_id','alt','role']), url:typeof x.url==='string' && /^https:\/\//i.test(x.url)?x.url:null, review:section(x.review,['text_presence','source_transcription','french_translation','french_presentation','reviewed_at']) }))} : null,
+      media:m ? {product_id:value(m.product_id),sourcing_linked:m.sourcing_linked===true,active:value(m.active_canonical),truncated:value(m.gallery_truncated),gallery:rows(m.gallery,x=>({ ...pick(x,['source_media_id','media_id','display_order','alt','role']), option_values:x.option_values??null, cover_eligible:m.visual_fr?.results?.some(r=>r.ready===true&&r.source_media_id===x.source_media_id)===true, url:typeof x.url==='string' && /^https:\/\//i.test(x.url)?x.url:null, review:section(x.review,['text_presence','source_transcription','french_translation','french_presentation','reviewed_at']) }))} : null,
       variants:v ? {inventoryModel:value(v.inventory_model),stockSemantics:value(v.stock_semantics),truncated:value(v.truncated),rows:rows(v.rows,x=>pick(x,['sku','supplier_sku','supplier_unit_ref','variant_type','variant_value','stock','is_active']))} : null,
       gate:section(d.catalogue_gate,['phase','technically_certified','reasons','note']), marketDataScope:value(d.market_data_scope), markets:rows(d.markets,x=>pick(x,['code','name','currency','commercial_exposure','exposure_decision_recorded','price_status','buyer_visible_according_to_market_thread'])) };
   }
@@ -136,7 +136,7 @@
     if (!state?.available || state.scope !== 'market' || !state.canExpose || !productId(id)) return null;
     if (action === 'validate') return state.review?.items?.find(row => row.product_id === id) || null;
     if (action !== 'enable' && action !== 'disable') return null;
-    return state.exposure?.find(row => row.product_id === id && (row.decision_recorded === false
+    return state.exposure?.find(row => row.product_id === id && !(action==='enable'&&row.quality_frozen===true) && (row.decision_recorded === false
       || row.commercial_exposure === (action === 'enable' ? 'DISABLED' : 'ENABLED'))) || null;
   }
   async function decide(fetchJson, requestJson, { market, id, action, filters }) {
