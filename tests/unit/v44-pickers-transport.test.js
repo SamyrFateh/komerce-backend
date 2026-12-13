@@ -74,3 +74,15 @@ describe('Expéditions V44 : responsabilité et dossier relu', () => {
     expect(has(w.KomerceV44Transport(state('agent_transitaire','forwarder_received'),'INT-OTHER'),'transition')).toBe(false);
   });
 });
+
+test('mock transitaire: history only exposes dossiers with prior receipt and no write form',()=>{
+  const w=load('public/dashboards/v44/bridge/transport.js');
+  const state={role:'agent_transitaire',market:'KM',journeys:[{reference:'NEW',stage:'handed_over'},{reference:'OLD',stage:'in_transit'}],transit:{ready:[],inTransit:[]},journey:{shipment:{reference:'OLD',stage:'in_transit'},box_journey:{boxes:[]},events:[{event_type:'transition',proof_ref:'P-1'}]}};
+  const history=w.KomerceV44Transport(state,null,{mode:'history'});
+  expect(history).toContain('data-v44-transport-current="history"');
+  expect(history).toContain('P-1');expect(history).not.toContain('value="NEW"');
+  expect(history).not.toMatch(/data-wform="(?:transition|tracking|boxScan|confirmTransit)"/);
+  const work=w.KomerceV44Transport(state,null,{mode:'work',filter:'handed_over'});
+  expect(work).toContain('value="NEW"');expect(work).not.toContain('value="OLD"');
+  expect(work).not.toContain('data-wform="transition"');
+});

@@ -218,7 +218,27 @@
         if(!target||!live())return;
         activeMockEntry=entry.id;slTab(target);return;
       }
-      if(!entry.view||entry.view==='transport-work'){
+      if(entry.view?.startsWith('transport-')&&caps.role==='agent_transitaire'){
+        const mode=entry.view.slice('transport-'.length);
+        if(!['work','operations','history'].includes(mode))return;
+        if(market==='ALL'&&codes.length){
+          const select=document.getElementById('market');select.value=codes[0];select.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        mockFeedback('Ouverture du lecteur métier…');
+        let clicked=false;
+        for(let attempt=0;attempt<80&&live();attempt++){
+          const host=main.querySelector('[data-v44-transport-current]');
+          if(host?.dataset.v44TransportCurrent===mode){activeMockEntry=entry.id;mockMessage='';kmNavRender();return;}
+          if(!clicked){
+            const control=host?.querySelector('[data-v44-transport-view="'+mode+'"]');
+            if(control&&!control.disabled){clicked=true;control.click();}
+          }
+          await new Promise(resolve=>setTimeout(resolve,100));
+        }
+        if(live())mockFeedback('Vue transport non confirmée. Aucun geste effectué.');
+        return;
+      }
+      if(!entry.view){
         if(live()){activeMockEntry=entry.id;kmNavRender();}
         return;
       }
@@ -266,7 +286,7 @@
     };
     // Libellé du profil : les marchés réellement délégués au compte (jamais le profil figé « CM + CG » de la maquette).
     if (caps.role === 'market_operator' && codes.length) roles[profile] = 'Responsable ' + codes.join(' + ');
-    market = scopes[0];
+    market = caps.role==='agent_transitaire'&&codes.length?codes[0]:scopes[0];
     page = home;
     tab = '';
     record = null;
@@ -787,6 +807,7 @@
       const nativePanel = main.querySelector('.tabs + .panel');
       if (!nativePanel || nativePanel.dataset.v44ShippingMounted) return;
       nativePanel.dataset.v44ShippingMounted = 'true';
+      if (caps.role==='agent_transitaire') nativePanel.previousElementSibling.hidden=true;
       if (delegatedCustoms) {
         const tabs = nativePanel.previousElementSibling;
         for (const control of tabs?.querySelectorAll('button') || []) {
@@ -812,7 +833,7 @@
         suppressUnavailableData();
         return;
       }
-      const customs = tab === 'En douane' && !reference;
+      const customs = tab === 'En douane' && !reference && caps.role!=='agent_transitaire';
       const panelKey = customs ? market + ':customs' : market;
       if (!shippingPanels.has(panelKey)) {
         const root = document.createElement('div');
@@ -825,8 +846,8 @@
         shippingPanels.set(panelKey, root);
         loadShippingAssets(customs)
           .then(() => window.V43ShippingBoot.mount({
-            main: root, market: code, embedded: true, reference,
-            renderEmbedded: customs ? window.KomerceV44Customs : state => window.KomerceV44Transport(state, reference),
+            main: root, market: code, embedded: true, reference, transportPost:caps.role==='agent_transitaire',
+            renderEmbedded: customs ? window.KomerceV44Customs : (state,presentation) => window.KomerceV44Transport(state, reference,presentation),
           }))
           .catch(() => { status.textContent = 'Poste Expéditions indisponible.'; });
       }

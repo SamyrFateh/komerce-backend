@@ -83,13 +83,25 @@
     in_transit: 'Confirmer l’arrivée effective à destination.',
     customs_released: 'Acheminer les KomBox libérées vers les relais.',
   };
-  window.KomerceV44Transport = (state, reference) => {
+  const transportStages = ['handed_over','forwarder_received','in_transit'];
+  const pastStages = ['forwarder_received','in_transit','arrived','customs_released','local_delivery','relay_received'];
+  const transportFilters = [['handed_over','À réceptionner'],['forwarder_received','À charger / à expédier'],['in_transit','En transit']];
+  function transportRows(rows, mode, filter) {
+    if (!Array.isArray(rows)) return [];
+    return rows.filter(row => row?.reference && (mode==='history' ? pastStages.includes(row.stage) : transportStages.includes(row.stage)) &&
+      (mode!=='work'||!filter||row.stage===filter));
+  }
+  window.KomerceV44Transport = (state, reference, presentation) => {
     if (!state.transit || !['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) {
       return '<p role="status">Lecture des expéditions indisponible.</p>';
     }
+    const post = !reference && state.role==='agent_transitaire' && presentation;
+    const mode = post ? presentation.mode : null;
+    const filter = post ? presentation.filter : null;
+    const entries = post ? transportRows(state.journeys,mode,filter) : (state.journeys || []).filter(row => row?.reference);
     const ship = state.journey?.shipment;
-    const active = ship?.reference;
-    const rows = (state.journeys || []).filter(row => row?.reference).map(row => {
+    const active = ship?.reference && (!post||entries.some(row=>row.reference===ship.reference)) ? ship.reference : null;
+    const rows = entries.map(row => {
       const mine = roles[row.stage] && (state.role === 'admin' || roles[row.stage] === state.role);
       return [row.reference, (mine ? 'À traiter · ' : '') + row.reference +
         (row.stage ? ' · ' + stageLabel(row.stage) + ' · ' + (owner[row.stage] || 'Responsable non projeté') : ''), Boolean(mine)];
@@ -98,25 +110,33 @@
       : pick('reference', 'Choisir un dossier international', rows, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', active) +
         (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : '');
     const queue = !reference ? (window.KomerceV44LogisticsPresentation?.journeyQueue(rows, active) || '') : '';
-    const reader = controls('readJourney', 'Dossiers internationaux', queue + ref, 'Ouvrir le dossier', !reference && !rows.length);
+    const search = post ? '<label>Rechercher une référence<input type="search" data-v44-transport-search autocomplete="off"></label>' : '';
+    const reader = controls('readJourney', mode==='history'?'Dossiers avec prise en charge attestée':'Dossiers internationaux', search + queue + ref, 'Ouvrir le dossier', !reference && !rows.length);
+    const heading = post ? '<div data-v44-transport-current="'+escape(mode)+'"><div class="v44-transport-menu" aria-label="Vues du transitaire">'+
+      [['work','Mon poste'],['operations','Mes opérations'],['history','Mon historique']].map(([key,label])=>'<button type="button" data-v44-transport-view="'+key+'" aria-pressed="'+(mode===key)+'">'+label+'</button>').join('')+'</div>'+
+      (mode==='work'?'<div class="v44-transport-metrics">'+transportFilters.map(([stage,label])=>'<button type="button" data-v44-transport-filter="'+stage+'" aria-pressed="'+(filter===stage)+'"><strong>'+ (Array.isArray(state.journeys)?transportRows(state.journeys,'work',stage).length:'Non projeté')+'</strong><span>'+label+'</span></button>').join('')+'</div><p class="muted">Chargement et départ sont distingués dans les preuves par KomBox du dossier, pas dans le compteur global.</p>':'')+
+      '<p class="muted">Marché '+escape(state.market)+' · '+(mode==='history'?'Consultation des preuves conservées, sans intervention.':'Dossiers encore sous responsabilité transitaire.')+' · 100 derniers dossiers au maximum.</p></div>' : '';
+    const layout = (left,right) => heading + workspace(left,right);
     // Historical per-parcel action is distinct from international custody.
     const parcels = (state.transit.ready || []).concat(state.transit.inTransit || []).filter(row => row.parcel)
       .map(row => [row.parcel, row.parcel + ' · commande ' + (row.order || '—') + ' · ' + (row.units ?? 0) + ' article(s)']);
-    const legacy = reference ? '' : '<details class="v44-logistics-secondary"><summary>Transit d’un colis hors parcours international</summary>' +
+    const legacy = reference || mode==='history' ? '' : '<details class="v44-logistics-secondary"><summary>Transit d’un colis hors parcours international</summary>' +
       controls('confirmTransit', 'Confirmer le transit d’un colis', pick('reference', 'Colis', parcels, 'Aucun colis à confirmer sur ce marché') +
         input('notes', 'Notes'), 'Confirmer le transit du colis', !parcels.length) + '</details>';
     if (!active || (reference && reference !== active)) {
-      return workspace(reader, '<p role="status">Ouvrez un dossier pour voir son responsable et les actions attendues.</p>' + legacy);
+      return layout(reader, '<p role="status">Ouvrez un dossier pour voir son responsable et les actions attendues.</p>' + legacy);
     }
     const stage = ship.stage;
     const task = taskLabels[stage];
-    const canAct = task && (state.role === roles[stage] || state.role === 'admin');
+    const canAct = mode!=='history' && task && (state.role === roles[stage] || state.role === 'admin');
     const context = '<div class="v44-logistics-context"><h3>Dossier actif : ' + escape(active) + '</h3><p><strong>Responsable actuel : ' + escape(owner[stage] || 'Non projeté') +
       '</strong></p><p>' + escape(canAct ? descriptions[stage] : 'Consultation · aucune intervention attendue à cette étape.') +
       '</p><p>État : <span data-v44-stage="' + escape(stage) + '">' + escape(stageLabel(stage)) + '</span></p>' + (window.KomerceV44LogisticsPresentation?.progression(stage) || '') + '</div>';
     const details = '<details class="v44-logistics-secondary"><summary>Manifeste, suivi et preuves des KomBox</summary>' +
       manifest(state.journey) + '</details>';
-    if (!canAct || (!reference && state.journeys === null)) return workspace(reader, context + details + legacy);
+    const history = post ? '<details class="v44-logistics-secondary"'+(mode==='history'?' open':'')+'><summary>Historique et preuves</summary>'+
+      (Array.isArray(state.journey.events)?(state.journey.events.length?state.journey.events.map(event=>'<p>'+escape(event.event_type)+' · '+escape(event.occurred_at||'Non projeté')+' · Preuve : '+escape(event.proof_ref||'Non projeté')+'</p>').join(''):'<p>Aucun événement projeté.</p>'):'<p>Historique non projeté.</p>')+'</details>' : '';
+    if (!canAct || (!reference && state.journeys === null)) return layout(reader, context + details + history + legacy);
     const actionRef = hidden('reference', active);
     const sea = ship.transport_mode === 'sea';
     const seal = checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime');
@@ -141,7 +161,7 @@
     const transition = controls('transition', transitionLabel, actionRef + hidden('to_stage', target) +
       (target === 'handed_over' ? handover : '') + (target === 'in_transit' && sea ? seal : '') +
       input('proof_ref', 'Justificatif de cette étape du dossier', 'required maxlength="240"'), transitionLabel, false);
-    return workspace(reader, context + (stage === 'forwarder_received' ? tracking : '') + scanForm + transition +
-      (stage === 'in_transit' ? '<details class="v44-logistics-secondary"><summary>Actualiser le suivi du transport</summary>' + tracking + '</details>' : '') + details + legacy);
+    return layout(reader, context + (stage === 'forwarder_received' ? tracking : '') + scanForm + transition +
+      (stage === 'in_transit' ? '<details class="v44-logistics-secondary"><summary>Actualiser le suivi du transport</summary>' + tracking + '</details>' : '') + details + history + legacy);
   };
 })();

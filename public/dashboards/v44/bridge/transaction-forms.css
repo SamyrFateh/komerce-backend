@@ -457,3 +457,10 @@ html[data-v44-physical-post="relay"] .v44-pickup-reference { color:#08786d; font
 [data-v44-post-sidebar] [data-v44-authorized-access]>summary{cursor:pointer;color:#a6b8ca;padding:8px;font-size:12px}
 html[data-v44-physical-post="hub"] [data-v44-hub-mode="operations"]>.lane{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
 html[data-v44-physical-post="hub"] [data-v44-hub-mode="operations"]>.lane>:is(h3,.v14lane-owner){grid-column:1/-1}
+
+.v44-transport-menu{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.v44-transport-menu button[aria-pressed=true],.v44-transport-metrics button[aria-pressed=true]{border-color:#08786d;background:#edf7f6;color:#08786d}
+.v44-transport-metrics{display:flex;gap:8px;flex-wrap:wrap}
+.v44-transport-metrics button{flex:1 1 125px;display:grid;gap:4px;text-align:left;background:#fff;border:1px solid #dce3eb;border-radius:7px;padding:12px;min-width:0;white-space:normal}
+.v44-transport-metrics strong{font-size:22px}
+[data-v44-transport-current]~.v44-post-workspace li[hidden]{display:none!important}

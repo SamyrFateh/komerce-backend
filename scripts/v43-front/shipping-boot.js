@@ -1,6 +1,6 @@
 'use strict';
 /** Démarrage d'Expéditions & douane V43 : capacités serveur, lecture du marché (GET) ; gestes de transit (lot C) par V43ShippingWriter puis RELECTURE. Refus : message neutre, rien de simulé. */
-async function mountShipping({ main = document.getElementById('main'), market, embedded = false, reference, renderEmbedded } = {}) {
+async function mountShipping({ main = document.getElementById('main'), market, embedded = false, reference, renderEmbedded, transportPost = false } = {}) {
 
   const fetchJson = async url => {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -16,6 +16,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   const clearActions = () => { if (embedded) return; const slot = document.getElementById('other-actions'); if (slot && slot !== main) slot.innerHTML = ''; };
   const denied = () => { state = null; clearActions(); main.innerHTML = '<section class="panel" data-v43-denied><h2>Expéditions & douane non disponibles</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux expéditions et à la douane.</p></section>'; };
   let state = null, tab = '', busy = false;
+  let transportMode='work', transportFilter=null;
   const A = window.V43ShippingAdapter;
   const entry = new URLSearchParams(location.search);
   const fromHub = embedded ? Boolean(reference) : entry.get('from') === 'hub';
@@ -32,7 +33,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   }
   const draw = () => {
     if (embedded) {
-      main.innerHTML = (renderEmbedded ? renderEmbedded(state) : window.V43ShippingViews.gestures(state, { reference })) ||
+      main.innerHTML = (renderEmbedded ? renderEmbedded(state,transportPost?{mode:transportMode,filter:transportFilter}:undefined) : window.V43ShippingViews.gestures(state, { reference })) ||
         '<p role="status">Lecture des expéditions indisponible.</p>';
       return;
     }
@@ -84,6 +85,18 @@ async function mountShipping({ main = document.getElementById('main'), market, e
     // Gestes de transit : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture après 2xx (aucune mise à jour locale).
     const events = embedded ? main : document;
     events.addEventListener('click', async ev => {
+      const modeControl=transportPost&&ev.target.closest?.('[data-v44-transport-view]');
+      const filterControl=transportPost&&ev.target.closest?.('[data-v44-transport-filter]');
+      if(modeControl||filterControl){
+        if(busy||!state||state.denied||state.role!=='agent_transitaire')return;
+        if(modeControl&&['work','operations','history'].includes(modeControl.dataset.v44TransportView)){
+          transportMode=modeControl.dataset.v44TransportView;transportFilter=null;state.journey=null;draw();
+        }else if(filterControl&&transportMode==='work'&&['handed_over','forwarder_received','in_transit'].includes(filterControl.dataset.v44TransportFilter)){
+          const value=filterControl.dataset.v44TransportFilter;
+          transportFilter=transportFilter===value?null:value;state.journey=null;draw();
+        }
+        return;
+      }
       const row = renderEmbedded && embedded && ev.target.closest?.('[data-v44-journey-ref]');
       if (row && main.contains(row)) {
         const reader = row.closest('[data-wform="readJourney"]');
@@ -143,6 +156,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
           return;
         }
       }
+      if (transportPost && transportMode==='history' && kind!=='readJourney') return;
       if (kind !== 'readJourney' && !Object.hasOwn(factories, kind)) return;
       const selector = embedded ? null : document.getElementById('market');
       busy = true; b.disabled = true; if (selector) selector.disabled = true;
@@ -179,6 +193,11 @@ async function mountShipping({ main = document.getElementById('main'), market, e
           recover(market, journeyRef, 'Enregistré par le serveur ; relecture impossible.');
         }
       } finally { busy = false; if (b.isConnected) b.disabled = false; if (selector && selector.isConnected) selector.disabled = false; }
+    });
+    if(transportPost)events.addEventListener('input',ev=>{
+      if(!ev.target?.hasAttribute('data-v44-transport-search'))return;
+      const value=ev.target.value.trim().toLowerCase();
+      for(const row of main.querySelectorAll('[data-v44-journey-ref]'))row.closest('li').hidden=!row.dataset.v44JourneyRef.toLowerCase().includes(value);
     });
     events.addEventListener('change', async ev => {
       if (renderEmbedded && ev.target?.name === 'reference' &&

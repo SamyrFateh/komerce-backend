@@ -161,7 +161,7 @@
     const specs = {
       agent_hub: [['hub','hub-work'],['hub','hub-operations'],['hub','hub-exceptions'],['hub','hub-history']],
       agent_relais: [['relay','relay-tracking'],['relay','relay-pickup'],['relay','relay-sav'],['relay','relay-history']],
-      agent_transitaire: [['shipping','transport-work'],null,null,null],
+      agent_transitaire: [['shipping','transport-work'],['shipping','transport-operations'],null,['shipping','transport-history']],
       finance: [['cash',caps.financePosting===true?'finance-validate':'finance-summary'],
         caps.financeMarkets?.length?['cash','finance-custody']:null,
         caps.financeMarkets?.length?['cash','finance-reconciliation']:null,
