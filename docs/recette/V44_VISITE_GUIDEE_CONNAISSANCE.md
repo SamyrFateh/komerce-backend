@@ -1,5 +1,7 @@
 # Komerce — visite guidée comme outil de connaissance
 
+> Priorité décidée le 13/12 : livrer d'abord une bonne recette guidée opérationnelle. Formation, glossaire et recherche sont reportés. La pédagogie reste facultative.
+
 Statut : candidat UX et pédagogique, non certifié. Aucun déploiement ni geste métier effectué.
 Sources : contrat A5 (5412-A5-systemic-acceptance.md), catalogue G01–G12 de records-read.js et cockpit golden-e2e-cockpit.html.
 
@@ -50,3 +52,10 @@ Ne pas inventer les règles de chaque rail, les SLA, ni les gestes des cas compl
 
 ## Critère utilisateur
 Un responsable de marché novice sait expliquer le rôle de chaque acteur, retrouver le dossier réel, comprendre ce qui doit changer et pourquoi, reconnaître une anomalie et savoir qui solliciter, sans connaître l'architecture interne ni obtenir des droits supplémentaires.
+
+## Lot opérationnel du 13/12
+- Guide G01–G12 : mission, conditions de départ, résultat attendu, trois phases, navigation précédente/suivante explicite et verrouillée pendant baseline, progression humaine et comparaison visible avant le constat.
+- G01 checkout et G11/G12 indépendants : présentation commune, lectures distinctes ; constat explicite en mémoire pour dépôt/règlement/invendu. Aucun nouveau writer.
+- CSS responsive à tokens existants, source/miroir et enregistrement asset ; provenance lecteur recalculée (celle de main ne correspondait déjà pas au lecteur récupéré).
+- Contrôles isolés : quatre fixtures existantes de records-read et scénario dépôt exécutés avec doubles JS ; tests Jest ajoutés/étendus, mais ni Jest réel ni Chromium local exécutés ici.
+- Avant livraison : vérifier les accès depuis V44 RM, tous les liens exacts possibles, notamment les postes indépendants, les scénarios complémentaires existants, la reprise des constats hors fenêtre et les vues sur mobile. Aucun merge/déploiement.
