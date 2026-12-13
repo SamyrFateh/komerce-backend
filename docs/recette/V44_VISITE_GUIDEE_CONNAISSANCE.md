@@ -59,3 +59,10 @@ Un responsable de marché novice sait expliquer le rôle de chaque acteur, retro
 - CSS responsive à tokens existants, source/miroir et enregistrement asset ; provenance lecteur recalculée (celle de main ne correspondait déjà pas au lecteur récupéré).
 - Contrôles isolés : quatre fixtures existantes de records-read et scénario dépôt exécutés avec doubles JS ; tests Jest ajoutés/étendus, mais ni Jest réel ni Chromium local exécutés ici.
 - Avant livraison : vérifier les accès depuis V44 RM, tous les liens exacts possibles, notamment les postes indépendants, les scénarios complémentaires existants, la reprise des constats hors fenêtre et les vues sur mobile. Aucun merge/déploiement.
+
+## Balayage Chromium local ciblé — raccordement réel
+Commande du runner existant : `komerce.ps1 audit-guide all -ExpectedSha <SHA_RUNTIME> -ExpectedFingerprint <EMPREINTE_DB>`. Précondition : le serveur isolé V44 doit servir exactement ce SHA (port 3917, PG 5433, coffre local, réseau bloqué). Le runner vérifie cette identité au début et à la fin. Il n'aligne ni ne redémarre le serveur de lui-même.
+
+Le contrôle ouvre V44 Commandes, suit le lien indépendant G01 et le lien exact Commande 360, parcourt les 12 étapes, fige, relit les vrais GET, affiche le delta, consigne « Observation à compléter », vérifie la progression et les refus inter-marchés. Les liens métier projetés sont ouverts dans Chromium et leur contexte exact est contrôlé. Captures desktop/mobile et rapport JSON sous cache/v44-guide-<SHA>-*. Aucun writer métier autorisé ; oracle SQL en lecture seule sur la commande. Les données manquantes sont NOT_PROVEN et ne valent jamais validation métier. Le verdict PASS_GUIDE_WIRING exige les trois marchés RM et une couverture des liens G02–G10 par les acteurs/dossiers autorisés. Ce verdict ne certifie pas les gestes métiers, ni la persistance hors fenêtre. Le test ne rejoue pas M01/M06. G11/G12 indépendants restent à valider avec leurs objets exacts.
+
+État : code et miroirs contrôlés, quatre fixtures JS rejouées ; exécution réelle sur Windows et captures non encore obtenues.
