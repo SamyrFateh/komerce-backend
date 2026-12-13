@@ -174,7 +174,7 @@
     const mockSelectors = Object.freeze({
       'hub-work':'[data-hub-post-view="work"]',
       'hub-operations':'[data-hub-post-view="operations"]',
-      'hub-exceptions':'[data-do="view"][data-id="exceptions"]',
+      'hub-exceptions':'[data-do="hub-review-tab"][data-id="exceptions"], [data-do="view"][data-id="exceptions"]',
       'hub-history':'[data-do="view"][data-id="archive"]',
       'relay-tracking':'[data-do="v43-tab"][data-id="tracking"]',
       'relay-pickup':'[data-do="v43-tab"][data-id="pickup"]',
@@ -263,7 +263,7 @@
             control=null;
           }
           if(!control&&entry.page==='hub'&&!boardOpened){
-            const board=doc.querySelector('[data-do="view"][data-id="board"]');
+            const board=doc.querySelector('[data-do="hub-review-tab"][data-id="operations"]') || doc.querySelector('[data-do="view"][data-id="board"]');
             if(board&&!board.disabled){boardOpened=true;board.click();}
           }
           if(control&&!control.disabled&&control.isConnected){
