@@ -111,6 +111,13 @@
     const destinations = Array.isArray(caps.destinations)
       ? caps.destinations.filter(key => Object.hasOwn(pages, key)) : [];
     if (!profile || !destinations.length) throw new Error('Accès refusé.');
+    // Presentation only; a failed optional asset leaves the existing shell intact.
+    let postNavigation;
+    try {
+      await loadScript('/dashboards/v44/bridge/post-navigation.js');
+      postNavigation = window.KomerceV44PostNavigation.compose(caps.role, destinations);
+    } catch { /* Preserve the native authorized navigation. */ }
+    const home = postNavigation?.home || (caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0]);
 
     for (const key of Object.keys(rights)) rights[key] = [];
     // Contextual destinations remain outside the main navigation.
@@ -144,10 +151,17 @@
     const baseNavGroups = kmNavGroups;
     kmNavGroups = () => baseNavGroups().map(group => (group.id === 'administration' && group.keys.some(key => key !== 'docs')
       ? { ...group, label: 'Administration' } : group));
+    if (postNavigation) {
+      const nativeDomainOf = kmDomainOf;
+      const nativeNavLabel = kmNavLabel;
+      kmNavGroups = () => postNavigation.groups;
+      kmDomainOf = () => postNavigation.groups.find(group => group.keys.includes(page))?.id || nativeDomainOf();
+      kmNavLabel = key => postNavigation.labels[key] || nativeNavLabel(key);
+    }
     // Libellé du profil : les marchés réellement délégués au compte (jamais le profil figé « CM + CG » de la maquette).
     if (caps.role === 'market_operator' && codes.length) roles[profile] = 'Responsable ' + codes.join(' + ');
     market = scopes[0];
-    page = caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0];
+    page = home;
     tab = '';
     record = null;
     const entry = new URLSearchParams(location.hash.slice(1));
@@ -705,7 +719,7 @@
     // Mobile is a presentation adapter; its failure leaves the authorized desktop navigation available.
     loadScript('/dashboards/v44/bridge/mobile.js').then(() => window.KomerceV44Mobile({
       groups: kmNavGroups, destinations, actor: caps.role,
-      home: caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0],
+      home,
       current: () => page, label: kmNavLabel, navigate: key => changePage(key),
     })).catch(() => { /* Preserve the original authorized navigation. */ });
     curtain.remove();
