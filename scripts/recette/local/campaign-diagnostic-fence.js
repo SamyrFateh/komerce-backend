@@ -111,7 +111,9 @@ async function verifyPg({env,identity,getHealth},f){
  }finally{await db.end().catch(()=>{});}
 }
 async function verifyFile(args,file,cells){
- const f=loadFiles(args.env.KOMERCE_RECIPE_CACHE,args.identity,file,cells),pg_sha256=await verifyPg(args,f);
+ let artifact=args.identity;
+ if(args.artifactIdentity&&read(file).sha===args.artifactIdentity.sha){const migration=require('./campaign-revision-migration');check(migration.applies(args.identity)&&args.artifactIdentity.sha===migration.OLD&&args.artifactIdentity.db_fingerprint===args.identity.db_fingerprint,'LOCAL_DIAGNOSTIC_HISTORICAL_SCOPE');artifact=args.artifactIdentity;}
+ const f=loadFiles(args.env.KOMERCE_RECIPE_CACHE,artifact,file,cells),pg_sha256=await verifyPg(args,f);
  return {status:'ORDER_QUARANTINED_NOT_PASSED',cell:f.cell.key,run_id:f.p.run_id,order:f.p.order,report:f.report,archive:f.archive,report_sha256:f.report_sha256,lock_sha256:f.lock_sha256,pg_sha256,completed:STAGES,failed_stage:f.p.failure.stage,external_effects:false};
 }
 async function collect(args,cells){
