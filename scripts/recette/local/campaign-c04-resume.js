@@ -49,7 +49,11 @@ function verify({report:r,marker,context,journal,dir,identity}){
   for(let i=0;i<3;i++){const x=w[prefix.length]?.key;check(/^fill-[a-f0-9-]{36}$/i.test(x||''),'LOCAL_C04_RESUME_PACK_FILL_KEY');labelIds.push(x.slice(5));prefix.push({key:x,endpoint:api+'/boxes/'+box.id+'/fill',http:[200,201]});}
   check(new Set(labelIds).size===3,'LOCAL_C04_RESUME_PACK_FILL_DUPLICATE');
   prefix.push({key:'close-'+box.id,endpoint:api+'/boxes/'+box.id+'/close',http:[200,201]},{key:'open-shipment-'+box.id,endpoint:api+'/boxes/shipment',http:[201]},{key:'attach-'+box.id,endpoint:api+'/boxes/'+box.id+'/shipment',http:[200,201]});
-  shipment={physical,box_id:box.id,label_ids:labelIds};
+  // The only extra admissible write is the exact acknowledged dispatch.
+  // The generic prefix check below still rejects SENT, failed or extra writes.
+  const dispatched=w.length===prefix.length+1;
+  if(dispatched)prefix.push({key:'dispatch-'+box.id,endpoint:api+'/boxes/'+box.id+'/advance',http:[200]});
+  shipment={physical,box_id:box.id,label_ids:labelIds,dispatched};
  }
  check(Array.isArray(w)&&w.length===prefix.length&&log.length===w.length&&w.every((x,i)=>x.state==='HTTP_ACK'&&x.key===prefix[i].key&&x.endpoint===prefix[i].endpoint&&prefix[i].http.includes(x.http)&&log[i].key===x.key&&log[i].endpoint===x.endpoint&&Number.isFinite(Date.parse(log[i].time))),'LOCAL_C04_RESUME_UNCERTAIN_WRITE');
  return {pending:state.pending,prepareCount:prepared,stage,receipt:packing?r.steps[6].proof:null,shipment};
