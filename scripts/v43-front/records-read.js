@@ -366,6 +366,32 @@
     const purge=()=>{reset();history=[];context=null;};
     const maxHistory=50;
     const comparable=()=>!!before&&!!latest&&before!==latest&&!busy&&!closed;
+    // Latest human verdict per stage; never equate a filled checklist to proof.
+    function bilanRows(){
+      return steps.map(([id,label])=>{
+        const entries=history.filter(entry=>entry.step===id), last=entries[entries.length-1];
+        return {step:id,label,verdict:last?.verdict||'Non joué',at:last?.after||null,observations:entries.length};
+      });
+    }
+    function bilan(){
+      if(busy||!context||!history.length)return '';
+      const rows=bilanRows(), count=label=>rows.filter(r=>r.verdict===label).length;
+      return '<section class="panel km-recipe-bilan"><h2>Bilan de recette de la commande</h2><p>Dernier constat par étape. Les anomalies antérieures restent dans le fil ; la couverture ne vaut pas certification.</p>'
+        +'<div class="km-recipe-counts">'+[['Concordance partielle constatée','Concordances partielles'],['Écart constaté','Écarts'],['Observation à compléter','À compléter'],['Non joué','Non jouées']].map(([value,label])=>'<div><strong>'+count(value)+'</strong><span>'+esc(label)+'</span></div>').join('')+'</div>'
+        +'<ol class="km-recipe-bilan-list">'+rows.map(r=>'<li><button class="link" type="button" data-observe-stage="'+r.step+'" '+(before?'disabled':'')+'>'+esc(r.step+' · '+r.label)+'</button><span>'+esc(r.verdict)+'</span></li>').join('')+'</ol>'
+        +'<p class="muted">Export local volontaire : références, constats humains et horodatages uniquement, sans données client, détails de paiement ni projections techniques. Aucun enregistrement serveur.</p><button class="km-recipe-btn" type="button" data-observe-export '+(before?'disabled':'')+'>Exporter le bilan (JSON)</button></section>';
+    }
+    async function exportBilan(){
+      if(busy||closed||before||!context||!history.length)return;
+      const previous=context;
+      await refresh();
+      if(closed||busy||!latest||context!==previous||!history.length)return;
+      const report={format:'komerce-recipe-human-v1',market:code,order_reference:reference,simulation_scope:latest.scope,exported_at:new Date().toISOString(),certification:'NOT_PROVEN',stages:bilanRows(),observations:history.map(({step,verdict,after})=>({step,verdict,after}))};
+      if(typeof Blob!=='function'||typeof URL?.createObjectURL!=='function'||!document.createElement){message='Export indisponible dans ce navigateur.';draw();return;}
+      const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'}));
+      try{const a=document.createElement('a');a.href=url;a.download='komerce-recette-'+code+'-'+reference+'.json';document.body.appendChild(a);a.click();a.remove();message='Bilan humain exporté. Il ne contient pas les preuves techniques.';draw();}
+      finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    }
     function trace(){
       if(busy||!latest||!history.length)return '';
       return '<section class="panel"><h2>Fil de recette · '+history.length+' constat(s)</h2><p>En mémoire dans cette fenêtre uniquement. Non certifiant ; aucune attribution automatique au geste.</p>'
@@ -468,7 +494,7 @@
         +(!before&&['G02','G03','G04','G05','G06','G07','G08','G09','G10'].includes(step)?'<p class="muted">Les liens exacts deviennent disponibles après avoir figé l’avant, selon vos droits et les projections serveur.</p>':'')
         +purchaseLinks()+logisticsLinks()
         +(step==='G01'?'<p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe_checkout=1&amp;market='+encodeURIComponent(code)+'">Préparer le checkout avant création ↗</a> (parcours indépendant).</p>':'')
-        +(['G11','G12'].includes(step)?'<p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1">Ouvrir le registre des dossiers indépendants ↗</a>. Choisissez le marché et la référence exacte du dossier.</p>':'')
+        +(['G11','G12'].includes(step)?'<p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1&amp;market='+encodeURIComponent(code)+'#recipe-independent">Ouvrir les dossiers indépendants ↗</a>. Saisissez la référence exacte du '+(step==='G11'?'règlement ou dépôt':'dossier invendu')+'.</p>':'')
         +(before?'<p class="muted">Avant figé pour '+esc(step)+' : '+esc(before.at)+'</p><button class="km-recipe-btn" type="button" data-observe-reset '+(busy?'disabled':'')+'>Abandonner cette observation</button>':'')
         +'</div>'
         +(canCompare?'<div class="km-recipe-result"><h3>Résultat de la lecture</h3>'+delta()+'</div>':'')
@@ -482,7 +508,7 @@
       step=next;latest=null;reset();message='Nouvelle étape : relisez les sources avant de figer l’avant.';draw();
     }
     function draw(){
-      main.innerHTML='<div class="km-recipe-shell"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>Suivre une commande</h1><p>Marché '+esc(code)+' · '+esc(reference)+' · Observation systémique en lecture seule</p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1">← Registre Commandes</a></div>'
+      main.innerHTML='<div class="km-recipe-shell"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>Suivre une commande</h1><p>Marché '+esc(code)+' · '+esc(reference)+' · Observation systémique en lecture seule</p><a target="_blank" rel="noopener" href="/admin/orders?market='+encodeURIComponent(code)+'">← Commandes V44</a></div>'
         +'<p class="km-recipe-status" role="status">'+esc(message)+'</p>'
         +guide()
         +(latest?'<details class="panel km-recipe-proof"><summary><strong>Détails techniques et preuves · lectures réelles</strong></summary><p>Les lectures ne constituent pas une transaction atomique. Une absence dans une file bornée ne prouve pas une absence d’événement.</p><p>'+esc(latest.order.value.order.simulation_scope?'Recette : '+latest.order.value.order.simulation_scope:'Activité réelle · lecture seule')+' · '+esc(latest.at)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">'
@@ -492,7 +518,7 @@
         +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non projeté')]))
         +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['id','supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
         +card('Documents & notifications · registre',latest.comms,communicationsEvidence)
-         +Object.keys(crossed).filter(key=>key!=='supplier'||step==='G04').map(key=>crossCard(key,latest)).join('')+'</div></details>':'')+trace()+'</div>';
+         +Object.keys(crossed).filter(key=>key!=='supplier'||step==='G04').map(key=>crossCard(key,latest)).join('')+'</div></details>':'')+bilan()+trace()+'</div>';
     }
     const result=async(fn)=>{
       const started=new Date().toISOString();
@@ -629,6 +655,8 @@
     main.addEventListener('click',event=>{
       if(closed)return;
       if(event.target.closest('[data-observe-refresh]')){void refresh();return;}
+      if(event.target.closest('[data-observe-export]')){void exportBilan();return;}
+      const stageButton=event.target.closest('[data-observe-stage]');if(stageButton){selectStep(stageButton.dataset.observeStage);return;}
       if(event.target.closest('[data-observe-prev]')){selectStep(steps[steps.findIndex(s=>s[0]===step)-1]?.[0]);return;}
       if(event.target.closest('[data-observe-next]')){selectStep(steps[steps.findIndex(s=>s[0]===step)+1]?.[0]);return;}
       if(event.target.closest('[data-observe-clear-history]')&&!busy){history=[];draw();return;}
@@ -636,7 +664,7 @@
         if(comparable()&&verdict&&history.length<maxHistory){
           history.push({step,verdict:verdicts.find(v=>v[0]===verdict)[1],after:latest.at,comparison:delta()});
           reset();latest=null;
-          message='Constat consigné. Sélectionnez une étape et relisez avant de figer un nouvel état.';
+          message='Constat consigné. Consultez le bilan ou sélectionnez une étape et relisez avant de figer un nouvel état.';
           draw();
         }
         return;
@@ -713,19 +741,19 @@
     const exact=exactReference();
     const objectForms=orders?[['settlement','Règlement marché'],['deposit','Dépôt'],['unsold','Invendu']].map(([kind,label])=>{
       const scopes=(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&objectAllowed(caps,kind,code));
-      return scopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><input type="hidden" name="observe_object" value="'+kind+'"><strong>'+esc(label)+'</strong> <label>Marché <select name="market">'+scopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <label>Référence exacte du dossier <input name="reference" required maxlength="80"></label> <button>Observer</button></form>':'';
+      return scopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><input type="hidden" name="observe_object" value="'+kind+'"><strong>'+esc(label)+'</strong> <label>Marché <select name="market">'+scopes.map(code=>'<option '+(code===market?'selected':'')+'>'+esc(code)+'</option>').join('')+'</select></label> <label>Référence exacte du dossier <input name="reference" required maxlength="80"></label> <button>Observer</button></form>':'';
     }).join(''):'';
-    const objectGuide=objectForms?'<details><summary>Observer un règlement, un dépôt ou un invendu</summary>'+objectForms+'</details>':'';
+    const objectGuide=objectForms?'<details id="recipe-independent" '+(recipeMode?'open':'')+'><summary>Observer un règlement, un dépôt ou un invendu</summary>'+objectForms+'</details>':'';
     const direct=exact?'<p><button class="link" type="button" data-record-command="exact">Ouvrir la commande par référence exacte : '+esc(exact)+'</button></p>':'';
     const checkoutScopes=orders&&recipeMode?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
-    const checkoutGuide=checkoutScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><input type="hidden" name="observe_checkout" value="1"><strong>G01 · Observer avant création</strong> <label>Marché <select name="market">'+checkoutScopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la recette checkout</button></form>':'';
+    const checkoutGuide=checkoutScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><input type="hidden" name="observe_checkout" value="1"><strong>G01 · Observer avant création</strong> <label>Marché <select name="market">'+checkoutScopes.map(code=>'<option '+(code===market?'selected':'')+'>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la recette checkout</button></form>':'';
     const orderNotice = fullOrderList && listTab === 'Bloquées' ? '<p class="note">Commandes payées portant un blocage sourcing.</p>' : !fullOrderList && orders && listTab === 'Toutes' ? '<p class="note">Liste complète non projetée. Le serveur fournit ici les commandes prioritaires.</p>' : '';
     const table = !fullOrderList && orders && listTab !== 'Toutes' ? '<p class="note" data-projection="non-projete">Non projeté : aucune liste dédiée fournie par le serveur pour cet onglet.</p>'
       : entries.length ? businessList(cols,entries,visible) : '<p>Aucun résultat.</p>';
     const learnScopes=orders?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
-    const learnEntry=learnScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener" class="panel"><input type="hidden" name="learn" value="1"><strong>Découvrir Komerce · les 12 étapes métier</strong> <label>Marché <select name="market">'+learnScopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la visite guidée</button><p>Apprendre sans commande, sans action métier ni certification.</p></form>':'';
+    const learnEntry=learnScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener" class="panel"><input type="hidden" name="learn" value="1"><strong>Découvrir Komerce · les 12 étapes métier</strong> <label>Marché <select name="market">'+learnScopes.map(code=>'<option '+(code===market?'selected':'')+'>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la visite guidée</button><p>Apprendre sans commande, sans action métier ni certification.</p></form>':'';
     const recipeEntry=orders&&fullOrderList&&!recipeMode&&(caps.markets||[]).some(m=>observationAllowed(caps,m.market_code))?'<section class="panel"><h2>Recette guidée</h2><p>Ouvrez une commande pour suivre son parcours ou préparez une recette avant création, un règlement, un dépôt ou un invendu.</p><a class="link" target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1'+(marketCodes.includes(market)?'&amp;market='+encodeURIComponent(market):'')+'">Préparer une recette indépendante ↗</a></section>':'';
-    const body=recipeEntry+learnEntry+direct+checkoutGuide+objectGuide+view.panel(orders&&!fullOrderList&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
+    const body=recipeEntry+direct+checkoutGuide+objectGuide+(recipeMode?learnEntry:'')+view.panel(orders&&!fullOrderList&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
     if(preserveList&&region){
