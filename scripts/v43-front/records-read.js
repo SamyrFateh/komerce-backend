@@ -236,23 +236,127 @@
     window.addEventListener('pagehide',()=>{closed=true;controller?.abort();before=null;latest=null;principal=null;main.innerHTML='';});
     await read();
   }
+  // Guidance only; no capability or business writer is inferred from this catalog.
+  const guideSteps=[
+    ['G01','Commande et encaissement','Client · boutique','Checkout exact préparé dans la fenêtre G01 ou commande déjà créée','Commande, paiement, historique et notification si prévue'],
+    ['G02','Engagement et transmission achat','Responsable Hub · Achats','PO liée et engagement autorisé','PO, envoi, Hub et Opérations'],
+    ['G03','Confirmation fournisseur','Responsable Hub · Validation / Suivi','PO transmise et quantités identifiées','Confirmation, reliquat, Hub'],
+    ['G04','Règlement fournisseur','Hub puis Finance · postes distincts','Autorisation et paiement fournisseur identifiés','PO, références de paiement, preuves et consignations autorisées'],
+    ['G05','Réception et contrôle','Agent Hub','PO attendue et articles identifiés','Quantités, défauts, reliquats, Hub'],
+    ['G06','Constitution / fermeture KomBox','Agent Hub · Atelier','Articles conformes et KomBox identifiée','Contenu, fermeture, colis et document si prévu'],
+    ['G07','Remise Hub et départ','Hub puis Transitaire','KomBox fermée et départ identifié','Hub, expédition et Opérations'],
+    ['G08','Transport et arrivée','Transitaire','Expédition et KomBox identifiées','Jalons transport, Opérations et Relais'],
+    ['G09','Réception et tri Relais','Agent Relais','KomBox et relais destinataire identifiés','Réception, tri, disponibilité et notification si prévue'],
+    ['G10','Remise client','Agent Relais','Commande disponible et retrait autorisé','Retrait, historique, Opérations ; aucun second paiement'],
+    ['G11','Règlement marché / espèces','Finance / marché / relais selon autorité','Règlement ou dépôt identifié par le serveur','Garde et journal Finance (projection à compléter)'],
+    ['G12','Invendus','Admin ou délégué autorisé','Invendu identifié et lien commande prouvé si applicable','État après décision, stock et communication si prévue']
+  ];
+
+  // Pedagogical explanations are not executable business rules or proof.
+  const guideKnowledge={
+  "G01": [
+    "Comprendre comment une intention d'achat devient une commande et comment son paiement évolue.",
+    "Dans la boutique du marché, préparer une référence de recette, puis effectuer le checkout sous l'identité client autorisée. Pour une commande existante, observer uniquement un geste restant à jouer.",
+    "Une commande créée n'est pas nécessairement encaissée. Le rail et le statut serveur font foi ; une notification enregistrée n'est pas une livraison externe.",
+    "Une commande créée signifie-t-elle toujours que le client a payé ?",
+    "Non. Il faut relire le rail et l'état du paiement ; par exemple un cash impayé ne vaut pas encaissement."
+  ],
+  "G02": [
+    "Comprendre la différence entre commande client et engagement d'achat auprès d'un fournisseur.",
+    "Dans le dossier Achats exact, vérifier les articles et la PO liée, puis réaliser un seul engagement ou une seule transmission autorisée.",
+    "Une PO peut concerner plusieurs commandes. Transmission, confirmation et règlement sont des événements distincts.",
+    "Une PO transmise est-elle automatiquement confirmée par le fournisseur ?",
+    "Non. La confirmation relève d'un état et d'un geste distincts."
+  ],
+  "G03": [
+    "Comprendre comment les quantités confirmées et les reliquats affectent la suite de la commande.",
+    "Dans Validation / Suivi, comparer les quantités demandées et confirmées, puis consigner la réponse fournisseur selon les droits du poste.",
+    "Ne pas confondre confirmation partielle et confirmation complète. Traiter le reliquat selon le contrat applicable.",
+    "Que signifie une confirmation de 2 articles sur 3 ?",
+    "Deux articles sont confirmés ; le troisième reste à traiter selon le contrat de reliquat. La commande n'est pas intégralement confirmée."
+  ],
+  "G04": [
+    "Comprendre la séparation entre autorisation d'achat et consignation financière du règlement fournisseur.",
+    "Identifier la PO et la preuve du paiement ; faire intervenir successivement les acteurs autorisés dans leurs postes respectifs, avec une observation par geste.",
+    "Une consignation ne prouve pas à elle seule un débit externe. Ne pas attribuer automatiquement le montant global d'une PO à une seule commande.",
+    "Qui peut confirmer un paiement fournisseur ?",
+    "L'acteur qui dispose de l'autorité effective dans le poste canonique. Le guide ne confère aucun droit supplémentaire."
+  ],
+  "G05": [
+    "Comprendre la réception physique et la distinction entre reçu, conforme, défaut et reliquat.",
+    "Dans le Hub, identifier les articles de la PO attendue ; réaliser un geste de réception ou de contrôle, puis relire les quantités.",
+    "Une réception partielle n'établit pas que tous les articles sont disponibles ; distinguer quantité reçue et quantité conforme.",
+    "Un article reçu est-il nécessairement conforme ?",
+    "Non. La conformité dépend du contrôle prévu dans le poste Hub."
+  ],
+  "G06": [
+    "Comprendre comment les articles conformes sont associés à une unité logistique identifiable.",
+    "Dans l'atelier Hub, vérifier les articles et la KomBox exacts ; constituer ou fermer la KomBox selon l'état et les droits réels.",
+    "Ne pas doubler un scan ni supposer qu'une KomBox appartient exclusivement à une commande.",
+    "Une KomBox fermée prouve-t-elle que le transport a commencé ?",
+    "Non. La fermeture et le départ sont des jalons distincts."
+  ],
+  "G07": [
+    "Comprendre le transfert de responsabilité physique entre Hub et Transitaire.",
+    "Vérifier le couple expédition / KomBox, puis effectuer un seul geste de remise ou de prise en charge dans le poste autorisé.",
+    "Ne pas confondre remise au transitaire et arrivée au marché ; vérifier les identifiants liés par le serveur.",
+    "Pourquoi vérifier à la fois l'expédition et la KomBox ?",
+    "Pour corréler le bon objet physique à son trajet sans attribuer un départ à une autre unité."
+  ],
+  "G08": [
+    "Comprendre les jalons du transport international et leurs effets sur le suivi.",
+    "Dans le poste Transitaire, ouvrir l'expédition exacte et consigner un seul jalon autorisé.",
+    "Une arrivée transport n'établit pas la réception ou le tri par le relais.",
+    "Une expédition arrivée rend-elle immédiatement la commande disponible au retrait ?",
+    "Non. La réception et le tri du relais restent des étapes distinctes selon le contrat."
+  ],
+  "G09": [
+    "Comprendre comment une expédition reçue devient un ensemble d'articles attribués au bon relais.",
+    "Dans Réception et tri, vérifier la KomBox, le relais et les articles de la commande ; réaliser le geste autorisé.",
+    "Ne pas attribuer les articles d'un autre client ou relais. Une notification n'est observée que si elle est projetée.",
+    "Que faut-il vérifier avant d'annoncer un retrait disponible ?",
+    "La disponibilité effective de la commande dans le poste canonique du relais, pas seulement l'arrivée de l'expédition."
+  ],
+  "G10": [
+    "Comprendre la remise physique au bon client et le contrôle de retrait.",
+    "Dans Remise client, ouvrir la commande exacte et effectuer le retrait sous l'autorité prévue, sans inscrire de code de retrait dans le guide.",
+    "Une remise n'autorise pas un second paiement. Ne pas considérer une notification comme une preuve physique de réception.",
+    "Faut-il encaisser une seconde fois lors de la remise ?",
+    "Non. Respecter l'état et le contrat de paiement existants ; le retrait ne crée pas un deuxième paiement."
+  ],
+  "G11": [
+    "Comprendre les flux de garde, les dépôts d'espèces et les règlements du marché.",
+    "Depuis Commandes, utiliser l'observation indépendante du dépôt ou du règlement exact ; effectuer le geste dans le poste Finance, marché ou relais autorisé.",
+    "Un dépôt ou règlement de marché ne se rattache pas artificiellement à une commande. Respecter la devise, les autorités et les limites de projection.",
+    "Un règlement marché correspond-il nécessairement à une seule commande ?",
+    "Non. Il faut observer le dossier de règlement ou de dépôt exact et conserver le périmètre établi par le serveur."
+  ],
+  "G12": [
+    "Comprendre le traitement d'un invendu et son effet sur le stock ou la résolution.",
+    "Ouvrir l'observation indépendante de l'invendu exact, puis traiter la décision dans le poste autorisé.",
+    "Un invendu peut avoir ou non un lien de commande établi. Ne pas inventer ce lien ni une communication non projetée.",
+    "Peut-on déduire qu'un invendu a été résolu parce qu'il disparaît d'une liste active ?",
+    "Non. Relire le détail exact et l'état de résolution ; une file bornée ne prouve pas l'absence."
+  ]
+};
+  function knowledgeContent(selected){
+    const lesson=guideKnowledge[selected[0]];
+    return '<p>'+esc(lesson[0])+'</p><h3>Votre mission</h3><p>'+esc(lesson[1])+'</p>'
+      +'<h3>Point de vigilance</h3><p>'+esc(lesson[2])+'</p>'
+      +'<details><summary>Vérifier ma compréhension</summary><p><strong>'+esc(lesson[3])+'</strong></p><details><summary>Afficher la réponse</summary><p>'+esc(lesson[4])+'</p></details></details>';
+  }
+  function learnGuide(code){
+    const url='/dashboards/v43/orders/index.html';
+    main.innerHTML='<div class="heading"><div><h1>Découvrir Komerce</h1><p>Marché '+esc(code)+' · 12 étapes · apprentissage sans commande</p></div></div>'
+      +'<section class="panel"><h2>Comprendre avant de pratiquer</h2><p>Suivez le cycle de vie d’une commande, depuis le checkout jusqu’à la remise, puis découvrez les flux de règlement et d’invendus. Cette visite ne crée aucune commande et ne constitue pas une recette certifiée.</p><p><a href="'+url+'?v44_records=1&amp;recette=1" target="_blank" rel="noopener">Ouvrir les commandes et les recettes métier</a> · <a href="'+url+'?observe_checkout=1&amp;market='+encodeURIComponent(code)+'" target="_blank" rel="noopener">Préparer la recette G01</a></p></section>'
+      +'<section class="panel"><h2>Les 12 étapes métier</h2><p>Ouvrez un chapitre pour découvrir le rôle, la mission, les contrôles et les pièges à éviter.</p>'
+      +guideSteps.map(s=>'<details style="padding:14px 0;border-bottom:1px solid #d6dee6"><summary><strong>'+esc(s[0]+' · '+s[1])+'</strong></summary><p><strong>Acteur :</strong> '+esc(s[2])+'</p>'+knowledgeContent(s)+'<h3>Conditions de départ</h3><p>'+esc(s[3])+'</p><h3>Effets à vérifier</h3><p>'+esc(s[4])+'</p></details>').join('')
+      +'</section><p>La pratique se déroule dans les vrais postes, avec les droits de chaque acteur. G11 et G12 utilisent des dossiers indépendants si nécessaire.</p>';
+  }
+
   async function observe(reference,code){
     let before=null,latest=null,busy=false,closed=false,controller=null,message='',verdict='',step='G01',history=[],context=null;
-    // Guidance only; no capability or business writer is inferred from this catalog.
-    const steps=[
-      ['G01','Commande et encaissement','Client · boutique','Checkout exact préparé dans la fenêtre G01 ou commande déjà créée','Commande, paiement, historique et notification si prévue'],
-      ['G02','Engagement et transmission achat','Responsable Hub · Achats','PO liée et engagement autorisé','PO, envoi, Hub et Opérations'],
-      ['G03','Confirmation fournisseur','Responsable Hub · Validation / Suivi','PO transmise et quantités identifiées','Confirmation, reliquat, Hub'],
-      ['G04','Règlement fournisseur','Hub puis Finance · postes distincts','Autorisation et paiement fournisseur identifiés','PO, références de paiement, preuves et consignations autorisées'],
-      ['G05','Réception et contrôle','Agent Hub','PO attendue et articles identifiés','Quantités, défauts, reliquats, Hub'],
-      ['G06','Constitution / fermeture KomBox','Agent Hub · Atelier','Articles conformes et KomBox identifiée','Contenu, fermeture, colis et document si prévu'],
-      ['G07','Remise Hub et départ','Hub puis Transitaire','KomBox fermée et départ identifié','Hub, expédition et Opérations'],
-      ['G08','Transport et arrivée','Transitaire','Expédition et KomBox identifiées','Jalons transport, Opérations et Relais'],
-      ['G09','Réception et tri Relais','Agent Relais','KomBox et relais destinataire identifiés','Réception, tri, disponibilité et notification si prévue'],
-      ['G10','Remise client','Agent Relais','Commande disponible et retrait autorisé','Retrait, historique, Opérations ; aucun second paiement'],
-      ['G11','Règlement marché / espèces','Finance / marché / relais selon autorité','Règlement ou dépôt identifié par le serveur','Garde et journal Finance (projection à compléter)'],
-      ['G12','Invendus','Admin ou délégué autorisé','Invendu identifié et lien commande prouvé si applicable','État après décision, stock et communication si prévue']
-    ];
+    const steps=guideSteps;
     const verdicts=[['partial','Concordance partielle constatée'],['gap','Écart constaté'],['inconclusive','Observation à compléter']];
     const reset=()=>{before=null;verdict='';};
     const purge=()=>{reset();history=[];context=null;};
@@ -349,29 +453,35 @@
       const selected=steps.find(s=>s[0]===step);
       const canCompare=comparable();
       return '<section class="panel"><h2>Parcours guidé · '+esc(step)+'</h2><label for="observe-step">Étape à observer</label> <select id="observe-step" '+(busy||before?'disabled':'')+'>'+steps.map(s=>'<option value="'+s[0]+'" '+(s[0]===step?'selected':'')+'>'+esc(s[0]+' · '+s[1])+'</option>').join('')+'</select>'
-        +table([field('Acteur / poste réel',selected[2]),field('Préconditions à vérifier dans le poste',selected[3]),field('Effets attendus à vérifier',selected[4]),field('Contexte verrouillé',reference+' · '+code)])
+        +'<p><strong>Étape '+(steps.indexOf(selected)+1)+' sur '+steps.length+'</strong> · '+esc(selected[2])+' · <a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?learn=1&amp;market='+encodeURIComponent(code)+'">Découvrir les 12 étapes</a></p>'
+        +'<progress max="'+steps.length+'" value="'+(latest?new Set(history.map(entry=>entry.step)).size:0)+'" aria-label="Étapes ayant un constat humain"></progress><p class="muted">Étapes ayant un constat dans cette fenêtre, pas une certification.</p>'
+        +'<h3>'+esc(selected[1])+'</h3>'+knowledgeContent(selected)
+        +'<details><summary>Conditions de départ et effets à vérifier</summary>'+table([field('Acteur / poste réel',selected[2]),field('Préconditions à vérifier dans le poste',selected[3]),field('Effets attendus à vérifier',selected[4]),field('Contexte verrouillé',reference+' · '+code)])+'</details>'
         +'<p class="note">Le guide ne valide ni les préconditions ni les droits de l’exécutant. Les postes et effets non projetés restent à auditer. Pour la création avant existence, utilisez la fenêtre G01 indépendante depuis la liste Commandes.</p>'
-        +'<p>1. Relire et figer l’avant. 2. Effectuer un seul geste dans le poste autorisé. 3. Relire les effets. 4. Saisir un constat humain.</p>'
+        +'<h3>Pratiquer et observer</h3><p><strong>'+esc(!before?'1 · Préparer la lecture':!canCompare?'2 · Agir dans le poste autorisé puis relire':'3 · Comparer et consigner votre constat')+'</strong></p>'
+        +'<div class="toolbar"><button type="button" data-observe-refresh '+(busy?'disabled':'')+'>'+(!before?'Relire les sources':'Relire les effets')+'</button> <button type="button" data-observe-before '+(!latest||busy||before?'disabled':'')+'>Figer l’état avant</button></div>'
+        +purchaseLinks()+logisticsLinks()
+        +(step==='G01'?'<p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe_checkout=1&amp;market='+encodeURIComponent(code)+'">G01 : préparer le checkout avant création</a> (parcours indépendant).</p>':'')
+        +(['G11','G12'].includes(step)?'<p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1">Ouvrir le registre Commandes pour observer un objet indépendant</a>. Choisissez le marché et la référence exacte du dossier.</p>':'')
         +(before?'<p>Avant figé pour '+esc(step)+' : '+esc(before.at)+'</p><button type="button" data-observe-reset '+(busy?'disabled':'')+'>Abandonner l’observation et effacer l’avant / le constat</button>':'')
         +'<p><label for="observe-verdict">Constat humain (non certifiant)</label> <select id="observe-verdict" '+(!canCompare?'disabled':'')+'><option value="">Choisir après relecture</option>'+verdicts.map(v=>'<option value="'+v[0]+'" '+(verdict===v[0]?'selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></p>'
         +'<button type="button" data-observe-record '+(!canCompare||!verdict||history.length>=maxHistory?'disabled':'')+'>Consigner le constat et préparer une nouvelle étape</button>'
         +(history.length>=maxHistory?'<p>Limite du fil atteinte (50 constats). Aucun ancien constat n’est écrasé.</p>':'')
-        +purchaseLinks()+logisticsLinks()
         +'<p>Couverture de recette : À AUDITER. Aucun verdict ne vaut preuve de réception client, ni certification.</p></section>';
     }
     function draw(){
       main.innerHTML='<div class="heading"><div><h1>Observation systémique · '+esc(reference)+'</h1><p>Marché '+esc(code)+' · lecture seule · projections indépendantes</p></div></div>'
         +'<p class="note">Gardez cette fenêtre ouverte à côté du poste métier. Figez l’état avant, réalisez le geste dans son vrai poste, puis relisez. Les lectures ne constituent pas une transaction atomique ni une certification. Une absence dans une file bornée ne prouve pas une absence d’événement.</p>'
         +guide()
-        +'<div class="toolbar"><button type="button" data-observe-refresh '+(busy?'disabled':'')+'>Relire les effets</button> <button type="button" data-observe-before '+(!latest||busy||before?'disabled':'')+'>Figer l’état avant</button></div><p role="status">'+esc(message)+'</p>'
-        +(latest?'<p>'+esc(latest.order.value.order.simulation_scope?'Recette : '+latest.order.value.order.simulation_scope:'Activité réelle · lecture seule')+' · '+esc(latest.at)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">'
+        +'<p role="status">'+esc(message)+'</p>'
+        +(latest?'<details class="panel" '+(comparable()?'open':'')+'><summary><strong>Détails techniques et preuves · lectures réelles</strong></summary><p>'+esc(latest.order.value.order.simulation_scope?'Recette : '+latest.order.value.order.simulation_scope:'Activité réelle · lecture seule')+' · '+esc(latest.at)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">'
         +card('Commande & paiement',latest.order,d=>table([field('État',d.order.status),field('Paiement',d.order.payment?.status),field('Relais',d.order.destination?.relais?.name),field('Jalon',d.control_position?.stage),field('Santé',d.control_position?.health),field('Dernier mouvement',d.order.updated_at)])+'<h3>Historique</h3><ul>'+lines(d.history||[],['status','created_at','note'])+'</ul>')
         +card('Notifications client · enregistrement et acquittement',latest.order,d=>notificationEvidence(d.notifications))
         +card('Hub · tableau canonique',latest.hub,d=>d?table([field('Étape',d.current_phase),field('État',d.current_status),field('Attendu',d.current_expected),field('Réception',d.reception),field('Départ',d.departure)]):'<p>Référence absente du tableau retourné.</p>')
         +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non projeté')]))
         +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['id','supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
         +card('Documents & notifications · registre',latest.comms,communicationsEvidence)
-         +Object.keys(crossed).filter(key=>key!=='supplier'||step==='G04').map(key=>crossCard(key,latest)).join('')+'</div>'+delta()+trace():'');
+         +Object.keys(crossed).filter(key=>key!=='supplier'||step==='G04').map(key=>crossCard(key,latest)).join('')+'</div>'+delta()+trace()+'</details>':'');
     }
     const result=async(fn)=>{
       const started=new Date().toISOString();
@@ -600,7 +710,9 @@
     const orderNotice = fullOrderList && listTab === 'Bloquées' ? '<p class="note">Commandes payées portant un blocage sourcing.</p>' : !fullOrderList && orders && listTab === 'Toutes' ? '<p class="note">Liste complète non projetée. Le serveur fournit ici les commandes prioritaires.</p>' : '';
     const table = !fullOrderList && orders && listTab !== 'Toutes' ? '<p class="note" data-projection="non-projete">Non projeté : aucune liste dédiée fournie par le serveur pour cet onglet.</p>'
       : entries.length ? businessList(cols,entries,visible) : '<p>Aucun résultat.</p>';
-    const body=direct+checkoutGuide+objectGuide+view.panel(orders&&!fullOrderList&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
+    const learnScopes=orders?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
+    const learnEntry=learnScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener" class="panel"><input type="hidden" name="learn" value="1"><strong>Découvrir Komerce · les 12 étapes métier</strong> <label>Marché <select name="market">'+learnScopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la visite guidée</button><p>Apprendre sans commande, sans action métier ni certification.</p></form>':'';
+    const body=learnEntry+direct+checkoutGuide+objectGuide+view.panel(orders&&!fullOrderList&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
     if(preserveList&&region){
@@ -798,6 +910,10 @@
   });
   if(window.parent===window&&orders&&typeof location!=='undefined'&&location.search){
     const params=new URLSearchParams(location.search),reference=params.get('observe'),code=params.get('market');
+    if(params.get('learn')==='1'){
+      if(!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)||!caps.markets?.some(m=>m.market_code===code)){main.textContent='Observation non autorisée.';return;}
+      learnGuide(code);return;
+    }
     if(params.has('observe_checkout')){
       if(!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)||!caps.markets?.some(m=>m.market_code===code)){main.textContent='Observation non autorisée.';return;}
       await observeCheckout(code);return;
