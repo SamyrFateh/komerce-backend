@@ -1,0 +1,33 @@
+# Mandat Work — V44 par poste métier
+
+## Références
+- PR unique de reprise : https://github.com/SamyrFateh/komerce-backend/pull/5840
+- Branche : `gpt/v44-functional-workspaces`
+- Mock autonome interactif : `docs/recette/v44/mock-portail-par-poste.html` (ouvrir dans Chromium local, hors serveur).
+- PR #5839 : correctifs contextuels Expéditions/Douane à examiner et intégrer sans double implémentation.
+- Chantier G6 #5815 indépendant : conserver ses preuves, ne pas rejouer les acquis.
+
+## Doctrine validée
+Un profil existant = son poste. Pas de nouveau rôle, matrice d'affectation ou cumul de fonctions dans ce lot. Les habilitations serveur déterminent exclusivement les lectures et gestes. Le mock est une référence de présentation, pas un moteur d'état, un modèle d'autorisation ou une source de données.
+
+Bandeau permanent, compact et horizontal : Sourcing & offre → Commande → Paiement → Achats fournisseurs → Hub (réception, contrôle, KomBox) → Transport international → Douane → Logistique locale → Réception relais → Remise client → Clôture financière. Repère import de référence : les autres parcours peuvent différer. Surbrillance du périmètre du poste, jamais un statut d'avancement fictif. Sur mobile, défilement horizontal ou version compacte. Pas de navigation vers une destination interdite.
+
+## Ordre d'exécution
+1. Hub : finaliser le Kanban existant, colonnes commandes/achats/réception et contrôle/KomBox/expédition, suivi aval distinct. Vérifier engagements, paiements et fonctions réellement autorisées. Conserver multi-PO, scans, mode manuel, références et formulaires canoniques.
+2. Transitaire : files par étape et une action contextualisée sur un dossier relu. Après arrivée, consultation; la douane ne relève plus de lui.
+3. Douane : poste administratif existant (pas de nouveau rôle), dossier/justificatifs/droits/mainlevée; distinguer retenue et mainlevée. Logistique locale seulement après libération réelle. Réconcilier #5839.
+4. Relais : comptoir, recherche/scan, réception, remise, encaissement distinct; seulement le relais assigné.
+5. Finance : transactions, paiements autorisés, garde cash, rapprochements; devises réelles non additionnées.
+6. Sourcing : file/kanban de qualification à partir de lecteurs et gestes existants. Support : seulement si lecteur et droits réels; ne pas simuler de tickets.
+7. Direction et responsable marché : supervision consolidée, périmètres délégués, liens vers dossiers; aucune écriture implicite. Ne pas supprimer leurs destinations existantes.
+
+Navigation cible : Mon poste, Mes opérations, Mes exceptions, Mon historique lorsque les lecteurs existent. N'afficher ni historique vide trompeur, ni faux compteurs. Garder les accès de consultation et l'aide autorisés. Références cliquables; contexte marché/devise/objet maintenu. Une étape, un responsable, un geste. Pas de drag-and-drop qui simule une mutation. Utiliser les composants et writers existants; ne pas toucher à la maquette gelée.
+
+## Recette
+Travailler exclusivement en local, Chromium et PostgreSQL isolés, sans toucher staging/production. Utiliser les scripts locaux et les comptes de recette existants. Pour chaque profil : connexion réelle, bon poste initial, bandeau, absence des gestes hors périmètre, liens et retour, changement de marché autorisé, états vides/erreurs, mobile. Vérifier au moins une opération pertinente avec lecture serveur et preuve si nécessaire, sans rejouer les validations G6 déjà acquises. Vérifier que la recette guidée ouvre le poste correspondant à l'acteur et conserve ses identifiants. Préserver les chemins existants et les sélecteurs E2E ou adapter explicitement les tests.
+Publier les résultats et captures par poste dans la PR; lister KO et non testés, ne pas annoncer vert sans preuve. Aucun merge ni déploiement avant recette.
+
+## État de reprise
+Le socle de navigation et le bandeau desktop, ainsi que la séparation du Kanban Hub / suivi aval, sont déjà commités dans #5840. 1 536 combinaisons pures de navigation vérifiées antérieurement; contrôles syntaxiques réalisés. Jest/Chromium réel et intégration mobile restent à faire. Le mock autonome a été ajouté pour le handoff; il est une consolidation de la maquette de conversation, pas une copie pixel à pixel et n'a pas encore été testé en navigateur.
+
+**Livrable : V44 réorganisée, poste par poste, dans la même PR, avec preuves locales. D'abord simple, fonctionnel et lisible.**
