@@ -183,3 +183,24 @@ test('retest permits only complete archived fixture orders and refuses unknown o
    expect(()=>historicalRetestSha({...original,...drift},identity)).toThrow('LOCAL_RETEST_HISTORY_TARGET_DRIFT');
   }
  });
+
+test('historical M06 binds both legacy and G6-LOCAL to exact order scope and immutable assignment',async()=>{
+ const {readScope,scopeSql,purchaseProof}=require('../../scripts/recette/local/m06-simulation-contract');
+ const order={id:'order-1',reference:'KM-IT01-TEST000'};
+ const legacy={simulation_scope:null,marked:true,wallet:0,scope_event:false};
+ const local={...legacy,simulation_scope:'G6-LOCAL',scope_event:true};
+ const read=async row=>readScope({query:async(sql,args)=>{
+  expect(args).toEqual([order.id,order.reference]);
+  expect(sql).toContain('simulation_scope_assigned');
+  return {rows:[row]};
+ }},order);
+ await expect(read(legacy)).resolves.toBeNull();
+ await expect(read(local)).resolves.toBe('G6-LOCAL');
+ for(const drift of [{simulation_scope:'G6-BUYER'},{scope_event:false},{marked:false},{wallet:1}]){
+  await expect(read({...local,...drift})).rejects.toThrow(/^LOCAL_M06_SIMULATION_/);
+ }
+ expect(scopeSql(null)).toBe('o.simulation_scope IS NULL');
+ expect(scopeSql('G6-LOCAL')).toBe("o.simulation_scope = 'G6-LOCAL'");
+ expect(purchaseProof(null,'po','ref')).toBe('SIMULATED-LOCAL-M06-PURCHASE-ref');
+ expect(purchaseProof('G6-LOCAL','po','ref')).toBe('SIM-LOCAL-ACHAT-po');
+});
