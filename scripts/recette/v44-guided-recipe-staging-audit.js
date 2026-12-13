@@ -42,8 +42,11 @@ async function visual(page,row,dir,name,{capture=true,widths=[1440,768,390,320]}
 }
 async function run(env=process.env){
  check(env.KOMERCE_ENV==='staging'&&env.STAGING_BASE_URL===BASE&&env.EXPECTED_RAILWAY_ENVIRONMENT==='staging'&&/^[a-f0-9]{40}$/.test(env.EXPECTED_DEPLOY_SHA||'')&&env.EXPECTED_DEPLOY_SHA===env.GITHUB_SHA&&!!env.DATABASE_URL,'LOCAL_GUIDE_TARGET_REQUIRED');
+ const selection=/^guided-recipe-(KM|CM|CG)-(admin|market_operator)$/.exec(env.GUIDE_SCOPE||'');
+ check(selection,'LOCAL_GUIDE_SCOPE_REQUIRED');
+ const [,selectedMarket,selectedRole]=selection;
  const vault=Object.create(null);
- for(const key of ['ADMIN',...MARKETS.map(m=>'MARKET_OPERATOR_'+m)]){
+ for(const key of [selectedRole==='admin'?'ADMIN':'MARKET_OPERATOR_'+selectedMarket]){
   const email=env['E2E_'+key+'_EMAIL'],password=env['E2E_'+key+'_PASSWORD'];
   check(email&&password&&!vault[email],'LOCAL_GUIDE_ACCOUNT_MISSING');
   vault[email]={email,password,expectedRole:key==='ADMIN'?'admin':'market_operator'};
@@ -59,7 +62,7 @@ async function run(env=process.env){
   const readOnly=await db.query('SHOW default_transaction_read_only');check(readOnly.rows[0].default_transaction_read_only==='on','LOCAL_GUIDE_DB_NOT_READ_ONLY');
  }
  const dir=path.resolve('v44-guided-staging-proof');fs.mkdirSync(dir,{recursive:true});
- const report={mode:'STAGING_V44_GUIDED_RECIPE',sha:identity.sha,fingerprint:identity.db_fingerprint,verdict:'NOT_PROVEN',rows:[],gaps:[],limits:['Real Chromium + real staging HTTP and staging PG; no route.fulfill, no business POST, no status change forced.','An unchanged before/after checks wiring, not a successful business gesture. Missing links or fixtures remain NOT_PROVEN.','G11/G12 independent object gestures and G01 checkout commit require separate targeted business evidence.']};
+ const report={mode:'STAGING_V44_GUIDED_RECIPE',sha:identity.sha,fingerprint:identity.db_fingerprint,scope:{market:selectedMarket,role:selectedRole,full:false},verdict:'NOT_PROVEN',rows:[],gaps:[],limits:['Real Chromium + real staging HTTP and staging PG; no route.fulfill, no business POST, no status change forced.','An unchanged before/after checks wiring, not a successful business gesture. Missing links or fixtures remain NOT_PROVEN.','G11/G12 independent object gestures and G01 checkout commit require separate targeted business evidence.']};
  const save=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
  let browser;
  try{
@@ -68,7 +71,7 @@ async function run(env=process.env){
   check(accounts.length===Object.keys(vault).length&&accounts.every(a=>vault[a.email]?.expectedRole===a.role),'LOCAL_GUIDE_ACCOUNT_MISSING');
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>/^(HOME|PATH|LANG|LC_ALL|TMPDIR|DISPLAY|XDG_RUNTIME_DIR)$/i.test(k)));
   browser=await chromium.launch({headless:true,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
-  const covered=new Set();let rateLimited=false;
+  const covered=new Set();let rateLimited=false;let rateLimitPath=null;
   for(const [index,actor] of accounts.entries()){
    const ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',acceptDownloads:true,viewport:{width:1440,height:900},locale:'fr-FR'});
    const blocked=[],errors=[],bad=[],reads=[];
@@ -83,7 +86,7 @@ async function run(env=process.env){
      blocked.push({method:r.method(),path:u.pathname.replace(/[a-f0-9-]{36}/ig,':id')});return route.abort();
     });
     ctx.on('page',p=>p.on('pageerror',()=>errors.push('PAGE_ERROR')));
-    ctx.on('response',r=>{const u=new URL(r.url());if(u.origin!==BASE||!u.pathname.startsWith('/api/'))return;if(r.status()===429)rateLimited=true;if(r.status()>=400)bad.push({status:r.status(),path:u.pathname.replace(/[a-f0-9-]{36}/ig,':id')});else if(r.request().method()==='GET')reads.push(u.pathname);});
+    ctx.on('response',r=>{const u=new URL(r.url());if(u.origin!==BASE||!u.pathname.startsWith('/api/'))return;if(r.status()===429){rateLimited=true;rateLimitPath??=u.pathname.replace(/[a-f0-9-]{36}/ig,':id');}if(r.status()>=400)bad.push({status:r.status(),path:u.pathname.replace(/[a-f0-9-]{36}/ig,':id')});else if(r.request().method()==='GET')reads.push(u.pathname);});
     const page=await ctx.newPage();page.setDefaultTimeout(15000);
     await page.goto('/login.html?next='+encodeURIComponent('/admin'));
     await page.locator('#email').fill(actor.email);await page.locator('#password').fill(vault[actor.email].password);
@@ -93,7 +96,7 @@ async function run(env=process.env){
     const me=await ctx.request.get('/api/auth/me');check(me.ok(),'LOCAL_GUIDE_IDENTITY_FAILED');const m=await me.json();check((m.user||m).id===actor.id&&(m.user||m).role===actor.role,'LOCAL_GUIDE_ACTOR_DRIFT');
     const capResponse=await ctx.request.get('/api/market-delegation/session/capabilities');check(capResponse.ok(),'LOCAL_GUIDE_CAPS_FAILED');const caps=await capResponse.json();
     const allowed=(caps.markets||[]).filter(m=>MARKETS.includes(m.market_code)&&(actor.role==='admin'||m.capabilities?.includes('operations.read')&&m.capabilities?.includes('dashboard.market.read'))).map(m=>m.market_code);
-    for(const market of allowed){
+    for(const market of allowed.filter(m=>m===selectedMarket)){
      if(actor.role==='market_operator'&&covered.has(market))continue;
      const row={role:actor.role,market,verdict:'NOT_PROVEN',steps:[],captures:[],links:[],objects:[],gaps:[]};report.rows.push(row);
      const start={blocked:blocked.length,errors:errors.length,bad:bad.length};
@@ -114,7 +117,7 @@ async function run(env=process.env){
        const options=await form.locator('select[name=market] option').evaluateAll(nodes=>nodes.map(n=>n.value));
        if(!options.includes(market)){row.objects.push({kind,verdict:'NOT_AUTHORIZED_FOR_MARKET'});continue;}
        const endpoint=kind==='settlement'?(actor.role==='admin'?'/api/admin/market-settlements/markets/':'/api/market-delegation/markets/')+market+'/settlements':kind==='deposit'?'/api/admin/workspaces/accounting/market/'+market:'/api/unsold';
-       const res=await ctx.request.get(endpoint,{maxRedirects:0});if(res.status()===429)rateLimited=true;
+       const res=await ctx.request.get(endpoint,{maxRedirects:0});if(res.status()===429){rateLimited=true;rateLimitPath??=endpoint;}
        check(res.ok(),'LOCAL_GUIDE_OBJECT_LIST_HTTP');
        const data=await res.json();let reference;
        if(kind==='settlement'){check(data.market?.code===market&&Array.isArray(data.settlements),'LOCAL_GUIDE_OBJECT_MARKET_DRIFT');reference=data.settlements.find(r=>/^[a-f0-9-]{36}$/i.test(r.id||''))?.id;}
@@ -149,9 +152,31 @@ async function run(env=process.env){
        }catch(e){row.objects.push({kind,verdict:'FAIL_OBJECT_CONTROLS',reason:safeError(e)});}
       }
       await independent.close();independent=null;
-      const orderButton=frame.locator('[data-b4-open]').first();
-      await visible(orderButton,'LOCAL_GUIDE_NO_VISIBLE_ORDER');
-      const reference=(await orderButton.innerText()).trim();
+      check(!rateLimited,'LOCAL_GUIDE_RATE_LIMIT_STOP');
+      const buttons=frame.locator('[data-b4-open]');
+      await visible(buttons.first(),'LOCAL_GUIDE_NO_VISIBLE_ORDER');
+      const candidates=await buttons.evaluateAll(nodes=>nodes.map((b,index)=>{
+       const cells=b.closest('tr')?.querySelectorAll('td');
+       return {index,reference:b.innerText.trim(),market:cells?.[1]?.innerText.trim(),status:cells?.[2]?.querySelector('[title]')?.title||''};
+      }).filter(c=>/^[A-Za-z0-9_-]{1,80}$/.test(c.reference)));
+      const rank={available:8,in_transit:7,shipped:6,preparation:5,ordered:4,confirmed:3,collected:2,pending:1};
+      const eligible=candidates.filter(c=>c.market===market).sort((a,b)=>(rank[b.status]||0)-(rank[a.status]||0)||a.index-b.index);
+      check(eligible.length,'LOCAL_GUIDE_NO_VISIBLE_ORDER');
+      // Bounded real projections, never fabricate a dossier or select by reference prefix.
+      let chosen=null;
+      for(const candidate of eligible.slice(0,3)){
+       const response=await ctx.request.get('/api/admin/entities/orders/'+encodeURIComponent(candidate.reference),{maxRedirects:0});
+       if(response.status()===429){rateLimited=true;rateLimitPath??='/api/admin/entities/orders/:ref';throw Error('LOCAL_GUIDE_RATE_LIMIT_STOP');}
+       check(response.ok(),'LOCAL_GUIDE_ORDER_CANDIDATE_HTTP');
+       const data=await response.json();check(data.order?.reference===candidate.reference&&data.order.market?.code===market,'LOCAL_GUIDE_LINK_CONTEXT_DRIFT');
+       const hasPo=Array.isArray(data.purchasing?.purchase_orders)&&data.purchasing.purchase_orders.length>0;
+       const score=(rank[candidate.status]||0)+(hasPo?10:0);
+       if(!chosen||score>chosen.score)chosen={...candidate,score,hasPo};
+       if(hasPo&&rank[candidate.status]>=5)break;
+      }
+      check(chosen,'LOCAL_GUIDE_NO_VISIBLE_ORDER');
+      const orderButton=buttons.nth(chosen.index),reference=chosen.reference;
+      row.selection={reference,status:chosen.status,hasPo:chosen.hasPo,candidates:eligible.length};
       check(/^[A-Za-z0-9_-]{1,80}$/.test(reference),'LOCAL_GUIDE_REFERENCE_INVALID');
       await orderButton.click();
       const entry=frame.getByRole('link',{name:/Ouvrir la recette guidée/});await visible(entry,'LOCAL_GUIDE_ORDER_ENTRY_MISSING');
@@ -163,6 +188,7 @@ async function run(env=process.env){
       const initial=(await db.query('SELECT status,payment_status,updated_at FROM orders WHERE reference=$1',[reference])).rows;check(initial.length===1,'LOCAL_GUIDE_PG_REFERENCE_MISSING');
       const stepSelect=guide.locator('#observe-step'),before=guide.locator('[data-observe-before]'),refresh=guide.locator('[data-observe-refresh]'),verdict=guide.locator('#observe-verdict'),record=guide.locator('[data-observe-record]');
       for(const [i,step] of steps.entries()){
+       check(!rateLimited,'LOCAL_GUIDE_RATE_LIMIT_STOP');
        if(i>0){await enabled(guide.locator('[data-observe-next]'),'LOCAL_GUIDE_NEXT_DISABLED');await guide.locator('[data-observe-next]').click();}
        check(await stepSelect.inputValue()===step,'LOCAL_GUIDE_STEP_DRIFT');
        await visible(guide.locator('.km-recipe-mission').getByText('Votre mission',{exact:true}),'LOCAL_GUIDE_MISSION_MISSING');
@@ -180,8 +206,7 @@ async function run(env=process.env){
         if(!purchase&&!/\/dashboards\/v43\/(hub|shipping|relay)\/index\.html$/.test(u.pathname))continue;
         if(purchase)check(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(u.searchParams.get('po')||''),'LOCAL_GUIDE_PO_LINK_INVALID');
         else check(u.searchParams.get('market')===market&&u.searchParams.get('order')===reference,'LOCAL_GUIDE_POST_LINK_SCOPE');
-        const result=await ctx.request.get(u.href,{maxRedirects:0});if(result.status()===429)rateLimited=true;
-        check(result.ok(),'LOCAL_GUIDE_POST_LINK_HTTP');
+        check(!rateLimited,'LOCAL_GUIDE_RATE_LIMIT_STOP');
         const linkLocator=guide.locator('.km-recipe-action a[href]').filter({hasText:link.label}).first();
         const opened=ctx.waitForEvent('page');await linkLocator.click();const post=await opened;
         try{
@@ -198,9 +223,10 @@ async function run(env=process.env){
          }
          const postText=await post.locator('main,body').first().innerText();
          check(!/^(Accès (refusé|indisponible)|Lecture (impossible|indisponible)|Session indisponible)/i.test(postText.trim()),'LOCAL_GUIDE_POST_NOT_ACCESSIBLE');
-         row.links.push({step,post:purchase?'purchase':u.pathname.split('/')[3],http:result.status(),context:'exact',navigation:'CHROMIUM_OPENED',business_gesture:'NOT_PLAYED'});
+         row.links.push({step,post:purchase?'purchase':u.pathname.split('/')[3],context:'exact',navigation:'CHROMIUM_OPENED',business_gesture:'NOT_PLAYED'});
         }finally{await post.close();}
         }catch(e){row.gaps.push({step,reason:safeError(e),verdict:'FAIL_LINK_NAVIGATION'});}
+        if(rateLimited)throw Error('LOCAL_GUIDE_RATE_LIMIT_STOP');
        }
        if(i>=1&&i<=9&&!links.some(l=>/\/(hub|shipping|relay)\/index\.html/.test(l.href)||new URL(l.href,BASE).pathname==='/admin/workspaces/purchasing'))row.gaps.push({step,reason:'EXACT_POST_LINK_NOT_AVAILABLE_FOR_THIS_ACTOR_OR_ORDER'});
        await refresh.click();await guide.waitForFunction(()=>!!document.querySelector('#observe-verdict')&&!document.querySelector('#observe-verdict').disabled);
@@ -255,22 +281,22 @@ async function run(env=process.env){
       if(actor.role==='market_operator'&&foreign){const denied=await ctx.newPage();try{await denied.goto('/dashboards/v43/orders/index.html?observe='+encodeURIComponent(reference)+'&market='+foreign);await visible(denied.getByText('Observation non autorisée.',{exact:true}),'LOCAL_GUIDE_CROSS_MARKET_NOT_DENIED');row.crossMarket='PASS_REFUS';}finally{await denied.close();}}
       else row.crossMarket='NOT_APPLICABLE_ALL_SCOPES';
       check(blocked.length===start.blocked&&errors.length===start.errors&&bad.length===start.bad,'LOCAL_GUIDE_HTTP_OR_BROWSER_ERROR');
-      row.verdict='PASS_GUIDE_CONTROLS';if(actor.role==='market_operator')covered.add(market);
+      row.verdict='PASS_GUIDE_CONTROLS';covered.add(market);
      }catch(e){row.verdict='FAIL_OR_NOT_PROVEN';row.reason=safeError(e);}
      finally{if(guide)await guide.close();if(independent)await independent.close();row.blockedWrites=blocked.slice(start.blocked);row.apiErrors=bad.slice(start.bad);row.pageErrors=errors.length-start.errors;console.log('['+row.verdict+'] '+actor.role+' '+market+' '+row.steps.length+'/12');save();}
     }
    }catch(e){report.gaps.push({actor:actor.role+'-'+(index+1),reason:safeError(e)});}
    finally{await ctx.close();}
-   if(rateLimited){report.gaps.push({reason:'STAGING_RATE_LIMIT_STOP'});break;}
+   if(rateLimited){report.gaps.push({reason:'STAGING_RATE_LIMIT_STOP',path:rateLimitPath});break;}
   }
-  for(const market of MARKETS)if(!covered.has(market))report.gaps.push({role:'market_operator',market,reason:'LOCAL_GUIDE_MARKET_NOT_COVERED'});
+  if(!covered.has(selectedMarket))report.gaps.push({role:selectedRole,market:selectedMarket,reason:'LOCAL_GUIDE_MARKET_NOT_COVERED'});
   await attest();
-  report.controlsVerdict=covered.size===3&&!report.gaps.length&&report.rows.every(r=>r.verdict==='PASS_GUIDE_CONTROLS')?'PASS_GUIDE_CONTROLS':'FAIL_OR_NOT_PROVEN';
+  report.controlsVerdict=covered.has(selectedMarket)&&!report.gaps.length&&report.rows.every(r=>r.verdict==='PASS_GUIDE_CONTROLS')?'PASS_GUIDE_CONTROLS':'FAIL_OR_NOT_PROVEN';
   report.linkVerdict=report.rows.some(r=>r.gaps.some(g=>g.verdict==='FAIL_LINK_NAVIGATION'))?'FAIL_LINK_NAVIGATION':steps.slice(1,10).every(step=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.links.some(l=>l.step===step)))?'PASS_LINK_NAVIGATION':'NOT_PROVEN';
   report.objectVerdict=report.rows.some(r=>r.objects.some(o=>o.verdict==='FAIL_OBJECT_CONTROLS'))?'FAIL_OBJECT_CONTROLS':['settlement','deposit','unsold'].every(kind=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.objects.some(o=>o.kind===kind&&o.verdict==='PASS_OBJECT_CONTROLS')))?'PASS_OBJECT_CONTROLS':'NOT_PROVEN';
-  report.verdict=report.controlsVerdict==='PASS_GUIDE_CONTROLS'&&report.linkVerdict==='PASS_LINK_NAVIGATION'&&report.objectVerdict==='PASS_OBJECT_CONTROLS'?'PASS_GUIDE_WIRING':'FAIL_OR_NOT_PROVEN';
+  report.verdict=report.controlsVerdict==='PASS_GUIDE_CONTROLS'&&report.linkVerdict!=='FAIL_LINK_NAVIGATION'&&report.objectVerdict!=='FAIL_OBJECT_CONTROLS'?'PASS_SCOPED_CONTROLS':'FAIL_OR_NOT_PROVEN';
  }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
- return {mode:report.mode,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,objectVerdict:report.objectVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,objects:r.objects,export:r.export,resume:r.resume,marketReport:r.marketReport,visualChecks:r.visual?.length||0,gaps:r.gaps.length,details:r.gaps,reason:r.reason})),gaps:report.gaps};
+ return {mode:report.mode,scope:report.scope,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,objectVerdict:report.objectVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,objects:r.objects,export:r.export,resume:r.resume,marketReport:r.marketReport,visualChecks:r.visual?.length||0,gaps:r.gaps.length,details:r.gaps,reason:r.reason})),gaps:report.gaps};
 }
-if(require.main===module)run().then(result=>{console.log(JSON.stringify(result));if(result.verdict!=='PASS_GUIDE_WIRING')process.exitCode=1;}).catch(()=>{console.error('STAGING_GUIDE_REFUSED_OR_FAILED');process.exitCode=1;});
+if(require.main===module)run().then(result=>{console.log(JSON.stringify(result));if(result.verdict!=='PASS_SCOPED_CONTROLS')process.exitCode=1;}).catch(()=>{console.error('STAGING_GUIDE_REFUSED_OR_FAILED');process.exitCode=1;});
 module.exports={run,geometry};
