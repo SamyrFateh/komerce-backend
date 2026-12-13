@@ -84,6 +84,18 @@ async function mountShipping({ main = document.getElementById('main'), market, e
     // Gestes de transit : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture après 2xx (aucune mise à jour locale).
     const events = embedded ? main : document;
     events.addEventListener('click', async ev => {
+      const row = renderEmbedded && embedded && ev.target.closest?.('[data-v44-journey-ref]');
+      if (row && main.contains(row)) {
+        const reader = row.closest('[data-wform="readJourney"]');
+        const pick = reader?.querySelector('select[name="reference"]');
+        const open = reader?.querySelector('[data-w="readJourney"]');
+        const ref = row.dataset.v44JourneyRef;
+        if (busy || !pick || !open || open.disabled || ![...pick.options].some(option => option.value === ref)) return;
+        pick.value = ref;
+        pick.dispatchEvent(new Event('change', { bubbles: true }));
+        open.click(); // Existing read path, including stale-action and server checks.
+        return;
+      }
       const b = ev.target.closest && ev.target.closest('[data-w]');
       if (!b || b.disabled || !state || state.denied) return;
       const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), W = window.V43ShippingWriter, out = form.querySelector('[data-w-out]');

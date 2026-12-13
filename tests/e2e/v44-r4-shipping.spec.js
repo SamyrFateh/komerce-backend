@@ -201,8 +201,10 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
   await page.getByRole('button', { name: 'Manifestes & preuves' }).click();
   const form = kind => page.locator('[data-wform=' + kind + ']');
   const reader = form('readJourney');
-  await reader.locator('[name=reference]').selectOption('INT-77');
-  await reader.locator('[data-w=readJourney]').click();
+  const queueRow = reader.locator('[data-v44-journey-ref="INT-77"]');
+  await expect(queueRow).toBeVisible();
+  await queueRow.click();
+  await expect(reader.locator('[data-v44-journey-ref="INT-77"]')).toHaveAttribute('aria-current','true');
   // La liste propose déjà INT-77 : seule l'apparition du manifeste prouve que le dossier est lu et le formulaire redessiné.
   await expect(page.getByText('Dossier actif : INT-77', { exact: true })).toBeVisible();
   await expect(form('boxScan').locator('[name=reference]')).toHaveValue('INT-77');

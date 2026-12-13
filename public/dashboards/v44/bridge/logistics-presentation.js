@@ -34,7 +34,19 @@
   const img=doc.createElement('img');img.className='thumb';img.alt='';img.width=48;img.height=48;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
   img.addEventListener('error',fallback,{once:true});img.src=url;host.append(img);return host;
  }
- const api=Object.freeze({progression,boxSummary,boxDetails,mediaUrl,productThumbnail});
+ // A clickable queue is an alternate presentation of the existing read selector.
+ // Its buttons request a read only; no transition or privilege is inferred.
+ function journeyQueue(rows,selected){
+  if(!Array.isArray(rows)||!rows.length)return '';
+  const groups=[[true,'À traiter'],[false,'Suivi et consultation']];
+  return '<div class="v44-journey-queue" aria-label="Files de dossiers">'+groups.map(([mine,title])=>{
+   const entries=rows.filter(row=>Boolean(row[2])===mine);
+   if(!entries.length)return '';
+   return '<section><h4>'+title+' · '+entries.length+'</h4><ul>'+entries.map(([ref,label])=>
+    '<li><button type="button" class="v44-journey-row" data-v44-journey-ref="'+escape(ref)+'"'+(ref===selected?' aria-current="true"':'')+'><strong>'+escape(ref)+'</strong><span>'+escape(label)+'</span><span class="v44-journey-open">Ouvrir ›</span></button></li>').join('')+'</ul></section>';
+  }).join('')+'</div>';
+ }
+ const api=Object.freeze({progression,boxSummary,boxDetails,mediaUrl,productThumbnail,journeyQueue});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  root.KomerceV44LogisticsPresentation=api;
 })(typeof window==='undefined'?globalThis:window);

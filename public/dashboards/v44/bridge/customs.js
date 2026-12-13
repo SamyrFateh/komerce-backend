@@ -48,8 +48,9 @@
     const amount = 'type="number" min="0" step="any" required';
     const reference = hidden('reference', shipment?.reference);
     const journeys = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference,
-      (row.stage === 'arrived' ? 'À traiter · ' : '') + row.reference + (row.stage ? ' · ' + stageLabel(row.stage) : '')]);
+      (row.stage === 'arrived' ? 'À traiter · ' : '') + row.reference + (row.stage ? ' · ' + stageLabel(row.stage) : ''), row.stage === 'arrived']);
     let controls = box('readJourney', 'Dossiers internationaux · Douane',
+      (window.KomerceV44LogisticsPresentation?.journeyQueue(journeys, shipment?.reference) || '') +
       pick('reference', 'Choisir un dossier international', journeys, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', shipment?.reference) +
         (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : ''), 'Ouvrir le dossier', !journeys.length);
     if (!shipment?.reference) return controls + '<p role="status">Ouvrez un dossier pour voir les opérations de douane attendues.</p>';

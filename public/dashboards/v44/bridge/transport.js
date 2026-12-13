@@ -88,12 +88,13 @@
     const rows = (state.journeys || []).filter(row => row?.reference).map(row => {
       const mine = roles[row.stage] && (state.role === 'admin' || roles[row.stage] === state.role);
       return [row.reference, (mine ? 'À traiter · ' : '') + row.reference +
-        (row.stage ? ' · ' + stageLabel(row.stage) + ' · ' + (owner[row.stage] || 'Responsable non projeté') : '')];
+        (row.stage ? ' · ' + stageLabel(row.stage) + ' · ' + (owner[row.stage] || 'Responsable non projeté') : ''), Boolean(mine)];
     });
     const ref = reference ? input('reference', 'Dossier international', 'required readonly value="' + escape(reference) + '"')
       : pick('reference', 'Choisir un dossier international', rows, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', active) +
         (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : '');
-    const reader = controls('readJourney', 'Dossiers internationaux', ref, 'Ouvrir le dossier', !reference && !rows.length);
+    const queue = !reference ? (window.KomerceV44LogisticsPresentation?.journeyQueue(rows, active) || '') : '';
+    const reader = controls('readJourney', 'Dossiers internationaux', queue + ref, 'Ouvrir le dossier', !reference && !rows.length);
     // Historical per-parcel action is distinct from international custody.
     const parcels = (state.transit.ready || []).concat(state.transit.inTransit || []).filter(row => row.parcel)
       .map(row => [row.parcel, row.parcel + ' · commande ' + (row.order || '—') + ' · ' + (row.units ?? 0) + ' article(s)']);
