@@ -450,39 +450,45 @@
       return '<section class="panel"><h2>Comparaison avant / après</h2><p>Avant : '+esc(before.at)+' · Après : '+esc(latest.at)+'. Différences observées, sans attribution automatique au geste exécuté.</p>'+table(pairs)+'</section>';
     };
     function guide(){
-      const selected=steps.find(s=>s[0]===step);
-      const canCompare=comparable();
-      return '<section class="panel"><h2>Parcours guidé · '+esc(step)+'</h2><label for="observe-step">Étape à observer</label> <select id="observe-step" '+(busy||before?'disabled':'')+'>'+steps.map(s=>'<option value="'+s[0]+'" '+(s[0]===step?'selected':'')+'>'+esc(s[0]+' · '+s[1])+'</option>').join('')+'</select>'
-        +'<p><strong>Étape '+(steps.indexOf(selected)+1)+' sur '+steps.length+'</strong> · '+esc(selected[2])+' · <a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?learn=1&amp;market='+encodeURIComponent(code)+'">Découvrir les 12 étapes</a></p>'
-        +'<progress max="'+steps.length+'" value="'+new Set(history.map(entry=>entry.step)).size+'" aria-label="Étapes ayant un constat humain"></progress><p class="muted">Étapes ayant un constat dans cette fenêtre, pas une certification.</p>'
-        +'<h3>'+esc(selected[1])+'</h3>'+knowledgeContent(selected)
-        +'<details><summary>Conditions de départ et effets à vérifier</summary>'+table([field('Acteur / poste réel',selected[2]),field('Préconditions à vérifier dans le poste',selected[3]),field('Effets attendus à vérifier',selected[4]),field('Contexte verrouillé',reference+' · '+code)])+'</details>'
-        +'<p class="note">Le guide ne valide ni les préconditions ni les droits de l’exécutant. Les postes et effets non projetés restent à auditer. Pour la création avant existence, utilisez la fenêtre G01 indépendante depuis la liste Commandes.</p>'
-        +'<h3>Pratiquer et observer</h3><p><strong>'+esc(!before?'1 · Préparer la lecture':!canCompare?'2 · Agir dans le poste autorisé puis relire':'3 · Comparer et consigner votre constat')+'</strong></p>'
-        +'<div class="toolbar"><button type="button" data-observe-refresh '+(busy?'disabled':'')+'>'+(!before?'Relire les sources':'Relire les effets')+'</button> <button type="button" data-observe-before '+(!latest||busy||before?'disabled':'')+'>Figer l’état avant</button></div>'
-        +(!before&&['G02','G03','G04','G05','G06','G07','G08','G09','G10'].includes(step)?'<p class="muted">Le lien vers le dossier exact s’affiche après avoir figé l’état avant, si votre session et les lectures serveur le permettent.</p>':'')
+      const selected=steps.find(s=>s[0]===step), index=steps.indexOf(selected);
+      const canCompare=comparable(), lesson=guideKnowledge[step];
+      const recorded=new Map(history.map(entry=>[entry.step,entry.verdict]));
+      const phase=!before?0:!canCompare?1:2;
+      return '<section class="panel km-recipe-guide"><div class="km-recipe-top"><div><p class="km-recipe-kicker">Parcours guidé · '+esc(step)+' · Étape '+(index+1)+' / '+steps.length+'</p><h2>'+esc(selected[1])+'</h2><p class="muted">'+esc(selected[2])+'</p></div><div><strong>'+recorded.size+' / '+steps.length+' étapes constatées</strong><progress max="'+steps.length+'" value="'+recorded.size+'" aria-label="Étapes ayant un constat humain"></progress><small>Constats humains, non certification</small></div></div>'
+        +'<nav class="km-recipe-nav" aria-label="Étapes de recette"><label for="observe-step">Choisir une étape</label><select id="observe-step" '+(busy||before?'disabled':'')+'>'+steps.map(s=>'<option value="'+s[0]+'" '+(s[0]===step?'selected':'')+'>'+esc(s[0]+' · '+s[1]+(recorded.has(s[0])?' · '+recorded.get(s[0]):''))+'</option>').join('')+'</select><button type="button" class="km-recipe-btn" data-observe-prev '+(busy||before||index===0?'disabled':'')+'>← Précédent</button><button type="button" class="km-recipe-btn" data-observe-next '+(busy||before||index===steps.length-1?'disabled':'')+'>Étape suivante →</button></nav>'
+        +'<div class="km-recipe-mission"><h3>Votre mission</h3><p>'+esc(lesson[1])+'</p><h3>Avant de commencer</h3><p>'+esc(selected[3])+'</p><h3>Résultat attendu</h3><p>'+esc(selected[4])+'</p><p class="km-recipe-vigilance"><strong>Attention :</strong> '+esc(lesson[2])+'</p></div>'
+        +'<ol class="km-recipe-phases" aria-label="Déroulement de l’étape">'+['Préparer','Réaliser le geste','Comparer et constater'].map((label,i)=>'<li '+(phase===i?'aria-current="step"':'')+'><span>'+(i+1)+'</span>'+esc(label)+'</li>').join('')+'</ol>'
+        +'<div class="km-recipe-action"><h3>'+esc(busy?'Lecture en cours…':!before?'1. Figer la situation initiale':!canCompare?'2. Ouvrir le poste et réaliser un seul geste':'3. Examiner les différences et consigner')+'</h3>'
+        +'<p>'+esc(!before?'L’état initial doit être relu et figé avant toute action.':!canCompare?'Le geste est réalisé uniquement dans le poste réel, avec les droits de son acteur. Revenez ici puis relisez.':'Vérifiez les effets attendus. Une source indisponible ou incomplète ne constitue pas une preuve.')+'</p>'
+        +'<div class="km-recipe-actions"><button type="button" class="km-recipe-btn '+(!before&&latest?'km-recipe-primary':'')+'" data-observe-before '+(!latest||busy||before?'disabled':'')+'>Figer l’état avant</button><button type="button" class="km-recipe-btn '+(before||!latest?'km-recipe-primary':'')+'" data-observe-refresh '+(busy?'disabled':'')+'>'+(!before?'Relire les sources':'Relire les effets')+'</button></div>'
+        +(!before&&['G02','G03','G04','G05','G06','G07','G08','G09','G10'].includes(step)?'<p class="muted">Les liens exacts deviennent disponibles après avoir figé l’avant, selon vos droits et les projections serveur.</p>':'')
         +purchaseLinks()+logisticsLinks()
-        +(step==='G01'?'<p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe_checkout=1&amp;market='+encodeURIComponent(code)+'">G01 : préparer le checkout avant création</a> (parcours indépendant).</p>':'')
-        +(['G11','G12'].includes(step)?'<p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1">Ouvrir le registre Commandes pour observer un objet indépendant</a>. Choisissez le marché et la référence exacte du dossier.</p>':'')
-        +(before?'<p>Avant figé pour '+esc(step)+' : '+esc(before.at)+'</p><button type="button" data-observe-reset '+(busy?'disabled':'')+'>Abandonner l’observation et effacer l’avant / le constat</button>':'')
-        +'<p><label for="observe-verdict">Constat humain (non certifiant)</label> <select id="observe-verdict" '+(!canCompare?'disabled':'')+'><option value="">Choisir après relecture</option>'+verdicts.map(v=>'<option value="'+v[0]+'" '+(verdict===v[0]?'selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></p>'
-        +'<button type="button" data-observe-record '+(!canCompare||!verdict||history.length>=maxHistory?'disabled':'')+'>Consigner le constat et préparer une nouvelle étape</button>'
-        +(history.length>=maxHistory?'<p>Limite du fil atteinte (50 constats). Aucun ancien constat n’est écrasé.</p>':'')
-        +'<p>Couverture de recette : À AUDITER. Aucun verdict ne vaut preuve de réception client, ni certification.</p></section>';
+        +(step==='G01'?'<p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe_checkout=1&amp;market='+encodeURIComponent(code)+'">Préparer le checkout avant création ↗</a> (parcours indépendant).</p>':'')
+        +(['G11','G12'].includes(step)?'<p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1">Ouvrir le registre des dossiers indépendants ↗</a>. Choisissez le marché et la référence exacte du dossier.</p>':'')
+        +(before?'<p class="muted">Avant figé pour '+esc(step)+' : '+esc(before.at)+'</p><button class="km-recipe-btn" type="button" data-observe-reset '+(busy?'disabled':'')+'>Abandonner cette observation</button>':'')
+        +'</div>'
+        +(canCompare?'<div class="km-recipe-result"><h3>Résultat de la lecture</h3>'+delta()+'</div>':'')
+        +'<div class="km-recipe-constat"><h3>Votre constat</h3><label for="observe-verdict">Constat humain (non certifiant)</label> <select id="observe-verdict" '+(!canCompare?'disabled':'')+'><option value="">Choisir après relecture</option>'+verdicts.map(v=>'<option value="'+v[0]+'" '+(verdict===v[0]?'selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select>'
+        +'<button class="km-recipe-btn km-recipe-primary" type="button" data-observe-record '+(!canCompare||!verdict||history.length>=maxHistory?'disabled':'')+'>Consigner le constat</button>'
+        +(history.length>=maxHistory?'<p>Limite du fil atteinte (50 constats). Aucun ancien constat n’est écrasé.</p>':'')+'<p class="muted">Couverture de recette : À AUDITER. Aucun verdict ne vaut preuve de réception client, ni certification.</p></div>'
+        +'<details><summary>Comprendre cette étape (facultatif)</summary>'+knowledgeContent(selected)+'</details></section>';
+    }
+    function selectStep(next){
+      if(busy||before||closed||!steps.some(s=>s[0]===next)||step===next)return;
+      step=next;latest=null;reset();message='Nouvelle étape : relisez les sources avant de figer l’avant.';draw();
     }
     function draw(){
-      main.innerHTML='<div class="heading"><div><h1>Observation systémique · '+esc(reference)+'</h1><p>Marché '+esc(code)+' · lecture seule · projections indépendantes</p></div></div>'
-        +'<p class="note">Gardez cette fenêtre ouverte à côté du poste métier. Figez l’état avant, réalisez le geste dans son vrai poste, puis relisez. Les lectures ne constituent pas une transaction atomique ni une certification. Une absence dans une file bornée ne prouve pas une absence d’événement.</p>'
+      main.innerHTML='<div class="km-recipe-shell"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>Suivre une commande</h1><p>Marché '+esc(code)+' · '+esc(reference)+' · Observation systémique en lecture seule</p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1">← Registre Commandes</a></div>'
+        +'<p class="km-recipe-status" role="status">'+esc(message)+'</p>'
         +guide()
-        +'<p role="status">'+esc(message)+'</p>'
-        +(latest?'<details class="panel" '+(comparable()?'open':'')+'><summary><strong>Détails techniques et preuves · lectures réelles</strong></summary><p>'+esc(latest.order.value.order.simulation_scope?'Recette : '+latest.order.value.order.simulation_scope:'Activité réelle · lecture seule')+' · '+esc(latest.at)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">'
+        +(latest?'<details class="panel km-recipe-proof"><summary><strong>Détails techniques et preuves · lectures réelles</strong></summary><p>Les lectures ne constituent pas une transaction atomique. Une absence dans une file bornée ne prouve pas une absence d’événement.</p><p>'+esc(latest.order.value.order.simulation_scope?'Recette : '+latest.order.value.order.simulation_scope:'Activité réelle · lecture seule')+' · '+esc(latest.at)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">'
         +card('Commande & paiement',latest.order,d=>table([field('État',d.order.status),field('Paiement',d.order.payment?.status),field('Relais',d.order.destination?.relais?.name),field('Jalon',d.control_position?.stage),field('Santé',d.control_position?.health),field('Dernier mouvement',d.order.updated_at)])+'<h3>Historique</h3><ul>'+lines(d.history||[],['status','created_at','note'])+'</ul>')
         +card('Notifications client · enregistrement et acquittement',latest.order,d=>notificationEvidence(d.notifications))
         +card('Hub · tableau canonique',latest.hub,d=>d?table([field('Étape',d.current_phase),field('État',d.current_status),field('Attendu',d.current_expected),field('Réception',d.reception),field('Départ',d.departure)]):'<p>Référence absente du tableau retourné.</p>')
         +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non projeté')]))
         +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['id','supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
         +card('Documents & notifications · registre',latest.comms,communicationsEvidence)
-         +Object.keys(crossed).filter(key=>key!=='supplier'||step==='G04').map(key=>crossCard(key,latest)).join('')+'</div>'+delta()+trace()+'</details>':'');
+         +Object.keys(crossed).filter(key=>key!=='supplier'||step==='G04').map(key=>crossCard(key,latest)).join('')+'</div></details>':'')+trace()+'</div>';
     }
     const result=async(fn)=>{
       const started=new Date().toISOString();
@@ -619,6 +625,8 @@
     main.addEventListener('click',event=>{
       if(closed)return;
       if(event.target.closest('[data-observe-refresh]')){void refresh();return;}
+      if(event.target.closest('[data-observe-prev]')){selectStep(steps[steps.findIndex(s=>s[0]===step)-1]?.[0]);return;}
+      if(event.target.closest('[data-observe-next]')){selectStep(steps[steps.findIndex(s=>s[0]===step)+1]?.[0]);return;}
       if(event.target.closest('[data-observe-clear-history]')&&!busy){history=[];draw();return;}
       if(event.target.closest('[data-observe-record]')){
         if(comparable()&&verdict&&history.length<maxHistory){
@@ -634,9 +642,7 @@
     });
     main.addEventListener('change',event=>{
       if(busy||closed)return;
-      if(event.target.id==='observe-step'&&!before&&steps.some(s=>s[0]===event.target.value)&&step!==event.target.value){
-        step=event.target.value;latest=null;reset();message='Nouvelle étape : relisez les sources avant de figer l’avant.';draw();
-      }
+      if(event.target.id==='observe-step')selectStep(event.target.value);
       if(event.target.id==='observe-verdict'&&before&&latest&&before!==latest&&(event.target.value===''||verdicts.some(v=>v[0]===event.target.value))){
         verdict=event.target.value;draw();
       }
