@@ -83,7 +83,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    require('./m06-stage-checkpoint').completedCampaign(cache,j.dir,identity,{historicalRetest:true});
   }
   if(mode==='resume')check(j,'LOCAL_NO_JOURNAL_TO_RESUME');
-  check(!j?.state.pending||(mode==='resume'&&((j.state.completed.length===4&&j.state.pending.stage_id==='M06_MANUAL_PURCHASE')||(j.state.completed.length===8&&j.state.pending.stage_id==='M06_SHIPMENT_HANDOVER')||(j.state.completed.length===9&&j.state.pending.stage_id==='M06_FORWARDER')||(j.state.completed.length===10&&j.state.pending.stage_id==='M06_CUSTOMS')||(j.state.completed.length===12&&j.state.pending.stage_id==='M06_CLIENT_PICKUP'))),'LOCAL_RECONCILIATION_REQUIRED');
+  check(!j?.state.pending||(mode==='resume'&&((j.state.completed.length===4&&j.state.pending.stage_id==='M06_MANUAL_PURCHASE')||(j.state.completed.length===8&&j.state.pending.stage_id==='M06_SHIPMENT_HANDOVER')||(j.state.completed.length===9&&j.state.pending.stage_id==='M06_FORWARDER')||(j.state.completed.length===10&&j.state.pending.stage_id==='M06_CUSTOMS')||(j.state.completed.length===12&&j.state.pending.stage_id==='M06_CLIENT_PICKUP')||(j.state.completed.length===13&&j.state.pending.stage_id==='M06_SAV_ORACLE'))),'LOCAL_RECONCILIATION_REQUIRED');
   if(!j?.state.completed.length){
    const d=await diagnose();
    check(d.visibility_ready===true,'LOCAL_BOUTIQUE_NOT_READY');
@@ -181,8 +181,9 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    const retryPurchase=mode==='resume'&&j.state.completed.length===4&&j.state.pending?.stage_id==='M06_MANUAL_PURCHASE';
    const retryForwarder=mode==='resume'&&j.state.completed.length===9&&j.state.pending?.stage_id==='M06_FORWARDER';
    const retryCustoms=mode==='resume'&&j.state.completed.length===10&&j.state.pending?.stage_id==='M06_CUSTOMS';
+   const retrySav=mode==='resume'&&j.state.completed.length===13&&j.state.pending?.stage_id==='M06_SAV_ORACLE';
    const retryPickup=mode==='resume'&&j.state.completed.length===12&&j.state.pending?.stage_id==='M06_CLIENT_PICKUP';
-   check(!j.state.pending||departureResume||retryPurchase||retryForwarder||retryCustoms||retryPickup,'LOCAL_RECONCILIATION_REQUIRED');
+   check(!j.state.pending||departureResume||retryPurchase||retryForwarder||retryCustoms||retryPickup||retrySav,'LOCAL_RECONCILIATION_REQUIRED');
    const g=groupFor(j.state.next_stage);check(g,'LOCAL_STAGE_ADAPTER_MISSING');
    transition='ATTEST_'+j.state.next_stage;await runtime();const completed=j.state.completed.map(c=>c.stage_id);
    const scope=g.name==='early'?{}:await bindScope();
@@ -194,7 +195,11 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    transition='BIND_ADAPTER_'+g.name.toUpperCase();const c=k=>accounts[k];
    const params={early:{accounts},receipt:{...c('hub'),director:c('director').email,directorPassword:c('director').password},kombox:c('hub'),departure:c('hub'),forwarder:c('forwarder'),customs:{actors:{admin:c('admin'),agent_hub:c('hub')}},relay:{actors:{admin:c('admin'),agent_relais:c('relay')}},pickup:{actors:{client:c('client'),agent_relais:c('relay')}},sav:{actors:{agent_relais:c('relay')}}}[g.name];
    const out=path.join(runRoot,g.name);
-   let purchaseResume=null,forwarderResume=null,customsResume=null,pickupResume=null;
+   let purchaseResume=null,forwarderResume=null,customsResume=null,pickupResume=null,savResume=null;
+   if(retrySav){
+    transition='RECONCILE_SAV_READ_ONLY';
+    savResume=require('./m06-stage-checkpoint').validateSavReadResume({out,state:j.state,reference:order.reference});
+   }
    if(retryPurchase){
     transition='RECONCILE_PURCHASE_SENT';
     check(simulationScope==='G6-LOCAL','LOCAL_PURCHASE_RESUME_SCOPE');
@@ -223,15 +228,19 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
     if(forwarderResume)forwarderResume.archived=archived;
     if(customsResume)customsResume.archived=archived;
     if(pickupResume)pickupResume.archived=archived;
+    if(savResume)savResume.archived=archived;
    }
    fs.mkdirSync(out);
-   const payload={...scope,...params,simulationScope,departureResume,komBoxOverlay:env.KOMERCE_RECIPE_HUB_OVERLAY_SHA256||null,qrOverlay:env.KOMERCE_RECIPE_HUB_QR_OVERLAY_SHA256||null,purchaseResume,writerOverlaySha:env.KOMERCE_RECIPE_HUB_WRITER_OVERLAY_SHA256||null,forwarderResume,customsResume,pickupResume,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,fingerprint:identity.db_fingerprint,sha:identity.sha,root,chrome:env.KOMERCE_RECIPE_CHROME,run:path.basename(runRoot),slow:450,pause:1,out,completed,
+   const payload={...scope,...params,simulationScope,departureResume,komBoxOverlay:env.KOMERCE_RECIPE_HUB_OVERLAY_SHA256||null,qrOverlay:env.KOMERCE_RECIPE_HUB_QR_OVERLAY_SHA256||null,purchaseResume,writerOverlaySha:env.KOMERCE_RECIPE_HUB_WRITER_OVERLAY_SHA256||null,forwarderResume,customsResume,pickupResume,savResume,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,fingerprint:identity.db_fingerprint,sha:identity.sha,root,chrome:env.KOMERCE_RECIPE_CHROME,run:path.basename(runRoot),slow:450,pause:1,out,completed,
     journal:{dir:j.dir,context:j.context,cache,name:g.name,group:g.stages}};
    transition='EXECUTE_'+g.name.toUpperCase();await closeDb();
    const child=await runActor(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'adapters',g.name+'.cjs')],{
     cwd:root,input:Buffer.from(JSON.stringify(payload)).toString('base64')+'\n',env:childEnv(),windowsHide:true});
    transition='VERIFY_JOURNAL_'+g.name.toUpperCase();j.state=journal.inspect(j.dir,j.context);
    emit();
+   if(j.state.pending&&savResume){
+    const failed=path.join(runRoot,'attempt-history','sav-recovery-'+Date.now());fs.renameSync(out,failed);fs.renameSync(savResume.archived,out);
+   }
    if(j.state.pending&&departureResume){
     const marker=path.join(runRoot,'m06-local-departure-'+order.reference+'.write-journal.json');
     if(hash(fs.readFileSync(marker))===departureResume.marker_sha256){const failed=path.join(runRoot,'attempt-history','departure-recovery-'+Date.now());fs.renameSync(out,failed);fs.renameSync(departureResume.archived,out);}
