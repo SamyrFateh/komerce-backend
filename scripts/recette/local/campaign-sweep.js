@@ -17,6 +17,7 @@ const quarantine=require('./campaign-quarantine');
 const diagnostic=require('./campaign-diagnostic-fence');
 const priceRecovery=require('./campaign-price-recovery');
 const revisionMigration=require('./campaign-revision-migration');
+const completedN16=require('./campaign-n16-completed');
 const check=(v,c)=>{if(!v)throw Error(c);};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
@@ -190,6 +191,14 @@ function executionIndices(cells){
  }
  return indices;
 }
+// Run independent admitted short paths before long physical chains. Preserve
+// the existing order within each partition (including source/inline pairs).
+function readyFirst(cells,rows){
+ const indices=executionIndices(cells),ready=new Set(rows.filter(r=>r.status==='READY').map(r=>r.key));
+ const short=new Set(['N23','N26a','N26b','N25','N28','N29','N27','N40','N39F1','N39F2','N33']);
+ const eligible=j=>ready.has(cells[j].key)&&short.has(cells[j].profile);
+ return [...indices.filter(eligible),...indices.filter(j=>!eligible(j))];
+}
 function reuseRelayAdmission(c,rows){
  return ['N19','N20','N24','N28','N31','N32','N33','N36','N38','N39F1','N39F2','N39F3','N40'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===(c.profile==='N33'?2:1)&&x.legs.every(z=>z.status==='READY'&&z.verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED')&&(c.profile!=='N33'||x.legs[0].variant_mode==='LOCAL_STOCK'&&x.legs[1].variant_mode==='IMPORT'));
 }
@@ -361,7 +370,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  const attest=async()=>{const v=await getHealth('/health/version'),h=await getHealth('/health');check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_SWEEP_TARGET_DRIFT');return v;};
  for(let j=0;j<cells.length;j++)if(r.cells[j].status==='PASS'){
   const x=r.cells[j];check(positive(cells[j],verifyProof(x),identity),'LOCAL_SWEEP_RETAINED_PROOF_SCOPE');
-  if(x.prior){const p=cells[j].key==='M06-C04-KM'?await priorC04(cache,cells[j],identity,env):priorStorefront(cache,cells[j],identity);check(p&&p.source===x.prior.source&&p.source_sha256===x.prior.sha256,'LOCAL_SWEEP_PRIOR_PROOF_DRIFT');}
+  if(x.prior){const p=cells[j].key==='M06-C04-KM'?await priorC04(cache,cells[j],identity,env):cells[j].key==='N16-KM'?await completedN16.prior(cache,cells[j],identity,env):priorStorefront(cache,cells[j],identity);check(p&&p.source===x.prior.source&&p.source_sha256===x.prior.sha256,'LOCAL_SWEEP_PRIOR_PROOF_DRIFT');}
  }
  // Import a completed independently re-read C04 before any new cell admission.
  const c04=cells.find(c=>c.key==='M06-C04-KM'),x04=r.cells.find(x=>x.key==='M06-C04-KM');
@@ -370,6 +379,16 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    const p=await priorC04(cache,c04,identity,env);
    if(p){x04.previous_classification={status:x04.status,reason:x04.reason||null};record(c04,x04,p.proof,p);save();console.log('[VERT CONSERVE] M06-C04-KM ; 14/14 operationnels ; N35 non valide');}
   }catch(e){x04.status='REVIEW_REQUIRED';x04.reason=clean(e);x04.blockers=[x04.reason];save();console.log('[PREUVE C04 A REVOIR - AUCUN REJEU] '+x04.reason);}
+ }
+ // A separately resumed N16 must be admitted before dispatching any new work.
+ const c16=cells.find(c=>c.key==='N16-KM'),x16=r.cells.find(x=>x.key==='N16-KM');
+ if(c16&&x16&&x16.status==='REVIEW_REQUIRED'&&identity.sha==='92517d7e43ada372e2467b28a72750caab55974d'&&identity.db_fingerprint==='fe7f91d374d2cd65f0834159'){
+  const p=await completedN16.prior(cache,c16,identity,env);
+  if(p){
+   check(x16.reason==='LOCAL_STOCK_UI_TIMEOUT'&&x16.attempts?.at(-1)?.ended_at,'LOCAL_N16_COMPLETED_LEDGER_SCOPE');
+   x16.previous_classification={status:x16.status,reason:x16.reason};record(c16,x16,p.proof,p);save();
+   console.log('[VERT CONSERVE] N16-KM ; 11/11 ; cinq refus et composition inchangée ; aucun rejeu');
+  }
  }
  // A new policy can reclassify only cells with no unresolved execution.
  // Preserve all previous direct passes, historical proofs, and review holds.
@@ -457,7 +476,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  let visited=0;
  const emitProgress=()=>{r.progress=progress(r,visited);save();const p=r.progress;console.log('[PROGRESSION] '+p.visited+'/'+p.total+' parcourues | reste '+p.remaining_to_visit+' a parcourir | '+p.covered+'/'+p.total+' couvertes ('+p.coverage_pct+'%) | '+p.remaining_to_prove+' a prouver | '+p.review+' revue | '+p.prereq+' prerequis | '+p.shared_pending+' dependances | '+passMetrics.direct_adapter_attempts+' tirs directs / '+passMetrics.suffix_adapter_attempts+' suffixes');};
  emitProgress();
- for(const j of executionIndices(cells)){
+ for(const j of readyFirst(cells,r.bulk_admission.rows)){
   let visitComplete=true;
   try{
   const c=cells[j],x=r.cells[j];
@@ -555,4 +574,4 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],price_recovery:r.price_recovery||null},null,2));
  return {report:file,pass_number:r.pass_number,summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],price_recovery:r.price_recovery||null,certified:false,verdict:r.verdict};
 }
-module.exports={priorC04,progress,interruptionCandidate,run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof,optimizationPlan};
+module.exports={readyFirst,priorC04,progress,interruptionCandidate,run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof,optimizationPlan};
