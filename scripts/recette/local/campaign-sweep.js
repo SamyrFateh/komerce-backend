@@ -202,9 +202,40 @@ function readyFirst(cells,rows){
 function reuseRelayAdmission(c,rows){
  return ['N19','N20','N24','N28','N31','N32','N33','N36','N38','N39F1','N39F2','N39F3','N40'].includes(c.profile)&&c.module==='./campaign-local-stock'&&Array.isArray(rows)&&rows.filter(x=>x.key===c.key).length===1&&rows.some(x=>x.key===c.key&&x.status==='READY'&&x.reason==null&&Array.isArray(x.legs)&&x.legs.length===(c.profile==='N33'?2:1)&&x.legs.every(z=>z.status==='READY'&&z.verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED')&&(c.profile!=='N33'||x.legs[0].variant_mode==='LOCAL_STOCK'&&x.legs[1].variant_mode==='IMPORT'));
 }
+function cleanN33Admissions(cache,names,i){
+ if(names.length!==2||names.some(n=>!/^g6-admission-N33-[a-f0-9-]{36}$/.test(n)))return false;
+ const rows=names.map(n=>{const f=path.join(cache,n,'journey.json');if(!fs.existsSync(f)||fs.existsSync(path.join(cache,n,'writes.jsonl')))return null;return read(f);});
+ return rows.every(p=>p?.scenario_id==='N33'&&p.market==='KM'&&p.sha===i.sha&&p.db_fingerprint===i.db_fingerprint&&p.external_effects===false&&p.certified===false&&Array.isArray(p.steps)&&!p.steps.length&&Array.isArray(p.writes)&&!p.writes.length&&!p.order&&(p.verdict==='LOCAL_ADMISSION_READY_NOT_EXECUTED'&&p.execution_authorized===false||p.verdict==='BLOCKED'&&p.failure?.stage==='PREFLIGHT'))&&new Set(rows.map(p=>p.variant_mode)).size===2&&rows.some(p=>p.variant_mode==='LOCAL_STOCK')&&rows.some(p=>p.variant_mode==='IMPORT')&&rows.some(p=>p.verdict==='BLOCKED');
+}
+async function recoverN33PreflightHold({r,cache,identity,env,file}){
+ if(!r.safety_hold)return false;
+ const x=r.cells.find(z=>z.key==='N33-KM'),a=x?.attempts?.at(-1);
+ // Only the observed pass-2 false positive, not arbitrary future safety holds.
+ if(identity.sha!=='92517d7e43ada372e2467b28a72750caab55974d'||identity.db_fingerprint!=='fe7f91d374d2cd65f0834159'||path.basename(path.dirname(file))!=='g6-local-campaign-70ef45f3-e9c0-4cca-a4eb-24f41d4d3516'||r.pass_number!==2||r.completed_pass!==true||r.pending_cell!==null||r.pending_write!==null||x?.status!=='REVIEW_REQUIRED'||x.reason!=='LOCAL_STOCK_VAULT_PAIR_MISSING_KM'||a?.runner_sha!=='b5eff626f1ec42e2d0efc1a54a7c3581d64c415c'||a.dispatch_state!=='ADAPTER_ENTERED'||a.status!=='REVIEW_REQUIRED'||a.reason!==x.reason)return false;
+ const start=Date.parse(a.started_at),end=Date.parse(a.ended_at);
+ check(Number.isFinite(start)&&Number.isFinite(end)&&end>=start&&end-start<120000&&!fs.existsSync(stockLock(cache,identity)),'LOCAL_N33_HOLD_SCOPE');
+ const names=['g6-admission-N33-047e21a0-5c5b-44ad-bf24-8aa852d7dd74','g6-admission-N33-73b78c15-ba9e-4aed-b598-e94e86b3b94c'];
+ check(cleanN33Admissions(cache,names,identity)&&names.every(n=>{const t=fs.statSync(path.join(cache,n,'journey.json')).mtimeMs;return t>=start-2000&&t<=end+2000;}),'LOCAL_N33_HOLD_ADMISSION_DRIFT');
+ // No execution report may have been created during this attempt.
+ check(!dirs(cache).filter(n=>n.startsWith('g6-local-')&&!n.startsWith('g6-local-campaign-')).some(n=>{const t=fs.statSync(path.join(cache,n)).birthtimeMs;return t>=start&&t<=end;}),'LOCAL_N33_HOLD_EXECUTION_DIR');
+ const req=require('node:module').createRequire(path.join(env.KOMERCE_RECIPE_RUNTIME,'package.json')),{Client}=req('pg');
+ const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:10000,options:'-c default_transaction_read_only=on'});
+ try{
+  await db.connect();
+  const {rows:[t]}=await db.query("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
+  require('./m06-stage-checkpoint').assertLocalDbIdentity(t,await req('./services/target-identity').computeDbFingerprint(db),identity.db_fingerprint);
+  const {rows:[z]}=await db.query("SELECT (SELECT count(*)::int FROM orders WHERE created_at BETWEEN $1::timestamptz AND $2::timestamptz) orders,(SELECT count(*)::int FROM product_market_price_draft_events WHERE created_at BETWEEN $1::timestamptz AND $2::timestamptz) price_events",[a.started_at,a.ended_at]);
+  check(z?.orders===0&&z.price_events===0&&!fs.existsSync(stockLock(cache,identity)),'LOCAL_N33_HOLD_PG_EFFECTS');
+ }finally{await db.end().catch(()=>{});}
+ const proof={kind:'N33_ADMISSION_ONLY_NO_WRITE',previous_hold:true,attempt:a.started_at,admission_sha256:names.map(n=>({name:n,sha256:hash(fs.readFileSync(path.join(cache,n,'journey.json')))})),checked_at:new Date().toISOString()};
+ r.safety_hold=false;(r.safety_hold_recoveries??=[]).push(proof);x.status='SAFE_RETRY';x.blockers=[];x.reason='LOCAL_N33_PREFLIGHT_NO_WRITE_RECONCILED';a.recovery=proof;
+ console.log('[VERT RECONCILIATION] N33 : deux admissions sans mutation ; verrou global leve sans modifier les commandes');
+ return true;
+}
 function safePrewrite(cache,before,c,i){
  if(fs.existsSync(stockLock(cache,i)))return false;
- const added=dirs(cache).filter(n=>!before.has(n)&&n.startsWith('g6-local-'));
+ const newDirs=dirs(cache).filter(n=>!before.has(n)),added=newDirs.filter(n=>n.startsWith('g6-local-'));
+ if(c.profile==='N33'&&c.market==='KM'&&added.length===0&&cleanN33Admissions(cache,newDirs,i))return true;
  if(added.length!==1)return false;
  const f=path.join(cache,added[0],'journey.json');
  if(!fs.existsSync(f))return false;
@@ -449,6 +480,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
   for(const old of diagnosticOrders){const fresh=await diagnostic.verifyFile(quarantineArgs,old.archive,r.cells);check(JSON.stringify(fresh)===JSON.stringify(old),'LOCAL_DIAGNOSTIC_ARCHIVE_DRIFT');}
  };
  if(interrupted){await attest();await verifyFrozen();await recoverPreDispatch(r,cache,identity,env,mode);save();}
+ if(mode==='dry-run'&&r.safety_hold){await attest();await verifyFrozen();if(await recoverN33PreflightHold({r,cache,identity,env,file}))save();}
  r.completed_pass=false;r.pass_number++;r.inventory=inventory;r.runner_revisions??=[];r.runner_revisions.push({pass:r.pass_number,sha:runnerSha});
  r.pending_write=await inspectPending(cache,identity,env);save();
  console.log('RAPPORT '+file);
@@ -526,7 +558,8 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
    else shared=verifyProof(r.cells[f1]);
   }
   try{isolated=isolatedPrior(cache,c,identity,env.KOMERCE_RECIPE_RUNTIME);}catch(e){blockers.push(clean(e));reason=reason||clean(e);}
-  const reuseAdmission=!reason&&reuseRelayAdmission(c,r.bulk_admission.rows);
+  // Actor availability changes after a successful withdrawal/SAV test.
+  const reuseAdmission=false;
   if(!reason&&c.module==='./campaign-local-stock'&&!reuseAdmission){
    const h=registry.handlers[c.profile],a=await require(h.module).admission({env:{...env},identity,getHealth,market:c.market,scenario:c.profile,configuration:c.config,importPrefix:['IMPORT','MIXED_MULTI_PO','MANUAL_IMPORT'].includes(h.family)});
    if(!a.ready){reason=a.legs.find(x=>x.status==='BLOCKED')?.reason||'LOCAL_BULK_ADMISSION_REQUIRED';blockers.push(reason);}
@@ -574,4 +607,4 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],price_recovery:r.price_recovery||null},null,2));
  return {report:file,pass_number:r.pass_number,summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],price_recovery:r.price_recovery||null,certified:false,verdict:r.verdict};
 }
-module.exports={readyFirst,priorC04,progress,interruptionCandidate,run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof,optimizationPlan};
+module.exports={cleanN33Admissions,recoverN33PreflightHold,readyFirst,priorC04,progress,interruptionCandidate,run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof,optimizationPlan};
