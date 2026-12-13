@@ -95,8 +95,8 @@ test('D2 duplicate copy is limited to observed readers and exact nonempty text',
   expect(sameHeadingText('Clients', 'Détail client')).toBe(false);
   expect(sameHeadingText('', '  ')).toBe(false);
 });
-test('D2 operations cards wrap without removing state and drill-down controls', () => {
-  expect(componentCss).toContain('main .ops52-flow');
+test('D2 legacy operations may wrap, but V44 retains the horizontal strip', () => {
+  expect(componentCss).toContain('main .ops52-flow:not([data-v44-post-load])');
   expect(componentCss).toContain('repeat(auto-fit,minmax(min(100%,9rem),1fr))');
   expect(componentCss).toContain('.ops52-col::after { content:none; }');
   expect(componentCss).not.toContain('display:none');
@@ -212,4 +212,20 @@ test('V44-M flat list preserves all five columns and does not target arbitrary d
   expect(mobileOrdersCss).toContain('[data-v44-mobile-order-filter] + [data-v44-mobile-order-tabs]');
   expect(mobileOrdersCss).toContain('min-height:44px');
   expect(mobileOrdersCss).not.toContain('overflow-x:hidden');
+});
+
+test('V44 preserves native horizontal supervision and Hub styling at every width', () => {
+  const read = p => require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../..', p), 'utf8');
+  const css = read('public/dashboards/v43/v43-compact.css');
+  const views = read('public/dashboards/v43/ops/ops-views.js');
+  const hub = read('public/dashboards/v44/bridge/transaction-forms.css');
+  expect(css).toBe(read('scripts/v43-front/compact.css'));
+  expect(views).toBe(read('scripts/v43-front/ops-views.js'));
+  expect(views).toContain("flow.dataset.v44PostLoad = ''");
+  expect(views).not.toContain('Charge par poste · commandes positionnées');
+  expect(views).not.toContain('v44-load-track');
+  expect(css).toMatch(/\[data-v44-post-load\]\.ops52-flow\s*\{[^}]*grid-template-columns:repeat\(6,minmax\(175px,1fr\)\)[^}]*overflow-x:auto/);
+  expect(css).toContain(".ops52-col:not(:last-child)::after { display:block; content:'→'; }");
+  expect(hub).toMatch(/#app \.board\.v21board\s*\{[^}]*grid-template-columns:repeat\(6,minmax\(175px,1fr\)\)/);
+  expect(hub).not.toContain('[data-v44-hub-workbench] > .lane .ticket');
 });
