@@ -258,6 +258,7 @@
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
           '<script src="/dashboards/canonical/js/purchasing-workspace.js"></script>' +
           '<script src="/dashboards/v44/bridge/logistics-presentation.js"></script>' +
+          '<script src="/dashboards/v44/bridge/hub-post.js"></script>' +
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
       const documentHtml = live ? decodeModule(source).replace('</head>',
         '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css">' +
