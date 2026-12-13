@@ -100,6 +100,9 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
   check(['M06_BUYER_V2_PASS','LOCAL_BUYER_CHROMIUM_PG_PASS'].includes(original.verdict)&&original.order_http?.status===201&&original.post_sent===1&&original.fixture?.quantity===3&&original.fixture?.product_id&&original.fixture?.sku_id&&original.fixture?.supplier_id,'LOCAL_BUYER_PROOF_INVALID');
   const buyerProof={...original,verdict:'M06_BUYER_V2_PASS',fixture:{...original.fixture,product_ref:'E2E-M06-DUO1-LOCAL'}};
   const order=buyerProof.order;
+  transition='VERIFY_SIMULATION_SCOPE';await runtime();
+  const simulationScope=await require('./m06-simulation-contract').readScope(db,order);
+  console.log('[VERT] Scope commande exact : '+(simulationScope||'historique NULL'));
   const bindScope=async()=>{
    transition='BIND_PO_QUERY';
    const p=await q(`SELECT po.id AS po_id,po.supplier_id,po.trigger_mode,pl.product_sku_id,pl.quantity,pl.confirmed_quantity,pl.supplier_unit_price,pl.supplier_currency
@@ -118,7 +121,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
   if(j.state.pending?.stage_id==='M06_SHIPMENT_HANDOVER'){
    transition='RECONCILE_DEPARTURE';
    await runtime();const scope=await bindScope();await closeDb();
-   j.state=require('./m06-stage-checkpoint').reconcileDeparture({...scope,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,
+   j.state=require('./m06-stage-checkpoint').reconcileDeparture({...scope,simulationScope,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,
     sha:identity.sha,fingerprint:identity.db_fingerprint,root,out:path.join(runRoot,'departure'),
     journal:{dir:j.dir,context:j.context,cache,name:'departure',group:['M06_SHIPMENT_HANDOVER']}});
    transition='VERIFY_RECONCILED_DEPARTURE';proofs=update();emit();
@@ -130,7 +133,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    const reportPath=path.join(runRoot,group.name,'report.json');
    const report=fs.existsSync(reportPath)?read(reportPath):null;
    await closeDb();const worker=spawnSync(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'m06-stage-oracle.js')],{
-    input:JSON.stringify({root,pg:env.KOMERCE_RECIPE_PG_PASSWORD,sha:identity.sha,fp:identity.db_fingerprint,stage:last.stage_id,order,fixture:buyerProof.fixture,report,po_id:proof.oracle?.po_id||null,director_email:EMAILS.director}),
+    input:JSON.stringify({root,pg:env.KOMERCE_RECIPE_PG_PASSWORD,sha:identity.sha,fp:identity.db_fingerprint,stage:last.stage_id,order,simulationScope,fixture:buyerProof.fixture,report,po_id:proof.oracle?.po_id||null,director_email:EMAILS.director}),
     encoding:'utf8',env:childEnv(),windowsHide:true,timeout:60000,maxBuffer:1024*1024});
    if(worker.error||worker.status!==0){
     const reason=String(worker.stderr||'').trim();
@@ -206,7 +209,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
     if(pickupResume)pickupResume.archived=archived;
    }
    fs.mkdirSync(out);
-   const payload={...scope,...params,forwarderResume,customsResume,pickupResume,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,fingerprint:identity.db_fingerprint,sha:identity.sha,root,chrome:env.KOMERCE_RECIPE_CHROME,run:path.basename(runRoot),slow:450,pause:1,out,completed,
+   const payload={...scope,...params,simulationScope,forwarderResume,customsResume,pickupResume,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,fingerprint:identity.db_fingerprint,sha:identity.sha,root,chrome:env.KOMERCE_RECIPE_CHROME,run:path.basename(runRoot),slow:450,pause:1,out,completed,
     journal:{dir:j.dir,context:j.context,cache,name:g.name,group:g.stages}};
    transition='EXECUTE_'+g.name.toUpperCase();await closeDb();
    const child=await runActor(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'adapters',g.name+'.cjs')],{
