@@ -50,6 +50,14 @@ function validatePurchaseSentResume({out,state,reference,poId,orderId}){
  check(!fs.existsSync(path.join(out,'scope.json')),'LOCAL_PURCHASE_RESUME_ALREADY_COMPLETED');
  return {intent_id:state.pending.intent_id,progress_sha256:hash(bytes),po_id:poId};
 }
+function validateSavReadResume({out,state,reference}){
+ const stage='M06_SAV_ORACLE',code='LOCAL_SAV_ELIGIBILITY_HTTP_404_RETURN_ORDER_NOT_FOUND';
+ check(state.completed.length===13&&state.completed.every((x,i)=>x.stage_id===ids[i])&&state.pending?.stage_id===stage&&state.next_stage===stage&&state.order?.order_reference===reference,'LOCAL_SAV_RESUME_SCOPE');
+ const pb=fs.readFileSync(path.join(out,'progress.json')),rb=fs.readFileSync(path.join(out,'report.json')),p=JSON.parse(pb),r=JSON.parse(rb),steps=p.steps||[];
+ check(p.reference===reference&&p.environment==='LOCAL_TECHNICAL_ONLY'&&p.certified===false&&steps.length===15&&steps.slice(0,13).every((x,i)=>x.id===ids[i]&&x.state==='PASS')&&steps[13].id===stage&&steps[13].state==='RUNNING'&&steps[14].id===stage&&steps[14].state==='FAIL'&&steps[14].reason===code+' / eligibility-get','LOCAL_SAV_RESUME_PROGRESS_DRIFT');
+ check(r.reference===reference&&r.environment==='LOCAL_TECHNICAL_ONLY'&&r.certified===false&&r.external_payment_executed===false&&r.verdict==='BLOCKED'&&Array.isArray(r.events)&&r.events.length===0&&r.pickup?.status==='collected'&&r.pickup.qty_collected===3&&r.pickup.session_status==='CONSUMED'&&r.pickup.collection_scans===1&&r.pickup.external_payments===0&&r.eligibility_http?.http===404&&r.eligibility_http.code==='RETURN_ORDER_NOT_FOUND'&&r.failure?.phase==='eligibility-get'&&r.failure.code===code&&!r.screen&&!r.form,'LOCAL_SAV_RESUME_REPORT_DRIFT');
+ return {intent_id:state.pending.intent_id,progress_sha256:hash(pb),report_sha256:hash(rb)};
+}
 function onStatus(input,id,state,progress,{reconciliation=false}={}){
  if(state==='FAIL')return;
  check(input.journal?.context&&input.journal?.dir&&input.journal?.cache&&input.journal?.group?.length,'LOCAL_CHILD_JOURNAL_REQUIRED');
@@ -58,6 +66,11 @@ function onStatus(input,id,state,progress,{reconciliation=false}={}){
  if(state==='PASS'&&st.completed.some(c=>c.stage_id===id))return; // verified predecessor, never new evidence
  check(j.group.includes(id),'LOCAL_CHILD_STAGE_NOT_BOUND_'+id);
  if(state==='RUNNING'){
+  if(id==='M06_SAV_ORACLE'&&input.savResume){
+   const old=validateSavReadResume({out:input.savResume.archived,state:st,reference:st.order.order_reference});
+   check(['intent_id','progress_sha256','report_sha256'].every(k=>old[k]===input.savResume[k]),'LOCAL_SAV_RESUME_INTENT_DRIFT');
+   return;
+  }
   if(id==='M06_SHIPMENT_HANDOVER'&&input.departureResume){
    const previous=validateAttachedDeparture({out:input.departureResume.archived,state:st,reference:st.order.order_reference,markerPath:departureMarker(input)});
    check(['dispatched','intent_id','progress_sha256','report_sha256','marker_sha256','shipment_id','shipment_ref','box_id','box_ref'].every(k=>previous[k]===input.departureResume[k]),'LOCAL_DEPARTURE_ATTACH_INTENT_DRIFT');
@@ -331,4 +344,4 @@ function assertRetestOrders(rows,campaigns,fixture,account){
   check(c.buyer.fixture.product_id===fixture.product_id&&c.buyer.fixture.sku_id===fixture.sku_id&&c.buyer.fixture.supplier_id===fixture.supplier_id&&r.reference===c.state.order.order_reference&&r.user_id===account.user_id&&r.relais_id===account.relais_id&&r.status==='collected'&&r.payment_status==='paid'&&Number(r.reference_v2_unit_count)===3&&r.collected_units===3&&r.collection_proofs===3,'LOCAL_RETEST_PREVIOUS_ORDER_NOT_CLOSED');
  }
 }
-module.exports={validateAttachedDeparture,validatePurchaseSentResume,historicalRetestSha,completedCampaign,retestHistory,assertRetestOrders,hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4,validatePickupCredentialOnly,waitPickupOrderCard,exactPickupV2Orders,exactPickupV2Result,validatePickupResume,inspectOpenPickup};
+module.exports={validateSavReadResume,validateAttachedDeparture,validatePurchaseSentResume,historicalRetestSha,completedCampaign,retestHistory,assertRetestOrders,hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4,validatePickupCredentialOnly,waitPickupOrderCard,exactPickupV2Orders,exactPickupV2Result,validatePickupResume,inspectOpenPickup};
