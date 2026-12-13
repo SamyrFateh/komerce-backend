@@ -27,7 +27,7 @@
       lane.dataset.v44OriginalLane = title;
       const model = classify(title);
       if (text.textContent.trim() !== model.label) text.textContent = model.label + ' ';
-      const count = heading.querySelector('.count')?.textContent.trim();
+      const count = heading.querySelector('.count, .v36-count')?.textContent.trim();
       return { lane, title, count: /^\d+$/.test(count || '') ? count : null, ...model };
     }).filter(Boolean);
     const downstream = lanes.some(lane => lane.downstream);
@@ -74,7 +74,7 @@
         scope.textContent = 'Suivi aval · consultation';
         button.append(scope);
       }
-      button.append(label);
+      button.prepend(label);
       button.addEventListener('click', () => {
         if (row.lane.isConnected) onFilter(filter === row.title ? null : row.title);
       });
