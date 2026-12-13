@@ -95,10 +95,12 @@
     delete main.dataset.unsoldId;
     main.innerHTML='<button data-stock-back>Retour au stock</button><p role="status">Lecture du dossier…</p>';
     try{
+      const actor=exactMarket?await read('/api/auth/me',signal):null;
+      if(exactMarket&&(!validId(actor?.id)||actor.role!==caps.role))throw Error('Dossier indisponible.');
       const data=await read('/api/unsold/'+encodeURIComponent(id),signal);
       if(signal.aborted)return;
       if(data?.id!==id||exactMarket&&data.market_code!==exactMarket)throw Error('Dossier indisponible.');
-      if(exactMarket){const current=await read('/api/market-delegation/session/capabilities',signal);if(signal.aborted)return;if(current?.role!==caps.role||current.central!==caps.central||!current?.destinations?.includes('stock')||!current.markets?.some(m=>m.market_code===exactMarket&&(current.role==='admin'&&current.central===true||current.role==='market_operator'&&m.capabilities?.includes('operations.read'))))throw Error('Dossier indisponible.');}
+      if(exactMarket){const current=await read('/api/market-delegation/session/capabilities',signal),me=await read('/api/auth/me',signal);if(signal.aborted)return;if(me?.id!==actor.id||me?.role!==current?.role||current?.role!==caps.role||current.central!==caps.central||!current?.destinations?.includes('stock')||!current.markets?.some(m=>m.market_code===exactMarket&&(current.role==='admin'&&current.central===true||current.role==='market_operator'&&m.capabilities?.includes('operations.read'))))throw Error('Dossier indisponible.');}
       let locked=false;
       if(expected){
         const confirmed=Object.entries(expected).every(([key,value])=>typeof value==='number'
