@@ -77,7 +77,7 @@ function onStatus(input,id,state,progress,{reconciliation=false}={}){
  if(reconciliation)validateDepartureArtifacts(input,p,report);
  else check(p.steps.at(-1)?.id===id&&p.steps.at(-1).state==='PASS','LOCAL_CHILD_PROGRESS_DRIFT');
  const worker=spawnSync(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'m06-stage-oracle.js')],{
-  input:JSON.stringify({root:input.root,pg:input.pg,sha:input.sha,fp:input.fingerprint,stage:id,order:input.buyerProof.order,fixture:input.buyerProof.fixture,report,po_id:input.po_id||progress.po_id||null,director_email:'e2e-hub-director@komerce.test'}),
+  input:JSON.stringify({root:input.root,pg:input.pg,sha:input.sha,fp:input.fingerprint,stage:id,order:input.buyerProof.order,simulationScope:input.simulationScope,fixture:input.buyerProof.fixture,report,po_id:input.po_id||progress.po_id||null,director_email:'e2e-hub-director@komerce.test'}),
   encoding:'utf8',env:childEnv(),windowsHide:true,timeout:60000,maxBuffer:1024*1024});
  if(worker.status!==0||worker.error){
   const reason=String(worker.stderr||'').trim();
