@@ -114,3 +114,11 @@ test('writer target rail uses the explicit effective projection, preserving unas
   ] } }, caps('agent_hub', ['hub']), null);
   expect(targets.fillable.map(x => x.rail)).toEqual(['SEA_STANDARD', null]);
 });
+
+// Physical closure is not the final QR verification / dispatch attestation.
+test.each(['PACKED','DISPATCHED','RECEIVED'])('KOMBOX %s: only DISPATCHED means verified', state => {
+  const box = v42.build({session:{role:'agent_hub'},board:{},dossiers:{KM:{boxes:[{reference:'KOM-BOX-TEST',state,shipment_ref:'EXP-2026-0010',contents:[]}]}}}).boxes[0];
+  expect(box.verified).toBe(state==='DISPATCHED');
+  expect(box.state).toBe(state==='RECEIVED'?'open':'sealed');
+  expect(box.ship).toBe('EXP-2026-0010');
+});

@@ -65,7 +65,7 @@
         const rail = RAIL[$first ? ($first.effective_transport_rail === undefined ? $first.requested_transport_rail : $first.effective_transport_rail) : $b.workshop?.rail] || null;
         const relay = ($first ? $first.relais_code : $b.workshop?.relay) ?? null;
         boxes.push({ id: $b.reference, group: groupOf(code, relay, rail), state: $b.state === 'PACKED' || $b.state === 'DISPATCHED' ? 'sealed' : 'open',
-          identified: true, weight: $b.gross_weight_kg ?? 0, verified: $b.state === 'PACKED' || $b.state === 'DISPATCHED', version: 0, ship: $b.shipment_ref || null, manifests: [] });
+          identified: true, weight: $b.gross_weight_kg ?? 0, verified: $b.state === 'DISPATCHED', version: 0, ship: $b.shipment_ref || null, manifests: [] });
         for (const $c of $b.contents || []) addUnits($c, $c.qty, 'packed', $b.reference, $c.qty);
       }
       for (const $f of $d.fillable || []) addUnits($f, $f.quantity, 'labelled', null, $f.issued_label_count || 0);
