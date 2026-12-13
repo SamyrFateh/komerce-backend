@@ -20,9 +20,9 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
   const user=uuid(),agent=uuid(),foreignAgent=uuid(),relay=uuid(),foreignRelay=uuid();
   const raceAgents=[uuid(),uuid()];
   const product=uuid(),importProduct=uuid(),stock=uuid();
-  const orders={local:uuid(),mixed:uuid(),unpaid:uuid(),relayA:uuid(),relayB:uuid(),restricted:uuid(),lockout:uuid(),race:uuid()};
-  const items={local:uuid(),mixedLocal:uuid(),mixedImport:uuid(),unpaid:uuid(),relayA:uuid(),relayB:uuid(),restricted:uuid(),lockout:uuid(),race:uuid()};
-  let app,token,foreignToken,clientToken,cleanup,cleanupClient,market;
+  const orders={local:uuid(),mixed:uuid(),unpaid:uuid(),relayA:uuid(),relayB:uuid(),restricted:uuid(),lockout:uuid(),race:uuid(),fault:uuid()};
+  const items={local:uuid(),mixedLocal:uuid(),mixedImport:uuid(),unpaid:uuid(),relayA:uuid(),relayB:uuid(),restricted:uuid(),lockout:uuid(),race:uuid(),fault:uuid()};
+  let app,token,foreignToken,clientToken,cleanup,cleanupClient,market,lostResponseSession=null,lostResponses=0;
   const refs=Object.fromEntries(Object.keys(orders).map(which=>[which,'E2E-LR-'+tag(which)]));
   const q=(sql,params=[])=>db.query(sql,params);
   const actorToken=id=>signAuthToken({id,role:'agent_relais'},{method:'e2e'});
@@ -106,17 +106,25 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
       [items.mixedLocal,orders.mixed,product,1,'LOCAL_STOCK'],
       [items.mixedImport,orders.mixed,importProduct,1,'IMPORT'],
       [items.unpaid,orders.unpaid,product,1,'LOCAL_STOCK'],
-      ...['relayA','relayB','restricted','lockout','race'].map(which=>[items[which],orders[which],product,1,'LOCAL_STOCK']),
+      ...['relayA','relayB','restricted','lockout','race','fault'].map(which=>[items[which],orders[which],product,1,'LOCAL_STOCK']),
     ];
     for(const row of lines)await q(
       'INSERT INTO order_items (id,order_id,product_id,quantity,price_kmf,fulfillment_source) VALUES ($1,$2,$3,$4,10000,$5)',row);
-    for(const which of ['local','mixed','relayA','relayB','restricted','lockout','race']) await q(
+    for(const which of ['local','mixed','relayA','relayB','restricted','lockout','race','fault']) await q(
       'INSERT INTO local_stock_allocations (local_stock_id,order_id,quantity,consumed_at) VALUES ($1,$2,$3,NOW())',
       [stock,orders[which],which==='local'?2:1]);
     token=actorToken(agent);
     foreignToken=actorToken(foreignAgent);
     clientToken=signAuthToken({id:user,role:'client'},{method:'e2e'});
     app=express();app.use(require('cookie-parser')());app.use(express.json());
+    // Fault injected only in the response transport, after the real route has committed.
+    app.use((req,res,next)=>{
+      if(lostResponseSession&&req.method==='POST'&&req.path==='/api/pickup/client-session/'+lostResponseSession+'/confirm'){
+        const sendJson=res.json.bind(res);
+        res.json=body=>{if(res.statusCode===200){lostResponseSession=null;lostResponses++;res.status(500);return sendJson({code:'TEST_RESPONSE_LOST_AFTER_COMMIT'});}return sendJson(body);};
+      }
+      next();
+    });
     app.use('/api/orders',require('../../routes/orders/status'));
     app.use('/api/pickup',require('../../routes/pickup-secret'));
     app.use((err,_req,res,_next)=>res.status(err.status||500).json({error:err.message}));
@@ -451,6 +459,33 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
        FROM pickup_client_sessions s LEFT JOIN pickup_client_session_items i ON i.session_id=s.id
        WHERE s.id=$1 AND i.order_id=$2 GROUP BY s.id`,[sessionId,orders.race]);
     expect(session).toEqual({status:'CONSUMED',selected:1});
+  });
+
+  test('G6 N28 — réponse HTTP 500 après commit : reprise sans double remise',async()=>{
+    const auth=actorToken(raceAgents[1]);
+    const received=await send('fault',auth);
+    expect(received.status).toBe(200);
+    const issued=await pickup('/credential',clientToken,{relais_id:relay});
+    expect(issued.status).toBe(201);
+    const opened=await pickup('/open',auth,{credential:issued.body.code});
+    expect(opened.status).toBe(200);
+    const sid=opened.body.sessionId;
+    expect((await pickup('/'+sid+'/scan',auth,{code:received.body.parcel_reference})).status).toBe(200);
+    lostResponseSession=sid;
+    try{
+      const failed=await pickup('/'+sid+'/confirm',auth,{});
+      expect(failed.status).toBe(500);
+      expect(failed.body).toEqual({code:'TEST_RESPONSE_LOST_AFTER_COMMIT'});
+      expect(lostResponses).toBe(1);
+    }finally{lostResponseSession=null;}
+    const committed=await receiptState('fault');
+    expect(committed.order_state.status).toBe('collected');
+    expect(committed.parcel_items).toMatchObject([{qty_collected:1}]);
+    expect(committed.scans.filter(s=>s.step==='collected')).toHaveLength(1);
+    const replay=await pickup('/'+sid+'/confirm',auth,{});
+    expect(replay.status).toBe(409);
+    expect(replay.body).toEqual({code:'PICKUP_SESSION_NOT_OPEN'});
+    expect(await receiptState('fault')).toEqual(committed);
   });
  });
 });
