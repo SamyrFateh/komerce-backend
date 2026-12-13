@@ -1,20 +1,14 @@
 /* Hub presentation only. The existing Kanban, cards and writers remain authoritative. */
 (function (root) {
   'use strict';
-  const labels = Object.freeze({
-    'Commandes clients': 'Commandes à préparer',
-    'Achats': 'Achats',
-    'Réception Hub': 'Réception & contrôle',
-    'Emballage': 'KomBox',
-    'Expédition': 'Expéditions',
-    'Réception Relais': 'Suivi aval · relais',
-    'Réceptions attendues': 'Réceptions attendues',
-  });
+  // The native headings are the business vocabulary; never invent a stage.
   function classify(title) {
-    return { label: labels[title] || title, downstream: title === 'Réception Relais' };
+    return { label: title, downstream: /^réception relais$/i.test(title) };
   }
   function visibleLanes(rows, mode, filter) {
-    const eligible = rows.filter(row => mode === 'follow' ? row.downstream : !row.downstream);
+    // Default view preserves the entire native board, including downstream visibility.
+    const eligible = mode === 'follow' ? rows.filter(row => row.downstream)
+      : mode === 'operations' ? rows.filter(row => !row.downstream) : rows;
     return filter && eligible.some(row => row.title === filter) ? eligible.filter(row => row.title === filter) : eligible;
   }
   function horizontalTracks(count) {
@@ -43,6 +37,7 @@
     board.dataset.v44HubWorkbench = '';
     board.dataset.v44HubMode=mode;
     for (const row of lanes) {
+      row.lane.dataset.v44HubScope = row.downstream ? 'follow' : 'native';
       row.lane.hidden = !visible.includes(row);
       row.lane.style.display = row.lane.hidden ? 'none' : '';
     }
@@ -56,6 +51,13 @@
     shortcuts.dataset.v44HubLaneShortcuts = '';
     shortcuts.setAttribute('role','group');
     shortcuts.setAttribute('aria-label','Accès aux files du Hub');
+    if (filter && eligible.some(row => row.title === filter)) {
+      const reset = app.ownerDocument.createElement('button');
+      reset.type = 'button';
+      reset.textContent = 'Toutes les étapes de cette vue';
+      reset.addEventListener('click', () => onFilter(null));
+      shortcuts.append(reset);
+    }
     for (const row of eligible) {
       const button = app.ownerDocument.createElement('button');
       button.type = 'button';
@@ -67,6 +69,11 @@
       }
       const label = app.ownerDocument.createElement('span');
       label.textContent = row.label;
+      if (row.downstream) {
+        const scope = app.ownerDocument.createElement('small');
+        scope.textContent = 'Suivi aval · consultation';
+        button.append(scope);
+      }
       button.append(label);
       button.addEventListener('click', () => {
         if (row.lane.isConnected) onFilter(filter === row.title ? null : row.title);
@@ -81,7 +88,7 @@
       controls.setAttribute('role', 'group');
       controls.setAttribute('aria-label', 'Vue du Kanban Hub');
       controls.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
-      for (const [value, label] of [['work', 'Mon poste'], ['operations','Mes opérations'], ['follow', 'Suivi aval (lecture)']]) {
+      for (const [value, label] of [['work', 'Vision générale'], ['operations','Mes opérations'], ['follow', 'Suivi aval (lecture)']]) {
         const button = app.ownerDocument.createElement('button');
         button.type = 'button';
         button.dataset.hubPostView = value;
