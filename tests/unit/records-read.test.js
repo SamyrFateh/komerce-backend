@@ -432,3 +432,51 @@ test('export du bilan : nouvelle lecture autorisée, contenu humain minimal et r
  };
  await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
 });
+
+test('reprise de bilan : données déclaratives seulement, refus du mauvais périmètre et nouveau baseline',async()=>{
+ const fixture=async function(boot,assert,AbortController,URLSearchParams){
+  const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+  const window={addEventListener(){}};window.parent=window;
+  const actor='00000000-0000-4000-8000-000000000001',reference='K123456';
+  const caps={role:'market_operator',central:false,destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
+  let reads=0,revoked=false;
+  const fetch=async(url,o)=>{const data=url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:caps):url.endsWith('/me')?{id:actor,role:caps.role}:url.includes('/entities/orders/')?(reads++,{order:{reference,market:{code:'KM'},status:'paid',simulation_scope:'RCT1'},history:[],notifications:[]}):null;if(!data)throw Error('unexpected GET');return {ok:true,json:async()=>data};};
+  const doc={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+  await boot({window,document:doc,fetch,location:{search:'?observe='+reference+'&market=KM'},AbortController,URLSearchParams});
+  const at='2026-12-13T00:00:00.000Z',report={format:'komerce-recipe-human-v1',certification:'NOT_PROVEN',market:'KM',order_reference:reference,simulation_scope:'RCT1',exported_at:at,stages:[{step:'G12',verdict:'FAKE_CERTIFIED'}],observations:[{step:'G01',verdict:'Concordance partielle constatée',after:at,comparison:'<img src=x onerror=alert(1)>'}]};
+  const flush=async()=>{for(let i=0;i<180;i++)await Promise.resolve()};
+  const upload=async(data)=>{const raw=JSON.stringify(data);events.change({target:{matches:k=>k==='[data-observe-import]',files:[{size:raw.length,text:async()=>raw}]}});await flush();};
+  await upload({...report,market:'CG'});assert(main.innerHTML.includes('Import refusé')&&!main.innerHTML.includes('Bilan de recette de la commande'),'foreign report rejected');
+  await upload({...report,simulation_scope:'REAL'});assert(main.innerHTML.includes('Import refusé'),'simulation mismatch');
+  const prev=reads;await upload(report);
+  assert(reads>prev&&main.innerHTML.includes('1 / 12 étapes constatées')&&main.innerHTML.includes('Importé'),'fresh order read, restored declarations');
+  assert(main.innerHTML.includes('Parcours guidé · G02')&&main.innerHTML.includes('Non joué'),'resume next stage');
+  assert(!main.innerHTML.includes('FAKE_CERTIFIED')&&!main.innerHTML.includes('onerror=alert')&&main.innerHTML.includes('Aucun état avant/après ni preuve technique restauré'),'ignore supplied totals and technical content');
+  assert(/data-observe-before disabled/.test(main.innerHTML),'fresh baseline not restored');
+  revoked=true;events.click({target:{closest:k=>k==='[data-observe-refresh]'?{}:null}});await flush();
+  assert(!main.innerHTML.includes('Bilan de recette de la commande')&&!main.innerHTML.includes('Importé'),'revocation purges imported history');
+ };
+ await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
+});
+
+test('bilan marché : consolidation de fichiers autorisés, doublons et simulation non confondus',async()=>{
+ const fixture=async function(boot,assert,AbortController,URLSearchParams){
+  const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+  const window={addEventListener(){}};window.parent=window;
+  const actor='00000000-0000-4000-8000-000000000001';
+  const caps={role:'market_operator',central:false,destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
+  let reads=[],revoked=false;
+  const fetch=async(url,o)=>{reads.push(url);const ref=url.split('/').pop();const data=url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:caps):url.endsWith('/me')?{id:actor,role:caps.role}:url.includes('/entities/orders/')?{order:{reference:ref,market:{code:ref==='K999999'?'CG':'KM'},simulation_scope:ref==='K123456'?'RCT1':null}}:null;if(!data)throw Error('unexpected GET');return {ok:true,json:async()=>data};};
+  await boot({window,document:{getElementById:()=>main,body:{dataset:{destination:'orders'}}},fetch,location:{search:'?market_bilan=1&market=KM'},AbortController,URLSearchParams});
+  const at='2026-12-13T00:00:00.000Z';
+  const report=(reference,scope,verdict)=>({format:'komerce-recipe-human-v1',certification:'NOT_PROVEN',market:'KM',order_reference:reference,simulation_scope:scope,exported_at:at,observations:[{step:'G01',verdict,after:at}]});
+  const a=report('K123456','RCT1','Écart constaté'),b=report('K654321',null,'Observation à compléter');
+  const upload=async(...data)=>{events.change({target:{matches:k=>k==='[data-market-report-files]',files:data.map(d=>{const raw=JSON.stringify(d);return {size:raw.length,text:async()=>raw}})}});for(let i=0;i<180;i++)await Promise.resolve();};
+  await upload(a,b);assert(main.innerHTML.includes('2 commande(s) · 24 étapes documentaires')&&main.innerHTML.includes('Simulation : RCT1')&&main.innerHTML.includes('Activité réelle'),'separate scope breakdown');
+  assert(reads.includes('/api/admin/entities/orders/K123456')&&reads.includes('/api/admin/entities/orders/K654321'),'both exact server reads');
+  await upload(a,a);assert(main.innerHTML.includes('Import refusé')&&!main.innerHTML.includes('2 commande(s)'),'duplicates rejected atomically');
+  await upload(a,report('K999999',null,'Écart constaté'));assert(main.innerHTML.includes('Import refusé')&&!main.innerHTML.includes('K123456'),'cross market clears all reports');
+  revoked=true;await upload(a,b);assert(main.innerHTML.includes('Import refusé')&&!main.innerHTML.includes('K654321'),'revocation prevents consolidation');
+ };
+ await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
+});
