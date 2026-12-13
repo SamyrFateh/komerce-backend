@@ -324,6 +324,29 @@ test('G11/G12 : autorité propre à l’objet, marché et fin de session', async
  await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
 });
 
+test.each([true,false])('G10 ouvre uniquement une commande projetée au relais (%s)',async exact=>{
+ const events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+ const window={addEventListener(){}};window.parent=window;
+ const actor={id:'00000000-0000-4000-8000-000000000001',role:'admin'};
+ const caps={role:'admin',central:true,destinations:['orders','relay'],markets:[{market_code:'KM',capabilities:[]}]};
+ const calls=[];
+ const fetch=async(url,o)=>{
+  calls.push([url,o?.method]);
+  const body=url.endsWith('capabilities')?caps:url.endsWith('/me')?actor:url.endsWith('/orders/K123456')?{order:{reference:'K123456',market:{code:'KM'}}}
+   :url==='/api/relay/orders?market=KM&reference=K123456&limit=100'?{orders:[{market_code:exact?'KM':'CG',reference:'K123456'}]}:null;
+  return {ok:!!body,json:async()=>body};
+ };
+ await vm.runInNewContext(code,{window,document:{getElementById:()=>main,body:{dataset:{destination:'orders'}}},
+  fetch,location:{search:'?observe=K123456&market=KM'},AbortController,URLSearchParams});
+ events.change({target:{id:'observe-step',value:'G10'}});
+ const click=key=>events.click({target:{closest:selector=>selector===key?{}:null}});
+ click('[data-observe-refresh]');await new Promise(setImmediate);click('[data-observe-before]');
+ const link='/relay/index.html?recette=G10&amp;market=KM&amp;order=K123456';
+ if(exact)expect(main.innerHTML).toContain(link);else expect(main.innerHTML).not.toContain(link);
+ expect(calls.map(([url])=>url)).toContain('/api/relay/orders?market=KM&reference=K123456&limit=100');
+ expect(calls.every(([,method])=>!method)).toBe(true);
+});
+
 test('G07 propose uniquement la KomBox corrélée par le dossier Hub avant le départ',async()=>{
  const events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
  const window={addEventListener(){}};window.parent=window;
