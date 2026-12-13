@@ -160,10 +160,11 @@ html[data-v44-physical-post] #scanDock {
 html[data-v44-physical-post] body:has(#app .scannerbar:not([hidden]) [data-do="phone-toggle"]:not([disabled])) #scanDock {
   display: none;
 }
-html[data-v44-physical-post] #app .board.v21board {
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
+html[data-v44-physical-post="hub"] #app .board.v21board {
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(175px,1fr));
+  grid-template-rows:auto; grid-auto-flow:column;
+  min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain;
 }
 html[data-v44-physical-post] #app :is(.v21po-right, .v21facet, .dispatch-panel, .table-wrap) {
   min-width: 0;
@@ -422,13 +423,8 @@ html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] {
   display:grid!important; grid-auto-flow:column; grid-template-rows:auto; gap:8px; align-items:start;
   overflow-x:auto; overscroll-behavior-x:contain; min-width:0; max-width:100%;
 }
-html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] > .lane {
-  min-width:0; background:#e9eef3; border-radius:7px; padding:9px;
-}
-html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] > .lane .ticket {
-  border:1px solid #dce3eb; border-radius:6px; background:#fff;
-  color:#182b3e; text-align:left; white-space:normal; overflow-wrap:anywhere; min-width:0;
-}
+/* Preserve native Kanban cards, including their warning and completion colors. */
+
 
 /* Relay mock: the actual pickup queue stays beside the selected session;
  * while a session is open only that dossier has operational controls. */
