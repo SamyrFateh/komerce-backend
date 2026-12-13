@@ -170,6 +170,31 @@ async function run({env,identity,attest}){
       check(exported.stages?.length===12&&exported.stages.every(r=>steps.includes(r.step)&&r.verdict==='Observation à compléter')&&exported.observations?.length===12,'LOCAL_GUIDE_EXPORT_VERDICT');
       check(exported.observations.every(r=>Object.keys(r).every(k=>['step','verdict','after'].includes(k))),'LOCAL_GUIDE_EXPORT_DATA_SCOPE');
       row.export='PASS_HUMAN_ONLY';await file.delete();
+      const upload={name:'recette.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exported))};
+      const resumed=await ctx.newPage();
+      try{
+       await resumed.goto(guide.url());
+       const input=resumed.locator('[data-observe-import]');await visible(input,'LOCAL_GUIDE_IMPORT_MISSING');
+       await input.setInputFiles(upload);
+       await visible(resumed.getByText('12 / 12 étapes constatées',{exact:true}),'LOCAL_GUIDE_IMPORT_PROGRESS');
+       await visible(resumed.getByText(/Bilan importé : constats déclaratifs/),'LOCAL_GUIDE_IMPORT_DISCLOSURE');
+       check(await resumed.locator('[data-observe-before]').isEnabled(),'LOCAL_GUIDE_IMPORT_BASELINE_NOT_FRESH');
+       const filename=actor.role+'-'+market+'-reprise.png';await resumed.screenshot({path:path.join(dir,filename),fullPage:true});row.captures.push(filename);
+       row.resume='PASS_DECLARED_ONLY';
+      }finally{await resumed.close();}
+      const consolidated=await ctx.newPage();
+      try{
+       await consolidated.goto('/dashboards/v43/orders/index.html?market_bilan=1&market='+market);
+       const input=consolidated.locator('[data-market-report-files]');await visible(input,'LOCAL_GUIDE_MARKET_REPORT_MISSING');
+       await input.setInputFiles(upload);
+       await visible(consolidated.getByRole('heading',{name:'1 commande(s) · 12 étapes documentaires'}),'LOCAL_GUIDE_MARKET_REPORT_COUNT');
+       await consolidated.locator('.km-recipe-market-order summary').click();await visible(consolidated.getByRole('link',{name:/Reprendre cette commande/}),'LOCAL_GUIDE_MARKET_REPORT_LINK');
+       const filename=actor.role+'-'+market+'-bilan.png';await consolidated.screenshot({path:path.join(dir,filename),fullPage:true});row.captures.push(filename);
+       await consolidated.locator('[data-market-report-files]').setInputFiles([upload,{...upload,name:'doublon.json'}]);
+       await visible(consolidated.getByText(/Import refusé :/),'LOCAL_GUIDE_MARKET_DUPLICATE');
+       check(!await consolidated.locator('.km-recipe-market-order').count(),'LOCAL_GUIDE_MARKET_STALE_REPORT');
+       row.marketReport='PASS_SCOPE_AND_DUPLICATE';
+      }finally{await consolidated.close();}
       const after=(await db.query('SELECT status,payment_status,updated_at FROM orders WHERE reference=$1',[reference])).rows;
       check(JSON.stringify(initial)===JSON.stringify(after),'LOCAL_GUIDE_PG_ORDER_CHANGED');
       const foreign=MARKETS.find(m=>!allowed.includes(m));
@@ -190,6 +215,6 @@ async function run({env,identity,attest}){
   report.objectVerdict=['settlement','deposit','unsold'].every(kind=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.objects.some(o=>o.kind===kind&&o.verdict==='PASS_OBJECT_CONTROLS')))?'PASS_OBJECT_CONTROLS':'NOT_PROVEN';
   report.verdict=report.controlsVerdict==='PASS_GUIDE_CONTROLS'&&report.linkVerdict==='PASS_LINK_NAVIGATION'&&report.objectVerdict==='PASS_OBJECT_CONTROLS'?'PASS_GUIDE_WIRING':'FAIL_OR_NOT_PROVEN';
  }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
- return {mode:report.mode,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,objectVerdict:report.objectVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,objects:r.objects,export:r.export,gaps:r.gaps.length,reason:r.reason})),gaps:report.gaps};
+ return {mode:report.mode,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,objectVerdict:report.objectVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,objects:r.objects,export:r.export,resume:r.resume,marketReport:r.marketReport,gaps:r.gaps.length,reason:r.reason})),gaps:report.gaps};
 }
 module.exports={run,geometry};
