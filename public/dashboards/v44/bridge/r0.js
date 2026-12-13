@@ -835,6 +835,13 @@
         return;
       }
       const customs = tab === 'En douane' && !reference && caps.role!=='agent_transitaire';
+      // The visible title describes the mounted reader, never the frozen mock's
+      // unrelated tab title (e.g. cost entry while displaying transport).
+      const shippingHeading = nativePanel.querySelector(':scope > h2');
+      if (shippingHeading) shippingHeading.textContent = customs
+        ? (delegatedCustoms ? 'Retenues douanières' : 'Dossiers douaniers')
+        : (reference ? 'Expédition · dossier international' : caps.role === 'agent_transitaire'
+          ? 'Poste transitaire' : 'Dossiers internationaux');
       const panelKey = customs ? market + ':customs' : market;
       if (!shippingPanels.has(panelKey)) {
         const root = document.createElement('div');
