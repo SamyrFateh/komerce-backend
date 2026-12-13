@@ -808,7 +808,10 @@
       const nativePanel = main.querySelector('.tabs + .panel');
       if (!nativePanel || nativePanel.dataset.v44ShippingMounted) return;
       nativePanel.dataset.v44ShippingMounted = 'true';
-      if (caps.role==='agent_transitaire') nativePanel.previousElementSibling.hidden=true;
+      if (caps.role==='agent_transitaire') {
+        nativePanel.previousElementSibling.hidden=true;
+        nativePanel.previousElementSibling.style.setProperty('display','none','important');
+      }
       if (delegatedCustoms) {
         const tabs = nativePanel.previousElementSibling;
         for (const control of tabs?.querySelectorAll('button') || []) {
