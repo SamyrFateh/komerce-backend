@@ -500,13 +500,14 @@
       const pairs=[...new Map((values||[]).map(pair=>[pair.shipment+'|'+pair.box,pair])).values()];
       for(const {shipment,box} of pairs){
         if(step==='G07'){
-          add('hub','Remise Hub · '+shipment+' · '+box,{shipment,box});
+          // The Hub handoff post requires an exact box in an open shipment, not a historical relay projection.
+          if((latest.hubUnits?.value||[]).some(pair=>pair.shipment===shipment&&pair.box===box&&pair.open===true))add('hub','Remise Hub · '+shipment+' · '+box,{shipment,box});
           add('shipping','Prise en charge Transitaire · '+shipment+' · '+box,{shipment,box});
         }
         if(step==='G08')add('shipping','Transport · '+shipment+' · '+box,{shipment,box});
         if(step==='G09')add('relay','Réception et tri · '+shipment+' · '+box,{shipment,box});
       }
-      if(step==='G10')add('relay','Retrait · '+reference);
+      if(step==='G10'&&latest.relayOrder?.state==='read'&&latest.relayOrder.value===reference)add('relay','Retrait · '+reference);
       return links.length?'<p>Fermez le poste ouvert pour retrouver cette étape et son avant. Le poste relit le dossier dans la session courante.</p><ul>'+links.join('')+'</ul>'
         :'<p>Aucun dossier exact accessible dans les projections relues pour cette étape.</p>';
     }
@@ -651,7 +652,7 @@
           }));
           return {rows:byPo.flat()};
         };
-        const [hub,ops,comms,finance,shipping,relay,supplier,hubUnits]=await Promise.all([
+        const [hub,ops,comms,finance,shipping,relay,supplier,hubUnits,relayOrder]=await Promise.all([
           session.destinations.includes('hub')?result(async()=>{
             const d=await request('/api/hub/board?market='+encodeURIComponent(code),signal);
             if(d.scope!=='HUB_GLOBAL'||!Array.isArray(d.markets)||!d.markets.includes(code)||!Array.isArray(d.orders)||(!isCentral&&(d.audience!=='MARKET_SCOPED'||d.markets.some(m=>m!==code))))throw Error('Périmètre Hub divergent');
@@ -709,7 +710,12 @@
             const detail=await request('/api/hub/dossier?market='+marketPath,signal);
             if(detail.market?.code!==code||!Array.isArray(detail.boxes))throw Error('Dossier Hub divergent.');
             return detail.boxes.filter(box=>allowedReference(box.reference)&&allowedReference(box.shipment_ref)
-              &&box.contents?.some(line=>line.order_ref===reference)).map(box=>({shipment:box.shipment_ref,box:box.reference}));
+              &&box.contents?.some(line=>line.order_ref===reference)).map(box=>({shipment:box.shipment_ref,box:box.reference,open:Array.isArray(detail.open_shipments)&&detail.open_shipments.some(ship=>ship.reference===box.shipment_ref)}));
+          }):statusResult('skipped'),
+          step==='G10'&&eligible&&session.destinations.includes('relay')?result(async()=>{
+            const d=await request('/api/relay/orders?market='+marketPath+'&reference='+encodeURIComponent(reference)+'&limit=100',signal);
+            if(!Array.isArray(d.orders)||!d.orders.some(row=>row.market_code===code&&row.reference===reference))throw Error('Commande non projetée au relais.');
+            return reference;
           }):statusResult('skipped')
         ]);
         if(signal.aborted||closed)return;
@@ -728,7 +734,7 @@
           message='Identité, périmètre ou autorité modifié : avant et constat effacés, fil effacé. Figez un nouvel état.';
         }else message='Sources relues. Les lectures indisponibles restent signalées.';
         context=nextContext;
-        latest={at:new Date().toISOString(),authority,scope,order,hub,ops,comms,finance,shipping,relay,supplier,hubUnits,destinations:end.destinations,purchaseAllowed:end.role==='admin'&&end.central===true&&end.contextual?.includes('purchase')};
+        latest={at:new Date().toISOString(),authority,scope,order,hub,ops,comms,finance,shipping,relay,supplier,hubUnits,relayOrder,destinations:end.destinations,purchaseAllowed:end.role==='admin'&&end.central===true&&end.contextual?.includes('purchase')};
       }catch{latest=null;purge();message='Accès ou commande indisponible. Les observations précédentes ont été effacées.';}
       finally{busy=false;if(!closed)draw();}
     }
