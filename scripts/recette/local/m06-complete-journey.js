@@ -23,11 +23,13 @@ const check=(v,code)=>{if(!v)throw Error(code)};
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 function groupFor(stage){return GROUPS.find(g=>g.stages.includes(stage))||null;}
 function assertAccounts(accounts){check(accounts&&Object.keys(EMAILS).every(k=>accounts[k]?.email===EMAILS[k]&&typeof accounts[k].password==='string'&&accounts[k].password.length>0),'LOCAL_FULL_CAMPAIGN_VAULT_REQUIRED');return accounts;}
-function journalState(cache,identity){
+function journalState(cache,identity,{historicalRetest=false}={}){
  const dir=path.join(cache,'m06-permanent-'+identity.db_fingerprint);
  if(!fs.existsSync(dir))return null;
  const initial=read(path.join(dir,'000000.json')).event.context;
- const context={...initial,scenario_id:'M06',market:'KM',sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
+ // A completed historical campaign may be inspected under its ORIGINAL SHA only for retest.
+ const historicalSha=historicalRetest?require('./m06-stage-checkpoint').historicalRetestSha(initial,identity):identity.sha;
+ const context={...initial,scenario_id:'M06',market:'KM',sha:historicalSha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
  return {dir,context,state:journal.inspect(dir,context)};
 }
 function assertGroupEvidence(root,proofs){
@@ -74,8 +76,12 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    const a=await q('SELECT u.id,u.role,EXISTS(SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=u.id) AS test_account FROM users u WHERE u.email=$1',[email]);
    check(a.length===1&&a[0].role===ROLES[key]&&(!['client','relay'].includes(key)||a[0].test_account===true),'LOCAL_ACTOR_PREFLIGHT_'+key.toUpperCase());
   }
-  transition='READ_JOURNAL';j=journalState(cache,identity);
-  if(mode==='retest')check(j?.state.completed.length===14&&!j.state.pending,'LOCAL_RETEST_REQUIRES_COMPLETED_CAMPAIGN');
+  transition='READ_JOURNAL';j=journalState(cache,identity,{historicalRetest:mode==='retest'});
+  if(mode==='retest'){
+   check(j?.state.completed.length===14&&!j.state.pending,'LOCAL_RETEST_REQUIRES_COMPLETED_CAMPAIGN');
+   // Verify original summary, proof hashes and artifacts before any operation on the old run.
+   require('./m06-stage-checkpoint').completedCampaign(cache,j.dir,identity,{historicalRetest:true});
+  }
   if(mode==='resume')check(j,'LOCAL_NO_JOURNAL_TO_RESUME');
   check(!j?.state.pending||(mode==='resume'&&((j.state.completed.length===8&&j.state.pending.stage_id==='M06_SHIPMENT_HANDOVER')||(j.state.completed.length===9&&j.state.pending.stage_id==='M06_FORWARDER')||(j.state.completed.length===10&&j.state.pending.stage_id==='M06_CUSTOMS')||(j.state.completed.length===12&&j.state.pending.stage_id==='M06_CLIENT_PICKUP'))),'LOCAL_RECONCILIATION_REQUIRED');
   if(!j?.state.completed.length){
@@ -108,7 +114,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
     steps:ids.map(id=>({id,state:j.state.completed.some(c=>c.stage_id===id)?'PASS':j.state.pending?.stage_id===id?'RECONCILE_REQUIRED':'PENDING'})),
     next_stage:j.state.next_stage,verdict:j.state.completed.length===14?'LOCAL_M06_TECHNICAL_14_OF_14':'NOT_PROVEN',full_chain_certified:false,external_effects:false};
     fs.writeFileSync(path.join(runRoot,'journey.json'),JSON.stringify(result,null,2));return result;};
-  transition='WRITE_SUMMARY';emit();
+  transition='WRITE_SUMMARY';if(mode!=='retest')emit(); // Never overwrite the historical summary with the current runtime SHA.
   if(j.state.pending?.stage_id==='M06_SHIPMENT_HANDOVER'){
    transition='RECONCILE_DEPARTURE';
    await runtime();const scope=await bindScope();await closeDb();
@@ -136,7 +142,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
   }
   if(mode==='retest'){
    transition='RETEST_PREFLIGHT';
-   const old=require('./m06-stage-checkpoint').completedCampaign(cache,j.dir,identity);
+   const old=require('./m06-stage-checkpoint').completedCampaign(cache,j.dir,identity,{historicalRetest:true});
    const archiveRoot=path.join(cache,'m06-permanent-history-'+identity.db_fingerprint);
    const archived=path.join(archiveRoot,j.context.run_id);
    check(!fs.existsSync(archived),'LOCAL_RETEST_ARCHIVE_ALREADY_EXISTS');
@@ -154,7 +160,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    fs.mkdirSync(archiveRoot,{recursive:true});
    const previousRun=j.context.run_id;
    fs.renameSync(j.dir,archived);
-   journal.create(j.dir,{...j.context,run_id:require('node:crypto').randomUUID()});
+   journal.create(j.dir,{...j.context,sha:identity.sha,run_id:require('node:crypto').randomUUID()});
    console.log('[VERT] CAMPAGNE PRECEDENTE ARCHIVEE '+previousRun+' — aucune donnee metier modifiee');
    // Re-enter the standard engine with a fresh journal, not a replay of a stage.
    env.KOMERCE_RECIPE_ACCOUNTS=JSON.stringify(accounts);
