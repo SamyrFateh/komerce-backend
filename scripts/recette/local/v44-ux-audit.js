@@ -63,7 +63,7 @@ async function run({env,identity,attest}){
    if(!actors.length){report.gaps.push({role,reason:'TEST_ACCOUNT_MISSING'});continue;}
    for(const [index,actor] of actors.entries()){
     const tag=role+'-'+(index+1),ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:sizes[0],locale:'fr-FR'});
-    let login=true,blocked=[],errors=[],http=[],external=0;
+    let login=true,blocked=[],errors=[],http=[],external=0,page,phase='route-guard';
     try{
      await ctx.route('**/*',async route=>{
       const r=route.request(),u=new URL(r.url());
@@ -73,36 +73,40 @@ async function run({env,identity,attest}){
       if(login&&r.method()==='POST'&&u.pathname==='/api/auth/login'&&b?.email===actor.email&&b.password===vault[actor.email].password){login=false;return route.continue();}
       blocked.push({method:r.method(),path:redact(u)});return route.abort();
      });
-     const page=await ctx.newPage();page.setDefaultTimeout(12000);
+     phase='create-page';page=await ctx.newPage();page.setDefaultTimeout(12000);
      page.on('pageerror',()=>errors.push('PAGE_ERROR'));
      page.on('response',r=>{const u=new URL(r.url());if(u.origin===BASE&&r.status()>=400&&u.pathname.startsWith('/api/'))http.push({path:redact(u),status:r.status()});});
-     await page.goto('/login.html?next='+encodeURIComponent('/admin'));
+     phase='login-page';await page.goto('/login.html?next='+encodeURIComponent('/admin'));
      await page.locator('#email').fill(actor.email);await page.locator('#password').fill(vault[actor.email].password);
-     const pending=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST');
+     phase='login-submit';const pending=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST');
      await page.locator('#btn-submit').click();check((await pending).status()===200&&!login,'LOCAL_AUDIT_LOGIN_FAILED');
-     await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html');
-     const meResponse=await ctx.request.get('/api/auth/me',{maxRedirects:0});check(meResponse.ok(),'LOCAL_AUDIT_IDENTITY_FAILED');const me=await meResponse.json(),user=me.user||me;
+     phase='login-redirect';await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html');
+     phase='session-identity';const meResponse=await ctx.request.get('/api/auth/me',{maxRedirects:0});check(meResponse.ok(),'LOCAL_AUDIT_IDENTITY_FAILED');const me=await meResponse.json(),user=me.user||me;
      check(user.id===actor.id&&user.role===role,'LOCAL_AUDIT_ACTOR_DRIFT');
-     const capsResponse=await ctx.request.get('/api/market-delegation/session/capabilities',{maxRedirects:0});check(capsResponse.ok(),'LOCAL_AUDIT_CAPS_FAILED');const caps=await capsResponse.json();
+     phase='session-capabilities';const capsResponse=await ctx.request.get('/api/market-delegation/session/capabilities',{maxRedirects:0});check(capsResponse.ok(),'LOCAL_AUDIT_CAPS_FAILED');const caps=await capsResponse.json();
      check(caps.role===role&&Array.isArray(caps.destinations),'LOCAL_AUDIT_CAPS_DRIFT');
-     const response=await page.goto('/admin');check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_AUDIT_NOT_V44');
-     const domainNav=page.getByRole('navigation',{name:'Domaines',exact:true});
+     phase='admin-navigation';const response=await page.goto('/admin');check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_AUDIT_NOT_V44');
+     // Native access is inside a closed details element. DOM attachment is not accessibility visibility.
+     const domainNav=page.locator('[data-v44-authorized-access] [aria-label="Domaines"]');
      // Wait for the authenticated shell to finish, not the frozen preview.
-     await page.locator('#v44-r0-curtain').waitFor({state:'detached'});
-     await domainNav.waitFor({state:'attached'});
+     phase='authenticated-shell';await page.locator('#v44-r0-curtain').waitFor({state:'detached'});
+     phase='domain-nav-attached';await domainNav.waitFor({state:'attached'});
      const sidebar=page.locator('[data-v44-post-sidebar]');
-     await sidebar.waitFor({state:'visible'});
+     phase='sidebar-visible';await sidebar.waitFor({state:'visible'});
      const placement=await sidebar.evaluate(n=>({position:getComputedStyle(n).position,left:n.getBoundingClientRect().left,width:n.getBoundingClientRect().width}));
      check(placement.position==='fixed'&&placement.left===0&&placement.width>=140&&placement.width<=200,'LOCAL_AUDIT_MOCK_SIDEBAR_MISMATCH');
      const allowed=(caps.markets||[]).map(m=>m.market_code);
      report.roleCoverage[role].push({actor:tag,markets:allowed,destinations:caps.destinations});
      if(hubOnly){
+      phase='hub-readonly';
       const row={actor:tag,role,key:'hub',market:null,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
       try{
        const model=compose(role,caps.destinations);
        const group=model?.groups.find(g=>g.keys.includes('hub'));
        check(group,'LOCAL_AUDIT_HUB_NOT_AUTHORIZED');
-       if(role==='admin'){
+       if(role==='agent_hub'){
+        await sidebar.locator('[data-v44-mock-entry="post"]').click();
+       }else{
         const extra=sidebar.locator('[data-v44-authorized-access]');
         if(!await extra.evaluate(n=>n.open))await extra.locator('summary').click();
         await domainNav.getByRole('button',{name:group.label,exact:true}).click();
@@ -125,13 +129,13 @@ async function run({env,identity,attest}){
        const snapshot=async(label,checkBoard=false)=>{
         await page.waitForTimeout(screenPause);
         const data=checkBoard?await lanes():[];
+        const file=tag+'-hub-'+label+'.png';await page.screenshot({path:path.join(dir,file),animations:'disabled',timeout:15000});
+        row.views.push({width:1440,capture:file,label,lanes:data});
         if(checkBoard){
          check(JSON.stringify(data.map(l=>l.title))===JSON.stringify(titles),'LOCAL_AUDIT_HUB_LANES_DRIFT');
          check(data.every(l=>/^\d+$/.test(l.count||'')),'LOCAL_AUDIT_HUB_COUNT_MISSING');
          check(data.every((l,i)=>Math.abs(l.top-data[0].top)<4&&(!i||l.left>data[i-1].left)),'LOCAL_AUDIT_HUB_NOT_HORIZONTAL');
         }
-        const file=tag+'-hub-'+label+'.png';await page.screenshot({path:path.join(dir,file),animations:'disabled',timeout:15000});
-        row.views.push({width:1440,capture:file,label,lanes:data});
        };
        await snapshot('overview',true);
        if(role==='agent_hub'){
@@ -331,7 +335,12 @@ async function run({env,identity,attest}){
      for(const row of report.rows.filter(r=>r.actor===tag&&r.discoveredTabs?.length>1))report.gaps.push({actor:tag,key:row.key,market:row.market,reason:'SUBTAB_NAVIGATION_REQUIRES_EXPLICIT_CASES',tabs:row.discoveredTabs});
      for(const key of caps.destinations.filter(k=>!seen.has(k)))report.gaps.push({actor:tag,key,reason:'CONTEXTUAL_DESTINATION_NOT_EXERCISED'});
      if(blocked.length)report.gaps.push({actor:tag,reason:'UNEXPECTED_WRITE_BLOCKED',count:blocked.length});
-    }catch(e){report.gaps.push({actor:tag,reason:/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'ACTOR_SESSION_FAILED'});}
+    }catch(e){
+     const gap={actor:tag,phase,reason:/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'ACTOR_SESSION_FAILED',errorType:e.name||'Error',http,blocked,pageErrors:errors.length};
+     // Never log raw Playwright error text: it can include a login input value.
+     if(page){try{gap.capture=tag+'-session-failure.png';if(!new URL(page.url()).pathname.includes('login'))await page.screenshot({path:path.join(dir,gap.capture),animations:'disabled',timeout:5000});else delete gap.capture;}catch{delete gap.capture;}}
+     report.gaps.push(gap);console.log('[FAIL] '+tag+' '+phase+' '+gap.reason+' '+gap.errorType);
+    }
     finally{await ctx.close();save();}
    }
   }
@@ -340,6 +349,6 @@ async function run({env,identity,attest}){
   if(mockOnly)report.gaps.push({reason:'FULL_COVERAGE_AND_VISUAL_COMPARISON_NOT_RUN'});
   report.verdict=report.rows.length&&report.rows.every(r=>r.verdict==='PASS')&&!report.gaps.length?(hubOnly?'PASS_HUB_READONLY':'PASS_READONLY_COVERAGE'):'FAIL_OR_NOT_PROVEN';
  }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
- return {mode:report.mode,verdict:report.verdict,scope:report.scope,sha:report.sha,report:path.join(dir,'report.json'),screens:report.rows.length,captures:report.rows.reduce((n,r)=>n+r.views.length+(r.failureCapture?1:0),0)+Object.values(report.roleCoverage).flat().filter(a=>a.entryCapture).length,failed:report.rows.filter(r=>r.verdict==='FAIL').length,gaps:report.gaps};
+ return {mode:report.mode,verdict:report.verdict,scope:report.scope,sha:report.sha,report:path.join(dir,'report.json'),screens:report.rows.length,captures:report.rows.reduce((n,r)=>n+r.views.length+(r.failureCapture?1:0),0)+report.gaps.filter(g=>g.capture).length+Object.values(report.roleCoverage).flat().filter(a=>a.entryCapture).length,failed:report.rows.filter(r=>r.verdict==='FAIL').length,gaps:report.gaps};
 }
 module.exports={run,geometry,groups,roles,sizes};
