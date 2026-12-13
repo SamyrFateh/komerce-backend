@@ -555,8 +555,19 @@
       }
     }
 
+    // Only the operational Hub agent; central and delegated consultation remain unchanged.
+    let hubPostMode = 'work';
+    function mountHubPost() {
+      if (view !== 'board' || !isAgent() || operator() || hubConsultation) return;
+      window.KomerceV44HubPost?.mount(app, hubPostMode, mode => {
+        hubPostMode = mode;
+        mountHubPost();
+      });
+    }
+
     function mountContracts() {
       if (!V || !S._hub) return;
+      mountHubPost();
       mountPreparation();
       if(view.startsWith('pack:')){
         const presentation=window.KomerceV44LogisticsPresentation;
