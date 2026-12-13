@@ -654,7 +654,8 @@
     window.addEventListener('pagehide',()=>{closed=true;controller?.abort();purge();latest=null;});
     await refresh();
   }
-  let market=central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab=orders?'Toutes':'Comptes',pending,searchTimer;
+  const requestedRecipeMarket=recipeMode?objectParams?.get('market'):null;
+  let market=marketCodes.includes(requestedRecipeMarket)?requestedRecipeMarket:central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab=orders?'Toutes':'Comptes',pending,searchTimer;
   let listReturn=null;
   const notProjected='<p class="note">Lecture indisponible pour ce périmètre.</p>';
   async function load(path,{preserveList=false}={}){
@@ -723,7 +724,8 @@
       : entries.length ? businessList(cols,entries,visible) : '<p>Aucun résultat.</p>';
     const learnScopes=orders?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
     const learnEntry=learnScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener" class="panel"><input type="hidden" name="learn" value="1"><strong>Découvrir Komerce · les 12 étapes métier</strong> <label>Marché <select name="market">'+learnScopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la visite guidée</button><p>Apprendre sans commande, sans action métier ni certification.</p></form>':'';
-    const body=learnEntry+direct+checkoutGuide+objectGuide+view.panel(orders&&!fullOrderList&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
+    const recipeEntry=orders&&fullOrderList&&!recipeMode&&(caps.markets||[]).some(m=>observationAllowed(caps,m.market_code))?'<section class="panel"><h2>Recette guidée</h2><p>Ouvrez une commande pour suivre son parcours ou préparez une recette avant création, un règlement, un dépôt ou un invendu.</p><a class="link" target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1'+(marketCodes.includes(market)?'&amp;market='+encodeURIComponent(market):'')+'">Préparer une recette indépendante ↗</a></section>':'';
+    const body=recipeEntry+learnEntry+direct+checkoutGuide+objectGuide+view.panel(orders&&!fullOrderList&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
     if(preserveList&&region){
@@ -813,10 +815,10 @@
     const title=orders?'Commande 360':'Client 360';
     const communications=communicationsContext()&&caps.destinations.includes('communications')&&window.parent!==window
       ?view.panel('Documents & notifications','<button class="link" data-record-command="communications">Ouvrir le registre</button>'):'';
-    const observation=orders&&validObservationLink(record?.order)?view.panel('Recette guidée · observation','<p>Observer les effets de cette commande dans les postes autorisés, avant et après un geste réel.</p><a class="link" target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe='+encodeURIComponent(record.order.reference)+'&amp;market='+encodeURIComponent(record.order.market.code)+'">Ouvrir la fenêtre d’observation</a>'):'';
+    const observation=orders&&validObservationLink(record?.order)?view.panel('Recette guidée','<p>Suivre les étapes métier, ouvrir les postes autorisés et consigner les effets avant / après.</p><a class="link" target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe='+encodeURIComponent(record.order.reference)+'&amp;market='+encodeURIComponent(record.order.market.code)+'">Ouvrir la recette guidée ↗</a>'):'';
     const scopeNote=!orders&&!central?'<p class="note">Fiche consolidée sur tous mes marchés autorisés. Retour à la liste du marché '+esc(market)+'.</p>':'';
     main.innerHTML='<button class="link" data-record-command="back">Retour aux '+(orders?'commandes':'clients')+'</button><h1>'+title+'</h1>'+
-      view.tabs(view.labels[id])+scopeNote+view.panel(esc(tab),orders?orderBody(view,record):clientBody(view,record))+communications+purchasingPanel(view)+observation;
+      observation+view.tabs(view.labels[id])+scopeNote+view.panel(esc(tab),orders?orderBody(view,record):clientBody(view,record))+communications+purchasingPanel(view);
   }
   function rememberList(key,kind){
     listReturn={market,page,search,listTab,key,kind,y:window.scrollY||0};
