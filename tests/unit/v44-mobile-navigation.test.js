@@ -244,3 +244,20 @@ test('V44 sourcing keeps the original full-width flow and indicators before doss
   expect(componentCss).toContain('.sl-metrics:not([data-v44-sourcing-layout] .sl-metrics)');
   expect(componentCss).toContain('.grid:not([data-v44-finance-indicators])');
 });
+
+test('V44: retain native order record identity and horizontal catalogue indicators',()=>{
+  const read=p=>require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../..',p),'utf8');
+  const orders=read('public/dashboards/v43/records/records-read.js');
+  const css=read('public/dashboards/v43/v43-compact.css');
+  const catalogue=read('public/dashboards/v43/catalog/catalog-boot.js');
+  const shell=read('public/dashboards/v44/bridge/r0.js');
+  expect(orders).toBe(read('scripts/v43-front/records-read.js'));
+  expect(css).toBe(read('scripts/v43-front/compact.css'));
+  expect(orders).toContain("esc(record.order.reference)");
+  expect(orders).toContain("esc(orderLabel(record.order.status))");
+  expect(orders).toContain("button.dataset.recordTab===listTab");
+  expect(css).toMatch(/#main\[data-v44-catalog-layout\] :is\(\.cg-metrics,\.km-market-metrics\)\s*\{[^}]*grid-auto-flow:column[^}]*overflow-x:auto/);
+  expect(catalogue).toContain("main.dataset.v44CatalogLayout=''");
+  expect(shell).toContain("['commerce','cash','ops','catalog'].includes(page) ? '?v44_shell=1'");
+  expect(componentCss).toContain('.cg-metrics:not([data-v44-catalog-layout] .cg-metrics)');
+});
