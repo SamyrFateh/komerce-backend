@@ -44,7 +44,13 @@ async function verify(x){
     (SELECT coalesce(sum(v.received_quantity),0)::int FROM v_purchase_line_progress v WHERE v.line_id=pl.id) received
     FROM purchase_orders po JOIN purchase_lines pl ON pl.purchase_order_id=po.id AND pl.cancelled_at IS NULL JOIN order_items i ON i.id=pl.order_item_id WHERE i.order_id=$1`,[id],'LOCAL_ORACLE_PO_NOT_UNIQUE');
    check(po.id===x.po_id&&po.trigger_mode==='manual'&&po.supplier_id===x.fixture.supplier_id&&po.product_sku_id===x.fixture.sku_id&&Number(po.quantity)===3&&Number(po.supplier_unit_price)===25&&po.supplier_currency==='AED'&&po.external_payments===0,'LOCAL_ORACLE_PO_DRIFT');
-   check(po.status===(since('M06_RECEIVING')?'hub_received':since('M06_MANUAL_PURCHASE')?'confirmed':'draft'),'LOCAL_ORACLE_PO_STATUS_DRIFT');
+   const sentResume=x.purchaseSentResume===true;
+   check(!sentResume||(at('HUB_COMMITMENT')&&scope===simulation.LOCAL),'LOCAL_ORACLE_PURCHASE_RESUME_SCOPE');
+   check(po.status===(sentResume?'notified':since('M06_RECEIVING')?'hub_received':since('M06_MANUAL_PURCHASE')?'confirmed':'draft'),'LOCAL_ORACLE_PO_STATUS_DRIFT');
+   if(sentResume){
+    const h=await one("SELECT sent_at,sent_channel,sent_note,supplier_order_id,(SELECT count(*)::int FROM supplier_execution_orders e WHERE e.purchase_order_id=p.id) external_orders FROM purchase_orders p WHERE p.id=$1",[po.id],'LOCAL_ORACLE_SENT_PO_MISSING');
+    check(h.sent_at&&h.sent_channel==='other'&&h.sent_note?.startsWith('[SIMULATED / LOCAL ONLY]')&&h.supplier_order_id==='SIM-LOCAL-'+po.id&&h.external_orders===0&&Number(po.confirmed_quantity||0)===0,'LOCAL_ORACLE_SENT_PO_DRIFT');
+   }
    const auth=await q("SELECT a.authorization_type,a.amount,a.currency,u.email FROM purchase_order_authorizations a JOIN users u ON u.id=a.decided_by WHERE a.purchase_order_id=$1",[po.id]);
    for(const [type,needed] of [['purchase_commitment',since('HUB_COMMITMENT')],['supplier_payment',since('M06_PAYMENT_AUTHORIZATION')]]){
     const records=auth.filter(a=>a.authorization_type===type);check(records.length===(needed?1:0)&&(!needed||Number(records[0].amount)===75&&records[0].currency==='AED'&&records[0].email===x.director_email),'LOCAL_ORACLE_AUTHORIZATION_DRIFT');
