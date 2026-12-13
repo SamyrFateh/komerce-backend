@@ -324,3 +324,11 @@ html[data-v44-physical-post] #app .table-wrap {
 .v44-journey-row .v44-journey-open { grid-column:2; grid-row:1/3; align-self:center; font-size:12px; }
 .v44-journey-row[aria-current="true"] { border-color:#08776b; background:#edf7f6; }
 @media(max-width:767px){ .v44-journey-queue .v44-journey-row { grid-template-columns:minmax(0,1fr); } .v44-journey-row .v44-journey-open { grid-column:1; grid-row:auto; } }
+
+/* Physical post context and direct access to the actual Kanban lanes. */
+[data-v44-hub-lane-shortcuts]{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
+[data-v44-hub-lane-shortcuts] button{min-height:36px;border:1px solid #dfe5ec;border-radius:6px;background:#fff;color:#08776b;font:inherit;font-weight:600;white-space:normal;cursor:pointer;padding:6px 10px}
+.v44-relay-post-context{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:10px 12px;margin:6px 0 10px;border:1px solid #dfe5ec;border-radius:8px;background:#f4f6f9;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.v44-relay-post-context span{color:#53677a;font-size:12px}
+[data-v44-relay-pickup-follow] > summary{cursor:pointer;font-weight:600;padding:8px 0}
+@media(max-width:767px){[data-v44-hub-lane-shortcuts] button{min-height:44px}.v44-relay-post-context{display:grid;gap:5px}}

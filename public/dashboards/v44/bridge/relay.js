@@ -213,13 +213,19 @@
           : '<label>Code de retrait <input id="pickupCode" type="password" maxlength="37" autocomplete="off"></label>' +
             btn('Vérifier le code', 'pickup-auth', current.ref, 'primary')) + '</section>';
       }
-      const cards = orders().filter(order => order.paid && (order.facts.ready > 0 || order.facts.handed > 0))
-        .map(order => '<article class="relay-order-card"><div class="row"><h3>' + esc(order.ref) + '</h3>' +
+      const eligible = orders().filter(order => order.paid && (order.facts.ready > 0 || order.facts.handed > 0));
+      const card = order => '<article class="relay-order-card"><div class="row"><h3>' + esc(order.ref) + '</h3>' +
           (order.facts.ready > 0 ? btn('Préparer la remise', 'pickup-open', order.ref, 'primary') : '') +
           '</div><div class="relay-order-counts"><div><strong>' + esc(order.facts.ready ?? 'Non projeté') +
           '</strong><small>Disponibles</small></div><div><strong>' + esc(order.facts.handed ?? 'Non projeté') +
-          '</strong><small>Remis au client</small></div></div></article>').join('');
-      return status('Remise client', cards || '<p>Aucune commande disponible.</p>');
+          '</strong><small>Remis au client</small></div></div></article>';
+      const ready = eligible.filter(order => order.facts.ready > 0);
+      const handed = eligible.filter(order => !(order.facts.ready > 0) && order.facts.handed > 0);
+      // A partially handed order with remaining ready units stays in the work queue.
+      // No claim that this limited server read is the full historical ledger.
+      return status('À remettre au client', ready.map(card).join('') || '<p>Aucune commande disponible.</p>') +
+        '<details class="card" data-v44-relay-pickup-follow><summary>Remises déjà attestées · lecture de la file actuelle</summary>' +
+        (handed.map(card).join('') || '<p>Aucune remise attestée dans cette lecture.</p>') + '</details>';
     }
 
     relayOrdersPanel = pickup;
@@ -288,6 +294,33 @@
     render = function () {
       project();
       nativeRender();
+      const postNav = app.querySelector('.v43-nav');
+      if (postNav) {
+        const description = {
+          tracking: ['Suivi des commandes','Rechercher un dossier de votre relais. Consultation sans geste physique.'],
+          desk: ['Comptoir Relais','Rechercher un dossier de votre relais.'],
+          tri: ['Réception & contrôle','Réceptionner et contrôler les articles avant leur remise au client.'],
+          pickup: ['Remise client','Vérifier le retrait puis attester uniquement les unités effectivement remises.'],
+          cash: ['Encaissements','Encaisser uniquement les commandes éligibles de votre relais.'],
+          sav: ['Retours & SAV','Traiter les retours avec les preuves et les droits du poste.'],
+          funds: ['Garde cash','Consulter et remettre les fonds selon les droits de votre session.'],
+          history: ['Historique','Consulter les preuves déjà disponibles.'],
+        }[tab()];
+        if (description) {
+          const context = app.ownerDocument.createElement('section');
+          context.className = 'v44-relay-post-context';
+          const title = app.ownerDocument.createElement('strong');
+          title.textContent = description[0];
+          const text = app.ownerDocument.createElement('span');
+          text.textContent = description[1];
+          context.append(title, text);
+          postNav.after(context);
+        }
+        for (const control of postNav.querySelectorAll('[data-do="v43-tab"]')) {
+          if (control.dataset.id === tab()) control.setAttribute('aria-current','page');
+          else control.removeAttribute('aria-current');
+        }
+      }
       if (physical()) {
         const nav = app.querySelector('.v43-nav');
         const scanner = app.querySelector('.scannerbar');

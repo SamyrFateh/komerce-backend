@@ -38,7 +38,27 @@
     // Preserve a horizontal Kanban on small screens; avoid blank grid tracks.
     if (lanes.length && visible.length) board.style.gridTemplateColumns =
       'repeat(' + visible.length + ', minmax(175px, 1fr))';
-    if (!downstream) return;
+    // Quick access uses the actual rendered lanes, not a second list or count.
+    // Rebuild on every native render or mode change, retaining the native cards.
+    toolbar.querySelector('[data-v44-hub-lane-shortcuts]')?.remove();
+    const shortcuts = app.ownerDocument.createElement('div');
+    shortcuts.dataset.v44HubLaneShortcuts = '';
+    shortcuts.setAttribute('role','group');
+    shortcuts.setAttribute('aria-label','Accès aux files du Hub');
+    for (const row of visible) {
+      const button = app.ownerDocument.createElement('button');
+      button.type = 'button';
+      button.textContent = row.label;
+      button.addEventListener('click', () => {
+        if (row.lane.isConnected && !row.lane.hidden) row.lane.scrollIntoView({block:'nearest',inline:'start'});
+      });
+      shortcuts.append(button);
+    }
+    if (visible.length) toolbar.append(shortcuts);
+    if (!downstream) {
+      toolbar.querySelector('[data-v44-hub-post-switch]')?.remove();
+      return;
+    }
     let controls = toolbar.querySelector('[data-v44-hub-post-switch]');
     if (!controls) {
       controls = app.ownerDocument.createElement('div');
