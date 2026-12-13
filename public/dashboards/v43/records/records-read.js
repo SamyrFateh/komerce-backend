@@ -472,7 +472,7 @@
       }catch{busy=false;if(!closed){message='Import refusé : fichier invalide, commande, marché, simulation ou autorité divergents.';draw();}}
     }
     function trace(){
-      if(busy||!context||!history.length)return '';
+      if(busy||!context||!history.length||!latest&&history.some(entry=>entry.source!=='imported'))return '';
       return '<section class="panel"><h2>Fil de recette · '+history.length+' constat(s)</h2><p>En mémoire dans cette fenêtre uniquement. Non certifiant ; aucune attribution automatique au geste.</p>'
         +history.map((entry,i)=>'<details><summary>'+esc((i+1)+' · '+entry.step+' · '+entry.verdict+' · '+entry.after+(entry.source==='imported'?' · Importé':''))+'</summary>'+entry.comparison+'</details>').join('')
         +'<button type="button" data-observe-clear-history>Effacer le fil de recette</button></section>';
