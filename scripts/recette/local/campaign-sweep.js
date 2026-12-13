@@ -65,6 +65,52 @@ function validatePickupEffectProof(c,p){
  const attempts=a?.attempts;
  return writes[0].key==='n28-http500'&&writes[0].state==='SIMULATED_NO_SERVER_REQUEST'&&writes[0].http===500&&writes[1].key==='n28-response_lost'&&writes[1].state==='SERVER_RESPONSE_LOST_TO_UI'&&writes[1].http===200&&attempts?.length===2&&attempts.every((z,j)=>z.kind===(j?'RESPONSE_LOST':'HTTP500')&&z.request_seen===true&&z.client_saw_failure===true&&z.screen_claims_success===false&&z.server_http===(j?200:null)&&hash.test(z.screenshot||''))&&state(a.after_http500,false)&&state(a.after_lost_response,true)&&read(a.retry_before_commit,'OPEN')&&read(a.reconcile_after_commit,'CONSUMED')&&a.committed_before_retry===true&&a.actual_confirm_posts===1&&state(o?.final_session,true)&&o.oracle?.status==='collected'&&o.oracle.collected_scans===1&&o.oracle.qty_collected===1&&o.oracle.committed_before_retry===true;
 }
+// Completed C04 is a separately qualified operational proof, not an N35 pass.
+async function priorC04(cache,c,i,env){
+ if(c.key!=='M06-C04-KM')return null;
+ const matches=[];
+ for(const n of dirs(cache).filter(x=>/^g6-local-M06-[a-f0-9-]{36}$/.test(x))){
+  const dir=path.join(cache,n),f=path.join(dir,'journey.json');
+  if(!fs.existsSync(f))continue;
+  const bytes=fs.readFileSync(f),p=JSON.parse(bytes);
+  if(p.sha!==i.sha||p.db_fingerprint!==i.db_fingerprint||p.scenario_id!=='M06'||p.configuration!=='C04'||p.market!=='KM'||p.verdict!==expected(c))continue;
+  const run_id=n.slice('g6-local-M06-'.length),context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:c.key,scenario_id:'M06',market:'KM',run_id,sha:i.sha,db_fingerprint:i.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
+  const v=require('./campaign-c04-resume').verify({report:p,marker:{run_id},context,journal:require('./recipe-journal'),dir,identity:i,finished:true});
+  matches.push({proof:p,source:f,source_sha256:hash(bytes),retained:v});
+ }
+ check(matches.length<=1,'LOCAL_SWEEP_MULTIPLE_C04_PROOFS_REVIEW');
+ // This particular completed run must never silently become a new purchase.
+ if(i.sha==='92517d7e43ada372e2467b28a72750caab55974d'&&i.db_fingerprint==='fe7f91d374d2cd65f0834159')check(matches.length===1&&matches[0].proof.run_id==='fd8f2d1e-af5b-48dc-9588-135ae4d9fc9b','LOCAL_SWEEP_C04_KNOWN_PROOF_MISSING');
+ if(!matches.length)return null;
+ const hit=matches[0],p=hit.proof,v=hit.retained;
+ const req=require('node:module').createRequire(path.join(env.KOMERCE_RECIPE_RUNTIME,'package.json')),{Client}=req('pg');
+ const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});
+ db.on('error',()=>{});
+ try{
+  await db.connect();const q=async(sql,args=[])=>(await db.query(sql,args)).rows;
+  const [target]=await q("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port,current_setting('transaction_read_only') ro");
+  require('./m06-stage-checkpoint').assertLocalDbIdentity(target,await req('./services/target-identity').computeDbFingerprint(db),i.db_fingerprint);
+  const [o]=await q("SELECT o.reference,o.status::text,o.payment_status::text,o.simulation_scope,o.user_id,o.relais_id,m.code market FROM orders o JOIN markets m ON m.id=o.market_id JOIN e2e_test_accounts t ON t.user_id=o.user_id WHERE o.id=$1",[p.order.id]);
+  check(o?.reference===p.order.reference&&o.status==='collected'&&o.payment_status==='paid'&&o.simulation_scope==='G6-LOCAL'&&o.market==='KM'&&o.user_id===p.actor_scope.user_id&&o.relais_id===p.actor_scope.relais_id,'LOCAL_SWEEP_C04_ORDER_DRIFT');
+  const units=await q("SELECT id,quantity::int,qty_collected::int,qty_refunded::int,fulfillment_source::text FROM order_items WHERE order_id=$1 ORDER BY id",[p.order.id]);
+  check(units.length===3&&units.every(x=>x.quantity===1&&x.qty_collected===1&&x.qty_refunded===0&&x.fulfillment_source==='IMPORT'&&p.steps[13].proof.eligible_items.some(y=>y.id===x.id)),'LOCAL_SWEEP_C04_UNITS_DRIFT');
+  const sid=v.shipment.pickup_session_id,session=await q("SELECT status,user_id,relais_id,opened_by FROM pickup_client_sessions WHERE id=$1",[sid]);
+  const scanned=await q("SELECT order_id,order_item_id,reference_ordinal,collection_scan_id,scanned_by FROM pickup_client_session_items WHERE session_id=$1 ORDER BY reference_ordinal",[sid]);
+  check(session.length===1&&session[0].status==='CONSUMED'&&session[0].user_id===o.user_id&&session[0].relais_id===o.relais_id&&session[0].opened_by===p.actor_scope.agent_id&&scanned.length===3&&scanned.every((x,j)=>x.order_id===p.order.id&&Number(x.reference_ordinal)===j+1&&x.collection_scan_id===p.pickup.collection_scan_id&&x.scanned_by===p.actor_scope.agent_id&&units.some(u=>u.id===x.order_item_id))&&new Set(scanned.map(x=>x.order_item_id)).size===3,'LOCAL_SWEEP_C04_PICKUP_DRIFT');
+  const scans=await q("SELECT id,scanned_by,pickup_method FROM scans WHERE order_id=$1 AND step='collected'",[p.order.id]);
+  check(scans.length===1&&scans[0].id===p.pickup.collection_scan_id&&scans[0].scanned_by===p.actor_scope.agent_id&&scans[0].pickup_method==='PICKUP_CODE','LOCAL_SWEEP_C04_SCAN_DRIFT');
+  const po=p.steps[2].proof.pos,actors=new Set(p.steps[4].proof.pos.flatMap(x=>x.executions.map(e=>e.recorded_by)));
+  check(po.length===3&&new Set(po.map(x=>x.supplier_id)).size===3&&actors.size===1,'LOCAL_SWEEP_C04_SUPPLIER_DRIFT');
+  await require('./campaign-c04-resume').verifyPurchased(q,po,p,[...actors][0],{received:true});
+  await require('./campaign-c04-resume').assertNoDownstream(q,p.order.id,'M06_SAV_ORACLE');
+  const sh=p.customs.shipments[0],rows=await q("SELECT s.stage,s.reference,s.customs_shipment_id,h.physical_unit_id,u.state::text FROM international_shipments s JOIN international_shipment_hub_units h ON h.shipment_id=s.id JOIN hub_physical_units u ON u.id=h.physical_unit_id WHERE s.id=$1",[sh.shipment_id]);
+  check(rows.length===1&&rows[0].stage==='relay_received'&&rows[0].reference===sh.shipment_ref&&rows[0].customs_shipment_id===sh.customs_id&&rows[0].physical_unit_id===sh.box_id&&rows[0].state==='DISPATCHED','LOCAL_SWEEP_C04_SHIPMENT_DRIFT');
+  const finance=await req('./scripts/recette/canonical/local-stock-oracles').financeOracle(db,{orderId:p.order.id,reference:p.order.reference});
+  check(finance,'LOCAL_SWEEP_C04_FINANCE_DRIFT');
+  for(const x of po)await req('./scripts/recette/canonical/negative-scenarios').oracleN37(db,{orderId:p.order.id,reference:p.order.reference,poId:x.id});
+  return {proof:p,source:hit.source,source_sha256:hit.source_sha256};
+ }finally{await db.end().catch(()=>{});}
+}
 function priorStorefront(cache,c,i){
  if(!readonly(c))return null;
  const matches=[];
@@ -294,7 +340,15 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  const attest=async()=>{const v=await getHealth('/health/version'),h=await getHealth('/health');check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_SWEEP_TARGET_DRIFT');return v;};
  for(let j=0;j<cells.length;j++)if(r.cells[j].status==='PASS'){
   const x=r.cells[j];check(positive(cells[j],verifyProof(x),identity),'LOCAL_SWEEP_RETAINED_PROOF_SCOPE');
-  if(x.prior){const p=priorStorefront(cache,cells[j],identity);check(p&&p.source===x.prior.source&&p.source_sha256===x.prior.sha256,'LOCAL_SWEEP_PRIOR_PROOF_DRIFT');}
+  if(x.prior){const p=cells[j].key==='M06-C04-KM'?await priorC04(cache,cells[j],identity,env):priorStorefront(cache,cells[j],identity);check(p&&p.source===x.prior.source&&p.source_sha256===x.prior.sha256,'LOCAL_SWEEP_PRIOR_PROOF_DRIFT');}
+ }
+ // Import a completed independently re-read C04 before any new cell admission.
+ const c04=cells.find(c=>c.key==='M06-C04-KM'),x04=r.cells.find(x=>x.key==='M06-C04-KM');
+ if(c04&&x04&&x04.status!=='PASS'){
+  try{
+   const p=await priorC04(cache,c04,identity,env);
+   if(p){x04.previous_classification={status:x04.status,reason:x04.reason||null};record(c04,x04,p.proof,p);save();console.log('[VERT CONSERVE] M06-C04-KM ; 14/14 operationnels ; N35 non valide');}
+  }catch(e){x04.status='REVIEW_REQUIRED';x04.reason=clean(e);x04.blockers=[x04.reason];save();console.log('[PREUVE C04 A REVOIR - AUCUN REJEU] '+x04.reason);}
  }
  // A new policy can reclassify only cells with no unresolved execution.
  // Preserve all previous direct passes, historical proofs, and review holds.
@@ -480,4 +534,4 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  console.log(JSON.stringify({report:file,pass_number:r.pass_number,qualification:{version:strategy.version,planned_executions:strategy.planned_executions,counts:strategy.counts},summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],price_recovery:r.price_recovery||null},null,2));
  return {report:file,pass_number:r.pass_number,summary:r.summary,progress:r.progress,optimization_plan:r.optimization_plan,pass_metrics:r.pass_metrics.at(-1),safety_hold:r.safety_hold,pending_write:r.pending_write,quarantined_order:r.quarantined_order||null,diagnostic_orders:r.diagnostic_orders||[],price_recovery:r.price_recovery||null,certified:false,verdict:r.verdict};
 }
-module.exports={progress,interruptionCandidate,run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof,optimizationPlan};
+module.exports={priorC04,progress,interruptionCandidate,run,readonly,expected,positive,prerequisite,safePrewrite,summary,priorStorefront,isolatedPrior,reuseRelayAdmission,executionIndices,validatePickupEffectProof,optimizationPlan};
