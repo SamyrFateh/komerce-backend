@@ -229,3 +229,18 @@ test('V44 preserves native horizontal supervision and Hub styling at every width
   expect(hub).toMatch(/#app \.board\.v21board\s*\{[^}]*grid-template-columns:repeat\(6,minmax\(175px,1fr\)\)/);
   expect(hub).not.toContain('[data-v44-hub-workbench] > .lane .ticket');
 });
+
+test('V44 sourcing keeps the original full-width flow and indicators before dossier selection', () => {
+  const read = p => require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../..', p), 'utf8');
+  const source = read('public/dashboards/v43/sourcing/sourcing-read.js');
+  const css = read('public/dashboards/v43/v43-compact.css');
+  expect(source).toBe(read('scripts/v43-front/sourcing-read.js'));
+  expect(css).toBe(read('scripts/v43-front/compact.css'));
+  expect(source).toContain("if(postLayout)main.dataset.v44SourcingLayout=''");
+  expect(source).toContain("if(postLayout&&run&&state.tab==='overview'&&state.view==='item'&&state.itemFrom===null)");
+  expect(css).toContain('[data-v44-sourcing-layout] .sl-flow { grid-template-columns:repeat(4,minmax(150px,1fr)); }');
+  expect(css).toContain('[data-v44-sourcing-layout] .sl-metrics { grid-template-columns:repeat(5,minmax(135px,1fr)); }');
+  expect(componentCss).toContain('.sl-flow:not([data-v44-sourcing-layout] .sl-flow)');
+  expect(componentCss).toContain('.sl-metrics:not([data-v44-sourcing-layout] .sl-metrics)');
+  expect(componentCss).toContain('.grid:not([data-v44-finance-indicators])');
+});
