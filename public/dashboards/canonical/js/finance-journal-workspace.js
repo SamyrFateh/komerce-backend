@@ -284,12 +284,13 @@
     return {load,create,resolve,close,withLock:fn=>locks.request(key,{mode:'exclusive'},fn)};
   }
 
-  async function mountSupplierPayments({root,document:doc,fetch:fetchFn,user,variant='canonical',recoveryOptions,onBusyChange=()=>{}}={}) {
+  async function mountSupplierPayments({root,document:doc,fetch:fetchFn,user,variant='canonical',postLayout=false,recoveryOptions,onBusyChange=()=>{}}={}) {
     if(user?.role!=='finance')return;
     const prefix='/api/purchasing/supplier-payments';
     const v43=variant==='v43', cls=(canonical,compact)=>v43?compact:canonical;
     let offset=0,pending=false,seq=0,blocked=false;
-    let submitControls=[],recovery=null,actor=null;
+    let submitControls=[],recovery=null,actor=null,selectedPayment=null;
+    const split=v43&&postLayout===true;
     async function request(url,body,headers={}) {
       const r=await fetchFn(url,{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})});
       const data=await r.json().catch(()=>({}));
@@ -356,6 +357,20 @@
           });
           root.appendChild(close);
         }
+      }
+      const entries=[];
+      const workbench=split?doc.createElement('div'):null;
+      const queue=split?doc.createElement('div'):null, detail=split?doc.createElement('div'):null;
+      if(split){
+        workbench.className='v44-native-workbench';queue.className='v44-native-queue';detail.className='v44-native-detail';
+        queue.setAttribute('aria-label','File des règlements fournisseurs');detail.setAttribute('aria-label','Dossier sélectionné');
+        queue.appendChild(text(doc,'h3','','Règlements fournisseurs · '+data.payments.length+' sur cette page'));
+        workbench.append(queue,detail);root.appendChild(workbench);
+      }
+      function selectPayment(id){
+        if(!split||pending||!current())return;
+        selectedPayment=id;
+        for(const entry of entries){const active=entry.id===id;entry.card.hidden=!active;entry.button.setAttribute('aria-pressed',String(active));}
       }
       for(const row of data.payments||[]) {
         const card=doc.createElement('section');card.className=cls('kmc-workspace-section','card');
@@ -463,7 +478,21 @@
           });
           card.appendChild(form);
         }else card.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Action indisponible : autorisation, séparation des acteurs ou preuve de débit non établie.'));
-        root.appendChild(card);
+        if(split){
+          const button=text(doc,'button','v44-native-record',row.payment_ref||row.id);button.type='button';
+          button.appendChild(text(doc,'span','muted',row.supplier_name+' · '+row.expected_amount+' '+row.currency));
+          button.addEventListener('click',()=>selectPayment(row.id));queue.appendChild(button);detail.appendChild(card);
+          entries.push({id:row.id,button,card});
+        }else root.appendChild(card);
+      }
+      if(split){
+        if(!entries.length){selectedPayment=null;detail.appendChild(text(doc,'p','muted','Aucun règlement dans la file projetée.'));}
+        else{
+          // Refreshes can run while a settlement is pending; initialize the DOM
+          // without invoking a user selection or changing the recovery lock.
+          if(!entries.some(entry=>entry.id===selectedPayment))selectedPayment=entries[0].id;
+          for(const entry of entries){const active=entry.id===selectedPayment;entry.card.hidden=!active;entry.button.setAttribute('aria-pressed',String(active));}
+        }
       }
       const p=data.pagination||{};const count=(data.payments||[]).length;
       const nav=doc.createElement('nav');if(v43)nav.className='toolbar';

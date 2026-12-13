@@ -431,3 +431,14 @@ dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 1
   .km-business-register .km-business-table td[colspan] { display:block; }
   .km-business-register .km-business-table :is(.km-record-identity,.km-signal-identity) { min-height:44px; }
 }
+
+/* V44 mock workbench: native Finance and Sourcing readers. */
+.v44-native-workbench{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);gap:10px;align-items:start;min-width:0}
+.v44-native-queue,.v44-native-detail{min-width:0;max-width:100%;display:grid;gap:8px;align-content:start}
+.v44-native-queue{padding:10px;background:#fff;border:1px solid #dce3eb;border-radius:8px}
+.v44-native-queue .v44-native-record{display:grid;gap:5px;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:0;padding:10px;border:1px solid #dce3eb;border-radius:6px;color:#08786d;background:#fff;font-weight:650}
+.v44-native-record[aria-pressed="true"]{border-color:#08786d;background:#edf7f6}
+.v44-native-detail>[hidden]{display:none!important}
+.v44-native-detail .v4-form{grid-template-columns:minmax(0,1fr)}
+.v44-native-detail .card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:850px){.v44-native-workbench{grid-template-columns:minmax(0,1fr)}}
