@@ -87,15 +87,18 @@
       +'<label>Prix obtenu (KMF) <input name="price" type="number" step="0.01" min="0"></label><button type="submit">Résoudre</button></form>'
       +'<button type="button" data-unsold-message>Préparer le message WhatsApp</button><pre data-unsold-preview hidden></pre></section>';
   }
+  let exactMarket=null;
   async function openUnsold(id, feedback='', expected=null, acknowledged=false){
     pending?.abort();
     pending=new AbortController();
     const {signal}=pending;
+    delete main.dataset.unsoldId;
     main.innerHTML='<button data-stock-back>Retour au stock</button><p role="status">Lecture du dossier…</p>';
     try{
       const data=await read('/api/unsold/'+encodeURIComponent(id),signal);
       if(signal.aborted)return;
-      if(data?.id!==id)throw Error('Dossier indisponible.');
+      if(data?.id!==id||exactMarket&&data.market_code!==exactMarket)throw Error('Dossier indisponible.');
+      if(exactMarket){const current=await read('/api/market-delegation/session/capabilities',signal);if(signal.aborted)return;if(!current?.destinations?.includes('stock')||!current.markets?.some(m=>m.market_code===exactMarket&&(current.role==='admin'&&current.central===true||current.role==='market_operator'&&m.capabilities?.includes('operations.read'))))throw Error('Dossier indisponible.');}
       let locked=false;
       if(expected){
         const confirmed=Object.entries(expected).every(([key,value])=>typeof value==='number'
@@ -140,7 +143,7 @@
       if(session?.role!=='admin'||session.central!==true||!session.destinations?.includes('stock'))throw Error('Accès retiré.');
       const fresh=await read(endpoint,signal);
       if(signal.aborted)return;
-      if(fresh?.id!==id||!actionable(fresh))throw Error('Cet invendu n’est plus disponible.');
+      if(fresh?.id!==id||exactMarket&&fresh.market_code!==exactMarket||!actionable(fresh))throw Error('Cet invendu n’est plus disponible.');
       expected=action==='edit'?{unsold_price_kmf:price,channel:value}:{status:value,resolved_price_kmf:price};
       const response=await fetch(endpoint+(action==='resolve'?'/resolve':''),{
         method:action==='edit'?'PATCH':'POST',credentials:'same-origin',
@@ -191,7 +194,7 @@
       main.querySelector('[data-stock-back]').focus();
       return;
     }
-    if(event.target.closest('[data-stock-back]')){if(tab==='Invendus'){delete main.dataset.unsoldId;void draw();return;}renderList();main.querySelector('#list-search')?.focus();return;}
+    if(event.target.closest('[data-stock-back]')){if(tab==='Invendus'){delete main.dataset.unsoldId;exactMarket=null;void draw();return;}renderList();main.querySelector('#list-search')?.focus();return;}
     const next=event.target.closest('[data-stock-tab]')?.dataset.stockTab;
     if(!['Disponible','Invendus'].includes(next)||next===tab)return;
     tab=next;search='';
@@ -204,6 +207,14 @@
     market=next;search='';
     draw();
   });
-  if(window.parent===window)await draw();
+  if(window.parent===window){
+    const params=typeof location!=='undefined'&&location.search?new URLSearchParams(location.search):null;
+    if(params?.get('recette')==='G12'){
+      const code=params.get('market'),id=params.get('unsold');
+      if(!validId(id)||!codes.includes(code)||!(central||caps.markets.some(m=>m.market_code===code&&m.capabilities?.includes('operations.read')))){main.textContent='Dossier indisponible.';return;}
+      exactMarket=code;market=code;tab='Invendus';await openUnsold(id);return;
+    }
+    await draw();
+  }
   else window.parent.postMessage({type:'km-v43-stock-ready'},location.origin);
 })();
