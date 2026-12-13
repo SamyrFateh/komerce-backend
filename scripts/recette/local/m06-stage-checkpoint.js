@@ -39,6 +39,17 @@ function verifiedEvidence(cache,state){
  }
  return out;
 }
+function validatePurchaseSentResume({out,state,reference,poId,orderId}){
+ const stage='M06_MANUAL_PURCHASE';
+ check(state.completed.length===4&&state.completed.every((c,i)=>c.stage_id===ids[i])&&state.pending?.stage_id===stage&&state.next_stage===stage&&state.order?.order_reference===reference&&state.order.order_id===orderId,'LOCAL_PURCHASE_RESUME_NOT_APPLICABLE');
+ const bytes=fs.readFileSync(path.join(out,'progress.json')),p=JSON.parse(bytes.toString('utf8')),steps=p.steps||[];
+ const expected=['BUYER:PASS','RELAY_CASH:RUNNING','RELAY_CASH:PASS','HUB_PO:RUNNING','HUB_PO:PASS','HUB_COMMITMENT:RUNNING','HUB_COMMITMENT:PASS',stage+':RUNNING',stage+':FAIL'];
+ check(p.reference===reference&&p.order_id===orderId&&p.po_id===poId&&p.environment==='LOCAL_TECHNICAL_ONLY'&&p.certified===false&&steps.map(x=>x.id+':'+x.state).join('|')===expected.join('|')&&steps.at(-1).reason==='LOCAL_UI_TIMEOUT','LOCAL_PURCHASE_RESUME_PROGRESS_DRIFT');
+ const endpoints=['/api/purchasing/po/prepare','/api/purchasing/po/'+poId+'/submit','/api/purchasing/po/'+poId+'/confirm'];
+ check(p.role_refusals?.length===3&&p.role_refusals.every((x,i)=>x.endpoint===endpoints[i]&&x.status===403&&x.code==='HUB_PURCHASE_OWNER_REQUIRED'),'LOCAL_PURCHASE_RESUME_ROLE_PROOF_DRIFT');
+ check(!fs.existsSync(path.join(out,'scope.json')),'LOCAL_PURCHASE_RESUME_ALREADY_COMPLETED');
+ return {intent_id:state.pending.intent_id,progress_sha256:hash(bytes),po_id:poId};
+}
 function onStatus(input,id,state,progress,{reconciliation=false}={}){
  if(state==='FAIL')return;
  check(input.journal?.context&&input.journal?.dir&&input.journal?.cache&&input.journal?.group?.length,'LOCAL_CHILD_JOURNAL_REQUIRED');
@@ -47,6 +58,11 @@ function onStatus(input,id,state,progress,{reconciliation=false}={}){
  if(state==='PASS'&&st.completed.some(c=>c.stage_id===id))return; // verified predecessor, never new evidence
  check(j.group.includes(id),'LOCAL_CHILD_STAGE_NOT_BOUND_'+id);
  if(state==='RUNNING'){
+  if(id==='M06_MANUAL_PURCHASE'&&input.purchaseResume){
+   const previous=validatePurchaseSentResume({out:input.purchaseResume.archived,state:st,reference:st.order.order_reference,orderId:st.order.order_id,poId:input.purchaseResume.po_id});
+   check(previous.intent_id===input.purchaseResume.intent_id&&previous.progress_sha256===input.purchaseResume.progress_sha256&&progress.po_id===previous.po_id,'LOCAL_PURCHASE_RESUME_INTENT_DRIFT');
+   return;
+  }
   if(id==='M06_FORWARDER'&&input.forwarderResume){
    check(st.completed.length===9&&st.pending?.stage_id===id&&st.pending.intent_id===input.forwarderResume.intent_id&&st.next_stage===id,'LOCAL_FORWARDER_RESUME_INTENT_DRIFT');
    const previous=validateForwarderNoWrite({out:input.forwarderResume.archived,runRoot:path.dirname(input.out),reference:st.order.order_reference,state:st});
@@ -291,4 +307,4 @@ function assertRetestOrders(rows,campaigns,fixture,account){
   check(c.buyer.fixture.product_id===fixture.product_id&&c.buyer.fixture.sku_id===fixture.sku_id&&c.buyer.fixture.supplier_id===fixture.supplier_id&&r.reference===c.state.order.order_reference&&r.user_id===account.user_id&&r.relais_id===account.relais_id&&r.status==='collected'&&r.payment_status==='paid'&&Number(r.reference_v2_unit_count)===3&&r.collected_units===3&&r.collection_proofs===3,'LOCAL_RETEST_PREVIOUS_ORDER_NOT_CLOSED');
  }
 }
-module.exports={historicalRetestSha,completedCampaign,retestHistory,assertRetestOrders,hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4,validatePickupCredentialOnly,waitPickupOrderCard,exactPickupV2Orders,exactPickupV2Result,validatePickupResume,inspectOpenPickup};
+module.exports={validatePurchaseSentResume,historicalRetestSha,completedCampaign,retestHistory,assertRetestOrders,hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4,validatePickupCredentialOnly,waitPickupOrderCard,exactPickupV2Orders,exactPickupV2Result,validatePickupResume,inspectOpenPickup};
