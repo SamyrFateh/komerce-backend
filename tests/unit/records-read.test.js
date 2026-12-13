@@ -137,10 +137,14 @@ test('recette guidée : étape, baseline, constat, scope et révocation restent 
  const flush=async()=>{for(let i=0;i<80;i++)await Promise.resolve()};
  const has=s=>main.innerHTML.includes(s);
  assert(has('G12 · Invendus')&&has('G01 · Commande'),'12-step catalog');
+ assert(has('0 / 12 étapes constatées')&&has('Votre mission')&&has('Résultat attendu'),'action-first guide');
+ click('[data-observe-next]');assert(has('Parcours guidé · G02')&&!has('Commande & paiement'),'explicit next clears snapshot');
+ click('[data-observe-prev]');assert(has('Parcours guidé · G01'),'explicit previous');
  change('observe-step','G05');assert(has('Parcours guidé · G05')&&!has('Commande & paiement'),'step clears old read');
  click('[data-observe-before]');assert(!has('Avant figé pour'),'cannot freeze stale snapshot');
  click('[data-observe-refresh]');await flush();click('[data-observe-before]');assert(has('Avant figé pour G05')&&!has('Comparaison avant / après'),'baseline distinct from comparison');
  change('observe-step','G06');assert(has('Parcours guidé · G05'),'step locked');
+ click('[data-observe-next]');assert(has('Parcours guidé · G05'),'next locked during baseline');
  change('observe-verdict','partial');assert(!has('value="partial" selected'),'verdict forbidden before refresh');
  status='received';click('[data-observe-before]');click('[data-observe-refresh]');await flush();assert(has('pending → received')&&has('PO-1 · pending → PO-1 · received')&&has('BOX-1 · pending → BOX-1 · received'),'linked delta, immutable baseline');
  change('observe-verdict','partial');assert(has('value="partial" selected')&&has('À AUDITER'),'human verdict only');
@@ -248,6 +252,10 @@ test('un dépôt G11 se compare par référence exacte sans requête commande ni
  const click=key=>events.click({target:{closest:selector=>selector===key?{}:null}});
  click('[data-object-before]');status='verified';click('[data-object-read]');await new Promise(setImmediate);
  expect(main.innerHTML).toContain('pending');expect(main.innerHTML).toContain('verified');
+ click('[data-object-record]');expect(main.innerHTML).not.toContain('Constat consigné dans cette fenêtre');
+ events.change({target:{id:'observe-object-verdict',value:'Écart constaté'}});click('[data-object-record]');
+ expect(main.innerHTML).toContain('Constat consigné dans cette fenêtre : Écart constaté');
+ click('[data-object-reset]');expect(main.innerHTML).not.toContain('Constat consigné dans cette fenêtre');
  expect(main.innerHTML).not.toContain('étranger');
  expect(fetch.mock.calls.every(([url,options])=>!url.includes('/entities/orders/')&&!options.method)).toBe(true);
 });
