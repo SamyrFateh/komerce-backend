@@ -73,7 +73,36 @@ async function findOrder(executor, reference, scope, lock = false) {
 
 async function eligibleOrder({ actor, reference, executor }) {
   const scope = relayScope(actor);
-  const order = await findOrder(executor, normalizeReference(reference), scope);
+  // BEGIN G6 local SAV eligibility (read only)
+  const ref = normalizeReference(reference);
+  let order;
+  try {
+    order = await findOrder(executor, ref, scope);
+  } catch (error) {
+    if (error.code !== 'RETURN_ORDER_NOT_FOUND' || !scope ||
+        actor.role !== 'agent_relais' || !UUID.test(String(actor.id || '')) ||
+        process.env.KOMERCE_ENV !== 'test' || process.env.NODE_ENV !== 'test' ||
+        process.env.KOMERCE_LOCAL_RECIPE_ENABLED !== '1' ||
+        Object.keys(process.env).some(k => k.startsWith('RAILWAY_') && process.env[k])) throw error;
+    const { rows } = await executor.query(
+      `SELECT o.id, o.reference, o.status, o.payment_status, o.relais_id, o.market_id
+         FROM orders o
+        WHERE o.reference = $1 AND o.relais_id = $2::uuid AND o.simulation_scope = 'G6-LOCAL'
+          AND EXISTS (SELECT 1 FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id
+                       WHERE u.id=$3::uuid AND u.role='agent_relais' AND u.relais_id=o.relais_id
+                         AND lower(u.email) LIKE '%@komerce.test')`,
+      [ref, scope, actor.id]
+    );
+    if (rows.length !== 1) throw error;
+    try {
+      await require('./g6-local-recipe-scope-guard').assertPaidOrder(executor, rows[0].id);
+    } catch (denied) {
+      if (denied.status === 403 && /^LOCAL_RECIPE_[A-Z0-9_]+$/.test(denied.code || '')) throw error;
+      throw denied;
+    }
+    order = rows[0];
+  }
+  // END G6 local SAV eligibility (read only)
   const { rows } = await executor.query(
     `SELECT oi.id, p.name AS product_name, oi.quantity, oi.qty_collected,
             COALESCE((
