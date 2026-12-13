@@ -83,7 +83,7 @@ function controls(root,req,market,gestures){
  const native=new Function(...Object.keys(bindings),block+'\nreturn {nativeHub,dossier,manualScan,nativeDossier,nativePack,articleScanPlan};')(...Object.values(bindings));
  return {...native,printSource:section(src,'async function printLabels(','// Real native V44 controls only')};
 }
-async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,foreignArticle=null,mixedCheckpoint=null,freshDirector=null}){
+async function run({root,req,db,market,order,pos,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,foreignArticle=null,mixedCheckpoint=null,freshDirector=null,retainedReceipt=null}){
  let page=director.page;const BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market;
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const fresh=async()=>{if(scenario==='M06'&&freshDirector){director=await freshDirector();page=director.page;}};
@@ -142,9 +142,17 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  const ordinalScope=require('./campaign-import-departure').importOrdinalScope;
  check(ordinalScope(expectedOrdinals,expectedUnits,mixedCheckpoint?.local_ordinal),'LOCAL_IMPORT_PHYSICAL_ORDINAL_SCOPE');
  if(mixedCheckpoint)await mixedCheckpoint.isolation();
- check((await readAlloc()).length===0&&(await readLabels()).length===0,'LOCAL_IMPORT_PHYSICAL_RECONCILE_FIRST');
+ check((await readLabels()).length===0,'LOCAL_IMPORT_PHYSICAL_RECONCILE_FIRST');
+ if(!retainedReceipt)check((await readAlloc()).length===0,'LOCAL_IMPORT_PHYSICAL_RECONCILE_FIRST');
  const m06=scenario==='M06',negative=scenario==='N14',authCount=negative?1:2,receiptStage=negative?'N14_RECEIVING_QTY_ATTEMPTS':m06?'M06_RECEIVING':'HUB_RECEIVING',attempts=[];
  if(negative)check(pos.length===1&&pos[0].lines.length===1&&typeof probe==='function','LOCAL_N14_SCOPE');
+ if(retainedReceipt){
+  check(m06&&expectedUnits===3&&retainedReceipt.units===3&&Array.isArray(retainedReceipt.allocations)&&retainedReceipt.allocations.length===3,'LOCAL_C04_RESUME_RECEIPT_SCOPE');
+  const actual=await readAlloc();
+  check(actual.length===3&&new Set(actual.map(x=>x.allocation_id)).size===3&&retainedReceipt.allocations.every(a=>actual.some(r=>r.allocation_id===a.allocation_id&&r.po_id===a.po_id&&r.line_id===a.line_id&&r.order_item_id===a.order_item_id&&r.sku_id===a.sku_id&&r.quantity===a.quantity&&r.received_quantity===a.quantity&&r.receipt_unit_id===a.receipt_unit_id&&r.receipt_reference===a.receipt_reference&&r.receipt_state===(a.receipt_contract==='QUALITY_V3'?'QUALITY_CHECKED':'RECEIVED')&&r.removed_at===null&&r.evidence_method==='MANUAL'&&r.evidence_ref==='SIM-LOCAL-RECEIPT-'+a.po_id&&r.created_by===director.identity.id)),'LOCAL_C04_RESUME_RECEIPT_PG_DRIFT');
+  for(const po of pos){const rows=await readPo(po);check(rows.length===po.lines.length&&rows.every(x=>x.po_status==='hub_received'&&x.order_id===order.id&&x.payment_status==='paid'&&Number(x.received)===Number(x.quantity)&&x.allocations===1&&x.auth_count===2&&x.external_count===0),'LOCAL_C04_RESUME_RECEIPT_PO_DRIFT');}
+  all.push(...retainedReceipt.allocations);await attest();console.log('[VERT] REPRISE : 3 réceptions conservées, aucune réception rejouée');
+ }else{
  stage(receiptStage);
  for(const po of pos){
   await attest();const plan=planReceipt(po,order,await readPo(po),{authCount});
@@ -234,6 +242,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   const after=await readPo(po);check(after.length===po.lines.length&&after.every(l=>l.po_status==='hub_received'&&Number(l.received)===Number(l.quantity)&&l.allocations===1&&l.auth_count===authCount&&l.external_count===0),'LOCAL_IMPORT_RECEIPT_PO_READBACK');
   all.push(...allocations);
  }
+ }
  if(!m06)pass(receiptStage,{allocations:all,attempts,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
  if(negative){stage('N14_RECEIVING_ORACLE');const oracle=await req('./scripts/recette/canonical/negative-scenarios').oracleN14(db,{orderId:order.id,poId:pos[0].id,ordered:pos[0].lines[0].quantity});pass('N14_RECEIVING_ORACLE',{oracle});return {scenario,attempts,oracle,allocations:all};}
  if(!m06)stage('HUB_RECEIVING_READBACK');
@@ -245,7 +254,8 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
  const receiptReadback={units:expectedUnits,allocation_ids:all.map(a=>a.allocation_id),workshops:workshops.map(w=>({key:w.key,allocation_ids:w.allocations.map(a=>a.allocation_id)}))};
  if(m06){
   check(expectedUnits===3&&all.length===3&&new Set(all.map(a=>a.po_id)).size===3&&workshops.length===1&&workshops[0].allocations.length===3,'LOCAL_C04_SINGLE_WORKSHOP_REQUIRED');
-  pass(receiptStage,{allocations:all,attempts,...receiptReadback,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
+  if(retainedReceipt)check(equal(receiptReadback.workshops,retainedReceipt.workshops),'LOCAL_C04_RESUME_WORKSHOP_DRIFT');
+  else pass(receiptStage,{allocations:all,attempts,...receiptReadback,screenshot:await shot(director,'07-receipts'),physical_event_simulated:true});
  }else pass('HUB_RECEIVING_READBACK',receiptReadback);
  const manual=scenario==='N36',incomplete=scenario==='N15',packStage=incomplete?'N15_KOMBOX_INCOMPLETE':m06?'M06_DIRECT_COMBOX':'HUB_KOMBOX_DIRECT';
  if(incomplete)check(workshops.length===1&&all.length===1&&expectedUnits===2&&foreignArticle&&typeof probe==='function','LOCAL_N15_SCOPE');
@@ -335,7 +345,7 @@ async function run({root,req,db,market,order,pos,director,stage,pass,post,attest
   await identify();await humanFill(page,frame.locator('#weight'),weight);await humanCheck(page,frame.locator('#sealChecked'));
   const closed=await gesture('close-'+box.id,API+'/boxes/'+box.id+'/close',frame.locator('[data-do="seal"][data-id='+JSON.stringify(box.reference)+']'),b=>b?.box_reference_scan===boxCode&&Number(b.weight_kg)===Number(weight)&&Object.keys(b).length===2,[200,201]);
   check(closed.state==='PACKED','LOCAL_IMPORT_BOX_CLOSE_RESPONSE');
-  const pg=await readBox(box.id),fresh=await ui.dossier(page),match=fresh.boxes.filter(x=>x.unit_id===box.id&&x.reference===box.reference&&x.state==='PACKED');
+  const pg=await readBox(box.id),refreshed=await ui.dossier(page),match=refreshed.boxes.filter(x=>x.unit_id===box.id&&x.reference===box.reference&&x.state==='PACKED');
   check(pg.length===1&&pg[0].state==='PACKED'&&Number(pg[0].gross_weight_kg)===Number(weight)&&match.length===1&&w.allocations.every(a=>match[0].contents?.filter(c=>c.allocation_id===a.allocation_id).reduce((n,c)=>n+Number(c.qty),0)===a.quantity),'LOCAL_IMPORT_BOX_CLOSE_READBACK');
   const ord=await q(`SELECT u.ordinal,u.label_id FROM order_reference_unit_labels u JOIN hub_scan_label_box_scans s ON s.label_id=u.label_id AND s.removed_at IS NULL WHERE u.order_id=$1 AND s.box_unit_id=$2 ORDER BY u.ordinal`,[order.id,box.id]);
   check(ord.length===scans.length&&equal(sorted(ord.map(x=>x.label_id)),sorted(scans.map(x=>x.label_id))),'LOCAL_IMPORT_BOX_V2_LINEAGE');
