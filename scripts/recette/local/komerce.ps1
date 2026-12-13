@@ -7,6 +7,7 @@ param(
  [string]$ExpectedRunnerSha,
  [switch]$Visible,
  [switch]$MockOnly,
+ [switch]$HubOnly,
  [ValidateRange(0,2000)][int]$SlowMo=350,
  [ValidateRange(600,15000)][int]$ScreenPause=1800
 )
@@ -36,6 +37,7 @@ try{
  $psi.EnvironmentVariables['NODE_ENV']='test'
  $psi.EnvironmentVariables['KOMERCE_ENV']='test'
  $psi.EnvironmentVariables['NO_PROXY']='*'
+ if($HubOnly){Require ($Command -ceq 'audit-v44' -and !$MockOnly) 'LOCAL_HUB_AUDIT_ONLY';$psi.EnvironmentVariables['KOMERCE_AUDIT_HUB_ONLY']='1'}
  if($MockOnly){Require ($Command -ceq 'audit-v44') 'LOCAL_MOCK_AUDIT_ONLY';$psi.EnvironmentVariables['KOMERCE_AUDIT_MOCK_ONLY']='1'}
  if($Visible){
   Require ($Command -ceq 'audit-v44') 'LOCAL_VISIBLE_AUDIT_ONLY'
