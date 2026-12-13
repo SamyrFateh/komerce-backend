@@ -47,7 +47,7 @@
     ['delivery', 'Remise client'], ['close', 'Clôture financière'],
   ]);
   const postStages = Object.freeze({
-    agent_hub: { destination: 'hub', stages: ['hub'] },
+    agent_hub: { destination: 'hub', stages: ['purchase', 'hub'] },
     agent_transitaire: { destination: 'shipping', stages: ['transport'] },
     agent_relais: { destination: 'relay', stages: ['relay', 'delivery'] },
     finance: { destination: 'cash', stages: ['payment', 'close'] },
@@ -64,12 +64,14 @@
     const strip = doc.createElement('section');
     strip.dataset.v44ValueChain = '';
     strip.setAttribute('aria-label', 'Chaîne de valeur Komerce : parcours import de référence');
-    strip.style.cssText = 'background:#fff;color:#34465a;border-bottom:1px solid #dce3eb;padding:6px 12px;min-width:0';
+    strip.style.cssText = 'background:#fff;color:#34465a;border-bottom:1px solid #dce3eb;padding:6px 12px;min-width:0;max-width:100%;box-sizing:border-box';
     const title = doc.createElement('div');
-    title.textContent = 'Chaîne de valeur Komerce · repère métier (import)';
+    title.textContent = 'Chaîne de valeur Komerce · repère de poste (import, hors état du dossier)';
     title.style.cssText = 'font-size:10px;font-weight:650;margin-bottom:4px';
     const list = doc.createElement('ol');
     list.style.cssText = 'display:flex;align-items:center;gap:4px;overflow-x:auto;list-style:none;padding:0 0 2px;margin:0;white-space:nowrap;scrollbar-width:thin';
+    list.tabIndex = 0;
+    list.setAttribute('aria-label', 'Étapes du parcours import de référence');
     const stages = chainFor(role, destinations);
     stages.forEach((stage, index) => {
       const item = doc.createElement('li');

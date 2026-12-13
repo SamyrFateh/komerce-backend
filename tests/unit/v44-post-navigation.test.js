@@ -1,4 +1,4 @@
-const { compose } = require('../../public/dashboards/v44/bridge/post-navigation');
+const { compose, chainFor } = require('../../public/dashboards/v44/bridge/post-navigation');
 const { destinationsFor } = require('../../services/session-capabilities-service');
 
 describe('V44 functional workspaces', () => {
@@ -42,4 +42,23 @@ describe('V44 functional workspaces', () => {
       expect(keys).toContain(model.home);
     }
   );
+});
+
+
+describe('V44 common value chain', () => {
+  const focus = (role, destinations) => chainFor(role, destinations).filter(stage => stage.focus).map(stage => stage.id);
+  test.each([
+    ['agent_hub', ['hub'], ['purchase','hub']],
+    ['agent_transitaire', ['shipping'], ['transport']],
+    ['agent_relais', ['relay'], ['relay','delivery']],
+    ['finance', ['cash'], ['payment','close']],
+    ['sourcing', ['sourcing'], ['offer']],
+    ['support', ['docs'], []],
+    ['market_operator', ['hub','shipping'], []],
+    ['admin', ['hub','shipping'], []],
+  ])('%s has a post reference, not a workflow state', (role, keys, expected) => {
+    expect(focus(role, keys)).toEqual(expected);
+    expect(focus(role, [])).toEqual([]);
+    expect(chainFor(role, keys)).toHaveLength(11);
+  });
 });

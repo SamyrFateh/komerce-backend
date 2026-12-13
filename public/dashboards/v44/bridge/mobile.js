@@ -437,6 +437,17 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   body.km-mobile-m1 > header #role { max-width:58%; opacity:1; }
   body.km-mobile-m1 > header #market-label { white-space:normal; overflow-wrap:anywhere; }
   body.km-mobile-m1 > #nav { display:none; }
+  /* The functional post strip is shared across viewports; only the legacy
+     navigation is replaced by the mobile bottom menu. */
+  body.km-mobile-m1 > #nav:has(> [data-v44-value-chain]) {
+    display:block; min-width:0; width:100%; max-width:100%;
+    height:auto; min-height:0; padding:0; box-sizing:border-box;
+  }
+  body.km-mobile-m1 > #nav:has(> [data-v44-value-chain]) > :not([data-v44-value-chain]) {
+    display:none !important;
+  }
+  body.km-mobile-m1 > #nav > [data-v44-value-chain] { box-sizing:border-box; max-width:100%; }
+  body.km-mobile-m1 > #nav > [data-v44-value-chain] ol { max-width:100%; overscroll-behavior-x:contain; }
   body.km-mobile-m1 > main#main { padding:12px 12px calc(var(--km-mobile-bottom) + 12px); }
   body.km-mobile-m1 > #integrated-stage:not([hidden]) {
     height:calc(100dvh - var(--km-shell-height, 52px) - var(--km-mobile-bottom));
@@ -666,7 +677,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
     });
     function height() {
       if (media.matches && document.body.classList.contains('km-mobile-m1')) {
-        document.documentElement.style.setProperty('--km-shell-height',header.getBoundingClientRect().height + 'px');
+        document.documentElement.style.setProperty('--km-shell-height',(header.getBoundingClientRect().height + nav.getBoundingClientRect().height) + 'px');
       }
     }
     const frameBindings = new WeakSet();
@@ -860,7 +871,9 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
     new MutationObserver(refresh).observe(nav,{childList:true,subtree:true});
     new MutationObserver(syncComponents).observe(document.getElementById('main'),{childList:true,subtree:true});
     new MutationObserver(syncComponents).observe(document.getElementById('integrated-host'),{childList:true,subtree:true});
-    new ResizeObserver(height).observe(header);
+    const shellResize = new ResizeObserver(height);
+    shellResize.observe(header);
+    shellResize.observe(nav);
     media.addEventListener('change',layout);
     layout();
   };
