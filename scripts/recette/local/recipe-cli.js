@@ -143,7 +143,7 @@ async function main(args){
  }
  throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06 | prepare M06 | test M06 | resume M06 | retest M06 | batch storefront');
 }
-if(require.main===module){let finished=false;process.on('beforeExit',()=>{if(!finished){console.error('LOCAL_RUNNER_EVENT_LOOP_EMPTY_BEFORE_COMPLETION');process.exitCode=1;}});main(process.argv.slice(2)).then(r=>{console.log(JSON.stringify(r,null,2));if(r.mode==='LOCAL_V44_UX_AUDIT'&&r.verdict!=='PASS_READONLY_COVERAGE')process.exitCode=1;}).catch(e=>{
+if(require.main===module){let finished=false;process.on('beforeExit',()=>{if(!finished){console.error('LOCAL_RUNNER_EVENT_LOOP_EMPTY_BEFORE_COMPLETION');process.exitCode=1;}});main(process.argv.slice(2)).then(r=>{console.log(JSON.stringify(r,null,2));if(r.mode==='LOCAL_V44_UX_AUDIT'&&!['PASS_READONLY_COVERAGE','PASS_HUB_READONLY'].includes(r.verdict))process.exitCode=1;}).catch(e=>{
  // Do not log raw driver errors, credentials or response bodies.
  const code=String(e.message).split(':')[0];
  console.error(/^(?:LOCAL|G6)_[A-Za-z0-9_]+$/.test(code)?code.toUpperCase():'LOCAL_PREFLIGHT_FAILED');process.exitCode=1;
