@@ -86,7 +86,7 @@ async function main(){await db.connect();await runtime();const fp=await computeD
   const sent=await uiPost(director,'/api/purchasing/po/'+PO+'/sent',panel.locator('[data-v44-vendor-simulation="sent"]'),b=>matchesSimulation(b,po,false),[200]);
   check(sent.simulated===true,'LOCAL_M06_SEND_NOT_SIMULATED');
   }else{
-   const {rows:exec}=await db.query('SELECT id FROM manual_purchase_executions WHERE purchase_order_id=$1',[PO]);
+   const {rows:exec}=await db.query('SELECT 1 FROM manual_purchase_executions WHERE purchase_order_id=$1',[PO]);
    check(exec.length===0&&Number((await lines()).confirmed_quantity||0)===0,'LOCAL_PURCHASE_RESUME_CONFIRMATION_EXISTS');
    const previous=JSON.parse(fs.readFileSync(path.join(input.purchaseResume.archived,'progress.json'),'utf8'));
    progress.role_refusals=previous.role_refusals;save();
