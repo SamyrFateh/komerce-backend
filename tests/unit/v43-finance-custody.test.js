@@ -52,3 +52,16 @@ test('accusé exact, lecture en panne : relecture sans second POST',async()=>{
  expect(x.calls.filter(c=>c.method==='POST').length).toBe(1);expect(x.busy.at(-1)).toBe(false);
  expect(!!x.find('record-custody-receipt')).toBe(true);expect(x.find('record-custody-receipt').disabled).toBe(false);
 });
+
+test('recette G11 : garde ciblée, aucun dossier voisin ni création de dépôt',async()=>{
+ const root=mk('div'),calls=[];
+ const fetch=async(url,o)=>{calls.push({url,...o});return {ok:true,json:async()=>url.endsWith('/custody/actions')?authority('market_operator',{review:true,declare:true}):payload};};
+ const mount=targetDeposit=>mountCustodyActions({root,document:doc,fetch,marketCode:'KM',confirm:()=>true,prompt:()=>null,targetDeposit});
+ await mount('D3');
+ expect(walk(root).filter(n=>n.attributes['data-recipe-deposit']==='D3').length).toBe(1);
+ expect(walk(root).some(n=>n.attributes['data-workspace-action']==='control-final-reception')).toBe(true);
+ expect(walk(root).some(n=>['verify-cash-deposit','create-cash-deposit','record-custody-receipt','decide-custody-loss'].includes(n.attributes['data-workspace-action']))).toBe(false);
+ expect(walk(root).some(n=>n.textContent==='D1'||n.textContent==='D2')).toBe(false);
+ await mount('D999');expect(walk(root).some(n=>n.attributes['data-recipe-deposit'])).toBe(false);
+ expect(calls.every(c=>c.method==='GET')).toBe(true);
+});
