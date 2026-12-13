@@ -152,7 +152,7 @@ try{
   Require ($LASTEXITCODE -eq 0) 'LOCAL_RUNNER_ROOT_REQUIRED'
   $rels=@('public/dashboards/v42/v42-adapter.js','public/dashboards/v43/hub/v42-adapter.js')
   $oldBlob='71a190328dc487adda5ff561cbb09cb9f284309c'
-  $newBlob='26ebb067a8b985685fc6ad79edf3d011453e5fcc'
+  $newBlob='ccaf80fad4b568ae3b67d7d8d1bb4dcdc579886d'
   $updates=@{}
   foreach($rel in $rels){
    $target=Join-Path $runtime $rel
@@ -198,7 +198,7 @@ try{
   $psi.EnvironmentVariables['KOMERCE_RECIPE_HUB_OVERLAY_SHA256']=$overlayHash
   $qrHash=(Get-FileHash -LiteralPath $qrTarget -Algorithm SHA256).Hash.ToLowerInvariant()
   $psi.EnvironmentVariables['KOMERCE_RECIPE_HUB_QR_OVERLAY_SHA256']=$qrHash
-  Write-Host ('[VERT] Overlay temporaire KOMBOX 9c2a127c ; SHA256 '+$overlayHash)
+  Write-Host ('[VERT] Overlay temporaire KOMBOX 9c2a127c + 414ed7ce ; SHA256 '+$overlayHash)
   Write-Host ('[VERT] Correctif QR f012165c ; SHA256 '+$qrHash)
  }
  $proc=[Diagnostics.Process]::Start($psi)
