@@ -227,7 +227,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
     const marker=path.join(runRoot,'m06-local-pickup-'+order.reference+'.write-journal.json');
     if(hash(fs.readFileSync(marker))===pickupResume.marker_sha256){const failed=path.join(runRoot,'attempt-history','pickup-recovery-'+Date.now());fs.renameSync(out,failed);fs.renameSync(pickupResume.archived,out);}
    }
-   if(child.status!==0||child.error||j.state.pending){console.error('RAPPORT '+path.join(runRoot,'journey.json'));throw Error(j.state.pending?'LOCAL_RECONCILIATION_REQUIRED':'LOCAL_M06_CHILD_BLOCKED_'+g.name.toUpperCase());}
+   if(child.status!==0||child.error||j.state.pending){console.error('[DIAG ACTOR] '+JSON.stringify({group:g.name,exit:child.status??null,signal:child.signal??null,error:child.error?transitionFailure(child.error,'CHILD'):null}));console.error('RAPPORT '+path.join(runRoot,'journey.json'));throw Error(j.state.pending?'LOCAL_RECONCILIATION_REQUIRED':'LOCAL_M06_CHILD_BLOCKED_'+g.name.toUpperCase());}
    check(g.stages.every(id=>j.state.completed.some(c=>c.stage_id===id)),'LOCAL_M06_CHILD_INCOMPLETE_'+g.name.toUpperCase());
    transition='VERIFY_EVIDENCE_'+g.name.toUpperCase();proofs=update();
   }
