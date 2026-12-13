@@ -87,7 +87,7 @@ async function run({env,identity,attest}){
        check(res.ok(),'LOCAL_GUIDE_OBJECT_LIST_HTTP');
        const data=await res.json();let reference;
        if(kind==='settlement'){check(data.market?.code===market&&Array.isArray(data.settlements),'LOCAL_GUIDE_OBJECT_MARKET_DRIFT');reference=data.settlements.find(r=>/^[a-f0-9-]{36}$/i.test(r.id||''))?.id;}
-       if(kind==='deposit'){check(data.scope?.code===market&&Array.isArray(data.deposits),'LOCAL_GUIDE_OBJECT_MARKET_DRIFT');reference=data.deposits.find(r=>/^[A-Za-z0-9_-]{1,80}$/.test(r.deposit_ref||''))?.deposit_ref;}
+       if(kind==='deposit'){check(data.scope?.code===market&&Array.isArray(data.deposits),'LOCAL_GUIDE_OBJECT_MARKET_DRIFT');reference=[...(data.custody?.transfers||[]),...data.deposits].find(r=>/^[A-Za-z0-9_-]{1,80}$/.test(r.deposit_ref||''))?.deposit_ref;}
        if(kind==='unsold'){check(Array.isArray(data),'LOCAL_GUIDE_OBJECT_LIST_INVALID');reference=data.find(r=>r.market_code===market&&/^[a-f0-9-]{36}$/i.test(r.id||''))?.id;}
        if(!reference){row.objects.push({kind,verdict:'NOT_PROVEN_NO_EXISTING_OBJECT'});continue;}
        await form.locator('select[name=market]').selectOption(market);await form.locator('input[name=reference]').fill(reference);
