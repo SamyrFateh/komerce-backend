@@ -1,0 +1,53 @@
+/* Recette guidée : scoped styles, no changes to the frozen dashboard layout. */
+.km-recipe-shell{max-width:1120px;margin:0 auto;padding:16px 12px 32px;color:var(--km-color-ink);overflow-wrap:anywhere}
+.km-recipe-shell *{box-sizing:border-box;min-width:0}
+.km-recipe-header{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.km-recipe-header h1,.km-recipe-top h2{margin:0;font-size:clamp(22px,3vw,30px);line-height:1.2}
+.km-recipe-header p,.km-recipe-top p{margin:0}
+.km-recipe-kicker{font-size:12px;font-weight:750;color:var(--km-color-muted);letter-spacing:.035em}
+.km-recipe-shell .km-recipe-guide,.km-recipe-shell .km-recipe-proof{padding:20px;margin:12px 0;border-radius:12px}
+.km-recipe-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,260px);gap:20px;align-items:start}
+.km-recipe-top progress{display:block;width:100%;height:9px;margin:8px 0;accent-color:var(--km-color-brand)}
+.km-recipe-top small{color:var(--km-color-muted)}
+.km-recipe-nav,.km-recipe-actions,.km-recipe-constat{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.km-recipe-nav{margin:18px 0;padding:14px 0;border-top:1px solid var(--km-color-line);border-bottom:1px solid var(--km-color-line)}
+.km-recipe-nav select{flex:1 1 240px;max-width:100%}
+.km-recipe-shell select,.km-recipe-shell input{min-height:42px;font:inherit;border:1px solid var(--km-color-line);border-radius:8px;padding:8px;background:#fff;color:var(--km-color-ink)}
+.km-recipe-btn,.km-recipe-shell button{min-height:42px;padding:10px 14px;font:inherit;font-weight:650;border:1px solid var(--km-color-line);border-radius:8px;background:white;color:var(--km-color-ink);cursor:pointer}
+.km-recipe-shell .km-recipe-primary{background:var(--km-color-accent);border-color:var(--km-color-accent);color:white}
+.km-recipe-shell button:disabled,.km-recipe-shell select:disabled{opacity:.55;cursor:not-allowed}
+.km-recipe-shell :is(button,a,select,input,summary):focus-visible{outline:2px solid var(--km-color-accent);outline-offset:3px}
+.km-recipe-shell h3{margin:14px 0 4px;font-size:15px;font-weight:750}
+.km-recipe-shell p{line-height:1.5}
+.km-recipe-shell a{color:var(--km-color-accent);font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.km-recipe-mission{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}
+.km-recipe-mission h3,.km-recipe-mission p{margin:0}
+.km-recipe-vigilance{grid-column:1/-1;padding:12px;background:var(--km-color-canvas);border-left:3px solid var(--km-color-muted)}
+.km-recipe-phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0;list-style:none;margin:20px 0 12px}
+.km-recipe-phases li{display:flex;align-items:center;gap:8px;padding:10px;border-bottom:3px solid var(--km-color-line);font-weight:650;color:var(--km-color-muted)}
+.km-recipe-phases li[aria-current=step]{border-color:var(--km-color-accent);color:var(--km-color-ink)}
+.km-recipe-phases span{font-size:12px}
+.km-recipe-action{padding:14px 0;border-bottom:1px solid var(--km-color-line)}
+.km-recipe-action ul{padding-left:20px}
+.km-recipe-constat{margin:14px 0}
+.km-recipe-constat h3,.km-recipe-constat p{flex-basis:100%}
+.km-recipe-result .panel{border:0;padding:0;box-shadow:none}
+.km-recipe-shell dl{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,2fr);gap:6px 12px;margin:10px 0}
+.km-recipe-shell dt{font-weight:650;color:var(--km-color-muted)}
+.km-recipe-shell dd{margin:0}
+.km-recipe-shell summary{cursor:pointer;font-weight:650;padding:8px 0}
+.km-recipe-status{min-height:20px;color:var(--km-color-muted)}
+@media(max-width:680px){
+ .km-recipe-shell{padding:8px 4px 24px}
+ .km-recipe-shell .km-recipe-guide,.km-recipe-shell .km-recipe-proof{padding:12px;border-radius:8px}
+ .km-recipe-top,.km-recipe-mission{grid-template-columns:1fr;gap:6px}
+ .km-recipe-mission h3{margin-top:8px}
+ .km-recipe-phases{grid-template-columns:1fr;gap:0}
+ .km-recipe-phases li{padding:8px;border-bottom:1px solid var(--km-color-line)}
+ .km-recipe-phases li[aria-current=step]{border-left:3px solid var(--km-color-accent);border-bottom-color:var(--km-color-line)}
+ .km-recipe-nav select,.km-recipe-nav label,.km-recipe-constat select,.km-recipe-constat label{flex-basis:100%;width:100%}
+ .km-recipe-actions button{flex:1 1 100%}
+ .km-recipe-shell dl{grid-template-columns:1fr;gap:4px}
+ .km-recipe-shell dd{margin-bottom:8px}
+ .km-recipe-shell .panel{max-width:100%}
+}
