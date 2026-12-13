@@ -1,0 +1,144 @@
+/** @komerce-arch-lite
+ * @role v44-guided-recipe-local-chromium
+ * @domain recette
+ * @layer test
+ * @owner backend-core
+ * @purpose Real V44 Orders → exact order → guided observation, isolated local only, no business writes.
+ * @impact-areas recette, dashboard, permissions
+ */
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const {createRequire}=require('node:module');
+const BASE='http://127.0.0.1:3917', MARKETS=['KM','CM','CG'];
+const check=(condition,code)=>{if(!condition)throw Error(code);};
+const steps=Array.from({length:12},(_,i)=>'G'+String(i+1).padStart(2,'0'));
+const safeError=e=>/^LOCAL_GUIDE_[A-Z0-9_]+$/.test(e?.message)?e.message:'LOCAL_GUIDE_BROWSER_CHECK_FAILED';
+async function visible(locator,code){await locator.waitFor({state:'visible',timeout:15000}).catch(()=>{throw Error(code);});}
+async function enabled(locator,code){await visible(locator,code);check(await locator.isEnabled(),code);}
+async function geometry(page){
+ return page.evaluate(()=>{
+  const root=document.documentElement;
+  const nodes=[...document.querySelectorAll('.km-recipe-shell button:not(:disabled),.km-recipe-shell a[href],.km-recipe-shell select:not(:disabled)')].filter(n=>n.getClientRects().length);
+  return {width:root.clientWidth,scrollWidth:root.scrollWidth,overflow:root.scrollWidth>root.clientWidth+4,outside:nodes.filter(n=>{const r=n.getBoundingClientRect();return r.left< -4||r.right>root.clientWidth+4;}).length};
+ });
+}
+async function run({env,identity,attest}){
+ check(identity?.target_confirmed&&identity.environment==='LOCAL_TEST_ONLY','LOCAL_GUIDE_TARGET_REQUIRED');
+ const req=createRequire(path.join(env.KOMERCE_RECIPE_RUNTIME,'package.json'));
+ const {chromium}=req('playwright'),{Client}=req('pg');
+ const vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
+ const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,options:'-c default_transaction_read_only=on',statement_timeout:8000});
+ const dir=fs.mkdtempSync(path.join(env.KOMERCE_RECIPE_CACHE,'v44-guide-'+identity.sha.slice(0,9)+'-'));
+ const report={mode:'LOCAL_V44_GUIDED_RECIPE',sha:identity.sha,fingerprint:identity.db_fingerprint,verdict:'NOT_PROVEN',rows:[],gaps:[],limits:['Real Chromium + real HTTP and local PG; no route.fulfill, no business POST, no status change forced.','An unchanged before/after checks wiring, not a successful business gesture. Missing links or fixtures remain NOT_PROVEN.','G11/G12 independent object gestures and G01 checkout commit require separate targeted business evidence.']};
+ const save=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
+ let browser;
+ try{
+  await attest();await db.connect();
+  const {rows:accounts}=await db.query("SELECT DISTINCT u.id,u.email,u.role FROM users u WHERE u.email=ANY($1::text[]) AND (u.role='market_operator' AND EXISTS(SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=u.id) OR u.role='admin' AND u.email='admin@komerce.km') ORDER BY u.role,u.email",[Object.keys(vault)]);
+  check(accounts.length,'LOCAL_GUIDE_ACCOUNT_MISSING');
+  const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>/^(SystemRoot|WINDIR|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|PATH|COMSPEC|PATHEXT|SystemDrive|USERNAME|HOMEDRIVE|HOMEPATH|ProgramData)$/i.test(k)));
+  browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:true,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
+  const covered=new Set();
+  for(const [index,actor] of accounts.entries()){
+   const ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:{width:1440,height:900},locale:'fr-FR'});
+   const blocked=[],errors=[],bad=[],reads=[];
+   let login=true;
+   try{
+    await ctx.route('**/*',async route=>{
+     const r=route.request(),u=new URL(r.url());
+     if(u.origin!==BASE)return route.abort();
+     if(['GET','HEAD','OPTIONS'].includes(r.method()))return route.continue();
+     let body;try{body=r.postDataJSON();}catch{}
+     if(login&&r.method()==='POST'&&u.pathname==='/api/auth/login'&&body?.email===actor.email&&body.password===vault[actor.email].password){login=false;return route.continue();}
+     blocked.push({method:r.method(),path:u.pathname.replace(/[a-f0-9-]{36}/ig,':id')});return route.abort();
+    });
+    ctx.on('page',p=>p.on('pageerror',()=>errors.push('PAGE_ERROR')));
+    ctx.on('response',r=>{const u=new URL(r.url());if(u.origin!==BASE||!u.pathname.startsWith('/api/'))return;if(r.status()>=400)bad.push({status:r.status(),path:u.pathname.replace(/[a-f0-9-]{36}/ig,':id')});else if(r.request().method()==='GET')reads.push(u.pathname);});
+    const page=await ctx.newPage();page.setDefaultTimeout(15000);
+    await page.goto('/login.html?next='+encodeURIComponent('/admin'));
+    await page.locator('#email').fill(actor.email);await page.locator('#password').fill(vault[actor.email].password);
+    const loginResponse=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST');
+    await page.locator('#btn-submit').click();check((await loginResponse).status()===200&&!login,'LOCAL_GUIDE_LOGIN_FAILED');
+    await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html');
+    const me=await ctx.request.get('/api/auth/me');check(me.ok(),'LOCAL_GUIDE_IDENTITY_FAILED');const m=await me.json();check((m.user||m).id===actor.id&&(m.user||m).role===actor.role,'LOCAL_GUIDE_ACTOR_DRIFT');
+    const capResponse=await ctx.request.get('/api/market-delegation/session/capabilities');check(capResponse.ok(),'LOCAL_GUIDE_CAPS_FAILED');const caps=await capResponse.json();
+    const allowed=(caps.markets||[]).filter(m=>MARKETS.includes(m.market_code)&&(actor.role==='admin'||m.capabilities?.includes('operations.read')&&m.capabilities?.includes('dashboard.market.read'))).map(m=>m.market_code);
+    for(const market of allowed){
+     if(actor.role==='market_operator'&&covered.has(market))continue;
+     const row={role:actor.role,market,verdict:'NOT_PROVEN',steps:[],captures:[],links:[],gaps:[]};report.rows.push(row);
+     const start={blocked:blocked.length,errors:errors.length,bad:bad.length};
+     let guide,independent;
+     try{
+      const response=await page.goto('/admin#'+new URLSearchParams({page:'orders',market}));check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_GUIDE_NOT_V44');
+      const frame=page.frameLocator('[data-v44-workspace="orders"] iframe');
+      const listEntry=frame.getByRole('link',{name:/Préparer une recette indépendante/});await visible(listEntry,'LOCAL_GUIDE_V44_ENTRY_MISSING');
+      const independentPopup=ctx.waitForEvent('page');await listEntry.click();independent=await independentPopup;await independent.waitForLoadState('domcontentloaded');
+      await visible(independent.getByRole('button',{name:'Ouvrir la recette checkout'}),'LOCAL_GUIDE_G01_ENTRY_MISSING');
+      const checkoutPopup=ctx.waitForEvent('page');await independent.getByRole('button',{name:'Ouvrir la recette checkout'}).click();const checkout=await checkoutPopup;
+      try{await visible(checkout.locator('[data-checkout-observation-form]'),'LOCAL_GUIDE_G01_FORM_MISSING');check(new URL(checkout.url()).searchParams.get('market')===market,'LOCAL_GUIDE_G01_MARKET_DRIFT');await checkout.screenshot({path:path.join(dir,actor.role+'-'+market+'-G01-preparation.png')});row.captures.push(actor.role+'-'+market+'-G01-preparation.png');}finally{await checkout.close();}
+      await independent.close();independent=null;
+      const orderButton=frame.locator('[data-b4-open]').first();
+      await visible(orderButton,'LOCAL_GUIDE_NO_VISIBLE_ORDER');
+      const reference=(await orderButton.innerText()).trim();
+      check(/^[A-Za-z0-9_-]{1,80}$/.test(reference),'LOCAL_GUIDE_REFERENCE_INVALID');
+      await orderButton.click();
+      const entry=frame.getByRole('link',{name:/Ouvrir la recette guidée/});await visible(entry,'LOCAL_GUIDE_ORDER_ENTRY_MISSING');
+      const href=await entry.getAttribute('href'),target=new URL(href,BASE);
+      check(target.searchParams.get('observe')===reference&&target.searchParams.get('market')===market,'LOCAL_GUIDE_LINK_CONTEXT_DRIFT');
+      const popup=ctx.waitForEvent('page');await entry.click();guide=await popup;
+      await visible(guide.locator('.km-recipe-guide'),'LOCAL_GUIDE_PAGE_MISSING');
+      check(new URL(guide.url()).searchParams.get('observe')===reference,'LOCAL_GUIDE_POPUP_CONTEXT_DRIFT');
+      const initial=(await db.query('SELECT status,payment_status,updated_at FROM orders WHERE reference=$1',[reference])).rows;check(initial.length===1,'LOCAL_GUIDE_PG_REFERENCE_MISSING');
+      const stepSelect=guide.locator('#observe-step'),before=guide.locator('[data-observe-before]'),refresh=guide.locator('[data-observe-refresh]'),verdict=guide.locator('#observe-verdict'),record=guide.locator('[data-observe-record]');
+      for(const [i,step] of steps.entries()){
+       if(i>0){await enabled(guide.locator('[data-observe-next]'),'LOCAL_GUIDE_NEXT_DISABLED');await guide.locator('[data-observe-next]').click();}
+       check(await stepSelect.inputValue()===step,'LOCAL_GUIDE_STEP_DRIFT');
+       await visible(guide.getByText('Votre mission',{exact:true}),'LOCAL_GUIDE_MISSION_MISSING');
+       await visible(guide.getByText('Résultat attendu',{exact:true}),'LOCAL_GUIDE_EXPECTED_MISSING');
+       const readsBefore=reads.filter(p=>p==='/api/admin/entities/orders/'+reference).length;
+       if(!(await before.isEnabled())){await refresh.click();await guide.waitForFunction(()=>!document.querySelector('[data-observe-before]')?.disabled);}
+       await enabled(before,'LOCAL_GUIDE_BASELINE_DISABLED');await before.click();
+       check(await stepSelect.isDisabled()&&await guide.locator('[data-observe-next]').isDisabled(),'LOCAL_GUIDE_BASELINE_NOT_LOCKED');
+       check(await verdict.isDisabled(),'LOCAL_GUIDE_VERDICT_EARLY');
+       const links=await guide.locator('.km-recipe-action a[href]').evaluateAll(nodes=>nodes.map(a=>({label:a.textContent.trim(),href:a.getAttribute('href')})));
+       for(const link of links){
+        const u=new URL(link.href,BASE);check(u.origin===BASE,'LOCAL_GUIDE_EXTERNAL_LINK');
+        if(!/\/dashboards\/v43\/(purchase|hub|shipping|relay)\/index\.html$/.test(u.pathname))continue;
+        if(u.pathname.includes('/purchase/'))check(/^[a-f0-9-]{36}$/i.test(u.searchParams.get('po')||''),'LOCAL_GUIDE_PO_LINK_INVALID');
+        else check(u.searchParams.get('market')===market&&u.searchParams.get('order')===reference,'LOCAL_GUIDE_POST_LINK_SCOPE');
+        const result=await ctx.request.get(u.href,{maxRedirects:0});
+        check(result.ok(),'LOCAL_GUIDE_POST_LINK_HTTP');
+        row.links.push({step,post:u.pathname.split('/')[3],http:result.status(),context:'exact',navigation:'HTTP_GET_ONLY'});
+       }
+       if(i>=1&&i<=9&&!links.some(l=>/\/(purchase|hub|shipping|relay)\/index\.html/.test(l.href)))row.gaps.push({step,reason:'EXACT_POST_LINK_NOT_AVAILABLE_FOR_THIS_ACTOR_OR_ORDER'});
+       await refresh.click();await guide.waitForFunction(()=>!!document.querySelector('#observe-verdict')&&!document.querySelector('#observe-verdict').disabled);
+       await visible(guide.getByRole('heading',{name:'Comparaison avant / après'}),'LOCAL_GUIDE_DELTA_MISSING');
+       check(reads.filter(p=>p==='/api/admin/entities/orders/'+reference).length>readsBefore,'LOCAL_GUIDE_NO_REAL_ORDER_GET');
+       if([0,4,9,11].includes(i)){const filename=actor.role+'-'+market+'-'+step+'-desktop.png';await guide.screenshot({path:path.join(dir,filename),fullPage:true});row.captures.push(filename);}
+       if(i===4){await guide.setViewportSize({width:390,height:844});const size=await geometry(guide);row.mobile=size;check(!size.overflow&&!size.outside,'LOCAL_GUIDE_MOBILE_OVERFLOW');const filename=actor.role+'-'+market+'-'+step+'-mobile.png';await guide.screenshot({path:path.join(dir,filename),fullPage:true});row.captures.push(filename);await guide.setViewportSize({width:1440,height:900});}
+       await verdict.selectOption('inconclusive');await enabled(record,'LOCAL_GUIDE_RECORD_DISABLED');await record.click();
+       await visible(guide.getByText((i+1)+' / 12 étapes constatées',{exact:true}),'LOCAL_GUIDE_PROGRESS_DRIFT');
+       row.steps.push({step,verdict:'PASS_GUIDE_CONTROLS',business_gesture:'NOT_PLAYED'});
+      }
+      await guide.locator('#observe-step').selectOption('G01');await refresh.click();await guide.waitForFunction(()=>!document.querySelector('[data-observe-before]')?.disabled);
+      await visible(guide.getByText(/Fil de recette · 12 constat/),'LOCAL_GUIDE_TRACE_MISSING');
+      const after=(await db.query('SELECT status,payment_status,updated_at FROM orders WHERE reference=$1',[reference])).rows;
+      check(JSON.stringify(initial)===JSON.stringify(after),'LOCAL_GUIDE_PG_ORDER_CHANGED');
+      const foreign=MARKETS.find(m=>!allowed.includes(m));
+      if(actor.role==='market_operator'&&foreign){const denied=await ctx.newPage();try{await denied.goto('/dashboards/v43/orders/index.html?observe='+encodeURIComponent(reference)+'&market='+foreign);await visible(denied.getByText('Observation non autorisée.',{exact:true}),'LOCAL_GUIDE_CROSS_MARKET_NOT_DENIED');row.crossMarket='PASS_REFUS';}finally{await denied.close();}}
+      else row.crossMarket='NOT_APPLICABLE_ALL_SCOPES';
+      check(blocked.length===start.blocked&&errors.length===start.errors&&bad.length===start.bad,'LOCAL_GUIDE_HTTP_OR_BROWSER_ERROR');
+      row.verdict='PASS_GUIDE_CONTROLS';if(actor.role==='market_operator')covered.add(market);
+     }catch(e){row.verdict='FAIL_OR_NOT_PROVEN';row.reason=safeError(e);}
+     finally{if(guide)await guide.close();if(independent)await independent.close();row.blockedWrites=blocked.slice(start.blocked);row.apiErrors=bad.slice(start.bad);row.pageErrors=errors.length-start.errors;console.log('['+row.verdict+'] '+actor.role+' '+market+' '+row.steps.length+'/12');save();}
+    }
+   }catch(e){report.gaps.push({actor:actor.role+'-'+(index+1),reason:safeError(e)});}
+   finally{await ctx.close();}
+  }
+  for(const market of MARKETS)if(!covered.has(market))report.gaps.push({role:'market_operator',market,reason:'LOCAL_GUIDE_MARKET_NOT_COVERED'});
+  await attest();
+  report.verdict=covered.size===3&&!report.gaps.length&&report.rows.every(r=>r.verdict==='PASS_GUIDE_CONTROLS')?'PASS_GUIDE_CONTROLS':'FAIL_OR_NOT_PROVEN';
+ }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
+ return {mode:report.mode,verdict:report.verdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,gaps:r.gaps.length,reason:r.reason})),gaps:report.gaps};
+}
+module.exports={run,geometry};
