@@ -93,6 +93,7 @@ async function main(){
  for(const id of ['BUYER','RELAY_CASH','HUB_PO','HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_RELAY_RECEIPT'])status(id,'PASS','prior local checkpoint (not replayed)');
  status('M06_CLIENT_PICKUP','PASS','PostgreSQL: order/parcel collected, 3 units, 1 collection scan, consumed session');
  status('M06_SAV_ORACLE','RUNNING','V44 SAV eligibility read only');
+ if(input.savResume)console.log('[VERT] REPRISE SAV : lecture GET uniquement ; remise client conservee');
  browser=await chromium.launch({executablePath:input.chrome,headless:false,slowMo:input.slow,args:['--no-proxy-server','--disable-background-networking']});
  mark('login');const actor=await session('agent_relais');mark('identity');const me=await actor.page.request.get('/api/auth/me',{maxRedirects:0});const identity=await me.json();check(me.ok()&&identity.id===before.actors[0].id,'LOCAL_SAV_ACTOR_DRIFT');
  const pg=actor.page;mark('navigate-v44');
