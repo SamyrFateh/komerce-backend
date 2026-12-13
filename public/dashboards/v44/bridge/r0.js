@@ -162,7 +162,7 @@
     const nativeNavRender = kmNavRender;
     kmNavRender = () => {
       nativeNavRender();
-      window.KomerceV44PostNavigation?.mountChain(document.getElementById('nav'), caps.role, destinations);
+      window.KomerceV44PostNavigation?.mountChain(document.getElementById('nav'), caps.role, destinations, page);
     };
     // Libellé du profil : les marchés réellement délégués au compte (jamais le profil figé « CM + CG » de la maquette).
     if (caps.role === 'market_operator' && codes.length) roles[profile] = 'Responsable ' + codes.join(' + ');
@@ -424,6 +424,19 @@
       root.dataset.mounted = 'true';
       main.querySelectorAll('.sl-root > p.muted, .sl-root > .heading button[onclick^="v44Open"], [data-v44]').forEach(element => element.remove());
       suppressProfilePreview();
+      // Keep the context outside the reader: async data rendering may replace
+      // its contents. No additional reader, state or writer is introduced.
+      const context = window.KomerceV44PostNavigation?.sourcingContext(sl.tab);
+      if (context && !sl.view && !root.previousElementSibling?.hasAttribute('data-v44-sourcing-post')) {
+        const panel = document.createElement('section');
+        panel.dataset.v44SourcingPost = '';
+        const name = document.createElement('strong');
+        name.textContent = context[0];
+        const description = document.createElement('span');
+        description.textContent = context[1];
+        panel.append(name, description);
+        root.before(panel);
+      }
 
       const status = document.createElement('p');
       status.setAttribute('role', 'status');

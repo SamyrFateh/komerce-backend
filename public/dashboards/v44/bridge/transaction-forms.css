@@ -332,3 +332,9 @@ html[data-v44-physical-post] #app .table-wrap {
 .v44-relay-post-context span{color:#53677a;font-size:12px}
 [data-v44-relay-pickup-follow] > summary{cursor:pointer;font-weight:600;padding:8px 0}
 @media(max-width:767px){[data-v44-hub-lane-shortcuts] button{min-height:44px}.v44-relay-post-context{display:grid;gap:5px}}
+
+/* Shared presentation for the remaining functional posts. */
+.v44-shell-post-context {display:flex;flex-wrap:wrap;gap:3px;margin:0 0 5px;color:#34465a;font-size:12px;line-height:1.35;overflow-wrap:anywhere;white-space:normal}
+[data-v44-sourcing-post] {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:10px 12px;margin:6px 0 10px;border:1px solid #dfe5ec;border-radius:8px;background:#f4f6f9;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+[data-v44-sourcing-post] span {color:#53677a;font-size:12px}
+@media(max-width:767px){[data-v44-sourcing-post]{display:grid;gap:5px}}

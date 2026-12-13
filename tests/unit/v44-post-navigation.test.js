@@ -1,4 +1,4 @@
-const { compose, chainFor } = require('../../public/dashboards/v44/bridge/post-navigation');
+const { compose, chainFor, postContext, sourcingContext } = require('../../public/dashboards/v44/bridge/post-navigation');
 const { destinationsFor } = require('../../services/session-capabilities-service');
 
 describe('V44 functional workspaces', () => {
@@ -30,8 +30,27 @@ describe('V44 functional workspaces', () => {
       expect(model.groups.some(group => group.label === 'Mes exceptions')).toBe(false);
     }
   });
-  test.each(['admin', 'market_operator'])('preserve supervision for %s', role => {
-    expect(compose(role, ['hub', 'pilot', 'docs'])).toBeNull();
+  test.each(['admin', 'market_operator'])('preserve all supervision access for %s', role => {
+    const keys = ['hub','pilot','docs','action','communications','shipping','future'];
+    const model = compose(role, keys);
+    expect(model.home).toBe('pilot');
+    expect(model.groups[0].keys).toEqual(['pilot','action']);
+    expect(model.groups.flatMap(group => group.keys).sort()).toEqual([...keys].sort());
+    expect(model.labels.shipping).toBe(role === 'admin' ? 'Transport & douane' : 'Retenues douanières');
+    expect(compose(role,['docs']).home).toBe('docs');
+  });
+  test('support has help and consultation only when the server offers them', () => {
+    const model = compose('support',['hub','docs']);
+    expect(model.groups[0].keys).toEqual(['docs']);
+    expect(model.labels.docs).toBe('Aide & procédures');
+    expect(postContext('support','docs',['docs'])[1]).toContain('Aucun guichet de tickets');
+    expect(postContext('support','shipping',['docs'])).toBeNull();
+  });
+  test('sourcing register and source views do not imply write rights', () => {
+    expect(sourcingContext('candidates')[1]).toContain('n’est pas une file');
+    expect(sourcingContext('sources')[1]).toContain('état réel');
+    expect(sourcingContext('unknown')).toBeNull();
+    expect(postContext('market_operator','shipping',['shipping'])[1]).toContain('mainlevée');
   });
   test.each(['agent_hub', 'agent_relais', 'agent_transitaire', 'finance', 'sourcing', 'support'])(
     '%s never grants, duplicates or drops an authorized destination',

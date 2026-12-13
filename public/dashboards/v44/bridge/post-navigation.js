@@ -16,9 +16,40 @@
     finance: { cash: 'Poste finance' },
     sourcing: { sourcing: 'Poste sourcing' },
   });
+  // Central administration and market supervision use the same authorized
+  // destinations, ordered by the work they support, not by technical routes.
+  function supervision(role, keys) {
+    const market = role === 'market_operator';
+    const sections = [
+      ['decision','Pilotage',['pilot','action','commerce']],
+      ['operations','Suivi des opérations',['ops','hub','shipping','relay']],
+      ['records','Dossiers',['orders','clients','communications']],
+      ['offer','Offre & stock',['sourcing','catalog','stock']],
+      ['management','Finance & marché',['eco','cash','markets']],
+      ['administration','Administration',['users','settings','providers','docs']],
+    ];
+    const claimed = new Set();
+    const groups = sections.map(([id,label,order]) => {
+      const owned = order.filter(key => keys.includes(key));
+      owned.forEach(key => claimed.add(key));
+      return {id,label,keys:owned};
+    }).filter(group => group.keys.length);
+    // Do not lose a future authorized destination.
+    const extra = keys.filter(key => !claimed.has(key));
+    if (extra.length) groups.push({id:'other',label:'Autres accès autorisés',keys:extra});
+    const labels = {
+      pilot: market ? 'Pilotage marché' : 'Pilotage groupe',
+      action:'Alertes & exceptions', ops:'Suivi des opérations', hub:'Kanban Hub',
+      shipping:market ? 'Retenues douanières' : 'Transport & douane',
+      relay:market ? 'Suivi des relais' : 'Relais',
+      markets:market ? 'Mon marché' : 'Marchés',
+    };
+    return {home:groups[0]?.keys[0],groups,labels};
+  }
   function compose(role, destinations) {
     const keys = [...new Set(destinations)];
-    if (!Object.hasOwn(posts, role)) return null; // Preserve direction and delegated market supervision.
+    if (['admin','market_operator'].includes(role)) return supervision(role, keys);
+    if (!Object.hasOwn(posts, role)) return null;
     const primary = posts[role].filter(key => keys.includes(key));
     const groups = [];
     const claimed = new Set();
@@ -27,11 +58,13 @@
       owned.forEach(key => claimed.add(key));
       if (owned.length) groups.push({ id, label, keys: owned });
     }
+    if (role === 'support') add('administration', 'Aide', ['docs']);
     add('operations', 'Mon poste', primary);
     add('decision', 'Mes exceptions', ['action']);
     add('records', 'Consultation', keys.filter(key => key !== 'docs'));
     add('administration', 'Aide', ['docs']);
     const labels = { ...(primaryLabels[role] || {}), action: 'Alertes & exceptions' };
+    if (role === 'support') labels.docs = 'Aide & procédures';
     if (keys.includes('hub') && !primary.includes('hub')) labels.hub = 'Suivi Hub (lecture)';
     // Absence of an authorized operational reader is not an empty task list.
     const home = primary[0] || (keys.includes('action') ? 'action' : null) ||
@@ -58,7 +91,25 @@
     const focus = post && destinations.includes(post.destination) ? post.stages : [];
     return valueChain.map(([id, label]) => ({ id, label, focus: focus.includes(id) }));
   }
-  function mountChain(nav, role, destinations) {
+  function postContext(role, page, destinations) {
+    if (!destinations.includes(page)) return null;
+    if (role === 'support') return ['Poste support','Consultation et aide selon vos accès. Aucun guichet de tickets dédié dans ce périmètre.'];
+    if (role === 'admin') return ['Direction & administration','Pilotage groupe ; les opérations restent dans leurs espaces et soumises aux droits serveur.'];
+    if (role === 'market_operator') return page === 'shipping'
+      ? ['Responsable marché · douane','Retenir ou libérer une retenue sur le marché délégué ; la mainlevée douanière reste distincte.']
+      : ['Responsable marché','Supervision du périmètre délégué et interventions explicitement autorisées.'];
+    return null;
+  }
+  function sourcingContext(tab) {
+    return ({
+      overview:['Pilotage sourcing','Suivre les files et indicateurs existants.'],
+      passages:['Passages sourcing','Consulter le chemin de qualification et les opérations disponibles.'],
+      candidates:['Registre des candidats','Rechercher les candidats par état ; le registre n’est pas une file de gestes à exécuter.'],
+      portfolio:['Portefeuille fournisseurs','Consulter les fournisseurs et traiter les qualifications ou offres via les contrôles autorisés.'],
+      sources:['Sources','Consulter les sources configurées et leur état réel.'],
+    })[tab] || null;
+  }
+  function mountChain(nav, role, destinations, page) {
     nav.querySelector('[data-v44-value-chain]')?.remove();
     const doc = nav.ownerDocument;
     const strip = doc.createElement('section');
@@ -90,10 +141,19 @@
       item.append(label);
       list.append(item);
     });
+    const context = postContext(role, page, destinations);
+    if (context) {
+      const summary = doc.createElement('p');
+      summary.className = 'v44-shell-post-context';
+      const name = doc.createElement('strong');
+      name.textContent = context[0] + ' · ';
+      summary.append(name, doc.createTextNode(context[1]));
+      strip.append(summary);
+    }
     strip.append(title, list);
     nav.append(strip);
   }
-  const api = { compose, chainFor, mountChain };
+  const api = { compose, chainFor, mountChain, postContext, sourcingContext };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44PostNavigation = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);
