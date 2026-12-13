@@ -98,7 +98,7 @@
       const data=await read('/api/unsold/'+encodeURIComponent(id),signal);
       if(signal.aborted)return;
       if(data?.id!==id||exactMarket&&data.market_code!==exactMarket)throw Error('Dossier indisponible.');
-      if(exactMarket){const current=await read('/api/market-delegation/session/capabilities',signal);if(signal.aborted)return;if(!current?.destinations?.includes('stock')||!current.markets?.some(m=>m.market_code===exactMarket&&(current.role==='admin'&&current.central===true||current.role==='market_operator'&&m.capabilities?.includes('operations.read'))))throw Error('Dossier indisponible.');}
+      if(exactMarket){const current=await read('/api/market-delegation/session/capabilities',signal);if(signal.aborted)return;if(current?.role!==caps.role||current.central!==caps.central||!current?.destinations?.includes('stock')||!current.markets?.some(m=>m.market_code===exactMarket&&(current.role==='admin'&&current.central===true||current.role==='market_operator'&&m.capabilities?.includes('operations.read'))))throw Error('Dossier indisponible.');}
       let locked=false;
       if(expected){
         const confirmed=Object.entries(expected).every(([key,value])=>typeof value==='number'
