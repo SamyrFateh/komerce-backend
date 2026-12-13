@@ -241,6 +241,23 @@ test('observation croisée : finance, transit et relais corrélés à la référ
  await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
 });
 
+test.each([['admin',true,'/api/admin/market-settlements/markets/KM/settlements'],['market_operator',false,'/api/market-delegation/markets/KM/settlements']])('G11 règlement utilise le lecteur canonique de %s',async(role,central,endpoint)=>{
+ const actor='00000000-0000-4000-8000-000000000001',reference='10000000-0000-4000-8000-000000000001',other='10000000-0000-4000-8000-000000000002';
+ const caps={role,central,destinations:['orders','cash'],markets:[{market_code:'KM',capabilities:['operations.read','finance.read']}]};
+ const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+ const window={addEventListener(){}};window.parent=window;
+ const calls=[];let status='READY';
+ const fetch=async(url,options)=>{calls.push([url,options]);const data=url.endsWith('capabilities')?caps:url.endsWith('/me')?{id:actor,role}:url===endpoint?{market:{code:'KM'},settlements:[{id:reference,status,amount:900,currency:'KMF'},{id:other,status:'FOREIGN_SENTINEL'}]}:null;if(!data)throw Error('wrong endpoint');return {ok:true,json:async()=>data};};
+ await vm.runInNewContext(code,{window,document:{getElementById:()=>main,body:{dataset:{destination:'orders'}}},fetch,location:{search:'?observe_object=settlement&market=KM&reference='+reference},URLSearchParams,AbortController});
+ const click=key=>events.click({target:{closest:selector=>selector===key?{}:null}});
+ expect(main.innerHTML).toContain('READY');expect(main.innerHTML).not.toContain('FOREIGN_SENTINEL');
+ expect(main.innerHTML).not.toContain('/admin#page=cash');
+ click('[data-object-before]');expect(main.innerHTML).toContain('/admin#page=cash&amp;market=KM');
+ status='PAID';click('[data-object-read]');await new Promise(setImmediate);expect(main.innerHTML).toContain('PAID');
+ expect(calls.filter(([url])=>url.includes('/settlements')).map(([url])=>url)).toEqual([endpoint,endpoint]);
+ expect(calls.every(([,options])=>!options.method)).toBe(true);
+});
+
 test('un dépôt G11 se compare par référence exacte sans requête commande ni écriture',async()=>{
  const actor='00000000-0000-4000-8000-000000000001';
  const caps={role:'market_operator',destinations:['orders','cash'],markets:[{market_code:'KM',capabilities:['operations.read','finance.read']}]};
