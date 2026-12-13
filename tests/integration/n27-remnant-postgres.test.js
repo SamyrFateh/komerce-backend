@@ -17,12 +17,14 @@ const enabled=!!process.env.DATABASE_URL;
  let conn,created=false;
  const q=(sql,args)=>conn.query(sql,args);
  const adapter={query:q,getClient:async()=>({query:q,release(){}})};
- const market=process.env.KOMERCE_N27_TEST_MARKET||'KM';
+ const selectedMarket=process.env.KOMERCE_N27_TEST_MARKET;
+ const markets=selectedMarket?[selectedMarket]:['KM','CM','CG'];
  beforeAll(async()=>{
+  if(markets.some(market=>!['KM','CM','CG'].includes(market)))throw Error('INVALID_TEST_MARKET');
   const url=new URL(process.env.DATABASE_URL);
   if(!['127.0.0.1','localhost','::1'].includes(url.hostname))throw Error('N27_LOCAL_TEST_ONLY');
   require('../helpers/e2eDbKit').assertTestDatabase(process.env.DATABASE_URL);
-  if(process.env.KOMERCE_N27_ISOLATED_TEST==='1'&&(url.hostname!=='127.0.0.1'||url.port!=='5433'||url.pathname!=='/komerce_n38_test'||process.env.NODE_ENV!=='test'||process.env.KOMERCE_ENV!=='test'||!['KM','CM','CG'].includes(market)))throw Error('N27_DEDICATED_TEST_TARGET_REQUIRED');
+  if(process.env.KOMERCE_N27_ISOLATED_TEST==='1'&&(url.hostname!=='127.0.0.1'||url.port!=='5433'||url.pathname!=='/komerce_n38_test'||process.env.NODE_ENV!=='test'||process.env.KOMERCE_ENV!=='test'||!['KM','CM','CG'].includes(selectedMarket)))throw Error('N27_DEDICATED_TEST_TARGET_REQUIRED');
   conn=await db.getClient();await q('CREATE SCHEMA '+schema);created=true;await q('SET search_path TO '+schema);
   for(const sql of [
    'CREATE TABLE users(id uuid PRIMARY KEY)',
@@ -50,7 +52,7 @@ const enabled=!!process.env.DATABASE_URL;
   if(conn){await conn.query('RESET search_path').catch(()=>{});if(created)await conn.query('DROP SCHEMA '+schema+' CASCADE');conn.release();}
   await db.pool.end().catch(()=>{});
  });
- async function fixture(phase){
+ async function fixture(phase,market){
   const order=uid(),item=uid(),handed=uid(),product=uid(),marketId=uid(),relay=uid(),admin={id:uid(),role:'admin'},incident=uid(),capture=uid(),parcel=uid(),po=uid(),line=uid(),ref='N27-'+uid();
   const local=market==='KM',currency=local?'KMF':'XAF',rail=local?'cash_relais':'mobile_money';
   await q('INSERT INTO users VALUES($1)',[admin.id]);await q('INSERT INTO markets VALUES($1,$2)',[marketId,currency]);
@@ -79,9 +81,9 @@ const enabled=!!process.env.DATABASE_URL;
   const facts=async()=>({items:(await q('SELECT id,qty_collected,qty_refunded FROM order_items WHERE order_id=$1 ORDER BY id',[order])).rows,reservations:(await q('SELECT count(*)::int n FROM local_item_refund_reservations WHERE order_id=$1',[order])).rows[0].n,refunds:(await q('SELECT count(*)::int n FROM refunds WHERE order_id=$1',[order])).rows[0].n});
   return {order,item,handed,incident,currency,local,read,reserve,facts};
  }
- test(TEST,async()=>{
+ const qualifyMarket=async market=>{
   for(const phase of ['F3','F2','F1']){
-   const f=await fixture(phase),before=await f.facts();
+   const f=await fixture(phase,market),before=await f.facts();
    expect(before.items.find(x=>x.id===f.handed).qty_collected).toBe(1);
    const context=await f.read();expect(context.items.find(x=>x.id===f.item).phase).toBe(phase);
    expect(context.candidates.map(x=>x.order_item_id)).not.toContain(f.handed);
@@ -100,5 +102,7 @@ const enabled=!!process.env.DATABASE_URL;
    await expect(q('UPDATE order_items SET qty_collected=1 WHERE id=$1',[f.item])).rejects.toThrow(/LOCAL_ITEM_REFUND_QTY_RESERVED_NOT_COLLECTABLE/);
    expect(await f.facts()).toEqual({...before,reservations:1});
   }
- });
+ };
+ if(selectedMarket)test(TEST,()=>qualifyMarket(selectedMarket));
+ else test.each(markets)(`${TEST} [%s]`,qualifyMarket);
 });

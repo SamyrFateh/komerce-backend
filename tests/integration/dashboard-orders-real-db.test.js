@@ -63,14 +63,14 @@ if (!hasIntegrationEnv) {
     return id;
   }
 
-  async function seedOrder({ status, paymentStatus, paymentMode, marketId, relaisId, totalKmf = 10000 }) {
+  async function seedOrder({ status, paymentStatus, paymentMode, marketId, relaisId, totalKmf = 10000, simulationScope=null }) {
     seedCounter += 1;
     const id = crypto.randomUUID();
     orderIds.push(id);
     await db.query(
-      `INSERT INTO orders (id, reference, relais_id, market_id, total_kmf, payment_mode, payment_status, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [id, `${RUN_TAG}-order-${seedCounter}`, relaisId, marketId, totalKmf, paymentMode, paymentStatus, status]
+      `INSERT INTO orders (id, reference, relais_id, market_id, total_kmf, payment_mode, payment_status, status,simulation_scope)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8,$9)`,
+      [id, `${RUN_TAG}-order-${seedCounter}`, relaisId, marketId, totalKmf, paymentMode, paymentStatus, status,simulationScope]
     );
     return id;
   }
@@ -85,12 +85,37 @@ if (!hasIntegrationEnv) {
   });
 
   beforeAll(async () => {
+    const target=require('../helpers/e2eDbKit').assertTestDatabase();
+    if(!['localhost','127.0.0.1','::1'].includes(target.host))throw Error('Fixtures dashboard réservées à PostgreSQL test local');
     const { rows } = await db.query(`SELECT id, code, name, currency FROM markets WHERE code IN ('KM', 'YT')`);
     marketKM = rows.find(r => r.code === 'KM');
     marketYT = rows.find(r => r.code === 'YT');
   });
 
   describe('services/dashboard-orders.js — buildOrders() (REAL_DB)', () => {
+    it.each(['KM','CM','CG'])('G6 N30 — %s : Order 360 fidèle et simulations exclues des KPI',async code=>{
+      const {rows:[market]}=await db.query('SELECT id,code,name,currency FROM markets WHERE code=$1',[code]);
+      expect(market.code).toBe(code);
+      const relay=await seedRelais(market.id);
+      const total=async()=>(await db.query('SELECT count(*)::int AS n FROM orders WHERE market_id=$1 AND simulation_scope IS NULL',[market.id])).rows[0].n;
+      const before=await total();
+      const a=await seedOrder({status:'confirmed',paymentStatus:'paid',paymentMode:'cash_relais',marketId:market.id,relaisId:relay});
+      const b=await seedOrder({status:'confirmed',paymentStatus:'paid',paymentMode:'cash_relais',marketId:market.id,relaisId:relay,simulationScope:'G6-LOCAL'});
+      expect(await total()).toBe(before+1);
+      const view=await buildOrders({market});
+      expect(view.summary.total_orders).toBe(await total());
+      const {resolveOrder,loadOrder360}=require('../../services/order-360');
+      for(const id of [a,b]){
+        const {rows:[pg]}=await db.query('SELECT reference,status,payment_status,payment_mode,total_kmf,simulation_scope FROM orders WHERE id=$1',[id]);
+        const resolved=await resolveOrder(pg.reference);
+        expect(resolved.order.id).toBe(id);
+        const dossier=await loadOrder360(resolved.order);
+        expect(dossier.order).toMatchObject({reference:pg.reference,status:pg.status,simulation_scope:pg.simulation_scope,
+          payment:{status:pg.payment_status,mode:pg.payment_mode,total_kmf:Number(pg.total_kmf)}});
+      }
+      expect(await total()).toBe(before+1);
+    });
+
     it("1 — scope global (sans market) : agrège toutes les commandes, tous marchés confondus", async () => {
       const relaisKM = await seedRelais(marketKM.id);
       const relaisYT = await seedRelais(marketYT.id);

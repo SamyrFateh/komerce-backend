@@ -487,10 +487,10 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
       expect((await row('SELECT confirmed_currency FROM purchase_lines WHERE id=$1', [a.line])).confirmed_currency).toBeNull();
     });
 
-    it('confirmation partielle : la ligne d\'origine baisse d\'abord, le reliquat naît ouvert avec parent_line_id et le même marché', async () => {
+    it.each(['KM', 'CM', 'CG'])('G6 N13-%s — confirmation partielle : reliquat ouvert sur le même marché, sans réception fictive', async (market) => {
       const supplier = await seedSupplier();
-      const a = await seedLine({ supplier, quantity: 5, market: 'KM' });
-      const b = await seedLine({ supplier, quantity: 2, market: 'KM', unitRef: 'U2' });
+      const a = await seedLine({ supplier, quantity: 5, market });
+      const b = await seedLine({ supplier, quantity: 2, market, unitRef: 'U2' });
       const po = await submittedPo(supplier, [a.line, b.line]);
 
       const out = await engagement.confirmGroupedPurchaseOrder(po.id, { purchase_proof_ref: 'TEST-RECEIPT', seller_label: 'Vendeur test',
@@ -505,10 +505,10 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
       expect(out.purchase_order.confirmed_at).not.toBeNull();
       expect(out.remnants).toHaveLength(1);
       expect(out.remnants[0]).toMatchObject({
-        parent_line_id: a.line, quantity: 2, purchase_order_id: null, market_code: 'KM', confirmed_quantity: null,
+        parent_line_id: a.line, quantity: 2, purchase_order_id: null, market_code: market, confirmed_quantity: null,
       });
       const lineA = out.lines.find((l) => l.line_id === a.line);
-      expect(lineA).toMatchObject({ confirmed_quantity: 3, confirmed_unit_price: 12.5, effective_quantity: 3, market_code: 'KM' });
+      expect(lineA).toMatchObject({ confirmed_quantity: 3, confirmed_unit_price: 12.5, effective_quantity: 3, market_code: market });
       expect(out.lines.find((l) => l.line_id === b.line)).toMatchObject({ confirmed_quantity: 2, confirmed_unit_price: 10 });
       // I1 : la somme des effectifs de l'article reste égale au besoin (3 confirmés + 2 en reliquat).
       expect(await need(a.item)).toBe(5);
@@ -516,16 +516,61 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
       expect(out.multi_market).toBe(false);
       expect(out.markets).toHaveLength(1);
       expect(out.markets[0]).toMatchObject({
-        market_code: 'KM', confirmed_quantity: 5, remnant_quantity: 2,
+        market_code: market, confirmed_quantity: 5, remnant_quantity: 2,
         confirmed_amounts: [{ currency: 'USD', amount: 57.5 }],
       });
-      expect(out.purchase_order.market_id).toBe(await seedMarket('KM'));
+      expect(out.purchase_order.market_id).toBe(await seedMarket(market));
       // Even an explicit matching currency must never populate the independent
       // confirmed_currency on a PO already carrying the frozen supplier quote.
       const quote = await row('SELECT supplier_unit_price, supplier_currency, confirmed_currency FROM purchase_lines WHERE id=$1', [a.line]);
       expect(quote.supplier_currency).toBe('USD');
       expect(quote.confirmed_currency).toBeNull();
       expect(Number(quote.supplier_unit_price)).toBe(10);
+      const persisted = await row(`
+        SELECT pl.quantity,pl.confirmed_quantity,purchase_line_received_quantity(pl.id)::int AS received,
+          (SELECT count(*)::int FROM hub_purchase_allocations WHERE purchase_order_id=$2) AS allocations,
+          (SELECT count(*)::int FROM purchase_order_authorizations
+             WHERE purchase_order_id=$2 AND authorization_type='supplier_payment') AS payment_authorizations
+        FROM purchase_lines pl WHERE pl.id=$1`, [a.line, po.id]);
+      expect(persisted).toEqual({ quantity: 5, confirmed_quantity: 3, received: 0, allocations: 0, payment_authorizations: 0 });
+      const { rows: remnants } = await q(`
+        SELECT parent_line_id,quantity,purchase_order_id,cancelled_at
+        FROM purchase_lines WHERE parent_line_id=$1`, [a.line]);
+      expect(remnants).toEqual([{ parent_line_id: a.line, quantity: 2, purchase_order_id: null, cancelled_at: null }]);
+    });
+
+    it.each(['KM','CM','CG'])('G6 N40 — %s : écart du justificatif vendeur, motif obligatoire et aucun paiement implicite', async marketCode => {
+      const supplier = await seedSupplier();
+      const item = await seedLine({ supplier, quantity: 1, market: marketCode, price: 10 });
+      const po = await submittedPo(supplier, [item.line]);
+      const payload = {
+        purchase_proof_ref: 'TEST-N40-RECEIPT',
+        lines: [{ purchase_line_id: item.line, confirmed_quantity: 1, confirmed_unit_price: 12 }],
+        executions: [{ purchase_line_id: item.line, quantity: 1, amount: 10, currency: 'USD', seller_label: 'Vendeur test' }],
+      };
+      const state = () => row(`
+        SELECT po.status,po.market_id,pl.supplier_id,pl.supplier_unit_price,pl.confirmed_unit_price,
+          (SELECT count(*)::int FROM manual_purchase_executions WHERE purchase_order_id=po.id) AS executions,
+          (SELECT count(*)::int FROM purchase_order_authorizations
+             WHERE purchase_order_id=po.id AND authorization_type='supplier_payment') AS payment_authorizations
+        FROM purchase_orders po JOIN purchase_lines pl ON pl.purchase_order_id=po.id
+        WHERE po.id=$1 AND pl.id=$2`, [po.id, item.line]);
+      const before = await state();
+      expect(before).toMatchObject({ status: 'notified', market_id: await seedMarket(marketCode), supplier_id:supplier, confirmed_unit_price: null, executions: 0, payment_authorizations: 0 });
+      await expect(engagement.confirmGroupedPurchaseOrder(po.id, payload))
+        .rejects.toMatchObject({ status: 409, code: 'MANUAL_PURCHASE_VARIANCE_REASON_REQUIRED' });
+      expect(await state()).toEqual(before);
+
+      const reason = 'Écart documenté sur justificatif vendeur';
+      await engagement.confirmGroupedPurchaseOrder(po.id, { ...payload, variance_reason: reason });
+      expect(await state()).toMatchObject({
+        status: 'confirmed', market_id:before.market_id,supplier_id:supplier,supplier_unit_price: before.supplier_unit_price, executions: 1, payment_authorizations: 0,
+      });
+      const proof = await row('SELECT variance_reason FROM manual_purchase_executions WHERE purchase_order_id=$1', [po.id]);
+      expect(proof.variance_reason).toBe(reason);
+      const confirmed=await state();
+      await expect(engagement.confirmGroupedPurchaseOrder(po.id,{...payload,variance_reason:reason})).rejects.toMatchObject({status:409});
+      expect(await state()).toEqual(confirmed);
     });
 
     it.each([['cancelled','paid','ORDER_CANCELLED'],['ordered','refunded','ORDER_PAYMENT_NOT_CONFIRMED']])(

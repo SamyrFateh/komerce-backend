@@ -305,6 +305,42 @@ if (!hasIntegrationEnv) {
     afterEach(cleanup);
     afterAll(async () => { await db.pool?.end?.(); });
 
+    it('G6 N33 — deux variantes du même produit : prix, quantités et stock par SKU réel',async()=>{
+      const target=require('../helpers/e2eDbKit').assertTestDatabase();
+      if(!['localhost','127.0.0.1','::1'].includes(target.host))throw Error('N33_LOCAL_TEST_DB_ONLY');
+      const {randomUUID}=require('node:crypto');
+      const {resolveCheckoutItems}=require('../../services/order-checkout-item-resolution');
+      const {adjustStock}=require('../../services/product-admin-service');
+      const c=await db.getClient();
+      try{
+        await c.query('BEGIN');
+        const product=randomUUID(),a=randomUUID(),b=randomUUID();
+        await c.query("INSERT INTO products(id,name,price_kmf,stock,is_active,inventory_model) VALUES($1,$2,9999,0,true,'SKU')",[product,TAG+' N33']);
+        const combos=[{size:'M'},{size:'L'}];
+        for(const [id,index,price,stock] of [[a,0,1200,3],[b,1,2300,4]]){
+          const identity={provider:'aliexpress',version:1,payload:{sku_attr:'14:Black;5:'+combos[index].size}};
+          await c.query(`INSERT INTO product_skus(id,product_id,sku,variant_combo,price_kmf,stock,is_active,source,supplier_sku,supplier_unit_ref,supplier_order_identity)
+            VALUES($1,$2,$3,$4::jsonb,$5,$6,true,'SUPPLIER',$3,$3,$7::jsonb)`,
+            [id,product,id,JSON.stringify(combos[index]),price,stock,JSON.stringify(identity)]);
+        }
+        const items=()=>[{product_id:product,variant_combo:{size:'M'},quantity:2},{product_id:product,variant_combo:{size:'L'},quantity:3}];
+        const resolve=lines=>resolveCheckoutItems({client:c,items:lines,maxQty:10,fretPerKg:0,aedKmf:null,customsPct:0,pickupCodeRecipient:'buyer',userId:randomUUID()});
+        const snapshot=async()=>({sku:(await c.query('SELECT id,stock FROM product_skus WHERE product_id=$1 ORDER BY id',[product])).rows,product:(await c.query('SELECT stock FROM products WHERE id=$1',[product])).rows[0]});
+        const before=await snapshot(),lines=items(),result=await resolve(lines);
+        expect(result).toMatchObject({ok:true,total_kmf:9300});
+        expect(lines.map(i=>[i._resolved_sku_id,i.quantity,i._effective_unit_price_kmf])).toEqual([[a,2,1200],[b,3,2300]]);
+        expect(await snapshot()).toEqual(before);
+        const over=items();over[0].quantity=4;
+        expect(await resolve(over)).toMatchObject({ok:false,status:409,body:{available_stock:3}});
+        expect(await snapshot()).toEqual(before);
+        await adjustStock(c,lines.map(i=>({product_id:product,sku_id:i._resolved_sku_id,quantity:i.quantity,inventory_model:'SKU',variant_combo:i.variant_combo,stock:0})), 'decrement');
+        const after=await snapshot();
+        expect(after.sku).toEqual(expect.arrayContaining([{id:a,stock:1},{id:b,stock:1}]));
+        expect(after.sku).toHaveLength(2);
+        expect(after.product).toEqual(before.product);
+      }finally{await c.query('ROLLBACK');c.release();}
+    });
+
     it('rachète exactement le SKU vendu et snapshotte sa SOI + monnaie native canonique', async () => {
       const { order, orderItem, skuB, identityB, canonicalUnitId } = await seedFixture();
 
