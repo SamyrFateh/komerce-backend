@@ -280,8 +280,8 @@ html[data-v44-physical-post] #app .table-wrap {
 .v44-box-lines ul{margin:8px 0;padding-left:18px}
 .v44-kombox-card{min-height:0;align-items:flex-start}
 .v44-kombox-card .dispatch-meta{min-width:0;flex:1}
-.v44-logistics-progress{display:flex;flex-wrap:wrap;gap:4px 8px;list-style:none;padding:0;margin:0;width:100%;font-size:12px}
-.v44-logistics-progress li{padding:4px 7px;border-radius:4px;color:var(--km-color-muted,#68788a);border:1px solid var(--km-color-line,#dfe5ec)}
+.v44-logistics-progress{display:flex;flex-wrap:nowrap;gap:4px 8px;list-style:none;padding:4px 0;margin:0;width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;font-size:12px}
+.v44-logistics-progress li{flex:0 0 auto;white-space:nowrap;padding:4px 7px;border-radius:4px;color:var(--km-color-muted,#68788a);border:1px solid var(--km-color-line,#dfe5ec)}
 .v44-logistics-progress li[aria-current="step"]{color:var(--km-color-ink,#182336);font-weight:700;border-color:currentColor;background:var(--km-color-surface,#fff)}
 @media(min-width:1000px){
  [data-v44-transaction-forms] > .v44-logistics-context:first-of-type{position:sticky;top:var(--km-shell-height,0px);z-index:3}
@@ -457,7 +457,8 @@ html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench]>.lane[hidden]{d
 
 .v44-transport-menu{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .v44-transport-menu button[aria-pressed=true],.v44-transport-metrics button[aria-pressed=true]{border-color:#08786d;background:#edf7f6;color:#08786d}
-.v44-transport-metrics{display:flex;gap:8px;flex-wrap:wrap}
-.v44-transport-metrics button{flex:1 1 125px;display:grid;gap:4px;text-align:left;background:#fff;border:1px solid #dce3eb;border-radius:7px;padding:12px;min-width:0;white-space:normal}
-.v44-transport-metrics strong{font-size:22px}
+.v44-transport-metrics,.v44-post-stage-strip{display:grid;grid-template-columns:repeat(3,minmax(145px,1fr));grid-template-rows:auto;grid-auto-flow:column;gap:8px;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.v44-transport-metrics button,.v44-post-stage-card{display:grid;gap:4px;text-align:left;background:#fff;border:1px solid #dce3eb;border-radius:7px;padding:12px;min-width:0;white-space:normal}
+.v44-transport-metrics strong,.v44-post-stage-card strong{font-size:22px}
+.v44-post-stage-card{align-content:start}
 [data-v44-transport-current]~.v44-post-workspace li[hidden]{display:none!important}
