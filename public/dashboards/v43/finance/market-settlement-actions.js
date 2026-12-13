@@ -73,7 +73,8 @@
     return data?.market?.code===market&&typeof data.market.currency==='string'&&id(data.assignment_id)&&Array.isArray(data.settlements)&&
       (m==='central'||Array.isArray(data.actor_capabilities))&&data.settlements.every(r=>id(r.id)&&r.assignment_id===data.assignment_id&&r.currency===data.market.currency&&stages.includes(r.status)&&decimal(String(r.amount)))&&new Set(data.settlements.map(r=>r.id)).size===data.settlements.length;
   }
-  async function mount({root:host,document:doc,fetch:fetchFn,state,storage,locks,uuid,confirm,onBusyChange=()=>{}}){
+  async function mount({root:host,document:doc,fetch:fetchFn,state,storage,locks,uuid,confirm,onBusyChange=()=>{},targetSettlement=null}){
+    if(targetSettlement!==null&&!id(targetSettlement))throw Error('Dossier indisponible.');
     if(!eligible(state))throw Error('Règlements non autorisés');
     let actor=null,view=null,op=null,busy=false,storeKey=null,blocked=false;
     const identity={};host.__settlementIdentity=identity;
@@ -120,6 +121,7 @@
       host.appendChild(make('p','Montants attestés par la Finance centrale. La consignation constate un paiement déjà réalisé ; elle ne déclenche aucun virement.','muted'));
       const note=make('p',message,'v4-status');note.setAttribute('role','status');host.appendChild(note);
       if(blocked||!view)return;
+      if(targetSettlement&&op){host.appendChild(make('p','Une opération est déjà conservée. Revenez au poste Finance habituel pour la rapprocher avant toute nouvelle action.','muted'));return;}
       if(op){
         host.appendChild(make('p','Opération en attente : '+op.action+' · '+(op.id||op.body.amount+' '+op.currency),'muted'));
         host.appendChild(button(op.receiptId?'Relire le règlement':'Confirmer la même opération',()=>submit()));
@@ -131,12 +133,15 @@
         return;
       }
       host.appendChild(button('Actualiser',async()=>{view=await read();draw();}));
-      if(canAct(view,'READY')){
+      if(!targetSettlement&&canAct(view,'READY')){
         const form=make('div',null,'v4-form'),amount=field(form,'Montant attesté ('+view.data.market.currency+')'),reference=field(form,'Référence source'),from=field(form,'Début de période','date'),to=field(form,'Fin de période','date'),noteField=field(form,'Note d’attestation');
         form.appendChild(button('Attester le montant',()=>start('READY',null,{amount:amount.value.trim(),source_reference:reference.value.trim()||null,period_start:from.value||null,period_end:to.value||null,attestation_note:noteField.value.trim()||null})));host.appendChild(form);
       }
-      for(const row of view.data.settlements){
+      const rows=targetSettlement?view.data.settlements.filter(row=>row.id===targetSettlement):view.data.settlements;
+      if(targetSettlement&&!rows.length){host.appendChild(make('p','Dossier indisponible dans la lecture autorisée.','muted'));return;}
+      for(const row of rows){
         const panel=make('section',null,'panel');
+        if(targetSettlement)panel.setAttribute('data-recipe-settlement',row.id);
         panel.appendChild(make('p',row.amount+' '+row.currency+' · '+row.status+' · '+row.id));
         panel.appendChild(make('p','Source : '+(row.source_reference||'—')+' · Paiement : '+(row.payment_reference||'—')+' · Réception : '+(row.receipt_note||'—'),'muted'));
         if(canAct(view,'REQUESTED',row))panel.appendChild(button('Demander le règlement',()=>start('REQUESTED',row,{})));
@@ -147,6 +152,7 @@
     }
     async function start(action,row,body){
       if(op){draw('Une opération antérieure doit être confirmée.');return;}
+      if(targetSettlement&&row?.id!==targetSettlement)return;
       if(!bodyValid(action,body)){draw('Champs invalides.');return;}
       const before=view;
       view=await read();

@@ -137,10 +137,14 @@ test('recette guidée : étape, baseline, constat, scope et révocation restent 
  const flush=async()=>{for(let i=0;i<80;i++)await Promise.resolve()};
  const has=s=>main.innerHTML.includes(s);
  assert(has('G12 · Invendus')&&has('G01 · Commande'),'12-step catalog');
+ assert(has('0 / 12 étapes constatées')&&has('Votre mission')&&has('Résultat attendu'),'action-first guide');
+ click('[data-observe-next]');assert(has('Parcours guidé · G02')&&!has('Commande & paiement'),'explicit next clears snapshot');
+ click('[data-observe-prev]');assert(has('Parcours guidé · G01'),'explicit previous');
  change('observe-step','G05');assert(has('Parcours guidé · G05')&&!has('Commande & paiement'),'step clears old read');
  click('[data-observe-before]');assert(!has('Avant figé pour'),'cannot freeze stale snapshot');
  click('[data-observe-refresh]');await flush();click('[data-observe-before]');assert(has('Avant figé pour G05')&&!has('Comparaison avant / après'),'baseline distinct from comparison');
  change('observe-step','G06');assert(has('Parcours guidé · G05'),'step locked');
+ click('[data-observe-next]');assert(has('Parcours guidé · G05'),'next locked during baseline');
  change('observe-verdict','partial');assert(!has('value="partial" selected'),'verdict forbidden before refresh');
  status='received';click('[data-observe-before]');click('[data-observe-refresh]');await flush();assert(has('pending → received')&&has('PO-1 · pending → PO-1 · received')&&has('BOX-1 · pending → BOX-1 · received'),'linked delta, immutable baseline');
  change('observe-verdict','partial');assert(has('value="partial" selected')&&has('À AUDITER'),'human verdict only');
@@ -176,19 +180,22 @@ test('fil de recette : PO exacte, constats indépendants et changement d’ident
  const has=s=>main.innerHTML.includes(s);
  const record=()=>{change('observe-verdict','partial');click('[data-observe-record]')};
  change('observe-step','G02');await refresh();click('[data-observe-before]');
- assert(has('/purchase/index.html?po='+po)&&!has('/purchase/index.html?po=invalid')&&has('rel="noopener"'),'exact authorized PO link only');
+ assert(has('/admin/workspaces/purchasing?po='+po)&&!has('/admin/workspaces/purchasing?po=invalid')&&has('rel="noopener"'),'exact authorized PO link only');
  click('[data-observe-record]');assert(!has('1 constat(s)'),'no commit before comparison');
  status='sent';await refresh();record();click('[data-observe-record]');
  assert(!has('Comparaison avant / après'),'new step requires fresh read');
  change('observe-step','G03');await refresh();
  assert(has('1 constat(s)')&&has('pending → sent'),'history retained');
+ assert(has('Bilan de recette de la commande')&&has('Exporter le bilan (JSON)')&&has('Non joué'),'human summary, unplayed stages remain explicit');
  click('[data-observe-before]');status='confirmed';await refresh();record();await refresh();
  assert(has('2 constat(s)')&&has('sent → confirmed')&&has('pending → sent'),'two independent observations');
+ assert(has('2 / 12 étapes constatées')&&has('data-observe-stage="G03"'),'summary navigation and distinct stage count');
  actor=actorB;await refresh();assert(!has('constat(s)')&&!has('pending → sent')&&has('fil effacé'),'same-role identity change purges history even with no active baseline');
+ assert(!has('Bilan de recette de la commande')&&!has('Exporter le bilan (JSON)'),'summary and export hidden after identity change');
  click('[data-observe-before]');status='paid';await refresh();record();await refresh();
  scope='RCT2';await refresh();assert(!has('constat(s)')&&has('fil effacé'),'simulation change purges history');
- central=false;await refresh();click('[data-observe-before]');assert(!has('/purchase/index.html?po=')&&has('non autorisé'),'no delegated PO link');
- central=true;readOnly=true;await refresh();click('[data-observe-before]');assert(!has('/purchase/index.html?po='),'read-only projection forbids link');
+ central=false;await refresh();click('[data-observe-before]');assert(!has('/admin/workspaces/purchasing?po=')&&has('non autorisé'),'no delegated PO link');
+ central=true;readOnly=true;await refresh();click('[data-observe-before]');assert(!has('/admin/workspaces/purchasing?po='),'read-only projection forbids link');
  click('[data-observe-reset]');readOnly=false;await refresh();click('[data-observe-before]');status='received';await refresh();record();await refresh();
  assert(has('1 constat(s)'),'new context trace');
  click('[data-observe-clear-history]');assert(!has('constat(s)'),'clear history explicit');
@@ -234,6 +241,23 @@ test('observation croisée : finance, transit et relais corrélés à la référ
  await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
 });
 
+test.each([['admin',true,'/api/admin/market-settlements/markets/KM/settlements'],['market_operator',false,'/api/market-delegation/markets/KM/settlements']])('G11 règlement utilise le lecteur canonique de %s',async(role,central,endpoint)=>{
+ const actor='00000000-0000-4000-8000-000000000001',reference='10000000-0000-4000-8000-000000000001',other='10000000-0000-4000-8000-000000000002';
+ const caps={role,central,destinations:['orders','cash'],markets:[{market_code:'KM',capabilities:['operations.read','finance.read']}]};
+ const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+ const window={addEventListener(){}};window.parent=window;
+ const calls=[];let status='READY';
+ const fetch=async(url,options)=>{calls.push([url,options]);const data=url.endsWith('capabilities')?caps:url.endsWith('/me')?{id:actor,role}:url===endpoint?{market:{code:'KM'},settlements:[{id:reference,status,amount:900,currency:'KMF'},{id:other,status:'FOREIGN_SENTINEL'}]}:null;if(!data)throw Error('wrong endpoint');return {ok:true,json:async()=>data};};
+ await vm.runInNewContext(code,{window,document:{getElementById:()=>main,body:{dataset:{destination:'orders'}}},fetch,location:{search:'?observe_object=settlement&market=KM&reference='+reference},URLSearchParams,AbortController});
+ const click=key=>events.click({target:{closest:selector=>selector===key?{}:null}});
+ expect(main.innerHTML).toContain('READY');expect(main.innerHTML).not.toContain('FOREIGN_SENTINEL');
+ expect(main.innerHTML).not.toContain('finance/index.html?recette=G11');
+ click('[data-object-before]');expect(main.innerHTML).toContain('/dashboards/v43/finance/index.html?recette=G11&amp;settlement='+reference+'&amp;market=KM');
+ status='PAID';click('[data-object-read]');await new Promise(setImmediate);expect(main.innerHTML).toContain('PAID');
+ expect(calls.filter(([url])=>url.includes('/settlements')).map(([url])=>url)).toEqual([endpoint,endpoint]);
+ expect(calls.every(([,options])=>!options.method)).toBe(true);
+});
+
 test('un dépôt G11 se compare par référence exacte sans requête commande ni écriture',async()=>{
  const actor='00000000-0000-4000-8000-000000000001';
  const caps={role:'market_operator',destinations:['orders','cash'],markets:[{market_code:'KM',capabilities:['operations.read','finance.read']}]};
@@ -248,6 +272,10 @@ test('un dépôt G11 se compare par référence exacte sans requête commande ni
  const click=key=>events.click({target:{closest:selector=>selector===key?{}:null}});
  click('[data-object-before]');status='verified';click('[data-object-read]');await new Promise(setImmediate);
  expect(main.innerHTML).toContain('pending');expect(main.innerHTML).toContain('verified');
+ click('[data-object-record]');expect(main.innerHTML).not.toContain('Constat consigné dans cette fenêtre');
+ events.change({target:{id:'observe-object-verdict',value:'Écart constaté'}});click('[data-object-record]');
+ expect(main.innerHTML).toContain('Constat consigné dans cette fenêtre : Écart constaté');
+ click('[data-object-reset]');expect(main.innerHTML).not.toContain('Constat consigné dans cette fenêtre');
  expect(main.innerHTML).not.toContain('étranger');
  expect(fetch.mock.calls.every(([url,options])=>!url.includes('/entities/orders/')&&!options.method)).toBe(true);
 });
@@ -353,4 +381,102 @@ test.each([
   expect(calls.map(url=>new URL(url,origin).searchParams.get('page'))).toEqual(['1','2','1']);
   expect(main.innerHTML).not.toContain('Page 2 sur');
   expect(main.innerHTML).not.toContain('Lecture indisponible');
+});
+
+test.each([
+ ['KM',true,true],
+ ['CG',true,false],
+ ['KM',false,false],
+])('mode découverte %s / autorité %s : aucun appel métier et contrôle du périmètre',async(market,allowed,visible)=>{
+ const main={addEventListener:jest.fn()};
+ const caps={role:'market_operator',destinations:['orders'],markets:[{market_code:'KM',capabilities:allowed?['operations.read','dashboard.market.read']:['dashboard.market.read']}]};
+ const fetch=jest.fn(async()=>({ok:true,json:async()=>caps}));
+ const document={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+ const window={addEventListener:jest.fn()};window.parent=window;
+ await vm.runInNewContext(code,{window,document,fetch,location:{origin:'https://komerce.test',search:'?learn=1&market='+market},AbortController,URLSearchParams,clearTimeout});
+ expect(fetch.mock.calls.map(([url])=>url)).toEqual(['/api/market-delegation/session/capabilities']);
+ if(!visible){expect(main.textContent).toBe('Observation non autorisée.');return;}
+ expect(main.innerHTML).toContain('Découvrir Komerce');
+ expect(main.innerHTML).toContain('apprentissage sans commande');
+ expect(main.innerHTML.match(/Vérifier ma compréhension/g)).toHaveLength(12);
+ expect(main.innerHTML).toContain('G01 · Commande et encaissement');
+ expect(main.innerHTML).toContain('G12 · Invendus');
+ expect(main.innerHTML).not.toContain('data-observe-before');
+ expect(main.innerHTML).not.toContain('data-observe-record');
+});
+
+test('export du bilan : nouvelle lecture autorisée, contenu humain minimal et révocation',async()=>{
+ const fixture=async function(boot,assert,AbortController,URLSearchParams){
+  const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+  const window={addEventListener(){}};window.parent=window;
+  const actor='00000000-0000-4000-8000-000000000001';
+  const caps={role:'market_operator',central:false,destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
+  let status='pending',revoked=false,reads=0,downloads=0,exported;
+  const fetch=async(url,o)=>{const data=url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:caps):url.endsWith('/me')?{id:actor,role:caps.role}:url.includes('/entities/orders/')?(reads++,{order:{reference:'K123456',market:{code:'KM'},status,simulation_scope:'RCT1',payment:{reference:'PAYMENT_PRIVATE_SENTINEL'}},history:[],notifications:[]}):null;if(!data)throw Error('unexpected GET');return {ok:true,json:async()=>data};};
+  const doc={getElementById:()=>main,body:{dataset:{destination:'orders'},appendChild(){}},createElement:()=>({click(){downloads++},remove(){}})};
+  const Blob=class{constructor(parts){this.parts=parts;}};
+  const URL={createObjectURL(blob){exported=JSON.parse(blob.parts[0]);return 'blob:local';},revokeObjectURL(){}};
+  await boot({window,document:doc,fetch,location:{search:'?observe=K123456&market=KM'},AbortController,URLSearchParams,Blob,URL,setTimeout:fn=>fn()});
+  const click=s=>events.click({target:{closest:k=>k===s?{}:null}});
+  const flush=async()=>{for(let i=0;i<120;i++)await Promise.resolve()};
+  click('[data-observe-before]');status='paid';click('[data-observe-refresh]');await flush();
+  events.change({target:{id:'observe-verdict',value:'gap'}});click('[data-observe-record]');
+  assert(main.innerHTML.includes('Bilan de recette de la commande'),'summary immediately available');
+  const prev=reads;click('[data-observe-export]');await flush();
+  assert(downloads===1&&reads>prev,'explicit download with new server read');
+  assert(exported.certification==='NOT_PROVEN'&&exported.market==='KM'&&exported.order_reference==='K123456','human-only report bound to exact order');
+  assert(exported.stages.length===12&&exported.stages[0].verdict==='Écart constaté'&&exported.stages[1].verdict==='Non joué','unplayed not counted');
+  assert(!JSON.stringify(exported).includes('PAYMENT_PRIVATE_SENTINEL')&&!JSON.stringify(exported).includes(actor)&&!('comparison' in exported.observations[0]),'no sensitive projections or actor id');
+  revoked=true;click('[data-observe-export]');await flush();
+  assert(downloads===1&&!main.innerHTML.includes('Exporter le bilan (JSON)'),'revocation blocks subsequent export');
+ };
+ await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
+});
+
+test('reprise de bilan : données déclaratives seulement, refus du mauvais périmètre et nouveau baseline',async()=>{
+ const fixture=async function(boot,assert,AbortController,URLSearchParams){
+  const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+  const window={addEventListener(){}};window.parent=window;
+  const actor='00000000-0000-4000-8000-000000000001',reference='K123456';
+  const caps={role:'market_operator',central:false,destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
+  let reads=0,revoked=false;
+  const fetch=async(url,o)=>{const data=url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:caps):url.endsWith('/me')?{id:actor,role:caps.role}:url.includes('/entities/orders/')?(reads++,{order:{reference,market:{code:'KM'},status:'paid',simulation_scope:'RCT1'},history:[],notifications:[]}):null;if(!data)throw Error('unexpected GET');return {ok:true,json:async()=>data};};
+  const doc={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+  await boot({window,document:doc,fetch,location:{search:'?observe='+reference+'&market=KM'},AbortController,URLSearchParams});
+  const at='2026-12-13T00:00:00.000Z',report={format:'komerce-recipe-human-v1',certification:'NOT_PROVEN',market:'KM',order_reference:reference,simulation_scope:'RCT1',exported_at:at,stages:[{step:'G12',verdict:'FAKE_CERTIFIED'}],observations:[{step:'G01',verdict:'Concordance partielle constatée',after:at,comparison:'<img src=x onerror=alert(1)>'}]};
+  const flush=async()=>{for(let i=0;i<180;i++)await Promise.resolve()};
+  const upload=async(data)=>{const raw=JSON.stringify(data);events.change({target:{matches:k=>k==='[data-observe-import]',files:[{size:raw.length,text:async()=>raw}]}});await flush();};
+  await upload({...report,market:'CG'});assert(main.innerHTML.includes('Import refusé')&&!main.innerHTML.includes('Bilan de recette de la commande'),'foreign report rejected');
+  await upload({...report,simulation_scope:'REAL'});assert(main.innerHTML.includes('Import refusé'),'simulation mismatch');
+  const prev=reads;await upload(report);
+  assert(reads>prev&&main.innerHTML.includes('1 / 12 étapes constatées')&&main.innerHTML.includes('Importé'),'fresh order read, restored declarations');
+  assert(main.innerHTML.includes('Parcours guidé · G02')&&main.innerHTML.includes('Non joué'),'resume next stage');
+  assert(!main.innerHTML.includes('FAKE_CERTIFIED')&&!main.innerHTML.includes('onerror=alert')&&main.innerHTML.includes('Aucun état avant/après ni preuve technique restauré'),'ignore supplied totals and technical content');
+  assert(/data-observe-before disabled/.test(main.innerHTML),'fresh baseline not restored');
+  revoked=true;events.click({target:{closest:k=>k==='[data-observe-refresh]'?{}:null}});await flush();
+  assert(!main.innerHTML.includes('Bilan de recette de la commande')&&!main.innerHTML.includes('Importé'),'revocation purges imported history');
+ };
+ await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
+});
+
+test('bilan marché : consolidation de fichiers autorisés, doublons et simulation non confondus',async()=>{
+ const fixture=async function(boot,assert,AbortController,URLSearchParams){
+  const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+  const window={addEventListener(){}};window.parent=window;
+  const actor='00000000-0000-4000-8000-000000000001';
+  const caps={role:'market_operator',central:false,destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
+  let reads=[],revoked=false;
+  const fetch=async(url,o)=>{reads.push(url);const ref=url.split('/').pop();const data=url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:caps):url.endsWith('/me')?{id:actor,role:caps.role}:url.includes('/entities/orders/')?{order:{reference:ref,market:{code:ref==='K999999'?'CG':'KM'},simulation_scope:ref==='K123456'?'RCT1':null}}:null;if(!data)throw Error('unexpected GET');return {ok:true,json:async()=>data};};
+  await boot({window,document:{getElementById:()=>main,body:{dataset:{destination:'orders'}}},fetch,location:{search:'?market_bilan=1&market=KM'},AbortController,URLSearchParams});
+  const at='2026-12-13T00:00:00.000Z';
+  const report=(reference,scope,verdict)=>({format:'komerce-recipe-human-v1',certification:'NOT_PROVEN',market:'KM',order_reference:reference,simulation_scope:scope,exported_at:at,observations:[{step:'G01',verdict,after:at}]});
+  const a=report('K123456','RCT1','Écart constaté'),b=report('K654321',null,'Observation à compléter');
+  const upload=async(...data)=>{events.change({target:{matches:k=>k==='[data-market-report-files]',files:data.map(d=>{const raw=JSON.stringify(d);return {size:raw.length,text:async()=>raw}})}});for(let i=0;i<180;i++)await Promise.resolve();};
+  await upload(a,b);assert(main.innerHTML.includes('2 commande(s) · 24 étapes documentaires')&&main.innerHTML.includes('Simulation : RCT1')&&main.innerHTML.includes('Activité réelle'),'separate scope breakdown');
+  assert(reads.includes('/api/admin/entities/orders/K123456')&&reads.includes('/api/admin/entities/orders/K654321'),'both exact server reads');
+  await upload(a,a);assert(main.innerHTML.includes('Import refusé')&&!main.innerHTML.includes('2 commande(s)'),'duplicates rejected atomically');
+  await upload(a,report('K999999',null,'Écart constaté'));assert(main.innerHTML.includes('Import refusé')&&!main.innerHTML.includes('K123456'),'cross market clears all reports');
+  revoked=true;await upload(a,b);assert(main.innerHTML.includes('Import refusé')&&!main.innerHTML.includes('K654321'),'revocation prevents consolidation');
+ };
+ await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
 });

@@ -137,8 +137,30 @@
     }
   }
   try {
-    state = await window.V43FinanceAdapter.load(fetchJson, {});
+    const query=window.parent===window&&typeof URLSearchParams==='function'&&typeof location!=='undefined'&&location.search?new URLSearchParams(location.search):null;
+    const focused=query?.get('recette')==='G11';
+    const market=focused?query.get('market'):null,settlement=focused?query.get('settlement'):null,deposit=focused?query.get('deposit'):null;
+    if(focused&&(!/^[A-Z]{2}$/.test(market||'')||Boolean(settlement)===Boolean(deposit)||settlement&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(settlement)||deposit&&!/^[A-Za-z0-9_-]{1,80}$/.test(deposit))){denied();return;}
+    state = await window.V43FinanceAdapter.load(fetchJson, focused?{market}:{});
     if (state.denied) { denied(); return; }
+    if(focused){
+      if(state.market!==market||!window.V43FinanceAdapter.scopesFor(state.caps).includes(market)){denied();return;}
+      main.innerHTML='<section class="panel"><h1>Recette guidée · dossier Finance</h1><p>Marché '+market+' · seuls les gestes autorisés sur le dossier exact sont proposés.</p><a href="/admin#page=cash&amp;market='+market+'">Retour au poste Finance habituel</a></section><div id="v43-recipe-finance"></div>';
+      const host=main.querySelector('#v43-recipe-finance');
+      try{
+        const common={root:host,document,fetch,confirm:window.confirm.bind(window),onBusyChange:value=>{posting=value;}};
+        if(settlement){
+          const actions=window.V43MarketSettlementActions;if(!actions?.eligible(state))throw Error('Dossier indisponible.');
+          await actions.mount({...common,state,storage:window.localStorage,locks:window.navigator.locks,uuid:()=>window.crypto.randomUUID(),targetSettlement:settlement});
+        }else{
+          if(!state.workspace||state.workspace.market!==market)throw Error('Dossier indisponible.');
+          await loadLegacy(host,'/dashboards/canonical/js/finance-accounting-workspace.js');
+          const mount=window.KomerceCanonicalFinanceAccountingWorkspace?.mountCustodyActions;if(!mount)throw Error('Dossier indisponible.');
+          await mount({...common,marketCode:market,prompt:window.prompt.bind(window),targetDeposit:deposit,recoveryOptions:{storage:window.localStorage,locks:window.navigator.locks,uuid:()=>window.crypto.randomUUID()}});
+        }
+      }catch{host.textContent='Dossier indisponible ou accès refusé.';}
+      return;
+    }
     if (state.role === 'finance' && state.caps?.financePosting === true) tab = 'À valider';
     draw();
     document.addEventListener('click', async ev => {

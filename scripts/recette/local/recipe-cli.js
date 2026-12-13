@@ -113,6 +113,7 @@ async function main(args){
  if(args[0]==='coverage'&&args.length===2&&args[1]==='all')return require('./campaign-registry').coverage();
  if(args[0]==='batch'&&args.length===2&&args[1]==='all'){require('./campaign-registry').assertReady(require('./campaign-registry').expand());const identity=await status();return require('./campaign-registry').runAll({env:process.env,identity,getHealth});}
  if(args[0]==='audit-v44'&&args.length===2&&args[1]==='all'){const identity=await status();return require('./v44-ux-audit').run({env:process.env,identity,attest:()=>status()});}
+ if(args[0]==='audit-guide'&&args.length===2&&args[1]==='all'){const identity=await status();return require('./v44-guided-recipe-audit').run({env:process.env,identity,attest:()=>status()});}
  if(args[0]==='status'&&args.length===1)return status();
  if(args[0]==='preflight'&&args[1]==='all'&&args.length===2){const identity=await status();return require('./campaign-preflight').run({env:process.env,identity,getHealth,plan:plan('all')});}
  if(args[0]==='batch'&&args.length===2&&/^(?:local-stock|M02|N31|N09)(?:-(?:KM|CM|CG))?$/.test(args[1])){const identity=await status();const match=/^(local-stock|M02|N31|N09)(?:-(KM|CM|CG))?$/.exec(args[1]);return require('./campaign-local-stock').run({env:process.env,identity,getHealth,scenario:match[1]==='local-stock'?'M02':match[1],market:match[2]||'KM'});}
@@ -130,7 +131,7 @@ async function main(args){
  }
  throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06 | prepare M06 | test M06 | resume M06 | retest M06 | batch storefront');
 }
-if(require.main===module)main(process.argv.slice(2)).then(r=>{console.log(JSON.stringify(r,null,2));if(r.mode==='LOCAL_V44_UX_AUDIT'&&r.verdict!=='PASS_READONLY_COVERAGE')process.exitCode=1;}).catch(e=>{
+if(require.main===module)main(process.argv.slice(2)).then(r=>{console.log(JSON.stringify(r,null,2));if(r.mode==='LOCAL_V44_UX_AUDIT'&&r.verdict!=='PASS_READONLY_COVERAGE'||r.mode==='LOCAL_V44_GUIDED_RECIPE'&&r.verdict!=='PASS_GUIDE_WIRING')process.exitCode=1;}).catch(e=>{
  // Do not log raw driver errors, credentials or response bodies.
  const code=String(e.message).split(':')[0];
  console.error(/^(?:LOCAL|G6)_[A-Za-z0-9_]+$/.test(code)?code.toUpperCase():'LOCAL_PREFLIGHT_FAILED');process.exitCode=1;
