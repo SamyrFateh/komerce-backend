@@ -42,13 +42,15 @@ async function run({env,identity,attest}){
  const {chromium}=req('playwright'),{Client}=req('pg');
  const visible=env.KOMERCE_AUDIT_VISIBLE==='1';
  const mockOnly=env.KOMERCE_AUDIT_MOCK_ONLY==='1';
+ const hubOnly=env.KOMERCE_AUDIT_HUB_ONLY==='1';
+ check(!(mockOnly&&hubOnly),'LOCAL_AUDIT_SCOPE_INVALID');
  const slowMo=visible?Number(env.KOMERCE_AUDIT_SLOW_MO||350):0;
  const screenPause=visible?Number(env.KOMERCE_AUDIT_SCREEN_PAUSE||1800):600;
  check(Number.isInteger(slowMo)&&slowMo>=0&&slowMo<=2000&&Number.isInteger(screenPause)&&screenPause>=600&&screenPause<=15000,'LOCAL_AUDIT_VISUAL_OPTIONS_INVALID');
  const vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
  const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,options:'-c default_transaction_read_only=on',statement_timeout:8000});
  const dir=fs.mkdtempSync(path.join(env.KOMERCE_RECIPE_CACHE,'v44-ux-'+identity.sha.slice(0,9)+'-'));
- const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},scope:mockOnly?'MOCK_PRIMARY_MENU':'FULL_CENSUS',verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.']};
+ const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},scope:hubOnly?'HUB_READONLY_ONLY':mockOnly?'MOCK_PRIMARY_MENU':'FULL_CENSUS',verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.']};
  const save=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
  let browser;
  try{
@@ -56,8 +58,8 @@ async function run({env,identity,attest}){
   const {rows:accounts}=await db.query("SELECT DISTINCT u.id,u.email,u.role FROM users u WHERE u.email=ANY($1::text[]) AND (u.email='admin@komerce.km' AND u.role='admin' OR EXISTS(SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=u.id)) ORDER BY u.role,u.email",[Object.keys(vault)]);
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>/^(SystemRoot|WINDIR|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|PATH|COMSPEC|PATHEXT|SystemDrive|USERNAME|HOMEDRIVE|HOMEPATH|ProgramData)$/i.test(k)));
   browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:!visible,slowMo,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
-  for(const role of roles){
-   const actors=accounts.filter(a=>a.role===role);report.roleCoverage[role]=[];
+  for(const role of (hubOnly?['agent_hub','admin']:roles)){
+   const actors=hubOnly?accounts.filter(a=>a.role===role).slice(0,1):accounts.filter(a=>a.role===role);report.roleCoverage[role]=[];
    if(!actors.length){report.gaps.push({role,reason:'TEST_ACCOUNT_MISSING'});continue;}
    for(const [index,actor] of actors.entries()){
     const tag=role+'-'+(index+1),ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:sizes[0],locale:'fr-FR'});
@@ -94,6 +96,75 @@ async function run({env,identity,attest}){
      check(placement.position==='fixed'&&placement.left===0&&placement.width>=140&&placement.width<=200,'LOCAL_AUDIT_MOCK_SIDEBAR_MISMATCH');
      const allowed=(caps.markets||[]).map(m=>m.market_code);
      report.roleCoverage[role].push({actor:tag,markets:allowed,destinations:caps.destinations});
+     if(hubOnly){
+      const row={actor:tag,role,key:'hub',market:null,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
+      try{
+       const model=compose(role,caps.destinations);
+       const group=model?.groups.find(g=>g.keys.includes('hub'));
+       check(group,'LOCAL_AUDIT_HUB_NOT_AUTHORIZED');
+       if(role==='admin'){
+        const extra=sidebar.locator('[data-v44-authorized-access]');
+        if(!await extra.evaluate(n=>n.open))await extra.locator('summary').click();
+        await domainNav.getByRole('button',{name:group.label,exact:true}).click();
+        await page.getByRole('navigation',{name:'Rubriques du domaine'}).locator('button[data-km-click="changePage(\'hub\')"],button[onclick="changePage(\'hub\')"]').click();
+       }
+       let frame;
+       for(let i=0;i<100&&!frame;i++){
+        for(const candidate of page.frames().slice(1)){
+         try{if(await (await candidate.frameElement()).isVisible()&&await candidate.locator('#app .board > .lane').count()>=6){frame=candidate;break;}}catch{}
+        }
+        if(!frame)await page.waitForTimeout(100);
+       }
+       check(frame,'LOCAL_AUDIT_HUB_BOARD_MISSING');
+       await frame.locator('#app .board > .lane').first().waitFor({state:'visible'});
+       const titles=['Commandes clients','Achats','Réception Hub','Emballage','Expédition','Réception Relais'];
+       const lanes=()=>frame.locator('#app .board > .lane').evaluateAll(nodes=>nodes.filter(n=>!n.hidden&&n.getClientRects().length).map(n=>{
+        const h=n.querySelector(':scope > h3'),r=n.getBoundingClientRect();
+        return {title:[...h.childNodes].filter(t=>t.nodeType===3).map(t=>t.textContent).join('').trim(),count:h.querySelector('.count,.v36-count')?.textContent.trim(),top:r.top,left:r.left};
+       }));
+       const snapshot=async(label,checkBoard=false)=>{
+        await page.waitForTimeout(screenPause);
+        const data=checkBoard?await lanes():[];
+        if(checkBoard){
+         check(JSON.stringify(data.map(l=>l.title))===JSON.stringify(titles),'LOCAL_AUDIT_HUB_LANES_DRIFT');
+         check(data.every(l=>/^\d+$/.test(l.count||'')),'LOCAL_AUDIT_HUB_COUNT_MISSING');
+         check(data.every((l,i)=>Math.abs(l.top-data[0].top)<4&&(!i||l.left>data[i-1].left)),'LOCAL_AUDIT_HUB_NOT_HORIZONTAL');
+        }
+        const file=tag+'-hub-'+label+'.png';await page.screenshot({path:path.join(dir,file),animations:'disabled',timeout:15000});
+        row.views.push({width:1440,capture:file,label,lanes:data});
+       };
+       await snapshot('overview',true);
+       if(role==='agent_hub'){
+        const app=frame.locator('#app');
+        check(await app.getAttribute('data-v44-mock-view')==='work','LOCAL_AUDIT_HUB_DEFAULT_VIEW_DRIFT');
+        const shortcuts=await app.locator('[data-v44-hub-lane-shortcuts] button strong').allTextContents();
+        check(JSON.stringify(shortcuts.map(s=>s.trim()))===JSON.stringify((await lanes()).map(l=>l.count)),'LOCAL_AUDIT_HUB_SHORTCUT_COUNTS_DRIFT');
+        await sidebar.locator('[data-v44-mock-entry="operations"]').click();
+        await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44MockView==='operations');
+        check(JSON.stringify((await lanes()).map(l=>l.title))===JSON.stringify(titles.slice(0,5)),'LOCAL_AUDIT_HUB_OPERATIONS_DRIFT');
+        await snapshot('operations');
+        await app.locator('[data-hub-post-view="follow"]').click();
+        check(JSON.stringify((await lanes()).map(l=>l.title))===JSON.stringify(titles.slice(5)),'LOCAL_AUDIT_HUB_FOLLOW_DRIFT');
+        await snapshot('follow');
+        for(const [id,heading] of [['incoming','Réceptions attendues'],['present','Articles en garde au Hub'],['records','Dossiers Hub']]){
+         await app.locator('[data-do="hub-review-tab"][data-id="'+id+'"]').click();
+         await app.getByRole('heading',{name:heading,exact:true}).waitFor({state:'visible'});
+         await snapshot(id);
+        }
+        await sidebar.locator('[data-v44-mock-entry="post"]').click();
+        await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44MockView==='work');
+        await snapshot('return',true);
+       }else{
+        await frame.locator('[data-do="view"][data-id="management"]').click();
+        await frame.getByRole('heading',{name:'Gestion du Hub',exact:true}).waitFor({state:'visible'});
+        await snapshot('management');
+       }
+       check(!blocked.length&&!errors.length&&!http.length,'LOCAL_AUDIT_HUB_NETWORK_OR_RENDER_ERROR');
+       row.verdict='PASS';
+      }catch(e){row.verdict='FAIL';row.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'HUB_NAVIGATION_OR_RENDER_FAILED';try{row.failureCapture=tag+'-hub-failure.png';await page.screenshot({path:path.join(dir,row.failureCapture),animations:'disabled',timeout:5000});}catch{}}
+      row.http=http;row.blocked=blocked;row.pageErrors=errors.length;row.externalBlocked=external;
+      console.log('['+row.verdict+'] '+tag+' HUB '+(row.reason||''));save();continue;
+     }
      const seen=new Set(),marketSelect=page.locator('#market');
      const model=compose(role,caps.destinations);
      check(model&&model.home,'LOCAL_AUDIT_POST_MODEL_MISSING');
@@ -240,11 +311,11 @@ async function run({env,identity,attest}){
     finally{await ctx.close();save();}
    }
   }
-  for(const role of ['market_operator','agent_relais'])for(const market of markets)if(!report.roleCoverage[role]?.some(a=>a.markets.includes(market)))report.gaps.push({role,market,reason:'MARKET_ROLE_NOT_COVERED'});
+  if(!hubOnly)for(const role of ['market_operator','agent_relais'])for(const market of markets)if(!report.roleCoverage[role]?.some(a=>a.markets.includes(market)))report.gaps.push({role,market,reason:'MARKET_ROLE_NOT_COVERED'});
   await attest();
   if(mockOnly)report.gaps.push({reason:'FULL_COVERAGE_AND_VISUAL_COMPARISON_NOT_RUN'});
-  report.verdict=report.rows.length&&report.rows.every(r=>r.verdict==='PASS')&&!report.gaps.length?'PASS_READONLY_COVERAGE':'FAIL_OR_NOT_PROVEN';
+  report.verdict=report.rows.length&&report.rows.every(r=>r.verdict==='PASS')&&!report.gaps.length?(hubOnly?'PASS_HUB_READONLY':'PASS_READONLY_COVERAGE'):'FAIL_OR_NOT_PROVEN';
  }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
- return {mode:report.mode,verdict:report.verdict,sha:report.sha,report:path.join(dir,'report.json'),screens:report.rows.length,captures:report.rows.reduce((n,r)=>n+r.views.length+(r.failureCapture?1:0),0)+Object.values(report.roleCoverage).flat().filter(a=>a.entryCapture).length,failed:report.rows.filter(r=>r.verdict==='FAIL').length,gaps:report.gaps};
+ return {mode:report.mode,verdict:report.verdict,scope:report.scope,sha:report.sha,report:path.join(dir,'report.json'),screens:report.rows.length,captures:report.rows.reduce((n,r)=>n+r.views.length+(r.failureCapture?1:0),0)+Object.values(report.roleCoverage).flat().filter(a=>a.entryCapture).length,failed:report.rows.filter(r=>r.verdict==='FAIL').length,gaps:report.gaps};
 }
 module.exports={run,geometry,groups,roles,sizes};
