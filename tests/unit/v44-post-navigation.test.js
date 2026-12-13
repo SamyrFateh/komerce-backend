@@ -41,6 +41,13 @@ describe('V44 functional workspaces', () => {
     expect(model.labels.shipping).toBe(role === 'admin' ? 'Transport & douane' : 'Retenues douanières');
     expect(compose(role,['docs']).home).toBe('docs');
   });
+  test.each(['admin','market_operator'])('mock supervision opens the actual operational load reader when granted (%s)', role => {
+    const model=compose(role,['pilot','ops','action','docs']);
+    expect(model.home).toBe('ops');
+    expect(model.groups[0].keys).toEqual(['ops','pilot']);
+    expect(model.labels.ops).toBe('Charge par poste');
+    expect(compose(role,['pilot','docs']).home).toBe('pilot');
+  });
   test('support has help and consultation only when the server offers them', () => {
     const model = compose('support',['hub','docs']);
     expect(model.groups[0].keys).toEqual(['docs']);

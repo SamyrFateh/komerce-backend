@@ -21,8 +21,8 @@
   function supervision(role, keys) {
     const market = role === 'market_operator';
     const sections = [
-      ['decision','Pilotage',['pilot']],
-      ['operations','Mes opérations',['commerce','ops','hub','shipping','relay','sourcing','catalog','stock','orders','clients','communications','eco','cash','markets']],
+      ['decision','Pilotage',['ops','pilot']],
+      ['operations','Mes opérations',['commerce','hub','shipping','relay','sourcing','catalog','stock','orders','clients','communications','eco','cash','markets']],
       ['exceptions','Mes exceptions',['action']],
       ['administration','Consultation & administration',['users','settings','providers','docs']],
     ];
@@ -37,7 +37,7 @@
     if (extra.length) groups.push({id:'other',label:'Autres accès autorisés',keys:extra});
     const labels = {
       pilot: market ? 'Pilotage marché' : 'Pilotage groupe',
-      action:'Alertes & exceptions', ops:'Suivi des opérations', hub:'Kanban Hub',
+      action:'Alertes & exceptions', ops:'Charge par poste', hub:'Kanban Hub',
       shipping:market ? 'Retenues douanières' : 'Transport & douane',
       relay:market ? 'Suivi des relais' : 'Relais',
       markets:market ? 'Mon marché' : 'Marchés',

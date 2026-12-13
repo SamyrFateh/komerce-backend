@@ -442,3 +442,13 @@ dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 1
 .v44-native-detail .v4-form{grid-template-columns:minmax(0,1fr)}
 .v44-native-detail .card{min-width:0;overflow-wrap:anywhere}
 @media(max-width:850px){.v44-native-workbench{grid-template-columns:minmax(0,1fr)}}
+
+/* V44 mock supervision: preserve canonical phase drill and exact counts. */
+[data-v44-post-load].ops52-flow { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; overflow:visible; min-width:0; }
+[data-v44-post-load] .ops52-col { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; min-width:0; max-width:100%; }
+[data-v44-post-load] .ops52-col::after { display:none!important; }
+[data-v44-post-load] .ops52-phase { width:100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:10px; text-align:left; }
+[data-v44-post-load] .ops52-countline { white-space:normal; }
+[data-v44-post-load] .v44-load-track { height:8px; background:#e8edf2; border-radius:5px; overflow:hidden; min-width:0; }
+[data-v44-post-load] .v44-load-track>span { display:block; height:100%; background:#08786d; border-radius:5px; }
+@media(max-width:700px){[data-v44-post-load] .ops52-col{grid-template-columns:minmax(0,1fr)}[data-v44-post-load] .ops52-phase{grid-template-columns:minmax(0,1fr) auto}[data-v44-post-load] .v44-load-track{grid-column:1/-1}}

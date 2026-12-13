@@ -21,6 +21,25 @@
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
     el.innerHTML = heading + (s.chain ? ref.body() : '<div class="panel"><h2>Où en sont les commandes ?</h2>' + NP + '</div>');
+    // In the V44 mock layout, keep the exact phase / health buttons and
+    // their GET drill controls, but present the workload as a vertical register.
+    if (root.location && new URLSearchParams(root.location.search).get('v44_shell') === '1' && ['admin','market_operator'].includes(s.role)) {
+      const flow=el.querySelector('.ops52-flow');
+      if(flow){
+        flow.dataset.v44PostLoad='';
+        const heading=flow.closest('section')?.querySelector('h2');
+        if(heading)heading.textContent='Charge par poste · commandes positionnées';
+        for(const column of flow.querySelectorAll('.ops52-col')){
+          const button=column.querySelector('button.ops52-phase[data-ops-phase]');
+          if(!button)continue;
+          const phase=button.getAttribute('data-ops-phase'),count=E.count(phase,null),total=E.total();
+          if(Number.isFinite(count)&&Number.isFinite(total)&&total>0&&count>=0&&count<=total){
+            const track=el.ownerDocument.createElement('span');track.className='v44-load-track';track.setAttribute('aria-hidden','true');
+            const fill=el.ownerDocument.createElement('span');fill.style.width=(100*count/total)+'%';track.append(fill);button.append(track);
+          }
+        }
+      }
+    }
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions');
     const d = s.drill;
     if (slot) slot.innerHTML = d && d.rows ? '<p class="muted" data-ops-shown>Lignes affichées : ' + esc(d.rows.length) + ' sur ' + esc(d.total == null ? 'Non projeté' : d.total) + ' (première page du serveur).</p>' : '';
