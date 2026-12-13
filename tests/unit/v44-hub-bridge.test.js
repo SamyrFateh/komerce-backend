@@ -38,10 +38,22 @@ test.each([true, false])('native Hub dispatch applies the live session rights (w
     hubTabAllowed: () => true, render: jest.fn(), $: () => control, dirSeed: jest.fn(), save: jest.fn(),
     action: nativeAction, po: () => ({ market: 'KM' }), box: jest.fn(), unit: jest.fn(), activeBox: jest.fn(),
     open: jest.fn(), tell: jest.fn(), processPhoneScan: jest.fn(), marketOK: market => market === 'KM',
-    activeByActor: {}, packFilter: 'ALL',
+    activeByActor: {}, packFilter: 'ALL', TextEncoder: require('node:util').TextEncoder,
+    qrSvg: jest.fn(code => {
+      if (Buffer.byteLength(code, 'utf8') > 32) throw Error('Identifiant QR trop long');
+      return '<svg>' + code + '</svg>';
+    }),
   };
   vm.runInNewContext(source, context);
   await window.KomerceV44Hub();
+  expect(context.qrSvg('KOM-BOX-9C9F0B3AB3BE66FA98')).toBe('<svg>KOM-BOX-9C9F0B3AB3BE66FA98</svg>');
+  expect(context.qrSvg('A'.repeat(32))).toContain('<svg>');
+  for (const reference of ['V42-MXKNHY2Z-6516F1-KM-AJ01-M-003', 'é'.repeat(17), 'KQ1_' + 'A'.repeat(32)]) {
+    const preview = context.qrSvg(reference);
+    expect(preview).toContain('Utiliser l’étiquette physique imprimée');
+    expect(preview).not.toContain('<svg>');
+    expect(preview).not.toContain(reference.slice(0, 32));
+  }
   expect(load.mock.calls[0][1]).toBe(adapter42);
   expect(context.product).toEqual({ sku: ['Actual product'] });
   expect(context.render).toHaveBeenCalledTimes(1);

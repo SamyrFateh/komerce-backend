@@ -24,6 +24,15 @@
   }
 
   window.KomerceV44Hub = async function connect() {
+    // BEGIN live QR preview guard: the frozen demo encoder accepts 32 UTF-8 bytes.
+    // Preserve the full reference; a long business ID is not a physical scan code.
+    if (typeof qrSvg === 'function') {
+      const demoQrSvg = qrSvg;
+      qrSvg = code => new TextEncoder().encode(String(code)).length <= 32
+        ? demoQrSvg(code)
+        : '<span class="physical-qr" role="img" aria-label="QR non disponible dans cet aperçu">Utiliser l’étiquette physique imprimée</span>';
+    }
+    // END live QR preview guard
     const G = window.V43HubGestures;
     const W = window.V43HubWriter;
     const adapter = window.V43HubAdapter;
