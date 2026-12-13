@@ -475,3 +475,19 @@ dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 1
 [data-v44-sourcing-layout] .sl-flow { grid-template-columns:repeat(4,minmax(150px,1fr)); }
 [data-v44-sourcing-layout] .sl-metrics { grid-template-columns:repeat(5,minmax(135px,1fr)); }
 [data-v44-sourcing-layout] :is(.sl-flow,.sl-metrics)>* { min-width:0; overflow-wrap:anywhere; }
+
+/* V44: the order identity follows its native record tabs; catalogues retain
+ * their own global and market projections in a horizontal indicator strip. */
+body[data-destination="orders"] .km-order-record-context {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px;
+  padding:10px 12px; margin:8px 0; border:1px solid var(--km-color-line,#dfe5ec);
+  border-radius:8px; background:var(--km-color-surface,#fff); overflow-wrap:anywhere;
+}
+body[data-destination="orders"] .km-order-record-context strong {color:var(--km-color-primary,#195b95)}
+#main[data-v44-catalog-layout] :is(.cg-metrics,.km-market-metrics) {
+  display:grid; grid-template-columns:none; grid-auto-flow:column;
+  grid-template-rows:auto; grid-auto-columns:minmax(135px,1fr);
+  min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain;
+  align-items:stretch; gap:8px;
+}
+#main[data-v44-catalog-layout] :is(.cg-metrics,.km-market-metrics)>* {min-width:0;overflow-wrap:anywhere}
