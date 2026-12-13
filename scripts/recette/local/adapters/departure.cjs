@@ -8,7 +8,27 @@
  */
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
+let bootPhase='READ_INPUT',bootOut=null,bootDone=false;
+function bootFailure(e){
+ const message=String(e?.message||''),code=String(e?.code||'');
+ const reason=/^[A-Z][A-Z0-9_-]{2,100}$/.test(message)?message:
+  /^[A-Z0-9_]{2,64}$/.test(code)?code:
+  ['TypeError','ReferenceError','SyntaxError','RangeError','TimeoutError'].includes(e?.name)?e.name:'UNCLASSIFIED';
+ const frames=String(e?.stack||'').split('\n').flatMap(line=>{
+  const m=line.match(/(?:departure\.cjs|m06-simulation-contract\.js|m06-stage-checkpoint\.js):(\d+):(\d+)/);
+  return m?[m[0]]:[];
+ }).slice(0,5);
+ const diagnostic={phase:bootPhase,reason,frames};
+ console.error('[DIAG DEPARTURE] '+JSON.stringify(diagnostic));
+ if(bootOut){try{fs.writeFileSync(path.join(bootOut,'startup-failure.json'),JSON.stringify(diagnostic,null,2));}catch{}}
+}
+process.on('uncaughtException',e=>{bootFailure(e);process.exit(1);});
+process.on('beforeExit',()=>{if(!bootDone&&!process.exitCode){bootFailure(Error('LOCAL_DEPARTURE_EVENT_LOOP_EMPTY'));process.exitCode=1;}});
+console.log('[RUNNING] DEPARTURE_BOOT');
 const input=JSON.parse(Buffer.from(fs.readFileSync(0,'utf8').trim(),'base64').toString('utf8'));
+bootOut=input.out;
+function boot(phase){bootPhase=phase;console.log('[DIAG DEPARTURE] '+phase);fs.writeFileSync(path.join(bootOut,'startup.json'),JSON.stringify({phase},null,2));}
+boot('BIND_SCOPE');
 if(input.product_ref!=='E2E-M06-DUO1-LOCAL'||input.supplier_id!==input.buyerProof.fixture.supplier_id||input.sku_id!==input.buyerProof.fixture.sku_id||input.order_id!==input.buyerProof.order.id||input.reference!==input.buyerProof.order.reference||input.quantity!==3||input.total!==75||input.currency!=='AED'||!/^[a-f0-9-]{36}$/i.test(input.order_id)||!/^[a-f0-9-]{36}$/i.test(input.po_id)||!/^[A-Z0-9-]{6,64}$/.test(input.reference))throw Error('QUALIFIED_M06_SCOPE_INVALID');
 const root=input.root,rawRequire=createRequire(path.join(root,'package.json'));
 const simulation=require('../m06-simulation-contract'),simulationScope=simulation.assertScope(input.simulationScope);
@@ -17,6 +37,7 @@ function loadScoped(rel){const filename=path.join(root,rel);let s=scopeSource(fs
 function qualifiedReceiptFacts(r){return r.po_id===input.po_id&&r.order_id===input.order_id&&r.reference===input.reference&&r.market==='KM'&&r.simulation_scope===simulationScope&&r.payment_status==='paid'&&r.trigger_mode==='manual'&&r.product_ref===input.product_ref&&r.product_sku_id===input.sku_id&&r.procure_on_order===false&&r.fulfillment_source==='IMPORT'&&Number(r.order_quantity)===3&&Number(r.confirmed_quantity)===3&&Number(r.commitment_count)===1&&Number(r.commitment_amount)===75&&r.commitment_currency==='AED'&&r.executions.length===1&&r.executions[0].seller_supplier_id===input.supplier_id&&Number(r.executions[0].quantity)===3&&Number(r.executions[0].amount)===75&&r.executions[0].currency==='AED'&&r.executions[0].proof_ref===simulation.purchaseProof(simulationScope,input.po_id,input.reference)&&Number(r.external_payment_rows)===0&&Number(r.settlement_rows)===0&&Number(r.local_stock_allocations_count)===0;}
 function qualifiedReceiptPlan(r,proof){if(!qualifiedReceiptFacts(r)||r.po_status!=='confirmed'||Number(r.payment_authorization_count)!==1||Number(r.payment_authorization_amount)!==75||r.payment_authorization_currency!=='AED'||Number(r.received_quantity)!==0||Number(r.purchase_allocations_count)!==0||Number(r.receive_placements_count)!==0||typeof proof!=='string'||proof.length<6)throw Error('M06_QUALIFIED_RECEIPT_PLAN_DRIFT');return Object.freeze({purchase_order_id:r.po_id,order_id:r.order_id,product_sku_id:r.product_sku_id,quantity:3,currency:'AED',confirmed_total:75,execution_count:1,distinct_sellers:1,proof_ref:proof,source:'OPERATOR_SUPPLIED_PHYSICAL_RECEIPT'});}
 const req=id=>id==='./scripts/recette/canonical/m06-receipt-plan'?{buildM06ReceiptPlan:qualifiedReceiptPlan}:id==='./scripts/recette/canonical/m06-combox-plan'?loadScoped('scripts/recette/canonical/m06-combox-plan.js'):id==='./scripts/recette/v44-r4-m01-checkpoint'?loadScoped('scripts/recette/v44-r4-m01-checkpoint.js'):rawRequire(id);
+boot('LOAD_DEPENDENCIES');
 const {Client}=req('pg'),{chromium}=req('playwright'),{computeDbFingerprint}=req('./services/target-identity');
 const {humanGoto,humanClick,humanFill,humanSelect,humanCheck}=req('./scripts/recette/canonical/actors/human-gestures');
 const {buildM06ComboxPlan}=req('./scripts/recette/canonical/m06-combox-plan');
@@ -35,6 +56,7 @@ const src=name=>scopeSource(fs.readFileSync(path.join(root,'scripts/recette',nam
 function section(s,start,end){const a=s.indexOf(start),b=s.indexOf(end,a+start.length);check(a>=0&&b>a,'CANONICAL_SOURCE_ANCHOR_MISSING '+start);return s.slice(a,b);}
 function extract(s,start,end,bindings){return new Function(...Object.keys(bindings),section(s,start,end)+'\nreturn '+start.match(/function\s+(\w+)/)[1]+';')(...Object.values(bindings));}
 const gestures={check,humanGoto,humanClick,humanFill,humanSelect,humanCheck};
+boot('LOAD_CANONICAL_SOURCES');
 const receiptState=extract(src('g6-m06-receiving-chromium.js'),'async function readState(','async function readPhysical(',{db,PO,ID,REF});
 const m06src=src('g6-m06-direct-combox-chromium.js');
 const m06State=boxRef=>extract(m06src,'async function readState(','async function openBoxes(',{db,PO,ID,REF,BOXREF:boxRef})();
@@ -107,21 +129,27 @@ function r4Factory(){
  return new Function(...Object.keys(bindings),section(s,'async function navigateNative(','// Reconcile the exact marked order')+section(s,'async function scanHandover(','async function openCarrier(')+'\nreturn {navigateNative,scanHandover,priorScan,transitionHandover,openProofPanel,qualifyPostgres,qualifyApi};')(...Object.values(bindings));
 }
 async function main(){
+ boot('CONNECT_PG');
  await db.connect();const {rows:[t]}=await db.query("SELECT current_database() AS name, host(inet_server_addr()) AS host, inet_server_port() AS port, current_setting('transaction_read_only') AS ro");const fp=await computeDbFingerprint(db);
  require('../m06-stage-checkpoint').assertLocalDbIdentity(t,fp,input.fingerprint);await runtime();
  check(!fs.existsSync(marker),'LOCAL_DEPARTURE_WRITE_JOURNAL_EXISTS_RECONCILE_BEFORE_RETRY');
+ boot('READ_PACKED_EVIDENCE');
  const previous=path.join(path.dirname(OUT),'kombox');
  const prev=JSON.parse(fs.readFileSync(path.join(previous,'report.json'),'utf8')),pr=JSON.parse(fs.readFileSync(path.join(previous,'progress.json'),'utf8'));
  check(prev.reference===REF&&prev.environment==='LOCAL_TECHNICAL_ONLY'&&prev.certified===false&&prev.after?.state==='PACKED'&&prev.after?.quantity===3&&prev.after?.label_scan_count===3&&pr.steps.filter(x=>x.state==='PASS').length===8,'LOCAL_PACKED_EVIDENCE_INVALID');
  const box={id:prev.after.box_id,reference:prev.after.box_reference};check(UUID.test(box.id)&&/^[A-Za-z0-9_-]+$/.test(box.reference),'LOCAL_BOX_ID_INVALID');
+ boot('VERIFY_PACKED_PG');
  const before=await m06State(box.reference);const allocation=before.allocation_id;
  check(before.po_status==='hub_received'&&before.order_id===ID&&before.reference===REF&&before.market==='KM'&&before.payment_status==='paid'&&before.receipt_state==='SUPERSEDED'&&Number(before.received_quantity)===3&&Number(before.payment_authorization_count)===1&&Number(before.external_payment_rows)===0&&Number(before.settlement_rows)===0&&Number(before.local_stock_allocations_count)===0&&before.direct.length===3&&before.direct.every(x=>x.box_id===box.id&&x.state==='PACKED'&&Number(x.quantity)===1&&x.evidence_method==='SCAN')&&before.scans.length===3&&new Set(before.scans.map(x=>x.label_id)).size===3&&before.scans.every(x=>x.box_unit_id===box.id),'LOCAL_PACKED_PG_DRIFT');
  const parcels=(await db.query("SELECT id FROM parcels WHERE order_id=$1 AND status='preparation' AND cancelled_at IS NULL",[ID])).rows;check(parcels.length===1,'LOCAL_PARCEL_NOT_UNIQUE');const parcel=parcels[0];
+ boot('BIND_DEPARTURE_CONTROLS');
  const dep=departureFactory(box,parcel,allocation),s=await dep.readback(),placementIds=s.placement.map(x=>x.placement_id);
  dep.checkBase(s);dep.checkLink(s,box.id,placementIds);
  check(s.box[0].state==='PACKED'&&s.shipments.length===0&&s.shipmentLinks.length===0&&s.parcelEvents.length===0&&s.parcelItems.every(x=>Number(x.qty_shipped)===0),'LOCAL_DEPARTURE_ALREADY_STARTED');
+ boot('BIND_R4_CONTROLS');
  const r4=r4Factory();
  for(const id of ['BUYER','RELAY_CASH','HUB_PO','HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION','M06_RECEIVING','M06_DIRECT_COMBOX'])status(id,'PASS','existing PostgreSQL checkpoint');
+ boot('BEGIN_SHIPMENT_HANDOVER');
  status('M06_SHIPMENT_HANDOVER','RUNNING','V44 Hub departure and R4 handover');
  browser=await chromium.launch({executablePath:input.chrome,headless:false,slowMo:input.slow,args:['--no-proxy-server','--disable-background-networking']});
  const actor=await session();await dep.nativeDeparture(actor,s,placementIds);
@@ -144,4 +172,4 @@ async function main(){
  report.handoff=handoff;report.checkpoint={...c,stage:'handed_over'};report.verdict='LOCAL_M06_SHIPMENT_HANDOVER_PASS';report.certified=false;save();await runtime();await new Promise(r=>setTimeout(r,input.pause*1000));await page.screenshot({path:path.join(OUT,'09-after.png')});
  status('M06_SHIPMENT_HANDOVER','PASS','V44 + R4 + API + PostgreSQL; handed_over; 3 units shipped; local technical only');console.log('M06_LOCAL_9_OF_14_PASS no_staging=true certification=false');
 }
-main().catch(async e=>{status(current,'FAIL',require('../m06-stage-checkpoint').safeFailure(e));await require('../m06-stage-checkpoint').holdFailure(browser,page,OUT,current);process.exitCode=1;}).finally(async()=>{if(ctx)await ctx.close().catch(()=>{});if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});});
+main().then(()=>{bootDone=true;}).catch(async e=>{bootDone=true;bootFailure(e);status(current,'FAIL',require('../m06-stage-checkpoint').safeFailure(e));await require('../m06-stage-checkpoint').holdFailure(browser,page,OUT,current);process.exitCode=1;}).finally(async()=>{if(ctx)await ctx.close().catch(()=>{});if(browser)await browser.close().catch(()=>{});await db.end().catch(()=>{});});
