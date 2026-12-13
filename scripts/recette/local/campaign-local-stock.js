@@ -149,7 +149,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  if(retained){order=report.order;intent=retained.pending;phase=retained.stage;}
  const matches=(b,relay,quote,partial=false)=>(importing||multi)?importBasket.matchesBasket(b,basket,relay,quote,{partial}):matchesCheckout(b,fixture,relay,quote);
  const stageId=id=>c04?({HUB_SHIPMENT:'M06_SHIPMENT_HANDOVER',FORWARDER:'M06_FORWARDER',CUSTOMS:'M06_CUSTOMS',RELAY_RECEIPT:'M06_RELAY_RECEIPT',CLIENT_PICKUP:'M06_CLIENT_PICKUP'}[id]||id):id;
- const stage=(raw)=>{const id=stageId(raw);phase=id;if(!(retained?.stage===id&&intent?.stage_id===id&&['HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER'].includes(id)))intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
+ const stage=(raw)=>{const id=stageId(raw);phase=id;if(!(retained?.stage===id&&intent?.stage_id===id&&['HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS'].includes(id)))intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
  const pass=(raw,proof)=>{const id=stageId(raw);
   check(intent?.stage_id===id&&order?.id&&order.reference,'LOCAL_STOCK_STAGE_PROOF_SCOPE');
   if(overlayProof)proof={...proof,runtime_overlay:overlayProof};
@@ -455,7 +455,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   browser=await chromium.launch({executablePath:chrome,headless:env.KOMERCE_RECIPE_HEADLESS==='1',slowMo:env.KOMERCE_RECIPE_HEADLESS==='1'?0:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   if(resumeC04){
    const o=await orderRead();
-   check((retained.stage==='M06_FORWARDER'?['ordered','preparation','shipped','in_transit'].includes(o.status):['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(retained.stage)?['ordered','preparation'].includes(o.status):o.status==='ordered')&&o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_C04_RESUME_PAYMENT_DRIFT');
+   check((['M06_FORWARDER','M06_CUSTOMS'].includes(retained.stage)?['ordered','preparation','shipped','in_transit'].includes(o.status):['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(retained.stage)?['ordered','preparation'].includes(o.status):o.status==='ordered')&&o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_C04_RESUME_PAYMENT_DRIFT');
    await require('./campaign-c04-resume').assertNoDownstream(q,order.id,retained.stage);
    return await runImport(null);
   }
@@ -843,9 +843,9 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    };
    let retainedVendor=null;
    if(resumeC04){
-    for(const g of groups.filter(g=>existing.has(g.supplier_id)))pos.push(await readDraft(g,existing.get(g.supplier_id),['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER'].includes(retained.stage)?'hub_received':retained.stage==='M06_RECEIVING'?'confirmed':'draft'));
+    for(const g of groups.filter(g=>existing.has(g.supplier_id)))pos.push(await readDraft(g,existing.get(g.supplier_id),['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS'].includes(retained.stage)?'hub_received':retained.stage==='M06_RECEIVING'?'confirmed':'draft'));
     if(retained.stage!=='HUB_PO'){const ordered=x=>[...x].sort((a,b)=>a.id.localeCompare(b.id));check(deep(ordered(pos),ordered(report.steps[2].proof.pos)),'LOCAL_C04_RESUME_PO_EVIDENCE_DRIFT');}
-    if(['M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER'].includes(retained.stage))retainedVendor=await require('./campaign-c04-resume').verifyPurchased(q,pos,report,director.identity.id,{received:['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER'].includes(retained.stage)});
+    if(['M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS'].includes(retained.stage))retainedVendor=await require('./campaign-c04-resume').verifyPurchased(q,pos,report,director.identity.id,{received:['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS'].includes(retained.stage)});
     await attest();
     const archived=path.join(out,'journey-before-resume-'+randomUUID()+'.json');fs.copyFileSync(marker.report,archived,fs.constants.COPYFILE_EXCL);
     (report.resume_history??=[]).push({archive:path.basename(archived),failure:report.failure,at:new Date().toISOString(),reused_po_ids:pos.map(p=>p.id)});
@@ -1010,9 +1010,10 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
      b.write_end=report.writes.length;b.writes=report.writes.slice(b.write_start,b.write_end);b.status='PASS';save();console.log('[VERT CHECKPOINT] N17');
     }finally{await hub.ctx.close();await localRelay.ctx.close();if(!inlineN17)await carrier.ctx.close();}
    }
-   const transport=await require('./campaign-import-forwarder').run({root,db,market:MARKET,order,physical,departure,forwarder:carrier,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,humanCheck});
+   const transport=retained?.transport||await require('./campaign-import-forwarder').run({root,db,market:MARKET,order,physical,departure,forwarder:carrier,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,humanCheck});
    report.transport=transport;save();await carrier.ctx.close();
-   const administrator=await actor('admin'),hub=await actor('director');
+   const administrator=await actor('admin'),hub=await actor(c04?'hub':'director');
+   if(c04)check(transport.shipments.every(x=>x.actor_id===hub.identity.id),'LOCAL_C04_CUSTOMS_HUB_ACTOR_DRIFT');
    const onN18=activeInline.includes('N18')?(event,proof)=>{
     check(scenario==='M01'&&MARKET==='KM'&&configuration==='C01'&&lockHeld,'LOCAL_INLINE_N18_SCOPE');
     const all=(report.checkpoint_refusals??={});
