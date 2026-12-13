@@ -16,6 +16,7 @@ const inlineRefusals=require('./campaign-inline-refusals');
 const quarantine=require('./campaign-quarantine');
 const diagnostic=require('./campaign-diagnostic-fence');
 const priceRecovery=require('./campaign-price-recovery');
+const revisionMigration=require('./campaign-revision-migration');
 const check=(v,c)=>{if(!v)throw Error(c);};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
@@ -304,14 +305,34 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  const strategy=qualification.plan(cells),byKey=new Map(strategy.rows.map(x=>[x.key,x]));
  const cache=env.KOMERCE_RECIPE_CACHE;check(path.isAbsolute(cache),'LOCAL_SWEEP_CACHE_REQUIRED');
  const runnerSha=env.KOMERCE_RECIPE_RUNNER_SHA;check(/^[a-f0-9]{40}$/.test(runnerSha||''),'LOCAL_SWEEP_RUNNER_PIN_REQUIRED');
- const fence=registry.campaignFencePath(cache,identity.db_fingerprint);
- let out,file,r;
- if(['retry','dry-run'].includes(mode)){
+ const oldFence=registry.campaignFencePath(cache,identity.db_fingerprint),migrating=revisionMigration.applies(identity)&&fs.existsSync(oldFence)&&read(oldFence).sha===revisionMigration.OLD;
+ const fence=migrating?revisionMigration.fencePath(cache,identity):oldFence;
+ let out,file,r,migrationInspection=null;
+ if(migrating){
+  check(['retry','dry-run'].includes(mode),'LOCAL_REVISION_RESUME_ONLY');
+  migrationInspection=revisionMigration.inspect({cache,identity,cells,strategy,positive,priorStorefront});
+ }
+ if(migrating&&!fs.existsSync(fence)){
+  const v=await getHealth('/health/version'),h=await getHealth('/health');
+  check(v.commit===identity.sha&&v.flags?.stripe_mode==='test'&&h.target?.db_fingerprint===identity.db_fingerprint&&h.target?.identity?.komerce_env==='test'&&!h.target.identity.railway_environment,'LOCAL_REVISION_LIVE_TARGET_DRIFT');
+  // Validate existing historical quarantine in the current DB before activating.
+  const args={env,identity,getHealth,artifactIdentity:migrationInspection.oldIdentity};
+  if(migrationInspection.old.quarantined_order){
+   const p=await quarantine.verify(args);check(JSON.stringify(p)===JSON.stringify(migrationInspection.old.quarantined_order),'LOCAL_REVISION_OLD_QUARANTINE_DRIFT');
+  }
+  const archives=await diagnostic.collect(args,migrationInspection.next);
+  for(const old of migrationInspection.old.diagnostic_orders||[]){const fresh=archives.find(x=>x.run_id===old.run_id);check(fresh&&JSON.stringify(fresh)===JSON.stringify(old),'LOCAL_REVISION_OLD_DIAGNOSTIC_DRIFT');}
+  const priorLegacy=migrationInspection.old.cells.find(x=>x.key==='M02-KM'&&x.status==='HISTORICAL_RECONCILED');
+  if(priorLegacy){const p=await retainedLegacyM02(cache,migrationInspection.oldIdentity,env);check(p&&priorLegacy.historical?.source_sha256===p.source_sha256,'LOCAL_REVISION_OLD_PICKUP_DRIFT');}
+  ({out,file,r}=revisionMigration.activate({cache,identity,inspection:migrationInspection,atomic}));
+  console.log('[VERT MIGRATION] 16 preuves directes et 8 couvertures historiques conservees ; aucun rejeu ; nouveau registre '+file);
+ }else if(['retry','dry-run'].includes(mode)){
   const marker=read(fence);file=path.resolve(marker.report);out=path.dirname(file);
   check(marker.sha===identity.sha&&marker.db_fingerprint===identity.db_fingerprint&&path.dirname(out)===cache,'LOCAL_SWEEP_FENCE_DRIFT');
   r=read(file);
   check(r.mode==='LOCAL_EXHAUSTIVE_SWEEP_V1'&&r.sha===identity.sha&&r.db_fingerprint===identity.db_fingerprint&&(r.pending_cell===null&&r.completed_pass===true||mode==='dry-run'&&r.completed_pass===false&&r.pending_cell),'LOCAL_SWEEP_INTERRUPTED_RECONCILE_FIRST');
   check(r.cells.length===cells.length&&r.cells.every((x,j)=>x.key===cells[j].key),'LOCAL_SWEEP_MATRIX_DRIFT');
+  if(migrating){check(JSON.stringify(r.migration)===JSON.stringify(migrationInspection.migration)&&marker.migration_source_sha256===r.migration.report_sha256,'LOCAL_REVISION_BASELINE_DRIFT');for(const b of migrationInspection.next.filter(x=>x.historical_baseline)){const x=r.cells.find(z=>z.key===b.key);check(x?.status==='HISTORICAL_RECONCILED'&&JSON.stringify(x.historical_baseline)===JSON.stringify(b.historical_baseline),'LOCAL_REVISION_HISTORICAL_CELL_REPLAY_FENCE');}}
  }else{
   check(!fs.existsSync(fence),'LOCAL_CAMPAIGN_ALREADY_STARTED_RECONCILE_FIRST');
   out=path.join(cache,'g6-local-campaign-'+randomUUID());fs.mkdirSync(out);file=path.join(out,'campaign.json');registry.reserveCampaign(cache,identity,file);
@@ -371,7 +392,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  const legacy=r.cells.find(x=>x.key==='M02-KM');
  if(legacy&&legacy.status!=='PASS'){
   try{
-   const proof=await retainedLegacyM02(cache,identity,env);
+   const proof=await retainedLegacyM02(cache,migrating?migrationInspection.oldIdentity:identity,env);
    if(proof){if(legacy.historical)check(legacy.historical.source_sha256===proof.source_sha256,'LOCAL_SWEEP_LEGACY_RETAINED_DRIFT');
     legacy.status='HISTORICAL_RECONCILED';legacy.reason='LOCAL_M02_LEGACY_MIXED_SHA_NO_REPLAY';legacy.blockers=[];legacy.historical=proof;console.log('[VERT HISTORIQUE CONSERVE] M02-KM');
    }else if(legacy.status==='HISTORICAL_RECONCILED')throw Error('LOCAL_SWEEP_LEGACY_FENCE_MISSING');
@@ -379,7 +400,7 @@ async function run({env,identity,getHealth,inventory,mode='sweep'}){
  }
  for(const x of r.cells){const row=byKey.get(x.key);x.qualification_kind=row.kind;if(row.kind==='SHARED')resolveShared(x,row);}
  let frozen=null;
- const quarantineArgs={env,identity,getHealth};
+ const quarantineArgs={env,identity,getHealth,...(migrating?{artifactIdentity:migrationInspection.oldIdentity}:{})};
  if(quarantine.archived(cache,identity))frozen=await quarantine.verify(quarantineArgs);
  else if(mode==='dry-run'&&fs.existsSync(stockLock(cache,identity))){check(!r.safety_hold,'LOCAL_SWEEP_SAFETY_HOLD');frozen=await quarantine.isolate(quarantineArgs,r.cells);}
  if(frozen){
