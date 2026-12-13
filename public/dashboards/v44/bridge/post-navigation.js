@@ -157,6 +157,13 @@
   // order. Route only to a real existing reader; unavailable is NOT an empty queue.
   function mockMenu(role, destinations, caps = {}) {
     const allowed = new Set(destinations);
+    if(role==='agent_relais')return [
+      ['post','Comptoir client','relay-tracking'],
+      ['receipt','Réception & tri','relay-tri'],
+      ['exceptions','Retours & SAV','relay-sav'],
+      ['funds','Caisse & dépôts','relay-funds'],
+      ['history','Historique','relay-history'],
+    ].map(([id,label,view])=>({id,label,page:allowed.has('relay')?'relay':null,view:allowed.has('relay')?view:null}));
     const supervisor = ['admin','market_operator'].includes(role);
     const specs = {
       agent_hub: [['hub','hub-work'],['hub','hub-operations'],['hub','hub-exceptions'],['hub','hub-history']],
