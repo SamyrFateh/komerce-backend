@@ -118,13 +118,21 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
     next_stage:j.state.next_stage,verdict:j.state.completed.length===14?'LOCAL_M06_TECHNICAL_14_OF_14':'NOT_PROVEN',full_chain_certified:false,external_effects:false};
     fs.writeFileSync(path.join(runRoot,'journey.json'),JSON.stringify(result,null,2));return result;};
   transition='WRITE_SUMMARY';if(mode!=='retest')emit(); // Never overwrite the historical summary with the current runtime SHA.
+  let departureResume=null;
   if(j.state.pending?.stage_id==='M06_SHIPMENT_HANDOVER'){
+   const departureOut=path.join(runRoot,'departure');
+   const priorReport=read(path.join(departureOut,'report.json'));
+   if(mode==='resume'&&priorReport.events?.length===2){
+    transition='RECONCILE_ATTACHED_DEPARTURE';
+    departureResume=require('./m06-stage-checkpoint').validateAttachedDeparture({out:departureOut,state:j.state,reference:order.reference});
+   }else{
    transition='RECONCILE_DEPARTURE';
    await runtime();const scope=await bindScope();await closeDb();
    j.state=require('./m06-stage-checkpoint').reconcileDeparture({...scope,simulationScope,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,
     sha:identity.sha,fingerprint:identity.db_fingerprint,root,out:path.join(runRoot,'departure'),
     journal:{dir:j.dir,context:j.context,cache,name:'departure',group:['M06_SHIPMENT_HANDOVER']}});
    transition='VERIFY_RECONCILED_DEPARTURE';proofs=update();emit();
+   }
   }
   if((mode==='resume'||mode==='retest')&&j.state.completed.length>1){
    transition='REVALIDATE_LAST_CHECKPOINT';
@@ -174,7 +182,7 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
    const retryForwarder=mode==='resume'&&j.state.completed.length===9&&j.state.pending?.stage_id==='M06_FORWARDER';
    const retryCustoms=mode==='resume'&&j.state.completed.length===10&&j.state.pending?.stage_id==='M06_CUSTOMS';
    const retryPickup=mode==='resume'&&j.state.completed.length===12&&j.state.pending?.stage_id==='M06_CLIENT_PICKUP';
-   check(!j.state.pending||retryPurchase||retryForwarder||retryCustoms||retryPickup,'LOCAL_RECONCILIATION_REQUIRED');
+   check(!j.state.pending||departureResume||retryPurchase||retryForwarder||retryCustoms||retryPickup,'LOCAL_RECONCILIATION_REQUIRED');
    const g=groupFor(j.state.next_stage);check(g,'LOCAL_STAGE_ADAPTER_MISSING');
    transition='ATTEST_'+j.state.next_stage;await runtime();const completed=j.state.completed.map(c=>c.stage_id);
    const scope=g.name==='early'?{}:await bindScope();
@@ -210,26 +218,31 @@ async function runJourney({env,identity,getHealth,diagnose,mode}){
     const history=path.join(runRoot,'attempt-history');fs.mkdirSync(history,{recursive:true});
     const archived=path.join(history,g.name+'-'+Date.now());
     fs.renameSync(out,archived);
+    if(departureResume)departureResume.archived=archived;
     if(purchaseResume)purchaseResume.archived=archived;
     if(forwarderResume)forwarderResume.archived=archived;
     if(customsResume)customsResume.archived=archived;
     if(pickupResume)pickupResume.archived=archived;
    }
    fs.mkdirSync(out);
-   const payload={...scope,...params,simulationScope,purchaseResume,writerOverlaySha:env.KOMERCE_RECIPE_HUB_WRITER_OVERLAY_SHA256||null,forwarderResume,customsResume,pickupResume,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,fingerprint:identity.db_fingerprint,sha:identity.sha,root,chrome:env.KOMERCE_RECIPE_CHROME,run:path.basename(runRoot),slow:450,pause:1,out,completed,
+   const payload={...scope,...params,simulationScope,departureResume,komBoxOverlay:env.KOMERCE_RECIPE_HUB_OVERLAY_SHA256||null,qrOverlay:env.KOMERCE_RECIPE_HUB_QR_OVERLAY_SHA256||null,purchaseResume,writerOverlaySha:env.KOMERCE_RECIPE_HUB_WRITER_OVERLAY_SHA256||null,forwarderResume,customsResume,pickupResume,buyerProof,pg:env.KOMERCE_RECIPE_PG_PASSWORD,fingerprint:identity.db_fingerprint,sha:identity.sha,root,chrome:env.KOMERCE_RECIPE_CHROME,run:path.basename(runRoot),slow:450,pause:1,out,completed,
     journal:{dir:j.dir,context:j.context,cache,name:g.name,group:g.stages}};
    transition='EXECUTE_'+g.name.toUpperCase();await closeDb();
    const child=await runActor(process.execPath,['--require',path.join(__dirname,'runner-network-guard.cjs'),path.join(__dirname,'adapters',g.name+'.cjs')],{
     cwd:root,input:Buffer.from(JSON.stringify(payload)).toString('base64')+'\n',env:childEnv(),windowsHide:true});
    transition='VERIFY_JOURNAL_'+g.name.toUpperCase();j.state=journal.inspect(j.dir,j.context);
    emit();
+   if(j.state.pending&&departureResume){
+    const marker=path.join(runRoot,'m06-local-departure-'+order.reference+'.write-journal.json');
+    if(hash(fs.readFileSync(marker))===departureResume.marker_sha256){const failed=path.join(runRoot,'attempt-history','departure-recovery-'+Date.now());fs.renameSync(out,failed);fs.renameSync(departureResume.archived,out);}
+   }
    if(j.state.pending&&pickupResume?.kind==='OPEN_PARTIAL'){
     const marker=path.join(runRoot,'m06-local-pickup-'+order.reference+'.write-journal.json');
     if(hash(fs.readFileSync(marker))===pickupResume.marker_sha256){const failed=path.join(runRoot,'attempt-history','pickup-recovery-'+Date.now());fs.renameSync(out,failed);fs.renameSync(pickupResume.archived,out);}
    }
    if(child.status!==0||child.error||j.state.pending){console.error('[DIAG ACTOR] '+JSON.stringify({group:g.name,exit:child.status??null,signal:child.signal??null,error:child.error?transitionFailure(child.error,'CHILD'):null}));console.error('RAPPORT '+path.join(runRoot,'journey.json'));throw Error(j.state.pending?'LOCAL_RECONCILIATION_REQUIRED':'LOCAL_M06_CHILD_BLOCKED_'+g.name.toUpperCase());}
    check(g.stages.every(id=>j.state.completed.some(c=>c.stage_id===id)),'LOCAL_M06_CHILD_INCOMPLETE_'+g.name.toUpperCase());
-   transition='VERIFY_EVIDENCE_'+g.name.toUpperCase();proofs=update();
+   transition='VERIFY_EVIDENCE_'+g.name.toUpperCase();proofs=update();if(g.name==='departure')departureResume=null;
   }
   const result=emit();console.log('[VERT] M06 14/14 technique local — revue finale independante requise');
   return {...result,report:path.join(runRoot,'journey.json'),limits:['One qualified manual synthetic seller; no multi-seller proof','Simulated physical operations, internal supplier payment authorization only','SAV eligibility only; not staging certification']};
