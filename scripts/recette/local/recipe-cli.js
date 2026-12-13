@@ -124,6 +124,7 @@ async function main(args){
  if(args[0]==='audit-v44'&&args.length===2&&args[1]==='all'){const identity=await status();return require('./v44-ux-audit').run({env:process.env,identity,attest:()=>status()});}
  if(args[0]==='status'&&args.length===1)return status();
  if(args[0]==='preflight'&&args[1]==='all'&&args.length===2){const identity=await status();return require('./campaign-preflight').run({env:process.env,identity,getHealth,plan:plan('all')});}
+ if(args[0]==='batch'&&args.length===2&&args[1]==='account-census'){const identity=await status();return require('./campaign-account-census').run({env:process.env,identity});}
  if(args[0]==='batch'&&args.length===2&&args[1]==='N16-resume-KM'){const identity=await status();return require('./campaign-local-stock').run({env:{...process.env},identity,getHealth,market:'KM',scenario:'N16',importPrefix:true,resumeN16:true});}
  if(args[0]==='batch'&&args.length===2&&args[1]==='M06-C04-resume-KM'){const identity=await status();return require('./campaign-local-stock').run({env:{...process.env},identity,getHealth,market:'KM',scenario:'M06',configuration:'C04',importPrefix:true,resumeC04:true});}
  if(args[0]==='batch'&&args.length===2&&args[1]==='M06-C04-KM'){const identity=await status();return require('./campaign-local-stock').run({env:{...process.env},identity,getHealth,market:'KM',scenario:'M06',configuration:'C04',importPrefix:true});}
