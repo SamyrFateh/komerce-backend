@@ -11,11 +11,11 @@ const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node
 const check=(v,c)=>{if(!v)throw Error(c);};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function verify({report:r,marker,context,journal,dir,identity}){
- check(r.schema==='G6_LOCAL_STOCK_V1'&&r.scenario_id==='M06'&&r.market==='KM'&&r.configuration==='C04'&&r.run_id===marker.run_id&&r.sha===identity.sha&&r.db_fingerprint===identity.db_fingerprint&&r.verdict==='BLOCKED'&&['HUB_PO','HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX'].includes(r.failure?.stage)&&r.certified===false&&r.external_effects===false&&r.environment==='LOCAL_TECHNICAL_ONLY','LOCAL_C04_RESUME_REPORT');
+ check(r.schema==='G6_LOCAL_STOCK_V1'&&r.scenario_id==='M06'&&r.market==='KM'&&r.configuration==='C04'&&r.run_id===marker.run_id&&r.sha===identity.sha&&r.db_fingerprint===identity.db_fingerprint&&r.verdict==='BLOCKED'&&['HUB_PO','HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(r.failure?.stage)&&r.certified===false&&r.external_effects===false&&r.environment==='LOCAL_TECHNICAL_ONLY','LOCAL_C04_RESUME_REPORT');
  const state=journal.inspect(path.join(dir,'journal'),context);
- const stage=r.failure.stage,packing=stage==='M06_DIRECT_COMBOX',purchased=packing||stage==='M06_RECEIVING',completed=['BUYER','RELAY_CASH',...(stage==='HUB_PO'?[]:['HUB_PO']),...(purchased?['HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION']:[]),...(packing?['M06_RECEIVING']:[])];
+ const stage=r.failure.stage,shipping=stage==='M06_SHIPMENT_HANDOVER',packing=shipping||stage==='M06_DIRECT_COMBOX',purchased=packing||stage==='M06_RECEIVING',completed=['BUYER','RELAY_CASH',...(stage==='HUB_PO'?[]:['HUB_PO']),...(purchased?['HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION']:[]),...(packing?['M06_RECEIVING']:[]),...(shipping?['M06_DIRECT_COMBOX']:[])];
  check(state.pending?.stage_id===stage&&equal(state.completed.map(x=>x.stage_id),completed)&&equal(state.order,{order_id:r.order.id,order_reference:r.order.reference})&&r.steps?.length===completed.length,'LOCAL_C04_RESUME_JOURNAL');
- for(let i=0;i<completed.length;i++){const s=r.steps[i],c=state.completed[i],bytes=fs.readFileSync(path.join(dir,'evidence',c.stage_id+'.json')),e=JSON.parse(bytes);check(s.id===c.stage_id&&s.state==='PASS'&&s.evidence_sha256===c.evidence_sha256&&hash(bytes)===c.evidence_sha256&&equal(e.context,context)&&equal(e.order,r.order)&&equal(e.proof,s.proof)&&hash(fs.readFileSync(path.join(dir,['01-buyer.png','02-cash.png','03-po.png','04-commitment.png','06-c04-purchases.png','06-c04-payment-authorizations.png','07-receipts.png'][i])))===s.proof.screenshot,'LOCAL_C04_RESUME_EVIDENCE');}
+ for(let i=0;i<completed.length;i++){const s=r.steps[i],c=state.completed[i],bytes=fs.readFileSync(path.join(dir,'evidence',c.stage_id+'.json')),e=JSON.parse(bytes);check(s.id===c.stage_id&&s.state==='PASS'&&s.evidence_sha256===c.evidence_sha256&&hash(bytes)===c.evidence_sha256&&equal(e.context,context)&&equal(e.order,r.order)&&equal(e.proof,s.proof)&&hash(fs.readFileSync(path.join(dir,['01-buyer.png','02-cash.png','03-po.png','04-commitment.png','06-c04-purchases.png','06-c04-payment-authorizations.png','07-receipts.png','09-packed.png'][i])))===s.proof.screenshot,'LOCAL_C04_RESUME_EVIDENCE');}
  check(r.steps[0].proof.oracle?.basket_exact===true&&equal(r.steps[1].proof.oracle,{paid:true,cash_count:1,control_count:1}),'LOCAL_C04_RESUME_PREFIX');
  const w=r.writes,log=fs.readFileSync(path.join(dir,'writes.jsonl'),'utf8').trim().split(/\r?\n/).map(JSON.parse);
  const prefix=[{key:'checkout',endpoint:'/api/orders',http:[201]},{key:'cash',endpoint:'/api/admin/workspaces/operations/market/KM/orders/'+r.order.reference+'/confirm-cash',http:[200,201]}];
@@ -37,8 +37,22 @@ function verify({report:r,marker,context,journal,dir,identity}){
    for(const a of alloc){check(['LEGACY','QUALITY_V3'].includes(a.receipt_contract),'LOCAL_C04_RESUME_RECEIPT_CONTRACT');prefix.push({key:'receive-'+a.po_id,endpoint:a.receipt_contract==='LEGACY'?'/api/scans/hub/receive':'/api/admin/workspaces/operations/market/KM/supply/receipt-checks',http:[201]});}
   }
  }
+ let shipment=null;
+ if(shipping){
+  const packed=r.steps[7].proof,physical=r.physical,receipt=r.steps[6].proof,box=packed.boxes?.[0],api='/api/admin/workspaces/operations/market/KM';
+  check(packed.units===3&&packed.boxes?.length===1&&box?.units===3&&box.market==='KM'&&equal([...box.allocations].sort(),receipt.allocations.map(a=>a.allocation_id).sort())&&equal(physical?.boxes,packed.boxes)&&equal(physical?.allocations,receipt.allocations)&&physical.units===3&&equal(physical.ordinals,[1,2,3]),'LOCAL_C04_RESUME_PACK_EVIDENCE');
+  for(const a of receipt.allocations)prefix.push({key:'issue-label-'+a.allocation_id,endpoint:api+'/labels/articles/'+a.allocation_id+'/issue',http:[201]});
+  const key='KM|'+box.relay+'|'+({SEA_STANDARD:'SEA',AIR_EXPRESS:'AIR'}[box.rail]);
+  check(receipt.workshops?.length===1&&receipt.workshops[0].key===key,'LOCAL_C04_RESUME_PACK_WORKSHOP');
+  prefix.push({key:'create-box-'+key,endpoint:api+'/boxes',http:[201]});
+  const labelIds=[];
+  for(let i=0;i<3;i++){const x=w[prefix.length]?.key;check(/^fill-[a-f0-9-]{36}$/i.test(x||''),'LOCAL_C04_RESUME_PACK_FILL_KEY');labelIds.push(x.slice(5));prefix.push({key:x,endpoint:api+'/boxes/'+box.id+'/fill',http:[200,201]});}
+  check(new Set(labelIds).size===3,'LOCAL_C04_RESUME_PACK_FILL_DUPLICATE');
+  prefix.push({key:'close-'+box.id,endpoint:api+'/boxes/'+box.id+'/close',http:[200,201]},{key:'open-shipment-'+box.id,endpoint:api+'/boxes/shipment',http:[201]},{key:'attach-'+box.id,endpoint:api+'/boxes/'+box.id+'/shipment',http:[200,201]});
+  shipment={physical,box_id:box.id,label_ids:labelIds};
+ }
  check(Array.isArray(w)&&w.length===prefix.length&&log.length===w.length&&w.every((x,i)=>x.state==='HTTP_ACK'&&x.key===prefix[i].key&&x.endpoint===prefix[i].endpoint&&prefix[i].http.includes(x.http)&&log[i].key===x.key&&log[i].endpoint===x.endpoint&&Number.isFinite(Date.parse(log[i].time))),'LOCAL_C04_RESUME_UNCERTAIN_WRITE');
- return {pending:state.pending,prepareCount:prepared,stage,receipt:packing?r.steps[6].proof:null};
+ return {pending:state.pending,prepareCount:prepared,stage,receipt:packing?r.steps[6].proof:null,shipment};
 }
 async function assertNoDownstream(q,id,stage){
  const [z]=await q(`SELECT
@@ -49,9 +63,9 @@ async function assertNoDownstream(q,id,stage){
  (SELECT count(*)::int FROM manual_purchase_executions WHERE purchase_order_id IN (SELECT pl.purchase_order_id FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1)) executions,
  (SELECT count(*)::int FROM supplier_execution_orders WHERE purchase_order_id IN (SELECT pl.purchase_order_id FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1)) external_orders,
  (SELECT count(*)::int FROM supplier_execution_payments WHERE purchase_order_id IN (SELECT pl.purchase_order_id FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1)) external_payments`,[id]);
- const packing=stage==='M06_DIRECT_COMBOX',purchased=packing||stage==='M06_RECEIVING';
+ const shipping=stage==='M06_SHIPMENT_HANDOVER',packing=shipping||stage==='M06_DIRECT_COMBOX',purchased=packing||stage==='M06_RECEIVING';
  check(z&&Object.entries(z).every(([k,n])=>k==='receipts'&&packing?[0,3].includes(n):n===(purchased?(k==='authorizations'?6:k==='executions'?3:k==='allocations'&&packing?3:0):0)),'LOCAL_C04_RESUME_DOWNSTREAM_EFFECT');
- if(packing){
+ if(packing&&!shipping){
   const [down]=await q(`SELECT (SELECT count(*)::int FROM hub_scan_labels l JOIN hub_purchase_allocations a ON a.id=l.allocation_id WHERE a.order_id=$1) labels,(SELECT count(*)::int FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$1 AND p.operation_type<>'RECEIVE') placements`,[id]);
   check(down&&down.labels===0&&down.placements===0,'LOCAL_C04_RESUME_PACK_ALREADY_WRITTEN');
  }

@@ -43,7 +43,7 @@ function bindBoxes(physical,market){
  check(equal(sorted(ids),sorted(physical.allocations.map(a=>a.allocation_id)))&&importOrdinalScope(ordinals.map(Number),physical.units,physical.local_ordinal)&&(!physical.ordinals||equal(ordinals.map(Number).sort((a,b)=>a-b),physical.ordinals)),'LOCAL_IMPORT_SHIPMENT_GLOBAL_SCOPE_DRIFT');
  return result;
 }
-async function run({root,req,db,market,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,onN16=null}){
+async function run({root,req,db,market,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,onN16=null,retainedShipment=null}){
  const page=director.page,BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market,R4='/api/admin/workspaces/shipping-customs/market/'+market+'/international';
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const ui=controls(root,req,market,{humanGoto,humanClick,humanFill,humanSelect,humanCheck});
@@ -83,21 +83,35 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
  for(const box of plans){
   await attest();
   const ids=exactPlacement(await placement(box),box),before=(await boxState(box))[0];
-  check(before?.reference===box.reference&&before.state==='PACKED'&&before.unit_type==='MARKET_PARCEL'&&(await links(box)).length===0,'LOCAL_IMPORT_SHIPMENT_BOX_PRECONDITION');
-  const frame=await ui.nativeHub(page),d=await ui.dossier(page),match=d.boxes.filter(b=>b.unit_id===box.id&&b.reference===box.reference&&b.state==='PACKED'&&!b.shipment_ref);
+  const existingLinks=await links(box);
+  check(before?.reference===box.reference&&before.state==='PACKED'&&before.unit_type==='MARKET_PARCEL'&&existingLinks.length===(retainedShipment?1:0),'LOCAL_IMPORT_SHIPMENT_BOX_PRECONDITION');
+  const frame=await ui.nativeHub(page),d=await ui.dossier(page),match=d.boxes.filter(b=>b.unit_id===box.id&&b.reference===box.reference&&b.state==='PACKED'&&(retainedShipment?!!b.shipment_ref:!b.shipment_ref));
   check(match.length===1&&match[0].contents?.every(c=>box.allocations.includes(c.allocation_id)&&c.relais_code===box.relay&&c.effective_transport_rail===box.rail)&&match[0].contents.reduce((s,c)=>s+Number(c.qty),0)===box.units,'LOCAL_IMPORT_SHIPMENT_DOSSIER_SCOPE');
   const label=await q("SELECT id,short_alias,qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[box.id]);check(label.length===1&&/^KQ1_[A-F0-9]{32}$/.test(label[0].qr_value||'')&&/^[A-HJ-NP-Z2-9]{8}$/.test(label[0].short_alias||''),'LOCAL_IMPORT_SHIPMENT_LABEL');
+  let ref,id;
+  if(retainedShipment){
+   check(scenario==='M06'&&plans.length===1&&box.id===retainedShipment.box_id,'LOCAL_C04_RESUME_SHIPMENT_SCOPE');
+   ref=match[0].shipment_ref;check(/^EXP-\d{4}-\d{4,}$/.test(ref||'')&&match[0].shipment_stage==='hub_ready','LOCAL_C04_RESUME_SHIPMENT_API');
+   const rows=await ship(ref);check(rows.length===1&&rows[0].id===existingLinks[0].shipment_id&&rows[0].market===market&&rows[0].stage==='hub_ready'&&rows[0].hub_draft===true&&!rows[0].forwarder_name&&!rows[0].transport_mode,'LOCAL_C04_RESUME_SHIPMENT_PG');id=rows[0].id;
+   const scanned=await q('SELECT label_id,allocation_id FROM hub_scan_label_box_scans WHERE box_unit_id=$1 AND removed_at IS NULL',[box.id]);
+   check(scanned.length===3&&equal(sorted(scanned.map(x=>x.label_id)),sorted(retainedShipment.label_ids))&&equal(sorted(scanned.map(x=>x.allocation_id)),sorted(box.allocations)),'LOCAL_C04_RESUME_PACK_SCAN_DRIFT');
+   const ord=await q('SELECT u.ordinal,u.label_id FROM order_reference_unit_labels u JOIN hub_scan_label_box_scans s ON s.label_id=u.label_id AND s.removed_at IS NULL WHERE u.order_id=$1 AND s.box_unit_id=$2 ORDER BY u.ordinal',[order.id,box.id]);
+   check(equal(ord.map(x=>Number(x.ordinal)),box.ordinals)&&equal(sorted(ord.map(x=>x.label_id)),sorted(retainedShipment.label_ids))&&(await scanRead(id,box)).length===0,'LOCAL_C04_RESUME_PACK_ORDINAL_OR_CUSTODY_DRIFT');
+   const weight=await q('SELECT gross_weight_kg FROM hub_physical_units WHERE id=$1',[box.id]);check(weight.length===1&&Number(weight[0].gross_weight_kg)===box.simulated_weight_kg,'LOCAL_C04_RESUME_PACK_WEIGHT_DRIFT');
+   console.log('[VERT] expédition existante '+ref+' ; carton et trois scans rapprochés');
+  }else{
   await ui.nativeDossier(frame,page,'ship:'+box.key);
   check(await frame.locator('[data-c14-reference]').count()===0,'LOCAL_IMPORT_SHIPMENT_REFERENCE_MUST_BE_SERVER');
   const opened=await gesture('open-shipment-'+box.id,API+'/boxes/shipment',frame.locator('[data-c14="shipment-open"]'),b=>equal(b,{hub_unit_ids:[]}),[201]);
-  const ref=opened.result?.reference;
+  ref=opened.result?.reference;
   check(/^EXP-\d{4}-\d{4,}$/.test(ref||'')&&opened.result.stage==='hub_ready'&&opened.result.hub_units===0,'LOCAL_IMPORT_SHIPMENT_OPEN_RESPONSE');
-  const row=await ship(ref);check(row.length===1&&row[0].market===market&&row[0].stage==='hub_ready'&&row[0].hub_draft===true,'LOCAL_IMPORT_SHIPMENT_OPEN_PG');const id=row[0].id;
+  const row=await ship(ref);check(row.length===1&&row[0].market===market&&row[0].stage==='hub_ready'&&row[0].hub_draft===true,'LOCAL_IMPORT_SHIPMENT_OPEN_PG');id=row[0].id;
   check((await q('SELECT physical_unit_id FROM international_shipment_hub_units WHERE shipment_id=$1',[id])).length===0,'LOCAL_IMPORT_SHIPMENT_NOT_EMPTY');
   const selected=frame.locator('[data-c14-select]');await selected.locator('option[value='+JSON.stringify(ref)+']').waitFor({state:'attached'});if(await selected.inputValue()!==ref)await humanSelect(page,selected,ref);
   await humanFill(page,frame.locator('[data-c14-scan]'),scenario==='N36'?label[0].short_alias:label[0].qr_value);
   const attached=await gesture('attach-'+box.id,API+'/boxes/'+box.id+'/shipment',frame.locator('[data-c14="shipment-attach"]'),b=>equal(b,{shipment_reference:ref}));
   check(attached.unit_id===box.id&&attached.shipment_id===id&&attached.shipment_reference===ref&&attached.already_attached===false,'LOCAL_IMPORT_SHIPMENT_ATTACH_RESPONSE');
+  }
   const linked=await q('SELECT physical_unit_id,attached_by FROM international_shipment_hub_units WHERE shipment_id=$1',[id]);
   check(linked.length===1&&linked[0].physical_unit_id===box.id&&linked[0].attached_by===director.identity.id,'LOCAL_IMPORT_SHIPMENT_ATTACH_PG');
   exactPlacement(await placement(box),box,ids);
@@ -113,8 +127,12 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
    attempts.push({label:'early-handover',http:r.http,code:r.code,via:'AUTHENTICATED_API_PROBE'});
    if(inline)onN16('early',{before,after,custody_before:custody,custody_after:custodyAfter,attempt:attempts[0]});
   }
-  await frame.locator('.dispatch-panel').first().getByText(box.reference,{exact:true}).waitFor({state:'visible',timeout:20000});
-  await ui.nativeDossier(frame,page,'pack:all');await ui.manualScan(frame,page);const dispatchCode=scenario==='N36'?label[0].short_alias:label[0].qr_value;await humanFill(page,frame.locator('#boxScan'),dispatchCode);
+  const reloaded=await ui.dossier(page);check(reloaded.boxes.filter(b=>b.unit_id===box.id&&b.reference===box.reference&&b.shipment_ref===ref&&b.shipment_stage==='hub_ready'&&b.state==='PACKED').length===1,'LOCAL_IMPORT_SHIPMENT_ATTACH_API');
+  console.log('[VERT] rattachement confirmé API/PG ; retour atelier KOMBOX');
+  await ui.nativeDossier(frame,page,'pack:all');console.log('[RUNNING] vérification QR du carton '+box.reference);
+  const verify=frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(box.reference)+']');
+  check(await verify.count()===1&&await verify.isVisible(),'LOCAL_IMPORT_SHIPMENT_VERIFY_BOX_CONTROL_MISSING');
+  await ui.manualScan(frame,page);const dispatchCode=scenario==='N36'?label[0].short_alias:label[0].qr_value;await humanFill(page,frame.locator('#boxScan'),dispatchCode);
   await gesture('dispatch-'+box.id,API+'/boxes/'+box.id+'/advance',frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(box.reference)+']'),b=>equal(b,{to_state:'DISPATCHED',box_qr_scan:dispatchCode,label_applied_confirmed:true}));
   check((await boxState(box))[0]?.state==='DISPATCHED'&&(await ship(ref))[0]?.stage==='hub_ready'&&(await scanRead(id,box)).length===0,'LOCAL_IMPORT_SHIPMENT_DISPATCH_PG');
   exactPlacement(await placement(box),box,ids);
