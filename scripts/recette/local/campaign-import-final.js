@@ -102,7 +102,7 @@ async function economicSnapshot({db,order,classify}){
    FROM order_items i LEFT JOIN order_item_cost_imputations p ON p.order_item_id=i.id WHERE i.order_id=$1 ORDER BY i.id`,[order.id]);
  return assertEconomicSnapshot(rows,o.cost_estimated_kmf,classify);
 }
-async function finalReadback({db,order,poIds,pickup,negative,oracles,attest,expectedHandoffs=1}){
+async function finalReadback({db,order,poIds,pickup,negative,oracles,attest,expectedHandoffs=1,operationalOnly=false}){
  await attest();
  check(pickup?.order_status==='collected'&&pickup.collection_scan_id&&poIds.length>0&&new Set(poIds).size===poIds.length,'LOCAL_IMPORT_FINAL_SCOPE');
  const {rows:[o]}=await db.query("SELECT status::text,payment_status::text,simulation_scope,reference FROM orders WHERE id=$1",[order.id]);
@@ -111,8 +111,14 @@ async function finalReadback({db,order,poIds,pickup,negative,oracles,attest,expe
  // Existing canonical document and notification oracle is shared by every import profile.
  let documents=null;
  for(let i=0;i<6;i++){try{documents=[];for(const poId of poIds)documents.push(await negative.oracleN37(db,{orderId:order.id,reference:order.reference,poId,expectedHandoffs}));break;}catch(e){if(i===5)throw e;await new Promise(r=>setTimeout(r,2000));}}
- const eco=await negative.oracleN35(db,{orderId:order.id});
- await attest();return {finance,documents,eco,limits:['Canonical O-ECO retains explicit floor/N3 gaps; not certified']};
+ let eco;
+ if(operationalOnly){
+  // Physical/SAV success does not imply a financial closing. Do not waive N35.
+  const {rows:[cost]}=await db.query("SELECT count(*)::int allocations FROM order_item_real_cost_allocations WHERE order_id=$1",[order.id]);
+  if(cost.allocations===0)eco={status:'UNRECONCILED',allocations:0,reason:'G6_N35_PRODUCT_GAP_NO_REAL_COST_ALLOCATIONS',actual_contribution:null,financial_closure_certified:false,n35_pass:false};
+  else eco={status:'REVIEW_REQUIRED',allocations:cost.allocations,allocation_checks:await negative.oracleN35(db,{orderId:order.id}),actual_contribution:null,financial_closure_certified:false,n35_pass:false};
+ }else eco=await negative.oracleN35(db,{orderId:order.id});
+ await attest();return {finance,documents,eco,limits:[operationalOnly?'Operational and SAV qualification only; economic reconciliation is an independent outstanding obligation':'Economic reconciliation not fully certified']};
 }
 async function dryRun({admin,order,attest,persistIntent,report,save,db,negative}){
  check(admin.identity.role==='admin'&&!admin.ticket&&admin.blocked.length===0,'LOCAL_N38_ADMIN_SCOPE');
