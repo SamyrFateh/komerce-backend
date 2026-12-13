@@ -452,3 +452,15 @@ dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 1
 }
 [data-v44-post-load] .ops52-col { min-width:0; }
 [data-v44-post-load] .ops52-col:not(:last-child)::after { display:block; content:'→'; }
+
+/* V44 Finance: preserve the native accounting indicators on one line.
+ * Only these attested metric groups scroll horizontally; forms and registers retain their layout. */
+[data-v44-finance] [data-v44-finance-indicators].grid {
+  display:grid; grid-template-columns:none; grid-auto-flow:column;
+  grid-template-rows:auto; grid-auto-columns:minmax(160px,1fr);
+  align-items:stretch; gap:8px; min-width:0; max-width:100%;
+  overflow-x:auto; overscroll-behavior-x:contain;
+}
+[data-v44-finance] [data-v44-finance-indicators] > :is(.mini,.card) {
+  min-width:0; overflow-wrap:anywhere;
+}
