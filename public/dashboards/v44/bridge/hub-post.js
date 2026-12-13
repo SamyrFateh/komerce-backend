@@ -88,7 +88,7 @@
       controls.setAttribute('role', 'group');
       controls.setAttribute('aria-label', 'Vue du Kanban Hub');
       controls.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
-      for (const [value, label] of [['work', 'Vision générale'], ['operations','Mes opérations'], ['follow', 'Suivi aval (lecture)']]) {
+      for (const [value, label] of [['work', 'Vision générale'], ['operations','Étapes Hub'], ['follow', 'Suivi aval (lecture)']]) {
         const button = app.ownerDocument.createElement('button');
         button.type = 'button';
         button.dataset.hubPostView = value;
