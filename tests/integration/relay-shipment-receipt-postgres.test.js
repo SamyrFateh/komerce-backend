@@ -22,7 +22,7 @@ if (!process.env.DATABASE_URL) {
   const q = (sql, params) => db.query(sql, params);
   const tag = `RSR-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
   let km; let market; let admin; let relaisA; let relaisB; let agentA; let agentB; let shipmentId; let ref;
-  const items = {};
+  let items;
 
   async function fixture(fn) {
     const client = await db.getClient();
@@ -60,14 +60,21 @@ if (!process.env.DATABASE_URL) {
     await q("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'B','+2693000012','R',$3)", [relaisB, `RB-${tag}`, km]);
     agentA = { id: admin, role: 'agent_relais', relais_id: relaisA };
     agentB = { id: admin, role: 'agent_relais', relais_id: relaisB };
-    items.a = await makeOrderWithItem('A', relaisA, 4);
-    items.b = await makeOrderWithItem('B', relaisB, 2);
-    shipmentId = id(); ref = `${tag}-SHIP`;
+    ({ items, shipmentId, ref } = await makeShipmentFixture('main'));
+  });
+
+  async function makeShipmentFixture(label) {
+    const items = {
+      a: await makeOrderWithItem(`${label}-A`, relaisA, 4),
+      b: await makeOrderWithItem(`${label}-B`, relaisB, 2),
+    };
+    const shipmentId = id();
+    const ref = `${tag}-${label}-SHIP`;
     await q(`INSERT INTO international_shipments(id,market_id,reference,forwarder_name,transport_mode,stage,created_by)
              VALUES($1,$2,$3,'Transitaire','sea','local_delivery',$4)`, [shipmentId, km, ref, admin]);
     const box = id();
     await fixture(async (c) => {
-      await c.query(`INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'MARKET_PARCEL','DISPATCHED',$3)`, [box, `${tag}-BOX`, km]);
+      await c.query(`INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'MARKET_PARCEL','DISPATCHED',$3)`, [box, `${tag}-${label}-BOX`, km]);
       // A : 3 expédiés sur 4 commandés (reliquat 1) ; B : 2 sur 2.
       await c.query('INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,3,$3)', [box, items.a.allocId, 'REPACK']);
       await c.query('INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,2,$3)', [box, items.b.allocId, 'REPACK']);
@@ -76,7 +83,7 @@ if (!process.env.DATABASE_URL) {
       // Réceptions fournisseur distinctes des REPACK dans KOM-BOX : matérialité complète.
       const inbound = id();
       await c.query(`INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id)
-                     VALUES($1,$2,'SUPPLIER_PACKAGE','RECEIVED',$3)`, [inbound, `${tag}-IN`, km]);
+                     VALUES($1,$2,'SUPPLIER_PACKAGE','RECEIVED',$3)`, [inbound, `${tag}-${label}-IN`, km]);
       await c.query('INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,3,$3)', [inbound, items.a.allocId, 'RECEIVE']);
       await c.query('INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,2,$3)', [inbound, items.b.allocId, 'RECEIVE']);
     });
@@ -86,11 +93,12 @@ if (!process.env.DATABASE_URL) {
       const parcelId = id();
       await q(`INSERT INTO parcels(id,order_id,reference,type,status,relais_id)
                VALUES($1,$2,$3,'standard','preparation',$4)`,
-        [parcelId, source.orderId, `${tag}-CLIENT-${key}`, key === 'a' ? relaisA : relaisB]);
+        [parcelId, source.orderId, `${tag}-${label}-CLIENT-${key}`, key === 'a' ? relaisA : relaisB]);
       await q(`INSERT INTO parcel_items(id,parcel_id,order_item_id,product_id,quantity)
                VALUES($1,$2,$3,$4,$5)`, [id(), parcelId, source.itemId, source.productId, count]);
     }
-  });
+    return { items, shipmentId, ref };
+  }
   afterAll(async () => { await db.pool.end().catch(() => {}); });
 
   test('lecture : expédition → KOM-BOX → commandes → articles avec attendu, manquant, reçu (non attesté), remis ; filtrée par relais', async () => {
@@ -127,7 +135,31 @@ if (!process.env.DATABASE_URL) {
       .rejects.toMatchObject({ status: 409, code: 'RELAY_RECEIPT_EXCEEDS_SHIPPED' });
   });
 
-  test('réception avec écart : attestation immuable + incident traçable ; l\'expédition n\'est pas reçue tant qu\'un relais n\'a pas attesté', async () => {
+  test('G6 N19 — tout manque à la réception : incident haut, aucune disponibilité ni remise', async () => {
+    const loss = await makeShipmentFixture('loss');
+    const orderItem = loss.items.a;
+    const out = await relay.receiveShipment({
+      market, actor: agentA, reference: loss.ref,
+      body: { proof_ref: 'TEST-N19-LOSS', lines: [{ order_item_id: orderItem.itemId, received_qty: 0 }] },
+    });
+    expect(out).toMatchObject({ complete: false, stage: 'local_delivery' });
+    const { rows } = await q(`
+      SELECT r.expected_qty,r.received_qty,i.incident_type,i.severity,o.status,
+        pi.qty_received,pi.qty_collected,
+        (SELECT count(*)::int FROM scans WHERE order_id=o.id AND step='collected') AS collected_scans
+      FROM international_shipment_relay_receipts r JOIN incidents i ON i.id=r.incident_id
+      JOIN parcel_items pi ON pi.order_item_id=r.order_item_id
+      JOIN orders o ON o.id=$3
+      WHERE r.shipment_id=$1 AND r.order_item_id=$2`, [loss.shipmentId, orderItem.itemId, orderItem.orderId]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      expected_qty: 3, received_qty: 0, incident_type: 'missing_item', severity: 'high',
+      qty_received: 0, qty_collected: 0, collected_scans: 0,
+    });
+    expect(['available', 'collected']).not.toContain(rows[0].status);
+  });
+
+  test('G6 N20 — réception avec écart : attestation immuable + incident traçable ; l\'expédition n\'est pas reçue tant qu\'un relais n\'a pas attesté', async () => {
     const out = await relay.receiveShipment({ market, actor: agentA, reference: ref, body: { proof_ref: 'BORD-A', lines: [{ order_item_id: items.a.itemId, received_qty: 2 }] } });
     expect(out.complete).toBe(false);
     expect(out.stage).toBe('local_delivery');
@@ -142,6 +174,13 @@ if (!process.env.DATABASE_URL) {
       .rejects.toMatchObject({ status: 409, code: 'RELAY_RECEIPT_ALREADY_ATTESTED' });
     await expect(q('UPDATE international_shipment_relay_receipts SET received_qty = 3 WHERE shipment_id=$1', [shipmentId])).rejects.toThrow(/shipment_relay_receipt_immutable/);
     await expect(q('DELETE FROM international_shipment_relay_receipts WHERE shipment_id=$1', [shipmentId])).rejects.toThrow(/shipment_relay_receipt_immutable/);
+
+    const { rows: receipts } = await q(`
+      SELECT expected_qty,received_qty,proof_ref FROM international_shipment_relay_receipts
+      WHERE shipment_id=$1 AND order_item_id=$2`, [shipmentId, items.a.itemId]);
+    expect(receipts).toEqual([{ expected_qty: 3, received_qty: 2, proof_ref: 'BORD-A' }]);
+    const { rows: [order] } = await q('SELECT status, collected_at FROM orders WHERE id=$1', [items.a.orderId]);
+    expect(order).toEqual({ status: 'available', collected_at: null });
 
     const view = await relay.listRelayShipments({ market, relaisId: relaisA });
     const item = view.shipments.find((s) => s.reference === ref).boxes[0].orders[0].items[0];

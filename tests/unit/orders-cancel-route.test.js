@@ -17,7 +17,7 @@
  *     (admin a accès à toutes les commandes)
  *   ✓ 422 si déjà cancelled/refunded, ou si collected
  *   ✓ 422 si statut au-delà du cutoff (CANCEL_CUTOFF_STATUS)
- *   ✓ Calcul du remboursement : fenêtre gratuite 100% vs partiel,
+ *   ✓ Calcul du remboursement : F1 intégral ; F2 hors plancher sans mutation,
  *     uniquement si payment_status === 'paid'
  *   ✓ processRefund : appelé si isPaid && refundAmountKmf > 0,
  *     erreur → rollback + next(err)
@@ -201,7 +201,7 @@ describe('orders/cancel — statuts bloquants', () => {
     expectTransactionRolledBack(client);
   });
 
-  it('autorise l\'annulation juste avant le cutoff', async () => {
+  it('autorise l\'annulation juste avant le cutoff dans le plancher garanti', async () => {
     getRule.mockImplementation((key, fallback) => Promise.resolve(key === 'CANCEL_CUTOFF_STATUS' ? 'shipped' : fallback));
     const client = makeClient([{ rows: [orderRow({ status: 'preparation' })] }]);
     db.getClient.mockResolvedValue(client);
@@ -310,7 +310,7 @@ describe('orders/cancel — calcul remboursement', () => {
     expect(res.body.refund.cash_refund.type).toBe('full');
   });
 
-  it('remboursement partiel hors fenêtre gratuite', async () => {
+  it('remboursement intégral hors plancher tant que le produit n’est pas acheté', async () => {
     getRule.mockImplementation((key, fallback) => {
       if (key === 'CANCEL_FREE_WINDOW_HOURS') return Promise.resolve(24);
       if (key === 'CANCEL_PARTIAL_REFUND_PCT') return Promise.resolve(80);
@@ -322,16 +322,67 @@ describe('orders/cancel — calcul remboursement', () => {
     });
     const client = makeClient([{ rows: [oldOrder] }]);
     db.getClient.mockResolvedValue(client);
-    processRefund.mockResolvedValue({ method: 'stripe', amountEur: 16.26, amountKmf: 8000, stripeRefundId: 'rf_2' });
+    processRefund.mockResolvedValue({ method: 'stripe', amountEur: 20.33, amountKmf: 10000, stripeRefundId: 'rf_2' });
 
     const res = await request(app).post('/api/orders/o1/cancel').send({});
 
     expect(res.status).toBe(200);
     expect(processRefund).toHaveBeenCalledWith(
-      client, oldOrder, 8000, expect.any(Number), 'partial', 'Annulation client', 'user-1'
+      client, oldOrder, 10000, expect.any(Number), 'full', 'Annulation client', 'user-1'
     );
     expect(res.body.refund.cash_refund.in_free_window).toBe(false);
-    expect(res.body.refund.cash_refund.type).toBe('partial');
+    expect(res.body.refund.cash_refund.type).toBe('full');
+  });
+
+  it.each([
+    ['ordered', false, 'client'],
+    ['preparation', false, 'client'],
+    ['confirmed', true, 'client'],
+    ['ordered', false, 'admin'],
+  ])('F2 %s (PO=%s, rôle=%s) ne peut ni annuler ni rembourser hors plancher', async (status, has_committed_purchase, role) => {
+    mockState.user = { id: 'user-1', role };
+    const client = makeClient([{ rows: [orderRow({
+      status, has_committed_purchase, payment_status: 'paid',
+      created_at: new Date(Date.now() - 48 * 3600 * 1000).toISOString(),
+      ordered_at: new Date().toISOString(),
+    })] }]);
+    db.getClient.mockResolvedValue(client);
+    const res = await request(app).post('/api/orders/o1/cancel').send({});
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('CANCEL_REQUEST_REQUIRED');
+    expect(computeClosingRefund).not.toHaveBeenCalled();
+    expect(processRefund).not.toHaveBeenCalled();
+    expect(reserveStripeBusinessRefund).not.toHaveBeenCalled();
+    expect(transitionOrderStatus).not.toHaveBeenCalled();
+    expect(refundReceiptService.issue).not.toHaveBeenCalled();
+    expect(notifyCancellation).not.toHaveBeenCalled();
+    expectTransactionRolledBack(client);
+  });
+
+  it('F1 achat rapide : 100% dans le plancher de 24h même si la règle est abaissée', async () => {
+    getRule.mockImplementation((key, fallback) => Promise.resolve(key === 'CANCEL_FREE_WINDOW_HOURS' ? 1 : fallback));
+    const order = orderRow({
+      status: 'ordered', payment_status: 'paid', has_committed_purchase: true,
+      created_at: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
+    });
+    const client = makeClient([{ rows: [order] }]);
+    db.getClient.mockResolvedValue(client);
+    processRefund.mockResolvedValue({ method: 'cash', amountEur: 20.33, amountKmf: 10000 });
+    const res = await request(app).post('/api/orders/o1/cancel').send({});
+    expect(res.status).toBe(200);
+    expect(computeClosingRefund).toHaveBeenCalledWith(client, order, 100);
+    expectTransactionCommitted(client);
+  });
+
+  it('F3 : configuration permissive ne rouvre jamais une commande expédiée', async () => {
+    getRule.mockImplementation((key, fallback) => Promise.resolve(key === 'CANCEL_CUTOFF_STATUS' ? 'collected' : fallback));
+    const client = makeClient([{ rows: [orderRow({ status: 'shipped', payment_status: 'paid' })] }]);
+    db.getClient.mockResolvedValue(client);
+    const res = await request(app).post('/api/orders/o1/cancel').send({});
+    expect(res.status).toBe(422);
+    expect(processRefund).not.toHaveBeenCalled();
+    expect(transitionOrderStatus).not.toHaveBeenCalled();
+    expectTransactionRolledBack(client);
   });
 
   it('erreur pendant processRefund → rollback + next(err)', async () => {

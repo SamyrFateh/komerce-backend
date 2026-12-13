@@ -69,6 +69,7 @@ async function resolveCheckoutItems({
   customsPct,
   pickupCodeRecipient,
   userId,
+  resolveFulfillmentSources = null,
 }) {
   const productIds = items.map(i => i.product_id);
 
@@ -80,6 +81,20 @@ async function resolveCheckoutItems({
     [productIds]
   );
   const productMap = Object.fromEntries(products.map(p => [p.id, p]));
+  // Source exclusivement serveur. Conserver l'ordre de verrouillage produit
+  // puis local_stock ; ne jamais déduire la provenance d'un champ client.
+  // Les validations structurelles restent prioritaires sur le contrôle de quantité.
+  for (const item of items) {
+    if (!item.product_id || typeof item.product_id !== 'string')
+      return {ok:false,status:400,body:{error:'product_id invalide'}};
+    if (!productMap[item.product_id])
+      return {ok:false,status:404,body:{error:`Produit introuvable : ${item.product_id}`}};
+    const qty = parseInt(item.quantity, 10) || 1;
+    if (qty < 1 || qty > maxQty)
+      return {ok:false,status:400,body:{error:`Quantité invalide pour ${item.product_id}: min 1, max ${maxQty}`}};
+  }
+  const sources = resolveFulfillmentSources ? await resolveFulfillmentSources() : {};
+  for (const item of items) item._fulfillment_source = sources[item.product_id] || 'IMPORT';
 
   let total_kmf = 0;
   let cost_estimated = 0;
@@ -116,6 +131,7 @@ async function resolveCheckoutItems({
     }
 
     const qty = parseInt(item.quantity, 10) || 1;
+    const isLocal = item._fulfillment_source === 'LOCAL_STOCK';
 
     if (qty < 1 || qty > maxQty) {
       return { ok: false, status: 400, body: { error: `Quantité invalide pour ${item.product_id}: min 1, max ${maxQty}` } };
@@ -153,10 +169,10 @@ async function resolveCheckoutItems({
       if (!Number.isSafeInteger(totalSkuQuantity) || totalSkuQuantity < 1) {
         return { ok: false, status: 400, body: { error: 'Quantité cumulée invalide pour ce SKU' } };
       }
-      const procureOnOrder = Number(resolvedSku.stock) === 0
+      const procureOnOrder = !isLocal && Number(resolvedSku.stock) === 0
         && Boolean(product.procurement_supplier_id)
         && await isCentralHubOnOrderSku(client, product.id, resolvedSku.id);
-      if (!procureOnOrder && resolvedSku.stock < totalSkuQuantity) {
+      if (!isLocal && !procureOnOrder && resolvedSku.stock < totalSkuQuantity) {
         return {
           ok: false, status: 409,
           body: {
@@ -184,7 +200,7 @@ async function resolveCheckoutItems({
         computeSellablePricing({ product, resolvedSku }).effective_unit_price_kmf;
     } else {
       // ── Chemin legacy (LEGACY_VARIANTS, défaut) — inchangé ──────────
-      if (product.stock !== null && product.stock < qty) {
+      if (!isLocal && product.stock !== null && product.stock < qty) {
         return {
           ok: false, status: 409,
           body: {
@@ -222,7 +238,7 @@ async function resolveCheckoutItems({
                 body: { error: `Variante inconnue pour ${product.name} : ${vType}=${vValue}` },
               };
             }
-            if (variant.stock !== null && variant.stock < qty) {
+            if (!isLocal && variant.stock !== null && variant.stock < qty) {
               return {
                 ok: false, status: 409,
                 body: {

@@ -22,23 +22,27 @@ if (!hasIntegrationEnv) {
   } = require('../../services/order-fx-snapshot');
   const DAY = 24 * 3600 * 1000;
 
-  async function resetObs() {
-    await db.query('ALTER TABLE fx_rate_observations DISABLE TRIGGER fx_rate_observations_append_only');
-    await db.query('DELETE FROM fx_rate_observations');
-    await db.query('ALTER TABLE fx_rate_observations ENABLE TRIGGER fx_rate_observations_append_only');
-  }
+  // Référentiels FX publics préservés : tables temporaires sur une seule
+  // connexion, rollback systématique. Aucun DELETE ni ALTER sur public.
+  let fxClient;
   async function approvedObs(rate) {
-    const { rows: [o] } = await db.query(
-      'INSERT INTO fx_rate_observations (rate, source_label, as_of, entered_by) VALUES ($1, $2, $3, $4) RETURNING id',
-      [rate, 'BCE fixture test', new Date(Date.now() - DAY - 1000), 'alice']);
-    await db.query("UPDATE fx_rate_observations SET approved_by = 'bob' WHERE id = $1", [o.id]);
+    await fxClient.query(
+      "INSERT INTO fx_rate_observations (rate,source_label,as_of,entered_by,approved_by,approved_at) VALUES ($1,'BCE fixture test',now()-interval '1 day','alice','bob',now())",
+      [rate]);
   }
-  beforeEach(resetObs);
-  afterAll(resetObs);
 
   describe('buildOrderFxSnapshot par marché', () => {
+    beforeEach(async () => {
+      fxClient=await db.getClient();
+      await fxClient.query('BEGIN');
+      await fxClient.query('CREATE TEMP TABLE fx_rate_observations (LIKE public.fx_rate_observations INCLUDING DEFAULTS) ON COMMIT DROP');
+      await fxClient.query('CREATE TEMP TABLE fx_public_reference_quotes (LIKE public.fx_public_reference_quotes INCLUDING DEFAULTS) ON COMMIT DROP');
+    });
+    afterEach(async () => {
+      if(fxClient){try{await fxClient.query('ROLLBACK');}finally{fxClient.release();fxClient=null;}}
+    });
     test('KM : devise commerciale KMF, EUR = total/492 (jambes sourcées)', async () => {
-      const r = await buildOrderFxSnapshot({ totalKmf: 49196.775, marketId: 'm-km', marketCurrency: 'KMF', client: db });
+      const r = await buildOrderFxSnapshot({ totalKmf: 49196.775, marketId: 'm-km', marketCurrency: 'KMF', client: fxClient });
       expect(r.snapshot.market).toMatchObject({ currency: 'KMF', amount: 49197, minor_unit: 0 });
       expect(r.totalEur).toBe(100);
       expect(r.snapshot.eur.amount).toBe(r.totalEur);
@@ -47,16 +51,16 @@ if (!hasIntegrationEnv) {
     });
 
     test('CM : XAF sans observation (parité fixe), un seul arrondi', async () => {
-      const r = await buildOrderFxSnapshot({ totalKmf: 49196.775, marketId: 'm-cm', marketCurrency: 'XAF', client: db });
+      const r = await buildOrderFxSnapshot({ totalKmf: 49196.775, marketId: 'm-cm', marketCurrency: 'XAF', client: fxClient });
       expect(r.snapshot.market).toMatchObject({ currency: 'XAF', amount: 65596, minor_unit: 0 });
       expect(r.totalEur).toBe(100);
     });
 
     test('DJ : refus 503 sans observation EUR/USD approuvée ; avec observation, DJF figé', async () => {
-      await expect(buildOrderFxSnapshot({ totalKmf: 10000, marketId: 'm-dj', marketCurrency: 'DJF', client: db }))
+      await expect(buildOrderFxSnapshot({ totalKmf: 10000, marketId: 'm-dj', marketCurrency: 'DJF', client: fxClient }))
         .rejects.toMatchObject({ code: 'fx_rate_unavailable', statusCode: 503 });
       await approvedObs(1.25);
-      const r = await buildOrderFxSnapshot({ totalKmf: 49196.775, marketId: 'm-dj', marketCurrency: 'DJF', client: db });
+      const r = await buildOrderFxSnapshot({ totalKmf: 49196.775, marketId: 'm-dj', marketCurrency: 'DJF', client: fxClient });
       // 100 EUR × 1,25 USD × 177,721 = 22215,125 DJF → 22215
       expect(r.snapshot.market).toMatchObject({ currency: 'DJF', amount: 22215, minor_unit: 0 });
       expect(r.snapshot.market.legs.map(l => l.source)).toEqual(expect.arrayContaining(['BCE fixture test']));
@@ -64,14 +68,14 @@ if (!hasIntegrationEnv) {
     });
 
     test('devise du marché absente ou non supportée : refus', async () => {
-      await expect(buildOrderFxSnapshot({ totalKmf: 1000, marketCurrency: '', client: db }))
+      await expect(buildOrderFxSnapshot({ totalKmf: 1000, marketCurrency: '', client: fxClient }))
         .rejects.toMatchObject({ code: 'ORDER_MARKET_CURRENCY_MISSING' });
-      await expect(buildOrderFxSnapshot({ totalKmf: 1000, marketCurrency: 'CNY', client: db }))
+      await expect(buildOrderFxSnapshot({ totalKmf: 1000, marketCurrency: 'ZZZ', client: fxClient }))
         .rejects.toMatchObject({ code: expect.stringMatching(/^fx_/) });
     });
 
     test('réconciliation : devise commerciale, montant confirmé, valeur économique, encaissement EUR', async () => {
-      const r = await buildOrderFxSnapshot({ totalKmf: 24598.3875, marketId: 'm', marketCurrency: 'XAF', client: db });
+      const r = await buildOrderFxSnapshot({ totalKmf: 24598.3875, marketId: 'm', marketCurrency: 'XAF', client: fxClient });
       const s = r.snapshot;
       expect(s.origin.amount).toBe(24598.3875);               // valeur économique interne (base KMF)
       expect(s.market.currency).toBe('XAF');                  // devise commerciale

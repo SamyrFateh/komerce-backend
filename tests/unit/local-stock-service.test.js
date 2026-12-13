@@ -455,6 +455,23 @@ describe('releaseAllocationsForOrder — annulation/échec, ne touche JAMAIS qty
   });
 });
 
+describe('restitution locale consommée — annulation précoce', () => {
+  it('restaure atomiquement une seule fois sans effacer la preuve de consommation', async () => {
+    const svc=loadService();
+    const client=fakeClient({rows:[{affected:1}]},{rows:[{affected:0}]});
+    expect(await svc.releaseAllocationsForOrder(client, ORDER_ID, {restoreConsumed:true})).toBe(1);
+    expect(await svc.releaseAllocationsForOrder(client, ORDER_ID, {restoreConsumed:true})).toBe(0);
+    const [sql,params]=client.query.mock.calls[0];
+    expect(params).toEqual([ORDER_ID]);
+    expect(sql).toMatch(/a\.restored_at IS NULL/);
+    expect(sql).toMatch(/o\.status = 'cancelled'/);
+    expect(sql).toMatch(/FROM parcel_items pi WHERE pi\.order_item_id = oi\.id/);
+    expect(sql).toMatch(/qty_collected/);
+    expect(sql).toMatch(/qty_physical = s\.qty_physical \+ t\.quantity/);
+    expect(sql).not.toMatch(/SET consumed_at/);
+  });
+});
+
 // ── setLocalStockExposure ────────────────────────────────────────────────
 
 describe('setLocalStockExposure', () => {
