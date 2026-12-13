@@ -48,10 +48,20 @@ for (const cell of triage.cells) {
   const results = reviewed.map(findResult);
   const status = results.length && results.every(r => r?.status === 'passed') ? 'CERTIFIÉ'
     : cell.defaut && results.some(r => r?.status === 'failed') ? 'DÉFAUT' : cell.statut;
-  const proof = (reviewed.length ? reviewed : candidates).map(assertion => {
+  // A partial test can be reported green without certifying the entire cell.
+  const partial = cell.partial_assertions ?? [];
+  const evidence = [...(reviewed.length ? reviewed : candidates), ...partial];
+  const seen = new Set();
+  const proof = evidence.filter(assertion => {
+    const key = assertion.file + '\u0000' + assertion.title;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map(assertion => {
     const result = findResult(assertion);
     const label = result ? `${result.status === 'passed' ? 'vert' : 'rouge'} sur ${result.sha.slice(0, 8)}` : 'candidat';
-    return `${assertion.file} · ${assertion.title} (${label})`;
+    const qualifier = partial.some(a => a.file === assertion.file && a.title === assertion.title) ? ' — partiel' : '';
+    return `${assertion.file} · ${assertion.title} (${label}${qualifier})`;
   }).join(' / ');
   const row = { ...cell, status, proof };
   cells.set(cell.key, row);
