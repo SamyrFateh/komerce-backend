@@ -107,12 +107,40 @@ function departureFactory(box,parcel,allocation){
  const s=src('g6-hub-shipment-chromium.js');
  const state=section(s,'async function readback(','async function openDetails(');
  const link=section(s,'function checkShipment(','async function openTransport(');
- const native=section(s,'async function nativeDeparture(','async function main(');
+ let native=section(s,'async function nativeDeparture(','async function main(');
+ function replaceNative(from,to){check(native.split(from).length===2,'LOCAL_DEPARTURE_CANONICAL_ANCHOR_DRIFT');native=native.replace(from,()=>to);}
+ replaceNative("check(boxes.length===1&&!boxes[0].shipment_ref&&boxes[0].contents?.length>=1", "check(boxes.length===1&&(retained?boxes[0].shipment_ref===retained.shipment_ref:!boxes[0].shipment_ref)&&boxes[0].contents?.length>=1");
+ replaceNative("  await nativeDossier(frame,page,'ship:'+group);".trimStart(),"let shipmentId; if(retained){shipmentId=retained.shipment_id;checkShipment(before,shipmentId,'hub_ready');checkLink(before,BOX,placementIds);}else{\n await nativeDossier(frame,page,'ship:'+group);");
+ replaceNative("const shipmentId=opened.shipments[0].id;","shipmentId=opened.shipments[0].id;");
+ replaceNative("const linkedApi=await dossier(page);","}\n const linkedApi=await dossier(page);");
+ replaceNative("await frame.locator('.dispatch-panel').first().getByText(BOXREF,{exact:true}).waitFor({state:'visible',timeout:20000});", "await frame.locator('[data-r1-aux]').waitFor({state:'attached',timeout:20000});\n await attestOverlay(page);\n console.log('[VERT] projection Hub vivante ; retour atelier KOMBOX');");
+ replaceNative("await nativeDossier(frame,page,'pack:all');",`await nativeDossier(frame,page,'pack:all');
+ const title=frame.getByRole('heading',{name:'Atelier multi-KOMBOX',exact:true});
+ try{await title.waitFor({state:'visible',timeout:5000});}catch(e){
+  await humanClick(page,frame.getByRole('navigation',{name:'Dossiers ouverts'}).getByRole('button',{name:'Tableau',exact:true}));
+  const tile=frame.locator('#app [data-do="open"][data-id="pack:all"]');
+  await tile.waitFor({state:'visible',timeout:15000});check(await tile.count()===1,'LOCAL_DEPARTURE_PACK_TILE_SCOPE');
+  await humanClick(page,tile);await title.waitFor({state:'visible',timeout:15000});
+ }
+ const filter=frame.locator('#packFilter');await filter.waitFor({state:'visible',timeout:10000});
+ if(await filter.inputValue()!=='ALL')await humanSelect(page,filter,'ALL');
+ const verify=frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(BOXREF)+']');
+ await verify.waitFor({state:'attached',timeout:10000});check(await verify.count()===1,'LOCAL_DEPARTURE_VERIFY_SCOPE');
+ const others=frame.locator('details.other-boxes').filter({has:verify});
+ if(await others.count()===1&&!await others.evaluate(e=>e.open))await humanClick(page,others.locator('summary').first());
+ check(await verify.isVisible(),'LOCAL_DEPARTURE_VERIFY_HIDDEN');`);
+ const attestOverlay=async page=>{
+  for(const [asset,expected] of [['/dashboards/v43/hub/v42-adapter.js',input.komBoxOverlay],['/dashboards/v44/bridge/hub.js',input.qrOverlay]]){
+   if(!expected)continue;
+   const response=await page.request.get(BASE+asset,{headers:{'cache-control':'no-cache'},maxRedirects:0});
+   check(response.ok()&&require('node:crypto').createHash('sha256').update(await response.body()).digest('hex')===expected,'LOCAL_DEPARTURE_OVERLAY_HTTP_DRIFT');
+  }
+ };
  const {checkM06UnitScanCustody,checkM06UnitScanLineage}=req('./scripts/recette/canonical/m06-unit-scan-custody');
  const controls=hubControls();
  const localRequire=name=>{if(name==='./g6-hub-kombox-direct-chromium')return controls;if(name==='../../services/hub-combox-destination-guard')return {effectiveRail};throw Error('LOCAL_UNEXPECTED_REQUIRE '+name);};
- const bindings={...gestures,db,ORDER:ID,PO,REF,MK,BOX:box.id,BOXREF:box.reference,PARCEL:parcel.id,ALLOCATION:allocation,SHIPMENT:'G6-M06-EXP-'+REF,API,M06:true,DIRECT:false,SC:{pos:[PO],allocations:[allocation],items:1,units:3},sameSet:(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort()),placementIdsOf:s=>s.placement.map(x=>x.placement_id),checkM06UnitScanCustody,checkM06UnitScanLineage,require:localRequire,report,save,gesture,runtime};
- return new Function(...Object.keys(bindings),state+link+native+'\nreturn {readback,checkBase,checkLink,nativeDeparture};')(...Object.values(bindings));
+ const bindings={...gestures,db,ORDER:ID,PO,REF,MK,BOX:box.id,BOXREF:box.reference,PARCEL:parcel.id,ALLOCATION:allocation,SHIPMENT:input.departureResume?.shipment_ref||'G6-M06-EXP-'+REF,retained:input.departureResume,attestOverlay,API,M06:true,DIRECT:false,SC:{pos:[PO],allocations:[allocation],items:1,units:3},sameSet:(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort()),placementIdsOf:s=>s.placement.map(x=>x.placement_id),checkM06UnitScanCustody,checkM06UnitScanLineage,require:localRequire,report,save,gesture,runtime};
+ return new Function(...Object.keys(bindings),state+link+native+'\nreturn {readback,checkBase,checkLink,checkShipment,nativeDeparture};')(...Object.values(bindings));
 }
 function r4Factory(){
  const s=src('v44-r4-m01-checkpoint.js');
@@ -132,7 +160,12 @@ async function main(){
  boot('CONNECT_PG');
  await db.connect();const {rows:[t]}=await db.query("SELECT current_database() AS name, host(inet_server_addr()) AS host, inet_server_port() AS port, current_setting('transaction_read_only') AS ro");const fp=await computeDbFingerprint(db);
  require('../m06-stage-checkpoint').assertLocalDbIdentity(t,fp,input.fingerprint);await runtime();
- check(!fs.existsSync(marker),'LOCAL_DEPARTURE_WRITE_JOURNAL_EXISTS_RECONCILE_BEFORE_RETRY');
+ if(input.departureResume){
+  const retained=input.departureResume,prior=JSON.parse(fs.readFileSync(path.join(retained.archived,'report.json'),'utf8'));
+  check(require('node:crypto').createHash('sha256').update(fs.readFileSync(marker)).digest('hex')===retained.marker_sha256,'LOCAL_DEPARTURE_ATTACH_MARKER_DRIFT');
+  journal=JSON.parse(fs.readFileSync(marker,'utf8'));Object.assign(report,prior);save();
+  for(const k of ['open-shipment','attach-combox'])fs.copyFileSync(path.join(retained.archived,k+'.png'),path.join(OUT,k+'.png'));
+ }else check(!fs.existsSync(marker),'LOCAL_DEPARTURE_WRITE_JOURNAL_EXISTS_RECONCILE_BEFORE_RETRY');
  boot('READ_PACKED_EVIDENCE');
  const previous=path.join(path.dirname(OUT),'kombox');
  const prev=JSON.parse(fs.readFileSync(path.join(previous,'report.json'),'utf8')),pr=JSON.parse(fs.readFileSync(path.join(previous,'progress.json'),'utf8'));
@@ -145,7 +178,16 @@ async function main(){
  boot('BIND_DEPARTURE_CONTROLS');
  const dep=departureFactory(box,parcel,allocation),s=await dep.readback(),placementIds=s.placement.map(x=>x.placement_id);
  dep.checkBase(s);dep.checkLink(s,box.id,placementIds);
- check(s.box[0].state==='PACKED'&&s.shipments.length===0&&s.shipmentLinks.length===0&&s.parcelEvents.length===0&&s.parcelItems.every(x=>Number(x.qty_shipped)===0),'LOCAL_DEPARTURE_ALREADY_STARTED');
+ check(s.box[0].state==='PACKED'&&s.parcelEvents.length===0&&s.parcelItems.every(x=>Number(x.qty_shipped)===0),'LOCAL_DEPARTURE_ALREADY_STARTED');
+ if(input.departureResume){
+  const r=input.departureResume;
+  check(box.id===r.box_id&&box.reference===r.box_ref,'LOCAL_DEPARTURE_ATTACHED_BOX_DRIFT');
+  dep.checkShipment(s,r.shipment_id,'hub_ready');
+  check(s.shipments[0].hub_draft===true&&!s.shipments[0].forwarder_name&&!s.shipments[0].transport_mode&&s.shipmentEvents.length===2&&s.shipmentEvents.some(e=>e.event_type==='opened'&&e.actor_id&&e.payload?.hub_units?.length===0)&&s.shipmentEvents.some(e=>e.event_type==='box_attached'&&e.actor_id&&e.payload?.unit_id===box.id)&&!s.custody.some(e=>e.to_state==='DISPATCHED'),'LOCAL_DEPARTURE_ATTACHED_PG_DRIFT');
+  const scans=await db.query('SELECT count(*)::int AS n FROM hub_box_custody_scans WHERE shipment_id=$1',[r.shipment_id]);
+  check(scans.rows[0].n===0,'LOCAL_DEPARTURE_ATTACHED_CUSTODY_DRIFT');
+  console.log('[VERT] REPRISE EXPEDITION '+r.shipment_ref+' ; rattachement rapproche, aucun POST rejoue');
+ }else check(s.shipments.length===0&&s.shipmentLinks.length===0,'LOCAL_DEPARTURE_ALREADY_STARTED');
  boot('BIND_R4_CONTROLS');
  const r4=r4Factory();
  for(const id of ['BUYER','RELAY_CASH','HUB_PO','HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION','M06_RECEIVING','M06_DIRECT_COMBOX'])status(id,'PASS','existing PostgreSQL checkpoint');
