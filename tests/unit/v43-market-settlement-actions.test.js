@@ -92,3 +92,18 @@ test('accusé de paiement connu : aucune décision terminale offerte',async()=>{
  expect(walk(root).some(n=>n.textContent==='Relire le règlement')).toBe(true);
  expect(walk(root).some(n=>n.textContent==='Clôturer la clé sans écriture')).toBe(false);
 });
+
+test('recette G11 : dossier exact, pas d’attestation nouvelle ni de reprise hors dossier',async()=>{
+ const root=mk('div'),calls=[],mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+ const other={...row,id:key,status:'REQUESTED',amount:'999.00'};
+ const target={...row,status:'REQUESTED'};
+ const fetch=async(url,o)=>{calls.push({url,...o});return {ok:true,json:async()=>url==='/api/auth/me'?{id:actor,role:'finance'}:url.endsWith('/session/capabilities')?caps:{...data,settlements:[target,other]}};};
+ const mount=targetSettlement=>api.mount({root,document:{createElement:mk},fetch,state:{market:'KM',caps},storage,locks:{request:async(k,o,fn)=>fn()},uuid:()=>key,confirm:()=>true,targetSettlement});
+ await mount(id);
+ const labels=()=>walk(root).map(n=>n.textContent||'').join(' ');
+ expect(labels()).toContain(id);expect(labels()).not.toContain('999.00');expect(labels()).not.toContain('Attester le montant');expect(labels()).toContain('Consigner le paiement');
+ await mount(marketId);expect(labels()).toContain('Dossier indisponible');expect(labels()).not.toContain('Consigner le paiement');
+ mem.set('komerce:v43:settlement:'+actor+':KM',JSON.stringify(op));await mount(id);
+ expect(labels()).toContain('Une opération est déjà conservée');expect(labels()).not.toContain('Confirmer la même opération');expect(labels()).not.toContain('Consigner le paiement');
+ expect(calls.every(c=>c.method==='GET')).toBe(true);
+});
