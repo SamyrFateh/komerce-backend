@@ -386,3 +386,24 @@ body.v44-post-shell > #nav > [data-v44-post-sidebar] small { color:#a6b8ca; padd
   body.v44-post-shell:not(.km-mobile-m1) > #nav > [data-v44-post-sidebar] button { width:auto; min-height:44px; }
   body.v44-post-shell.km-mobile-m1 > #nav > [data-v44-post-sidebar] { display:none!important; }
 }
+
+/* Mock workbench: real queue on the left; only the selected dossier on the right. */
+[data-v44-transaction-forms] .v44-post-workspace {
+  display:grid; grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);
+  gap:12px; align-items:start; min-width:0; max-width:100%;
+}
+[data-v44-transaction-forms] :is(.v44-post-queue,.v44-post-detail) { min-width:0; display:grid; gap:10px; align-content:start; }
+[data-v44-transaction-forms] .v44-post-detail {
+  padding:12px; background:#fff; border:1px solid #dce3eb; border-radius:8px;
+}
+[data-v44-transaction-forms] .v44-post-workspace [data-wform]:not([hidden]) {
+  box-sizing:border-box; min-width:0; padding:12px; border:1px solid #dce3eb;
+  border-radius:8px; background:#fff;
+}
+[data-v44-transaction-forms] .v44-post-workspace [data-wform][hidden] { display:none!important; }
+[data-v44-transaction-forms] .v44-post-detail > [data-wform] { background:#edf5f2; }
+[data-v44-transaction-forms] .v44-post-workspace .v4-form > button { width:100%; }
+[data-v44-transaction-forms] .v44-post-queue .v4-form { grid-template-columns:minmax(0,1fr); }
+@media(max-width:1100px) {
+  [data-v44-transaction-forms] .v44-post-workspace { grid-template-columns:minmax(0,1fr); }
+}

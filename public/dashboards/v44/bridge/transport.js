@@ -23,6 +23,10 @@
     '<p role="status" data-w-out></p></div></section>';
   const stageFields = (stage, fields) => '<div data-transition-fields="' + stage + '" hidden>' + fields + '</div>';
 
+  const workspace = (reader, detail) =>
+    '<div class="v44-post-workspace"><div class="v44-post-queue" aria-label="File de dossiers">' + reader +
+    '</div><div class="v44-post-detail" aria-label="Dossier sélectionné">' + detail + '</div></div>';
+
   function manifest(detail) {
     if (!detail) return '';
     const ship = detail.shipment;
@@ -102,7 +106,7 @@
       controls('confirmTransit', 'Confirmer le transit d’un colis', pick('reference', 'Colis', parcels, 'Aucun colis à confirmer sur ce marché') +
         input('notes', 'Notes'), 'Confirmer le transit du colis', !parcels.length) + '</details>';
     if (!active || (reference && reference !== active)) {
-      return reader + '<p role="status">Ouvrez un dossier pour voir son responsable et les actions attendues.</p>' + legacy;
+      return workspace(reader, '<p role="status">Ouvrez un dossier pour voir son responsable et les actions attendues.</p>' + legacy);
     }
     const stage = ship.stage;
     const task = taskLabels[stage];
@@ -112,7 +116,7 @@
       '</p><p>État : <span data-v44-stage="' + escape(stage) + '">' + escape(stageLabel(stage)) + '</span></p>' + (window.KomerceV44LogisticsPresentation?.progression(stage) || '') + '</div>';
     const details = '<details class="v44-logistics-secondary"><summary>Manifeste, suivi et preuves des KomBox</summary>' +
       manifest(state.journey) + '</details>';
-    if (!canAct || (!reference && state.journeys === null)) return reader + context + details + legacy;
+    if (!canAct || (!reference && state.journeys === null)) return workspace(reader, context + details + legacy);
     const actionRef = hidden('reference', active);
     const sea = ship.transport_mode === 'sea';
     const seal = checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime');
@@ -137,7 +141,7 @@
     const transition = controls('transition', transitionLabel, actionRef + hidden('to_stage', target) +
       (target === 'handed_over' ? handover : '') + (target === 'in_transit' && sea ? seal : '') +
       input('proof_ref', 'Justificatif de cette étape du dossier', 'required maxlength="240"'), transitionLabel, false);
-    return reader + context + (stage === 'forwarder_received' ? tracking : '') + scanForm + transition +
-      (stage === 'in_transit' ? '<details class="v44-logistics-secondary"><summary>Actualiser le suivi du transport</summary>' + tracking + '</details>' : '') + details + legacy;
+    return workspace(reader, context + (stage === 'forwarder_received' ? tracking : '') + scanForm + transition +
+      (stage === 'in_transit' ? '<details class="v44-logistics-secondary"><summary>Actualiser le suivi du transport</summary>' + tracking + '</details>' : '') + details + legacy);
   };
 })();

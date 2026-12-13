@@ -41,6 +41,9 @@
   const customsStatus = value => ({open:'Ouvert',pending:'En attente',declared:'Déclaré',confirmed:'Confirmé',closed:'Clos'})[value] || 'État non projeté';
   const eventLabel = value => ({HUB_HANDOVER:'Remise par le Hub',CARRIER_ACCEPTED:'Prise en charge',CARRIER_LOADED:'Chargement',CARRIER_DEPARTED:'Départ attesté'})[value] || 'Événement non projeté';
   const boxStatus = value => ({not_started:'En attente de remise',hub_handed_over:'Remise par le Hub',carrier_accepted:'Prise en charge confirmée',loaded_awaiting_departure:'Chargée',in_transit:'En transit',arrived_awaiting_relay:'Arrivée · en attente du relais',relay_received:'Reçue au relais'})[value] || 'État non projeté';
+  const workspace = (reader, detail) =>
+    '<div class="v44-post-workspace"><div class="v44-post-queue" aria-label="File de dossiers">' + reader +
+    '</div><div class="v44-post-detail" aria-label="Dossier sélectionné">' + detail + '</div></div>';
   window.KomerceV44Customs = state => {
     if (state.role === 'market_operator') return supervision(state);
     if (!state.transit || state.role !== 'admin') return '<p>Consultation · les opérations de douane relèvent de l’administration.</p>';
@@ -49,24 +52,24 @@
     const reference = hidden('reference', shipment?.reference);
     const journeys = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference,
       (row.stage === 'arrived' ? 'À traiter · ' : '') + row.reference + (row.stage ? ' · ' + stageLabel(row.stage) : ''), row.stage === 'arrived']);
-    let controls = box('readJourney', 'Dossiers internationaux · Douane',
+    const reader = box('readJourney', 'Dossiers internationaux · Douane',
       (window.KomerceV44LogisticsPresentation?.journeyQueue(journeys, shipment?.reference) || '') +
       pick('reference', 'Choisir un dossier international', journeys, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', shipment?.reference) +
         (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : ''), 'Ouvrir le dossier', !journeys.length);
-    if (!shipment?.reference) return controls + '<p role="status">Ouvrez un dossier pour voir les opérations de douane attendues.</p>';
+    if (!shipment?.reference) return workspace(reader, '<p role="status">Ouvrez un dossier pour voir les opérations de douane attendues.</p>');
     const paid = shipment.customs_paid_kmf == null ? 'Non projeté' : escape(shipment.customs_paid_kmf) + ' KMF';
-    controls += '<div class="v44-logistics-context"><h3>Dossier actif : ' + escape(shipment.reference) + '</h3><p><strong>Responsable actuel : ' +
+    const controls = '<div class="v44-logistics-context"><h3>Dossier actif : ' + escape(shipment.reference) + '</h3><p><strong>Responsable actuel : ' +
       escape(owner[shipment.stage] || 'Non projeté') + '</strong></p><p>État : <span data-v44-stage="' + escape(shipment.stage) + '">' + escape(stageLabel(shipment.stage)) + '</span></p>' +
       (shipment.customs_reference ? '<p>Douane ' + escape(shipment.customs_reference) + ' · Droits et taxes ' + paid + '</p>' : '') +
       (window.KomerceV44LogisticsPresentation?.progression(shipment.stage) || '') + '</div>';
     const boxes = state.journey.box_journey?.boxes || [];
     const manifest = boxes.length ? '<details class="v44-logistics-secondary"><summary>Manifeste et preuves des KomBox</summary><ul class="v44-logistics-boxes" aria-label="Manifeste des KomBox">' + boxes.map(box =>
       '<li data-carrier-box="' + escape(box.reference) + '"><details class="v44-box-detail"><summary class="v44-box-identity">' + escape(box.reference) + '</summary><p>État : ' + escape(boxStatus(box.status?.key)) + '</p>' + (box.proofs || []).map(event=>'<p class="v44-proof-event">'+escape(eventLabel(event.event_type))+' · '+escape(event.proof_ref || 'Non projeté')+'</p>').join('') + '</details></li>').join('') + '</ul></details>' : '';
-    if (state.journeys === null) return controls + '<p role="status">Aucune action tant que la liste des dossiers est indisponible.</p>' + manifest;
-    if (shipment.stage !== 'arrived') return controls + '<p role="status">' +
-      (['customs_released','local_delivery','relay_received'].includes(shipment.stage) ? 'Mainlevée enregistrée · la suite relève de la logistique locale ou du relais.' : 'En attente de l’arrivée confirmée par le transitaire.') + '</p>' + manifest;
+    if (state.journeys === null) return workspace(reader, controls + '<p role="status">Aucune action tant que la liste des dossiers est indisponible.</p>' + manifest);
+    if (shipment.stage !== 'arrived') return workspace(reader, controls + '<p role="status">' +
+      (['customs_released','local_delivery','relay_received'].includes(shipment.stage) ? 'Mainlevée enregistrée · la suite relève de la logistique locale ou du relais.' : 'En attente de l’arrivée confirmée par le transitaire.') + '</p>' + manifest);
     const customsRows = state.customs?.shipments;
-    if (!Array.isArray(customsRows)) return controls + '<p role="status">Lecture des dossiers douaniers indisponible. Réessayez avant toute opération.</p>' + manifest;
+    if (!Array.isArray(customsRows)) return workspace(reader, controls + '<p role="status">Lecture des dossiers douaniers indisponible. Réessayez avant toute opération.</p>' + manifest);
     // The writer accepts canonical KMF fields. Never relabel the amount in the market currency.
     const currencyNote = state.scope?.currency && state.scope.currency !== 'KMF'
       ? '<p>Les montants de ce dossier sont enregistrés en KMF dans le système ; devise du marché : ' + escape(state.scope.currency) + '. Aucune conversion automatique.</p>' : '';
@@ -77,16 +80,16 @@
         input('shipment_date', 'Date d’expédition', 'type="date" required') + input('cif_value_kmf', 'Valeur CIF (KMF)', amount), 'Créer le dossier douanier');
       const link = box('linkCustoms', 'Associer le dossier douanier existant', reference +
         pick('customs_reference', 'Dossier de douane', open, 'Aucun dossier de douane actif à lier') + proof(), 'Associer le dossier', !open.length);
-      return controls + (open.length ? link + '<details class="v44-logistics-secondary"><summary>Créer un autre dossier douanier</summary>' + create + '</details>' : create + link) + manifest;
+      return workspace(reader, controls + (open.length ? link + '<details class="v44-logistics-secondary"><summary>Créer un autre dossier douanier</summary>' + create + '</details>' : create + link) + manifest);
     }
     const linked = customsRows.find(row => row.ref === shipment.customs_reference);
-    if (!linked || !linked.active) return controls + '<p role="status">Dossier douanier lié indisponible ou inactif. Vérifiez le dossier avant toute opération.</p>' + manifest;
-    if (linked.held) return controls + '<p role="status">Dossier retenu en douane. Attendre la levée de retenue par le responsable habilité ; ce n’est pas une mainlevée.</p>' + manifest;
+    if (!linked || !linked.active) return workspace(reader, controls + '<p role="status">Dossier douanier lié indisponible ou inactif. Vérifiez le dossier avant toute opération.</p>' + manifest);
+    if (linked.held) return workspace(reader, controls + '<p role="status">Dossier retenu en douane. Attendre la levée de retenue par le responsable habilité ; ce n’est pas une mainlevée.</p>' + manifest);
     if (shipment.customs_paid_kmf == null) {
-      return controls + box('customsAmount', 'Constater les droits et taxes', reference + currencyNote +
-        input('amount_kmf', 'Droits et taxes constatés (KMF)', amount) + input('proof_ref', 'Justificatif des droits et taxes', 'required maxlength="240"'), 'Constater les droits et taxes') + manifest;
+      return workspace(reader, controls + box('customsAmount', 'Constater les droits et taxes', reference + currencyNote +
+        input('amount_kmf', 'Droits et taxes constatés (KMF)', amount) + input('proof_ref', 'Justificatif des droits et taxes', 'required maxlength="240"'), 'Constater les droits et taxes') + manifest);
     }
-    return controls + box('transition', 'Enregistrer la mainlevée douanière', reference +
-      hidden('to_stage', 'customs_released') + input('proof_ref', 'Justificatif de mainlevée douanière', 'required maxlength="240"'), 'Enregistrer la mainlevée') + manifest;
+    return workspace(reader, controls + box('transition', 'Enregistrer la mainlevée douanière', reference +
+      hidden('to_stage', 'customs_released') + input('proof_ref', 'Justificatif de mainlevée douanière', 'required maxlength="240"'), 'Enregistrer la mainlevée') + manifest);
   };
 })();

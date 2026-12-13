@@ -21,6 +21,9 @@ describe('Expéditions V44 : responsabilité et dossier relu', () => {
     const html = w.KomerceV44Transport(base,null);
     expect(html).toContain('INT-1 · Arrivé à destination · Administration · Douane');
     expect(html).toContain('COL-1 · commande KM-3 · 2 article(s)');
+    expect(html).toContain('class="v44-post-queue"');
+    expect(html).toContain('class="v44-post-detail"');
+    expect(html.indexOf('data-wform="readJourney"')).toBeLessThan(html.indexOf('class="v44-post-detail"'));
     expect(html).not.toMatch(/datalist|<input name="reference"/);
     for(const kind of ['boxScan','transition','tracking']) expect(has(html,kind)).toBe(false);
   });

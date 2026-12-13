@@ -26,6 +26,9 @@ describe('Expéditions V44 : douane', () => {
   test('liaison contextuelle : dossier actif, non retenu, non lié', () => {
     const html=w.KomerceV44Customs(state('arrived'));
     expect(html).toContain('value="INT-1" selected');
+    expect(html).toContain('class="v44-post-queue"');
+    expect(html).toContain('class="v44-post-detail"');
+    expect(html.indexOf('data-wform="readJourney"')).toBeLessThan(html.indexOf('class="v44-post-detail"'));
     expect(html).toContain('D-1 · En attente');
     for(const ref of ['D-0','D-2','D-3']) expect(html).not.toContain(ref);
     expect(html).toContain('devise du marché : XAF');
