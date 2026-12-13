@@ -87,10 +87,16 @@ describeE2E('E2E-MA-07 — market-delegation · opérations lecture', ({ db }) =
     expect(relayAction.status).toBe(403);
   });
 
-  it('G6 N32 — confirmation physique : portée marché et droit d’exécution vérifiés en HTTP et PostgreSQL', async () => {
+  it.each(['A','B'])('G6 N32 — marché synthétique %s : confirmation physique bornée par les droits et le marché', async side => {
     const [supplier, relais, product, sku, order, item, po, line] = Array.from({ length: 8 }, uuid);
     const label = tag('n32').toUpperCase();
-    const market = fx.marketA;
+    const market = side==='A'?fx.marketA:fx.marketB;
+    const otherMarket = side==='A'?fx.marketB:fx.marketA;
+    const otherAssignment = side==='A'?fx.assignmentB:fx.assignmentA;
+    const localManager = side==='A'?fx.managerA:fx.managerB;
+    const otherManager = side==='A'?fx.managerB:fx.managerA;
+    expect((await request(app).get('/api/admin/workspaces/operations/market/'+market.code).set('Authorization',localManager.token)).status).toBe(200);
+    expect((await request(app).get('/api/admin/workspaces/operations/market/'+market.code).set('Authorization',otherManager.token)).status).toBe(403);
     async function seed(table, sql, params) {
       fx.cleanup.track(table, 'id', params[0]);
       await db.query(sql, params);
@@ -126,7 +132,7 @@ describeE2E('E2E-MA-07 — market-delegation · opérations lecture', ({ db }) =
     await db.query('UPDATE purchase_lines SET purchase_order_id=$2 WHERE id=$1', [line, po]);
     await db.query("UPDATE purchase_orders SET status='confirmed' WHERE id=$1", [po]);
     fx.cleanup.trackSql('DELETE FROM product_sku_physical_codes WHERE product_sku_id=$1', [sku]);
-    fx.cleanup.trackSql('DELETE FROM market_delegation_audit WHERE market_id IN ($1,$2)', [fx.marketB.id, market.id]);
+    fx.cleanup.trackSql('DELETE FROM market_delegation_audit WHERE market_id IN ($1,$2)', [otherMarket.id, market.id]);
 
     const body = { purchase_order_id: po, product_sku_id: sku, code: label, code_type: 'SUPPLIER_BARCODE', proof_ref: 'TEST-N32' };
     const confirm = actor => request(app).post('/api/hub/physical-codes/confirm').set('Authorization', actor.token).send(body);
@@ -138,7 +144,7 @@ describeE2E('E2E-MA-07 — market-delegation · opérations lecture', ({ db }) =
     await seed('users', "INSERT INTO users(id,full_name,email,role) VALUES($1,$2,$3,'agent_hub')",
       [hubId, label, `${label.toLowerCase()}@komerce.test`]);
     await seed('assignment_memberships', "INSERT INTO assignment_memberships(id,assignment_id,user_id,status,granted_by) VALUES($1,$2,$3,'ACTIVE',$4)",
-      [membership, fx.assignmentB.id, hubId, fx.central.id]);
+      [membership, otherAssignment.id, hubId, fx.central.id]);
     await seed('membership_capabilities', "INSERT INTO membership_capabilities(id,membership_id,capability,granted_by) VALUES($1,$2,'operations.read',$3)",
       [uuid(), membership, fx.central.id]);
 
@@ -147,8 +153,10 @@ describeE2E('E2E-MA-07 — market-delegation · opérations lecture', ({ db }) =
     expect(outside.status).toBe(403);
     expect(outside.body.code).toBe('HUB_PHYSICAL_MARKET_SCOPE_MISMATCH');
     expect(await codes()).toEqual([]);
-    expect((await confirm(fx.viewerA)).status).toBe(403);
-    expect(await codes()).toEqual([]);
+    for(const actor of [fx.viewerA,otherManager,fx.outsider]){
+      expect((await confirm(actor)).status).toBe(403);
+      expect(await codes()).toEqual([]);
+    }
     const accepted = await confirm(fx.central);
     expect(accepted.status).toBe(201);
     expect(accepted.body).toMatchObject({ code: label, product_sku_id: sku, trust: 'CONFIRMED' });

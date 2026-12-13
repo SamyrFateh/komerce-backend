@@ -91,6 +91,50 @@ if (!process.env.DATABASE_URL) {
     await db.query(`DELETE FROM relais WHERE id = ANY($1::uuid[])`, [made.relais]).catch(() => {});
   });
 
+  test('G6 N34 — identité Hub protégée, vendeur explicite conservé, aucun engagement fictif',async()=>{
+    const target=require('../helpers/e2eDbKit').assertTestDatabase();
+    if(!['localhost','127.0.0.1','::1'].includes(target.host))throw Error('N34_LOCAL_TEST_DB_ONLY');
+    const {ensureCentralHubSupplier,resolveCatalogSupplier}=require('../../services/suppliers/central-hub-supplier');
+    const {rows:[hub]}=await db.query("SELECT id FROM suppliers WHERE system_key='central_hub'");
+    expect(hub?.id).toBeTruthy();
+    for(const force of [false,true]) await expect(deleteSupplier(hub.id,force))
+      .rejects.toMatchObject({status:409,code:'CENTRAL_HUB_SUPPLIER_IMMUTABLE'});
+    const c=await db.getClient();
+    try{
+      await c.query('BEGIN');
+      const snapshot=async()=>(await c.query(`SELECT to_jsonb(s) AS supplier,
+          (SELECT count(*)::int FROM purchase_orders WHERE supplier_id=s.id) AS po,
+          (SELECT count(*)::int FROM purchase_lines WHERE supplier_id=s.id) AS lines
+        FROM suppliers s WHERE system_key='central_hub'`)).rows;
+      const before=await snapshot();
+      expect(before).toHaveLength(1);
+      expect(before[0].supplier).toMatchObject({id:hub.id,name:'Fournisseur central Hub',platform:'local',owner_scope:'hub',system_key:'central_hub',auto_order:false,is_active:true,deleted_at:null});
+      expect((await ensureCentralHubSupplier(c)).id).toBe(hub.id);
+      expect((await resolveCatalogSupplier(c,{})).id).toBe(hub.id);
+      const refused=[
+        'UPDATE suppliers SET is_active=false WHERE id=$1',
+        "UPDATE suppliers SET name='N34 unsafe name' WHERE id=$1",
+        'UPDATE suppliers SET system_key=NULL WHERE id=$1',
+        'DELETE FROM suppliers WHERE id=$1',
+      ];
+      for(const sql of refused){
+        await c.query('SAVEPOINT n34');
+        try{await expect(c.query(sql,[hub.id])).rejects.toThrow('CENTRAL_HUB_SUPPLIER_IMMUTABLE');}
+        finally{await c.query('ROLLBACK TO SAVEPOINT n34');await c.query('RELEASE SAVEPOINT n34');}
+        expect(await snapshot()).toEqual(before);
+      }
+      const {rows:[seller]}=await c.query("INSERT INTO suppliers(name,platform,auto_order,is_active) VALUES($1,'local',false,true) RETURNING id,name",[TAG+' N34 seller']);
+      const resolved=await resolveCatalogSupplier(c,{supplierId:seller.id});
+      expect(resolved).toMatchObject({id:seller.id,name:seller.name,system_key:null});
+      expect((await resolveCatalogSupplier(c,{supplierName:seller.name})).id).toBe(seller.id);
+      await c.query('UPDATE suppliers SET is_active=false WHERE id=$1',[seller.id]);
+      await expect(resolveCatalogSupplier(c,{supplierId:seller.id})).rejects.toMatchObject({code:'CATALOG_SUPPLIER_INVALID'});
+      expect(await snapshot()).toEqual(before);
+      expect((await c.query('SELECT count(*)::int n FROM purchase_orders WHERE supplier_id=$1',[seller.id])).rows[0].n).toBe(0);
+      expect((await c.query('SELECT count(*)::int n FROM purchase_lines WHERE supplier_id=$1',[seller.id])).rows[0].n).toBe(0);
+    }finally{await c.query('ROLLBACK');c.release();}
+  });
+
   test('plusieurs fournisseurs sur une même plateforme : la plus haute priorité est retenue', async () => {
     const p = await product();
     const s1 = await supplier('aliexpress', 'ae-1');

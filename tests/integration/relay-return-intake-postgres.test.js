@@ -28,7 +28,7 @@ if (!process.env.DATABASE_URL) {
     await sql("SET session_replication_role='replica'");
     try{await fn();}finally{await sql("SET session_replication_role='origin'");}
   }
-  async function makeCase(label,relay,source=null){
+  async function makeCase(label,relay,source=null,scope=market){
     const order=uid(),item=uid(),product=uid(),request=uid();
     ids.orders.push(order);ids.items.push(item);ids.products.push(product);ids.disputes.push(request);
     await sql(`INSERT INTO products(id,name,price_kmf,cost_kmf,volume_cm3,stock,price_aed,inventory_model)
@@ -37,7 +37,7 @@ if (!process.env.DATABASE_URL) {
     await sql(`INSERT INTO orders
       (id,user_id,relais_id,market_id,reference,status,payment_status,payment_mode,total_kmf,total_eur)
       VALUES($1,$2,$3,$4,$5,'collected','paid','cash_relais',10000,20)`,
-      [order,admin,relay,market,tag+'-'+label]);
+      [order,admin,relay,scope,tag+'-'+label]);
     await privilegedFixture(async()=>{
       await sql(`INSERT INTO order_items(id,order_id,product_id,quantity,qty_collected,price_kmf,fulfillment_source)
                  VALUES($1,$2,$3,1,1,10000,$4)`,[item,order,product,source]);
@@ -50,6 +50,8 @@ if (!process.env.DATABASE_URL) {
   }
 
   beforeAll(async()=>{
+    const target=require('../helpers/e2eDbKit').assertTestDatabase();
+    if(!['localhost','127.0.0.1','::1'].includes(target.host))throw Error('Fixtures SAV réservées à PostgreSQL test local');
     client=await db.getClient();
     market=(await sql("SELECT id FROM markets WHERE code='KM' LIMIT 1")).rows[0].id;
     admin=uid();ids.users.push(admin);
@@ -110,30 +112,43 @@ if (!process.env.DATABASE_URL) {
     await expect(receive(request,agentB)).rejects.toMatchObject({status:404,code:'RETURN_INTAKE_NOT_FOUND'});
     expect((await sql('SELECT COUNT(*)::int n FROM relay_product_return_receipts WHERE request_id=$1',[request])).rows[0].n).toBe(0);
   });
-  test('G6 N25 — reprise unique sans remise en stock ni compensation',async()=>{
-    const {request,order,product}=await makeCase('single-intake',relayA);
+  test.each(['KM','CM','CG'])('G6 N25 — %s : reprise unique sans remise en stock ni compensation',async code=>{
+    let scope=market,relay=relayA,actor=agentA;
+    if(code!=='KM'){
+      scope=(await sql('SELECT id FROM markets WHERE code=$1',[code])).rows[0]?.id;
+      expect(scope).toBeTruthy();
+      relay=uid();ids.relais.push(relay);
+      await sql("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'SAV','+2693000011','Test',$3)",[relay,tag+'-'+code,scope]);
+      const actorId=uid();ids.users.push(actorId);
+      await sql("INSERT INTO users(id,full_name,email,role,relais_id) VALUES($1,'SAV test',$2,'agent_relais',$3)",[actorId,actorId+'@komerce.test',relay]);
+      actor={id:actorId,role:'agent_relais',relais_id:relay};
+    }
+    const {request,order,product}=await makeCase('single-intake-'+code,relay,null,scope);
     const readEffects=async()=>{
       const {rows:[state]}=await sql(`
         SELECT p.stock,d.status,
           (SELECT count(*)::int FROM relay_return_compensations WHERE request_id=d.id) AS compensations,
           (SELECT count(*)::int FROM refunds WHERE order_id=$3) AS refunds,
           (SELECT count(*)::int FROM refund_execution_intents WHERE order_id=$3) AS intents,
-          (SELECT count(*)::int FROM wallet_transactions WHERE reference_id IN (d.id,$3)) AS wallet_movements
+          (SELECT count(*)::int FROM wallet_transactions WHERE reference_id IN (d.id,$3)) AS wallet_movements,
+          (SELECT count(*)::int FROM local_stock WHERE product_id=p.id) AS local_stock_rows,
+          (SELECT count(*)::int FROM local_stock_allocations WHERE order_id=$3) AS allocations,
+          (SELECT count(*)::int FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$3) AS purchase_lines
         FROM products p CROSS JOIN disputes d WHERE p.id=$1 AND d.id=$2`,[product,request,order]);
       return state;
     };
     const before=await readEffects();
-    expect(before).toMatchObject({status:'open',compensations:0,refunds:0,intents:0,wallet_movements:0});
+    expect(before).toMatchObject({status:'open',compensations:0,refunds:0,intents:0,wallet_movements:0,local_stock_rows:0,allocations:0,purchase_lines:0});
     expect(Number(before.stock)).toBe(0);
 
-    const once=await receive(request);
+    const once=await receive(request,actor);
     expect(once.replayed).toBe(false);
     expect(once.receipt.quantity).toBe(1);
     expect(once.receipt.storage_zone).toBe('A');
-    const again=await receive(request);
+    const again=await receive(request,actor);
     expect(again.replayed).toBe(true);
     expect(again.receipt.id).toBe(once.receipt.id);
-    await expect(receive(request,agentA,'B')).rejects.toMatchObject({status:409,code:'RETURN_INTAKE_ALREADY_RECORDED'});
+    await expect(receive(request,actor,'B')).rejects.toMatchObject({status:409,code:'RETURN_INTAKE_ALREADY_RECORDED'});
     const {rows:receipts}=await sql('SELECT id FROM relay_product_return_receipts WHERE request_id=$1',[request]);
     expect(receipts).toEqual([{id:once.receipt.id}]);
     expect(await readEffects()).toEqual(before);
