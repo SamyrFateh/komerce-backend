@@ -1,0 +1,52 @@
+# Komerce — visite guidée comme outil de connaissance
+
+Statut : candidat UX et pédagogique, non certifié. Aucun déploiement ni geste métier effectué.
+Sources : contrat A5 (5412-A5-systemic-acceptance.md), catalogue G01–G12 de records-read.js et cockpit golden-e2e-cockpit.html.
+
+## Produit cible
+Une entrée depuis l'espace responsable marché. Trois intentions distinctes : Découvrir (sans données métier), Pratiquer (un geste dans le poste autorisé), Valider (constats humains et preuves réelles, séparés). Un seul référentiel de connaissances, pas de nouveau moteur métier ni second moteur de certification.
+
+## Catalogue de formation
+| Chapitre | Objectif pédagogique | Cas complémentaires à relier |
+| --- | --- | --- |
+| Offre et catalogue (amont) | Source, sourcing, raffinerie, catalogue, publication, marché | Parcours amont existant du cockpit ; source non vendable |
+| G01 | Checkout, rail, paiement, historique et notification | Cash impayé, stock local, OTP, paiement selon marché |
+| G02–G04 | Engagement, confirmation, reliquat, autorité Hub / Finance | Multi-PO, indisponibilité, paiement fournisseur et consignation |
+| G05–G06 | Réception, conformité, consolidation | Réception partielle, défaut, scan et mode manuel selon contrat |
+| G07–G09 | Transfert de responsabilité, transport, réception et tri | Expédition exacte, suivi, relais destinataire |
+| G10 | Remise client sans second paiement | Retrait autorisé, refus et double geste |
+| G11 | Garde des fonds et règlement marché | Dépôt et règlement indépendants, devise du marché |
+| G12 | Invendus et résolution | Objet exact, stock, lien commande s'il existe |
+| Pilotage du marché | Lecture des dashboards, responsabilités, alertes et exceptions | 5 dashboards de décision + 3 Live du cockpit |
+| Scénarios complémentaires | Comprendre les règles et écarts avant de jouer | RCT1 × P1–P7, CJ 20/15/5, partage/financement collectif, L1–L10, Hub → remise, processus canonique |
+
+Ne pas inventer les règles de chaque rail, les SLA, ni les gestes des cas complémentaires : les enrichir à partir des contrats canoniques et tests correspondants. Distinguer une règle générale de son application sur KM, CM, CG, et de la capacité effective de l'acteur.
+
+## Structure commune par chapitre
+1. Pourquoi cette étape existe ; acteurs et responsabilité.
+2. Votre mission, préconditions et cas normal.
+3. Dossier exact : ouvrir le vrai poste avec la référence/objet et le contexte serveur autorisés. Expliquer une absence de droit ou de projection, sans fabriquer de lien.
+4. Effets attendus ; expliquer chaque résultat en français métier. Les preuves et le détail technique sont accessibles à la demande.
+5. Point de vigilance et question de compréhension avec réponse expliquée.
+6. Si mode recette, figer avant, agir une fois dans le poste réel, relire et consigner un constat. Ce constat n'est pas une certification.
+7. Étape suivante pertinente, sans rejouer les acquis.
+
+## Ce lot
+- Catalogue pédagogique G01–G12 partagé entre le mode Découvrir sans commande et l'observateur.
+- Accès depuis Commandes par marché, contrôle d'autorité existant, aucun nouvel appel métier du mode Découvrir.
+- L'observateur garde les gardes, lectures, corrélations, refus et purge existants. Progression par étapes constatées dans la fenêtre ; liens exacts toujours derrière baseline et droits ; preuves techniques repliées avant comparaison.
+- Cockpit : entrée par intention, sans déplacer ni modifier les moteurs de preuve.
+- Tests ciblés ajoutés pour autorité, marché et absence d'appel métier en mode Découvrir.
+
+## À terminer avant livraison responsable marché
+- Généraliser la même présentation aux fenêtres indépendantes G01, G11 et G12 et aux 7 familles de scénarios complémentaires du cockpit, aux parcours amont et au pilotage. Conserver les liens/identifiants canoniques.
+- Ajouter une entrée V44 dédiée dans l'espace responsable de marché (vérifier le vrai menu et droits RM, pas seulement admin), navigation continue et liens de retour. Aucun changement de maquette gelée sans décision dédiée.
+- Revoir le design responsive sur Chromium desktop/mobile : une étape principale, pas de conteneurs imbriqués ni de tableau technique visible par défaut ; hiérarchie des boutons, lisibilité, focus et clavier. Valider les tokens V44 avant toute certification visuelle.
+- Sauvegarde/reprise de la connaissance et de la recette : distinguer progression de lecture, progression humaine et preuve. Étudier le contrat de sauvegarde existant du cockpit ; ne pas conserver de références sensibles, clés checkout, OTP ou preuves métier dans un nouveau stockage client. Les baselines et constats de l'observateur restent en mémoire aujourd'hui.
+- Glossaire et FAQ par rôle, recherche par tâche, exemples réalistes et anonymisés, variantes par marché, règles de refus. Toute règle nouvelle doit référencer sa source propriétaire.
+- Bilan final avec couverture et anomalies, jamais déduit du nombre de chapitres lus. Rapport séparant non applicable justifié, bloqué, non prouvé, écart et preuve réellement acquise.
+- Exécuter les tests Jest existants et nouveaux, le contrat source/miroir, les parcours Chromium locaux sur KM/CM/CG (droits, reprise, G01–G12, navigation, responsive, révocation, contexte simulation/activité). Ne pas rejouer les E2E déjà acquis, cibler les deltas de présentation et d'autorité.
+- Vérification de la version effectivement servie sur staging avant validation finale ; aucune affirmation de déploiement à ce stade.
+
+## Critère utilisateur
+Un responsable de marché novice sait expliquer le rôle de chaque acteur, retrouver le dossier réel, comprendre ce qui doit changer et pourquoi, reconnaître une anomalie et savoir qui solliciter, sans connaître l'architecture interne ni obtenir des droits supplémentaires.
