@@ -148,7 +148,7 @@
   html.km-mobile-components :is(main, #app) :is(.columns,.record-grid,.record-summary,.record-facts,.preview-layout,.mission-strip,.v4-period-pair,.sl-two,.sl-source-grid,.cg-layout,.cg-field-grid,.cg-facts,.cg-tax,.mk43 .split,.mk43 .fields,.mk43 .facts) {
     grid-template-columns:minmax(0,1fr);
   }
-  html.km-mobile-components :is(main, #app) :is(.grid:not([data-v44-finance-indicators]),.v4-pilot .grid,.sl-metrics:not([data-v44-sourcing-layout] .sl-metrics),.cg-metrics,.mk43 .metrics) {
+  html.km-mobile-components :is(main, #app) :is(.grid:not([data-v44-finance-indicators]),.v4-pilot .grid,.sl-metrics:not([data-v44-sourcing-layout] .sl-metrics),.cg-metrics:not([data-v44-catalog-layout] .cg-metrics),.mk43 .metrics) {
     grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
   }
   html.km-mobile-components :is(main, #app) :is(.panel,.card,.sheet,.cg-panel,.sl-metric,.cg-metric) {
