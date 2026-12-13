@@ -13,7 +13,11 @@
   function classify(title) {
     return { label: labels[title] || title, downstream: title === 'Réception Relais' };
   }
-  function mount(app, selected = 'work', onChange = () => {}) {
+  function visibleLanes(rows, mode, filter) {
+    const eligible = rows.filter(row => mode === 'follow' ? row.downstream : !row.downstream);
+    return filter && eligible.some(row => row.title === filter) ? eligible.filter(row => row.title === filter) : eligible;
+  }
+  function mount(app, selected = 'work', onChange = () => {}, filter = null, onFilter = () => {}) {
     const board = app.querySelector('.board');
     const toolbar = app.querySelector('.toolbar');
     if (!board || !toolbar) return;
@@ -26,11 +30,14 @@
       lane.dataset.v44OriginalLane = title;
       const model = classify(title);
       if (text.textContent.trim() !== model.label) text.textContent = model.label + ' ';
-      return { lane, ...model };
+      const count = heading.querySelector('.count')?.textContent.trim();
+      return { lane, title, count: /^\d+$/.test(count || '') ? count : null, ...model };
     }).filter(Boolean);
     const downstream = lanes.some(lane => lane.downstream);
     const mode = downstream && selected === 'follow' ? 'follow' : 'work';
-    const visible = lanes.filter(row => mode === 'follow' ? row.downstream : !row.downstream);
+    const eligible = visibleLanes(lanes, mode, null);
+    const visible = visibleLanes(lanes, mode, filter);
+    board.dataset.v44HubWorkbench = '';
     for (const row of lanes) {
       row.lane.hidden = !visible.includes(row);
       row.lane.style.display = row.lane.hidden ? 'none' : '';
@@ -38,23 +45,31 @@
     // Preserve a horizontal Kanban on small screens; avoid blank grid tracks.
     if (lanes.length && visible.length) board.style.gridTemplateColumns =
       'repeat(' + visible.length + ', minmax(175px, 1fr))';
-    // Quick access uses the actual rendered lanes, not a second list or count.
-    // Rebuild on every native render or mode change, retaining the native cards.
+    // Recreate the mock's metric filters from the native lane counts.
+    // The existing cards, search and dossier opening remain authoritative.
     toolbar.querySelector('[data-v44-hub-lane-shortcuts]')?.remove();
     const shortcuts = app.ownerDocument.createElement('div');
     shortcuts.dataset.v44HubLaneShortcuts = '';
     shortcuts.setAttribute('role','group');
     shortcuts.setAttribute('aria-label','Accès aux files du Hub');
-    for (const row of visible) {
+    for (const row of eligible) {
       const button = app.ownerDocument.createElement('button');
       button.type = 'button';
-      button.textContent = row.label;
+      button.setAttribute('aria-pressed',String(filter === row.title));
+      if (row.count !== null) {
+        const count = app.ownerDocument.createElement('strong');
+        count.textContent = row.count;
+        button.append(count);
+      }
+      const label = app.ownerDocument.createElement('span');
+      label.textContent = row.label;
+      button.append(label);
       button.addEventListener('click', () => {
-        if (row.lane.isConnected && !row.lane.hidden) row.lane.scrollIntoView({block:'nearest',inline:'start'});
+        if (row.lane.isConnected) onFilter(filter === row.title ? null : row.title);
       });
       shortcuts.append(button);
     }
-    if (visible.length) toolbar.append(shortcuts);
+    if (eligible.length) toolbar.append(shortcuts);
     if (!downstream) {
       toolbar.querySelector('[data-v44-hub-post-switch]')?.remove();
       return;
@@ -82,7 +97,7 @@
       button.classList.toggle('primary', active);
     }
   }
-  const api = { classify, mount };
+  const api = { classify, visibleLanes, mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44HubPost = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);

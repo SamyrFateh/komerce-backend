@@ -558,11 +558,15 @@
     }
 
     // Only the operational Hub agent; central and delegated consultation remain unchanged.
-    let hubPostMode = 'work';
+    let hubPostMode = 'work', hubPostFilter = null;
     function mountHubPost() {
       if (view !== 'board' || !isAgent() || operator() || hubConsultation) return;
       window.KomerceV44HubPost?.mount(app, hubPostMode, mode => {
         hubPostMode = mode;
+        hubPostFilter = null;
+        mountHubPost();
+      }, hubPostFilter, filter => {
+        hubPostFilter = filter;
         mountHubPost();
       });
     }

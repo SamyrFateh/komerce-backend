@@ -407,3 +407,24 @@ body.v44-post-shell > #nav > [data-v44-post-sidebar] small { color:#a6b8ca; padd
 @media(max-width:1100px) {
   [data-v44-transaction-forms] .v44-post-workspace { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Hub mock: operational lane metrics and actual native dossier cards. */
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] {
+  flex:1 0 100%; display:flex; flex-wrap:wrap; gap:8px; padding:6px 0;
+}
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] button {
+  flex:1 1 125px; display:grid; gap:4px; min-height:64px; text-align:left;
+  padding:10px 12px; color:#182b3e; background:#fff; border:1px solid #dce3eb; border-radius:7px;
+}
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] strong { font-size:24px; line-height:1.2; }
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] button[aria-pressed="true"] { border-color:#08786d; background:#edf8f5; }
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] {
+  gap:8px; align-items:start; overflow-x:auto; min-width:0; max-width:100%;
+}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] > .lane {
+  min-width:0; background:#e9eef3; border-radius:7px; padding:9px;
+}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] > .lane .ticket {
+  border:1px solid #dce3eb; border-radius:6px; background:#fff;
+  color:#182b3e; text-align:left; white-space:normal; overflow-wrap:anywhere; min-width:0;
+}
