@@ -20,8 +20,8 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
   const user=uuid(),agent=uuid(),foreignAgent=uuid(),relay=uuid(),foreignRelay=uuid();
   const raceAgents=[uuid(),uuid()];
   const product=uuid(),importProduct=uuid(),stock=uuid();
-  const orders={local:uuid(),mixed:uuid(),unpaid:uuid(),relayA:uuid(),relayB:uuid(),restricted:uuid(),lockout:uuid(),race:uuid(),fault:uuid()};
-  const items={local:uuid(),mixedLocal:uuid(),mixedImport:uuid(),unpaid:uuid(),relayA:uuid(),relayB:uuid(),restricted:uuid(),lockout:uuid(),race:uuid(),fault:uuid()};
+  const orders={local:uuid(),mixed:uuid(),unpaid:uuid(),relayA:uuid(),relayB:uuid(),restricted:uuid(),lockout:uuid(),race:uuid(),fault:uuid(),document:uuid()};
+  const items={local:uuid(),mixedLocal:uuid(),mixedImport:uuid(),unpaid:uuid(),relayA:uuid(),relayB:uuid(),restricted:uuid(),lockout:uuid(),race:uuid(),fault:uuid(),document:uuid()};
   let app,token,foreignToken,clientToken,cleanup,cleanupClient,market,lostResponseSession=null,lostResponses=0;
   const refs=Object.fromEntries(Object.keys(orders).map(which=>[which,'E2E-LR-'+tag(which)]));
   const q=(sql,params=[])=>db.query(sql,params);
@@ -68,6 +68,7 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     cleanup.trackSql('DELETE FROM products WHERE id=ANY($1::uuid[])',[[product,importProduct]]);
     cleanup.trackSql('DELETE FROM local_stock WHERE id=$1',[stock]);
     const childCleanup=[
+      'DELETE FROM transaction_documents WHERE order_id=ANY($1::uuid[])',
       'DELETE FROM scans WHERE order_id=ANY($1::uuid[])',
       'DELETE FROM parcel_events WHERE parcel_id IN (SELECT id FROM parcels WHERE order_id=ANY($1::uuid[]))',
       'DELETE FROM parcel_items WHERE parcel_id IN (SELECT id FROM parcels WHERE order_id=ANY($1::uuid[]))',
@@ -106,11 +107,11 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
       [items.mixedLocal,orders.mixed,product,1,'LOCAL_STOCK'],
       [items.mixedImport,orders.mixed,importProduct,1,'IMPORT'],
       [items.unpaid,orders.unpaid,product,1,'LOCAL_STOCK'],
-      ...['relayA','relayB','restricted','lockout','race','fault'].map(which=>[items[which],orders[which],product,1,'LOCAL_STOCK']),
+      ...['relayA','relayB','restricted','lockout','race','fault','document'].map(which=>[items[which],orders[which],product,1,'LOCAL_STOCK']),
     ];
     for(const row of lines)await q(
       'INSERT INTO order_items (id,order_id,product_id,quantity,price_kmf,fulfillment_source) VALUES ($1,$2,$3,$4,10000,$5)',row);
-    for(const which of ['local','mixed','relayA','relayB','restricted','lockout','race','fault']) await q(
+    for(const which of ['local','mixed','relayA','relayB','restricted','lockout','race','fault','document']) await q(
       'INSERT INTO local_stock_allocations (local_stock_id,order_id,quantity,consumed_at) VALUES ($1,$2,$3,NOW())',
       [stock,orders[which],which==='local'?2:1]);
     token=actorToken(agent);
@@ -127,6 +128,7 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     });
     app.use('/api/orders',require('../../routes/orders/status'));
     app.use('/api/pickup',require('../../routes/pickup-secret'));
+    app.use('/api/auth/me/documents',require('../../routes/documents'));
     app.use((err,_req,res,_next)=>res.status(err.status||500).json({error:err.message}));
   });
   afterAll(async()=>{
@@ -486,6 +488,59 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     expect(replay.status).toBe(409);
     expect(replay.body).toEqual({code:'PICKUP_SESSION_NOT_OPEN'});
     expect(await receiptState('fault')).toEqual(committed);
+  });
+
+  test('G6 N37 — preuve de remise, registre des communications et accès privé sur le même dossier',async()=>{
+    const auth=actorToken(raceAgents[0]);
+    const received=await send('document',auth);
+    expect(received.status).toBe(200);
+    const issued=await pickup('/credential',clientToken,{relais_id:relay});
+    expect(issued.status).toBe(201);
+    const opened=await pickup('/open',auth,{credential:issued.body.code});
+    expect(opened.status).toBe(200);
+    const sid=opened.body.sessionId;
+    expect((await pickup('/'+sid+'/scan',auth,{code:received.body.parcel_reference})).status).toBe(200);
+    const done=await pickup('/'+sid+'/confirm',auth,{});
+    expect(done.status).toBe(200);
+    const id=orders.document;
+    const committed=await receiptState('document');
+    const scans=committed.scans.filter(s=>s.step==='collected');
+    expect(scans).toHaveLength(1);
+    expect(committed.order_state.status).toBe('collected');
+    const proof=require('../../services/documents/pickup-proof');
+    const doc=await proof.issueForHandoff(scans[0].id,{issuedBy:raceAgents[0]});
+    const replay=await proof.issueForHandoff(scans[0].id,{issuedBy:raceAgents[0]});
+    expect(doc).toMatchObject({order_id:id,subject_id:scans[0].id,owner_user_id:user,status:'available',document_type:'pickup_proof',subject_type:'pickup_handoff'});
+    expect(replay.id).toBe(doc.id);
+    expect(doc.metadata.order_reference).toBe(refs.document);
+    expect(doc.pdf_content.subarray(0,4).toString()).toBe('%PDF');
+    expect(createHash('sha256').update(doc.pdf_content).digest('hex')).toBe(doc.pdf_sha256);
+    expect((await q("SELECT count(*)::int n FROM transaction_documents WHERE order_id=$1 AND document_type='pickup_proof' AND subject_id=$2",[id,scans[0].id])).rows[0].n).toBe(1);
+
+    const list=await request(app).get('/api/auth/me/documents').query({order_reference:refs.document}).set('Authorization','Bearer '+clientToken);
+    expect(list.status).toBe(200);
+    expect(list.body.documents).toEqual(expect.arrayContaining([expect.objectContaining({id:doc.id,reference:doc.reference,status:'available'})]));
+    const url='/api/auth/me/documents/'+doc.id+'/download';
+    const own=await request(app).get(url).set('Authorization','Bearer '+clientToken);
+    expect(own.status).toBe(200);
+    expect(own.headers['content-type']).toContain('application/pdf');
+    expect(own.headers['cache-control']).toBe('private, no-store');
+    expect((await request(app).get(url)).status).toBe(401);
+    expect((await request(app).get(url).set('Authorization','Bearer '+foreignToken)).status).toBe(404);
+
+    const registry=require('../../services/documents/communications-registry');
+    const opts={marketIds:[market.id],marketCode:market.code,orderReference:refs.document,canDownload:true};
+    const view=await registry.list(db,opts);
+    const key='transaction:'+doc.id;
+    expect(view.records).toEqual(expect.arrayContaining([expect.objectContaining({id:key,order_reference:refs.document,client_id:user,market_code:market.code,state:'generated',pdf_ready:true})]));
+    expect(await registry.readPdf(db,{marketIds:[market.id],marketCode:market.code,id:key})).toEqual(doc.pdf_content);
+    const {rows:[other]}=await q("SELECT id,code FROM markets WHERE code IN ('KM','CM','CG') AND code<>$1 ORDER BY code LIMIT 1",[market.code]);
+    expect(await registry.readPdf(db,{marketIds:[other.id],marketCode:other.code,id:key})).toBeNull();
+    expect((await registry.list(db,{...opts,marketIds:[other.id],marketCode:other.code})).records).toEqual([]);
+    const notifications=(await q("SELECT id FROM client_notifications WHERE entity_type='order' AND entity_id=$1 AND user_id=$2",[id,user])).rows;
+    expect(view.records.filter(x=>x.source==='inapp').map(x=>x.id).sort()).toEqual(notifications.map(x=>'inapp:'+x.id).sort());
+    expect((await q("SELECT count(*)::int n FROM notification_log WHERE order_ref IN ($1,$2) AND lower(status) IN ('sent','delivered','success','ok')",[refs.document,id])).rows[0].n).toBe(0);
+    expect(await receiptState('document')).toEqual(committed);
   });
  });
 });
