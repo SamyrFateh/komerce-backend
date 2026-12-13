@@ -71,3 +71,34 @@
  .km-recipe-bilan-list li{align-items:flex-start;flex-direction:column;gap:0}
  .km-recipe-bilan-list span{text-align:left;padding-bottom:4px}
 }
+
+/* Narrow standalone recipe pages: one readable surface, no nested cards. */
+.km-recipe-shell :is(input,select,button){max-width:100%;white-space:normal}
+.km-recipe-shell :is(input[type=file],input[name=checkout_reference]){display:block;width:100%;margin:8px 0}
+.km-recipe-form{display:grid;gap:12px;max-width:720px}
+.km-recipe-form button{justify-self:start}
+.km-recipe-proof-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.km-recipe-shell .km-recipe-proof-grid>.panel{min-width:0;margin:0}
+.km-recipe-shell .km-recipe-result :is(table,pre){max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap}
+.km-recipe-shell .km-recipe-result table{table-layout:fixed;width:100%;min-width:0}
+.km-recipe-shell .km-recipe-result :is(td,th){white-space:normal;overflow-wrap:anywhere}
+.km-recipe-shell .km-recipe-verdict{max-width:100%}
+.km-recipe-shell .km-recipe-action a{display:inline-block;padding:6px 0}
+.km-recipe-shell .km-recipe-market-order{border-top:1px solid var(--km-color-line);padding:8px 0}
+@media(max-width:680px){
+ body>main#main:has(>.km-recipe-shell){padding:8px!important;width:100%;max-width:100%}
+ .km-recipe-shell{padding:0 4px 24px;font-size:15px}
+ .km-recipe-shell .km-recipe-guide,.km-recipe-shell .km-recipe-proof,.km-recipe-shell .km-recipe-bilan,.km-recipe-shell .km-recipe-snapshots>.panel{border:0;border-radius:0;box-shadow:none;padding:12px 0;background:transparent}
+ .km-recipe-shell .km-recipe-proof-grid>.panel{border:0;border-top:1px solid var(--km-color-line);border-radius:0;box-shadow:none;padding:12px 0;background:transparent}
+ .km-recipe-shell .km-recipe-result .panel{background:transparent}
+ .km-recipe-shell .km-recipe-nav button{flex:1 1 0;min-height:44px;padding-inline:8px}
+ .km-recipe-shell :is(button,input,select){min-height:44px;font-size:16px}
+ .km-recipe-shell .km-recipe-actions button,.km-recipe-shell .km-recipe-constat button,.km-recipe-shell .km-recipe-form button,.km-recipe-shell [data-object-record],.km-recipe-shell [data-observe-export]{width:100%}
+ .km-recipe-shell .km-recipe-verdict{display:block;width:100%;margin:8px 0}
+ .km-recipe-shell .km-recipe-action a{padding:10px 0}
+ .km-recipe-phases{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0}
+ .km-recipe-phases li{flex:1 1 88px;display:block;padding:6px;font-size:12px;border-left:0;border-bottom:2px solid var(--km-color-line)}
+ .km-recipe-phases li span{display:block}
+ .km-recipe-phases li[aria-current=step]{border-left:0;border-bottom-color:var(--km-color-accent)}
+ .km-recipe-shell .km-recipe-bilan-list button.link{min-height:44px;font-size:15px}
+}
