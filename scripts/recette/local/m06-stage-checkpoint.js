@@ -253,9 +253,13 @@ async function holdFailure(browser,page,out,stage){
  await new Promise(resolve=>{if(!browser.isConnected()||browser.contexts().every(c=>c.pages().length===0))return resolve();browser.once('disconnected',resolve);for(const c of browser.contexts())for(const p of c.pages())p.on('close',()=>{if(browser.contexts().every(c=>c.pages().length===0))resolve();});});
 }
 
-function completedCampaign(cache,dir,identity){
+function historicalRetestSha(context,identity){
+ check(context?.scenario_id==='M06'&&context.market==='KM'&&!context.contract&&!context.cell_key&&context.environment==='LOCAL_TEST_ONLY'&&context.production_permitted===false&&context.db_fingerprint===identity.db_fingerprint&&/^[a-f0-9]{40}$/.test(context.sha||'')&&/^[a-f0-9]{40}$/.test(identity.sha||''),'LOCAL_RETEST_HISTORY_TARGET_DRIFT');
+ return context.sha;
+}
+function completedCampaign(cache,dir,identity,{historicalRetest=false}={}){
  const context=read(path.join(dir,'000000.json')).event.context;
- check(context.sha===identity.sha&&context.db_fingerprint===identity.db_fingerprint,'LOCAL_RETEST_HISTORY_TARGET_DRIFT');
+ check(context.sha===(historicalRetest?historicalRetestSha(context,identity):identity.sha)&&context.db_fingerprint===identity.db_fingerprint,'LOCAL_RETEST_HISTORY_TARGET_DRIFT');
  const state=journal.inspect(dir,context);
  check(state.completed.length===ids.length&&!state.pending&&state.next_stage===null&&state.order,'LOCAL_RETEST_PREVIOUS_CAMPAIGN_INCOMPLETE');
  const proofs=verifiedEvidence(cache,state),buyer=proofs.BUYER,root=path.join(cache,'m06-permanent-run-'+context.run_id);
@@ -274,7 +278,7 @@ function retestHistory(cache,identity){
  if(!fs.existsSync(root))return [];
  return fs.readdirSync(root,{withFileTypes:true}).map(d=>{
   check(d.isDirectory()&&/^[a-f0-9-]{36}$/i.test(d.name),'LOCAL_RETEST_HISTORY_ENTRY_INVALID');
-  const previous=completedCampaign(cache,path.join(root,d.name),identity);
+  const previous=completedCampaign(cache,path.join(root,d.name),identity,{historicalRetest:true});
   check(previous.context.run_id===d.name,'LOCAL_RETEST_HISTORY_RUN_DRIFT');
   return previous;
  });
@@ -287,4 +291,4 @@ function assertRetestOrders(rows,campaigns,fixture,account){
   check(c.buyer.fixture.product_id===fixture.product_id&&c.buyer.fixture.sku_id===fixture.sku_id&&c.buyer.fixture.supplier_id===fixture.supplier_id&&r.reference===c.state.order.order_reference&&r.user_id===account.user_id&&r.relais_id===account.relais_id&&r.status==='collected'&&r.payment_status==='paid'&&Number(r.reference_v2_unit_count)===3&&r.collected_units===3&&r.collection_proofs===3,'LOCAL_RETEST_PREVIOUS_ORDER_NOT_CLOSED');
  }
 }
-module.exports={completedCampaign,retestHistory,assertRetestOrders,hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4,validatePickupCredentialOnly,waitPickupOrderCard,exactPickupV2Orders,exactPickupV2Result,validatePickupResume,inspectOpenPickup};
+module.exports={historicalRetestSha,completedCampaign,retestHistory,assertRetestOrders,hash,childEnv,evidenceFile,verifiedEvidence,onStatus,holdFailure,safeFailure,assertLocalDbIdentity,validateDepartureArtifacts,reconcileDeparture,isShipmentReference,assertShipmentBinding,validateForwarderNoWrite,actorDiagnostic,chooseExistingReference,validateCustomsNoWrite,isCustomsReference,adaptCustomsR4,validatePickupCredentialOnly,waitPickupOrderCard,exactPickupV2Orders,exactPickupV2Result,validatePickupResume,inspectOpenPickup};
