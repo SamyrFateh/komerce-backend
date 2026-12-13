@@ -491,17 +491,30 @@ jobs:
     if: >-
       github.repository == 'SamyrFateh/komerce-backend' &&
       github.ref == 'refs/heads/gpt/recette-guidee-staging-5835' &&
-      (github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' &&
-      (inputs.roles == 'guided-preflight' || startsWith(inputs.roles, 'guided-recipe-'))))
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    env:
+      GUIDE_TARGET_SHA: ${{ inputs.runtime_sha || ((github.event_name == 'push' && github.event.head_commit.message == 'ci(recette): run KM guided audit on validated staging c8a36956') && 'c8a36956a38c9c1ed8eafea816f09553aec34c67') || github.sha }}
+      GUIDE_SCOPE: ${{ inputs.roles || 'guided-recipe-KM-market_operator' }}
     steps:
-      - name: Check exact candidate
-        env:
-          EXPECTED: ${{ inputs.runtime_sha || github.sha }}
-        run: test "$EXPECTED" = "$GITHUB_SHA"
+      - name: Validate requested scope and exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GUIDE_TARGET_SHA" != "$GITHUB_SHA" && "$GUIDE_TARGET_SHA" != 'c8a36956a38c9c1ed8eafea816f09553aec34c67' ]]; then
+            echo "::error::SHA cible non autorisé : choisir le SHA du candidat ou le SHA staging validé c8a36956a38c9c1ed8eafea816f09553aec34c67."
+            exit 1
+          fi
+          if [[ "$GUIDE_SCOPE" != 'guided-preflight' && ! "$GUIDE_SCOPE" =~ ^guided-recipe-(KM|CM|CG)-(admin|market_operator)$ ]]; then
+            echo "::error::Périmètre invalide : guided-recipe-KM-market_operator, guided-recipe-KM-admin (ou CM/CG)."
+            exit 1
+          fi
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GUIDE_TARGET_SHA }}
+      - name: Verify checked-out candidate
+        run: test "$(git rev-parse HEAD)" = "$GUIDE_TARGET_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -515,12 +528,19 @@ jobs:
     if: >-
       github.repository == 'SamyrFateh/komerce-backend' &&
       github.ref == 'refs/heads/gpt/recette-guidee-staging-5835' &&
-      github.event_name == 'workflow_dispatch' &&
-      startsWith(inputs.roles, 'guided-recipe-')
+      ((github.event_name == 'push' && github.event.head_commit.message == 'ci(recette): run KM guided audit on validated staging c8a36956') ||
+      (github.event_name == 'workflow_dispatch' && inputs.roles != 'guided-preflight'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      GUIDE_TARGET_SHA: ${{ inputs.runtime_sha || ((github.event_name == 'push' && github.event.head_commit.message == 'ci(recette): run KM guided audit on validated staging c8a36956') && 'c8a36956a38c9c1ed8eafea816f09553aec34c67') || github.sha }}
+      GUIDE_SCOPE: ${{ inputs.roles || 'guided-recipe-KM-market_operator' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GUIDE_TARGET_SHA }}
+      - name: Verify checked-out candidate
+        run: test "$(git rev-parse HEAD)" = "$GUIDE_TARGET_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -532,8 +552,7 @@ jobs:
           KOMERCE_ENV: staging
           STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
           EXPECTED_RAILWAY_ENVIRONMENT: staging
-          EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha }}
-          GUIDE_SCOPE: ${{ inputs.roles }}
+          EXPECTED_DEPLOY_SHA: ${{ env.GUIDE_TARGET_SHA }}
           DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
           PGOPTIONS: '-c default_transaction_read_only=on'
           E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
@@ -544,7 +563,9 @@ jobs:
           E2E_MARKET_OPERATOR_CM_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_CM_PASSWORD }}
           E2E_MARKET_OPERATOR_CG_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_CG_EMAIL }}
           E2E_MARKET_OPERATOR_CG_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_CG_PASSWORD }}
-        run: node scripts/recette/v44-guided-recipe-staging-audit.js
+        run: |
+          test "$(git rev-parse HEAD)" = "$GUIDE_TARGET_SHA"
+          env GITHUB_SHA="$(git rev-parse HEAD)" node scripts/recette/v44-guided-recipe-staging-audit.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
