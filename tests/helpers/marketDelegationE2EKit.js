@@ -160,8 +160,17 @@ async function insertMembership(db, cleanup, { assignmentId, userId, capabilitie
   return { id, assignment_id: assignmentId, user_id: userId, capabilities: [...capabilities] };
 }
 
-async function createMarketDelegationFixture(db) {
+async function createMarketDelegationFixture(db, { actualCodes = null } = {}) {
   const cleanup = createCleanup(db);
+  let actual = null;
+  if (actualCodes) {
+    if (actualCodes.length !== 2 || new Set(actualCodes).size !== 2 || actualCodes.some(c => !['KM','CM','CG'].includes(c))) throw Error('G6_FIXTURE_MARKETS_INVALID');
+    const { rows } = await db.query('SELECT id,code,currency,minor_unit FROM markets WHERE code=ANY($1::text[]) AND lifecycle_status=\'ACTIVE\'', [actualCodes]);
+    if (rows.length !== 2) throw Error('G6_FIXTURE_MARKET_MISSING');
+    actual = actualCodes.map(code=>rows.find(r=>r.code===code));
+    const { rows: active } = await db.query("SELECT id FROM market_operating_assignments WHERE market_id=ANY($1::uuid[]) AND status='ACTIVE'", [actual.map(m=>m.id)]);
+    if (active.length) throw Error('G6_FIXTURE_EXISTING_ASSIGNMENT_REFUSED');
+  }
   const liveCapabilities = await ensureCapabilityRegistry(db, cleanup);
   await ensureFixedCurrencyParities(db, cleanup);
 
@@ -171,8 +180,8 @@ async function createMarketDelegationFixture(db) {
   const codeA = randomMarketCode(used); used.add(codeA);
   const codeB = randomMarketCode(used);
 
-  const marketA = await insertMarket(db, cleanup, { code: codeA, label: 'Market A' });
-  const marketB = await insertMarket(db, cleanup, { code: codeB, label: 'Market B' });
+  const marketA = actual ? actual[0] : await insertMarket(db, cleanup, { code: codeA, label: 'Market A' });
+  const marketB = actual ? actual[1] : await insertMarket(db, cleanup, { code: codeB, label: 'Market B' });
 
   const central = await insertUser(db, cleanup, { role: 'admin', label: 'Central Admin' });
   const managerA = await insertUser(db, cleanup, { role: 'client', label: 'Manager A' });
@@ -221,9 +230,14 @@ async function createMarketDelegationFixture(db) {
   // Les routes legacy canonisées (dashboards, Pricing, workspaces) consomment
   // operator_market_scopes. On projette donc réellement les memberships :
   // manager complet -> manager, baseline lecture complète -> viewer.
-  cleanup.trackSql('DELETE FROM operator_market_scopes WHERE market_id IN ($1,$2)', [marketA.id, marketB.id]);
+  if (actual) {
+    cleanup.trackSql('DELETE FROM operator_market_scopes WHERE projected_from_membership_id=ANY($1::uuid[])', [[managerAMembership.id, viewerAMembership.id, managerBMembership.id]]);
+    cleanup.trackSql('DELETE FROM market_delegation_audit WHERE actor_user_id=ANY($1::uuid[])', [[central.id, managerA.id, viewerA.id, managerB.id, outsider.id]]);
+  } else {
+    cleanup.trackSql('DELETE FROM operator_market_scopes WHERE market_id IN ($1,$2)', [marketA.id, marketB.id]);
+  }
   // Les signaux décisionnels (litiges SAV) portent market_id (FK RESTRICT, migration 222) : à retirer avant les marchés.
-  cleanup.trackSql('DELETE FROM signals WHERE market_id IN ($1,$2)', [marketA.id, marketB.id]);
+  if (!actual) cleanup.trackSql('DELETE FROM signals WHERE market_id IN ($1,$2)', [marketA.id, marketB.id]);
   cleanup.trackSql('DELETE FROM market_team_invitations WHERE assignment_id IN ($1,$2)', [assignmentA.id, assignmentB.id]);
   cleanup.trackSql('DELETE FROM market_delegation_audit WHERE assignment_id IN ($1,$2)', [assignmentA.id, assignmentB.id]);
   cleanup.trackSql('DELETE FROM market_cash_control_policies WHERE assignment_id IN ($1,$2)', [assignmentA.id, assignmentB.id]);
