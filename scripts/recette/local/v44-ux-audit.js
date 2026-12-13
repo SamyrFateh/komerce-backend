@@ -169,6 +169,16 @@ async function run({env,identity,attest}){
         step='return';await sidebar.locator('[data-v44-mock-entry="post"]').click();
         await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44MockView==='work');
         await snapshot('return',true);
+        check(await sidebar.locator('[data-v44-mock-entry="operations"]').count()===0,'LOCAL_AUDIT_HUB_DUPLICATE_POST');
+        for(const [entry,expected] of [['exceptions','exceptions'],['history','archive']]){
+         step=entry;await sidebar.locator('[data-v44-mock-entry="'+entry+'"]').click();
+         await frame.waitForFunction(value=>document.querySelector('#app')?.dataset.v44MockView===value,expected);
+         check(await app.locator('.board').count()===0,'LOCAL_AUDIT_HUB_READER_DRIFT');
+         await snapshot(entry);
+        }
+        step='return-from-history';await sidebar.locator('[data-v44-mock-entry="post"]').click();
+        await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44MockView==='work');
+        await snapshot('return-from-history',true);
        }else{
         step='management';await frame.locator('[data-do="view"][data-id="management"]').first().click();
         await frame.getByRole('heading',{name:'Gestion du Hub',exact:true}).waitFor({state:'visible'});
