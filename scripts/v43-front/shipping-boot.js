@@ -121,6 +121,16 @@ async function mountShipping({ main = document.getElementById('main'), market, e
         factories.linkCustoms = () => W.linkCustoms(market, f.reference, f);
         factories.customsAmount = () => W.customsAmount(market, f.reference, f);
       }
+      // V44: the top selector may contain a new, not-yet-read dossier.
+      // No contextual write can target a different or stale dossier.
+      if (renderEmbedded && ['boxScan','transition','tracking','createCustoms','linkCustoms','customsAmount'].includes(kind)) {
+        const active = state.journey?.shipment?.reference;
+        const chosen = main.querySelector('[data-wform="readJourney"] [name="reference"]')?.value;
+        if (!active || f.reference !== active || (chosen && chosen !== active)) {
+          out.textContent = 'Ouvrez le dossier sélectionné avant toute opération.';
+          return;
+        }
+      }
       if (kind !== 'readJourney' && !Object.hasOwn(factories, kind)) return;
       const selector = embedded ? null : document.getElementById('market');
       busy = true; b.disabled = true; if (selector) selector.disabled = true;
@@ -130,7 +140,13 @@ async function mountShipping({ main = document.getElementById('main'), market, e
           try {
             state.journey = await A.loadJourney(fetchJson, market, f.reference);
             draw();
-          } catch (e) { out.textContent = e.message; }
+          } catch (e) {
+            if (renderEmbedded) {
+              state.journey = null; draw();
+              const feedback = main.querySelector('[data-wform="readJourney"] [data-w-out]');
+              if (feedback) feedback.textContent = e.message;
+            } else out.textContent = e.message;
+          }
           return;
         }
         const r = await W.run(fetch, factories[kind]());
@@ -145,13 +161,24 @@ async function mountShipping({ main = document.getElementById('main'), market, e
           await reread(market, journeyRef);
           const again = (embedded ? main : document).querySelector('[data-wform="' + kind + '"] [data-w-out]');
           const made = kind === 'createCustoms' ? r.data?.result?.shipment?.reference : null;
-          if (again) again.textContent = made ? 'Dossier de douane créé : ' + made + ' (référence générée). Lecture rafraîchie.' : 'Enregistré par le serveur ; lecture rafraîchie.';
+          const feedback = again || (renderEmbedded ? main.querySelector('[data-wform="readJourney"] [data-w-out]') : null);
+          if (feedback) feedback.textContent = made ? 'Dossier de douane créé : ' + made + ' (référence générée). Lecture rafraîchie.' : 'Enregistré par le serveur ; lecture rafraîchie.';
         } catch (e) {
           recover(market, journeyRef, 'Enregistré par le serveur ; relecture impossible.');
         }
       } finally { busy = false; if (b.isConnected) b.disabled = false; if (selector && selector.isConnected) selector.disabled = false; }
     });
     events.addEventListener('change', async ev => {
+      if (renderEmbedded && ev.target?.name === 'reference' &&
+          ev.target.closest('[data-wform="readJourney"]')) {
+        const changed = ev.target.value !== state?.journey?.shipment?.reference;
+        // Keep the new selection visible, but hide actions for the former dossier.
+        for (const kind of ['boxScan','transition','tracking','createCustoms','linkCustoms','customsAmount']) {
+          for (const form of main.querySelectorAll('[data-wform="' + kind + '"]')) form.hidden = changed;
+        }
+        const feedback = main.querySelector('[data-wform="readJourney"] [data-w-out]');
+        if (feedback) feedback.textContent = changed ? 'Ouvrez ce dossier pour afficher ses actions.' : '';
+      }
       if (['to_stage', 'event_type'].includes(ev.target?.name)) {
         ev.target.closest('[data-wform]')?.querySelectorAll('[data-transition-fields]').forEach(fields => {
           fields.hidden = fields.dataset.transitionFields !== ev.target.value;
