@@ -122,3 +122,13 @@ test.each(['PACKED','DISPATCHED','RECEIVED'])('KOMBOX %s: only DISPATCHED means 
   expect(box.state).toBe(state==='RECEIVED'?'open':'sealed');
   expect(box.ship).toBe('EXP-2026-0010');
 });
+
+// The workshop includes historical allocations whose PO is no longer on the active board.
+test('orphaned physical rows keep the dossier product and market without inventing a PO',()=>{
+ const s=v42.build({"session":{"role":"agent_hub"},"board":{"purchase_orders":[{"id":"P","reference":"PO","market":"KM","order_lines":[{"product":"Lampe","order_ref":"O","expected":1,"received":1}]}]},"dossiers":{"KM":{"boxes":[{"reference":"V42-MXKNHY2Z-6516F1-KM-AJ01-M-003","state":"PACKED","contents":[{"purchase_order_id":"old","product":"Ancien article","qty":1}]}],"fillable":[{"purchase_order_id":"old","product":"Article dossier","quantity":1,"issued_label_count":1},{"purchase_order_id":"missing","quantity":1,"issued_label_count":1},{"purchase_order_id":"P","order_ref":"O","product":"Lampe","quantity":1,"issued_label_count":1}]}}});
+ expect(s.units.map(u=>s._product[u.sku][0])).toEqual(['Ancien article','Article dossier','Non projeté','Lampe']);
+ expect(s.units.map(u=>u.market)).toEqual(['KM','KM','KM','KM']);
+ expect(s.units.slice(0,3).every(u=>u.po===undefined&&u.line===undefined)).toBe(true);
+ expect(s.units[0].box).toBe('V42-MXKNHY2Z-6516F1-KM-AJ01-M-003');
+ expect(s.units[3]).toMatchObject({po:'PO',line:'PO-1',sku:'Lampe'});
+});

@@ -53,9 +53,12 @@
       return po && po.lines.find(l => l.order === $row.order_ref && product[l.sku][0] === $row.product) || po && po.lines.find(l => l.order === $row.order_ref) || null;
     };
     let seq = 0;
-    const addUnits = ($row, n, state, boxId, labelled) => {
+    const addUnits = ($row, n, state, boxId, labelled, dossierMarket) => {
       const po = pos.find(p => uuidOfRef[p.id] === $row.purchase_order_id), l = lineOf($row);
-      for (let i = 0; i < n; i++) units.push({ id: 'ART-' + String(++seq).padStart(4, '0'), po: po?.id, line: l?.id, sku: l?.sku, market: po?.market,
+      // Historical allocations may outlive their PO in the active board. Keep the
+      // dossier's article name (or explicit unknown) and market, never invent a PO.
+      const sku = l?.sku ?? key($row.product);
+      for (let i = 0; i < n; i++) units.push({ id: 'ART-' + String(++seq).padStart(4, '0'), po: po?.id, line: l?.id, sku, market: po?.market ?? dossierMarket,
         relay: $row.relais_code ?? l?.relay ?? null, rail: $row.effective_transport_rail === undefined ? (RAIL[$row.requested_transport_rail] || l?.rail || null) : (RAIL[$row.effective_transport_rail] || null),
         state: i < labelled ? state : 'received', printed: i < labelled, box: boxId || null });
     };
@@ -66,9 +69,9 @@
         const relay = ($first ? $first.relais_code : $b.workshop?.relay) ?? null;
         boxes.push({ id: $b.reference, group: groupOf(code, relay, rail), state: $b.state === 'PACKED' || $b.state === 'DISPATCHED' ? 'sealed' : 'open',
           identified: true, weight: $b.gross_weight_kg ?? 0, verified: $b.state === 'DISPATCHED', version: 0, ship: $b.shipment_ref || null, manifests: [] });
-        for (const $c of $b.contents || []) addUnits($c, $c.qty, 'packed', $b.reference, $c.qty);
+        for (const $c of $b.contents || []) addUnits($c, $c.qty, 'packed', $b.reference, $c.qty, code);
       }
-      for (const $f of $d.fillable || []) addUnits($f, $f.quantity, 'labelled', null, $f.issued_label_count || 0);
+      for (const $f of $d.fillable || []) addUnits($f, $f.quantity, 'labelled', null, $f.issued_label_count || 0, code);
     }
     // Amont client : besoins clients validés du tableau central.
     const orders = ($board.customer_orders_pending || []).map($o => ({ id: $o.order_ref, market: $o.market, validated: true, paid: true,
