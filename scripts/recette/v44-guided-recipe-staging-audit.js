@@ -93,8 +93,8 @@ async function run(env=process.env){
     const loginResponse=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST');
     await page.locator('#btn-submit').click();check((await loginResponse).status()===200&&!login,'LOCAL_GUIDE_LOGIN_FAILED');
     await page.waitForURL(u=>u.origin===BASE&&u.pathname!=='/login.html');
-    const me=await ctx.request.get('/api/auth/me');check(me.ok(),'LOCAL_GUIDE_IDENTITY_FAILED');const m=await me.json();check((m.user||m).id===actor.id&&(m.user||m).role===actor.role,'LOCAL_GUIDE_ACTOR_DRIFT');
-    const capResponse=await ctx.request.get('/api/market-delegation/session/capabilities');check(capResponse.ok(),'LOCAL_GUIDE_CAPS_FAILED');const caps=await capResponse.json();
+    const me=await ctx.request.get('/api/auth/me',{maxRedirects:0});if(me.status()===429){rateLimited=true;rateLimitPath??='/api/auth/me';}check(me.ok(),'LOCAL_GUIDE_IDENTITY_FAILED');const m=await me.json();check((m.user||m).id===actor.id&&(m.user||m).role===actor.role,'LOCAL_GUIDE_ACTOR_DRIFT');
+    const capResponse=await ctx.request.get('/api/market-delegation/session/capabilities',{maxRedirects:0});if(capResponse.status()===429){rateLimited=true;rateLimitPath??='/api/market-delegation/session/capabilities';}check(capResponse.ok(),'LOCAL_GUIDE_CAPS_FAILED');const caps=await capResponse.json();
     const allowed=(caps.markets||[]).filter(m=>MARKETS.includes(m.market_code)&&(actor.role==='admin'||m.capabilities?.includes('operations.read')&&m.capabilities?.includes('dashboard.market.read'))).map(m=>m.market_code);
     for(const market of allowed.filter(m=>m===selectedMarket)){
      if(actor.role==='market_operator'&&covered.has(market))continue;
@@ -210,6 +210,7 @@ async function run(env=process.env){
         const linkLocator=guide.locator('.km-recipe-action a[href]').filter({hasText:link.label}).first();
         const opened=ctx.waitForEvent('page');await linkLocator.click();const post=await opened;
         try{
+         await post.waitForURL(target=>target.origin===BASE&&target.pathname===u.pathname&&target.search===u.search,{timeout:15000});
          await post.waitForLoadState('domcontentloaded');
          check(new URL(post.url()).pathname===u.pathname&&new URL(post.url()).search===u.search,'LOCAL_GUIDE_POST_NAVIGATION_DRIFT');
          await post.waitForFunction(()=>{const root=document.querySelector('main,#app')||document.body;const text=root?.innerText.trim()||'';return text.length>0&&!/^(Chargement…|Périmètre en attente\.|Lecture serveur…)$/.test(text);},null,{timeout:15000});
@@ -228,6 +229,8 @@ async function run(env=process.env){
         }catch(e){row.gaps.push({step,reason:safeError(e),verdict:'FAIL_LINK_NAVIGATION'});}
         if(rateLimited)throw Error('LOCAL_GUIDE_RATE_LIMIT_STOP');
        }
+       if(step==='G07'&&!links.some(l=>/\/hub\/index\.html/.test(l.href)))row.gaps.push({step,post:'hub',reason:'NO_OPEN_EXACT_HUB_SHIPMENT_PROJECTED'});
+       if(step==='G07'&&!links.some(l=>/\/shipping\/index\.html/.test(l.href)))row.gaps.push({step,post:'shipping',reason:'NO_EXACT_SHIPPING_TARGET_PROJECTED'});
        if(i>=1&&i<=9&&!links.some(l=>/\/(hub|shipping|relay)\/index\.html/.test(l.href)||new URL(l.href,BASE).pathname==='/admin/workspaces/purchasing'))row.gaps.push({step,reason:'EXACT_POST_LINK_NOT_AVAILABLE_FOR_THIS_ACTOR_OR_ORDER'});
        await refresh.click();await guide.waitForFunction(()=>!!document.querySelector('#observe-verdict')&&!document.querySelector('#observe-verdict').disabled);
        await visible(guide.getByRole('heading',{name:'Comparaison avant / après'}),'LOCAL_GUIDE_DELTA_MISSING');
@@ -292,11 +295,11 @@ async function run(env=process.env){
   if(!covered.has(selectedMarket))report.gaps.push({role:selectedRole,market:selectedMarket,reason:'LOCAL_GUIDE_MARKET_NOT_COVERED'});
   await attest();
   report.controlsVerdict=covered.has(selectedMarket)&&!report.gaps.length&&report.rows.every(r=>r.verdict==='PASS_GUIDE_CONTROLS')?'PASS_GUIDE_CONTROLS':'FAIL_OR_NOT_PROVEN';
-  report.linkVerdict=report.rows.some(r=>r.gaps.some(g=>g.verdict==='FAIL_LINK_NAVIGATION'))?'FAIL_LINK_NAVIGATION':steps.slice(1,10).every(step=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.links.some(l=>l.step===step)))?'PASS_LINK_NAVIGATION':'NOT_PROVEN';
+  report.linkVerdict=report.rows.some(r=>r.gaps.some(g=>g.verdict==='FAIL_LINK_NAVIGATION'))?'FAIL_LINK_NAVIGATION':steps.slice(1,10).every(step=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.links.some(l=>l.step===step)))&&['hub','shipping'].every(post=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.links.some(l=>l.step==='G07'&&l.post===post)))?'PASS_LINK_NAVIGATION':'NOT_PROVEN';
   report.objectVerdict=report.rows.some(r=>r.objects.some(o=>o.verdict==='FAIL_OBJECT_CONTROLS'))?'FAIL_OBJECT_CONTROLS':['settlement','deposit','unsold'].every(kind=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.objects.some(o=>o.kind===kind&&o.verdict==='PASS_OBJECT_CONTROLS')))?'PASS_OBJECT_CONTROLS':'NOT_PROVEN';
   report.verdict=report.controlsVerdict==='PASS_GUIDE_CONTROLS'&&report.linkVerdict!=='FAIL_LINK_NAVIGATION'&&report.objectVerdict!=='FAIL_OBJECT_CONTROLS'?'PASS_SCOPED_CONTROLS':'FAIL_OR_NOT_PROVEN';
  }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
- return {mode:report.mode,scope:report.scope,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,objectVerdict:report.objectVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,objects:r.objects,export:r.export,resume:r.resume,marketReport:r.marketReport,visualChecks:r.visual?.length||0,gaps:r.gaps.length,details:r.gaps,reason:r.reason})),gaps:report.gaps};
+ return {mode:report.mode,scope:report.scope,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,objectVerdict:report.objectVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,selection:r.selection,steps:r.steps.length,links:r.links.length,openedPosts:r.links.map(l=>({step:l.step,post:l.post})),objects:r.objects,export:r.export,resume:r.resume,marketReport:r.marketReport,visualChecks:r.visual?.length||0,gaps:r.gaps.length,details:r.gaps,reason:r.reason})),gaps:report.gaps};
 }
 if(require.main===module)run().then(result=>{console.log(JSON.stringify(result));if(result.verdict!=='PASS_SCOPED_CONTROLS')process.exitCode=1;}).catch(()=>{console.error('STAGING_GUIDE_REFUSED_OR_FAILED');process.exitCode=1;});
 module.exports={run,geometry};
