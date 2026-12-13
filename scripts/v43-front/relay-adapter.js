@@ -104,7 +104,17 @@
     if (!ROLES.includes(caps.role) || !Array.isArray(caps.destinations) || !caps.destinations.includes('relay') || (caps.role === 'agent_relais' && !caps.relay)) return build({ caps });
     const counter = operational && caps.role === 'agent_relais';
     let orders;
-    if (counter) {
+    const optional = async url => { try { return await fetchJson(url); } catch (e) { if (e && (e.status === 401 || e.status === 403 || e.status === 404)) return null; throw e; } };
+    if (context) {
+      // A focused recipe must not load the 50 newest unrelated orders (and their details).
+      const { market, order } = context;
+      if (!marketCodes(caps).includes(market) || !order || order.length > 120) return { denied: true };
+      const result = await optional('/api/relay/orders?market=' + encodeURIComponent(market)
+        + '&reference=' + encodeURIComponent(order) + '&limit=100' + (counter ? '&view=counter' : ''));
+      const exact = (result?.orders || []).find($o => $o.market_code === market && $o.reference === order && inScope(caps, $o));
+      if (!exact) return { denied: true };
+      orders = { orders: [exact], total: 1 };
+    } else if (counter) {
       // Ne pas confondre la première page avec la totalité des commandes du relais.
       const all = [], seen = new Set();
       for (let offset = 0; ; offset += 100) {
@@ -119,17 +129,6 @@
       }
       orders = { orders: all, total: all.length };
     } else orders = await fetchJson('/api/relay/orders?limit=50');
-    const optional = async url => { try { return await fetchJson(url); } catch (e) { if (e && (e.status === 401 || e.status === 403 || e.status === 404)) return null; throw e; } };
-    if (context) {
-      const { market, order } = context;
-      if (!marketCodes(caps).includes(market) || !order || order.length > 120) return { denied: true };
-      const result = await optional('/api/relay/orders?market=' + encodeURIComponent(market)
-        + '&reference=' + encodeURIComponent(order) + '&limit=100' + (counter ? '&view=counter' : ''));
-      const exact = (result?.orders || []).find($o => $o.market_code === market && $o.reference === order && inScope(caps, $o));
-      if (!exact) return { denied: true };
-      const others = (orders.orders || []).filter($o => $o.market_code !== market || $o.reference !== order);
-      orders = { ...orders, orders: [exact, ...others] };
-    }
     const details = {};
     const ids = (orders.orders || []).filter($o => inScope(caps, $o)).map($o => $o.id);
     for (let i = 0; i < ids.length; i += 6) await Promise.all(ids.slice(i, i + 6).map(async id => { details[id] = await optional('/api/relay/orders/' + encodeURIComponent(id)); }));
@@ -142,7 +141,7 @@
       legacyCash ? optional('/api/cash/collections') : null,
       legacyCash ? optional('/api/cash/deposits') : null
     ]);
-    const codes = marketCodes(caps);
+    const codes = context ? [context.market] : marketCodes(caps);
     const custody = {};
     for (const code of codes) {
       // Central admin capabilities do not imply an active finance.read membership.
@@ -158,7 +157,7 @@
     }
     // Liste des relais du marché pour la session de retrait du responsable de marché : lecture existante network.read (null = non délégué, saisie conservée ; error = lecture en échec).
     const relays = {};
-    for (const code of execution(caps)?.collect || []) {
+    for (const code of (execution(caps)?.collect || []).filter(code=>!context||code===context.market)) {
       if (!(caps.markets || []).some(entry => entry.market_code === code && entry.capabilities?.includes('network.read'))) { relays[code] = null; continue; }
       try {
         const net = await fetchJson('/api/market-delegation/markets/' + encodeURIComponent(code) + '/network/relais');
