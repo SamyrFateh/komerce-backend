@@ -576,6 +576,24 @@
     function mountContracts() {
       if (!V || !S._hub) return;
       app.dataset.v44MockView=String(view);
+      // Frozen V44 removes the exceptions/archive controls from the toolbar.
+      // Restore real native view commands for operational Hub profiles only.
+      // The shell clicks these controls; no endpoint or write is introduced.
+      if ((isAgent() || isDir()) && !operator() && !hubConsultation) {
+        const header=app.querySelector('.v22nav .top');
+        if(header && !header.querySelector('[data-v44-hub-native-navigation]')){
+          const nav=app.ownerDocument.createElement('span');
+          nav.dataset.v44HubNativeNavigation='';
+          for(const [id,label] of [['exceptions','Exceptions opérationnelles'],['archive','Historique PO']]){
+            const control=app.ownerDocument.createElement('button');
+            control.type='button';control.className='pill';
+            control.dataset.do='view';control.dataset.id=id;control.textContent=label;
+            if(view===id)control.setAttribute('aria-current','page');
+            nav.append(control);
+          }
+          header.append(nav);
+        }
+      }
       mountHubPost();
       mountPreparation();
       if(view.startsWith('pack:')){
