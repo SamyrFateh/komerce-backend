@@ -12,7 +12,7 @@ const {createRequire}=require('node:module');
 const BASE='http://127.0.0.1:3917';
 const roles=['admin','agent_hub','agent_transitaire','agent_relais','sourcing','finance','market_operator','support'];
 const markets=['KM','CM','CG'];
-const {compose,chainFor}=require('../../../public/dashboards/v44/bridge/post-navigation');
+const {compose,chainFor,mockMenu}=require('../../../public/dashboards/v44/bridge/post-navigation');
 const sizes=[{width:1440,height:900},{width:900,height:1000},{width:390,height:844}];
 const groups=[
  ['Pilotage',[['pilot','Pilotage'],['commerce','Commerce']]],
@@ -41,13 +41,14 @@ async function run({env,identity,attest}){
  const req=createRequire(path.join(env.KOMERCE_RECIPE_RUNTIME,'package.json'));
  const {chromium}=req('playwright'),{Client}=req('pg');
  const visible=env.KOMERCE_AUDIT_VISIBLE==='1';
+ const mockOnly=env.KOMERCE_AUDIT_MOCK_ONLY==='1';
  const slowMo=visible?Number(env.KOMERCE_AUDIT_SLOW_MO||350):0;
  const screenPause=visible?Number(env.KOMERCE_AUDIT_SCREEN_PAUSE||1800):600;
  check(Number.isInteger(slowMo)&&slowMo>=0&&slowMo<=2000&&Number.isInteger(screenPause)&&screenPause>=600&&screenPause<=15000,'LOCAL_AUDIT_VISUAL_OPTIONS_INVALID');
  const vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
  const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,options:'-c default_transaction_read_only=on',statement_timeout:8000});
  const dir=fs.mkdtempSync(path.join(env.KOMERCE_RECIPE_CACHE,'v44-ux-'+identity.sha.slice(0,9)+'-'));
- const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.']};
+ const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},scope:mockOnly?'MOCK_PRIMARY_MENU':'FULL_CENSUS',verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.']};
  const save=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
  let browser;
  try{
@@ -120,6 +121,38 @@ async function run({env,identity,attest}){
      await page.screenshot({path:path.join(dir,entryFile),animations:'disabled',timeout:15000});
      coverage.entryCapture=entryFile;save();
      if(visible)await page.waitForTimeout(screenPause);
+     if(mockOnly){
+      // A fast, deliberately partial smoke of the contractual primary menu.
+      // Keep every gap visible, and do not award full coverage for this mode.
+      const entries=mockMenu(role,caps.destinations,caps);
+      for(const entry of entries){
+       const row={actor:tag,role,key:entry.id,market:null,view:entry.view,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
+       const start={blocked:blocked.length,errors:errors.length,http:http.length,external};
+       try{
+        await page.setViewportSize(sizes[0]);
+        const button=sidebar.locator('[data-v44-mock-entry="'+entry.id+'"]');
+        check(entry.page&&!(await button.isDisabled()),'LOCAL_AUDIT_MOCK_READER_MISSING');
+        await button.click();
+        await page.waitForFunction(id=>document.querySelector('[data-v44-mock-entry="'+id+'"][aria-current="page"]')!==null,entry.id,{timeout:14000});
+        await page.waitForTimeout(screenPause);
+        const strip=page.locator('[data-v44-value-chain]');await strip.waitFor({state:'visible'});
+        const filename=[tag,'mock',entry.id,1440].map(safe).join('-')+'.png';
+        const docs=[await page.evaluate(geometry)];
+        for(const frame of page.frames().slice(1)){
+         try{if(await (await frame.frameElement()).isVisible()){await frame.waitForFunction(()=>document.readyState==='complete'&&!!document.body&&document.body.innerText.trim().length>0,null,{timeout:8000});docs.push(await frame.evaluate(geometry));}}catch{docs.push({unavailable:true,ready:false});}
+        }
+        await page.screenshot({path:path.join(dir,filename),animations:'disabled',timeout:15000});
+        row.views.push({width:1440,docs,chainVisible:true,capture:filename});
+        row.verdict=docs.every(d=>d.ready&&!d.unavailable&&!d.overflow&&!d.nestedScroll&&!d.outsideControls)?'PASS':'FAIL';
+       }catch(e){row.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'MOCK_VIEW_NOT_CONFIRMED';row.verdict='FAIL';
+        try{const failure=[tag,'mock',entry.id,'failure'].map(safe).join('-')+'.png';await page.screenshot({path:path.join(dir,failure),animations:'disabled',timeout:5000});row.failureCapture=failure;}catch{}
+       }
+       row.http=http.slice(start.http);row.blocked=blocked.slice(start.blocked);row.pageErrors=errors.length-start.errors;row.externalBlocked=external-start.external;
+       if(row.blocked.length||row.pageErrors||row.http.length)row.verdict='FAIL';
+       console.log('['+row.verdict+'] '+tag+' MOCK '+entry.label);save();
+      }
+      continue;
+     }
      for(const group of model.groups)for(const key of group.keys){
       seen.add(key);
       const domainLabel=group.label;
@@ -209,6 +242,7 @@ async function run({env,identity,attest}){
   }
   for(const role of ['market_operator','agent_relais'])for(const market of markets)if(!report.roleCoverage[role]?.some(a=>a.markets.includes(market)))report.gaps.push({role,market,reason:'MARKET_ROLE_NOT_COVERED'});
   await attest();
+  if(mockOnly)report.gaps.push({reason:'FULL_COVERAGE_AND_VISUAL_COMPARISON_NOT_RUN'});
   report.verdict=report.rows.length&&report.rows.every(r=>r.verdict==='PASS')&&!report.gaps.length?'PASS_READONLY_COVERAGE':'FAIL_OR_NOT_PROVEN';
  }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
  return {mode:report.mode,verdict:report.verdict,sha:report.sha,report:path.join(dir,'report.json'),screens:report.rows.length,captures:report.rows.reduce((n,r)=>n+r.views.length+(r.failureCapture?1:0),0)+Object.values(report.roleCoverage).flat().filter(a=>a.entryCapture).length,failed:report.rows.filter(r=>r.verdict==='FAIL').length,gaps:report.gaps};
