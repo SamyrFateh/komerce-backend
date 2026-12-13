@@ -161,7 +161,7 @@
     const specs = {
       agent_hub: [['hub','hub-work'],['hub','hub-operations'],['hub','hub-exceptions'],['hub','hub-history']],
       agent_relais: [['relay','relay-tracking'],['relay','relay-pickup'],['relay','relay-sav'],['relay','relay-history']],
-      agent_transitaire: [['shipping','transport-work'],['shipping','transport-operations'],null,['shipping','transport-history']],
+      agent_transitaire: [['shipping','transport-work'],null,null,['shipping','transport-history']],
       finance: [['cash',caps.financePosting===true?'finance-validate':'finance-summary'],
         caps.financeMarkets?.length?['cash','finance-custody']:null,
         caps.financeMarkets?.length?['cash','finance-reconciliation']:null,
@@ -176,7 +176,7 @@
       const label=[supervisor?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique'][i];
       return {id,label,page:target&&allowed.has(target[0])?target[0]:null,
         view:target&&allowed.has(target[0])?target[1]:null};
-    }).filter(entry=>role!=='agent_hub'||entry.id!=='operations');
+    }).filter(entry=>role==='agent_transitaire'?['post','history'].includes(entry.id):role!=='agent_hub'||entry.id!=='operations');
   }
   // One authenticated workspace: the sidebar calls the existing navigation
   // function, without changing its authorization or constructing new routes.
