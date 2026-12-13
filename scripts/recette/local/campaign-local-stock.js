@@ -973,7 +973,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    report.departure=departure;save();await director.ctx.close();
    if(scenario==='N39F3')return await cancelAt();
    if(activeInline.includes('N39F3')){check(departure.shipments.length===1,'LOCAL_INLINE_N39_SHIPMENT_COUNT');await inlineCancel('N39F3',departure.shipments[0]);}
-   const carrier=await actor('forwarder');
+   const carrier=retained?.transport?null:await actor('forwarder');
    if(scenario==='N17'||activeInline.includes('N17')){
     const inlineN17=scenario!=='N17';
     if(inlineN17)check(scenario==='M01'&&MARKET==='KM'&&configuration==='C01'&&lockHeld&&heldCustoms,'LOCAL_INLINE_N17_SCOPE');
@@ -1011,9 +1011,9 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     }finally{await hub.ctx.close();await localRelay.ctx.close();if(!inlineN17)await carrier.ctx.close();}
    }
    const transport=retained?.transport||await require('./campaign-import-forwarder').run({root,db,market:MARKET,order,physical,departure,forwarder:carrier,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,humanCheck});
-   report.transport=transport;save();await carrier.ctx.close();
-   const administrator=await actor('admin'),hub=await actor(c04?'hub':'director');
-   if(c04)check(transport.shipments.every(x=>x.actor_id===hub.identity.id),'LOCAL_C04_CUSTOMS_HUB_ACTOR_DRIFT');
+   report.transport=transport;save();if(carrier)await carrier.ctx.close();
+   const administrator=retained?.customs?null:await actor('admin'),hub=retained?.customs?null:await actor(c04?'hub':'director');
+   if(c04&&hub)check(transport.shipments.every(x=>x.actor_id===hub.identity.id),'LOCAL_C04_CUSTOMS_HUB_ACTOR_DRIFT');
    const onN18=activeInline.includes('N18')?(event,proof)=>{
     check(scenario==='M01'&&MARKET==='KM'&&configuration==='C01'&&lockHeld,'LOCAL_INLINE_N18_SCOPE');
     const all=(report.checkpoint_refusals??={});
@@ -1025,8 +1025,8 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    }:null;
    const customs=retained?.customs||await require('./campaign-import-customs').run({root,db,market:MARKET,order,physical,transport,admin:administrator,hub,stage,pass,post,attest,shot,humanClick,humanFill,humanSelect,scenario,probe:logProbe,negative:canonicalNegative,humanGoto,onN18});
    if(scenario==='N18')return await finishLogistics(customs);
-   report.customs=customs;save();await administrator.ctx.close();await hub.ctx.close();
-   const relayAdapter=require('./campaign-import-relay'),receivingRelay=await actor('relay');
+   report.customs=customs;save();if(administrator)await administrator.ctx.close();if(hub)await hub.ctx.close();
+   const relayAdapter=require('./campaign-import-relay'),receivingRelay=retained?.pickup?null:await actor('relay');
    const pickupClient=!retained?.pickup&&relayAdapter.requiresPickupClient(scenario)?await actor('client'):null;
    const pickup=retained?.pickup||await relayAdapter.run({req,db,market:MARKET,order,physical,customs,scope,relay:receivingRelay,client:pickupClient,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanPress,humanCheck,scenario,mixedCheckpoint});
    if(['N19','N20'].includes(scenario))return await finishLogistics(pickup);
@@ -1068,7 +1068,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
      const qty=form.locator('input[aria-label="Quantité concernée"]');check(await qty.inputValue()==='1'&&Number(await qty.getAttribute('max'))===1,'LOCAL_C04_SAV_FORM_QUANTITY');
      check(savActor.blocked.length===0&&!savActor.ticket&&deep(await snapshot(),before),'LOCAL_C04_SAV_READ_MUTATION');
      report.final_oracles=await suffix.finalReadback({db,order,poIds,pickup,negative:canonicalNegative,oracles,attest,operationalOnly:true});
-     if(report.final_oracles.eco.status==='UNRECONCILED')report.unproven=[...new Set([...(report.unproven||[]),'O-ECO / N35 : coûts constatés non rapprochés ; aucune rentabilité réelle attestée'])];
+     if(report.final_oracles.eco.n35_pass===false)report.unproven=[...new Set([...(report.unproven||[]),'O-ECO / N35 : coûts constatés non rapprochés ; aucune rentabilité réelle attestée'])];
      pass('M06_SAV_ORACLE',{eligible_items:items.map(i=>({id:i.id,remaining:1})),no_dossier_created:true,independent_pg_readback:true,final_oracles:report.final_oracles,screenshot:await shot(savActor,'15-c04-sav')});
     }finally{await savActor.ctx.close();}
    }else if(scenario==='N37'){
