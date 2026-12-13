@@ -19,6 +19,23 @@ $serviceHome=Join-Path $env:LOCALAPPDATA 'Komerce\Recette\service'
 $serverGuard=Join-Path $cache 'v44-local\network-guard.cjs'
 $vault=Join-Path $env:LOCALAPPDATA 'Komerce\Recette\coffre\postgres.xml'
 function Require($ok,[string]$code){if(!$ok){throw $code}}
+function AssertStaticGuardDelta($runtime,$rel,$actual){
+ $baseBlob=& git.exe -C $runtime rev-parse ("HEAD:"+$rel)
+ Require ($LASTEXITCODE -eq 0 -and $baseBlob -cmatch '^[a-f0-9]{40}$') 'LOCAL_STATIC_GUARD_BASE_MISSING'
+ $anchor="        '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/transport.js',"
+ $nl=if($actual.Contains(([string][char]13+[char]10))){[string][char]13+[char]10}else{[string][char]10}
+ $added=$anchor+$nl+"        '/dashboards/v44/bridge/logistics-presentation.js',"
+ Require ([regex]::Matches($actual,[regex]::Escape($added)).Count -eq 1) 'LOCAL_STATIC_GUARD_UNEXPECTED_DIFF'
+ $original=$actual.Replace($added,$anchor)
+ Require (!$original.Contains('/dashboards/v44/bridge/logistics-presentation.js')) 'LOCAL_STATIC_GUARD_UNEXPECTED_DIFF'
+ $temp=[IO.Path]::GetTempFileName()
+ try{
+  $utf8=New-Object System.Text.UTF8Encoding($false)
+  [IO.File]::WriteAllBytes($temp,$utf8.GetBytes($original))
+  $actualBlob=& git.exe -C $runtime hash-object ("--path="+$rel) $temp
+  Require ($LASTEXITCODE -eq 0 -and $actualBlob -ceq $baseBlob) 'LOCAL_STATIC_GUARD_UNEXPECTED_DIFF'
+ }finally{Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue}
+}
 $lock=$null;$cred=$null;$proc=$null;$psi=$null;$overlayBackups=@{}
 try{
  foreach($p in @($node,$cli,$runnerGuard)){Require (Test-Path -LiteralPath $p) 'LOCAL_RUNNER_FILE_MISSING'}
@@ -65,13 +82,7 @@ try{
   $dirty=@(& git.exe -C $runtime diff --name-only HEAD);Require ($LASTEXITCODE -eq 0 -and @($dirty|Where-Object {$_ -notin @('bootstrap/v44-front.js','middleware/rate-limit.js','middleware/internal-static-guard.js')}).Count -eq 0) 'LOCAL_RUNTIME_UNEXPECTED_DIFF'
   if($dirty -contains 'middleware/internal-static-guard.js'){
    $rel='middleware/internal-static-guard.js'
-   $base=@(& git.exe -C $runtime show ("HEAD:"+$rel));Require ($LASTEXITCODE -eq 0) 'LOCAL_STATIC_GUARD_BASE_MISSING'
-   $anchor="        '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/transport.js',"
-   $expected=($base -join "`n")
-   Require ([regex]::Matches($expected,[regex]::Escape($anchor)).Count -eq 1 -and !$expected.Contains('/dashboards/v44/bridge/logistics-presentation.js')) 'LOCAL_STATIC_GUARD_BASE_DRIFT'
-   $expected=$expected.Replace($anchor,$anchor+"`n        '/dashboards/v44/bridge/logistics-presentation.js',")
-   $actual=([IO.File]::ReadAllText((Join-Path $runtime $rel))).Replace("`r`n","`n").TrimEnd([char]10)
-   Require ($actual -ceq $expected) 'LOCAL_STATIC_GUARD_UNEXPECTED_DIFF'
+   AssertStaticGuardDelta $runtime $rel ([IO.File]::ReadAllText((Join-Path $runtime $rel)))
    Write-Host '[VERT] Garde static : ajout exact logistics-presentation.js uniquement'
   }
   Require (!(Test-Path -LiteralPath (Join-Path $runtime '.env'))) 'LOCAL_RUNTIME_ENV_FILE_PRESENT'
