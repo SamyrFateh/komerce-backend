@@ -119,7 +119,7 @@
     }
     function draw(){
       main.innerHTML='<div class="km-recipe-shell"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>G01 · avant création de commande</h1><p>Marché '+esc(code)+' · lecture seule · véritable checkout client</p></div><section class="panel km-recipe-guide"><h2>Passer une commande réelle</h2><p>Client · boutique. Préparez le checkout, figez l’avant, puis confirmez une seule fois dans la boutique. Revenez ici et relisez les effets.</p><p><strong>Résultat attendu :</strong> une commande corrélée à la préparation exacte ; le statut de paiement dépend du rail choisi.</p><h3>'+esc(!input?'1. Préparer la référence':!before?'2. Figer l’avant':'3. Confirmer dans la boutique puis relire')+'</h3>'
-        +(!input?'<form data-checkout-observation-form><label>Référence G01 fournie par le client <input name="checkout_reference" autocomplete="off" required maxlength="180"></label><button>Relire la préparation</button></form><p>Dans le checkout client, activer le mode de recette explicite puis utiliser « Préparer la référence de recette G01 ». Ajouter ?recette_checkout=1 à l’adresse de la boutique pour afficher ce contrôle explicite. Ne confirmer qu’après avoir figé l’avant.</p>'
+        +(!input?'<form data-checkout-observation-form><label>Référence G01 fournie par le client <input name="checkout_reference" autocomplete="off" required maxlength="180"></label><button>Relire la préparation</button></form><p>Dans une session navigateur séparée, ouvrir <a target="_blank" rel="noopener" href="/boutique?market='+encodeURIComponent(code)+'&amp;recette_checkout=1">la boutique '+esc(code)+' en mode recette ↗</a> (copier le lien vers le profil client). Dans le checkout, utiliser « Préparer la référence de recette G01 ». Ne pas reconnecter le compte client dans la session du responsable de marché et ne confirmer qu’après avoir figé l’avant.</p>'
           :'<p>Rail préparé : '+esc(input.rail)+' · référence verrouillée dans cette fenêtre</p><button type="button" data-checkout-read '+(busy?'disabled':'')+'>Relire les effets</button> <button type="button" data-checkout-before '+(!latest||latest.data.state!=='NOT_OBSERVED'||before||busy?'disabled':'')+'>Figer l’avant</button> <button type="button" data-checkout-reset '+(busy?'disabled':'')+'>Changer de préparation</button>')
         +'<p role="status">'+esc(message)+'</p></section><div class="km-recipe-snapshots">'+card('Avant',before)+card('Dernière lecture',latest)+'</div><details class="panel km-recipe-proof"><summary>Effets et preuves détaillés</summary>'
         +(latest?.detail?'<section class="panel"><h2>Historique commande</h2><ul>'+((latest.detail.timeline||latest.detail.history||[]).map(h=>'<li>'+esc(h.status||h.event||h.event_type)+' · '+esc(h.created_at||h.at)+'</li>').join('')||'<li>Historique non projeté dans cette lecture.</li>')+'</ul></section><section class="panel"><h2>Notifications client</h2>'+notificationEvidence(latest.detail.notifications)+'</section>':'')
@@ -174,10 +174,11 @@
   }
   async function observeObject(kind, reference, code) {
     const allowed = session => objectAllowed(session,kind,code);
-    const readObject = async (signal) => {
+    const readObject = async (signal,session) => {
       const prefix='/api/market-delegation/markets/'+encodeURIComponent(code);
       if(kind==='settlement'){
-        const data=await request(prefix+'/settlements',signal);
+        const endpoint=session.role==='admin'&&session.central===true?'/api/admin/market-settlements/markets/'+encodeURIComponent(code)+'/settlements':prefix+'/settlements';
+        const data=await request(endpoint,signal);
         if(data.market?.code!==code||!Array.isArray(data.settlements))throw Error();
         const row=data.settlements.find(item=>item.id===reference);
         return row&&[row.id,row.status,row.amount,row.currency,row.payment_reference,row.paid_at,row.received_at];
@@ -202,9 +203,9 @@
       unsold:['Référence','État','Canal','Prix proposé KMF','Prix obtenu KMF','Résolu le','Commande liée par le serveur']}[kind];
     const snapshot=value=>value?'<p>'+esc(value.at)+'</p><dl>'+fields.map((field,i)=>'<dt>'+esc(field)+'</dt><dd>'+esc(value.row[i])+'</dd>').join('')+'</dl>':'<p>Non établi.</p>';
     function draw(){
-      main.innerHTML='<div class="km-recipe-shell"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>'+esc(title)+'</h1><p>'+esc(code)+' · '+esc(reference)+' · lecture seule indépendante d’une commande</p></div><section class="panel km-recipe-guide"><h2>Votre mission</h2><p>'+esc(kind==='unsold'?'Admin ou délégué autorisé : réaliser une décision sur l’invendu exact dans le poste Stock.':'Finance, marché ou relais : réaliser un seul geste autorisé sur le dossier exact.')+'</p><p>Figez l’avant, effectuez le geste dans le poste réel, puis relisez. Une absence dans une file bornée ne prouve pas une résolution.</p><h3>'+esc(!before?'1. Figer l’état initial':'2. Réaliser le geste puis relire')+'</h3>'
+      main.innerHTML='<div class="km-recipe-shell"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>'+esc(title)+'</h1><p>'+esc(code)+' · '+esc(reference)+' · lecture seule indépendante d’une commande</p></div><section class="panel km-recipe-guide"><h2>Votre mission</h2><p>'+esc(kind==='unsold'?'Admin ou délégué autorisé : réaliser une décision sur l’invendu exact dans le poste Stock.':'Finance, marché ou relais : réaliser un seul geste autorisé sur le dossier exact.')+'</p><p>Figez l’avant, effectuez le geste dans le poste réel, puis relisez. Une absence dans une file bornée ne prouve pas une résolution.</p><p><strong>Résultat attendu :</strong> '+esc(kind==='settlement'?'Statut du règlement et références de paiement cohérents avec le geste autorisé.':kind==='deposit'?'État du dépôt, montant et preuve de garde cohérents avec le geste autorisé.':'État de résolution, canal, prix et lien serveur vérifiés ; les effets stock et communication restent à auditer.')+'</p><h3>'+esc(!before?'1. Figer l’état initial':'2. Réaliser le geste puis relire')+'</h3>'
         +'<button type="button" data-object-read '+(busy?'disabled':'')+'>Relire</button> <button type="button" data-object-before '+(!latest||busy||before?'disabled':'')+'>Figer l’avant</button>'
-        +'<p role="status">'+esc(message)+'</p></section><div class="km-recipe-snapshots"><section class="panel"><h2>Avant</h2>'+snapshot(before)+'</section><section class="panel"><h2>Dernière lecture</h2>'+snapshot(latest)+'</section></div>'
+        +(before&&latest&&!busy?'<p><a target="_blank" rel="noopener" href="/admin#page='+(kind==='unsold'?'stock':'cash')+'&amp;market='+encodeURIComponent(code)+'">Ouvrir '+(kind==='unsold'?'Stock local &amp; invendus':'Finance &amp; comptabilité')+' · '+esc(code)+' ↗</a> — entrée du poste, pas un lien direct vers le dossier. Sélectionnez précisément '+esc(reference)+' dans ce poste.</p>':'')+'<p role="status">'+esc(message)+'</p></section><div class="km-recipe-snapshots"><section class="panel"><h2>Avant</h2>'+snapshot(before)+'</section><section class="panel"><h2>Dernière lecture</h2>'+snapshot(latest)+'</section></div>'
         +(before&&latest&&before!==latest?'<section class="panel km-recipe-guide"><h2>3. Consigner le constat</h2><label for="observe-object-verdict">Constat humain (non certifiant)</label> <select id="observe-object-verdict" '+(busy||objectRecorded?'disabled':'')+'><option value="">Choisir après comparaison</option>'+['Concordance partielle constatée','Écart constaté','Observation à compléter'].map(v=>'<option '+(objectVerdict===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select> <button class="km-recipe-btn km-recipe-primary" data-object-record type="button" '+(!objectVerdict||busy||objectRecorded?'disabled':'')+'>Consigner le constat</button>'+(objectRecorded?'<p role="status">Constat consigné dans cette fenêtre : '+esc(objectRecorded)+'</p>':'')+'<p>Ce constat ne certifie pas la preuve serveur.</p></section>':'')
         +(before?'<button type="button" data-object-reset '+(busy?'disabled':'')+'>Préparer une nouvelle observation</button>':'')+'</div>';
     }
@@ -216,7 +217,7 @@
         const start=await request('/api/market-delegation/session/capabilities',signal);
         const actor=await request('/api/auth/me',signal);
         if(!allowed(start)||!allowedClientId(actor?.id)||actor.role!==start.role)throw Error();
-        const row=await readObject(signal);
+        const row=await readObject(signal,start);
         const end=await request('/api/market-delegation/session/capabilities',signal);
         const current=await request('/api/auth/me',signal);
         if(closed||signal.aborted)return;
