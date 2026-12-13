@@ -251,8 +251,8 @@ test.each([['admin',true,'/api/admin/market-settlements/markets/KM/settlements']
  await vm.runInNewContext(code,{window,document:{getElementById:()=>main,body:{dataset:{destination:'orders'}}},fetch,location:{search:'?observe_object=settlement&market=KM&reference='+reference},URLSearchParams,AbortController});
  const click=key=>events.click({target:{closest:selector=>selector===key?{}:null}});
  expect(main.innerHTML).toContain('READY');expect(main.innerHTML).not.toContain('FOREIGN_SENTINEL');
- expect(main.innerHTML).not.toContain('/admin#page=cash');
- click('[data-object-before]');expect(main.innerHTML).toContain('/admin#page=cash&amp;market=KM');
+ expect(main.innerHTML).not.toContain('finance/index.html?recette=G11');
+ click('[data-object-before]');expect(main.innerHTML).toContain('/dashboards/v43/finance/index.html?recette=G11&amp;settlement='+reference+'&amp;market=KM');
  status='PAID';click('[data-object-read]');await new Promise(setImmediate);expect(main.innerHTML).toContain('PAID');
  expect(calls.filter(([url])=>url.includes('/settlements')).map(([url])=>url)).toEqual([endpoint,endpoint]);
  expect(calls.every(([,options])=>!options.method)).toBe(true);
