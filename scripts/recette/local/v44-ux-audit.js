@@ -79,7 +79,10 @@ async function run({env,identity,attest}){
      const capsResponse=await ctx.request.get('/api/market-delegation/session/capabilities',{maxRedirects:0});check(capsResponse.ok(),'LOCAL_AUDIT_CAPS_FAILED');const caps=await capsResponse.json();
      check(caps.role===role&&Array.isArray(caps.destinations),'LOCAL_AUDIT_CAPS_DRIFT');
      const response=await page.goto('/admin');check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_AUDIT_NOT_V44');
-     const domainNav=page.getByRole('navigation',{name:'Domaines',exact:true});await domainNav.waitFor();
+     const domainNav=page.getByRole('navigation',{name:'Domaines',exact:true});
+     // Wait for the authenticated shell to finish, not the frozen preview.
+     await page.locator('#v44-r0-curtain').waitFor({state:'detached'});
+     await domainNav.waitFor();
      const allowed=(caps.markets||[]).map(m=>m.market_code);
      report.roleCoverage[role].push({actor:tag,markets:allowed,destinations:caps.destinations});
      const seen=new Set(),marketSelect=page.locator('#market');
@@ -88,12 +91,21 @@ async function run({env,identity,attest}){
      const projected=model.groups.flatMap(g=>g.keys);
      check(projected.length===new Set(projected).size&&projected.length===new Set(caps.destinations).size&&projected.every(k=>caps.destinations.includes(k)),'LOCAL_AUDIT_DESTINATIONS_DRIFT');
      const destNav=page.getByRole('navigation',{name:'Rubriques du domaine'});
-     const keySelector=key=>"button[data-km-click=\"changePage('"+key+"')\"]";
-     const initial=await destNav.locator('button[aria-current="page"]').getAttribute('data-km-click');
-     check(initial==="changePage('"+model.home+"')",'LOCAL_AUDIT_HOME_MISMATCH');
-     const actualDomains=await domainNav.locator('button').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-km-click')));
-     check(JSON.stringify(actualDomains)===JSON.stringify(model.groups.map(g=>"kmOpenDomain('"+g.id+"')")),'LOCAL_AUDIT_DOMAINS_DRIFT');
-     report.roleCoverage[role].at(-1).initialPost=model.home;
+     // Native frozen markup uses onclick; some isolated overlays delegate via data-km-click.
+     const selector=(handler)=>'button[data-km-click="'+handler+'"],button[onclick="'+handler+'"]';
+     const keySelector=key=>selector("changePage('"+key+"')");
+     const handlers=locator=>locator.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-km-click')||n.getAttribute('onclick')));
+     const initial=await handlers(destNav.locator('button[aria-current="page"]'));
+     const actualDomains=await handlers(domainNav.locator('button'));
+     const coverage=report.roleCoverage[role].at(-1);
+     coverage.initialPost={expected:model.home,actual:initial};
+     coverage.domains={expected:model.groups.map(g=>"kmOpenDomain('"+g.id+"')"),actual:actualDomains};
+     // Record startup defects without suppressing subsequent independent cells.
+     if(JSON.stringify(initial)!==JSON.stringify(["changePage('"+model.home+"')"]))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_HOME_MISMATCH',...coverage.initialPost});
+     if(JSON.stringify(actualDomains)!==JSON.stringify(coverage.domains.expected))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_DOMAINS_DRIFT',...coverage.domains});
+     const entryFile=tag+'-initial-1440.png';
+     await page.screenshot({path:path.join(dir,entryFile),animations:'disabled',timeout:15000});
+     coverage.entryCapture=entryFile;save();
      for(const group of model.groups)for(const key of group.keys){
       seen.add(key);
       const domainLabel=group.label;
@@ -106,7 +118,7 @@ async function run({env,identity,attest}){
        try{
         await page.setViewportSize(sizes[0]);
         await domainNav.getByRole('button',{name:domainLabel,exact:true}).click();
-        const actual=await destNav.locator('button').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-km-click')));
+        const actual=await handlers(destNav.locator('button'));
         check(JSON.stringify(actual)===JSON.stringify(group.keys.map(k=>"changePage('"+k+"')")),'LOCAL_AUDIT_GROUP_DESTINATIONS_DRIFT');
         await destNav.locator(keySelector(key)).click();
         check(await destNav.locator(keySelector(key)).getAttribute('aria-current')==='page','LOCAL_AUDIT_ACTIVE_POST_MISMATCH');
@@ -162,7 +174,10 @@ async function run({env,identity,attest}){
          row.views.push({width:size.width,docs,chainVisible:true,capture:filename});
         }
         row.verdict=row.views.length===sizes.length&&row.views.every(v=>v.docs.every(d=>d.ready&&!d.unavailable&&!d.overflow&&!d.nestedScroll&&!d.outsideControls))?'PASS':'FAIL';
-       }catch(e){row.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'NAVIGATION_OR_RENDER_FAILED';row.verdict='FAIL';}
+       }catch(e){row.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'NAVIGATION_OR_RENDER_FAILED';row.verdict='FAIL';
+        // A failed assertion must leave a visual witness, not zero captures.
+        try{const failure=[tag,key,market||'default','failure'].map(safe).join('-')+'.png';await page.screenshot({path:path.join(dir,failure),animations:'disabled',timeout:5000});row.failureCapture=failure;}catch{}
+       }
        row.http=http.slice(start.http);row.blocked=blocked.slice(start.blocked);row.pageErrors=errors.length-start.errors;row.externalBlocked=external-start.external;
        if(row.blocked.length||row.pageErrors||row.http.length)row.verdict='FAIL';
        console.log('['+row.verdict+'] '+tag+' '+key+' '+(market||'default'));save();
@@ -179,6 +194,6 @@ async function run({env,identity,attest}){
   await attest();
   report.verdict=report.rows.length&&report.rows.every(r=>r.verdict==='PASS')&&!report.gaps.length?'PASS_READONLY_COVERAGE':'FAIL_OR_NOT_PROVEN';
  }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
- return {mode:report.mode,verdict:report.verdict,sha:report.sha,report:path.join(dir,'report.json'),screens:report.rows.length,captures:report.rows.reduce((n,r)=>n+r.views.length,0),failed:report.rows.filter(r=>r.verdict==='FAIL').length,gaps:report.gaps};
+ return {mode:report.mode,verdict:report.verdict,sha:report.sha,report:path.join(dir,'report.json'),screens:report.rows.length,captures:report.rows.reduce((n,r)=>n+r.views.length+(r.failureCapture?1:0),0)+Object.values(report.roleCoverage).flat().filter(a=>a.entryCapture).length,failed:report.rows.filter(r=>r.verdict==='FAIL').length,gaps:report.gaps};
 }
 module.exports={run,geometry,groups,roles,sizes};
