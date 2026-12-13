@@ -18,9 +18,25 @@ async function enabled(locator,code){await visible(locator,code);check(await loc
 async function geometry(page){
  return page.evaluate(()=>{
   const root=document.documentElement;
-  const nodes=[...document.querySelectorAll('.km-recipe-shell button:not(:disabled),.km-recipe-shell a[href],.km-recipe-shell select:not(:disabled)')].filter(n=>n.getClientRects().length);
-  return {width:root.clientWidth,scrollWidth:root.scrollWidth,overflow:root.scrollWidth>root.clientWidth+4,outside:nodes.filter(n=>{const r=n.getBoundingClientRect();return r.left< -4||r.right>root.clientWidth+4;}).length};
+  const nodes=[...document.querySelectorAll('.km-recipe-shell button:not(:disabled),.km-recipe-shell a[href],.km-recipe-shell select:not(:disabled),.km-recipe-shell input:not(:disabled)')].filter(n=>n.getClientRects().length);
+  return {width:root.clientWidth,scrollWidth:root.scrollWidth,overflow:root.scrollWidth>root.clientWidth+4,outside:nodes.filter(n=>{const r=n.getBoundingClientRect();return r.left< -4||r.right>root.clientWidth+4;}).length,smallControls:root.clientWidth<=680?nodes.filter(n=>n.matches('button,input,select')&&n.getBoundingClientRect().height<40).length:0};
  });
+}
+async function visual(page,row,dir,name,{capture=true,widths=[1440,768,390,320]}={}){
+ const previous=page.viewportSize();
+ row.visual??=[];
+ try{
+  for(const width of widths){
+   await page.setViewportSize({width,height:width>=768?900:844});
+   const size=await geometry(page);
+   row.visual.push({screen:name,...size});
+   check(!size.overflow&&!size.outside&&!size.smallControls,'LOCAL_GUIDE_VISUAL_OVERFLOW');
+   if(capture&&(width===1440||width===390||width===320)){
+    const filename=row.role+'-'+row.market+'-'+name+'-'+width+'.png';
+    await page.screenshot({path:path.join(dir,filename),fullPage:true});row.captures.push(filename);
+   }
+  }
+ }finally{if(previous)await page.setViewportSize(previous);}
 }
 async function run({env,identity,attest}){
  check(identity?.target_confirmed&&identity.environment==='LOCAL_TEST_ONLY','LOCAL_GUIDE_TARGET_REQUIRED');
@@ -75,7 +91,7 @@ async function run({env,identity,attest}){
       const independentPopup=ctx.waitForEvent('page');await listEntry.click();independent=await independentPopup;await independent.waitForLoadState('domcontentloaded');
       await visible(independent.getByRole('button',{name:'Ouvrir la recette checkout'}),'LOCAL_GUIDE_G01_ENTRY_MISSING');
       const checkoutPopup=ctx.waitForEvent('page');await independent.locator('form:has(input[name=observe_checkout]) select[name=market]').selectOption(market);await independent.getByRole('button',{name:'Ouvrir la recette checkout'}).click();const checkout=await checkoutPopup;
-      try{await visible(checkout.locator('[data-checkout-observation-form]'),'LOCAL_GUIDE_G01_FORM_MISSING');check(new URL(checkout.url()).searchParams.get('market')===market,'LOCAL_GUIDE_G01_MARKET_DRIFT');await checkout.screenshot({path:path.join(dir,actor.role+'-'+market+'-G01-preparation.png')});row.captures.push(actor.role+'-'+market+'-G01-preparation.png');}finally{await checkout.close();}
+      try{await visible(checkout.locator('[data-checkout-observation-form]'),'LOCAL_GUIDE_G01_FORM_MISSING');check(new URL(checkout.url()).searchParams.get('market')===market,'LOCAL_GUIDE_G01_MARKET_DRIFT');await visual(checkout,row,dir,'G01-preparation');}finally{await checkout.close();}
       // Independent readers: choose a real authorized object, never seed one or mutate it.
       for(const kind of ['settlement','deposit','unsold']){
        const form=independent.locator('form:has(input[name=observe_object][value="'+kind+'"])');
@@ -112,7 +128,7 @@ async function run({env,identity,attest}){
         await visible(verdict,'LOCAL_GUIDE_OBJECT_DELTA_MISSING');await verdict.selectOption({label:'Observation à compléter'});
         await objectPage.locator('[data-object-record]').click();
         await visible(objectPage.getByText('Constat consigné dans cette fenêtre : Observation à compléter',{exact:true}),'LOCAL_GUIDE_OBJECT_VERDICT_MISSING');
-        const filename=actor.role+'-'+market+'-'+kind+'.png';await objectPage.screenshot({path:path.join(dir,filename),fullPage:true});row.captures.push(filename);
+        await visual(objectPage,row,dir,kind+'-constat');
         row.objects.push({kind,verdict:'PASS_OBJECT_CONTROLS',business_gesture:'NOT_PLAYED'});
        }finally{await objectPage.close();}
       }
@@ -163,8 +179,8 @@ async function run({env,identity,attest}){
        await refresh.click();await guide.waitForFunction(()=>!!document.querySelector('#observe-verdict')&&!document.querySelector('#observe-verdict').disabled);
        await visible(guide.getByRole('heading',{name:'Comparaison avant / après'}),'LOCAL_GUIDE_DELTA_MISSING');
        check(reads.filter(p=>p==='/api/admin/entities/orders/'+reference).length>readsBefore,'LOCAL_GUIDE_NO_REAL_ORDER_GET');
-       if([0,4,9,11].includes(i)){const filename=actor.role+'-'+market+'-'+step+'-desktop.png';await guide.screenshot({path:path.join(dir,filename),fullPage:true});row.captures.push(filename);}
-       if(i===4){await guide.setViewportSize({width:390,height:844});const size=await geometry(guide);row.mobile=size;check(!size.overflow&&!size.outside,'LOCAL_GUIDE_MOBILE_OVERFLOW');const filename=actor.role+'-'+market+'-'+step+'-mobile.png';await guide.screenshot({path:path.join(dir,filename),fullPage:true});row.captures.push(filename);await guide.setViewportSize({width:1440,height:900});}
+       await visual(guide,row,dir,step+'-comparaison',{capture:[0,4,9,11].includes(i)});
+       if(i===4){const proof=guide.locator('.km-recipe-proof');if(await proof.count()){await proof.locator('summary').click();await visual(guide,row,dir,'G05-preuves');await proof.locator('summary').click();}}
        await verdict.selectOption('inconclusive');await enabled(record,'LOCAL_GUIDE_RECORD_DISABLED');await record.click();
        await visible(guide.getByText((i+1)+' / 12 étapes constatées',{exact:true}),'LOCAL_GUIDE_PROGRESS_DRIFT');
        row.steps.push({step,verdict:'PASS_GUIDE_CONTROLS',business_gesture:'NOT_PLAYED'});
@@ -188,7 +204,7 @@ async function run({env,identity,attest}){
        await visible(resumed.getByText('12 / 12 étapes constatées',{exact:true}),'LOCAL_GUIDE_IMPORT_PROGRESS');
        await visible(resumed.getByText(/Bilan importé : constats déclaratifs/),'LOCAL_GUIDE_IMPORT_DISCLOSURE');
        check(await resumed.locator('[data-observe-before]').isEnabled(),'LOCAL_GUIDE_IMPORT_BASELINE_NOT_FRESH');
-       const filename=actor.role+'-'+market+'-reprise.png';await resumed.screenshot({path:path.join(dir,filename),fullPage:true});row.captures.push(filename);
+       await visual(resumed,row,dir,'reprise');
        row.resume='PASS_DECLARED_ONLY';
       }finally{await resumed.close();}
       const consolidated=await ctx.newPage();
@@ -198,7 +214,7 @@ async function run({env,identity,attest}){
        await input.setInputFiles(upload);
        await visible(consolidated.getByRole('heading',{name:'1 commande(s) · 12 étapes documentaires'}),'LOCAL_GUIDE_MARKET_REPORT_COUNT');
        await consolidated.locator('.km-recipe-market-order summary').click();await visible(consolidated.getByRole('link',{name:/Reprendre cette commande/}),'LOCAL_GUIDE_MARKET_REPORT_LINK');
-       const filename=actor.role+'-'+market+'-bilan.png';await consolidated.screenshot({path:path.join(dir,filename),fullPage:true});row.captures.push(filename);
+       await visual(consolidated,row,dir,'bilan');
        await consolidated.locator('[data-market-report-files]').setInputFiles([upload,{...upload,name:'doublon.json'}]);
        await visible(consolidated.getByText(/Import refusé :/),'LOCAL_GUIDE_MARKET_DUPLICATE');
        check(!await consolidated.locator('.km-recipe-market-order').count(),'LOCAL_GUIDE_MARKET_STALE_REPORT');
@@ -224,6 +240,6 @@ async function run({env,identity,attest}){
   report.objectVerdict=['settlement','deposit','unsold'].every(kind=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.objects.some(o=>o.kind===kind&&o.verdict==='PASS_OBJECT_CONTROLS')))?'PASS_OBJECT_CONTROLS':'NOT_PROVEN';
   report.verdict=report.controlsVerdict==='PASS_GUIDE_CONTROLS'&&report.linkVerdict==='PASS_LINK_NAVIGATION'&&report.objectVerdict==='PASS_OBJECT_CONTROLS'?'PASS_GUIDE_WIRING':'FAIL_OR_NOT_PROVEN';
  }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
- return {mode:report.mode,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,objectVerdict:report.objectVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,objects:r.objects,export:r.export,resume:r.resume,marketReport:r.marketReport,gaps:r.gaps.length,reason:r.reason})),gaps:report.gaps};
+ return {mode:report.mode,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,objectVerdict:report.objectVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,objects:r.objects,export:r.export,resume:r.resume,marketReport:r.marketReport,visualChecks:r.visual?.length||0,gaps:r.gaps.length,reason:r.reason})),gaps:report.gaps};
 }
 module.exports={run,geometry};
