@@ -195,20 +195,45 @@
     return { title: s.role === 'agent_relais' ? 'Caisse relais' : 'Poste finance', description: descriptions[tab] || 'Consulter le dossier et les opérations disponibles dans ce périmètre.' };
   }
   function render(el, s, tab, period) {
-    const post = root.location && new URLSearchParams(root.location.search).get('v44_shell') === '1' ? postContext(s, tab) : null;
+    const shell = !!root.location && new URLSearchParams(root.location.search).get('v44_shell') === '1';
+    const post = shell ? postContext(s, tab) : null;
     if (post) s = { ...s, v44Post:true };
     const ref = root.V43FinanceReference(env(s, tab, period));
     // Fonctions hors maquette (données serveur sans équivalent dans la référence) : accessibles ici, jamais ajoutées au corps des onglets de la référence.
-    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
+    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => !shell || k !== 'Journal & pièces').filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
     const body = DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
     const scopeNote=s.workspace?.relayScoped?'<p class="muted">Commandes et encaissements : votre relais. Garde des espèces et remises : votre session. Agrégats des autres détenteurs et clôture marché : non projetés.</p>':'';
     const context = post ? '<section class="panel" data-v44-finance-post><strong>' + esc(post.title) + ' · ' + esc(tab) + '</strong><p class="muted">' + esc(post.description) + '</p></section>' : '';
     el.innerHTML = heading + ref.context() + scopeNote + context + body;
-    if(post)el.dataset.v44MockView=tab;
-    if (post) for (const control of el.querySelectorAll('.tabs [data-tab]')) {
-      if (control.getAttribute('data-tab') === tab) control.setAttribute('aria-current','page');
+    if (shell) {
+      el.dataset.v44Finance = '';
+      el.dataset.v44MockView = tab;
+      // Preserve the seven frozen tabs. Expose the existing journal reader
+      // directly only when the adapter projects the right to read it.
+      const tabs = el.querySelector('.tabs');
+      if (tabs && s.rights.journal) {
+        const journal = el.ownerDocument.createElement('button');
+        journal.type = 'button';
+        journal.dataset.tab = 'Journal & pièces';
+        journal.textContent = 'Journal & pièces';
+        tabs.append(journal);
+      }
+      for (const control of el.querySelectorAll('.tabs [data-tab]')) {
+        const active = control.getAttribute('data-tab') === tab;
+        if (active) control.setAttribute('aria-current','page');
+        else control.removeAttribute('aria-current');
+        control.classList.toggle('on',active);
+      }
+      // Mark only native indicator rows; do not turn tables or forms into
+      // another dashboard. Retain the native labels and server values.
+      for (const grid of el.querySelectorAll('.grid')) {
+        const cards = [...grid.children];
+        if (cards.length > 1 && cards.every(card => card.matches('.card,.mini'))) {
+          grid.dataset.v44FinanceIndicators = '';
+        }
+      }
     }
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
     if (slot) slot.innerHTML = other; else el.innerHTML += other;
