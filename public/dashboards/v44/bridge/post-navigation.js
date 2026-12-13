@@ -176,7 +176,7 @@
       const label=[supervisor?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique'][i];
       return {id,label,page:target&&allowed.has(target[0])?target[0]:null,
         view:target&&allowed.has(target[0])?target[1]:null};
-    });
+    }).filter(entry=>role!=='agent_hub'||entry.id!=='operations');
   }
   // One authenticated workspace: the sidebar calls the existing navigation
   // function, without changing its authorization or constructing new routes.
