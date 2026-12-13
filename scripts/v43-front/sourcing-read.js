@@ -62,11 +62,13 @@ function render(data){
   if(count>0&&!listed)body+=v.panel('Actions signalées',v.kv([['Nombre',count],['Détail',NP]]));
   else if(count>listed)body+='<p class="note">'+esc(listed)+' actions affichées sur '+esc(count)+'. Le serveur borne la liste détaillée.</p>';
  }else body='<p>Aucun passage sélectionné par le serveur.</p>';
- if(postLayout&&run&&state.tab==='overview'&&(!state.view||state.view==='item'&&state.itemFrom===null)){
+ // Preserve the full-width native overview. Split the queue and dossier only after selecting an item.
+ if(postLayout&&run&&state.tab==='overview'&&state.view==='item'&&state.itemFrom===null){
   const actions=run.items.filter(item=>item.ref);
   const queue='<h2>Actions signalées · '+esc(num(run.counts.action))+'</h2><p class="muted">'+esc(actions.length)+' dossier(s) projeté(s). Consultation des qualifications et motifs réels.</p>'+(actions.length?actions.map(item=>'<button type="button" class="v44-native-record" data-sl="action-item" data-ref="'+esc(item.ref)+'"'+(state.item===item.ref&&state.view==='item'?' aria-pressed="true"':'')+'><strong>'+esc(item.name||item.ref)+'</strong><span class="muted">'+esc(item.reason)+'</span></button>').join(''):'<p>Aucun dossier détaillé dans cette lecture.</p>');
   body='<div class="v44-native-workbench"><section class="panel v44-native-queue" aria-label="File Sourcing">'+queue+'</section><div class="v44-native-detail" aria-label="Dossier sélectionné">'+body+'</div></div>';
  }
+ if(postLayout)main.dataset.v44SourcingLayout='';
  main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>' + '</div><nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>'+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
  snapshot={data,run:run?.ref||null,sources,passages,actionItems:run?.items??[]};
 }
