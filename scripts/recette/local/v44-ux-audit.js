@@ -240,7 +240,7 @@ async function run({env,identity,attest}){
      if(JSON.stringify(actualDomains)!==JSON.stringify(coverage.domains.expected))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_DOMAINS_DRIFT',...coverage.domains});
      const mockEntries=await sidebar.locator('[data-v44-mock-entry]').evaluateAll(nodes=>nodes.map(n=>({label:n.textContent.trim(),disabled:n.disabled})));
      coverage.mockMenu=mockEntries;
-     const mockExpected=role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Mon poste','Mes exceptions','Mon historique']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique'];
+     const mockExpected=role==='agent_relais'?['Comptoir client','Réception & tri','Retours & SAV','Caisse & dépôts','Historique']:role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Mon poste','Mes exceptions','Mon historique']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique'];
      if(JSON.stringify(mockEntries.map(x=>x.label))!==JSON.stringify(mockExpected))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_MOCK_MENU_DRIFT',actual:mockEntries});
      for(const entry of mockEntries.filter(x=>x.disabled))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_MOCK_READER_MISSING',entry:entry.label});
      const entryFile=tag+'-initial-1440.png';
