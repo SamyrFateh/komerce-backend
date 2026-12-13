@@ -45,7 +45,12 @@ function bindBoxes(physical,market){
 }
 async function run({root,req,db,market,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario='M01',probe=null,onN16=null,retainedShipment=null,overlayProof=null}){
  const page=director.page,BASE='http://127.0.0.1:3917',API='/api/admin/workspaces/operations/market/'+market,R4='/api/admin/workspaces/shipping-customs/market/'+market+'/international';
- const browserErrors=[];
+ const browserErrors=[],shippingAssets=[],shippingConsole=[];
+ const shippingPath=url=>{try{const u=new URL(url);return u.origin===BASE&&/^\/dashboards\/(?:v44\/bridge\/|v43\/shipping\/|canonical\/js\/)/.test(u.pathname)?u.pathname:null;}catch{return null;}};
+ const remember=(list,entry)=>{list.push(entry);if(list.length>40)list.shift();};
+ page.on('response',response=>{const asset=shippingPath(response.url());if(asset)remember(shippingAssets,{path:asset,http:response.status()});});
+ page.on('requestfailed',request=>{const asset=shippingPath(request.url());if(asset)remember(shippingAssets,{path:asset,error:request.failure()?.errorText});});
+ page.on('console',message=>{if(message.type()==='error')remember(shippingConsole,{text:message.text().replace(/KQ1_[A-F0-9]{32}/gi,'[QR masqué]').slice(0,1000)});});
  page.on('pageerror',error=>{const message=String(error?.stack||error?.message||error).slice(0,2400);browserErrors.push(message);if(browserErrors.length>20)browserErrors.shift();console.log('[DIAG JS HUB] '+message);});
  const q=async(s,p)=>(await db.query(s,p)).rows;
  const ui=controls(root,req,market,{humanGoto,humanClick,humanFill,humanSelect,humanCheck});
@@ -139,9 +144,6 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
    attempts.push({label:'early-handover',http:r.http,code:r.code,via:'AUTHENTICATED_API_PROBE'});
    if(inline)onN16('early',{before,after,custody_before:custody,custody_after:custodyAfter,attempt:attempts[0]});
   }
-  if(!dispatched){
-  const reloaded=await ui.dossier(page);check(reloaded.boxes.filter(b=>b.unit_id===box.id&&b.reference===box.reference&&b.shipment_ref===ref&&b.shipment_stage==='hub_ready'&&b.state==='PACKED').length===1,'LOCAL_IMPORT_SHIPMENT_ATTACH_API');
-  console.log('[VERT] rattachement confirmé API/PG ; retour atelier KOMBOX');
   if(overlayProof){
    for(const asset of [overlayProof,overlayProof.qr_fix].filter(Boolean)){
     const response=await page.request.get(BASE+asset.asset,{headers:{'cache-control':'no-cache'},maxRedirects:0});
@@ -149,6 +151,9 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
    }
    console.log('[VERT] Correctif produit servi par le runtime local ; empreinte vérifiée');
   }
+  if(!dispatched){
+  const reloaded=await ui.dossier(page);check(reloaded.boxes.filter(b=>b.unit_id===box.id&&b.reference===box.reference&&b.shipment_ref===ref&&b.shipment_stage==='hub_ready'&&b.state==='PACKED').length===1,'LOCAL_IMPORT_SHIPMENT_ATTACH_API');
+  console.log('[VERT] rattachement confirmé API/PG ; retour atelier KOMBOX');
   // A fresh iframe initially contains the frozen demo DOM. Wait for the
   // authenticated live bridge before opening the workshop, not just its nav.
   const verify=frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(box.reference)+']');
@@ -209,7 +214,21 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
   console.log('[RUNNING] R4 navigation native '+ref);
   await nav.navigateNative(page,entry.href,'LOCAL_IMPORT_R4_NATIVE_REQUIRED');
   console.log('[RUNNING] R4 Manifestes & preuves');
-  await nav.openProofPanel(page);
+  try{
+   await nav.openProofPanel(page);
+  }catch(error){
+   const state=await page.evaluate(()=>({
+    shippingBoot:typeof window.V43ShippingBoot?.mount,
+    shippingAdapter:typeof window.V43ShippingAdapter?.load,
+    shippingWriter:typeof window.V43ShippingWriter,
+    transport:typeof window.KomerceV44Transport,
+    journeyPanel:typeof window.KomerceInternationalJourneyPanel,
+    logisticsPresentation:typeof window.KomerceV44LogisticsPresentation,
+    unavailable:[...document.querySelectorAll('[role="status"]')].map(e=>e.textContent.trim()).filter(t=>/indisponible|impossible/i.test(t)).slice(0,8)
+   })).catch(()=>null);
+   console.log('[DIAG R4] '+JSON.stringify({error:String(error?.message||error).slice(0,2000),shippingAssets,shippingConsole,browserErrors,state}));
+   throw error;
+  }
   console.log('[VERT] R4 lecteur de dossier visible');
   const form=page.locator('[data-wform="boxScan"]');await form.waitFor({state:'visible',timeout:25000});check(await form.locator('[name="reference"]').inputValue()===ref&&await form.locator('[name="event_type"]').inputValue()==='HUB_HANDOVER','LOCAL_IMPORT_R4_SCAN_SCOPE');
   await page.locator('[data-carrier-box='+JSON.stringify(box.reference)+']').waitFor({state:'visible',timeout:25000});
