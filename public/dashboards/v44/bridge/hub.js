@@ -557,10 +557,11 @@
       }
     }
 
-    // Only the operational Hub agent; central and delegated consultation remain unchanged.
+    // Both operational Hub profiles: agent and Hub director with actual grants.
+    // Central and delegated consultation remain unchanged.
     let hubPostMode = 'work', hubPostFilter = null;
     function mountHubPost() {
-      if (view !== 'board' || !isAgent() || operator() || hubConsultation || !app.querySelector('.board')) return;
+      if (view !== 'board' || !(isAgent() || isDir()) || operator() || hubConsultation || !app.querySelector('.board')) return;
       app.dataset.v44MockView=hubPostMode==='operations'?'operations':hubPostMode==='follow'?'follow':'work';
       window.KomerceV44HubPost?.mount(app, hubPostMode, mode => {
         hubPostMode = mode;
