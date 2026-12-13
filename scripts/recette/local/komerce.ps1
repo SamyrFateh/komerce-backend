@@ -62,7 +62,18 @@ try{
   $state=Get-Content -LiteralPath (Join-Path $serviceHome 'state.json') -Raw|ConvertFrom-Json
   Require ($state.status -ceq 'READY' -and $state.fingerprint -ceq $ExpectedFingerprint) 'LOCAL_SERVICE_STATE_MISMATCH'
   $head=(& git.exe -C $runtime rev-parse HEAD);Require ($LASTEXITCODE -eq 0 -and $head -ceq $ExpectedSha) 'LOCAL_RUNTIME_SHA_DRIFT'
-  $dirty=@(& git.exe -C $runtime diff --name-only HEAD);Require ($LASTEXITCODE -eq 0 -and @($dirty|Where-Object {$_ -notin @('bootstrap/v44-front.js','middleware/rate-limit.js')}).Count -eq 0) 'LOCAL_RUNTIME_UNEXPECTED_DIFF'
+  $dirty=@(& git.exe -C $runtime diff --name-only HEAD);Require ($LASTEXITCODE -eq 0 -and @($dirty|Where-Object {$_ -notin @('bootstrap/v44-front.js','middleware/rate-limit.js','middleware/internal-static-guard.js')}).Count -eq 0) 'LOCAL_RUNTIME_UNEXPECTED_DIFF'
+  if($dirty -contains 'middleware/internal-static-guard.js'){
+   $rel='middleware/internal-static-guard.js'
+   $base=@(& git.exe -C $runtime show ("HEAD:"+$rel));Require ($LASTEXITCODE -eq 0) 'LOCAL_STATIC_GUARD_BASE_MISSING'
+   $anchor="        '/dashboards/v44/bridge/customs.js', '/dashboards/v44/bridge/mobile.js',"
+   $expected=($base -join "`n")
+   Require ([regex]::Matches($expected,[regex]::Escape($anchor)).Count -eq 1 -and !$expected.Contains('/dashboards/v44/bridge/logistics-presentation.js')) 'LOCAL_STATIC_GUARD_BASE_DRIFT'
+   $expected=$expected.Replace($anchor,$anchor+"`n        '/dashboards/v44/bridge/logistics-presentation.js',")
+   $actual=([IO.File]::ReadAllText((Join-Path $runtime $rel))).Replace("`r`n","`n").TrimEnd([char]10)
+   Require ($actual -ceq $expected) 'LOCAL_STATIC_GUARD_UNEXPECTED_DIFF'
+   Write-Host '[VERT] Garde static : ajout exact logistics-presentation.js uniquement'
+  }
   Require (!(Test-Path -LiteralPath (Join-Path $runtime '.env'))) 'LOCAL_RUNTIME_ENV_FILE_PRESENT'
   $listeners=@(Get-NetTCPConnection -LocalPort 3917 -State Listen)
   Require ($listeners.Count -gt 0 -and @($listeners|Where-Object {$_.LocalAddress -ne '127.0.0.1' -or $_.OwningProcess -ne $state.pid}).Count -eq 0) 'LOCAL_LISTENER_MISMATCH'
