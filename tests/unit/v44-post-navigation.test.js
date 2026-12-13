@@ -95,7 +95,7 @@ describe('Contractual mock menu',()=>{
   const roles=['admin','market_operator','agent_hub','agent_transitaire','agent_relais','finance','sourcing','support'];
   test.each(roles)('%s keeps only its defined primary entries even when a reader is missing',role=>{
     const entries=mockMenu(role,[],{});
-    expect(entries.map(x=>x.label)).toEqual(role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Mon poste','Mes exceptions','Mon historique']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique']);
+    expect(entries.map(x=>x.label)).toEqual(role==='agent_relais'?['Comptoir client','Réception & tri','Retours & SAV','Caisse & dépôts','Historique']:role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Mon poste','Mes exceptions','Mon historique']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique']);
     expect(entries.every(x=>x.page===null)).toBe(true);
   });
   test('real native readers, not fabricated access',()=>{
@@ -104,7 +104,7 @@ describe('Contractual mock menu',()=>{
       {id:'exceptions',label:'Mes exceptions',page:'hub',view:'hub-exceptions'},
       {id:'history',label:'Mon historique',page:'hub',view:'hub-history'}
     ]);
-    expect(mockMenu('agent_relais',['relay'])[2]).toMatchObject({page:'relay',view:'relay-sav'});
+    expect(mockMenu('agent_relais',['relay']).map(e=>e.view)).toEqual(['relay-tracking','relay-tri','relay-sav','relay-funds','relay-history']);
     expect(mockMenu('finance',['cash'],{financeMarkets:[]})[3].page).toBeNull();
     expect(mockMenu('finance',['cash'],{financeMarkets:['KM']})[3].view).toBe('finance-journal');
     expect(mockMenu('sourcing',['sourcing'])[3].view).toBe('sourcing-passages');
