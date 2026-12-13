@@ -134,13 +134,50 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
    check(response.ok()&&require('node:crypto').createHash('sha256').update(await response.body()).digest('hex')===overlayProof.sha256,'LOCAL_KOMBOX_OVERLAY_HTTP_DRIFT');
    console.log('[VERT] Correctif produit servi par le runtime local ; empreinte vérifiée');
   }
-  await ui.nativeDossier(frame,page,'pack:all');console.log('[RUNNING] vérification QR du carton '+box.reference);
+  // A fresh iframe initially contains the frozen demo DOM. Wait for the
+  // authenticated live bridge before opening the workshop, not just its nav.
   const verify=frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(box.reference)+']');
-  await verify.waitFor({state:'attached',timeout:15000}).catch(()=>{throw Error('LOCAL_IMPORT_SHIPMENT_VERIFY_BOX_CONTROL_MISSING');});
-  check(await verify.count()===1,'LOCAL_IMPORT_SHIPMENT_VERIFY_BOX_CONTROL_SCOPE');
-  const others=frame.locator('details.other-boxes').filter({has:verify});
-  if(await others.count()===1&&!await others.evaluate(e=>e.open))await humanClick(page,others.locator('summary').first());
-  check(await verify.isVisible(),'LOCAL_IMPORT_SHIPMENT_VERIFY_BOX_CONTROL_HIDDEN');
+  async function dispatchDiagnostic(error){
+   const info=await frame.locator('#app').evaluate((el,ref)=>{
+    const state=typeof S==='undefined'?null:S;
+    const projected=(state?.boxes||[]).filter(x=>x.id===ref).map(x=>({id:x.id,state:x.state,verified:x.verified,group:x.group,ship:x.ship}));
+    const server=(state?._hub?.boxes||[]).filter(x=>x.reference===ref).map(x=>({reference:x.reference,state:x.state,market:x.market,shipment:x.shipment}));
+    const buttons=[...el.querySelectorAll('[data-do="verify-box"]')].map(b=>({id:b.dataset.id,hidden:b.hidden,visible:!!b.getClientRects().length,disabled:b.disabled}));
+    let loadedAdapterVerified=null;
+    try{loadedAdapterVerified=window.V42Adapter.build({session:{role:'agent_hub'},board:{},dossiers:{KM:{boxes:[{reference:'PROJECTION-TEST',state:'PACKED',contents:[]}]}}}).boxes[0].verified;}catch{}
+    return {hydrated:!!state?._hub,actor:state?.actor,canWrite:state?._hub?.canWrite,consultation:state?._context?.consultation,view:typeof view==='undefined'?null:view,filter:typeof filter==='undefined'?null:filter,packFilter:typeof packFilter==='undefined'?null:packFilter,loadedAdapterVerified,projected,server,headings:[...el.querySelectorAll('h1,h2')].slice(0,12).map(x=>x.textContent.trim()),workshopOptions:[...el.querySelectorAll('#packFilter option')].map(o=>({value:o.value,selected:o.selected})),cards:[...el.querySelectorAll('.workspace-box b.code')].map(x=>x.textContent.trim()).filter(x=>x===ref),buttons:buttons.filter(x=>x.id===ref),liveAux:!!el.querySelector('[data-r1-aux]')};
+   },box.reference,{timeout:3000}).catch(()=>null);
+   console.log('[DIAG KOMBOX] '+JSON.stringify({error:String(error?.message||error).slice(0,1000),info}));
+   const name='10-dispatch-diagnostic-'+Date.now();try{await shot(director,name);console.log('[DIAG KOMBOX CAPTURE] '+name+'.png');}catch{}
+  }
+  try{
+   await frame.locator('[data-r1-aux]').waitFor({state:'attached',timeout:20000});
+   console.log('[VERT] projection Hub vivante chargée');
+   const title=frame.getByRole('heading',{name:'Atelier multi-KOMBOX',exact:true});
+   await ui.nativeDossier(frame,page,'pack:all');
+   try{await title.waitFor({state:'visible',timeout:5000});}
+   catch(e){
+    // Re-open through the board once if a late shell context refresh closed
+    // the tab. This is navigation only, before any dispatch write.
+    const board=frame.getByRole('navigation',{name:'Dossiers ouverts'}).getByRole('button',{name:'Tableau',exact:true});
+    await humanClick(page,board);
+    const tile=frame.locator('#app [data-do="open"][data-id="pack:all"]');
+    await tile.waitFor({state:'visible',timeout:15000});
+    check(await tile.count()===1,'LOCAL_IMPORT_SHIPMENT_PACK_TILE_SCOPE');
+    await humanClick(page,tile);
+    await title.waitFor({state:'visible',timeout:15000});
+   }
+   const filterControl=frame.locator('#packFilter');
+   await filterControl.waitFor({state:'visible',timeout:10000});
+   check(await filterControl.count()===1,'LOCAL_IMPORT_SHIPMENT_PACK_FILTER_SCOPE');
+   if(await filterControl.inputValue()!=='ALL')await humanSelect(page,filterControl,'ALL');
+   console.log('[RUNNING] vérification QR du carton '+box.reference);
+   await verify.waitFor({state:'attached',timeout:10000}).catch(()=>{throw Error('LOCAL_IMPORT_SHIPMENT_VERIFY_BOX_CONTROL_MISSING');});
+   check(await verify.count()===1,'LOCAL_IMPORT_SHIPMENT_VERIFY_BOX_CONTROL_SCOPE');
+   const others=frame.locator('details.other-boxes').filter({has:verify});
+   if(await others.count()===1&&!await others.evaluate(e=>e.open))await humanClick(page,others.locator('summary').first());
+   check(await verify.isVisible(),'LOCAL_IMPORT_SHIPMENT_VERIFY_BOX_CONTROL_HIDDEN');
+  }catch(e){await dispatchDiagnostic(e);throw e;}
   await ui.manualScan(frame,page);const dispatchCode=scenario==='N36'?label[0].short_alias:label[0].qr_value;await humanFill(page,frame.locator('#boxScan'),dispatchCode);
   await gesture('dispatch-'+box.id,API+'/boxes/'+box.id+'/advance',frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(box.reference)+']'),b=>equal(b,{to_state:'DISPATCHED',box_qr_scan:dispatchCode,label_applied_confirmed:true}));
   check((await boxState(box))[0]?.state==='DISPATCHED'&&(await ship(ref))[0]?.stage==='hub_ready'&&(await scanRead(id,box)).length===0,'LOCAL_IMPORT_SHIPMENT_DISPATCH_PG');
