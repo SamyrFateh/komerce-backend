@@ -11,11 +11,11 @@ const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node
 const check=(v,c)=>{if(!v)throw Error(c);};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function verify({report:r,marker,context,journal,dir,identity}){
- check(r.schema==='G6_LOCAL_STOCK_V1'&&r.scenario_id==='M06'&&r.market==='KM'&&r.configuration==='C04'&&r.run_id===marker.run_id&&r.sha===identity.sha&&r.db_fingerprint===identity.db_fingerprint&&r.verdict==='BLOCKED'&&['HUB_PO','HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS'].includes(r.failure?.stage)&&r.certified===false&&r.external_effects===false&&r.environment==='LOCAL_TECHNICAL_ONLY','LOCAL_C04_RESUME_REPORT');
+ check(r.schema==='G6_LOCAL_STOCK_V1'&&r.scenario_id==='M06'&&r.market==='KM'&&r.configuration==='C04'&&r.run_id===marker.run_id&&r.sha===identity.sha&&r.db_fingerprint===identity.db_fingerprint&&r.verdict==='BLOCKED'&&['HUB_PO','HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(r.failure?.stage)&&r.certified===false&&r.external_effects===false&&r.environment==='LOCAL_TECHNICAL_ONLY','LOCAL_C04_RESUME_REPORT');
  const state=journal.inspect(path.join(dir,'journal'),context);
- const stage=r.failure.stage,customs=stage==='M06_CUSTOMS',forwarding=customs||stage==='M06_FORWARDER',shipping=forwarding||stage==='M06_SHIPMENT_HANDOVER',packing=shipping||stage==='M06_DIRECT_COMBOX',purchased=packing||stage==='M06_RECEIVING',completed=['BUYER','RELAY_CASH',...(stage==='HUB_PO'?[]:['HUB_PO']),...(purchased?['HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION']:[]),...(packing?['M06_RECEIVING']:[]),...(shipping?['M06_DIRECT_COMBOX']:[]),...(forwarding?['M06_SHIPMENT_HANDOVER']:[]),...(customs?['M06_FORWARDER']:[])];
+ const stage=r.failure.stage,sav=stage==='M06_SAV_ORACLE',customs=sav||stage==='M06_CUSTOMS',forwarding=customs||stage==='M06_FORWARDER',shipping=forwarding||stage==='M06_SHIPMENT_HANDOVER',packing=shipping||stage==='M06_DIRECT_COMBOX',purchased=packing||stage==='M06_RECEIVING',completed=['BUYER','RELAY_CASH',...(stage==='HUB_PO'?[]:['HUB_PO']),...(purchased?['HUB_COMMITMENT','M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION']:[]),...(packing?['M06_RECEIVING']:[]),...(shipping?['M06_DIRECT_COMBOX']:[]),...(forwarding?['M06_SHIPMENT_HANDOVER']:[]),...(customs?['M06_FORWARDER']:[]),...(sav?['M06_CUSTOMS','M06_RELAY_RECEIPT','M06_CLIENT_PICKUP']:[])];
  check(state.pending?.stage_id===stage&&equal(state.completed.map(x=>x.stage_id),completed)&&equal(state.order,{order_id:r.order.id,order_reference:r.order.reference})&&r.steps?.length===completed.length,'LOCAL_C04_RESUME_JOURNAL');
- for(let i=0;i<completed.length;i++){const s=r.steps[i],c=state.completed[i],bytes=fs.readFileSync(path.join(dir,'evidence',c.stage_id+'.json')),e=JSON.parse(bytes);check(s.id===c.stage_id&&s.state==='PASS'&&s.evidence_sha256===c.evidence_sha256&&hash(bytes)===c.evidence_sha256&&equal(e.context,context)&&equal(e.order,r.order)&&equal(e.proof,s.proof)&&hash(fs.readFileSync(path.join(dir,['01-buyer.png','02-cash.png','03-po.png','04-commitment.png','06-c04-purchases.png','06-c04-payment-authorizations.png','07-receipts.png','09-packed.png','10-handover.png','11-arrived.png'][i])))===s.proof.screenshot,'LOCAL_C04_RESUME_EVIDENCE');}
+ for(let i=0;i<completed.length;i++){const s=r.steps[i],c=state.completed[i],bytes=fs.readFileSync(path.join(dir,'evidence',c.stage_id+'.json')),e=JSON.parse(bytes);check(s.id===c.stage_id&&s.state==='PASS'&&s.evidence_sha256===c.evidence_sha256&&hash(bytes)===c.evidence_sha256&&equal(e.context,context)&&equal(e.order,r.order)&&equal(e.proof,s.proof)&&(c.stage_id==='M06_CLIENT_PICKUP'?s.proof.credential_recorded===false&&s.proof.independent_pg_readback===true:hash(fs.readFileSync(path.join(dir,['01-buyer.png','02-cash.png','03-po.png','04-commitment.png','06-c04-purchases.png','06-c04-payment-authorizations.png','07-receipts.png','09-packed.png','10-handover.png','11-arrived.png','12-local-delivery.png','13-relay-receipt.png'][i])))===s.proof.screenshot),'LOCAL_C04_RESUME_EVIDENCE');}
  check(r.steps[0].proof.oracle?.basket_exact===true&&equal(r.steps[1].proof.oracle,{paid:true,cash_count:1,control_count:1}),'LOCAL_C04_RESUME_PREFIX');
  const w=r.writes,log=fs.readFileSync(path.join(dir,'writes.jsonl'),'utf8').trim().split(/\r?\n/).map(JSON.parse);
  const prefix=[{key:'checkout',endpoint:'/api/orders',http:[201]},{key:'cash',endpoint:'/api/admin/workspaces/operations/market/KM/orders/'+r.order.reference+'/confirm-cash',http:[200,201]}];
@@ -56,7 +56,7 @@ function verify({report:r,marker,context,journal,dir,identity}){
   shipment={physical,box_id:box.id,label_ids:labelIds,dispatched};
   if(forwarding){
    const proof=r.steps[8].proof,departure=r.departure,sh=departure?.shipments?.[0];
-   check((customs?r.failure.reason==='LOCAL_CUSTOMS_BINDING_DRIFT':['LOCAL_STOCK_UI_TIMEOUT','LOCAL_STOCK_EXECUTION_FAILURE','LOCAL_FORWARDER_NATIVE_FORM_FAILURE'].includes(r.failure.reason))&&departure.shipments.length===1&&proof.shipments?.length===1&&equal(proof.shipments,departure.shipments)&&sh.box_id===box.id&&sh.box_ref===box.reference&&sh.stage==='handed_over'&&sh.units===3&&/^EXP-\d{4}-\d{4,}$/.test(sh.shipment_ref)&&Boolean(r.transport)===customs&&!r.customs&&!r.pickup,'LOCAL_C04_RESUME_FORWARDER_EVIDENCE');
+   check((sav?['G6_N35_PRODUCT_GAP_NO_REAL_COST_ALLOCATIONS','LOCAL_STOCK_UI_TIMEOUT','LOCAL_STOCK_EXECUTION_FAILURE'].includes(r.failure.reason):customs?r.failure.reason==='LOCAL_CUSTOMS_BINDING_DRIFT':['LOCAL_STOCK_UI_TIMEOUT','LOCAL_STOCK_EXECUTION_FAILURE','LOCAL_FORWARDER_NATIVE_FORM_FAILURE'].includes(r.failure.reason))&&departure.shipments.length===1&&proof.shipments?.length===1&&equal(proof.shipments,departure.shipments)&&sh.box_id===box.id&&sh.box_ref===box.reference&&sh.stage==='handed_over'&&sh.units===3&&/^EXP-\d{4}-\d{4,}$/.test(sh.shipment_ref)&&Boolean(r.transport)===customs&&Boolean(r.customs)===sav&&Boolean(r.pickup)===sav,'LOCAL_C04_RESUME_FORWARDER_EVIDENCE');
    check(departure.parcel_items?.length===3&&departure.parcel_items.every(x=>x.parcel_status==='shipped'&&Number(x.qty_shipped)===1&&Number(x.quantity)===1)&&equal([...new Set(departure.parcel_items.map(x=>x.parcel_id))],proof.parcel_ids),'LOCAL_C04_RESUME_FORWARDER_PARCEL_EVIDENCE');
    const r4='/api/admin/workspaces/shipping-customs/market/KM/international/'+sh.shipment_ref;
    prefix.push({key:'handover-scan-'+box.id,endpoint:r4+'/box-scan',http:[201]},{key:'handover-'+box.id,endpoint:r4+'/transition',http:[200]});
@@ -66,11 +66,25 @@ function verify({report:r,marker,context,journal,dir,identity}){
     const history=expectedHistory(sh,arr.forwarder_actor_id,STEPS.length);
     check(equal(arr.events,history.events)&&arr.custody?.length===history.scans.length&&arr.custody.every((x,i)=>Object.entries(history.scans[i]).every(([k,v])=>x[k]===v)&&x.box_unit_id===box.id&&x.physical_unit_id===box.id&&x.target_type==='COMBOX'&&x.short_alias===arr.custody[0].short_alias),'LOCAL_C04_RESUME_TRANSPORT_HISTORY');
     for(const step of STEPS)prefix.push({key:'carrier-'+sh.shipment_id+'-'+step.key,endpoint:r4+'/'+step.verb,http:[step.verb==='box-scan'?201:200]});
+    if(sav){
+     const u=r.customs?.shipments?.[0],cp=r.steps[10].proof,rr=r.steps[11].proof,pp=r.steps[12].proof,cs=require('./campaign-import-customs');
+     check(r.customs.shipments.length===1&&equal(r.customs.shipments,cp.shipments)&&equal(r.customs.parcel_items,t.parcel_items)&&u.stage==='local_delivery'&&u.shipment_id===sh.shipment_id&&u.box_id===box.id&&u.customs_id&&u.customs_reference&&u.customs_actor_id&&u.customs_paid_kmf===0&&equal(u.events,cs.expectedEvents(arr,u.customs_actor_id,sh.actor_id,cs.STEPS.length))&&equal(u.custody,arr.custody),'LOCAL_C04_RESUME_CUSTOMS_EVIDENCE');
+     for(const step of cs.STEPS)prefix.push({key:'customs-'+sh.shipment_id+'-'+step.key,endpoint:step.verb==='create'?'/api/admin/workspaces/shipping-customs/market/KM/customs/shipments':r4+'/'+step.verb,http:[step.verb==='create'?201:200]});
+     check(rr.shipments?.length===1&&rr.shipments[0].shipment_id===sh.shipment_id&&rr.shipments[0].box_id===box.id&&rr.shipments[0].units===3&&rr.shipments[0].receipt_ids?.length>0&&equal(rr.ordinals,[1,2,3])&&equal(pp,r.pickup)&&pp.order_status==='collected'&&pp.units===3&&equal(pp.ordinals,[1,2,3])&&pp.collection_scan_id&&pp.supplier_execution_rows===0,'LOCAL_C04_RESUME_PICKUP_EVIDENCE');
+     prefix.push({key:'relay-receipt-'+sh.shipment_id,endpoint:api+'/relay-shipments/'+sh.shipment_ref+'/receive',http:[201]});
+     const pickup='/api/pickup/client-session';
+     prefix.push({key:'credential',endpoint:pickup+'/credential',http:[201]},{key:'open',endpoint:pickup+'/open',http:[200]});
+     const first=w[prefix.length]?.endpoint||'',m=/^\/api\/pickup\/client-session\/([a-f0-9-]{36})\/scan$/i.exec(first);
+     check(m,'LOCAL_C04_RESUME_PICKUP_SESSION');
+     for(let i=1;i<=3;i++)prefix.push({key:'scan-'+i,endpoint:pickup+'/'+m[1]+'/scan',http:[200]});
+     prefix.push({key:'confirm',endpoint:pickup+'/'+m[1]+'/confirm',http:[200]});
+     shipment.pickup_session_id=m[1];
+    }
    }
   }
  }
  check(Array.isArray(w)&&w.length===prefix.length&&log.length===w.length&&w.every((x,i)=>x.state==='HTTP_ACK'&&x.key===prefix[i].key&&x.endpoint===prefix[i].endpoint&&prefix[i].http.includes(x.http)&&log[i].key===x.key&&log[i].endpoint===x.endpoint&&Number.isFinite(Date.parse(log[i].time))),'LOCAL_C04_RESUME_UNCERTAIN_WRITE');
- return {pending:state.pending,prepareCount:prepared,stage,receipt:packing?r.steps[6].proof:null,shipment,departure:forwarding?r.departure:null,transport:customs?r.transport:null};
+ return {pending:state.pending,prepareCount:prepared,stage,receipt:packing?r.steps[6].proof:null,shipment,departure:forwarding?r.departure:null,transport:customs?r.transport:null,customs:sav?r.customs:null,pickup:sav?r.pickup:null};
 }
 async function assertNoDownstream(q,id,stage){
  const [z]=await q(`SELECT
@@ -81,7 +95,7 @@ async function assertNoDownstream(q,id,stage){
  (SELECT count(*)::int FROM manual_purchase_executions WHERE purchase_order_id IN (SELECT pl.purchase_order_id FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1)) executions,
  (SELECT count(*)::int FROM supplier_execution_orders WHERE purchase_order_id IN (SELECT pl.purchase_order_id FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1)) external_orders,
  (SELECT count(*)::int FROM supplier_execution_payments WHERE purchase_order_id IN (SELECT pl.purchase_order_id FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1)) external_payments`,[id]);
- const shipping=['M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS'].includes(stage),packing=shipping||stage==='M06_DIRECT_COMBOX',purchased=packing||stage==='M06_RECEIVING';
+ const shipping=['M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(stage),packing=shipping||stage==='M06_DIRECT_COMBOX',purchased=packing||stage==='M06_RECEIVING';
  check(z&&Object.entries(z).every(([k,n])=>k==='receipts'&&packing?[0,3].includes(n):n===(purchased?(k==='authorizations'?6:k==='executions'?3:k==='allocations'&&packing?3:0):0)),'LOCAL_C04_RESUME_DOWNSTREAM_EFFECT');
  if(packing&&!shipping){
   const [down]=await q(`SELECT (SELECT count(*)::int FROM hub_scan_labels l JOIN hub_purchase_allocations a ON a.id=l.allocation_id WHERE a.order_id=$1) labels,(SELECT count(*)::int FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$1 AND p.operation_type<>'RECEIVE') placements`,[id]);
