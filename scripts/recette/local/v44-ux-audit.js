@@ -50,7 +50,7 @@ async function run({env,identity,attest}){
  const vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
  const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,options:'-c default_transaction_read_only=on',statement_timeout:8000});
  const dir=fs.mkdtempSync(path.join(env.KOMERCE_RECIPE_CACHE,'v44-ux-'+identity.sha.slice(0,9)+'-'));
- const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},scope:hubOnly?'HUB_AND_SUPERVISION_READONLY_ONLY':mockOnly?'MOCK_PRIMARY_MENU':'FULL_CENSUS',verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.']};
+ const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},scope:hubOnly?'HUB_AND_SUPERVISION_READONLY_ONLY':mockOnly?'MOCK_PRIMARY_MENU':'FULL_CENSUS',verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.',...(hubOnly?['Direction: native authorized page entry validates presentation independently; sidebar navigation is not certified by this targeted run.']:[])]};
  const save=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
  let browser;
  try{
@@ -102,15 +102,14 @@ async function run({env,identity,attest}){
       const row={actor:tag,role,key:'hub',market:null,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
       const model=compose(role,caps.destinations);
       let step='hub-navigation';
+      // Test presentation independently using the shell's native, authorized
+      // page entry. Sidebar navigation of direction remains a separate proof.
       const navigate=async key=>{
-       const group=model?.groups.find(g=>g.keys.includes(key));
-       check(group,'LOCAL_AUDIT_HUB_NOT_AUTHORIZED');
-       const extra=sidebar.locator('[data-v44-authorized-access]');
-       if(!await extra.evaluate(n=>n.open))await extra.locator('summary').click();
-       await domainNav.locator('button[data-km-click="'+"kmOpenDomain('"+group.id+"')"+'"]').click();
-       const target=sidebar.locator('[aria-label="Rubriques du domaine"] button[data-km-click="'+"changePage('"+key+"')"+'"]').first();
-       await target.waitFor({state:'visible'});
-       await target.click();
+       check(caps.destinations.includes(key),'LOCAL_AUDIT_HUB_NOT_AUTHORIZED');
+       const response=await page.goto('/admin?v44_audit='+encodeURIComponent(key)+'#page='+encodeURIComponent(key));
+       check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_AUDIT_NOT_V44');
+       await page.locator('#v44-r0-curtain').waitFor({state:'detached'});
+       await sidebar.waitFor({state:'visible'});
       };
       try{
        const group=model?.groups.find(g=>g.keys.includes('hub'));
@@ -159,11 +158,14 @@ async function run({env,identity,attest}){
         step='follow';await app.locator('[data-hub-post-view="follow"]').click();
         check(JSON.stringify((await lanes()).map(l=>l.title))===JSON.stringify(titles.slice(5)),'LOCAL_AUDIT_HUB_FOLLOW_DRIFT');
         await snapshot('follow');
-        for(const [id,heading] of [['incoming','Réceptions attendues'],['present','Articles en garde au Hub'],['records','Dossiers Hub']]){
-         step=id;await app.locator('[data-do="hub-review-tab"][data-id="'+id+'"]').click();
-         await app.getByRole('heading',{name:heading,exact:true}).waitFor({state:'visible'});
-         await snapshot(id);
-        }
+        // The frozen V44 has a native period selector, not V43 review tabs.
+        step='period-future';await app.locator('[data-hub-post-view="work"]').click();
+        await app.locator('#v44HubPeriod').selectOption('future');
+        await app.locator('.board > .lane h3').filter({hasText:'Réceptions attendues'}).waitFor({state:'visible'});
+        check(JSON.stringify((await lanes()).map(l=>l.title))===JSON.stringify(['Réceptions attendues']),'LOCAL_AUDIT_HUB_FUTURE_DRIFT');
+        await snapshot('future');
+        step='period-today';await app.locator('#v44HubPeriod').selectOption('today');
+        await app.locator('.board > .lane').nth(5).waitFor({state:'visible'});
         step='return';await sidebar.locator('[data-v44-mock-entry="post"]').click();
         await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44MockView==='work');
         await snapshot('return',true);
@@ -175,7 +177,7 @@ async function run({env,identity,attest}){
        }
        check(!blocked.length&&!errors.length&&!http.length,'LOCAL_AUDIT_HUB_NETWORK_OR_RENDER_ERROR');
        row.verdict='PASS';
-      }catch(e){row.verdict='FAIL';row.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'HUB_NAVIGATION_OR_RENDER_FAILED';row.step=step;row.errorType=e.name;try{row.failureCapture=tag+'-hub-failure.png';await page.screenshot({path:path.join(dir,row.failureCapture),animations:'disabled',timeout:5000});}catch{}}
+      }catch(e){row.verdict='FAIL';row.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'HUB_NAVIGATION_OR_RENDER_FAILED';row.step=step;row.errorType=e.name;row.visibleNavigation=await sidebar.locator('button').evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>({label:n.textContent.trim(),current:n.getAttribute('aria-current')}))).catch(()=>[]);try{row.failureCapture=tag+'-hub-failure.png';await page.screenshot({path:path.join(dir,row.failureCapture),animations:'disabled',timeout:5000});}catch{}}
       row.http=http;row.blocked=blocked;row.pageErrors=errors.length;row.externalBlocked=external;
       console.log('['+row.verdict+'] '+tag+' HUB '+(row.step||'')+' '+(row.reason||''));save();
       if(role==='admin'){
@@ -202,7 +204,7 @@ async function run({env,identity,attest}){
         }
         check(blocked.length===start.blocked&&errors.length===start.errors&&http.length===start.http,'LOCAL_AUDIT_OPS_NETWORK_OR_RENDER_ERROR');
         opsRow.verdict='PASS';
-       }catch(e){opsRow.verdict='FAIL';opsRow.step=step;opsRow.errorType=e.name;opsRow.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'OPS_NAVIGATION_OR_RENDER_FAILED';try{opsRow.failureCapture=tag+'-ops-failure.png';await page.screenshot({path:path.join(dir,opsRow.failureCapture),animations:'disabled',timeout:5000});}catch{}}
+       }catch(e){opsRow.verdict='FAIL';opsRow.step=step;opsRow.errorType=e.name;opsRow.visibleNavigation=await sidebar.locator('button').evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>({label:n.textContent.trim(),current:n.getAttribute('aria-current')}))).catch(()=>[]);opsRow.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'OPS_NAVIGATION_OR_RENDER_FAILED';try{opsRow.failureCapture=tag+'-ops-failure.png';await page.screenshot({path:path.join(dir,opsRow.failureCapture),animations:'disabled',timeout:5000});}catch{}}
        opsRow.http=http.slice(start.http);opsRow.blocked=blocked.slice(start.blocked);opsRow.pageErrors=errors.length-start.errors;
        console.log('['+opsRow.verdict+'] '+tag+' SUPERVISION '+(opsRow.step||'')+' '+(opsRow.reason||''));save();
       }
