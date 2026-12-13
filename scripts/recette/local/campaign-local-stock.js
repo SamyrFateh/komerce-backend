@@ -99,7 +99,8 @@ async function run(args){
  check(imported.verdict==='LOCAL_N33_CHECKOUT_TECHNICAL_ONLY'&&imported.variant_mode==='IMPORT'&&imported.order?.id&&imported.order.id!==local.order.id&&imported.sha===local.sha&&imported.db_fingerprint===local.db_fingerprint,'LOCAL_N33_IMPORT_LEG_INCOMPLETE');
  return {...imported,verdict:'LOCAL_N33_TWO_VARIANT_PATHS_TECHNICAL_ONLY',variant_mode:'BOTH',variant_legs:[local,imported],full_chain_certified:false};
 }
-async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null,isolatedN26a=null,admissionOnly=false,inlineRefusals=[],inlineIsolatedN38=null,resumeC04=false}){
+async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configuration=null,importPrefix=false,variantMode=null,isolatedN38=null,isolatedN27=null,isolatedN26a=null,admissionOnly=false,inlineRefusals=[],inlineIsolatedN38=null,resumeC04=false,resumeN16=false}){
+ const resuming=resumeC04||resumeN16;
  const inline=require('./campaign-inline-refusals');
  check(Array.isArray(inlineRefusals)&&inlineRefusals.every(p=>inline.PROFILES.includes(p))&&new Set(inlineRefusals).size===inlineRefusals.length&&(!inlineRefusals.length||market==='KM'&&!admissionOnly&&(scenario==='M01'&&configuration==='C01'&&importPrefix&&inlineRefusals.every(p=>inline.sourceKey(p)===inline.SOURCE)||['N21','N22'].includes(scenario)&&!importPrefix&&inlineRefusals.every(p=>inline.sourceKeys(p).includes(scenario+'-KM'))||scenario==='N26b'&&!importPrefix&&inlineRefusals.every(p=>p==='N25')||scenario==='N32'&&!importPrefix&&inlineRefusals.every(p=>p==='N30'))),'LOCAL_INLINE_REFUSAL_ADMISSION_SCOPE');
  check(!inlineRefusals.includes('N38')||inline.validIsolatedN38(inlineIsolatedN38,identity,market),'LOCAL_INLINE_N38_ISOLATED_REQUIRED');
@@ -128,28 +129,29 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  const q=async(s,p=[])=>(await db.query(s,p)).rows;
  const lock=path.join(cache,'g6-local-M02-pending-'+identity.db_fingerprint+'.json');
  check(!resumeC04||c04&&!admissionOnly&&!inlineRefusals.length,'LOCAL_C04_RESUME_SCOPE');
- check(resumeC04?fs.existsSync(lock):admissionOnly||!fs.existsSync(lock),'LOCAL_M02_PREVIOUS_INTENT_RECONCILE_FIRST');
- const marker=resumeC04?JSON.parse(fs.readFileSync(lock,'utf8')):null;
- if(marker)check(/^[a-f0-9-]{36}$/.test(marker.run_id)&&marker.sha===identity.sha&&marker.db_fingerprint===identity.db_fingerprint&&path.resolve(marker.report)===path.join(cache,'g6-local-M06-'+marker.run_id,'journey.json'),'LOCAL_C04_RESUME_MARKER');
+ check(!resumeN16||!resumeC04&&scenario==='N16'&&market==='KM'&&importPrefix&&!admissionOnly&&!inlineRefusals.length,'LOCAL_N16_RESUME_SCOPE');
+ check(resuming?fs.existsSync(lock):admissionOnly||!fs.existsSync(lock),'LOCAL_M02_PREVIOUS_INTENT_RECONCILE_FIRST');
+ const marker=resuming?JSON.parse(fs.readFileSync(lock,'utf8')):null;
+ if(marker)check(/^[a-f0-9-]{36}$/.test(marker.run_id)&&marker.sha===identity.sha&&marker.db_fingerprint===identity.db_fingerprint&&path.resolve(marker.report)===path.join(cache,'g6-local-'+scenario+'-'+marker.run_id,'journey.json'),'LOCAL_C04_RESUME_MARKER');
  const runId=marker?.run_id||randomUUID(),out=path.join(cache,(admissionOnly?'g6-admission-':'g6-local-')+scenario+'-'+runId);
  if(!marker)fs.mkdirSync(out);const report=marker?JSON.parse(fs.readFileSync(marker.report,'utf8')):{schema:'G6_LOCAL_STOCK_V1',scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TECHNICAL_ONLY',certified:false,external_effects:false,steps:[],writes:[],verdict:'NOT_PROVEN',...(multi?{variant_mode:variantMode}:{})};
- let resumeReady=!resumeC04;
+ let resumeReady=!resuming;
  const save=()=>{if(resumeReady)fs.writeFileSync(path.join(out,'journey.json'),JSON.stringify(report,null,2));};
  const journal=require('./recipe-journal'),{graphFor}=require('../canonical/stage-registry');
  const context={contract:'G6-LOCAL-CANONICAL-v2',cell_key:c04?'M06-C04-KM':['N26a','N26b'].includes(scenario)?'N26-'+scenario+'-'+MARKET:cancelEdge?'N39-'+scenario+'-'+MARKET:importEdge?scenario+'-'+MARKET:mixed?'M03-C05-KM':importing?[(MARKET==='KM'?'M01':MARKET==='CM'?'M04':'M05'),configuration,MARKET].join('-'):scenario+'-'+MARKET,scenario_id:scenario,market:MARKET,run_id:runId,sha:identity.sha,db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
  const journalDir=path.join(out,'journal'),evidenceDir=path.join(out,'evidence');
- if(!resumeC04){if(!stockEdge&&!priceEdge)journal.create(journalDir,context);fs.mkdirSync(evidenceDir);}
- let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=resumeC04,intent=null,basket=null,secondOrder=null,foreignOrder=null,foreignArticle=null,heldCustoms=null,zeroStock=null,n04Baseline=null;
- const retained=resumeC04?require('./campaign-c04-resume').verify({report,marker,context,journal,dir:out,identity}):null;
+ if(!resuming){if(!stockEdge&&!priceEdge)journal.create(journalDir,context);fs.mkdirSync(evidenceDir);}
+ let browser,order,phase='PREFLIGHT',fixture,scope,lockHeld=resuming,intent=null,basket=null,secondOrder=null,foreignOrder=null,foreignArticle=null,heldCustoms=null,zeroStock=null,n04Baseline=null;
+ const retained=resuming?require(resumeN16?'./campaign-n16-resume':'./campaign-c04-resume').verify({report,marker,context,journal,dir:out,identity}):null;
  const hubOverlay=env.KOMERCE_RECIPE_HUB_OVERLAY_SHA256||null;
- check(!hubOverlay||resumeC04&&retained?.stage==='M06_SHIPMENT_HANDOVER'&&/^[a-f0-9]{64}$/.test(hubOverlay),'LOCAL_KOMBOX_OVERLAY_SCOPE');
+ check(!hubOverlay||(resumeC04&&retained?.stage==='M06_SHIPMENT_HANDOVER'||resumeN16&&retained?.stage==='HUB_KOMBOX_DIRECT')&&/^[a-f0-9]{64}$/.test(hubOverlay),'LOCAL_KOMBOX_OVERLAY_SCOPE');
  const qrOverlay=env.KOMERCE_RECIPE_HUB_QR_OVERLAY_SHA256||null;
  check(!qrOverlay||hubOverlay&&/^[a-f0-9]{64}$/.test(qrOverlay),'LOCAL_KOMBOX_QR_OVERLAY_SCOPE');
  const overlayProof=hubOverlay?{base_sha:identity.sha,fix_sha:'414ed7ce72d1c44c4b4e1adb1ab098738f32e74d',previous_fix_sha:'9c2a127c9ddcb48859795c5e98aa0f854f69d1ba',asset:'/dashboards/v43/hub/v42-adapter.js',sha256:hubOverlay,...(qrOverlay?{qr_fix:{fix_sha:'f012165cb057a840c74b7b7dd2977a2371ea06f5',asset:'/dashboards/v44/bridge/hub.js',sha256:qrOverlay}}:{})}:null;
  if(retained){order=report.order;intent=retained.pending;phase=retained.stage;}
  const matches=(b,relay,quote,partial=false)=>(importing||multi)?importBasket.matchesBasket(b,basket,relay,quote,{partial}):matchesCheckout(b,fixture,relay,quote);
  const stageId=id=>c04?({HUB_SHIPMENT:'M06_SHIPMENT_HANDOVER',FORWARDER:'M06_FORWARDER',CUSTOMS:'M06_CUSTOMS',RELAY_RECEIPT:'M06_RELAY_RECEIPT',CLIENT_PICKUP:'M06_CLIENT_PICKUP'}[id]||id):id;
- const stage=(raw)=>{const id=stageId(raw);phase=id;if(!(retained?.stage===id&&intent?.stage_id===id&&['HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(id)))intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
+ const stage=(raw)=>{const id=stageId(raw);phase=id;if(!(retained?.stage===id&&intent?.stage_id===id&&['HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE','HUB_KOMBOX_DIRECT'].includes(id)))intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
  const pass=(raw,proof)=>{const id=stageId(raw);
   check(intent?.stage_id===id&&order?.id&&order.reference,'LOCAL_STOCK_STAGE_PROOF_SCOPE');
   if(overlayProof)proof={...proof,runtime_overlay:overlayProof};
@@ -308,7 +310,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     }
     check(accounts.hub,'LOCAL_N32_PREREQ_RESTRICTED_HUB');
    }
-  }else scope=pickActorScope(resumeC04?eligiblePairs.filter(x=>['user_id','relais_id','agent_id'].every(k=>x[k]===report.actor_scope[k])):eligiblePairs,vault,MARKET);
+  }else scope=pickActorScope(resuming?eligiblePairs.filter(x=>['user_id','relais_id','agent_id'].every(k=>x[k]===report.actor_scope[k])):eligiblePairs,vault,MARKET);
   accounts.client=vault[scope.client_email];accounts.relay=vault[scope.agent_email];
   if(savEdge){
    check(/@komerce\.test$/i.test(scope.client_email)&&/@komerce\.test$/i.test(scope.agent_email),'LOCAL_SAV_MARKED_ACTORS_REQUIRED');
@@ -361,7 +363,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     }
     check(basket.length===3&&new Set(basket.map(x=>x.supplier_id)).size===3,'LOCAL_C04_EXACT_BASKET');
     if(resumeC04){const shape=b=>b.map(({available,...rest})=>rest).sort((a,b)=>a.sku_id.localeCompare(b.sku_id));check(deep(shape(basket),shape(report.basket)),'LOCAL_C04_RESUME_BASKET_DRIFT');basket=report.basket;}
-   }else{basket=await importBasket.resolveImportBasket({db,req,market:MARKET,config:importEdge?'C01':configuration,quantity:['N15','N20'].includes(scenario)?2:1,getDetail:async id=>{const response=await fetch(BASE+'/api/products/'+id+'/detail?market='+MARKET,{redirect:'error'});check(response.ok,'LOCAL_IMPORT_PUBLIC_DETAIL_HTTP');return response.json();}});}
+   }else if(resumeN16){basket=report.basket;check(Array.isArray(basket)&&basket.length===1&&basket[0].fulfillment_source==='IMPORT','LOCAL_N16_RESUME_BASKET');}else{basket=await importBasket.resolveImportBasket({db,req,market:MARKET,config:importEdge?'C01':configuration,quantity:['N15','N20'].includes(scenario)?2:1,getDetail:async id=>{const response=await fetch(BASE+'/api/products/'+id+'/detail?market='+MARKET,{redirect:'error'});check(response.ok,'LOCAL_IMPORT_PUBLIC_DETAIL_HTTP');return response.json();}});}
    if(scenario==='N15'){
     const rows=await q(`SELECT a.id allocation_id,a.order_id,u.id receipt_unit_id,l.id label_id,l.qr_value,o.relais_id
       FROM hub_purchase_allocations a JOIN orders o ON o.id=a.order_id
@@ -393,10 +395,10 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    }
    const directors=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='agent_hub' AND u.email=$1",[defaults?.director?.email]);
    check(directors.length===1&&defaults.director.password,'LOCAL_IMPORT_DIRECTOR_MARKED_REQUIRED');accounts.director={...defaults.director,id:directors[0].id};
-   if(c04||scenario==='N12'||activeInline.includes('N12')){
+   if(c04||scenario==='N16'||scenario==='N12'||activeInline.includes('N12')){
     const restricted=await q("SELECT u.id,u.email FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role='agent_hub' AND u.email=$1",[defaults?.hub?.email]);
     const valid=restricted.length===1&&defaults?.hub?.password&&restricted[0].id!==directors[0].id;
-    if(c04)check(valid,'LOCAL_C04_PACKING_AGENT_MARKED_REQUIRED');
+    if(c04||scenario==='N16')check(valid,'LOCAL_PACKING_AGENT_MARKED_REQUIRED');
     if(scenario==='N12')check(valid,'LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB');
     if(valid)accounts.hub={...defaults.hub,id:restricted[0].id};else if(activeInline.includes('N12')){activeInline.splice(activeInline.indexOf('N12'),1);(report.inline_skipped??={}).N12='LOCAL_N12_PREREQ_MISSING_RESTRICTED_HUB';save();}
    }
@@ -453,10 +455,10 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   if(admissionOnly){await attest();check(report.writes.length===0&&report.steps.length===0&&!order&&!lockHeld,'LOCAL_ADMISSION_UNEXPECTED_EFFECT');report.verdict='LOCAL_ADMISSION_READY_NOT_EXECUTED';report.execution_authorized=false;save();return report;}
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
   browser=await chromium.launch({executablePath:chrome,headless:env.KOMERCE_RECIPE_HEADLESS==='1',slowMo:env.KOMERCE_RECIPE_HEADLESS==='1'?0:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
-  if(resumeC04){
+  if(resuming){
    const o=await orderRead();
-   check((retained.stage==='M06_SAV_ORACLE'?o.status==='collected':['M06_FORWARDER','M06_CUSTOMS'].includes(retained.stage)?['ordered','preparation','shipped','in_transit'].includes(o.status):['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(retained.stage)?['ordered','preparation'].includes(o.status):o.status==='ordered')&&o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_C04_RESUME_PAYMENT_DRIFT');
-   await require('./campaign-c04-resume').assertNoDownstream(q,order.id,retained.stage);
+   check((resumeN16?['ordered','preparation'].includes(o.status):retained.stage==='M06_SAV_ORACLE'?o.status==='collected':['M06_FORWARDER','M06_CUSTOMS'].includes(retained.stage)?['ordered','preparation','shipped','in_transit'].includes(o.status):['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(retained.stage)?['ordered','preparation'].includes(o.status):o.status==='ordered')&&o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_C04_RESUME_PAYMENT_DRIFT');
+   if(!resumeN16)await require('./campaign-c04-resume').assertNoDownstream(q,order.id,retained.stage);
    return await runImport(null);
   }
   if(activeInline.includes('N12')){
@@ -825,14 +827,14 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    check(mixed===Boolean(mixedCheckpoint),'LOCAL_IMPORT_MIXED_CHECKPOINT_SCOPE');
    const importItems=basket.filter(b=>b.fulfillment_source==='IMPORT');
    check(importItems.length>0&&(mixed?importItems.length===3&&basket.length===4:importItems.length===basket.length),'LOCAL_IMPORT_BASKET_SCOPE');
-   if(!resumeC04){await relay.ctx.close();stage('HUB_PO');}else check(intent?.stage_id===retained.stage,'LOCAL_C04_RESUME_INTENT');
+   if(!resuming){await relay.ctx.close();stage('HUB_PO');}else check(intent?.stage_id===retained.stage,'LOCAL_C04_RESUME_INTENT');
    let director=await actor('director');const assertGrant=async a=>{const grants=await a.page.request.get('/api/hub/administration');check(grants.ok()&&(await grants.json()).viewer_grants?.purchase_commitment===true,'LOCAL_IMPORT_DIRECTOR_GRANT');};await assertGrant(director);
    const readLines=()=>q(`SELECT pl.id,pl.purchase_order_id,pl.supplier_id,pl.procurement_hub_ref,pl.product_sku_id,pl.quantity,pl.supplier_unit_ref,pl.supplier_unit_price,pl.supplier_currency,oi.order_id,m.code market FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id JOIN markets m ON m.id=o.market_id WHERE o.id=$1 AND pl.cancelled_at IS NULL ORDER BY pl.id`,[order.id]);
    let lines=[];for(let i=0;i<60;i++){lines=await readLines();if(lines.length>=importItems.length)break;await new Promise(r=>setTimeout(r,500));}
-   const groups=importBasket.groupPurchaseLines(resumeC04?lines.map(x=>({...x,purchase_order_id:null})):lines,importItems,order.id,MARKET),pos=[];
+   const groups=importBasket.groupPurchaseLines(resuming?lines.map(x=>({...x,purchase_order_id:null})):lines,importItems,order.id,MARKET),pos=[];
    check(lines.every(l=>importItems.some(b=>b.sku_id===l.product_sku_id&&Number(l.supplier_unit_price)===b.supplier_unit_price&&l.supplier_currency===b.supplier_currency)),'LOCAL_IMPORT_CANONICAL_MONEY_DRIFT');
    const existing=new Map();
-   if(resumeC04){
+   if(resuming){
     for(const g of groups){const ids=[...new Set(lines.filter(x=>g.line_ids.includes(x.id)).map(x=>x.purchase_order_id))];check(ids.length===1,'LOCAL_C04_RESUME_GROUP_SPLIT');if(ids[0])existing.set(g.supplier_id,ids[0]);}
     check(existing.size===retained.prepareCount&&new Set(existing.values()).size===existing.size,'LOCAL_C04_RESUME_ACK_DRIFT');
    }
@@ -842,10 +844,11 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     return {id:po,supplier_id:g.supplier_id,line_ids:g.line_ids,trigger_mode:header[0].trigger_mode,lines:g.lines.map(l=>({id:l.id,quantity:Number(l.quantity),unit_price:Number(l.supplier_unit_price),currency:l.supplier_currency}))};
    };
    let retainedVendor=null;
-   if(resumeC04){
-    for(const g of groups.filter(g=>existing.has(g.supplier_id)))pos.push(await readDraft(g,existing.get(g.supplier_id),['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(retained.stage)?'hub_received':retained.stage==='M06_RECEIVING'?'confirmed':'draft'));
+   if(resuming){
+    for(const g of groups.filter(g=>existing.has(g.supplier_id)))pos.push(await readDraft(g,existing.get(g.supplier_id),['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE','HUB_KOMBOX_DIRECT'].includes(retained.stage)?'hub_received':retained.stage==='M06_RECEIVING'?'confirmed':'draft'));
     if(retained.stage!=='HUB_PO'){const ordered=x=>[...x].sort((a,b)=>a.id.localeCompare(b.id));check(deep(ordered(pos),ordered(report.steps[2].proof.pos)),'LOCAL_C04_RESUME_PO_EVIDENCE_DRIFT');}
-    if(['M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(retained.stage))retainedVendor=await require('./campaign-c04-resume').verifyPurchased(q,pos,report,director.identity.id,{received:['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(retained.stage)});
+    if(resumeN16)retainedVendor=await require('./campaign-n16-resume').verifyPg(q,pos,report,director.identity.id);
+    else if(['M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(retained.stage))retainedVendor=await require('./campaign-c04-resume').verifyPurchased(q,pos,report,director.identity.id,{received:['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_SAV_ORACLE'].includes(retained.stage)});
     await attest();
     const archived=path.join(out,'journey-before-resume-'+randomUUID()+'.json');fs.copyFileSync(marker.report,archived,fs.constants.COPYFILE_EXCL);
     (report.resume_history??=[]).push({archive:path.basename(archived),failure:report.failure,at:new Date().toISOString(),reused_po_ids:pos.map(p=>p.id)});
@@ -948,7 +951,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     persistIntent(key,endpoint);const w=report.writes.at(-1),r=await a.page.request.post(BASE+endpoint,{headers:{origin:BASE,'content-type':'application/json'},data:body,maxRedirects:0,maxRetries:0,timeout:30000}),b=await r.json().catch(()=>({}));w.state='HTTP_ACK';w.http=r.status();save();return {http:r.status(),code:b.code||b.error?.code||null};
    };
    const canonicalNegative=req('./scripts/recette/canonical/negative-scenarios');
-   const packingActor=c04?async()=>{
+   const packingActor=(c04||scenario==='N16')?async()=>{
     const prior=director;const agent=await actor('hub');
     const gr=await agent.page.request.get('/api/hub/administration',{maxRedirects:0}),data=await gr.json();
     check(gr.ok()&&data.viewer_grants&&data.viewer_grants.purchase_commitment!==true&&data.viewer_grants.supplier_payment!==true&&agent.identity.id!==prior.identity.id,'LOCAL_C04_PACKING_AGENT_SCOPE');
