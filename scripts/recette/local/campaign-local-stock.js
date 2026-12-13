@@ -149,7 +149,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  if(retained){order=report.order;intent=retained.pending;phase=retained.stage;}
  const matches=(b,relay,quote,partial=false)=>(importing||multi)?importBasket.matchesBasket(b,basket,relay,quote,{partial}):matchesCheckout(b,fixture,relay,quote);
  const stageId=id=>c04?({HUB_SHIPMENT:'M06_SHIPMENT_HANDOVER',FORWARDER:'M06_FORWARDER',CUSTOMS:'M06_CUSTOMS',RELAY_RECEIPT:'M06_RELAY_RECEIPT',CLIENT_PICKUP:'M06_CLIENT_PICKUP'}[id]||id):id;
- const stage=(raw)=>{const id=stageId(raw);phase=id;if(!(retained?.stage===id&&intent?.stage_id===id&&['HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(id)))intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
+ const stage=(raw)=>{const id=stageId(raw);phase=id;if(!(retained?.stage===id&&intent?.stage_id===id&&['HUB_COMMITMENT','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER'].includes(id)))intent=journal.prepare(journalDir,context,id);console.log('[RUNNING] '+id);};
  const pass=(raw,proof)=>{const id=stageId(raw);
   check(intent?.stage_id===id&&order?.id&&order.reference,'LOCAL_STOCK_STAGE_PROOF_SCOPE');
   if(overlayProof)proof={...proof,runtime_overlay:overlayProof};
@@ -455,7 +455,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
   browser=await chromium.launch({executablePath:chrome,headless:env.KOMERCE_RECIPE_HEADLESS==='1',slowMo:env.KOMERCE_RECIPE_HEADLESS==='1'?0:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   if(resumeC04){
    const o=await orderRead();
-   check((['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(retained.stage)?['ordered','preparation'].includes(o.status):o.status==='ordered')&&o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_C04_RESUME_PAYMENT_DRIFT');
+   check((retained.stage==='M06_FORWARDER'?['ordered','preparation','shipped','in_transit'].includes(o.status):['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(retained.stage)?['ordered','preparation'].includes(o.status):o.status==='ordered')&&o.payment_status==='paid'&&o.cash_count===1&&o.control_count===1,'LOCAL_C04_RESUME_PAYMENT_DRIFT');
    await require('./campaign-c04-resume').assertNoDownstream(q,order.id,retained.stage);
    return await runImport(null);
   }
@@ -843,9 +843,9 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    };
    let retainedVendor=null;
    if(resumeC04){
-    for(const g of groups.filter(g=>existing.has(g.supplier_id)))pos.push(await readDraft(g,existing.get(g.supplier_id),['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(retained.stage)?'hub_received':retained.stage==='M06_RECEIVING'?'confirmed':'draft'));
+    for(const g of groups.filter(g=>existing.has(g.supplier_id)))pos.push(await readDraft(g,existing.get(g.supplier_id),['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER'].includes(retained.stage)?'hub_received':retained.stage==='M06_RECEIVING'?'confirmed':'draft'));
     if(retained.stage!=='HUB_PO'){const ordered=x=>[...x].sort((a,b)=>a.id.localeCompare(b.id));check(deep(ordered(pos),ordered(report.steps[2].proof.pos)),'LOCAL_C04_RESUME_PO_EVIDENCE_DRIFT');}
-    if(['M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(retained.stage))retainedVendor=await require('./campaign-c04-resume').verifyPurchased(q,pos,report,director.identity.id,{received:['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER'].includes(retained.stage)});
+    if(['M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER'].includes(retained.stage))retainedVendor=await require('./campaign-c04-resume').verifyPurchased(q,pos,report,director.identity.id,{received:['M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER'].includes(retained.stage)});
     await attest();
     const archived=path.join(out,'journey-before-resume-'+randomUUID()+'.json');fs.copyFileSync(marker.report,archived,fs.constants.COPYFILE_EXCL);
     (report.resume_history??=[]).push({archive:path.basename(archived),failure:report.failure,at:new Date().toISOString(),reused_po_ids:pos.map(p=>p.id)});
@@ -954,7 +954,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
     check(gr.ok()&&data.viewer_grants&&data.viewer_grants.purchase_commitment!==true&&data.viewer_grants.supplier_payment!==true&&agent.identity.id!==prior.identity.id,'LOCAL_C04_PACKING_AGENT_SCOPE');
     await prior.ctx.close();director=agent;return agent;
    }:null;
-   if(retained?.shipment){await packingActor();console.log('[VERT] REPRISE : KOMBOX '+(retained.shipment.dispatched?'dispatchée':'fermée')+' et expédition conservées, aucune création rejouée');}
+   if(retained?.shipment&&!retained.departure){await packingActor();console.log('[VERT] REPRISE : KOMBOX '+(retained.shipment.dispatched?'dispatchée':'fermée')+' et expédition conservées, aucune création rejouée');}
    const physical=retained?.shipment?retained.shipment.physical:await require('./campaign-import-physical').run({root,req,db,market:MARKET,order,pos,director,freshDirector:c04?async()=>{await director.ctx.close();director=await actor('director');await assertGrant(director);return director;}:null,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario,probe:logProbe,foreignArticle,mixedCheckpoint,retainedReceipt:retained?.receipt||null,packingActor});
    if(scenario==='N15')return await finishLogistics(physical);
    report.physical=physical;save();
@@ -967,7 +967,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
      else{check(event==='finish'&&b.early&&!b.late,'LOCAL_INLINE_N16_EVENT');b.late=proof;b.late_start=report.writes.length-4;b.writes=[report.writes[b.early_index],...report.writes.slice(b.late_start)];b.status='PASS';}
     }save();
    }:null;
-   const departure=await require('./campaign-import-departure').run({root,req,db,market:MARKET,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario,probe:logProbe,onN16,retainedShipment:retained?.shipment||null,overlayProof});
+   const departure=retained?.departure||await require('./campaign-import-departure').run({root,req,db,market:MARKET,order,physical,director,stage,pass,post,attest,shot,humanGoto,humanClick,humanFill,humanSelect,humanCheck,scenario,probe:logProbe,onN16,retainedShipment:retained?.shipment||null,overlayProof});
    if(scenario==='N16')return await finishLogistics(departure);
    if(c04)check(departure.shipments.length===1&&physical.boxes.length===1&&physical.units===3,'LOCAL_C04_ONE_CONSOLIDATED_SHIPMENT_REQUIRED');
    report.departure=departure;save();await director.ctx.close();
