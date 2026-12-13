@@ -404,3 +404,31 @@ test.each([
  expect(main.innerHTML).not.toContain('data-observe-before');
  expect(main.innerHTML).not.toContain('data-observe-record');
 });
+
+test('export du bilan : nouvelle lecture autorisée, contenu humain minimal et révocation',async()=>{
+ const fixture=async function(boot,assert,AbortController,URLSearchParams){
+  const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+  const window={addEventListener(){}};window.parent=window;
+  const actor='00000000-0000-4000-8000-000000000001';
+  const caps={role:'market_operator',central:false,destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
+  let status='pending',revoked=false,reads=0,downloads=0,exported;
+  const fetch=async(url,o)=>{const data=url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:caps):url.endsWith('/me')?{id:actor,role:caps.role}:url.includes('/entities/orders/')?(reads++,{order:{reference:'K123456',market:{code:'KM'},status,simulation_scope:'RCT1',payment:{reference:'PAYMENT_PRIVATE_SENTINEL'}},history:[],notifications:[]}):null;if(!data)throw Error('unexpected GET');return {ok:true,json:async()=>data};};
+  const doc={getElementById:()=>main,body:{dataset:{destination:'orders'},appendChild(){}},createElement:()=>({click(){downloads++},remove(){}})};
+  const Blob=class{constructor(parts){this.parts=parts;}};
+  const URL={createObjectURL(blob){exported=JSON.parse(blob.parts[0]);return 'blob:local';},revokeObjectURL(){}};
+  await boot({window,document:doc,fetch,location:{search:'?observe=K123456&market=KM'},AbortController,URLSearchParams,Blob,URL,setTimeout:fn=>fn()});
+  const click=s=>events.click({target:{closest:k=>k===s?{}:null}});
+  const flush=async()=>{for(let i=0;i<120;i++)await Promise.resolve()};
+  click('[data-observe-before]');status='paid';click('[data-observe-refresh]');await flush();
+  events.change({target:{id:'observe-verdict',value:'gap'}});click('[data-observe-record]');
+  assert(main.innerHTML.includes('Bilan de recette de la commande'),'summary immediately available');
+  const prev=reads;click('[data-observe-export]');await flush();
+  assert(downloads===1&&reads>prev,'explicit download with new server read');
+  assert(exported.certification==='NOT_PROVEN'&&exported.market==='KM'&&exported.order_reference==='K123456','human-only report bound to exact order');
+  assert(exported.stages.length===12&&exported.stages[0].verdict==='Écart constaté'&&exported.stages[1].verdict==='Non joué','unplayed not counted');
+  assert(!JSON.stringify(exported).includes('PAYMENT_PRIVATE_SENTINEL')&&!JSON.stringify(exported).includes(actor)&&!('comparison' in exported.observations[0]),'no sensitive projections or actor id');
+  revoked=true;click('[data-observe-export]');await flush();
+  assert(downloads===1&&!main.innerHTML.includes('Exporter le bilan (JSON)'),'revocation blocks subsequent export');
+ };
+ await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
+});
