@@ -173,3 +173,13 @@ test('retest permits only complete archived fixture orders and refuses unknown o
  expect(()=>assertRetestOrders([{...row,collected_units:2}],[old],fixture,acct)).toThrow('LOCAL_RETEST_PREVIOUS_ORDER_NOT_CLOSED');
  expect(()=>assertRetestOrders([row],[old],{...fixture,sku_id:'other'},acct)).toThrow('LOCAL_RETEST_PREVIOUS_ORDER_NOT_CLOSED');
 });
+
+ test('historical retest preserves the original SHA only on the exact local database and profile',()=>{
+  const {historicalRetestSha}=require('../../scripts/recette/local/m06-stage-checkpoint');
+  const identity={sha:'b'.repeat(40),db_fingerprint:'c'.repeat(24)};
+  const original={scenario_id:'M06',market:'KM',sha:'a'.repeat(40),db_fingerprint:identity.db_fingerprint,environment:'LOCAL_TEST_ONLY',production_permitted:false};
+  expect(historicalRetestSha(original,identity)).toBe(original.sha);
+  for(const drift of [{db_fingerprint:'d'.repeat(24)},{sha:'invalid'},{market:'CM'},{scenario_id:'M01'},{production_permitted:true},{contract:'G6-LOCAL-CANONICAL-v2'}]){
+   expect(()=>historicalRetestSha({...original,...drift},identity)).toThrow('LOCAL_RETEST_HISTORY_TARGET_DRIFT');
+  }
+ });
