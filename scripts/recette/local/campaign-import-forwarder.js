@@ -10,6 +10,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const {isDeepStrictEqual:equal}=require('node:util');
 const {contentSignature,bindBoxes}=require('./campaign-import-departure');
+const {chooseExistingReference}=require('./m06-stage-checkpoint');
 const check=(v,c)=>{if(!v)throw Error(c)};
 const STEPS=Object.freeze([
  {key:'carrier-accepted',verb:'box-scan',type:'CARRIER_ACCEPTED',from:'handed_over',to:'handed_over'},
@@ -54,8 +55,11 @@ async function run({root,db,market,order,physical,departure,forwarder,stage,pass
  // Only browser navigation and read-only form selection are reused. The staging
  // execution guards and single-line SQL oracles are not evaluated.
  const rawCarrier=section('async function openCarrier(','const TRANSPORT_STEPS =');
- const carrierSource=market==='KM'?rawCarrier:rawCarrier.replaceAll('option[value="KM"]','option[value="'+market+'"]').replaceAll("'KM'",JSON.stringify(market));
- const nav=new Function('BASE','requireProof','require','market',section('async function navigateNative(','// Reconcile the exact marked order')+section('async function openProofPanel(','async function openCarrier(')+carrierSource+'\nreturn {navigateNative,openCarrier};')(BASE,check,p=>{check(p==='./canonical/actors/human-gestures','LOCAL_FORWARDER_REQUIRE');return {humanClick,humanFill,humanSelect};},market);
+ const referenceFill='await humanFill(page, reader.locator(\'[name="reference"]\'), checkpoint.shipment_ref);';
+ check(rawCarrier.split(referenceFill).length===2,'LOCAL_FORWARDER_REFERENCE_CONTROL_ANCHOR');
+ const adaptedCarrier=rawCarrier.replace(referenceFill,()=> 'await chooseExistingReference(page, reader.locator(\'[name="reference"]\'), checkpoint.shipment_ref, {humanSelect,humanFill});');
+ const carrierSource=market==='KM'?adaptedCarrier:adaptedCarrier.replaceAll('option[value="KM"]','option[value="'+market+'"]').replaceAll("'KM'",JSON.stringify(market));
+ const nav=new Function('BASE','requireProof','require','market','chooseExistingReference',section('async function navigateNative(','// Reconcile the exact marked order')+section('async function openProofPanel(','async function openCarrier(')+carrierSource+'\nreturn {navigateNative,openCarrier};')(BASE,check,p=>{check(p==='./canonical/actors/human-gestures','LOCAL_FORWARDER_REQUIRE');return {humanClick,humanFill,humanSelect};},market,chooseExistingReference);
  const actorId=forwarder.identity.id,results=[];
  async function snapshot(c,b,completed){
   const exp=expectedHistory(c,actorId,completed);
