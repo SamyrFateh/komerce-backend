@@ -132,8 +132,10 @@ async function run({root,req,db,market,order,physical,director,stage,pass,post,a
   const reloaded=await ui.dossier(page);check(reloaded.boxes.filter(b=>b.unit_id===box.id&&b.reference===box.reference&&b.shipment_ref===ref&&b.shipment_stage==='hub_ready'&&b.state==='PACKED').length===1,'LOCAL_IMPORT_SHIPMENT_ATTACH_API');
   console.log('[VERT] rattachement confirmé API/PG ; retour atelier KOMBOX');
   if(overlayProof){
-   const response=await page.request.get(BASE+overlayProof.asset,{headers:{'cache-control':'no-cache'},maxRedirects:0});
-   check(response.ok()&&require('node:crypto').createHash('sha256').update(await response.body()).digest('hex')===overlayProof.sha256,'LOCAL_KOMBOX_OVERLAY_HTTP_DRIFT');
+   for(const asset of [overlayProof,overlayProof.qr_fix].filter(Boolean)){
+    const response=await page.request.get(BASE+asset.asset,{headers:{'cache-control':'no-cache'},maxRedirects:0});
+    check(response.ok()&&require('node:crypto').createHash('sha256').update(await response.body()).digest('hex')===asset.sha256,'LOCAL_KOMBOX_OVERLAY_HTTP_DRIFT');
+   }
    console.log('[VERT] Correctif produit servi par le runtime local ; empreinte vérifiée');
   }
   // A fresh iframe initially contains the frozen demo DOM. Wait for the

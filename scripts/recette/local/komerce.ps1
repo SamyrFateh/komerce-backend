@@ -167,13 +167,39 @@ try{
    Require ($LASTEXITCODE -eq 0 -and $candidateBlob -ceq $newBlob) 'LOCAL_KOMBOX_OVERLAY_SOURCE_DIRTY'
    $updates[$target]=[IO.File]::ReadAllBytes($source)
   }
+  # Transplant only the reviewed QR guard, not a different release's whole bridge.
+  $qrRel='public/dashboards/v44/bridge/hub.js'
+  $qrTarget=Join-Path $runtime $qrRel
+  $qrSource=Join-Path $runnerRoot $qrRel
+  $qrBase=& git.exe -C $runtime rev-parse ("${ExpectedSha}:"+$qrRel)
+  Require ($LASTEXITCODE -eq 0 -and $qrBase -cmatch '^[a-f0-9]{40}$') 'LOCAL_KOMBOX_QR_BASE_REQUIRED'
+  $qrCurrent=& git.exe -C $runtime hash-object ("--path="+$qrRel) $qrTarget
+  Require ($LASTEXITCODE -eq 0 -and $qrCurrent -ceq $qrBase) 'LOCAL_KOMBOX_QR_BASE_DIRTY'
+  $qrSourceBlob=& git.exe -C $runnerRoot hash-object ("--path="+$qrRel) $qrSource
+  Require ($LASTEXITCODE -eq 0 -and $qrSourceBlob -ceq '2f4b4b97fff633146b3ebbb983c13140dec303bb') 'LOCAL_KOMBOX_QR_SOURCE_DRIFT'
+  $qrSourceText=[IO.File]::ReadAllText($qrSource)
+  $qrPatch=[regex]::Matches($qrSourceText,'(?ms)^    // BEGIN live QR preview guard:.*?^    // END live QR preview guard\r?\n')
+  Require ($qrPatch.Count -eq 1) 'LOCAL_KOMBOX_QR_PATCH_DRIFT'
+  $qrText=[IO.File]::ReadAllText($qrTarget)
+  Require (!$qrText.Contains('// BEGIN live QR preview guard:')) 'LOCAL_KOMBOX_QR_ALREADY_PATCHED'
+  $qrAnchor='  window.KomerceV44Hub = async function connect() {'
+  Require ([regex]::Matches($qrText,[regex]::Escape($qrAnchor)).Count -eq 1) 'LOCAL_KOMBOX_QR_ANCHOR_DRIFT'
+  $nl=if($qrText.Contains("`r`n")){"`r`n"}else{"`n"}
+  $qrBlock=$qrPatch[0].Value.Replace("`r`n","`n").Replace("`n",$nl)
+  $qrUpdated=$qrText.Replace($qrAnchor+$nl,$qrAnchor+$nl+$qrBlock)
+  Require ($qrUpdated -cne $qrText) 'LOCAL_KOMBOX_QR_PATCH_NOT_APPLIED'
+  $utf8=New-Object System.Text.UTF8Encoding($false)
+  $updates[$qrTarget]=$utf8.GetBytes($qrUpdated)
   foreach($target in $updates.Keys){
    $overlayBackups[$target]=[IO.File]::ReadAllBytes($target)
    [IO.File]::WriteAllBytes($target,$updates[$target])
   }
   $overlayHash=(Get-FileHash -LiteralPath (Join-Path $runtime $rels[1]) -Algorithm SHA256).Hash.ToLowerInvariant()
   $psi.EnvironmentVariables['KOMERCE_RECIPE_HUB_OVERLAY_SHA256']=$overlayHash
+  $qrHash=(Get-FileHash -LiteralPath $qrTarget -Algorithm SHA256).Hash.ToLowerInvariant()
+  $psi.EnvironmentVariables['KOMERCE_RECIPE_HUB_QR_OVERLAY_SHA256']=$qrHash
   Write-Host ('[VERT] Overlay temporaire KOMBOX 9c2a127c ; SHA256 '+$overlayHash)
+  Write-Host ('[VERT] Correctif QR f012165c ; SHA256 '+$qrHash)
  }
  $proc=[Diagnostics.Process]::Start($psi)
  if($Command -in @('test','resume','retest','batch','audit-v44')){$proc.WaitForExit()}elseif(!$proc.WaitForExit(120000)){$proc.Kill();$proc.WaitForExit();throw 'LOCAL_READ_ONLY_TIMEOUT'}

@@ -143,7 +143,9 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  const retained=resumeC04?require('./campaign-c04-resume').verify({report,marker,context,journal,dir:out,identity}):null;
  const hubOverlay=env.KOMERCE_RECIPE_HUB_OVERLAY_SHA256||null;
  check(!hubOverlay||resumeC04&&retained?.stage==='M06_SHIPMENT_HANDOVER'&&/^[a-f0-9]{64}$/.test(hubOverlay),'LOCAL_KOMBOX_OVERLAY_SCOPE');
- const overlayProof=hubOverlay?{base_sha:identity.sha,fix_sha:'9c2a127c9ddcb48859795c5e98aa0f854f69d1ba',asset:'/dashboards/v43/hub/v42-adapter.js',sha256:hubOverlay}:null;
+ const qrOverlay=env.KOMERCE_RECIPE_HUB_QR_OVERLAY_SHA256||null;
+ check(!qrOverlay||hubOverlay&&/^[a-f0-9]{64}$/.test(qrOverlay),'LOCAL_KOMBOX_QR_OVERLAY_SCOPE');
+ const overlayProof=hubOverlay?{base_sha:identity.sha,fix_sha:'9c2a127c9ddcb48859795c5e98aa0f854f69d1ba',asset:'/dashboards/v43/hub/v42-adapter.js',sha256:hubOverlay,...(qrOverlay?{qr_fix:{fix_sha:'f012165cb057a840c74b7b7dd2977a2371ea06f5',asset:'/dashboards/v44/bridge/hub.js',sha256:qrOverlay}}:{})}:null;
  if(retained){order=report.order;intent=retained.pending;phase=retained.stage;}
  const matches=(b,relay,quote,partial=false)=>(importing||multi)?importBasket.matchesBasket(b,basket,relay,quote,{partial}):matchesCheckout(b,fixture,relay,quote);
  const stageId=id=>c04?({HUB_SHIPMENT:'M06_SHIPMENT_HANDOVER',FORWARDER:'M06_FORWARDER',CUSTOMS:'M06_CUSTOMS',RELAY_RECEIPT:'M06_RELAY_RECEIPT',CLIENT_PICKUP:'M06_CLIENT_PICKUP'}[id]||id):id;
