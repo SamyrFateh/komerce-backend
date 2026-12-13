@@ -1849,13 +1849,25 @@
       "key": "N39-N39F1-KM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Avant achat : remboursement 100 %, devise et non-duplication."
+      "reste": "Exécuter le contrat F1, remboursement intégral et aucun achat actif.",
+      "assertions": [
+        {
+          "file": "tests/integration/hub-directrice-authorizations-postgres.test.js",
+          "title": "G6 N39F1-KM — payé avant engagement, annulation et remboursement intégral unique"
+        }
+      ]
     },
     {
       "key": "N39-N39F2-KM",
       "statut": "À ÉCRIRE",
       "triage": "PREUVE_A_RECHERCHER_OU_ECRIRE",
-      "reste": "Achat engagé : demande admin, wallet si accord."
+      "reste": "Exécuter le contrat de refus F2 ; demande admin et décision wallet restent à démontrer. Défaut si annulation ou remboursement direct.",
+      "partial_assertions": [
+        {
+          "file": "tests/integration/hub-directrice-authorizations-postgres.test.js",
+          "title": "G6 N39F2-KM — achat engagé, aucune annulation ou compensation silencieuse"
+        }
+      ]
     },
     {
       "key": "N39-N39F3-KM",
@@ -1873,7 +1885,13 @@
       "key": "N39-N39F1-CM",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Avant achat : remboursement 100 %, devise et non-duplication."
+      "reste": "Exécuter le contrat F1, remboursement intégral et aucun achat actif.",
+      "assertions": [
+        {
+          "file": "tests/integration/hub-directrice-authorizations-postgres.test.js",
+          "title": "G6 N39F1-CM — payé avant engagement, annulation et remboursement intégral unique"
+        }
+      ]
     },
     {
       "key": "N39-N39F2-CM",
@@ -1882,7 +1900,13 @@
       "references_candidates": [
         "N39-N39F2-KM"
       ],
-      "reste": "Achat engagé : demande admin, wallet si accord."
+      "reste": "Exécuter le contrat de refus F2 ; demande admin et décision wallet restent à démontrer. Défaut si annulation ou remboursement direct.",
+      "partial_assertions": [
+        {
+          "file": "tests/integration/hub-directrice-authorizations-postgres.test.js",
+          "title": "G6 N39F2-CM — achat engagé, aucune annulation ou compensation silencieuse"
+        }
+      ]
     },
     {
       "key": "N39-N39F3-CM",
@@ -1906,7 +1930,13 @@
       "key": "N39-N39F1-CG",
       "statut": "À ÉCRIRE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
-      "reste": "Avant achat : remboursement 100 %, devise et non-duplication."
+      "reste": "Exécuter le contrat F1, remboursement intégral et aucun achat actif.",
+      "assertions": [
+        {
+          "file": "tests/integration/hub-directrice-authorizations-postgres.test.js",
+          "title": "G6 N39F1-CG — payé avant engagement, annulation et remboursement intégral unique"
+        }
+      ]
     },
     {
       "key": "N39-N39F2-CG",
@@ -1915,7 +1945,13 @@
       "references_candidates": [
         "N39-N39F2-KM"
       ],
-      "reste": "Achat engagé : demande admin, wallet si accord."
+      "reste": "Exécuter le contrat de refus F2 ; demande admin et décision wallet restent à démontrer. Défaut si annulation ou remboursement direct.",
+      "partial_assertions": [
+        {
+          "file": "tests/integration/hub-directrice-authorizations-postgres.test.js",
+          "title": "G6 N39F2-CG — achat engagé, aucune annulation ou compensation silencieuse"
+        }
+      ]
     },
     {
       "key": "N39-N39F3-CG",

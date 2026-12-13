@@ -45,6 +45,8 @@ if (!process.env.DATABASE_URL) {
   }
 
   beforeAll(async () => {
+    const target=require('../helpers/e2eDbKit').assertTestDatabase();
+    if(!['localhost','127.0.0.1','::1'].includes(target.host)||target.database==='komerce_m06_test')throw Error('G6_TEST_DATABASE_ISOLATED_REQUIRED');
     // Modèle d'achat unique (369) : le garde de rattachement n'exige l'identité fournisseur exacte qu'aux PO en mode API.
     // Idempotent ; garantit le garde attendu même si la baseline CI (snapshot Railway) porte encore celui de 266.
     await q(require('fs').readFileSync(require('path').join(__dirname, '../../migrations/369_single_purchase_model.sql'), 'utf8'));
@@ -122,6 +124,69 @@ if (!process.env.DATABASE_URL) {
     expect(allowed.status).toBe(201);
     expect(allowed.body).toMatchObject({ authorization_type: 'supplier_payment', decided_by: approver.id });
     expect((await purchaseSnapshot(candidate)).effects).toEqual(before.effects);
+  });
+
+  // Réutiliser la construction de PO, et partir directement d'une commande payée.
+  // Seule la sortie notification réseau est neutralisée ; route, DB, droits,
+  // remboursement et annulation de ligne restent réels.
+  async function paidCancellationFixture(code,currency,engaged){
+    const {rows:[market]}=await q('SELECT id,currency FROM markets WHERE code=$1',[code]);
+    expect(market.currency).toBe(currency);
+    const buyer=await user('client','n39-'+code+'-'+(engaged?'f2':'f1'));
+    const relay=id(),orderId=id(),itemId=id(),productId=id(),poId=id();
+    await q("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'A','+2693000021','R',$3)",[relay,tag+'-'+relay,market.id]);
+    await q("INSERT INTO products(id,name,price_kmf,cost_kmf,volume_cm3,stock,price_aed,inventory_model) VALUES($1,$2,10000,3000,1000,0,100,'LEGACY_VARIANTS')",[productId,tag+'-'+productId]);
+    const fx=await require('../../services/order-fx-snapshot').buildOrderFxSnapshot({totalKmf:30000,marketId:market.id,marketCurrency:currency,client:db,exactMarketAmount:30000});
+    await q(`INSERT INTO orders(id,user_id,relais_id,market_id,reference,status,payment_status,payment_mode,total_kmf,total_eur,fx_snapshot,display_total_amount,display_currency,ordered_at)
+      VALUES($1,$2,$3,$4,$5,'ordered','paid','cash_relais',30000,$6,$7::jsonb,$8,$9,NOW())`,
+      [orderId,buyer.id,relay,market.id,tag+'-'+orderId,fx.totalEur,JSON.stringify(fx.snapshot),fx.marketAmount,currency]);
+    await q("INSERT INTO order_items(id,order_id,product_id,quantity,price_kmf,fulfillment_source) VALUES($1,$2,$3,3,10000,'IMPORT')",[itemId,orderId,productId]);
+    await q("INSERT INTO purchase_orders(id,order_id,supplier_id,status,trigger_mode,procurement_hub_ref,market_id,qty,supplier_sku) VALUES($1,NULL,$2,'draft','manual','DXB',$3,NULL,NULL)",[poId,supplier,market.id]);
+    const {rows:[line]}=await q("INSERT INTO purchase_lines(order_item_id,supplier_id,supplier_sku,quantity,supplier_unit_price,supplier_currency,procurement_hub_ref) VALUES($1,$2,$3,3,10,'AED','DXB') RETURNING id",[itemId,supplier,tag+'-'+itemId]);
+    await q('UPDATE purchase_lines SET purchase_order_id=$2 WHERE id=$1',[line.id,poId]);
+    if(engaged){
+      const approver=await user('agent_hub','n39-engagement-'+code);
+      await auth.grant({userId:approver.id,authorizationType:'purchase_commitment',actor:admin});
+      await auth.decide({purchaseOrderId:poId,authorizationType:'purchase_commitment',actor:approver,body:{proof_ref:'TEST-N39-ENGAGEMENT'}});
+    }
+    const notify=require('../../services/notification-service');
+    // Le module route capture notifyCancellation au require. Le mock de sortie
+    // est gardé pour la durée de cette suite, sans masquer les écritures métier.
+    if(!jest.isMockFunction(notify.notifyCancellation))jest.spyOn(notify,'notifyCancellation').mockResolvedValue(undefined);
+    const app=require('express')();
+    app.use(require('cookie-parser')());app.use(require('express').json());
+    app.use('/api/orders',require('../../routes/orders/cancel'));
+    app.use((err,_req,res,_next)=>res.status(err.statusCode||err.status||500).json({code:err.code,error:err.message}));
+    const token=require('../../utils/auth-session').signAuthToken(buyer,{method:'e2e'});
+    const cancel=()=>require('supertest')(app).post('/api/orders/'+orderId+'/cancel').set('Authorization','Bearer '+token).send({reason:'Annulation G6'});
+    return {orderId,poId,buyer,market,cancel,marketAmount:fx.marketAmount};
+  }
+  afterAll(()=>jest.restoreAllMocks());
+
+  test.each([['KM','KMF'],['CM','XAF'],['CG','XAF']])('G6 N39F1-%s — payé avant engagement, annulation et remboursement intégral unique',async(code,currency)=>{
+    const f=await paidCancellationFixture(code,currency,false);
+    const {cancelEffects,oracleN39F1}=require('../../scripts/recette/canonical/negative-scenarios');
+    expect(await cancelEffects(db,f.orderId)).toMatchObject({status:'ordered',active_lines:1,commitments:0,refunds:0,credits:0});
+    const result=await f.cancel();
+    const out=await oracleN39F1(db,{orderId:f.orderId,cancel:{http:result.status}});
+    expect(out).toMatchObject({currency,wallet_amount:f.marketAmount,wallet_credits:1,psp_intents:0});
+    const beforeRetry=await cancelEffects(db,f.orderId);
+    expect((await f.cancel()).status).toBe(422);
+    expect(await cancelEffects(db,f.orderId)).toEqual(beforeRetry);
+  });
+
+  test.each([['KM','KMF'],['CM','XAF'],['CG','XAF']])('G6 N39F2-%s — achat engagé, aucune annulation ou compensation silencieuse',async(code,currency)=>{
+    const f=await paidCancellationFixture(code,currency,true);
+    const {cancelEffects,oracleN39F2}=require('../../scripts/recette/canonical/negative-scenarios');
+    const before=await cancelEffects(db,f.orderId);
+    expect(before).toMatchObject({status:'ordered',active_lines:1,commitments:1,refunds:0,credits:0,psp_intents:0});
+    const result=await f.cancel();
+    // Laisser rouge tout remboursement ou annulation directe après engagement.
+    // Ne jamais réécrire l'oracle pour épouser une implémentation défaillante.
+    await oracleN39F2(db,{orderId:f.orderId,cancel:{http:result.status}});
+    expect(await cancelEffects(db,f.orderId)).toEqual(before);
+    expect(result.status).toBeGreaterThanOrEqual(400);
+    expect(result.status).toBeLessThan(500);
   });
 
   test('les deux autorisations sont distinctes : le grant engagement ne vaut pas autorisation de paiement', async () => {
