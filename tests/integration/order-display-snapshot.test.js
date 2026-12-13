@@ -118,7 +118,7 @@ if (!hasIntegrationEnv) {
         const buyer=uuid(),relay=uuid(),id=uuid();
         await c.query("INSERT INTO users(id,full_name,email,role) VALUES($1,'FX test',$2,'client')",[buyer,buyer+'@komerce.test']);
         await c.query("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'FX','0000','Test',$3)",[relay,'FX-'+relay,market.id]);
-        const fx=await buildOrderFxSnapshot({totalKmf:15000,marketId:market.id,marketCurrency:currency,client:c});
+        const fx=await buildOrderFxSnapshot({totalKmf:15000,marketId:market.id,marketCurrency:currency,client:c,exactMarketAmount:marketTotal});
         expect(fx.snapshot.market).toMatchObject({market_id:market.id,currency,amount:marketTotal});
         // État initial payé synthétique, isolé dans la transaction ; jamais un paiement PSP.
         await c.query(`INSERT INTO orders(id,user_id,relais_id,market_id,reference,status,payment_status,payment_mode,total_kmf,total_eur,fx_snapshot)

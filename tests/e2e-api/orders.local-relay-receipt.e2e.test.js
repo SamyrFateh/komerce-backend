@@ -305,8 +305,13 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     const {rows:[history]}=await q("SELECT COUNT(*)::int AS n FROM order_status_history WHERE order_id=$1 AND status='collected'",[orders.mixed]);
     expect(history.n).toBe(1);
   });
-  test('G6 N09 — une commande impayée ne peut être réceptionnée ni remise',async()=>{
+  }
+  test(marketCode==='KM'?'G6 N09 — une commande impayée ne peut être réceptionnée ni remise':'G6 N09-'+marketCode+' — une commande impayée ne peut être réceptionnée ni remise',async()=>{
+    const financial=async()=>(await q(`SELECT (SELECT count(*)::int FROM cash_collections WHERE order_id=$1) AS cash,(SELECT count(*)::int FROM refunds WHERE order_id=$1) AS refunds,(SELECT count(*)::int FROM wallet_transactions WHERE reference_id=$1) AS wallet`,[orders.unpaid])).rows[0];
+    const money=await financial();
+    expect(money).toEqual({cash:0,refunds:0,wallet:0});
     const before=await receiptState('unpaid');
+    expect(before.order_state.payment_status).toBe('pending');
     const response=await send('unpaid');
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('LOCAL_RECEIPT_ORDER_NOT_READY');
@@ -315,10 +320,10 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
       .set('Authorization','Bearer '+token).send({collected_by_name:'Client'});
     expect(pickupRefused.status).toBe(409);
     expect(await receiptState('unpaid')).toEqual(before);
+    expect(await financial()).toEqual(money);
   });
 
-  }
-  test.each(['relayA','relayB'])('G6 N21/N22 — %s : lecture et réception limitées au relais affecté',async which=>{
+  test.each(['relayA','relayB'])('G6 N21/N22-'+marketCode+' — %s : lecture et réception limitées au relais affecté',async which=>{
     const [legitimate,foreign]=which==='relayA'?[token,foreignToken]:[foreignToken,token];
     const before=await receiptState(which);
     const statusPath='/api/pickup/status/'+orders[which];
@@ -392,7 +397,7 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     expect(await readSession()).toEqual({status:'OPEN',opened_by:agent,attempts:0});
   });
 
-  test('G6 N23 — justificatifs invalides, compteur PostgreSQL et blocage du justificatif valide',async()=>{
+  test('G6 N23-'+marketCode+' — justificatifs invalides, compteur PostgreSQL et blocage du justificatif valide',async()=>{
     expect((await send('lockout')).status).toBe(200);
     const issued=await pickup('/credential',clientToken,{relais_id:relay});
     expect(issued.status).toBe(201);
@@ -433,7 +438,7 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     expect(await receiptState('lockout')).toEqual(before);
   });
 
-  test('G6 N24 — deux agents confirment la même unité en parallèle, une seule remise persiste',async()=>{
+  test('G6 N24-'+marketCode+' — deux agents confirment la même unité en parallèle, une seule remise persiste',async()=>{
     const [first,second]=raceAgents.map(actorToken);
     const received=await send('race',first);
     expect(received.status).toBe(200);
@@ -463,7 +468,7 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     expect(session).toEqual({status:'CONSUMED',selected:1});
   });
 
-  test('G6 N28 — réponse HTTP 500 après commit : reprise sans double remise',async()=>{
+  test('G6 N28-'+marketCode+' — réponse HTTP 500 après commit : reprise sans double remise',async()=>{
     const auth=actorToken(raceAgents[1]);
     const received=await send('fault',auth);
     expect(received.status).toBe(200);
@@ -490,7 +495,7 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     expect(await receiptState('fault')).toEqual(committed);
   });
 
-  test('G6 N37 — preuve de remise, registre des communications et accès privé sur le même dossier',async()=>{
+  test('G6 N37-'+marketCode+' — preuve de remise, registre des communications et accès privé sur le même dossier',async()=>{
     const auth=actorToken(raceAgents[0]);
     const received=await send('document',auth);
     expect(received.status).toBe(200);

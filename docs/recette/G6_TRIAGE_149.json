@@ -757,7 +757,13 @@
       "statut": "HISTORIQUE",
       "triage": "TEST_EXISTANT_A_RAPPROCHER",
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Rapprocher idempotence exacte avec résultat actuel."
+      "reste": "Exécuter le test renforcé de concurrence/rejeu, oracle commandes, stock et écritures financières.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+          "title": "G6 N07/N08 — deux soumissions concurrentes et rejeu : une seule commande encaissable"
+        }
+      ]
     },
     {
       "key": "N08-CM",
@@ -767,7 +773,17 @@
         "N08-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Rapprocher idempotence exacte avec résultat actuel."
+      "reste": "Rapprocher idempotence exacte avec résultat actuel.",
+      "mutualisation": {
+        "references": [
+          "N08-KM"
+        ],
+        "chemins": [
+          "services/order-checkout-service.js",
+          "services/order-checkout-idempotency.js"
+        ],
+        "justification": "Le verrou et la restitution de la commande existante portent sur utilisateur et clé, sans traitement différent par marché avant la restitution. Le test vérifie l'absence de mutation financière et de stock au rejeu."
+      }
     },
     {
       "key": "N08-CG",
@@ -777,7 +793,17 @@
         "N08-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Rapprocher idempotence exacte avec résultat actuel."
+      "reste": "Rapprocher idempotence exacte avec résultat actuel.",
+      "mutualisation": {
+        "references": [
+          "N08-KM"
+        ],
+        "chemins": [
+          "services/order-checkout-service.js",
+          "services/order-checkout-idempotency.js"
+        ],
+        "justification": "Le verrou et la restitution de la commande existante portent sur utilisateur et clé, sans traitement différent par marché avant la restitution. Le test vérifie l'absence de mutation financière et de stock au rejeu."
+      }
     },
     {
       "key": "N09-KM",
@@ -800,7 +826,13 @@
         "N09-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Rapprocher refus impayé avec résultat actuel."
+      "reste": "Exécuter le refus réception/remise et la comparaison PG, incluant les écritures financières.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.local-relay-receipt.e2e.test.js",
+          "title": "G6 N09-CM — une commande impayée ne peut être réceptionnée ni remise"
+        }
+      ]
     },
     {
       "key": "N09-CG",
@@ -810,7 +842,13 @@
         "N09-KM"
       ],
       "historique": "campagne Windows pass 2 ; technique seulement, preuve originale conservée",
-      "reste": "Rapprocher refus impayé avec résultat actuel."
+      "reste": "Exécuter le refus réception/remise et la comparaison PG, incluant les écritures financières.",
+      "assertions": [
+        {
+          "file": "tests/e2e-api/orders.local-relay-receipt.e2e.test.js",
+          "title": "G6 N09-CG — une commande impayée ne peut être réceptionnée ni remise"
+        }
+      ]
     },
     {
       "key": "N10-KM",
@@ -1799,7 +1837,16 @@
       "references_candidates": [
         "N39-N39F3-KM"
       ],
-      "reste": "Embarqué : refus et zéro remboursement."
+      "reste": "Rapprocher le résultat courant de la référence et vérifier la portée globale du seuil.",
+      "mutualisation": {
+        "references": [
+          "N39-N39F3-KM"
+        ],
+        "chemins": [
+          "routes/orders/cancel.js"
+        ],
+        "justification": "Le refus du statut shipped est déterminé par le seuil CANCEL_CUTOFF_STATUS global et le statut, avant computeClosingRefund, sans branche marché/devise ni écriture financière. Le test de référence comprend la remise au transitaire et l'absence de mutation."
+      }
     },
     {
       "key": "N39-N39F1-CG",
@@ -1823,7 +1870,16 @@
       "references_candidates": [
         "N39-N39F3-KM"
       ],
-      "reste": "Embarqué : refus et zéro remboursement."
+      "reste": "Rapprocher le résultat courant de la référence et vérifier la portée globale du seuil.",
+      "mutualisation": {
+        "references": [
+          "N39-N39F3-KM"
+        ],
+        "chemins": [
+          "routes/orders/cancel.js"
+        ],
+        "justification": "Le refus du statut shipped est déterminé par le seuil CANCEL_CUTOFF_STATUS global et le statut, avant computeClosingRefund, sans branche marché/devise ni écriture financière. Le test de référence comprend la remise au transitaire et l'absence de mutation."
+      }
     },
     {
       "key": "N40-KM",

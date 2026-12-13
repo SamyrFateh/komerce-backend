@@ -436,10 +436,14 @@ describeE2E('E2E-P0-ORDERS — orders · annulation, référence, snapshot', ({ 
     const replay = first.status === 200 ? first : second;
     const orderId = created.body.order.id;
     expect(replay.body).toMatchObject({ replayed: true, order: { id: orderId } });
+    const effects=async()=>(await db.query(`SELECT o.status,o.payment_status,(SELECT count(*)::int FROM cash_collections WHERE order_id=o.id) AS cash,(SELECT count(*)::int FROM refunds WHERE order_id=o.id) AS refunds,(SELECT count(*)::int FROM wallet_transactions WHERE reference_id=o.id) AS wallet,(SELECT stock FROM products WHERE id=$2) AS stock FROM orders o WHERE o.id=$1`,[orderId,productId])).rows[0];
+    const beforeRetry=await effects();
+    expect(beforeRetry).toEqual({status:'pending',payment_status:'pending',cash:0,refunds:0,wallet:0,stock:30});
     const retry = await checkout(productId, { key });
     expect(retry.status).toBe(200);
     expect(retry.body).toMatchObject({ replayed: true, order: { id: orderId } });
     expect((await checkout(productId, { key, quantity: 2 })).status).toBe(409);
+    expect(await effects()).toEqual(beforeRetry);
 
     const { rows } = await db.query(`
       SELECT o.id,o.payment_status,oi.quantity,p.stock,k.order_id AS claimed_order
