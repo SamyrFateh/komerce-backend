@@ -30,6 +30,14 @@
   }
   window.KomerceV44RelayTrackingFacts=trackingFacts;
   window.KomerceV44RelayTrackingStatus=trackingStatus;
+  // Only current server-projected facts, not reconstructed historical events.
+  function pickupFacts(rows) {
+    if (!Array.isArray(rows)) return {ready:null,handed:null};
+    const paid=rows.filter(o=>o.paid===true);
+    const count=key=>paid.some(o=>trackingNumber(o.facts?.[key])===null)?null:paid.filter(o=>trackingNumber(o.facts[key])>0).length;
+    return {ready:count('ready'),handed:count('handed')};
+  }
+  window.KomerceV44RelayPickupFacts=pickupFacts;
 
   window.KomerceV44Relay = function connect(state, trackingAccess = null) {
     const initialMarket = window.frameElement.dataset.hubMarket;
@@ -224,7 +232,9 @@
           : '<label>Code de retrait <input id="pickupCode" type="password" maxlength="37" autocomplete="off"></label>' +
             btn('Vérifier le code', 'pickup-auth', current.ref, 'primary')) + '</section>';
       }
-      const queue = status('À remettre au client', readyOrders.map(card).join('') || '<p>Aucune commande disponible.</p>') +
+      const facts=pickupFacts(orders());
+      const summary='<div class="dispatch-summary v44-relay-pickup-metrics" aria-label="Situation des remises"><div><small>Commandes à remettre</small><strong>'+esc(facts.ready??'Non projeté')+'</strong></div><div><small>Commandes avec remise attestée</small><strong>'+esc(facts.handed??'Non projeté')+'</strong></div></div>';
+      const queue = summary + status('À remettre au client', readyOrders.map(card).join('') || '<p>Aucune commande disponible.</p>') +
         '<details class="card" data-v44-relay-pickup-follow><summary>Remises déjà attestées · lecture de la file actuelle</summary>' +
         (handed.map(card).join('') || '<p>Aucune remise attestée dans cette lecture.</p>') + '</details>';
       return '<div class="v44-relay-workbench"><div class="v44-relay-work-queue" aria-label="File de remise">' + queue +
@@ -245,7 +255,14 @@
     v43Paid = order => order.paid;
     v43Facts = order => ({ ...order.facts, atRelay: 0, transit: 0, waiting: 0, regularized: 0 });
     v43Funds = () => status('Caisse', '<a class="btn" href="/admin#cash" target="_blank" rel="noopener">Ouvrir la garde cash</a>');
-    v43History = () => status('Historique', list(state.v43.cash.map(row => esc(row.ref) + ' · ' + esc(amountLabel(row.amount)))));
+    v43History = () => {
+      const handed=orders().filter(order=>trackingNumber(order.facts?.handed)>0);
+      const handoff=handed.length ? '<ul>'+handed.map(order=>'<li><strong>'+esc(order.ref)+'</strong> · '+esc(order.facts.handed)+' unité(s) remise(s)'+(trackingNumber(order.facts.ready)>0?' · '+esc(order.facts.ready)+' disponible(s)':'')+'</li>').join('')+'</ul>' : '<p>Aucune remise attestée dans cette lecture.</p>';
+      return status('Remises client · lecture des commandes', '<p class="muted">Quantités attestées dans la projection actuelle ; ce registre ne constitue pas un journal exhaustif des événements.</p>'+handoff) +
+        status('Encaissements attestés', state._relay.reads?.collections === true
+          ? (state.v43.cash.length ? list(state.v43.cash.map(row => esc(row.ref) + ' · ' + esc(amountLabel(row.amount)))) : '<p>Aucun encaissement dans cette lecture.</p>')
+          : '<p>Encaissements non projetés.</p>');
+    };
     v43AssistPanel = () => '';
     pickupClientDemo = () => '';
     relayBoxes = () => S.boxes;
@@ -366,7 +383,9 @@
         else savTab.removeAttribute('aria-current');
       }
       const pickupTab = app.querySelector('[data-do="v43-tab"][data-id="pickup"]');
-      if (pickupTab) pickupTab.textContent = 'Remise client (' + orders().filter(order => order.paid && order.facts.ready > 0).length + ')';
+      if (pickupTab) { const n=pickupFacts(orders()).ready; pickupTab.textContent = 'Remise client' + (n===null?'':' ('+n+')'); }
+      const cashTab=app.querySelector('[data-do="v43-tab"][data-id="cash"]');
+      if(cashTab){const n=state._relay.cashCount;cashTab.textContent='Encaissements'+(trackingNumber(n)===null?'':' ('+n+')');}
       app.querySelectorAll('.eyebrow').forEach(node => {
         if (node.textContent.includes('AJ01')) node.textContent = state._relay.label;
       });
