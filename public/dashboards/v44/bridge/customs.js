@@ -52,7 +52,19 @@
     const reference = hidden('reference', shipment?.reference);
     const journeys = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference,
       (row.stage === 'arrived' ? 'À traiter · ' : '') + row.reference + (row.stage ? ' · ' + stageLabel(row.stage) : ''), row.stage === 'arrived']);
-    const reader = box('readJourney', 'Dossiers internationaux · Douane',
+    // The same server journey list supplies the overview and the selectable dossiers.
+    // These are current stage groups, not a reconstruction of past events.
+    const groups = [
+      ['Avant arrivée', ['hub_ready','handed_over','forwarder_received','in_transit']],
+      ['Arrivés · douane', ['arrived']],
+      ['Après mainlevée', ['customs_released','local_delivery','relay_received']],
+    ];
+    const overview = '<div class="v44-post-stage-strip" aria-label="Situation des expéditions pour la douane">' +
+      groups.map(([label, stages]) => '<div class="v44-post-stage-card"><strong>' +
+        (Array.isArray(state.journeys) ? state.journeys.filter(row => row?.reference && stages.includes(row.stage)).length : 'Non projeté') +
+        '</strong><span>' + label + '</span></div>').join('') +
+      '</div><p class="muted">Les actions de douane concernent uniquement les dossiers arrivés. Comptage limité aux dossiers projetés par le serveur.</p>';
+    const reader = overview + box('readJourney', 'Dossiers internationaux · Douane',
       (window.KomerceV44LogisticsPresentation?.journeyQueue(journeys, shipment?.reference) || '') +
       pick('reference', 'Choisir un dossier international', journeys, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', shipment?.reference) +
         (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : ''), 'Ouvrir le dossier', !journeys.length);
