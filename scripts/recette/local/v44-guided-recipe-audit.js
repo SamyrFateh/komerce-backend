@@ -40,7 +40,7 @@ async function run({env,identity,attest}){
   browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:true,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   const covered=new Set();
   for(const [index,actor] of accounts.entries()){
-   const ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:{width:1440,height:900},locale:'fr-FR'});
+   const ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',acceptDownloads:true,viewport:{width:1440,height:900},locale:'fr-FR'});
    const blocked=[],errors=[],bad=[],reads=[];
    let login=true;
    try{
@@ -65,7 +65,7 @@ async function run({env,identity,attest}){
     const allowed=(caps.markets||[]).filter(m=>MARKETS.includes(m.market_code)&&(actor.role==='admin'||m.capabilities?.includes('operations.read')&&m.capabilities?.includes('dashboard.market.read'))).map(m=>m.market_code);
     for(const market of allowed){
      if(actor.role==='market_operator'&&covered.has(market))continue;
-     const row={role:actor.role,market,verdict:'NOT_PROVEN',steps:[],captures:[],links:[],gaps:[]};report.rows.push(row);
+     const row={role:actor.role,market,verdict:'NOT_PROVEN',steps:[],captures:[],links:[],objects:[],gaps:[]};report.rows.push(row);
      const start={blocked:blocked.length,errors:errors.length,bad:bad.length};
      let guide,independent;
      try{
@@ -76,6 +76,37 @@ async function run({env,identity,attest}){
       await visible(independent.getByRole('button',{name:'Ouvrir la recette checkout'}),'LOCAL_GUIDE_G01_ENTRY_MISSING');
       const checkoutPopup=ctx.waitForEvent('page');await independent.locator('form:has(input[name=observe_checkout]) select[name=market]').selectOption(market);await independent.getByRole('button',{name:'Ouvrir la recette checkout'}).click();const checkout=await checkoutPopup;
       try{await visible(checkout.locator('[data-checkout-observation-form]'),'LOCAL_GUIDE_G01_FORM_MISSING');check(new URL(checkout.url()).searchParams.get('market')===market,'LOCAL_GUIDE_G01_MARKET_DRIFT');await checkout.screenshot({path:path.join(dir,actor.role+'-'+market+'-G01-preparation.png')});row.captures.push(actor.role+'-'+market+'-G01-preparation.png');}finally{await checkout.close();}
+      // Independent readers: choose a real authorized object, never seed one or mutate it.
+      for(const kind of ['settlement','deposit','unsold']){
+       const form=independent.locator('form:has(input[name=observe_object][value="'+kind+'"])');
+       if(!await form.count()){row.objects.push({kind,verdict:'NOT_AUTHORIZED_OR_NOT_PROJECTED'});continue;}
+       const options=await form.locator('select[name=market] option').evaluateAll(nodes=>nodes.map(n=>n.value));
+       if(!options.includes(market)){row.objects.push({kind,verdict:'NOT_AUTHORIZED_FOR_MARKET'});continue;}
+       const endpoint=kind==='settlement'?(actor.role==='admin'?'/api/admin/market-settlements/markets/':'/api/market-delegation/markets/')+market+'/settlements':kind==='deposit'?'/api/admin/workspaces/accounting/market/'+market:'/api/unsold';
+       const res=await ctx.request.get(endpoint,{maxRedirects:0});
+       check(res.ok(),'LOCAL_GUIDE_OBJECT_LIST_HTTP');
+       const data=await res.json();let reference;
+       if(kind==='settlement'){check(data.market?.code===market&&Array.isArray(data.settlements),'LOCAL_GUIDE_OBJECT_MARKET_DRIFT');reference=data.settlements.find(r=>/^[a-f0-9-]{36}$/i.test(r.id||''))?.id;}
+       if(kind==='deposit'){check(data.scope?.code===market&&Array.isArray(data.deposits),'LOCAL_GUIDE_OBJECT_MARKET_DRIFT');reference=data.deposits.find(r=>/^[A-Za-z0-9_-]{1,80}$/.test(r.deposit_ref||''))?.deposit_ref;}
+       if(kind==='unsold'){check(Array.isArray(data),'LOCAL_GUIDE_OBJECT_LIST_INVALID');reference=data.find(r=>r.market_code===market&&/^[a-f0-9-]{36}$/i.test(r.id||''))?.id;}
+       if(!reference){row.objects.push({kind,verdict:'NOT_PROVEN_NO_EXISTING_OBJECT'});continue;}
+       await form.locator('select[name=market]').selectOption(market);await form.locator('input[name=reference]').fill(reference);
+       const opened=ctx.waitForEvent('page');await form.getByRole('button',{name:'Observer',exact:true}).click();const objectPage=await opened;
+       try{
+        // A popup can still be navigating after its page event.
+        await objectPage.waitForURL(u=>u.searchParams.get('observe_object')===kind&&u.searchParams.get('reference')===reference&&u.searchParams.get('market')===market);
+        const freeze=objectPage.locator('[data-object-before]'),read=objectPage.locator('[data-object-read]');
+        await visible(freeze,'LOCAL_GUIDE_OBJECT_FORM_MISSING');
+        await objectPage.waitForFunction(()=>!document.querySelector('[data-object-before]')?.disabled);
+        await freeze.click();await visible(objectPage.getByRole('link',{name:/Ouvrir (Stock local|Finance)/}),'LOCAL_GUIDE_OBJECT_POST_MISSING');
+        await read.click();const verdict=objectPage.locator('#observe-object-verdict');
+        await visible(verdict,'LOCAL_GUIDE_OBJECT_DELTA_MISSING');await verdict.selectOption({label:'Observation à compléter'});
+        await objectPage.locator('[data-object-record]').click();
+        await visible(objectPage.getByText('Constat consigné dans cette fenêtre : Observation à compléter',{exact:true}),'LOCAL_GUIDE_OBJECT_VERDICT_MISSING');
+        const filename=actor.role+'-'+market+'-'+kind+'.png';await objectPage.screenshot({path:path.join(dir,filename),fullPage:true});row.captures.push(filename);
+        row.objects.push({kind,verdict:'PASS_OBJECT_CONTROLS',business_gesture:'NOT_PLAYED'});
+       }finally{await objectPage.close();}
+      }
       await independent.close();independent=null;
       const orderButton=frame.locator('[data-b4-open]').first();
       await visible(orderButton,'LOCAL_GUIDE_NO_VISIBLE_ORDER');
@@ -131,6 +162,14 @@ async function run({env,identity,attest}){
       }
       await guide.locator('#observe-step').selectOption('G01');await refresh.click();await guide.waitForFunction(()=>!document.querySelector('[data-observe-before]')?.disabled);
       await visible(guide.getByText(/Fil de recette · 12 constat/),'LOCAL_GUIDE_TRACE_MISSING');
+      const exportButton=guide.locator('[data-observe-export]');
+      await enabled(exportButton,'LOCAL_GUIDE_EXPORT_MISSING');
+      const downloaded=guide.waitForEvent('download');await exportButton.click();const file=await downloaded;
+      const exported=JSON.parse(fs.readFileSync(await file.path(),'utf8'));
+      check(exported.format==='komerce-recipe-human-v1'&&exported.certification==='NOT_PROVEN'&&exported.market===market&&exported.order_reference===reference,'LOCAL_GUIDE_EXPORT_CONTEXT');
+      check(exported.stages?.length===12&&exported.stages.every(r=>steps.includes(r.step)&&r.verdict==='Observation à compléter')&&exported.observations?.length===12,'LOCAL_GUIDE_EXPORT_VERDICT');
+      check(exported.observations.every(r=>Object.keys(r).every(k=>['step','verdict','after'].includes(k))),'LOCAL_GUIDE_EXPORT_DATA_SCOPE');
+      row.export='PASS_HUMAN_ONLY';await file.delete();
       const after=(await db.query('SELECT status,payment_status,updated_at FROM orders WHERE reference=$1',[reference])).rows;
       check(JSON.stringify(initial)===JSON.stringify(after),'LOCAL_GUIDE_PG_ORDER_CHANGED');
       const foreign=MARKETS.find(m=>!allowed.includes(m));
@@ -148,8 +187,9 @@ async function run({env,identity,attest}){
   await attest();
   report.controlsVerdict=covered.size===3&&!report.gaps.length&&report.rows.every(r=>r.verdict==='PASS_GUIDE_CONTROLS')?'PASS_GUIDE_CONTROLS':'FAIL_OR_NOT_PROVEN';
   report.linkVerdict=steps.slice(1,10).every(step=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.links.some(l=>l.step===step)))?'PASS_LINK_NAVIGATION':'NOT_PROVEN';
-  report.verdict=report.controlsVerdict==='PASS_GUIDE_CONTROLS'&&report.linkVerdict==='PASS_LINK_NAVIGATION'?'PASS_GUIDE_WIRING':'FAIL_OR_NOT_PROVEN';
+  report.objectVerdict=['settlement','deposit','unsold'].every(kind=>report.rows.some(r=>r.verdict==='PASS_GUIDE_CONTROLS'&&r.objects.some(o=>o.kind===kind&&o.verdict==='PASS_OBJECT_CONTROLS')))?'PASS_OBJECT_CONTROLS':'NOT_PROVEN';
+  report.verdict=report.controlsVerdict==='PASS_GUIDE_CONTROLS'&&report.linkVerdict==='PASS_LINK_NAVIGATION'&&report.objectVerdict==='PASS_OBJECT_CONTROLS'?'PASS_GUIDE_WIRING':'FAIL_OR_NOT_PROVEN';
  }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
- return {mode:report.mode,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,gaps:r.gaps.length,reason:r.reason})),gaps:report.gaps};
+ return {mode:report.mode,verdict:report.verdict,controlsVerdict:report.controlsVerdict,linkVerdict:report.linkVerdict,objectVerdict:report.objectVerdict,sha:identity.sha,report:path.join(dir,'report.json'),rows:report.rows.map(r=>({role:r.role,market:r.market,verdict:r.verdict,steps:r.steps.length,links:r.links.length,objects:r.objects,export:r.export,gaps:r.gaps.length,reason:r.reason})),gaps:report.gaps};
 }
 module.exports={run,geometry};
