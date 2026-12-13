@@ -46,6 +46,28 @@ async function assertNoDownstream(q,id,stage){
  (SELECT count(*)::int FROM supplier_execution_payments WHERE purchase_order_id IN (SELECT pl.purchase_order_id FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1)) external_payments`,[id]);
  check(z&&Object.entries(z).every(([k,n])=>n===(stage==='M06_RECEIVING'?(k==='authorizations'?6:k==='executions'?3:0):0)),'LOCAL_C04_RESUME_DOWNSTREAM_EFFECT');
 }
+// PG numeric may be decoded as a string by the isolated runner and a number
+// by the runtime. Compare the exact decimal value, not its JS representation.
+// Reject invalid values; do not round or modify archived evidence.
+function canonicalAmount(value){
+ if(typeof value!=='string'&&typeof value!=='number')return null;
+ if(typeof value==='number'&&!Number.isFinite(value))return null;
+ const match=/^(\d+)(?:\.(\d{1,4}))?$/.exec(String(value));
+ if(!match)return null;
+ const whole=match[1].replace(/^0+(?=\d)/,'');
+ const fraction=(match[2]||'').replace(/0+$/,'');
+ return whole+(fraction?'.'+fraction:'');
+}
+function equalExecutionEvidence(archived,current){
+ if(!Array.isArray(archived)||!Array.isArray(current)||archived.length!==current.length)return false;
+ return archived.every((a,i)=>{
+  const b=current[i];
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)||Array.isArray(b))return false;
+  const {amount:oldAmount,...oldFields}=a,{amount:newAmount,...newFields}=b;
+  const x=canonicalAmount(oldAmount),y=canonicalAmount(newAmount);
+  return x!==null&&y!==null&&x===y&&equal(oldFields,newFields);
+ });
+}
 async function verifyPurchased(q,pos,report,actorId){
  const quoteFor=require('./campaign-import-vendor').quoteFor;
  for(const po of pos){
@@ -65,7 +87,7 @@ async function verifyPurchased(q,pos,report,actorId){
    ['purchase.money',m.money,quote],['purchase.executions',m.executions,executions],
    ['authorization.internal_only',a.internal_only,true],['authorization.external_payments',a.external_payments,0],['authorization.seller_supplier_id',a.seller_supplier_id,po.supplier_id],['authorization.money',a.money,quote]
   ];
-  const differences=comparisons.filter(([,archived,current])=>!equal(archived,current));
+  const differences=comparisons.filter(([field,archived,current])=>!(field==='purchase.executions'?equalExecutionEvidence(archived,current):equal(archived,current)));
   if(differences.length){
    // Emit the exact failing fields; never rewrite evidence or relax the guard.
    // These fields contain only synthetic PO facts, not credentials.
@@ -76,4 +98,4 @@ async function verifyPurchased(q,pos,report,actorId){
  const expected=report.steps[4].proof.pos.map(x=>({...x,payment_authorization:report.steps[5].proof.pos.find(y=>y.po_id===x.po_id)}));
  check(equal(report.vendor,expected),'LOCAL_C04_RESUME_VENDOR_DRIFT');return expected;
 }
-module.exports={verify,assertNoDownstream,verifyPurchased};
+module.exports={verify,assertNoDownstream,verifyPurchased,equalExecutionEvidence};
