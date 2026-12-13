@@ -164,7 +164,7 @@ async function main(){
   const retained=input.departureResume,prior=JSON.parse(fs.readFileSync(path.join(retained.archived,'report.json'),'utf8'));
   check(require('node:crypto').createHash('sha256').update(fs.readFileSync(marker)).digest('hex')===retained.marker_sha256,'LOCAL_DEPARTURE_ATTACH_MARKER_DRIFT');
   journal=JSON.parse(fs.readFileSync(marker,'utf8'));Object.assign(report,prior);save();
-  for(const k of ['open-shipment','attach-combox'])fs.copyFileSync(path.join(retained.archived,k+'.png'),path.join(OUT,k+'.png'));
+  for(const k of ['open-shipment','attach-combox',...(retained.dispatched?['dispatch-box']:[])])fs.copyFileSync(path.join(retained.archived,k+'.png'),path.join(OUT,k+'.png'));
  }else check(!fs.existsSync(marker),'LOCAL_DEPARTURE_WRITE_JOURNAL_EXISTS_RECONCILE_BEFORE_RETRY');
  boot('READ_PACKED_EVIDENCE');
  const previous=path.join(path.dirname(OUT),'kombox');
@@ -173,17 +173,18 @@ async function main(){
  const box={id:prev.after.box_id,reference:prev.after.box_reference};check(UUID.test(box.id)&&/^[A-Za-z0-9_-]+$/.test(box.reference),'LOCAL_BOX_ID_INVALID');
  boot('VERIFY_PACKED_PG');
  const before=await m06State(box.reference);const allocation=before.allocation_id;
- check(before.po_status==='hub_received'&&before.order_id===ID&&before.reference===REF&&before.market==='KM'&&before.payment_status==='paid'&&before.receipt_state==='SUPERSEDED'&&Number(before.received_quantity)===3&&Number(before.payment_authorization_count)===1&&Number(before.external_payment_rows)===0&&Number(before.settlement_rows)===0&&Number(before.local_stock_allocations_count)===0&&before.direct.length===3&&before.direct.every(x=>x.box_id===box.id&&x.state==='PACKED'&&Number(x.quantity)===1&&x.evidence_method==='SCAN')&&before.scans.length===3&&new Set(before.scans.map(x=>x.label_id)).size===3&&before.scans.every(x=>x.box_unit_id===box.id),'LOCAL_PACKED_PG_DRIFT');
+ const retainedDispatched=input.departureResume?.dispatched===true,expectedBoxState=retainedDispatched?'DISPATCHED':'PACKED';
+ check(before.po_status==='hub_received'&&before.order_id===ID&&before.reference===REF&&before.market==='KM'&&before.payment_status==='paid'&&before.receipt_state==='SUPERSEDED'&&Number(before.received_quantity)===3&&Number(before.payment_authorization_count)===1&&Number(before.external_payment_rows)===0&&Number(before.settlement_rows)===0&&Number(before.local_stock_allocations_count)===0&&before.direct.length===3&&before.direct.every(x=>x.box_id===box.id&&x.state===expectedBoxState&&Number(x.quantity)===1&&x.evidence_method==='SCAN')&&before.scans.length===3&&new Set(before.scans.map(x=>x.label_id)).size===3&&before.scans.every(x=>x.box_unit_id===box.id),'LOCAL_PACKED_PG_DRIFT');
  const parcels=(await db.query("SELECT id FROM parcels WHERE order_id=$1 AND status='preparation' AND cancelled_at IS NULL",[ID])).rows;check(parcels.length===1,'LOCAL_PARCEL_NOT_UNIQUE');const parcel=parcels[0];
  boot('BIND_DEPARTURE_CONTROLS');
  const dep=departureFactory(box,parcel,allocation),s=await dep.readback(),placementIds=s.placement.map(x=>x.placement_id);
  dep.checkBase(s);dep.checkLink(s,box.id,placementIds);
- check(s.box[0].state==='PACKED'&&s.parcelEvents.length===0&&s.parcelItems.every(x=>Number(x.qty_shipped)===0),'LOCAL_DEPARTURE_ALREADY_STARTED');
+ check(s.box[0].state===expectedBoxState&&s.parcelEvents.length===0&&s.parcelItems.every(x=>Number(x.qty_shipped)===0),'LOCAL_DEPARTURE_ALREADY_STARTED');
  if(input.departureResume){
   const r=input.departureResume;
   check(box.id===r.box_id&&box.reference===r.box_ref,'LOCAL_DEPARTURE_ATTACHED_BOX_DRIFT');
   dep.checkShipment(s,r.shipment_id,'hub_ready');
-  check(s.shipments[0].hub_draft===true&&!s.shipments[0].forwarder_name&&!s.shipments[0].transport_mode&&s.shipmentEvents.length===2&&s.shipmentEvents.some(e=>e.event_type==='opened'&&e.actor_id&&e.payload?.hub_units?.length===0)&&s.shipmentEvents.some(e=>e.event_type==='box_attached'&&e.actor_id&&e.payload?.unit_id===box.id)&&!s.custody.some(e=>e.to_state==='DISPATCHED'),'LOCAL_DEPARTURE_ATTACHED_PG_DRIFT');
+  check(s.shipments[0].hub_draft===true&&!s.shipments[0].forwarder_name&&!s.shipments[0].transport_mode&&s.shipmentEvents.length===2&&s.shipmentEvents.some(e=>e.event_type==='opened'&&e.actor_id&&e.payload?.hub_units?.length===0)&&s.shipmentEvents.some(e=>e.event_type==='box_attached'&&e.actor_id&&e.payload?.unit_id===box.id)&&s.custody.filter(e=>e.event_type==='STATE_TRANSITION'&&e.from_state==='PACKED'&&e.to_state==='DISPATCHED'&&e.actor_id).length===(retainedDispatched?1:0),'LOCAL_DEPARTURE_ATTACHED_PG_DRIFT');
   const scans=await db.query('SELECT count(*)::int AS n FROM hub_box_custody_scans WHERE shipment_id=$1',[r.shipment_id]);
   check(scans.rows[0].n===0,'LOCAL_DEPARTURE_ATTACHED_CUSTODY_DRIFT');
   console.log('[VERT] REPRISE EXPEDITION '+r.shipment_ref+' ; rattachement rapproche, aucun POST rejoue');
@@ -194,7 +195,12 @@ async function main(){
  boot('BEGIN_SHIPMENT_HANDOVER');
  status('M06_SHIPMENT_HANDOVER','RUNNING','V44 Hub departure and R4 handover');
  browser=await chromium.launch({executablePath:input.chrome,headless:false,slowMo:input.slow,args:['--no-proxy-server','--disable-background-networking']});
- const actor=await session();await dep.nativeDeparture(actor,s,placementIds);
+ const actor=await session();
+ if(retainedDispatched){
+  const dossier=await hubControls().dossier(page);
+  check(dossier.boxes.filter(b=>b.unit_id===box.id&&b.reference===box.reference&&b.shipment_ref===input.departureResume.shipment_ref&&b.shipment_stage==='hub_ready'&&b.state==='DISPATCHED').length===1,'LOCAL_DEPARTURE_RESUME_DISPATCH_API_DRIFT');
+  console.log('[VERT] REPRISE DISPATCH : ACK HTTP, API et PostgreSQL rapproches ; aucun POST rejoue');
+ }else await dep.nativeDeparture(actor,s,placementIds);
  check(report.api_readback?.stage==='hub_ready'&&report.api_readback?.state==='DISPATCHED'&&UUID.test(report.shipment_id),'LOCAL_DEPARTURE_PROOF_INVALID');
  // The canonical helper has a staging-shaped report; keep local evidence explicitly non-certifying.
  report.verdict='LOCAL_HUB_DEPARTURE_ONLY';save();console.log('[PASS] HUB departure: DISPATCHED / hub_ready');
@@ -205,6 +211,13 @@ async function main(){
  const url='/api/admin/workspaces/shipping-customs/market/KM/international/'+encodeURIComponent(c.shipment_ref);
  let response=await page.request.get(url,{maxRedirects:0});check(response.status()===200,'LOCAL_R4_API');r4.qualifyApi(await response.json(),c,null);
  const entry=new URL('/admin',BASE);entry.hash=new URLSearchParams({shippingMarket:'KM',shipment:c.shipment_ref}).toString();
+ boot('R4_ASSET_PREFLIGHT');
+ for(const asset of ['/dashboards/v43/shipping/shipping-adapter.js','/dashboards/v43/shipping/shipping-writer.js','/dashboards/v43/shipping/shipping-boot.js','/dashboards/v44/bridge/transport.js','/dashboards/v44/bridge/logistics-presentation.js','/dashboards/canonical/js/international-journey-panel.js']){
+  const res=await page.request.get(BASE+asset,{maxRedirects:0,headers:{'cache-control':'no-cache'}});
+  console.log('[DIAG R4 ASSET] '+res.status()+' '+asset);
+  check(res.ok(),'LOCAL_R4_ASSET_HTTP_'+res.status());
+ }
+ boot('R4_PROOF_PANEL');
  await r4.navigateNative(page,entry.href,'LOCAL_R4_NATIVE_TRANSPORT_UNAVAILABLE');await r4.openProofPanel(page);
  const form=page.locator('[data-wform="boxScan"]');await form.waitFor({timeout:25000});check(await form.locator('[name="reference"]').inputValue()===c.shipment_ref&&await form.locator('[name="event_type"]').inputValue()==='HUB_HANDOVER','LOCAL_R4_SCOPE');
  await page.locator('[data-carrier-box='+JSON.stringify(c.box_ref)+']').waitFor({timeout:25000});
