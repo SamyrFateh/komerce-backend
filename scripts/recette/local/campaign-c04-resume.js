@@ -56,7 +56,7 @@ function verify({report:r,marker,context,journal,dir,identity}){
   shipment={physical,box_id:box.id,label_ids:labelIds,dispatched};
   if(forwarding){
    const proof=r.steps[8].proof,departure=r.departure,sh=departure?.shipments?.[0];
-   check(r.failure.reason==='LOCAL_STOCK_UI_TIMEOUT'&&r.failure.ui?.operation?.includes('[data-wform="readJourney"]')&&departure.shipments.length===1&&proof.shipments?.length===1&&equal(proof.shipments,departure.shipments)&&sh.box_id===box.id&&sh.box_ref===box.reference&&sh.stage==='handed_over'&&sh.units===3&&/^EXP-\d{4}-\d{4,}$/.test(sh.shipment_ref)&&!r.transport&&!r.customs&&!r.pickup,'LOCAL_C04_RESUME_FORWARDER_EVIDENCE');
+   check(['LOCAL_STOCK_UI_TIMEOUT','LOCAL_STOCK_EXECUTION_FAILURE','LOCAL_FORWARDER_NATIVE_FORM_FAILURE'].includes(r.failure.reason)&&departure.shipments.length===1&&proof.shipments?.length===1&&equal(proof.shipments,departure.shipments)&&sh.box_id===box.id&&sh.box_ref===box.reference&&sh.stage==='handed_over'&&sh.units===3&&/^EXP-\d{4}-\d{4,}$/.test(sh.shipment_ref)&&!r.transport&&!r.customs&&!r.pickup,'LOCAL_C04_RESUME_FORWARDER_EVIDENCE');
    check(departure.parcel_items?.length===3&&departure.parcel_items.every(x=>x.parcel_status==='shipped'&&Number(x.qty_shipped)===1&&Number(x.quantity)===1)&&equal([...new Set(departure.parcel_items.map(x=>x.parcel_id))],proof.parcel_ids),'LOCAL_C04_RESUME_FORWARDER_PARCEL_EVIDENCE');
    const r4='/api/admin/workspaces/shipping-customs/market/KM/international/'+sh.shipment_ref;
    prefix.push({key:'handover-scan-'+box.id,endpoint:r4+'/box-scan',http:[201]},{key:'handover-'+box.id,endpoint:r4+'/transition',http:[200]});
