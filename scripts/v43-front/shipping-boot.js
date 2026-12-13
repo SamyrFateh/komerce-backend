@@ -161,7 +161,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
           await reread(market, journeyRef);
           const again = (embedded ? main : document).querySelector('[data-wform="' + kind + '"] [data-w-out]');
           const made = kind === 'createCustoms' ? r.data?.result?.shipment?.reference : null;
-          const feedback = again || (renderEmbedded ? main.querySelector('[data-wform="readJourney"] [data-w-out]') : null);
+          const feedback = (again && !again.closest('details:not([open])') ? again : null) || (renderEmbedded ? main.querySelector('[data-wform="readJourney"] [data-w-out]') : null);
           if (feedback) feedback.textContent = made ? 'Dossier de douane créé : ' + made + ' (référence générée). Lecture rafraîchie.' : 'Enregistré par le serveur ; lecture rafraîchie.';
         } catch (e) {
           recover(market, journeyRef, 'Enregistré par le serveur ; relecture impossible.');
