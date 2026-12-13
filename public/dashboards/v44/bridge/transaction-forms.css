@@ -482,3 +482,27 @@ html[data-v44-physical-post="relay"] #app .v44-relay-pickup-metrics > div {
 [data-v44-transport-queue-only] button[data-w="readJourney"] { display:none !important; }
 [data-v44-transport-primary] { margin-top: .75rem; }
 [data-v44-transport-primary] > section { margin-top:0; }
+
+/* Hub: one native dossier at a time; tabs remain accessible above its task.
+ * Hide only explicitly switched native task panels, never whole workbenches. */
+html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier] .v22nav nav[aria-label="Dossiers ouverts"] {
+  display:flex; flex-wrap:nowrap; gap:6px; min-width:0; max-width:100%;
+  overflow-x:auto; overscroll-behavior-x:contain; align-items:center;
+}
+html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier] .v22nav nav[aria-label="Dossiers ouverts"] > .tab { flex:0 0 auto; }
+html[data-v44-physical-post="hub"] #app [data-v44-hub-dossier-tasks] {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px;
+  padding:10px 12px; margin:8px 0; border:1px solid var(--km-color-line,#dfe5ec);
+  border-radius:8px; background:var(--km-color-surface,#fff);
+}
+html[data-v44-physical-post="hub"] #app .v44-hub-task-buttons {display:flex;flex-wrap:wrap;gap:6px}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-task-hidden] {display:none!important}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-primary] {
+  min-width:0; max-width:100%; align-self:start;
+}
+html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier="po"] .v12layout {
+  grid-template-columns:minmax(0, .8fr) minmax(0, 1.4fr); align-items:start;
+}
+@media(max-width:850px) {
+  html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier="po"] .v12layout {grid-template-columns:minmax(0,1fr)}
+}
