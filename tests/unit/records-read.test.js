@@ -180,7 +180,7 @@ test('fil de recette : PO exacte, constats indépendants et changement d’ident
  const has=s=>main.innerHTML.includes(s);
  const record=()=>{change('observe-verdict','partial');click('[data-observe-record]')};
  change('observe-step','G02');await refresh();click('[data-observe-before]');
- assert(has('/purchase/index.html?po='+po)&&!has('/purchase/index.html?po=invalid')&&has('rel="noopener"'),'exact authorized PO link only');
+ assert(has('/admin/workspaces/purchasing?po='+po)&&!has('/admin/workspaces/purchasing?po=invalid')&&has('rel="noopener"'),'exact authorized PO link only');
  click('[data-observe-record]');assert(!has('1 constat(s)'),'no commit before comparison');
  status='sent';await refresh();record();click('[data-observe-record]');
  assert(!has('Comparaison avant / après'),'new step requires fresh read');
@@ -194,8 +194,8 @@ test('fil de recette : PO exacte, constats indépendants et changement d’ident
  assert(!has('Bilan de recette de la commande')&&!has('Exporter le bilan (JSON)'),'summary and export hidden after identity change');
  click('[data-observe-before]');status='paid';await refresh();record();await refresh();
  scope='RCT2';await refresh();assert(!has('constat(s)')&&has('fil effacé'),'simulation change purges history');
- central=false;await refresh();click('[data-observe-before]');assert(!has('/purchase/index.html?po=')&&has('non autorisé'),'no delegated PO link');
- central=true;readOnly=true;await refresh();click('[data-observe-before]');assert(!has('/purchase/index.html?po='),'read-only projection forbids link');
+ central=false;await refresh();click('[data-observe-before]');assert(!has('/admin/workspaces/purchasing?po=')&&has('non autorisé'),'no delegated PO link');
+ central=true;readOnly=true;await refresh();click('[data-observe-before]');assert(!has('/admin/workspaces/purchasing?po='),'read-only projection forbids link');
  click('[data-observe-reset]');readOnly=false;await refresh();click('[data-observe-before]');status='received';await refresh();record();await refresh();
  assert(has('1 constat(s)'),'new context trace');
  click('[data-observe-clear-history]');assert(!has('constat(s)'),'clear history explicit');
