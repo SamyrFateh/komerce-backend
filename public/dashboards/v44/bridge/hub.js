@@ -577,6 +577,9 @@
     function mountContracts() {
       if (!V || !S._hub) return;
       app.dataset.v44MockView=String(view);
+      const readView = ['exceptions','archive'].includes(view) || view.startsWith('ex:');
+      app.toggleAttribute('data-v44-hub-reading',readView);
+      if (readView) scannerEnabled = false;
       // Frozen V44 removes the exceptions/archive controls from the toolbar.
       // Restore real native view commands for operational Hub profiles only.
       // The shell clicks these controls; no endpoint or write is introduced.
@@ -691,7 +694,12 @@
           busy:()=>auxiliaryBusy||G.isBusy(),
         });
       }
-      if (writable() && !app.querySelector('[data-r1-aux]')) {
+      // General reception/label gestures belong to the work queue, not the
+      // exception or historical readers. Keep their existing writers intact.
+      const auxiliaryVisible = view === 'board' && hubPostMode !== 'follow';
+      const previousAux = app.querySelector('[data-r1-aux]');
+      if (!auxiliaryVisible && previousAux) previousAux.remove();
+      if (writable() && auxiliaryVisible && !previousAux) {
         const holder = document.createElement('template');
         holder.innerHTML = V.gestures(S._hub);
         const controls = holder.content.querySelector('[data-v43-gestures]');
@@ -702,6 +710,25 @@
           button.dataset.id = button.dataset.w;
         }
         for (const link of controls.querySelectorAll('[data-print]')) link.dataset.do = 'aux-print';
+        // One contextual action at a time; original forms and delegated
+        // controls stay mounted, with no change to the write contract.
+        for (const form of [...controls.querySelectorAll('[data-wform]')]) {
+          const title = form.querySelector('h3');
+          if (!title) continue;
+          const disclosure = app.ownerDocument.createElement('details');
+          disclosure.dataset.v44HubAuxTask = '';
+          const label = app.ownerDocument.createElement('summary');
+          label.textContent = title.textContent;
+          form.before(disclosure);
+          disclosure.append(label, form);
+          title.hidden = true;
+          disclosure.addEventListener('toggle', () => {
+            if (!disclosure.open) return;
+            for (const other of controls.querySelectorAll('[data-v44-hub-aux-task][open]')) {
+              if (other !== disclosure) other.open = false;
+            }
+          });
+        }
         app.append(controls);
       }
     }
@@ -754,6 +781,8 @@
     open = id => { if (hubTabAllowed(id)) return nativeOpen(id); };
     const nativeAction = action;
     action = (name, id, button) => {
+      if (['phone-toggle','phone-resume'].includes(name) &&
+          (['exceptions','archive'].includes(view) || view.startsWith('ex:'))) return;
       if (READ_ONLY.has(name)) return nativeAction(name, id, button);
       if (!shipWritable()) return report('Écriture indisponible dans cette session.', true);
       if (!allowedGesture(name)) return report('Geste non délégué à ce responsable de marché.', true);
