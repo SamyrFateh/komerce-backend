@@ -41,6 +41,9 @@ import { isDesktop, getScrollY, scrollToPosition } from './b-scroll-owner.js';
 import { getCategoryIcon, normalizeCategoryKey } from './shop-schema.js';
 import { renderAddControl } from './render/render-product-card.js';
 import { getProductCartSummary, getCartItemProductId } from './cart-product-summary.js';
+import { currentMarketCode } from './product-store.js';
+import { createModalSelection } from './view-models/modal-selection-model.js';
+import { buildModalCartProduct, quickAddDecision } from './view-models/modal-cart-product-model.js';
 import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInCart, exitSharedListRenderMode, setCartSurface, reopenSharedListCart } from './group/shared-cart-surface-api.js';
 
 'use strict';
@@ -257,7 +260,12 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
   // Lot 2 — capturer le variant_combo au moment de l'ajout (snapshot)
   let combo = null;
   let comboLabel = '';
-  if (state.modalProduct && String(state.modalProduct.id) === String(product.id)
+  if (Object.prototype.hasOwnProperty.call(options, 'variant_combo')) {
+    if (options.variant_combo && Object.keys(options.variant_combo).length) {
+      combo = { ...options.variant_combo };
+      comboLabel = Object.values(combo).join(' / ');
+    }
+  } else if (state.modalProduct && String(state.modalProduct.id) === String(product.id)
       && state.modalVariantCombo && Object.keys(state.modalVariantCombo).length > 0) {
     combo = Object.assign({}, state.modalVariantCombo);
     comboLabel = Object.values(combo).join(' / ');
@@ -401,33 +409,9 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
   }
 
   if (isModalAdd) {
-    // Découvert en faisant tourner réellement le test e2e mobile SKU
-    // (elite) : ce feedback legacy réservé aux produits SIMPLE écrasait
-    // sans condition le libellé persistant "🧺 Dans le panier (N)" déjà
-    // peint de façon synchrone par _syncModalQtyUI() (b-modal-cart.js,
-    // owner unique du libellé SKU). Guard structurel par inventory_model,
-    // pas par fixture : un SKU garde toujours son libellé persistant.
-    const isSkuModal = state.modalProductDetail?.inventory_model === 'SKU';
-    if (!isSkuModal) {
-      // Fix 8 : modal button → "✓ Dans le panier | Voir (N) →"
-      setTimeout(() => {
-        const count = cartQty();
-        dom.addCartBtn.classList.remove('added');
-        dom.addCartBtn.classList.add('confirmed');
-        dom.addCartBtn.disabled = false;
-        dom.addCartBtn.innerHTML = '✓ Ajouté';
-        dom.addCartBtn.onclick = function() {
-          bus.emit('modal:close');
-          // Desktop : le side-cart est déjà visible — on ne rouvre pas le tiroir
-          if (isDesktop()) {
-            let sc = document.getElementById('k-side-cart');
-            if (sc) { sc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
-          } else {
-            setTimeout(openCart, 150);
-          }
-        };
-      }, 700);
-    }
+    // The modal owner closes only after a real cart line is returned.
+    // Never mutate a button belonging to a later product from a timer.
+    showToast('✓ ' + (product.name || 'Produit') + ' ajouté', 'success');
   } else if (isBuyNowBtn) {
     // Buy-now depuis la modal : rafraîchir le side-cart desktop silencieusement
     // (la modal gère elle-même le feedback visuel du bouton et l'ouverture du panier)
@@ -533,33 +517,61 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
    * @param {HTMLElement} btnEl
    * @param {{hasVariants?: boolean}} [opts]
    */
-  function quickAdd(productId, btnEl, opts) {
+  const quickAddsPending = new Set();
+
+  async function quickAdd(productId, btnEl, opts) {
     const pid = String(productId);
     const product = state.products.find(p => String(p.id) === pid);
-
-    if (!product) {
-      console.warn('[quickAdd] Produit introuvable:', productId);
+    if (!product) return;
+    if (product.purchasable === false) {
+      showToast('Produit non disponible dans votre pays', 'error');
       return;
     }
-
     const summary = getProductCartSummary(state.cart, pid);
-    const hasVariants = Boolean(opts && opts.hasVariants) || summary.hasVariantLines;
-
     if (summary.isAmbiguous) {
       bus.emit('modal:open', { id: product.id });
       return;
     }
+    // A card stepper targets the existing exact line, including SKU and rail.
+    if (summary.line) return setQty(pid, summary.line.qty + 1, summary.line);
 
-    if (hasVariants) {
-      if (!summary.line) {
+    const market = currentMarketCode();
+    const key = JSON.stringify([market, pid]);
+    if (quickAddsPending.has(key)) return;
+    quickAddsPending.add(key);
+    const initialModal = state.modalOpen ? state.modalProduct : null;
+    const initialOpen = state.modalOpen;
+    const stillCurrent = () => currentMarketCode() === market &&
+      state.modalOpen === initialOpen &&
+      (!initialOpen || state.modalProduct === initialModal);
+    try {
+      const query = market ? '?market=' + encodeURIComponent(market) : '';
+      const response = await fetch('/api/products/' + encodeURIComponent(pid) + '/detail' + query, {
+        credentials: 'include',
+      });
+      if (!response.ok) throw Error('Product detail unavailable');
+      const detail = await response.json();
+      if (!stillCurrent()) return;
+      const selection = createModalSelection(detail);
+      const decision = quickAddDecision(product, detail, selection);
+      if (decision === 'UNAVAILABLE') {
+        showToast('Produit indisponible', 'error');
+        return;
+      }
+      if (decision !== 'ADD') {
         bus.emit('modal:open', { id: product.id });
         return;
       }
-      addToCart(product, 1, btnEl, { existingLine: summary.line });
-      return;
+      const cartProduct = buildModalCartProduct(product, detail, selection);
+      return addToCart(cartProduct, 1, btnEl, {
+        variant_combo: selection.selected_options,
+        requested_transport_rail: null,
+      });
+    } catch (error) {
+      if (stillCurrent()) bus.emit('modal:open', { id: product.id });
+    } finally {
+      quickAddsPending.delete(key);
     }
-
-    addToCart(product, 1, btnEl);
   }
 
   /**

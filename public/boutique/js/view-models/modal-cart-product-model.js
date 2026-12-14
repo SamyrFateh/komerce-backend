@@ -90,3 +90,17 @@ export function buildModalCartProduct(product, detail, selection) {
 export const _modalCartProductModelTestApi = Object.freeze({
   activeSellableUnit,
 });
+
+/** A card may add directly only when the canonical detail proves one sellable intent. */
+export function quickAddDecision(product, detail, selection) {
+  if (!product || !detail) return 'CHOOSE';
+  if (product.purchasable === false || detail.product?.purchasable === false) return 'UNAVAILABLE';
+  if (detail.inventory_model === 'SKU') {
+    const units = (detail.sellable_units || []).filter(unit =>
+      ['AVAILABLE', 'ON_ORDER'].includes(unit.stock_status));
+    if (!units.length) return 'UNAVAILABLE';
+    if (units.length !== 1 || !units[0].sku_id ||
+        String(units[0].sku_id) !== String(selection?.selected_sku_id)) return 'CHOOSE';
+  }
+  return isModalPurchaseReady(product, detail, selection) ? 'ADD' : 'CHOOSE';
+}
