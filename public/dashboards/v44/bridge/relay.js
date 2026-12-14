@@ -110,7 +110,9 @@
         },
       });
     }
-    let trackingSlot=null, trackingRevision=0, openingOperation=false;
+    let trackingSlot=null, trackingRevision=0, openingOperation=false, historyReference='';
+    // Parent navigation may not abandon a physical control or an in-flight writer.
+    window.KomerceV44RelayCanLeave=()=>!session.active()&&!state._relay.receiptDraft&&!savWritePending&&!openingOperation&&!window.V43HubGestures.isBusy?.();
     // Open a native operational reader, never a transaction. The exact
     // order must still qualify in the fresh, scoped operational projection.
     async function openCounterOrder(reference, expected) {
@@ -158,7 +160,8 @@
         });filters.append(b);
       }
       slot.append(head,subtitle,filters,form,summary,rows,pager);
-      let offset=0,reference='',status='',activeIdentity=null;
+      let offset=0,reference=historyReference,status='',activeIdentity=null;
+      historyReference='';input.value=reference;
       const clearIdentity=()=>{if(activeIdentity){activeIdentity.clear();activeIdentity=null;}};
       const identityControl=(detail,order)=>{
         const area=make('div','row'),out=make('div','muted');
@@ -328,12 +331,19 @@
     v43Funds = () => status('Caisse & dépôts', '<a class="btn" href="/admin#cash" target="_blank" rel="noopener">Ouvrir la garde cash</a>');
     v43History = () => {
       const handed=orders().filter(order=>trackingNumber(order.facts?.handed)>0);
-      const handoff=handed.length ? '<ul>'+handed.map(order=>'<li><strong>'+esc(order.ref)+'</strong> · '+esc(order.facts.handed)+' unité(s) remise(s)'+(trackingNumber(order.facts.ready)>0?' · '+esc(order.facts.ready)+' disponible(s)':'')+'</li>').join('')+'</ul>' : '<p>Aucune remise attestée dans cette lecture.</p>';
-      return status('Remises client · lecture des commandes', '<p class="muted">Quantités attestées dans la projection actuelle ; ce registre ne constitue pas un journal exhaustif des événements.</p>'+handoff) +
-        status('Encaissements attestés', state._relay.reads?.collections === true
-          ? (state.v43.cash.length ? list(state.v43.cash.map(row => esc(row.ref) + ' · ' + esc(amountLabel(row.amount)))) : '<p>Aucun encaissement dans cette lecture.</p>')
-          : '<p>Encaissements non projetés.</p>');
+      const refLink=ref=>trackingAccess
+        ? '<button type="button" class="v44-history-link" data-v44-history-reference="'+esc(ref)+'">'+esc(ref)+'</button>'
+        : esc(ref);
+      const table=(headers,rows,empty)=>rows.length
+        ? '<div class="v44-history-table-wrap"><table class="v44-business-table"><thead><tr>'+headers.map(label=>'<th scope="col">'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr data-v44-history-row>'+row.map(value=>'<td>'+value+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+        : '<p>'+esc(empty)+'</p>';
+      return '<section class="card" data-v44-relay-history><h1>Historique</h1><p class="muted">Lectures attestées du relais · ce registre ne constitue pas un journal exhaustif des événements.</p><label>Rechercher une référence <input type="search" data-v44-history-filter placeholder="Référence de commande" autocomplete="off"></label>'+
+        '<h2>Remises client</h2>'+table(['Commande','Unités remises','Unités disponibles'],handed.map(order=>[refLink(order.ref),esc(numberLabel(order.facts.handed)),esc(numberLabel(order.facts.ready))]),'Aucune remise attestée dans cette lecture.')+
+        '<h2>Encaissements attestés</h2>'+(state._relay.reads?.collections === true
+          ? table(['Commande','Montant'],state.v43.cash.map(row=>[refLink(row.ref),esc(amountLabel(row.amount))]),'Aucun encaissement dans cette lecture.')
+          : '<p>Encaissements non projetés.</p>')+'</section>';
     };
+
     v43AssistPanel = () => '';
     pickupClientDemo = () => '';
     relayBoxes = () => S.boxes;
@@ -489,6 +499,12 @@
         if (button.dataset.do === 'v43-cash-open' && !orders().some(order => order.ref === button.dataset.id && order.cashPending === true)) { button.remove(); return; }
         if (!readActions.has(button.dataset.do) && !window.V43HubGestures.has(button.dataset.do)) button.remove();
       });
+      if(tab()==='history'){
+        const history=app.querySelector('[data-v44-relay-history]');
+        const input=history?.querySelector('[data-v44-history-filter]');
+        input?.addEventListener('input',()=>{const query=input.value.trim().toLocaleLowerCase('fr');for(const row of history.querySelectorAll('[data-v44-history-row]'))row.hidden=!row.firstElementChild.textContent.toLocaleLowerCase('fr').includes(query);});
+        history?.addEventListener('click',event=>{const link=event.target.closest('[data-v44-history-reference]');if(!link||!trackingAccess||tab()!=='history')return;historyReference=link.dataset.v44HistoryReference;action('v43-tab','tracking',link);});
+      }
       if (tab() === 'sav') mountSav();
       else savSlot = null;
       if (tab() === 'tracking') {
