@@ -216,8 +216,8 @@
   function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
     const doc = nav.ownerDocument;
     const allowed = new Set(destinations);
-    const primaryPages=new Set(['admin','market_operator'].includes(role)?mockMenu(role,destinations,contract.caps).map(entry=>entry.page):[]);
-    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !primaryPages.has(k) && !(role==='agent_hub' && k==='hub') && !(role==='finance' && k==='cash') && !(role==='sourcing' && k==='sourcing') && !(role==='agent_transitaire' && k==='shipping') && !(role==='support' && ['hub','docs'].includes(k)))})).filter(g=>g.keys.length);
+    const primaryPages=new Set(mockMenu(role,destinations,contract.caps).map(entry=>entry.page).filter(Boolean));
+    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !primaryPages.has(k))})).filter(g=>g.keys.length);
     const active = groups.find(g=>g.keys.includes(page)) || groups[0];
     const sidebar = doc.createElement('section');
     sidebar.dataset.v44PostSidebar = '';
@@ -303,8 +303,9 @@
   // Never infer write rights from the role or silently choose another market.
   function marketAtelierUrl(role, destinations, caps, market) {
     if(role!=='market_operator'||!destinations.includes('eco'))return null;
-    const allowed=(caps?.markets||[]).some(row=>row.market_code===market&&row.capabilities?.includes('pricing.read'));
-    return '/admin/workspaces/pricing'+(allowed&&/^[A-Z]{2}$/.test(market)?'?market='+encodeURIComponent(market):'');
+    const readable=[...new Set((caps?.markets||[]).filter(row=>/^[A-Z]{2}$/.test(row.market_code)&&row.capabilities?.includes('pricing.read')).map(row=>row.market_code))];
+    const selected=readable.includes(market)?market:market==='ALL'&&readable.length===1?readable[0]:null;
+    return '/admin/workspaces/pricing'+(selected?'?market='+encodeURIComponent(selected):'');
   }
   const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

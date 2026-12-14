@@ -520,3 +520,15 @@ html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench]>.lane{min-width
 html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] .ticket{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
 html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] .ticket strong{overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px}
 html[data-v44-physical-post="hub"] #app [data-v44-hub-dossier-tasks] button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+
+/* Comptoir: one expanded order, one primary gesture, optional evidence. */
+[data-v44-relay-tracking] .relay-order-card{min-width:0;max-width:100%;margin:8px 0;padding:10px;border:1px solid #dce3eb;border-radius:7px;background:#fff}
+[data-v44-relay-tracking] .v44-tracking-heading{cursor:pointer;min-width:0;gap:8px}
+[data-v44-relay-tracking] .v44-tracking-reference{min-width:0;overflow-wrap:anywhere;color:#08786d;text-decoration:underline;text-underline-offset:2px}
+[data-v44-relay-tracking] [data-v44-counter-dossier][open]>.v44-tracking-heading{border-bottom:1px solid #dce3eb;padding-bottom:8px;margin-bottom:8px}
+[data-v44-relay-tracking] [data-counter-order]{display:block;width:100%;margin:10px 0;background:#163e4d;color:white;border:1px solid #163e4d;border-radius:6px;padding:10px;white-space:normal}
+[data-v44-relay-tracking] :is(.v44-counter-articles,.v44-counter-identity){padding:8px 0;border-top:1px solid #dce3eb;margin:6px 0;overflow-wrap:anywhere}
+[data-v44-relay-tracking] form.row{flex-wrap:wrap;min-width:0;gap:8px}
+[data-v44-relay-tracking] form.row input{flex:1 1 190px;min-width:0;max-width:100%}
+[data-v44-relay-tracking] form.row select{min-width:0;max-width:100%}
+@media(max-width:600px){[data-v44-relay-tracking] .v44-tracking-heading{display:flex;flex-wrap:wrap;align-items:flex-start}[data-v44-relay-tracking] .relay-order-counts{flex:1 0 100%;min-width:0}[data-v44-relay-tracking] .v44-counter-filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}}

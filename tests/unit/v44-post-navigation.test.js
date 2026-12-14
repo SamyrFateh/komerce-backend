@@ -139,7 +139,7 @@ test('Responsable marché : Atelier économique canonique, périmètre choisi et
  expect(mockMenu('market_operator',['docs']).some(e=>e.page==='eco')).toBe(false);
  expect(marketAtelierUrl('market_operator',destinations,caps,'KM')).toBe('/admin/workspaces/pricing?market=KM');
  expect(marketAtelierUrl('market_operator',destinations,caps,'CG')).toBe('/admin/workspaces/pricing');
- expect(marketAtelierUrl('market_operator',destinations,caps,'ALL')).toBe('/admin/workspaces/pricing');
+ expect(marketAtelierUrl('market_operator',destinations,caps,'ALL')).toBe('/admin/workspaces/pricing?market=KM');
  expect(marketAtelierUrl('market_operator',['docs'],caps,'KM')).toBeNull();
  expect(marketAtelierUrl('support',destinations,caps,'KM')).toBeNull();
 });

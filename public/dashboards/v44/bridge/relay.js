@@ -189,7 +189,13 @@
       const card=order=>{
         const f=trackingFacts(order),article=make('article','relay-order-card');
         article.dataset.trackingOrder=order.reference;
-        const detail=make('details');const heading=make('summary','v44-tracking-heading');
+        const detail=make('details');detail.dataset.v44CounterDossier='';const heading=make('summary','v44-tracking-heading');
+        // Exclusive detail: the customer counter never leaves several identities
+        // or operational contexts expanded simultaneously.
+        detail.addEventListener('toggle',()=>{
+          if(!detail.open)return;
+          for(const other of rows.querySelectorAll('[data-v44-counter-dossier][open]'))if(other!==detail)other.open=false;
+        });
         const title=make('div','grow v44-tracking-reference');title.append(make('strong','code',order.reference),make('div','muted',[order.short_reference,order.created_at?new Date(order.created_at).toLocaleDateString('fr-FR'):null].filter(Boolean).join(' · ')));
         const phase=make('span','tag',trackingStatus(order));heading.append(title,phase);
         const metrics=make('div','relay-order-counts');
@@ -197,6 +203,7 @@
         heading.append(metrics);
         detail.append(heading,make('p','muted',order.payment_status==='paid'?'Paiement confirmé':order.payment_status==='pending'?'Paiement attendu':'Paiement : non projeté'));
         if(Number(order.incidents_open)>0)detail.append(make('p','notice warn',String(order.incidents_open)+' incident(s) ouvert(s)'));
+        const items=make('details','v44-counter-articles');items.append(make('summary','', 'Articles et références ('+String((order.items||[]).length)+')'));
         for(const item of order.items||[]){
           const line=make('div','relay-order-unit v34-surface');line.dataset.trackingItem=item.id;
           const meta=make('div','relay-unit-meta grow');meta.append(make('strong','',item.product||'Article non projeté'));
@@ -208,7 +215,7 @@
           if(refs.length)meta.append(make('small','muted',refs.join(' · ')));
           meta.append(make('small','muted','Quantité '+numberLabel(item.quantity)+' · Expédiés '+numberLabel(item.shipped)+' · Reçus '+numberLabel(item.received)));
           meta.append(make('small','muted','Disponibles '+numberLabel(item.ready)+' · Remis '+numberLabel(item.handed)));
-          line.append(meta);detail.append(line);
+          line.append(meta);items.append(line);
         }
         // The tracking reader does not certify cash eligibility. Offer a
         // counter read only, then require cashPending on the actual order.
@@ -220,7 +227,10 @@
           open.addEventListener('click',()=>openCounterOrder(order.reference,candidate));
           detail.append(open);
         }
-        detail.append(make('p','muted','Identité du client protégée.'),identityControl(detail,order));
+        if((order.items||[]).length)detail.append(items);
+        const identity=make('details','v44-counter-identity');identity.append(make('summary','', 'Identité client · consultation protégée'),identityControl(detail,order));
+        identity.addEventListener('toggle',()=>{if(!identity.open)clearIdentity();});
+        detail.append(identity);
         article.append(detail);return article;
       };
       async function load(){

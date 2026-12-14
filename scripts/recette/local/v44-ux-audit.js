@@ -32,7 +32,8 @@ function geometry(){
  const view=root.clientWidth;
  const scrolling=[...main.querySelectorAll('div,section,main')].filter(n=>visible(n)&&/^(auto|scroll)$/.test(getComputedStyle(n).overflowY)&&n.scrollHeight>n.clientHeight+10&&n.clientHeight>100);
  const controls=[...main.querySelectorAll('button:not([disabled]),a[href],input:not([type=hidden]),select,textarea')].filter(visible);
- return {width:view,scrollWidth:root.scrollWidth,overflow:root.scrollWidth>view+4,nestedScroll:scrolling.filter(n=>scrolling.some(p=>p!==n&&p.contains(n))).length,outsideControls:controls.filter(n=>{const r=n.getBoundingClientRect();return r.right>view+4||r.left< -4;}).length,tables:[...main.querySelectorAll('table')].filter(visible).length,controls:controls.length,
+ const intendedHorizontal=n=>{const scroller=n.closest('[data-v44-hub-workbench],.ops52-flow,.v44-transport-metrics,.v44-post-stage-strip,[data-v44-value-chain] ol');if(!scroller)return false;const r=scroller.getBoundingClientRect();return /^(auto|scroll)$/.test(getComputedStyle(scroller).overflowX)&&scroller.scrollWidth>scroller.clientWidth+4&&r.left>=-4&&r.right<=view+4;};
+ return {width:view,scrollWidth:root.scrollWidth,overflow:root.scrollWidth>view+4,nestedScroll:scrolling.filter(n=>scrolling.some(p=>p!==n&&p.contains(n))).length,outsideControls:controls.filter(n=>{const r=n.getBoundingClientRect();return (r.right>view+4||r.left< -4)&&!intendedHorizontal(n);}).length,tables:[...main.querySelectorAll('table')].filter(visible).length,controls:controls.length,
  ready:main.textContent.trim().length>0&&!/^(Lecture serveur…|Périmètre en attente\.|Chargement…)$/.test(main.textContent.trim()),
  unavailable:/^(Accès refusé ou lecture indisponible\.|Lecture impossible ou accès refusé\.|Session indisponible\.)$/.test(main.textContent.trim())};
 }
@@ -330,11 +331,13 @@ async function run({env,identity,attest}){
         row.views.push({width:size.width,docs,chainVisible:!atelier,capture:filename});
         }
         row.verdict=row.views.length===sizes.length&&row.views.every(v=>v.docs.every(d=>d.ready&&!d.unavailable&&!d.overflow&&!d.nestedScroll&&!d.outsideControls))?'PASS':'FAIL';
+        if(row.verdict==='FAIL')row.geometryFailures=row.views.flatMap(v=>v.docs.flatMap((d,i)=>['ready','unavailable','overflow','nestedScroll','outsideControls'].filter(k=>k==='ready'?!d[k]:Boolean(d[k])).map(k=>({width:v.width,document:i,criterion:k,value:d[k]??null}))));
        }catch(e){row.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'MOCK_VIEW_NOT_CONFIRMED';row.verdict='FAIL';
         try{const failure=[tag,'mock',entry.id,'failure'].map(safe).join('-')+'.png';await page.screenshot({path:path.join(dir,failure),animations:'disabled',timeout:5000});row.failureCapture=failure;}catch{}
        }
        row.http=http.slice(start.http);row.blocked=blocked.slice(start.blocked);row.pageErrors=errors.length-start.errors;row.externalBlocked=external-start.external;
-       if(row.blocked.length||row.pageErrors||row.http.length)row.verdict='FAIL';
+       if(row.blocked.length||row.pageErrors||row.http.length){row.verdict='FAIL';row.reason=row.reason||'MOCK_NETWORK_OR_RENDER_ERROR';}
+       if(row.verdict==='FAIL'&&!row.reason)row.reason='MOCK_GEOMETRY_'+(row.geometryFailures?.map(f=>f.criterion.toUpperCase()).filter((v,i,a)=>a.indexOf(v)===i).join('_')||'INCOMPLETE');
        console.log('['+row.verdict+'] '+tag+' MOCK '+entry.label+' '+(row.reason||''));save();
        if(!new URL(page.url()).pathname.match(/^\/admin\/?$/)){await page.goto('/admin');await page.locator('#v44-r0-curtain').waitFor({state:'detached'});await sidebar.waitFor({state:'visible'});}
       }
