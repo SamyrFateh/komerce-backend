@@ -21,6 +21,11 @@
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
     el.innerHTML = heading + (s.chain ? ref.body() : '<div class="panel"><h2>Où en sont les commandes ?</h2>' + NP + '</div>');
+    // V44 uses the native horizontal six-phase supervision, not a second register.
+    if (root.location && new URLSearchParams(root.location.search).get('v44_shell') === '1') {
+      const flow = el.querySelector('.ops52-flow');
+      if (flow) flow.dataset.v44PostLoad = '';
+    }
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions');
     const d = s.drill;
     if (slot) slot.innerHTML = d && d.rows ? '<p class="muted" data-ops-shown>Lignes affichées : ' + esc(d.rows.length) + ' sur ' + esc(d.total == null ? 'Non projeté' : d.total) + ' (première page du serveur).</p>' : '';

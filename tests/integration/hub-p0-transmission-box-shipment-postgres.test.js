@@ -105,6 +105,7 @@ describeDb('migration 358 — transmission de PO et carton → expédition (REAL
       await client.query("SET session_replication_role = 'origin'");
       client.release();
       await pool.end();
+      await require('../../db').pool.end();
     }
   });
 
@@ -192,6 +193,28 @@ describeDb('migration 358 — transmission de PO et carton → expédition (REAL
       await rejects(attach(shipment, unit), 'hub_box_shipment_closed');
     });
 
+    test.each([
+      ['N15 — manifeste vide', false, 'JOURNEY_HUB_DRAFT_EMPTY'],
+      ['N16 — carton emballé, départ Hub absent', true, 'JOURNEY_HUB_UNITS_NOT_DISPATCHED'],
+    ])('G6 %s : aucune remise au transitaire', async (label, withBox, code) => {
+      const shipment = await makeShipment({ market: km });
+      await pool.query('UPDATE international_shipments SET hub_draft=true WHERE id=$1', [shipment]);
+      if (withBox) await attach(shipment, await makeUnit({ market: km }));
+      const snapshot = async () => (await pool.query(`
+        SELECT s.stage,s.updated_at,s.departed_at,s.reference,
+          ARRAY(SELECT to_jsonb(h) FROM international_shipment_hub_units h
+                WHERE h.shipment_id=s.id ORDER BY h.physical_unit_id) AS links,
+          (SELECT count(*)::int FROM international_shipment_events WHERE shipment_id=s.id) AS events
+        FROM international_shipments s WHERE s.id=$1`, [shipment])).rows[0];
+      const before = await snapshot();
+      expect(before).toMatchObject({ stage: 'hub_ready', departed_at: null, events: 0 });
+      const journey = require('../../services/international-shipment-journey');
+      await expect(journey.transition({ id: km, code: 'KM' }, { id: user, role: 'admin' }, before.reference,
+        { to_stage: 'handed_over', proof_ref: 'TEST-HANDOVER' }))
+        .rejects.toMatchObject({ status: 409, code });
+      expect(await snapshot()).toEqual(before);
+    });
+
     test('refus : un carton ne rejoint pas deux expéditions', async () => {
       const unit = await makeUnit({ market: km });
       const first = await makeShipment({ market: km });
@@ -225,6 +248,9 @@ describeDb('migration 358 — transmission de PO et carton → expédition (REAL
         pool.query('DELETE FROM international_shipment_hub_units WHERE physical_unit_id = $1', [unit]),
         'hub_box_shipment_detach_after_handover'
       );
+      const { rows } = await pool.query(
+        'SELECT shipment_id FROM international_shipment_hub_units WHERE physical_unit_id=$1', [unit]);
+      expect(rows).toEqual([{ shipment_id: shipment }]);
     });
 
     test('nominal : détachement avant la remise', async () => {

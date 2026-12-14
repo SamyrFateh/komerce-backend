@@ -67,6 +67,12 @@
       return;
     }
     if (!state) return;
+    const marketLink=ev.target.closest?.('[data-pilot-market]');
+    if(marketLink&&main.contains(marketLink)&&state.scopes.includes(marketLink.dataset.pilotMarket)){
+      if(embedded)window.parent.postMessage({type:'km-v43-compact-action',action:'market',value:marketLink.dataset.pilotMarket},location.origin);
+      else void reload(marketLink.dataset.pilotMarket,state.period);
+      return;
+    }
     const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
     if (nav && embedded) window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin);
   });

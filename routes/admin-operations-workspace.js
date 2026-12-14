@@ -307,6 +307,19 @@ router.get(
 
 // V3: activation explicite seulement après migration et certification.
 const supplierReceiptQuality = require('../services/hub-supplier-receipt-quality');
+const hubTaskLeases = require('../services/hub-task-leases');
+const guardTask=(client,req,kind,key)=>hubTaskLeases.assertLease(client,{
+  marketId:req.workspaceMarket.id,kind,key,actorId:req.user.id,token:req.get('X-Hub-Task-Session')
+});
+const guardTaskRequest=(kind,resolve)=>async(req,res,next)=>{
+  try{
+    await db.withTransaction(async client=>{
+      const key=await resolve(req,client);
+      if(key)await guardTask(client,req,kind,key);
+    });
+    next();
+  }catch(err){return sendWorkspaceError(err,res,next);}
+};
 const {completeOrdersForPhysicalUnit} = require('../services/purchasing-completion-service');
 function requireSupplierQualityV3(req,res,next){
   if(process.env.HUB_SUPPLIER_QUALITY_V3_ENABLED!=='true')
@@ -337,10 +350,13 @@ router.post(
   async(req,res,next)=>{
     try{
       const body=req.body||{};
-      const result=await db.withTransaction(client=>supplierReceiptQuality.observeSupplierReceipt(client,{
+      const result=await db.withTransaction(async client=>{
+        await guardTask(client,req,'receipt',body.purchase_order_id);
+        return supplierReceiptQuality.observeSupplierReceipt(client,{
         purchaseOrderId:body.purchase_order_id,marketId:req.workspaceMarket.id,actorId:req.user.id,
         reference:body.reference,observations:body.observations,physicalConfirmed:body.physical_confirmed
-      }));
+        });
+      });
       // After commit, including replay after a network interruption.
       if(result.check.conforming_unit_id)await completeOrdersForPhysicalUnit(result.check.conforming_unit_id,{actor:{id:req.user.id}});
       return res.status(result.replayed?200:201).json({ok:true,check:result.check,replayed:result.replayed});
@@ -381,6 +397,7 @@ router.post(
         return res.status(400).json({code:'HUB_RECEIPT_QUALITY_INVALID',error:'Réception, PO ou étape invalide'});
       }
       const result=await db.withTransaction(async client=>{
+        await guardTask(client,req,'receipt',poId);
         const {rows:[unit]}=await client.query(
           "SELECT id,state FROM hub_physical_units WHERE id=$1 AND unit_type='SUPPLIER_PACKAGE' FOR UPDATE",[unitId]);
         const {rows:[scope]}=await client.query(
@@ -432,9 +449,11 @@ router.post(
   requireHubWorkspaceAction,
   async (req,res,next)=>{
     try{
-      const labels=await db.withTransaction(client=>hubLabels.issueArticleLabels(client,{
-        allocationId:req.params.allocationId,marketId:req.workspaceMarket.id,actorId:req.user.id,
-      }));
+      const labels=await db.withTransaction(async client=>{
+        const {rows:[allocation]}=await client.query('SELECT purchase_order_id FROM hub_purchase_allocations WHERE id=$1 AND market_id=$2',[req.params.allocationId,req.workspaceMarket.id]);
+        if(allocation)await guardTask(client,req,'labels',allocation.purchase_order_id);
+        return hubLabels.issueArticleLabels(client,{allocationId:req.params.allocationId,marketId:req.workspaceMarket.id,actorId:req.user.id});
+      });
       res.set('Cache-Control','private, no-store');
       return res.status(201).json({ok:true,type:'ARTICLE',count:labels.length,
         labels:labels.map(l=>({alias:l.short_alias,unit_number:l.unit_number}))});
@@ -447,10 +466,11 @@ router.post(
   requireHubWorkspaceAction,
   async(req,res,next)=>{
     try{
-      const label=await db.withTransaction(client=>hubLabels.issueBoxLabel(client,{
-        boxId:req.params.unitId,marketId:req.workspaceMarket.id,
-        relaisId:req.body&&req.body.relais_id,actorId:req.user.id,
-      }));
+      const label=await db.withTransaction(async client=>{
+        await guardTask(client,req,'packing',req.params.unitId);
+        return hubLabels.issueBoxLabel(client,{boxId:req.params.unitId,marketId:req.workspaceMarket.id,
+          relaisId:req.body&&req.body.relais_id,actorId:req.user.id});
+      });
       res.set('Cache-Control','private, no-store');
       return res.status(201).json({ok:true,type:'COMBOX',alias:label.short_alias});
     }catch(err){return sendWorkspaceError(err,res,next);}
@@ -660,6 +680,7 @@ router.post(
   '/market/:marketCode/boxes/:unitId/fill',
   attachHubExecutionCapability('execution.parcel.ship'),
   requireHubWorkspaceAction,
+  guardTaskRequest('packing',req=>req.params.unitId),
   async (req, res, next) => {
     try {
       const body = req.body || {};
@@ -688,6 +709,7 @@ router.post(
   '/market/:marketCode/boxes/:unitId/unfill',
   attachHubExecutionCapability('execution.parcel.ship'),
   requireHubWorkspaceAction,
+  guardTaskRequest('packing',req=>req.params.unitId),
   async (req, res, next) => {
     try {
       const body = req.body || {};
@@ -710,6 +732,7 @@ router.post(
   '/market/:marketCode/boxes/:unitId/close',
   attachHubExecutionCapability('execution.parcel.ship'),
   requireHubWorkspaceAction,
+  guardTaskRequest('packing',req=>req.params.unitId),
   async (req, res, next) => {
     try {
       const body = req.body || {};
@@ -796,6 +819,7 @@ router.post(
   '/market/:marketCode/boxes/:unitId/advance',
   attachHubExecutionCapability('execution.parcel.ship'),
   requireHubWorkspaceAction,
+  guardTaskRequest('packing',req=>req.params.unitId),
   async (req, res, next) => {
     try {
       const refused = await boxMarketGuard(req.params.unitId, req.workspaceMarket.id, null);
@@ -834,6 +858,7 @@ router.post(
   '/market/:marketCode/boxes/:unitId/shipment',
   attachHubExecutionCapability('execution.parcel.ship'),
   requireHubWorkspaceAction,
+  guardTaskRequest('shipping',req=>req.body?.shipment_reference),
   async (req, res, next) => {
     try {
       const result = await boxShipment.attachBoxToShipment({
@@ -854,6 +879,10 @@ router.post(
   '/market/:marketCode/boxes/:unitId/detach',
   attachHubExecutionCapability('execution.parcel.ship'),
   requireHubWorkspaceAction,
+  guardTaskRequest('shipping',async(req,client)=>{
+    const {rows:[row]}=await client.query('SELECT s.reference FROM international_shipment_hub_units h JOIN international_shipments s ON s.id=h.shipment_id WHERE h.physical_unit_id=$1 AND s.market_id=$2',[req.params.unitId,req.workspaceMarket.id]);
+    return row?.reference;
+  }),
   async (req, res, next) => {
     try {
       const result = await boxShipment.detachBoxFromShipment({

@@ -154,8 +154,8 @@
       "markets": [
         "KM"
       ],
-      "title": "Produit manuel -> Fournisseur central Hub -> vrai achat client -> sourcing physique Hub -> PO deux autorisations -> Hub -> Relais -> remise -> SAV",
-      "expected": "Produit rattaché au Fournisseur central sans fournisseur inventé ; confirmation refusée sans justificatif (MANUAL_PURCHASE_PROOF_REQUIRED) ni prix (CONFIRMED_PRICE_REQUIRED) ; vendeur réel structuré par achat à la confirmation, jamais central_hub ; rapprochement achats <-> paiement autorisé ; aucun SOI, stock, dette ou paiement fabriqué ; même circuit Hub/Relais canonique",
+      "title": "Commande client unique -> trois vendeurs manuels qualifiés -> trois PO à deux autorisations -> consolidation Hub -> Relais -> remise -> SAV",
+      "expected": "Une commande de trois articles auprès de trois vendeurs manuels distincts préalablement qualifiés ; une PO mono-vendeur par source exacte, cotation et continuité vérifiées ; refus sans justificatif, sans prix qualifié ou si vendeur différent ; rapprochement des achats et des deux autorisations pour chaque PO ; consolidation commune au Hub, mêmes writers de réception, retrait et SAV ; aucun SOI, stock, dette ou paiement fabriqué ; aucun rejeu de la preuve historique C04.",
       "priority": "P0",
       "verdict": "NOT_PROVEN",
       "oracles": [
@@ -919,7 +919,7 @@
       "applies_to": [
         "M06"
       ],
-      "data": "Commande spéciale, achats physiques chez plusieurs petits vendeurs A/B/C sous coordination du Fournisseur central Hub",
+      "data": "Commande unique, trois vendeurs physiques A/B/C qualifiés avant vente, trois PO mono-vendeur, consolidation Hub (C04 révisé 11/12/2026)",
       "requires": [
         "L-A2"
       ]

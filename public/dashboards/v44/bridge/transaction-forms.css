@@ -160,10 +160,11 @@ html[data-v44-physical-post] #scanDock {
 html[data-v44-physical-post] body:has(#app .scannerbar:not([hidden]) [data-do="phone-toggle"]:not([disabled])) #scanDock {
   display: none;
 }
-html[data-v44-physical-post] #app .board.v21board {
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
+html[data-v44-physical-post="hub"] #app .board.v21board {
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(175px,1fr));
+  grid-template-rows:auto; grid-auto-flow:column;
+  min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain;
 }
 html[data-v44-physical-post] #app :is(.v21po-right, .v21facet, .dispatch-panel, .table-wrap) {
   min-width: 0;
@@ -279,8 +280,8 @@ html[data-v44-physical-post] #app .table-wrap {
 .v44-box-lines ul{margin:8px 0;padding-left:18px}
 .v44-kombox-card{min-height:0;align-items:flex-start}
 .v44-kombox-card .dispatch-meta{min-width:0;flex:1}
-.v44-logistics-progress{display:flex;flex-wrap:wrap;gap:4px 8px;list-style:none;padding:0;margin:0;width:100%;font-size:12px}
-.v44-logistics-progress li{padding:4px 7px;border-radius:4px;color:var(--km-color-muted,#68788a);border:1px solid var(--km-color-line,#dfe5ec)}
+.v44-logistics-progress{display:flex;flex-wrap:nowrap;gap:4px 8px;list-style:none;padding:4px 0;margin:0;width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;font-size:12px}
+.v44-logistics-progress li{flex:0 0 auto;white-space:nowrap;padding:4px 7px;border-radius:4px;color:var(--km-color-muted,#68788a);border:1px solid var(--km-color-line,#dfe5ec)}
 .v44-logistics-progress li[aria-current="step"]{color:var(--km-color-ink,#182336);font-weight:700;border-color:currentColor;background:var(--km-color-surface,#fff)}
 @media(min-width:1000px){
  [data-v44-transaction-forms] > .v44-logistics-context:first-of-type{position:sticky;top:var(--km-shell-height,0px);z-index:3}
@@ -313,3 +314,256 @@ html[data-v44-physical-post] #app .table-wrap {
  .v44-business-table[data-v44-sourcing-registry="candidates"] td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;min-width:0}
  .v44-business-table[data-v44-sourcing-registry="candidates"] td[data-label]::before{content:attr(data-label);color:var(--km-color-muted,#68788a);font-weight:400}
 }
+
+/* V44 functional dossier queue: keep canonical picker and read action available. */
+[data-v44-transaction-forms] .v44-journey-queue { grid-column:1/-1; display:grid; gap:10px; min-width:0; max-width:100%; }
+.v44-journey-queue h4 { margin:0 0 6px; font-size:13px; }
+.v44-journey-queue ul { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.v44-journey-queue .v44-journey-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; text-align:left; width:100%; min-width:0; max-width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--km-color-line,#dfe5ec); border-radius:6px; background:var(--km-color-surface,#fff); color:inherit; font:inherit; cursor:pointer; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; }
+.v44-journey-row strong { color:#08776b; text-decoration:underline; grid-column:1; }
+.v44-journey-row > span:not(.v44-journey-open) { color:var(--km-color-muted,#68788a); font-size:12px; grid-column:1; }
+.v44-journey-row .v44-journey-open { grid-column:2; grid-row:1/3; align-self:center; font-size:12px; }
+.v44-journey-row[aria-current="true"] { border-color:#08776b; background:#edf7f6; }
+@media(max-width:767px){ .v44-journey-queue .v44-journey-row { grid-template-columns:minmax(0,1fr); } .v44-journey-row .v44-journey-open { grid-column:1; grid-row:auto; } }
+
+/* Physical post context and direct access to the actual Kanban lanes. */
+[data-v44-hub-lane-shortcuts]{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
+[data-v44-hub-lane-shortcuts] button{min-height:36px;border:1px solid #dfe5ec;border-radius:6px;background:#fff;color:#08776b;font:inherit;font-weight:600;white-space:normal;cursor:pointer;padding:6px 10px}
+.v44-relay-post-context{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:10px 12px;margin:6px 0 10px;border:1px solid #dfe5ec;border-radius:8px;background:#f4f6f9;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.v44-relay-post-context span{color:#53677a;font-size:12px}
+[data-v44-relay-pickup-follow] > summary{cursor:pointer;font-weight:600;padding:8px 0}
+@media(max-width:767px){[data-v44-hub-lane-shortcuts] button{min-height:44px}.v44-relay-post-context{display:grid;gap:5px}}
+
+/* Shared presentation for the remaining functional posts. */
+.v44-shell-post-context {display:flex;flex-wrap:wrap;gap:3px;margin:0 0 5px;color:#34465a;font-size:12px;line-height:1.35;overflow-wrap:anywhere;white-space:normal}
+[data-v44-sourcing-post] {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:10px 12px;margin:6px 0 10px;border:1px solid #dfe5ec;border-radius:8px;background:#f4f6f9;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+[data-v44-sourcing-post] span {color:#53677a;font-size:12px}
+@media(max-width:767px){[data-v44-sourcing-post]{display:grid;gap:5px}}
+
+/* Mock portail par poste: a common top chain and a dedicated left task menu.
+ * Keep the original readers, frame hosts and frozen render contracts. */
+body.v44-post-shell { --v44-post-sidebar-width:186px; }
+body.v44-post-shell > #nav { background:white; color:#34465a; }
+body.v44-post-shell > #nav > [data-v44-post-sidebar] {
+  position:fixed; top:var(--km-shell-height,110px); bottom:0; left:0;
+  width:var(--v44-post-sidebar-width); padding:18px 10px;
+  overflow:auto; background:#152538; color:#dae6ef; z-index:28;
+}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] .v44-post-sidebar-title {
+  color:#a6b8ca; padding:8px; text-transform:uppercase; font-weight:700; font-size:12px;
+}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] [role=navigation] { display:grid; gap:4px; min-width:0; }
+body.v44-post-shell > #nav > [data-v44-post-sidebar] button {
+  display:block; width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere;
+  text-align:left; justify-content:flex-start; border:0; border-radius:6px; padding:11px 9px;
+  background:transparent; color:inherit; font-size:13px;
+}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] button[aria-current] {
+  background:#285260; color:white; font-weight:700;
+}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] button:focus-visible { outline:2px solid #9edbd0; outline-offset:1px; }
+body.v44-post-shell > #nav > [data-v44-post-sidebar] [aria-label="Rubriques du domaine"] {
+  margin-top:14px; padding-top:10px; border-top:1px solid #456071;
+}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] small { color:#a6b8ca; padding:6px 9px; }
+@media(min-width:768px) {
+  body.v44-post-shell > main#main, body.v44-post-shell > #integrated-stage {
+    margin-left:var(--v44-post-sidebar-width)!important; width:calc(100% - var(--v44-post-sidebar-width));
+    max-width:calc(100% - var(--v44-post-sidebar-width)); min-width:0;
+  }
+}
+@media(min-width:768px) and (max-width:1000px) {
+  body.v44-post-shell { --v44-post-sidebar-width:145px; }
+}
+@media(max-width:767px) {
+  /* Existing mobile scanner and bottom menu remain the compact projection
+   * of the same model; the chain stays visible. */
+  body.v44-post-shell:not(.km-mobile-m1) > #nav > [data-v44-post-sidebar] {
+    position:static; width:100%; padding:6px; overflow:visible;
+  }
+  body.v44-post-shell:not(.km-mobile-m1) > #nav > [data-v44-post-sidebar] [role=navigation] {
+    display:flex; flex-wrap:wrap;
+  }
+  body.v44-post-shell:not(.km-mobile-m1) > #nav > [data-v44-post-sidebar] button { width:auto; min-height:44px; }
+  body.v44-post-shell.km-mobile-m1 > #nav > [data-v44-post-sidebar] { display:none!important; }
+}
+
+/* Mock workbench: real queue on the left; only the selected dossier on the right. */
+[data-v44-transaction-forms] .v44-post-workspace {
+  display:grid; grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);
+  gap:12px; align-items:start; min-width:0; max-width:100%;
+}
+[data-v44-transaction-forms] :is(.v44-post-queue,.v44-post-detail) { min-width:0; display:grid; gap:10px; align-content:start; }
+[data-v44-transaction-forms] .v44-post-detail {
+  padding:12px; background:#fff; border:1px solid #dce3eb; border-radius:8px;
+}
+[data-v44-transaction-forms] .v44-post-workspace [data-wform]:not([hidden]) {
+  box-sizing:border-box; min-width:0; padding:12px; border:1px solid #dce3eb;
+  border-radius:8px; background:#fff;
+}
+[data-v44-transaction-forms] .v44-post-workspace [data-wform][hidden] { display:none!important; }
+[data-v44-transaction-forms] .v44-post-detail > [data-wform] { background:#edf5f2; }
+[data-v44-transaction-forms] .v44-post-workspace .v4-form > button { width:100%; }
+[data-v44-transaction-forms] .v44-post-queue .v4-form { grid-template-columns:minmax(0,1fr); }
+@media(max-width:1100px) {
+  [data-v44-transaction-forms] .v44-post-workspace { grid-template-columns:minmax(0,1fr); }
+}
+
+/* Hub mock: operational lane metrics and actual native dossier cards. */
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] {
+  flex:1 0 100%; display:flex; flex-wrap:wrap; gap:8px; padding:6px 0;
+}
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] button {
+  flex:1 1 125px; display:grid; gap:4px; min-height:64px; text-align:left;
+  padding:10px 12px; color:#182b3e; background:#fff; border:1px solid #dce3eb; border-radius:7px;
+}
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] strong { font-size:24px; line-height:1.2; }
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] button[aria-pressed="true"] { border-color:#08786d; background:#edf8f5; }
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] {
+  display:grid!important; grid-auto-flow:column; grid-template-rows:auto; gap:8px; align-items:start;
+  overflow-x:auto; overscroll-behavior-x:contain; min-width:0; max-width:100%;
+}
+/* Preserve native Kanban cards, including their warning and completion colors. */
+
+
+/* Relay mock: the actual pickup queue stays beside the selected session;
+ * while a session is open only that dossier has operational controls. */
+html[data-v44-physical-post="relay"] .v44-relay-workbench {
+  display:grid; grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);
+  gap:10px; align-items:start; min-width:0; max-width:100%;
+}
+html[data-v44-physical-post="relay"] :is(.v44-relay-work-queue,.v44-relay-work-detail) { min-width:0; display:grid; gap:10px; }
+html[data-v44-physical-post="relay"] .v44-relay-work-queue .relay-order-card {
+  border:1px solid #dce3eb; border-radius:6px; padding:10px; margin:6px 0; background:#fff; overflow-wrap:anywhere;
+}
+html[data-v44-physical-post="relay"] .v44-relay-work-queue .relay-order-card.selected { border-color:#08786d; background:#edf7f6; }
+html[data-v44-physical-post="relay"] .v44-relay-work-detail .pickup-active { background:#edf5f2; border-color:#dce3eb; }
+html[data-v44-physical-post="relay"] .v44-pickup-reference { color:#08786d; font-weight:700; overflow-wrap:anywhere; }
+@media(max-width:850px) {
+  html[data-v44-physical-post="relay"] .v44-relay-workbench { grid-template-columns:minmax(0,1fr); }
+  html[data-v44-physical-post="relay"] .v44-relay-workbench:has(.pickup-active) .v44-relay-work-detail { order:-1; }
+}
+
+/* Exact four primary entries of mock-portail-par-poste. Authorized legacy
+ * routes remain in the secondary disclosure, not in the primary menu. */
+[data-v44-post-sidebar] [data-v44-mock-menu]{display:grid;gap:4px}
+[data-v44-post-sidebar] [data-v44-mock-menu] button:disabled{opacity:.55;cursor:not-allowed}
+[data-v44-post-sidebar] [data-v44-mock-menu-status]{font-size:11px;color:#a6b8ca;margin:8px;line-height:1.4;overflow-wrap:anywhere}
+[data-v44-post-sidebar] [data-v44-mock-menu-status]:empty{display:none}
+[data-v44-post-sidebar] [data-v44-authorized-access]{margin:14px 0 0;border-top:1px solid #456071;padding-top:10px}
+[data-v44-post-sidebar] [data-v44-authorized-access]>summary{cursor:pointer;color:#a6b8ca;padding:8px;font-size:12px}
+/* The approved mock keeps each stage in the same horizontal Kanban row. */
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench]>.lane[hidden]{display:none!important}
+
+.v44-transport-menu{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.v44-transport-menu button[aria-pressed=true],.v44-transport-metrics button[aria-pressed=true]{border-color:#08786d;background:#edf7f6;color:#08786d}
+.v44-transport-metrics,.v44-post-stage-strip{display:grid;grid-template-columns:repeat(3,minmax(145px,1fr));grid-template-rows:auto;grid-auto-flow:column;gap:8px;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.v44-transport-metrics button,.v44-post-stage-card{display:grid;gap:4px;text-align:left;background:#fff;border:1px solid #dce3eb;border-radius:7px;padding:12px;min-width:0;white-space:normal}
+.v44-transport-metrics strong,.v44-post-stage-card strong{font-size:22px}
+.v44-post-stage-card{align-content:start}
+[data-v44-transport-current]~.v44-post-workspace li[hidden]{display:none!important}
+
+/* Relay: preserve the native counter layout as one readable horizontal strip.
+ * Only the dossier and its operational form may stack on a narrow device. */
+html[data-v44-physical-post="relay"] #app .dispatch-summary {
+  display:flex; flex-wrap:nowrap; align-items:stretch; gap:8px;
+  min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain;
+}
+html[data-v44-physical-post="relay"] #app .dispatch-summary > div {
+  flex:1 0 125px; min-width:0;
+}
+html[data-v44-physical-post="relay"] #app .v44-relay-pickup-metrics > div {
+  padding:10px; border:1px solid var(--km-color-line,#dfe5ec); border-radius:6px;
+  background:var(--km-color-surface,#fff);
+}
+
+/* Transitaire: clickable dossier queue remains the only visible selector. */
+[data-v44-transport-queue-only] label:has(select[name="reference"]),
+[data-v44-transport-queue-only] button[data-w="readJourney"] { display:none !important; }
+[data-v44-transport-primary] { margin-top: .75rem; }
+[data-v44-transport-primary] > section { margin-top:0; }
+
+/* Hub: one native dossier at a time; tabs remain accessible above its task.
+ * Hide only explicitly switched native task panels, never whole workbenches. */
+html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier] .v22nav nav[aria-label="Dossiers ouverts"] {
+  display:flex; flex-wrap:nowrap; gap:6px; min-width:0; max-width:100%;
+  overflow-x:auto; overscroll-behavior-x:contain; align-items:center;
+}
+html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier] .v22nav nav[aria-label="Dossiers ouverts"] > .tab { flex:0 0 auto; }
+html[data-v44-physical-post="hub"] #app [data-v44-hub-dossier-tasks] {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px;
+  padding:10px 12px; margin:8px 0; border:1px solid var(--km-color-line,#dfe5ec);
+  border-radius:8px; background:var(--km-color-surface,#fff);
+}
+html[data-v44-physical-post="hub"] #app .v44-hub-task-buttons {display:flex;flex-wrap:wrap;gap:6px}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-task-hidden] {display:none!important}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-primary] {
+  min-width:0; max-width:100%; align-self:start;
+}
+html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier="po"] .v12layout {
+  grid-template-columns:minmax(0, .8fr) minmax(0, 1.4fr); align-items:start;
+}
+@media(max-width:850px) {
+  html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier="po"] .v12layout {grid-template-columns:minmax(0,1fr)}
+}
+
+/* Relay counter: one sidebar; filter buttons open existing scoped readers. */
+html[data-v44-physical-post="relay"] #app .v44-counter-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+html[data-v44-physical-post="relay"] #app .v44-counter-filters button {min-width:0;white-space:normal;padding:12px 8px}
+html[data-v44-physical-post="relay"] #app .v44-counter-back {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;padding:10px 12px;border:1px solid #dfe5ec;border-radius:8px}
+
+[data-v44-transport-queue-only] [hidden] { display:none !important; }
+
+/* Hub agent: one navigation authority. Native commands stay attached for the shell. */
+html[data-v44-physical-post="hub"] [data-v44-hub-native-navigation][hidden]{display:none!important}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench]>.lane{min-width:0;max-width:100%;border-radius:7px}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] .ticket{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] .ticket strong{overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-dossier-tasks] button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+
+/* Comptoir: one expanded order, one primary gesture, optional evidence. */
+[data-v44-relay-tracking] .relay-order-card{min-width:0;max-width:100%;margin:8px 0;padding:10px;border:1px solid #dce3eb;border-radius:7px;background:#fff}
+[data-v44-relay-tracking] .v44-tracking-heading{cursor:pointer;min-width:0;gap:8px}
+[data-v44-relay-tracking] .v44-tracking-reference{min-width:0;overflow-wrap:anywhere;color:#08786d;text-decoration:underline;text-underline-offset:2px}
+[data-v44-relay-tracking] [data-v44-counter-dossier][open]>.v44-tracking-heading{border-bottom:1px solid #dce3eb;padding-bottom:8px;margin-bottom:8px}
+[data-v44-relay-tracking] [data-counter-order]{display:block;width:100%;margin:10px 0;background:#163e4d;color:white;border:1px solid #163e4d;border-radius:6px;padding:10px;white-space:normal}
+[data-v44-relay-tracking] :is(.v44-counter-articles,.v44-counter-identity){padding:8px 0;border-top:1px solid #dce3eb;margin:6px 0;overflow-wrap:anywhere}
+[data-v44-relay-tracking] form.row{flex-wrap:wrap;min-width:0;gap:8px}
+[data-v44-relay-tracking] form.row input{flex:1 1 190px;min-width:0;max-width:100%}
+[data-v44-relay-tracking] form.row select{min-width:0;max-width:100%}
+@media(max-width:600px){[data-v44-relay-tracking] .v44-tracking-heading{display:flex;flex-wrap:wrap;align-items:flex-start}[data-v44-relay-tracking] .relay-order-counts{flex:1 0 100%;min-width:0}[data-v44-relay-tracking] .v44-counter-filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}}
+
+/* Transitaire et douane : liste de référence sobre, un geste principal, preuves repliées. */
+[data-v44-transaction-forms] .v44-journey-queue [hidden]{display:none!important}
+[data-v44-transaction-forms] .v44-post-queue [data-v44-transport-search]{width:100%;min-width:0;max-width:100%}
+[data-v44-transaction-forms] .v44-post-detail .v44-logistics-context{background:transparent;border:0;padding:0;margin:0;box-shadow:none;position:static}
+[data-v44-transaction-forms] .v44-post-detail .v44-logistics-context h3{font-size:18px;overflow-wrap:anywhere}
+[data-v44-transaction-forms] .v44-post-detail .v44-logistics-context p{font-size:12px;overflow-wrap:anywhere}
+[data-v44-transaction-forms] .v44-post-detail [data-wform]{background:#edf5f2;min-width:0;overflow-wrap:anywhere}
+[data-v44-transaction-forms] .v44-post-detail [data-wform] :is(input,select,textarea,button){min-width:0;max-width:100%;box-sizing:border-box}
+[data-v44-transaction-forms] .v44-post-detail [data-wform] button{white-space:normal}
+[data-v44-transaction-forms] .v44-post-detail .v44-logistics-secondary{margin-top:4px;padding-top:8px;min-width:0;overflow-wrap:anywhere}
+
+/* Source qualification: native single-unit writer, bounded form controls. */
+[data-v44-sourcing] .v44-qualification-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:760px;align-items:start}
+[data-v44-sourcing] .v44-qualification-form label{display:grid;gap:5px;min-width:0;white-space:normal}
+[data-v44-sourcing] .v44-qualification-form :is(input,select,button){min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+[data-v44-sourcing] .v44-qualification-form button{grid-column:1/-1;min-height:44px}
+[data-v44-sourcing] [data-v44-offer-post] .v44-offer-review:not([hidden]){padding:12px;margin:12px 0;border:1px solid #dce3eb;border-radius:8px;background:#fff;overflow-wrap:anywhere;min-width:0}
+[data-v44-sourcing] [data-v44-offer-post] .v44-offer-queue{max-width:100%;min-width:0}
+[data-v44-sourcing] [data-v44-offer-post] .v44-offer-review :is(input,select,button){max-width:100%;min-width:0;white-space:normal}
+@media(max-width:767px){[data-v44-sourcing] .v44-qualification-form{grid-template-columns:minmax(0,1fr)}[data-v44-sourcing] [data-v44-sourcing-registry="offers"] tbody{display:block;width:100%}[data-v44-sourcing] [data-v44-sourcing-registry="offers"] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}[data-v44-sourcing] [data-v44-sourcing-registry="offers"] tr{display:grid;padding:8px 0;border-bottom:1px solid #dce3eb;min-width:0}[data-v44-sourcing] [data-v44-sourcing-registry="offers"] td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;overflow-wrap:anywhere}[data-v44-sourcing] [data-v44-sourcing-registry="offers"] td[data-label]::before{content:attr(data-label);font-weight:400;color:#65798c}}
+
+/* Shipping stations: one active dossier, no frozen tab strip. */
+[data-v44-shipping-reader] .v44-post-detail [data-wform]{border:1px solid #d5e4df;border-radius:8px;padding:12px;margin:10px 0;box-shadow:none}
+[data-v44-shipping-reader] .v44-post-detail [data-wform] h3{margin:0 0 8px;font-size:16px;line-height:1.3}
+[data-v44-shipping-reader] .v44-post-detail .v4-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:10px;align-items:start}
+[data-v44-shipping-reader] .v44-post-detail .v4-form label{display:grid;gap:4px;min-width:0;font-size:13px;font-weight:600;white-space:normal}
+[data-v44-shipping-reader] .v44-post-detail .v4-form label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;grid-column:1/-1}
+[data-v44-shipping-reader] .v44-post-detail .v4-form :is(input:not([type=hidden]):not([type=checkbox]),select,textarea){width:100%;min-height:40px;padding:8px;box-sizing:border-box;font:inherit;font-weight:400}
+[data-v44-shipping-reader] .v44-post-detail .v4-form > :is(button,[role=status]){grid-column:1/-1}
+[data-v44-shipping-reader] .v44-post-detail .v4-form > [role=status]:empty{display:none}
+[data-v44-shipping-reader] .v44-post-detail .v4-form > button{min-height:44px;background:#17624f;color:#fff;white-space:normal}
+[data-v44-shipping-reader] .v44-transport-menu:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+[data-v44-shipping-reader] .v44-transport-menu button[aria-pressed=true]{background:#17624f;color:white}
+@media(max-width:767px){[data-v44-shipping-reader] .v44-post-detail .v4-form{grid-template-columns:minmax(0,1fr)}}

@@ -111,6 +111,13 @@
     const destinations = Array.isArray(caps.destinations)
       ? caps.destinations.filter(key => Object.hasOwn(pages, key)) : [];
     if (!profile || !destinations.length) throw new Error('Accès refusé.');
+    // Presentation only; a failed optional asset leaves the existing shell intact.
+    let postNavigation;
+    try {
+      await loadScript('/dashboards/v44/bridge/post-navigation.js');
+      postNavigation = window.KomerceV44PostNavigation.compose(caps.role, destinations);
+    } catch { /* Preserve the native authorized navigation. */ }
+    const home = postNavigation?.home || (caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0]);
 
     for (const key of Object.keys(rights)) rights[key] = [];
     // Contextual destinations remain outside the main navigation.
@@ -144,10 +151,192 @@
     const baseNavGroups = kmNavGroups;
     kmNavGroups = () => baseNavGroups().map(group => (group.id === 'administration' && group.keys.some(key => key !== 'docs')
       ? { ...group, label: 'Administration' } : group));
+    if (postNavigation) {
+      const nativeDomainOf = kmDomainOf;
+      const nativeNavLabel = kmNavLabel;
+      kmNavGroups = () => postNavigation.groups;
+      kmDomainOf = () => postNavigation.groups.find(group => group.keys.includes(page))?.id || nativeDomainOf();
+      kmNavLabel = key => postNavigation.labels[key] || nativeNavLabel(key);
+    }
+    // The existing shell measures #nav, so the reference strip does not cover the workspace.
+    const nativeNavRender = kmNavRender;
+    let activeMockEntry = 'post', mockMessage = '', mockRequest = 0;
+    let shippingStation='transport';
+    const nativeChangePage = changePage;
+    const openMarketAtelier=key=>{
+      if(key!=='eco'||!canNavigate(key))return false;
+      const target=window.KomerceV44PostNavigation?.marketAtelierUrl(caps.role,destinations,caps,market);
+      if(!target)return false;
+      const url=new URL(target,location.origin);url.searchParams.set('v44_return','1');
+      location.assign(url.pathname+url.search);return true;
+    };
+    function openShippingStation(station){
+      if(caps.role!=='admin'||!destinations.includes('shipping')||!['transport','customs'].includes(station))return;
+      ++mockRequest;activeMockEntry=null;mockMessage='';shippingStation=station;hubHandover=false;
+      nativeChangePage('shipping');
+    }
+    changePage = key => {
+      if (!canNavigate(key)) return;
+      if(key==='shipping'&&caps.role==='admin'){openShippingStation('transport');return;}
+      if(openMarketAtelier(key))return;
+      ++mockRequest;
+      activeMockEntry = null;
+      mockMessage = '';
+      nativeChangePage(key);
+    };
+    // These are exact existing UI controls, not endpoints or writer commands.
+    // The native actor and busy/recovery guards still decide whether to switch.
+    const mockSelectors = Object.freeze({
+      'hub-work':'[data-hub-post-view="work"]',
+      'hub-operations':'[data-hub-post-view="operations"]',
+      'hub-exceptions':'[data-v44-hub-native-navigation] [data-do="view"][data-id="exceptions"]',
+      'hub-history':'[data-v44-hub-native-navigation] [data-do="view"][data-id="archive"]',
+      'relay-tracking':'[data-do="v43-tab"][data-id="tracking"]',
+      'relay-pickup':'[data-do="v43-tab"][data-id="pickup"]',
+      'relay-tri':'[data-do="v43-tab"][data-id="tri"]',
+      'relay-funds':'[data-do="v43-tab"][data-id="funds"]',
+      'relay-sav':'[data-do="v43-tab"][data-id="sav"]',
+      'relay-history':'[data-do="v43-tab"][data-id="history"]',
+      'finance-validate':'[data-tab="À valider"]',
+      'finance-summary':'[data-tab="Synthèse"]',
+      'finance-custody':'[data-tab="Garde cash"]',
+      'finance-reconciliation':'[data-tab="Rapprochements"]',
+      'finance-journal':'[data-tab="Journal & pièces"]',
+      'orders-all':'[data-record-tab="Toutes"]',
+      'orders-history':'[data-record-tab="Historique"]',
+    });
+    const mockViews=Object.freeze({
+      'hub-work':'work','hub-operations':'operations','hub-exceptions':'exceptions','hub-history':'archive',
+      'relay-tracking':'tracking','relay-pickup':'pickup','relay-tri':'tri','relay-funds':'funds','relay-sav':'sav','relay-history':'history',
+      'finance-validate':'À valider','finance-summary':'Synthèse','finance-custody':'Garde cash',
+      'finance-reconciliation':'Rapprochements','finance-journal':'Journal & pièces',
+      'orders-all':'Toutes','orders-history':'Historique',
+    });
+    function visibleFrame(key) {
+      const frame = key==='hub'||key==='relay' ? frames.hub : workspaceFrame();
+      try {
+        if(!frame?.isConnected||!frame.getClientRects().length||!frame.contentDocument||frame.contentDocument.documentElement.style.visibility==='hidden')return null;
+        return frame.contentDocument;
+      } catch { return null; }
+    }
+    function mockFeedback(message) {
+      mockMessage=message;
+      const status=document.querySelector('[data-v44-mock-menu-status]');
+      if(status)status.textContent=message;
+    }
+    async function openMockEntry(entry) {
+      if(!entry.page||!destinations.includes(entry.page))return;
+      if(openMarketAtelier(entry.page))return;
+      const request=++mockRequest;
+      activeMockEntry=null;mockMessage='';
+      document.querySelectorAll('[data-v44-mock-entry][aria-current]').forEach(node=>node.removeAttribute('aria-current'));
+      if(page!==entry.page)nativeChangePage(entry.page);
+      const live=()=>request===mockRequest&&page===entry.page;
+      if(entry.view?.startsWith('sourcing-')){
+        const target={ 'sourcing-work':'work','sourcing-overview':'overview','sourcing-exceptions':'exceptions','sourcing-portfolio':'portfolio','sourcing-passages':'passages','sourcing-candidates':'candidates','sourcing-sources':'sources' }[entry.view];
+        if(!target||!live())return;
+        activeMockEntry=entry.id;slTab(target);kmNavRender();return;
+      }
+      if(entry.view?.startsWith('transport-')&&caps.role==='agent_transitaire'){
+        const mode=entry.view.slice('transport-'.length);
+        if(!['work','operations','history'].includes(mode))return;
+        if(market==='ALL'&&codes.length){
+          const select=document.getElementById('market');select.value=codes[0];select.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        mockFeedback('Ouverture du lecteur métier…');
+        let clicked=false;
+        for(let attempt=0;attempt<80&&live();attempt++){
+          const host=main.querySelector('[data-v44-transport-current]');
+          if(host?.dataset.v44TransportCurrent===mode){activeMockEntry=entry.id;mockMessage='';kmNavRender();return;}
+          if(!clicked){
+            const control=host?.querySelector('[data-v44-transport-view="'+mode+'"]');
+            if(control&&!control.disabled){clicked=true;control.click();}
+          }
+          await new Promise(resolve=>setTimeout(resolve,100));
+        }
+        if(live())mockFeedback('Vue transport non confirmée. Aucun geste effectué.');
+        return;
+      }
+      if(!entry.view){
+        if(live()){activeMockEntry=entry.id;kmNavRender();}
+        return;
+      }
+      const selector=mockSelectors[entry.view];
+      if(!selector){mockFeedback('Lecteur non raccordé.');return;}
+      mockFeedback('Ouverture du lecteur métier…');
+      let boardOpened=false, clicked=false;
+      for(let attempt=0;attempt<80&&live();attempt++){
+        const doc=visibleFrame(entry.page);
+        if(doc){
+          const actual=doc.querySelector(entry.page==='hub'||entry.page==='relay'?'#app':'#main')?.dataset.v44MockView;
+          const filteredHub=entry.view==='hub-work'&&Boolean(doc.querySelector('#app')?.dataset.v44HubFilter);
+          if(actual===mockViews[entry.view]&&!filteredHub){
+            activeMockEntry=entry.id;mockMessage='';kmNavRender();return;
+          }
+          if(clicked){await new Promise(resolve=>setTimeout(resolve,100));continue;}
+          // A native board or a list may need to be reopened first. These
+          // commands only navigate; they do not submit a business action.
+          let control=doc.querySelector(selector);
+          if(entry.page==='orders'&&doc.querySelector('[data-record-command="back"]')){
+            if(!boardOpened){boardOpened=true;doc.querySelector('[data-record-command="back"]').click();}
+            control=null;
+          }
+          if(!control&&entry.page==='hub'&&!boardOpened){
+            const board=doc.querySelector('.v22nav [data-do="view"][data-id="board"]') || doc.querySelector('[data-do="view"][data-id="board"]');
+            if(board&&!board.disabled){boardOpened=true;board.click();}
+          }
+          if(control&&!control.disabled&&control.isConnected){
+            const details=control.closest('details');if(details)details.open=true;
+            clicked=true;
+            control.click();
+            // One click, followed only by readback of the native render state.
+            // Refusal or a pending business gesture must not be bypassed.
+          }
+        }
+        await new Promise(resolve=>setTimeout(resolve,100));
+      }
+      if(live())mockFeedback('Vue non confirmée : lecteur indisponible ou opération en cours. Aucun geste effectué.');
+    }
+    kmNavRender = () => {
+      if (postNavigation) {
+        window.KomerceV44PostNavigation.mountShell(document.getElementById('nav'), postNavigation,
+          caps.role, destinations, page, kmNavLabel, key => { if (destinations.includes(key)) changePage(key); },
+          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:openShippingStation});
+      } else nativeNavRender();
+    };
+    // Reflect the confirmed native view when an agent navigates inside a
+    // dossier (e.g. pickup from the counter, finance contextual tabs).
+    let observedPost=null,postObserver=null;
+    function reflectPost(){
+      if(mockMessage||!['agent_hub','agent_relais','finance'].includes(caps.role))return;
+      const expected={agent_hub:'hub',agent_relais:'relay',finance:'cash'}[caps.role];
+      if(page!==expected)return;
+      const doc=visibleFrame(expected);
+      const native=doc?.querySelector(expected==='cash'?'#main':'#app');
+      if(!native)return;
+      const entry=window.KomerceV44PostNavigation?.contextualEntry(caps.role,native.dataset.v44MockView,native.dataset.v44FinanceGroup);
+      const controls=[...document.querySelectorAll('[data-v44-mock-entry]')];
+      if(!entry||!controls.some(c=>c.dataset.v44MockEntry===entry&&!c.disabled))return;
+      activeMockEntry=entry;
+      for(const control of controls){
+        const active=control.dataset.v44MockEntry===entry;
+        if(active&&control.getAttribute('aria-current')!=='page')control.setAttribute('aria-current','page');
+        else if(!active&&control.hasAttribute('aria-current'))control.removeAttribute('aria-current');
+      }
+    }
+    function bindPostView(){
+      const expected={agent_hub:'hub',agent_relais:'relay',finance:'cash'}[caps.role];
+      const native=expected&&page===expected?visibleFrame(expected)?.querySelector(expected==='cash'?'#main':'#app'):null;
+      if(native!==observedPost){
+        postObserver?.disconnect();observedPost=native;
+        if(native){postObserver=new MutationObserver(reflectPost);postObserver.observe(native,{attributes:true,attributeFilter:['data-v44-mock-view','data-v44-finance-group']});}
+      }
+      reflectPost();
+    }
     // Libellé du profil : les marchés réellement délégués au compte (jamais le profil figé « CM + CG » de la maquette).
     if (caps.role === 'market_operator' && codes.length) roles[profile] = 'Responsable ' + codes.join(' + ');
-    market = scopes[0];
-    page = caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0];
+    market = caps.role==='agent_transitaire'&&codes.length?codes[0]:scopes[0];
+    page = home;
     tab = '';
     record = null;
     const entry = new URLSearchParams(location.hash.slice(1));
@@ -165,7 +354,7 @@
     }
     const requestedMarket = entry.get('shippingMarket');
     const requestedShipment = entry.get('shipment');
-    const hubHandover = ['admin', 'agent_hub'].includes(caps.role) && destinations.includes('hub') &&
+    let hubHandover = ['admin', 'agent_hub'].includes(caps.role) && destinations.includes('hub') &&
       codes.includes(requestedMarket) && /^[A-Za-z0-9_-]{1,96}$/.test(requestedShipment || '');
     if (hubHandover) {
       market = requestedMarket;
@@ -189,7 +378,8 @@
     const delegatedCustoms = caps.role === 'market_operator' && destinations.includes('shipping') && customsMarkets.length > 0;
     const nativeShipping = shippingV4;
     shippingV4 = () => {
-      if (delegatedCustoms) tab = 'En douane';
+      if (delegatedCustoms || caps.role==='admin'&&shippingStation==='customs'&&!hubHandover) tab = 'En douane';
+      else if(caps.role==='admin'||caps.role==='agent_transitaire')tab='À recevoir';
       return nativeShipping();
     };
     const nativeFinance = financeV4;
@@ -244,6 +434,7 @@
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
           '<script src="/dashboards/canonical/js/purchasing-workspace.js"></script>' +
           '<script src="/dashboards/v44/bridge/logistics-presentation.js"></script>' +
+          '<script src="/dashboards/v44/bridge/hub-post.js"></script>' +
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
       const documentHtml = live ? decodeModule(source).replace('</head>',
         '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css">' +
@@ -403,10 +594,67 @@
       root.dataset.mounted = 'true';
       main.querySelectorAll('.sl-root > p.muted, .sl-root > .heading button[onclick^="v44Open"], [data-v44]').forEach(element => element.remove());
       suppressProfilePreview();
+      // Keep the context outside the reader: async data rendering may replace
+      // its contents. No additional reader, state or writer is introduced.
+      const functionalSourcing=caps.role==='sourcing';
+      if(functionalSourcing && activeMockEntry==='post' && sl.tab==='overview' && !sl.view)sl.tab='work';
+      // The parent menu owns navigation for this role. Preserve other roles.
+      if(functionalSourcing)main.querySelectorAll('.sl-root > .tabs, .sl-root > nav, .sl-root > .heading').forEach(node=>{if(!node.contains(root))node.remove();});
+      const context = window.KomerceV44PostNavigation?.sourcingContext(sl.tab);
+      if (context && !sl.view && !root.previousElementSibling?.hasAttribute('data-v44-sourcing-post')) {
+        const panel = document.createElement('section');
+        panel.dataset.v44SourcingPost = '';
+        const name = document.createElement('strong');
+        name.textContent = context[0];
+        const description = document.createElement('span');
+        description.textContent = context[1];
+        panel.append(name, description);
+        root.before(panel);
+      }
 
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       root.append(status);
+      if(functionalSourcing && ['work','exceptions'].includes(sl.tab) && !sl.view){
+        const body=document.createElement('div');
+        const mountOffers=async (host,exceptionsOnly=false)=>{
+          await loadScript('/dashboards/v44/bridge/offer-continuity.js');
+          if(!exceptionsOnly){
+            if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
+            await loadScript('/dashboards/v44/bridge/offer-approval.js');
+          }
+          if(host.isConnected)return window.V44QualifiedOfferContinuity.mount(host,{exceptionsOnly,readOnly:exceptionsOnly,postLayout:true});
+        };
+        const mountQualification=async host=>{
+          if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
+          await loadScript('/dashboards/v44/bridge/offer-approval.js');
+          await loadScript('/dashboards/v44/bridge/human-supplier-qualification.js');
+          const user=await window.V44QualifiedOfferApproval.authority(window.fetch.bind(window),window.KomerceSourcingOperationTools).catch(()=>null);
+          if(host.isConnected)return window.V44HumanSupplierQualification.mount(host,{actor:user?.actor});
+        };
+        const failure=host=>{if(host.isConnected)host.textContent='Lecture Sourcing indisponible ou accès refusé.';};
+        if(sl.tab==='exceptions'){
+          root.replaceChildren(body);
+          void mountOffers(body,true).catch(()=>failure(body));
+          return;
+        }
+        // Keep mounted controls alive when changing contextual tabs, including
+        // pending/recovery state; only one panel is displayed at a time.
+        const menu=document.createElement('div');menu.className='tabs';
+        menu.setAttribute('aria-label','Actions du poste Sourcing');
+        const panels=['Qualification des unités','Revue des offres'].map((label,i)=>{
+          const host=document.createElement('div');host.hidden=i!==0;
+          const control=document.createElement('button');control.type='button';control.textContent=label;
+          menu.append(control);body.append(host);return {host,control,mounted:false};
+        });
+        function open(index){
+          panels.forEach((p,i)=>{p.host.hidden=i!==index;p.control.classList.toggle('on',i===index);p.control.setAttribute('aria-pressed',String(i===index));});
+          const p=panels[index];if(p.mounted)return;p.mounted=true;
+          void (index===0?mountQualification(p.host):mountOffers(p.host)).catch(()=>failure(p.host));
+        }
+        panels.forEach((p,i)=>p.control.addEventListener('click',()=>open(i)));
+        root.replaceChildren(menu,body);open(0);return;
+      }
       if (['overview', 'passages'].includes(sl.tab) && !sl.view) {
         const frame = document.createElement('iframe');
         frame.title = sl.tab === 'overview' ? 'Suivi du sourcing' : 'Passages du sourcing';
@@ -436,7 +684,7 @@
           root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non projeté')))));
           const registry = root.querySelector('table');
           if (registry) { registry.classList.add('v44-business-table'); registry.dataset.v44SourcingRegistry = candidates ? 'candidates' : 'suppliers'; }
-          if (!candidates) {
+          if (!candidates && !functionalSourcing) {
             loadScript('/dashboards/v44/bridge/offer-continuity.js').then(() => window.KomerceSourcingOperationTools || loadScript('/dashboards/v43/sourcing/sourcing-tools.js')).then(() => loadScript('/dashboards/v44/bridge/offer-approval.js')).then(() => {
               if (root.isConnected) return window.V44QualifiedOfferContinuity.mount(root);
             }).then(() => loadScript('/dashboards/v44/bridge/human-supplier-qualification.js')).then(() => {
@@ -587,7 +835,7 @@
       if (!previous) {
         frame.title = kmNavLabel(page);
         frame.className = 'integrated-frame';
-        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'orders' ? '?v44_records=1' : page === 'commerce' ? '?v44_shell=1' : '');
+        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'orders' ? '?v44_records=1' : ['pilot','commerce','cash','ops','action','catalog'].includes(page) ? '?v44_shell=1' : '');
         frame.addEventListener('load', sendWorkspaceContext);
         workspacesByPage.set(page, { frame });
       }
@@ -653,6 +901,10 @@
       const nativePanel = main.querySelector('.tabs + .panel');
       if (!nativePanel || nativePanel.dataset.v44ShippingMounted) return;
       nativePanel.dataset.v44ShippingMounted = 'true';
+      if (['admin','agent_transitaire'].includes(caps.role)||delegatedCustoms) {
+        nativePanel.previousElementSibling.hidden=true;
+        nativePanel.previousElementSibling.style.setProperty('display','none','important');
+      }
       if (delegatedCustoms) {
         const tabs = nativePanel.previousElementSibling;
         for (const control of tabs?.querySelectorAll('button') || []) {
@@ -665,6 +917,24 @@
       }
       suppressProfilePreview();
 
+      const reference = hubHandover && market === requestedMarket ? requestedShipment : undefined;
+      if (caps.role === 'agent_hub' && !reference) {
+        suppressUnavailableData();
+        return;
+      }
+      const customs = !reference&&(delegatedCustoms||caps.role==='admin'&&shippingStation==='customs');
+      // The visible title describes the mounted reader, never the frozen mock's
+      // unrelated tab title (e.g. cost entry while displaying transport).
+      const shippingHeading = nativePanel.querySelector(':scope > h2');
+      const station=customs?'customs':reference?'handover':'transport';
+      nativePanel.dataset.v44ShippingStation=station;
+      const outerTitle=main.querySelector(':scope > .heading h1');
+      if(outerTitle)outerTitle.textContent=customs?(delegatedCustoms?'Retenues douanières':'Douane & logistique locale'):'Expéditions internationales';
+      if(shippingHeading && caps.role==='agent_transitaire')shippingHeading.hidden=true;
+      if (shippingHeading) shippingHeading.textContent = customs
+        ? (delegatedCustoms ? 'Retenues douanières' : 'Douane & logistique locale')
+        : (reference ? 'Expédition · dossier international' : caps.role === 'agent_transitaire'
+          ? 'Poste transitaire' : 'Dossiers internationaux');
       if (market === 'ALL' || !codes.includes(market) || (delegatedCustoms && !customsSupervisor)) {
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
@@ -673,13 +943,7 @@
         nativePanel.append(status);
         return;
       }
-      const reference = hubHandover && market === requestedMarket ? requestedShipment : undefined;
-      if (caps.role === 'agent_hub' && !reference) {
-        suppressUnavailableData();
-        return;
-      }
-      const customs = tab === 'En douane' && !reference;
-      const panelKey = customs ? market + ':customs' : market;
+      const panelKey = market+':'+station+(reference?':'+reference:'');
       if (!shippingPanels.has(panelKey)) {
         const root = document.createElement('div');
         const status = document.createElement('p');
@@ -688,11 +952,12 @@
         root.append(status);
         const code = market;
         root.dataset.v44TransactionForms = '';
+        root.dataset.v44ShippingReader=station;
         shippingPanels.set(panelKey, root);
         loadShippingAssets(customs)
           .then(() => window.V43ShippingBoot.mount({
-            main: root, market: code, embedded: true, reference,
-            renderEmbedded: customs ? window.KomerceV44Customs : state => window.KomerceV44Transport(state, reference),
+            main: root, market: code, embedded: true, reference, transportPost:!customs&&!reference&&['admin','agent_transitaire'].includes(caps.role),customsPost:customs&&caps.role==='admin',
+            renderEmbedded: customs ? window.KomerceV44Customs : (state,presentation) => window.KomerceV44Transport(state, reference,presentation,{localInCustoms:caps.role==='admin'&&!reference}),
           }))
           .catch(() => { status.textContent = 'Poste Expéditions indisponible.'; });
       }
@@ -702,11 +967,17 @@
     render();
     projectSessionData();
     new MutationObserver(projectSessionData).observe(main, { childList: true });
+    const postBinding=new MutationObserver(bindPostView);
+    postBinding.observe(main,{childList:true,subtree:true});
+    postBinding.observe(document.getElementById('integrated-host'),{childList:true,subtree:true});
+    document.addEventListener('load',event=>{if(event.target?.tagName==='IFRAME')bindPostView();},true);
+    bindPostView();
     // Mobile is a presentation adapter; its failure leaves the authorized desktop navigation available.
     loadScript('/dashboards/v44/bridge/mobile.js').then(() => window.KomerceV44Mobile({
       groups: kmNavGroups, destinations, actor: caps.role,
-      home: caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0],
+      home,
       current: () => page, label: kmNavLabel, navigate: key => changePage(key),
+      shippingStation:()=>shippingStation,openShipping:openShippingStation,
     })).catch(() => { /* Preserve the original authorized navigation. */ });
     curtain.remove();
   }

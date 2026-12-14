@@ -6,7 +6,7 @@
     'view', 'open', 'close-tab', 'dir-back', 'dir-jump', 'drawer', 'drawer-mode', 'close-drawer',
     'search', 'choice', 'v12-panel', 'v14-physical', 'v14-purchase', 'v21-management', 'v19-follow',
     'dispatch-mode', 'pack-withdraw-mode', 'phone-toggle', 'phone-resume', 'hub-tab-focus',
-    'hub-tab-close', 'hub-tab-others', 'v44-hub-alerts',
+    'hub-tab-close', 'hub-tab-others', 'v44-hub-alerts', 'hub-review-tab',
   ]);
 
   async function fetchJson(url) {
@@ -68,7 +68,7 @@
         hydrated = true;
       }
       tabs = tabs.filter(hubTabAllowed);
-      if (view !== 'board' && !tabs.includes(view) && view !== 'management') view = 'board';
+      if (!window.KomerceV44HubPost.keepView(view,tabs)) view = 'board';
       render();
       const actorControl = $('#actor');
       actorControl.replaceChildren(new Option(fresh._session.label || 'Profil connecté', S.actor));
@@ -498,8 +498,10 @@
         const detail = await read();
         if (!current() || !detail) return;
         const local=detail.local_recipe?.scope==='G6-LOCAL'&&detail.local_recipe?.eligible===true&&detail.lines.every(line=>line.simulation_scope==='G6-LOCAL');
-        if (manualCaptureRequired(detail)) {
-          if(local)return; // Fixed quote only: never invent a qualified manual supplier proof.
+        const qualifiedHuman=local&&detail.local_recipe?.qualified_human===true;
+        if(qualifiedHuman&&(!manualCaptureRequired(detail)||detail.lines.length!==1||!uuid.test(detail.purchase_order.supplier_id)))return;
+        if (manualCaptureRequired(detail)&&!qualifiedHuman) {
+          if(local)return; // A qualified vendor must be admitted by the server.
           mountManualCapture(panel, po, detail, current, read);
           return;
         }
@@ -512,7 +514,7 @@
         button.dataset.v44VendorSimulation = confirming ? 'confirm' : 'sent';
         button.textContent = confirming ? 'Confirmer l’achat fournisseur simulé' : 'Attester l’envoi fournisseur simulé';
         const note = document.createElement('p');
-        note.textContent = local?'Recette locale isolée · aucun contact fournisseur.':'Recette staging · aucun contact fournisseur.';
+        note.textContent = qualifiedHuman?'Recette locale isolée · vendeur qualifié exact · aucun contact fournisseur ni paiement externe.':local?'Recette locale isolée · aucun contact fournisseur.':'Recette staging · aucun contact fournisseur.';
         panel.replaceChildren(note, button);
         button.addEventListener('click', async () => {
           if (!current() || auxiliaryBusy || G.isBusy()) return;
@@ -523,7 +525,7 @@
             const fresh = await read();
             if (!current()) return;
             const scoped=fresh&&(local?fresh.local_recipe?.scope==='G6-LOCAL'&&fresh.local_recipe?.eligible===true&&fresh.lines.every(line=>line.simulation_scope==='G6-LOCAL'):fresh.g6_recipe?.eligible===true&&fresh.lines.every(line=>line.simulation_scope==='G6-BUYER'));
-            if (!scoped || manualCaptureRequired(fresh) ||
+            if (!scoped || (local&&Boolean(fresh.local_recipe?.qualified_human)!==qualifiedHuman) || (qualifiedHuman?(fresh.lines.length!==1||fresh.purchase_order.supplier_id!==detail.purchase_order.supplier_id||!manualCaptureRequired(fresh)):manualCaptureRequired(fresh)) ||
                 Boolean(fresh.purchase_order.sent_at) !== confirming ||
                 (confirming && fresh.purchase_order.supplier_order_id !== (local?'SIM-LOCAL-':'SIM-STAGING-') + po.id))
               throw new Error('Dossier fournisseur modifié. Relisez le dossier.');
@@ -531,10 +533,10 @@
               if (!Number.isSafeInteger(Number(line.quantity)) || Number(line.quantity) <= 0 ||
                   !(Number(line.expected_unit_price) > 0) || !/^[A-Z]{3}$/.test(line.supplier_currency || ''))
                 throw new Error('Quantité, prix ou devise fournisseur indisponible.');
-              return { purchase_line_id: line.line_id, confirmed_quantity: Number(line.quantity) };
+              return { purchase_line_id: line.line_id, confirmed_quantity: Number(line.quantity),...(qualifiedHuman?{confirmed_unit_price:Number(line.expected_unit_price),confirmed_currency:line.supplier_currency}:{}) };
             }) : null;
             sent = true;
-            const result = await W.run(fetch, W.simulateVendor(po.id, lines, local?'G6-LOCAL':undefined));
+            const result = await W.run(fetch, W.simulateVendor(po.id, lines, local?'G6-LOCAL':undefined,qualifiedHuman&&confirming?fresh.purchase_order.supplier_id:null));
             if (!result.ok) {
               if (!result.status || result.status >= 500) blocked = true;
               return report(message(result), true);
@@ -555,8 +557,47 @@
       }
     }
 
+    // Both operational Hub profiles: agent and Hub director with actual grants.
+    // Central and delegated consultation remain unchanged.
+    let hubPostMode = 'work', hubPostFilter = null;
+    const dossierTasks = new Map();
+    function mountHubPost() {
+      if (view !== 'board' || !(isAgent() || isDir()) || operator() || hubConsultation || !app.querySelector('.board')) return;
+      app.dataset.v44MockView=hubPostMode==='operations'?'operations':hubPostMode==='follow'?'follow':'work';
+      window.KomerceV44HubPost?.mount(app, hubPostMode, mode => {
+        hubPostMode = mode;
+        hubPostFilter = null;
+        mountHubPost();
+      }, hubPostFilter, filter => {
+        hubPostFilter = filter;
+        mountHubPost();
+      });
+    }
+
     function mountContracts() {
       if (!V || !S._hub) return;
+      app.dataset.v44MockView=String(view);
+      // Frozen V44 removes the exceptions/archive controls from the toolbar.
+      // Restore real native view commands for operational Hub profiles only.
+      // The shell clicks these controls; no endpoint or write is introduced.
+      if ((isAgent() || isDir()) && !operator() && !hubConsultation) {
+        const header=app.querySelector('.v22nav .top');
+        if(header && !header.querySelector('[data-v44-hub-native-navigation]')){
+          const nav=app.ownerDocument.createElement('span');
+          nav.dataset.v44HubNativeNavigation='';
+          // Keep the native commands attached for the agent's sidebar.
+          nav.hidden=isAgent();
+          for(const [id,label] of [['exceptions','Exceptions opérationnelles'],['archive','Historique PO']]){
+            const control=app.ownerDocument.createElement('button');
+            control.type='button';control.className='pill';
+            control.dataset.do='view';control.dataset.id=id;control.textContent=label;
+            if(view===id)control.setAttribute('aria-current','page');
+            nav.append(control);
+          }
+          header.append(nav);
+        }
+      }
+      mountHubPost();
       mountPreparation();
       if(view.startsWith('pack:')){
         const presentation=window.KomerceV44LogisticsPresentation;
@@ -606,6 +647,24 @@
       const head = app.querySelector('.dispatch-head');
       const code = view.startsWith('ship:') ? view.slice(5).split('|')[0] : '';
       if (head && !head.dataset.r1 && S._hub.markets.includes(code) && marketOK(code)) departure(head, code);
+      if ((isAgent() || isDir()) && !operator() && !hubConsultation) {
+        const kind=view==='board'?'board':target?'po':view.startsWith('pack:')?'packing':
+          view.startsWith('ship:')?'shipping':view.startsWith('delivery:')?'delivery':
+          view.startsWith('ex:')?'exception':'reading';
+        const key=integratedHubScope+'|'+view;
+        const nativePo=target&&po(view);
+        const preferred=target&&nativePo?.stage==='arrival'
+          ? (rem(nativePo)>0?'receipt':'labels'):'purchase';
+        // Keep only the presentation preference, never an unsubmitted proof,
+        // amount or scanned identity. Native tabs preserve the actual dossier.
+        const signature=target?[target.status,target.commitment,target.sentAt,target.payment,nativePo?.stage, nativePo?rem(nativePo):null].join('|'):kind;
+        const prior=dossierTasks.get(key);
+        window.KomerceV44HubPost?.mountDossier(app,{
+          key,kind,preferred,saved:prior?.signature===signature?prior.task:null,
+          remember:task=>dossierTasks.set(key,{signature,task}),
+          busy:()=>auxiliaryBusy||G.isBusy(),
+        });
+      }
       if (writable() && !app.querySelector('[data-r1-aux]')) {
         const holder = document.createElement('template');
         holder.innerHTML = V.gestures(S._hub);
@@ -756,13 +815,14 @@
       const previous = filter;
       applyScope(requested);
       if (previous !== filter) {
+        hubPostMode='work'; hubPostFilter=null;
         integratedHubScope = 'server|' + S.actor + '|' + filter;
         hubTabRestore(integratedHubScope);
       }
       if (event.detail.hubDossier && hubTabAllowed(event.detail.hubDossier)) action('open', event.detail.hubDossier);
       else {
         tabs = tabs.filter(hubTabAllowed);
-        if (!tabs.includes(view)) view = 'board';
+        if (!window.KomerceV44HubPost.keepView(view,tabs)) view = 'board';
         render();
         if ($('#market')) $('#market').disabled = true;
       }

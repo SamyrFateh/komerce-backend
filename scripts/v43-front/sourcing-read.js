@@ -12,6 +12,7 @@ const date=v=>str(v)||NP;
 const rows=v=>Array.isArray(v)?v:[];
 let serial=0, state={tab:'overview',run:null,view:null,source:null,kind:null,item:null,offset:0};
 let snapshot=null;
+const postLayout=window.parent!==window&&['overview','passages'].includes(new URLSearchParams(location.search).get('v44_tab'));
 const passageFilters={filter:'',status:'',q:''};
 async function get(url){const r=await fetch(url,{method:'GET',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});if(!r.ok)throw Error('Lecture indisponible');return r.json();}
 function counts(a){return {received:num(a?.source_total),ready:num(a?.certified),deferred:num(a?.deferred),discarded:num(a?.duplicates)!==null&&num(a?.rejected)!==null?a.duplicates+a.rejected:null,handoff:num(a?.catalogued),action:num(a?.action_required)};}
@@ -61,7 +62,14 @@ function render(data){
   if(count>0&&!listed)body+=v.panel('Actions signalées',v.kv([['Nombre',count],['Détail',NP]]));
   else if(count>listed)body+='<p class="note">'+esc(listed)+' actions affichées sur '+esc(count)+'. Le serveur borne la liste détaillée.</p>';
  }else body='<p>Aucun passage sélectionné par le serveur.</p>';
- main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>' + '</div><nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>'+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
+ // Preserve the full-width native overview. Split the queue and dossier only after selecting an item.
+ if(postLayout&&run&&state.tab==='overview'&&state.view==='item'&&state.itemFrom===null){
+  const actions=run.items.filter(item=>item.ref);
+  const queue='<h2>Actions signalées · '+esc(num(run.counts.action))+'</h2><p class="muted">'+esc(actions.length)+' dossier(s) projeté(s). Consultation des qualifications et motifs réels.</p>'+(actions.length?actions.map(item=>'<button type="button" class="v44-native-record" data-sl="action-item" data-ref="'+esc(item.ref)+'"'+(state.item===item.ref&&state.view==='item'?' aria-pressed="true"':'')+'><strong>'+esc(item.name||item.ref)+'</strong><span class="muted">'+esc(item.reason)+'</span></button>').join(''):'<p>Aucun dossier détaillé dans cette lecture.</p>');
+  body='<div class="v44-native-workbench"><section class="panel v44-native-queue" aria-label="File Sourcing">'+queue+'</section><div class="v44-native-detail" aria-label="Dossier sélectionné">'+body+'</div></div>';
+ }
+ if(postLayout)main.dataset.v44SourcingLayout='';
+ main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>'+(postLayout?(state.tab==='passages'?'Passages sourcing':'Suivi du sourcing'):'Sourcing Live')+'</h1><div class="sub">'+(postLayout?'Lecture des passages et qualifications projetés.':'Acquérir des produits et les remettre au Catalogue global.')+'</div></div><div class="grow"></div>' + '</div>'+(postLayout?'':'<nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>')+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
  snapshot={data,run:run?.ref||null,sources,passages,actionItems:run?.items??[]};
 }
 async function load(next){
@@ -106,7 +114,7 @@ document.addEventListener('click',e=>{const el=e.target.closest?.('[data-sl]');i
  if(a==='history'&&runRef(snapshot.run))void load({...state,view:'history',run:snapshot.run});
  if(a==='population'&&runRef(snapshot.run)&&['received','ready','deferred','discarded'].includes(ref))void load({...state,view:'population',run:snapshot.run,kind:ref});
  if(a==='item'&&state.view==='population'&&str(ref))void load({...state,view:'item',item:ref,itemFrom:'population'});
- if(a==='action-item'&&!state.view&&state.tab==='overview'&&runRef(snapshot.run)&&ref&&snapshot.actionItems.some(item=>item.ref===ref))void load({...state,run:snapshot.run,view:'item',item:ref,itemFrom:null});
+ if(a==='action-item'&&(!state.view||postLayout&&state.view==='item'&&state.itemFrom===null)&&state.tab==='overview'&&runRef(snapshot.run)&&ref&&snapshot.actionItems.some(item=>item.ref===ref))void load({...state,run:snapshot.run,view:'item',item:ref,itemFrom:null});
  if(a==='back')void load({...state,view:state.view==='item'?state.itemFrom:null});
  if(a==='page'&&state.tab==='passages'&&/^\d+$/.test(ref)&&Number.isSafeInteger(Number(ref)))void load({...state,offset:Number(ref)});
 });

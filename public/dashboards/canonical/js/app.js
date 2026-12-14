@@ -1111,7 +1111,7 @@
   }
 
   function renderPricingWorkspaceShell(root, user, adminContext) {
-    return renderMarketSurfaceShell(root, user, adminContext, {
+    const rendered=renderMarketSurfaceShell(root, user, adminContext, {
       surface: 'pricing-workspace',
       title: 'Atelier économique',
       requireMarket: true,
@@ -1121,6 +1121,18 @@
       atomicSwap: true,
       render: renderPricingWorkspace,
     });
+    if(user?.role==='market_operator'&&new URLSearchParams(global.location?.search||'').get('v44_return')==='1'){
+      const back=global.document.createElement('a');back.className='kmc-workspace-action';back.dataset.v44Return='';back.textContent='← Retour à mon marché';
+      const allowed=adminContext?.access?.allowedMarkets||[];
+      function updateBack(){
+        const selected=root.querySelector('.kmc-market-context-select')?.value||root.querySelector('[data-fixed-market]')?.getAttribute('data-fixed-market');
+        const params=new URLSearchParams({page:'pilot'});
+        if(allowed.includes(selected)&&/^[A-Z]{2}$/.test(selected))params.set('market',selected);
+        back.href='/admin#'+params.toString();
+      }
+      updateBack();back.addEventListener('click',updateBack);root.prepend(back);
+    }
+    return rendered;
   }
   function renderDemo(root, user) {
     if (!global.KomerceDemoOrderFlow) throw new Error('demo_order_flow_module_missing');

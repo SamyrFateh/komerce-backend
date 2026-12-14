@@ -146,6 +146,35 @@ describeE2E('E7 PG physique : article manquant + reliquat + PSP vérifié',({db}
     expect((await admin.query('SELECT qty_refunded FROM order_items WHERE id=$1',[itemId])).rows[0].qty_refunded).toBe(1);
     expect((await admin.query('SELECT COUNT(*)::int AS n FROM refunds')).rows[0].n).toBe(1);
   });
+  test('G6 N26a — avant retrait : remboursement partiel vérifié, aucune autre ligne modifiée',async()=>{
+    await admin.query('UPDATE order_items SET qty_collected=0 WHERE id=$1',[itemId]);
+    const created=await reserveVerifiedShortage(input(id(),admin));
+    await admin.query(`UPDATE refund_execution_intents SET status='confirmed',provider_ref='re_e7_ok'
+      WHERE id=$1`,[created.intentId]);
+    await admin.query(`UPDATE order_item_refund_reservations SET status='processing'
+      WHERE id=$1`,[created.reservationId]);
+    const result=await finalizeVerifiedRefund({
+      reservationId:created.reservationId,providerRef:'re_e7_ok',db:adapter(workerA)
+    });
+    expect(result).toMatchObject({status:'confirmed',paid:true,replayed:false});
+    const rows=await admin.query('SELECT id,qty_collected,qty_refunded FROM order_items ORDER BY id');
+    expect(rows.rows.find(x=>x.id===itemId)).toMatchObject({qty_collected:0,qty_refunded:1});
+    expect(rows.rows.find(x=>x.id===secondItemId)).toMatchObject({qty_collected:0,qty_refunded:0});
+    const refund=await admin.query('SELECT order_id,amount_kmf,amount_eur,refund_type,status FROM refunds');
+    expect(refund.rows).toHaveLength(1);
+    // La projection PostgreSQL peut renvoyer les colonnes montants en number
+    // (integer) ou string (numeric). Vérifier les valeurs sans imposer le
+    // format de sérialisation du driver.
+    expect(refund.rows[0]).toMatchObject({order_id:orderId,status:'completed'});
+    expect(Number(refund.rows[0].amount_kmf)).toBe(1000);
+    expect(Number(refund.rows[0].amount_eur)).toBe(2);
+    const replay=await finalizeVerifiedRefund({
+      reservationId:created.reservationId,providerRef:'re_e7_ok',db:adapter(workerB)
+    });
+    expect(replay.replayed).toBe(true);
+    expect((await admin.query('SELECT qty_refunded FROM order_items WHERE id=$1',[itemId])).rows[0].qty_refunded).toBe(1);
+    expect((await admin.query('SELECT COUNT(*)::int AS n FROM refunds')).rows[0].n).toBe(1);
+  });
   test('preuve PSP absente : pas de ligne financière ni quantité artificielle',async()=>{
     const created=await reserveVerifiedShortage(input(id(),admin));
     await expect(finalizeVerifiedRefund({

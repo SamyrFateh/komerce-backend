@@ -51,6 +51,8 @@ module.exports = {
       'services/target-identity.js',
       // Garde technique de recette locale, partagée checkout/achats ; aucune autorité de mutation métier.
       'services/g6-local-recipe-scope-guard.js',
+      // Qualification technique des fixtures C04 synthétiques, lecture seule et aucun effet externe.
+      'services/g6-local-c04-qualified-fixtures.js',
       'services/outbox-producer.js',
       'services/outbox-worker.js',
     ],
@@ -394,6 +396,7 @@ module.exports = {
       'tests/unit/require-non-production.test.js',
       'tests/unit/target-identity.test.js',
       'tests/unit/g6-local-recipe-scope-guard.test.js',
+      'tests/unit/g6-local-c04-fixture-admission.test.js',
       'tests/unit/ensure-staging-market-relays.test.js',
       'tests/unit/relay-map-csp.test.js',
       'tests/unit/r5-prod-guard.test.js',
@@ -542,6 +545,7 @@ module.exports = {
     ],
     internalApi: [
       'services/g6-local-recipe-scope-guard.js — admission fail-closed de la recette locale, identité DB et acteurs marqués, refus des effets fournisseur externes',
+      'services/g6-local-c04-qualified-fixtures.js — contrôle en lecture seule du triplet synthétique et de son rattachement exact, sans autorité de mutation métier',
       'middleware/error-handler.js — gestion centralisée des erreurs Express',
       'middleware/rate-limit.js — rate limiting par IP/route',
       'middleware/request-id.js — injection X-Request-Id',
@@ -555,6 +559,8 @@ module.exports = {
       'bootstrap/* — démarrage Express, routage, crons, migrations',
     ],
     consumes: [
+      'purchasing — le garde technique C04 réutilise les contrôles canoniques de qualification checkout et de disponibilité achat, sans nouvelle autorité métier',
+      'supplier-connectivity — le garde technique C04 compare les identités fournisseur exactes via le contrat canonique, sans appel externe',
       'market — utils/rates.js lit l\'autorité de conversion FX unique (services/fx-authority.js), plus aucun taux propre',
       'auth — bootstrap/api-routes.js monte les routes auth',
       'auth-identity — le provisionneur E2E appelle le writer canonique createAdminUser / setUserPasswordHash pour les comptes de recette',
