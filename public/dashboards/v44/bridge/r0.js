@@ -173,6 +173,10 @@
     function openShippingStation(station){
       if(caps.role!=='admin'||!destinations.includes('shipping')||!['transport','customs'].includes(station))return;
       ++mockRequest;activeMockEntry=null;mockMessage='';shippingStation=station;hubHandover=false;
+      // The frozen changePage deliberately does nothing when already on this
+      // destination. Stations share shipping, so switch the native tab/render
+      // explicitly without changing the existing authorization or history.
+      if(page==='shipping'&&!record){chooseTab('');return;}
       nativeChangePage('shipping');
     }
     changePage = key => {
