@@ -662,3 +662,12 @@ html[data-v44-physical-post="hub"] body:has(#app[data-v44-hub-reading]) #scanDoc
   [data-v44-relay-tracking] .v44-counter-register .v44-tracking-heading {grid-template-columns:minmax(0,1fr);}
   [data-v44-relay-tracking] .v44-counter-counts {grid-column:auto;grid-row:auto;}
 }
+
+/* Secondary tasks and history: keep the Kanban horizontal, hide only inactive actions. */
+#app:has(.board[data-v44-hub-mode="follow"]) [data-r1-aux], #app[data-v44-mock-view="follow"] [data-r1-aux] {display:none!important;}
+[data-v44-hub-aux-task]:not([open]) > :not(summary) {display:none!important;}
+[data-v44-history-reference] {color:#185f59;text-decoration:underline;cursor:pointer;}
+[data-v44-history-row][hidden] {display:none!important;}
+.v44-history-table-wrap {overflow-x:auto;max-width:100%;}
+.v44-customs-supervision td {vertical-align:top;}
+.v44-customs-supervision details {min-width:12rem;}
