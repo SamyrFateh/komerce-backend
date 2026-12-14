@@ -92,3 +92,30 @@ test('direct relay cash workspace reflects the single funds menu after native re
  expect(context.activeMockEntry).toBe('funds');
  expect(buttons.map(b=>b.active)).toEqual([false,true]);
 });
+
+test('KM census detects a real shell scope drift and excludes other-market contextual buttons',()=>{
+ const snapshot={docs:[{shellMarket:'CM'}],controls:[{kind:'NAVIGATION',tag:'button',attrs:{'data-b5-market-open':'KM'}}]};
+ expect(census.marketDrift(snapshot,'KM')).toBe(true);
+ expect(census.edgeList(snapshot,'KM')).toEqual([]);
+ snapshot.docs[0].shellMarket='KM';
+ expect(census.edgeList(snapshot,'KM')).toHaveLength(1);
+ expect(census.classify({tag:'button',attrs:{'data-b5-market-open':'KM'},label:'Ouvrir'})).toBe('NAVIGATION');
+ expect(census.withinMarket({tag:'button',attrs:{'data-b5-market-open':'CM'}},'KM')).toBe(false);
+ expect(census.withinMarket({tag:'button',attrs:{'data-order-market':'CG'}},'KM')).toBe(false);
+ expect(census.marketDrift({docs:[{shellMarket:null}]},'KM')).toBe(false);
+});
+test('Hub downstream follow-up and historical views cannot retain an operational scanner',()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v44/bridge/hub.js'),'utf8');
+ const start=source.indexOf('    const hubReadingView ='),end=source.indexOf('    const dossierTasks',start);
+ expect(start).toBeGreaterThan(-1);
+ const context={view:'board',hubPostMode:'follow',scannerEnabled:true,app:{toggleAttribute:jest.fn()}};
+ vm.runInNewContext(source.slice(start,end)+'\nsyncHubScannerContext();',context);
+ expect(context.scannerEnabled).toBe(false);
+ expect(context.app.toggleAttribute).toHaveBeenCalledWith('data-v44-hub-reading',true);
+ context.view='archive';context.hubPostMode='work';context.scannerEnabled=true;
+ vm.runInNewContext(source.slice(start,end)+'\nsyncHubScannerContext();',context);
+ expect(context.scannerEnabled).toBe(false);
+ context.view='board';context.scannerEnabled=true;
+ vm.runInNewContext(source.slice(start,end)+'\nsyncHubScannerContext();',context);
+ expect(context.scannerEnabled).toBe(true);
+});
