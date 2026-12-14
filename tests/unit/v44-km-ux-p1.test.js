@@ -119,3 +119,38 @@ test('Hub downstream follow-up and historical views cannot retain an operational
  vm.runInNewContext(source.slice(start,end)+'\nsyncHubScannerContext();',context);
  expect(context.scannerEnabled).toBe(true);
 });
+
+
+test('shell contextual order opening preserves the active market and consumes only its exact intent',()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v44/bridge/r0.js'),'utf8');
+ const start=source.indexOf('      const fromClientContext'),end=source.indexOf("      if (message.type === 'km-v43-record-communications'",start);
+ expect(start).toBeGreaterThan(-1);
+ const invoke=new Function('page','destinations','caps','market','message','codes','orderContext','changePage',source.slice(start,end).replace('        return;\n      }','        return {orderContext,market};\n      }')+'\nreturn {orderContext,market};');
+ const caps={role:'market_operator',central:false,markets:['KM','CM'].map(market_code=>({market_code,capabilities:['client.read','dashboard.market.read','operations.read']}))};
+ for(const [page,market,code,allowed] of [['clients','KM','KM',true],['clients','KM','CM',false],['action','KM','CM',false],['action','KM','KM',true],['communications','ALL','CM',true],['hub','KM','KM',false]]){
+  const changePage=jest.fn(),result=invoke(page,['clients','orders','action','communications','hub'],caps,market,{type:'km-v43-order-open',reference:'ORDER-1',orderMarket:code},['KM','CM'],undefined,changePage);
+  expect(changePage).toHaveBeenCalledTimes(allowed?1:0);
+  expect(result.orderContext?.orderMarket).toBe(allowed?code:undefined);
+ }
+ const intent={reference:'ORDER-1',orderMarket:'KM'};
+ const ack=invoke('orders',['orders'],caps,'KM',{type:'km-v43-order-context-accepted',...intent},['KM'],intent,jest.fn());
+ expect(ack.orderContext).toBeUndefined();
+});
+test('relay history expands a unique exact dossier, never a partial or duplicate reference',()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v44/bridge/relay.js'),'utf8');
+ const start=source.indexOf('          if(exactHistory){'),end=source.indexOf('          prev.disabled=',start);
+ expect(start).toBeGreaterThan(-1);
+ const openExact=new Function('rows','summary','exactHistory',source.slice(start,end));
+ for(const refs of [['ORDER-1','ORDER-10'],['ORDER-10'],['ORDER-1','ORDER-1']]){
+  const dossiers=refs.map(()=>({open:false})),summary={textContent:'initial'};
+  const rows={children:refs.map((ref,i)=>({dataset:{trackingOrder:ref},querySelector:()=>dossiers[i]}))};
+  openExact(rows,summary,'ORDER-1');
+  expect(dossiers.filter(d=>d.open)).toHaveLength(refs.filter(r=>r==='ORDER-1').length===1?1:0);
+  if(refs.filter(r=>r==='ORDER-1').length!==1)expect(summary.textContent).toContain('non retrouvée');
+ }
+});
+test('census identifies order links independently from their moving list index',()=>{
+ const control=index=>({tag:'button',attrs:{'data-record-ref':'ORDER-1','data-b4-open':String(index)}});
+ expect(census.controlIdentity(control(0))).toBe(census.controlIdentity(control(5)));
+ expect(census.classify({tag:'button',attrs:{'data-client-order-ref':'ORDER-1','data-order-market':'KM'}})).toBe('NAVIGATION');
+});
