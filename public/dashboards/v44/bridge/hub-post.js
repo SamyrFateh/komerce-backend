@@ -115,12 +115,16 @@
   function chooseTask(keys, preferred, saved) {
     return keys.includes(saved) ? saved : keys.includes(preferred) ? preferred : keys[0] || null;
   }
+  const dossierBindings = new WeakMap();
   function mountDossier(app, {key, kind, preferred, saved, remember = () => {}, busy = () => false}) {
     const nav=app.querySelector('.v22nav');
     const boardButton=nav?.querySelector('[data-do="view"][data-id="board"]');
     if(boardButton && boardButton.textContent.trim()==='Tableau') boardButton.textContent='Kanban';
     app.dataset.v44HubDossier=kind;
-    if(!nav || kind==='board')return;
+    if(!nav || kind==='board'){
+      app.querySelector('[data-v44-hub-dossier-tasks]')?.remove();
+      return;
+    }
     const find=selector=>app.querySelector(selector);
     const purchase=find('[data-r1="purchase"]');
     const purchasePanel=purchase?.closest('.v21facet,.v12work') || purchase;
@@ -136,7 +140,14 @@
     const active=kind==='packing'?find('.box-current'):kind==='shipping'?find('.dispatch-panel'):null;
     if(active)active.dataset.v44HubPrimary='';
     const existing=find('[data-v44-hub-dossier-tasks]');
-    if(existing?.dataset.dossierKey===key)return;
+    const previous=existing&&dossierBindings.get(existing);
+    // A native refresh may replace a task panel without replacing its tab bar.
+    // Rebind only if the task DOM or the preferred task actually changed.
+    if(existing?.dataset.dossierKey===key&&previous?.preferred===preferred&&
+      previous.tasks.length===tasks.length&&previous.tasks.every(([name,,panel],i)=>name===tasks[i][0]&&panel===tasks[i][2]))return;
+    if(previous)for(const [,,panel] of previous.tasks){
+      panel.removeAttribute('data-v44-hub-task-hidden');panel.removeAttribute('data-v44-hub-primary');
+    }
     existing?.remove();
     if(!tasks.length)return;
     const selected=chooseTask(tasks.map(row=>row[0]),preferred,saved);
@@ -167,6 +178,7 @@
       button.addEventListener('click',()=>{if(!busy())apply(id);});
       buttons.append(button);
     }
+    dossierBindings.set(bar,{tasks,preferred});
     nav.after(bar);
     apply(selected);
   }
