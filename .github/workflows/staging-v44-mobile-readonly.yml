@@ -39,7 +39,7 @@ jobs:
       KOMERCE_ENV: staging
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       EXPECTED_RAILWAY_ENVIRONMENT: staging
-      EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha || github.event.issue.body || '598f2873554e00af306749c3b4cf548c2a1fec08' }}
+      EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha || github.event.issue.body || '06b36c883258a1d6e52fb6605a30242029a5bc65' }}
       AUDIT_ROLES: ${{ inputs.roles || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && 'admin,agent_relais,agent_hub,market_operator' || '') }}
       AUDIT_WIDTHS: ${{ inputs.widths || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && '1440' || '') }}
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
@@ -454,33 +454,122 @@ jobs:
               throw Error('UNEXPECTED_DESTINATION');
             }
           }
-          async function readTabs(page,role,stem,entry) {
-            const allowed='[data-do="v43-tab"],[data-hub-post-view],[data-record-tab],[data-tab],[role="tab"]';
+          async function restoreEntry(page,caps,role,entry) {
+            checkBudget();
+            const r=await page.reload({waitUntil:'domcontentloaded',timeout:30000});
+            assert.equal(r.headers()['x-admin-generation'],'v44-r0','NOT_V44_ON_RETURN');
+            await page.locator('#v44-r0-curtain').waitFor({state:'detached',timeout:30000});
+            await activate(page,entry);
+            await selectKM(page,caps,role);
+          }
+          async function visibleFrames(page) {
+            const frames=[];
             for(const [index,frame] of page.frames().entries()){
               try{
                 if(frame!==page.mainFrame()&&!(await(await frame.frameElement()).isVisible()))continue;
-                const tabs=await frame.locator(allowed).evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length&&!el.disabled)
-                  .map(el=>({label:el.textContent.trim(),attrs:['data-do','data-id','data-hub-post-view','data-record-tab','data-tab','role'].map(k=>[k,el.getAttribute(k)]).filter(x=>x[1]!==null)}))
-                  .filter(x=>x.label&&x.label.length<100));
-                for(const [i,t] of tabs.entries()){
-                  checkBudget();
-                  const selector=t.attrs.map(([k,v])=>'['+k+'='+JSON.stringify(v)+']').join('');
-                  let control=frame.locator(selector).filter({hasText:t.label}).first();
-                  const name=stem+'-frame'+index+'-tab'+i;
-                  try{
-                    if(!(await control.isVisible().catch(()=>false))){
-                      // Restore the original reader when a prior tab replaced its controls.
-                      await activate(page,entry);
-                      const restored=page.frames()[index];
-                      if(restored)control=restored.locator(selector).filter({hasText:t.label}).first();
-                      if(!(await control.isVisible().catch(()=>false))){report.unproven.push({role,name,label:t.label,code:'TAB_NO_LONGER_VISIBLE_AFTER_RETURN'});continue;}
-                    }
-                    await control.click({timeout:5000});
-                    await capture(page,name,{role,mobile:false,width:1440,tab:t.label});
-                  }catch(e){report.failures.push({role,name,code:'TAB_CAPTURE_FAILED',message:String(e.message).slice(0,200)});await page.screenshot({path:out+'/'+name+'-failed.png'}).catch(()=>{});}
-                }
-              }catch(e){report.unproven.push({role,stem,code:'TAB_INVENTORY_UNAVAILABLE'});}
+                frames.push({frame,index,url:frame.url()});
+              }catch{}
             }
+            return frames;
+          }
+          async function openReaderDetails(control) {
+            return control.evaluate(el=>{
+              if(el.disabled||el.closest('form,[hidden],[data-v44-finance-routing]'))return false;
+              const closed=[];
+              for(let d=el.parentElement;d;d=d.parentElement){
+                if(d.tagName!=='DETAILS'||d.open)continue;
+                const summary=d.querySelector(':scope > summary')?.textContent.trim();
+                if(!d.matches('.km-context-links,.km-context-links details,.v44-relay-finance-extra')||
+                  !['Autres actions','Autres lectures financières'].includes(summary))return false;
+                closed.unshift(d);
+              }
+              for(const d of closed)d.open=true;
+              return true;
+            }).catch(()=>false);
+          }
+          async function readTabs(page,caps,role,stem,entry) {
+            const allowed='[data-do="v43-tab"],[data-hub-post-view],[data-record-tab],[data-tab],[role="tab"]';
+            const inventory=[];
+            for(const {frame,index,url} of await visibleFrames(page)){
+              try{
+                const tabs=await frame.locator(allowed).evaluateAll(nodes=>nodes.filter(el=>{
+                  if(el.disabled||el.closest('form,[hidden],[data-v44-finance-routing]'))return false;
+                  return el.getClientRects().length||!!el.closest('.km-context-links,.v44-relay-finance-extra');
+                }).map(el=>({label:el.textContent.trim(),attrs:['data-do','data-id','data-hub-post-view','data-record-tab','data-tab','role'].map(k=>[k,el.getAttribute(k)]).filter(x=>x[1]!==null)}))
+                  .filter(x=>x.label&&x.label.length<100));
+                for(const t of tabs)if(!inventory.some(other=>other.index===index&&other.label===t.label&&JSON.stringify(other.attrs)===JSON.stringify(t.attrs)))inventory.push({...t,index,url});
+              }catch{report.unproven.push({role,stem,code:'TAB_INVENTORY_UNAVAILABLE'});}
+            }
+            async function find(t){
+              const selector=t.attrs.map(([k,v])=>'['+k+'='+JSON.stringify(v)+']').join('');
+              for(const {frame,index,url} of await visibleFrames(page)){
+                if(index!==t.index&&url!==t.url)continue;
+                for(const control of await frame.locator(selector).all()){
+                  if((await control.textContent().catch(()=>''))?.trim()!==t.label)continue;
+                  if(await openReaderDetails(control)&&await control.isVisible().catch(()=>false))return control;
+                }
+              }
+              return null;
+            }
+            for(const [i,t] of inventory.entries()){
+              checkBudget();
+              const name=stem+'-frame'+t.index+'-tab'+i;
+              try{
+                let control=await find(t);
+                if(!control){await restoreEntry(page,caps,role,entry);control=await find(t);}
+                if(!control){report.unproven.push({role,name,label:t.label,code:'TAB_NO_LONGER_VISIBLE_AFTER_FRESH_ENTRY'});continue;}
+                await control.click({timeout:5000});
+                await capture(page,name,{role,mobile:false,width:1440,tab:t.label});
+                report.navigation.push({role,target:entry.key,width:1440,tab:t.label,verdict:'TAB_CLICK_CAPTURED'});
+              }catch(e){report.failures.push({role,name,code:'TAB_CAPTURE_FAILED',message:String(e.message).slice(0,200)});await page.screenshot({path:out+'/'+name+'-failed.png'}).catch(()=>{});}
+            }
+          }
+          // Deliberately limited to explicit read-only dossier entry points.
+          // No confirmation, write button, input, identity reset or scan.
+          async function readContext(page,caps,role,stem,entry) {
+            const probes=[];
+            if(entry.key==='orders')probes.push({selector:'[data-record-ref]',kind:'commande',attr:'data-record-ref',target:'.km-order-record-context strong'});
+            if(entry.key==='shipping')probes.push({selector:'[data-v44-journey-ref]',kind:'expedition',attr:'data-v44-journey-ref',target:'[data-v44-journey-ref][aria-current="true"]'});
+            if(entry.key==='relay'&&entry.id==='history')probes.push({selector:'[data-v44-history-reference]',kind:'historique',attr:'data-v44-history-reference',target:'[data-tracking-order] [data-v44-counter-dossier][open]'});
+            if(entry.key==='users'&&role==='admin')probes.push({selector:'[data-b5-central-users]:not([data-b5-central-users="invite"])',kind:'fiche-relais',attr:'data-b5-central-users',target:'dialog[open] .km-user-relay-binding',fixture:process.env.E2E_AGENT_RELAIS_EMAIL});
+            for(const probe of probes){
+              checkBudget();
+              const name=stem+'-context-'+probe.kind;
+              try{
+                await restoreEntry(page,caps,role,entry);
+                let found=null;
+                for(const {frame} of await visibleFrames(page)){
+                  for(const control of await frame.locator(probe.selector).all()){
+                    if(!(await control.isVisible()))continue;
+                    const candidate=await control.evaluate((el,p)=>({safe:!el.disabled&&!el.closest('form,[hidden]'),value:el.getAttribute(p.attr),market:el.getAttribute('data-order-market'),fixture:!!p.fixture&&el.closest('tr')?.innerText.includes(p.fixture)}),probe);
+                    if(!candidate.safe||!candidate.value||candidate.market&&candidate.market!=='KM'||probe.kind==='fiche-relais'&&!candidate.fixture)continue;
+                    found={control,value:candidate.value};break;
+                  }
+                  if(found)break;
+                }
+                if(!found){report.unproven.push({role,name,code:'NO_ELIGIBLE_CONTEXT_FIXTURE'});continue;}
+                await found.control.click({timeout:8000});
+                await settle(page);await waitVisibleFrameContent(page);
+                let proved=false;
+                for(const {frame} of await visibleFrames(page)){
+                  for(const target of await frame.locator(probe.target).all()){
+                    if(!(await target.isVisible()))continue;
+                    const ok=await target.evaluate((el,p)=>{
+                      if(p.kind==='commande')return el.textContent.trim()===p.value;
+                      if(p.kind==='expedition')return el.getAttribute('data-v44-journey-ref')===p.value;
+                      if(p.kind==='historique')return el.closest('[data-tracking-order]')?.getAttribute('data-tracking-order')===p.value;
+                      return el.closest('dialog')?.innerText.includes(p.fixture)&&el.innerText.includes('Marché : KM');
+                    },{...probe,value:found.value});
+                    if(ok){proved=true;break;}
+                  }
+                  if(proved)break;
+                }
+                await capture(page,name,{role,mobile:false,width:1440,context:probe.kind,contextConfirmed:proved});
+                if(!proved)report.unproven.push({role,name,code:'CONTEXT_DESTINATION_NOT_CONFIRMED'});
+                else report.navigation.push({role,target:entry.key,width:1440,context:probe.kind,verdict:'EXACT_DOSSIER_OPENED'});
+              }catch(e){report.failures.push({role,name,code:'CONTEXT_CAPTURE_FAILED',message:String(e.message).slice(0,160)});await page.screenshot({path:out+'/'+name+'-failed.png'}).catch(()=>{});}
+            }
+            if(probes.length)await restoreEntry(page,caps,role,entry);
           }
           (async()=>{
             assert.match(expected,/^[0-9a-f]{40}$/,'EXPECTED_EXACT_STAGING_SHA');
@@ -523,7 +612,8 @@ jobs:
                       await capture(page,name,{role,mobile:false,width:1440,destination:entry.key,entry:entry.id,label:entry.label});
                       await inspectSurface(page,role,entry.key,1440);
                       console.log('[CAPTURE] '+name);
-                      await readTabs(page,role,name,entry);
+                      await readTabs(page,caps,role,name,entry);
+                      await readContext(page,caps,role,name,entry);
                     }catch(e){
                       report.failures.push({role,entry,code:'DESTINATION_PROOF_FAILED',message:String(e.message).slice(0,240)});
                       await page.screenshot({path:out+'/'+name+'-failed.png',timeout:15000}).catch(()=>{});
@@ -537,7 +627,7 @@ jobs:
             }finally{await browser.close();}
             for(const cell of report.expectedCells)if(!report.captures.some(x=>x.role===cell.role&&x.entry===cell.entry&&x.destination===cell.target))report.failures.push({...cell,code:'MATRIX_CELL_MISSING'});
             report.coverage={entries:report.expectedCells.length,captured:report.captures.length};
-            report.unproven.push({code:'CONTEXTUAL_DIALOGS_REQUIRE_EXPLICIT_SAFE_SELECTORS'});
+            report.unproven.push({code:'OTHER_CONTEXTUAL_DIALOGS_AND_ALL_RECORD_INSTANCES_NOT_EXHAUSTIVE'});
             if(rateBlocked)report.failures.push({code:'CAMPAIGN_RATE_LIMIT_BLOCKED',...rateBlocked});
             assert.equal(report.failures.length,0,'VISUAL_PROOF_HAS_FINDINGS');
           })().catch(e=>{report.failures.push({code:'CAMPAIGN_FAILED',message:String(e.message).slice(0,240)});process.exitCode=1;})
