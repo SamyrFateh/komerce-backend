@@ -449,7 +449,7 @@
       ops: { directory: 'ops', context: 'compact', localScope: true },
       purchase: { directory: 'purchase', localScope: true },
       // Existing V43 board-only reader, with role and scope rechecked by its adapter.
-      hub: { directory: 'hub', localScope: true, available: () =>
+      hub: { directory: 'hub', localScope: true, context: 'hub', available: () =>
         ['agent_relais','finance','sourcing','support'].includes(caps.role) },
       catalog: { directory: 'catalog', context: 'catalog' },
       stock: { directory: 'stock', context: 'stock' },
@@ -762,7 +762,11 @@
         const select = document.getElementById(id);
         return { value: select.value, options: [...select.options].map(({ value, text }) => ({ value, text })) };
       };
-      if (module.context === 'compact') {
+      if (module.context === 'hub') {
+        // Existing consultation reader contract. Scope is presentation only;
+        // the reader independently validates it against the server board.
+        receiver.postMessage({ type: 'km-v43-market', market }, location.origin);
+      } else if (module.context === 'compact') {
         receiver.postMessage({
           type: 'km-v43-compact-context', market: module.localScope ? null : selectOptions('market'),
           period: module.period ? selectOptions('period') : null, back: '',
@@ -778,7 +782,7 @@
       const message = event.data;
       if (event.origin !== location.origin || !message || !activeWorkspace() ||
           event.source !== workspaceFrame()?.contentWindow || !workspaceFrame()?.isConnected) return;
-      const ready = ['compact', 'records', 'stock', 'catalog', 'b5']
+      const ready = ['compact', 'records', 'stock', 'catalog', 'b5', 'hub']
         .some(context => message.type === 'km-v43-' + context + '-ready');
       if (ready) { sendWorkspaceContext(); return; }
 
@@ -840,7 +844,9 @@
       if (!previous) {
         frame.title = kmNavLabel(page);
         frame.className = 'integrated-frame';
-        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'orders' ? '?v44_records=1' : ['pilot','commerce','cash','ops','action','catalog'].includes(page) ? '?v44_shell=1' : '');
+        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'hub' && config.context === 'hub'
+          ? '?v44_scope=' + encodeURIComponent(market)
+          : page === 'orders' ? '?v44_records=1' : ['pilot','commerce','cash','ops','action','catalog'].includes(page) ? '?v44_shell=1' : '');
         frame.addEventListener('load', sendWorkspaceContext);
         workspacesByPage.set(page, { frame });
       }
