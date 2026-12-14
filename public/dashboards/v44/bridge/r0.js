@@ -998,7 +998,7 @@
       nativePanel.dataset.v44ShippingStation=station;
       const outerTitle=main.querySelector(':scope > .heading h1');
       if(outerTitle)outerTitle.textContent=customs?(delegatedCustoms?'Retenues douanières':'Douane & logistique locale'):'Expéditions internationales';
-      if(shippingHeading && caps.role==='agent_transitaire')shippingHeading.hidden=true;
+      if(shippingHeading && (caps.role==='agent_transitaire'||customs))shippingHeading.hidden=true;
       if (shippingHeading) shippingHeading.textContent = customs
         ? (delegatedCustoms ? 'Retenues douanières' : 'Douane & logistique locale')
         : (reference ? 'Expédition · dossier international' : caps.role === 'agent_transitaire'
