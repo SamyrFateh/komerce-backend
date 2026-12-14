@@ -183,11 +183,34 @@ async function run({env,identity,attest}){
          step=entry;await sidebar.locator('[data-v44-mock-entry="'+entry+'"]').click();
          await frame.waitForFunction(value=>document.querySelector('#app')?.dataset.v44MockView===value,expected);
          check(await app.locator('.board').count()===0,'LOCAL_AUDIT_HUB_READER_DRIFT');
+         if(entry==='exceptions')check(await app.locator('.exception-board').isVisible(),'LOCAL_AUDIT_HUB_EXCEPTIONS_READER_MISSING');
+         else check(await app.getByRole('heading',{name:'Historique des PO soldées',exact:true}).isVisible(),'LOCAL_AUDIT_HUB_ARCHIVE_READER_MISSING');
          await snapshot(entry);
         }
         step='return-from-history';await sidebar.locator('[data-v44-mock-entry="post"]').click();
         await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44MockView==='work');
         await snapshot('return-from-history',true);
+        step='dossier';
+        // Real, already present PO; never create or advance a business object.
+        const poCards=app.locator('[data-v44-hub-workbench] > .lane').filter({has:frame.locator('h3').filter({hasText:/^(Achats|Réception Hub)/})}).locator('button.ticket[data-do="open"]:visible');
+        if(await poCards.count()){
+          await poCards.first().click();
+          await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44HubDossier==='po');
+          await snapshot('dossier');
+          const tasks=app.locator('[data-v44-hub-dossier-tasks] button[data-hub-task]');
+          if(await tasks.count()){
+            for(const task of await tasks.all()){
+              const key=await task.getAttribute('data-hub-task');
+              await task.click();
+              check(await app.locator('[data-v44-hub-dossier-tasks] button[aria-pressed="true"]').count()===1,'LOCAL_AUDIT_HUB_TASK_SELECTION');
+              check(await app.locator('[data-v44-hub-primary]:visible').count()===1,'LOCAL_AUDIT_HUB_TASK_PANEL_DUPLICATE');
+              await snapshot('dossier-'+key);
+            }
+          }else report.gaps.push({actor:tag,reason:'HUB_CONTEXTUAL_TASKS_NOT_EXERCISED'});
+          await sidebar.locator('[data-v44-mock-entry="post"]').click();
+          await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44MockView==='work');
+          await snapshot('return-from-dossier',true);
+        }else report.gaps.push({actor:tag,reason:'HUB_EXISTING_PO_MISSING'});
         for(const size of sizes.slice(1)){
           step='responsive-'+size.width;await page.setViewportSize(size);await page.waitForTimeout(screenPause);
           const data=await lanes();const file=tag+'-hub-responsive-'+size.width+'.png';
