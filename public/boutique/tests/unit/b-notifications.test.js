@@ -63,3 +63,18 @@ test('une réponse On Demand ouvre le dossier et non le suivi de commande', asyn
   expect(mockBus.emit).not.toHaveBeenCalledWith('nav:goto-track', expect.anything());
   window.dispatchEvent(new Event('komerce:identity-cleared'));
 });
+
+ test('OK acquitte une seule fois et le même id ne réapparaît pas lors du rafraîchissement',async()=>{
+ mockApiGet.mockResolvedValue({notifications:[{id:'ack-1',event_key:'order.cash_pending',title:'Paiement au relais',message:'Payer',action_target:'orders',order_reference:'KM-IT01-AB12300'}]});
+ mockApiPost.mockResolvedValue({notification:{id:'ack-1',status:'acknowledged'}});
+ window.dispatchEvent(new CustomEvent('komerce:identity-authenticated'));
+ await Promise.resolve(); await Promise.resolve();
+ const ack=document.querySelector('.k-client-notification__ack');
+ expect(ack.textContent).toBe('OK'); ack.click();
+ await Promise.resolve(); await Promise.resolve();
+ expect(document.querySelector('.k-client-notification')).toBeNull();
+ window.dispatchEvent(new CustomEvent('komerce:identity-authenticated'));
+ await Promise.resolve(); await Promise.resolve();
+ expect(document.querySelector('.k-client-notification')).toBeNull();
+ window.dispatchEvent(new Event('komerce:identity-cleared'));
+});

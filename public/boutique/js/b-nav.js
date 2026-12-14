@@ -254,7 +254,12 @@ export function switchView(tab) {
 // un cycle (b-nav.js importe déjà checkoutCart/closeOrderModal depuis
 // b-checkout.js) ; le bus découple proprement les deux sens, dans le même
 // esprit qu'ARCH-1 (pill/mini-cart via bus.on('cart:update')).
-bus.on('nav:goto-track', () => { renderTrackView(); switchView('track'); });
+bus.on('nav:goto-track', (opts) => {
+  const inTabEntry = !!history.state?.kTab;
+  if (inTabEntry) history.replaceState({ kTab: 'track' }, '');
+  else history.pushState({ kTab: 'track' }, '');
+  showTab('track', opts);
+});
 
 // Lot 4 — lien discret checkout → Mon Komerce > Mon wallet (§5 : le checkout
 // ne devient jamais l'écran de gestion du wallet, il ne fait que pointer).
@@ -296,7 +301,7 @@ function showTab(tab, opts) {
   }
   activateNavTab(tab);
   if (tab === 'fav')    { renderFavView(); switchView('fav'); return; }
-  if (tab === 'track')  { renderTrackView(); switchView('track'); return; }
+  if (tab === 'track')  { renderTrackView(opts); switchView('track'); return; }
   if (tab === 'shares') { renderListsView(); switchView('track'); return; }
   switchView('shop');
 }

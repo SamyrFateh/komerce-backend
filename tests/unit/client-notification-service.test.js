@@ -72,8 +72,9 @@ test('réconcilie les commandes disponibles avant de lister les messages ouverts
     .mockResolvedValueOnce({ rows: [{ id: 'notif-1', severity: 'urgent' }] });
   const rows = await service.listOpenForUser('user-1');
   expect(rows).toEqual([{ id: 'notif-1', severity: 'urgent' }]);
-  expect(mockQuery.mock.calls[0][0]).toContain("o.status IN ('shipped', 'in_transit')");
-  expect(mockQuery.mock.calls[1][0]).toContain("'preparation', 'shipped', 'in_transit', 'available'");
+  expect(mockQuery.mock.calls[0][0]).toContain("o.status = 'in_transit'");
+  expect(mockQuery.mock.calls[1][0]).toContain("order.cash_pending");
+  expect(mockQuery.mock.calls[1][0]).toContain("ON CONFLICT (user_id,event_key,entity_type,entity_id) DO NOTHING");
   expect(mockQuery.mock.calls[2][1]).toEqual(['user-1']);
 });
 
@@ -106,4 +107,12 @@ test('réconcilie directement avec la connexion par défaut', async () => {
   mockQuery.mockResolvedValue({ rows: [], rowCount: 0 });
   await service.reconcilePickupReadyForUser('user-1');
   expect(mockQuery).toHaveBeenCalledTimes(2);
+});
+
+ test('le rappel de lecture ne réouvre jamais un jalon acquitté', async()=>{
+ const client={query:jest.fn().mockResolvedValue({rows:[]})};
+ await service.reconcileOrderMilestonesForUser('u',{dbClient:client});
+ expect(client.query.mock.calls[0][0]).toContain("n.status = 'open'");
+ expect(client.query.mock.calls[1][0]).toContain('DO NOTHING');
+ expect(client.query.mock.calls[1][0]).not.toContain('DO UPDATE');
 });

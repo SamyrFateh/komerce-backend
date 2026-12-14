@@ -22,6 +22,9 @@ let installed = false;
 let openNotifications = [];
 let lastRefreshAt = 0;
 let identityReady = false;
+let identityEpoch = 0;
+let refreshSequence = 0;
+const acknowledgedIds = new Set();
 const REFRESH_INTERVAL_MS = 60000;
 
 function ensureBanner() {
@@ -88,12 +91,15 @@ function renderCurrent() {
   const ack = document.createElement('button');
   ack.type = 'button';
   ack.className = 'k-client-notification__ack';
-  ack.textContent = 'J’ai compris';
+  ack.textContent = 'OK';
   ack.setAttribute('aria-label', `Acquitter : ${notification.title}`);
   ack.addEventListener('click', async () => {
     ack.disabled = true;
+    const epoch = identityEpoch;
     try {
       await apiPost(`/api/auth/me/notifications/${encodeURIComponent(notification.id)}/ack`, null, { retries: 0 });
+      if (epoch !== identityEpoch || !identityReady) return;
+      acknowledgedIds.add(notification.id);
       openNotifications = openNotifications.filter(row => row.id !== notification.id);
       renderCurrent();
     } catch (_) {
@@ -112,13 +118,17 @@ export async function refreshClientNotifications({ force = false } = {}) {
   const now = Date.now();
   if (!force && now - lastRefreshAt < 30000) return;
   lastRefreshAt = now;
+  const epoch = identityEpoch;
+  const sequence = ++refreshSequence;
   try {
     const payload = await apiGet('/api/auth/me/notifications', { retries: 0 });
-    openNotifications = Array.isArray(payload?.notifications) ? payload.notifications : [];
+    if (epoch !== identityEpoch || sequence !== refreshSequence || !identityReady) return;
+    openNotifications = (Array.isArray(payload?.notifications) ? payload.notifications : []).filter(row => !acknowledgedIds.has(row.id));
     renderCurrent();
   } catch (err) {
     // Une session absente/expirée n'ouvre jamais l'OTP : le bandeau reste
     // simplement masqué. Une panne réseau ne doit pas gêner la boutique.
+    if (epoch !== identityEpoch || sequence !== refreshSequence) return;
     if (err?.status === 401 || err?.status === 403) {
       identityReady = false;
       openNotifications = [];
@@ -139,10 +149,13 @@ export function setupClientNotifications() {
   // de 401 de polling. Le premier GET est déclenché uniquement par le signal
   // canonique émis après restauration de session ou validation OTP.
   window.addEventListener('komerce:identity-authenticated', () => {
+    if (!identityReady) { identityEpoch++; acknowledgedIds.clear(); }
     identityReady = true;
     refreshClientNotifications({ force: true });
   });
   window.addEventListener('komerce:identity-cleared', () => {
+    identityEpoch++;
+    acknowledgedIds.clear();
     identityReady = false;
     openNotifications = [];
     hideBanner();
