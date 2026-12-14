@@ -943,7 +943,7 @@
         marketLabel: document.getElementById('market-label'),
         period: document.getElementById('period'),
       }, scopeName(), period);
-      if (config.pricingAtelier) heading?.remove(); // the canonical reader supplies the title and scope
+      if (config.pricingAtelier || (page==='pilot'&&['admin','market_operator'].includes(caps.role))) heading?.remove(); // the verified reader supplies its contextual title and scope
       if (page !== 'orders') orderContext = undefined;
       if (page !== 'communications') communicationsContext = undefined;
       sendWorkspaceContext();
