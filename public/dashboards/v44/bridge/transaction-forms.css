@@ -671,3 +671,40 @@ html[data-v44-physical-post="hub"] body:has(#app[data-v44-hub-reading]) #scanDoc
 .v44-history-table-wrap {overflow-x:auto;max-width:100%;}
 .v44-customs-supervision td {vertical-align:top;}
 .v44-customs-supervision details {min-width:12rem;}
+
+
+/* Dossier workstation: compact identity, one useful work surface, secondary
+   evidence in disclosures. Do not change the business fields or Kanban. */
+@media(min-width:1101px){
+ [data-v44-shipping-reader] .v44-post-workspace {
+   grid-template-columns:minmax(230px, .75fr) minmax(0, 1.25fr);
+ }
+}
+[data-v44-shipping-reader] .v44-post-detail {gap:8px;padding:12px;}
+[data-v44-shipping-reader] .v44-post-detail .v44-logistics-context {
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;align-items:start;
+}
+[data-v44-shipping-reader] .v44-dossier-identity {grid-column:1/-1;min-width:0;}
+[data-v44-shipping-reader] .v44-dossier-identity > span {font-size:11px;}
+[data-v44-shipping-reader] .v44-logistics-context > :is(details,p:nth-of-type(n+3)){grid-column:1/-1;}
+[data-v44-shipping-reader] .v44-post-detail [data-wform]{margin:4px 0;padding:10px;}
+[data-v44-shipping-reader] .v44-logistics-secondary {
+ border:0;border-top:1px solid #dce3eb;border-radius:0;box-shadow:none;background:transparent;
+ margin:0;padding:8px 0;
+}
+[data-v44-shipping-reader] .v44-logistics-secondary > summary {cursor:pointer;font-size:13px;font-weight:600;}
+[data-v44-shipping-reader] .v44-logistics-secondary:not([open]) > :not(summary){display:none!important;}
+[data-v44-shipping-reader] [data-v44-journey-search-status]:empty{display:none;}
+[data-v44-shipping-reader] .v44-journey-queue > section[hidden]{display:none!important;}
+[data-v44-shipping-reader] .v44-journey-row[aria-current="true"] {outline:2px solid #17624f;outline-offset:-2px;background:#edf5f2;}
+[data-v44-shipping-reader] .v44-journey-row > strong {overflow-wrap:anywhere;min-width:0;}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-dossier-tasks] {padding:6px 8px;gap:6px 10px;}
+html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier="po"] .v12layout {
+ grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);
+}
+@media(max-width:850px){
+ html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier="po"] .v12layout {grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:600px){
+ [data-v44-shipping-reader] .v44-post-detail .v44-logistics-context {grid-template-columns:minmax(0,1fr);}
+}
