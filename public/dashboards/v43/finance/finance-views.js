@@ -257,7 +257,7 @@
     const ref = root.V43FinanceReference(env(s, tab, period));
     if (post && s.role === 'finance') return renderFinancePost(el,s,tab,period,ref);
     // Fonctions hors maquette (données serveur sans équivalent dans la référence) : accessibles ici, jamais ajoutées au corps des onglets de la référence.
-    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => !shell || k !== 'Journal & pièces').filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
+    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => !shell || k !== 'Journal & pièces').filter(k => !(shell && s.role === 'agent_relais' && s.workspace?.relayScoped === true && s.market !== 'ALL' && k === 'Gérer les remises')).filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
     const body = DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
@@ -272,7 +272,7 @@
       if(title)title.textContent='Caisse & dépôts';
       // Keep other existing authorized readers available but secondary to
       // the actual relay tasks, not another competing main navigation.
-      const nativeTabs=[...el.querySelectorAll('.tabs')].filter(n=>n.getAttribute('aria-label')!=='Actions de caisse relais');
+      const nativeTabs=relayActions?[...el.querySelectorAll(':scope > .tabs')].filter(n=>n.getAttribute('aria-label')!=='Actions de caisse relais'):[];
       for(const row of nativeTabs){
         const details=el.ownerDocument.createElement('details');
         details.className='km-context-links v44-relay-finance-extra';
