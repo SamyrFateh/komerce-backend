@@ -18,7 +18,7 @@ jobs:
       KOMERCE_ENV: staging
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       EXPECTED_RAILWAY_ENVIRONMENT: staging
-      EXPECTED_DEPLOY_SHA: ec0c66e188d0fc8ee17b93e2120e4d5a21f295f9
+      EXPECTED_DEPLOY_SHA: 929f6fd397e77d3b91b39afe56c41002845404e4
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
       PGOPTIONS: '-c default_transaction_read_only=on'
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
@@ -117,7 +117,15 @@ jobs:
           }
           (async()=>{
             assert.match(marker,/^RECETTE-V44-\d+-\d+$/);
-            await target();
+            for(let attempt=0;;attempt++){
+              try{await target();break;}
+              catch(e){if(attempt===39)throw e;await new Promise(r=>setTimeout(r,15000));}
+            }
+            const {rows:checks}=await db.query("SELECT convalidated,pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='public.partners'::regclass AND conname='chk_partners_partner_type'");
+            assert.equal(checks.length,1,'PARTNER_CHECK_MISSING');
+            assert.equal(checks[0].convalidated,true,'PARTNER_CHECK_NOT_VALIDATED');
+            for(const type of ['relais_simple','relais_showroom','partenaire_avance','atelier_couture','artisan_retouche','franchise_s5','sourcing'])assert.ok(checks[0].definition.includes("'"+type+"'"),'PARTNER_CHECK_TYPE_MISSING_'+type);
+            record('partner-type-check-staging-confirmed');
             assert.equal((await fixtureRows()).length,0,'FIXTURE_PREFIX_ALREADY_USED');
             cleanupSafe=true;
             record('staging-sha-db-and-unused-marker-confirmed');
