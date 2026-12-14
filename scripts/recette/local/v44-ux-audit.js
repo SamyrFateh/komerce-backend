@@ -59,7 +59,7 @@ async function run({env,identity,attest}){
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>/^(SystemRoot|WINDIR|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|PATH|COMSPEC|PATHEXT|SystemDrive|USERNAME|HOMEDRIVE|HOMEPATH|ProgramData)$/i.test(k)));
   browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:!visible,slowMo,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   for(const role of (hubOnly?['agent_hub','admin']:roles)){
-   const actors=hubOnly?accounts.filter(a=>a.role===role).slice(0,1):accounts.filter(a=>a.role===role);report.roleCoverage[role]=[];
+   const actors=hubOnly&&role==='admin'?accounts.filter(a=>a.role===role).slice(0,1):accounts.filter(a=>a.role===role);report.roleCoverage[role]=[];
    if(!actors.length){report.gaps.push({role,reason:'TEST_ACCOUNT_MISSING'});continue;}
    for(const [index,actor] of actors.entries()){
     const tag=role+'-'+(index+1),ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:sizes[0],locale:'fr-FR'});
@@ -151,6 +151,15 @@ async function run({env,identity,attest}){
         check(await app.getAttribute('data-v44-mock-view')==='work','LOCAL_AUDIT_HUB_DEFAULT_VIEW_DRIFT');
         const shortcuts=await app.locator('[data-v44-hub-lane-shortcuts] button strong').allTextContents();
         check(JSON.stringify(shortcuts.map(s=>s.trim()))===JSON.stringify((await lanes()).map(l=>l.count)),'LOCAL_AUDIT_HUB_SHORTCUT_COUNTS_DRIFT');
+        step='single-navigation';
+        const duplicate=await sidebar.locator('[data-v44-authorized-access] button').evaluateAll(nodes=>nodes.some(n=>n.dataset.kmClick==="changePage('hub')"));
+        check(!duplicate,'LOCAL_AUDIT_HUB_DUPLICATE_DESTINATION');
+        check(await app.locator('[data-v44-hub-native-navigation]').isHidden(),'LOCAL_AUDIT_HUB_DUPLICATE_NATIVE_MENU');
+        step='metric-filter';await app.locator('[data-v44-hub-lane-shortcuts] button').filter({hasText:'Achats'}).click();
+        check(JSON.stringify((await lanes()).map(l=>l.title))===JSON.stringify(['Achats']),'LOCAL_AUDIT_HUB_FILTER_DRIFT');
+        await sidebar.locator('[data-v44-mock-entry="post"]').click();
+        await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44HubFilter==='');
+        await snapshot('filter-reset',true);
         step='operations';await app.locator('[data-hub-post-view="operations"]').click();
         await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44MockView==='operations');
         check(JSON.stringify((await lanes()).map(l=>l.title))===JSON.stringify(titles.slice(0,5)),'LOCAL_AUDIT_HUB_OPERATIONS_DRIFT');
@@ -179,6 +188,14 @@ async function run({env,identity,attest}){
         step='return-from-history';await sidebar.locator('[data-v44-mock-entry="post"]').click();
         await frame.waitForFunction(()=>document.querySelector('#app')?.dataset.v44MockView==='work');
         await snapshot('return-from-history',true);
+        for(const size of sizes.slice(1)){
+          step='responsive-'+size.width;await page.setViewportSize(size);await page.waitForTimeout(screenPause);
+          const data=await lanes();const file=tag+'-hub-responsive-'+size.width+'.png';
+          await page.screenshot({path:path.join(dir,file),animations:'disabled',timeout:15000});
+          row.views.push({width:size.width,capture:file,label:'responsive',lanes:data});
+          check(data.length===6&&data.every((l,i)=>Math.abs(l.top-data[0].top)<4&&(!i||l.left>data[i-1].left)),'LOCAL_AUDIT_HUB_NOT_HORIZONTAL');
+        }
+        await page.setViewportSize(sizes[0]);
        }else{
         step='management';await frame.locator('[data-do="view"][data-id="management"]').first().click();
         await frame.getByRole('heading',{name:'Gestion du Hub',exact:true}).waitFor({state:'visible'});

@@ -68,7 +68,7 @@
         hydrated = true;
       }
       tabs = tabs.filter(hubTabAllowed);
-      if (view !== 'board' && !tabs.includes(view) && view !== 'management') view = 'board';
+      if (!window.KomerceV44HubPost.keepView(view,tabs)) view = 'board';
       render();
       const actorControl = $('#actor');
       actorControl.replaceChildren(new Option(fresh._session.label || 'Profil connecté', S.actor));
@@ -585,6 +585,8 @@
         if(header && !header.querySelector('[data-v44-hub-native-navigation]')){
           const nav=app.ownerDocument.createElement('span');
           nav.dataset.v44HubNativeNavigation='';
+          // Keep the native commands attached for the agent's sidebar.
+          nav.hidden=isAgent();
           for(const [id,label] of [['exceptions','Exceptions opérationnelles'],['archive','Historique PO']]){
             const control=app.ownerDocument.createElement('button');
             control.type='button';control.className='pill';
@@ -813,13 +815,14 @@
       const previous = filter;
       applyScope(requested);
       if (previous !== filter) {
+        hubPostMode='work'; hubPostFilter=null;
         integratedHubScope = 'server|' + S.actor + '|' + filter;
         hubTabRestore(integratedHubScope);
       }
       if (event.detail.hubDossier && hubTabAllowed(event.detail.hubDossier)) action('open', event.detail.hubDossier);
       else {
         tabs = tabs.filter(hubTabAllowed);
-        if (!tabs.includes(view)) view = 'board';
+        if (!window.KomerceV44HubPost.keepView(view,tabs)) view = 'board';
         render();
         if ($('#market')) $('#market').disabled = true;
       }

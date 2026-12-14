@@ -217,7 +217,7 @@
     const doc = nav.ownerDocument;
     const allowed = new Set(destinations);
     const primaryPages=new Set(['admin','market_operator'].includes(role)?mockMenu(role,destinations,contract.caps).map(entry=>entry.page):[]);
-    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !primaryPages.has(k) && !(role==='finance' && k==='cash') && !(role==='sourcing' && k==='sourcing') && !(role==='agent_transitaire' && k==='shipping') && !(role==='support' && ['hub','docs'].includes(k)))})).filter(g=>g.keys.length);
+    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !primaryPages.has(k) && !(role==='agent_hub' && k==='hub') && !(role==='finance' && k==='cash') && !(role==='sourcing' && k==='sourcing') && !(role==='agent_transitaire' && k==='shipping') && !(role==='support' && ['hub','docs'].includes(k)))})).filter(g=>g.keys.length);
     const active = groups.find(g=>g.keys.includes(page)) || groups[0];
     const sidebar = doc.createElement('section');
     sidebar.dataset.v44PostSidebar = '';

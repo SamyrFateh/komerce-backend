@@ -261,7 +261,8 @@
         const doc=visibleFrame(entry.page);
         if(doc){
           const actual=doc.querySelector(entry.page==='hub'||entry.page==='relay'?'#app':'#main')?.dataset.v44MockView;
-          if(actual===mockViews[entry.view]){
+          const filteredHub=entry.view==='hub-work'&&Boolean(doc.querySelector('#app')?.dataset.v44HubFilter);
+          if(actual===mockViews[entry.view]&&!filteredHub){
             activeMockEntry=entry.id;mockMessage='';kmNavRender();return;
           }
           if(clicked){await new Promise(resolve=>setTimeout(resolve,100));continue;}

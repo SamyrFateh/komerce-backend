@@ -57,3 +57,10 @@ test('V44 dossier focus retains native panels and listeners rather than copying 
   mountDossier(app,{key:'KM|PO-1',kind:'po',preferred:'receipt'});
   expect(bar).toBe(original);
 });
+
+ test('Hub top-level read views survive refresh without inventing a dossier',()=>{
+ const {keepView}=require('../../public/dashboards/v44/bridge/hub-post');
+ for(const view of ['board','management','exceptions','archive'])expect(keepView(view,[])).toBe(true);
+ expect(keepView('PO-1',['PO-1'])).toBe(true);
+ expect(keepView('PO-1',[])).toBe(false);
+ });

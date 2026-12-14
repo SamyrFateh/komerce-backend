@@ -11,6 +11,9 @@
       : mode === 'operations' ? rows.filter(row => !row.downstream) : rows;
     return filter && eligible.some(row => row.title === filter) ? eligible.filter(row => row.title === filter) : eligible;
   }
+  function keepView(view,tabs) {
+    return ['board','management','exceptions','archive'].includes(view)||tabs.includes(view);
+  }
   function horizontalTracks(count) {
     return Number.isInteger(count)&&count>0?'repeat('+count+', minmax(165px, 1fr))':'';
   }
@@ -36,6 +39,7 @@
     const visible = visibleLanes(lanes, mode, filter);
     board.dataset.v44HubWorkbench = '';
     board.dataset.v44HubMode=mode;
+    app.dataset.v44HubFilter=filter&&eligible.some(row=>row.title===filter)?filter:'';
     for (const row of lanes) {
       row.lane.dataset.v44HubScope = row.downstream ? 'follow' : 'native';
       row.lane.hidden = !visible.includes(row);
@@ -74,7 +78,8 @@
         scope.textContent = 'Suivi aval · consultation';
         button.append(scope);
       }
-      button.prepend(label);
+      if(row.count!==null) button.insertBefore(label,button.querySelector('small'));
+      else button.prepend(label);
       button.addEventListener('click', () => {
         if (row.lane.isConnected) onFilter(filter === row.title ? null : row.title);
       });
@@ -165,7 +170,7 @@
     nav.after(bar);
     apply(selected);
   }
-  const api = { classify, visibleLanes, horizontalTracks, mount, chooseTask, mountDossier };
+  const api = { classify, visibleLanes, horizontalTracks, keepView, mount, chooseTask, mountDossier };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44HubPost = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);

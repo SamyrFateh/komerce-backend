@@ -513,3 +513,10 @@ html[data-v44-physical-post="relay"] #app .v44-counter-filters button {min-width
 html[data-v44-physical-post="relay"] #app .v44-counter-back {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;padding:10px 12px;border:1px solid #dfe5ec;border-radius:8px}
 
 [data-v44-transport-queue-only] [hidden] { display:none !important; }
+
+/* Hub agent: one navigation authority. Native commands stay attached for the shell. */
+html[data-v44-physical-post="hub"] [data-v44-hub-native-navigation][hidden]{display:none!important}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench]>.lane{min-width:0;max-width:100%;border-radius:7px}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] .ticket{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-workbench] .ticket strong{overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px}
+html[data-v44-physical-post="hub"] #app [data-v44-hub-dossier-tasks] button{min-width:0;white-space:normal;overflow-wrap:anywhere}
