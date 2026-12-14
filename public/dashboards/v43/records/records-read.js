@@ -1000,7 +1000,7 @@
     }
     const clientOrder=event.target.closest('[data-client-order-ref]');
     if(clientOrder){
-      const matches=(record?.orders||[]).filter(row=>row.reference===clientOrder.dataset.clientOrderRef&&row.market?.code===clientOrder.dataset.orderMarket&&canOpenClientOrder(row));
+      const matches=(Array.isArray(record?.orders)?record.orders:[]).filter(row=>row.reference===clientOrder.dataset.clientOrderRef&&row.market?.code===clientOrder.dataset.orderMarket&&canOpenClientOrder(row));
       if(matches.length===1)window.parent.postMessage({type:'km-v43-order-open',reference:matches[0].reference,orderMarket:matches[0].market.code},location.origin);
       return;
     }
@@ -1049,7 +1049,8 @@
     const next=event.data?.market;
     if(event.source!==window.parent||event.origin!==location.origin||event.data?.type!=='km-v43-records-market')return;
     const {reference,orderMarket}=event.data;
-    if(orders&&allowedReference(reference)&&marketCodes.includes(orderMarket)&&(central||orderDetailMarkets.has(orderMarket))){
+    if(orders&&allowedReference(reference)&&marketCodes.includes(orderMarket)&&(central||orderDetailMarkets.has(orderMarket))&&next===orderMarket){
+      window.parent.postMessage({type:'km-v43-order-context-accepted',reference,orderMarket},location.origin);
       if(record?.order?.reference===reference&&record.order.market?.code===orderMarket)return;
       clearTimeout(searchTimer);
       listReturn=null;
