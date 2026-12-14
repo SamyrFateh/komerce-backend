@@ -25,7 +25,7 @@ if(id==='users'){
  if(state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
  const search=main.querySelector('[data-b5-user-query]');
  if(search){
-  search.placeholder='Nom, e-mail (identités), profil…';
+  search.placeholder='Nom, e-mail, profil, code relais…';
   search.setAttribute('aria-label','Rechercher un utilisateur ou une équipe locale');
  }
  mountUserRegisters();
