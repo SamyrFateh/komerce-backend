@@ -376,7 +376,7 @@ export function renderOrderDetail(order, container, { privateResources = null } 
 async function openPrivateOrderDetail(el, ref) {
   const encodedRef = encodeURIComponent(ref);
   const [data, documentPayload, wallet] = await Promise.all([
-    apiGet('/api/orders/' + encodedRef),
+    apiGet('/api/orders/' + encodedRef, { cache: 'no-store' }),
     apiGet('/api/auth/me/documents?order_reference=' + encodedRef).catch(() => null),
     apiGet('/api/wallet').catch(() => null),
   ]);
@@ -534,7 +534,7 @@ export function renderTrackView({ orderReference } = {}) {
       return;
     }
     let ordersErr = null;
-    const ordersResult = await apiGet('/api/orders?limit=20').catch((e) => { ordersErr = e; return null; });
+    const ordersResult = await apiGet('/api/orders?limit=20', { cache: 'no-store' }).catch((e) => { ordersErr = e; return null; });
 
     // L'identité existait au moment de l'appel : un 401/403 signifie donc une
     // session expirée, distincte de la toute première visite.

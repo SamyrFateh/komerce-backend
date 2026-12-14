@@ -14207,25 +14207,26 @@ body.k-id-scroll-lock { overflow: hidden; }
   display:flex;
   align-items:center;
   gap:10px;
+  box-sizing:border-box;
   width:max-content;
-  max-width:min(720px,calc(100vw - 32px));
+  max-width:min(560px,calc(100vw - 24px));
   margin:0;
   padding:9px 12px;
-  border:1px solid var(--status-available-text);
+  border:1px solid var(--border);
   border-radius:12px;
-  background:var(--status-available-bg);
+  background:var(--white);
   color:var(--text);
   box-shadow:var(--shadow-sage-10);
   transform:translateX(-50%);
 }
-.k-client-notification__icon { flex:0 0 auto; font-size:20px; }
+.k-client-notification__icon { flex:0 0 auto; font-size:17px; }
 .k-client-notification__copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
 .k-client-notification__copy strong { font-size:13px; }
-.k-client-notification__copy span { color:var(--text-muted); font-size:12px; }
-.k-client-notification__actions { display:flex; align-items:center; gap:7px; }
+.k-client-notification__copy span { color:var(--text-muted); font-size:12px; overflow-wrap:anywhere; }
+.k-client-notification__actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
 .k-client-notification__view,
 .k-client-notification__ack {
-  min-height:34px;
+  min-height:36px;
   padding:6px 10px;
   border-radius:9px;
   font:inherit;
@@ -14236,7 +14237,8 @@ body.k-id-scroll-lock { overflow: hidden; }
 .k-client-notification__view { border:1px solid var(--cta-green); background:var(--cta-green); color:var(--white); }
 .k-client-notification__ack { border:1px solid var(--stone-border); background:var(--stone); color:var(--stone-text); }
 .k-client-notification__ack:disabled { opacity:.55; cursor:wait; }
-.k-client-notification--important { border-color:var(--sage-dark); background:var(--sage-bg-pale); }
+.k-client-notification--important { border-color:var(--border); background:var(--white); }
+.k-client-notification--urgent { border-color:var(--stone-border); border-left:3px solid var(--status-available-text); }
 
 .k-myorder-card[data-action-required="true"] {
   border-color:var(--status-available-text);
@@ -14252,11 +14254,13 @@ body.k-id-scroll-lock { overflow: hidden; }
     top:calc(var(--header-h,44px) + env(safe-area-inset-top,0px) + 8px);
     align-items:flex-start;
     flex-wrap:wrap;
-    width:calc(100vw - 16px);
-    max-width:none;
+    width:min(420px,calc(100vw - 20px));
+    max-width:calc(100vw - 20px);
   }
-  .k-client-notification__copy { min-width:calc(100% - 36px); }
+  .k-client-notification__copy { flex:1 1 calc(100% - 36px); min-width:0; }
   .k-client-notification__actions { width:100%; justify-content:flex-end; }
+  .k-client-notification__view, .k-client-notification__ack { min-height:44px; }
+  .k-client-notification__ack { min-width:48px; }
 }
 @media (prefers-reduced-motion:reduce) {
   .k-myorder-card[data-action-required="true"] { animation:none; border-width:2px; }

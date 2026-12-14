@@ -49,6 +49,19 @@ function hideBanner() {
   banner.remove();
 }
 
+// Compact client copy also applies to historical, already persisted notifications.
+const COMPACT_ORDER_COPY = Object.freeze({
+  'order.cash_pending': ['Paiement au relais en attente', 'Réglez votre commande au relais.'],
+  'order.received': ['Commande enregistrée', 'Consultez son suivi.'],
+  'order.payment_confirmed': ['Paiement confirmé', 'Votre commande est prise en charge.'],
+  'order.preparation': ['Commande en préparation', 'Nous préparons votre colis.'],
+  'order.shipped': ['Commande expédiée', 'Votre colis a été expédié.'],
+  'order.in_transit': ['Commande en transit', 'Votre colis est en route vers le relais.'],
+  'order.pickup_ready': ['Colis disponible', 'Retirez votre colis au relais.'],
+  'order.collected': ['Commande retirée', 'Votre retrait est enregistré.'],
+  'order.cancelled': ['Commande annulée', 'Consultez le détail de votre paiement.'],
+  'order.refunded': ['Commande remboursée', 'Consultez le détail du remboursement.'],
+});
 function renderCurrent() {
   const notification = openNotifications[0];
   if (!notification) {
@@ -72,9 +85,10 @@ function renderCurrent() {
   const copy = document.createElement('div');
   copy.className = 'k-client-notification__copy';
   const title = document.createElement('strong');
-  title.textContent = notification.title;
+  const compact = notification.action_target === 'orders' ? COMPACT_ORDER_COPY[notification.event_key] : null;
+  title.textContent = compact?.[0] || notification.title;
   const message = document.createElement('span');
-  message.textContent = notification.message;
+  message.textContent = compact?.[1] || notification.message;
   copy.append(title, message);
 
   const actions = document.createElement('div');

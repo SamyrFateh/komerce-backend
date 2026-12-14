@@ -69,6 +69,8 @@ test('une réponse On Demand ouvre le dossier et non le suivi de commande', asyn
  mockApiPost.mockResolvedValue({notification:{id:'ack-1',status:'acknowledged'}});
  window.dispatchEvent(new CustomEvent('komerce:identity-authenticated'));
  await Promise.resolve(); await Promise.resolve();
+ expect(document.querySelector('.k-client-notification__copy strong').textContent).toBe('Paiement au relais en attente');
+ expect(document.querySelector('.k-client-notification__copy span').textContent).toBe('Réglez votre commande au relais.');
  const ack=document.querySelector('.k-client-notification__ack');
  expect(ack.textContent).toBe('OK'); ack.click();
  await Promise.resolve(); await Promise.resolve();
