@@ -793,6 +793,18 @@
       const ready = ['compact', 'records', 'stock', 'catalog', 'b5', 'hub']
         .some(context => message.type === 'km-v43-' + context + '-ready');
       if (ready) { sendWorkspaceContext(); return; }
+      if (message.type === 'km-v43-action-market' && page === 'action') {
+        const requested = message.market;
+        if (typeof requested === 'string' && codes.includes(requested) &&
+            (caps.central === true || (caps.role === 'market_operator' && caps.markets?.some(row =>
+              row.market_code === requested && row.capabilities?.includes('dashboard.market.read'))))) {
+          market = requested;
+          document.getElementById('market').value = requested;
+          const cached = workspacesByPage.get(page);
+          if(cached)cached.actionScope=requested;
+        }
+        return;
+      }
       if (message.type === 'km-v44-atelier-market' && activeWorkspace()?.pricingAtelier &&
           caps.role === 'market_operator') {
         const requested = message.market;
@@ -866,6 +878,8 @@
       const host = document.createElement('section');
       host.dataset.v44Workspace = page;
       let atelierUrl = null;
+      const actionScope = page==='action'?market:null;
+      if(actionScope&&previous?.actionScope!==actionScope)previous=null;
       if (config.pricingAtelier) {
         const target = window.KomerceV44PostNavigation?.marketAtelierUrl(caps.role,destinations,caps,market);
         const url = target ? new URL(target,location.origin) : null;
@@ -887,9 +901,10 @@
         frame.className = 'integrated-frame';
         frame.src = atelierUrl || '/dashboards/v43/' + config.directory + '/index.html' + (page === 'hub' && config.context === 'hub'
           ? '?v44_scope=' + encodeURIComponent(market)
+          : page === 'action' ? '?v44_shell=1&v44_scope=' + encodeURIComponent(market)
           : page === 'orders' ? '?v44_records=1' : ['pilot','commerce','cash','ops','action','catalog'].includes(page) ? '?v44_shell=1' : '');
         frame.addEventListener('load', sendWorkspaceContext);
-        workspacesByPage.set(page, { frame, atelierUrl });
+        workspacesByPage.set(page, { frame, atelierUrl, actionScope });
       }
       // Move only the verified workspace into the shell. Remove the frozen
       // demonstration payload and retain the V44 heading and role navigation.
