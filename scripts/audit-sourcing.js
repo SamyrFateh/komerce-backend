@@ -138,7 +138,7 @@ async function runChecks(client) {
       FROM partners
       WHERE partner_type NOT IN (
         'relais_simple', 'relais_showroom', 'partenaire_avance',
-        'atelier_couture', 'artisan_retouche', 'franchise_s5'
+        'atelier_couture', 'artisan_retouche', 'franchise_s5', 'sourcing'
       )
       ORDER BY partner_type, name
       LIMIT 20
@@ -146,7 +146,7 @@ async function runChecks(client) {
     if (rows.length > 0) {
       violation(
         'S-05',
-        `${rows.length} partners avec partner_type inconnu (hors liste des 6 types valides)`,
+        `${rows.length} partners avec partner_type inconnu (hors liste des 7 types valides)`,
         rows.map(r => `${r.id} "${r.name}" type="${r.partner_type}"`)
       );
     }

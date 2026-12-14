@@ -70,10 +70,10 @@
     if (role === 'support') add('administration', 'Aide', ['docs']);
     add('operations', 'Mon poste', primary.slice(0,1));
     add('work', 'Mes opérations', primary.slice(1));
-    add('decision', 'Mes exceptions', ['action']);
+    add('decision', role==='agent_hub'?'Alertes transversales':'Mes exceptions', ['action']);
     add('records', 'Consultation', keys.filter(key => key !== 'docs'));
     add('administration', 'Aide', ['docs']);
-    const labels = { ...(primaryLabels[role] || {}), action: 'Alertes & exceptions' };
+    const labels = { ...(primaryLabels[role] || {}), action: role==='agent_hub'?'Alertes transversales':'Alertes & exceptions' };
     if (role === 'support') labels.docs = 'Aide & procédures';
     if (keys.includes('hub') && !primary.includes('hub')) labels.hub = 'Suivi Hub (lecture)';
     // Absence of an authorized operational reader is not an empty task list.
@@ -179,7 +179,9 @@
       ['exceptions','Retours & SAV','relay-sav'],
       ['funds','Caisse & dépôts','relay-funds'],
       ['history','Historique','relay-history'],
-    ].map(([id,label,view])=>({id,label,page:allowed.has('relay')?'relay':null,view:allowed.has('relay')?view:null}));
+    ].map(([id,label,view])=>id==='funds'
+      ? {id,label,page:allowed.has('cash')?'cash':null,view:allowed.has('cash')?'finance-custody':null}
+      : {id,label,page:allowed.has('relay')?'relay':null,view:allowed.has('relay')?view:null});
     if(role==='support')return [['followup','Suivi Hub (lecture)','hub'],['help','Aide & procédures','docs']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='sourcing')return [
       ['post','Mon poste','sourcing-work'],

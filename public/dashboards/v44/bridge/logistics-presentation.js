@@ -32,11 +32,23 @@
   parts.push(rail==='SEA'?'Maritime':rail==='AIR'?'Aérien express':'Transport non projeté');
   return parts.join(' · ');
  }
+ const boxLineSignatures=new WeakMap();
  function boxDetails(identity,lines){
-  if(!identity||identity.closest('details.v44-box-detail')||!Array.isArray(lines))return;
-  const doc=identity.ownerDocument,details=doc.createElement('details'),summary=doc.createElement('summary'),body=doc.createElement('div');
-  details.className='v44-box-detail';summary.className='v44-box-identity';body.className='v44-box-lines';
-  identity.replaceWith(details);summary.append(identity);details.append(summary,body);
+  if(!identity||!Array.isArray(lines))return;
+  const doc=identity.ownerDocument;
+  let details=identity.closest('details.v44-box-detail');
+  let body=details?.querySelector(':scope > .v44-box-lines');
+  if(details&&!body)return; // Do not change another reader's disclosure.
+  if(!details){
+   details=doc.createElement('details');
+   const summary=doc.createElement('summary');body=doc.createElement('div');
+   details.className='v44-box-detail';summary.className='v44-box-identity';body.className='v44-box-lines';
+   identity.replaceWith(details);summary.append(identity);details.append(summary,body);
+  }
+  const signature=JSON.stringify(lines);
+  if(boxLineSignatures.get(body)===signature)return;
+  boxLineSignatures.set(body,signature);
+  body.replaceChildren();
   if(!lines.length){body.textContent='Aucun article projeté dans cette KOMBOX.';return;}
   const list=doc.createElement('ul');for(const line of lines){const li=doc.createElement('li');li.textContent=line;list.append(li);}body.append(list);
  }

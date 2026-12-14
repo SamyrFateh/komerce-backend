@@ -506,3 +506,51 @@ test('bilan marché : consolidation de fichiers autorisés, doublons et simulati
  };
  await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
 });
+
+
+describe('V44 contextual dossier links',()=>{
+ const origin='https://komerce.test', phone='+2691234567', own='KM-IT01-TEST000', foreign='CM-YA01-TEST000';
+ const caps={role:'market_operator',destinations:['clients','orders'],markets:['KM','CM'].map(market_code=>({market_code,capabilities:['dashboard.market.read','operations.read','client.read']}))};
+ async function mount(id){
+  const handlers={},listeners={},parent={postMessage:jest.fn()};
+  const main={dataset:{},innerHTML:'',textContent:'',querySelector:()=>null,querySelectorAll:()=>[],addEventListener:(k,fn)=>handlers[k]=fn};
+  const window={parent,addEventListener:(k,fn)=>listeners[k]=fn};
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v43/records/records-reference.js'),'utf8'),{window});
+  const fetch=jest.fn(async url=>{
+   const data=url.endsWith('capabilities')?caps
+    :url.includes('/dashboard/orders/market/')?{scope:{mode:'market',market:{code:'KM'}},orders:[{reference:own,market_code:'KM',status:'available'},{reference:foreign,market_code:'CM',status:'pending'}],pagination:{page:1,total_pages:1}}
+    :url.includes('/entities/clients/market/')?{scope:{mode:'market',market:{code:'KM'}},clients:[{phone,name:'Client test'}],pagination:{page:1,total_pages:1}}
+    :url.includes('/entities/clients/')?{scope:{mode:'market'},client:{phone},orders:[{reference:own,market:{code:'KM'},status:'available'},{reference:foreign,market:{code:'CM'},status:'pending'}]}
+    :url.includes('/entities/orders/')?{order:{reference:own,market:{code:'KM'},status:'available'}}:null;
+   if(!data)throw Error('unexpected GET');return {ok:true,json:async()=>data};
+  });
+  await vm.runInNewContext(code,{window,document:{getElementById:()=>main,body:{dataset:{destination:id}}},fetch,location:{origin,search:id==='orders'?'?v44_records=1':''},AbortController,URLSearchParams,clearTimeout,setTimeout});
+  const flush=()=>new Promise(setImmediate);
+  const message=async data=>{listeners.message({origin,source:parent,data:{type:'km-v43-records-market',...data}});await flush();};
+  const click=async(selector,dataset)=>{handlers.click({target:{closest:k=>k===selector?{dataset}:null}});await flush();};
+  await message({market:'KM'});
+  return {main,fetch,parent,message,click};
+ }
+ test('Client 360 ouvre uniquement une référence projetée et autorisée dans le périmètre courant',async()=>{
+  const c=await mount('clients');
+  await c.click('[data-b4-open]',{b4Open:'0'});
+  await c.click('[data-record-tab]',{recordTab:'Commandes'});
+  expect(c.main.innerHTML).toContain('data-client-order-ref="'+own+'"');
+  expect(c.main.innerHTML).not.toContain('data-client-order-ref="'+foreign+'"');
+  await c.click('[data-client-order-ref]',{clientOrderRef:foreign,orderMarket:'CM'});
+  expect(c.parent.postMessage.mock.calls.some(([m])=>m.type==='km-v43-order-open')).toBe(false);
+  await c.click('[data-client-order-ref]',{clientOrderRef:own,orderMarket:'KM'});
+  expect(c.parent.postMessage).toHaveBeenCalledWith({type:'km-v43-order-open',reference:own,orderMarket:'KM'},origin);
+ });
+ test('Commande 360 refuse une ligne déplacée et un contexte marché divergent',async()=>{
+  const o=await mount('orders');
+  expect(o.main.innerHTML).toContain('data-record-ref="'+own+'"');
+  await o.click('[data-b4-open]',{b4Open:'0',recordRef:'wrong'});
+  await o.message({market:'KM',reference:own,orderMarket:'CM'});
+  expect(o.fetch.mock.calls.some(([u])=>u.includes('/entities/orders/'))).toBe(false);
+  await o.message({market:'KM',reference:own,orderMarket:'KM'});
+  expect(o.main.innerHTML).toContain('Commande 360');
+  expect(o.main.innerHTML).toContain(own);
+  expect(o.parent.postMessage).toHaveBeenCalledWith({type:'km-v43-order-context-accepted',reference:own,orderMarket:'KM'},origin);
+ });
+});

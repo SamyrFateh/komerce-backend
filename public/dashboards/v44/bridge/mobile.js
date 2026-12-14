@@ -52,6 +52,18 @@
       (key === 'cash' ? 'finance' : key) + '/index.html';
   }
 
+  function pricingAtelierPath(key, pathname, search, actor) {
+    return key === 'eco' && actor === 'market_operator' &&
+      pathname === '/admin/workspaces/pricing' && new URLSearchParams(search).get('v44_embed') === '1';
+  }
+  const b5ReaderHeading = new Set(['users','providers','settings','docs','communications']);
+  function confirmedB5Heading(shell, reader, outerMarket, innerMarket) {
+    if(!shell || !reader || !outerMarket || outerMarket!==innerMarket)return false;
+    const title=shell.querySelector('h1'),subtitle=shell.querySelector('.sub');
+    return Boolean(title?.hasAttribute('data-v44-duplicate-copy') &&
+      (!subtitle?.textContent.trim() || subtitle.hasAttribute('data-v44-duplicate-copy')));
+  }
+
   // A heading belongs to one layer. Keep the live reader's heading (and scope)
   // for these workspaces, but never suppress a shell heading containing actions.
   const readerHeading = new Set(['clients','cash','eco']);
@@ -418,7 +430,7 @@
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, readerFrameHeight, needsTableWrapper };
+    module.exports = { model, workspacePath, pricingAtelierPath, confirmedB5Heading, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, readerFrameHeight, needsTableWrapper };
     return;
   }
 
@@ -743,7 +755,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       try{
         const doc=frame.contentDocument;
         if(!liveWorkspaceDocument(frame,doc,host)||doc.location.origin!==location.origin||
-           !workspacePath(key,doc.location.pathname)||!frame.getClientRects().length){clear();return;}
+           !(workspacePath(key,doc.location.pathname)||pricingAtelierPath(key,doc.location.pathname,doc.location.search,actor))||!frame.getClientRects().length){clear();return;}
         const pixels=(element,property)=>Math.max(0,parseFloat(getComputedStyle(element)[property])||0);
         const tail=pixels(main,'paddingBottom')+pixels(main,'borderBottomWidth')+pixels(main,'marginBottom')+
           pixels(host,'paddingBottom')+pixels(host,'borderBottomWidth')+pixels(host,'marginBottom')+pixels(frame,'marginBottom');
@@ -861,6 +873,8 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
                 workspacePath(key,doc.location.pathname);
               const reader = authorized ? doc.querySelector('main > .heading, main > .km-compact-hero') : null;
               markDuplicateCopy(heading,reader);
+              if(b5ReaderHeading.has(key))host.toggleAttribute('data-v44-reader-heading',confirmedB5Heading(heading,reader,
+                document.getElementById('market')?.value,doc.querySelector('main')?.dataset.compactMarket));
             };
             if (!presentationBindings.has(doc)) {
               const observer = new MutationObserver(updateCopy);

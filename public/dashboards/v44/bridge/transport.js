@@ -120,7 +120,7 @@
       : pick('reference', 'Choisir un dossier international', rows, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', active) +
         (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : '');
     const queue = !reference ? (window.KomerceV44LogisticsPresentation?.journeyQueue(rows, active) || '') : '';
-    const search = post ? '<label>Rechercher une référence<input type="search" data-v44-transport-search autocomplete="off"></label>' : '';
+    const search = post ? '<label>Rechercher une référence<input type="search" data-v44-transport-search autocomplete="off"></label><p class="muted" role="status" data-v44-journey-search-status></p>' : '';
     // The existing reader still uses its select and button as internal routing
     // controls. When the clickable queue exists they are not user-facing.
     const readerFields=post&&queue?search+queue+'<div hidden aria-hidden="true">'+ref+'</div>':search+queue+ref;
@@ -142,7 +142,7 @@
     const stage = ship.stage;
     const task = taskLabels[stage];
     const canAct = mode!=='history' && task && !(options.localInCustoms&&stage==='customs_released') && (state.role === roles[stage] || state.role === 'admin');
-    const context = '<div class="v44-logistics-context"><h3>'+(post?'':'Dossier actif : ') + escape(active) + '</h3><p><strong>Responsable actuel : ' + escape(owner[stage] || 'Non projeté') +
+    const context = '<div class="v44-logistics-context"><div class="v44-dossier-identity"><span class="muted">Expédition sélectionnée</span><h3>' + escape(active) + '</h3></div><p><strong>Responsable actuel : ' + escape(owner[stage] || 'Non projeté') +
       '</strong></p>' + (post&&canAct?'':'<p>'+escape(canAct ? descriptions[stage] : 'Consultation · aucune intervention attendue à cette étape.')+'</p>') + '<p>État : <span data-v44-stage="' + escape(stage) + '">' + escape(stageLabel(stage)) + '</span></p>' + (post?'<details class="v44-logistics-secondary"><summary>Parcours du dossier</summary>'+(window.KomerceV44LogisticsPresentation?.progression(stage)||'')+'</details>':(window.KomerceV44LogisticsPresentation?.progression(stage)||'')) + '</div>';
     const details = '<details class="v44-logistics-secondary"><summary>Manifeste, suivi et preuves des KomBox</summary>' +
       manifest(state.journey) + '</details>';

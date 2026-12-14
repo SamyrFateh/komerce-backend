@@ -643,3 +643,54 @@ body[data-destination="orders"] .km-order-record-context strong {color:var(--km-
 [data-v44-pilot-post] button[data-pilot-market]{white-space:normal;text-decoration:underline;text-underline-offset:2px;max-width:100%;overflow-wrap:anywhere}
 [data-v44-finance-settlement]{background:#edf5f2!important}
 @media(max-width:700px){[data-v44-pilot-post] .sheet .km-business-table td{min-width:0;overflow-wrap:anywhere}[data-v44-pilot-post] button[data-pilot-market]{min-height:44px}}
+
+
+/* Compact identity first; only the selected account action consumes space. */
+dialog.km-central-users-dialog[data-mode=detail] {width:min(640px,calc(100% - 24px));padding:16px 20px;}
+.km-central-users-dialog .km-central-users-header {position:sticky;top:0;background:#fff;z-index:2;margin:0 0 12px;padding:4px 0 8px;border-bottom:1px solid var(--km-color-line);}
+.km-central-users-dialog .km-user-dialog-close {width:40px;padding:4px;font-size:23px;line-height:1;}
+.km-central-user-detail > p {margin:3px 0;}
+.km-central-user-detail > h2 {margin:0 0 4px;}
+.km-central-user-detail > h3 {margin:12px 0 4px;}
+.km-central-user-detail > ul {margin:4px 0 12px;padding-left:20px;}
+.km-central-user-content .km-user-context-action {display:block;margin:6px 0;padding:8px 0;}
+.km-central-user-content .km-user-context-action.km-central-user-danger {padding:8px 12px;}
+.km-user-context-action > summary {cursor:pointer;font-size:14px;font-weight:650;min-height:32px;align-content:center;}
+.km-user-context-action:not([open]) > :not(summary) {display:none!important;}
+.km-user-context-action[open] > :is(form,label,fieldset,button,p) {margin:8px 0;}
+.km-user-context-action.km-central-user-danger > summary {color:var(--km-color-danger);}
+.km-user-register th {word-break:normal;overflow-wrap:normal;}
+.km-user-register th:nth-child(3) {min-width:72px;}
+@media(max-width:767px){
+ dialog.km-central-users-dialog[data-mode=detail]{width:100%;max-width:100%;padding:16px;}
+ .km-user-context-action > summary{min-height:44px;}
+}
+
+
+/* Direction and Finance: prioritize the readings, not repeated container chrome. */
+[data-v44-pilot-post] .v4-period {margin:14px 0 6px;}
+[data-v44-pilot-post] .v4-period h2 {margin:0;font-size:16px;}
+[data-v44-pilot-post] .v4-kpi {display:grid;align-content:start;gap:4px;padding:12px;}
+[data-v44-pilot-post] .v4-kpi .value {font-variant-numeric:tabular-nums;}
+[data-v44-pilot-post] .v4-kpi .link {justify-self:start;white-space:normal;}
+[data-v44-pilot-scope-note] {margin:6px 0 12px;}
+[data-v44-pilot-post] .v44-pilot-closure {border-top:1px solid var(--km-color-line);padding:10px 0;}
+[data-v44-pilot-post] .v44-pilot-closure summary {cursor:pointer;font-weight:600;}
+[data-v44-finance] .km-business-register .km-business-table :is(th,td) {padding:8px 10px;}
+[data-v44-finance] .km-business-table .km-number {font-variant-numeric:tabular-nums;}
+[data-v44-finance] .km-record-identity,[data-v44-post-load] ~ .ops52-detail .km-record-identity {white-space:normal;overflow-wrap:anywhere;text-align:left;}
+.ops52-detail .km-record-identity {text-decoration:underline;text-underline-offset:2px;}
+.ops52-detail .sheet[hidden] {display:none!important;}
+@media(max-width:767px){
+ [data-v44-finance] .km-business-register .km-business-table :is(th,td) {padding:6px;}
+ [data-v44-finance] .km-business-table td.km-number {text-align:left!important;}
+}
+
+/* Relay custody: one session amount, register first, proof on demand. */
+[data-v44-finance] .v44-relay-balance{display:grid;grid-template-columns:minmax(0,320px);gap:8px;}
+[data-v44-finance] .v44-relay-balance .card{padding:10px 12px;}
+[data-v44-finance] .v44-relay-balance b{font-size:22px;font-variant-numeric:tabular-nums;}
+[data-v44-finance] .v44-cash-proof{font-size:12px;min-width:0;}
+[data-v44-finance] .v44-cash-proof summary{cursor:pointer;color:var(--km-color-accent,#08776b);font-weight:600;}
+[data-v44-finance] .v44-cash-proof p{overflow-wrap:anywhere;margin:5px 0;}
+@media(max-width:767px){[data-v44-finance] .v44-relay-balance{grid-template-columns:minmax(0,1fr);}}

@@ -99,10 +99,11 @@
   }
 
   /** Lectures existantes. Un refus de la garde cash (rôle sans finance.read) n'est pas une erreur : « Non projeté ». */
-  async function load(fetchJson, context, { operational = false } = {}) {
+  async function load(fetchJson, context, { operational = false, historyOnly = false } = {}) {
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
     if (!ROLES.includes(caps.role) || !Array.isArray(caps.destinations) || !caps.destinations.includes('relay') || (caps.role === 'agent_relais' && !caps.relay)) return build({ caps });
     const counter = operational && caps.role === 'agent_relais';
+    if(historyOnly&&(!counter||context))throw new Error('Lecture historique réservée au relais opérationnel hors recette.');
     let orders;
     const optional = async url => { try { return await fetchJson(url); } catch (e) { if (e && (e.status === 401 || e.status === 403 || e.status === 404)) return null; throw e; } };
     if (context) {
@@ -129,6 +130,15 @@
       }
       orders = { orders: all, total: all.length };
     } else orders = await fetchJson('/api/relay/orders?limit=50');
+    // The historical register uses list-level handed/ready facts and
+    // scoped cash collections only. Do not fetch nominative order details
+    // or operational queues merely to consult that register.
+    if(historyOnly){
+      const collections=await optional('/api/cash/collections');
+      const history=build({caps,orders,collections});
+      history._relay.historyOnly=true;
+      return history;
+    }
     const details = {};
     const ids = (orders.orders || []).filter($o => inScope(caps, $o)).map($o => $o.id);
     for (let i = 0; i < ids.length; i += 6) await Promise.all(ids.slice(i, i + 6).map(async id => { details[id] = await optional('/api/relay/orders/' + encodeURIComponent(id)); }));

@@ -560,11 +560,19 @@
     // Both operational Hub profiles: agent and Hub director with actual grants.
     // Central and delegated consultation remain unchanged.
     let hubPostMode = 'work', hubPostFilter = null;
+    const hubReadingView = () => ['exceptions','archive'].includes(view) || view.startsWith('ex:') || (view==='board' && hubPostMode==='follow');
+    function syncHubScannerContext(){
+      const reading=hubReadingView();
+      app.toggleAttribute?.('data-v44-hub-reading',reading);
+      if(reading)scannerEnabled=false;
+    }
     const dossierTasks = new Map();
     function mountHubPost() {
       if (view !== 'board' || !(isAgent() || isDir()) || operator() || hubConsultation || !app.querySelector('.board')) return;
       app.dataset.v44MockView=hubPostMode==='operations'?'operations':hubPostMode==='follow'?'follow':'work';
+      syncHubScannerContext();
       window.KomerceV44HubPost?.mount(app, hubPostMode, mode => {
+        if(auxiliaryBusy||G.isBusy())return;
         hubPostMode = mode;
         hubPostFilter = null;
         mountHubPost();
@@ -577,6 +585,7 @@
     function mountContracts() {
       if (!V || !S._hub) return;
       app.dataset.v44MockView=String(view);
+      syncHubScannerContext();
       // Frozen V44 removes the exceptions/archive controls from the toolbar.
       // Restore real native view commands for operational Hub profiles only.
       // The shell clicks these controls; no endpoint or write is introduced.
@@ -686,12 +695,17 @@
         const signature=target?[target.status,target.commitment,target.sentAt,target.payment,nativePo?.stage, nativePo?rem(nativePo):null].join('|'):kind;
         const prior=dossierTasks.get(key);
         window.KomerceV44HubPost?.mountDossier(app,{
-          key,kind,preferred,saved:prior?.signature===signature?prior.task:null,
+          key,kind,preferred,revision:signature,saved:prior?.signature===signature?prior.task:null,
           remember:task=>dossierTasks.set(key,{signature,task}),
           busy:()=>auxiliaryBusy||G.isBusy(),
         });
       }
-      if (writable() && !app.querySelector('[data-r1-aux]')) {
+      // General reception/label gestures belong to the work queue, not the
+      // exception or historical readers. Keep their existing writers intact.
+      const auxiliaryVisible = view === 'board';
+      const previousAux = app.querySelector('[data-r1-aux]');
+      if (!auxiliaryVisible && previousAux) previousAux.remove();
+      if (writable() && auxiliaryVisible && !previousAux) {
         const holder = document.createElement('template');
         holder.innerHTML = V.gestures(S._hub);
         const controls = holder.content.querySelector('[data-v43-gestures]');
@@ -702,6 +716,26 @@
           button.dataset.id = button.dataset.w;
         }
         for (const link of controls.querySelectorAll('[data-print]')) link.dataset.do = 'aux-print';
+        // One contextual action at a time; original forms and delegated
+        // controls stay mounted, with no change to the write contract.
+        for (const form of [...controls.querySelectorAll('[data-wform]')]) {
+          const title = form.querySelector('h3');
+          if (!title) continue;
+          const disclosure = app.ownerDocument.createElement('details');
+          disclosure.dataset.v44HubAuxTask = '';
+          const label = app.ownerDocument.createElement('summary');
+          label.textContent = title.textContent;
+          form.before(disclosure);
+          disclosure.append(label, form);
+          title.hidden = true;
+          label.addEventListener('click', event => { if (auxiliaryBusy || G.isBusy()) event.preventDefault(); });
+          disclosure.addEventListener('toggle', () => {
+            if (!disclosure.open) return;
+            for (const other of controls.querySelectorAll('[data-v44-hub-aux-task][open]')) {
+              if (other !== disclosure) other.open = false;
+            }
+          });
+        }
         app.append(controls);
       }
     }
@@ -754,6 +788,7 @@
     open = id => { if (hubTabAllowed(id)) return nativeOpen(id); };
     const nativeAction = action;
     action = (name, id, button) => {
+      if (hubReadingView() && ['phone-toggle','phone-resume','phone-submit','aux-write','aux-print'].includes(name)) return;
       if (READ_ONLY.has(name)) return nativeAction(name, id, button);
       if (!shipWritable()) return report('Écriture indisponible dans cette session.', true);
       if (!allowedGesture(name)) return report('Geste non délégué à ce responsable de marché.', true);
@@ -819,7 +854,7 @@
       return G.run(name, id, button, contract);
     };
     processPhoneScan = raw => {
-      if (!scannerEnabled || blocked || !S._hub?.canWrite || !isAgent() || (operator() && !heldHere('ship'))) return;
+      if (hubReadingView() || !scannerEnabled || blocked || !S._hub?.canWrite || !isAgent() || (operator() && !heldHere('ship'))) return;
       const code = String(raw || '').trim();
       if (!code || !view.startsWith('pack:')) return report('Ouvrez l’atelier KOMBOX pour scanner.', true);
       const current = activeBox();

@@ -110,7 +110,9 @@
         },
       });
     }
-    let trackingSlot=null, trackingRevision=0, openingOperation=false;
+    let trackingSlot=null, trackingRevision=0, openingOperation=false, historyReference='';
+    // Parent navigation may not abandon a physical control or an in-flight writer.
+    window.KomerceV44RelayCanLeave=()=>!session.active()&&!state._relay.receiptDraft&&!savWritePending&&!openingOperation&&!window.V43HubGestures.isBusy?.();
     // Open a native operational reader, never a transaction. The exact
     // order must still qualify in the fresh, scoped operational projection.
     async function openCounterOrder(reference, expected) {
@@ -148,17 +150,18 @@
       for(const [value,label] of [['','Tous les états'],['pending','En attente'],['confirmed,ordered,preparation','Achats et préparation'],['shipped,in_transit','Acheminement'],['available','Disponible'],['collected','Remise effectuée'],['cancelled,refunded','Annulée ou remboursée']]){const opt=make('option','',label);opt.value=value;select.append(opt);}
       const search=button('Rechercher');search.type='submit';form.append(input,select,search);
       const summary=make('p','muted');summary.setAttribute('role','status');
-      const rows=make('div');const pager=make('div','row');const prev=button('Précédent'),next=button('Suivant');pager.append(prev,next);
+      const rows=make('div','v44-counter-register');const pager=make('div','row');const prev=button('Précédent'),next=button('Suivant');pager.append(prev,next);
       const filters=make('div','dispatch-summary v44-counter-filters');
       for(const [label,key] of [['À encaisser','cash'],['À remettre','pickup'],['En transit','transit']]){
         const b=button(label);b.dataset.counterFilter=key;
         b.addEventListener('click',()=>{
-          if(key==='transit'){select.value='shipped,in_transit';status=select.value;reference=input.value.trim();offset=0;load();}
+          if(key==='transit'){exactHistory='';select.value='shipped,in_transit';status=select.value;reference=input.value.trim();offset=0;load();}
           else action('v43-tab',key,b);
         });filters.append(b);
       }
       slot.append(head,subtitle,filters,form,summary,rows,pager);
-      let offset=0,reference='',status='',activeIdentity=null;
+      let offset=0,reference=historyReference,status='',activeIdentity=null,exactHistory=historyReference;
+      historyReference='';input.value=reference;
       const clearIdentity=()=>{if(activeIdentity){activeIdentity.clear();activeIdentity=null;}};
       const identityControl=(detail,order)=>{
         const area=make('div','row'),out=make('div','muted');
@@ -196,11 +199,13 @@
           if(!detail.open)return;
           for(const other of rows.querySelectorAll('[data-v44-counter-dossier][open]'))if(other!==detail)other.open=false;
         });
-        const title=make('div','grow v44-tracking-reference');title.append(make('strong','code',order.reference),make('div','muted',[order.short_reference,order.created_at?new Date(order.created_at).toLocaleDateString('fr-FR'):null].filter(Boolean).join(' · ')));
-        const phase=make('span','tag',trackingStatus(order));heading.append(title,phase);
-        const metrics=make('div','relay-order-counts');
-        for(const [label,value] of [['Commandés',f.total],['Disponibles',f.ready],['Remis',f.handed]]){const metric=make('div','v44-physical-metric');metric.append(make('strong','',numberLabel(value)),make('small','',label));metrics.append(metric);}
-        heading.append(metrics);
+        const title=make('div','grow v44-tracking-reference');title.append(make('strong','code',order.reference),make('div','muted',order.created_at?new Date(order.created_at).toLocaleDateString('fr-FR'):''));
+        const phase=make('span','tag',trackingStatus(order));
+        const metrics=make('div','v44-counter-counts');
+        for(const [label,value] of [['Commandés',f.total],['Disponibles',f.ready],['Remis',f.handed]]){
+          const metric=make('span','v44-counter-count');metric.append(make('small','muted',label),make('strong','',numberLabel(value)));metrics.append(metric);
+        }
+        heading.append(title,metrics,phase);
         detail.append(heading,make('p','muted',order.payment_status==='paid'?'Paiement confirmé':order.payment_status==='pending'?'Paiement attendu':'Paiement : non projeté'));
         if(Number(order.incidents_open)>0)detail.append(make('p','notice warn',String(order.incidents_open)+' incident(s) ouvert(s)'));
         const items=make('details','v44-counter-articles');items.append(make('summary','', 'Articles et références ('+String((order.items||[]).length)+')'));
@@ -225,6 +230,8 @@
           const open=button(candidate==='cash'?'Vérifier l’encaissement':'Préparer la remise');
           open.dataset.counterOrder=order.reference;
           open.addEventListener('click',()=>openCounterOrder(order.reference,candidate));
+          const hint=make('small','v44-counter-next',candidate==='cash'?'Encaissement à vérifier':'Remise à préparer');
+          phase.after(hint);
           detail.append(open);
         }
         if((order.items||[]).length)detail.append(items);
@@ -246,10 +253,17 @@
           if(!Array.isArray(data.orders)||data.offset!==offset||data.limit!==30||typeof data.has_more!=='boolean')throw Error('Lecture incohérente');
           for(const order of data.orders)rows.append(card(order));
           summary.textContent=data.orders.length?(offset+1)+'–'+(offset+data.orders.length)+' commandes affichées':'Aucune commande dans ce périmètre.';
+          if(exactHistory){
+            // History links open only the requested dossier, never a partial
+            // match or a physical pickup action. Identity stays closed.
+            const matches=[...rows.children].filter(row=>row.dataset.trackingOrder===exactHistory);
+            if(matches.length===1){const dossier=matches[0].querySelector('[data-v44-counter-dossier]');if(dossier)dossier.open=true;}
+            else summary.textContent+=' · Référence exacte non retrouvée sur cette page.';
+          }
           prev.disabled=offset===0;next.disabled=!data.has_more;
         }catch(e){if(seq===trackingRevision&&tab()==='tracking'&&trackingSlot===slot)summary.textContent='Suivi indisponible. Réessayez la recherche.';}
       }
-      form.addEventListener('submit',ev=>{ev.preventDefault();reference=input.value.trim();status=select.value;offset=0;load();});
+      form.addEventListener('submit',ev=>{ev.preventDefault();exactHistory='';reference=input.value.trim();status=select.value;offset=0;load();});
       prev.addEventListener('click',()=>{offset=Math.max(0,offset-30);load();});
       next.addEventListener('click',()=>{offset+=30;load();});
       load();
@@ -324,12 +338,19 @@
     v43Funds = () => status('Caisse & dépôts', '<a class="btn" href="/admin#cash" target="_blank" rel="noopener">Ouvrir la garde cash</a>');
     v43History = () => {
       const handed=orders().filter(order=>trackingNumber(order.facts?.handed)>0);
-      const handoff=handed.length ? '<ul>'+handed.map(order=>'<li><strong>'+esc(order.ref)+'</strong> · '+esc(order.facts.handed)+' unité(s) remise(s)'+(trackingNumber(order.facts.ready)>0?' · '+esc(order.facts.ready)+' disponible(s)':'')+'</li>').join('')+'</ul>' : '<p>Aucune remise attestée dans cette lecture.</p>';
-      return status('Remises client · lecture des commandes', '<p class="muted">Quantités attestées dans la projection actuelle ; ce registre ne constitue pas un journal exhaustif des événements.</p>'+handoff) +
-        status('Encaissements attestés', state._relay.reads?.collections === true
-          ? (state.v43.cash.length ? list(state.v43.cash.map(row => esc(row.ref) + ' · ' + esc(amountLabel(row.amount)))) : '<p>Aucun encaissement dans cette lecture.</p>')
-          : '<p>Encaissements non projetés.</p>');
+      const refLink=ref=>trackingAccess
+        ? '<button type="button" class="v44-history-link" data-v44-history-reference="'+esc(ref)+'">'+esc(ref)+'</button>'
+        : esc(ref);
+      const table=(headers,rows,empty)=>rows.length
+        ? '<div class="v44-history-table-wrap"><table class="v44-business-table"><thead><tr>'+headers.map(label=>'<th scope="col">'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr data-v44-history-row>'+row.map(value=>'<td>'+value+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+        : '<p>'+esc(empty)+'</p>';
+      return '<section class="card" data-v44-relay-history><h1>Historique</h1><p class="muted">Lectures attestées du relais · ce registre ne constitue pas un journal exhaustif des événements.</p><label>Rechercher une référence <input type="search" data-v44-history-filter placeholder="Référence de commande" autocomplete="off"></label>'+
+        '<h2>Remises client</h2>'+table(['Commande','Unités remises','Unités disponibles'],handed.map(order=>[refLink(order.ref),esc(numberLabel(order.facts.handed)),esc(numberLabel(order.facts.ready))]),'Aucune remise attestée dans cette lecture.')+
+        '<h2>Encaissements attestés</h2>'+(state._relay.reads?.collections === true
+          ? table(['Commande','Montant'],state.v43.cash.map(row=>[refLink(row.ref),esc(amountLabel(row.amount))]),'Aucun encaissement dans cette lecture.')
+          : '<p>Encaissements non projetés.</p>')+'</section>';
     };
+
     v43AssistPanel = () => '';
     pickupClientDemo = () => '';
     relayBoxes = () => S.boxes;
@@ -380,6 +401,7 @@
 
     render = function () {
       project();
+      if(!physical())scannerEnabled=false;
       nativeRender();
       app.dataset.v44MockView=tab();
       app.dataset.v44RelayCounter=['tracking','desk','cash','pickup'].includes(tab())?'true':'false';
@@ -485,6 +507,12 @@
         if (button.dataset.do === 'v43-cash-open' && !orders().some(order => order.ref === button.dataset.id && order.cashPending === true)) { button.remove(); return; }
         if (!readActions.has(button.dataset.do) && !window.V43HubGestures.has(button.dataset.do)) button.remove();
       });
+      if(tab()==='history'){
+        const history=app.querySelector('[data-v44-relay-history]');
+        const input=history?.querySelector('[data-v44-history-filter]');
+        input?.addEventListener('input',()=>{const query=input.value.trim().toLocaleLowerCase('fr');for(const row of history.querySelectorAll('[data-v44-history-row]'))row.hidden=!row.firstElementChild.textContent.toLocaleLowerCase('fr').includes(query);});
+        history?.addEventListener('click',event=>{const link=event.target.closest('[data-v44-history-reference]');if(!link||!trackingAccess||tab()!=='history')return;historyReference=link.dataset.v44HistoryReference;action('v43-tab','tracking',link);});
+      }
       if (tab() === 'sav') mountSav();
       else savSlot = null;
       if (tab() === 'tracking') {
@@ -497,6 +525,11 @@
     };
 
     action = (name, id, button) => {
+      // A history snapshot is never an operational authorization. Route
+      // any legacy tab intent through the guarded fresh-reader transition.
+      if(state._relay.historyOnly&&name==='relay-tab')return action('v43-tab',id,button);
+      if(state._relay.historyOnly&&name!=='v43-tab'&&name!=='v43-back-client')return;
+      if(['phone-toggle','phone-resume','phone-submit'].includes(name)&&!physical())return;
       if (window.V43HubGestures.has(name)) {
         const order = orders().find(row => row.ref === id);
         if (name === 'v43-confirm-cash' && (tab() !== 'cash' || id !== v43SelectedOrder || !order || order.cashPending !== true || order.paid ||
@@ -520,12 +553,12 @@
           v43Client=null;v43SelectedOrder=null;v43Query='';v43Receipt=null;v43Assist=false;
           render();return;
         }
-        if(tab()==='tracking'){
+        if(tab()==='tracking'||state._relay.historyOnly){
           openingOperation=true;
           trackingRevision++;
           if(trackingSlot)trackingSlot.textContent='Lecture du poste opérationnel…';
           trackingSlot=null;
-          Promise.resolve(trackingAccess.load()).then(()=>{
+          Promise.resolve(trackingAccess.load(id)).then(()=>{
             S.relayTab=id;scannerEnabled=false;render();
           }).catch(()=>{tell('Lecture du poste impossible. Réessayez.',true);render();})
             .finally(()=>{openingOperation=false;});
@@ -546,7 +579,7 @@
       }
       return nativeAction(name, id, button);
     };
-    processPhoneScan = () => $('#phoneScan') && action('phone-submit', '', app.querySelector('[data-do="phone-submit"]'));
+    processPhoneScan = () => physical() && $('#phoneScan') && action('phone-submit', '', app.querySelector('[data-do="phone-submit"]'));
     $('#actor').replaceChildren(new Option(state._relay.label, 'relay'));
     $('#actor').disabled = true;
     if ($('#market')) $('#market').disabled = true;

@@ -8,7 +8,11 @@ const denied=()=>{main.innerHTML='<section class="panel" data-v43-denied><h2>Acc
 async function draw(){const v=++version;try{const next=await window.V43B5Adapter.load(url=>{if(v!==version)throw Error('Périmètre modifié');return fetchJson(url);},{caps,id,market,tab,selected,orderReference,clientId});if(v!==version)return;if(next.denied){state=null;denied();return;}state=next;caps=state.caps;renderState();mountRmExtras();}catch(e){if(v===version){state=null;denied();}}}
 /** RM04 : registre des partenaires du marché (partners.read / partners.manage), sous Certifications / prestataires. */
 function mountRmExtras(){const A=window.V44PartnersActions;if(id!=='providers'||!A||!state)return;let host=document.getElementById('rm-partners-actions');if(!host){host=document.createElement('div');host.id='rm-partners-actions';document.body.appendChild(host);}if(host.dataset.mounted)return;host.dataset.mounted='1';A.mount({host,fetchFn:fetch.bind(window),caps:state.caps}).catch(()=>{host.textContent='Registre des partenaires non disponible.';});}
-function renderState(){const ref=window.V43B5Reference({...state,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;
+function renderState(){
+ const localQuery=id==='users'?query.trim().toLocaleLowerCase('fr'):'';
+ const localRows=localQuery&&Array.isArray(state.localRows)?state.localRows.filter(row=>row.some(value=>String(value??'').toLocaleLowerCase('fr').includes(localQuery))):state.localRows;
+ main.dataset.compactMarket=state.market;
+ const ref=window.V43B5Reference({...state,localRows,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;
 // Restore only the existing delegated management entry points. Their dialogs re-read actor, assignment, capabilities and mutation proofs.
 for(const control of main.querySelectorAll?.('[data-b5-market-control],[data-b5-doc-guide]')||[]) control.remove();
 for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
@@ -19,6 +23,11 @@ for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
 }
 if(id==='users'){
  if(state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
+ const search=main.querySelector('[data-b5-user-query]');
+ if(search){
+  search.placeholder='Nom, e-mail, profil, code relais…';
+  search.setAttribute('aria-label','Rechercher un utilisateur ou une équipe locale');
+ }
  mountUserRegisters();
 }
 if(id==='providers'&&state.central&&Array.isArray(state.certificationRows))mountCertificationGroups();
@@ -550,6 +559,12 @@ function mountNativeUserEntries(){
   if(!name||name.textContent!==u.name)continue;
   const button=document.createElement('button');button.type='button';button.className='km-user-identity';button.textContent=u.name;
   button.dataset.b5CentralUsers=u.id;name.replaceWith(button);
+  if(u.relayAssignment){
+   const binding=document.createElement('small');binding.className='km-user-relay-binding';
+   const a=u.relayAssignment;
+   binding.textContent=[a.market_code,a.short_code,a.name,a.is_active===false?'Relais suspendu':null].filter(Boolean).join(' · ');
+   identity.append(binding);
+  }
   const actions=tr.querySelector('.l5-user-actions');
   if(actions){actions.replaceChildren();const info=document.createElement('span');info.className='muted';info.textContent=u.role==='market_operator'?'Affectations et sécurité dans la fiche':'Consulter la fiche';actions.append(info);}
  }
@@ -591,15 +606,40 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
  const endpoint='/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/market-scopes';
  const read=async()=>{const r=await guardedFetch(endpoint,options),data=r.ok?await r.json():null;if(!current()||data?.user?.id!==selectedUser.id||!Array.isArray(data.active)||!Array.isArray(data.history))throw Error('Fiche utilisateur indisponible.');return data;};
  const detail=add(root,'section');detail.className='km-central-user-detail';
+ // Preserve the actual writer DOM and recovery guards; only disclose an
+ // action when requested. A pending action cannot change disclosure.
+ const contextual=(parent,label,cls='km-central-user-section')=>{
+  const section=add(parent,'details');section.className=cls+' km-user-context-action';
+  const summary=add(section,'summary',label);
+  summary.addEventListener('click',event=>{
+   if(busy||uncertain){event.preventDefault();return;}
+   const clearSecrets=panel=>panel.querySelectorAll('input[type="password"]').forEach(input=>{input.value='';});
+   if(section.open)clearSecrets(section);
+   else for(const other of parent.querySelectorAll(':scope > .km-user-context-action[open]')){
+    if(other!==section){clearSecrets(other);other.open=false;}
+   }
+  });
+  return section;
+ };
  const render=async()=>{
   const data=await read();if(!current())return;
   detail.replaceChildren();add(detail,'h2',data.user.full_name||data.user.email);add(detail,'p',data.user.email);const roleText=add(detail,'p','Profil : '+(labels[data.user.role]||'Profil non reconnu'));roleText.title=data.user.role||'';add(detail,'p',selectedUser.state);
   if(data.user.email==='deleted_'+data.user.id+'@komerce.deleted'){add(detail,'p','Compte anonymisé définitivement · accès désactivé.');return;}
-  add(detail,'h3','Affectations actives');
-  const list=add(detail,'ul');list.setAttribute('aria-label','Affectations actives');if(!data.active.length)add(list,'li','Aucune affectation active.');
+  add(detail,'h3','Délégations de marché');
+  const list=add(detail,'ul');list.setAttribute('aria-label','Affectations actives');if(!data.active.length)add(list,'li',data.user.role==='market_operator'?'Aucune délégation de marché active.':'Aucune délégation de marché enregistrée pour ce profil.');
+  if(data.user.role==='agent_relais'){
+   const a=data.user.relay_assignment;
+   const box=add(detail,'section');box.className='km-user-relay-binding';
+   add(box,'h3','Rattachement opérationnel');
+   if(a&&a.market_code&&a.relais_id){
+    add(box,'p','Marché : '+a.market_code);
+    add(box,'p','Relais : '+[a.short_code,a.name].filter(Boolean).join(' · '));
+    add(box,'p',a.is_active===true?'Relais actif':a.is_active===false?'Relais suspendu':'État du relais non projeté');
+   }else add(box,'p','Rattachement au relais non projeté.');
+  }else if(data.user.role==='agent_hub')add(detail,'p','Le rattachement opérationnel au Hub relève du référentiel des équipes locales. Cette lecture ne certifie pas son absence.');
   for(const scope of data.active)add(list,'li',scope.market_code+' · '+(scope.scope_role==='manager'?'Gestion':scope.scope_role==='viewer'?'Lecture':scope.scope_role));
   if(data.user.id!==actor){
-   const profile=add(detail,'section');profile.className='km-central-user-section';add(profile,'h3','Modifier le profil');
+   const profile=contextual(detail,'Modifier le profil');
    const roleChoices=Object.entries(labels).filter(([key])=>key!=='support');
    const role=select(profile,'Nouveau profil',roleChoices);role.value=data.user.role;
    const group=add(profile,'fieldset');add(group,'legend','Marchés du nouveau responsable');
@@ -615,9 +655,10 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
    });
   }else add(detail,'p','Modification de votre propre profil indisponible.');
   if(data.user.id!==actor){
-   const security=add(detail,'section');security.className='km-central-user-section';add(security,'h3','Sécurité du compte');
+   const security=detail;
    if(selectedUser.state==='Activation non requise'){
-    const form=add(security,'form'),password=field(form,'Nouveau mot de passe','password',72);
+    const reset=contextual(security,'Réinitialiser le mot de passe');
+    const form=add(reset,'form'),password=field(form,'Nouveau mot de passe','password',72);
     password.autocomplete='new-password';password.minLength=8;password.pattern='(?=.*[A-Z])(?=.*[0-9]).{8,}';
     const again=field(form,'Confirmer le mot de passe','password',72);again.autocomplete='new-password';
     const send=add(form,'button','Réinitialiser le mot de passe');send.type='submit';send.className='button';
@@ -629,7 +670,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
     });
    }else add(security,'p','Compte non activé : utiliser le circuit d’invitation.');
    if(data.user.role!=='admin'){
-    const removal=add(security,'section');removal.className='km-central-user-danger';add(removal,'h3','Suppression du compte');
+    const removal=contextual(security,'Anonymiser le compte','km-central-user-danger');
     add(removal,'p','Anonymisation définitive : accès désactivé, coordonnées effacées et historique conservé. Aucune suppression physique.');
     const confirm=field(removal,'Saisir l’adresse e-mail du compte pour confirmer','text',254);
     btn(removal,'Anonymiser définitivement',()=>{
@@ -641,7 +682,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
   }
   if(data.user.role!=='market_operator')return;
   if(markets.length){
-   const assignment=add(detail,'section');assignment.className='km-central-user-section';add(assignment,'h3','Gérer les affectations');
+   const assignment=contextual(detail,'Gérer les affectations');
    const code=select(assignment,'Marché',markets.map(m=>[m.code,m.name?m.name+' · '+m.code:m.code]));
    const level=select(assignment,'Niveau',[['viewer','Lecture'],['manager','Gestion']]);
    btn(assignment,'Enregistrer l’affectation',()=>run(async()=>{await write(endpoint,'POST',{market_code:code.value,scope_role:level.value});await render();msg.textContent='Affectation enregistrée et relue.';}));
@@ -669,8 +710,8 @@ async function openCentralUsers(panel=main,selection='invite'){
   dialog=document.createElement('dialog');
   dialog.className='km-central-users-dialog';dialog.dataset.mode=selectedUser?'detail':'invite';dialog.setAttribute('aria-label',selectedUser?'Fiche utilisateur':'Invitation et affectation');
   const root=document.createElement('div'),close=document.createElement('button');root.className='km-central-user-content';
-  close.type='button';close.className='button';close.textContent='Fermer';
-  const heading=document.createElement('p');heading.textContent='Administration centrale · tous marchés autorisés.';
+  close.type='button';close.className='button km-user-dialog-close';close.textContent='×';close.setAttribute('aria-label','Fermer');
+  const heading=document.createElement('strong');heading.textContent=selectedUser?'Fiche utilisateur':'Invitation et affectation';
   const actor=await centralIdentity();
   const status=document.createElement('p');status.setAttribute('role','status');
   const pending=JSON.parse(window.localStorage.getItem(centralJournal(actor))||'null');

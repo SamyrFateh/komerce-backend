@@ -31,3 +31,14 @@ describe('RM5712 t2-1 partenaire : types et île', () => {
     expect(sql).toMatch(/ALTER COLUMN island DROP DEFAULT/);
   });
 });
+
+test('manual sourcing supplier type is added by migration 500 and accepted by the audit',()=>{
+ const sql=fs.readFileSync(path.join(root,'migrations/500_partners_allow_manual_sourcing.sql'),'utf8');
+ const types=[...sql.matchAll(/'([a-z_0-9]+)'/g)].map(m=>m[1]);
+ expect(types).toEqual(['relais_simple','relais_showroom','partenaire_avance','atelier_couture','artisan_retouche','franchise_s5','sourcing']);
+ for(const t of dbTypes)expect(types).toContain(t);
+ expect(admin.createPartner.body.validate({name:'RECETTE-V44',partner_type:'sourcing',country_code:'KM'}).error).toBeUndefined();
+ expect(sql).not.toMatch(/\b(?:UPDATE|DELETE|INSERT)\s+(?:INTO\s+|FROM\s+)?(?:public\.)?partners\b/i);
+ const audit=fs.readFileSync(path.join(root,'scripts/audit-sourcing.js'),'utf8');
+ expect(audit).toContain("'atelier_couture', 'artisan_retouche', 'franchise_s5', 'sourcing'");
+});

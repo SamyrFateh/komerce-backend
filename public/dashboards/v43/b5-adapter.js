@@ -16,8 +16,9 @@ function projectUsers(raw,market,codes){
  if(!Array.isArray(raw))return null;
  return raw.filter(u=>STAFF_ROLES.includes(u.role)).map(u=>{
    const scopes=Array.isArray(u.market_scopes)?u.market_scopes.map(s=>s.market_code).filter(c=>codes.includes(c)):[];
-   return {...(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(u.id||'')?{id:u.id}:{}),name:u.full_name??NP,email:u.email??NP,role:u.role,scopes,state:u.id&&u.email==='deleted_'+u.id+'@komerce.deleted'?'Compte anonymisé':u.account_activation_required===true?'Activation requise':u.account_activation_required===false?'Activation non requise':NP};
- }).filter(u=>market==='ALL'||u.scopes.includes(market));
+   const assignment=u.role==='agent_relais'&&u.relay_assignment&&codes.includes(u.relay_assignment.market_code)?u.relay_assignment:null;
+   return {...(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(u.id||'')?{id:u.id}:{}),name:u.full_name??NP,email:u.email??NP,role:u.role,scopes,...(assignment?{relayAssignment:assignment}:{}),state:u.id&&u.email==='deleted_'+u.id+'@komerce.deleted'?'Compte anonymisé':u.account_activation_required===true?'Activation requise':u.account_activation_required===false?'Activation non requise':NP};
+ }).filter(u=>market==='ALL'||u.scopes.includes(market)||u.relayAssignment?.market_code===market);
 }
 function projectTeams(raw,codes){
  if(raw?.authority!=='dashboard_global_access_grants'||!Array.isArray(raw.markets))return null;
