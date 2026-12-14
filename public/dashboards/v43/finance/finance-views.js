@@ -13,7 +13,13 @@
   const day = d => (d ? esc(String(d).slice(0, 10)) : NP);
   const STATE = { DECLARED: 'Déclaré', AWAITING_PROOF: 'Preuve attendue', TO_CONTROL: 'À contrôler', ACCEPTED: 'Transfert accepté', ACCEPTED_PARTIAL: 'Transfert partiel accepté', REFUSED: 'Refusée', CLOSED: 'Réception finale contrôlée', CONTROL_REJECTED: 'Contrôle rejeté', pending: 'En attente', verified: 'Vérifié', disputed: 'Contesté', PAID: 'Payé', ISSUED: 'Émise', OUTSTANDING: 'Dû', requires_action: 'À traiter' };
   const st = s => (s == null ? NP : esc(STATE[s] || s));
-  const tbl = (cols, rows) => '<div class="sheet"><table class="table"><thead><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + cols.length + '">Aucune ligne</td></tr>') + '</tbody></table></div>';
+  const tbl = (cols, rows) => {
+    const shell=isV44Shell();
+    const numeric=label=>/^(Montant(?: |$)|EUR(?: |$)|KMF(?: |$)|Mouvements$|Déclaré$|Reçu$|Contrôlé$|Écart$|Garde$|Reste dû)/.test(label);
+    const cell=(tag,value,i)=>'<'+tag+(shell?(tag==='th'?' scope="col"':' data-label="'+esc(cols[i])+'"')+(numeric(cols[i])?' class="km-number"':''):'')+'>'+value+'</'+tag+'>';
+    return '<div class="sheet'+(shell?' km-business-register':'')+'"><table class="table'+(shell?' km-business-table':'')+'"><thead><tr>'+cols.map((c,i)=>cell('th',esc(c),i)).join('')+'</tr></thead><tbody>'+
+      (rows.length?rows.map(r=>'<tr>'+r.map((c,i)=>cell('td',c,i)).join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'">Aucune ligne</td></tr>')+'</tbody></table></div>';
+  };
   const panel = components.panel;
   const isV44Shell=()=>root.parent!==root&&root.location&&new URLSearchParams(root.location.search||'').get('v44_shell')==='1';
   function canOpenOrder(s,reference){
