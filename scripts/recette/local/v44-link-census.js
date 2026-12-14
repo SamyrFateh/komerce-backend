@@ -21,7 +21,7 @@ function classify(c){
  if(c.inForm||a['data-w']!==undefined||a.type==='submit'||/déconnect|scanner|identité|confirmer|valider|enregistrer|supprimer|annuler la|payer|rembourser|créer|envoyer|prendre en charge|résoudre|reporter/i.test(label))return 'BUSINESS_ACTION_NOT_EXECUTED';
  // Counter tasks may initiate physical pickup; do not activate them in a read-only census.
  if(a['data-counter-order']!==undefined)return 'BUSINESS_ACTION_NOT_EXECUTED';
- if(a['data-v44-history-reference']!==undefined||a['data-b5-central-users']!==undefined)return 'NAVIGATION';
+ if(['data-v44-history-reference','data-b5-central-users','data-b5-market-open','data-b5-market-back','data-b5-market-tab'].some(k=>a[k]!==undefined))return 'NAVIGATION';
  if(a['data-do']==='view'||a['data-do']==='open'||a['data-do']==='v43-tab')return 'NAVIGATION';
  if(['back','next','previous','retry'].includes(a['data-record-command']))return 'NAVIGATION';
  if(['registry','taxonomy','product','status','market-tab','back','page','reset'].includes(a['data-catalog-read']))return 'NAVIGATION';
@@ -29,7 +29,7 @@ function classify(c){
  if(c.classes?.some(k=>['kmc-v13-nav-button','kmc-v7-family','v44-object-link'].includes(k)))return 'NAVIGATION';
  if(a['data-km-click']&&/^(?:changePage|kmOpenDomain|shippingStation)\('[a-z_-]+'\)$/.test(a['data-km-click']))return 'NAVIGATION';
  if(a['data-km-nav']!==undefined||a.role==='tab'||[
- 'data-v44-mock-entry','data-v44-shipping-entry','data-v44-mobile-entry','data-hub-post-view','data-hub-task','data-v44-transport-view','data-v44-transport-filter','data-v44-customs-filter','data-v44-journey-ref','data-record-tab','data-record-ref','data-b4-open','data-record-po','data-catalog-tab','data-catalog-ref','data-catalog-queue-page','data-ops-phase','data-v43-signal','data-pilot-market','data-tab','data-counter-order','data-open-cost-detail','data-cockpit-select-product','data-cockpit-view-all'
+ 'data-v44-mock-entry','data-v44-shipping-entry','data-v44-mobile-entry','data-hub-post-view','data-hub-task','data-v44-transport-view','data-v44-transport-filter','data-v44-customs-filter','data-v44-journey-ref','data-record-tab','data-record-ref','data-b4-open','data-record-po','data-catalog-tab','data-catalog-ref','data-catalog-queue-page','data-ops-phase','data-v43-signal','data-pilot-market','data-tab','data-open-cost-detail','data-cockpit-select-product','data-cockpit-view-all'
  ].some(k=>a[k]!==undefined))return 'NAVIGATION';
  if(c.navContext||/^(ouvrir|voir|consulter|détail|retour|suivant|précédent|historique|rechercher|afficher|plus|moins|liste|menu)\b/i.test(label))return 'UNVERIFIED_CONTROL';
  return 'OTHER_CONTROL_NOT_EXECUTED';
@@ -43,7 +43,7 @@ function inspectDom(selector){
   return {index,tag,label,attrs,classes:[...n.classList],disabled:!!n.disabled||n.getAttribute('aria-disabled')==='true',inForm:!!n.closest('form,[data-wform]')&&!n.closest('[data-wform="readJourney"]'),navContext:!!n.closest('nav,.tabs,[role=tablist]'),persistent:!!n.closest('[data-v44-post-sidebar]'),open:tag==='summary'?!!n.parentElement.open:undefined,options:tag==='select'?[...n.options].filter(o=>!o.disabled).map(o=>({value:o.value,label:o.text})):undefined,value:tag==='select'?n.value:undefined};
  }).filter(Boolean);
  const headings=[...document.querySelectorAll('h1,h2,h3,[role=heading]')].filter(vis).map(n=>n.textContent.trim().replace(/\s+/g,' ').slice(0,160)).slice(0,100);
- return {controls,headings,unavailable:!!document.querySelector('[data-v43-denied],[data-v43-read-error],[data-v44-pending]'),ready:document.readyState==='complete'};
+ return {controls,headings,shellMarket:document.querySelector('[data-v44-post-sidebar]')?document.getElementById('market')?.value??null:null,unavailable:!!document.querySelector('[data-v43-denied],[data-v43-read-error],[data-v44-pending]'),ready:document.readyState==='complete'};
 }
 function controlIdentity(c){
  const attrs={...c.attrs};delete attrs['aria-current'];delete attrs['aria-pressed'];delete attrs['aria-selected'];
@@ -66,14 +66,14 @@ async function inspect(page){
    docs.push({frame,key,url,...d});
   }catch{inspectionFailed=true;}
  }
- const signature=stable(docs.map(d=>[d.key,d.headings,d.unavailable,d.controls.map(c=>[c.key,c.ordinal,c.disabled,c.open,c.value,c.attrs['aria-current'],c.attrs['aria-pressed'],c.attrs['aria-selected']])]));
+ const signature=stable(docs.map(d=>[d.key,d.headings,d.shellMarket,d.unavailable,d.controls.map(c=>[c.key,c.ordinal,c.disabled,c.open,c.value,c.attrs['aria-current'],c.attrs['aria-pressed'],c.attrs['aria-selected']])]));
  return {docs,signature,controls:docs.flatMap(d=>d.controls),unavailable:inspectionFailed||!docs.length||docs.some(d=>d.unavailable)||!page.url().startsWith(BASE+'/')||new URL(page.url()).pathname.includes('login')};
 }
 function withinMarket(c,market){
  if(!market)return true;
  const a=c.attrs||{};
  if(a['data-pilot-market']!==undefined&&a['data-pilot-market']!==market)return false;
- for(const k of ['data-market','data-market-code'])if(a[k]&&a[k]!==market)return false;
+ for(const k of ['data-market','data-market-code','data-b5-market-open','data-shipping-market','data-order-market'])if(a[k]&&a[k]!==market)return false;
  if(c.tag==='a'){
   try{
    const u=new URL(a.href,BASE),h=new URLSearchParams(u.hash.slice(1));
@@ -82,7 +82,11 @@ function withinMarket(c,market){
  }
  return true;
 }
+function marketDrift(snapshot,market){
+ return !!market&&(snapshot.docs||[]).some(d=>d.shellMarket!==null&&d.shellMarket!==undefined&&d.shellMarket!==market);
+}
 function edgeList(snapshot,market=null){
+ if(marketDrift(snapshot,market))return [];
  const out=[];
  for(const c of snapshot.controls){
   if(c.kind==='MARKET_SELECTOR'){
@@ -139,7 +143,8 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
  async function register(p,s,trail,label){
   if(states.has(s.signature))return states.get(s.signature);
   const state=s.signature;
-  const row={linkCensus:true,kind:'SCREEN',actor:tag,role,key:state,state,label:label||s.docs.flatMap(d=>d.headings).slice(0,3).join(' · ')||'Accueil',verdict:s.unavailable?'FAIL':'CAPTURED_NOT_VISUALLY_REVIEWED',views:[],inventory:s.controls.map(c=>({label:c.label,kind:c.kind,frame:c.frame,key:c.key,ordinal:c.ordinal}))};
+  const drift=marketDrift(s,market);
+  const row={linkCensus:true,kind:'SCREEN',actor:tag,role,key:state,state,label:label||s.docs.flatMap(d=>d.headings).slice(0,3).join(' · ')||'Accueil',verdict:s.unavailable||drift?'FAIL':'CAPTURED_NOT_VISUALLY_REVIEWED',...(drift?{reason:'SHELL_MARKET_DRIFT'}:{}),views:[],inventory:s.controls.map(c=>({label:c.label,kind:c.kind,frame:c.frame,key:c.key,ordinal:c.ordinal}))};
   states.set(state,row);report.rows.push(row);
   for(const size of sizes){
    try{
@@ -162,8 +167,8 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
   await root.setViewportSize(sizes[0]);
   const response=await root.goto(entryPath);if(response?.headers()['x-admin-generation']!=='v44-r0')throw Error('NOT_V44');
   await root.locator('#v44-r0-curtain').waitFor({state:'detached'});
-  let p=root;await settle(p,screenPause);
-  for(const e of trail){p=await apply(p,e);await settle(p,screenPause);}
+  let p=root;if(marketDrift(await settle(p,screenPause),market))throw Error('SHELL_MARKET_DRIFT');
+  for(const e of trail){p=await apply(p,e);if(marketDrift(await settle(p,screenPause),market))throw Error('SHELL_MARKET_DRIFT');}
   return p;
  }
  const initial=await settle(root,screenPause);await register(root,initial,[],'Accueil du profil');
@@ -256,4 +261,4 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
  for(const p of context.pages())if(p!==root)await p.close();
  flush();
 }
-module.exports={runActor,reportHtml,classify,controlIdentity,edgeList,withinMarket};
+module.exports={runActor,reportHtml,classify,controlIdentity,edgeList,withinMarket,marketDrift};
