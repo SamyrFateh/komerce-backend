@@ -394,6 +394,7 @@
 
     render = function () {
       project();
+      if(!physical())scannerEnabled=false;
       nativeRender();
       app.dataset.v44MockView=tab();
       app.dataset.v44RelayCounter=['tracking','desk','cash','pickup'].includes(tab())?'true':'false';
@@ -517,6 +518,7 @@
     };
 
     action = (name, id, button) => {
+      if(['phone-toggle','phone-resume','phone-submit'].includes(name)&&!physical())return;
       if (window.V43HubGestures.has(name)) {
         const order = orders().find(row => row.ref === id);
         if (name === 'v43-confirm-cash' && (tab() !== 'cash' || id !== v43SelectedOrder || !order || order.cashPending !== true || order.paid ||
@@ -566,7 +568,7 @@
       }
       return nativeAction(name, id, button);
     };
-    processPhoneScan = () => $('#phoneScan') && action('phone-submit', '', app.querySelector('[data-do="phone-submit"]'));
+    processPhoneScan = () => physical() && $('#phoneScan') && action('phone-submit', '', app.querySelector('[data-do="phone-submit"]'));
     $('#actor').replaceChildren(new Option(state._relay.label, 'relay'));
     $('#actor').disabled = true;
     if ($('#market')) $('#market').disabled = true;
