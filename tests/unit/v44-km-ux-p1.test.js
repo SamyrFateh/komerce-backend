@@ -41,3 +41,29 @@ describe('V44 KM desktop UX: preserve business authority',()=>{
   expect(census.classify({tag:'button',attrs:{'data-v44-history-reference':'X'},label:'X'})).toBe('NAVIGATION');
  });
 });
+
+describe('V44 actual physical relay binding in administration',()=>{
+ const adapter=require('../../public/dashboards/v43/b5-adapter');
+ const caps={role:'admin',central:true,destinations:['users'],markets:[{market_code:'KM'},{market_code:'CM'}]};
+ const assignment={relais_id:'11111111-1111-4111-8111-111111111111',short_code:'IT01',name:'Relais KM',market_code:'KM',is_active:true};
+ const rows=[
+  {id:'22222222-2222-4222-8222-222222222222',role:'agent_relais',full_name:'Agent KM',email:'km@example.invalid',market_scopes:[],relay_assignment:assignment},
+  {id:'33333333-3333-4333-8333-333333333333',role:'agent_relais',full_name:'Agent CM',email:'cm@example.invalid',market_scopes:[],relay_assignment:{...assignment,market_code:'CM'}},
+  {id:'44444444-4444-4444-8444-444444444444',role:'agent_hub',full_name:'Agent Hub',email:'hub@example.invalid',market_scopes:[],relay_assignment:assignment}
+ ];
+ test('KM filter includes physical relay, never grants or misattributes delegation',()=>{
+  const state=adapter.build({caps,id:'users',market:'KM',data:{users:rows}});
+  expect(state.users).toHaveLength(1);
+  expect(state.users[0]).toMatchObject({name:'Agent KM',scopes:[],relayAssignment:assignment});
+  expect(adapter.build({caps,id:'users',market:'CM',data:{users:rows}}).users.map(u=>u.name)).toEqual(['Agent CM']);
+  expect(adapter.build({caps,id:'users',market:'ALL',data:{users:rows}}).users.find(u=>u.role==='agent_hub').relayAssignment).toBeUndefined();
+ });
+ test('search finds the agent by the actual relay reference without fabricating a delegated scope',()=>{
+  const window={};vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v43/users/b5-reference.js'),'utf8'),{window});
+  const state=adapter.build({caps,id:'users',market:'KM',data:{users:rows}});
+  const ref=window.V43B5Reference({...state,query:'IT01',title:'Utilisateurs',subtitle:''});
+  expect(ref.body()).toContain('Agent KM');
+  expect(ref.body()).not.toContain('Agent CM');
+  expect(window.V43B5Reference({...state,query:'absent',title:'Utilisateurs',subtitle:''}).body()).not.toContain('Agent KM');
+ });
+});
