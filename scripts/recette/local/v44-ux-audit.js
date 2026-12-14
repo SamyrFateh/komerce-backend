@@ -81,14 +81,19 @@ async function run({env,identity,attest}){
      await ctx.route('**/*',async route=>{
       const r=route.request(),u=new URL(r.url());
       if(u.origin!==BASE){external++;return route.abort();}
+      // Same exclusion as the staging audit: this legacy GET is not read-only.
+      if(u.pathname==='/api/admin/economic/executive'){
+       blocked.push({method:r.method(),path:redact(u),reason:'LEGACY_GET_WRITER_BLOCKED'});return route.abort();
+      }
       if(['GET','HEAD','OPTIONS'].includes(r.method()))return route.continue();
       let b;try{b=r.postDataJSON()}catch{}
       if(login&&r.method()==='POST'&&u.pathname==='/api/auth/login'&&b?.email===actor.email&&b.password===vault[actor.email].password){login=false;return route.continue();}
       blocked.push({method:r.method(),path:redact(u)});return route.abort();
      });
-     phase='create-page';page=await ctx.newPage();page.setDefaultTimeout(12000);
-     page.on('pageerror',()=>errors.push('PAGE_ERROR'));
-     page.on('response',r=>{const u=new URL(r.url());if(u.origin===BASE&&r.status()>=400&&u.pathname.startsWith('/api/'))http.push({path:redact(u),status:r.status()});});
+     // Track every document, including contextual popups.
+     ctx.on('page',p=>{p.setDefaultTimeout(12000);p.on('pageerror',()=>errors.push('PAGE_ERROR'));});
+     ctx.on('response',r=>{const u=new URL(r.url());if(u.origin===BASE&&r.status()>=400&&u.pathname.startsWith('/api/'))http.push({path:redact(u),status:r.status()});});
+     phase='create-page';page=await ctx.newPage();
      phase='login-page';await page.goto('/login.html?next='+encodeURIComponent('/admin'));
      await page.locator('#email').fill(actor.email);await page.locator('#password').fill(vault[actor.email].password);
      phase='login-submit';const pending=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST');
