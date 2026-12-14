@@ -8,7 +8,11 @@ const denied=()=>{main.innerHTML='<section class="panel" data-v43-denied><h2>Acc
 async function draw(){const v=++version;try{const next=await window.V43B5Adapter.load(url=>{if(v!==version)throw Error('Périmètre modifié');return fetchJson(url);},{caps,id,market,tab,selected,orderReference,clientId});if(v!==version)return;if(next.denied){state=null;denied();return;}state=next;caps=state.caps;renderState();mountRmExtras();}catch(e){if(v===version){state=null;denied();}}}
 /** RM04 : registre des partenaires du marché (partners.read / partners.manage), sous Certifications / prestataires. */
 function mountRmExtras(){const A=window.V44PartnersActions;if(id!=='providers'||!A||!state)return;let host=document.getElementById('rm-partners-actions');if(!host){host=document.createElement('div');host.id='rm-partners-actions';document.body.appendChild(host);}if(host.dataset.mounted)return;host.dataset.mounted='1';A.mount({host,fetchFn:fetch.bind(window),caps:state.caps}).catch(()=>{host.textContent='Registre des partenaires non disponible.';});}
-function renderState(){const ref=window.V43B5Reference({...state,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;
+function renderState(){
+ const localQuery=id==='users'?query.trim().toLocaleLowerCase('fr'):'';
+ const localRows=localQuery&&Array.isArray(state.localRows)?state.localRows.filter(row=>row.some(value=>String(value??'').toLocaleLowerCase('fr').includes(localQuery))):state.localRows;
+ main.dataset.compactMarket=state.market;
+ const ref=window.V43B5Reference({...state,localRows,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;
 // Restore only the existing delegated management entry points. Their dialogs re-read actor, assignment, capabilities and mutation proofs.
 for(const control of main.querySelectorAll?.('[data-b5-market-control],[data-b5-doc-guide]')||[]) control.remove();
 for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
@@ -19,6 +23,11 @@ for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
 }
 if(id==='users'){
  if(state.central&&state.canManageUsers&&state.users)mountNativeUserEntries();
+ const search=main.querySelector('[data-b5-user-query]');
+ if(search){
+  search.placeholder='Nom, e-mail (identités), profil…';
+  search.setAttribute('aria-label','Rechercher un utilisateur ou une équipe locale');
+ }
  mountUserRegisters();
 }
 if(id==='providers'&&state.central&&Array.isArray(state.certificationRows))mountCertificationGroups();
@@ -598,8 +607,10 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
   const summary=add(section,'summary',label);
   summary.addEventListener('click',event=>{
    if(busy||uncertain){event.preventDefault();return;}
-   if(!section.open)for(const other of parent.querySelectorAll(':scope > .km-user-context-action[open]')){
-    if(other!==section)other.open=false;
+   const clearSecrets=panel=>panel.querySelectorAll('input[type="password"]').forEach(input=>{input.value='';});
+   if(section.open)clearSecrets(section);
+   else for(const other of parent.querySelectorAll(':scope > .km-user-context-action[open]')){
+    if(other!==section){clearSecrets(other);other.open=false;}
    }
   });
   return section;
