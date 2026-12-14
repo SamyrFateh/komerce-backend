@@ -19,6 +19,9 @@ function classify(c){
  if(c.tag==='summary')return 'NAVIGATION';
  if(c.tag==='select')return ['market','scope'].includes(a.id)||a['aria-label']==='Sélectionner le périmètre marché'?'MARKET_SELECTOR':'FORM_FIELD_NOT_CHANGED';
  if(c.inForm||a['data-w']!==undefined||a.type==='submit'||/déconnect|scanner|identité|confirmer|valider|enregistrer|supprimer|annuler la|payer|rembourser|créer|envoyer|prendre en charge|résoudre|reporter/i.test(label))return 'BUSINESS_ACTION_NOT_EXECUTED';
+ // Counter tasks may initiate physical pickup; do not activate them in a read-only census.
+ if(a['data-counter-order']!==undefined)return 'BUSINESS_ACTION_NOT_EXECUTED';
+ if(a['data-v44-history-reference']!==undefined||a['data-b5-central-users']!==undefined)return 'NAVIGATION';
  if(a['data-do']==='view'||a['data-do']==='open'||a['data-do']==='v43-tab')return 'NAVIGATION';
  if(['back','next','previous','retry'].includes(a['data-record-command']))return 'NAVIGATION';
  if(['registry','taxonomy','product','status','market-tab','back','page','reset'].includes(a['data-catalog-read']))return 'NAVIGATION';
@@ -66,12 +69,25 @@ async function inspect(page){
  const signature=stable(docs.map(d=>[d.key,d.headings,d.unavailable,d.controls.map(c=>[c.key,c.ordinal,c.disabled,c.open,c.value,c.attrs['aria-current'],c.attrs['aria-pressed'],c.attrs['aria-selected']])]));
  return {docs,signature,controls:docs.flatMap(d=>d.controls),unavailable:inspectionFailed||!docs.length||docs.some(d=>d.unavailable)||!page.url().startsWith(BASE+'/')||new URL(page.url()).pathname.includes('login')};
 }
-function edgeList(snapshot){
+function withinMarket(c,market){
+ if(!market)return true;
+ const a=c.attrs||{};
+ if(a['data-pilot-market']!==undefined&&a['data-pilot-market']!==market)return false;
+ for(const k of ['data-market','data-market-code'])if(a[k]&&a[k]!==market)return false;
+ if(c.tag==='a'){
+  try{
+   const u=new URL(a.href,BASE),h=new URLSearchParams(u.hash.slice(1));
+   for(const v of [u.searchParams.get('market'),u.searchParams.get('market_code'),h.get('market'),h.get('shippingMarket')])if(v&&v!==market)return false;
+  }catch{return false;}
+ }
+ return true;
+}
+function edgeList(snapshot,market=null){
  const out=[];
  for(const c of snapshot.controls){
   if(c.kind==='MARKET_SELECTOR'){
-   for(const option of c.options||[])if(option.value&&option.value!==c.value)out.push({...c,option:option.value,label:c.label+' · '+option.label,kind:'NAVIGATION'});
-  }else if(c.kind==='NAVIGATION'){
+   for(const option of c.options||[])if(option.value&&option.value!==c.value&&(!market||option.value===market))out.push({...c,option:option.value,label:c.label+' · '+option.label,kind:'NAVIGATION'});
+  }else if(c.kind==='NAVIGATION'&&withinMarket(c,market)){
    // Click even an active tab once, and distinguish an attested already-open view.
    out.push(c);
   }
@@ -114,7 +130,7 @@ function reportHtml(report,dir){
  const html='<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce V44 — revue des raccordements</title><style>body{font:15px system-ui;margin:24px;color:#21374a;background:#f5f7fa}h1,h2{color:#133b49}input{width:min(90%,560px);padding:10px}article{padding:14px;background:white;border:1px solid #d5dfe6;margin:12px 0;border-radius:8px}.shots{display:flex;flex-wrap:wrap;gap:12px}.shots a{display:grid;max-width:31%;min-width:140px;gap:5px}.shots img{max-width:100%;max-height:450px;object-fit:contain;object-position:top;border:1px solid #ccd7e0}table{background:white;border-collapse:collapse;width:100%}td,th{padding:8px;text-align:left;border-bottom:1px solid #e0e7eb;overflow-wrap:anywhere}a{color:#096b62}small{color:#607080}[hidden]{display:none!important}</style><h1>V44 — galerie des écrans et raccordements</h1><p>Commit '+esc(report.sha)+' · '+states.length+' états capturés · '+edges.length+' liens examinés. Une ouverture constatée ne vaut pas validation visuelle ni validation du geste métier.</p><p><a href="report.json">Rapport JSON et lacunes</a></p><label>Filtrer par profil, écran, lien ou verdict <input id="q" type="search"></label><h2>Couverture et lacunes</h2><ul>'+gaps+'</ul><h2>Raccordements</h2><table><thead><tr><th>Profil</th><th>Origine</th><th>Lien</th><th>Verdict</th><th>Destination</th><th>Preuve</th></tr></thead><tbody>'+links+'</tbody></table><h2>Galerie des états</h2>'+screenshots+'<script>document.getElementById("q").addEventListener("input",e=>{const q=e.target.value.toLowerCase();document.querySelectorAll("[data-filter]").forEach(n=>n.hidden=!n.dataset.filter.toLowerCase().includes(q))})</script></html>';
  fs.writeFileSync(path.join(dir,'index.html'),html);
 }
-async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked,errors,http}){
+async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked,errors,http,market=null,entryPath='/admin'}){
  const context=page.context(),root=page;
  const states=new Map(),queue=[],seenEdges=new Set(),visitedMenu=new Map();let currentPage=root;
  const start={blocked:blocked.length,errors:errors.length,http:http.length};
@@ -134,7 +150,7 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
   }
   await p.setViewportSize(sizes[0]);await p.waitForTimeout(screenPause);
   const scope=s.controls.filter(c=>c.kind==='MARKET_SELECTOR').map(c=>[c.frame,c.value]);
-  queue.push({state,trail,label:row.label,scope,edges:edgeList(s)});
+  queue.push({state,trail,label:row.label,scope,edges:edgeList(s,market)});
   // Unknown links are explicit coverage gaps, not automatically clicked.
   for(const c of s.controls.filter(c=>['UNVERIFIED_LINK','UNVERIFIED_CONTROL','OTHER_CONTROL_NOT_EXECUTED','EXTERNAL_NOT_VISITED','SENSITIVE_OR_ACTION_LINK','DISABLED'].includes(c.kind))){
    report.rows.push({linkCensus:true,kind:'LINK',actor:tag,role,key:c.key,from:state,sourceLabel:row.label,label:c.label,verdict:c.kind,views:[]});
@@ -144,7 +160,7 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
  async function replay(trail){
   for(const p of context.pages())if(p!==root)await p.close();
   await root.setViewportSize(sizes[0]);
-  const response=await root.goto('/admin');if(response?.headers()['x-admin-generation']!=='v44-r0')throw Error('NOT_V44');
+  const response=await root.goto(entryPath);if(response?.headers()['x-admin-generation']!=='v44-r0')throw Error('NOT_V44');
   await root.locator('#v44-r0-curtain').waitFor({state:'detached'});
   let p=root;await settle(p,screenPause);
   for(const e of trail){p=await apply(p,e);await settle(p,screenPause);}
@@ -199,7 +215,7 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
   for(const detail of await menu.locator('details').all())if(!await detail.evaluate(n=>n.open))await detail.locator(':scope > summary').click();
   return menu;
  }
- try{
+ if(sizes.some(s=>s.width<=390))try{
   await mobileHome();const menu=await mobileMenu();
   const links=await menu.locator('button').evaluateAll(ns=>ns.filter(n=>!!n.getClientRects().length&&n.textContent.trim()!=='Fermer').map(n=>({label:n.textContent.trim(),id:n.dataset.v44MobileEntry||null,disabled:n.disabled})));
   const menuState='mobile-menu';
@@ -240,4 +256,4 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
  for(const p of context.pages())if(p!==root)await p.close();
  flush();
 }
-module.exports={runActor,reportHtml,classify,controlIdentity,edgeList};
+module.exports={runActor,reportHtml,classify,controlIdentity,edgeList,withinMarket};
