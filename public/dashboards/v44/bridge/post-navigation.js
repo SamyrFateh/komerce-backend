@@ -190,7 +190,7 @@
   function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
     const doc = nav.ownerDocument;
     const allowed = new Set(destinations);
-    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k))})).filter(g=>g.keys.length);
+    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !(role==='finance' && k==='cash'))})).filter(g=>g.keys.length);
     const active = groups.find(g=>g.keys.includes(page)) || groups[0];
     const sidebar = doc.createElement('section');
     sidebar.dataset.v44PostSidebar = '';
@@ -251,7 +251,8 @@
       }));
     }
     extra.append(domains,items);
-    sidebar.append(heading,mainMenu,status,extra);
+    sidebar.append(heading,mainMenu,status);
+    if(groups.length)sidebar.append(extra);
     nav.replaceChildren(sidebar);
     nav.setAttribute('aria-label','Navigation principale');
     doc.body.classList.add('v44-post-shell');

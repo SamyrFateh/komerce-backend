@@ -315,7 +315,7 @@
       blocked=!!saved;
       root.replaceChildren();
       submitControls=[];
-      root.appendChild(text(doc,'h2',cls('kmc-workspace-title',''),'Règlements fournisseurs — Finance centrale'));
+      if(!split)root.appendChild(text(doc,'h2',cls('kmc-workspace-title',''),'Règlements fournisseurs — Finance centrale'));
       root.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Constater un débit déjà vérifié, après engagement et autorisation Hub. Aucun paiement externe déclenché.'));
       const feedback=text(doc,'p',cls('kmc-workspace-note','v4-status'),message);feedback.setAttribute('role','status');root.appendChild(feedback);
       if(saved){

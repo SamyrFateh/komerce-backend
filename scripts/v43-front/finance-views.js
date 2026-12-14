@@ -194,11 +194,63 @@
     };
     return { title: s.role === 'agent_relais' ? 'Caisse relais' : 'Poste finance', description: descriptions[tab] || 'Consulter le dossier et les opérations disponibles dans ce périmètre.' };
   }
+  // V44 Finance: one functional menu in the shell, contextual navigation only
+  // inside the current section. Reuse the native tabs, readers and writer mounts.
+  function financePostGroups(s) {
+    const posting = s.caps?.financePosting === true;
+    const scoped = s.market !== 'ALL';
+    const marketAccess = !!s.caps?.financeMarkets?.length;
+    const groups = [
+      {id:'post', title:'Mon poste', tabs: posting ? ['À valider'] : ['Synthèse']},
+      {id:'operations', title:'Mes opérations', tabs: marketAccess ? ['Garde cash', ...(posting?['Synthèse']:['À valider']), ...(s.rights.central?['PSP','Factures internes Hub']:[]), 'Détail de la garde'] : []},
+      {id:'exceptions', title:'Mes exceptions', tabs: marketAccess ? ['Rapprochements'] : []},
+      {id:'history', title:'Mon historique', tabs: marketAccess && s.rights.journal ? ['Journal & pièces','Clôtures & exports'] : []},
+    ];
+    const work=groups[0].tabs;
+    if (scoped && s.workspace) work.push('Gérer les remises');
+    if (root.V43CustodyReversalActions?.eligible(s)) work.push('Contre-écritures de garde');
+    if (root.V43MarketSettlementActions?.eligible(s)) work.push('Gérer les règlements marché');
+    if (scoped && posting) work.push('Gérer les factures Hub');
+    if (refundEligible(s)) work.push('Gérer les remboursements');
+    return groups;
+  }
+  function renderFinancePost(el,s,tab,period,ref) {
+    const groups=financePostGroups(s);
+    const group=groups.find(g=>g.tabs.includes(tab));
+    const label=group?.title || 'Finance';
+    const names={'À valider':'Paiements fournisseurs','Synthèse':'Synthèse financière','Gérer les remises':'Remises & garde','Gérer les règlements marché':'Règlements marché','Gérer les factures Hub':'Factures Hub à traiter','Rapprochements':'Rapprochements & écarts','Journal & pièces':'Journal & pièces'};
+    const scopes=s.scopes.length>1?'<label>Marché <select id="market">'+s.scopes.map(c=>'<option value="'+esc(c)+'"'+(c===s.market?' selected':'')+'>'+esc(c==='ALL'?'Tous marchés':c)+'</option>').join('')+'</select></label>':'<span class="pill">'+esc(s.market==='ALL'?'Finance centrale':s.market)+'</span>';
+    const controls=(tabs)=>tabs.map(t=>'<button type="button" data-tab="'+esc(t)+'"'+(t===tab?' class="on" aria-current="page"':'')+'>'+esc(names[t]||t)+'</button>').join('');
+    const contextual=group&&group.tabs.length>1?'<div class="tabs" aria-label="Rubriques de '+esc(label)+'">'+controls(group.tabs)+'</div>':'';
+    // The parent shell resolves native controls and waits for readback. Hidden
+    // controls are routing targets only; they are not another visible menu.
+    const routing=groups.flatMap(g=>g.tabs).filter(t=>!group||groupless(t,group,contextual));
+    function groupless(t,g,visible) {return !visible||!g.tabs.includes(t);}
+    let body;
+    if(tab==='À valider') body=valider(s);
+    else if(tab==='Synthèse') body=ref.kpi();
+    else if(tab==='Rapprochements'||tab==='Détail des rapprochements') body=rapprochements(s);
+    else if(tab==='PSP'||tab==='Détail PSP') body=DETAILS['Détail PSP'](s,period);
+    else if(tab==='Factures internes Hub'||tab==='Détail de la refacturation') body=factures(s);
+    else if(tab==='Journal & pièces') body=journal(s)+refundHistory(s);
+    else if(tab==='Clôtures & exports') body=closing(s);
+    else if(DETAILS[tab]) body=DETAILS[tab](s,period);
+    else body=ref.body();
+    el.innerHTML='<div class="heading" data-v44-finance-post><div class="grow"><h1>'+esc(label)+'</h1></div>'+scopes+'</div>'+contextual+'<div hidden aria-hidden="true" data-v44-finance-routing>'+controls(routing)+'</div><div data-v44-finance-content>'+body+'</div>';
+    // The frozen reference is still used for custody; its own navigation is
+    // not displayed inside the functional post.
+    el.querySelector('[data-v44-finance-content] .tabs')?.remove();
+    el.dataset.v44Finance='';
+    el.dataset.v44MockView=tab;
+    const slot=el.ownerDocument?.getElementById('other-actions');
+    if(slot)slot.replaceChildren();
+  }
   function render(el, s, tab, period) {
     const shell = !!root.location && new URLSearchParams(root.location.search).get('v44_shell') === '1';
     const post = shell ? postContext(s, tab) : null;
     if (post) s = { ...s, v44Post:true };
     const ref = root.V43FinanceReference(env(s, tab, period));
+    if (post && s.role === 'finance') return renderFinancePost(el,s,tab,period,ref);
     // Fonctions hors maquette (données serveur sans équivalent dans la référence) : accessibles ici, jamais ajoutées au corps des onglets de la référence.
     const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => !shell || k !== 'Journal & pièces').filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
     let heading = ref.heading();
@@ -238,6 +290,6 @@
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
     if (slot) slot.innerHTML = other; else el.innerHTML += other;
   }
-  const api = { render, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing, postContext };
+  const api = { render, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing, postContext, financePostGroups };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);
