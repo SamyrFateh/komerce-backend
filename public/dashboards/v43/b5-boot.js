@@ -591,15 +591,29 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
  const endpoint='/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/market-scopes';
  const read=async()=>{const r=await guardedFetch(endpoint,options),data=r.ok?await r.json():null;if(!current()||data?.user?.id!==selectedUser.id||!Array.isArray(data.active)||!Array.isArray(data.history))throw Error('Fiche utilisateur indisponible.');return data;};
  const detail=add(root,'section');detail.className='km-central-user-detail';
+ // Preserve the actual writer DOM and recovery guards; only disclose an
+ // action when requested. A pending action cannot change disclosure.
+ const contextual=(parent,label,cls='km-central-user-section')=>{
+  const section=add(parent,'details');section.className=cls+' km-user-context-action';
+  const summary=add(section,'summary',label);
+  summary.addEventListener('click',event=>{
+   if(busy||uncertain){event.preventDefault();return;}
+   if(!section.open)for(const other of parent.querySelectorAll(':scope > .km-user-context-action[open]')){
+    if(other!==section)other.open=false;
+   }
+  });
+  return section;
+ };
  const render=async()=>{
   const data=await read();if(!current())return;
   detail.replaceChildren();add(detail,'h2',data.user.full_name||data.user.email);add(detail,'p',data.user.email);const roleText=add(detail,'p','Profil : '+(labels[data.user.role]||'Profil non reconnu'));roleText.title=data.user.role||'';add(detail,'p',selectedUser.state);
   if(data.user.email==='deleted_'+data.user.id+'@komerce.deleted'){add(detail,'p','Compte anonymisé définitivement · accès désactivé.');return;}
-  add(detail,'h3','Affectations actives');
-  const list=add(detail,'ul');list.setAttribute('aria-label','Affectations actives');if(!data.active.length)add(list,'li','Aucune affectation active.');
+  add(detail,'h3','Délégations de marché');
+  const list=add(detail,'ul');list.setAttribute('aria-label','Affectations actives');if(!data.active.length)add(list,'li',data.user.role==='market_operator'?'Aucune délégation de marché active.':'Aucune délégation de marché enregistrée pour ce profil.');
+  if(data.user.role==='agent_relais'||data.user.role==='agent_hub')add(detail,'p','Le rattachement opérationnel au poste relève du référentiel des équipes locales. Cette lecture ne certifie pas son absence.');
   for(const scope of data.active)add(list,'li',scope.market_code+' · '+(scope.scope_role==='manager'?'Gestion':scope.scope_role==='viewer'?'Lecture':scope.scope_role));
   if(data.user.id!==actor){
-   const profile=add(detail,'section');profile.className='km-central-user-section';add(profile,'h3','Modifier le profil');
+   const profile=contextual(detail,'Modifier le profil');
    const roleChoices=Object.entries(labels).filter(([key])=>key!=='support');
    const role=select(profile,'Nouveau profil',roleChoices);role.value=data.user.role;
    const group=add(profile,'fieldset');add(group,'legend','Marchés du nouveau responsable');
@@ -615,9 +629,10 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
    });
   }else add(detail,'p','Modification de votre propre profil indisponible.');
   if(data.user.id!==actor){
-   const security=add(detail,'section');security.className='km-central-user-section';add(security,'h3','Sécurité du compte');
+   const security=detail;
    if(selectedUser.state==='Activation non requise'){
-    const form=add(security,'form'),password=field(form,'Nouveau mot de passe','password',72);
+    const reset=contextual(security,'Réinitialiser le mot de passe');
+    const form=add(reset,'form'),password=field(form,'Nouveau mot de passe','password',72);
     password.autocomplete='new-password';password.minLength=8;password.pattern='(?=.*[A-Z])(?=.*[0-9]).{8,}';
     const again=field(form,'Confirmer le mot de passe','password',72);again.autocomplete='new-password';
     const send=add(form,'button','Réinitialiser le mot de passe');send.type='submit';send.className='button';
@@ -629,7 +644,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
     });
    }else add(security,'p','Compte non activé : utiliser le circuit d’invitation.');
    if(data.user.role!=='admin'){
-    const removal=add(security,'section');removal.className='km-central-user-danger';add(removal,'h3','Suppression du compte');
+    const removal=contextual(security,'Anonymiser le compte','km-central-user-danger');
     add(removal,'p','Anonymisation définitive : accès désactivé, coordonnées effacées et historique conservé. Aucune suppression physique.');
     const confirm=field(removal,'Saisir l’adresse e-mail du compte pour confirmer','text',254);
     btn(removal,'Anonymiser définitivement',()=>{
@@ -641,7 +656,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
   }
   if(data.user.role!=='market_operator')return;
   if(markets.length){
-   const assignment=add(detail,'section');assignment.className='km-central-user-section';add(assignment,'h3','Gérer les affectations');
+   const assignment=contextual(detail,'Gérer les affectations');
    const code=select(assignment,'Marché',markets.map(m=>[m.code,m.name?m.name+' · '+m.code:m.code]));
    const level=select(assignment,'Niveau',[['viewer','Lecture'],['manager','Gestion']]);
    btn(assignment,'Enregistrer l’affectation',()=>run(async()=>{await write(endpoint,'POST',{market_code:code.value,scope_role:level.value});await render();msg.textContent='Affectation enregistrée et relue.';}));
@@ -669,8 +684,8 @@ async function openCentralUsers(panel=main,selection='invite'){
   dialog=document.createElement('dialog');
   dialog.className='km-central-users-dialog';dialog.dataset.mode=selectedUser?'detail':'invite';dialog.setAttribute('aria-label',selectedUser?'Fiche utilisateur':'Invitation et affectation');
   const root=document.createElement('div'),close=document.createElement('button');root.className='km-central-user-content';
-  close.type='button';close.className='button';close.textContent='Fermer';
-  const heading=document.createElement('p');heading.textContent='Administration centrale · tous marchés autorisés.';
+  close.type='button';close.className='button km-user-dialog-close';close.textContent='×';close.setAttribute('aria-label','Fermer');
+  const heading=document.createElement('strong');heading.textContent=selectedUser?'Fiche utilisateur':'Invitation et affectation';
   const actor=await centralIdentity();
   const status=document.createElement('p');status.setAttribute('role','status');
   const pending=JSON.parse(window.localStorage.getItem(centralJournal(actor))||'null');
