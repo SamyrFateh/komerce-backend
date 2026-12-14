@@ -485,3 +485,12 @@ body[data-v44-atelier-embedded="1"] #canonical-admin-root {
   padding: 0 !important;
   box-sizing: border-box;
 }
+
+/* Canonical normally hides this selector behind its topbar proxy.
+   Inside V44 the canonical topbar is hidden, so the real selector is visible. */
+body[data-v44-atelier-embedded="1"] .kmc-market-context {
+  display: flex !important;
+  width: 100%;
+  margin: 0 0 12px;
+  box-sizing: border-box;
+}
