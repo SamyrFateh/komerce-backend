@@ -38,3 +38,37 @@ test('Finance and Relay document reload preserves only authorized navigation int
   expect(calls).toEqual(expected?[expected]:[]);
  }
 });
+
+test('Relay history uses complete scoped list + cash collections, never per-order detail requests',async()=>{
+ const adapter=require('../../scripts/v43-front/relay-adapter');
+ const row=i=>({id:'id-'+i,reference:'KM-IT01-HIST'+i,market_code:'KM',relais_nom:'Relais A',status:'collected',payment_status:'paid',relay_ready_units:0,relay_handed_units:2});
+ const rows=Array.from({length:101},(_,i)=>row(i));
+ const caps={role:'agent_relais',destinations:['relay'],relay:{relais_id:'r1',name:'Relais A',market_code:'KM'},markets:[]};
+ const calls=[];
+ const fetchJson=async url=>{
+  calls.push(url);
+  if(url.endsWith('/session/capabilities'))return caps;
+  if(url.includes('view=counter'))return {orders:url.endsWith('offset=0')?rows.slice(0,100):[rows[100],{...row(999),relais_nom:'Autre relais',market_code:'CM'}]};
+  if(url==='/api/cash/collections')return {collections:[{id:'p1',order_reference:rows[100].reference,amount_kmf:'1000'},{id:'p2',order_reference:'KM-IT01-HIST999',amount_kmf:'2000'}]};
+  throw Error('Unexpected read: '+url);
+ };
+ const state=await adapter.load(fetchJson,null,{operational:true,historyOnly:true});
+ expect(calls).toHaveLength(4);
+ expect(state._relay.historyOnly).toBe(true);
+ expect(state._relay.orders).toHaveLength(101);
+ expect(state._relay.orders[100].facts).toMatchObject({total:null,ready:0,handed:2});
+ expect(state.v43.cash.map(r=>r.ref)).toEqual([rows[100].reference]);
+ expect(state._relay.reads.collections).toBe(true);
+ expect(state._relay.kombox.read).toBe(false);
+ await expect(adapter.load(fetchJson,null,{historyOnly:true})).rejects.toThrow('historique');
+});
+test('History snapshot cannot drive writers; next operational tab re-reads in full',()=>{
+ const source=read('public/dashboards/v44/bridge/relay.js');
+ const boot=read('public/dashboards/v43/relay/relay-boot.js');
+ expect(source).toContain("if(state._relay.historyOnly&&name!=='v43-tab'&&name!=='v43-back-client')return");
+ expect(source).toContain("if(tab()==='tracking'||state._relay.historyOnly)");
+ expect(source).toContain("trackingAccess.load(id)");
+ expect(boot).toContain("historyOnly:targetTab==='history'");
+ expect(boot).toBe(read('scripts/v43-front/relay-boot.js'));
+ expect(read('public/dashboards/v43/relay/relay-adapter.js')).toBe(read('scripts/v43-front/relay-adapter.js'));
+});
