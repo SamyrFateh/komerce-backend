@@ -313,14 +313,16 @@
     // Reflect the confirmed native view when an agent navigates inside a
     // dossier (e.g. pickup from the counter, finance contextual tabs).
     let observedPost=null,postObserver=null;
+    const currentPostPage=()=>caps.role==='agent_relais'&&page==='cash'?'cash':({agent_hub:'hub',agent_relais:'relay',finance:'cash'}[caps.role]);
     function reflectPost(){
       if(mockMessage||!['agent_hub','agent_relais','finance'].includes(caps.role))return;
-      const expected={agent_hub:'hub',agent_relais:'relay',finance:'cash'}[caps.role];
+      const expected=currentPostPage();
       if(page!==expected)return;
       const doc=visibleFrame(expected);
       const native=doc?.querySelector(expected==='cash'?'#main':'#app');
       if(!native)return;
-      const entry=window.KomerceV44PostNavigation?.contextualEntry(caps.role,native.dataset.v44MockView,native.dataset.v44FinanceGroup);
+      const entry=caps.role==='agent_relais'&&expected==='cash'&&native.hasAttribute('data-v44-finance')
+        ? 'funds' : window.KomerceV44PostNavigation?.contextualEntry(caps.role,native.dataset.v44MockView,native.dataset.v44FinanceGroup);
       const controls=[...document.querySelectorAll('[data-v44-mock-entry]')];
       if(!entry||!controls.some(c=>c.dataset.v44MockEntry===entry&&!c.disabled))return;
       activeMockEntry=entry;
@@ -331,7 +333,7 @@
       }
     }
     function bindPostView(){
-      const expected={agent_hub:'hub',agent_relais:'relay',finance:'cash'}[caps.role];
+      const expected=currentPostPage();
       const native=expected&&page===expected?visibleFrame(expected)?.querySelector(expected==='cash'?'#main':'#app'):null;
       if(native!==observedPost){
         postObserver?.disconnect();observedPost=native;
