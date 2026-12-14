@@ -792,7 +792,7 @@
   function canOpen(i){
     const row=visibleRows()[i];
     return !!row&&(orders
-      ? allowedReference(row.reference)&&(central||orderDetailMarkets.has(market))
+      ? allowedReference(row.reference)&&(market==='ALL'||!row.market_code||row.market_code===market)&&(central||orderDetailMarkets.has(market))
       : (central?market==='ALL':marketCodes.includes(market))&&typeof row.phone==='string'&&/^\+?[0-9]{6,20}$/.test(row.phone));
   }
   function exactReference(){
@@ -812,7 +812,7 @@
     const body=entries.map((cells,i)=>'<tr>'+cells.map((value,j)=>{
       const label=esc(cols[j]);
       let content=esc(value);
-      if(j===0&&canOpen(i))content='<button type="button" class="open-row km-record-identity" data-b4-open="'+i+'" aria-label="'+esc((orders?'Ouvrir la commande ':'Ouvrir le dossier client ')+String(value??'Non projeté'))+'">'+esc(value)+'</button>';
+      if(j===0&&canOpen(i))content='<button type="button" class="open-row km-record-identity" data-b4-open="'+i+'"'+(orders?' data-record-ref="'+esc(visible[i].reference)+'"':'')+' aria-label="'+esc((orders?'Ouvrir la commande ':'Ouvrir le dossier client ')+String(value??'Non projeté'))+'">'+esc(value)+'</button>';
       if(orders&&j===2&&!(fullOrderList&&listTab==='Bloquées'))content='<span title="'+esc(visible[i].status)+'">'+esc(orderLabel(visible[i].status))+'</span>';
       return '<td data-label="'+label+'"'+(orders&&j===3?' class="km-number"':'')+'>'+content+'</td>';
     }).join('')+'</tr>').join('');
@@ -909,8 +909,24 @@
     if(tab==='Traçabilité')return view.table(['État','Date','Note'],(payload.history??[]).map(row=>[orderLabel(row.status)+' · '+String(row.status??'Non projeté'),row.created_at,row.note]));
     return view.infoRows([['Référence',order.reference],['Marché',order.market?.code],['État',orderLabel(order.status)],['Code état',order.status],['Relais',order.destination?.relais?.name],['Créée le',order.created_at]]);
   }
+  function canOpenClientOrder(row){
+    const code=row?.market?.code;
+    return !orders&&window.parent!==window&&allowedReference(row?.reference)&&/^[A-Z]{2}$/.test(code||'')&&
+      (market==='ALL'||code===market)&&caps.destinations.includes('orders')&&
+      caps.markets?.some(entry=>entry.market_code===code&&(central||
+        ['client.read','dashboard.market.read','operations.read'].every(k=>entry.capabilities?.includes(k))));
+  }
   function clientBody(view,payload){
-    if(tab==='Commandes')return view.table(['Référence','État','Marché'],(payload.orders??[]).map(row=>[row.reference,row.status,row.market?.code]));
+    if(tab==='Commandes'){
+      const rows=Array.isArray(payload.orders)?payload.orders:[];
+      if(!Array.isArray(payload.orders))return notProjected;
+      if(!rows.length)return '<p>Aucune commande projetée.</p>';
+      return '<div class="sheet km-business-register"><table class="table km-business-table"><thead><tr><th scope="col">Référence</th><th scope="col">État</th><th scope="col">Marché</th></tr></thead><tbody>'+rows.map(row=>{
+        const code=row.market?.code;
+        const link=canOpenClientOrder(row)?'<button type="button" class="link km-record-identity" data-client-order-ref="'+esc(row.reference)+'" data-order-market="'+esc(code)+'">'+esc(row.reference)+'</button>':esc(row.reference);
+        return '<tr><td>'+link+'</td><td>'+esc(orderLabel(row.status))+'</td><td>'+esc(code)+'</td></tr>';
+      }).join('')+'</tbody></table></div>';
+    }
     if(tab==='Historique')return view.table(['Événement','Date'],(payload.timeline??[]).map(row=>[row.title??row.type,row.at??row.created_at]));
     return view.infoRows([['Compte',payload.client.name],['Commandes',payload.summary?.orders_total],['Première commande',payload.client.first_order_at],['Dernière commande',payload.client.last_order_at]]);
   }
@@ -937,7 +953,7 @@
       ?view.panel('Documents & notifications','<button class="link" data-record-command="communications">Ouvrir le registre</button>'):'';
     const observation=orders&&validObservationLink(record?.order)?view.panel('Recette guidée','<p>Suivre les étapes métier, ouvrir les postes autorisés et consigner les effets avant / après.</p><a class="link" target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe='+encodeURIComponent(record.order.reference)+'&amp;market='+encodeURIComponent(record.order.market.code)+'">Ouvrir la recette guidée ↗</a>'):'';
     const scopeNote=!orders&&!central?'<p class="note">Fiche consolidée sur tous mes marchés autorisés. Retour à la liste du marché '+esc(market)+'.</p>':'';
-    const identity=fullOrderList&&record?.order?'<div class="km-order-record-context"><strong>'+esc(record.order.reference)+'</strong><span>État : '+esc(orderLabel(record.order.status))+'</span></div>':'';
+    const identity=orders&&record?.order?'<div class="km-order-record-context"><strong>'+esc(record.order.reference)+'</strong><span>État : '+esc(orderLabel(record.order.status))+'</span></div>':'';
     main.innerHTML='<button class="link" data-record-command="back">Retour aux '+(orders?'commandes':'clients')+'</button><h1>'+title+'</h1>'+identity+
       observation+view.tabs(view.labels[id])+scopeNote+view.panel(esc(tab),orders?orderBody(view,record):clientBody(view,record))+communications+purchasingPanel(view);
   }
@@ -982,10 +998,21 @@
       window.parent.postMessage({type:'km-v43-purchase-open',po},location.origin);
       return;
     }
+    const clientOrder=event.target.closest('[data-client-order-ref]');
+    if(clientOrder){
+      const matches=(record?.orders||[]).filter(row=>row.reference===clientOrder.dataset.clientOrderRef&&row.market?.code===clientOrder.dataset.orderMarket&&canOpenClientOrder(row));
+      if(matches.length===1)window.parent.postMessage({type:'km-v43-order-open',reference:matches[0].reference,orderMarket:matches[0].market.code},location.origin);
+      return;
+    }
     const row=event.target.closest('[data-b4-open]');
-    if(row){open(Number(row.dataset.b4Open));return;}
+    if(row){
+      const index=Number(row.dataset.b4Open);
+      // The reference is authoritative, not the position in a refreshed list.
+      if(orders&&row.dataset.recordRef!==undefined&&visibleRows()[index]?.reference!==row.dataset.recordRef)return;
+      open(index);return;
+    }
     const next=event.target.closest('[data-record-tab]')?.dataset.recordTab;
-    if(record&&next){tab=next;recordView();return;}
+    if(record&&next){if(!window.V43RecordsView({esc,tab}).labels[id].includes(next))return;tab=next;recordView();return;}
     if(orders&&next&&next!==listTab){
       listTab=next;
       if(fullOrderList){clearTimeout(searchTimer);page=1;loadList();return;}
