@@ -16,7 +16,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   const clearActions = () => { if (embedded) return; const slot = document.getElementById('other-actions'); if (slot && slot !== main) slot.innerHTML = ''; };
   const denied = () => { state = null; clearActions(); main.innerHTML = '<section class="panel" data-v43-denied><h2>Expéditions & douane non disponibles</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux expéditions et à la douane.</p></section>'; };
   let state = null, tab = '', busy = false;
-  let transportMode='work', transportFilter=null, customsFilter='arrived';
+  let transportMode='work', transportFilter=null, customsFilter='arrived', journeySearch='';
   const A = window.V43ShippingAdapter;
   const entry = new URLSearchParams(location.search);
   const fromHub = embedded ? Boolean(reference) : entry.get('from') === 'hub';
@@ -31,10 +31,22 @@ async function mountShipping({ main = document.getElementById('main'), market, e
     }
     return next;
   }
+  function applyJourneySearch(){
+    if(!transportPost&&!customsPost)return;
+    const input=main.querySelector?.('[data-v44-transport-search]');
+    if(input)input.value=journeySearch;
+    const value=journeySearch.trim().toLocaleLowerCase('fr');
+    const rows=[...main.querySelectorAll('[data-v44-journey-ref]')];
+    for(const row of rows)row.closest('li').hidden=!row.dataset.v44JourneyRef.toLocaleLowerCase('fr').includes(value);
+    for(const section of main.querySelectorAll('.v44-journey-queue > section'))section.hidden=![...section.querySelectorAll('li')].some(item=>!item.hidden);
+    const feedback=main.querySelector?.('[data-v44-journey-search-status]');
+    if(feedback)feedback.textContent=value?rows.filter(row=>!row.closest('li').hidden).length+' dossier(s) correspondant à la recherche.':'';
+  }
   const draw = () => {
     if (embedded) {
       main.innerHTML = (renderEmbedded ? renderEmbedded(state,transportPost?{mode:transportMode,filter:transportFilter}:customsPost?{filter:customsFilter}:undefined) : window.V43ShippingViews.gestures(state, { reference })) ||
         '<p role="status">Lecture des expéditions indisponible.</p>';
+      applyJourneySearch();
       return;
     }
     main.dataset.compactMarket = state.market;
@@ -180,8 +192,11 @@ async function mountShipping({ main = document.getElementById('main'), market, e
       try {
         if (kind === 'readJourney') {
           try {
-            state.journey = await A.loadJourney(fetchJson, market, f.reference);
+            const detail=await A.loadJourney(fetchJson, market, f.reference);
+            if(detail?.shipment?.reference!==f.reference)throw Error('Le dossier relu ne correspond pas à la référence sélectionnée.');
+            state.journey=detail;
             draw();
+            if(embedded&&renderEmbedded)main.querySelector?.('[data-v44-journey-ref][aria-current="true"]')?.focus?.({preventScroll:true});
           } catch (e) {
             if (renderEmbedded) {
               state.journey = null; draw();
@@ -212,9 +227,8 @@ async function mountShipping({ main = document.getElementById('main'), market, e
     });
     if(transportPost||customsPost)events.addEventListener('input',ev=>{
       if(!ev.target?.hasAttribute('data-v44-transport-search'))return;
-      const value=ev.target.value.trim().toLowerCase();
-      for(const row of main.querySelectorAll('[data-v44-journey-ref]'))row.closest('li').hidden=!row.dataset.v44JourneyRef.toLowerCase().includes(value);
-      for(const section of main.querySelectorAll('.v44-journey-queue > section'))section.hidden=![...section.querySelectorAll('li')].some(item=>!item.hidden);
+      journeySearch=ev.target.value;
+      applyJourneySearch();
     });
     events.addEventListener('change', async ev => {
       if (renderEmbedded && ev.target?.name === 'reference' &&
