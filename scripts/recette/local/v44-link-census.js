@@ -166,7 +166,7 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
  async function replay(trail){
   for(const p of context.pages())if(p!==root)await p.close();
   await root.setViewportSize(sizes[0]);
-  const response=await root.goto(entryPath);if(response?.headers()['x-admin-generation']!=='v44-r0')throw Error('NOT_V44');
+  let response=await root.goto(entryPath);if(!response)response=await root.reload();if(response?.headers()['x-admin-generation']!=='v44-r0')throw Error('NOT_V44');
   await root.locator('#v44-r0-curtain').waitFor({state:'detached'});
   let p=root;if(marketDrift(await settle(p,screenPause),market))throw Error('SHELL_MARKET_DRIFT');
   for(const e of trail){p=await apply(p,e);if(marketDrift(await settle(p,screenPause),market))throw Error('SHELL_MARKET_DRIFT');}
