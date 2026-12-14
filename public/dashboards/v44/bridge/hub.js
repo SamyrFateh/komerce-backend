@@ -695,7 +695,7 @@
         const signature=target?[target.status,target.commitment,target.sentAt,target.payment,nativePo?.stage, nativePo?rem(nativePo):null].join('|'):kind;
         const prior=dossierTasks.get(key);
         window.KomerceV44HubPost?.mountDossier(app,{
-          key,kind,preferred,saved:prior?.signature===signature?prior.task:null,
+          key,kind,preferred,revision:signature,saved:prior?.signature===signature?prior.task:null,
           remember:task=>dossierTasks.set(key,{signature,task}),
           busy:()=>auxiliaryBusy||G.isBusy(),
         });
