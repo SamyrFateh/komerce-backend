@@ -400,15 +400,32 @@ jobs:
               }
             }
           }
-          async function selectKM(page,caps,role) {
+          async function selectKM(page,caps,role,entry=null) {
             const market=page.locator('#market');
-            if(await market.count() && await market.isEnabled() && await market.locator('option[value="KM"]:not([disabled])').count()) {
-              if(await market.inputValue()!=='KM') await market.selectOption('KM');
-            }
             const value=await market.count()?await market.inputValue().catch(()=>null):null;
+            const visible=await market.isVisible().catch(()=>false);
+            const globalSourcing=entry?.key==='sourcing'&&role==='admin';
+            if(globalSourcing){
+              // Sourcing is a global registry, not a KM market reader.
+              // Never operate the hidden shell selector; keep separate evidence.
+              report.scope.globalReaders??=[];
+              if(!report.scope.globalReaders.includes('admin:sourcing'))report.scope.globalReaders.push('admin:sourcing');
+              return;
+            }
+            // Only choose KM on the visible initial selector. After entry,
+            // a different market is a finding, not something to silently fix.
+            if(!entry&&visible&&value!=='KM'&&await market.isEnabled()&&await market.locator('option[value="KM"]:not([disabled])').count())await market.selectOption('KM',{timeout:5000});
+            const current=await market.count()?await market.inputValue().catch(()=>null):null;
             report.marketScopes??=[];
-            report.marketScopes.push({role,value,grants:(caps.markets||[]).map(x=>x.market_code)});
-            if(value!=='KM') throw Error('NON_KM_SCOPE');
+            report.marketScopes.push({role,value:current,entry:entry?.id||'home',visible,grants:(caps.markets||[]).map(x=>x.market_code)});
+            if(current!=='KM')throw Error('NON_KM_SCOPE');
+            for(const {frame} of await visibleFrames(page)){
+              const local=frame.locator('#main[data-compact-market]');
+              if(await local.count()){
+                const localValue=await local.getAttribute('data-compact-market');
+                if(/^[A-Z]{2}$/.test(localValue||'')&&localValue!=='KM')throw Error('READER_MARKET_DRIFT');
+              }
+            }
           }
           async function inventory(page,caps) {
             return page.evaluate(allowed=>{
@@ -456,11 +473,14 @@ jobs:
           }
           async function restoreEntry(page,caps,role,entry) {
             checkBudget();
-            const r=await page.reload({waitUntil:'domcontentloaded',timeout:30000});
+            const home=role==='agent_hub'?'hub':role==='agent_relais'?'relay':'pilot';
+            let r=await page.goto('/admin#page='+home+'&market=KM',{waitUntil:'domcontentloaded',timeout:30000});
+            if(!r)r=await page.reload({waitUntil:'domcontentloaded',timeout:30000});
             assert.equal(r.headers()['x-admin-generation'],'v44-r0','NOT_V44_ON_RETURN');
             await page.locator('#v44-r0-curtain').waitFor({state:'detached',timeout:30000});
-            await activate(page,entry);
             await selectKM(page,caps,role);
+            await activate(page,entry);
+            await selectKM(page,caps,role,entry);
           }
           async function visibleFrames(page) {
             const frames=[];
@@ -519,6 +539,8 @@ jobs:
                 if(!control){await restoreEntry(page,caps,role,entry);control=await find(t);}
                 if(!control){report.unproven.push({role,name,label:t.label,code:'TAB_NO_LONGER_VISIBLE_AFTER_FRESH_ENTRY'});continue;}
                 await control.click({timeout:5000});
+                await settle(page);await waitVisibleFrameContent(page);
+                await selectKM(page,caps,role,entry);
                 await capture(page,name,{role,mobile:false,width:1440,tab:t.label});
                 report.navigation.push({role,target:entry.key,width:1440,tab:t.label,verdict:'TAB_CLICK_CAPTURED'});
               }catch(e){report.failures.push({role,name,code:'TAB_CAPTURE_FAILED',message:String(e.message).slice(0,200)});await page.screenshot({path:out+'/'+name+'-failed.png'}).catch(()=>{});}
@@ -607,8 +629,7 @@ jobs:
                         await page.goto('/admin#page='+encodeURIComponent(role==='market_operator'?'pilot':entry.key)+'&market=KM');
                         await page.locator('[data-v44-post-sidebar]').waitFor({state:'visible',timeout:15000});
                       }
-                      await activate(page,entry);
-                      await selectKM(page,caps,role);
+                      await restoreEntry(page,caps,role,entry);
                       await capture(page,name,{role,mobile:false,width:1440,destination:entry.key,entry:entry.id,label:entry.label});
                       await inspectSurface(page,role,entry.key,1440);
                       console.log('[CAPTURE] '+name);
