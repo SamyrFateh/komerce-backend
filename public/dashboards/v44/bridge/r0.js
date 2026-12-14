@@ -172,8 +172,19 @@
       if(page==='shipping'&&!record){chooseTab('');return;}
       nativeChangePage('shipping');
     }
+    function relayNavigationAllowed(key) {
+      if (caps.role !== 'agent_relais' || page === key) return true;
+      const doc = visibleFrame(page);
+      const guard = page === 'relay' ? doc?.defaultView?.KomerceV44RelayCanLeave
+        : page === 'cash' ? doc?.defaultView?.KomerceV44FinanceCanLeave : null;
+      if (typeof guard === 'function' && !guard()) {
+        mockFeedback('Terminez ou quittez le contrôle en cours avant de changer de poste.');
+        return false;
+      }
+      return true;
+    }
     changePage = key => {
-      if (!canNavigate(key)) return;
+      if (!canNavigate(key) || !relayNavigationAllowed(key)) return;
       if(key==='shipping'&&caps.role==='admin'){openShippingStation('transport');return;}
       ++mockRequest;
       activeMockEntry = null;
@@ -221,7 +232,7 @@
       if(status)status.textContent=message;
     }
     async function openMockEntry(entry) {
-      if(!entry.page||!destinations.includes(entry.page))return;
+      if(!entry.page||!destinations.includes(entry.page)||!relayNavigationAllowed(entry.page))return;
       const request=++mockRequest;
       activeMockEntry=null;mockMessage='';
       document.querySelectorAll('[data-v44-mock-entry][aria-current]').forEach(node=>node.removeAttribute('aria-current'));
