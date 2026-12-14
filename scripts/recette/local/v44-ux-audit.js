@@ -44,14 +44,15 @@ async function run({env,identity,attest}){
  const visible=env.KOMERCE_AUDIT_VISIBLE==='1';
  const mockOnly=env.KOMERCE_AUDIT_MOCK_ONLY==='1';
  const hubOnly=env.KOMERCE_AUDIT_HUB_ONLY==='1';
- check(!(mockOnly&&hubOnly),'LOCAL_AUDIT_SCOPE_INVALID');
+ const linkCensus=env.KOMERCE_AUDIT_LINK_CENSUS==='1';
+ check(Number(mockOnly)+Number(hubOnly)+Number(linkCensus)<=1,'LOCAL_AUDIT_SCOPE_INVALID');
  const slowMo=visible?Number(env.KOMERCE_AUDIT_SLOW_MO||350):0;
  const screenPause=visible?Number(env.KOMERCE_AUDIT_SCREEN_PAUSE||1800):600;
  check(Number.isInteger(slowMo)&&slowMo>=0&&slowMo<=2000&&Number.isInteger(screenPause)&&screenPause>=600&&screenPause<=15000,'LOCAL_AUDIT_VISUAL_OPTIONS_INVALID');
  const vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
  const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,options:'-c default_transaction_read_only=on',statement_timeout:8000});
  const dir=fs.mkdtempSync(path.join(env.KOMERCE_RECIPE_CACHE,'v44-ux-'+identity.sha.slice(0,9)+'-'));
- const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},scope:hubOnly?'HUB_AND_SUPERVISION_READONLY_ONLY':mockOnly?'MOCK_PRIMARY_MENU':'FULL_CENSUS',verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.',...(hubOnly?['Direction: native authorized page entry validates presentation independently; sidebar navigation is not certified by this targeted run.']:[])]};
+ const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},scope:linkCensus?'LINK_CENSUS_READONLY':hubOnly?'HUB_AND_SUPERVISION_READONLY_ONLY':mockOnly?'MOCK_PRIMARY_MENU':'FULL_CENSUS',verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.',...(hubOnly?['Direction: native authorized page entry validates presentation independently; sidebar navigation is not certified by this targeted run.']:[])]};
  const save=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
  let browser;
  try{
@@ -98,6 +99,7 @@ async function run({env,identity,attest}){
      check(placement.position==='fixed'&&placement.left===0&&placement.width>=140&&placement.width<=200,'LOCAL_AUDIT_MOCK_SIDEBAR_MISMATCH');
      const allowed=(caps.markets||[]).map(m=>m.market_code);
      report.roleCoverage[role].push({actor:tag,markets:allowed,destinations:caps.destinations});
+     if(linkCensus){phase='link-census';await require('./v44-link-census').runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked,errors,http});continue;}
      if(hubOnly){
       phase='hub-readonly';
       const row={actor:tag,role,key:'hub',market:null,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
@@ -485,8 +487,9 @@ async function run({env,identity,attest}){
   if(!hubOnly)for(const role of ['market_operator','agent_relais'])for(const market of markets)if(!report.roleCoverage[role]?.some(a=>a.markets.includes(market)))report.gaps.push({role,market,reason:'MARKET_ROLE_NOT_COVERED'});
   await attest();
   if(mockOnly)report.gaps.push({reason:'FULL_COVERAGE_AND_VISUAL_COMPARISON_NOT_RUN'});
+  if(linkCensus)report.gaps.push({reason:'VISUAL_REVIEW_AND_UNVERIFIED_LINKS_REQUIRE_HUMAN_REVIEW'});
   report.verdict=report.rows.length&&report.rows.every(r=>r.verdict==='PASS')&&!report.gaps.length?(hubOnly?'PASS_HUB_READONLY':'PASS_READONLY_COVERAGE'):'FAIL_OR_NOT_PROVEN';
- }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();}
- return {mode:report.mode,verdict:report.verdict,scope:report.scope,sha:report.sha,report:path.join(dir,'report.json'),screens:report.rows.length,captures:report.rows.reduce((n,r)=>n+r.views.length+(r.failureCapture?1:0),0)+report.gaps.filter(g=>g.capture).length+Object.values(report.roleCoverage).flat().filter(a=>a.entryCapture).length,failed:report.rows.filter(r=>r.verdict==='FAIL').length,gaps:report.gaps};
+ }finally{if(browser)await browser.close();await db.end().catch(()=>{});save();if(linkCensus)require('./v44-link-census').reportHtml(report,dir);}
+ return {mode:report.mode,verdict:report.verdict,scope:report.scope,sha:report.sha,report:path.join(dir,'report.json'),...(linkCensus?{gallery:path.join(dir,'index.html'),links:report.rows.filter(r=>r.kind==='LINK').length}:{}),screens:linkCensus?report.rows.filter(r=>r.kind==='SCREEN').length:report.rows.length,captures:report.rows.reduce((n,r)=>n+r.views.length+(r.failureCapture?1:0),0)+report.gaps.filter(g=>g.capture).length+Object.values(report.roleCoverage).flat().filter(a=>a.entryCapture).length,failed:report.rows.filter(r=>r.verdict==='FAIL').length,gaps:report.gaps};
 }
 module.exports={run,geometry,groups,roles,sizes};
