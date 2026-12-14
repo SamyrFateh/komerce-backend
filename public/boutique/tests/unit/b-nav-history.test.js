@@ -194,3 +194,33 @@ describe("G-04 — rechargement sans ?tab= : restauration depuis l'entrée d'his
     expect(openMonKomerce).not.toHaveBeenCalled();
   });
 });
+
+
+describe('logo Komerce — accueil explicite', () => {
+  afterEach(() => window.history.replaceState(null, '', window.location.pathname));
+  test.each(['track', 'fav', 'shares', 'komerce'])('depuis %s, le logo revient au catalogue sans restaurer l’onglet', (tab) => {
+    const logo = document.createElement('a');
+    logo.href = '/';
+    logo.className = 'k-logo';
+    document.body.appendChild(logo);
+    setupBnav();
+    window.history.replaceState(null, '', window.location.pathname + '?market=KM');
+    document.querySelector('[data-tab="' + tab + '"]').click();
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    logo.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.body.classList.contains('k-view-shop')).toBe(true);
+    expect(window.history.state.kTab).toBeUndefined();
+    expect(new URLSearchParams(window.location.search).get('market')).toBe('KM');
+    handleParticipantUrl();
+    expect(document.body.classList.contains('k-view-shop')).toBe(true);
+  });
+
+  test('un lien explicite ?tab=shop prime sur un historique Mes commandes', () => {
+    window.history.replaceState({ kTab: 'track' }, '', window.location.pathname + '?market=KM&tab=shop');
+    handleParticipantUrl();
+    expect(document.body.classList.contains('k-view-shop')).toBe(true);
+    expect(window.history.state.kTab).toBeUndefined();
+    expect(window.location.search).toBe('?market=KM');
+  });
+});

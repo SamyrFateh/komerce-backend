@@ -299,7 +299,28 @@ function showTab(tab, opts) {
   switchView('shop');
 }
 
+// Explicit home navigation overrides the tab restored on reload.
+function goHome() {
+  const nextState = { ...(history.state || {}) };
+  delete nextState.kTab;
+  const url = new URL(window.location.href);
+  url.searchParams.delete('tab');
+  history.replaceState(nextState, '', url.pathname + url.search + url.hash);
+  showTab('shop');
+}
+
 export function setupBnav() {
+  const logo = document.querySelector('a.k-logo');
+  if (logo && logo.dataset.homeNavBound !== '1') {
+    logo.addEventListener('click', event => {
+      // Preserve native open-in-new-tab and modified-click behavior.
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey ||
+          event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      goHome();
+    });
+    logo.dataset.homeNavBound = '1';
+  }
   const allNavBtns = document.querySelectorAll('.k-bnav-item, .k-header-nav-btn');
   allNavBtns.forEach(item => {
     item.addEventListener('click', () => {
@@ -376,7 +397,11 @@ function handleTabDeepLink() {
   try {
     const params = new URLSearchParams(window.location.search);
     const tab = params.get('tab');
-    if (!tab || tab === 'shop') {
+    if (tab === 'shop') {
+      goHome();
+      return;
+    }
+    if (!tab) {
       // G-04 — rechargement sur un onglet (pas de ?tab= dans l'URL) : restaurer
       // l'onglet actif depuis l'entrée d'historique plutôt que de retomber sur
       // la Boutique.
