@@ -154,3 +154,27 @@ test('census identifies order links independently from their moving list index',
  expect(census.controlIdentity(control(0))).toBe(census.controlIdentity(control(5)));
  expect(census.classify({tag:'button',attrs:{'data-client-order-ref':'ORDER-1','data-order-market':'KM'}})).toBe('NAVIGATION');
 });
+
+
+test('alerts reader opens in the requested scope and reports the confirmed local market',async()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v43/action/action-boot.js'),'utf8');
+ const handlers={},main={dataset:{}},parent={postMessage:jest.fn()};
+ const load=jest.fn(async(fetch,options)=>({market:options.market||'CM',role:'market_operator'}));
+ const window={parent,V43ActionAdapter:{load},V43ActionViews:{render:()=>''}};
+ const origin='https://komerce.test';
+ await vm.runInNewContext(source,{window,document:{getElementById:()=>main,addEventListener:(k,fn)=>handlers[k]=fn},location:{origin,search:'?v44_scope=KM'},URLSearchParams,fetch:jest.fn(),console});
+ expect(load.mock.calls[0][1]).toEqual({market:'KM'});
+ await handlers.change({target:{id:'market',value:'CM'}});
+ expect(parent.postMessage.mock.calls.filter(([m])=>m.type==='km-v43-action-market').map(([m])=>m.market)).toEqual(['KM','CM']);
+});
+test('shell accepts only the confirmed and authorized action market',()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v44/bridge/r0.js'),'utf8');
+ const start=source.indexOf("      if (message.type === 'km-v43-action-market'"),end=source.indexOf("      if (message.type === 'km-v44-atelier-market'",start);
+ expect(start).toBeGreaterThan(-1);
+ const run=new Function('page','message','codes','caps','market','document','workspacesByPage',source.slice(start,end).replace('        return;','        return market;')+'\nreturn market;');
+ const caps={role:'market_operator',central:false,markets:[{market_code:'KM',capabilities:['dashboard.market.read']},{market_code:'CM',capabilities:[]}]};
+ const selector={value:'CM'},cached={actionScope:'CM'},map=new Map([['action',cached]]);
+ const choose=(requested,current)=>run('action',{type:'km-v43-action-market',market:requested},['KM','CM'],caps,current,{getElementById:()=>selector},map);
+ expect(choose('KM','CM')).toBe('KM');expect(selector.value).toBe('KM');expect(cached.actionScope).toBe('KM');
+ expect(choose('CM','KM')).toBe('KM');
+});
