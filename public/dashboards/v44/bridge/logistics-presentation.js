@@ -43,7 +43,7 @@
    const entries=rows.filter(row=>Boolean(row[2])===mine);
    if(!entries.length)return '';
    return '<section><h4>'+title+' · '+entries.length+'</h4><ul>'+entries.map(([ref,label])=>
-    '<li><button type="button" class="v44-journey-row" data-v44-journey-ref="'+escape(ref)+'"'+(ref===selected?' aria-current="true"':'')+'><strong>'+escape(ref)+'</strong><span>'+escape(label)+'</span><span class="v44-journey-open">Ouvrir ›</span></button></li>').join('')+'</ul></section>';
+    '<li><button type="button" class="v44-journey-row" data-v44-journey-ref="'+escape(ref)+'"'+(ref===selected?' aria-current="true"':'')+'><strong>'+escape(ref)+'</strong><span>'+escape(label)+'</span><span aria-hidden="true" class="v44-journey-open">›</span></button></li>').join('')+'</ul></section>';
   }).join('')+'</div>';
  }
  const api=Object.freeze({progression,boxSummary,boxDetails,mediaUrl,productThumbnail,journeyQueue});

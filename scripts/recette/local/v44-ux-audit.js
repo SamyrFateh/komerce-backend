@@ -310,7 +310,9 @@ async function run({env,identity,attest}){
           const code=choices.find(v=>/^[A-Z]{2}$/.test(v));check(code,'LOCAL_AUDIT_SCOPE_UNAVAILABLE');
           if(await scope.inputValue()!==code)await scope.selectOption(code);
           await page.getByRole('button',{name:'En douane',exact:true}).click();
-          await page.locator('[data-v44-customs-filter="local"]').waitFor({state:'visible'});
+          const filters=page.locator('[data-v44-customs-filter]');await filters.first().waitFor({state:'visible'});
+          await page.locator('[data-v44-customs-filter="local"]').click();
+          check(await page.locator('[data-v44-customs-filter="local"]').getAttribute('aria-pressed')==='true','LOCAL_AUDIT_CUSTOMS_LOCAL_FILTER');
         }else{
           const button=sidebar.locator('[data-v44-mock-entry="'+entry.id+'"]');
           check(entry.page&&!(await button.isDisabled()),'LOCAL_AUDIT_MOCK_READER_MISSING');

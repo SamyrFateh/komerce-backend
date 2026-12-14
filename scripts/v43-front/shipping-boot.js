@@ -206,10 +206,11 @@ async function mountShipping({ main = document.getElementById('main'), market, e
         }
       } finally { busy = false; if (b.isConnected) b.disabled = false; if (selector && selector.isConnected) selector.disabled = false; }
     });
-    if(transportPost)events.addEventListener('input',ev=>{
+    if(transportPost||customsPost)events.addEventListener('input',ev=>{
       if(!ev.target?.hasAttribute('data-v44-transport-search'))return;
       const value=ev.target.value.trim().toLowerCase();
       for(const row of main.querySelectorAll('[data-v44-journey-ref]'))row.closest('li').hidden=!row.dataset.v44JourneyRef.toLowerCase().includes(value);
+      for(const section of main.querySelectorAll('.v44-journey-queue > section'))section.hidden=![...section.querySelectorAll('li')].some(item=>!item.hidden);
     });
     events.addEventListener('change', async ev => {
       if (renderEmbedded && ev.target?.name === 'reference' &&

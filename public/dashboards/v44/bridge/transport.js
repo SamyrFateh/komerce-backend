@@ -150,7 +150,7 @@
     const task = taskLabels[stage];
     const canAct = mode!=='history' && task && !(options.localInCustoms&&stage==='customs_released') && (state.role === roles[stage] || state.role === 'admin');
     const context = '<div class="v44-logistics-context"><h3>'+(post?'':'Dossier actif : ') + escape(active) + '</h3><p><strong>Responsable actuel : ' + escape(owner[stage] || 'Non projeté') +
-      '</strong></p>' + (post&&canAct?'':'<p>'+escape(canAct ? descriptions[stage] : 'Consultation · aucune intervention attendue à cette étape.')+'</p>') + '<p>État : <span data-v44-stage="' + escape(stage) + '">' + escape(stageLabel(stage)) + '</span></p>' + (window.KomerceV44LogisticsPresentation?.progression(stage) || '') + '</div>';
+      '</strong></p>' + (post&&canAct?'':'<p>'+escape(canAct ? descriptions[stage] : 'Consultation · aucune intervention attendue à cette étape.')+'</p>') + '<p>État : <span data-v44-stage="' + escape(stage) + '">' + escape(stageLabel(stage)) + '</span></p>' + (post?'<details class="v44-logistics-secondary"><summary>Parcours du dossier</summary>'+(window.KomerceV44LogisticsPresentation?.progression(stage)||'')+'</details>':(window.KomerceV44LogisticsPresentation?.progression(stage)||'')) + '</div>';
     const details = '<details class="v44-logistics-secondary"><summary>Manifeste, suivi et preuves des KomBox</summary>' +
       manifest(state.journey) + '</details>';
     const history = post ? '<details class="v44-logistics-secondary"'+(mode==='history'?' open':'')+'><summary>Historique et preuves</summary>'+

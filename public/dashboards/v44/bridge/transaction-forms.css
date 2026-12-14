@@ -532,3 +532,14 @@ html[data-v44-physical-post="hub"] #app [data-v44-hub-dossier-tasks] button{min-
 [data-v44-relay-tracking] form.row input{flex:1 1 190px;min-width:0;max-width:100%}
 [data-v44-relay-tracking] form.row select{min-width:0;max-width:100%}
 @media(max-width:600px){[data-v44-relay-tracking] .v44-tracking-heading{display:flex;flex-wrap:wrap;align-items:flex-start}[data-v44-relay-tracking] .relay-order-counts{flex:1 0 100%;min-width:0}[data-v44-relay-tracking] .v44-counter-filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}}
+
+/* Transitaire et douane : liste de référence sobre, un geste principal, preuves repliées. */
+[data-v44-transaction-forms] .v44-journey-queue [hidden]{display:none!important}
+[data-v44-transaction-forms] .v44-post-queue [data-v44-transport-search]{width:100%;min-width:0;max-width:100%}
+[data-v44-transaction-forms] .v44-post-detail .v44-logistics-context{background:transparent;border:0;padding:0;margin:0;box-shadow:none;position:static}
+[data-v44-transaction-forms] .v44-post-detail .v44-logistics-context h3{font-size:18px;overflow-wrap:anywhere}
+[data-v44-transaction-forms] .v44-post-detail .v44-logistics-context p{font-size:12px;overflow-wrap:anywhere}
+[data-v44-transaction-forms] .v44-post-detail [data-wform]{background:#edf5f2;min-width:0;overflow-wrap:anywhere}
+[data-v44-transaction-forms] .v44-post-detail [data-wform] :is(input,select,textarea,button){min-width:0;max-width:100%;box-sizing:border-box}
+[data-v44-transaction-forms] .v44-post-detail [data-wform] button{white-space:normal}
+[data-v44-transaction-forms] .v44-post-detail .v44-logistics-secondary{margin-top:4px;padding-top:8px;min-width:0;overflow-wrap:anywhere}

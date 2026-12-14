@@ -58,3 +58,6 @@ Référence de présentation : mock HTML de handoff et précisions propriétaire
 
 ### Reprise transversale et Relais — second lot
 Une destination déjà représentée dans le menu principal ne réapparaît pas dans les accès secondaires ; les destinations distinctes (notamment caisse canonique) restent accessibles. Comptoir : un seul dossier déplié, action éligible avant les articles et l'identité protégée, preuves et détails accessibles à la demande ; aucune mutation supplémentaire. Atelier : si ALL et exactement un marché pricing.read, ouvrir ce marché explicite, sinon conserver la sélection canonique. Audit : distinguer le défilement horizontal prévu du débordement de page, sans supprimer les mesures d'overflow, nested scroll, réseau et contrôles hors zone. Motifs détaillés par viewport. À valider en Chromium, pas de certification visuelle implicite.
+
+### Reprise Transitaire / Douane
+Recherche de référence dans les deux files, références natives uniques, contexte du dossier allégé et parcours détaillé repliable. Geste principal mis en avant ; manifeste, progression et justificatifs conservés. Les contrôles natifs de lecture et les writers restent inchangés. Le contrôle local Douane vérifie également le filtre acheminement (lecture). Recette visuelle non exécutée à ce stade.

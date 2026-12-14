@@ -71,16 +71,17 @@
       '</div><p class="muted">Les actions de douane concernent uniquement les dossiers arrivés. Comptage limité aux dossiers projetés par le serveur.</p>';
     const queue=window.KomerceV44LogisticsPresentation?.journeyQueue(journeys,shipment?.reference)||'';
     const selector=pick('reference','Choisir un dossier international',journeys,state.journeys===null?'Liste des dossiers indisponible':'Aucun dossier international ouvert',shipment?.reference);
+    const search=grouped&&queue?'<label>Rechercher une référence<input type="search" data-v44-transport-search autocomplete="off"></label>':'';
     const reader = overview + box('readJourney', grouped?'Expéditions':'Dossiers internationaux · Douane',
-      queue+(grouped&&queue?'<div hidden aria-hidden="true">'+selector+'</div>':selector)+
+      search+queue+(grouped&&queue?'<div hidden aria-hidden="true">'+selector+'</div>':selector)+
       (state.journeys===null?'<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>':''),'Ouvrir le dossier',!journeys.length)
       .replace(grouped&&queue?'class="primary" data-w="readJourney"':'__no_match__','hidden aria-hidden="true" style="display:none!important" class="primary" data-w="readJourney"');
     if (!shipment?.reference || grouped&&!journeys.some(row=>row[0]===shipment.reference)) return workspace(reader, '<p role="status">Sélectionnez une expédition pour consulter son dossier.</p>');
     const paid = shipment.customs_paid_kmf == null ? 'Non projeté' : escape(shipment.customs_paid_kmf) + ' KMF';
-    const controls = '<div class="v44-logistics-context"><h3>Dossier actif : ' + escape(shipment.reference) + '</h3><p><strong>Responsable actuel : ' +
+    const controls = '<div class="v44-logistics-context"><h3>' + escape(shipment.reference) + '</h3><p><strong>Responsable actuel : ' +
       escape(owner[shipment.stage] || 'Non projeté') + '</strong></p><p>État : <span data-v44-stage="' + escape(shipment.stage) + '">' + escape(stageLabel(shipment.stage)) + '</span></p>' +
       (shipment.customs_reference ? '<p>Douane ' + escape(shipment.customs_reference) + ' · Droits et taxes ' + paid + '</p>' : '') +
-      (window.KomerceV44LogisticsPresentation?.progression(shipment.stage) || '') + '</div>';
+      (grouped?'<details class="v44-logistics-secondary"><summary>Parcours du dossier</summary>'+(window.KomerceV44LogisticsPresentation?.progression(shipment.stage)||'')+'</details>':(window.KomerceV44LogisticsPresentation?.progression(shipment.stage)||'')) + '</div>';
     const boxes = state.journey.box_journey?.boxes || [];
     const manifest = boxes.length ? '<details class="v44-logistics-secondary"><summary>Manifeste et preuves des KomBox</summary><ul class="v44-logistics-boxes" aria-label="Manifeste des KomBox">' + boxes.map(box =>
       '<li data-carrier-box="' + escape(box.reference) + '"><details class="v44-box-detail"><summary class="v44-box-identity">' + escape(box.reference) + '</summary><p>État : ' + escape(boxStatus(box.status?.key)) + '</p>' + (box.proofs || []).map(event=>'<p class="v44-proof-event">'+escape(eventLabel(event.event_type))+' · '+escape(event.proof_ref || 'Non projeté')+'</p>').join('') + '</details></li>').join('') + '</ul></details>' : '';
