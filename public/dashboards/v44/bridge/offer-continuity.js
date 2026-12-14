@@ -17,7 +17,7 @@
     if(data.next_cursor)pageUrl(data.next_cursor);
     return data;
   }
-  function mount(host,{fetcher=root.fetch.bind(root),exceptionsOnly=false,readOnly=false}={}){
+  function mount(host,{fetcher=root.fetch.bind(root),exceptionsOnly=false,readOnly=false,postLayout=false}={}){
     const doc=host.ownerDocument;
     function el(tag,text,parent){const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(parent)parent.append(n);return n;}
     const section=el('section',null,host);section.className='panel';section.dataset.qualifiedOfferContinuity='true';
@@ -30,6 +30,7 @@
     for(const label of labels)el('th',label,hr).scope='col';
     const body=el('tbody',null,table);
     const reviewHost=el('div',null,section);reviewHost.className='v44-offer-review';
+    if(postLayout){section.dataset.v44OfferPost='';box.classList.add('v44-offer-queue');table.dataset.v44SourcingRegistry='offers';reviewHost.setAttribute('aria-label','Offre sélectionnée');if(!readOnly)reviewHost.textContent='Sélectionnez une référence pour examiner l’offre.';else reviewHost.hidden=true;}
     const pager=el('div',null,section);pager.className='v44-table-pager';
     const prev=el('button','Précédent',pager), next=el('button','Suivant',pager), refresh=el('button','Actualiser',pager);
     for(const b of [prev,next,refresh])b.type='button';

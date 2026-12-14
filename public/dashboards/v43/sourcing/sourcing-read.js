@@ -69,7 +69,7 @@ function render(data){
   body='<div class="v44-native-workbench"><section class="panel v44-native-queue" aria-label="File Sourcing">'+queue+'</section><div class="v44-native-detail" aria-label="Dossier sélectionné">'+body+'</div></div>';
  }
  if(postLayout)main.dataset.v44SourcingLayout='';
- main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>' + '</div>'+(postLayout?'':'<nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>')+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
+ main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>'+(postLayout?(state.tab==='passages'?'Passages sourcing':'Suivi du sourcing'):'Sourcing Live')+'</h1><div class="sub">'+(postLayout?'Lecture des passages et qualifications projetés.':'Acquérir des produits et les remettre au Catalogue global.')+'</div></div><div class="grow"></div>' + '</div>'+(postLayout?'':'<nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>')+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
  snapshot={data,run:run?.ref||null,sources,passages,actionItems:run?.items??[]};
 }
 async function load(next){

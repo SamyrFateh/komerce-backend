@@ -32,8 +32,12 @@
     const w = s.workspace, parts = [];
     if (s.role === 'finance' && s.caps?.financePosting === true) parts.push('<details class="panel" data-v43-finance-legacy="supplier"'+(s.v44Post?' open':'')+'><summary>' + (s.v44Post ? 'Paiements fournisseurs à traiter' : 'Autres actions — règlements fournisseurs') + '</summary><section id="v43-supplier-payments" aria-label="Règlements fournisseurs"><p class="muted">Ouvrez ce panneau pour lire la file Finance.</p></section></details>');
     if (s.market === 'ALL') return parts.join('');
+    // In the V44 posting workspace, these are secondary read-only queues;
+    // the selected supplier settlement is the principal action.
+    const primaryCount=parts.length;
     parts.push(s.rights.central ? (s.settlements ? panel('Règlements de marché', tbl(['Montant', 'État', 'Source', 'Demandé', 'Payé', 'Référence de paiement', 'Reçu'], s.settlements.rows.map(r => [mon(r.amount), st(r.status), esc(r.source || '—'), day(r.requestedAt), day(r.paidAt), esc(r.paymentReference || '—'), day(r.receivedAt)]))) : panel('Règlements de marché', np('lecture non fournie par le serveur.'))) : panel('Règlements de marché', np('réservés à la finance centrale.')));
     parts.push(w ? panel('Transferts de garde à traiter', tbl(['Référence', 'État', 'Déclaré', 'Reçu', 'Contrôlé', 'De', 'Vers', 'Destination', 'Preuve / motif'], w.transfers.map(t => [esc(t.ref), st(t.status), mon(t.amount), mon(t.received), mon(t.controlled), esc(t.from || '—'), esc(t.to || '—'), esc(t.destination || '—'), esc(t.proof || t.refusal || '—')]))) : '');
+    if(s.v44Post&&s.role==='finance'&&primaryCount&&parts.length>primaryCount)return parts.slice(0,primaryCount).join('')+'<details class="panel"><summary>Suivi des règlements marché et des transferts de garde</summary>'+parts.slice(primaryCount).join('')+'</details>';
     return parts.join('');
   }
   function rapprochements(s) {
@@ -170,7 +174,7 @@
     'Journal & pièces': journal,
     'Détail PSP': (s, period) => (s.rights.central ? panel('Détail · transactions PSP', pspBody(s, period, components.simpleTable || simpleTableLocal, ['Capture', 'Devise', 'État', 'Montant Komerce EUR', 'Montant PSP EUR', 'Date'])) : panel('Détail · transactions PSP', np('réservées à la finance centrale.'))),
     'Détail de la garde': s => (s.workspace ? custodyExtras(s) : panel('Garde cash', np('lecture non fournie.'))),
-    'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<details class="panel" data-v43-finance-legacy="custody"><summary>Autres actions — remises</summary><div id="v43-custody-actions"><p class="muted">Ouvrez ce panneau pour lire les habilitations de garde.</p></div></details>' : panel('Garde cash', np('marché et lecture de garde requis.')),
+    'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<details class="panel" data-v43-finance-legacy="custody"'+(s.v44Post&&s.role==='finance'?' open':'')+'><summary>'+(s.v44Post&&s.role==='finance'?'Remises de garde':'Autres actions — remises')+'</summary><div id="v43-custody-actions"><p class="muted">Ouvrez ce panneau pour lire les habilitations de garde.</p></div></details>' : panel('Garde cash', np('marché et lecture de garde requis.')),
     'Détail des rapprochements': rapprochements,
     'Gérer les remboursements': refundWorkspace,
     'Détail de la refacturation': factures,

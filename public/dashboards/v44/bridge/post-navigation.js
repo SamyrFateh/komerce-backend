@@ -244,7 +244,7 @@
         control.disabled=true;
         control.title='Aucun lecteur métier correspondant et autorisé n’a été raccordé.';
       }else{
-        if((contract.active===entry.id||['admin','market_operator'].includes(role))&&page===entry.page)control.setAttribute('aria-current','page');
+        if((contract.active===entry.id||(!entry.view&&entries.filter(e=>e.page===entry.page).length===1))&&page===entry.page)control.setAttribute('aria-current','page');
         control.addEventListener('click',()=>contract.open?.(entry));
       }
       mainMenu.append(control);

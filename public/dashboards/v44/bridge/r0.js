@@ -585,7 +585,7 @@
             if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
             await loadScript('/dashboards/v44/bridge/offer-approval.js');
           }
-          if(host.isConnected)return window.V44QualifiedOfferContinuity.mount(host,{exceptionsOnly,readOnly:exceptionsOnly});
+          if(host.isConnected)return window.V44QualifiedOfferContinuity.mount(host,{exceptionsOnly,readOnly:exceptionsOnly,postLayout:true});
         };
         const mountQualification=async host=>{
           if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');

@@ -543,3 +543,13 @@ html[data-v44-physical-post="hub"] #app [data-v44-hub-dossier-tasks] button{min-
 [data-v44-transaction-forms] .v44-post-detail [data-wform] :is(input,select,textarea,button){min-width:0;max-width:100%;box-sizing:border-box}
 [data-v44-transaction-forms] .v44-post-detail [data-wform] button{white-space:normal}
 [data-v44-transaction-forms] .v44-post-detail .v44-logistics-secondary{margin-top:4px;padding-top:8px;min-width:0;overflow-wrap:anywhere}
+
+/* Source qualification: native single-unit writer, bounded form controls. */
+[data-v44-sourcing] .v44-qualification-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:760px;align-items:start}
+[data-v44-sourcing] .v44-qualification-form label{display:grid;gap:5px;min-width:0;white-space:normal}
+[data-v44-sourcing] .v44-qualification-form :is(input,select,button){min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+[data-v44-sourcing] .v44-qualification-form button{grid-column:1/-1;min-height:44px}
+[data-v44-sourcing] [data-v44-offer-post] .v44-offer-review:not([hidden]){padding:12px;margin:12px 0;border:1px solid #dce3eb;border-radius:8px;background:#fff;overflow-wrap:anywhere;min-width:0}
+[data-v44-sourcing] [data-v44-offer-post] .v44-offer-queue{max-width:100%;min-width:0}
+[data-v44-sourcing] [data-v44-offer-post] .v44-offer-review :is(input,select,button){max-width:100%;min-width:0;white-space:normal}
+@media(max-width:767px){[data-v44-sourcing] .v44-qualification-form{grid-template-columns:minmax(0,1fr)}[data-v44-sourcing] [data-v44-sourcing-registry="offers"] tbody{display:block;width:100%}[data-v44-sourcing] [data-v44-sourcing-registry="offers"] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}[data-v44-sourcing] [data-v44-sourcing-registry="offers"] tr{display:grid;padding:8px 0;border-bottom:1px solid #dce3eb;min-width:0}[data-v44-sourcing] [data-v44-sourcing-registry="offers"] td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;overflow-wrap:anywhere}[data-v44-sourcing] [data-v44-sourcing-registry="offers"] td[data-label]::before{content:attr(data-label);font-weight:400;color:#65798c}}

@@ -383,11 +383,14 @@
           const po=text(doc,'a','kmc-workspace-action','Dossier PO / preuves');
           po.href='/admin/workspaces/purchasing?po='+encodeURIComponent(row.purchase_order_id);card.appendChild(po);
         }
-        card.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Engagement : '+(row.commitment_proof||'absent')+' · Autorisation : '+(row.authorization_proof||'absente')));
+        const proofNote=text(doc,'p',cls('kmc-workspace-note','muted'),'Engagement : '+(row.commitment_proof||'absent')+' · Autorisation : '+(row.authorization_proof||'absente'));
+        if(split){const proofs=doc.createElement('details');proofs.append(text(doc,'summary','','Engagement et autorisation'),proofNote);card.appendChild(proofs);}
+        else card.appendChild(proofNote);
         if(row.can_record===true&&!blocked){
           const form=doc.createElement('form');
           form.setAttribute('data-finance-supplier-settlement', '');
           if(v43)form.className='v4-form';
+          if(split){form.dataset.v44FinanceSettlement='';card.appendChild(text(doc,'p','muted','Consigner un fait bancaire déjà constaté. Aucun débit externe n’est déclenché.'));}
           const fields={};
           const add=(name,label,opts={})=>{
             const wrap=text(doc,'label','',label);

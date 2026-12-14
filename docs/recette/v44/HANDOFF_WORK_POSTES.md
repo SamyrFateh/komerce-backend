@@ -61,3 +61,6 @@ Une destination déjà représentée dans le menu principal ne réapparaît pas 
 
 ### Reprise Transitaire / Douane
 Recherche de référence dans les deux files, références natives uniques, contexte du dossier allégé et parcours détaillé repliable. Geste principal mis en avant ; manifeste, progression et justificatifs conservés. Les contrôles natifs de lecture et les writers restent inchangés. Le contrôle local Douane vérifie également le filtre acheminement (lecture). Recette visuelle non exécutée à ce stade.
+
+### Reprise Finance / Sourcing / Support
+Finance : règlement fournisseur prioritaire ; lecteurs de suivi regroupés en disclosure, preuve d'engagement/autorisation accessible, aucune exécution bancaire implicite. Remises : ouverture directe du contrôleur canonique dans le poste. Sourcing : formulaire d'unité borné, sélection fournisseur protégée des réponses asynchrones obsolètes, offres et exceptions lisibles sur mobile, titres contextualisés. Support : indication active du lecteur de consultation ou des procédures, aucune création fictive de tickets. Les tests de droits et les contrôleurs existants restent autoritatifs. Vérification réelle locale à faire.
