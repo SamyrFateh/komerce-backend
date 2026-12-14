@@ -295,24 +295,33 @@ async function run({env,identity,attest}){
       // A fast, deliberately partial smoke of the contractual primary menu.
       // Keep every gap visible, and do not award full coverage for this mode.
       const entries=mockMenu(role,caps.destinations,caps);
-      if(role==='admin'&&caps.destinations.includes('shipping'))entries.push({id:'douane',label:'Douane & acheminement local',page:'shipping',view:'customs'});
+      if(role==='admin'&&caps.destinations.includes('shipping'))entries.push({id:'expeditions',label:'Expéditions internationales',page:'shipping',view:'transport'},{id:'douane',label:'Douane & logistique locale',page:'shipping',view:'customs'});
       for(const entry of entries){
        const row={actor:tag,role,key:entry.id,market:null,view:entry.view,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
        const start={blocked:blocked.length,errors:errors.length,http:http.length,external};
        try{
         await page.setViewportSize(sizes[0]);
         const atelier=role==='market_operator'&&entry.page==='eco';
-        if(entry.id==='douane'){
+        if(['douane','expeditions'].includes(entry.id)&&role==='admin'){
           const group=sidebar.locator('[data-v44-direction-group="posts"]');
           if(!await group.evaluate(n=>n.open))await group.locator('summary').click();
-          await group.locator(keySelector('shipping')).click();
+          const station=entry.id==='douane'?'customs':'transport';
+          await group.locator('[data-v44-shipping-entry="'+station+'"]').click();
+          check(await group.locator('[data-v44-shipping-entry][aria-current="page"]').count()===1,'LOCAL_AUDIT_SHIPPING_ACTIVE_AMBIGUOUS');
           const scope=page.locator('#market');const choices=await scope.locator('option:not([disabled])').evaluateAll(ns=>ns.map(n=>n.value));
           const code=choices.find(v=>/^[A-Z]{2}$/.test(v));check(code,'LOCAL_AUDIT_SCOPE_UNAVAILABLE');
           if(await scope.inputValue()!==code)await scope.selectOption(code);
-          await page.getByRole('button',{name:'En douane',exact:true}).click();
-          const filters=page.locator('[data-v44-customs-filter]');await filters.first().waitFor({state:'visible'});
-          await page.locator('[data-v44-customs-filter="local"]').click();
-          check(await page.locator('[data-v44-customs-filter="local"]').getAttribute('aria-pressed')==='true','LOCAL_AUDIT_CUSTOMS_LOCAL_FILTER');
+          await page.locator('[data-v44-shipping-reader="'+station+'"]').waitFor({state:'visible'});
+          check(await page.locator('[data-v44-shipping-reader]').count()===1,'LOCAL_AUDIT_SHIPPING_READERS_MIXED');
+          if(station==='customs'){
+            const filters=page.locator('[data-v44-customs-filter]');await filters.first().waitFor({state:'visible'});
+            await page.locator('[data-v44-customs-filter="local"]').click();
+            check(await page.locator('[data-v44-customs-filter="local"]').getAttribute('aria-pressed')==='true','LOCAL_AUDIT_CUSTOMS_LOCAL_FILTER');
+            check(await page.locator('[data-v44-transport-current]').count()===0,'LOCAL_AUDIT_TRANSPORT_IN_CUSTOMS');
+          }else{
+            await page.locator('[data-v44-transport-current]').waitFor({state:'visible'});
+            check(await page.locator('[data-v44-customs-filter]').count()===0,'LOCAL_AUDIT_CUSTOMS_IN_TRANSPORT');
+          }
         }else{
           const button=sidebar.locator('[data-v44-mock-entry="'+entry.id+'"]');
           check(entry.page&&!(await button.isDisabled()),'LOCAL_AUDIT_MOCK_READER_MISSING');

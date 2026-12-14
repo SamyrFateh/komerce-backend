@@ -65,3 +65,18 @@ test('Douane et acheminement local : une transition existante après mainlevée,
   expect(w.KomerceV44Customs({...s,customs:{shipments:[{ref:'D',active:true,held:true,journey:'A'}]}},{filter:'local'})).not.toContain('data-wform="transition"');
   expect(w.KomerceV44Customs({...s,role:'market_operator'},{filter:'local'})).not.toContain('data-wform="transition"');
 });
+
+ test('admin navigation splits shipping stations without granting a second destination',()=>{
+ const {shippingStations}=require('../../public/dashboards/v44/bridge/post-navigation');
+ expect(shippingStations('admin',['shipping']).map(s=>s.id)).toEqual(['transport','customs']);
+ for(const role of ['agent_transitaire','agent_hub','market_operator'])expect(shippingStations(role,['shipping'])).toEqual([]);
+ expect(shippingStations('admin',[])).toEqual([]);
+ });
+ test('admin transport work queue excludes customs and local gestures; history is read only',()=>{
+ const w=load('public/dashboards/v44/bridge/transport.js');
+ const s={role:'admin',market:'KM',journeys:[{reference:'A',stage:'customs_released'},{reference:'B',stage:'in_transit'}],transit:{ready:[],inTransit:[]},journey:{shipment:{reference:'A',stage:'customs_released'},box_journey:{boxes:[]}}};
+ const work=w.KomerceV44Transport(s,undefined,{mode:'work'},{localInCustoms:true});
+ expect(work).not.toContain('value="A"');expect(work).not.toContain('name="to_stage" value="local_delivery"');expect(work).toContain('value="B"');
+ const history=w.KomerceV44Transport(s,undefined,{mode:'history'},{localInCustoms:true});
+ expect(history).not.toContain('data-wform="transition"');
+ });

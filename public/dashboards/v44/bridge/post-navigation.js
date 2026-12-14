@@ -48,7 +48,7 @@
     const labels = {
       pilot: market ? 'Pilotage marché' : 'Pilotage global',
       action:'Alertes & exceptions', ops:'Charge par poste', hub:'Kanban Hub',
-      shipping:market ? 'Retenues douanières' : 'Transport & douane',
+      shipping:market ? 'Retenues douanières' : 'Expéditions internationales',
       relay:market ? 'Suivi des relais' : 'Relais',
       markets:market ? 'Organisation du marché' : 'Marchés',
       ...(market?{eco:'Atelier économique',hub:'Supervision Hub',cash:'Finance & caisse',ops:'Chaîne opérationnelle'}:{}),
@@ -290,7 +290,14 @@
         const details=doc.createElement('details');details.dataset.v44DirectionGroup=group.id;
         details.open=group.keys.includes(page)||nav.querySelector('[data-v44-direction-group="'+group.id+'"]')?.open===true;
         const summary=doc.createElement('summary');summary.textContent=group.id==='commerce'?'Détail commerce':group.id==='finance'?'Détail finance':group.label;details.append(summary);
-        for(const key of group.keys)details.append(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
+        for(const key of group.keys){
+          if(role==='admin'&&key==='shipping'){
+            for(const station of shippingStations(role,destinations)){
+              const control=button(station.label,"shippingStation('"+station.id+"')",page==='shipping'&&contract.shippingStation===station.id?'page':null,()=>contract.openShipping?.(station.id));
+              control.dataset.v44ShippingEntry=station.id;details.append(control);
+            }
+          }else details.append(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
+        }
         sidebar.append(details);
       }
     }else if(groups.length)sidebar.append(extra);
@@ -307,7 +314,12 @@
     const selected=readable.includes(market)?market:market==='ALL'&&readable.length===1?readable[0]:null;
     return '/admin/workspaces/pricing'+(selected?'?market='+encodeURIComponent(selected):'');
   }
-  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl };
+  // Two presentation entry points, one existing server-authorized destination.
+  function shippingStations(role,destinations){
+    if(role!=='admin'||!destinations.includes('shipping'))return [];
+    return [{id:'transport',label:'Expéditions internationales'},{id:'customs',label:'Douane & logistique locale'}];
+  }
+  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, shippingStations };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44PostNavigation = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);

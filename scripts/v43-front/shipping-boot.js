@@ -88,7 +88,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
       const modeControl=transportPost&&ev.target.closest?.('[data-v44-transport-view]');
       const filterControl=transportPost&&ev.target.closest?.('[data-v44-transport-filter]');
       if(modeControl||filterControl){
-        if(busy||!state||state.denied||state.role!=='agent_transitaire')return;
+        if(busy||!state||state.denied||!['agent_transitaire','admin'].includes(state.role))return;
         if(modeControl&&['work','operations','history'].includes(modeControl.dataset.v44TransportView)){
           transportMode=modeControl.dataset.v44TransportView;transportFilter=null;state.journey=null;draw();
         }else if(filterControl&&transportMode==='work'&&['handed_over','forwarder_received','in_transit'].includes(filterControl.dataset.v44TransportFilter)){
@@ -163,9 +163,13 @@ async function mountShipping({ main = document.getElementById('main'), market, e
           return;
         }
       }
-      if (transportPost && transportMode==='history' && kind!=='readJourney') return;
+      if (transportPost && kind!=='readJourney') {
+        if(transportMode==='history'||hold||customsAction||release||f.to_stage==='local_delivery')return;
+        if(['boxScan','transition','tracking'].includes(kind)&&!['handed_over','forwarder_received','in_transit'].includes(state.journey?.shipment?.stage))return;
+      }
       if(customsPost&&kind!=='readJourney'){
-        if(!['arrived','retained','local'].includes(customsFilter))return;
+        if(!['arrived','retained','local'].includes(customsFilter)||hold||['boxScan','tracking','confirmTransit'].includes(kind))return;
+        if(kind==='transition'&&!['customs_released','local_delivery'].includes(f.to_stage))return;
         const stage=state.journey?.shipment?.stage;
         if(f.to_stage==='local_delivery'&&(state.role!=='admin'||stage!=='customs_released'))return;
       }

@@ -112,7 +112,7 @@
     if (!state.transit || !['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) {
       return '<p role="status">Lecture des expéditions indisponible.</p>';
     }
-    const post = !reference && state.role==='agent_transitaire' && presentation;
+    const post = !reference && ['admin','agent_transitaire'].includes(state.role) && presentation;
     const mode = post ? presentation.mode : null;
     const filter = post ? presentation.filter : null;
     const entries = post ? transportRows(state.journeys,mode,filter) : (state.journeys || []).filter(row => row?.reference);
@@ -132,8 +132,8 @@
     // controls. When the clickable queue exists they are not user-facing.
     const readerFields=post&&queue?search+queue+'<div hidden aria-hidden="true">'+ref+'</div>':search+queue+ref;
     const reader = controls('readJourney', mode==='history'?'Dossiers avec prise en charge attestée':post?'Expéditions':'Dossiers internationaux', readerFields, 'Ouvrir le dossier', !reference && !rows.length).replace('<section data-wform="readJourney">','<section data-wform="readJourney"'+(post&&queue?' data-v44-transport-queue-only':'')+'>').replace(post&&queue?'class="primary" data-w="readJourney"':'__no_match__','hidden aria-hidden="true" class="primary" data-w="readJourney"');
-    const heading = post ? '<div data-v44-transport-current="'+escape(mode)+'"><div class="v44-transport-menu" hidden aria-hidden="true" style="display:none!important">'+
-      [['work','Mon poste'],['history','Mon historique']].map(([key,label])=>'<button type="button" data-v44-transport-view="'+key+'" aria-pressed="'+(mode===key)+'">'+label+'</button>').join('')+'</div>'+
+    const heading = post ? '<div data-v44-transport-current="'+escape(mode)+'"><div class="v44-transport-menu"'+(state.role==='agent_transitaire'?' hidden aria-hidden="true" style="display:none!important"':'')+'>'+
+      [['work','Transport en cours'],['history','Historique transport']].map(([key,label])=>'<button type="button" data-v44-transport-view="'+key+'" aria-pressed="'+(mode===key)+'">'+label+'</button>').join('')+'</div>'+
       (mode==='work'?'<div class="v44-transport-metrics">'+transportFilters.map(([stage,label])=>'<button type="button" data-v44-transport-filter="'+stage+'" aria-pressed="'+(filter===stage)+'"><strong>'+ (Array.isArray(state.journeys)?transportRows(state.journeys,'work',stage).length:'Non projeté')+'</strong><span>'+label+'</span></button>').join('')+'</div><p class="muted">Chargement et départ sont distingués dans les preuves par KomBox du dossier, pas dans le compteur global.</p>':'')+
       '<p class="muted">'+(mode==='history'?'Consultation des prises en charge attestées, sans intervention.':'Dossiers sous responsabilité transitaire.')+' · 100 derniers dossiers au maximum.</p></div>' : '';
     const layout = (left,right) => heading + workspace(left,right);

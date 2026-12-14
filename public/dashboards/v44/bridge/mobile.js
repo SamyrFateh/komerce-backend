@@ -587,7 +587,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
     return svg;
   }
 
-  root.KomerceV44Mobile = function mount({groups, destinations, actor, home, current, label, navigate}) {
+  root.KomerceV44Mobile = function mount({groups, destinations, actor, home, current, label, navigate, shippingStation, openShipping}) {
     if (document.querySelector('.km-mobile-bar')) return;
     const nav = document.getElementById('nav');
     const header = document.querySelector('body > header');
@@ -644,7 +644,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         return;
       }
       const selected = current();
-      const signature = JSON.stringify([state, selected]);
+      const signature = JSON.stringify([state, selected,shippingStation?.()]);
       document.body.classList.add('km-mobile-m1');
       if (signature === last) return;
       last = signature;
@@ -666,7 +666,13 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         const summary = document.createElement('summary');
         summary.textContent = group.label;
         details.append(summary);
-        for (const key of group.keys) details.append(button(key,label(key),null,null,key === selected));
+        for (const key of group.keys){
+          if(actor==='admin'&&key==='shipping'&&openShipping){
+            for(const station of root.KomerceV44PostNavigation?.shippingStations(actor,destinations)||[]){
+              details.append(button(key,station.label,null,()=>{if(dialog.open)dialog.close();openShipping(station.id);},selected===key&&shippingStation?.()===station.id));
+            }
+          }else details.append(button(key,label(key),null,null,key===selected));
+        }
         list.append(details);
       }
     }

@@ -161,6 +161,7 @@
     // The existing shell measures #nav, so the reference strip does not cover the workspace.
     const nativeNavRender = kmNavRender;
     let activeMockEntry = 'post', mockMessage = '', mockRequest = 0;
+    let shippingStation='transport';
     const nativeChangePage = changePage;
     const openMarketAtelier=key=>{
       if(key!=='eco'||!canNavigate(key))return false;
@@ -169,8 +170,14 @@
       const url=new URL(target,location.origin);url.searchParams.set('v44_return','1');
       location.assign(url.pathname+url.search);return true;
     };
+    function openShippingStation(station){
+      if(caps.role!=='admin'||!destinations.includes('shipping')||!['transport','customs'].includes(station))return;
+      ++mockRequest;activeMockEntry=null;mockMessage='';shippingStation=station;
+      nativeChangePage('shipping');
+    }
     changePage = key => {
       if (!canNavigate(key)) return;
+      if(key==='shipping'&&caps.role==='admin'){openShippingStation('transport');return;}
       if(openMarketAtelier(key))return;
       ++mockRequest;
       activeMockEntry = null;
@@ -294,7 +301,7 @@
       if (postNavigation) {
         window.KomerceV44PostNavigation.mountShell(document.getElementById('nav'), postNavigation,
           caps.role, destinations, page, kmNavLabel, key => { if (destinations.includes(key)) changePage(key); },
-          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry});
+          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:openShippingStation});
       } else nativeNavRender();
     };
     // Libellé du profil : les marchés réellement délégués au compte (jamais le profil figé « CM + CG » de la maquette).
@@ -342,7 +349,8 @@
     const delegatedCustoms = caps.role === 'market_operator' && destinations.includes('shipping') && customsMarkets.length > 0;
     const nativeShipping = shippingV4;
     shippingV4 = () => {
-      if (delegatedCustoms) tab = 'En douane';
+      if (delegatedCustoms || caps.role==='admin'&&shippingStation==='customs'&&!hubHandover) tab = 'En douane';
+      else if(caps.role==='admin'||caps.role==='agent_transitaire')tab='À recevoir';
       return nativeShipping();
     };
     const nativeFinance = financeV4;
@@ -864,7 +872,7 @@
       const nativePanel = main.querySelector('.tabs + .panel');
       if (!nativePanel || nativePanel.dataset.v44ShippingMounted) return;
       nativePanel.dataset.v44ShippingMounted = 'true';
-      if (caps.role==='agent_transitaire') {
+      if (['admin','agent_transitaire'].includes(caps.role)||delegatedCustoms) {
         nativePanel.previousElementSibling.hidden=true;
         nativePanel.previousElementSibling.style.setProperty('display','none','important');
       }
@@ -893,16 +901,20 @@
         suppressUnavailableData();
         return;
       }
-      const customs = tab === 'En douane' && !reference && caps.role!=='agent_transitaire';
+      const customs = !reference&&(delegatedCustoms||caps.role==='admin'&&shippingStation==='customs');
       // The visible title describes the mounted reader, never the frozen mock's
       // unrelated tab title (e.g. cost entry while displaying transport).
       const shippingHeading = nativePanel.querySelector(':scope > h2');
+      const station=customs?'customs':reference?'handover':'transport';
+      nativePanel.dataset.v44ShippingStation=station;
+      const outerTitle=main.querySelector(':scope > .heading h1');
+      if(outerTitle)outerTitle.textContent=customs?(delegatedCustoms?'Retenues douanières':'Douane & logistique locale'):'Expéditions internationales';
       if(shippingHeading && caps.role==='agent_transitaire')shippingHeading.hidden=true;
       if (shippingHeading) shippingHeading.textContent = customs
-        ? (delegatedCustoms ? 'Retenues douanières' : 'Douane & acheminement local')
+        ? (delegatedCustoms ? 'Retenues douanières' : 'Douane & logistique locale')
         : (reference ? 'Expédition · dossier international' : caps.role === 'agent_transitaire'
           ? 'Poste transitaire' : 'Dossiers internationaux');
-      const panelKey = customs ? market + ':customs' : market;
+      const panelKey = market+':'+station+(reference?':'+reference:'');
       if (!shippingPanels.has(panelKey)) {
         const root = document.createElement('div');
         const status = document.createElement('p');
@@ -911,10 +923,11 @@
         root.append(status);
         const code = market;
         root.dataset.v44TransactionForms = '';
+        root.dataset.v44ShippingReader=station;
         shippingPanels.set(panelKey, root);
         loadShippingAssets(customs)
           .then(() => window.V43ShippingBoot.mount({
-            main: root, market: code, embedded: true, reference, transportPost:caps.role==='agent_transitaire',customsPost:customs&&caps.role==='admin',
+            main: root, market: code, embedded: true, reference, transportPost:!customs&&!reference&&['admin','agent_transitaire'].includes(caps.role),customsPost:customs&&caps.role==='admin',
             renderEmbedded: customs ? window.KomerceV44Customs : (state,presentation) => window.KomerceV44Transport(state, reference,presentation,{localInCustoms:caps.role==='admin'&&!reference}),
           }))
           .catch(() => { status.textContent = 'Poste Expéditions indisponible.'; });
@@ -930,6 +943,7 @@
       groups: kmNavGroups, destinations, actor: caps.role,
       home,
       current: () => page, label: kmNavLabel, navigate: key => changePage(key),
+      shippingStation:()=>shippingStation,openShipping:openShippingStation,
     })).catch(() => { /* Preserve the original authorized navigation. */ });
     curtain.remove();
   }
