@@ -30,6 +30,23 @@
   }
   window.KomerceV44RelayTrackingFacts=trackingFacts;
   window.KomerceV44RelayTrackingStatus=trackingStatus;
+  // Tracking is a protected read model; operational eligibility is always
+  // checked again against the counter projection before opening a gesture.
+  function counterTask(order, market) {
+    if(!order||order.market!==market||['cancelled','refunded'].includes(order.state))return null;
+    if(order.cashPending===true&&order.paid===false&&order.rail==='cash')return 'cash';
+    if(order.paid===true&&trackingNumber(order.facts?.ready)>0)return 'pickup';
+    return null;
+  }
+  window.KomerceV44RelayCounterTask=counterTask;
+  // Only current server-projected facts, not reconstructed historical events.
+  function pickupFacts(rows) {
+    if (!Array.isArray(rows)) return {ready:null,handed:null};
+    const paid=rows.filter(o=>o.paid===true);
+    const count=key=>paid.some(o=>trackingNumber(o.facts?.[key])===null)?null:paid.filter(o=>trackingNumber(o.facts[key])>0).length;
+    return {ready:count('ready'),handed:count('handed')};
+  }
+  window.KomerceV44RelayPickupFacts=pickupFacts;
 
   window.KomerceV44Relay = function connect(state, trackingAccess = null) {
     const initialMarket = window.frameElement.dataset.hubMarket;
@@ -47,7 +64,7 @@
     v43Tabs.splice(pickupIndex + 1, 0, ['sav', 'Retours & SAV']);
     if (trackingAccess) {
       // Accueil V44 devient une consultation par commande, pas une liste nominative.
-      v43Tabs.splice(v43Tabs.findIndex(([key])=>key==='desk'),1,['tracking','Suivi des commandes']);
+      v43Tabs.splice(v43Tabs.findIndex(([key])=>key==='desk'),1,['tracking','Comptoir client']);
     }
     const nativeRelayPage = relayPage;
     let savSlot = null, savWritePending = false;
@@ -61,6 +78,15 @@
       if (!slot) return;
       if (savSlot) { slot.replaceWith(savSlot); return; }
       savSlot = slot;
+      // Single canonical G8 cash-handoff entry; no monetary writer in SAV.
+      // The standalone G8 screen rechecks the authenticated relay and activation flags.
+      const refundLink=document.createElement('a');
+      refundLink.href='/g8-remboursements.html';refundLink.target='_top';
+      refundLink.className='kmc-link-primary';refundLink.dataset.g8RefundLink='true';
+      refundLink.textContent='Remboursements espèces autorisés';
+      refundLink.addEventListener('click',event=>{if(savWritePending){event.preventDefault();tell('Terminez le geste SAV en cours.',true);}});
+      const actions=document.createElement('div');actions.className='v44-sav-actions';actions.append(refundLink);
+      const returnHost=document.createElement('div');slot.append(actions,returnHost);
       const scoped = {
           fetch: (url, options) => {
             // KOMERCE_SAV_SRCDOC_ORIGIN: location.origin is null in about:srcdoc.
@@ -73,7 +99,7 @@
             return fetch(path.href, { ...options, credentials: 'same-origin' });
           },
       };
-      savRenderer(slot, savUI, document, {
+      savRenderer(returnHost, savUI, document, {
         embedded: true, // KOMERCE_SAV_EMBEDDED_LOOKUP
         fetch: async (url, options) => {
           const writing = String(options?.method || 'GET').toUpperCase() !== 'GET';
@@ -85,6 +111,27 @@
       });
     }
     let trackingSlot=null, trackingRevision=0, openingOperation=false;
+    // Open a native operational reader, never a transaction. The exact
+    // order must still qualify in the fresh, scoped operational projection.
+    async function openCounterOrder(reference, expected) {
+      if(!trackingAccess||tab()!=='tracking'||openingOperation||session.active()||state._relay.receiptDraft||savWritePending)return;
+      openingOperation=true;trackingRevision++;
+      try {
+        await trackingAccess.load();
+        const matches=orders().filter(o=>o.ref===reference&&o.market===initialMarket);
+        const task=matches.length===1?counterTask(matches[0],initialMarket):null;
+        if(!task||task!==expected){
+          trackingAccess.clear();tell('Aucune action correspondante à confirmer pour cette commande.',true);return;
+        }
+        trackingSlot=null;S.relayTab=task;scannerEnabled=false;v43Receipt=null;
+        if(task==='cash')v43SelectedOrder=reference;
+        render();
+        if(task==='pickup')await action('pickup-open',reference,app.querySelector('[data-do="pickup-open"][data-id="'+CSS.escape(reference)+'"]'));
+      }catch(e){
+        if(tab()==='tracking')trackingAccess.clear();
+        tell('Ouverture du dossier indisponible. Réessayez.',true);
+      }finally{openingOperation=false;if(tab()==='tracking'){trackingSlot=null;render();}}
+    }
     const numberLabel=v=>trackingNumber(v)===null?'Non projeté':String(v);
     function mountTracking() {
       const slot=app.querySelector('[data-v44-relay-tracking]');
@@ -93,8 +140,8 @@
       trackingSlot=slot;
       const make=(tag,cls,value)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(value!=null)node.textContent=String(value);return node;};
       const button=(label)=>{const b=make('button','btn',label);b.type='button';return b;};
-      const head=make('h1','title','Suivi des commandes');
-      const subtitle=make('p','muted',state._relay.label+' · Consultation par commande et article');
+      const head=make('h1','title','Comptoir client');
+      const subtitle=make('p','muted',state._relay.label+' · Rechercher une commande, puis ouvrir le geste attendu.');
       const form=make('form','row');
       const input=make('input');input.type='search';input.maxLength=120;input.placeholder='Référence commande ou article';input.autocomplete='off';input.setAttribute('aria-label','Référence commande ou article');
       const select=make('select');select.setAttribute('aria-label','État de commande');
@@ -102,7 +149,15 @@
       const search=button('Rechercher');search.type='submit';form.append(input,select,search);
       const summary=make('p','muted');summary.setAttribute('role','status');
       const rows=make('div');const pager=make('div','row');const prev=button('Précédent'),next=button('Suivant');pager.append(prev,next);
-      slot.append(head,subtitle,form,summary,rows,pager);
+      const filters=make('div','dispatch-summary v44-counter-filters');
+      for(const [label,key] of [['À encaisser','cash'],['À remettre','pickup'],['En transit','transit']]){
+        const b=button(label);b.dataset.counterFilter=key;
+        b.addEventListener('click',()=>{
+          if(key==='transit'){select.value='shipped,in_transit';status=select.value;reference=input.value.trim();offset=0;load();}
+          else action('v43-tab',key,b);
+        });filters.append(b);
+      }
+      slot.append(head,subtitle,filters,form,summary,rows,pager);
       let offset=0,reference='',status='',activeIdentity=null;
       const clearIdentity=()=>{if(activeIdentity){activeIdentity.clear();activeIdentity=null;}};
       const identityControl=(detail,order)=>{
@@ -134,7 +189,13 @@
       const card=order=>{
         const f=trackingFacts(order),article=make('article','relay-order-card');
         article.dataset.trackingOrder=order.reference;
-        const detail=make('details','v44-physical-dossier');const heading=make('summary','v44-tracking-heading');
+        const detail=make('details','v44-physical-dossier');detail.dataset.v44CounterDossier='';const heading=make('summary','v44-tracking-heading');
+        // Exclusive detail: the customer counter never leaves several identities
+        // or operational contexts expanded simultaneously.
+        detail.addEventListener('toggle',()=>{
+          if(!detail.open)return;
+          for(const other of rows.querySelectorAll('[data-v44-counter-dossier][open]'))if(other!==detail)other.open=false;
+        });
         const title=make('div','grow v44-tracking-reference');title.append(make('strong','code',order.reference),make('div','muted',[order.short_reference,order.created_at?new Date(order.created_at).toLocaleDateString('fr-FR'):null].filter(Boolean).join(' · ')));
         const phase=make('span','tag',trackingStatus(order));heading.append(title,phase);
         const metrics=make('div','relay-order-counts');
@@ -142,6 +203,7 @@
         heading.append(metrics);
         detail.append(heading,make('p','muted',order.payment_status==='paid'?'Paiement confirmé':order.payment_status==='pending'?'Paiement attendu':'Paiement : non projeté'));
         if(Number(order.incidents_open)>0)detail.append(make('p','notice warn',String(order.incidents_open)+' incident(s) ouvert(s)'));
+        const items=make('details','v44-counter-articles');items.append(make('summary','', 'Articles et références ('+String((order.items||[]).length)+')'));
         for(const item of order.items||[]){
           const line=make('div','relay-order-unit v34-surface');line.dataset.trackingItem=item.id;
           const meta=make('div','relay-unit-meta grow');meta.append(make('strong','',item.product||'Article non projeté'));
@@ -153,9 +215,22 @@
           if(refs.length)meta.append(make('small','muted',refs.join(' · ')));
           meta.append(make('small','muted','Quantité '+numberLabel(item.quantity)+' · Expédiés '+numberLabel(item.shipped)+' · Reçus '+numberLabel(item.received)));
           meta.append(make('small','muted','Disponibles '+numberLabel(item.ready)+' · Remis '+numberLabel(item.handed)));
-          line.append(meta);detail.append(line);
+          line.append(meta);items.append(line);
         }
-        detail.append(make('p','muted','Identité du client protégée.'),identityControl(detail,order));
+        // The tracking reader does not certify cash eligibility. Offer a
+        // counter read only, then require cashPending on the actual order.
+        const candidate=!['cancelled','refunded'].includes(order.status)
+          ? order.payment_status==='pending'?'cash':order.payment_status==='paid'&&f.ready>0?'pickup':null : null;
+        if(candidate){
+          const open=button(candidate==='cash'?'Vérifier l’encaissement':'Préparer la remise');
+          open.dataset.counterOrder=order.reference;
+          open.addEventListener('click',()=>openCounterOrder(order.reference,candidate));
+          detail.append(open);
+        }
+        if((order.items||[]).length)detail.append(items);
+        const identity=make('details','v44-counter-identity');identity.append(make('summary','', 'Identité client · consultation protégée'),identityControl(detail,order));
+        identity.addEventListener('toggle',()=>{if(!identity.open)clearIdentity();});
+        detail.append(identity);
         article.append(detail);return article;
       };
       async function load(){
@@ -202,24 +277,35 @@
 
     function pickup() {
       const current = session.view();
+      const eligible = orders().filter(order => order.paid && (order.facts.ready > 0 || order.facts.handed > 0));
+      const card = order => '<article class="relay-order-card'+(current?.ref===order.ref?' selected':'')+'"><div class="row"><h3>' + esc(order.ref) + '</h3>' +
+          (order.facts.ready > 0 && !current ? btn('Préparer la remise', 'pickup-open', order.ref, 'primary') : '') +
+          '</div><div class="relay-order-counts"><div><strong>' + esc(order.facts.ready ?? 'Non projeté') +
+          '</strong><small>Disponibles</small></div><div><strong>' + esc(order.facts.handed ?? 'Non projeté') +
+          '</strong><small>Remis au client</small></div></div></article>';
+      const readyOrders = eligible.filter(order => order.facts.ready > 0);
+      const handed = eligible.filter(order => !(order.facts.ready > 0) && order.facts.handed > 0);
+      // The selected session owns the only live action. Other cards remain
+      // read-only until this session is finished or explicitly cancelled.
+      let detail = '<section class="card"><h2>Dossier sélectionné</h2><p>Choisissez une commande disponible dans la file de remise.</p></section>';
       if (current) {
         const ready = current.authorized;
-        return '<section class="card pickup-active" id="pickupActive"><div class="row"><h2>' +
+        detail = '<section class="card pickup-active" id="pickupActive"><div class="row"><h2>' +
           (ready ? 'Retrait autorisé' : 'Autorisation de retrait') + '</h2>' +
-          btn('Quitter la remise', 'pickup-cancel') + '</div>' +
+          btn('Quitter la remise', 'pickup-cancel') + '</div><p class="v44-pickup-reference">' + esc(current.ref) + '</p>' +
           (ready ? '<p>' + session.refs().map(esc).join(' · ') + '</p><p>' + session.scanned() + ' / ' + session.total() +
             ' scanné(s)</p>' + localPickupUnits() + (session.total() > 0 && session.scanned() === session.total()
               ? '<p>Tous les articles disponibles sont scannés</p>' : '') + btn('Confirmer la remise', 'pickup-finish', current.ref, 'good', !session.scanned())
           : '<label>Code de retrait <input id="pickupCode" type="password" maxlength="37" autocomplete="off"></label>' +
             btn('Vérifier le code', 'pickup-auth', current.ref, 'primary')) + '</section>';
       }
-      const cards = orders().filter(order => order.paid && (order.facts.ready > 0 || order.facts.handed > 0))
-        .map(order => '<article class="relay-order-card"><div class="row"><h3>' + esc(order.ref) + '</h3>' +
-          (order.facts.ready > 0 ? btn('Préparer la remise', 'pickup-open', order.ref, 'primary') : '') +
-          '</div><div class="relay-order-counts"><div><strong>' + esc(order.facts.ready ?? 'Non projeté') +
-          '</strong><small>Disponibles</small></div><div><strong>' + esc(order.facts.handed ?? 'Non projeté') +
-          '</strong><small>Remis au client</small></div></div></article>').join('');
-      return status('Remise client', cards || '<p>Aucune commande disponible.</p>');
+      const facts=pickupFacts(orders());
+      const summary='<div class="dispatch-summary v44-relay-pickup-metrics" aria-label="Situation des remises"><div><small>Commandes à remettre</small><strong>'+esc(facts.ready??'Non projeté')+'</strong></div><div><small>Commandes avec remise attestée</small><strong>'+esc(facts.handed??'Non projeté')+'</strong></div></div>';
+      const queue = summary + status('À remettre au client', readyOrders.map(card).join('') || '<p>Aucune commande disponible.</p>') +
+        '<details class="card" data-v44-relay-pickup-follow><summary>Remises déjà attestées · lecture de la file actuelle</summary>' +
+        (handed.map(card).join('') || '<p>Aucune remise attestée dans cette lecture.</p>') + '</details>';
+      return '<div class="v44-relay-workbench"><div class="v44-relay-work-queue" aria-label="File de remise">' + queue +
+        '</div><div class="v44-relay-work-detail" aria-label="Dossier sélectionné">' + detail + '</div></div>';
     }
 
     relayOrdersPanel = pickup;
@@ -235,8 +321,15 @@
     };
     v43Paid = order => order.paid;
     v43Facts = order => ({ ...order.facts, atRelay: 0, transit: 0, waiting: 0, regularized: 0 });
-    v43Funds = () => status('Caisse', '<a class="btn" href="/admin#cash" target="_blank" rel="noopener">Ouvrir la garde cash</a>');
-    v43History = () => status('Historique', list(state.v43.cash.map(row => esc(row.ref) + ' · ' + esc(amountLabel(row.amount)))));
+    v43Funds = () => status('Caisse & dépôts', '<a class="btn" href="/admin#cash" target="_blank" rel="noopener">Ouvrir la garde cash</a>');
+    v43History = () => {
+      const handed=orders().filter(order=>trackingNumber(order.facts?.handed)>0);
+      const handoff=handed.length ? '<ul>'+handed.map(order=>'<li><strong>'+esc(order.ref)+'</strong> · '+esc(order.facts.handed)+' unité(s) remise(s)'+(trackingNumber(order.facts.ready)>0?' · '+esc(order.facts.ready)+' disponible(s)':'')+'</li>').join('')+'</ul>' : '<p>Aucune remise attestée dans cette lecture.</p>';
+      return status('Remises client · lecture des commandes', '<p class="muted">Quantités attestées dans la projection actuelle ; ce registre ne constitue pas un journal exhaustif des événements.</p>'+handoff) +
+        status('Encaissements attestés', state._relay.reads?.collections === true
+          ? (state.v43.cash.length ? list(state.v43.cash.map(row => esc(row.ref) + ' · ' + esc(amountLabel(row.amount)))) : '<p>Aucun encaissement dans cette lecture.</p>')
+          : '<p>Encaissements non projetés.</p>');
+    };
     v43AssistPanel = () => '';
     pickupClientDemo = () => '';
     relayBoxes = () => S.boxes;
@@ -288,6 +381,46 @@
     render = function () {
       project();
       nativeRender();
+      app.dataset.v44MockView=tab();
+      app.dataset.v44RelayCounter=['tracking','desk','cash','pickup'].includes(tab())?'true':'false';
+      const postNav = app.querySelector('.v43-nav');
+      if (postNav) {
+        // Keep native controls in the DOM: the shell, recipe and writer
+        // still use their exact IDs and the active tab for authorization.
+        if(trackingAccess){postNav.hidden=true;postNav.style.setProperty('display','none','important');}
+        if(trackingAccess&&['cash','pickup'].includes(tab())){
+          const back=app.ownerDocument.createElement('button');back.type='button';
+          back.className='btn';back.textContent='← Comptoir client';
+          back.dataset.do='v43-tab';back.dataset.id='tracking';
+          const counter=app.ownerDocument.createElement('section');counter.className='v44-counter-back';
+          const label=app.ownerDocument.createElement('strong');label.textContent='Comptoir client';
+          counter.append(label,back);postNav.after(counter);
+        }
+        const description = {
+          tracking: ['Suivi des commandes','Rechercher un dossier de votre relais. Consultation sans geste physique.'],
+          desk: ['Comptoir Relais','Rechercher un dossier de votre relais.'],
+          tri: ['Réception & contrôle','Réceptionner et contrôler les articles avant leur remise au client.'],
+          pickup: ['Remise client','Vérifier le retrait puis attester uniquement les unités effectivement remises.'],
+          cash: ['Encaissements','Encaisser uniquement les commandes éligibles de votre relais.'],
+          sav: ['Retours & SAV','Traiter les retours avec les preuves et les droits du poste.'],
+          funds: ['Garde cash','Consulter et remettre les fonds selon les droits de votre session.'],
+          history: ['Historique','Consulter les preuves déjà disponibles.'],
+        }[tab()];
+        if (description && !trackingAccess) {
+          const context = app.ownerDocument.createElement('section');
+          context.className = 'v44-relay-post-context';
+          const title = app.ownerDocument.createElement('strong');
+          title.textContent = description[0];
+          const text = app.ownerDocument.createElement('span');
+          text.textContent = description[1];
+          context.append(title, text);
+          postNav.after(context);
+        }
+        for (const control of postNav.querySelectorAll('[data-do="v43-tab"]')) {
+          if (control.dataset.id === tab()) control.setAttribute('aria-current','page');
+          else control.removeAttribute('aria-current');
+        }
+      }
       if (physical()) {
         const nav = app.querySelector('.v43-nav');
         const scanner = app.querySelector('.scannerbar');
@@ -329,7 +462,9 @@
         else savTab.removeAttribute('aria-current');
       }
       const pickupTab = app.querySelector('[data-do="v43-tab"][data-id="pickup"]');
-      if (pickupTab) pickupTab.textContent = 'Remise client (' + orders().filter(order => order.paid && order.facts.ready > 0).length + ')';
+      if (pickupTab) { const n=pickupFacts(orders()).ready; pickupTab.textContent = 'Remise client' + (n===null?'':' ('+n+')'); }
+      const cashTab=app.querySelector('[data-do="v43-tab"][data-id="cash"]');
+      if(cashTab){const n=state._relay.cashCount;cashTab.textContent='Encaissements'+(trackingNumber(n)===null?'':' ('+n+')');}
       app.querySelectorAll('.eyebrow').forEach(node => {
         if (node.textContent.includes('AJ01')) node.textContent = state._relay.label;
       });

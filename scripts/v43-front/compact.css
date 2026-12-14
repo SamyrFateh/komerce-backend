@@ -575,3 +575,71 @@ main[data-pilot-shell-context] > .km-compact-hero > :is(span.pill,label.pill:has
  display:none!important;
 }
 main[data-pilot-shell-context] > .km-compact-hero{gap:8px;align-items:flex-start}
+
+/* V44 mock workbench: native Finance and Sourcing readers. */
+.v44-native-workbench{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);gap:10px;align-items:start;min-width:0}
+.v44-native-queue,.v44-native-detail{min-width:0;max-width:100%;display:grid;gap:8px;align-content:start}
+.v44-native-queue{padding:10px;background:#fff;border:1px solid #dce3eb;border-radius:8px}
+.v44-native-queue .v44-native-record{display:grid;gap:5px;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:0;padding:10px;border:1px solid #dce3eb;border-radius:6px;color:#08786d;background:#fff;font-weight:650}
+.v44-native-record[aria-pressed="true"]{border-color:#08786d;background:#edf7f6}
+.v44-native-detail>[hidden]{display:none!important}
+.v44-native-detail .v4-form{grid-template-columns:minmax(0,1fr)}
+.v44-native-detail .card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:850px){.v44-native-workbench{grid-template-columns:minmax(0,1fr)}}
+
+/* V44 supervision: native cards and phase arrows in one horizontal row.
+   Scroll only this strip when six readable cards cannot fit. */
+[data-v44-post-load].ops52-flow {
+  display:grid; grid-template-columns:repeat(6,minmax(175px,1fr));
+  grid-template-rows:auto; grid-auto-flow:column; gap:14px; align-items:stretch;
+  max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
+}
+[data-v44-post-load] .ops52-col { min-width:0; }
+[data-v44-post-load] .ops52-col:not(:last-child)::after { display:block; content:'→'; }
+
+/* V44 Finance: preserve the native accounting indicators on one line.
+ * Only these attested metric groups scroll horizontally; forms and registers retain their layout. */
+[data-v44-finance] [data-v44-finance-indicators].grid {
+  display:grid; grid-template-columns:none; grid-auto-flow:column;
+  grid-template-rows:auto; grid-auto-columns:minmax(160px,1fr);
+  align-items:stretch; gap:8px; min-width:0; max-width:100%;
+  overflow-x:auto; overscroll-behavior-x:contain;
+}
+[data-v44-finance] [data-v44-finance-indicators] > :is(.mini,.card) {
+  min-width:0; overflow-wrap:anywhere;
+}
+
+/* V44 sourcing: retain the original four stages and five indicators in one row.
+ * Do not change the source-card registry or detail workbench. */
+[data-v44-sourcing-layout] .sl-flow,
+[data-v44-sourcing-layout] .sl-metrics {
+  display:grid; grid-template-rows:auto; grid-auto-flow:column;
+  min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain;
+}
+[data-v44-sourcing-layout] .sl-flow { grid-template-columns:repeat(4,minmax(150px,1fr)); }
+[data-v44-sourcing-layout] .sl-metrics { grid-template-columns:repeat(5,minmax(135px,1fr)); }
+[data-v44-sourcing-layout] :is(.sl-flow,.sl-metrics)>* { min-width:0; overflow-wrap:anywhere; }
+
+/* V44: the order identity follows its native record tabs; catalogues retain
+ * their own global and market projections in a horizontal indicator strip. */
+body[data-destination="orders"] .km-order-record-context {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px;
+  padding:10px 12px; margin:8px 0; border:1px solid var(--km-color-line,#dfe5ec);
+  border-radius:8px; background:var(--km-color-surface,#fff); overflow-wrap:anywhere;
+}
+body[data-destination="orders"] .km-order-record-context strong {color:var(--km-color-primary,#195b95)}
+#main[data-v44-catalog-layout] :is(.cg-metrics,.km-market-metrics) {
+  display:grid; grid-template-columns:none; grid-auto-flow:column;
+  grid-template-rows:auto; grid-auto-columns:minmax(135px,1fr);
+  min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain;
+  align-items:stretch; gap:8px;
+}
+#main[data-v44-catalog-layout] :is(.cg-metrics,.km-market-metrics)>* {min-width:0;overflow-wrap:anywhere}
+
+/* V44 direction and market pilotage: comparison and current priorities, no clipped controls. */
+[data-v44-pilot-post] .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));min-width:0;gap:8px}
+[data-v44-pilot-post] :is(.card,.panel,.value,.label){min-width:0;overflow-wrap:anywhere}
+[data-v44-pilot-post] .v4-period{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
+[data-v44-pilot-post] button[data-pilot-market]{white-space:normal;text-decoration:underline;text-underline-offset:2px;max-width:100%;overflow-wrap:anywhere}
+[data-v44-finance-settlement]{background:#edf5f2!important}
+@media(max-width:700px){[data-v44-pilot-post] .sheet .km-business-table td{min-width:0;overflow-wrap:anywhere}[data-v44-pilot-post] button[data-pilot-market]{min-height:44px}}

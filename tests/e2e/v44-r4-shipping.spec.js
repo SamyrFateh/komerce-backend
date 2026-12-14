@@ -46,7 +46,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
     const customsWrites = [];
     let customsReference; let createdCustoms = null;
     let paid;
-    let stage = admin ? 'arrived' : 'forwarder_received';
+    let stage = admin ? 'arrived' : fromHub ? 'hub_ready' : 'handed_over';
 
     await page.route('**/*', async route => {
       const path = new URL(route.request().url()).pathname;
@@ -69,9 +69,9 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       }
       if (path === workspace) {
         reads++;
-        return route.fulfill({ json: { transit: { ready: [], in_transit: [] }, ...(createdCustoms ? { customs: { shipments: [{ reference: createdCustoms, is_active: true, status: 'open' }] } } : {}) } });
+        return route.fulfill({ json: { transit: { ready: [], in_transit: [] }, customs: { shipments: createdCustoms ? [{ reference: createdCustoms, is_active: true, status: paid == null ? 'pending' : 'declared' }] : [] } } });
       }
-      if (path === workspace + '/international') return route.fulfill({ json: { shipments: [{ reference: 'INT-77' }] } });
+      if (path === workspace + '/international') return route.fulfill({ json: { shipments: [{ reference: 'INT-77', stage }] } });
       if (path === journey) {
         return route.fulfill({ json: { shipment: { reference: 'INT-77', stage, customs_reference: customsReference, customs_paid_kmf: paid }, box_journey: { boxes: [] } } });
       }
@@ -105,7 +105,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       await page.getByRole('button', { name: 'En douane' }).click();
       await expect(page.getByRole('heading', { name: 'En douane', exact: true })).toBeVisible();
       await expect(page.locator('[data-v43-gestures]')).toHaveCount(0);
-      await checkPresentation(page, 'createCustoms');
+      await expect(page.locator('[data-wform=createCustoms]')).toHaveCount(0);
       const submit = async (kind, fields) => {
         const form = page.locator('[data-wform=' + kind + ']');
         for (const [field, value] of Object.entries(fields)) {
@@ -114,13 +114,12 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
         }
         await form.locator('[data-w=' + kind + ']').click();
       };
-      const success = kind => expect(page.locator('[data-wform=' + kind + '] [data-w-out]'))
-        .toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+      await submit('readJourney', { reference: 'INT-77' });
+      await checkPresentation(page, 'createCustoms');
       await expect(page.locator('[data-wform=createCustoms] [name=customs_reference]')).toHaveCount(0);
       await submit('createCustoms', { shipment_date: '2026-12-05', cif_value_kmf: '500' });
-      await expect(page.locator('[data-wform=createCustoms] [data-w-out]'))
+      await expect(page.locator('[data-wform=readJourney] [data-w-out]'))
         .toHaveText('Dossier de douane créé : CUS-20261205-ABC234 (référence générée). Lecture rafraîchie.');
-      await submit('readJourney', { reference: 'INT-77' });
       await submit('linkCustoms', { customs_reference: 'CUS-20261205-ABC234', proof_ref: 'P-LIEN' });
       await expect(page.getByText('Douane CUS-20261205-ABC234 · Droits et taxes Non projeté')).toBeVisible();
       await submit('customsAmount', { amount_kmf: '0', proof_ref: 'P-DROITS' });
@@ -137,16 +136,22 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       return;
     }
     await expect(page.locator('[data-wform=createCustoms]')).toHaveCount(0);
+    if (!fromHub) {
+      await expect(page.locator('[data-wform=boxScan]')).toHaveCount(0);
+      const reader = page.locator('[data-wform=readJourney]');
+      await reader.locator('[name=reference]').selectOption('INT-77');
+      await reader.locator('[data-w=readJourney]').click();
+    }
     const form = page.locator('[data-wform=boxScan]');
     const scan = form.locator('[data-w=boxScan]');
     await checkPresentation(page, 'boxScan');
-    if (!fromHub) await expect(form.locator('[data-transition-fields="CARRIER_DEPARTED"]')).toBeHidden();
+    await expect(form.locator('[data-transition-fields="CARRIER_DEPARTED"]')).toHaveCount(0);
     if (fromHub) {
       await expect(form.locator('[name=reference]')).toHaveValue('INT-77');
-      await expect(form.locator('[name=reference]')).toHaveAttribute('readonly', '');
+      await expect(page.locator('[data-wform=readJourney] [name=reference]')).toHaveAttribute('readonly', '');
       await expect(page.locator('[data-wform=confirmTransit]')).toHaveCount(0);
     } else {
-      await form.locator('[name=reference]').selectOption('INT-77');
+      await expect(form.locator('[name=reference]')).toHaveValue('INT-77');
     }
     await form.locator('[name=qr_code]').fill('KB-1');
     await form.locator('[name=confirmed]').check();
@@ -196,10 +201,12 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
   await page.getByRole('button', { name: 'Manifestes & preuves' }).click();
   const form = kind => page.locator('[data-wform=' + kind + ']');
   const reader = form('readJourney');
-  await reader.locator('[name=reference]').selectOption('INT-77');
-  await reader.locator('[data-w=readJourney]').click();
+  const queueRow = reader.locator('[data-v44-journey-ref="INT-77"]');
+  await expect(queueRow).toBeVisible();
+  await queueRow.click();
+  await expect(reader.locator('[data-v44-journey-ref="INT-77"]')).toHaveAttribute('aria-current','true');
   // La liste propose déjà INT-77 : seule l'apparition du manifeste prouve que le dossier est lu et le formulaire redessiné.
-  await expect(page.locator('[aria-label="Manifeste des KomBox"]')).toBeVisible();
+  await expect(page.getByText('Dossier actif : INT-77', { exact: true })).toBeVisible();
   await expect(form('boxScan').locator('[name=reference]')).toHaveValue('INT-77');
   const submit = async (kind, fields) => {
     const f = form(kind);
@@ -207,11 +214,14 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
     for (const [field, value] of Object.entries(fields)) {
       const control = f.locator('[name=' + field + ']');
       if (typeof value === 'boolean') await control.setChecked(value);
-      else if (['event_type', 'to_stage'].includes(field)) await control.selectOption(value);
+      else if (['event_type', 'to_stage'].includes(field)) {
+        if (await control.evaluate(node => node.tagName) === 'SELECT') await control.selectOption(value);
+        else await expect(control).toHaveValue(value);
+      }
       else await control.fill(value);
     }
     await f.locator('[data-w=' + kind + ']').click();
-    await expect(f.locator('[data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+    await expect(page.getByText('Enregistré par le serveur ; lecture rafraîchie.', { exact: true })).toBeVisible();
   };
   const scan = (event_type, proof_ref, sealed = false) => submit('boxScan', { event_type, qr_code: 'KB-1', proof_ref, confirmed: true, ...(sealed ? { container_sealed: true } : {}) });
   const transition = (to_stage, proof_ref) => submit('transition', { to_stage, proof_ref });
@@ -267,10 +277,11 @@ test('prévol V44 Hub : acheminement local du seul dossier après mainlevée', a
   await expect(page.locator('[data-wform=createCustoms]')).toHaveCount(0);
   const form=page.locator('[data-wform=transition]');
   await expect(form.locator('[name=reference]')).toHaveValue('INT-77');
-  await form.locator('[name=to_stage]').selectOption('local_delivery');
+  await expect(form.locator('[name=to_stage]')).toHaveValue('local_delivery');
   await form.locator('[name=proof_ref]').fill('P-LOCAL');
   await form.locator('[data-w=transition]').click();
-  await expect(form.locator('[data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  await expect(page.locator('[data-wform=readJourney] [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  await expect(form).toHaveCount(0);
   expect(writes).toEqual([{to_stage:'local_delivery',proof_ref:'P-LOCAL'}]);
   expect(reads).toBe(2);
 });

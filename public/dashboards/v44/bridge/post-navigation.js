@@ -1,0 +1,332 @@
+/* V44 functional navigation: projection of server-authorized destinations, not grants. */
+(function (root) {
+  'use strict';
+  const posts = Object.freeze({
+    agent_hub: ['hub'],
+    agent_transitaire: ['shipping'],
+    agent_relais: ['relay', 'cash'],
+    finance: ['cash'],
+    sourcing: ['sourcing'],
+    support: [],
+  });
+  const primaryLabels = Object.freeze({
+    agent_hub: { hub: 'Kanban Hub' },
+    agent_transitaire: { shipping: 'Poste transitaire' },
+    agent_relais: { relay: 'Comptoir Relais', cash: 'Caisse relais' },
+    finance: { cash: 'Poste finance' },
+    sourcing: { sourcing: 'Poste sourcing' },
+  });
+  // Central administration and market supervision use the same authorized
+  // destinations, ordered by the work they support, not by technical routes.
+  function supervision(role, keys) {
+    const market = role === 'market_operator';
+    const sections = market ? [
+      ['decision','Pilotage',['pilot','ops','action']],
+      ['economy','Atelier économique',['eco']],
+      ['commerce','Commerce & clients',['commerce','orders','clients','communications','catalog']],
+      ['finance','Finance & caisse',['cash']],
+      ['posts','Supervision du marché',['hub','relay','shipping','stock','sourcing']],
+      ['team','Équipe & réseau',['markets','users','providers']],
+      ['administration','Paramètres & aide',['settings','docs']],
+    ] : [
+      ['decision','Pilotage',['pilot','ops','action']],
+      ['commerce','Commerce',['commerce','orders','clients','communications','catalog','stock']],
+      ['finance','Finance & économie',['cash','eco']],
+      ['markets','Marchés',['markets']],
+      ['posts','Postes métier',['sourcing','hub','shipping','relay']],
+      ['administration','Administration',['users','providers','settings','docs']],
+    ];
+    const claimed = new Set();
+    const groups = sections.map(([id,label,order]) => {
+      const owned = order.filter(key => keys.includes(key));
+      owned.forEach(key => claimed.add(key));
+      return {id,label,keys:owned};
+    }).filter(group => group.keys.length);
+    // Do not lose a future authorized destination.
+    const extra = keys.filter(key => !claimed.has(key));
+    if (extra.length) groups.push({id:'other',label:'Autres accès autorisés',keys:extra});
+    const labels = {
+      pilot: market ? 'Pilotage marché' : 'Pilotage global',
+      action:'Alertes & exceptions', ops:'Charge par poste', hub:'Kanban Hub',
+      shipping:market ? 'Retenues douanières' : 'Expéditions internationales',
+      relay:market ? 'Suivi des relais' : 'Relais',
+      markets:market ? 'Organisation du marché' : 'Marchés',
+      ...(market?{eco:'Atelier économique',hub:'Supervision Hub',cash:'Finance & caisse',ops:'Chaîne opérationnelle'}:{}),
+    };
+    return {home:groups[0]?.keys[0],groups,labels};
+  }
+  function compose(role, destinations) {
+    const keys = [...new Set(destinations)];
+    if (['admin','market_operator'].includes(role)) return supervision(role, keys);
+    if (!Object.hasOwn(posts, role)) return null;
+    const primary = posts[role].filter(key => keys.includes(key));
+    const groups = [];
+    const claimed = new Set();
+    function add(id, label, list) {
+      const owned = list.filter(key => keys.includes(key) && !claimed.has(key));
+      owned.forEach(key => claimed.add(key));
+      if (owned.length) groups.push({ id, label, keys: owned });
+    }
+    if (role === 'support') add('administration', 'Aide', ['docs']);
+    add('operations', 'Mon poste', primary.slice(0,1));
+    add('work', 'Mes opérations', primary.slice(1));
+    add('decision', 'Mes exceptions', ['action']);
+    add('records', 'Consultation', keys.filter(key => key !== 'docs'));
+    add('administration', 'Aide', ['docs']);
+    const labels = { ...(primaryLabels[role] || {}), action: 'Alertes & exceptions' };
+    if (role === 'support') labels.docs = 'Aide & procédures';
+    if (keys.includes('hub') && !primary.includes('hub')) labels.hub = 'Suivi Hub (lecture)';
+    // Absence of an authorized operational reader is not an empty task list.
+    const home = primary[0] || (keys.includes('action') ? 'action' : null) ||
+      (keys.includes('docs') ? 'docs' : keys[0]);
+    return { home, groups, labels };
+  }
+  // Reference import journey, not a workflow state machine or an entitlement.
+  const valueChain = Object.freeze([
+    ['offer', 'Sourcing & offre'], ['sale', 'Commande'], ['payment', 'Paiement'],
+    ['purchase', 'Achats fournisseurs'], ['hub', 'Hub : réception & KomBox'],
+    ['transport', 'Transport international'], ['customs', 'Douane'],
+    ['local', 'Logistique locale'], ['relay', 'Réception relais'],
+    ['delivery', 'Remise client'], ['close', 'Clôture financière'],
+  ]);
+  const postStages = Object.freeze({
+    agent_hub: { destination: 'hub', stages: ['purchase', 'hub'] },
+    agent_transitaire: { destination: 'shipping', stages: ['transport'] },
+    agent_relais: { destination: 'relay', stages: ['relay', 'delivery'] },
+    finance: { destination: 'cash', stages: ['payment', 'close'] },
+    sourcing: { destination: 'sourcing', stages: ['offer'] },
+  });
+  function chainFor(role, destinations) {
+    const post = postStages[role];
+    const focus = post && destinations.includes(post.destination) ? post.stages : [];
+    return valueChain.map(([id, label]) => ({ id, label, focus: focus.includes(id) }));
+  }
+  function postContext(role, page, destinations) {
+    if (!destinations.includes(page)) return null;
+    if (role === 'support') return ['Poste support','Consultation et aide selon vos accès. Aucun guichet de tickets dédié dans ce périmètre.'];
+    if (role === 'admin') return ['Direction & administration','Pilotage groupe ; les opérations restent dans leurs espaces et soumises aux droits serveur.'];
+    if (role === 'market_operator' && page==='eco') return ['Atelier économique','Gestion des charges locales selon habilitation ; quotes-parts mutualisées et valeurs dérivées en lecture seule.'];
+    if (role === 'market_operator') return page === 'shipping'
+      ? ['Responsable marché · douane','Retenir ou libérer une retenue sur le marché délégué ; la mainlevée douanière reste distincte.']
+      : ['Responsable marché','Supervision du périmètre délégué et interventions explicitement autorisées.'];
+    return null;
+  }
+  function sourcingContext(tab) {
+    return ({
+      work:['Mon poste','Qualifier les unités et examiner les observations des fournisseurs.'],
+      exceptions:['Mes exceptions','Consulter les offres suspendues ou à renouveler.'],
+      overview:['Mes opérations','Suivre les passages et les indicateurs existants.'],
+      passages:['Passages sourcing','Consulter le chemin de qualification et les opérations disponibles.'],
+      candidates:['Registre des candidats','Rechercher les candidats par état ; le registre n’est pas une file de gestes à exécuter.'],
+      portfolio:['Portefeuille fournisseurs','Consulter les fournisseurs référencés, indépendamment des gestes de qualification.'],
+      sources:['Sources','Consulter les sources configurées et leur état réel.'],
+    })[tab] || null;
+  }
+  function mountChain(nav, role, destinations, page) {
+    nav.querySelector('[data-v44-value-chain]')?.remove();
+    const doc = nav.ownerDocument;
+    const strip = doc.createElement('section');
+    strip.dataset.v44ValueChain = '';
+    strip.setAttribute('aria-label', 'Chaîne de valeur Komerce : parcours import de référence');
+    strip.style.cssText = 'background:#fff;color:#34465a;border-bottom:1px solid #dce3eb;padding:6px 12px;min-width:0;max-width:100%;box-sizing:border-box';
+    const title = doc.createElement('div');
+    title.textContent = 'Chaîne de valeur Komerce · repère de poste (import, hors état du dossier)';
+    title.style.cssText = 'font-size:10px;font-weight:650;margin-bottom:4px';
+    const list = doc.createElement('ol');
+    list.style.cssText = 'display:flex;align-items:center;gap:4px;overflow-x:auto;list-style:none;padding:0 0 2px;margin:0;white-space:nowrap;scrollbar-width:thin';
+    list.tabIndex = 0;
+    list.setAttribute('aria-label', 'Étapes du parcours import de référence');
+    const stages = chainFor(role, destinations);
+    stages.forEach((stage, index) => {
+      const item = doc.createElement('li');
+      item.style.cssText = 'display:flex;align-items:center;gap:4px;flex:none;font-size:11px';
+      if (index) {
+        const separator = doc.createElement('span');
+        separator.textContent = '›';
+        separator.setAttribute('aria-hidden', 'true');
+        item.append(separator);
+      }
+      const label = doc.createElement('span');
+      label.textContent = stage.label;
+      label.style.cssText = 'padding:4px 7px;border-radius:4px;background:' +
+        (stage.focus ? '#e1f1ed;color:#086c61;font-weight:700' : '#f1f4f7;color:#526477');
+      if (stage.focus) label.setAttribute('aria-label', stage.label + ' — repère de votre poste');
+      item.append(label);
+      list.append(item);
+    });
+    const context = postContext(role, page, destinations);
+    if (context) {
+      const summary = doc.createElement('p');
+      summary.className = 'v44-shell-post-context';
+      const name = doc.createElement('strong');
+      name.textContent = context[0] + ' · ';
+      summary.append(name, doc.createTextNode(context[1]));
+      strip.append(summary);
+    }
+    strip.append(title, list);
+    nav.append(strip);
+  }
+  const postNames = Object.freeze({admin:'Direction',market_operator:'Responsable marché',agent_hub:'Hub',agent_transitaire:'Transitaire',agent_relais:'Relais',finance:'Finance',sourcing:'Sourcing',support:'Support'});
+  // Contractual menu: the four entries of the approved mock, in its exact
+  // order. Route only to a real existing reader; unavailable is NOT an empty queue.
+  function mockMenu(role, destinations, caps = {}) {
+    const allowed = new Set(destinations);
+    if(role==='market_operator')return [['post','Mon marché','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['economy','Atelier économique','eco'],['commerce','Commerce & clients','commerce'],['finance','Finance & caisse','cash'],['customs','Retenues douanières','shipping']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
+    if(role==='admin')return [['post','Pilotage global','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['commerce','Commerce','commerce'],['finance','Finance & économie',allowed.has('eco')?'eco':'cash'],['markets','Marchés','markets']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
+    if(role==='agent_relais')return [
+      ['post','Comptoir client','relay-tracking'],
+      ['receipt','Réception & tri','relay-tri'],
+      ['exceptions','Retours & SAV','relay-sav'],
+      ['funds','Caisse & dépôts','relay-funds'],
+      ['history','Historique','relay-history'],
+    ].map(([id,label,view])=>({id,label,page:allowed.has('relay')?'relay':null,view:allowed.has('relay')?view:null}));
+    if(role==='support')return [['followup','Suivi Hub (lecture)','hub'],['help','Aide & procédures','docs']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
+    if(role==='sourcing')return [
+      ['post','Mon poste','sourcing-work'],
+      ['operations','Mes opérations','sourcing-overview'],
+      ['exceptions','Mes exceptions','sourcing-exceptions'],
+      ['history','Mon historique','sourcing-passages'],
+      ['suppliers','Fournisseurs','sourcing-portfolio'],
+      ['candidates','Candidats','sourcing-candidates'],
+      ['sources','Sources','sourcing-sources'],
+    ].map(([id,label,view])=>({id,label,page:allowed.has('sourcing')?'sourcing':null,view:allowed.has('sourcing')?view:null}));
+    const supervisor = ['admin','market_operator'].includes(role);
+    const specs = {
+      agent_hub: [['hub','hub-work'],['hub','hub-operations'],['hub','hub-exceptions'],['hub','hub-history']],
+      agent_relais: [['relay','relay-tracking'],['relay','relay-pickup'],['relay','relay-sav'],['relay','relay-history']],
+      agent_transitaire: [['shipping','transport-work'],null,null,['shipping','transport-history']],
+      finance: [['cash',caps.financePosting===true?'finance-validate':'finance-summary'],
+        caps.financeMarkets?.length?['cash','finance-custody']:null,
+        caps.financeMarkets?.length?['cash','finance-reconciliation']:null,
+        caps.financeMarkets?.length?['cash','finance-journal']:null],
+      sourcing: [['sourcing','sourcing-overview'],['sourcing','sourcing-portfolio'],null,['sourcing','sourcing-passages']],
+      support: [null,null,null,null],
+      admin: [[allowed.has('ops')?'ops':'pilot',null],['orders','orders-all'],['action',null],['orders','orders-history']],
+      market_operator: [[allowed.has('ops')?'ops':'pilot',null],['orders','orders-all'],['action',null],null],
+    };
+    return ['post','operations','exceptions','history'].map((id,i)=>{
+      const target=specs[role]?.[i];
+      const label=[supervisor?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique'][i];
+      return {id,label,page:target&&allowed.has(target[0])?target[0]:null,
+        view:target&&allowed.has(target[0])?target[1]:null};
+    }).filter(entry=>role==='agent_transitaire'?['post','history'].includes(entry.id):role!=='agent_hub'||entry.id!=='operations');
+  }
+  // One authenticated workspace: the sidebar calls the existing navigation
+  // function, without changing its authorization or constructing new routes.
+  function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
+    const doc = nav.ownerDocument;
+    const allowed = new Set(destinations);
+    const primaryPages=new Set(mockMenu(role,destinations,contract.caps).map(entry=>entry.page).filter(Boolean));
+    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !primaryPages.has(k))})).filter(g=>g.keys.length);
+    const active = groups.find(g=>g.keys.includes(page)) || groups[0];
+    const sidebar = doc.createElement('section');
+    sidebar.dataset.v44PostSidebar = '';
+    sidebar.setAttribute('aria-label','Menu du poste métier');
+    const heading = doc.createElement('div');
+    heading.className = 'v44-post-sidebar-title';
+    heading.textContent = postNames[role] || 'Poste métier';
+    const mainMenu = doc.createElement('div');
+    mainMenu.dataset.v44MockMenu='';
+    mainMenu.setAttribute('role','navigation');
+    mainMenu.setAttribute('aria-label','Menu du mock');
+    const status = doc.createElement('p');
+    status.dataset.v44MockMenuStatus='';
+    status.setAttribute('role','status');
+    const entries = mockMenu(role,destinations,contract.caps);
+    for(const entry of entries){
+      if(role==='sourcing'&&entry.id==='suppliers'){
+        const heading=doc.createElement('div');heading.className='v44-post-sidebar-title';
+        heading.textContent='Référentiels';mainMenu.append(heading);
+      }
+      const control=doc.createElement('button');
+      control.type='button';control.textContent=entry.label;control.dataset.v44MockEntry=entry.id;control.dataset.v44MockPage=entry.page||'';
+      if(entry.page===null){
+        control.disabled=true;
+        control.title='Aucun lecteur métier correspondant et autorisé n’a été raccordé.';
+      }else{
+        if((contract.active===entry.id||(!entry.view&&entries.filter(e=>e.page===entry.page).length===1))&&page===entry.page)control.setAttribute('aria-current','page');
+        control.addEventListener('click',()=>contract.open?.(entry));
+      }
+      mainMenu.append(control);
+    }
+    const missing=entries.filter(entry=>!entry.page).map(entry=>entry.label);
+    status.textContent=contract.message || (missing.length?'Lecteurs non raccordés : '+missing.join(', ')+'.':'');
+    const extra = doc.createElement('details');
+    extra.dataset.v44AuthorizedAccess='';
+    extra.open=nav.querySelector('[data-v44-authorized-access]')?.open===true;
+    const summary=doc.createElement('summary');summary.textContent='Autres accès autorisés';
+    extra.append(summary);
+    const domains = doc.createElement('div');
+    domains.setAttribute('role','navigation');
+    domains.setAttribute('aria-label','Domaines');
+    const items = doc.createElement('div');
+    items.setAttribute('role','navigation');
+    items.setAttribute('aria-label','Rubriques du domaine');
+    const button = (text,handler,current,action) => {
+      const node=doc.createElement('button');
+      node.type='button'; node.textContent=text; node.dataset.kmClick=handler;
+      if(current)node.setAttribute('aria-current',current);
+      node.addEventListener('click',action);
+      return node;
+    };
+    for(const g of groups){
+      domains.append(button(g.label,"kmOpenDomain('"+g.id+"')",g===active?'true':null,()=>{
+        if(g!==active&&allowed.has(g.keys[0]))navigate(g.keys[0]);
+      }));
+    }
+    if(active) {
+      const caption=doc.createElement('small');caption.textContent=active.label;
+      items.append(caption);
+      for(const key of active.keys)items.append(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{
+        if(allowed.has(key))navigate(key);
+      }));
+    }
+    extra.append(domains,items);
+    sidebar.append(heading,mainMenu,status);
+    if(['admin','market_operator'].includes(role)){
+      // All secondary destinations remain directly discoverable, not hidden
+      // behind a second generic domain selector. No authorization is added.
+      for(const group of groups){
+        const details=doc.createElement('details');details.dataset.v44DirectionGroup=group.id;
+        details.open=group.keys.includes(page)||nav.querySelector('[data-v44-direction-group="'+group.id+'"]')?.open===true;
+        const summary=doc.createElement('summary');summary.textContent=group.id==='commerce'?'Détail commerce':group.id==='finance'?'Détail finance':group.label;details.append(summary);
+        for(const key of group.keys){
+          if(role==='admin'&&key==='shipping'){
+            for(const station of shippingStations(role,destinations)){
+              const control=button(station.label,"shippingStation('"+station.id+"')",page==='shipping'&&contract.shippingStation===station.id?'page':null,()=>contract.openShipping?.(station.id));
+              control.dataset.v44ShippingEntry=station.id;details.append(control);
+            }
+          }else details.append(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
+        }
+        sidebar.append(details);
+      }
+    }else if(groups.length)sidebar.append(extra);
+    nav.replaceChildren(sidebar);
+    nav.setAttribute('aria-label','Navigation principale');
+    doc.body.classList.add('v44-post-shell');
+    mountChain(nav,role,destinations,page);
+  }
+  // The canonical Atelier owns the cost-center writers and market selection.
+  // Never infer write rights from the role or silently choose another market.
+  function marketAtelierUrl(role, destinations, caps, market) {
+    if(role!=='market_operator'||!destinations.includes('eco'))return null;
+    const readable=[...new Set((caps?.markets||[]).filter(row=>/^[A-Z]{2}$/.test(row.market_code)&&row.capabilities?.includes('pricing.read')).map(row=>row.market_code))];
+    const selected=readable.includes(market)?market:market==='ALL'&&readable.length===1?readable[0]:null;
+    return '/admin/workspaces/pricing'+(selected?'?market='+encodeURIComponent(selected):'');
+  }
+  // Two presentation entry points, one existing server-authorized destination.
+  function shippingStations(role,destinations){
+    if(role!=='admin'||!destinations.includes('shipping'))return [];
+    return [{id:'transport',label:'Expéditions internationales'},{id:'customs',label:'Douane & logistique locale'}];
+  }
+  function contextualEntry(role,view,financeGroup){
+    if(!view)return null;
+    if(role==='agent_hub')return view==='exceptions'?'exceptions':view==='archive'?'history':'post';
+    if(role==='agent_relais')return ({tracking:'post',desk:'post',cash:'post',pickup:'post',tri:'receipt',sav:'exceptions',funds:'funds',history:'history'})[view]||null;
+    if(role==='finance')return ['post','operations','exceptions','history'].includes(financeGroup)?financeGroup:null;
+    return null;
+  }
+  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, shippingStations, contextualEntry };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.KomerceV44PostNavigation = Object.freeze(api);
+})(typeof window !== 'undefined' ? window : globalThis);

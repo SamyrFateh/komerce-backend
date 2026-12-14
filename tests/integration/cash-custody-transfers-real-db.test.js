@@ -461,16 +461,26 @@ if (!process.env.DATABASE_URL) {
       });
       const rec = (actor, ref, extra) => custody.recordReceipt(db, { actorId: actor, marketId: marketB, depositRef: ref, outcome: 'received', ...extra });
       // managerB (habilité du Market B) reçoit en deux remises partielles ; une est contestée par écart.
+      const heldB = userId => custody.holdingOf(db, userId, marketB);
+      const initialManager=await heldB(fx.managerB.id);
+      expect(initialManager).toBe(0);
+      expect(await heldB(b.agent)).toBe(100000);
       const t1 = await convey(b.agent, toPerson(fx.managerB.id), 60000);
+      expect(t1).toMatchObject({movement_kind:'TRANSFER',status:'pending'});
+      expect(await heldB(b.agent)).toBe(100000);
+      expect(await heldB(fx.managerB.id)).toBe(0);
       await rec(fx.managerB.id, t1.deposit_ref, { receivedAmount: 60000 });
       const t2 = await convey(b.agent, toPerson(fx.managerB.id), 40000);
       await rec(fx.managerB.id, t2.deposit_ref, { receivedAmount: 35000 }); // écart 5 000 reste chez l'agent
-      const heldB = userId => custody.holdingOf(db, userId, marketB);
       expect(await heldB(b.agent)).toBe(5000);
       expect(await heldB(fx.managerB.id)).toBe(95000);
       // Destination finale B (déjà ACTIVE, proposée par managerB, activée par la centrale) en XAF.
       const f = await convey(fx.managerB.id, { destination_id: bankB }, 95000 / 0.75, { declared_currency: 'XAF' });
       expect(Number(f.amount_kmf)).toBe(95000);
+      expect(f).toMatchObject({movement_kind:'FINAL',status:'pending'});
+      const closureCount=async()=> (await q("SELECT count(*)::int AS n FROM cash_custody_movements WHERE market_id=$1 AND holder_id=$2 AND source='FINAL_CLOSURE' AND deposit_id=$3",[marketB,fx.managerB.id,f.id])).rows[0].n;
+      expect(await closureCount()).toBe(0);
+      expect(await heldB(fx.managerB.id)).toBe(95000);
       // Réception finale prouvée par un autre habilité du Market B : on en habilite un (centrale ≠ remettant ≠ receveur).
       const { rows: [mem] } = await q(`SELECT id FROM assignment_memberships WHERE assignment_id=$1 AND user_id=$2`, [fx.assignmentB.id, fx.managerB.id]);
       expect(mem).toBeTruthy();
@@ -483,9 +493,11 @@ if (!process.env.DATABASE_URL) {
       await grant(memId, 'cash.custody.receive');
       const done = await rec(receiver, f.deposit_ref, { receivedAmount: 95000 / 0.75, proofRef: `RELEVE-${tag}` });
       expect(done.state).toBe('TO_CONTROL');
+      expect(await closureCount()).toBe(0);
       expect(await heldB(fx.managerB.id)).toBe(95000);
       const closed = await custody.recordControl(db, { actorId: fx.central.id, marketId: marketB, depositRef: f.deposit_ref });
       expect(closed).toMatchObject({ state: 'CLOSED', controlled_kmf: 95000 });
+      expect(await closureCount()).toBe(1);
       expect(await heldB(fx.managerB.id)).toBe(0);
       // Écart de 5 000 chez l'agent : décision centrale de perte (motivée) — distincte des reçus.
       await custody.decideLoss(db, { actorId: fx.central.id, marketId: marketB, holderId: b.agent, amountKmf: 5000, reason: 'Écart constaté à la remise du 2e versement (PV signé)' });

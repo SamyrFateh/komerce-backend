@@ -44,6 +44,7 @@
       } finally { loading = false; legacyLoading = false; }
     };
     panel.addEventListener('toggle', open);
+    if(panel.open)void open();
     // Closing a panel must not cancel an in-flight write or its readback.
   }
   /** RM07 : politique de caisse du responsable de marché, offerte selon la capability détenue sur le marché courant (remontée une fois par marché). */
@@ -121,6 +122,7 @@
       const mount = window.KomerceCanonicalFinanceJournalWorkspace?.mountSupplierPayments;
       if (!mount) throw Error('File Finance indisponible');
       await mount({ root: host, document, fetch, user: { role: state.role }, variant: 'v43',
+        postLayout: new URLSearchParams(location.search).get('v44_shell') === '1',
         recoveryOptions:{storage:window.localStorage,locks:window.navigator.locks,uuid:()=>window.crypto.randomUUID(),confirm:window.confirm.bind(window)},
         onBusyChange: value => { posting = value; } });
     }, 'Lecture de la file Finance impossible.');

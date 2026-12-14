@@ -1,6 +1,6 @@
 'use strict';
 /** Démarrage d'Expéditions & douane V43 : capacités serveur, lecture du marché (GET) ; gestes de transit (lot C) par V43ShippingWriter puis RELECTURE. Refus : message neutre, rien de simulé. */
-async function mountShipping({ main = document.getElementById('main'), market, embedded = false, reference, renderEmbedded } = {}) {
+async function mountShipping({ main = document.getElementById('main'), market, embedded = false, reference, renderEmbedded, transportPost = false, customsPost = false } = {}) {
 
   const fetchJson = async url => {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -16,6 +16,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   const clearActions = () => { if (embedded) return; const slot = document.getElementById('other-actions'); if (slot && slot !== main) slot.innerHTML = ''; };
   const denied = () => { state = null; clearActions(); main.innerHTML = '<section class="panel" data-v43-denied><h2>Expéditions & douane non disponibles</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux expéditions et à la douane.</p></section>'; };
   let state = null, tab = '', busy = false;
+  let transportMode='work', transportFilter=null, customsFilter='arrived';
   const A = window.V43ShippingAdapter;
   const entry = new URLSearchParams(location.search);
   const fromHub = embedded ? Boolean(reference) : entry.get('from') === 'hub';
@@ -32,7 +33,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   }
   const draw = () => {
     if (embedded) {
-      main.innerHTML = (renderEmbedded ? renderEmbedded(state) : window.V43ShippingViews.gestures(state, { reference })) ||
+      main.innerHTML = (renderEmbedded ? renderEmbedded(state,transportPost?{mode:transportMode,filter:transportFilter}:customsPost?{filter:customsFilter}:undefined) : window.V43ShippingViews.gestures(state, { reference })) ||
         '<p role="status">Lecture des expéditions indisponible.</p>';
       return;
     }
@@ -84,6 +85,37 @@ async function mountShipping({ main = document.getElementById('main'), market, e
     // Gestes de transit : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture après 2xx (aucune mise à jour locale).
     const events = embedded ? main : document;
     events.addEventListener('click', async ev => {
+      const modeControl=transportPost&&ev.target.closest?.('[data-v44-transport-view]');
+      const filterControl=transportPost&&ev.target.closest?.('[data-v44-transport-filter]');
+      if(modeControl||filterControl){
+        if(busy||!state||state.denied||!['agent_transitaire','admin'].includes(state.role))return;
+        if(modeControl&&['work','operations','history'].includes(modeControl.dataset.v44TransportView)){
+          transportMode=modeControl.dataset.v44TransportView;transportFilter=null;state.journey=null;draw();
+        }else if(filterControl&&transportMode==='work'&&['handed_over','forwarder_received','in_transit'].includes(filterControl.dataset.v44TransportFilter)){
+          const value=filterControl.dataset.v44TransportFilter;
+          transportFilter=transportFilter===value?null:value;state.journey=null;draw();
+        }
+        return;
+      }
+      const customsControl=customsPost&&ev.target.closest?.('[data-v44-customs-filter]');
+      if(customsControl){
+        if(busy||!state||state.denied||state.role!=='admin')return;
+        const filter=customsControl.dataset.v44CustomsFilter;
+        if(!['before','arrived','retained','local','history'].includes(filter))return;
+        customsFilter=filter;state.journey=null;draw();return;
+      }
+      const row = renderEmbedded && embedded && ev.target.closest?.('[data-v44-journey-ref]');
+      if (row && main.contains(row)) {
+        const reader = row.closest('[data-wform="readJourney"]');
+        const pick = reader?.querySelector('select[name="reference"]');
+        const open = reader?.querySelector('[data-w="readJourney"]');
+        const ref = row.dataset.v44JourneyRef;
+        if (busy || !pick || !open || open.disabled || ![...pick.options].some(option => option.value === ref)) return;
+        pick.value = ref;
+        pick.dispatchEvent(new Event('change', { bubbles: true }));
+        open.click(); // Existing read path, including stale-action and server checks.
+        return;
+      }
       const b = ev.target.closest && ev.target.closest('[data-w]');
       if (!b || b.disabled || !state || state.denied) return;
       const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), W = window.V43ShippingWriter, out = form.querySelector('[data-w-out]');
@@ -121,6 +153,26 @@ async function mountShipping({ main = document.getElementById('main'), market, e
         factories.linkCustoms = () => W.linkCustoms(market, f.reference, f);
         factories.customsAmount = () => W.customsAmount(market, f.reference, f);
       }
+      // V44: the top selector may contain a new, not-yet-read dossier.
+      // No contextual write can target a different or stale dossier.
+      if (renderEmbedded && ['boxScan','transition','tracking','createCustoms','linkCustoms','customsAmount'].includes(kind)) {
+        const active = state.journey?.shipment?.reference;
+        const chosen = main.querySelector('[data-wform="readJourney"] [name="reference"]')?.value;
+        if (!active || f.reference !== active || (chosen && chosen !== active)) {
+          out.textContent = 'Ouvrez le dossier sélectionné avant toute opération.';
+          return;
+        }
+      }
+      if (transportPost && kind!=='readJourney') {
+        if(transportMode==='history'||hold||customsAction||release||f.to_stage==='local_delivery')return;
+        if(['boxScan','transition','tracking'].includes(kind)&&!['handed_over','forwarder_received','in_transit'].includes(state.journey?.shipment?.stage))return;
+      }
+      if(customsPost&&kind!=='readJourney'){
+        if(!['arrived','retained','local'].includes(customsFilter)||hold||['boxScan','tracking','confirmTransit'].includes(kind))return;
+        if(kind==='transition'&&!['customs_released','local_delivery'].includes(f.to_stage))return;
+        const stage=state.journey?.shipment?.stage;
+        if(f.to_stage==='local_delivery'&&(state.role!=='admin'||stage!=='customs_released'))return;
+      }
       if (kind !== 'readJourney' && !Object.hasOwn(factories, kind)) return;
       const selector = embedded ? null : document.getElementById('market');
       busy = true; b.disabled = true; if (selector) selector.disabled = true;
@@ -130,7 +182,13 @@ async function mountShipping({ main = document.getElementById('main'), market, e
           try {
             state.journey = await A.loadJourney(fetchJson, market, f.reference);
             draw();
-          } catch (e) { out.textContent = e.message; }
+          } catch (e) {
+            if (renderEmbedded) {
+              state.journey = null; draw();
+              const feedback = main.querySelector('[data-wform="readJourney"] [data-w-out]');
+              if (feedback) feedback.textContent = e.message;
+            } else out.textContent = e.message;
+          }
           return;
         }
         const r = await W.run(fetch, factories[kind]());
@@ -145,13 +203,30 @@ async function mountShipping({ main = document.getElementById('main'), market, e
           await reread(market, journeyRef);
           const again = (embedded ? main : document).querySelector('[data-wform="' + kind + '"] [data-w-out]');
           const made = kind === 'createCustoms' ? r.data?.result?.shipment?.reference : null;
-          if (again) again.textContent = made ? 'Dossier de douane créé : ' + made + ' (référence générée). Lecture rafraîchie.' : 'Enregistré par le serveur ; lecture rafraîchie.';
+          const feedback = (again && !again.closest('details:not([open])') ? again : null) || (renderEmbedded ? main.querySelector('[data-wform="readJourney"] [data-w-out]') : null);
+          if (feedback) feedback.textContent = made ? 'Dossier de douane créé : ' + made + ' (référence générée). Lecture rafraîchie.' : 'Enregistré par le serveur ; lecture rafraîchie.';
         } catch (e) {
           recover(market, journeyRef, 'Enregistré par le serveur ; relecture impossible.');
         }
       } finally { busy = false; if (b.isConnected) b.disabled = false; if (selector && selector.isConnected) selector.disabled = false; }
     });
+    if(transportPost||customsPost)events.addEventListener('input',ev=>{
+      if(!ev.target?.hasAttribute('data-v44-transport-search'))return;
+      const value=ev.target.value.trim().toLowerCase();
+      for(const row of main.querySelectorAll('[data-v44-journey-ref]'))row.closest('li').hidden=!row.dataset.v44JourneyRef.toLowerCase().includes(value);
+      for(const section of main.querySelectorAll('.v44-journey-queue > section'))section.hidden=![...section.querySelectorAll('li')].some(item=>!item.hidden);
+    });
     events.addEventListener('change', async ev => {
+      if (renderEmbedded && ev.target?.name === 'reference' &&
+          ev.target.closest('[data-wform="readJourney"]')) {
+        const changed = ev.target.value !== state?.journey?.shipment?.reference;
+        // Keep the new selection visible, but hide actions for the former dossier.
+        for (const kind of ['boxScan','transition','tracking','createCustoms','linkCustoms','customsAmount']) {
+          for (const form of main.querySelectorAll('[data-wform="' + kind + '"]')) form.hidden = changed;
+        }
+        const feedback = main.querySelector('[data-wform="readJourney"] [data-w-out]');
+        if (feedback) feedback.textContent = changed ? 'Ouvrez ce dossier pour afficher ses actions.' : '';
+      }
       if (['to_stage', 'event_type'].includes(ev.target?.name)) {
         ev.target.closest('[data-wform]')?.querySelectorAll('[data-transition-fields]').forEach(fields => {
           fields.hidden = fields.dataset.transitionFields !== ev.target.value;

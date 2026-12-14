@@ -819,6 +819,7 @@
     return '<div class="sheet km-business-register"><table class="table km-business-table"><thead><tr>'+headers+'</tr></thead><tbody>'+body+'</tbody></table></div>';
   }
   function listView({preserveList=false}={}){
+    if(fullOrderList)main.dataset.v44MockView=listTab;
     const visible=visibleRows();
     const label=visible.length+' dossier(s) affiché(s)';
     const view=window.V43RecordsView({esc,tab:listTab,canOpen,id,search,countLabel:label,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market});
@@ -851,8 +852,10 @@
     }
     const tabs=view.tabs(orders?(view.orderTabs||[]):view.clientConfig.tabs);
     main.innerHTML=view.heading()+view.searchToolbar()+tabs+'<div data-record-results>'+body+'</div>';
+    if(fullOrderList)for(const button of main.querySelectorAll('[data-record-tab]'))if(button.dataset.recordTab===listTab)button.setAttribute('aria-current','page');
   }
   async function loadList({preserveList=false}={}){
+    delete main.dataset.v44MockView;
     clearTimeout(searchTimer);
     searchTimer=undefined;
     record=null;
@@ -927,13 +930,15 @@
   }
   function validObservationLink(order){return allowedReference(order?.reference)&&/^[A-Z]{2}$/.test(order?.market?.code||'')&&observationAllowed(caps,order.market.code);}
   function recordView(){
+    delete main.dataset.v44MockView;
     const view=window.V43RecordsView({esc,tab,list:false});
     const title=orders?'Commande 360':'Client 360';
     const communications=communicationsContext()&&caps.destinations.includes('communications')&&window.parent!==window
       ?view.panel('Documents & notifications','<button class="link" data-record-command="communications">Ouvrir le registre</button>'):'';
     const observation=orders&&validObservationLink(record?.order)?view.panel('Recette guidée','<p>Suivre les étapes métier, ouvrir les postes autorisés et consigner les effets avant / après.</p><a class="link" target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe='+encodeURIComponent(record.order.reference)+'&amp;market='+encodeURIComponent(record.order.market.code)+'">Ouvrir la recette guidée ↗</a>'):'';
     const scopeNote=!orders&&!central?'<p class="note">Fiche consolidée sur tous mes marchés autorisés. Retour à la liste du marché '+esc(market)+'.</p>':'';
-    main.innerHTML='<button class="link" data-record-command="back">Retour aux '+(orders?'commandes':'clients')+'</button><h1>'+title+'</h1>'+
+    const identity=fullOrderList&&record?.order?'<div class="km-order-record-context"><strong>'+esc(record.order.reference)+'</strong><span>État : '+esc(orderLabel(record.order.status))+'</span></div>':'';
+    main.innerHTML='<button class="link" data-record-command="back">Retour aux '+(orders?'commandes':'clients')+'</button><h1>'+title+'</h1>'+identity+
       observation+view.tabs(view.labels[id])+scopeNote+view.panel(esc(tab),orders?orderBody(view,record):clientBody(view,record))+communications+purchasingPanel(view);
   }
   function rememberList(key,kind){

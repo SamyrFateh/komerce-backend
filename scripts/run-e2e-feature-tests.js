@@ -27,8 +27,7 @@
  *
  * Précondition : DATABASE_URL pointe une base de test construite depuis
  * docs/db/railway-live-schema.sql puis réconciliée par scripts/ci-migrate.js.
- * Sans DATABASE_URL les suites se skippent proprement (voir
- * tests/helpers/e2eDbKit.js) — elles n'échouent pas en dur.
+ * Le prévol PostgreSQL bloque la campagne si la base est absente.
  */
 
 const fs = require('fs');

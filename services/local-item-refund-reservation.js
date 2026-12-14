@@ -177,10 +177,13 @@ async function reserveLocalShortage({
                 ('preparation','shipped','in_transit','arrived','available')
            ) AS transport_pending`, [orderItemId]
       );
-      if (phase?.supplier_pending) fail('N27_SUPPLIER_COMMITMENT_PENDING',
-        'Le fournisseur doit confirmer l’annulation du reliquat avant toute décision financière');
-      if (phase?.transport_pending) fail('N27_TRANSPORT_PENDING',
+      if (typeof phase?.supplier_pending !== 'boolean' || typeof phase?.transport_pending !== 'boolean')
+        fail('N27_PHASE_UNRESOLVED', 'État fournisseur et transport non vérifiés');
+      // Keep F3 priority identical to the read projection when both are true.
+      if (phase.transport_pending) fail('N27_TRANSPORT_PENDING',
         'Le reliquat est encore dans un colis actif ; attendre le constat physique au relais');
+      if (phase.supplier_pending) fail('N27_SUPPLIER_COMMITMENT_PENDING',
+        'Le fournisseur doit confirmer l’annulation du reliquat avant toute décision financière');
     }
 
     const { rows: [existing] } = await client.query(

@@ -92,7 +92,7 @@ async function run({env,identity,getHealth,market='KM',scenario=null,branch=null
    check(rows.length===1,'LOCAL_STOREFRONT_POSITIVE_CONTROL_MISSING');return rows[0];
   }
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PATH','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData'].some(n=>n.toLowerCase()===k.toLowerCase())));
-  browser=await chromium.launch({executablePath:chrome,headless:false,slowMo:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
+  browser=await chromium.launch({executablePath:chrome,headless:env.KOMERCE_RECIPE_HEADLESS==='1',slowMo:env.KOMERCE_RECIPE_HEADLESS==='1'?0:450,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
   for(const cell of cells){
    const key=cell.id+(cell.branch?'-'+cell.branch:''),dir=path.join(out,key);fs.mkdirSync(dir);
    const report={scenario_id:cell.id,branch:cell.branch,market:MARKET,environment:'LOCAL_TECHNICAL_ONLY',certified:false,gesture_source:'CHROMIUM',canonical_source_sha256:hash(source),verdict:'NOT_PROVEN',blocked:[]};

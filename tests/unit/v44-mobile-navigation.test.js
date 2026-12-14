@@ -95,8 +95,8 @@ test('D2 duplicate copy is limited to observed readers and exact nonempty text',
   expect(sameHeadingText('Clients', 'Détail client')).toBe(false);
   expect(sameHeadingText('', '  ')).toBe(false);
 });
-test('D2 operations cards wrap without removing state and drill-down controls', () => {
-  expect(componentCss).toContain('main .ops52-flow');
+test('D2 legacy operations may wrap, but V44 retains the horizontal strip', () => {
+  expect(componentCss).toContain('main .ops52-flow:not([data-v44-post-load])');
   expect(componentCss).toContain('repeat(auto-fit,minmax(min(100%,9rem),1fr))');
   expect(componentCss).toContain('.ops52-col::after { content:none; }');
   expect(componentCss).not.toContain('display:none');
@@ -228,4 +228,52 @@ test('responsive business registers do not acquire a second table wrapper; order
  expect(needsTableWrapper(true,false)).toBe(false);
  expect(needsTableWrapper(true,true)).toBe(true);
  expect(needsTableWrapper(false,false)).toBe(true);
+});
+
+test('V44 preserves native horizontal supervision and Hub styling at every width', () => {
+  const read = p => require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../..', p), 'utf8');
+  const css = read('public/dashboards/v43/v43-compact.css');
+  const views = read('public/dashboards/v43/ops/ops-views.js');
+  const hub = read('public/dashboards/v44/bridge/transaction-forms.css');
+  expect(css).toBe(read('scripts/v43-front/compact.css'));
+  expect(views).toBe(read('scripts/v43-front/ops-views.js'));
+  expect(views).toContain("flow.dataset.v44PostLoad = ''");
+  expect(views).not.toContain('Charge par poste · commandes positionnées');
+  expect(views).not.toContain('v44-load-track');
+  expect(css).toMatch(/\[data-v44-post-load\]\.ops52-flow\s*\{[^}]*grid-template-columns:repeat\(6,minmax\(175px,1fr\)\)[^}]*overflow-x:auto/);
+  expect(css).toContain(".ops52-col:not(:last-child)::after { display:block; content:'→'; }");
+  expect(hub).toMatch(/#app \.board\.v21board\s*\{[^}]*grid-template-columns:repeat\(6,minmax\(175px,1fr\)\)/);
+  expect(hub).not.toContain('[data-v44-hub-workbench] > .lane .ticket');
+});
+
+test('V44 sourcing keeps the original full-width flow and indicators before dossier selection', () => {
+  const read = p => require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../..', p), 'utf8');
+  const source = read('public/dashboards/v43/sourcing/sourcing-read.js');
+  const css = read('public/dashboards/v43/v43-compact.css');
+  expect(source).toBe(read('scripts/v43-front/sourcing-read.js'));
+  expect(css).toBe(read('scripts/v43-front/compact.css'));
+  expect(source).toContain("if(postLayout)main.dataset.v44SourcingLayout=''");
+  expect(source).toContain("if(postLayout&&run&&state.tab==='overview'&&state.view==='item'&&state.itemFrom===null)");
+  expect(css).toContain('[data-v44-sourcing-layout] .sl-flow { grid-template-columns:repeat(4,minmax(150px,1fr)); }');
+  expect(css).toContain('[data-v44-sourcing-layout] .sl-metrics { grid-template-columns:repeat(5,minmax(135px,1fr)); }');
+  expect(componentCss).toContain('.sl-flow:not([data-v44-sourcing-layout] .sl-flow)');
+  expect(componentCss).toContain('.sl-metrics:not([data-v44-sourcing-layout] .sl-metrics)');
+  expect(componentCss).toContain('.grid:not([data-v44-finance-indicators])');
+});
+
+test('V44: retain native order record identity and horizontal catalogue indicators',()=>{
+  const read=p=>require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../..',p),'utf8');
+  const orders=read('public/dashboards/v43/records/records-read.js');
+  const css=read('public/dashboards/v43/v43-compact.css');
+  const catalogue=read('public/dashboards/v43/catalog/catalog-boot.js');
+  const shell=read('public/dashboards/v44/bridge/r0.js');
+  expect(orders).toBe(read('scripts/v43-front/records-read.js'));
+  expect(css).toBe(read('scripts/v43-front/compact.css'));
+  expect(orders).toContain("esc(record.order.reference)");
+  expect(orders).toContain("esc(orderLabel(record.order.status))");
+  expect(orders).toContain("button.dataset.recordTab===listTab");
+  expect(css).toMatch(/#main\[data-v44-catalog-layout\] :is\(\.cg-metrics,\.km-market-metrics\)\s*\{[^}]*grid-auto-flow:column[^}]*overflow-x:auto/);
+  expect(catalogue).toContain("main.dataset.v44CatalogLayout=''");
+  expect(shell).toContain("['commerce','cash','ops','catalog'].includes(page) ? '?v44_shell=1'");
+  expect(componentCss).toContain('.cg-metrics:not([data-v44-catalog-layout] .cg-metrics)');
 });

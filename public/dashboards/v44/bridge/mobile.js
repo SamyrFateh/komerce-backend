@@ -116,17 +116,16 @@
     flex-wrap:wrap; gap:8px; min-width:0;
   }
   html.km-mobile-components :is(main, #app) :is(.heading,.toolbar,.cc-filters,.sl-row,.row,.sl-filters) > * { min-width:0; max-width:100%; }
-  html.km-mobile-components :is(main, #app) :is(.sl-flow,.overview-kpis,.op-types) {
+  html.km-mobile-components :is(main, #app) :is(.sl-flow:not([data-v44-sourcing-layout] .sl-flow),.overview-kpis,.op-types) {
     grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
   }
-  /* Six desktop workflow phases must wrap as readable cards, not narrow
-     columns of vertically broken words. No state/filter button is removed. */
-  html.km-mobile-components main .ops52-flow {
+  /* Legacy V43 may wrap; V44 preserves its horizontal chain with local scrolling. */
+  html.km-mobile-components main .ops52-flow:not([data-v44-post-load]) {
     grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));
     gap:var(--km-space-sm,8px);
   }
   html.km-mobile-components main .ops52-col { min-width:0; max-width:100%; }
-  html.km-mobile-components main .ops52-col::after { content:none; }
+  html.km-mobile-components main .ops52-flow:not([data-v44-post-load]) .ops52-col::after { content:none; }
   html.km-mobile-components main .ops52-identity { flex-wrap:wrap; align-items:flex-start; min-width:0; }
   html.km-mobile-components main .ops52-identity .ops52-number { flex:none; }
   html.km-mobile-components main .ops52-identity b { flex:1 1 5rem; min-width:0; overflow-wrap:break-word; }
@@ -157,7 +156,7 @@
   html.km-mobile-components :is(main, #app) :is(.columns,.record-grid,.record-summary,.record-facts,.preview-layout,.mission-strip,.v4-period-pair,.sl-two,.sl-source-grid,.cg-layout,.cg-field-grid,.cg-facts,.cg-tax,.mk43 .split,.mk43 .fields,.mk43 .facts) {
     grid-template-columns:minmax(0,1fr);
   }
-  html.km-mobile-components :is(main, #app) :is(.grid,.v4-pilot .grid,.sl-metrics,.cg-metrics,.mk43 .metrics) {
+  html.km-mobile-components :is(main, #app) :is(.grid:not([data-v44-finance-indicators]),.v4-pilot .grid,.sl-metrics:not([data-v44-sourcing-layout] .sl-metrics),.cg-metrics:not([data-v44-catalog-layout] .cg-metrics),.mk43 .metrics) {
     grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
   }
   html.km-mobile-components :is(main, #app) :is(.panel,.card,.sheet,.cg-panel,.sl-metric,.cg-metric) {
@@ -451,6 +450,17 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   body.km-mobile-m1 > header #role { max-width:58%; opacity:1; }
   body.km-mobile-m1 > header #market-label { white-space:normal; overflow-wrap:anywhere; }
   body.km-mobile-m1 > #nav { display:none; }
+  /* The functional post strip is shared across viewports; only the legacy
+     navigation is replaced by the mobile bottom menu. */
+  body.km-mobile-m1 > #nav:has(> [data-v44-value-chain]) {
+    display:block; min-width:0; width:100%; max-width:100%;
+    height:auto; min-height:0; padding:0; box-sizing:border-box;
+  }
+  body.km-mobile-m1 > #nav:has(> [data-v44-value-chain]) > :not([data-v44-value-chain]) {
+    display:none !important;
+  }
+  body.km-mobile-m1 > #nav > [data-v44-value-chain] { box-sizing:border-box; max-width:100%; }
+  body.km-mobile-m1 > #nav > [data-v44-value-chain] ol { max-width:100%; overscroll-behavior-x:contain; }
   body.km-mobile-m1 > main#main { padding:12px 12px calc(var(--km-mobile-bottom) + 12px); }
   body.km-mobile-m1 > #integrated-stage:not([hidden]) {
     height:calc(100dvh - var(--km-shell-height, 52px) - var(--km-mobile-bottom));
@@ -601,7 +611,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
     return svg;
   }
 
-  root.KomerceV44Mobile = function mount({groups, destinations, actor, home, current, label, navigate}) {
+  root.KomerceV44Mobile = function mount({groups, destinations, actor, home, current, label, navigate, shippingStation, openShipping}) {
     if (document.querySelector('.km-mobile-bar')) return;
     const nav = document.getElementById('nav');
     const header = document.querySelector('body > header');
@@ -658,13 +668,24 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         return;
       }
       const selected = current();
-      const signature = JSON.stringify([state, selected]);
+      const primary=[...nav.querySelectorAll('[data-v44-mock-entry]')].map(b=>({id:b.dataset.v44MockEntry,page:b.dataset.v44MockPage,label:b.textContent.trim(),disabled:b.disabled,active:b.getAttribute('aria-current')==='page'}));
+      const covered=new Set(primary.map(e=>e.page).filter(Boolean));
+      const signature = JSON.stringify([state, selected,shippingStation?.(),primary]);
       document.body.classList.add('km-mobile-m1');
       if (signature === last) return;
       last = signature;
-      bar.replaceChildren(button(state.landing,'Accueil','home',null,selected === state.landing));
+      function openPrimary(id){
+        const source=[...nav.querySelectorAll('[data-v44-mock-entry]')].find(b=>b.dataset.v44MockEntry===id);
+        if(!source||source.disabled)return;
+        if(dialog.open)dialog.close();
+        source.click();
+      }
+      const landing=primary.find(e=>e.page===state.landing&&!e.disabled)||primary.find(e=>!e.disabled);
+      bar.replaceChildren(button(state.landing,'Accueil','home',landing?()=>openPrimary(landing.id):null,landing?landing.active:selected===state.landing));
       const scan = scannerAllowed(actor, destinations);
-      for (const key of state.quick.slice(0, scan ? 1 : 2)) bar.append(button(key,label(key),key,null,key === selected));
+      // Functional menus have their own distinct subviews. A technical
+      // shortcut must not open the same page while losing the intended subview.
+      for (const key of state.quick.filter(k=>!covered.has(k)).slice(0, scan ? 1 : 2)) bar.append(button(key,label(key),key,null,key === selected));
       if (scan) bar.append(button(null,'Scanner','scanner',openScanner));
       menuButton = button(null,'Menu','menu',() => {
         if (!dialog.open) dialog.showModal();
@@ -674,13 +695,29 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       menuButton.setAttribute('aria-expanded',String(dialog.open));
       bar.append(menuButton);
       list.replaceChildren();
+      if(primary.length){
+        const station=document.createElement('section');station.setAttribute('aria-label','Menu du poste métier');station.dataset.v44MobilePrimary='';
+        for(const entry of primary){
+          const control=button(entry.page,entry.label,null,()=>openPrimary(entry.id),entry.active);
+          control.dataset.v44MobileEntry=entry.id;control.disabled=entry.disabled;station.append(control);
+        }
+        list.append(station);
+      }
       for (const group of state.menu) {
+        const secondary=group.keys.filter(k=>!covered.has(k));
+        if(!secondary.length)continue;
         const details = document.createElement('details');
-        details.open = group.keys.includes(selected);
+        details.open = secondary.includes(selected);
         const summary = document.createElement('summary');
         summary.textContent = group.label;
         details.append(summary);
-        for (const key of group.keys) details.append(button(key,label(key),null,null,key === selected));
+        for (const key of secondary){
+          if(actor==='admin'&&key==='shipping'&&openShipping){
+            for(const station of root.KomerceV44PostNavigation?.shippingStations(actor,destinations)||[]){
+              details.append(button(key,station.label,null,()=>{if(dialog.open)dialog.close();openShipping(station.id);},selected===key&&shippingStation?.()===station.id));
+            }
+          }else details.append(button(key,label(key),null,null,key===selected));
+        }
         list.append(details);
       }
     }
@@ -690,7 +727,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
     });
     function height() {
       if (media.matches && document.body.classList.contains('km-mobile-m1')) {
-        document.documentElement.style.setProperty('--km-shell-height',header.getBoundingClientRect().height + 'px');
+        document.documentElement.style.setProperty('--km-shell-height',(header.getBoundingClientRect().height + nav.getBoundingClientRect().height) + 'px');
       }
     }
     const main = document.getElementById('main');
@@ -915,10 +952,12 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       height();
       syncComponents();
     }
-    new MutationObserver(refresh).observe(nav,{childList:true,subtree:true});
+    new MutationObserver(refresh).observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current','disabled']});
     new MutationObserver(syncComponents).observe(document.getElementById('main'),{childList:true,subtree:true});
     new MutationObserver(syncComponents).observe(document.getElementById('integrated-host'),{childList:true,subtree:true});
-    new ResizeObserver(height).observe(header);
+    const shellResize = new ResizeObserver(height);
+    shellResize.observe(header);
+    shellResize.observe(nav);
     const fitObserver=new ResizeObserver(scheduleFit);
     [header,nav,main].forEach(element=>fitObserver.observe(element));
     window.addEventListener('resize',scheduleFit);

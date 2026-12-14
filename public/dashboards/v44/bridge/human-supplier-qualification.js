@@ -43,13 +43,13 @@
   const doc=host.ownerDocument;
   const el=(tag,text,parent)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(parent)parent.append(n);return n;};
   const section=el('section',null,host);section.className='panel';section.dataset.humanSupplierQualification='true';
-  el('h2','Qualifier un fournisseur humain',section);
+  el('h2','Qualifier une unité fournisseur',section);
   el('p','Fournisseurs locaux et WhatsApp : une preuve, un prix et une disponibilité rendent l’unité commandable après approbation de continuité.',section);
   const status=el('p','Chargement…',section);status.setAttribute('role','status');
   let options;
   try{options=await getJson(fetcher,API+'/options');}catch(e){status.textContent='Lecture indisponible ou accès refusé.';return;}
   if(!actor){status.textContent='Consultation uniquement : vous n’avez pas le droit de qualifier.';return;}
-  const form=el('form',null,section);form.noValidate=true;form.className='v44-human-qualification-form';
+  const form=el('form',null,section);form.noValidate=true;form.className='v44-human-qualification-form v44-qualification-form';
   const field=(label,node)=>{const l=el('label',null,form);l.className='v44-qualification-field';el('span',label,l);l.append(node);return node;};
   const supplier=field('Fournisseur',doc.createElement('select'));
   const unit=field('Produit et unité',doc.createElement('select'));
@@ -58,19 +58,23 @@
   const stock=field('Disponibilité confirmée (quantité)',doc.createElement('input'));stock.type='number';stock.min='0';stock.step='1';
   const proof=field('Preuve (capture WhatsApp, facture ou bon)',doc.createElement('input'));proof.type='file';proof.accept=PROOF_TYPES.join(',');
   const note=field('Note',doc.createElement('input'));note.type='text';note.maxLength=1000;
-  const submit=el('button','Qualifier cette unité',form);submit.type='submit';submit.className='v44-qualification-submit';
+  const submit=el('button','Qualifier cette unité',form);submit.type='submit';submit.className='v44-qualification-submit primary';
   const opt=(sel,value,text,disabled)=>{const o=el('option',text,sel);o.value=value;if(disabled)o.disabled=true;return o;};
   opt(supplier,'','— Choisir —');for(const s of options.suppliers)opt(supplier,s.supplier_id,s.name+' ('+(s.provider==='whatsapp'?'WhatsApp':'Local')+')');
   opt(currency,'','— Choisir —');for(const c of options.currencies)opt(currency,c,c);
   const resetUnits=t=>{unit.replaceChildren();opt(unit,'',t);};resetUnits('Choisissez d’abord un fournisseur');
   status.textContent=options.suppliers.length?'Prêt.':'Aucun fournisseur local ou WhatsApp actif.';
+  let supplierRevision=0;
   supplier.addEventListener('change',async()=>{
-   resetUnits('Chargement…');if(!supplier.value)return resetUnits('Choisissez d’abord un fournisseur');
+   const revision=++supplierRevision,selected=supplier.value;
+   resetUnits('Chargement…');unit.disabled=true;if(!selected)return resetUnits('Choisissez d’abord un fournisseur');
    try{
-    const data=await getJson(fetcher,API+'/options?supplier_id='+encodeURIComponent(supplier.value));
+    const data=await getJson(fetcher,API+'/options?supplier_id='+encodeURIComponent(selected));
+    if(revision!==supplierRevision||supplier.value!==selected||!section.isConnected)return;
     resetUnits(data.units.length?'— Choisir —':'Aucun produit rattaché à ce fournisseur');
     for(const u of data.units)opt(unit,JSON.stringify([u.product_ref,u.sku]),u.product_name+' · '+u.sku+(u.option_label?' ('+u.option_label+')':'')+(u.qualified?' — déjà qualifiée':''));
-   }catch(e){resetUnits('Lecture indisponible');}
+   }catch(e){if(revision===supplierRevision&&section.isConnected)resetUnits('Lecture indisponible');}
+   finally{if(revision===supplierRevision&&section.isConnected)unit.disabled=false;}
   });
   let busy=false;
   form.addEventListener('submit',async ev=>{
@@ -89,7 +93,7 @@
     if(!verifiedByReread(reread,values.unit))throw Error('Le serveur ne confirme pas la qualification : rien n’est validé.');
     status.dataset.feedbackState='verified';
     status.textContent=(body?.result?.idempotent?'Déjà qualifiée à l’identique. ':'Unité qualifiée et relue côté serveur. ')+'Prochaine étape : politique et approbation de l’offre (surveillance ci-dessous).';
-    form.reset();resetUnits('Choisissez d’abord un fournisseur');
+    form.reset();supplierRevision++;resetUnits('Choisissez d’abord un fournisseur');unit.disabled=true;
    }catch(e){status.dataset.feedbackState='error';status.textContent=e.message;}finally{busy=false;submit.disabled=false;form.removeAttribute('aria-busy');}
   });
  }
