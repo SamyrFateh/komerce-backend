@@ -35,3 +35,14 @@ test('desktop text options retain natural width instead of shrinking to one-lett
  expect(rule).toContain('width: max-content');
  expect(rule).toContain('word-break: normal');
 });
+
+test('served bundle and HTML version include the corrected PDP layout',()=>{
+ const bundle=fs.readFileSync(path.join(root,'../css/dist/components.css'),'utf8');
+ const source=fs.readFileSync(path.join(root,'../css/modal-product-lot4-hybrid.css'),'utf8');
+ const html=fs.readFileSync(path.join(root,'../index.html'),'utf8');
+ const state=JSON.parse(fs.readFileSync(path.join(root,'../.cache-buster-state.json'),'utf8'));
+ expect(bundle).toContain(source);
+ const hash=require('node:crypto').createHash('sha1').update(bundle.slice(bundle.indexOf('/* ── categories.css'))).digest('hex').slice(0,12);
+ expect(hash).toBe(state.hashes['components.css']);
+ expect(html).toContain('components.css?v='+state.versions['components.css']);
+});
