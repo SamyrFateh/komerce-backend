@@ -174,7 +174,7 @@
     'Journal & pièces': journal,
     'Détail PSP': (s, period) => (s.rights.central ? panel('Détail · transactions PSP', pspBody(s, period, components.simpleTable || simpleTableLocal, ['Capture', 'Devise', 'État', 'Montant Komerce EUR', 'Montant PSP EUR', 'Date'])) : panel('Détail · transactions PSP', np('réservées à la finance centrale.'))),
     'Détail de la garde': s => (s.workspace ? custodyExtras(s) : panel('Garde cash', np('lecture non fournie.'))),
-    'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<details class="panel" data-v43-finance-legacy="custody"'+(s.v44Post&&s.role==='finance'?' open':'')+'><summary>'+(s.v44Post&&s.role==='finance'?'Remises de garde':'Autres actions — remises')+'</summary><div id="v43-custody-actions"><p class="muted">Ouvrez ce panneau pour lire les habilitations de garde.</p></div></details>' : panel('Garde cash', np('marché et lecture de garde requis.')),
+    'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<details class="panel" data-v43-finance-legacy="custody"'+(s.v44Post&&['finance','agent_relais'].includes(s.role)?' open':'')+'><summary>'+(s.v44Post&&['finance','agent_relais'].includes(s.role)?'Remises de garde':'Autres actions — remises')+'</summary><div id="v43-custody-actions"><p class="muted">Ouvrez ce panneau pour lire les habilitations de garde.</p></div></details>' : panel('Garde cash', np('marché et lecture de garde requis.')),
     'Détail des rapprochements': rapprochements,
     'Gérer les remboursements': refundWorkspace,
     'Détail de la refacturation': factures,
@@ -263,13 +263,29 @@
     const body = DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
     const scopeNote=s.workspace?.relayScoped?'<p class="muted">Commandes et encaissements : votre relais. Garde des espèces et remises : votre session. Agrégats des autres détenteurs et clôture marché : non projetés.</p>':'';
     const context = post ? '<section class="panel" data-v44-finance-post><strong>' + esc(post.title) + ' · ' + esc(tab) + '</strong><p class="muted">' + esc(post.description) + '</p></section>' : '';
-    el.innerHTML = heading + ref.context() + scopeNote + context + body;
+    const relayCashPost = shell && s.role === 'agent_relais';
+    const relayActions = relayCashPost && s.workspace?.relayScoped === true && s.market !== 'ALL'
+      ? '<nav class="tabs" aria-label="Actions de caisse relais"><button type="button" data-tab="Garde cash"'+(tab==='Garde cash'?' aria-current="page" class="on"':'')+'>Garde & mouvements</button><button type="button" data-tab="Gérer les remises"'+(tab==='Gérer les remises'?' aria-current="page" class="on"':'')+'>Gérer les remises</button></nav>' : '';
+    el.innerHTML = heading + ref.context() + scopeNote + context + relayActions + body;
+    if(relayCashPost){
+      const title=el.querySelector('h1');
+      if(title)title.textContent='Caisse & dépôts';
+      // Keep other existing authorized readers available but secondary to
+      // the actual relay tasks, not another competing main navigation.
+      const nativeTabs=[...el.querySelectorAll('.tabs')].filter(n=>n.getAttribute('aria-label')!=='Actions de caisse relais');
+      for(const row of nativeTabs){
+        const details=el.ownerDocument.createElement('details');
+        details.className='km-context-links v44-relay-finance-extra';
+        const summary=el.ownerDocument.createElement('summary');summary.textContent='Autres lectures financières';
+        row.before(details);details.append(summary,row);
+      }
+    }
     if (shell) {
       el.dataset.v44Finance = '';
       el.dataset.v44MockView = tab;
       // Preserve the seven frozen tabs. Expose the existing journal reader
       // directly only when the adapter projects the right to read it.
-      const tabs = el.querySelector('.tabs');
+      const tabs = el.querySelector('.tabs:not([aria-label="Actions de caisse relais"])');
       if (tabs && s.rights.journal) {
         const journal = el.ownerDocument.createElement('button');
         journal.type = 'button';
