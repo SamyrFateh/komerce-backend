@@ -143,3 +143,13 @@ test('Responsable marché : Atelier économique canonique, périmètre choisi et
  expect(marketAtelierUrl('market_operator',['docs'],caps,'KM')).toBeNull();
  expect(marketAtelierUrl('support',destinations,caps,'KM')).toBeNull();
 });
+
+ test('contextual navigation remains within the native business station',()=>{
+ const {contextualEntry}=require('../../public/dashboards/v44/bridge/post-navigation');
+ for(const v of ['tracking','cash','pickup'])expect(contextualEntry('agent_relais',v)).toBe('post');
+ expect(contextualEntry('agent_relais','sav')).toBe('exceptions');
+ expect(contextualEntry('agent_hub','archive')).toBe('history');
+ expect(contextualEntry('finance','Clôtures & exports','history')).toBe('history');
+ expect(contextualEntry('finance','unknown','')).toBeNull();
+ expect(contextualEntry('support','cash')).toBeNull();
+ });

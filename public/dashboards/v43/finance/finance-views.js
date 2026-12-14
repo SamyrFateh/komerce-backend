@@ -245,6 +245,7 @@
     // not displayed inside the functional post.
     el.querySelector('[data-v44-finance-content] .tabs')?.remove();
     el.dataset.v44Finance='';
+    el.dataset.v44FinanceGroup=group?.id||'';
     el.dataset.v44MockView=tab;
     const slot=el.ownerDocument?.getElementById('other-actions');
     if(slot)slot.replaceChildren();

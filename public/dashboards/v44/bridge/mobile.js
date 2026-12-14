@@ -644,13 +644,24 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         return;
       }
       const selected = current();
-      const signature = JSON.stringify([state, selected,shippingStation?.()]);
+      const primary=[...nav.querySelectorAll('[data-v44-mock-entry]')].map(b=>({id:b.dataset.v44MockEntry,page:b.dataset.v44MockPage,label:b.textContent.trim(),disabled:b.disabled,active:b.getAttribute('aria-current')==='page'}));
+      const covered=new Set(primary.map(e=>e.page).filter(Boolean));
+      const signature = JSON.stringify([state, selected,shippingStation?.(),primary]);
       document.body.classList.add('km-mobile-m1');
       if (signature === last) return;
       last = signature;
-      bar.replaceChildren(button(state.landing,'Accueil','home',null,selected === state.landing));
+      function openPrimary(id){
+        const source=[...nav.querySelectorAll('[data-v44-mock-entry]')].find(b=>b.dataset.v44MockEntry===id);
+        if(!source||source.disabled)return;
+        if(dialog.open)dialog.close();
+        source.click();
+      }
+      const landing=primary.find(e=>e.page===state.landing&&!e.disabled)||primary.find(e=>!e.disabled);
+      bar.replaceChildren(button(state.landing,'Accueil','home',landing?()=>openPrimary(landing.id):null,landing?landing.active:selected===state.landing));
       const scan = scannerAllowed(actor, destinations);
-      for (const key of state.quick.slice(0, scan ? 1 : 2)) bar.append(button(key,label(key),key,null,key === selected));
+      // Functional menus have their own distinct subviews. A technical
+      // shortcut must not open the same page while losing the intended subview.
+      for (const key of state.quick.filter(k=>!covered.has(k)).slice(0, scan ? 1 : 2)) bar.append(button(key,label(key),key,null,key === selected));
       if (scan) bar.append(button(null,'Scanner','scanner',openScanner));
       menuButton = button(null,'Menu','menu',() => {
         if (!dialog.open) dialog.showModal();
@@ -660,13 +671,23 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       menuButton.setAttribute('aria-expanded',String(dialog.open));
       bar.append(menuButton);
       list.replaceChildren();
+      if(primary.length){
+        const station=document.createElement('section');station.setAttribute('aria-label','Menu du poste métier');station.dataset.v44MobilePrimary='';
+        for(const entry of primary){
+          const control=button(entry.page,entry.label,null,()=>openPrimary(entry.id),entry.active);
+          control.dataset.v44MobileEntry=entry.id;control.disabled=entry.disabled;station.append(control);
+        }
+        list.append(station);
+      }
       for (const group of state.menu) {
+        const secondary=group.keys.filter(k=>!covered.has(k));
+        if(!secondary.length)continue;
         const details = document.createElement('details');
-        details.open = group.keys.includes(selected);
+        details.open = secondary.includes(selected);
         const summary = document.createElement('summary');
         summary.textContent = group.label;
         details.append(summary);
-        for (const key of group.keys){
+        for (const key of secondary){
           if(actor==='admin'&&key==='shipping'&&openShipping){
             for(const station of root.KomerceV44PostNavigation?.shippingStations(actor,destinations)||[]){
               details.append(button(key,station.label,null,()=>{if(dialog.open)dialog.close();openShipping(station.id);},selected===key&&shippingStation?.()===station.id));
@@ -873,7 +894,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       height();
       syncComponents();
     }
-    new MutationObserver(refresh).observe(nav,{childList:true,subtree:true});
+    new MutationObserver(refresh).observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current','disabled']});
     new MutationObserver(syncComponents).observe(document.getElementById('main'),{childList:true,subtree:true});
     new MutationObserver(syncComponents).observe(document.getElementById('integrated-host'),{childList:true,subtree:true});
     const shellResize = new ResizeObserver(height);

@@ -239,7 +239,7 @@
         heading.textContent='Référentiels';mainMenu.append(heading);
       }
       const control=doc.createElement('button');
-      control.type='button';control.textContent=entry.label;control.dataset.v44MockEntry=entry.id;
+      control.type='button';control.textContent=entry.label;control.dataset.v44MockEntry=entry.id;control.dataset.v44MockPage=entry.page||'';
       if(entry.page===null){
         control.disabled=true;
         control.title='Aucun lecteur métier correspondant et autorisé n’a été raccordé.';
@@ -319,7 +319,14 @@
     if(role!=='admin'||!destinations.includes('shipping'))return [];
     return [{id:'transport',label:'Expéditions internationales'},{id:'customs',label:'Douane & logistique locale'}];
   }
-  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, shippingStations };
+  function contextualEntry(role,view,financeGroup){
+    if(!view)return null;
+    if(role==='agent_hub')return view==='exceptions'?'exceptions':view==='archive'?'history':'post';
+    if(role==='agent_relais')return ({tracking:'post',desk:'post',cash:'post',pickup:'post',tri:'receipt',sav:'exceptions',funds:'funds',history:'history'})[view]||null;
+    if(role==='finance')return ['post','operations','exceptions','history'].includes(financeGroup)?financeGroup:null;
+    return null;
+  }
+  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, shippingStations, contextualEntry };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44PostNavigation = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);

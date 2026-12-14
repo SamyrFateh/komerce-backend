@@ -360,6 +360,17 @@ async function run({env,identity,attest}){
          try{if(await (await frame.frameElement()).isVisible()){await frame.waitForFunction(()=>document.readyState==='complete'&&!!document.body&&document.body.innerText.trim().length>0,null,{timeout:8000});docs.push(await frame.evaluate(geometry));}}catch{docs.push({unavailable:true,ready:false});}
         }
         await page.screenshot({path:path.join(dir,filename),animations:'disabled',timeout:15000});
+        if(size.width===390&&!atelier){
+          const mobile=page.locator('.km-mobile-bar button').filter({hasText:'Menu'});
+          await mobile.waitFor({state:'visible',timeout:8000});await mobile.click();
+          const expected=await sidebar.locator('[data-v44-mock-entry]').evaluateAll(ns=>ns.map(n=>({id:n.dataset.v44MockEntry,label:n.textContent.trim(),disabled:n.disabled,active:n.getAttribute('aria-current')==='page'})));
+          const actual=await page.locator('#km-mobile-menu [data-v44-mobile-entry]').evaluateAll(ns=>ns.map(n=>({id:n.dataset.v44MobileEntry,label:n.textContent.trim(),disabled:n.disabled,active:n.getAttribute('aria-current')==='page'})));
+          row.mobileMenu={expected,actual};check(JSON.stringify(actual)===JSON.stringify(expected),'LOCAL_AUDIT_MOBILE_POST_MENU_DRIFT');
+          if(role==='admin'&&caps.destinations.includes('shipping')){
+            for(const title of ['Expéditions internationales','Douane & logistique locale'])check(await page.locator('#km-mobile-menu').getByRole('button',{name:title,exact:true}).count()===1,'LOCAL_AUDIT_MOBILE_SHIPPING_STATION_DRIFT');
+          }
+          await page.locator('#km-mobile-menu').getByRole('button',{name:'Fermer',exact:true}).click();
+        }
         row.views.push({width:size.width,docs,chainVisible:!atelier,capture:filename});
         }
         row.verdict=row.views.length===sizes.length&&row.views.every(v=>v.docs.every(d=>d.ready&&!d.unavailable&&!d.overflow&&!d.nestedScroll&&!d.outsideControls))?'PASS':'FAIL';

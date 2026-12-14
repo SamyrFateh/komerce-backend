@@ -304,6 +304,35 @@
           {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:openShippingStation});
       } else nativeNavRender();
     };
+    // Reflect the confirmed native view when an agent navigates inside a
+    // dossier (e.g. pickup from the counter, finance contextual tabs).
+    let observedPost=null,postObserver=null;
+    function reflectPost(){
+      if(mockMessage||!['agent_hub','agent_relais','finance'].includes(caps.role))return;
+      const expected={agent_hub:'hub',agent_relais:'relay',finance:'cash'}[caps.role];
+      if(page!==expected)return;
+      const doc=visibleFrame(expected);
+      const native=doc?.querySelector(expected==='cash'?'#main':'#app');
+      if(!native)return;
+      const entry=window.KomerceV44PostNavigation?.contextualEntry(caps.role,native.dataset.v44MockView,native.dataset.v44FinanceGroup);
+      const controls=[...document.querySelectorAll('[data-v44-mock-entry]')];
+      if(!entry||!controls.some(c=>c.dataset.v44MockEntry===entry&&!c.disabled))return;
+      activeMockEntry=entry;
+      for(const control of controls){
+        const active=control.dataset.v44MockEntry===entry;
+        if(active&&control.getAttribute('aria-current')!=='page')control.setAttribute('aria-current','page');
+        else if(!active&&control.hasAttribute('aria-current'))control.removeAttribute('aria-current');
+      }
+    }
+    function bindPostView(){
+      const expected={agent_hub:'hub',agent_relais:'relay',finance:'cash'}[caps.role];
+      const native=expected&&page===expected?visibleFrame(expected)?.querySelector(expected==='cash'?'#main':'#app'):null;
+      if(native!==observedPost){
+        postObserver?.disconnect();observedPost=native;
+        if(native){postObserver=new MutationObserver(reflectPost);postObserver.observe(native,{attributes:true,attributeFilter:['data-v44-mock-view','data-v44-finance-group']});}
+      }
+      reflectPost();
+    }
     // Libellé du profil : les marchés réellement délégués au compte (jamais le profil figé « CM + CG » de la maquette).
     if (caps.role === 'market_operator' && codes.length) roles[profile] = 'Responsable ' + codes.join(' + ');
     market = caps.role==='agent_transitaire'&&codes.length?codes[0]:scopes[0];
@@ -938,6 +967,11 @@
     render();
     projectSessionData();
     new MutationObserver(projectSessionData).observe(main, { childList: true });
+    const postBinding=new MutationObserver(bindPostView);
+    postBinding.observe(main,{childList:true,subtree:true});
+    postBinding.observe(document.getElementById('integrated-host'),{childList:true,subtree:true});
+    document.addEventListener('load',event=>{if(event.target?.tagName==='IFRAME')bindPostView();},true);
+    bindPostView();
     // Mobile is a presentation adapter; its failure leaves the authorized desktop navigation available.
     loadScript('/dashboards/v44/bridge/mobile.js').then(() => window.KomerceV44Mobile({
       groups: kmNavGroups, destinations, actor: caps.role,
