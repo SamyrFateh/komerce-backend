@@ -70,10 +70,10 @@
     if (role === 'support') add('administration', 'Aide', ['docs']);
     add('operations', 'Mon poste', primary.slice(0,1));
     add('work', 'Mes opérations', primary.slice(1));
-    add('decision', 'Mes exceptions', ['action']);
+    add('decision', role==='agent_hub'?'Alertes transversales':'Mes exceptions', ['action']);
     add('records', 'Consultation', keys.filter(key => key !== 'docs'));
     add('administration', 'Aide', ['docs']);
-    const labels = { ...(primaryLabels[role] || {}), action: 'Alertes & exceptions' };
+    const labels = { ...(primaryLabels[role] || {}), action: role==='agent_hub'?'Alertes transversales':'Alertes & exceptions' };
     if (role === 'support') labels.docs = 'Aide & procédures';
     if (keys.includes('hub') && !primary.includes('hub')) labels.hub = 'Suivi Hub (lecture)';
     // Absence of an authorized operational reader is not an empty task list.
