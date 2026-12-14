@@ -21,7 +21,7 @@ function classify(c){
  if(c.inForm||a['data-w']!==undefined||a.type==='submit'||/déconnect|scanner|identité|confirmer|valider|enregistrer|supprimer|annuler la|payer|rembourser|créer|envoyer|prendre en charge|résoudre|reporter/i.test(label))return 'BUSINESS_ACTION_NOT_EXECUTED';
  // Counter tasks may initiate physical pickup; do not activate them in a read-only census.
  if(a['data-counter-order']!==undefined)return 'BUSINESS_ACTION_NOT_EXECUTED';
- if(['data-v44-history-reference','data-client-order-ref','data-b5-central-users','data-b5-market-open','data-b5-market-back','data-b5-market-tab'].some(k=>a[k]!==undefined))return 'NAVIGATION';
+ if(['data-v44-history-reference','data-client-order-ref','data-ops-order-ref','data-finance-order-ref','data-b5-central-users','data-b5-market-open','data-b5-market-back','data-b5-market-tab'].some(k=>a[k]!==undefined))return 'NAVIGATION';
  if(a['data-do']==='view'||a['data-do']==='open'||a['data-do']==='v43-tab')return 'NAVIGATION';
  if(['back','next','previous','retry','communications','exact'].includes(a['data-record-command']))return 'NAVIGATION';
  if(['registry','taxonomy','product','status','market-tab','back','page','reset'].includes(a['data-catalog-read']))return 'NAVIGATION';
