@@ -559,6 +559,12 @@ function mountNativeUserEntries(){
   if(!name||name.textContent!==u.name)continue;
   const button=document.createElement('button');button.type='button';button.className='km-user-identity';button.textContent=u.name;
   button.dataset.b5CentralUsers=u.id;name.replaceWith(button);
+  if(u.relayAssignment){
+   const binding=document.createElement('small');binding.className='km-user-relay-binding';
+   const a=u.relayAssignment;
+   binding.textContent=[a.market_code,a.short_code,a.name,a.is_active===false?'Relais suspendu':null].filter(Boolean).join(' · ');
+   identity.append(binding);
+  }
   const actions=tr.querySelector('.l5-user-actions');
   if(actions){actions.replaceChildren();const info=document.createElement('span');info.className='muted';info.textContent=u.role==='market_operator'?'Affectations et sécurité dans la fiche':'Consulter la fiche';actions.append(info);}
  }
@@ -621,7 +627,16 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
   if(data.user.email==='deleted_'+data.user.id+'@komerce.deleted'){add(detail,'p','Compte anonymisé définitivement · accès désactivé.');return;}
   add(detail,'h3','Délégations de marché');
   const list=add(detail,'ul');list.setAttribute('aria-label','Affectations actives');if(!data.active.length)add(list,'li',data.user.role==='market_operator'?'Aucune délégation de marché active.':'Aucune délégation de marché enregistrée pour ce profil.');
-  if(data.user.role==='agent_relais'||data.user.role==='agent_hub')add(detail,'p','Le rattachement opérationnel au poste relève du référentiel des équipes locales. Cette lecture ne certifie pas son absence.');
+  if(data.user.role==='agent_relais'){
+   const a=data.user.relay_assignment;
+   const box=add(detail,'section');box.className='km-user-relay-binding';
+   add(box,'h3','Rattachement opérationnel');
+   if(a&&a.market_code&&a.relais_id){
+    add(box,'p','Marché : '+a.market_code);
+    add(box,'p','Relais : '+[a.short_code,a.name].filter(Boolean).join(' · '));
+    add(box,'p',a.is_active===true?'Relais actif':a.is_active===false?'Relais suspendu':'État du relais non projeté');
+   }else add(box,'p','Rattachement au relais non projeté.');
+  }else if(data.user.role==='agent_hub')add(detail,'p','Le rattachement opérationnel au Hub relève du référentiel des équipes locales. Cette lecture ne certifie pas son absence.');
   for(const scope of data.active)add(list,'li',scope.market_code+' · '+(scope.scope_role==='manager'?'Gestion':scope.scope_role==='viewer'?'Lecture':scope.scope_role));
   if(data.user.id!==actor){
    const profile=contextual(detail,'Modifier le profil');
