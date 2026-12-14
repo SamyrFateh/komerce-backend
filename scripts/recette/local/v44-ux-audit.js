@@ -94,7 +94,9 @@ async function run({env,identity,attest}){
      ctx.on('page',p=>{p.setDefaultTimeout(12000);p.on('pageerror',()=>errors.push('PAGE_ERROR'));});
      ctx.on('response',r=>{const u=new URL(r.url());if(u.origin===BASE&&r.status()>=400&&u.pathname.startsWith('/api/'))http.push({path:redact(u),status:r.status()});});
      phase='create-page';page=await ctx.newPage();
-     phase='login-page';await page.goto('/login.html?next='+encodeURIComponent('/admin'));
+     const home=role==='agent_hub'?'hub':role==='agent_relais'?'relay':'pilot';
+     const entryPath=kmDesktop?'/admin#page='+home+'&market=KM':'/admin';
+     phase='login-page';await page.goto('/login.html?next='+encodeURIComponent(entryPath));
      await page.locator('#email').fill(actor.email);await page.locator('#password').fill(vault[actor.email].password);
      phase='login-submit';const pending=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST');
      await page.locator('#btn-submit').click();check((await pending).status()===200&&!login,'LOCAL_AUDIT_LOGIN_FAILED');
@@ -103,13 +105,11 @@ async function run({env,identity,attest}){
      check(user.id===actor.id&&user.role===role,'LOCAL_AUDIT_ACTOR_DRIFT');
      phase='session-capabilities';const capsResponse=await ctx.request.get('/api/market-delegation/session/capabilities',{maxRedirects:0});check(capsResponse.ok(),'LOCAL_AUDIT_CAPS_FAILED');const caps=await capsResponse.json();
      check(caps.role===role&&Array.isArray(caps.destinations),'LOCAL_AUDIT_CAPS_DRIFT');
-     const home=role==='agent_hub'?'hub':role==='agent_relais'?'relay':'pilot';
       if(kmDesktop){
        check(role==='agent_relais'?caps.relay?.market_code==='KM':(caps.markets||[]).some(m=>m.market_code==='KM'),'LOCAL_AUDIT_KM_SCOPE_MISSING');
        check(caps.destinations.includes(home),'LOCAL_AUDIT_KM_HOME_MISSING');
       }
-      const entryPath=kmDesktop?'/admin#page='+home+'&market=KM':'/admin';
-      phase='admin-navigation';const response=await page.goto(entryPath);check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_AUDIT_NOT_V44');
+      phase='admin-navigation';const response=await page.reload();check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_AUDIT_NOT_V44');
      // Native access is inside a closed details element. DOM attachment is not accessibility visibility.
      const domainNav=page.locator('[data-v44-authorized-access] [aria-label="Domaines"]');
      // Wait for the authenticated shell to finish, not the frozen preview.
