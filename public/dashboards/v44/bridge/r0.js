@@ -449,8 +449,8 @@
       ops: { directory: 'ops', context: 'compact', localScope: true },
       purchase: { directory: 'purchase', localScope: true },
       // Existing V43 board-only reader, with role and scope rechecked by its adapter.
-      hub: { directory: 'hub', localScope: true, context: 'hub', available: () =>
-        ['agent_relais','finance','sourcing','support'].includes(caps.role) },
+      hub: { directory: 'hub', localScope: true, available: () =>
+        ['agent_relais','finance','sourcing','support'].includes(caps.role), context: 'hub' },
       catalog: { directory: 'catalog', context: 'catalog' },
       stock: { directory: 'stock', context: 'stock' },
       cash: { directory: 'finance', localScope: true, available: () => location.hash !== '#cash' },
