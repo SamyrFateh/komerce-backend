@@ -123,7 +123,8 @@ describe('buildTimeline', () => {
 
   it('affiche l\'icône du step au lieu du check si non terminé', () => {
     const html = buildTimeline('pending');
-    expect(html).toContain('⚙️'); // icône de "preparation", pas encore done
+    expect(html).toContain('À venir');
+    expect(html).not.toContain('⚙️'); // une étape future n'est pas réalisée
   });
 });
 
@@ -902,5 +903,31 @@ describe('renderOrderDetail — code de retrait (#3900 R1)', () => {
     const container = document.createElement('div');
     renderOrderDetail({ id: 'o-1', reference: 'K9ZZZZ', total_amount: 5000, status: 'collected' }, container);
     expect(container.querySelector('.k-order-pickup-code-generate')).toBeNull();
+  });
+});
+
+
+describe('suivi des commandes annulées et remboursées', () => {
+  test.each([['cancelled','Commande annulée'],['refunded','Commande remboursée']])('%s ne projette aucune étape logistique', (status,label) => {
+    const html = buildTimeline(status);
+    expect(html).toContain(label);
+    expect(html).not.toContain('Expédiée');
+    expect(html).not.toContain('Retiré');
+    expect(html).not.toContain('Disponible au relais');
+  });
+  test('annulation confirmée remplace immédiatement la timeline', async () => {
+    const confirmation = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      const container = document.createElement('div');
+      renderOrderDetail({ id: 'o-cancel', reference:'KM-IT01-A2B01', status:'pending', total_kmf:16970 }, container, { privateResources: { documents: [], wallet: null } });
+      apiPost.mockResolvedValueOnce({ success:true, status:'cancelled', message:'Commande annulée — aucun prélèvement effectué' });
+      const btn = container.querySelector('.k-order-cancel-btn');
+      btn.click();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(container.querySelector('.k-track-steps').textContent).toContain('Commande annulée');
+      expect(container.querySelector('.k-track-steps').textContent).not.toContain('Expédiée');
+      expect(btn.hidden).toBe(true);
+    } finally { confirmation.mockRestore(); }
   });
 });

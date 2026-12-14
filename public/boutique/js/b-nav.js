@@ -167,6 +167,8 @@ export function switchView(tab) {
 
   document.body.classList.remove('k-view-shop', 'k-view-fav', 'k-view-track', 'k-view-group', 'k-view-komerce');
   document.body.classList.add('k-view-' + tab);
+  const secondaryHome = document.getElementById('k-secondary-home');
+  if (secondaryHome) secondaryHome.hidden = tab === 'shop';
   const catalog     = document.getElementById('k-catalog-section');
   const favView     = document.getElementById('k-fav-view');
   const trackView   = document.getElementById('k-track-view');
@@ -310,6 +312,11 @@ function goHome() {
 }
 
 export function setupBnav() {
+  const secondaryHome = document.getElementById('k-secondary-home-btn');
+  if (secondaryHome && secondaryHome.dataset.homeNavBound !== '1') {
+    secondaryHome.addEventListener('click', goHome);
+    secondaryHome.dataset.homeNavBound = '1';
+  }
   const logo = document.querySelector('a.k-logo');
   if (logo && logo.dataset.homeNavBound !== '1') {
     logo.addEventListener('click', event => {

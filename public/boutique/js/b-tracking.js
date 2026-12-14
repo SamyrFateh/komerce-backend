@@ -54,16 +54,26 @@ const TRACK_STEPS = [
 ];
 
 export function buildTimeline(status) {
-  const idx = TRACK_STEPS.findIndex(s => s.key === status);
+  // A terminal status is not a step in the forward logistics sequence.
+  // Never project future milestones or imply a refund before confirmation.
+  if (status === 'cancelled' || status === 'refunded') {
+    const label = status === 'refunded' ? 'Commande remboursée' : 'Commande annulée';
+    return '<div class="k-track-step"><div class="k-track-step-dot">✕</div>' +
+      '<div class="k-track-step-info"><div class="k-track-step-label">' + label +
+      '</div><div class="k-track-step-sub">Le suivi de livraison est terminé.</div></div></div>';
+  }
+  const normalized = ({ confirmed: 'pending', paid: 'pending', ordered: 'preparation', delivered: 'collected' })[status] || status;
+  const idx = TRACK_STEPS.findIndex(s => s.key === normalized);
+  if (idx < 0) return '<div class="k-track-step"><div class="k-track-step-info"><div class="k-track-step-label">Statut indisponible</div></div></div>';
   return TRACK_STEPS.map((s, i) => {
     const done    = i < idx;
     const current = i === idx;
     const cls     = done ? 'done' : current ? 'current' : '';
     return `<div class="k-track-step">
-      <div class="k-track-step-dot ${cls}">${done ? '✓' : s.icon}</div>
+      <div class="k-track-step-dot ${cls}">${done ? '✓' : current ? s.icon : '○'}</div>
       <div class="k-track-step-info">
         <div class="k-track-step-label">${s.label}</div>
-        <div class="k-track-step-sub">${s.sub}</div>
+        <div class="k-track-step-sub">${done || current ? s.sub : 'À venir'}</div>
       </div>
     </div>`;
   }).join('');
@@ -82,6 +92,7 @@ export function getStatusDisplay(status, paymentStatus) {
     collected:   { emoji: '✅', label: 'Retirée',         cls: 'delivered' },
     delivered:   { emoji: '✅', label: 'Livrée',          cls: 'delivered' },
     cancelled:   { emoji: '❌', label: 'Annulée',         cls: 'cancelled' },
+    refunded:    { emoji: '↩', label: 'Remboursée',     cls: 'cancelled' },
   };
   return map[status] || { emoji: '📦', label: status || 'Inconnu', cls: 'pending' };
 }
@@ -305,7 +316,19 @@ function appendCancelAction(container, order) {
     button.disabled = true;
     try {
       const result = await apiPost('/api/orders/' + encodeURIComponent(order.id) + '/cancel', {}, { retries: 0 });
-      out.textContent = (result && result.message) || 'Commande annulée.';
+      if (!result?.success || !CANCEL_HIDDEN_STATUSES.includes(result.status) || result.status === 'collected') {
+        out.textContent = 'Annulation non confirmée. Vérifiez l’état de la commande avant de réessayer.';
+        button.disabled = false;
+        return;
+      }
+      out.textContent = result.message || 'Commande annulée.';
+      // The response confirms the terminal status. Update the detail in place,
+      // without another cancellation, another payment, or guessed refund.
+      const card = section.closest('.k-order-card');
+      const timeline = card?.querySelector('.k-track-steps');
+      if (timeline) timeline.innerHTML = buildTimeline(result.status);
+      card?.querySelector('.k-order-pickup-code')?.remove();
+      title.textContent = result.status === 'refunded' ? 'Remboursement' : 'Annulation';
       button.hidden = true;
     } catch (err) {
       out.textContent = err?.status === 422 || err?.status === 403 || err?.status === 404
