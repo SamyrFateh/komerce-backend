@@ -116,7 +116,7 @@
     return keys.includes(saved) ? saved : keys.includes(preferred) ? preferred : keys[0] || null;
   }
   const dossierBindings = new WeakMap();
-  function mountDossier(app, {key, kind, preferred, saved, remember = () => {}, busy = () => false}) {
+  function mountDossier(app, {key, kind, preferred, saved, revision, remember = () => {}, busy = () => false}) {
     const nav=app.querySelector('.v22nav');
     const boardButton=nav?.querySelector('[data-do="view"][data-id="board"]');
     if(boardButton && boardButton.textContent.trim()==='Tableau') boardButton.textContent='Kanban';
@@ -143,7 +143,7 @@
     const previous=existing&&dossierBindings.get(existing);
     // A native refresh may replace a task panel without replacing its tab bar.
     // Rebind only if the task DOM or the preferred task actually changed.
-    if(existing?.dataset.dossierKey===key&&previous?.preferred===preferred&&
+    if(existing?.dataset.dossierKey===key&&previous&&previous.preferred===preferred&&previous.revision===revision&&
       previous.tasks.length===tasks.length&&previous.tasks.every(([name,,panel],i)=>name===tasks[i][0]&&panel===tasks[i][2]))return;
     if(previous)for(const [,,panel] of previous.tasks){
       panel.removeAttribute('data-v44-hub-task-hidden');panel.removeAttribute('data-v44-hub-primary');
@@ -178,7 +178,7 @@
       button.addEventListener('click',()=>{if(!busy())apply(id);});
       buttons.append(button);
     }
-    dossierBindings.set(bar,{tasks,preferred});
+    dossierBindings.set(bar,{tasks,preferred,revision});
     nav.after(bar);
     apply(selected);
   }
