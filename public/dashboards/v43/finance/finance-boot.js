@@ -10,6 +10,7 @@
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Finance non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux lectures financières.</p></section>'; };
   let tab = 'Synthèse', state = null, busy = false, posting = false, legacyLoading = false;
   let pspMonth = new Date().toISOString().slice(0, 7);
+  window.KomerceV44FinanceCanLeave=()=>!busy&&!posting&&!legacyLoading;
   // The historical factories render with V43 classes and do not inject styles.
   // Mount only into the explicitly opened local panel.
   const legacyScripts = new Map();
@@ -164,6 +165,10 @@
       return;
     }
     if (state.role === 'finance' && state.caps?.financePosting === true) tab = 'À valider';
+    if (state.role === 'agent_relais' && new URLSearchParams(location.search).get('v44_shell') === '1') {
+      tab = 'Garde cash';
+      await loadCurrent();
+    }
     draw();
     document.addEventListener('click', async ev => {
       if (busy || posting || legacyLoading) return;
