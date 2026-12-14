@@ -31,6 +31,11 @@ async function mountShipping({ main = document.getElementById('main'), market, e
     }
     return next;
   }
+  async function readExactJourney(code,ref){
+    const detail=await A.loadJourney(fetchJson,code,ref);
+    if(detail?.shipment?.reference!==ref)throw Error('Le dossier relu ne correspond pas à la référence sélectionnée.');
+    return detail;
+  }
   function applyJourneySearch(){
     if(!transportPost&&!customsPost)return;
     const input=main.querySelector?.('[data-v44-transport-search]');
@@ -58,7 +63,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   async function reread(market, journeyRef) {
     const fresh = await load(market);
     if (fresh.denied || fresh.market !== market || !fresh.transit) throw new Error('Lecture indisponible');
-    if (journeyRef) fresh.journey = await A.loadJourney(fetchJson, market, journeyRef);
+    if (journeyRef) fresh.journey = await readExactJourney(market, journeyRef);
     state = fresh;
     draw();
   }
@@ -82,7 +87,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
       || ![initialJourney, entry.get('box'), entry.get('order')].every(safeRef))) { denied(); return; }
     state = await load(initialMarket);
     if (state.denied) { denied(); return; }
-    if (initialJourney && state.transit) state.journey = await A.loadJourney(fetchJson, state.market, initialJourney);
+    if (initialJourney && state.transit) state.journey = await readExactJourney(state.market, initialJourney);
     if (fromRecipe && (state.market !== initialMarket || state.journey?.shipment?.reference !== initialJourney
       || !state.journey?.hub_units?.some(unit => unit.reference === entry.get('box')
         && unit.contents?.some(line => line.order_ref === entry.get('order'))))) { denied(); return; }
@@ -192,9 +197,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
       try {
         if (kind === 'readJourney') {
           try {
-            const detail=await A.loadJourney(fetchJson, market, f.reference);
-            if(detail?.shipment?.reference!==f.reference)throw Error('Le dossier relu ne correspond pas à la référence sélectionnée.');
-            state.journey=detail;
+            state.journey=await readExactJourney(market,f.reference);
             draw();
             if(embedded&&renderEmbedded)main.querySelector?.('[data-v44-journey-ref][aria-current="true"]')?.focus?.({preventScroll:true});
           } catch (e) {
