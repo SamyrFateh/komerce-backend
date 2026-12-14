@@ -685,3 +685,12 @@ dialog.km-central-users-dialog[data-mode=detail] {width:min(640px,calc(100% - 24
  [data-v44-finance] .km-business-register .km-business-table :is(th,td) {padding:6px;}
  [data-v44-finance] .km-business-table td.km-number {text-align:left!important;}
 }
+
+/* Relay custody: one session amount, register first, proof on demand. */
+[data-v44-finance] .v44-relay-balance{display:grid;grid-template-columns:minmax(0,320px);gap:8px;}
+[data-v44-finance] .v44-relay-balance .card{padding:10px 12px;}
+[data-v44-finance] .v44-relay-balance b{font-size:22px;font-variant-numeric:tabular-nums;}
+[data-v44-finance] .v44-cash-proof{font-size:12px;min-width:0;}
+[data-v44-finance] .v44-cash-proof summary{cursor:pointer;color:var(--km-color-accent,#08776b);font-weight:600;}
+[data-v44-finance] .v44-cash-proof p{overflow-wrap:anywhere;margin:5px 0;}
+@media(max-width:767px){[data-v44-finance] .v44-relay-balance{grid-template-columns:minmax(0,1fr);}}
