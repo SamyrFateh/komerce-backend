@@ -459,3 +459,29 @@ body.kmc-shell-v4 .kmc-import-runtime .kir-hero > * {
 /* Palette Komerce : CTA de recherche en orange (le navy reste réservé au texte et au logo). */
 body.kmc-shell-v4 .kmc-admin-reference-submit { background: #EA580C; color: #fff; }
 body.kmc-shell-v4 .kmc-admin-reference-submit:hover { background: #C2410C; }
+
+
+/* V44 embeds the authorized canonical Atelier, not a second admin portal.
+   Keep the economic content and its own market control; remove only chrome. */
+body[data-v44-atelier-embedded="1"] {
+  padding: 0 !important;
+  margin: 0 !important;
+  --kmc-shell-sidebar-width: 0px;
+  --kmc-shell-topbar-height: 0px;
+  --kmc-shell-tabs-height: 0px;
+}
+body[data-v44-atelier-embedded="1"] > :is(
+  #canonical-admin-navigation, #canonical-admin-topbar,
+  #canonical-admin-domain-tabs, [data-canonical-shell-role="navigation"],
+  [data-canonical-shell-role="topbar"], [data-canonical-shell-role="domain-tabs"]
+) {
+  display: none !important;
+}
+body[data-v44-atelier-embedded="1"] #canonical-admin-root {
+  width: 100% !important;
+  min-width: 0;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+}
