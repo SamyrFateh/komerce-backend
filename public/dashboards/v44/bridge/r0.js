@@ -166,7 +166,8 @@
       if(key!=='eco'||!canNavigate(key))return false;
       const target=window.KomerceV44PostNavigation?.marketAtelierUrl(caps.role,destinations,caps,market);
       if(!target)return false;
-      location.assign(target);return true;
+      const url=new URL(target,location.origin);url.searchParams.set('v44_return','1');
+      location.assign(url.pathname+url.search);return true;
     };
     changePage = key => {
       if (!canNavigate(key)) return;
@@ -797,7 +798,7 @@
       if (!previous) {
         frame.title = kmNavLabel(page);
         frame.className = 'integrated-frame';
-        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'orders' ? '?v44_records=1' : ['pilot','commerce','cash','ops','catalog'].includes(page) ? '?v44_shell=1' : '');
+        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'orders' ? '?v44_records=1' : ['pilot','commerce','cash','ops','action','catalog'].includes(page) ? '?v44_shell=1' : '');
         frame.addEventListener('load', sendWorkspaceContext);
         workspacesByPage.set(page, { frame });
       }

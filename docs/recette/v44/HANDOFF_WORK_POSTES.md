@@ -64,3 +64,6 @@ Recherche de référence dans les deux files, références natives uniques, cont
 
 ### Reprise Finance / Sourcing / Support
 Finance : règlement fournisseur prioritaire ; lecteurs de suivi regroupés en disclosure, preuve d'engagement/autorisation accessible, aucune exécution bancaire implicite. Remises : ouverture directe du contrôleur canonique dans le poste. Sourcing : formulaire d'unité borné, sélection fournisseur protégée des réponses asynchrones obsolètes, offres et exceptions lisibles sur mobile, titres contextualisés. Support : indication active du lecteur de consultation ou des procédures, aucune création fictive de tickets. Les tests de droits et les contrôleurs existants restent autoritatifs. Vérification réelle locale à faire.
+
+### Reprise Direction / Responsable marché
+Même présentation de pilotage contextuelle pour l'administrateur et le responsable marché (périmètre serveur inchangé). Comparatif des résultats mensuels natifs distinct des ventes de période et des stocks ; état du rapprochement affiché. Atelier économique : lien explicite de retour à la V44, sans copier ni recalculer les coûts. Audit : ouverture du périmètre pricing.read si sélection requise, trois vues canoniques Centres de coûts / Activité / Rentabilité et retour au poste. Aucun changement de rôle ni de modèle économique. Recette Windows et comparaison visuelle requises.

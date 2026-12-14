@@ -21,7 +21,7 @@
       + '<tr><td>Résultat économique : début de période (UTC)</td><td data-pilot-eco>' + v(e.period_start) + '</td></tr></tbody></table></div></section></details>';
   }
   // V44 Direction uses the same validated GET projection; the frozen V43
-  // reference and delegated market presentation remain unchanged.
+  // reference remains unchanged outside the V44 shell.
   function direction(s,E) {
     const rights=new Set(s.caps?.destinations||[]);
     const jump=(page,label)=>rights.has(page)?'<button type="button" class="link" data-km-nav="'+esc(page)+'">'+esc(label)+'</button>':'';
@@ -30,19 +30,24 @@
     const band=(name,note)=>'<div class="v4-period"><h2>'+esc(name)+'</h2><span class="muted">'+esc(note)+'</span></div>';
     const money=(entry)=>entry?.value==null||!entry.unit?'Non projeté':R().fmt(entry.value,entry.unit);
     const count=(entry)=>entry?.value==null?'Non projeté':entry.value;
-    const table=(headers,rows)=>'<div class="sheet"><table class="table"><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
-    const heading='<div class="heading"><div class="grow"><h1>Pilotage global</h1><div class="sub">'+esc(E.scopeLabel())+'</div></div></div>';
+    const table=(headers,rows)=>'<div class="sheet km-business-register"><table class="table km-business-table"><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((cell,i)=>'<td data-label="'+esc(headers[i])+'">'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+    const marketOperator=s.role==='market_operator';
+    const title=marketOperator?(s.market==='ALL'?'Mes marchés':'Mon marché'):'Pilotage global';
+    const scope=s.market==='ALL'?'Tous les marchés autorisés':(s.scope?.name||'Marché '+s.market)+(s.scope?.currency?' · '+s.scope.currency:'');
+    const heading='<div class="heading" data-v44-pilot-heading><div class="grow"><h1>'+esc(title)+'</h1><div class="sub">'+esc(scope)+'</div></div></div>';
     if(s.market==='ALL'){
       const rows=(s.comparison||[]).map(row=>[
         '<button type="button" class="link" data-pilot-market="'+esc(row.code)+'">'+esc(row.name||'Marché '+row.code)+'</button>',
         esc(row.currency||'Non projeté'),esc(money(row.paid)),esc(count(row.alerts)),esc(count(row.delays)),
         esc(row.generatedAt?R().utc(row.generatedAt):'Non projeté')
       ]);
+      const economic=(s.comparison||[]).map(row=>[esc(row.name||'Marché '+row.code),esc(row.result?.month?String(row.result.month).slice(0,7):'Non projeté'),esc(money(row.result)),esc(row.result?.status||'Non projeté')]);
       return heading+band('Priorités immédiates','Stocks · état courant, sans période')+
         '<div class="grid">'+card('Exceptions critiques','Par marché','Consulter le comparatif ci-dessous','action')+card('Commandes payées bloquées','Non certifié','Population justificative à raccorder','orders')+card('Retards critiques','Par marché','Consulter le comparatif ci-dessous','ops')+'</div>'+
         panel('Comparatif des marchés · '+s.period,table(['Marché','Devise native','Ventes payées','Exceptions critiques','Retards critiques','Lecture UTC'],rows))+
-        '<p class="muted">Les montants restent dans leur devise native ; aucun total multidevise. Le résultat économique mensuel et les flux de caisse sont accessibles par marché.</p>'+
-        panel('Analyse transverse',jump('ops','Chaîne opérationnelle')+' '+jump('commerce','Commerce')+' '+jump('eco','Finance & économie'));
+        panel('Résultat économique mensuel · par marché',table(['Marché','Mois UTC','Résultat natif','État du rapprochement'],economic))+
+        '<p class="muted">Les montants restent dans leur devise native ; aucun total multidevise. Flux de caisse et détail des coûts accessibles par marché.</p>'+
+        panel('Analyse transverse',jump('ops','Chaîne opérationnelle')+' '+jump('commerce','Commerce')+' '+jump('eco',marketOperator?'Atelier économique':'Finance & économie'));
     }
     return heading+(s.kpis?band('Priorités immédiates','Stocks · état courant')+
       '<div class="grid">'+card('Exceptions critiques',E.metric('alerts'),'Stock · instantané'+E.kpiFreshness(),'action')+card('Commandes payées bloquées','Non certifié','Population justificative à raccorder','orders')+card('Retards critiques expédition',E.metric('delays'),'Stock · instantané'+E.kpiFreshness(),'ops')+'</div>'+
@@ -53,7 +58,8 @@
   }
   function render(el, s) {
     const { E, ref } = instance(s);
-    if(s.role==='admin'&&root.parent!==root&&root.location&&new URLSearchParams(root.location.search).get('v44_shell')==='1'){
+    if(['admin','market_operator'].includes(s.role)&&root.parent!==root&&root.location&&new URLSearchParams(root.location.search).get('v44_shell')==='1'){
+      el.dataset.v44PilotPost='';
       el.innerHTML=direction(s,E);
       const slot=el.ownerDocument?.getElementById('other-actions');if(slot)slot.innerHTML=others(s).replace('Autres actions','Périodes et provenance');
       return E;

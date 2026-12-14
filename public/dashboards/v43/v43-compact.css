@@ -491,3 +491,11 @@ body[data-destination="orders"] .km-order-record-context strong {color:var(--km-
   align-items:stretch; gap:8px;
 }
 #main[data-v44-catalog-layout] :is(.cg-metrics,.km-market-metrics)>* {min-width:0;overflow-wrap:anywhere}
+
+/* V44 direction and market pilotage: comparison and current priorities, no clipped controls. */
+[data-v44-pilot-post] .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));min-width:0;gap:8px}
+[data-v44-pilot-post] :is(.card,.panel,.value,.label){min-width:0;overflow-wrap:anywhere}
+[data-v44-pilot-post] .v4-period{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
+[data-v44-pilot-post] button[data-pilot-market]{white-space:normal;text-decoration:underline;text-underline-offset:2px;max-width:100%;overflow-wrap:anywhere}
+[data-v44-finance-settlement]{background:#edf5f2!important}
+@media(max-width:700px){[data-v44-pilot-post] .sheet .km-business-table td{min-width:0;overflow-wrap:anywhere}[data-v44-pilot-post] button[data-pilot-market]{min-height:44px}}

@@ -317,7 +317,25 @@ async function run({env,identity,attest}){
           const button=sidebar.locator('[data-v44-mock-entry="'+entry.id+'"]');
           check(entry.page&&!(await button.isDisabled()),'LOCAL_AUDIT_MOCK_READER_MISSING');
           await button.click();
-          if(atelier){await page.waitForURL(u=>u.origin===BASE&&u.pathname==='/admin/workspaces/pricing');await page.getByText('Centres de coûts',{exact:true}).first().waitFor({state:'visible',timeout:15000});}
+          if(atelier){
+            await page.waitForURL(u=>u.origin===BASE&&u.pathname==='/admin/workspaces/pricing');
+            const centers=page.getByRole('button',{name:'Centres de coûts',exact:true});
+            const selector=page.locator('select.kmc-market-context-select');
+            const readable=(caps.markets||[]).filter(m=>m.capabilities?.includes('pricing.read')).map(m=>m.market_code);
+            if(await selector.count()&&!(await selector.inputValue())){
+              const offered=await selector.locator('option:not([disabled])').evaluateAll(ns=>ns.map(n=>n.value));
+              const code=readable.find(m=>offered.includes(m));check(code,'LOCAL_AUDIT_ECO_SCOPE_UNAVAILABLE');await selector.selectOption(code);
+            }
+            await centers.waitFor({state:'visible',timeout:20000});
+            await page.locator('[data-v44-return]').waitFor({state:'visible'});
+            row.details=[];
+            for(const title of ['Centres de coûts','Activité','Rentabilité']){
+              const control=page.getByRole('button',{name:title,exact:true});await control.click();
+              check(await control.getAttribute('aria-pressed')==='true','LOCAL_AUDIT_ECO_TAB_NOT_CONFIRMED');
+              const filename=[tag,'eco',title].map(safe).join('-')+'.png';await page.screenshot({path:path.join(dir,filename),animations:'disabled',timeout:15000});row.details.push({label:title,capture:filename});
+            }
+            await centers.click();
+          }
           else await page.waitForFunction(id=>document.querySelector('[data-v44-mock-entry="'+id+'"][aria-current="page"]')!==null,entry.id,{timeout:14000});
         }
         await page.waitForTimeout(screenPause);
@@ -341,7 +359,11 @@ async function run({env,identity,attest}){
        if(row.blocked.length||row.pageErrors||row.http.length){row.verdict='FAIL';row.reason=row.reason||'MOCK_NETWORK_OR_RENDER_ERROR';}
        if(row.verdict==='FAIL'&&!row.reason)row.reason='MOCK_GEOMETRY_'+(row.geometryFailures?.map(f=>f.criterion.toUpperCase()).filter((v,i,a)=>a.indexOf(v)===i).join('_')||'INCOMPLETE');
        console.log('['+row.verdict+'] '+tag+' MOCK '+entry.label+' '+(row.reason||''));save();
-       if(!new URL(page.url()).pathname.match(/^\/admin\/?$/)){await page.goto('/admin');await page.locator('#v44-r0-curtain').waitFor({state:'detached'});await sidebar.waitFor({state:'visible'});}
+       if(!new URL(page.url()).pathname.match(/^\/admin\/?$/)){
+        const back=page.locator('[data-v44-return]');
+        if(await back.isVisible())await back.click();else await page.goto('/admin');
+        await page.locator('#v44-r0-curtain').waitFor({state:'detached'});await sidebar.waitFor({state:'visible'});
+       }
       }
       continue;
      }
