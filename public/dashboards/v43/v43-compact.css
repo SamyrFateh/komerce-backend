@@ -665,3 +665,23 @@ dialog.km-central-users-dialog[data-mode=detail] {width:min(640px,calc(100% - 24
  dialog.km-central-users-dialog[data-mode=detail]{width:100%;max-width:100%;padding:16px;}
  .km-user-context-action > summary{min-height:44px;}
 }
+
+
+/* Direction and Finance: prioritize the readings, not repeated container chrome. */
+[data-v44-pilot-post] .v4-period {margin:14px 0 6px;}
+[data-v44-pilot-post] .v4-period h2 {margin:0;font-size:16px;}
+[data-v44-pilot-post] .v4-kpi {display:grid;align-content:start;gap:4px;padding:12px;}
+[data-v44-pilot-post] .v4-kpi .value {font-variant-numeric:tabular-nums;}
+[data-v44-pilot-post] .v4-kpi .link {justify-self:start;white-space:normal;}
+[data-v44-pilot-scope-note] {margin:6px 0 12px;}
+[data-v44-pilot-post] .v44-pilot-closure {border-top:1px solid var(--km-color-line);padding:10px 0;}
+[data-v44-pilot-post] .v44-pilot-closure summary {cursor:pointer;font-weight:600;}
+[data-v44-finance] .km-business-register .km-business-table :is(th,td) {padding:8px 10px;}
+[data-v44-finance] .km-business-table .km-number {font-variant-numeric:tabular-nums;}
+[data-v44-finance] .km-record-identity,[data-v44-post-load] ~ .ops52-detail .km-record-identity {white-space:normal;overflow-wrap:anywhere;text-align:left;}
+.ops52-detail .km-record-identity {text-decoration:underline;text-underline-offset:2px;}
+.ops52-detail .sheet[hidden] {display:none!important;}
+@media(max-width:767px){
+ [data-v44-finance] .km-business-register .km-business-table :is(th,td) {padding:6px;}
+ [data-v44-finance] .km-business-table td.km-number {text-align:left!important;}
+}
