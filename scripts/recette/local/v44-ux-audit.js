@@ -44,7 +44,8 @@ async function run({env,identity,attest}){
  const visible=env.KOMERCE_AUDIT_VISIBLE==='1';
  const mockOnly=env.KOMERCE_AUDIT_MOCK_ONLY==='1';
  const hubOnly=env.KOMERCE_AUDIT_HUB_ONLY==='1';
- const linkCensus=env.KOMERCE_AUDIT_LINK_CENSUS==='1';
+ const kmDesktop=env.KOMERCE_AUDIT_KM_DESKTOP==='1';
+ const linkCensus=kmDesktop||env.KOMERCE_AUDIT_LINK_CENSUS==='1';
  check(Number(mockOnly)+Number(hubOnly)+Number(linkCensus)<=1,'LOCAL_AUDIT_SCOPE_INVALID');
  const slowMo=visible?Number(env.KOMERCE_AUDIT_SLOW_MO||350):0;
  const screenPause=visible?Number(env.KOMERCE_AUDIT_SCREEN_PAUSE||1800):600;
@@ -52,16 +53,26 @@ async function run({env,identity,attest}){
  const vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
  const db=new Client({host:'127.0.0.1',port:5433,database:'komerce_m06_test',user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,options:'-c default_transaction_read_only=on',statement_timeout:8000});
  const dir=fs.mkdtempSync(path.join(env.KOMERCE_RECIPE_CACHE,'v44-ux-'+identity.sha.slice(0,9)+'-'));
- const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},scope:linkCensus?'LINK_CENSUS_READONLY':hubOnly?'HUB_AND_SUPERVISION_READONLY_ONLY':mockOnly?'MOCK_PRIMARY_MENU':'FULL_CENSUS',verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.',...(hubOnly?['Direction: native authorized page entry validates presentation independently; sidebar navigation is not certified by this targeted run.']:[])]};
+ const report={mode:'LOCAL_V44_UX_AUDIT',sha:identity.sha,fingerprint:identity.db_fingerprint,business_writes:0,browser:{visible,slowMo,screenPause},scope:kmDesktop?'KM_DESKTOP_LINK_CENSUS_READONLY':linkCensus?'LINK_CENSUS_READONLY':hubOnly?'HUB_AND_SUPERVISION_READONLY_ONLY':mockOnly?'MOCK_PRIMARY_MENU':'FULL_CENSUS',verdict:'NOT_PROVEN',rows:[],gaps:[],roleCoverage:{},limits:['Read-only navigation and geometry; no business gesture certification.','External media blocked by isolation.','Subtabs, contextual details, negative authorization and independent SQL equality need explicit cases.',...(hubOnly?['Direction: native authorized page entry validates presentation independently; sidebar navigation is not certified by this targeted run.']:[])]};
  const save=()=>fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
  let browser;
  try{
   await attest();await db.connect();
   const {rows:accounts}=await db.query("SELECT DISTINCT u.id,u.email,u.role FROM users u WHERE u.email=ANY($1::text[]) AND (u.email='admin@komerce.km' AND u.role='admin' OR EXISTS(SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=u.id)) ORDER BY u.role,u.email",[Object.keys(vault)]);
+  // Select KM identities before browser login. The session endpoint re-proves
+  // the effective scope below. Central actors remain central (no grant changes).
+  let scopedAccounts=accounts;
+  if(kmDesktop){
+   const {rows:eligible}=await db.query(`SELECT u.id FROM users u WHERE u.id=ANY($1::uuid[]) AND
+    (u.role IN ('admin','agent_hub') OR
+     (u.role='agent_relais' AND EXISTS (SELECT 1 FROM relais r JOIN markets m ON m.id=r.market_id WHERE r.id=u.relais_id AND r.is_active AND m.code='KM')) OR
+     (u.role='market_operator' AND EXISTS (SELECT 1 FROM assignment_memberships am JOIN market_operating_assignments a ON a.id=am.assignment_id JOIN markets m ON m.id=a.market_id WHERE am.user_id=u.id AND am.status='ACTIVE' AND a.status='ACTIVE' AND m.code='KM')))`,[accounts.map(a=>a.id)]);
+   const ids=new Set(eligible.map(a=>a.id));scopedAccounts=accounts.filter(a=>ids.has(a.id));
+  }
   const browserEnv=Object.fromEntries(Object.entries(env).filter(([k])=>/^(SystemRoot|WINDIR|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|PATH|COMSPEC|PATHEXT|SystemDrive|USERNAME|HOMEDRIVE|HOMEPATH|ProgramData)$/i.test(k)));
   browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:!visible,slowMo,env:browserEnv,args:['--no-proxy-server','--disable-background-networking']});
-  for(const role of (hubOnly?['agent_hub','admin']:roles)){
-   const actors=hubOnly&&role==='admin'?accounts.filter(a=>a.role===role).slice(0,1):accounts.filter(a=>a.role===role);report.roleCoverage[role]=[];
+  for(const role of (kmDesktop?['admin','agent_hub','agent_relais','market_operator']:hubOnly?['agent_hub','admin']:roles)){
+   const actors=(hubOnly&&role==='admin'||kmDesktop)?scopedAccounts.filter(a=>a.role===role).slice(0,1):scopedAccounts.filter(a=>a.role===role);report.roleCoverage[role]=[];
    if(!actors.length){report.gaps.push({role,reason:'TEST_ACCOUNT_MISSING'});continue;}
    for(const [index,actor] of actors.entries()){
     const tag=role+'-'+(index+1),ctx=await browser.newContext({baseURL:BASE,serviceWorkers:'block',viewport:sizes[0],locale:'fr-FR'});
@@ -87,7 +98,13 @@ async function run({env,identity,attest}){
      check(user.id===actor.id&&user.role===role,'LOCAL_AUDIT_ACTOR_DRIFT');
      phase='session-capabilities';const capsResponse=await ctx.request.get('/api/market-delegation/session/capabilities',{maxRedirects:0});check(capsResponse.ok(),'LOCAL_AUDIT_CAPS_FAILED');const caps=await capsResponse.json();
      check(caps.role===role&&Array.isArray(caps.destinations),'LOCAL_AUDIT_CAPS_DRIFT');
-     phase='admin-navigation';const response=await page.goto('/admin');check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_AUDIT_NOT_V44');
+     const home=role==='agent_hub'?'hub':role==='agent_relais'?'relay':'pilot';
+      if(kmDesktop){
+       check((caps.markets||[]).some(m=>m.market_code==='KM')&&(role!=='agent_relais'||caps.relay?.market_code==='KM'),'LOCAL_AUDIT_KM_SCOPE_MISSING');
+       check(caps.destinations.includes(home),'LOCAL_AUDIT_KM_HOME_MISSING');
+      }
+      const entryPath=kmDesktop?'/admin#page='+home+'&market=KM':'/admin';
+      phase='admin-navigation';const response=await page.goto(entryPath);check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_AUDIT_NOT_V44');
      // Native access is inside a closed details element. DOM attachment is not accessibility visibility.
      const domainNav=page.locator('[data-v44-authorized-access] [aria-label="Domaines"]');
      // Wait for the authenticated shell to finish, not the frozen preview.
@@ -99,7 +116,7 @@ async function run({env,identity,attest}){
      check(placement.position==='fixed'&&placement.left===0&&placement.width>=140&&placement.width<=200,'LOCAL_AUDIT_MOCK_SIDEBAR_MISMATCH');
      const allowed=(caps.markets||[]).map(m=>m.market_code);
      report.roleCoverage[role].push({actor:tag,markets:allowed,destinations:caps.destinations});
-     if(linkCensus){phase='link-census';await require('./v44-link-census').runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked,errors,http});continue;}
+     if(linkCensus){phase='link-census';await require('./v44-link-census').runActor({page,tag,role,report,dir,sizes:kmDesktop?[sizes[0]]:sizes,screenPause,save,blocked,errors,http,market:kmDesktop?'KM':null,entryPath});continue;}
      if(hubOnly){
       phase='hub-readonly';
       const row={actor:tag,role,key:'hub',market:null,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
@@ -484,7 +501,7 @@ async function run({env,identity,attest}){
     finally{await ctx.close();save();}
    }
   }
-  if(!hubOnly)for(const role of ['market_operator','agent_relais'])for(const market of markets)if(!report.roleCoverage[role]?.some(a=>a.markets.includes(market)))report.gaps.push({role,market,reason:'MARKET_ROLE_NOT_COVERED'});
+  if(!hubOnly)for(const role of ['market_operator','agent_relais'])for(const market of (kmDesktop?['KM']:markets))if(!report.roleCoverage[role]?.some(a=>a.markets.includes(market)))report.gaps.push({role,market,reason:'MARKET_ROLE_NOT_COVERED'});
   await attest();
   if(mockOnly)report.gaps.push({reason:'FULL_COVERAGE_AND_VISUAL_COMPARISON_NOT_RUN'});
   if(linkCensus)report.gaps.push({reason:'VISUAL_REVIEW_AND_UNVERIFIED_LINKS_REQUIRE_HUMAN_REVIEW'});
