@@ -88,7 +88,13 @@ jobs:
             await action();
             const response=await pending;
             if(response.status()===429)blocked=true;
-            assert.ok(response.ok(),'SUPPLIER_WRITE_HTTP_'+response.status());
+            if(!response.ok()){
+              const data=await response.json().catch(()=>null);
+              const diagnostic={path,status:response.status(),code:typeof data?.code==='string'?data.code.slice(0,100):null,message:typeof data?.error==='string'?data.error.slice(0,240):typeof data?.message==='string'?data.message.slice(0,240):null};
+              report.apiRefusal=diagnostic;record('server-write-refusal',diagnostic);
+              await capture('05-refus-serveur').catch(()=>{});
+              throw Error('SUPPLIER_WRITE_HTTP_'+response.status()+(diagnostic.code?' '+diagnostic.code:''));
+            }
             record('write-response',{path,status:response.status()});
           }
           const quote=s=>'"'+String(s).replace(/"/g,'""')+'"';
