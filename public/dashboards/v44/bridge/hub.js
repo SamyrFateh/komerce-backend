@@ -782,7 +782,7 @@
     open = id => { if (hubTabAllowed(id)) return nativeOpen(id); };
     const nativeAction = action;
     action = (name, id, button) => {
-      if (['phone-toggle','phone-resume'].includes(name) &&
+      if (['phone-toggle','phone-resume','phone-submit'].includes(name) &&
           (['exceptions','archive'].includes(view) || view.startsWith('ex:'))) return;
       if (READ_ONLY.has(name)) return nativeAction(name, id, button);
       if (!shipWritable()) return report('Écriture indisponible dans cette session.', true);
