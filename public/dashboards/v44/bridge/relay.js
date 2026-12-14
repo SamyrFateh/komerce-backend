@@ -525,6 +525,10 @@
     };
 
     action = (name, id, button) => {
+      // A history snapshot is never an operational authorization. Route
+      // any legacy tab intent through the guarded fresh-reader transition.
+      if(state._relay.historyOnly&&name==='relay-tab')return action('v43-tab',id,button);
+      if(state._relay.historyOnly&&name!=='v43-tab'&&name!=='v43-back-client')return;
       if(['phone-toggle','phone-resume','phone-submit'].includes(name)&&!physical())return;
       if (window.V43HubGestures.has(name)) {
         const order = orders().find(row => row.ref === id);
@@ -549,12 +553,12 @@
           v43Client=null;v43SelectedOrder=null;v43Query='';v43Receipt=null;v43Assist=false;
           render();return;
         }
-        if(tab()==='tracking'){
+        if(tab()==='tracking'||state._relay.historyOnly){
           openingOperation=true;
           trackingRevision++;
           if(trackingSlot)trackingSlot.textContent='Lecture du poste opérationnel…';
           trackingSlot=null;
-          Promise.resolve(trackingAccess.load()).then(()=>{
+          Promise.resolve(trackingAccess.load(id)).then(()=>{
             S.relayTab=id;scannerEnabled=false;render();
           }).catch(()=>{tell('Lecture du poste impossible. Réessayez.',true);render();})
             .finally(()=>{openingOperation=false;});
