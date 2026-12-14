@@ -578,7 +578,7 @@
       if (!V || !S._hub) return;
       app.dataset.v44MockView=String(view);
       const readView = ['exceptions','archive'].includes(view) || view.startsWith('ex:');
-      app.toggleAttribute('data-v44-hub-reading',readView);
+      app.toggleAttribute?.('data-v44-hub-reading',readView);
       if (readView) scannerEnabled = false;
       // Frozen V44 removes the exceptions/archive controls from the toolbar.
       // Restore real native view commands for operational Hub profiles only.
@@ -696,7 +696,7 @@
       }
       // General reception/label gestures belong to the work queue, not the
       // exception or historical readers. Keep their existing writers intact.
-      const auxiliaryVisible = view === 'board' && hubPostMode !== 'follow';
+      const auxiliaryVisible = view === 'board';
       const previousAux = app.querySelector('[data-r1-aux]');
       if (!auxiliaryVisible && previousAux) previousAux.remove();
       if (writable() && auxiliaryVisible && !previousAux) {
@@ -722,6 +722,7 @@
           form.before(disclosure);
           disclosure.append(label, form);
           title.hidden = true;
+          label.addEventListener('click', event => { if (auxiliaryBusy || G.isBusy()) event.preventDefault(); });
           disclosure.addEventListener('toggle', () => {
             if (!disclosure.open) return;
             for (const other of controls.querySelectorAll('[data-v44-hub-aux-task][open]')) {
