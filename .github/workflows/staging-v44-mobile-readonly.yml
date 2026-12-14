@@ -40,7 +40,7 @@ jobs:
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       EXPECTED_RAILWAY_ENVIRONMENT: staging
       EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha || github.event.issue.body || 'ec0c66e188d0fc8ee17b93e2120e4d5a21f295f9' }}
-      AUDIT_ROLES: ${{ inputs.roles || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && 'admin,agent_relais,agent_hub,market_operator' || '') }}
+      AUDIT_ROLES: ${{ inputs.roles || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && 'agent_transitaire' || '') }}
       AUDIT_WIDTHS: ${{ inputs.widths || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && '1440' || '') }}
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
       PGOPTIONS: '-c default_transaction_read_only=on'
@@ -253,7 +253,7 @@ jobs:
               if(rateBlocked)return route.abort();
               return route.continue();
             });
-            const r=await page.goto('/admin#page='+encodeURIComponent(role==='agent_hub'?'hub':role==='agent_relais'?'relay':'pilot')+'&market=KM',{waitUntil:'domcontentloaded',timeout:30000});
+            const r=await page.goto('/admin#page='+encodeURIComponent(role==='agent_transitaire'?'shipping':role==='agent_hub'?'hub':role==='agent_relais'?'relay':'pilot')+'&market=KM',{waitUntil:'domcontentloaded',timeout:30000});
             assert.equal(r.headers()['x-admin-generation'],'v44-r0','NOT_V44');
             await page.locator('#v44-r0-curtain').waitFor({state:'detached',timeout:30000});
             assert.ok(await page.locator('#role').isDisabled(),'ROLE_PREVIEW_VISIBLE');
@@ -473,7 +473,7 @@ jobs:
           }
           async function restoreEntry(page,caps,role,entry) {
             checkBudget();
-            const home=role==='agent_hub'?'hub':role==='agent_relais'?'relay':'pilot';
+            const home=role==='agent_transitaire'?'shipping':role==='agent_hub'?'hub':role==='agent_relais'?'relay':'pilot';
             let r=await page.goto('/admin#page='+home+'&market=KM',{waitUntil:'domcontentloaded',timeout:30000});
             if(!r)r=await page.reload({waitUntil:'domcontentloaded',timeout:30000});
             assert.equal(r.headers()['x-admin-generation'],'v44-r0','NOT_V44_ON_RETURN');
@@ -756,7 +756,7 @@ jobs:
           (async()=>{
             assert.match(expected,/^[0-9a-f]{40}$/,'EXPECTED_EXACT_STAGING_SHA');
             assert.deepEqual(widths,[1440],'DESKTOP_ONLY');
-            assert.ok(profiles.length===4&&profiles.every(([r])=>['admin','agent_relais','agent_hub','market_operator'].includes(r)),'FOUR_PROFILES_ONLY');
+            assert.deepEqual(profiles.map(([r])=>r),['agent_transitaire'],'TRANSITAIRE_COMPLEMENT_ONLY');
             await awaitCandidate();
             assert.ok((await confirmTarget({db})).confirmed,'STAGING_DB_IDENTITY');
             const {rows:[mode]}=await db.query('SHOW default_transaction_read_only');
@@ -772,6 +772,7 @@ jobs:
                 try{
                   const setupResult=await setup(browser,role,key);ctx=setupResult.ctx;
                   const caps=setupResult.caps;
+                  assert.ok(caps.markets?.some(m=>m.market_code==='KM'),'TRANSITAIRE_KM_NOT_GRANTED');
                   page=await open(ctx,role);
                   await selectKM(page,caps,role);
                   await page.locator('[data-v44-post-sidebar]').waitFor({state:'visible',timeout:15000});
