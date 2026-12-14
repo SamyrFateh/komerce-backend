@@ -21,9 +21,9 @@ function classify(c){
  if(c.inForm||a['data-w']!==undefined||a.type==='submit'||/déconnect|scanner|identité|confirmer|valider|enregistrer|supprimer|annuler la|payer|rembourser|créer|envoyer|prendre en charge|résoudre|reporter/i.test(label))return 'BUSINESS_ACTION_NOT_EXECUTED';
  // Counter tasks may initiate physical pickup; do not activate them in a read-only census.
  if(a['data-counter-order']!==undefined)return 'BUSINESS_ACTION_NOT_EXECUTED';
- if(['data-v44-history-reference','data-b5-central-users','data-b5-market-open','data-b5-market-back','data-b5-market-tab'].some(k=>a[k]!==undefined))return 'NAVIGATION';
+ if(['data-v44-history-reference','data-client-order-ref','data-b5-central-users','data-b5-market-open','data-b5-market-back','data-b5-market-tab'].some(k=>a[k]!==undefined))return 'NAVIGATION';
  if(a['data-do']==='view'||a['data-do']==='open'||a['data-do']==='v43-tab')return 'NAVIGATION';
- if(['back','next','previous','retry'].includes(a['data-record-command']))return 'NAVIGATION';
+ if(['back','next','previous','retry','communications','exact'].includes(a['data-record-command']))return 'NAVIGATION';
  if(['registry','taxonomy','product','status','market-tab','back','page','reset'].includes(a['data-catalog-read']))return 'NAVIGATION';
  if(['tab','run','source','history','population','item','action-item','back','page'].includes(a['data-sl']))return 'NAVIGATION';
  if(c.classes?.some(k=>['kmc-v13-nav-button','kmc-v7-family','v44-object-link'].includes(k)))return 'NAVIGATION';
@@ -47,6 +47,7 @@ function inspectDom(selector){
 }
 function controlIdentity(c){
  const attrs={...c.attrs};delete attrs['aria-current'];delete attrs['aria-pressed'];delete attrs['aria-selected'];
+ if(attrs['data-record-ref'])delete attrs['data-b4-open'];
  // Dynamic counters are not an identity when an explicit native selector exists.
  const hasNative=Object.keys(attrs).some(k=>k.startsWith('data-')||['href','id'].includes(k));
  return stable([c.tag,attrs,hasNative?'':c.label]);
