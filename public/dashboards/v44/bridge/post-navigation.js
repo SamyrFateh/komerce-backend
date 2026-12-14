@@ -20,11 +20,18 @@
   // destinations, ordered by the work they support, not by technical routes.
   function supervision(role, keys) {
     const market = role === 'market_operator';
-    const sections = [
+    const sections = market ? [
       ['decision','Pilotage',['ops','pilot']],
       ['operations','Mes opérations',['commerce','hub','shipping','relay','sourcing','catalog','stock','orders','clients','communications','eco','cash','markets']],
       ['exceptions','Mes exceptions',['action']],
       ['administration','Consultation & administration',['users','settings','providers','docs']],
+    ] : [
+      ['decision','Pilotage',['pilot','ops','action']],
+      ['commerce','Commerce',['commerce','orders','clients','communications','catalog','stock']],
+      ['finance','Finance & économie',['cash','eco']],
+      ['markets','Marchés',['markets']],
+      ['posts','Postes métier',['sourcing','hub','shipping','relay']],
+      ['administration','Administration',['users','providers','settings','docs']],
     ];
     const claimed = new Set();
     const groups = sections.map(([id,label,order]) => {
@@ -36,7 +43,7 @@
     const extra = keys.filter(key => !claimed.has(key));
     if (extra.length) groups.push({id:'other',label:'Autres accès autorisés',keys:extra});
     const labels = {
-      pilot: market ? 'Pilotage marché' : 'Pilotage groupe',
+      pilot: market ? 'Pilotage marché' : 'Pilotage global',
       action:'Alertes & exceptions', ops:'Charge par poste', hub:'Kanban Hub',
       shipping:market ? 'Retenues douanières' : 'Transport & douane',
       relay:market ? 'Suivi des relais' : 'Relais',
@@ -159,6 +166,7 @@
   // order. Route only to a real existing reader; unavailable is NOT an empty queue.
   function mockMenu(role, destinations, caps = {}) {
     const allowed = new Set(destinations);
+    if(role==='admin')return [['post','Pilotage global','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['commerce','Commerce','commerce'],['finance','Finance & économie',allowed.has('eco')?'eco':'cash'],['markets','Marchés','markets']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='agent_relais')return [
       ['post','Comptoir client','relay-tracking'],
       ['receipt','Réception & tri','relay-tri'],
@@ -202,7 +210,8 @@
   function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
     const doc = nav.ownerDocument;
     const allowed = new Set(destinations);
-    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !(role==='finance' && k==='cash') && !(role==='sourcing' && k==='sourcing') && !(role==='agent_transitaire' && k==='shipping') && !(role==='support' && ['hub','docs'].includes(k)))})).filter(g=>g.keys.length);
+    const primaryPages=new Set(role==='admin'?mockMenu(role,destinations,contract.caps).map(entry=>entry.page):[]);
+    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !primaryPages.has(k) && !(role==='finance' && k==='cash') && !(role==='sourcing' && k==='sourcing') && !(role==='agent_transitaire' && k==='shipping') && !(role==='support' && ['hub','docs'].includes(k)))})).filter(g=>g.keys.length);
     const active = groups.find(g=>g.keys.includes(page)) || groups[0];
     const sidebar = doc.createElement('section');
     sidebar.dataset.v44PostSidebar = '';
@@ -229,7 +238,7 @@
         control.disabled=true;
         control.title='Aucun lecteur métier correspondant et autorisé n’a été raccordé.';
       }else{
-        if(contract.active===entry.id&&page===entry.page)control.setAttribute('aria-current','page');
+        if((contract.active===entry.id||role==='admin')&&page===entry.page)control.setAttribute('aria-current','page');
         control.addEventListener('click',()=>contract.open?.(entry));
       }
       mainMenu.append(control);
@@ -268,7 +277,17 @@
     }
     extra.append(domains,items);
     sidebar.append(heading,mainMenu,status);
-    if(groups.length)sidebar.append(extra);
+    if(role==='admin'){
+      // All secondary destinations remain directly discoverable, not hidden
+      // behind a second generic domain selector. No authorization is added.
+      for(const group of groups){
+        const details=doc.createElement('details');details.dataset.v44DirectionGroup=group.id;
+        details.open=group.keys.includes(page)||nav.querySelector('[data-v44-direction-group="'+group.id+'"]')?.open===true;
+        const summary=doc.createElement('summary');summary.textContent=group.id==='commerce'?'Détail commerce':group.id==='finance'?'Détail finance':group.label;details.append(summary);
+        for(const key of group.keys)details.append(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
+        sidebar.append(details);
+      }
+    }else if(groups.length)sidebar.append(extra);
     nav.replaceChildren(sidebar);
     nav.setAttribute('aria-label','Navigation principale');
     doc.body.classList.add('v44-post-shell');

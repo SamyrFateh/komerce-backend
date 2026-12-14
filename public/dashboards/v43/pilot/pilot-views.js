@@ -20,8 +20,44 @@
       + '<tr><td>Flux : fenêtre</td><td data-pilot-flow>' + v(f.from) + ' → ' + v(f.to) + '</td></tr><tr><td>Flux : fuseau</td><td>' + v(f.timezone) + '</td></tr>'
       + '<tr><td>Résultat économique : début de période (UTC)</td><td data-pilot-eco>' + v(e.period_start) + '</td></tr></tbody></table></div></section></details>';
   }
+  // V44 Direction uses the same validated GET projection; the frozen V43
+  // reference and delegated market presentation remain unchanged.
+  function direction(s,E) {
+    const rights=new Set(s.caps?.destinations||[]);
+    const jump=(page,label)=>rights.has(page)?'<button type="button" class="link" data-km-nav="'+esc(page)+'">'+esc(label)+'</button>':'';
+    const panel=(name,body)=>'<section class="panel"><h2>'+esc(name)+'</h2>'+body+'</section>';
+    const card=(label,value,note,page)=>'<div class="card v4-kpi"><div class="label">'+esc(label)+'</div><div class="value">'+esc(value)+'</div><div class="muted">'+esc(note)+'</div>'+jump(page,'Consulter')+'</div>';
+    const band=(name,note)=>'<div class="v4-period"><h2>'+esc(name)+'</h2><span class="muted">'+esc(note)+'</span></div>';
+    const money=(entry)=>entry?.value==null||!entry.unit?'Non projeté':R().fmt(entry.value,entry.unit);
+    const count=(entry)=>entry?.value==null?'Non projeté':entry.value;
+    const table=(headers,rows)=>'<div class="sheet"><table class="table"><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+    const heading='<div class="heading"><div class="grow"><h1>Pilotage global</h1><div class="sub">'+esc(E.scopeLabel())+'</div></div></div>';
+    if(s.market==='ALL'){
+      const rows=(s.comparison||[]).map(row=>[
+        '<button type="button" class="link" data-pilot-market="'+esc(row.code)+'">'+esc(row.name||'Marché '+row.code)+'</button>',
+        esc(row.currency||'Non projeté'),esc(money(row.paid)),esc(count(row.alerts)),esc(count(row.delays)),
+        esc(row.generatedAt?R().utc(row.generatedAt):'Non projeté')
+      ]);
+      return heading+band('Priorités immédiates','Stocks · état courant, sans période')+
+        '<div class="grid">'+card('Exceptions critiques','Par marché','Consulter le comparatif ci-dessous','action')+card('Commandes payées bloquées','Non certifié','Population justificative à raccorder','orders')+card('Retards critiques','Par marché','Consulter le comparatif ci-dessous','ops')+'</div>'+
+        panel('Comparatif des marchés · '+s.period,table(['Marché','Devise native','Ventes payées','Exceptions critiques','Retards critiques','Lecture UTC'],rows))+
+        '<p class="muted">Les montants restent dans leur devise native ; aucun total multidevise. Le résultat économique mensuel et les flux de caisse sont accessibles par marché.</p>'+
+        panel('Analyse transverse',jump('ops','Chaîne opérationnelle')+' '+jump('commerce','Commerce')+' '+jump('eco','Finance & économie'));
+    }
+    return heading+(s.kpis?band('Priorités immédiates','Stocks · état courant')+
+      '<div class="grid">'+card('Exceptions critiques',E.metric('alerts'),'Stock · instantané'+E.kpiFreshness(),'action')+card('Commandes payées bloquées','Non certifié','Population justificative à raccorder','orders')+card('Retards critiques expédition',E.metric('delays'),'Stock · instantané'+E.kpiFreshness(),'ops')+'</div>'+
+      band('Flux de la période',s.period)+'<div class="grid">'+card('Ventes payées',E.metric('paid'),'Cohorte création · wallet inclus','commerce')+card('Encaissements nets attestés',E.metric('cash'),'Journal daté · sous-total non exhaustif','cash')+'</div>'+
+      band('Résultat économique','Mois UTC · période indépendante')+'<div class="grid">'+card('Résultat économique',E.metric('result'),E.resultSub(),'eco')+'</div>'+
+      panel('Clôture mensuelle','<p>'+esc(E.closureTitle())+'</p><p class="muted">'+esc(E.closureNote())+'</p>'+jump('eco','Consulter la clôture'))
+      :'<div class="panel">'+NPT+'</div>');
+  }
   function render(el, s) {
     const { E, ref } = instance(s);
+    if(s.role==='admin'&&root.parent!==root&&root.location&&new URLSearchParams(root.location.search).get('v44_shell')==='1'){
+      el.innerHTML=direction(s,E);
+      const slot=el.ownerDocument?.getElementById('other-actions');if(slot)slot.innerHTML=others(s).replace('Autres actions','Périodes et provenance');
+      return E;
+    }
     let heading = ref.heading();
     const pills = [...heading.matchAll(/<span class="pill">[^<]*<\/span>/g)];
     if (s.scopes.length > 1 && pills[0]) heading = heading.replace(pills[0][0], '<label class="pill">Marché <select id="market">' + ['ALL', ...s.scopes].map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc(c === 'ALL' ? 'Tous les marchés autorisés' : 'Marché ' + c) + '</option>').join('') + '</select></label>');
@@ -32,6 +68,6 @@
     if (slot) slot.innerHTML = others(s);
     return E;
   }
-  const api = { render, instance, others };
+  const api = { render, instance, others, direction };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43PilotViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);
