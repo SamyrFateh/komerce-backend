@@ -35,7 +35,7 @@ function geometry(){
  const intendedHorizontal=n=>{const scroller=n.closest('[data-v44-hub-workbench],.ops52-flow,.v44-transport-metrics,.v44-post-stage-strip,[data-v44-value-chain] ol');if(!scroller)return false;const r=scroller.getBoundingClientRect();return /^(auto|scroll)$/.test(getComputedStyle(scroller).overflowX)&&scroller.scrollWidth>scroller.clientWidth+4&&r.left>=-4&&r.right<=view+4;};
  return {width:view,scrollWidth:root.scrollWidth,overflow:root.scrollWidth>view+4,nestedScroll:scrolling.filter(n=>scrolling.some(p=>p!==n&&p.contains(n))).length,outsideControls:controls.filter(n=>{const r=n.getBoundingClientRect();return (r.right>view+4||r.left< -4)&&!intendedHorizontal(n);}).length,tables:[...main.querySelectorAll('table')].filter(visible).length,controls:controls.length,
  ready:main.textContent.trim().length>0&&!/^(Lecture serveur…|Périmètre en attente\.|Chargement…)$/.test(main.textContent.trim()),
- unavailable:/^(Accès refusé ou lecture indisponible\.|Lecture impossible ou accès refusé\.|Session indisponible\.)$/.test(main.textContent.trim())};
+ unavailable:!!main.querySelector('[data-v43-denied],[data-v43-read-error]')||/^(Accès refusé ou lecture indisponible\.|Lecture impossible ou accès refusé\.|Session indisponible\.)$/.test(main.textContent.trim())};
 }
 async function run({env,identity,attest}){
  check(identity?.target_confirmed&&identity.environment==='LOCAL_TEST_ONLY','LOCAL_AUDIT_TARGET_REQUIRED');
@@ -319,6 +319,7 @@ async function run({env,identity,attest}){
           await button.click();
           if(atelier){
             await page.waitForURL(u=>u.origin===BASE&&u.pathname==='/admin/workspaces/pricing');
+            await page.locator('[data-canonical-surface="pricing-workspace"]').waitFor({state:'visible',timeout:15000});
             const centers=page.getByRole('button',{name:'Centres de coûts',exact:true});
             const selector=page.locator('select.kmc-market-context-select');
             const readable=(caps.markets||[]).filter(m=>m.capabilities?.includes('pricing.read')).map(m=>m.market_code);
@@ -327,6 +328,8 @@ async function run({env,identity,attest}){
               const code=readable.find(m=>offered.includes(m));check(code,'LOCAL_AUDIT_ECO_SCOPE_UNAVAILABLE');await selector.selectOption(code);
             }
             await centers.waitFor({state:'visible',timeout:20000});
+            const currentMarket=await page.locator('.kmc-market-context-select,[data-fixed-market]').first().evaluate(n=>n.value||n.getAttribute('data-fixed-market')).catch(()=>null);
+            check(readable.includes(currentMarket),'LOCAL_AUDIT_ECO_SCOPE_MISMATCH');row.market=currentMarket;
             await page.locator('[data-v44-return]').waitFor({state:'visible'});
             row.details=[];
             for(const title of ['Centres de coûts','Activité','Rentabilité']){
