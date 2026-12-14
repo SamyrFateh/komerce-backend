@@ -708,3 +708,14 @@ html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier="po"] .v12layout {
 @media(max-width:600px){
  [data-v44-shipping-reader] .v44-post-detail .v44-logistics-context {grid-template-columns:minmax(0,1fr);}
 }
+
+/* Compact Hub overview: counts remain native lane filters, not a second board. */
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts]{gap:5px;padding:2px 0;}
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] button{
+ flex:1 1 125px;display:flex;align-items:center;gap:6px;min-height:36px;padding:5px 8px;
+}
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] strong{font-size:15px;line-height:1.2;}
+html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] small{font-size:10px;}
+@media(max-width:767px){
+ html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] button{min-height:44px;flex-wrap:wrap;}
+}
