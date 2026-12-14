@@ -93,6 +93,20 @@
         receiptProof: '', controlProof: '', amount: t.amount, accepted: t.received || null })),
       cash: [], hold: {}, legacy: false };
   }
+  // Relay session balances and remittances, not central accounting.
+  function relayCustody(s) {
+    const w=s.workspace;
+    if(s.role!=='agent_relais'||!w?.relayScoped||w.market!==s.market)return panel('Garde cash',np('lecture du relais non fournie.'));
+    const movements=w.transfers.map(t=>{
+      const proof=[t.proof?'<p>Justificatif : '+esc(t.proof)+'</p>':'',t.refusal?'<p>Motif : '+esc(t.refusal)+'</p>':'',
+        '<p>Remettant : '+esc(t.from||'—')+'</p><p>Destinataire : '+esc(t.to||t.destination||'—')+'</p>'].join('');
+      return [esc(t.ref||'—'),day(t.at),st(t.status),mon(t.amount),mon(t.received),
+        '<details class="v44-cash-proof"><summary>Justificatif</summary>'+proof+'</details>'];
+    });
+    return panel('Espèces sous ma garde','<div class="grid v44-relay-balance">'+kpi('Solde de ma session',mon(w.summary.held),'Lecture serveur')+'</div>')+
+      panel('Mes remises et mouvements',tbl(['Référence','Date','État','Déclaré','Reçu','Détail'],movements))+
+      '<details class="v44-cash-proof"><summary>Périmètre et limites de lecture</summary><p>Les soldes des autres détenteurs, le contrôle final agrégé et l’attribution par commande ne sont pas projetés pour cette session.</p><p>Une remise déclarée ne vaut pas contrôle final. Les lignes présentées ne constituent pas une attestation exhaustive.</p></details>';
+  }
   function custodyExtras(s) {
     const w = s.workspace, x = w.summary;
     return panel('Signaux de garde', '<div class="grid">' + kpi('Transferts à traiter', x.transfersToAct == null ? NP : esc(x.transfersToAct)) + kpi('Détenteurs au-dessus du plafond', x.overCeiling == null ? NP : esc(x.overCeiling)) + kpi('Détenteurs en retard', x.overdue == null ? NP : esc(x.overdue)) + kpi('Dépôts historiques à régulariser', x.legacy == null ? NP : esc(x.legacy)) + '</div>')
@@ -276,16 +290,17 @@
     const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => !shell || k !== 'Journal & pièces').filter(k => !(shell && s.role === 'agent_relais' && s.workspace?.relayScoped === true && s.market !== 'ALL' && k === 'Gérer les remises')).filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
-    const body = DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
+    const relayScopedCash=shell&&s.role==='agent_relais'&&s.workspace?.relayScoped===true&&s.market!=='ALL';
+    const body = relayScopedCash&&tab==='Garde cash' ? components.tabs(TABS,tab)+relayCustody(s) : DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
     const scopeNote=s.workspace?.relayScoped?'<p class="muted">Commandes et encaissements : votre relais. Garde des espèces et remises : votre session. Agrégats des autres détenteurs et clôture marché : non projetés.</p>':'';
     const context = post ? '<section class="panel" data-v44-finance-post><strong>' + esc(post.title) + ' · ' + esc(tab) + '</strong><p class="muted">' + esc(post.description) + '</p></section>' : '';
     const relayCashPost = shell && s.role === 'agent_relais';
     const relayActions = relayCashPost && s.workspace?.relayScoped === true && s.market !== 'ALL'
       ? '<nav class="tabs" aria-label="Actions de caisse relais"><button type="button" data-tab="Garde cash"'+(tab==='Garde cash'?' aria-current="page" class="on"':'')+'>Garde & mouvements</button><button type="button" data-tab="Gérer les remises"'+(tab==='Gérer les remises'?' aria-current="page" class="on"':'')+'>Gérer les remises</button></nav>' : '';
-    el.innerHTML = heading + ref.context() + scopeNote + context + relayActions + body;
+    el.innerHTML = heading + ref.context() + scopeNote + (relayScopedCash?'':context) + relayActions + body;
     if(relayCashPost){
       const title=el.querySelector('h1');
-      if(title)title.textContent='Caisse & dépôts';
+      if(title){title.textContent='Caisse & dépôts';const subtitle=title.parentElement?.querySelector('.sub');if(subtitle)subtitle.textContent='Espèces et remises de ma session';}
       // Keep other existing authorized readers available but secondary to
       // the actual relay tasks, not another competing main navigation.
       const nativeTabs=relayActions?[...el.querySelectorAll(':scope > .tabs')].filter(n=>n.getAttribute('aria-label')!=='Actions de caisse relais'):[];
@@ -327,6 +342,6 @@
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
     if (slot) slot.innerHTML = other; else el.innerHTML += other;
   }
-  const api = { render, canOpenOrder, orderLink, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing, postContext, financePostGroups };
+  const api = { render, canOpenOrder, orderLink, relayCustody, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing, postContext, financePostGroups };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);
