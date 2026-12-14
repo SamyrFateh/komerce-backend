@@ -1,4 +1,4 @@
-name: V44 functional supplier staging proof
+name: V44 targeted supplier cleanup recovery
 on:
   push:
     branches: [gpt/v44-staging-functional-forms]
@@ -40,7 +40,7 @@ jobs:
           const {confirmTarget}=require('./scripts/recette/target-guard');
           const origin=process.env.STAGING_BASE_URL;
           const sha=process.env.EXPECTED_DEPLOY_SHA;
-          const marker='RECETTE-V44-'+process.env.GITHUB_RUN_ID+'-'+process.env.GITHUB_RUN_ATTEMPT;
+          const marker='RECETTE-V44-49418927108-1'; // recovery only, exact previous run
           const name=marker+'-FOURNISSEUR', revised=name+'-MODIFIE';
           const contact='Contact fictif '+marker;
           const base='/api/admin/workspaces/sourcing/suppliers';
@@ -101,7 +101,7 @@ jobs:
           async function dependencies(id){
             // Read every declared incoming FK (including composite keys) against this
             // exact parent. Never delete dependants or rely on ON DELETE CASCADE.
-            const {rows:edges}=await db.query("SELECT c.conname,n.nspname AS schema,t.relname AS tbl,array_agg(a.attname ORDER BY k.ord) AS child_cols,array_agg(b.attname ORDER BY k.ord) AS parent_cols FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace CROSS JOIN LATERAL unnest(c.conkey,c.confkey) WITH ORDINALITY AS k(child,parent,ord) JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.child JOIN pg_attribute b ON b.attrelid=c.confrelid AND b.attnum=k.parent WHERE c.contype='f' AND c.confrelid='public.partners'::regclass GROUP BY c.oid,c.conname,n.nspname,t.relname");
+            const {rows:edges}=await db.query("SELECT c.conname,n.nspname AS schema,t.relname AS tbl,json_agg(a.attname::text ORDER BY k.ord) AS child_cols,json_agg(b.attname::text ORDER BY k.ord) AS parent_cols FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace CROSS JOIN LATERAL unnest(c.conkey,c.confkey) WITH ORDINALITY AS k(child,parent,ord) JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.child JOIN pg_attribute b ON b.attrelid=c.confrelid AND b.attnum=k.parent WHERE c.contype='f' AND c.confrelid='public.partners'::regclass GROUP BY c.oid,c.conname,n.nspname,t.relname");
             const links=[];
             for(const e of edges){
               const cond=e.child_cols.map((k,i)=>'x.'+quote(k)+'=p.'+quote(e.parent_cols[i])).join(' AND ');
@@ -126,9 +126,12 @@ jobs:
             assert.equal(checks[0].convalidated,true,'PARTNER_CHECK_NOT_VALIDATED');
             for(const type of ['relais_simple','relais_showroom','partenaire_avance','atelier_couture','artisan_retouche','franchise_s5','sourcing'])assert.ok(checks[0].definition.includes("'"+type+"'"),'PARTNER_CHECK_TYPE_MISSING_'+type);
             record('partner-type-check-staging-confirmed');
-            assert.equal((await fixtureRows()).length,0,'FIXTURE_PREFIX_ALREADY_USED');
+            const recovery=await fixture(revised);
+            assert.equal(recovery.id,'9075bac2-ee2d-4f20-aa3f-6ff36ac7ab65','RECOVERY_EXACT_ID');
+            assert.equal(recovery.partner_ref,'KPT-000003','RECOVERY_EXACT_REF');
+            assert.equal(Number(recovery.lead_time_days),7,'RECOVERY_EXACT_DELAY');
             cleanupSafe=true;
-            record('staging-sha-db-and-unused-marker-confirmed');
+            record('staging-sha-db-and-exact-recovery-fixture-confirmed');
             browser=await chromium.launch();
             ctx=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900},serviceWorkers:'block',deviceScaleFactor:1});
             assert.ok(process.env.E2E_ADMIN_EMAIL&&process.env.E2E_ADMIN_PASSWORD,'ADMIN_CREDENTIALS_MISSING');
@@ -140,67 +143,7 @@ jobs:
             assert.equal(caps.role,'admin','ROLE_MISMATCH');
             assert.equal(caps.sourcingWrite,true,'SOURCING_AUTHORITY_MISSING');
             assert.ok(caps.destinations.includes('sourcing'),'SOURCING_DESTINATION_MISSING');
-            page=await ctx.newPage();
-            page.on('response',r=>{if(new URL(r.url()).origin===origin&&r.status()===429)blocked=true;});
-            await ctx.route('**/*',async route=>{
-              const req=route.request(),u=new URL(req.url()),method=req.method();
-              if(blocked||u.origin!==origin&&['http:','https:'].includes(u.protocol))return route.abort();
-              if(['GET','HEAD','OPTIONS'].includes(method)){
-                if(u.pathname==='/api/admin/economic/executive')return route.abort();
-                return route.continue();
-              }
-              let body;
-              try{body=req.postDataJSON();}catch{}
-              const keys=Object.keys(body||{}).sort().join(',');
-              const create=phase==='create'&&method==='POST'&&u.pathname===base&&keys==='contact_name,country_code,name'&&body.name===name&&body.country_code==='KM'&&body.contact_name===contact;
-              const update=phase==='update'&&owned&&method==='POST'&&u.pathname===base+'/'+encodeURIComponent(owned.partner_ref)+'/update'&&keys==='lead_time_days,name'&&body.name===revised&&body.lead_time_days===7;
-              if((create||update)&&u.origin===origin){
-                phase='read';report.writes.push({method,path:u.pathname,kind:create?'create':'update'});return route.continue();
-              }
-              report.failures.push({code:'UNEXPECTED_BROWSER_WRITE_BLOCKED',method,path:u.pathname});
-              return route.abort();
-            });
-            await loadForm();
-            await page.locator('[data-workspace-action="create-supplier"]').click();
-            await form().waitFor({state:'visible'});
-            await capture('01-formulaire-vide');
-            // Empty name must not send a mutation. Invalid ISO code also fails locally.
-            await form().locator('[data-workspace-action="submit-supplier"]').click();
-            await form().locator('[data-supplier-feedback]').getByText('Le nom du fournisseur est obligatoire.',{exact:true}).waitFor({state:'visible',timeout:5000});
-            assert.equal(report.writes.length,0);
-            await capture('02-nom-obligatoire');
-            await form().locator('[data-supplier-field="name"]').fill(name);
-            await form().locator('[data-supplier-field="country_code"]').fill('K');
-            await form().locator('[data-workspace-action="submit-supplier"]').click();
-            await form().locator('[data-supplier-feedback]').getByText('Code pays invalide : deux lettres sont attendues.',{exact:true}).waitFor({state:'visible',timeout:5000});
-            assert.equal(report.writes.length,0);
-            await capture('03-pays-invalide');
-            await form().locator('[data-supplier-field="country_code"]').fill('KM');
-            await form().locator('[data-supplier-field="contact_name"]').fill(contact);
-            await capture('04-formulaire-renseigne');
-            await target();phase='create';
-            await postViaUI(base,()=>form().locator('[data-workspace-action="submit-supplier"]').click());
-            await fixture(name);
-            assert.equal(owned.is_active,true);
-            record('creation-pg-confirmed',{reference:owned.partner_ref});
-            await exactRow().waitFor({state:'visible',timeout:25000});
-            await capture('05-fournisseur-enregistre');
-            await loadForm();
-            await exactRow().waitFor({state:'visible',timeout:25000});
-            await capture('06-relecture-apres-rechargement');
-            await exactRow().locator('[data-workspace-action="update-supplier"]').click();
-            await form().waitFor({state:'visible'});
-            await form().locator('[data-supplier-field="name"]').fill(revised);
-            await form().locator('[data-supplier-field="lead_time_days"]').fill('7');
-            await capture('07-modification-renseignee');
-            await target();phase='update';
-            await postViaUI(base+'/'+encodeURIComponent(owned.partner_ref)+'/update',()=>form().locator('[data-workspace-action="submit-supplier"]').click());
-            await fixture(revised);
-            assert.equal(Number(owned.lead_time_days),7,'DELAY_NOT_PERSISTED');
-            await loadForm();
-            await exactRow().getByRole('cell',{name:revised,exact:true}).waitFor({state:'visible',timeout:25000});
-            await capture('08-modification-relue');
-            record('functional-legacy-form-confirmed');
+            record('recovery-only-no-create-or-update');
           })().catch(e=>{report.failures.push({code:'FUNCTIONAL_SUPPLIER_FAILED',message:String(e.message).slice(0,200)});process.exitCode=1;})
           .finally(async()=>{
             phase='read';
