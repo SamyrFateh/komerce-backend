@@ -40,7 +40,7 @@ jobs:
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       EXPECTED_RAILWAY_ENVIRONMENT: staging
       EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha || github.event.issue.body || 'ec0c66e188d0fc8ee17b93e2120e4d5a21f295f9' }}
-      AUDIT_ROLES: ${{ inputs.roles || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && 'admin,agent_relais' || '') }}
+      AUDIT_ROLES: ${{ inputs.roles || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && 'admin,agent_relais,agent_hub,market_operator' || '') }}
       AUDIT_WIDTHS: ${{ inputs.widths || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && '1440' || '') }}
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
       PGOPTIONS: '-c default_transaction_read_only=on'
@@ -689,16 +689,82 @@ jobs:
             await activate(page,funds);
             await captureTarget(page,caps,'agent_relais',funds,'agent_relais-1440-caisse');
           }
+          // Inventory only. Never infer that an arbitrary button is safe to
+          // click from its label. No form values, secret values or customer
+          // identity text are exported in the control inventory.
+          async function census(page,role,entry,phase='entry'){
+            const scans=[];
+            for(const {frame,index,url} of await visibleFrames(page)){
+              try{
+                const data=await frame.evaluate(()=>{
+                  const visible=e=>!!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none';
+                  const label=e=>{
+                    const t=(e.getAttribute('aria-label')||e.getAttribute('title')||e.textContent||'').trim().replace(/\s+/g,' ');
+                    // Avoid copying record-specific identity text.
+                    if(e.matches('[data-record-ref],[data-b4-open],[data-b5-central-users],[data-v44-history-reference],[data-v44-journey-ref]'))return 'Ouvrir une fiche';
+                    if(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(t)||/\d{7,}/.test(t))return 'Libellé nominatif omis';
+                    return t.slice(0,100);
+                  };
+                  const scope=document.querySelector('[data-v44-workspace]')||document.querySelector('#main,#app,main')||document.body;
+                  const nodes=[...scope.querySelectorAll('button,a[href],summary,[role="button"],input[type="submit"],input[type="button"]')];
+                  const controls=nodes.map(e=>{
+                    const closed=e.closest('details:not([open])');
+                    const form=e.closest('form');
+                    const href=e.tagName==='A'?e.getAttribute('href'):null;
+                    let path=null,external=false;
+                    if(href){try{const u=new URL(href,document.baseURI);path=u.pathname;external=u.origin!==location.origin;}catch{}}
+                    const hooks=[...e.attributes].filter(a=>a.name.startsWith('data-')).map(a=>a.name).sort();
+                    const type=e.getAttribute('type')||(e.tagName==='BUTTON'&&form?'submit':null);
+                    const operation=type==='submit'||!!form||/confirmer|encaisser|valider|annuler|payer|expédier|supprimer|désactiver|envoyer|scanner|remettre|déposer|inviter/i.test(label(e));
+                    return {tag:e.tagName.toLowerCase(),label:label(e),visible:visible(e),disabled:!!e.disabled||e.getAttribute('aria-disabled')==='true',closedDisclosure:!!closed,form:!!form,type,hooks,path,external,
+                      verdict:operation?'INVENTORIED_NOT_EXECUTED':'INVENTORIED_NOT_ACTIVATED'};
+                  });
+                  const forms=[...scope.querySelectorAll('form')].map(f=>({
+                    visible:visible(f),method:f.getAttribute('method')||'unspecified',fieldCount:f.querySelectorAll('input,select,textarea').length,
+                    fields:[...f.querySelectorAll('input,select,textarea')].map(e=>({tag:e.tagName.toLowerCase(),type:e.getAttribute('type'),name:e.getAttribute('name'),required:!!e.required,visible:visible(e)})),
+                    verdict:'NOT_SUBMITTED'
+                  }));
+                  return {controls,forms,dialogs:[...scope.querySelectorAll('dialog,[role="dialog"]')].map(e=>({visible:visible(e),open:!!e.open,verdict:'INVENTORIED'})),heading:scope.querySelector('h1')?.textContent.trim().slice(0,100)||null};
+                });
+                scans.push({frame:index,path:new URL(url).pathname,...data});
+              }catch(e){report.unproven.push({role,entry:entry.id,phase,code:'ACTION_INVENTORY_FRAME_UNAVAILABLE'});}
+            }
+            report.actionCensus.push({role,entry:entry.id,destination:entry.key,phase,shell:new URL(page.url()).pathname,scans});
+          }
+          async function safeDisclosures(page,caps,role,entry,stem){
+            // Exact known presentation-only disclosures. Opening a native
+            // details element directly does not invoke its summary click
+            // handler or submit a form. No arbitrary dossier expansion.
+            const allowed=['Autres actions','Autres lectures financières'];
+            for(const {frame,index} of await visibleFrames(page)){
+              const details=frame.locator('details.km-context-links, .km-context-links details, details.v44-relay-finance-extra');
+              for(const [i,d] of (await details.all()).entries()){
+                const summary=d.locator(':scope > summary');
+                if(!(await summary.count())||!(await summary.isVisible()))continue;
+                const name=(await summary.textContent()).trim();
+                if(!allowed.includes(name))continue;
+                const wasOpen=await d.evaluate(e=>e.open);
+                if(wasOpen)continue;
+                try{
+                  await d.evaluate(e=>{e.open=true;});
+                  await capture(page,stem+'-disclosure-'+index+'-'+i,{role,mobile:false,width:1440,destination:entry.key,entry:entry.id,disclosure:name});
+                  await census(page,role,entry,'disclosure:'+name);
+                }finally{await d.evaluate(e=>{e.open=false;}).catch(()=>{});}
+              }
+            }
+          }
           (async()=>{
             assert.match(expected,/^[0-9a-f]{40}$/,'EXPECTED_EXACT_STAGING_SHA');
             assert.deepEqual(widths,[1440],'DESKTOP_ONLY');
-            assert.ok(profiles.length===2&&profiles.every(([r])=>['admin','agent_relais'].includes(r)),'TARGETED_TWO_PROFILES_ONLY');
+            assert.ok(profiles.length===4&&profiles.every(([r])=>['admin','agent_relais','agent_hub','market_operator'].includes(r)),'FOUR_PROFILES_ONLY');
             await awaitCandidate();
             assert.ok((await confirmTarget({db})).confirmed,'STAGING_DB_IDENTITY');
             const {rows:[mode]}=await db.query('SHOW default_transaction_read_only');
             assert.equal(mode.default_transaction_read_only,'on');
             const browser=await chromium.launch();
             report.scope.market='KM';
+            report.scope.actionInventory=true;
+            report.actionCensus=[];
             try{
               for(const [role,key] of profiles){
                 if(rateBlocked){report.unproven.push({role,code:'ROLE_BLOCKED_BY_RATE_LIMIT'});continue;}
@@ -711,20 +777,36 @@ jobs:
                   await page.locator('[data-v44-post-sidebar]').waitFor({state:'visible',timeout:15000});
                   await capture(page,role+'-1440-home',{role,mobile:false,width:1440});
                   const entries=await inventory(page,caps);
-                  report.scope.targeted=true;
-                  if(role==='admin'){
-                    try{await proveFinance(page,caps,entries);}catch(e){report.failures.push({role,code:'FINANCE_RELOAD_FAILED',message:String(e.message).slice(0,240)});await page.screenshot({path:out+'/admin-finance-failed.png'}).catch(()=>{});}
+                  for(const entry of entries){
                     checkBudget();
-                    try{await proveSupplier(page,caps);}catch(e){report.failures.push({role,code:'SUPPLIER_FORM_CAPTURE_FAILED',message:String(e.message).slice(0,240)});await page.screenshot({path:out+'/admin-supplier-failed.png'}).catch(()=>{});}
-                  }else await proveRelay(page,caps,entries);
+                    const stem=role+'-1440-'+entry.kind+'-'+entry.id;
+                    report.expectedCells.push({role,target:entry.key,entry:entry.id,width:1440});
+                    if(!entry.authorized||entry.disabled||!entry.key){report.unproven.push({role,entry:entry.id,code:'ENTRY_NOT_AUTHORIZED_OR_DISABLED'});continue;}
+                    try{
+                      // Avoid a full reload of every page; use the already
+                      // authorized shell while KM remains confirmed.
+                      if(new URL(page.url()).pathname!=='/admin')await restoreEntry(page,caps,role,entry);
+                      else {await activate(page,entry);await selectKM(page,caps,role,entry);}
+                      await capture(page,stem,{role,mobile:false,width:1440,destination:entry.key,entry:entry.id,label:entry.label});
+                      await census(page,role,entry);
+                      await safeDisclosures(page,caps,role,entry,stem);
+                      if(['users','orders','shipping'].includes(entry.key)||entry.key==='relay'&&entry.id==='history')await readContext(page,caps,role,stem,entry);
+                    }catch(e){report.failures.push({role,entry:entry.id,code:'ACTION_INVENTORY_ENTRY_FAILED',message:String(e.message).slice(0,200)});await page.screenshot({path:out+'/'+stem+'-failed.png'}).catch(()=>{});}
+                  }
+                  if(role==='admin'&&!rateBlocked){
+                    // Keep the already-known legacy surface explicit; do not
+                    // present this direct route as successful V44 integration.
+                    try{await proveSupplier(page,caps);await census(page,role,{id:'supplier-legacy',key:'sourcing'},'legacy-return');report.unproven.push({role,code:'SUPPLIER_FORM_LEGACY_ROUTE_NOT_V44'});}
+                    catch(e){report.failures.push({role,code:'SUPPLIER_FORM_CAPTURE_FAILED',message:String(e.message).slice(0,200)});}
+                  }
                 }catch(e){report.failures.push({role,code:'ROLE_PROOF_FAILED',message:String(e.message).slice(0,240)});if(page)await page.screenshot({path:out+'/'+role+'-failed.png'}).catch(()=>{});}
                 finally{if(ctx)await ctx.close();}
                 if(!rateBlocked)await version();
               }
             }finally{await browser.close();}
             for(const cell of report.expectedCells)if(!report.captures.some(x=>x.role===cell.role&&x.entry===cell.entry&&x.destination===cell.target))report.failures.push({...cell,code:'MATRIX_CELL_MISSING'});
-            report.coverage={targeted:true,captured:report.captures.length,proofs:report.navigation.length};
-            report.unproven.push({code:'TARGETED_REVIEW_NOT_FULL_MATRIX'});
+            report.coverage={actionInventory:true,entries:report.expectedCells.length,captured:report.captures.length,proofs:report.navigation.length,scans:report.actionCensus.length,controls:report.actionCensus.reduce((n,x)=>n+x.scans.reduce((k,f)=>k+f.controls.length,0),0),forms:report.actionCensus.reduce((n,x)=>n+x.scans.reduce((k,f)=>k+f.forms.length,0),0)};
+            report.unproven.push({code:'NON_ALLOWLISTED_ACTIONS_NOT_ACTIVATED; FORM_SUBMISSIONS_EXCLUDED'});
             if(rateBlocked)report.failures.push({code:'CAMPAIGN_RATE_LIMIT_BLOCKED',...rateBlocked});
             assert.equal(report.failures.length,0,'VISUAL_PROOF_HAS_FINDINGS');
           })().catch(e=>{report.failures.push({code:'CAMPAIGN_FAILED',message:String(e.message).slice(0,240)});process.exitCode=1;})
