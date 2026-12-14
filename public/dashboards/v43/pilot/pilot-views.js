@@ -26,7 +26,8 @@
     const rights=new Set(s.caps?.destinations||[]);
     const jump=(page,label)=>rights.has(page)?'<button type="button" class="link" data-km-nav="'+esc(page)+'">'+esc(label)+'</button>':'';
     const panel=(name,body)=>'<section class="panel"><h2>'+esc(name)+'</h2>'+body+'</section>';
-    const card=(label,value,note,page)=>'<div class="card v4-kpi"><div class="label">'+esc(label)+'</div><div class="value">'+esc(value)+'</div><div class="muted">'+esc(note)+'</div>'+jump(page,'Consulter')+'</div>';
+    const destinations={action:'Voir les alertes',orders:'Voir les commandes',ops:'Voir la chaîne',commerce:'Voir les ventes',cash:'Voir la finance',eco:'Voir le résultat économique'};
+    const card=(label,value,note,page)=>'<div class="card v4-kpi"><div class="label">'+esc(label)+'</div><div class="value">'+esc(value)+'</div><div class="muted">'+esc(note)+'</div>'+jump(page,destinations[page]||'Consulter')+'</div>';
     const band=(name,note)=>'<div class="v4-period"><h2>'+esc(name)+'</h2><span class="muted">'+esc(note)+'</span></div>';
     const money=(entry)=>entry?.value==null||!entry.unit?'Non projeté':R().fmt(entry.value,entry.unit);
     const count=(entry)=>entry?.value==null?'Non projeté':entry.value;
@@ -42,18 +43,18 @@
         esc(row.generatedAt?R().utc(row.generatedAt):'Non projeté')
       ]);
       const economic=(s.comparison||[]).map(row=>[esc(row.name||'Marché '+row.code),esc(row.result?.month?String(row.result.month).slice(0,7):'Non projeté'),esc(money(row.result)),esc(row.result?.status||'Non projeté')]);
-      return heading+band('Priorités immédiates','Stocks · état courant, sans période')+
-        '<div class="grid">'+card('Exceptions critiques','Par marché','Consulter le comparatif ci-dessous','action')+card('Commandes payées bloquées','Non certifié','Population justificative à raccorder','orders')+card('Retards critiques','Par marché','Consulter le comparatif ci-dessous','ops')+'</div>'+
+      return heading+'<p class="muted" data-v44-pilot-scope-note>Exceptions et retards : stocks courants, ventes : période sélectionnée. Commandes payées bloquées : non certifié.</p>'+
         panel('Comparatif des marchés · '+s.period,table(['Marché','Devise native','Ventes payées','Exceptions critiques','Retards critiques','Lecture UTC'],rows))+
         panel('Résultat économique mensuel · par marché',table(['Marché','Mois UTC','Résultat natif','État du rapprochement'],economic))+
         '<p class="muted">Les montants restent dans leur devise native ; aucun total multidevise. Flux de caisse et détail des coûts accessibles par marché.</p>'+
-        panel('Analyse transverse',jump('ops','Chaîne opérationnelle')+' '+jump('commerce','Commerce')+' '+jump('eco',marketOperator?'Atelier économique':'Finance & économie'));
+        panel('Accès aux lecteurs',jump('action','Alertes')+' '+jump('orders','Commandes')+' '+jump('ops','Chaîne opérationnelle')+' '+jump('commerce','Commerce')+' '+jump('eco',marketOperator?'Atelier économique':'Finance & économie'));
     }
     return heading+(s.kpis?band('Priorités immédiates','Stocks · état courant')+
-      '<div class="grid">'+card('Exceptions critiques',E.metric('alerts'),'Stock · instantané'+E.kpiFreshness(),'action')+card('Commandes payées bloquées','Non certifié','Population justificative à raccorder','orders')+card('Retards critiques expédition',E.metric('delays'),'Stock · instantané'+E.kpiFreshness(),'ops')+'</div>'+
+      '<div class="grid">'+card('Exceptions critiques',E.metric('alerts'),'Stock · instantané'+E.kpiFreshness(),'action')+card('Retards critiques expédition',E.metric('delays'),'Stock · instantané'+E.kpiFreshness(),'ops')+'</div>'+
+      '<p class="muted" data-v44-pilot-scope-note>Commandes payées bloquées : non certifié (population justificative à raccorder). '+jump('orders','Voir les commandes')+'</p>'+
       band('Flux de la période',s.period)+'<div class="grid">'+card('Ventes payées',E.metric('paid'),'Cohorte création · wallet inclus','commerce')+card('Encaissements nets attestés',E.metric('cash'),'Journal daté · sous-total non exhaustif','cash')+'</div>'+
       band('Résultat économique','Mois UTC · période indépendante')+'<div class="grid">'+card('Résultat économique',E.metric('result'),E.resultSub(),'eco')+'</div>'+
-      panel('Clôture mensuelle','<p>'+esc(E.closureTitle())+'</p><p class="muted">'+esc(E.closureNote())+'</p>'+jump('eco','Consulter la clôture'))
+      '<details class="v44-pilot-closure"><summary>Clôture mensuelle · '+esc(E.closureTitle())+'</summary><p class="muted">'+esc(E.closureNote())+'</p>'+jump('eco','Consulter la clôture')+'</details>'
       :'<div class="panel">'+NPT+'</div>');
   }
   function render(el, s) {
