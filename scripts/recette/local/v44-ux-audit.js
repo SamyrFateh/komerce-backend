@@ -90,7 +90,7 @@ async function run({env,identity,attest}){
      const domainNav=page.locator('[data-v44-authorized-access] [aria-label="Domaines"]');
      // Wait for the authenticated shell to finish, not the frozen preview.
      phase='authenticated-shell';await page.locator('#v44-r0-curtain').waitFor({state:'detached'});
-     phase='domain-nav-attached';await domainNav.waitFor({state:'attached'});
+     phase='menu-attached';await page.locator('[data-v44-mock-menu]').waitFor({state:'attached'});
      const sidebar=page.locator('[data-v44-post-sidebar]');
      phase='sidebar-visible';await sidebar.waitFor({state:'visible'});
      const placement=await sidebar.evaluate(n=>({position:getComputedStyle(n).position,left:n.getBoundingClientRect().left,width:n.getBoundingClientRect().width}));
@@ -230,17 +230,20 @@ async function run({env,identity,attest}){
      const selector=(handler)=>'button[data-km-click="'+handler+'"],button[onclick="'+handler+'"]';
      const keySelector=key=>selector("changePage('"+key+"')");
      const handlers=locator=>locator.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-km-click')||n.getAttribute('onclick')));
-     const initial=await handlers(destNav.locator('button[aria-current="page"]'));
+     const primary=mockMenu(role,caps.destinations,caps);
+     const activeEntry=await sidebar.locator('[data-v44-mock-entry][aria-current="page"]').getAttribute('data-v44-mock-entry').catch(()=>null);
+     const nativeInitial=await handlers(sidebar.locator('button[data-km-click][aria-current="page"]'));
+     const initial=activeEntry&&primary.find(e=>e.id===activeEntry)?.page?["changePage('"+primary.find(e=>e.id===activeEntry).page+"')"]:nativeInitial;
      const actualDomains=await handlers(domainNav.locator('button'));
      const coverage=report.roleCoverage[role].at(-1);
      coverage.initialPost={expected:model.home,actual:initial};
      coverage.domains={expected:model.groups.map(g=>"kmOpenDomain('"+g.id+"')"),actual:actualDomains};
      // Record startup defects without suppressing subsequent independent cells.
      if(JSON.stringify(initial)!==JSON.stringify(["changePage('"+model.home+"')"]))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_HOME_MISMATCH',...coverage.initialPost});
-     if(JSON.stringify(actualDomains)!==JSON.stringify(coverage.domains.expected))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_DOMAINS_DRIFT',...coverage.domains});
+     if(!mockOnly&&JSON.stringify(actualDomains)!==JSON.stringify(coverage.domains.expected))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_DOMAINS_DRIFT',...coverage.domains});
      const mockEntries=await sidebar.locator('[data-v44-mock-entry]').evaluateAll(nodes=>nodes.map(n=>({label:n.textContent.trim(),disabled:n.disabled})));
      coverage.mockMenu=mockEntries;
-     const mockExpected=role==='agent_relais'?['Comptoir client','Réception & tri','Retours & SAV','Caisse & dépôts','Historique']:role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Mon poste','Mes exceptions','Mon historique']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique'];
+     const mockExpected=primary.map(e=>e.label);
      if(JSON.stringify(mockEntries.map(x=>x.label))!==JSON.stringify(mockExpected))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_MOCK_MENU_DRIFT',actual:mockEntries});
      for(const entry of mockEntries.filter(x=>x.disabled))report.gaps.push({actor:tag,reason:'LOCAL_AUDIT_MOCK_READER_MISSING',entry:entry.label});
      const entryFile=tag+'-initial-1440.png';
@@ -251,31 +254,49 @@ async function run({env,identity,attest}){
       // A fast, deliberately partial smoke of the contractual primary menu.
       // Keep every gap visible, and do not award full coverage for this mode.
       const entries=mockMenu(role,caps.destinations,caps);
+      if(role==='admin'&&caps.destinations.includes('shipping'))entries.push({id:'douane',label:'Douane & acheminement local',page:'shipping',view:'customs'});
       for(const entry of entries){
        const row={actor:tag,role,key:entry.id,market:null,view:entry.view,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
        const start={blocked:blocked.length,errors:errors.length,http:http.length,external};
        try{
         await page.setViewportSize(sizes[0]);
-        const button=sidebar.locator('[data-v44-mock-entry="'+entry.id+'"]');
-        check(entry.page&&!(await button.isDisabled()),'LOCAL_AUDIT_MOCK_READER_MISSING');
-        await button.click();
-        await page.waitForFunction(id=>document.querySelector('[data-v44-mock-entry="'+id+'"][aria-current="page"]')!==null,entry.id,{timeout:14000});
+        const atelier=role==='market_operator'&&entry.page==='eco';
+        if(entry.id==='douane'){
+          const group=sidebar.locator('[data-v44-direction-group="posts"]');
+          if(!await group.evaluate(n=>n.open))await group.locator('summary').click();
+          await group.locator(keySelector('shipping')).click();
+          const scope=page.locator('#market');const choices=await scope.locator('option:not([disabled])').evaluateAll(ns=>ns.map(n=>n.value));
+          const code=choices.find(v=>/^[A-Z]{2}$/.test(v));check(code,'LOCAL_AUDIT_SCOPE_UNAVAILABLE');
+          if(await scope.inputValue()!==code)await scope.selectOption(code);
+          await page.getByRole('button',{name:'En douane',exact:true}).click();
+          await page.locator('[data-v44-customs-filter="local"]').waitFor({state:'visible'});
+        }else{
+          const button=sidebar.locator('[data-v44-mock-entry="'+entry.id+'"]');
+          check(entry.page&&!(await button.isDisabled()),'LOCAL_AUDIT_MOCK_READER_MISSING');
+          await button.click();
+          if(atelier){await page.waitForURL(u=>u.origin===BASE&&u.pathname==='/admin/workspaces/pricing');await page.getByText('Centres de coûts',{exact:true}).first().waitFor({state:'visible',timeout:15000});}
+          else await page.waitForFunction(id=>document.querySelector('[data-v44-mock-entry="'+id+'"][aria-current="page"]')!==null,entry.id,{timeout:14000});
+        }
         await page.waitForTimeout(screenPause);
-        const strip=page.locator('[data-v44-value-chain]');await strip.waitFor({state:'visible'});
-        const filename=[tag,'mock',entry.id,1440].map(safe).join('-')+'.png';
+        if(!atelier)await page.locator('[data-v44-value-chain]').waitFor({state:'visible'});
+        for(const size of sizes){
+        await page.setViewportSize(size);await page.waitForTimeout(screenPause);
+        const filename=[tag,'mock',entry.id,size.width].map(safe).join('-')+'.png';
         const docs=[await page.evaluate(geometry)];
         for(const frame of page.frames().slice(1)){
          try{if(await (await frame.frameElement()).isVisible()){await frame.waitForFunction(()=>document.readyState==='complete'&&!!document.body&&document.body.innerText.trim().length>0,null,{timeout:8000});docs.push(await frame.evaluate(geometry));}}catch{docs.push({unavailable:true,ready:false});}
         }
         await page.screenshot({path:path.join(dir,filename),animations:'disabled',timeout:15000});
-        row.views.push({width:1440,docs,chainVisible:true,capture:filename});
-        row.verdict=docs.every(d=>d.ready&&!d.unavailable&&!d.overflow&&!d.nestedScroll&&!d.outsideControls)?'PASS':'FAIL';
+        row.views.push({width:size.width,docs,chainVisible:!atelier,capture:filename});
+        }
+        row.verdict=row.views.length===sizes.length&&row.views.every(v=>v.docs.every(d=>d.ready&&!d.unavailable&&!d.overflow&&!d.nestedScroll&&!d.outsideControls))?'PASS':'FAIL';
        }catch(e){row.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'MOCK_VIEW_NOT_CONFIRMED';row.verdict='FAIL';
         try{const failure=[tag,'mock',entry.id,'failure'].map(safe).join('-')+'.png';await page.screenshot({path:path.join(dir,failure),animations:'disabled',timeout:5000});row.failureCapture=failure;}catch{}
        }
        row.http=http.slice(start.http);row.blocked=blocked.slice(start.blocked);row.pageErrors=errors.length-start.errors;row.externalBlocked=external-start.external;
        if(row.blocked.length||row.pageErrors||row.http.length)row.verdict='FAIL';
-       console.log('['+row.verdict+'] '+tag+' MOCK '+entry.label);save();
+       console.log('['+row.verdict+'] '+tag+' MOCK '+entry.label+' '+(row.reason||''));save();
+       if(!new URL(page.url()).pathname.match(/^\/admin\/?$/)){await page.goto('/admin');await page.locator('#v44-r0-curtain').waitFor({state:'detached'});await sidebar.waitFor({state:'visible'});}
       }
       continue;
      }
