@@ -18,7 +18,7 @@ function classify(c){
  }
  if(c.tag==='summary')return 'NAVIGATION';
  if(c.tag==='select')return ['market','scope'].includes(a.id)||a['aria-label']==='Sélectionner le périmètre marché'?'MARKET_SELECTOR':'FORM_FIELD_NOT_CHANGED';
- if(c.inForm||a['data-w']!==undefined||a.type==='submit'||/déconnect|scanner|identité|confirmer|valider le|enregistrer|supprimer|annuler la|payer|rembourser|créer|envoyer|prendre en charge|résoudre|reporter/i.test(label))return 'BUSINESS_ACTION_NOT_EXECUTED';
+ if(c.inForm||a['data-w']!==undefined||a.type==='submit'||/déconnect|scanner|identité|confirmer|valider|enregistrer|supprimer|annuler la|payer|rembourser|créer|envoyer|prendre en charge|résoudre|reporter/i.test(label))return 'BUSINESS_ACTION_NOT_EXECUTED';
  if(a['data-do']==='view'||a['data-do']==='open'||a['data-do']==='v43-tab')return 'NAVIGATION';
  if(['back','next','previous','retry'].includes(a['data-record-command']))return 'NAVIGATION';
  if(['registry','taxonomy','product','status','market-tab','back','page','reset'].includes(a['data-catalog-read']))return 'NAVIGATION';
@@ -136,7 +136,7 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
   const scope=s.controls.filter(c=>c.kind==='MARKET_SELECTOR').map(c=>[c.frame,c.value]);
   queue.push({state,trail,label:row.label,scope,edges:edgeList(s)});
   // Unknown links are explicit coverage gaps, not automatically clicked.
-  for(const c of s.controls.filter(c=>['UNVERIFIED_LINK','UNVERIFIED_CONTROL','EXTERNAL_NOT_VISITED','SENSITIVE_OR_ACTION_LINK','DISABLED'].includes(c.kind))){
+  for(const c of s.controls.filter(c=>['UNVERIFIED_LINK','UNVERIFIED_CONTROL','OTHER_CONTROL_NOT_EXECUTED','EXTERNAL_NOT_VISITED','SENSITIVE_OR_ACTION_LINK','DISABLED'].includes(c.kind))){
    report.rows.push({linkCensus:true,kind:'LINK',actor:tag,role,key:c.key,from:state,sourceLabel:row.label,label:c.label,verdict:c.kind,views:[]});
   }
   flush();return row;
@@ -183,6 +183,57 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
  }
  if(queue.length)report.gaps.push({actor:tag,reason:'LINK_CENSUS_LIMIT_REACHED',queuedStates:queue.length});
  if(blocked.length>start.blocked||errors.length>start.errors||http.length>start.http)report.gaps.push({actor:tag,reason:'LINK_CENSUS_NETWORK_OR_RENDER_ERROR'});
+ // Exercise the real mobile menu independently, not only its desktop counterpart.
+ async function mobileHome(){
+  for(const p of context.pages())if(p!==root)await p.close();
+  await root.setViewportSize(sizes.at(-1));
+  const response=await root.goto('/admin');
+  if(response?.headers()['x-admin-generation']!=='v44-r0')throw Error('NOT_V44');
+  await root.locator('#v44-r0-curtain').waitFor({state:'detached'});
+  await settle(root,screenPause);
+ }
+ async function mobileMenu(){
+  const menu=root.locator('#km-mobile-menu');
+  await root.locator('.km-mobile-bar button').filter({hasText:'Menu'}).click();
+  await menu.waitFor({state:'visible'});
+  for(const detail of await menu.locator('details').all())if(!await detail.evaluate(n=>n.open))await detail.locator(':scope > summary').click();
+  return menu;
+ }
+ try{
+  await mobileHome();const menu=await mobileMenu();
+  const links=await menu.locator('button').evaluateAll(ns=>ns.filter(n=>!!n.getClientRects().length&&n.textContent.trim()!=='Fermer').map(n=>({label:n.textContent.trim(),id:n.dataset.v44MobileEntry||null,disabled:n.disabled})));
+  const menuState='mobile-menu';
+  const file=tag+'-mobile-menu.png';
+  await root.screenshot({path:path.join(dir,file),fullPage:true,animations:'disabled',timeout:15000});
+  report.rows.push({linkCensus:true,kind:'SCREEN',actor:tag,role,state:menuState,key:menuState,label:'Menu mobile déployé',verdict:'CAPTURED_NOT_VISUALLY_REVIEWED',views:[{width:sizes.at(-1).width,capture:file}],inventory:links.map(l=>({label:l.label,kind:l.disabled?'DISABLED':'NAVIGATION'}))});
+  const expected=await root.locator('[data-v44-mock-entry]').evaluateAll(ns=>ns.map(n=>[n.dataset.v44MockEntry,n.textContent.trim(),n.disabled]));
+  const actual=links.filter(l=>l.id).map(l=>[l.id,l.label,l.disabled]);
+  if(JSON.stringify(expected)!==JSON.stringify(actual))report.gaps.push({actor:tag,reason:'MOBILE_MENU_PARITY_DRIFT'});
+  for(const l of links){
+   const id=stable(['mobile',l.id,l.label]);
+   const row={linkCensus:true,kind:'LINK',actor:tag,role,key:id,from:menuState,sourceLabel:'Menu mobile',label:l.label,verdict:l.disabled?'DISABLED':'NOT_PROVEN',views:[]};report.rows.push(row);
+   if(l.disabled)continue;
+   try{
+    await mobileHome();const opened=await mobileMenu();const before={blocked:blocked.length,errors:errors.length,http:http.length};
+    const control=l.id?opened.locator('[data-v44-mobile-entry]').filter({hasText:l.label}):opened.getByRole('button',{name:l.label,exact:true});
+    if(await control.count()!==1)throw Error('MOBILE_LINK_AMBIGUOUS');
+    await control.click();await settle(root,screenPause);
+    const snap=await inspect(root);const state='mobile-'+id;const capture=tag+'-'+state+'.png';
+    await root.screenshot({path:path.join(dir,capture),fullPage:true,animations:'disabled',timeout:15000});
+    let confirmed=false;
+    if(l.id){
+     confirmed=await root.locator('[data-v44-mock-entry]').evaluateAll((ns,key)=>ns.some(n=>n.dataset.v44MockEntry===key&&n.getAttribute('aria-current')==='page'),l.id);
+     if(l.id==='economy'&&new URL(root.url()).pathname==='/admin/workspaces/pricing')confirmed=true;
+    }else{
+     confirmed=await root.locator('[data-v44-post-sidebar] button').evaluateAll((ns,label)=>ns.some(n=>n.textContent.trim()===label&&n.getAttribute('aria-current')==='page'),l.label);
+    }
+    const ok=confirmed&&!snap.unavailable&&blocked.length===before.blocked&&errors.length===before.errors&&http.length===before.http;
+    row.to=state;row.verdict=ok?'OPENED':'FAIL';if(!ok)row.reason='MOBILE_DESTINATION_NOT_CONFIRMED';
+    report.rows.push({linkCensus:true,kind:'SCREEN',actor:tag,role,state,key:state,label:'Mobile · '+l.label,verdict:ok?'CAPTURED_NOT_VISUALLY_REVIEWED':'FAIL',views:[{width:sizes.at(-1).width,capture}],inventory:snap.controls.map(c=>({kind:c.kind,label:c.label}))});
+   }catch(e){row.verdict='FAIL';row.reason=/^[A-Z_]+$/.test(e.message)?e.message:'MOBILE_NAVIGATION_FAILED';}
+   flush();
+  }
+ }catch(e){report.gaps.push({actor:tag,reason:'MOBILE_LINK_CENSUS_FAILED'});}
  const actorRows=report.rows.filter(r=>r.actor===tag&&r.linkCensus&&r.kind==='LINK');
  const unresolved=actorRows.filter(r=>!['OPENED','ALREADY_OPEN_AFTER_CLICK','SAME_PERSISTENT_MENU_LINK_ALREADY_VISITED','DISABLED','EXTERNAL_NOT_VISITED','SENSITIVE_OR_ACTION_LINK'].includes(r.verdict));
  if(unresolved.length)report.gaps.push({actor:tag,reason:'LINK_CENSUS_UNRESOLVED',count:unresolved.length});
