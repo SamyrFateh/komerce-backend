@@ -172,7 +172,7 @@
     };
     function openShippingStation(station){
       if(caps.role!=='admin'||!destinations.includes('shipping')||!['transport','customs'].includes(station))return;
-      ++mockRequest;activeMockEntry=null;mockMessage='';shippingStation=station;
+      ++mockRequest;activeMockEntry=null;mockMessage='';shippingStation=station;hubHandover=false;
       nativeChangePage('shipping');
     }
     changePage = key => {
@@ -325,7 +325,7 @@
     }
     const requestedMarket = entry.get('shippingMarket');
     const requestedShipment = entry.get('shipment');
-    const hubHandover = ['admin', 'agent_hub'].includes(caps.role) && destinations.includes('hub') &&
+    let hubHandover = ['admin', 'agent_hub'].includes(caps.role) && destinations.includes('hub') &&
       codes.includes(requestedMarket) && /^[A-Za-z0-9_-]{1,96}$/.test(requestedShipment || '');
     if (hubHandover) {
       market = requestedMarket;
@@ -888,14 +888,6 @@
       }
       suppressProfilePreview();
 
-      if (market === 'ALL' || !codes.includes(market) || (delegatedCustoms && !customsSupervisor)) {
-        const status = document.createElement('p');
-        status.setAttribute('role', 'status');
-        status.textContent = delegatedCustoms ? 'Sélectionnez un marché où vous disposez de la supervision douane.' :
-          'Sélectionnez un marché pour ouvrir le poste.';
-        nativePanel.append(status);
-        return;
-      }
       const reference = hubHandover && market === requestedMarket ? requestedShipment : undefined;
       if (caps.role === 'agent_hub' && !reference) {
         suppressUnavailableData();
@@ -914,6 +906,14 @@
         ? (delegatedCustoms ? 'Retenues douanières' : 'Douane & logistique locale')
         : (reference ? 'Expédition · dossier international' : caps.role === 'agent_transitaire'
           ? 'Poste transitaire' : 'Dossiers internationaux');
+      if (market === 'ALL' || !codes.includes(market) || (delegatedCustoms && !customsSupervisor)) {
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        status.textContent = delegatedCustoms ? 'Sélectionnez un marché où vous disposez de la supervision douane.' :
+          'Sélectionnez un marché pour ouvrir le poste.';
+        nativePanel.append(status);
+        return;
+      }
       const panelKey = market+':'+station+(reference?':'+reference:'');
       if (!shippingPanels.has(panelKey)) {
         const root = document.createElement('div');
