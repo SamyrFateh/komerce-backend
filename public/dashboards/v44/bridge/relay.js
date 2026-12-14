@@ -148,7 +148,7 @@
       for(const [value,label] of [['','Tous les états'],['pending','En attente'],['confirmed,ordered,preparation','Achats et préparation'],['shipped,in_transit','Acheminement'],['available','Disponible'],['collected','Remise effectuée'],['cancelled,refunded','Annulée ou remboursée']]){const opt=make('option','',label);opt.value=value;select.append(opt);}
       const search=button('Rechercher');search.type='submit';form.append(input,select,search);
       const summary=make('p','muted');summary.setAttribute('role','status');
-      const rows=make('div');const pager=make('div','row');const prev=button('Précédent'),next=button('Suivant');pager.append(prev,next);
+      const rows=make('div','v44-counter-register');const pager=make('div','row');const prev=button('Précédent'),next=button('Suivant');pager.append(prev,next);
       const filters=make('div','dispatch-summary v44-counter-filters');
       for(const [label,key] of [['À encaisser','cash'],['À remettre','pickup'],['En transit','transit']]){
         const b=button(label);b.dataset.counterFilter=key;
@@ -196,11 +196,13 @@
           if(!detail.open)return;
           for(const other of rows.querySelectorAll('[data-v44-counter-dossier][open]'))if(other!==detail)other.open=false;
         });
-        const title=make('div','grow v44-tracking-reference');title.append(make('strong','code',order.reference),make('div','muted',[order.short_reference,order.created_at?new Date(order.created_at).toLocaleDateString('fr-FR'):null].filter(Boolean).join(' · ')));
-        const phase=make('span','tag',trackingStatus(order));heading.append(title,phase);
-        const metrics=make('div','relay-order-counts');
-        for(const [label,value] of [['Commandés',f.total],['Disponibles',f.ready],['Remis',f.handed]]){const metric=make('div','v44-physical-metric');metric.append(make('strong','',numberLabel(value)),make('small','',label));metrics.append(metric);}
-        heading.append(metrics);
+        const title=make('div','grow v44-tracking-reference');title.append(make('strong','code',order.reference),make('div','muted',order.created_at?new Date(order.created_at).toLocaleDateString('fr-FR'):''));
+        const phase=make('span','tag',trackingStatus(order));
+        const metrics=make('div','v44-counter-counts');
+        for(const [label,value] of [['Commandés',f.total],['Disponibles',f.ready],['Remis',f.handed]]){
+          const metric=make('span','v44-counter-count');metric.append(make('small','muted',label),make('strong','',numberLabel(value)));metrics.append(metric);
+        }
+        heading.append(title,metrics,phase);
         detail.append(heading,make('p','muted',order.payment_status==='paid'?'Paiement confirmé':order.payment_status==='pending'?'Paiement attendu':'Paiement : non projeté'));
         if(Number(order.incidents_open)>0)detail.append(make('p','notice warn',String(order.incidents_open)+' incident(s) ouvert(s)'));
         const items=make('details','v44-counter-articles');items.append(make('summary','', 'Articles et références ('+String((order.items||[]).length)+')'));
@@ -225,6 +227,8 @@
           const open=button(candidate==='cash'?'Vérifier l’encaissement':'Préparer la remise');
           open.dataset.counterOrder=order.reference;
           open.addEventListener('click',()=>openCounterOrder(order.reference,candidate));
+          const hint=make('small','v44-counter-next',candidate==='cash'?'Encaissement à vérifier':'Remise à préparer');
+          phase.after(hint);
           detail.append(open);
         }
         if((order.items||[]).length)detail.append(items);
