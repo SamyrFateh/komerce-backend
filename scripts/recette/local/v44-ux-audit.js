@@ -100,7 +100,7 @@ async function run({env,identity,attest}){
      check(caps.role===role&&Array.isArray(caps.destinations),'LOCAL_AUDIT_CAPS_DRIFT');
      const home=role==='agent_hub'?'hub':role==='agent_relais'?'relay':'pilot';
       if(kmDesktop){
-       check((caps.markets||[]).some(m=>m.market_code==='KM')&&(role!=='agent_relais'||caps.relay?.market_code==='KM'),'LOCAL_AUDIT_KM_SCOPE_MISSING');
+       check(role==='agent_relais'?caps.relay?.market_code==='KM':(caps.markets||[]).some(m=>m.market_code==='KM'),'LOCAL_AUDIT_KM_SCOPE_MISSING');
        check(caps.destinations.includes(home),'LOCAL_AUDIT_KM_HOME_MISSING');
       }
       const entryPath=kmDesktop?'/admin#page='+home+'&market=KM':'/admin';
@@ -114,7 +114,7 @@ async function run({env,identity,attest}){
      phase='sidebar-visible';await sidebar.waitFor({state:'visible'});
      const placement=await sidebar.evaluate(n=>({position:getComputedStyle(n).position,left:n.getBoundingClientRect().left,width:n.getBoundingClientRect().width}));
      check(placement.position==='fixed'&&placement.left===0&&placement.width>=140&&placement.width<=200,'LOCAL_AUDIT_MOCK_SIDEBAR_MISMATCH');
-     const allowed=(caps.markets||[]).map(m=>m.market_code);
+     const allowed=[...new Set([...(caps.markets||[]).map(m=>m.market_code),...(role==='agent_relais'&&caps.relay?.market_code?[caps.relay.market_code]:[])])];
      report.roleCoverage[role].push({actor:tag,markets:allowed,destinations:caps.destinations});
      if(linkCensus){phase='link-census';await require('./v44-link-census').runActor({page,tag,role,report,dir,sizes:kmDesktop?[sizes[0]]:sizes,screenPause,save,blocked,errors,http,market:kmDesktop?'KM':null,entryPath});continue;}
      if(hubOnly){
