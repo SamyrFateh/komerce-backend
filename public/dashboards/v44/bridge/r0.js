@@ -163,13 +163,6 @@
     let activeMockEntry = 'post', mockMessage = '', mockRequest = 0;
     let shippingStation='transport';
     const nativeChangePage = changePage;
-    const openMarketAtelier=key=>{
-      if(key!=='eco'||!canNavigate(key))return false;
-      const target=window.KomerceV44PostNavigation?.marketAtelierUrl(caps.role,destinations,caps,market);
-      if(!target)return false;
-      const url=new URL(target,location.origin);url.searchParams.set('v44_return','1');
-      location.assign(url.pathname+url.search);return true;
-    };
     function openShippingStation(station){
       if(caps.role!=='admin'||!destinations.includes('shipping')||!['transport','customs'].includes(station))return;
       ++mockRequest;activeMockEntry=null;mockMessage='';shippingStation=station;hubHandover=false;
@@ -182,7 +175,6 @@
     changePage = key => {
       if (!canNavigate(key)) return;
       if(key==='shipping'&&caps.role==='admin'){openShippingStation('transport');return;}
-      if(openMarketAtelier(key))return;
       ++mockRequest;
       activeMockEntry = null;
       mockMessage = '';
@@ -230,7 +222,6 @@
     }
     async function openMockEntry(entry) {
       if(!entry.page||!destinations.includes(entry.page))return;
-      if(openMarketAtelier(entry.page))return;
       const request=++mockRequest;
       activeMockEntry=null;mockMessage='';
       document.querySelectorAll('[data-v44-mock-entry][aria-current]').forEach(node=>node.removeAttribute('aria-current'));
@@ -458,7 +449,7 @@
       catalog: { directory: 'catalog', context: 'catalog' },
       stock: { directory: 'stock', context: 'stock' },
       cash: { directory: 'finance', localScope: true, available: () => location.hash !== '#cash' },
-      eco: { directory: 'eco', localScope: true },
+      eco: { directory: 'eco', localScope: true, pricingAtelier: caps.role === 'market_operator' },
       pilot: { directory: 'pilot', context: 'compact', period: true },
       commerce: { directory: 'commerce', context: 'compact', period: true },
       markets: { directory: 'markets', context: 'b5' },
@@ -841,18 +832,34 @@
     function projectWorkspace(config) {
       if (main.querySelector('[data-v44-workspace]')) return;
       const heading = main.querySelector('.heading');
-      const previous = workspacesByPage.get(page);
+      let previous = workspacesByPage.get(page);
       const host = document.createElement('section');
       host.dataset.v44Workspace = page;
+      let atelierUrl = null;
+      if (config.pricingAtelier) {
+        const target = window.KomerceV44PostNavigation?.marketAtelierUrl(caps.role,destinations,caps,market);
+        const url = target ? new URL(target,location.origin) : null;
+        if (!url || (market !== 'ALL' && url.searchParams.get('market') !== market)) {
+          const status = document.createElement('p');
+          status.setAttribute('role','status');
+          status.textContent = 'Atelier économique indisponible sur ce marché.';
+          host.append(status);
+          main.replaceChildren(...(heading ? [heading] : []), host);
+          return;
+        }
+        url.searchParams.set('v44_embed','1');
+        atelierUrl = url.pathname + url.search;
+        if (previous?.atelierUrl !== atelierUrl) previous = null;
+      }
       const frame = previous?.frame || document.createElement('iframe');
       if (!previous) {
         frame.title = kmNavLabel(page);
         frame.className = 'integrated-frame';
-        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'hub' && config.context === 'hub'
+        frame.src = atelierUrl || '/dashboards/v43/' + config.directory + '/index.html' + (page === 'hub' && config.context === 'hub'
           ? '?v44_scope=' + encodeURIComponent(market)
           : page === 'orders' ? '?v44_records=1' : ['pilot','commerce','cash','ops','action','catalog'].includes(page) ? '?v44_shell=1' : '');
         frame.addEventListener('load', sendWorkspaceContext);
-        workspacesByPage.set(page, { frame });
+        workspacesByPage.set(page, { frame, atelierUrl });
       }
       // Move only the verified workspace into the shell. Remove the frozen
       // demonstration payload and retain the V44 heading and role navigation.
