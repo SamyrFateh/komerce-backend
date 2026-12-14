@@ -550,6 +550,7 @@
       // Keep the context outside the reader: async data rendering may replace
       // its contents. No additional reader, state or writer is introduced.
       const functionalSourcing=caps.role==='sourcing';
+      if(functionalSourcing && activeMockEntry==='post' && sl.tab==='overview' && !sl.view)sl.tab='work';
       // The parent menu owns navigation for this role. Preserve other roles.
       if(functionalSourcing)main.querySelectorAll('.sl-root > .tabs, .sl-root > nav, .sl-root > .heading').forEach(node=>{if(!node.contains(root))node.remove();});
       const context = window.KomerceV44PostNavigation?.sourcingContext(sl.tab);
