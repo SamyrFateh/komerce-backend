@@ -39,8 +39,8 @@ jobs:
       KOMERCE_ENV: staging
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       EXPECTED_RAILWAY_ENVIRONMENT: staging
-      EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha || github.event.issue.body || '06b36c883258a1d6e52fb6605a30242029a5bc65' }}
-      AUDIT_ROLES: ${{ inputs.roles || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && 'admin,agent_relais,agent_hub,market_operator' || '') }}
+      EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha || github.event.issue.body || 'ec0c66e188d0fc8ee17b93e2120e4d5a21f295f9' }}
+      AUDIT_ROLES: ${{ inputs.roles || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && 'admin,agent_relais' || '') }}
       AUDIT_WIDTHS: ${{ inputs.widths || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && '1440' || '') }}
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
       PGOPTIONS: '-c default_transaction_read_only=on'
@@ -593,10 +593,106 @@ jobs:
             }
             if(probes.length)await restoreEntry(page,caps,role,entry);
           }
+          async function captureTarget(page,caps,role,entry,name,meta={}){
+            await selectKM(page,caps,role,entry);
+            await capture(page,name,{role,mobile:false,width:1440,destination:entry.key,entry:entry.id,...meta});
+          }
+          async function proveFinance(page,caps,entries){
+            const entry=entries.find(x=>x.key==='cash'&&x.authorized);
+            assert.ok(entry,'FINANCE_ENTRY_MISSING');
+            await activate(page,entry);
+            await captureTarget(page,caps,'admin',entry,'admin-1440-finance-before-reload');
+            const hash=new URL(page.url()).hash;
+            const intent=new URLSearchParams(hash.slice(1));
+            assert.equal(intent.get('page'),'cash','FINANCE_ENTRY_INTENT_NOT_PERSISTED');
+            assert.equal(intent.get('market'),'KM','FINANCE_MARKET_INTENT_NOT_PERSISTED');
+            const response=await page.reload({waitUntil:'domcontentloaded',timeout:30000});
+            assert.equal(response.headers()['x-admin-generation'],'v44-r0','FINANCE_RELOAD_NOT_V44');
+            await page.locator('#v44-r0-curtain').waitFor({state:'detached',timeout:30000});
+            await page.waitForFunction(()=>typeof kmNavGroups==='function'&&window.location.pathname==='/admin'&&page==='cash',null,{timeout:15000});
+            await settle(page);await waitVisibleFrameContent(page);
+            let verified=false;
+            for(const {frame} of await visibleFrames(page)){
+              const reader=frame.locator('#main[data-v44-finance][data-compact-market="KM"]');
+              if(await reader.count()&&await reader.isVisible()){verified=true;break;}
+            }
+            assert.ok(verified,'FINANCE_KM_READER_NOT_PROVEN');
+            await captureTarget(page,caps,'admin',entry,'admin-1440-finance-after-reload',{contextConfirmed:true});
+            report.navigation.push({role:'admin',target:'cash',verdict:'KM_RELOAD_CONFIRMED'});
+          }
+          async function proveSupplier(page,caps){
+            // Global Sourcing is not a market comparison; this is a form
+            // opening only, through the existing canonical reader.
+            report.scope.globalReaders=['admin:sourcing-manual-supplier'];
+            assert.ok(caps.destinations.includes('sourcing'),'SOURCING_DESTINATION_NOT_AUTHORIZED');
+            if(caps.sourcingWrite!==true){report.unproven.push({role:'admin',code:'SUPPLIER_FORM_AUTHORITY_NOT_GRANTED'});return;}
+            await page.goto('/admin/workspaces/sourcing?mode=partners',{waitUntil:'domcontentloaded',timeout:30000});
+            const create=page.locator('[data-workspace-action="create-supplier"]');
+            await create.waitFor({state:'visible',timeout:25000});
+            await capture(page,'admin-1440-sourcing-fournisseurs',{role:'admin',mobile:false,width:1440,context:'global-sourcing'});
+            await create.click({timeout:8000});
+            const form=page.locator('[data-sourcing-supplier-panel]:not([hidden]) [data-sourcing-supplier-form]');
+            await form.waitFor({state:'visible',timeout:12000});
+            for(const key of ['name','country_code','contact_name'])assert.ok(await form.locator('[data-supplier-field="'+key+'"]').isVisible(),'SUPPLIER_FIELD_MISSING_'+key);
+            assert.ok(await form.locator('[data-workspace-action="submit-supplier"]').isVisible(),'SUPPLIER_SAVE_CONTROL_MISSING');
+            await capture(page,'admin-1440-fournisseur-manuel-formulaire-ouvert',{role:'admin',mobile:false,width:1440,context:'global-sourcing',formOpen:true});
+            await form.locator('[data-workspace-action="cancel-supplier"]').click({timeout:8000});
+            await form.waitFor({state:'hidden',timeout:8000});
+            report.navigation.push({role:'admin',target:'sourcing',verdict:'SUPPLIER_FORM_OPEN_CANCEL_CONFIRMED'});
+          }
+          async function proveRelay(page,caps,entries){
+            const history=entries.find(x=>x.id==='history'&&x.key==='relay'&&x.authorized);
+            const receipt=entries.find(x=>x.id==='receipt'&&x.key==='relay'&&x.authorized);
+            const post=entries.find(x=>x.id==='post'&&x.key==='relay'&&x.authorized);
+            const funds=entries.find(x=>x.id==='funds'&&x.key==='cash'&&x.authorized);
+            assert.ok(history&&receipt&&post&&funds,'RELAY_TARGET_ENTRY_MISSING');
+            assert.equal(caps.relay?.market_code,'KM','RELAY_KM_ASSIGNMENT_MISSING');
+            const begin=report.requests.length;
+            await activate(page,history);
+            let reader;
+            for(const {frame} of await visibleFrames(page)){
+              const node=frame.locator('[data-v44-relay-history]');
+              if(await node.count()&&await node.isVisible()){reader=node;break;}
+            }
+            assert.ok(reader,'HISTORY_READER_MISSING');
+            const historyReads=report.requests.slice(begin).filter(x=>x.role==='agent_relais'&&x.path.startsWith('/api/relay/orders/'));
+            report.historyProof={detailRequests:historyReads.length,requests:report.requests.length-begin};
+            assert.equal(historyReads.length,0,'HISTORY_PER_ORDER_DETAIL_REQUEST');
+            await captureTarget(page,caps,'agent_relais',history,'agent_relais-1440-historique');
+            const ref=reader.locator('[data-v44-history-reference]').first();
+            if(await ref.count()&&await ref.isVisible()){
+              const reference=await ref.getAttribute('data-v44-history-reference');
+              await ref.click({timeout:8000});
+              let confirmed=false;
+              for(const {frame} of await visibleFrames(page)){
+                const open=frame.locator('[data-tracking-order] [data-v44-counter-dossier][open]');
+                try{
+                  await open.first().waitFor({state:'visible',timeout:6000});
+                  confirmed=await open.evaluateAll(nodes=>nodes.some(n=>n.closest('[data-tracking-order]')?.getAttribute('data-tracking-order')===reference));
+                }catch{}
+                if(confirmed)break;
+              }
+              await captureTarget(page,caps,'agent_relais',post,'agent_relais-1440-historique-dossier',{contextConfirmed:confirmed});
+              assert.ok(confirmed,'HISTORY_EXACT_DOSSIER_NOT_CONFIRMED');
+              report.navigation.push({role:'agent_relais',target:'relay',verdict:'HISTORY_EXACT_DOSSIER_OPENED'});
+              await activate(page,history);
+            }else report.unproven.push({role:'agent_relais',code:'NO_HISTORY_CONTEXT_FIXTURE'});
+            // Return from the lightweight snapshot to the real operational
+            // reader. No scanner, physical confirmation or writer is clicked.
+            const operationStart=report.requests.length;
+            await activate(page,receipt);
+            await captureTarget(page,caps,'agent_relais',receipt,'agent_relais-1440-tri-apres-historique');
+            const operationalReads=report.requests.slice(operationStart).filter(x=>x.role==='agent_relais'&&x.path.startsWith('/api/relay/orders/'));
+            report.historyProof.operationalDetailRequests=operationalReads.length;
+            assert.ok(operationalReads.length>0,'OPERATIONAL_FULL_REREAD_NOT_PROVEN');
+            report.navigation.push({role:'agent_relais',target:'relay',verdict:'FULL_OPERATIONAL_RELOAD_CONFIRMED'});
+            await activate(page,funds);
+            await captureTarget(page,caps,'agent_relais',funds,'agent_relais-1440-caisse');
+          }
           (async()=>{
             assert.match(expected,/^[0-9a-f]{40}$/,'EXPECTED_EXACT_STAGING_SHA');
             assert.deepEqual(widths,[1440],'DESKTOP_ONLY');
-            assert.ok(profiles.length===4&&profiles.every(([r])=>['admin','agent_relais','agent_hub','market_operator'].includes(r)),'FOUR_PROFILES_ONLY');
+            assert.ok(profiles.length===2&&profiles.every(([r])=>['admin','agent_relais'].includes(r)),'TARGETED_TWO_PROFILES_ONLY');
             await awaitCandidate();
             assert.ok((await confirmTarget({db})).confirmed,'STAGING_DB_IDENTITY');
             const {rows:[mode]}=await db.query('SHOW default_transaction_read_only');
@@ -615,40 +711,20 @@ jobs:
                   await page.locator('[data-v44-post-sidebar]').waitFor({state:'visible',timeout:15000});
                   await capture(page,role+'-1440-home',{role,mobile:false,width:1440});
                   const entries=await inventory(page,caps);
-                  for(const entry of entries){
+                  report.scope.targeted=true;
+                  if(role==='admin'){
+                    try{await proveFinance(page,caps,entries);}catch(e){report.failures.push({role,code:'FINANCE_RELOAD_FAILED',message:String(e.message).slice(0,240)});await page.screenshot({path:out+'/admin-finance-failed.png'}).catch(()=>{});}
                     checkBudget();
-                    const name=role+'-1440-'+entry.kind+'-'+entry.id;
-                    report.expectedCells.push({role,target:entry.key,entry:entry.id,width:1440});
-                    if(!entry.authorized||entry.disabled||!entry.key){
-                      report.failures.push({role,entry,code:'MENU_ENTRY_UNAVAILABLE'});
-                      await page.screenshot({path:out+'/'+name+'-unavailable.png'}).catch(()=>{});
-                      continue;
-                    }
-                    try{
-                      if(new URL(page.url()).pathname!=='/admin'){
-                        await page.goto('/admin#page='+encodeURIComponent(role==='market_operator'?'pilot':entry.key)+'&market=KM');
-                        await page.locator('[data-v44-post-sidebar]').waitFor({state:'visible',timeout:15000});
-                      }
-                      await restoreEntry(page,caps,role,entry);
-                      await capture(page,name,{role,mobile:false,width:1440,destination:entry.key,entry:entry.id,label:entry.label});
-                      await inspectSurface(page,role,entry.key,1440);
-                      console.log('[CAPTURE] '+name);
-                      await readTabs(page,caps,role,name,entry);
-                      await readContext(page,caps,role,name,entry);
-                    }catch(e){
-                      report.failures.push({role,entry,code:'DESTINATION_PROOF_FAILED',message:String(e.message).slice(0,240)});
-                      await page.screenshot({path:out+'/'+name+'-failed.png',timeout:15000}).catch(()=>{});
-                      console.log('[ROUGE] '+name);
-                    }
-                  }
+                    try{await proveSupplier(page,caps);}catch(e){report.failures.push({role,code:'SUPPLIER_FORM_CAPTURE_FAILED',message:String(e.message).slice(0,240)});await page.screenshot({path:out+'/admin-supplier-failed.png'}).catch(()=>{});}
+                  }else await proveRelay(page,caps,entries);
                 }catch(e){report.failures.push({role,code:'ROLE_PROOF_FAILED',message:String(e.message).slice(0,240)});if(page)await page.screenshot({path:out+'/'+role+'-failed.png'}).catch(()=>{});}
                 finally{if(ctx)await ctx.close();}
                 if(!rateBlocked)await version();
               }
             }finally{await browser.close();}
             for(const cell of report.expectedCells)if(!report.captures.some(x=>x.role===cell.role&&x.entry===cell.entry&&x.destination===cell.target))report.failures.push({...cell,code:'MATRIX_CELL_MISSING'});
-            report.coverage={entries:report.expectedCells.length,captured:report.captures.length};
-            report.unproven.push({code:'OTHER_CONTEXTUAL_DIALOGS_AND_ALL_RECORD_INSTANCES_NOT_EXHAUSTIVE'});
+            report.coverage={targeted:true,captured:report.captures.length,proofs:report.navigation.length};
+            report.unproven.push({code:'TARGETED_REVIEW_NOT_FULL_MATRIX'});
             if(rateBlocked)report.failures.push({code:'CAMPAIGN_RATE_LIMIT_BLOCKED',...rateBlocked});
             assert.equal(report.failures.length,0,'VISUAL_PROOF_HAS_FINDINGS');
           })().catch(e=>{report.failures.push({code:'CAMPAIGN_FAILED',message:String(e.message).slice(0,240)});process.exitCode=1;})
