@@ -674,6 +674,48 @@
       if (['candidates', 'portfolio'].includes(sl.tab) && !sl.view) {
         const candidates = sl.tab === 'candidates';
         if(candidates){mountCandidateRegistry(root);return;}
+        // Authorized supplier management remains inside the V44 workstation.
+        // Reuse the Canonical editor and the existing scoped operation journal.
+        if (['admin','sourcing'].includes(caps.role) && caps.sourcingWrite===true && destinations.includes('sourcing')) {
+          const registryHost=document.createElement('div'),warning=document.createElement('p'),recheck=document.createElement('button');
+          warning.setAttribute('role','status');warning.hidden=true;
+          recheck.type='button';recheck.textContent='Relire la preuve serveur';recheck.hidden=true;
+          status.textContent='Chargement des fournisseurs…';
+          root.append(warning,recheck,registryHost);
+          void (async()=>{
+            if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
+            await loadScript('/dashboards/v44/bridge/offer-approval.js');
+            await loadScript('/dashboards/canonical/js/sourcing-workspace.js');
+            const tools=window.KomerceSourcingOperationTools,fetcher=window.fetch.bind(window);
+            const user=await window.V44QualifiedOfferApproval.authority(fetcher,tools);
+            if(!root.isConnected)return;
+            if(!user||!window.navigator?.locks)throw Error('Sourcing authority unavailable');
+            const journal=tools.mutationJournal(window.localStorage);
+            const notify=entry=>{
+              warning.hidden=!entry;
+              warning.textContent=entry?'Une opération Sourcing reste à vérifier. Aucun nouvel envoi automatique.':'';
+              recheck.hidden=!entry||entry.actor!==user.actor||entry.state!=='acknowledged';
+              recheck.dataset.operationId=entry?.id||'';
+            };
+            const request=tools.scopedFetch(fetcher,location.origin,user,journal,window.navigator.locks,notify);
+            recheck.addEventListener('click',async()=>{if(!await request.recheck(recheck.dataset.operationId))warning.textContent='La preuve exacte reste indisponible.';});
+            notify(journal.get());
+            await window.KomerceCanonicalSourcingWorkspace.mountSuppliers({root:registryHost,document,fetch:request,confirm:window.confirm.bind(window)});
+            status.remove();
+            // Preserve existing qualification and offer review for central Admin.
+            if(!functionalSourcing&&root.isConnected){
+              await loadScript('/dashboards/v44/bridge/offer-continuity.js');
+              if(root.isConnected)await window.V44QualifiedOfferContinuity.mount(root);
+              await loadScript('/dashboards/v44/bridge/human-supplier-qualification.js');
+              if(root.isConnected)await window.V44HumanSupplierQualification.mount(root,{actor:user.actor});
+            }
+          })().catch(()=>{
+            if(!root.isConnected)return;
+            status.textContent='Gestion des fournisseurs indisponible ou accès refusé.';
+            if(!registryHost.querySelector('[data-v44-supplier-registry]'))registryHost.replaceChildren();
+          });
+          return;
+        }
         const title = candidates ? 'Registre des candidats' : 'Portefeuille fournisseurs';
         status.textContent = 'Chargement…';
         fetch('/api/admin/workspaces/sourcing', {
