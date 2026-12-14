@@ -811,17 +811,24 @@
         select.dispatchEvent(new Event('change', { bubbles: true }));
       }
       if (message.type === 'km-v43-navigate' && canNavigate(message.page)) changePage(message.page);
-      const fromCommunications = page === 'communications' && destinations.includes('communications') &&
-        (market === 'ALL' || market === message.orderMarket) &&
+      const fromClientContext = ['clients','communications'].includes(page) && destinations.includes(page) &&
         (caps.central === true || (caps.role === 'market_operator' && caps.markets?.some(entry =>
           entry.market_code === message.orderMarket && ['client.read','dashboard.market.read','operations.read'].every(key => entry.capabilities?.includes(key)))));
-      if ((page === 'action' || fromCommunications) && message.type === 'km-v43-order-open' && destinations.includes('orders') &&
+      if ((page === 'action' || fromClientContext) && (market === 'ALL' || market === message.orderMarket) &&
+          message.type === 'km-v43-order-open' && destinations.includes('orders') &&
           typeof message.reference === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(message.reference) &&
           codes.includes(message.orderMarket) && (caps.central === true || caps.markets?.some(entry =>
             entry.market_code === message.orderMarket && entry.capabilities?.includes('operations.read')))) {
         orderContext = { reference: message.reference, orderMarket: message.orderMarket };
         market = message.orderMarket;
         changePage('orders');
+      }
+      // Consume a contextual opening once the authorized reader accepted it.
+      // Subsequent ready/load messages must not reopen an old record.
+      if (page === 'orders' && message.type === 'km-v43-order-context-accepted' &&
+          orderContext?.reference === message.reference && orderContext?.orderMarket === message.orderMarket) {
+        orderContext = undefined;
+        return;
       }
       if (message.type === 'km-v43-record-communications' && destinations.includes('communications')) {
         const { orderReference, clientId } = message;
