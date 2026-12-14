@@ -951,7 +951,10 @@
 
     function syncDashboardEntry() {
       if (hubHandover || location.hash === '#cash') return;
-      const indexPages = ['pilot','commerce','ops','orders','clients','action'];
+      // Finance and Relay own their reader scope, but a document reload must
+      // retain the authorized shell entry intent instead of falling back to
+      // the first available market. Do not persist a record or special flow.
+      const indexPages = ['pilot','commerce','ops','orders','clients','action','cash','relay'];
       if (!record && indexPages.includes(page) && destinations.includes(page)) {
         const target = new URLSearchParams({ page, market, period: String(parseInt(period, 10)) });
         const hash = '#' + target.toString();
