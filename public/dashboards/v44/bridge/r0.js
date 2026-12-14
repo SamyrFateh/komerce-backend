@@ -805,6 +805,21 @@
         }
         return;
       }
+      if ((page==='ops'&&message.type==='km-v43-ops-market')||(page==='cash'&&message.type==='km-v43-finance-market')) {
+        const requested=message.market;
+        const entry=caps.markets?.find(row=>row.market_code===requested);
+        const permitted=caps.central===true||
+          caps.role==='market_operator'&&entry?.capabilities?.includes(page==='ops'?'operations.read':'finance.read')||
+          page==='cash'&&(caps.role==='agent_relais'&&caps.relay?.market_code===requested||
+            caps.role==='finance'&&caps.financeMarkets?.includes(requested));
+        if(typeof requested==='string'&&codes.includes(requested)&&permitted){
+          market=requested;
+          document.getElementById('market').value=requested;
+          const cached=workspacesByPage.get(page);
+          if(cached)cached.actionScope=requested;
+        }
+        return;
+      }
       if (message.type === 'km-v44-atelier-market' && activeWorkspace()?.pricingAtelier &&
           caps.role === 'market_operator') {
         const requested = message.market;
@@ -826,7 +841,11 @@
       const fromClientContext = ['clients','communications'].includes(page) && destinations.includes(page) &&
         (caps.central === true || (caps.role === 'market_operator' && caps.markets?.some(entry =>
           entry.market_code === message.orderMarket && ['client.read','dashboard.market.read','operations.read'].every(key => entry.capabilities?.includes(key)))));
-      if ((page === 'action' || fromClientContext) && (market === 'ALL' || market === message.orderMarket) &&
+      const fromOperationalContext = ['ops','cash'].includes(page) && destinations.includes(page) &&
+        (caps.central===true || (caps.role==='market_operator' && caps.markets?.some(entry =>
+          entry.market_code===message.orderMarket &&
+          ['dashboard.market.read','operations.read',...(page==='cash'?['finance.read']:[])].every(key=>entry.capabilities?.includes(key)))));
+      if ((page === 'action' || fromClientContext || fromOperationalContext) && (market === 'ALL' || market === message.orderMarket) &&
           message.type === 'km-v43-order-open' && destinations.includes('orders') &&
           typeof message.reference === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(message.reference) &&
           codes.includes(message.orderMarket) && (caps.central === true || caps.markets?.some(entry =>
@@ -878,7 +897,7 @@
       const host = document.createElement('section');
       host.dataset.v44Workspace = page;
       let atelierUrl = null;
-      const actionScope = page==='action'?market:null;
+      const actionScope = ['action','ops','cash'].includes(page)&&!(page==='cash'&&caps.role==='finance'&&!caps.financeMarkets?.length)?market:null;
       if(actionScope&&previous?.actionScope!==actionScope)previous=null;
       if (config.pricingAtelier) {
         const target = window.KomerceV44PostNavigation?.marketAtelierUrl(caps.role,destinations,caps,market);
@@ -901,7 +920,7 @@
         frame.className = 'integrated-frame';
         frame.src = atelierUrl || '/dashboards/v43/' + config.directory + '/index.html' + (page === 'hub' && config.context === 'hub'
           ? '?v44_scope=' + encodeURIComponent(market)
-          : page === 'action' ? '?v44_shell=1&v44_scope=' + encodeURIComponent(market)
+          : actionScope ? '?v44_shell=1&v44_scope=' + encodeURIComponent(actionScope)
           : page === 'orders' ? '?v44_records=1' : ['pilot','commerce','cash','ops','action','catalog'].includes(page) ? '?v44_shell=1' : '');
         frame.addEventListener('load', sendWorkspaceContext);
         workspacesByPage.set(page, { frame, atelierUrl, actionScope });
