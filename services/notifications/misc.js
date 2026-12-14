@@ -30,11 +30,14 @@ const {
 // milestone. They cannot send a repeated reminder or an external message.
 const CLIENT_ORDER_EVENTS = new Set([
   'reminder_h12','reminder_h36','backorder_reminder','preparation','shipped',
-  'in_transit','available','collected','partial_ship','exceptional_pickup_collected',
+  'in_transit','available','collected','partial_ship','exceptional_pickup_collected','backorder_cancelled',
 ]);
 async function notifyText(phone, message, event, orderId = null) {
   if (CLIENT_ORDER_EVENTS.has(event)) {
-    if (orderId) await require('../client-notification-service').reconcileOrderForId(orderId);
+    if (orderId) {
+      try { await require('../client-notification-service').reconcileOrderForId(orderId); }
+      catch (err) { log.error({err,order_id:orderId,event}, 'In-app notification projection deferred'); }
+    }
     return { ok: true, skipped: true, reason: 'in_app_only' };
   }
   if (!phone || !message) {

@@ -89,14 +89,18 @@ async function emitOrderMilestone({ dbClient, status, userId, orderId, orderRefe
     `UPDATE client_notifications
         SET status = 'resolved', resolved_at = COALESCE(resolved_at, NOW())
       WHERE user_id = $1 AND entity_type = 'order' AND entity_id = $2
-        AND event_key = ANY($3::text[]) AND event_key <> $4 AND status = 'open'`,
+        AND event_key = ANY($3::text[]) AND event_key <> $4 AND status = 'open'
+        AND EXISTS (SELECT 1 FROM orders o WHERE o.user_id=$1 AND o.id=$2
+                    AND (${CURRENT_EVENT_SQL})=$4)`,
     [userId, orderId, MILESTONE_EVENT_KEYS, milestone.eventKey]
   );
   const { rows } = await q.query(
     `INSERT INTO client_notifications (
        user_id, event_key, entity_type, entity_id, order_reference,
        severity, title, message, action_target, requires_ack
-     ) VALUES ($1, $2, 'order', $3, $4, $5, $6, $7, 'orders', TRUE)
+     ) SELECT $1, $2, 'order', $3, $4, $5, $6, $7, 'orders', TRUE
+     WHERE EXISTS (SELECT 1 FROM orders o WHERE o.user_id=$1 AND o.id=$3
+                   AND (${CURRENT_EVENT_SQL})=$2)
      ON CONFLICT (user_id, event_key, entity_type, entity_id) DO NOTHING
      RETURNING *`,
     [
@@ -178,10 +182,10 @@ async function reconcileOrderMilestonesForUser(userId, { dbClient, orderId = nul
   const title = milestones.map(m => 'WHEN ' + literals(m.eventKey) + ' THEN ' + literals(m.title)).join(' ');
   const message = milestones.map(m => {
     const [before,after] = m.message('__REF__').split('__REF__');
-    return 'WHEN '+literals(m.eventKey)+' THEN '+literals(before)+' || current.reference || '+literals(after);
+    return 'WHEN '+literals(m.eventKey)+' THEN '+literals(before)+' || projection.reference || '+literals(after);
   }).join(' ');
   await q.query(
-    `WITH current AS (
+    `WITH projection AS (
        SELECT o.user_id, o.id, o.reference, r.name AS relais_name,
               ${CURRENT_EVENT_SQL} AS event_key
        FROM orders o LEFT JOIN relais r ON r.id=o.relais_id
@@ -191,16 +195,16 @@ async function reconcileOrderMilestonesForUser(userId, { dbClient, orderId = nul
        user_id,event_key,entity_type,entity_id,order_reference,
        severity,title,message,action_target,requires_ack
      )
-     SELECT current.user_id,current.event_key,'order',current.id,current.reference,
-       CASE WHEN current.event_key IN ('order.cash_pending','order.pickup_ready') THEN 'urgent' ELSE 'important' END,
-       CASE current.event_key ${title} END,
-       CASE WHEN current.event_key='order.cash_pending' AND current.relais_name IS NOT NULL
-          THEN 'Commande ' || current.reference || ' : rendez-vous au relais ' || current.relais_name || ' pour régler votre commande en espèces et la confirmer.'
-            WHEN current.event_key='order.pickup_ready' AND current.relais_name IS NOT NULL
-          THEN 'Commande ' || current.reference || ' à retirer au relais ' || current.relais_name || '.'
-            ELSE CASE current.event_key ${message} END END,
+     SELECT projection.user_id,projection.event_key,'order',projection.id,projection.reference,
+       CASE WHEN projection.event_key IN ('order.cash_pending','order.pickup_ready') THEN 'urgent' ELSE 'important' END,
+       CASE projection.event_key ${title} END,
+       CASE WHEN projection.event_key='order.cash_pending' AND projection.relais_name IS NOT NULL
+          THEN 'Commande ' || projection.reference || ' : rendez-vous au relais ' || projection.relais_name || ' pour régler votre commande en espèces et la confirmer.'
+            WHEN projection.event_key='order.pickup_ready' AND projection.relais_name IS NOT NULL
+          THEN 'Commande ' || projection.reference || ' à retirer au relais ' || projection.relais_name || '.'
+            ELSE CASE projection.event_key ${message} END END,
        'orders',TRUE
-     FROM current WHERE current.event_key IS NOT NULL AND current.event_key=ANY($2::text[])
+     FROM projection WHERE projection.event_key IS NOT NULL AND projection.event_key=ANY($2::text[])
      ON CONFLICT (user_id,event_key,entity_type,entity_id) DO NOTHING`, values);
 }
 

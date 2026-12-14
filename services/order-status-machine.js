@@ -613,17 +613,8 @@ async function transitionOrderStatus({
     // projette rien ici ; la lecture client réconcilie après le commit depuis
     // orders.status. Sans transaction externe, le statut est déjà durable et
     // la projection best-effort peut être tentée immédiatement.
-    if (!dbClient && ['preparation', 'shipped', 'available'].includes(newStatus)) {
-      await clientNotifications.emitOrderMilestone({
-        dbClient: q,
-        status: newStatus,
-        userId: order.user_id,
-        orderId: order.id,
-        orderReference: order.reference,
-        relaisName: order.relais_name,
-      });
-    } else if (!dbClient && ['collected', 'cancelled', 'refunded'].includes(newStatus)) {
-      await clientNotifications.resolveOrderMilestones(order.id, { dbClient: q });
+    if (!dbClient && order.user_id) {
+      await clientNotifications.reconcileOrderMilestonesForUser(order.user_id, { dbClient:q, orderId:order.id });
     }
   } catch (notificationErr) {
     log.error({ err: notificationErr, order_id: orderId, status: newStatus }, 'Client notification projection failed; reconciliation will retry');

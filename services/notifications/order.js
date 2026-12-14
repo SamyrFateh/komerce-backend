@@ -19,12 +19,18 @@
 'use strict';
 
 const { reconcileOrderForId } = require('../client-notification-service');
+const log = require('../../utils/logger').child({ module: 'notification-order' });
+
+async function project(orderId) {
+  try { return await reconcileOrderForId(orderId); }
+  catch (err) { log.error({err, order_id:orderId}, 'In-app notification projection deferred to feed reconciliation'); }
+}
 
 // Compatibility facade. The committed order, not an event payload or a
 // parcel scan alone, decides which in-app milestone is eligible.
-async function notifyOrderCreated(order) { return reconcileOrderForId(order?.id); }
-async function notifyPaymentConfirmed(orderId) { return reconcileOrderForId(orderId); }
-async function notifyStatusChange(order) { return reconcileOrderForId(order?.id); }
-async function notifyCancellation(order) { return reconcileOrderForId(order?.id); }
+async function notifyOrderCreated(order) { return project(order?.id); }
+async function notifyPaymentConfirmed(orderId) { return project(orderId); }
+async function notifyStatusChange(order) { return project(order?.id); }
+async function notifyCancellation(order) { return project(order?.id); }
 
 module.exports = { notifyOrderCreated, notifyPaymentConfirmed, notifyStatusChange, notifyCancellation };
