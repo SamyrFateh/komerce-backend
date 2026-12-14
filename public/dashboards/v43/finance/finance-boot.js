@@ -59,6 +59,7 @@
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43FinanceViews.render(main, state, tab, pspMonth);
+    if(window.parent!==window&&state.scopes?.includes(state.market))window.parent.postMessage({type:'km-v43-finance-market',market:state.market},location.origin);
     mountCashPolicy();
     if (tab === 'Contre-écritures de garde') {
       const host=main.querySelector('#v43-custody-reversal-actions'),actions=window.V43CustodyReversalActions;
@@ -144,7 +145,8 @@
     const focused=query?.get('recette')==='G11';
     const market=focused?query.get('market'):null,settlement=focused?query.get('settlement'):null,deposit=focused?query.get('deposit'):null;
     if(focused&&(!/^[A-Z]{2}$/.test(market||'')||Boolean(settlement)===Boolean(deposit)||settlement&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(settlement)||deposit&&!/^[A-Za-z0-9_-]{1,80}$/.test(deposit))){denied();return;}
-    state = await window.V43FinanceAdapter.load(fetchJson, focused?{market}:{});
+    const requested=window.parent!==window&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search||'').get('v44_scope'):null;
+    state = await window.V43FinanceAdapter.load(fetchJson, focused?{market}:/^[A-Z]{2}$/.test(requested||'')?{market:requested}:{});
     if (state.denied) { denied(); return; }
     if(focused){
       if(state.market!==market||!window.V43FinanceAdapter.scopesFor(state.caps).includes(market)){denied();return;}
@@ -171,7 +173,14 @@
     }
     draw();
     document.addEventListener('click', async ev => {
-      if (busy || posting || legacyLoading) return;
+      if (busy || posting || legacyLoading || !state || state.denied) return;
+      const order=ev.target.closest?.('[data-finance-order-ref]');
+      if(order){
+        const reference=order.dataset.financeOrderRef;
+        if(main.contains(order)&&window.parent!==window&&window.V43FinanceViews.canOpenOrder(state,reference))
+          window.parent.postMessage({type:'km-v43-order-open',reference,orderMarket:state.market},location.origin);
+        return;
+      }
       const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
       if (nav) { window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin); return; }
       const metric = ev.target.closest && ev.target.closest('[data-km-metric]');
