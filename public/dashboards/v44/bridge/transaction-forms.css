@@ -621,3 +621,44 @@ html[data-v44-physical-post="hub"] #app [data-v44-hub-dossier-tasks] button{min-
 [data-v44-shipping-reader] .v44-transport-menu:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 [data-v44-shipping-reader] .v44-transport-menu button[aria-pressed=true]{background:#17624f;color:white}
 @media(max-width:767px){[data-v44-shipping-reader] .v44-post-detail .v4-form{grid-template-columns:minmax(0,1fr)}}
+
+
+/* P1: contextual Hub controls; never alter the native horizontal lanes. */
+html[data-v44-physical-post="hub"] #app[data-v44-hub-reading] .scannerbar,
+html[data-v44-physical-post="hub"] body:has(#app[data-v44-hub-reading]) #scanDock {
+  display:none!important;
+}
+[data-v44-hub-aux-task] {border-top:1px solid #dfe5ec;padding:8px 0;}
+[data-v44-hub-aux-task] > summary {cursor:pointer;font-weight:650;padding:6px 0;}
+[data-v44-hub-aux-task] > [data-wform] {margin:8px 0 0;}
+[data-v44-hub-aux-task] > [data-wform] > h3[hidden] {display:none!important;}
+
+/* Relay: the collapsed register is a compact row, not three KPI cards.
+   Expanded details keep the original controls, proof and identity handling. */
+[data-v44-relay-tracking] .v44-counter-register {display:grid;gap:0;}
+[data-v44-relay-tracking] .v44-counter-register .relay-order-card {
+  margin:0;padding:0;border:0;border-bottom:1px solid #dce4ec;border-radius:0;background:transparent;
+}
+[data-v44-relay-tracking] .v44-counter-register .v44-physical-dossier {
+  border:0;border-radius:0;padding:0;margin:0;
+}
+[data-v44-relay-tracking] .v44-counter-register .v44-tracking-heading {
+  display:grid;grid-template-columns:minmax(170px,1.3fr) minmax(230px,1.3fr) minmax(140px,1fr) minmax(120px,1fr);
+  gap:10px;align-items:center;padding:10px 6px;min-height:44px;
+}
+[data-v44-relay-tracking] .v44-counter-counts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+[data-v44-relay-tracking] .v44-counter-count {display:flex;flex-direction:column;gap:2px;min-width:0;}
+[data-v44-relay-tracking] .v44-counter-count strong {font-variant-numeric:tabular-nums;font-size:14px;}
+[data-v44-relay-tracking] .v44-counter-next {color:#185f59;font-weight:600;}
+[data-v44-relay-tracking] .v44-counter-register details[open] {background:#fff;}
+[data-v44-relay-tracking] .v44-counter-register details[open] > :not(summary) {margin:8px 10px;}
+@media(max-width:900px) {
+  [data-v44-relay-tracking] .v44-counter-register .v44-tracking-heading {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;
+  }
+  [data-v44-relay-tracking] .v44-counter-counts {grid-column:1/-1;grid-row:2;}
+}
+@media(max-width:480px) {
+  [data-v44-relay-tracking] .v44-counter-register .v44-tracking-heading {grid-template-columns:minmax(0,1fr);}
+  [data-v44-relay-tracking] .v44-counter-counts {grid-column:auto;grid-row:auto;}
+}
