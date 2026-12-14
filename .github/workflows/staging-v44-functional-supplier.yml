@@ -1,4 +1,4 @@
-name: V44 targeted supplier cleanup recovery
+name: V44 native supplier functional and responsive proof
 on:
   push:
     branches: [gpt/v44-staging-functional-forms]
@@ -18,7 +18,7 @@ jobs:
       KOMERCE_ENV: staging
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       EXPECTED_RAILWAY_ENVIRONMENT: staging
-      EXPECTED_DEPLOY_SHA: 929f6fd397e77d3b91b39afe56c41002845404e4
+      EXPECTED_DEPLOY_SHA: efd5d4f298b4ef7593257208ce7e62ecbb631896
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
       PGOPTIONS: '-c default_transaction_read_only=on'
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
@@ -40,13 +40,13 @@ jobs:
           const {confirmTarget}=require('./scripts/recette/target-guard');
           const origin=process.env.STAGING_BASE_URL;
           const sha=process.env.EXPECTED_DEPLOY_SHA;
-          const marker='RECETTE-V44-49418927108-1'; // recovery only, exact previous run
+          const marker='RECETTE-V44-'+process.env.GITHUB_RUN_ID+'-'+process.env.GITHUB_RUN_ATTEMPT;
           const name=marker+'-FOURNISSEUR', revised=name+'-MODIFIE';
           const contact='Contact fictif '+marker;
           const base='/api/admin/workspaces/sourcing/suppliers';
           const out='v44-functional-supplier-proof';
           fs.mkdirSync(out,{recursive:true});
-          const report={sha,marker,role:'admin',scope:'global_sourcing',supplierCountry:'KM',legacyForm:true,steps:[],writes:[],failures:[],cleanup:{status:'NOT_STARTED'}};
+          const report={sha,marker,role:'admin',scope:'global_sourcing',supplierCountry:'KM',legacyForm:false,steps:[],writes:[],failures:[],cleanup:{status:'NOT_STARTED'}};
           let browser,ctx,page,owned=null,phase='read',blocked=false,cleanupSafe=false;
           const record=(step,extra={})=>{report.steps.push({step,...extra});fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2));};
           const capture=async step=>{await page.screenshot({path:out+'/'+step+'.png',animations:'disabled',timeout:15000});record(step);};
@@ -78,11 +78,25 @@ jobs:
             return r;
           }
           async function loadForm(){
-            await page.goto('/admin/workspaces/sourcing?mode=partners',{waitUntil:'domcontentloaded',timeout:30000});
-            await page.locator('[data-workspace-action="create-supplier"]').waitFor({state:'visible',timeout:25000});
+            const response=await page.goto('/admin#page=pilot&market=KM',{waitUntil:'domcontentloaded',timeout:30000});
+            assert.equal(response.headers()['x-admin-generation'],'v44-r0','NOT_V44');
+            await page.locator('#v44-r0-curtain').waitFor({state:'detached',timeout:30000});
+            const entry=page.locator('[data-v44-post-sidebar]').getByText('Sourcing & import',{exact:true});
+            if(await entry.count()&&await entry.first().isVisible())await entry.first().click();
+            else{
+              const link=page.getByText('Sourcing & import',{exact:true}).filter({visible:true});
+              assert.ok(await link.count(),'SOURCING_MENU_NOT_VISIBLE');
+              await link.first().click();
+            }
+            const control=page.locator('#main').getByText(/^(Portefeuille( fournisseurs)?|Fournisseurs)$/i,{exact:true}).filter({visible:true});
+            await control.first().waitFor({state:'visible',timeout:20000});
+            await control.first().click();
+            await page.locator('[data-v44-supplier-registry] [data-workspace-action="create-supplier"]').waitFor({state:'visible',timeout:25000});
+            assert.equal(new URL(page.url()).pathname,'/admin','LEGACY_SHELL_REAPPEARED');
+            assert.ok(await page.locator('[data-v44-post-sidebar]').isVisible(),'V44_SHELL_NOT_VISIBLE');
           }
           const form=()=>page.locator('[data-sourcing-supplier-panel]:not([hidden]) [data-sourcing-supplier-form]');
-          const exactRow=()=>page.locator('tr').filter({has:page.getByRole('cell',{name:owned.partner_ref,exact:true})});
+          const exactRow=()=>page.locator('[data-v44-supplier-registry] tr').filter({has:page.getByRole('button',{name:owned.partner_ref,exact:true})});
           async function postViaUI(path,action){
             const pending=page.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='POST',{timeout:20000});
             await action();
@@ -126,12 +140,9 @@ jobs:
             assert.equal(checks[0].convalidated,true,'PARTNER_CHECK_NOT_VALIDATED');
             for(const type of ['relais_simple','relais_showroom','partenaire_avance','atelier_couture','artisan_retouche','franchise_s5','sourcing'])assert.ok(checks[0].definition.includes("'"+type+"'"),'PARTNER_CHECK_TYPE_MISSING_'+type);
             record('partner-type-check-staging-confirmed');
-            const recovery=await fixture(revised);
-            assert.equal(recovery.id,'9075bac2-ee2d-4f20-aa3f-6ff36ac7ab65','RECOVERY_EXACT_ID');
-            assert.equal(recovery.partner_ref,'KPT-000003','RECOVERY_EXACT_REF');
-            assert.equal(Number(recovery.lead_time_days),7,'RECOVERY_EXACT_DELAY');
+            assert.equal((await fixtureRows()).length,0,'FIXTURE_PREFIX_ALREADY_USED');
             cleanupSafe=true;
-            record('staging-sha-db-and-exact-recovery-fixture-confirmed');
+            record('staging-sha-db-and-unused-marker-confirmed');
             browser=await chromium.launch();
             ctx=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900},serviceWorkers:'block',deviceScaleFactor:1});
             assert.ok(process.env.E2E_ADMIN_EMAIL&&process.env.E2E_ADMIN_PASSWORD,'ADMIN_CREDENTIALS_MISSING');
@@ -143,7 +154,88 @@ jobs:
             assert.equal(caps.role,'admin','ROLE_MISMATCH');
             assert.equal(caps.sourcingWrite,true,'SOURCING_AUTHORITY_MISSING');
             assert.ok(caps.destinations.includes('sourcing'),'SOURCING_DESTINATION_MISSING');
-            record('recovery-only-no-create-or-update');
+            page=await ctx.newPage();
+            page.on('response',r=>{if(new URL(r.url()).origin===origin&&r.status()===429)blocked=true;});
+            await ctx.route('**/*',async route=>{
+              const req=route.request(),u=new URL(req.url()),method=req.method();
+              if(blocked||u.origin!==origin&&['http:','https:'].includes(u.protocol))return route.abort();
+              if(['GET','HEAD','OPTIONS'].includes(method)){
+                if(u.pathname==='/api/admin/economic/executive')return route.abort();
+                return route.continue();
+              }
+              let body;
+              try{body=req.postDataJSON();}catch{}
+              const keys=Object.keys(body||{}).sort().join(',');
+              const create=phase==='create'&&method==='POST'&&u.pathname===base&&keys==='contact_name,country_code,name'&&body.name===name&&body.country_code==='KM'&&body.contact_name===contact;
+              const update=phase==='update'&&owned&&method==='POST'&&u.pathname===base+'/'+encodeURIComponent(owned.partner_ref)+'/update'&&keys==='lead_time_days,name'&&body.name===revised&&body.lead_time_days===7;
+              if((create||update)&&u.origin===origin){
+                phase='read';report.writes.push({method,path:u.pathname,kind:create?'create':'update'});return route.continue();
+              }
+              report.failures.push({code:'UNEXPECTED_BROWSER_WRITE_BLOCKED',method,path:u.pathname});
+              return route.abort();
+            });
+            await loadForm();
+            await page.locator('[data-workspace-action="create-supplier"]').click();
+            await form().waitFor({state:'visible'});
+            await capture('01-formulaire-vide');
+            assert.equal(await form().locator('[data-supplier-field="country_code"]').getAttribute('list'),'v44-supplier-country-suggestions');
+            assert.equal(await form().locator('[data-supplier-field="country_code"]').inputValue(),'','NO_IMPLICIT_SUPPLIER_COUNTRY');
+            // Empty name must not send a mutation. Invalid ISO code also fails locally.
+            await form().locator('[data-workspace-action="submit-supplier"]').click();
+            await form().locator('[data-supplier-feedback]').getByText('Le nom du fournisseur est obligatoire.',{exact:true}).waitFor({state:'visible',timeout:5000});
+            assert.equal(report.writes.length,0);
+            await capture('02-nom-obligatoire');
+            await form().locator('[data-supplier-field="name"]').fill(name);
+            await form().locator('[data-supplier-field="country_code"]').fill('K');
+            await form().locator('[data-workspace-action="submit-supplier"]').click();
+            await form().locator('[data-supplier-feedback]').getByText('Code pays invalide : deux lettres sont attendues.',{exact:true}).waitFor({state:'visible',timeout:5000});
+            assert.equal(report.writes.length,0);
+            await capture('03-pays-invalide');
+            await form().locator('[data-supplier-field="country_code"]').fill('KM');
+            await form().locator('[data-supplier-field="contact_name"]').fill(contact);
+            await capture('04-formulaire-renseigne');
+            await target();phase='create';
+            await postViaUI(base,()=>form().locator('[data-workspace-action="submit-supplier"]').click());
+            await fixture(name);
+            assert.equal(owned.is_active,true);
+            record('creation-pg-confirmed',{reference:owned.partner_ref});
+            await exactRow().waitFor({state:'visible',timeout:25000});
+            await capture('05-fournisseur-enregistre');
+            await loadForm();
+            await exactRow().waitFor({state:'visible',timeout:25000});
+            await capture('06-relecture-apres-rechargement');
+            await exactRow().locator('[data-workspace-action="update-supplier"]').click();
+            await form().waitFor({state:'visible'});
+            await form().locator('[data-supplier-field="name"]').fill(revised);
+            await form().locator('[data-supplier-field="lead_time_days"]').fill('7');
+            await capture('07-modification-renseignee');
+            await target();phase='update';
+            await postViaUI(base+'/'+encodeURIComponent(owned.partner_ref)+'/update',()=>form().locator('[data-workspace-action="submit-supplier"]').click());
+            await fixture(revised);
+            assert.equal(Number(owned.lead_time_days),7,'DELAY_NOT_PERSISTED');
+            await loadForm();
+            await exactRow().getByRole('cell',{name:revised,exact:true}).waitFor({state:'visible',timeout:25000});
+            await capture('08-modification-relue');
+            const search=page.locator('[data-v44-supplier-registry] input[type=search]');
+            await search.fill('NO-MATCH-'+marker);
+            assert.equal(await exactRow().isVisible(),false,'FILTER_NO_MATCH');
+            await search.fill(owned.partner_ref);
+            assert.equal(await exactRow().isVisible(),true,'FILTER_EXACT_REFERENCE');
+            await exactRow().getByRole('button',{name:owned.partner_ref,exact:true}).click();
+            await form().waitFor({state:'visible'});
+            assert.equal(await form().locator('[data-supplier-field="name"]').inputValue(),revised,'EXACT_REFERENCE_EDITOR');
+            await capture('09-desktop-reference-editor');
+            await page.setViewportSize({width:390,height:844});
+            // Test real responsive shell + editor without mutation.
+            const metrics=await form().evaluate(el=>({width:el.getBoundingClientRect().width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,fields:[...el.querySelectorAll('input,button')].filter(n=>!!n.getClientRects().length).map(n=>({height:n.getBoundingClientRect().height,width:n.getBoundingClientRect().width})),doc:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth}));
+            report.mobile=metrics;
+            await capture('10-mobile-editor');
+            assert.ok(metrics.scrollWidth<=metrics.clientWidth+1&&metrics.doc<=metrics.viewport+1,'MOBILE_OVERFLOW');
+            assert.ok(metrics.fields.every(n=>n.height>=43.5),'MOBILE_TARGET_TOO_SMALL');
+            await form().locator('[data-workspace-action="cancel-supplier"]').click();
+            await capture('11-mobile-register');
+            await page.setViewportSize({width:1440,height:900});
+            record('native-v44-functional-and-responsive-assertions-confirmed');
           })().catch(e=>{report.failures.push({code:'FUNCTIONAL_SUPPLIER_FAILED',message:String(e.message).slice(0,200)});process.exitCode=1;})
           .finally(async()=>{
             phase='read';
@@ -168,7 +260,7 @@ jobs:
               assert.equal(left.n,0,'CLEANUP_ROW_REMAINS');
               report.cleanup={...report.cleanup,status:'DELETED_AND_PG_CONFIRMED',http:response.status()};
               record('cleanup-confirmed');
-              if(page&&!page.isClosed()){await loadForm();assert.equal(await page.getByRole('cell',{name:r.partner_ref,exact:true}).count(),0,'CLEANUP_STALE_UI');await capture('09-registre-apres-nettoyage');}
+              if(page&&!page.isClosed()){await page.setViewportSize({width:1440,height:900});await loadForm();assert.equal(await page.getByRole('button',{name:r.partner_ref,exact:true}).count(),0,'CLEANUP_STALE_UI');await capture('12-registre-apres-nettoyage');}
             }catch(e){report.cleanup={...report.cleanup,status:'RESIDUAL_REQUIRES_REVIEW',reason:String(e.message).slice(0,200)};report.failures.push({code:'CLEANUP_NOT_PROVEN'});process.exitCode=1;}
             finally{fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2));if(browser)await browser.close();await db.pool.end();}
           });
