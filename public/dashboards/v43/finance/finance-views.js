@@ -15,6 +15,16 @@
   const st = s => (s == null ? NP : esc(STATE[s] || s));
   const tbl = (cols, rows) => '<div class="sheet"><table class="table"><thead><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + cols.length + '">Aucune ligne</td></tr>') + '</tbody></table></div>';
   const panel = components.panel;
+  const isV44Shell=()=>root.parent!==root&&root.location&&new URLSearchParams(root.location.search||'').get('v44_shell')==='1';
+  function canOpenOrder(s,reference){
+    if(typeof reference!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(reference)||!/^[A-Z]{2}$/.test(s.market||'')||!s.caps?.destinations?.includes('orders'))return false;
+    const authorized=s.caps.role==='admin'&&s.caps.central===true||s.caps.role==='market_operator'&&s.caps.markets?.some(m=>m.market_code===s.market&&['finance.read','dashboard.market.read','operations.read'].every(k=>m.capabilities?.includes(k)));
+    if(!authorized)return false;
+    const w=s.workspace?.market===s.market?s.workspace:null;
+    return [w?.uncollected,w?.collections,s.refunds?.rows].some(rows=>Array.isArray(rows)&&rows.some(row=>row.order===reference));
+  }
+  const orderLink=(s,ref)=>isV44Shell()&&canOpenOrder(s,ref)
+    ? '<button type="button" class="link km-record-identity" data-finance-order-ref="'+esc(ref)+'" data-order-market="'+esc(s.market)+'">'+esc(ref)+'</button>' : esc(ref);
   const np = (msg) => '<div class="note" data-projection="non-projete">Non projeté : ' + esc(msg) + '</div>';
   const kpi = (l, v, sub) => '<div class="card"><div class="label">' + esc(l) + '</div><b>' + v + '</b>' + (sub ? '<div class="muted">' + esc(sub) + '</div>' : '') + '</div>';
   function journal(s) {
@@ -42,7 +52,7 @@
   }
   function rapprochements(s) {
     const w = s.workspace, parts = [];
-    if (w) { const r = w.reconciliation; parts.push(panel('Rapprochement du cash', '<div class="grid">' + kpi('Attendu', mon(r.expected)) + kpi('Encaissé', mon(r.collected)) + kpi('Écart de collecte', mon(r.gap), 'Calculé par le serveur') + kpi('En attente de dépôt', mon(r.awaiting)) + '</div>')); parts.push(panel('Commandes cash non encaissées', tbl(['Commande', 'Montant', 'État', 'Créée', 'Relais'], w.uncollected.map(u => [esc(u.order), mon(u.amount), esc(u.status || '—'), day(u.at), esc(u.relay || '—')])))); }
+    if (w) { const r = w.reconciliation; parts.push(panel('Rapprochement du cash', '<div class="grid">' + kpi('Attendu', mon(r.expected)) + kpi('Encaissé', mon(r.collected)) + kpi('Écart de collecte', mon(r.gap), 'Calculé par le serveur') + kpi('En attente de dépôt', mon(r.awaiting)) + '</div>')); parts.push(panel('Commandes cash non encaissées', tbl(['Commande', 'Montant', 'État', 'Créée', 'Relais'], w.uncollected.map(u => [orderLink(s,u.order), mon(u.amount), esc(u.status || '—'), day(u.at), esc(u.relay || '—')])))); }
     const rc = s.journal.reconciliation;
     parts.push(s.rights.journal ? (rc ? panel('Journal contre sources', tbl(['Contrôle', 'Journal', 'Source', 'Résultat'], rc.checks.map(c => [esc(c.name || '—'), num(c.journal), num(c.source), c.ok ? 'Concordant' : 'Écart à traiter']))) : panel('Journal contre sources', np('lecture non fournie.'))) : panel('Journal contre sources', np('non accessible à ce rôle.')));
     return parts.join('');
@@ -83,7 +93,7 @@
       + panel('Contrôle des réceptions', tbl(['Référence', 'État', 'Reçu', 'Contrôlé', 'Écart', 'Motif'], w.transfers.map(t => [esc(t.ref || '—'), st(t.status), mon(t.received), mon(t.controlled), mon(t.discrepancy), esc(t.refusal || '—')])))
       + panel('Garde par détenteur', tbl(['Détenteur', 'Rôle', 'Garde', 'Depuis', 'Plafond', 'Retard'], w.holders.map(h => [esc(h.name || '—'), esc(h.role || '—'), mon(h.balance), day(h.since), h.overCeiling ? 'Au-dessus' : 'Dans la limite', h.overdue ? 'En retard' : 'À jour'])))
       + panel('Dépôts historiques', tbl(['Référence', 'Montant', 'Mode', 'État', 'Date', 'Relais', 'Agent'], w.deposits.map(d => [esc(d.ref), mon(d.amount), esc(d.method || '—'), st(d.status), day(d.at), esc(d.relay || '—'), esc(d.agent || '—')])))
-      + panel('Encaissements', tbl(['Commande', 'Montant', 'Date', 'Relais'], w.collections.map(c => [esc(c.order), mon(c.amount), day(c.at), esc(c.relay || '—')])));
+      + panel('Encaissements', tbl(['Commande', 'Montant', 'Date', 'Relais'], w.collections.map(c => [orderLink(s,c.order), mon(c.amount), day(c.at), esc(c.relay || '—')])));
   }
   function pspBody(s, period, simpleTable, cols) {
     if (!s.rights.central) return np('les transactions PSP sont réservées à la finance centrale.');
@@ -107,7 +117,7 @@
       ? '<p class="muted">Événements de remboursement finalisés · ' + day(r.from) + ' au ' + day(r.to)
         + (r.timezone ? ' · ' + esc(r.timezone) : '') + '. Montants de diagnostic KMF du serveur, pas des montants natifs du payeur.</p>'
         + '<div class="grid">' + kpi('Nombre finalisé', esc(r.count)) + kpi('Total finalisé (base KMF)', mon(r.total)) + '</div>'
-        + tbl(['Commande', 'Montant (base KMF)', 'Mode', 'Finalisé'], r.rows.map(x => [esc(x.order), mon(x.amount), esc(x.method), day(x.at)]))
+        + tbl(['Commande', 'Montant (base KMF)', 'Mode', 'Finalisé'], r.rows.map(x => [orderLink(s,x.order), mon(x.amount), esc(x.method), day(x.at)]))
         + '<p class="muted">' + esc(r.rows.length) + ' sur ' + esc(r.count) + ' remboursements finalisés · 20 derniers maximum.</p>'
       : np('lecture des remboursements finalisés indisponible pour ce marché.'));
   }
@@ -311,6 +321,6 @@
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
     if (slot) slot.innerHTML = other; else el.innerHTML += other;
   }
-  const api = { render, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing, postContext, financePostGroups };
+  const api = { render, canOpenOrder, orderLink, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing, postContext, financePostGroups };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);
