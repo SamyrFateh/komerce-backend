@@ -78,6 +78,15 @@
       if (!slot) return;
       if (savSlot) { slot.replaceWith(savSlot); return; }
       savSlot = slot;
+      // Single canonical G8 cash-handoff entry; no monetary writer in SAV.
+      // The standalone G8 screen rechecks the authenticated relay and activation flags.
+      const refundLink=document.createElement('a');
+      refundLink.href='/g8-remboursements.html';refundLink.target='_top';
+      refundLink.className='kmc-link-primary';refundLink.dataset.g8RefundLink='true';
+      refundLink.textContent='Remboursements espèces autorisés';
+      refundLink.addEventListener('click',event=>{if(savWritePending){event.preventDefault();tell('Terminez le geste SAV en cours.',true);}});
+      const actions=document.createElement('div');actions.className='v44-sav-actions';actions.append(refundLink);
+      const returnHost=document.createElement('div');slot.append(actions,returnHost);
       const scoped = {
           fetch: (url, options) => {
             // KOMERCE_SAV_SRCDOC_ORIGIN: location.origin is null in about:srcdoc.
@@ -90,7 +99,7 @@
             return fetch(path.href, { ...options, credentials: 'same-origin' });
           },
       };
-      savRenderer(slot, savUI, document, {
+      savRenderer(returnHost, savUI, document, {
         embedded: true, // KOMERCE_SAV_EMBEDDED_LOOKUP
         fetch: async (url, options) => {
           const writing = String(options?.method || 'GET').toUpperCase() !== 'GET';

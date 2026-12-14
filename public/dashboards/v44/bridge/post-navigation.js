@@ -166,6 +166,7 @@
       ['funds','Caisse & dépôts','relay-funds'],
       ['history','Historique','relay-history'],
     ].map(([id,label,view])=>({id,label,page:allowed.has('relay')?'relay':null,view:allowed.has('relay')?view:null}));
+    if(role==='support')return [['followup','Suivi Hub (lecture)','hub'],['help','Aide & procédures','docs']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='sourcing')return [
       ['post','Mon poste','sourcing-work'],
       ['operations','Mes opérations','sourcing-overview'],
@@ -201,7 +202,7 @@
   function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
     const doc = nav.ownerDocument;
     const allowed = new Set(destinations);
-    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !(role==='finance' && k==='cash') && !(role==='sourcing' && k==='sourcing') && !(role==='agent_transitaire' && k==='shipping'))})).filter(g=>g.keys.length);
+    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !(role==='finance' && k==='cash') && !(role==='sourcing' && k==='sourcing') && !(role==='agent_transitaire' && k==='shipping') && !(role==='support' && ['hub','docs'].includes(k)))})).filter(g=>g.keys.length);
     const active = groups.find(g=>g.keys.includes(page)) || groups[0];
     const sidebar = doc.createElement('section');
     sidebar.dataset.v44PostSidebar = '';
