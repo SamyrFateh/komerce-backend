@@ -480,6 +480,9 @@
           global.KomerceCanonicalNavigation.syncContext({ market: resolved.marketCode });
         }
         selectedMarket = resolved.marketCode;
+        if (isV44PricingEmbedded() && /^[A-Z]{2}$/.test(selectedMarket || '')) {
+          global.parent.postMessage({type:'km-v44-atelier-market',market:selectedMarket},global.location.origin);
+        }
         description.textContent = scopeDescription(selectedMarket);
         if (placeholderOption && typeof select.removeChild === 'function') {
           select.removeChild(placeholderOption);
