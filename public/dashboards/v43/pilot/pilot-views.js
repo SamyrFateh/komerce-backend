@@ -22,14 +22,19 @@
   }
   // V44 Direction uses the same validated GET projection; the frozen V43
   // reference remains unchanged outside the V44 shell.
+  // Display only: remove redundant KMF fractional zeroes, never round or
+  // coerce the projected amount. The canonical reader keeps the full value.
+  const compactKmf=value=>typeof value==='string'?value.replace(/,([0-9]+) KMF$/,(all,fraction)=>{
+    const significant=fraction.replace(/0+$/,'');return (significant?','+significant:'')+' KMF';
+  }):value;
   function direction(s,E) {
     const rights=new Set(s.caps?.destinations||[]);
     const jump=(page,label)=>rights.has(page)?'<button type="button" class="link" data-km-nav="'+esc(page)+'">'+esc(label)+'</button>':'';
     const panel=(name,body)=>'<section class="panel"><h2>'+esc(name)+'</h2>'+body+'</section>';
     const destinations={action:'Voir les alertes',orders:'Voir les commandes',ops:'Voir la chaîne',commerce:'Voir les ventes',cash:'Voir la finance',eco:'Voir le résultat économique'};
-    const card=(label,value,note,page)=>'<div class="card v4-kpi"><div class="label">'+esc(label)+'</div><div class="value">'+esc(value)+'</div><div class="muted">'+esc(note)+'</div>'+jump(page,destinations[page]||'Consulter')+'</div>';
+    const card=(label,value,note,page)=>'<div class="card v4-kpi"><div class="label">'+esc(label)+'</div><div class="value">'+esc(compactKmf(value))+'</div><div class="muted">'+esc(note)+'</div>'+jump(page,destinations[page]||'Consulter')+'</div>';
     const band=(name,note)=>'<div class="v4-period"><h2>'+esc(name)+'</h2><span class="muted">'+esc(note)+'</span></div>';
-    const money=(entry)=>entry?.value==null||!entry.unit?'Non projeté':R().fmt(entry.value,entry.unit);
+    const money=(entry)=>entry?.value==null||!entry.unit?'Non projeté':compactKmf(R().fmt(entry.value,entry.unit));
     const count=(entry)=>entry?.value==null?'Non projeté':entry.value;
     const table=(headers,rows)=>'<div class="sheet km-business-register"><table class="table km-business-table"><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((cell,i)=>'<td data-label="'+esc(headers[i])+'">'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
     const marketOperator=s.role==='market_operator';
