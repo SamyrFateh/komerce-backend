@@ -29,9 +29,9 @@
       const form = row.held
         ? box('releaseCustoms', 'Lever la retenue de ' + escape(row.ref), hidden('reference', row.ref) + input('note', 'Note (facultative)', 'maxlength="500"'), 'Libérer la retenue')
         : box('holdCustoms', 'Retenir ' + escape(row.ref), hidden('reference', row.ref) + input('reason', 'Motif de retenue', 'required minlength="3" maxlength="500"'), 'Placer en retenue');
-      return '<li data-customs-ref="' + escape(row.ref) + '">' + escape(row.ref) + ' · ' + (row.held ? 'Retenu' + (row.holdReason ? ' (' + escape(row.holdReason) + ')' : '') : 'Non retenu') + (supervise ? '<details name="v44-customs-supervision"><summary>Ouvrir le dossier</summary>'+form+'</details>' : '') + '</li>';
+      return '<tr data-customs-ref="' + escape(row.ref) + '"><td>'+escape(row.ref)+'</td><td>'+escape(row.journey||'Non projeté')+'</td><td><strong>'+(row.held?'Retenu':'Non retenu')+'</strong></td><td>'+escape(row.holdReason||'—')+'</td><td>'+(supervise ? '<details name="v44-customs-supervision"><summary>'+(row.held?'Lever la retenue':'Retenir le dossier')+'</summary>'+form+'</details>' : 'Consultation')+'</td></tr>';
     });
-    return '<section><h3>Retenue en douane · Responsable marché</h3><p>La levée de retenue ne constitue pas une mainlevée douanière.</p>' + (rows.length ? '<ul>' + rows.join('') + '</ul>' : '<p>Aucun dossier de douane actif.</p>') + '</section>';
+    return '<section class="v44-customs-supervision"><h2>Retenues douanières</h2><p class="muted">La levée de retenue ne constitue pas une mainlevée douanière.</p>' + (rows.length ? '<div class="v44-history-table-wrap"><table class="v44-business-table"><thead><tr><th scope="col">Dossier</th><th scope="col">Expédition</th><th scope="col">Retenue</th><th scope="col">Motif</th><th scope="col">Action autorisée</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : '<p>Aucun dossier de douane actif.</p>') + '</section>';
   };
   const owner = {
     hub_ready: 'Agent Hub', handed_over: 'Agent transitaire', forwarder_received: 'Agent transitaire',
