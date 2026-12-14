@@ -165,7 +165,7 @@
       return;
     }
     if (state.role === 'finance' && state.caps?.financePosting === true) tab = 'À valider';
-    if (state.role === 'agent_relais' && new URLSearchParams(location.search).get('v44_shell') === '1') {
+    if (state.role === 'agent_relais' && typeof location !== 'undefined' && new URLSearchParams(location.search).get('v44_shell') === '1') {
       tab = 'Garde cash';
       await loadCurrent();
     }
