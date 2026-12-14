@@ -4,7 +4,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const BASE='http://127.0.0.1:3917';
-const SELECTOR='a[href],button,summary,[role=tab],[role=link],select';
+const SELECTOR='a[href],button,summary,[role=tab],[role=link],[role=button],select';
 const stable=s=>crypto.createHash('sha256').update(JSON.stringify(s)).digest('hex').slice(0,20);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function classify(c){
@@ -21,10 +21,12 @@ function classify(c){
  if(c.inForm||a['data-w']!==undefined||a.type==='submit'||/déconnect|scanner|identité|confirmer|valider le|enregistrer|supprimer|annuler la|payer|rembourser|créer|envoyer|prendre en charge|résoudre|reporter/i.test(label))return 'BUSINESS_ACTION_NOT_EXECUTED';
  if(a['data-do']==='view'||a['data-do']==='open'||a['data-do']==='v43-tab')return 'NAVIGATION';
  if(['back','next','previous','retry'].includes(a['data-record-command']))return 'NAVIGATION';
- if(['tab','product','status','market-tab','back','page'].includes(a['data-catalog-action']))return 'NAVIGATION';
+ if(['registry','taxonomy','product','status','market-tab','back','page','reset'].includes(a['data-catalog-read']))return 'NAVIGATION';
+ if(['tab','run','source','history','population','item','action-item','back','page'].includes(a['data-sl']))return 'NAVIGATION';
+ if(c.classes?.some(k=>['kmc-v13-nav-button','kmc-v7-family','v44-object-link'].includes(k)))return 'NAVIGATION';
  if(a['data-km-click']&&/^(?:changePage|kmOpenDomain|shippingStation)\('[a-z_-]+'\)$/.test(a['data-km-click']))return 'NAVIGATION';
  if(a['data-km-nav']!==undefined||a.role==='tab'||[
- 'data-v44-mock-entry','data-v44-shipping-entry','data-v44-mobile-entry','data-hub-post-view','data-hub-task','data-v44-transport-view','data-v44-transport-filter','data-v44-customs-filter','data-v44-journey-ref','data-record-tab','data-record-ref','data-catalog-tab','data-catalog-ref','data-ops-phase','data-v43-signal','data-pilot-market','data-tab','data-counter-order'
+ 'data-v44-mock-entry','data-v44-shipping-entry','data-v44-mobile-entry','data-hub-post-view','data-hub-task','data-v44-transport-view','data-v44-transport-filter','data-v44-customs-filter','data-v44-journey-ref','data-record-tab','data-record-ref','data-b4-open','data-record-po','data-catalog-tab','data-catalog-ref','data-catalog-queue-page','data-ops-phase','data-v43-signal','data-pilot-market','data-tab','data-counter-order','data-open-cost-detail','data-cockpit-select-product','data-cockpit-view-all'
  ].some(k=>a[k]!==undefined))return 'NAVIGATION';
  if(c.navContext||/^(ouvrir|voir|consulter|détail|retour|suivant|précédent|historique|rechercher|afficher|plus|moins|liste|menu)\b/i.test(label))return 'UNVERIFIED_CONTROL';
  return 'OTHER_CONTROL_NOT_EXECUTED';
@@ -35,7 +37,7 @@ function inspectDom(selector){
   if(!vis(n))return null;
   const attrs=Object.fromEntries([...n.attributes].filter(a=>a.name.startsWith('data-')||['href','id','type','role','download','aria-label','aria-current','aria-pressed','aria-selected'].includes(a.name)).map(a=>[a.name,a.value]));
   const tag=n.tagName.toLowerCase(),label=(n.getAttribute('aria-label')||n.innerText||n.textContent||'').trim().replace(/\s+/g,' ').slice(0,180);
-  return {index,tag,label,attrs,disabled:!!n.disabled||n.getAttribute('aria-disabled')==='true',inForm:!!n.closest('form,[data-wform]')&&!n.closest('[data-wform="readJourney"]'),navContext:!!n.closest('nav,.tabs,[role=tablist]'),open:tag==='summary'?!!n.parentElement.open:undefined,options:tag==='select'?[...n.options].filter(o=>!o.disabled).map(o=>({value:o.value,label:o.text})):undefined,value:tag==='select'?n.value:undefined};
+  return {index,tag,label,attrs,classes:[...n.classList],disabled:!!n.disabled||n.getAttribute('aria-disabled')==='true',inForm:!!n.closest('form,[data-wform]')&&!n.closest('[data-wform="readJourney"]'),navContext:!!n.closest('nav,.tabs,[role=tablist]'),persistent:!!n.closest('[data-v44-post-sidebar]'),open:tag==='summary'?!!n.parentElement.open:undefined,options:tag==='select'?[...n.options].filter(o=>!o.disabled).map(o=>({value:o.value,label:o.text})):undefined,value:tag==='select'?n.value:undefined};
  }).filter(Boolean);
  const headings=[...document.querySelectorAll('h1,h2,h3,[role=heading]')].filter(vis).map(n=>n.textContent.trim().replace(/\s+/g,' ').slice(0,160)).slice(0,100);
  return {controls,headings,unavailable:!!document.querySelector('[data-v43-denied],[data-v43-read-error],[data-v44-pending]'),ready:document.readyState==='complete'};
@@ -47,7 +49,7 @@ function controlIdentity(c){
  return stable([c.tag,attrs,hasNative?'':c.label]);
 }
 async function inspect(page){
- const docs=[];
+ const docs=[];let inspectionFailed=false;
  for(const [index,frame] of page.frames().entries()){
   try{
    if(index&&!(await (await frame.frameElement()).isVisible()))continue;
@@ -59,10 +61,10 @@ async function inspect(page){
     c.frame=key;c.kind=classify(c);
    }
    docs.push({frame,key,url,...d});
-  }catch{}
+  }catch{inspectionFailed=true;}
  }
  const signature=stable(docs.map(d=>[d.key,d.headings,d.unavailable,d.controls.map(c=>[c.key,c.ordinal,c.disabled,c.open,c.value,c.attrs['aria-current'],c.attrs['aria-pressed'],c.attrs['aria-selected']])]));
- return {docs,signature,controls:docs.flatMap(d=>d.controls),unavailable:docs.some(d=>d.unavailable)};
+ return {docs,signature,controls:docs.flatMap(d=>d.controls),unavailable:inspectionFailed||!docs.length||docs.some(d=>d.unavailable)||!page.url().startsWith(BASE+'/')||new URL(page.url()).pathname.includes('login')};
 }
 function edgeList(snapshot){
  const out=[];
@@ -70,13 +72,11 @@ function edgeList(snapshot){
   if(c.kind==='MARKET_SELECTOR'){
    for(const option of c.options||[])if(option.value&&option.value!==c.value)out.push({...c,option:option.value,label:c.label+' · '+option.label,kind:'NAVIGATION'});
   }else if(c.kind==='NAVIGATION'){
-   // An already selected tab is not another reachable state. A summary is
-   // visited both ways only if it reveals a different state.
-   if(c.attrs['aria-current']==='page'||c.attrs['aria-pressed']==='true'||c.attrs['aria-selected']==='true')continue;
+   // Click even an active tab once, and distinguish an attested already-open view.
    out.push(c);
   }
  }
- return out;
+ return out.sort((a,b)=>Number(b.persistent)-Number(a.persistent)||Number(a.tag==='summary')-Number(b.tag==='summary'));
 }
 async function apply(page,edge){
  const s=await inspect(page);
@@ -110,12 +110,13 @@ function reportHtml(report,dir){
  const picture=r=>(r?.views||[]).map(v=>'<a href="'+esc(v.capture)+'"><img loading="lazy" src="'+esc(v.capture)+'" alt="'+esc(v.width)+' px"><span>'+esc(v.width)+' px</span></a>').join('');
  const screenshots=states.map(r=>'<article data-filter="'+esc([r.actor,r.label,r.verdict].join(' '))+'"><h3>'+esc(r.actor+' · '+r.label)+'</h3><p>'+esc(r.verdict+' · '+r.state)+'</p><div class="shots">'+picture(r)+'</div><details><summary>Contrôles visibles ('+(r.inventory||[]).length+')</summary><ul>'+ (r.inventory||[]).map(c=>'<li>'+esc(c.kind+' · '+c.label)+'</li>').join('')+'</ul></details></article>').join('');
  const links=edges.map(r=>{const target=stateMap.get(r.actor+'|'+r.to);return '<tr data-filter="'+esc([r.actor,r.label,r.verdict].join(' '))+'"><td>'+esc(r.actor)+'</td><td>'+esc(r.sourceLabel)+'</td><td>'+esc(r.label)+'</td><td>'+esc(r.verdict)+' '+esc(r.reason||'')+'</td><td>'+esc(target?.label||'')+'</td><td>'+(target?.views?.[0]?'<a href="'+esc(target.views[0].capture)+'">Capture</a>':r.failureCapture?'<a href="'+esc(r.failureCapture)+'">Échec</a>':'—')+'</td></tr>';}).join('');
- const html='<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce V44 — revue des raccordements</title><style>body{font:15px system-ui;margin:24px;color:#21374a;background:#f5f7fa}h1,h2{color:#133b49}input{width:min(90%,560px);padding:10px}article{padding:14px;background:white;border:1px solid #d5dfe6;margin:12px 0;border-radius:8px}.shots{display:flex;flex-wrap:wrap;gap:12px}.shots a{display:grid;max-width:31%;min-width:140px;gap:5px}.shots img{max-width:100%;max-height:450px;object-fit:contain;object-position:top;border:1px solid #ccd7e0}table{background:white;border-collapse:collapse;width:100%}td,th{padding:8px;text-align:left;border-bottom:1px solid #e0e7eb;overflow-wrap:anywhere}a{color:#096b62}small{color:#607080}[hidden]{display:none!important}</style><h1>V44 — galerie des écrans et raccordements</h1><p>Commit '+esc(report.sha)+' · '+states.length+' états capturés · '+edges.length+' liens examinés. Une ouverture constatée ne vaut pas validation visuelle ni validation du geste métier.</p><p><a href="report.json">Rapport JSON et lacunes</a></p><label>Filtrer par profil, écran, lien ou verdict <input id="q" type="search"></label><h2>Raccordements</h2><table><thead><tr><th>Profil</th><th>Origine</th><th>Lien</th><th>Verdict</th><th>Destination</th><th>Preuve</th></tr></thead><tbody>'+links+'</tbody></table><h2>Galerie des états</h2>'+screenshots+'<script>document.getElementById("q").addEventListener("input",e=>{const q=e.target.value.toLowerCase();document.querySelectorAll("[data-filter]").forEach(n=>n.hidden=!n.dataset.filter.toLowerCase().includes(q))})</script></html>';
+ const gaps=(report.gaps||[]).map(g=>'<li>'+esc([g.actor||g.role||'',g.reason,g.count??'',g.queuedStates??''].join(' '))+'</li>').join('');
+ const html='<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce V44 — revue des raccordements</title><style>body{font:15px system-ui;margin:24px;color:#21374a;background:#f5f7fa}h1,h2{color:#133b49}input{width:min(90%,560px);padding:10px}article{padding:14px;background:white;border:1px solid #d5dfe6;margin:12px 0;border-radius:8px}.shots{display:flex;flex-wrap:wrap;gap:12px}.shots a{display:grid;max-width:31%;min-width:140px;gap:5px}.shots img{max-width:100%;max-height:450px;object-fit:contain;object-position:top;border:1px solid #ccd7e0}table{background:white;border-collapse:collapse;width:100%}td,th{padding:8px;text-align:left;border-bottom:1px solid #e0e7eb;overflow-wrap:anywhere}a{color:#096b62}small{color:#607080}[hidden]{display:none!important}</style><h1>V44 — galerie des écrans et raccordements</h1><p>Commit '+esc(report.sha)+' · '+states.length+' états capturés · '+edges.length+' liens examinés. Une ouverture constatée ne vaut pas validation visuelle ni validation du geste métier.</p><p><a href="report.json">Rapport JSON et lacunes</a></p><label>Filtrer par profil, écran, lien ou verdict <input id="q" type="search"></label><h2>Couverture et lacunes</h2><ul>'+gaps+'</ul><h2>Raccordements</h2><table><thead><tr><th>Profil</th><th>Origine</th><th>Lien</th><th>Verdict</th><th>Destination</th><th>Preuve</th></tr></thead><tbody>'+links+'</tbody></table><h2>Galerie des états</h2>'+screenshots+'<script>document.getElementById("q").addEventListener("input",e=>{const q=e.target.value.toLowerCase();document.querySelectorAll("[data-filter]").forEach(n=>n.hidden=!n.dataset.filter.toLowerCase().includes(q))})</script></html>';
  fs.writeFileSync(path.join(dir,'index.html'),html);
 }
 async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked,errors,http}){
  const context=page.context(),root=page;
- const states=new Map(),queue=[],seenEdges=new Set();
+ const states=new Map(),queue=[],seenEdges=new Set(),visitedMenu=new Map();let currentPage=root;
  const start={blocked:blocked.length,errors:errors.length,http:http.length};
  const limit=1000;let attempted=0;
  const flush=()=>{save();reportHtml(report,dir);};
@@ -132,7 +133,8 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
    }catch{row.verdict='FAIL';row.reason='CAPTURE_FAILED';}
   }
   await p.setViewportSize(sizes[0]);await p.waitForTimeout(screenPause);
-  queue.push({state,trail,label:row.label,edges:edgeList(s)});
+  const scope=s.controls.filter(c=>c.kind==='MARKET_SELECTOR').map(c=>[c.frame,c.value]);
+  queue.push({state,trail,label:row.label,scope,edges:edgeList(s)});
   // Unknown links are explicit coverage gaps, not automatically clicked.
   for(const c of s.controls.filter(c=>['UNVERIFIED_LINK','UNVERIFIED_CONTROL','EXTERNAL_NOT_VISITED','SENSITIVE_OR_ACTION_LINK','DISABLED'].includes(c.kind))){
    report.rows.push({linkCensus:true,kind:'LINK',actor:tag,role,key:c.key,from:state,sourceLabel:row.label,label:c.label,verdict:c.kind,views:[]});
@@ -154,21 +156,27 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
   for(const edge of node.edges){
    const id=stable([node.state,edge.frame,edge.key,edge.ordinal,edge.option]);if(seenEdges.has(id))continue;
    if(attempted>=limit){report.gaps.push({actor:tag,reason:'LINK_CENSUS_LIMIT_REACHED',from:node.state,remaining:node.edges.length,queuedStates:queue.length});queue.length=0;break;}
-   seenEdges.add(id);attempted++;
+   seenEdges.add(id);
+   const menuKey=edge.persistent?stable([edge.key,edge.ordinal,edge.option,node.scope]):null;
+   const previous=menuKey&&visitedMenu.get(menuKey);
+   if(previous){report.rows.push({linkCensus:true,kind:'LINK',actor:tag,role,key:id,from:node.state,sourceLabel:node.label,label:edge.label,verdict:'SAME_PERSISTENT_MENU_LINK_ALREADY_VISITED',to:previous.to,proofEdge:previous.key,views:[]});continue;}
+   attempted++;
    const row={linkCensus:true,kind:'LINK',actor:tag,role,key:id,from:node.state,sourceLabel:node.label,label:edge.label,verdict:'NOT_PROVEN',views:[]};report.rows.push(row);
    let p=root;
    const before={blocked:blocked.length,errors:errors.length,http:http.length};
    try{
-    p=await replay(node.trail);
+    p=currentPage&&!currentPage.isClosed()&&((await inspect(currentPage)).signature===node.state)?currentPage:await replay(node.trail);
     const origin=await inspect(p);
     if(origin.signature!==node.state)throw Error('SOURCE_STATE_DRIFT');
-    p=await apply(p,edge);
+    p=await apply(p,edge);currentPage=p;
     const next=await settle(p,screenPause);
     const target=await register(p,next,[...node.trail,edge],next.docs.flatMap(d=>d.headings).slice(0,3).join(' · ')||edge.label);
     row.to=target.state;
-    row.verdict=next.unavailable||target.verdict==='FAIL'?'FAIL':next.signature===node.state?'NO_VISIBLE_CHANGE':'OPENED';
+    const alreadyActive=edge.attrs['aria-current']==='page'||edge.attrs['aria-current']==='true'||edge.attrs['aria-pressed']==='true'||edge.attrs['aria-selected']==='true';
+    row.verdict=next.unavailable||target.verdict==='FAIL'?'FAIL':next.signature===node.state?(alreadyActive?'ALREADY_OPEN_AFTER_CLICK':'NO_VISIBLE_CHANGE'):'OPENED';
     if(row.verdict==='NO_VISIBLE_CHANGE')row.reason='NO_DESTINATION_CHANGE_CONFIRMED';
     if(blocked.length>before.blocked||errors.length>before.errors||http.length>before.http){row.verdict='FAIL';row.reason='NETWORK_OR_RENDER_ERROR';}
+    if(menuKey&&['OPENED','ALREADY_OPEN_AFTER_CLICK'].includes(row.verdict))visitedMenu.set(menuKey,{to:row.to,key:id});
    }catch(e){row.verdict='FAIL';row.reason=/^[A-Z_]+$/.test(e.message)?e.message:'NAVIGATION_FAILED';try{const file=tag+'-link-'+id+'-failure.png';await p.screenshot({path:path.join(dir,file),fullPage:true,animations:'disabled',timeout:5000});row.failureCapture=file;}catch{}}
    console.log('['+row.verdict+'] '+tag+' LINK '+edge.label);flush();
   }
@@ -176,7 +184,7 @@ async function runActor({page,tag,role,report,dir,sizes,screenPause,save,blocked
  if(queue.length)report.gaps.push({actor:tag,reason:'LINK_CENSUS_LIMIT_REACHED',queuedStates:queue.length});
  if(blocked.length>start.blocked||errors.length>start.errors||http.length>start.http)report.gaps.push({actor:tag,reason:'LINK_CENSUS_NETWORK_OR_RENDER_ERROR'});
  const actorRows=report.rows.filter(r=>r.actor===tag&&r.linkCensus&&r.kind==='LINK');
- const unresolved=actorRows.filter(r=>!['OPENED','DISABLED','EXTERNAL_NOT_VISITED','SENSITIVE_OR_ACTION_LINK'].includes(r.verdict));
+ const unresolved=actorRows.filter(r=>!['OPENED','ALREADY_OPEN_AFTER_CLICK','SAME_PERSISTENT_MENU_LINK_ALREADY_VISITED','DISABLED','EXTERNAL_NOT_VISITED','SENSITIVE_OR_ACTION_LINK'].includes(r.verdict));
  if(unresolved.length)report.gaps.push({actor:tag,reason:'LINK_CENSUS_UNRESOLVED',count:unresolved.length});
  for(const p of context.pages())if(p!==root)await p.close();
  flush();
