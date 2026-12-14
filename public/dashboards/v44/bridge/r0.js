@@ -887,6 +887,7 @@
       // The visible title describes the mounted reader, never the frozen mock's
       // unrelated tab title (e.g. cost entry while displaying transport).
       const shippingHeading = nativePanel.querySelector(':scope > h2');
+      if(shippingHeading && caps.role==='agent_transitaire')shippingHeading.hidden=true;
       if (shippingHeading) shippingHeading.textContent = customs
         ? (delegatedCustoms ? 'Retenues douanières' : 'Dossiers douaniers')
         : (reference ? 'Expédition · dossier international' : caps.role === 'agent_transitaire'

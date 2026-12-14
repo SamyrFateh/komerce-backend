@@ -201,7 +201,7 @@
   function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
     const doc = nav.ownerDocument;
     const allowed = new Set(destinations);
-    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !(role==='finance' && k==='cash') && !(role==='sourcing' && k==='sourcing'))})).filter(g=>g.keys.length);
+    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !(role==='finance' && k==='cash') && !(role==='sourcing' && k==='sourcing') && !(role==='agent_transitaire' && k==='shipping'))})).filter(g=>g.keys.length);
     const active = groups.find(g=>g.keys.includes(page)) || groups[0];
     const sidebar = doc.createElement('section');
     sidebar.dataset.v44PostSidebar = '';

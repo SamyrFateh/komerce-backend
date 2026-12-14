@@ -99,3 +99,16 @@ test('douane: les trois groupes proviennent des étapes courantes, sans faux zé
   const unavailable=w.KomerceV44Customs({...base,journeys:null});
   expect(unavailable).toContain('<strong>Non projeté</strong><span>Arrivés · douane</span>');
 });
+
+
+test('transitaire: one visible clickable queue; native select and open button only route reads',()=>{
+  const ctx={window:{}};
+  for(const name of ['logistics-presentation','transport']) vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../public/dashboards/v44/bridge/'+name+'.js'),'utf8'),ctx);
+  const state={role:'agent_transitaire',market:'KM',journeys:[{reference:'A',stage:'handed_over'}],transit:{ready:[],inTransit:[]},journey:null};
+  const html=ctx.window.KomerceV44Transport(state,null,{mode:'work'});
+  expect(html).toContain('data-v44-journey-ref="A"');
+  expect(html).toContain('<div hidden aria-hidden="true"><label>Choisir un dossier international');
+  expect(html).toContain('hidden aria-hidden="true" class="primary" data-w="readJourney"');
+  expect(html).not.toContain('data-wform="confirmTransit"');
+  expect(html).not.toMatch(/data-wform="(?:transition|tracking|boxScan)"/);
+});

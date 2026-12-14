@@ -128,16 +128,19 @@
         (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : '');
     const queue = !reference ? (window.KomerceV44LogisticsPresentation?.journeyQueue(rows, active) || '') : '';
     const search = post ? '<label>Rechercher une référence<input type="search" data-v44-transport-search autocomplete="off"></label>' : '';
-    const reader = controls('readJourney', mode==='history'?'Dossiers avec prise en charge attestée':'Dossiers internationaux', search + queue + ref, 'Ouvrir le dossier', !reference && !rows.length).replace('<section data-wform="readJourney">','<section data-wform="readJourney"'+(post&&queue?' data-v44-transport-queue-only':'')+'>');
+    // The existing reader still uses its select and button as internal routing
+    // controls. When the clickable queue exists they are not user-facing.
+    const readerFields=post&&queue?search+queue+'<div hidden aria-hidden="true">'+ref+'</div>':search+queue+ref;
+    const reader = controls('readJourney', mode==='history'?'Dossiers avec prise en charge attestée':post?'Expéditions':'Dossiers internationaux', readerFields, 'Ouvrir le dossier', !reference && !rows.length).replace('<section data-wform="readJourney">','<section data-wform="readJourney"'+(post&&queue?' data-v44-transport-queue-only':'')+'>').replace(post&&queue?'class="primary" data-w="readJourney"':'__no_match__','hidden aria-hidden="true" class="primary" data-w="readJourney"');
     const heading = post ? '<div data-v44-transport-current="'+escape(mode)+'"><div class="v44-transport-menu" hidden aria-hidden="true" style="display:none!important">'+
       [['work','Mon poste'],['history','Mon historique']].map(([key,label])=>'<button type="button" data-v44-transport-view="'+key+'" aria-pressed="'+(mode===key)+'">'+label+'</button>').join('')+'</div>'+
       (mode==='work'?'<div class="v44-transport-metrics">'+transportFilters.map(([stage,label])=>'<button type="button" data-v44-transport-filter="'+stage+'" aria-pressed="'+(filter===stage)+'"><strong>'+ (Array.isArray(state.journeys)?transportRows(state.journeys,'work',stage).length:'Non projeté')+'</strong><span>'+label+'</span></button>').join('')+'</div><p class="muted">Chargement et départ sont distingués dans les preuves par KomBox du dossier, pas dans le compteur global.</p>':'')+
-      '<p class="muted">Marché '+escape(state.market)+' · '+(mode==='history'?'Consultation des preuves conservées, sans intervention.':'Dossiers encore sous responsabilité transitaire.')+' · 100 derniers dossiers au maximum.</p></div>' : '';
+      '<p class="muted">'+(mode==='history'?'Consultation des prises en charge attestées, sans intervention.':'Dossiers sous responsabilité transitaire.')+' · 100 derniers dossiers au maximum.</p></div>' : '';
     const layout = (left,right) => heading + workspace(left,right);
     // Historical per-parcel action is distinct from international custody.
     const parcels = (state.transit.ready || []).concat(state.transit.inTransit || []).filter(row => row.parcel)
       .map(row => [row.parcel, row.parcel + ' · commande ' + (row.order || '—') + ' · ' + (row.units ?? 0) + ' article(s)']);
-    const legacy = reference || mode==='history' ? '' : '<details class="v44-logistics-secondary"><summary>Transit d’un colis hors parcours international</summary>' +
+    const legacy = reference || mode==='history' || (post&&!parcels.length) ? '' : '<details class="v44-logistics-secondary"><summary>Transit d’un colis hors parcours international</summary>' +
       controls('confirmTransit', 'Confirmer le transit d’un colis', pick('reference', 'Colis', parcels, 'Aucun colis à confirmer sur ce marché') +
         input('notes', 'Notes'), 'Confirmer le transit du colis', !parcels.length) + '</details>';
     if (!active || (reference && reference !== active)) {
@@ -146,9 +149,8 @@
     const stage = ship.stage;
     const task = taskLabels[stage];
     const canAct = mode!=='history' && task && (state.role === roles[stage] || state.role === 'admin');
-    const context = '<div class="v44-logistics-context"><h3>Dossier actif : ' + escape(active) + '</h3><p><strong>Responsable actuel : ' + escape(owner[stage] || 'Non projeté') +
-      '</strong></p><p>' + escape(canAct ? (post?'':descriptions[stage]) : 'Consultation · aucune intervention attendue à cette étape.') +
-      '</p><p>État : <span data-v44-stage="' + escape(stage) + '">' + escape(stageLabel(stage)) + '</span></p>' + (window.KomerceV44LogisticsPresentation?.progression(stage) || '') + '</div>';
+    const context = '<div class="v44-logistics-context"><h3>'+(post?'':'Dossier actif : ') + escape(active) + '</h3><p><strong>Responsable actuel : ' + escape(owner[stage] || 'Non projeté') +
+      '</strong></p>' + (post&&canAct?'':'<p>'+escape(canAct ? descriptions[stage] : 'Consultation · aucune intervention attendue à cette étape.')+'</p>') + '<p>État : <span data-v44-stage="' + escape(stage) + '">' + escape(stageLabel(stage)) + '</span></p>' + (window.KomerceV44LogisticsPresentation?.progression(stage) || '') + '</div>';
     const details = '<details class="v44-logistics-secondary"><summary>Manifeste, suivi et preuves des KomBox</summary>' +
       manifest(state.journey) + '</details>';
     const history = post ? '<details class="v44-logistics-secondary"'+(mode==='history'?' open':'')+'><summary>Historique et preuves</summary>'+

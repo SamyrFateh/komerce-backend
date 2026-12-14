@@ -511,3 +511,5 @@ html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier="po"] .v12layout {
 html[data-v44-physical-post="relay"] #app .v44-counter-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
 html[data-v44-physical-post="relay"] #app .v44-counter-filters button {min-width:0;white-space:normal;padding:12px 8px}
 html[data-v44-physical-post="relay"] #app .v44-counter-back {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;padding:10px 12px;border:1px solid #dfe5ec;border-radius:8px}
+
+[data-v44-transport-queue-only] [hidden] { display:none !important; }
