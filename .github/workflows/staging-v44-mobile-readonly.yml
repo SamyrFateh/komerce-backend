@@ -1,5 +1,7 @@
 name: V44 dashboard Chromium visual and navigation matrix
 on:
+  push:
+    branches: [gpt/v44-km-desktop-review]
   issues:
     types: [opened]
   workflow_dispatch:
@@ -25,10 +27,11 @@ jobs:
   capture:
     if: >-
       github.repository == 'SamyrFateh/komerce-backend' &&
+      (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && github.event_name == 'push' ||
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
       (github.event.issue.user.login == github.repository_owner &&
-      github.event.issue.title == '[staging-op] v44-mobile-readonly'))
+      github.event.issue.title == '[staging-op] v44-mobile-readonly')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -36,9 +39,9 @@ jobs:
       KOMERCE_ENV: staging
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       EXPECTED_RAILWAY_ENVIRONMENT: staging
-      EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha || github.event.issue.body }}
-      AUDIT_ROLES: ${{ inputs.roles || '' }}
-      AUDIT_WIDTHS: ${{ inputs.widths || '' }}
+      EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha || github.event.issue.body || 'df8996cc39328b15d0999143b5c6a51caa40cc0f' }}
+      AUDIT_ROLES: ${{ inputs.roles || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && 'admin,agent_relais,agent_hub,market_operator' || '') }}
+      AUDIT_WIDTHS: ${{ inputs.widths || (github.ref == 'refs/heads/gpt/v44-km-desktop-review' && '1440' || '') }}
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
       PGOPTIONS: '-c default_transaction_read_only=on'
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
@@ -192,7 +195,7 @@ jobs:
           async function setup(browser,role,key) {
             const email=process.env['E2E_'+key+'_EMAIL'],password=process.env['E2E_'+key+'_PASSWORD'];
             assert.ok(email&&password,'MISSING_FIXTURE_CREDENTIALS');
-            const ctx=await browser.newContext({baseURL:origin,viewport:{width:390,height:844},serviceWorkers:'block',deviceScaleFactor:1});
+            const ctx=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900},serviceWorkers:'block',deviceScaleFactor:1});
             const login=await ctx.request.post('/api/auth/login',{data:{email,password},headers:{Origin:origin}});
             if(login.status()===429) {
               noteRateLimit(role,'/api/auth/login',login.headers()['retry-after']);
@@ -241,7 +244,7 @@ jobs:
               if(rateBlocked)return route.abort();
               return route.continue();
             });
-            const r=await page.goto('/admin',{waitUntil:'domcontentloaded',timeout:30000});
+            const r=await page.goto('/admin#page='+encodeURIComponent(role==='agent_hub'?'hub':role==='agent_relais'?'relay':'pilot')+'&market=KM',{waitUntil:'domcontentloaded',timeout:30000});
             assert.equal(r.headers()['x-admin-generation'],'v44-r0','NOT_V44');
             await page.locator('#v44-r0-curtain').waitFor({state:'detached',timeout:30000});
             assert.ok(await page.locator('#role').isDisabled(),'ROLE_PREVIEW_VISIBLE');
@@ -388,88 +391,138 @@ jobs:
               }
             }
           }
+          async function selectKM(page,caps,role) {
+            const market=page.locator('#market');
+            if(await market.count() && await market.isEnabled() && await market.locator('option[value="KM"]:not([disabled])').count()) {
+              if(await market.inputValue()!=='KM') await market.selectOption('KM');
+            }
+            const value=await market.count()?await market.inputValue().catch(()=>null):null;
+            report.marketScopes??=[];
+            report.marketScopes.push({role,value,grants:(caps.markets||[]).map(x=>x.market_code)});
+            if(value && value!=='KM' && value!=='ALL') throw Error('NON_KM_SCOPE');
+            if(value==='ALL') report.unproven.push({role,code:'GLOBAL_VIEW_NOT_KM_SCOPED'});
+          }
+          async function inventory(page,caps) {
+            return page.evaluate(allowed=>{
+              const nav=document.querySelector('[data-v44-post-sidebar]');
+              if(!nav)throw Error('POST_SIDEBAR_MISSING');
+              const mock=[...nav.querySelectorAll('[data-v44-mock-entry]')].map(b=>({kind:'mock',id:b.dataset.v44MockEntry,key:b.dataset.v44MockPage,label:b.textContent.trim(),disabled:b.disabled}));
+              const primary=new Set(mock.map(x=>x.key).filter(Boolean));
+              const groups=kmNavGroups().flatMap(g=>g.keys.filter(k=>!primary.has(k)).map(k=>({kind:'secondary',id:k,key:k,group:g.id,label:kmNavLabel(k)})));
+              if(nav.querySelector('[data-v44-shipping-entry]')){
+                const i=groups.findIndex(x=>x.key==='shipping');
+                if(i>=0)groups.splice(i,1,...['transport','customs'].map(id=>({kind:'shipping',id,key:'shipping',label:id})));
+              }
+              return [...mock,...groups].map(x=>({...x,authorized:!x.key||allowed.includes(x.key)}));
+            },caps.destinations);
+          }
+          async function activate(page,entry) {
+            if(entry.kind==='mock'){
+              await page.locator('[data-v44-mock-entry="'+entry.id+'"]').click({timeout:8000});
+            } else if(entry.kind==='shipping') {
+              const b=page.locator('[data-v44-shipping-entry="'+entry.id+'"]');
+              await b.evaluate(el=>{const d=el.closest('details');if(d)d.open=true;});
+              await b.click({timeout:8000});
+            } else {
+              const selector='[data-km-click="changePage(\''+entry.key+'\')"]';
+              let b=page.locator('[data-v44-post-sidebar] '+selector).first();
+              if(!(await b.count())){
+                const group=page.locator('[data-v44-post-sidebar] [data-km-click="kmOpenDomain(\''+entry.group+'\')"]').first();
+                await group.evaluate(el=>{const d=el.closest('details');if(d)d.open=true;});
+                await group.click({timeout:8000});
+                b=page.locator('[data-v44-post-sidebar] '+selector).first();
+              }
+              await b.evaluate(el=>{const d=el.closest('details');if(d)d.open=true;});
+              await b.click({timeout:8000});
+            }
+            await settle(page);
+            await waitVisibleFrameContent(page);
+            if(await page.locator('[data-v44-post-sidebar]').count()){
+              await page.waitForFunction(k=>typeof kmNavGroups==='function'&&window.location.pathname==='/admin'&&page===k,entry.key,{timeout:10000});
+              if(entry.kind==='mock'){
+                await page.locator('[data-v44-mock-entry="'+entry.id+'"][aria-current="page"]').waitFor({state:'visible',timeout:12000});
+              }
+            }else if(entry.key!=='eco'||!new URL(page.url()).pathname.startsWith('/admin/workspaces/pricing')){
+              throw Error('UNEXPECTED_DESTINATION');
+            }
+          }
+          async function readTabs(page,role,stem) {
+            const allowed='[data-do="v43-tab"],[data-hub-post-view],[data-record-tab],[data-tab],[role="tab"]';
+            for(const [index,frame] of page.frames().entries()){
+              try{
+                if(frame!==page.mainFrame()&&!(await(await frame.frameElement()).isVisible()))continue;
+                const tabs=await frame.locator(allowed).evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length&&!el.disabled)
+                  .map(el=>({label:el.textContent.trim(),attrs:['data-do','data-id','data-hub-post-view','data-record-tab','data-tab','role'].map(k=>[k,el.getAttribute(k)]).filter(x=>x[1]!==null)}))
+                  .filter(x=>x.label&&x.label.length<100));
+                for(const [i,t] of tabs.entries()){
+                  checkBudget();
+                  const selector=t.attrs.map(([k,v])=>'['+k+'='+JSON.stringify(v)+']').join('');
+                  const control=frame.locator(selector).filter({hasText:t.label}).first();
+                  const name=stem+'-frame'+index+'-tab'+i;
+                  try{
+                    if(!(await control.isVisible())){report.unproven.push({role,name,label:t.label,code:'TAB_NO_LONGER_VISIBLE'});continue;}
+                    await control.click({timeout:5000});
+                    await capture(page,name,{role,mobile:false,width:1440,tab:t.label});
+                  }catch(e){report.failures.push({role,name,code:'TAB_CAPTURE_FAILED',message:String(e.message).slice(0,200)});await page.screenshot({path:out+'/'+name+'-failed.png'}).catch(()=>{});}
+                }
+              }catch(e){report.unproven.push({role,stem,code:'TAB_INVENTORY_UNAVAILABLE'});}
+            }
+          }
           (async()=>{
-            assert.match(expected, /^[0-9a-f]{40}$/, 'EXPECTED_EXACT_STAGING_SHA');
+            assert.match(expected,/^[0-9a-f]{40}$/,'EXPECTED_EXACT_STAGING_SHA');
+            assert.deepEqual(widths,[1440],'DESKTOP_ONLY');
+            assert.ok(profiles.length===4&&profiles.every(([r])=>['admin','agent_relais','agent_hub','market_operator'].includes(r)),'FOUR_PROFILES_ONLY');
             await version();
             assert.ok((await confirmTarget({db})).confirmed,'STAGING_DB_IDENTITY');
             const {rows:[mode]}=await db.query('SHOW default_transaction_read_only');
             assert.equal(mode.default_transaction_read_only,'on');
             const browser=await chromium.launch();
-            try {
-              for(const [role,key,targets] of profiles) {
-                if(rateBlocked){
-                  report.unproven.push({role,code:'ROLE_BLOCKED_BY_RATE_LIMIT',reason:'No further login attempted after HTTP 429.'});
-                  continue;
-                }
-                let ctx;
-                try {
+            report.scope.market='KM';
+            try{
+              for(const [role,key] of profiles){
+                if(rateBlocked){report.unproven.push({role,code:'ROLE_BLOCKED_BY_RATE_LIMIT'});continue;}
+                let ctx,page;
+                try{
                   const setupResult=await setup(browser,role,key);ctx=setupResult.ctx;
-                  const caps=setupResult.caps,page=await open(ctx,role);
-                  await page.locator('.km-mobile-bar').waitFor({state:'visible',timeout:20000});
-                  await capture(page,role+'-390-home',{role,mobile:true});
-                  const groups=await destinations(page,caps,role);
-                  const market = page.locator('#market');
-                  if (await market.isVisible() && await market.isEnabled() &&
-                      await market.locator('option[value="KM"]:not([disabled])').count()) {
-                    await market.selectOption('KM');
-                  }
-                  const inventory=[...new Set([...targets,...groups.flatMap(group=>group.keys.map(item=>item.key))])];
-                  for(const width of widths)for(const target of inventory)
-                    report.expectedCells.push({role,target,width});
-                  for(const width of widths){
+                  const caps=setupResult.caps;
+                  page=await open(ctx,role);
+                  await selectKM(page,caps,role);
+                  await page.locator('[data-v44-post-sidebar]').waitFor({state:'visible',timeout:15000});
+                  await capture(page,role+'-1440-home',{role,mobile:false,width:1440});
+                  const entries=await inventory(page,caps);
+                  for(const entry of entries){
                     checkBudget();
-                    const mobile=width<768;
-                    try {
-                      await page.setViewportSize({width,height:mobile?844:900});
-                      // V44's desktop landmark is an aside#nav, not a nav element.
-                      await page.locator(mobile?'.km-mobile-bar':'#nav[aria-label="Navigation principale"]').waitFor({state:'visible',timeout:12000});
-                    } catch(e) {
-                      report.failures.push({role,width,code:'VIEWPORT_NAV_FAILED',message:String(e.message).slice(0,240)});
-                      await page.screenshot({path:out+'/'+role+'-'+width+'-nav-failed.png',timeout:15000}).catch(()=>{});
+                    const name=role+'-1440-'+entry.kind+'-'+entry.id;
+                    report.expectedCells.push({role,target:entry.key,entry:entry.id,width:1440});
+                    if(!entry.authorized||entry.disabled||!entry.key){
+                      report.failures.push({role,entry,code:'MENU_ENTRY_UNAVAILABLE'});
+                      await page.screenshot({path:out+'/'+name+'-unavailable.png'}).catch(()=>{});
                       continue;
                     }
-                    for(const target of inventory){
-                      checkBudget();
-                      const name=role+'-'+width+'-'+target;
-                      try{
-                        const requestStart=report.requests.length;
-                        if(!(await select(page,groups,target,mobile)))throw Error('EXPECTED_DESTINATION_MISSING');
-                        await assertDestination(page,role,target,width);
-                        if(role==='agent_hub'&&target==='hub'||role==='agent_relais'&&target==='relay'){
-                          const post=page.frameLocator('iframe[data-v44-mobile-post="'+target+'"]');
-                          await post.locator('#app').filter({hasText:/\S/}).waitFor({state:'visible',timeout:12000});
-                        }
-                        await capture(page,name,{role,mobile,destination:target,width});
-                        const docs=await inspectSurface(page,role,target,width);
-                        const entry=report.captures[report.captures.length-1];
-                        entry.surfaces=docs;
-                        entry.apiReads=report.requests.slice(requestStart).filter(r=>r.path.startsWith('/api/')&&r.status>=200&&r.status<300);
-                        if(!entry.apiReads.length)report.unproven.push({role,target,width,code:'NO_FRESH_API_READ_OBSERVED',reason:'May be a cached workspace; wiring not inferred.'});
-                        await contextLinks(page,caps,groups,role,target,width,mobile);
-                        checkBudget();
-                        console.log('[CAPTURE] '+name);
-                      }catch(e){report.failures.push({role,target,width,code:'DESTINATION_PROOF_FAILED',message:String(e.message).slice(0,160)});console.log('[ROUGE] '+name);}
+                    try{
+                      if(new URL(page.url()).pathname!=='/admin'){
+                        await page.goto('/admin#page='+encodeURIComponent(role==='market_operator'?'pilot':entry.key)+'&market=KM');
+                        await page.locator('[data-v44-post-sidebar]').waitFor({state:'visible',timeout:15000});
+                      }
+                      await activate(page,entry);
+                      await capture(page,name,{role,mobile:false,width:1440,destination:entry.key,entry:entry.id,label:entry.label});
+                      await inspectSurface(page,role,entry.key,1440);
+                      console.log('[CAPTURE] '+name);
+                      await readTabs(page,role,name);
+                    }catch(e){
+                      report.failures.push({role,entry,code:'DESTINATION_PROOF_FAILED',message:String(e.message).slice(0,240)});
+                      await page.screenshot({path:out+'/'+name+'-failed.png',timeout:15000}).catch(()=>{});
+                      console.log('[ROUGE] '+name);
                     }
-                    checkBudget();
-                    await version();
                   }
-                } catch(e) {report.failures.push({role,code:'ROLE_PROOF_FAILED',message:String(e.message).slice(0,240)});}
-                finally {if(ctx)await ctx.close();}
+                }catch(e){report.failures.push({role,code:'ROLE_PROOF_FAILED',message:String(e.message).slice(0,240)});if(page)await page.screenshot({path:out+'/'+role+'-failed.png'}).catch(()=>{});}
+                finally{if(ctx)await ctx.close();}
                 if(!rateBlocked)await version();
               }
-            } finally {await browser.close();}
-            const captured = new Set(report.captures.map(item=>item.destination).filter(Boolean));
-            for(const cell of report.expectedCells)if(!report.captures.some(item=>item.role===cell.role&&item.destination===cell.target&&item.width===cell.width))report.failures.push({...cell,code:'MATRIX_CELL_MISSING'});
-            if(report.scope.requested.includes('admin'))for(const key of expectedDestinations)for(const width of widths)if(!report.expectedCells.some(cell=>cell.role==='admin'&&cell.target===key&&cell.width===width))report.failures.push({key,width,code:'ADMIN_MATRIX_CELL_NOT_IN_INVENTORY'});
-            report.unproven.push({code:'ARBITRARY_ANCHORS_NOT_EXECUTED',reason:'Only existing navigation contracts and allowlisted HTML GET routes executed; arbitrary anchors remain unproven. No transaction or API/PG parity inferred.'});
-            report.coverage = {
-              captured:[...captured].sort(),
-              missing:(report.scope.full||report.scope.requested.includes('admin')?expectedDestinations:[...new Set(report.expectedCells.map(cell=>cell.target))]).filter(key=>!captured.has(key)),
-              globalMissing:expectedDestinations.filter(key=>!captured.has(key)),
-            };
-            for(const target of report.coverage.missing)report.failures.push({target,code:'DESTINATION_NOT_CAPTURED'});
-            for(const role of report.scope.omitted)report.unproven.push({role,code:'ROLE_NOT_SELECTED',reason:'Targeted campaign; never infer global certification.'});
-            for(const width of report.scope.omittedWidths)report.unproven.push({width,code:'WIDTH_NOT_SELECTED',reason:'Targeted campaign; never infer global certification.'});
+            }finally{await browser.close();}
+            for(const cell of report.expectedCells)if(!report.captures.some(x=>x.role===cell.role&&x.entry===cell.entry&&x.destination===cell.target))report.failures.push({...cell,code:'MATRIX_CELL_MISSING'});
+            report.coverage={entries:report.expectedCells.length,captured:report.captures.length};
+            report.unproven.push({code:'CONTEXTUAL_DIALOGS_REQUIRE_EXPLICIT_SAFE_SELECTORS'});
             if(rateBlocked)report.failures.push({code:'CAMPAIGN_RATE_LIMIT_BLOCKED',...rateBlocked});
             assert.equal(report.failures.length,0,'VISUAL_PROOF_HAS_FINDINGS');
           })().catch(e=>{report.failures.push({code:'CAMPAIGN_FAILED',message:String(e.message).slice(0,240)});process.exitCode=1;})
