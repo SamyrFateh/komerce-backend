@@ -560,11 +560,19 @@
     // Both operational Hub profiles: agent and Hub director with actual grants.
     // Central and delegated consultation remain unchanged.
     let hubPostMode = 'work', hubPostFilter = null;
+    const hubReadingView = () => ['exceptions','archive'].includes(view) || view.startsWith('ex:') || (view==='board' && hubPostMode==='follow');
+    function syncHubScannerContext(){
+      const reading=hubReadingView();
+      app.toggleAttribute?.('data-v44-hub-reading',reading);
+      if(reading)scannerEnabled=false;
+    }
     const dossierTasks = new Map();
     function mountHubPost() {
       if (view !== 'board' || !(isAgent() || isDir()) || operator() || hubConsultation || !app.querySelector('.board')) return;
       app.dataset.v44MockView=hubPostMode==='operations'?'operations':hubPostMode==='follow'?'follow':'work';
+      syncHubScannerContext();
       window.KomerceV44HubPost?.mount(app, hubPostMode, mode => {
+        if(auxiliaryBusy||G.isBusy())return;
         hubPostMode = mode;
         hubPostFilter = null;
         mountHubPost();
@@ -577,9 +585,7 @@
     function mountContracts() {
       if (!V || !S._hub) return;
       app.dataset.v44MockView=String(view);
-      const readView = ['exceptions','archive'].includes(view) || view.startsWith('ex:');
-      app.toggleAttribute?.('data-v44-hub-reading',readView);
-      if (readView) scannerEnabled = false;
+      syncHubScannerContext();
       // Frozen V44 removes the exceptions/archive controls from the toolbar.
       // Restore real native view commands for operational Hub profiles only.
       // The shell clicks these controls; no endpoint or write is introduced.
@@ -782,8 +788,7 @@
     open = id => { if (hubTabAllowed(id)) return nativeOpen(id); };
     const nativeAction = action;
     action = (name, id, button) => {
-      if (['phone-toggle','phone-resume','phone-submit'].includes(name) &&
-          (['exceptions','archive'].includes(view) || view.startsWith('ex:'))) return;
+      if (hubReadingView() && ['phone-toggle','phone-resume','phone-submit','aux-write','aux-print'].includes(name)) return;
       if (READ_ONLY.has(name)) return nativeAction(name, id, button);
       if (!shipWritable()) return report('Écriture indisponible dans cette session.', true);
       if (!allowedGesture(name)) return report('Geste non délégué à ce responsable de marché.', true);
@@ -849,7 +854,7 @@
       return G.run(name, id, button, contract);
     };
     processPhoneScan = raw => {
-      if (!scannerEnabled || blocked || !S._hub?.canWrite || !isAgent() || (operator() && !heldHere('ship'))) return;
+      if (hubReadingView() || !scannerEnabled || blocked || !S._hub?.canWrite || !isAgent() || (operator() && !heldHere('ship'))) return;
       const code = String(raw || '').trim();
       if (!code || !view.startsWith('pack:')) return report('Ouvrez l’atelier KOMBOX pour scanner.', true);
       const current = activeBox();
