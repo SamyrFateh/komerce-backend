@@ -21,10 +21,13 @@
   function supervision(role, keys) {
     const market = role === 'market_operator';
     const sections = market ? [
-      ['decision','Pilotage',['ops','pilot']],
-      ['operations','Mes opérations',['commerce','hub','shipping','relay','sourcing','catalog','stock','orders','clients','communications','eco','cash','markets']],
-      ['exceptions','Mes exceptions',['action']],
-      ['administration','Consultation & administration',['users','settings','providers','docs']],
+      ['decision','Pilotage',['pilot','ops','action']],
+      ['economy','Atelier économique',['eco']],
+      ['commerce','Commerce & clients',['commerce','orders','clients','communications','catalog']],
+      ['finance','Finance & caisse',['cash']],
+      ['posts','Supervision du marché',['hub','relay','shipping','stock','sourcing']],
+      ['team','Équipe & réseau',['markets','users','providers']],
+      ['administration','Paramètres & aide',['settings','docs']],
     ] : [
       ['decision','Pilotage',['pilot','ops','action']],
       ['commerce','Commerce',['commerce','orders','clients','communications','catalog','stock']],
@@ -47,7 +50,8 @@
       action:'Alertes & exceptions', ops:'Charge par poste', hub:'Kanban Hub',
       shipping:market ? 'Retenues douanières' : 'Transport & douane',
       relay:market ? 'Suivi des relais' : 'Relais',
-      markets:market ? 'Mon marché' : 'Marchés',
+      markets:market ? 'Organisation du marché' : 'Marchés',
+      ...(market?{eco:'Atelier économique',hub:'Supervision Hub',cash:'Finance & caisse',ops:'Chaîne opérationnelle'}:{}),
     };
     return {home:groups[0]?.keys[0],groups,labels};
   }
@@ -101,6 +105,7 @@
     if (!destinations.includes(page)) return null;
     if (role === 'support') return ['Poste support','Consultation et aide selon vos accès. Aucun guichet de tickets dédié dans ce périmètre.'];
     if (role === 'admin') return ['Direction & administration','Pilotage groupe ; les opérations restent dans leurs espaces et soumises aux droits serveur.'];
+    if (role === 'market_operator' && page==='eco') return ['Atelier économique','Gestion des charges locales selon habilitation ; quotes-parts mutualisées et valeurs dérivées en lecture seule.'];
     if (role === 'market_operator') return page === 'shipping'
       ? ['Responsable marché · douane','Retenir ou libérer une retenue sur le marché délégué ; la mainlevée douanière reste distincte.']
       : ['Responsable marché','Supervision du périmètre délégué et interventions explicitement autorisées.'];
@@ -166,6 +171,7 @@
   // order. Route only to a real existing reader; unavailable is NOT an empty queue.
   function mockMenu(role, destinations, caps = {}) {
     const allowed = new Set(destinations);
+    if(role==='market_operator')return [['post','Mon marché','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['economy','Atelier économique','eco'],['commerce','Commerce & clients','commerce'],['finance','Finance & caisse','cash'],['customs','Retenues douanières','shipping']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='admin')return [['post','Pilotage global','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['commerce','Commerce','commerce'],['finance','Finance & économie',allowed.has('eco')?'eco':'cash'],['markets','Marchés','markets']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='agent_relais')return [
       ['post','Comptoir client','relay-tracking'],
@@ -210,7 +216,7 @@
   function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
     const doc = nav.ownerDocument;
     const allowed = new Set(destinations);
-    const primaryPages=new Set(role==='admin'?mockMenu(role,destinations,contract.caps).map(entry=>entry.page):[]);
+    const primaryPages=new Set(['admin','market_operator'].includes(role)?mockMenu(role,destinations,contract.caps).map(entry=>entry.page):[]);
     const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !primaryPages.has(k) && !(role==='finance' && k==='cash') && !(role==='sourcing' && k==='sourcing') && !(role==='agent_transitaire' && k==='shipping') && !(role==='support' && ['hub','docs'].includes(k)))})).filter(g=>g.keys.length);
     const active = groups.find(g=>g.keys.includes(page)) || groups[0];
     const sidebar = doc.createElement('section');
@@ -238,7 +244,7 @@
         control.disabled=true;
         control.title='Aucun lecteur métier correspondant et autorisé n’a été raccordé.';
       }else{
-        if((contract.active===entry.id||role==='admin')&&page===entry.page)control.setAttribute('aria-current','page');
+        if((contract.active===entry.id||['admin','market_operator'].includes(role))&&page===entry.page)control.setAttribute('aria-current','page');
         control.addEventListener('click',()=>contract.open?.(entry));
       }
       mainMenu.append(control);
@@ -277,7 +283,7 @@
     }
     extra.append(domains,items);
     sidebar.append(heading,mainMenu,status);
-    if(role==='admin'){
+    if(['admin','market_operator'].includes(role)){
       // All secondary destinations remain directly discoverable, not hidden
       // behind a second generic domain selector. No authorization is added.
       for(const group of groups){
@@ -293,7 +299,14 @@
     doc.body.classList.add('v44-post-shell');
     mountChain(nav,role,destinations,page);
   }
-  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext };
+  // The canonical Atelier owns the cost-center writers and market selection.
+  // Never infer write rights from the role or silently choose another market.
+  function marketAtelierUrl(role, destinations, caps, market) {
+    if(role!=='market_operator'||!destinations.includes('eco'))return null;
+    const allowed=(caps?.markets||[]).some(row=>row.market_code===market&&row.capabilities?.includes('pricing.read'));
+    return '/admin/workspaces/pricing'+(allowed&&/^[A-Z]{2}$/.test(market)?'?market='+encodeURIComponent(market):'');
+  }
+  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44PostNavigation = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);

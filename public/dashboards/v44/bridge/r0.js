@@ -162,8 +162,15 @@
     const nativeNavRender = kmNavRender;
     let activeMockEntry = 'post', mockMessage = '', mockRequest = 0;
     const nativeChangePage = changePage;
+    const openMarketAtelier=key=>{
+      if(key!=='eco'||!canNavigate(key))return false;
+      const target=window.KomerceV44PostNavigation?.marketAtelierUrl(caps.role,destinations,caps,market);
+      if(!target)return false;
+      location.assign(target);return true;
+    };
     changePage = key => {
       if (!canNavigate(key)) return;
+      if(openMarketAtelier(key))return;
       ++mockRequest;
       activeMockEntry = null;
       mockMessage = '';
@@ -211,6 +218,7 @@
     }
     async function openMockEntry(entry) {
       if(!entry.page||!destinations.includes(entry.page))return;
+      if(openMarketAtelier(entry.page))return;
       const request=++mockRequest;
       activeMockEntry=null;mockMessage='';
       document.querySelectorAll('[data-v44-mock-entry][aria-current]').forEach(node=>node.removeAttribute('aria-current'));

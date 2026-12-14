@@ -1,4 +1,4 @@
-const { compose, mockMenu, chainFor, postContext, sourcingContext } = require('../../public/dashboards/v44/bridge/post-navigation');
+const { compose, mockMenu, chainFor, postContext, sourcingContext, marketAtelierUrl } = require('../../public/dashboards/v44/bridge/post-navigation');
 const { destinationsFor } = require('../../services/session-capabilities-service');
 
 describe('V44 functional workspaces', () => {
@@ -35,17 +35,16 @@ describe('V44 functional workspaces', () => {
     const keys = ['hub','pilot','docs','action','communications','shipping','future'];
     const model = compose(role, keys);
     expect(model.home).toBe('pilot');
-    expect(model.groups[0].keys).toEqual(role==='admin'?['pilot','action']:['pilot']);
-    expect(model.groups.find(g=>role==='admin'?g.id==='decision':g.label==='Mes exceptions').keys).toEqual(role==='admin'?['pilot','action']:['action']);
+    expect(model.groups[0].keys).toEqual(['pilot','action']);
     expect(model.groups.flatMap(group => group.keys).sort()).toEqual([...keys].sort());
     expect(model.labels.shipping).toBe(role === 'admin' ? 'Transport & douane' : 'Retenues douanières');
     expect(compose(role,['docs']).home).toBe('docs');
   });
   test.each(['admin','market_operator'])('mock supervision opens the actual operational load reader when granted (%s)', role => {
     const model=compose(role,['pilot','ops','action','docs']);
-    expect(model.home).toBe(role==='admin'?'pilot':'ops');
-    expect(model.groups[0].keys).toEqual(role==='admin'?['pilot','ops','action']:['ops','pilot']);
-    expect(model.labels.ops).toBe('Charge par poste');
+    expect(model.home).toBe('pilot');
+    expect(model.groups[0].keys).toEqual(['pilot','ops','action']);
+    expect(model.labels.ops).toBe(role==='admin'?'Charge par poste':'Chaîne opérationnelle');
     expect(compose(role,['pilot','docs']).home).toBe('pilot');
   });
   test('support has help and consultation only when the server offers them', () => {
@@ -95,7 +94,7 @@ describe('Contractual mock menu',()=>{
   const roles=['admin','market_operator','agent_hub','agent_transitaire','agent_relais','finance','sourcing','support'];
   test.each(roles)('%s keeps only its defined primary entries even when a reader is missing',role=>{
     const entries=mockMenu(role,[],{});
-    expect(entries.map(x=>x.label)).toEqual(role==='agent_relais'?['Comptoir client','Réception & tri','Retours & SAV','Caisse & dépôts','Historique']:role==='sourcing'?['Mon poste','Mes opérations','Mes exceptions','Mon historique','Fournisseurs','Candidats','Sources']:['support','admin'].includes(role)?[]:role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Mon poste','Mes exceptions','Mon historique']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique']);
+    expect(entries.map(x=>x.label)).toEqual(role==='agent_relais'?['Comptoir client','Réception & tri','Retours & SAV','Caisse & dépôts','Historique']:role==='sourcing'?['Mon poste','Mes opérations','Mes exceptions','Mon historique','Fournisseurs','Candidats','Sources']:['support','admin','market_operator'].includes(role)?[]:role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Mon poste','Mes exceptions','Mon historique']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique']);
     expect(entries.every(x=>x.page===null)).toBe(true);
   });
   test('real native readers, not fabricated access',()=>{
@@ -130,4 +129,17 @@ test('Direction opens global pilotage and exposes only authorized supervision de
  expect(model.groups.flatMap(g=>g.keys).sort()).toEqual(destinations.slice().sort());
  expect(mockMenu('admin',destinations).map(e=>e.page)).toEqual(['pilot','ops','action','commerce','eco','markets']);
  expect(mockMenu('admin',['docs'])).toEqual([]);
+});
+
+test('Responsable marché : Atelier économique canonique, périmètre choisi et aucun droit inventé',()=>{
+ const destinations=['pilot','ops','eco','cash','action','shipping','docs'];
+ const caps={markets:[{market_code:'KM',capabilities:['pricing.read']},{market_code:'CG',capabilities:['team.read']}]};
+ expect(compose('market_operator',destinations).home).toBe('pilot');
+ expect(mockMenu('market_operator',destinations).find(e=>e.id==='economy')).toEqual({id:'economy',label:'Atelier économique',page:'eco',view:null});
+ expect(mockMenu('market_operator',['docs']).some(e=>e.page==='eco')).toBe(false);
+ expect(marketAtelierUrl('market_operator',destinations,caps,'KM')).toBe('/admin/workspaces/pricing?market=KM');
+ expect(marketAtelierUrl('market_operator',destinations,caps,'CG')).toBe('/admin/workspaces/pricing');
+ expect(marketAtelierUrl('market_operator',destinations,caps,'ALL')).toBe('/admin/workspaces/pricing');
+ expect(marketAtelierUrl('market_operator',['docs'],caps,'KM')).toBeNull();
+ expect(marketAtelierUrl('support',destinations,caps,'KM')).toBeNull();
 });
