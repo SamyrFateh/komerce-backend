@@ -1,0 +1,225 @@
+name: V44 functional supplier staging proof
+on:
+  push:
+    branches: [gpt/v44-staging-functional-forms]
+    paths: ['.github/workflows/staging-v44-functional-supplier.yml']
+permissions:
+  contents: read
+concurrency:
+  group: v44-mobile-readonly
+  cancel-in-progress: false
+jobs:
+  supplier:
+    if: github.repository == 'SamyrFateh/komerce-backend' && github.ref == 'refs/heads/gpt/v44-staging-functional-forms'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      EXPECTED_DEPLOY_SHA: ec0c66e188d0fc8ee17b93e2120e4d5a21f295f9
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      PGOPTIONS: '-c default_transaction_read_only=on'
+      E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - name: Create and modify fictitious supplier in Chromium, verify PostgreSQL and cleanup
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const {chromium}=require('playwright');
+          const db=require('./db');
+          const {confirmTarget}=require('./scripts/recette/target-guard');
+          const origin=process.env.STAGING_BASE_URL;
+          const sha=process.env.EXPECTED_DEPLOY_SHA;
+          const marker='RECETTE-V44-'+process.env.GITHUB_RUN_ID+'-'+process.env.GITHUB_RUN_ATTEMPT;
+          const name=marker+'-FOURNISSEUR', revised=name+'-MODIFIE';
+          const contact='Contact fictif '+marker;
+          const base='/api/admin/workspaces/sourcing/suppliers';
+          const out='v44-functional-supplier-proof';
+          fs.mkdirSync(out,{recursive:true});
+          const report={sha,marker,role:'admin',scope:'global_sourcing',supplierCountry:'KM',legacyForm:true,steps:[],writes:[],failures:[],cleanup:{status:'NOT_STARTED'}};
+          let browser,ctx,page,owned=null,phase='read',blocked=false,cleanupSafe=false;
+          const record=(step,extra={})=>{report.steps.push({step,...extra});fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2));};
+          const capture=async step=>{await page.screenshot({path:out+'/'+step+'.png',animations:'disabled',timeout:15000});record(step);};
+          async function target(){
+            const v=await fetch(origin+'/health/version',{signal:AbortSignal.timeout(10000)});
+            assert.equal(v.status,200,'VERSION_HTTP');
+            assert.equal((await v.json()).commit,sha,'STAGING_SHA_MISMATCH');
+            assert.ok((await confirmTarget({db})).confirmed,'STAGING_DB_IDENTITY');
+            const {rows:[r]}=await db.query('SHOW default_transaction_read_only');
+            assert.equal(r.default_transaction_read_only,'on','VERIFIER_NOT_READ_ONLY');
+          }
+          async function fixtureRows(){
+            const {rows}=await db.query("SELECT id::text,partner_ref,name,partner_type,country_code,contact_name,lead_time_days,is_active FROM partners WHERE name IN ($1,$2)",[name,revised]);
+            return rows;
+          }
+          async function fixture(expected){
+            const rows=await fixtureRows();
+            assert.equal(rows.length,1,'FIXTURE_NOT_UNIQUE');
+            const r=rows[0];
+            assert.equal(r.name,expected);
+            assert.equal(r.partner_type,'sourcing');
+            assert.equal(r.country_code,'KM');
+            assert.equal(r.contact_name,contact);
+            assert.match(r.id,/^[0-9a-f-]{36}$/i);
+            assert.ok(r.partner_ref,'MISSING_PARTNER_REFERENCE');
+            if(owned)assert.equal(r.id,owned.id,'FIXTURE_ID_CHANGED');
+            owned=r;
+            report.fixture={id:r.id,reference:r.partner_ref,name:r.name};
+            return r;
+          }
+          async function loadForm(){
+            await page.goto('/admin/workspaces/sourcing?mode=partners',{waitUntil:'domcontentloaded',timeout:30000});
+            await page.locator('[data-workspace-action="create-supplier"]').waitFor({state:'visible',timeout:25000});
+          }
+          const form=()=>page.locator('[data-sourcing-supplier-panel]:not([hidden]) [data-sourcing-supplier-form]');
+          const exactRow=()=>page.locator('tr').filter({has:page.getByRole('cell',{name:owned.partner_ref,exact:true})});
+          async function postViaUI(path,action){
+            const pending=page.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='POST',{timeout:20000});
+            await action();
+            const response=await pending;
+            if(response.status()===429)blocked=true;
+            assert.ok(response.ok(),'SUPPLIER_WRITE_HTTP_'+response.status());
+            record('write-response',{path,status:response.status()});
+          }
+          const quote=s=>'"'+String(s).replace(/"/g,'""')+'"';
+          async function dependencies(id){
+            // Read every declared incoming FK (including composite keys) against this
+            // exact parent. Never delete dependants or rely on ON DELETE CASCADE.
+            const {rows:edges}=await db.query("SELECT c.conname,n.nspname AS schema,t.relname AS tbl,array_agg(a.attname ORDER BY k.ord) AS child_cols,array_agg(b.attname ORDER BY k.ord) AS parent_cols FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace CROSS JOIN LATERAL unnest(c.conkey,c.confkey) WITH ORDINALITY AS k(child,parent,ord) JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.child JOIN pg_attribute b ON b.attrelid=c.confrelid AND b.attnum=k.parent WHERE c.contype='f' AND c.confrelid='public.partners'::regclass GROUP BY c.oid,c.conname,n.nspname,t.relname");
+            const links=[];
+            for(const e of edges){
+              const cond=e.child_cols.map((k,i)=>'x.'+quote(k)+'=p.'+quote(e.parent_cols[i])).join(' AND ');
+              const {rows:[r]}=await db.query('SELECT count(*)::int AS n FROM '+quote(e.schema)+'.'+quote(e.tbl)+' x JOIN public.partners p ON '+cond+' WHERE p.id=$1',[id]);
+              if(r.n)links.push({table:e.schema+'.'+e.tbl,constraint:e.conname,count:r.n});
+            }
+            // Also inspect the two historical logical links named by deletePartner.
+            for(const t of ['orders','customs_shipments']){
+              const {rows:[r]}=await db.query('SELECT count(*)::int AS n FROM public.'+quote(t)+' WHERE supplier_id=$1',[id]);
+              if(r.n)links.push({table:t,count:r.n});
+            }
+            return {constraints:edges.length,links};
+          }
+          (async()=>{
+            assert.match(marker,/^RECETTE-V44-\d+-\d+$/);
+            await target();
+            assert.equal((await fixtureRows()).length,0,'FIXTURE_PREFIX_ALREADY_USED');
+            cleanupSafe=true;
+            record('staging-sha-db-and-unused-marker-confirmed');
+            browser=await chromium.launch();
+            ctx=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900},serviceWorkers:'block',deviceScaleFactor:1});
+            assert.ok(process.env.E2E_ADMIN_EMAIL&&process.env.E2E_ADMIN_PASSWORD,'ADMIN_CREDENTIALS_MISSING');
+            const login=await ctx.request.post('/api/auth/login',{data:{email:process.env.E2E_ADMIN_EMAIL,password:process.env.E2E_ADMIN_PASSWORD},headers:{Origin:origin}});
+            assert.equal(login.status(),200,'LOGIN_FAILED');
+            const c=await ctx.request.get('/api/market-delegation/session/capabilities');
+            assert.equal(c.status(),200,'CAPABILITIES_FAILED');
+            const caps=await c.json();
+            assert.equal(caps.role,'admin','ROLE_MISMATCH');
+            assert.equal(caps.sourcingWrite,true,'SOURCING_AUTHORITY_MISSING');
+            assert.ok(caps.destinations.includes('sourcing'),'SOURCING_DESTINATION_MISSING');
+            page=await ctx.newPage();
+            page.on('response',r=>{if(new URL(r.url()).origin===origin&&r.status()===429)blocked=true;});
+            await ctx.route('**/*',async route=>{
+              const req=route.request(),u=new URL(req.url()),method=req.method();
+              if(blocked||u.origin!==origin&&['http:','https:'].includes(u.protocol))return route.abort();
+              if(['GET','HEAD','OPTIONS'].includes(method)){
+                if(u.pathname==='/api/admin/economic/executive')return route.abort();
+                return route.continue();
+              }
+              let body;
+              try{body=req.postDataJSON();}catch{}
+              const keys=Object.keys(body||{}).sort().join(',');
+              const create=phase==='create'&&method==='POST'&&u.pathname===base&&keys==='contact_name,country_code,name'&&body.name===name&&body.country_code==='KM'&&body.contact_name===contact;
+              const update=phase==='update'&&owned&&method==='POST'&&u.pathname===base+'/'+encodeURIComponent(owned.partner_ref)+'/update'&&keys==='lead_time_days,name'&&body.name===revised&&body.lead_time_days===7;
+              if((create||update)&&u.origin===origin){
+                phase='read';report.writes.push({method,path:u.pathname,kind:create?'create':'update'});return route.continue();
+              }
+              report.failures.push({code:'UNEXPECTED_BROWSER_WRITE_BLOCKED',method,path:u.pathname});
+              return route.abort();
+            });
+            await loadForm();
+            await page.locator('[data-workspace-action="create-supplier"]').click();
+            await form().waitFor({state:'visible'});
+            await capture('01-formulaire-vide');
+            // Empty name must not send a mutation. Invalid ISO code also fails locally.
+            await form().locator('[data-workspace-action="submit-supplier"]').click();
+            await form().locator('[data-supplier-feedback]').getByText('Le nom du fournisseur est obligatoire.',{exact:true}).waitFor({state:'visible',timeout:5000});
+            assert.equal(report.writes.length,0);
+            await capture('02-nom-obligatoire');
+            await form().locator('[data-supplier-field="name"]').fill(name);
+            await form().locator('[data-supplier-field="country_code"]').fill('K');
+            await form().locator('[data-workspace-action="submit-supplier"]').click();
+            await form().locator('[data-supplier-feedback]').getByText('Code pays invalide : deux lettres sont attendues.',{exact:true}).waitFor({state:'visible',timeout:5000});
+            assert.equal(report.writes.length,0);
+            await capture('03-pays-invalide');
+            await form().locator('[data-supplier-field="country_code"]').fill('KM');
+            await form().locator('[data-supplier-field="contact_name"]').fill(contact);
+            await capture('04-formulaire-renseigne');
+            await target();phase='create';
+            await postViaUI(base,()=>form().locator('[data-workspace-action="submit-supplier"]').click());
+            await fixture(name);
+            assert.equal(owned.is_active,true);
+            record('creation-pg-confirmed',{reference:owned.partner_ref});
+            await exactRow().waitFor({state:'visible',timeout:25000});
+            await capture('05-fournisseur-enregistre');
+            await loadForm();
+            await exactRow().waitFor({state:'visible',timeout:25000});
+            await capture('06-relecture-apres-rechargement');
+            await exactRow().locator('[data-workspace-action="update-supplier"]').click();
+            await form().waitFor({state:'visible'});
+            await form().locator('[data-supplier-field="name"]').fill(revised);
+            await form().locator('[data-supplier-field="lead_time_days"]').fill('7');
+            await capture('07-modification-renseignee');
+            await target();phase='update';
+            await postViaUI(base+'/'+encodeURIComponent(owned.partner_ref)+'/update',()=>form().locator('[data-workspace-action="submit-supplier"]').click());
+            await fixture(revised);
+            assert.equal(Number(owned.lead_time_days),7,'DELAY_NOT_PERSISTED');
+            await loadForm();
+            await exactRow().getByRole('cell',{name:revised,exact:true}).waitFor({state:'visible',timeout:25000});
+            await capture('08-modification-relue');
+            record('functional-legacy-form-confirmed');
+          })().catch(e=>{report.failures.push({code:'FUNCTIONAL_SUPPLIER_FAILED',message:String(e.message).slice(0,200)});process.exitCode=1;})
+          .finally(async()=>{
+            phase='read';
+            try{
+              if(!cleanupSafe){report.cleanup={status:'NOT_AUTHORIZED_PREFLIGHT'};return;}
+              const rows=await fixtureRows();
+              if(!rows.length){report.cleanup={status:'NO_FIXTURE'};return;}
+              assert.equal(rows.length,1,'CLEANUP_FIXTURE_NOT_UNIQUE');
+              const r=rows[0];
+              assert.ok([name,revised].includes(r.name)&&r.partner_type==='sourcing'&&r.country_code==='KM'&&r.contact_name===contact,'CLEANUP_OWNERSHIP_NOT_CONFIRMED');
+              if(owned)assert.equal(r.id,owned.id,'CLEANUP_ID_MISMATCH');
+              report.fixture={id:r.id,reference:r.partner_ref,name:r.name};
+              report.cleanup={status:'PENDING',id:r.id,reference:r.partner_ref};
+              await target();
+              const deps=await dependencies(r.id);report.cleanup.dependencies=deps;
+              assert.equal(deps.links.length,0,'CLEANUP_DEPENDENCIES_EXIST');
+              assert.ok(ctx&&!blocked,'CLEANUP_SESSION_OR_RATE_LIMIT');
+              // Only the exact row created by this run, via the existing admin API.
+              const response=await ctx.request.delete('/api/admin/partners/'+encodeURIComponent(r.id),{headers:{Origin:origin}});
+              assert.ok(response.ok(),'CLEANUP_HTTP_'+response.status());
+              const {rows:[left]}=await db.query('SELECT count(*)::int AS n FROM partners WHERE id=$1 OR name IN ($2,$3)',[r.id,name,revised]);
+              assert.equal(left.n,0,'CLEANUP_ROW_REMAINS');
+              report.cleanup={...report.cleanup,status:'DELETED_AND_PG_CONFIRMED',http:response.status()};
+              record('cleanup-confirmed');
+              if(page&&!page.isClosed()){await loadForm();assert.equal(await page.getByRole('cell',{name:r.partner_ref,exact:true}).count(),0,'CLEANUP_STALE_UI');await capture('09-registre-apres-nettoyage');}
+            }catch(e){report.cleanup={...report.cleanup,status:'RESIDUAL_REQUIRES_REVIEW',reason:String(e.message).slice(0,200)};report.failures.push({code:'CLEANUP_NOT_PROVEN'});process.exitCode=1;}
+            finally{fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2));if(browser)await browser.close();await db.pool.end();}
+          });
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v44-functional-supplier-${{ github.run_id }}
+          path: v44-functional-supplier-proof/
+          retention-days: 30
+          if-no-files-found: error
