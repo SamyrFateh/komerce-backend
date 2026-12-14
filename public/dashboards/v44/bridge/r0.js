@@ -780,6 +780,16 @@
       const ready = ['compact', 'records', 'stock', 'catalog', 'b5', 'hub']
         .some(context => message.type === 'km-v43-' + context + '-ready');
       if (ready) { sendWorkspaceContext(); return; }
+      if (message.type === 'km-v44-atelier-market' && activeWorkspace()?.pricingAtelier &&
+          caps.role === 'market_operator') {
+        const requested = message.market;
+        if (typeof requested === 'string' && codes.includes(requested) &&
+            caps.markets?.some(row => row.market_code === requested && row.capabilities?.includes('pricing.read'))) {
+          market = requested;
+          document.getElementById('market').value = requested;
+        }
+        return;
+      }
 
       if (message.type === 'km-v43-compact-action' && ['market', 'period'].includes(message.action)) {
         const select = document.getElementById(message.action);
@@ -879,6 +889,7 @@
         marketLabel: document.getElementById('market-label'),
         period: document.getElementById('period'),
       }, scopeName(), period);
+      if (config.pricingAtelier) heading?.remove(); // the canonical reader supplies the title and scope
       if (page !== 'orders') orderContext = undefined;
       if (page !== 'communications') communicationsContext = undefined;
       sendWorkspaceContext();
