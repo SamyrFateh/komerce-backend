@@ -23,3 +23,18 @@ test('relay cash shows only projected session amounts and retains movement evide
  expect(f.relayCustody({...s,market:'CM'})).toContain('Non projeté');
  expect(f.relayCustody({...s,workspace:{...s.workspace,relayScoped:false}})).not.toContain('KDP-000009');
 });
+
+test('Finance and Relay document reload preserves only authorized navigation intent',()=>{
+ const source=read('public/dashboards/v44/bridge/r0.js');
+ const start=source.indexOf('    function syncDashboardEntry()'),end=source.indexOf('    function projectSessionData()',start);
+ const run=new Function('page','market','period','record','destinations','hubHandover','location','history','URLSearchParams',source.slice(start,end)+'\nsyncDashboardEntry();');
+ for(const [page,hash,record,allowed,handover,expected] of [
+  ['cash','',null,true,false,'/admin#page=cash&market=KM&period=30'],
+  ['relay','',null,true,false,'/admin#page=relay&market=KM&period=30'],
+  ['cash','#cash',null,true,false,null],['relay','',{},true,false,null],
+  ['cash','',null,false,false,null],['shipping','#shipment=ABC',null,true,true,null]
+ ]){
+  const calls=[];run(page,'KM','30 jours',record,allowed?[page]:[],handover,{hash,pathname:'/admin',search:''},{replaceState:(_,__,url)=>calls.push(url)},URLSearchParams);
+  expect(calls).toEqual(expected?[expected]:[]);
+ }
+});
