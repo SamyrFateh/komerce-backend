@@ -67,3 +67,28 @@ describe('V44 actual physical relay binding in administration',()=>{
   expect(window.V43B5Reference({...state,query:'absent',title:'Utilisateurs',subtitle:''}).body()).not.toContain('Agent KM');
  });
 });
+
+test('Hub operational exceptions and transversal alerts are separate readers',()=>{
+ const destinations=['hub','action','docs'];
+ const model=nav.compose('agent_hub',destinations);
+ expect(model.labels.action).toBe('Alertes transversales');
+ expect(model.groups.find(g=>g.keys.includes('action')).label).toBe('Alertes transversales');
+ expect(nav.mockMenu('agent_hub',destinations).find(x=>x.id==='exceptions')).toMatchObject({page:'hub',view:'hub-exceptions'});
+ expect(nav.compose('agent_hub',['hub','docs']).groups.some(g=>g.keys.includes('action'))).toBe(false);
+});
+test('direct relay cash workspace reflects the single funds menu after native render',()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v44/bridge/r0.js'),'utf8');
+ const start=source.indexOf('    const currentPostPage='),end=source.indexOf('    function bindPostView()',start);
+ expect(start).toBeGreaterThan(-1);
+ expect(end).toBeGreaterThan(start);
+ const buttons=['post','funds'].map(id=>({dataset:{v44MockEntry:id},disabled:false,active:id==='post',
+  getAttribute(){return this.active?'page':null;},hasAttribute(){return this.active;},
+  setAttribute(){this.active=true;},removeAttribute(){this.active=false;}}));
+ const native={dataset:{v44MockView:'Garde cash'},hasAttribute:name=>name==='data-v44-finance'};
+ const context={page:'cash',caps:{role:'agent_relais'},mockMessage:'',activeMockEntry:'post',
+  visibleFrame:key=>key==='cash'?{querySelector:()=>native}:null,
+  window:{KomerceV44PostNavigation:nav},document:{querySelectorAll:()=>buttons}};
+ vm.runInNewContext(source.slice(start,end)+'\nreflectPost();',context);
+ expect(context.activeMockEntry).toBe('funds');
+ expect(buttons.map(b=>b.active)).toEqual([false,true]);
+});
