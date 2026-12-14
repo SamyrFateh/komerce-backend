@@ -17,11 +17,11 @@
     if(data.next_cursor)pageUrl(data.next_cursor);
     return data;
   }
-  function mount(host,{fetcher=root.fetch.bind(root)}={}){
+  function mount(host,{fetcher=root.fetch.bind(root),exceptionsOnly=false,readOnly=false}={}){
     const doc=host.ownerDocument;
     function el(tag,text,parent){const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(parent)parent.append(n);return n;}
     const section=el('section',null,host);section.className='panel';section.dataset.qualifiedOfferContinuity='true';
-    el('h2','Surveillance des offres fournisseurs',section);
+    el('h2',exceptionsOnly?'Offres à renouveler ou suspendues':'Surveillance des offres fournisseurs',section);
     el('p','Conditions négociées · Fournisseurs locaux et WhatsApp',section);
     const status=el('p','Chargement…',section);status.setAttribute('role','status');
     const box=el('div',null,section);box.style.overflowX='auto';
@@ -42,17 +42,18 @@
         const data=await fetchPage(fetcher,target);
         if(!section.isConnected)return;
         change();following=data.next_cursor;body.replaceChildren();
-        for(const item of data.items){
+        const visibleItems=exceptionsOnly?data.items.filter(item=>item.alert||!item.sellable):data.items;
+        for(const item of visibleItems){
           const tr=el('tr',null,body),values=facts(item);
           values.forEach((value,i)=>{
             const td=el('td',null,tr);td.dataset.label=labels[i];
-            if(i===1){const b=el('button',value,td);b.type='button';b.className='v44-object-link';b.setAttribute('aria-label','Examiner '+item.product_ref+' / '+item.sku);b.addEventListener('click',()=>{if(root.V44QualifiedOfferApproval)void root.V44QualifiedOfferApproval.mount(reviewHost,item);else reviewHost.textContent='Revue indisponible.';reviewHost.scrollIntoView?.({block:'nearest'});});}
+            if(i===1&&!readOnly){const b=el('button',value,td);b.type='button';b.className='v44-object-link';b.setAttribute('aria-label','Examiner '+item.product_ref+' / '+item.sku);b.addEventListener('click',()=>{if(root.V44QualifiedOfferApproval)void root.V44QualifiedOfferApproval.mount(reviewHost,item);else reviewHost.textContent='Revue indisponible.';reviewHost.scrollIntoView?.({block:'nearest'});});}
             else {td.textContent=i===7?reasonLabel(item.reason):value;if(i===7&&item.reason)td.title=item.reason;if(i===3)td.className='v44-business-status '+(!item.sellable?'is-suspended':item.alert?'is-warning':'is-valid');if(i===4||i===5)td.classList.add('v44-numeric');}
           });
         }
-        if(!data.items.length){const tr=el('tr',null,body);const td=el('td','Aucune offre sur cette page.',tr);td.colSpan=8;td.className='v44-empty';}
+        if(!visibleItems.length){const tr=el('tr',null,body);const td=el('td',exceptionsOnly?'Aucune exception sur cette page.':'Aucune offre sur cette page.',tr);td.colSpan=8;td.className='v44-empty';}
         const alerts=data.items.filter(x=>x.alert).length,suspended=data.items.filter(x=>!x.sellable).length;
-        status.textContent='Page '+(index+1)+' · '+data.items.length+' offres · '+alerts+' alertes · '+suspended+' suspendues'+(data.items.length?'':' · Aucune offre sur cette page');
+        status.textContent='Page '+(index+1)+' · '+(exceptionsOnly?visibleItems.length+' exceptions sur '+data.items.length+' offres lues':data.items.length+' offres · '+alerts+' alertes · '+suspended+' suspendues');
       }catch(e){if(section.isConnected){body.replaceChildren();following=null;status.textContent='Lecture indisponible ou accès refusé. Actualisez pour réessayer.';}}
       finally{busy=false;controls();}
     }

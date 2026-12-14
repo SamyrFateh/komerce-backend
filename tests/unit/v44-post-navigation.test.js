@@ -95,7 +95,7 @@ describe('Contractual mock menu',()=>{
   const roles=['admin','market_operator','agent_hub','agent_transitaire','agent_relais','finance','sourcing','support'];
   test.each(roles)('%s keeps only its defined primary entries even when a reader is missing',role=>{
     const entries=mockMenu(role,[],{});
-    expect(entries.map(x=>x.label)).toEqual(role==='agent_relais'?['Comptoir client','Réception & tri','Retours & SAV','Caisse & dépôts','Historique']:role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Mon poste','Mes exceptions','Mon historique']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique']);
+    expect(entries.map(x=>x.label)).toEqual(role==='agent_relais'?['Comptoir client','Réception & tri','Retours & SAV','Caisse & dépôts','Historique']:role==='sourcing'?['Mon poste','Mes opérations','Mes exceptions','Mon historique','Fournisseurs','Candidats','Sources']:role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Mon poste','Mes exceptions','Mon historique']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique']);
     expect(entries.every(x=>x.page===null)).toBe(true);
   });
   test('real native readers, not fabricated access',()=>{
@@ -110,4 +110,10 @@ describe('Contractual mock menu',()=>{
     expect(mockMenu('sourcing',['sourcing'])[3].view).toBe('sourcing-passages');
     expect(mockMenu('support',['docs'])[0].page).toBeNull();
   });
+});
+
+test('Sourcing separates existing readers and reference registries',()=>{
+  const menu=mockMenu('sourcing',['sourcing']);
+  expect(menu.map(x=>x.view)).toEqual(['sourcing-work','sourcing-overview','sourcing-exceptions','sourcing-passages','sourcing-portfolio','sourcing-candidates','sourcing-sources']);
+  expect(mockMenu('sourcing',[]).every(x=>x.page===null)).toBe(true);
 });

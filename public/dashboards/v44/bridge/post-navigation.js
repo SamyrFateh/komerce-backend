@@ -101,10 +101,12 @@
   }
   function sourcingContext(tab) {
     return ({
-      overview:['Pilotage sourcing','Suivre les files et indicateurs existants.'],
+      work:['Mon poste','Qualifier les unités et examiner les observations des fournisseurs.'],
+      exceptions:['Mes exceptions','Consulter les offres suspendues ou à renouveler.'],
+      overview:['Mes opérations','Suivre les passages et les indicateurs existants.'],
       passages:['Passages sourcing','Consulter le chemin de qualification et les opérations disponibles.'],
       candidates:['Registre des candidats','Rechercher les candidats par état ; le registre n’est pas une file de gestes à exécuter.'],
-      portfolio:['Portefeuille fournisseurs','Consulter les fournisseurs et traiter les qualifications ou offres via les contrôles autorisés.'],
+      portfolio:['Portefeuille fournisseurs','Consulter les fournisseurs référencés, indépendamment des gestes de qualification.'],
       sources:['Sources','Consulter les sources configurées et leur état réel.'],
     })[tab] || null;
   }
@@ -164,6 +166,15 @@
       ['funds','Caisse & dépôts','relay-funds'],
       ['history','Historique','relay-history'],
     ].map(([id,label,view])=>({id,label,page:allowed.has('relay')?'relay':null,view:allowed.has('relay')?view:null}));
+    if(role==='sourcing')return [
+      ['post','Mon poste','sourcing-work'],
+      ['operations','Mes opérations','sourcing-overview'],
+      ['exceptions','Mes exceptions','sourcing-exceptions'],
+      ['history','Mon historique','sourcing-passages'],
+      ['suppliers','Fournisseurs','sourcing-portfolio'],
+      ['candidates','Candidats','sourcing-candidates'],
+      ['sources','Sources','sourcing-sources'],
+    ].map(([id,label,view])=>({id,label,page:allowed.has('sourcing')?'sourcing':null,view:allowed.has('sourcing')?view:null}));
     const supervisor = ['admin','market_operator'].includes(role);
     const specs = {
       agent_hub: [['hub','hub-work'],['hub','hub-operations'],['hub','hub-exceptions'],['hub','hub-history']],
@@ -190,7 +201,7 @@
   function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
     const doc = nav.ownerDocument;
     const allowed = new Set(destinations);
-    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !(role==='finance' && k==='cash'))})).filter(g=>g.keys.length);
+    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !(role==='finance' && k==='cash') && !(role==='sourcing' && k==='sourcing'))})).filter(g=>g.keys.length);
     const active = groups.find(g=>g.keys.includes(page)) || groups[0];
     const sidebar = doc.createElement('section');
     sidebar.dataset.v44PostSidebar = '';
@@ -207,6 +218,10 @@
     status.setAttribute('role','status');
     const entries = mockMenu(role,destinations,contract.caps);
     for(const entry of entries){
+      if(role==='sourcing'&&entry.id==='suppliers'){
+        const heading=doc.createElement('div');heading.className='v44-post-sidebar-title';
+        heading.textContent='Référentiels';mainMenu.append(heading);
+      }
       const control=doc.createElement('button');
       control.type='button';control.textContent=entry.label;control.dataset.v44MockEntry=entry.id;
       if(entry.page===null){

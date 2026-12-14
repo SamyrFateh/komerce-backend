@@ -217,9 +217,9 @@
       if(page!==entry.page)nativeChangePage(entry.page);
       const live=()=>request===mockRequest&&page===entry.page;
       if(entry.view?.startsWith('sourcing-')){
-        const target={ 'sourcing-overview':'overview','sourcing-portfolio':'portfolio','sourcing-passages':'passages' }[entry.view];
+        const target={ 'sourcing-work':'work','sourcing-overview':'overview','sourcing-exceptions':'exceptions','sourcing-portfolio':'portfolio','sourcing-passages':'passages','sourcing-candidates':'candidates','sourcing-sources':'sources' }[entry.view];
         if(!target||!live())return;
-        activeMockEntry=entry.id;slTab(target);return;
+        activeMockEntry=entry.id;slTab(target);kmNavRender();return;
       }
       if(entry.view?.startsWith('transport-')&&caps.role==='agent_transitaire'){
         const mode=entry.view.slice('transport-'.length);
@@ -549,6 +549,9 @@
       suppressProfilePreview();
       // Keep the context outside the reader: async data rendering may replace
       // its contents. No additional reader, state or writer is introduced.
+      const functionalSourcing=caps.role==='sourcing';
+      // The parent menu owns navigation for this role. Preserve other roles.
+      if(functionalSourcing)main.querySelectorAll('.sl-root > .tabs, .sl-root > nav, .sl-root > .heading').forEach(node=>{if(!node.contains(root))node.remove();});
       const context = window.KomerceV44PostNavigation?.sourcingContext(sl.tab);
       if (context && !sl.view && !root.previousElementSibling?.hasAttribute('data-v44-sourcing-post')) {
         const panel = document.createElement('section');
@@ -564,6 +567,46 @@
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       root.append(status);
+      if(functionalSourcing && ['work','exceptions'].includes(sl.tab) && !sl.view){
+        const body=document.createElement('div');
+        const mountOffers=async (host,exceptionsOnly=false)=>{
+          await loadScript('/dashboards/v44/bridge/offer-continuity.js');
+          if(!exceptionsOnly){
+            if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
+            await loadScript('/dashboards/v44/bridge/offer-approval.js');
+          }
+          if(host.isConnected)return window.V44QualifiedOfferContinuity.mount(host,{exceptionsOnly,readOnly:exceptionsOnly});
+        };
+        const mountQualification=async host=>{
+          if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
+          await loadScript('/dashboards/v44/bridge/offer-approval.js');
+          await loadScript('/dashboards/v44/bridge/human-supplier-qualification.js');
+          const user=await window.V44QualifiedOfferApproval.authority(window.fetch.bind(window),window.KomerceSourcingOperationTools).catch(()=>null);
+          if(host.isConnected)return window.V44HumanSupplierQualification.mount(host,{actor:user?.actor});
+        };
+        const failure=host=>{if(host.isConnected)host.textContent='Lecture Sourcing indisponible ou accès refusé.';};
+        if(sl.tab==='exceptions'){
+          root.replaceChildren(body);
+          void mountOffers(body,true).catch(()=>failure(body));
+          return;
+        }
+        // Keep mounted controls alive when changing contextual tabs, including
+        // pending/recovery state; only one panel is displayed at a time.
+        const menu=document.createElement('div');menu.className='tabs';
+        menu.setAttribute('aria-label','Actions du poste Sourcing');
+        const panels=['Qualification des unités','Revue des offres'].map((label,i)=>{
+          const host=document.createElement('div');host.hidden=i!==0;
+          const control=document.createElement('button');control.type='button';control.textContent=label;
+          menu.append(control);body.append(host);return {host,control,mounted:false};
+        });
+        function open(index){
+          panels.forEach((p,i)=>{p.host.hidden=i!==index;p.control.classList.toggle('on',i===index);p.control.setAttribute('aria-pressed',String(i===index));});
+          const p=panels[index];if(p.mounted)return;p.mounted=true;
+          void (index===0?mountQualification(p.host):mountOffers(p.host)).catch(()=>failure(p.host));
+        }
+        panels.forEach((p,i)=>p.control.addEventListener('click',()=>open(i)));
+        root.replaceChildren(menu,body);open(0);return;
+      }
       if (['overview', 'passages'].includes(sl.tab) && !sl.view) {
         const frame = document.createElement('iframe');
         frame.title = sl.tab === 'overview' ? 'Suivi du sourcing' : 'Passages du sourcing';
@@ -593,7 +636,7 @@
           root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non projeté')))));
           const registry = root.querySelector('table');
           if (registry) { registry.classList.add('v44-business-table'); registry.dataset.v44SourcingRegistry = candidates ? 'candidates' : 'suppliers'; }
-          if (!candidates) {
+          if (!candidates && !functionalSourcing) {
             loadScript('/dashboards/v44/bridge/offer-continuity.js').then(() => window.KomerceSourcingOperationTools || loadScript('/dashboards/v43/sourcing/sourcing-tools.js')).then(() => loadScript('/dashboards/v44/bridge/offer-approval.js')).then(() => {
               if (root.isConnected) return window.V44QualifiedOfferContinuity.mount(root);
             }).then(() => loadScript('/dashboards/v44/bridge/human-supplier-qualification.js')).then(() => {
