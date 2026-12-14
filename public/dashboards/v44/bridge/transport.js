@@ -108,7 +108,7 @@
     return null;
   }
   window.KomerceV44TransportNextAction=carrierAction;
-  window.KomerceV44Transport = (state, reference, presentation) => {
+  window.KomerceV44Transport = (state, reference, presentation, options={}) => {
     if (!state.transit || !['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) {
       return '<p role="status">Lecture des expéditions indisponible.</p>';
     }
@@ -148,14 +148,14 @@
     }
     const stage = ship.stage;
     const task = taskLabels[stage];
-    const canAct = mode!=='history' && task && (state.role === roles[stage] || state.role === 'admin');
+    const canAct = mode!=='history' && task && !(options.localInCustoms&&stage==='customs_released') && (state.role === roles[stage] || state.role === 'admin');
     const context = '<div class="v44-logistics-context"><h3>'+(post?'':'Dossier actif : ') + escape(active) + '</h3><p><strong>Responsable actuel : ' + escape(owner[stage] || 'Non projeté') +
       '</strong></p>' + (post&&canAct?'':'<p>'+escape(canAct ? descriptions[stage] : 'Consultation · aucune intervention attendue à cette étape.')+'</p>') + '<p>État : <span data-v44-stage="' + escape(stage) + '">' + escape(stageLabel(stage)) + '</span></p>' + (window.KomerceV44LogisticsPresentation?.progression(stage) || '') + '</div>';
     const details = '<details class="v44-logistics-secondary"><summary>Manifeste, suivi et preuves des KomBox</summary>' +
       manifest(state.journey) + '</details>';
     const history = post ? '<details class="v44-logistics-secondary"'+(mode==='history'?' open':'')+'><summary>Historique et preuves</summary>'+
       (Array.isArray(state.journey.events)?(state.journey.events.length?state.journey.events.map(event=>'<p>'+escape(event.event_type)+' · '+escape(event.occurred_at||'Non projeté')+' · Preuve : '+escape(event.proof_ref||'Non projeté')+'</p>').join(''):'<p>Aucun événement projeté.</p>'):'<p>Historique non projeté.</p>')+'</details>' : '';
-    if (!canAct || (!reference && state.journeys === null)) return layout(reader, context + details + history + legacy);
+    if (!canAct || (!reference && state.journeys === null)) return layout(reader, context + (options.localInCustoms&&stage==='customs_released'?'<p>La confirmation de l’acheminement local se trouve dans Douane &amp; acheminement local.</p>':'') + details + history + legacy);
     const actionRef = hidden('reference', active);
     const sea = ship.transport_mode === 'sea';
     const seal = checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime');

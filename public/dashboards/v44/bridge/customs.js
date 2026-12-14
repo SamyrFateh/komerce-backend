@@ -29,7 +29,7 @@
       const form = row.held
         ? box('releaseCustoms', 'Lever la retenue de ' + escape(row.ref), hidden('reference', row.ref) + input('note', 'Note (facultative)', 'maxlength="500"'), 'Libérer la retenue')
         : box('holdCustoms', 'Retenir ' + escape(row.ref), hidden('reference', row.ref) + input('reason', 'Motif de retenue', 'required minlength="3" maxlength="500"'), 'Placer en retenue');
-      return '<li data-customs-ref="' + escape(row.ref) + '">' + escape(row.ref) + ' · ' + (row.held ? 'Retenu' + (row.holdReason ? ' (' + escape(row.holdReason) + ')' : '') : 'Non retenu') + (supervise ? form : '') + '</li>';
+      return '<li data-customs-ref="' + escape(row.ref) + '">' + escape(row.ref) + ' · ' + (row.held ? 'Retenu' + (row.holdReason ? ' (' + escape(row.holdReason) + ')' : '') : 'Non retenu') + (supervise ? '<details name="v44-customs-supervision"><summary>Ouvrir le dossier</summary>'+form+'</details>' : '') + '</li>';
     });
     return '<section><h3>Retenue en douane · Responsable marché</h3><p>La levée de retenue ne constitue pas une mainlevée douanière.</p>' + (rows.length ? '<ul>' + rows.join('') + '</ul>' : '<p>Aucun dossier de douane actif.</p>') + '</section>';
   };
@@ -44,14 +44,19 @@
   const workspace = (reader, detail) =>
     '<div class="v44-post-workspace"><div class="v44-post-queue" aria-label="File de dossiers">' + reader +
     '</div><div class="v44-post-detail" aria-label="Dossier sélectionné">' + detail + '</div></div>';
-  window.KomerceV44Customs = state => {
+  window.KomerceV44Customs = (state,presentation) => {
     if (state.role === 'market_operator') return supervision(state);
     if (!state.transit || state.role !== 'admin') return '<p>Consultation · les opérations de douane relèvent de l’administration.</p>';
+    const grouped=!!presentation;
     const shipment = state.journey?.shipment;
     const amount = 'type="number" min="0" step="any" required';
     const reference = hidden('reference', shipment?.reference);
-    const journeys = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference,
-      (row.stage === 'arrived' ? 'À traiter · ' : '') + row.reference + (row.stage ? ' · ' + stageLabel(row.stage) : ''), row.stage === 'arrived']);
+    const allRows=(state.journeys || []).filter(row => row?.reference);
+    const heldRefs=new Set((state.customs?.shipments || []).filter(row=>row.active&&row.held&&row.journey).map(row=>row.journey));
+    const matches=(row,key)=>key==='retained'?heldRefs.has(row.reference):key==='before'?['hub_ready','handed_over','forwarder_received','in_transit'].includes(row.stage):key==='arrived'?row.stage==='arrived':key==='local'?row.stage==='customs_released':key==='history'?['local_delivery','relay_received'].includes(row.stage):true;
+    const filter=grouped?(presentation.filter||'arrived'):null;
+    const journeys = allRows.filter(row=>!grouped||matches(row,filter)).map(row => [row.reference,
+      (grouped?'':(row.stage === 'arrived' ? 'À traiter · ' : '') + row.reference) + (row.stage ? (grouped?'':' · ') + stageLabel(row.stage) : '')+(heldRefs.has(row.reference)?' · Retenu':''), (row.stage === 'arrived'||grouped&&row.stage==='customs_released')&&!heldRefs.has(row.reference)]);
     // The same server journey list supplies the overview and the selectable dossiers.
     // These are current stage groups, not a reconstruction of past events.
     const groups = [
@@ -59,16 +64,18 @@
       ['Arrivés · douane', ['arrived']],
       ['Après mainlevée', ['customs_released','local_delivery','relay_received']],
     ];
-    const overview = '<div class="v44-post-stage-strip" aria-label="Situation des expéditions pour la douane">' +
+    const overview = grouped?'<div class="v44-transport-metrics" aria-label="Filtres Douane et acheminement local">'+[['before','Avant arrivée'],['arrived','À dédouaner'],['retained','Retenues'],['local','À acheminer'],['history','Historique']].map(([key,label])=>'<button type="button" data-v44-customs-filter="'+key+'" aria-pressed="'+(filter===key)+'"><strong>'+(Array.isArray(state.journeys)&&(key!=='retained'||Array.isArray(state.customs?.shipments))?allRows.filter(row=>matches(row,key)).length:'Non projeté')+'</strong><span>'+label+'</span></button>').join('')+'</div><p class="muted">Comptage des dossiers projetés par le serveur. Les retenues peuvent recouper les autres files.</p>':'<div class="v44-post-stage-strip" aria-label="Situation des expéditions pour la douane">' +
       groups.map(([label, stages]) => '<div class="v44-post-stage-card"><strong>' +
         (Array.isArray(state.journeys) ? state.journeys.filter(row => row?.reference && stages.includes(row.stage)).length : 'Non projeté') +
         '</strong><span>' + label + '</span></div>').join('') +
       '</div><p class="muted">Les actions de douane concernent uniquement les dossiers arrivés. Comptage limité aux dossiers projetés par le serveur.</p>';
-    const reader = overview + box('readJourney', 'Dossiers internationaux · Douane',
-      (window.KomerceV44LogisticsPresentation?.journeyQueue(journeys, shipment?.reference) || '') +
-      pick('reference', 'Choisir un dossier international', journeys, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', shipment?.reference) +
-        (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : ''), 'Ouvrir le dossier', !journeys.length);
-    if (!shipment?.reference) return workspace(reader, '<p role="status">Ouvrez un dossier pour voir les opérations de douane attendues.</p>');
+    const queue=window.KomerceV44LogisticsPresentation?.journeyQueue(journeys,shipment?.reference)||'';
+    const selector=pick('reference','Choisir un dossier international',journeys,state.journeys===null?'Liste des dossiers indisponible':'Aucun dossier international ouvert',shipment?.reference);
+    const reader = overview + box('readJourney', grouped?'Expéditions':'Dossiers internationaux · Douane',
+      queue+(grouped&&queue?'<div hidden aria-hidden="true">'+selector+'</div>':selector)+
+      (state.journeys===null?'<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>':''),'Ouvrir le dossier',!journeys.length)
+      .replace(grouped&&queue?'class="primary" data-w="readJourney"':'__no_match__','hidden aria-hidden="true" style="display:none!important" class="primary" data-w="readJourney"');
+    if (!shipment?.reference || grouped&&!journeys.some(row=>row[0]===shipment.reference)) return workspace(reader, '<p role="status">Sélectionnez une expédition pour consulter son dossier.</p>');
     const paid = shipment.customs_paid_kmf == null ? 'Non projeté' : escape(shipment.customs_paid_kmf) + ' KMF';
     const controls = '<div class="v44-logistics-context"><h3>Dossier actif : ' + escape(shipment.reference) + '</h3><p><strong>Responsable actuel : ' +
       escape(owner[shipment.stage] || 'Non projeté') + '</strong></p><p>État : <span data-v44-stage="' + escape(shipment.stage) + '">' + escape(stageLabel(shipment.stage)) + '</span></p>' +
@@ -78,6 +85,11 @@
     const manifest = boxes.length ? '<details class="v44-logistics-secondary"><summary>Manifeste et preuves des KomBox</summary><ul class="v44-logistics-boxes" aria-label="Manifeste des KomBox">' + boxes.map(box =>
       '<li data-carrier-box="' + escape(box.reference) + '"><details class="v44-box-detail"><summary class="v44-box-identity">' + escape(box.reference) + '</summary><p>État : ' + escape(boxStatus(box.status?.key)) + '</p>' + (box.proofs || []).map(event=>'<p class="v44-proof-event">'+escape(eventLabel(event.event_type))+' · '+escape(event.proof_ref || 'Non projeté')+'</p>').join('') + '</details></li>').join('') + '</ul></details>' : '';
     if (state.journeys === null) return workspace(reader, controls + '<p role="status">Aucune action tant que la liste des dossiers est indisponible.</p>' + manifest);
+    if(grouped&&shipment.stage==='customs_released'){
+      const linked=state.customs?.shipments?.find(row=>row.ref===shipment.customs_reference);
+      if(!linked||!linked.active||linked.held)return workspace(reader,controls+'<p role="status">Dossier douanier indisponible, inactif ou retenu. Aucun acheminement à confirmer.</p>'+manifest);
+      return workspace(reader,controls+box('transition','Confirmer l’acheminement vers les relais',reference+hidden('to_stage','local_delivery')+input('proof_ref','Justificatif de l’acheminement local','required maxlength="240"'),'Confirmer l’acheminement local')+manifest);
+    }
     if (shipment.stage !== 'arrived') return workspace(reader, controls + '<p role="status">' +
       (['customs_released','local_delivery','relay_received'].includes(shipment.stage) ? 'Mainlevée enregistrée · la suite relève de la logistique locale ou du relais.' : 'En attente de l’arrivée confirmée par le transitaire.') + '</p>' + manifest);
     const customsRows = state.customs?.shipments;
@@ -92,7 +104,7 @@
         input('shipment_date', 'Date d’expédition', 'type="date" required') + input('cif_value_kmf', 'Valeur CIF (KMF)', amount), 'Créer le dossier douanier');
       const link = box('linkCustoms', 'Associer le dossier douanier existant', reference +
         pick('customs_reference', 'Dossier de douane', open, 'Aucun dossier de douane actif à lier') + proof(), 'Associer le dossier', !open.length);
-      return workspace(reader, controls + (open.length ? link + '<details class="v44-logistics-secondary"><summary>Créer un autre dossier douanier</summary>' + create + '</details>' : create + link) + manifest);
+      return workspace(reader, controls + (open.length ? link + '<details class="v44-logistics-secondary"><summary>Créer un autre dossier douanier</summary>' + create + '</details>' : grouped?create:create + link) + manifest);
     }
     const linked = customsRows.find(row => row.ref === shipment.customs_reference);
     if (!linked || !linked.active) return workspace(reader, controls + '<p role="status">Dossier douanier lié indisponible ou inactif. Vérifiez le dossier avant toute opération.</p>' + manifest);

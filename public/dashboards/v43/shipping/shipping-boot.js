@@ -1,6 +1,6 @@
 'use strict';
 /** Démarrage d'Expéditions & douane V43 : capacités serveur, lecture du marché (GET) ; gestes de transit (lot C) par V43ShippingWriter puis RELECTURE. Refus : message neutre, rien de simulé. */
-async function mountShipping({ main = document.getElementById('main'), market, embedded = false, reference, renderEmbedded, transportPost = false } = {}) {
+async function mountShipping({ main = document.getElementById('main'), market, embedded = false, reference, renderEmbedded, transportPost = false, customsPost = false } = {}) {
 
   const fetchJson = async url => {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -16,7 +16,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   const clearActions = () => { if (embedded) return; const slot = document.getElementById('other-actions'); if (slot && slot !== main) slot.innerHTML = ''; };
   const denied = () => { state = null; clearActions(); main.innerHTML = '<section class="panel" data-v43-denied><h2>Expéditions & douane non disponibles</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux expéditions et à la douane.</p></section>'; };
   let state = null, tab = '', busy = false;
-  let transportMode='work', transportFilter=null;
+  let transportMode='work', transportFilter=null, customsFilter='arrived';
   const A = window.V43ShippingAdapter;
   const entry = new URLSearchParams(location.search);
   const fromHub = embedded ? Boolean(reference) : entry.get('from') === 'hub';
@@ -33,7 +33,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   }
   const draw = () => {
     if (embedded) {
-      main.innerHTML = (renderEmbedded ? renderEmbedded(state,transportPost?{mode:transportMode,filter:transportFilter}:undefined) : window.V43ShippingViews.gestures(state, { reference })) ||
+      main.innerHTML = (renderEmbedded ? renderEmbedded(state,transportPost?{mode:transportMode,filter:transportFilter}:customsPost?{filter:customsFilter}:undefined) : window.V43ShippingViews.gestures(state, { reference })) ||
         '<p role="status">Lecture des expéditions indisponible.</p>';
       return;
     }
@@ -97,6 +97,13 @@ async function mountShipping({ main = document.getElementById('main'), market, e
         }
         return;
       }
+      const customsControl=customsPost&&ev.target.closest?.('[data-v44-customs-filter]');
+      if(customsControl){
+        if(busy||!state||state.denied||state.role!=='admin')return;
+        const filter=customsControl.dataset.v44CustomsFilter;
+        if(!['before','arrived','retained','local','history'].includes(filter))return;
+        customsFilter=filter;state.journey=null;draw();return;
+      }
       const row = renderEmbedded && embedded && ev.target.closest?.('[data-v44-journey-ref]');
       if (row && main.contains(row)) {
         const reader = row.closest('[data-wform="readJourney"]');
@@ -157,6 +164,11 @@ async function mountShipping({ main = document.getElementById('main'), market, e
         }
       }
       if (transportPost && transportMode==='history' && kind!=='readJourney') return;
+      if(customsPost&&kind!=='readJourney'){
+        if(!['arrived','retained','local'].includes(customsFilter))return;
+        const stage=state.journey?.shipment?.stage;
+        if(f.to_stage==='local_delivery'&&(state.role!=='admin'||stage!=='customs_released'))return;
+      }
       if (kind !== 'readJourney' && !Object.hasOwn(factories, kind)) return;
       const selector = embedded ? null : document.getElementById('market');
       busy = true; b.disabled = true; if (selector) selector.disabled = true;

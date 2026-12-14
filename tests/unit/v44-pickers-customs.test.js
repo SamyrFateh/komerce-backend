@@ -53,3 +53,15 @@ describe('Expéditions V44 : douane', () => {
     expect(has(rm,'transition')).toBe(false);
   });
 });
+
+
+test('Douane et acheminement local : une transition existante après mainlevée, jamais avant ni dans l’historique',()=>{
+  const w=load('public/dashboards/v44/bridge/customs.js');
+  const s={role:'admin',market:'KM',journeys:[{reference:'A',stage:'customs_released'}],transit:{ready:[],inTransit:[]},customs:{shipments:[{ref:'D',active:true,held:false,journey:'A'}]},journey:{shipment:{reference:'A',stage:'customs_released',customs_reference:'D'},box_journey:{boxes:[]}}};
+  const local=w.KomerceV44Customs(s,{filter:'local'});
+  expect(local).toContain('name="to_stage" value="local_delivery"');
+  expect(local).not.toContain('value="customs_released"');
+  expect(w.KomerceV44Customs(s,{filter:'history'})).not.toContain('data-wform="transition"');
+  expect(w.KomerceV44Customs({...s,customs:{shipments:[{ref:'D',active:true,held:true,journey:'A'}]}},{filter:'local'})).not.toContain('data-wform="transition"');
+  expect(w.KomerceV44Customs({...s,role:'market_operator'},{filter:'local'})).not.toContain('data-wform="transition"');
+});

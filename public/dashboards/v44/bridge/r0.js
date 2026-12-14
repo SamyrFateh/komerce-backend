@@ -889,7 +889,7 @@
       const shippingHeading = nativePanel.querySelector(':scope > h2');
       if(shippingHeading && caps.role==='agent_transitaire')shippingHeading.hidden=true;
       if (shippingHeading) shippingHeading.textContent = customs
-        ? (delegatedCustoms ? 'Retenues douanières' : 'Dossiers douaniers')
+        ? (delegatedCustoms ? 'Retenues douanières' : 'Douane & acheminement local')
         : (reference ? 'Expédition · dossier international' : caps.role === 'agent_transitaire'
           ? 'Poste transitaire' : 'Dossiers internationaux');
       const panelKey = customs ? market + ':customs' : market;
@@ -904,8 +904,8 @@
         shippingPanels.set(panelKey, root);
         loadShippingAssets(customs)
           .then(() => window.V43ShippingBoot.mount({
-            main: root, market: code, embedded: true, reference, transportPost:caps.role==='agent_transitaire',
-            renderEmbedded: customs ? window.KomerceV44Customs : (state,presentation) => window.KomerceV44Transport(state, reference,presentation),
+            main: root, market: code, embedded: true, reference, transportPost:caps.role==='agent_transitaire',customsPost:customs&&caps.role==='admin',
+            renderEmbedded: customs ? window.KomerceV44Customs : (state,presentation) => window.KomerceV44Transport(state, reference,presentation,{localInCustoms:caps.role==='admin'&&!reference}),
           }))
           .catch(() => { status.textContent = 'Poste Expéditions indisponible.'; });
       }

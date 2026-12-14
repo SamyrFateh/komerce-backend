@@ -37,3 +37,6 @@ Le Sourcing intervient en amont : qualification d'une unité avec preuve, prix e
 
 ### Revue propriétaire Transitaire (14/12)
 Deux entrées : Mon poste et Mon historique. Une seule file cliquable, recherche et compteurs filtrants ; le sélecteur natif est conservé comme mécanisme interne de lecture, sans doublon visible. Un seul geste principal dépend des preuves physiques du dossier. Les scans de réception, chargement, départ, les justificatifs et la confirmation de l'arrivée restent distincts et soumis aux règles serveur. Le suivi documentaire reste contextuel. Historique en lecture seule des prises en charge attestées ; aucune action de douane ni logistique locale. Transit historique par colis conservé s'il existe des colis projetés. Recette Chromium locale requise.
+
+### Revue propriétaire Douane & acheminement local (14/12)
+Pas de poste supplémentaire : même espace administratif, filtres avant arrivée, à dédouaner, retenues, à acheminer et historique. Après mainlevée, confirmation de l'acheminement local par le writer existant (admin/agent Hub selon droits et contexte). Le Hub conserve son accès autorisé ; pas de doublon du geste dans la vue transport administrative générale. Le responsable marché reste limité à la retenue et sa levée ; aucune extension de droits. La réception appartient au relais. Recette locale obligatoire.
