@@ -155,12 +155,12 @@
       for(const [label,key] of [['À encaisser','cash'],['À remettre','pickup'],['En transit','transit']]){
         const b=button(label);b.dataset.counterFilter=key;
         b.addEventListener('click',()=>{
-          if(key==='transit'){select.value='shipped,in_transit';status=select.value;reference=input.value.trim();offset=0;load();}
+          if(key==='transit'){exactHistory='';select.value='shipped,in_transit';status=select.value;reference=input.value.trim();offset=0;load();}
           else action('v43-tab',key,b);
         });filters.append(b);
       }
       slot.append(head,subtitle,filters,form,summary,rows,pager);
-      let offset=0,reference=historyReference,status='',activeIdentity=null;
+      let offset=0,reference=historyReference,status='',activeIdentity=null,exactHistory=historyReference;
       historyReference='';input.value=reference;
       const clearIdentity=()=>{if(activeIdentity){activeIdentity.clear();activeIdentity=null;}};
       const identityControl=(detail,order)=>{
@@ -253,10 +253,17 @@
           if(!Array.isArray(data.orders)||data.offset!==offset||data.limit!==30||typeof data.has_more!=='boolean')throw Error('Lecture incohérente');
           for(const order of data.orders)rows.append(card(order));
           summary.textContent=data.orders.length?(offset+1)+'–'+(offset+data.orders.length)+' commandes affichées':'Aucune commande dans ce périmètre.';
+          if(exactHistory){
+            // History links open only the requested dossier, never a partial
+            // match or a physical pickup action. Identity stays closed.
+            const matches=[...rows.children].filter(row=>row.dataset.trackingOrder===exactHistory);
+            if(matches.length===1){const dossier=matches[0].querySelector('[data-v44-counter-dossier]');if(dossier)dossier.open=true;}
+            else summary.textContent+=' · Référence exacte non retrouvée sur cette page.';
+          }
           prev.disabled=offset===0;next.disabled=!data.has_more;
         }catch(e){if(seq===trackingRevision&&tab()==='tracking'&&trackingSlot===slot)summary.textContent='Suivi indisponible. Réessayez la recherche.';}
       }
-      form.addEventListener('submit',ev=>{ev.preventDefault();reference=input.value.trim();status=select.value;offset=0;load();});
+      form.addEventListener('submit',ev=>{ev.preventDefault();exactHistory='';reference=input.value.trim();status=select.value;offset=0;load();});
       prev.addEventListener('click',()=>{offset=Math.max(0,offset-30);load();});
       next.addEventListener('click',()=>{offset+=30;load();});
       load();
