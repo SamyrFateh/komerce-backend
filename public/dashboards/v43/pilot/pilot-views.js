@@ -33,7 +33,7 @@
     const count=(entry)=>entry?.value==null?'Non projeté':entry.value;
     const table=(headers,rows)=>'<div class="sheet km-business-register"><table class="table km-business-table"><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((cell,i)=>'<td data-label="'+esc(headers[i])+'">'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
     const marketOperator=s.role==='market_operator';
-    const title=marketOperator?(s.market==='ALL'?'Mes marchés':'Mon marché'):'Pilotage global';
+    const title=marketOperator?(s.market==='ALL'?'Mes marchés':'Mon marché'):(s.market==='ALL'?'Pilotage global':'Pilotage du marché');
     const scope=s.market==='ALL'?'Tous les marchés autorisés':(s.scope?.name||'Marché '+s.market)+(s.scope?.currency?' · '+s.scope.currency:'');
     const heading='<div class="heading" data-v44-pilot-heading><div class="grow"><h1>'+esc(title)+'</h1><div class="sub">'+esc(scope)+'</div></div></div>';
     if(s.market==='ALL'){
