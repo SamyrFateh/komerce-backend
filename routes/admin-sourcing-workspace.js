@@ -471,16 +471,21 @@ router.post('/suppliers/:partnerRef/activate', async (req, res, next) => {
 
 
 const offerContinuity=require('../services/sourcing-qualified-continuity-write');
+const globalTasks=require('../services/global-task-leases');
+const taskDb=require('../db');
+function offerTaskInput(req){return {actor:req.user,productRef:req.params.productRef,sku:req.params.sku,token:req.get('X-Hub-Task-Session'),operation:req.body?.operation};}
+router.get('/offer-continuity/:productRef/:sku/task-lease',async(req,res,next)=>{try{res.set('Cache-Control','private, no-store');res.json(await globalTasks.read(taskDb,globalTasks.offerScope,offerTaskInput(req)));}catch(e){handleError(e,res,next);}});
+router.post('/offer-continuity/:productRef/:sku/task-lease',async(req,res,next)=>{try{res.set('Cache-Control','private, no-store');res.json(await globalTasks.change(taskDb,globalTasks.offerScope,offerTaskInput(req)));}catch(e){handleError(e,res,next);}});
 router.get('/offer-continuity/:productRef/:sku', async(req,res,next)=>{
  try {res.set('Cache-Control','private, no-store');res.json(await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'review',actor:req.user}));}
  catch(e){handleError(e,res,next);}
 });
 router.post('/offer-continuity/:productRef/:sku/policy', async(req,res,next)=>{
- try {sendAction(res,'configure_offer_continuity_policy',await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'policy',body:req.body,actor:req.user}));}
+ try {sendAction(res,'configure_offer_continuity_policy',await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'policy',body:req.body,actor:req.user,taskLeaseToken:req.get('X-Hub-Task-Session')}));}
  catch(e){handleError(e,res,next);}
 });
 router.post('/offer-continuity/:productRef/:sku/approve', async(req,res,next)=>{
- try {sendAction(res,'approve_supplier_offer',await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'approve',body:req.body,actor:req.user}));}
+ try {sendAction(res,'approve_supplier_offer',await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'approve',body:req.body,actor:req.user,taskLeaseToken:req.get('X-Hub-Task-Session')}));}
  catch(e){handleError(e,res,next);}
 });
 

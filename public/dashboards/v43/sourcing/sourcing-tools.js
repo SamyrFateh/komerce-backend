@@ -247,7 +247,7 @@
             const receipt = await response.clone().json().catch(() => null);
             if (!response.ok) {
               // Ce code provient de la garde exécutée avant le writer.
-              if (receipt?.code === 'sourcing_actor_changed' || receipt?.code === 'sourcing_global_access_denied') {
+              if (receipt?.code === 'sourcing_actor_changed' || receipt?.code === 'sourcing_global_access_denied' || receipt?.code === 'HUB_TASK_LEASE_REQUIRED' || receipt?.code === 'HUB_TASK_INVALID') {
                 if (sameEntry(journal.get(), entry)) journal.clear();
                 return response;
               }

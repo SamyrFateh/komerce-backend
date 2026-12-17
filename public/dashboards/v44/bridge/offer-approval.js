@@ -35,8 +35,9 @@
   const recheck=el('button','Relire la preuve serveur',actions);recheck.type='button';recheck.hidden=true;
   const refresh=el('button','Actualiser la revue',actions);refresh.type='button';refresh.disabled=true;
   const fields=el('div',null);let user,request,journal,review,busy=false;
-  const controls=[];
-  function updateButtons(){for(const b of controls)b.disabled=busy||Boolean(journal?.get())||!user||(b.dataset.approve==='true'&&!canApprove(review));refresh.disabled=busy;}
+  const controls=[];let taskLease=null;
+  const loadGlobalTaskUi=()=>globalThis.KomerceGlobalTaskLease?Promise.resolve(globalThis.KomerceGlobalTaskLease):new Promise((resolve,reject)=>{const script=doc.createElement('script');script.src='/dashboards/canonical/js/global-task-lease-ui.js';script.onload=()=>resolve(globalThis.KomerceGlobalTaskLease);script.onerror=()=>reject(Error('Réservation indisponible.'));doc.head.append(script);});
+  function updateButtons(){for(const b of controls)b.disabled=busy||Boolean(journal?.get())||!user||!taskLease?.mine()||(b.dataset.approve==='true'&&!canApprove(review));refresh.disabled=busy;}
   async function load(){review=verifiedReview(await getJson(fetcher,offerPath(item),user?{headers:{'X-Sourcing-Actor':user.actor}}:{}),item);detail.replaceChildren();fields.replaceChildren();controls.length=0;
    for(const [k,v] of [['Référence fournisseur',review.supplier_unit_ref],['Coût observé',String(review.purchase_price??'Non renseigné')+' '+(review.currency||'')],['Disponibilité',review.stock_available],['Observation',review.observed_at],['État',review.continuity?.reason||review.continuity?.state],['Observation approuvée',review.approved_current_observation?'Oui':'Non']])el('p',k+' : '+(v??'Non renseigné'),detail);
    if(!user){message.textContent='Consultation uniquement.';return;}
@@ -49,14 +50,15 @@
    approve.addEventListener('click',()=>{if(canApprove(review)&&win.confirm('Approuver les conditions observées affichées ?'))void write('approve',{review_token:review.review_token});});
    message.textContent='Revue chargée. Les prix proviennent de l’observation fournisseur.';updateButtons();
   }
-  async function write(action,body){if(busy||!request||journal.get())return;busy=true;updateButtons();try{
-   const response=await request(offerPath(item)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  async function write(action,body){if(busy||!request||journal.get()||!taskLease?.mine())return;busy=true;updateButtons();try{
+   const response=await request(offerPath(item)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Hub-Task-Session':taskLease.token},body:JSON.stringify(body)});
    if(!response.ok)throw Error('Geste refusé ou résultat non vérifié ('+response.status+').');
    await load();message.textContent='Geste confirmé par relecture serveur.';
   }catch(e){message.textContent=e.message;}finally{busy=false;updateButtons();}}
   function notify(entry){recheck.hidden=!entry||entry.actor!==user?.actor||entry.state!=='acknowledged';recheck.dataset.operationId=entry?.id||'';if(entry)message.textContent='Une opération Sourcing reste à vérifier. Aucun nouvel envoi automatique.';updateButtons();}
   try{
    if(tools){user=await authority(fetcher,tools);if(user&&win.navigator?.locks){journal=tools.mutationJournal(win.localStorage);request=tools.scopedFetch(fetcher,win.location.origin,user,journal,win.navigator.locks,notify);}else user=null;}
+   if(user){const adapter=await loadGlobalTaskUi();const taskHost=el('div',null,actions);taskLease=adapter.attach({host:taskHost,url:offerPath(item)+'/task-lease',fetcher,controls:()=>controls,busy:()=>busy,onChange:()=>updateButtons()});}
    await load();refresh.disabled=false;if(journal)notify(journal.get());
    recheck.addEventListener('click',async()=>{if(request&&await request.recheck(recheck.dataset.operationId)){await load();message.textContent='Preuve serveur relue.';}else message.textContent='La preuve reste indisponible.';});
    refresh.addEventListener('click',async()=>{if(busy)return;busy=true;updateButtons();try{await load();if(journal)notify(journal.get());}catch(e){message.textContent=e.message;}finally{busy=false;updateButtons();}});

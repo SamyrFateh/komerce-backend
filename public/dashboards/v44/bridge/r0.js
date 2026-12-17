@@ -128,6 +128,20 @@
     role = profile;
     const marketCodes = caps.role === 'agent_relais'
       ? [caps.relay?.market_code] : (caps.markets || []).map(entry => entry.market_code);
+    // Register only server-issued market codes, using the canonical read context.
+    const unknownCodes = [...new Set(marketCodes)].filter(code => typeof code === 'string' && /^[A-Z]{2}$/.test(code) && code !== 'ALL' && !Object.hasOwn(markets,code));
+    if (unknownCodes.length) {
+      const metadataResponse = await fetch('/api/admin/dashboard/context',{credentials:'same-origin',cache:'no-store'});
+      if (metadataResponse.ok) {
+        const metadata = await metadataResponse.json();
+        const permitted = metadata?.access?.allowedMarkets || [];
+        for (const code of unknownCodes) {
+          const currency = metadata?.access?.marketCurrencies?.[code];
+          if (metadata?.actor?.role === caps.role && permitted.includes(code) && typeof currency === 'string' && /^[A-Z]{3}$/.test(currency)) markets[code] = [code,currency];
+        }
+      }
+      if (['market_operator','agent_relais'].includes(caps.role) && unknownCodes.some(code => !Object.hasOwn(markets,code))) throw new Error('Contexte marche incomplet.');
+    }
     const codes = [...new Set(marketCodes)]
       .filter(code => code !== 'ALL' && Object.hasOwn(markets, code));
     const scopes = codes.length > 1 || !codes.length ? ['ALL', ...codes] : codes;
@@ -236,7 +250,14 @@
       const request=++mockRequest;
       activeMockEntry=null;mockMessage='';
       document.querySelectorAll('[data-v44-mock-entry][aria-current]').forEach(node=>node.removeAttribute('aria-current'));
-      if(page!==entry.page)nativeChangePage(entry.page);
+      if(page!==entry.page){
+        nativeChangePage(entry.page);
+        // V44_MARKET_PRIMARY_POST_CONTEXT: independent primary menu, not a dossier drill-down.
+        if(caps.role==='market_operator'&&!entry.view&&page===entry.page&&!record){
+          trail.length=0;
+          main.querySelector(':scope > .nav-return')?.remove();
+        }
+      }
       const live=()=>request===mockRequest&&page===entry.page;
       if(entry.view?.startsWith('sourcing-')){
         const target={ 'sourcing-work':'work','sourcing-overview':'overview','sourcing-exceptions':'exceptions','sourcing-portfolio':'portfolio','sourcing-passages':'passages','sourcing-candidates':'candidates','sourcing-sources':'sources' }[entry.view];
@@ -483,6 +504,12 @@
       if (page === 'shipping' || activeWorkspace()) return null;
       if (page === 'relay' && caps.role === 'agent_relais' && !record && caps.relay?.market_code) {
         return { kind: 'hub', actor: 'relay', market: caps.relay.market_code, label: 'Comptoir Relais', description: '' };
+      }
+      // The frozen renderer only knows ALL/KM/CM/CG. Reuse its native Hub
+      // frame for additional server-authorized markets, never grant access.
+      if (page === 'hub' && caps.role === 'agent_hub' && canNavigate('hub') && !record && !summaryOnly &&
+          market !== 'ALL' && codes.includes(market) && !['KM','CM','CG'].includes(market)) {
+        return { kind:'hub', actor:'amina', market, label:'Agent Hub', description:'Poste Hub' };
       }
       return integratedRoute();
     };

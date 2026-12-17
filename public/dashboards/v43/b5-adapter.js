@@ -161,6 +161,7 @@ function build({caps,id,market='ALL',tab='',data={}}){
 }
 async function load(fetchJson,{caps,id,market='ALL',tab='',selected='',orderReference='',clientId=''}){
   if(!caps)caps=await fetchJson('/api/market-delegation/session/capabilities');
+  if(id==='users'&&central(caps))market='ALL';
   const first=build({caps,id,market,tab});if(first.denied)return first;
   const safe=async u=>{try{return await fetchJson(u);}catch{return null;}};
   const data={};const perMarket=async suffix=>Promise.all(first.codes.map(async code=>({code,result:await safe('/api/market-delegation/markets/'+encodeURIComponent(code)+suffix)})));
@@ -224,7 +225,7 @@ function managementPlan(market,kind,url,method,body,receipt,before){
  if((!relay&&!provider)||(kind==='provider'&&!provider))return null;
  const reader='network/'+p[1],field=relay?'relais':'provider',rows=p[1];
  const normalize=(k,value)=>{const text=String(value??'').trim();return k==='island_code'?text.toUpperCase()||null:['agent_name','island','zone','hours','photo_url'].includes(k)?text||null:text;};
- const fieldsFor=relay?['name','agent_name','phone','address','island','island_code']:['name','phone'];
+ const fieldsFor=relay?['name','agent_name','phone','address','island','island_code','zone']:['name','phone'];
  const matchesFields=(actual,expected)=>actual&&Object.entries(expected).every(([k,v])=>Object.hasOwn(actual,k)&&actual[k]===v);
  if(method==='POST'&&p.length===2){
   if(!body||Object.keys(body).some(k=>!fieldsFor.includes(k)&&body[k]!==undefined)||!['name','phone',...(relay?['address']:[])].every(k=>typeof body[k]==='string'&&body[k].trim()))return null;

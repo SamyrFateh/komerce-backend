@@ -109,7 +109,10 @@ async function openV44Receipt(page,before,proof,reference,{quantity=1,onPrefligh
  const caps=await capsResponse.json();
  const scopes=[...new Set((caps.markets||[]).map(x=>x.market_code).filter(x=>x&&x!=='ALL'))];
  check(caps.role==='agent_hub'&&scopes.includes(MK.code)&&caps.destinations?.includes('hub'),'G6_RECEIPT_V44_MARKET_SCOPE');
- await page.getByRole('navigation',{name:'Domaines'}).waitFor({state:'visible',timeout:25000});
+ // V44_RECEIPT_POST_NAVIGATION
+ await page.locator('#v44-r0-curtain').waitFor({state:'detached',timeout:25000});
+ await page.locator('[data-v44-post-sidebar] [data-v44-mock-entry="post"]').waitFor({state:'visible',timeout:25000});
+ console.log('[VERT] RECEPTION - poste Hub accessible');
  await markets.waitFor({state:'attached',timeout:25000});
  if(await markets.isVisible()){
    if(await markets.inputValue()!==MK.code)await humanSelect(page,markets,MK.code);
@@ -126,16 +129,16 @@ async function openV44Receipt(page,before,proof,reference,{quantity=1,onPrefligh
  const candidates=pos.filter(p=>p.purchase_order_id===PO);
  const lines=candidates.length===1&&Array.isArray(candidates[0].lines)?candidates[0].lines.filter(l=>l.remaining_quantity>0):[];
  check(lines.length===1&&lines[0].product_sku_id===before.product_sku_id&&lines[0].remaining_quantity===quantity,'G6_RECEIPT_V44_RECEIVABLE_LINE_MISMATCH');
- const domains=page.getByRole('navigation',{name:'Domaines'});
- await humanClick(page,domains.getByRole('button',{name:'Opérations',exact:true}));
- await humanClick(page,page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
+ await humanClick(page,page.locator('[data-v44-post-sidebar] [data-v44-mock-entry="post"]'));
  const frame=page.frameLocator('iframe:visible');
+ await frame.locator('#app .board').waitFor({state:'visible',timeout:25000});
+ console.log('[VERT] RECEPTION - tableau Hub ouvert, PO '+poRef);
  const nav=frame.getByRole('navigation',{name:'Dossiers ouverts'});
- await humanClick(page,nav.getByRole('button',{name:'Tableau',exact:true}));
  const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+JSON.stringify(poRef)+']');
  await card.waitFor({state:'visible',timeout:30000});
  check(await card.count()===1,'G6_RECEIPT_V44_PO_CARD_AMBIGUOUS');
  await humanClick(page,card);
+ console.log('[VERT] RECEPTION - dossier PO ouvert');
  await nav.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+JSON.stringify(poRef)+']').waitFor();
  const panel=frame.locator('.receipt-work');
  const button=panel.locator('[data-do="receive-legacy"][data-id='+JSON.stringify(poRef)+']');

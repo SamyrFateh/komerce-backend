@@ -57,7 +57,10 @@ async function receipt({db,page,blocked,checkpoint:c,runtime,verifyPrior,exactPo
  const frame=page.frameLocator('#integrated-host iframe'),app=frame.locator('#app'),toast=frame.locator('#toast');
  const button=name=>frame.locator('[data-do="'+name+'"]');
  await app.waitFor({state:'visible',timeout:25000});
- const tab=app.locator('.v43-nav').getByRole('button',{name:/^Réception & tri/});
+ // V44_RELAY_RECEIPT_POST_NAVIGATION
+ await page.locator('#v44-r0-curtain').waitFor({state:'detached',timeout:25000});
+ const tab=page.locator('[data-v44-post-sidebar] [data-v44-mock-entry="receipt"]');
+ await tab.waitFor({state:'visible',timeout:25000});
  check(await tab.count()===1,'TAB_AMBIGUOUS');
  await humanClick(page,tab);
  if(!await frame.locator('#phoneScan').isVisible())await humanClick(page,button('phone-toggle'));

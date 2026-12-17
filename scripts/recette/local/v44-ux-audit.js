@@ -26,14 +26,14 @@ const check=(x,c)=>{if(!x)throw Error(c);};
 const safe=s=>String(s||'').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,80);
 const redact=u=>u.pathname.replace(/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/ig,':id');
 function geometry(){
- const visible=n=>!!n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden'&&getComputedStyle(n).display!=='none';
+ const visible=n=>{if(!n.getClientRects().length||getComputedStyle(n).visibility!=="visible"||getComputedStyle(n).display==="none")return false;for(let d=n.closest("details:not([open])");d;d=d.parentElement?.closest("details:not([open])")){if(d!==n&&!d.querySelector(":scope > summary")?.contains(n))return false;}return true;};
  const root=document.documentElement;
  const main=[...document.querySelectorAll('main,#integrated-stage,#app')].find(visible)||document.body;
  const view=root.clientWidth;
  const scrolling=[...main.querySelectorAll('div,section,main')].filter(n=>visible(n)&&/^(auto|scroll)$/.test(getComputedStyle(n).overflowY)&&n.scrollHeight>n.clientHeight+10&&n.clientHeight>100);
  const controls=[...main.querySelectorAll('button:not([disabled]),a[href],input:not([type=hidden]),select,textarea')].filter(visible);
- const intendedHorizontal=n=>{const scroller=n.closest('[data-v44-hub-workbench],.ops52-flow,.v44-transport-metrics,.v44-post-stage-strip,[data-v44-value-chain] ol');if(!scroller)return false;const r=scroller.getBoundingClientRect();return /^(auto|scroll)$/.test(getComputedStyle(scroller).overflowX)&&scroller.scrollWidth>scroller.clientWidth+4&&r.left>=-4&&r.right<=view+4;};
- return {width:view,scrollWidth:root.scrollWidth,overflow:root.scrollWidth>view+4,nestedScroll:scrolling.filter(n=>scrolling.some(p=>p!==n&&p.contains(n))).length,outsideControls:controls.filter(n=>{const r=n.getBoundingClientRect();return (r.right>view+4||r.left< -4)&&!intendedHorizontal(n);}).length,tables:[...main.querySelectorAll('table')].filter(visible).length,controls:controls.length,
+ const intendedHorizontal=n=>{const scroller=n.closest('[data-v44-hub-workbench],.ops52-flow,.v44-transport-metrics,.v44-post-stage-strip,[data-v44-value-chain] ol,[data-v44-sourcing-layout] .sl-flow,[data-v44-sourcing-layout] .sl-metrics');if(!scroller)return false;const r=scroller.getBoundingClientRect();return /^(auto|scroll)$/.test(getComputedStyle(scroller).overflowX)&&scroller.scrollWidth>scroller.clientWidth+4&&r.left>=-4&&r.right<=view+4;};
+ return {hostFrames:main.id==="main"&&!main.textContent.trim()?[...main.querySelectorAll("iframe")].filter(visible).length:0,width:view,scrollWidth:root.scrollWidth,overflow:root.scrollWidth>view+4,nestedScroll:scrolling.filter(n=>scrolling.some(p=>p!==n&&p.contains(n))).length,outsideControls:controls.filter(n=>{const r=n.getBoundingClientRect();return (r.right>view+4||r.left< -4)&&!intendedHorizontal(n);}).length,tables:[...main.querySelectorAll('table')].filter(visible).length,controls:controls.length,
  ready:main.textContent.trim().length>0&&!/^(Lecture serveur…|Périmètre en attente\.|Chargement…)$/.test(main.textContent.trim()),
  unavailable:!!main.querySelector('[data-v43-denied],[data-v43-read-error]')||/^(Accès refusé ou lecture indisponible\.|Lecture impossible ou accès refusé\.|Session indisponible\.)$/.test(main.textContent.trim())};
 }
@@ -131,8 +131,7 @@ async function run({env,identity,attest}){
       // page entry. Sidebar navigation of direction remains a separate proof.
       const navigate=async key=>{
        check(caps.destinations.includes(key),'LOCAL_AUDIT_HUB_NOT_AUTHORIZED');
-       const response=await page.goto('/admin?v44_audit='+encodeURIComponent(key)+'#page='+encodeURIComponent(key));
-       check(response?.headers()['x-admin-generation']==='v44-r0','LOCAL_AUDIT_NOT_V44');
+       if(key==="hub"){const group=sidebar.locator("[data-v44-direction-group=posts]");if(!await group.evaluate(n=>n.open))await group.locator("summary").click();await group.locator("[data-km-click=\"changePage('hub')\"]").click();}else if(key==="ops"){await sidebar.locator("[data-v44-mock-entry=chain]").click();}else throw Error("LOCAL_AUDIT_UNKNOWN_DESTINATION");
        await page.locator('#v44-r0-curtain').waitFor({state:'detached'});
        await sidebar.waitFor({state:'visible'});
       };
@@ -351,22 +350,27 @@ async function run({env,identity,attest}){
           check(entry.page&&!(await button.isDisabled()),'LOCAL_AUDIT_MOCK_READER_MISSING');
           await button.click();
           if(atelier){
-            await page.waitForURL(u=>u.origin===BASE&&u.pathname==='/admin/workspaces/pricing');
-            await page.locator('[data-canonical-surface="pricing-workspace"]').waitFor({state:'visible',timeout:15000});
-            const centers=page.getByRole('button',{name:'Centres de coûts',exact:true});
-            const selector=page.locator('select.kmc-market-context-select');
+            // V44_DELTA_EMBEDDED_PRICING: reader is owned by the active shell.
+            const iframe=page.locator('[data-v44-workspace="eco"] > iframe');
+            await iframe.waitFor({state:'visible',timeout:15000});
+            const pricing=await (await iframe.elementHandle()).contentFrame();
+            check(pricing,'LOCAL_AUDIT_ECO_FRAME_MISSING');
+            await pricing.waitForURL(u=>u.origin===BASE&&u.pathname==='/admin/workspaces/pricing'&&u.searchParams.get('v44_embed')==='1',{waitUntil:'domcontentloaded',timeout:15000});
+            await pricing.locator('[data-canonical-surface="pricing-workspace"]').waitFor({state:'visible',timeout:15000});
+            const centers=pricing.getByRole('button',{name:'Centres de coûts',exact:true});
+            const selector=pricing.locator('select.kmc-market-context-select');
             const readable=(caps.markets||[]).filter(m=>m.capabilities?.includes('pricing.read')).map(m=>m.market_code);
             if(await selector.count()&&!(await selector.inputValue())){
               const offered=await selector.locator('option:not([disabled])').evaluateAll(ns=>ns.map(n=>n.value));
               const code=readable.find(m=>offered.includes(m));check(code,'LOCAL_AUDIT_ECO_SCOPE_UNAVAILABLE');await selector.selectOption(code);
             }
             await centers.waitFor({state:'visible',timeout:20000});
-            const currentMarket=await page.locator('.kmc-market-context-select,[data-fixed-market]').first().evaluate(n=>n.value||n.getAttribute('data-fixed-market')).catch(()=>null);
+            const currentMarket=await pricing.locator('.kmc-market-context-select,[data-fixed-market]').first().evaluate(n=>n.value||n.getAttribute('data-fixed-market')).catch(()=>null);
             check(readable.includes(currentMarket),'LOCAL_AUDIT_ECO_SCOPE_MISMATCH');row.market=currentMarket;
-            await page.locator('[data-v44-return]').waitFor({state:'visible'});
+            await page.locator('[data-v44-mock-entry=economy][aria-current=page]').waitFor({state:'visible'});
             row.details=[];
             for(const title of ['Centres de coûts','Activité','Rentabilité']){
-              const control=page.getByRole('button',{name:title,exact:true});await control.click();
+              const control=pricing.getByRole('button',{name:title,exact:true});await control.click();
               check(await control.getAttribute('aria-pressed')==='true','LOCAL_AUDIT_ECO_TAB_NOT_CONFIRMED');
               const filename=[tag,'eco',title].map(safe).join('-')+'.png';await page.screenshot({path:path.join(dir,filename),animations:'disabled',timeout:15000});row.details.push({label:title,capture:filename});
             }
@@ -375,7 +379,7 @@ async function run({env,identity,attest}){
           else await page.waitForFunction(id=>document.querySelector('[data-v44-mock-entry="'+id+'"][aria-current="page"]')!==null,entry.id,{timeout:14000});
         }
         await page.waitForTimeout(screenPause);
-        if(!atelier)await page.locator('[data-v44-value-chain]').waitFor({state:'visible'});
+        await page.locator('[data-v44-value-chain]').waitFor({state:'visible'});
         for(const size of sizes){
         await page.setViewportSize(size);await page.waitForTimeout(screenPause);
         const filename=[tag,'mock',entry.id,size.width].map(safe).join('-')+'.png';
@@ -384,18 +388,18 @@ async function run({env,identity,attest}){
          try{if(await (await frame.frameElement()).isVisible()){await frame.waitForFunction(()=>document.readyState==='complete'&&!!document.body&&document.body.innerText.trim().length>0,null,{timeout:8000});docs.push(await frame.evaluate(geometry));}}catch{docs.push({unavailable:true,ready:false});}
         }
         await page.screenshot({path:path.join(dir,filename),animations:'disabled',timeout:15000});
-        if(size.width===390&&!atelier){
+        if(size.width===390){
           const mobile=page.locator('.km-mobile-bar button').filter({hasText:'Menu'});
           await mobile.waitFor({state:'visible',timeout:8000});await mobile.click();
           const expected=await sidebar.locator('[data-v44-mock-entry]').evaluateAll(ns=>ns.map(n=>({id:n.dataset.v44MockEntry,label:n.textContent.trim(),disabled:n.disabled,active:n.getAttribute('aria-current')==='page'})));
           const actual=await page.locator('#km-mobile-menu [data-v44-mobile-entry]').evaluateAll(ns=>ns.map(n=>({id:n.dataset.v44MobileEntry,label:n.textContent.trim(),disabled:n.disabled,active:n.getAttribute('aria-current')==='page'})));
           row.mobileMenu={expected,actual};check(JSON.stringify(actual)===JSON.stringify(expected),'LOCAL_AUDIT_MOBILE_POST_MENU_DRIFT');
           if(role==='admin'&&caps.destinations.includes('shipping')){
-            for(const title of ['Expéditions internationales','Douane & logistique locale'])check(await page.locator('#km-mobile-menu').getByRole('button',{name:title,exact:true}).count()===1,'LOCAL_AUDIT_MOBILE_SHIPPING_STATION_DRIFT');
+            for(const title of ["Expéditions internationales","Douane & logistique locale"]){const station=page.locator("#km-mobile-menu button").filter({hasText:new RegExp("^"+title+"$")});check(await station.count()===1,"LOCAL_AUDIT_MOBILE_SHIPPING_STATION_DRIFT");for(let i=0;i<3;i++){const closed=station.locator("xpath=ancestor::details[not(@open)][1]/summary");if(!await closed.count())break;await closed.click();}check(await station.isVisible()&&await station.isEnabled(),"LOCAL_AUDIT_MOBILE_SHIPPING_STATION_DRIFT");}
           }
           await page.locator('#km-mobile-menu').getByRole('button',{name:'Fermer',exact:true}).click();
         }
-        row.views.push({width:size.width,docs,chainVisible:!atelier,capture:filename});
+        if(!docs[0].ready&&docs[0].hostFrames>0&&!docs[0].unavailable&&docs.length===docs[0].hostFrames+1&&docs.slice(1).every(d=>d.ready&&!d.unavailable)){docs[0].ready=true;docs[0].readyViaFrames=true;} row.views.push({width:size.width,docs,chainVisible:true,capture:filename});
         }
         row.verdict=row.views.length===sizes.length&&row.views.every(v=>v.docs.every(d=>d.ready&&!d.unavailable&&!d.overflow&&!d.nestedScroll&&!d.outsideControls))?'PASS':'FAIL';
         if(row.verdict==='FAIL')row.geometryFailures=row.views.flatMap(v=>v.docs.flatMap((d,i)=>['ready','unavailable','overflow','nestedScroll','outsideControls'].filter(k=>k==='ready'?!d[k]:Boolean(d[k])).map(k=>({width:v.width,document:i,criterion:k,value:d[k]??null}))));
@@ -482,7 +486,7 @@ async function run({env,identity,attest}){
          }
          row.discoveredTabs=[...new Set([...(row.discoveredTabs||[]),...tabs])];
          await page.screenshot({path:path.join(dir,filename),animations:'disabled',timeout:15000});
-         row.views.push({width:size.width,docs,chainVisible:true,capture:filename});
+         if(!docs[0].ready&&docs[0].hostFrames>0&&!docs[0].unavailable&&docs.length===docs[0].hostFrames+1&&docs.slice(1).every(d=>d.ready&&!d.unavailable)){docs[0].ready=true;docs[0].readyViaFrames=true;} row.views.push({width:size.width,docs,chainVisible:true,capture:filename});
         }
         row.verdict=row.views.length===sizes.length&&row.views.every(v=>v.docs.every(d=>d.ready&&!d.unavailable&&!d.overflow&&!d.nestedScroll&&!d.outsideControls))?'PASS':'FAIL';
        }catch(e){row.reason=/^LOCAL_AUDIT_[A-Z_]+$/.test(e.message)?e.message:'NAVIGATION_OR_RENDER_FAILED';row.verdict='FAIL';

@@ -23,15 +23,15 @@
     const sections = market ? [
       ['decision','Pilotage',['pilot','ops','action']],
       ['economy','Atelier économique',['eco']],
-      ['commerce','Commerce & clients',['commerce','orders','clients','communications','catalog']],
+      ['commerce','Commerce',['commerce','orders','clients','communications','catalog']],
       ['finance','Finance & caisse',['cash']],
       ['posts','Supervision du marché',['hub','relay','shipping','stock','sourcing']],
       ['team','Équipe & réseau',['markets','users','providers']],
       ['administration','Paramètres & aide',['settings','docs']],
     ] : [
       ['decision','Pilotage',['pilot','ops','action']],
-      ['commerce','Commerce',['commerce','orders','clients','communications','catalog','stock']],
-      ['finance','Finance & économie',['cash','eco']],
+      ['commerce','Activité commerciale',['commerce','orders','clients','communications','catalog','stock']],
+      ['finance','Finance',['cash','eco']],
       ['markets','Marchés',['markets']],
       ['posts','Postes métier',['sourcing','hub','shipping','relay']],
       ['administration','Administration',['users','providers','settings','docs']],
@@ -44,7 +44,7 @@
     }).filter(group => group.keys.length);
     // Do not lose a future authorized destination.
     const extra = keys.filter(key => !claimed.has(key));
-    if (extra.length) groups.push({id:'other',label:'Autres accès autorisés',keys:extra});
+    if (extra.length) groups.push({id:'other',label:'Autres fonctions',keys:extra});
     const labels = {
       pilot: market ? 'Pilotage marché' : 'Pilotage global',
       action:'Alertes & exceptions', ops:'Charge par poste', hub:'Kanban Hub',
@@ -220,7 +220,6 @@
     const allowed = new Set(destinations);
     const primaryPages=new Set(mockMenu(role,destinations,contract.caps).map(entry=>entry.page).filter(Boolean));
     const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !primaryPages.has(k))})).filter(g=>g.keys.length);
-    const active = groups.find(g=>g.keys.includes(page)) || groups[0];
     const sidebar = doc.createElement('section');
     sidebar.dataset.v44PostSidebar = '';
     sidebar.setAttribute('aria-label','Menu du poste métier');
@@ -243,8 +242,7 @@
       const control=doc.createElement('button');
       control.type='button';control.textContent=entry.label;control.dataset.v44MockEntry=entry.id;control.dataset.v44MockPage=entry.page||'';
       if(entry.page===null){
-        control.disabled=true;
-        control.title='Aucun lecteur métier correspondant et autorisé n’a été raccordé.';
+        continue;
       }else{
         if((contract.active===entry.id||(!entry.view&&entries.filter(e=>e.page===entry.page).length===1))&&page===entry.page)control.setAttribute('aria-current','page');
         control.addEventListener('click',()=>contract.open?.(entry));
@@ -253,17 +251,6 @@
     }
     const missing=entries.filter(entry=>!entry.page).map(entry=>entry.label);
     status.textContent=contract.message || (missing.length?'Lecteurs non raccordés : '+missing.join(', ')+'.':'');
-    const extra = doc.createElement('details');
-    extra.dataset.v44AuthorizedAccess='';
-    extra.open=nav.querySelector('[data-v44-authorized-access]')?.open===true;
-    const summary=doc.createElement('summary');summary.textContent='Autres accès autorisés';
-    extra.append(summary);
-    const domains = doc.createElement('div');
-    domains.setAttribute('role','navigation');
-    domains.setAttribute('aria-label','Domaines');
-    const items = doc.createElement('div');
-    items.setAttribute('role','navigation');
-    items.setAttribute('aria-label','Rubriques du domaine');
     const button = (text,handler,current,action) => {
       const node=doc.createElement('button');
       node.type='button'; node.textContent=text; node.dataset.kmClick=handler;
@@ -271,42 +258,58 @@
       node.addEventListener('click',action);
       return node;
     };
-    for(const g of groups){
-      domains.append(button(g.label,"kmOpenDomain('"+g.id+"')",g===active?'true':null,()=>{
-        if(g!==active&&allowed.has(g.keys[0]))navigate(g.keys[0]);
-      }));
-    }
-    if(active) {
-      const caption=doc.createElement('small');caption.textContent=active.label;
-      items.append(caption);
-      for(const key of active.keys)items.append(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{
-        if(allowed.has(key))navigate(key);
-      }));
-    }
-    extra.append(domains,items);
-    sidebar.append(heading,mainMenu,status);
-    if(['admin','market_operator'].includes(role)){
-      // All secondary destinations remain directly discoverable, not hidden
-      // behind a second generic domain selector. No authorization is added.
-      for(const group of groups){
-        const details=doc.createElement('details');details.dataset.v44DirectionGroup=group.id;
-        details.open=group.keys.includes(page)||nav.querySelector('[data-v44-direction-group="'+group.id+'"]')?.open===true;
-        const summary=doc.createElement('summary');summary.textContent=group.id==='commerce'?'Détail commerce':group.id==='finance'?'Détail finance':group.label;details.append(summary);
-        for(const key of group.keys){
-          if(role==='admin'&&key==='shipping'){
-            for(const station of shippingStations(role,destinations)){
+    if (['admin','market_operator'].includes(role)) {
+      // One visible menu organized by functional domain, including the primary entries.
+      // Keep the original entry callbacks, and expose only server-authorized destinations.
+      const primaryButtons = new Map([...mainMenu.querySelectorAll('button[data-v44-mock-page]')]
+        .map(control => [control.dataset.v44MockPage, control]));
+      mainMenu.replaceChildren();
+      mainMenu.setAttribute('aria-label','Fonctions métier');
+      for (const group of model.groups) {
+        const controls = [];
+        for (const key of group.keys.filter(k=>allowed.has(k))) {
+          if (primaryButtons.has(key)) {
+            controls.push(primaryButtons.get(key));
+          } else if (role==='admin' && key==='shipping') {
+            for (const station of shippingStations(role,destinations)) {
               const control=button(station.label,"shippingStation('"+station.id+"')",page==='shipping'&&contract.shippingStation===station.id?'page':null,()=>contract.openShipping?.(station.id));
-              control.dataset.v44ShippingEntry=station.id;details.append(control);
+              control.dataset.v44ShippingEntry=station.id;
+              controls.push(control);
             }
-          }else details.append(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
+          } else {
+            controls.push(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
+          }
         }
-        sidebar.append(details);
+        if (!controls.length) continue;
+        const section=doc.createElement('div');
+        section.dataset.v44DirectionGroup=group.id;
+        section.setAttribute('role','group');
+        section.setAttribute('aria-label',group.label);
+        if (controls.length>1) {
+          const caption=doc.createElement('div');
+          caption.className='v44-post-sidebar-title';
+          caption.textContent=group.label;
+          section.append(caption);
+        }
+        section.append(...controls);
+        mainMenu.append(section);
       }
-    }else if(groups.length)sidebar.append(extra);
+      sidebar.append(heading,mainMenu,status);
+    } else {
+      sidebar.append(heading,mainMenu,status);
+      for (const group of groups) {
+        const section = doc.createElement('div');
+        section.setAttribute('role','navigation');
+        section.setAttribute('aria-label',group.label);
+        for (const key of group.keys) section.append(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
+        sidebar.append(section);
+      }
+    }
     nav.replaceChildren(sidebar);
     nav.setAttribute('aria-label','Navigation principale');
     doc.body.classList.add('v44-post-shell');
-    mountChain(nav,role,destinations,page);
+    // Chain supervision is already a real authorized destination (ops).
+    // No persistent reference strip above the work surface.
   }
   // The canonical Atelier owns the cost-center writers and market selection.
   // Never infer write rights from the role or silently choose another market.
