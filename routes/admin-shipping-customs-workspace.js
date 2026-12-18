@@ -27,6 +27,7 @@ const { resolveAuthorization } = require('../services/market-delegation-service'
 const { resolveReadAuthority } = require('../services/market-delegation-read-authority');
 const workspace = require('../services/shipping-customs-workspace');
 const journey = require('../services/international-shipment-journey');
+const taskLeases = require('../services/hub-task-leases');
 const custodyScans = require('../services/hub-box-custody-scans');
 const internationalN1 = require('../services/international-n1-reconciliation');
 const log = require('../utils/logger').child({ module: 'admin-shipping-customs-workspace' });
@@ -150,6 +151,8 @@ function actionActor(req) {
     email: req.user && req.user.email,
   };
 }
+
+function leaseActor(req) {return {...actionActor(req),taskSession:req.get('X-Hub-Task-Session')};}
 
 function sendWorkspaceError(err, res, next) {
   if (err instanceof workspace.ShippingCustomsWorkspaceError) {
@@ -278,9 +281,43 @@ router.post('/market/:marketCode/customs/shipments/:reference/activate', require
 // All requests pass authenticate, explicit market resolution and logistics.read.
 // Financial writes remain Admin-only. No client market_id authority.
 function journeyError(err,res,next){
-  if(err instanceof journey.JourneyError) return res.status(err.status).json({error:err.message,code:err.code});
+  if(err instanceof journey.JourneyError || (err?.code?.startsWith('HUB_TASK_') && Number.isInteger(err.status))) return res.status(err.status).json({error:err.message,code:err.code});
   return next(err);
 }
+// V44 shared shipping lease: same persisted key as Hub departure, no additional lock table.
+const requireInternationalLeaseRole = requireRole(['admin','agent_transitaire']);
+const internationalLeaseRef = req => String(req.params.reference || '').trim();
+function internationalLeaseStage(role,stage) {
+  return ['handed_over','forwarder_received','in_transit'].includes(stage) ||
+    (role==='admin' && ['arrived','customs_released'].includes(stage));
+}
+router.get('/market/:marketCode/international/:reference/task-lease',requireInternationalLeaseRole,requireTransitExecutionForTransitaire,async(req,res,next)=>{
+  try {
+    const reference=internationalLeaseRef(req),token=req.get('X-Hub-Task-Session');
+    taskLeases.validate('shipping',reference,token);
+    const {rows}=await db.query('SELECT id FROM international_shipments WHERE market_id=$1 AND reference=$2',[req.workspaceMarket.id,reference]);
+    if(rows.length!==1)return res.status(404).json({code:'HUB_TASK_NOT_FOUND',error:'Dossier hors périmètre ou indisponible.'});
+    const leases=await taskLeases.list(db,[req.workspaceMarket.id],req.user.id,token);
+    res.set('Cache-Control','private, no-store');
+    return res.json({lease:leases.find(row=>row.kind==='shipping'&&row.resource===reference)||null});
+  }catch(err){return sendWorkspaceError(err,res,next);}
+});
+router.post('/market/:marketCode/international/:reference/task-lease',requireInternationalLeaseRole,requireTransitExecutionForTransitaire,async(req,res,next)=>{
+  try {
+    const reference=internationalLeaseRef(req),token=req.get('X-Hub-Task-Session'),operation=req.body?.operation;
+    taskLeases.validate('shipping',reference,token);
+    if(!['claim','renew','release'].includes(operation))return res.status(400).json({code:'HUB_TASK_INVALID',error:'Commande de réservation invalide.'});
+    const result=await db.withTransaction(async client=>{
+      // Same lock order as canonical shipment writes: shipment row, then shared lease.
+      const {rows:[shipment]}=await client.query('SELECT stage FROM international_shipments WHERE market_id=$1 AND reference=$2 FOR UPDATE',[req.workspaceMarket.id,reference]);
+      if(!shipment)throw Object.assign(Error('Dossier hors périmètre ou indisponible.'),{status:404,code:'HUB_TASK_NOT_FOUND'});
+      if(operation!=='release'&&!internationalLeaseStage(req.user.role,shipment.stage))throw Object.assign(Error('Tâche hors du poste courant.'),{status:409,code:'HUB_TASK_STAGE_FORBIDDEN'});
+      return taskLeases.change(client,{marketId:req.workspaceMarket.id,kind:'shipping',key:reference,actorId:req.user.id,token,operation});
+    });
+    res.set('Cache-Control','private, no-store');
+    return res.json(result);
+  }catch(err){return sendWorkspaceError(err,res,next);}
+});
 router.get('/market/:marketCode/international',async(req,res,next)=>{
   try{
     res.set('Cache-Control','private, no-store');
@@ -298,11 +335,11 @@ router.post('/market/:marketCode/international/:reference/box-scan',
   requireTransitAction,requireTransitExecutionForTransitaire,async(req,res,next)=>{
     try {
       const result=await custodyScans.confirmBoxScan(
-        req.workspaceMarket,actionActor(req),req.params.reference,req.body||{});
+        req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{});
       res.set('Cache-Control','no-store');
       return res.status(201).json({ok:true,result});
     } catch(err) {
-      if(err instanceof custodyScans.CustodyError)
+      if(err instanceof custodyScans.CustodyError || (err?.code?.startsWith('HUB_TASK_') && Number.isInteger(err.status)))
         return res.status(err.status).json({error:err.message,code:err.code});
       return next(err);
     }
@@ -311,13 +348,13 @@ router.post('/market/:marketCode/international/:reference/box-scan',
 router.post('/market/:marketCode/international/:reference/transition',
   requireTransitAction,requireTransitExecutionForTransitaire,async(req,res,next)=>{
     try{
-      return res.json({ok:true,result:await journey.transition(req.workspaceMarket,actionActor(req),req.params.reference,req.body||{})});
+      return res.json({ok:true,result:await journey.transition(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});
     }catch(err){return journeyError(err,res,next);}
   });
 router.post('/market/:marketCode/international/:reference/tracking',
   requireRole(['admin','agent_transitaire']),requireTransitExecutionForTransitaire,async(req,res,next)=>{
     try{
-      return res.json({ok:true,result:await journey.updateTracking(req.workspaceMarket,actionActor(req),req.params.reference,req.body||{})});
+      return res.json({ok:true,result:await journey.updateTracking(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});
     }catch(err){return journeyError(err,res,next);}
   });
 function requireSuperviseUnlessAdmin(req, res, next) {
@@ -328,27 +365,27 @@ function requireSuperviseUnlessAdmin(req, res, next) {
 router.post('/market/:marketCode/international/:reference/planned-departure',
   requireRole(['admin','agent_hub','market_operator']),requireSuperviseUnlessAdmin,async(req,res,next)=>{
     try{
-      return res.json({ok:true,result:await journey.setPlannedDeparture(req.workspaceMarket,actionActor(req),req.params.reference,req.body||{})});
+      return res.json({ok:true,result:await journey.setPlannedDeparture(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});
     }catch(err){return journeyError(err,res,next);}
   });
 router.post('/market/:marketCode/international/:reference/freight',requireCustomsAction,async(req,res,next)=>{
   try{
-    return res.json({ok:true,result:await journey.recordFreight(req.workspaceMarket,actionActor(req),req.params.reference,req.body||{})});
+    return res.json({ok:true,result:await journey.recordFreight(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});
   }catch(err){return journeyError(err,res,next);}
 });
 router.post('/market/:marketCode/international/:reference/link-customs',requireCustomsAction,async(req,res,next)=>{
   try{
-    return res.json({ok:true,result:await journey.linkCustoms(req.workspaceMarket,actionActor(req),req.params.reference,req.body||{})});
+    return res.json({ok:true,result:await journey.linkCustoms(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});
   }catch(err){return journeyError(err,res,next);}
 });
 // Customs amount belongs to the shipment dossier, not to article allocations.
 router.post('/market/:marketCode/international/:reference/customs-amount',requireCustomsAction,async(req,res,next)=>{
-  try{return res.json({ok:true,result:await journey.declareCustoms(req.workspaceMarket,actionActor(req),req.params.reference,req.body||{})});}
+  try{return res.json({ok:true,result:await journey.declareCustoms(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});}
   catch(err){return journeyError(err,res,next);}
 });
 router.post('/market/:marketCode/international/:reference/costs',requireCustomsAction,async(req,res,next)=>{
   try{
-    return res.status(201).json({ok:true,result:await journey.recordCost(req.workspaceMarket,actionActor(req),req.params.reference,req.body||{})});
+    return res.status(201).json({ok:true,result:await journey.recordCost(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});
   }catch(err){return journeyError(err,res,next);}
 });
 

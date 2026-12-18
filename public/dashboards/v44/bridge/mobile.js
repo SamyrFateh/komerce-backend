@@ -52,9 +52,99 @@
       (key === 'cash' ? 'finance' : key) + '/index.html';
   }
 
+  function pricingAtelierPath(key, pathname, search, actor) {
+    return key === 'eco' && actor === 'market_operator' &&
+      pathname === '/admin/workspaces/pricing' && new URLSearchParams(search).get('v44_embed') === '1';
+  }
+  const b5ReaderHeading = new Set(['users','providers','settings','docs','communications']);
+  function confirmedB5Heading(shell, reader, outerMarket, innerMarket) {
+    if(!shell || !reader || !outerMarket || outerMarket!==innerMarket)return false;
+    const title=shell.querySelector('h1'),subtitle=shell.querySelector('.sub');
+    return Boolean(title?.hasAttribute('data-v44-duplicate-copy') &&
+      (!subtitle?.textContent.trim() || subtitle.hasAttribute('data-v44-duplicate-copy')));
+  }
+
   // A heading belongs to one layer. Keep the live reader's heading (and scope)
   // for these workspaces, but never suppress a shell heading containing actions.
-  const readerHeading = new Set(['clients','cash','eco']);
+  const readerHeading = new Set(['clients','cash','eco','orders']);
+
+  /* Catalog V4 — style the actual server reader, not the frozen mock. */
+  const catalogUxCss = `
+    #main[data-v44-catalog-layout] [data-v44-catalog-redundant] {display:none!important}
+    #main[data-v44-catalog-layout] :is(.cg-root > .heading,.km-market-catalog-context > .heading) {
+      min-height:0; margin:0 0 12px; padding:0; gap:8px;
+    }
+    #main[data-v44-catalog-layout] :is(.cg-root > .heading,.km-market-catalog-context > .heading) h1 {
+      font-size:clamp(20px,2.4vw,25px); line-height:1.2; margin:0 0 4px; overflow-wrap:anywhere;
+    }
+    #main[data-v44-catalog-layout] :is(.cg-tools,form[data-catalog-queue-search]) {
+      display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 12px;
+      box-sizing:border-box; min-width:0; width:100%; max-width:100%;
+      background:#f6f8fa; border:1px solid #dce4eb; border-radius:10px;
+      padding:12px; margin:0 0 12px;
+    }
+    #main[data-v44-catalog-layout] :is(.cg-tools,form[data-catalog-queue-search]) > label {
+      display:flex; flex-direction:column; gap:5px; font-size:12px; font-weight:600;
+      color:#405367; min-width:0; max-width:100%; flex:1 1 154px;
+    }
+    #main[data-v44-catalog-layout] .cg-tools > label:has(#cg-q),
+    #main[data-v44-catalog-layout] form[data-catalog-queue-search] > label {flex:3 1 250px}
+    #main[data-v44-catalog-layout] .cg-tools > label:has([data-catalog-status]) {flex:1.5 1 190px}
+    #main[data-v44-catalog-layout] :is(.cg-tools,form[data-catalog-queue-search]) :is(input:not([type=hidden]),select) {
+      display:block; box-sizing:border-box; min-height:40px; width:100%; min-width:0; max-width:100%;
+      border:1px solid #c9d5df; border-radius:7px; background:#fff; color:#203247;
+      padding:8px 10px; font:inherit; font-size:14px; font-weight:400;
+    }
+    /* These two legacy filters are explicitly disabled by the real reader.
+       Do not offer a control with no supported action; keep the native DOM untouched. */
+    #main[data-v44-catalog-layout] .cg-tools > label:has(#cg-cat:disabled),
+    #main[data-v44-catalog-layout] .cg-tools > label:has(#cg-sub:disabled) {display:none;}
+    #main[data-v44-catalog-layout] .cg-tools select:disabled {
+      background:#edf1f4; color:#637487; cursor:not-allowed; opacity:1;
+    }
+    #main[data-v44-catalog-layout] :is(.cg-tools,form[data-catalog-queue-search]) > button {
+      flex:0 0 auto; min-height:40px; max-width:100%; border:1px solid #c9d5df; border-radius:7px;
+      padding:8px 14px; font:inherit; font-size:13px; font-weight:650; white-space:normal;
+      box-sizing:border-box; background:#fff; color:#29435a; cursor:pointer;
+    }
+    #main[data-v44-catalog-layout] :is(.cg-tools > button[data-catalog-read="search"],form[data-catalog-queue-search] > button[type="submit"]) {
+      background:#17624f; border-color:#17624f; color:#fff;
+    }
+    #main[data-v44-catalog-layout] :is(.cg-tools,form[data-catalog-queue-search]) :is(input,select,button):focus-visible {
+      outline:2px solid #187b70; outline-offset:2px;
+    }
+    #main[data-v44-catalog-layout] :is(.km-market-pager,[aria-label="Pagination"]) {
+      display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px;
+    }
+    #main[data-v44-catalog-layout] :is(.km-market-pager,[aria-label="Pagination"]) button {
+      min-height:36px; border:1px solid #c9d5df; border-radius:7px; background:#fff;
+      padding:6px 12px; color:#29435a; font-weight:600;
+    }
+    #main[data-v44-catalog-layout] :is(.cg-root > .tabs,.km-market-catalog-context > .tabs) {
+      display:flex; flex-wrap:wrap; gap:6px; min-width:0;
+    }
+    #main[data-v44-catalog-layout] :is(.cg-root > .tabs,.km-market-catalog-context > .tabs) > button {
+      min-height:40px; white-space:normal; max-width:100%; border-radius:7px;
+    }
+    @media(max-width:767px){
+      #main[data-v44-catalog-layout] :is(.cg-tools,form[data-catalog-queue-search]){gap:8px;padding:10px;}
+      #main[data-v44-catalog-layout] :is(.cg-tools,form[data-catalog-queue-search]) > label {flex:1 1 100%;width:100%;}
+      #main[data-v44-catalog-layout] :is(.cg-tools,form[data-catalog-queue-search]) > label:has(#cg-q),
+      #main[data-v44-catalog-layout] .cg-tools > label:has([data-catalog-status]),
+      #main[data-v44-catalog-layout] form[data-catalog-queue-search] > label {flex:1 1 100%}
+      #main[data-v44-catalog-layout] :is(.cg-tools,form[data-catalog-queue-search]) :is(input:not([type=hidden]),select,button) {
+        min-height:44px; font-size:16px;
+      }
+      #main[data-v44-catalog-layout] :is(.cg-tools,form[data-catalog-queue-search]) > button{flex:1 1 100px;}
+      #main[data-v44-catalog-layout] :is(.cg-root > .tabs,.km-market-catalog-context > .tabs) > button,
+      #main[data-v44-catalog-layout] :is(.km-market-pager,[aria-label="Pagination"]) button{min-height:44px;}
+    }
+  `;
+  // The disabled mock switch has no live handler. Preserve every enabled reader action.
+  function catalogFrozenSwitch(button) {
+    return button?.tagName==='BUTTON' && button.textContent.trim()==='Catalogue pays';
+  }
+
   // D2: only literal duplicate copy is suppressed; context, controls and
   // unique summaries remain visible. These readers were observed in #5750.
   const repeatedReaderHeading = new Set(['pilot','action','ops','stock','users','providers','settings','docs','communications']);
@@ -107,7 +197,7 @@
     const available=Math.floor(viewport-top-tail);
     return available>=260?available:null;
   }
-  function needsTableWrapper(businessTable,ordersDocument){return !businessTable||ordersDocument;}
+  function needsTableWrapper(businessTable,ordersDocument,cardLayout=false){return !cardLayout&&(!businessTable||ordersDocument);}
   const tableScopeSelector = 'main table, #app table, #other-actions table, #rm-client-case table, #rm-pricing-actions table, #rm-structure-actions table';
   const componentCss = `
 @media (max-width:767px) {
@@ -329,11 +419,13 @@
     tabs.dataset.v44MobileOrderTabs = '';
   }
   function orderIndexHeaders(headers) {
-    return headers.join('|') === 'Référence|Marché|État|Unités|Action';
+    return ['Référence|Marché|État|Unités','Référence|Marché|État|Unités|Action'].includes(headers.join('|'));
   }
   function markOrderIndex(doc) {
     for (const table of doc.querySelectorAll('main#main > [data-record-results] > .panel > .sheet table')) {
-      if (!orderIndexHeaders([...table.querySelectorAll('thead tr > th')].map(th => th.textContent.trim()))) continue;
+      const headers=[...table.querySelectorAll('thead tr > th')].map(th => th.textContent.trim());
+      if (!orderIndexHeaders(headers)) continue;
+      if ([...table.querySelectorAll('tbody > tr')].some(row=>row.cells.length!==headers.length)) continue;
       table.dataset.v44MobileOrderList = '';
       // Keep native table semantics explicit when CSS changes display types.
       for (const [selector,role] of [['table','table'],['thead,tbody','rowgroup'],['tr','row'],['th','columnheader'],['td','cell']]) {
@@ -388,37 +480,51 @@
   html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet > .km-mobile-table-scroll {
     border:0; border-radius:0; padding:0; margin:0; background:transparent; overflow:visible;
   }
-  /* Only the known five-column order index; complex detail tables stay native. */
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] {
-    display:grid; width:100%; min-width:0; max-width:100%; position:relative;
+  /* Canonical 4-column order index (and older 5-column reader): no forced
+     horizontal scroll. Every original cell and action stays in the DOM. */
+  html.km-mobile-components body[data-destination="orders"] main#main [data-record-results] > .panel > .sheet:has(table[data-v44-mobile-order-list]) {
+    width:100%; min-width:0; max-width:100%; box-sizing:border-box; overflow:visible;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > thead {
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] {
+    display:block; width:100%; min-width:0; max-width:100%; position:relative;
+    box-sizing:border-box; table-layout:auto;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] > thead {
     position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody {
-    display:grid; min-width:0;
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] > tbody {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:8px; width:100%; min-width:0;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr {
-    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px;
-    align-items:center; padding:8px 0; border-bottom:1px solid var(--km-color-line,#dfe5ec); min-width:0;
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] > tbody > tr {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:4px;
+    padding:10px 12px; min-width:0; max-width:100%; box-sizing:border-box;
+    border:1px solid var(--km-color-line,#dfe5ec); border-radius:8px; background:#fff;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td {
-    border:0; padding:0; text-align:start; min-width:0; white-space:normal; overflow-wrap:anywhere; background:transparent;
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] > tbody > tr > td {
+    display:grid; grid-template-columns:minmax(0,5rem) minmax(0,1fr); gap:8px;
+    width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+    border:0; padding:2px 0; text-align:start!important; white-space:normal;
+    overflow-wrap:anywhere; background:transparent; align-items:start;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(1) {
-    grid-area:1 / 1; font-weight:700; font-size:15px;
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] td[data-label]::before {
+    content:attr(data-label); color:var(--km-color-muted,#68788a); font-size:12px; font-weight:400;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(2) { grid-area:2 / 1; }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(3) { grid-area:3 / 1; }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(4) { grid-area:2 / 2; text-align:end; }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(4)::before { content:"Unités : "; }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(5) { grid-area:1 / 2; text-align:end; }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet .open-row { min-height:44px; white-space:normal; }
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] td:first-child {
+    display:block; font-size:14px; font-weight:650; border-bottom:1px solid var(--km-color-line,#dfe5ec);
+    padding-bottom:6px; margin-bottom:2px; overflow-wrap:anywhere;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] td:first-child::before { content:none; }
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] td > :is(span,button,a) {
+    min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  }
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] .open-row {
+    min-height:44px; padding:6px 0; text-align:start;
+  }
 }
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, readerFrameHeight, needsTableWrapper };
+    module.exports = { catalogUxCss, catalogFrozenSwitch, model, workspacePath, pricingAtelierPath, confirmedB5Heading, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, readerFrameHeight, needsTableWrapper };
     return;
   }
 
@@ -431,6 +537,15 @@ body > main#main > [data-v44-fit-reader] > iframe.integrated-frame {
 }
 /* D2: suppress only text already visible verbatim in the active reader. */
 body > main#main > .heading [data-v44-duplicate-copy] { display:none; }
+/* The Catalogue shell heading is a frozen demo, not the server scope. */
+body > main#main:has(> [data-v44-workspace="catalog"]) > .heading[data-v44-catalog-shell-heading] {display:none;}
+body:has(> main#main > [data-v44-workspace="catalog"]) > header #market:not([hidden]) {
+  border:1px solid #aebfc9; border-radius:8px; min-height:36px; color:#203247; background:#fff;
+  padding-inline:10px; max-width:100%; text-overflow:ellipsis;
+}
+@media(max-width:767px){
+  body:has(> main#main > [data-v44-workspace="catalog"]) > header #market:not([hidden]){min-height:44px}
+}
 /* Keep the distinct market context visible until the scope contract is
  * qualified; only remove unused heading height on the compact Ops shell. */
 body > main#main:has(> [data-v44-workspace="ops"]) > .heading:has([data-v44-duplicate-copy]) {
@@ -468,9 +583,6 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   }
   body.km-mobile-m1 > main#main:has(> [data-v44-workspace="orders"]) {
     padding-inline:0;
-  }
-  body.km-mobile-m1 > main#main:has(> [data-v44-workspace="orders"]) > .heading {
-    display:none;
   }
   /* One outer surface for a direct workspace; preserve controls and appended actions. */
   body.km-mobile-m1 > main#main > [data-v44-workspace] {
@@ -515,6 +627,8 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   .km-mobile-menu button { min-height:44px; font:inherit; border:0; background:transparent;
     color:inherit; text-align:left; padding:8px 12px; border-radius:6px; }
   .km-mobile-menu-list button { display:block; width:100%; padding-left:20px; }
+  [data-v44-mobile-direction-group] { border-bottom:1px solid var(--km-color-line,#dfe5ec); padding:6px 0; }
+  [data-v44-mobile-direction-group] > h3 { font-size:12px; color:var(--km-color-muted,#68788a); margin:8px 12px 4px; font-weight:650; }
   .km-mobile-menu-list button[aria-current=page] { font-weight:700; background:#e9f4f0; color:var(--km-color-brand,#16745f); }
   .km-mobile-bar button:focus-visible,.km-mobile-menu button:focus-visible,.km-mobile-menu summary:focus-visible { outline:2px solid #16745f; outline-offset:2px; }
 }
@@ -547,7 +661,12 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
     const buttons = [board,...doc.querySelectorAll('#app [data-do="hub-tab-focus"]')]
       .filter(b => b && !b.disabled && b.dataset.id);
     const entries = [...new Map(buttons.map(b => [b.dataset.id,b])).values()];
-    if (!entries.length) return;
+    // The native Kanban tab already covers the sole board entry.
+    // Keep the picker when another dossier exists; keep the native nav unchanged.
+    if (!entries.length || (entries.length === 1 && entries[0] === board)) {
+      doc.querySelectorAll('[data-km-mobile-po-picker]').forEach(node => node.remove());
+      return;
+    }
     const active = entries.find(b => b.getAttribute('aria-current') === 'page')?.dataset.id || '';
     const signature = JSON.stringify(entries.map(b => [b.dataset.id,b.textContent,active === b.dataset.id]));
     let picker = nav.previousElementSibling;
@@ -695,6 +814,33 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       menuButton.setAttribute('aria-expanded',String(dialog.open));
       bar.append(menuButton);
       list.replaceChildren();
+      if (['admin','market_operator'].includes(actor)) {
+        const primaryByPage = new Map(primary.map(entry=>[entry.page,entry]));
+        for (const group of state.menu) {
+          const section=document.createElement('section');
+          section.dataset.v44MobileDirectionGroup=group.id;
+          section.setAttribute('aria-label',group.label);
+          if(group.keys.length>1 || (actor==='admin'&&group.keys.includes('shipping'))){
+            const heading=document.createElement('h3');
+            heading.textContent=group.label;
+            section.append(heading);
+          }
+          for (const key of group.keys) {
+            const entry=primaryByPage.get(key);
+            if(entry){
+              const control=button(entry.page,entry.label,null,()=>openPrimary(entry.id),entry.active);
+              control.dataset.v44MobileEntry=entry.id;
+              control.disabled=entry.disabled;
+              section.append(control);
+            } else if(actor==='admin'&&key==='shipping'&&openShipping){
+              for(const station of root.KomerceV44PostNavigation?.shippingStations(actor,destinations)||[]){
+                section.append(button(key,station.label,null,()=>{if(dialog.open)dialog.close();openShipping(station.id);},selected===key&&shippingStation?.()===station.id));
+              }
+            } else section.append(button(key,label(key),null,null,key===selected));
+          }
+          list.append(section);
+        }
+      } else {
       if(primary.length){
         const station=document.createElement('section');station.setAttribute('aria-label','Menu du poste métier');station.dataset.v44MobilePrimary='';
         for(const entry of primary){
@@ -720,6 +866,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         }
         list.append(details);
       }
+      }
     }
     dialog.addEventListener('close', () => {
       menuButton?.setAttribute('aria-expanded','false');
@@ -743,7 +890,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       try{
         const doc=frame.contentDocument;
         if(!liveWorkspaceDocument(frame,doc,host)||doc.location.origin!==location.origin||
-           !workspacePath(key,doc.location.pathname)||!frame.getClientRects().length){clear();return;}
+           !(workspacePath(key,doc.location.pathname)||pricingAtelierPath(key,doc.location.pathname,doc.location.search,actor))||!frame.getClientRects().length){clear();return;}
         const pixels=(element,property)=>Math.max(0,parseFloat(getComputedStyle(element)[property])||0);
         const tail=pixels(main,'paddingBottom')+pixels(main,'borderBottomWidth')+pixels(main,'marginBottom')+
           pixels(host,'paddingBottom')+pixels(host,'borderBottomWidth')+pixels(host,'marginBottom')+pixels(frame,'marginBottom');
@@ -790,7 +937,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         for (const table of doc.querySelectorAll(tableScopeSelector)) {
           if (!table.isConnected || !table.parentElement || table.parentElement.closest('table')) continue;
           const existing=table.closest('[data-km-mobile-table-scroll]');
-          if(!needsTableWrapper(table.classList.contains('km-business-table'),orders)){
+          if(table.hasAttribute('data-v44-mobile-order-list')||!needsTableWrapper(table.classList.contains('km-business-table'),orders,table.matches('.v44-business-table[data-v44-list-layout="cards"]'))){
             if(existing&&existing.parentNode)existing.replaceWith(...existing.childNodes);
             continue;
           }
@@ -804,12 +951,15 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       }
       function refreshPhysical() {
         if (!documents.has(doc) || !doc.defaultView || !doc.body) return;
-        tables();
         if (orders) { mountOrderFilter(doc); markOrderIndex(doc); }
+        tables();
         if (physical === 'hub') syncPoPicker(doc);
         if (physical === 'relay' && scannerAllowed(actor, destinations)) {
           const app = doc.getElementById('app');
-          if (app && !app.querySelector('[data-km-mobile-relay-scan]')) {
+          const nativeScanner=app?.querySelector('.scannerbar'); // V44_NATIVE_SCANNER_PRIORITY
+          const shortcut=app?.querySelector('[data-km-mobile-relay-scan]');
+          if(nativeScanner&&shortcut)shortcut.remove();
+          if (app && !nativeScanner && !app.querySelector('[data-km-mobile-relay-scan]')) {
             const scan = doc.createElement('button');
             scan.type = 'button';
             scan.textContent = 'Scanner une étiquette';
@@ -861,6 +1011,8 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
                 workspacePath(key,doc.location.pathname);
               const reader = authorized ? doc.querySelector('main > .heading, main > .km-compact-hero') : null;
               markDuplicateCopy(heading,reader);
+              if(b5ReaderHeading.has(key))host.toggleAttribute('data-v44-reader-heading',confirmedB5Heading(heading,reader,
+                document.getElementById('market')?.value,doc.querySelector('main')?.dataset.compactMarket));
             };
             if (!presentationBindings.has(doc)) {
               const observer = new MutationObserver(updateCopy);
@@ -869,12 +1021,59 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
             }
             updateCopy();
           }
+          if (key==='catalog' && workspacePath(key,doc.location.pathname) && destinations.includes(key) &&
+              doc.querySelector('main[data-v44-catalog-layout]')) {
+            keepPresentation.add(doc);
+            if(!doc.getElementById('v44-catalog-ux-v4')){
+              const style=doc.createElement('style'); style.id='v44-catalog-ux-v4'; style.textContent=catalogUxCss;
+              doc.head.append(style);
+            }
+            const updateCatalog=()=>{
+              if(!liveWorkspaceDocument(frame,doc,host)||current()!=='catalog')return;
+              const heading=document.querySelector('#main > .heading');
+              const controls=[...(heading?.querySelectorAll('button,a[href],input,select,textarea,[role=button],[tabindex],[contenteditable]')||[])];
+              // This heading is outside the real iframe and contains only the obsolete mock switch.
+              if(heading)heading.toggleAttribute('data-v44-catalog-shell-heading',controls.every(catalogFrozenSwitch));
+              for(const button of doc.querySelectorAll('main[data-v44-catalog-layout] .cg-root > .heading button')){
+                button.toggleAttribute('data-v44-catalog-redundant',button.disabled&&catalogFrozenSwitch(button));
+              }
+            };
+            if(!presentationBindings.has(doc)){
+              const observer=new MutationObserver(updateCatalog);
+              observer.observe(doc.body,{childList:true,subtree:true,characterData:true});
+              presentationBindings.set(doc,{observer,host,frame});
+            }
+            updateCatalog();
+          }
           if (readerHeading.has(key) && workspacePath(key,doc.location.pathname) && destinations.includes(key)) {
             keepPresentation.add(doc);
+            if(key==='orders' && mobileOrdersDocument(doc) && !doc.getElementById('v44-orders-form-ux')){
+              const style=doc.createElement('style'); style.id='v44-orders-form-ux';
+              style.textContent=`
+                #recipe-independent > form {
+                  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;
+                  align-items:end; gap:8px 12px; min-width:0; max-width:100%;
+                  border:1px solid #dce3eb; border-radius:8px; padding:12px; margin:8px 0; background:#fff;
+                }
+                #recipe-independent > form > strong {grid-column:1/-1;font-size:13px;}
+                #recipe-independent > form > label {display:grid;gap:4px;min-width:0;font-size:12px;color:#405367;}
+                #recipe-independent > form :is(input:not([type=hidden]),select) {
+                  width:100%; min-width:0; max-width:100%; min-height:40px; box-sizing:border-box;
+                  border:1px solid #ccd8df; border-radius:7px; padding:8px 10px; font:inherit; font-size:14px; background:#fff;color:#203247;
+                }
+                #recipe-independent > form > button {min-height:40px; max-width:100%; white-space:normal; border-radius:7px; padding:8px 12px; color:#fff; background:#17624f;}
+                #recipe-independent > form :is(input,select,button):focus-visible {outline:2px solid #187b70;outline-offset:2px;}
+                @media(max-width:767px){
+                  #recipe-independent > form{grid-template-columns:minmax(0,1fr);}
+                  #recipe-independent > form :is(input:not([type=hidden]),select,button){min-height:44px;font-size:16px;}
+                }
+              `;
+              doc.head.append(style);
+            }
             const update = () => {
               if (!liveWorkspaceDocument(frame,doc,host) || host.dataset.v44Workspace !== current()) return;
               const title = doc.querySelector('main h1');
-              host.toggleAttribute('data-v44-reader-heading',Boolean(title?.textContent.trim()));
+              host.toggleAttribute('data-v44-reader-heading',Boolean(title?.textContent.trim() && (key!=='orders'||title.getClientRects().length)));
             };
             if (!presentationBindings.has(doc)) {
               const observer = new MutationObserver(update);

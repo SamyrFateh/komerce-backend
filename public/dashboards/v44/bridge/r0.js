@@ -128,6 +128,20 @@
     role = profile;
     const marketCodes = caps.role === 'agent_relais'
       ? [caps.relay?.market_code] : (caps.markets || []).map(entry => entry.market_code);
+    // Register only server-issued market codes, using the canonical read context.
+    const unknownCodes = [...new Set(marketCodes)].filter(code => typeof code === 'string' && /^[A-Z]{2}$/.test(code) && code !== 'ALL' && !Object.hasOwn(markets,code));
+    if (unknownCodes.length) {
+      const metadataResponse = await fetch('/api/admin/dashboard/context',{credentials:'same-origin',cache:'no-store'});
+      if (metadataResponse.ok) {
+        const metadata = await metadataResponse.json();
+        const permitted = metadata?.access?.allowedMarkets || [];
+        for (const code of unknownCodes) {
+          const currency = metadata?.access?.marketCurrencies?.[code];
+          if (metadata?.actor?.role === caps.role && permitted.includes(code) && typeof currency === 'string' && /^[A-Z]{3}$/.test(currency)) markets[code] = [code,currency];
+        }
+      }
+      if (['market_operator','agent_relais'].includes(caps.role) && unknownCodes.some(code => !Object.hasOwn(markets,code))) throw new Error('Contexte marche incomplet.');
+    }
     const codes = [...new Set(marketCodes)]
       .filter(code => code !== 'ALL' && Object.hasOwn(markets, code));
     const scopes = codes.length > 1 || !codes.length ? ['ALL', ...codes] : codes;
@@ -163,22 +177,29 @@
     let activeMockEntry = 'post', mockMessage = '', mockRequest = 0;
     let shippingStation='transport';
     const nativeChangePage = changePage;
-    const openMarketAtelier=key=>{
-      if(key!=='eco'||!canNavigate(key))return false;
-      const target=window.KomerceV44PostNavigation?.marketAtelierUrl(caps.role,destinations,caps,market);
-      if(!target)return false;
-      const url=new URL(target,location.origin);url.searchParams.set('v44_return','1');
-      location.assign(url.pathname+url.search);return true;
-    };
     function openShippingStation(station){
       if(caps.role!=='admin'||!destinations.includes('shipping')||!['transport','customs'].includes(station))return;
       ++mockRequest;activeMockEntry=null;mockMessage='';shippingStation=station;hubHandover=false;
+      // The frozen changePage deliberately does nothing when already on this
+      // destination. Stations share shipping, so switch the native tab/render
+      // explicitly without changing the existing authorization or history.
+      if(page==='shipping'&&!record){chooseTab('');return;}
       nativeChangePage('shipping');
     }
+    function relayNavigationAllowed(key) {
+      if (caps.role !== 'agent_relais' || page === key) return true;
+      const doc = visibleFrame(page);
+      const guard = page === 'relay' ? doc?.defaultView?.KomerceV44RelayCanLeave
+        : page === 'cash' ? doc?.defaultView?.KomerceV44FinanceCanLeave : null;
+      if (typeof guard === 'function' && !guard()) {
+        mockFeedback('Terminez ou quittez le contrôle en cours avant de changer de poste.');
+        return false;
+      }
+      return true;
+    }
     changePage = key => {
-      if (!canNavigate(key)) return;
+      if (!canNavigate(key) || !relayNavigationAllowed(key)) return;
       if(key==='shipping'&&caps.role==='admin'){openShippingStation('transport');return;}
-      if(openMarketAtelier(key))return;
       ++mockRequest;
       activeMockEntry = null;
       mockMessage = '';
@@ -225,12 +246,18 @@
       if(status)status.textContent=message;
     }
     async function openMockEntry(entry) {
-      if(!entry.page||!destinations.includes(entry.page))return;
-      if(openMarketAtelier(entry.page))return;
+      if(!entry.page||!destinations.includes(entry.page)||!relayNavigationAllowed(entry.page))return;
       const request=++mockRequest;
       activeMockEntry=null;mockMessage='';
       document.querySelectorAll('[data-v44-mock-entry][aria-current]').forEach(node=>node.removeAttribute('aria-current'));
-      if(page!==entry.page)nativeChangePage(entry.page);
+      if(page!==entry.page){
+        nativeChangePage(entry.page);
+        // V44_MARKET_PRIMARY_POST_CONTEXT: independent primary menu, not a dossier drill-down.
+        if(caps.role==='market_operator'&&!entry.view&&page===entry.page&&!record){
+          trail.length=0;
+          main.querySelector(':scope > .nav-return')?.remove();
+        }
+      }
       const live=()=>request===mockRequest&&page===entry.page;
       if(entry.view?.startsWith('sourcing-')){
         const target={ 'sourcing-work':'work','sourcing-overview':'overview','sourcing-exceptions':'exceptions','sourcing-portfolio':'portfolio','sourcing-passages':'passages','sourcing-candidates':'candidates','sourcing-sources':'sources' }[entry.view];
@@ -307,14 +334,16 @@
     // Reflect the confirmed native view when an agent navigates inside a
     // dossier (e.g. pickup from the counter, finance contextual tabs).
     let observedPost=null,postObserver=null;
+    const currentPostPage=()=>caps.role==='agent_relais'&&page==='cash'?'cash':({agent_hub:'hub',agent_relais:'relay',finance:'cash'}[caps.role]);
     function reflectPost(){
       if(mockMessage||!['agent_hub','agent_relais','finance'].includes(caps.role))return;
-      const expected={agent_hub:'hub',agent_relais:'relay',finance:'cash'}[caps.role];
+      const expected=currentPostPage();
       if(page!==expected)return;
       const doc=visibleFrame(expected);
       const native=doc?.querySelector(expected==='cash'?'#main':'#app');
       if(!native)return;
-      const entry=window.KomerceV44PostNavigation?.contextualEntry(caps.role,native.dataset.v44MockView,native.dataset.v44FinanceGroup);
+      const entry=caps.role==='agent_relais'&&expected==='cash'&&native.hasAttribute('data-v44-finance')
+        ? 'funds' : window.KomerceV44PostNavigation?.contextualEntry(caps.role,native.dataset.v44MockView,native.dataset.v44FinanceGroup);
       const controls=[...document.querySelectorAll('[data-v44-mock-entry]')];
       if(!entry||!controls.some(c=>c.dataset.v44MockEntry===entry&&!c.disabled))return;
       activeMockEntry=entry;
@@ -325,7 +354,7 @@
       }
     }
     function bindPostView(){
-      const expected={agent_hub:'hub',agent_relais:'relay',finance:'cash'}[caps.role];
+      const expected=currentPostPage();
       const native=expected&&page===expected?visibleFrame(expected)?.querySelector(expected==='cash'?'#main':'#app'):null;
       if(native!==observedPost){
         postObserver?.disconnect();observedPost=native;
@@ -450,11 +479,11 @@
       purchase: { directory: 'purchase', localScope: true },
       // Existing V43 board-only reader, with role and scope rechecked by its adapter.
       hub: { directory: 'hub', localScope: true, available: () =>
-        ['agent_relais','finance','sourcing','support'].includes(caps.role) },
+        ['agent_relais','finance','sourcing','support'].includes(caps.role), context: 'hub' },
       catalog: { directory: 'catalog', context: 'catalog' },
       stock: { directory: 'stock', context: 'stock' },
       cash: { directory: 'finance', localScope: true, available: () => location.hash !== '#cash' },
-      eco: { directory: 'eco', localScope: true },
+      eco: { directory: 'eco', localScope: true, pricingAtelier: caps.role === 'market_operator' },
       pilot: { directory: 'pilot', context: 'compact', period: true },
       commerce: { directory: 'commerce', context: 'compact', period: true },
       markets: { directory: 'markets', context: 'b5' },
@@ -475,6 +504,12 @@
       if (page === 'shipping' || activeWorkspace()) return null;
       if (page === 'relay' && caps.role === 'agent_relais' && !record && caps.relay?.market_code) {
         return { kind: 'hub', actor: 'relay', market: caps.relay.market_code, label: 'Comptoir Relais', description: '' };
+      }
+      // The frozen renderer only knows ALL/KM/CM/CG. Reuse its native Hub
+      // frame for additional server-authorized markets, never grant access.
+      if (page === 'hub' && caps.role === 'agent_hub' && canNavigate('hub') && !record && !summaryOnly &&
+          market !== 'ALL' && codes.includes(market) && !['KM','CM','CG'].includes(market)) {
+        return { kind:'hub', actor:'amina', market, label:'Agent Hub', description:'Poste Hub' };
       }
       return integratedRoute();
     };
@@ -666,6 +701,48 @@
       if (['candidates', 'portfolio'].includes(sl.tab) && !sl.view) {
         const candidates = sl.tab === 'candidates';
         if(candidates){mountCandidateRegistry(root);return;}
+        // Authorized supplier management remains inside the V44 workstation.
+        // Reuse the Canonical editor and the existing scoped operation journal.
+        if (['admin','sourcing'].includes(caps.role) && caps.sourcingWrite===true && destinations.includes('sourcing')) {
+          const registryHost=document.createElement('div'),warning=document.createElement('p'),recheck=document.createElement('button');
+          warning.setAttribute('role','status');warning.hidden=true;
+          recheck.type='button';recheck.textContent='Relire la preuve serveur';recheck.hidden=true;
+          status.textContent='Chargement des fournisseurs…';
+          root.append(warning,recheck,registryHost);
+          void (async()=>{
+            if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
+            await loadScript('/dashboards/v44/bridge/offer-approval.js');
+            await loadScript('/dashboards/canonical/js/sourcing-workspace.js');
+            const tools=window.KomerceSourcingOperationTools,fetcher=window.fetch.bind(window);
+            const user=await window.V44QualifiedOfferApproval.authority(fetcher,tools);
+            if(!root.isConnected)return;
+            if(!user||!window.navigator?.locks)throw Error('Sourcing authority unavailable');
+            const journal=tools.mutationJournal(window.localStorage);
+            const notify=entry=>{
+              warning.hidden=!entry;
+              warning.textContent=entry?'Une opération Sourcing reste à vérifier. Aucun nouvel envoi automatique.':'';
+              recheck.hidden=!entry||entry.actor!==user.actor||entry.state!=='acknowledged';
+              recheck.dataset.operationId=entry?.id||'';
+            };
+            const request=tools.scopedFetch(fetcher,location.origin,user,journal,window.navigator.locks,notify);
+            recheck.addEventListener('click',async()=>{if(!await request.recheck(recheck.dataset.operationId))warning.textContent='La preuve exacte reste indisponible.';});
+            notify(journal.get());
+            await window.KomerceCanonicalSourcingWorkspace.mountSuppliers({root:registryHost,document,fetch:request,confirm:window.confirm.bind(window)});
+            status.remove();
+            // Preserve existing qualification and offer review for central Admin.
+            if(!functionalSourcing&&root.isConnected){
+              await loadScript('/dashboards/v44/bridge/offer-continuity.js');
+              if(root.isConnected)await window.V44QualifiedOfferContinuity.mount(root);
+              await loadScript('/dashboards/v44/bridge/human-supplier-qualification.js');
+              if(root.isConnected)await window.V44HumanSupplierQualification.mount(root,{actor:user.actor});
+            }
+          })().catch(()=>{
+            if(!root.isConnected)return;
+            status.textContent='Gestion des fournisseurs indisponible ou accès refusé.';
+            if(!registryHost.querySelector('[data-v44-supplier-registry]'))registryHost.replaceChildren();
+          });
+          return;
+        }
         const title = candidates ? 'Registre des candidats' : 'Portefeuille fournisseurs';
         status.textContent = 'Chargement…';
         fetch('/api/admin/workspaces/sourcing', {
@@ -762,7 +839,11 @@
         const select = document.getElementById(id);
         return { value: select.value, options: [...select.options].map(({ value, text }) => ({ value, text })) };
       };
-      if (module.context === 'compact') {
+      if (module.context === 'hub') {
+        // Existing consultation reader contract. Scope is presentation only;
+        // the reader independently validates it against the server board.
+        receiver.postMessage({ type: 'km-v43-market', market }, location.origin);
+      } else if (module.context === 'compact') {
         receiver.postMessage({
           type: 'km-v43-compact-context', market: module.localScope ? null : selectOptions('market'),
           period: module.period ? selectOptions('period') : null, back: '',
@@ -778,9 +859,46 @@
       const message = event.data;
       if (event.origin !== location.origin || !message || !activeWorkspace() ||
           event.source !== workspaceFrame()?.contentWindow || !workspaceFrame()?.isConnected) return;
-      const ready = ['compact', 'records', 'stock', 'catalog', 'b5']
+      const ready = ['compact', 'records', 'stock', 'catalog', 'b5', 'hub']
         .some(context => message.type === 'km-v43-' + context + '-ready');
       if (ready) { sendWorkspaceContext(); return; }
+      if (message.type === 'km-v43-action-market' && page === 'action') {
+        const requested = message.market;
+        if (typeof requested === 'string' && codes.includes(requested) &&
+            (caps.central === true || (caps.role === 'market_operator' && caps.markets?.some(row =>
+              row.market_code === requested && row.capabilities?.includes('dashboard.market.read'))))) {
+          market = requested;
+          document.getElementById('market').value = requested;
+          const cached = workspacesByPage.get(page);
+          if(cached)cached.actionScope=requested;
+        }
+        return;
+      }
+      if ((page==='ops'&&message.type==='km-v43-ops-market')||(page==='cash'&&message.type==='km-v43-finance-market')) {
+        const requested=message.market;
+        const entry=caps.markets?.find(row=>row.market_code===requested);
+        const permitted=caps.central===true||
+          caps.role==='market_operator'&&entry?.capabilities?.includes(page==='ops'?'operations.read':'finance.read')||
+          page==='cash'&&(caps.role==='agent_relais'&&caps.relay?.market_code===requested||
+            caps.role==='finance'&&caps.financeMarkets?.includes(requested));
+        if(typeof requested==='string'&&codes.includes(requested)&&permitted){
+          market=requested;
+          document.getElementById('market').value=requested;
+          const cached=workspacesByPage.get(page);
+          if(cached)cached.actionScope=requested;
+        }
+        return;
+      }
+      if (message.type === 'km-v44-atelier-market' && activeWorkspace()?.pricingAtelier &&
+          caps.role === 'market_operator') {
+        const requested = message.market;
+        if (typeof requested === 'string' && codes.includes(requested) &&
+            caps.markets?.some(row => row.market_code === requested && row.capabilities?.includes('pricing.read'))) {
+          market = requested;
+          document.getElementById('market').value = requested;
+        }
+        return;
+      }
 
       if (message.type === 'km-v43-compact-action' && ['market', 'period'].includes(message.action)) {
         const select = document.getElementById(message.action);
@@ -789,17 +907,28 @@
         select.dispatchEvent(new Event('change', { bubbles: true }));
       }
       if (message.type === 'km-v43-navigate' && canNavigate(message.page)) changePage(message.page);
-      const fromCommunications = page === 'communications' && destinations.includes('communications') &&
-        (market === 'ALL' || market === message.orderMarket) &&
+      const fromClientContext = ['clients','communications'].includes(page) && destinations.includes(page) &&
         (caps.central === true || (caps.role === 'market_operator' && caps.markets?.some(entry =>
           entry.market_code === message.orderMarket && ['client.read','dashboard.market.read','operations.read'].every(key => entry.capabilities?.includes(key)))));
-      if ((page === 'action' || fromCommunications) && message.type === 'km-v43-order-open' && destinations.includes('orders') &&
+      const fromOperationalContext = ['ops','cash'].includes(page) && destinations.includes(page) &&
+        (caps.central===true || (caps.role==='market_operator' && caps.markets?.some(entry =>
+          entry.market_code===message.orderMarket &&
+          ['dashboard.market.read','operations.read',...(page==='cash'?['finance.read']:[])].every(key=>entry.capabilities?.includes(key)))));
+      if ((page === 'action' || fromClientContext || fromOperationalContext) && (market === 'ALL' || market === message.orderMarket) &&
+          message.type === 'km-v43-order-open' && destinations.includes('orders') &&
           typeof message.reference === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(message.reference) &&
           codes.includes(message.orderMarket) && (caps.central === true || caps.markets?.some(entry =>
             entry.market_code === message.orderMarket && entry.capabilities?.includes('operations.read')))) {
         orderContext = { reference: message.reference, orderMarket: message.orderMarket };
         market = message.orderMarket;
         changePage('orders');
+      }
+      // Consume a contextual opening once the authorized reader accepted it.
+      // Subsequent ready/load messages must not reopen an old record.
+      if (page === 'orders' && message.type === 'km-v43-order-context-accepted' &&
+          orderContext?.reference === message.reference && orderContext?.orderMarket === message.orderMarket) {
+        orderContext = undefined;
+        return;
       }
       if (message.type === 'km-v43-record-communications' && destinations.includes('communications')) {
         const { orderReference, clientId } = message;
@@ -833,16 +962,37 @@
     function projectWorkspace(config) {
       if (main.querySelector('[data-v44-workspace]')) return;
       const heading = main.querySelector('.heading');
-      const previous = workspacesByPage.get(page);
+      let previous = workspacesByPage.get(page);
       const host = document.createElement('section');
       host.dataset.v44Workspace = page;
+      let atelierUrl = null;
+      const actionScope = ['action','ops','cash'].includes(page)&&!(page==='cash'&&caps.role==='finance'&&!caps.financeMarkets?.length)?market:null;
+      if(actionScope&&previous?.actionScope!==actionScope)previous=null;
+      if (config.pricingAtelier) {
+        const target = window.KomerceV44PostNavigation?.marketAtelierUrl(caps.role,destinations,caps,market);
+        const url = target ? new URL(target,location.origin) : null;
+        if (!url || (market !== 'ALL' && url.searchParams.get('market') !== market)) {
+          const status = document.createElement('p');
+          status.setAttribute('role','status');
+          status.textContent = 'Atelier économique indisponible sur ce marché.';
+          host.append(status);
+          main.replaceChildren(...(heading ? [heading] : []), host);
+          return;
+        }
+        url.searchParams.set('v44_embed','1');
+        atelierUrl = url.pathname + url.search;
+        if (previous?.atelierUrl !== atelierUrl) previous = null;
+      }
       const frame = previous?.frame || document.createElement('iframe');
       if (!previous) {
         frame.title = kmNavLabel(page);
         frame.className = 'integrated-frame';
-        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'orders' ? '?v44_records=1' : ['pilot','commerce','cash','ops','action','catalog'].includes(page) ? '?v44_shell=1' : '');
+        frame.src = atelierUrl || '/dashboards/v43/' + config.directory + '/index.html' + (page === 'hub' && config.context === 'hub'
+          ? '?v44_scope=' + encodeURIComponent(market)
+          : actionScope ? '?v44_shell=1&v44_scope=' + encodeURIComponent(actionScope)
+          : page === 'orders' ? '?v44_records=1' : ['pilot','commerce','cash','ops','action','catalog'].includes(page) ? '?v44_shell=1' : '');
         frame.addEventListener('load', sendWorkspaceContext);
-        workspacesByPage.set(page, { frame });
+        workspacesByPage.set(page, { frame, atelierUrl, actionScope });
       }
       // Move only the verified workspace into the shell. Remove the frozen
       // demonstration payload and retain the V44 heading and role navigation.
@@ -862,6 +1012,7 @@
         marketLabel: document.getElementById('market-label'),
         period: document.getElementById('period'),
       }, scopeName(), period);
+      if (config.pricingAtelier || (page==='pilot'&&['admin','market_operator'].includes(caps.role))) heading?.remove(); // the verified reader supplies its contextual title and scope
       if (page !== 'orders') orderContext = undefined;
       if (page !== 'communications') communicationsContext = undefined;
       sendWorkspaceContext();
@@ -869,7 +1020,10 @@
 
     function syncDashboardEntry() {
       if (hubHandover || location.hash === '#cash') return;
-      const indexPages = ['pilot','commerce','ops','orders','clients','action'];
+      // Finance and Relay own their reader scope, but a document reload must
+      // retain the authorized shell entry intent instead of falling back to
+      // the first available market. Do not persist a record or special flow.
+      const indexPages = ['pilot','commerce','ops','orders','clients','action','cash','relay'];
       if (!record && indexPages.includes(page) && destinations.includes(page)) {
         const target = new URLSearchParams({ page, market, period: String(parseInt(period, 10)) });
         const hash = '#' + target.toString();
@@ -935,7 +1089,7 @@
       nativePanel.dataset.v44ShippingStation=station;
       const outerTitle=main.querySelector(':scope > .heading h1');
       if(outerTitle)outerTitle.textContent=customs?(delegatedCustoms?'Retenues douanières':'Douane & logistique locale'):'Expéditions internationales';
-      if(shippingHeading && caps.role==='agent_transitaire')shippingHeading.hidden=true;
+      if(shippingHeading && (caps.role==='agent_transitaire'||customs))shippingHeading.hidden=true;
       if (shippingHeading) shippingHeading.textContent = customs
         ? (delegatedCustoms ? 'Retenues douanières' : 'Douane & logistique locale')
         : (reference ? 'Expédition · dossier international' : caps.role === 'agent_transitaire'

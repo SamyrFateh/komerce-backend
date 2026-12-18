@@ -101,7 +101,7 @@
       ['agent_name', 'Agent responsable', true],
       ['phone', 'Téléphone', true],
       ['address', 'Adresse', true],
-      ...(islandOptions.length ? [] : [['island', 'Île / zone', false]]),
+      ...(islandOptions.length ? [] : [['zone', 'Ville / zone', true]]),
     ];
     const inputs = {};
     const grid = el('div', 'kmc-team-capabilities');
@@ -159,6 +159,7 @@
         result.textContent = 'Nom, agent, téléphone et adresse sont obligatoires.';
         return;
       }
+      if (!islandSelect && !inputs.zone.value.trim()) { result.hidden=false; result.textContent='La ville ou zone de livraison est obligatoire.'; return; }
       if (islandSelect && !islandSelect.value) {
         result.hidden = false;
         result.textContent = 'L’île du relais est obligatoire.';
@@ -175,7 +176,7 @@
             agent_name: inputs.agent_name.value.trim(),
             phone: inputs.phone.value.trim(),
             address: inputs.address.value.trim(),
-            ...(islandSelect ? { island_code: islandSelect.value } : { island: inputs.island.value.trim() || (existing?'':undefined) }),
+            ...(islandSelect ? { island_code: islandSelect.value } : { zone: inputs.zone.value.trim() }),
           },
         });
         await refresh();

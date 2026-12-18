@@ -290,8 +290,14 @@
     const v43=variant==='v43', cls=(canonical,compact)=>v43?compact:canonical;
     let offset=0,pending=false,seq=0,blocked=false;
     let submitControls=[],recovery=null,actor=null,selectedPayment=null;
+    const globalTaskUi=postLayout&&v43?await (()=>globalThis.KomerceGlobalTaskLease?Promise.resolve(globalThis.KomerceGlobalTaskLease):new Promise((resolve,reject)=>{const script=doc.createElement('script');script.src='/dashboards/canonical/js/global-task-lease-ui.js';script.onload=()=>resolve(globalThis.KomerceGlobalTaskLease);script.onerror=()=>reject(Error('Réservation indisponible.'));doc.head.append(script);}))():null;
+    const leasePanels=new Map();
+    const leaseFor=id=>leasePanels.get(id);
+    function financeLeaseGate(){if(!globalTaskUi){financeLeaseGate();return;}for(const [id,p] of leasePanels){if(p.submit)p.submit.disabled=pending||(!p.recovery&&blocked)||!p.lease.mine();}}
     const split=v43&&postLayout===true;
     async function request(url,body,headers={}) {
+      const target=String(url).match(/^\/api\/purchasing\/supplier-payments\/([^/]+)\/finance-settlements$/);
+      if(globalTaskUi&&body&&target){const entry=leaseFor(decodeURIComponent(target[1]));if(!entry?.lease.mine())throw Error('Prenez en charge ce règlement.');headers={...headers,'X-Hub-Task-Session':entry.lease.token};}
       const r=await fetchFn(url,{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})});
       const data=await r.json().catch(()=>({}));
       if(!r.ok)throw Object.assign(new Error(data.error||'HTTP '+r.status),{status:r.status});
@@ -313,6 +319,7 @@
       if(!Array.isArray(data.payments))throw new Error('File Finance non projetée.');
       const saved=v43?recovery.load():null;
       blocked=!!saved;
+      for(const p of leasePanels.values())p.lease.dispose();leasePanels.clear();
       root.replaceChildren();
       submitControls=[];
       if(!split)root.appendChild(text(doc,'h2',cls('kmc-workspace-title',''),'Règlements fournisseurs — Finance centrale'));
@@ -336,10 +343,13 @@
               await load('Règlement enregistré · '+receipt.id+' · preuve '+receipt.proof_ref+'.');
             });
           }catch(err){feedback.textContent=err.message+' · Règlement conservé.';}
-          finally{pending=false;retry.disabled=false;onBusyChange(false);submitControls.forEach(b=>{b.disabled=blocked;});}
+          finally{pending=false;retry.disabled=false;onBusyChange(false);financeLeaseGate();}
         });
         root.appendChild(retry);
         if(!saved.receipt){
+          if(globalTaskUi){const box=doc.createElement('div');root.append(box);retry.disabled=true;
+          const lease=globalTaskUi.attach({host:box,url:prefix+'/'+encodeURIComponent(saved.paymentId)+'/task-lease',fetcher:fetchFn,controls:()=>[retry],busy:()=>pending,onChange:own=>{retry.disabled=pending||!own;}});
+          leasePanels.set(saved.paymentId,{lease,submit:retry,recovery:true});}
           const close=text(doc,'button','primary','Clôturer la clé sans règlement');close.type='button';
           root.appendChild(text(doc,'p','muted','Clôture de la clé uniquement après rapprochement bancaire. Elle n’annule aucun débit ni remboursement externe.'));
           close.addEventListener('click',async()=>{
@@ -369,7 +379,9 @@
       }
       function selectPayment(id){
         if(!split||pending||!current())return;
+        if(selectedPayment!==id&&leaseFor(selectedPayment)?.lease.mine())return;
         selectedPayment=id;
+        void leaseFor(id)?.lease.refresh();
         for(const entry of entries){const active=entry.id===id;entry.card.hidden=!active;entry.button.setAttribute('aria-pressed',String(active));}
       }
       for(const row of data.payments||[]) {
@@ -409,8 +421,11 @@
           add('debit_at','Date de valeur (ISO avec fuseau, ex. 2026-01-01T10:00:00Z)');
           add('proof_ref','Référence unique du relevé / reçu');
           const submit=text(doc,'button',cls('kmc-workspace-action','primary'),'Consigner le règlement');submit.type='submit';form.appendChild(submit);submitControls.push(submit);
+          let lease=null;if(globalTaskUi){const holder=doc.createElement('div');card.append(holder);submit.disabled=true;
+          lease=globalTaskUi.attach({host:holder,url:prefix+'/'+encodeURIComponent(row.id)+'/task-lease',fetcher:fetchFn,controls:()=>[submit],busy:()=>pending,onChange:own=>{submit.disabled=pending||blocked||!own;}});
+          leasePanels.set(row.id,{lease,submit});}
           form.addEventListener('submit',async e=>{
-            e.preventDefault();if(pending||blocked||!current())return;
+            e.preventDefault();if(pending||blocked||!current()||(globalTaskUi&&!lease?.mine()))return;
             const proof=fields.proof_ref.value.trim();if(!proof)return;
             pending=true;onBusyChange(true);submitControls.forEach(b=>{b.disabled=true;});
             const body=Object.freeze({kind:fields.kind.value,currency:row.currency,amount_currency:fields.amount_currency.value,debit_currency:fields.debit_currency.value,debit_amount:fields.debit_amount.value,fee_currency:fields.fee_currency.value,fee_amount:fields.fee_amount.value||'0',debit_at:fields.debit_at.value,proof_ref:proof,idempotency_key:v43?'finance-ui:op:'+recoveryOptions.uuid():'finance-ui:'+proof});
@@ -429,7 +444,7 @@
                 });
               }catch(err){
                 try{await load(err.message);}catch(_){blocked=true;feedback.textContent=err.message+' · Ne pas renouveler le règlement.';}
-              }finally{pending=false;onBusyChange(false);submitControls.forEach(b=>{b.disabled=blocked;});}
+              }finally{pending=false;onBusyChange(false);financeLeaseGate();}
               return;
             }
             let receipt=null,retry=null;
@@ -477,7 +492,7 @@
             }catch(err){
               if(Number.isInteger(err.status)&&err.status>=400&&err.status<500&&err.status!==408)feedback.textContent=err.message;
               else recover('Résultat non confirmé. Confirmer le même règlement, avec sa preuve et sa clé inchangées. Aucun nouveau débit externe.');
-            }finally{pending=false;onBusyChange(blocked);if(!blocked)submitControls.forEach(b=>{b.disabled=false;});}
+            }finally{pending=false;onBusyChange(blocked);if(!blocked)financeLeaseGate();}
           });
           card.appendChild(form);
         }else card.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Action indisponible : autorisation, séparation des acteurs ou preuve de débit non établie.'));
@@ -507,7 +522,7 @@
           pending=true;onBusyChange(true);submitControls.forEach(x=>{x.disabled=true;});
           offset=start;
           try{await load();}catch(err){offset=previous;feedback.textContent=err.message;}
-          finally{pending=false;onBusyChange(blocked);if(!blocked)submitControls.forEach(x=>{x.disabled=false;});}
+          finally{pending=false;onBusyChange(blocked);if(!blocked)financeLeaseGate();}
         });nav.appendChild(b);
       }
       root.appendChild(nav);

@@ -16,8 +16,9 @@ function projectUsers(raw,market,codes){
  if(!Array.isArray(raw))return null;
  return raw.filter(u=>STAFF_ROLES.includes(u.role)).map(u=>{
    const scopes=Array.isArray(u.market_scopes)?u.market_scopes.map(s=>s.market_code).filter(c=>codes.includes(c)):[];
-   return {...(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(u.id||'')?{id:u.id}:{}),name:u.full_name??NP,email:u.email??NP,role:u.role,scopes,state:u.id&&u.email==='deleted_'+u.id+'@komerce.deleted'?'Compte anonymisé':u.account_activation_required===true?'Activation requise':u.account_activation_required===false?'Activation non requise':NP};
- }).filter(u=>market==='ALL'||u.scopes.includes(market));
+   const assignment=u.role==='agent_relais'&&u.relay_assignment&&codes.includes(u.relay_assignment.market_code)?u.relay_assignment:null;
+   return {...(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(u.id||'')?{id:u.id}:{}),name:u.full_name??NP,email:u.email??NP,role:u.role,scopes,...(assignment?{relayAssignment:assignment}:{}),state:u.id&&u.email==='deleted_'+u.id+'@komerce.deleted'?'Compte anonymisé':u.account_activation_required===true?'Activation requise':u.account_activation_required===false?'Activation non requise':NP};
+ }).filter(u=>market==='ALL'||u.scopes.includes(market)||u.relayAssignment?.market_code===market);
 }
 function projectTeams(raw,codes){
  if(raw?.authority!=='dashboard_global_access_grants'||!Array.isArray(raw.markets))return null;
@@ -160,6 +161,7 @@ function build({caps,id,market='ALL',tab='',data={}}){
 }
 async function load(fetchJson,{caps,id,market='ALL',tab='',selected='',orderReference='',clientId=''}){
   if(!caps)caps=await fetchJson('/api/market-delegation/session/capabilities');
+  if(id==='users'&&central(caps))market='ALL';
   const first=build({caps,id,market,tab});if(first.denied)return first;
   const safe=async u=>{try{return await fetchJson(u);}catch{return null;}};
   const data={};const perMarket=async suffix=>Promise.all(first.codes.map(async code=>({code,result:await safe('/api/market-delegation/markets/'+encodeURIComponent(code)+suffix)})));
@@ -223,7 +225,7 @@ function managementPlan(market,kind,url,method,body,receipt,before){
  if((!relay&&!provider)||(kind==='provider'&&!provider))return null;
  const reader='network/'+p[1],field=relay?'relais':'provider',rows=p[1];
  const normalize=(k,value)=>{const text=String(value??'').trim();return k==='island_code'?text.toUpperCase()||null:['agent_name','island','zone','hours','photo_url'].includes(k)?text||null:text;};
- const fieldsFor=relay?['name','agent_name','phone','address','island','island_code']:['name','phone'];
+ const fieldsFor=relay?['name','agent_name','phone','address','island','island_code','zone']:['name','phone'];
  const matchesFields=(actual,expected)=>actual&&Object.entries(expected).every(([k,v])=>Object.hasOwn(actual,k)&&actual[k]===v);
  if(method==='POST'&&p.length===2){
   if(!body||Object.keys(body).some(k=>!fieldsFor.includes(k)&&body[k]!==undefined)||!['name','phone',...(relay?['address']:[])].every(k=>typeof body[k]==='string'&&body[k].trim()))return null;

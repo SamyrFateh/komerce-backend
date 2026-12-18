@@ -106,6 +106,7 @@ router.get('/task-leases',...hubAuth,async(req,res,next)=>{
 router.post('/task-leases',...hubAuth,async(req,res,next)=>{
   try{
     const body=req.body||{};
+    if(['relay_receipt','relay_cash','relay_sav','finance_payment','sourcing_supplier'].includes(body.kind))return res.status(403).json({code:'HUB_TASK_RELAY_FORBIDDEN',error:'Utiliser le poste relais.'});
     const markets=await taskMarkets(req),market=markets.find(m=>m.code===body.market);
     if(!market)return res.status(403).json({code:'HUB_TASK_MARKET_FORBIDDEN',error:'Marché hors périmètre.'});
     const result=await db.withTransaction(client=>taskLeases.change(client,{

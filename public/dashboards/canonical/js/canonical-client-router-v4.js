@@ -360,7 +360,7 @@
   }
 
   function start() {
-    if (started || !global.document) return;
+    if (started || !global.document || global.KomerceCanonicalAdmin?.isV44PricingEmbedded?.()) return;
     started = true;
     committedUrl = currentUrl();
     global.document.addEventListener('click', onClick, true);

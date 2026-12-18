@@ -29,9 +29,9 @@
       const form = row.held
         ? box('releaseCustoms', 'Lever la retenue de ' + escape(row.ref), hidden('reference', row.ref) + input('note', 'Note (facultative)', 'maxlength="500"'), 'Libérer la retenue')
         : box('holdCustoms', 'Retenir ' + escape(row.ref), hidden('reference', row.ref) + input('reason', 'Motif de retenue', 'required minlength="3" maxlength="500"'), 'Placer en retenue');
-      return '<li data-customs-ref="' + escape(row.ref) + '">' + escape(row.ref) + ' · ' + (row.held ? 'Retenu' + (row.holdReason ? ' (' + escape(row.holdReason) + ')' : '') : 'Non retenu') + (supervise ? '<details name="v44-customs-supervision"><summary>Ouvrir le dossier</summary>'+form+'</details>' : '') + '</li>';
+      return '<tr data-customs-ref="' + escape(row.ref) + '"><td data-label="Dossier">'+escape(row.ref)+'</td><td data-label="Expédition">'+escape(row.journey||'Non projeté')+'</td><td data-label="Retenue"><strong>'+(row.held?'Retenu':'Non retenu')+'</strong></td><td data-label="Motif">'+escape(row.holdReason||'—')+'</td><td data-label="Action autorisée">'+(supervise ? '<details name="v44-customs-supervision"><summary>'+(row.held?'Lever la retenue':'Retenir le dossier')+'</summary>'+form+'</details>' : 'Consultation')+'</td></tr>';
     });
-    return '<section><h3>Retenue en douane · Responsable marché</h3><p>La levée de retenue ne constitue pas une mainlevée douanière.</p>' + (rows.length ? '<ul>' + rows.join('') + '</ul>' : '<p>Aucun dossier de douane actif.</p>') + '</section>';
+    return '<section class="v44-customs-supervision" aria-label="Dossiers douaniers actifs"><p class="muted">La levée de retenue ne constitue pas une mainlevée douanière.</p>' + (rows.length ? '<div class="v44-history-table-wrap"><table class="v44-business-table" data-v44-list-layout="cards"><thead><tr><th scope="col">Dossier</th><th scope="col">Expédition</th><th scope="col">Retenue</th><th scope="col">Motif</th><th scope="col">Action autorisée</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : '<p>Aucun dossier de douane actif.</p>') + '</section>';
   };
   const owner = {
     hub_ready: 'Agent Hub', handed_over: 'Agent transitaire', forwarder_received: 'Agent transitaire',
@@ -71,14 +71,14 @@
       '</div><p class="muted">Les actions de douane concernent uniquement les dossiers arrivés. Comptage limité aux dossiers projetés par le serveur.</p>';
     const queue=window.KomerceV44LogisticsPresentation?.journeyQueue(journeys,shipment?.reference)||'';
     const selector=pick('reference','Choisir un dossier international',journeys,state.journeys===null?'Liste des dossiers indisponible':'Aucun dossier international ouvert',shipment?.reference);
-    const search=grouped&&queue?'<label>Rechercher une référence<input type="search" data-v44-transport-search autocomplete="off"></label>':'';
+    const search=grouped&&queue?'<label>Rechercher une référence<input type="search" data-v44-transport-search autocomplete="off"></label><p class="muted" role="status" data-v44-journey-search-status></p>':'';
     const reader = overview + box('readJourney', grouped?'Expéditions':'Dossiers internationaux · Douane',
       search+queue+(grouped&&queue?'<div hidden aria-hidden="true">'+selector+'</div>':selector)+
       (state.journeys===null?'<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>':''),'Ouvrir le dossier',!journeys.length)
       .replace(grouped&&queue?'class="primary" data-w="readJourney"':'__no_match__','hidden aria-hidden="true" style="display:none!important" class="primary" data-w="readJourney"');
     if (!shipment?.reference || grouped&&!journeys.some(row=>row[0]===shipment.reference)) return workspace(reader, '<p role="status">Sélectionnez une expédition pour consulter son dossier.</p>');
     const paid = shipment.customs_paid_kmf == null ? 'Non projeté' : escape(shipment.customs_paid_kmf) + ' KMF';
-    const controls = '<div class="v44-logistics-context"><h3>' + escape(shipment.reference) + '</h3><p><strong>Responsable actuel : ' +
+    const controls = '<div class="v44-logistics-context"><div class="v44-dossier-identity"><span class="muted">Expédition sélectionnée</span><h3>' + escape(shipment.reference) + '</h3></div><p><strong>Responsable actuel : ' +
       escape(owner[shipment.stage] || 'Non projeté') + '</strong></p><p>État : <span data-v44-stage="' + escape(shipment.stage) + '">' + escape(stageLabel(shipment.stage)) + '</span></p>' +
       (shipment.customs_reference ? '<p>Douane ' + escape(shipment.customs_reference) + ' · Droits et taxes ' + paid + '</p>' : '') +
       (grouped?'<details class="v44-logistics-secondary"><summary>Parcours du dossier</summary>'+(window.KomerceV44LogisticsPresentation?.progression(shipment.stage)||'')+'</details>':(window.KomerceV44LogisticsPresentation?.progression(shipment.stage)||'')) + '</div>';
@@ -105,7 +105,7 @@
         input('shipment_date', 'Date d’expédition', 'type="date" required') + input('cif_value_kmf', 'Valeur CIF (KMF)', amount), 'Créer le dossier douanier');
       const link = box('linkCustoms', 'Associer le dossier douanier existant', reference +
         pick('customs_reference', 'Dossier de douane', open, 'Aucun dossier de douane actif à lier') + proof(), 'Associer le dossier', !open.length);
-      return workspace(reader, controls + (open.length ? link + '<details class="v44-logistics-secondary"><summary>Créer un autre dossier douanier</summary>' + create + '</details>' : grouped?create:create + link) + manifest);
+      return workspace(reader, controls + (open.length ? link + '<details class="v44-logistics-secondary"><summary>Créer un autre dossier douanier</summary>' + create + '</details>' : create) + manifest);
     }
     const linked = customsRows.find(row => row.ref === shipment.customs_reference);
     if (!linked || !linked.active) return workspace(reader, controls + '<p role="status">Dossier douanier lié indisponible ou inactif. Vérifiez le dossier avant toute opération.</p>' + manifest);

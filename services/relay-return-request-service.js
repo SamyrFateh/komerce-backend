@@ -130,7 +130,7 @@ async function addRemark({actor,reference,orderItemId,note,executor}){
   },executor);
 }
 
-async function createReturnRequest({ actor, reference, orderItemId, quantity, reason, note, db }) {
+async function createReturnRequest({ actor, reference, orderItemId, quantity, reason, note, taskLeaseToken, db }) {
   const scope = relayScope(actor);
   const ref = normalizeReference(reference);
   if (!UUID.test(String(orderItemId || ''))) fail('RETURN_ITEM_INVALID', 'Article commandé invalide.');
@@ -148,6 +148,7 @@ async function createReturnRequest({ actor, reference, orderItemId, quantity, re
   try {
     await client.query('BEGIN');
     const order = await findOrder(client, ref, scope, true);
+    try{await require('./relay-order-task-leases').guard(client,{kind:'relay_sav',order,actor,token:taskLeaseToken});}catch(err){if(err.status&&err.code)fail(err.code,err.message,err.status);throw err;}
     // A partial pickup may leave the parent order 'available': use authoritative
     // item-level collected quantity, never the order's projected status alone.
     const { rows: items } = await client.query(

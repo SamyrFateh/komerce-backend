@@ -784,22 +784,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
     setupImageZoneDesktopClick();
 
     // ── Navigation clavier ← → entre produits (desktop)
-    // Hint visuel injecté une seule fois dans la topbar
-    (function setupKeyboardNavHint() {
-      if (window.innerWidth < 900) return;
-      if (document.getElementById('k-modal-keyboard-hint')) return;
-      let topbar = dom.modal ? dom.modal.querySelector('.k-modal-topbar') : null;
-      if (!topbar) return;
-      let hint = document.createElement('div');
-      hint.id = 'k-modal-keyboard-hint';
-      hint.className = 'k-modal-keyboard-hint';
-      hint.innerHTML =
-        '<kbd>←</kbd><span>produit précédent</span>' +
-        '<kbd>→</kbd><span>produit suivant</span>';
-      let right = topbar.querySelector('.k-modal-topbar-right');
-      if (right) topbar.insertBefore(hint, right);
-      else topbar.appendChild(hint);
-    })();
+    // The accessible pager already explains previous/next; no duplicate keyboard hint.
 
     document.addEventListener('keydown', (e) => {
       if (!dom.modalOverlay.classList.contains('open')) return;

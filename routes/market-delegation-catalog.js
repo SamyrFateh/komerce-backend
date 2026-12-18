@@ -109,51 +109,52 @@ router.get('/markets/:marketCode/catalog/exposure', authenticate, async (req, re
     const requestedReviewPage = Number(req.query.review_page || 1);
     const reviewPage = Number.isSafeInteger(requestedReviewPage) && requestedReviewPage >= 1 ? Math.min(requestedReviewPage, 10000) : 1;
     const reviewSearch = typeof req.query.review_search === 'string' ? req.query.review_search.trim().slice(0, 120) : '';
-    const result = await withTransaction(async (client) => {
-      // Lecture = catalog.read (universel, viewer inclus). L'écriture reste
-      // gardée par catalog.expose sur la route PUT ci-dessous — voir
-      // migration 236_market_delegation_catalog_read_capability.sql pour le
-      // pourquoi (catalog.expose n'était jamais accordé à un viewer, par
-      // conception de la migration 207 ; ça bloquait donc aussi sa lecture).
-      const authz = await resolveCatalogAuthorization(client, {
-        userId: req.user.id,
-        actorRole: req.user.role,
-        marketCode: req.params.marketCode,
-        requiredCapability: 'catalog.read',
-      });
-      const [exposure, reviewResult] = await Promise.all([
-        listExposure(client, { marketId: authz.market_id }),
-        listReviewQueue(client, { marketId: authz.market_id, limit: 100, offset: (reviewPage - 1) * 100,
-          search: reviewSearch, includePricingPopulation: true }),
-      ]);
-      const { pricingPopulation, ...reviewPageData } = reviewResult;
-      const reviewQueue = pricingPopulation;
-      const readyToSell = await listReadyToSell(client, {
-        market: {
-          id: authz.market_id,
-          code: authz.market_code,
-          name: authz.market_name,
-          currency: authz.currency,
-        },
-        capabilities: authz.capabilities,
-        reviewQueue,
-        exposure,
-        limit: 100,
-        offset: (pricePage - 1) * 100,
-        search: String(req.query.price_search || '').slice(0,120),
-      });
-      return {
-        authz,
-        exposure,
-        reviewQueue: reviewPageData,
-        readyToSell,
-        summary: {
-          ...summarizeExposure(exposure),
-          incoming_products: reviewQueue.total,
-          ready_to_sell: readyToSell.summary.ready,
-        },
-      };
+    // This GET is read-only. Do not retain a pool client while pricing helpers
+    // borrow connections from the global pool. Writers below keep their transactions.
+    const executor = db;
+    // Lecture = catalog.read (universel, viewer inclus). L'écriture reste
+    // gardée par catalog.expose sur la route PUT ci-dessous — voir
+    // migration 236_market_delegation_catalog_read_capability.sql pour le
+    // pourquoi (catalog.expose n'était jamais accordé à un viewer, par
+    // conception de la migration 207 ; ça bloquait donc aussi sa lecture).
+    const authz = await resolveCatalogAuthorization(executor, {
+      userId: req.user.id,
+      actorRole: req.user.role,
+      marketCode: req.params.marketCode,
+      requiredCapability: 'catalog.read',
     });
+    const [exposure, reviewResult] = await Promise.all([
+      listExposure(executor, { marketId: authz.market_id }),
+      listReviewQueue(executor, { marketId: authz.market_id, limit: 100, offset: (reviewPage - 1) * 100,
+        search: reviewSearch, includePricingPopulation: true }),
+    ]);
+    const { pricingPopulation, ...reviewPageData } = reviewResult;
+    const reviewQueue = pricingPopulation;
+    const readyToSell = await listReadyToSell(executor, {
+      market: {
+        id: authz.market_id,
+        code: authz.market_code,
+        name: authz.market_name,
+        currency: authz.currency,
+      },
+      capabilities: authz.capabilities,
+      reviewQueue,
+      exposure,
+      limit: 100,
+      offset: (pricePage - 1) * 100,
+      search: String(req.query.price_search || '').slice(0,120),
+    });
+    const result = {
+      authz,
+      exposure,
+      reviewQueue: reviewPageData,
+      readyToSell,
+      summary: {
+        ...summarizeExposure(exposure),
+        incoming_products: reviewQueue.total,
+        ready_to_sell: readyToSell.summary.ready,
+      },
+    };
     res.json({
       market: { code: result.authz.market_code, name: result.authz.market_name, currency: result.authz.currency },
       assignment_id: result.authz.assignment_id,

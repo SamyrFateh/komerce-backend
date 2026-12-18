@@ -21,6 +21,7 @@
   const draw = () => {
     main.dataset.compactMarket = state.market;
     tab = window.V43ActionViews.render(main, state, tab);
+    if(window.parent!==window&&/^[A-Z]{2}$/.test(state.market||''))window.parent.postMessage({type:'km-v43-action-market',market:state.market},location.origin);
   };
   function openSignal(row, trigger) {
     if (document.querySelector('dialog[data-signal-dialog]')) return;
@@ -185,7 +186,8 @@
     dialog.showModal();
   }
   try {
-    state = await window.V43ActionAdapter.load(fetchJson, {});
+    const requested = window.parent!==window&&typeof URLSearchParams!=='undefined' ? new URLSearchParams(location.search||'').get('v44_scope') : null;
+    state = await window.V43ActionAdapter.load(fetchJson, /^[A-Z]{2}$/.test(requested||'')?{market:requested}:{});
     if (state.denied) { denied(); return; }
     draw();
     document.addEventListener('click', ev => {

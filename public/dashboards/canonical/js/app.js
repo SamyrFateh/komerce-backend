@@ -480,6 +480,9 @@
           global.KomerceCanonicalNavigation.syncContext({ market: resolved.marketCode });
         }
         selectedMarket = resolved.marketCode;
+        if (isV44PricingEmbedded() && /^[A-Z]{2}$/.test(selectedMarket || '')) {
+          global.parent.postMessage({type:'km-v44-atelier-market',market:selectedMarket},global.location.origin);
+        }
         description.textContent = scopeDescription(selectedMarket);
         if (placeholderOption && typeof select.removeChild === 'function') {
           select.removeChild(placeholderOption);
@@ -1110,6 +1113,37 @@
     });
   }
 
+  // A standalone canonical page must never lose its own navigation.
+  function isV44PricingEmbedded() {
+    try {
+      return global.location.pathname === '/admin/workspaces/pricing' &&
+        new URLSearchParams(global.location.search || '').get('v44_embed') === '1' &&
+        global.parent !== global && global.parent.location.origin === global.location.origin &&
+        global.parent.location.pathname === '/admin';
+    } catch { return false; }
+  }
+
+  function wireV44PricingLinks(doc) {
+    // Other canonical pages retain their anti-framing policy. An intentional
+    // dossier link opens separately instead of replacing the V44 workspace.
+    doc.addEventListener('click', event => {
+      const link = event.target?.closest?.('a[href]');
+      if (!link || link.hasAttribute('download') || link.getAttribute('target')) return;
+      const raw = link.getAttribute('href');
+      if (!raw || raw.startsWith('#')) return;
+      let url;
+      try { url = new URL(link.href, global.location.href); } catch { return; }
+      if (url.origin !== global.location.origin) return;
+      if (url.pathname === '/admin/workspaces/pricing') {
+        url.searchParams.set('v44_embed','1');
+        link.href = url.href;
+      } else if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
+        link.target = '_blank';
+        link.rel = 'noopener';
+      }
+    }, true);
+  }
+
   function renderPricingWorkspaceShell(root, user, adminContext) {
     const rendered=renderMarketSurfaceShell(root, user, adminContext, {
       surface: 'pricing-workspace',
@@ -1333,6 +1367,11 @@
     const root = document.getElementById('canonical-admin-root');
     if (!root) throw new Error('canonical_admin_root_missing');
     const user = await requireSession();
+    const embeddedPricing = isV44PricingEmbedded();
+    if (embeddedPricing && user?.role !== 'market_operator') {
+      root.replaceChildren(textNode(global.document,'p','kmc-workspace-note','Atelier économique indisponible pour ce profil.'));
+      return user;
+    }
 
     // `/admin` est l'unique porte d'entrée interne. Une session déjà ouverte
     // doit obtenir exactement la même landing métier qu'une session qui vient
@@ -1407,6 +1446,10 @@
         authorized = nav.canAccessSurface(user, surface, adminContext);
       }
       if (!authorized) {
+        if (embeddedPricing) {
+          root.replaceChildren(textNode(global.document,'p','kmc-workspace-note','Aucun accès autorisé à cet atelier.'));
+          return user;
+        }
         const landing = user?.role === 'market_operator'
           ? nav.sidebarGroupsFor?.(user,adminContext).flatMap(group=>group.items)
               .find(item=>item.href!==global.location.pathname && (item.capability||item.capabilitiesAny))?.href
@@ -1417,6 +1460,10 @@
       }
     }
 
+    if (embeddedPricing) {
+      global.document.body.setAttribute('data-v44-atelier-embedded','1');
+      wireV44PricingLinks(global.document);
+    }
     await renderReady(root, user, adminContext);
     return user;
   }
@@ -1467,6 +1514,7 @@
     renderShippingCustomsWorkspaceShell,
     renderFinanceAccountingWorkspaceShell,
     renderPricingWorkspaceShell,
+    isV44PricingEmbedded,
     renderDemo,
     renderReady,
     renderMarketPreparation,

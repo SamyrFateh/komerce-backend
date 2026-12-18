@@ -1329,3 +1329,22 @@
 .kmc-v13-rule-table th{color:var(--eco-muted);background:#f6f8fa;font-size:12px}
 .kmc-v13-rule-table th:nth-child(1){width:20%}.kmc-v13-rule-table th:nth-child(2){width:15%}.kmc-v13-rule-table th:nth-child(3){width:24%}.kmc-v13-rule-table th:nth-child(4){width:19%}.kmc-v13-rule-table th:nth-child(5){width:22%}
 .kmc-v13-rule-pill{display:inline-block;background:#e6f3f0;color:#17675e;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:650}
+/* V44_ECO_KPI_MOBILE: canonical cost-centre KPI component, not a new cockpit. */
+@media (max-width:767px) {
+  .kmc-v7-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .kmc-v7-kpis .kmc-v7-metric { min-width:0; padding:10px; }
+  .kmc-v7-kpis .kmc-v7-metric span { white-space:normal; overflow-wrap:break-word; }
+  .kmc-v7-kpis .kmc-v7-metric strong { font-size:clamp(14px,4vw,16px); overflow-wrap:anywhere; }
+}
+
+/* T4b — native economic cockpit, scope only. */
+.kmc-economic-cockpit {gap:10px;min-width:0}
+.kmc-economic-cockpit .kmc-cockpit-page-header {gap:8px;flex-wrap:wrap}
+.kmc-economic-cockpit .kmc-cockpit-page-title {font-size:20px;line-height:1.25}
+.kmc-economic-cockpit .kmc-cockpit-page-header-right {gap:6px;flex-wrap:wrap;min-width:0}
+.kmc-economic-cockpit .kmc-cockpit-period-select {min-height:40px;max-width:100%}
+@media (max-width:767px) {
+ .kmc-economic-cockpit .kmc-cockpit-page-header-right {width:100%;justify-content:flex-start}
+ .kmc-economic-cockpit .kmc-cockpit-period-wrap {flex-wrap:wrap;max-width:100%}
+ .kmc-economic-cockpit .kmc-cockpit-period-select {min-height:44px}
+}

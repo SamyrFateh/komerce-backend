@@ -13,8 +13,24 @@
   const day = d => (d ? esc(String(d).slice(0, 10)) : NP);
   const STATE = { DECLARED: 'Déclaré', AWAITING_PROOF: 'Preuve attendue', TO_CONTROL: 'À contrôler', ACCEPTED: 'Transfert accepté', ACCEPTED_PARTIAL: 'Transfert partiel accepté', REFUSED: 'Refusée', CLOSED: 'Réception finale contrôlée', CONTROL_REJECTED: 'Contrôle rejeté', pending: 'En attente', verified: 'Vérifié', disputed: 'Contesté', PAID: 'Payé', ISSUED: 'Émise', OUTSTANDING: 'Dû', requires_action: 'À traiter' };
   const st = s => (s == null ? NP : esc(STATE[s] || s));
-  const tbl = (cols, rows) => '<div class="sheet"><table class="table"><thead><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + cols.length + '">Aucune ligne</td></tr>') + '</tbody></table></div>';
+  const tbl = (cols, rows) => {
+    const shell=isV44Shell();
+    const numeric=label=>/^(Montant(?: |$)|EUR(?: |$)|KMF(?: |$)|Mouvements$|Déclaré$|Reçu$|Contrôlé$|Écart$|Garde$|Reste dû)/.test(label);
+    const cell=(tag,value,i)=>'<'+tag+(shell?(tag==='th'?' scope="col"':' data-label="'+esc(cols[i])+'"')+(numeric(cols[i])?' class="km-number"':''):'')+'>'+value+'</'+tag+'>';
+    return '<div class="sheet'+(shell?' km-business-register':'')+'"><table class="table'+(shell?' km-business-table':'')+'"><thead><tr>'+cols.map((c,i)=>cell('th',esc(c),i)).join('')+'</tr></thead><tbody>'+
+      (rows.length?rows.map(r=>'<tr>'+r.map((c,i)=>cell('td',c,i)).join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'">Aucune ligne</td></tr>')+'</tbody></table></div>';
+  };
   const panel = components.panel;
+  const isV44Shell=()=>root.parent!==root&&root.location&&new URLSearchParams(root.location.search||'').get('v44_shell')==='1';
+  function canOpenOrder(s,reference){
+    if(typeof reference!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(reference)||!/^[A-Z]{2}$/.test(s.market||'')||!s.caps?.destinations?.includes('orders'))return false;
+    const authorized=s.caps.role==='admin'&&s.caps.central===true||s.caps.role==='market_operator'&&s.caps.markets?.some(m=>m.market_code===s.market&&['finance.read','dashboard.market.read','operations.read'].every(k=>m.capabilities?.includes(k)));
+    if(!authorized)return false;
+    const w=s.workspace?.market===s.market?s.workspace:null;
+    return [w?.uncollected,w?.collections,s.refunds?.rows].some(rows=>Array.isArray(rows)&&rows.some(row=>row.order===reference));
+  }
+  const orderLink=(s,ref)=>isV44Shell()&&canOpenOrder(s,ref)
+    ? '<button type="button" class="link km-record-identity" data-finance-order-ref="'+esc(ref)+'" data-order-market="'+esc(s.market)+'">'+esc(ref)+'</button>' : esc(ref);
   const np = (msg) => '<div class="note" data-projection="non-projete">Non projeté : ' + esc(msg) + '</div>';
   const kpi = (l, v, sub) => '<div class="card"><div class="label">' + esc(l) + '</div><b>' + v + '</b>' + (sub ? '<div class="muted">' + esc(sub) + '</div>' : '') + '</div>';
   function journal(s) {
@@ -42,7 +58,7 @@
   }
   function rapprochements(s) {
     const w = s.workspace, parts = [];
-    if (w) { const r = w.reconciliation; parts.push(panel('Rapprochement du cash', '<div class="grid">' + kpi('Attendu', mon(r.expected)) + kpi('Encaissé', mon(r.collected)) + kpi('Écart de collecte', mon(r.gap), 'Calculé par le serveur') + kpi('En attente de dépôt', mon(r.awaiting)) + '</div>')); parts.push(panel('Commandes cash non encaissées', tbl(['Commande', 'Montant', 'État', 'Créée', 'Relais'], w.uncollected.map(u => [esc(u.order), mon(u.amount), esc(u.status || '—'), day(u.at), esc(u.relay || '—')])))); }
+    if (w) { const r = w.reconciliation; parts.push(panel('Rapprochement du cash', '<div class="grid">' + kpi('Attendu', mon(r.expected)) + kpi('Encaissé', mon(r.collected)) + kpi('Écart de collecte', mon(r.gap), 'Calculé par le serveur') + kpi('En attente de dépôt', mon(r.awaiting)) + '</div>')); parts.push(panel('Commandes cash non encaissées', tbl(['Commande', 'Montant', 'État', 'Créée', 'Relais'], w.uncollected.map(u => [orderLink(s,u.order), mon(u.amount), esc(u.status || '—'), day(u.at), esc(u.relay || '—')])))); }
     const rc = s.journal.reconciliation;
     parts.push(s.rights.journal ? (rc ? panel('Journal contre sources', tbl(['Contrôle', 'Journal', 'Source', 'Résultat'], rc.checks.map(c => [esc(c.name || '—'), num(c.journal), num(c.source), c.ok ? 'Concordant' : 'Écart à traiter']))) : panel('Journal contre sources', np('lecture non fournie.'))) : panel('Journal contre sources', np('non accessible à ce rôle.')));
     return parts.join('');
@@ -77,13 +93,27 @@
         receiptProof: '', controlProof: '', amount: t.amount, accepted: t.received || null })),
       cash: [], hold: {}, legacy: false };
   }
+  // Relay session balances and remittances, not central accounting.
+  function relayCustody(s) {
+    const w=s.workspace;
+    if(s.role!=='agent_relais'||!w?.relayScoped||w.market!==s.market)return panel('Garde cash',np('lecture du relais non fournie.'));
+    const movements=w.transfers.map(t=>{
+      const proof=[t.proof?'<p>Justificatif : '+esc(t.proof)+'</p>':'',t.refusal?'<p>Motif : '+esc(t.refusal)+'</p>':'',
+        '<p>Remettant : '+esc(t.from||'—')+'</p><p>Destinataire : '+esc(t.to||t.destination||'—')+'</p>'].join('');
+      return [esc(t.ref||'—'),day(t.at),st(t.status),mon(t.amount),mon(t.received),
+        '<details class="v44-cash-proof"><summary>Justificatif</summary>'+proof+'</details>'];
+    });
+    return panel('Espèces sous ma garde','<div class="grid v44-relay-balance">'+kpi('Solde de ma session',mon(w.summary.held),'Lecture serveur')+'</div>')+
+      panel('Mes remises et mouvements',tbl(['Référence','Date','État','Déclaré','Reçu','Détail'],movements))+
+      '<details class="v44-cash-proof"><summary>Périmètre et limites de lecture</summary><p>Les soldes des autres détenteurs, le contrôle final agrégé et l’attribution par commande ne sont pas projetés pour cette session.</p><p>Une remise déclarée ne vaut pas contrôle final. Les lignes présentées ne constituent pas une attestation exhaustive.</p></details>';
+  }
   function custodyExtras(s) {
     const w = s.workspace, x = w.summary;
     return panel('Signaux de garde', '<div class="grid">' + kpi('Transferts à traiter', x.transfersToAct == null ? NP : esc(x.transfersToAct)) + kpi('Détenteurs au-dessus du plafond', x.overCeiling == null ? NP : esc(x.overCeiling)) + kpi('Détenteurs en retard', x.overdue == null ? NP : esc(x.overdue)) + kpi('Dépôts historiques à régulariser', x.legacy == null ? NP : esc(x.legacy)) + '</div>')
       + panel('Contrôle des réceptions', tbl(['Référence', 'État', 'Reçu', 'Contrôlé', 'Écart', 'Motif'], w.transfers.map(t => [esc(t.ref || '—'), st(t.status), mon(t.received), mon(t.controlled), mon(t.discrepancy), esc(t.refusal || '—')])))
       + panel('Garde par détenteur', tbl(['Détenteur', 'Rôle', 'Garde', 'Depuis', 'Plafond', 'Retard'], w.holders.map(h => [esc(h.name || '—'), esc(h.role || '—'), mon(h.balance), day(h.since), h.overCeiling ? 'Au-dessus' : 'Dans la limite', h.overdue ? 'En retard' : 'À jour'])))
       + panel('Dépôts historiques', tbl(['Référence', 'Montant', 'Mode', 'État', 'Date', 'Relais', 'Agent'], w.deposits.map(d => [esc(d.ref), mon(d.amount), esc(d.method || '—'), st(d.status), day(d.at), esc(d.relay || '—'), esc(d.agent || '—')])))
-      + panel('Encaissements', tbl(['Commande', 'Montant', 'Date', 'Relais'], w.collections.map(c => [esc(c.order), mon(c.amount), day(c.at), esc(c.relay || '—')])));
+      + panel('Encaissements', tbl(['Commande', 'Montant', 'Date', 'Relais'], w.collections.map(c => [orderLink(s,c.order), mon(c.amount), day(c.at), esc(c.relay || '—')])));
   }
   function pspBody(s, period, simpleTable, cols) {
     if (!s.rights.central) return np('les transactions PSP sont réservées à la finance centrale.');
@@ -107,7 +137,7 @@
       ? '<p class="muted">Événements de remboursement finalisés · ' + day(r.from) + ' au ' + day(r.to)
         + (r.timezone ? ' · ' + esc(r.timezone) : '') + '. Montants de diagnostic KMF du serveur, pas des montants natifs du payeur.</p>'
         + '<div class="grid">' + kpi('Nombre finalisé', esc(r.count)) + kpi('Total finalisé (base KMF)', mon(r.total)) + '</div>'
-        + tbl(['Commande', 'Montant (base KMF)', 'Mode', 'Finalisé'], r.rows.map(x => [esc(x.order), mon(x.amount), esc(x.method), day(x.at)]))
+        + tbl(['Commande', 'Montant (base KMF)', 'Mode', 'Finalisé'], r.rows.map(x => [orderLink(s,x.order), mon(x.amount), esc(x.method), day(x.at)]))
         + '<p class="muted">' + esc(r.rows.length) + ' sur ' + esc(r.count) + ' remboursements finalisés · 20 derniers maximum.</p>'
       : np('lecture des remboursements finalisés indisponible pour ce marché.'));
   }
@@ -174,7 +204,7 @@
     'Journal & pièces': journal,
     'Détail PSP': (s, period) => (s.rights.central ? panel('Détail · transactions PSP', pspBody(s, period, components.simpleTable || simpleTableLocal, ['Capture', 'Devise', 'État', 'Montant Komerce EUR', 'Montant PSP EUR', 'Date'])) : panel('Détail · transactions PSP', np('réservées à la finance centrale.'))),
     'Détail de la garde': s => (s.workspace ? custodyExtras(s) : panel('Garde cash', np('lecture non fournie.'))),
-    'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<details class="panel" data-v43-finance-legacy="custody"'+(s.v44Post&&s.role==='finance'?' open':'')+'><summary>'+(s.v44Post&&s.role==='finance'?'Remises de garde':'Autres actions — remises')+'</summary><div id="v43-custody-actions"><p class="muted">Ouvrez ce panneau pour lire les habilitations de garde.</p></div></details>' : panel('Garde cash', np('marché et lecture de garde requis.')),
+    'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<details class="panel" data-v43-finance-legacy="custody"'+(s.v44Post&&['finance','agent_relais'].includes(s.role)?' open':'')+'><summary>'+(s.v44Post&&['finance','agent_relais'].includes(s.role)?'Remises de garde':'Autres actions — remises')+'</summary><div id="v43-custody-actions"><p class="muted">Ouvrez ce panneau pour lire les habilitations de garde.</p></div></details>' : panel('Garde cash', np('marché et lecture de garde requis.')),
     'Détail des rapprochements': rapprochements,
     'Gérer les remboursements': refundWorkspace,
     'Détail de la refacturation': factures,
@@ -257,19 +287,36 @@
     const ref = root.V43FinanceReference(env(s, tab, period));
     if (post && s.role === 'finance') return renderFinancePost(el,s,tab,period,ref);
     // Fonctions hors maquette (données serveur sans équivalent dans la référence) : accessibles ici, jamais ajoutées au corps des onglets de la référence.
-    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => !shell || k !== 'Journal & pièces').filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
+    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => !shell || k !== 'Journal & pièces').filter(k => !(shell && s.role === 'agent_relais' && s.workspace?.relayScoped === true && s.market !== 'ALL' && k === 'Gérer les remises')).filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
-    const body = DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
+    const relayScopedCash=shell&&s.role==='agent_relais'&&s.workspace?.relayScoped===true&&s.market!=='ALL';
+    const body = relayScopedCash&&tab==='Garde cash' ? components.tabs(TABS,tab)+relayCustody(s) : DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
     const scopeNote=s.workspace?.relayScoped?'<p class="muted">Commandes et encaissements : votre relais. Garde des espèces et remises : votre session. Agrégats des autres détenteurs et clôture marché : non projetés.</p>':'';
     const context = post ? '<section class="panel" data-v44-finance-post><strong>' + esc(post.title) + ' · ' + esc(tab) + '</strong><p class="muted">' + esc(post.description) + '</p></section>' : '';
-    el.innerHTML = heading + ref.context() + scopeNote + context + body;
+    const relayCashPost = shell && s.role === 'agent_relais';
+    const relayActions = relayCashPost && s.workspace?.relayScoped === true && s.market !== 'ALL'
+      ? '<nav class="tabs" aria-label="Actions de caisse relais"><button type="button" data-tab="Garde cash"'+(tab==='Garde cash'?' aria-current="page" class="on"':'')+'>Garde & mouvements</button><button type="button" data-tab="Gérer les remises"'+(tab==='Gérer les remises'?' aria-current="page" class="on"':'')+'>Gérer les remises</button></nav>' : '';
+    el.innerHTML = heading + ref.context() + scopeNote + (relayScopedCash?'':context) + relayActions + body;
+    if(relayCashPost){
+      const title=el.querySelector('h1');
+      if(title){title.textContent='Caisse & dépôts';const subtitle=title.parentElement?.querySelector('.sub');if(subtitle)subtitle.textContent='Espèces et remises de ma session';}
+      // Keep other existing authorized readers available but secondary to
+      // the actual relay tasks, not another competing main navigation.
+      const nativeTabs=relayActions?[...el.querySelectorAll(':scope > .tabs')].filter(n=>n.getAttribute('aria-label')!=='Actions de caisse relais'):[];
+      for(const row of nativeTabs){
+        const details=el.ownerDocument.createElement('details');
+        details.className='km-context-links v44-relay-finance-extra';
+        const summary=el.ownerDocument.createElement('summary');summary.textContent='Autres lectures financières';
+        row.before(details);details.append(summary,row);
+      }
+    }
     if (shell) {
       el.dataset.v44Finance = '';
       el.dataset.v44MockView = tab;
       // Preserve the seven frozen tabs. Expose the existing journal reader
       // directly only when the adapter projects the right to read it.
-      const tabs = el.querySelector('.tabs');
+      const tabs = el.querySelector('.tabs:not([aria-label="Actions de caisse relais"])');
       if (tabs && s.rights.journal) {
         const journal = el.ownerDocument.createElement('button');
         journal.type = 'button';
@@ -295,6 +342,6 @@
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
     if (slot) slot.innerHTML = other; else el.innerHTML += other;
   }
-  const api = { render, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing, postContext, financePostGroups };
+  const api = { render, canOpenOrder, orderLink, relayCustody, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing, postContext, financePostGroups };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

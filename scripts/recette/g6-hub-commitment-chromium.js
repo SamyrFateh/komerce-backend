@@ -104,8 +104,8 @@ async function nativePo(page,{readOnly=false,payment=false}={}){
  check(response?.headers()['x-admin-generation']==='v44-r0','G6_V44_COMMITMENT_GENERATION');
  const market=page.locator('#market');
  if(await market.isVisible()&&await market.inputValue()!=='KM')await humanSelect(page,market,'KM');
- await humanClick(page,page.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}));
- await humanClick(page,page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
+ await humanClick(page,page.locator('[data-v44-post-sidebar] [data-v44-mock-entry="post"]'));
+ await page.frameLocator('iframe:visible').locator('#app .board').waitFor({state:'visible',timeout:25000});
  const boardResponse=await page.request.get('/api/hub/board?view=po');
  check(boardResponse.ok(),'G6_V44_COMMITMENT_BOARD_READ_FAILED');
  const board=await boardResponse.json();

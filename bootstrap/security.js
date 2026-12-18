@@ -19,6 +19,7 @@
 
 const cors = require('cors');
 const helmet = require('helmet');
+const { v44Enabled } = require('./v44-front');
 
 // Filet de sécurité : domaine(s) de production toujours autorisés, même si
 // FRONTEND_URL / ALLOWED_ORIGINS sont absents ou mal configurés au niveau
@@ -100,6 +101,13 @@ function isSameOriginFrameable(path) {
   return typeof path === 'string' && SAME_ORIGIN_FRAMEABLE_PREFIXES.some(prefix => path.startsWith(prefix));
 }
 
+// The only additional frameable document is the explicit V44 Atelier reader.
+// No API, canonical default page or production environment is made frameable.
+function isV44PricingFrameable(req, env = process.env) {
+  return v44Enabled(env) && ['GET', 'HEAD'].includes(req.method) &&
+    req.path === '/admin/workspaces/pricing' && req.query?.v44_embed === '1';
+}
+
 function buildFrameableHelmetOptions() {
   const options = buildHelmetOptions();
   options.contentSecurityPolicy.directives.frameAncestors = ["'self'"];
@@ -109,7 +117,7 @@ function buildFrameableHelmetOptions() {
 function applySecurity(app) {
   const strict = helmet(buildHelmetOptions());
   const frameable = helmet(buildFrameableHelmetOptions());
-  app.use((req, res, next) => (isSameOriginFrameable(req.path) ? frameable : strict)(req, res, next));
+  app.use((req, res, next) => (isSameOriginFrameable(req.path) || isV44PricingFrameable(req) ? frameable : strict)(req, res, next));
   app.use(cors(buildCorsOptions()));
 }
 
@@ -119,5 +127,6 @@ module.exports = {
   buildHelmetOptions,
   buildFrameableHelmetOptions,
   isSameOriginFrameable,
+  isV44PricingFrameable,
   applySecurity,
 };

@@ -5,6 +5,7 @@
  */
 'use strict';
 
+const { taskLeases } = require('./fixtures/v44-task-leases');
 const { test, expect } = require('@playwright/test');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -26,7 +27,7 @@ async function checkPresentation(page, kind) {
     }));
     expect(bounds.scroll).toBeLessThanOrEqual(bounds.width + 2);
     expect(bounds.rootScroll).toBeLessThanOrEqual(bounds.rootWidth + 2);
-    expect((await field.boundingBox()).height).toBeGreaterThanOrEqual(width < 768 ? 44 : 40);
+    await expect.poll(async () => (await field.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(width < 768 ? 44 : 40);
   }
   if (original) await page.setViewportSize(original);
 }
@@ -44,12 +45,15 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
     let reads = 0;
     const writes = [];
     const customsWrites = [];
+    const leasePath = journey + '/task-lease', leases = taskLeases([leasePath]);
     let customsReference; let createdCustoms = null;
     let paid;
     let stage = admin ? 'arrived' : fromHub ? 'hub_ready' : 'handed_over';
 
     await page.route('**/*', async route => {
       const path = new URL(route.request().url()).pathname;
+      if (await leases.handle(route, path)) return;
+      if (!fromHub && route.request().method() === 'POST' && path.startsWith(journey + '/') && !leases.owns(leasePath, route.request())) return route.fulfill({status:409,json:{code:'LEASE_NOT_OWNED'}});
       if (path === '/dashboards/v44/bridge/transaction-forms.css')
         return route.fulfill({ contentType: 'text/css', body: readFileSync(join(root, 'public', path)) });
       if (path === '/dashboards/canonical/js/international-journey-panel.js')
@@ -61,7 +65,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
           body: injectV44Bridge(mockup),
         });
       }
-      if (/^\/dashboards\/(v44\/bridge\/(?:r0|customs|transport|logistics-presentation)|v43\/shipping\/shipping-(adapter|writer|boot))\.js$/.test(path)) {
+      if (/^\/dashboards\/(v44\/bridge\/(?:r0|customs|transport|logistics-presentation|post-navigation|mobile)|v43\/shipping\/shipping-(adapter|writer|boot))\.js$/.test(path)) {
         return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
       }
       if (path === '/api/market-delegation/session/capabilities') {
@@ -73,7 +77,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       }
       if (path === workspace + '/international') return route.fulfill({ json: { shipments: [{ reference: 'INT-77', stage }] } });
       if (path === journey) {
-        return route.fulfill({ json: { shipment: { reference: 'INT-77', stage, customs_reference: customsReference, customs_paid_kmf: paid }, box_journey: { boxes: [] } } });
+        return route.fulfill({ json: { shipment: { reference: 'INT-77', stage, customs_reference: customsReference, customs_paid_kmf: paid }, box_journey: { boxes: admin ? [] : [{ reference: 'KB-1', unit_id: 'unit-1', proofs: [...(fromHub ? [] : [{ event_type: 'HUB_HANDOVER', proof_ref: 'P-HUB' }]), ...writes.slice(1).map(w => ({ event_type: w.event_type, proof_ref: w.proof_ref }))] }] } } });
       }
       if (admin && [workspace + '/customs/shipments', journey + '/link-customs', journey + '/customs-amount', journey + '/transition'].includes(path)) {
         const body = route.request().postDataJSON();
@@ -92,18 +96,24 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       return route.abort();
     });
 
-    await page.goto('http://v44-r4.test' + (fromHub ? '/admin#shippingMarket=KM&shipment=INT-77' : ''));
+    await page.goto('https://v44-r4.test' + (fromHub ? '/admin#shippingMarket=KM&shipment=INT-77' : ''));
     await expect(page.locator('#main .tabs')).toHaveCount(1);
     await expect(page.locator('script[src$="shipping-views.js"]')).toHaveCount(0);
     await expect(page.locator('#main iframe, #main .footer, #main .notice, #main .integrated-launch')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Manifestes & preuves' }).click();
-    await expect(page.getByRole('heading', { name: 'Manifestes & preuves' })).toBeVisible();
+    if (fromHub) {
+      await page.getByRole('button',{name:'Manifestes & preuves'}).click();
+      await expect(page.getByRole('heading', { name: 'INT-77', exact: true })).toBeVisible();
+      await expect(page.locator('[data-wform=boxScan]')).toBeVisible();
+    }
 
     if (admin) {
       await expect(page.locator('[data-wform=createCustoms]')).toHaveCount(0);
-      await page.getByRole('button', { name: 'En douane' }).click();
-      await expect(page.getByRole('heading', { name: 'En douane', exact: true })).toBeVisible();
+      const posts = page.locator('[data-v44-direction-group=posts]');
+      await expect(posts).toBeVisible();
+      await expect(posts.locator('[data-v44-shipping-entry=customs]')).toBeVisible();
+      await posts.locator('[data-v44-shipping-entry=customs]').click();
+      await expect(page.locator('[data-v44-shipping-reader=customs]')).toBeVisible();
       await expect(page.locator('[data-v43-gestures]')).toHaveCount(0);
       await expect(page.locator('[data-wform=createCustoms]')).toHaveCount(0);
       const submit = async (kind, fields) => {
@@ -114,17 +124,29 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
         }
         await form.locator('[data-w=' + kind + ']').click();
       };
-      await submit('readJourney', { reference: 'INT-77' });
+      const row = page.locator('[data-wform=readJourney] [data-v44-journey-ref=INT-77]'); await expect(row).toBeVisible(); await row.click(); await expect(row).toHaveAttribute('aria-current','true');
       await checkPresentation(page, 'createCustoms');
+      // Creating the standalone customs record is not a leased journey write.
+      await expect(page.locator('[data-lease-claim]')).toHaveCount(0);
       await expect(page.locator('[data-wform=createCustoms] [name=customs_reference]')).toHaveCount(0);
       await submit('createCustoms', { shipment_date: '2026-12-05', cif_value_kmf: '500' });
       await expect(page.locator('[data-wform=readJourney] [data-w-out]'))
         .toHaveText('Dossier de douane créé : CUS-20261205-ABC234 (référence générée). Lecture rafraîchie.');
+      // Linking the generated record to INT-77 is the first guarded write.
+      await expect(page.locator('[data-wform=linkCustoms] [data-w=linkCustoms]')).toBeDisabled();
+      await page.locator('[data-lease-claim]').click();
+      await expect(page.locator('[data-lease-status]')).toHaveText('Pris en charge par vous');
       await submit('linkCustoms', { customs_reference: 'CUS-20261205-ABC234', proof_ref: 'P-LIEN' });
       await expect(page.getByText('Douane CUS-20261205-ABC234 · Droits et taxes Non projeté')).toBeVisible();
       await submit('customsAmount', { amount_kmf: '0', proof_ref: 'P-DROITS' });
       await expect(page.getByText('Douane CUS-20261205-ABC234 · Droits et taxes 0 KMF')).toBeVisible();
       await submit('transition', { proof_ref: 'P-MAINLEVEE' });
+      const local = page.locator('[data-v44-customs-filter=local]');
+      await expect(local).toContainText('1');
+      await local.click();
+      const released = page.locator('[data-wform=readJourney] [data-v44-journey-ref=INT-77]');
+      await expect(released).toBeVisible();
+      await released.click();
       await expect(page.locator('[data-v44-stage="customs_released"]')).toHaveText('Mainlevée confirmée');
       expect(customsWrites).toEqual([
         { shipment_date: '2026-12-05', cif_value_kmf: 500, parcel_refs: [] },
@@ -132,6 +154,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
         { amount_kmf: '0', proof_ref: 'P-DROITS' },
         { to_stage: 'customs_released', proof_ref: 'P-MAINLEVEE' },
       ]);
+      expect(leases.operations.filter(x => x.operation === 'claim')).toEqual([{path:leasePath,operation:'claim'}]);
       expect(reads).toBe(6);
       return;
     }
@@ -139,12 +162,15 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
     if (!fromHub) {
       await expect(page.locator('[data-wform=boxScan]')).toHaveCount(0);
       const reader = page.locator('[data-wform=readJourney]');
-      await reader.locator('[name=reference]').selectOption('INT-77');
-      await reader.locator('[data-w=readJourney]').click();
+      const row = reader.locator('[data-v44-journey-ref=INT-77]');
+      await expect(row).toBeVisible();
+      await row.click();
+      await expect(row).toHaveAttribute('aria-current','true');
     }
     const form = page.locator('[data-wform=boxScan]');
     const scan = form.locator('[data-w=boxScan]');
     await checkPresentation(page, 'boxScan');
+    if (!fromHub) { await expect(scan).toBeDisabled(); await page.locator('[data-lease-claim]').click(); await expect(page.locator('[data-lease-status]')).toHaveText('Pris en charge par vous'); }
     await expect(form.locator('[data-transition-fields="CARRIER_DEPARTED"]')).toHaveCount(0);
     if (fromHub) {
       await expect(form.locator('[name=reference]')).toHaveValue('INT-77');
@@ -160,9 +186,16 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
     await expect(form.locator('[name=qr_code]')).toHaveValue('KB-1');
 
     await scan.dblclick();
-    await expect(form.locator('[data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+    if (fromHub) {
+      await expect(page.locator('[data-wform=readJourney] [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+    } else {
+      await expect(page.locator('[data-wform=readJourney] [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+      await expect(page.getByRole('heading', { name: 'Confirmer la réception du dossier', exact: true })).toBeVisible();
+      await expect(form).not.toBeVisible();
+    }
     expect(writes).toEqual(Array(2).fill({ event_type: fromHub ? 'HUB_HANDOVER' : 'CARRIER_ACCEPTED', qr_code: 'KB-1', confirmed: true }));
     expect(reads).toBe(2);
+    if (!fromHub) expect(leases.operations.filter(x => x.operation === 'claim')).toEqual([{path:leasePath,operation:'claim'}]);
   });
 }
 
@@ -172,17 +205,20 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
   const mockup = readFileSync(join(root, 'docs/recette/v44/Komerce_V44_maquette.html'));
   const workspace = '/api/admin/workspaces/shipping-customs/market/KM', journey = workspace + '/international/INT-77';
   let stage = 'handed_over', reads = 0;
+  const leasePath = journey + '/task-lease', leases = taskLeases([leasePath]);
   const writes = [];
-  const projection = () => ({ shipment: { reference: 'INT-77', stage, transport_mode: 'sea' }, box_journey: { boxes: [] } });
+  const projection = () => ({ shipment: { reference: 'INT-77', stage, transport_mode: 'sea', ...Object.fromEntries(Object.entries(writes.find(w => w.verb === 'tracking')?.body || {}).filter(([key]) => ['tracking_reference','container_reference','bill_of_lading_ref'].includes(key))) }, box_journey: { boxes: [{ reference: 'KB-1', unit_id: 'unit-1', proofs: [{ event_type: 'HUB_HANDOVER', proof_ref: 'P-HUB' }, ...writes.filter(w => w.verb === 'box-scan').map(w => w.body)] }] } });
   await page.route('**/*', async route => {
     const request = route.request(), path = new URL(request.url()).pathname;
+    if (await leases.handle(route,path)) return;
+    if (request.method()==='POST' && path.startsWith(journey+'/') && !leases.owns(leasePath,request)) return route.fulfill({status:409,json:{code:'LEASE_NOT_OWNED'}});
     if (path === '/dashboards/v44/bridge/transaction-forms.css')
       return route.fulfill({ contentType: 'text/css', body: readFileSync(join(root, 'public', path)) });
     if (path === '/dashboards/canonical/js/international-journey-panel.js')
       return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
     if (path === '/' || path === '/admin') return route.fulfill({ contentType: 'text/html',
       headers: { 'Content-Security-Policy': v44Policy(mockup) }, body: injectV44Bridge(mockup) });
-    if (/^\/dashboards\/(v44\/bridge\/(?:r0|customs|transport|logistics-presentation)|v43\/shipping\/shipping-(adapter|writer|boot))\.js$/.test(path))
+    if (/^\/dashboards\/(v44\/bridge\/(?:r0|customs|transport|logistics-presentation|post-navigation|mobile)|v43\/shipping\/shipping-(adapter|writer|boot))\.js$/.test(path))
       return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
     if (path === '/api/market-delegation/session/capabilities')
       return route.fulfill({ json: { role: 'agent_transitaire', destinations: ['shipping'], markets: [{ market_code: 'KM' }] } });
@@ -197,8 +233,8 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
     }
     return route.abort();
   });
-  await page.goto('http://v44-r4.test/admin');
-  await page.getByRole('button', { name: 'Manifestes & preuves' }).click();
+  await page.goto('https://v44-r4.test/admin');
+  await expect(page.getByRole('heading', { name: 'Expéditions', exact: true })).toBeVisible();
   const form = kind => page.locator('[data-wform=' + kind + ']');
   const reader = form('readJourney');
   const queueRow = reader.locator('[data-v44-journey-ref="INT-77"]');
@@ -206,10 +242,18 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
   await queueRow.click();
   await expect(reader.locator('[data-v44-journey-ref="INT-77"]')).toHaveAttribute('aria-current','true');
   // La liste propose déjà INT-77 : seule l'apparition du manifeste prouve que le dossier est lu et le formulaire redessiné.
-  await expect(page.getByText('Dossier actif : INT-77', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-wform=boxScan]')).toBeVisible();
   await expect(form('boxScan').locator('[name=reference]')).toHaveValue('INT-77');
+  await expect(form('boxScan').locator('[data-w=boxScan]')).toBeDisabled();
+  await page.locator('[data-lease-claim]').click();
+  await expect(page.locator('[data-lease-status]')).toHaveText('Pris en charge par vous');
   const submit = async (kind, fields) => {
-    const f = form(kind);
+    // Wait for the post-load projection, not the outgoing secondary tracking form.
+    const f = page.locator('[data-v44-transport-primary] [data-wform=' + kind + ']');
+    if (kind === 'tracking') {
+      await expect(page.getByRole('button', { name: /INT-77 Réceptionné par le transitaire/ })).toBeVisible();
+    }
+    await expect(f).toBeVisible();
     await expect(f.locator('[name=reference]')).toHaveValue('INT-77');
     for (const [field, value] of Object.entries(fields)) {
       const control = f.locator('[name=' + field + ']');
@@ -227,21 +271,22 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
   const transition = (to_stage, proof_ref) => submit('transition', { to_stage, proof_ref });
   await scan('CARRIER_ACCEPTED', 'P-ACCEPT');
   await transition('forwarder_received', 'P-RECU');
-  await submit('tracking', { tracking_reference: 'TRACK-77', container_reference: 'CONT-77', bill_of_lading_ref: 'BL-77', proof_ref: 'P-SUIVI' });
   await scan('CARRIER_LOADED', 'P-LOAD');
+  await submit('tracking', { tracking_reference: 'TRACK-77', container_reference: 'CONT-77', bill_of_lading_ref: 'BL-77', proof_ref: 'P-SUIVI' });
   await scan('CARRIER_DEPARTED', 'P-DEPART', true);
   await transition('in_transit', 'P-TRANSIT');
   await transition('arrived', 'P-ARRIVE');
   expect(writes).toEqual([
     { verb: 'box-scan', body: { event_type: 'CARRIER_ACCEPTED', qr_code: 'KB-1', confirmed: true, proof_ref: 'P-ACCEPT' } },
     { verb: 'transition', body: { to_stage: 'forwarder_received', proof_ref: 'P-RECU' } },
-    { verb: 'tracking', body: { tracking_reference: 'TRACK-77', container_reference: 'CONT-77', bill_of_lading_ref: 'BL-77', proof_ref: 'P-SUIVI' } },
     { verb: 'box-scan', body: { event_type: 'CARRIER_LOADED', qr_code: 'KB-1', confirmed: true, proof_ref: 'P-LOAD' } },
+    { verb: 'tracking', body: { tracking_reference: 'TRACK-77', container_reference: 'CONT-77', bill_of_lading_ref: 'BL-77', proof_ref: 'P-SUIVI' } },
     { verb: 'box-scan', body: { event_type: 'CARRIER_DEPARTED', qr_code: 'KB-1', confirmed: true, proof_ref: 'P-DEPART', container_sealed: true } },
     { verb: 'transition', body: { to_stage: 'in_transit', proof_ref: 'P-TRANSIT' } },
     { verb: 'transition', body: { to_stage: 'arrived', proof_ref: 'P-ARRIVE' } },
   ]);
   expect(reads).toBe(8);
+  expect(leases.operations.filter(x => x.operation === 'claim')).toEqual([{path:leasePath,operation:'claim'}]);
 });
 
 test('prévol V44 Hub : acheminement local du seul dossier après mainlevée', async ({ page }) => {
@@ -258,7 +303,7 @@ test('prévol V44 Hub : acheminement local du seul dossier après mainlevée', a
       return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
     if(path==='/admin')return route.fulfill({contentType:'text/html',
       headers:{'Content-Security-Policy':v44Policy(mockup)},body:injectV44Bridge(mockup)});
-    if(/^\/dashboards\/(v44\/bridge\/(?:r0|customs|transport|logistics-presentation)|v43\/shipping\/shipping-(adapter|writer|boot))\.js$/.test(path))
+    if(/^\/dashboards\/(v44\/bridge\/(?:r0|customs|transport|logistics-presentation|post-navigation|mobile)|v43\/shipping\/shipping-(adapter|writer|boot))\.js$/.test(path))
       return route.fulfill({contentType:'text/javascript',body:readFileSync(join(root,'public',path))});
     if(path==='/api/market-delegation/session/capabilities')
       return route.fulfill({json:{role:'agent_hub',destinations:['hub'],markets:[{market_code:'KM'}]}});
@@ -272,7 +317,7 @@ test('prévol V44 Hub : acheminement local du seul dossier après mainlevée', a
     }
     return route.abort();
   });
-  await page.goto('http://v44-r4.test/admin#shippingMarket=KM&shipment=INT-77');
+  await page.goto('https://v44-r4.test/admin#shippingMarket=KM&shipment=INT-77');
   await page.getByRole('button',{name:'Manifestes & preuves'}).click();
   await expect(page.locator('[data-wform=createCustoms]')).toHaveCount(0);
   const form=page.locator('[data-wform=transition]');

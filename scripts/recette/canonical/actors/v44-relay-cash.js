@@ -28,13 +28,24 @@ async function v44CashAction(page,{base,order,actor,resume=false,market='KM'}){
     const matches=readback.data?.orders?.filter(row=>row.id===order.id&&row.reference===order.reference);
     check(matches?.length===1&&matches[0].payment_status==='pending','V44_FRESH_RESUME_RELAY_NOT_PENDING');
   }
+  // V44_COUNTER_ACTION_FIRST_ACTOR: the current primary shell owns navigation.
+  const menu=page.locator('[data-v44-post-sidebar] [data-v44-mock-entry="post"]');
+  await menu.waitFor({state:'visible',timeout:15000});
+  await humanClick(page,menu);
   const frame=page.frameLocator('#integrated-host iframe:visible');
-  await humanClick(page,frame.getByRole('navigation',{name:'Espaces relais'}).getByRole('button',{name:/^Encaissements/}));
-  const row=frame.locator('[data-do="v43-cash-open"][data-id='+JSON.stringify(order.reference)+']');
-  await row.first().waitFor({state:'visible'});
-  check(await row.count()===1,'G6_V44_CASH_ORDER_CARD_NOT_UNIQUE');
-  await humanClick(page,row);
+  const counter=frame.locator('[data-v44-relay-tracking]');
+  await counter.waitFor({state:'visible',timeout:15000});
+  const search=counter.getByRole('searchbox',{name:'Référence commande ou article',exact:true});
+  await search.fill(order.reference);
+  await counter.getByRole('combobox',{name:'État de commande',exact:true}).selectOption('');
+  await humanClick(page,counter.getByRole('button',{name:'Rechercher',exact:true}));
+  const row=counter.locator('[data-tracking-order='+JSON.stringify(order.reference)+']');
+  const open=row.locator('button[data-counter-order='+JSON.stringify(order.reference)+']');
+  await open.waitFor({state:'visible',timeout:15000});
+  check(await row.count()===1&&await open.count()===1,'G6_V44_CASH_ORDER_CARD_NOT_UNIQUE');
+  await humanClick(page,open);
   const action=frame.locator('[data-do="v43-confirm-cash"][data-id='+JSON.stringify(order.reference)+']');
+  await action.waitFor({state:'visible',timeout:15000});
   check(await action.count()===1,'G6_V44_CASH_ACTION_NOT_UNIQUE');
   await humanCheck(page,frame.locator('#v43CashConfirmed'));
   return action;

@@ -24,8 +24,8 @@
     const trackingState = () => A.build({caps: trackingCaps, orders:{orders:[]}});
     const state = trackingFirst ? trackingState() : await A.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
     const trackingAccess = trackingFirst ? {
-      load: async () => {
-        const fresh = await A.load(fetchJson, null, {operational:true});
+      load: async (targetTab) => {
+        const fresh = await A.load(fetchJson, null, {operational:true, historyOnly:targetTab==='history'});
         if (fresh.denied || !fresh._relay?.canScan || fresh._relay.relaisId !== state._relay.relaisId)
           throw new Error('Périmètre du comptoir non relu.');
         Object.keys(state).forEach(k => delete state[k]);

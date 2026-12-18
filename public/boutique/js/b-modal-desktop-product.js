@@ -316,6 +316,20 @@ function renderSelectionMessage(root, selection) {
   root.appendChild(message);
 }
 
+function displayAxisLabel(axis) {
+  const name = String(axis.display_name || axis.key || '');
+  if (/^(compatibility by model|compatible model|model compatibility)$/i.test(name.trim())) return 'Modèle compatible';
+  if (/^(color|colour|couleur|coloris)$/i.test(name.trim())) return 'Couleur';
+  if (/^(size|taille)$/i.test(name.trim())) return 'Taille';
+  return name;
+}
+function supplierColourRef(axis, value) {
+  return displayAxisLabel(axis) === 'Couleur' && /^\d+$/.test(String(value).trim());
+}
+function displayOption(axis, value) {
+  return supplierColourRef(axis, value) ? 'Réf. ' + value : value;
+}
+
 function renderAxis(detail, selection, axis, onSelectionChanged) {
   const group = document.createElement('section');
   group.className = 'k-vg';
@@ -325,13 +339,13 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
   label.className = 'k-vg-label';
   const type = document.createElement('span');
   type.className = 'k-vg-label-type';
-  type.textContent = axis.display_name;
+  type.textContent = displayAxisLabel(axis);
   const sep = document.createElement('span');
   sep.className = 'k-vg-label-sep';
   sep.textContent = '·';
   const value = document.createElement('span');
   value.className = 'k-vg-label-val';
-  value.textContent = selection.selected_options[axis.key] || 'Choisir';
+  value.textContent = selection.selected_options[axis.key] ? displayOption(axis, selection.selected_options[axis.key]) : 'Choisir';
   label.append(type, sep, value);
   group.appendChild(label);
 
@@ -353,7 +367,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
     button.setAttribute('aria-pressed', active ? 'true' : 'false');
     button.setAttribute(
       'aria-label',
-      `${axis.display_name} ${option.value}${unavailable ? ` — ${optionReason(stateValue)}` : ''}`
+      `${displayAxisLabel(axis)} ${displayOption(axis, option.value)}${unavailable ? ` — ${optionReason(stateValue)}` : ''}`
     );
 
     if (photo && option.thumbnail_url) {
@@ -364,16 +378,16 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
       image.loading = 'lazy';
       const name = document.createElement('span');
       name.className = 'k-sku-name';
-      name.textContent = option.value;
+      name.textContent = displayOption(axis, option.value);
       button.append(image, name);
-    } else if (photo) {
+    } else if (photo && !supplierColourRef(axis, option.value)) {
       // F5 — Swatch couleur pur (pas de thumbnail) : cercle CSS coloré
       button.className = `k-sku k-sku--color${active ? ' k-sku--active' : ''}${unavailable ? ' k-vp--out' : ''}`;
       button.style.background = colorNameToHex(option.value);
       button.title = option.value;
     } else {
       button.className = `k-vp${active ? ' k-vp--active' : ''}${unavailable ? ' k-vp--out' : ''}`;
-      button.textContent = option.value;
+      button.textContent = displayOption(axis, option.value);
     }
 
     button.addEventListener('click', () => {
@@ -394,6 +408,11 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
   });
 
   group.appendChild(wrap);
+  if (axis.values.some(option => supplierColourRef(axis, option.value))) {
+    const note = document.createElement('small');
+    note.textContent = 'Les couleurs numérotées sont des références fournisseur.';
+    group.appendChild(note);
+  }
   return group;
 }
 

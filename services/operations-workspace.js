@@ -663,7 +663,7 @@ async function confirmCash(reference, market, actor = {}) {
   // cash_collections and payment state are committed together.
   const result = await confirmCashByReference({
     cashRefCode: order.cash_ref_code,
-    actor: { id: actor.id, role: actor.role },
+    actor: { id: actor.id, role: actor.role, taskLeaseToken:actor.taskLeaseToken },
     triggerPurchasing: require('./purchasing-trigger-service').triggerPurchasing,
     db,
   });
