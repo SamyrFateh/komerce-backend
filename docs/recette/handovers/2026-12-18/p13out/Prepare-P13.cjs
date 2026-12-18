@@ -1,0 +1,24 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const check=(x,c)=>{if(!x)throw Error(c);};
+const folder=__dirname,downloads=path.join(require('node:os').homedir(),'Downloads');
+const original=path.join(downloads,'Komerce-M06-Natif-P10.ps1'),result=path.join(folder,'Komerce-P13-Run-Generated.ps1');
+const manifest=JSON.parse(fs.readFileSync(path.join(folder,'manifest.json'),'utf8'));
+let w=fs.readFileSync(original,'utf8').replace(/^\uFEFF/,'');
+function one(a,b){check(w.split(a).length===2,'LOCAL_LAUNCHER_DRIFT '+a.slice(0,100));w=w.replace(a,()=>b);}
+const targets=w.match(/^const\s+target=path\.join\(__dirname,'adapters','forwarder-native-p10-'\+process\.pid\+'\.cjs'\);/m);
+check(targets,'LOCAL_LAUNCHER_TARGET_DRIFT');
+const names=['customs','relay','pickup','sav'];
+const pins=Object.fromEntries(names.map(n=>[n,{file:path.join(folder,n+'.cjs'),sha:manifest.candidates[n+'.cjs'],original:manifest.sources['scripts/recette/local/adapters/'+n+'.cjs']}]));
+one(targets[0],`const candidatePins=${JSON.stringify(pins)};const targets=Object.fromEntries(Object.keys(candidatePins).map(n=>[n,path.join(__dirname,'adapters','m06-native-p13-'+n+'-'+process.pid+'.cjs')]));`);
+const line=w.match(/^const departure=.*$/m);check(line&&line[0].includes('Komerce-M06-Forwarder-P9.cjs'),'LOCAL_LAUNCHER_CANDIDATE_DRIFT');
+one(line[0],`const candidates=Object.fromEntries(Object.entries(candidatePins).map(([n,p])=>{const b=fs.readFileSync(p.file);check(crypto.createHash('sha256').update(b).digest('hex')===p.sha,'P13_CANDIDATE_DRIFT_'+n);check(crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname,'adapters',n+'.cjs'))).digest('hex')===p.original,'P13_ORIGINAL_DRIFT_'+n);return [n,b.toString('utf8')];}));`);
+one('st.completed.length===9','st.completed.length===10');
+one("st.pending?.stage_id==='M06_FORWARDER'&&st.next_stage==='M06_FORWARDER'","st.pending?.stage_id==='M06_CUSTOMS'&&st.next_stage==='M06_CUSTOMS'");
+const parent=w.match(/^ let parent=source\('m06-complete-journey\.js'\).*$/m);check(parent&&parent[0].includes("g.name==='forwarder'"),'LOCAL_PARENT_SOURCE_DRIFT');
+one(parent[0],` let parent=source('m06-complete-journey.js'),a="path.join(__dirname,'adapters',g.name+'.cjs')],{";check(parent.split(a).length===2,'LOCAL_PARENT_DRIFT');parent=parent.replace(a,"("+JSON.stringify(targets)+"[g.name]||path.join(__dirname,'adapters',g.name+'.cjs'))],{");`);
+one("new vm.Script(departure);new vm.Script(parent);fs.writeFileSync(target,departure,{flag:'wx'});","new vm.Script(parent);for(const n of Object.keys(candidates)){new vm.Script(candidates[n]);}for(const n of Object.keys(candidates)){fs.writeFileSync(targets[n],candidates[n],{flag:'wx'});}");
+one("M06 P10 9/14 -> 14/14","M06 P13 10/14 -> 14/14");
+one("finally(()=>fs.rmSync(target,{force:true}));","finally(()=>{for(const t of Object.values(targets))fs.rmSync(t,{force:true});});");
+const m=w.match(/\$js=@'\r?\n([\s\S]*?)\r?\n'@/);check(m,'LOCAL_WRAPPER_JS_ANCHOR');new vm.Script(m[1],{filename:'P13-generated.js'});
+check(!fs.existsSync(result),'P13_GENERATED_ALREADY_EXISTS');fs.writeFileSync(result,'\uFEFF'+w,{flag:'wx'});console.log('[VERT] P13 lanceur temporaire compile et candidats epingles : '+result);
