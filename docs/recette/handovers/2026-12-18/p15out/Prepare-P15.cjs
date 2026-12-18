@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const src=path.join(require('node:os').homedir(),'Downloads','Komerce-M06-Natif-P10.ps1');
 const out=path.join(__dirname,'Komerce-P15-Generated.ps1');
 let w=fs.readFileSync(src,'utf8').replace(/^\uFEFF/,'');
-const probe=fs.readFileSync(path.join(__dirname,'Probe-P15.cjs'),'utf8');new vm.Script(probe);
+let probe=fs.readFileSync(path.join(__dirname,'Probe-P15.cjs'),'utf8');if(probe.split('__P15_MOCK_PATH__').length!==2)throw Error('P15_MOCK_MARKER');probe=probe.replace('__P15_MOCK_PATH__',()=>JSON.stringify(path.join(__dirname,'Mock-P15.cjs')));new vm.Script(probe);
 const a=w.match(/\$js=@'\r?\n([\s\S]*?)\r?\n'@/);if(!a||!a[1].includes('M06 P10 9/14'))throw Error('P15_WRAPPER_DRIFT');
 if(/^'@\s*$/m.test(probe))throw Error('P15_HERE_STRING');
 w=w.replace(a[0],()=>"$js=@'\n"+probe+"\n'@");
