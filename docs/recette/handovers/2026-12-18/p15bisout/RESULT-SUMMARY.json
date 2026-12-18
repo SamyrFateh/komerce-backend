@@ -1,0 +1,85 @@
+{
+  "source": "Operator-provided Windows local execution transcript, 2026-12-18; raw report retained on Windows",
+  "verdict": "P15_DRY_RUN_TARGETED_PASS",
+  "retained": 78,
+  "recovered": 4,
+  "passed": 82,
+  "total": 82,
+  "sourceModelPassed": 9,
+  "mockPassed": 17,
+  "simulationPostsPrior": 6,
+  "simulationPostsDelta": 0,
+  "businessWrites": 0,
+  "checkpointWrites": 0,
+  "priorIntact": true,
+  "pg": {
+    "tables": 57,
+    "drift": []
+  },
+  "certified": false,
+  "delta": [
+    {
+      "scope": "GROUP",
+      "marketCode": null,
+      "periodStart": "2026-12-01",
+      "http": 200,
+      "centres": 8,
+      "families": 21,
+      "posts": 0,
+      "resources": 0,
+      "coefficient": null,
+      "observations": 0,
+      "decisionnel": false,
+      "coverage": null
+    },
+    {
+      "scope": "MARKET",
+      "marketCode": "KM",
+      "periodStart": "2026-12-01",
+      "http": 200,
+      "centres": 9,
+      "families": 23,
+      "posts": 3,
+      "resources": 0,
+      "coefficient": null,
+      "observations": 0,
+      "decisionnel": false,
+      "coverage": "NOT_DECISIONAL"
+    },
+    {
+      "scope": "MARKET",
+      "marketCode": "CM",
+      "periodStart": "2026-12-01",
+      "http": 200,
+      "centres": 9,
+      "families": 23,
+      "posts": 3,
+      "resources": 0,
+      "coefficient": null,
+      "observations": 0,
+      "decisionnel": false,
+      "coverage": "NOT_DECISIONAL"
+    },
+    {
+      "scope": "MARKET",
+      "marketCode": "CG",
+      "periodStart": "2026-12-01",
+      "http": 200,
+      "centres": 9,
+      "families": 23,
+      "posts": 3,
+      "resources": 0,
+      "coefficient": null,
+      "observations": 0,
+      "decisionnel": false,
+      "coverage": "NOT_DECISIONAL"
+    }
+  ],
+  "limits": [
+    "No real business writers demonstrated by this dry-run",
+    "Coefficient not decision-grade: zero observations",
+    "No staging certification"
+  ],
+  "m06": "14/14 retained",
+  "p14bis": "78/78 retained"
+}

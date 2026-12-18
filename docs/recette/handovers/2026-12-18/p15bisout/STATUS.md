@@ -1,1 +1,3 @@
-P15 live dry-run: 78/82, zero business and checkpoint writes, six nonpersistent simulation requests, 17/17 mocks. Four cost-center requests lacked periodStart (mandatory YYYY-MM-01 in validate and native UI fetch). Delta runner retains prior report/hash/snapshots and rechecks only GROUP + KM/CM/CG for 2026-12-01; no simulation rerun or writer. Candidate assembled and JS syntax checked; still awaiting Windows run.
+# P15bis — tir à blanc ciblé vert
+
+Exécution Windows communiquée le 18 décembre 2026 : **82/82** (78 acquis + 4 GET résiduels), zéro écriture métier ou checkpoint, 57 tables PG inchangées, aucune simulation rejouée. Voir `RESULT-SUMMARY.json` (transcription synthétique du journal communiqué, pas copie du rapport brut). M06 14/14 et P14bis 78/78 inchangés. Coefficient non décisionnel : 0 observation. Pas de certification ni preuve des writers P15. Prochaine étape : clone local et fixtures dédiées, jamais la base M06 permanente.
