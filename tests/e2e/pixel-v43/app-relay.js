@@ -38,17 +38,25 @@ function apiFromRows(rows, { relayName = RELAY.name, market = 'KM', extra = [], 
   return { orders: { total: all.length, orders: all }, details, dashboard, collections, deposits: { deposits: [] }, incidents: { incidents: [] }, shipments, workspace };
 }
 
-async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, markets = [], writes = [], reads = [], custody = null, ops = null, onWrite = null, memberships = null, v44 = false }) {
+async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, markets = [], writes = [], reads = [], custody = null, ops = null, onWrite = null, memberships = null, v44 = false, leases = null }) {
   const delegated = memberships || (role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['operations.read'] })) : null);
-  await page.route(ORIGIN + '/**', async r => {
+  const origin = v44 ? 'https://komerce.test' : ORIGIN;
+  await page.route(origin + '/**', async r => {
     const u = new URL(r.request().url());
+    if (leases && await leases.handle(r, u.pathname)) return;
+    if (leases && r.request().method() === 'POST') {
+      const match = u.pathname.match(/\/orders\/([^/]+)\/confirm-cash$/);
+      const receipt = u.pathname.endsWith('/receive');
+      const leasePath = match ? '/api/relay/task-leases/relay_cash/' + match[1] : receipt ? u.pathname.replace(/\/receive$/, '/task-lease') : null;
+      if (leasePath && !leases.owns(leasePath, r.request())) return r.fulfill({ status: 409, json: { code: 'LEASE_NOT_OWNED' } });
+    }
     if (r.request().method() !== 'GET' && onWrite) { const rq = r.request(); writes.push({ method: rq.method(), path: u.pathname, body: rq.postDataJSON() }); const reply = await onWrite(rq.method(), u.pathname, rq.postDataJSON(), writes.length); return reply === null ? r.abort('connectionreset') : r.fulfill(reply); }
     if (r.request().method() !== 'GET') { writes.push(r.request().method() + ' ' + u.pathname); return r.fulfill({ status: 405, body: 'readonly' }); }
     if (v44 && u.pathname === '/admin') {
       const frozen = readFileSync(path.join(__dirname, '../../../docs/recette/v44/Komerce_V44_maquette.html'));
       return r.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': v44Policy(frozen), 'x-admin-generation': 'v44-r0' }, body: injectV44Bridge(frozen) });
     }
-    if (v44 && ['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/logistics-presentation.js', '/dashboards/v44/bridge/transaction-forms.css'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
+    if (v44 && ['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/post-navigation.js', '/dashboards/v44/bridge/mobile.js', '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/logistics-presentation.js', '/dashboards/v44/bridge/transaction-forms.css'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
     // V44 mounts the canonical SAV workspace in the relay iframe; serve its actual scripts.
     if (v44 && ['/dashboards/canonical/js/primitives.js', '/dashboards/canonical/js/operations-workspace.js', '/dashboards/canonical/css/operations-workspace.css'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
     if (u.pathname.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
@@ -83,6 +91,6 @@ async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, mar
     if (/\/cash-custody$/.test(u.pathname)) return custody ? r.fulfill({ json: custody }) : r.fulfill({ status: 403, json: { code: 'forbidden' } });
     return r.fulfill({ status: 404, body: '' });
   });
-  await page.goto(ORIGIN + (v44 ? '/admin' : '/dashboards/v43/relay/index.html'), { waitUntil: 'domcontentloaded' });
+  await page.goto(origin + (v44 ? '/admin' : '/dashboards/v43/relay/index.html'), { waitUntil: 'domcontentloaded' });
 }
 module.exports = { mountRelay, relayRowsFromMaquette, apiFromRows, RELAY, ORIGIN };

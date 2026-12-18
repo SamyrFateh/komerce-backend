@@ -7,6 +7,7 @@
 
 const { test, expect } = require('@playwright/test');
 const { v44CashAction } = require('../../scripts/recette/canonical/actors/v44-relay-cash');
+const { taskLeases } = require('./fixtures/v44-task-leases');
 const { mountRelay, apiFromRows, RELAY } = require('./pixel-v43/app-relay');
 
 test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ page }) => {
@@ -21,10 +22,13 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   const item = api.shipments.shipments[0].boxes[0].orders[0].items[0];
   const orders = [{ id: api.orders.orders[0].id, reference: ref, available: 1, scanned: 0 }];
   const writes = [], reads = [];
+  const cashLease = '/api/relay/task-leases/relay_cash/' + ref;
+  const receiptLease = '/api/admin/workspaces/operations/market/KM/relay-shipments/EXP-TEST-1/task-lease';
+  const leases = taskLeases([cashLease, receiptLease]);
   let sessionReads = 0;
   let received = false;
   await mountRelay(page, {
-    api, relay: { ...RELAY, name: 'Relais B', market_code: 'KM' }, writes, reads, v44: true,
+    api, relay: { ...RELAY, name: 'Relais B', market_code: 'KM' }, writes, reads, v44: true, leases,
     onWrite: async (_, path) => {
       if (path.endsWith('/confirm-cash')) {
         api.orders.orders[0].payment_status = 'paid';
@@ -35,6 +39,7 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
         item.received = 1;
         item.received_gap = 0;
         api.orders.orders[0].relay_ready_units = 1;
+        api.orders.orders[0].status = 'available';
         received = true;
         return { status: 201, json: {} };
       }
@@ -69,12 +74,13 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   const app = frame.locator('#app');
   const toast = frame.locator('#toast');
   const button = name => frame.locator('[data-do="' + name + '"]');
-  const tab = name => app.locator('.v43-nav').getByRole('button', { name: new RegExp('^' + name) }).click();
+  const menu = entry => page.locator('[data-v44-post-sidebar] [data-v44-mock-entry=' + entry + ']');
   async function scan(code) {
     await frame.locator('#phoneScan').fill(code);
     await frame.locator('#phoneScan').press('Enter');
   }
-  await expect(app).toContainText('KM · Relais B');
+  await expect(app.locator('[data-v44-relay-tracking] [data-tracking-order=' + ref + ']')).toBeVisible();
+  await expect(frame.locator('#actor option')).toHaveText('KM · Relais B');
   await expect(frame.locator('script[src$="hub-render.js"], script[src$="relay-reference.js"], script[src$="relay-views.js"]')).toHaveCount(0);
   const cash = await v44CashAction(page, {
     base: new URL(page.url()).origin,
@@ -82,9 +88,13 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
     resume: true,
     actor: { id: 'relay-actor' },
   });
+  const cashBar = frame.locator('[data-v44-relay-order-lease=relay_cash]');
+  await expect(cash).toBeDisabled();
+  await cashBar.locator('[data-v44-order-claim]').click();
+  await expect(cashBar).toHaveAttribute('data-mine', 'true');
   await cash.click();
   await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
-  await tab('Réception & tri');
+  await menu('receipt').click();
   await expect(app.locator('.scannerbar')).toBeVisible();
   await expect(app.locator('.scannerbar')).toHaveCSS('position', 'static');
   await expect(frame.locator('#scanDock')).toBeHidden();
@@ -93,6 +103,10 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   await expect(frame.locator('#scanDock')).toBeHidden();
   await scan('KB-TEST-1');
   await expect(toast).toContainText('KOMBOX reconnue');
+  const receiptBar = frame.locator('[data-v44-relay-receipt-lease]');
+  await expect(button('relay-finish')).toBeDisabled();
+  await receiptBar.locator('[data-v44-relay-lease-claim]').click();
+  await expect(receiptBar).toHaveAttribute('data-mine', 'true');
   await scan('L1');
   await expect(app).toContainText('1 / 1 scanné(s)');
   await frame.locator('#v43ReceiptProof').fill('BORD-1');
@@ -100,8 +114,8 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   await expect(app).toContainText('Réception attestée');
   await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
 
-  await tab('Remise client');
-  await button('pickup-open').first().click();
+  await menu('post').click();
+  await frame.locator('[data-tracking-order=' + ref + '] [data-counter-gesture=pickup]').click();
   await frame.locator('#pickupCode').fill('ABCD2345');
   await button('pickup-auth').click();
   await expect(frame.locator('#pickupActive')).toContainText('Retrait autorisé');
@@ -113,8 +127,9 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   await expect(frame.locator('#pickupActive')).toHaveCount(0);
   await expect(app).toContainText('Remis au client');
 
-  await tab('Caisse');
-  await expect(frame.getByRole('link', { name: 'Ouvrir la garde cash' })).toHaveAttribute('href', '/admin#cash');
+  await expect(menu('funds')).toHaveAttribute('data-v44-mock-page', 'cash');
+  expect(leases.operations.filter(x => x.operation === 'claim').map(x => x.path)).toEqual([cashLease, receiptLease]);
+  expect(leases.operations.filter(x => x.operation === 'release').map(x => x.path)).toEqual([cashLease, receiptLease]);
   expect(sessionReads).toBe(2);
   expect(reads.filter(read => read.includes('/market/')).every(read => read.includes('/market/KM'))).toBe(true);
   expect(writes.map(write => write.path)).toEqual([
@@ -132,7 +147,7 @@ test('SAV canonique V44 : recherche, reprise et formulaire lisibles sans écritu
     ref, client: 'C1', name: 'Client Relais', rail: 'cash', paid: true, amount: 500,
     facts: { ready: 0, handed: 1, total: 1 }, items: [{ name: 'Article test', qty: 1 }],
   }], { relayName: 'Relais B', market: 'KM' });
-  await mountRelay(page, { api, relay: { ...RELAY, name: 'Relais B', market_code: 'KM' }, writes, v44: true });
+  await mountRelay(page, { api, relay: { ...RELAY, name: 'Relais B', market_code: 'KM' }, writes, v44: true, leases: taskLeases(['/api/relay/task-leases/relay_sav/' + ref]) });
   await page.route(/\/api\/relay\/returns(?:\?.*)?$/, route => route.fulfill({ json: {
     requests: [{ id: 'sav-1', order_reference: ref, product_name: 'Article test',
       return_quantity: 1, return_reason: 'damaged', status: 'open' }],
@@ -141,7 +156,7 @@ test('SAV canonique V44 : recherche, reprise et formulaire lisibles sans écritu
     order: { reference: ref }, items: [{ id: 'item-1', product_name: 'Article test', remaining_returnable: 1 }],
   } }));
   const frame = page.frameLocator('#integrated-host iframe');
-  await frame.getByRole('button', { name: 'Retours & SAV', exact: true }).click();
+  await page.locator('[data-v44-post-sidebar] [data-v44-mock-entry=exceptions]').click();
   const sav = frame.locator('[data-v44-relay-sav]');
   const root = sav.locator('[data-relay-return-requests]');
   const create = root.locator('[data-relay-return-create]');
@@ -160,13 +175,24 @@ test('SAV canonique V44 : recherche, reprise et formulaire lisibles sans écritu
       for (const input of await form.locator('input, select, textarea').all()) {
         await expect(input).toHaveCSS('box-sizing', 'border-box');
       }
-      const geometry = await form.evaluate(node => ({
-        inside: [...node.querySelectorAll('input, select, textarea, button')].every(control => {
-          const a = control.getBoundingClientRect(), b = node.getBoundingClientRect();
-          return a.width > 0 && a.left >= b.left - 1 && a.right <= b.right + 1 && a.height >= 40;
-        }),
-      }));
-      expect(geometry.inside).toBe(true);
+      // An intentionally hidden lease release control is not a displayed field.
+      // Keep zero-size, overflow and minimum-height checks for all other controls.
+      const geometry = () => form.evaluate((node, minHeight) => {
+        const controls = [...node.querySelectorAll('input, select, textarea, button')]
+          .filter(control => !control.closest('[hidden]') && control.type !== 'hidden');
+        const b = node.getBoundingClientRect();
+        const failures = controls.flatMap(control => {
+          const a = control.getBoundingClientRect();
+          return a.width > 0 && a.left >= b.left - 1 && a.right <= b.right + 1 && a.height >= minHeight
+            ? [] : [{ control: control.getAttribute('aria-label') || control.textContent.trim() || control.tagName,
+              width: a.width, height: a.height, left: a.left, right: a.right, formLeft: b.left, formRight: b.right }];
+        });
+        return { count: controls.length, failures };
+      }, width < 768 ? 44 : 40);
+      expect((await geometry()).count).toBeGreaterThan(0);
+      await expect.poll(async () => (await geometry()).failures, {
+        message: 'SAV controls: viewport ' + width + ' px; ' + (form === create ? 'creation' : 'intake'),
+      }).toEqual([]);
     }
     await expect(create.getByRole('textbox', { name: 'Commentaire SAV' })).toHaveValue('Commentaire de contrôle');
   }
@@ -182,33 +208,36 @@ test('V44 suivi par commande : données personnelles uniquement après demande e
   const frame=page.frameLocator('#integrated-host iframe'),slot=frame.locator('[data-v44-relay-tracking]');
   await expect(slot).toBeVisible();
   const card=slot.locator('[data-tracking-order="'+ref+'"]');
-  await expect(card).toContainText('Disponibilité partielle');
+  await expect(card.locator('.v44-counter-quantity')).toHaveText('1 / 3');
   expect(reads).not.toContain('/api/relay/orders');
   expect(reads.some(p=>p.startsWith('/api/relay/orders/'))).toBe(false);
   expect(writes).toEqual([]);
   await expect(slot).not.toContainText('Identité privée');
-  await card.locator('summary').click();
-  await expect(card).toContainText('Article arrivé');
-  await expect(card).toContainText('Article en attente');
+  await card.locator('[data-v44-counter-dossier] > summary').click();
+  await card.locator('.v44-counter-articles > summary').click();
+  await expect(card.getByText('Article arrivé', { exact: true })).toBeVisible();
+  await expect(card.getByText('Article en attente', { exact: true })).toBeVisible();
   await expect(card.locator('.v44-product-thumbnail')).toHaveCount(2);
   await expect(card.getByText('Photo non disponible',{exact:true})).toHaveCount(2);
+  await card.locator('.v44-counter-identity > summary').click();
   await card.getByRole('button',{name:'Consulter l’identité du client'}).click();
   await expect(card).toContainText('Identité privée');
   expect(writes.map(x=>x.path)).toEqual(['/api/relay/tracking/'+api.orders.orders[0].id+'/identity']);
-  await card.locator('summary').click();
+  await card.locator('[data-v44-counter-dossier] > summary').click();
   await expect(card).not.toContainText('Identité privée');
-  await card.locator('summary').click();
+  await card.locator('[data-v44-counter-dossier] > summary').click();
   await expect(card).not.toContainText('Identité privée');
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:900});
     await expect(slot).toBeVisible();
     expect(await slot.evaluate(node=>node.scrollWidth<=node.clientWidth+2)).toBe(true);
   }
-  await frame.getByRole('button',{name:/^Encaissements/}).click();
+  await page.setViewportSize({width:1440,height:900});
+  await slot.locator('[data-counter-filter=cash]').click();
   await expect(frame.locator('[data-do="v43-cash-open"]')).toHaveCount(0);
   await expect(frame.locator('#app')).toContainText('Encaissement à la commande');
   expect(reads).toContain('/api/relay/orders');
-  await frame.getByRole('button',{name:'Suivi des commandes',exact:true}).click();
+  await page.locator('[data-v44-post-sidebar] [data-v44-mock-entry=post]').click();
   await expect(slot.locator('[data-tracking-order="'+ref+'"]')).toBeVisible();
   await expect(slot).not.toContainText('Identité privée');
 });
