@@ -340,13 +340,22 @@ async function createOperatorUnitCommand(payload, userId, options = {}) {
     }
     if (orderId && unitType !== 'HANDLING_UNIT') throw badRequest('Un sac client exige HANDLING_UNIT', 'HUB_ORDER_BAG_REQUIRES_HANDLING_UNIT');
     const workshop = unitType === 'MARKET_PARCEL' ? options.workshop : null;
+    // The market comes exclusively from trusted server options, never the request payload.
+    const marketId = unitType === 'MARKET_PARCEL' && (options.marketId != null || workshop)
+      ? requireUuid(options.marketId ?? workshop.market_id, 'marketId').toLowerCase() : null;
+    if (marketId && workshop && String(workshop.market_id).toLowerCase() !== marketId) {
+      throw badRequest('Atelier hors du marché autorisé', 'HUB_BOX_MARKET_MISMATCH');
+    }
+    if (marketId && options.idempotencyScope != null && String(options.idempotencyScope).toLowerCase() !== marketId) {
+      throw badRequest('Scope de création hors du marché autorisé', 'HUB_BOX_MARKET_MISMATCH');
+    }
     let idempotency = null;
     if (options.idempotencyKey !== undefined) {
       const key = String(options.idempotencyKey == null ? '' : options.idempotencyKey).trim();
       if (!key || key.length > 200) {
         throw badRequest('Idempotency-Key requise (1 à 200 caractères)', 'HUB_OPERATOR_IDEMPOTENCY_KEY_REQUIRED');
       }
-      const scope = `${String(options.idempotencyScope || 'global')}:${unitType}:${key}`;
+      const scope = `${String(options.idempotencyScope || marketId || 'global')}:${unitType}:${key}`;
       // Le contenu demandé (hors référence générée) : une référence absente reste « absente ».
       const fingerprint = require('crypto').createHash('sha256').update(JSON.stringify({
         unit_type: unitType, reference: payload.reference ? reference : null, order_id: orderId, bag_plan: bagPlan,
@@ -359,11 +368,17 @@ async function createOperatorUnitCommand(payload, userId, options = {}) {
     const outcome = await withOperatorTransaction(async (client) => {
       if (idempotency) {
         const previous = await findUnitByIdempotency(client, idempotency.scope, idempotency.fingerprint);
-        if (previous) return { unit: previous, replayed: true };
+        if (previous) {
+          if (marketId && String(previous.market_id || '').toLowerCase() !== marketId) {
+            throw new HubPhysicalError('HUB_BOX_MARKET_UNRESOLVED', 'KomBox historique sans rattachement au marché autorisé : rapprochement requis.');
+          }
+          return { unit: previous, replayed: true };
+        }
       }
       const unit = await createPhysicalUnit(client, {
         reference,
         unitType,
+        marketId,
         orderId,
         bagPlan,
         externalRef: payload.external_ref ? String(payload.external_ref).trim() : null,
@@ -371,7 +386,7 @@ async function createOperatorUnitCommand(payload, userId, options = {}) {
         locationRef: payload.location_ref ? String(payload.location_ref).trim() : null,
         initialState: 'RECEIVED',
         details: {
-          operator_created: true,
+          operator_created: true, ...(!workshop && marketId ? { authorized_market_id: marketId } : {}),
           ...(workshop ? { workshop } : {}),
           ...(idempotency ? { idempotency_scope: idempotency.scope, request_fingerprint: idempotency.fingerprint } : {}),
         },

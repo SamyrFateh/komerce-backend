@@ -5,6 +5,30 @@
 const fs = require('fs');
 const path = require('path');
 
+jest.mock('../../services/hub-combox-destination-guard', () => ({}));
+jest.mock('../../services/hub-physical-proof', () => ({}));
+jest.mock('../../services/outbox-producer', () => ({}));
+jest.mock('../../services/incident-write-service', () => ({}));
+
+const { createPhysicalUnit } = require('../../services/hub-physical-identity');
+
+test('KOMBOX market is bound at INSERT, before the custody event or any packing', async () => {
+  const marketId = '00000000-0000-0000-0000-000000000201';
+  const unit = { id: '00000000-0000-0000-0000-000000000101', market_id: marketId };
+  const db = { query: jest.fn().mockResolvedValueOnce({ rows: [unit] }).mockResolvedValueOnce({ rows: [{}] }) };
+  expect(await createPhysicalUnit(db, { reference: 'BOX-TEST', unitType: 'MARKET_PARCEL', marketId })).toEqual(unit);
+  expect(db.query).toHaveBeenNthCalledWith(1, expect.stringMatching(/INSERT INTO hub_physical_units[\s\S]*market_id[\s\S]*\$9/),
+    ['BOX-TEST', 'MARKET_PARCEL', 'RECEIVED', null, null, null, null, null, marketId]);
+  expect(db.query).toHaveBeenNthCalledWith(2, expect.stringContaining('INSERT INTO hub_custody_events'), expect.any(Array));
+});
+
+test('a supplier package cannot receive a market via the optional KOMBOX creation argument', async () => {
+  const db = { query: jest.fn() };
+  await expect(createPhysicalUnit(db, { reference: 'SUP-TEST', unitType: 'SUPPLIER_PACKAGE', marketId: '00000000-0000-0000-0000-000000000201' }))
+    .rejects.toMatchObject({ code: 'HUB_BOX_MARKET_TYPE_INVALID' });
+  expect(db.query).not.toHaveBeenCalled();
+});
+
 const src = fs.readFileSync(path.join(__dirname, '../../services/hub-physical-identity.js'), 'utf8');
 
 describe('hub-physical-identity — réception regroupée', () => {

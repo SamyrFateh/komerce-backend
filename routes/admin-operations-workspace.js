@@ -655,7 +655,7 @@ router.post(
         unit_type: 'MARKET_PARCEL', ...(body.reference ? { reference: body.reference } : {}),
       }, req.user.id, {
         idempotencyKey: req.get('Idempotency-Key') || '',
-        idempotencyScope: req.workspaceMarket.id, workshop,
+        idempotencyScope: req.workspaceMarket.id, marketId: req.workspaceMarket.id, workshop,
       });
       // V35 : l'identité QR de la KOMBOX naît avec elle ; un rejeu idempotent renvoie le même jeton.
       if (out.status >= 200 && out.status < 300 && out.body && out.body.physical_unit) {

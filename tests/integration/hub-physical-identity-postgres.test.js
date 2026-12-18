@@ -266,6 +266,7 @@ beforeAll(async () => {
         SELECT p.id AS placement_id, l.box_unit_id, l.bag_unit_id, p.allocation_id, p.quantity
           FROM hub_box_bags l
           JOIN hub_physical_unit_placements p ON p.physical_unit_id=l.bag_unit_id AND p.removed_at IS NULL`);
+    await client.query(fs.readFileSync(path.join(__dirname, "../../migrations/505_hub_kombox_workshop_market.sql"), "utf8").replace(/public\./g, `${schema}.`));
   } finally {
     client.release();
   }
@@ -306,14 +307,18 @@ describe('HUB-001 — market-safe physical identity', () => {
     await query('INSERT INTO markets(id) VALUES ($1),($2)', [marketA, marketB]);
     await query('INSERT INTO users(id) VALUES ($1),($2)', [actorA, actorB]);
     const boxA = await transact((client) => createPhysicalUnit(client, {
-      reference: 'KOM-BOX-WORKSHOP-A', unitType: 'MARKET_PARCEL', initialState: 'RECEIVED', actorId: actorA,
+      reference: 'KOM-BOX-WORKSHOP-A', unitType: 'MARKET_PARCEL', initialState: 'RECEIVED', actorId: actorA, marketId: marketA,
       details: { operator_created: true, workshop: { market_id: marketA, relay: 'AJ01', rail: 'SEA_STANDARD' } },
     }));
     const boxB = await transact((client) => createPhysicalUnit(client, {
-      reference: 'KOM-BOX-WORKSHOP-B', unitType: 'MARKET_PARCEL', initialState: 'RECEIVED', actorId: actorB,
+      reference: 'KOM-BOX-WORKSHOP-B', unitType: 'MARKET_PARCEL', initialState: 'RECEIVED', actorId: actorB, marketId: marketB,
       details: { operator_created: true, workshop: { market_id: marketB, relay: 'CM01', rail: 'AIR_EXPRESS' } },
     }));
 
+    expect(boxA.market_id).toBe(marketA);
+    expect(boxB.market_id).toBe(marketB);
+    expect((await query('SELECT market_id FROM hub_physical_units WHERE id=$1', [boxA.id])).rows[0].market_id).toBe(marketA);
+    expect((await query('SELECT market_id FROM hub_physical_units WHERE id=$1', [boxB.id])).rows[0].market_id).toBe(marketB);
     const [persisted] = (await query(`SELECT details->'workshop' AS workshop
       FROM hub_custody_events WHERE physical_unit_id=$1 AND event_type='STATE_TRANSITION' AND from_state IS NULL`, [boxA.id])).rows;
     expect(persisted.workshop).toEqual({ market_id: marketA, relay: 'AJ01', rail: 'SEA_STANDARD' });
@@ -352,7 +357,7 @@ describe('HUB-001 — market-safe physical identity', () => {
     await expect(transact((client) => transitionPhysicalUnit(client, {
       unitId: inbound.unit.id,
       toState: 'PACKED',
-    }))).rejects.toThrow(/hub_outbound_market_not_homogeneous/);
+    }))).rejects.toThrow(/hub_outbound_unit_empty/);
 
     const stateAfterRejectedPack = await query(
       'SELECT state, market_id FROM hub_physical_units WHERE id=$1',
@@ -1051,3 +1056,7 @@ describe('Réception V3 — preuve PostgreSQL réelle dans un schéma jetable',(
     expect((await f.remaining()).checks).toEqual([]);
   });
 });
+
+describe("KOMBOX V3 - targeted guards",()=>{let a,b,u; beforeEach(async()=>{a=id();b=id();u=id();await query("INSERT INTO markets(id) VALUES ($1),($2)",[a,b]);await query("INSERT INTO users(id) VALUES ($1)",[u]);}); const make=(ref,details={},marketId=null)=>transact(c=>createPhysicalUnit(c,{reference:ref,unitType:"MARKET_PARCEL",initialState:"RECEIVED",actorId:u,marketId,details})); const proof=()=>({operator_created:true,workshop:{market_id:a,relay:"AJ01",rail:"SEA_STANDARD"}}); const bind=(box,m)=>query("UPDATE hub_physical_units SET market_id=$2 WHERE id=$1 RETURNING market_id",[box.id,m]); test("reject missing creation proof",async()=>{const box=await make("V3-NOPROOF");await expect(bind(box,a)).rejects.toThrow(/hub_market_only_derived_at_outbound/);}); test("reject foreign workshop market",async()=>{const box=await make("V3-FOREIGN",proof());await expect(bind(box,b)).rejects.toThrow(/hub_market_only_derived_at_outbound/);}); test("assigned market remains immutable",async()=>{const box=await make("V3-IMMUTABLE",proof(),a);await expect(bind(box,b)).rejects.toThrow();expect((await query("SELECT market_id FROM hub_physical_units WHERE id=$1",[box.id])).rows[0].market_id).toBe(a);}); test("inconsistent workshop rolls back creation",async()=>{await expect(make("V3-ROLLBACK",proof(),b)).rejects.toThrow(/hub_market_only_derived_at_outbound/);expect((await query("SELECT id FROM hub_physical_units WHERE reference=$1",["V3-ROLLBACK"])).rows).toHaveLength(0);}); test("historical exact workshop can be reconciled",async()=>{const box=await make("V3-HISTORICAL",proof());expect(box.market_id).toBeNull();expect((await bind(box,a)).rows[0].market_id).toBe(a);});});
+
+describe("KOMBOX V4 - server market proof",()=>{let a,b,u;beforeEach(async()=>{a=id();b=id();u=id();await query("INSERT INTO markets(id) VALUES ($1),($2)",[a,b]);await query("INSERT INTO users(id) VALUES ($1)",[u]);});const make=(ref,marketId,details)=>transact(c=>createPhysicalUnit(c,{reference:ref,unitType:"MARKET_PARCEL",initialState:"RECEIVED",actorId:u,marketId,details}));const proof=()=>({operator_created:true,authorized_market_id:a});test("scoped creation without workshop",async()=>{const box=await make("V4-SCOPED",a,proof());expect(box.market_id).toBe(a);expect((await query("SELECT market_id FROM hub_physical_units WHERE id=$1",[box.id])).rows[0].market_id).toBe(a);});test("foreign server proof rejected and rolled back",async()=>{await expect(make("V4-FOREIGN",b,proof())).rejects.toThrow(/hub_market_only_derived_at_outbound/);expect((await query("SELECT id FROM hub_physical_units WHERE reference=$1",["V4-FOREIGN"])).rows).toHaveLength(0);});test("historical server proof permits exact binding",async()=>{const box=await make("V4-HISTORY",null,proof());expect(box.market_id).toBeNull();expect((await query("UPDATE hub_physical_units SET market_id=$2 WHERE id=$1 RETURNING market_id",[box.id,a])).rows[0].market_id).toBe(a);});test("contradictory workshop cannot use fallback proof",async()=>{await expect(make("V4-CONFLICT",a,{...proof(),workshop:{market_id:b,relay:"AJ01",rail:"SEA_STANDARD"}})).rejects.toThrow(/hub_market_only_derived_at_outbound/);});});
