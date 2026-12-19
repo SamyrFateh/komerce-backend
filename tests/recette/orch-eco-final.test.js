@@ -150,7 +150,7 @@ test('LOC : gestes offre physique / prix / approbation : allow-list par acteur e
  assert.equal(WL.evaluateStep({id,perim:'KM',actorRole:'admin',objectRef:'P16_KM_LOC_APPROVE',before:b,after:{...b,[dr]:{count:'1',hash:'c'},[ev]:{count:'2',hash:'c'}}}).ok,true);
  const lots=fs.readFileSync(path.join(L,'p16','Lots-P16.cjs'),'utf8'),run=fs.readFileSync(path.join(L,'p16','Run-P16.cjs'),'utf8');
  for(const k of ['data-autonomy-action=save','data-autonomy-action=activate','data-autonomy-field=amount','form[data-local-physical-offer-create]'])assert.ok(lots.includes(k),k);
- assert.match(run,/LOCPRICERE/);assert.match(run,/KOMERCE_P16_LOC_WRITE==='1'\?LOCPRICERE/);
+ assert.match(run,/LOCPRICERE/);assert.match(run,/KOMERCE_P16_LOC_WRITE==='1'&&wOk\?LOCPRICERE/);assert.ok(lots.includes('data-autonomy-toggle'));assert.ok(!lots.includes('.kmc-autonomy-toggle'));
  const ui=fs.readFileSync(path.join(L,'..','..','..','public','dashboards','canonical','js','market-autonomy.js'),'utf8');
  for(const k of ['autonomyRow','autonomyAction = \'save\'','autonomyAction = \'activate\'','autonomyField = \'amount\''])assert.ok(ui.includes(k),k);
 });

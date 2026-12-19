@@ -20,7 +20,7 @@ function makeEnv({mode='resume',only=[],pg={},entries={},pending={}}={}){
     mkCp:(id,ref,contract,proof,hash)=>({id,target:{durable:pin.durable,fingerprint:pin.instance},business:{ref},contract:{id:contract},proof:{hash,fields:proof}}),
     pendingOf:id=>store.pending[id]||null,clearPending:id=>{delete store.pending[id];},
     G:{async begin(id){calls.begin++;store.pending[id]={runId:'r'};},async end(id){calls.end++;delete store.pending[id];}},
-    T:{fp:'I'},
+    T:{fp:'I'},guide:{interactive:false},cur:{},stopped:null,
   };
   return {H,store,calls,pg};
 }
