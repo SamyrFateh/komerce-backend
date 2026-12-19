@@ -430,6 +430,50 @@
     outSlot.appendChild(text(doc, 'small', '', changed.length ? `Paramètres modifiés : ${changed.join(', ')}.` : 'Aucun paramètre numérique modifié.'));
   }
 
+  // Validations ECO.02-ECO.07 portées par la même politique versionnée (aucun second formulaire).
+  const ECO_ATTESTATION_FIELDS = [
+    ['cost_centers', 'ECO.02 · Centres de coûts complets'],
+    ['charges', 'ECO.03 · Charges, budgets et imputations'],
+    ['coefficient', 'ECO.04 · Coefficient et justification'],
+    ['floor', 'ECO.05 · Plancher'],
+    ['margin', 'ECO.06 · Marge souhaitée'],
+    ['simulation', 'ECO.07 · Conséquences tarifaires simulées'],
+  ];
+
+  function ecoAttestationsFrom(data) {
+    const out = {};
+    ECO_ATTESTATION_FIELDS.forEach(([key]) => {
+      if (data.get('eco_' + key) === 'on') out[key] = { validated: true, justification: String(data.get('eco_' + key + '_note') || '').trim() };
+    });
+    return Object.keys(out).length ? out : undefined;
+  }
+
+  function appendEcoAttestationFields(doc, form, currentPolicy) {
+    const box = doc.createElement('fieldset');
+    box.className = 'kmc-market-policy-field is-wide';
+    box.dataset.ecoAttestations = '';
+    box.appendChild(text(doc, 'legend', '', 'Validations du responsable marché (requises pour l’ouverture)'));
+    ECO_ATTESTATION_FIELDS.forEach(([key, labelText]) => {
+      const row = doc.createElement('div');
+      const label = doc.createElement('label');
+      const check = doc.createElement('input');
+      check.type = 'checkbox';
+      check.name = 'eco_' + key;
+      check.checked = currentPolicy?.eco_attestations?.[key]?.validated === true;
+      label.appendChild(check);
+      label.appendChild(text(doc, 'span', '', ' ' + labelText));
+      const note = doc.createElement('input');
+      note.type = 'text';
+      note.name = 'eco_' + key + '_note';
+      note.placeholder = 'Justification (10 caractères minimum)';
+      note.value = currentPolicy?.eco_attestations?.[key]?.justification || '';
+      row.appendChild(label);
+      row.appendChild(note);
+      box.appendChild(row);
+    });
+    form.appendChild(box);
+  }
+
   function appendPolicyForm(doc, slot, currentPolicy) {
     const details = doc.createElement('details');
     details.className = 'kmc-market-policy-editor';
@@ -475,6 +519,7 @@
     rationale.rows = 3;
     rationaleLabel.appendChild(rationale);
     form.appendChild(rationaleLabel);
+    appendEcoAttestationFields(doc, form, currentPolicy);
     const submit = button(doc, 'Enregistrer la nouvelle politique', 'submit-decision-policy');
     submit.type = 'submit';
     submit.removeAttribute('data-pricing-action');
@@ -1023,6 +1068,8 @@
         const data = new FormData(form);
         const body = Object.fromEntries(['version', 'source', 'evidence_ref', 'rationale'].map(k => [k, data.get(k)]));
         ['window_days', 'maturity_threshold', 'coverage_threshold', 'max_disposition_ratio'].forEach(k => { body[k] = Number(data.get(k)); });
+        const previewAttestations = ecoAttestationsFrom(data);
+        if (previewAttestations) body.eco_attestations = previewAttestations;
         const result = await action(context, `${endpointFor(context)}/decision-policy/preview`, body, 'Aperçu calculé. Rien n’est enregistré.');
         if (result) renderPolicyPreview(context.document, outSlot, result);
         return;
@@ -1104,6 +1151,7 @@
           source: data.get('source'),
           evidence_ref: data.get('evidence_ref'),
           rationale: data.get('rationale'),
+          eco_attestations: ecoAttestationsFrom(data),
         };
         const result = await action(context, `${endpointFor(context)}/decision-policy`, body, 'Nouvelle politique enregistrée.');
         if (result) await context.reload();
@@ -1246,5 +1294,5 @@
     return load();
   }
 
-  return { ENDPOINT, endpointFor, mount, mountDecisionReview, jsonRequest, metrics, recommendationByRef, formatEconomicValue, formatRatio, formatPercentRatio, MARKET_DECISION_META, MARKET_REASON_LABELS, MARKET_AUTHORIZATION_LABELS };
+  return { ENDPOINT, endpointFor, ecoAttestationsFrom, mount, mountDecisionReview, jsonRequest, metrics, recommendationByRef, formatEconomicValue, formatRatio, formatPercentRatio, MARKET_DECISION_META, MARKET_REASON_LABELS, MARKET_AUTHORIZATION_LABELS };
 });

@@ -48,7 +48,7 @@ const PREPARATION_CAPABILITIES = Object.freeze([
 ]);
 
 const PREPARATION_PRICING_CAPABILITIES = Object.freeze(['pricing.read','pricing.decide']);
-const PREPARATION_REFERENCE_CAPABILITIES = Object.freeze(['pricing.read','pricing.cost_component.update','structure.event.record']);
+const PREPARATION_REFERENCE_CAPABILITIES = Object.freeze(['pricing.read','pricing.cost_component.update','structure.event.record','pricing.policy.set']);
 
 async function resolveActiveAssignmentByMarketCode(executor, marketCode, { allowProvisioning = false } = {}) {
   const db = requireExecutor(executor);

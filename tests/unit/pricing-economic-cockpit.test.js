@@ -145,7 +145,7 @@ test('canonical mature cohort result never replaces complete cockpit KPI',()=>{
 
 test('shared economic session rejects stale period replies, preserves active tab, clears failures',async()=>{
   const pending=[];
-  const workspace={endpointFor:jest.fn(()=>'/api/admin/workspaces/pricing/market/CM'),jsonRequest:jest.fn(()=>new Promise((resolve,reject)=>pending.push({resolve,reject})))};
+  const workspace={endpointFor:jest.fn(()=>'/api/admin/workspaces/pricing/market/CM'),jsonRequest:jest.fn((fetcher,url)=>/\/eco-journey$/.test(url)?Promise.resolve({steps:[],progress:{done:0,total:12},availability:{}}):new Promise((resolve,reject)=>pending.push({resolve,reject})))};
   const session=createV7V6Session(doc,workspace,{requestedMarket:'CM',fetch:jest.fn()},'2026-01-01');
   const first=session.refresh();
   const second=session.refresh('2026-02-01');
@@ -447,3 +447,26 @@ test('group center cards display consolidated amounts, keep edits central and sh
  find(host,'Douane').click();
  expect(texts(host)).toContain('Aucune observation documentée');
  });
+
+test('ECO : la vue d’ensemble affiche progression et prochaine action, sans 7e onglet, et navigue vers l’onglet existant', async () => {
+  const journey = { steps: [{ id: 'ECO.02', label: 'Complétude des centres de coûts', tab: 'centers', status: 'TODO', detail: '1 référence canonique manquante.' }],
+    progress: { done: 3, total: 12 }, next_action: { step: 'ECO.02', tab: 'centers', label: 'Complétude des centres de coûts' },
+    availability: { policy_approved: false, observations_mature: false, real_result_available: false } };
+  const loadEcoJourney = jest.fn().mockResolvedValue(journey);
+  const view = createV7V6Tabs(doc, activityModel, 'overview', null, { loadEcoJourney });
+  expect(all(view).filter(x => x.tag === 'nav').flatMap(n => n.children)).toHaveLength(6);
+  await new Promise(r => setImmediate(r));
+  expect(loadEcoJourney).toHaveBeenCalledTimes(1);
+  const line = texts(view).find(t => t.startsWith('Progression : 3 / 12'));
+  expect(line).toContain('Politique non approuvée');
+  expect(line).toContain('Résultat réel non disponible');
+  const next = all(view).find(x => x.tag === 'button' && String(x.textContent).startsWith('Prochaine action · ECO.02'));
+  next.click();
+  expect(texts(view).some(t => t.startsWith('Progression : 3 / 12'))).toBe(false);
+  expect(texts(view)).toContain('Activité de la période'.length ? texts(view).find(t => t === 'Budgets, engagements, dépenses') : '');
+});
+
+test('ECO : sans lecture du parcours, l’onglet reste inchangé', () => {
+  const view = createV7V6Tabs(doc, activityModel, 'overview', null, {});
+  expect(texts(view)).not.toContain('Parcours économique du marché');
+});

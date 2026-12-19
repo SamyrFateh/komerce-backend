@@ -1378,3 +1378,33 @@ body[data-v44-atelier-embedded="1"] .kmc-v13-kpi {min-height:0;align-self:start}
  body[data-v44-atelier-embedded="1"] .kmc-market-context {flex-wrap:wrap}
  body[data-v44-atelier-embedded="1"] .kmc-market-context-select {min-height:44px}
 }
+
+/* V44_ECO_FORMS_V2 — canonical base tokens and V44 transaction form conventions. */
+body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-variable-cost-panel-form,.kmc-cockpit-observation-form,.kmc-cockpit-final-price-form,.kmc-workspace-inline-form) {
+  box-sizing:border-box; min-width:0; max-width:100%; gap:12px;
+}
+body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); align-items:start; padding:16px;
+}
+body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) > :is(label,.kmc-market-policy-field) {
+  display:grid; gap:5px; min-width:0; color:var(--kmc-ink); font-size:13px; font-weight:600; overflow-wrap:anywhere;
+}
+body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-variable-cost-panel-form,.kmc-cockpit-observation-form,.kmc-cockpit-final-price-form,.kmc-cockpit-price-reason,.kmc-workspace-inline-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea) {
+  box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:40px; padding:8px 10px; border:1px solid var(--kmc-line-strong); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); color:var(--kmc-ink); font:inherit; font-weight:400;
+}
+body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-variable-cost-panel-form) textarea {min-height:88px;resize:vertical}
+body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-variable-cost-panel-form,.kmc-cockpit-observation-form,.kmc-cockpit-final-price-form,.kmc-workspace-inline-form) :is(input,select,textarea,button):focus-visible {outline:2px solid var(--kmc-blue);outline-offset:2px}
+body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) input[type=checkbox] {width:18px;height:18px;min-height:0;flex:none;accent-color:var(--kmc-blue);vertical-align:middle}
+body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) > :is(label:has(textarea),label:has([name=reason]),label:has(> input[type=checkbox]),.is-wide,[role=status],.kmc-market-policy-preview) {grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
+body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) > button {grid-column:1/-1;justify-self:start;min-height:40px;max-width:100%;white-space:normal;padding:8px 16px}
+body[data-v44-atelier-embedded="1"] .kmc-v7-commitment > summary {min-height:40px;box-sizing:border-box;padding:10px 8px;line-height:20px;max-width:100%;overflow-wrap:anywhere}
+body[data-v44-atelier-embedded="1"] .kmc-v7-commitment[open] > summary {color:var(--kmc-teal)}
+@media(max-width:767px){
+ body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) {grid-template-columns:minmax(0,1fr);padding:12px}
+ body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-variable-cost-panel-form,.kmc-cockpit-observation-form,.kmc-cockpit-final-price-form,.kmc-cockpit-price-reason,.kmc-workspace-inline-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea) {min-height:44px;font-size:16px}
+ body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) > button {min-height:44px;width:100%}
+ body[data-v44-atelier-embedded="1"] .kmc-v7-commitment > summary {min-height:44px}
+}
+
+body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) > label:has(> input[type=checkbox]) {display:flex;align-items:flex-start;gap:8px}
+body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-workspace-inline-form) input[readonly] {background:var(--kmc-paper)}
