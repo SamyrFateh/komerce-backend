@@ -180,7 +180,7 @@ async function recordMarketDecisionPolicy(marketId, input = {}, actorId, options
   try {
     await client.query('BEGIN');
     const marketRes = await client.query(
-      'SELECT id FROM markets WHERE id = $1 AND is_active = TRUE FOR UPDATE',
+      "SELECT id FROM markets WHERE id = $1 AND (is_active = TRUE OR lifecycle_status = 'PROVISIONING') FOR UPDATE",
       [marketId]
     );
     if (!marketRes.rows.length) throw new Error('market not found or inactive');
