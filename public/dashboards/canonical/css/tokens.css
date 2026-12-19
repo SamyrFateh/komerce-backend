@@ -18,7 +18,9 @@
   --kmc-dense-line: #dde3ec;
   --kmc-dense-head-bg: #f3f5f9;
   --kmc-dense-head-fg: #3a4352;
+  --kmc-field-h: 40px;
 }
+@media (max-width: 767px) { :root { --kmc-field-h: 44px; } }
 
 .kmc-health { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.5; flex-wrap: wrap; }
 .kmc-health.is-green { color: var(--health-green-fg); background: var(--health-green-bg); }

@@ -470,3 +470,31 @@ test('ECO : sans lecture du parcours, l’onglet reste inchangé', () => {
   const view = createV7V6Tabs(doc, activityModel, 'overview', null, {});
   expect(texts(view)).not.toContain('Parcours économique du marché');
 });
+
+test('ECO forms V3 : un seul kit, marqueur kmc-eco-form, valeur actuelle distincte, motif contextualisé',()=>{
+  const base={...activityModel,periodStart:'2026-12-01',centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Salaires',budget:{native:'100.0000',currency:'XAF',revision:2}}]};
+  const form=createV7BudgetForm(doc,base,base.posts[0],{reviseBudget:jest.fn()});
+  expect(form.className).toBe('kmc-v7-budget-form kmc-eco-form');
+  const labels=all(form).filter(n=>n.tag==='label').map(n=>n.textContent);
+  expect(labels).toEqual(['Montant proposé (montant natif)','Devise (code ISO 4217)','Motif']);
+  expect(texts(form)).toContain('Valeur actuelle : 100 XAF (révision 2)');
+  expect(texts(form).some(t=>/Motif de la révision du poste « Salaires » pour 2026-12-01/.test(t))).toBe(true);
+  expect(all(form).find(x=>x.name==='currency').maxLength).toBe(3);
+});
+test('ECO forms V3 : aucune valeur actuelle inventée sans budget ; soumission invalide = retour homogène sans appel',async()=>{
+  const post={id:'p',label:'Poste'};const reviseBudget=jest.fn();
+  const form=createV7BudgetForm(doc,{periodStart:'2026-12-01'},post,{reviseBudget});
+  expect(texts(form)).toContain('Valeur actuelle : Aucun budget enregistré');
+  await form.submit({preventDefault(){}});
+  expect(reviseBudget).not.toHaveBeenCalled();
+  expect(texts(form)).toContain('Montant, devise ou motif invalide.');
+});
+test('ECO forms V3 : CSS unique à bloc marqué, champs 40/44 px par token, sans doublon V2',()=>{
+  const css=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/css/pricing-economic-cockpit.css'),'utf8');
+  const tokens=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/css/tokens.css'),'utf8');
+  expect(tokens).toMatch(/--kmc-field-h:\s*40px/);expect(tokens).toMatch(/max-width:\s*767px\)\s*\{\s*:root\s*\{\s*--kmc-field-h:\s*44px/);
+  expect(css).toMatch(/min-height:var\(--kmc-field-h\)/);
+  expect(css).not.toContain('V44_ECO_FORMS_V2');
+  expect((css.match(/V44_ECO_FORMS_V3/g)||[]).length).toBe(1);
+  expect(css).not.toMatch(/body\[data-v44-atelier-embedded="1"\] :is\(\.kmc-v7-budget-form/);
+});

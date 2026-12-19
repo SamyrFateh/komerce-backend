@@ -453,6 +453,7 @@
     box.className = 'kmc-market-policy-field is-wide';
     box.dataset.ecoAttestations = '';
     box.appendChild(text(doc, 'legend', '', 'Validations du responsable marché (requises pour l’ouverture)'));
+    box.appendChild(text(doc, 'small', 'kmc-eco-hint', 'Les validations préparatoires ECO.03 à ECO.07 sont enregistrées séparément depuis le parcours ; cette approbation les reprend dans la version.'));
     ECO_ATTESTATION_FIELDS.forEach(([key, labelText]) => {
       const row = doc.createElement('div');
       const label = doc.createElement('label');
@@ -465,9 +466,12 @@
       const note = doc.createElement('input');
       note.type = 'text';
       note.name = 'eco_' + key + '_note';
-      note.placeholder = 'Justification (10 caractères minimum)';
-      note.value = currentPolicy?.eco_attestations?.[key]?.justification || '';
+      note.placeholder = 'Justification proposée (10 caractères minimum)';
+      note.setAttribute('aria-label', `Justification : ${labelText}`);
+      const held = currentPolicy?.eco_attestations?.[key];
+      note.value = held?.justification || '';
       row.appendChild(label);
+      row.appendChild(text(doc, 'small', 'kmc-eco-current', held?.validated === true ? `Valeur actuelle : validée (${held.justification || 'sans justification'})` : 'Valeur actuelle : non validée'));
       row.appendChild(note);
       box.appendChild(row);
     });
@@ -483,21 +487,22 @@
     details.appendChild(text(doc, 'p', 'kmc-market-policy-editor-help', currentPolicy ? `Version en vigueur : ${currentPolicy.version || 'non libellée'}. La nouvelle version prend effet immédiatement et n’est jamais antidatée.` : 'Aucune version en vigueur. La première version prend effet immédiatement.'));
     details.appendChild(text(doc, 'p', 'kmc-market-policy-editor-help', 'La nouvelle version est append-only : elle ne réécrit jamais l’historique. Aucun seuil n’est proposé automatiquement.'));
     const form = doc.createElement('form');
-    form.className = 'kmc-market-policy-form';
+    form.className = 'kmc-market-policy-form kmc-eco-form';
     form.dataset.marketDecisionPolicyForm = '';
+    // [nom, libellé métier, type, pas, unité] — la valeur actuelle est affichée à part, la valeur proposée reste modifiable.
     const specs = [
-      ['version', 'Version', 'text', null],
-      ['window_days', 'Fenêtre (jours)', 'number', '1'],
-      ['maturity_threshold', 'Seuil de maturité (0–1)', 'number', '0.01'],
-      ['coverage_threshold', 'Seuil de couverture (ratio)', 'number', '0.01'],
-      ['max_disposition_ratio', 'Dispositions max. (0–1)', 'number', '0.01'],
-      ['source', 'Source de la politique', 'text', null],
-      ['evidence_ref', 'Référence de preuve', 'text', null],
+      ['version', 'Version proposée', 'text', null, 'libellé unique'],
+      ['window_days', 'Fenêtre d’observation', 'number', '1', 'jours'],
+      ['maturity_threshold', 'Seuil de maturité', 'number', '0.01', 'ratio de 0 à 1'],
+      ['coverage_threshold', 'Seuil de couverture', 'number', '0.01', 'ratio contribution ÷ charges fixes'],
+      ['max_disposition_ratio', 'Part maximale de dispositions', 'number', '0.01', 'ratio de 0 à 1'],
+      ['source', 'Source de la politique', 'text', null, null],
+      ['evidence_ref', 'Référence de preuve', 'text', null, null],
     ];
-    specs.forEach(([name, labelText, type, step]) => {
+    specs.forEach(([name, labelText, type, step, unit]) => {
       const label = doc.createElement('label');
       label.className = 'kmc-market-policy-field';
-      label.appendChild(text(doc, 'span', '', labelText));
+      label.appendChild(text(doc, 'span', '', unit ? `${labelText} (${unit})` : labelText));
       const input = doc.createElement('input');
       input.name = name;
       input.type = type;
@@ -508,11 +513,13 @@
       if (name === 'coverage_threshold') input.min = '0.01';
       if (currentPolicy && name !== 'version' && currentPolicy[name] != null) input.value = currentPolicy[name];
       label.appendChild(input);
+      if (currentPolicy) label.appendChild(text(doc, 'small', 'kmc-eco-current', `Valeur actuelle : ${currentPolicy[name] != null ? currentPolicy[name] : 'non renseignée'}`));
       form.appendChild(label);
     });
     const rationaleLabel = doc.createElement('label');
     rationaleLabel.className = 'kmc-market-policy-field is-wide';
     rationaleLabel.appendChild(text(doc, 'span', '', 'Justification de cette version'));
+    rationaleLabel.appendChild(text(doc, 'small', 'kmc-eco-hint', currentPolicy ? `Pourquoi cette version remplace la version ${currentPolicy.version || 'en vigueur'} (prise d’effet immédiate, jamais antidatée).` : 'Pourquoi cette première version est approuvée (prise d’effet immédiate).'));
     const rationale = doc.createElement('textarea');
     rationale.name = 'rationale';
     rationale.required = true;
@@ -793,7 +800,7 @@
     host.appendChild(table);
 
     const form = doc.createElement('form');
-    form.className = 'kmc-workspace-inline-form';
+    form.className = 'kmc-workspace-inline-form kmc-eco-form';
     form.dataset.pricingCompetitorForm = '';
     form.dataset.productRef = productRef;
     form.innerHTML = '<input name="competitor_name" required placeholder="Concurrent"><input name="price_kmf" type="number" min="1" required placeholder="Prix KMF"><input name="notes" placeholder="Note"><button class="kmc-workspace-action" type="submit">Ajouter observation</button>';
@@ -911,7 +918,7 @@
 
     if (!marketMode) {
       const form = doc.createElement('form');
-      form.className = 'kmc-workspace-inline-form';
+      form.className = 'kmc-workspace-inline-form kmc-eco-form';
       form.dataset.pricingCostForm = '';
       form.innerHTML = '<input name="key" required placeholder="clé"><input name="label" required placeholder="Libellé"><select name="family"><option value="landed_relay">landed_relay</option><option value="business">business</option><option value="exceptional">exceptional</option></select><input name="category" required placeholder="catégorie"><input name="default_value" type="number" min="0" step="0.01" required placeholder="valeur"><select name="unit"><option value="kmf">kmf</option><option value="pct">pct</option><option value="kmf_per_kg">kmf_per_kg</option><option value="kmf_per_m3">kmf_per_m3</option></select><button class="kmc-workspace-action" type="submit">Créer composant</button>';
       slot.appendChild(form);
