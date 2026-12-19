@@ -46,7 +46,7 @@ const RULES=Object.freeze({
  CAPABILITY_GRANT:R(OPERATOR,MARKETS,/^p16\.viewer\.[a-z]{2}@komerce\.test$/,{membership_capabilities:{insert:OPT,update:true}}),
  CAPABILITY_REVOKE:R(OPERATOR,MARKETS,/^p16\.viewer\.[a-z]{2}@komerce\.test$/,{membership_capabilities:{update:true}})
 });
-const READ_ONLY=/^(ERGO_|NEG_|TEAM_READ$|.*_PROJECTION$|.*_REFUSED$|READ_|CHECKPOINTS$|ISOLATION$)/;
+const READ_ONLY=/^(ECO_SIMULATION$|ECO_REVISION_PREVIEW$|ERGO_|NEG_|TEAM_READ$|.*_PROJECTION$|.*_REFUSED$|READ_|CHECKPOINTS$|ISOLATION$)/;
 const AUDIT=/audit/;
 const kindOf=id=>String(id).split('.').slice(3).join('.').replace(/^ECO_CENTER_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,'ECO_CENTER_OWNER').replace(/^ECO_STEP_VALIDATION_(charges|coefficient|floor|margin|simulation)$/,'ECO_STEP_VALIDATION');
 const isWriteKind=k=>Object.hasOwn(RULES,k);
@@ -91,9 +91,10 @@ function evaluateStep({id,perim,actorRole,objectRef,before,after,wrote=true}){
  return {ok:v.length===0,violations:v,delta,kind};
 }
 /** Run-level check: drift must be covered by the tables of the steps that really wrote in this run. */
-function evaluateRun({before,after,writtenKinds=[]}){
+function evaluateRun({before,after,writtenKinds=[],observedTables=[]}){
  const drift=Object.entries(deltaOf(before,after)).filter(([,d])=>d.changed).map(([t])=>t);
- const allowed=new Set(writtenKinds.filter(isWriteKind).flatMap(k=>Object.keys(RULES[k].tables)));
+ // tables modifiees pendant un geste realise par l'operateur (achat, retrait, SAV) : observees et rapportees, jamais ecrites par le runner
+ const allowed=new Set([...writtenKinds.filter(isWriteKind).flatMap(k=>Object.keys(RULES[k].tables)),...observedTables]);
  const unexpected=drift.filter(t=>!allowed.has(t)&&!(AUDIT.test(t)&&writtenKinds.length>0));
  return {ok:unexpected.length===0,drift,unexpected};
 }

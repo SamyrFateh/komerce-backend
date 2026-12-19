@@ -55,8 +55,14 @@ function judge(id,{journey,pg}){
   if(id==='ECO.07'&&pg.simulationReadOnly!==true)return {state:'RESERVE',reason:'P16_ECO_SIMULATION_NOT_VERIFIED_READ_ONLY'};
   return {state:'PASS',detail:{source:prepOk?'PREPARATION':'POLICY',independentOfApproval:prepOk,recorded_at:v&&v.recorded_at||null,observed:v&&v.observed||null}};
  }
- // ECO.09 : aptitude serveur prouvee ; l'ouverture effective reste un fait distinct (jamais deduit de l'aptitude).
- if(id==='ECO.09')return st.status==='DONE'&&pg?.activationControlVerified===true&&policyOk?{state:'PASS',detail:{version:pgPolicy.version,aptitude:true,openingExecuted:Boolean(pg&&pg.opened)}}:{state:'RESERVE',reason:'P16_ECO_SERVER_CONTROL_NOT_SATISFIED',detail:{step:st.status}};
+ // ECO.09 : trois cas distincts, jamais confondus : refus legitime / preparation complete / ouverture effective.
+ if(id==='ECO.09'){
+  const ac=journey.activation_control,opened=Boolean(pg&&pg.opened),done=st.status==='DONE'&&policyOk;
+  if(opened&&done)return {state:'PASS',detail:{case:'OUVERTURE_EFFECTIVE',version:pgPolicy.version,openedAt:(pg.adjustment&&pg.adjustment.openedAt)||null}};
+  if(done&&pg?.activationControlVerified===true)return {state:'PASS',detail:{case:'PREPARATION_COMPLETE',version:pgPolicy.version,openingExecuted:false}};
+  if(ac&&ac.ready_for_activation===false)return {state:'RESERVE',reason:'P16_ECO_ACTIVATION_REFUSED_LEGITIMATE',detail:{case:'REFUS_LEGITIME',blockers:ac.blocker_codes||[],openingExecuted:false}};
+  return {state:'RESERVE',reason:'P16_ECO_SERVER_CONTROL_NOT_SATISFIED',detail:{step:st.status}};
+ }
  if(id==='ECO.10'){
   if(st.status==='LATER')return {state:'NOT_EXECUTED',reason:'P16_ECO_AFTER_OPENING_ONLY'};
   const a=pg&&pg.adjustment;

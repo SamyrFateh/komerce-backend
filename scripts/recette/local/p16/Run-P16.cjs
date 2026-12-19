@@ -9,14 +9,15 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{createRequire}=require('node:module');
 const env=process.env,root=env.KOMERCE_RECIPE_RUNTIME;
-const reg=require('../orchestrator/target-registry.cjs'),idn=require('../orchestrator/identity.cjs'),rsm=require('../orchestrator/resume.cjs'),wl=require('../orchestrator/write-allowlist.cjs'),ia=require('../orchestrator/interactive.cjs'),ec=require('../orchestrator/exit-codes.cjs'),hist=require('../orchestrator/reconcile-history.cjs'),prof=require('../orchestrator/profitability.cjs');
+const reg=require('../orchestrator/target-registry.cjs'),idn=require('../orchestrator/identity.cjs'),rsm=require('../orchestrator/resume.cjs'),wl=require('../orchestrator/write-allowlist.cjs'),ia=require('../orchestrator/interactive.cjs'),gd=require('../orchestrator/guided.cjs'),ec=require('../orchestrator/exit-codes.cjs'),hist=require('../orchestrator/reconcile-history.cjs'),prof=require('../orchestrator/profitability.cjs');
 const T0=reg.getTarget('P16'),M0=reg.getTarget('M06');
 const T=Object.freeze({base:'http://'+T0.http.host+':'+T0.http.port,port:T0.http.port,db:T0.pg.database,pgPort:T0.pg.port,sha:T0.sha,fp:T0.fingerprint});
 const M06=Object.freeze({port:M0.http.port,db:M0.pg.database,fp:M0.fingerprint});
 const MODE=rsm.normalizeMode(env.KOMERCE_P16_MODE||(env.KOMERCE_P16_REPLAY==='1'?'new':'resume'),{only:(env.KOMERCE_P16_ONLY||'').split(',').filter(Boolean),replaySeq:Number(env.KOMERCE_P16_REPLAY_SEQ||0)});
 const ONLY=(env.KOMERCE_P16_ONLY||'').split(',').filter(Boolean),REPLAY_SEQ=Number(env.KOMERCE_P16_REPLAY_SEQ||0);
 const MARKETS_SEL=(env.KOMERCE_P16_MARKETS||'KM').split(',').filter(Boolean),ACCEPT_INSTANCE=env.KOMERCE_P16_ACCEPT_INSTANCE||'',PIN_RUNTIME=env.KOMERCE_P16_PIN_RUNTIME==='1',ALLOW_CANONICAL=env.KOMERCE_P16_ALLOW_CANONICAL==='1',HISTORY_REPORT=env.KOMERCE_P16_HISTORY_REPORT||'';
-const STEPBYSTEP=env.KOMERCE_P16_STEPBYSTEP==='1';
+const WRITE_MARKETS=(env.KOMERCE_P16_WRITE_MARKETS||'KM').split(',').filter(Boolean);
+const STEPBYSTEP=env.KOMERCE_P16_STEPBYSTEP==='1',INTERACTIVE=env.KOMERCE_P16_INTERACTIVE==='1',guide=gd.createGuide({interactive:INTERACTIVE});
 const PAUSE=Math.max(0,Number(env.KOMERCE_P16_PAUSE||0))*1000,REPLAY=MODE==='new'||MODE==='replay',FALLBACK=env.KOMERCE_P16_FALLBACK_CENTER||'';
 const STEPS=(env.KOMERCE_P16_STEPS||'P16.2').split(',').filter(Boolean);
 const SLOWMO=Math.max(0,Number(env.KOMERCE_P16_SLOWMO||0));
@@ -39,7 +40,7 @@ const CONTRACTS={
  RESPONSIBLE:'POST /cost-centers/references kind=RESPONSIBLE (configureReference; responsableCandidates serveur)'};
 const report={mode:'P16_2_ORGANISATION_REAL_NATIVE',step:'P16.2',certified:false,target:{http:T.base,db:T.db,fingerprint:T.fp,sha:T.sha},replay:REPLAY,fallbackCenter:FALLBACK||null,
  rows:[],networkBlocked:[],reserves:[],limits:['P16.2 uniquement : configuration organisationnelle ; aucun budget, engagement ni charge reelle.','Oracle PG en lecture seule ; aucune ecriture SQL.','Aucune certification generale G6.']};
-let lastPost=null,vault={};
+let lastPost=null,vault={},stoppedReason=null;
 let dir,db,browser,ctx,page,actor,store,storeFile,before,m06Before,storeData,contractHash,run=null,m06Journal0=null;
 const track={};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -143,6 +144,9 @@ async function ensureBrowser(){
  let loginOpen=true;
  const LOCPRICERE=new RegExp('^(?:/api/market-delegation/markets/([A-Z]{2})/local-offer/physical-offers|/api/admin/workspaces/pricing/market/([A-Z]{2})/products/[^/]+/local-price(?:/activate)?)$');
  const LOCWRITERE=/^\/api\/markets\/([A-Z]{2})\/local-stock\/(receipts|[0-9a-f-]{36}\/exposure)$/;
+
+ // apercu/simulation ECO : le serveur ne persiste rien (persisted=false), la stabilite PG est verifiee apres coup par le geste ; jamais en lecture seule ERGO
+ const ECOPREVIEWRE=/^\/api\/admin\/workspaces\/pricing\/market\/([A-Z]{2})\/(?:decision-policy\/preview|simulate-impact)$/;
  const ECOWRITERE=/^\/api\/admin\/workspaces\/pricing\/market\/([A-Z]{2})\/(?:eco-validations|decision-policy)$/;
  await ctx.route('**/*',r=>{const q=r.request(),u=new URL(q.url());
   if(u.origin!==T.base)return r.abort();
@@ -151,14 +155,18 @@ async function ensureBrowser(){
   if(m==='POST'&&u.pathname==='/api/auth/login'&&loginOpen){loginOpen=false;return r.continue();}
   // qualification ergonomique : navigateur strictement en lecture seule, aucune ecriture metier possible
   if(cur.readOnly){report.networkBlocked.push({method:m,path:u.pathname});return r.abort();}
+  const pv=env.KOMERCE_P16_ECO_WRITE==='1'&&WRITE_MARKETS.includes(cur.market)?ECOPREVIEWRE.exec(u.pathname):null;
+  if(m==='POST'&&pv&&pv[1]===cur.market)return r.continue();
+  // mode interactif : aucune ecriture metier sans confirmation explicite de l'operateur (cur.armed pose par le geste, retire apres soumission)
+  if(INTERACTIVE&&!cur.armed){report.networkBlocked.push({method:m,path:u.pathname,reason:'P16_WRITE_NOT_CONFIRMED_BY_OPERATOR'});return r.abort();}
   // ECO.03-08 : validation preparatoire et politique natives, uniquement avec -AuthorizeEcoWrite et sur le marche courant
-  const ex=env.KOMERCE_P16_ECO_WRITE==='1'?ECOWRITERE.exec(u.pathname):null;
+  const wOk=WRITE_MARKETS.includes(cur.market),ex=env.KOMERCE_P16_ECO_WRITE==='1'&&wOk?ECOWRITERE.exec(u.pathname):null;
   if(m==='POST'&&ex&&(ex[1]||null)===(cur.market||null))return r.continue();
   // offre locale : reception (POST) et exposition (PUT) natives du marche courant, uniquement avec -AuthorizeLocWrite
-  const lx=env.KOMERCE_P16_LOC_WRITE==='1'?LOCWRITERE.exec(u.pathname):null;
+  const lx=env.KOMERCE_P16_LOC_WRITE==='1'&&wOk?LOCWRITERE.exec(u.pathname):null;
   if(lx&&((m==='POST'&&lx[2]==='receipts')||(m==='PUT'&&lx[2]!=='receipts'))&&lx[1]===cur.market)return r.continue();
   // offre locale : creation d'offre physique, brouillon de prix, activation (marche courant, -AuthorizeLocWrite uniquement)
-  const lp=env.KOMERCE_P16_LOC_WRITE==='1'?LOCPRICERE.exec(u.pathname):null;
+  const lp=env.KOMERCE_P16_LOC_WRITE==='1'&&wOk?LOCPRICERE.exec(u.pathname):null;
   if(m==='POST'&&lp&&(lp[1]||lp[2])===cur.market)return r.continue();
   const x=POSTRE.exec(u.pathname)||DELRE.exec(u.pathname);
   if(m==='POST'&&x&&(x[1]||null)===(cur.market||null))return r.continue();
@@ -197,8 +205,14 @@ async function cockpit(p,fresh){
   if(ALLOW_CANONICAL)throw new Blocked('P16_CANONICAL_DIRECT_FORBIDDEN');
   // native shell control, chosen by profile (admin : menu finance ; market_operator : menu economy), both leading to destination eco
   const id=ENTRY[actor.role];if(!id)throw new Blocked('P16_PROFILE_HAS_NO_ATELIER_ENTRY:'+actor.role);
-  const eco=page.locator('[data-v44-mock-entry='+id+']').first();
-  try{await eco.waitFor({state:'visible',timeout:20000});}catch(e){throw new Blocked('P16_V44_ENTRY_ABSENT:'+id+':'+actor.role);}
+  // desktop : data-v44-mock-entry (barre laterale) ; mobile (<=767 px) : vraie navigation V44 data-v44-mobile-entry, ouverte par le bouton Menu (point de fusion avec gpt/v44-p16-mobile-fix)
+  const isMobile=(page.viewportSize()||{width:1440}).width<=767;
+  let eco=page.locator('[data-v44-mock-entry='+id+']').first();
+  if(isMobile){
+   eco=page.locator('[data-v44-mobile-entry='+id+']').first();
+   if(!(await eco.isVisible().catch(()=>false))){const menu=page.getByRole('button',{name:/^\s*Menu\s*$/}).first();try{await menu.waitFor({state:'visible',timeout:20000});await menu.click();}catch(e){throw new Blocked('P16_V44_MOBILE_MENU_ABSENT:'+actor.role);}}
+  }
+  try{await eco.waitFor({state:'visible',timeout:20000});}catch(e){throw new Blocked('P16_V44_ENTRY_ABSENT:'+(isMobile?'mobile:':'')+id+':'+actor.role);}
   // native shell scope selector first (Groupe = ALL), so the embedded atelier opens on the exact perimeter
   const outer=page.locator('#market');
   if(await outer.count()&&await outer.first().isVisible()){const want=p.market||'ALL';const has=await outer.first().locator('option[value='+want+']').count();if(has)await outer.first().selectOption(want,{timeout:15000});else if(p.market)throw new Blocked('P16_SHELL_SCOPE_NOT_OFFERED:'+want);}
@@ -319,7 +333,7 @@ async function runPerim(p,rs){
    if(MODE==='readback'||!rsm.selects(ONLY,id)){const why=MODE==='readback'?'READBACK_NO_WRITE':'NOT_SELECTED_FOR_TARGETED_REPLAY';fin('NOT_EXECUTED',{reason:why});log('NOT_EXECUTED',id+' — '+why);dead[kind]='NE';continue;}
    await G.begin(id,{perim:p.key,ref});
    await ensureBrowser();cur.market=p.market;
-   const pickResp={};let res;
+   const pickResp={};let res;cur.armed=true;
    try{res=await uiGesture(p,kind,rs,useFallback?FALLBACK_LABELS[FALLBACK]:centerLabel,pickResp);}
    catch(e){
     if(kind!=='CENTER'&&e.blocked&&e.p16==='P16_CENTER_NOT_NAVIGABLE_IN_UI'&&!useFallback){
@@ -331,7 +345,7 @@ async function runPerim(p,rs){
      }else throw e;
     }else throw e;
    }
-   log('PASS UI','geste realise via le formulaire natif (HTTP '+res.status+(res.outcome?', '+res.outcome:'')+')');
+   cur.armed=false;log('PASS UI','geste realise via le formulaire natif (HTTP '+res.status+(res.outcome?', '+res.outcome:'')+')');
    await sleep(900);
    if(kind==='RESPONSIBLE'){
     const c=await pgCenter(p,rs,useFallback),mid=await marketId(p.market);
@@ -344,7 +358,7 @@ async function runPerim(p,rs){
    const h=sha(proof);storeData.entries[id]=mkCp(id,ref,CONTRACTS[kind],proof,h);saveStore();log('CHECKPOINT',id+' enregistre');
    ctxRows[kind]=row;if(kind==="CENTER")ctxRows.center=row;fin('PASS',{uuid:row.id,http:res.status,outcome:res.outcome,pg:proof,checkpoint:'ENREGISTRE',screenshot:path.basename(shot)});await pause();
   }catch(e){
-   dead[kind]=true;const r=reasonOf(e);
+   cur.armed=false;dead[kind]=true;const r=reasonOf(e);
    if(e.blocked||/^P16_(CENTER_NOT_NAVIGABLE_IN_UI|COCKPIT_NOT_REACHABLE|NO_AUTHORIZED_RESPONSIBLE_CANDIDATE)/.test(r)){rowRep.state='BLOCKED';rowRep.reason=r;log('BLOCKED',id+' — '+r);}
    else{rowRep.state='FAIL';rowRep.reason=r;log('FAIL',id+' — '+r);}
    save();
@@ -378,6 +392,7 @@ const gate=ia.makeGate({stepByStep:STEPBYSTEP});
 /** Write guard: pending journal + before/after deltas checked against the per-step allow-list (B6). */
 const G={cur:null,
  async begin(id,info){storeData=rsm.markPending(storeData,id,run.runId,new Date().toISOString());saveStore();G.cur={id,info,before:await snapshot()};},
+ async cancel(id){storeData=rsm.clearPending(storeData,id);saveStore();G.cur=null;},
  async end(id){
   const c=G.cur;check(c&&c.id===id,'P16_WRITE_GUARD_STATE');
   const after=await snapshot(),res=wl.evaluateStep({id,perim:c.info.perim,actorRole:actor.role,objectRef:c.info.ref,before:c.before,after,wrote:true});
@@ -417,7 +432,7 @@ async function main(){
  if(!admins[0].g)report.reserves.push({perim:'GROUPE',reason:'P16_NO_GLOBAL_PRICING_GRANT',detail:'Aucun admin du coffre n\'a de grant global actif : le perimetre Groupe sera refuse par le serveur.'});
  const centralActor=actor; const switchActor=async email=>{let next=centralActor;if(email){check(vault[email]?.password,"P16_ACTOR_VAULT_MISSING");const q=await db.query("SELECT id,email,role FROM users WHERE email=$1 AND role=$2",[email,"market_operator"]);check(q.rows.length===1,"P16_ACTOR_NOT_FOUND");next={...q.rows[0],password:vault[email].password};}if(actor.id!==next.id){if(browser)await browser.close();browser=null;ctx=null;page=null;lastPost=null;actor=next;}await ensureBrowser();}; const cpTargetOk=cp=>!!cp&&cp.target?.db===T.db&&idn.checkpointTargetOk(cp,storeData.identity);
  if(STEPS.includes('P16.2'))for(const p of SELECTED){log('PERIMETRE','=== P16.2 '+p.name+' ===');try{await switchActor(p.market?RR.operatorEmail(p.market):null);await runPerim(p,rs);}finally{await switchActor(null);}await pause();}
- const H={G,gate,banner:ia.banner,MODE,ONLY,selects:rsm.selects,pendingOf:id=>storeData.pending[id]||null,clearPending:id=>{storeData=rsm.clearPending(storeData,id);saveStore();},cpTargetOk,sel:p=>p.market!==null&&MARKETS_SEL.includes(p.key),run:()=>run,switchActor,T,M06,env,db,report,log,check,sha,sleep,pause,esc,Blocked,reasonOf,PERIMS,codeOf,labelOf,marketId,authorized,rs,cur,mkCp,cpValid,snapshot,
+ const H={guide,writeMarkets:WRITE_MARKETS,get stopped(){return stoppedReason;},set stopped(v){stoppedReason=v;},G,gate,banner:ia.banner,MODE,ONLY,selects:rsm.selects,pendingOf:id=>storeData.pending[id]||null,clearPending:id=>{storeData=rsm.clearPending(storeData,id);saveStore();},cpTargetOk,sel:p=>p.market!==null&&MARKETS_SEL.includes(p.key),run:()=>run,switchActor,T,M06,env,db,report,log,check,sha,sleep,pause,esc,Blocked,reasonOf,PERIMS,codeOf,labelOf,marketId,authorized,rs,cur,mkCp,cpValid,snapshot,
   store:()=>storeData,saveStore,actor:()=>actor,page:()=>page,ctx:()=>ctx,dir:()=>dir,vault,ensureBrowser,cockpit,failShot,ensureCenter,openDetails,submit,lastPost:()=>lastPost,
   freshModel:async p=>{await ensureBrowser();cur.market=p.market;
    try{const {model,value}=await captureModel({page,market:p.market,timeoutMs:30000,act:()=>cockpit(p,true)});return {F:value,model};}
@@ -432,7 +447,7 @@ async function finalize(){
  try{if(browser)await browser.close();}catch{}
  if(db&&before){try{
   const after=await snapshot();report.snapshotAfter=after;
-  const ev=wl.evaluateRun({before,after,writtenKinds:(report.writeChecks||[]).filter(w=>w.wrote).map(w=>w.kind)});report.drift=ev.drift;
+  const ev=wl.evaluateRun({before,after,writtenKinds:(report.writeChecks||[]).filter(w=>w.wrote).map(w=>w.kind),observedTables:report.observedTables||[]});report.drift=ev.drift;
   report.rows.push({id:'P16.2.PG.SNAPSHOT',state:ev.ok?'PASS':'FAIL',drift:ev.drift,unexpected:ev.unexpected,reason:ev.ok?undefined:'P16_UNEXPECTED_DRIFT:'+ev.unexpected.join(',')});log(ev.ok?'PASS PG':'FAIL','empreintes PG avant/apres : tables modifiees = '+(ev.drift.join(', ')||'aucune')+(ev.ok?'':' | inattendues : '+ev.unexpected.join(', ')));
   const m=await m06Stats();report.m06WriteCounterAfter=m;const m06j=m06JournalDigest();const mv=wl.assertM06Untouched({counterBefore:m06Before,counterAfter:m,journalBefore:m06Journal0,journalAfter:m06j});
   report.rows.push({id:'P16.2.M06.UNTOUCHED',state:mv.ok?'PASS':'FAIL',reason:mv.ok?undefined:mv.violations.join(',')});log(mv.ok?'PASS PG':'FAIL','M06 : compteur d\'ecritures du cluster et journal permanent inchanges ('+m06Before+' -> '+m+')');
@@ -441,6 +456,7 @@ async function finalize(){
   if((track.jsErrors||[]).length||(track.httpErrors||[]).length)report.rows.push({id:'P16.UI.BROWSER_ERRORS',state:'RESERVE',reason:'JS_OR_HTTP5XX_ERRORS_OBSERVED',detail:{js:(track.jsErrors||[]).slice(0,10),http:(track.httpErrors||[]).slice(0,10)}});
  }catch(e){report.rows.push({id:'P16.2.PG.SNAPSHOT',state:'FAIL',reason:reasonOf(e)});log('FAIL','snapshot apres : '+reasonOf(e));}}
  if(db)await db.end().catch(()=>{});
+ try{guide.close();}catch{}
  const rows=report.rows,cnt=s=>rows.filter(x=>x.state===s).length;
  const gestes=rows.filter(x=>KINDS.includes(x.kind));
  const okRow=x=>['PASS','ACQUIS'].includes(x.state);
@@ -451,6 +467,7 @@ async function finalize(){
   report.lotVerdicts[l]=!rr.length?'NOT_RUN':bad.length?(bad.some(x=>x.state==='FAIL')?'FAIL':'BLOCKED'):rr.some(x=>x.state==='NOT_EXECUTED')?'NOT_EXECUTED':res.length?'RESERVES':'PASS';}
  if(STEPS.includes('P16.2')&&gestes.length!==20&&report.lotVerdicts['P16.2']==='PASS')report.lotVerdicts['P16.2']='NOT_PROVEN';
  const ok=MODE!=='readback'&&Object.values(report.lotVerdicts).every(v=>v==='PASS')&&rows.filter(x=>x.id.startsWith('P16.2.PG')||x.id.startsWith('P16.2.M06')).every(okRow)&&!report.networkBlocked.length&&!report.fatal;
+ report.evidence=gd.evidenceSummary(rows,{runId:run&&run.runId});
  report.verdict=ok?'P16_PASS':'P16_NOT_PROVEN';report.summary={rows:rows.length,pass:cnt('PASS'),acquis:cnt('ACQUIS'),reserve:cnt('RESERVE'),fail:cnt('FAIL'),blocked:cnt('BLOCKED'),notExecuted:cnt('NOT_EXECUTED')};
  try{fs.writeFileSync(path.join(dir,'P16-consolidated.json'),JSON.stringify({verdict:report.verdict,lotVerdicts:report.lotVerdicts,summary:report.summary,reserves:report.reserves,notPass:rows.filter(x=>!okRow(x)).map(x=>({id:x.id,state:x.state,reason:x.reason})),target:report.target,checkpointFile:storeFile},null,2));}catch{}
  save();

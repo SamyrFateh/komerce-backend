@@ -58,4 +58,48 @@ function cohabitation(f){
 /** KM pilot first : CM/CG are only judged once every KM control is PASS/ACQUIS in this run */
 function order(m){return [...m].sort((a,b)=>(a==='KM'?-1:b==='KM'?1:0)||String(a).localeCompare(String(b)));}
 const score=rows=>rows.filter(r=>IDS.some(id=>r.id.endsWith('.'+id))&&['PASS','ACQUIS'].includes(r.state)).length;
-module.exports={LOT,IDS,MATRIX,judge,cohabitation,order,score};
+/**
+ * Chaine correlee UNE offre / UNE commande (LOC.09-11) : jugee sur les identifiants propages dans les checkpoints, jamais sur des agregats de marche.
+ * c = {offerId, orderId, orderOfferProductMatch, qty, paid, source, stock:{before,afterPurchase,current}, alloc:{active,consumed,released,restored}, collected, refunds:{count,sum,total}}
+ */
+function judgeChain(id,c){
+ if(!c||!c.offerId)return {state:'RESERVE',reason:'P16_LOC_NO_CORRELATED_OFFER'};
+ if(!c.orderId)return {state:'RESERVE',reason:'P16_LOC_NO_CORRELATED_ORDER'};
+ if(c.orderOfferProductMatch!==true)return {state:'FAIL',reason:'P16_LOC_ORDER_NOT_ON_CORRELATED_OFFER'};
+ if(c.source!=='LOCAL_STOCK')return {state:'FAIL',reason:'P16_LOC_ORDER_ORIGIN_NOT_LOCAL'};
+ const q=Number(c.qty),st=c.stock||{},al=c.alloc||{};
+ if(!(q>0))return {state:'RESERVE',reason:'P16_LOC_ORDER_QTY_UNKNOWN'};
+ if(id==='LOC.09'){
+  if(c.paid!==true)return {state:'RESERVE',reason:'P16_LOC_ORDER_NOT_PAID'};
+  if(st.before==null||st.afterPurchase==null)return {state:'RESERVE',reason:'P16_LOC_STOCK_BEFORE_AFTER_NOT_OBSERVED'};
+  // reservation : l'allocation couvre la quantite sans decrementer le physique ; apres retrait elle est consommee
+  const reserved=Number(al.active)===q||Number(al.consumed)===q;
+  if(!reserved)return {state:'RESERVE',reason:'P16_LOC_RESERVATION_NOT_OBSERVED'};
+  if(Number(st.afterPurchase)!==Number(st.before)&&Number(al.consumed)!==q)return {state:'FAIL',reason:'P16_LOC_PHYSICAL_DECREMENTED_AT_RESERVATION'};
+  return {state:'PASS',detail:{offerId:c.offerId,orderId:c.orderId,qty:q,reservation:'allocation active='+Number(al.active)+', physique '+st.before+' -> '+st.afterPurchase}};
+ }
+ if(id==='LOC.10'){
+  if(Number(c.collected)!==q)return {state:'RESERVE',reason:'P16_LOC_PICKUP_NOT_OBSERVED'};
+  if(st.before==null||st.current==null)return {state:'RESERVE',reason:'P16_LOC_STOCK_BEFORE_AFTER_NOT_OBSERVED'};
+  if(Number(al.consumed)!==q||Number(al.released)>0)return {state:'FAIL',reason:'P16_LOC_DOUBLE_DECREMENT_OR_RELEASE'};
+  const restored=Number(al.restored||0);
+  if(Number(st.current)!==Number(st.before)-q+restored)return {state:'FAIL',reason:'P16_LOC_DECREMENT_NOT_EXACT',detail:{before:st.before,current:st.current,qty:q,restored}};
+  return {state:'PASS',detail:{offerId:c.offerId,orderId:c.orderId,decrement:'physique '+st.before+' -> '+st.current+' (exactement '+q+')'}};
+ }
+ if(id==='LOC.11'){
+  const r=c.refunds||{};
+  if(!(Number(r.count)>0))return {state:'RESERVE',reason:'P16_LOC_SAV_NOT_OBSERVED_ON_ORDER'};
+  if(Number(r.sum)>Number(r.total))return {state:'FAIL',reason:'P16_LOC_REFUND_EXCEEDS_ORDER'};
+  if(Number(al.restored||0)>q)return {state:'FAIL',reason:'P16_LOC_STOCK_RESTORED_EXCEEDS_ORDER'};
+  return {state:'PASS',detail:{offerId:c.offerId,orderId:c.orderId,refunds:Number(r.count),restored:Number(al.restored||0)}};
+ }
+ return {state:'RESERVE',reason:'P16_LOC_CHAIN_CONTROL_UNKNOWN'};
+}
+/** LOC.05 : lot economique local rattache a l'offre correlee, sans cout d'import/Hub/douane. */
+function judgeLot(c){
+ if(!c||!c.offerId)return {state:'RESERVE',reason:'P16_LOC_NO_CORRELATED_OFFER'};
+ if(!c.lot)return {state:'RESERVE',reason:'P16_LOC_NO_ECONOMIC_LOT_ON_OFFER'};
+ if(c.importLeak||c.customsLeak||c.hubLeak)return {state:'FAIL',reason:'P16_LOC_IMPORT_HUB_OR_CUSTOMS_COST_ON_LOCAL_CIRCUIT'};
+ return {state:'PASS',detail:{offerId:c.offerId,lot:c.lot,importCost:'aucun (circuit local)'}};
+}
+module.exports={LOT,IDS,MATRIX,judge,judgeChain,judgeLot,cohabitation,order,score};

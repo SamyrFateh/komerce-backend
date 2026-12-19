@@ -240,6 +240,7 @@
       const stateCell = el('td', 'kmc-autonomy-state');
       stateCell.appendChild(el('span', 'kmc-autonomy-status is-' + state, state === 'active' ? 'Prix actif' : state === 'draft' ? 'À activer' : 'Prix à définir'));
       const toggle = el('button', 'kmc-autonomy-toggle', canManage ? 'Gérer le prix' : 'Voir le détail');
+      toggle.dataset.autonomyToggle = '';
       toggle.type = 'button';
       toggle.setAttribute('aria-expanded', 'false');
       toggle.addEventListener('click', () => {

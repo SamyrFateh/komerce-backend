@@ -20,6 +20,7 @@ async function step(H,s){
  const fin=(state,x={})=>{Object.assign(rep,{state},x);};
  log('RUNNING',s.title);log('METIER',s.metier);log('CONTEXTE','marche : '+(s.market||'Groupe (central)')+' | profil : '+s.profile+' | attendu : '+s.contract);
  try{
+  if(H.stopped){fin('NOT_EXECUTED',{reason:H.stopped});log('NOT_EXECUTED',s.id+' — '+H.stopped);return null;}
   if(!await H.gate())throw Object.assign(new Error('P16_STOPPED_BY_OPERATOR'),{p16:'P16_STOPPED_BY_OPERATOR',blocked:true});
   console.log(H.banner({id:s.id,title:s.title,metier:s.metier,market:s.market,role:s.profile,object:s.ref,contract:s.contract}));
   if(s.dead){const pre=H.report.rows.find(x=>'P16_PREREQ_'+x.id===s.dead);if(pre&&pre.state==='NOT_EXECUTED'){fin('NOT_EXECUTED',{reason:s.dead});log('NOT_EXECUTED',s.id+' — '+s.dead);return null;}fin('BLOCKED',{reason:s.dead});log('BLOCKED',s.id+' — '+s.dead);return null;}
@@ -34,8 +35,28 @@ async function step(H,s){
   }
   if(cp)throw Object.assign(new Error('P16_CHECKPOINT_WITHOUT_OBJECT'),{p16:'P16_CHECKPOINT_WITHOUT_OBJECT'});
   if(H.MODE==='readback'||!H.selects(H.ONLY,s.id)){const why=H.MODE==='readback'?'READBACK_NO_WRITE':'NOT_SELECTED_FOR_TARGETED_REPLAY';fin('NOT_EXECUTED',{reason:why});log('NOT_EXECUTED',s.id+' — '+why);return null;}
+  // geste natif guide : atelier reel ouvert (pre-remplissage JSON optionnel), saisie par l'operateur dans Chromium, confirmation explicite, puis seulement ecriture armee
+  if(s.observe){
+   // geste realise par l'operateur lui-meme (achat, retrait, SAV...) : le runner observe, ne soumet rien
+   await H.ensureBrowser();if(s.native&&s.native.open)await s.native.open();
+   const dec=await H.guide.awaitOperator({id:s.id,objective:s.metier,expected:s.contract,consequence:s.consequence,atelier:s.atelier});
+   if(dec==='skip'){fin('NOT_EXECUTED',{reason:'P16_SKIPPED_BY_OPERATOR'});log('NOT_EXECUTED',s.id+' — P16_SKIPPED_BY_OPERATOR');return null;}
+   const b0=await H.snapshot();proof=await s.verify({});const a0=await H.snapshot();
+   (H.report.observedTables=H.report.observedTables||[]).push(...Object.keys(a0).filter(t=>JSON.stringify(a0[t])!==JSON.stringify(b0[t])));
+   log('PASS PG',s.pgMsg);const h0=H.sha(proof);H.store().entries[s.id]=H.mkCp(s.id,s.ref,s.contract,proof,h0);H.saveStore();log('CHECKPOINT',s.id+' enregistre');
+   fin('PASS',{pg:proof,checkpoint:'ENREGISTRE',origin:'GESTE_OPERATEUR_OBSERVE'});await H.pause();return proof;
+  }
+  const guided=H.guide.interactive&&s.native;
+  if(guided){
+   await H.ensureBrowser();await s.native.open();
+   const dec=await H.guide.confirmWrite({id:s.id,objective:s.metier,expected:s.contract,consequence:s.consequence,atelier:s.atelier,prefill:s.prefill});
+   if(dec==='skip'){fin('NOT_EXECUTED',{reason:'P16_SKIPPED_BY_OPERATOR'});log('NOT_EXECUTED',s.id+' — P16_SKIPPED_BY_OPERATOR');return null;}
+  }
   await H.G.begin(s.id,{perim:s.perim,ref:s.ref});
-  const res=await s.ui();
+  let res;
+  if(guided){H.cur.armed=true;try{res=await s.native.submit();}finally{H.cur.armed=false;}}
+  else if(H.guide.interactive&&!s.autoAllowed){await H.G.cancel(s.id);throw Object.assign(new Error('P16_INTERACTIVE_NATIVE_GESTURE_REQUIRED'),{p16:'P16_INTERACTIVE_NATIVE_GESTURE_REQUIRED',blocked:true});}
+  else{H.cur.armed=true;try{res=await s.ui();}finally{H.cur.armed=false;}}
   if(s.uiNote!==false)log('PASS UI',s.uiMsg||('geste realise (HTTP '+(res&&res.status)+(res&&res.outcome?', '+res.outcome:'')+')'));
   await H.sleep(800);
   proof=await s.verify(res);log('PASS PG',s.pgMsg);
@@ -45,6 +66,7 @@ async function step(H,s){
   fin('PASS',{pg:proof,http:res&&res.status,outcome:res&&res.outcome,checkpoint:'ENREGISTRE'});await H.pause();return proof;
  }catch(e){
   const r=H.reasonOf(e);
+  if(e.operatorStop){H.stopped=r;fin('NOT_EXECUTED',{reason:r});log('NOT_EXECUTED',s.id+' — '+r+' (reprise possible depuis le dernier checkpoint)');return null;}
   if(e.blocked||/^P16_(NO_|FORM_ABSENT|COCKPIT|CENTER_NOT_NAV|NETWORK_SECTION|PREREQ|ACTOR)/.test(r)){fin('BLOCKED',{reason:r});log('BLOCKED',s.id+' — '+r);}
   else{fin('FAIL',{reason:r});log('FAIL',s.id+' — '+r);}
   return null;
@@ -272,7 +294,7 @@ async function run4(H){
 // Politique economique du marche (ECO.01-12) : lecture serveur + PG. Ecritures natives (Chromium, formulaires du cockpit) uniquement avec
 // -AuthorizeEcoWrite : validations preparatoires ECO.03-07 (independantes de l'approbation) puis approbation ECO.08 ; jamais de valeur inventee
 // (fichier du proprietaire), jamais antidate, reprise au premier controle manquant. KM pilote -> CM/CG -> Groupe.
-const ECO=require('../orchestrator/eco.cjs');
+const ECO=require('../orchestrator/eco.cjs'),GD=require('../orchestrator/guided.cjs');
 const EKEYS=['charges','coefficient','floor','margin','simulation'],EIDS=['ECO.03','ECO.04','ECO.05','ECO.06','ECO.07'];
 async function ecoGet(H,url){const r=await H.ctx().request.get(H.T.base+url,{maxRedirects:0,timeout:30000});let j=null;try{j=await r.json();}catch{}return {status:r.status(),body:j};}
 async function ecoPost(H,url,data){const r=await H.ctx().request.post(H.T.base+url,{data,headers:{Origin:H.T.base,'content-type':'application/json'},maxRedirects:0,timeout:30000});let j=null;try{j=await r.json();}catch{}return {status:r.status(),body:j};}
@@ -301,20 +323,25 @@ function ecoParams(H,market){
  if(file===false)return {ok:false,reason:'P16_ECO_POLICY_FILE_UNREADABLE'};
  return ECO.policyParams(file,market);
 }
-async function uiEcoPolicy(H,p,params){
+/** Ouvre le vrai formulaire de politique (vue d'ensemble) ; pre-remplit seulement si un JSON optionnel est fourni, sinon laisse la saisie a l'operateur. */
+async function openEcoPolicyForm(H,p,params){
  await H.ensureBrowser();H.cur.market=p.market;
  const F=await H.cockpit(p,true);
  await F.locator('nav.kmc-v13-nav button',{hasText:'Vue d’ensemble'}).first().click();
  const d=await H.openDetails(F,'Revue de la politique économique');
  const form=d.locator('form[data-market-decision-policy-form]');await form.first().waitFor({timeout:20000});
  const ed=d.locator('details[data-market-policy-editor]').first();if(!(await ed.evaluate(n=>n.open)))await ed.locator('xpath=./summary').click();
- for(const k of ['version','window_days','maturity_threshold','coverage_threshold','max_disposition_ratio','source','evidence_ref'])await form.first().locator('[name='+k+']').fill(String(params[k]));
- await form.first().locator('[name=rationale]').fill(String(params.rationale));
- for(const k of ECO.ATT){await form.first().locator('[name=eco_'+k+']').check();await form.first().locator('[name=eco_'+k+'_note]').fill(String(params.eco_attestations[k]));}
- return H.submit(form.first(),'Enregistrer la nouvelle politique',/\/decision-policy$/);
+ const f=form.first();
+ if(params){
+  for(const k of ['version','window_days','maturity_threshold','coverage_threshold','max_disposition_ratio','source','evidence_ref'])await f.locator('[name='+k+']').fill(String(params[k]));
+  await f.locator('[name=rationale]').fill(String(params.rationale));
+  for(const k of ECO.ATT){await f.locator('[name=eco_'+k+']').check();await f.locator('[name=eco_'+k+'_note]').fill(String(params.eco_attestations[k]));}
+ }
+ return f;
 }
-/** ECO.03-07 : validation preparatoire par le formulaire natif du parcours (justification = attestation du proprietaire, preuve = reference du proprietaire). */
-async function uiEcoValidation(H,p,eco,params,key){
+async function uiEcoPolicy(H,p,params){const f=await openEcoPolicyForm(H,p,params);return H.submit(f,'Enregistrer la nouvelle politique',/\/decision-policy$/);}
+/** ECO.03-07 : ouvre le formulaire natif de l'etape ; pre-remplissage optionnel (justification/preuve du proprietaire). */
+async function openEcoStepForm(H,p,eco,params,key){
  await H.ensureBrowser();H.cur.market=p.market;
  const F=await H.cockpit(p,true);
  await F.locator('nav.kmc-v13-nav button',{hasText:'Vue d’ensemble'}).first().click();
@@ -322,10 +349,10 @@ async function uiEcoValidation(H,p,eco,params,key){
  const d=panel.locator('xpath=.//details[./summary[normalize-space()="Valider '+eco+'"]]').first();await d.waitFor({state:'attached',timeout:20000});
  if(!(await d.evaluate(n=>n.open)))await d.locator('xpath=./summary').click();
  const form=d.locator('form');
- await form.locator('[name=justification]').fill(String(params.eco_attestations[key]));
- await form.locator('[name=evidence_ref]').fill(String(params.evidence_ref));
- return H.submit(form,'Valider cette étape',/\/eco-validations$/);
+ if(params){await form.locator('[name=justification]').fill(String(params.eco_attestations[key]));await form.locator('[name=evidence_ref]').fill(String(params.evidence_ref));}
+ return form;
 }
+async function uiEcoValidation(H,p,eco,params,key){const form=await openEcoStepForm(H,p,eco,params,key);return H.submit(form,'Valider cette étape',/\/eco-validations$/);}
 async function ecoOwners(H,p){
  const allowed=ECO.ownerMarkets(H.env.KOMERCE_P16_ECO_OWNERS_MARKETS||(H.env.KOMERCE_P16_ECO_OWNERS==='1'?'KM':''));
  if(!allowed.includes(p.key)||H.MODE==='readback')return;
@@ -341,7 +368,7 @@ async function ecoOwners(H,p){
   const c=await read(),ref='P16_'+p.key+'_ECO_OWNER_'+code,reason='Qualification '+ref;
   const proof=async()=>{const x=await read();if(!x.is_active||!x.responsible_user_id)return null;H.check(await H.authorized(p,x.responsible_user_id,mid),'P16_ECO_EXISTING_OWNER_FORBIDDEN');const a=await H.db.query("SELECT count(*)::int AS n FROM market_delegation_audit WHERE market_id=$1 AND action='ECONOMIC_COST_REFERENCE_CONFIGURED' AND payload_after->>'kind'='RESPONSIBLE' AND payload_after->>'id'=$2 AND payload_after->>'responsible_user_id'=$3",[mid,x.id,x.responsible_user_id]);H.check(a.rows[0].n>0,'P16_ECO_OWNER_AUDIT_MISSING');return {id:x.id,code,owner:x.responsible_user_id,active:true};};
   const st=mk(H,p,ECO.LOT,'ECO_CENTER_OWNER',ref,'Affectation '+code,'Activer le centre par affectation du responsable autorise du marche '+p.key+'.','POST cost-centers/references RESPONSIBLE',{shot:true,reconcile:proof,ui:async()=>{const x=await read();H.check(!x.is_active&&!x.responsible_user_id,'P16_ECO_OWNER_CHANGED');await H.cockpit(p,true);const F=await H.ensureCenter(p,c.label);await H.openDetails(F,'Configurer ce centre');const d=await H.openDetails(F,'Affecter le responsable'),form=d.locator('form');await form.locator('[name=responsibleUserId]').selectOption(uid);await form.locator('[name=reason]').fill(reason);return H.submit(form,'Enregistrer',/\/cost-centers\/references$/);},verify:async()=>{const x=await proof();H.check(x&&x.owner===uid,'P16_ECO_OWNER_VERIFY_FAILED');return x;},pgMsg:'centre actif, responsable et audit verifies'});
-  st.id=ECO.LOT+'.'+p.key+'.ECO_CENTER_OWNER_'+code;
+  st.id=ECO.LOT+'.'+p.key+'.ECO_CENTER_OWNER_'+code;st.autoAllowed=true;
   const result=await step(H,st);if(!result)throw new H.Blocked('P16_ECO_OWNER_STEP_INCOMPLETE_'+code);
  }
 }
@@ -360,12 +387,13 @@ async function structureCheck(H,key,tag){
  }catch(e){return {ok:false,reason:'P16_'+tag+'_BLOCKED_TECH_'+String(e&&e.code||'ERR')};}
 }
 async function run4Eco(H){
- const L=ECO.LOT,authorized=H.env.KOMERCE_P16_ECO_WRITE==='1';
+ const L=ECO.LOT,authorized0=H.env.KOMERCE_P16_ECO_WRITE==='1';
  const markets=ECO.order(H.PERIMS.filter(p=>p.market&&H.sel(p)).map(p=>p.key)).map(k=>H.PERIMS.find(p=>p.key===k));
  const marketRows=[];
  const emit=(p,eco,state,x={})=>{const id=L+'.'+p.key+'.'+eco,r={id,lot:L,perim:p.key,kind:eco,state,...x};H.report.rows.push(r);H.log(state==='PASS'||state==='ACQUIS'?'PASS PG':state,id+(x.reason?' — '+x.reason:''));if(p.market)marketRows.push(r);return r;};
  let kmStopped=false;
  for(const p of markets){
+  const authorized=authorized0&&H.writeMarkets.includes(p.key);
   H.log('PERIMETRE','=== '+L+' '+p.name+' (politique economique ECO.01-12) ===');
   // KM pilote d'abord : CM/CG ne sont pas qualifies tant que le pilote KM n'est pas complet
   if(p.key!=='KM'&&markets.some(m=>m.key==='KM')&&kmStopped){emit(p,'PRECONDITION','NOT_EXECUTED',{reason:'P16_ECO_KM_PILOT_FIRST'});continue;}
@@ -401,17 +429,31 @@ async function run4Eco(H){
      if(pg.policy){const pv=await ecoPost(H,pre(p)+'/decision-policy/preview',{version:String(pr.params.version)+'-preview',window_days:Number(pr.params.window_days),maturity_threshold:Number(pr.params.maturity_threshold),coverage_threshold:Number(pr.params.coverage_threshold),max_disposition_ratio:Number(pr.params.max_disposition_ratio),source:pr.params.source,evidence_ref:pr.params.evidence_ref,rationale:pr.params.rationale});
       pg.revisionPreviewVerified=pv.status===200&&pv.body&&pv.body.persisted===false&&pv.body.read_only===true&&(await ecoStable(H,p))===before;}
     }
+    const ck=k=>{const e=H.store().entries[L+'.'+p.key+'.'+k];return Boolean(e&&e.proof&&e.proof.fields&&e.proof.fields.verified===true);};
+    if(pg.simulationReadOnly==null&&ck('ECO_SIMULATION'))pg.simulationReadOnly=true;
+    if(pg.revisionPreviewVerified==null&&ck('ECO_REVISION_PREVIEW'))pg.revisionPreviewVerified=true;
     return {journey:j.body,pg};
    };
    let ev=await judgeAll();
+   let polForm=null,stepForm=null;
    const policyStep=mk(H,p,L,'ECO_POLICY','P16_'+p.key+'_ECO_POLICY'+(H.rs?'_R'+H.rs:''),'approbation de la politique economique du marche','Le responsable marche approuve une version de politique reprenant les validations ECO.02 a ECO.07 ; elle n\'est jamais antidatee.','POST decision-policy (formulaire natif de la vue d\'ensemble, pricing.policy.set)',{shot:true,
     reconcile:async()=>{const pg=await ecoPg(H,p);return pg.policy&&pg.policy.complete?{market:p.key,version:pg.policy.version,complete:true}:null;},
+    prefill:ecoParams(H,p.key).ok,atelier:'Vue d\'ensemble > Revue de la politique economique > Enregistrer une nouvelle version',consequence:'Version append-only, effet immediat, jamais antidatee ; ne vaut ni ouverture du marche (ECO.09) ni ajustement (ECO.10).',
+    native:{open:async()=>{const pr=ecoParams(H,p.key);polForm=await openEcoPolicyForm(H,p,pr.ok?pr.params:null);},submit:()=>H.submit(polForm,'Enregistrer la nouvelle politique',/\/decision-policy$/)},
     ui:async()=>{const pr=ecoParams(H,p.key);if(!pr.ok)throw Object.assign(new Error(pr.reason),{p16:pr.reason,blocked:true});return uiEcoPolicy(H,p,pr.params);},
-    verify:async()=>{const pg=await ecoPg(H,p);H.check(pg.policy&&pg.policy.complete,'P16_ECO_POLICY_PG_INCOMPLETE');const j=await ecoGet(H,ep);H.check(j.body&&j.body.availability&&j.body.availability.policy_approved===true,'P16_ECO_POLICY_NOT_SEEN_BY_SERVER');return {market:p.key,version:pg.policy.version,complete:true};},pgMsg:'politique approuvee relue en PG et par le serveur'});
+    verify:async()=>{const pg=await ecoPg(H,p);H.check(pg.policy&&pg.policy.complete,'P16_ECO_POLICY_PG_INCOMPLETE');const lp=H.lastPost();if(H.guide.interactive&&lp&&/decision-policy$/.test(lp.path))H.check(lp.body&&pg.policy.version===String(lp.body.version),'P16_ECO_POLICY_POSTED_PERSISTED_MISMATCH');const j=await ecoGet(H,ep);H.check(j.body&&j.body.availability&&j.body.availability.policy_approved===true,'P16_ECO_POLICY_NOT_SEEN_BY_SERVER');return {market:p.key,version:pg.policy.version,complete:true};},pgMsg:'politique approuvee relue en PG et par le serveur'});
    // validation preparatoire d'une etape ECO.03-07 (independante de l'approbation) : ecriture native unique, fixture P16, preuve relue en PG
-   const prepStep=(eco,key)=>{const params=ecoParams(H,p.key).params,ref='P16_'+p.key+'_ECO_STEP_'+key+(H.rs?'_R'+H.rs:'');
-    const read=async()=>{const pg=await ecoPg(H,p);const v=pg.validations[key];return v&&v.justification===String(params.eco_attestations[key]).trim()&&v.evidence_ref===String(params.evidence_ref).trim()?{market:p.key,step:key,recorded_at:String(v.recorded_at)}:null;};
-    const st=mk(H,p,L,'ECO_STEP_VALIDATION_'+key,ref,'validation preparatoire '+eco+' ('+key+')','Le responsable marche valide une etape preparatoire sur la base des faits observes ; elle ne vaut pas approbation de la politique (ECO.08).','POST eco-validations (formulaire natif du parcours, pricing.policy.set)',{shot:true,reconcile:read,ui:()=>uiEcoValidation(H,p,eco,params,key),verify:async()=>{const x=await read();H.check(x,'P16_ECO_VALIDATION_PG_MISSING');return x;},pgMsg:'validation preparatoire relue en PG'});
+   const prepStep=(eco,key)=>{const prm0=ecoParams(H,p.key),params=prm0.ok?prm0.params:null,ref='P16_'+p.key+'_ECO_STEP_'+key+(H.rs?'_R'+H.rs:'');
+    const read=async()=>{const pg=await ecoPg(H,p);const v=pg.validations[key];if(!v)return null;
+     if(H.guide.interactive||!params)return {market:p.key,step:key,recorded_at:String(v.recorded_at)};
+     return v.justification===String(params.eco_attestations[key]).trim()&&v.evidence_ref===String(params.evidence_ref).trim()?{market:p.key,step:key,recorded_at:String(v.recorded_at)}:null;};
+    const st=mk(H,p,L,'ECO_STEP_VALIDATION_'+key,ref,'validation preparatoire '+eco+' ('+key+')','Le responsable marche valide cette etape sur la base des faits observes ; geste independant, il ne vaut pas approbation de la politique (ECO.08).','POST eco-validations (formulaire natif du parcours, pricing.policy.set)',{shot:true,reconcile:read,
+     prefill:Boolean(params),atelier:'Vue d\'ensemble > parcours ECO > Valider '+eco,consequence:'Validation append-only horodatee ; aucun parametre economique n\'est modifie.',
+     native:{open:async()=>{stepForm=await openEcoStepForm(H,p,eco,params,key);},submit:()=>H.submit(stepForm,'Valider cette étape',/\/eco-validations$/)},
+     ui:()=>{if(!params)throw Object.assign(new Error(prm0.reason),{p16:prm0.reason,blocked:true});return uiEcoValidation(H,p,eco,params,key);},
+     verify:async()=>{const x=await read();H.check(x,'P16_ECO_VALIDATION_PG_MISSING');const lp=H.lastPost();
+      if(H.guide.interactive&&lp&&/eco-validations$/.test(lp.path)){const pg=await ecoPg(H,p),m=GD.postedMatches(lp.body,pg.validations[key],[['justification','justification'],['evidence_ref','evidence_ref']]);H.check(m.ok&&lp.body.step===key,m.reason||'P16_ECO_STEP_POSTED_MISMATCH');}
+      return x;},pgMsg:'validation preparatoire relue en PG (corps poste = ligne persistee)'});
     st.id=L+'.'+p.key+'.ECO_STEP_VALIDATION_'+key;return st;};
    const ctl=async eco=>{
     const v=ECO.judge(eco,{journey:ev.journey,pg:ev.pg}),ref='P16_'+p.key+'_'+eco+(H.rs?'_R'+H.rs:''),id=L+'.'+p.key+'.'+eco,cp=H.store().entries[id];
@@ -426,7 +468,7 @@ async function run4Eco(H){
    const owners=H.env.KOMERCE_P16_ECO_OWNERS==='1'||Boolean(H.env.KOMERCE_P16_ECO_OWNERS_MARKETS);
    if(authorized&&!owners&&H.MODE!=='readback'){
     const pr=ecoParams(H,p.key);
-    if(!pr.ok)emit(p,'ECO_STEP_VALIDATION','BLOCKED',{reason:pr.reason});
+    if(!pr.ok&&!H.guide.interactive)emit(p,'ECO_STEP_VALIDATION','BLOCKED',{reason:pr.reason});
     else for(let i=0;i<EKEYS.length;i++){
      const key=EKEYS[i],eco=EIDS[i];
      if(ev.pg.validations[key]&&ev.journey.steps.find(s=>s.id===eco).status==='DONE')continue;
@@ -439,9 +481,23 @@ async function run4Eco(H){
    const existing=await policyStep.reconcile();
    if(owners&&!existing)emit(p,'ECO_POLICY','NOT_EXECUTED',{reason:'OWNER_ONLY_RUN'});
    else if(!existing&&!authorized&&H.MODE!=='readback')emit(p,'ECO_POLICY','NOT_EXECUTED',{reason:'P16_ECO_WRITE_NOT_AUTHORIZED'});
-   else if(!existing&&authorized&&!ecoParams(H,p.key).ok)emit(p,'ECO_POLICY','BLOCKED',{reason:ecoParams(H,p.key).reason});
+   else if(!existing&&authorized&&!H.guide.interactive&&!ecoParams(H,p.key).ok)emit(p,'ECO_POLICY','BLOCKED',{reason:ecoParams(H,p.key).reason});
    else if(!existing&&H.MODE==='readback')emit(p,'ECO_POLICY','NOT_EXECUTED',{reason:'READBACK_NO_WRITE'});
    else{await step(H,policyStep);ev=await judgeAll();}
+   // ECO.07 / ECO.11 natifs : simulation et previsualisation sans persistance, prouvees par PG stable avant/apres (READ_ONLY dans la liste blanche)
+   if(H.guide.interactive&&authorized&&H.MODE!=='readback'){
+    const nat=(kind,title,metier,contract,native)=>{const id=L+'.'+p.key+'.'+kind,st=mk(H,p,L,kind,'P16_'+p.key+'_'+kind+(H.rs?'_R'+H.rs:''),title,metier,contract,{shot:true,atelier:native.atelier,consequence:'Aucune ecriture : le serveur repond persisted=false et PG doit rester identique.',
+     reconcile:async()=>{const e=H.store().entries[id];return e&&e.proof&&e.proof.fields&&e.proof.fields.verified?e.proof.fields:null;},native:{open:native.open,submit:native.submit},
+     verify:async()=>{const r=native.last();H.check(r&&r.persisted===false,'P16_ECO_PREVIEW_PERSISTED_NOT_FALSE');return {verified:true,persisted:false,market:p.key};},pgMsg:'previsualisation sans persistance : reponse persisted=false, PG inchange'});st.id=id;return st;};
+    let lastResp=null;const capture=async(re)=>{const r=await H.page().waitForResponse(x=>x.request().method()==='POST'&&re.test(new URL(x.url()).pathname),{timeout:600000});let b=null;try{b=await r.json();}catch{}lastResp=r.status()===200?(b&&b.result?b.result:b):null;return {status:r.status()};};
+    const pj=(await ecoGet(H,ep)).body;
+    if(pj&&pj.availability&&pj.availability.policy_approved){
+     await step(H,nat('ECO_SIMULATION','simulation tarifaire non persistante (ECO.07)','Le responsable simule l\'effet d\'un scenario de son choix ; rien n\'est enregistre.','POST simulate-impact (lecture seule du moteur)',{atelier:'Rentabilite / simulation tarifaire du produit de votre choix',open:async()=>{await H.ensureBrowser();H.cur.market=p.market;await H.cockpit(p,true);},submit:()=>capture(/\/simulate-impact$/),last:()=>lastResp}));
+     let pf=null;
+     await step(H,nat('ECO_REVISION_PREVIEW','previsualisation de revision de politique (ECO.11)','Le responsable previsualise l\'impact d\'une revision ciblee avant tout enregistrement.','POST decision-policy/preview (persisted=false)',{atelier:'Vue d\'ensemble > Revue de la politique > Voir l\'impact avant validation',open:async()=>{pf=await openEcoPolicyForm(H,p,null);},submit:async()=>{const [r]=await Promise.all([capture(/\/decision-policy\/preview$/),pf.locator('[data-pricing-action=preview-decision-policy]').click()]);return r;},last:()=>lastResp}));
+     ev=await judgeAll();
+    }
+   }
    for(const eco of ECO.IDS.slice(2))await ctl(eco);
   }catch(e){const r=H.reasonOf(e);emit(p,'PRECONDITION',e.blocked||/^P16_(NO_|PREREQ|ACTOR|COCKPIT)/.test(r)?'BLOCKED':'FAIL',{reason:r});}
   finally{await H.switchActor(null);}
@@ -695,10 +751,11 @@ async function locNegatives(H,p,mid,emit){
  }
 }
 async function run4Loc(H){
- const L=LOC.LOT,authorized=H.env.KOMERCE_P16_LOC_WRITE==='1';
+ const L=LOC.LOT,authorized0=H.env.KOMERCE_P16_LOC_WRITE==='1';
  const markets=LOC.order(H.PERIMS.filter(p=>p.market&&H.sel(p)).map(p=>p.key)).map(k=>H.PERIMS.find(p=>p.key===k));
  let kmDone=true;
  for(const p of markets){
+  const authorized=authorized0&&H.writeMarkets.includes(p.key);
   H.log('PERIMETRE','=== '+L+' '+p.name+' (offre locale LOC.01-12) ===');
   const rows=[];
   const emit=(loc,state,x={})=>{const id=L+'.'+p.key+'.'+loc,r={id,lot:L,perim:p.key,kind:loc,state,...x};H.report.rows.push(r);rows.push(r);H.log(state==='PASS'||state==='ACQUIS'?'PASS PG':state,id+(x.reason?' — '+x.reason:''));return r;};
