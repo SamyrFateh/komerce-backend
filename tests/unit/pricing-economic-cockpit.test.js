@@ -498,3 +498,29 @@ test('ECO forms V3 : CSS unique à bloc marqué, champs 40/44 px par token, sans
   expect((css.match(/V44_ECO_FORMS_V3/g)||[]).length).toBe(1);
   expect(css).not.toMatch(/body\[data-v44-atelier-embedded="1"\] :is\(\.kmc-v7-budget-form/);
 });
+
+test('Offre locale V44 : publier/suspendre/réceptionner depuis le poste, origine visible, lecture seule sans can_manage',async()=>{
+  const {createLocalOfferPanel}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
+  const data={can_manage:true,stock:[{product_id:'p1',name:'Savon',qty_physical:4,commercial_exposure:'DISABLED'},{product_id:'p2',name:'Huile',qty_physical:2,commercial_exposure:'ENABLED'}],relais:[{id:'r1',name:'Relais A'}]};
+  const actions={loadLocalOffer:jest.fn(async()=>data),setLocalExposure:jest.fn(async()=>({})),declareLocalReceipt:jest.fn(async()=>({}))};
+  const panel=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));
+  const toggles=all(panel).filter(n=>n.dataset&&n.dataset.localOfferToggle);
+  expect(toggles.map(n=>n.textContent)).toEqual(['Publier','Suspendre']);
+  expect(texts(panel).some(t=>/origine : stock local/.test(t))).toBe(true);
+  await toggles[0].click();expect(actions.setLocalExposure).toHaveBeenCalledWith('p1','ENABLED');
+  const form=all(panel).find(n=>n.tag==='form');
+  expect(form.dataset.ecoCategory).toBe('OFFRE_LOCALE');
+  expect(all(form).filter(n=>n.name).map(n=>n.name)).toEqual(['product_id','sku_id','relais_id','qty_received','proof_ref']);
+  const set=(n,v)=>{all(form).find(x=>x.name===n).value=v;};
+  await form.submit({preventDefault(){}});expect(actions.declareLocalReceipt).not.toHaveBeenCalled();
+  set('product_id','p1');set('relais_id','r1');set('qty_received','3');set('proof_ref','BL-1');
+  await form.submit({preventDefault(){}});
+  expect(actions.declareLocalReceipt).toHaveBeenCalledWith({product_id:'p1',relais_id:'r1',qty_received:3,proof_ref:'BL-1'},expect.any(String));
+  data.can_manage=false;
+  const ro=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));
+  expect(all(ro).some(n=>n.dataset&&n.dataset.localOfferToggle)).toBe(false);expect(all(ro).some(n=>n.tag==='form')).toBe(false);
+});
+test('ECO forms : chaque formulaire expose data-eco-category stable',()=>{
+  const base={...activityModel,periodStart:'2026-12-01',centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Poste',budget:{native:'1',currency:'EUR',revision:1}}]};
+  expect(createV7BudgetForm(doc,base,base.posts[0],{}).dataset.ecoCategory).toBe('BUDGET');
+});

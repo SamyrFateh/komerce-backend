@@ -53,28 +53,26 @@ test('Allow-list : validation preparatoire = un insert, operateur du marche, fix
 });
 const f=(name,h,t='input')=>({n:name,t,h});
 const form=(sig,title,fields,o={})=>({sig,title,text:title,scrollW:300,clientW:300,fields,...o});
-test('Ergonomie : classification metier par champs/textes visibles',()=>{
- assert.deepEqual(ECO.classifyForm({sig:'responsibleUserId,reason',title:'Affecter le responsable'}),['AFFECTATION']);
- assert.ok(ECO.classifyForm({sig:'amountNative,currency,reason',title:''}).includes('BUDGET'));
- assert.ok(ECO.classifyForm({sig:'amountNative,currency,evidenceRef',title:'Charge constatée'}).includes('CHARGE'));
- assert.ok(ECO.classifyForm({sig:'version,window_days',title:'Nouvelle version'}).includes('POLITIQUE'));
+test('Ergonomie : classification par attribut data-eco-category stable uniquement',()=>{
+ assert.deepEqual(ECO.classifyForm({cat:'AFFECTATION'}),['AFFECTATION']);
+ assert.deepEqual(ECO.classifyForm({cat:'POLITIQUE REVISION'}),['POLITIQUE','REVISION']);
+ assert.deepEqual(ECO.classifyForm({cat:'inconnu'}),[]);
+ assert.deepEqual(ECO.classifyForm({sig:'amountNative,currency,reason',title:'Plancher marge coefficient simulation'}),[],'ni nom de champ ni texte');
 });
 test('Ergonomie : 40 px desktop / 44 px mobile, debordement horizontal = FAIL ; formulaires non atteints = RESERVE',()=>{
- const ok=(vp,h)=>({viewport:vp,tab:'T',doc:{sw:100,cw:100},forms:[form('code,label','Ajouter un centre',[f('code',h)])]});
+ const ok=(vp,h)=>({viewport:vp,tab:'T',doc:{sw:100,cw:100},forms:[{...form('code,label','Ajouter un centre',[f('code',h)]),cat:'CENTRE'}]});
  let r=ECO.ergoEvaluate([ok('desktop',40),ok('mobile',44)]);assert.equal(r.state,'RESERVE');assert.equal(r.reason,'P16_ERGO_FORMS_NOT_REACHED');
  r=ECO.ergoEvaluate([ok('desktop',40),ok('mobile',40)]);assert.equal(r.state,'FAIL');assert.equal(r.violations[0].code,'ERGO_FIELD_TOO_SMALL');
  r=ECO.ergoEvaluate([{...ok('desktop',40),doc:{sw:120,cw:100}},ok('mobile',44)]);assert.ok(r.violations.some(x=>x.code==='ERGO_HORIZONTAL_OVERFLOW_DOCUMENT'));
  r=ECO.ergoEvaluate([ok('desktop',40)]);assert.equal(r.state,'RESERVE');
  assert.equal(ECO.ergoEvaluate([]).state,'RESERVE');
 });
-test('Ergonomie : PASS seulement si les 13 categories sont atteintes aux deux largeurs',()=>{
- const every=['AFFECTATION','BUDGET','CHARGE'];void every;
- const cats=[form('responsibleUserId','Affecter',[f('r',40)]),form('code,label','Ajouter un centre',[f('c',40)]),form('code,label,resourceKind','Ajouter une ressource',[f('c',40)]),
-  form('amountNative,currency,reason','Réviser le budget',[f('a',40)]),form('amountNative,currency,evidenceRef','Nouvel engagement',[f('a',40)]),form('amountNative,currency,evidenceRef','Charge constatée',[f('a',40)]),
-  form('code,allocationBasis','Ajouter un poste',[f('b',40)]),form('x','Coefficient',[f('b',40)]),form('x','Plancher',[f('b',40)]),form('x','Marge souhaitée',[f('b',40)]),form('x','Simulation',[f('b',40)]),
-  form('version,window_days','Nouvelle version Voir l’impact',[f('v',40)])];
+test('Ergonomie : PASS seulement si les 14 categories sont atteintes aux deux largeurs',()=>{
+ const cats=ECO.ERGO_REQUIRED.map(c=>({...form('x',c,[f('a',40)]),cat:c}));
  const mk=(vp,min)=>({viewport:vp,tab:'T',doc:{sw:1,cw:1},forms:cats.map(c=>({...c,fields:c.fields.map(x=>({...x,h:min}))}))});
- const r=ECO.ergoEvaluate([mk('desktop',40),mk('mobile',44)]);assert.equal(r.state,'PASS',JSON.stringify(r.missing));
+ assert.equal(ECO.ergoEvaluate([mk('desktop',40),mk('mobile',44)]).state,'PASS');
+ const r=ECO.ergoEvaluate([mk('desktop',40),{...mk('mobile',44),forms:mk('mobile',44).forms.filter(x=>x.cat!=='PLANCHER')}]);
+ assert.equal(r.state,'RESERVE');assert.deepEqual(r.detail.notReached,['PLANCHER']);
 });
 test('LOC : 12 controles, aucune certification sans fait ; LOC.11 jamais PASS ; sonde indisponible = RESERVE',()=>{
  assert.equal(LOC.IDS.length,12);assert.equal(LOC.judge('LOC.11',{probe:{}}).state,'RESERVE');

@@ -68,6 +68,7 @@
       headers: {
         Accept: 'application/json',
         ...(options.body == null ? {} : { 'Content-Type': 'application/json' }),
+        ...(options.headers || {}),
       },
       body: options.body == null ? undefined : JSON.stringify(options.body),
     });
@@ -488,6 +489,7 @@
     details.appendChild(text(doc, 'p', 'kmc-market-policy-editor-help', 'La nouvelle version est append-only : elle ne réécrit jamais l’historique. Aucun seuil n’est proposé automatiquement.'));
     const form = doc.createElement('form');
     form.className = 'kmc-market-policy-form kmc-eco-form';
+    form.dataset.ecoCategory = 'POLITIQUE REVISION';
     form.dataset.marketDecisionPolicyForm = '';
     // [nom, libellé métier, type, pas, unité] — la valeur actuelle est affichée à part, la valeur proposée reste modifiable.
     const specs = [

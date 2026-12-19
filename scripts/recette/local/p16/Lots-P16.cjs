@@ -450,7 +450,7 @@ const MEASURE=()=>{
  const vis=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>0&&r.height>0&&c.visibility!=='hidden'&&c.display!=='none';};
  const forms=[...document.querySelectorAll('form')].filter(vis).map(f=>{
   const sum=f.closest('details')&&f.closest('details').querySelector(':scope > summary'),h=f.querySelector('h4,legend');
-  return {sig:[...f.querySelectorAll('[name]')].map(i=>i.name).filter(Boolean).join(','),title:((sum&&sum.textContent)||(h&&h.textContent)||'').trim().slice(0,90),text:(f.innerText||'').replace(/\s+/g,' ').slice(0,240),
+  return {cat:f.dataset.ecoCategory||'',sig:[...f.querySelectorAll('[name]')].map(i=>i.name).filter(Boolean).join(','),title:((sum&&sum.textContent)||(h&&h.textContent)||'').trim().slice(0,90),text:(f.innerText||'').replace(/\s+/g,' ').slice(0,240),
    scrollW:f.scrollWidth,clientW:f.clientWidth,
    fields:[...f.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea,button')].filter(vis).map(e=>({n:(e.name||e.textContent||e.tagName).trim().slice(0,40),t:e.tagName.toLowerCase(),h:Math.round(e.getBoundingClientRect().height*10)/10}))};});
  return {doc:{sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth},forms};

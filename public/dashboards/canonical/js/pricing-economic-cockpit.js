@@ -236,9 +236,10 @@
   // Kit unique des formulaires économiques internes : champ (libellé métier + unité), valeur actuelle distincte de la valeur
   // proposée, motif contextualisé, clé d'idempotence et action/retour homogènes. Aucune règle métier ici : le serveur tranche.
   const ECO_INVALID = Symbol('eco-form-invalid');
-  function createEcoForm(doc,{title=null,submitLabel,okMessage=null}){
+  function createEcoForm(doc,{title=null,submitLabel,okMessage=null,category=null}){
     const form=el(doc,'form','kmc-v7-budget-form kmc-eco-form');
     form.dataset.ecoForm='';
+    if(category)form.dataset.ecoCategory=category;
     if(title)form.append(el(doc,'h4','',title));
     const submit=el(doc,'button','kmc-v7-action',submitLabel),feedback=el(doc,'p','kmc-v7-coverage');
     submit.type='submit';feedback.setAttribute('role','status');
@@ -277,7 +278,7 @@
   function createV7ReferenceForm(doc,model,center,kind,actions){
     const labels={CENTER:'Ajouter un centre',FAMILY:'Ajouter une famille',RESOURCE:'Ajouter une ressource',RESPONSIBLE:'Affecter le responsable'};
     const details=el(doc,'details','kmc-v7-commitment');
-    const kit=createEcoForm(doc,{submitLabel:'Enregistrer'});
+    const kit=createEcoForm(doc,{submitLabel:'Enregistrer',category:{CENTER:'CENTRE',FAMILY:'REFERENCE',RESOURCE:'REFERENCE',RESPONSIBLE:'AFFECTATION'}[kind]});
     details.append(el(doc,'summary','',labels[kind]),kit.form);
     const noun={CENTER:'du centre',FAMILY:'de la famille',RESOURCE:'de la ressource',RESPONSIBLE:'du centre'}[kind];
     const fields={};
@@ -311,7 +312,7 @@
 
   function createV7PostForm(doc,model,family,resources,actions){
     const details=el(doc,'details','kmc-v7-commitment');
-    const kit=createEcoForm(doc,{submitLabel:'Créer le poste',okMessage:'Poste créé.'});
+    const kit=createEcoForm(doc,{submitLabel:'Créer le poste',okMessage:'Poste créé.',category:'IMPUTATION'});
     details.append(el(doc,'summary','','Ajouter un poste'),kit.form);
     const group=model.scope==='GROUP';
     const label=kit.field({label:'Libellé du poste',name:'label'}),code=kit.field({label:'Code',name:'code',hint:'Majuscules, chiffres et _.'});
@@ -335,7 +336,7 @@
     const native=post.budget?.native||'';
     const clean=native.includes('.')?native.replace(/0+$/,'').replace(/\.$/,''):native;
     const currentCurrency=post.budget?.currency||'EUR';
-    const kit=createEcoForm(doc,{title:'Réviser le budget du poste',submitLabel:'Valider le budget',okMessage:'Budget enregistré.'});
+    const kit=createEcoForm(doc,{title:'Réviser le budget du poste',submitLabel:'Valider le budget',okMessage:'Budget enregistré.',category:'BUDGET'});
     const amount=kit.field({label:'Montant proposé',unit:'montant natif',name:'amountNative',value:clean,placeholder:'0.00',
       current:post.budget?clean+' '+currentCurrency+' (révision '+(post.budget.revision||0)+')':'Aucun budget enregistré',hint:'Budget de la période '+model.periodStart+'.'});
     const currency=kit.field({label:'Devise',unit:'code ISO 4217',name:'currency',value:currentCurrency,placeholder:'EUR',maxLength:3});
@@ -353,7 +354,7 @@
   function createV7CommitmentForms(doc,model,post,actions){
     const section=el(doc,'section','kmc-v7-commitment-actions');
     function operation(label,submitLabel,defaults,run,choices){
-      const kit=createEcoForm(doc,{title:label,submitLabel,okMessage:'Opération enregistrée.'});
+      const kit=createEcoForm(doc,{title:label,submitLabel,okMessage:'Opération enregistrée.',category:label==='Charge constatée'?'CHARGE':'ENGAGEMENT'});
       const amount=kit.field({label:'Montant',unit:'montant natif',name:'amountNative',hint:defaults.remaining?'Reste disponible : '+defaults.remaining+'.':null});
       const currency=kit.field({label:'Devise',unit:'code ISO 4217',name:'currency',value:defaults.currency||'EUR',readOnly:Boolean(defaults.fixedCurrency),maxLength:3});
       const evidence=kit.field({label:'Référence du justificatif',name:'evidenceRef',hint:'Facture, bon ou décision qui justifie l’opération.'});
@@ -541,7 +542,7 @@
           detail.replaceChildren();
           const receipt=data.receipts.find(row=>row.receipt_id===select.value);
           if(!receipt)return;
-          const kit=createEcoForm(doc,{submitLabel:receipt.closed_at?'Rattacher la vente attestée':'Clôturer le coût d’achat du lot'});
+          const kit=createEcoForm(doc,{submitLabel:receipt.closed_at?'Rattacher la vente attestée':'Clôturer le coût d’achat du lot',category:'CIRCUIT_LOCAL'});
           const input=(name,label,{unit=null,type='text',hint=null,min=null,step=null}={})=>{const node=kit.field({label,unit,name,hint});node.type=type;if(min!=null)node.min=min;if(step!=null)node.step=step;return node;};
           let body;
           if(!receipt.closed_at){
@@ -856,11 +857,12 @@
 
   // Progression ECO.01→12 : projection de la lecture serveur, aucun calcul économique ici.
   const ECO_VALIDATION_KEY={'ECO.03':'charges','ECO.04':'coefficient','ECO.05':'floor','ECO.06':'margin','ECO.07':'simulation'};
+  const ECO_VALIDATION_CATEGORY={'ECO.03':'CHARGE_VALIDATION','ECO.04':'COEFFICIENT','ECO.05':'PLANCHER','ECO.06':'MARGE','ECO.07':'SIMULATION'};
   // Validation préparatoire (ECO.03-07) : indépendante de l'approbation ECO.08 ; le serveur refuse si le fait observé manque.
   function createEcoValidationForm(doc,step,evidence,actions,reload){
     const details=el(doc,'details','kmc-v7-commitment');
-    const kit=createEcoForm(doc,{submitLabel:'Valider cette étape',okMessage:'Validation préparatoire enregistrée.'});
-    details.append(el(doc,'summary','','Valider '+step.id),kit.form);
+    const kit=createEcoForm(doc,{submitLabel:'Valider cette étape',okMessage:'Validation préparatoire enregistrée.',category:ECO_VALIDATION_CATEGORY[step.id]});
+    details.append(el(doc,'summary','',(step.status==='TODO'?'Valider ':'Renouveler la validation ')+step.id),kit.form);
     const observed=step.id==='ECO.03'&&evidence?'Observé : '+evidence.budgeted_posts+' poste(s) budgété(s) sur '+evidence.posts+'.':null;
     const why=kit.field({label:'Justification',name:'justification',placeholder:'10 caractères minimum',hint:'Ce que le responsable marché a vérifié pour « '+step.label+' ».'+(observed?' '+observed:'')});
     const ref=kit.field({label:'Référence de preuve',name:'evidence_ref',placeholder:'revue://…',hint:'Document ou décision qui atteste la vérification.'});
@@ -872,6 +874,52 @@
       if(typeof reload==='function')reload();
     });
     return details;
+  }
+
+
+  // Offre locale (responsable marché) : réception déclarée, publication, suspension, réactivation ; le serveur reste l'autorité (local_offer.manage).
+  function createLocalOfferPanel(doc,actions){
+    const panel=el(doc,'section','kmc-v6-panel kmc-local-offer');
+    panel.dataset.localOffer='';
+    panel.append(el(doc,'h4','','Offre locale du marché'));
+    const body=el(doc,'div','');panel.append(body);
+    body.append(el(doc,'p','kmc-v7-coverage','Lecture de l’offre locale…'));
+    const load=()=>Promise.resolve().then(()=>actions.loadLocalOffer()).then(data=>{
+      const rows=el(doc,'ul','kmc-local-offer-rows');
+      for(const row of data.stock||[]){
+        const li=el(doc,'li','');li.dataset.localOfferRow=row.product_id;
+        const enabled=row.commercial_exposure==='ENABLED';
+        li.append(el(doc,'strong','',row.name||row.product_id),el(doc,'span','',' · '+row.qty_physical+' unité(s) · origine : stock local · '+(enabled?'publié':'non publié')));
+        if(data.can_manage){
+          const b=el(doc,'button','kmc-v7-action',enabled?'Suspendre':'Publier');b.type='button';b.dataset.localOfferToggle=enabled?'DISABLED':'ENABLED';
+          b.addEventListener('click',async()=>{b.disabled=true;try{await actions.setLocalExposure(row.product_id,enabled?'DISABLED':'ENABLED');await load();}catch(e){li.append(el(doc,'small','kmc-v7-coverage',e.message||'Opération refusée.'));b.disabled=false;}});
+          li.append(b);
+        }
+        rows.append(li);
+      }
+      const children=[el(doc,'p','kmc-v7-coverage',(data.stock||[]).length?'Les offres locales cohabitent avec l’import ; l’origine reste visible.':'Aucune offre locale déclarée.'),rows];
+      if(data.can_manage){
+        const kit=createEcoForm(doc,{title:'Déclarer une réception locale',submitLabel:'Enregistrer la réception',okMessage:'Réception enregistrée.',category:'OFFRE_LOCALE'});
+        kit.form.dataset.localOfferReceipt='';
+        const product=kit.field({label:'Produit',unit:'identifiant produit',name:'product_id',hint:'Produit actif ; SKU facultatif ci-dessous.'});
+        const sku=kit.field({label:'SKU',name:'sku_id',required:false});
+        const relais=kit.field({label:'Relais de réception',name:'relais_id',choices:[['','Choisir un relais'],...(data.relais||[]).map(r=>[r.id,r.name])],value:''});
+        const qty=kit.field({label:'Quantité reçue',unit:'unités',name:'qty_received'});qty.type='number';qty.min='1';qty.step='1';
+        const proof=kit.field({label:'Référence justificatif de réception',name:'proof_ref',hint:'Bon de réception ou facture du fournisseur local.'});
+        kit.finish();
+        kit.onSubmit(async()=>{
+          const body={product_id:product.value.trim(),relais_id:relais.value,qty_received:Number(qty.value),proof_ref:proof.value.trim()};
+          if(sku.value.trim())body.sku_id=sku.value.trim();
+          if(!body.product_id||!body.relais_id||!Number.isInteger(body.qty_received)||body.qty_received<1||!body.proof_ref)return kit.invalid('Produit, relais, quantité entière et justificatif requis.');
+          const key=kit.requestKey(body);if(!key)return kit.invalid('Identifiant de requête indisponible.');
+          await actions.declareLocalReceipt(body,key);await load();
+        });
+        children.push(kit.form);
+      }
+      body.replaceChildren(...children);
+    }).catch(error=>{body.replaceChildren(el(doc,'p','kmc-v7-coverage','Offre locale indisponible : '+(error.message||'erreur')));});
+    load();
+    return panel;
   }
 
   function createEcoJourney(doc,actions,navigate){
@@ -887,7 +935,7 @@
       for(const step of journey.steps||[]){
         const li=el(doc,'li','kmc-eco-step is-'+String(step.status).toLowerCase());
         li.append(el(doc,'strong','',step.id+' · '+step.label),el(doc,'span','',' — '+(label[step.status]||step.status)+' · '+(step.detail||'')));
-        if(typeof actions.recordEcoValidation==='function'&&ECO_VALIDATION_KEY[step.id]&&step.status==='TODO')li.append(createEcoValidationForm(doc,step,journey.evidence,actions,reload));
+        if(typeof actions.recordEcoValidation==='function'&&ECO_VALIDATION_KEY[step.id]&&(step.status==='TODO'||step.status==='DONE'))li.append(createEcoValidationForm(doc,step,journey.evidence,actions,reload));
         list.append(li);
       }
       const av=journey.availability||{};
@@ -926,7 +974,7 @@
     function render(){
       for(const [key,btn] of tabs)btn.setAttribute('aria-pressed',String(key===active));
       content.replaceChildren();
-      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select));content.append(createV13Overview(doc,model,select));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
+      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select));if(actions?.loadLocalOffer)content.append(createLocalOfferPanel(doc,actions));content.append(createV13Overview(doc,model,select));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
       else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
       else if(active==='activity'){
         if(model.scope==='GROUP'&&model.hubActivity){
@@ -998,6 +1046,11 @@
           }:{}),
           ...(context.requestedMarket?{loadEcoJourney:()=>workspace.jsonRequest(context.fetch,workspace.endpointFor({requestedMarket:context.requestedMarket})+'/eco-journey'),
             recordEcoValidation:body=>workspace.jsonRequest(context.fetch,workspace.endpointFor({requestedMarket:context.requestedMarket})+'/eco-validations',{method:'POST',body})}:{}),
+          ...(context.requestedMarket&&options.user&&['admin','market_operator'].includes(options.user.role)?{
+            loadLocalOffer:()=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock'),
+            declareLocalReceipt:(body,key)=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock/receipts',{method:'POST',body,headers:{'Idempotency-Key':key}}),
+            setLocalExposure:(productId,exposure)=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock/'+encodeURIComponent(productId)+'/exposure',{method:'PUT',body:{commercial_exposure:exposure}})
+          }:{}),
           allowedMarkets:options.user?.role==='admin'?(options.adminContext?.access?.allowedMarkets||[]):[],
           mountRefacturation:options.mountRefacturation,
           initialHubActivity:showHubActivity,onHubActivityChange:value=>{showHubActivity=value;},
@@ -2675,6 +2728,7 @@
   return {
     createV7CostCenters,
     createV7BudgetForm,
+    createLocalOfferPanel,
     createV7PostForm,
     createV7CommitmentForms,
     createV6Activity,

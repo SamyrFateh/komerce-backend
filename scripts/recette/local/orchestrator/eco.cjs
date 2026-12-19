@@ -93,24 +93,9 @@ function groupVerdict(marketRows){
 }
 /** ---- Ergonomic qualification (Chromium 1440/390) : pure judge over DOM measures ; zero business write. ---- */
 const ERGO_VIEWPORTS=Object.freeze([{name:'desktop',width:1440,height:900,minField:40},{name:'mobile',width:390,height:844,minField:44}]);
-const ERGO_REQUIRED=Object.freeze(['CENTRE','AFFECTATION','REFERENCE','BUDGET','ENGAGEMENT','CHARGE','IMPUTATION','COEFFICIENT','PLANCHER','MARGE','SIMULATION','POLITIQUE','REVISION']);
-/** Business category of a visible form from its field names and visible texts only. */
-function classifyForm({sig='',title='',text=''}){
- const names=sig.split(',').filter(Boolean),has=n=>names.includes(n),t=(title+' '+text).toLowerCase(),out=new Set();
- if(has('responsibleUserId'))out.add('AFFECTATION');
- if(has('allocationBasis'))out.add('IMPUTATION');
- if(has('resourceKind')||/famille|ressource/.test(title.toLowerCase())&&has('code'))out.add('REFERENCE');
- if(has('code')&&has('label')&&/centre/.test(title.toLowerCase())&&!has('allocationBasis'))out.add('CENTRE');
- if(has('amountNative')&&has('currency')&&has('reason')&&!has('evidenceRef'))out.add('BUDGET');
- if(has('evidenceRef')&&has('amountNative')){if(/charge constat/.test(t))out.add('CHARGE');else out.add('ENGAGEMENT');}
- if(has('version')&&has('window_days'))out.add('POLITIQUE');
- if(/voir l.impact|nouvelle version|r[ée]vis/.test(t)&&has('version'))out.add('REVISION');
- if(/coeffici/.test(t))out.add('COEFFICIENT');
- if(/plancher|prix minimal|minimum_safe/.test(t))out.add('PLANCHER');
- if(/marge/.test(t))out.add('MARGE');
- if(/simulat/.test(t))out.add('SIMULATION');
- return [...out];
-}
+const ERGO_REQUIRED=Object.freeze(['CENTRE','AFFECTATION','REFERENCE','BUDGET','ENGAGEMENT','CHARGE','IMPUTATION','COEFFICIENT','PLANCHER','MARGE','SIMULATION','POLITIQUE','REVISION','OFFRE_LOCALE']);
+/** Business category of a visible form : stable data-eco-category attribute only (no text or field-name guessing). */
+function classifyForm({cat=''}){return String(cat).split(/\s+/).filter(c=>ERGO_REQUIRED.includes(c)||['CIRCUIT_LOCAL','CHARGE_VALIDATION'].includes(c));}
 /** measures: [{viewport:'desktop'|'mobile', tab, doc:{sw,cw}, forms:[{sig,title,text,scrollW,clientW,fields:[{n,t,h}]}]}] */
 function ergoEvaluate(measures,{tol=0.6}={}){
  const violations=[],reached={desktop:new Set(),mobile:new Set()},vp=Object.fromEntries(ERGO_VIEWPORTS.map(v=>[v.name,v]));
