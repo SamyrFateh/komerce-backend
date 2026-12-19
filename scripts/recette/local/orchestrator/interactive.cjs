@@ -23,14 +23,17 @@ function trackPage(page,origin,sink){
  page.on('response',r=>{try{
   const u=new URL(r.url());if(u.origin!==origin)return;
   if(r.status()>=500)sink.httpErrors.push({status:r.status(),path:u.pathname});
-  if(r.request().resourceType()==='document'&&u.pathname.startsWith('/admin'))sink.generations.push({path:u.pathname,generation:r.headers()['x-admin-generation']||null});
+  if(r.request().resourceType()==='document'&&u.pathname.startsWith('/admin'))sink.generations.push({path:u.pathname,generation:r.headers()['x-admin-generation']||null,main:r.frame()===page.mainFrame(),embed:u.searchParams.get('v44_embed')==='1'});
  }catch{}});
 }
-/** No silent mixing: all /admin documents must declare the same V44 generation. */
+/** No silent mixing: every main-frame /admin document must declare the V44 generation (else FAIL); framed documents of another generation must be V44 embeds (else RESERVE). */
 function interfaceVerdict(generations){
- const seen=[...new Set(generations.map(g=>g.generation))];
- if(seen.length===0)return {state:'NOT_EXECUTED',reason:'NO_ADMIN_DOCUMENT_OBSERVED'};
- if(seen.length===1&&seen[0]==='v44-r0')return {state:'PASS'};
- return {state:'RESERVE',reason:'INTERFACE_GENERATION_NOT_UNIFORM_V44:'+seen.map(x=>x||'none').join(',')};
+ if(generations.length===0)return {state:'NOT_EXECUTED',reason:'NO_ADMIN_DOCUMENT_OBSERVED'};
+ const main=generations.filter(g=>g.main!==false),framed=generations.filter(g=>g.main===false);
+ const badMain=[...new Set(main.filter(g=>g.generation!=='v44-r0').map(g=>(g.generation||'none')+'@'+g.path))];
+ if(badMain.length)return {state:'FAIL',reason:'INTERFACE_MIX_MAIN_FRAME_NOT_V44:'+badMain.join(',')};
+ const badFrame=[...new Set(framed.filter(g=>g.generation!=='v44-r0'&&!g.embed).map(g=>(g.generation||'none')+'@'+g.path))];
+ if(badFrame.length)return {state:'RESERVE',reason:'INTERFACE_FRAMED_DOCUMENT_NOT_V44_EMBED:'+badFrame.join(',')};
+ return {state:'PASS'};
 }
 module.exports={banner,makeGate,trackPage,interfaceVerdict};

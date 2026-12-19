@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
- [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44','audit-guide','targets','p16','report','evidence','reserves','matrix')][string]$Command,
+ [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44','audit-guide','targets','p16','report','evidence','reserves','matrix','families')][string]$Command,
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
  [string]$ExpectedFingerprint,
@@ -14,7 +14,11 @@ param(
  [ValidateRange(600,15000)][int]$ScreenPause=1800,
  [ValidateSet('','M06','P16')][string]$Target='',
  [ValidateSet('','resume','readback','replay','new')][string]$Mode='',
- [ValidateSet('','KM','CM','CG','all')][string]$Market='',
+ [ValidatePattern('^$|^all$|^(GROUPE|KM|CM|CG)(,(GROUPE|KM|CM|CG))*$')][string]$Market='',
+ [switch]$PinRuntime,
+ [switch]$AllowCanonical,
+ [ValidateSet('','STR')][string]$FallbackCenter='',
+ [string]$HistoryReport='',
  [string]$Recipe='',
  [string]$Profile='',
  [string]$Scope='all',
@@ -44,9 +48,10 @@ try{
  # B1/B2 : un seul point entree ; les adaptateurs historiques restent lies a M06, aucun croisement
  if($Target -ceq 'P16' -and $Command -notin @('p16','status','resume','plan','targets','report','evidence','reserves','matrix')){throw 'LOCAL_ADAPTER_M06_ONLY'}
  if($Command -ceq 'p16' -and $Target -ceq 'M06'){throw 'LOCAL_P16_TARGET_REQUIRED'}
- if($Command -in @('targets','report','evidence','reserves','matrix')){
+ if($Command -in @('targets','report','evidence','reserves','matrix','families')){
   $oa=@($orch,$Command)
   if($Command -in @('report','evidence')){$cacheDir=Join-Path $root 'cache';$oa+=@('--cache',$cacheDir);if($Command -ceq 'report'){$oa+=@('--out',(Join-Path $cacheDir 'consolidated'))}else{if($Recipe){$oa+=@('--recipe',$Recipe)};if($Only){$oa+=@('--step',$Only)}}}
+  if($Command -in @('matrix','families')){$oa+=@('--cache',(Join-Path $root 'cache'))}
   if($Command -ceq 'matrix' -and $Out){$oa+=@('--out',$Out)}
   & $node @oa
   exit $LASTEXITCODE
@@ -70,7 +75,9 @@ try{
   Require (!(Test-Path -LiteralPath (Join-Path $p16rt '.env'))) 'LOCAL_P16_RUNTIME_ENV_FILE_PRESENT'
   $ls=@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)
   Require ($ls.Count -gt 0 -and @($ls|Where-Object{$_.LocalAddress -ne '127.0.0.1'}).Count -eq 0) 'LOCAL_P16_LISTENER_MISMATCH'
+  # superviseur persistant : service Windows OU tache planifiee (Install-P16-Supervisor.ps1) et listener present
   $sup='ABSENT';$svc=Get-Service -Name $tg.service -ErrorAction SilentlyContinue;if($svc -and $svc.Status -eq 'Running'){$sup='RUNNING'}
+  $tsk=Get-ScheduledTask -TaskName $tg.service -ErrorAction SilentlyContinue;if($tsk -and $tsk.State -in @('Ready','Running')){$sup='RUNNING'}
   $cred=Import-Clixml -LiteralPath $vault;Require ($cred -is [PSCredential] -and $cred.UserName -ceq 'postgres') 'LOCAL_VAULT_INVALID'
   $mv=@{}
   foreach($e in (Get-ChildItem -LiteralPath (Split-Path $vault) -Filter '*.xml')){
@@ -82,7 +89,8 @@ try{
   $before06=Digest06
   $lotsAll=@('P16.2','P16.3','P16.4','P16.5','P16.6','P16.7')
   $sel=if($Scope -ceq 'KM-A'){@('P16.3','P16.4')}elseif($Scope -ceq 'KM-B'){@('P16.5','P16.6','P16.7')}elseif($Scope -ceq 'all'){$lotsAll}else{@($Scope.Split(','))}
-  if($Market -ceq 'all'){$mk='KM,CM,CG'}elseif($Market){$mk=$Market}else{$mk='KM'}
+  if($Market -ceq 'all'){$mk='GROUPE,KM,CM,CG'}elseif($Market){$mk=$Market}else{$mk='KM'}
+  if(!$HistoryReport){$hr=Join-Path $cache 'p16-2026-12-19T01-45-21-657Z-6eb704\report.json';if(Test-Path -LiteralPath $hr){$HistoryReport=$hr}}
   foreach($n in @('SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData')){$x=[Environment]::GetEnvironmentVariable($n);if($x){$psi.EnvironmentVariables[$n]=$x}}
   $psi.EnvironmentVariables['PATH']=(Split-Path $node)+';'+$env:SystemRoot+'\System32;'+$env:SystemRoot
   $psi.EnvironmentVariables['NODE_ENV']='test';$psi.EnvironmentVariables['KOMERCE_ENV']='test';$psi.EnvironmentVariables['NO_PROXY']='*'
@@ -104,15 +112,20 @@ try{
   $psi.EnvironmentVariables['KOMERCE_P16_PAUSE']=[string]$Pause
   $psi.EnvironmentVariables['KOMERCE_P16_SLOWMO']=[string]$SlowMo
   $psi.EnvironmentVariables['KOMERCE_P16_SUPERVISOR']=$sup
+  $psi.EnvironmentVariables['KOMERCE_P16_PIN_RUNTIME']=$(if($PinRuntime){'1'}else{'0'})
+  $psi.EnvironmentVariables['KOMERCE_P16_ALLOW_CANONICAL']=$(if($AllowCanonical){'1'}else{'0'})
+  $psi.EnvironmentVariables['KOMERCE_P16_FALLBACK_CENTER']=$FallbackCenter
+  $psi.EnvironmentVariables['KOMERCE_P16_HISTORY_REPORT']=$HistoryReport
   $psi.EnvironmentVariables['KOMERCE_P16_LISTENER_LOOPBACK']='1'
   $psi.EnvironmentVariables['KOMERCE_P16_GUARD']='1'
   $psi.WorkingDirectory=$p16dir
   $psi.Arguments='--require "'+$p16guard+'" "'+$p16run+'"'
   $mv=$null;$a=$null
-  Write-Host ('[ACQUIS] P16.1 cible isolee - HTTP '+$tg.port+' / '+$tg.database+' (M06 exclu, aucune ecriture M06) | mode '+$m+' | marches '+$mk+' | Chromium visible') -ForegroundColor Green
+  Write-Host ('[ACQUIS] P16.1 cible isolee - HTTP '+$tg.port+' / '+$tg.database+' (M06 exclu, aucune ecriture M06) | mode '+$m+' | selection explicite : '+$mk+' (P16.2 = tous les perimetres choisis ; P16.3-P16.5 = marches choisis ; P16.6 = KM,CM,CG) | Chromium visible') -ForegroundColor Green
   $proc=[Diagnostics.Process]::Start($psi);$proc.WaitForExit();$code=$proc.ExitCode
   Require ((Digest06) -ceq $before06) 'LOCAL_P16_M06_JOURNAL_CHANGED'
-  Write-Host ('[RUNNER EXIT] '+$code)
+  $names=@{0='CERTIFIE';1='ERREUR_RUNNER';10='RUNNER_OK_NOT_PROVEN';20='FAIL';30='BLOCKED'}
+  Write-Host ('[RUNNER EXIT] '+$code+' '+$names[[int]$code])
   exit $code
  }
  $psi=New-Object Diagnostics.ProcessStartInfo

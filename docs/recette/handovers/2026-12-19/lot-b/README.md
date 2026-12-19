@@ -42,3 +42,14 @@ Les preuves de run sont dans `cache\p16-<horodatage>-<id>\report.json` + capture
 `Apply-LotB.ps1 -Rollback -BackupDir "D:\Komerce\Exports\LotB-<ts>\backup"` restaure les fichiers sauvegardes et supprime les fichiers crees
 par le package s'ils n'ont pas ete modifies depuis. Aucun rollback de base de donnees : ce lot n'ecrit ni M06 ni PG.
 Git : `git revert` du commit de la PR ; le package ne touche que `scripts/recette/local`, `tests/recette`, `docs/recette/handovers/2026-12-19/lot-b`.
+
+## Lot B2 (cloture operationnelle) — ajouts
+- Lanceur : `Apply-LotB2.ps1` (cumulatif sur les 25 fichiers du lot B). Ordre : preconditions, manifest, derive, sauvegarde/application, tests Node, **lecture seule** (`targets`, `families`, readback P16), puis seulement les etapes metier : reconciliation des droits KM (sans reattribution) et P16.2 Groupe/CM/CG par Chromium V44 avec reprise. `-ReadOnlyOnly` s'arrete avant le metier ; `-InstallSupervisor` enregistre la tache P16 ; `-Rollback -BackupDir ..` restaure.
+- Selection des marches explicite : `-Market GROUPE,CM,CG | KM | all` (defaut KM). P16.2 parcourt exactement les perimetres choisis, P16.3-P16.5 les marches choisis, P16.6 reste KM/CM/CG (refus croises). Le bandeau et `report.selection` l'indiquent.
+- Codes de sortie de `p16` : 0 certifie, 10 runner OK mais NOT_PROVEN, 20 FAIL, 30 BLOCKED, 1 erreur runner. Une gate de promotion ne doit accepter que 0.
+- `-PinRuntime` : epingle l'empreinte du runtime apres un run ulterieur identique ; une seule reserve `P16_RUNTIME_DIGEST_PIN_UNVERIFIED` tant que non epingle.
+- Uniformite V44 : le cockpit est ouvert par le shell V44 ; page principale non V44 = FAIL, `-AllowCanonical` (explicite, journalise en reserve) autorise l'acces direct canonique.
+- Droits KM : le rapport historique (V7.6/V7.7, `-HistoryReport` ou le plus recent du cache) est rapproche de l'etat PostgreSQL final (HTTP 200/200, membership par reference, ligne revoquee, audit si lisible) ; suffisant => checkpoints ACQUIS, aucun geste.
+- Consolidation : un FAIL/BLOCKED ancien resolu par une preuve posterieure (ou par les etapes qui remplacent `CAPABILITY_GRANT_REVOKE`) est liste dans `resolved` avec son historique et n'est plus actif ; les lignes remplacees ne sont pas recomptees.
+- Patrimoine : `komerce.ps1 families` et `matrix` verifient pour les 24 familles runner, dependances, preuves historiques, reprise, rejeu explicite et consolidation ; une famille qui exige Windows reste NOT_EXECUTED avec sa raison et la commande exacte de qualification.
+- Superviseur : `p16\Install-P16-Supervisor.ps1 -Action Install|Status|Run|Uninstall` (tache planifiee a l'ouverture de session, reservee P16).

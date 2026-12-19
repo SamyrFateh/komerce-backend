@@ -260,7 +260,7 @@ async function run4(H){
     if(txt.includes(wantB)&&(wantK==='0'||txt.includes(wantK)))row4(H,p,'UI_TEXT','PASS',{budgetInt:wantB,remainingInt:wantK});else row4(H,p,'UI_TEXT','FAIL',{want:[wantB,wantK]},'P16_UI_TEXT_MISMATCH');
     await H.page().screenshot({path:path.join(H.dir(),'P16.4.'+p.key+'.png')}).catch(()=>{});}catch(e){row4(H,p,'UI_TEXT',e.blocked?'BLOCKED':'FAIL',null,H.reasonOf(e));}
    // never PASS on non-decisional data
-   row4(H,p,'PROFITABILITY_RESULT','RESERVE',{recordedBalanceDecisional:rb&&rb.decisional,profitability:model.profitability&&model.profitability.periodDecisionEvidence||null},'P16_NON_DECISIONAL_NO_SOURCE_OBSERVATIONS');
+   {const pe=require('../orchestrator/profitability.cjs').evaluate(model.profitability&&model.profitability.periodDecisionEvidence||null,rb);row4(H,p,'PROFITABILITY_RESULT',pe.state,{recordedBalanceDecisional:rb&&rb.decisional,...pe.detail},pe.state==='PASS'?undefined:pe.reason);}
    if(p.market===null)row4(H,p,'GROUP_CONSOLIDATION','RESERVE',{consolidated:!!model.consolidatedReferences},'P16_GROUP_MARKET_CONSOLIDATION_PROJECTION_NOT_MAPPED');
   }catch(e){const r=H.reasonOf(e);row4(H,p,'PERIM',e.blocked||/^P16_(PREREQ|POST_NOT_IN_MODEL|COCKPIT|CENTER_NOT_NAV)/.test(r)?'BLOCKED':'FAIL',null,r);}
   H.save&&H.save();
@@ -277,13 +277,33 @@ async function findNetwork(H,p,text){
 }
 const NETRE=/\/network\/(?:relais|providers)(?:\/[0-9a-f-]{36}\/(?:suspend|activate))?$/;
 async function netSubmit(H,btn){const [r]=await Promise.all([H.page().waitForResponse(x=>x.request().method()==='POST'&&NETRE.test(new URL(x.url()).pathname),{timeout:30000}),btn.click()]);H.check(r.status()>=200&&r.status()<=201,'P16_HTTP_'+r.status());return {status:r.status()};}
-const RR=require('../orchestrator/ref-resolver.cjs');
+const RR=require('../orchestrator/ref-resolver.cjs'),HIST=require('../orchestrator/reconcile-history.cjs');
 const CAP='pricing.cost_component.update';
 // one native UI change of a capability (grant/revoke) on the member card; the membership id is resolved by reference, never hard-coded
 async function capabilityUi(H,p,{email,cap,mid},wanted,active){
  const page=H.page();
  const change=async wanted=>{await page.goto(H.T.base+"/admin#page=markets&market="+p.market+"&period=30",{waitUntil:"domcontentloaded"}); await page.reload({waitUntil:"domcontentloaded"}); const cr=await page.request.get(H.T.base+"/api/market-delegation/session/capabilities"); H.check(cr.status()===200,"P16_SESSION_HTTP_"+cr.status()); const caps=await cr.json(); H.log("NAVIGATION",JSON.stringify({role:caps.role,destinations:caps.destinations})); H.check(caps.destinations.includes("markets"),"P16_MARKETS_NOT_AUTHORIZED"); const nav=page.locator("[data-v44-direction-group=team]").getByRole("button",{name:"Organisation du marché",exact:true}); await nav.click({timeout:30000}); H.log("NAVIGATION","Organisation du marché ouverte depuis le menu V44"); const until=Date.now()+30000; let reader=null; while(!reader&&Date.now()<until){reader=page.frames().find(f=>new URL(f.url()).pathname==="/dashboards/v43/markets/index.html");if(!reader)await H.sleep(500);} if(!reader){H.log("NAVIGATION",JSON.stringify({url:page.url(),frames:page.frames().map(f=>f.url())}));await page.screenshot({path:require("path").join(H.dir(),"P16-navigation-failure.png")});} H.check(reader,"P16_MARKETS_READER_MISSING"); const access=reader.locator("[data-b5-market-tab=access]"); await access.waitFor({state:"visible",timeout:30000}); H.log("NAVIGATION","Dossier marche natif disponible"); await access.click({timeout:15000}); await reader.locator("[data-b5-market-manager=team]").click({timeout:15000}); let F=null; const end=Date.now()+30000; while(!F&&Date.now()<end){for(const f of page.frames()){const x=f.locator("[data-market-team]");if(await x.count()&&await x.isVisible()){F=x;break;}}if(!F)await H.sleep(500);} H.check(F,"P16_TEAM_COMPONENT_MISSING");const search=F.getByPlaceholder("Rechercher un membre");if(await search.count())await search.fill(email);const card=F.locator("[data-member-card]").filter({hasText:email});H.check(await card.count()===1,"P16_MEMBER_NOT_UNIQUE");const rights=card.getByText("Modifier les droits",{exact:true}); if(!await rights.isVisible()){await card.getByRole("button",{name:"Ouvrir le dossier",exact:true}).click({timeout:15000});} await rights.waitFor({state:"visible",timeout:15000}); H.log("NAVIGATION","Dossier collaborateur ouvert"); await rights.click();await card.locator("input[data-capability="+JSON.stringify(cap)+"]").setChecked(wanted);const [res]=await Promise.all([page.waitForResponse(r=>r.request().method()==="PUT"&&new URL(r.url()).pathname.endsWith("/"+mid+"/capabilities"),{timeout:30000}),card.getByRole("button",{name:"Enregistrer les droits"}).click()]);H.check(res.status()===200,"P16_CAPABILITY_HTTP_"+res.status());const expected=wanted?[cap,"pricing.read"].sort():["pricing.read"];H.check(JSON.stringify(await active())===JSON.stringify(expected),"P16_CAPABILITY_PG_MISMATCH");H.log("PASS PG",wanted?"Attribution native HTTP 200":"Retrait natif HTTP 200");await page.screenshot({path:require("path").join(H.dir(),wanted?"P16-grant.png":"P16-revoke.png")});};
  await change(wanted);
+}
+async function auditFacts(H,mid){
+ const t=(await H.db.query("SELECT DISTINCT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name='membership_id' AND table_name ~ 'audit'")).rows;
+ if(!t.length)return null;let n=0;
+ for(const r of t){if(!/^[a-z0-9_]+$/.test(r.table_name))continue;n+=(await H.db.query('SELECT count(*)::int n FROM public."'+r.table_name+'" WHERE membership_id=$1',[mid])).rows[0].n;}
+ return n;
+}
+// B2 : the V7.6/V7.7 grant+revoke proof is reconciled with the final PG state; sufficient => checkpoints (no UI, no write), never a new grant
+async function historyReconcile(H,p,{email,mid,pgRows,active,CAP,gid,contract,proofOf}){
+ if(H.store().entries[gid])return;
+ const found=HIST.findHistoricalReport(H.env.KOMERCE_RECIPE_CACHE,H.env.KOMERCE_P16_HISTORY_REPORT||null,p.key);
+ const rec={market:p.key,source:found?path.basename(path.dirname(found.file)):null};
+ (H.report.historyReconciliation=H.report.historyReconciliation||[]).push(rec);
+ if(!found){rec.sufficient=false;rec.why=['NO_HISTORICAL_REPORT_FOUND'];H.log('RESERVE',gid+' aucune preuve historique relue : le geste natif sera execute en reprise normale');return;}
+ const verdict=HIST.judge({row:found.row,facts:{membershipId:mid,activeCaps:await active(),capRows:await pgRows(),auditCount:await auditFacts(H,mid)},capability:CAP});
+ Object.assign(rec,verdict);
+ if(!verdict.sufficient){H.log('RESERVE',gid+' preuve historique insuffisante ('+verdict.why.join(',')+')');return;}
+ const proof=await proofOf('GRANTED'),h=H.sha(proof),cp=H.mkCp(gid,email,contract,proof,h);
+ cp.historical={report:rec.source,http:verdict.http,auditChecked:verdict.auditChecked,reconciledAt:new Date().toISOString()};
+ H.store().entries[gid]=cp;H.saveStore();H.log('ACQUIS',gid+' preuve historique V7.6 (HTTP '+verdict.http.grant+'/'+verdict.http.revoke+') rapprochee de l\'etat PostgreSQL final : aucun nouveau geste');
 }
 async function run5Capabilities(H){
  const L='P16.5';
@@ -297,6 +317,7 @@ async function run5Capabilities(H){
    const active=async()=>(await pgRows()).filter(x=>!x.revoked_at).map(x=>x.capability).sort();
    const route=async()=>{await H.page().route('**/api/market-delegation/markets/'+p.market+'/team/'+mid+'/capabilities',r=>{const q=r.request(),b=q.postDataJSON();return q.method()==='PUT'&&new URL(q.url()).origin===H.T.base&&Array.isArray(b.capabilities)&&b.capabilities.includes('pricing.read')&&b.capabilities.every(c=>['pricing.read',CAP].includes(c))?r.continue():r.abort();});};
    const proofOf=async st=>({membership_ref:email,market:p.market,capability:CAP,state:st});
+   await historyReconcile(H,p,{email,mid,pgRows,active,CAP,gid:L+'.'+p.key+'.CAPABILITY_GRANT',contract:'PUT team/:membership/capabilities (grant, UI native V44)',proofOf});
    const sG=mk(H,p,L,'CAPABILITY_GRANT',email,'attribution d\'une capacite a un collaborateur','Accorder une capacite elargit les droits du collaborateur sur ce marche uniquement.','PUT team/:membership/capabilities (grant, UI native V44)',{shot:true,
     reconcile:async()=>{const cp=H.store().entries[L+'.'+p.key+'.CAPABILITY_GRANT'];const a=await active();return (a.includes(CAP)||(cp&&H.cpTargetOk(cp)&&!a.includes(CAP)))?proofOf('GRANTED'):null;},
     ui:async()=>{await H.ensureBrowser();await route();const res=await capabilityUi(H,p,{email,cap:CAP,mid},true,active);return {status:200,...res};},
@@ -437,4 +458,4 @@ async function run7(H){
  H.report.reserveList={reserves:res.map(x=>({id:x.id,reason:x.reason})),blocked:blk.map(x=>({id:x.id,reason:x.reason})),failed:fl.map(x=>({id:x.id,reason:x.reason}))};
  H.log('RESERVES','P16.7 reserves='+res.length+' bloques='+blk.length+' echecs='+fl.length+' (liste exacte dans report.json > reserveList et P16-consolidated.json)');
 }
-module.exports={run3,run4,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk};
+module.exports={run3,run4,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile};

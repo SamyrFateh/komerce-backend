@@ -40,3 +40,11 @@ R12 marqueur d'activation V44 non prouve avant connexion ; R13 empreinte runtime
 - Comptes operateurs `e2e.market.operator.<mk>` et `p16.viewer.<mk>` pour CM/CG : supposes par symetrie avec KM.
 - Le premier run P16 epingle l'identite durable si l'empreinte observee egale celle du registre (98a8c5e2...).
 - Les worktrees Windows peuvent contenir des correctifs locaux : le lanceur refuse la derive plutot que d'ecraser.
+
+
+# Addendum lot B2
+Base : f3390b6 installe (25/25), readback P16 : 86 controles (41 PASS, 29 ACQUIS, 2 RESERVE, 14 NOT_EXECUTED, 0 FAIL, 0 BLOCKED), M06 993->993.
+Les 12 NOT_EXECUTED de P16.2 etaient `READBACK_NO_WRITE` ou `P16_PREREQ_FAMILY` : ils sont executes par le lanceur B2 (mode resume, Chromium V44). Droits KM : NOT_EXECUTED -> reconciliation historique.
+Tests : `node --test tests/recette/orch-*.test.js` (codes de sortie, rentabilite, reconciliation, consolidation resolue, selection, V44, lecteurs, 24 familles, package). Aucune execution Windows ici : ni les 12 etapes metier, ni le superviseur, ni la navigation V44 du cockpit ne sont prouves.
+Rentabilite : l'evaluateur ne fabrique rien ; sans observations sources suffisantes la reserve reste, avec sa cloture (R01). Reserves a jour : R01, R04, R12, R13, R15, R16 modifiees/ajoutees (voir `komerce.ps1 reserves`).
+Points incertains B2 : chemin V44 vers le cockpit (entree `data-v44-mock-entry=economy`) ; creation des centres Groupe/CM/CG navigables (sinon `-FallbackCenter STR`, reserve) ; table d'audit des capacites ; relance du serveur P16 par le superviseur (ligne de commande capturee, environnement minimal).

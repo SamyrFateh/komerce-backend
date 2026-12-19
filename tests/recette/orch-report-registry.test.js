@@ -86,6 +86,8 @@ test('B8 interactif : banniere metier, verdict d\'interface', () => {
   for(const x of ['S1','M','KM','admin','P16_KM_CENTRE'])assert.ok(b.includes(x));
   assert.match(ia.banner({id:'S',market:null}),/Groupe/);
   assert.equal(ia.interfaceVerdict([{generation:'v44-r0'},{generation:'v44-r0'}]).state,'PASS');
-  assert.equal(ia.interfaceVerdict([{generation:'v44-r0'},{generation:null}]).state,'RESERVE');
+  assert.equal(ia.interfaceVerdict([{generation:'v44-r0',main:true},{generation:null,main:true}]).state,'FAIL');
+  assert.equal(ia.interfaceVerdict([{generation:'v44-r0',main:true},{generation:'canonical',main:false,embed:true}]).state,'PASS');
+  assert.equal(ia.interfaceVerdict([{generation:'v44-r0',main:true},{generation:'canonical',main:false,embed:false}]).state,'RESERVE');
   assert.equal(ia.interfaceVerdict([]).state,'NOT_EXECUTED');
 });

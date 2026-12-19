@@ -9,18 +9,20 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{createRequire}=require('node:module');
 const env=process.env,root=env.KOMERCE_RECIPE_RUNTIME;
-const reg=require('../orchestrator/target-registry.cjs'),idn=require('../orchestrator/identity.cjs'),rsm=require('../orchestrator/resume.cjs'),wl=require('../orchestrator/write-allowlist.cjs'),ia=require('../orchestrator/interactive.cjs');
+const reg=require('../orchestrator/target-registry.cjs'),idn=require('../orchestrator/identity.cjs'),rsm=require('../orchestrator/resume.cjs'),wl=require('../orchestrator/write-allowlist.cjs'),ia=require('../orchestrator/interactive.cjs'),ec=require('../orchestrator/exit-codes.cjs'),hist=require('../orchestrator/reconcile-history.cjs'),prof=require('../orchestrator/profitability.cjs');
 const T0=reg.getTarget('P16'),M0=reg.getTarget('M06');
 const T=Object.freeze({base:'http://'+T0.http.host+':'+T0.http.port,port:T0.http.port,db:T0.pg.database,pgPort:T0.pg.port,sha:T0.sha,fp:T0.fingerprint});
 const M06=Object.freeze({port:M0.http.port,db:M0.pg.database,fp:M0.fingerprint});
 const MODE=rsm.normalizeMode(env.KOMERCE_P16_MODE||(env.KOMERCE_P16_REPLAY==='1'?'new':'resume'),{only:(env.KOMERCE_P16_ONLY||'').split(',').filter(Boolean),replaySeq:Number(env.KOMERCE_P16_REPLAY_SEQ||0)});
 const ONLY=(env.KOMERCE_P16_ONLY||'').split(',').filter(Boolean),REPLAY_SEQ=Number(env.KOMERCE_P16_REPLAY_SEQ||0);
-const MARKETS_SEL=(env.KOMERCE_P16_MARKETS||'KM').split(',').filter(Boolean),ACCEPT_INSTANCE=env.KOMERCE_P16_ACCEPT_INSTANCE||'';
+const MARKETS_SEL=(env.KOMERCE_P16_MARKETS||'KM').split(',').filter(Boolean),ACCEPT_INSTANCE=env.KOMERCE_P16_ACCEPT_INSTANCE||'',PIN_RUNTIME=env.KOMERCE_P16_PIN_RUNTIME==='1',ALLOW_CANONICAL=env.KOMERCE_P16_ALLOW_CANONICAL==='1',HISTORY_REPORT=env.KOMERCE_P16_HISTORY_REPORT||'';
 const STEPBYSTEP=env.KOMERCE_P16_STEPBYSTEP==='1';
 const PAUSE=Math.max(0,Number(env.KOMERCE_P16_PAUSE||0))*1000,REPLAY=MODE==='new'||MODE==='replay',FALLBACK=env.KOMERCE_P16_FALLBACK_CENTER||'';
 const STEPS=(env.KOMERCE_P16_STEPS||'P16.2').split(',').filter(Boolean);
 const SLOWMO=Math.max(0,Number(env.KOMERCE_P16_SLOWMO||0));
 const PERIMS=[{key:'GROUPE',market:null,name:'Groupe'},{key:'KM',market:'KM',name:'KM'},{key:'CM',market:'CM',name:'CM'},{key:'CG',market:'CG',name:'CG'}];
+const SELECTED=PERIMS.filter(p=>MARKETS_SEL.includes(p.key));
+const addReserve=(reason,detail)=>{if(!report.reserves.some(r=>r.reason===reason))report.reserves.push({reason,detail});};
 const FALLBACK_LABELS={STR:'Structure et fonctionnement'};
 const KINDS=['CENTER','FAMILY','RESOURCE','POST','RESPONSIBLE'];
 const REF={CENTER:'CENTRE',FAMILY:'FAMILLE',RESOURCE:'RESSOURCE',POST:'POSTE'};
@@ -70,20 +72,22 @@ async function targetCheck(){
  // durable vs instance identity (B3): a new instance is never accepted silently
  const obs=idn.observe({database:s.db,fingerprint:local.fingerprint,parts:local.parts,codeSha:v.commit,runtimeDigest:digest});
  let pin=storeData.identity,cls=idn.classify(pin,obs);
- if(cls.state==='FIRST_QUALIFICATION'){check(local.fingerprint===T.fp,'P16_FIRST_QUALIFICATION_FINGERPRINT_NOT_REGISTRY_PIN');pin=idn.firstPin(obs,new Date().toISOString());storeData.identity=pin;saveStore();report.reserves.push({reason:'P16_RUNTIME_DIGEST_FIRST_PIN',detail:'empreinte du runtime enregistree au premier run (a epingler apres revue)'});}
+ if(cls.state==='FIRST_QUALIFICATION'){check(local.fingerprint===T.fp,'P16_FIRST_QUALIFICATION_FINGERPRINT_NOT_REGISTRY_PIN');pin=idn.firstPin(obs,new Date().toISOString());storeData.identity=pin;saveStore();}
  else if(cls.state==='INSTANCE_CHANGED'){
   if(!ACCEPT_INSTANCE)throw new Blocked('P16_INSTANCE_CHANGED_REQUALIFY_REQUIRED');
   storeData.identity=pin=idn.requalify(pin,obs,{acceptInstance:ACCEPT_INSTANCE,at:new Date().toISOString()});saveStore();
-  report.reserves.push({reason:'P16_INSTANCE_REQUALIFIED',detail:'nouvelle instance acceptee explicitement ; les preuves sont relues avant toute reprise'});
+  addReserve('P16_INSTANCE_REQUALIFIED','nouvelle instance acceptee explicitement ; les preuves sont relues avant toute reprise');
  }else check(cls.accept,'P16_IDENTITY_'+cls.state);
  check(!pin.runtimeDigest||pin.runtimeDigest===digest,'P16_RUNTIME_DIGEST_DRIFT');
+ // runtime digest pin: recorded at the first run, verified by a later run that still matches, then pinned explicitly (-PinRuntime)
+ if(!pin.runtimeDigestVerifiedAt){if(PIN_RUNTIME&&cls.state!=='FIRST_QUALIFICATION'&&pin.runtimeDigest===digest){pin.runtimeDigestVerifiedAt=new Date().toISOString();storeData.identity=pin;saveStore();}else addReserve('P16_RUNTIME_DIGEST_PIN_UNVERIFIED','empreinte enregistree au premier run ; epinglage apres verification avec -PinRuntime (un run ulterieur identique)');}
  const v2=reg.validateObserved('P16',{httpHost:'127.0.0.1',httpPort:T.port,pgHost:s.host,pgPort:Number(s.port),pgDatabase:s.db,sha:v.commit,healthFingerprint:h?.target?.db_fingerprint,pgFingerprint:local.fingerprint,
   pgReadOnly:s.ro==='on',komerceEnv:h?.target?.identity?.komerce_env,nodeEnv:env.NODE_ENV,railway:!!h?.target?.identity?.railway_environment,listenersLoopbackOnly:env.KOMERCE_P16_LISTENER_LOOPBACK==='1',
   networkGuard:process.execArgv.join(' ').includes('Guard-P16')||(env.KOMERCE_P16_GUARD==='1'),envFilePresent:fs.existsSync(path.join(root,'.env')),v44Generation:gen,runtimeDigest:undefined,supervisor:env.KOMERCE_P16_SUPERVISOR||'ABSENT',
   acceptedInstances:[pin.instance,...(pin.instanceHistory||[]).map(x=>x.instance)]});
- for(const w of v2.warnings)if(!report.reserves.some(r=>r.reason===w))report.reserves.push({reason:w,detail:'avertissement du registre de cibles (voir reserves.cjs)'});
+ for(const w of v2.warnings.filter(x=>x!=='RUNTIME_DIGEST_NOT_PINNED'))addReserve(w,'avertissement du registre de cibles (voir reserves.cjs)');
  check(v2.ok,'P16_TARGET_DRIFT_'+v2.violations.join('+'));
- report.identity={durable:pin.durable,instance:pin.instance,state:cls.state};
+ report.identity={durable:pin.durable,instance:pin.instance,state:cls.state,runtimeDigestVerified:!!pin.runtimeDigestVerifiedAt};
 }
 // ---------- PG oracle (SELECT only) ----------
 async function marketId(code){if(code===null)return null;const {rows}=await db.query('SELECT id FROM markets WHERE code=$1',[code]);check(rows.length===1,'P16_MARKET_NOT_FOUND_'+code);return rows[0].id;}
@@ -169,10 +173,16 @@ async function findFrame(){
 }
 async function cockpit(p,fresh){
  if(fresh){
-  const entries=p.market?['/admin/workspaces/pricing?market='+p.market,'/admin#page=pricing&market='+p.market]:['/admin/workspaces/pricing','/admin#page=pricing'];
+  // V44 shell first (never a silent canonical page) : sidebar entry, then hash route ; direct canonical URL only on explicit -AllowCanonical (recorded as a reserve)
   let F=null;
-  for(const e of entries){await page.goto(e);F=await findFrame();if(F)break;}
+  const resp=await page.goto('/admin');const gen=resp&&resp.headers()['x-admin-generation'];
+  if(gen!=='v44-r0')throw new Blocked('P16_INTERFACE_NOT_V44:'+(gen||'none'));
+  const eco=page.locator('[data-v44-mock-entry=economy]').first();
+  if(await eco.count()){await eco.click({timeout:15000}).catch(()=>{});F=await findFrame();}
+  if(!F){await page.goto(p.market?'/admin#page=pricing&market='+p.market:'/admin#page=pricing');F=await findFrame();}
+  if(!F&&ALLOW_CANONICAL){addReserve('P16_CANONICAL_ENTRY_USED','acces direct a la page canonique (-AllowCanonical) : interface non V44 pour ce passage');await page.goto(p.market?'/admin/workspaces/pricing?market='+p.market:'/admin/workspaces/pricing');F=await findFrame();}
   if(!F)throw new Blocked('P16_COCKPIT_NOT_REACHABLE');
+  if(p.market){const sel=F.locator('select.kmc-market-context-select');if(await sel.count()){await sel.first().selectOption(p.market).catch(()=>{});await sleep(500);}}
   var first=F;
  }
  const F=first||await findFrame();if(!F)throw new Blocked('P16_COCKPIT_NOT_REACHABLE');
@@ -374,6 +384,7 @@ async function main(){
  contractHash=sha(['services/economic-cost-reference-service.js','public/dashboards/canonical/js/pricing-economic-cockpit.js','routes/admin-pricing-workspace.js'].map(f=>sha(fs.readFileSync(path.join(root,f)))));
  report.reportDir=dir;report.checkpointFile=storeFile;report.contractSourceHash=contractHash;
  before=await snapshot();report.snapshotBefore=before;m06Before=await m06Stats();m06Journal0=m06JournalDigest();report.m06JournalBefore=m06Journal0;report.m06WriteCounterBefore=m06Before;save();
+ report.selection={markets:MARKETS_SEL,p162:SELECTED.map(p=>p.key),lots3to5:PERIMS.filter(p=>p.market&&MARKETS_SEL.includes(p.key)).map(p=>p.key),lot6:'KM,CM,CG (cloisonnement : toujours les trois marches, refus croises)'};log('SELECTION','P16.2 : '+report.selection.p162.join(',')+' | P16.3-P16.5 : '+(report.selection.lots3to5.join(',')||'aucun')+' | P16.6 : '+report.selection.lot6);
  const rs=run.suffixSeq;log('MODE',MODE+' | run '+run.runId+(rs?' | suffixe _R'+rs+(REPLAY?' (nouvelles references, aucun objet existant touche)':' (reprise du jeu _R'+rs+')'):' | references de base')+(MODE==='readback'?' | AUCUNE ECRITURE':''));
  // actor : admin with active global pricing grant (needed for Groupe), from the local vault only
  vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
@@ -381,7 +392,7 @@ async function main(){
  if(!admins.length)throw new Blocked('P16_CENTRAL_TEST_ACCOUNT_MISSING');
  actor={...admins[0],password:vault[admins[0].email].password};report.actor={role:actor.role,idPrefix:actor.id.slice(0,8),globalGrant:admins[0].g};
  if(!admins[0].g)report.reserves.push({perim:'GROUPE',reason:'P16_NO_GLOBAL_PRICING_GRANT',detail:'Aucun admin du coffre n\'a de grant global actif : le perimetre Groupe sera refuse par le serveur.'});
- if(STEPS.includes('P16.2'))for(const p of PERIMS){log('PERIMETRE','=== P16.2 '+p.name+' ===');await runPerim(p,rs);await pause();}
+ if(STEPS.includes('P16.2'))for(const p of SELECTED){log('PERIMETRE','=== P16.2 '+p.name+' ===');await runPerim(p,rs);await pause();}
  const centralActor=actor; const switchActor=async email=>{let next=centralActor;if(email){check(vault[email]?.password,"P16_ACTOR_VAULT_MISSING");const q=await db.query("SELECT id,email,role FROM users WHERE email=$1 AND role=$2",[email,"market_operator"]);check(q.rows.length===1,"P16_ACTOR_NOT_FOUND");next={...q.rows[0],password:vault[email].password};}if(actor.id!==next.id){if(browser)await browser.close();browser=null;ctx=null;page=null;lastPost=null;lastModel=null;actor=next;}await ensureBrowser();}; const cpTargetOk=cp=>!!cp&&cp.target?.db===T.db&&idn.checkpointTargetOk(cp,storeData.identity);
  const H={G,gate,banner:ia.banner,MODE,ONLY,selects:rsm.selects,pendingOf:id=>storeData.pending[id]||null,clearPending:id=>{storeData=rsm.clearPending(storeData,id);saveStore();},cpTargetOk,sel:p=>p.market!==null&&MARKETS_SEL.includes(p.key),run:()=>run,switchActor,T,M06,env,db,report,log,check,sha,sleep,pause,esc,Blocked,reasonOf,PERIMS,codeOf,labelOf,marketId,authorized,rs,cur,mkCp,cpValid,snapshot,
   store:()=>storeData,saveStore,actor:()=>actor,page:()=>page,ctx:()=>ctx,dir:()=>dir,vault,ensureBrowser,cockpit,ensureCenter,openDetails,submit,lastPost:()=>lastPost,lastModel:()=>lastModel,
@@ -418,5 +429,6 @@ main().catch(e=>{const r=reasonOf(e);report.fatal=r;report.rows.push({id:'P16.2.
  try{fs.writeFileSync(path.join(dir,'P16-consolidated.json'),JSON.stringify({verdict:report.verdict,lotVerdicts:report.lotVerdicts,summary:report.summary,reserves:report.reserves,notPass:rows.filter(x=>!okRow(x)).map(x=>({id:x.id,state:x.state,reason:x.reason})),target:report.target,checkpointFile:storeFile},null,2));}catch{}
  save();
  console.log(JSON.stringify({verdict:report.verdict,lots:report.lotVerdicts,...report.summary,networkBlocked:report.networkBlocked.length,reserves:report.reserves,failed:rows.filter(x=>['FAIL','BLOCKED','RESERVE'].includes(x.state)).map(x=>({id:x.id,state:x.state,reason:x.reason})),report:dir&&path.join(dir,'report.json'),checkpoints:storeFile,certified:false},null,2));
- if(!ok&&!(MODE==='readback'&&!rows.some(x=>x.state==='FAIL'||x.state==='BLOCKED')))process.exitCode=1;
+ report.exitCode=ec.exitCodeFor({rows,certifiedOk:ok,fatal:!!report.fatal});report.exitName=ec.NAME[report.exitCode];process.exitCode=report.exitCode;try{save();}catch{}
+ console.log('[VERDICT] '+report.verdict+' | code de sortie '+report.exitCode+' ('+report.exitName+') : 0=certifie, 10=runner OK mais NOT_PROVEN, 20=FAIL, 30=BLOCKED, 1=erreur runner');
 });
