@@ -22,14 +22,19 @@ function diffEntries(repo,base,sha){
  for(let i=0;i+1<out.length;i+=2)entries.push({status:out[i][0],path:out[i+1]});
  return entries;
 }
-function manifest({repo,base,sha}){
+/** etats intermediaires deja installes (candidats precedents) : acceptes comme etat de depart legitime en plus de la base, jamais comme derive. */
+function priorHash(repo,prior,rel){try{return normHash(git(repo,['show',prior+':'+rel],{stdio:['ignore','pipe','ignore']}));}catch{return null;}}
+function manifest({repo,base,sha,priors=[]}){
+ for(const x of priors)if(!SHA.test(x))throw bad('CANDIDATE_SHA_INVALID');
  const files={},removed={},excluded=[];
  for(const e of diffEntries(repo,base,sha)){
   if(!included(e.path)){excluded.push(e.path);continue;}
   if(/(^|\/)\.\.(\/|$)/.test(e.path)||e.path.startsWith('/'))throw bad('CANDIDATE_PATH_UNSAFE',{path:e.path});
-  if(e.status==='D'){removed[e.path]=[normHash(git(repo,['show',base+':'+e.path]))];continue;}
+  if(e.status==='D'){removed[e.path]=[...new Set([normHash(git(repo,['show',base+':'+e.path])),...priors.map(x=>priorHash(repo,x,e.path)).filter(Boolean)])];continue;}
   const post=normHash(git(repo,['show',sha+':'+e.path]));
-  files[e.path]={pre:e.status==='A'?[null]:[normHash(git(repo,['show',base+':'+e.path]))],post};
+  const pre=e.status==='A'?[null]:[normHash(git(repo,['show',base+':'+e.path]))];
+  for(const x of priors){const h=priorHash(repo,x,e.path);if(!pre.includes(h))pre.push(h);}
+  files[e.path]={pre,post};
  }
  return {base,sha,files,removed,excluded};
 }

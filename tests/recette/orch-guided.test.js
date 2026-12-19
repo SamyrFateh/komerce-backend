@@ -52,3 +52,17 @@ test('allow-list : apercu/simulation lecture seule, lot local, observation opera
  const r=WL.evaluateRun({before:{orders:{count:'1',hash:'a'}},after:{orders:{count:'2',hash:'b'}},writtenKinds:[]});assert.equal(r.ok,false);
  assert.equal(WL.evaluateRun({before:{orders:{count:'1',hash:'a'}},after:{orders:{count:'2',hash:'b'}},writtenKinds:[],observedTables:['orders']}).ok,true);
 });
+test('installateur : un candidat precedent deja installe n\'est pas une derive ; rollback verifiable',()=>{
+ const cp=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),CAND=require(path.join(O,'candidate.cjs')),PA=require(path.join(O,'package-apply.cjs'));
+ const d=fs.mkdtempSync(path.join(os.tmpdir(),'cand2-')),g=(...a)=>cp.execFileSync('git',['-C',d,...a],{encoding:'utf8'}).trim(),put=(r,t)=>{fs.mkdirSync(path.dirname(path.join(d,r)),{recursive:true});fs.writeFileSync(path.join(d,r),t);};
+ g('init','-q');g('config','user.email','t@t');g('config','user.name','t');
+ put('services/a.js','1\n');g('add','-A');g('commit','-qm','b');const base=g('rev-parse','HEAD');
+ put('services/a.js','2\n');g('add','-A');g('commit','-qm','p');const prior=g('rev-parse','HEAD');
+ put('services/a.js','3\n');g('add','-A');g('commit','-qm','c');const sha=g('rev-parse','HEAD');
+ const man=CAND.manifest({repo:d,base,sha,priors:[prior]}),pre={files:man.files,removed:man.removed};
+ const rt=fs.mkdtempSync(path.join(os.tmpdir(),'rt-'));fs.mkdirSync(path.join(rt,'services'));fs.writeFileSync(path.join(rt,'services/a.js'),'2\n');
+ assert.equal(PA.plan({worktree:rt,payload:d,pre}).drift.length,0);
+ const bk=fs.mkdtempSync(path.join(os.tmpdir(),'bk-'));PA.apply({worktree:rt,payload:d,pre,backupDir:bk});assert.equal(fs.readFileSync(path.join(rt,'services/a.js'),'utf8'),'3\n');
+ PA.rollback({worktree:rt,backupDir:bk});assert.equal(PA.verifyRollback({worktree:rt,pre,backupDir:bk}).ok,true);
+ fs.writeFileSync(path.join(rt,'services/a.js'),'local edit\n');assert.equal(PA.plan({worktree:rt,payload:d,pre}).drift.length,1);
+});

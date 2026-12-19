@@ -80,7 +80,9 @@ try{
   $work=Join-Path $cache ('eco-final-'+$ExpectedSha.Substring(0,9));New-Item -ItemType Directory -Force -Path $work|Out-Null
   $pre=Join-Path $work 'pre.json';$pa=Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs'
   # 1. prevalidation : manifeste git base..candidat, syntaxe JS, derive du runtime (refus sans ecriture)
-  $m=(& $node $orch candidate-manifest --repo $repo --base $baseSha --sha $ExpectedSha --out $pre)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $m.error) 'LOCAL_ECO_FINAL_MANIFEST_REFUSED'
+  # candidat precedent deja installe (8844eee) : etat de depart legitime, la derive reste refusee
+  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91'
+  $m=(& $node $orch candidate-manifest --repo $repo --base $baseSha --sha $ExpectedSha --prior $priorSha --out $pre)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $m.error) 'LOCAL_ECO_FINAL_MANIFEST_REFUSED'
   $pl=(& $node $pa plan --pre $pre --worktree $rt --payload $repo)|ConvertFrom-Json
   if($LASTEXITCODE -ne 0){if($pl.drift){Write-Host ('[ROUGE] fichiers du runtime differents de l etat de base attendu : '+($pl.drift -join ', '))};throw 'LOCAL_ECO_FINAL_RUNTIME_DRIFT'}
   Write-Host ('[ACQUIS] prevalidation OK : '+$m.files+' fichier(s) a installer, '+$pl.already+' deja a jour, '+$m.migrations.Count+' migration(s) ; M06 non touche')

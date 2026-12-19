@@ -48,7 +48,7 @@ function main(argv){
    // usage : candidate-manifest --repo <product> --base <sha> --sha <sha> --out <pre.json> ; refuse si le JS du candidat ne passe pas node --check
    const cand=require('./candidate.cjs');
    try{
-    const m=cand.manifest({repo:arg(rest,'--repo'),base:arg(rest,'--base'),sha:arg(rest,'--sha')});
+    const m=cand.manifest({repo:arg(rest,'--repo'),base:arg(rest,'--base'),sha:arg(rest,'--sha'),priors:(arg(rest,'--prior')||'').split(',').filter(Boolean)});
     const errors=cand.precheck({repo:arg(rest,'--repo'),files:Object.keys(m.files)});
     if(errors.length){out(JSON.stringify({error:'CANDIDATE_SYNTAX_INVALID',errors}));return 2;}
     fs.writeFileSync(arg(rest,'--out'),JSON.stringify({files:m.files,removed:m.removed},null,1));
