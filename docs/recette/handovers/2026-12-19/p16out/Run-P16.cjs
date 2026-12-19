@@ -13,6 +13,7 @@ const T=Object.freeze({base:'http://127.0.0.1:3918',port:3918,db:'komerce_p16_te
  sha:'efd5d4f298b4ef7593257208ce7e62ecbb631896',fp:'98a8c5e2275eac33e0bf4874'});
 const M06=Object.freeze({port:3917,db:'komerce_m06_test',fp:'f107c254bc3f57ba1c07e2eb'});
 const PAUSE=Math.max(0,Number(env.KOMERCE_P16_PAUSE||0))*1000,REPLAY=env.KOMERCE_P16_REPLAY==='1',FALLBACK=env.KOMERCE_P16_FALLBACK_CENTER||'';
+const STEPS=(env.KOMERCE_P16_STEPS||'P16.2').split(',').filter(Boolean);
 const SLOWMO=Math.max(0,Number(env.KOMERCE_P16_SLOWMO||0));
 const PERIMS=[{key:'GROUPE',market:null,name:'Groupe'},{key:'KM',market:'KM',name:'KM'},{key:'CM',market:'CM',name:'CM'},{key:'CG',market:'CG',name:'CG'}];
 const FALLBACK_LABELS={STR:'Structure et fonctionnement'};
@@ -31,6 +32,7 @@ const CONTRACTS={
  RESPONSIBLE:'POST /cost-centers/references kind=RESPONSIBLE (configureReference; responsableCandidates serveur)'};
 const report={mode:'P16_2_ORGANISATION_REAL_NATIVE',step:'P16.2',certified:false,target:{http:T.base,db:T.db,fingerprint:T.fp,sha:T.sha},replay:REPLAY,fallbackCenter:FALLBACK||null,
  rows:[],networkBlocked:[],reserves:[],limits:['P16.2 uniquement : configuration organisationnelle ; aucun budget, engagement ni charge reelle.','Oracle PG en lecture seule ; aucune ecriture SQL.','Aucune certification generale G6.']};
+let lastPost=null,lastModel=null,vault={};
 let dir,db,browser,ctx,page,actor,store,storeFile,before,m06Before,storeData,contractHash;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const check=(x,c)=>{if(!x)throw Object.assign(Error(c),{p16:c});};
@@ -107,17 +109,21 @@ async function ensureBrowser(){
  const benv=Object.fromEntries(Object.entries(env).filter(([k])=>/^(SystemRoot|WINDIR|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|PATH|COMSPEC|PATHEXT|SystemDrive|USERNAME|HOMEDRIVE|HOMEPATH|ProgramData)$/i.test(k)));
  browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:false,slowMo:SLOWMO,env:benv,args:['--no-proxy-server','--disable-background-networking']});
  ctx=await browser.newContext({baseURL:T.base,serviceWorkers:'block',viewport:{width:1440,height:900},locale:'fr-FR'});
- const POSTRE=/^\/api\/admin\/workspaces\/pricing(?:\/market\/([A-Z]{2}))?\/cost-centers\/(?:references|families\/[0-9a-f-]{36}\/posts)$/;
+ const U='[0-9a-f-]{36}',POSTRE=new RegExp('^/api/admin/workspaces/pricing(?:/market/([A-Z]{2}))?/cost-centers/(?:references|families/'+U+'/posts|posts/'+U+'/(?:budget-revisions|commitments|actuals)|commitments/'+U+'/movements)$'),
+  DELRE=new RegExp('^/api/market-delegation/markets/([A-Z]{2})/network/(?:relais|providers)(?:/'+U+'/(?:suspend|activate))?$');
  let loginOpen=true;
  await ctx.route('**/*',r=>{const q=r.request(),u=new URL(q.url());
   if(u.origin!==T.base)return r.abort();
   const m=q.method();
   if(['GET','HEAD','OPTIONS'].includes(m)){if(u.pathname==='/api/admin/economic/executive'||/\/labels\/.*\/print$/.test(u.pathname)){report.networkBlocked.push({method:m,path:u.pathname});return r.abort();}return r.continue();}
   if(m==='POST'&&u.pathname==='/api/auth/login'&&loginOpen){loginOpen=false;return r.continue();}
-  const x=POSTRE.exec(u.pathname);
+  const x=POSTRE.exec(u.pathname)||DELRE.exec(u.pathname);
   if(m==='POST'&&x&&(x[1]||null)===(cur.market||null))return r.continue();
   report.networkBlocked.push({method:m,path:u.pathname});return r.abort();});
  page=await ctx.newPage();page.setDefaultTimeout(20000);
+ page.on('request',q=>{if(q.method()==='POST'&&q.url().startsWith(T.base+'/api/')&&!/auth\/login/.test(q.url())){let b=null;try{b=q.postDataJSON();}catch{}lastPost={path:new URL(q.url()).pathname,body:b};}});
+ page.on('response',async r=>{try{const u=new URL(r.url());if(r.request().method()==='GET'&&/\/cost-centers$/.test(u.pathname)&&r.status()===200)lastModel=await r.json();}catch{}});
+ page.on('dialog',d=>{if(d.type()==='confirm'&&/P16/.test(d.message()))d.accept();else d.dismiss();});
  // login through the real login form
  await page.goto('/login.html?next='+encodeURIComponent('/admin'));
  await page.locator('#email').fill(actor.email);await page.locator('#password').fill(actor.password);
@@ -313,18 +319,24 @@ async function main(){
  const {rows:[ro]}=await db.query("SELECT current_setting('transaction_read_only') AS ro");check(ro.ro==='on','P16_PG_NOT_READONLY');
  await targetCheck();log('ACQUIS','P16.1 Infrastructure locale isolee — cible '+T.db+' / '+T.port+' / empreinte '+T.fp+' confirmee');
  dir=path.join(env.KOMERCE_RECIPE_CACHE,'p16-'+new Date().toISOString().replace(/[:.]/g,'-')+'-'+crypto.randomBytes(3).toString('hex'));fs.mkdirSync(dir,{recursive:true});
- storeFile=path.join(env.KOMERCE_RECIPE_CACHE,'p16-checkpoints-'+T.fp,'P16.2.json');loadStore();
+ storeFile=path.join(env.KOMERCE_RECIPE_CACHE,'p16-checkpoints-'+T.fp,'P16.json');loadStore();
  contractHash=sha(['services/economic-cost-reference-service.js','public/dashboards/canonical/js/pricing-economic-cockpit.js','routes/admin-pricing-workspace.js'].map(f=>sha(fs.readFileSync(path.join(root,f)))));
  report.reportDir=dir;report.checkpointFile=storeFile;report.contractSourceHash=contractHash;
  before=await snapshot();report.snapshotBefore=before;m06Before=await m06Stats();report.m06WriteCounterBefore=m06Before;save();
  let rs=0;if(REPLAY){rs=storeData.replaySeq+1;storeData.replaySeq=rs;saveStore();log('REPLAY','rejeu volontaire explicite : suffixe _R'+rs+' (nouvelles references, aucun objet existant touche)');}
  // actor : admin with active global pricing grant (needed for Groupe), from the local vault only
- const vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
+ vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
  const {rows:admins}=await db.query("SELECT u.id,u.email,u.role,EXISTS(SELECT 1 FROM pricing_global_access_grants g WHERE g.user_id=u.id AND g.revoked_at IS NULL) AS g FROM users u WHERE u.role='admin' AND u.email=ANY($1::text[]) ORDER BY g DESC,(u.email='admin@komerce.km') DESC,u.email",[Object.keys(vault)]);
  if(!admins.length)throw new Blocked('P16_CENTRAL_TEST_ACCOUNT_MISSING');
  actor={...admins[0],password:vault[admins[0].email].password};report.actor={role:actor.role,idPrefix:actor.id.slice(0,8),globalGrant:admins[0].g};
  if(!admins[0].g)report.reserves.push({perim:'GROUPE',reason:'P16_NO_GLOBAL_PRICING_GRANT',detail:'Aucun admin du coffre n\'a de grant global actif : le perimetre Groupe sera refuse par le serveur.'});
- for(const p of PERIMS){log('PERIMETRE','=== '+p.name+' ===');await runPerim(p,rs);await pause();}
+ if(STEPS.includes('P16.2'))for(const p of PERIMS){log('PERIMETRE','=== P16.2 '+p.name+' ===');await runPerim(p,rs);await pause();}
+ const H={T,M06,env,db,report,log,check,sha,sleep,pause,esc,Blocked,reasonOf,PERIMS,codeOf,labelOf,marketId,authorized,rs,cur,mkCp,cpValid,snapshot,
+  store:()=>storeData,saveStore,actor:()=>actor,page:()=>page,ctx:()=>ctx,dir:()=>dir,vault,ensureBrowser,cockpit,ensureCenter,openDetails,submit,lastPost:()=>lastPost,lastModel:()=>lastModel,
+  freshModel:async p=>{await ensureBrowser();cur.market=p.market;lastModel=null;const w=page.waitForResponse(r=>r.request().method()==='GET'&&/\/cost-centers$/.test(new URL(r.url()).pathname)&&r.status()===200,{timeout:45000});const F=await cockpit(p,true);await w;await sleep(500);check(lastModel,'P16_MODEL_NOT_CAPTURED');return {F,model:lastModel};},
+  requireRt:()=>req()};
+ const lots=require('./Lots-P16.cjs');
+ for(const lot of ['P16.3','P16.4','P16.5','P16.6','P16.7'])if(STEPS.includes(lot)){log('LOT','=== '+lot+' ===');try{await lots['run'+lot.replace('P16.','')](H);}catch(e){const r=reasonOf(e);report.rows.push({id:lot+'.LOT',lot,state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL',lot+' — '+r);}save();}
  await targetCheck();
 }
 main().catch(e=>{const r=reasonOf(e);report.fatal=r;report.rows.push({id:'P16.2.PREFLIGHT',state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL','P16.2 '+r);process.exitCode=1;}).finally(async()=>{
@@ -339,8 +351,17 @@ main().catch(e=>{const r=reasonOf(e);report.fatal=r;report.rows.push({id:'P16.2.
  if(db)await db.end().catch(()=>{});
  const rows=report.rows,cnt=s=>rows.filter(x=>x.state===s).length;
  const gestes=rows.filter(x=>KINDS.includes(x.kind));
- const ok=gestes.length===20&&gestes.every(x=>x.state==='PASS'||x.state==='ACQUIS')&&rows.every(x=>['PASS','ACQUIS'].includes(x.state))&&!report.networkBlocked.length&&!report.fatal;
- report.verdict=ok?'P16_2_PASS':'P16_2_NOT_PROVEN';report.summary={gestes:gestes.length,pass:cnt('PASS'),acquis:cnt('ACQUIS'),fail:cnt('FAIL'),blocked:cnt('BLOCKED')};save();
- console.log(JSON.stringify({verdict:report.verdict,...report.summary,networkBlocked:report.networkBlocked.length,reserves:report.reserves,failed:rows.filter(x=>x.state==='FAIL'||x.state==='BLOCKED').map(x=>({id:x.id,state:x.state,reason:x.reason})),report:dir&&path.join(dir,'report.json'),checkpoints:storeFile,certified:false},null,2));
+ const okRow=x=>['PASS','ACQUIS'].includes(x.state);
+ const lotOf=x=>x.lot||(x.id.match(/^(P16\.\d)/)||[])[1]||'P16.2';
+ const lotsSel=STEPS;report.lotVerdicts={};
+ for(const l of lotsSel){const rr=rows.filter(x=>lotOf(x)===l&&x.id!=='P16.2.PG.SNAPSHOT'&&x.id!=='P16.2.M06.UNTOUCHED');
+  const bad=rr.filter(x=>x.state==='FAIL'||x.state==='BLOCKED'),res=rr.filter(x=>x.state==='RESERVE');
+  report.lotVerdicts[l]=!rr.length?'NOT_RUN':bad.length?(bad.some(x=>x.state==='FAIL')?'FAIL':'BLOCKED'):res.length?'RESERVES':'PASS';}
+ if(STEPS.includes('P16.2')&&gestes.length!==20&&report.lotVerdicts['P16.2']==='PASS')report.lotVerdicts['P16.2']='NOT_PROVEN';
+ const ok=Object.values(report.lotVerdicts).every(v=>v==='PASS')&&rows.filter(x=>x.id.startsWith('P16.2.PG')||x.id.startsWith('P16.2.M06')).every(okRow)&&!report.networkBlocked.length&&!report.fatal;
+ report.verdict=ok?'P16_PASS':'P16_NOT_PROVEN';report.summary={rows:rows.length,pass:cnt('PASS'),acquis:cnt('ACQUIS'),reserve:cnt('RESERVE'),fail:cnt('FAIL'),blocked:cnt('BLOCKED')};
+ try{fs.writeFileSync(path.join(dir,'P16-consolidated.json'),JSON.stringify({verdict:report.verdict,lotVerdicts:report.lotVerdicts,summary:report.summary,reserves:report.reserves,notPass:rows.filter(x=>!okRow(x)).map(x=>({id:x.id,state:x.state,reason:x.reason})),target:report.target,checkpointFile:storeFile},null,2));}catch{}
+ save();
+ console.log(JSON.stringify({verdict:report.verdict,lots:report.lotVerdicts,...report.summary,networkBlocked:report.networkBlocked.length,reserves:report.reserves,failed:rows.filter(x=>['FAIL','BLOCKED','RESERVE'].includes(x.state)).map(x=>({id:x.id,state:x.state,reason:x.reason})),report:dir&&path.join(dir,'report.json'),checkpoints:storeFile,certified:false},null,2));
  if(!ok)process.exitCode=1;
 });

@@ -22,11 +22,11 @@ function Digest{if(Test-Path -LiteralPath $m06Journal){((Get-ChildItem -LiteralP
 # --- sous-lots (P16.3 -> P16.7 : squelette, NOT_BUILT) ---
 $lots=[ordered]@{
  'P16.2'=@{Title='Centres, familles, ressources, postes, responsables';Built=$true}
- 'P16.3'=@{Title='Budgets, engagements, depenses reelles';Built=$false}
- 'P16.4'=@{Title='Impact economique, rentabilite, consolidation';Built=$false}
- 'P16.5'=@{Title='Equipes, relais, prestataires, delegations';Built=$false}
- 'P16.6'=@{Title='Cloisonnement Groupe/KM/CM/CG';Built=$false}
- 'P16.7'=@{Title='Consolidation des preuves et reprise permanente';Built=$false}
+ 'P16.3'=@{Title='Budgets, engagements, depenses reelles';Built=$true}
+ 'P16.4'=@{Title='Impact economique, rentabilite, consolidation';Built=$true}
+ 'P16.5'=@{Title='Equipes, relais, prestataires, delegations';Built=$true}
+ 'P16.6'=@{Title='Cloisonnement Groupe/KM/CM/CG';Built=$true}
+ 'P16.7'=@{Title='Consolidation des preuves et reprise permanente';Built=$true}
 }
 $selected=if($Step -ceq 'all'){@($lots.Keys)}else{@($Step)}
 foreach($k in $selected){if(!$lots[$k].Built){Write-Host ('[NOT_BUILT] '+$k+' '+$lots[$k].Title) -ForegroundColor Yellow}}
@@ -34,10 +34,10 @@ if(@($selected|Where-Object{$lots[$_].Built}).Count -eq 0){Write-Host '[ROUGE] a
 $psi=$null;$proc=$null;$cred=$null;$before=$null
 try{
  Require ($T.Port -ne $M06.Port -and $T.Db -cne $M06.Db -and $T.Fp -cne $M06.Fp) 'LOCAL_P16_TARGET_IS_M06'
- $runner=Join-Path $PSScriptRoot 'Run-P16.cjs';$guard=Join-Path $PSScriptRoot 'Guard-P16.cjs';$manifest=Join-Path $PSScriptRoot 'manifest.json'
- foreach($p in @($node,$chrome,$vault,$runner,$guard,$manifest,(Join-Path $runtime 'node_modules\pg\package.json'),(Join-Path $runtime 'node_modules\playwright\package.json'))){Require (Test-Path -LiteralPath $p) 'LOCAL_P16_DEPENDENCY_MISSING'}
+ $runner=Join-Path $PSScriptRoot 'Run-P16.cjs';$lotsFile=Join-Path $PSScriptRoot 'Lots-P16.cjs';$guard=Join-Path $PSScriptRoot 'Guard-P16.cjs';$manifest=Join-Path $PSScriptRoot 'manifest.json'
+ foreach($p in @($node,$chrome,$vault,$runner,$lotsFile,$guard,$manifest,(Join-Path $runtime 'node_modules\pg\package.json'),(Join-Path $runtime 'node_modules\playwright\package.json'))){Require (Test-Path -LiteralPath $p) 'LOCAL_P16_DEPENDENCY_MISSING'}
  $mf=Get-Content -LiteralPath $manifest -Raw|ConvertFrom-Json
- foreach($f in @('Run-P16.cjs','Guard-P16.cjs')){$txt=[IO.File]::ReadAllText((Join-Path $PSScriptRoot $f)).Replace("`r`n","`n");$sh=[Security.Cryptography.SHA256]::Create();try{$hx=([BitConverter]::ToString($sh.ComputeHash([Text.Encoding]::UTF8.GetBytes($txt)))).Replace('-','').ToLowerInvariant()}finally{$sh.Dispose()};Require ($hx -ceq $mf.files.$f) 'LOCAL_P16_RUNNER_HASH_DRIFT'}
+ foreach($f in @('Run-P16.cjs','Guard-P16.cjs','Lots-P16.cjs')){$txt=[IO.File]::ReadAllText((Join-Path $PSScriptRoot $f)).Replace("`r`n","`n");$sh=[Security.Cryptography.SHA256]::Create();try{$hx=([BitConverter]::ToString($sh.ComputeHash([Text.Encoding]::UTF8.GetBytes($txt)))).Replace('-','').ToLowerInvariant()}finally{$sh.Dispose()};Require ($hx -ceq $mf.files.$f) 'LOCAL_P16_RUNNER_HASH_DRIFT'}
  Require (!(Test-Path -LiteralPath (Join-Path $runtime '.env'))) 'LOCAL_P16_RUNTIME_ENV_FILE_PRESENT'
  $head=(& git.exe -C $runtime rev-parse HEAD);Require ($LASTEXITCODE -eq 0 -and $head -ceq $T.Sha) 'LOCAL_P16_RUNTIME_SHA_DRIFT'
  $ls=@(Get-NetTCPConnection -LocalPort $T.Port -State Listen -ErrorAction SilentlyContinue)
@@ -69,6 +69,7 @@ try{
  $psi.EnvironmentVariables['KOMERCE_RECIPE_MARKET_VAULT']=ConvertTo-Json -Compress -Depth 4 -InputObject $mv
  $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache
  $psi.EnvironmentVariables['KOMERCE_RECIPE_CHROME']=$chrome
+ $psi.EnvironmentVariables['KOMERCE_P16_STEPS']=(@($selected|Where-Object{$lots[$_].Built}) -join ',')
  $psi.EnvironmentVariables['KOMERCE_P16_PAUSE']=[string]$Pause
  $psi.EnvironmentVariables['KOMERCE_P16_SLOWMO']=[string]$SlowMo
  $psi.EnvironmentVariables['KOMERCE_P16_REPLAY']=$(if($Replay){'1'}else{'0'})
