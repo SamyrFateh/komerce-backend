@@ -216,13 +216,22 @@ async function run3(H){
 // ===================== P16.4 =====================
 const row4=(H,p,kind,state,detail,reasonCode)=>{const r={id:'P16.4.'+p.key+'.'+kind,lot:'P16.4',perim:p.key,kind,state,...(reasonCode?{reason:reasonCode}:{}),detail};H.report.rows.push(r);
  H.log(state==='PASS'?'PASS PG':state==='RESERVE'?'RESERVE':state,r.id+(reasonCode?' — '+reasonCode:'')+(detail?' | '+JSON.stringify(detail).slice(0,200):''));return r;};
+/** admin has no embedded atelier in V44 (deliberate : pricingAtelierPath is market_operator only) : the central model is read through the admin session, GET only, exact perimeter path. */
+async function groupModel(H,p){
+ const url=pre(p)+'/cost-centers';let r;
+ try{r=await H.ctx().request.get(url,{timeout:30000,maxRedirects:0});}catch(e){throw Object.assign(new Error('P16_MODEL_RESPONSE_TIMEOUT:'+url),{blocked:true});}
+ H.check(r.status()===200,'P16_MODEL_HTTP_'+r.status());
+ const j=await r.json();H.check(j&&Array.isArray(j.posts),'P16_MODEL_NOT_CAPTURED');return j;
+}
 async function run4(H){
  const L='P16.4';
  for(const p of H.PERIMS.filter(H.sel)){
   H.log('PERIMETRE','=== '+L+' '+p.name+' (lecture seule : PG vs projection de l\'atelier) ===');
   try{
    const pc=await postCtx(H,p);H.check(pc,'P16_PREREQ_P16.2_POST_ABSENT');
-   const {F,model}=await H.freshModel(p);
+   let F=null,model=null;
+   if(p.market){await H.switchActor(RR.operatorEmail(p.market));({F,model}=await H.freshModel(p));}
+   else{await H.switchActor(null);model=await groupModel(H,p);}
    const mp=(model.posts||[]).find(x=>x.id===pc.id);H.check(mp,'P16_POST_NOT_IN_MODEL');
    const rev=(await H.db.query('SELECT revision,currency,amount_native::text AS n,amount_eur::text AS e FROM economic_cost_budget_revisions WHERE post_id=$1 ORDER BY period_start DESC,revision DESC LIMIT 1',[pc.id])).rows[0];
    if(!rev){row4(H,p,'BUDGET_PROJECTION','BLOCKED',null,'P16_PREREQ_P16.3_BUDGET_ABSENT');continue;}
@@ -256,13 +265,14 @@ async function run4(H){
    if(cb==null)row4(H,p,'CENTER_CONSOLIDATION','RESERVE',{budgetSummary:cm&&cm.budgetSummary||null},'P16_CENTER_SUMMARY_ABSENT');
    else if(near(scaled(cb),scaled(cs)))row4(H,p,'CENTER_CONSOLIDATION','PASS',{centerBudgetEur:cb});else row4(H,p,'CENTER_CONSOLIDATION','FAIL',{pg:cs,model:cb},'P16_CENTER_CONSOLIDATION_MISMATCH');
    // displayed text (tolerant): digits of the PG budget and remaining commitment appear on screen
-   try{const x=await openPost(H,p,pc);const txt=(await x.detail.innerText()).replace(/[\s\u00A0\u202F]/g,'');const wantB=String(rev.n).split('.')[0],wantK=String(scaled(ks[0].a)-scaled(ks[0].mv)).replace(/0000$/,'');
+   if(!F)row4(H,p,'UI_TEXT','RESERVE',{via:'API_GET_SESSION_ADMIN'},'P16_ATELIER_NOT_EXPOSED_BY_V44_FOR_ADMIN');
+   else try{const x=await openPost(H,p,pc);const txt=(await x.detail.innerText()).replace(/[\s\u00A0\u202F]/g,'');const wantB=String(rev.n).split('.')[0],wantK=String(scaled(ks[0].a)-scaled(ks[0].mv)).replace(/0000$/,'');
     if(txt.includes(wantB)&&(wantK==='0'||txt.includes(wantK)))row4(H,p,'UI_TEXT','PASS',{budgetInt:wantB,remainingInt:wantK});else row4(H,p,'UI_TEXT','FAIL',{want:[wantB,wantK]},'P16_UI_TEXT_MISMATCH');
     await H.page().screenshot({path:path.join(H.dir(),'P16.4.'+p.key+'.png')}).catch(()=>{});}catch(e){row4(H,p,'UI_TEXT',e.blocked?'BLOCKED':'FAIL',null,H.reasonOf(e));}
    // never PASS on non-decisional data
    {const pe=require('../orchestrator/profitability.cjs').evaluate(model.profitability&&model.profitability.periodDecisionEvidence||null,rb);row4(H,p,'PROFITABILITY_RESULT',pe.state,{recordedBalanceDecisional:rb&&rb.decisional,...pe.detail},pe.state==='PASS'?undefined:pe.reason);}
    if(p.market===null)row4(H,p,'GROUP_CONSOLIDATION','RESERVE',{consolidated:!!model.consolidatedReferences},'P16_GROUP_MARKET_CONSOLIDATION_PROJECTION_NOT_MAPPED');
-  }catch(e){const r=H.reasonOf(e);row4(H,p,'PERIM',e.blocked||/^P16_(PREREQ|POST_NOT_IN_MODEL|COCKPIT|CENTER_NOT_NAV)/.test(r)?'BLOCKED':'FAIL',null,r);}
+  }catch(e){const r=H.reasonOf(e);row4(H,p,'PERIM',e.blocked||/^P16_(PREREQ|POST_NOT_IN_MODEL|COCKPIT|CENTER_NOT_NAV)/.test(r)?'BLOCKED':'FAIL',null,r);}finally{await H.switchActor(null);}
   H.save&&H.save();
  }
 }
@@ -458,4 +468,4 @@ async function run7(H){
  H.report.reserveList={reserves:res.map(x=>({id:x.id,reason:x.reason})),blocked:blk.map(x=>({id:x.id,reason:x.reason})),failed:fl.map(x=>({id:x.id,reason:x.reason}))};
  H.log('RESERVES','P16.7 reserves='+res.length+' bloques='+blk.length+' echecs='+fl.length+' (liste exacte dans report.json > reserveList et P16-consolidated.json)');
 }
-module.exports={run3,run4,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile};
+module.exports={_groupModel:groupModel,run3,run4,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile};

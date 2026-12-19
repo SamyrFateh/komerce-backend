@@ -53,3 +53,9 @@ Git : `git revert` du commit de la PR ; le package ne touche que `scripts/recett
 - Consolidation : un FAIL/BLOCKED ancien resolu par une preuve posterieure (ou par les etapes qui remplacent `CAPABILITY_GRANT_REVOKE`) est liste dans `resolved` avec son historique et n'est plus actif ; les lignes remplacees ne sont pas recomptees.
 - Patrimoine : `komerce.ps1 families` et `matrix` verifient pour les 24 familles runner, dependances, preuves historiques, reprise, rejeu explicite et consolidation ; une famille qui exige Windows reste NOT_EXECUTED avec sa raison et la commande exacte de qualification.
 - Superviseur : `p16\Install-P16-Supervisor.ps1 -Action Install|Status|Run|Uninstall` (tache planifiee a l'ouverture de session, reservee P16).
+
+## Lot B2.2 (correctif P16.4)
+- Cause racine : le **runner**, pas le produit. Le cockpit utilisait l'entree `economy` quel que soit le profil ; or admin n'a que `finance` (destination `eco`, lecteur sans atelier embarque : contrat produit voulu, `pricingAtelierPath`/`marketAtelierUrl` reserves au responsable marche). P16.4 s'executait avec le compte central, d'ou le timeout `/cost-centers` a 45 s.
+- Correctif runner : entree native choisie par profil (`ENTRY`), plus de repli hash ni d'URL canonical (`-AllowCanonical` refuse), attente de reponse enregistree avant l'action sur le chemin exact du perimetre (timeout 30 s), captures `*.FAIL.png` et rapport partiel garantis (finalize/finally), plus de catch vide sur la navigation.
+- P16.4 : marches KM/CM/CG par le compte responsable du marche (Chromium V44, atelier embarque) ; Groupe par GET de session admin sur le chemin exact, `UI_TEXT` en RESERVE `P16_ATELIER_NOT_EXPOSED_BY_V44_FOR_ADMIN` (aucun droit etendu, aucune assertion affaiblie).
+- Lanceur : `Apply-LotB22.ps1` (meme mecanique, reprise ciblee `-Mode resume -Scope P16.4,P16.5,P16.6,P16.7`, acquis non rejoues).

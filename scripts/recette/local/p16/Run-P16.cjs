@@ -151,7 +151,7 @@ async function ensureBrowser(){
   report.networkBlocked.push({method:m,path:u.pathname});return r.abort();});
  page=await ctx.newPage();page.setDefaultTimeout(20000);ia.trackPage(page,T.base,track);
  page.on('request',q=>{if(q.method()==='POST'&&q.url().startsWith(T.base+'/api/')&&!/auth\/login/.test(q.url())){let b=null;try{b=q.postDataJSON();}catch{}lastPost={path:new URL(q.url()).pathname,body:b};}});
- page.on('response',async r=>{try{const u=new URL(r.url());if(r.request().method()==='GET'&&/\/cost-centers$/.test(u.pathname)&&r.status()===200)lastModel=await r.json();}catch{}});
+ page.on('response',async r=>{let u;try{u=new URL(r.url());}catch(e){return;}if(r.request().method()!=='GET'||u.pathname!==modelPath(cur.market)||r.status()!==200)return;try{lastModel=await r.json();}catch(e){report.modelParseErrors=(report.modelParseErrors||0)+1;log('RESERVE','P16_MODEL_JSON_UNREADABLE '+u.pathname);}});
  page.on('dialog',d=>{if(d.type()==='confirm'&&/P16/.test(d.message()))d.accept();else d.dismiss();});
  // login through the real login form
  await page.goto('/login.html?next='+encodeURIComponent('/admin'));
@@ -163,10 +163,13 @@ async function ensureBrowser(){
  log('PROFIL','connecte : '+actor.role+' (id '+actor.id.slice(0,8)+')');
 }
 const cur={market:null};
-async function findFrame(){
- const deadline=Date.now()+45000;
+const modelPath=m=>'/api/admin/workspaces/pricing'+(m?'/market/'+m:'')+'/cost-centers';
+const ENTRY={market_operator:'economy',admin:'finance'};
+async function failShot(name){try{if(page&&dir)await page.screenshot({path:path.join(dir,name.replace(/[^A-Za-z0-9._-]/g,'_')+'.FAIL.png'),animations:'disabled',timeout:10000});}catch(e){log('RESERVE','P16_FAILSHOT_UNAVAILABLE '+String(e&&e.message).slice(0,80));}}
+async function findFrame(ms){
+ const deadline=Date.now()+(ms||45000);
  while(Date.now()<deadline){
-  for(const f of page.frames()){try{if(await f.locator('nav.kmc-v13-nav button').count())return f;}catch{}}
+  for(const f of page.frames()){let n=0;try{n=await f.locator('nav.kmc-v13-nav button').count();}catch(e){if(!/detached|closed|destroyed|navigat/i.test(String(e&&e.message)))throw e;}if(n)return f;}
   await sleep(500);
  }
  return null;
@@ -175,14 +178,17 @@ async function cockpit(p,fresh){
  if(fresh){
   // V44 shell first (never a silent canonical page) : sidebar entry, then hash route ; direct canonical URL only on explicit -AllowCanonical (recorded as a reserve)
   let F=null;
-  const resp=await page.goto('/admin');const gen=resp&&resp.headers()['x-admin-generation'];
+  const resp=await page.goto('/admin',{timeout:30000,waitUntil:'domcontentloaded'});const gen=resp&&resp.headers()['x-admin-generation'];
   if(gen!=='v44-r0')throw new Blocked('P16_INTERFACE_NOT_V44:'+(gen||'none'));
-  const eco=page.locator('[data-v44-mock-entry=economy]').first();
-  if(await eco.count()){await eco.click({timeout:15000}).catch(()=>{});F=await findFrame();}
-  if(!F){await page.goto(p.market?'/admin#page=pricing&market='+p.market:'/admin#page=pricing');F=await findFrame();}
-  if(!F&&ALLOW_CANONICAL){addReserve('P16_CANONICAL_ENTRY_USED','acces direct a la page canonique (-AllowCanonical) : interface non V44 pour ce passage');await page.goto(p.market?'/admin/workspaces/pricing?market='+p.market:'/admin/workspaces/pricing');F=await findFrame();}
-  if(!F)throw new Blocked('P16_COCKPIT_NOT_REACHABLE');
-  if(p.market){const sel=F.locator('select.kmc-market-context-select');if(await sel.count()){await sel.first().selectOption(p.market).catch(()=>{});await sleep(500);}}
+  if(ALLOW_CANONICAL)throw new Blocked('P16_CANONICAL_DIRECT_FORBIDDEN');
+  // native shell control, chosen by profile (admin : menu finance ; market_operator : menu economy), both leading to destination eco
+  const id=ENTRY[actor.role];if(!id)throw new Blocked('P16_PROFILE_HAS_NO_ATELIER_ENTRY:'+actor.role);
+  const eco=page.locator('[data-v44-mock-entry='+id+']').first();
+  try{await eco.waitFor({state:'visible',timeout:20000});}catch(e){throw new Blocked('P16_V44_ENTRY_ABSENT:'+id+':'+actor.role);}
+  await eco.click({timeout:15000});
+  F=await findFrame(actor.role==='admin'?12000:45000);
+  if(!F)throw new Blocked(actor.role==='admin'?'P16_ATELIER_NOT_EXPOSED_BY_V44_FOR_ADMIN':'P16_COCKPIT_NOT_REACHABLE');
+  if(p.market){const sel=F.locator('select.kmc-market-context-select');if(await sel.count()){await sel.first().selectOption(p.market,{timeout:15000});await sleep(500);}}
   var first=F;
  }
  const F=first||await findFrame();if(!F)throw new Blocked('P16_COCKPIT_NOT_REACHABLE');
@@ -200,7 +206,7 @@ async function ensureCenter(p,label){
  if(await h3.count()&&(await h3.first().innerText()).trim()===label)return F;
  const back=F.locator('.kmc-v7-heading button',{hasText:'Tous les centres'});if(await back.count())await back.first().click();
  const card=F.locator('article.kmc-v7-center-card').filter({has:F.locator('h4',{hasText:new RegExp('^\\s*'+esc(label)+'\\s*$')})});
- await card.first().waitFor({timeout:12000}).catch(()=>{});
+ try{await card.first().waitFor({timeout:12000});}catch(e){throw new Blocked('P16_CENTER_NOT_NAVIGABLE_IN_UI');}
  if(!(await card.count()))throw new Blocked('P16_CENTER_NOT_NAVIGABLE_IN_UI');
  await card.first().locator('button',{hasText:/^Consulter/}).click();
  await F.locator('.kmc-v7-heading h3',{hasText:new RegExp('^\\s*'+esc(label)+'\\s*$')}).waitFor({timeout:15000});
@@ -395,14 +401,18 @@ async function main(){
  if(STEPS.includes('P16.2'))for(const p of SELECTED){log('PERIMETRE','=== P16.2 '+p.name+' ===');await runPerim(p,rs);await pause();}
  const centralActor=actor; const switchActor=async email=>{let next=centralActor;if(email){check(vault[email]?.password,"P16_ACTOR_VAULT_MISSING");const q=await db.query("SELECT id,email,role FROM users WHERE email=$1 AND role=$2",[email,"market_operator"]);check(q.rows.length===1,"P16_ACTOR_NOT_FOUND");next={...q.rows[0],password:vault[email].password};}if(actor.id!==next.id){if(browser)await browser.close();browser=null;ctx=null;page=null;lastPost=null;lastModel=null;actor=next;}await ensureBrowser();}; const cpTargetOk=cp=>!!cp&&cp.target?.db===T.db&&idn.checkpointTargetOk(cp,storeData.identity);
  const H={G,gate,banner:ia.banner,MODE,ONLY,selects:rsm.selects,pendingOf:id=>storeData.pending[id]||null,clearPending:id=>{storeData=rsm.clearPending(storeData,id);saveStore();},cpTargetOk,sel:p=>p.market!==null&&MARKETS_SEL.includes(p.key),run:()=>run,switchActor,T,M06,env,db,report,log,check,sha,sleep,pause,esc,Blocked,reasonOf,PERIMS,codeOf,labelOf,marketId,authorized,rs,cur,mkCp,cpValid,snapshot,
-  store:()=>storeData,saveStore,actor:()=>actor,page:()=>page,ctx:()=>ctx,dir:()=>dir,vault,ensureBrowser,cockpit,ensureCenter,openDetails,submit,lastPost:()=>lastPost,lastModel:()=>lastModel,
-  freshModel:async p=>{await ensureBrowser();cur.market=p.market;lastModel=null;const w=page.waitForResponse(r=>r.request().method()==='GET'&&/\/cost-centers$/.test(new URL(r.url()).pathname)&&r.status()===200,{timeout:45000});const F=await cockpit(p,true);await w;await sleep(500);check(lastModel,'P16_MODEL_NOT_CAPTURED');return {F,model:lastModel};},
+  store:()=>storeData,saveStore,actor:()=>actor,page:()=>page,ctx:()=>ctx,dir:()=>dir,vault,ensureBrowser,cockpit,failShot,ensureCenter,openDetails,submit,lastPost:()=>lastPost,lastModel:()=>lastModel,
+  freshModel:async p=>{await ensureBrowser();cur.market=p.market;lastModel=null;const want=modelPath(p.market);
+   const w=page.waitForResponse(r=>{let u;try{u=new URL(r.url());}catch(e){return false;}return r.request().method()==='GET'&&u.pathname===want&&r.status()===200;},{timeout:30000});w.catch(()=>{});
+   try{const F=await cockpit(p,true);try{await w;}catch(e){throw new Blocked('P16_MODEL_RESPONSE_TIMEOUT:'+want);}await sleep(500);check(lastModel,'P16_MODEL_NOT_CAPTURED');return {F,model:lastModel};}
+   catch(e){await failShot('P16.freshModel.'+(p.key||'G'));throw e;}},
   requireRt:()=>req()};
  const lots=require('./Lots-P16.cjs');
- for(const lot of ['P16.3','P16.4','P16.5','P16.6','P16.7'])if(STEPS.includes(lot)){log('LOT','=== '+lot+' ===');try{await lots['run'+lot.replace('P16.','')](H);}catch(e){const r=reasonOf(e);report.rows.push({id:lot+'.LOT',lot,state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL',lot+' — '+r);}save();}
+ for(const lot of ['P16.3','P16.4','P16.5','P16.6','P16.7'])if(STEPS.includes(lot)){log('LOT','=== '+lot+' ===');try{await lots['run'+lot.replace('P16.','')](H);}catch(e){const r=reasonOf(e);report.rows.push({id:lot+'.LOT',lot,state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL',lot+' — '+r);await failShot(lot+'.LOT');}save();}
  await targetCheck();
 }
-main().catch(e=>{const r=reasonOf(e);report.fatal=r;report.rows.push({id:'P16.2.PREFLIGHT',state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL','P16.2 '+r);process.exitCode=1;}).finally(async()=>{
+main().catch(async e=>{const r=reasonOf(e);report.fatal=r;await failShot('P16.fatal');report.rows.push({id:'P16.2.PREFLIGHT',state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL','P16.2 '+r);process.exitCode=1;}).finally(async()=>{try{await finalize();}catch(e){report.fatal=report.fatal||'P16_FINALIZE_ERROR:'+reasonOf(e);process.exitCode=ec.EXIT.RUNNER_ERROR;try{save();}catch(e2){console.error('P16_REPORT_SAVE_FAILED');}}});
+async function finalize(){
  try{if(browser)await browser.close();}catch{}
  if(db&&before){try{
   const after=await snapshot();report.snapshotAfter=after;
@@ -431,4 +441,4 @@ main().catch(e=>{const r=reasonOf(e);report.fatal=r;report.rows.push({id:'P16.2.
  console.log(JSON.stringify({verdict:report.verdict,lots:report.lotVerdicts,...report.summary,networkBlocked:report.networkBlocked.length,reserves:report.reserves,failed:rows.filter(x=>['FAIL','BLOCKED','RESERVE'].includes(x.state)).map(x=>({id:x.id,state:x.state,reason:x.reason})),report:dir&&path.join(dir,'report.json'),checkpoints:storeFile,certified:false},null,2));
  report.exitCode=ec.exitCodeFor({rows,certifiedOk:ok,fatal:!!report.fatal});report.exitName=ec.NAME[report.exitCode];process.exitCode=report.exitCode;try{save();}catch{}
  console.log('[VERDICT] '+report.verdict+' | code de sortie '+report.exitCode+' ('+report.exitName+') : 0=certifie, 10=runner OK mais NOT_PROVEN, 20=FAIL, 30=BLOCKED, 1=erreur runner');
-});
+}
