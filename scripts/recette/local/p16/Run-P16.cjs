@@ -417,6 +417,10 @@ async function main(){
  const {rows:[ro]}=await db.query("SELECT current_setting('transaction_read_only') AS ro");check(ro.ro==='on','P16_PG_NOT_READONLY');
  storeFile=path.join(env.KOMERCE_RECIPE_CACHE,'p16-checkpoints-'+T.fp,'P16.json');loadStore();
  await targetCheck();log('ACQUIS','P16.1 Infrastructure locale isolee — cible '+T.db+' / '+T.port+' / identite durable '+report.identity.durable+' / instance '+report.identity.instance+' ('+report.identity.state+')');
+ // migrations 477/506/507/508 : presence seulement (jamais rejouees) ; absence = reserve bloquante pour les lots qui en dependent
+ try{const {rows:mg}=await db.query("SELECT substring(filename from '^[0-9]+') AS n FROM schema_migrations WHERE filename ~ '^(477|506|507|508)_'");const have=new Set(mg.map(x=>x.n)),miss=['477','506','507','508'].filter(n=>!have.has(n));
+  report.rows.push({id:'P16.2.PG.MIGRATIONS',state:miss.length?'BLOCKED':'PASS',reason:miss.length?'P16_MIGRATIONS_ABSENT_'+miss.join('+'):undefined,detail:{present:[...have],replayed:false}});log(miss.length?'BLOCKED':'PASS PG','migrations 477/506/507/508 : '+(miss.length?'absentes '+miss.join(','):'presentes (verification seule, aucun rejeu)'));
+ }catch(e){report.rows.push({id:'P16.2.PG.MIGRATIONS',state:'BLOCKED',reason:'P16_MIGRATIONS_PROBE_'+String(e&&e.code||'ERR')});}
  const alloc=rsm.allocateRun(storeData,MODE,{only:ONLY,replaySeq:REPLAY_SEQ,steps:STEPS});storeData=alloc.store;run=alloc.run;saveStore();
  dir=path.join(env.KOMERCE_RECIPE_CACHE,run.runId);fs.mkdirSync(dir,{recursive:true});
  report.run=run;report.mode=MODE;report.marketsSelected=MARKETS_SEL;report.step='P16:'+STEPS.join('+');

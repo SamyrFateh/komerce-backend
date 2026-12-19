@@ -19,6 +19,8 @@ param(
  [switch]$AllowCanonical,
  [switch]$AuthorizeEcoWrite,
  [switch]$AuthorizeLocWrite,
+ [switch]$Interactive,
+ [ValidatePattern('^$|^(KM|CM|CG)(,(KM|CM|CG))*$')][string]$AuthorizeMarkets='',
  [ValidatePattern('^$|^(KM|CM|CG)(,(KM|CM|CG))*$')][string]$AuthorizeOwnersFor='',
  [ValidatePattern('^$|^[a-f0-9]{40}$')][string]$CandidateSha='',
  [string]$EcoPolicyFile='',
@@ -89,18 +91,37 @@ try{
    foreach($c in @(Get-ChildItem -LiteralPath $cache -Filter 'p16-checkpoints-*' -ErrorAction SilentlyContinue)){Copy-Item -LiteralPath $c.FullName -Destination (Join-Path $bk 'checkpoints') -Recurse -Force}
    $ap=(& $node $pa apply --pre $pre --worktree $rt --payload $repo --backup $bk)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $ap.error) 'LOCAL_ECO_FINAL_APPLY_FAILED_ROLLED_BACK'
    Write-Host ('[ACQUIS] installe : '+$ap.applied.Count+' fichier(s) ; sauvegarde '+$bk)
-   # 3. redemarrage controle du serveur P16 (les migrations en attente s appliquent au demarrage) ; echec = rollback complet
-   try{& (Join-Path $PSScriptRoot 'p16\Install-P16-Supervisor.ps1') -Action Restart}
+   # 3. redemarrage EXCLUSIVEMENT par le superviseur Windows natif (tache planifiee du registre) : Stop-ScheduledTask puis Start-ScheduledTask.
+   #    Aucun kill de processus, aucun appel a Install-P16-Supervisor -Action Restart (mecanisme des deux tentatives echouees). Preuve : nouvel horodatage de demarrage du processus proprietaire du port + commit attendu.
+   try{
+    $svc=Get-ScheduledTask -TaskName $tg.service -ErrorAction Stop;Require ($svc.TaskName -ceq 'Komerce-V44-Recette-P16') 'LOCAL_ECO_FINAL_SUPERVISOR_NAME_UNEXPECTED'
+    $lis={@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)}
+    $t0=Get-Date;$oldOwner=@(& $lis|ForEach-Object{$_.OwningProcess}|Select-Object -Unique)
+    Stop-ScheduledTask -TaskName $tg.service
+    $dl=(Get-Date).AddSeconds(60);while((Get-ScheduledTask -TaskName $tg.service).State -eq 'Running' -and (Get-Date) -lt $dl){Start-Sleep -Milliseconds 500}
+    $dl=(Get-Date).AddSeconds(30);while((& $lis).Count -gt 0 -and (Get-Date) -lt $dl){Start-Sleep -Milliseconds 500}
+    Require ((& $lis).Count -eq 0) 'LOCAL_ECO_FINAL_SUPERVISOR_STOP_DID_NOT_RELEASE_PORT'
+    Start-ScheduledTask -TaskName $tg.service
+    $ok=$false;$dl=(Get-Date).AddSeconds(150)
+    while(-not $ok -and (Get-Date) -lt $dl){Start-Sleep -Seconds 2
+     $l=& $lis;if($l.Count -gt 0){$pr=Get-Process -Id ([int]$l[0].OwningProcess) -ErrorAction SilentlyContinue
+      try{$v=Invoke-RestMethod ('http://127.0.0.1:'+$tg.port+'/health/version') -TimeoutSec 5}catch{$v=$null}
+      if($pr -and $pr.StartTime -gt $t0 -and $v -and $v.commit -ceq $tg.sha){$ok=$true}}}
+    Require $ok 'LOCAL_ECO_FINAL_SUPERVISOR_RESTART_NOT_VALIDATED'
+    Write-Host ('[ACQUIS] superviseur natif '+$tg.service+' : nouveau processus valide (demarrage posterieur a la demande, commit '+$tg.sha.Substring(0,9)+', port '+$tg.port+')')
+   }
    catch{
-    Write-Host '[ROUGE] redemarrage non valide : rollback des fichiers installes' -ForegroundColor Red
-    [void](& $node $pa rollback --pre $pre --worktree $rt --payload $repo --backup $bk)
-    try{& (Join-Path $PSScriptRoot 'p16\Install-P16-Supervisor.ps1') -Action Restart}catch{}
+    Write-Host ('[ROUGE] redemarrage non valide ('+$_.Exception.Message+') : rollback des fichiers installes puis verification des empreintes') -ForegroundColor Red
+    $rb=(& $node $pa rollback --pre $pre --worktree $rt --payload $repo --backup $bk)|ConvertFrom-Json
+    $vf=(& $node $pa verify-rollback --pre $pre --worktree $rt --backup $bk)|ConvertFrom-Json
+    Require ($vf.ok) 'LOCAL_ECO_FINAL_ROLLBACK_NOT_VERIFIED'
+    Write-Host ('[ACQUIS] rollback verifie : '+$vf.checked+' fichier(s) a l etat d origine ; relancer le superviseur natif manuellement : Start-ScheduledTask -TaskName '+$tg.service)
     throw 'LOCAL_ECO_FINAL_RESTART_FAILED_ROLLED_BACK'
    }
   }else{Write-Host '[ACQUIS] runtime deja au niveau du candidat : aucune installation, aucun redemarrage'}
   # 4. qualification ciblee ECO + ergonomie Chromium 1440/390 ; les acquis sont relus (resume), jamais rejoues
   $q=@{Command='p16';Target='P16';Mode=$(if($Mode){$Mode}else{'resume'});Scope='P16.4-ECO,P16.4-ERGO,P16.4-LOC';Market=$(if($Market){$Market}else{'KM'});CandidateSha=$ExpectedSha}
-  if($AuthorizeEcoWrite){$q.AuthorizeEcoWrite=$true};if($AuthorizeLocWrite){$q.AuthorizeLocWrite=$true};if($EcoPolicyFile){$q.EcoPolicyFile=$EcoPolicyFile};if($AuthorizeOwnersFor){$q.AuthorizeOwnersFor=$AuthorizeOwnersFor};if($AcceptInstance){$q.AcceptInstance=$AcceptInstance};if($StepByStep){$q.StepByStep=$true};if($SlowMo){$q.SlowMo=$SlowMo}
+  if($AuthorizeEcoWrite){$q.AuthorizeEcoWrite=$true};if($AuthorizeLocWrite){$q.AuthorizeLocWrite=$true};if($Interactive){$q.Interactive=$true};if($AuthorizeMarkets){$q.AuthorizeMarkets=$AuthorizeMarkets};if($EcoPolicyFile){$q.EcoPolicyFile=$EcoPolicyFile};if($AuthorizeOwnersFor){$q.AuthorizeOwnersFor=$AuthorizeOwnersFor};if($AcceptInstance){$q.AcceptInstance=$AcceptInstance};if($StepByStep){$q.StepByStep=$true};if($SlowMo){$q.SlowMo=$SlowMo}
   & $PSCommandPath @q
   exit $LASTEXITCODE
  }
@@ -164,13 +185,19 @@ try{
   $psi.EnvironmentVariables['KOMERCE_P16_ALLOW_CANONICAL']=$(if($AllowCanonical){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_FALLBACK_CENTER']=$FallbackCenter
   # P16.4-ECO : ecriture native de politique uniquement sur autorisation explicite ; valeurs fournies par le proprietaire (aucun defaut)
-  Require (!$AuthorizeEcoWrite -or ($m -in @('resume','replay','new') -and $EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile))) 'LOCAL_P16_ECO_WRITE_REQUIRES_MODE_AND_POLICY_FILE'
+  Require (!$AuthorizeEcoWrite -or ($m -in @('resume','replay','new') -and ($Interactive -or ($EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile))))) 'LOCAL_P16_ECO_WRITE_REQUIRES_MODE_AND_POLICY_FILE_OR_INTERACTIVE'
+  Require (!$Interactive -or ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected)) 'LOCAL_P16_INTERACTIVE_REQUIRES_CONSOLE'
+  Require (!$EcoPolicyFile -or (Test-Path -LiteralPath $EcoPolicyFile)) 'LOCAL_P16_POLICY_FILE_UNREADABLE'
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_WRITE']=$(if($AuthorizeEcoWrite){'1'}else{'0'})
-  Require (!$AuthorizeLocWrite -or ($m -in @('resume','replay','new') -and $EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile))) 'LOCAL_P16_LOC_WRITE_REQUIRES_MODE_AND_POLICY_FILE'
+  Require (!$AuthorizeLocWrite -or ($m -in @('resume','replay','new') -and ($Interactive -or ($EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile))))) 'LOCAL_P16_LOC_WRITE_REQUIRES_MODE_AND_POLICY_FILE_OR_INTERACTIVE'
   $psi.EnvironmentVariables['KOMERCE_P16_LOC_WRITE']=$(if($AuthorizeLocWrite){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_POLICY_FILE']=$EcoPolicyFile
   # affectation des responsables : KM pilote d'abord ; CM/CG uniquement si le lanceur les autorise explicitement (jamais implicite)
   Require (!$AuthorizeOwnersFor -or ($AuthorizeEcoWrite -and $EcoPolicyFile)) 'LOCAL_P16_OWNERS_REQUIRE_ECO_WRITE_AND_POLICY_FILE'
+  # ecritures par marche : KM par defaut ; CM et CG seulement par autorisation explicite et distincte, apres le pilote KM
+  Require (!$AuthorizeMarkets -or $AuthorizeMarkets -notmatch '(CM|CG)' -or $AuthorizeMarkets -match '^KM(,|$)') 'LOCAL_P16_WRITE_MARKETS_KM_PILOT_FIRST'
+  $psi.EnvironmentVariables['KOMERCE_P16_WRITE_MARKETS']=$(if($AuthorizeMarkets){$AuthorizeMarkets}else{'KM'})
+  $psi.EnvironmentVariables['KOMERCE_P16_INTERACTIVE']=$(if($Interactive){'1'}else{'0'})
   Require (!$AuthorizeOwnersFor -or $AuthorizeOwnersFor -notmatch '(CM|CG)' -or $AuthorizeOwnersFor -match '^KM(,|$)') 'LOCAL_P16_OWNERS_KM_PILOT_FIRST'
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_OWNERS_MARKETS']=$AuthorizeOwnersFor
   $psi.EnvironmentVariables['KOMERCE_P16_CANDIDATE_SHA']=$CandidateSha

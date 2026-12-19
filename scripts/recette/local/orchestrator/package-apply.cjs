@@ -64,6 +64,16 @@ function rollback({worktree,backupDir,force=false}){
  }
  return {restored,removed,kept};
 }
+/** Rollback verifiable : chaque fichier sauvegarde retrouve son empreinte d'origine (pre), chaque fichier cree par le paquet a disparu ; aucune modification locale n'est comptee comme ecrasee. */
+function verifyRollback({worktree,pre,backupDir}){
+ const rec=JSON.parse(fs.readFileSync(path.join(backupDir,'backup.json'),'utf8')),bad2=[];
+ for(const f of rec.files){
+  const cur=hashOf(path.join(worktree,f.path));
+  if(f.existed){if(cur!==f.preHash)bad2.push(f.path);}
+  else if(cur!==null&&cur===f.postHash)bad2.push(f.path);
+ }
+ return {ok:bad2.length===0,checked:rec.files.length,mismatch:bad2};
+}
 function main(argv){
  const [cmd,...r]=argv;const a=n=>{const i=r.indexOf(n);return i>=0?r[i+1]:null;};
  const pre=JSON.parse(fs.readFileSync(a('--pre'),'utf8'));
@@ -71,9 +81,10 @@ function main(argv){
  try{
   if(cmd==='plan'){const p=plan(o);console.log(JSON.stringify({toApply:p.toApply,already:p.actions.filter(x=>x.action==='SKIP_ALREADY_APPLIED').length,drift:p.drift}));return p.drift.length?2:0;}
   if(cmd==='apply'){console.log(JSON.stringify(apply(o)));return 0;}
+  if(cmd==='verify-rollback'){const v=verifyRollback({worktree:o.worktree,pre,backupDir:o.backupDir});console.log(JSON.stringify(v));return v.ok?0:2;}
   if(cmd==='rollback'){console.log(JSON.stringify(rollback({worktree:o.worktree,backupDir:o.backupDir})));return 0;}
   console.log('commande inconnue');return 3;
  }catch(e){console.log(JSON.stringify({error:e.code||'PACKAGE_FAILED',detail:e.drift||e.path||undefined}));return e.code==='PACKAGE_SOURCE_DRIFT'?2:1;}
 }
 if(require.main===module)process.exitCode=main(process.argv.slice(2));
-module.exports={normHash,plan,apply,rollback,main};
+module.exports={normHash,plan,apply,rollback,verifyRollback,main};
