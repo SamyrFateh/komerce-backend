@@ -541,36 +541,29 @@
           detail.replaceChildren();
           const receipt=data.receipts.find(row=>row.receipt_id===select.value);
           if(!receipt)return;
-          const input=(name,placeholder,type='text')=>{const node=el(doc,'input');node.name=name;node.placeholder=placeholder;node.type=type;node.required=true;node.setAttribute('aria-label',placeholder);return node;};
-          const form=el(doc,'form','kmc-team-invite');
-          const submit=el(doc,'button','kmc-workspace-action',receipt.closed_at?'Rattacher la vente attestée':'Clôturer le coût d’achat du lot');
-          submit.type='submit';
-          const feedback=el(doc,'p','kmc-v7-coverage');
+          const kit=createEcoForm(doc,{submitLabel:receipt.closed_at?'Rattacher la vente attestée':'Clôturer le coût d’achat du lot'});
+          const input=(name,label,{unit=null,type='text',hint=null,min=null,step=null}={})=>{const node=kit.field({label,unit,name,hint});node.type=type;if(min!=null)node.min=min;if(step!=null)node.step=step;return node;};
           let body;
           if(!receipt.closed_at){
-            const amount=input('purchase_total_kmf','Montant total réellement réglé (KMF)','number');amount.min='0';amount.step='0.01';
+            const amount=input('purchase_total_kmf','Montant total réellement réglé',{unit:'KMF',type:'number',min:'0',step:'0.01',hint:'Coût d’achat local réel ; aucun coût d’import ni de transport international.'});
             const proof=input('payment_proof_ref','Référence justificatif du règlement');
-            form.append(amount,proof);
             body=()=>({purchase_total_kmf:amount.value,payment_proof_ref:proof.value});
           }else{
             detail.append(el(doc,'p','kmc-v7-coverage','Achat clôturé : '+receipt.purchase_total_kmf+' KMF. Rattacher uniquement une vente dont le lot est attesté.'));
-            const sale=el(doc,'select');sale.required=true;sale.setAttribute('aria-label','Vente du SKU');
+            const saleWrap=el(doc,'label','kmc-filter-field','Vente du SKU');
+            const sale=el(doc,'select','kmc-filter-control');sale.required=true;
             for(const row of data.sales.filter(row=>row.sku_id===receipt.sku_id && Date.parse(row.sold_at)>=Date.parse(receipt.received_at))){
               const option=el(doc,'option','',row.order_reference+' · '+row.remaining_quantity+' unité(s) à rattacher');option.value=row.order_item_id;sale.append(option);
             }
+            saleWrap.append(sale);kit.form.append(saleWrap);
+            const qty=input('quantity','Quantité attestée de ce lot',{unit:'unités',type:'number',min:'1',step:'1'});
             const proof=input('lot_proof_ref','Justificatif du rattachement physique');
-            const qty=input('quantity','Quantité attestée de ce lot','number');qty.min='1';qty.step='1';
             const setMax=()=>{const row=data.sales.find(row=>row.order_item_id===sale.value);qty.max=String(Math.min(Number(receipt.quantity)-Number(receipt.linked_quantity),Number(row?.remaining_quantity||0)));};
             sale.addEventListener('change',setMax);setMax();
-            form.append(sale,qty,proof);
             body=()=>({order_item_id:sale.value,quantity:Number(qty.value),lot_proof_ref:proof.value});
           }
-          form.append(submit,feedback);
-          form.addEventListener('submit',async event=>{
-            event.preventDefault();submit.disabled=true;
-            try{await actions.writeLocalLot(receipt.receipt_id,receipt.closed_at?'link':'close',body());await refresh();}
-            catch(error){feedback.textContent=error.message||'Rapprochement refusé.';submit.disabled=false;}
-          });
+          const form=kit.finish();
+          kit.onSubmit(async()=>{await actions.writeLocalLot(receipt.receipt_id,receipt.closed_at?'link':'close',body());await refresh();});
           detail.append(form);
         });
       } catch(error){out.textContent=error.message||'Lots indisponibles.';}

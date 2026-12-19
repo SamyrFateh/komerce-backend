@@ -416,7 +416,7 @@ async function main(){
    catch(e){await failShot('P16.freshModel.'+(p.key||'G'));throw e;}},
   requireRt:()=>req()};
  const lots=require('./Lots-P16.cjs');
- for(const lot of ['P16.3','P16.4','P16.4-ECO','P16.4-ERGO','P16.5','P16.6','P16.7'])if(STEPS.includes(lot)){log('LOT','=== '+lot+' ===');try{await lots[lot==='P16.4-ECO'?'run4Eco':lot==='P16.4-ERGO'?'run4Ergo':'run'+lot.replace('P16.','')](H);}catch(e){const r=reasonOf(e);report.rows.push({id:lot+'.LOT',lot,state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL',lot+' — '+r);await failShot(lot+'.LOT');}save();}
+ for(const lot of ['P16.3','P16.4','P16.4-ECO','P16.4-ERGO','P16.4-LOC','P16.5','P16.6','P16.7'])if(STEPS.includes(lot)){log('LOT','=== '+lot+' ===');try{await lots[lot==='P16.4-ECO'?'run4Eco':lot==='P16.4-ERGO'?'run4Ergo':lot==='P16.4-LOC'?'run4Loc':'run'+lot.replace('P16.','')](H);}catch(e){const r=reasonOf(e);report.rows.push({id:lot+'.LOT',lot,state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL',lot+' — '+r);await failShot(lot+'.LOT');}save();}
  await targetCheck();
 }
 main().catch(async e=>{const r=reasonOf(e);report.fatal=r;await failShot('P16.fatal');report.rows.push({id:'P16.2.PREFLIGHT',state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL','P16.2 '+r);process.exitCode=1;}).finally(async()=>{try{await finalize();}catch(e){report.fatal=report.fatal||'P16_FINALIZE_ERROR:'+reasonOf(e);process.exitCode=ec.EXIT.RUNNER_ERROR;try{save();}catch(e2){console.error('P16_REPORT_SAVE_FAILED');}}});

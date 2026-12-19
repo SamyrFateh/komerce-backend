@@ -97,7 +97,7 @@ try{
    }
   }else{Write-Host '[ACQUIS] runtime deja au niveau du candidat : aucune installation, aucun redemarrage'}
   # 4. qualification ciblee ECO + ergonomie Chromium 1440/390 ; les acquis sont relus (resume), jamais rejoues
-  $q=@{Command='p16';Target='P16';Mode=$(if($Mode){$Mode}else{'resume'});Scope='P16.4-ECO,P16.4-ERGO';Market=$(if($Market){$Market}else{'KM'});CandidateSha=$ExpectedSha}
+  $q=@{Command='p16';Target='P16';Mode=$(if($Mode){$Mode}else{'resume'});Scope='P16.4-ECO,P16.4-ERGO,P16.4-LOC';Market=$(if($Market){$Market}else{'KM'});CandidateSha=$ExpectedSha}
   if($AuthorizeEcoWrite){$q.AuthorizeEcoWrite=$true};if($EcoPolicyFile){$q.EcoPolicyFile=$EcoPolicyFile};if($AuthorizeOwnersFor){$q.AuthorizeOwnersFor=$AuthorizeOwnersFor};if($AcceptInstance){$q.AcceptInstance=$AcceptInstance};if($StepByStep){$q.StepByStep=$true};if($SlowMo){$q.SlowMo=$SlowMo}
   & $PSCommandPath @q
   exit $LASTEXITCODE
@@ -110,7 +110,7 @@ try{
   $psi.EnvironmentVariables.Clear()
   $okMode=(($m -ceq 'replay' -and $Only) -or ($m -ceq 'new' -and !$Only) -or ($m -ceq 'resume' -and !$Only) -or ($m -ceq 'readback'))
   Require $okMode 'LOCAL_P16_MODE_ONLY_MISMATCH'
-  Require ($Scope -cmatch '^(all|KM-A|KM-B|P16[.](?:[2-7]|4-ECO|4-ERGO)(,P16[.](?:[2-7]|4-ECO|4-ERGO))*)$') 'LOCAL_P16_SCOPE_INVALID'
+  Require ($Scope -cmatch '^(all|KM-A|KM-B|P16[.](?:[2-7]|4-ECO|4-ERGO|4-LOC)(,P16[.](?:[2-7]|4-ECO|4-ERGO|4-LOC))*)$') 'LOCAL_P16_SCOPE_INVALID'
   Require (!$AcceptInstance -or $AcceptInstance -cmatch '^[a-f0-9]{24}$') 'LOCAL_P16_ACCEPT_INSTANCE_INVALID'
   $tg=(& $node $orch registry P16)|ConvertFrom-Json;$mg=(& $node $orch registry M06)|ConvertFrom-Json
   Require ($tg.port -ne $mg.port -and $tg.database -cne $mg.database -and $tg.fingerprint -cne $mg.fingerprint) 'LOCAL_P16_TARGET_IS_M06'
@@ -133,7 +133,7 @@ try{
   $m06j=Join-Path $cache ($mg.journalPrefix+$mg.fingerprint)
   function Digest06{if(Test-Path -LiteralPath $m06j){((Get-ChildItem -LiteralPath $m06j -File -Filter '*.json'|Sort-Object Name|ForEach-Object{$_.Name+':'+(Get-FileHash -LiteralPath $_.FullName).Hash}) -join ';')}else{'ABSENT'}}
   $before06=Digest06
-  $lotsAll=@('P16.2','P16.3','P16.4','P16.4-ECO','P16.4-ERGO','P16.5','P16.6','P16.7')
+  $lotsAll=@('P16.2','P16.3','P16.4','P16.4-ECO','P16.4-ERGO','P16.4-LOC','P16.5','P16.6','P16.7')
   $sel=if($Scope -ceq 'KM-A'){@('P16.3','P16.4')}elseif($Scope -ceq 'KM-B'){@('P16.5','P16.6','P16.7')}elseif($Scope -ceq 'all'){$lotsAll}else{@($Scope.Split(','))}
   if($Market -ceq 'all'){$mk='GROUPE,KM,CM,CG'}elseif($Market){$mk=$Market}else{$mk='KM'}
   if(!$HistoryReport){$hr=Join-Path $cache 'p16-2026-12-19T01-45-21-657Z-6eb704\report.json';if(Test-Path -LiteralPath $hr){$HistoryReport=$hr}}

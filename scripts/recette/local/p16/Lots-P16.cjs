@@ -509,6 +509,63 @@ async function run4Ergo(H){
  }
 }
 
+// ===================== P16.4-LOC =====================
+// Offre locale LOC.01-12 : relecture PG strictement en lecture seule (aucune ecriture, aucun rejeu), KM pilote puis CM/CG, checkpoint par controle.
+// Chaque sonde indisponible ou vide = RESERVE explicite ; rien n'est certifie sans fait observe.
+const LOC=require('../orchestrator/loc.cjs');
+const LOCQ={
+ providers:"SELECT count(*)::int AS n FROM providers WHERE market_id=$1",
+ physicalOffers:"SELECT count(*)::int AS n FROM physical_offers WHERE market_id=$1",
+ stockRows:"SELECT count(*)::int AS n FROM local_stock WHERE market_id=$1",
+ stockProductsActive:"SELECT count(DISTINCT ls.product_id)::int AS n FROM local_stock ls JOIN products p ON p.id=ls.product_id WHERE ls.market_id=$1 AND p.is_active",
+ stockAvailable:"SELECT count(*)::int AS n FROM local_stock WHERE market_id=$1 AND qty_physical>0",
+ economicLots:"SELECT count(*)::int AS n FROM local_stock_economic_lots WHERE market_id=$1",
+ priceDrafts:"SELECT count(*)::int AS n FROM product_market_price_drafts WHERE market_id=$1",
+ priceDraftsWrongCurrency:"SELECT count(*)::int AS n FROM product_market_price_drafts d JOIN markets m ON m.id=d.market_id WHERE d.market_id=$1 AND d.currency<>m.currency",
+ priceApproved:"SELECT count(*)::int AS n FROM product_market_price_drafts WHERE market_id=$1 AND status<>'DRAFT_PENDING_GATE'",
+ exposed:"SELECT ((SELECT count(*) FROM local_stock WHERE market_id=$1 AND commercial_exposure='ENABLED')+(SELECT count(*) FROM physical_offers WHERE market_id=$1 AND commercial_exposure='ENABLED'))::int AS n",
+ localOrderItems:"SELECT count(*)::int AS n FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.market_id=$1 AND oi.fulfillment_source='LOCAL_STOCK'",
+ importOrderItems:"SELECT count(*)::int AS n FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.market_id=$1 AND oi.fulfillment_source='IMPORT'",
+ nullOrigin:"SELECT count(*)::int AS n FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.market_id=$1 AND oi.fulfillment_source IS NULL AND EXISTS (SELECT 1 FROM local_stock_allocations a WHERE a.order_id=o.id)",
+ allocConsumed:"SELECT count(*)::int AS n FROM local_stock_allocations a JOIN local_stock ls ON ls.id=a.local_stock_id WHERE ls.market_id=$1 AND a.consumed_at IS NOT NULL",
+ allocDoubleState:"SELECT count(*)::int AS n FROM local_stock_allocations a JOIN local_stock ls ON ls.id=a.local_stock_id WHERE ls.market_id=$1 AND a.consumed_at IS NOT NULL AND a.released_at IS NOT NULL",
+ auditHidden:"SELECT count(*)::int AS n FROM market_delegation_audit WHERE market_id=$1 AND action IN ('LOCAL_STOCK_HIDDEN','LOCAL_PHYSICAL_OFFER_HIDDEN')",
+ auditExposed:"SELECT count(*)::int AS n FROM market_delegation_audit WHERE market_id=$1 AND action IN ('LOCAL_STOCK_EXPOSED','LOCAL_PHYSICAL_OFFER_EXPOSED')"
+};
+async function locFacts(H,p){
+ const mid=await H.marketId(p.market),probe={},errors={};
+ for(const [k,sql] of Object.entries(LOCQ)){
+  try{probe[k]=(await H.db.query(sql,[mid])).rows[0].n;}catch(e){errors[k]=String(e&&e.code||'ERR');probe[k]=null;}
+ }
+ return {probe,errors};
+}
+async function run4Loc(H){
+ const L=LOC.LOT;
+ const markets=LOC.order(H.PERIMS.filter(p=>p.market&&H.sel(p)).map(p=>p.key)).map(k=>H.PERIMS.find(p=>p.key===k));
+ let kmDone=true;
+ for(const p of markets){
+  H.log('PERIMETRE','=== '+L+' '+p.name+' (offre locale LOC.01-12, lecture seule) ===');
+  const rows=[];
+  const emit=(loc,state,x={})=>{const id=L+'.'+p.key+'.'+loc,r={id,lot:L,perim:p.key,kind:loc,state,...x};H.report.rows.push(r);rows.push(r);H.log(state==='PASS'||state==='ACQUIS'?'PASS PG':state,id+(x.reason?' — '+x.reason:''));return r;};
+  if(p.key!=='KM'&&!kmDone){for(const loc of LOC.IDS)emit(loc,'NOT_EXECUTED',{reason:'P16_LOC_KM_PILOT_FIRST'});continue;}
+  let facts;
+  try{facts=await locFacts(H,p);}catch(e){emit('PRECONDITION','FAIL',{reason:H.reasonOf(e)});if(p.key==='KM')kmDone=false;continue;}
+  for(const loc of LOC.IDS){
+   const id=L+'.'+p.key+'.'+loc,ref='P16_'+p.key+'_'+loc,cp=H.store().entries[id],v=LOC.judge(loc,facts);
+   if(!H.selects(H.ONLY,id)){emit(loc,'NOT_EXECUTED',{reason:'NOT_SELECTED_FOR_TARGETED_REPLAY'});continue;}
+   if(v.state!=='PASS'){emit(loc,v.state,{reason:v.reason,detail:{matrix:LOC.MATRIX[loc]}});continue;}
+   const proof={loc,detail:v.detail},h=H.sha(proof);
+   if(cp&&H.cpValid(cp,ref,H.sha(cp.proof.fields))){emit(loc,'ACQUIS',{detail:v.detail,checkpoint:'EXISTANT_VALIDE'});continue;}
+   H.store().entries[id]=H.mkCp(id,ref,'lecture PG offre locale (lecture seule)',proof,h);H.saveStore();
+   emit(loc,'PASS',{detail:v.detail,checkpoint:'ENREGISTRE'});
+  }
+  const co=LOC.cohabitation(facts);emit('COHABITATION',co.state,{reason:co.reason,detail:co.detail});
+  const score=LOC.score(rows);H.log('RESULTAT','OFFRE LOCALE '+p.key+' : '+score+'/12 (non certifie au-dela des preuves ci-dessus)');
+  H.report.locScore=Object.assign(H.report.locScore||{},{[p.key]:score});
+  if(p.key==='KM')kmDone=score===12;
+ }
+}
+
 // ===================== P16.5 =====================
 const NETPHONE={KM:'+2693301600',CM:'+237600001600',CG:'+242060001600'};
 async function findNetwork(H,p,text){
@@ -700,4 +757,4 @@ async function run7(H){
  H.report.reserveList={reserves:res.map(x=>({id:x.id,reason:x.reason})),blocked:blk.map(x=>({id:x.id,reason:x.reason})),failed:fl.map(x=>({id:x.id,reason:x.reason}))};
  H.log('RESERVES','P16.7 reserves='+res.length+' bloques='+blk.length+' echecs='+fl.length+' (liste exacte dans report.json > reserveList et P16-consolidated.json)');
 }
-module.exports={run4Ergo,run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile};
+module.exports={run4Loc,run4Ergo,run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile};
