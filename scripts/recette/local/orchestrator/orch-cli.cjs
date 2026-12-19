@@ -44,6 +44,16 @@ function historicalAcquis(perRecipeSteps){
 function main(argv){
  const [cmd,...rest]=argv,out=m=>process.stdout.write(m+'\n');
  switch(cmd){
+  case 'candidate-manifest':{
+   // usage : candidate-manifest --repo <product> --base <sha> --sha <sha> --out <pre.json> ; refuse si le JS du candidat ne passe pas node --check
+   const cand=require('./candidate.cjs');
+   try{
+    const m=cand.manifest({repo:arg(rest,'--repo'),base:arg(rest,'--base'),sha:arg(rest,'--sha')});
+    const errors=cand.precheck({repo:arg(rest,'--repo'),files:Object.keys(m.files)});
+    if(errors.length){out(JSON.stringify({error:'CANDIDATE_SYNTAX_INVALID',errors}));return 2;}
+    fs.writeFileSync(arg(rest,'--out'),JSON.stringify({files:m.files,removed:m.removed},null,1));
+    out(JSON.stringify({files:Object.keys(m.files).length,removed:Object.keys(m.removed).length,excluded:m.excluded.length,migrations:Object.keys(m.files).filter(f=>/^migrations\//.test(f))}));return 0;
+   }catch(e){out(JSON.stringify({error:e.code||'CANDIDATE_MANIFEST_FAILED'}));return 1;}}
   case 'registry':{const t=reg.getTarget(rest[0]);out(JSON.stringify({id:t.id,port:t.http.port,pgPort:t.pg.port,database:t.pg.database,sha:t.sha,fingerprint:t.fingerprint,runtime:t.runtime,service:t.service,supervisorRequired:t.supervisor.required}));return 0;}
   case 'targets':{
    const v=scanBound();

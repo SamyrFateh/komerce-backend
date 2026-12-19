@@ -32,14 +32,16 @@ const RULES=Object.freeze({
  PROVIDER_ACTIVATE_INITIAL:R(OPERATOR,MARKETS,REF_P16,{providers:{update:true}}),
  PROVIDER_SUSPEND:R(OPERATOR,MARKETS,REF_P16,{providers:{update:true}}),
  PROVIDER_ACTIVATE:R(OPERATOR,MARKETS,REF_P16,{providers:{update:true}}),
- ECO_CENTER_OWNER:R(OPERATOR,['KM'],/^P16_KM_ECO_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,{economic_cost_centers:{update:true}}),
+ // Affectation des centres ECO : KM pilote par defaut ; CM/CG seulement sur autorisation explicite du lanceur (garde dans Lots, pas ici).
+ ECO_CENTER_OWNER:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_ECO_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,{economic_cost_centers:{update:true}}),
+ ECO_STEP_VALIDATION:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_ECO_STEP_(charges|coefficient|floor|margin|simulation)(_R\d+)?$/,{market_eco_step_validations:{insert:ONE}}),
  ECO_POLICY:R(OPERATOR,MARKETS,REF_P16,{pricing_market_decision_policy_events:{insert:ONE}}),
  CAPABILITY_GRANT:R(OPERATOR,MARKETS,/^p16\.viewer\.[a-z]{2}@komerce\.test$/,{membership_capabilities:{insert:OPT,update:true}}),
  CAPABILITY_REVOKE:R(OPERATOR,MARKETS,/^p16\.viewer\.[a-z]{2}@komerce\.test$/,{membership_capabilities:{update:true}})
 });
-const READ_ONLY=/^(NEG_|TEAM_READ$|.*_PROJECTION$|.*_REFUSED$|READ_|CHECKPOINTS$|ISOLATION$)/;
+const READ_ONLY=/^(ERGO_|NEG_|TEAM_READ$|.*_PROJECTION$|.*_REFUSED$|READ_|CHECKPOINTS$|ISOLATION$)/;
 const AUDIT=/audit/;
-const kindOf=id=>String(id).split('.').slice(3).join('.').replace(/^ECO_CENTER_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,'ECO_CENTER_OWNER');
+const kindOf=id=>String(id).split('.').slice(3).join('.').replace(/^ECO_CENTER_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,'ECO_CENTER_OWNER').replace(/^ECO_STEP_VALIDATION_(charges|coefficient|floor|margin|simulation)$/,'ECO_STEP_VALIDATION');
 const isWriteKind=k=>Object.hasOwn(RULES,k);
 /** every table that a snapshot must cover for the rules to be enforceable */
 const requiredTables=()=>[...new Set(Object.values(RULES).flatMap(r=>Object.keys(r.tables)))].sort();
