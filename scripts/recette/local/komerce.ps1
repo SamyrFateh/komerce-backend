@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
- [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44','audit-guide','targets','p16','report','evidence','reserves','matrix','families')][string]$Command,
+ [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44','audit-guide','targets','p16','report','evidence','reserves','matrix','families','eco-final')][string]$Command,
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
  [string]$ExpectedFingerprint,
@@ -18,6 +18,8 @@ param(
  [switch]$PinRuntime,
  [switch]$AllowCanonical,
  [switch]$AuthorizeEcoWrite,
+ [ValidatePattern('^$|^(KM|CM|CG)(,(KM|CM|CG))*$')][string]$AuthorizeOwnersFor='',
+ [ValidatePattern('^$|^[a-f0-9]{40}$')][string]$CandidateSha='',
  [string]$EcoPolicyFile='',
  [ValidateSet('','STR')][string]$FallbackCenter='',
  [string]$HistoryReport='',
@@ -48,7 +50,7 @@ try{
  $orch=Join-Path $PSScriptRoot 'orchestrator\orch-cli.cjs'
  Require (Test-Path -LiteralPath $orch) 'LOCAL_RUNNER_FILE_MISSING'
  # B1/B2 : un seul point entree ; les adaptateurs historiques restent lies a M06, aucun croisement
- if($Target -ceq 'P16' -and $Command -notin @('p16','status','resume','plan','targets','report','evidence','reserves','matrix')){throw 'LOCAL_ADAPTER_M06_ONLY'}
+ if($Target -ceq 'P16' -and $Command -notin @('p16','status','resume','plan','targets','report','evidence','reserves','matrix','eco-final')){throw 'LOCAL_ADAPTER_M06_ONLY'}
  if($Command -ceq 'p16' -and $Target -ceq 'M06'){throw 'LOCAL_P16_TARGET_REQUIRED'}
  if($Command -in @('targets','report','evidence','reserves','matrix','families')){
   $oa=@($orch,$Command)
@@ -56,6 +58,48 @@ try{
   if($Command -in @('matrix','families')){$oa+=@('--cache',(Join-Path $root 'cache'))}
   if($Command -ceq 'matrix' -and $Out){$oa+=@('--out',$Out)}
   & $node @oa
+  exit $LASTEXITCODE
+ }
+ if($Command -ceq 'eco-final'){
+  # --- lanceur unique ECO final : candidat GitHub exact (deja checkout par la ligne de commande) -> prevalidation -> sauvegarde -> installation runtime P16 -> qualification ciblee/reprise. M06 exclu. ---
+  Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$') 'LOCAL_ECO_FINAL_SHA_REQUIRED'
+  $repo=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+  Require ($repo -ieq 'D:\Komerce\Promotion-V44') 'LOCAL_ECO_FINAL_REPO_PATH_UNEXPECTED'
+  $baseSha='0ade01eafbffe33576cb7bce5210c47f5756f202'
+  $head=(& git.exe -C $repo rev-parse HEAD);Require ($LASTEXITCODE -eq 0 -and $head -ceq $ExpectedSha) 'LOCAL_ECO_FINAL_HEAD_NOT_CANDIDATE'
+  $dirty=@(& git.exe -C $repo status --porcelain --untracked-files=normal);Require ($LASTEXITCODE -eq 0 -and $dirty.Count -eq 0) 'LOCAL_ECO_FINAL_REPO_DIRTY'
+  & git.exe -C $repo cat-file -e ($baseSha+'^{commit}') 2>$null;Require ($LASTEXITCODE -eq 0) 'LOCAL_ECO_FINAL_BASE_MISSING'
+  $tg=(& $node $orch registry P16)|ConvertFrom-Json;$mg=(& $node $orch registry M06)|ConvertFrom-Json
+  Require ($tg.port -ne $mg.port -and $tg.database -cne $mg.database) 'LOCAL_P16_TARGET_IS_M06'
+  $rt=Join-Path $root $tg.runtime;Require (Test-Path -LiteralPath (Join-Path $rt 'server.js')) 'LOCAL_ECO_FINAL_RUNTIME_MISSING'
+  Require ($null -ne (Get-ScheduledTask -TaskName $tg.service -ErrorAction SilentlyContinue)) 'LOCAL_ECO_FINAL_SUPERVISOR_REQUIRED'
+  $work=Join-Path $cache ('eco-final-'+$ExpectedSha.Substring(0,9));New-Item -ItemType Directory -Force -Path $work|Out-Null
+  $pre=Join-Path $work 'pre.json';$pa=Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs'
+  # 1. prevalidation : manifeste git base..candidat, syntaxe JS, derive du runtime (refus sans ecriture)
+  $m=(& $node $orch candidate-manifest --repo $repo --base $baseSha --sha $ExpectedSha --out $pre)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $m.error) 'LOCAL_ECO_FINAL_MANIFEST_REFUSED'
+  $pl=(& $node $pa plan --pre $pre --worktree $rt --payload $repo)|ConvertFrom-Json
+  if($LASTEXITCODE -ne 0){if($pl.drift){Write-Host ('[ROUGE] fichiers du runtime differents de l etat de base attendu : '+($pl.drift -join ', '))};throw 'LOCAL_ECO_FINAL_RUNTIME_DRIFT'}
+  Write-Host ('[ACQUIS] prevalidation OK : '+$m.files+' fichier(s) a installer, '+$pl.already+' deja a jour, '+$m.migrations.Count+' migration(s) ; M06 non touche')
+  # 2. sauvegarde (fichiers du runtime a ecraser + checkpoints P16) puis installation
+  $bk=Join-Path $work ('backup-'+(Get-Date).ToString('yyyyMMdd-HHmmss'))
+  if($pl.toApply -gt 0){
+   New-Item -ItemType Directory -Force -Path $bk|Out-Null
+   foreach($c in @(Get-ChildItem -LiteralPath $cache -Filter 'p16-checkpoints-*' -ErrorAction SilentlyContinue)){Copy-Item -LiteralPath $c.FullName -Destination (Join-Path $bk 'checkpoints') -Recurse -Force}
+   $ap=(& $node $pa apply --pre $pre --worktree $rt --payload $repo --backup $bk)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $ap.error) 'LOCAL_ECO_FINAL_APPLY_FAILED_ROLLED_BACK'
+   Write-Host ('[ACQUIS] installe : '+$ap.applied.Count+' fichier(s) ; sauvegarde '+$bk)
+   # 3. redemarrage controle du serveur P16 (les migrations en attente s appliquent au demarrage) ; echec = rollback complet
+   try{& (Join-Path $PSScriptRoot 'p16\Install-P16-Supervisor.ps1') -Action Restart}
+   catch{
+    Write-Host '[ROUGE] redemarrage non valide : rollback des fichiers installes' -ForegroundColor Red
+    [void](& $node $pa rollback --pre $pre --worktree $rt --payload $repo --backup $bk)
+    try{& (Join-Path $PSScriptRoot 'p16\Install-P16-Supervisor.ps1') -Action Restart}catch{}
+    throw 'LOCAL_ECO_FINAL_RESTART_FAILED_ROLLED_BACK'
+   }
+  }else{Write-Host '[ACQUIS] runtime deja au niveau du candidat : aucune installation, aucun redemarrage'}
+  # 4. qualification ciblee ECO + ergonomie Chromium 1440/390 ; les acquis sont relus (resume), jamais rejoues
+  $q=@{Command='p16';Target='P16';Mode=$(if($Mode){$Mode}else{'resume'});Scope='P16.4-ECO,P16.4-ERGO';Market=$(if($Market){$Market}else{'KM'});CandidateSha=$ExpectedSha}
+  if($AuthorizeEcoWrite){$q.AuthorizeEcoWrite=$true};if($EcoPolicyFile){$q.EcoPolicyFile=$EcoPolicyFile};if($AuthorizeOwnersFor){$q.AuthorizeOwnersFor=$AuthorizeOwnersFor};if($AcceptInstance){$q.AcceptInstance=$AcceptInstance};if($StepByStep){$q.StepByStep=$true};if($SlowMo){$q.SlowMo=$SlowMo}
+  & $PSCommandPath @q
   exit $LASTEXITCODE
  }
  if($Command -ceq 'p16' -or ($Target -ceq 'P16' -and $Command -in @('status','resume'))){
@@ -66,7 +110,7 @@ try{
   $psi.EnvironmentVariables.Clear()
   $okMode=(($m -ceq 'replay' -and $Only) -or ($m -ceq 'new' -and !$Only) -or ($m -ceq 'resume' -and !$Only) -or ($m -ceq 'readback'))
   Require $okMode 'LOCAL_P16_MODE_ONLY_MISMATCH'
-  Require ($Scope -cmatch '^(all|KM-A|KM-B|P16[.](?:[2-7]|4-ECO)(,P16[.](?:[2-7]|4-ECO))*)$') 'LOCAL_P16_SCOPE_INVALID'
+  Require ($Scope -cmatch '^(all|KM-A|KM-B|P16[.](?:[2-7]|4-ECO|4-ERGO)(,P16[.](?:[2-7]|4-ECO|4-ERGO))*)$') 'LOCAL_P16_SCOPE_INVALID'
   Require (!$AcceptInstance -or $AcceptInstance -cmatch '^[a-f0-9]{24}$') 'LOCAL_P16_ACCEPT_INSTANCE_INVALID'
   $tg=(& $node $orch registry P16)|ConvertFrom-Json;$mg=(& $node $orch registry M06)|ConvertFrom-Json
   Require ($tg.port -ne $mg.port -and $tg.database -cne $mg.database -and $tg.fingerprint -cne $mg.fingerprint) 'LOCAL_P16_TARGET_IS_M06'
@@ -89,7 +133,7 @@ try{
   $m06j=Join-Path $cache ($mg.journalPrefix+$mg.fingerprint)
   function Digest06{if(Test-Path -LiteralPath $m06j){((Get-ChildItem -LiteralPath $m06j -File -Filter '*.json'|Sort-Object Name|ForEach-Object{$_.Name+':'+(Get-FileHash -LiteralPath $_.FullName).Hash}) -join ';')}else{'ABSENT'}}
   $before06=Digest06
-  $lotsAll=@('P16.2','P16.3','P16.4','P16.4-ECO','P16.5','P16.6','P16.7')
+  $lotsAll=@('P16.2','P16.3','P16.4','P16.4-ECO','P16.4-ERGO','P16.5','P16.6','P16.7')
   $sel=if($Scope -ceq 'KM-A'){@('P16.3','P16.4')}elseif($Scope -ceq 'KM-B'){@('P16.5','P16.6','P16.7')}elseif($Scope -ceq 'all'){$lotsAll}else{@($Scope.Split(','))}
   if($Market -ceq 'all'){$mk='GROUPE,KM,CM,CG'}elseif($Market){$mk=$Market}else{$mk='KM'}
   if(!$HistoryReport){$hr=Join-Path $cache 'p16-2026-12-19T01-45-21-657Z-6eb704\report.json';if(Test-Path -LiteralPath $hr){$HistoryReport=$hr}}
@@ -121,6 +165,11 @@ try{
   Require (!$AuthorizeEcoWrite -or ($m -in @('resume','replay','new') -and $EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile))) 'LOCAL_P16_ECO_WRITE_REQUIRES_MODE_AND_POLICY_FILE'
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_WRITE']=$(if($AuthorizeEcoWrite){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_POLICY_FILE']=$EcoPolicyFile
+  # affectation des responsables : KM pilote d'abord ; CM/CG uniquement si le lanceur les autorise explicitement (jamais implicite)
+  Require (!$AuthorizeOwnersFor -or ($AuthorizeEcoWrite -and $EcoPolicyFile)) 'LOCAL_P16_OWNERS_REQUIRE_ECO_WRITE_AND_POLICY_FILE'
+  Require (!$AuthorizeOwnersFor -or $AuthorizeOwnersFor -notmatch '(CM|CG)' -or $AuthorizeOwnersFor -match '^KM(,|$)') 'LOCAL_P16_OWNERS_KM_PILOT_FIRST'
+  $psi.EnvironmentVariables['KOMERCE_P16_ECO_OWNERS_MARKETS']=$AuthorizeOwnersFor
+  $psi.EnvironmentVariables['KOMERCE_P16_CANDIDATE_SHA']=$CandidateSha
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_OWNERS']=$(if($env:KOMERCE_P16_ECO_OWNERS -ceq '1'){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_HISTORY_REPORT']=$HistoryReport
   $psi.EnvironmentVariables['KOMERCE_P16_LISTENER_LOOPBACK']='1'
