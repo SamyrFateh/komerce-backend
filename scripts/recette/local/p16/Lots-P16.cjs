@@ -477,11 +477,18 @@ async function ergoExpand(F){
   if(!n)break;await new Promise(r=>setTimeout(r,700));
  }
 }
-async function ergoDrill(F){
+/** Ateliers natifs profonds : centre consulte -> chaque famille -> premier poste (budget, engagement, charge constatee). Chaque etape est une phase mesuree. */
+async function ergoPhases(F){
+ const nap=ms=>new Promise(r=>setTimeout(r,ms));
+ const phases=[{name:'liste',prep:async()=>{const back=F.locator('.kmc-v7-heading button',{hasText:'Tous les centres'});if(await back.count())await back.first().click();await nap(500);}}];
  const card=F.locator('article.kmc-v7-center-card button',{hasText:/^Consulter/}).first();
- if(!(await card.count()))return;
- await card.click();await new Promise(r=>setTimeout(r,700));
- for(let i=0;i<3;i++){const f=F.locator('button.kmc-v7-family:not([aria-pressed=true])').first();if(!(await f.count()))break;await f.click().catch(()=>{});await new Promise(r=>setTimeout(r,500));}
+ if(!(await card.count()))return phases;
+ phases.push({name:'centre',prep:async()=>{const c=F.locator('article.kmc-v7-center-card button',{hasText:/^Consulter/}).first();if(await c.count())await c.click();await nap(700);}});
+ for(let i=0;i<3;i++)phases.push({name:'famille'+(i+1)+'-poste',prep:async()=>{
+  if(!(await F.locator('.kmc-v7-heading button',{hasText:'Tous les centres'}).count())){const c=F.locator('article.kmc-v7-center-card button',{hasText:/^Consulter/}).first();if(await c.count())await c.click();await nap(700);}
+  const fams=F.locator('button.kmc-v7-family');if(await fams.count()<=i)return false;await fams.nth(i).click().catch(()=>{});await nap(500);
+  const post=F.locator('button.kmc-v7-post-button').first();if(await post.count()){await post.click().catch(()=>{});await nap(600);}}});
+ return phases;
 }
 async function run4Ergo(H){
  const L='P16.4-ERGO',sha=String(H.env.KOMERCE_P16_CANDIDATE_SHA||'').slice(0,12)||'NOSHA';
@@ -501,14 +508,25 @@ async function run4Ergo(H){
     const names=await F0.locator('nav.kmc-v13-nav button').allInnerTexts();
     tabsSeen=names.length;
     for(let i=0;i<names.length;i++){
-     const F=(await H.cockpit(p,false));
-     await F.locator('nav.kmc-v13-nav button').nth(i).click();await new Promise(r=>setTimeout(r,900));
-     if(/Centres/.test(names[i]))await ergoDrill(F);
-     await ergoExpand(F);
-     const m=await F.evaluate(MEASURE),tab=String(names[i]).split('\n')[0].trim();
-     measures.push({viewport:vp.name,tab,...m});
-     await H.page().screenshot({path:path.join(H.dir(),'P16.4-ERGO.'+p.key+'.'+vp.name+'.'+String(i+1)+'.png'),animations:'disabled',fullPage:false}).catch(()=>{});
-     H.log('VERT','ERGO '+p.key+' '+vp.name+' onglet '+(i+1)+'/'+names.length+' « '+tab+' » : '+m.forms.length+' formulaire(s) ouvert(s) et mesure(s)');
+     const tab=String(names[i]).split('\n')[0].trim();
+     const open=async()=>{const F=await H.cockpit(p,false);await F.locator('nav.kmc-v13-nav button').nth(i).click();await new Promise(r=>setTimeout(r,900));return F;};
+     let F=await open();
+     const phases=/Centres/.test(names[i])?await ergoPhases(F):[{name:'onglet',prep:async()=>{}}];
+     for(const ph of phases){
+      // checkpoint par resolution / onglet / phase : seul ce qui a echoue (ou change de candidat) est rejoue
+      const sid=id+'.'+vp.name+'.'+(i+1)+'.'+ph.name,scp=H.store().entries[sid];
+      if(H.MODE==='resume'&&scp&&H.cpValid(scp,ref,H.sha(scp.proof.fields))&&scp.proof.fields.measure){measures.push(scp.proof.fields.measure);H.log('ACQUIS','ERGO '+sid+' relu (checkpoint candidat '+sha+')');continue;}
+      F=await open();
+      if(await ph.prep()===false)continue;
+      await ergoExpand(F);
+      const m=await F.evaluate(MEASURE),one={viewport:vp.name,tab,phase:ph.name,...m};
+      measures.push(one);
+      const sub=ECO.ergoEvaluate([one]);
+      if(!(sub.violations&&sub.violations.length)){const pr={ergo:true,candidate:sha,measure:one};H.store().entries[sid]=H.mkCp(sid,ref,'mesure DOM '+vp.name+' '+tab+' '+ph.name+', zero ecriture',pr,H.sha(pr));H.saveStore();}
+      (H.report.ergoMatrix=H.report.ergoMatrix||[]).push(...m.forms.map(f=>({viewport:vp.name,tab,phase:ph.name,form:f.title||f.sig,cat:f.cat,fields:f.fields.length,minH:Math.min(...f.fields.map(x=>x.h),Infinity),overflow:f.scrollW>f.clientW+1})));
+      await H.page().screenshot({path:path.join(H.dir(),'P16.4-ERGO.'+p.key+'.'+vp.name+'.'+String(i+1)+'.'+ph.name+'.png'),animations:'disabled',fullPage:false}).catch(()=>{});
+      H.log('VERT','ERGO '+p.key+' '+vp.name+' onglet '+(i+1)+'/'+names.length+' « '+tab+' »/'+ph.name+' : '+m.forms.length+' formulaire(s) ouvert(s) et mesure(s)');
+     }
     }
    }
    const after=await H.snapshot(),wrote=Object.keys(after).filter(t=>JSON.stringify(after[t])!==JSON.stringify(before[t]));

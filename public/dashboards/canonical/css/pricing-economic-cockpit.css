@@ -1383,9 +1383,9 @@ body[data-v44-atelier-embedded="1"] .kmc-v13-kpi {min-height:0;align-self:start}
    Champs : --kmc-field-h (tokens.css, 40 px bureau / 44 px mobile) ; valeur actuelle (.kmc-eco-current) distincte de la valeur proposée. */
 form.kmc-eco-form { box-sizing:border-box; min-width:0; max-width:100%; gap:12px; }
 form.kmc-eco-form :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea) {
-  box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:var(--kmc-field-h); padding:8px 10px; border:1px solid var(--kmc-line-strong); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); color:var(--kmc-ink); font:inherit; font-weight:400;
+  box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:var(--kmc-control-h,var(--kmc-field-h)); padding:8px 10px; border:1px solid var(--kmc-line-strong); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); color:var(--kmc-ink); font:inherit; font-weight:400;
 }
-form.kmc-eco-form textarea { min-height:88px; resize:vertical; }
+form.kmc-eco-form textarea { --kmc-control-h:88px; resize:vertical; }
 form.kmc-eco-form input[readonly] { background:var(--kmc-paper); }
 form.kmc-eco-form input[type=checkbox] { width:18px; height:18px; min-height:0; flex:none; accent-color:var(--kmc-blue); vertical-align:middle; }
 form.kmc-eco-form :is(input,select,textarea,button):focus-visible { outline:2px solid var(--kmc-blue); outline-offset:2px; }
