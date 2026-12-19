@@ -75,3 +75,14 @@ test('B23 package : pre-hash multiple (installation B2 ou B2.2) accepte, derive 
  fs.writeFileSync(path.join(w,'f.txt'),'zz');assert.equal(pa.plan({worktree:w,payload:pl,pre}).actions[0].action,'DRIFT');
  fs.writeFileSync(path.join(w,'f.txt'),'v1');assert.equal(pa.plan({worktree:w,payload:pl,pre}).actions[0].action,'APPLY');
 });
+test('B23 package : fichier obsolete retire (sauvegarde, rollback), modifie par l utilisateur = derive',()=>{
+ const pa=require(path.join(ORCH,'package-apply.cjs'));
+ const d=fs.mkdtempSync(path.join(os.tmpdir(),'b23r-')),w=path.join(d,'w'),pl=path.join(d,'p'),bk=path.join(d,'bk');fs.mkdirSync(w);fs.mkdirSync(pl);
+ const h=t=>pa.normHash(Buffer.from(t));fs.writeFileSync(path.join(w,'old.test.js'),'old');
+ const pre={files:{},removed:{'old.test.js':[h('old')]}};
+ assert.equal(pa.plan({worktree:w,payload:pl,pre}).actions[0].action,'REMOVE');
+ pa.apply({worktree:w,payload:pl,pre,backupDir:bk});assert.equal(fs.existsSync(path.join(w,'old.test.js')),false);
+ assert.equal(pa.plan({worktree:w,payload:pl,pre}).actions[0].action,'SKIP_ALREADY_APPLIED');
+ pa.rollback({worktree:w,backupDir:bk});assert.equal(fs.readFileSync(path.join(w,'old.test.js'),'utf8'),'old');
+ fs.writeFileSync(path.join(w,'old.test.js'),'edited');assert.equal(pa.plan({worktree:w,payload:pl,pre}).drift.length,1);
+});

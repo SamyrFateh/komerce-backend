@@ -24,12 +24,16 @@ function plan({worktree,payload,pre}){
   if(cur===h.post)action='SKIP_ALREADY_APPLIED';else if([].concat(h.pre).includes(cur))action='APPLY';else action='DRIFT';
   actions.push({path:rel,action,current:cur,pre:h.pre,post:h.post});
  }
- return {actions,drift:actions.filter(a=>a.action==='DRIFT').map(a=>a.path),toApply:actions.filter(a=>a.action==='APPLY').length};
+ for(const [rel,hs] of Object.entries(pre.removed||{})){
+  safeRel(rel);const cur=hashOf(path.join(worktree,rel));
+  actions.push({path:rel,action:cur===null?'SKIP_ALREADY_APPLIED':[].concat(hs).includes(cur)?'REMOVE':'DRIFT',current:cur,pre:hs,post:null});
+ }
+ return {actions,drift:actions.filter(a=>a.action==='DRIFT').map(a=>a.path),toApply:actions.filter(a=>['APPLY','REMOVE'].includes(a.action)).length};
 }
 function apply({worktree,payload,pre,backupDir}){
  const p=plan({worktree,payload,pre});
  if(p.drift.length)throw bad('PACKAGE_SOURCE_DRIFT',{drift:p.drift});
- const todo=p.actions.filter(a=>a.action==='APPLY');
+ const todo=p.actions.filter(a=>['APPLY','REMOVE'].includes(a.action));
  fs.mkdirSync(backupDir,{recursive:true});
  const record={createdAt:new Date().toISOString(),files:[]};
  for(const a of todo){
@@ -40,7 +44,9 @@ function apply({worktree,payload,pre,backupDir}){
  fs.writeFileSync(path.join(backupDir,'backup.json'),JSON.stringify(record,null,2));
  try{
   for(const a of todo){
-   const dst=path.join(worktree,a.path);fs.mkdirSync(path.dirname(dst),{recursive:true});
+   const dst=path.join(worktree,a.path);
+   if(a.action==='REMOVE'){fs.rmSync(dst);continue;}
+   fs.mkdirSync(path.dirname(dst),{recursive:true});
    fs.copyFileSync(path.join(payload,a.path),dst);
    if(hashOf(dst)!==a.post)throw bad('PACKAGE_POST_HASH_MISMATCH',{path:a.path});
   }
