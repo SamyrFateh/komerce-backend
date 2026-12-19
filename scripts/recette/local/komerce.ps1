@@ -17,6 +17,8 @@ param(
  [ValidatePattern('^$|^all$|^(GROUPE|KM|CM|CG)(,(GROUPE|KM|CM|CG))*$')][string]$Market='',
  [switch]$PinRuntime,
  [switch]$AllowCanonical,
+ [switch]$AuthorizeEcoWrite,
+ [string]$EcoPolicyFile='',
  [ValidateSet('','STR')][string]$FallbackCenter='',
  [string]$HistoryReport='',
  [string]$Recipe='',
@@ -64,7 +66,7 @@ try{
   $psi.EnvironmentVariables.Clear()
   $okMode=(($m -ceq 'replay' -and $Only) -or ($m -ceq 'new' -and !$Only) -or ($m -ceq 'resume' -and !$Only) -or ($m -ceq 'readback'))
   Require $okMode 'LOCAL_P16_MODE_ONLY_MISMATCH'
-  Require ($Scope -cmatch '^(all|KM-A|KM-B|P16[.][2-7](,P16[.][2-7])*)$') 'LOCAL_P16_SCOPE_INVALID'
+  Require ($Scope -cmatch '^(all|KM-A|KM-B|P16[.](?:[2-7]|4-ECO)(,P16[.](?:[2-7]|4-ECO))*)$') 'LOCAL_P16_SCOPE_INVALID'
   Require (!$AcceptInstance -or $AcceptInstance -cmatch '^[a-f0-9]{24}$') 'LOCAL_P16_ACCEPT_INSTANCE_INVALID'
   $tg=(& $node $orch registry P16)|ConvertFrom-Json;$mg=(& $node $orch registry M06)|ConvertFrom-Json
   Require ($tg.port -ne $mg.port -and $tg.database -cne $mg.database -and $tg.fingerprint -cne $mg.fingerprint) 'LOCAL_P16_TARGET_IS_M06'
@@ -87,7 +89,7 @@ try{
   $m06j=Join-Path $cache ($mg.journalPrefix+$mg.fingerprint)
   function Digest06{if(Test-Path -LiteralPath $m06j){((Get-ChildItem -LiteralPath $m06j -File -Filter '*.json'|Sort-Object Name|ForEach-Object{$_.Name+':'+(Get-FileHash -LiteralPath $_.FullName).Hash}) -join ';')}else{'ABSENT'}}
   $before06=Digest06
-  $lotsAll=@('P16.2','P16.3','P16.4','P16.5','P16.6','P16.7')
+  $lotsAll=@('P16.2','P16.3','P16.4','P16.4-ECO','P16.5','P16.6','P16.7')
   $sel=if($Scope -ceq 'KM-A'){@('P16.3','P16.4')}elseif($Scope -ceq 'KM-B'){@('P16.5','P16.6','P16.7')}elseif($Scope -ceq 'all'){$lotsAll}else{@($Scope.Split(','))}
   if($Market -ceq 'all'){$mk='GROUPE,KM,CM,CG'}elseif($Market){$mk=$Market}else{$mk='KM'}
   if(!$HistoryReport){$hr=Join-Path $cache 'p16-2026-12-19T01-45-21-657Z-6eb704\report.json';if(Test-Path -LiteralPath $hr){$HistoryReport=$hr}}
@@ -115,6 +117,10 @@ try{
   $psi.EnvironmentVariables['KOMERCE_P16_PIN_RUNTIME']=$(if($PinRuntime){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_ALLOW_CANONICAL']=$(if($AllowCanonical){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_FALLBACK_CENTER']=$FallbackCenter
+  # P16.4-ECO : ecriture native de politique uniquement sur autorisation explicite ; valeurs fournies par le proprietaire (aucun defaut)
+  Require (!$AuthorizeEcoWrite -or ($m -in @('resume','replay','new') -and $EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile))) 'LOCAL_P16_ECO_WRITE_REQUIRES_MODE_AND_POLICY_FILE'
+  $psi.EnvironmentVariables['KOMERCE_P16_ECO_WRITE']=$(if($AuthorizeEcoWrite){'1'}else{'0'})
+  $psi.EnvironmentVariables['KOMERCE_P16_ECO_POLICY_FILE']=$EcoPolicyFile
   $psi.EnvironmentVariables['KOMERCE_P16_HISTORY_REPORT']=$HistoryReport
   $psi.EnvironmentVariables['KOMERCE_P16_LISTENER_LOOPBACK']='1'
   $psi.EnvironmentVariables['KOMERCE_P16_GUARD']='1'

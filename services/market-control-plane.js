@@ -30,6 +30,7 @@ const { isRelaisRoutable } = require('./routing');
 const { convert, FxError, MINOR_UNITS } = require('./fx-authority');
 const { getCostReferenceReadiness } = require('./economic-cost-reference-service');
 const { getPricePreparation } = require('./market-commercial-price-service');
+const { getCurrentMarketDecisionPolicy, missingEcoAttestations } = require('./pricing-market-decision-policy');
 const { listCentralCollectionModes, paymentOptions } = require('./market-payment-provider-config-service');
 
 const TEAM_GRANT = 'team.grant';
@@ -53,6 +54,7 @@ const GAP_MESSAGES = Object.freeze({
   NO_ROUTABLE_RELAIS: 'Aucun relais actif ne possède une destination exploitable par le routage canonique. Compléter la ville/zone ou la destination du relais.',
   NO_PREPARED_PRICE: 'Aucun prix local positif préparé pour un produit actif dans la devise du marché.',
   NO_ECONOMIC_REFERENCES: 'Le référentiel économique initial du marché est incomplet.',
+  NO_ECONOMIC_POLICY: 'La politique économique du marché n’est pas approuvée : le responsable marché doit la valider (version, justification et validations ECO.03 à ECO.07).',
 });
 
 /** Pure : transforme un instantané en liste d'écarts ordonnée et stable. */
@@ -98,11 +100,18 @@ function computeGaps(snapshot) {
       const missing=snapshot.preparation.economic?.missing||[];
       gaps.push({code:'NO_ECONOMIC_REFERENCES',message:GAP_MESSAGES.NO_ECONOMIC_REFERENCES+(missing.length?' '+missing.join(' ; '):'')});
     }
+    // Obligation d'ouverture ECO.09 : même readiness canonique, aucun second contrôle.
+    // Un instantané sans l'information ne fabrique pas d'écart (comme fx_ready).
+    const policy=snapshot.preparation.economicPolicy;
+    if(policy && policy.ready!==true){
+      const missing=policy.missing||[];
+      gaps.push({code:'NO_ECONOMIC_POLICY',message:GAP_MESSAGES.NO_ECONOMIC_POLICY+(missing.length?' Validations manquantes : '+missing.join(', ')+'.':'')});
+    }
   }
   return gaps;
 }
 
-const PLATFORM_BLOCKERS = new Set(['NO_BUSINESS_TIMEZONE','INVALID_CURRENCY_UNIT','NO_CURRENCY_PARITY','NO_CENTRAL_REFERENT','EMPTY_CEILING','MISSING_AMOUNT_LIMIT','NO_PAYMENT_PROVIDER','NO_CASH_POLICY','NO_ECONOMIC_REFERENCES']);
+const PLATFORM_BLOCKERS = new Set(['NO_BUSINESS_TIMEZONE','INVALID_CURRENCY_UNIT','NO_CURRENCY_PARITY','NO_CENTRAL_REFERENT','EMPTY_CEILING','MISSING_AMOUNT_LIMIT','NO_PAYMENT_PROVIDER','NO_CASH_POLICY','NO_ECONOMIC_REFERENCES','NO_ECONOMIC_POLICY']);
 const OPERATIONS_BLOCKERS = new Set(['NO_ASSIGNMENT','ASSIGNMENT_NOT_ACTIVE','NO_ACTIVE_MEMBERSHIP','NO_TEAM_GRANT_HOLDER','NO_OPERATING_LEAD','NO_RELAIS','NO_ROUTABLE_RELAIS','NO_PREPARED_PRICE']);
 
 function readinessFromGaps(gaps) {
@@ -153,6 +162,15 @@ async function resolveCurrencyReadiness(executor, currency, minorUnit) {
     if (!(error instanceof FxError)) throw error;
     return {fx_ready:false,currency_unit_valid:validUnit,fx_reason:error.code};
   }
+}
+
+// Politique approuvée = politique en vigueur maintenant, avec toutes les validations
+// ECO tracées. Une politique antérieure sans validations ne satisfait jamais l'ouverture.
+async function getEconomicPolicyReadiness(executor,marketId,at=new Date()) {
+  const policy=await getCurrentMarketDecisionPolicy(marketId,{executor,at});
+  if(!policy)return {ready:false,missing:['politique économique'],version:null};
+  const missing=missingEcoAttestations(policy.eco_attestations);
+  return {ready:missing.length===0,missing,version:policy.version};
 }
 
 async function countRoutableRelays(executor,market) {
@@ -237,8 +255,8 @@ async function getControlPlane(executor, marketCode) {
   ];
   const snapshot = { market, assignment, ceiling, team, paymentProviders, cashPolicy, relaisActive, deliveryProof, centralCollectionModes, paymentAvailability };
   if(market.lifecycle_status==='PROVISIONING' && assignment?.status==='ACTIVE'){
-    const [economic,prices,routableRelays]=await Promise.all([getCostReferenceReadiness(db,market.id),getPricePreparation(db,market),countRoutableRelays(db,market)]);
-    snapshot.preparation={economic,prices,routableRelays};
+    const [economic,prices,routableRelays,economicPolicy]=await Promise.all([getCostReferenceReadiness(db,market.id),getPricePreparation(db,market),countRoutableRelays(db,market),getEconomicPolicyReadiness(db,market.id)]);
+    snapshot.preparation={economic,prices,routableRelays,economicPolicy};
   }
   const gaps = computeGaps(snapshot);
   // Choix du transporteur pour l'attestation de livrabilité : fourni uniquement quand la preuve manque
@@ -316,9 +334,9 @@ async function getPreparationChecklist(executor, authorization) {
       item('network','Réseau de relais et destination livrable',['NO_RELAIS','NO_ROUTABLE_RELAIS'],'market'),
       item('payments','Moyens de paiement',['NO_PAYMENT_PROVIDER','NO_CASH_POLICY'],'central'),
       item('commerce','Préparation des prix locaux (brouillons uniquement avant ouverture)',['NO_PREPARED_PRICE'],'market'),
-      item('economic','Raccordement des centres et familles de coûts',['NO_ECONOMIC_REFERENCES'],'central'),
+      item('economic','Raccordement des centres de coûts et politique économique',['NO_ECONOMIC_REFERENCES','NO_ECONOMIC_POLICY'],'central'),
     ],
   };
 }
 
-module.exports = { GAP_MESSAGES, computeGaps, readinessFromGaps, getControlPlane, getExitReadiness, listMarkets, getPreparationChecklist, resolveCurrencyReadiness, countRoutableRelays };
+module.exports = { GAP_MESSAGES, computeGaps, readinessFromGaps, getControlPlane, getExitReadiness, listMarkets, getPreparationChecklist, resolveCurrencyReadiness, countRoutableRelays, getEconomicPolicyReadiness };

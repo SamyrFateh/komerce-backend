@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
- [ValidateSet('Status','Install','Run','Uninstall')][string]$Action='Status'
+ [ValidateSet('Status','Install','Run','Uninstall','Stop','Restart')][string]$Action='Status'
 )
 # Superviseur P16 (reserve R04). Reserve a la cible P16 : refuse toute autre cible. Idempotent. Aucun secret ecrit sur disque :
 # le mot de passe PostgreSQL est lu dans le coffre DPAPI de l'utilisateur au moment du demarrage et place uniquement dans l'environnement du processus fils.
@@ -18,8 +18,39 @@ $runtime=Join-Path $root $tg.runtime
 $home1=Join-Path $env:LOCALAPPDATA 'Komerce\Recette\service-p16'
 $launchFile=Join-Path $home1 'p16-launch.json'
 $vault=Join-Path $env:LOCALAPPDATA 'Komerce\Recette\coffre\postgres.xml'
+$pidFile=Join-Path $home1 'p16-child.json'
 function Listener{@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)}
 function Health{try{$v=Invoke-RestMethod ('http://127.0.0.1:'+$tg.port+'/health/version') -TimeoutSec 5;$v.commit -ceq $tg.sha}catch{$false}}
+# Arret cible : jamais de kill global de node.exe, jamais M06. Le PID suivi (ou, a defaut, le proprietaire du port P16) n'est arrete
+# qu'apres controle d'identite (executable, ligne de commande = server.js du runtime P16) et de port (il doit posseder le listener P16).
+function ChildIdentity([int]$procId){
+ $c=Get-CimInstance Win32_Process -Filter ('ProcessId='+$procId) -ErrorAction SilentlyContinue
+ if($c -and $c.ExecutablePath -ieq $node -and $c.CommandLine -and $c.CommandLine.IndexOf((Join-Path $runtime 'server.js'),[StringComparison]::OrdinalIgnoreCase) -ge 0){$c}else{$null}
+}
+function StopChild{
+ Require ($tg.port -ne $mg.port) 'LOCAL_SUPERVISOR_TARGET_IS_M06'
+ $t=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+ if($t -and $t.State -eq 'Running'){Stop-ScheduledTask -TaskName $name}
+ $target=$null
+ if(Test-Path -LiteralPath $pidFile){
+  $rec=Get-Content -LiteralPath $pidFile -Raw|ConvertFrom-Json
+  $gp=Get-Process -Id ([int]$rec.pid) -ErrorAction SilentlyContinue
+  if($gp -and $gp.StartTime.ToString('o') -ceq $rec.started -and (ChildIdentity ([int]$rec.pid))){$target=[int]$rec.pid}
+ }
+ if(!$target){foreach($o in @(Listener|ForEach-Object{$_.OwningProcess}|Select-Object -Unique)){if(ChildIdentity ([int]$o)){$target=[int]$o}}}
+ if(!$target){
+  Require ((Listener).Count -eq 0) 'LOCAL_SUPERVISOR_LISTENER_NOT_P16_RUNTIME'
+  Write-Host '[ACQUIS] aucun processus P16 a arreter (port libre)'
+  return $null
+ }
+ Require (@(Listener|Where-Object{$_.OwningProcess -eq $target}).Count -gt 0) 'LOCAL_SUPERVISOR_PID_DOES_NOT_OWN_P16_PORT'
+ Stop-Process -Id $target -Force
+ $dl=(Get-Date).AddSeconds(30);while((Listener).Count -gt 0 -and (Get-Date) -lt $dl){Start-Sleep -Milliseconds 500}
+ Require ((Listener).Count -eq 0) 'LOCAL_SUPERVISOR_PORT_NOT_RELEASED'
+ Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
+ Write-Host ('[OK] processus enfant P16 PID '+$target+' arrete (cible, identite et port controles)')
+ return $target
+}
 switch($Action){
  'Status'{
   $t=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
@@ -56,11 +87,23 @@ switch($Action){
     $psi.EnvironmentVariables['DATABASE_URL']='postgres://postgres:'+[Uri]::EscapeDataString($cred.GetNetworkCredential().Password)+'@127.0.0.1:'+$tg.pgPort+'/'+$tg.database
     $psi.Arguments=($cfg.commandLine.Substring($cfg.commandLine.IndexOf('.exe')+4).TrimStart('"',' '))
     $p=[Diagnostics.Process]::Start($psi);$cred=$null
+    ([ordered]@{pid=$p.Id;started=$p.StartTime.ToString('o');runtime=$cfg.runtime}|ConvertTo-Json)|Set-Content -LiteralPath $pidFile -Encoding UTF8
     Start-Sleep -Seconds 20
     if(!(Health)){try{$p.Kill()}catch{}}
    }
    Start-Sleep -Seconds 30
   }
+ }
+ 'Stop'{[void](StopChild)}
+ 'Restart'{
+  $old=StopChild
+  Require ((Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)) 'LOCAL_SUPERVISOR_TASK_ABSENT'
+  Start-ScheduledTask -TaskName $name
+  $dl=(Get-Date).AddSeconds(120);$new=$null
+  while((Get-Date) -lt $dl -and !$new){Start-Sleep -Seconds 2;$l=Listener;if($l.Count -gt 0 -and (Health)){$o=[int]$l[0].OwningProcess;if(ChildIdentity $o){$new=$o}}}
+  Require ($new) 'LOCAL_SUPERVISOR_RESTART_NOT_VALIDATED'
+  Require (!$old -or $new -ne $old) 'LOCAL_SUPERVISOR_SAME_PID_AFTER_RESTART'
+  Write-Host ('[ACQUIS] nouveau runtime P16 valide : PID '+$new+' (ancien '+$old+'), identite, port '+$tg.port+' et commit '+$tg.sha.Substring(0,9)+' controles')
  }
  'Uninstall'{
   Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue

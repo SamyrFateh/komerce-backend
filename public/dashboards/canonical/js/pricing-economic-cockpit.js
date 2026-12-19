@@ -857,6 +857,32 @@
     return refresh();
   }
 
+  // Progression ECO.01→12 : projection de la lecture serveur, aucun calcul économique ici.
+  function createEcoJourney(doc,actions,navigate){
+    const panel=el(doc,'section','kmc-v6-panel kmc-eco-journey');
+    panel.dataset.ecoJourney='';
+    panel.append(el(doc,'h4','','Parcours économique du marché'));
+    const body=el(doc,'div','');panel.append(body);
+    body.append(el(doc,'p','kmc-v7-coverage','Lecture du parcours…'));
+    Promise.resolve().then(()=>actions.loadEcoJourney()).then(journey=>{
+      const label={DONE:'Fait',TODO:'À faire',BLOCKED:'Bloqué',LATER:'Après ouverture'};
+      const list=el(doc,'ol','kmc-eco-steps');
+      for(const step of journey.steps||[]){
+        const li=el(doc,'li','kmc-eco-step is-'+String(step.status).toLowerCase());
+        li.append(el(doc,'strong','',step.id+' · '+step.label),el(doc,'span','',' — '+(label[step.status]||step.status)+' · '+(step.detail||'')));
+        list.append(li);
+      }
+      const av=journey.availability||{};
+      const next=journey.next_action;
+      const nextButton=next?el(doc,'button','kmc-v7-action','Prochaine action · '+next.step+' '+next.label):null;
+      if(nextButton){nextButton.type='button';nextButton.addEventListener('click',()=>navigate?.(next.tab));}
+      body.replaceChildren(
+        el(doc,'p','kmc-v7-coverage','Progression : '+journey.progress.done+' / '+journey.progress.total+' · Politique '+(av.policy_approved?'approuvée':'non approuvée')+' · Observations '+(av.observations_mature?'mûres':'non mûres')+' · Résultat réel '+(av.real_result_available?'disponible':'non disponible')),
+        ...(nextButton?[nextButton]:[el(doc,'p','kmc-v7-coverage','Aucune action requise.')]),list);
+    }).catch(error=>{body.replaceChildren(el(doc,'p','kmc-v7-coverage','Parcours indisponible : '+error.message));});
+    return panel;
+  }
+
   function createDecisionReview(doc,actions){
     const panel=el(doc,'details','kmc-v6-panel');
     panel.append(el(doc,'summary','','Revue de la politique économique'),
@@ -881,7 +907,7 @@
     function render(){
       for(const [key,btn] of tabs)btn.setAttribute('aria-pressed',String(key===active));
       content.replaceChildren();
-      if(active==='overview'){content.append(createV13Overview(doc,model,select));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
+      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select));content.append(createV13Overview(doc,model,select));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
       else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
       else if(active==='activity'){
         if(model.scope==='GROUP'&&model.hubActivity){
@@ -951,6 +977,7 @@
             mountDecisionReview:root=>workspace.mountDecisionReview({...context,root,document:doc,
               isCurrent:()=>!disposed&&request===generation&&currentModel===model&&root.isConnected===true})
           }:{}),
+          ...(context.requestedMarket?{loadEcoJourney:()=>workspace.jsonRequest(context.fetch,workspace.endpointFor({requestedMarket:context.requestedMarket})+'/eco-journey')}:{}),
           allowedMarkets:options.user?.role==='admin'?(options.adminContext?.access?.allowedMarkets||[]):[],
           mountRefacturation:options.mountRefacturation,
           initialHubActivity:showHubActivity,onHubActivityChange:value=>{showHubActivity=value;},
@@ -973,6 +1000,7 @@
         };
         if(model.preparationOnly){
           content.append(el(doc,'p','kmc-workspace-note','Configuration des référentiels et budgets prévisionnels. Charges constatées et engagements restent fermés avant activation.'));
+          if(actions.loadEcoJourney)content.append(createEcoJourney(doc,actions,key=>{active=key;}));
           content.append(createV7CostCenters(doc,model,actions));
           if(actions.mountDecisionReview)content.append(createDecisionReview(doc,actions));
         }else content.append(createV7V6Tabs(doc,model,active,key=>{active=key;},actions));

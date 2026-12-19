@@ -30,6 +30,7 @@ const { hasPricingGlobalAuthority, requirePricingGlobalAuthority } = require('..
 const workspace = require('../services/pricing-workspace');
 const marketCostAudit = require('../services/cost-component-market-service');
 const marketDecisionPolicy = require('../services/pricing-market-decision-policy');
+const ecoJourney = require('../services/economic-eco-journey');
 const marketDecisionProjection = require('../services/pricing-market-decision-projection');
 const pricingMarketCorridor = require('../services/pricing-market-corridor');
 const forecastPreview = require('../services/pricing-floor-forecast-preview');
@@ -80,8 +81,9 @@ function isPreparationPriceEndpoint(req) {
 
 function isPreparationReferenceEndpoint(req) {
   const path = req.path;
-  if(req.method==='GET')return path==='/cost-centers';
-  return req.method==='POST' && (/^\/cost-centers\/(?:initialize|references)$/.test(path) || /^\/cost-centers\/families\/[^/]+\/posts$/.test(path) || /^\/cost-centers\/posts\/[^/]+\/budget-revisions$/.test(path));
+  // ECO.08 avant ECO.09 : le responsable marche qui detient deja pricing.policy.set approuve sa politique pendant la preparation.
+  if(req.method==='GET')return path==='/cost-centers' || path==='/eco-journey' || path==='/decision' || path==='/decision-policy/history';
+  return req.method==='POST' && (path==='/decision-policy' || path==='/decision-policy/preview' || /^\/cost-centers\/(?:initialize|references)$/.test(path) || /^\/cost-centers\/families\/[^/]+\/posts$/.test(path) || /^\/cost-centers\/posts\/[^/]+\/budget-revisions$/.test(path));
 }
 
 async function resolveRequestedMarket(req, res, next) {
@@ -407,6 +409,13 @@ router.get('/market/:marketCode/decision', requirePricingReadCapability('pricing
   } catch (error) { handleError(error, res, next); }
 });
 
+router.get('/market/:marketCode/eco-journey', requirePricingReadCapability('pricing.read'), async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ market_code: req.workspaceMarket.code, ...(await ecoJourney.readEcoJourney(db, req.workspaceMarket)) });
+  } catch (error) { handleError(error, res, next); }
+});
+
 router.get('/market/:marketCode/decision-policy/history', requirePricingReadCapability('pricing.read'), async (req, res, next) => {
   try {
     res.set('Cache-Control', 'private, no-store');
@@ -417,7 +426,7 @@ router.get('/market/:marketCode/decision-policy/history', requirePricingReadCapa
   } catch (error) { handleError(error, res, next); }
 });
 
-router.post('/market/:marketCode/decision-policy/preview', requirePricingCapability('pricing.policy.set'), async (req, res, next) => {
+router.post('/market/:marketCode/decision-policy/preview', requirePricingCapability('pricing.policy.set',{allowPreparationReference:true}), async (req, res, next) => {
   try {
     res.set('Cache-Control', 'private, no-store');
     res.json(await marketDecisionPolicy.previewMarketDecisionPolicy(
@@ -428,7 +437,7 @@ router.post('/market/:marketCode/decision-policy/preview', requirePricingCapabil
   } catch (error) { handleDecisionPolicyError(error, res, next); }
 });
 
-router.post('/market/:marketCode/decision-policy', requirePricingCapability('pricing.policy.set'), async (req, res, next) => {
+router.post('/market/:marketCode/decision-policy', requirePricingCapability('pricing.policy.set',{allowPreparationReference:true}), async (req, res, next) => {
   try {
     sendAction(
       res,
