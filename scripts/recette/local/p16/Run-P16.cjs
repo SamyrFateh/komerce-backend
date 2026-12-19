@@ -197,8 +197,18 @@ async function cockpit(p,fresh){
   if(ALLOW_CANONICAL)throw new Blocked('P16_CANONICAL_DIRECT_FORBIDDEN');
   // native shell control, chosen by profile (admin : menu finance ; market_operator : menu economy), both leading to destination eco
   const id=ENTRY[actor.role];if(!id)throw new Blocked('P16_PROFILE_HAS_NO_ATELIER_ENTRY:'+actor.role);
-  const eco=page.locator('[data-v44-mock-entry='+id+']').first();
-  try{await eco.waitFor({state:'visible',timeout:20000});}catch(e){throw new Blocked('P16_V44_ENTRY_ABSENT:'+id+':'+actor.role);}
+  const desktop=page.locator('[data-v44-mock-entry='+id+']:visible').first();
+  const menu=page.locator('.km-mobile-bar button[aria-controls="km-mobile-menu"]:visible').first();
+  let eco;
+  try{
+   await desktop.or(menu).first().waitFor({state:'visible',timeout:20000});
+   if(await menu.isVisible()){
+    const dialog=page.locator('#km-mobile-menu');
+    if(!(await dialog.isVisible()))await menu.click();
+    eco=dialog.locator('[data-v44-mobile-entry='+id+']:visible').first();
+   }else eco=desktop;
+   await eco.waitFor({state:'visible',timeout:20000});
+  }catch(e){throw new Blocked('P16_V44_ENTRY_ABSENT:'+id+':'+actor.role+':'+String(e.message).slice(0,200));}
   // native shell scope selector first (Groupe = ALL), so the embedded atelier opens on the exact perimeter
   const outer=page.locator('#market');
   if(await outer.count()&&await outer.first().isVisible()){const want=p.market||'ALL';const has=await outer.first().locator('option[value='+want+']').count();if(has)await outer.first().selectOption(want,{timeout:15000});else if(p.market)throw new Blocked('P16_SHELL_SCOPE_NOT_OFFERED:'+want);}
