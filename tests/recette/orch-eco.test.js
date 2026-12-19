@@ -4,8 +4,9 @@ const L=path.join(__dirname,'..','..','scripts','recette','local'),ORCH=path.joi
 const ECO=require(path.join(ORCH,'eco.cjs')),WL=require(path.join(ORCH,'write-allowlist.cjs')),RSM=require(path.join(ORCH,'resume.cjs'));
 const run=fs.readFileSync(path.join(L,'p16','Run-P16.cjs'),'utf8'),lots=fs.readFileSync(path.join(L,'p16','Lots-P16.cjs'),'utf8');
 const ps=fs.readFileSync(path.join(L,'komerce.ps1'),'utf8'),sup=fs.readFileSync(path.join(L,'p16','Install-P16-Supervisor.ps1'),'utf8');
-const journey=(over={})=>({steps:ECO.IDS.map(id=>({id,status:'DONE',detail:''})),progress:{done:12,total:12},availability:{policy_approved:true},...over});
-const pgOk={policy:{complete:true,effectiveNotFuture:true,version:'V1'},historyCount:1,refusals:true,adjustmentAcquired:true,previewReadOnly:true,revisionPreviewVerified:true,activationControlVerified:true};
+const journey=(over={})=>({steps:ECO.IDS.map(id=>({id,status:'DONE',detail:'',...(ECO.KEY_OF[id]?{proof:{source:'PREPARATION'}}:{})})),progress:{done:12,total:12},availability:{policy_approved:true},...over});
+const prep={justification:'Validation du responsable marche',evidence_ref:'revue://km',recorded_at:'2026-12-19T10:00:00Z'};
+const pgOk={policy:{complete:true,effectiveNotFuture:true,version:'V1'},historyCount:1,historyAppendOnly:true,refusals:true,crossWriteRefused:true,adjustment:{opened:true,openedAt:'2026-12-01T00:00:00Z',revisionsAfterOpening:1},simulationReadOnly:true,revisionPreviewVerified:true,activationControlVerified:true,validations:Object.fromEntries(Object.values(ECO.KEY_OF).map(k=>[k,prep]))};
 const params=()=>({KM:{version:'KM-1',window_days:30,maturity_threshold:0.9,coverage_threshold:1,max_disposition_ratio:0.05,source:'proprietaire',evidence_ref:'decision://km',rationale:'Politique KM validee.',eco_attestations:Object.fromEntries(ECO.ATT.map(k=>[k,'Validation du responsable marche']))}});
 
 test('ECO : 12 controles, KM pilote en premier puis CM/CG',()=>{
@@ -34,9 +35,9 @@ test('ECO : la reserve P16_CANONICAL_DECISION_NOT_READY ne disparait pas sans po
 });
 test('ECO : cas positif — politique approuvee + preuves reelles = 12 PASS ; simulation non verifiee sans ecriture = RESERVE',()=>{
  for(const id of ECO.IDS)assert.equal(ECO.judge(id,{journey:journey(),pg:pgOk}).state,'PASS',id);
- assert.equal(ECO.judge('ECO.07',{journey:journey(),pg:{...pgOk,previewReadOnly:null}}).reason,'P16_ECO_SIMULATION_NOT_VERIFIED_READ_ONLY');
- assert.equal(ECO.judge('ECO.10',{journey:journey(),pg:{...pgOk,adjustmentAcquired:false}}).reason,'P16_ECO_ADJUSTMENT_EVIDENCE_ABSENT');
- assert.equal(ECO.judge('ECO.12',{journey:journey(),pg:{...pgOk,refusals:false}}).reason,'P16_ECO_SCOPE_REFUSAL_NOT_PROVEN');
+ assert.equal(ECO.judge('ECO.07',{journey:journey(),pg:{...pgOk,simulationReadOnly:null}}).reason,'P16_ECO_SIMULATION_NOT_VERIFIED_READ_ONLY');
+ assert.equal(ECO.judge('ECO.10',{journey:journey(),pg:{...pgOk,adjustment:{opened:true,openedAt:'2026-12-01T00:00:00Z',revisionsAfterOpening:0}}}).reason,'P16_ECO_ADJUSTMENT_EVIDENCE_ABSENT');
+ assert.equal(ECO.judge('ECO.12',{journey:journey(),pg:{...pgOk,crossWriteRefused:false}}).reason,'P16_ECO_SCOPE_REFUSAL_NOT_PROVEN');
 });
 test('ECO : avant ouverture ECO.10/11 = NOT_EXECUTED, forme serveur inconnue = FAIL',()=>{
  const j=journey();j.steps.find(s=>s.id==='ECO.10').status='LATER';j.steps.find(s=>s.id==='ECO.11').status='LATER';
@@ -72,7 +73,7 @@ test('ECO : modes readback/resume/replay/new conserves et ECO selectionnable',()
  for(const m of ['readback','resume','replay','new'])assert.ok(RSM.MODES.includes(m),m);
  assert.ok(RSM.selects(['P16.4-ECO'],'P16.4-ECO.KM.ECO_POLICY'));
  assert.match(run,/'P16\.4-ECO'/);assert.match(run,/run4Eco/);assert.match(lots,/run4Eco/);
- assert.match(ps,/P16\[\.\]\(\?:\[2-7\]\|4-ECO\)/);assert.match(ps,/'P16\.4-ECO'/);
+ assert.match(ps,/P16\[\.\]\(\?:\[2-7\]\|4-ECO\|4-ERGO\|4-LOC\)/);assert.match(ps,/'P16\.4-ECO'/);
 });
 test('ECO : ecriture native seulement sur autorisation explicite, mode non readback et fichier proprietaire ; aucun UUID code en dur',()=>{
  assert.match(ps,/LOCAL_P16_ECO_WRITE_REQUIRES_MODE_AND_POLICY_FILE/);assert.match(ps,/KOMERCE_P16_ECO_WRITE/);

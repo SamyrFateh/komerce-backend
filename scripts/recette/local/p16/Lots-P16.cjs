@@ -269,19 +269,36 @@ async function run4(H){
 }
 
 // ===================== P16.4-ECO =====================
-// Politique economique du marche (ECO.01-12) : lecture serveur + PG ; une seule ecriture native (formulaire de politique de la vue d'ensemble),
-// jamais sans -AuthorizeEcoWrite, jamais avec des valeurs inventees (fichier du proprietaire), reprise au premier controle manquant.
+// Politique economique du marche (ECO.01-12) : lecture serveur + PG. Ecritures natives (Chromium, formulaires du cockpit) uniquement avec
+// -AuthorizeEcoWrite : validations preparatoires ECO.03-07 (independantes de l'approbation) puis approbation ECO.08 ; jamais de valeur inventee
+// (fichier du proprietaire), jamais antidate, reprise au premier controle manquant. KM pilote -> CM/CG -> Groupe.
 const ECO=require('../orchestrator/eco.cjs');
+const EKEYS=['charges','coefficient','floor','margin','simulation'],EIDS=['ECO.03','ECO.04','ECO.05','ECO.06','ECO.07'];
 async function ecoGet(H,url){const r=await H.ctx().request.get(H.T.base+url,{maxRedirects:0,timeout:30000});let j=null;try{j=await r.json();}catch{}return {status:r.status(),body:j};}
+async function ecoPost(H,url,data){const r=await H.ctx().request.post(H.T.base+url,{data,headers:{Origin:H.T.base,'content-type':'application/json'},maxRedirects:0,timeout:30000});let j=null;try{j=await r.json();}catch{}return {status:r.status(),body:j};}
 async function ecoPg(H,p){
  const mid=await H.marketId(p.market);
- const {rows}=await H.db.query('SELECT version,eco_attestations,recorded_by,(effective_from<=now()) AS live FROM pricing_market_decision_policy_events WHERE market_id=$1 ORDER BY effective_from DESC,recorded_at DESC,id DESC',[mid]);
+ const {rows}=await H.db.query('SELECT version,eco_attestations,recorded_by,effective_from,recorded_at,(effective_from<=now()) AS live FROM pricing_market_decision_policy_events WHERE market_id=$1 ORDER BY effective_from DESC,recorded_at DESC,id DESC',[mid]);
  const cur=rows.find(r=>r.live)||null;
- return {historyCount:rows.length,recordedBy:cur&&cur.recorded_by,policy:cur&&{version:cur.version,effectiveNotFuture:true,complete:ECO.ATT.every(k=>cur.eco_attestations&&cur.eco_attestations[k]&&cur.eco_attestations[k].validated===true)}};
+ // validations preparatoires (migration 507) : table absente = preuve absente, jamais une erreur masquee
+ const validations={};let validationsTable=true;
+ try{const v=await H.db.query('SELECT DISTINCT ON (step_key) step_key,justification,evidence_ref,observed,recorded_at FROM market_eco_step_validations WHERE market_id=$1 ORDER BY step_key,recorded_at DESC,id DESC',[mid]);for(const x of v.rows)validations[x.step_key]=x;}catch(e){if(e&&e.code==='42P01')validationsTable=false;else throw e;}
+ const lc=(await H.db.query('SELECT lifecycle_status FROM markets WHERE id=$1',[mid])).rows[0];
+ const op=(await H.db.query("SELECT min(occurred_at) AS at FROM market_delegation_audit WHERE market_id=$1 AND action='MARKET_LIFECYCLE_CHANGED' AND payload_after->>'lifecycle_status'='ACTIVE'",[mid])).rows[0];
+ const opened=Boolean(lc&&lc.lifecycle_status==='ACTIVE'),openedAt=op&&op.at||null;
+ let revisionsAfterOpening=0;
+ if(openedAt)revisionsAfterOpening=(await H.db.query('SELECT count(*)::int AS n FROM economic_cost_budget_revisions b JOIN economic_cost_posts po ON po.id=b.post_id JOIN economic_cost_centers c ON c.id=po.center_id WHERE c.market_id=$1 AND b.revision>=2 AND b.recorded_at>$2',[mid,openedAt])).rows[0].n;
+ const budgeted=(await H.db.query('SELECT count(DISTINCT po.id)::int AS n FROM economic_cost_posts po JOIN economic_cost_centers c ON c.id=po.center_id JOIN economic_cost_budget_revisions b ON b.post_id=po.id WHERE c.market_id=$1 AND c.is_active',[mid])).rows[0].n;
+ const backdated=rows.filter(r=>new Date(r.effective_from).getTime()<new Date(r.recorded_at).getTime()-5000).length;
+ return {historyCount:rows.length,historyAppendOnly:backdated===0,recordedBy:cur&&cur.recorded_by,validations,validationsTable,opened,budgetedPosts:budgeted,
+  adjustment:{opened,openedAt,revisionsAfterOpening},
+  policy:cur&&{version:cur.version,effectiveNotFuture:true,complete:ECO.ATT.every(k=>cur.eco_attestations&&cur.eco_attestations[k]&&cur.eco_attestations[k].validated===true)}};
 }
+async function ecoStable(H,p){const pg=await ecoPg(H,p);return JSON.stringify([pg.historyCount,Object.keys(pg.validations).length,Object.values(pg.validations).map(v=>String(v.recorded_at)),pg.adjustment.revisionsAfterOpening]);}
+function ecoFile(H){const f=H.env.KOMERCE_P16_ECO_POLICY_FILE;if(!f)return null;try{return JSON.parse(fs.readFileSync(f,'utf8'));}catch{return false;}}
 function ecoParams(H,market){
- const f=H.env.KOMERCE_P16_ECO_POLICY_FILE;let file=null;
- try{if(f)file=JSON.parse(fs.readFileSync(f,'utf8'));}catch{return {ok:false,reason:'P16_ECO_POLICY_FILE_UNREADABLE'};}
+ const file=ecoFile(H);
+ if(file===false)return {ok:false,reason:'P16_ECO_POLICY_FILE_UNREADABLE'};
  return ECO.policyParams(file,market);
 }
 async function uiEcoPolicy(H,p,params){
@@ -296,77 +313,139 @@ async function uiEcoPolicy(H,p,params){
  for(const k of ECO.ATT){await form.first().locator('[name=eco_'+k+']').check();await form.first().locator('[name=eco_'+k+'_note]').fill(String(params.eco_attestations[k]));}
  return H.submit(form.first(),'Enregistrer la nouvelle politique',/\/decision-policy$/);
 }
+/** ECO.03-07 : validation preparatoire par le formulaire natif du parcours (justification = attestation du proprietaire, preuve = reference du proprietaire). */
+async function uiEcoValidation(H,p,eco,params,key){
+ await H.ensureBrowser();H.cur.market=p.market;
+ const F=await H.cockpit(p,true);
+ await F.locator('nav.kmc-v13-nav button',{hasText:'Vue d’ensemble'}).first().click();
+ const panel=F.locator('[data-eco-journey]').first();await panel.waitFor({timeout:20000});
+ const d=panel.locator('xpath=.//details[./summary[normalize-space()="Valider '+eco+'"]]').first();await d.waitFor({state:'attached',timeout:20000});
+ if(!(await d.evaluate(n=>n.open)))await d.locator('xpath=./summary').click();
+ const form=d.locator('form');
+ await form.locator('[name=justification]').fill(String(params.eco_attestations[key]));
+ await form.locator('[name=evidence_ref]').fill(String(params.evidence_ref));
+ return H.submit(form,'Valider cette étape',/\/eco-validations$/);
+}
 async function ecoOwners(H,p){
- if(p.key!=='KM'||H.env.KOMERCE_P16_ECO_OWNERS!=='1'||H.MODE==='readback')return;
- const uid='1d3c0291-3faf-4cd9-90e5-0fe4937a5735',mid=await H.marketId(p.market);
- H.check(H.T.db==='komerce_p16_test'&&H.T.base==='http://127.0.0.1:3918'&&H.actor().id===uid,'P16_ECO_OWNER_TARGET_MISMATCH');
+ const allowed=ECO.ownerMarkets(H.env.KOMERCE_P16_ECO_OWNERS_MARKETS||(H.env.KOMERCE_P16_ECO_OWNERS==='1'?'KM':''));
+ if(!allowed.includes(p.key)||H.MODE==='readback')return;
+ const gate=ECO.ownerGate({market:p.key,authorizedMarkets:allowed,kmPilotComplete:ECO.firstMissing(H.store().entries,'KM')===null});
+ if(!gate.ok)throw new H.Blocked(gate.reason);
+ const file=ecoFile(H),owner=ECO.ownerUser(file,p.key);
+ if(!owner.ok)throw new H.Blocked(owner.reason);
+ const uid=owner.id,mid=await H.marketId(p.market);
+ H.check(H.T.db==='komerce_p16_test'&&H.T.base==='http://127.0.0.1:3918','P16_ECO_OWNER_TARGET_MISMATCH');
  H.check(await H.authorized(p,uid,mid),'P16_ECO_OWNER_NOT_AUTHORIZED');
  for(const code of ['PUR','LOG','MKT','SAL','SAV','STR']){
   const read=async()=>{const {rows}=await H.db.query('SELECT id,code,label,is_active,responsible_user_id FROM economic_cost_centers WHERE market_id=$1 AND code=$2',[mid,code]);H.check(rows.length===1,'P16_ECO_CENTER_MISSING_'+code);return rows[0];};
-  const c=await read(),ref='P16_KM_ECO_OWNER_'+code,reason='Qualification '+ref;
+  const c=await read(),ref='P16_'+p.key+'_ECO_OWNER_'+code,reason='Qualification '+ref;
   const proof=async()=>{const x=await read();if(!x.is_active||!x.responsible_user_id)return null;H.check(await H.authorized(p,x.responsible_user_id,mid),'P16_ECO_EXISTING_OWNER_FORBIDDEN');const a=await H.db.query("SELECT count(*)::int AS n FROM market_delegation_audit WHERE market_id=$1 AND action='ECONOMIC_COST_REFERENCE_CONFIGURED' AND payload_after->>'kind'='RESPONSIBLE' AND payload_after->>'id'=$2 AND payload_after->>'responsible_user_id'=$3",[mid,x.id,x.responsible_user_id]);H.check(a.rows[0].n>0,'P16_ECO_OWNER_AUDIT_MISSING');return {id:x.id,code,owner:x.responsible_user_id,active:true};};
-  const st=mk(H,p,ECO.LOT,'ECO_CENTER_OWNER',ref,'Affectation '+code,'Activer le centre par affectation du responsable KM autorise.','POST cost-centers/references RESPONSIBLE',{shot:true,reconcile:proof,ui:async()=>{const x=await read();H.check(!x.is_active&&!x.responsible_user_id,'P16_ECO_OWNER_CHANGED');await H.cockpit(p,true);const F=await H.ensureCenter(p,c.label);await H.openDetails(F,'Configurer ce centre');const d=await H.openDetails(F,'Affecter le responsable'),form=d.locator('form');await form.locator('[name=responsibleUserId]').selectOption(uid);await form.locator('[name=reason]').fill(reason);return H.submit(form,'Enregistrer',/\/cost-centers\/references$/);},verify:async()=>{const x=await proof();H.check(x&&x.owner===uid,'P16_ECO_OWNER_VERIFY_FAILED');return x;},pgMsg:'centre actif, responsable et audit verifies'});
-  // Unique step ID; allowlist resolves the final kind segment.
-  st.id=ECO.LOT+'.KM.ECO_CENTER_OWNER_'+code;
+  const st=mk(H,p,ECO.LOT,'ECO_CENTER_OWNER',ref,'Affectation '+code,'Activer le centre par affectation du responsable autorise du marche '+p.key+'.','POST cost-centers/references RESPONSIBLE',{shot:true,reconcile:proof,ui:async()=>{const x=await read();H.check(!x.is_active&&!x.responsible_user_id,'P16_ECO_OWNER_CHANGED');await H.cockpit(p,true);const F=await H.ensureCenter(p,c.label);await H.openDetails(F,'Configurer ce centre');const d=await H.openDetails(F,'Affecter le responsable'),form=d.locator('form');await form.locator('[name=responsibleUserId]').selectOption(uid);await form.locator('[name=reason]').fill(reason);return H.submit(form,'Enregistrer',/\/cost-centers\/references$/);},verify:async()=>{const x=await proof();H.check(x&&x.owner===uid,'P16_ECO_OWNER_VERIFY_FAILED');return x;},pgMsg:'centre actif, responsable et audit verifies'});
+  st.id=ECO.LOT+'.'+p.key+'.ECO_CENTER_OWNER_'+code;
   const result=await step(H,st);if(!result)throw new H.Blocked('P16_ECO_OWNER_STEP_INCOMPLETE_'+code);
  }
 }
 
+/** Structure attendue apres demarrage du runtime : jamais de "demarre donc disponible". Erreur technique explicite, qualification concernee BLOQUEE. */
+const STRUCT_SQL={
+ eco507:"SELECT (to_regclass('public.market_eco_step_validations') IS NOT NULL) AS t, EXISTS(SELECT 1 FROM schema_migrations WHERE filename='507_market_eco_step_validations.sql') AS reg, EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=to_regclass('public.market_eco_step_validations') AND NOT tgisinternal) AS trg",
+ loc508:"SELECT (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='physical_offers' AND column_name IN ('product_id','sku_id'))=2 AS t, EXISTS(SELECT 1 FROM schema_migrations WHERE filename='508_physical_offers_product_link.sql') AS reg, true AS trg",
+ loc477:"SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='local_stock_allocations' AND column_name='restored_at') AS t, EXISTS(SELECT 1 FROM schema_migrations WHERE filename='477_local_stock_allocation_restoration.sql') AS reg, true AS trg"
+};
+async function structureCheck(H,key,tag){
+ try{
+  const r=(await H.db.query(STRUCT_SQL[key])).rows[0];
+  if(r&&r.t===true&&r.reg===true&&r.trg===true)return {ok:true};
+  return {ok:false,reason:'P16_'+tag+'_STRUCTURE_ABSENT_'+(r&&r.t===true?(r.reg===true?'TRIGGER':'REGISTRE'):'TABLE')};
+ }catch(e){return {ok:false,reason:'P16_'+tag+'_BLOCKED_TECH_'+String(e&&e.code||'ERR')};}
+}
 async function run4Eco(H){
  const L=ECO.LOT,authorized=H.env.KOMERCE_P16_ECO_WRITE==='1';
  const markets=ECO.order(H.PERIMS.filter(p=>p.market&&H.sel(p)).map(p=>p.key)).map(k=>H.PERIMS.find(p=>p.key===k));
  const marketRows=[];
  const emit=(p,eco,state,x={})=>{const id=L+'.'+p.key+'.'+eco,r={id,lot:L,perim:p.key,kind:eco,state,...x};H.report.rows.push(r);H.log(state==='PASS'||state==='ACQUIS'?'PASS PG':state,id+(x.reason?' — '+x.reason:''));if(p.market)marketRows.push(r);return r;};
+ let kmStopped=false;
  for(const p of markets){
   H.log('PERIMETRE','=== '+L+' '+p.name+' (politique economique ECO.01-12) ===');
+  // KM pilote d'abord : CM/CG ne sont pas qualifies tant que le pilote KM n'est pas complet
+  if(p.key!=='KM'&&markets.some(m=>m.key==='KM')&&kmStopped){emit(p,'PRECONDITION','NOT_EXECUTED',{reason:'P16_ECO_KM_PILOT_FIRST'});continue;}
   try{
    await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;
    H.log('RUNNING','ECO - ouverture du cockpit natif '+p.key);
    const ecoFrame=await H.cockpit(p,true);
    await ecoFrame.locator('nav.kmc-v13-nav button',{hasText:/Vue/}).first().click();
    H.log('VERT','ECO - vue ensemble native ouverte '+p.key);
+   const st=await structureCheck(H,'eco507','ECO_507');
+   if(!st.ok){emit(p,'STRUCTURE','BLOCKED',{reason:st.reason});if(p.key==='KM')kmStopped=true;continue;}
    await ecoOwners(H,p);
    const ep=pre(p)+'/eco-journey';
    const judgeAll=async()=>{
     const j=await ecoGet(H,ep);H.check(j.status===200,'P16_ECO_JOURNEY_HTTP_'+j.status);
-         const pg=await ecoPg(H,p);
-     H.check(j.body?.market_code===p.market,'P16_ECO_MARKET_SCOPE_MISMATCH');
-     pg.activationControlVerified=j.body?.activation_control?.ready_for_activation===true && j.body?.activation_control?.economic_policy_ready===true;
-     const rival=H.PERIMS.find(x=>x.market&&x.key!==p.key),rr=rival?await ecoGet(H,pre(rival)+'/eco-journey'):{status:403};
+    const pg=await ecoPg(H,p);
+    H.check(j.body?.market_code===p.market,'P16_ECO_MARKET_SCOPE_MISMATCH');
+    pg.activationControlVerified=j.body?.activation_control?.ready_for_activation===true && j.body?.activation_control?.economic_policy_ready===true;
+    // refus croises : lecture ET ecriture (apercu, refuse avant tout effet) sur un autre marche
+    const rival=H.PERIMS.find(x=>x.market&&x.key!==p.key);
+    const rr=rival?await ecoGet(H,pre(rival)+'/eco-journey'):{status:403};
     pg.refusals=[401,403,404].includes(rr.status);
-    pg.adjustmentAcquired=false; // historical budget alone does not prove a post-opening adjustment
-    pg.previewReadOnly=null;
-    const pr=ecoParams(H,p.key);
-    if(H.MODE!=='readback'&&pr.ok&&pg.policy){
-     const n0=pg.historyCount,pv=await H.ctx().request.post(H.T.base+pre(p)+'/decision-policy/preview',{data:{version:String(pr.params.version)+'-preview',window_days:Number(pr.params.window_days),maturity_threshold:Number(pr.params.maturity_threshold),coverage_threshold:Number(pr.params.coverage_threshold),max_disposition_ratio:Number(pr.params.max_disposition_ratio),source:pr.params.source,evidence_ref:pr.params.evidence_ref,rationale:pr.params.rationale},headers:{Origin:H.T.base,'content-type':'application/json'},maxRedirects:0,timeout:30000});
-     let pj=null;try{pj=await pv.json();}catch{}
-     pg.previewReadOnly=pv.status()===200&&pj&&pj.persisted===false&&pj.read_only===true&&(await ecoPg(H,p)).historyCount===n0;
+    const rw=rival?await ecoPost(H,pre(rival)+'/decision-policy/preview',{}):{status:403};
+    pg.crossWriteRefused=[401,403,404].includes(rw.status);
+    pg.simulationReadOnly=null;pg.revisionPreviewVerified=null;
+    const file=ecoFile(H),pr=ecoParams(H,p.key);
+    if(H.MODE!=='readback'&&pr.ok){
+     const before=await ecoStable(H,p);
+     // ECO.07 : simulation tarifaire (scenario fourni par le proprietaire, aucune valeur par defaut), lecture seule du moteur
+     const sim=file&&file[p.key]&&file[p.key].eco_simulation;
+     if(sim&&sim.product_ref){const r=await ecoPost(H,pre(p)+'/simulate-impact',{product_ref:sim.product_ref,overrides:sim.overrides||[]});pg.simulationReadOnly=r.status===200&&r.body&&r.body.result&&r.body.result.persisted===false&&(await ecoStable(H,p))===before;}
+     // ECO.11 : apercu de revision sans mutation (persisted=false, historique inchange)
+     if(pg.policy){const pv=await ecoPost(H,pre(p)+'/decision-policy/preview',{version:String(pr.params.version)+'-preview',window_days:Number(pr.params.window_days),maturity_threshold:Number(pr.params.maturity_threshold),coverage_threshold:Number(pr.params.coverage_threshold),max_disposition_ratio:Number(pr.params.max_disposition_ratio),source:pr.params.source,evidence_ref:pr.params.evidence_ref,rationale:pr.params.rationale});
+      pg.revisionPreviewVerified=pv.status===200&&pv.body&&pv.body.persisted===false&&pv.body.read_only===true&&(await ecoStable(H,p))===before;}
     }
     return {journey:j.body,pg};
    };
    let ev=await judgeAll();
-   const policyStep=mk(H,p,L,'ECO_POLICY','P16_'+p.key+'_ECO_POLICY'+(H.rs?'_R'+H.rs:''),'approbation de la politique economique du marche','Le responsable marche valide les diagnostics ECO.02 a ECO.07 et approuve une version de politique ; elle n\'est jamais antidatee.','POST decision-policy (formulaire natif de la vue d\'ensemble, pricing.policy.set)',{shot:true,
+   const policyStep=mk(H,p,L,'ECO_POLICY','P16_'+p.key+'_ECO_POLICY'+(H.rs?'_R'+H.rs:''),'approbation de la politique economique du marche','Le responsable marche approuve une version de politique reprenant les validations ECO.02 a ECO.07 ; elle n\'est jamais antidatee.','POST decision-policy (formulaire natif de la vue d\'ensemble, pricing.policy.set)',{shot:true,
     reconcile:async()=>{const pg=await ecoPg(H,p);return pg.policy&&pg.policy.complete?{market:p.key,version:pg.policy.version,complete:true}:null;},
     ui:async()=>{const pr=ecoParams(H,p.key);if(!pr.ok)throw Object.assign(new Error(pr.reason),{p16:pr.reason,blocked:true});return uiEcoPolicy(H,p,pr.params);},
     verify:async()=>{const pg=await ecoPg(H,p);H.check(pg.policy&&pg.policy.complete,'P16_ECO_POLICY_PG_INCOMPLETE');const j=await ecoGet(H,ep);H.check(j.body&&j.body.availability&&j.body.availability.policy_approved===true,'P16_ECO_POLICY_NOT_SEEN_BY_SERVER');return {market:p.key,version:pg.policy.version,complete:true};},pgMsg:'politique approuvee relue en PG et par le serveur'});
+   // validation preparatoire d'une etape ECO.03-07 (independante de l'approbation) : ecriture native unique, fixture P16, preuve relue en PG
+   const prepStep=(eco,key)=>{const params=ecoParams(H,p.key).params,ref='P16_'+p.key+'_ECO_STEP_'+key+(H.rs?'_R'+H.rs:'');
+    const read=async()=>{const pg=await ecoPg(H,p);const v=pg.validations[key];return v&&v.justification===String(params.eco_attestations[key]).trim()&&v.evidence_ref===String(params.evidence_ref).trim()?{market:p.key,step:key,recorded_at:String(v.recorded_at)}:null;};
+    const st=mk(H,p,L,'ECO_STEP_VALIDATION_'+key,ref,'validation preparatoire '+eco+' ('+key+')','Le responsable marche valide une etape preparatoire sur la base des faits observes ; elle ne vaut pas approbation de la politique (ECO.08).','POST eco-validations (formulaire natif du parcours, pricing.policy.set)',{shot:true,reconcile:read,ui:()=>uiEcoValidation(H,p,eco,params,key),verify:async()=>{const x=await read();H.check(x,'P16_ECO_VALIDATION_PG_MISSING');return x;},pgMsg:'validation preparatoire relue en PG'});
+    st.id=L+'.'+p.key+'.ECO_STEP_VALIDATION_'+key;return st;};
    const ctl=async eco=>{
-    const v=ECO.judge(eco,ev),ref='P16_'+p.key+'_'+eco+(H.rs?'_R'+H.rs:''),id=L+'.'+p.key+'.'+eco,cp=H.store().entries[id];
+    const v=ECO.judge(eco,{journey:ev.journey,pg:ev.pg}),ref='P16_'+p.key+'_'+eco+(H.rs?'_R'+H.rs:''),id=L+'.'+p.key+'.'+eco,cp=H.store().entries[id];
     if(v.state!=='PASS')return emit(p,eco,v.state,{reason:v.reason,detail:v.detail});
     const proof={eco,detail:v.detail||null},h=H.sha(proof);
     if(cp&&H.cpValid(cp,ref,H.sha(cp.proof.fields)))return emit(p,eco,'ACQUIS',{detail:v.detail,checkpoint:'EXISTANT_VALIDE'});
-    H.store().entries[id]=H.mkCp(id,ref,'GET eco-journey + lecture PG politique',proof,h);H.saveStore();
+    H.store().entries[id]=H.mkCp(id,ref,'GET eco-journey + lecture PG politique et validations',proof,h);H.saveStore();
     return emit(p,eco,'PASS',{detail:v.detail,checkpoint:'ENREGISTRE'});
    };
    await ctl('ECO.01');await ctl('ECO.02');
+   // ECO.03-07 : preuves preparatoires d'abord (avant et independamment de l'approbation)
+   const owners=H.env.KOMERCE_P16_ECO_OWNERS==='1'||Boolean(H.env.KOMERCE_P16_ECO_OWNERS_MARKETS);
+   if(authorized&&!owners&&H.MODE!=='readback'){
+    const pr=ecoParams(H,p.key);
+    if(!pr.ok)emit(p,'ECO_STEP_VALIDATION','BLOCKED',{reason:pr.reason});
+    else for(let i=0;i<EKEYS.length;i++){
+     const key=EKEYS[i],eco=EIDS[i];
+     if(ev.pg.validations[key]&&ev.journey.steps.find(s=>s.id===eco).status==='DONE')continue;
+     if(!ev.pg.validationsTable){emit(p,'ECO_STEP_VALIDATION','BLOCKED',{reason:'P16_ECO_MIGRATION_507_ABSENT'});break;}
+     if(key==='charges'&&ev.pg.budgetedPosts===0){emit(p,eco,'RESERVE',{reason:'P16_ECO_CHARGES_NO_OBSERVED_BUDGET'});continue;}
+     if(!ev.pg.validations[key]){await step(H,prepStep(eco,key));ev=await judgeAll();}
+    }
+   }
    // ecriture native : uniquement mode autorise, objet absent, fixture P16 ; sinon etat explicite (la reserve n'est jamais levee artificiellement)
    const existing=await policyStep.reconcile();
-   if(H.env.KOMERCE_P16_ECO_OWNERS==='1'&&!existing)emit(p,'ECO_POLICY','NOT_EXECUTED',{reason:'OWNER_ONLY_RUN'});
+   if(owners&&!existing)emit(p,'ECO_POLICY','NOT_EXECUTED',{reason:'OWNER_ONLY_RUN'});
    else if(!existing&&!authorized&&H.MODE!=='readback')emit(p,'ECO_POLICY','NOT_EXECUTED',{reason:'P16_ECO_WRITE_NOT_AUTHORIZED'});
    else if(!existing&&authorized&&!ecoParams(H,p.key).ok)emit(p,'ECO_POLICY','BLOCKED',{reason:ecoParams(H,p.key).reason});
+   else if(!existing&&H.MODE==='readback')emit(p,'ECO_POLICY','NOT_EXECUTED',{reason:'READBACK_NO_WRITE'});
    else{await step(H,policyStep);ev=await judgeAll();}
    for(const eco of ECO.IDS.slice(2))await ctl(eco);
   }catch(e){const r=H.reasonOf(e);emit(p,'PRECONDITION',e.blocked||/^P16_(NO_|PREREQ|ACTOR|COCKPIT)/.test(r)?'BLOCKED':'FAIL',{reason:r});}
   finally{await H.switchActor(null);}
+  if(p.key==='KM'&&ECO.firstMissing(H.store().entries,'KM')!==null)kmStopped=true;
  }
  // Groupe : perimetre propre (lecture centrale), consolidation des seules lignes marches deja jugees
  const g=H.PERIMS.find(x=>x.market===null);
@@ -376,6 +455,273 @@ async function run4Eco(H){
    const gv=ECO.groupVerdict(marketRows);
    if(r.status!==200)emit(g,'CONSOLIDATION','BLOCKED',{reason:'P16_ECO_GROUP_READ_'+r.status});else emit(g,'CONSOLIDATION',gv.state,{reason:gv.reason,detail:gv.detail});
   }catch(e){emit(g,'CONSOLIDATION','FAIL',{reason:H.reasonOf(e)});}
+ }
+}
+
+// ===================== P16.4-ERGO =====================
+// Qualification ergonomique Chromium visible 1440/390 : ouverture effective des formulaires economiques, mesures DOM (hauteur des champs,
+// scrollWidth <= clientWidth), captures. Zero ecriture metier : reseau en lecture seule (cur.readOnly) + snapshot PG avant/apres identique.
+const MEASURE=()=>{
+ const vis=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>0&&r.height>0&&c.visibility!=='hidden'&&c.display!=='none';};
+ const forms=[...document.querySelectorAll('form')].filter(vis).map(f=>{
+  const sum=f.closest('details')&&f.closest('details').querySelector(':scope > summary'),h=f.querySelector('h4,legend');
+  return {cat:f.dataset.ecoCategory||'',sig:[...f.querySelectorAll('[name]')].map(i=>i.name).filter(Boolean).join(','),title:((sum&&sum.textContent)||(h&&h.textContent)||'').trim().slice(0,90),text:(f.innerText||'').replace(/\s+/g,' ').slice(0,240),
+   scrollW:f.scrollWidth,clientW:f.clientWidth,
+   fields:[...f.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea,button')].filter(vis).map(e=>({n:(e.name||e.textContent||e.tagName).trim().slice(0,40),t:e.tagName.toLowerCase(),h:Math.round(e.getBoundingClientRect().height*10)/10}))};});
+ return {doc:{sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth},forms};
+};
+async function ergoExpand(F){
+ // ouverture effective : clic natif sur chaque resume visible ferme, plusieurs passes (les sous-sections se montent a l'ouverture)
+ for(let i=0;i<4;i++){
+  const n=await F.evaluate(()=>{let c=0;document.querySelectorAll('details:not([open]) > summary').forEach(s=>{const r=s.getBoundingClientRect();if(r.width>0&&r.height>0){s.click();c++;}});return c;});
+  if(!n)break;await new Promise(r=>setTimeout(r,700));
+ }
+}
+async function ergoDrill(F){
+ const card=F.locator('article.kmc-v7-center-card button',{hasText:/^Consulter/}).first();
+ if(!(await card.count()))return;
+ await card.click();await new Promise(r=>setTimeout(r,700));
+ for(let i=0;i<3;i++){const f=F.locator('button.kmc-v7-family:not([aria-pressed=true])').first();if(!(await f.count()))break;await f.click().catch(()=>{});await new Promise(r=>setTimeout(r,500));}
+}
+async function run4Ergo(H){
+ const L='P16.4-ERGO',sha=String(H.env.KOMERCE_P16_CANDIDATE_SHA||'').slice(0,12)||'NOSHA';
+ const markets=ECO.order(H.PERIMS.filter(p=>p.market&&H.sel(p)).map(p=>p.key)).map(k=>H.PERIMS.find(p=>p.key===k));
+ for(const p of markets){
+  const id=L+'.'+p.key+'.ERGO_FORMS',ref='P16_'+p.key+'_ERGO_'+sha,cp=H.store().entries[id];
+  const emit=(state,x={})=>{const r={id,lot:L,perim:p.key,kind:'ERGO_FORMS',state,...x};H.report.rows.push(r);H.log(state==='PASS'||state==='ACQUIS'?'PASS PG':state,id+(x.reason?' — '+x.reason:''));return r;};
+  if(!H.selects(H.ONLY,id)){emit('NOT_EXECUTED',{reason:'NOT_SELECTED_FOR_TARGETED_REPLAY'});continue;}
+  if(H.MODE==='resume'&&cp&&H.cpValid(cp,ref,H.sha(cp.proof.fields))){emit('ACQUIS',{checkpoint:'EXISTANT_VALIDE',detail:{candidate:sha}});continue;}
+  H.log('RUNNING',id+' — qualification ergonomique Chromium 1440/390 (lecture seule, candidat '+sha+')');
+  try{
+   await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;H.cur.readOnly=true;
+   const before=await H.snapshot(),blocked0=H.report.networkBlocked.length,measures=[];let tabsSeen=null;
+   for(const vp of ECO.ERGO_VIEWPORTS){
+    await H.page().setViewportSize({width:vp.width,height:vp.height});
+    const F0=await H.cockpit(p,true);
+    const names=await F0.locator('nav.kmc-v13-nav button').allInnerTexts();
+    tabsSeen=names.length;
+    for(let i=0;i<names.length;i++){
+     const F=(await H.cockpit(p,false));
+     await F.locator('nav.kmc-v13-nav button').nth(i).click();await new Promise(r=>setTimeout(r,900));
+     if(/Centres/.test(names[i]))await ergoDrill(F);
+     await ergoExpand(F);
+     const m=await F.evaluate(MEASURE),tab=String(names[i]).split('\n')[0].trim();
+     measures.push({viewport:vp.name,tab,...m});
+     await H.page().screenshot({path:path.join(H.dir(),'P16.4-ERGO.'+p.key+'.'+vp.name+'.'+String(i+1)+'.png'),animations:'disabled',fullPage:false}).catch(()=>{});
+     H.log('VERT','ERGO '+p.key+' '+vp.name+' onglet '+(i+1)+'/'+names.length+' « '+tab+' » : '+m.forms.length+' formulaire(s) ouvert(s) et mesure(s)');
+    }
+   }
+   const after=await H.snapshot(),wrote=Object.keys(after).filter(t=>JSON.stringify(after[t])!==JSON.stringify(before[t]));
+   const writes=H.report.networkBlocked.slice(blocked0).filter(x=>x.method!=='GET'&&x.method!=='HEAD');
+   if(wrote.length||writes.length){emit('FAIL',{reason:'P16_ERGO_BUSINESS_WRITE_DETECTED',detail:{tables:wrote,blockedWrites:writes.length}});continue;}
+   if(tabsSeen!==6){emit('RESERVE',{reason:'P16_ERGO_TABS_NOT_SIX',detail:{tabs:tabsSeen}});continue;}
+   const v=ECO.ergoEvaluate(measures);
+   const detail={candidate:sha,forms:v.forms,fields:v.fields,missing:v.missing,violations:(v.violations||[]).slice(0,40),viewports:ECO.ERGO_VIEWPORTS.map(x=>x.width)};
+   if(v.state==='PASS'){const proof={ergo:true,candidate:sha,forms:v.forms,fields:v.fields};H.store().entries[id]=H.mkCp(id,ref,'mesures DOM Chromium 1440/390, zero ecriture',proof,H.sha(proof));H.saveStore();emit('PASS',{detail,checkpoint:'ENREGISTRE'});}
+   else emit(v.state,{reason:v.reason,detail});
+  }catch(e){const r=H.reasonOf(e);emit(e.blocked?'BLOCKED':'FAIL',{reason:r});await H.failShot(id);}
+  finally{H.cur.readOnly=false;try{await H.page()?.setViewportSize({width:1440,height:900});}catch{}await H.switchActor(null);}
+ }
+}
+
+// ===================== P16.4-LOC =====================
+// Offre locale LOC.01-12 : relecture PG strictement en lecture seule (aucune ecriture, aucun rejeu), KM pilote puis CM/CG, checkpoint par controle.
+// Chaque sonde indisponible ou vide = RESERVE explicite ; rien n'est certifie sans fait observe.
+const LOC=require('../orchestrator/loc.cjs');
+const LOCQ={
+ providers:"SELECT count(*)::int AS n FROM providers WHERE market_id=$1",
+ physicalOffers:"SELECT count(*)::int AS n FROM physical_offers WHERE market_id=$1",
+ stockRows:"SELECT count(*)::int AS n FROM local_stock WHERE market_id=$1",
+ stockProductsActive:"SELECT count(DISTINCT ls.product_id)::int AS n FROM local_stock ls JOIN products p ON p.id=ls.product_id WHERE ls.market_id=$1 AND p.is_active",
+ stockAvailable:"SELECT count(*)::int AS n FROM local_stock WHERE market_id=$1 AND qty_physical>0",
+ economicLots:"SELECT count(*)::int AS n FROM local_stock_economic_lots WHERE market_id=$1",
+ priceDrafts:"SELECT count(*)::int AS n FROM product_market_price_drafts WHERE market_id=$1",
+ priceDraftsWrongCurrency:"SELECT count(*)::int AS n FROM product_market_price_drafts d JOIN markets m ON m.id=d.market_id WHERE d.market_id=$1 AND d.currency<>m.currency",
+ priceApproved:"SELECT count(*)::int AS n FROM product_market_price_drafts WHERE market_id=$1 AND status<>'DRAFT_PENDING_GATE'",
+ exposed:"SELECT ((SELECT count(*) FROM local_stock WHERE market_id=$1 AND commercial_exposure='ENABLED')+(SELECT count(*) FROM physical_offers WHERE market_id=$1 AND commercial_exposure='ENABLED'))::int AS n",
+ localOrderItems:"SELECT count(*)::int AS n FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.market_id=$1 AND oi.fulfillment_source='LOCAL_STOCK'",
+ importOrderItems:"SELECT count(*)::int AS n FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.market_id=$1 AND oi.fulfillment_source='IMPORT'",
+ nullOrigin:"SELECT count(*)::int AS n FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.market_id=$1 AND oi.fulfillment_source IS NULL AND EXISTS (SELECT 1 FROM local_stock_allocations a WHERE a.order_id=o.id)",
+ allocConsumed:"SELECT count(*)::int AS n FROM local_stock_allocations a JOIN local_stock ls ON ls.id=a.local_stock_id WHERE ls.market_id=$1 AND a.consumed_at IS NOT NULL",
+ allocDoubleState:"SELECT count(*)::int AS n FROM local_stock_allocations a JOIN local_stock ls ON ls.id=a.local_stock_id WHERE ls.market_id=$1 AND a.consumed_at IS NOT NULL AND a.released_at IS NOT NULL",
+ auditHidden:"SELECT count(*)::int AS n FROM market_delegation_audit WHERE market_id=$1 AND action IN ('LOCAL_STOCK_HIDDEN','LOCAL_PHYSICAL_OFFER_HIDDEN')",
+ auditExposed:"SELECT count(*)::int AS n FROM market_delegation_audit WHERE market_id=$1 AND action IN ('LOCAL_STOCK_EXPOSED','LOCAL_PHYSICAL_OFFER_EXPOSED')"
+};
+Object.assign(LOCQ,{
+ unqualifiedExposed:"SELECT count(*)::int AS n FROM physical_offers po JOIN providers pr ON pr.id=po.provider_id WHERE po.market_id=$1 AND po.commercial_exposure='ENABLED' AND pr.status<>'active'",
+ importLeak:"SELECT count(*)::int AS n FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.market_id=$1 AND oi.fulfillment_source='LOCAL_STOCK' AND EXISTS (SELECT 1 FROM purchase_lines pl WHERE pl.order_item_id=oi.id)",
+ customsLeak:"SELECT count(*)::int AS n FROM orders o WHERE o.market_id=$1 AND EXISTS (SELECT 1 FROM order_items x WHERE x.order_id=o.id AND x.fulfillment_source='LOCAL_STOCK') AND NOT EXISTS (SELECT 1 FROM order_items y WHERE y.order_id=o.id AND y.fulfillment_source IS DISTINCT FROM 'LOCAL_STOCK') AND EXISTS (SELECT 1 FROM parcels pa JOIN customs_shipment_parcels cp ON cp.parcel_id=pa.id WHERE pa.order_id=o.id)",
+ doubleCount:"SELECT count(*)::int AS n FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.market_id=$1 AND oi.fulfillment_source='LOCAL_STOCK' AND EXISTS (SELECT 1 FROM local_stock_economic_lot_lines l WHERE l.order_item_id=oi.id) AND EXISTS (SELECT 1 FROM purchase_lines pl WHERE pl.order_item_id=oi.id)",
+ decrementExcess:"SELECT count(*)::int AS n FROM (SELECT a.order_id,ls.product_id,sum(a.quantity) FILTER (WHERE a.consumed_at IS NOT NULL AND a.restored_at IS NULL) AS consumed FROM local_stock_allocations a JOIN local_stock ls ON ls.id=a.local_stock_id WHERE ls.market_id=$1 GROUP BY 1,2) c JOIN (SELECT order_id,product_id,sum(quantity) AS q FROM order_items WHERE fulfillment_source='LOCAL_STOCK' GROUP BY 1,2) i ON i.order_id=c.order_id AND i.product_id=c.product_id WHERE c.consumed>i.q",
+ allocReleased:"SELECT count(*)::int AS n FROM local_stock_allocations a JOIN local_stock ls ON ls.id=a.local_stock_id WHERE ls.market_id=$1 AND a.released_at IS NOT NULL",
+ providersActive:"SELECT count(*)::int AS n FROM providers WHERE market_id=$1 AND status='active'",
+ offersCrossMarketProvider:"SELECT count(*)::int AS n FROM physical_offers po JOIN providers pr ON pr.id=po.provider_id WHERE po.market_id=$1 AND pr.market_id<>po.market_id",
+ physicalOffersLinked:"SELECT count(*)::int AS n FROM physical_offers WHERE market_id=$1 AND product_id IS NOT NULL",
+ localPaidOrders:"SELECT count(*)::int AS n FROM orders o WHERE o.market_id=$1 AND o.payment_status='paid' AND EXISTS (SELECT 1 FROM order_items x WHERE x.order_id=o.id AND x.fulfillment_source='LOCAL_STOCK')",
+ localCollected:"SELECT count(*)::int AS n FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.market_id=$1 AND oi.fulfillment_source='LOCAL_STOCK' AND COALESCE(oi.qty_collected,0)>0",
+ localTransportLeak:"SELECT count(*)::int AS n FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.market_id=$1 AND oi.fulfillment_source='LOCAL_STOCK' AND oi.requested_transport_rail IS NOT NULL",
+ localRefundCases:"SELECT count(*)::int AS n FROM refunds r JOIN orders o ON o.id=r.order_id WHERE o.market_id=$1 AND EXISTS (SELECT 1 FROM order_items x WHERE x.order_id=o.id AND x.fulfillment_source='LOCAL_STOCK')",
+ refundExcess:"SELECT count(*)::int AS n FROM (SELECT o.id FROM orders o JOIN refunds r ON r.order_id=o.id WHERE o.market_id=$1 AND EXISTS (SELECT 1 FROM order_items x WHERE x.order_id=o.id AND x.fulfillment_source='LOCAL_STOCK') GROUP BY o.id,o.total_kmf HAVING sum(r.amount_kmf)>o.total_kmf) t",
+ restoreExcess:"SELECT count(*)::int AS n FROM local_stock_allocations a JOIN local_stock ls ON ls.id=a.local_stock_id WHERE ls.market_id=$1 AND a.restored_at IS NOT NULL AND EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=a.order_id AND oi.fulfillment_source='LOCAL_STOCK' AND COALESCE(oi.qty_collected,0)>0)"
+});
+async function locFacts(H,p){
+ const mid=await H.marketId(p.market),probe={},errors={};
+ for(const [k,sql] of Object.entries(LOCQ)){
+  try{probe[k]=(await H.db.query(sql,[mid])).rows[0].n;}catch(e){errors[k]=String(e&&e.code||'ERR');probe[k]=null;}
+ }
+ return {probe,errors};
+}
+const LOCAPI=(p,x)=>'/api/markets/'+p.market+'/local-stock'+(x||'');
+/** Native gestures through the V44 "Offre locale" panel (UI + HTTP + PG proof, checkpoint, resume). Writes: -AuthorizeLocWrite only, owner-provided parameters, P16 market only. */
+function locParams(H,market){
+ const file=ecoFile(H),x=file&&file[market]&&file[market].loc;
+ if(file===false)return {ok:false,reason:'P16_ECO_POLICY_FILE_UNREADABLE'};
+ if(!x||typeof x!=='object')return {ok:false,reason:'P16_LOC_PARAMETERS_NOT_PROVIDED'};
+ for(const k of ['product_id','relais_name','qty_received','proof_ref'])if(x[k]==null||String(x[k]).trim()==='')return {ok:false,reason:'P16_LOC_PARAMETER_MISSING_'+k};
+ if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(x.product_id))||!Number.isInteger(Number(x.qty_received))||Number(x.qty_received)<1)return {ok:false,reason:'P16_LOC_PARAMETER_INVALID'};
+ return {ok:true,params:x};
+}
+function locExtra(x){
+ const po=x.physical_offer,pr=x.price;
+ return {
+  physicalOffer:po&&po.provider_name&&po.title&&String(po.title).trim().length>=3?po:null,
+  price:pr&&Number(pr.amount)>0&&pr.reason&&String(pr.reason).trim().length>=5?pr:null
+ };
+}
+async function locOpenPanel(H,p){
+ await H.ensureBrowser();H.cur.market=p.market;
+ const F=await H.cockpit(p,true);
+ await F.locator('nav.kmc-v13-nav button',{hasText:/Vue/}).first().click();
+ const panel=F.locator('[data-local-offer]').first();await panel.waitFor({timeout:20000});
+ await panel.locator('[data-local-offer-row],[data-local-offer-receipt]').first().waitFor({timeout:20000});
+ return panel;
+}
+async function locAudit(H,mid,actions,pid){
+ return (await H.db.query("SELECT action,occurred_at,payload_after FROM market_delegation_audit WHERE market_id=$1 AND action = ANY($2) AND (payload_after->>'product_id')=$3 ORDER BY occurred_at DESC",[mid,actions,pid])).rows;
+}
+function locSteps(H,p,x,mid){
+ const L=LOC.LOT,pid=String(x.product_id).toLowerCase(),rs=H.rs?'_R'+H.rs:'';
+ const stock=async()=>(await H.db.query('SELECT qty_physical,commercial_exposure FROM local_stock WHERE market_id=$1 AND product_id=$2',[mid,pid])).rows[0]||null;
+ const mkStep=(kind,title,metier,contract,o)=>{const st=mk(H,p,L,kind,'P16_'+p.key+'_'+kind+rs,title,metier,contract,{shot:true,...o});st.id=L+'.'+p.key+'.'+kind;return st;};
+ const receipt=mkStep('LOC_RECEIPT','reception de stock local declaree','Le responsable marche declare la reception physique d\'une offre locale (produit actif, relais du marche, justificatif) ; aucun cout d\'import.','POST local-stock/receipts (local_offer.manage, idempotent)',{
+  reconcile:async()=>{const a=(await locAudit(H,mid,['LOCAL_STOCK_RECEIPT'],pid)).find(r=>r.payload_after&&r.payload_after.proof_ref===String(x.proof_ref).trim());return a?{product_id:pid,proof_ref:x.proof_ref,qty_after:a.payload_after.qty_after}:null;},
+  ui:async()=>{const panel=await locOpenPanel(H,p);const f=panel.locator('form[data-local-offer-receipt]');
+   await f.locator('[name=product_id]').fill(pid);if(x.sku_id)await f.locator('[name=sku_id]').fill(String(x.sku_id));
+   await f.locator('[name=relais_id]').selectOption({label:String(x.relais_name)});await f.locator('[name=qty_received]').fill(String(x.qty_received));await f.locator('[name=proof_ref]').fill(String(x.proof_ref));
+   return H.submit(f,'Enregistrer la réception',/\/local-stock\/receipts$/);},
+  verify:async()=>{const a=(await locAudit(H,mid,['LOCAL_STOCK_RECEIPT'],pid)).find(r=>r.payload_after&&r.payload_after.proof_ref===String(x.proof_ref).trim());H.check(a,'P16_LOC_RECEIPT_AUDIT_MISSING');const s0=await stock();H.check(s0&&s0.qty_physical>=Number(x.qty_received),'P16_LOC_RECEIPT_STOCK_MISSING');return {product_id:pid,proof_ref:x.proof_ref,qty_after:a.payload_after.qty_after};},pgMsg:'reception relue : audit + stock local'});
+ const toggle=(kind,label,want,doneFn)=>mkStep(kind,label,want==='ENABLED'?'Le responsable marche publie l\'offre locale dans le catalogue du marche.':'Le responsable marche suspend l\'offre locale (coupure immediate, reversible).','PUT local-stock/:product/exposure '+want,{
+  reconcile:doneFn,
+  ui:async()=>{const panel=await locOpenPanel(H,p);const row=panel.locator('[data-local-offer-row="'+pid+'"]');
+   const b=row.locator('[data-local-offer-toggle="'+want+'"]');await b.waitFor({timeout:15000});
+   const [resp]=await Promise.all([H.page().waitForResponse(r=>r.request().method()==='PUT'&&/\/local-stock\/[0-9a-f-]{36}\/exposure$/.test(new URL(r.url()).pathname),{timeout:30000}),b.click()]);
+   H.check(resp.status()===200,'P16_HTTP_'+resp.status());return {status:resp.status()};},
+  verify:async()=>{const s0=await stock();H.check(s0&&s0.commercial_exposure===want,'P16_LOC_EXPOSURE_NOT_'+want);return {product_id:pid,exposure:want};},pgMsg:'exposition relue en PG'});
+ const hiddenAfter=async()=>{const a=await locAudit(H,mid,['LOCAL_STOCK_HIDDEN','LOCAL_STOCK_EXPOSED'],pid);return a;};
+ const publish=toggle('LOC_PUBLISH','publication de l\'offre locale','ENABLED',async()=>{const a=await hiddenAfter();return a.some(r=>r.action==='LOCAL_STOCK_EXPOSED')?{product_id:pid,published:true}:null;});
+ const suspend=toggle('LOC_SUSPEND','suspension de l\'offre locale','DISABLED',async()=>{const a=await hiddenAfter();return a.some(r=>r.action==='LOCAL_STOCK_HIDDEN')?{product_id:pid,suspended:true}:null;});
+ const reactivate=toggle('LOC_REACTIVATE','reactivation de l\'offre locale','ENABLED',async()=>{const a=await hiddenAfter(),h=a.find(r=>r.action==='LOCAL_STOCK_HIDDEN'),e=a.find(r=>r.action==='LOCAL_STOCK_EXPOSED');return h&&e&&new Date(e.occurred_at)>new Date(h.occurred_at)?{product_id:pid,reactivated:true}:null;});
+ const ex=locExtra(x);
+ const PO=ex.physicalOffer;
+ const offerRow=async()=>PO?(await H.db.query("SELECT po.id,po.status,po.commercial_exposure,po.product_id,po.sku_id,po.provider_id FROM physical_offers po JOIN providers pr ON pr.id=po.provider_id WHERE po.market_id=$1 AND pr.name=$2 AND lower(btrim(po.title))=lower($3)",[mid,PO.provider_name,String(PO.title).trim()])).rows[0]||null:null;
+ const physicalOffer=PO?mkStep('LOC_PHYSICAL_OFFER','creation de l\'offre physique locale','Le responsable marche cree un brouillon d\'offre physique chez un prestataire qualifie, rattache a un produit exact ; aucun stock, aucune publication.','POST local-offer/physical-offers (local_offer.manage, idempotent)',{
+  reconcile:async()=>{const r=await offerRow();return r?{offer:r.id,status:r.status,exposure:r.commercial_exposure,product_id:r.product_id}:null;},
+  ui:async()=>{const panel=await locOpenPanel(H,p);const f=panel.locator('form[data-local-physical-offer-create]');await f.waitFor({timeout:20000});
+   await f.locator('[name=provider_id]').selectOption({label:String(PO.provider_name)});await f.locator('[name=title]').fill(String(PO.title).trim());await f.locator('[name=product_id]').fill(pid);
+   if(x.sku_id)await f.locator('[name=sku_id]').fill(String(x.sku_id));if(PO.zone)await f.locator('[name=zone]').fill(String(PO.zone));
+   return H.submit(f,'Créer l’offre (brouillon)',/\/local-offer\/physical-offers$/);},
+  verify:async()=>{const r=await offerRow();H.check(r,'P16_LOC_OFFER_NOT_CREATED');H.check(r.status==='draft'&&r.commercial_exposure==='DISABLED','P16_LOC_OFFER_NOT_DRAFT_UNPUBLISHED');H.check(String(r.product_id)===pid,'P16_LOC_OFFER_PRODUCT_MISMATCH');
+   const a=(await H.db.query("SELECT count(*)::int n FROM market_delegation_audit WHERE market_id=$1 AND action='LOCAL_PHYSICAL_OFFER_CREATED' AND payload_after->>'physical_offer_id'=$2",[mid,String(r.id)])).rows[0].n;H.check(a===1,'P16_LOC_OFFER_AUDIT_COUNT_'+a);
+   return {offer:r.id,status:r.status,exposure:r.commercial_exposure,product_id:r.product_id};},pgMsg:'offre physique relue : brouillon, non publiee, produit exact, audit unique'}):null;
+ const PR=ex.price;
+ const productRef=async()=>(await H.db.query('SELECT product_ref FROM products WHERE id=$1',[pid])).rows[0]?.product_ref||null;
+ const draft=async()=>(await H.db.query('SELECT d.amount,d.currency,d.status,m.currency AS market_currency FROM product_market_price_drafts d JOIN markets m ON m.id=d.market_id WHERE d.market_id=$1 AND d.product_id=$2',[mid,pid])).rows[0]||null;
+ const openPricing=async(ref)=>{await H.ensureBrowser();H.cur.market=p.market;await H.page().goto(H.T.base+'/admin/workspaces/pricing?market='+encodeURIComponent(p.market),{waitUntil:'domcontentloaded'});
+  const row=H.page().locator('tr[data-autonomy-row="'+ref+'"]').first();await row.waitFor({timeout:30000});await row.locator('.kmc-autonomy-toggle').click();return row;};
+ const price=PR?mkStep('LOC_PRICE','tarification locale (brouillon)','Le responsable marche fixe le prix de vente local dans la devise du marche ; la decision reste un brouillon soumis au controle economique (plancher, marge, politique ECO).','POST products/:ref/local-price (pricing.decide)',{
+  reconcile:async()=>{const d=await draft();return d&&Number(d.amount)===Number(PR.amount)?{amount:Number(d.amount),currency:d.currency,status:d.status}:null;},
+  ui:async()=>{const ref=await productRef();H.check(ref,'P16_LOC_PRODUCT_REF_MISSING');const row=await openPricing(ref);
+   await row.locator('[data-autonomy-field=amount]').fill(String(PR.amount));await row.locator('[data-autonomy-field=reason]').fill(String(PR.reason).trim());
+   const [resp]=await Promise.all([H.page().waitForResponse(r=>r.request().method()==='POST'&&/\/local-price$/.test(new URL(r.url()).pathname),{timeout:30000}),row.locator('[data-autonomy-action=save]').click()]);
+   H.check(resp.status()>=200&&resp.status()<300,'P16_HTTP_'+resp.status());return {status:resp.status()};},
+  verify:async()=>{const d=await draft();H.check(d,'P16_LOC_PRICE_DRAFT_MISSING');H.check(d.currency===d.market_currency,'P16_LOC_PRICE_NOT_IN_MARKET_CURRENCY');H.check(Number(d.amount)===Number(PR.amount),'P16_LOC_PRICE_AMOUNT_MISMATCH');return {amount:Number(d.amount),currency:d.currency,status:d.status};},pgMsg:'prix local relu : montant et devise du marche'}):null;
+ const approve=PR?mkStep('LOC_APPROVE','approbation du prix local par le profil habilite','Le profil central habilite active le prix apres simulation de la porte economique ; aucune activation sans controle.','POST products/:ref/local-price/activate (pricing.activate + catalog.expose)',{
+  reconcile:async()=>{const d=await draft();return d&&d.status!=='DRAFT_PENDING_GATE'?{amount:Number(d.amount),status:d.status}:null;},
+  ui:async()=>{const ref=await productRef();H.check(ref,'P16_LOC_PRODUCT_REF_MISSING');const row=await openPricing(ref);
+   const b=row.locator('[data-autonomy-action=activate]');await b.waitFor({timeout:15000});
+   const [resp]=await Promise.all([H.page().waitForResponse(r=>r.request().method()==='POST'&&/\/local-price\/activate$/.test(new URL(r.url()).pathname),{timeout:60000}),b.click()]);
+   H.check(resp.status()>=200&&resp.status()<300,'P16_HTTP_'+resp.status());return {status:resp.status()};},
+  verify:async()=>{const d=await draft();H.check(d&&d.status!=='DRAFT_PENDING_GATE','P16_LOC_PRICE_NOT_APPROVED');return {amount:Number(d.amount),status:d.status};},pgMsg:'approbation relue : statut different de DRAFT_PENDING_GATE'}):null;
+ if(approve)approve.profile='admin';
+ return {receipt,publish,suspend,reactivate,stock,physicalOffer,price,approve};
+}
+/** Negative cases : refused by the server, database unchanged (before/after snapshot). */
+async function locNegatives(H,p,mid,emit){
+ const ctx=H.ctx(),base=H.T.base;
+ const call=async(m,url,data)=>{const r=await ctx.request.fetch(base+url,{method:m,data,headers:{Origin:base,'content-type':'application/json','Idempotency-Key':'p16-loc-neg-'+p.key},maxRedirects:0,timeout:30000});return r.status();};
+ const rival=H.PERIMS.find(x=>x.market&&x.key!==p.key);
+ const ZERO=['00000000','0000','4000','8000','000000000000'].join('-');
+ const cases=[
+  ['NEG_INCOMPLETE_OFFER',async()=>call('POST',LOCAPI(p,'/receipts'),{product_id:ZERO,relais_id:ZERO,qty_received:1,proof_ref:''}),[400]],
+  ['NEG_UNAVAILABLE',async()=>call('POST',LOCAPI(p,'/receipts'),{product_id:ZERO,relais_id:ZERO,qty_received:0,proof_ref:'p16-neg'}),[400,422]],
+  ['NEG_PUBLICATION_UNKNOWN_STOCK',async()=>call('PUT',LOCAPI(p,'/'+ZERO+'/exposure'),{commercial_exposure:'ENABLED'}),[404]],
+  ['NEG_PUBLICATION_INVALID_VALUE',async()=>call('PUT',LOCAPI(p,'/'+ZERO+'/exposure'),{commercial_exposure:'MAYBE'}),[400]],
+  ['NEG_CROSS_MARKET',async()=>rival?call('PUT','/api/markets/'+rival.market+'/local-stock/'+ZERO+'/exposure',{commercial_exposure:'ENABLED'}):403,[401,403,404]],
+  ['NEG_MARKET_ID_IN_BODY',async()=>call('PUT',LOCAPI(p,'/'+ZERO+'/exposure'),{commercial_exposure:'ENABLED',market_id:mid}),[400,403]]
+ ];
+ for(const [kind,fn,ok] of cases){
+  const id=LOC.LOT+'.'+p.key+'.'+kind,b=await H.snapshot(),st=await fn(),a=await H.snapshot();
+  const changed=Object.keys(a).filter(t=>JSON.stringify(a[t])!==JSON.stringify(b[t]));
+  if(changed.length)emit(kind,'FAIL',{reason:'P16_LOC_NEGATIVE_CHANGED_DATABASE',detail:{tables:changed}});
+  else emit(kind,ok.includes(st)?'PASS':'FAIL',ok.includes(st)?{detail:{http:st,database:'inchangee'}}:{reason:'P16_LOC_NEGATIVE_UNEXPECTED_HTTP_'+st});
+ }
+}
+async function run4Loc(H){
+ const L=LOC.LOT,authorized=H.env.KOMERCE_P16_LOC_WRITE==='1';
+ const markets=LOC.order(H.PERIMS.filter(p=>p.market&&H.sel(p)).map(p=>p.key)).map(k=>H.PERIMS.find(p=>p.key===k));
+ let kmDone=true;
+ for(const p of markets){
+  H.log('PERIMETRE','=== '+L+' '+p.name+' (offre locale LOC.01-12) ===');
+  const rows=[];
+  const emit=(loc,state,x={})=>{const id=L+'.'+p.key+'.'+loc,r={id,lot:L,perim:p.key,kind:loc,state,...x};H.report.rows.push(r);rows.push(r);H.log(state==='PASS'||state==='ACQUIS'?'PASS PG':state,id+(x.reason?' — '+x.reason:''));return r;};
+  if(p.key!=='KM'&&!kmDone){for(const loc of LOC.IDS)emit(loc,'NOT_EXECUTED',{reason:'P16_LOC_KM_PILOT_FIRST'});continue;}
+  const sc=[await structureCheck(H,'loc508','LOC_508'),await structureCheck(H,'loc477','LOC_477')].find(x=>!x.ok);
+  if(sc){for(const loc of LOC.IDS)emit(loc,'BLOCKED',{reason:sc.reason});emit('COHABITATION','BLOCKED',{reason:sc.reason});if(p.key==='KM')kmDone=false;continue;}
+  try{
+   await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;
+   const mid=await H.marketId(p.market),lp=locParams(H,p.key);
+   // gestes natifs : seulement autorises (-AuthorizeLocWrite), parametres du proprietaire, jamais en readback
+   if(H.MODE!=='readback'&&authorized){
+    if(!lp.ok)emit('LOC_GESTURES','BLOCKED',{reason:lp.reason});
+    else{const g=locSteps(H,p,lp.params,mid);
+     if(!g.physicalOffer)emit('LOC_PHYSICAL_OFFER','BLOCKED',{reason:'P16_LOC_PHYSICAL_OFFER_PARAMETERS_NOT_PROVIDED'});
+     if(!g.price)emit('LOC_PRICE','BLOCKED',{reason:'P16_LOC_PRICE_PARAMETERS_NOT_PROVIDED'});
+     // ordre metier : offre -> reception -> prix -> approbation (profil central) -> publication ; l'approbation change d'acteur puis revient
+     const seq=[g.physicalOffer,g.receipt,g.price,'APPROVE',g.publish,g.suspend,g.reactivate].filter(Boolean);
+     for(const st of seq){
+      if(st==='APPROVE'){if(!g.approve)continue;await H.switchActor(null);const r=await step(H,g.approve);await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;if(!r){emit('LOC_GESTURES','BLOCKED',{reason:'P16_LOC_GESTURE_INCOMPLETE_LOC_APPROVE'});break;}continue;}
+      const r=await step(H,st);if(!r){emit('LOC_GESTURES','BLOCKED',{reason:'P16_LOC_GESTURE_INCOMPLETE_'+st.kind});break;}
+     }}
+   }else emit('LOC_GESTURES','NOT_EXECUTED',{reason:H.MODE==='readback'?'READBACK_NO_WRITE':'P16_LOC_WRITE_NOT_AUTHORIZED'});
+   // cas negatifs (base inchangee) : jamais en readback pur
+   if(H.MODE!=='readback')await locNegatives(H,p,mid,emit);
+  }catch(e){emit('PRECONDITION',e.blocked?'BLOCKED':'FAIL',{reason:H.reasonOf(e)});}
+  finally{await H.switchActor(null);}
+  let facts;
+  try{facts=await locFacts(H,p);}catch(e){emit('PRECONDITION','FAIL',{reason:H.reasonOf(e)});if(p.key==='KM')kmDone=false;continue;}
+  for(const loc of LOC.IDS){
+   const id=L+'.'+p.key+'.'+loc,ref='P16_'+p.key+'_'+loc,cp=H.store().entries[id],v=LOC.judge(loc,facts);
+   if(!H.selects(H.ONLY,id)){emit(loc,'NOT_EXECUTED',{reason:'NOT_SELECTED_FOR_TARGETED_REPLAY'});continue;}
+   if(v.state!=='PASS'){emit(loc,v.state,{reason:v.reason,detail:{matrix:LOC.MATRIX[loc]}});continue;}
+   const proof={loc,detail:v.detail},h=H.sha(proof);
+   if(cp&&H.cpValid(cp,ref,H.sha(cp.proof.fields))){emit(loc,'ACQUIS',{detail:v.detail,checkpoint:'EXISTANT_VALIDE'});continue;}
+   H.store().entries[id]=H.mkCp(id,ref,'lecture PG offre locale',proof,h);H.saveStore();
+   emit(loc,'PASS',{detail:v.detail,checkpoint:'ENREGISTRE'});
+  }
+  const co=LOC.cohabitation(facts);emit('COHABITATION',co.state,{reason:co.reason,detail:co.detail});
+  const score=LOC.score(rows);H.log('RESULTAT','OFFRE LOCALE '+p.key+' : '+score+'/12 (non certifie au-dela des preuves ci-dessus)');
+  H.report.locScore=Object.assign(H.report.locScore||{},{[p.key]:score});
+  if(p.key==='KM')kmDone=score===12;
  }
 }
 
@@ -570,4 +916,4 @@ async function run7(H){
  H.report.reserveList={reserves:res.map(x=>({id:x.id,reason:x.reason})),blocked:blk.map(x=>({id:x.id,reason:x.reason})),failed:fl.map(x=>({id:x.id,reason:x.reason}))};
  H.log('RESERVES','P16.7 reserves='+res.length+' bloques='+blk.length+' echecs='+fl.length+' (liste exacte dans report.json > reserveList et P16-consolidated.json)');
 }
-module.exports={run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile};
+module.exports={run4Loc,run4Ergo,run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile};

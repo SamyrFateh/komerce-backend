@@ -26,7 +26,7 @@ const FAMILIES=Object.freeze([
  F('P16-QUALIF','P16 qualification metier reelle (Groupe/KM/CM/CG)',{target:'P16',match:[/^scripts\/recette\/local\/p16\//,new RegExp('^'+H+'2026-12-19/p16out/'),new RegExp('^'+H+'2026-12-18/P16-')],
   integration:'NATIVE',cmd:'komerce.ps1 p16 -Target P16 -Mode resume|readback|replay|new',reports:'cache/p16-<ts>-<id>/report.json',checkpoints:'cache/p16-checkpoints-<fp>/P16.json',resume:'CHECKPOINTS_DURABLES',interactive:true,
   acquis:{claim:'P16 60/61 controles metier cumules',scope:'KM principalement ; 1 reserve rentabilite'},reserve:'decision de rentabilite sans observations suffisantes ; consolidation historique incomplete'}),
- F('ORCHESTRATOR','Orchestrateur permanent (infrastructure, pas une recette)',{match:[/^scripts\/recette\/local\/(orchestrator\/|komerce\.ps1)/,/^tests\/recette\/orch-/,/^docs\/recette\/handovers\/2026-12-19\/lot-b\//],integration:'OUT',proofKind:'NONE',
+ F('ORCHESTRATOR','Orchestrateur permanent (infrastructure, pas une recette)',{match:[/^scripts\/recette\/local\/(orchestrator\/|komerce\.ps1)/,/^tests\/recette\/orch-/,/^docs\/recette\/handovers\/2026-12-19\/(lot-b\/|LOC-MATRIX\.md$)/],integration:'OUT',proofKind:'NONE',
   justification:'Outillage de pilotage et tests unitaires ; ne produit aucune preuve metier. Teste par node --test.',executableHere:true,notExecutedReason:null}),
  F('P13-M06-FINAL','P13 lot final M06 (audit hors ligne 13 controles + 6 sondes lecture seule)',{match:[new RegExp('^'+H+'2026-12-18/p13out/')],integration:'ADAPTER',proofKind:'REAL',cmd:'p13out/Komerce-P13.ps1 [-Resume] (historique, a copier dans Downloads)',reports:'cache/p13-*',resume:'JOURNAL',
   acquis:{claim:'M06 14/14 technique (P13)',scope:'local M06'}}),

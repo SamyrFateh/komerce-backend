@@ -32,14 +32,23 @@ const RULES=Object.freeze({
  PROVIDER_ACTIVATE_INITIAL:R(OPERATOR,MARKETS,REF_P16,{providers:{update:true}}),
  PROVIDER_SUSPEND:R(OPERATOR,MARKETS,REF_P16,{providers:{update:true}}),
  PROVIDER_ACTIVATE:R(OPERATOR,MARKETS,REF_P16,{providers:{update:true}}),
- ECO_CENTER_OWNER:R(OPERATOR,['KM'],/^P16_KM_ECO_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,{economic_cost_centers:{update:true}}),
+ // Affectation des centres ECO : KM pilote par defaut ; CM/CG seulement sur autorisation explicite du lanceur (garde dans Lots, pas ici).
+ ECO_CENTER_OWNER:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_ECO_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,{economic_cost_centers:{update:true}}),
+ LOC_RECEIPT:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_RECEIPT(_R\d+)?$/,{local_stock:{insert:OPT,update:true}}),
+ LOC_PHYSICAL_OFFER:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_PHYSICAL_OFFER(_R\d+)?$/,{physical_offers:{insert:ONE}}),
+ LOC_PRICE:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_PRICE(_R\d+)?$/,{product_market_price_drafts:{insert:OPT,update:true},product_market_price_draft_events:{insert:ONE}}),
+ LOC_APPROVE:R(ADMIN,MARKETS,/^P16_(KM|CM|CG)_LOC_APPROVE(_R\d+)?$/,{product_market_price_drafts:{update:true},product_market_price_draft_events:{insert:ONE}}),
+ LOC_PUBLISH:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_PUBLISH(_R\d+)?$/,{local_stock:{update:true}}),
+ LOC_SUSPEND:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_SUSPEND(_R\d+)?$/,{local_stock:{update:true}}),
+ LOC_REACTIVATE:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_REACTIVATE(_R\d+)?$/,{local_stock:{update:true}}),
+ ECO_STEP_VALIDATION:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_ECO_STEP_(charges|coefficient|floor|margin|simulation)(_R\d+)?$/,{market_eco_step_validations:{insert:ONE}}),
  ECO_POLICY:R(OPERATOR,MARKETS,REF_P16,{pricing_market_decision_policy_events:{insert:ONE}}),
  CAPABILITY_GRANT:R(OPERATOR,MARKETS,/^p16\.viewer\.[a-z]{2}@komerce\.test$/,{membership_capabilities:{insert:OPT,update:true}}),
  CAPABILITY_REVOKE:R(OPERATOR,MARKETS,/^p16\.viewer\.[a-z]{2}@komerce\.test$/,{membership_capabilities:{update:true}})
 });
-const READ_ONLY=/^(NEG_|TEAM_READ$|.*_PROJECTION$|.*_REFUSED$|READ_|CHECKPOINTS$|ISOLATION$)/;
+const READ_ONLY=/^(ERGO_|NEG_|TEAM_READ$|.*_PROJECTION$|.*_REFUSED$|READ_|CHECKPOINTS$|ISOLATION$)/;
 const AUDIT=/audit/;
-const kindOf=id=>String(id).split('.').slice(3).join('.').replace(/^ECO_CENTER_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,'ECO_CENTER_OWNER');
+const kindOf=id=>String(id).split('.').slice(3).join('.').replace(/^ECO_CENTER_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,'ECO_CENTER_OWNER').replace(/^ECO_STEP_VALIDATION_(charges|coefficient|floor|margin|simulation)$/,'ECO_STEP_VALIDATION');
 const isWriteKind=k=>Object.hasOwn(RULES,k);
 /** every table that a snapshot must cover for the rules to be enforceable */
 const requiredTables=()=>[...new Set(Object.values(RULES).flatMap(r=>Object.keys(r.tables)))].sort();

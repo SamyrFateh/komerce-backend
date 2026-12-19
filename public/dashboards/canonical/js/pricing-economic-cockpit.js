@@ -233,141 +233,145 @@
     render();return host;
   }
 
+  // Kit unique des formulaires économiques internes : champ (libellé métier + unité), valeur actuelle distincte de la valeur
+  // proposée, motif contextualisé, clé d'idempotence et action/retour homogènes. Aucune règle métier ici : le serveur tranche.
+  const ECO_INVALID = Symbol('eco-form-invalid');
+  function createEcoForm(doc,{title=null,submitLabel,okMessage=null,category=null}){
+    const form=el(doc,'form','kmc-v7-budget-form kmc-eco-form');
+    form.dataset.ecoForm='';
+    if(category)form.dataset.ecoCategory=category;
+    if(title)form.append(el(doc,'h4','',title));
+    const submit=el(doc,'button','kmc-v7-action',submitLabel),feedback=el(doc,'p','kmc-v7-coverage');
+    submit.type='submit';feedback.setAttribute('role','status');
+    function field({label,unit=null,name,choices=null,value='',current=null,hint=null,required=true,readOnly=false,maxLength=null,placeholder=''}){
+      const wrap=el(doc,'label','kmc-filter-field',label+(unit?' ('+unit+')':'')),input=el(doc,choices?'select':'input','kmc-filter-control');
+      input.name=name;input.required=required;
+      if(choices){for(const [v,t] of choices){const option=el(doc,'option','',t);option.value=v;input.append(option);}input.value=value!==''?value:choices[0][0];}
+      else{input.value=value;input.placeholder=placeholder;input.readOnly=readOnly;if(maxLength)input.maxLength=maxLength;}
+      wrap.append(input);
+      if(current!=null)wrap.append(el(doc,'small','kmc-eco-current','Valeur actuelle : '+current));
+      if(hint)wrap.append(el(doc,'small','kmc-eco-hint',hint));
+      form.append(wrap);return input;
+    }
+    const reason=context=>field({label:'Motif',name:'reason',hint:context,placeholder:'Justification (3 caractères minimum)'});
+    let key=null,fingerprint=null,busy=false;
+    // Même demande = même clé ; toute modification du corps régénère la clé.
+    function requestKey(body){
+      const next=JSON.stringify(body);if(next!==fingerprint){key=null;fingerprint=next;}
+      if(!key){if(typeof globalThis.crypto?.randomUUID!=='function')return null;key=globalThis.crypto.randomUUID();}
+      return key;
+    }
+    const invalid=message=>{feedback.textContent=message;return ECO_INVALID;};
+    function onSubmit(handler){
+      form.addEventListener('submit',async e=>{
+        e.preventDefault();if(busy)return;
+        busy=true;submit.disabled=true;
+        try{const result=await handler();if(result!==ECO_INVALID&&okMessage)feedback.textContent=okMessage;}
+        catch(error){feedback.textContent=error.message||'Opération refusée.';}
+        finally{busy=false;submit.disabled=false;}
+      });
+    }
+    return {form,field,reason,requestKey,invalid,onSubmit,finish(){form.append(submit,feedback);return form;}};
+  }
+
+  // V7 consultation reads the persistent server model; no business math.
   function createV7ReferenceForm(doc,model,center,kind,actions){
     const labels={CENTER:'Ajouter un centre',FAMILY:'Ajouter une famille',RESOURCE:'Ajouter une ressource',RESPONSIBLE:'Affecter le responsable'};
-    const details=el(doc,'details','kmc-v7-commitment'),form=el(doc,'form','kmc-v7-budget-form');
-    details.append(el(doc,'summary','',labels[kind]),form);
-    function field(label,name,choices){
-      const wrap=el(doc,'label','kmc-filter-field',label),input=el(doc,choices?'select':'input','kmc-filter-control');
-      input.name=name;input.required=true;
-      if(choices){for(const [v,t] of choices){const option=el(doc,'option','',t);option.value=v;input.append(option);}input.value=choices[0][0];}
-      wrap.append(input);form.append(wrap);return input;
-    }
+    const details=el(doc,'details','kmc-v7-commitment');
+    const kit=createEcoForm(doc,{submitLabel:'Enregistrer',category:{CENTER:'CENTRE',FAMILY:'REFERENCE',RESOURCE:'REFERENCE',RESPONSIBLE:'AFFECTATION'}[kind]});
+    details.append(el(doc,'summary','',labels[kind]),kit.form);
+    const noun={CENTER:'du centre',FAMILY:'de la famille',RESOURCE:'de la ressource',RESPONSIBLE:'du centre'}[kind];
     const fields={};
     if(kind==='RESPONSIBLE'){
-      fields.responsibleUserId=field('Responsable','responsibleUserId',[['','Non affecté'],...(model.responsibleCandidates||[]).map(u=>[u.id,u.label||'Responsable'])]);
-      fields.responsibleUserId.required=false;fields.responsibleUserId.value=center.responsible_user_id||'';
+      const candidates=model.responsibleCandidates||[];
+      const holder=candidates.find(u=>u.id===center.responsible_user_id);
+      fields.responsibleUserId=kit.field({label:'Responsable du centre',name:'responsibleUserId',required:false,
+        choices:[['','Non affecté'],...candidates.map(u=>[u.id,u.label||'Responsable'])],value:center.responsible_user_id||'',
+        current:center.responsible_user_id?(holder?.label||'Responsable affecté'):'Non affecté',hint:'Un poste métier = un responsable.'});
     }else{
-      fields.code=field('Code','code');fields.label=field('Libellé','label');
-      if(kind==='RESOURCE')fields.resourceKind=field('Nature','resourceKind');
+      fields.code=kit.field({label:'Code',name:'code',hint:'Majuscules, chiffres et _ ; commence par une lettre.',placeholder:'EX_CODE'});
+      fields.label=kit.field({label:'Libellé',name:'label'});
+      if(kind==='RESOURCE')fields.resourceKind=kit.field({label:'Nature de la ressource',name:'resourceKind'});
     }
-    fields.reason=field('Motif','reason');
-    const submit=el(doc,'button','kmc-v7-action','Enregistrer'),feedback=el(doc,'p','kmc-v7-coverage');
-    submit.type='submit';feedback.setAttribute('role','status');form.append(submit,feedback);
-    let busy=false;
-    form.addEventListener('submit',async e=>{
-      e.preventDefault();if(busy)return;
+    fields.reason=kit.reason('Motif '+noun+(center?.label?' « '+center.label+' »':'')+'.');
+    kit.finish();
+    kit.onSubmit(async()=>{
       const body={kind,centerId:center?.id||null,reason:fields.reason.value.trim()};
       if(kind==='RESPONSIBLE'){
         body.responsibleUserId=fields.responsibleUserId.value||null;body.expectedResponsibleUserId=center.responsible_user_id||null;
       }else{
         body.code=fields.code.value.trim().toUpperCase();body.label=fields.label.value.trim();
         if(kind==='RESOURCE')body.resourceKind=fields.resourceKind.value.trim();
-        if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(body.code)||!body.label||(kind==='RESOURCE'&&!body.resourceKind)){feedback.textContent='Référence invalide.';return;}
+        if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(body.code)||!body.label||(kind==='RESOURCE'&&!body.resourceKind))return kit.invalid('Référence invalide.');
       }
-      if(body.reason.length<3){feedback.textContent='Motif obligatoire.';return;}
-      busy=true;submit.disabled=true;
-      try{await actions.configureReference(body);}catch(error){feedback.textContent=error.message||'Opération refusée.';}finally{busy=false;submit.disabled=false;}
+      if(body.reason.length<3)return kit.invalid('Motif obligatoire.');
+      await actions.configureReference(body);
     });
     return details;
   }
 
   function createV7PostForm(doc,model,family,resources,actions){
-    const details=el(doc,'details','kmc-v7-commitment'),form=el(doc,'form','kmc-v7-budget-form');
-    details.append(el(doc,'summary','','Ajouter un poste'),form);
-    function field(label,name,choices){
-      const wrap=el(doc,'label','kmc-filter-field',label),input=el(doc,choices?'select':'input','kmc-filter-control');
-      input.name=name;input.required=true;
-      if(choices)for(const [value,title] of choices){const option=el(doc,'option','',title);option.value=value;input.append(option);}
-      if(choices)input.value=choices[0][0];
-      wrap.append(input);form.append(wrap);return input;
-    }
-    const label=field('Libellé','label'),code=field('Code','code'),nature=field('Nature','economicNature',[['FIXED','Fixe'],['VARIABLE','Variable'],['MIXED','Mixte']]);
-    const perimeter=field('Attribution','allocationPerimeter',model.scope==='GROUP'?[['MUTUALIZED','Mutualisé'],['DIRECT','Direct']]:[['DIRECT','Direct'],['MUTUALIZED','Mutualisé']]);
-    const basis=field('Clé d’imputation','allocationBasis');
-    const source=field('Source du réel','source',[['CANONICAL_SOURCE','Source métier propriétaire (pas de ressaisie)'],['STRUCTURE','Journal des charges de structure']]);
-    const resource=field('Ressource','resourceId',[['','Non renseignée'],...resources.map(r=>[r.id,r.label])]);resource.required=false;
-    const reason=field('Motif','reason'),submit=el(doc,'button','kmc-v7-action','Créer le poste'),feedback=el(doc,'p','kmc-v7-coverage');
-    submit.type='submit';feedback.setAttribute('role','status');form.append(submit,feedback);
-    let busy=false;
-    form.addEventListener('submit',async e=>{
-      e.preventDefault();if(busy)return;
+    const details=el(doc,'details','kmc-v7-commitment');
+    const kit=createEcoForm(doc,{submitLabel:'Créer le poste',okMessage:'Poste créé.',category:'IMPUTATION'});
+    details.append(el(doc,'summary','','Ajouter un poste'),kit.form);
+    const group=model.scope==='GROUP';
+    const label=kit.field({label:'Libellé du poste',name:'label'}),code=kit.field({label:'Code',name:'code',hint:'Majuscules, chiffres et _.'});
+    const nature=kit.field({label:'Nature',name:'economicNature',choices:[['FIXED','Fixe'],['VARIABLE','Variable'],['MIXED','Mixte']]});
+    const perimeter=kit.field({label:'Attribution',name:'allocationPerimeter',choices:group?[['MUTUALIZED','Mutualisé'],['DIRECT','Direct']]:[['DIRECT','Direct'],['MUTUALIZED','Mutualisé']]});
+    const basis=kit.field({label:'Clé d’imputation',name:'allocationBasis',hint:'Base de répartition de la charge (ex. commandes, kg).'});
+    const source=kit.field({label:'Source du réel',name:'source',choices:[['CANONICAL_SOURCE','Source métier propriétaire (pas de ressaisie)'],['STRUCTURE','Journal des charges de structure']]});
+    const resource=kit.field({label:'Ressource',name:'resourceId',required:false,choices:[['','Non renseignée'],...resources.map(r=>[r.id,r.label])]});
+    const reason=kit.reason('Motif de la création dans la famille « '+(family.label||'')+' ».');
+    kit.finish();
+    kit.onSubmit(async()=>{
       const body={label:label.value.trim(),code:code.value.trim().toUpperCase(),economicNature:nature.value,allocationPerimeter:perimeter.value,allocationBasis:basis.value.trim(),source:source.value,resourceId:resource.value||null,reason:reason.value.trim()};
-      if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(body.code)||body.label.length<3||!body.allocationBasis||body.reason.length<3){feedback.textContent='Libellé, code, clé ou motif invalide.';return;}
-      if(body.source==='STRUCTURE'&&(body.economicNature!=='FIXED'||body.allocationPerimeter!==(model.scope==='GROUP'?'MUTUALIZED':'DIRECT'))){feedback.textContent='La structure doit être fixe et respecter le périmètre du centre.';return;}
-      busy=true;submit.disabled=true;
-      try{await actions.createPost(family.id,body);feedback.textContent='Poste créé.';}catch(error){feedback.textContent=error.message||'Création refusée.';}finally{busy=false;submit.disabled=false;}
+      if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(body.code)||body.label.length<3||!body.allocationBasis||body.reason.length<3)return kit.invalid('Libellé, code, clé ou motif invalide.');
+      if(body.source==='STRUCTURE'&&(body.economicNature!=='FIXED'||body.allocationPerimeter!==(group?'MUTUALIZED':'DIRECT')))return kit.invalid('La structure doit être fixe et respecter le périmètre du centre.');
+      await actions.createPost(family.id,body);
     });
     return details;
   }
 
   function createV7BudgetForm(doc,model,post,actions){
-    const form=el(doc,'form','kmc-v7-budget-form');
-    const heading=el(doc,'h4','','Réviser le budget du poste');
-    const field=(label,name,value,placeholder)=>{
-      const wrap=el(doc,'label','kmc-filter-field',label);
-      const input=el(doc,'input','kmc-filter-control');input.name=name;input.value=value;input.placeholder=placeholder;input.required=true;
-      wrap.append(input);form.append(wrap);return input;
-    };
-    form.append(heading);
-    // Keep integer amounts intact; strip only insignificant fractional zeros.
     const native=post.budget?.native||'';
-    const amount=field('Montant natif','amountNative',native.includes('.')?native.replace(/0+$/,'').replace(/\.$/,''):native,'0.00');
-    const currency=field('Devise ISO','currency',post.budget?.currency||'EUR','EUR');currency.maxLength=3;
-    const reason=field('Motif de la révision','reason','','Justification');
-    const submit=el(doc,'button','kmc-v7-action','Valider le budget');submit.type='submit';
-    const feedback=el(doc,'p','kmc-v7-coverage');feedback.setAttribute('role','status');
-    form.append(submit,feedback);
-    let key=null,fingerprint=null,busy=false;
-    form.addEventListener('submit',async event=>{
-      event.preventDefault();if(busy)return;
+    const clean=native.includes('.')?native.replace(/0+$/,'').replace(/\.$/,''):native;
+    const currentCurrency=post.budget?.currency||'EUR';
+    const kit=createEcoForm(doc,{title:'Réviser le budget du poste',submitLabel:'Valider le budget',okMessage:'Budget enregistré.',category:'BUDGET'});
+    const amount=kit.field({label:'Montant proposé',unit:'montant natif',name:'amountNative',value:clean,placeholder:'0.00',
+      current:post.budget?clean+' '+currentCurrency+' (révision '+(post.budget.revision||0)+')':'Aucun budget enregistré',hint:'Budget de la période '+model.periodStart+'.'});
+    const currency=kit.field({label:'Devise',unit:'code ISO 4217',name:'currency',value:currentCurrency,placeholder:'EUR',maxLength:3});
+    const reason=kit.reason('Motif de la révision du poste « '+(post.label||'')+' » pour '+model.periodStart+'.');
+    kit.finish();
+    kit.onSubmit(async()=>{
       const body={periodStart:model.periodStart,expectedRevision:post.budget?.revision||0,currency:currency.value.trim().toUpperCase(),amountNative:amount.value.trim().replace(',','.'),reason:reason.value.trim()};
-      if(!/^(0|[1-9][0-9]{0,13})(\.[0-9]{1,4})?$/.test(body.amountNative)||!/^[A-Z]{3}$/.test(body.currency)||body.reason.length<3){feedback.textContent='Montant, devise ou motif invalide.';return;}
-      const nextFingerprint=JSON.stringify(body);
-      if(fingerprint!==nextFingerprint){key=null;fingerprint=nextFingerprint;}
-      if(!key){if(typeof globalThis.crypto?.randomUUID!=='function'){feedback.textContent='Identifiant de requête indisponible.';return;}key=globalThis.crypto.randomUUID();}
-      busy=true;submit.disabled=true;
-      try{await actions.reviseBudget(post.id,{...body,requestKey:key});feedback.textContent='Budget enregistré.';}
-      catch(error){feedback.textContent=error.message||'Révision refusée.';}
-      finally{busy=false;submit.disabled=false;}
+      if(!/^(0|[1-9][0-9]{0,13})(\.[0-9]{1,4})?$/.test(body.amountNative)||!/^[A-Z]{3}$/.test(body.currency)||body.reason.length<3)return kit.invalid('Montant, devise ou motif invalide.');
+      const requestKey=kit.requestKey(body);if(!requestKey)return kit.invalid('Identifiant de requête indisponible.');
+      await actions.reviseBudget(post.id,{...body,requestKey});
     });
-    return form;
+    return kit.form;
   }
 
   function createV7CommitmentForms(doc,model,post,actions){
     const section=el(doc,'section','kmc-v7-commitment-actions');
     function operation(label,submitLabel,defaults,run,choices){
-      const form=el(doc,'form','kmc-v7-budget-form');
-      form.append(el(doc,'h4','',label));
-      function field(label,name,value,readOnly=false){
-        const wrap=el(doc,'label','kmc-filter-field',label),input=el(doc,'input','kmc-filter-control');
-        input.name=name;input.value=value;input.required=true;input.readOnly=readOnly;wrap.append(input);form.append(wrap);return input;
-      }
-      const amount=field('Montant natif','amountNative',''),currency=field('Devise ISO','currency',defaults.currency||'EUR',Boolean(defaults.fixedCurrency));
-      currency.maxLength=3;
-      const evidence=field('Référence du justificatif','evidenceRef','');
+      const kit=createEcoForm(doc,{title:label,submitLabel,okMessage:'Opération enregistrée.',category:label==='Charge constatée'?'CHARGE':'ENGAGEMENT'});
+      const amount=kit.field({label:'Montant',unit:'montant natif',name:'amountNative',hint:defaults.remaining?'Reste disponible : '+defaults.remaining+'.':null});
+      const currency=kit.field({label:'Devise',unit:'code ISO 4217',name:'currency',value:defaults.currency||'EUR',readOnly:Boolean(defaults.fixedCurrency),maxLength:3});
+      const evidence=kit.field({label:'Référence du justificatif',name:'evidenceRef',hint:'Facture, bon ou décision qui justifie l’opération.'});
       let fact=null;
       if(choices){
-        const wrap=el(doc,'label','kmc-filter-field','Charge constatée à rapprocher');
-        fact=el(doc,'select','kmc-filter-control');fact.required=true;fact.name='structureEventId';
-        const empty=el(doc,'option','','Choisir une charge');empty.value='';fact.append(empty);
-        for(const row of choices){const option=el(doc,'option','',(row.evidenceRef||'Fait canonique')+' · '+v7Money(row.remainingNative,row.currency));option.value=row.id;fact.append(option);}
-        fact.value='';wrap.append(fact);form.append(wrap);
+        fact=kit.field({label:'Charge constatée à rapprocher',name:'structureEventId',
+          choices:[['','Choisir une charge'],...choices.map(row=>[row.id,(row.evidenceRef||'Fait canonique')+' · '+v7Money(row.remainingNative,row.currency)])],value:''});
       }
-      const submit=el(doc,'button','kmc-v7-action',submitLabel);submit.type='submit';
-      const feedback=el(doc,'p','kmc-v7-coverage');feedback.setAttribute('role','status');form.append(submit,feedback);
-      let key=null,fingerprint=null,busy=false;
-      form.addEventListener('submit',async e=>{
-        e.preventDefault();if(busy)return;
+      kit.finish();
+      kit.onSubmit(async()=>{
         const body={periodStart:model.periodStart,amountNative:amount.value.trim().replace(',','.'),currency:currency.value.trim().toUpperCase(),evidenceRef:evidence.value.trim()};
         if(fact)body.structureEventId=fact.value;
-        if(!/^(0|[1-9][0-9]{0,13})(\.[0-9]{1,4})?$/.test(body.amountNative)||!/[1-9]/.test(body.amountNative)||!/^[A-Z]{3}$/.test(body.currency)||body.evidenceRef.length<3||(fact&&!choices.some(f=>f.id===body.structureEventId))){feedback.textContent='Montant ou justificatif invalide.';return;}
-        const next=JSON.stringify(body);if(next!==fingerprint){key=null;fingerprint=next;}
-        if(!key){if(typeof globalThis.crypto?.randomUUID!=='function'){feedback.textContent='Identifiant de requête indisponible.';return;}key=globalThis.crypto.randomUUID();}
-        busy=true;submit.disabled=true;
-        try{await run({...body,requestKey:key});feedback.textContent='Opération enregistrée.';}catch(error){feedback.textContent=error.message||'Opération refusée.';}finally{busy=false;submit.disabled=false;}
+        if(!/^(0|[1-9][0-9]{0,13})(\.[0-9]{1,4})?$/.test(body.amountNative)||!/[1-9]/.test(body.amountNative)||!/^[A-Z]{3}$/.test(body.currency)||body.evidenceRef.length<3||(fact&&!choices.some(f=>f.id===body.structureEventId)))return kit.invalid('Montant ou justificatif invalide.');
+        const requestKey=kit.requestKey(body);if(!requestKey)return kit.invalid('Identifiant de requête indisponible.');
+        await run({...body,requestKey});
       });
-      return form;
+      return kit.form;
     }
     if(canCost(model,'actual')&&post.acceptsStructureActual===true&&typeof actions.recordActual==='function'){
       section.append(operation('Charge constatée','Enregistrer la charge',{currency:post.budget?.currency},({requestKey,...body})=>actions.recordActual(post.id,body)));
@@ -382,9 +386,10 @@
       const block=el(doc,'details','kmc-v7-commitment');
       block.append(el(doc,'summary','',(k.evidence_ref||'Engagement')+' · reste '+v7Money(k.remaining_native,k.currency)));
       if(k.requires_reconciliation)block.append(el(doc,'p','kmc-v7-coverage','Correction à rapprocher avant consommation.'));
-      block.append(operation('Libérer une partie','Libérer',{currency:k.currency,fixedCurrency:true},({currency,...body})=>actions.moveCommitment(k.id,{...body,kind:'RELEASE'})));
+      const remaining=v7Money(k.remaining_native,k.currency);
+      block.append(operation('Libérer une partie','Libérer',{currency:k.currency,fixedCurrency:true,remaining},({currency,...body})=>actions.moveCommitment(k.id,{...body,kind:'RELEASE'})));
       const facts=(post.eligibleStructureFacts||[]).filter(f=>f.currency===k.currency);
-      if(canCost(model,'consume')&&!k.requires_reconciliation&&facts.length)block.append(operation('Rapprocher une charge existante','Consommer l’engagement',{currency:k.currency,fixedCurrency:true},({currency,...body})=>actions.moveCommitment(k.id,{...body,kind:'CONSUME_STRUCTURE'}),facts));
+      if(canCost(model,'consume')&&!k.requires_reconciliation&&facts.length)block.append(operation('Rapprocher une charge existante','Consommer l’engagement',{currency:k.currency,fixedCurrency:true,remaining},({currency,...body})=>actions.moveCommitment(k.id,{...body,kind:'CONSUME_STRUCTURE'}),facts));
       section.append(block);
     }
     return section;
@@ -537,36 +542,29 @@
           detail.replaceChildren();
           const receipt=data.receipts.find(row=>row.receipt_id===select.value);
           if(!receipt)return;
-          const input=(name,placeholder,type='text')=>{const node=el(doc,'input');node.name=name;node.placeholder=placeholder;node.type=type;node.required=true;node.setAttribute('aria-label',placeholder);return node;};
-          const form=el(doc,'form','kmc-team-invite');
-          const submit=el(doc,'button','kmc-workspace-action',receipt.closed_at?'Rattacher la vente attestée':'Clôturer le coût d’achat du lot');
-          submit.type='submit';
-          const feedback=el(doc,'p','kmc-v7-coverage');
+          const kit=createEcoForm(doc,{submitLabel:receipt.closed_at?'Rattacher la vente attestée':'Clôturer le coût d’achat du lot',category:'CIRCUIT_LOCAL'});
+          const input=(name,label,{unit=null,type='text',hint=null,min=null,step=null}={})=>{const node=kit.field({label,unit,name,hint});node.type=type;if(min!=null)node.min=min;if(step!=null)node.step=step;return node;};
           let body;
           if(!receipt.closed_at){
-            const amount=input('purchase_total_kmf','Montant total réellement réglé (KMF)','number');amount.min='0';amount.step='0.01';
+            const amount=input('purchase_total_kmf','Montant total réellement réglé',{unit:'KMF',type:'number',min:'0',step:'0.01',hint:'Coût d’achat local réel ; aucun coût d’import ni de transport international.'});
             const proof=input('payment_proof_ref','Référence justificatif du règlement');
-            form.append(amount,proof);
             body=()=>({purchase_total_kmf:amount.value,payment_proof_ref:proof.value});
           }else{
             detail.append(el(doc,'p','kmc-v7-coverage','Achat clôturé : '+receipt.purchase_total_kmf+' KMF. Rattacher uniquement une vente dont le lot est attesté.'));
-            const sale=el(doc,'select');sale.required=true;sale.setAttribute('aria-label','Vente du SKU');
+            const saleWrap=el(doc,'label','kmc-filter-field','Vente du SKU');
+            const sale=el(doc,'select','kmc-filter-control');sale.required=true;
             for(const row of data.sales.filter(row=>row.sku_id===receipt.sku_id && Date.parse(row.sold_at)>=Date.parse(receipt.received_at))){
               const option=el(doc,'option','',row.order_reference+' · '+row.remaining_quantity+' unité(s) à rattacher');option.value=row.order_item_id;sale.append(option);
             }
+            saleWrap.append(sale);kit.form.append(saleWrap);
+            const qty=input('quantity','Quantité attestée de ce lot',{unit:'unités',type:'number',min:'1',step:'1'});
             const proof=input('lot_proof_ref','Justificatif du rattachement physique');
-            const qty=input('quantity','Quantité attestée de ce lot','number');qty.min='1';qty.step='1';
             const setMax=()=>{const row=data.sales.find(row=>row.order_item_id===sale.value);qty.max=String(Math.min(Number(receipt.quantity)-Number(receipt.linked_quantity),Number(row?.remaining_quantity||0)));};
             sale.addEventListener('change',setMax);setMax();
-            form.append(sale,qty,proof);
             body=()=>({order_item_id:sale.value,quantity:Number(qty.value),lot_proof_ref:proof.value});
           }
-          form.append(submit,feedback);
-          form.addEventListener('submit',async event=>{
-            event.preventDefault();submit.disabled=true;
-            try{await actions.writeLocalLot(receipt.receipt_id,receipt.closed_at?'link':'close',body());await refresh();}
-            catch(error){feedback.textContent=error.message||'Rapprochement refusé.';submit.disabled=false;}
-          });
+          const form=kit.finish();
+          kit.onSubmit(async()=>{await actions.writeLocalLot(receipt.receipt_id,receipt.closed_at?'link':'close',body());await refresh();});
           detail.append(form);
         });
       } catch(error){out.textContent=error.message||'Lots indisponibles.';}
@@ -858,18 +856,121 @@
   }
 
   // Progression ECO.01→12 : projection de la lecture serveur, aucun calcul économique ici.
+  const ECO_VALIDATION_KEY={'ECO.03':'charges','ECO.04':'coefficient','ECO.05':'floor','ECO.06':'margin','ECO.07':'simulation'};
+  const ECO_VALIDATION_CATEGORY={'ECO.03':'CHARGE_VALIDATION','ECO.04':'COEFFICIENT','ECO.05':'PLANCHER','ECO.06':'MARGE','ECO.07':'SIMULATION'};
+  // Validation préparatoire (ECO.03-07) : indépendante de l'approbation ECO.08 ; le serveur refuse si le fait observé manque.
+  function createEcoValidationForm(doc,step,evidence,actions,reload){
+    const details=el(doc,'details','kmc-v7-commitment');
+    const kit=createEcoForm(doc,{submitLabel:'Valider cette étape',okMessage:'Validation préparatoire enregistrée.',category:ECO_VALIDATION_CATEGORY[step.id]});
+    details.append(el(doc,'summary','',(step.status==='TODO'?'Valider ':'Renouveler la validation ')+step.id),kit.form);
+    const observed=step.id==='ECO.03'&&evidence?'Observé : '+evidence.budgeted_posts+' poste(s) budgété(s) sur '+evidence.posts+'.':null;
+    const why=kit.field({label:'Justification',name:'justification',placeholder:'10 caractères minimum',hint:'Ce que le responsable marché a vérifié pour « '+step.label+' ».'+(observed?' '+observed:'')});
+    const ref=kit.field({label:'Référence de preuve',name:'evidence_ref',placeholder:'revue://…',hint:'Document ou décision qui atteste la vérification.'});
+    kit.finish();
+    kit.onSubmit(async()=>{
+      const body={step:ECO_VALIDATION_KEY[step.id],justification:why.value.trim(),evidence_ref:ref.value.trim()};
+      if(body.justification.length<10||body.evidence_ref.length<3)return kit.invalid('Justification (10 caractères) et preuve requises.');
+      await actions.recordEcoValidation(body);
+      if(typeof reload==='function')reload();
+    });
+    return details;
+  }
+
+
+  // Offre locale (responsable marché) : réception déclarée, publication, suspension, réactivation ; le serveur reste l'autorité (local_offer.manage).
+  function createLocalOfferPanel(doc,actions){
+    const panel=el(doc,'section','kmc-v6-panel kmc-local-offer');
+    panel.dataset.localOffer='';
+    panel.append(el(doc,'h4','','Offre locale du marché'));
+    const body=el(doc,'div','');panel.append(body);
+    body.append(el(doc,'p','kmc-v7-coverage','Lecture de l’offre locale…'));
+    const load=()=>Promise.resolve().then(()=>actions.loadLocalOffer()).then(data=>{
+      const rows=el(doc,'ul','kmc-local-offer-rows');
+      for(const row of data.stock||[]){
+        const li=el(doc,'li','');li.dataset.localOfferRow=row.product_id;
+        const enabled=row.commercial_exposure==='ENABLED';
+        li.append(el(doc,'strong','',row.name||row.product_id),el(doc,'span','',' · '+row.qty_physical+' unité(s) · origine : stock local · '+(enabled?'publié':'non publié')));
+        if(data.can_manage){
+          const b=el(doc,'button','kmc-v7-action',enabled?'Suspendre':'Publier');b.type='button';b.dataset.localOfferToggle=enabled?'DISABLED':'ENABLED';
+          b.addEventListener('click',async()=>{b.disabled=true;try{await actions.setLocalExposure(row.product_id,enabled?'DISABLED':'ENABLED');await load();}catch(e){li.append(el(doc,'small','kmc-v7-coverage',e.message||'Opération refusée.'));b.disabled=false;}});
+          li.append(b);
+        }
+        rows.append(li);
+      }
+      const children=[el(doc,'p','kmc-v7-coverage',(data.stock||[]).length?'Les offres locales cohabitent avec l’import ; l’origine reste visible.':'Aucune offre locale déclarée.'),rows];
+      if(data.can_manage){
+        const kit=createEcoForm(doc,{title:'Déclarer une réception locale',submitLabel:'Enregistrer la réception',okMessage:'Réception enregistrée.',category:'OFFRE_LOCALE'});
+        kit.form.dataset.localOfferReceipt='';
+        const product=kit.field({label:'Produit',unit:'identifiant produit',name:'product_id',hint:'Produit actif ; SKU facultatif ci-dessous.'});
+        const sku=kit.field({label:'SKU',name:'sku_id',required:false});
+        const relais=kit.field({label:'Relais de réception',name:'relais_id',choices:[['','Choisir un relais'],...(data.relais||[]).map(r=>[r.id,r.name])],value:''});
+        const qty=kit.field({label:'Quantité reçue',unit:'unités',name:'qty_received'});qty.type='number';qty.min='1';qty.step='1';
+        const proof=kit.field({label:'Référence justificatif de réception',name:'proof_ref',hint:'Bon de réception ou facture du fournisseur local.'});
+        kit.finish();
+        kit.onSubmit(async()=>{
+          const body={product_id:product.value.trim(),relais_id:relais.value,qty_received:Number(qty.value),proof_ref:proof.value.trim()};
+          if(sku.value.trim())body.sku_id=sku.value.trim();
+          if(!body.product_id||!body.relais_id||!Number.isInteger(body.qty_received)||body.qty_received<1||!body.proof_ref)return kit.invalid('Produit, relais, quantité entière et justificatif requis.');
+          const key=kit.requestKey(body);if(!key)return kit.invalid('Identifiant de requête indisponible.');
+          await actions.declareLocalReceipt(body,key);await load();
+        });
+        children.push(kit.form);
+      }
+      if(actions.loadLocalPhysicalOffers){
+        const section=el(doc,'section','kmc-local-physical-offers');section.dataset.localPhysicalOffers='';
+        section.append(el(doc,'h5','','Offres physiques de prestataires locaux'));
+        body.replaceChildren(...children,section);
+        Promise.resolve().then(()=>actions.loadLocalPhysicalOffers()).then(po=>{
+          const list=el(doc,'ul','kmc-local-offer-rows');
+          const names=new Map((po.providers||[]).map(x=>[x.id,x.name]));
+          for(const o of po.offers||[]){
+            const li=el(doc,'li','');li.dataset.localPhysicalOfferRow=o.id;
+            li.append(el(doc,'strong','',o.title),el(doc,'span','',' · '+(names.get(o.provider_id)||'prestataire')+' · origine : prestataire local · '+(o.commercial_exposure==='ENABLED'?'publiée':'non publiée')+' · '+(o.status==='draft'?'brouillon':o.status==='active'?'active':'suspendue')));
+            list.append(li);
+          }
+          section.append(el(doc,'p','kmc-v7-coverage',(po.offers||[]).length?'Créer une offre ne crée aucun stock et ne la publie pas.':'Aucune offre physique locale.'),list);
+          if(!data.can_manage||!actions.createLocalPhysicalOffer)return;
+          const kit=createEcoForm(doc,{title:'Créer une offre physique locale',submitLabel:'Créer l’offre (brouillon)',okMessage:'Offre créée en brouillon, non publiée, sans stock.',category:'OFFRE_LOCALE'});
+          kit.form.dataset.localPhysicalOfferCreate='';
+          const qualified=(po.providers||[]).filter(x=>x.status==='active');
+          const provider=kit.field({label:'Prestataire qualifié',name:'provider_id',choices:[['','Choisir un prestataire actif'],...qualified.map(x=>[x.id,x.name])],value:'',hint:'Seuls les prestataires actifs du marché sont proposés ; le serveur revérifie.'});
+          const title=kit.field({label:'Titre de l’offre',name:'title'});
+          const product=kit.field({label:'Produit exact',unit:'identifiant produit',name:'product_id'});
+          const sku=kit.field({label:'SKU exact',name:'sku_id',required:false,hint:'Facultatif ; doit appartenir au produit.'});
+          const zone=kit.field({label:'Zone de service',name:'zone',required:false});
+          const desc=kit.field({label:'Description',name:'description',required:false});
+          kit.finish();
+          kit.onSubmit(async()=>{
+            const b={provider_id:provider.value,title:title.value.trim(),product_id:product.value.trim()};
+            if(sku.value.trim())b.sku_id=sku.value.trim();if(zone.value.trim())b.zone=zone.value.trim();if(desc.value.trim())b.description=desc.value.trim();
+            if(!b.provider_id||b.title.length<3||!b.product_id)return kit.invalid('Prestataire, titre (3 caractères min.) et produit exact requis.');
+            const key=kit.requestKey(b);if(!key)return kit.invalid('Identifiant de requête indisponible.');
+            await actions.createLocalPhysicalOffer(b,key);await load();
+          });
+          section.append(kit.form);
+        }).catch(error=>{section.append(el(doc,'p','kmc-v7-coverage','Offres physiques indisponibles : '+(error.message||'erreur')));});
+        return;
+      }
+      body.replaceChildren(...children);
+    }).catch(error=>{body.replaceChildren(el(doc,'p','kmc-v7-coverage','Offre locale indisponible : '+(error.message||'erreur')));});
+    load();
+    return panel;
+  }
+
   function createEcoJourney(doc,actions,navigate){
     const panel=el(doc,'section','kmc-v6-panel kmc-eco-journey');
     panel.dataset.ecoJourney='';
     panel.append(el(doc,'h4','','Parcours économique du marché'));
     const body=el(doc,'div','');panel.append(body);
     body.append(el(doc,'p','kmc-v7-coverage','Lecture du parcours…'));
-    Promise.resolve().then(()=>actions.loadEcoJourney()).then(journey=>{
+    const reload=()=>load();
+    const load=()=>Promise.resolve().then(()=>actions.loadEcoJourney()).then(journey=>{
       const label={DONE:'Fait',TODO:'À faire',BLOCKED:'Bloqué',LATER:'Après ouverture'};
       const list=el(doc,'ol','kmc-eco-steps');
       for(const step of journey.steps||[]){
         const li=el(doc,'li','kmc-eco-step is-'+String(step.status).toLowerCase());
         li.append(el(doc,'strong','',step.id+' · '+step.label),el(doc,'span','',' — '+(label[step.status]||step.status)+' · '+(step.detail||'')));
+        if(typeof actions.recordEcoValidation==='function'&&ECO_VALIDATION_KEY[step.id]&&(step.status==='TODO'||step.status==='DONE'))li.append(createEcoValidationForm(doc,step,journey.evidence,actions,reload));
         list.append(li);
       }
       const av=journey.availability||{};
@@ -880,6 +981,7 @@
         el(doc,'p','kmc-v7-coverage','Progression : '+journey.progress.done+' / '+journey.progress.total+' · Politique '+(av.policy_approved?'approuvée':'non approuvée')+' · Observations '+(av.observations_mature?'mûres':'non mûres')+' · Résultat réel '+(av.real_result_available?'disponible':'non disponible')),
         ...(nextButton?[nextButton]:[el(doc,'p','kmc-v7-coverage','Aucune action requise.')]),list);
     }).catch(error=>{body.replaceChildren(el(doc,'p','kmc-v7-coverage','Parcours indisponible : '+error.message));});
+    load();
     return panel;
   }
 
@@ -907,7 +1009,7 @@
     function render(){
       for(const [key,btn] of tabs)btn.setAttribute('aria-pressed',String(key===active));
       content.replaceChildren();
-      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select));content.append(createV13Overview(doc,model,select));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
+      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select));if(actions?.loadLocalOffer)content.append(createLocalOfferPanel(doc,actions));content.append(createV13Overview(doc,model,select));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
       else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
       else if(active==='activity'){
         if(model.scope==='GROUP'&&model.hubActivity){
@@ -977,7 +1079,18 @@
             mountDecisionReview:root=>workspace.mountDecisionReview({...context,root,document:doc,
               isCurrent:()=>!disposed&&request===generation&&currentModel===model&&root.isConnected===true})
           }:{}),
-          ...(context.requestedMarket?{loadEcoJourney:()=>workspace.jsonRequest(context.fetch,workspace.endpointFor({requestedMarket:context.requestedMarket})+'/eco-journey')}:{}),
+          ...(context.requestedMarket?{loadEcoJourney:()=>workspace.jsonRequest(context.fetch,workspace.endpointFor({requestedMarket:context.requestedMarket})+'/eco-journey'),
+            recordEcoValidation:body=>workspace.jsonRequest(context.fetch,workspace.endpointFor({requestedMarket:context.requestedMarket})+'/eco-validations',{method:'POST',body})}:{}),
+          ...(context.requestedMarket&&options.user&&['admin','market_operator'].includes(options.user.role)?{
+            loadLocalOffer:()=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock'),
+            declareLocalReceipt:(body,key)=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock/receipts',{method:'POST',body,headers:{'Idempotency-Key':key}}),
+            loadLocalPhysicalOffers:()=>Promise.all([
+              workspace.jsonRequest(context.fetch,'/api/market-delegation/markets/'+encodeURIComponent(context.requestedMarket)+'/local-offer/physical-offers'),
+              workspace.jsonRequest(context.fetch,'/api/market-delegation/markets/'+encodeURIComponent(context.requestedMarket)+'/network/providers')
+            ]).then(([a,b])=>({offers:a.physical_offers||[],providers:b.providers||[]})),
+            createLocalPhysicalOffer:(body,key)=>workspace.jsonRequest(context.fetch,'/api/market-delegation/markets/'+encodeURIComponent(context.requestedMarket)+'/local-offer/physical-offers',{method:'POST',body,headers:{'Idempotency-Key':key}}),
+            setLocalExposure:(productId,exposure)=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock/'+encodeURIComponent(productId)+'/exposure',{method:'PUT',body:{commercial_exposure:exposure}})
+          }:{}),
           allowedMarkets:options.user?.role==='admin'?(options.adminContext?.access?.allowedMarkets||[]):[],
           mountRefacturation:options.mountRefacturation,
           initialHubActivity:showHubActivity,onHubActivityChange:value=>{showHubActivity=value;},
@@ -1713,7 +1826,7 @@
     if (canManage) {
       const form = doc.createElement('form');
       form.dataset.cockpitPriceForm = corridor?.product?.product_ref || '';
-      form.className = 'kmc-cockpit-final-price-form is-inline';
+      form.className = 'kmc-cockpit-final-price-form kmc-eco-form is-inline';
       const input = doc.createElement('input');
       input.type = 'number';
       input.name = 'amount';
@@ -1987,7 +2100,7 @@
 
     const body = el(doc, 'div', 'kmc-structure-panel-body');
     const form = doc.createElement('form');
-    form.className = 'kmc-variable-cost-panel-form';
+    form.className = 'kmc-variable-cost-panel-form kmc-eco-form';
     const error = el(doc, 'div', 'kmc-structure-panel-error');
     error.hidden = true;
     form.appendChild(error);
@@ -2655,6 +2768,7 @@
   return {
     createV7CostCenters,
     createV7BudgetForm,
+    createLocalOfferPanel,
     createV7PostForm,
     createV7CommitmentForms,
     createV6Activity,

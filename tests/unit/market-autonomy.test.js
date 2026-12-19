@@ -107,7 +107,7 @@ test('un prix global nul ou absent est présenté comme non renseigné, jamais c
   expect(source).toContain("? 'Non renseigné'");
   expect(source).toContain('globalPrice <= 0');
   expect(source).not.toContain('row.global_price_kmf || 0');
-  expect(html).toContain('market-autonomy.js?v=261126-canon-market-prices-1');
+  expect(html).toContain('market-autonomy.js?v=261219-loc-autonomy-1');
 });
 
 test('délégation réseau granulaire : contexte dashboard refusé, accès réseau serveur autorisé', async () => {

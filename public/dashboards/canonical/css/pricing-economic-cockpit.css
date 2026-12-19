@@ -1277,7 +1277,7 @@
 .kmc-v7-commitment > summary { width:fit-content; cursor:pointer; color:var(--kmc-navy); font-size:13px; font-weight:600; }
 .kmc-v7-commitment[open] > :not(summary) { margin-top:8px; }
 .kmc-v7-post-detail > .kmc-v7-budget-form,.kmc-v7-post-detail > .kmc-v7-commitment-actions { grid-column:1/-1; }
-.kmc-v7-budget-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); align-items:end; gap:8px 12px; width:100%; max-width:760px; min-width:0; padding:12px; border:1px solid var(--kmc-line); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); }
+.kmc-v7-budget-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); align-items:start; gap:12px; width:100%; max-width:760px; min-width:0; padding:16px; border:1px solid var(--kmc-line); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); }
 .kmc-v7-budget-form .kmc-filter-field { min-width:0; gap:4px; font-size:13px; color:var(--kmc-muted); }
 .kmc-v7-budget-form .kmc-filter-control { min-width:0; max-width:100%; }
 .kmc-v7-budget-form > h4,.kmc-v7-budget-form > .kmc-v7-coverage { grid-column:1/-1; margin:0; }
@@ -1379,32 +1379,28 @@ body[data-v44-atelier-embedded="1"] .kmc-v13-kpi {min-height:0;align-self:start}
  body[data-v44-atelier-embedded="1"] .kmc-market-context-select {min-height:44px}
 }
 
-/* V44_ECO_FORMS_V2 — canonical base tokens and V44 transaction form conventions. */
-body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-variable-cost-panel-form,.kmc-cockpit-observation-form,.kmc-cockpit-final-price-form,.kmc-workspace-inline-form) {
-  box-sizing:border-box; min-width:0; max-width:100%; gap:12px;
+/* V44_ECO_FORMS_V3 — bloc unique des formulaires économiques internes (marqueur .kmc-eco-form).
+   Champs : --kmc-field-h (tokens.css, 40 px bureau / 44 px mobile) ; valeur actuelle (.kmc-eco-current) distincte de la valeur proposée. */
+form.kmc-eco-form { box-sizing:border-box; min-width:0; max-width:100%; gap:12px; }
+form.kmc-eco-form :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea) {
+  box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:var(--kmc-field-h); padding:8px 10px; border:1px solid var(--kmc-line-strong); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); color:var(--kmc-ink); font:inherit; font-weight:400;
 }
-body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) {
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); align-items:start; padding:16px;
+form.kmc-eco-form textarea { min-height:88px; resize:vertical; }
+form.kmc-eco-form input[readonly] { background:var(--kmc-paper); }
+form.kmc-eco-form input[type=checkbox] { width:18px; height:18px; min-height:0; flex:none; accent-color:var(--kmc-blue); vertical-align:middle; }
+form.kmc-eco-form :is(input,select,textarea,button):focus-visible { outline:2px solid var(--kmc-blue); outline-offset:2px; }
+form.kmc-eco-form > :is(label,.kmc-market-policy-field) { display:grid; gap:5px; min-width:0; color:var(--kmc-ink); font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+form.kmc-eco-form > label:has(> input[type=checkbox]) { display:flex; align-items:flex-start; gap:8px; }
+form.kmc-eco-form > :is(label:has(textarea),label:has([name=reason]),label:has(> input[type=checkbox]),.is-wide,[role=status],.kmc-market-policy-preview) { grid-column:1/-1; min-width:0; overflow-wrap:anywhere; }
+form.kmc-eco-form > button { grid-column:1/-1; justify-self:start; min-height:var(--kmc-field-h); max-width:100%; white-space:normal; padding:8px 16px; }
+form.kmc-eco-form :is(.kmc-eco-current,.kmc-eco-hint) { display:block; font-size:12px; font-weight:400; color:var(--kmc-muted); overflow-wrap:anywhere; }
+form.kmc-eco-form .kmc-eco-current { color:var(--kmc-ink); }
+form.kmc-eco-form fieldset[data-eco-attestations] > div { display:grid; gap:5px; margin-bottom:10px; min-width:0; }
+.kmc-eco-steps .kmc-v7-commitment > summary, .kmc-v7-commitment > summary { min-height:var(--kmc-field-h); box-sizing:border-box; padding:10px 8px; line-height:20px; max-width:100%; overflow-wrap:anywhere; }
+.kmc-v7-commitment[open] > summary { color:var(--kmc-teal); }
+.kmc-eco-step { overflow-wrap:anywhere; min-width:0; }
+@media (max-width:767px) {
+  form.kmc-eco-form:is(.kmc-v7-budget-form,.kmc-market-policy-form) { grid-template-columns:minmax(0,1fr); padding:12px; }
+  form.kmc-eco-form :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea) { font-size:16px; }
+  form.kmc-eco-form > button { width:100%; }
 }
-body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) > :is(label,.kmc-market-policy-field) {
-  display:grid; gap:5px; min-width:0; color:var(--kmc-ink); font-size:13px; font-weight:600; overflow-wrap:anywhere;
-}
-body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-variable-cost-panel-form,.kmc-cockpit-observation-form,.kmc-cockpit-final-price-form,.kmc-cockpit-price-reason,.kmc-workspace-inline-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea) {
-  box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:40px; padding:8px 10px; border:1px solid var(--kmc-line-strong); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); color:var(--kmc-ink); font:inherit; font-weight:400;
-}
-body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-variable-cost-panel-form) textarea {min-height:88px;resize:vertical}
-body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-variable-cost-panel-form,.kmc-cockpit-observation-form,.kmc-cockpit-final-price-form,.kmc-workspace-inline-form) :is(input,select,textarea,button):focus-visible {outline:2px solid var(--kmc-blue);outline-offset:2px}
-body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) input[type=checkbox] {width:18px;height:18px;min-height:0;flex:none;accent-color:var(--kmc-blue);vertical-align:middle}
-body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) > :is(label:has(textarea),label:has([name=reason]),label:has(> input[type=checkbox]),.is-wide,[role=status],.kmc-market-policy-preview) {grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
-body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) > button {grid-column:1/-1;justify-self:start;min-height:40px;max-width:100%;white-space:normal;padding:8px 16px}
-body[data-v44-atelier-embedded="1"] .kmc-v7-commitment > summary {min-height:40px;box-sizing:border-box;padding:10px 8px;line-height:20px;max-width:100%;overflow-wrap:anywhere}
-body[data-v44-atelier-embedded="1"] .kmc-v7-commitment[open] > summary {color:var(--kmc-teal)}
-@media(max-width:767px){
- body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) {grid-template-columns:minmax(0,1fr);padding:12px}
- body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-variable-cost-panel-form,.kmc-cockpit-observation-form,.kmc-cockpit-final-price-form,.kmc-cockpit-price-reason,.kmc-workspace-inline-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea) {min-height:44px;font-size:16px}
- body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) > button {min-height:44px;width:100%}
- body[data-v44-atelier-embedded="1"] .kmc-v7-commitment > summary {min-height:44px}
-}
-
-body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form) > label:has(> input[type=checkbox]) {display:flex;align-items:flex-start;gap:8px}
-body[data-v44-atelier-embedded="1"] :is(.kmc-v7-budget-form,.kmc-market-policy-form,.kmc-workspace-inline-form) input[readonly] {background:var(--kmc-paper)}
