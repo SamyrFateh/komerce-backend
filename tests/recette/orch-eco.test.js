@@ -90,3 +90,12 @@ test('Superviseur : arret cible par PID + identite + port ; jamais de kill globa
  assert.doesNotMatch(sup,/Get-Process\s+(-Name\s+)?['"]?node|Stop-Process\s+-Name|taskkill|killall/i);
  assert.match(sup,/Stop-Process -Id \$target/);
 });
+
+test('eco-final : Node orphelin du port P16 arrete par PID uniquement apres preuve d identite (jamais global, jamais M06)',()=>{
+ const ps=require('fs').readFileSync(require('path').join(__dirname,'../../scripts/recette/local/komerce.ps1'),'utf8');
+ assert.match(ps,/\$oldOwner -contains \$op/);
+ assert.match(ps,/ExecutablePath -ieq \$node/);
+ assert.match(ps,/-notmatch 'm06\|komerce-runtime-main'/);
+ assert.match(ps,/Stop-Process -Id \$op -Force/);
+ assert.doesNotMatch(ps,/Stop-Process\s+-Name|taskkill|killall|Get-Process\s+(-Name\s+)?['"]?node/i);
+});

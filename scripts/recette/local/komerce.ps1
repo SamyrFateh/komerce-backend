@@ -94,13 +94,24 @@ try{
    $ap=(& $node $pa apply --pre $pre --worktree $rt --payload $repo --backup $bk)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $ap.error) 'LOCAL_ECO_FINAL_APPLY_FAILED_ROLLED_BACK'
    Write-Host ('[ACQUIS] installe : '+$ap.applied.Count+' fichier(s) ; sauvegarde '+$bk)
    # 3. redemarrage EXCLUSIVEMENT par le superviseur Windows natif (tache planifiee du registre) : Stop-ScheduledTask puis Start-ScheduledTask.
-   #    Aucun kill de processus, aucun appel a Install-P16-Supervisor -Action Restart (mecanisme des deux tentatives echouees). Preuve : nouvel horodatage de demarrage du processus proprietaire du port + commit attendu.
+   #    Aucun appel a Install-P16-Supervisor -Action Restart (mecanisme des deux tentatives echouees) ; seul un Node orphelin du port P16, identite prouvee, est arrete par PID. Preuve : nouvel horodatage de demarrage du processus proprietaire du port + commit attendu.
    try{
     $svc=Get-ScheduledTask -TaskName $tg.service -ErrorAction Stop;Require ($svc.TaskName -ceq 'Komerce-V44-Recette-P16') 'LOCAL_ECO_FINAL_SUPERVISOR_NAME_UNEXPECTED'
     $lis={@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)}
     $t0=Get-Date;$oldOwner=@(& $lis|ForEach-Object{$_.OwningProcess}|Select-Object -Unique)
     Stop-ScheduledTask -TaskName $tg.service
     $dl=(Get-Date).AddSeconds(60);while((Get-ScheduledTask -TaskName $tg.service).State -eq 'Running' -and (Get-Date) -lt $dl){Start-Sleep -Milliseconds 500}
+    $dl=(Get-Date).AddSeconds(30);while((& $lis).Count -gt 0 -and (Get-Date) -lt $dl){Start-Sleep -Milliseconds 500}
+    # Node orphelin apres Stop-ScheduledTask (constate sur P16) : arret cible du SEUL processus proprietaire du port P16, apres preuve d'identite
+    # (deja proprietaire avant l'arret, node.exe du runtime Recette, ligne de commande dans le runtime P16, jamais M06). Jamais de kill global de node.exe.
+    foreach($op in @(& $lis|ForEach-Object{[int]$_.OwningProcess}|Select-Object -Unique)){
+     $ci=Get-CimInstance Win32_Process -Filter ('ProcessId='+$op) -ErrorAction SilentlyContinue
+     Require ($ci -and ($oldOwner -contains $op)) ('LOCAL_ECO_FINAL_PORT_OWNER_UNKNOWN:'+$op)
+     Require ($ci.Name -ieq 'node.exe' -and $ci.ExecutablePath -ieq $node) ('LOCAL_ECO_FINAL_PORT_OWNER_NOT_RUNTIME_NODE:'+$op)
+     $cl=[string]$ci.CommandLine;Require ($cl -notmatch 'm06|komerce-runtime-main') ('LOCAL_ECO_FINAL_PORT_OWNER_LOOKS_M06:'+$op)
+     Write-Host ('[ACTION] processus orphelin P16 identifie (PID '+$op+', port '+$tg.port+') : arret cible') -ForegroundColor Yellow
+     Stop-Process -Id $op -Force -ErrorAction Stop
+    }
     $dl=(Get-Date).AddSeconds(30);while((& $lis).Count -gt 0 -and (Get-Date) -lt $dl){Start-Sleep -Milliseconds 500}
     Require ((& $lis).Count -eq 0) 'LOCAL_ECO_FINAL_SUPERVISOR_STOP_DID_NOT_RELEASE_PORT'
     Start-ScheduledTask -TaskName $tg.service
