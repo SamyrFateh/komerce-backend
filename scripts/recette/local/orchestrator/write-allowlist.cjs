@@ -32,6 +32,7 @@ const RULES=Object.freeze({
  PROVIDER_ACTIVATE_INITIAL:R(OPERATOR,MARKETS,REF_P16,{providers:{update:true}}),
  PROVIDER_SUSPEND:R(OPERATOR,MARKETS,REF_P16,{providers:{update:true}}),
  PROVIDER_ACTIVATE:R(OPERATOR,MARKETS,REF_P16,{providers:{update:true}}),
+ ECO_POLICY:R(OPERATOR,MARKETS,REF_P16,{pricing_market_decision_policy_events:{insert:ONE}}),
  CAPABILITY_GRANT:R(OPERATOR,MARKETS,/^p16\.viewer\.[a-z]{2}@komerce\.test$/,{membership_capabilities:{insert:OPT,update:true}}),
  CAPABILITY_REVOKE:R(OPERATOR,MARKETS,/^p16\.viewer\.[a-z]{2}@komerce\.test$/,{membership_capabilities:{update:true}})
 });
