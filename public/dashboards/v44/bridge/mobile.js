@@ -53,7 +53,7 @@
   }
 
   function pricingAtelierPath(key, pathname, search, actor) {
-    return key === 'eco' && actor === 'market_operator' &&
+    return key === 'eco' && (actor === 'market_operator' || actor === 'admin') &&
       pathname === '/admin/workspaces/pricing' && new URLSearchParams(search).get('v44_embed') === '1';
   }
   const b5ReaderHeading = new Set(['users','providers','settings','docs','communications']);

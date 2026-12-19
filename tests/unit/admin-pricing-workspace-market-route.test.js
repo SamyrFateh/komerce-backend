@@ -365,6 +365,18 @@ test('opérateur CM reçoit 403 sur modèle, décision et corridor CG', async ()
   expect(mockCorridor.buildMarketCorridor).not.toHaveBeenCalled();
 });
 
+test('Atelier V44 : admin central lit les centres de couts, profil sans droit refuse (403), base inchangee', async () => {
+  mockRole = 'admin'; mockAuthorized = new Set(); mockCentralPricing = true;
+  expect((await request(app()).get('/api/admin/workspaces/pricing/market/CM/cost-centers')).status).not.toBe(403);
+  jest.clearAllMocks();
+  mockRole = 'client'; mockAuthorized = new Set(); mockCentralPricing = false;
+  const read = await request(app()).get('/api/admin/workspaces/pricing/market/CM/cost-centers');
+  const write = await request(app()).post('/api/admin/workspaces/pricing/market/CM/cost-centers/references').send({ kind: 'CENTER', code: 'X', label: 'X', reason: 'refus attendu' });
+  expect([read.status, write.status]).toEqual([403, 403]);
+  expect((await request(app()).get('/api/admin/workspaces/pricing/cost-centers')).status).toBe(403);
+  expect(db.query.mock.calls.some(([sql]) => /\b(?:UPDATE|INSERT|DELETE)\b/i.test(String(sql)))).toBe(false);
+});
+
 test('market_operator ne peut jamais atteindre le pricing global', async () => {
   const res = await request(app()).get('/api/admin/workspaces/pricing');
   expect(res.status).toBe(403);

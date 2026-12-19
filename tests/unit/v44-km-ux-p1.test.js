@@ -14,7 +14,12 @@ describe('V44 KM desktop UX: preserve business authority',()=>{
  test('Atelier viewport is restricted to the exact embedded route and role',()=>{
   expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=1','market_operator')).toBe(true);
   expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=0','market_operator')).toBe(false);
-  expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=1','admin')).toBe(false);
+  expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=1','admin')).toBe(true);
+  expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=0','admin')).toBe(false);
+  expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing/extra','?v44_embed=1','admin')).toBe(false);
+  expect(mobile.pricingAtelierPath('cash','/admin/workspaces/pricing','?v44_embed=1','admin')).toBe(false);
+  for(const role of ['finance','support','sourcing','agent_hub','agent_relais','agent_transitaire'])
+   expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=1',role)).toBe(false);
  });
  test('duplicate heading does not conceal a different market scope',()=>{
   const shell={querySelector:k=>k==='h1'?{hasAttribute:()=>true}:{textContent:'Subtitle',hasAttribute:()=>true}};

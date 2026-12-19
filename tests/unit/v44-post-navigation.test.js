@@ -153,3 +153,18 @@ test('Responsable marché : Atelier économique canonique, périmètre choisi et
  expect(contextualEntry('finance','unknown','')).toBeNull();
  expect(contextualEntry('support','cash')).toBeNull();
  });
+
+test('Admin : atelier economique V44 (Groupe ou marche liste), aucun droit invente, aucun profil sans destination eco',()=>{
+ const destinations=['pilot','ops','eco','cash','action','shipping','docs'];
+ const caps={central:true,markets:[{market_code:'KM'},{market_code:'CM'},{market_code:'CG'}]};
+ expect(mockMenu('admin',destinations).find(e=>e.id==='finance')).toEqual({id:'finance',label:'Finance & économie',page:'eco',view:null});
+ expect(marketAtelierUrl('admin',destinations,caps,'ALL')).toBe('/admin/workspaces/pricing');
+ expect(marketAtelierUrl('admin',destinations,caps,'KM')).toBe('/admin/workspaces/pricing?market=KM');
+ expect(marketAtelierUrl('admin',destinations,caps,'ZZ')).toBe('/admin/workspaces/pricing');
+ expect(marketAtelierUrl('admin',['pilot','cash'],caps,'KM')).toBeNull();
+ for(const role of ['finance','support','sourcing','agent_hub','agent_relais','agent_transitaire'])
+  expect(marketAtelierUrl(role,destinations,caps,'KM')).toBeNull();
+ const op={markets:[{market_code:'KM',capabilities:['pricing.read']},{market_code:'CM',capabilities:['team.read']}]};
+ expect(marketAtelierUrl('market_operator',destinations,op,'CM')).toBe('/admin/workspaces/pricing');
+ expect(marketAtelierUrl('market_operator',destinations,op,'KM')).toBe('/admin/workspaces/pricing?market=KM');
+});
