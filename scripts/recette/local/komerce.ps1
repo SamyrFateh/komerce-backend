@@ -18,6 +18,7 @@ param(
  [switch]$PinRuntime,
  [switch]$AllowCanonical,
  [switch]$AuthorizeEcoWrite,
+ [switch]$AuthorizeLocWrite,
  [ValidatePattern('^$|^(KM|CM|CG)(,(KM|CM|CG))*$')][string]$AuthorizeOwnersFor='',
  [ValidatePattern('^$|^[a-f0-9]{40}$')][string]$CandidateSha='',
  [string]$EcoPolicyFile='',
@@ -98,7 +99,7 @@ try{
   }else{Write-Host '[ACQUIS] runtime deja au niveau du candidat : aucune installation, aucun redemarrage'}
   # 4. qualification ciblee ECO + ergonomie Chromium 1440/390 ; les acquis sont relus (resume), jamais rejoues
   $q=@{Command='p16';Target='P16';Mode=$(if($Mode){$Mode}else{'resume'});Scope='P16.4-ECO,P16.4-ERGO,P16.4-LOC';Market=$(if($Market){$Market}else{'KM'});CandidateSha=$ExpectedSha}
-  if($AuthorizeEcoWrite){$q.AuthorizeEcoWrite=$true};if($EcoPolicyFile){$q.EcoPolicyFile=$EcoPolicyFile};if($AuthorizeOwnersFor){$q.AuthorizeOwnersFor=$AuthorizeOwnersFor};if($AcceptInstance){$q.AcceptInstance=$AcceptInstance};if($StepByStep){$q.StepByStep=$true};if($SlowMo){$q.SlowMo=$SlowMo}
+  if($AuthorizeEcoWrite){$q.AuthorizeEcoWrite=$true};if($AuthorizeLocWrite){$q.AuthorizeLocWrite=$true};if($EcoPolicyFile){$q.EcoPolicyFile=$EcoPolicyFile};if($AuthorizeOwnersFor){$q.AuthorizeOwnersFor=$AuthorizeOwnersFor};if($AcceptInstance){$q.AcceptInstance=$AcceptInstance};if($StepByStep){$q.StepByStep=$true};if($SlowMo){$q.SlowMo=$SlowMo}
   & $PSCommandPath @q
   exit $LASTEXITCODE
  }
@@ -164,6 +165,8 @@ try{
   # P16.4-ECO : ecriture native de politique uniquement sur autorisation explicite ; valeurs fournies par le proprietaire (aucun defaut)
   Require (!$AuthorizeEcoWrite -or ($m -in @('resume','replay','new') -and $EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile))) 'LOCAL_P16_ECO_WRITE_REQUIRES_MODE_AND_POLICY_FILE'
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_WRITE']=$(if($AuthorizeEcoWrite){'1'}else{'0'})
+  Require (!$AuthorizeLocWrite -or ($m -in @('resume','replay','new') -and $EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile))) 'LOCAL_P16_LOC_WRITE_REQUIRES_MODE_AND_POLICY_FILE'
+  $psi.EnvironmentVariables['KOMERCE_P16_LOC_WRITE']=$(if($AuthorizeLocWrite){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_POLICY_FILE']=$EcoPolicyFile
   # affectation des responsables : KM pilote d'abord ; CM/CG uniquement si le lanceur les autorise explicitement (jamais implicite)
   Require (!$AuthorizeOwnersFor -or ($AuthorizeEcoWrite -and $EcoPolicyFile)) 'LOCAL_P16_OWNERS_REQUIRE_ECO_WRITE_AND_POLICY_FILE'

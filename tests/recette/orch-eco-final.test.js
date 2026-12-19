@@ -76,11 +76,11 @@ test('Ergonomie : PASS seulement si les 14 categories sont atteintes aux deux la
 });
 test('LOC : 12 controles, aucune certification sans fait ; LOC.11 jamais PASS ; sonde indisponible = RESERVE',()=>{
  assert.equal(LOC.IDS.length,12);assert.equal(LOC.judge('LOC.11',{probe:{}}).state,'RESERVE');
- assert.equal(LOC.judge('LOC.05',{probe:{economicLots:0}}).reason,'P16_LOC_NO_ECONOMIC_LOT');
+ assert.equal(LOC.judge('LOC.05',{probe:{economicLots:0,importLeak:0,customsLeak:0,doubleCount:0}}).reason,'P16_LOC_NO_ECONOMIC_LOT');
  assert.equal(LOC.judge('LOC.05',{probe:{},errors:{economicLots:'42P01'}}).reason,'P16_LOC_PROBE_UNAVAILABLE_economicLots');
  assert.equal(LOC.judge('LOC.06',{probe:{priceDrafts:2,priceDraftsWrongCurrency:1}}).state,'FAIL');
- assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:3,allocDoubleState:1}}).reason,'P16_LOC_DOUBLE_DECREMENT_OR_RELEASE');
- assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:3,allocDoubleState:0}}).state,'PASS');
+ assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:3,allocDoubleState:1,decrementExcess:0}}).reason,'P16_LOC_DOUBLE_DECREMENT_OR_RELEASE');
+ assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:3,allocDoubleState:0,decrementExcess:0}}).state,'PASS');
  assert.equal(LOC.judge('LOC.09',{probe:{localOrderItems:1,nullOrigin:1}}).reason,'P16_LOC_ORDER_ORIGIN_UNSNAPSHOTTED');
  assert.equal(LOC.judge('LOC.12',{probe:{auditHidden:1,auditExposed:0}}).state,'RESERVE');
  for(const id of LOC.IDS)assert.ok(LOC.MATRIX[id].existing&&LOC.MATRIX[id].delta,id);
@@ -91,9 +91,32 @@ test('LOC : cohabitation local/import exige les deux origines visibles et aucune
  assert.equal(LOC.cohabitation({probe:{localOrderItems:2,importOrderItems:0,nullOrigin:0}}).reason,'P16_LOC_ONE_ORIGIN_ONLY');
  assert.equal(LOC.cohabitation({probe:{localOrderItems:2,importOrderItems:1,nullOrigin:1}}).reason,'P16_LOC_ORDER_ORIGIN_UNSNAPSHOTTED');
 });
-test('LOC : le lot est lecture seule (aucune ecriture SQL) et KM d abord dans le code',()=>{
+test('LOC : aucun SQL d ecriture ; gestes natifs seulement avec -AuthorizeLocWrite, parametres proprietaire, KM d abord',()=>{
  const lots=fs.readFileSync(path.join(L,'p16','Lots-P16.cjs'),'utf8'),s=lots.slice(lots.indexOf('// ===================== P16.4-LOC'),lots.indexOf('// ===================== P16.5'));
- assert.doesNotMatch(s,/INSERT INTO|UPDATE |DELETE FROM|\.post\(|\.put\(/i);assert.match(s,/P16_LOC_KM_PILOT_FIRST/);
+ assert.doesNotMatch(s,/INSERT INTO|UPDATE [a-z_]+ SET|DELETE FROM/i);
+ assert.match(s,/KOMERCE_P16_LOC_WRITE==='1'/);assert.match(s,/P16_LOC_PARAMETERS_NOT_PROVIDED/);assert.match(s,/P16_LOC_KM_PILOT_FIRST/);assert.match(s,/P16_LOC_WRITE_NOT_AUTHORIZED/);
+ for(const k of ['NEG_INCOMPLETE_OFFER','NEG_UNAVAILABLE','NEG_PUBLICATION_UNKNOWN_STOCK','NEG_CROSS_MARKET'])assert.ok(s.includes(k),k);
+ assert.match(ps,/LOCAL_P16_LOC_WRITE_REQUIRES_MODE_AND_POLICY_FILE/);assert.match(ps,/KOMERCE_P16_LOC_WRITE/);
+ const run=fs.readFileSync(path.join(L,'p16','Run-P16.cjs'),'utf8');assert.match(run,/KOMERCE_P16_LOC_WRITE==='1'/);assert.match(run,/lx\[1\]===cur\.market/);
+});
+test('LOC : allow-list des gestes natifs (operateur du marche, fixture P16, local_stock seulement)',()=>{
+ const t='local_stock',b={[t]:{count:'1',hash:'a'}};
+ for(const k of ['LOC_PUBLISH','LOC_SUSPEND','LOC_REACTIVATE']){const id='P16.4-LOC.KM.'+k;assert.equal(WL.kindOf(id),k);
+  assert.equal(WL.evaluateStep({id,perim:'KM',actorRole:'market_operator',objectRef:'P16_KM_'+k,before:b,after:{[t]:{count:'1',hash:'b'}}}).ok,true);
+  assert.equal(WL.evaluateStep({id,perim:'KM',actorRole:'market_operator',objectRef:'P16_KM_'+k,before:b,after:{[t]:{count:'2',hash:'b'}}}).violations[0].code,'INSERT_COUNT_OUT_OF_RANGE');}
+ const id='P16.4-LOC.KM.LOC_RECEIPT';assert.equal(WL.evaluateStep({id,perim:'KM',actorRole:'market_operator',objectRef:'P16_KM_LOC_RECEIPT',before:b,after:{[t]:{count:'1',hash:'c'}}}).ok,true);
+ assert.equal(WL.evaluateStep({id,perim:'KM',actorRole:'admin',objectRef:'P16_KM_LOC_RECEIPT',before:b,after:b}).violations[0].code,'ACTOR_NOT_ALLOWED');
+ assert.equal(WL.evaluateStep({id:'P16.4-LOC.KM.NEG_CROSS_MARKET',perim:'KM',actorRole:'market_operator',objectRef:'x',before:b,after:{[t]:{count:'2',hash:'z'}},wrote:false}).violations[0].code,'WRITE_ON_NON_WRITING_STEP');
+});
+test('LOC : sondes zero import/Hub/douane, zero double comptage, decrement unique',()=>{
+ const ok={economicLots:1,importLeak:0,customsLeak:0,doubleCount:0};
+ assert.equal(LOC.judge('LOC.05',{probe:ok}).state,'PASS');
+ assert.equal(LOC.judge('LOC.05',{probe:{...ok,importLeak:1}}).reason,'P16_LOC_IMPORT_HUB_OR_CUSTOMS_COST_ON_LOCAL_CIRCUIT');
+ assert.equal(LOC.judge('LOC.05',{probe:{...ok,customsLeak:2}}).state,'FAIL');
+ assert.equal(LOC.judge('LOC.05',{probe:{...ok,doubleCount:1}}).reason,'P16_LOC_DOUBLE_COUNTING');
+ assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:2,allocDoubleState:0,decrementExcess:1}}).state,'FAIL');
+ assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:2,allocDoubleState:0,decrementExcess:0}}).state,'PASS');
+ assert.equal(LOC.judge('LOC.01',{probe:{providers:1,unqualifiedExposed:1}}).reason,'P16_LOC_EXPOSED_BY_UNQUALIFIED_SUPPLIER');
 });
 function git(d,...a){return cp.execFileSync('git',['-C',d,...a],{encoding:'utf8'}).trim();}
 function repo(){

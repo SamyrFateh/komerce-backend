@@ -141,6 +141,7 @@ async function ensureBrowser(){
  const U='[0-9a-f-]{36}',POSTRE=new RegExp('^/api/admin/workspaces/pricing(?:/market/([A-Z]{2}))?/cost-centers/(?:references|families/'+U+'/posts|posts/'+U+'/(?:budget-revisions|commitments|actuals)|commitments/'+U+'/movements)$'),
   DELRE=new RegExp('^/api/market-delegation/markets/([A-Z]{2})/network/(?:relais|providers)(?:/'+U+'/(?:suspend|activate))?$');
  let loginOpen=true;
+ const LOCWRITERE=/^\/api\/markets\/([A-Z]{2})\/local-stock\/(receipts|[0-9a-f-]{36}\/exposure)$/;
  const ECOWRITERE=/^\/api\/admin\/workspaces\/pricing\/market\/([A-Z]{2})\/(?:eco-validations|decision-policy)$/;
  await ctx.route('**/*',r=>{const q=r.request(),u=new URL(q.url());
   if(u.origin!==T.base)return r.abort();
@@ -152,6 +153,9 @@ async function ensureBrowser(){
   // ECO.03-08 : validation preparatoire et politique natives, uniquement avec -AuthorizeEcoWrite et sur le marche courant
   const ex=env.KOMERCE_P16_ECO_WRITE==='1'?ECOWRITERE.exec(u.pathname):null;
   if(m==='POST'&&ex&&(ex[1]||null)===(cur.market||null))return r.continue();
+  // offre locale : reception (POST) et exposition (PUT) natives du marche courant, uniquement avec -AuthorizeLocWrite
+  const lx=env.KOMERCE_P16_LOC_WRITE==='1'?LOCWRITERE.exec(u.pathname):null;
+  if(lx&&((m==='POST'&&lx[2]==='receipts')||(m==='PUT'&&lx[2]!=='receipts'))&&lx[1]===cur.market)return r.continue();
   const x=POSTRE.exec(u.pathname)||DELRE.exec(u.pathname);
   if(m==='POST'&&x&&(x[1]||null)===(cur.market||null))return r.continue();
   report.networkBlocked.push({method:m,path:u.pathname});return r.abort();});

@@ -34,6 +34,10 @@ const RULES=Object.freeze({
  PROVIDER_ACTIVATE:R(OPERATOR,MARKETS,REF_P16,{providers:{update:true}}),
  // Affectation des centres ECO : KM pilote par defaut ; CM/CG seulement sur autorisation explicite du lanceur (garde dans Lots, pas ici).
  ECO_CENTER_OWNER:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_ECO_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,{economic_cost_centers:{update:true}}),
+ LOC_RECEIPT:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_RECEIPT(_R\d+)?$/,{local_stock:{insert:OPT,update:true}}),
+ LOC_PUBLISH:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_PUBLISH(_R\d+)?$/,{local_stock:{update:true}}),
+ LOC_SUSPEND:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_SUSPEND(_R\d+)?$/,{local_stock:{update:true}}),
+ LOC_REACTIVATE:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_REACTIVATE(_R\d+)?$/,{local_stock:{update:true}}),
  ECO_STEP_VALIDATION:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_ECO_STEP_(charges|coefficient|floor|margin|simulation)(_R\d+)?$/,{market_eco_step_validations:{insert:ONE}}),
  ECO_POLICY:R(OPERATOR,MARKETS,REF_P16,{pricing_market_decision_policy_events:{insert:ONE}}),
  CAPABILITY_GRANT:R(OPERATOR,MARKETS,/^p16\.viewer\.[a-z]{2}@komerce\.test$/,{membership_capabilities:{insert:OPT,update:true}}),
