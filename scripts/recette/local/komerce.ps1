@@ -65,7 +65,8 @@ try{
   # --- lanceur unique ECO final : candidat GitHub exact (deja checkout par la ligne de commande) -> prevalidation -> sauvegarde -> installation runtime P16 -> qualification ciblee/reprise. M06 exclu. ---
   Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$') 'LOCAL_ECO_FINAL_SHA_REQUIRED'
   $repo=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-  Require ($repo -ieq 'D:\Komerce\Promotion-V44') 'LOCAL_ECO_FINAL_REPO_PATH_UNEXPECTED'
+  # le candidat vit dans un worktree dedie, jamais dans l arbre de travail principal : les modifications locales non commitees du proprietaire ne sont ni lues, ni modifiees, ni ecrasees
+  Require ($repo -ieq ('D:\Komerce\Promotion-V44-candidate\'+$ExpectedSha)) 'LOCAL_ECO_FINAL_REPO_PATH_UNEXPECTED'
   $baseSha='0ade01eafbffe33576cb7bce5210c47f5756f202'
   $head=(& git.exe -C $repo rev-parse HEAD);Require ($LASTEXITCODE -eq 0 -and $head -ceq $ExpectedSha) 'LOCAL_ECO_FINAL_HEAD_NOT_CANDIDATE'
   $dirty=@(& git.exe -C $repo status --porcelain --untracked-files=normal);Require ($LASTEXITCODE -eq 0 -and $dirty.Count -eq 0) 'LOCAL_ECO_FINAL_REPO_DIRTY'

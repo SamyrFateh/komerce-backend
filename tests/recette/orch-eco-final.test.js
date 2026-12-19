@@ -75,13 +75,13 @@ test('Ergonomie : PASS seulement si les 14 categories sont atteintes aux deux la
  assert.equal(r.state,'RESERVE');assert.deepEqual(r.detail.notReached,['PLANCHER']);
 });
 test('LOC : 12 controles, aucune certification sans fait ; LOC.11 jamais PASS ; sonde indisponible = RESERVE',()=>{
- assert.equal(LOC.IDS.length,12);assert.equal(LOC.judge('LOC.11',{probe:{}}).state,'RESERVE');
+ assert.equal(LOC.IDS.length,12);assert.equal(LOC.judge('LOC.11',{probe:{}}).state,'RESERVE');assert.equal(LOC.judge('LOC.11',{probe:{localRefundCases:0,refundExcess:0,restoreExcess:0,decrementExcess:0}}).reason,'P16_LOC_AFTER_SALES_NOT_EXECUTED');
  assert.equal(LOC.judge('LOC.05',{probe:{economicLots:0,importLeak:0,customsLeak:0,doubleCount:0}}).reason,'P16_LOC_NO_ECONOMIC_LOT');
- assert.equal(LOC.judge('LOC.05',{probe:{},errors:{economicLots:'42P01'}}).reason,'P16_LOC_PROBE_UNAVAILABLE_economicLots');
+ assert.equal(LOC.judge('LOC.05',{probe:{},errors:{economicLots:'42P01'}}).state,'BLOCKED');assert.equal(LOC.judge('LOC.05',{probe:{},errors:{economicLots:'42P01'}}).reason,'P16_LOC_BLOCKED_TECH_economicLots_42P01');assert.equal(LOC.judge('LOC.05',{probe:{economicLots:null,importLeak:0,customsLeak:0,doubleCount:0}}).reason,'P16_LOC_PROBE_UNAVAILABLE_economicLots');
  assert.equal(LOC.judge('LOC.06',{probe:{priceDrafts:2,priceDraftsWrongCurrency:1}}).state,'FAIL');
- assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:3,allocDoubleState:1,decrementExcess:0}}).reason,'P16_LOC_DOUBLE_DECREMENT_OR_RELEASE');
- assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:3,allocDoubleState:0,decrementExcess:0}}).state,'PASS');
- assert.equal(LOC.judge('LOC.09',{probe:{localOrderItems:1,nullOrigin:1}}).reason,'P16_LOC_ORDER_ORIGIN_UNSNAPSHOTTED');
+ assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:3,allocDoubleState:1,decrementExcess:0,localCollected:1,customsLeak:0}}).reason,'P16_LOC_DOUBLE_DECREMENT_OR_RELEASE');
+ assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:3,allocDoubleState:0,decrementExcess:0,localCollected:2,customsLeak:0}}).state,'PASS');
+ assert.equal(LOC.judge('LOC.09',{probe:{localOrderItems:1,nullOrigin:1,localPaidOrders:1,localTransportLeak:0}}).reason,'P16_LOC_ORDER_ORIGIN_UNSNAPSHOTTED');
  assert.equal(LOC.judge('LOC.12',{probe:{auditHidden:1,auditExposed:0}}).state,'RESERVE');
  for(const id of LOC.IDS)assert.ok(LOC.MATRIX[id].existing&&LOC.MATRIX[id].delta,id);
  assert.deepEqual(LOC.order(['CG','CM','KM']),['KM','CG','CM']);
@@ -114,9 +114,45 @@ test('LOC : sondes zero import/Hub/douane, zero double comptage, decrement uniqu
  assert.equal(LOC.judge('LOC.05',{probe:{...ok,importLeak:1}}).reason,'P16_LOC_IMPORT_HUB_OR_CUSTOMS_COST_ON_LOCAL_CIRCUIT');
  assert.equal(LOC.judge('LOC.05',{probe:{...ok,customsLeak:2}}).state,'FAIL');
  assert.equal(LOC.judge('LOC.05',{probe:{...ok,doubleCount:1}}).reason,'P16_LOC_DOUBLE_COUNTING');
- assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:2,allocDoubleState:0,decrementExcess:1}}).state,'FAIL');
- assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:2,allocDoubleState:0,decrementExcess:0}}).state,'PASS');
- assert.equal(LOC.judge('LOC.01',{probe:{providers:1,unqualifiedExposed:1}}).reason,'P16_LOC_EXPOSED_BY_UNQUALIFIED_SUPPLIER');
+ assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:2,allocDoubleState:0,decrementExcess:1,localCollected:1,customsLeak:0}}).state,'FAIL');
+ assert.equal(LOC.judge('LOC.10',{probe:{allocConsumed:2,allocDoubleState:0,decrementExcess:0,localCollected:1,customsLeak:0}}).state,'PASS');
+ assert.equal(LOC.judge('LOC.01',{probe:{providers:1,unqualifiedExposed:1,providersActive:1,offersCrossMarketProvider:0}}).reason,'P16_LOC_EXPOSED_BY_UNQUALIFIED_SUPPLIER');
+});
+test('LOC : LOC.01/09/10/11 jugees sur faits reels, jamais PASS sans geste observe ; erreur de schema = BLOCKED_TECH',()=>{
+ assert.equal(LOC.judge('LOC.01',{probe:{providers:2,unqualifiedExposed:0,providersActive:0,offersCrossMarketProvider:0}}).reason,'P16_LOC_NO_QUALIFIED_LOCAL_SUPPLIER');
+ assert.equal(LOC.judge('LOC.01',{probe:{providers:2,unqualifiedExposed:0,providersActive:1,offersCrossMarketProvider:1}}).reason,'P16_LOC_OFFER_PROVIDER_OTHER_MARKET');
+ assert.equal(LOC.judge('LOC.01',{probe:{providers:2,unqualifiedExposed:0,providersActive:1,offersCrossMarketProvider:0}}).state,'PASS');
+ const o9={localOrderItems:2,nullOrigin:0,localPaidOrders:1,localTransportLeak:0};
+ assert.equal(LOC.judge('LOC.09',{probe:o9}).state,'PASS');
+ assert.equal(LOC.judge('LOC.09',{probe:{...o9,localPaidOrders:0}}).reason,'P16_LOC_ORDER_NOT_PAID');
+ assert.equal(LOC.judge('LOC.09',{probe:{...o9,localTransportLeak:1}}).reason,'P16_LOC_INTERNATIONAL_TRANSPORT_ON_LOCAL_LINE');
+ const o10={allocConsumed:1,allocDoubleState:0,decrementExcess:0,localCollected:0,customsLeak:0};
+ assert.equal(LOC.judge('LOC.10',{probe:o10}).reason,'P16_LOC_NOT_COLLECTED');
+ assert.equal(LOC.judge('LOC.10',{probe:{...o10,customsLeak:1}}).reason,'P16_LOC_CUSTOMS_ON_LOCAL_CIRCUIT');
+ const o11={localRefundCases:1,refundExcess:0,restoreExcess:0,decrementExcess:0};
+ assert.equal(LOC.judge('LOC.11',{probe:o11}).state,'PASS');
+ assert.equal(LOC.judge('LOC.11',{probe:{...o11,restoreExcess:1}}).reason,'P16_LOC_STOCK_RESTORED_AFTER_PHYSICAL_EXIT');
+ assert.equal(LOC.judge('LOC.11',{probe:{...o11,refundExcess:1}}).reason,'P16_LOC_REFUND_EXCEEDS_ORDER');
+});
+test('Structure : migrations 507/508/477 verifiees apres demarrage, sinon BLOCKED explicite (jamais RESERVE)',()=>{
+ const lots=fs.readFileSync(path.join(L,'p16','Lots-P16.cjs'),'utf8');
+ assert.match(lots,/async function structureCheck/);assert.match(lots,/P16_ECO_507_STRUCTURE_ABSENT|'P16_'\+tag\+'_STRUCTURE_ABSENT_'/);
+ assert.match(lots,/structureCheck\(H,'eco507','ECO_507'\)/);assert.match(lots,/structureCheck\(H,'loc508','LOC_508'\)/);assert.match(lots,/structureCheck\(H,'loc477','LOC_477'\)/);
+ assert.match(lots,/BLOCKED_TECH/);
+});
+test('LOC : gestes offre physique / prix / approbation : allow-list par acteur et objet, selecteurs data-*, garde reseau',()=>{
+ const po='physical_offers',dr='product_market_price_drafts',ev='product_market_price_draft_events';
+ const b={[po]:{count:'1',hash:'a'},[dr]:{count:'1',hash:'a'},[ev]:{count:'1',hash:'a'}};
+ let id='P16.4-LOC.KM.LOC_PHYSICAL_OFFER';assert.equal(WL.kindOf(id),'LOC_PHYSICAL_OFFER');
+ assert.equal(WL.evaluateStep({id,perim:'KM',actorRole:'market_operator',objectRef:'P16_KM_LOC_PHYSICAL_OFFER',before:b,after:{...b,[po]:{count:'2',hash:'b'}}}).ok,true);
+ assert.equal(WL.evaluateStep({id,perim:'KM',actorRole:'market_operator',objectRef:'P16_KM_LOC_PHYSICAL_OFFER',before:b,after:{...b,[po]:{count:'3',hash:'b'}}}).violations[0].code,'INSERT_COUNT_OUT_OF_RANGE');
+ id='P16.4-LOC.KM.LOC_APPROVE';assert.equal(WL.evaluateStep({id,perim:'KM',actorRole:'market_operator',objectRef:'P16_KM_LOC_APPROVE',before:b,after:b}).violations[0].code,'ACTOR_NOT_ALLOWED');
+ assert.equal(WL.evaluateStep({id,perim:'KM',actorRole:'admin',objectRef:'P16_KM_LOC_APPROVE',before:b,after:{...b,[dr]:{count:'1',hash:'c'},[ev]:{count:'2',hash:'c'}}}).ok,true);
+ const lots=fs.readFileSync(path.join(L,'p16','Lots-P16.cjs'),'utf8'),run=fs.readFileSync(path.join(L,'p16','Run-P16.cjs'),'utf8');
+ for(const k of ['data-autonomy-action=save','data-autonomy-action=activate','data-autonomy-field=amount','form[data-local-physical-offer-create]'])assert.ok(lots.includes(k),k);
+ assert.match(run,/LOCPRICERE/);assert.match(run,/KOMERCE_P16_LOC_WRITE==='1'\?LOCPRICERE/);
+ const ui=fs.readFileSync(path.join(L,'..','..','..','public','dashboards','canonical','js','market-autonomy.js'),'utf8');
+ for(const k of ['autonomyRow','autonomyAction = \'save\'','autonomyAction = \'activate\'','autonomyField = \'amount\''])assert.ok(ui.includes(k),k);
 });
 function git(d,...a){return cp.execFileSync('git',['-C',d,...a],{encoding:'utf8'}).trim();}
 function repo(){
@@ -146,6 +182,7 @@ test('Candidat : JS invalide refuse avant toute ecriture',()=>{
 });
 test('Lanceur eco-final : SHA exact, arbre propre, derive, sauvegarde, rollback, M06 exclu, une ligne cls;',()=>{
  for(const c of ['LOCAL_ECO_FINAL_SHA_REQUIRED','LOCAL_ECO_FINAL_HEAD_NOT_CANDIDATE','LOCAL_ECO_FINAL_REPO_DIRTY','LOCAL_ECO_FINAL_RUNTIME_DRIFT','LOCAL_ECO_FINAL_APPLY_FAILED_ROLLED_BACK','LOCAL_ECO_FINAL_RESTART_FAILED_ROLLED_BACK','LOCAL_ECO_FINAL_SUPERVISOR_REQUIRED','LOCAL_P16_TARGET_IS_M06'])assert.ok(ps.includes(c),c);
+ assert.match(ps,/Promotion-V44-candidate\\'\+\$ExpectedSha/);assert.ok(ps.includes('LOCAL_ECO_FINAL_REPO_PATH_UNEXPECTED'));assert.doesNotMatch(ps,/reset --hard|stash|checkout --force|clean -f/);
  assert.match(ps,/candidate-manifest/);assert.match(ps,/package-apply\.cjs/);assert.match(ps,/Scope='P16\.4-ECO,P16\.4-ERGO,P16\.4-LOC'/);
  assert.match(ps,/LOCAL_P16_OWNERS_KM_PILOT_FIRST/);assert.match(ps,/KOMERCE_P16_ECO_OWNERS_MARKETS/);
  assert.doesNotMatch(ps.slice(ps.indexOf("if($Command -ceq 'eco-final')"),ps.indexOf("if($Command -ceq 'p16' -or")),/3917|--no-verify|push|Railway/i);

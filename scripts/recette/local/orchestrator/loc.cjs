@@ -24,26 +24,26 @@ const MATRIX=Object.freeze({
  'LOC.11':{existing:'services refund/return generiques ; LOCAL_STOCK exclu du decrement (#5828)',qualified:'aucune preuve P16',delta:'aucune sonde PG fiable : RESERVE tant que non rejoue en recette guidee'},
  'LOC.12':{existing:'audit LOCAL_STOCK_HIDDEN / LOCAL_STOCK_EXPOSED',qualified:'unitaire',delta:'suspension puis reactivation observees en audit'}
 });
-const n=v=>Number.isFinite(Number(v))?Number(v):null;
+const n=v=>v==null||v===''?null:Number.isFinite(Number(v))?Number(v):null;
 /** facts: {probe:{key:number|null}, errors:{key:code}} ; null = probe unavailable (never zero) */
 function judge(id,facts){
  const f=facts&&facts.probe||{},err=facts&&facts.errors||{};
- const need=(...keys)=>{for(const k of keys){if(err[k])return {state:'RESERVE',reason:'P16_LOC_PROBE_UNAVAILABLE_'+k,detail:{sqlstate:err[k]}};if(n(f[k])===null)return {state:'RESERVE',reason:'P16_LOC_PROBE_UNAVAILABLE_'+k};}return null;};
+ const need=(...keys)=>{for(const k of keys){if(err[k])return {state:'BLOCKED',reason:'P16_LOC_BLOCKED_TECH_'+k+'_'+err[k],detail:{sqlstate:err[k],technical:true}};if(n(f[k])===null)return {state:'RESERVE',reason:'P16_LOC_PROBE_UNAVAILABLE_'+k};}return null;};
  const ok=(detail)=>({state:'PASS',detail});
  const miss=(r)=>({state:'RESERVE',reason:r});
  let b;
  switch(id){
-  case 'LOC.01':return (b=need('providers','unqualifiedExposed'))||(f.unqualifiedExposed>0?{state:'FAIL',reason:'P16_LOC_EXPOSED_BY_UNQUALIFIED_SUPPLIER'}:f.providers>0?ok({providers:f.providers}):miss('P16_LOC_NO_LOCAL_SUPPLIER'));
-  case 'LOC.02':return (b=need('physicalOffers','stockRows'))||(f.physicalOffers+f.stockRows>0?ok({physicalOffers:f.physicalOffers,stockRows:f.stockRows}):miss('P16_LOC_NO_LOCAL_OFFER'));
+  case 'LOC.01':return (b=need('providers','unqualifiedExposed','providersActive','offersCrossMarketProvider'))||(f.unqualifiedExposed>0?{state:'FAIL',reason:'P16_LOC_EXPOSED_BY_UNQUALIFIED_SUPPLIER'}:f.offersCrossMarketProvider>0?{state:'FAIL',reason:'P16_LOC_OFFER_PROVIDER_OTHER_MARKET'}:f.providersActive>0?ok({providers:f.providers,active:f.providersActive}):miss('P16_LOC_NO_QUALIFIED_LOCAL_SUPPLIER'));
+  case 'LOC.02':return (b=need('physicalOffers','stockRows','physicalOffersLinked'))||(f.physicalOffers+f.stockRows>0?ok({physicalOffers:f.physicalOffers,linkedToProduct:f.physicalOffersLinked,stockRows:f.stockRows}):miss('P16_LOC_NO_LOCAL_OFFER'));
   case 'LOC.03':return (b=need('stockProductsActive'))||(f.stockProductsActive>0?ok({products:f.stockProductsActive}):miss('P16_LOC_NO_ACTIVE_PRODUCT'));
   case 'LOC.04':return (b=need('stockAvailable'))||(f.stockAvailable>0?ok({available:f.stockAvailable}):miss('P16_LOC_NO_AVAILABILITY'));
   case 'LOC.05':return (b=need('economicLots','importLeak','customsLeak','doubleCount'))||(f.importLeak>0||f.customsLeak>0?{state:'FAIL',reason:'P16_LOC_IMPORT_HUB_OR_CUSTOMS_COST_ON_LOCAL_CIRCUIT'}:f.doubleCount>0?{state:'FAIL',reason:'P16_LOC_DOUBLE_COUNTING'}:f.economicLots>0?ok({lots:f.economicLots,importCost:'aucun (circuit local)'}):miss('P16_LOC_NO_ECONOMIC_LOT'));
   case 'LOC.06':return (b=need('priceDrafts','priceDraftsWrongCurrency'))||(f.priceDraftsWrongCurrency>0?{state:'FAIL',reason:'P16_LOC_PRICE_NOT_IN_MARKET_CURRENCY'}:f.priceDrafts>0?ok({drafts:f.priceDrafts}):miss('P16_LOC_NO_MARKET_PRICE'));
   case 'LOC.07':return (b=need('priceApproved'))||(f.priceApproved>0?ok({approved:f.priceApproved}):miss('P16_LOC_NOT_APPROVED'));
   case 'LOC.08':return (b=need('exposed'))||(f.exposed>0?ok({exposed:f.exposed}):miss('P16_LOC_NOT_PUBLISHED'));
-  case 'LOC.09':return (b=need('localOrderItems','nullOrigin'))||(f.nullOrigin>0?miss('P16_LOC_ORDER_ORIGIN_UNSNAPSHOTTED'):f.localOrderItems>0?ok({localOrderItems:f.localOrderItems,importOrderItems:n(f.importOrderItems)}):miss('P16_LOC_NO_LOCAL_ORDER'));
-  case 'LOC.10':return (b=need('allocConsumed','allocDoubleState','decrementExcess'))||(f.allocDoubleState>0||f.decrementExcess>0?{state:'FAIL',reason:'P16_LOC_DOUBLE_DECREMENT_OR_RELEASE'}:f.allocConsumed>0?ok({consumed:f.allocConsumed,singleDecrement:true}):miss('P16_LOC_NO_CONSUMED_ALLOCATION'));
-  case 'LOC.11':return miss('P16_LOC_AFTER_SALES_NOT_EXECUTED');
+  case 'LOC.09':return (b=need('localOrderItems','nullOrigin','localPaidOrders','localTransportLeak'))||(f.nullOrigin>0?miss('P16_LOC_ORDER_ORIGIN_UNSNAPSHOTTED'):f.localTransportLeak>0?{state:'FAIL',reason:'P16_LOC_INTERNATIONAL_TRANSPORT_ON_LOCAL_LINE'}:f.localPaidOrders>0?ok({localOrderItems:f.localOrderItems,paidOrders:f.localPaidOrders,importOrderItems:n(f.importOrderItems)}):f.localOrderItems>0?miss('P16_LOC_ORDER_NOT_PAID'):miss('P16_LOC_NO_LOCAL_ORDER'));
+  case 'LOC.10':return (b=need('allocConsumed','allocDoubleState','decrementExcess','localCollected','customsLeak'))||(f.allocDoubleState>0||f.decrementExcess>0?{state:'FAIL',reason:'P16_LOC_DOUBLE_DECREMENT_OR_RELEASE'}:f.customsLeak>0?{state:'FAIL',reason:'P16_LOC_CUSTOMS_ON_LOCAL_CIRCUIT'}:f.allocConsumed>0&&f.localCollected>0?ok({consumed:f.allocConsumed,collected:f.localCollected}):f.allocConsumed>0?miss('P16_LOC_NOT_COLLECTED'):miss('P16_LOC_NO_CONSUMPTION'));
+  case 'LOC.11':return (b=need('localRefundCases','refundExcess','restoreExcess','decrementExcess'))||(f.refundExcess>0?{state:'FAIL',reason:'P16_LOC_REFUND_EXCEEDS_ORDER'}:f.restoreExcess>0?{state:'FAIL',reason:'P16_LOC_STOCK_RESTORED_AFTER_PHYSICAL_EXIT'}:f.decrementExcess>0?{state:'FAIL',reason:'P16_LOC_DOUBLE_DECREMENT_OR_RELEASE'}:f.localRefundCases>0?ok({refundCases:f.localRefundCases}):miss('P16_LOC_AFTER_SALES_NOT_EXECUTED'));
   case 'LOC.12':return (b=need('auditHidden','auditExposed'))||(f.auditHidden>0&&f.auditExposed>0?ok({hidden:f.auditHidden,exposed:f.auditExposed}):miss('P16_LOC_SUSPEND_REACTIVATE_NOT_OBSERVED'));
   default:return miss('P16_LOC_CONTROL_UNKNOWN');
  }
