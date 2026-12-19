@@ -1348,3 +1348,33 @@
  .kmc-economic-cockpit .kmc-cockpit-period-wrap {flex-wrap:wrap;max-width:100%}
  .kmc-economic-cockpit .kmc-cockpit-period-select {min-height:44px}
 }
+
+/* C1: compact economic workspace only inside the existing V44 shell. */
+body[data-v44-atelier-embedded="1"] .kmc-v13-workspace {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+body[data-v44-atelier-embedded="1"] .kmc-v13-nav {position:static;display:flex;flex-wrap:wrap;gap:6px;padding:6px;margin:0}
+body[data-v44-atelier-embedded="1"] .kmc-v13-nav-button {width:auto;min-height:40px;padding:8px 12px}
+body[data-v44-atelier-embedded="1"] .kmc-v13-nav-button small {display:none}
+body[data-v44-atelier-embedded="1"] .kmc-v13-nav-extra {margin:0;border-top:0;border-radius:6px}
+body[data-v44-atelier-embedded="1"] .kmc-v7-centers {padding:12px;gap:12px}
+body[data-v44-atelier-embedded="1"] .kmc-v7-center-card {padding:12px;gap:8px}
+body[data-v44-atelier-embedded="1"] .kmc-v7-metric {padding:8px;gap:4px}
+body[data-v44-atelier-embedded="1"] .kmc-v13-kpi {padding:10px}
+@media(max-width:767px){
+ body[data-v44-atelier-embedded="1"] .kmc-v13-nav-button {min-height:44px;flex:1 1 130px}
+ body[data-v44-atelier-embedded="1"] .kmc-v7-center-grid {grid-template-columns:minmax(0,1fr)}
+ body[data-v44-atelier-embedded="1"] .kmc-v7-post-detail {grid-template-columns:minmax(0,1fr)}
+}
+
+/* C4: compact controls and financial cards in the authenticated embedded atelier. */
+body[data-v44-atelier-embedded="1"] .kmc-cockpit-page-header {align-items:center}
+body[data-v44-atelier-embedded="1"] .kmc-cockpit-page-header-right {align-items:center;flex-shrink:1}
+body[data-v44-atelier-embedded="1"] .kmc-market-context {align-items:center;gap:8px;min-width:0}
+body[data-v44-atelier-embedded="1"] .kmc-market-context-field {align-self:center;min-width:0}
+body[data-v44-atelier-embedded="1"] .kmc-market-context-select {min-height:40px;max-width:100%}
+body[data-v44-atelier-embedded="1"] .kmc-v7-kpis {align-items:start;gap:8px}
+body[data-v44-atelier-embedded="1"] .kmc-v7-metric {align-content:start;min-height:0;line-height:1.35}
+body[data-v44-atelier-embedded="1"] .kmc-v13-kpi {min-height:0;align-self:start}
+@media(max-width:767px){
+ body[data-v44-atelier-embedded="1"] .kmc-market-context {flex-wrap:wrap}
+ body[data-v44-atelier-embedded="1"] .kmc-market-context-select {min-height:44px}
+}

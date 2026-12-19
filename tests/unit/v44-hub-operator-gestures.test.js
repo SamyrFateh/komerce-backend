@@ -47,14 +47,14 @@ async function boot({ exec, canWrite = exec ? exec.ship.length > 0 : true, runRe
     querySelectorAll: () => hidden, querySelector: selector => selector === '[data-v44-rmx]' ? mounted : null,
     append: node => { mounted = node; },
   };
-  const window = {
+  const window = { crypto: require("node:crypto").webcrypto,
     V43HubGestures: gestures, V43HubWriter: writer, V43HubAdapter: { load }, V42Adapter: {},
     frameElement: { dataset: { hubMarket: filter }, dispatchEvent: jest.fn() },
     parent: { CustomEvent: function () {} }, addEventListener: jest.fn(),
   };
   const nativeAction = jest.fn();
   const fetchMock = jest.fn(async () => ({ ok: readStatus === 200, status: readStatus, json: async () => (readStatus === 200 ? work : { error: 'Accès refusé' }) }));
-  const context = {
+  const context = { markets: {},
     window, Option: function () {}, fetch: fetchMock, MutationObserver: function () { this.observe = () => {}; },
     document: { querySelectorAll: () => [], createElement: () => { Object.assign(section, { innerHTML: '' }); return section; } },
     product: {}, v36Orders: [], v37Details: {}, S: {}, tabs: [], view: 'board', hubConsultation: false, filter,
@@ -63,7 +63,7 @@ async function boot({ exec, canWrite = exec ? exec.ship.length > 0 : true, runRe
     activeBox: jest.fn(), open: jest.fn(), tell: jest.fn(), processPhoneScan: jest.fn(), marketOK: () => true,
     activeByActor: {}, packFilter: 'ALL', app, isAgent: () => true,
   };
-  vm.runInNewContext(source, context);
+  require("./v44-hub-native-harness").mountHub(source, context);
   await window.KomerceV44Hub();
   await flush();
   return { fetchMock, context, gestures, writer, hidden, section, click: () => click, app, mounted: () => mounted };

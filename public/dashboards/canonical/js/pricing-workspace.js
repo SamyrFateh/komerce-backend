@@ -1119,6 +1119,37 @@
     });
   }
 
+  // Existing decision-policy UI, embedded without mounting a second workspace.
+  // Initial qualification is preview-only: it does not approve market opening.
+  async function mountDecisionReview(options) {
+    const context = { ...options, reload: async () => {} };
+    if (!context.requestedMarket || !context.isCurrent()) return;
+    const originalFetch = context.fetch;
+    context.fetch = (url, init) => {
+      if (!context.isCurrent()) throw new Error('Périmètre économique obsolète.');
+      const method = init?.method || 'GET';
+      if (method !== 'GET' && !(method === 'POST' && url === `${endpointFor(context)}/decision-policy/preview`)) {
+        throw new Error('Revue initiale : enregistrement non autorisé.');
+      }
+      return originalFetch(url, init);
+    };
+    const payload = await jsonRequest(context.fetch, endpointFor(context));
+    const marketData = await loadMarketDecisionData(context);
+    if (!context.isCurrent()) return;
+    const feedback = text(context.document, 'p', 'kmc-workspace-feedback', '');
+    feedback.dataset.workspaceFeedback = '';
+    feedback.setAttribute('role', 'status');
+    context.root.appendChild(feedback);
+    renderMarketDecision(context.root, context.ui, context.document, marketData, payload, context);
+    const form = context.root.querySelector('[data-market-decision-policy-form]');
+    if (form) {
+      const submit = form.querySelector('button[type="submit"]');
+      if (submit) { submit.disabled = true; submit.textContent = 'Validation complète à qualifier'; }
+      form.addEventListener('submit', event => { event.preventDefault(); event.stopPropagation(); });
+    }
+    bind(context.root, context);
+  }
+
   async function mount(options) {
     const context = {
       root: options.root,
@@ -1215,5 +1246,5 @@
     return load();
   }
 
-  return { ENDPOINT, endpointFor, mount, jsonRequest, metrics, recommendationByRef, formatEconomicValue, formatRatio, formatPercentRatio, MARKET_DECISION_META, MARKET_REASON_LABELS, MARKET_AUTHORIZATION_LABELS };
+  return { ENDPOINT, endpointFor, mount, mountDecisionReview, jsonRequest, metrics, recommendationByRef, formatEconomicValue, formatRatio, formatPercentRatio, MARKET_DECISION_META, MARKET_REASON_LABELS, MARKET_AUTHORIZATION_LABELS };
 });

@@ -14,7 +14,12 @@ describe('V44 KM desktop UX: preserve business authority',()=>{
  test('Atelier viewport is restricted to the exact embedded route and role',()=>{
   expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=1','market_operator')).toBe(true);
   expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=0','market_operator')).toBe(false);
-  expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=1','admin')).toBe(false);
+  expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=1','admin')).toBe(true);
+  expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=0','admin')).toBe(false);
+  expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing/extra','?v44_embed=1','admin')).toBe(false);
+  expect(mobile.pricingAtelierPath('cash','/admin/workspaces/pricing','?v44_embed=1','admin')).toBe(false);
+  for(const role of ['finance','support','sourcing','agent_hub','agent_relais','agent_transitaire'])
+   expect(mobile.pricingAtelierPath('eco','/admin/workspaces/pricing','?v44_embed=1',role)).toBe(false);
  });
  test('duplicate heading does not conceal a different market scope',()=>{
   const shell={querySelector:k=>k==='h1'?{hasAttribute:()=>true}:{textContent:'Subtitle',hasAttribute:()=>true}};
@@ -109,14 +114,15 @@ test('Hub downstream follow-up and historical views cannot retain an operational
  const start=source.indexOf('    const hubReadingView ='),end=source.indexOf('    const dossierTasks',start);
  expect(start).toBeGreaterThan(-1);
  const context={view:'board',hubPostMode:'follow',scannerEnabled:true,app:{toggleAttribute:jest.fn()}};
- vm.runInNewContext(source.slice(start,end)+'\nsyncHubScannerContext();',context);
+ vm.createContext(context);
+ vm.runInContext(source.slice(start,end)+'\nsyncHubScannerContext();',context);
  expect(context.scannerEnabled).toBe(false);
  expect(context.app.toggleAttribute).toHaveBeenCalledWith('data-v44-hub-reading',true);
  context.view='archive';context.hubPostMode='work';context.scannerEnabled=true;
- vm.runInNewContext(source.slice(start,end)+'\nsyncHubScannerContext();',context);
+ vm.runInContext('syncHubScannerContext();',context);
  expect(context.scannerEnabled).toBe(false);
  context.view='board';context.scannerEnabled=true;
- vm.runInNewContext(source.slice(start,end)+'\nsyncHubScannerContext();',context);
+ vm.runInContext('syncHubScannerContext();',context);
  expect(context.scannerEnabled).toBe(true);
 });
 

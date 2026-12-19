@@ -30,14 +30,14 @@ describe('Hub : réception et code physique par execution.parcel.receive', () =>
     const section = { dataset: {}, remove() {}, addEventListener(type, fn) { this.click = fn; },
       querySelector: sel => { const m = /data-rmr-field="(\w+)"/.exec(sel); if (!m) return { textContent: '' }; const field = { value: values[m[1]], addEventListener() {} }; Object.defineProperty(field, 'innerHTML', { set: html => { section.painted = section.painted || {}; section.painted[m[1]] = html; } }); return field; } };
     const app = { querySelectorAll: () => [], querySelector: sel => (sel === '[data-v44-rmr]' ? sections.find(s => s.dataset.v44Rmr !== undefined) || null : null), append: n => sections.push(n) };
-    const window = { V43HubGestures: { configure() {}, has: () => true, run() {}, isBusy: () => false }, V43HubWriter: writer, V43HubAdapter: { load }, V42Adapter: {},
+    const window = { crypto: require('node:crypto').webcrypto, V43HubGestures: { configure() {}, has: () => true, run() {}, isBusy: () => false }, V43HubWriter: writer, V43HubAdapter: { load }, V42Adapter: {},
       frameElement: { dataset: { hubMarket: filter }, dispatchEvent() {} }, parent: { CustomEvent: function () {} }, addEventListener() {} };
-    const context = { window, Option: function () {}, fetch: jest.fn(), MutationObserver: function () { this.observe = () => {}; },
+    const context = { markets: {}, window, Option: function () {}, fetch: jest.fn(), MutationObserver: function () { this.observe = () => {}; },
       document: { querySelectorAll: () => [], createElement: () => { section.dataset = {}; section.innerHTML = ''; return section; } },
       product: {}, v36Orders: [], v37Details: {}, S: {}, tabs: [], view: 'board', hubConsultation: false, filter, integratedHubScope: '', hubTabRestore() {}, hubTabAllowed: () => true,
       render() {}, $: () => ({ replaceChildren() {} }), dirSeed() {}, save() {}, action() {}, po: () => null, box() {}, unit() {}, activeBox() {}, open() {}, tell() {}, processPhoneScan() {},
       marketOK: () => true, activeByActor: {}, packFilter: 'ALL', app, isAgent: () => true };
-    vm.runInNewContext(hubSource, context);
+    require("./v44-hub-native-harness").mountHub(hubSource, context);
     await window.KomerceV44Hub();
     return { writer, section, sections, press: async kind => { await section.click({ target: { closest: () => ({ dataset: { rmr: kind }, disabled: false, isConnected: true }) } }); await flush(); } };
   }
@@ -110,7 +110,7 @@ describe('Relais : session de retrait du responsable de marché', () => {
     const queue = [...responses];
     const W = { ...RelayWriter, run: jest.fn(async (_s, req) => { calls.push(req); return queue.shift() || { ok: true, status: 200, data: {} }; }) };
     const relay = { canScan: false, exec, orders: [], kombox: { markets: {} }, workspace: { markets: {} } };
-    const window = { V43RelayAdapter: { load: async () => ({ _relay: relay, relayTab: 'pickup' }) }, V43RelayViews: { other: () => '' },
+    const window = { crypto: require("node:crypto").webcrypto, V43RelayAdapter: { load: async () => ({ _relay: relay, relayTab: 'pickup' }) }, V43RelayViews: { other: () => '' },
       V43RelaySession: { active: () => false, id: () => null, clear() {}, prepare() {} }, V43RelayWriter: W, V43HubApi: { refresh() {} }, V43HubRender: () => {}, parent: { postMessage() {} } };
     vm.runInNewContext(src('scripts/v43-front/relay-boot.js'), { window, document, fetch: () => {}, MutationObserver: class { observe() {} }, location: { origin: 'https://test.invalid' }, console, setTimeout });
     await flush();
@@ -154,7 +154,7 @@ describe('Expéditions : retenir / libérer en douane par hub.supervise', () => 
     const handlers = [];
     const main = { innerHTML: '', addEventListener: (t, fn) => { if (t === 'click') handlers.push(fn); }, querySelector: () => null, querySelectorAll: () => [] };
     const W = { ...ShipWriter, run: jest.fn(writerRun || (async () => ({ ok: true, status: 200, data: {} }))) };
-    const window = { V43ShippingAdapter: { load: async () => state, loadJourney: async () => ({}), loadJourneys: async () => ({ shipments: [] }) }, V43ShippingWriter: W,
+    const window = { crypto: require("node:crypto").webcrypto, V43ShippingAdapter: { load: async () => state, loadJourney: async () => ({}), loadJourneys: async () => ({ shipments: [] }) }, V43ShippingWriter: W,
       V43ShippingViews: {}, parent: { postMessage() {} } };
     const document = { currentScript: { dataset: { embedded: 'true' } }, getElementById: () => null, querySelector: () => null, addEventListener() {} };
     vm.runInNewContext(shipBoot, { window, document, fetch: () => {}, location: { search: '' }, URLSearchParams, console });
@@ -162,7 +162,9 @@ describe('Expéditions : retenir / libérer en douane par hub.supervise', () => 
     const out = { textContent: '' };
     const inputs = Object.entries(fields).map(([name, value]) => ({ name, value, type: 'text', reportValidity: () => true }));
     const form = { getAttribute: () => kind, querySelector: () => out, querySelectorAll: sel => (sel === '[name]' ? inputs : []) };
-    await handlers[0]({ target: { closest: () => ({ disabled: false, isConnected: true, closest: () => form, getAttribute: () => kind }) } });
+    const button = { disabled: false, isConnected: true, closest: sel => sel === '[data-wform]' ? form : null, getAttribute: key => key === 'data-w' ? kind : null };
+    main.contains = element => element === button || element === form;
+    await handlers[0]({ target: { closest: sel => sel === '[data-w]' ? button : null } });
     await flush();
     return { W, out };
   }
@@ -184,14 +186,18 @@ describe('Expéditions : retenir / libérer en douane par hub.supervise', () => 
     }
   });
   test('rendu : boutons seulement avec hub.supervise, état retenu / non retenu par dossier ; admin inchangé', () => {
-    const ctx = { window: {} };
+    const ctx = { window : { crypto: require("node:crypto").webcrypto,} };
     vm.runInNewContext(src('public/dashboards/v44/bridge/customs.js'), ctx);
     const render = ctx.window.KomerceV44Customs;
     const ok = render(stateOf('market_operator', ['hub.supervise']));
     expect(ok).toContain('data-w="holdCustoms"');
     expect(render(stateOf('market_operator', ['hub.supervise'], true))).toContain('data-w="releaseCustoms"');
     expect(render(stateOf('market_operator', ['operations.read']))).not.toContain('data-w=');
-    const admin = render(stateOf('admin', []));
+    const adminState = stateOf('admin', []);
+    expect(render(adminState)).not.toContain('data-w="createCustoms"');
+    const selected = stage => { const shipment = { reference: 'EXP-KM-1', market: 'KM', stage, customs_reference: null }; return { ...adminState, journeys: [shipment], journey: { shipment, hub_units: [] } }; };
+    expect(render(selected('in_transit'))).not.toContain('data-w="createCustoms"');
+    const admin = render(selected('arrived'));
     expect(admin).toContain('data-w="createCustoms"');
     expect(admin).not.toMatch(/holdCustoms|releaseCustoms/);
   });

@@ -254,6 +254,7 @@
   function remountChrome(doc, user, adminContext, surface, pathname) {
     const nav = global.KomerceCanonicalNavigation;
     if (!nav || typeof nav.mount !== 'function') return;
+    if (global.KomerceCanonicalAdmin?.isV44PricingEmbedded?.()) return;
 
     doc.getElementById?.('canonical-admin-topbar')?.remove?.();
     doc.getElementById?.('canonical-admin-domain-tabs')?.remove?.();

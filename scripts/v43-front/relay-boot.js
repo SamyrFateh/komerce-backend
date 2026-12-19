@@ -220,6 +220,75 @@
       }
     };
     const currentTab = () => app.querySelector('.v43-nav .tab.active button')?.dataset.id || '';
+    // V44_RELAY_RECEIPT_LEASE_V1: scoped to the currently consulted receipt draft.
+    const receiptLeaseEnabled=Boolean(embedded&&nativeMount&&state._relay?.canScan);
+    const receiptLeaseToken=receiptLeaseEnabled?window.crypto.randomUUID():null;
+    const sameReceipt=(a,b)=>Boolean(a&&b&&a.market===b.market&&a.ship===b.ship);
+    let receiptLeaseHeld=null,receiptLeaseRead=null,receiptLeaseRow=null,receiptLeasePending=false,receiptLeaseRenewed=0,receiptLeaseError='';
+    const receiptLeaseBase=new WeakMap();
+    const receiptScope=()=>receiptLeaseEnabled&&!blocked&&state._relay?.receiptDraft?{market:state._relay.receiptDraft.market,ship:state._relay.receiptDraft.ship}:null;
+    const receiptLive=()=>Boolean(receiptLeaseRow&&Date.parse(receiptLeaseRow.expires_at)>Date.now());
+    const receiptOwn=s=>sameReceipt(s,receiptLeaseHeld)&&sameReceipt(s,receiptLeaseRead)&&receiptLive()&&receiptLeaseRow.mine===true;
+    const receiptPath=s=>'/api/admin/workspaces/operations/market/'+encodeURIComponent(s.market)+'/relay-shipments/'+encodeURIComponent(s.ship);
+    async function receiptLeaseRequest(s,operation){
+      const headers={Accept:'application/json','X-Hub-Task-Session':receiptLeaseToken};
+      const options={credentials:'same-origin',cache:'no-store',headers};
+      if(operation){options.method='POST';headers['Content-Type']='application/json';options.body=JSON.stringify({operation});}
+      const r=await fetch(receiptPath(s)+'/task-lease',options),data=await r.json();
+      if(!r.ok)throw Error(data.code||'LEASE_REQUEST_FAILED');return data;
+    }
+    function paintReceiptLease(){
+      if(!receiptLeaseEnabled)return;
+      const s=receiptScope(),own=receiptOwn(s),known=sameReceipt(s,receiptLeaseRead),other=known&&receiptLive()&&!receiptLeaseRow.mine;
+      for(const b of app.querySelectorAll('[data-do="relay-finish"],[data-do="phone-submit"]')){
+        if(!s&&b.dataset.do==='phone-submit'){if(receiptLeaseBase.has(b)){b.disabled=receiptLeaseBase.get(b)||busy;receiptLeaseBase.delete(b);}delete b.dataset.v44RelayLeaseBlocked;continue;}
+        if(!receiptLeaseBase.has(b))receiptLeaseBase.set(b,b.disabled);
+        b.disabled=receiptLeaseBase.get(b)||busy||!own||(b.dataset.do==='relay-finish'&&!state._relay?.receiptDraft?.scans?.length);
+        if(!own)b.dataset.v44RelayLeaseBlocked='true';else delete b.dataset.v44RelayLeaseBlocked;
+      }
+      const bar=app.querySelector('[data-v44-relay-receipt-lease]');if(!bar)return;
+      const msg=bar.querySelector('[data-v44-relay-lease-status]'),claim=bar.querySelector('[data-v44-relay-lease-claim]'),release=bar.querySelector('[data-v44-relay-lease-release]');
+      msg.textContent=receiptLeaseError||(!known?'Vérification de la disponibilité…':own?'Pris en charge par vous':other?'Pris en charge par '+receiptLeaseRow.owner:'Disponible · consultation libre');
+      claim.hidden=own||other;claim.disabled=!s||!known||busy||receiptLeasePending||own||other;
+      release.hidden=!own;release.disabled=!own||busy||receiptLeasePending;
+      bar.dataset.mine=String(own);bar.dataset.occupied=String(other||own);
+    }
+    async function refreshReceiptLease(operation){
+      if(!receiptLeaseEnabled||receiptLeasePending||busy)return;
+      const s=receiptScope();if(!s)return;
+      receiptLeasePending=true;receiptLeaseError='';paintReceiptLease();
+      try{
+        if(operation==='release'){
+          if(receiptOwn(s))await receiptLeaseRequest(s,'release');
+          receiptLeaseHeld=null;receiptLeaseRow=null;
+        }else if(operation==='claim'){
+          await receiptLeaseRequest(s,'claim');receiptLeaseHeld=s;receiptLeaseRenewed=Date.now();
+        }else if(receiptOwn(s)&&Date.now()-receiptLeaseRenewed>30000){await receiptLeaseRequest(s,'renew');receiptLeaseRenewed=Date.now();}
+        const data=await receiptLeaseRequest(s);
+        if(sameReceipt(s,receiptScope())){receiptLeaseRead=s;receiptLeaseRow=data.lease||null;if(!receiptLeaseRow?.mine)receiptLeaseHeld=null;}
+      }catch(e){receiptLeaseRead=null;receiptLeaseRow=null;receiptLeaseHeld=null;receiptLeaseError='Réservation indisponible · actualisation nécessaire.';}
+      finally{receiptLeasePending=false;paintReceiptLease();}
+    }
+    async function releaseReceiptLease(s){
+      if(!receiptLeaseEnabled||!s)return;
+      try{if(sameReceipt(s,receiptLeaseHeld))await receiptLeaseRequest(s,'release');}catch(e){/* expiration serveur; ne pas prétendre avoir libéré */}
+      receiptLeaseHeld=null;receiptLeaseRead=null;receiptLeaseRow=null;receiptLeaseError='';
+    }
+    function receiptLeaseSend(req){
+      if(!receiptLeaseEnabled)return fetch;
+      const s=receiptScope();
+      return (url,options)=>{if(!s||!receiptOwn(s)||req.method!=='POST'||req.url!==receiptPath(s)+'/receive'||url!==req.url||options.method!=='POST'||!sameReceipt(s,receiptScope()))throw Error('Réservation perdue.');const headers=new Headers(options.headers);headers.set('X-Hub-Task-Session',receiptLeaseToken);return fetch(url,{...options,headers});};
+    }
+    if(receiptLeaseEnabled){
+      window.V44RelayReceiptLease={mount(bar){
+        if(!bar)return;
+        bar.querySelector('[data-v44-relay-lease-claim]').onclick=()=>void refreshReceiptLease('claim');
+        bar.querySelector('[data-v44-relay-lease-release]').onclick=()=>void refreshReceiptLease('release');
+        paintReceiptLease();void refreshReceiptLease();
+      }};
+      setInterval(()=>{paintReceiptLease();void refreshReceiptLease();},3000);
+    }
+
     // C19 : le scan ouvre un manifeste serveur (GET) ; les scans suivants constituent une saisie locale,
     // sans attester ni rendre disponibles les articles avant le POST unique de réception.
     const receiptScan = async c => {
@@ -248,6 +317,7 @@
         return;
       }
       if (d.market !== market) throw new Error('Marché de la KOMBOX hors périmètre.');
+      if(receiptLeaseEnabled&&!receiptOwn(receiptScope()))throw Error('Prenez en charge cette réception avant de scanner.');
       const x = await A.lookup(fetchJson, R, 'label', { market, code });
       if (x.denied || x.unavailable || x.type !== 'ARTICLE' || !x.labelId || x.boxUnitId !== d.unitId) throw new Error('Étiquette hors de la KOMBOX active.');
       const line = d.items.find(i => i.itemId === x.itemId);
@@ -279,6 +349,7 @@
       'relay-finish': (c, id) => {
         const d = state._relay.receiptDraft;
         if (!d || d.box !== id) throw new Error('Scanner d’abord la KOMBOX à réceptionner.');
+        if(receiptLeaseEnabled&&!receiptOwn(receiptScope()))throw Error('Prenez en charge cette réception avant confirmation.');
         const proof = val(c, '#v43ReceiptProof'), gap = c.$('#v43ReceiptGap')?.checked === true;
         if (!proof) throw new Error('Renseigner la référence de preuve.');
         if (!d.scans.length) throw new Error('Scanner au moins un article ; utiliser la déclaration de non-réception si aucun article reçu.');
@@ -315,11 +386,11 @@
         if ((state._relay.receiptDraft && !isReceipt) || (SES.active() && (isReceipt || !pickupActions.has(a)))) {
           return c.tell(finishCurrent(), true);
         }
-        if (a === 'relay-receipt-cancel') { delete state._relay.receiptDraft; c.render(); return; }
+        if (a === 'relay-receipt-cancel') { const scope=receiptScope();busy=true;try{await releaseReceiptLease(scope);delete state._relay.receiptDraft;c.render();}finally{busy=false;paintReceiptLease();}return; }
         if (a === 'phone-submit' && currentTab() === 'tri') {
           busy = true; if (b) b.disabled = true;
           try { await receiptScan(c); } catch (e) { c.tell(e.message, true); }
-          finally { busy = false; if (b && b.isConnected) b.disabled = false; }
+          finally { busy = false; if (b && b.isConnected) b.disabled = false; paintReceiptLease();void refreshReceiptLease(); }
           return;
         }
         if (a === 'pickup-open') { if (SES.active()) return c.tell('Une session est déjà active.', true); if (state._relay.receiptDraft) return c.tell('Terminer ou quitter le contrôle de la KOMBOX.', true); SES.prepare(id); c.render(); return; }
@@ -346,7 +417,9 @@
         try { g = a === 'pickup-cancel' ? { req: W0().sessionCancel(SES.id()), done: () => SES.clear() } : GESTURES[a](c, id, b); } catch (e) { return c.tell(e.message, true); }
         busy = true; if (b) b.disabled = true;
         try {
-          const r = await W0().run(fetch, g.req);
+          const scope=a==='relay-finish'?receiptScope():null;
+          const r = await W0().run(a==='relay-finish'?receiptLeaseSend(g.req):a==='v43-confirm-cash'&&window.V44RelayCashLeaseSend?window.V44RelayCashLeaseSend(g.req,fetch):fetch, g.req);
+          if(r.ok&&a==='relay-finish')await releaseReceiptLease(scope);
           if (uncertain(r)) {
             if (SES.id() && pickupActions.has(a)) {
               SES.suspend(); wipe(c, '#phoneScan'); c.render();
@@ -366,7 +439,7 @@
           }
           try { await reread(); if (g.verify && !g.verify()) throw new Error('Réception non confirmée par la file serveur.'); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }
           catch (e) { invalidate(); }
-        } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
+        } finally { busy = false; if (b && b.isConnected) b.disabled = false; paintReceiptLease();void refreshReceiptLease(); }
       },
     };
     new MutationObserver(sync).observe(app, { childList: true });

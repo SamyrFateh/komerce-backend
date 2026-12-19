@@ -344,6 +344,21 @@ test('economic input layout is bounded and reuses canonical tokens without KPI s
 
  });
 
+test("V13 separates audited complementary centers from canonical and legacy references",()=>{
+ const analyticalCenters=["PUR","LOG","MKT","SAL","SAV","STR"].map(code=>({code,label:code}));
+ for(const scope of ["GROUP","MARKET"]){
+ const model={scope,marketCode:scope==="MARKET"?"KM":null,analyticalCenters,centers:[{id:"canonical",code:"LOG",label:"Logistique"},{id:"custom",code:"CUSTOM",label:"Centre complementaire",manuallyConfigured:true,is_active:false},{id:"legacy",code:"HUB_CENTRAL",label:"Ancien Hub",manuallyConfigured:false},{id:"unknown",code:"UNKNOWN",label:"Centre non audite"}],families:[{id:"f",center_id:"custom",label:"Famille complementaire"}],posts:[]};
+ const host=createV7CostCenters(doc,model);
+ const grids=all(host).filter(n=>n.className==="kmc-v7-center-grid");
+ expect(grids.map(g=>g.children.length)).toEqual([6,1]);
+ expect(texts(host)).toContain("Centre complementaire");
+ expect(texts(host)).not.toContain("Ancien Hub");
+ expect(texts(host)).not.toContain("Centre non audite");
+ find(grids[1],"Consulter").click();
+ expect(texts(host)).toContain("Famille complementaire");
+ }
+});
+
 test('V13 invoices reuse the canonical consumer with the selected scope and month',async()=>{
   const mountRefacturation=jest.fn(async(root)=>root.append(node('statement')));
   const scoped=createV7V6Tabs(doc,activityModel,'invoices',null,{mountRefacturation});

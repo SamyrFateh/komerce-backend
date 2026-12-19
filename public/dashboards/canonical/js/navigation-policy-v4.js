@@ -1540,7 +1540,10 @@
 
   function autoMount() {
     try {
-      mount();
+      // Authenticated bootstraps own the first mount. Never project anonymous chrome.
+      const user = global.KOMERCE_CANONICAL_AUTH_USER;
+      if (!user?.role || !Object.prototype.hasOwnProperty.call(global, 'KOMERCE_CANONICAL_ADMIN_CONTEXT')) return;
+      mount({ user, adminContext: global.KOMERCE_CANONICAL_ADMIN_CONTEXT });
     } catch (error) {
       console.error('[canonical-admin] navigation mount failed', error);
     }

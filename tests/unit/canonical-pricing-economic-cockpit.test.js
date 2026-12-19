@@ -14,7 +14,7 @@ test('Atelier économique charge la surface cockpit fidèle au mock approuvé', 
   const css = fs.readFileSync(path.join(CANONICAL, 'css', 'pricing-economic-cockpit.css'), 'utf8');
 
   expect(index).toContain('/dashboards/canonical/js/pricing-economic-cockpit.js?v=261201-eco-v13-2');
-  expect(index).toContain('/dashboards/canonical/css/pricing-economic-cockpit.css?v=261201-eco-v13-2');
+  expect(index).toContain('/dashboards/canonical/css/pricing-economic-cockpit.css?v=261219-c4-antiflash-1');
   expect(source).toContain('Charges structurelles à couvrir');
   expect(source).toContain('Coûts variables');
   expect(source).toContain('Charges fixes directes');

@@ -956,7 +956,7 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     const marketId=await resolveScope(client,actor,input.marketCode,globalRead,{preparationOnly});
     const costCapabilities=await costAuthority.project(client,actor,input.marketCode,marketId,central,{preparationOnly});
     const {rows:centers}=await client.query(
-      'SELECT c.id,c.code,c.label,c.responsible_user_id,c.is_active,u.full_name AS responsible_label FROM economic_cost_centers c LEFT JOIN users u ON u.id=c.responsible_user_id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY c.code,c.id',[marketId]);
+      'SELECT c.id,c.code,c.label,c.responsible_user_id,c.is_active,u.full_name AS responsible_label,EXISTS(SELECT 1 FROM market_delegation_audit a WHERE a.action=\'ECONOMIC_COST_REFERENCE_CONFIGURED\' AND a.market_id IS NOT DISTINCT FROM c.market_id AND a.payload_after->>\'kind\'=\'CENTER\' AND a.payload_after->>\'id\'=c.id::text AND a.payload_after->>\'code\'=c.code) AS "manuallyConfigured" FROM economic_cost_centers c LEFT JOIN users u ON u.id=c.responsible_user_id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY c.code,c.id',[marketId]);
     const {rows:families}=await client.query(
       'SELECT f.id,f.center_id,f.code,f.label FROM economic_cost_families f JOIN economic_cost_centers c ON c.id=f.center_id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY f.code,f.id',[marketId]);
     const {rows:resources}=await client.query(

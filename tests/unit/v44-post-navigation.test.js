@@ -37,7 +37,7 @@ describe('V44 functional workspaces', () => {
     expect(model.home).toBe('pilot');
     expect(model.groups[0].keys).toEqual(['pilot','action']);
     expect(model.groups.flatMap(group => group.keys).sort()).toEqual([...keys].sort());
-    expect(model.labels.shipping).toBe(role === 'admin' ? 'Transport & douane' : 'Retenues douanières');
+    expect(model.labels.shipping).toBe(role === 'admin' ? 'Expéditions internationales' : 'Retenues douanières');
     expect(compose(role,['docs']).home).toBe('docs');
   });
   test.each(['admin','market_operator'])('mock supervision opens the actual operational load reader when granted (%s)', role => {
@@ -103,7 +103,9 @@ describe('Contractual mock menu',()=>{
       {id:'exceptions',label:'Mes exceptions',page:'hub',view:'hub-exceptions'},
       {id:'history',label:'Mon historique',page:'hub',view:'hub-history'}
     ]);
-    expect(mockMenu('agent_relais',['relay']).map(e=>e.view)).toEqual(['relay-tracking','relay-tri','relay-sav','relay-funds','relay-history']);
+    expect(mockMenu('agent_relais',['relay']).map(e=>e.view)).toEqual(['relay-tracking','relay-tri','relay-sav',null,'relay-history']);
+    expect(mockMenu('agent_relais',['relay']).find(e=>e.id==='funds')).toEqual({id:'funds',label:'Caisse & dépôts',page:null,view:null});
+    expect(mockMenu('agent_relais',['relay','cash']).find(e=>e.id==='funds')).toEqual({id:'funds',label:'Caisse & dépôts',page:'cash',view:'finance-custody'});
     expect(mockMenu('finance',['cash'],{financeMarkets:[]})[3].page).toBeNull();
     expect(mockMenu('finance',['cash'],{financeMarkets:['KM']})[3].view).toBe('finance-journal');
     expect(mockMenu('sourcing',['sourcing'])[3].view).toBe('sourcing-passages');
@@ -153,3 +155,18 @@ test('Responsable marché : Atelier économique canonique, périmètre choisi et
  expect(contextualEntry('finance','unknown','')).toBeNull();
  expect(contextualEntry('support','cash')).toBeNull();
  });
+
+test('Admin : atelier economique V44 (Groupe ou marche liste), aucun droit invente, aucun profil sans destination eco',()=>{
+ const destinations=['pilot','ops','eco','cash','action','shipping','docs'];
+ const caps={central:true,markets:[{market_code:'KM'},{market_code:'CM'},{market_code:'CG'}]};
+ expect(mockMenu('admin',destinations).find(e=>e.id==='finance')).toEqual({id:'finance',label:'Finance & économie',page:'eco',view:null});
+ expect(marketAtelierUrl('admin',destinations,caps,'ALL')).toBe('/admin/workspaces/pricing');
+ expect(marketAtelierUrl('admin',destinations,caps,'KM')).toBe('/admin/workspaces/pricing?market=KM');
+ expect(marketAtelierUrl('admin',destinations,caps,'ZZ')).toBe('/admin/workspaces/pricing');
+ expect(marketAtelierUrl('admin',['pilot','cash'],caps,'KM')).toBeNull();
+ for(const role of ['finance','support','sourcing','agent_hub','agent_relais','agent_transitaire'])
+  expect(marketAtelierUrl(role,destinations,caps,'KM')).toBeNull();
+ const op={markets:[{market_code:'KM',capabilities:['pricing.read']},{market_code:'CM',capabilities:['team.read']}]};
+ expect(marketAtelierUrl('market_operator',destinations,op,'CM')).toBe('/admin/workspaces/pricing');
+ expect(marketAtelierUrl('market_operator',destinations,op,'KM')).toBe('/admin/workspaces/pricing?market=KM');
+});

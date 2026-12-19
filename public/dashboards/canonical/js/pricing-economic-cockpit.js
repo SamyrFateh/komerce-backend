@@ -157,8 +157,7 @@
           :visible;
         for(const c of canonicalCards)cardFor(c,grid);
         if(!canonicalCards.length&&!analytical)grid.append(el(doc,'p','kmc-v7-empty','Aucun centre enregistré dans ce périmètre.'));
-        host.append(grid);
-        if(consolidated){
+        host.append(grid); if(analytical||consolidated){const additional=centers.filter(c=>c.id&&c.manuallyConfigured===true&&!canonicalCodes.has(c.code)&&(!state.onlyOverBudget||c.recordedBalance?.status==="RECORDED_OVER_BUDGET"));if(additional.length){const extra=el(doc,"div","kmc-v7-center-grid");host.append(el(doc,"h4","","Centres complémentaires configurés"),extra);for(const c of additional)cardFor(c,extra);}} if(consolidated){
           const u=consolidated.unclassified;
           host.append(el(doc,'h4','','À qualifier · groupe'),metrics(u?.budgetSummary,u?.commitmentSummary,u?.structureEvidence,u?.recordedBalance),el(doc,'p','kmc-v7-coverage','Faits non rattachés au référentiel V13. Charges non rapprochées : '+(u?.structureEvidence?.unmapped??'Non disponible')));
         }
@@ -858,6 +857,20 @@
     return refresh();
   }
 
+  function createDecisionReview(doc,actions){
+    const panel=el(doc,'details','kmc-v6-panel');
+    panel.append(el(doc,'summary','','Revue de la politique économique'),
+      el(doc,'p','kmc-v7-coverage','Diagnostic et simulation de la politique décisionnelle. La validation complète des choix tarifaires et de l’ouverture reste à qualifier.'));
+    const host=el(doc,'div','');panel.append(host);
+    let loaded=false;
+    panel.addEventListener('toggle',async()=>{
+      if(!panel.open||loaded)return;
+      loaded=true;
+      try{await actions.mountDecisionReview(host);}catch(error){host.replaceChildren(el(doc,'p','kmc-v7-coverage','Revue indisponible : '+error.message));loaded=false;}
+    });
+    return panel;
+  }
+
   function createV7V6Tabs(doc, model, initial='overview', onTabChange,actions){
     const shell=el(doc,'section','kmc-v7v6-tabs kmc-v13-workspace'),nav=el(doc,'nav','kmc-v13-nav'),content=el(doc,'div','kmc-v7v6-content');
     nav.setAttribute('aria-label','Atelier économique');
@@ -868,7 +881,7 @@
     function render(){
       for(const [key,btn] of tabs)btn.setAttribute('aria-pressed',String(key===active));
       content.replaceChildren();
-      if(active==='overview')content.append(createV13Overview(doc,model,select));
+      if(active==='overview'){content.append(createV13Overview(doc,model,select));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
       else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
       else if(active==='activity'){
         if(model.scope==='GROUP'&&model.hubActivity){
@@ -934,6 +947,10 @@
           return result;
         };
         const actions={centerState,
+          ...(context.requestedMarket && typeof workspace.mountDecisionReview==='function' ? {
+            mountDecisionReview:root=>workspace.mountDecisionReview({...context,root,document:doc,
+              isCurrent:()=>!disposed&&request===generation&&currentModel===model&&root.isConnected===true})
+          }:{}),
           allowedMarkets:options.user?.role==='admin'?(options.adminContext?.access?.allowedMarkets||[]):[],
           mountRefacturation:options.mountRefacturation,
           initialHubActivity:showHubActivity,onHubActivityChange:value=>{showHubActivity=value;},
@@ -957,6 +974,7 @@
         if(model.preparationOnly){
           content.append(el(doc,'p','kmc-workspace-note','Configuration des référentiels et budgets prévisionnels. Charges constatées et engagements restent fermés avant activation.'));
           content.append(createV7CostCenters(doc,model,actions));
+          if(actions.mountDecisionReview)content.append(createDecisionReview(doc,actions));
         }else content.append(createV7V6Tabs(doc,model,active,key=>{active=key;},actions));
         status.textContent='';
         return true;

@@ -31,6 +31,16 @@ const DESTINATIONS = ['pilot', 'commerce', 'action', 'ops', 'hub', 'shipping', '
   'stock', 'orders', 'clients', 'eco', 'cash', 'markets', 'users', 'settings', 'providers', 'docs', 'communications'];
 
 function v44Enabled(env = process.env) {
+  // KOMERCE_LOCAL_V44_ONLY: development workstation, never Railway.
+  if (env.V44_FRONT === '1' && env.KOMERCE_ENV === 'test' &&
+      env.KOMERCE_LOCAL_V44 === '1' && !env.RAILWAY_ENVIRONMENT_NAME &&
+      ['http://127.0.0.1:3917','http://127.0.0.1:3918'].includes(env.FRONTEND_URL)) {
+    try {
+      const target = new URL(env.DATABASE_URL);
+      if (target.protocol === 'postgresql:' && target.hostname === '127.0.0.1' &&
+          target.port === '5433' && ((env.FRONTEND_URL === 'http://127.0.0.1:3917' && target.pathname === '/komerce_m06_test') || (env.FRONTEND_URL === 'http://127.0.0.1:3918' && target.pathname === '/komerce_p16_test'))) return true;
+    } catch (_) { /* fail closed */ }
+  }
   return env.V44_FRONT === '1' && env.KOMERCE_ENV === 'staging' &&
     (!env.RAILWAY_ENVIRONMENT_NAME || env.RAILWAY_ENVIRONMENT_NAME === 'staging');
 }

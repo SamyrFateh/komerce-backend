@@ -480,8 +480,8 @@
           global.KomerceCanonicalNavigation.syncContext({ market: resolved.marketCode });
         }
         selectedMarket = resolved.marketCode;
-        if (isV44PricingEmbedded() && /^[A-Z]{2}$/.test(selectedMarket || '')) {
-          global.parent.postMessage({type:'km-v44-atelier-market',market:selectedMarket},global.location.origin);
+        if (isV44PricingEmbedded() && (selectedMarket === null || /^[A-Z]{2}$/.test(selectedMarket || ''))) {
+          global.parent.postMessage({type:'km-v44-atelier-market',market:selectedMarket || 'ALL'},global.location.origin);
         }
         description.textContent = scopeDescription(selectedMarket);
         if (placeholderOption && typeof select.removeChild === 'function') {
@@ -1368,7 +1368,7 @@
     if (!root) throw new Error('canonical_admin_root_missing');
     const user = await requireSession();
     const embeddedPricing = isV44PricingEmbedded();
-    if (embeddedPricing && user?.role !== 'market_operator') {
+    if (embeddedPricing && !['admin','market_operator'].includes(user?.role)) {
       root.replaceChildren(textNode(global.document,'p','kmc-workspace-note','Atelier économique indisponible pour ce profil.'));
       return user;
     }
@@ -1404,7 +1404,7 @@
     // user n'est pas encore résolu à ce moment (session asynchrone). On la
     // remonte ici avec le user authentifié pour que le filtrage par rôle
     // (masquage des utilités admin-only pour market_operator) s'applique.
-    if (global.KomerceCanonicalNavigation) {
+    if (global.KomerceCanonicalNavigation && !embeddedPricing) {
       const navEl = global.document.getElementById('canonical-admin-navigation');
       if (navEl && navEl.parentNode) navEl.parentNode.removeChild(navEl);
       global.KomerceCanonicalNavigation.mount({ user, surface, adminContext });

@@ -1,0 +1,5 @@
+{
+  "routes/admin-pricing-workspace.js": "465c101d52800645830ac740ca59ab3c772e65505a70100cd0adb06612a8d4dc",
+  "services/economic-cost-center-read-model.js": "99db1305511e4906e99106d716f6dc287f540c401dc04c3cc8a9e5b9f6a32cef",
+  "public/dashboards/canonical/js/pricing-economic-cockpit.js": "8fe89f720328bc8010dafa660999f4a842fc885db5a896899096231b8061bbd4"
+}
