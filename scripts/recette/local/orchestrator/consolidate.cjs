@@ -27,6 +27,25 @@ function normalize(e){
 }
 const keyOf=e=>[e.recipe,e.step,e.target,e.market||'-',e.actor||'-'].join('|');
 /** One decisive entry per key: latest non-NOT_EXECUTED; a later FAIL after a PASS is flagged as regression; re-reads of the same proof are not recounted. */
+const OK=new Set(['PASS','ACQUIS']);
+/** legacy step id -> ids that replace it (same facts, finer granularity): no double count, history kept. */
+const SUPERSEDES=[[/^(P16\.5\.[A-Z]{2})\.CAPABILITY_GRANT_REVOKE$/,m=>[m[1]+'.CAPABILITY_GRANT',m[1]+'.CAPABILITY_REVOKE']],[/^(P16\.5\.[A-Z]{2})\.CAPABILITY_PRECONDITION$/,m=>[m[1]+'.CAPABILITY_GRANT',m[1]+'.CAPABILITY_REVOKE']]];
+/** A FAIL/BLOCKED that a later OK of the same (recipe,step,target,market) -- or of its replacing steps -- resolves is not active; superseded OK legacy rows are not recounted. */
+function settle(entries){
+ const active=[],resolved=[],superseded=[];
+ const okBy=new Map();for(const e of entries)if(OK.has(e.state))okBy.set([e.recipe,e.step,e.target,e.market||'-'].join('|'),e);
+ for(const e of entries){
+  const sup=SUPERSEDES.map(([re,f])=>{const m=re.exec(e.step);return m?f(m):null;}).find(Boolean);
+  const byNew=sup&&sup.length&&sup.every(id=>okBy.has([e.recipe,id,e.target,e.market||'-'].join('|')))?sup:null;
+  if(byNew&&(OK.has(e.state)||e.state==='FAIL'||e.state==='BLOCKED')){(OK.has(e.state)?superseded:resolved).push({...e,resolvedBy:byNew});continue;}
+  if(e.state==='FAIL'||e.state==='BLOCKED'){
+   const later=okBy.get([e.recipe,e.step,e.target,e.market||'-'].join('|'));
+   if(later&&later.at>e.at){resolved.push({...e,resolvedBy:[later.step]});continue;}
+  }
+  active.push(e);
+ }
+ return {active,resolved,superseded};
+}
 function consolidate(raw,{durableByTarget={},currentSha=null}={}){
  const all=raw.map(normalize);
  const foreign=[],stale=[],usable=[];
@@ -47,6 +66,7 @@ function consolidate(raw,{durableByTarget={},currentSha=null}={}){
   entries.push({key,...decisive,runs:[...new Set(list.map(x=>x.runId).filter(Boolean))],history:list.map(x=>x.state),
    regression:decisive.state==='FAIL'&&hadPass,sameProofReread:earlier.length>0&&earlier.every(x=>x.proofHash&&x.proofHash===decisive.proofHash)});
  }
+ const st=settle(entries);entries.length=0;entries.push(...st.active);
  const zero=()=>Object.fromEntries(STATES.map(s=>[s,0]));
  const totals=zero(),units=zero(),byRecipe={},byKind={REAL:zero(),DRY_RUN:zero(),SIMULATION:zero(),NONE:zero()};
  for(const e of entries){
@@ -57,6 +77,7 @@ function consolidate(raw,{durableByTarget={},currentSha=null}={}){
  const blocking=totals.FAIL+totals.BLOCKED;
  return {schema:'KOMERCE-CONSOLIDATED-v1',entriesCount:entries.length,evidenceCount:all.length,duplicatesMerged:merged,totals,units,byProofKind:byKind,byRecipe,
   realProofOk:realOk,notRealOk:(byKind.DRY_RUN.PASS+byKind.DRY_RUN.ACQUIS+byKind.SIMULATION.PASS+byKind.SIMULATION.ACQUIS),
+  resolved:st.resolved.map(e=>({key:e.key,state:e.state,reason:e.reason,history:e.history,resolvedBy:e.resolvedBy})),superseded:st.superseded.map(e=>({key:e.key,history:e.history,supersededBy:e.resolvedBy})),
   verdict:blocking?'NOT_GREEN':totals.RESERVE?'GREEN_WITH_RESERVES':totals.NOT_EXECUTED?'INCOMPLETE':'GREEN',
   regressions:entries.filter(e=>e.regression).map(e=>e.key),foreign:foreign.map(e=>keyOf(e)),staleVersion:[...new Set(stale)],entries};
 }
@@ -72,6 +93,7 @@ function renderText(c){
  L.push('Etats : '+STATES.map(s=>s+'='+c.totals[s]).join(' | '));
  L.push('Preuve REELLE OK : '+c.realProofOk+' | dry-run/simulation OK (hors total reel) : '+c.notRealOk);
  for(const [r,t] of Object.entries(c.byRecipe))L.push('  '+r.padEnd(14)+STATES.filter(s=>t[s]).map(s=>s+'='+t[s]).join(' '));
+ if(c.resolved.length)L.push('Anciens FAIL/BLOCKED resolus (historique conserve) : '+c.resolved.length+' | lignes historiques remplacees (non recomptees) : '+c.superseded.length);
  if(c.regressions.length)L.push('REGRESSIONS : '+c.regressions.join(', '));
  if(c.foreign.length)L.push('Preuves d\'une autre base (exclues) : '+c.foreign.length);
  if(c.staleVersion.length)L.push('Preuves d\'une autre version du code : '+c.staleVersion.length+' (conservees, a requalifier)');

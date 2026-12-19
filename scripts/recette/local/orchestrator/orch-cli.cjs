@@ -50,10 +50,15 @@ function main(argv){
    for(const id of reg.ids()){const t=reg.getTarget(id);out(id+' http='+t.http.port+' pg='+t.pg.host+':'+t.pg.port+'/'+t.pg.database+' fp='+t.fingerprint+' service='+t.service+(t.protectedFromWrites?' [PROTEGEE : aucune ecriture]':' [qualification isolee]'));}
    out(v.length?'[ROUGE] substitution croisee detectee : '+JSON.stringify(v):'[OK] aucune substitution globale M06/P16 dans les sources liees');
    return v.length?1:0;}
+  case 'families':{
+   const cache=arg(rest,'--cache',process.env.KOMERCE_RECIPE_CACHE||null);
+   const pr=require('./family-probe.cjs').probeAll({cache});let bad=0;
+   for(const r of pr){out(r.id.padEnd(26)+r.status.padEnd(15)+(r.status==='NOT_APPLICABLE'?'':Object.entries(r.checks).map(([k,c])=>k.slice(0,3)+'='+c.state).join(' '))+(r.reason?'  | '+r.reason.slice(0,140):''));if(r.qualifyCommand)out(' '.repeat(41)+'qualifier : '+r.qualifyCommand);if(r.status==='FAIL')bad++;}
+   out(bad?'[ROUGE] familles en echec statique : '+bad:'[OK] 24 familles : statut explicite, aucun echec statique');return bad?1:0;}
   case 'reserves':{for(const r of RESERVES)out('['+r.state+'] '+r.id+' '+r.title+'\n   pourquoi : '+r.why+'\n   cloture  : '+r.action+' ('+r.owner+')');return 0;}
   case 'matrix':{
    const files=fs.existsSync(path.join(REPO,'.git'))?require('node:child_process').execFileSync('git',['-C',REPO,'ls-files'],{maxBuffer:1e8}).toString().split('\n').filter(Boolean):[];
-   const m=recipes.buildMatrix(files);const o=arg(rest,'--out');
+   const probes=require('./family-probe.cjs').probeAll({cache:arg(rest,'--cache',process.env.KOMERCE_RECIPE_CACHE||null)});const m=recipes.buildMatrix(files,{probes});const o=arg(rest,'--out');
    if(o){fs.mkdirSync(o,{recursive:true});fs.writeFileSync(path.join(o,'RECIPE_MATRIX.json'),JSON.stringify(m,null,2));fs.writeFileSync(path.join(o,'RECIPE_MATRIX.md'),recipes.renderMd(m));}
    out(recipes.renderMd(m));return m.orphans.length?1:0;}
   case 'report':case 'evidence':{
