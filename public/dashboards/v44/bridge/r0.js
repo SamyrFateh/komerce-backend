@@ -462,7 +462,7 @@
       catalog: { directory: 'catalog', context: 'catalog' },
       stock: { directory: 'stock', context: 'stock' },
       cash: { directory: 'finance', localScope: true, available: () => location.hash !== '#cash' },
-      eco: { directory: 'eco', localScope: true, pricingAtelier: caps.role === 'market_operator' },
+      eco: { directory: 'eco', localScope: true, pricingAtelier: ['market_operator','admin'].includes(caps.role) },
       pilot: { directory: 'pilot', context: 'compact', period: true },
       commerce: { directory: 'commerce', context: 'compact', period: true },
       markets: { directory: 'markets', context: 'b5' },
@@ -863,10 +863,10 @@
         return;
       }
       if (message.type === 'km-v44-atelier-market' && activeWorkspace()?.pricingAtelier &&
-          caps.role === 'market_operator') {
+          ['market_operator','admin'].includes(caps.role)) {
         const requested = message.market;
         if (typeof requested === 'string' && codes.includes(requested) &&
-            caps.markets?.some(row => row.market_code === requested && row.capabilities?.includes('pricing.read'))) {
+            (caps.role === 'admin' || caps.markets?.some(row => row.market_code === requested && row.capabilities?.includes('pricing.read')))) {
           market = requested;
           document.getElementById('market').value = requested;
         }

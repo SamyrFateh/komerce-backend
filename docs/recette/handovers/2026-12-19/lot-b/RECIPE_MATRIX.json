@@ -1,7 +1,7 @@
 {
   "schema": "KOMERCE-RECIPE-MATRIX-v1",
   "families": 24,
-  "filesTotal": 758,
+  "filesTotal": 759,
   "orphans": [],
   "rows": [
     {
@@ -218,7 +218,7 @@
     {
       "id": "ORCHESTRATOR",
       "title": "Orchestrateur permanent (infrastructure, pas une recette)",
-      "files": 29,
+      "files": 30,
       "target": "M06",
       "proofKind": "NONE",
       "integrated": "NON",

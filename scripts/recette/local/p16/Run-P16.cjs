@@ -39,7 +39,7 @@ const CONTRACTS={
  RESPONSIBLE:'POST /cost-centers/references kind=RESPONSIBLE (configureReference; responsableCandidates serveur)'};
 const report={mode:'P16_2_ORGANISATION_REAL_NATIVE',step:'P16.2',certified:false,target:{http:T.base,db:T.db,fingerprint:T.fp,sha:T.sha},replay:REPLAY,fallbackCenter:FALLBACK||null,
  rows:[],networkBlocked:[],reserves:[],limits:['P16.2 uniquement : configuration organisationnelle ; aucun budget, engagement ni charge reelle.','Oracle PG en lecture seule ; aucune ecriture SQL.','Aucune certification generale G6.']};
-let lastPost=null,lastModel=null,vault={};
+let lastPost=null,vault={};
 let dir,db,browser,ctx,page,actor,store,storeFile,before,m06Before,storeData,contractHash,run=null,m06Journal0=null;
 const track={};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -151,7 +151,6 @@ async function ensureBrowser(){
   report.networkBlocked.push({method:m,path:u.pathname});return r.abort();});
  page=await ctx.newPage();page.setDefaultTimeout(20000);ia.trackPage(page,T.base,track);
  page.on('request',q=>{if(q.method()==='POST'&&q.url().startsWith(T.base+'/api/')&&!/auth\/login/.test(q.url())){let b=null;try{b=q.postDataJSON();}catch{}lastPost={path:new URL(q.url()).pathname,body:b};}});
- page.on('response',async r=>{let u;try{u=new URL(r.url());}catch(e){return;}if(r.request().method()!=='GET'||u.pathname!==modelPath(cur.market)||r.status()!==200)return;try{lastModel=await r.json();}catch(e){report.modelParseErrors=(report.modelParseErrors||0)+1;log('RESERVE','P16_MODEL_JSON_UNREADABLE '+u.pathname);}});
  page.on('dialog',d=>{if(d.type()==='confirm'&&/P16/.test(d.message()))d.accept();else d.dismiss();});
  // login through the real login form
  await page.goto('/login.html?next='+encodeURIComponent('/admin'));
@@ -163,7 +162,8 @@ async function ensureBrowser(){
  log('PROFIL','connecte : '+actor.role+' (id '+actor.id.slice(0,8)+')');
 }
 const cur={market:null};
-const modelPath=m=>'/api/admin/workspaces/pricing'+(m?'/market/'+m:'')+'/cost-centers';
+const RR=require('../orchestrator/ref-resolver.cjs');
+const {captureModel}=require('../orchestrator/model-capture.cjs');
 const ENTRY={market_operator:'economy',admin:'finance'};
 async function failShot(name){try{if(page&&dir)await page.screenshot({path:path.join(dir,name.replace(/[^A-Za-z0-9._-]/g,'_')+'.FAIL.png'),animations:'disabled',timeout:10000});}catch(e){log('RESERVE','P16_FAILSHOT_UNAVAILABLE '+String(e&&e.message).slice(0,80));}}
 async function findFrame(ms){
@@ -185,10 +185,13 @@ async function cockpit(p,fresh){
   const id=ENTRY[actor.role];if(!id)throw new Blocked('P16_PROFILE_HAS_NO_ATELIER_ENTRY:'+actor.role);
   const eco=page.locator('[data-v44-mock-entry='+id+']').first();
   try{await eco.waitFor({state:'visible',timeout:20000});}catch(e){throw new Blocked('P16_V44_ENTRY_ABSENT:'+id+':'+actor.role);}
+  // native shell scope selector first (Groupe = ALL), so the embedded atelier opens on the exact perimeter
+  const outer=page.locator('#market');
+  if(await outer.count()&&await outer.first().isVisible()){const want=p.market||'ALL';const has=await outer.first().locator('option[value='+want+']').count();if(has)await outer.first().selectOption(want,{timeout:15000});else if(p.market)throw new Blocked('P16_SHELL_SCOPE_NOT_OFFERED:'+want);}
   await eco.click({timeout:15000});
-  F=await findFrame(actor.role==='admin'?12000:45000);
-  if(!F)throw new Blocked(actor.role==='admin'?'P16_ATELIER_NOT_EXPOSED_BY_V44_FOR_ADMIN':'P16_COCKPIT_NOT_REACHABLE');
-  if(p.market){const sel=F.locator('select.kmc-market-context-select');if(await sel.count()){await sel.first().selectOption(p.market,{timeout:15000});await sleep(500);}}
+  F=await findFrame(45000);
+  if(!F)throw new Blocked('P16_COCKPIT_NOT_REACHABLE');
+  if(p.market){const sel=F.locator('select.kmc-market-context-select');if(await sel.count()){if((await sel.first().inputValue())!==p.market){await sel.first().selectOption(p.market,{timeout:15000});F=(await findFrame(15000))||F;}}}
   var first=F;
  }
  const F=first||await findFrame();if(!F)throw new Blocked('P16_COCKPIT_NOT_REACHABLE');
@@ -398,13 +401,12 @@ async function main(){
  if(!admins.length)throw new Blocked('P16_CENTRAL_TEST_ACCOUNT_MISSING');
  actor={...admins[0],password:vault[admins[0].email].password};report.actor={role:actor.role,idPrefix:actor.id.slice(0,8),globalGrant:admins[0].g};
  if(!admins[0].g)report.reserves.push({perim:'GROUPE',reason:'P16_NO_GLOBAL_PRICING_GRANT',detail:'Aucun admin du coffre n\'a de grant global actif : le perimetre Groupe sera refuse par le serveur.'});
- if(STEPS.includes('P16.2'))for(const p of SELECTED){log('PERIMETRE','=== P16.2 '+p.name+' ===');await runPerim(p,rs);await pause();}
- const centralActor=actor; const switchActor=async email=>{let next=centralActor;if(email){check(vault[email]?.password,"P16_ACTOR_VAULT_MISSING");const q=await db.query("SELECT id,email,role FROM users WHERE email=$1 AND role=$2",[email,"market_operator"]);check(q.rows.length===1,"P16_ACTOR_NOT_FOUND");next={...q.rows[0],password:vault[email].password};}if(actor.id!==next.id){if(browser)await browser.close();browser=null;ctx=null;page=null;lastPost=null;lastModel=null;actor=next;}await ensureBrowser();}; const cpTargetOk=cp=>!!cp&&cp.target?.db===T.db&&idn.checkpointTargetOk(cp,storeData.identity);
+ const centralActor=actor; const switchActor=async email=>{let next=centralActor;if(email){check(vault[email]?.password,"P16_ACTOR_VAULT_MISSING");const q=await db.query("SELECT id,email,role FROM users WHERE email=$1 AND role=$2",[email,"market_operator"]);check(q.rows.length===1,"P16_ACTOR_NOT_FOUND");next={...q.rows[0],password:vault[email].password};}if(actor.id!==next.id){if(browser)await browser.close();browser=null;ctx=null;page=null;lastPost=null;actor=next;}await ensureBrowser();}; const cpTargetOk=cp=>!!cp&&cp.target?.db===T.db&&idn.checkpointTargetOk(cp,storeData.identity);
+ if(STEPS.includes('P16.2'))for(const p of SELECTED){log('PERIMETRE','=== P16.2 '+p.name+' ===');try{await switchActor(p.market?RR.operatorEmail(p.market):null);await runPerim(p,rs);}finally{await switchActor(null);}await pause();}
  const H={G,gate,banner:ia.banner,MODE,ONLY,selects:rsm.selects,pendingOf:id=>storeData.pending[id]||null,clearPending:id=>{storeData=rsm.clearPending(storeData,id);saveStore();},cpTargetOk,sel:p=>p.market!==null&&MARKETS_SEL.includes(p.key),run:()=>run,switchActor,T,M06,env,db,report,log,check,sha,sleep,pause,esc,Blocked,reasonOf,PERIMS,codeOf,labelOf,marketId,authorized,rs,cur,mkCp,cpValid,snapshot,
-  store:()=>storeData,saveStore,actor:()=>actor,page:()=>page,ctx:()=>ctx,dir:()=>dir,vault,ensureBrowser,cockpit,failShot,ensureCenter,openDetails,submit,lastPost:()=>lastPost,lastModel:()=>lastModel,
-  freshModel:async p=>{await ensureBrowser();cur.market=p.market;lastModel=null;const want=modelPath(p.market);
-   const w=page.waitForResponse(r=>{let u;try{u=new URL(r.url());}catch(e){return false;}return r.request().method()==='GET'&&u.pathname===want&&r.status()===200;},{timeout:30000});w.catch(()=>{});
-   try{const F=await cockpit(p,true);try{await w;}catch(e){throw new Blocked('P16_MODEL_RESPONSE_TIMEOUT:'+want);}await sleep(500);check(lastModel,'P16_MODEL_NOT_CAPTURED');return {F,model:lastModel};}
+  store:()=>storeData,saveStore,actor:()=>actor,page:()=>page,ctx:()=>ctx,dir:()=>dir,vault,ensureBrowser,cockpit,failShot,ensureCenter,openDetails,submit,lastPost:()=>lastPost,
+  freshModel:async p=>{await ensureBrowser();cur.market=p.market;
+   try{const {model,value}=await captureModel({page,market:p.market,timeoutMs:30000,act:()=>cockpit(p,true)});return {F:value,model};}
    catch(e){await failShot('P16.freshModel.'+(p.key||'G'));throw e;}},
   requireRt:()=>req()};
  const lots=require('./Lots-P16.cjs');

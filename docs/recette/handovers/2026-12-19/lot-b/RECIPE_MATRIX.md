@@ -2,7 +2,7 @@
 
 Genere par `orchestrator/orch-cli.cjs matrix`. Aucune recette n'est rejouee ici ; les ACQUIS sont reportes, jamais recalcules.
 
-Familles : 24 | fichiers recenses : 758 | orphelins : 0
+Familles : 24 | fichiers recenses : 759 | orphelins : 0
 
 | Famille | Fichiers | Cible | Preuve | Integree | Executable | Reprise | Statut | Verifications | Acquis / reserve / justification / commande de qualification |
 |---|---|---|---|---|---|---|---|---|---|
@@ -12,7 +12,7 @@ Familles : 24 | fichiers recenses : 758 | orphelins : 0
 | V44-PANEL-GUIDE | 1 | M06 | REAL | OUI_NATIF | oui (Windows) | NON | NOT_EXECUTED | run=PASS dep=PASS his=NOT_EXECUTED res=PASS rep=PASS con=PASS | Panel V44 39/39 vues principales historiques (perimetre historique) ; STATUT: historicalProofs:CACHE_ABSENT_ON_THIS_MACHINE ; QUALIFIER: `komerce.ps1 audit-guide all -Target M06 -ExpectedSha <sha> -ExpectedFingerprint <fp>` |
 | V44-LINK-CENSUS | 1 | M06 | REAL | OUI_NATIF | oui (Windows) | NON | NOT_EXECUTED | run=PASS dep=PASS his=NOT_EXECUTED res=PASS rep=PASS con=PASS | STATUT: historicalProofs:CACHE_ABSENT_ON_THIS_MACHINE ; QUALIFIER: `komerce.ps1 audit-v44 all -LinkCensus -Target M06 -ExpectedSha <sha> -ExpectedFingerprint <fp>` |
 | P16-QUALIF | 11 | P16 | REAL | OUI_NATIF | oui (Windows) | CHECKPOINTS_DURABLES | ACQUIS | run=PASS dep=PASS his=PASS res=PASS rep=PASS con=PASS | P16 60/61 controles metier cumules (KM principalement ; 1 reserve rentabilite) ; RESERVE: decision de rentabilite sans observations suffisantes ; consolidation historique incomplete |
-| ORCHESTRATOR | 29 | M06 | NONE | NON | non | NON | NOT_APPLICABLE |  | JUSTIF: Outillage de pilotage et tests unitaires ; ne produit aucune preuve metier. Teste par node --test. ; STATUT: Outillage de pilotage et tests unitaires ; ne produit aucune preuve metier. Teste par node --test. |
+| ORCHESTRATOR | 30 | M06 | NONE | NON | non | NON | NOT_APPLICABLE |  | JUSTIF: Outillage de pilotage et tests unitaires ; ne produit aucune preuve metier. Teste par node --test. ; STATUT: Outillage de pilotage et tests unitaires ; ne produit aucune preuve metier. Teste par node --test. |
 | P13-M06-FINAL | 11 | M06 | REAL | OUI_ADAPTATEUR | oui (Windows) | JOURNAL | NOT_EXECUTED | run=PASS dep=PASS his=NOT_EXECUTED res=PASS rep=PASS con=PASS | M06 14/14 technique (P13) (local M06) ; STATUT: historicalProofs:CACHE_ABSENT_ON_THIS_MACHINE ; QUALIFIER: `p13out\Komerce-P13.ps1 -Resume (apres bilan revu)` |
 | P14BIS-MARKET-RO | 6 | M06 | REAL | OUI_ADAPTATEUR | oui (Windows) | NON | NOT_EXECUTED | run=PASS dep=PASS his=NOT_EXECUTED res=PASS rep=PASS con=PASS | P14bis 78/78 natif lecture seule (navigation et lecture ; aucune ecriture metier certifiee) ; STATUT: historicalProofs:CACHE_ABSENT_ON_THIS_MACHINE ; QUALIFIER: `p14bis\Komerce-P14.ps1` |
 | P15-DRYRUN | 13 | M06 | DRY_RUN | OUI_ADAPTATEUR | oui (Windows) | NON | ACQUIS | run=PASS dep=PASS his=PASS res=PASS rep=PASS con=PASS | P15 82/82 en dry-run (78 acquis + 4 GET) (DRY_RUN : zero ecriture ; ne prouve pas les writers) ; RESERVE: writers P15 non qualifies (clone isole requis) |

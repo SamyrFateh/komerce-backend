@@ -21,7 +21,7 @@ function plan({worktree,payload,pre}){
   if(normHash(fs.readFileSync(src))!==h.post)throw bad('PACKAGE_PAYLOAD_HASH_MISMATCH',{path:rel});
   const cur=hashOf(path.join(worktree,rel));
   let action;
-  if(cur===h.post)action='SKIP_ALREADY_APPLIED';else if(cur===h.pre)action='APPLY';else action='DRIFT';
+  if(cur===h.post)action='SKIP_ALREADY_APPLIED';else if([].concat(h.pre).includes(cur))action='APPLY';else action='DRIFT';
   actions.push({path:rel,action,current:cur,pre:h.pre,post:h.post});
  }
  return {actions,drift:actions.filter(a=>a.action==='DRIFT').map(a=>a.path),toApply:actions.filter(a=>a.action==='APPLY').length};

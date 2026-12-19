@@ -309,9 +309,16 @@
     mountChain(nav,role,destinations,page);
   }
   // The canonical Atelier owns the cost-center writers and market selection.
-  // Never infer write rights from the role or silently choose another market.
+  // Never infer write rights from the role or silently choose another market:
+  // the server keeps authorizing every read and write. The shell only exposes
+  // the existing page for the roles that already reach it (market_operator on
+  // its readable markets, admin on the Group scope or any listed market).
   function marketAtelierUrl(role, destinations, caps, market) {
-    if(role!=='market_operator'||!destinations.includes('eco'))return null;
+    if(!['market_operator','admin'].includes(role)||!destinations.includes('eco'))return null;
+    if(role==='admin'){
+      const listed=new Set((caps?.markets||[]).map(row=>row.market_code).filter(code=>/^[A-Z]{2}$/.test(code)));
+      return '/admin/workspaces/pricing'+(listed.has(market)?'?market='+encodeURIComponent(market):'');
+    }
     const readable=[...new Set((caps?.markets||[]).filter(row=>/^[A-Z]{2}$/.test(row.market_code)&&row.capabilities?.includes('pricing.read')).map(row=>row.market_code))];
     const selected=readable.includes(market)?market:market==='ALL'&&readable.length===1?readable[0]:null;
     return '/admin/workspaces/pricing'+(selected?'?market='+encodeURIComponent(selected):'');
