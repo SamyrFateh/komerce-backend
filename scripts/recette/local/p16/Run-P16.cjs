@@ -206,14 +206,19 @@ async function cockpit(p,fresh){
   if(ALLOW_CANONICAL)throw new Blocked('P16_CANONICAL_DIRECT_FORBIDDEN');
   // native shell control, chosen by profile (admin : menu finance ; market_operator : menu economy), both leading to destination eco
   const id=ENTRY[actor.role];if(!id)throw new Blocked('P16_PROFILE_HAS_NO_ATELIER_ENTRY:'+actor.role);
-  // desktop : data-v44-mock-entry (barre laterale) ; mobile (<=767 px) : vraie navigation V44 data-v44-mobile-entry, ouverte par le bouton Menu (point de fusion avec gpt/v44-p16-mobile-fix)
-  const isMobile=(page.viewportSize()||{width:1440}).width<=767;
-  let eco=page.locator('[data-v44-mock-entry='+id+']').first();
-  if(isMobile){
-   eco=page.locator('[data-v44-mobile-entry='+id+']').first();
-   if(!(await eco.isVisible().catch(()=>false))){const menu=page.getByRole('button',{name:/^\s*Menu\s*$/}).first();try{await menu.waitFor({state:'visible',timeout:20000});await menu.click();}catch(e){throw new Blocked('P16_V44_MOBILE_MENU_ABSENT:'+actor.role);}}
-  }
-  try{await eco.waitFor({state:'visible',timeout:20000});}catch(e){throw new Blocked('P16_V44_ENTRY_ABSENT:'+(isMobile?'mobile:':'')+id+':'+actor.role);}
+  // GPT 205eaa2 (prouve en Chromium Windows 6/6 desktop + 6/6 mobile) : desktop data-v44-mock-entry ; mobile bouton .km-mobile-bar -> #km-mobile-menu -> data-v44-mobile-entry
+  const desktop=page.locator('[data-v44-mock-entry='+id+']:visible').first();
+  const menu=page.locator('.km-mobile-bar button[aria-controls="km-mobile-menu"]:visible').first();
+  let eco;
+  try{
+   await desktop.or(menu).first().waitFor({state:'visible',timeout:20000});
+   if(await menu.isVisible()){
+    const dialog=page.locator('#km-mobile-menu');
+    if(!(await dialog.isVisible()))await menu.click();
+    eco=dialog.locator('[data-v44-mobile-entry='+id+']:visible').first();
+   }else eco=desktop;
+   await eco.waitFor({state:'visible',timeout:20000});
+  }catch(e){throw new Blocked('P16_V44_ENTRY_ABSENT:'+id+':'+actor.role+':'+String(e.message).slice(0,200));}
   // native shell scope selector first (Groupe = ALL), so the embedded atelier opens on the exact perimeter
   const outer=page.locator('#market');
   if(await outer.count()&&await outer.first().isVisible()){const want=p.market||'ALL';const has=await outer.first().locator('option[value='+want+']').count();if(has)await outer.first().selectOption(want,{timeout:15000});else if(p.market)throw new Blocked('P16_SHELL_SCOPE_NOT_OFFERED:'+want);}
