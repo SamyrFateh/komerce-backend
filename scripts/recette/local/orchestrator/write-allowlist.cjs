@@ -37,7 +37,7 @@ const RULES=Object.freeze({
 });
 const READ_ONLY=/^(NEG_|TEAM_READ$|.*_PROJECTION$|.*_REFUSED$|READ_|CHECKPOINTS$|ISOLATION$)/;
 const AUDIT=/audit/;
-const kindOf=id=>String(id).split('.').slice(2).join('.');
+const kindOf=id=>String(id).split('.').slice(3).join('.');
 const isWriteKind=k=>Object.hasOwn(RULES,k);
 /** every table that a snapshot must cover for the rules to be enforceable */
 const requiredTables=()=>[...new Set(Object.values(RULES).flatMap(r=>Object.keys(r.tables)))].sort();
