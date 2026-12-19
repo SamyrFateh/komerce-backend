@@ -83,7 +83,7 @@ function isPreparationReferenceEndpoint(req) {
   const path = req.path;
   // ECO.08 avant ECO.09 : le responsable marche qui detient deja pricing.policy.set approuve sa politique pendant la preparation.
   if(req.method==='GET')return path==='/cost-centers' || path==='/eco-journey' || path==='/decision' || path==='/decision-policy/history';
-  return req.method==='POST' && (path==='/decision-policy' || path==='/decision-policy/preview' || /^\/cost-centers\/(?:initialize|references)$/.test(path) || /^\/cost-centers\/families\/[^/]+\/posts$/.test(path) || /^\/cost-centers\/posts\/[^/]+\/budget-revisions$/.test(path));
+  return req.method==='POST' && (path==='/decision-policy' || path==='/eco-validations' || path==='/decision-policy/preview' || /^\/cost-centers\/(?:initialize|references)$/.test(path) || /^\/cost-centers\/families\/[^/]+\/posts$/.test(path) || /^\/cost-centers\/posts\/[^/]+\/budget-revisions$/.test(path));
 }
 
 async function resolveRequestedMarket(req, res, next) {
@@ -424,6 +424,17 @@ router.get('/market/:marketCode/decision-policy/history', requirePricingReadCapa
       policies: await marketDecisionPolicy.listMarketDecisionPolicyHistory(req.workspaceMarket.id),
     });
   } catch (error) { handleError(error, res, next); }
+});
+
+// ECO.03-ECO.07 : validation préparatoire motivée, append-only, indépendante de l'approbation de politique (ECO.08).
+router.post('/market/:marketCode/eco-validations', requirePricingCapability('pricing.policy.set',{allowPreparationReference:true}), async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    sendAction(res, 'record_eco_step_validation', await ecoJourney.recordStepValidation(db, req.workspaceMarket, req.body || {}, req.user && req.user.id), 201);
+  } catch (error) {
+    if (error instanceof ecoJourney.EcoValidationError) return res.status(error.status).json({ error: error.message, code: error.code });
+    handleError(error, res, next);
+  }
 });
 
 router.post('/market/:marketCode/decision-policy/preview', requirePricingCapability('pricing.policy.set',{allowPreparationReference:true}), async (req, res, next) => {
