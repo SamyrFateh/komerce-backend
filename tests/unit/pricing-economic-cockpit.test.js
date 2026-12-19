@@ -520,6 +520,24 @@ test('Offre locale V44 : publier/suspendre/réceptionner depuis le poste, origin
   const ro=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));
   expect(all(ro).some(n=>n.dataset&&n.dataset.localOfferToggle)).toBe(false);expect(all(ro).some(n=>n.tag==='form')).toBe(false);
 });
+test('Offre locale V44 : création native d\u2019offre physique, prestataires qualifiés seuls, brouillon non publié, origine visible',async()=>{
+  const {createLocalOfferPanel}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
+  const actions={loadLocalOffer:jest.fn(async()=>({can_manage:true,stock:[],relais:[]})),
+    loadLocalPhysicalOffers:jest.fn(async()=>({providers:[{id:'f1',name:'Atelier A',status:'active'},{id:'f2',name:'Atelier B',status:'pending'}],offers:[{id:'o1',provider_id:'f1',title:'Pose',status:'draft',commercial_exposure:'DISABLED'}]})),
+    createLocalPhysicalOffer:jest.fn(async()=>({}))};
+  const panel=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));await new Promise(r=>setTimeout(r,0));
+  const section=all(panel).find(n=>n.dataset&&n.dataset.localPhysicalOffers!==undefined);expect(section).toBeTruthy();
+  expect(texts(panel).some(t=>/origine : prestataire local · non publiée · brouillon/.test(t))).toBe(true);
+  const form=all(panel).find(n=>n.tag==='form'&&n.dataset&&n.dataset.localPhysicalOfferCreate!==undefined);
+  expect(form.dataset.ecoCategory).toBe('OFFRE_LOCALE');
+  expect(all(form).filter(n=>n.name).map(n=>n.name)).toEqual(['provider_id','title','product_id','sku_id','zone','description']);
+  expect(JSON.stringify(all(form).find(n=>n.name==='provider_id').options||all(form).find(n=>n.name==='provider_id').children||'')).not.toMatch(/Atelier B/);
+  const set=(n,v)=>{all(form).find(x=>x.name===n).value=v;};
+  await form.submit({preventDefault(){}});expect(actions.createLocalPhysicalOffer).not.toHaveBeenCalled();
+  set('provider_id','f1');set('title','Installation clim');set('product_id','p1');
+  await form.submit({preventDefault(){}});
+  expect(actions.createLocalPhysicalOffer).toHaveBeenCalledWith({provider_id:'f1',title:'Installation clim',product_id:'p1'},expect.any(String));
+});
 test('ECO forms : chaque formulaire expose data-eco-category stable',()=>{
   const base={...activityModel,periodStart:'2026-12-01',centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Poste',budget:{native:'1',currency:'EUR',revision:1}}]};
   expect(createV7BudgetForm(doc,base,base.posts[0],{}).dataset.ecoCategory).toBe('BUDGET');

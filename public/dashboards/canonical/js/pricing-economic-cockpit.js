@@ -916,6 +916,41 @@
         });
         children.push(kit.form);
       }
+      if(actions.loadLocalPhysicalOffers){
+        const section=el(doc,'section','kmc-local-physical-offers');section.dataset.localPhysicalOffers='';
+        section.append(el(doc,'h5','','Offres physiques de prestataires locaux'));
+        body.replaceChildren(...children,section);
+        Promise.resolve().then(()=>actions.loadLocalPhysicalOffers()).then(po=>{
+          const list=el(doc,'ul','kmc-local-offer-rows');
+          const names=new Map((po.providers||[]).map(x=>[x.id,x.name]));
+          for(const o of po.offers||[]){
+            const li=el(doc,'li','');li.dataset.localPhysicalOfferRow=o.id;
+            li.append(el(doc,'strong','',o.title),el(doc,'span','',' · '+(names.get(o.provider_id)||'prestataire')+' · origine : prestataire local · '+(o.commercial_exposure==='ENABLED'?'publiée':'non publiée')+' · '+(o.status==='draft'?'brouillon':o.status==='active'?'active':'suspendue')));
+            list.append(li);
+          }
+          section.append(el(doc,'p','kmc-v7-coverage',(po.offers||[]).length?'Créer une offre ne crée aucun stock et ne la publie pas.':'Aucune offre physique locale.'),list);
+          if(!data.can_manage||!actions.createLocalPhysicalOffer)return;
+          const kit=createEcoForm(doc,{title:'Créer une offre physique locale',submitLabel:'Créer l’offre (brouillon)',okMessage:'Offre créée en brouillon, non publiée, sans stock.',category:'OFFRE_LOCALE'});
+          kit.form.dataset.localPhysicalOfferCreate='';
+          const qualified=(po.providers||[]).filter(x=>x.status==='active');
+          const provider=kit.field({label:'Prestataire qualifié',name:'provider_id',choices:[['','Choisir un prestataire actif'],...qualified.map(x=>[x.id,x.name])],value:'',hint:'Seuls les prestataires actifs du marché sont proposés ; le serveur revérifie.'});
+          const title=kit.field({label:'Titre de l’offre',name:'title'});
+          const product=kit.field({label:'Produit exact',unit:'identifiant produit',name:'product_id'});
+          const sku=kit.field({label:'SKU exact',name:'sku_id',required:false,hint:'Facultatif ; doit appartenir au produit.'});
+          const zone=kit.field({label:'Zone de service',name:'zone',required:false});
+          const desc=kit.field({label:'Description',name:'description',required:false});
+          kit.finish();
+          kit.onSubmit(async()=>{
+            const b={provider_id:provider.value,title:title.value.trim(),product_id:product.value.trim()};
+            if(sku.value.trim())b.sku_id=sku.value.trim();if(zone.value.trim())b.zone=zone.value.trim();if(desc.value.trim())b.description=desc.value.trim();
+            if(!b.provider_id||b.title.length<3||!b.product_id)return kit.invalid('Prestataire, titre (3 caractères min.) et produit exact requis.');
+            const key=kit.requestKey(b);if(!key)return kit.invalid('Identifiant de requête indisponible.');
+            await actions.createLocalPhysicalOffer(b,key);await load();
+          });
+          section.append(kit.form);
+        }).catch(error=>{section.append(el(doc,'p','kmc-v7-coverage','Offres physiques indisponibles : '+(error.message||'erreur')));});
+        return;
+      }
       body.replaceChildren(...children);
     }).catch(error=>{body.replaceChildren(el(doc,'p','kmc-v7-coverage','Offre locale indisponible : '+(error.message||'erreur')));});
     load();
@@ -1049,6 +1084,11 @@
           ...(context.requestedMarket&&options.user&&['admin','market_operator'].includes(options.user.role)?{
             loadLocalOffer:()=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock'),
             declareLocalReceipt:(body,key)=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock/receipts',{method:'POST',body,headers:{'Idempotency-Key':key}}),
+            loadLocalPhysicalOffers:()=>Promise.all([
+              workspace.jsonRequest(context.fetch,'/api/market-delegation/markets/'+encodeURIComponent(context.requestedMarket)+'/local-offer/physical-offers'),
+              workspace.jsonRequest(context.fetch,'/api/market-delegation/markets/'+encodeURIComponent(context.requestedMarket)+'/network/providers')
+            ]).then(([a,b])=>({offers:a.physical_offers||[],providers:b.providers||[]})),
+            createLocalPhysicalOffer:(body,key)=>workspace.jsonRequest(context.fetch,'/api/market-delegation/markets/'+encodeURIComponent(context.requestedMarket)+'/local-offer/physical-offers',{method:'POST',body,headers:{'Idempotency-Key':key}}),
             setLocalExposure:(productId,exposure)=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock/'+encodeURIComponent(productId)+'/exposure',{method:'PUT',body:{commercial_exposure:exposure}})
           }:{}),
           allowedMarkets:options.user?.role==='admin'?(options.adminContext?.access?.allowedMarkets||[]):[],
