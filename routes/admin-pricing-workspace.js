@@ -30,6 +30,7 @@ const { hasPricingGlobalAuthority, requirePricingGlobalAuthority } = require('..
 const workspace = require('../services/pricing-workspace');
 const marketCostAudit = require('../services/cost-component-market-service');
 const marketDecisionPolicy = require('../services/pricing-market-decision-policy');
+const ecoJourney = require('../services/economic-eco-journey');
 const marketDecisionProjection = require('../services/pricing-market-decision-projection');
 const pricingMarketCorridor = require('../services/pricing-market-corridor');
 const forecastPreview = require('../services/pricing-floor-forecast-preview');
@@ -80,7 +81,7 @@ function isPreparationPriceEndpoint(req) {
 
 function isPreparationReferenceEndpoint(req) {
   const path = req.path;
-  if(req.method==='GET')return path==='/cost-centers';
+  if(req.method==='GET')return path==='/cost-centers' || path==='/eco-journey';
   return req.method==='POST' && (/^\/cost-centers\/(?:initialize|references)$/.test(path) || /^\/cost-centers\/families\/[^/]+\/posts$/.test(path) || /^\/cost-centers\/posts\/[^/]+\/budget-revisions$/.test(path));
 }
 
@@ -404,6 +405,13 @@ router.get('/market/:marketCode/decision', requirePricingReadCapability('pricing
       ? await marketDecisionPolicy.evaluateMarketDecision(req.workspaceMarket.id, { period: rawPeriod })
       : await marketDecisionPolicy.evaluateMarketDecision(req.workspaceMarket.id);
     res.json(decorateMarketDecision(decision));
+  } catch (error) { handleError(error, res, next); }
+});
+
+router.get('/market/:marketCode/eco-journey', requirePricingReadCapability('pricing.read'), async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ market_code: req.workspaceMarket.code, ...(await ecoJourney.readEcoJourney(db, req.workspaceMarket)) });
   } catch (error) { handleError(error, res, next); }
 });
 
