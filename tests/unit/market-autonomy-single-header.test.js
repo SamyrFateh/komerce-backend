@@ -48,7 +48,7 @@ describe('Marché — composition sans doublon', () => {
     expect(shell).toContain("select.className = 'kmc-admin-market-select'");
     expect(css).toContain('kmc-autonomy-hero-controls');
     expect(html).toContain('market-autonomy-business-ui.css?v=261103-1');
-    expect(html).toContain('market-autonomy.js?v=261219-loc-autonomy-1');
+    expect(html).toContain('market-autonomy.js?v=261219-loc-autonomy-2');
     expect(html).toContain('markets-decision-bootstrap.js?v=261102-4');
   });
 });

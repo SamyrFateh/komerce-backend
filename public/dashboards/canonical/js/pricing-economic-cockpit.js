@@ -859,12 +859,14 @@
   const ECO_VALIDATION_KEY={'ECO.03':'charges','ECO.04':'coefficient','ECO.05':'floor','ECO.06':'margin','ECO.07':'simulation'};
   const ECO_VALIDATION_CATEGORY={'ECO.03':'CHARGE_VALIDATION','ECO.04':'COEFFICIENT','ECO.05':'PLANCHER','ECO.06':'MARGE','ECO.07':'SIMULATION'};
   // Validation préparatoire (ECO.03-07) : indépendante de l'approbation ECO.08 ; le serveur refuse si le fait observé manque.
-  function createEcoValidationForm(doc,step,evidence,actions,reload){
+  function createEcoValidationForm(doc,step,evidence,actions,reload,{open=false}={}){
     const details=el(doc,'details','kmc-v7-commitment');
+    details.open=open;
     const kit=createEcoForm(doc,{submitLabel:'Valider cette étape',okMessage:'Validation préparatoire enregistrée.',category:ECO_VALIDATION_CATEGORY[step.id]});
     details.append(el(doc,'summary','',(step.status==='TODO'?'Valider ':'Renouveler la validation ')+step.id),kit.form);
     const observed=step.id==='ECO.03'&&evidence?'Observé : '+evidence.budgeted_posts+' poste(s) budgété(s) sur '+evidence.posts+'.':null;
-    const why=kit.field({label:'Justification',name:'justification',placeholder:'10 caractères minimum',hint:'Ce que le responsable marché a vérifié pour « '+step.label+' ».'+(observed?' '+observed:'')});
+    const p=step.proof,held=p?(p.source==='PREPARATION'?'validée le '+String(p.recorded_at||'').slice(0,10)+(p.evidence_ref?' · preuve '+p.evidence_ref:''):'portée par la politique en vigueur'):'aucune validation enregistrée';
+    const why=kit.field({label:'Justification de la validation',name:'justification',current:held,placeholder:'10 caractères minimum',hint:'Ce que le responsable marché a vérifié pour « '+step.label+' ».'+(observed?' '+observed:'')});
     const ref=kit.field({label:'Référence de preuve',name:'evidence_ref',placeholder:'revue://…',hint:'Document ou décision qui atteste la vérification.'});
     kit.finish();
     kit.onSubmit(async()=>{
@@ -875,7 +877,6 @@
     });
     return details;
   }
-
 
   // Offre locale (responsable marché) : réception déclarée, publication, suspension, réactivation ; le serveur reste l'autorité (local_offer.manage).
   function createLocalOfferPanel(doc,actions){
@@ -957,29 +958,73 @@
     return panel;
   }
 
+  // Guide métier par étape : objectif et conséquence (texte d'aide), jamais une valeur ni un seuil.
+  const ECO_GUIDE={
+    'ECO.01':['Lire le diagnostic économique du marché.','Lecture seule : aucune écriture.'],
+    'ECO.02':['Compléter les six centres de coûts canoniques et leurs responsables.','Sans centres complets, aucune validation ni ouverture n’est possible.'],
+    'ECO.03':['Vérifier les charges, budgets et imputations des postes de coûts.','Valide la base de coûts ; n’approuve pas la politique.'],
+    'ECO.04':['Examiner le coefficient calculé et celui appliqué, puis justifier le choix.','Trace la justification ; ne modifie aucun coefficient.'],
+    'ECO.05':['Examiner le plancher économique et ses composantes.','Trace la validation ; ne modifie aucun prix.'],
+    'ECO.06':['Examiner la marge cible souhaitée.','Trace la validation ; ne modifie aucune marge.'],
+    'ECO.07':['Examiner la simulation des conséquences tarifaires (non persistante).','Trace la validation ; la simulation n’enregistre rien.'],
+    'ECO.08':['Approuver une version de politique qui reprend les validations ECO.03 à ECO.07.','Version append-only à effet immédiat, jamais antidatée ; n’ouvre pas le marché.'],
+    'ECO.09':['Faire contrôler par le serveur que le marché peut ouvrir.','Un refus serveur est légitime ; l’ouverture reste un geste distinct.'],
+    'ECO.10':['Ajuster budgets et engagements après l’ouverture.','Chaque ajustement est versionné et postérieur à l’ouverture.'],
+    'ECO.11':['Réviser la politique de façon ciblée, après prévisualisation.','La prévisualisation n’enregistre rien ; seule la validation crée une version.'],
+    'ECO.12':['Reprendre l’historique, les habilitations et le cloisonnement.','Lecture de l’historique conservé ; aucun rétro-datage.'],
+  };
+  const ECO_TAB_LABEL={overview:'la vue d’ensemble',centers:'Centres de coûts',activity:'Activité',profit:'Rentabilité',invoices:'Refacturation marchés',rules:'Règles d’imputation'};
   function createEcoJourney(doc,actions,navigate){
     const panel=el(doc,'section','kmc-v6-panel kmc-eco-journey');
     panel.dataset.ecoJourney='';
-    panel.append(el(doc,'h4','','Parcours économique du marché'));
-    const body=el(doc,'div','');panel.append(body);
+    const body=el(doc,'div','kmc-eco-pilot');panel.append(body);
     body.append(el(doc,'p','kmc-v7-coverage','Lecture du parcours…'));
     const reload=()=>load();
+    const label={DONE:'Fait',TODO:'À faire',BLOCKED:'Bloqué',LATER:'Après ouverture'};
+    const goTo=(tab,text)=>{const b=el(doc,'button','kmc-eco-link',text);b.type='button';b.addEventListener('click',()=>navigate?.(tab));return b;};
     const load=()=>Promise.resolve().then(()=>actions.loadEcoJourney()).then(journey=>{
-      const label={DONE:'Fait',TODO:'À faire',BLOCKED:'Bloqué',LATER:'Après ouverture'};
-      const list=el(doc,'ol','kmc-eco-steps');
-      for(const step of journey.steps||[]){
+      const steps=journey.steps||[],av=journey.availability||{},prog=journey.progress||{done:0,total:steps.length};
+      const current=steps.find(x=>x.status==='TODO'||x.status==='BLOCKED')||null;
+      // 1. en-tête compact : progression + trois notions distinctes (le marché est déjà porté par le sélecteur de contexte)
+      const head=el(doc,'header','kmc-eco-head');
+      const meter=el(doc,'progress','kmc-eco-meter');meter.setAttribute('max',String(prog.total));meter.setAttribute('value',String(prog.done));meter.setAttribute('aria-label','Progression du parcours économique');
+      const pills=el(doc,'ul','kmc-eco-pills');
+      for(const [ok,yes,no] of [[av.policy_approved,'Politique approuvée','Politique non approuvée'],[av.observations_mature,'Observations mûres','Observations non mûres'],[av.real_result_available,'Résultat réel disponible','Résultat réel indisponible']])pills.append(el(doc,'li',ok?'is-ok':'is-wait',ok?yes:no));
+      head.append(el(doc,'h4','','Parcours économique · '+prog.done+' / '+prog.total+' étapes'),meter,pills);
+      // 2. action courante : objectif, conséquence, formulaire au moment utile, action principale puis accès aux ateliers
+      const cur=el(doc,'article','kmc-eco-current-action');
+      if(current){
+        const g=ECO_GUIDE[current.id]||['',''];
+        cur.dataset.ecoCurrent=current.id;
+        cur.append(el(doc,'p','kmc-eco-kicker','Étape en cours · '+(label[current.status]||current.status)),el(doc,'h5','',current.id+' · '+current.label));
+        const dl=el(doc,'dl','kmc-eco-facts');
+        for(const [k,v] of [['Objectif',g[0]],['Conséquence',g[1]],['État constaté',current.detail||'—']]){if(v)dl.append(el(doc,'dt','',k),el(doc,'dd','',v));}
+        cur.append(dl);
+        if(typeof actions.recordEcoValidation==='function'&&ECO_VALIDATION_KEY[current.id]&&current.status==='TODO')cur.append(createEcoValidationForm(doc,current,journey.evidence,actions,reload,{open:true}));
+        const links=el(doc,'div','kmc-eco-actions');
+        if(current.tab&&current.tab!=='overview'){links.append(goTo(current.tab,'Ouvrir l’atelier '+(ECO_TAB_LABEL[current.tab]||current.tab)));cur.append(links);}
+      }else cur.append(el(doc,'p','kmc-eco-kicker','Parcours terminé'),el(doc,'p','kmc-v7-coverage','Aucune action requise.'));
+      // 3. étapes suivantes (conditions de disponibilité explicites) puis étapes acquises repliées et consultables
+      const later=steps.filter(x=>x!==current&&(x.status==='TODO'||x.status==='BLOCKED'||x.status==='LATER'));
+      const done=steps.filter(x=>x.status==='DONE');
+      const nextBox=el(doc,'details','kmc-eco-group kmc-eco-upcoming');nextBox.append(el(doc,'summary','','Étapes suivantes ('+later.length+')'));
+      const nextList=el(doc,'ol','kmc-eco-steps');
+      for(const step of later){
         const li=el(doc,'li','kmc-eco-step is-'+String(step.status).toLowerCase());
-        li.append(el(doc,'strong','',step.id+' · '+step.label),el(doc,'span','',' — '+(label[step.status]||step.status)+' · '+(step.detail||'')));
-        if(typeof actions.recordEcoValidation==='function'&&ECO_VALIDATION_KEY[step.id]&&(step.status==='TODO'||step.status==='DONE'))li.append(createEcoValidationForm(doc,step,journey.evidence,actions,reload));
-        list.append(li);
+        li.append(el(doc,'strong','',step.id+' · '+step.label),el(doc,'span','',' — '+(label[step.status]||step.status)+' · '+(step.status==='LATER'?'disponible après l’ouverture du marché':(step.detail||''))));
+        nextList.append(li);
       }
-      const av=journey.availability||{};
-      const next=journey.next_action;
-      const nextButton=next?el(doc,'button','kmc-v7-action','Prochaine action · '+next.step+' '+next.label):null;
-      if(nextButton){nextButton.type='button';nextButton.addEventListener('click',()=>navigate?.(next.tab));}
-      body.replaceChildren(
-        el(doc,'p','kmc-v7-coverage','Progression : '+journey.progress.done+' / '+journey.progress.total+' · Politique '+(av.policy_approved?'approuvée':'non approuvée')+' · Observations '+(av.observations_mature?'mûres':'non mûres')+' · Résultat réel '+(av.real_result_available?'disponible':'non disponible')),
-        ...(nextButton?[nextButton]:[el(doc,'p','kmc-v7-coverage','Aucune action requise.')]),list);
+      nextBox.append(nextList);
+      const doneBox=el(doc,'details','kmc-eco-group kmc-eco-acquired');doneBox.append(el(doc,'summary','','Étapes acquises ('+done.length+')'));
+      const doneList=el(doc,'ol','kmc-eco-steps');
+      for(const step of done){
+        const li=el(doc,'li','kmc-eco-step is-done');
+        li.append(el(doc,'strong','',step.id+' · '+step.label),el(doc,'span','',' — '+(step.detail||'')));
+        if(typeof actions.recordEcoValidation==='function'&&ECO_VALIDATION_KEY[step.id])li.append(createEcoValidationForm(doc,step,journey.evidence,actions,reload));
+        doneList.append(li);
+      }
+      doneBox.append(doneList);
+      body.replaceChildren(head,cur,...(later.length?[nextBox]:[]),...(done.length?[doneBox]:[]));
     }).catch(error=>{body.replaceChildren(el(doc,'p','kmc-v7-coverage','Parcours indisponible : '+error.message));});
     load();
     return panel;

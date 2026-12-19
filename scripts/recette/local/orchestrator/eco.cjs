@@ -58,7 +58,10 @@ function judge(id,{journey,pg}){
  // ECO.09 : trois cas distincts, jamais confondus : refus legitime / preparation complete / ouverture effective.
  if(id==='ECO.09'){
   const ac=journey.activation_control,opened=Boolean(pg&&pg.opened),done=st.status==='DONE'&&policyOk;
-  if(opened&&done)return {state:'PASS',detail:{case:'OUVERTURE_EFFECTIVE',version:pgPolicy.version,openedAt:(pg.adjustment&&pg.adjustment.openedAt)||null}};
+  if(opened&&policyOk){
+   const at=(pg.adjustment&&pg.adjustment.openedAt)||null;
+   return at?{state:'PASS',detail:{case:'OUVERTURE_EFFECTIVE',version:pgPolicy.version,openedAt:at}}:{state:'RESERVE',reason:'P16_ECO_OPENING_TIMESTAMP_UNPROVEN',detail:{case:'OUVERTURE_EFFECTIVE'}};
+  }
   if(done&&pg?.activationControlVerified===true)return {state:'PASS',detail:{case:'PREPARATION_COMPLETE',version:pgPolicy.version,openingExecuted:false}};
   if(ac&&ac.ready_for_activation===false)return {state:'RESERVE',reason:'P16_ECO_ACTIVATION_REFUSED_LEGITIMATE',detail:{case:'REFUS_LEGITIME',blockers:ac.blocker_codes||[],openingExecuted:false}};
   return {state:'RESERVE',reason:'P16_ECO_SERVER_CONTROL_NOT_SATISFIED',detail:{step:st.status}};

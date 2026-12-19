@@ -76,9 +76,9 @@ function buildEcoJourney({ lifecycleStatus, centers, policy, decision, historyCo
   }
   const policyReady = Boolean(policy) && missingAtt.length === 0;
   status['ECO.08'] = policyReady ? ['DONE', `Version ${policy.version} approuvée.`] : ['TODO', 'Aucune politique complète approuvée.'];
-  status['ECO.09'] = opened ? ['TODO', 'Historical opening: execution evidence required.']
-    : !policyReady || !centersOk ? ['BLOCKED', 'Economic prerequisites incomplete.']
-    : activationControl?.ready_for_activation === true ? ['DONE', 'Canonical server readiness verified; opening not executed.'] : ['TODO', 'Canonical activation readiness not proven.'];
+  status['ECO.09'] = opened ? ['TODO', 'Ouverture historique : preuve d’exécution requise.']
+    : !policyReady || !centersOk ? ['BLOCKED', 'Prérequis économiques incomplets (centres de coûts, politique).']
+    : activationControl?.ready_for_activation === true ? ['DONE', 'Contrôle serveur satisfait ; ouverture non exécutée.'] : ['TODO', 'Contrôle serveur d’ouverture non encore satisfait.'];
   status['ECO.10'] = opened ? ['TODO', 'Ajustements ciblés disponibles dans les ateliers.'] : ['LATER', 'Après ouverture.'];
   status['ECO.11'] = opened ? ['TODO', 'Nouvelle version uniquement si la doctrine change.'] : ['LATER', 'Après ouverture.'];
   status['ECO.12'] = historyCount > 0 ? ['DONE', `${historyCount} version(s) conservée(s) dans l’historique.`] : ['TODO', 'Aucune version historisée.'];

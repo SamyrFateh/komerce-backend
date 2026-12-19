@@ -534,8 +534,13 @@
     submit.removeAttribute('data-pricing-action');
     const preview = button(doc, 'Voir l’impact avant validation', 'preview-decision-policy');
     preview.type = 'button';
-    form.appendChild(preview);
-    form.appendChild(submit);
+    // hiérarchie : action principale (enregistrer) puis action secondaire (prévisualiser) ; les actions métier précèdent les attestations techniques
+    preview.classList.add('is-secondary');
+    const actionsRow = doc.createElement('div');
+    actionsRow.className = 'kmc-eco-actions';
+    actionsRow.appendChild(submit);
+    actionsRow.appendChild(preview);
+    form.appendChild(actionsRow);
     const previewSlot = doc.createElement('div');
     previewSlot.className = 'kmc-market-policy-preview';
     previewSlot.dataset.policyPreview = '';

@@ -457,18 +457,20 @@ test('ECO : la vue d’ensemble affiche progression et prochaine action, sans 7e
   expect(all(view).filter(x => x.tag === 'nav').flatMap(n => n.children)).toHaveLength(6);
   await new Promise(r => setImmediate(r));
   expect(loadEcoJourney).toHaveBeenCalledTimes(1);
-  const line = texts(view).find(t => t.startsWith('Progression : 3 / 12'));
-  expect(line).toContain('Politique non approuvée');
-  expect(line).toContain('Résultat réel non disponible');
-  const next = all(view).find(x => x.tag === 'button' && String(x.textContent).startsWith('Prochaine action · ECO.02'));
+  expect(texts(view)).toContain('Parcours économique · 3 / 12 étapes');
+  expect(texts(view)).toContain('Politique non approuvée');
+  expect(texts(view)).toContain('Résultat réel indisponible');
+  expect(texts(view)).toContain('ECO.02 · Complétude des centres de coûts');
+  expect(texts(view)).toContain('Compléter les six centres de coûts canoniques et leurs responsables.');
+  const next = all(view).find(x => x.tag === 'button' && String(x.textContent).startsWith('Ouvrir l’atelier Centres de coûts'));
   next.click();
-  expect(texts(view).some(t => t.startsWith('Progression : 3 / 12'))).toBe(false);
+  expect(texts(view).some(t => t.startsWith('Parcours économique ·'))).toBe(false);
   expect(texts(view)).toContain('Activité de la période'.length ? texts(view).find(t => t === 'Budgets, engagements, dépenses') : '');
 });
 
 test('ECO : sans lecture du parcours, l’onglet reste inchangé', () => {
   const view = createV7V6Tabs(doc, activityModel, 'overview', null, {});
-  expect(texts(view)).not.toContain('Parcours économique du marché');
+  expect(texts(view).some(t => String(t).startsWith('Parcours économique'))).toBe(false);
 });
 
 test('ECO forms V3 : un seul kit, marqueur kmc-eco-form, valeur actuelle distincte, motif contextualisé',()=>{
