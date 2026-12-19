@@ -1,0 +1,395 @@
+/** @komerce-arch-lite
+ * @role g6-local-recipe-p16-lots
+ * @domain recette
+ * @layer script
+ * @owner backend-core
+ * @purpose P16.3 to P16.7 : budgets, commitments, actuals, economic projection, delegation network, scope refusals, consolidated proof. Native Chromium forms, PG SELECT oracle only.
+ * @impact-areas recette, economic-cost-references
+ */
+'use strict';
+const path=require('node:path'),fs=require('node:fs');
+const KMODEL=/\/cost-centers$/;
+const FIX={budgetV1:'1200',budgetV2Eur:'1500',budgetV2Native:'1000000',commit:'400',release:'50',actual:'100',consume:'100'};
+const pre=p=>p.market?'/api/admin/workspaces/pricing/market/'+p.market:'/api/admin/workspaces/pricing';
+const scaled=s=>{const m=/^(-?)(\d+)(?:\.(\d+))?$/.exec(String(s));if(!m)return null;const v=BigInt(m[2])*10000n+BigInt((m[3]||'').padEnd(4,'0').slice(0,4));return m[1]?-v:v;};
+const near=(a,b,tol=100n)=>a!==null&&b!==null&&(a>b?a-b:b-a)<=tol;
+
+// ---------- generic step engine (RUNNING/METIER/ACQUIS/PASS UI/PASS PG/CHECKPOINT) ----------
+async function step(H,s){
+ const {log}=H,rep={id:s.id,lot:s.lot,perim:s.perim,kind:s.kind,ref:s.ref,state:null};H.report.rows.push(rep);
+ const fin=(state,x={})=>{Object.assign(rep,{state},x);};
+ log('RUNNING',s.title);log('METIER',s.metier);log('CONTEXTE','marche : '+(s.market||'Groupe (central)')+' | profil : '+s.profile+' | attendu : '+s.contract);
+ try{
+  if(s.dead){fin('BLOCKED',{reason:s.dead});log('BLOCKED',s.id+' — '+s.dead);return null;}
+  if(s.readOnly){const res=await s.ui();const proof=await s.verify(res);log('PASS PG',s.pgMsg);fin('PASS',{pg:proof,checkpoint:'AUCUN (lecture seule)'});await H.pause();return proof;}
+  let proof=await s.reconcile();const cp=H.store().entries[s.id];
+  if(proof){
+   const h=H.sha(proof);
+   if(H.cpValid(cp,s.ref,h)){log('ACQUIS',s.id+' relu — aucune nouvelle ecriture');fin('ACQUIS',{pg:proof,checkpoint:'EXISTANT_VALIDE'});}
+   else{log('ACQUIS',s.id+(cp?' checkpoint perime — remplace apres relecture PG':' present en PG sans checkpoint — rapproche sans reecriture'));H.store().entries[s.id]=H.mkCp(s.id,s.ref,s.contract,proof,h);H.saveStore();log('CHECKPOINT',s.id+' enregistre');fin('ACQUIS',{pg:proof,checkpoint:cp?'REMPLACE':'RAPPROCHE'});}
+   await H.pause();return proof;
+  }
+  if(cp)throw Object.assign(new Error('P16_CHECKPOINT_WITHOUT_OBJECT'),{p16:'P16_CHECKPOINT_WITHOUT_OBJECT'});
+  const res=await s.ui();
+  if(s.uiNote!==false)log('PASS UI',s.uiMsg||('geste realise (HTTP '+(res&&res.status)+(res&&res.outcome?', '+res.outcome:'')+')'));
+  await H.sleep(800);
+  proof=await s.verify(res);log('PASS PG',s.pgMsg);
+  if(s.shot&&H.page()){const f=path.join(H.dir(),s.id+'.png');await H.page().screenshot({path:f,animations:'disabled'}).catch(()=>{});rep.screenshot=path.basename(f);}
+  const h=H.sha(proof);H.store().entries[s.id]=H.mkCp(s.id,s.ref,s.contract,proof,h);H.saveStore();log('CHECKPOINT',s.id+' enregistre');
+  fin('PASS',{pg:proof,http:res&&res.status,outcome:res&&res.outcome,checkpoint:'ENREGISTRE'});await H.pause();return proof;
+ }catch(e){
+  const r=H.reasonOf(e);
+  if(e.blocked||/^P16_(NO_|FORM_ABSENT|COCKPIT|CENTER_NOT_NAV|NETWORK_SECTION|PREREQ|ACTOR)/.test(r)){fin('BLOCKED',{reason:r});log('BLOCKED',s.id+' — '+r);}
+  else{fin('FAIL',{reason:r});log('FAIL',s.id+' — '+r);}
+  return null;
+ }
+}
+const mk=(H,p,lot,kind,ref,title,metier,contract,extra)=>({id:lot+'.'+p.key+'.'+kind,lot,perim:p.key,kind,ref,title:lot+' '+p.name+' — '+title,metier,contract,market:p.market,profile:H.actor().role,...extra});
+
+// ---------- shared PG lookups ----------
+async function postCtx(H,p){
+ const mid=await H.marketId(p.market);
+ const {rows}=await H.db.query('SELECT po.id,po.code,po.label,po.structure_charge_id,po.center_id,po.family_id,c.label AS center_label,f.label AS family_label,c.market_id FROM economic_cost_posts po JOIN economic_cost_centers c ON c.id=po.center_id JOIN economic_cost_families f ON f.id=po.family_id WHERE po.code=$1 AND c.market_id IS NOT DISTINCT FROM $2::uuid',[H.codeOf(p,'POST',H.rs),mid]);
+ return rows[0]||null;
+}
+async function counts(H,pc){
+ const q=async(sql,a)=>(await H.db.query(sql,a)).rows[0].n;
+ return {rev:await q('SELECT count(*)::int n FROM economic_cost_budget_revisions WHERE post_id=$1',[pc.id]),
+  com:await q('SELECT count(*)::int n FROM economic_cost_commitments WHERE post_id=$1',[pc.id]),
+  mov:await q('SELECT count(*)::int n FROM economic_cost_commitment_movements m JOIN economic_cost_commitments k ON k.id=m.commitment_id WHERE k.post_id=$1',[pc.id]),
+  evt:pc.structure_charge_id?await q('SELECT count(*)::int n FROM economic_structure_cost_events WHERE charge_id=$1',[pc.structure_charge_id]):0};
+}
+const evid=(H,p,k)=>'P16_'+p.key+'_'+k+(H.rs?'_R'+H.rs:'');
+const reason=ref=>'Qualification P16.3 '+ref;
+async function budgetRow(H,pc,ref){const {rows}=await H.db.query("SELECT id,revision,previous_revision,currency,amount_native::text AS amount_native,amount_eur::text AS amount_eur,period_start::text AS period_start,idempotency_key,fx_legs,recorded_by FROM economic_cost_budget_revisions WHERE post_id=$1 AND reason=$2",[pc.id,reason(ref)]);return rows[0]||null;}
+async function commitRow(H,pc,ref){const {rows}=await H.db.query("SELECT id,currency,amount_native::text AS amount_native,amount_eur::text AS amount_eur,period_start::text AS period_start,request_key,evidence_ref FROM economic_cost_commitments WHERE post_id=$1 AND evidence_ref=$2",[pc.id,ref]);return rows[0]||null;}
+async function moveRow(H,pc,ref,kind){const {rows}=await H.db.query("SELECT m.id,m.kind,m.amount_native::text AS amount_native,m.structure_event_id,m.commitment_id,m.request_key FROM economic_cost_commitment_movements m JOIN economic_cost_commitments k ON k.id=m.commitment_id WHERE k.post_id=$1 AND m.evidence_ref=$2 AND m.kind=$3",[pc.id,ref,kind]);return rows[0]||null;}
+async function eventRow(H,pc,ref){if(!pc.structure_charge_id)return null;const {rows}=await H.db.query("SELECT id,currency,amount_original::text AS amount_original,economic_from::text AS economic_from,evidence_ref FROM economic_structure_cost_events WHERE charge_id=$1 AND evidence_ref=$2",[pc.structure_charge_id,ref]);return rows[0]||null;}
+
+// ---------- UI navigation to a post detail ----------
+async function openPost(H,p,pc){
+ await H.ensureBrowser();H.cur.market=p.market;
+ const F=await H.ensureCenter(p,pc.center_label);
+ const fb=F.locator('button.kmc-v7-family',{hasText:new RegExp('^\\s*'+H.esc(pc.family_label)+'\\s*$')});await fb.first().waitFor({timeout:15000});await fb.first().click();
+ const pb=F.locator('button.kmc-v7-post-button',{hasText:new RegExp('^\\s*'+H.esc(pc.label)+'\\s*$')});await pb.first().waitFor({timeout:15000});await pb.first().click();
+ const detail=F.locator('section.kmc-v7-post-detail');await detail.first().waitFor({timeout:15000});
+ const head=(await F.locator('.kmc-v7-heading p').first().innerText()),m=/(\d{4}-\d{2}-01)/.exec(head);
+ return {F,detail:detail.first(),period:m?m[1]:null};
+}
+async function formByTitle(scope,F,title,btn){
+ const f=scope.locator('form.kmc-v7-budget-form').filter({has:F.locator('h4',{hasText:title})});
+ if(!(await f.count()))throw Object.assign(new Error('P16_FORM_ABSENT_'+title.replace(/\W+/g,'_').slice(0,30)),{p16:'P16_FORM_ABSENT_'+title.replace(/\W+/g,'_').slice(0,30)});
+ return f.first();
+}
+async function fillIf(loc,v){if(await loc.count()&&!(await loc.evaluate(n=>n.readOnly)))await loc.fill(v);}
+const BRE=/\/cost-centers\/posts\/[0-9a-f-]{36}\/budget-revisions$/,CRE=/\/cost-centers\/posts\/[0-9a-f-]{36}\/commitments$/,ARE=/\/cost-centers\/posts\/[0-9a-f-]{36}\/actuals$/,MRE=/\/cost-centers\/commitments\/[0-9a-f-]{36}\/movements$/;
+
+async function uiBudget(H,p,pc,amount,currency,ref){
+ const {F,detail}=await openPost(H,p,pc);const f=await formByTitle(detail,F,'Réviser le budget');
+ await f.locator('[name=amountNative]').fill(amount);await fillIf(f.locator('[name=currency]'),currency);await f.locator('[name=reason]').fill(reason(ref));
+ return H.submit(f,'Valider le budget',BRE);
+}
+async function uiCommit(H,p,pc,title,btn,amount,currency,evidenceRef,re,opts={}){
+ const {F,detail}=await openPost(H,p,pc);let scope=detail.locator('section.kmc-v7-commitment-actions');
+ if(!(await scope.count()))throw Object.assign(new Error('P16_FORM_ABSENT_commitment_actions'),{p16:'P16_FORM_ABSENT_commitment_actions'});
+ if(opts.detailsRef){const d=scope.locator('details.kmc-v7-commitment').filter({has:F.locator('summary',{hasText:opts.detailsRef})});if(!(await d.count()))throw Object.assign(new Error('P16_FORM_ABSENT_commitment_details'),{p16:'P16_FORM_ABSENT_commitment_details'});if(!(await d.first().evaluate(n=>n.open)))await d.first().locator('xpath=./summary').click();scope=d.first();}
+ const f=await formByTitle(scope,F,title);
+ await f.locator('[name=amountNative]').fill(amount);await fillIf(f.locator('[name=currency]'),currency);await f.locator('[name=evidenceRef]').fill(evidenceRef);
+ if(opts.eventId)await f.locator('[name=structureEventId]').selectOption(opts.eventId);
+ return H.submit(f,btn,re);
+}
+
+// ---------- negative controls: real session, expected refusal, PG unchanged ----------
+async function neg(H,p,pc,o){
+ const url=pre(p)+o.path;
+ if(!new RegExp('^'+pre(p).replace(/[/]/g,'\\/')+'/cost-centers/(?:posts|commitments)/[0-9a-f-]{36}/(?:budget-revisions|commitments|actuals|movements)$').test(url))throw Object.assign(new Error('P16_NEG_PATH_FORBIDDEN'),{p16:'P16_NEG_PATH_FORBIDDEN'});
+ const before=await counts(H,pc);
+ const r=await H.ctx().request.post(H.T.base+url,{data:o.body,headers:{Origin:H.T.base,'content-type':'application/json'},maxRedirects:0,timeout:30000});
+ let j=null;try{j=await r.json();}catch{}
+ const after=await counts(H,pc);
+ return {status:r.status(),code:j&&j.code||null,outcome:j&&j.outcome||null,before,after,unchanged:JSON.stringify(before)===JSON.stringify(after)};
+}
+function negStep(H,p,pc,lot,kind,ref,title,metier,call,expect){
+ return mk(H,p,lot,kind,ref,title,metier,'POST refuse/rejoue (session reelle) -> '+expect.desc,{
+  reconcile:async()=>{const cp=H.store().entries[lot+'.'+p.key+'.'+kind];return cp&&cp.target&&cp.target.fingerprint===H.T.fp&&cp.proof&&H.sha(cp.proof.fields)===cp.proof.hash?cp.proof.fields:null;},
+  ui:async()=>{await H.ensureBrowser();H.cur.market=p.market;return call();},uiNote:false,
+  verify:async res=>{H.check(expect.ok(res),'P16_NEG_UNEXPECTED_'+res.status+(res.code?'_'+res.code:''));H.check(res.unchanged,'P16_NEG_PG_CHANGED');return {status:res.status,code:res.code,outcome:res.outcome,unchanged:true};},
+  pgMsg:'refus/rejeu conforme ('+expect.desc+') et PG inchange'});
+}
+
+// ===================== P16.3 =====================
+async function run3(H){
+ const L='P16.3';
+ for(const p of H.PERIMS){
+  H.log('PERIMETRE','=== '+L+' '+p.name+' ===');
+  const pc=await postCtx(H,p);let dead=null;
+  if(!pc)dead='P16_PREREQ_P16.2_POST_ABSENT';
+  const cur0=p.market?(await H.db.query('SELECT currency FROM markets WHERE code=$1',[p.market])).rows[0]?.currency:'EUR';
+  const R=k=>evid(H,p,k),prof={period:null};
+  let period=null;const need=async()=>{if(!period){const x=await openPost(H,p,pc);period=x.period;H.check(period,'P16_PERIOD_UNREADABLE');}return period;};
+  const pgMsgs=ref=>({});
+  // BUDGET V1
+  const ref1=R('BUDGET_V1'),ref2=R('BUDGET_V2');
+  let d=dead;
+  const s1=mk(H,p,L,'BUDGET_V1',ref1,'budget initial (revision 1, EUR)','Le budget enregistre fixe l\'enveloppe du poste pour le mois ; il est versionne pour tracer chaque revision.','reviseBudget POST posts/:id/budget-revisions (expectedRevision 0, EUR)',{dead:d,shot:true,
+   reconcile:async()=>{const r=await budgetRow(H,pc,ref1);return r&&{id:r.id,revision:r.revision,currency:r.currency,amount_native:r.amount_native,period:r.period_start};},
+   ui:async()=>uiBudget(H,p,pc,FIX.budgetV1,'EUR',ref1),
+   verify:async()=>{const r=await budgetRow(H,pc,ref1);H.check(r&&r.revision===1&&r.previous_revision===null&&r.currency==='EUR'&&scaled(r.amount_native)===scaled(FIX.budgetV1)&&String(r.recorded_by)===String(H.actor().id),'P16_PG_BUDGET_V1_MISMATCH');return {id:r.id,revision:1,currency:r.currency,amount_native:r.amount_native,period:r.period_start};},
+   pgMsg:'revision 1 enregistree (EUR), acteur et version confirmes'});
+  const o1=await step(H,s1);if(!o1)d=d||'P16_PREREQ_'+s1.id;
+  const s2=mk(H,p,L,'BUDGET_V2',ref2,'revision du budget (revision 2, devise du marche)','Une revision remplace le budget par une nouvelle version controlee ; la devise du marche est convertie en EUR par l\'autorite FX.','reviseBudget (expectedRevision 1 lu par le formulaire ; conversion FX)',{dead:d,shot:true,
+   reconcile:async()=>{const r=await budgetRow(H,pc,ref2);return r&&{id:r.id,revision:r.revision,currency:r.currency,amount_native:r.amount_native,amount_eur:r.amount_eur};},
+   ui:async()=>uiBudget(H,p,pc,cur0==='EUR'?FIX.budgetV2Eur:FIX.budgetV2Native,cur0||'EUR',ref2),
+   verify:async()=>{const r=await budgetRow(H,pc,ref2);H.check(r&&r.revision===2&&r.previous_revision===1&&r.currency===(cur0||'EUR'),'P16_PG_BUDGET_V2_MISMATCH');
+    H.check(scaled(r.amount_eur)>0n&&(r.currency==='EUR'||(Array.isArray(r.fx_legs)&&r.fx_legs.length>0)),'P16_PG_BUDGET_FX_MISSING');return {id:r.id,revision:2,currency:r.currency,amount_native:r.amount_native,amount_eur:r.amount_eur};},
+   pgMsg:'revision 2 chainee a la 1, conversion EUR et jambes FX confirmees'});
+  const o2=await step(H,s2);if(!o2)d=d||'P16_PREREQ_'+s2.id;
+  // COMMITMENT OPEN
+  const refC=R('ENGAGEMENT'),refR=R('LIBERATION'),refA=R('REEL'),refK=R('RAPPROCHEMENT');
+  const sC=mk(H,p,L,'COMMIT_OPEN',refC,'ouverture d\'engagement (EUR)','Un engagement reserve une partie du budget avant la depense ; il garde sa devise et sa valorisation EUR figee.','openCommitment POST posts/:id/commitments',{dead:d,shot:true,
+   reconcile:async()=>{const r=await commitRow(H,pc,refC);return r&&{id:r.id,currency:r.currency,amount_native:r.amount_native};},
+   ui:async()=>uiCommit(H,p,pc,'Nouvel engagement','Enregistrer','' +FIX.commit,'EUR',refC,CRE),
+   verify:async()=>{const r=await commitRow(H,pc,refC);H.check(r&&r.currency==='EUR'&&scaled(r.amount_native)===scaled(FIX.commit)&&scaled(r.amount_eur)===scaled(FIX.commit),'P16_PG_COMMIT_MISMATCH');return {id:r.id,currency:r.currency,amount_native:r.amount_native};},
+   pgMsg:'engagement ouvert, montant et devise confirmes'});
+  const oC=await step(H,sC);const dC=d||(oC?null:'P16_PREREQ_'+sC.id);
+  const sR=mk(H,p,L,'COMMIT_RELEASE',refR,'liberation partielle de l\'engagement','Liberer rend du disponible budgetaire sans toucher a la charge constatee.','moveCommitment kind=RELEASE',{dead:dC,shot:true,
+   reconcile:async()=>{const r=await moveRow(H,pc,refR,'RELEASE');return r&&{id:r.id,kind:r.kind,amount_native:r.amount_native};},
+   ui:async()=>uiCommit(H,p,pc,'Libérer une partie','Libérer',FIX.release,null,refR,MRE,{detailsRef:refC}),
+   verify:async()=>{const r=await moveRow(H,pc,refR,'RELEASE');H.check(r&&scaled(r.amount_native)===scaled(FIX.release)&&r.structure_event_id===null,'P16_PG_RELEASE_MISMATCH');return {id:r.id,kind:r.kind,amount_native:r.amount_native};},
+   pgMsg:'mouvement RELEASE confirme, sans fait canonique'});
+  await step(H,sR);
+  // ACTUAL
+  const sA=mk(H,p,L,'ACTUAL',refA,'constatation d\'une depense reelle (journal des charges de structure)','La charge constatee alimente le journal de structure ; elle est la verite du reel pour ce poste.','recordPostActual POST posts/:id/actuals (capacite structure.event.record)',{dead:d,shot:true,
+   reconcile:async()=>{const r=await eventRow(H,pc,refA);return r&&{id:r.id,currency:r.currency,amount_original:r.amount_original};},
+   ui:async()=>uiCommit(H,p,pc,'Charge constatée','Enregistrer la charge',FIX.actual,'EUR',refA,ARE),
+   verify:async()=>{const r=await eventRow(H,pc,refA);H.check(r&&r.currency==='EUR'&&scaled(r.amount_original)===scaled(FIX.actual),'P16_PG_ACTUAL_MISMATCH');return {id:r.id,currency:r.currency,amount_original:r.amount_original};},
+   pgMsg:'evenement de charge de structure present, montant et devise confirmes'});
+  const oA=await step(H,sA);
+  // CONSUME (rapprochement)
+  const dK=dC||(oA?null:'P16_PREREQ_'+sA.id);
+  const sK=mk(H,p,L,'COMMIT_CONSUME',refK,'rapprochement engagement / depense (consommation)','Le rapprochement consomme l\'engagement par la charge constatee : l\'engagement baisse, la charge n\'est pas recomptee.','moveCommitment kind=CONSUME_STRUCTURE + structureEventId',{dead:dK,shot:true,
+   reconcile:async()=>{const r=await moveRow(H,pc,refK,'CONSUME_STRUCTURE');return r&&{id:r.id,kind:r.kind,amount_native:r.amount_native,structure_event_id:r.structure_event_id};},
+   ui:async()=>{const ev=await eventRow(H,pc,refA);return uiCommit(H,p,pc,'Rapprocher une charge existante','Consommer l’engagement',FIX.consume,null,refK,MRE,{detailsRef:refC,eventId:ev.id});},
+   verify:async()=>{const r=await moveRow(H,pc,refK,'CONSUME_STRUCTURE'),ev=await eventRow(H,pc,refA);H.check(r&&ev&&r.structure_event_id===ev.id&&scaled(r.amount_native)===scaled(FIX.consume),'P16_PG_CONSUME_MISMATCH');
+    const c=await counts(H,pc);H.check(c.evt===1,'P16_PG_DOUBLE_EVENT');return {id:r.id,kind:r.kind,amount_native:r.amount_native,structure_event_id:r.structure_event_id};},
+   pgMsg:'consommation liee au fait canonique, aucun evenement de charge supplementaire'});
+  await step(H,sK);
+  // NEGATIVES (only when the positives exist)
+  const base=pc&&await budgetRow(H,pc,ref2),bV1=pc&&await budgetRow(H,pc,ref1),cr=pc&&await commitRow(H,pc,refC),ev=pc&&await eventRow(H,pc,refA);
+  const nd=k=>(!pc?dead:null);
+  const N=[];
+  N.push(negStep(H,p,pc,L,'NEG_BUDGET_STALE','P16NEG_'+p.key+'_STALE','refus d\'une version de budget perimee','Une revision basee sur une ancienne version doit etre refusee : personne n\'ecrase le budget d\'un autre.',
+   ()=>neg(H,p,pc,{path:'/cost-centers/posts/'+pc.id+'/budget-revisions',body:{periodStart:base.period_start,expectedRevision:0,currency:'EUR',amountNative:'1.00',reason:'Qualification P16.3 negatif version',requestKey:'p16neg-stale-'+pc.id.slice(0,8)+(H.rs?'-r'+H.rs:'')}}),
+   {desc:'HTTP 409 economic_budget_revision_conflict',ok:r=>r.status===409&&r.code==='economic_budget_revision_conflict'}));
+  N.push(negStep(H,p,pc,L,'NEG_BUDGET_REPLAY','P16NEG_'+p.key+'_BREPLAY','idempotence : rejeu exact de la revision 2','Rejouer la meme requete ne cree pas de seconde revision.',
+   ()=>neg(H,p,pc,{path:'/cost-centers/posts/'+pc.id+'/budget-revisions',body:{periodStart:base.period_start,expectedRevision:1,currency:base.currency,amountNative:base.amount_native,reason:reason(ref2),requestKey:base.idempotency_key}}),
+   {desc:'HTTP 200 replayed',ok:r=>r.status===200&&r.outcome==='replayed'}));
+  N.push(negStep(H,p,pc,L,'NEG_BUDGET_KEY_CONFLICT','P16NEG_'+p.key+'_BKEY','refus : meme cle de requete, donnees differentes','Une cle d\'idempotence ne peut pas servir a une autre operation.',
+   ()=>neg(H,p,pc,{path:'/cost-centers/posts/'+pc.id+'/budget-revisions',body:{periodStart:base.period_start,expectedRevision:1,currency:base.currency,amountNative:'7.00',reason:reason(ref2),requestKey:base.idempotency_key}}),
+   {desc:'HTTP 409 economic_budget_idempotency_conflict',ok:r=>r.status===409&&r.code==='economic_budget_idempotency_conflict'}));
+  N.push(negStep(H,p,pc,L,'NEG_COMMIT_INVALID','P16NEG_'+p.key+'_CINV','refus d\'un engagement a montant nul','Un engagement a zero n\'a pas de sens metier.',
+   ()=>neg(H,p,pc,{path:'/cost-centers/posts/'+pc.id+'/commitments',body:{periodStart:base.period_start,currency:'EUR',amountNative:'0',evidenceRef:'P16NEG_'+p.key+'_ZERO',requestKey:'p16neg-zero-'+pc.id.slice(0,8)}}),
+   {desc:'HTTP 400 economic_commitment_invalid',ok:r=>r.status===400&&r.code==='economic_commitment_invalid'}));
+  N.push(negStep(H,p,pc,L,'NEG_COMMIT_REPLAY','P16NEG_'+p.key+'_CREPLAY','idempotence : rejeu exact de l\'engagement','Rejouer l\'ouverture ne double pas la reservation.',
+   ()=>neg(H,p,pc,{path:'/cost-centers/posts/'+pc.id+'/commitments',body:{periodStart:cr.period_start,currency:cr.currency,amountNative:cr.amount_native,evidenceRef:refC,requestKey:cr.request_key}}),
+   {desc:'HTTP 200 replayed',ok:r=>r.status===200&&r.outcome==='replayed'}));
+  N.push(negStep(H,p,pc,L,'NEG_COMMIT_OVERRELEASE','P16NEG_'+p.key+'_OVER','refus d\'une liberation superieure au reste','On ne peut pas liberer plus que ce qui reste engage.',
+   ()=>neg(H,p,pc,{path:'/cost-centers/commitments/'+cr.id+'/movements',body:{periodStart:cr.period_start,kind:'RELEASE',amountNative:'99999999',evidenceRef:'P16NEG_'+p.key+'_OVER',requestKey:'p16neg-over-'+cr.id.slice(0,8)}}),
+   {desc:'refus HTTP >= 400',ok:r=>r.status>=400}));
+  N.push(negStep(H,p,pc,L,'NEG_ACTUAL_CONFLICT','P16NEG_'+p.key+'_ACONF','refus : meme justificatif, montant different','Un justificatif ne peut pas servir a deux montants.',
+   ()=>neg(H,p,pc,{path:'/cost-centers/posts/'+pc.id+'/actuals',body:{periodStart:base.period_start,currency:'EUR',amountNative:'3.00',evidenceRef:refA}}),
+   {desc:'HTTP 409 economic_actual_evidence_conflict',ok:r=>r.status===409}));
+  N.push(negStep(H,p,pc,L,'NEG_ACTUAL_REPLAY','P16NEG_'+p.key+'_AREPLAY','idempotence : rejeu exact de la charge constatee','Rejouer la charge ne la compte pas deux fois.',
+   ()=>neg(H,p,pc,{path:'/cost-centers/posts/'+pc.id+'/actuals',body:{periodStart:base.period_start,currency:'EUR',amountNative:FIX.actual,evidenceRef:refA}}),
+   {desc:'HTTP 200 replayed',ok:r=>r.status===200&&r.outcome==='replayed'}));
+  const posOk=H.report.rows.filter(x=>x.lot===L&&x.perim===p.key&&!x.kind.startsWith('NEG_')).every(x=>['PASS','ACQUIS'].includes(x.state));
+  for(const n of N){if(!posOk||!pc||!base||!cr||!ev)n.dead='P16_PREREQ_POSITIVES_INCOMPLETE';await step(H,n);}
+ }
+}
+
+// ===================== P16.4 =====================
+const row4=(H,p,kind,state,detail,reasonCode)=>{const r={id:'P16.4.'+p.key+'.'+kind,lot:'P16.4',perim:p.key,kind,state,...(reasonCode?{reason:reasonCode}:{}),detail};H.report.rows.push(r);
+ H.log(state==='PASS'?'PASS PG':state==='RESERVE'?'RESERVE':state,r.id+(reasonCode?' — '+reasonCode:'')+(detail?' | '+JSON.stringify(detail).slice(0,200):''));return r;};
+async function run4(H){
+ const L='P16.4';
+ for(const p of H.PERIMS){
+  H.log('PERIMETRE','=== '+L+' '+p.name+' (lecture seule : PG vs projection de l\'atelier) ===');
+  try{
+   const pc=await postCtx(H,p);H.check(pc,'P16_PREREQ_P16.2_POST_ABSENT');
+   const {F,model}=await H.freshModel(p);
+   const mp=(model.posts||[]).find(x=>x.id===pc.id);H.check(mp,'P16_POST_NOT_IN_MODEL');
+   const rev=(await H.db.query('SELECT revision,currency,amount_native::text AS n,amount_eur::text AS e FROM economic_cost_budget_revisions WHERE post_id=$1 ORDER BY period_start DESC,revision DESC LIMIT 1',[pc.id])).rows[0];
+   if(!rev){row4(H,p,'BUDGET_PROJECTION','BLOCKED',null,'P16_PREREQ_P16.3_BUDGET_ABSENT');continue;}
+   const b=mp.budget;
+   if(b&&b.revision===rev.revision&&b.currency===rev.currency&&scaled(b.native)===scaled(rev.n)&&near(scaled(b.eur),scaled(rev.e)))row4(H,p,'BUDGET_PROJECTION','PASS',{revision:rev.revision,currency:rev.currency});
+   else row4(H,p,'BUDGET_PROJECTION','FAIL',{pg:rev,model:b},'P16_BUDGET_PROJECTION_MISMATCH');
+   const ks=(await H.db.query('SELECT k.id,k.currency,k.amount_native::text AS a,coalesce((SELECT sum(m.amount_native) FROM economic_cost_commitment_movements m WHERE m.commitment_id=k.id),0)::text AS mv FROM economic_cost_commitments k WHERE k.post_id=$1',[pc.id])).rows;
+   const mism=[];let remEur=0n;
+   for(const k of ks){const exp=scaled(k.a)-scaled(k.mv),mk_=(mp.commitments||[]).find(x=>x.id===k.id);if(!mk_||scaled(mk_.remaining_native)!==exp)mism.push(k.id.slice(0,8));if(k.currency==='EUR')remEur+=exp;}
+   if(!ks.length)row4(H,p,'COMMITMENT_PROJECTION','BLOCKED',null,'P16_PREREQ_P16.3_COMMITMENT_ABSENT');
+   else if(mism.length)row4(H,p,'COMMITMENT_PROJECTION','FAIL',{mismatched:mism},'P16_COMMITMENT_PROJECTION_MISMATCH');
+   else row4(H,p,'COMMITMENT_PROJECTION','PASS',{commitments:ks.length,remaining:ks.map(k=>String(scaled(k.a)-scaled(k.mv)))});
+   const ev=(await H.db.query('SELECT currency,amount_original::text AS a FROM economic_structure_cost_events WHERE charge_id=$1',[pc.structure_charge_id])).rows;
+   const se=mp.structureEvidence;
+   if(!ev.length)row4(H,p,'ACTUAL_PROJECTION','BLOCKED',null,'P16_PREREQ_P16.3_ACTUAL_ABSENT');
+   else if(!se||se.amountEur==null)row4(H,p,'ACTUAL_PROJECTION','RESERVE',{evidence:se||null},'P16_ACTUAL_NOT_PROJECTED_BY_ATELIER');
+   else{const sum=ev.filter(e=>e.currency==='EUR').reduce((a,e)=>a+scaled(e.a),0n);
+    if(near(scaled(String(se.amountEur)),sum))row4(H,p,'ACTUAL_PROJECTION','PASS',{eur:String(se.amountEur),events:ev.length});else row4(H,p,'ACTUAL_PROJECTION','FAIL',{pg:String(sum),model:se.amountEur},'P16_ACTUAL_PROJECTION_MISMATCH');}
+   // no double counting
+   const cnt=await counts(H,pc),cons=(await H.db.query("SELECT coalesce(sum(m.amount_native),0)::text AS s FROM economic_cost_commitment_movements m JOIN economic_cost_commitments k ON k.id=m.commitment_id WHERE k.post_id=$1 AND m.kind='CONSUME_STRUCTURE'",[pc.id])).rows[0].s;
+   const evSum=ev.reduce((a,e)=>a+scaled(e.a),0n);
+   if(cnt.evt===ev.length&&ev.length===1&&scaled(cons)<=evSum)row4(H,p,'NO_DOUBLE_COUNT','PASS',{events:cnt.evt,consumed:cons});else row4(H,p,'NO_DOUBLE_COUNT','FAIL',{events:cnt.evt,consumed:cons},'P16_DOUBLE_COUNT_SUSPECTED');
+   // available
+   const rb=mp.recordedBalance;
+   if(!rb||rb.recordedAvailableEur==null)row4(H,p,'AVAILABLE','RESERVE',{status:rb&&rb.status||null},'P16_AVAILABLE_NOT_RECONCILED_BY_ATELIER');
+   else{const exp=scaled(rev.e)-remEur*10000n/10000n*1n-(ev.filter(e=>e.currency==='EUR').reduce((a,e)=>a+scaled(e.a),0n));
+    if(near(scaled(rb.recordedAvailableEur),exp,200n)){row4(H,p,'AVAILABLE','PASS',{available:rb.recordedAvailableEur});}else row4(H,p,'AVAILABLE','FAIL',{pg:String(exp),model:rb.recordedAvailableEur},'P16_AVAILABLE_MISMATCH');}
+   // center consolidation (budgets)
+   const cs=(await H.db.query("SELECT coalesce(sum(r.amount_eur),0)::text AS s FROM economic_cost_posts po JOIN LATERAL (SELECT amount_eur FROM economic_cost_budget_revisions x WHERE x.post_id=po.id AND x.period_start=$2::date ORDER BY revision DESC LIMIT 1) r ON true WHERE po.center_id=$1",[pc.center_id,(await H.db.query('SELECT period_start::text AS p FROM economic_cost_budget_revisions WHERE post_id=$1 ORDER BY period_start DESC,revision DESC LIMIT 1',[pc.id])).rows[0].p])).rows[0].s;
+   const cm=(model.centers||[]).find(c=>c.id===pc.center_id),cb=cm&&cm.budgetSummary&&cm.budgetSummary.recordedEur;
+   if(cb==null)row4(H,p,'CENTER_CONSOLIDATION','RESERVE',{budgetSummary:cm&&cm.budgetSummary||null},'P16_CENTER_SUMMARY_ABSENT');
+   else if(near(scaled(cb),scaled(cs)))row4(H,p,'CENTER_CONSOLIDATION','PASS',{centerBudgetEur:cb});else row4(H,p,'CENTER_CONSOLIDATION','FAIL',{pg:cs,model:cb},'P16_CENTER_CONSOLIDATION_MISMATCH');
+   // displayed text (tolerant): digits of the PG budget and remaining commitment appear on screen
+   try{const x=await openPost(H,p,pc);const txt=(await x.detail.innerText()).replace(/[\s\u00A0\u202F]/g,'');const wantB=String(rev.n).split('.')[0],wantK=String(scaled(ks[0].a)-scaled(ks[0].mv)).replace(/0000$/,'');
+    if(txt.includes(wantB)&&(wantK==='0'||txt.includes(wantK)))row4(H,p,'UI_TEXT','PASS',{budgetInt:wantB,remainingInt:wantK});else row4(H,p,'UI_TEXT','FAIL',{want:[wantB,wantK]},'P16_UI_TEXT_MISMATCH');
+    await H.page().screenshot({path:path.join(H.dir(),'P16.4.'+p.key+'.png')}).catch(()=>{});}catch(e){row4(H,p,'UI_TEXT',e.blocked?'BLOCKED':'FAIL',null,H.reasonOf(e));}
+   // never PASS on non-decisional data
+   row4(H,p,'PROFITABILITY_RESULT','RESERVE',{recordedBalanceDecisional:rb&&rb.decisional,profitability:model.profitability&&model.profitability.periodDecisionEvidence||null},'P16_NON_DECISIONAL_NO_SOURCE_OBSERVATIONS');
+   if(p.market===null)row4(H,p,'GROUP_CONSOLIDATION','RESERVE',{consolidated:!!model.consolidatedReferences},'P16_GROUP_MARKET_CONSOLIDATION_PROJECTION_NOT_MAPPED');
+  }catch(e){const r=H.reasonOf(e);row4(H,p,'PERIM',e.blocked||/^P16_(PREREQ|POST_NOT_IN_MODEL|COCKPIT|CENTER_NOT_NAV)/.test(r)?'BLOCKED':'FAIL',null,r);}
+  H.save&&H.save();
+ }
+}
+
+// ===================== P16.5 =====================
+const NETPHONE={KM:'+2693301600',CM:'+237600001600',CG:'+242060001600'};
+async function findNetwork(H,p,text){
+ const page=H.page(),entries=['/admin/providers?market='+p.market,'/admin#page=network&market='+p.market,'/admin#page=team&market='+p.market,'/admin#page=markets&market='+p.market];
+ for(const e of entries){await page.goto(e);const dl=Date.now()+20000;
+  while(Date.now()<dl){for(const f of [page,...page.frames()]){try{if(await f.getByText(text,{exact:true}).count())return f;}catch{}}await H.sleep(500);}}
+ throw Object.assign(new Error('P16_NETWORK_SECTION_NOT_REACHABLE'),{p16:'P16_NETWORK_SECTION_NOT_REACHABLE'});
+}
+const NETRE=/\/network\/(?:relais|providers)(?:\/[0-9a-f-]{36}\/(?:suspend|activate))?$/;
+async function netSubmit(H,btn){const [r]=await Promise.all([H.page().waitForResponse(x=>x.request().method()==='POST'&&NETRE.test(new URL(x.url()).pathname),{timeout:30000}),btn.click()]);H.check(r.status()>=200&&r.status()<=201,'P16_HTTP_'+r.status());return {status:r.status()};}
+async function run5(H){
+ const L='P16.5';
+ for(const p of H.PERIMS.filter(x=>x.market)){
+  H.log('PERIMETRE','=== '+L+' '+p.name+' ===');
+  const mid=await H.marketId(p.market);
+  const rName='P16 '+p.name+' Relais'+(H.rs?' R'+H.rs:''),vName='P16 '+p.name+' Prestataire'+(H.rs?' R'+H.rs:'');
+  const relRow=async()=>(await H.db.query('SELECT id,name,is_active,phone,market_id FROM relais WHERE name=$1 AND market_id=$2',[rName,mid])).rows[0]||null;
+  const provRow=async()=>(await H.db.query('SELECT id,name,status,phone,market_id FROM providers WHERE name=$1 AND market_id=$2',[vName,mid])).rows[0]||null;
+  const act=async(F,name,label,re)=>{const b=F.locator('xpath=//*[normalize-space()="'+name+'"]/ancestor::*[.//button[normalize-space()="'+label+'"]][1]//button[normalize-space()="'+label+'"]').first();await b.waitFor({timeout:15000});return netSubmit(H,b);};
+  let d=null;
+  const sRc=mk(H,p,L,'RELAIS_CREATE',rName,'creation d\'un relais','Le relais est un point de retrait local rattache a un seul marche.','POST network/relais (network.create)',{shot:true,
+   reconcile:async()=>{const r=await relRow();return r&&{id:r.id,name:r.name,market_id:r.market_id};},
+   ui:async()=>{await H.ensureBrowser();H.cur.market=p.market;const F=await findNetwork(H,p,'Ajouter un relais');const c=F.locator('xpath=//*[./strong[normalize-space()="Ajouter un relais"]]').first();
+    await c.getByLabel('Nom du relais').fill(rName);await c.getByLabel('Agent responsable').fill('Agent P16');await c.getByLabel('Téléphone').fill(NETPHONE[p.key]);await c.getByLabel('Adresse').fill('Adresse recette P16');
+    const isl=c.locator('[data-island-select]');if(await isl.count()){const o=(await isl.locator('option').evaluateAll(os=>os.map(x=>x.value))).filter(Boolean);if(!o.length)throw Object.assign(new Error('P16_NO_ISLAND_OPTION'),{p16:'P16_NO_ISLAND_OPTION'});await isl.selectOption(o[0]);}else{const z=c.getByLabel('Île / zone');if(await z.count())await z.fill('Recette P16');}
+    return netSubmit(H,c.getByRole('button',{name:'Créer le relais'}));},
+   verify:async()=>{const r=await relRow();H.check(r&&r.is_active===true&&String(r.market_id)===String(mid),'P16_PG_RELAIS_MISMATCH');return {id:r.id,name:r.name,market_id:r.market_id};},pgMsg:'relais present, actif et rattache au marche'});
+  const o1=await step(H,sRc);d=o1?null:'P16_PREREQ_'+sRc.id;
+  const sRs=mk(H,p,L,'RELAIS_SUSPEND',rName+'#suspend','suspension du relais','Suspendre retire le relais des parcours sans effacer son historique.','POST network/relais/:id/suspend (network.suspend)',{dead:d,shot:true,
+   reconcile:async()=>{const cp=H.store().entries[L+'.'+p.key+'.RELAIS_SUSPEND'];if(cp&&cp.target&&cp.target.fingerprint===H.T.fp)return cp.proof.fields;const r=await relRow();return r&&r.is_active===false?{id:r.id,is_active:false}:null;},
+   ui:async()=>{const F=await findNetwork(H,p,'Ajouter un relais');return act(F,rName,'Suspendre');},
+   verify:async()=>{const r=await relRow();H.check(r&&r.is_active===false,'P16_PG_RELAIS_NOT_SUSPENDED');return {id:r.id,is_active:false};},pgMsg:'relais suspendu en PG'});
+  const o2=await step(H,sRs);
+  const sRa=mk(H,p,L,'RELAIS_ACTIVATE',rName+'#activate','reactivation du relais','Reactiver remet le relais dans les parcours.','POST network/relais/:id/activate (network.update)',{dead:o2?null:'P16_PREREQ_'+sRs.id,shot:true,
+   reconcile:async()=>{const cp=H.store().entries[L+'.'+p.key+'.RELAIS_ACTIVATE'];const r=await relRow();return cp&&r&&r.is_active===true?{id:r.id,is_active:true}:null;},
+   ui:async()=>{const F=await findNetwork(H,p,'Ajouter un relais');return act(F,rName,'Réactiver');},
+   verify:async()=>{const r=await relRow();H.check(r&&r.is_active===true,'P16_PG_RELAIS_NOT_ACTIVE');return {id:r.id,is_active:true};},pgMsg:'relais reactive en PG'});
+  await step(H,sRa);
+  const sPc=mk(H,p,L,'PROVIDER_CREATE',vName,'creation d\'un prestataire','Le prestataire est un intervenant local rattache a un seul marche.','POST network/providers (provider.manage)',{shot:true,
+   reconcile:async()=>{const r=await provRow();return r&&{id:r.id,name:r.name,market_id:r.market_id,status:r.status};},
+   ui:async()=>{await H.ensureBrowser();H.cur.market=p.market;const F=await findNetwork(H,p,'Ajouter un prestataire');const c=F.locator('xpath=//*[./strong[normalize-space()="Ajouter un prestataire"]]').first();
+    await c.getByPlaceholder('Nom du prestataire').fill(vName);await c.getByPlaceholder('Téléphone').fill(NETPHONE[p.key]);return netSubmit(H,c.getByRole('button',{name:'Ajouter',exact:true}));},
+   verify:async()=>{const r=await provRow();H.check(r&&String(r.market_id)===String(mid)&&r.status==='active','P16_PG_PROVIDER_MISMATCH');return {id:r.id,name:r.name,market_id:r.market_id,status:r.status};},pgMsg:'prestataire present, actif et rattache au marche'});
+  const o3=await step(H,sPc);d=o3?null:'P16_PREREQ_'+sPc.id;
+  const sPs=mk(H,p,L,'PROVIDER_SUSPEND',vName+'#suspend','suspension du prestataire','Un prestataire suspendu n\'est plus mobilisable.','POST network/providers/:id/suspend',{dead:d,shot:true,
+   reconcile:async()=>{const cp=H.store().entries[L+'.'+p.key+'.PROVIDER_SUSPEND'];if(cp&&cp.target&&cp.target.fingerprint===H.T.fp)return cp.proof.fields;const r=await provRow();return r&&r.status==='suspended'?{id:r.id,status:'suspended'}:null;},
+   ui:async()=>{const F=await findNetwork(H,p,'Ajouter un prestataire');return act(F,vName,'Suspendre');},
+   verify:async()=>{const r=await provRow();H.check(r&&r.status==='suspended','P16_PG_PROVIDER_NOT_SUSPENDED');return {id:r.id,status:r.status};},pgMsg:'prestataire suspendu en PG'});
+  const o4=await step(H,sPs);
+  const sPa=mk(H,p,L,'PROVIDER_ACTIVATE',vName+'#activate','reactivation du prestataire','Reactiver le rend de nouveau mobilisable.','POST network/providers/:id/activate',{dead:o4?null:'P16_PREREQ_'+sPs.id,shot:true,
+   reconcile:async()=>{const cp=H.store().entries[L+'.'+p.key+'.PROVIDER_ACTIVATE'];const r=await provRow();return cp&&r&&r.status==='active'?{id:r.id,status:'active'}:null;},
+   ui:async()=>{const F=await findNetwork(H,p,'Ajouter un prestataire');return act(F,vName,'Activer');},
+   verify:async()=>{const r=await provRow();H.check(r&&r.status==='active','P16_PG_PROVIDER_NOT_ACTIVE');return {id:r.id,status:r.status};},pgMsg:'prestataire reactive en PG'});
+  await step(H,sPa);
+  // team read (central legit) vs PG membership/capabilities
+  const sT=mk(H,p,L,'TEAM_READ','team#'+p.key,'lecture equipe et responsabilites (central)','La matrice equipe montre qui detient quelles capacites sur le marche ; elle doit refleter la base.','GET /api/market-delegation/markets/:m/team',{
+   readOnly:true,reconcile:async()=>null,uiNote:false,
+   ui:async()=>{await H.ensureBrowser();const r=await H.ctx().request.get(H.T.base+'/api/market-delegation/markets/'+p.market+'/team',{maxRedirects:0});return {status:r.status(),body:await r.json().catch(()=>null)};},
+   verify:async res=>{H.check(res.status===200&&res.body&&Array.isArray(res.body.members)&&res.body.market&&res.body.market.code===p.market,'P16_TEAM_READ_CONTRACT');
+    const {rows}=await H.db.query("SELECT am.id,coalesce(array_agg(mc.capability ORDER BY mc.capability) FILTER (WHERE mc.capability IS NOT NULL AND mc.revoked_at IS NULL),'{}') AS caps FROM assignment_memberships am JOIN market_operating_assignments a ON a.id=am.assignment_id WHERE a.id=$1 GROUP BY am.id",[res.body.assignment_id]);
+    const pg=new Map(rows.map(r=>[r.id,r.caps.join(',')])),api=new Map(res.body.members.map(m=>[m.membership_id,[...(m.capabilities||[])].sort().join(',')]));
+    H.check(pg.size===api.size&&[...pg].every(([k,v])=>api.get(k)===v),'P16_TEAM_PG_MISMATCH');return {members:pg.size};},pgMsg:'membres et capacites de l\'API identiques a PG'});
+  await step(H,sT);
+  const capRow={id:L+'.'+p.key+'.CAPABILITY_GRANT_REVOKE',lot:L,perim:p.key,kind:'CAPABILITY_GRANT_REVOKE',state:'BLOCKED',reason:'P16_CAPABILITY_MUTATION_NO_P16_OWNED_MEMBERSHIP'};H.report.rows.push(capRow);
+  H.log('BLOCKED',capRow.id+' — '+capRow.reason+' (accorder/retirer une capacite exige une adhesion ; seules des adhesions de comptes de recette existants existent, leur mutation altererait des references historiques : fixture dediee a decider)');
+ }
+}
+
+// ===================== P16.6 =====================
+async function run6(H){
+ const L='P16.6',{request}=H.requireRt()('playwright');
+ const snapBefore=await H.snapshot();
+ const {rows}=await H.db.query("SELECT DISTINCT u.id,u.email,u.role,m.code FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id JOIN assignment_memberships am ON am.user_id=u.id AND am.status='ACTIVE' JOIN market_operating_assignments a ON a.id=am.assignment_id AND a.status='ACTIVE' JOIN markets m ON m.id=a.market_id WHERE u.role='market_operator' AND u.email=ANY($1::text[]) ORDER BY u.email,m.code",[Object.keys(H.vault)]);
+ const acc=new Map();for(const r of rows){if(!acc.has(r.id))acc.set(r.id,{...r,markets:[]});acc.get(r.id).markets.push(r.code);}
+ const markets=H.PERIMS.filter(x=>x.market);
+ const push=(p,kind,state,detail,reason)=>{const r={id:L+'.'+p.key+'.'+kind,lot:L,perim:p.key,kind,state,detail,...(reason?{reason}:{})};H.report.rows.push(r);H.log(state==='PASS'?'PASS PG':state,r.id+(reason?' — '+reason:'')+(detail?' | '+JSON.stringify(detail).slice(0,160):''));};
+ const centerOf=async(p)=>(await H.db.query('SELECT c.id FROM economic_cost_centers c WHERE c.code=$1 AND c.market_id IS NOT DISTINCT FROM $2::uuid',[H.codeOf(p,'CENTER',H.rs),await H.marketId(p.market)])).rows[0]||null;
+ const intr=async()=>(await H.db.query("SELECT (SELECT count(*) FROM economic_cost_centers WHERE code LIKE 'P16\\_INTRUSION\\_%')::int+(SELECT count(*) FROM economic_cost_families WHERE code LIKE 'P16\\_USURP\\_%')::int AS n")).rows[0].n;
+ const adm=H.actor();const aCtx=await request.newContext({baseURL:H.T.base});
+ try{
+  const al=await aCtx.post('/api/auth/login',{data:{email:adm.email,password:adm.password},headers:{Origin:H.T.base},maxRedirects:0});H.check(al.status()===200,'P16_LOGIN_FAILED');
+  // central: group scope lists only Groupe P16 references, market scope only its own
+  for(const p of H.PERIMS){
+   try{const r=await aCtx.get(pre(p)+'/cost-centers',{maxRedirects:0}),j=await r.json();H.check(r.status()===200,'P16_CENTRAL_READ_'+r.status());
+    const codes=(j.centers||[]).map(c=>c.code).filter(c=>/^P16_/.test(c));const foreign=codes.filter(c=>!c.startsWith('P16_'+p.key+'_')&&!/^P16_(INTRUSION|USURP)/.test(c));
+    H.check(!foreign.length,'P16_CENTRAL_CONSOLIDATION_LEAK');push(p,'CENTRAL_SCOPE_NO_LEAK','PASS',{p16Centers:codes.length});}
+   catch(e){push(p,'CENTRAL_SCOPE_NO_LEAK','FAIL',null,H.reasonOf(e));}
+  }
+  for(const p of markets){
+   const rival=markets.find(x=>x.key!==p.key),rivalCenter=await centerOf(rival);
+   const actor=[...acc.values()].find(x=>x.markets.length===1&&x.markets[0]===p.key);
+   if(!actor){push(p,'ACTOR','BLOCKED',null,'P16_ACTOR_MONOMARKET_TEST_ACCOUNT_MISSING');continue;}
+   const ctx=await request.newContext({baseURL:H.T.base});
+   try{
+    const lg=await ctx.post('/api/auth/login',{data:{email:actor.email,password:H.vault[actor.email].password},headers:{Origin:H.T.base},maxRedirects:0});H.check(lg.status()===200,'P16_LOGIN_FAILED');
+    const caps=(await (await ctx.get('/api/market-delegation/session/capabilities')).json()).markets?.find(m=>m.market_code===p.key)?.capabilities||[];
+    const before=await H.snapshot();
+    const chk=async(kind,fn)=>{try{const r=await fn();push(p,kind,'PASS',r);}catch(e){push(p,kind,/^P16_(PREREQ|SKIP)/.test(H.reasonOf(e))?'BLOCKED':'FAIL',null,H.reasonOf(e));}};
+    await chk('READ_OWN_SCOPE',async()=>{if(!caps.includes('pricing.read'))throw Object.assign(new Error('P16_PREREQ_PRICING_READ_NOT_GRANTED'),{p16:'P16_PREREQ_PRICING_READ_NOT_GRANTED'});
+     const r=await ctx.get(pre(p)+'/cost-centers',{maxRedirects:0}),j=await r.json();H.check(r.status()===200,'P16_OWN_READ_'+r.status());
+     const codes=(j.centers||[]).map(c=>c.code).filter(c=>/^P16_/.test(c));H.check(codes.every(c=>c.startsWith('P16_'+p.key+'_')),'P16_OWN_READ_LEAK');return {p16Centers:codes.length};});
+    await chk('READ_RIVAL_REFUSED',async()=>{const r=await ctx.get(pre(rival)+'/cost-centers',{maxRedirects:0});H.check([403,404].includes(r.status()),'P16_CROSS_READ_NOT_REFUSED_'+r.status());return {status:r.status()};});
+    await chk('READ_GROUP_REFUSED',async()=>{const r=await ctx.get(pre({market:null})+'/cost-centers',{maxRedirects:0});H.check([401,403,404].includes(r.status()),'P16_GROUP_READ_NOT_REFUSED_'+r.status());return {status:r.status()};});
+    await chk('WRITE_RIVAL_REFUSED',async()=>{const r=await ctx.post(pre(rival)+'/cost-centers/references',{data:{kind:'CENTER',code:'P16_INTRUSION_'+p.key,label:'Intrusion '+p.key,reason:'Qualification P16.6 negatif'},headers:{Origin:H.T.base},maxRedirects:0});
+     H.check(r.status()>=400&&r.status()<500,'P16_CROSS_WRITE_NOT_REFUSED_'+r.status());return {status:r.status()};});
+    await chk('USURPATION_RIVAL_CENTER',async()=>{if(!rivalCenter)throw Object.assign(new Error('P16_PREREQ_RIVAL_P16_CENTER_ABSENT'),{p16:'P16_PREREQ_RIVAL_P16_CENTER_ABSENT'});
+     const r=await ctx.post(pre(p)+'/cost-centers/references',{data:{kind:'FAMILY',centerId:rivalCenter.id,marketCode:rival.key,code:'P16_USURP_'+p.key,label:'Usurpation '+p.key,reason:'Qualification P16.6 negatif'},headers:{Origin:H.T.base},maxRedirects:0});
+     H.check(r.status()>=400&&r.status()<500,'P16_USURPATION_NOT_REFUSED_'+r.status());return {status:r.status()};});
+    await chk('WRITE_OWN_WITHOUT_CAPABILITY',async()=>{if(caps.includes('pricing.cost_component.update'))throw Object.assign(new Error('P16_SKIP_CAPABILITY_GRANTED_WRITE_NOT_ATTEMPTED'),{p16:'P16_SKIP_CAPABILITY_GRANTED_WRITE_NOT_ATTEMPTED'});
+     const r=await ctx.post(pre(p)+'/cost-centers/references',{data:{kind:'CENTER',code:'P16_INTRUSION_OWN_'+p.key,label:'Intrusion '+p.key,reason:'Qualification P16.6 negatif'},headers:{Origin:H.T.base},maxRedirects:0});
+     H.check(r.status()===403,'P16_NOCAP_WRITE_NOT_REFUSED_'+r.status());return {status:r.status()};});
+    const after=await H.snapshot(),drift=Object.keys(before).filter(k=>JSON.stringify(before[k])!==JSON.stringify(after[k]));
+    push(p,'PG_UNCHANGED_AFTER_REFUSALS',drift.length||await intr(p)?'FAIL':'PASS',{drift},drift.length?'P16_PG_CHANGED_AFTER_REFUSAL':null);
+   }catch(e){push(p,'SESSION','FAIL',null,H.reasonOf(e));}finally{await ctx.dispose();}
+  }
+ }finally{await aCtx.dispose();}
+ const snapAfter=await H.snapshot(),d=Object.keys(snapBefore).filter(k=>JSON.stringify(snapBefore[k])!==JSON.stringify(snapAfter[k]));
+ push({key:'GLOBAL'},'SNAPSHOT_IDENTICAL',d.length?'FAIL':'PASS',{tables:Object.keys(snapBefore).length,drift:d},d.length?'P16_SNAPSHOT_DRIFT':null);
+}
+
+// ===================== P16.7 =====================
+async function run7(H){
+ const L='P16.7',entries=Object.entries(H.store().entries);let bad=[];
+ for(const [id,cp] of entries){const ok=cp&&cp.target&&cp.target.fingerprint===H.T.fp&&cp.target.db===H.T.db&&cp.proof&&H.sha(cp.proof.fields)===cp.proof.hash&&cp.business&&cp.contract;if(!ok)bad.push(id);}
+ const r={id:L+'.CHECKPOINTS_INTEGRITY',lot:L,kind:'CHECKPOINTS',state:bad.length?'FAIL':'PASS',detail:{entries:entries.length,invalid:bad},...(bad.length?{reason:'P16_CHECKPOINT_INTEGRITY'}:{})};H.report.rows.push(r);
+ H.log(bad.length?'FAIL':'PASS PG','P16.7 checkpoints lies a cible+id+contrat+preuve : '+entries.length+' verifies, '+bad.length+' invalides');
+ const notPass=H.report.rows.filter(x=>!['PASS','ACQUIS'].includes(x.state)&&x.lot!==L);
+ const res=notPass.filter(x=>x.state==='RESERVE'),blk=notPass.filter(x=>x.state==='BLOCKED'),fl=notPass.filter(x=>x.state==='FAIL');
+ H.report.reserveList={reserves:res.map(x=>({id:x.id,reason:x.reason})),blocked:blk.map(x=>({id:x.id,reason:x.reason})),failed:fl.map(x=>({id:x.id,reason:x.reason}))};
+ H.log('RESERVES','P16.7 reserves='+res.length+' bloques='+blk.length+' echecs='+fl.length+' (liste exacte dans report.json > reserveList et P16-consolidated.json)');
+}
+module.exports={run3,run4,run5,run6,run7};
