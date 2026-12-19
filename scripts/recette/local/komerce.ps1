@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
- [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44','audit-guide')][string]$Command,
+ [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44','audit-guide','targets','p16','report','evidence','reserves','matrix')][string]$Command,
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
  [string]$ExpectedFingerprint,
@@ -11,7 +11,19 @@ param(
  [switch]$LinkCensus,
  [switch]$KmDesktop,
  [ValidateRange(0,2000)][int]$SlowMo=350,
- [ValidateRange(600,15000)][int]$ScreenPause=1800
+ [ValidateRange(600,15000)][int]$ScreenPause=1800,
+ [ValidateSet('','M06','P16')][string]$Target='',
+ [ValidateSet('','resume','readback','replay','new')][string]$Mode='',
+ [ValidateSet('','KM','CM','CG','all')][string]$Market='',
+ [string]$Recipe='',
+ [string]$Profile='',
+ [string]$Scope='all',
+ [string]$Only='',
+ [switch]$StepByStep,
+ [string]$AcceptInstance='',
+ [ValidateRange(0,120)][int]$Pause=0,
+ [ValidateRange(0,50)][int]$ReplaySeq=0,
+ [string]$Out=''
 )
 $ErrorActionPreference='Stop'
 $root='D:\Komerce\Recette'
@@ -27,6 +39,82 @@ function Require($ok,[string]$code){if(!$ok){throw $code}}
 $lock=$null;$cred=$null;$proc=$null;$psi=$null
 try{
  foreach($p in @($node,$cli,$runnerGuard)){Require (Test-Path -LiteralPath $p) 'LOCAL_RUNNER_FILE_MISSING'}
+ $orch=Join-Path $PSScriptRoot 'orchestrator\orch-cli.cjs'
+ Require (Test-Path -LiteralPath $orch) 'LOCAL_RUNNER_FILE_MISSING'
+ # B1/B2 : un seul point entree ; les adaptateurs historiques restent lies a M06, aucun croisement
+ if($Target -ceq 'P16' -and $Command -notin @('p16','status','resume','plan','targets','report','evidence','reserves','matrix')){throw 'LOCAL_ADAPTER_M06_ONLY'}
+ if($Command -ceq 'p16' -and $Target -ceq 'M06'){throw 'LOCAL_P16_TARGET_REQUIRED'}
+ if($Command -in @('targets','report','evidence','reserves','matrix')){
+  $oa=@($orch,$Command)
+  if($Command -in @('report','evidence')){$cacheDir=Join-Path $root 'cache';$oa+=@('--cache',$cacheDir);if($Command -ceq 'report'){$oa+=@('--out',(Join-Path $cacheDir 'consolidated'))}else{if($Recipe){$oa+=@('--recipe',$Recipe)};if($Only){$oa+=@('--step',$Only)}}}
+  if($Command -ceq 'matrix' -and $Out){$oa+=@('--out',$Out)}
+  & $node @oa
+  exit $LASTEXITCODE
+ }
+ if($Command -ceq 'p16' -or ($Target -ceq 'P16' -and $Command -in @('status','resume'))){
+  # --- cible P16 : registre unique, aucune ecriture M06, identite durable verifiee par le runner ---
+  if($Command -ceq 'status'){$m='readback'}elseif($Mode){$m=$Mode}else{$m='resume'}
+  $psi=New-Object Diagnostics.ProcessStartInfo
+  $psi.FileName=$node;$psi.UseShellExecute=$false
+  $psi.EnvironmentVariables.Clear()
+  $okMode=(($m -ceq 'replay' -and $Only) -or ($m -ceq 'new' -and !$Only) -or ($m -ceq 'resume' -and !$Only) -or ($m -ceq 'readback'))
+  Require $okMode 'LOCAL_P16_MODE_ONLY_MISMATCH'
+  Require ($Scope -cmatch '^(all|KM-A|KM-B|P16[.][2-7](,P16[.][2-7])*)$') 'LOCAL_P16_SCOPE_INVALID'
+  Require (!$AcceptInstance -or $AcceptInstance -cmatch '^[a-f0-9]{24}$') 'LOCAL_P16_ACCEPT_INSTANCE_INVALID'
+  $tg=(& $node $orch registry P16)|ConvertFrom-Json;$mg=(& $node $orch registry M06)|ConvertFrom-Json
+  Require ($tg.port -ne $mg.port -and $tg.database -cne $mg.database -and $tg.fingerprint -cne $mg.fingerprint) 'LOCAL_P16_TARGET_IS_M06'
+  $p16dir=Join-Path $PSScriptRoot 'p16'
+  $p16rt=Join-Path $root $tg.runtime
+  $p16run=Join-Path $p16dir 'Run-P16.cjs';$p16lots=Join-Path $p16dir 'Lots-P16.cjs';$p16guard=Join-Path $p16dir 'Guard-P16.cjs'
+  foreach($f in @($chrome,$vault,$p16run,$p16lots,$p16guard,(Join-Path $p16rt 'node_modules\pg\package.json'),(Join-Path $p16rt 'node_modules\playwright\package.json'))){Require (Test-Path -LiteralPath $f) 'LOCAL_P16_DEPENDENCY_MISSING'}
+  Require (!(Test-Path -LiteralPath (Join-Path $p16rt '.env'))) 'LOCAL_P16_RUNTIME_ENV_FILE_PRESENT'
+  $ls=@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)
+  Require ($ls.Count -gt 0 -and @($ls|Where-Object{$_.LocalAddress -ne '127.0.0.1'}).Count -eq 0) 'LOCAL_P16_LISTENER_MISMATCH'
+  $sup='ABSENT';$svc=Get-Service -Name $tg.service -ErrorAction SilentlyContinue;if($svc -and $svc.Status -eq 'Running'){$sup='RUNNING'}
+  $cred=Import-Clixml -LiteralPath $vault;Require ($cred -is [PSCredential] -and $cred.UserName -ceq 'postgres') 'LOCAL_VAULT_INVALID'
+  $mv=@{}
+  foreach($e in (Get-ChildItem -LiteralPath (Split-Path $vault) -Filter '*.xml')){
+   $a=Import-Clixml -LiteralPath $e.FullName
+   if($a -is [PSCredential] -and ($a.UserName -ceq 'admin@komerce.km' -or $a.UserName -match '@(komerce[.]test|recette[.]komerce[.]invalid)$')){Require (!$mv.ContainsKey($a.UserName)) 'LOCAL_VAULT_DUPLICATE_EMAIL';$mv[$a.UserName]=@{email=$a.UserName;password=$a.GetNetworkCredential().Password}}
+  }
+  $m06j=Join-Path $cache ($mg.journalPrefix+$mg.fingerprint)
+  function Digest06{if(Test-Path -LiteralPath $m06j){((Get-ChildItem -LiteralPath $m06j -File -Filter '*.json'|Sort-Object Name|ForEach-Object{$_.Name+':'+(Get-FileHash -LiteralPath $_.FullName).Hash}) -join ';')}else{'ABSENT'}}
+  $before06=Digest06
+  $lotsAll=@('P16.2','P16.3','P16.4','P16.5','P16.6','P16.7')
+  $sel=if($Scope -ceq 'KM-A'){@('P16.3','P16.4')}elseif($Scope -ceq 'KM-B'){@('P16.5','P16.6','P16.7')}elseif($Scope -ceq 'all'){$lotsAll}else{@($Scope.Split(','))}
+  if($Market -ceq 'all'){$mk='KM,CM,CG'}elseif($Market){$mk=$Market}else{$mk='KM'}
+  foreach($n in @('SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData')){$x=[Environment]::GetEnvironmentVariable($n);if($x){$psi.EnvironmentVariables[$n]=$x}}
+  $psi.EnvironmentVariables['PATH']=(Split-Path $node)+';'+$env:SystemRoot+'\System32;'+$env:SystemRoot
+  $psi.EnvironmentVariables['NODE_ENV']='test';$psi.EnvironmentVariables['KOMERCE_ENV']='test';$psi.EnvironmentVariables['NO_PROXY']='*'
+  $psi.EnvironmentVariables['NODE_PATH']=Join-Path $p16rt 'node_modules'
+  $psi.EnvironmentVariables['KOMERCE_RECIPE_RUNTIME']=$p16rt
+  $psi.EnvironmentVariables['KOMERCE_RECIPE_SHA']=$tg.sha
+  $psi.EnvironmentVariables['KOMERCE_RECIPE_DB_FINGERPRINT']=$tg.fingerprint
+  $psi.EnvironmentVariables['KOMERCE_RECIPE_PG_PASSWORD']=$cred.GetNetworkCredential().Password
+  $psi.EnvironmentVariables['KOMERCE_RECIPE_MARKET_VAULT']=ConvertTo-Json -Compress -Depth 4 -InputObject $mv
+  $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$cache
+  $psi.EnvironmentVariables['KOMERCE_RECIPE_CHROME']=$chrome
+  $psi.EnvironmentVariables['KOMERCE_P16_STEPS']=($sel -join ',')
+  $psi.EnvironmentVariables['KOMERCE_P16_MODE']=$m
+  $psi.EnvironmentVariables['KOMERCE_P16_ONLY']=$Only
+  $psi.EnvironmentVariables['KOMERCE_P16_REPLAY_SEQ']=[string]$ReplaySeq
+  $psi.EnvironmentVariables['KOMERCE_P16_MARKETS']=$mk
+  $psi.EnvironmentVariables['KOMERCE_P16_ACCEPT_INSTANCE']=$AcceptInstance
+  $psi.EnvironmentVariables['KOMERCE_P16_STEPBYSTEP']=$(if($StepByStep){'1'}else{'0'})
+  $psi.EnvironmentVariables['KOMERCE_P16_PAUSE']=[string]$Pause
+  $psi.EnvironmentVariables['KOMERCE_P16_SLOWMO']=[string]$SlowMo
+  $psi.EnvironmentVariables['KOMERCE_P16_SUPERVISOR']=$sup
+  $psi.EnvironmentVariables['KOMERCE_P16_LISTENER_LOOPBACK']='1'
+  $psi.EnvironmentVariables['KOMERCE_P16_GUARD']='1'
+  $psi.WorkingDirectory=$p16dir
+  $psi.Arguments='--require "'+$p16guard+'" "'+$p16run+'"'
+  $mv=$null;$a=$null
+  Write-Host ('[ACQUIS] P16.1 cible isolee - HTTP '+$tg.port+' / '+$tg.database+' (M06 exclu, aucune ecriture M06) | mode '+$m+' | marches '+$mk+' | Chromium visible') -ForegroundColor Green
+  $proc=[Diagnostics.Process]::Start($psi);$proc.WaitForExit();$code=$proc.ExitCode
+  Require ((Digest06) -ceq $before06) 'LOCAL_P16_M06_JOURNAL_CHANGED'
+  Write-Host ('[RUNNER EXIT] '+$code)
+  exit $code
+ }
  $psi=New-Object Diagnostics.ProcessStartInfo
  $psi.FileName=$node
  $psi.WorkingDirectory=$PSScriptRoot
