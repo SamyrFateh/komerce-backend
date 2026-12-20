@@ -140,3 +140,7 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root:not([dat
 [data-v44-grammar] .kmc-v44-lifted-title,[data-v44-grammar] .kmc-v44-section-title{margin:0 0 8px;font-size:16px;line-height:1.3}
 [data-v44-grammar] .kmc-v44-section{margin-block:10px}
 [data-v44-grammar] .kmc-v44-lifted-close{margin-top:10px}
+/* Aucune fleche native nulle part dans les postes V44 : tout repli utilise le chevron du composant partage (decision proprietaire). */
+[data-v44-grammar] details>summary{list-style:none}
+[data-v44-grammar] details>summary::-webkit-details-marker{display:none}
+[data-v44-grammar] details>summary::marker{content:''}

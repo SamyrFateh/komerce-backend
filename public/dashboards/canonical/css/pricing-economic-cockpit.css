@@ -1469,3 +1469,9 @@ form.kmc-eco-form .kmc-eco-actions > button { min-height:var(--kmc-field-h); box
 .kmc-eco-validate,.kmc-eco-validate:not(:disabled):hover{background:#17665b;border-color:#17665b;color:#fff}
 .kmc-eco-validate:disabled{background:#17665b;color:#fff}
 @media(max-width:760px){.kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-button{min-height:44px}}
+/* Atelier economique : pas de fleche native ; le titre du repli est un bouton explicite avec chevron (meme rendu que le composant V44 partage). */
+.kmc-economic-cockpit details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;box-sizing:border-box;padding:8px 14px;cursor:pointer;border:1px solid var(--kmc-border,#d6dde3);border-radius:8px;font-weight:600}
+.kmc-economic-cockpit details>summary::-webkit-details-marker{display:none}
+.kmc-economic-cockpit details>summary::marker{content:''}
+.kmc-economic-cockpit details>summary::after{content:'';flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
+.kmc-economic-cockpit details[open]>summary::after{transform:rotate(-135deg)}

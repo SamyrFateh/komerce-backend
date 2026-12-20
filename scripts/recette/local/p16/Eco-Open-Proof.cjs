@@ -295,11 +295,11 @@ async function foreignFingerprint(db,code=CODE){
  await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
  try{
   const h=async(label,sql,a)=>{out[label]=(await db.query('SELECT md5(coalesce(string_agg(h,\',\' ORDER BY h),\'\')) AS d FROM ('+sql+') x',a)).rows[0].d;};
-  for(const {table_name:t} of rows){if(!/^[a-z0-9_]+$/.test(t))throw new Error('P16_TABLE_NAME');await h(t,'SELECT md5(to_jsonb(t)::text) AS h FROM public."'+t+'" t WHERE t.market_id IS DISTINCT FROM $1::uuid',[xid]);}
+  for(const {table_name:t} of rows){if(!/^[a-z0-9_]+$/.test(t))throw new Error('P16_TABLE_NAME');await h(t,'SELECT md5(to_jsonb(t)::text) AS h FROM public."'+t+'" t WHERE t.market_id IS NULL OR t.market_id NOT IN (SELECT id FROM markets WHERE code=$1)',[code]);}
   await h('markets','SELECT md5(to_jsonb(t)::text) AS h FROM markets t WHERE t.code<>$1',[code]);
-  await h('team_ceiling','SELECT md5(to_jsonb(t)::text) AS h FROM assignment_capability_ceiling t WHERE t.assignment_id NOT IN (SELECT id FROM market_operating_assignments WHERE market_id IS NOT DISTINCT FROM $1::uuid)',[xid]);
-  await h('team_memberships','SELECT md5(to_jsonb(t)::text) AS h FROM assignment_memberships t WHERE t.assignment_id NOT IN (SELECT id FROM market_operating_assignments WHERE market_id IS NOT DISTINCT FROM $1::uuid)',[xid]);
-  await h('team_caps','SELECT md5(to_jsonb(t)::text) AS h FROM membership_capabilities t WHERE t.membership_id NOT IN (SELECT am.id FROM assignment_memberships am JOIN market_operating_assignments a ON a.id=am.assignment_id WHERE a.market_id IS NOT DISTINCT FROM $1::uuid)',[xid]);
+  await h('team_ceiling','SELECT md5(to_jsonb(t)::text) AS h FROM assignment_capability_ceiling t WHERE t.assignment_id NOT IN (SELECT a.id FROM market_operating_assignments a JOIN markets m ON m.id=a.market_id WHERE m.code=$1)',[code]);
+  await h('team_memberships','SELECT md5(to_jsonb(t)::text) AS h FROM assignment_memberships t WHERE t.assignment_id NOT IN (SELECT a.id FROM market_operating_assignments a JOIN markets m ON m.id=a.market_id WHERE m.code=$1)',[code]);
+  await h('team_caps','SELECT md5(to_jsonb(t)::text) AS h FROM membership_capabilities t WHERE t.membership_id NOT IN (SELECT am.id FROM assignment_memberships am JOIN market_operating_assignments a ON a.id=am.assignment_id JOIN markets m ON m.id=a.market_id WHERE m.code=$1)',[code]);
   await h('products','SELECT md5(to_jsonb(t)::text) AS h FROM products t',[]);
   await db.query('COMMIT');
  }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e;}
