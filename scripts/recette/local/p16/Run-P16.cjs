@@ -138,6 +138,8 @@ function saveStore(){const tmp=storeFile+'.tmp';fs.writeFileSync(tmp,JSON.string
 function cpValid(cp,ref,proofHash){return !!cp&&cp.target?.db===T.db&&idn.checkpointUsable(cp,storeData.identity,ref,proofHash);}
 
 // ---------- UI ----------
+let sessionLost=0,relogging=false;
+async function relogin(){try{if(browser)await browser.close();}catch{}browser=null;ctx=null;page=null;lastPost=null;await ensureBrowser();}
 async function ensureBrowser(){
  if(browser)return;
  const {chromium}=req()('playwright');
@@ -189,7 +191,10 @@ async function ensureBrowser(){
  {const goto0=page.goto.bind(page);page.goto=async(...a)=>{
    for(const f of page.frames()){let n=0;try{n=await f.evaluate(()=>[...document.querySelectorAll('[data-v44-touched][data-v44-user]')].filter(x=>x.type==='checkbox'||x.type==='radio'?x.checked!==x.defaultChecked:x.value!==x.defaultValue).length);}catch{}
     if(n)throw new Blocked('P16_USER_DRAFT_IN_PROGRESS');}
-   nav.ok=true;try{return await goto0(...a);}finally{nav.ok=false;}};}
+   nav.ok=true;let res;try{res=await goto0(...a);}finally{nav.ok=false;}
+   // session perdue (retour inattendu sur la page de connexion) : une seule reconnexion native du meme profil, puis la meme navigation
+   if(/\/login/.test(page.url())&&!/login/.test(String(a[0]))){check(!relogging,'P16_SESSION_LOST_AFTER_RELOGIN');sessionLost++;log('PROFIL','session perdue sur '+String(a[0]).slice(0,80)+' : reconnexion du meme profil');relogging=true;try{await relogin();return await page.goto(...a);}finally{relogging=false;}}
+   return res;};}
 ia.trackPage(page,T.base,track);
  page.on('request',q=>{if(q.method()==='POST'&&q.url().startsWith(T.base+'/api/')&&!/auth\/login/.test(q.url())){let b=null;try{b=q.postDataJSON();}catch{}lastPost={path:new URL(q.url()).pathname,body:b};}});
  page.on('dialog',d=>{if(d.type()==='beforeunload'){if(nav.ok)d.accept().catch(()=>{});else d.dismiss().catch(()=>{});return;}if(d.type()==='confirm'&&(/P16/.test(d.message())||(GUIDED&&guardState.armed.includes('LIFECYCLE')&&/ouvrir le marché KM/.test(d.message()))))d.accept();else d.dismiss();});
@@ -479,7 +484,7 @@ async function main(){
  if(!admins[0].g)report.reserves.push({perim:'GROUPE',reason:'P16_NO_GLOBAL_PRICING_GRANT',detail:'Aucun admin du coffre n\'a de grant global actif : le perimetre Groupe sera refuse par le serveur.'});
  const centralActor=actor; const switchActor=async email=>{let next=centralActor;if(email){check(vault[email]?.password,"P16_ACTOR_VAULT_MISSING");const q=await db.query("SELECT id,email,role FROM users WHERE email=$1 AND role=$2",[email,"market_operator"]);check(q.rows.length===1,"P16_ACTOR_NOT_FOUND");next={...q.rows[0],password:vault[email].password};}if(actor.id!==next.id){if(browser)await browser.close();browser=null;ctx=null;page=null;lastPost=null;actor=next;}await ensureBrowser();}; const cpTargetOk=cp=>!!cp&&cp.target?.db===T.db&&idn.checkpointTargetOk(cp,storeData.identity);
  if(STEPS.includes('P16.2'))for(const p of SELECTED){log('PERIMETRE','=== P16.2 '+p.name+' ===');try{await switchActor(p.market?RR.operatorEmail(p.market):null);await runPerim(p,rs);}finally{await switchActor(null);}await pause();}
- const H={corr:m=>gd.corrGet(storeData,m),corrSet:(m,patch)=>{storeData=gd.corrSet(storeData,m,patch);saveStore();},guide,writeMarkets:WRITE_MARKETS,get stopped(){return stoppedReason;},set stopped(v){stoppedReason=v;},G,gate,banner:ia.banner,MODE,ONLY,selects:rsm.selects,pendingOf:id=>storeData.pending[id]||null,clearPending:id=>{storeData=rsm.clearPending(storeData,id);saveStore();},cpTargetOk,sel:p=>p.market!==null&&MARKETS_SEL.includes(p.key),run:()=>run,switchActor,T,M06,env,db,report,log,check,sha,sleep,pause,esc,Blocked,reasonOf,PERIMS,codeOf,labelOf,marketId,authorized,rs,cur,mkCp,cpValid,snapshot,
+ const H={relogin,get sessionLost(){return sessionLost;},corr:m=>gd.corrGet(storeData,m),corrSet:(m,patch)=>{storeData=gd.corrSet(storeData,m,patch);saveStore();},guide,writeMarkets:WRITE_MARKETS,get stopped(){return stoppedReason;},set stopped(v){stoppedReason=v;},G,gate,banner:ia.banner,MODE,ONLY,selects:rsm.selects,pendingOf:id=>storeData.pending[id]||null,clearPending:id=>{storeData=rsm.clearPending(storeData,id);saveStore();},cpTargetOk,sel:p=>p.market!==null&&MARKETS_SEL.includes(p.key),run:()=>run,switchActor,T,M06,env,db,report,log,check,sha,sleep,pause,esc,Blocked,reasonOf,PERIMS,codeOf,labelOf,marketId,authorized,rs,cur,mkCp,cpValid,snapshot,
   store:()=>storeData,saveStore,actor:()=>actor,page:()=>page,ctx:()=>ctx,dir:()=>dir,vault,ensureBrowser,cockpit,failShot,ensureCenter,openDetails,unfold,submit,lastPost:()=>lastPost,
   freshModel:async p=>{await ensureBrowser();cur.market=p.market;
    try{const {model,value}=await captureModel({page,market:p.market,timeoutMs:30000,act:()=>cockpit(p,true)});return {F:value,model};}
