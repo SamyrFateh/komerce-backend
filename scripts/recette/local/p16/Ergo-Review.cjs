@@ -206,6 +206,33 @@ function draftNodeVerdict(before,after,val){
 }
 async function probeField(page,sel,mark){for(const f of page.frames()){try{const r=await f.evaluate(FIELD_PROBE_FN,{sel,mark});if(r&&r.count)return r;}catch{}}return null;}
 
+// ---------------------------------------------------------------- blocs repliables : aucune action principale cachee derriere un repli ferme
+const COLLAPSE_FN=new Function(`return (${()=>{
+ const vis=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return c.display!=='none'&&c.visibility!=='hidden'&&!e.closest('[hidden]')&&(r.width>0||r.height>0||e.tagName==='DETAILS');};
+ const sel=e=>{const o=[];let n=e;for(let i=0;n&&n.nodeType===1&&i<3;i++,n=n.parentElement){const c=[...n.classList].filter(x=>!/^(is-|open|active)/.test(x)).slice(0,2).map(x=>'.'+x).join('');o.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+c);}return o.join(' > ');};
+ const PRIMARY='form,input:not([type=hidden]):not([data-v44-search]),select,textarea,button,input[type=submit],a.kmc-workspace-action';
+ const describe=e=>({tag:e.tagName.toLowerCase(),type:e.type||'',name:e.name||'',text:(e.tagName==='INPUT'||e.tagName==='SELECT'||e.tagName==='TEXTAREA'?(e.placeholder||e.getAttribute('aria-label')||''):(e.textContent||'')).replace(/\s+/g,' ').trim().slice(0,50)});
+ const blocks=[];
+ for(const d of document.querySelectorAll('details:not([open])')){
+  if(d.closest('.kmc-v44-collapse-host-ignore'))continue;
+  const sm=d.querySelector(':scope > summary');
+  const inner=[...d.querySelectorAll(PRIMARY)].filter(e=>!(sm&&sm.contains(e)));
+  blocks.push({kind:'details',summary:sm?sm.textContent.replace(/\s+/g,' ').trim().slice(0,80):'(sans summary)',selector:sel(d),shared:d.classList.contains('kmc-v44-collapse'),visible:vis(d),primary:inner.slice(0,8).map(describe),primaryCount:inner.length});
+ }
+ for(const t of document.querySelectorAll('[aria-expanded="false"][aria-controls]')){
+  const id=t.getAttribute('aria-controls'),p=id&&document.getElementById(id);if(!p||t.closest('details'))continue;
+  const inner=[...p.querySelectorAll(PRIMARY)];
+  blocks.push({kind:'aria',summary:(t.textContent||'').replace(/\s+/g,' ').trim().slice(0,80),selector:sel(t)+' -> #'+id,shared:t.classList.contains('kmc-v44-collapse-toggle'),visible:vis(t),primary:inner.slice(0,8).map(describe),primaryCount:inner.length});
+ }
+ return blocks.filter(b=>b.visible);}})`)();
+/** Verdict pur : FAIL si un bloc repliable FERME cache une action principale ; les blocs sans action sont des INFO (detail secondaire autorise). */
+function collapseVerdict(blocks){
+ const seen=new Set(),all=(blocks||[]).filter(b=>{const k=b.kind+'|'+b.selector+'|'+b.summary;if(seen.has(k))return false;seen.add(k);return true;});
+ const fails=all.filter(b=>b.primaryCount>0),info=all.filter(b=>!b.primaryCount).map(b=>({summary:b.summary,selector:b.selector,kind:b.kind}));
+ return fails.length?{state:'FAIL',reason:'P16_REVIEW_PRIMARY_ACTION_IN_COLLAPSE',detail:{blocks:fails.map(b=>({summary:b.summary,selector:b.selector,kind:b.kind,elements:b.primary,count:b.primaryCount})),info}}:{state:'PASS',detail:{info}};
+}
+async function collapseProbe(page){const all=[];for(const f of page.frames()){try{const r=await f.evaluate(COLLAPSE_FN);if(Array.isArray(r))all.push(...r);}catch{}}return all;}
+
 async function reviewPoste(ctx,poste,out){
  const rows=[],add=(check,state,x={})=>{const r={id:'ERGO.'+poste.key+'.'+check,poste:poste.name,check,state,...x};rows.push(r);out.log(state,r.id+(x.reason?' — '+x.reason:''));return r;};
  // 1. le poste s'ouvre
@@ -285,6 +312,11 @@ async function reviewPoste(ctx,poste,out){
   else add('DOM_ROBUST',d.ok&&nn.ok?'PASS':'FAIL',d.ok&&nn.ok?{detail:{actionsNatives:invA.length,noeudsAttendus:poste.composed.native.length}}:{reason:d.lost.length?'P16_REVIEW_NATIVE_ACTION_LOST':d.extra.length?'P16_REVIEW_NATIVE_ACTION_DUPLICATED':'P16_REVIEW_NATIVE_NODE_COUNT_CHANGED',detail:{lost:d.lost.slice(0,5),extra:d.extra.slice(0,5),nodes:nn.bad}});
   await a.page.close();await b.page.close();
  }
+ // 7. aucune action principale cachee dans un repli ferme (au chargement, puis atelier ouvert)
+ {const c=await fresh(ctx,poste,false);let blocks=await collapseProbe(c.page);
+  if(poste.atelier&&poste.atelier.steps&&poste.atelier.steps.length){const r=await runSteps(c.page,poste.atelier.steps);if(r.ok)blocks=blocks.concat(await collapseProbe(c.page));}
+  const v=collapseVerdict(blocks);add('NO_PRIMARY_IN_COLLAPSE',v.state,{reason:v.reason,detail:v.detail});
+  await c.page.close();}
  return rows;
 }
 
@@ -340,4 +372,4 @@ async function main(){
  process.exitCode=report.exitCode;
 }
 if(require.main===module)main().catch(e=>{console.log('['+(e.blocked?'BLOCKED':'FAIL')+'] ERGO_REVIEW '+(e&&e.message));process.exitCode=e.blocked?30:1;});
-module.exports={draftNodeVerdict,parseProfiles,POSTES,rectsIntersect,scannerVerdict,inventoryDiff,nativeNodesVerdict,aggregate,pickProfile,runReview,EXIT_OF};
+module.exports={collapseVerdict,COLLAPSE_FN,collapseProbe,draftNodeVerdict,parseProfiles,POSTES,rectsIntersect,scannerVerdict,inventoryDiff,nativeNodesVerdict,aggregate,pickProfile,runReview,EXIT_OF};

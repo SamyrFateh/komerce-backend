@@ -137,11 +137,114 @@
 
   // --- section depliable reservee au secondaire (historique, details facultatifs) ---
   function secondarySection(summaryText, content) {
-    const d = el('details', 'kmc-v44-secondary');
+    const d = el('details', 'kmc-v44-collapse kmc-v44-secondary');
     d.append(el('summary', '', summaryText), content);
     return d;
   }
 
+  // --- repliables : UN composant partage (details + chevron) reserve au secondaire. Une action principale (formulaire, champ, bouton metier)
+  // n'est jamais cachee derriere un repli : repli ferme -> bouton nomme qui ouvre l'atelier contextuel ; repli ouvert, imbrique ou generique (« Autres actions ») -> section visible.
+  // Les noeuds natifs sont DEPLACES (jamais clones) : gestionnaires, routes et habilitations restent intacts. Perimetre : pages recomposees [data-v44-grammar].
+  const PRIMARY = 'form,input:not([type=hidden]):not([data-v44-search]),select,textarea,button,input[type=submit],a.kmc-workspace-action';
+  const summaryOf = d => d.querySelector(':scope > summary');
+  const labelOf = d => { const s = summaryOf(d); return s ? s.textContent.replace(/\s+/g, ' ').trim() : ''; };
+  const hasPrimary = d => { const s = summaryOf(d); return [...d.querySelectorAll(PRIMARY)].some(e => !(s && s.contains(e))); };
+  const bodyOf = d => [...d.childNodes].filter(n => n !== summaryOf(d));
+  let lifted = null; // un seul bloc souleve actif a la fois
+  function copyAttrs(from, to) {
+    [...from.attributes].forEach(a => { if (a.name !== 'open') to.setAttribute(a.name, a.value); });
+  }
+  function closeLifted() {
+    if (!lifted) return true;
+    const { btn, holder, box, slot, hid, title, closeBtn, inline } = lifted;
+    if (isDirty(box || holder) && !confirmLeave()) return false;
+    markClean(box || holder);
+    if (title) title.remove();
+    if (closeBtn) closeBtn.remove();
+    holder.append(...(inline ? [] : [...box.childNodes].filter(n => n !== title && n !== closeBtn)));
+    if (box) box.remove();
+    if (inline) holder.classList.remove('kmc-v44-lifted-inline');
+    holder.hidden = true;
+    (hid || []).forEach(c => { c.hidden = false; c.removeAttribute('data-v44-lift-hid'); });
+    btn.removeAttribute('aria-pressed');
+    btn.classList.add('is-secondary');
+    lifted = null;
+    return true;
+  }
+  function openLifted(btn, holder, label) {
+    if (lifted && lifted.holder === holder) { closeLifted(); return; }
+    if (!closeLifted()) return;
+    const slot = doc().querySelector('.kmc-market-atelier-slot');
+    const title = el('h4', 'kmc-v44-lifted-title', label), closeBtn = actionButton('Fermer', () => closeLifted(), { secondary: true });
+    closeBtn.classList.add('kmc-v44-lifted-close');
+    if (slot && !slot.contains(btn)) {
+      if (isDirty(slot) && !confirmLeave()) return;
+      const box = el('section', 'kmc-v44-lifted');
+      box.setAttribute('data-v44-lifted', '1');
+      box.append(title, ...holder.childNodes, closeBtn);
+      const hid = [...slot.children].filter(c => !c.hidden);
+      hid.forEach(c => { c.hidden = true; c.setAttribute('data-v44-lift-hid', '1'); });
+      slot.prepend(box);
+      lifted = { btn, holder, box, slot, hid, title, closeBtn, inline: false };
+      enhanceSelects(box);
+    } else {
+      holder.classList.add('kmc-v44-lifted-inline');
+      holder.prepend(title);
+      holder.append(closeBtn);
+      holder.hidden = false;
+      lifted = { btn, holder, box: null, slot: null, hid: [], title, closeBtn, inline: true };
+      enhanceSelects(holder);
+    }
+    btn.setAttribute('aria-pressed', 'true');
+    btn.classList.remove('is-secondary');
+    const first = (lifted.box || holder).querySelector('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([data-v44-search]),textarea,select');
+    if (first && first.focus) first.focus();
+  }
+  function unwrapDetails(d) {
+    const label = labelOf(d), sec = el('section', 'kmc-v44-section');
+    copyAttrs(d, sec);
+    sec.classList.add('kmc-v44-section');
+    sec.setAttribute('data-v44-collapse', 'unwrapped');
+    if (label && !/^autres actions$/i.test(label)) sec.append(el('h4', 'kmc-v44-section-title', label));
+    sec.append(...bodyOf(d));
+    d.replaceWith(sec);
+  }
+  function liftDetails(d) {
+    const label = labelOf(d) || 'Ouvrir', holder = el('div', 'kmc-v44-parked'), wrap = el('div', 'kmc-v44-lift');
+    copyAttrs(d, wrap);
+    wrap.classList.add('kmc-v44-lift');
+    wrap.setAttribute('data-v44-collapse', 'lifted');
+    holder.hidden = true;
+    holder.append(...bodyOf(d));
+    const btn = actionButton(label, () => openLifted(btn, holder, label), { secondary: true });
+    btn.setAttribute('data-v44-lift', '1');
+    wrap.append(btn, holder);
+    d.replaceWith(wrap);
+  }
+  function upgradeCollapses(root) {
+    if (!root || !root.querySelectorAll) return;
+    const list = root.matches && root.matches('details') ? [root] : [];
+    list.push(...root.querySelectorAll('details'));
+    for (const d of list) {
+      if (!d.isConnected || d.getAttribute('data-v44-collapse') || !d.closest('[data-v44-grammar]')) continue;
+      if (hasPrimary(d)) {
+        const nested = d.parentElement && d.parentElement.closest('.kmc-v44-parked,.kmc-v44-lifted,.kmc-v44-lifted-inline,.kmc-market-atelier-slot,details');
+        if (d.open || nested || /^autres actions$/i.test(labelOf(d))) unwrapDetails(d); else liftDetails(d);
+      } else {
+        d.classList.add('kmc-v44-collapse');
+        d.setAttribute('data-v44-collapse', 'secondary');
+      }
+    }
+  }
+  function installCollapseModel() {
+    if (global.__v44CollapseInstalled || !global.document || !global.MutationObserver) return;
+    global.__v44CollapseInstalled = true;
+    let queued = false;
+    const run = () => { queued = false; upgradeCollapses(doc().body); };
+    const schedule = () => { if (!queued) { queued = true; (global.requestAnimationFrame || global.setTimeout)(run); } };
+    new global.MutationObserver(schedule).observe(doc().documentElement, { childList: true, subtree: true });
+    schedule();
+  }
 
   // --- poste natif recompose : registre / file a gauche, atelier unique a droite. Les noeuds natifs sont DEPLACES (jamais clones) :
   // leurs gestionnaires, routes et habilitations restent intacts. Les declencheurs natifs (onglets, boutons) passent par la garde de brouillon.
@@ -184,5 +287,6 @@
   }
 
   installGlobalGuard();
-  global.KomerceV44Interaction = Object.freeze({ bench, actionButton, createAtelier, enhanceSelect, enhanceSelects, secondarySection, isDirty, markClean, restoreDrafts, confirmLeave, installGlobalGuard });
+  installCollapseModel();
+  global.KomerceV44Interaction = Object.freeze({ bench, actionButton, createAtelier, enhanceSelect, enhanceSelects, secondarySection, upgradeCollapses, installCollapseModel, isDirty, markClean, restoreDrafts, confirmLeave, installGlobalGuard });
 })(typeof window !== 'undefined' ? window : globalThis);

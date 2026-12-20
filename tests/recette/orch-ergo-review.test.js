@@ -72,3 +72,27 @@ test('draftNodeVerdict : meme element / reconstruit / disparu',()=>{
  assert.equal(r.node,'REBUILT');assert.equal(r.restored,false);assert.equal(r.originalConnected,false);
  assert.equal(ER.draftNodeVerdict(b,{count:0},'v').node,'FIELD_GONE_AFTER');
 });
+test('collapseVerdict : FAIL si une action principale est dans un repli ferme, INFO pour le secondaire pur',()=>{
+ const ok=R.collapseVerdict([{kind:'details',summary:'Historique',selector:'details.h',primaryCount:0,primary:[]}]);
+ assert.equal(ok.state,'PASS');assert.equal(ok.detail.info.length,1);
+ const bad=R.collapseVerdict([{kind:'details',summary:'Configurer les centres',selector:'details.c',primaryCount:2,primary:[{tag:'form'},{tag:'input'}]},{kind:'details',summary:'Historique',selector:'details.h',primaryCount:0,primary:[]},{kind:'details',summary:'Configurer les centres',selector:'details.c',primaryCount:2,primary:[]}]);
+ assert.equal(bad.state,'FAIL');assert.equal(bad.reason,'P16_REVIEW_PRIMARY_ACTION_IN_COLLAPSE');assert.equal(bad.detail.blocks.length,1);assert.equal(bad.detail.blocks[0].summary,'Configurer les centres');assert.equal(bad.detail.info.length,1);
+ assert.ok(R.POSTES.length===10&&fs.readFileSync(path.join(__dirname,'../../scripts/recette/local/p16/Ergo-Review.cjs'),'utf8').includes("'NO_PRIMARY_IN_COLLAPSE'"));
+});
+test('modele de repliable V44 en navigateur : action principale -> bouton + atelier (noeuds deplaces), secondaire -> composant partage, aucune fleche native',{skip:!fs.existsSync('/usr/bin/google-chrome')},async()=>{
+ const {chromium}=require('playwright');const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+ try{const pg=await b.newPage();
+  await pg.setContent('<div data-v44-grammar="x"><div class="kmc-market-workbench"><div id="reg"><details id="p"><summary>Configurer les centres</summary><form id="f"><input name="a"><button type="submit">Enregistrer</button></form></details><details id="g"><summary>Autres actions</summary><button id="b1">Gérer</button></details><details id="s"><summary>Historique</summary><p>lecture</p></details><details id="o" open><summary>Ouvert</summary><input name="z"></details></div><aside class="kmc-market-atelier"><div class="kmc-market-atelier-slot"><p id="native">natif</p></div></aside></div></div>');
+  await pg.addScriptTag({path:path.join(__dirname,'../../public/dashboards/canonical/js/v44-interaction.js')});
+  await pg.waitForFunction(()=>!document.querySelector('details#p'));
+  assert.equal(await pg.evaluate(()=>document.querySelectorAll('details:not([open]) form,details:not([open]) button:not(summary button),details:not([open]) input').length),0);
+  assert.equal(await pg.evaluate(()=>document.querySelector('details#s').classList.contains('kmc-v44-collapse')),true);
+  assert.equal(await pg.evaluate(()=>!!document.querySelector('details#g')||!!document.querySelector('details#o')),false);
+  const nodeBefore=await pg.evaluate(()=>{window.__f=document.getElementById('f');return true;});
+  await pg.click('button[data-v44-lift]');
+  assert.equal(await pg.evaluate(()=>document.querySelector('.kmc-market-atelier-slot > .kmc-v44-lifted #f')===window.__f&&document.querySelectorAll('#f').length===1),true);
+  assert.equal(await pg.evaluate(()=>document.getElementById('native').hidden),true);
+  await pg.click('.kmc-v44-lifted-close');
+  assert.equal(await pg.evaluate(()=>document.getElementById('native').hidden===false&&document.getElementById('f')===window.__f&&!!document.querySelector('.kmc-v44-parked #f')),true);
+ }finally{await b.close();}
+});
