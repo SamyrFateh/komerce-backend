@@ -22,6 +22,7 @@ param(
  [switch]$Interactive,
  [switch]$Guided,
  [switch]$ErgoReview,
+ [ValidatePattern('^$|^[a-z-]+=[^,=\s]+@[^,=\s]+(,[a-z-]+=[^,=\s]+@[^,=\s]+)*$')][string]$ErgoProfiles='',
  [ValidatePattern('^$|^[ABC](,[ABC])*$')][string]$Blocks='',
  [ValidateSet('A','C','D')][string]$GuidedScenario='A',
  [ValidatePattern('^$|^(KM|CM|CG)(,(KM|CM|CG))*$')][string]$AuthorizeMarkets='',
@@ -107,7 +108,7 @@ try{
     $mC=(& $node $orch candidate-manifest --repo $repoC --base '0ade01eafbffe33576cb7bce5210c47f5756f202' --sha $ExpectedSha --prior $priorC --out $preC)|ConvertFrom-Json
     $plC=if($LASTEXITCODE -eq 0 -and -not $mC.error){(& $node (Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs') plan --pre $preC --worktree $rtC --payload $repoC)|ConvertFrom-Json}else{$null}
     if(!$plC -or $LASTEXITCODE -ne 0 -or $plC.toApply -ne 0 -or @($plC.drift).Count -gt 0){$ec.C=10;$st.C='NOT_EXECUTED (P16_RUNTIME_NOT_CANDIDATE : installer le candidat par le bloc A)'}
-    else{& $PSCommandPath p16 -Target P16 -Mode readback -ErgoReview -Market KM -CandidateSha $ExpectedSha;$ec.C=$LASTEXITCODE;$st.C=(& $nm $ec.C)}
+    else{& $PSCommandPath p16 -Target P16 -Mode readback -ErgoReview -Market KM -CandidateSha $ExpectedSha -ErgoProfiles $ErgoProfiles;$ec.C=$LASTEXITCODE;$st.C=(& $nm $ec.C)}
    }catch{$ec.C=30;$st.C='BLOCKED ('+$_.Exception.Message+')'}
   }
   Write-Host ''
@@ -316,6 +317,7 @@ try{
   $psi.EnvironmentVariables['KOMERCE_P16_INTERACTIVE']=$(if($Interactive){'1'}else{'0'})
   Require (!$AuthorizeOwnersFor -or $AuthorizeOwnersFor -notmatch '(CM|CG)' -or $AuthorizeOwnersFor -match '^KM(,|$)') 'LOCAL_P16_OWNERS_KM_PILOT_FIRST'
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_OWNERS_MARKETS']=$AuthorizeOwnersFor
+  $psi.EnvironmentVariables['KOMERCE_P16_ERGO_PROFILES']=$ErgoProfiles
   $psi.EnvironmentVariables['KOMERCE_P16_CANDIDATE_SHA']=$CandidateSha
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_OWNERS']=$(if($env:KOMERCE_P16_ECO_OWNERS -ceq '1'){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_HISTORY_REPORT']=$HistoryReport

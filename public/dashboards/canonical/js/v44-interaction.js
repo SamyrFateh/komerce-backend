@@ -31,21 +31,44 @@
   function isDirty(root) {
     return !!root && [...root.querySelectorAll(FIELD)].some(fieldDirty);
   }
+  // brouillons conserves : certains postes natifs reconstruisent leur page a chaque lecture ; une saisie non enregistree est restituee dans le champ equivalent
+  const drafts = new Map();
+  const TEXTY = f => f.tagName === 'TEXTAREA' || (f.tagName === 'INPUT' && /^(text|search|email|tel|url|number|password|date)?$/.test(f.type || ''));
+  const draftKey = f => [f.tagName, f.type || '', f.name || '', f.placeholder || '', f.getAttribute('aria-label') || '', (f.closest('[data-v44-grammar]') || {}).getAttribute ? f.closest('[data-v44-grammar]').getAttribute('data-v44-grammar') : ''].join('|');
+  function rememberDraft(f) {
+    if (!TEXTY(f) || f.hasAttribute('data-v44-search') || f.type === 'password') return;
+    if (f.value && f.value !== f.defaultValue) drafts.set(draftKey(f), f.value); else drafts.delete(draftKey(f));
+  }
+  function restoreDrafts(root) {
+    if (!drafts.size || !root || !root.querySelectorAll) return;
+    root.querySelectorAll('[data-v44-grammar] ' + FIELD.split(',').join(', [data-v44-grammar] ')).forEach(f => {
+      if (!TEXTY(f) || f.hasAttribute('data-v44-touched') || f.hasAttribute('data-v44-search') || f.value !== f.defaultValue) return;
+      const v = drafts.get(draftKey(f));
+      if (v == null || v === f.defaultValue) return;
+      f.value = v;
+      f.setAttribute('data-v44-touched', '1');
+    });
+  }
   function markClean(root) {
-    if (root) root.querySelectorAll('[data-v44-touched]').forEach(f => f.removeAttribute('data-v44-touched'));
+    if (!root) return;
+    root.querySelectorAll('[data-v44-touched]').forEach(f => { drafts.delete(draftKey(f)); f.removeAttribute('data-v44-touched'); });
   }
   function confirmLeave() {
-    return typeof global.confirm === 'function' ? global.confirm(MSG) : true;
+    const ok = typeof global.confirm === 'function' ? global.confirm(MSG) : true;
+    if (ok) drafts.clear();
+    return ok;
   }
   function installGlobalGuard() {
     if (global.__v44GuardInstalled || !global.document) return;
     global.__v44GuardInstalled = true;
     const touch = e => {
       const t = e.target;
-      if (t && t.matches && t.matches(FIELD) && t.closest('[data-v44-grammar]')) t.setAttribute('data-v44-touched', '1');
+      if (t && t.matches && t.matches(FIELD) && t.closest('[data-v44-grammar]')) { t.setAttribute('data-v44-touched', '1'); rememberDraft(t); }
     };
     doc().addEventListener('input', touch, true);
     doc().addEventListener('change', touch, true);
+    // formulaire soumis (simulation comprise) : la saisie est consommee, la garde est desarmee
+    doc().addEventListener('submit', e => { const f = e.target; if (f && f.closest && f.closest('[data-v44-grammar]')) markClean(f); });
     global.addEventListener('beforeunload', e => {
       const roots = doc().querySelectorAll('[data-v44-grammar]');
       if ([...roots].some(isDirty)) { e.preventDefault(); e.returnValue = ''; }
@@ -161,5 +184,5 @@
   }
 
   installGlobalGuard();
-  global.KomerceV44Interaction = Object.freeze({ bench, actionButton, createAtelier, enhanceSelect, enhanceSelects, secondarySection, isDirty, markClean, confirmLeave, installGlobalGuard });
+  global.KomerceV44Interaction = Object.freeze({ bench, actionButton, createAtelier, enhanceSelect, enhanceSelects, secondarySection, isDirty, markClean, restoreDrafts, confirmLeave, installGlobalGuard });
 })(typeof window !== 'undefined' ? window : globalThis);

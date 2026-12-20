@@ -71,7 +71,7 @@
       }),
     },
     { // Direction Groupe : synthese a gauche, detail et arbitrage par marche a droite
-      id: 'groupe', anchor: '#pilotage-clocks', host: a => a.parentElement,
+      id: 'groupe', anchor: '#pilotage-clocks,#pilotage-flow-health,#pilotage-markets', host: a => a.parentElement,
       build: ws => ({
         family: 'pilotage', title: 'Détail et arbitrage', triggers: '', fixedTitle: true,
         left: present([$(ws, ':scope > .kmc-dashboard-header'), $(ws, ':scope > .kmc-dashboard-attention-band'), $(ws, ':scope > .kmc-purpose-box'),
@@ -99,6 +99,7 @@
 
   function compose() {
     syncScanners();
+    if (V() && V().restoreDrafts) V().restoreDrafts(doc);
     const v = V();
     if (!v || !v.bench || !doc) return;
     for (const c of COMPOSERS) {

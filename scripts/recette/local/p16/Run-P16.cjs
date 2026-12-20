@@ -180,9 +180,16 @@ async function ensureBrowser(){
   const x=POSTRE.exec(u.pathname)||DELRE.exec(u.pathname);
   if(m==='POST'&&x&&(x[1]||null)===(cur.market||null))return r.continue();
   report.networkBlocked.push({method:m,path:u.pathname});return r.abort();});
- page=await ctx.newPage();page.setDefaultTimeout(20000);ia.trackPage(page,T.base,track);
+ await ctx.addInitScript(()=>{document.addEventListener('input',e=>{if(e.isTrusted&&e.target&&e.target.setAttribute)e.target.setAttribute('data-v44-user','1');},true);});
+ page=await ctx.newPage();page.setDefaultTimeout(20000);
+ // navigation decidee par le runner : le dialog beforeunload de la garde de brouillon n'est accepte que s'il n'y a aucun brouillon humain (saisie de confiance) ; sinon BLOCKED explicite
+ {const goto0=page.goto.bind(page);page.goto=async(...a)=>{
+   for(const f of page.frames()){let n=0;try{n=await f.evaluate(()=>[...document.querySelectorAll('[data-v44-touched][data-v44-user]')].filter(x=>x.type==='checkbox'||x.type==='radio'?x.checked!==x.defaultChecked:x.value!==x.defaultValue).length);}catch{}
+    if(n)throw new Blocked('P16_USER_DRAFT_IN_PROGRESS');}
+   nav.ok=true;try{return await goto0(...a);}finally{nav.ok=false;}};}
+ia.trackPage(page,T.base,track);
  page.on('request',q=>{if(q.method()==='POST'&&q.url().startsWith(T.base+'/api/')&&!/auth\/login/.test(q.url())){let b=null;try{b=q.postDataJSON();}catch{}lastPost={path:new URL(q.url()).pathname,body:b};}});
- page.on('dialog',d=>{if(d.type()==='confirm'&&(/P16/.test(d.message())||(GUIDED&&guardState.armed.includes('LIFECYCLE')&&/ouvrir le marché KM/.test(d.message()))))d.accept();else d.dismiss();});
+ page.on('dialog',d=>{if(d.type()==='beforeunload'){if(nav.ok)d.accept().catch(()=>{});else d.dismiss().catch(()=>{});return;}if(d.type()==='confirm'&&(/P16/.test(d.message())||(GUIDED&&guardState.armed.includes('LIFECYCLE')&&/ouvrir le marché KM/.test(d.message()))))d.accept();else d.dismiss();});
  if(GUIDED){const st=()=>guidedOp||'-';
   page.on('pageerror',e=>anom.add({step:st(),severity:'MAJEUR',kind:'JS_ERROR',evidence:String(e&&e.stack||e).slice(0,300)}));
   page.on('console',x=>{if(x.type()==='error')anom.add({step:st(),severity:'MINEUR',kind:'CONSOLE_ERROR',evidence:x.text().slice(0,300)});});
@@ -197,7 +204,7 @@ async function ensureBrowser(){
  check(me.status()===200&&u.id===actor.id&&u.role===actor.role,'P16_IDENTITY_DRIFT');
  log('PROFIL','connecte : '+actor.role+' (id '+actor.id.slice(0,8)+')');
 }
-const cur={market:null};
+const cur={market:null},nav={ok:false};
 function pushOverlay(){if(!GUIDED||!page)return;const op=guidedOp&&guidedOp.op;const pl=GR.overlayPayload(op||null,ctl.state,ctl.awaitingConfirm?'CONFIRMATION':(guidedOp&&guidedOp.phase)||'PREPARATION');pl.awaiting=Boolean(ctl.awaitingConfirm);page.evaluate(x=>{if(window.__recetteGuideSet)window.__recetteGuideSet(x);},pl).catch(()=>{});}
 const RR=require('../orchestrator/ref-resolver.cjs');
 const {captureModel}=require('../orchestrator/model-capture.cjs');

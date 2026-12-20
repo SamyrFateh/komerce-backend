@@ -349,7 +349,7 @@ async function runGuidedEco(H){
  async function evalAll(){
   const j=await EC.ecoGet(H,ep);if(j.status!==200){anom.add({step:'controles',severity:'MINEUR',kind:'JOURNEY_UNREADABLE',evidence:'HTTP '+j.status});return null;}
   const pg=await EC.ecoPg(H,p);pg.activationControlVerified=j.body?.activation_control?.ready_for_activation===true&&j.body?.activation_control?.economic_policy_ready===true;
-  pg.simulationBeforeAttestation=ECO.simulationAttestationValid({validation:pg.validations.simulation,simCp:H.store().entries[LG+'.KM.ECO_SIMULATION']}).ok;pg.refusals=S.crossReadRefused===true;pg.crossWriteRefused=S.crossWriteRefused;pg.simulationReadOnly=ck('ECO_SIMULATION')||null;pg.revisionPreviewVerified=ck('ECO_REVISION_PREVIEW')||null;
+  pg.simulationBeforeAttestation=pg.validations.simulation?ECO.simulationAttestationValid({validation:pg.validations.simulation,simCp:H.store().entries[LG+'.KM.ECO_SIMULATION']}).ok:null;pg.refusals=S.crossReadRefused===true;pg.crossWriteRefused=S.crossWriteRefused;pg.simulationReadOnly=ck('ECO_SIMULATION')||null;pg.revisionPreviewVerified=ck('ECO_REVISION_PREVIEW')||null;
   return {journey:j.body,pg};
  }
  async function controls(ids){

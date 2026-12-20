@@ -40,7 +40,8 @@ function aggregate(rows){
 }
 const EXIT_OF={PASS:0,NOT_EXECUTED:10,FAIL:20,BLOCKED:30};
 /** Reference fonctionnelle d'un profil : role + compte du coffre actif sur P16 ; jamais de creation. cands = [{id,email,role,g}] deja filtres par role et coffre. */
-function pickProfile(poste,cands){
+function pickProfile(poste,cands,explicit){
+ if(explicit){const c=cands.find(x=>x.email===explicit);return c?{profile:c}:{error:'P16_PROFILE_EXPLICIT_NOT_ELIGIBLE_'+poste.key+' : '+explicit+' absent du coffre/P16 ou de role '+poste.roles.join('/')+' (aucun repli implicite)'};}
  if(!cands.length)return {error:'P16_PROFILE_ABSENT_'+poste.key+' : aucun compte de role '+poste.roles.join('/')+' dans le coffre et sur P16 (aucune creation implicite)'};
  let c=cands;
  if(poste.prefer){const m=c.filter(x=>poste.prefer.test(x.email));if(m.length)c=m;}
@@ -85,7 +86,7 @@ const POSTES=Object.freeze([
  {key:'administration',name:'Administration',roles:['admin'],central:true,url:'/admin/users',ready:'.kmc-market-workbench',
   atelier:{steps:[click(/^\+ Inviter un responsable/)],expect:'.kmc-market-atelier-slot form'},
   draft:{field:'.kmc-market-atelier-slot form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([data-v44-search])',steps:[click(/^\+ Inviter un responsable/)],switch:'button',switchText:/^(Gérer les périmètres|Modifier le périmètre)/}},
- {key:'direction-groupe',name:'Direction Groupe',roles:['admin'],central:true,url:'/admin/pilotage',ready:'#pilotage-clocks',
+ {key:'direction-groupe',name:'Direction Groupe',roles:['admin'],central:true,url:'/admin/pilotage',ready:'.kmc-decision-dashboard,.kmc-dashboard-header',
   composed:{id:'groupe',native:['#pilotage-clocks','#pilotage-markets','#pilotage-access','#pilotage-flow-health','#pilotage-value-chain','.kmc-dashboard-header']},
   atelier:{steps:[],expect:'.kmc-market-atelier-slot #pilotage-markets,.kmc-market-atelier-slot #pilotage-access'},
   draft:null,draftWhy:'poste de pilotage en lecture : aucun brouillon possible'},
@@ -173,7 +174,7 @@ async function reviewPoste(ctx,poste,out){
  let h=await fresh(ctx,poste,false);
  if(/login/.test(h.page.url())){add('OPEN','FAIL',{reason:'P16_REVIEW_REDIRECTED_TO_LOGIN'});await h.page.close();return rows;}
  const ready=await visibleLocator(h.page,poste.ready,20000);
- add('OPEN',ready&&!h.errs.length?'PASS':'FAIL',ready?(h.errs.length?{reason:'P16_REVIEW_JS_ERROR',detail:h.errs.slice(0,3)}:{detail:{url:h.page.url().replace(/^https?:\/\/[^/]+/,'')}}):{reason:'P16_REVIEW_POSTE_NOT_READY',detail:{selector:poste.ready,url:h.page.url().replace(/^https?:\/\/[^/]+/,'')}});
+ add('OPEN',ready&&!h.errs.length?'PASS':'FAIL',ready?(h.errs.length?{reason:'P16_REVIEW_JS_ERROR',detail:h.errs.slice(0,3)}:{detail:{url:h.page.url().replace(/^https?:\/\/[^/]+/,'')}}):{reason:'P16_REVIEW_POSTE_NOT_READY',detail:{selector:poste.ready,url:h.page.url().replace(/^https?:\/\/[^/]+/,''),text:String(await h.page.locator('body').innerText().catch(()=>'')).replace(/\s+/g,' ').slice(-160)}});
  if(!ready){await h.page.close();for(const c of ['ATELIER','DRAFT_GUARD','SCANNER','OVERLAP','DOM_ROBUST'])add(c,'NOT_EXECUTED',{reason:'P16_REVIEW_POSTE_NOT_OPEN'});return rows;}
  await h.page.close();
  // 2. atelier natif
@@ -254,7 +255,7 @@ async function runReview(deps){
   if(deps.only&&!deps.only.includes(poste.key))continue;
   log('POSTE','=== '+poste.name+' ===');
   const cands=users.filter(u=>poste.roles.includes(u.role)&&vault[u.email]&&vault[u.email].password);
-  const pick=pickProfile(poste,cands);
+  const pick=pickProfile(poste,cands,deps.profiles&&deps.profiles[poste.key]);
   if(pick.error){const r={id:'ERGO.'+poste.key+'.PROFILE',poste:poste.name,check:'PROFILE',state:'NOT_EXECUTED',reason:pick.error};report.rows.push(r);log('NOT_EXECUTED',r.id+' — '+pick.error);report.postes.push({poste:poste.name,state:'NOT_EXECUTED'});continue;}
   const profile={email:pick.profile.email,password:vault[pick.profile.email].password};
   const ctx=await openContext(browser,base,counters);
@@ -272,6 +273,8 @@ async function runReview(deps){
 }
 
 // ---------------------------------------------------------------- point d'entree P16 (meme enveloppe que Run-P16 : env du lanceur, garde reseau, PG lecture seule)
+/** « agent-hub=a@x,relais=b@y » : choix explicite du compte par poste, jamais implicite. */
+function parseProfiles(v){const o={};for(const p of String(v||'').split(',').filter(Boolean)){const i=p.indexOf('=');if(i>0)o[p.slice(0,i).trim()]=p.slice(i+1).trim();}return o;}
 async function main(){
  const {createRequire}=require('node:module');const env=process.env,root=env.KOMERCE_RECIPE_RUNTIME;
  if(!(root&&env.KOMERCE_RECIPE_CACHE&&env.KOMERCE_RECIPE_CHROME&&env.KOMERCE_RECIPE_PG_PASSWORD))throw Object.assign(new Error('P16_ENV_INCOMPLETE'),{blocked:true});
@@ -285,7 +288,7 @@ async function main(){
  const browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:true,env:benv,args:['--no-proxy-server','--disable-background-networking']});
  const dir=path.join(env.KOMERCE_RECIPE_CACHE,'ergo-review-'+new Date().toISOString().replace(/[:.]/g,'-'));fs.mkdirSync(dir,{recursive:true});
  let report;
- try{report=await runReview({base:'http://'+T0.http.host+':'+T0.http.port,db,vault,browser});}
+ try{report=await runReview({base:'http://'+T0.http.host+':'+T0.http.port,db,vault,browser,profiles:parseProfiles(env.KOMERCE_P16_ERGO_PROFILES)});}
  finally{await browser.close().catch(()=>{});await db.end().catch(()=>{});}
  report.reportDir=dir;fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2));
  console.log('\n=== REVUE ERGO desktop 1440 (lecture seule) ===');
@@ -295,4 +298,4 @@ async function main(){
  process.exitCode=report.exitCode;
 }
 if(require.main===module)main().catch(e=>{console.log('['+(e.blocked?'BLOCKED':'FAIL')+'] ERGO_REVIEW '+(e&&e.message));process.exitCode=e.blocked?30:1;});
-module.exports={POSTES,rectsIntersect,scannerVerdict,inventoryDiff,nativeNodesVerdict,aggregate,pickProfile,runReview,EXIT_OF};
+module.exports={parseProfiles,POSTES,rectsIntersect,scannerVerdict,inventoryDiff,nativeNodesVerdict,aggregate,pickProfile,runReview,EXIT_OF};

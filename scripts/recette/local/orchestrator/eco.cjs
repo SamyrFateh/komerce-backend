@@ -153,6 +153,7 @@ function invalidateEntries(store,ids,{reason,at}){
 }
 /** ECO.07 : invalide ECO_STEP_VALIDATION_simulation et ECO.07 si l'attestation n'est pas precedee d'une simulation observee. */
 function reconcileSimulationAttestation(store,{lot,market,validation,at=new Date().toISOString()}){
+ if(!validation)return {valid:null,reason:'P16_ECO_SIMULATION_ATTESTATION_ABSENT',invalidated:[]};// aucune attestation : rien a invalider
  const simCp=(store.entries||{})[lot+'.'+market+'.ECO_SIMULATION'];
  const v=simulationAttestationValid({validation,simCp});
  if(v.ok)return {valid:true,invalidated:[]};

@@ -46,3 +46,21 @@ test('ECO07 : simulateur natif = dossier produit (data-atelier-sim-form), plus l
  const src=fs.readFileSync(path.resolve(__dirname,'../../scripts/recette/local/p16/Guided-Eco.cjs'),'utf8');
  assert.match(src,/form\[data-atelier-sim-form\]/);assert.match(src,/P16_NO_SIMULABLE_COST_LINE/);assert.doesNotMatch(src,/locator\('\[data-simulation-product\]'\)/);
 });
+test('profils : selection explicite par poste (-ErgoProfiles), jamais de repli implicite',()=>{
+ const P={key:'agent-hub',roles:['agent_hub']},c=[{email:'a@x'},{email:'b@x'},{email:'c@x'}];
+ assert.equal(R.pickProfile(P,c,'b@x').profile.email,'b@x');
+ assert.match(R.pickProfile(P,c,'z@x').error,/^P16_PROFILE_EXPLICIT_NOT_ELIGIBLE_agent-hub/);
+ assert.match(R.pickProfile(P,c).error,/AMBIGUOUS/);
+ assert.deepEqual(R.parseProfiles('agent-hub=a@x,relais=b@y'),{'agent-hub':'a@x',relais:'b@y'});
+});
+test('ECO07 : absence d\'attestation = inconnu (null), jamais « avant attestation = false » ; aucune invalidation sans attestation',()=>{
+ const ECO=require('../../scripts/recette/local/orchestrator/eco.cjs');
+ const r=ECO.reconcileSimulationAttestation({entries:{'P16.4-ECO-GA.KM.ECO_SIMULATION':{x:1}}},{lot:'P16.4-ECO-GA',market:'KM',validation:null});
+ assert.deepEqual(r.invalidated,[]);
+ const j=ECO.judge('ECO.07',{journey:{steps:ECO.IDS.map(id=>({id,status:'DONE',proof:{source:'PREPARATION'}}))},pg:{simulationReadOnly:true,simulationBeforeAttestation:null,validations:{}}});
+ assert.notEqual(j.reason,'P16_ECO_SIMULATION_NOT_VERIFIED_READ_ONLY');
+});
+test('navigation du runner : beforeunload accepte seulement hors brouillon humain, sinon BLOCKED',()=>{
+ const src=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../scripts/recette/local/p16/Run-P16.cjs'),'utf8');
+ assert.match(src,/P16_USER_DRAFT_IN_PROGRESS/);assert.match(src,/d\.type\(\)==='beforeunload'/);assert.match(src,/e\.isTrusted/);
+});
