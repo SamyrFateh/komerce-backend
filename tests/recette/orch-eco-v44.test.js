@@ -43,3 +43,33 @@ test('Overlay : transparent aux clics, justification complete (lignes), phases p
  const op={eco:'ECO.08',title:'t',index:1,total:2,objective:'o',data:['a'],expected:'e',confirm:true};
  assert.equal(GR.overlayPayload(op,'running').phase,'PREPARATION');assert.equal(GR.overlayPayload(op,'running','VALIDEE').phase,'VALIDEE');
 });
+// ---- v44-final-4 : ECO.07 re-attestation, verdict agrege, abort etiquete, wrapper XR ----
+const EC=require('../../scripts/recette/local/orchestrator/exit-codes.cjs'),GD=require('../../scripts/recette/local/orchestrator/guided.cjs');
+test('ECO.07 : re-attestation apres simulation = reference nouvelle derivee du run ; rejeu idempotent jamais preuve',()=>{
+ const base='RECETTE-FICTIF-KM-A-VAL-SIMULATION',a=ECO.simulationAttestationRef(base,'p16-2026-12-20T14-52-56-758Z-1e10ce');
+ assert.notEqual(a,base);assert.equal(a,base+'-8Z1e10ce');
+ assert.notEqual(ECO.simulationAttestationRef(base,'run-aaaaaaaa1'),ECO.simulationAttestationRef(base,'run-bbbbbbbb2'));
+ assert.equal(ECO.idempotentReplayIsNotProof({recorded:false}),true);assert.equal(ECO.idempotentReplayIsNotProof({recorded:true}),false);
+ // l'ancienne ligne (anterieure a la simulation) est invalide, la nouvelle (posterieure) valide
+ const f={verified:true,persisted:false,http:200,uiObserved:true},simCp=cp(f,'2026-12-20T10:00:00Z');
+ assert.equal(ECO.simulationAttestationValid({validation:{recorded_at:'2026-12-20T09:00:00Z'},simCp}).ok,false);
+ assert.equal(ECO.simulationAttestationValid({validation:{recorded_at:'2026-12-20T10:05:00Z'},simCp}).ok,true);
+});
+test('verdict agrege = pire etat : un FAIL ne donne jamais P16_PASS',()=>{
+ assert.equal(EC.aggregateVerdict([{state:'PASS'},{state:'FAIL'}],true),'P16_FAIL');
+ assert.equal(EC.aggregateVerdict([{state:'PASS'},{state:'BLOCKED'}],true),'P16_BLOCKED');
+ assert.equal(EC.aggregateVerdict([{state:'PASS'}],true),'P16_PASS');
+ assert.equal(EC.aggregateVerdict([{state:'PASS'}],false),'P16_NOT_PROVEN');
+ assert.equal(EC.aggregateVerdict([{state:'FAIL'},{state:'NOT_EXECUTED'}],false),'P16_FAIL');
+});
+test('abort integrite (ecriture inattendue) n est pas etiquete operateur',()=>{
+ assert.equal(new GD.OperatorStop('abort','G','INTEGRITE:WRITE').message,'P16_ABORTED_BY_INTEGRITY_GUARD:WRITE');
+ assert.equal(new GD.OperatorStop('abort','G','OPERATEUR').message,'P16_ABORTED_BY_OPERATOR');
+ assert.equal(new GD.OperatorStop('abort','G').message,'P16_ABORTED_BY_OPERATOR');
+});
+test('komerce.ps1 : cause exacte du wrapper, preconditions XR explicites, XR independant de KM, priorSha',()=>{
+ const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../scripts/recette/local/komerce.ps1'),'utf8');
+ assert.match(s,/\[CAUSE\] exception=/);assert.match(s,/LOCAL_P16_ECO_OPEN_NEEDS_POLICY_FILE/);assert.match(s,/LOCAL_P16_ECO_OPEN_NEEDS_INTERACTIVE_CONSOLE/);
+ assert.match(s,/independant de la certification KM/);assert.match(s,/if\(\$xrRep\)\{/);
+ assert.match(s,/\$priorSha='[^']*51b36d018dd0c436702155d874996594bc27629c/);
+});

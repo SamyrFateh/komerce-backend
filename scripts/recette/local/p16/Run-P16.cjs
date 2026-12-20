@@ -479,14 +479,14 @@ async function main(){
    try{const {model,value}=await captureModel({page,market:p.market,timeoutMs:30000,act:()=>cockpit(p,true)});return {F:value,model};}
    catch(e){await failShot('P16.freshModel.'+(p.key||'G'));throw e;}},
   requireRt:()=>req(),
-  GUIDED,GR,ctl,anom,guardState,pushOverlay,stoppedNow:()=>ctl.stopped,setGuidedOp:o=>{guidedOp=o;pushOverlay();},
+  GUIDED,GR,ctl,anom,guardState,pushOverlay,stoppedNow:()=>ctl.stopped,runIdNow:()=>run&&run.runId,setGuidedOp:o=>{guidedOp=o;pushOverlay();},
   targetCheck,m06Unchanged:async()=>{const m=await m06Stats();return m===m06Before&&m06JournalDigest()===m06Journal0;},
   closeBrowser:async()=>{try{if(browser)await browser.close();}catch{}browser=null;ctx=null;page=null;}};
  if(GUIDED){report.guided={scenario:env.KOMERCE_P16_GUIDED_SCENARIO||'A',slowMo:SLOWMO,pauseMs:GR.TIMING.pauseMs};detachKeys=GR.attachKeys(ctl);anom.setDir(dir);ctl.onChange(()=>{pushOverlay();if(ctl.stopped){report.guided.stopped=ctl.reason;H.closeBrowser();}});}
  if(ECO_OPEN&&!GUIDED)detachKeys=GR.attachKeys(ctl);
  const lots=require('./Lots-P16.cjs');
  if(ECO_OPEN){log('LOT','=== eco-open-proof '+ECO_OPEN+' ===');try{const EOP=require('./Eco-Open-Proof.cjs'),io=await EOP.makeRunnerIO(H,{code:ECO_OPEN,policyFile:(()=>{try{return JSON.parse(fs.readFileSync(env.KOMERCE_P16_ECO_POLICY_FILE,'utf8'));}catch{return null;}})()}).init();const res=await EOP.runEcoOpenProof(io,{code:ECO_OPEN});for(const r of res.rows)report.rows.push(r);for(const r of res.reserves)addReserve(r.reason,r.detail);report.ecoOpen=res.status;}catch(e){const r=reasonOf(e);report.rows.push({id:'P16.4-ECO-OPEN.LOT',lot:'P16.4-ECO-OPEN',state:e.blocked?'BLOCKED':'FAIL',reason:r});log('FAIL',r);}save();}
- else if(GUIDED){log('LOT','=== ECO KM guide (scenario '+report.guided.scenario+') ===');try{await require('./Guided-Eco.cjs').runGuidedEco(H);}catch(e){const r=reasonOf(e);report.rows.push({id:'P16.4-ECO-G.LOT',lot:'P16.4-ECO-G',state:e.operatorStop?'NOT_EXECUTED':e.blocked?'BLOCKED':'FAIL',reason:r});log('FAIL',r);}save();}
+ else if(GUIDED){log('LOT','=== ECO KM guide (scenario '+report.guided.scenario+') ===');try{await require('./Guided-Eco.cjs').runGuidedEco(H);}catch(e){const r=reasonOf(e);report.rows.push({id:'P16.4-ECO-G.LOT',lot:'P16.4-ECO-G',state:e.operatorStop?'NOT_EXECUTED':e.blocked?'BLOCKED':'FAIL',reason:r});log(e.operatorStop?'NOT_EXECUTED':e.blocked?'BLOCKED':'FAIL',r);}save();}
  else for(const lot of ['P16.3','P16.4','P16.4-ECO','P16.4-ERGO','P16.4-LOC','P16.5','P16.6','P16.7'])if(STEPS.includes(lot)){log('LOT','=== '+lot+' ===');try{await lots[lot==='P16.4-ECO'?'run4Eco':lot==='P16.4-ERGO'?'run4Ergo':lot==='P16.4-LOC'?'run4Loc':'run'+lot.replace('P16.','')](H);}catch(e){const r=reasonOf(e);report.rows.push({id:lot+'.LOT',lot,state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL',lot+' — '+r);await failShot(lot+'.LOT');}save();}
  await targetCheck();
 }
@@ -512,13 +512,13 @@ async function finalize(){
  const okRow=x=>['PASS','ACQUIS'].includes(x.state);
  const lotOf=x=>x.lot||(x.id.match(/^(P16\.\d)/)||[])[1]||'P16.2';
  const lotsSel=STEPS;report.lotVerdicts={};
- for(const l of lotsSel){const rr=rows.filter(x=>lotOf(x)===l&&!/^P16\.(2\.PG|2\.M06|UI)\./.test(x.id));
+ for(const l of lotsSel){const rr=rows.filter(x=>(lotOf(x)===l||String(lotOf(x)).startsWith(l+'-'))&&!/^P16\.(2\.PG|2\.M06|UI)\./.test(x.id));
   const bad=rr.filter(x=>x.state==='FAIL'||x.state==='BLOCKED'),res=rr.filter(x=>x.state==='RESERVE');
   report.lotVerdicts[l]=!rr.length?'NOT_RUN':bad.length?(bad.some(x=>x.state==='FAIL')?'FAIL':'BLOCKED'):rr.some(x=>x.state==='NOT_EXECUTED')?'NOT_EXECUTED':res.length?'RESERVES':'PASS';}
  if(STEPS.includes('P16.2')&&gestes.length!==20&&report.lotVerdicts['P16.2']==='PASS')report.lotVerdicts['P16.2']='NOT_PROVEN';
  const ok=MODE!=='readback'&&Object.values(report.lotVerdicts).every(v=>v==='PASS')&&rows.filter(x=>x.id.startsWith('P16.2.PG')||x.id.startsWith('P16.2.M06')).every(okRow)&&!report.networkBlocked.length&&!report.fatal;
  report.evidence=gd.evidenceSummary(rows,{runId:run&&run.runId});
- report.verdict=ok?'P16_PASS':'P16_NOT_PROVEN';report.summary={rows:rows.length,pass:cnt('PASS'),acquis:cnt('ACQUIS'),reserve:cnt('RESERVE'),fail:cnt('FAIL'),blocked:cnt('BLOCKED'),notExecuted:cnt('NOT_EXECUTED')};
+ report.verdict=ec.aggregateVerdict(rows,ok);report.summary={rows:rows.length,pass:cnt('PASS'),acquis:cnt('ACQUIS'),reserve:cnt('RESERVE'),fail:cnt('FAIL'),blocked:cnt('BLOCKED'),notExecuted:cnt('NOT_EXECUTED')};
  try{fs.writeFileSync(path.join(dir,'P16-consolidated.json'),JSON.stringify({verdict:report.verdict,lotVerdicts:report.lotVerdicts,summary:report.summary,reserves:report.reserves,notPass:rows.filter(x=>!okRow(x)).map(x=>({id:x.id,state:x.state,reason:x.reason})),target:report.target,checkpointFile:storeFile},null,2));}catch{}
  save();
  console.log(JSON.stringify({verdict:report.verdict,lots:report.lotVerdicts,...report.summary,networkBlocked:report.networkBlocked.length,reserves:report.reserves,failed:rows.filter(x=>['FAIL','BLOCKED','RESERVE'].includes(x.state)).map(x=>({id:x.id,state:x.state,reason:x.reason})),report:dir&&path.join(dir,'report.json'),checkpoints:storeFile,certified:false},null,2));

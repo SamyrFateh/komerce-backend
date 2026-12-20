@@ -64,3 +64,11 @@ test('navigation du runner : beforeunload accepte seulement hors brouillon humai
  const src=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../scripts/recette/local/p16/Run-P16.cjs'),'utf8');
  assert.match(src,/P16_USER_DRAFT_IN_PROGRESS/);assert.match(src,/d\.type\(\)==='beforeunload'/);assert.match(src,/e\.isTrusted/);
 });
+test('draftNodeVerdict : meme element / reconstruit / disparu',()=>{
+ const ER=require('../../scripts/recette/local/p16/Ergo-Review.cjs');
+ const b={count:1,items:[{mark:'M:0',placeholder:'p',name:'n'}]};
+ assert.equal(ER.draftNodeVerdict(b,{count:1,items:[{mark:'M:0',value:'v'}],original:{connected:true}},'v').node,'SAME_ELEMENT');
+ const r=ER.draftNodeVerdict(b,{count:1,items:[{mark:null,value:'',touched:false}],original:{connected:false}},'v');
+ assert.equal(r.node,'REBUILT');assert.equal(r.restored,false);assert.equal(r.originalConnected,false);
+ assert.equal(ER.draftNodeVerdict(b,{count:0},'v').node,'FIELD_GONE_AFTER');
+});

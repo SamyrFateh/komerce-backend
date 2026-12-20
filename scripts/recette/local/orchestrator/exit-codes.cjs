@@ -15,5 +15,11 @@ function exitCodeFor({rows=[],certifiedOk=false,fatal=false}){
  if(rows.some(r=>r.state==='BLOCKED'))return EXIT.BLOCKED;
  return certifiedOk?EXIT.CERTIFIED:EXIT.NOT_PROVEN;
 }
+/** Verdict agrege = pire etat : un seul FAIL => P16_FAIL ; BLOCKED => P16_BLOCKED ; sinon PASS si certifiedOk, sinon NOT_PROVEN. */
+function aggregateVerdict(rows,certifiedOk){
+ if((rows||[]).some(r=>r.state==='FAIL'))return 'P16_FAIL';
+ if((rows||[]).some(r=>r.state==='BLOCKED'))return 'P16_BLOCKED';
+ return certifiedOk?'P16_PASS':'P16_NOT_PROVEN';
+}
 const NAME=Object.fromEntries(Object.entries(EXIT).map(([k,v])=>[v,k]));
-module.exports={EXIT,NAME,exitCodeFor};
+module.exports={EXIT,NAME,exitCodeFor,aggregateVerdict};

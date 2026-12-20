@@ -36,7 +36,7 @@ async function runGuidedEco(H){
    if(op&&op.confirm){console.log('>>> CONFIRMATION EXPLICITE REQUISE pour '+op.eco+' : [c] confirmer, [s] sauter, [q] arreter (ou boutons de l\'overlay)');return ctl.confirm({id:info.id});}
    return 'confirm';}};
  const cap=async n=>{try{await H.page().screenshot({path:path.join(H.dir(),LG+'.'+n+'.png'),animations:'disabled',timeout:10000});}catch{}};
- const stopIfNeeded=()=>{if(ECO.abortDecision({stopped:ctl.stopped,reconciling:S.reconciling>0})==='ABORT_NOW')throw new GD.OperatorStop('abort','GUIDED');};
+ const stopIfNeeded=()=>{if(ECO.abortDecision({stopped:ctl.stopped,reconciling:S.reconciling>0})==='ABORT_NOW')throw new GD.OperatorStop('abort','GUIDED',ctl.reason);};
  async function measureAll(){const out={doc:{sw:0,cw:1},forms:[]};
   for(const f of H.page().frames()){try{const m=await f.evaluate(MEASURE);if(m.doc.sw-m.doc.cw>out.doc.sw-out.doc.cw)out.doc=m.doc;out.forms.push(...m.forms);}catch{}}return out;}
  async function overflow(label,vp){try{for(const f of GR.overflowFindings(await measureAll(),{viewport:vp,step:label}))anom.add(f);}catch{}}
@@ -200,16 +200,24 @@ async function runGuidedEco(H){
   if(!(await d.evaluate(n=>n.open)))await d.locator('xpath=./summary').click();
   return d.locator('form').first();
  }
+ const latestSimAttestation=async()=>{const b=sc.validations.simulation.evidence_ref,rows=await q("SELECT step_key,justification,evidence_ref,observed,recorded_at FROM market_eco_step_validations WHERE market_id=$1 AND step_key='simulation' AND (evidence_ref=$2 OR evidence_ref LIKE $3) ORDER BY recorded_at DESC",[mid,b,b+'-%']);return rows.find(r=>ECO.simulationAttestationValid({validation:r,simCp:H.store().entries[LG+'.KM.ECO_SIMULATION']}).ok)||rows[0]||null;};
  async function validationSpec(key,eco){
   const v=sc.validations[key],ref=R('ECO_STEP_'+key);
+  // ECO.07 : la re-attestation apres simulation reelle porte une reference NOUVELLE (base + run) ; une ligne anterieure a la simulation reste intacte (append-only) et ne vaut jamais preuve.
+  const simCp=()=>H.store().entries[LG+'.KM.ECO_SIMULATION'];
+  const baseRef=v.evidence_ref,newRef=key==='simulation'?ECO.simulationAttestationRef(baseRef,H.runIdNow&&H.runIdNow()):baseRef;
+  const readSim=async()=>{const rows=await q("SELECT step_key,justification,evidence_ref,observed,recorded_at FROM market_eco_step_validations WHERE market_id=$1 AND step_key='simulation' AND (evidence_ref=$2 OR evidence_ref LIKE $3) ORDER BY recorded_at DESC",[mid,baseRef,baseRef+'-%']);return rows.find(r=>ECO.simulationAttestationValid({validation:r,simCp:simCp()}).ok)||null;};
+  const readOk=()=>key==='simulation'?readSim():readVal(key,baseRef);
   return spec('ECO_STEP_VALIDATION_'+key,ref,{
-   reconcile:async()=>{const r=await readVal(key,v.evidence_ref);if(r&&key==='simulation'&&!ECO.simulationAttestationValid({validation:r,simCp:H.store().entries[LG+'.KM.ECO_SIMULATION']}).ok)return null;return r&&{market:'KM',step:key,recorded_at:String(r.recorded_at)};},
+   reconcile:async()=>{const r=await readOk();return r&&{market:'KM',step:key,recorded_at:String(r.recorded_at),evidence_ref:r.evidence_ref};},
    native:{open:async()=>{await H.ensureBrowser();H.cur.market='KM';const F=await H.cockpit(p,true);await F.locator('nav.kmc-v13-nav button',{hasText:'Vue d’ensemble'}).first().click();
-     form=await openStepForm(F,eco,v,LG+'.KM.ECO_STEP_VALIDATION_'+key);await fill(form.locator('[name=justification]'),v.justification);await fill(form.locator('[name=evidence_ref]'),v.evidence_ref);await cap(eco+'.'+key+'.avant');},
+     form=await openStepForm(F,eco,v,LG+'.KM.ECO_STEP_VALIDATION_'+key);await fill(form.locator('[name=justification]'),v.justification);await fill(form.locator('[name=evidence_ref]'),newRef);await cap(eco+'.'+key+'.avant');},
      submit:()=>H.submit(form,'Valider cette étape',/\/eco-validations$/)},
-   verify:async()=>{const r=await readVal(key,v.evidence_ref);H.check(r&&r.justification===v.justification.trim(),'P16_ECO_VALIDATION_PG_MISSING');const lp=H.lastPost();
+   verify:async()=>{const r=await readVal(key,newRef);H.check(r&&r.justification===v.justification.trim(),'P16_ECO_VALIDATION_PG_MISSING');
+    if(key==='simulation')H.check(ECO.simulationAttestationValid({validation:r,simCp:simCp()}).ok,'P16_ECO_ATTESTATION_BEFORE_SIMULATION');
+    const lp=H.lastPost();
     if(lp&&/eco-validations$/.test(lp.path)){const m=GD.postedMatches(lp.body,r,[['justification','justification'],['evidence_ref','evidence_ref']]);H.check(m.ok&&lp.body.step===key,m.reason||'P16_ECO_STEP_POSTED_MISMATCH');}
-    H.report.guidedReads.push({id:LG+'.KM.'+key,observed:r.observed||null});await cap(eco+'.'+key+'.apres');return {market:'KM',step:key,recorded_at:String(r.recorded_at)};},
+    H.report.guidedReads.push({id:LG+'.KM.'+key,observed:r.observed||null});await cap(eco+'.'+key+'.apres');return {market:'KM',step:key,recorded_at:String(r.recorded_at),evidence_ref:newRef};},
    pgMsg:'validation relue en PG (corps poste = ligne persistee) ; valeurs observees conservees dans guidedReads'});
  }
  const ck=k=>{const e=H.store().entries[LG+'.KM.'+k];return Boolean(e&&e.proof&&e.proof.fields&&e.proof.fields.verified===true&&e.proof.fields.http===200&&e.proof.fields.uiObserved===true);};
@@ -231,7 +239,7 @@ async function runGuidedEco(H){
    if(key==='simulation'){
     await simulation();
     // ECO.07 : une attestation obtenue sans simulation observee prealable est invalidee dans le registre (historique archive, jamais efface en PG)
-    const inv=ECO.reconcileSimulationAttestation(H.store(),{lot:LG,market:'KM',validation:await readVal('simulation',sc.validations.simulation.evidence_ref)});
+    const inv=ECO.reconcileSimulationAttestation(H.store(),{lot:LG,market:'KM',validation:await latestSimAttestation()});
     if(inv.invalidated.length){H.saveStore();(H.report.invalidated=H.report.invalidated||[]).push(...inv.invalidated.map(id=>({id,reason:inv.reason})));anom.add({step:LG+'.KM.ECO_STEP_VALIDATION_simulation',severity:'MAJEUR',kind:'STEP_FAILED',evidence:'attestation ECO.07 invalidee dans le registre : '+inv.reason});}
     if(!S.ok.ECO_SIMULATION&&!ck('ECO_SIMULATION')){HALT.trip('P16_PREREQ_'+LG+'.KM.ECO_SIMULATION');}
    }

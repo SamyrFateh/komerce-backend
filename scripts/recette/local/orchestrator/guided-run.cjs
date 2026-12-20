@@ -19,7 +19,7 @@ function createController({sleep=ms=>new Promise(r=>setTimeout(r,ms)),slice=TIMI
  let state='running',reason=null,waiters=[],pending=null;const subs=[];
  const emit=()=>{for(const f of subs){try{f(state,reason);}catch{}}};
  const wake=()=>{const w=waiters;waiters=[];for(const r of w)r();};
- const stopErr=()=>new OperatorStop('abort','GUIDED');
+ const stopErr=()=>new OperatorStop('abort','GUIDED',reason);
  const api={
   get state(){return state;},get stopped(){return state==='stopped';},get paused(){return state==='paused';},get reason(){return reason;},
   get awaitingConfirm(){return pending?pending.info:null;},

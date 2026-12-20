@@ -146,6 +146,10 @@ function simulationAttestationValid({validation,simCp}){
  if(!Number.isFinite(t)||!Number.isFinite(o)||t<o)return {ok:false,reason:'P16_ECO_ATTESTATION_BEFORE_SIMULATION'};
  return {ok:true};
 }
+/** ECO.07 : reference de preuve de la re-attestation apres simulation reelle = base + suffixe court du run ; l'ancienne ligne (anterieure) reste intacte, append-only. */
+function simulationAttestationRef(base,runId){const short=String(runId||'').replace(/[^A-Za-z0-9]/g,'').slice(-8)||'RUN';return String(base)+'-'+short;}
+/** Une ligne rejouee par idempotence (recorded:false) ne vaut jamais PASS pour une insertion attendue. */
+function idempotentReplayIsNotProof(rec){return !(rec&&rec.recorded===true);}
 function invalidateEntries(store,ids,{reason,at}){
  store.entries=store.entries||{};store.invalidations=store.invalidations||[];const done=[];
  for(const id of ids){const e=store.entries[id];if(!e)continue;store.invalidations.push({id,reason,at,entry:e});delete store.entries[id];done.push(id);}
@@ -178,4 +182,4 @@ function historyVerdict({count,backdated=0,duplicateVersions=0}){
 function createHalt(){let why=null;return {get why(){return why;},trip(r){if(!why)why=r;return why;},tripped(){return why!==null;},rowFor(id){return {id,state:'NOT_EXECUTED',reason:why||'P16_ECO_PRECONDITION_NOT_SATISFIED'};}};}
 /** Abort global : immediat, sauf reconciliation en vol (lecture PG qui doit aller a son terme avant l'arret). */
 function abortDecision({stopped,reconciling}){return stopped?(reconciling?'DEFER_UNTIL_RECONCILED':'ABORT_NOW'):'CONTINUE';}
-module.exports={simulationAttestationValid,invalidateEntries,reconcileSimulationAttestation,openingCorrelation,historyVerdict,createHalt,abortDecision,ASSIST,assistTarget,IDS,LOT,PARAMS,ATT,KEY_OF,ERGO_VIEWPORTS,ERGO_REQUIRED,order,policyParams,ownerUser,ownerMarkets,ownerGate,firstMissing,shape,judge,groupVerdict,classifyForm,ergoEvaluate};
+module.exports={simulationAttestationRef,idempotentReplayIsNotProof,simulationAttestationValid,invalidateEntries,reconcileSimulationAttestation,openingCorrelation,historyVerdict,createHalt,abortDecision,ASSIST,assistTarget,IDS,LOT,PARAMS,ATT,KEY_OF,ERGO_VIEWPORTS,ERGO_REQUIRED,order,policyParams,ownerUser,ownerMarkets,ownerGate,firstMissing,shape,judge,groupVerdict,classifyForm,ergoEvaluate};

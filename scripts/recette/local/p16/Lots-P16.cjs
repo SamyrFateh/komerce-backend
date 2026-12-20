@@ -66,7 +66,7 @@ async function step(H,s){
   fin('PASS',{pg:proof,http:res&&res.status,outcome:res&&res.outcome,checkpoint:'ENREGISTRE'});await H.pause();return proof;
  }catch(e){
   const r=H.reasonOf(e);
-  if(e.operatorStop||(H.stoppedNow&&H.stoppedNow())){H.stopped=e.operatorStop?r:'P16_ABORTED_BY_OPERATOR';fin('NOT_EXECUTED',{reason:H.stopped});log('NOT_EXECUTED',s.id+' — '+H.stopped+' (reprise possible depuis le dernier checkpoint)');return null;}
+  if(e.operatorStop||(H.stoppedNow&&H.stoppedNow())){H.stopped=e.operatorStop?r:(/^INTEGRITE:/.test(String(H.ctl&&H.ctl.reason||''))?'P16_ABORTED_BY_INTEGRITY_GUARD:'+String(H.ctl.reason).slice(10):'P16_ABORTED_BY_OPERATOR');fin('NOT_EXECUTED',{reason:H.stopped});log('NOT_EXECUTED',s.id+' — '+H.stopped+' (reprise possible depuis le dernier checkpoint)');return null;}
   if(e.blocked||/^P16_(NO_|FORM_ABSENT|COCKPIT|CENTER_NOT_NAV|NETWORK_SECTION|PREREQ|ACTOR)/.test(r)){fin('BLOCKED',{reason:r});log('BLOCKED',s.id+' — '+r);}
   else{fin('FAIL',{reason:r});log('FAIL',s.id+' — '+r);}
   return null;

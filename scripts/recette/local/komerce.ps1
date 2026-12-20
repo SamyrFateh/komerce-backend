@@ -87,16 +87,24 @@ try{
    if($EcoOpenMarket -ceq 'XR'){
     Write-Host '=== BLOC A (suite) : eco-open-proof sur le marche fictif XR (ECO.08 approbation, ECO.09 ouverture) ===' -ForegroundColor Cyan
     $tA1=Get-Date
+    # XR est independant de la certification KM : il tourne meme si KM a echoue sur une autre etape ; seules ses preconditions propres l arretent, explicitement.
+    $xrPre=@()
+    if(-not $EcoPolicyFile){$xrPre+='-EcoPolicyFile absent'}elseif(-not (Test-Path -LiteralPath $EcoPolicyFile)){$xrPre+=('-EcoPolicyFile introuvable : '+$EcoPolicyFile)}
+    if(-not [Environment]::UserInteractive -or [Console]::IsInputRedirected){$xrPre+='console non interactive'}
+    Write-Host ('[XR] etat KM (bloc A, indicatif, non bloquant) : '+$st.A) -ForegroundColor DarkGray
     try{
+     if($xrPre.Count){throw ('PRECONDITION XR non satisfaite : '+($xrPre -join ' ; '))}
      & $PSCommandPath p16 -Target P16 -Mode resume -Scope P16.4-ECO -Market KM -CandidateSha $ExpectedSha -EcoOpenProof -EcoPolicyFile $EcoPolicyFile;$ecX=$LASTEXITCODE
+     if($ecX -eq 1){Write-Host '[XR] le runner XR a echoue (voir [CAUSE]/[ROUGE] ci-dessus) : cause du wrapper, pas un verdict KM' -ForegroundColor Red}
      $dirs=@(Get-ChildItem -LiteralPath $cache -Directory -Filter 'p16-*' -ErrorAction SilentlyContinue|Where-Object{$_.LastWriteTime -ge $tA0}|Sort-Object LastWriteTime)
      $kmRep=($dirs|Where-Object{$_.LastWriteTime -lt $tA1}|Select-Object -Last 1);$xrRep=($dirs|Where-Object{$_.LastWriteTime -ge $tA1}|Select-Object -Last 1)
-     if($kmRep -and $xrRep){
-      $cb=(& $node (Join-Path $PSScriptRoot 'p16\Eco-Open-Proof.cjs') combine (Join-Path $kmRep.FullName 'report.json') (Join-Path $xrRep.FullName 'report.json'))|ConvertFrom-Json
+     if($xrRep){
+      $kmJson=$(if($kmRep){Join-Path $kmRep.FullName 'report.json'}else{Join-Path $cache 'absent-km-report.json'})
+      $cb=(& $node (Join-Path $PSScriptRoot 'p16\Eco-Open-Proof.cjs') combine $kmJson (Join-Path $xrRep.FullName 'report.json'))|ConvertFrom-Json
       $ecoA=[int]$cb.exit;if(@(20,30) -contains [int]$ec.A){$ecoA=[Math]::Max($ecoA,[int]$ec.A)}
       $ec.A=$ecoA;$st.A=(& $nm $ec.A)+' | ECO.08 (XR) : '+$cb.eco08+' | ECO.09 (XR) : '+$cb.eco09
-     }else{$ec.A=[Math]::Max([int]$ec.A,10);$st.A=(& $nm $ec.A)+' | rapports KM/XR introuvables : ECO.08/09 NOT_PROVEN'}
-    }catch{$ec.A=30;$st.A='BLOCKED ('+$_.Exception.Message+')'}
+     }else{$ec.A=[Math]::Max([int]$ec.A,10);$st.A=(& $nm $ec.A)+' | rapport XR introuvable (code sortie XR='+$ecX+') : ECO.08/09 NOT_PROVEN'}
+    }catch{$ec.A=[Math]::Max([int]$ec.A,30);$st.A='BLOCKED (XR : '+$_.Exception.Message+')';Write-Host ('[CAUSE] XR : '+$_.Exception.GetType().FullName+' | '+$_.Exception.Message) -ForegroundColor Red}
    }
   }
   if($sel -contains 'B'){
@@ -154,7 +162,7 @@ try{
   $pre=Join-Path $work 'pre.json';$pa=Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs'
   # 1. prevalidation : manifeste git base..candidat, syntaxe JS, derive du runtime (refus sans ecriture)
   # candidats precedents deja installes (8844eee, 37fb3323, 58febf2) : etat de depart legitime, la derive reste refusee
-  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c,8daca0e1fa154f15f6b5f7a3f28ad4d3555282e3,417995101980786d51b59379bf18a6ac65226a02,209553fd414cb7e3386643f30219e4c729a41722,72511af906e753f1010dd9e05b483c1b636a5f03'
+  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c,8daca0e1fa154f15f6b5f7a3f28ad4d3555282e3,417995101980786d51b59379bf18a6ac65226a02,209553fd414cb7e3386643f30219e4c729a41722,72511af906e753f1010dd9e05b483c1b636a5f03,51b36d018dd0c436702155d874996594bc27629c'
   $m=(& $node $orch candidate-manifest --repo $repo --base $baseSha --sha $ExpectedSha --prior $priorSha --out $pre)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $m.error) 'LOCAL_ECO_FINAL_MANIFEST_REFUSED'
   $pl=(& $node $pa plan --pre $pre --worktree $rt --payload $repo)|ConvertFrom-Json
   if($LASTEXITCODE -ne 0){if($pl.drift){Write-Host ('[ROUGE] fichiers du runtime differents de l etat de base attendu : '+($pl.drift -join ', '))};throw 'LOCAL_ECO_FINAL_RUNTIME_DRIFT'}
@@ -264,7 +272,9 @@ try{
   $psi.EnvironmentVariables.Clear()
   $okMode=(($m -ceq 'replay' -and $Only) -or ($m -ceq 'new' -and !$Only) -or ($m -ceq 'resume' -and !$Only) -or ($m -ceq 'readback'))
   Require $okMode 'LOCAL_P16_MODE_ONLY_MISMATCH'
-  Require (!$EcoOpenProof -or ($Scope -ceq 'P16.4-ECO' -and $Market -ceq 'KM' -and $m -ceq 'resume' -and !$Guided -and !$ErgoReview -and $EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile) -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected)) 'LOCAL_P16_ECO_OPEN_REQUIRES_RESUME_POLICY_FILE_CONSOLE'
+  Require (!$EcoOpenProof -or ($Scope -ceq 'P16.4-ECO' -and $Market -ceq 'KM' -and $m -ceq 'resume' -and !$Guided -and !$ErgoReview)) 'LOCAL_P16_ECO_OPEN_NEEDS_RESUME_SCOPE_KM'
+  Require (!$EcoOpenProof -or ($EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile))) 'LOCAL_P16_ECO_OPEN_NEEDS_POLICY_FILE'
+  Require (!$EcoOpenProof -or ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected)) 'LOCAL_P16_ECO_OPEN_NEEDS_INTERACTIVE_CONSOLE'
   Require (!$ErgoReview -or ($m -ceq 'readback' -and !$AuthorizeEcoWrite -and !$AuthorizeLocWrite -and !$Guided)) 'LOCAL_P16_ERGO_REVIEW_READONLY_ONLY'
   Require (!$Guided -or ($Scope -ceq 'P16.4-ECO' -and $Market -ceq 'KM' -and $m -ceq 'resume' -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected)) 'LOCAL_P16_GUIDED_REQUIRES_KM_ECO_RESUME_CONSOLE'
   Require ($Scope -cmatch '^(all|KM-A|KM-B|P16[.](?:[2-7]|4-ECO|4-ERGO|4-LOC)(,P16[.](?:[2-7]|4-ECO|4-ERGO|4-LOC))*)$') 'LOCAL_P16_SCOPE_INVALID'
@@ -491,8 +501,22 @@ try{
  Write-Host ('[RUNNER EXIT] '+$proc.ExitCode)
  exit $proc.ExitCode
 }catch{
- $message=$_.Exception.Message
- if($message -notmatch '^LOCAL_[A-Z0-9_]+$'){$message='LOCAL_WRAPPER_FAILED'}
+ $ex=$_.Exception;$message=$ex.Message;$rawMessage=$message
+ $preHints=@{
+  'LOCAL_P16_ECO_OPEN_NEEDS_RESUME_SCOPE_KM'='PRECONDITION : -EcoOpenProof exige -Scope P16.4-ECO -Market KM -Mode resume, sans -Guided ni -ErgoReview.'
+  'LOCAL_P16_ECO_OPEN_NEEDS_POLICY_FILE'='PRECONDITION : -EcoPolicyFile absent ou illisible (fichier proprietaire des parametres de politique requis pour ECO.08 XR).'
+  'LOCAL_P16_ECO_OPEN_NEEDS_INTERACTIVE_CONSOLE'='PRECONDITION : console non interactive (entree redirigee) ; relancer depuis une fenetre PowerShell ouverte par l operateur.'
+  'LOCAL_P16_GUIDED_REQUIRES_KM_ECO_RESUME_CONSOLE'='PRECONDITION : mode guide = KM, Scope P16.4-ECO, Mode resume et console interactive.'
+  'LOCAL_P16_POLICY_FILE_UNREADABLE'='PRECONDITION : -EcoPolicyFile introuvable.'
+  'LOCAL_P16_ERGO_REVIEW_READONLY_ONLY'='PRECONDITION : -ErgoReview est en lecture seule (Mode readback, aucune autorisation d ecriture, pas de -Guided).'
+ }
+ if($message -notmatch '^LOCAL_[A-Z0-9_]+$'){$message='LOCAL_WRAPPER_FAILED'
+  $ii=$_.InvocationInfo
+  Write-Host ('[CAUSE] exception='+$ex.GetType().FullName+' | message='+$rawMessage+' | errorId='+$_.FullyQualifiedErrorId+' | categorie='+$_.CategoryInfo.Category+' | code=0x'+('{0:X}' -f $ex.HResult)) -ForegroundColor Red
+  if($ii){Write-Host ('[CAUSE] position='+$ii.ScriptName+':'+$ii.ScriptLineNumber+' | commande='+$ii.MyCommand+' | ligne='+([string]$ii.Line).Trim()) -ForegroundColor Red}
+  if($_.ScriptStackTrace){Write-Host ('[CAUSE] pile='+(($_.ScriptStackTrace -split "`n"|Select-Object -First 4) -join ' <- ')) -ForegroundColor Red}
+  if($ex.InnerException){Write-Host ('[CAUSE] interne='+$ex.InnerException.GetType().FullName+' : '+$ex.InnerException.Message) -ForegroundColor Red}
+ }elseif($preHints.ContainsKey($message)){Write-Host ('[CAUSE] '+$preHints[$message]) -ForegroundColor Red}
  Write-Host ('[ROUGE] '+$message) -ForegroundColor Red
  exit 1
 }finally{
