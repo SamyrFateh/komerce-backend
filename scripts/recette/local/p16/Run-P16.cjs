@@ -17,6 +17,8 @@ const MODE=rsm.normalizeMode(env.KOMERCE_P16_MODE||(env.KOMERCE_P16_REPLAY==='1'
 const ONLY=(env.KOMERCE_P16_ONLY||'').split(',').filter(Boolean),REPLAY_SEQ=Number(env.KOMERCE_P16_REPLAY_SEQ||0);
 const MARKETS_SEL=(env.KOMERCE_P16_MARKETS||'KM').split(',').filter(Boolean),ACCEPT_INSTANCE=env.KOMERCE_P16_ACCEPT_INSTANCE||'',PIN_RUNTIME=env.KOMERCE_P16_PIN_RUNTIME==='1',ALLOW_CANONICAL=env.KOMERCE_P16_ALLOW_CANONICAL==='1',HISTORY_REPORT=env.KOMERCE_P16_HISTORY_REPORT||'';
 const WRITE_MARKETS=(env.KOMERCE_P16_WRITE_MARKETS||'KM').split(',').filter(Boolean);
+// Sequence courte eco-open-proof (marche fictif XR uniquement) : garde reseau propre, aucune autre ecriture navigateur
+const ECO_OPEN=env.KOMERCE_P16_ECO_OPEN==='XR'?'XR':'';
 // Mode automatique guide (ECO KM) : 800 ms entre gestes, pause 3 s, overlay, pause/reprise/arret ; modes existants inchanges
 const GUIDED=env.KOMERCE_P16_GUIDED==='1',GR=require('../orchestrator/guided-run.cjs'),ctl=GR.createController(),anom=GR.createAnomalies(),guardState={armed:[]};
 let detachKeys=null,guidedOp=null;
@@ -157,6 +159,7 @@ async function ensureBrowser(){
   const m=q.method();
   if(['GET','HEAD','OPTIONS'].includes(m)){if(u.pathname==='/api/admin/economic/executive'||/\/labels\/.*\/print$/.test(u.pathname)){report.networkBlocked.push({method:m,path:u.pathname});return r.abort();}return r.continue();}
   if(m==='POST'&&u.pathname==='/api/auth/login'&&loginOpen){loginOpen=false;return r.continue();}
+  if(ECO_OPEN){const g=require('./Eco-Open-Proof.cjs').browserWriteAllowed({method:m,pathname:u.pathname,armed:guardState.armed,code:ECO_OPEN});if(g.allow)return r.continue();report.networkBlocked.push({method:m,path:u.pathname,reason:g.reason});return r.abort();}
   // mode guide : liste blanche reseau (ecriture hors liste, autre marche ou lifecycle non arme = refus + arret integrite)
   if(GUIDED){const gq=GR.guardRequest({method:m,pathname:u.pathname,market:'KM',armed:guardState.armed});
    if(!gq.allow){report.networkBlocked.push({method:m,path:u.pathname,reason:gq.reason});anom.add({step:guidedOp||'-',severity:'BLOQUANT',kind:gq.kind,evidence:gq.reason});ctl.stop('INTEGRITE:'+gq.kind);return r.abort();}
@@ -480,8 +483,10 @@ async function main(){
   targetCheck,m06Unchanged:async()=>{const m=await m06Stats();return m===m06Before&&m06JournalDigest()===m06Journal0;},
   closeBrowser:async()=>{try{if(browser)await browser.close();}catch{}browser=null;ctx=null;page=null;}};
  if(GUIDED){report.guided={scenario:env.KOMERCE_P16_GUIDED_SCENARIO||'A',slowMo:SLOWMO,pauseMs:GR.TIMING.pauseMs};detachKeys=GR.attachKeys(ctl);anom.setDir(dir);ctl.onChange(()=>{pushOverlay();if(ctl.stopped){report.guided.stopped=ctl.reason;H.closeBrowser();}});}
+ if(ECO_OPEN&&!GUIDED)detachKeys=GR.attachKeys(ctl);
  const lots=require('./Lots-P16.cjs');
- if(GUIDED){log('LOT','=== ECO KM guide (scenario '+report.guided.scenario+') ===');try{await require('./Guided-Eco.cjs').runGuidedEco(H);}catch(e){const r=reasonOf(e);report.rows.push({id:'P16.4-ECO-G.LOT',lot:'P16.4-ECO-G',state:e.operatorStop?'NOT_EXECUTED':e.blocked?'BLOCKED':'FAIL',reason:r});log('FAIL',r);}save();}
+ if(ECO_OPEN){log('LOT','=== eco-open-proof '+ECO_OPEN+' ===');try{const EOP=require('./Eco-Open-Proof.cjs'),io=await EOP.makeRunnerIO(H,{code:ECO_OPEN,policyFile:(()=>{try{return JSON.parse(fs.readFileSync(env.KOMERCE_P16_ECO_POLICY_FILE,'utf8'));}catch{return null;}})()}).init();const res=await EOP.runEcoOpenProof(io,{code:ECO_OPEN});for(const r of res.rows)report.rows.push(r);for(const r of res.reserves)addReserve(r.reason,r.detail);report.ecoOpen=res.status;}catch(e){const r=reasonOf(e);report.rows.push({id:'P16.4-ECO-OPEN.LOT',lot:'P16.4-ECO-OPEN',state:e.blocked?'BLOCKED':'FAIL',reason:r});log('FAIL',r);}save();}
+ else if(GUIDED){log('LOT','=== ECO KM guide (scenario '+report.guided.scenario+') ===');try{await require('./Guided-Eco.cjs').runGuidedEco(H);}catch(e){const r=reasonOf(e);report.rows.push({id:'P16.4-ECO-G.LOT',lot:'P16.4-ECO-G',state:e.operatorStop?'NOT_EXECUTED':e.blocked?'BLOCKED':'FAIL',reason:r});log('FAIL',r);}save();}
  else for(const lot of ['P16.3','P16.4','P16.4-ECO','P16.4-ERGO','P16.4-LOC','P16.5','P16.6','P16.7'])if(STEPS.includes(lot)){log('LOT','=== '+lot+' ===');try{await lots[lot==='P16.4-ECO'?'run4Eco':lot==='P16.4-ERGO'?'run4Ergo':lot==='P16.4-LOC'?'run4Loc':'run'+lot.replace('P16.','')](H);}catch(e){const r=reasonOf(e);report.rows.push({id:lot+'.LOT',lot,state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL',lot+' — '+r);await failShot(lot+'.LOT');}save();}
  await targetCheck();
 }

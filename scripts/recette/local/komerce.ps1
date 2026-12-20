@@ -22,6 +22,8 @@ param(
  [switch]$Interactive,
  [switch]$Guided,
  [switch]$ErgoReview,
+ [switch]$EcoOpenProof,
+ [ValidatePattern('^(XR)?$')][string]$EcoOpenMarket='XR',
  [ValidatePattern('^$|^[a-z-]+=[^,=\s]+@[^,=\s]+(,[a-z-]+=[^,=\s]+@[^,=\s]+)*$')][string]$ErgoProfiles='',
  [ValidatePattern('^$|^[ABC](,[ABC])*$')][string]$Blocks='',
  [ValidateSet('A','C','D')][string]$GuidedScenario='A',
@@ -79,7 +81,23 @@ try{
   $nm={param($c)if($names.ContainsKey([int]$c)){$names[[int]$c]}else{'ERREUR_'+$c}}
   if($sel -contains 'A'){
    Write-Host '=== BLOC A : reprise ECO07-12 guidee (installation du candidat + qualification ECO, acquis relus, jamais rejoues) ===' -ForegroundColor Cyan
+   $tA0=Get-Date
    try{& $PSCommandPath eco-final -ExpectedSha $ExpectedSha -Market KM -Guided;$ec.A=$LASTEXITCODE;$st.A=(& $nm $ec.A)}catch{$ec.A=30;$st.A='BLOCKED ('+$_.Exception.Message+')'}
+   # ECO.08/ECO.09 : preuve sur le marche FICTIF (XR) ; KM n'est jamais ouvert ni ferme. Le statut ECO08/09 de A provient de cette sequence.
+   if($EcoOpenMarket -ceq 'XR'){
+    Write-Host '=== BLOC A (suite) : eco-open-proof sur le marche fictif XR (ECO.08 approbation, ECO.09 ouverture) ===' -ForegroundColor Cyan
+    $tA1=Get-Date
+    try{
+     & $PSCommandPath p16 -Target P16 -Mode resume -Scope P16.4-ECO -Market KM -CandidateSha $ExpectedSha -EcoOpenProof -EcoPolicyFile $EcoPolicyFile;$ecX=$LASTEXITCODE
+     $dirs=@(Get-ChildItem -LiteralPath $cache -Directory -Filter 'p16-*' -ErrorAction SilentlyContinue|Where-Object{$_.LastWriteTime -ge $tA0}|Sort-Object LastWriteTime)
+     $kmRep=($dirs|Where-Object{$_.LastWriteTime -lt $tA1}|Select-Object -Last 1);$xrRep=($dirs|Where-Object{$_.LastWriteTime -ge $tA1}|Select-Object -Last 1)
+     if($kmRep -and $xrRep){
+      $cb=(& $node (Join-Path $PSScriptRoot 'p16\Eco-Open-Proof.cjs') combine (Join-Path $kmRep.FullName 'report.json') (Join-Path $xrRep.FullName 'report.json'))|ConvertFrom-Json
+      $ecoA=[int]$cb.exit;if(@(20,30) -contains [int]$ec.A){$ecoA=[Math]::Max($ecoA,[int]$ec.A)}
+      $ec.A=$ecoA;$st.A=(& $nm $ec.A)+' | ECO.08 (XR) : '+$cb.eco08+' | ECO.09 (XR) : '+$cb.eco09
+     }else{$ec.A=[Math]::Max([int]$ec.A,10);$st.A=(& $nm $ec.A)+' | rapports KM/XR introuvables : ECO.08/09 NOT_PROVEN'}
+    }catch{$ec.A=30;$st.A='BLOCKED ('+$_.Exception.Message+')'}
+   }
   }
   if($sel -contains 'B'){
    # une ecriture LOC ne depend jamais d'un bloc A non certifie : sinon relecture PG seule (obligations LOC05/09/10/11/12 jugees sur la chaine correlee deja presente)
@@ -246,6 +264,7 @@ try{
   $psi.EnvironmentVariables.Clear()
   $okMode=(($m -ceq 'replay' -and $Only) -or ($m -ceq 'new' -and !$Only) -or ($m -ceq 'resume' -and !$Only) -or ($m -ceq 'readback'))
   Require $okMode 'LOCAL_P16_MODE_ONLY_MISMATCH'
+  Require (!$EcoOpenProof -or ($Scope -ceq 'P16.4-ECO' -and $Market -ceq 'KM' -and $m -ceq 'resume' -and !$Guided -and !$ErgoReview -and $EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile) -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected)) 'LOCAL_P16_ECO_OPEN_REQUIRES_RESUME_POLICY_FILE_CONSOLE'
   Require (!$ErgoReview -or ($m -ceq 'readback' -and !$AuthorizeEcoWrite -and !$AuthorizeLocWrite -and !$Guided)) 'LOCAL_P16_ERGO_REVIEW_READONLY_ONLY'
   Require (!$Guided -or ($Scope -ceq 'P16.4-ECO' -and $Market -ceq 'KM' -and $m -ceq 'resume' -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected)) 'LOCAL_P16_GUIDED_REQUIRES_KM_ECO_RESUME_CONSOLE'
   Require ($Scope -cmatch '^(all|KM-A|KM-B|P16[.](?:[2-7]|4-ECO|4-ERGO|4-LOC)(,P16[.](?:[2-7]|4-ECO|4-ERGO|4-LOC))*)$') 'LOCAL_P16_SCOPE_INVALID'
@@ -295,6 +314,7 @@ try{
   $psi.EnvironmentVariables['KOMERCE_P16_STEPBYSTEP']=$(if($StepByStep){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_PAUSE']=[string]$Pause
   $psi.EnvironmentVariables['KOMERCE_P16_SLOWMO']=$(if($Guided){'800'}else{[string]$SlowMo})
+  $psi.EnvironmentVariables['KOMERCE_P16_ECO_OPEN']=$(if($EcoOpenProof){'XR'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_GUIDED']=$(if($Guided){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_GUIDED_SCENARIO']=$GuidedScenario
   $psi.EnvironmentVariables['KOMERCE_P16_SUPERVISOR']=$sup

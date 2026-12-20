@@ -277,10 +277,11 @@ function openOutcome({lifecycle=null,buttonPresent=false,disabled=false,serverCo
  return {case:'PREPARATION_COMPLETE',state:'READY',acquis:false,openingExecuted:false};
 }
 /** ECO.12 : cloisonnement KM par l'UI native (selecteur de marche) + lecture PG des habilitations ; indeterminable => NOT_EXECUTED. */
-function isolationVerdict({selectorFound=null,marketOptions=[],foreignMemberships=null}={}){
+/** exempt : marches fictifs de recette explicitement attribues (XR, sequence eco-open-proof) ; jamais CM/CG/KM ni un marche reel. */
+function isolationVerdict({selectorFound=null,marketOptions=[],foreignMemberships=null,exempt=[]}={}){
  if(foreignMemberships==null)return {state:'NOT_EXECUTED',reason:'P16_ECO_ISOLATION_PG_UNREADABLE'};
  if(selectorFound===null)return {state:'NOT_EXECUTED',reason:'P16_ECO_ISOLATION_UI_NOT_OBSERVED'};
- const other=marketOptions.filter(v=>v&&!['KM','',undefined].includes(v)&&!/^(ALL|)$/.test(v));
+ const other=marketOptions.filter(v=>v&&!['KM','',undefined,...exempt].includes(v)&&!/^(ALL|)$/.test(v));
  if(other.length)return {state:'FAIL',reason:'P16_ECO_SCOPE_NOT_ISOLATED_UI:'+other.join(',')};
  if(foreignMemberships>0)return {state:'FAIL',reason:'P16_ECO_SCOPE_NOT_ISOLATED_PG:'+foreignMemberships};
  return {state:'PASS',readRefused:true,writeRefused:true,uiSelector:Boolean(selectorFound)};
