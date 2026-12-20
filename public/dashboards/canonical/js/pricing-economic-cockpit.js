@@ -1120,11 +1120,17 @@
       else if(active==='invoices')content.append(createV13Refacturation(doc,model,actions));
       else content.append(createV13Rules(doc,model,select));
     }
-    function select(key){active=key;render();if(typeof onTabChange==='function')onTabChange(key);}
+    function select(key){
+      const V=doc.defaultView&&doc.defaultView.KomerceV44Interaction;
+      if(key!==active&&V&&V.isDirty(content)&&!V.confirmLeave())return;
+      active=key;render();if(typeof onTabChange==='function')onTabChange(key);
+      if(V)V.enhanceSelects(content);
+    }
     for(const [key,label,description] of defs){
       const btn=el(doc,'button','kmc-v13-nav-button'+(key==='rules'?' kmc-v13-nav-extra':''),label);btn.type='button';btn.setAttribute('aria-label',label);btn.append(el(doc,'small','',description));btn.addEventListener('click',()=>select(key));tabs.push([key,btn]);nav.append(btn);
     }
     const assisted=Boolean(actions?.assist&&typeof actions.loadEcoJourney==='function');
+    {const V=doc.defaultView&&doc.defaultView.KomerceV44Interaction;if(V&&typeof MutationObserver==='function'&&doc.defaultView.MutationObserver)new doc.defaultView.MutationObserver(()=>V.enhanceSelects(content)).observe(content,{childList:true,subtree:true});}
     if(assisted)shell.append(content);else shell.append(nav,content);
     render();
     if(!assisted)return shell;

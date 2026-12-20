@@ -38,3 +38,9 @@ test('postes traites : Economie, Equipe et Reseau portent data-v44-grammar',()=>
  assert.match(js('market-team.js'),/dataset\.v44Grammar = 'gestion'/);
  assert.match(js('market-network.js'),/dataset\.v44Grammar = 'gestion'/);
 });
+test('modele d\'interaction commun : module charge avant les postes, garde de brouillon et atelier unique exposes',()=>{
+ const j=n=>fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/canonical/'+n),'utf8');
+ const m=j('js/v44-interaction.js');for(const k of ['createAtelier','enhanceSelects','actionButton','secondarySection','isDirty','beforeunload'])assert.ok(m.includes(k),k);
+ const h=j('index.html');assert.ok(h.indexOf('v44-interaction.js')>0&&h.indexOf('v44-interaction.js')<h.indexOf('market-team.js'));
+ assert.match(j('js/market-team.js'),/createAtelier/);assert.match(j('js/market-network.js'),/createAtelier/);
+});

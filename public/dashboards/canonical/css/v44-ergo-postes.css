@@ -53,3 +53,5 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) .kmc-autonomy-prices{margin-to
 [data-v44-grammar] .kmc-v7-metric,[data-v44-grammar] .kmc-v13-metric{min-height:76px;box-sizing:border-box}
 [data-v44-grammar] :is(input:not([type=checkbox]):not([type=radio]),select){min-height:40px}
 }
+@media (min-width:768px){[data-v44-grammar] .kmc-v44-select-search{display:block;width:100%;margin-bottom:4px;box-sizing:border-box}}
+@media (min-width:768px){[data-v44-grammar] .kmc-market-registry>.kmc-team-summary{margin-top:14px}[data-v44-grammar] .kmc-market-registry>.kmc-team-summary:first-child{margin-top:0}}

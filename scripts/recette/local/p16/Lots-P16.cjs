@@ -1001,7 +1001,7 @@ async function run5Network(H){
   let d=null;
   const sRc=mk(H,p,L,'RELAIS_CREATE',rName,'creation d\'un relais','Le relais est un point de retrait local rattache a un seul marche.','POST network/relais (network.create)',{shot:true,
    reconcile:async()=>{const r=await relRow();return r&&{id:r.id,name:r.name,market_id:r.market_id};},
-   ui:async()=>{await H.ensureBrowser();H.cur.market=p.market;const F=await findNetwork(H,p,'Ajouter un relais');const c=F.locator('xpath=//*[./strong[normalize-space()="Ajouter un relais"]]').first();
+   ui:async()=>{await H.ensureBrowser();H.cur.market=p.market;const F=await findNetwork(H,p,'+ Ajouter un relais');await F.getByRole('button',{name:'+ Ajouter un relais'}).click();const c=F.locator('xpath=//*[./strong[normalize-space()="Ajouter un relais"]]').first();
     await c.getByLabel('Nom du relais').fill(rName);await c.getByLabel('Agent responsable').fill('Agent P16');await c.getByLabel('Téléphone').fill(NETPHONE[p.key]);await c.getByLabel('Adresse').fill('Adresse recette P16');
     const isl=c.locator('[data-island-select]');if(await isl.count()){const o=(await isl.locator('option').evaluateAll(os=>os.map(x=>x.value))).filter(Boolean);if(!o.length)throw Object.assign(new Error('P16_NO_ISLAND_OPTION'),{p16:'P16_NO_ISLAND_OPTION'});await isl.selectOption(o[0]);}else{const z=c.getByLabel('Île / zone');if(await z.count())await z.fill('Recette P16');}
     return netSubmit(H,c.getByRole('button',{name:'Créer le relais'}));},
@@ -1019,7 +1019,7 @@ async function run5Network(H){
   await step(H,sRa);
   const sPc=mk(H,p,L,'PROVIDER_CREATE',vName,'creation d\'un prestataire','Le prestataire est un intervenant local rattache a un seul marche.','POST network/providers (provider.manage)',{shot:true,
    reconcile:async()=>{const r=await provRow();return r&&{id:r.id,name:r.name,market_id:r.market_id};},
-   ui:async()=>{await H.ensureBrowser();H.cur.market=p.market;const F=await findNetwork(H,p,'Ajouter un prestataire');const c=F.locator('xpath=//*[./strong[normalize-space()="Ajouter un prestataire"]]').first();
+   ui:async()=>{await H.ensureBrowser();H.cur.market=p.market;const F=await findNetwork(H,p,'+ Ajouter un prestataire');await F.getByRole('button',{name:'+ Ajouter un prestataire'}).click();const c=F.locator('xpath=//*[./strong[normalize-space()="Ajouter un prestataire"]]').first();
     await c.getByPlaceholder('Nom du prestataire').fill(vName);await c.getByPlaceholder('Téléphone').fill(NETPHONE[p.key]);return netSubmit(H,c.getByRole('button',{name:'Ajouter',exact:true}));},
    verify:async()=>{const r=await provRow();H.check(r&&String(r.market_id)===String(mid)&&['pending','active'].includes(r.status),'P16_PG_PROVIDER_MISMATCH');return {id:r.id,name:r.name,market_id:r.market_id};},pgMsg:'prestataire present (en attente d\'activation native) et rattache au marche'});
   const o3=await step(H,sPc);d=o3?null:'P16_PREREQ_'+sPc.id;

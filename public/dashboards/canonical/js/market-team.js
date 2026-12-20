@@ -243,14 +243,10 @@
     result.hidden = true;
     card.appendChild(result);
 
-    // Garde de brouillon : une invitation saisie mais non envoyee previent avant de quitter l'ecran (aucune ecriture).
     const draftNote = el('span', 'kmc-team-help', '');
     draftNote.setAttribute('aria-live', 'polite');
     row.appendChild(draftNote);
-    const isDraft = () => email.value.trim() !== '';
-    const leaveGuard = event => { if (isDraft() && card.isConnected) { event.preventDefault(); event.returnValue = ''; } };
-    global.addEventListener('beforeunload', leaveGuard);
-    email.addEventListener('input', () => { draftNote.textContent = isDraft() ? 'Brouillon non envoyé' : ''; });
+    email.addEventListener('input', () => { draftNote.textContent = email.value.trim() ? 'Brouillon non envoyé' : ''; });
 
     submit.addEventListener('click', async () => {
       const value = email.value.trim();
@@ -548,27 +544,10 @@
         open.type = 'button';
         bar.appendChild(open);
         registry.insertBefore(bar, registry.firstChild);
-        const atelier = el('aside', 'kmc-market-atelier');
-        atelier.setAttribute('aria-label', 'Atelier actif');
-        atelier.appendChild(el('h3', 'kmc-market-atelier-title', `Atelier · ${team.market.name || marketCode}`));
-        const slot = el('div', 'kmc-market-atelier-slot');
-        slot.appendChild(el('p', 'kmc-team-help', 'Choisissez une action dans le registre pour ouvrir son atelier ici.'));
-        atelier.appendChild(slot);
-        open.addEventListener('click', () => {
-          if (slot.querySelector('.kmc-team-invite')) return;
-          const invite = renderInvite(team, marketCode, refresh);
-          const close = el('button', 'kmc-workspace-action is-secondary', 'Fermer l’atelier');
-          close.type = 'button';
-          close.addEventListener('click', () => {
-            const email = slot.querySelector('input[type=email]');
-            if (email && email.value.trim() && !global.confirm('Abandonner l’invitation non envoyée ?')) return;
-            slot.replaceChildren(el('p', 'kmc-team-help', 'Choisissez une action dans le registre pour ouvrir son atelier ici.'));
-          });
-          slot.replaceChildren(invite, close);
-          const field = slot.querySelector('input[type=email]');
-          if (field) field.focus();
-        });
-        workbench.appendChild(atelier);
+        const V = global.KomerceV44Interaction;
+        const atelier = V.createAtelier({ title: `Atelier · ${team.market.name || marketCode}`, emptyText: 'Choisissez une action dans le registre pour ouvrir son atelier ici.' });
+        open.addEventListener('click', () => { atelier.open('invite', () => renderInvite(team, marketCode, refresh)); });
+        workbench.appendChild(atelier.element);
       }
       section.appendChild(workbench);
 
