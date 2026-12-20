@@ -102,4 +102,27 @@ function judgeLot(c){
  if(c.importLeak||c.customsLeak||c.hubLeak)return {state:'FAIL',reason:'P16_LOC_IMPORT_HUB_OR_CUSTOMS_COST_ON_LOCAL_CIRCUIT'};
  return {state:'PASS',detail:{offerId:c.offerId,lot:c.lot,importCost:'aucun (circuit local)'}};
 }
-module.exports={LOT,IDS,MATRIX,judge,judgeChain,judgeLot,cohabitation,order,score};
+/** Stock decremente UNE seule fois : mouvements de stock correles a la commande (concurrence, rejeu, annulation). m = [{orderId,offerId,kind:'DECREMENT'|'RESTORE',qty,key}] ; observed = false => RESERVE (aucun faux PASS). */
+function judgeStockOnce({orderId,offerId,qty,movements,observed=true,cancelled=false}){
+ if(!observed||!Array.isArray(movements))return {state:'RESERVE',reason:'P16_LOC_STOCK_MOVEMENTS_NOT_OBSERVED'};
+ const mine=movements.filter(m=>String(m.orderId)===String(orderId)&&String(m.offerId)===String(offerId));
+ if(movements.some(m=>String(m.orderId)===String(orderId)&&String(m.offerId)!==String(offerId)))return {state:'FAIL',reason:'P16_LOC_MOVEMENT_ON_UNCORRELATED_OFFER'};
+ const dec=mine.filter(m=>m.kind==='DECREMENT'),res=mine.filter(m=>m.kind==='RESTORE');
+ const keys=dec.map(m=>m.key).filter(k=>k!=null);
+ if(new Set(keys).size<keys.length)return {state:'FAIL',reason:'P16_LOC_REPLAY_DOUBLE_DECREMENT'};
+ const d=dec.reduce((a,m)=>a+Number(m.qty),0),r=res.reduce((a,m)=>a+Number(m.qty),0);
+ if(d>Number(qty))return {state:'FAIL',reason:'P16_LOC_CONCURRENT_DOUBLE_DECREMENT',detail:{decremented:d,qty:Number(qty)}};
+ if(r>d)return {state:'FAIL',reason:'P16_LOC_RESTORE_EXCEEDS_DECREMENT'};
+ if(cancelled&&d-r!==0&&d>0)return {state:'FAIL',reason:'P16_LOC_CANCEL_NOT_RESTORED_EXACTLY',detail:{decremented:d,restored:r}};
+ if(d===0)return {state:'RESERVE',reason:'P16_LOC_NO_DECREMENT_OBSERVED'};
+ return {state:'PASS',detail:{orderId,offerId,decremented:d,restored:r}};
+}
+/** LOC.12 : suspension PUIS reactivation de LA MEME offre, ordre chronologique observe (audit). a = [{offerId,action:'LOCAL_STOCK_HIDDEN'|'LOCAL_STOCK_EXPOSED',at}] */
+function judgeSuspension(offerId,a){
+ const x=(a||[]).filter(e=>String(e.offerId)===String(offerId)).sort((p,q)=>Date.parse(p.at)-Date.parse(q.at));
+ const h=x.find(e=>e.action==='LOCAL_STOCK_HIDDEN');
+ if(!h)return {state:'RESERVE',reason:'P16_LOC_SUSPEND_NOT_OBSERVED'};
+ const e=x.find(y=>y.action==='LOCAL_STOCK_EXPOSED'&&Date.parse(y.at)>Date.parse(h.at));
+ return e?{state:'PASS',detail:{offerId,hiddenAt:h.at,exposedAt:e.at}}:{state:'RESERVE',reason:'P16_LOC_REACTIVATE_NOT_OBSERVED'};
+}
+module.exports={judgeStockOnce,judgeSuspension,LOT,IDS,MATRIX,judge,judgeChain,judgeLot,cohabitation,order,score};
