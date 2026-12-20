@@ -44,3 +44,13 @@ test('modele d\'interaction commun : module charge avant les postes, garde de br
  const h=j('index.html');assert.ok(h.indexOf('v44-interaction.js')>0&&h.indexOf('v44-interaction.js')<h.indexOf('market-team.js'));
  assert.match(j('js/market-team.js'),/createAtelier/);assert.match(j('js/market-network.js'),/createAtelier/);
 });
+
+test('lot 5 : v44-postes.js charge apres v44-interaction, compose les 7 postes via bench et ne touche ni route ni droit', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync('public/dashboards/canonical/index.html', 'utf8');
+  assert.ok(html.indexOf('v44-interaction.js') < html.indexOf('v44-postes.js'));
+  const src = fs.readFileSync('public/dashboards/canonical/js/v44-postes.js', 'utf8');
+  for (const id of ['relais', 'hub', 'transitaire', 'finance', 'sourcing', 'groupe']) assert.ok(src.includes("id: '" + id + "'"));
+  assert.ok(!/fetch\(|XMLHttpRequest|\/api\//.test(src));
+  assert.ok(fs.readFileSync('public/dashboards/canonical/js/v44-interaction.js', 'utf8').includes('function bench('));
+});

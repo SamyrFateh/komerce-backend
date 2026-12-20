@@ -95,3 +95,23 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root:not([dat
 [data-v44-grammar] .kmc-market-atelier .kmc-users-invite-intro{display:flex;gap:12px;align-items:center}
 [data-v44-grammar] .kmc-market-atelier .kmc-users-invite-intro h2,[data-v44-grammar] .kmc-market-atelier .kmc-users-invite-card h2{font-size:18px;margin:0}
 }
+@media (min-width:768px){
+/* lot 5 : postes recomposes (registre / file a gauche, atelier a droite) */
+[data-v44-grammar][data-v44-bench]{margin-top:12px}
+[data-v44-grammar][data-v44-bench] .kmc-market-registry{display:flex;flex-direction:column;gap:12px}
+[data-v44-grammar][data-v44-bench] .kmc-market-atelier{background:#fff;border:1px solid #dce3e9;border-radius:10px;padding:16px;box-sizing:border-box}
+[data-v44-grammar][data-v44-bench] .kmc-market-atelier-slot>*+*{margin-top:12px}
+[data-v44-grammar][data-v44-bench][data-v44-showboth] #kmc-sourcing-panel-candidates[hidden],[data-v44-grammar][data-v44-bench][data-v44-showboth] #kmc-sourcing-panel-imports[hidden]{display:block!important}
+[data-v44-grammar][data-v44-bench][data-v44-poste=relais] .kmc-relay-execution-jumpbar{display:grid;grid-template-columns:1fr;gap:8px}
+[data-v44-grammar][data-v44-bench][data-v44-poste=relais] .kmc-relay-execution-jump{display:flex;justify-content:space-between;align-items:center;min-height:44px;box-sizing:border-box;padding:8px 12px}
+[data-v44-grammar][data-v44-bench][data-v44-poste=hub] .kmc-hub-po-v8-board{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+[data-v44-grammar][data-v44-bench][data-v44-poste=hub] .kmc-hub-po-v8-board.is-list{grid-template-columns:1fr}
+[data-v44-grammar][data-v44-bench][data-v44-poste=groupe]{grid-template-columns:minmax(0,1.4fr) minmax(380px,1fr)}
+}
+@media (min-width:768px){
+[data-v44-grammar][data-v44-bench] .kmc-market-atelier section.kmc-workspace-section-actions:not([hidden]),[data-v44-grammar][data-v44-bench] .kmc-market-atelier div.kmc-workspace-section-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+[data-v44-grammar][data-v44-bench] .kmc-market-atelier section.kmc-workspace-section-actions:not([hidden])>:is(h3,p,select,textarea){flex:1 1 100%;min-width:0;width:100%;box-sizing:border-box;writing-mode:horizontal-tb;margin:0}
+[data-v44-grammar][data-v44-bench] .kmc-market-atelier section.kmc-workspace-section-actions textarea{min-height:160px}
+[data-v44-grammar][data-v44-bench] .kmc-market-atelier .kmc-workspace-action,[data-v44-grammar][data-v44-bench] .kmc-market-atelier .kmc-workspace-nav-link{width:auto;min-width:0;white-space:normal}
+}
+@media (min-width:768px){[data-v44-bench] .kmc-market-atelier section.kmc-workspace-section-actions h3{font-size:18px;line-height:1.3}}

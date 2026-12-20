@@ -119,6 +119,45 @@
     return d;
   }
 
+
+  // --- poste natif recompose : registre / file a gauche, atelier unique a droite. Les noeuds natifs sont DEPLACES (jamais clones) :
+  // leurs gestionnaires, routes et habilitations restent intacts. Les declencheurs natifs (onglets, boutons) passent par la garde de brouillon.
+  function bench({ family = 'operations', title = 'Atelier', left = [], right = [], triggers = '', headingOf = null, narrow = false } = {}) {
+    const el0 = el('div', 'kmc-market-workbench');
+    el0.setAttribute('data-v44-grammar', family);
+    el0.setAttribute('data-v44-bench', '1');
+    if (!narrow) el0.setAttribute('data-v44-wide', '1');
+    const registry = el('div', 'kmc-market-registry');
+    registry.append(...left);
+    const aside = el('aside', 'kmc-market-atelier');
+    aside.setAttribute('aria-label', 'Atelier actif');
+    const heading = el('h3', 'kmc-market-atelier-title', title);
+    const slot = el('div', 'kmc-market-atelier-slot');
+    slot.append(...right);
+    aside.append(heading, slot);
+    el0.append(registry, aside);
+    const refresh = () => {
+      if (!headingOf) return;
+      const label = headingOf(slot);
+      heading.textContent = label ? title + ' · ' + label : title;
+    };
+    if (headingOf && global.MutationObserver) {
+      new global.MutationObserver(refresh).observe(slot, { attributes: true, attributeFilter: ['hidden'], subtree: true, childList: true });
+    }
+    refresh();
+    if (triggers) {
+      // capture : un changement d'atelier avec saisie non enregistree demande confirmation ; refus = rien ne bouge.
+      el0.addEventListener('click', e => {
+        const t = e.target && e.target.closest ? e.target.closest(triggers) : null;
+        if (!t || slot.contains(t)) return;
+        if (isDirty(slot) && !confirmLeave()) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+        markClean(slot);
+      }, true);
+    }
+    enhanceSelects(slot);
+    return { element: el0, registry, slot, heading, refresh, isDirty: () => isDirty(slot) };
+  }
+
   installGlobalGuard();
-  global.KomerceV44Interaction = Object.freeze({ actionButton, createAtelier, enhanceSelect, enhanceSelects, secondarySection, isDirty, markClean, confirmLeave, installGlobalGuard });
+  global.KomerceV44Interaction = Object.freeze({ bench, actionButton, createAtelier, enhanceSelect, enhanceSelects, secondarySection, isDirty, markClean, confirmLeave, installGlobalGuard });
 })(typeof window !== 'undefined' ? window : globalThis);
