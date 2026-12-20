@@ -93,3 +93,23 @@ test('mesures et comparaisons : debordement 1440/390, UI vs PG, HTTP',()=>{
  assert.equal(GR.compareUiPg('Budget 1 200 €',[['b','1200.0000']],{step:'s'}).length,0);assert.equal(GR.compareUiPg('Budget 900 €',[['b','1200']],{step:'s'})[0].kind,'UI_PG_MISMATCH');
  assert.equal(GR.classifyHttp(200,'/x',{step:'s'}),null);assert.equal(GR.classifyHttp(500,'/x',{step:'s'}).kind,'HTTP_ERROR_5XX');assert.equal(GR.classifyHttp(403,'/x',{step:'s'}).severity,'MINEUR');
 });
+test('ECO.09 : refus legitime = RESERVE sans acquis ; preparation complete ; ouverture effective seule ACQUIS',()=>{
+ const r=GR.openOutcome({lifecycle:'PROVISIONING',buttonPresent:true,disabled:true,gaps:'ecart X'});assert.equal(r.case,'REFUS_LEGITIME');assert.equal(r.state,'RESERVE');assert.equal(r.acquis,false);assert.match(r.reason,/REFUSED_LEGITIMATE/);
+ assert.equal(GR.openOutcome({lifecycle:'PROVISIONING',buttonPresent:false}).acquis,false);
+ const s=GR.openOutcome({lifecycle:'PROVISIONING',buttonPresent:true,serverCode:'MARKET_NOT_READY_FOR_ACTIVATION'});assert.equal(s.serverCode,'MARKET_NOT_READY_FOR_ACTIVATION');assert.match(s.reason,/:MARKET_NOT_READY/);assert.equal(s.acquis,false);
+ const p=GR.openOutcome({lifecycle:'PROVISIONING',buttonPresent:true,disabled:false});assert.equal(p.case,'PREPARATION_COMPLETE');assert.equal(p.acquis,false);assert.equal(p.openingExecuted,false);
+ const o=GR.openOutcome({lifecycle:'ACTIVE',buttonPresent:false});assert.equal(o.case,'OUVERTURE_EFFECTIVE');assert.equal(o.state,'ACQUIS');assert.equal(o.acquis,true);
+ // reprise : un refus n'a pas de checkpoint -> le juge ECO retombe sur RESERVE (retentee), jamais ACQUIS
+ const steps=ECO.IDS.map(id=>({id,status:'DONE'})),j={steps,progress:{},availability:{policy_approved:true},activation_control:{ready_for_activation:false,blocker_codes:['X']}};
+ const pg={policy:{complete:true,effectiveNotFuture:true,version:'v'},opened:false,adjustment:{},activationControlVerified:false};
+ const v=ECO.judge('ECO.09',{journey:j,pg});assert.equal(v.state,'RESERVE');assert.equal(v.detail.case,'REFUS_LEGITIME');
+});
+test('ECO.12 : cloisonnement par UI native + PG, aucun appel API direct ; indeterminable = NOT_EXECUTED',()=>{
+ assert.equal(GR.isolationVerdict({selectorFound:true,marketOptions:['KM'],foreignMemberships:0}).state,'PASS');
+ assert.equal(GR.isolationVerdict({selectorFound:false,marketOptions:[],foreignMemberships:0}).state,'PASS');
+ assert.match(GR.isolationVerdict({selectorFound:true,marketOptions:['KM','CM'],foreignMemberships:0}).reason,/NOT_ISOLATED_UI:CM/);
+ assert.match(GR.isolationVerdict({selectorFound:false,marketOptions:[],foreignMemberships:2}).reason,/NOT_ISOLATED_PG:2/);
+ assert.equal(GR.isolationVerdict({selectorFound:null,marketOptions:[],foreignMemberships:0}).state,'NOT_EXECUTED');
+ assert.equal(GR.isolationVerdict({selectorFound:true,marketOptions:['KM'],foreignMemberships:null}).reason,'P16_ECO_ISOLATION_PG_UNREADABLE');
+ const src=fs.readFileSync(path.join(L,'p16','Guided-Eco.cjs'),'utf8');assert.ok(!/ecoPost\(/.test(src));assert.ok(!/ctx\(\)\.request/.test(src));
+});

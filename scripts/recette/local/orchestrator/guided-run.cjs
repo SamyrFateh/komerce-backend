@@ -265,4 +265,21 @@ function classifyHttp(status,pathname,{step}){
  if(status<400)return null;
  return {step,severity:status>=500?'MAJEUR':'MINEUR',kind:status>=500?'HTTP_ERROR_5XX':'HTTP_ERROR_4XX',evidence:status+' '+pathname};
 }
-module.exports={TIMING,PREFIX,CODE_PREFIX,createController,attachKeys,SEVERITY,INTEGRITY_KINDS,createAnomalies,WHITELIST,guardRequest,validateScenario,assertDistinct,loadScenario,describeOps,consoleBanner,overlayPayload,overlayInitScript,overflowFindings,compareUiPg,classifyHttp};
+
+// ---------------------------------------------------------------- ECO.09 / ECO.12 : verdicts purs
+/** ECO.09 : trois etats distincts. Seule l'ouverture effective (ACTIVE relu en PG) est ACQUIS ; un refus n'a jamais de checkpoint acquis. */
+function openOutcome({lifecycle=null,buttonPresent=false,disabled=false,serverCode=null,gaps=''}={}){
+ if(lifecycle==='ACTIVE')return {case:'OUVERTURE_EFFECTIVE',state:'ACQUIS',acquis:true,openingExecuted:true};
+ if(serverCode||!buttonPresent||disabled){const code=serverCode?String(serverCode):null;return {case:'REFUS_LEGITIME',state:'RESERVE',acquis:false,openingExecuted:false,serverCode:code,gaps:String(gaps||'').slice(0,600),reason:'P16_ECO_ACTIVATION_REFUSED_LEGITIMATE'+(code?':'+code:'')};}
+ return {case:'PREPARATION_COMPLETE',state:'READY',acquis:false,openingExecuted:false};
+}
+/** ECO.12 : cloisonnement KM par l'UI native (selecteur de marche) + lecture PG des habilitations ; indeterminable => NOT_EXECUTED. */
+function isolationVerdict({selectorFound=null,marketOptions=[],foreignMemberships=null}={}){
+ if(foreignMemberships==null)return {state:'NOT_EXECUTED',reason:'P16_ECO_ISOLATION_PG_UNREADABLE'};
+ if(selectorFound===null)return {state:'NOT_EXECUTED',reason:'P16_ECO_ISOLATION_UI_NOT_OBSERVED'};
+ const other=marketOptions.filter(v=>v&&!['KM','',undefined].includes(v)&&!/^(ALL|)$/.test(v));
+ if(other.length)return {state:'FAIL',reason:'P16_ECO_SCOPE_NOT_ISOLATED_UI:'+other.join(',')};
+ if(foreignMemberships>0)return {state:'FAIL',reason:'P16_ECO_SCOPE_NOT_ISOLATED_PG:'+foreignMemberships};
+ return {state:'PASS',readRefused:true,writeRefused:true,uiSelector:Boolean(selectorFound)};
+}
+module.exports={openOutcome,isolationVerdict,TIMING,PREFIX,CODE_PREFIX,createController,attachKeys,SEVERITY,INTEGRITY_KINDS,createAnomalies,WHITELIST,guardRequest,validateScenario,assertDistinct,loadScenario,describeOps,consoleBanner,overlayPayload,overlayInitScript,overflowFindings,compareUiPg,classifyHttp};
