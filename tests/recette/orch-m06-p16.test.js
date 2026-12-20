@@ -65,7 +65,7 @@ test('bloc D branche dans v44-final, independant, opt-in ; priorSha complete ; r
  assert.match(ps,/if\(\$sel -contains 'D'\)\{/);assert.match(ps,/\$sel=if\(\$Blocks\)\{@\(\$Blocks\.Split\(','\)\)\}else\{@\('A','B','C'\)\}/);
  assert.match(ps,/\$ro=\(\$Mode -ceq 'readback'\)/);
  const prior=/\$priorSha='([^']+)'/.exec(ps)[1].split(',');
- for(const s of ['480db9dd08e80fa92da423137e1f13a7d8e12490','ad306cc07c259dae73e336bf936d97f55ce72f6c',SHA])assert.ok(prior.includes(s),s);
+ for(const s of ['480db9dd08e80fa92da423137e1f13a7d8e12490','ad306cc07c259dae73e336bf936d97f55ce72f6c','f8f1e5696a622d1f842a5699b7660cc51290f576',SHA])assert.ok(prior.includes(s),s);
  assert.match(handler,/LOCAL_M06_P16_WRITE_NOT_AUTHORIZED/);assert.match(ps,/LOCAL_M06_P16_RUNTIME_SUPERVISOR_COMMIT_MISMATCH/);assert.match(ps,/\$plD\.toApply -eq 0/);assert.match(handler,/\$mm=if\(\$Mode\)\{\$Mode\}else\{'readback'\}/);
  const d=fs.mkdtempSync(path.join(os.tmpdir(),'rb-'));fs.mkdirSync(path.join(d,'m06-on-p16-'+SHA.slice(0,9)));
  const snap=()=>JSON.stringify(fs.readdirSync(d,{recursive:true}).sort());const b=snap();
@@ -75,4 +75,14 @@ test('bloc D branche dans v44-final, independant, opt-in ; priorSha complete ; r
 });
 test('scanBound et targets : aucune substitution globale',()=>{
  assert.deepEqual(require(LOCAL+'/orchestrator/orch-cli.cjs').scanBound(),[]);
+});
+
+test('bloc D : controle SHA aligne (runtime epingle = registre, valeurs attendue/observee), submit sans bouton actif = BLOCKED avec detail',()=>{
+ const M=require('../../scripts/recette/local/orchestrator/m06-on-p16.cjs');const fsx=require('node:fs');
+ const cli=fsx.readFileSync(LOCAL+'/recipe-cli.js','utf8');const r=M.retarget(cli);
+ assert.equal(r.hits.SHA_RUNTIME_PIN,1);assert.equal(r.hits.SHA_RUNTIME_PIN_AFTER,1);assert.doesNotMatch(r.text,/check\(version\?\.commit===expectedSha/);
+ assert.match(r.text,/LOCAL_SHA_DRIFT:attendu='\+rt\+' observe=/);
+ assert.equal(M.runnerEnv({cacheRoot:'/c',sha:SHA,runtimeRoot:'/r'}).KOMERCE_RECIPE_RUNTIME_SHA,require(LOCAL+'/orchestrator/target-registry.cjs').getTarget('P16').sha);
+ assert.match(ps,/KOMERCE_RECIPE_RUNTIME_SHA'\]=\$tg\.sha/);
+ const run=fsx.readFileSync(LOCAL+'/p16/Run-P16.cjs','utf8');assert.match(run,/P16_SUBMIT_BUTTON_DISABLED/);assert.match(run,/aucune requete emise/);
 });

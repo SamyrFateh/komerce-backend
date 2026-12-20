@@ -67,8 +67,8 @@ async function step(H,s){
  }catch(e){
   const r=H.reasonOf(e);
   if(e.operatorStop||(H.stoppedNow&&H.stoppedNow())){H.stopped=e.operatorStop?r:(/^INTEGRITE:/.test(String(H.ctl&&H.ctl.reason||''))?'P16_ABORTED_BY_INTEGRITY_GUARD:'+String(H.ctl.reason).slice(10):'P16_ABORTED_BY_OPERATOR');fin('NOT_EXECUTED',{reason:H.stopped});log('NOT_EXECUTED',s.id+' — '+H.stopped+' (reprise possible depuis le dernier checkpoint)');return null;}
-  if(e.blocked||/^P16_(NO_|FORM_ABSENT|COCKPIT|CENTER_NOT_NAV|NETWORK_SECTION|PREREQ|ACTOR)/.test(r)){fin('BLOCKED',{reason:r});log('BLOCKED',s.id+' — '+r);}
-  else{fin('FAIL',{reason:r});log('FAIL',s.id+' — '+r);}
+  if(e.blocked||/^P16_(NO_|FORM_ABSENT|COCKPIT|CENTER_NOT_NAV|NETWORK_SECTION|PREREQ|ACTOR)/.test(r)){fin('BLOCKED',{reason:r,...(e.detail?{detail:e.detail}:{})});log('BLOCKED',s.id+' — '+r);}
+  else{fin('FAIL',{reason:r,...(e.detail?{detail:e.detail}:{})});log('FAIL',s.id+' — '+r);}
   return null;
  }
 }

@@ -25,6 +25,9 @@ function rules(){
  return [
   {id:'HTTP_PORT',re:new RegExp('(?<![0-9])'+m.http.port+'(?![0-9])','g'),to:String(p.http.port)},
   {id:'PG_DATABASE',re:new RegExp(esc(m.pg.database),'g'),to:p.pg.database},
+  // Le runtime P16 reste epingle (/health/version = sha du registre) : le candidat est prouve par manifeste + empreintes (package-apply plan, bloc C) ; le controle d'identite compare donc le runtime a son epingle, valeurs attendue et observee dans le message.
+  {id:'SHA_RUNTIME_PIN',re:/check\(version\?\.commit===expectedSha,'LOCAL_SHA_DRIFT'\);/g,to:"{const rt=process.env.KOMERCE_RECIPE_RUNTIME_SHA||expectedSha;check(version?.commit===rt,'LOCAL_SHA_DRIFT:attendu='+rt+' observe='+(version&&version.commit));}"},
+  {id:'SHA_RUNTIME_PIN_AFTER',re:/check\(after\.commit===identity\.sha,'LOCAL_SHA_DRIFT'\);/g,to:"{const rt=process.env.KOMERCE_RECIPE_RUNTIME_SHA||identity.sha;check(after.commit===rt,'LOCAL_SHA_DRIFT:attendu='+rt+' observe='+(after&&after.commit));}"},
   {id:'RUNTIME_DIR',re:/'komerce-runtime-main-'\s*\+\s*(?:identity|x)\.sha\.slice\(0,\s*9\)/g,to:JSON.stringify(p.runtime).replace(/"/g,"'")},
   {id:'RUNTIME_DIR_PREFIX',re:/komerce-runtime-main-/g,to:'komerce-runtime-p16-'},
   {id:'CHECKPOINTS',re:/m06-permanent-/g,to:CHECKPOINT_PREFIX},
@@ -79,6 +82,6 @@ function stepComplete(s){
 /** Candidate SHA is explicit; the registry pin is never silently reused for a candidate. */
 function runnerEnv({cacheRoot,sha,runtimeRoot}){
  const p=reg.getTarget('P16');
- return {KOMERCE_RECIPE_SHA:sha,KOMERCE_RECIPE_DB_FINGERPRINT:p.fingerprint,KOMERCE_RECIPE_CACHE:cacheFor(cacheRoot,sha),KOMERCE_RECIPE_RUNTIME:path.join(runtimeRoot,p.runtime)};
+ return {KOMERCE_RECIPE_SHA:sha,KOMERCE_RECIPE_RUNTIME_SHA:p.sha,KOMERCE_RECIPE_DB_FINGERPRINT:p.fingerprint,KOMERCE_RECIPE_CACHE:cacheFor(cacheRoot,sha),KOMERCE_RECIPE_RUNTIME:path.join(runtimeRoot,p.runtime)};
 }
 module.exports={FIXTURE_PREFIX,CHECKPOINT_PREFIX,COMMANDS,assertQualified,rules,retarget,residual,installLoader,inScope,cacheFor,checkpointDir,fixtureRef,stepComplete,runnerEnv};

@@ -280,10 +280,14 @@ async function submit(form,btnText,urlRe){
  const yieldOverlay=h=>page.evaluate(x=>{if(window.__recetteGuideYield)window.__recetteGuideYield(x);},h).catch(()=>{});
  const btn=form.locator('button[type=submit]',{hasText:btnText}).first();
  await btn.scrollIntoViewIfNeeded({timeout:10000}).catch(()=>{});await yieldOverlay(true);
- let resp;
+ let resp;const seen=[],onRes=r=>{const q=r.request();if(!['GET','HEAD','OPTIONS'].includes(q.method()))seen.push(q.method()+' '+new URL(r.url()).pathname+' -> '+r.status());};
+ // bouton inactif = aucune requete possible : constat explicite (la revue embarquee du cockpit est en qualification seule), jamais un clic dans le vide
+ const any=(await btn.count())?btn:form.locator('button[type=submit]').first();
+ if((await any.count())&&await any.isDisabled({timeout:2000}).catch(()=>false)){await yieldOverlay(false);throw Object.assign(new Error('P16_SUBMIT_BUTTON_DISABLED'),{p16:'P16_SUBMIT_BUTTON_DISABLED',blocked:true,detail:{button:(await any.innerText().catch(()=>'')).replace(/\s+/g,' ').trim().slice(0,80),disabled:true,routeAttendue:String(urlRe),observe:'aucune requete emise',lecture:'le geste natif de ce formulaire est desactive par le front (arbitrage proprietaire)'}});}
+ page.on('response',onRes);
  try{[resp]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&urlRe.test(new URL(r.url()).pathname),{timeout:30000}),btn.click({timeout:15000})]);}
- catch(e){throw Object.assign(new Error('P16_SUBMIT_NOT_CONFIRMED_BY_HTTP_READBACK_REQUIRED: '+String(e.message||e).split('\n')[0].slice(0,160)),{p16:'P16_SUBMIT_NOT_CONFIRMED_BY_HTTP_READBACK_REQUIRED'});}
- finally{await yieldOverlay(false);}
+ catch(e){throw Object.assign(new Error('P16_SUBMIT_NOT_CONFIRMED_BY_HTTP_READBACK_REQUIRED: '+String(e.message||e).split('\n')[0].slice(0,160)),{p16:'P16_SUBMIT_NOT_CONFIRMED_BY_HTTP_READBACK_REQUIRED',detail:{routeAttendue:String(urlRe),observe:seen.length?seen.slice(0,5):'aucune requete emise',erreur:String(e.message||e).split('\n')[0].slice(0,160)}});}
+ finally{page.off('response',onRes);await yieldOverlay(false);}
  const status=resp.status();let body=null;try{body=await resp.json();}catch{}
  check(status>=200&&status<=201,'P16_HTTP_'+status+(body&&body.code?'_'+String(body.code).slice(0,40):''));
  return {status,outcome:body?.outcome||null};
