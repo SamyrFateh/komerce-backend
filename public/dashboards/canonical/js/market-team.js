@@ -209,13 +209,22 @@
     rights.appendChild(rightsBody);
     card.appendChild(rights);
 
-    const submit = el('button', 'kmc-workspace-action', 'Inviter');
+    const submit = el('button', 'kmc-workspace-action', 'Inviter ce collaborateur');
     submit.type = 'button';
     row.appendChild(submit);
 
     const result = el('div', 'kmc-team-invite-result');
     result.hidden = true;
     card.appendChild(result);
+
+    // Garde de brouillon : une invitation saisie mais non envoyee previent avant de quitter l'ecran (aucune ecriture).
+    const draftNote = el('span', 'kmc-team-help', '');
+    draftNote.setAttribute('aria-live', 'polite');
+    row.appendChild(draftNote);
+    const isDraft = () => email.value.trim() !== '';
+    const leaveGuard = event => { if (isDraft() && card.isConnected) { event.preventDefault(); event.returnValue = ''; } };
+    global.addEventListener('beforeunload', leaveGuard);
+    email.addEventListener('input', () => { draftNote.textContent = isDraft() ? 'Brouillon non envoyé' : ''; });
 
     submit.addEventListener('click', async () => {
       const value = email.value.trim();
@@ -263,13 +272,14 @@
         result.appendChild(linkRow);
         result.hidden = false;
         email.value = '';
+        draftNote.textContent = '';
         await refresh({ preserveResult: true });
       } catch (error) {
         result.replaceChildren(el('strong', '', error.message), el('span', 'kmc-team-help', error.code || 'Invitation refusée par le serveur.'));
         result.hidden = false;
       } finally {
         submit.disabled = false;
-        submit.textContent = 'Inviter';
+        submit.textContent = 'Inviter ce collaborateur';
       }
     });
 
@@ -500,18 +510,30 @@
         await mountTeam();
       };
 
-      const invite = renderInvite(team, marketCode, refresh);
-      if (invite) section.appendChild(invite);
-
-      section.appendChild(renderMemberDirectory(team, marketCode, refresh));
+      // Grammaire V44 (gestion) : registre (membres, invitations) + un seul atelier actif (invitation), meme marche herite.
+      const workbench = el('div', 'kmc-market-workbench');
+      workbench.dataset.v44Grammar = 'gestion';
+      const registry = el('div', 'kmc-market-registry');
+      registry.appendChild(renderMemberDirectory(team, marketCode, refresh));
 
       const pending = (team.invitations || []).filter(invitation => invitation.status === 'PENDING');
       if (pending.length) {
         const pendingList = el('div', 'kmc-team-list');
         pendingList.appendChild(el('strong', '', 'Invitations en attente'));
         pending.forEach(invitation => pendingList.appendChild(renderPending(team, marketCode, invitation, refresh)));
-        section.appendChild(pendingList);
+        registry.appendChild(pendingList);
       }
+      workbench.appendChild(registry);
+
+      const invite = renderInvite(team, marketCode, refresh);
+      if (invite) {
+        const atelier = el('aside', 'kmc-market-atelier');
+        atelier.setAttribute('aria-label', 'Atelier : inviter un collaborateur');
+        atelier.appendChild(el('h3', 'kmc-market-atelier-title', `Atelier · inviter dans ${marketCode}`));
+        atelier.appendChild(invite);
+        workbench.appendChild(atelier);
+      }
+      section.appendChild(workbench);
 
       root.appendChild(section);
     } finally {

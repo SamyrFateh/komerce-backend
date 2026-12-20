@@ -1131,7 +1131,7 @@
   // le formulaire natif (POST /eco-validations) ; ici aucune règle métier, aucune écriture propre, aucune simulation.
   const ECO_QUEUE_LABEL={'ECO.01':'Structure économique','ECO.02':'Responsabilités','ECO.03':'Budgets et charges','ECO.04':'Coefficient économique','ECO.05':'Prix plancher','ECO.06':'Marge souhaitée','ECO.07':'Simulation','ECO.08':'Approbation','ECO.09':'Ouverture','ECO.10':'Ajustements','ECO.11':'Révision','ECO.12':'Historique'};
   const ECO_ASSIST_KEY='kmc.eco.assistant';
-  function readAssistMode(doc){try{return doc.defaultView.localStorage.getItem(ECO_ASSIST_KEY)!=='off';}catch(e){return true;}}
+  function readAssistMode(doc){try{return doc.defaultView.localStorage.getItem(ECO_ASSIST_KEY)==='on';}catch(e){return false;}}
   function writeAssistMode(doc,on){try{doc.defaultView.localStorage.setItem(ECO_ASSIST_KEY,on?'on':'off');}catch(e){}}
   function createEcoAssistant(doc,shell,{nav,actions,share,active,select,rerender}){
     const st=actions.assistState;
@@ -2891,6 +2891,7 @@
     rootNode.__economicV7V6Session?.dispose();
     const cockpit=el(doc,'div','kmc-economic-cockpit');
     cockpit.dataset[COCKPIT_ATTR]='';
+    cockpit.dataset.v44Grammar='gestion';
     const header=el(doc,'div','kmc-cockpit-page-header');
     const copy=el(doc,'div','kmc-cockpit-page-header-left');
     copy.append(el(doc,'h2','kmc-cockpit-page-title','Atelier économique'),

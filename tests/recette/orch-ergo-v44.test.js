@@ -25,3 +25,16 @@ test('registre ERGO : 10 postes, 3 grammaires, couche commune liee au shell',()=
  assert.match(fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/canonical/index.html'),'utf8'),/css\/v44-ergo-postes\.css/);
 });
 test('mobile differe : la couche V44 ne contient aucune regle sous 768 px',()=>{const c=fs.readFileSync(css,'utf8');assert.ok(c.includes('@media (min-width:768px)'));assert.doesNotMatch(c,/max-width:\s*(7[0-9]{2}|[0-6][0-9]{2}|900)px/);});
+test('portee stricte : chaque selecteur de la couche V44 exige data-v44-grammar (aucune regle globale)',()=>{
+ const c=fs.readFileSync(css,'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
+ let flat=c;for(let i=0;i<4;i++)flat=flat.replace(/\([^()]*\)/g,m=>'<'+m.slice(1,-1).replace(/,/g,';')+'>');
+ const sels=[...flat.matchAll(/(?:^|})\s*([^{}@]+)\{/g)].flatMap(m=>m[1].split(',')).map(s=>s.trim()).filter(Boolean);
+ assert.ok(sels.length>10);
+ for(const s of sels)assert.match(s,/\[data-v44-grammar\]/,s);
+});
+test('postes traites : Economie, Equipe et Reseau portent data-v44-grammar',()=>{
+ const js=n=>fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/canonical/js/'+n),'utf8');
+ assert.match(js('pricing-economic-cockpit.js'),/dataset\.v44Grammar='gestion'/);
+ assert.match(js('market-team.js'),/dataset\.v44Grammar = 'gestion'/);
+ assert.match(js('market-network.js'),/dataset\.v44Grammar = 'gestion'/);
+});

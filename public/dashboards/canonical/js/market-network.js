@@ -90,6 +90,22 @@
 
   // ── Relais ──────────────────────────────────────────────────────────
 
+  // Grammaire V44 (gestion) : registre (resume + liste) a gauche, un seul atelier actif (creation) a droite, marche herite.
+  function workbench(marketCode, atelierTitle, form) {
+    const wb = el('div', 'kmc-market-workbench');
+    wb.dataset.v44Grammar = 'gestion';
+    const registry = el('div', 'kmc-market-registry');
+    wb.appendChild(registry);
+    if (form) {
+      const atelier = el('aside', 'kmc-market-atelier');
+      atelier.setAttribute('aria-label', `Atelier : ${atelierTitle}`);
+      atelier.appendChild(el('h3', 'kmc-market-atelier-title', `Atelier · ${atelierTitle} (${marketCode})`));
+      atelier.appendChild(form);
+      wb.appendChild(atelier);
+    }
+    return { wb, registry };
+  }
+
   function renderRelaisCreateForm(marketCode, canCreate, refresh, islandOptions = [], existing = null) {
     if (!canCreate) return null;
     const card = el('article', 'kmc-team-invite');
@@ -437,10 +453,9 @@
         summary.appendChild(pill('Relais', true));
         summary.appendChild(pill(`${(relaisData.relais || []).filter(r => r.is_active).length} actifs`));
         summary.appendChild(pill(`${(relaisData.relais || []).filter(r => !r.is_active).length} suspendus`));
-        section.appendChild(summary);
-
         const form = renderRelaisCreateForm(marketCode, canCreate, refresh, relaisData.island_options || []);
-        if (form) section.appendChild(form);
+        const { wb: relaisWb, registry: relaisRegistry } = workbench(marketCode, 'ajouter un relais', form);
+        relaisRegistry.appendChild(summary);
 
         let agents = [];
         if (canUpdate) {
@@ -452,7 +467,8 @@
         const list = el('div', 'kmc-team-list');
         if (!(relaisData.relais || []).length) list.appendChild(el('div', 'kmc-team-empty', 'Aucun relais dans ce Market ID.'));
         (relaisData.relais || []).forEach(r => list.appendChild(renderRelaisItem(r, marketCode, canUpdate, canSuspend, refresh, agents, relaisData.island_options || [],relaisData.can_invite_agent===true)));
-        section.appendChild(list);
+        relaisRegistry.appendChild(list);
+        section.appendChild(relaisWb);
       } else if (relaisError && relaisError !== 'absent') {
         section.appendChild(el('div', 'kmc-team-empty', `${relaisError.message}${relaisError.code ? ` · ${relaisError.code}` : ''}`));
       }
@@ -466,15 +482,15 @@
         summary.appendChild(pill('Prestataires', true));
         summary.appendChild(pill(`${(providersData.providers || []).filter(p => p.status === 'active').length} actifs`));
         summary.appendChild(pill(`${(providersData.providers || []).filter(p => p.status === 'pending').length} en attente`));
-        section.appendChild(summary);
-
         const form = renderProviderCreateForm(marketCode, canManage, refresh);
-        if (form) section.appendChild(form);
+        const { wb: provWb, registry: provRegistry } = workbench(marketCode, 'ajouter un prestataire', form);
+        provRegistry.appendChild(summary);
 
         const list = el('div', 'kmc-team-list');
         if (!(providersData.providers || []).length) list.appendChild(el('div', 'kmc-team-empty', 'Aucun prestataire dans ce Market ID.'));
         (providersData.providers || []).forEach(p => list.appendChild(renderProviderItem(p, marketCode, canManage, refresh)));
-        section.appendChild(list);
+        provRegistry.appendChild(list);
+        section.appendChild(provWb);
       } else if (providersError && providersError !== 'absent') {
         section.appendChild(el('div', 'kmc-team-empty', `${providersError.message}${providersError.code ? ` · ${providersError.code}` : ''}`));
       }
