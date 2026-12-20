@@ -340,11 +340,22 @@ async function openEcoPolicyForm(H,p,params){
  return f;
 }
 async function uiEcoPolicy(H,p,params){const f=await openEcoPolicyForm(H,p,params);return H.submit(f,'Enregistrer la nouvelle politique',/\/decision-policy$/);}
+/** Mode assistant (si present) : l'active puis ouvre l'etape ECO via la file ; sinon atelier autonome, memes formulaires natifs. */
+async function assistEnter(F,eco){
+ const A=ECO.ASSIST,root=F.locator(A.root).first();
+ if(!(await root.count()))return false;
+ const t=root.locator(A.toggle).first();
+ if(!(await t.isChecked()))await t.check();
+ const b=root.locator(A.step(eco)).first();
+ if(await b.count())await b.click();
+ return true;
+}
 /** ECO.03-07 : ouvre le formulaire natif de l'etape ; pre-remplissage optionnel (justification/preuve du proprietaire). */
 async function openEcoStepForm(H,p,eco,params,key){
  await H.ensureBrowser();H.cur.market=p.market;
  const F=await H.cockpit(p,true);
  await F.locator('nav.kmc-v13-nav button',{hasText:'Vue d’ensemble'}).first().click();
+ await assistEnter(F,eco);
  const panel=F.locator('[data-eco-journey]').first();await panel.waitFor({timeout:20000});
  const d=panel.locator('xpath=.//details[./summary[normalize-space()="Valider '+eco+'"]]').first();await d.waitFor({state:'attached',timeout:20000});
  if(!(await d.evaluate(n=>n.open)))await d.locator('xpath=./summary').click();

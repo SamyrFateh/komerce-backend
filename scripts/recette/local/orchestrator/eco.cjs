@@ -128,4 +128,9 @@ function ergoEvaluate(measures,{tol=0.6}={}){
  if(miss.length)return {state:'RESERVE',reason:'P16_ERGO_FORMS_NOT_REACHED',forms,fields,missing,detail:{notReached:miss}};
  return {state:'PASS',forms,fields,missing};
 }
-module.exports={IDS,LOT,PARAMS,ATT,KEY_OF,ERGO_VIEWPORTS,ERGO_REQUIRED,order,policyParams,ownerUser,ownerMarkets,ownerGate,firstMissing,shape,judge,groupVerdict,classifyForm,ergoEvaluate};
+/** Mode assistant ECO KM : selecteurs data-* stables du cockpit (jamais de texte) ; aucun geste propre, le formulaire natif reste l'ecriture. */
+const ASSIST=Object.freeze({root:'[data-eco-assist]',toggle:'[data-eco-assist-toggle]',queue:'[data-eco-queue]',step:id=>'[data-eco-step="'+id+'"]',validation:'[data-eco-validation]',validate:'[data-eco-validate]',pause:'[data-eco-pause]',back:'[data-eco-back]',
+ action:k=>'[data-eco-gestures] [data-eco-action="'+k+'"]',current:'[data-eco-current]',journey:'[data-eco-journey]'});
+/** Where the assistant must open : first control without valid checkpoint, never before ECO.03 once ECO.01/02 are checkpointed (resume without replay). */
+function assistTarget(entries,market,valid=()=>true){return firstMissing(entries,market,valid);}
+module.exports={ASSIST,assistTarget,IDS,LOT,PARAMS,ATT,KEY_OF,ERGO_VIEWPORTS,ERGO_REQUIRED,order,policyParams,ownerUser,ownerMarkets,ownerGate,firstMissing,shape,judge,groupVerdict,classifyForm,ergoEvaluate};

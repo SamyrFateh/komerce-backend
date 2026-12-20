@@ -115,6 +115,35 @@
       if(!list.length)return 'Aucun engagement enregistré';
       return list.map(k=>v7Money(k.remaining_native,k.currency)+(k.requires_reconciliation?' · correction à rapprocher':'')).join(' ; ');
     }
+    // Boutons explicites : ouvrent les formulaires natifs existants (aucun nouveau formulaire) ; le serveur reste l'autorité.
+    function openNative(kind){
+      const t=host.querySelector('[data-eco-open="'+kind+'"]');if(!t)return false;
+      for(let n=t;n&&n!==host;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;
+      if(typeof t.scrollIntoView==='function')t.scrollIntoView({block:'center'});
+      const f=t.querySelector('input,select,textarea,summary');if(f&&typeof f.focus==='function')f.focus();
+      return true;
+    }
+    function gestureBar(center){
+      const bar=el(doc,'div','kmc-eco-gestures');bar.dataset.ecoGestures='';
+      const msg=el(doc,'p','kmc-v7-coverage');msg.setAttribute('role','status');
+      const defs=[['center','+ Centre',false],['configure','Configurer',false],['family','+ Catégorie',true],['post','+ Poste',true],['budget','Saisir budget',true],['engagement','Saisir engagement',true],['charge','Saisir charge',true]];
+      for(const [kind,label,needsCenter] of defs){
+        const b=button(label,()=>{
+          msg.textContent='';
+          if(['budget','engagement','charge'].includes(kind)&&!host.querySelector('[data-eco-open="'+kind+'"]')){
+            const fam=families.find(f=>f.id===state.familyId)||families.find(f=>f.center_id===state.centerId);
+            const first=fam&&posts.find(p=>p.center_id===state.centerId&&p.family_id===fam.id);
+            if(!first){msg.textContent='Aucun poste dans ce centre : ajoutez d’abord un poste.';return;}
+            state.familyId=fam.id;state.postId=first.id;render();
+          }
+          if(!openNative(kind))msg.textContent=kind==='charge'?'Réel alimenté par la source propriétaire ou non autorisé : aucune saisie ici.':'Geste non disponible pour ce profil ou ce périmètre.';
+        },'kmc-v7-action kmc-eco-gesture');
+        b.dataset.ecoAction=kind;
+        if(needsCenter&&!center){b.disabled=true;b.title='Choisissez d’abord un centre.';}
+        bar.append(b);
+      }
+      bar.append(msg);return bar;
+    }
     function render(){
       host.replaceChildren();
       const center=centers.find(c=>c.id===state.centerId);
@@ -122,6 +151,7 @@
       heading.append(el(doc,'h3','',center?center.label:'Centres de coûts'),
         el(doc,'p','',model?.scope==='GROUP'?(model.referenceScope==='CENTRAL_ONLY'?(consolidated&&!center?'Groupe · références consolidées, couverture partielle · ':'Références centrales · consolidation des centres à rapprocher · '):'Centres groupe · ')+(model.periodStart||''):('Marché '+(model?.marketCode||'')+' · '+(model?.periodStart||''))));
       if(center)heading.append(button('Tous les centres',()=>{state.centerId=null;state.familyId=null;state.postId=null;render();}));
+      host.append(gestureBar(center));
       const total=!center&&consolidated?consolidated.totals:model;
       host.append(heading,metrics(center?center.budgetSummary:total?.budgetSummary,center?center.commitmentSummary:total?.commitmentSummary,center?center.structureEvidence:total?.structureEvidence,center?center.recordedBalance:total?.recordedBalance));
       if(center){
@@ -162,7 +192,7 @@
           host.append(el(doc,'h4','','À qualifier · groupe'),metrics(u?.budgetSummary,u?.commitmentSummary,u?.structureEvidence,u?.recordedBalance),el(doc,'p','kmc-v7-coverage','Faits non rattachés au référentiel V13. Charges non rapprochées : '+(u?.structureEvidence?.unmapped??'Non disponible')));
         }
         if(canCost(model,'reference')&&(typeof actions.initializeReferences==='function'||typeof actions.configureReference==='function')){
-          const config=el(doc,'details','kmc-v7-commitment');
+          const config=el(doc,'details','kmc-v7-commitment');config.dataset.ecoOpen='configure';
           config.append(el(doc,'summary','','Configurer les centres'));
           // Keep recovery available for incomplete references without promoting it above the cockpit.
           if(typeof actions.initializeReferences==='function'){
@@ -190,7 +220,7 @@
       }
       host.append(selectors);
       if(canCost(model,'reference')&&typeof actions.configureReference==='function'){
-        const config=el(doc,'details','kmc-v7-commitment');
+        const config=el(doc,'details','kmc-v7-commitment');config.dataset.ecoOpen='configure';
         config.append(el(doc,'summary','','Configurer ce centre'));
         for(const kind of ['FAMILY','RESOURCE','RESPONSIBLE'])config.append(createV7ReferenceForm(doc,model,center,kind,actions));
         host.append(config);
@@ -279,6 +309,7 @@
     const labels={CENTER:'Ajouter un centre',FAMILY:'Ajouter une famille',RESOURCE:'Ajouter une ressource',RESPONSIBLE:'Affecter le responsable'};
     const details=el(doc,'details','kmc-v7-commitment');
     const kit=createEcoForm(doc,{submitLabel:'Enregistrer',category:{CENTER:'CENTRE',FAMILY:'REFERENCE',RESOURCE:'REFERENCE',RESPONSIBLE:'AFFECTATION'}[kind]});
+    details.dataset.ecoOpen=kind==='CENTER'?'center':kind==='FAMILY'?'family':kind.toLowerCase();
     details.append(el(doc,'summary','',labels[kind]),kit.form);
     const noun={CENTER:'du centre',FAMILY:'de la famille',RESOURCE:'de la ressource',RESPONSIBLE:'du centre'}[kind];
     const fields={};
@@ -313,6 +344,7 @@
   function createV7PostForm(doc,model,family,resources,actions){
     const details=el(doc,'details','kmc-v7-commitment');
     const kit=createEcoForm(doc,{submitLabel:'Créer le poste',okMessage:'Poste créé.',category:'IMPUTATION'});
+    details.dataset.ecoOpen='post';
     details.append(el(doc,'summary','','Ajouter un poste'),kit.form);
     const group=model.scope==='GROUP';
     const label=kit.field({label:'Libellé du poste',name:'label'}),code=kit.field({label:'Code',name:'code',hint:'Majuscules, chiffres et _.'});
@@ -340,6 +372,7 @@
     const amount=kit.field({label:'Montant proposé',unit:'montant natif',name:'amountNative',value:clean,placeholder:'0.00',
       current:post.budget?clean+' '+currentCurrency+' (révision '+(post.budget.revision||0)+')':'Aucun budget enregistré',hint:'Budget de la période '+model.periodStart+'.'});
     const currency=kit.field({label:'Devise',unit:'code ISO 4217',name:'currency',value:currentCurrency,placeholder:'EUR',maxLength:3});
+    kit.form.dataset.ecoOpen='budget';
     const reason=kit.reason('Motif de la révision du poste « '+(post.label||'')+' » pour '+model.periodStart+'.');
     kit.finish();
     kit.onSubmit(async()=>{
@@ -355,6 +388,7 @@
     const section=el(doc,'section','kmc-v7-commitment-actions');
     function operation(label,submitLabel,defaults,run,choices){
       const kit=createEcoForm(doc,{title:label,submitLabel,okMessage:'Opération enregistrée.',category:label==='Charge constatée'?'CHARGE':'ENGAGEMENT'});
+      if(label==='Charge constatée')kit.form.dataset.ecoOpen='charge';else if(label==='Nouvel engagement')kit.form.dataset.ecoOpen='engagement';
       const amount=kit.field({label:'Montant',unit:'montant natif',name:'amountNative',hint:defaults.remaining?'Reste disponible : '+defaults.remaining+'.':null});
       const currency=kit.field({label:'Devise',unit:'code ISO 4217',name:'currency',value:defaults.currency||'EUR',readOnly:Boolean(defaults.fixedCurrency),maxLength:3});
       const evidence=kit.field({label:'Référence du justificatif',name:'evidenceRef',hint:'Facture, bon ou décision qui justifie l’opération.'});
@@ -979,12 +1013,13 @@
     panel.dataset.ecoJourney='';
     const body=el(doc,'div','kmc-eco-pilot');panel.append(body);
     body.append(el(doc,'p','kmc-v7-coverage','Lecture du parcours…'));
-    const reload=()=>load();
+    const reload=()=>load(true);
     const label={DONE:'Fait',TODO:'À faire',BLOCKED:'Bloqué',LATER:'Après ouverture'};
     const goTo=(tab,text)=>{const b=el(doc,'button','kmc-eco-link',text);b.type='button';b.addEventListener('click',()=>navigate?.(tab));return b;};
-    const load=()=>Promise.resolve().then(()=>actions.loadEcoJourney()).then(journey=>{
+    const load=force=>Promise.resolve().then(()=>actions.loadEcoJourney(force)).then(journey=>{
       const steps=journey.steps||[],av=journey.availability||{},prog=journey.progress||{done:0,total:steps.length};
-      const current=steps.find(x=>x.status==='TODO'||x.status==='BLOCKED')||null;
+      const sel=actions.assistState?.selected,picked=sel?steps.find(x=>x.id===sel)||null:null;
+      const current=picked||steps.find(x=>x.status==='TODO'||x.status==='BLOCKED')||null;
       // 1. en-tête compact : progression + trois notions distinctes (le marché est déjà porté par le sélecteur de contexte)
       const head=el(doc,'header','kmc-eco-head');
       const meter=el(doc,'progress','kmc-eco-meter');meter.setAttribute('max',String(prog.total));meter.setAttribute('value',String(prog.done));meter.setAttribute('aria-label','Progression du parcours économique');
@@ -996,17 +1031,17 @@
       if(current){
         const g=ECO_GUIDE[current.id]||['',''];
         cur.dataset.ecoCurrent=current.id;
-        cur.append(el(doc,'p','kmc-eco-kicker','Étape en cours · '+(label[current.status]||current.status)),el(doc,'h5','',current.id+' · '+current.label));
+        cur.append(el(doc,'p','kmc-eco-kicker',(picked?'Étape consultée · ':'Étape en cours · ')+(label[current.status]||current.status)),el(doc,'h5','',current.id+' · '+current.label));
         const dl=el(doc,'dl','kmc-eco-facts');
         for(const [k,v] of [['Objectif',g[0]],['Conséquence',g[1]],['État constaté',current.detail||'—']]){if(v)dl.append(el(doc,'dt','',k),el(doc,'dd','',v));}
         cur.append(dl);
-        if(typeof actions.recordEcoValidation==='function'&&ECO_VALIDATION_KEY[current.id]&&current.status==='TODO')cur.append(createEcoValidationForm(doc,current,journey.evidence,actions,reload,{open:true}));
+        if(typeof actions.recordEcoValidation==='function'&&ECO_VALIDATION_KEY[current.id]&&(current.status==='TODO'||picked))cur.append(createEcoValidationForm(doc,current,journey.evidence,actions,reload,{open:true}));
         const links=el(doc,'div','kmc-eco-actions');
         if(current.tab&&current.tab!=='overview'){links.append(goTo(current.tab,'Ouvrir l’atelier '+(ECO_TAB_LABEL[current.tab]||current.tab)));cur.append(links);}
       }else cur.append(el(doc,'p','kmc-eco-kicker','Parcours terminé'),el(doc,'p','kmc-v7-coverage','Aucune action requise.'));
       // 3. étapes suivantes (conditions de disponibilité explicites) puis étapes acquises repliées et consultables
       const later=steps.filter(x=>x!==current&&(x.status==='TODO'||x.status==='BLOCKED'||x.status==='LATER'));
-      const done=steps.filter(x=>x.status==='DONE');
+      const done=steps.filter(x=>x!==current&&x.status==='DONE');
       const nextBox=el(doc,'details','kmc-eco-group kmc-eco-upcoming');nextBox.append(el(doc,'summary','','Étapes suivantes ('+later.length+')'));
       const nextList=el(doc,'ol','kmc-eco-steps');
       for(const step of later){
@@ -1025,6 +1060,7 @@
       }
       doneBox.append(doneList);
       body.replaceChildren(head,cur,...(later.length?[nextBox]:[]),...(done.length?[doneBox]:[]));
+      if(actions.assistState?.focusForm){actions.assistState.focusForm=false;const f=cur.querySelector('form[data-eco-form] input,form[data-eco-form] select');if(f&&typeof f.focus==='function')f.focus();}
     }).catch(error=>{body.replaceChildren(el(doc,'p','kmc-v7-coverage','Parcours indisponible : '+error.message));});
     load();
     return panel;
@@ -1045,6 +1081,16 @@
   }
 
   function createV7V6Tabs(doc, model, initial='overview', onTabChange,actions){
+    // Parcours ECO : une seule lecture partagée entre la file de l'assistant et le parcours natif.
+    const share={journey:null,onJourney:null};
+    if(actions?.assist&&typeof actions.loadEcoJourney==='function'){
+      const raw=actions.loadEcoJourney;let pending=null;
+      actions={...actions,loadEcoJourney:force=>{
+        if(pending&&!force)return pending;
+        pending=Promise.resolve().then(()=>raw()).then(j=>{share.journey=j;if(share.onJourney)share.onJourney();return j;});
+        return pending;
+      }};
+    }
     const shell=el(doc,'section','kmc-v7v6-tabs kmc-v13-workspace'),nav=el(doc,'nav','kmc-v13-nav'),content=el(doc,'div','kmc-v7v6-content');
     nav.setAttribute('aria-label','Atelier économique');
     const defs=[['overview','Vue d’ensemble','Situation et alertes'],['centers','Centres de coûts','Budgets, engagements, dépenses'],['activity','Activité','Expéditions et rapprochements'],['profit','Rentabilité','Contribution et résultat'],['invoices','Refacturation marchés','Relations Hub / marchés'],['rules','Règles d’imputation',model.scope==='GROUP'?'Paramétrage central · lecture seule':'Référentiel commun · lecture seule']];
@@ -1074,7 +1120,78 @@
     for(const [key,label,description] of defs){
       const btn=el(doc,'button','kmc-v13-nav-button'+(key==='rules'?' kmc-v13-nav-extra':''),label);btn.type='button';btn.setAttribute('aria-label',label);btn.append(el(doc,'small','',description));btn.addEventListener('click',()=>select(key));tabs.push([key,btn]);nav.append(btn);
     }
-    shell.append(nav,content);render();return shell;
+    shell.append(nav,content);render();
+    if(!actions?.assist||typeof actions.loadEcoJourney!=='function')return shell;
+    return createEcoAssistant(doc,shell,{actions,share,active:()=>active,select,rerender:render});
+  }
+
+  // Mode assistant ECO KM : même atelier natif, file ECO.01-12 à gauche et zone de validation permanente. La validation passe par
+  // le formulaire natif (POST /eco-validations) ; ici aucune règle métier, aucune écriture propre, aucune simulation.
+  const ECO_ASSIST_KEY='kmc.eco.assistant';
+  function readAssistMode(doc){try{return doc.defaultView.localStorage.getItem(ECO_ASSIST_KEY)!=='off';}catch(e){return true;}}
+  function writeAssistMode(doc,on){try{doc.defaultView.localStorage.setItem(ECO_ASSIST_KEY,on?'on':'off');}catch(e){}}
+  function createEcoAssistant(doc,shell,{actions,share,active,select,rerender}){
+    const st=actions.assistState;
+    let journey=null,on=readAssistMode(doc);
+    const root=el(doc,'section','kmc-eco-assist');root.dataset.ecoAssist='';
+    const bar=el(doc,'header','kmc-eco-assist-bar');
+    const toggleLabel=el(doc,'label','kmc-eco-assist-toggle'),toggle=el(doc,'input','');
+    toggle.type='checkbox';toggle.checked=on;toggle.dataset.ecoAssistToggle='';toggleLabel.append(toggle,el(doc,'span','',' Mode assistant'));
+    const back=el(doc,'button','kmc-v7-action kmc-eco-back','← Retour à l’étape ECO courante');back.type='button';back.dataset.ecoBack='';
+    bar.append(toggleLabel,back);
+    const grid=el(doc,'div','kmc-eco-assist-grid');
+    const queue=el(doc,'aside','kmc-eco-queue');queue.dataset.ecoQueue='';queue.setAttribute('aria-label','Parcours ECO.01 à ECO.12');
+    const foot=el(doc,'footer','kmc-eco-validation');foot.dataset.ecoValidation='';
+    grid.append(queue,shell);root.append(bar,grid,foot);
+    const stepsOf=()=>journey?.steps||[];
+    const firstOpen=()=>stepsOf().find(x=>x.status==='TODO'||x.status==='BLOCKED')||null;
+    const target=()=>stepsOf().find(x=>x.id===st.selected)||firstOpen();
+    const label={DONE:'Fait',TODO:'À faire',BLOCKED:'Bloqué',LATER:'Après ouverture'};
+    function paint(){
+      root.dataset.ecoAssistMode=on?'on':'off';root.className='kmc-eco-assist'+(on?'':' is-free');
+      toggle.checked=on;queue.hidden=!on;foot.hidden=!on;
+      back.hidden=!(on&&(active()!=='overview'||(st.selected&&st.selected!==firstOpen()?.id)));
+      if(!on)return;
+      const steps=stepsOf(),cur=target(),total=steps.length||12,done=steps.filter(x=>x.status==='DONE').length;
+      queue.replaceChildren();
+      const h=el(doc,'h4','','Préparation du marché · '+done+' / '+total+' étapes');
+      const meter=el(doc,'progress','kmc-eco-meter');meter.setAttribute('max',String(total));meter.setAttribute('value',String(done));meter.setAttribute('aria-label','Progression du parcours économique');
+      const list=el(doc,'ol','kmc-eco-queue-list');
+      for(const s of steps){
+        const li=el(doc,'li','');const b=el(doc,'button','kmc-eco-queue-step is-'+String(s.status).toLowerCase()+(cur&&cur.id===s.id?' is-current':''),(s.status==='DONE'?'✓ ':cur&&cur.id===s.id?'● ':'○ ')+s.id+' · '+s.label);
+        b.type='button';b.dataset.ecoStep=s.id;b.dataset.ecoStatus=s.status;if(cur&&cur.id===s.id)b.setAttribute('aria-current','step');
+        b.title=label[s.status]||s.status;
+        b.addEventListener('click',()=>{st.selected=s.id;if(active()==='overview')rerender();else select('overview');paint();});
+        li.append(b);list.append(li);
+      }
+      queue.append(h,meter,list);
+      foot.replaceChildren();
+      const info=el(doc,'div','kmc-eco-validation-info');
+      const canValidate=Boolean(cur&&ECO_VALIDATION_KEY[cur.id]&&typeof actions.recordEcoValidation==='function'&&(cur.status==='TODO'||st.selected===cur.id));
+      const statusText=!cur?'Parcours terminé · aucune validation requise':st.paused?'Assistant en pause':cur.id+' · '+(label[cur.status]||cur.status)+(canValidate?' · validation par preuve enregistrée côté serveur':' · cette étape se traite par son geste natif ou son atelier');
+      const strong=el(doc,'strong','',statusText);strong.dataset.ecoValidationStatus='';
+      info.append(strong);
+      if(cur&&cur.detail)info.append(el(doc,'small','',' '+cur.detail));
+      const actionsBox=el(doc,'div','kmc-eco-validation-actions');
+      const pause=el(doc,'button','kmc-v7-action',st.paused?'Reprendre':'Pause');pause.type='button';pause.dataset.ecoPause='';
+      pause.addEventListener('click',()=>{st.paused=!st.paused;paint();});
+      const ok=el(doc,'button','kmc-v7-action kmc-eco-validate','Valider l’étape');ok.type='button';ok.dataset.ecoValidate='';
+      ok.disabled=!canValidate||st.paused;
+      ok.addEventListener('click',()=>{
+        if(active()!=='overview'){st.focusForm=true;select('overview');return;}
+        const form=root.querySelector('[data-eco-current] form[data-eco-form]');
+        if(!form){st.focusForm=true;rerender();return;}
+        const d=form.closest('details');if(d)d.open=true;
+        if(typeof form.requestSubmit==='function')form.requestSubmit();else form.dispatchEvent(new doc.defaultView.Event('submit',{cancelable:true,bubbles:true}));
+      });
+      actionsBox.append(pause,ok);foot.append(info,actionsBox);
+    }
+    toggle.addEventListener('change',()=>{on=toggle.checked;writeAssistMode(doc,on);paint();});
+    back.addEventListener('click',()=>{st.selected=null;if(active()==='overview')rerender();else select('overview');paint();});
+    share.onJourney=()=>{journey=share.journey;paint();};
+    if(share.journey){journey=share.journey;}
+    root.addEventListener('click',()=>{Promise.resolve().then(paint);});
+    paint();return root;
   }
 
   async function fetchV7V6Model(workspace, options, periodStart){
@@ -1097,6 +1214,7 @@
     let generation=0, active=['invoices','activity'].includes(options.initialTab)?options.initialTab:'overview', disposed=false, currentModel=null;
     const context={...options,requestedMarket:options.requestedMarket||null};
     const centerState={centerId:null,familyId:null,postId:null};
+    const assistState={selected:null,paused:false,focusForm:false};
     let showHubActivity=options.initialHubActivity===true;
     async function refresh(periodStart=initialPeriod){
       if(disposed)return false;
@@ -1119,7 +1237,7 @@
           }
           return result;
         };
-        const actions={centerState,
+        const actions={centerState,assist:true,assistState,
           ...(context.requestedMarket && typeof workspace.mountDecisionReview==='function' ? {
             mountDecisionReview:root=>workspace.mountDecisionReview({...context,root,document:doc,
               isCurrent:()=>!disposed&&request===generation&&currentModel===model&&root.isConnected===true})

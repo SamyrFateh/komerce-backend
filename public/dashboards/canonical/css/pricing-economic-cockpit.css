@@ -1431,3 +1431,32 @@ form.kmc-eco-form fieldset[data-eco-attestations] { border:1px solid var(--kmc-l
 form.kmc-eco-form .kmc-eco-actions { grid-column:1/-1; }
 @media (max-width:767px) { .kmc-eco-head { grid-template-columns:minmax(0,1fr); } .kmc-eco-facts { grid-template-columns:minmax(0,1fr); } .kmc-eco-actions > button { flex:1 1 100%; } }
 form.kmc-eco-form .kmc-eco-actions > button { min-height:var(--kmc-field-h); box-sizing:border-box; padding:8px 16px; max-width:100%; white-space:normal; }
+
+/* Mode assistant ECO KM : file à gauche, atelier natif au centre, validation permanente en bas. */
+.kmc-eco-assist{display:grid;gap:12px;min-width:0}
+.kmc-eco-assist-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.kmc-eco-assist-toggle{display:inline-flex;align-items:center;gap:8px;font-weight:650;min-height:40px}
+.kmc-eco-assist-grid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start;min-width:0}
+.kmc-eco-assist.is-free .kmc-eco-assist-grid{grid-template-columns:minmax(0,1fr)}
+.kmc-eco-queue{background:#fff;border:1px solid var(--eco-line);border-radius:10px;padding:14px;position:sticky;top:12px;min-width:0}
+.kmc-eco-queue[hidden],.kmc-eco-validation[hidden],.kmc-eco-back[hidden]{display:none}
+.kmc-eco-queue h4{margin:0 0 8px}
+.kmc-eco-queue-list{list-style:none;margin:8px 0 0;padding:0}
+.kmc-eco-queue-step{display:block;width:100%;min-height:36px;text-align:left;border:0;border-radius:6px;background:transparent;padding:6px 8px;font:inherit;cursor:pointer;white-space:normal}
+.kmc-eco-queue-step.is-done{color:#116b63}
+.kmc-eco-queue-step.is-current{background:#e5f2ef;font-weight:650}
+.kmc-eco-validation{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--eco-line);border-radius:10px;padding:10px 14px}
+.kmc-eco-validation-actions{display:flex;gap:8px;flex-wrap:wrap}
+.kmc-eco-gestures{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.kmc-eco-gestures p{flex:1 1 100%;margin:0}
+.kmc-eco-gesture:disabled,.kmc-eco-validate:disabled{opacity:.5;cursor:default}
+@media(max-width:760px){
+ .kmc-eco-assist-grid{display:block}
+ .kmc-eco-queue{position:static;margin-bottom:12px;padding:10px}
+ .kmc-eco-queue-list{max-height:150px;overflow:auto}
+ .kmc-eco-queue-step,.kmc-eco-gesture,.kmc-eco-validation .kmc-v7-action{min-height:44px}
+ .kmc-eco-validation{padding:8px 12px}
+ .kmc-eco-gestures{overflow-x:auto;flex-wrap:nowrap}
+ .kmc-eco-gestures .kmc-eco-gesture{flex:0 0 auto;white-space:nowrap}
+ .kmc-eco-gestures p{flex:0 0 auto}
+}

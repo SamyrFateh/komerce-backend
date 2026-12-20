@@ -99,3 +99,10 @@ test('eco-final : Node orphelin du port P16 arrete par PID uniquement apres preu
  assert.match(ps,/Stop-Process -Id \$op -Force/);
  assert.doesNotMatch(ps,/Stop-Process\s+-Name|taskkill|killall|Get-Process\s+(-Name\s+)?['"]?node/i);
 });
+
+test('mode assistant : selecteurs data-* stables et reprise a ECO.03 sans rejeu ECO.01/02',()=>{
+  assert.equal(ECO.ASSIST.step('ECO.03'),'[data-eco-step="ECO.03"]');
+  assert.equal(ECO.ASSIST.validate,'[data-eco-validate]');
+  assert.equal(ECO.assistTarget({[ECO.LOT+'.KM.ECO.01']:{},[ECO.LOT+'.KM.ECO.02']:{}},'KM'),'ECO.03');
+  assert.match(lots,/assistEnter\(F,eco\)/);
+});

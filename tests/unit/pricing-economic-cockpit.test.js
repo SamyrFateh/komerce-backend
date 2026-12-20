@@ -544,3 +544,17 @@ test('ECO forms : chaque formulaire expose data-eco-category stable',()=>{
   const base={...activityModel,periodStart:'2026-12-01',centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Poste',budget:{native:'1',currency:'EUR',revision:1}}]};
   expect(createV7BudgetForm(doc,base,base.posts[0],{}).dataset.ecoCategory).toBe('BUDGET');
 });
+
+test('mode assistant ECO : file ECO.01-12, zone de validation, préférence mémorisée, boutons natifs ; sans assistant = atelier seul',async()=>{
+  const store={};const d={createElement:node,defaultView:{localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;}}}};
+  const steps=Array.from({length:12},(_,i)=>({id:'ECO.'+String(i+1).padStart(2,'0'),label:'E'+i,status:i<2?'DONE':i===2?'TODO':'LATER'}));
+  const actions={assist:true,assistState:{selected:null,paused:false},loadEcoJourney:jest.fn(async()=>({steps,progress:{done:2,total:12},availability:{}})),recordEcoValidation:jest.fn()};
+  const view=createV7V6Tabs(d,activityModel,'overview',null,actions);
+  await new Promise(r=>setTimeout(r,0));
+  const has=a=>all(view).filter(x=>x.dataset&&a in x.dataset);
+  expect(has('ecoAssist')).toHaveLength(1);expect(has('ecoStep')).toHaveLength(12);expect(has('ecoValidate')).toHaveLength(1);expect(has('ecoValidate')[0].disabled).toBe(false);
+  expect(actions.loadEcoJourney).toHaveBeenCalledTimes(1);
+  const toggle=has('ecoAssistToggle')[0];toggle.checked=false;toggle.change();expect(store['kmc.eco.assistant']).toBe('off');
+  expect(has('ecoAssist')[0].dataset.ecoAssistMode).toBe('off');
+  const plain=createV7V6Tabs(d,activityModel,'overview',null,{});expect(all(plain).filter(x=>x.dataset&&'ecoAssist' in x.dataset)).toHaveLength(0);
+});
