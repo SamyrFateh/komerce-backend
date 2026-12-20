@@ -437,7 +437,7 @@
       section.id = 'market-network';
       section.dataset.marketNetwork = '';
       section.appendChild(el('h2', 'kmc-section-title', providersOnly?'Prestataires':'Réseau local'));
-      section.appendChild(el('p', 'kmc-workspace-note', providersOnly?'Prestataires rattachés à ce marché.':'Relais et prestataires rattachés à ce Market ID. Un relais suspendu reste dans l’historique mais ne reçoit plus de nouvelles affectations.'));
+      section.appendChild(el('p', 'kmc-workspace-note', providersOnly?'Prestataires rattachés à ce marché.':'Relais et prestataires rattachés à ce marché. Un relais suspendu reste dans l’historique mais ne reçoit plus de nouvelles affectations.'));
 
       const refresh = async () => {
         section.remove();
@@ -465,7 +465,7 @@
         }
 
         const list = el('div', 'kmc-team-list');
-        if (!(relaisData.relais || []).length) list.appendChild(el('div', 'kmc-team-empty', 'Aucun relais dans ce Market ID.'));
+        if (!(relaisData.relais || []).length) list.appendChild(el('div', 'kmc-team-empty', 'Aucun relais dans ce marché.'));
         (relaisData.relais || []).forEach(r => list.appendChild(renderRelaisItem(r, marketCode, canUpdate, canSuspend, refresh, agents, relaisData.island_options || [],relaisData.can_invite_agent===true)));
         relaisRegistry.appendChild(list);
         section.appendChild(relaisWb);
@@ -487,7 +487,7 @@
         provRegistry.appendChild(summary);
 
         const list = el('div', 'kmc-team-list');
-        if (!(providersData.providers || []).length) list.appendChild(el('div', 'kmc-team-empty', 'Aucun prestataire dans ce Market ID.'));
+        if (!(providersData.providers || []).length) list.appendChild(el('div', 'kmc-team-empty', 'Aucun prestataire dans ce marché.'));
         (providersData.providers || []).forEach(p => list.appendChild(renderProviderItem(p, marketCode, canManage, refresh)));
         provRegistry.appendChild(list);
         section.appendChild(provWb);

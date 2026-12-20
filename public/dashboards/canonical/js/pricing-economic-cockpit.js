@@ -1067,13 +1067,17 @@
   }
 
   function createDecisionReview(doc,actions){
-    const panel=el(doc,'details','kmc-v6-panel');
-    panel.append(el(doc,'summary','','Revue de la politique économique'),
-      el(doc,'p','kmc-v7-coverage','Diagnostic et simulation de la politique décisionnelle. La validation complète des choix tarifaires et de l’ouverture reste à qualifier.'));
-    const host=el(doc,'div','');panel.append(host);
+    // Action explicite (plus de section depliable) : ouvre l'atelier natif de revue de la politique economique.
+    const panel=el(doc,'section','kmc-v6-panel kmc-eco-policy-review');panel.dataset.ecoPolicyReview='';
+    const head=el(doc,'div','kmc-eco-policy-head');
+    const open=el(doc,'button','kmc-v7-action','Ouvrir la revue de la politique économique');open.type='button';open.setAttribute('aria-expanded','false');
+    head.append(el(doc,'p','kmc-v7-coverage','Diagnostic et simulation de la politique décisionnelle. La validation complète des choix tarifaires et de l’ouverture reste à qualifier.'),open);
+    const host=el(doc,'div','');host.hidden=true;panel.append(head,host);
     let loaded=false;
-    panel.addEventListener('toggle',async()=>{
-      if(!panel.open||loaded)return;
+    open.addEventListener('click',async()=>{
+      host.hidden=!host.hidden;open.setAttribute('aria-expanded',String(!host.hidden));
+      open.textContent=host.hidden?'Ouvrir la revue de la politique économique':'Fermer la revue';
+      if(host.hidden||loaded)return;
       loaded=true;
       try{await actions.mountDecisionReview(host);}catch(error){host.replaceChildren(el(doc,'p','kmc-v7-coverage','Revue indisponible : '+error.message));loaded=false;}
     });
@@ -1131,7 +1135,7 @@
   // le formulaire natif (POST /eco-validations) ; ici aucune règle métier, aucune écriture propre, aucune simulation.
   const ECO_QUEUE_LABEL={'ECO.01':'Structure économique','ECO.02':'Responsabilités','ECO.03':'Budgets et charges','ECO.04':'Coefficient économique','ECO.05':'Prix plancher','ECO.06':'Marge souhaitée','ECO.07':'Simulation','ECO.08':'Approbation','ECO.09':'Ouverture','ECO.10':'Ajustements','ECO.11':'Révision','ECO.12':'Historique'};
   const ECO_ASSIST_KEY='kmc.eco.assistant';
-  function readAssistMode(doc){try{return doc.defaultView.localStorage.getItem(ECO_ASSIST_KEY)==='on';}catch(e){return false;}}
+  function readAssistMode(doc){try{return doc.defaultView.localStorage.getItem(ECO_ASSIST_KEY)!=='off';}catch(e){return true;}}
   function writeAssistMode(doc,on){try{doc.defaultView.localStorage.setItem(ECO_ASSIST_KEY,on?'on':'off');}catch(e){}}
   function createEcoAssistant(doc,shell,{nav,actions,share,active,select,rerender}){
     const st=actions.assistState;
@@ -2919,6 +2923,7 @@
     cockpit.append(session.element);
     options.root.replaceChildren(cockpit);
     options.root.dataset.pricingMockContract = 'exclusive';
+    options.root.dataset.v44Grammar = 'gestion';
     await session.refresh(selected);
     return session.model;
   }

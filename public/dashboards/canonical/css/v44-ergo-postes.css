@@ -28,3 +28,28 @@
 .kmc-market-workbench[data-v44-grammar] .kmc-market-atelier{order:2;position:sticky;top:12px}
 .kmc-market-workbench[data-v44-grammar] .kmc-market-atelier-title{margin:0 0 8px}
 }
+@media (min-width:768px){
+.kmc-market-actions[data-v44-grammar],[data-v44-grammar] .kmc-market-actions{display:flex;gap:8px;margin-bottom:10px}
+[data-v44-grammar] .kmc-team-proposed{margin:8px 0}
+[data-v44-grammar] .kmc-team-rights[hidden],[data-v44-grammar] .kmc-team-member-editor[hidden]{display:none}
+}
+@media (min-width:768px){[data-v44-grammar] .kmc-team-member>.kmc-workspace-action{width:auto;justify-self:start;align-self:flex-start}}
+@media (min-width:768px){
+/* Economie : periode et mode assistant sur une meme ligne d'en-tete, barre de validation dans le flux (aucun recouvrement) */
+.kmc-economic-cockpit[data-v44-grammar]{position:relative;padding-bottom:0}
+.kmc-economic-cockpit[data-v44-grammar] .kmc-cockpit-page-header{align-items:center;min-height:56px;padding-right:0}
+.kmc-economic-cockpit[data-v44-grammar] .kmc-eco-assist-bar{position:absolute;top:0;right:250px;height:56px;margin:0;display:flex;align-items:center}
+.kmc-economic-cockpit[data-v44-grammar] .kmc-eco-validation{position:static;margin-top:12px}
+/* progression unique : la file de l'assistant porte la progression, le panneau principal ne la repete pas */
+.kmc-economic-cockpit[data-v44-grammar] .kmc-eco-assist[data-eco-assist-mode=on] .kmc-eco-journey .kmc-eco-head>:is(h4,progress){display:none}
+.kmc-economic-cockpit[data-v44-grammar] .kmc-eco-assist[data-eco-assist-mode=on] .kmc-eco-journey .kmc-eco-head{display:block}
+/* revue de politique : action explicite */
+[data-v44-grammar] .kmc-eco-policy-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+[data-v44-grammar] .kmc-eco-policy-head p{margin:0}
+/* Prix des produits rattaches au meme contexte : pas de double enveloppe ni de marge morte */
+main:has(.kmc-economic-cockpit[data-v44-grammar]) .kmc-workspace:has(>#market-autonomy-root),main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root{padding:0;margin:0;background:none;border:0;box-shadow:none}
+main:has(.kmc-economic-cockpit[data-v44-grammar]) .kmc-autonomy-prices{margin-top:12px;width:100%;box-sizing:border-box}
+/* indicateurs et formulaires : gabarits homogenes */
+[data-v44-grammar] .kmc-v7-metric,[data-v44-grammar] .kmc-v13-metric{min-height:76px;box-sizing:border-box}
+[data-v44-grammar] :is(input:not([type=checkbox]):not([type=radio]),select){min-height:40px}
+}

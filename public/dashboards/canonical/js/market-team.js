@@ -149,7 +149,7 @@
       input.checked = selectedSet.has(capability);
       const copy = el('span');
       copy.appendChild(el('strong', '', capabilityLabel(capability)));
-      copy.appendChild(el('small', '', capability));
+      label.title = capability;
       label.appendChild(input);
       label.appendChild(copy);
       grid.appendChild(label);
@@ -175,6 +175,22 @@
     return wrap;
   }
 
+  // Action explicite qui montre/masque un panneau (jamais une fleche discrete) ; aria-expanded tenu a jour.
+  function togglePanel(label, panel, openLabel) {
+    const button = el('button', 'kmc-workspace-action is-secondary', label);
+    button.type = 'button';
+    button.setAttribute('aria-expanded', 'false');
+    panel.hidden = true;
+    button.addEventListener('click', () => {
+      panel.hidden = !panel.hidden;
+      button.setAttribute('aria-expanded', String(!panel.hidden));
+      if (openLabel) button.textContent = panel.hidden ? label : openLabel;
+    });
+    return button;
+  }
+
+  function plural(n, one, many) { return `${n} ${n > 1 ? many : one}`; }
+
   function invitationLink(token) {
     const url = new URL('/dashboards/canonical/team-invite.html', global.location.origin);
     url.searchParams.set('token', token);
@@ -185,7 +201,7 @@
     if (!team.actor_capabilities.includes('team.invite')) return null;
     const card = el('article', 'kmc-team-invite');
     card.appendChild(el('strong', '', 'Inviter un collaborateur'));
-    card.appendChild(el('p', 'kmc-team-help', 'Choisissez uniquement les droits nécessaires. Les actions terrain sont délégables explicitement par team.grant et ne deviennent jamais vos propres droits d’exécution.'));
+    card.appendChild(el('p', 'kmc-team-help', 'Choisissez uniquement les droits nécessaires. Les actions terrain se délèguent explicitement, par un responsable habilité à attribuer des droits, et ne deviennent jamais vos propres droits d’exécution.'));
 
     const row = el('div', 'kmc-team-form-row');
     const email = global.document.createElement('input');
@@ -198,16 +214,26 @@
 
     const available = [...(team.actor_grantable_capabilities || team.actor_capabilities)].sort();
     const checklist = capabilityChecklist(available, READ_PRESET.filter(cap => available.includes(cap)));
-    const rights = global.document.createElement('details');
-    rights.className = 'kmc-team-rights';
-    const rightsSummary = global.document.createElement('summary');
-    rightsSummary.textContent = `Choisir les droits (${selectedCapabilities(checklist).length} sélectionnés)`;
-    rights.appendChild(rightsSummary);
+    // Droits presélectionnés visibles avant invitation ; « Configurer les droits » ouvre l'éditeur (action explicite).
+    const proposed = el('div', 'kmc-team-proposed');
+    proposed.appendChild(el('strong', '', 'Droits proposés'));
+    const proposedPills = el('div', 'kmc-team-summary');
+    proposed.appendChild(proposedPills);
+    const paintProposed = () => {
+      proposedPills.replaceChildren();
+      const chosen = selectedCapabilities(checklist);
+      if (!chosen.length) proposedPills.appendChild(pill('Aucun droit sélectionné'));
+      chosen.forEach(cap => proposedPills.appendChild(pill(capabilityLabel(cap), true)));
+    };
+    paintProposed();
     const rightsBody = el('div', 'kmc-team-member-editor');
     rightsBody.appendChild(presetControls(checklist, available, team.actor_capabilities));
     rightsBody.appendChild(checklist);
-    rights.appendChild(rightsBody);
-    card.appendChild(rights);
+    rightsBody.addEventListener('change', paintProposed);
+    rightsBody.addEventListener('click', () => setTimeout(paintProposed, 0));
+    card.appendChild(proposed);
+    card.appendChild(togglePanel('Configurer les droits', rightsBody, 'Masquer la configuration'));
+    card.appendChild(rightsBody);
 
     const submit = el('button', 'kmc-workspace-action', 'Inviter ce collaborateur');
     submit.type = 'button';
@@ -304,22 +330,13 @@
     card.appendChild(head);
 
     if (member.capabilities && member.capabilities.length) {
-      const details = global.document.createElement('details');
-      details.className = 'kmc-team-rights';
-      const summary = global.document.createElement('summary');
-      summary.textContent = `Voir les ${member.capabilities.length} droits`;
-      details.appendChild(summary);
-      const current = el('div', 'kmc-team-summary');
+      const current = el('div', 'kmc-team-summary kmc-team-rights');
       member.capabilities.forEach(cap => current.appendChild(pill(capabilityLabel(cap))));
-      details.appendChild(current);
-      card.appendChild(details);
+      card.appendChild(togglePanel('Consulter les droits', current, 'Masquer les droits'));
+      card.appendChild(current);
     }
 
     if (canEdit) {
-      const details = global.document.createElement('details');
-      const summary = global.document.createElement('summary');
-      summary.textContent = 'Modifier les droits';
-      details.appendChild(summary);
       const editor = el('div', 'kmc-team-member-editor');
       const available = [...(team.actor_grantable_capabilities || team.actor_capabilities)].sort();
       const checklist = capabilityChecklist(available, member.capabilities || []);
@@ -342,8 +359,8 @@
         }
       });
       editor.appendChild(save);
-      details.appendChild(editor);
-      card.appendChild(details);
+      card.appendChild(togglePanel('Configurer les droits', editor, 'Fermer la configuration'));
+      card.appendChild(editor);
     }
 
     if (canRevoke) {
@@ -497,11 +514,11 @@
       section.id = 'market-team';
       section.dataset.marketTeam = '';
       section.appendChild(el('h2', 'kmc-section-title', 'Équipe & délégation'));
-      section.appendChild(el('p', 'kmc-workspace-note', 'Le partenaire gère son équipe dans son propre Market ID. Les capacités GROUP restent hors de portée.'));
+      section.appendChild(el('p', 'kmc-workspace-note', 'Vous gérez l’équipe de ce marché. Les droits du Groupe restent hors de votre portée.'));
       const summary = el('div', 'kmc-team-summary');
       summary.appendChild(pill(`${team.market.name || marketCode} · ${marketCode}`, true));
-      summary.appendChild(pill(`${(team.members || []).filter(member => member.status === 'ACTIVE').length} membres actifs`));
-      summary.appendChild(pill(`${(team.invitations || []).filter(invitation => invitation.status === 'PENDING').length} invitations en attente`));
+      summary.appendChild(pill(plural((team.members || []).filter(member => member.status === 'ACTIVE').length, 'membre actif', 'membres actifs')));
+      summary.appendChild(pill(plural((team.invitations || []).filter(invitation => invitation.status === 'PENDING').length, 'invitation en attente', 'invitations en attente')));
       section.appendChild(summary);
 
       const refresh = async options => {
@@ -525,12 +542,32 @@
       }
       workbench.appendChild(registry);
 
-      const invite = renderInvite(team, marketCode, refresh);
-      if (invite) {
+      if (team.actor_capabilities.includes('team.invite')) {
+        const bar = el('div', 'kmc-market-actions');
+        const open = el('button', 'kmc-workspace-action', '+ Inviter un collaborateur');
+        open.type = 'button';
+        bar.appendChild(open);
+        registry.insertBefore(bar, registry.firstChild);
         const atelier = el('aside', 'kmc-market-atelier');
-        atelier.setAttribute('aria-label', 'Atelier : inviter un collaborateur');
-        atelier.appendChild(el('h3', 'kmc-market-atelier-title', `Atelier · inviter dans ${marketCode}`));
-        atelier.appendChild(invite);
+        atelier.setAttribute('aria-label', 'Atelier actif');
+        atelier.appendChild(el('h3', 'kmc-market-atelier-title', `Atelier · ${team.market.name || marketCode}`));
+        const slot = el('div', 'kmc-market-atelier-slot');
+        slot.appendChild(el('p', 'kmc-team-help', 'Choisissez une action dans le registre pour ouvrir son atelier ici.'));
+        atelier.appendChild(slot);
+        open.addEventListener('click', () => {
+          if (slot.querySelector('.kmc-team-invite')) return;
+          const invite = renderInvite(team, marketCode, refresh);
+          const close = el('button', 'kmc-workspace-action is-secondary', 'Fermer l’atelier');
+          close.type = 'button';
+          close.addEventListener('click', () => {
+            const email = slot.querySelector('input[type=email]');
+            if (email && email.value.trim() && !global.confirm('Abandonner l’invitation non envoyée ?')) return;
+            slot.replaceChildren(el('p', 'kmc-team-help', 'Choisissez une action dans le registre pour ouvrir son atelier ici.'));
+          });
+          slot.replaceChildren(invite, close);
+          const field = slot.querySelector('input[type=email]');
+          if (field) field.focus();
+        });
         workbench.appendChild(atelier);
       }
       section.appendChild(workbench);

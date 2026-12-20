@@ -332,7 +332,7 @@ async function openEcoPolicyForm(H,p,params){
  await H.ensureBrowser();H.cur.market=p.market;
  const F=await H.cockpit(p,true);
  await F.locator('nav.kmc-v13-nav button',{hasText:'Vue d’ensemble'}).first().click();
- const d=await H.openDetails(F,'Revue de la politique économique');
+ const d=F.locator('[data-eco-policy-review]').first();await d.waitFor({state:'attached',timeout:15000});const ob=d.locator('button',{hasText:'Ouvrir la revue'});if(await ob.count())await ob.first().click();
  const form=d.locator('form[data-market-decision-policy-form]');await form.first().waitFor({timeout:20000});
  const ed=d.locator('details[data-market-policy-editor]').first();if(!(await ed.evaluate(n=>n.open)))await ed.locator('xpath=./summary').click();
  const f=form.first();

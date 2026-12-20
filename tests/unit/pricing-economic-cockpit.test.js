@@ -556,8 +556,8 @@ test('mode assistant ECO : file ECO.01-12, zone de validation, préférence mém
   expect(actions.loadEcoJourney).toHaveBeenCalledTimes(1);
   const toggle=has('ecoAssistToggle')[0];toggle.checked=false;toggle.change();expect(store['kmc.eco.assistant']).toBe('off');
   expect(has('ecoAssist')[0].dataset.ecoAssistMode).toBe('off');
-  // V44 : assistant facultatif, desactive par defaut tant que l'utilisateur ne l'a pas choisi
+  // V44 : assistant facultatif, COCHE par defaut ; la preference memorisee prime
   const fresh={createElement:node,defaultView:{localStorage:{getItem:()=>null,setItem(){}}}};
-  const dflt=createV7V6Tabs(fresh,activityModel,'overview',null,actions);await new Promise(r=>setTimeout(r,0));expect(all(dflt).filter(x=>x.dataset&&'ecoAssist' in x.dataset)[0].dataset.ecoAssistMode).toBe('off');
+  const dflt=createV7V6Tabs(fresh,activityModel,'overview',null,actions);await new Promise(r=>setTimeout(r,0));expect(all(dflt).filter(x=>x.dataset&&'ecoAssist' in x.dataset)[0].dataset.ecoAssistMode).toBe('on');
   const plain=createV7V6Tabs(d,activityModel,'overview',null,{});expect(all(plain).filter(x=>x.dataset&&'ecoAssist' in x.dataset)).toHaveLength(0);
 });
