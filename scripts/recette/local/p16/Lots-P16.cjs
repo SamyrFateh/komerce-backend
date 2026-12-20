@@ -66,7 +66,7 @@ async function step(H,s){
   fin('PASS',{pg:proof,http:res&&res.status,outcome:res&&res.outcome,checkpoint:'ENREGISTRE'});await H.pause();return proof;
  }catch(e){
   const r=H.reasonOf(e);
-  if(e.operatorStop){H.stopped=r;fin('NOT_EXECUTED',{reason:r});log('NOT_EXECUTED',s.id+' — '+r+' (reprise possible depuis le dernier checkpoint)');return null;}
+  if(e.operatorStop||(H.stoppedNow&&H.stoppedNow())){H.stopped=e.operatorStop?r:'P16_ABORTED_BY_OPERATOR';fin('NOT_EXECUTED',{reason:H.stopped});log('NOT_EXECUTED',s.id+' — '+H.stopped+' (reprise possible depuis le dernier checkpoint)');return null;}
   if(e.blocked||/^P16_(NO_|FORM_ABSENT|COCKPIT|CENTER_NOT_NAV|NETWORK_SECTION|PREREQ|ACTOR)/.test(r)){fin('BLOCKED',{reason:r});log('BLOCKED',s.id+' — '+r);}
   else{fin('FAIL',{reason:r});log('FAIL',s.id+' — '+r);}
   return null;
@@ -1105,4 +1105,4 @@ async function run7(H){
  H.report.reserveList={reserves:res.map(x=>({id:x.id,reason:x.reason})),blocked:blk.map(x=>({id:x.id,reason:x.reason})),failed:fl.map(x=>({id:x.id,reason:x.reason}))};
  H.log('RESERVES','P16.7 reserves='+res.length+' bloques='+blk.length+' echecs='+fl.length+' (liste exacte dans report.json > reserveList et P16-consolidated.json)');
 }
-module.exports={run4Loc,run4Ergo,run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile};
+module.exports={run4Loc,run4Ergo,run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile,_ui:{openPost,formByTitle,fillIf,BRE,CRE,ARE,MRE,scaled,pre},_eco:{ecoPg,ecoGet,ecoPost,ecoStable,openEcoPolicyForm,openEcoStepForm}};

@@ -20,6 +20,8 @@ param(
  [switch]$AuthorizeEcoWrite,
  [switch]$AuthorizeLocWrite,
  [switch]$Interactive,
+ [switch]$Guided,
+ [ValidateSet('A','C','D')][string]$GuidedScenario='A',
  [ValidatePattern('^$|^(KM|CM|CG)(,(KM|CM|CG))*$')][string]$AuthorizeMarkets='',
  [ValidatePattern('^$|^(KM|CM|CG)(,(KM|CM|CG))*$')][string]$AuthorizeOwnersFor='',
  [ValidatePattern('^$|^[a-f0-9]{40}$')][string]$CandidateSha='',
@@ -37,6 +39,7 @@ param(
  [string]$Out=''
 )
 $ErrorActionPreference='Stop'
+if($Guided){if($Market -cne 'KM'){Write-Host '[ROUGE] LOCAL_GUIDED_KM_ONLY' -ForegroundColor Red;exit 1};$Interactive=[switch]::new($true);$AuthorizeEcoWrite=[switch]::new($true)}
 $root='D:\Komerce\Recette'
 $node=Join-Path $root 'runtime\node.exe'
 $chrome=Join-Path $root 'chromium\chromium-1194\chrome-win\chrome.exe'
@@ -81,7 +84,7 @@ try{
   $pre=Join-Path $work 'pre.json';$pa=Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs'
   # 1. prevalidation : manifeste git base..candidat, syntaxe JS, derive du runtime (refus sans ecriture)
   # candidats precedents deja installes (8844eee, 37fb3323, 58febf2) : etat de depart legitime, la derive reste refusee
-  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c'
+  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c,8daca0e1fa154f15f6b5f7a3f28ad4d3555282e3'
   $m=(& $node $orch candidate-manifest --repo $repo --base $baseSha --sha $ExpectedSha --prior $priorSha --out $pre)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $m.error) 'LOCAL_ECO_FINAL_MANIFEST_REFUSED'
   $pl=(& $node $pa plan --pre $pre --worktree $rt --payload $repo)|ConvertFrom-Json
   if($LASTEXITCODE -ne 0){if($pl.drift){Write-Host ('[ROUGE] fichiers du runtime differents de l etat de base attendu : '+($pl.drift -join ', '))};throw 'LOCAL_ECO_FINAL_RUNTIME_DRIFT'}
@@ -178,8 +181,8 @@ try{
   Assert-M06Native
   Write-Host '[VERT] P16 CANDIDATE READY - M06 UNCHANGED'
   # 4. qualification ciblee ECO + ergonomie Chromium 1440/390 ; les acquis sont relus (resume), jamais rejoues
-  $q=@{Command='p16';Target='P16';Mode=$(if($Mode){$Mode}else{'resume'});Scope='P16.4-ECO,P16.4-ERGO,P16.4-LOC';Market=$(if($Market){$Market}else{'KM'});CandidateSha=$ExpectedSha}
-  if($AuthorizeEcoWrite){$q.AuthorizeEcoWrite=$true};if($AuthorizeLocWrite){$q.AuthorizeLocWrite=$true};if($Interactive){$q.Interactive=$true};if($AuthorizeMarkets){$q.AuthorizeMarkets=$AuthorizeMarkets};if($EcoPolicyFile){$q.EcoPolicyFile=$EcoPolicyFile};if($AuthorizeOwnersFor){$q.AuthorizeOwnersFor=$AuthorizeOwnersFor};if($AcceptInstance){$q.AcceptInstance=$AcceptInstance};if($StepByStep){$q.StepByStep=$true};if($SlowMo){$q.SlowMo=$SlowMo}
+  $q=@{Command='p16';Target='P16';Mode=$(if($Mode){$Mode}else{'resume'});Scope=$(if($Guided){'P16.4-ECO'}else{'P16.4-ECO,P16.4-ERGO,P16.4-LOC'});Market=$(if($Market){$Market}else{'KM'});CandidateSha=$ExpectedSha}
+  if($AuthorizeEcoWrite){$q.AuthorizeEcoWrite=$true};if($AuthorizeLocWrite){$q.AuthorizeLocWrite=$true};if($Interactive){$q.Interactive=$true};if($AuthorizeMarkets){$q.AuthorizeMarkets=$AuthorizeMarkets};if($EcoPolicyFile){$q.EcoPolicyFile=$EcoPolicyFile};if($AuthorizeOwnersFor){$q.AuthorizeOwnersFor=$AuthorizeOwnersFor};if($AcceptInstance){$q.AcceptInstance=$AcceptInstance};if($StepByStep){$q.StepByStep=$true};if($Guided){$q.Guided=$true;$q.GuidedScenario=$GuidedScenario};if($SlowMo){$q.SlowMo=$SlowMo}
   & $PSCommandPath @q
   exit $LASTEXITCODE
  }
@@ -191,6 +194,7 @@ try{
   $psi.EnvironmentVariables.Clear()
   $okMode=(($m -ceq 'replay' -and $Only) -or ($m -ceq 'new' -and !$Only) -or ($m -ceq 'resume' -and !$Only) -or ($m -ceq 'readback'))
   Require $okMode 'LOCAL_P16_MODE_ONLY_MISMATCH'
+  Require (!$Guided -or ($Scope -ceq 'P16.4-ECO' -and $Market -ceq 'KM' -and $m -ceq 'resume' -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected)) 'LOCAL_P16_GUIDED_REQUIRES_KM_ECO_RESUME_CONSOLE'
   Require ($Scope -cmatch '^(all|KM-A|KM-B|P16[.](?:[2-7]|4-ECO|4-ERGO|4-LOC)(,P16[.](?:[2-7]|4-ECO|4-ERGO|4-LOC))*)$') 'LOCAL_P16_SCOPE_INVALID'
   Require (!$AcceptInstance -or $AcceptInstance -cmatch '^[a-f0-9]{24}$') 'LOCAL_P16_ACCEPT_INSTANCE_INVALID'
   $tg=(& $node $orch registry P16)|ConvertFrom-Json;$mg=(& $node $orch registry M06)|ConvertFrom-Json
@@ -237,7 +241,9 @@ try{
   $psi.EnvironmentVariables['KOMERCE_P16_ACCEPT_INSTANCE']=$AcceptInstance
   $psi.EnvironmentVariables['KOMERCE_P16_STEPBYSTEP']=$(if($StepByStep){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_PAUSE']=[string]$Pause
-  $psi.EnvironmentVariables['KOMERCE_P16_SLOWMO']=[string]$SlowMo
+  $psi.EnvironmentVariables['KOMERCE_P16_SLOWMO']=$(if($Guided){'800'}else{[string]$SlowMo})
+  $psi.EnvironmentVariables['KOMERCE_P16_GUIDED']=$(if($Guided){'1'}else{'0'})
+  $psi.EnvironmentVariables['KOMERCE_P16_GUIDED_SCENARIO']=$GuidedScenario
   $psi.EnvironmentVariables['KOMERCE_P16_SUPERVISOR']=$sup
   $psi.EnvironmentVariables['KOMERCE_P16_PIN_RUNTIME']=$(if($PinRuntime){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_ALLOW_CANONICAL']=$(if($AllowCanonical){'1'}else{'0'})

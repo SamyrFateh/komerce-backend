@@ -17,10 +17,13 @@ const MODE=rsm.normalizeMode(env.KOMERCE_P16_MODE||(env.KOMERCE_P16_REPLAY==='1'
 const ONLY=(env.KOMERCE_P16_ONLY||'').split(',').filter(Boolean),REPLAY_SEQ=Number(env.KOMERCE_P16_REPLAY_SEQ||0);
 const MARKETS_SEL=(env.KOMERCE_P16_MARKETS||'KM').split(',').filter(Boolean),ACCEPT_INSTANCE=env.KOMERCE_P16_ACCEPT_INSTANCE||'',PIN_RUNTIME=env.KOMERCE_P16_PIN_RUNTIME==='1',ALLOW_CANONICAL=env.KOMERCE_P16_ALLOW_CANONICAL==='1',HISTORY_REPORT=env.KOMERCE_P16_HISTORY_REPORT||'';
 const WRITE_MARKETS=(env.KOMERCE_P16_WRITE_MARKETS||'KM').split(',').filter(Boolean);
-const STEPBYSTEP=env.KOMERCE_P16_STEPBYSTEP==='1',INTERACTIVE=env.KOMERCE_P16_INTERACTIVE==='1',guide=gd.createGuide({interactive:INTERACTIVE});
+// Mode automatique guide (ECO KM) : 800 ms entre gestes, pause 3 s, overlay, pause/reprise/arret ; modes existants inchanges
+const GUIDED=env.KOMERCE_P16_GUIDED==='1',GR=require('../orchestrator/guided-run.cjs'),ctl=GR.createController(),anom=GR.createAnomalies(),guardState={armed:[]};
+let detachKeys=null,guidedOp=null;
+const STEPBYSTEP=env.KOMERCE_P16_STEPBYSTEP==='1',INTERACTIVE=GUIDED||env.KOMERCE_P16_INTERACTIVE==='1',guide=gd.createGuide({interactive:INTERACTIVE});
 const PAUSE=Math.max(0,Number(env.KOMERCE_P16_PAUSE||0))*1000,REPLAY=MODE==='new'||MODE==='replay',FALLBACK=env.KOMERCE_P16_FALLBACK_CENTER||'';
 const STEPS=(env.KOMERCE_P16_STEPS||'P16.2').split(',').filter(Boolean);
-const SLOWMO=Math.max(0,Number(env.KOMERCE_P16_SLOWMO||0));
+const SLOWMO=GUIDED?GR.TIMING.slowMo:Math.max(0,Number(env.KOMERCE_P16_SLOWMO||0));
 const PERIMS=[{key:'GROUPE',market:null,name:'Groupe'},{key:'KM',market:'KM',name:'KM'},{key:'CM',market:'CM',name:'CM'},{key:'CG',market:'CG',name:'CG'}];
 const SELECTED=PERIMS.filter(p=>MARKETS_SEL.includes(p.key));
 const addReserve=(reason,detail)=>{if(!report.reserves.some(r=>r.reason===reason))report.reserves.push({reason,detail});};
@@ -139,6 +142,7 @@ async function ensureBrowser(){
  const benv=Object.fromEntries(Object.entries(env).filter(([k])=>/^(SystemRoot|WINDIR|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|PATH|COMSPEC|PATHEXT|SystemDrive|USERNAME|HOMEDRIVE|HOMEPATH|ProgramData)$/i.test(k)));
  browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:false,slowMo:SLOWMO,env:benv,args:['--no-proxy-server','--disable-background-networking']});
  ctx=await browser.newContext({baseURL:T.base,serviceWorkers:'block',viewport:{width:1440,height:900},locale:'fr-FR'});
+ if(GUIDED){await ctx.exposeFunction('__recetteGuideCmd',k=>{const m={pause:'p',resume:'r',stop:'q',confirm:'c',skip:'s'}[k];if(m)ctl.command(m);pushOverlay();});await ctx.addInitScript(GR.overlayInitScript());}
  const U='[0-9a-f-]{36}',POSTRE=new RegExp('^/api/admin/workspaces/pricing(?:/market/([A-Z]{2}))?/cost-centers/(?:references|families/'+U+'/posts|posts/'+U+'/(?:budget-revisions|commitments|actuals)|commitments/'+U+'/movements)$'),
   DELRE=new RegExp('^/api/market-delegation/markets/([A-Z]{2})/network/(?:relais|providers)(?:/'+U+'/(?:suspend|activate))?$');
  let loginOpen=true;
@@ -153,6 +157,10 @@ async function ensureBrowser(){
   const m=q.method();
   if(['GET','HEAD','OPTIONS'].includes(m)){if(u.pathname==='/api/admin/economic/executive'||/\/labels\/.*\/print$/.test(u.pathname)){report.networkBlocked.push({method:m,path:u.pathname});return r.abort();}return r.continue();}
   if(m==='POST'&&u.pathname==='/api/auth/login'&&loginOpen){loginOpen=false;return r.continue();}
+  // mode guide : liste blanche reseau (ecriture hors liste, autre marche ou lifecycle non arme = refus + arret integrite)
+  if(GUIDED){const gq=GR.guardRequest({method:m,pathname:u.pathname,market:'KM',armed:guardState.armed});
+   if(!gq.allow){report.networkBlocked.push({method:m,path:u.pathname,reason:gq.reason});anom.add({step:guidedOp||'-',severity:'BLOQUANT',kind:gq.kind,evidence:gq.reason});ctl.stop('INTEGRITE:'+gq.kind);return r.abort();}
+   if(gq.kind==='LIFECYCLE'&&cur.armed)return r.continue();}
   // qualification ergonomique : navigateur strictement en lecture seule, aucune ecriture metier possible
   if(cur.readOnly){report.networkBlocked.push({method:m,path:u.pathname});return r.abort();}
   const pv=env.KOMERCE_P16_ECO_WRITE==='1'&&WRITE_MARKETS.includes(cur.market)?ECOPREVIEWRE.exec(u.pathname):null;
@@ -174,7 +182,12 @@ async function ensureBrowser(){
   report.networkBlocked.push({method:m,path:u.pathname});return r.abort();});
  page=await ctx.newPage();page.setDefaultTimeout(20000);ia.trackPage(page,T.base,track);
  page.on('request',q=>{if(q.method()==='POST'&&q.url().startsWith(T.base+'/api/')&&!/auth\/login/.test(q.url())){let b=null;try{b=q.postDataJSON();}catch{}lastPost={path:new URL(q.url()).pathname,body:b};}});
- page.on('dialog',d=>{if(d.type()==='confirm'&&/P16/.test(d.message()))d.accept();else d.dismiss();});
+ page.on('dialog',d=>{if(d.type()==='confirm'&&(/P16/.test(d.message())||(GUIDED&&guardState.armed.includes('LIFECYCLE')&&/ouvrir le marché KM/.test(d.message()))))d.accept();else d.dismiss();});
+ if(GUIDED){const st=()=>guidedOp||'-';
+  page.on('pageerror',e=>anom.add({step:st(),severity:'MAJEUR',kind:'JS_ERROR',evidence:String(e&&e.stack||e).slice(0,300)}));
+  page.on('console',x=>{if(x.type()==='error')anom.add({step:st(),severity:'MINEUR',kind:'CONSOLE_ERROR',evidence:x.text().slice(0,300)});});
+  page.on('response',x=>{try{const u=new URL(x.url());if(u.origin!==T.base)return;const a=GR.classifyHttp(x.status(),x.request().method()+' '+u.pathname,{step:st()});if(a)anom.add(a);}catch{}});
+  page.on('domcontentloaded',()=>{pushOverlay();});}
  // login through the real login form
  await page.goto('/login.html?next='+encodeURIComponent('/admin'));
  await page.locator('#email').fill(actor.email);await page.locator('#password').fill(actor.password);
@@ -185,6 +198,7 @@ async function ensureBrowser(){
  log('PROFIL','connecte : '+actor.role+' (id '+actor.id.slice(0,8)+')');
 }
 const cur={market:null};
+function pushOverlay(){if(!GUIDED||!page)return;const op=guidedOp&&guidedOp.op;const pl=GR.overlayPayload(op||null,ctl.state);pl.awaiting=Boolean(ctl.awaitingConfirm);page.evaluate(x=>{if(window.__recetteGuideSet)window.__recetteGuideSet(x);},pl).catch(()=>{});}
 const RR=require('../orchestrator/ref-resolver.cjs');
 const {captureModel}=require('../orchestrator/model-capture.cjs');
 const ENTRY={market_operator:'economy',admin:'finance'};
@@ -447,14 +461,21 @@ async function main(){
   freshModel:async p=>{await ensureBrowser();cur.market=p.market;
    try{const {model,value}=await captureModel({page,market:p.market,timeoutMs:30000,act:()=>cockpit(p,true)});return {F:value,model};}
    catch(e){await failShot('P16.freshModel.'+(p.key||'G'));throw e;}},
-  requireRt:()=>req()};
+  requireRt:()=>req(),
+  GUIDED,GR,ctl,anom,guardState,pushOverlay,stoppedNow:()=>ctl.stopped,setGuidedOp:o=>{guidedOp=o;pushOverlay();},
+  targetCheck,m06Unchanged:async()=>{const m=await m06Stats();return m===m06Before&&m06JournalDigest()===m06Journal0;},
+  closeBrowser:async()=>{try{if(browser)await browser.close();}catch{}browser=null;ctx=null;page=null;}};
+ if(GUIDED){report.guided={scenario:env.KOMERCE_P16_GUIDED_SCENARIO||'A',slowMo:SLOWMO,pauseMs:GR.TIMING.pauseMs};detachKeys=GR.attachKeys(ctl);anom.setDir(dir);ctl.onChange(()=>{pushOverlay();if(ctl.stopped){report.guided.stopped=ctl.reason;H.closeBrowser();}});}
  const lots=require('./Lots-P16.cjs');
- for(const lot of ['P16.3','P16.4','P16.4-ECO','P16.4-ERGO','P16.4-LOC','P16.5','P16.6','P16.7'])if(STEPS.includes(lot)){log('LOT','=== '+lot+' ===');try{await lots[lot==='P16.4-ECO'?'run4Eco':lot==='P16.4-ERGO'?'run4Ergo':lot==='P16.4-LOC'?'run4Loc':'run'+lot.replace('P16.','')](H);}catch(e){const r=reasonOf(e);report.rows.push({id:lot+'.LOT',lot,state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL',lot+' — '+r);await failShot(lot+'.LOT');}save();}
+ if(GUIDED){log('LOT','=== ECO KM guide (scenario '+report.guided.scenario+') ===');try{await require('./Guided-Eco.cjs').runGuidedEco(H);}catch(e){const r=reasonOf(e);report.rows.push({id:'P16.4-ECO-G.LOT',lot:'P16.4-ECO-G',state:e.operatorStop?'NOT_EXECUTED':e.blocked?'BLOCKED':'FAIL',reason:r});log('FAIL',r);}save();}
+ else for(const lot of ['P16.3','P16.4','P16.4-ECO','P16.4-ERGO','P16.4-LOC','P16.5','P16.6','P16.7'])if(STEPS.includes(lot)){log('LOT','=== '+lot+' ===');try{await lots[lot==='P16.4-ECO'?'run4Eco':lot==='P16.4-ERGO'?'run4Ergo':lot==='P16.4-LOC'?'run4Loc':'run'+lot.replace('P16.','')](H);}catch(e){const r=reasonOf(e);report.rows.push({id:lot+'.LOT',lot,state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL',lot+' — '+r);await failShot(lot+'.LOT');}save();}
  await targetCheck();
 }
 main().catch(async e=>{const r=reasonOf(e);report.fatal=r;await failShot('P16.fatal');report.rows.push({id:'P16.2.PREFLIGHT',state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL','P16.2 '+r);process.exitCode=1;}).finally(async()=>{try{await finalize();}catch(e){report.fatal=report.fatal||'P16_FINALIZE_ERROR:'+reasonOf(e);process.exitCode=ec.EXIT.RUNNER_ERROR;try{save();}catch(e2){console.error('P16_REPORT_SAVE_FAILED');}}});
 async function finalize(){
  try{if(browser)await browser.close();}catch{}
+ if(detachKeys){try{detachKeys();}catch{}}
+ if(GUIDED){anom.flush();report.guided=Object.assign(report.guided||{},{anomalies:anom.count(),integrityStop:anom.hasIntegrity(),anomalyFiles:['anomalies.json','anomalies.md']});}
  if(db&&before){try{
   const after=await snapshot();report.snapshotAfter=after;
   const ev=wl.evaluateRun({before,after,writtenKinds:(report.writeChecks||[]).filter(w=>w.wrote).map(w=>w.kind),observedTables:report.observedTables||[]});report.drift=ev.drift;
