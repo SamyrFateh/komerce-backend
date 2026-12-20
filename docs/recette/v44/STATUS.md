@@ -37,3 +37,11 @@ Avant la phase logistics, contrôle en lecture seule du montant de l'encaissemen
 #### Consolidation de preuves R4
 
 Issue propriétaire `[staging-op] v44-r4-M01-KZSJS56 consolidate`, corps strict sur trois lignes `logistics: <run_id>`, `pickup: <run_id>`, `cash: <run_id>`. Vérifie l'origine GitHub (workflow, acteur, run réussi sans retry, SHA identique, chronologie), SHA-256 des ZIP, manifestes complets, chaque rapport et filiation R1, remise, acteurs, session consommée, montant, dépôt et solde final. Aucun accès DB ni identifiant staging dans l'étape de consolidation. Produit `V44_R4_M01_EVIDENCE_CONSOLIDATED_REVIEW_REQUIRED`, jamais GO production. Les runs partiels repris individuellement nécessitent une réconciliation/revue dédiée ; le consolidateur refuse de les déclarer complets automatiquement.
+
+
+### Gouvernance avant promotion V44 — 20/12/2026
+
+- Responsable : Work (GPT). Mandat propriétaire/Opus : [#5427](https://github.com/SamyrFateh/komerce-backend/issues/5427#issuecomment-7890326240). État : mandat reçu, inventaire et qualification à réaliser.
+- Inventaire initial déclaré : 64 fichiers applicatifs sans signal de test, 86 tests liés en échec, 26 sous-déclarations headers ↔ SQL. Rapprocher les preuves historiques, distinguer défauts produit et tests obsolètes, justifier individuellement les cas sans test dans `## Tests` de la PR.
+- Intégrer et vérifier les corrections Sonnet des trois services de leases, du rattachement economic-eco-journey et du résidu C04 ; régénérer les projections par script.
+- Préflight complet contre main obligatoire avant merge ; aucune exemption, allowlist ou baseline silencieuse, aucun --no-verify. Préserver les acquis P16/M06. Sonnet conserve la responsabilité du lot fonctionnel M06-sur-P16 et de la livraison A–D. Aucun merge ni déploiement sans qualification et GO propriétaire.
