@@ -1,0 +1,26 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const E=require('../../scripts/recette/local/p16/Ergo-Layout.cjs');
+const css=path.resolve(__dirname,'../../public/dashboards/canonical/css/v44-ergo-postes.css');
+const form=(cls)=>`<section class="${cls}"><form><label>Centre<select><option>a tres long libelle de centre de cout qui ne doit pas deborder du conteneur mobile</option></select></label><label>Montant<input name="m" style="height:20px"></label><label>Justification<textarea style="height:30px"></textarea></label><button type="submit" style="height:22px">Enregistrer</button></form><table><tr><td>${'x'.repeat(200)}</td><td>${'y'.repeat(200)}</td></tr></table></section>`;
+const CLS={Economie:'kmc-economic-cockpit','Responsable Marche':'kmc-team-summary','Agent Hub':'kmc-hub-app',Relais:'kmc-relay-v4-panel',Finance:'kmc-finance-panel',Transitaire:'kmc-import-runtime',Sourcing:'kmc-sourcing-workspace','Direction Hub':'kmc-hub-board',Administration:'kmc-admin-primary','Direction Groupe':'kmc-group-summary'};
+const POSTES=E.POSTES.map(p=>[p.poste,CLS[p.poste],p.grammar]);
+test('verdict pur : debordement, controle < 40/44, justification trop courte = FAIL',()=>{
+ const m=(o)=>({poste:'P',viewport:'desktop',m:{sw:100,cw:100,small:[],smallTextareas:0,...o}});
+ assert.equal(E.verdict([m({})]).state,'PASS');assert.equal(E.verdict([m({sw:300})]).violations[0].code,'ERGO_HORIZONTAL_OVERFLOW');
+ assert.equal(E.verdict([m({small:[{tag:'BUTTON',h:30}]})]).violations[0].code,'ERGO_CONTROL_TOO_SMALL');assert.equal(E.verdict([m({smallTextareas:1})]).violations[0].code,'ERGO_JUSTIFICATION_TOO_SMALL');
+});
+test('Chromium headless 1440/390 : 10 postes zero debordement, 40/44 px, avec la couche V44',async t=>{
+ if(!E.findChromium())return t.skip('chromium indisponible');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ergo-')),pages=[];
+ for(const [poste,cls,g] of POSTES){const f=path.join(dir,cls+'.html');fs.writeFileSync(f,`<!doctype html><meta charset=utf-8><link rel=stylesheet href="file://${css}"><body style="margin:0"><div data-v44-grammar="${g}">${form(cls)}<aside>${form(cls)}</aside></div>`);pages.push({poste,url:'file://'+f});}
+ const r=await E.check(pages);assert.equal(r.results.length,20);assert.deepEqual(r.violations,[]);assert.equal(r.state,'PASS');
+ // temoin negatif : sans la couche V44 le meme gabarit viole les gardes
+ const bare=pages.map(p=>{const f=p.url.slice(7).replace('.html','-bare.html');fs.writeFileSync(f,fs.readFileSync(p.url.slice(7),'utf8').replace(/<link[^>]*>/,''));return {...p,url:'file://'+f};});
+ assert.equal((await E.check(bare)).state,'FAIL');
+});
+test('registre ERGO : 10 postes, 3 grammaires, couche commune liee au shell',()=>{
+ assert.deepEqual(E.POSTES.map(p=>p.poste),['Economie','Responsable Marche','Agent Hub','Relais','Finance','Transitaire','Sourcing','Direction Hub','Administration','Direction Groupe']);
+ assert.deepEqual([...new Set(E.POSTES.map(p=>p.grammar))].sort(),['gestion','operations','pilotage']);
+ assert.match(fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/canonical/index.html'),'utf8'),/css\/v44-ergo-postes\.css/);
+});
