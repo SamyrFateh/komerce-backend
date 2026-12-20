@@ -115,12 +115,15 @@ try{
     $dl=(Get-Date).AddSeconds(30);while((& $lis).Count -gt 0 -and (Get-Date) -lt $dl){Start-Sleep -Milliseconds 500}
     Require ((& $lis).Count -eq 0) 'LOCAL_ECO_FINAL_SUPERVISOR_STOP_DID_NOT_RELEASE_PORT'
     Start-ScheduledTask -TaskName $tg.service
-    $ok=$false;$dl=(Get-Date).AddSeconds(150)
+    $ok=$false;$dl=(Get-Date).AddSeconds(150);$diag='port_never_listening'
     while(-not $ok -and (Get-Date) -lt $dl){Start-Sleep -Seconds 2
      $l=& $lis;if($l.Count -gt 0){$pr=Get-Process -Id ([int]$l[0].OwningProcess) -ErrorAction SilentlyContinue
-      try{$v=Invoke-RestMethod ('http://127.0.0.1:'+$tg.port+'/health/version') -TimeoutSec 5}catch{$v=$null}
+      try{$v=Invoke-RestMethod ('http://127.0.0.1:'+$tg.port+'/health/version') -TimeoutSec 5;$ve=''}catch{$v=$null;$ve=[string]$_.Exception.Message}
+      $diag='listening pid='+$l[0].OwningProcess+' newProcess='+[bool]($pr -and $pr.StartTime -gt $t0)+' version='+$(if($v){'commit:'+[string]$v.commit}else{'ERR:'+$ve.Substring(0,[Math]::Min(120,$ve.Length))})+' expected='+$tg.sha.Substring(0,9)
       if($pr -and $pr.StartTime -gt $t0 -and $v -and $v.commit -ceq $tg.sha){$ok=$true}}}
-    Require $ok 'LOCAL_ECO_FINAL_SUPERVISOR_RESTART_NOT_VALIDATED'
+    if(-not $ok){$ti=Get-ScheduledTaskInfo -TaskName $tg.service -ErrorAction SilentlyContinue;$st=(Get-ScheduledTask -TaskName $tg.service -ErrorAction SilentlyContinue).State
+     Write-Host ('[DIAG] '+$diag+' | tache='+$st+' LastTaskResult='+$(if($ti){$ti.LastTaskResult}else{'?'})) -ForegroundColor Yellow}
+    Require $ok ('LOCAL_ECO_FINAL_SUPERVISOR_RESTART_NOT_VALIDATED:'+$diag)
     Write-Host ('[ACQUIS] superviseur natif '+$tg.service+' : nouveau processus valide (demarrage posterieur a la demande, commit '+$tg.sha.Substring(0,9)+', port '+$tg.port+')')
    }
    catch{
