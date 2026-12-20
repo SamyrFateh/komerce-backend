@@ -220,14 +220,8 @@ async function runGuidedEco(H){
   let resp=null;
   await run(spec(kind,R(kind),{readOnly:true,
    ui:async()=>{await H.ensureBrowser();H.cur.market='KM';const F=await H.cockpit(p,true);await F.locator('nav.kmc-v13-nav button',{hasText:'Rentabilité'}).first().click().catch(()=>anom.add({step:id,severity:'MAJEUR',kind:'FORM_ABSENT',evidence:'onglet Rentabilite absent'}));
-    let sel=null;for(let i=0;i<20&&!sel;i++){for(const f of H.page().frames()){const l=f.locator('[data-simulation-product]');if(await l.count().catch(()=>0)){sel=l.first();break;}}if(!sel)await H.sleep(500);}
-    if(!sel){anom.add({step:id,severity:'MAJEUR',kind:'FORM_ABSENT',evidence:'simulateur [data-simulation-product] introuvable dans l\'atelier Rentabilite'});throw Object.assign(new Error('P16_FORM_ABSENT_simulateur'),{p16:'P16_FORM_ABSENT_simulateur',blocked:true});}
-    const vals=(await sel.locator('option').evaluateAll(os=>os.map(o=>o.value))).filter(Boolean);
-    if(!vals.length){anom.add({step:id,severity:'MAJEUR',kind:'FORM_ABSENT',evidence:'aucun produit propose au simulateur'});throw Object.assign(new Error('P16_NO_SIMULATION_PRODUCT'),{p16:'P16_NO_SIMULATION_PRODUCT',blocked:true});}
     await cap('ECO_SIMULATION.avant');const before=await EC.ecoStable(H,p);
-    const [r]=await Promise.all([H.page().waitForResponse(x=>x.request().method()==='POST'&&/\/simulate-impact$/.test(new URL(x.url()).pathname),{timeout:30000}),sel.selectOption(vals[0])]);
-    let b=null;try{b=await r.json();}catch{}resp={status:r.status(),persisted:(b&&(b.result||b)).persisted,before,product:vals[0]};
-    await H.sleep(900);const st=await sel.locator('xpath=ancestor::*[@data-pricing-impact-simulator][1]').first().innerText().catch(()=>'');resp.ui=String(st).replace(/\s+/g,' ').slice(0,500);return resp;},
+    try{return await nativeSimulation(H,F,'KM',before);}catch(e){if(e.p16)anom.add({step:id,severity:'MAJEUR',kind:'FORM_ABSENT',evidence:e.evidence||e.p16});throw e;}},
    verify:async res=>{H.check(res.status===200&&res.persisted===false,'P16_ECO_SIMULATION_NOT_READ_ONLY');H.check(String(res.ui||'').trim().length>0,'P16_ECO_SIMULATION_UI_NOT_OBSERVED');H.check((await EC.ecoStable(H,p))===res.before,'P16_ECO_SIMULATION_PG_CHANGED');
     H.report.guidedReads.push({id,product:res.product,ui:res.ui});await cap('ECO_SIMULATION.apres');setCk(kind,{verified:true,persisted:false,market:'KM',http:res.status,uiObserved:true,product:res.product});return {verified:true,persisted:false,http:res.status};},
    pgMsg:'simulation non persistante : persisted=false, PG inchange ; resultat lu a l\'ecran'}));
@@ -385,4 +379,27 @@ async function runGuidedEco(H){
   try{await H.switchActor(null);}catch{}
  }
 }
-module.exports={runGuidedEco,MEASURE};
+
+/** ECO.07 : le simulateur natif du poste est « Simuler un scenario de couts » du dossier produit (form[data-atelier-sim-form], ouvert par ?market=&product_ref=).
+ *  L'ancien panneau [data-simulation-product] n'est plus monte par le cockpit (mount remplace) : ne plus le chercher. Aucun simulateur invente ; absence metier = RESERVE avec raison exacte. */
+async function nativeSimulation(H,F,market,before){
+ const stop=(code,evidence)=>Object.assign(new Error(code),{p16:code,blocked:true,evidence});
+ const j=await F.evaluate(async m=>{try{const r=await fetch('/api/admin/workspaces/pricing/market/'+encodeURIComponent(m),{credentials:'same-origin'});const b=r.ok?await r.json():null;return {status:r.status,refs:b?(b.simulation_products||[]).map(x=>x.product_ref).filter(Boolean):[]};}catch(e){return {status:0,refs:[]};}},market);
+ if(!j.refs.length)throw stop('P16_NO_SIMULATION_PRODUCT','aucun produit actif simulable pour '+market+' (lecture marche HTTP '+j.status+')');
+ const u=new URL(F.url());u.searchParams.set('product_ref',j.refs[0]);
+ await F.evaluate(h=>{location.assign(h);},u.href);
+ let det=null;
+ for(let i=0;i<40&&!det;i++){for(const f of H.page().frames()){const l=f.locator('details.kmc-atelier-sim');if(await l.count().catch(()=>0)){det=l.first();break;}}if(!det)await H.sleep(500);}
+ if(!det)throw stop('P16_FORM_ABSENT_simulateur','dossier produit '+j.refs[0]+' sans bloc natif « Simuler un scenario de couts »');
+ if(!(await det.evaluate(n=>n.open)))await det.locator('summary').first().click();
+ const form=det.locator('form[data-atelier-sim-form]');
+ if(!(await form.count()))throw stop('P16_NO_SIMULABLE_COST_LINE','indisponibilite metier : '+String(await det.innerText().catch(()=>'')).replace(/\s+/g,' ').slice(0,160));
+ const txt=await form.locator('select[name=key] option').first().innerText();
+ const m=/actuel\s*:\s*(-?[\d.]+)/.exec(txt),cur=m?Number(m[1]):NaN,val=Number.isFinite(cur)&&cur>0?Math.round(cur*110)/100:1;
+ await form.locator('[name=value]').fill(String(val));
+ const [r]=await Promise.all([H.page().waitForResponse(x=>x.request().method()==='POST'&&/\/simulate-impact$/.test(new URL(x.url()).pathname),{timeout:30000}),form.locator('button[type=submit]').first().click()]);
+ let b=null;try{b=await r.json();}catch{}
+ await H.sleep(900);const ui=String(await det.locator('[data-atelier-sim-result]').first().innerText().catch(()=>'')).replace(/\s+/g,' ').slice(0,500);
+ return {status:r.status(),persisted:(b&&(b.result||b)).persisted,before,product:j.refs[0],ui};
+}
+module.exports={runGuidedEco,MEASURE,nativeSimulation};

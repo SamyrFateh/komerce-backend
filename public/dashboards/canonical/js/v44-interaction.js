@@ -147,7 +147,9 @@
     refresh();
     if (triggers) {
       // capture : un changement d'atelier avec saisie non enregistree demande confirmation ; refus = rien ne bouge.
-      el0.addEventListener('click', e => {
+      // ecoute au niveau du document : certains declencheurs natifs (onglets du poste) sont hors du banc mais sur la meme page
+      doc().addEventListener('click', e => {
+        if (!el0.isConnected) return;
         const t = e.target && e.target.closest ? e.target.closest(triggers) : null;
         if (!t || slot.contains(t)) return;
         if (isDirty(slot) && !confirmLeave()) { e.preventDefault(); e.stopImmediatePropagation(); return; }

@@ -84,6 +84,8 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root:not([dat
 @media (min-width:768px){
 .kmc-market-workbench[data-v44-grammar][data-v44-wide]{grid-template-columns:minmax(0,1.7fr) minmax(380px,1fr);margin-top:12px}
 [data-v44-grammar] .kmc-market-workbench[data-v44-wide] .kmc-market-atelier{margin-top:0}
+/* Agent Hub / Direction Hub : le bouton « Réafficher la navigation » (absolu, en haut à droite du poste) ne recouvre jamais l'atelier. */
+.kmc-hub-app.is-v42-chrome .kmc-market-workbench[data-v44-grammar][data-v44-poste=hub][data-v44-wide] .kmc-market-atelier{margin-top:36px}
 .kmc-market-workbench[data-v44-grammar][data-v44-wide] .kmc-market-registry>.kmc-decision-surface-card{margin-top:0}
 .kmc-market-workbench[data-v44-grammar][data-v44-wide] .kmc-market-atelier .kmc-decision-surface-card{border:0;box-shadow:none;padding:0}
 }

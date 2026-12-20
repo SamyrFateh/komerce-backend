@@ -81,7 +81,24 @@
     },
   ];
 
+  // Scanner : la ligne d'etat « aucun scan recu » suit l'etat reel (is-on) ; affichage seulement, le comportement natif (bascule, saisie, validation) n'est pas touche.
+  function syncScanners() {
+    $$(doc, '[data-hub-scanner]').forEach(s => {
+      if (s.__v44Sync) return;
+      s.__v44Sync = true;
+      const sync = () => {
+        const box = $(s, '.kmc-hub-scanner-last'), st = $(s, '[data-hub-scanner-status]');
+        if (!box || !st || box.classList.contains('is-ok') || box.classList.contains('is-error')) return;
+        const t = s.classList.contains('is-on') ? 'Prêt — aucun scan reçu.' : 'Scanner désactivé — aucun scan reçu.';
+        if (st.textContent !== t) st.textContent = t;
+      };
+      if (global.MutationObserver) new global.MutationObserver(sync).observe(s, { attributes: true, attributeFilter: ['class'] });
+      sync();
+    });
+  }
+
   function compose() {
+    syncScanners();
     const v = V();
     if (!v || !v.bench || !doc) return;
     for (const c of COMPOSERS) {
@@ -95,6 +112,8 @@
       const b = v.bench({ family: spec.family, title: spec.title, left: spec.left, right: spec.right, triggers: spec.triggers,
         headingOf: spec.fixedTitle ? null : titleOf });
       b.element.setAttribute('data-v44-poste', c.id);
+      // les nœuds deplaces dans le registre gardent leur contexte de hierarchie : l'encadre « A quoi sert cet ecran ? » (app.js) retrouve son ancre
+      if (host.hasAttribute('data-dashboard-hierarchy')) b.registry.setAttribute('data-dashboard-hierarchy', host.getAttribute('data-dashboard-hierarchy'));
       if (spec.showBoth) b.element.setAttribute('data-v44-showboth', '1');
       host.dataset.v44Composed = c.id;
       host.insertBefore(b.element, first && first.parentNode === host ? first : null);
