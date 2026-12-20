@@ -81,60 +81,102 @@ try{
   $pre=Join-Path $work 'pre.json';$pa=Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs'
   # 1. prevalidation : manifeste git base..candidat, syntaxe JS, derive du runtime (refus sans ecriture)
   # candidats precedents deja installes (8844eee, 37fb3323, 58febf2) : etat de depart legitime, la derive reste refusee
-  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10'
+  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c'
   $m=(& $node $orch candidate-manifest --repo $repo --base $baseSha --sha $ExpectedSha --prior $priorSha --out $pre)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $m.error) 'LOCAL_ECO_FINAL_MANIFEST_REFUSED'
   $pl=(& $node $pa plan --pre $pre --worktree $rt --payload $repo)|ConvertFrom-Json
   if($LASTEXITCODE -ne 0){if($pl.drift){Write-Host ('[ROUGE] fichiers du runtime differents de l etat de base attendu : '+($pl.drift -join ', '))};throw 'LOCAL_ECO_FINAL_RUNTIME_DRIFT'}
   Write-Host ('[ACQUIS] prevalidation OK : '+$m.files+' fichier(s) a installer, '+$pl.already+' deja a jour, '+$m.migrations.Count+' migration(s) ; M06 non touche')
-  # 2. sauvegarde (fichiers du runtime a ecraser + checkpoints P16) puis installation
-  $bk=Join-Path $work ('backup-'+(Get-Date).ToString('yyyyMMdd-HHmmss'))
+  # Native P16 lifecycle: stop before applying, wait for fresh supervisor proof.
+  Require ($tg.service -ceq 'Komerce-V44-Recette-P16' -and $tg.port -eq 3918 -and $mg.port -eq 3917 -and $tg.fingerprint -cne $mg.fingerprint) 'P16_NATIVE_TARGET_REFUSED'
+  $state=Join-Path $env:LOCALAPPDATA 'Komerce\Recette\service-p16\state.json'
+  $curl=Join-Path $env:SystemRoot 'System32\curl.exe'
+  $bk=Join-Path $work ('backup-native-'+(Get-Date).ToString('yyyyMMdd-HHmmssfff'))
+  $ml=@(Get-NetTCPConnection -LocalPort $mg.port -State Listen)
+  Require ($ml.Count -gt 0 -and @($ml|Where-Object {$_.OwningProcess -ne $ml[0].OwningProcess -or $_.LocalAddress -ne '127.0.0.1'}).Count -eq 0) 'M06_IDENTITY_REFUSED'
+  $m06pid=$ml[0].OwningProcess
+  function Assert-M06Native {
+   $ml=@(Get-NetTCPConnection -LocalPort $mg.port -State Listen)
+   Require ($ml.Count -gt 0 -and @($ml|Where-Object {$_.OwningProcess -ne $m06pid -or $_.LocalAddress -ne '127.0.0.1'}).Count -eq 0) 'M06_PID_CHANGED'
+   $v=(& $curl --noproxy '*' --silent --fail --max-time 5 ('http://127.0.0.1:'+$mg.port+'/health/version'))|ConvertFrom-Json
+   Require ($LASTEXITCODE -eq 0 -and $v.commit -ceq $mg.sha) 'M06_HTTP_FAILED'
+  }
+  function Stop-P16Native {
+   $ls=@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)
+   $op=0;$ci=$null
+   if($ls.Count){
+    $old=Get-Content -LiteralPath $state -Raw|ConvertFrom-Json
+    $op=[int]$old.pid
+    $ci=Get-CimInstance Win32_Process -Filter ('ProcessId='+$op)
+    Require ($old.fingerprint -ceq $tg.fingerprint -and $op -gt 0 -and $op -ne $m06pid -and $ci -and $ci.ExecutablePath -ieq $node -and $ci.CommandLine -like "*$rt\server.js*" -and @($ls|Where-Object {$_.OwningProcess -ne $op -or $_.LocalAddress -ne '127.0.0.1'}).Count -eq 0) 'P16_IDENTITY_REFUSED'
+   }
+   Stop-ScheduledTask -TaskName $tg.service
+   $dl=(Get-Date).AddSeconds(60)
+   while((Get-ScheduledTask -TaskName $tg.service).State -eq 'Running' -and (Get-Date) -lt $dl){Start-Sleep -Milliseconds 500}
+   Require ((Get-ScheduledTask -TaskName $tg.service).State -eq 'Ready') 'P16_TASK_NOT_STOPPED'
+   $ls=@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)
+   if($ls.Count){
+    Require ($op -gt 0 -and @($ls|Where-Object {$_.OwningProcess -ne $op -or $_.LocalAddress -ne '127.0.0.1'}).Count -eq 0) 'P16_ORPHAN_IDENTITY_REFUSED'
+    $ci2=Get-CimInstance Win32_Process -Filter ('ProcessId='+$op)
+    Require ($ci2 -and $ci2.CreationDate -eq $ci.CreationDate -and $ci2.ExecutablePath -ieq $node -and $ci2.CommandLine -ceq $ci.CommandLine) 'P16_ORPHAN_CHANGED'
+    Stop-Process -Id $op -Force
+   }
+   Start-Sleep -Seconds 2
+   Require (@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue).Count -eq 0) 'P16_PORT_NOT_RELEASED'
+   Write-Host '[VERT] P16 arrete, port libere'
+  }
+  function Start-P16Native {
+   $t0=[DateTime]::UtcNow
+   Start-ScheduledTask -TaskName $tg.service
+   $dl=(Get-Date).AddMinutes(12);$last=''
+   while((Get-Date) -lt $dl){
+    Start-Sleep -Seconds 2
+    try{$st=Get-Content -LiteralPath $state -Raw|ConvertFrom-Json;$stamp=([DateTimeOffset]::Parse($st.utc)).UtcDateTime}catch{continue}
+    if($stamp -lt $t0){continue}
+    $msg="$($st.status) $($st.reason) PID=$($st.pid)"
+    if($msg -ne $last){Write-Host "[NATIF] $msg";$last=$msg}
+    if($st.status -ceq 'FAILED'){throw ('P16_NATIVE_FAILED: '+$st.reason)}
+    if($st.status -cne 'READY' -or $st.fingerprint -cne $tg.fingerprint -or $st.pid -le 0 -or $st.pid -eq $m06pid){continue}
+    $ls=@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)
+    if(!$ls.Count -or @($ls|Where-Object {$_.OwningProcess -ne $st.pid -or $_.LocalAddress -ne '127.0.0.1'}).Count){continue}
+    $ci=Get-CimInstance Win32_Process -Filter ('ProcessId='+$st.pid)
+    if(!$ci -or $ci.ExecutablePath -ine $node -or $ci.CommandLine -notlike "*$rt\server.js*"){continue}
+    try{
+     $v=(& $curl --noproxy '*' --silent --fail --max-time 5 ('http://127.0.0.1:'+$tg.port+'/health/version'))|ConvertFrom-Json
+     if($LASTEXITCODE -ne 0 -or $v.commit -cne $tg.sha){continue}
+     $h=(& $curl --noproxy '*' --silent --fail --max-time 5 ('http://127.0.0.1:'+$tg.port+'/health'))|ConvertFrom-Json
+     if($LASTEXITCODE -ne 0 -or $h.target.db_fingerprint -cne $tg.fingerprint){continue}
+    }catch{continue}
+    Assert-M06Native
+    return
+   }
+   throw 'P16_NATIVE_READY_TIMEOUT'
+  }
+  Assert-M06Native
   if($pl.toApply -gt 0){
    New-Item -ItemType Directory -Force -Path $bk|Out-Null
    foreach($c in @(Get-ChildItem -LiteralPath $cache -Filter 'p16-checkpoints-*' -ErrorAction SilentlyContinue)){Copy-Item -LiteralPath $c.FullName -Destination (Join-Path $bk 'checkpoints') -Recurse -Force}
-   $ap=(& $node $pa apply --pre $pre --worktree $rt --payload $repo --backup $bk)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $ap.error) 'LOCAL_ECO_FINAL_APPLY_FAILED_ROLLED_BACK'
-   Write-Host ('[ACQUIS] installe : '+$ap.applied.Count+' fichier(s) ; sauvegarde '+$bk)
-   # 3. redemarrage EXCLUSIVEMENT par le superviseur Windows natif (tache planifiee du registre) : Stop-ScheduledTask puis Start-ScheduledTask.
-   #    Aucun appel a Install-P16-Supervisor -Action Restart (mecanisme des deux tentatives echouees) ; seul un Node orphelin du port P16, identite prouvee, est arrete par PID. Preuve : nouvel horodatage de demarrage du processus proprietaire du port + commit attendu.
-   try{
-    $svc=Get-ScheduledTask -TaskName $tg.service -ErrorAction Stop;Require ($svc.TaskName -ceq 'Komerce-V44-Recette-P16') 'LOCAL_ECO_FINAL_SUPERVISOR_NAME_UNEXPECTED'
-    $lis={@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)}
-    $t0=Get-Date;$oldOwner=@(& $lis|ForEach-Object{$_.OwningProcess}|Select-Object -Unique)
-    Stop-ScheduledTask -TaskName $tg.service
-    $dl=(Get-Date).AddSeconds(60);while((Get-ScheduledTask -TaskName $tg.service).State -eq 'Running' -and (Get-Date) -lt $dl){Start-Sleep -Milliseconds 500}
-    $dl=(Get-Date).AddSeconds(30);while((& $lis).Count -gt 0 -and (Get-Date) -lt $dl){Start-Sleep -Milliseconds 500}
-    # Node orphelin apres Stop-ScheduledTask (constate sur P16) : arret cible du SEUL processus proprietaire du port P16, apres preuve d'identite
-    # (deja proprietaire avant l'arret, node.exe du runtime Recette, ligne de commande dans le runtime P16, jamais M06). Jamais de kill global de node.exe.
-    foreach($op in @(& $lis|ForEach-Object{[int]$_.OwningProcess}|Select-Object -Unique)){
-     $ci=Get-CimInstance Win32_Process -Filter ('ProcessId='+$op) -ErrorAction SilentlyContinue
-     Require ($ci -and ($oldOwner -contains $op)) ('LOCAL_ECO_FINAL_PORT_OWNER_UNKNOWN:'+$op)
-     Require ($ci.Name -ieq 'node.exe' -and $ci.ExecutablePath -ieq $node) ('LOCAL_ECO_FINAL_PORT_OWNER_NOT_RUNTIME_NODE:'+$op)
-     $cl=[string]$ci.CommandLine;Require ($cl -notmatch 'm06|komerce-runtime-main') ('LOCAL_ECO_FINAL_PORT_OWNER_LOOKS_M06:'+$op)
-     Write-Host ('[ACTION] processus orphelin P16 identifie (PID '+$op+', port '+$tg.port+') : arret cible') -ForegroundColor Yellow
-     Stop-Process -Id $op -Force -ErrorAction Stop
-    }
-    $dl=(Get-Date).AddSeconds(30);while((& $lis).Count -gt 0 -and (Get-Date) -lt $dl){Start-Sleep -Milliseconds 500}
-    Require ((& $lis).Count -eq 0) 'LOCAL_ECO_FINAL_SUPERVISOR_STOP_DID_NOT_RELEASE_PORT'
-    Start-ScheduledTask -TaskName $tg.service
-    $ok=$false;$dl=(Get-Date).AddSeconds(150);$diag='port_never_listening'
-    while(-not $ok -and (Get-Date) -lt $dl){Start-Sleep -Seconds 2
-     $l=& $lis;if($l.Count -gt 0){$pr=Get-Process -Id ([int]$l[0].OwningProcess) -ErrorAction SilentlyContinue
-      try{$v=Invoke-RestMethod ('http://127.0.0.1:'+$tg.port+'/health/version') -TimeoutSec 5;$ve=''}catch{$v=$null;$ve=[string]$_.Exception.Message}
-      $diag='listening pid='+$l[0].OwningProcess+' newProcess='+[bool]($pr -and $pr.StartTime -gt $t0)+' version='+$(if($v){'commit:'+[string]$v.commit}else{'ERR:'+$ve.Substring(0,[Math]::Min(120,$ve.Length))})+' expected='+$tg.sha.Substring(0,9)
-      if($pr -and $pr.StartTime -gt $t0 -and $v -and $v.commit -ceq $tg.sha){$ok=$true}}}
-    if(-not $ok){$ti=Get-ScheduledTaskInfo -TaskName $tg.service -ErrorAction SilentlyContinue;$st=(Get-ScheduledTask -TaskName $tg.service -ErrorAction SilentlyContinue).State
-     Write-Host ('[DIAG] '+$diag+' | tache='+$st+' LastTaskResult='+$(if($ti){$ti.LastTaskResult}else{'?'})) -ForegroundColor Yellow}
-    Require $ok ('LOCAL_ECO_FINAL_SUPERVISOR_RESTART_NOT_VALIDATED:'+$diag)
-    Write-Host ('[ACQUIS] superviseur natif '+$tg.service+' : nouveau processus valide (demarrage posterieur a la demande, commit '+$tg.sha.Substring(0,9)+', port '+$tg.port+')')
+   Stop-P16Native
+   Assert-M06Native
+   $ap=(& $node $pa apply --pre $pre --worktree $rt --payload $repo --backup $bk)|ConvertFrom-Json
+   Require ($LASTEXITCODE -eq 0 -and -not $ap.error -and @($ap.applied).Count -eq $pl.toApply) ('P16_APPLY_FAILED_BACKUP='+$bk)
+   $p=(& $node $pa plan --pre $pre --worktree $rt --payload $repo)|ConvertFrom-Json
+   Require ($LASTEXITCODE -eq 0 -and $p.toApply -eq 0 -and $p.already -eq $m.files -and @($p.drift).Count -eq 0) ('P16_POST_INSTALL_REFUSED_BACKUP='+$bk)
+   Write-Host ('[VERT] empreintes conformes : '+$p.already+' ; sauvegarde '+$bk)
+   # No automatic rollback while a native startup may still be in progress.
+   try{Start-P16Native}catch{throw ('P16_NATIVE_RECOVERY_REQUIRED: '+$_.Exception.Message+' ; BACKUP='+$bk)}
+  }else{
+   Write-Host '[ACQUIS] runtime deja au niveau du candidat'
+   # Even an already-applied candidate must have a proven live runtime.
+   $st=Get-Content -LiteralPath $state -Raw|ConvertFrom-Json
+   $ls=@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)
+   if($st.status -cne 'READY' -or $st.fingerprint -cne $tg.fingerprint -or !$ls.Count -or @($ls|Where-Object {$_.OwningProcess -ne $st.pid -or $_.LocalAddress -ne '127.0.0.1'}).Count){Stop-P16Native;Start-P16Native}
+   else{
+    $h=(& $curl --noproxy '*' --silent --fail --max-time 5 ('http://127.0.0.1:'+$tg.port+'/health'))|ConvertFrom-Json
+    Require ($LASTEXITCODE -eq 0 -and $h.target.db_fingerprint -ceq $tg.fingerprint) 'P16_EXISTING_HEALTH_REFUSED'
    }
-   catch{
-    Write-Host ('[ROUGE] redemarrage non valide ('+$_.Exception.Message+') : rollback des fichiers installes puis verification des empreintes') -ForegroundColor Red
-    $rb=(& $node $pa rollback --pre $pre --worktree $rt --payload $repo --backup $bk)|ConvertFrom-Json
-    $vf=(& $node $pa verify-rollback --pre $pre --worktree $rt --backup $bk)|ConvertFrom-Json
-    Require ($vf.ok) 'LOCAL_ECO_FINAL_ROLLBACK_NOT_VERIFIED'
-    Write-Host ('[ACQUIS] rollback verifie : '+$vf.checked+' fichier(s) a l etat d origine ; relancer le superviseur natif manuellement : Start-ScheduledTask -TaskName '+$tg.service)
-    throw 'LOCAL_ECO_FINAL_RESTART_FAILED_ROLLED_BACK'
-   }
-  }else{Write-Host '[ACQUIS] runtime deja au niveau du candidat : aucune installation, aucun redemarrage'}
+  }
+  Assert-M06Native
+  Write-Host '[VERT] P16 CANDIDATE READY - M06 UNCHANGED'
   # 4. qualification ciblee ECO + ergonomie Chromium 1440/390 ; les acquis sont relus (resume), jamais rejoues
   $q=@{Command='p16';Target='P16';Mode=$(if($Mode){$Mode}else{'resume'});Scope='P16.4-ECO,P16.4-ERGO,P16.4-LOC';Market=$(if($Market){$Market}else{'KM'});CandidateSha=$ExpectedSha}
   if($AuthorizeEcoWrite){$q.AuthorizeEcoWrite=$true};if($AuthorizeLocWrite){$q.AuthorizeLocWrite=$true};if($Interactive){$q.Interactive=$true};if($AuthorizeMarkets){$q.AuthorizeMarkets=$AuthorizeMarkets};if($EcoPolicyFile){$q.EcoPolicyFile=$EcoPolicyFile};if($AuthorizeOwnersFor){$q.AuthorizeOwnersFor=$AuthorizeOwnersFor};if($AcceptInstance){$q.AcceptInstance=$AcceptInstance};if($StepByStep){$q.StepByStep=$true};if($SlowMo){$q.SlowMo=$SlowMo}
