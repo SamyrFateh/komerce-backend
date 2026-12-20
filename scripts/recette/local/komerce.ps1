@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
- [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44','audit-guide','targets','p16','report','evidence','reserves','matrix','families','eco-final','v44-final')][string]$Command,
+ [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44','audit-guide','targets','p16','report','evidence','reserves','matrix','families','eco-final','v44-final','m06-p16','readback')][string]$Command,
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
  [string]$ExpectedFingerprint,
@@ -19,13 +19,14 @@ param(
  [switch]$AllowCanonical,
  [switch]$AuthorizeEcoWrite,
  [switch]$AuthorizeLocWrite,
+ [switch]$AuthorizeM06Write,
  [switch]$Interactive,
  [switch]$Guided,
  [switch]$ErgoReview,
  [switch]$EcoOpenProof,
  [ValidatePattern('^(XR)?$')][string]$EcoOpenMarket='XR',
  [ValidatePattern('^$|^[a-z-]+=[^,=\s]+@[^,=\s]+(,[a-z-]+=[^,=\s]+@[^,=\s]+)*$')][string]$ErgoProfiles='',
- [ValidatePattern('^$|^[ABC](,[ABC])*$')][string]$Blocks='',
+ [ValidatePattern('^$|^[ABCD](,[ABCD])*$')][string]$Blocks='',
  [ValidateSet('A','C','D')][string]$GuidedScenario='A',
  [ValidatePattern('^$|^(KM|CM|CG)(,(KM|CM|CG))*$')][string]$AuthorizeMarkets='',
  [ValidatePattern('^$|^(KM|CM|CG)(,(KM|CM|CG))*$')][string]$AuthorizeOwnersFor='',
@@ -61,11 +62,12 @@ try{
  $orch=Join-Path $PSScriptRoot 'orchestrator\orch-cli.cjs'
  Require (Test-Path -LiteralPath $orch) 'LOCAL_RUNNER_FILE_MISSING'
  # B1/B2 : un seul point entree ; les adaptateurs historiques restent lies a M06, aucun croisement
- if($Target -ceq 'P16' -and $Command -notin @('p16','status','resume','plan','targets','report','evidence','reserves','matrix','eco-final','v44-final')){throw 'LOCAL_ADAPTER_M06_ONLY'}
+ if($Target -ceq 'P16' -and $Command -notin @('p16','status','resume','plan','targets','report','evidence','reserves','matrix','eco-final','v44-final','m06-p16','readback')){throw 'LOCAL_ADAPTER_M06_ONLY'}
+ if($Command -ceq 'm06-p16' -and ($Target -cne 'P16' -or $Recipe -cne 'M06')){throw 'LOCAL_M06_P16_QUALIFICATION_REQUIRED'}
  if($Command -ceq 'p16' -and $Target -ceq 'M06'){throw 'LOCAL_P16_TARGET_REQUIRED'}
- if($Command -in @('targets','report','evidence','reserves','matrix','families')){
+ if($Command -in @('targets','report','evidence','reserves','matrix','families','readback')){
   $oa=@($orch,$Command)
-  if($Command -in @('report','evidence')){$cacheDir=Join-Path $root 'cache';$oa+=@('--cache',$cacheDir);if($Command -ceq 'report'){$oa+=@('--out',(Join-Path $cacheDir 'consolidated'))}else{if($Recipe){$oa+=@('--recipe',$Recipe)};if($Only){$oa+=@('--step',$Only)}}}
+  if($Command -in @('report','evidence','readback')){$cacheDir=Join-Path $root 'cache';$oa+=@('--cache',$cacheDir);if($Command -ceq 'readback'){}elseif($Command -ceq 'report'){$oa+=@('--out',(Join-Path $cacheDir 'consolidated'))}else{if($Recipe){$oa+=@('--recipe',$Recipe)};if($Only){$oa+=@('--step',$Only)}}}
   if($Command -in @('matrix','families')){$oa+=@('--cache',(Join-Path $root 'cache'))}
   if($Command -ceq 'matrix' -and $Out){$oa+=@('--out',$Out)}
   & $node @oa
@@ -77,9 +79,11 @@ try{
   Require ($Market -ceq 'KM') 'LOCAL_V44_FINAL_KM_ONLY'
   $sel=if($Blocks){@($Blocks.Split(','))}else{@('A','B','C')}
   $names=@{0='CERTIFIE';10='NOT_PROVEN';20='FAIL';30='BLOCKED'}
-  $st=[ordered]@{A='NON_DEMANDE';B='NON_DEMANDE';C='NON_DEMANDE'};$ec=@{A=0;B=0;C=0}
+  $ro=($Mode -ceq 'readback')
+  $st=[ordered]@{A='NON_DEMANDE';B='NON_DEMANDE';C='NON_DEMANDE';D='NON_DEMANDE'};$ec=@{A=0;B=0;C=0;D=0}
   $nm={param($c)if($names.ContainsKey([int]$c)){$names[[int]$c]}else{'ERREUR_'+$c}}
-  if($sel -contains 'A'){
+  if($sel -contains 'A' -and $ro){$st.A='NON_EXECUTE (-Mode readback : aucune installation ni ecriture)'}
+  if($sel -contains 'A' -and -not $ro){
    Write-Host '=== BLOC A : reprise ECO07-12 guidee (installation du candidat + qualification ECO, acquis relus, jamais rejoues) ===' -ForegroundColor Cyan
    $tA0=Get-Date
    try{& $PSCommandPath eco-final -ExpectedSha $ExpectedSha -Market KM -Guided;$ec.A=$LASTEXITCODE;$st.A=(& $nm $ec.A)}catch{$ec.A=30;$st.A='BLOCKED ('+$_.Exception.Message+')'}
@@ -137,13 +141,86 @@ try{
     else{& $PSCommandPath p16 -Target P16 -Mode readback -ErgoReview -Market KM -CandidateSha $ExpectedSha -ErgoProfiles $ErgoProfiles;$ec.C=$LASTEXITCODE;$st.C=(& $nm $ec.C)}
    }catch{$ec.C=30;$st.C='BLOCKED ('+$_.Exception.Message+')'}
   }
+  if($sel -contains 'D'){
+   # bloc D : parcours M06 rejoues sur la cible P16 (qualification explicite), independant de A, B et C ; -Mode readback = lecture seule
+   Write-Host ('=== BLOC D : M06 rejoue sur P16 (HTTP 3918 / komerce_p16_test ; base M06 historique intacte) | '+$(if($ro -or -not $AuthorizeM06Write){'LECTURE SEULE'}else{'gestes natifs autorises'})) -ForegroundColor Cyan
+   try{
+    $dq=@{Command='m06-p16';Target='P16';Recipe='M06';ExpectedSha=$ExpectedSha;Market='KM';Mode=$(if($ro -or -not $AuthorizeM06Write){'readback'}elseif($Mode){$Mode}else{'resume'})}
+    if(-not $ro -and $AuthorizeM06Write){$dq.AuthorizeM06Write=$true}
+    & $PSCommandPath @dq;$ec.D=$LASTEXITCODE;$st.D=(& $nm $ec.D)
+   }catch{$ec.D=30;$st.D='BLOCKED ('+$_.Exception.Message+')'}
+  }
   Write-Host ''
   Write-Host '=== v44-final : statuts par bloc ===' -ForegroundColor Cyan
-  foreach($k in 'A','B','C'){Write-Host ('  '+$k+' : '+$st[$k])}
-  $worst=0;foreach($k in 'A','B','C'){if($sel -contains $k -and [int]$ec[$k] -gt $worst){$worst=[int]$ec[$k]}}
+  foreach($k in 'A','B','C','D'){Write-Host ('  '+$k+' : '+$st[$k])}
+  $worst=0;foreach($k in 'A','B','C','D'){if($sel -contains $k -and [int]$ec[$k] -gt $worst){$worst=[int]$ec[$k]}}
   exit $worst
  }
 
+ if($Command -ceq 'm06-p16'){
+  # --- M06 rejoue sur P16 : qualification EXPLICITE (-Target P16 -Recipe M06), adaptateurs M06 inchanges retargetes en memoire depuis le registre ; la base M06 historique n'est ni lue pour ecrire ni ecrite ---
+  Require ($Target -ceq 'P16' -and $Recipe -ceq 'M06') 'LOCAL_M06_P16_QUALIFICATION_REQUIRED'
+  Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$') 'LOCAL_M06_P16_SHA_REQUIRED'
+  $mm=if($Mode){$Mode}else{'readback'};$write=($mm -cne 'readback')
+  Require (!$write -or $AuthorizeM06Write) 'LOCAL_M06_P16_WRITE_NOT_AUTHORIZED'
+  Require (!$write -or ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected)) 'LOCAL_M06_P16_INTERACTIVE_REQUIRES_CONSOLE'
+  $tg=(& $node $orch registry P16)|ConvertFrom-Json;$mg=(& $node $orch registry M06)|ConvertFrom-Json
+  Require ($tg.port -ne $mg.port -and $tg.database -cne $mg.database -and $tg.fingerprint -cne $mg.fingerprint) 'LOCAL_P16_TARGET_IS_M06'
+  $p16dir=Join-Path $PSScriptRoot 'p16';$p16rt=Join-Path $root $tg.runtime
+  $mGuard=Join-Path $p16dir 'M06-P16-Guard.cjs';$mRun=Join-Path $p16dir 'M06-P16-Run.cjs'
+  foreach($f in @($chrome,$vault,$mGuard,$mRun,(Join-Path $p16rt 'node_modules\pg\package.json'),(Join-Path $p16rt 'node_modules\playwright\package.json'))){Require (Test-Path -LiteralPath $f) 'LOCAL_M06_P16_DEPENDENCY_MISSING'}
+  Require (!(Test-Path -LiteralPath (Join-Path $p16rt '.env'))) 'LOCAL_P16_RUNTIME_ENV_FILE_PRESENT'
+  $ls=@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)
+  Require ($ls.Count -gt 0 -and @($ls|Where-Object{$_.LocalAddress -ne '127.0.0.1'}).Count -eq 0) 'LOCAL_P16_LISTENER_MISMATCH'
+  $vv=Invoke-RestMethod ('http://127.0.0.1:'+$tg.port+'/health/version') -TimeoutSec 5
+  Require ($vv.commit -ceq $ExpectedSha) 'LOCAL_M06_P16_RUNTIME_NOT_CANDIDATE'
+  $subCache=Join-Path $cache ('m06-on-p16-'+$ExpectedSha.Substring(0,9));New-Item -ItemType Directory -Force -Path $subCache|Out-Null
+  $m06j=Join-Path $cache ($mg.journalPrefix+$mg.fingerprint)
+  function Digest06m{if(Test-Path -LiteralPath $m06j){((Get-ChildItem -LiteralPath $m06j -File -Filter '*.json'|Sort-Object Name|ForEach-Object{$_.Name+':'+(Get-FileHash -LiteralPath $_.FullName).Hash}) -join ';')}else{'ABSENT'}}
+  $before06=Digest06m
+  $cred=Import-Clixml -LiteralPath $vault;Require ($cred -is [PSCredential] -and $cred.UserName -ceq 'postgres') 'LOCAL_VAULT_INVALID'
+  $entries=@(Get-ChildItem -LiteralPath (Split-Path $vault) -Filter '*.xml'|ForEach-Object {$a=Import-Clixml -LiteralPath $_.FullName;if($a -is [PSCredential]){$a}})
+  $names=@{client='g6-e2e-60bc319d@komerce.test';relay='e2emt4sbc7iea41-collect-9249@komerce.test';admin='admin@komerce.km';hub='e2e.chromium.hub@recette.komerce.invalid';director='e2e-hub-director@komerce.test';forwarder='e2e-agent-transitaire@komerce.test'}
+  $accounts=@{}
+  if($write){foreach($key in $names.Keys){$mA=@($entries|Where-Object {$_.UserName -ceq $names[$key]});Require ($mA.Count -eq 1) ('LOCAL_ACCOUNT_MISSING_'+$key.ToUpperInvariant());$accounts[$key]=@{email=$mA[0].UserName;password=$mA[0].GetNetworkCredential().Password}}}
+  $seq=switch($mm){'readback'{@('readback')}'resume'{@('resume')}'new'{@('prepare','test')}'replay'{@('retest')}}
+  $exitM=0
+  foreach($c in $seq){
+   $psi=New-Object Diagnostics.ProcessStartInfo;$psi.FileName=$node;$psi.UseShellExecute=$false;$psi.EnvironmentVariables.Clear()
+   foreach($n in @('SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','COMSPEC','PATHEXT','SystemDrive','USERNAME','HOMEDRIVE','HOMEPATH','ProgramData')){$x=[Environment]::GetEnvironmentVariable($n);if($x){$psi.EnvironmentVariables[$n]=$x}}
+   $psi.EnvironmentVariables['PATH']=(Split-Path $node)+';'+$env:SystemRoot+'\System32;'+$env:SystemRoot
+   $psi.EnvironmentVariables['NODE_ENV']='test';$psi.EnvironmentVariables['KOMERCE_ENV']='test';$psi.EnvironmentVariables['NO_PROXY']='*'
+   $psi.EnvironmentVariables['NODE_PATH']=Join-Path $p16rt 'node_modules'
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_RUNTIME']=$p16rt
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_SHA']=$ExpectedSha
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_DB_FINGERPRINT']=$tg.fingerprint
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_PG_PASSWORD']=$cred.GetNetworkCredential().Password
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_CACHE']=$subCache
+   $psi.EnvironmentVariables['KOMERCE_RECIPE_CHROME']=$chrome
+   $psi.EnvironmentVariables['KOMERCE_M06_P16_COMMAND']='m06-p16';$psi.EnvironmentVariables['KOMERCE_M06_P16_TARGET']='P16';$psi.EnvironmentVariables['KOMERCE_M06_P16_RECIPE']='M06'
+   if($write -and $c -cne 'prepare'){$psi.EnvironmentVariables['KOMERCE_RECIPE_ACCOUNTS']=ConvertTo-Json -Compress -Depth 4 -InputObject $accounts}
+   if($c -ceq 'prepare'){
+    $asset=Join-Path $PSScriptRoot 'fixtures\m06-product.svg';Require (Test-Path -LiteralPath $asset) 'LOCAL_FIXTURE_MEDIA_MISSING'
+    $assetHash=(Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+    $admins=@($entries|Where-Object{$_.UserName -ieq 'admin@komerce.km'});Require ($admins.Count -eq 1) 'LOCAL_ADMIN_VAULT_MISMATCH'
+    Invoke-Item -LiteralPath $asset
+    $confirm=Read-Host 'Revue visuelle unique de l illustration SYNTHETIQUE (aucun texte visible) : tapez REVUE M06'
+    Require ($confirm -ceq 'REVUE M06') 'LOCAL_VISUAL_REVIEW_CANCELLED'
+    Require ((Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $assetHash) 'LOCAL_FIXTURE_MEDIA_CHANGED'
+    $psi.EnvironmentVariables['KOMERCE_RECIPE_HUMAN_REVIEW']='M06-NONE';$psi.EnvironmentVariables['KOMERCE_RECIPE_REVIEWED_ASSET_SHA']=$assetHash
+    $psi.EnvironmentVariables['KOMERCE_RECIPE_ADMIN_PASSWORD']=$admins[0].GetNetworkCredential().Password
+   }
+   $psi.WorkingDirectory=$p16dir
+   $psi.Arguments='--require "'+$mGuard+'" "'+$mRun+'" '+$c
+   Write-Host ('[M06 sur P16] '+$c+' | HTTP '+$tg.port+' / '+$tg.database+' | checkpoints '+$subCache+' | fixtures prefixees P16M06- | M06 historique exclu') -ForegroundColor Green
+   $proc=[Diagnostics.Process]::Start($psi);$proc.WaitForExit();$exitM=$proc.ExitCode
+   $psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_PG_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_ADMIN_PASSWORD');$psi.EnvironmentVariables.Remove('KOMERCE_RECIPE_ACCOUNTS')
+   if($exitM -ne 0){break}
+  }
+  Require ((Digest06m) -ceq $before06) 'LOCAL_P16_M06_JOURNAL_CHANGED'
+  Write-Host ('[RUNNER EXIT] '+$exitM)
+  exit $exitM
+ }
  if($Command -ceq 'eco-final'){
   # --- lanceur unique ECO final : candidat GitHub exact (deja checkout par la ligne de commande) -> prevalidation -> sauvegarde -> installation runtime P16 -> qualification ciblee/reprise. M06 exclu. ---
   Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$') 'LOCAL_ECO_FINAL_SHA_REQUIRED'
@@ -162,7 +239,7 @@ try{
   $pre=Join-Path $work 'pre.json';$pa=Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs'
   # 1. prevalidation : manifeste git base..candidat, syntaxe JS, derive du runtime (refus sans ecriture)
   # candidats precedents deja installes (8844eee, 37fb3323, 58febf2) : etat de depart legitime, la derive reste refusee
-  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c,8daca0e1fa154f15f6b5f7a3f28ad4d3555282e3,417995101980786d51b59379bf18a6ac65226a02,209553fd414cb7e3386643f30219e4c729a41722,72511af906e753f1010dd9e05b483c1b636a5f03,51b36d018dd0c436702155d874996594bc27629c'
+  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c,8daca0e1fa154f15f6b5f7a3f28ad4d3555282e3,417995101980786d51b59379bf18a6ac65226a02,209553fd414cb7e3386643f30219e4c729a41722,72511af906e753f1010dd9e05b483c1b636a5f03,51b36d018dd0c436702155d874996594bc27629c,480db9dd08e80fa92da423137e1f13a7d8e12490,3fc768f033c42724c5a011bc49bb90b9bdbaf37f'
   $m=(& $node $orch candidate-manifest --repo $repo --base $baseSha --sha $ExpectedSha --prior $priorSha --out $pre)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $m.error) 'LOCAL_ECO_FINAL_MANIFEST_REFUSED'
   $pl=(& $node $pa plan --pre $pre --worktree $rt --payload $repo)|ConvertFrom-Json
   if($LASTEXITCODE -ne 0){if($pl.drift){Write-Host ('[ROUGE] fichiers du runtime differents de l etat de base attendu : '+($pl.drift -join ', '))};throw 'LOCAL_ECO_FINAL_RUNTIME_DRIFT'}

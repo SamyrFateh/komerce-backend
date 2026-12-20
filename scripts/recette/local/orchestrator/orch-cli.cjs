@@ -81,6 +81,18 @@ function main(argv){
    const o=arg(rest,'--out');
    if(o){fs.mkdirSync(o,{recursive:true});const ts=new Date().toISOString().replace(/[:.]/g,'-');fs.writeFileSync(path.join(o,'consolidated-'+ts+'.json'),JSON.stringify({...c,runsRead:runs},null,2));fs.writeFileSync(path.join(o,'consolidated-'+ts+'.txt'),cons.renderText(c));}
    out(cons.renderText(c));out('Runs P16 lus : '+runs);return c.totals.FAIL?1:0;}
+  case 'readback':{
+   // lecture globale de tout l'historique, zero ecriture : rapports P16, journal M06 (lecture), checkpoints M06-sur-P16 ; aucune connexion
+   const cache=arg(rest,'--cache',process.env.KOMERCE_RECIPE_CACHE||'D:\\Komerce\\Recette\\cache');
+   const {ev,runs}=loadEvidence(cache);const hist=historicalAcquis(new Set(ev.map(e=>e.recipe)));
+   const c=cons.consolidate([...ev,...hist.map(cons.normalize)],{});
+   out(cons.renderText(c));out('Runs P16 lus : '+runs);
+   const mp=require('./m06-on-p16.cjs'),mg=reg.getTarget('M06'),jd=path.join(cache,mg.journalPrefix+mg.fingerprint);
+   out('Journal M06 historique (lecture seule) : '+(fs.existsSync(jd)?fs.readdirSync(jd).filter(f=>/\.json$/.test(f)).length+' evenements':'absent'));
+   const subs=fs.existsSync(cache)?fs.readdirSync(cache).filter(d=>/^m06-on-p16-[a-f0-9]{9}$/.test(d)):[];
+   for(const d of subs){const sub=path.join(cache,d,mp.CHECKPOINT_PREFIX+reg.getTarget('P16').fingerprint);out('M06 sur P16 '+d+' : '+(fs.existsSync(sub)?fs.readdirSync(sub).filter(f=>/\.json$/.test(f)).length+' evenements':'aucun checkpoint'));}
+   if(!subs.length)out('M06 sur P16 : aucun rejeu (NOT_EXECUTED)');
+   return c.totals.FAIL?1:0;}
   case 'verify-manifest':{
    const base=path.resolve(rest[0]),mf=path.join(base,'manifest.sha256');const bad=[];let n=0;
    for(const line of fs.readFileSync(mf,'utf8').split(/\r?\n/).filter(Boolean)){

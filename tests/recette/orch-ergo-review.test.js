@@ -39,7 +39,7 @@ test('Ergo-Review est en lecture seule : aucune ecriture SQL, aucune creation de
 });
 test('v44-final : trois blocs a statut propre, ecriture LOC conditionnee a A certifie, C en readback sans autorisation d\'ecriture',()=>{
  const ps=fs.readFileSync(path.resolve(__dirname,'../../scripts/recette/local/komerce.ps1'),'utf8');
- assert.match(ps,/'v44-final'\)\]/);assert.match(ps,/\$locWrite=\(\$AuthorizeLocWrite -and \$st\.A -ceq 'CERTIFIE'\)/);
+ assert.match(ps,/'v44-final','m06-p16','readback'\)\]/);assert.match(ps,/\$locWrite=\(\$AuthorizeLocWrite -and \$st\.A -ceq 'CERTIFIE'\)/);
  assert.match(ps,/-Mode readback -ErgoReview/);assert.match(ps,/LOCAL_P16_ERGO_REVIEW_READONLY_ONLY/);assert.match(ps,/P16_RUNTIME_NOT_CANDIDATE/);
 });
 test('ECO07 : simulateur natif = dossier produit (data-atelier-sim-form), plus le panneau legacy [data-simulation-product]',()=>{
