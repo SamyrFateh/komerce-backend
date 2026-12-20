@@ -14,3 +14,15 @@ test('LOC.12 suspension puis reactivation de la meme offre',()=>{
  assert.equal(L.judgeSuspension('f',[h,e]).state,'PASS');assert.equal(L.judgeSuspension('f',[{...e,at:'2026-12-20T09:00:00Z'},h]).state,'RESERVE');
  assert.equal(L.judgeSuspension('f',[{...e,offerId:'z'},h]).reason,'P16_LOC_REACTIVATE_NOT_OBSERVED');assert.equal(L.judgeSuspension('f',[]).reason,'P16_LOC_SUSPEND_NOT_OBSERVED');
 });
+test('judgeLoc : LOC.10 exige un decrement unique observe ; LOC.09 FAIL seulement sur exces',()=>{
+ const c={offerId:'f',orderId:'o',orderOfferProductMatch:true,source:'LOCAL_STOCK',qty:2,paid:true,collected:2,stock:{before:5,afterPurchase:5,current:3},alloc:{active:0,consumed:2,released:0,restored:0}};
+ const m=[{orderId:'o',offerId:'f',kind:'DECREMENT',qty:2,key:'1'}];
+ assert.equal(L.judgeLoc('LOC.10',{...c,movements:m}).state,'PASS');
+ assert.equal(L.judgeLoc('LOC.10',{...c}).reason,'P16_LOC_STOCK_MOVEMENTS_NOT_OBSERVED');
+ assert.equal(L.judgeLoc('LOC.10',{...c,movements:[...m,{orderId:'o',offerId:'f',kind:'DECREMENT',qty:2,key:'2'}]}).reason,'P16_LOC_CONCURRENT_DOUBLE_DECREMENT');
+ assert.equal(L.judgeLoc('LOC.09',{...c,alloc:{active:2,consumed:0},stock:{before:5,afterPurchase:5,current:5},collected:0,movements:[]}).state,'PASS');
+});
+test('Lots-P16 : juges LOC cables (judgeLoc, judgeSuspension, mouvements correles)',()=>{
+ const s=require('fs').readFileSync(require('path').join(__dirname,'../../scripts/recette/local/p16/Lots-P16.cjs'),'utf8');
+ assert.match(s,/LOC\.judgeLoc\(loc,ch\)/);assert.match(s,/LOC\.judgeSuspension\(/);assert.match(s,/out\.movements=/);
+});

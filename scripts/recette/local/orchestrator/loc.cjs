@@ -125,4 +125,12 @@ function judgeSuspension(offerId,a){
  const e=x.find(y=>y.action==='LOCAL_STOCK_EXPOSED'&&Date.parse(y.at)>Date.parse(h.at));
  return e?{state:'PASS',detail:{offerId,hiddenAt:h.at,exposedAt:e.at}}:{state:'RESERVE',reason:'P16_LOC_REACTIVATE_NOT_OBSERVED'};
 }
-module.exports={judgeStockOnce,judgeSuspension,LOT,IDS,MATRIX,judge,judgeChain,judgeLot,cohabitation,order,score};
+/** Jugement combine : chaine correlee + stock decremente une seule fois (mouvements correles a la commande). LOC.09 : seul un FAIL de decrement exces est retenu (rien n'est encore consomme). */
+function judgeLoc(id,c){
+ const v=judgeChain(id,c);if(v.state!=='PASS')return v;
+ const s=judgeStockOnce({orderId:c.orderId,offerId:c.offerId,qty:c.qty,movements:c.movements,observed:Array.isArray(c.movements),cancelled:Boolean(c.cancelled)});
+ if(s.state==='FAIL')return s;
+ if(id==='LOC.10'&&s.state!=='PASS')return s;
+ return {...v,detail:{...v.detail,stockOnce:s.state==='PASS'?s.detail:'non observe'}};
+}
+module.exports={judgeLoc,judgeStockOnce,judgeSuspension,LOT,IDS,MATRIX,judge,judgeChain,judgeLot,cohabitation,order,score};

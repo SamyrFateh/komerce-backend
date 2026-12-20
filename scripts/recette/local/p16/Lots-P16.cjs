@@ -708,6 +708,10 @@ async function locChain(H,p,mid){
    Object.assign(out,{qty:Number(it.quantity),source:it.fulfillment_source,paid:it.payment_status==='paid',collected:Number(it.collected)});
    const al=(await H.db.query("SELECT COALESCE(sum(a.quantity) FILTER (WHERE a.consumed_at IS NULL AND a.released_at IS NULL),0)::int AS active,COALESCE(sum(a.quantity) FILTER (WHERE a.consumed_at IS NOT NULL AND a.restored_at IS NULL),0)::int AS consumed,COALESCE(sum(a.quantity) FILTER (WHERE a.released_at IS NOT NULL),0)::int AS released,COALESCE(sum(a.quantity) FILTER (WHERE a.restored_at IS NOT NULL),0)::int AS restored FROM local_stock_allocations a JOIN local_stock ls ON ls.id=a.local_stock_id WHERE a.order_id=$1 AND ls.market_id=$2",[c.order_id,mid])).rows[0];
    out.alloc=al;
+   // mouvements de stock correles a CETTE commande et CETTE offre (une ligne d'allocation = un mouvement) : decrement unique, restitution bornee
+   const mv=(await H.db.query("SELECT a.id,a.quantity,(a.consumed_at IS NOT NULL) AS dec,(a.restored_at IS NOT NULL) AS res FROM local_stock_allocations a JOIN local_stock ls ON ls.id=a.local_stock_id WHERE a.order_id=$1 AND ls.market_id=$2 AND ls.product_id=$3",[c.order_id,mid,off.product_id])).rows;
+   out.movements=mv.flatMap(r=>[...(r.dec?[{orderId:c.order_id,offerId:c.offer_id,kind:'DECREMENT',qty:Number(r.quantity),key:String(r.id)}]:[]),...(r.res?[{orderId:c.order_id,offerId:c.offer_id,kind:'RESTORE',qty:Number(r.quantity),key:'R'+r.id}]:[])]);
+   out.cancelled=Boolean(c.cancelled);
    const rf=(await H.db.query("SELECT count(*)::int AS count,COALESCE(sum(amount_kmf),0)::text AS sum FROM refunds WHERE order_id=$1",[c.order_id])).rows[0];
    out.refunds={count:rf.count,sum:rf.sum,total:it.total};
    const s0=(await H.db.query('SELECT qty_physical FROM local_stock WHERE market_id=$1 AND product_id=$2',[mid,off.product_id])).rows[0];
@@ -891,15 +895,15 @@ async function run4Loc(H){
    // LOC.05/09/10/11 : uniquement la chaine correlee UNE offre / UNE commande ; les agregats historiques du marche ne certifient rien
    if(loc==='LOC.12'&&H.corr(p.key).product_id){
     const mid2=await H.marketId(p.market),pid2=H.corr(p.key).product_id,a=await locAudit(H,mid2,['LOCAL_STOCK_HIDDEN','LOCAL_STOCK_EXPOSED'],pid2);
-    const h=a.find(r=>r.action==='LOCAL_STOCK_HIDDEN'),e=a.find(r=>r.action==='LOCAL_STOCK_EXPOSED');
-    const ok=h&&e&&new Date(e.occurred_at)>new Date(h.occurred_at);
-    if(!ok){emit(loc,'RESERVE',{reason:'P16_LOC_SUSPEND_REACTIVATE_NOT_OBSERVED_ON_OFFER',detail:{product_id:pid2}});continue;}
+    const sv=LOC.judgeSuspension(pid2,a.map(r=>({offerId:pid2,action:r.action,at:new Date(r.occurred_at).toISOString()})));
+    if(sv.state!=='PASS'){emit(loc,'RESERVE',{reason:sv.reason,detail:{product_id:pid2,observedGestureRequired:true}});continue;}
+    const h={occurred_at:sv.detail.hiddenAt},e={occurred_at:sv.detail.exposedAt};
     const pr={loc,detail:{product_id:pid2,suspendedAt:h.occurred_at,reactivatedAt:e.occurred_at}},cp1=H.store().entries[id];
     if(cp1&&H.cpValid(cp1,ref,H.sha(cp1.proof.fields))){emit(loc,'ACQUIS',{detail:pr.detail,checkpoint:'EXISTANT_VALIDE'});continue;}
     H.store().entries[id]=H.mkCp(id,ref,'audit suspension puis reactivation de l\'offre correlee',pr,H.sha(pr));H.saveStore();emit(loc,'PASS',{detail:pr.detail,checkpoint:'ENREGISTRE'});continue;
    }
    if(['LOC.05','LOC.09','LOC.10','LOC.11'].includes(loc)){
-    const ch=await locChain(H,p,await H.marketId(p.market)),cv=loc==='LOC.05'?LOC.judgeLot(ch):LOC.judgeChain(loc,ch);
+    const ch=await locChain(H,p,await H.marketId(p.market)),cv=loc==='LOC.05'?LOC.judgeLot(ch):LOC.judgeLoc(loc,ch);
     if(cv.state!=='PASS'){emit(loc,cv.state,{reason:cv.reason,detail:{matrix:LOC.MATRIX[loc],correlation:{offerId:ch.offerId,orderId:ch.orderId},historicalAggregate:'non retenu pour la certification'}});continue;}
     const pr={loc,detail:cv.detail},hh=H.sha(pr),cp0=H.store().entries[id];
     if(cp0&&H.cpValid(cp0,ref,H.sha(cp0.proof.fields))){emit(loc,'ACQUIS',{detail:cv.detail,checkpoint:'EXISTANT_VALIDE'});continue;}
