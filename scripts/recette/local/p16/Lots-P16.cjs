@@ -309,10 +309,14 @@ async function ecoPg(H,p){
  const op=(await H.db.query("SELECT min(occurred_at) AS at FROM market_delegation_audit WHERE market_id=$1 AND action='MARKET_LIFECYCLE_CHANGED' AND payload_after->>'lifecycle_status'='ACTIVE'",[mid])).rows[0];
  const opened=Boolean(lc&&lc.lifecycle_status==='ACTIVE'),openedAt=op&&op.at||null;
  let revisionsAfterOpening=0;
- if(openedAt)revisionsAfterOpening=(await H.db.query('SELECT count(*)::int AS n FROM economic_cost_budget_revisions b JOIN economic_cost_posts po ON po.id=b.post_id JOIN economic_cost_centers c ON c.id=po.center_id WHERE c.market_id=$1 AND b.revision>=2 AND b.recorded_at>$2',[mid,openedAt])).rows[0].n;
+ if(openedAt)revisionsAfterOpening=(await H.db.query('SELECT count(*)::int AS n FROM economic_cost_budget_revisions b JOIN economic_cost_posts po ON po.id=b.post_id JOIN economic_cost_centers c ON c.id=po.center_id WHERE c.market_id=$1 AND b.revision>=2 AND b.recorded_at>(SELECT min(occurred_at) FROM market_delegation_audit WHERE market_id=$1 AND action=\'MARKET_LIFECYCLE_CHANGED\' AND payload_after->>\'lifecycle_status\'=\'ACTIVE\')',[mid])).rows[0].n;
  const budgeted=(await H.db.query('SELECT count(DISTINCT po.id)::int AS n FROM economic_cost_posts po JOIN economic_cost_centers c ON c.id=po.center_id JOIN economic_cost_budget_revisions b ON b.post_id=po.id WHERE c.market_id=$1 AND c.is_active',[mid])).rows[0].n;
  const backdated=rows.filter(r=>new Date(r.effective_from).getTime()<new Date(r.recorded_at).getTime()-5000).length;
- return {historyCount:rows.length,historyAppendOnly:backdated===0,recordedBy:cur&&cur.recorded_by,validations,validationsTable,opened,budgetedPosts:budgeted,
+ const dupV=rows.length-new Set(rows.map(r=>r.version)).size;
+ // ECO.09 : ouverture correlee = audit ACTIVE de CE marche posterieur (comparaison faite par PG, sans conversion de fuseau JS) a l'enregistrement de la version courante
+ let openingCorrelated=false;
+ if(cur){const oc=(await H.db.query("SELECT count(*)::int AS n FROM market_delegation_audit a, pricing_market_decision_policy_events e WHERE a.market_id=$1 AND e.market_id=$1 AND e.version=$2 AND a.action='MARKET_LIFECYCLE_CHANGED' AND a.payload_after->>'lifecycle_status'='ACTIVE' AND a.occurred_at>e.recorded_at",[mid,cur.version])).rows[0];openingCorrelated=oc.n>0;}
+ return {historyCount:rows.length,historyBackdated:backdated,historyDuplicates:dupV,openingCorrelated,historyAppendOnly:backdated===0&&dupV===0,recordedBy:cur&&cur.recorded_by,validations,validationsTable,opened,budgetedPosts:budgeted,
   adjustment:{opened,openedAt,revisionsAfterOpening},
   policy:cur&&{version:cur.version,effectiveNotFuture:true,complete:ECO.ATT.every(k=>cur.eco_attestations&&cur.eco_attestations[k]&&cur.eco_attestations[k].validated===true)}};
 }

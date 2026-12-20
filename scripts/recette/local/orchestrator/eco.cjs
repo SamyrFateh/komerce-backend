@@ -52,12 +52,13 @@ function judge(id,{journey,pg}){
   const prepOk=Boolean(v&&String(v.justification||'').trim().length>=10&&String(v.evidence_ref||'').trim().length>=3&&st.status==='DONE'&&prepSeen);
   const policyProof=Boolean(policyOk&&st.status==='DONE'&&st.proof&&st.proof.source==='POLICY');
   if(!prepOk&&!policyProof)return {state:'RESERVE',reason:v&&!prepSeen?'P16_ECO_PREPARATION_NOT_SEEN_BY_SERVER':'P16_ECO_PREPARATION_EVIDENCE_REQUIRED',detail:{status:st.status,text:st.detail}};
-  if(id==='ECO.07'&&pg.simulationReadOnly!==true)return {state:'RESERVE',reason:'P16_ECO_SIMULATION_NOT_VERIFIED_READ_ONLY'};
+  if(id==='ECO.07'&&(pg.simulationReadOnly!==true||pg.simulationBeforeAttestation===false))return {state:'RESERVE',reason:'P16_ECO_SIMULATION_NOT_VERIFIED_READ_ONLY'};
   return {state:'PASS',detail:{source:prepOk?'PREPARATION':'POLICY',independentOfApproval:prepOk,recorded_at:v&&v.recorded_at||null,observed:v&&v.observed||null}};
  }
  // ECO.09 : trois cas distincts, jamais confondus : refus legitime / preparation complete / ouverture effective.
  if(id==='ECO.09'){
   const ac=journey.activation_control,opened=Boolean(pg&&pg.opened),done=st.status==='DONE'&&policyOk;
+  if(opened&&policyOk&&pg.openingCorrelated!==true)return {state:'RESERVE',reason:'P16_ECO_OPEN_PREEXISTING_UNCORRELATED',detail:{case:'ACTIVE_PREEXISTANT',openingExecuted:false}};
   if(opened&&policyOk){
    const at=(pg.adjustment&&pg.adjustment.openedAt)||null;
    return at?{state:'PASS',detail:{case:'OUVERTURE_EFFECTIVE',version:pgPolicy.version,openedAt:at}}:{state:'RESERVE',reason:'P16_ECO_OPENING_TIMESTAMP_UNPROVEN',detail:{case:'OUVERTURE_EFFECTIVE'}};
@@ -78,7 +79,8 @@ function judge(id,{journey,pg}){
   return policyOk&&pg?.revisionPreviewVerified===true?{state:'PASS',detail:{preview:'persisted=false, PG inchange'}}:{state:'RESERVE',reason:'P16_ECO_REVISION_PREVIEW_NOT_PROVEN'};
  }
  if(id==='ECO.12'){
-  if(!(pg&&pg.historyCount>0))return {state:'RESERVE',reason:'P16_ECO_NO_POLICY_HISTORY'};
+  const hv=historyVerdict({count:pg&&pg.historyCount,backdated:pg&&pg.historyBackdated||0,duplicateVersions:pg&&pg.historyDuplicates||0});
+  if(hv.state!=='PASS')return hv;
   if(pg.historyAppendOnly!==true)return {state:'RESERVE',reason:'P16_ECO_HISTORY_NOT_VERIFIED_APPEND_ONLY'};
   if(pg.refusals!==true||pg.crossWriteRefused!==true)return {state:'RESERVE',reason:'P16_ECO_SCOPE_REFUSAL_NOT_PROVEN'};
   return {state:'PASS',detail:{versions:pg.historyCount,crossReadRefused:true,crossWriteRefused:true,noBackdating:true}};
@@ -133,4 +135,46 @@ const ASSIST=Object.freeze({root:'[data-eco-assist]',toggle:'[data-eco-assist-to
  action:k=>'[data-eco-gestures] [data-eco-action="'+k+'"]',current:'[data-eco-current]',journey:'[data-eco-journey]'});
 /** Where the assistant must open : first control without valid checkpoint, never before ECO.03 once ECO.01/02 are checkpointed (resume without replay). */
 function assistTarget(entries,market,valid=()=>true){return firstMissing(entries,market,valid);}
-module.exports={ASSIST,assistTarget,IDS,LOT,PARAMS,ATT,KEY_OF,ERGO_VIEWPORTS,ERGO_REQUIRED,order,policyParams,ownerUser,ownerMarkets,ownerGate,firstMissing,shape,judge,groupVerdict,classifyForm,ergoEvaluate};
+
+/** ---- V44 : invalidation append-only, corrélation d'ouverture, historique, fail-closed (regles pures) ---- */
+/** ECO.07 : une validation n'a de valeur que si une simulation reelle (UI + HTTP + PG) a ete observee AVANT elle. Le checkpoint est invalide, jamais reecrit : l'ancien est archive dans store.invalidations (append-only). */
+function simulationAttestationValid({validation,simCp}){
+ if(!validation)return {ok:false,reason:'P16_ECO_SIMULATION_ATTESTATION_ABSENT'};
+ const f=simCp&&simCp.proof&&simCp.proof.fields;
+ if(!(f&&f.verified===true&&f.persisted===false&&f.http===200&&f.uiObserved===true))return {ok:false,reason:'P16_ECO_SIMULATION_NOT_OBSERVED_BEFORE_ATTESTATION'};
+ const t=Date.parse(validation.recorded_at),o=Date.parse(simCp.at);
+ if(!Number.isFinite(t)||!Number.isFinite(o)||t<o)return {ok:false,reason:'P16_ECO_ATTESTATION_BEFORE_SIMULATION'};
+ return {ok:true};
+}
+function invalidateEntries(store,ids,{reason,at}){
+ store.entries=store.entries||{};store.invalidations=store.invalidations||[];const done=[];
+ for(const id of ids){const e=store.entries[id];if(!e)continue;store.invalidations.push({id,reason,at,entry:e});delete store.entries[id];done.push(id);}
+ return done;
+}
+/** ECO.07 : invalide ECO_STEP_VALIDATION_simulation et ECO.07 si l'attestation n'est pas precedee d'une simulation observee. */
+function reconcileSimulationAttestation(store,{lot,market,validation,at=new Date().toISOString()}){
+ const simCp=(store.entries||{})[lot+'.'+market+'.ECO_SIMULATION'];
+ const v=simulationAttestationValid({validation,simCp});
+ if(v.ok)return {valid:true,invalidated:[]};
+ const ids=[lot+'.'+market+'.ECO_STEP_VALIDATION_simulation','P16.4-ECO.'+market+'.ECO.07'].filter(id=>store.entries&&store.entries[id]);
+ return {valid:false,reason:v.reason,invalidated:invalidateEntries(store,ids,{reason:v.reason,at})};
+}
+/** ECO.09 : seule une ouverture correlee (marche, audit ACTIVE posterieur a la version de politique du scenario) vaut preuve ; un ACTIVE preexistant n'en est jamais une. */
+function openingCorrelation({marketId,lifecycle,policy,audits}){
+ if(lifecycle!=='ACTIVE')return {ok:false,case:'NON_OUVERT',reason:'P16_ECO_OPEN_NOT_ACTIVE'};
+ const pAt=policy&&Date.parse(policy.recorded_at);
+ if(!policy||!policy.version||!Number.isFinite(pAt))return {ok:false,case:'POLITIQUE_ABSENTE',reason:'P16_ECO_OPEN_POLICY_VERSION_UNPROVEN'};
+ const hit=(audits||[]).filter(a=>String(a.market_id)===String(marketId)&&a.lifecycle==='ACTIVE'&&Date.parse(a.occurred_at)>pAt).sort((a,b)=>Date.parse(a.occurred_at)-Date.parse(b.occurred_at))[0];
+ return hit?{ok:true,case:'OUVERTURE_EFFECTIVE',version:policy.version,openedAt:hit.occurred_at}:{ok:false,case:'ACTIVE_PREEXISTANT',reason:'P16_ECO_OPEN_PREEXISTING_UNCORRELATED'};
+}
+/** ECO.12 : historique absent (RESERVE) distinct d'une violation append-only (FAIL). */
+function historyVerdict({count,backdated=0,duplicateVersions=0}){
+ if(backdated>0||duplicateVersions>0)return {state:'FAIL',reason:'P16_ECO_HISTORY_APPEND_ONLY_VIOLATION',detail:{backdated,duplicateVersions}};
+ if(!(count>0))return {state:'RESERVE',reason:'P16_ECO_HISTORY_ABSENT',detail:{count:0}};
+ return {state:'PASS',detail:{count}};
+}
+/** Fail-closed : au premier prerequis non satisfait, toute operation aval est NOT_EXECUTED (jamais BLOCKED/FAIL en cascade). */
+function createHalt(){let why=null;return {get why(){return why;},trip(r){if(!why)why=r;return why;},tripped(){return why!==null;},rowFor(id){return {id,state:'NOT_EXECUTED',reason:why||'P16_ECO_PRECONDITION_NOT_SATISFIED'};}};}
+/** Abort global : immediat, sauf reconciliation en vol (lecture PG qui doit aller a son terme avant l'arret). */
+function abortDecision({stopped,reconciling}){return stopped?(reconciling?'DEFER_UNTIL_RECONCILED':'ABORT_NOW'):'CONTINUE';}
+module.exports={simulationAttestationValid,invalidateEntries,reconcileSimulationAttestation,openingCorrelation,historyVerdict,createHalt,abortDecision,ASSIST,assistTarget,IDS,LOT,PARAMS,ATT,KEY_OF,ERGO_VIEWPORTS,ERGO_REQUIRED,order,policyParams,ownerUser,ownerMarkets,ownerGate,firstMissing,shape,judge,groupVerdict,classifyForm,ergoEvaluate};

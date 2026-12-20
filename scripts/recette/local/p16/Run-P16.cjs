@@ -198,7 +198,7 @@ async function ensureBrowser(){
  log('PROFIL','connecte : '+actor.role+' (id '+actor.id.slice(0,8)+')');
 }
 const cur={market:null};
-function pushOverlay(){if(!GUIDED||!page)return;const op=guidedOp&&guidedOp.op;const pl=GR.overlayPayload(op||null,ctl.state);pl.awaiting=Boolean(ctl.awaitingConfirm);page.evaluate(x=>{if(window.__recetteGuideSet)window.__recetteGuideSet(x);},pl).catch(()=>{});}
+function pushOverlay(){if(!GUIDED||!page)return;const op=guidedOp&&guidedOp.op;const pl=GR.overlayPayload(op||null,ctl.state,ctl.awaitingConfirm?'CONFIRMATION':(guidedOp&&guidedOp.phase)||'PREPARATION');pl.awaiting=Boolean(ctl.awaitingConfirm);page.evaluate(x=>{if(window.__recetteGuideSet)window.__recetteGuideSet(x);},pl).catch(()=>{});}
 const RR=require('../orchestrator/ref-resolver.cjs');
 const {captureModel}=require('../orchestrator/model-capture.cjs');
 const ENTRY={market_operator:'economy',admin:'finance'};
@@ -264,7 +264,14 @@ async function ensureCenter(p,label){
  return F;
 }
 async function submit(form,btnText,urlRe){
- const [resp]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&urlRe.test(new URL(r.url()).pathname),{timeout:30000}),form.locator('button[type=submit]',{hasText:btnText}).click()]);
+ // l'overlay se retire pendant le clic (jamais d'interception) ; un clic non actionnable n'est PAS rejoue : le rapprochement PG precede tout nouvel essai
+ const yieldOverlay=h=>page.evaluate(x=>{if(window.__recetteGuideYield)window.__recetteGuideYield(x);},h).catch(()=>{});
+ const btn=form.locator('button[type=submit]',{hasText:btnText}).first();
+ await btn.scrollIntoViewIfNeeded({timeout:10000}).catch(()=>{});await yieldOverlay(true);
+ let resp;
+ try{[resp]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&urlRe.test(new URL(r.url()).pathname),{timeout:30000}),btn.click({timeout:15000})]);}
+ catch(e){throw Object.assign(new Error('P16_SUBMIT_NOT_CONFIRMED_BY_HTTP_READBACK_REQUIRED: '+String(e.message||e).split('\n')[0].slice(0,160)),{p16:'P16_SUBMIT_NOT_CONFIRMED_BY_HTTP_READBACK_REQUIRED'});}
+ finally{await yieldOverlay(false);}
  const status=resp.status();let body=null;try{body=await resp.json();}catch{}
  check(status>=200&&status<=201,'P16_HTTP_'+status+(body&&body.code?'_'+String(body.code).slice(0,40):''));
  return {status,outcome:body?.outcome||null};

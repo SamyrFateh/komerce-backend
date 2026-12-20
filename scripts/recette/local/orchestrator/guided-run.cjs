@@ -38,7 +38,7 @@ function createController({sleep=ms=>new Promise(r=>setTimeout(r,ms)),slice=TIMI
   command(k){
    const c=String(k||'').trim().toLowerCase()[0];
    if(c==='p')api.pause();else if(c==='r')api.resume();else if(c==='q')api.stop('OPERATEUR');
-   else if(c==='c')api.answer('confirm');else if(c==='s')api.answer('skip');else return false;
+   else if(c==='c'||c==='s')return api.answer(c==='c'?'confirm':'skip')?true:'IGNORED';else return false;
    return true;
   }
  };
@@ -49,7 +49,7 @@ function attachKeys(ctl,{input=process.stdin,output=process.stdout}={}){
  let raw=false;
  try{if(input.isTTY&&typeof input.setRawMode==='function'){input.setRawMode(true);raw=true;}}catch{}
  if(typeof input.resume==='function')input.resume();
- const onData=buf=>{for(const ch of String(buf)){if(ch==='\u0003'){ctl.stop('OPERATEUR_CTRL_C');continue;}if(ctl.command(ch)&&output&&output.write){output.write('['+ch.toLowerCase()+'] '+(ctl.stopped?'arret demande':ctl.paused?'pause (reprise : r)':'reprise')+'\n');}}};
+ const onData=buf=>{for(const ch of String(buf)){if(ch==='\u0003'){ctl.stop('OPERATEUR_CTRL_C');continue;}const cr=ctl.command(ch);if(cr==='IGNORED'&&output&&output.write){output.write('['+ch.toLowerCase()+'] ignore : aucune confirmation en attente (rien n\'a ete enregistre)\n');continue;}if(cr&&output&&output.write){output.write('['+ch.toLowerCase()+'] '+(ctl.stopped?'arret demande':ctl.paused?'pause (reprise : r)':'reprise')+'\n');}}};
  input.on('data',onData);
  return ()=>{input.off('data',onData);try{if(raw)input.setRawMode(false);}catch{}if(typeof input.pause==='function')input.pause();};
 }
@@ -208,7 +208,7 @@ function consoleBanner(op){
  if(!op)return '';
  return ['','=== '+op.eco+' - operation '+op.index+'/'+op.total+' : '+op.title+' ===','Objectif : '+op.objective,'Donnees  : '+op.data.join(' | '),'Attendu  : '+op.expected,op.confirm?'Confirmation explicite requise avant l\'ecriture ([c] confirmer, [s] sauter, [q] arreter ou bouton de l\'overlay).':'Commandes : [p] pause  [r] reprise  [q] arret (ou boutons de l\'overlay)'].join('\n');
 }
-function overlayPayload(op,state){return op?{eco:op.eco,title:op.title,index:op.index,total:op.total,objective:op.objective,data:op.data,expected:op.expected,confirm:Boolean(op.confirm),state}:{eco:'',title:'Recette guidee ECO KM',index:0,total:0,objective:'',data:[],expected:'',confirm:false,state};}
+function overlayPayload(op,state,phase='PREPARATION'){return op?{eco:op.eco,title:op.title,index:op.index,total:op.total,objective:op.objective,data:op.data,expected:op.expected,confirm:Boolean(op.confirm),state,phase}:{eco:'',title:'Recette guidee ECO KM',index:0,total:0,objective:'',data:[],expected:'',confirm:false,state};}
 
 // ---------------------------------------------------------------- overlay (script injecte dans la page)
 /** Script d'initialisation : bandeau non intrusif [data-recette-guide], uniquement dans le document de premier niveau. */
@@ -220,14 +220,14 @@ function overlayInitScript(){
   function build(){
    if(!document.body||document.querySelector('[data-recette-guide]'))return;
    var r=el('aside',{'data-recette-guide':'','role':'status','aria-live':'polite'});
-   r.style.cssText='position:fixed;right:8px;bottom:8px;z-index:2147483000;width:min(380px,calc(100vw - 16px));max-height:34vh;overflow:auto;background:#10243dee;color:#fff;font:12px/1.35 system-ui,sans-serif;border-radius:8px;padding:8px 10px;box-shadow:0 2px 10px #0006;pointer-events:auto';
+   r.style.cssText='position:fixed;right:8px;bottom:8px;z-index:2147483000;width:min(380px,calc(100vw - 16px));max-height:26vh;overflow:auto;background:#10243dee;color:#fff;font:12px/1.35 system-ui,sans-serif;border-radius:8px;padding:6px 8px;box-shadow:0 2px 10px #0006;pointer-events:none;white-space:pre-wrap;overflow-wrap:anywhere';
    var bar=el('div');bar.style.cssText='display:flex;gap:6px;align-items:center;margin-bottom:4px';
    var h=el('strong',{'data-recette-guide-title':''},'Recette guidee');h.style.flex='1';
-   function btn(k,t){var b=el('button',{'type':'button','data-recette-guide-cmd':k},t);b.style.cssText='font:inherit;padding:2px 8px;border-radius:5px;border:1px solid #fff8;background:#1d4f91;color:#fff;cursor:pointer';b.addEventListener('click',function(e){e.stopPropagation();if(window.__recetteGuideCmd)window.__recetteGuideCmd(k);});return b;}
+   function btn(k,t){var b=el('button',{'type':'button','data-recette-guide-cmd':k},t);b.style.cssText='pointer-events:auto;font:inherit;padding:2px 8px;border-radius:5px;border:1px solid #fff8;background:#1d4f91;color:#fff;cursor:pointer';b.addEventListener('click',function(e){e.stopPropagation();if(window.__recetteGuideCmd)window.__recetteGuideCmd(k);});return b;}
    var fold=btn('fold','\u2013');fold.addEventListener('click',function(){var c=r.getAttribute('data-collapsed')==='1';r.setAttribute('data-collapsed',c?'0':'1');paint();});
    bar.append(h,btn('pause','Pause'),btn('resume','Reprise'),btn('stop','Arreter'),fold);
    var body=el('div',{'data-recette-guide-body':''});
-   var cf=el('div',{'data-recette-guide-confirm':''});cf.style.cssText='margin-top:6px;display:none;gap:6px';cf.append(btn('confirm','Confirmer l\u2019etape'),btn('skip','Sauter'));
+   var cf=el('div',{'data-recette-guide-confirm':''});cf.style.cssText='margin-top:6px;display:none;gap:6px';cf.append(btn('confirm','Confirmer : ENREGISTRER cette etape'),btn('skip','Sauter (rien enregistre)'));
    r.append(bar,body,cf);document.body.appendChild(r);paint();
   }
   function paint(){
@@ -237,9 +237,12 @@ function overlayInitScript(){
    b.style.display=col?'none':'block';cf.style.display=(!col&&st.confirm&&st.awaiting)?'flex':'none';
    if(col)return;
    b.textContent='';
-   [['Objectif',st.objective],['Donnees',(st.data||[]).join(' | ')],['Attendu',st.expected]].forEach(function(p){if(!p[1])return;var d=el('div');var s=el('b',null,p[0]+' : ');d.append(s,document.createTextNode(p[1]));b.appendChild(d);});
+   var PH={PREPARATION:'PREPARATION : formulaire pre-rempli, RIEN n\u2019est enregistre',CONFIRMATION:'EN ATTENTE DE VOTRE CONFIRMATION : [c] ou bouton enregistrera la ligne',VALIDEE:'VALIDATION EFFECTIVE : ecriture enregistree et relue'};
+   if(st.phase&&PH[st.phase]){var pd=el('div');pd.style.cssText='font-weight:700;color:'+(st.phase==='VALIDEE'?'#8be0a8':st.phase==='CONFIRMATION'?'#ffd479':'#cfe3ff');pd.textContent=PH[st.phase];b.appendChild(pd);}
+   [['Objectif',st.objective],['Donnees',(st.data||[]).join('\n')],['Attendu',st.expected]].forEach(function(p){if(!p[1])return;var d=el('div');var s=el('b',null,p[0]+' : ');d.append(s,document.createTextNode(p[1]));b.appendChild(d);});
   }
   window.__recetteGuideSet=function(s){st=s||{};build();paint();};
+  window.__recetteGuideYield=function(h){var r=document.querySelector('[data-recette-guide]');if(r)r.style.visibility=h?'hidden':'visible';};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
   if(window.matchMedia&&window.matchMedia('(max-width:480px)').matches)document.addEventListener('DOMContentLoaded',function(){var r=document.querySelector('[data-recette-guide]');if(r){r.setAttribute('data-collapsed','1');paint();}});
  }.toString()+')();';
