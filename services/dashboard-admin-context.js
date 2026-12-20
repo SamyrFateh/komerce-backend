@@ -220,7 +220,10 @@ async function resolveDashboardAdminContext(user) {
     ? await delegatedCapabilitiesByMarket(user.id, allowedMarkets, user.role === 'market_operator' ? preparation : null)
     : {};
 
-  const marketCurrencies = await marketCurrenciesFor(allowedMarkets, Object.keys(preparation));
+  // Marche en preparation deja autorise pour l'operateur (getWorkspaceMarketCodes) : sa devise est projetee
+  // meme sans checklist, sinon le shell V44 refuse toute la session (« Contexte marche incomplet »).
+  const preparationCodes = [...new Set([...Object.keys(preparation), ...(user.role === 'market_operator' ? allowedMarkets : [])])];
+  const marketCurrencies = await marketCurrenciesFor(allowedMarkets, preparationCodes);
 
   return Object.freeze({
     actor: Object.freeze({ id: String(user.id), role: String(user.role) }),

@@ -140,7 +140,8 @@
           if (metadata?.actor?.role === caps.role && permitted.includes(code) && typeof currency === 'string' && /^[A-Z]{3}$/.test(currency)) markets[code] = [code,currency];
         }
       }
-      if (['market_operator','agent_relais'].includes(caps.role) && unknownCodes.some(code => !Object.hasOwn(markets,code))) throw new Error('Contexte marche incomplet.');
+      // un marche non resolu (ex. en preparation sans contexte) est ecarte ; la session n'est refusee que si aucun marche n'est resolu
+      if (['market_operator','agent_relais'].includes(caps.role) && unknownCodes.some(code => !Object.hasOwn(markets,code)) && !marketCodes.some(code => Object.hasOwn(markets,code))) throw new Error('Contexte marche incomplet.');
     }
     const codes = [...new Set(marketCodes)]
       .filter(code => code !== 'ALL' && Object.hasOwn(markets, code));
