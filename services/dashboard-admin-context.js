@@ -90,12 +90,14 @@ async function getWorkspaceMarketCodes(user) {
   }
 
   let capabilities = WORKSPACE_READ_CAPABILITIES[user.role];
+  let existingScope;
   if (user.role === 'market_operator') {
     // Preserve the established operator scope. Granular delegates without a
     // legacy scope can now enter their canonical workspace through proven
     // membership capabilities, never through an invented dashboard grant.
-    const existing = await getScopedMarketCodes(user.id);
-    if (existing.length) return existing;
+    // Decision 20/12/2026 : la portee historique est conservee ET completee par les marches prouves par
+    // delegation (dont un marche en preparation) ; avant, la portee historique masquait tout marche delegue.
+    existingScope = await getScopedMarketCodes(user.id);
     capabilities = ['dashboard.market.read','operations.read','finance.read','catalog.read',
       'pricing.read','client.read','team.read','network.read','market_config.read',
       'provider.manage','client.case.handle','local_offer.manage'];
@@ -108,7 +110,7 @@ async function getWorkspaceMarketCodes(user) {
   const delegatedCodes = [...new Set(lists.flatMap(rows =>
     rows.map(row => row.market_code).filter(Boolean)
   ))];
-  if (!delegatedCodes.length) return [];
+  if (!delegatedCodes.length) return typeof existingScope === 'undefined' ? [] : existingScope;
 
   // Only operators with preparation capabilities proven by the delegation
   // service may enter a PROVISIONING workspace. Never include a suspended market.
@@ -118,7 +120,9 @@ async function getWorkspaceMarketCodes(user) {
       : `SELECT code FROM markets WHERE is_active = TRUE AND code = ANY($1::text[]) ORDER BY code ASC`,
     [delegatedCodes]
   );
-  return rows.map(row => row.code);
+  const codes = rows.map(row => row.code);
+  if (typeof existingScope === 'undefined' || !existingScope.length) return codes;
+  return [...new Set([...existingScope, ...codes])].sort();
 }
 
 // LOT B (audit dashboard.market.read) : dashboard.market.read est
