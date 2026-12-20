@@ -69,3 +69,29 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) .kmc-autonomy-prices{margin-to
 }
 @media (min-width:768px){[data-v44-grammar] .kmc-hub-app-branch{min-height:40px}}
 @media (min-width:768px){[data-v44-grammar] :is(.kmc-hub-app-branch,.kmc-hub-focus-toggle){min-height:40px!important;height:auto}}
+@media (min-width:768px){
+/* barre de validation fixee en bas (sticky) ; le contenu garde sa marge, rien n'est recouvert */
+.kmc-economic-cockpit[data-v44-grammar] .kmc-eco-validation{position:sticky;bottom:0;margin-top:12px;z-index:5;box-shadow:0 -6px 16px rgba(20,40,63,.08)}
+.kmc-economic-cockpit[data-v44-grammar] .kmc-eco-assist-grid{padding-bottom:16px}
+/* indicateurs compacts et homogenes */
+[data-v44-grammar] :is(.kmc-v13-kpi,.kmc-v7-metric){min-height:84px;box-sizing:border-box}
+[data-v44-grammar] :is(.kmc-v13-kpi,.kmc-v7-metric) strong[data-state=value]{font-size:clamp(18px,1.5vw,24px);line-height:1.2}
+[data-v44-grammar] :is(.kmc-v13-kpi,.kmc-v7-metric,.kmc-v13-result-line) strong[data-state=unavailable]{font-size:15px;font-weight:600;color:#5a6b7d;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kmc-economic-cockpit[data-v44-grammar] .kmc-eco-overview-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+/* Prix des produits : atelier natif ouvert par l'action explicite de l'onglet Rentabilite, jamais en bas de page */
+main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root:not([data-v44-open="1"]){display:none}
+}
+@media (min-width:768px){
+.kmc-market-workbench[data-v44-grammar][data-v44-wide]{grid-template-columns:minmax(0,1.7fr) minmax(380px,1fr);margin-top:12px}
+[data-v44-grammar] .kmc-market-workbench[data-v44-wide] .kmc-market-atelier{margin-top:0}
+.kmc-market-workbench[data-v44-grammar][data-v44-wide] .kmc-market-registry>.kmc-decision-surface-card{margin-top:0}
+.kmc-market-workbench[data-v44-grammar][data-v44-wide] .kmc-market-atelier .kmc-decision-surface-card{border:0;box-shadow:none;padding:0}
+}
+@media (min-width:768px){
+/* atelier etroit : l'invitation et la gestion des perimetres s'empilent proprement */
+[data-v44-grammar] .kmc-market-atelier .kmc-users-invite-footer{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+[data-v44-grammar] .kmc-market-atelier .kmc-users-invite-hint{display:flex;gap:8px;align-items:flex-start;writing-mode:horizontal-tb}
+[data-v44-grammar] .kmc-market-atelier .kmc-users-invite-fields{display:grid;grid-template-columns:1fr;gap:12px}
+[data-v44-grammar] .kmc-market-atelier .kmc-users-invite-intro{display:flex;gap:12px;align-items:center}
+[data-v44-grammar] .kmc-market-atelier .kmc-users-invite-intro h2,[data-v44-grammar] .kmc-market-atelier .kmc-users-invite-card h2{font-size:18px;margin:0}
+}

@@ -744,7 +744,7 @@
   // Exclusive three-tab contract: one server snapshot for all views.
   // V13 overview is a read-only projection of the same scoped period response.
   // Never synthesize a complete result, currency conversion or coverage here.
-  function createV13Overview(doc,model,navigate){
+  function createV13Overview(doc,model,navigate,opts){
     const host=el(doc,'section','kmc-v7-centers kmc-v13-overview');
     const data=model?.profitability;
     const result=data?.groupPeriodResult||data?.marketPeriodResult;
@@ -762,6 +762,13 @@
       button.addEventListener('click',()=>navigate?.('profit'));kpis.append(button);
     }
     host.append(kpis);
+    if(opts&&opts.compact){
+      // Synthese compacte : le detail (formation du resultat, couverture, activite) reste dans les onglets.
+      const more=el(doc,'div','kmc-eco-overview-links');
+      more.append(link('Comprendre le résultat','profit'),link('Consulter les rapprochements','activity'),link('Consulter les centres de coûts','centers'));
+      host.append(more);
+      return host;
+    }
     const grid=el(doc,'div','kmc-v13-two'),formation=el(doc,'article','kmc-v6-panel'),coverage=el(doc,'article','kmc-v6-panel');
     formation.append(el(doc,'h4','','Comment se forme le résultat ?'));
     for(const [label,key] of [['Ventes reconnues','netSales'],['Coûts variables','variableCost'],['Contribution','contribution'],['Charges fixes','structure'],['Résultat','result']]){
@@ -1104,7 +1111,7 @@
     function render(){
       for(const [key,btn] of tabs)btn.setAttribute('aria-pressed',String(key===active));
       content.replaceChildren();
-      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select));if(actions?.loadLocalOffer)content.append(createLocalOfferPanel(doc,actions));content.append(createV13Overview(doc,model,select));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
+      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select));if(actions?.loadLocalOffer)content.append(createLocalOfferPanel(doc,actions));content.append(createV13Overview(doc,model,select,{compact:true}));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
       else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
       else if(active==='activity'){
         if(model.scope==='GROUP'&&model.hubActivity){
@@ -1119,6 +1126,15 @@
       else if(active==='profit')content.append(createV6Profitability(doc,model,actions));
       else if(active==='invoices')content.append(createV13Refacturation(doc,model,actions));
       else content.append(createV13Rules(doc,model,select));
+      if(typeof content.querySelectorAll==='function'){
+        for(const n of content.querySelectorAll('.kmc-v13-kpi strong,.kmc-v7-metric strong,.kmc-v13-result-line strong'))n.dataset.state=/^(Non |À rapprocher|—|Indisponible)/.test(n.textContent.trim())?'unavailable':'value';
+      }
+      if(active==='profit'&&typeof content.append==='function'){
+        const prices=el(doc,'button','kmc-v7-action kmc-eco-prices-open','Prix des produits');prices.type='button';prices.dataset.ecoPricesOpen='';
+        prices.addEventListener('click',()=>{const host=doc.getElementById&&doc.getElementById('market-autonomy-root');if(!host)return;const open=host.dataset.v44Open!=='1';host.dataset.v44Open=open?'1':'0';prices.setAttribute('aria-expanded',String(open));prices.textContent=open?'Masquer les prix des produits':'Prix des produits';if(open&&host.scrollIntoView)host.scrollIntoView({block:'start'});});
+        prices.setAttribute('aria-expanded','false');
+        content.append(prices);
+      }
     }
     function select(key){
       const V=doc.defaultView&&doc.defaultView.KomerceV44Interaction;
