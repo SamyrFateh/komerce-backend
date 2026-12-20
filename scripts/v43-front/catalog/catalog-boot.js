@@ -3,6 +3,7 @@
   'use strict';
   const main=document.getElementById('main'), others=document.getElementById('other-actions');
   const surface=window.V43CatalogSurface;
+  if(window.parent!==window&&new URLSearchParams(location.search).get('v44_shell')==='1')main.dataset.v44CatalogLayout='';
   let generation=0, scope=null, view={}, shellMarket=null, deciding=false, priceDialog=null, registryScroll=0;
   const fetchJson=async url=>{
     const r=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});

@@ -293,7 +293,7 @@
     const globalTaskUi=postLayout&&v43?await (()=>globalThis.KomerceGlobalTaskLease?Promise.resolve(globalThis.KomerceGlobalTaskLease):new Promise((resolve,reject)=>{const script=doc.createElement('script');script.src='/dashboards/canonical/js/global-task-lease-ui.js';script.onload=()=>resolve(globalThis.KomerceGlobalTaskLease);script.onerror=()=>reject(Error('Réservation indisponible.'));doc.head.append(script);}))():null;
     const leasePanels=new Map();
     const leaseFor=id=>leasePanels.get(id);
-    function financeLeaseGate(){if(!globalTaskUi){financeLeaseGate();return;}for(const [id,p] of leasePanels){if(p.submit)p.submit.disabled=pending||(!p.recovery&&blocked)||!p.lease.mine();}}
+    function financeLeaseGate(){if(!globalTaskUi)return;for(const [id,p] of leasePanels){if(p.submit)p.submit.disabled=pending||(!p.recovery&&blocked)||!p.lease.mine();}}
     const split=v43&&postLayout===true;
     async function request(url,body,headers={}) {
       const target=String(url).match(/^\/api\/purchasing\/supplier-payments\/([^/]+)\/finance-settlements$/);

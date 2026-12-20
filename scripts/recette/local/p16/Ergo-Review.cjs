@@ -336,6 +336,9 @@ async function runReview(deps){
  const {rows:users}=await db.query("SELECT u.id,u.email,u.role,EXISTS(SELECT 1 FROM pricing_global_access_grants g WHERE g.user_id=u.id AND g.revoked_at IS NULL) AS g FROM users u WHERE u.email=ANY($1::text[])",[Object.keys(vault)]);
  for(const poste of POSTES){
   if(deps.only&&!deps.only.includes(poste.key))continue;
+  // reprise : poste deja PASS dans une revue precedente de la meme instance = acquis relu, jamais rejoue (on ne rejoue que le KO)
+  const acq=deps.acquired&&deps.acquired[poste.key];
+  if(acq){log('POSTE','=== '+poste.name+' ===');for(const r of acq.rows)report.rows.push({...r,acquired:acq.from});log('ACQUIS','ERGO.'+poste.key+' — PASS acquis ('+acq.from+'), non rejoue');report.postes.push({poste:poste.name,state:'PASS',acquired:acq.from});continue;}
   log('POSTE','=== '+poste.name+' ===');
   const cands=users.filter(u=>poste.roles.includes(u.role)&&vault[u.email]&&vault[u.email].password);
   const pick=pickProfile(poste,cands,deps.profiles&&deps.profiles[poste.key]);
@@ -370,8 +373,13 @@ async function main(){
  const benv=Object.fromEntries(Object.entries(env).filter(([k])=>/^(SystemRoot|WINDIR|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|PATH|COMSPEC|PATHEXT|SystemDrive|USERNAME|HOMEDRIVE|HOMEPATH|ProgramData)$/i.test(k)));
  const browser=await chromium.launch({executablePath:env.KOMERCE_RECIPE_CHROME,headless:true,env:benv,args:['--no-proxy-server','--disable-background-networking']});
  const dir=path.join(env.KOMERCE_RECIPE_CACHE,'ergo-review-'+new Date().toISOString().replace(/[:.]/g,'-'));fs.mkdirSync(dir,{recursive:true});
+ const acquired={};
+ for(const d of fs.readdirSync(env.KOMERCE_RECIPE_CACHE).filter(n=>/^ergo-review-/.test(n)).sort()){
+  let r;try{r=JSON.parse(fs.readFileSync(path.join(env.KOMERCE_RECIPE_CACHE,d,'report.json'),'utf8'));}catch{continue;}
+  for(const po of POSTES){const st=(r.postes||[]).find(x=>x.poste===po.name);if(st&&st.state==='PASS'){const rows=(r.rows||[]).filter(x=>String(x.id).startsWith('ERGO.'+po.key+'.'));if(rows.length&&rows.every(x=>['PASS','NA'].includes(x.state)))acquired[po.key]={from:d,rows};}}
+ }
  let report;
- try{report=await runReview({outDir:dir,base:'http://'+T0.http.host+':'+T0.http.port,db,vault,browser,profiles:parseProfiles(env.KOMERCE_P16_ERGO_PROFILES)});}
+ try{report=await runReview({acquired:env.KOMERCE_P16_ERGO_REPLAY_ALL==='1'?{}:acquired,outDir:dir,base:'http://'+T0.http.host+':'+T0.http.port,db,vault,browser,profiles:parseProfiles(env.KOMERCE_P16_ERGO_PROFILES)});}
  finally{await browser.close().catch(()=>{});await db.end().catch(()=>{});}
  report.reportDir=dir;fs.writeFileSync(path.join(dir,'report.json'),JSON.stringify(report,null,2));
  console.log('\n=== REVUE ERGO desktop 1440 (lecture seule) ===');
