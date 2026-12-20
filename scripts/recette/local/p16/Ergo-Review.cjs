@@ -134,13 +134,20 @@ async function openContext(browser,base,counters){
   counters.blocked.push({method:q.method(),path:u.pathname});return r.abort();});
  return ctx;
 }
-async function login(ctx,profile){
- const page=await ctx.newPage();page.setDefaultTimeout(20000);
- await page.goto('/login.html?next='+encodeURIComponent('/admin'));
- await page.locator('#email').fill(profile.email);await page.locator('#password').fill(profile.password);
- const pend=page.waitForResponse(r=>r.url().endsWith('/api/auth/login')&&r.request().method()==='POST');
- await page.locator('#btn-submit').click();const status=(await pend).status();
- await page.close();return status;
+async function login(ctx,profile,{log,maxWaitMs=16*60*1000}={}){
+ // limiteur natif auth (20 connexions / 15 min / IP) : sur 429, attente de la fenetre annoncee (RateLimit-Reset / Retry-After) puis une seule nouvelle tentative
+ for(let attempt=0;;attempt++){
+  const page=await ctx.newPage();page.setDefaultTimeout(20000);
+  await page.goto('/login.html?next='+encodeURIComponent('/admin'));
+  await page.locator('#email').fill(profile.email);await page.locator('#password').fill(profile.password);
+  const pend=page.waitForResponse(r=>r.url().endsWith('/api/auth/login')&&r.request().method()==='POST');
+  await page.locator('#btn-submit').click();const res=await pend;const status=res.status();const h=res.headers();
+  await page.close();
+  if(status!==429||attempt>0)return status;
+  const sec=Number(h['retry-after']||h['ratelimit-reset']||900);const ms=Math.min(maxWaitMs,Math.max(5,sec)*1000+2000);
+  if(log)log('ATTENTE','limiteur de connexion (429) : reprise dans '+Math.ceil(ms/1000)+' s, aucune action requise');
+  await new Promise(r=>setTimeout(r,ms));
+ }
 }
 const settle=async(page)=>{await page.waitForLoadState('networkidle').catch(()=>{});await page.waitForTimeout(2000);};
 async function frames(page,fn,arg){for(const f of page.frames()){try{const r=await f.evaluate(fn,arg);if(r!=null&&!(Array.isArray(r)&&!r.length))return r;}catch{}}return null;}
@@ -336,7 +343,7 @@ async function runReview(deps){
   const profile={email:pick.profile.email,password:vault[pick.profile.email].password};
   const ctx=await openContext(browser,base,counters);
   try{
-   const status=await login(ctx,profile);
+   const status=await login(ctx,profile,{log});
    if(status!==200){const r={id:'ERGO.'+poste.key+'.LOGIN',poste:poste.name,check:'LOGIN',state:'NOT_EXECUTED',reason:'P16_LOGIN_FAILED_HTTP_'+status};report.rows.push(r);log('NOT_EXECUTED',r.id+' — '+r.reason);report.postes.push({poste:poste.name,state:'NOT_EXECUTED'});continue;}
    const rows=await reviewPoste(ctx,poste,out);
    report.rows.push(...rows);report.postes.push({poste:poste.name,role:pick.profile.role,state:aggregate(rows.filter(r=>r.state!=='NA'))});

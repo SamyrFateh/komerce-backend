@@ -204,10 +204,18 @@ ia.trackPage(page,T.base,track);
   page.on('response',x=>{try{const u=new URL(x.url());if(u.origin!==T.base)return;const a=GR.classifyHttp(x.status(),x.request().method()+' '+u.pathname,{step:st()});if(a)anom.add(a);}catch{}});
   page.on('domcontentloaded',()=>{pushOverlay();});}
  // login through the real login form
- await page.goto('/login.html?next='+encodeURIComponent('/admin'));
- await page.locator('#email').fill(actor.email);await page.locator('#password').fill(actor.password);
- const pend=page.waitForResponse(r=>r.url()===T.base+'/api/auth/login'&&r.request().method()==='POST');
- await page.locator('#btn-submit').click();const loginStatus=(await pend).status();check(loginStatus===200,'P16_LOGIN_FAILED_HTTP_'+loginStatus);
+ let loginStatus;
+ for(let attempt=0;;attempt++){
+  await page.goto('/login.html?next='+encodeURIComponent('/admin'));
+  await page.locator('#email').fill(actor.email);await page.locator('#password').fill(actor.password);
+  const pend=page.waitForResponse(r=>r.url()===T.base+'/api/auth/login'&&r.request().method()==='POST');
+  await page.locator('#btn-submit').click();const res=await pend;loginStatus=res.status();
+  if(loginStatus!==429||attempt>0)break;
+  // limiteur natif auth (20/15 min/IP) : attente de la fenetre annoncee puis une seule nouvelle tentative
+  const h=res.headers(),ms=Math.min(16*60*1000,Math.max(5,Number(h['retry-after']||h['ratelimit-reset']||900))*1000+2000);
+  log('ATTENTE','limiteur de connexion (429) : reprise dans '+Math.ceil(ms/1000)+' s, aucune action requise');await sleep(ms);
+ }
+ check(loginStatus===200,'P16_LOGIN_FAILED_HTTP_'+loginStatus);
  const me=await ctx.request.get('/api/auth/me',{maxRedirects:0}),mj=await me.json(),u=mj.user||mj;
  check(me.status()===200&&u.id===actor.id&&u.role===actor.role,'P16_IDENTITY_DRIFT');
  log('PROFIL','connecte : '+actor.role+' (id '+actor.id.slice(0,8)+')');
