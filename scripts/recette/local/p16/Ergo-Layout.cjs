@@ -3,12 +3,13 @@
  * @domain recette
  * @layer script
  * @owner backend-core
- * @purpose Controle Chromium headless 1440/390 d'une page (zero debordement horizontal, controles >= 40/44 px) ; lecture seule, aucune ecriture metier.
+ * @purpose Controle Chromium headless 1440 (mobile differe) d'une page (zero debordement horizontal, controles >= 40 px) ; lecture seule, aucune ecriture metier.
  * @impact-areas recette, ergonomie
  */
 'use strict';
 const fs=require('node:fs');
-const VP=Object.freeze([{name:'desktop',width:1440,height:900,min:40},{name:'mobile',width:390,height:844,min:44}]);
+// mobile 390 DIFFERE (decision proprietaire) : seul le desktop 1440 est controle
+const VP=Object.freeze([{name:'desktop',width:1440,height:900,min:40}]);
 const POSTES=Object.freeze([{poste:"Economie",grammar:"gestion",scope:".kmc-economic-cockpit,.kmc-v13-workspace"},{poste:"Responsable Marche",grammar:"gestion",scope:"[class*=\"kmc-team-\"],[class*=\"kmc-local-offer\"],[class*=\"kmc-network\"],.kmc-market-context"},{poste:"Agent Hub",grammar:"operations",scope:".kmc-hub-app,.kmc-hub-work,.kmc-hub-scanner"},{poste:"Relais",grammar:"operations",scope:"[class*=\"kmc-relay-\"]"},{poste:"Finance",grammar:"pilotage",scope:"[class*=\"kmc-finance-\"],[class*=\"kmc-accounting-\"],[class*=\"kmc-journal-\"]"},{poste:"Transitaire",grammar:"operations",scope:".kmc-import-runtime,[class*=\"kmc-customs-\"],[class*=\"kmc-forwarder-\"]"},{poste:"Sourcing",grammar:"gestion",scope:".kmc-sourcing-workspace,[class*=\"kmc-sourcing-\"],.kmc-catalog-registry"},{poste:"Direction Hub",grammar:"pilotage",scope:".kmc-hub-board,.kmc-hub-global"},{poste:"Administration",grammar:"gestion",scope:".kmc-admin-primary,[class*=\"kmc-users-\"],[class*=\"kmc-admin-\"]"},{poste:"Direction Groupe",grammar:"pilotage",scope:"[class*=\"kmc-group-\"],.kmc-domain-cockpit,.kmc-decision-dashboard"}]);
 const SCOPE=POSTES.map(p=>p.scope).join(',');
 /** Execute dans la page : debordement du document + controles visibles trop petits dans le perimetre des postes. */
