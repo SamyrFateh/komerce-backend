@@ -30,7 +30,7 @@ test('portee stricte : chaque selecteur de la couche V44 exige data-v44-grammar 
  let flat=c;for(let i=0;i<4;i++)flat=flat.replace(/\([^()]*\)/g,m=>'<'+m.slice(1,-1).replace(/,/g,';')+'>');
  const sels=[...flat.matchAll(/(?:^|})\s*([^{}@]+)\{/g)].flatMap(m=>m[1].split(',')).map(s=>s.trim()).filter(Boolean);
  assert.ok(sels.length>10);
- for(const s of sels)assert.match(s,/\[data-v44-grammar\]/,s);
+ for(const s of sels)assert.match(s,/\[data-v44-grammar(=[a-z]+)?\]/,s);
 });
 test('postes traites : Economie, Equipe et Reseau portent data-v44-grammar',()=>{
  const js=n=>fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/canonical/js/'+n),'utf8');

@@ -1295,6 +1295,22 @@
     root.replaceChildren(section);
   }
 
+  // V44 ERGO : famille de composition du poste (affichage seulement). Les regles de v44-ergo-postes.css exigent cet attribut.
+  const POSTE_GRAMMAR = {
+    [SURFACES.PRICING_WORKSPACE]: 'gestion',
+    [SURFACES.ACCOUNTING_WORKSPACE]: 'gestion', [SURFACES.SOURCING_WORKSPACE]: 'gestion', [SURFACES.PURCHASING_WORKSPACE]: 'gestion',
+    [SURFACES.SETTINGS]: 'gestion', [SURFACES.USERS_ADMIN]: 'gestion', [SURFACES.PROVIDERS_ADMIN]: 'gestion',
+    [SURFACES.HUB_WORKSTATION]: 'operations', [SURFACES.HUB_V42]: 'operations', [SURFACES.RELAIS_LIVE]: 'operations',
+    [SURFACES.SHIPPING_CUSTOMS_WORKSPACE]: 'operations', [SURFACES.IMPORT_RUNTIME]: 'operations',
+    [SURFACES.HUB_LIVE]: 'pilotage', [SURFACES.FINANCE]: 'pilotage', [SURFACES.PILOTAGE]: 'pilotage',
+  };
+  function markPoste(root, surface) {
+    if (root && root.dataset) {
+      if (POSTE_GRAMMAR[surface]) root.dataset.v44Grammar = POSTE_GRAMMAR[surface];
+      else delete root.dataset.v44Grammar;
+    }
+  }
+
   function renderReady(root, user, adminContext) {
     const surface = surfaceForPath(global.location.pathname);
     if (surface === SURFACES.PILOTAGE) {
@@ -1302,6 +1318,7 @@
       if (code) return renderMarketPreparation(root, adminContext, code);
     }
     watchPurposeBox(root, surface);
+    markPoste(root, surface);
     if (surface === SURFACES.SETTINGS) return renderSettingsWorkspace(root, user, adminContext);
     if (surface === SURFACES.PROVIDERS_ADMIN) return renderProvidersAdmin(root, user, adminContext);
     if (surface === SURFACES.USERS_ADMIN) return renderUsersAdmin(root, user, adminContext);

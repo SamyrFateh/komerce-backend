@@ -6,7 +6,7 @@
 [data-v44-grammar] :is(button,select,summary,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),a[role=button]){min-height:40px;max-width:100%;box-sizing:border-box}
 [data-v44-grammar] textarea{box-sizing:border-box;min-height:88px;max-width:100%;width:100%;resize:vertical;white-space:pre-wrap}
 [data-v44-grammar] :is(form,fieldset,label){min-width:0;max-width:100%}
-[data-v44-grammar] table{display:block;max-width:100%;overflow-x:auto}
+[data-v44-grammar] table{max-width:100%}
 [data-v44-grammar] :is(img,svg,canvas,video){max-width:100%;height:auto}
 /* Economie : en-tete sur une ligne, onglets qui passent a la ligne, assistant en option (barre discrete) */
 .kmc-economic-cockpit[data-v44-grammar]{display:block}
@@ -55,3 +55,17 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) .kmc-autonomy-prices{margin-to
 }
 @media (min-width:768px){[data-v44-grammar] .kmc-v44-select-search{display:block;width:100%;margin-bottom:4px;box-sizing:border-box}}
 @media (min-width:768px){[data-v44-grammar] .kmc-market-registry>.kmc-team-summary{margin-top:14px}[data-v44-grammar] .kmc-market-registry>.kmc-team-summary:first-child{margin-top:0}}
+@media (min-width:768px){
+/* postes operations / gestion / pilotage : controles lisibles et cliquables (>= 40 px), details secondaires alignes */
+[data-v44-grammar] :is(.kmc-fin3-info,.kmc-hub-focus-toggle,.kmc-users-inline-edit,.kmc-operations-refresh,.kmc-relay-v4-button,.kmc-hub-app-branch,.kmc-hub-po-v8-open,.kmc-hub-app-search,.kmc-decision-toolbar-select){min-height:40px}
+[data-v44-grammar] .kmc-fin3-info{min-width:40px;display:inline-flex;align-items:center;justify-content:center}
+[data-v44-grammar] summary{box-sizing:border-box;min-height:40px;padding-block:10px}
+[data-v44-grammar] details:not([open])>summary{cursor:pointer}
+/* pilotage : la chaine de flux passe a la ligne au lieu d'ecraser ses libelles */
+[data-v44-grammar=pilotage] .kmc-decision-surface-card .kmc-flow-strip,[data-v44-grammar=pilotage] .kmc-flow-strip{flex-wrap:wrap;gap:10px;overflow:visible}
+[data-v44-grammar=pilotage] .kmc-flow-strip>:not(.kmc-flow-stage){display:none}
+[data-v44-grammar=pilotage] .kmc-flow-strip .kmc-flow-stage{flex:1 1 168px!important;width:auto;min-width:0;max-width:none}
+[data-v44-grammar=pilotage] .kmc-flow-stage-copy{min-width:0;overflow-wrap:anywhere}
+}
+@media (min-width:768px){[data-v44-grammar] .kmc-hub-app-branch{min-height:40px}}
+@media (min-width:768px){[data-v44-grammar] :is(.kmc-hub-app-branch,.kmc-hub-focus-toggle){min-height:40px!important;height:auto}}
