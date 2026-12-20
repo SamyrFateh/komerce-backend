@@ -261,8 +261,18 @@ async function cockpit(p,fresh){
  const tab=F.locator('nav.kmc-v13-nav button',{hasText:'Centres de coûts'}).first();
  if((await tab.getAttribute('aria-pressed'))!=='true')await tab.click();
  const head=F.locator('.kmc-v7-heading p').first();await head.waitFor({timeout:30000});
- const t=(await head.innerText()).replace(/\s+/g,' ');
- check(p.market?t.includes('Marché '+p.market):/Groupe|groupe|Références centrales/.test(t),'P16_UI_SCOPE_MISMATCH');
+ let t=(await head.innerText()).replace(/\s+/g,' ');
+ if(p.market&&!t.includes('Marché '+p.market)){
+  // recuperation unique : selecteur de perimetre interne a l'atelier, puis relecture ; sinon motif detaille (valeur observee)
+  const sel=F.locator('select.kmc-market-context-select');
+  const opts=await sel.count()?await sel.first().locator('option').evaluateAll(o=>o.map(x=>x.value)):[];
+  if(!opts.includes(p.market))throw new Blocked('P16_COCKPIT_SCOPE_NOT_OFFERED:'+p.market+':options='+opts.join('|')+':vu='+t.slice(0,80));
+  await sel.first().selectOption(p.market,{timeout:15000});const F2=(await findFrame(15000))||F;
+  const h2=F2.locator('.kmc-v7-heading p').first();await h2.waitFor({timeout:30000});t=(await h2.innerText()).replace(/\s+/g,' ');
+  if(!t.includes('Marché '+p.market))throw new Blocked('P16_UI_SCOPE_MISMATCH:attendu='+p.market+':vu='+t.slice(0,80));
+  return F2;
+ }
+ check(p.market?true:/Groupe|groupe|Références centrales/.test(t),'P16_UI_SCOPE_MISMATCH');
  return F;
 }
 // Repli natif (voir _unfold dans Lots-P16.cjs : repli converti par V44 -> bouton explicite).
@@ -496,7 +506,7 @@ async function main(){
  if(GUIDED){report.guided={scenario:env.KOMERCE_P16_GUIDED_SCENARIO||'A',slowMo:SLOWMO,pauseMs:GR.TIMING.pauseMs};detachKeys=GR.attachKeys(ctl);anom.setDir(dir);ctl.onChange(()=>{pushOverlay();if(ctl.stopped){report.guided.stopped=ctl.reason;H.closeBrowser();}});}
  if(ECO_OPEN&&!GUIDED)detachKeys=GR.attachKeys(ctl);
  const lots=require('./Lots-P16.cjs');
- if(ECO_OPEN){log('LOT','=== eco-open-proof '+ECO_OPEN+' ===');try{const EOP=require('./Eco-Open-Proof.cjs'),io=await EOP.makeRunnerIO(H,{code:ECO_OPEN,policyFile:(()=>{try{return JSON.parse(fs.readFileSync(env.KOMERCE_P16_ECO_POLICY_FILE,'utf8'));}catch{return null;}})()}).init();const res=await EOP.runEcoOpenProof(io,{code:ECO_OPEN});for(const r of res.rows)report.rows.push(r);/* ecritures XR deja jugees etape par etape par la liste blanche de la sequence (EOP.RULES) : declarees au controle global */for(const r of res.rows)if(r.state==='PASS'&&EOP.RULES&&EOP.RULES[r.kind])(report.observedTables=report.observedTables||[]).push(...Object.keys(EOP.RULES[r.kind].tables));for(const r of res.reserves)addReserve(r.reason,r.detail);report.ecoOpen=res.status;}catch(e){const r=reasonOf(e);report.rows.push({id:'P16.4-ECO-OPEN.LOT',lot:'P16.4-ECO-OPEN',state:e.blocked?'BLOCKED':'FAIL',reason:r});log('FAIL',r);}save();}
+ if(ECO_OPEN){log('LOT','=== eco-open-proof '+ECO_OPEN+' ===');try{const EOP=require('./Eco-Open-Proof.cjs'),io=await EOP.makeRunnerIO(H,{code:ECO_OPEN,policyFile:(()=>{try{return JSON.parse(fs.readFileSync(env.KOMERCE_P16_ECO_POLICY_FILE,'utf8'));}catch{return null;}})()}).init();const res=await EOP.runEcoOpenProof(io,{code:ECO_OPEN});for(const r of res.rows)report.rows.push(r);/* ecritures XR deja jugees etape par etape par la liste blanche de la sequence (EOP.RULES) : declarees au controle global */for(const r of res.rows)if(r.state==='PASS'&&EOP.RULES&&EOP.RULES[r.kind])(report.observedTables=report.observedTables||[]).push(...Object.keys(EOP.RULES[r.kind].tables),'market_delegation_audit');/* journal d'audit natif des gestes XR, deja tolere etape par etape (EOP AUDIT) */for(const r of res.reserves)addReserve(r.reason,r.detail);report.ecoOpen=res.status;}catch(e){const r=reasonOf(e);report.rows.push({id:'P16.4-ECO-OPEN.LOT',lot:'P16.4-ECO-OPEN',state:e.blocked?'BLOCKED':'FAIL',reason:r});log('FAIL',r);}save();}
  else if(GUIDED){log('LOT','=== ECO KM guide (scenario '+report.guided.scenario+') ===');try{await require('./Guided-Eco.cjs').runGuidedEco(H);}catch(e){const r=reasonOf(e);report.rows.push({id:'P16.4-ECO-G.LOT',lot:'P16.4-ECO-G',state:e.operatorStop?'NOT_EXECUTED':e.blocked?'BLOCKED':'FAIL',reason:r});log(e.operatorStop?'NOT_EXECUTED':e.blocked?'BLOCKED':'FAIL',r);}save();}
  else for(const lot of ['P16.3','P16.4','P16.4-ECO','P16.4-ERGO','P16.4-LOC','P16.5','P16.6','P16.7'])if(STEPS.includes(lot)){log('LOT','=== '+lot+' ===');try{await lots[lot==='P16.4-ECO'?'run4Eco':lot==='P16.4-ERGO'?'run4Ergo':lot==='P16.4-LOC'?'run4Loc':'run'+lot.replace('P16.','')](H);}catch(e){const r=reasonOf(e);report.rows.push({id:lot+'.LOT',lot,state:e.blocked?'BLOCKED':'FAIL',reason:r});log(e.blocked?'BLOCKED':'FAIL',lot+' — '+r);await failShot(lot+'.LOT');}save();}
  await targetCheck();

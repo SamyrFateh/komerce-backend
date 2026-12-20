@@ -765,3 +765,10 @@ body[data-destination="providers"] [data-rm-partners] [data-rm-partner-form] :fo
  body[data-destination="providers"] [data-rm-partners] [data-rm-partner-form] :is(input:not([type=hidden]),select){min-height:44px;font-size:16px}
  body[data-destination="providers"] [data-rm-partners] [data-rm-partner-form] button[type=submit]{min-height:44px;justify-self:stretch}
 }
+
+/* V44 ergo : aucune fleche native sur les replis ; titre en bouton avec chevron (decision proprietaire) */
+details>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;min-height:40px;box-sizing:border-box;padding:8px 14px;border:1px solid #d6dee6;border-radius:10px;background:#fff;font-weight:600;color:#1f3a4d}
+details>summary::-webkit-details-marker,details>summary::marker{display:none;content:""}
+details>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
+details[open]>summary::after{transform:rotate(-135deg)}
+details>summary:focus-visible{outline:2px solid #1f6feb;outline-offset:2px}
