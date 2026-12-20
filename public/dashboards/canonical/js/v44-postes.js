@@ -106,6 +106,8 @@
       const anchor = doc.querySelector(c.anchor);
       if (!anchor || anchor.closest('[data-v44-bench]')) continue;
       const host = c.host(anchor);
+      // page native reconstruite (donnees reelles chargees apres coup) : le banc a disparu avec les anciens noeuds -> recomposer au lieu de rester sur le marqueur perime
+      if (host && host.dataset.v44Composed && !host.querySelector(':scope > [data-v44-bench]')) delete host.dataset.v44Composed;
       if (!host || host.dataset.v44Composed) continue;
       const spec = c.build(host);
       if (!spec || !spec.right.length) continue;
@@ -118,6 +120,7 @@
       if (spec.showBoth) b.element.setAttribute('data-v44-showboth', '1');
       host.dataset.v44Composed = c.id;
       host.insertBefore(b.element, first && first.parentNode === host ? first : null);
+      if (v.restoreDrafts) v.restoreDrafts(doc);
     }
   }
 

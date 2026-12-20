@@ -120,7 +120,7 @@ async function uiBudget(H,p,pc,amount,currency,ref){
 async function uiCommit(H,p,pc,title,btn,amount,currency,evidenceRef,re,opts={}){
  const {F,detail}=await openPost(H,p,pc);let scope=detail.locator('section.kmc-v7-commitment-actions');
  if(!(await scope.count()))throw Object.assign(new Error('P16_FORM_ABSENT_commitment_actions'),{p16:'P16_FORM_ABSENT_commitment_actions'});
- if(opts.detailsRef){const d=scope.locator('details.kmc-v7-commitment').filter({has:F.locator('summary',{hasText:opts.detailsRef})});if(!(await d.count()))throw Object.assign(new Error('P16_FORM_ABSENT_commitment_details'),{p16:'P16_FORM_ABSENT_commitment_details'});if(!(await d.first().evaluate(n=>n.open)))await d.first().locator('xpath=./summary').click();scope=d.first();}
+ if(opts.detailsRef){const d=scope.locator('details.kmc-v7-commitment').filter({has:F.locator('summary',{hasText:opts.detailsRef})});if(!(await d.count()))throw Object.assign(new Error('P16_FORM_ABSENT_commitment_details'),{p16:'P16_FORM_ABSENT_commitment_details'});scope=await H.unfold(d.first());}
  const f=await formByTitle(scope,F,title);
  await f.locator('[name=amountNative]').fill(amount);await fillIf(f.locator('[name=currency]'),currency);await f.locator('[name=evidenceRef]').fill(evidenceRef);
  if(opts.eventId)await f.locator('[name=structureEventId]').selectOption(opts.eventId);
@@ -333,8 +333,8 @@ async function openEcoPolicyForm(H,p,params){
  const F=await H.cockpit(p,true);
  await F.locator('nav.kmc-v13-nav button',{hasText:'Vue d’ensemble'}).first().click();
  const d=F.locator('[data-eco-policy-review]').first();await d.waitFor({state:'attached',timeout:15000});const ob=d.locator('button',{hasText:'Ouvrir la revue'});if(await ob.count())await ob.first().click();
- const form=d.locator('form[data-market-decision-policy-form]');await form.first().waitFor({timeout:20000});
- const ed=d.locator('details[data-market-policy-editor]').first();if(!(await ed.evaluate(n=>n.open)))await ed.locator('xpath=./summary').click();
+ const ed=d.locator('details[data-market-policy-editor]').first();if(await ed.count())await H.unfold(ed);
+ const form=F.locator('form[data-market-decision-policy-form]');await form.first().waitFor({timeout:20000});
  const f=form.first();
  if(params){
   for(const k of ['version','window_days','maturity_threshold','coverage_threshold','max_disposition_ratio','source','evidence_ref'])await f.locator('[name='+k+']').fill(String(params[k]));
@@ -362,8 +362,8 @@ async function openEcoStepForm(H,p,eco,params,key){
  await assistEnter(F,eco);
  const panel=F.locator('[data-eco-journey]').first();await panel.waitFor({timeout:20000});
  const d=panel.locator('xpath=.//details[./summary[normalize-space()="Valider '+eco+'"]]').first();await d.waitFor({state:'attached',timeout:20000});
- if(!(await d.evaluate(n=>n.open)))await d.locator('xpath=./summary').click();
- const form=d.locator('form');
+ const dd=await H.unfold(d);
+ const form=dd.locator('form');
  if(params){await form.locator('[name=justification]').fill(String(params.eco_attestations[key]));await form.locator('[name=evidence_ref]').fill(String(params.evidence_ref));}
  return form;
 }
@@ -1113,4 +1113,6 @@ async function run7(H){
  H.report.reserveList={reserves:res.map(x=>({id:x.id,reason:x.reason})),blocked:blk.map(x=>({id:x.id,reason:x.reason})),failed:fl.map(x=>({id:x.id,reason:x.reason}))};
  H.log('RESERVES','P16.7 reserves='+res.length+' bloques='+blk.length+' echecs='+fl.length+' (liste exacte dans report.json > reserveList et P16-consolidated.json)');
 }
-module.exports={run4Loc,run4Ergo,run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile,_ui:{openPost,formByTitle,fillIf,BRE,CRE,ARE,MRE,scaled,pre},_eco:{ecoPg,ecoGet,ecoPost,ecoStable,openEcoPolicyForm,openEcoStepForm}};
+// Repli natif : ouvert tel quel ; converti par V44 (data-v44-collapse=lifted) : le <summary> est le bouton explicite, le contenu passe dans l'atelier contextuel (section[data-v44-lifted] titree comme le bouton) ou reste dans le bloc (mode en ligne). Renvoie le conteneur qui porte le contenu.
+const unfold=async(d)=>{if(await d.evaluate(n=>n.open))return d;const sum=d.locator('xpath=./summary').first(),label=(await sum.innerText()).replace(/\s+/g,' ').trim(),lifted=(await d.getAttribute('data-v44-collapse'))==='lifted';await sum.click();if(!lifted)return d;const box=d.locator('xpath=ancestor::body//section[@data-v44-lifted][./h4[normalize-space()="'+label+'"]]').first();for(let i=0;i<20;i++){if(await box.count())return box;if(await d.locator('xpath=./div[contains(@class,"kmc-v44-lifted-inline")]').count())return d;await new Promise(r=>setTimeout(r,250));}throw Object.assign(new Error('P16_FOLD_NOT_OPENED'),{p16:'P16_FOLD_NOT_OPENED:'+label.slice(0,40)});};
+module.exports={_unfold:unfold,run4Loc,run4Ergo,run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile,_ui:{openPost,formByTitle,fillIf,BRE,CRE,ARE,MRE,scaled,pre},_eco:{ecoPg,ecoGet,ecoPost,ecoStable,openEcoPolicyForm,openEcoStepForm}};

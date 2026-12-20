@@ -86,9 +86,9 @@ const POSTES=Object.freeze([
  {key:'administration',name:'Administration',roles:['admin'],central:true,url:'/admin/users',ready:'.kmc-market-workbench',
   atelier:{steps:[click(/^\+ Inviter un responsable/)],expect:'.kmc-market-atelier-slot form'},
   draft:{field:'.kmc-market-atelier-slot form input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([data-v44-search])',steps:[click(/^\+ Inviter un responsable/)],switch:'button',switchText:/^(Gérer les périmètres|Modifier le périmètre)/}},
- {key:'direction-groupe',name:'Direction Groupe',roles:['admin'],central:true,url:'/admin/pilotage',ready:'.kmc-decision-dashboard,.kmc-dashboard-header',readyMs:45000,
-  composed:{id:'groupe',native:['#pilotage-clocks','#pilotage-markets','#pilotage-access','#pilotage-flow-health','#pilotage-value-chain','.kmc-dashboard-header']},
-  atelier:{steps:[],expect:'.kmc-market-atelier-slot #pilotage-markets,.kmc-market-atelier-slot #pilotage-access'},
+ {key:'direction-groupe',name:'Direction Groupe',roles:['admin'],central:true,url:'/admin/pilotage',ready:'.kmc-decision-dashboard,.kmc-dashboard-header,[data-v44-pilot-heading]',readyMs:45000,
+  // sur P16 (V43_FRONT) le profil arrive sur /admin#page=pilot : iframe V43 /dashboards/v43/pilot (« Pilotage global »), deja synthese puis detail ; v44-postes.js ne la recompose pas (aucun #pilotage-*)
+  atelierWhy:'ecran de pilotage V43 en lecture (synthese puis detail), sans atelier contextuel recompose par v44-postes.js',
   draft:null,draftWhy:'poste de pilotage en lecture : aucun brouillon possible'},
 ]);
 
@@ -215,6 +215,7 @@ const COLLAPSE_FN=new Function(`return (${()=>{
  const blocks=[];
  for(const d of document.querySelectorAll('details:not([open])')){
   if(d.closest('.kmc-v44-collapse-host-ignore'))continue;
+  if(d.getAttribute('data-v44-collapse')==='lifted')continue; // bouton explicite (summary) -> atelier contextuel : l'action principale n'est pas cachee
   const sm=d.querySelector(':scope > summary');
   const inner=[...d.querySelectorAll(PRIMARY)].filter(e=>!(sm&&sm.contains(e)));
   blocks.push({kind:'details',summary:sm?sm.textContent.replace(/\s+/g,' ').trim().slice(0,80):'(sans summary)',selector:sel(d),shared:d.classList.contains('kmc-v44-collapse'),visible:vis(d),primary:inner.slice(0,8).map(describe),primaryCount:inner.length});
@@ -244,7 +245,8 @@ async function reviewPoste(ctx,poste,out){
  await h.page.close();
  // 2. atelier natif
  h=await fresh(ctx,poste,false);
- {const r=await runSteps(h.page,poste.atelier.steps);
+ if(!poste.atelier)add('ATELIER','NA',{reason:poste.atelierWhy||'poste sans atelier'});
+ else{const r=await runSteps(h.page,poste.atelier.steps);
   if(r.absent)add('ATELIER','FAIL',{reason:'P16_REVIEW_ATELIER_TRIGGER_ABSENT',detail:{action:r.absent}});
   else if(r.disabled)add('ATELIER','NOT_EXECUTED',{reason:'P16_REVIEW_ATELIER_TRIGGER_DISABLED',detail:{action:r.disabled}});
   else{const ex=await visibleLocator(h.page,poste.atelier.expect,8000);add('ATELIER',ex?'PASS':'FAIL',ex?{}:{reason:'P16_REVIEW_ATELIER_NOT_OPENED',detail:{expected:poste.atelier.expect}});}}

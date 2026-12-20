@@ -65,8 +65,8 @@ test('bloc D branche dans v44-final, independant, opt-in ; priorSha complete ; r
  assert.match(ps,/if\(\$sel -contains 'D'\)\{/);assert.match(ps,/\$sel=if\(\$Blocks\)\{@\(\$Blocks\.Split\(','\)\)\}else\{@\('A','B','C'\)\}/);
  assert.match(ps,/\$ro=\(\$Mode -ceq 'readback'\)/);
  const prior=/\$priorSha='([^']+)'/.exec(ps)[1].split(',');
- for(const s of ['480db9dd08e80fa92da423137e1f13a7d8e12490',SHA])assert.ok(prior.includes(s),s);
- assert.match(handler,/LOCAL_M06_P16_WRITE_NOT_AUTHORIZED/);assert.match(handler,/\$mm=if\(\$Mode\)\{\$Mode\}else\{'readback'\}/);
+ for(const s of ['480db9dd08e80fa92da423137e1f13a7d8e12490','ad306cc07c259dae73e336bf936d97f55ce72f6c',SHA])assert.ok(prior.includes(s),s);
+ assert.match(handler,/LOCAL_M06_P16_WRITE_NOT_AUTHORIZED/);assert.match(ps,/LOCAL_M06_P16_RUNTIME_SUPERVISOR_COMMIT_MISMATCH/);assert.match(ps,/\$plD\.toApply -eq 0/);assert.match(handler,/\$mm=if\(\$Mode\)\{\$Mode\}else\{'readback'\}/);
  const d=fs.mkdtempSync(path.join(os.tmpdir(),'rb-'));fs.mkdirSync(path.join(d,'m06-on-p16-'+SHA.slice(0,9)));
  const snap=()=>JSON.stringify(fs.readdirSync(d,{recursive:true}).sort());const b=snap();
  const r=spawnSync(process.execPath,[LOCAL+'/orchestrator/orch-cli.cjs','readback','--cache',d],{encoding:'utf8'});

@@ -134,7 +134,7 @@ try{
     $repoC=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
     $tgC=(& $node $orch registry P16)|ConvertFrom-Json;$rtC=Join-Path $root $tgC.runtime
     $workC=Join-Path $cache ('v44-final-'+$ExpectedSha.Substring(0,9));New-Item -ItemType Directory -Force -Path $workC|Out-Null;$preC=Join-Path $workC 'pre.json'
-    $priorC='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c,8daca0e1fa154f15f6b5f7a3f28ad4d3555282e3,417995101980786d51b59379bf18a6ac65226a02'
+    $priorC='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c,8daca0e1fa154f15f6b5f7a3f28ad4d3555282e3,417995101980786d51b59379bf18a6ac65226a02,ad306cc07c259dae73e336bf936d97f55ce72f6c'
     $mC=(& $node $orch candidate-manifest --repo $repoC --base '0ade01eafbffe33576cb7bce5210c47f5756f202' --sha $ExpectedSha --prior $priorC --out $preC)|ConvertFrom-Json
     $plC=if($LASTEXITCODE -eq 0 -and -not $mC.error){(& $node (Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs') plan --pre $preC --worktree $rtC --payload $repoC)|ConvertFrom-Json}else{$null}
     if(!$plC -or $LASTEXITCODE -ne 0 -or $plC.toApply -ne 0 -or @($plC.drift).Count -gt 0){$ec.C=10;$st.C='NOT_EXECUTED (P16_RUNTIME_NOT_CANDIDATE : installer le candidat par le bloc A)'}
@@ -173,7 +173,14 @@ try{
   $ls=@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)
   Require ($ls.Count -gt 0 -and @($ls|Where-Object{$_.LocalAddress -ne '127.0.0.1'}).Count -eq 0) 'LOCAL_P16_LISTENER_MISMATCH'
   $vv=Invoke-RestMethod ('http://127.0.0.1:'+$tg.port+'/health/version') -TimeoutSec 5
-  Require ($vv.commit -ceq $ExpectedSha) 'LOCAL_M06_P16_RUNTIME_NOT_CANDIDATE'
+  # le runtime P16 reste epingle (/health/version = sha du registre) ; "est-il le candidat" se prouve comme aux blocs A et C : manifeste candidat + plan package-apply (empreintes des fichiers installes : rien a appliquer, aucune derive)
+  Require ($vv.commit -ceq $tg.sha) 'LOCAL_M06_P16_RUNTIME_SUPERVISOR_COMMIT_MISMATCH'
+  $repoD=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path;$workD=Join-Path $cache ('v44-final-'+$ExpectedSha.Substring(0,9));New-Item -ItemType Directory -Force -Path $workD|Out-Null;$preD=Join-Path $workD 'pre-d.json'
+  $priorD=([regex]::Match((Get-Content -LiteralPath $PSCommandPath -Raw),'priorSha=''([a-f0-9,]+)''')).Groups[1].Value
+  $mD=(& $node $orch candidate-manifest --repo $repoD --base '0ade01eafbffe33576cb7bce5210c47f5756f202' --sha $ExpectedSha --prior $priorD --out $preD)|ConvertFrom-Json
+  Require ($LASTEXITCODE -eq 0 -and -not $mD.error) 'LOCAL_M06_P16_MANIFEST_REFUSED'
+  $plD=(& $node (Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs') plan --pre $preD --worktree $p16rt --payload $repoD)|ConvertFrom-Json
+  Require ($LASTEXITCODE -eq 0 -and $plD -and $plD.toApply -eq 0 -and @($plD.drift).Count -eq 0) 'LOCAL_M06_P16_RUNTIME_NOT_CANDIDATE'
   $subCache=Join-Path $cache ('m06-on-p16-'+$ExpectedSha.Substring(0,9));New-Item -ItemType Directory -Force -Path $subCache|Out-Null
   $m06j=Join-Path $cache ($mg.journalPrefix+$mg.fingerprint)
   function Digest06m{if(Test-Path -LiteralPath $m06j){((Get-ChildItem -LiteralPath $m06j -File -Filter '*.json'|Sort-Object Name|ForEach-Object{$_.Name+':'+(Get-FileHash -LiteralPath $_.FullName).Hash}) -join ';')}else{'ABSENT'}}
@@ -239,7 +246,7 @@ try{
   $pre=Join-Path $work 'pre.json';$pa=Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs'
   # 1. prevalidation : manifeste git base..candidat, syntaxe JS, derive du runtime (refus sans ecriture)
   # candidats precedents deja installes (8844eee, 37fb3323, 58febf2) : etat de depart legitime, la derive reste refusee
-  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c,8daca0e1fa154f15f6b5f7a3f28ad4d3555282e3,417995101980786d51b59379bf18a6ac65226a02,209553fd414cb7e3386643f30219e4c729a41722,72511af906e753f1010dd9e05b483c1b636a5f03,51b36d018dd0c436702155d874996594bc27629c,480db9dd08e80fa92da423137e1f13a7d8e12490,3fc768f033c42724c5a011bc49bb90b9bdbaf37f'
+  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c,8daca0e1fa154f15f6b5f7a3f28ad4d3555282e3,417995101980786d51b59379bf18a6ac65226a02,209553fd414cb7e3386643f30219e4c729a41722,72511af906e753f1010dd9e05b483c1b636a5f03,51b36d018dd0c436702155d874996594bc27629c,480db9dd08e80fa92da423137e1f13a7d8e12490,3fc768f033c42724c5a011bc49bb90b9bdbaf37f,ad306cc07c259dae73e336bf936d97f55ce72f6c'
   $m=(& $node $orch candidate-manifest --repo $repo --base $baseSha --sha $ExpectedSha --prior $priorSha --out $pre)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $m.error) 'LOCAL_ECO_FINAL_MANIFEST_REFUSED'
   $pl=(& $node $pa plan --pre $pre --worktree $rt --payload $repo)|ConvertFrom-Json
   if($LASTEXITCODE -ne 0){if($pl.drift){Write-Host ('[ROUGE] fichiers du runtime differents de l etat de base attendu : '+($pl.drift -join ', '))};throw 'LOCAL_ECO_FINAL_RUNTIME_DRIFT'}

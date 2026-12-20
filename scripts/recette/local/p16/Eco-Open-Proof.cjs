@@ -74,8 +74,11 @@ function classifyGaps(codes){
 }
 /** Lecture de KM (plafonds financiers, politique de caisse) : tout echec ou valeur absente = BLOCKED, jamais de valeur en dur. */
 async function readKmRefs(io){
- const lim=await io.pg("SELECT acc.capability,acc.limit_amount::text AS limit_amount FROM assignment_capability_ceiling acc JOIN capability_registry cr ON cr.capability=acc.capability JOIN market_operating_assignments a ON a.id=acc.assignment_id AND a.status='ACTIVE' JOIN markets m ON m.id=a.market_id WHERE m.code='KM' AND acc.revoked_at IS NULL AND cr.amount_bearing ORDER BY acc.capability");
- if(!lim.length||lim.some(r=>r.limit_amount==null))throw Object.assign(new Error('P16_XR_KM_LIMITS_UNREADABLE'),{p16:'P16_XR_KM_LIMITS_UNREADABLE',blocked:true});
+ // Source reelle des plafonds de KM = celle de GET /api/admin/markets/KM/control-plane (services/market-control-plane.js) : assignation du marche (ACTIVE d'abord, la plus recente, sans filtre de statut), plafonds non revoques assignment_capability_ceiling.limit_amount, bornes aux capacites amount_bearing du capability_registry.
+ const SRC='assignment_capability_ceiling.limit_amount x capability_registry.amount_bearing, assignation la plus recente de KM (ACTIVE d\'abord) - meme lecture que GET /api/admin/markets/KM/control-plane (ceiling)';
+ const all=await io.pg("SELECT acc.capability,cr.amount_bearing,acc.limit_amount::text AS limit_amount,a.status AS assignment_status FROM markets m JOIN LATERAL (SELECT id,status FROM market_operating_assignments WHERE market_id=m.id ORDER BY (status='ACTIVE') DESC, created_at DESC LIMIT 1) a ON TRUE JOIN assignment_capability_ceiling acc ON acc.assignment_id=a.id AND acc.revoked_at IS NULL JOIN capability_registry cr ON cr.capability=acc.capability WHERE m.code='KM' ORDER BY acc.capability");
+ const lim=all.filter(r=>r.amount_bearing!==false),nulls=lim.filter(r=>r.limit_amount==null).map(r=>r.capability);
+ if(!lim.length||nulls.length)throw Object.assign(new Error('P16_XR_KM_LIMITS_UNREADABLE'),{p16:'P16_XR_KM_LIMITS_UNREADABLE',blocked:true,detail:{source:SRC,assignmentStatus:all[0]?all[0].assignment_status:null,ceilingRows:all.length,amountBearingRows:lim.length,missing:!all.length?'aucune assignation de KM ou aucun plafond non revoque':!lim.length?'aucun plafond sur une capacite amount_bearing':'limit_amount NULL pour '+nulls.join(','),decision:'proprietaire : aucune valeur substituee'}});
  const cash=await io.pg("SELECT p.cash_enabled,p.confirmation_mode FROM market_cash_control_policies p JOIN markets m ON m.id=p.market_id WHERE m.code='KM' LIMIT 2");
  if(cash.length!==1)throw Object.assign(new Error('P16_XR_KM_CASH_POLICY_UNREADABLE'),{p16:'P16_XR_KM_CASH_POLICY_UNREADABLE',blocked:true});
  return {limits:Object.fromEntries(lim.map(r=>[r.capability,Number(r.limit_amount)])),cash:{cash_enabled:cash[0].cash_enabled,confirmation_mode:cash[0].confirmation_mode}};
@@ -89,7 +92,7 @@ async function runEcoOpenProof(io,{code=CODE,lab=false}={}){
  const add=(kind,state,x={})=>{const r={id:id(kind),lot:LOT,perim:code,kind,state,...x};rows.push(r);if(io.log)io.log(state,r.id+(x.reason?' - '+x.reason:''));return r;};
  const reserve=(reason,detail)=>{if(!reserves.some(r=>r.reason===reason))reserves.push({reason,detail});};
  const fin=()=>{const g=k=>rows.filter(r=>r.kind===k).pop();return {rows,reserves,status:{ECO08:g('ECO.08')&&g('ECO.08').state,ECO09:g('ECO.09')&&g('ECO.09').state}};};
- const stop=(kind,e)=>{const state=e&&e.blocked?'BLOCKED':'FAIL';add(kind,state,{reason:(e&&e.p16)||String(e&&e.message||e).slice(0,160)});halt.trip('P16_XR_PREREQ_'+kind);};
+ const stop=(kind,e)=>{const state=e&&e.blocked?'BLOCKED':'FAIL';add(kind,state,{reason:(e&&e.p16)||String(e&&e.message||e).slice(0,160),...(e&&e.detail?{detail:e.detail}:{})});halt.trip('P16_XR_PREREQ_'+kind);};
  const mkt=async()=>(await io.pg('SELECT id,code,name,currency,minor_unit,business_timezone,lifecycle_status FROM markets WHERE code=$1',[code]))[0]||null;
  /** ecriture encadree : instantane avant/apres, liste blanche de l'etape, lignes hors XR inchangees */
  async function guarded(kind,actor,work){

@@ -148,7 +148,7 @@ async function runGuidedEco(H){
   // formulaires du detail de poste
   const openForm=async(title,scopeSel,detailsRef,id)=>{const {F,detail}=await UI.openPost(H,p,S.post);let scope=detail;
    if(scopeSel){scope=detail.locator(scopeSel);if(!(await scope.count())){anom.add({step:id,severity:'MAJEUR',kind:'FORM_ABSENT',evidence:'section '+scopeSel+' absente du detail de poste'});throw Object.assign(new Error('P16_FORM_ABSENT_'+scopeSel),{p16:'P16_FORM_ABSENT_actions',blocked:true});}}
-   if(detailsRef){const dd=scope.locator('details.kmc-v7-commitment').filter({has:F.locator('summary',{hasText:detailsRef})});if(!(await dd.count())){anom.add({step:id,severity:'MAJEUR',kind:'FORM_ABSENT',evidence:'engagement '+detailsRef+' non deplie'});throw Object.assign(new Error('P16_FORM_ABSENT_engagement'),{p16:'P16_FORM_ABSENT_engagement',blocked:true});}if(!(await dd.first().evaluate(n=>n.open)))await dd.first().locator('xpath=./summary').click();scope=dd.first();}
+   if(detailsRef){const dd=scope.locator('details.kmc-v7-commitment').filter({has:F.locator('summary',{hasText:detailsRef})});if(!(await dd.count())){anom.add({step:id,severity:'MAJEUR',kind:'FORM_ABSENT',evidence:'engagement '+detailsRef+' non deplie'});throw Object.assign(new Error('P16_FORM_ABSENT_engagement'),{p16:'P16_FORM_ABSENT_engagement',blocked:true});}scope=await H.unfold(dd.first());}
    let f;try{f=await UI.formByTitle(scope,F,title);}catch(e){anom.add({step:id,severity:'MAJEUR',kind:'FORM_ABSENT',evidence:'formulaire "'+title+'"'});throw Object.assign(e,{blocked:true});}
    const sub=f.locator('button[type=submit]');if(await sub.count()&&await sub.first().isDisabled())anom.add({step:id,severity:'MAJEUR',kind:'ACTION_DISABLED',evidence:'bouton de validation du formulaire "'+title+'" desactive'});
    return {f,detail};};
@@ -197,8 +197,7 @@ async function runGuidedEco(H){
   H.report.guidedReads=(H.report.guidedReads||[]);H.report.guidedReads.push({id,eco,ui:ui.slice(0,600),server:uiVsServer});
   const d=cur.locator('details').filter({has:F.locator('summary',{hasText:eco})}).first();
   if(!(await d.count())){anom.add({step:id,severity:'MAJEUR',kind:'FORM_ABSENT',evidence:'formulaire de validation '+eco+' absent'});throw Object.assign(new Error('P16_FORM_ABSENT_validation'),{p16:'P16_FORM_ABSENT_validation',blocked:true});}
-  if(!(await d.evaluate(n=>n.open)))await d.locator('xpath=./summary').click();
-  return d.locator('form').first();
+  return (await H.unfold(d)).locator('form').first();
  }
  const latestSimAttestation=async()=>{const b=sc.validations.simulation.evidence_ref,rows=await q("SELECT step_key,justification,evidence_ref,observed,recorded_at FROM market_eco_step_validations WHERE market_id=$1 AND step_key='simulation' AND (evidence_ref=$2 OR evidence_ref LIKE $3) ORDER BY recorded_at DESC",[mid,b,b+'-%']);return rows.find(r=>ECO.simulationAttestationValid({validation:r,simCp:H.store().entries[LG+'.KM.ECO_SIMULATION']}).ok)||rows[0]||null;};
  async function validationSpec(key,eco){
@@ -399,7 +398,7 @@ async function nativeSimulation(H,F,market,before){
  let det=null;
  for(let i=0;i<40&&!det;i++){for(const f of H.page().frames()){const l=f.locator('details.kmc-atelier-sim');if(await l.count().catch(()=>0)){det=l.first();break;}}if(!det)await H.sleep(500);}
  if(!det)throw stop('P16_FORM_ABSENT_simulateur','dossier produit '+j.refs[0]+' sans bloc natif « Simuler un scenario de couts »');
- if(!(await det.evaluate(n=>n.open)))await det.locator('summary').first().click();
+ det=await H.unfold(det);
  const form=det.locator('form[data-atelier-sim-form]');
  if(!(await form.count()))throw stop('P16_NO_SIMULABLE_COST_LINE','indisponibilite metier : '+String(await det.innerText().catch(()=>'')).replace(/\s+/g,' ').slice(0,160));
  const txt=await form.locator('select[name=key] option').first().innerText();

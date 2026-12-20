@@ -54,3 +54,18 @@ test('lot 5 : v44-postes.js charge apres v44-interaction, compose les 7 postes v
   assert.ok(!/fetch\(|XMLHttpRequest|\/api\//.test(src));
   assert.ok(fs.readFileSync('public/dashboards/canonical/js/v44-interaction.js', 'utf8').includes('function bench('));
 });
+
+test('poste reconstruit par le natif apres chargement des donnees : le banc est recompose (atelier present) et le brouillon restitue',{skip:!fs.existsSync('/usr/bin/google-chrome')},async()=>{
+  const {chromium}=require('playwright');const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+  const native='<div class="kmc-transit-v42"><div class="kmc-hub-scanner-host"><input class="kmc-hub-scanner-input" type="text" name="scan" placeholder="Scanner"></div></div><div class="kmc-hub-journey"><button class="kmc-journey-tab">Parcours</button></div><section class="kmc-section"><h3>Confirmer</h3><button>Mettre en transit</button></section>';
+  try{
+    const pg=await b.newPage();await pg.setContent('<div id="host">'+native+'</div>');
+    await pg.addScriptTag({path:'public/dashboards/canonical/js/v44-interaction.js'});await pg.addScriptTag({path:'public/dashboards/canonical/js/v44-postes.js'});
+    await pg.waitForSelector('.kmc-market-atelier-slot .kmc-hub-scanner-input');
+    await pg.fill('.kmc-hub-scanner-input','BROUILLON-123');
+    // reconstruction native (donnees reelles arrivees) : nouveaux noeuds, ancien banc disparu
+    await pg.evaluate(n=>{document.getElementById('host').innerHTML=n;},native);
+    await pg.waitForSelector('.kmc-market-atelier-slot .kmc-hub-scanner-input');
+    assert.equal(await pg.inputValue('.kmc-market-atelier-slot .kmc-hub-scanner-input'),'BROUILLON-123');
+  }finally{await b.close();}
+});

@@ -35,7 +35,7 @@ describe('Feature 360 internal API projection', () => {
     expect(auth.architecturalDebt.debtItems.filter(item => item.type === 'UNRESOLVED_INTERNAL_API')).toEqual([]);
     expect(infrastructure.governanceHealth.unresolvedInternalApis).toBe(0);
     expect(infrastructure.interfaces.internalApis).toContainEqual({
-      fn: null, file: 'services/g6-local-c04-qualified-fixtures.js', status: 'resolved',
+      fn: null, file: 'services/g6-local-recipe-scope-guard.js', status: 'resolved',
     });
     expect(infrastructure.architecturalDebt.debtItems.filter(item => item.type === 'UNRESOLVED_INTERNAL_API')).toEqual([]);
   });

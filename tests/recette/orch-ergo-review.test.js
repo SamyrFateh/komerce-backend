@@ -84,15 +84,47 @@ test('modele de repliable V44 en navigateur : action principale -> bouton + atel
  try{const pg=await b.newPage();
   await pg.setContent('<div data-v44-grammar="x"><div class="kmc-market-workbench"><div id="reg"><details id="p"><summary>Configurer les centres</summary><form id="f"><input name="a"><button type="submit">Enregistrer</button></form></details><details id="g"><summary>Autres actions</summary><button id="b1">Gérer</button></details><details id="s"><summary>Historique</summary><p>lecture</p></details><details id="o" open><summary>Ouvert</summary><input name="z"></details></div><aside class="kmc-market-atelier"><div class="kmc-market-atelier-slot"><p id="native">natif</p></div></aside></div></div>');
   await pg.addScriptTag({path:path.join(__dirname,'../../public/dashboards/canonical/js/v44-interaction.js')});
-  await pg.waitForFunction(()=>!document.querySelector('details#p'));
-  assert.equal(await pg.evaluate(()=>document.querySelectorAll('details:not([open]) form,details:not([open]) button:not(summary button),details:not([open]) input').length),0);
+  await pg.waitForFunction(()=>document.querySelector('details#p')&&document.querySelector('details#p').getAttribute('data-v44-collapse')==='lifted');
+  assert.equal(await pg.evaluate(()=>document.querySelectorAll('details:not([open]):not([data-v44-collapse=lifted]) form,details:not([open]):not([data-v44-collapse=lifted]) button:not(summary button),details:not([open]):not([data-v44-collapse=lifted]) input').length),0);
   assert.equal(await pg.evaluate(()=>document.querySelector('details#s').classList.contains('kmc-v44-collapse')),true);
-  assert.equal(await pg.evaluate(()=>!!document.querySelector('details#g')||!!document.querySelector('details#o')),false);
+  assert.equal(await pg.evaluate(()=>['g','o'].every(i=>{const d=document.querySelector('details#'+i);return d&&d.open&&d.getAttribute('data-v44-collapse')==='unwrapped';})),true);
   const nodeBefore=await pg.evaluate(()=>{window.__f=document.getElementById('f');return true;});
-  await pg.click('button[data-v44-lift]');
+  await pg.click('summary[data-v44-lift]');
   assert.equal(await pg.evaluate(()=>document.querySelector('.kmc-market-atelier-slot > .kmc-v44-lifted #f')===window.__f&&document.querySelectorAll('#f').length===1),true);
   assert.equal(await pg.evaluate(()=>document.getElementById('native').hidden),true);
   await pg.click('.kmc-v44-lifted-close');
   assert.equal(await pg.evaluate(()=>document.getElementById('native').hidden===false&&document.getElementById('f')===window.__f&&!!document.querySelector('.kmc-v44-parked #f')),true);
+ }finally{await b.close();}
+});
+
+// Contrat de non-regression de la conversion des replis : tout selecteur natif utilise par le runner reste atteignable, et le code natif (closest('details').open=true) continue de fonctionner.
+test('conversion des replis V44 : selecteurs natifs du runner atteignables (details/summary/formulaires), shim .open, unfold du runner',{skip:!fs.existsSync('/usr/bin/google-chrome')},async()=>{
+ const {chromium}=require('playwright');const Lots=require('../../scripts/recette/local/p16/Lots-P16.cjs');
+ const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+ const html=(slot)=>'<div data-v44-grammar="x"><div class="kmc-market-workbench"><div id="reg">'
+  +'<div data-eco-current="ECO.07"><details class="kmc-v7-commitment" open><summary>Valider ECO.07</summary><form data-eco-form><input name="justification"><input name="evidence_ref"><button type="submit">Valider cette étape</button></form></details></div>'
+  +'<details data-market-policy-editor><summary>＋ Enregistrer une nouvelle version de politique</summary><form data-market-decision-policy-form><input name="version"><button type="submit">Enregistrer la nouvelle politique</button></form></details>'
+  +'<details class="kmc-atelier-sim"><summary>Simuler un scenario de couts</summary><form data-atelier-sim-form><input name="x"><button type="submit">Simuler</button></form></details>'
+  +'<details class="kmc-v7-commitment"><summary>Configurer les centres</summary><details class="kmc-v7-commitment"><summary>Ajouter un centre</summary><form id="fc"><input name="label"></form></details></details>'
+  +'</div>'+(slot?'<aside class="kmc-market-atelier"><div class="kmc-market-atelier-slot"><p>natif</p></div></aside>':'')+'</div></div>';
+ // selecteurs natifs du runner : doivent exister apres conversion (meme balise details, meme summary)
+ const NATIVE=['[data-eco-current] details.kmc-v7-commitment','[data-eco-current] details > summary','details[data-market-policy-editor]','details[data-market-policy-editor] > summary','details.kmc-atelier-sim > summary','details.kmc-v7-commitment > summary'];
+ try{
+  for(const slot of [true,false]){
+   const pg=await b.newPage();pg.on('dialog',d=>d.accept());await pg.setContent(html(slot));await pg.addScriptTag({path:path.join(__dirname,'../../public/dashboards/canonical/js/v44-interaction.js')});
+   await pg.waitForFunction(()=>document.querySelector('details[data-market-policy-editor]').getAttribute('data-v44-collapse'));
+   for(const sel of NATIVE)assert.ok(await pg.locator(sel).count()>0,'selecteur natif perdu : '+sel+' (slot='+slot+')');
+   for(const n of ['justification','evidence_ref'])assert.equal(await pg.locator('[data-eco-current] form [name='+n+']').isVisible(),true,'formulaire de validation invisible');
+   // code natif : closest('details').open=true depuis un noeud du formulaire parque
+   await pg.evaluate(()=>{const f=document.querySelector('form[data-market-decision-policy-form]');const d=f.closest('details');if(d)d.open=true;});
+   await pg.locator('form[data-market-decision-policy-form] [name=version]').waitFor({state:'visible',timeout:3000});
+   assert.equal(await pg.evaluate(()=>document.querySelector('details[data-market-policy-editor]').open),true);
+   // unfold du runner : repli converti -> bouton explicite -> contenu atteignable
+   const sim=pg.locator('details.kmc-atelier-sim');const sc=await Lots._unfold(sim);
+   await sc.locator('form[data-atelier-sim-form] [name=x]').fill('1');
+   const outer=await Lots._unfold(pg.locator('xpath=//details[./summary[normalize-space()="Configurer les centres"]]').first());
+   await outer.locator('xpath=.//details[./summary[normalize-space()="Ajouter un centre"]]').first().locator('form [name=label]').fill('c');
+   await pg.close();
+  }
  }finally{await b.close();}
 });

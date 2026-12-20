@@ -260,7 +260,9 @@ async function cockpit(p,fresh){
  check(p.market?t.includes('Marché '+p.market):/Groupe|groupe|Références centrales/.test(t),'P16_UI_SCOPE_MISMATCH');
  return F;
 }
-const openDetails=async(F,text)=>{const d=F.locator('xpath=//details[./summary[normalize-space()="'+text+'"]]').first();await d.waitFor({state:'attached',timeout:15000});if(!(await d.evaluate(n=>n.open)))await d.locator('xpath=./summary').click();return d;};
+// Repli natif (voir _unfold dans Lots-P16.cjs : repli converti par V44 -> bouton explicite).
+const unfold=d=>require('./Lots-P16.cjs')._unfold(d);
+const openDetails=async(F,text)=>{const d=F.locator('xpath=//details[./summary[normalize-space()="'+text+'"]]').first();await d.waitFor({state:'attached',timeout:15000});return unfold(d);};
 async function ensureCenter(p,label){
  let F=await cockpit(p,false);
  const h3=F.locator('.kmc-v7-heading h3');
@@ -474,7 +476,7 @@ async function main(){
  const centralActor=actor; const switchActor=async email=>{let next=centralActor;if(email){check(vault[email]?.password,"P16_ACTOR_VAULT_MISSING");const q=await db.query("SELECT id,email,role FROM users WHERE email=$1 AND role=$2",[email,"market_operator"]);check(q.rows.length===1,"P16_ACTOR_NOT_FOUND");next={...q.rows[0],password:vault[email].password};}if(actor.id!==next.id){if(browser)await browser.close();browser=null;ctx=null;page=null;lastPost=null;actor=next;}await ensureBrowser();}; const cpTargetOk=cp=>!!cp&&cp.target?.db===T.db&&idn.checkpointTargetOk(cp,storeData.identity);
  if(STEPS.includes('P16.2'))for(const p of SELECTED){log('PERIMETRE','=== P16.2 '+p.name+' ===');try{await switchActor(p.market?RR.operatorEmail(p.market):null);await runPerim(p,rs);}finally{await switchActor(null);}await pause();}
  const H={corr:m=>gd.corrGet(storeData,m),corrSet:(m,patch)=>{storeData=gd.corrSet(storeData,m,patch);saveStore();},guide,writeMarkets:WRITE_MARKETS,get stopped(){return stoppedReason;},set stopped(v){stoppedReason=v;},G,gate,banner:ia.banner,MODE,ONLY,selects:rsm.selects,pendingOf:id=>storeData.pending[id]||null,clearPending:id=>{storeData=rsm.clearPending(storeData,id);saveStore();},cpTargetOk,sel:p=>p.market!==null&&MARKETS_SEL.includes(p.key),run:()=>run,switchActor,T,M06,env,db,report,log,check,sha,sleep,pause,esc,Blocked,reasonOf,PERIMS,codeOf,labelOf,marketId,authorized,rs,cur,mkCp,cpValid,snapshot,
-  store:()=>storeData,saveStore,actor:()=>actor,page:()=>page,ctx:()=>ctx,dir:()=>dir,vault,ensureBrowser,cockpit,failShot,ensureCenter,openDetails,submit,lastPost:()=>lastPost,
+  store:()=>storeData,saveStore,actor:()=>actor,page:()=>page,ctx:()=>ctx,dir:()=>dir,vault,ensureBrowser,cockpit,failShot,ensureCenter,openDetails,unfold,submit,lastPost:()=>lastPost,
   freshModel:async p=>{await ensureBrowser();cur.market=p.market;
    try{const {model,value}=await captureModel({page,market:p.market,timeoutMs:30000,act:()=>cockpit(p,true)});return {F:value,model};}
    catch(e){await failShot('P16.freshModel.'+(p.key||'G'));throw e;}},

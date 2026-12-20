@@ -132,6 +132,10 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root:not([dat
 [data-v44-grammar] .kmc-v44-lift{display:inline-block;margin:4px 8px 4px 0;vertical-align:top}
 [data-v44-grammar] .kmc-v44-lift:has(>.kmc-v44-lifted-inline:not([hidden])){display:block}
 [data-v44-grammar] .kmc-v44-lift>.kmc-workspace-action[aria-pressed=true]{font-weight:700}
+[data-v44-grammar] details.kmc-v44-lift>summary.kmc-workspace-action{list-style:none;display:inline-block;cursor:pointer}
+[data-v44-grammar] details.kmc-v44-lift>summary::-webkit-details-marker,[data-v44-grammar] details.kmc-v44-section>summary::-webkit-details-marker{display:none}
+[data-v44-grammar] details.kmc-v44-section>summary{list-style:none;pointer-events:none;margin:0 0 8px;font-size:16px;font-weight:600;line-height:1.3}
+[data-v44-grammar] details.kmc-v44-section[data-v44-untitled]>summary{display:none}
 [data-v44-grammar] .kmc-v44-lifted,[data-v44-grammar] .kmc-v44-lifted-inline:not([hidden]){display:block;border:1px solid #d6dee6;border-radius:10px;padding:12px 14px;background:#fff;margin-top:8px}
 [data-v44-grammar] .kmc-v44-lifted-title,[data-v44-grammar] .kmc-v44-section-title{margin:0 0 8px;font-size:16px;line-height:1.3}
 [data-v44-grammar] .kmc-v44-section{margin-block:10px}

@@ -92,6 +92,7 @@ test('idempotence : XR existant relu, rien d ecrit, aucune re-ouverture ni nouve
 test('KM illisible = BLOCKED, rien d ecrit',async()=>{
  const {io,st}=fakeIo({kmLimits:[{capability:'a',limit_amount:null}]});const r=await EOP.runEcoOpenProof(io);
  assert.equal(states(r).XR_KM_READ,'BLOCKED');assert.equal(r.rows.find(x=>x.kind==='XR_KM_READ').reason,'P16_XR_KM_LIMITS_UNREADABLE');assert.equal(st.calls.length,0);assert.equal(r.status.ECO09,'NOT_EXECUTED');
+ const d=r.rows.find(x=>x.kind==='XR_KM_READ').detail;assert.match(d.source,/control-plane/);assert.match(d.missing,/NULL/);
 });
 test('prerequis au-dela du geste natif : liste exacte, aucune politique ni ouverture',async()=>{
  const {io,st}=fakeIo({xrExists:true,gaps:['MARKET_INACTIVE','NO_PAYMENT_PROVIDER','NO_CASH_POLICY','NO_ECONOMIC_POLICY']});

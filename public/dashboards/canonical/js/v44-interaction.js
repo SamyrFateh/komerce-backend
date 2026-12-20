@@ -150,20 +150,23 @@
   const labelOf = d => { const s = summaryOf(d); return s ? s.textContent.replace(/\s+/g, ' ').trim() : ''; };
   const hasPrimary = d => { const s = summaryOf(d); return [...d.querySelectorAll(PRIMARY)].some(e => !(s && s.contains(e))); };
   const bodyOf = d => [...d.childNodes].filter(n => n !== summaryOf(d));
+  // Un bloc converti RESTE un <details> (meme balise, meme <summary>, memes attributs data-*) : les selecteurs natifs, closest('details') et .open=true
+  // du code natif continuent de fonctionner. Bloc souleve : .open (accesseur d'instance) ouvre/ferme l'atelier equivalent. Bloc a action principale ouvert : maintenu ouvert.
+  const NATIVE_OPEN = global.HTMLDetailsElement ? Object.getOwnPropertyDescriptor(global.HTMLDetailsElement.prototype, 'open') : null;
+  const nativeOpenGet = d => (NATIVE_OPEN ? NATIVE_OPEN.get.call(d) : d.hasAttribute('open'));
+  const nativeOpenSet = (d, v) => { if (NATIVE_OPEN) NATIVE_OPEN.set.call(d, !!v); else if (v) d.setAttribute('open', ''); else d.removeAttribute('open'); };
   let lifted = null; // un seul bloc souleve actif a la fois
-  function copyAttrs(from, to) {
-    [...from.attributes].forEach(a => { if (a.name !== 'open') to.setAttribute(a.name, a.value); });
-  }
+  const isActive = holder => !!lifted && lifted.holder === holder;
   function closeLifted() {
     if (!lifted) return true;
-    const { btn, holder, box, slot, hid, title, closeBtn, inline } = lifted;
+    const { d, btn, holder, box, hid, title, closeBtn, inline } = lifted;
     if (isDirty(box || holder) && !confirmLeave()) return false;
     markClean(box || holder);
     if (title) title.remove();
     if (closeBtn) closeBtn.remove();
     holder.append(...(inline ? [] : [...box.childNodes].filter(n => n !== title && n !== closeBtn)));
     if (box) box.remove();
-    if (inline) holder.classList.remove('kmc-v44-lifted-inline');
+    if (inline) { holder.classList.remove('kmc-v44-lifted-inline'); nativeOpenSet(d, false); }
     holder.hidden = true;
     (hid || []).forEach(c => { c.hidden = false; c.removeAttribute('data-v44-lift-hid'); });
     btn.removeAttribute('aria-pressed');
@@ -171,8 +174,8 @@
     lifted = null;
     return true;
   }
-  function openLifted(btn, holder, label) {
-    if (lifted && lifted.holder === holder) { closeLifted(); return; }
+  function openLifted(d, btn, holder, label) {
+    if (isActive(holder)) { closeLifted(); return; }
     if (!closeLifted()) return;
     const slot = doc().querySelector('.kmc-market-atelier-slot');
     const title = el('h4', 'kmc-v44-lifted-title', label), closeBtn = actionButton('Fermer', () => closeLifted(), { secondary: true });
@@ -185,14 +188,15 @@
       const hid = [...slot.children].filter(c => !c.hidden);
       hid.forEach(c => { c.hidden = true; c.setAttribute('data-v44-lift-hid', '1'); });
       slot.prepend(box);
-      lifted = { btn, holder, box, slot, hid, title, closeBtn, inline: false };
+      lifted = { d, btn, holder, box, slot, hid, title, closeBtn, inline: false };
       enhanceSelects(box);
     } else {
       holder.classList.add('kmc-v44-lifted-inline');
       holder.prepend(title);
       holder.append(closeBtn);
       holder.hidden = false;
-      lifted = { btn, holder, box: null, slot: null, hid: [], title, closeBtn, inline: true };
+      nativeOpenSet(d, true);
+      lifted = { d, btn, holder, box: null, slot: null, hid: [], title, closeBtn, inline: true };
       enhanceSelects(holder);
     }
     btn.setAttribute('aria-pressed', 'true');
@@ -201,25 +205,33 @@
     if (first && first.focus) first.focus();
   }
   function unwrapDetails(d) {
-    const label = labelOf(d), sec = el('section', 'kmc-v44-section');
-    copyAttrs(d, sec);
-    sec.classList.add('kmc-v44-section');
-    sec.setAttribute('data-v44-collapse', 'unwrapped');
-    if (label && !/^autres actions$/i.test(label)) sec.append(el('h4', 'kmc-v44-section-title', label));
-    sec.append(...bodyOf(d));
-    d.replaceWith(sec);
+    const label = labelOf(d);
+    d.classList.add('kmc-v44-section');
+    d.setAttribute('data-v44-collapse', 'unwrapped');
+    if (!label || /^autres actions$/i.test(label)) d.setAttribute('data-v44-untitled', '1');
+    nativeOpenSet(d, true);
+    const s = summaryOf(d);
+    if (s) s.addEventListener('click', e => e.preventDefault());
+    d.addEventListener('toggle', () => { if (!nativeOpenGet(d)) nativeOpenSet(d, true); });
   }
   function liftDetails(d) {
-    const label = labelOf(d) || 'Ouvrir', holder = el('div', 'kmc-v44-parked'), wrap = el('div', 'kmc-v44-lift');
-    copyAttrs(d, wrap);
-    wrap.classList.add('kmc-v44-lift');
-    wrap.setAttribute('data-v44-collapse', 'lifted');
+    const label = labelOf(d) || 'Ouvrir', holder = el('div', 'kmc-v44-parked');
+    const sum = summaryOf(d) || d.insertBefore(el('summary', '', label), d.firstChild);
+    const body = bodyOf(d);
+    d.classList.add('kmc-v44-lift');
+    d.setAttribute('data-v44-collapse', 'lifted');
     holder.hidden = true;
-    holder.append(...bodyOf(d));
-    const btn = actionButton(label, () => openLifted(btn, holder, label), { secondary: true });
-    btn.setAttribute('data-v44-lift', '1');
-    wrap.append(btn, holder);
-    d.replaceWith(wrap);
+    holder.append(...body);
+    d.append(holder);
+    nativeOpenSet(d, false);
+    sum.classList.add('kmc-workspace-action', 'is-secondary');
+    sum.setAttribute('data-v44-lift', '1');
+    sum.addEventListener('click', e => { e.preventDefault(); openLifted(d, sum, holder, label); });
+    Object.defineProperty(d, 'open', {
+      configurable: true,
+      get: () => isActive(holder) || nativeOpenGet(d),
+      set: v => { if (v) { if (!isActive(holder)) openLifted(d, sum, holder, label); } else if (isActive(holder)) closeLifted(); else nativeOpenSet(d, false); }
+    });
   }
   function upgradeCollapses(root) {
     if (!root || !root.querySelectorAll) return;

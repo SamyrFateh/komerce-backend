@@ -51,8 +51,6 @@ module.exports = {
       'services/target-identity.js',
       // Garde technique de recette locale, partagée checkout/achats ; aucune autorité de mutation métier.
       'services/g6-local-recipe-scope-guard.js',
-      // Qualification technique des fixtures C04 synthétiques, lecture seule et aucun effet externe.
-      'services/g6-local-c04-qualified-fixtures.js',
       'services/outbox-producer.js',
       'services/outbox-worker.js',
     ],
@@ -545,7 +543,6 @@ module.exports = {
     ],
     internalApi: [
       'services/g6-local-recipe-scope-guard.js — admission fail-closed de la recette locale, identité DB et acteurs marqués, refus des effets fournisseur externes',
-      'services/g6-local-c04-qualified-fixtures.js — contrôle en lecture seule du triplet synthétique et de son rattachement exact, sans autorité de mutation métier',
       'middleware/error-handler.js — gestion centralisée des erreurs Express',
       'middleware/rate-limit.js — rate limiting par IP/route',
       'middleware/request-id.js — injection X-Request-Id',
