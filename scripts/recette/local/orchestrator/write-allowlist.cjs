@@ -10,7 +10,7 @@
 const ONE=[1,1],OPT=[0,1],NONE=[0,0];
 const MARKETS=['KM','CM','CG'],ALL=['GROUPE',...MARKETS];
 const ADMIN=['admin'],OPERATOR=['market_operator'];
-const REF_P16=/^P16[_ ]/;
+const REF_P16=/^(?:P16[_ ]|RECETTE-FICTIF-)/;
 // kind -> {actors, perims, object (regex on the business reference), tables:{name:{insert:[min,max],update:bool}}, audit:bool}
 const R=(actors,perims,object,tables,audit=true)=>({actors,perims,object,tables,audit});
 const RULES=Object.freeze({
@@ -42,8 +42,10 @@ const RULES=Object.freeze({
  LOC_PUBLISH:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_PUBLISH(_R\d+)?$/,{local_stock:{update:true}}),
  LOC_SUSPEND:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_SUSPEND(_R\d+)?$/,{local_stock:{update:true}}),
  LOC_REACTIVATE:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_REACTIVATE(_R\d+)?$/,{local_stock:{update:true}}),
- ECO_STEP_VALIDATION:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_ECO_STEP_(charges|coefficient|floor|margin|simulation)(_R\d+)?$/,{market_eco_step_validations:{insert:ONE}}),
+ ECO_STEP_VALIDATION:R(OPERATOR,MARKETS,/^(?:P16_(?:KM|CM|CG)_ECO_STEP|RECETTE-FICTIF-KM-[ACD]-ECO_STEP)_(charges|coefficient|floor|margin|simulation)(_R\d+)?$/,{market_eco_step_validations:{insert:ONE}}),
  ECO_POLICY:R(OPERATOR,MARKETS,REF_P16,{pricing_market_decision_policy_events:{insert:ONE}}),
+ // Mode guide ECO KM : ouverture du marche KM par l'admin central (ECO.09, confirmee) ; jamais un autre marche
+ ECO_MARKET_OPEN:R(ADMIN,['KM'],/^RECETTE-FICTIF-KM-[ACD]-OUVERTURE$/,{markets:{insert:NONE,update:true},market_operating_assignments:{update:true},assignment_memberships:{update:true},membership_capabilities:{insert:OPT,update:true},assignment_capability_ceiling:{update:true}}),
  CAPABILITY_GRANT:R(OPERATOR,MARKETS,/^p16\.viewer\.[a-z]{2}@komerce\.test$/,{membership_capabilities:{insert:OPT,update:true}}),
  CAPABILITY_REVOKE:R(OPERATOR,MARKETS,/^p16\.viewer\.[a-z]{2}@komerce\.test$/,{membership_capabilities:{update:true}})
 });

@@ -44,7 +44,8 @@ test('ECO.09 : refus legitime / preparation complete / ouverture effective',()=>
  const pg=(o={})=>({policy:{complete:true,effectiveNotFuture:true,version:'v1'},activationControlVerified:false,opened:false,adjustment:{},...o});
  assert.equal(ECO.judge('ECO.09',{journey:j({ready_for_activation:false,blocker_codes:['X']}),pg:pg({})}).detail.case,'REFUS_LEGITIME');
  assert.equal(ECO.judge('ECO.09',{journey:j({ready_for_activation:true,economic_policy_ready:true}),pg:pg({activationControlVerified:true})}).detail.case,'PREPARATION_COMPLETE');
- const o=ECO.judge('ECO.09',{journey:j(null),pg:pg({opened:true,adjustment:{openedAt:'2026-12-19'}})});assert.equal(o.state,'PASS');assert.equal(o.detail.case,'OUVERTURE_EFFECTIVE');
+ const o=ECO.judge('ECO.09',{journey:j(null),pg:pg({opened:true,openingCorrelated:true,adjustment:{openedAt:'2026-12-19'}})});assert.equal(o.state,'PASS');assert.equal(o.detail.case,'OUVERTURE_EFFECTIVE');
+ const pre=ECO.judge('ECO.09',{journey:j(null),pg:pg({opened:true,adjustment:{openedAt:'2026-12-19'}})});assert.equal(pre.state,'RESERVE');assert.equal(pre.reason,'P16_ECO_OPEN_PREEXISTING_UNCORRELATED');
  assert.equal(ECO.judge('ECO.10',{journey:j(null),pg:pg({adjustment:{opened:true,openedAt:null,revisionsAfterOpening:2}})}).state,'RESERVE');
 });
 test('allow-list : apercu/simulation lecture seule, lot local, observation operateur',()=>{

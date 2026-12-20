@@ -546,7 +546,7 @@ test('ECO forms : chaque formulaire expose data-eco-category stable',()=>{
 });
 
 test('mode assistant ECO : file ECO.01-12, zone de validation, préférence mémorisée, boutons natifs ; sans assistant = atelier seul',async()=>{
-  const store={};const d={createElement:node,defaultView:{localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;}}}};
+  const store={'kmc.eco.assistant':'on'};const d={createElement:node,defaultView:{localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;}}}};
   const steps=Array.from({length:12},(_,i)=>({id:'ECO.'+String(i+1).padStart(2,'0'),label:'E'+i,status:i<2?'DONE':i===2?'TODO':'LATER'}));
   const actions={assist:true,assistState:{selected:null,paused:false},loadEcoJourney:jest.fn(async()=>({steps,progress:{done:2,total:12},availability:{}})),recordEcoValidation:jest.fn()};
   const view=createV7V6Tabs(d,activityModel,'overview',null,actions);
@@ -556,5 +556,8 @@ test('mode assistant ECO : file ECO.01-12, zone de validation, préférence mém
   expect(actions.loadEcoJourney).toHaveBeenCalledTimes(1);
   const toggle=has('ecoAssistToggle')[0];toggle.checked=false;toggle.change();expect(store['kmc.eco.assistant']).toBe('off');
   expect(has('ecoAssist')[0].dataset.ecoAssistMode).toBe('off');
+  // V44 : assistant facultatif, COCHE par defaut ; la preference memorisee prime
+  const fresh={createElement:node,defaultView:{localStorage:{getItem:()=>null,setItem(){}}}};
+  const dflt=createV7V6Tabs(fresh,activityModel,'overview',null,actions);await new Promise(r=>setTimeout(r,0));expect(all(dflt).filter(x=>x.dataset&&'ecoAssist' in x.dataset)[0].dataset.ecoAssistMode).toBe('on');
   const plain=createV7V6Tabs(d,activityModel,'overview',null,{});expect(all(plain).filter(x=>x.dataset&&'ecoAssist' in x.dataset)).toHaveLength(0);
 });

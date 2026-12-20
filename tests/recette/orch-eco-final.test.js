@@ -181,9 +181,10 @@ test('Candidat : JS invalide refuse avant toute ecriture',()=>{
  assert.throws(()=>CAND.manifest({repo:r.d,base:'x',sha:'y'}),{code:'CANDIDATE_SHA_INVALID'});
 });
 test('Lanceur eco-final : SHA exact, arbre propre, derive, sauvegarde, rollback, M06 exclu, une ligne cls;',()=>{
- for(const c of ['LOCAL_ECO_FINAL_SHA_REQUIRED','LOCAL_ECO_FINAL_HEAD_NOT_CANDIDATE','LOCAL_ECO_FINAL_REPO_DIRTY','LOCAL_ECO_FINAL_RUNTIME_DRIFT','LOCAL_ECO_FINAL_APPLY_FAILED_ROLLED_BACK','LOCAL_ECO_FINAL_RESTART_FAILED_ROLLED_BACK','LOCAL_ECO_FINAL_SUPERVISOR_REQUIRED','LOCAL_P16_TARGET_IS_M06'])assert.ok(ps.includes(c),c);
+ for(const c of ['LOCAL_ECO_FINAL_SHA_REQUIRED','LOCAL_ECO_FINAL_HEAD_NOT_CANDIDATE','LOCAL_ECO_FINAL_REPO_DIRTY','LOCAL_ECO_FINAL_RUNTIME_DRIFT','P16_APPLY_FAILED_BACKUP','P16_POST_INSTALL_REFUSED_BACKUP','P16_NATIVE_RECOVERY_REQUIRED','P16_NATIVE_READY_TIMEOUT','LOCAL_ECO_FINAL_SUPERVISOR_REQUIRED','LOCAL_P16_TARGET_IS_M06'])assert.ok(ps.includes(c),c);
  assert.match(ps,/Promotion-V44-candidate\\'\+\$ExpectedSha/);assert.ok(ps.includes('LOCAL_ECO_FINAL_REPO_PATH_UNEXPECTED'));assert.doesNotMatch(ps,/reset --hard|stash|checkout --force|clean -f/);
- assert.match(ps,/candidate-manifest/);assert.match(ps,/package-apply\.cjs/);assert.match(ps,/Scope='P16\.4-ECO,P16\.4-ERGO,P16\.4-LOC'/);
+ assert.match(ps,/candidate-manifest/);assert.match(ps,/package-apply\.cjs/);assert.match(ps,/else\{'P16\.4-ECO,P16\.4-ERGO,P16\.4-LOC'\}/);
  assert.match(ps,/LOCAL_P16_OWNERS_KM_PILOT_FIRST/);assert.match(ps,/KOMERCE_P16_ECO_OWNERS_MARKETS/);
- assert.doesNotMatch(ps.slice(ps.indexOf("if($Command -ceq 'eco-final')"),ps.indexOf("if($Command -ceq 'p16' -or")),/3917|--no-verify|push|Railway/i);
+ const blk=ps.slice(ps.indexOf("if($Command -ceq 'eco-final')"),ps.indexOf("if($Command -ceq 'p16' -or")).replace("$mg.port -eq 3917",'');
+ assert.ok(ps.includes('$mg.port -eq 3917'));assert.doesNotMatch(blk,/3917|--no-verify|push|Railway/i);assert.doesNotMatch(blk,/Restore-|rollback -/i);
 });

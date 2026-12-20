@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
- [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44','audit-guide','targets','p16','report','evidence','reserves','matrix','families','eco-final')][string]$Command,
+ [Parameter(Mandatory=$true,Position=0)][ValidateSet('plan','status','diagnose','prepare','test','resume','retest','inspect-pickup','batch','preflight','coverage','audit-v44','audit-guide','targets','p16','report','evidence','reserves','matrix','families','eco-final','v44-final')][string]$Command,
  [Parameter(Position=1)][string]$Scenario,
  [string]$ExpectedSha,
  [string]$ExpectedFingerprint,
@@ -20,6 +20,13 @@ param(
  [switch]$AuthorizeEcoWrite,
  [switch]$AuthorizeLocWrite,
  [switch]$Interactive,
+ [switch]$Guided,
+ [switch]$ErgoReview,
+ [switch]$EcoOpenProof,
+ [ValidatePattern('^(XR)?$')][string]$EcoOpenMarket='XR',
+ [ValidatePattern('^$|^[a-z-]+=[^,=\s]+@[^,=\s]+(,[a-z-]+=[^,=\s]+@[^,=\s]+)*$')][string]$ErgoProfiles='',
+ [ValidatePattern('^$|^[ABC](,[ABC])*$')][string]$Blocks='',
+ [ValidateSet('A','C','D')][string]$GuidedScenario='A',
  [ValidatePattern('^$|^(KM|CM|CG)(,(KM|CM|CG))*$')][string]$AuthorizeMarkets='',
  [ValidatePattern('^$|^(KM|CM|CG)(,(KM|CM|CG))*$')][string]$AuthorizeOwnersFor='',
  [ValidatePattern('^$|^[a-f0-9]{40}$')][string]$CandidateSha='',
@@ -37,6 +44,7 @@ param(
  [string]$Out=''
 )
 $ErrorActionPreference='Stop'
+if($Guided){if($Market -cne 'KM'){Write-Host '[ROUGE] LOCAL_GUIDED_KM_ONLY' -ForegroundColor Red;exit 1};$Interactive=[switch]::new($true);$AuthorizeEcoWrite=[switch]::new($true)}
 $root='D:\Komerce\Recette'
 $node=Join-Path $root 'runtime\node.exe'
 $chrome=Join-Path $root 'chromium\chromium-1194\chrome-win\chrome.exe'
@@ -53,7 +61,7 @@ try{
  $orch=Join-Path $PSScriptRoot 'orchestrator\orch-cli.cjs'
  Require (Test-Path -LiteralPath $orch) 'LOCAL_RUNNER_FILE_MISSING'
  # B1/B2 : un seul point entree ; les adaptateurs historiques restent lies a M06, aucun croisement
- if($Target -ceq 'P16' -and $Command -notin @('p16','status','resume','plan','targets','report','evidence','reserves','matrix','eco-final')){throw 'LOCAL_ADAPTER_M06_ONLY'}
+ if($Target -ceq 'P16' -and $Command -notin @('p16','status','resume','plan','targets','report','evidence','reserves','matrix','eco-final','v44-final')){throw 'LOCAL_ADAPTER_M06_ONLY'}
  if($Command -ceq 'p16' -and $Target -ceq 'M06'){throw 'LOCAL_P16_TARGET_REQUIRED'}
  if($Command -in @('targets','report','evidence','reserves','matrix','families')){
   $oa=@($orch,$Command)
@@ -63,6 +71,79 @@ try{
   & $node @oa
   exit $LASTEXITCODE
  }
+ if($Command -ceq 'v44-final'){
+  # --- commande unique : A = reprise ECO07-12 guidee ; B = LOC (obligations restantes) ; C = revue ERGO desktop 1440 des 10 postes (lecture seule, independante de A). Chaque bloc a son statut. ---
+  Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$') 'LOCAL_V44_FINAL_SHA_REQUIRED'
+  Require ($Market -ceq 'KM') 'LOCAL_V44_FINAL_KM_ONLY'
+  $sel=if($Blocks){@($Blocks.Split(','))}else{@('A','B','C')}
+  $names=@{0='CERTIFIE';10='NOT_PROVEN';20='FAIL';30='BLOCKED'}
+  $st=[ordered]@{A='NON_DEMANDE';B='NON_DEMANDE';C='NON_DEMANDE'};$ec=@{A=0;B=0;C=0}
+  $nm={param($c)if($names.ContainsKey([int]$c)){$names[[int]$c]}else{'ERREUR_'+$c}}
+  if($sel -contains 'A'){
+   Write-Host '=== BLOC A : reprise ECO07-12 guidee (installation du candidat + qualification ECO, acquis relus, jamais rejoues) ===' -ForegroundColor Cyan
+   $tA0=Get-Date
+   try{& $PSCommandPath eco-final -ExpectedSha $ExpectedSha -Market KM -Guided;$ec.A=$LASTEXITCODE;$st.A=(& $nm $ec.A)}catch{$ec.A=30;$st.A='BLOCKED ('+$_.Exception.Message+')'}
+   # ECO.08/ECO.09 : preuve sur le marche FICTIF (XR) ; KM n'est jamais ouvert ni ferme. Le statut ECO08/09 de A provient de cette sequence.
+   if($EcoOpenMarket -ceq 'XR'){
+    Write-Host '=== BLOC A (suite) : eco-open-proof sur le marche fictif XR (ECO.08 approbation, ECO.09 ouverture) ===' -ForegroundColor Cyan
+    $tA1=Get-Date
+    # XR est independant de la certification KM : il tourne meme si KM a echoue sur une autre etape ; seules ses preconditions propres l arretent, explicitement.
+    $xrPre=@()
+    if(-not $EcoPolicyFile){$xrPre+='-EcoPolicyFile absent'}elseif(-not (Test-Path -LiteralPath $EcoPolicyFile)){$xrPre+=('-EcoPolicyFile introuvable : '+$EcoPolicyFile)}
+    if(-not [Environment]::UserInteractive -or [Console]::IsInputRedirected){$xrPre+='console non interactive'}
+    Write-Host ('[XR] etat KM (bloc A, indicatif, non bloquant) : '+$st.A) -ForegroundColor DarkGray
+    try{
+     if($xrPre.Count){throw ('PRECONDITION XR non satisfaite : '+($xrPre -join ' ; '))}
+     & $PSCommandPath p16 -Target P16 -Mode resume -Scope P16.4-ECO -Market KM -CandidateSha $ExpectedSha -EcoOpenProof -EcoPolicyFile $EcoPolicyFile;$ecX=$LASTEXITCODE
+     if($ecX -eq 1){Write-Host '[XR] le runner XR a echoue (voir [CAUSE]/[ROUGE] ci-dessus) : cause du wrapper, pas un verdict KM' -ForegroundColor Red}
+     $dirs=@(Get-ChildItem -LiteralPath $cache -Directory -Filter 'p16-*' -ErrorAction SilentlyContinue|Where-Object{$_.LastWriteTime -ge $tA0}|Sort-Object LastWriteTime)
+     $kmRep=($dirs|Where-Object{$_.LastWriteTime -lt $tA1}|Select-Object -Last 1);$xrRep=($dirs|Where-Object{$_.LastWriteTime -ge $tA1}|Select-Object -Last 1)
+     if($xrRep){
+      $kmJson=$(if($kmRep){Join-Path $kmRep.FullName 'report.json'}else{Join-Path $cache 'absent-km-report.json'})
+      $cb=(& $node (Join-Path $PSScriptRoot 'p16\Eco-Open-Proof.cjs') combine $kmJson (Join-Path $xrRep.FullName 'report.json'))|ConvertFrom-Json
+      $ecoA=[int]$cb.exit;if(@(20,30) -contains [int]$ec.A){$ecoA=[Math]::Max($ecoA,[int]$ec.A)}
+      $ec.A=$ecoA;$st.A=(& $nm $ec.A)+' | ECO.08 (XR) : '+$cb.eco08+' | ECO.09 (XR) : '+$cb.eco09
+     }else{$ec.A=[Math]::Max([int]$ec.A,10);$st.A=(& $nm $ec.A)+' | rapport XR introuvable (code sortie XR='+$ecX+') : ECO.08/09 NOT_PROVEN'}
+    }catch{$ec.A=[Math]::Max([int]$ec.A,30);$st.A='BLOCKED (XR : '+$_.Exception.Message+')';Write-Host ('[CAUSE] XR : '+$_.Exception.GetType().FullName+' | '+$_.Exception.Message) -ForegroundColor Red}
+   }
+  }
+  if($sel -contains 'B'){
+   # une ecriture LOC ne depend jamais d'un bloc A non certifie : sinon relecture PG seule (obligations LOC05/09/10/11/12 jugees sur la chaine correlee deja presente)
+   $locWrite=($AuthorizeLocWrite -and $st.A -ceq 'CERTIFIE')
+   Write-Host ('=== BLOC B : LOC (obligations restantes LOC05/09/10/11/12) | '+$(if($locWrite){'gestes natifs autorises'}else{'LECTURE SEULE, aucune ecriture'+$(if($AuthorizeLocWrite){' : bloc A non certifie'}else{' : -AuthorizeLocWrite absent'})})) -ForegroundColor Cyan
+   $t0=Get-Date
+   try{
+    $qb=@{Command='p16';Target='P16';Scope='P16.4-LOC';Market='KM';CandidateSha=$ExpectedSha;Mode=$(if($locWrite){'resume'}else{'readback'})}
+    if($locWrite){$qb.AuthorizeLocWrite=$true;$qb.Interactive=$true}
+    & $PSCommandPath @qb;$ec.B=$LASTEXITCODE;$st.B=(& $nm $ec.B)
+    $rd=@(Get-ChildItem -LiteralPath $cache -Directory -Filter 'p16-*' -ErrorAction SilentlyContinue|Where-Object{$_.LastWriteTime -ge $t0}|Sort-Object LastWriteTime -Descending)
+    if($rd.Count){$rp=Join-Path $rd[0].FullName 'report.json';if(Test-Path -LiteralPath $rp){
+     $rows=@((Get-Content -LiteralPath $rp -Raw|ConvertFrom-Json).rows|Where-Object{$_.id -match '[.]KM[.]LOC[.](05|09|10|11|12)$'})
+     foreach($r in $rows){Write-Host ('  '+$r.id+' : '+$r.state+$(if($r.reason){' ('+$r.reason+')'}))}
+     $bad=@($rows|Where-Object{$_.state -notin @('PASS','ACQUIS')});$st.B=$st.B+' | LOC05/09/10/11/12 : '+($rows.Count-$bad.Count)+'/5 acquis'+$(if(!$locWrite){' (lecture seule)'})}}
+   }catch{$ec.B=30;$st.B='BLOCKED ('+$_.Exception.Message+')'}
+  }
+  if($sel -contains 'C'){
+   Write-Host '=== BLOC C : revue ERGO desktop 1440 des 10 postes (LECTURE SEULE, independante de A) ===' -ForegroundColor Cyan
+   try{
+    # le runtime P16 doit etre au niveau du candidat (lecture seule : manifeste + empreintes), sinon NOT_EXECUTED : jamais d'installation ici
+    $repoC=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+    $tgC=(& $node $orch registry P16)|ConvertFrom-Json;$rtC=Join-Path $root $tgC.runtime
+    $workC=Join-Path $cache ('v44-final-'+$ExpectedSha.Substring(0,9));New-Item -ItemType Directory -Force -Path $workC|Out-Null;$preC=Join-Path $workC 'pre.json'
+    $priorC='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c,8daca0e1fa154f15f6b5f7a3f28ad4d3555282e3,417995101980786d51b59379bf18a6ac65226a02'
+    $mC=(& $node $orch candidate-manifest --repo $repoC --base '0ade01eafbffe33576cb7bce5210c47f5756f202' --sha $ExpectedSha --prior $priorC --out $preC)|ConvertFrom-Json
+    $plC=if($LASTEXITCODE -eq 0 -and -not $mC.error){(& $node (Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs') plan --pre $preC --worktree $rtC --payload $repoC)|ConvertFrom-Json}else{$null}
+    if(!$plC -or $LASTEXITCODE -ne 0 -or $plC.toApply -ne 0 -or @($plC.drift).Count -gt 0){$ec.C=10;$st.C='NOT_EXECUTED (P16_RUNTIME_NOT_CANDIDATE : installer le candidat par le bloc A)'}
+    else{& $PSCommandPath p16 -Target P16 -Mode readback -ErgoReview -Market KM -CandidateSha $ExpectedSha -ErgoProfiles $ErgoProfiles;$ec.C=$LASTEXITCODE;$st.C=(& $nm $ec.C)}
+   }catch{$ec.C=30;$st.C='BLOCKED ('+$_.Exception.Message+')'}
+  }
+  Write-Host ''
+  Write-Host '=== v44-final : statuts par bloc ===' -ForegroundColor Cyan
+  foreach($k in 'A','B','C'){Write-Host ('  '+$k+' : '+$st[$k])}
+  $worst=0;foreach($k in 'A','B','C'){if($sel -contains $k -and [int]$ec[$k] -gt $worst){$worst=[int]$ec[$k]}}
+  exit $worst
+ }
+
  if($Command -ceq 'eco-final'){
   # --- lanceur unique ECO final : candidat GitHub exact (deja checkout par la ligne de commande) -> prevalidation -> sauvegarde -> installation runtime P16 -> qualification ciblee/reprise. M06 exclu. ---
   Require ($ExpectedSha -cmatch '^[a-f0-9]{40}$') 'LOCAL_ECO_FINAL_SHA_REQUIRED'
@@ -81,7 +162,7 @@ try{
   $pre=Join-Path $work 'pre.json';$pa=Join-Path $PSScriptRoot 'orchestrator\package-apply.cjs'
   # 1. prevalidation : manifeste git base..candidat, syntaxe JS, derive du runtime (refus sans ecriture)
   # candidats precedents deja installes (8844eee, 37fb3323, 58febf2) : etat de depart legitime, la derive reste refusee
-  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c'
+  $priorSha='8844eee0e18d05c9298cb85624fc001c4bc79a91,37fb3323dda9a06a657324a996158fa35e8561a2,58febf2bdb4b1e4fbe2045d9e4f174d948a76e10,927dd7a0c7acf4afc0aa0bfdcebffe30b634254c,8daca0e1fa154f15f6b5f7a3f28ad4d3555282e3,417995101980786d51b59379bf18a6ac65226a02,209553fd414cb7e3386643f30219e4c729a41722,72511af906e753f1010dd9e05b483c1b636a5f03,51b36d018dd0c436702155d874996594bc27629c'
   $m=(& $node $orch candidate-manifest --repo $repo --base $baseSha --sha $ExpectedSha --prior $priorSha --out $pre)|ConvertFrom-Json;Require ($LASTEXITCODE -eq 0 -and -not $m.error) 'LOCAL_ECO_FINAL_MANIFEST_REFUSED'
   $pl=(& $node $pa plan --pre $pre --worktree $rt --payload $repo)|ConvertFrom-Json
   if($LASTEXITCODE -ne 0){if($pl.drift){Write-Host ('[ROUGE] fichiers du runtime differents de l etat de base attendu : '+($pl.drift -join ', '))};throw 'LOCAL_ECO_FINAL_RUNTIME_DRIFT'}
@@ -178,8 +259,8 @@ try{
   Assert-M06Native
   Write-Host '[VERT] P16 CANDIDATE READY - M06 UNCHANGED'
   # 4. qualification ciblee ECO + ergonomie Chromium 1440/390 ; les acquis sont relus (resume), jamais rejoues
-  $q=@{Command='p16';Target='P16';Mode=$(if($Mode){$Mode}else{'resume'});Scope='P16.4-ECO,P16.4-ERGO,P16.4-LOC';Market=$(if($Market){$Market}else{'KM'});CandidateSha=$ExpectedSha}
-  if($AuthorizeEcoWrite){$q.AuthorizeEcoWrite=$true};if($AuthorizeLocWrite){$q.AuthorizeLocWrite=$true};if($Interactive){$q.Interactive=$true};if($AuthorizeMarkets){$q.AuthorizeMarkets=$AuthorizeMarkets};if($EcoPolicyFile){$q.EcoPolicyFile=$EcoPolicyFile};if($AuthorizeOwnersFor){$q.AuthorizeOwnersFor=$AuthorizeOwnersFor};if($AcceptInstance){$q.AcceptInstance=$AcceptInstance};if($StepByStep){$q.StepByStep=$true};if($SlowMo){$q.SlowMo=$SlowMo}
+  $q=@{Command='p16';Target='P16';Mode=$(if($Mode){$Mode}else{'resume'});Scope=$(if($Guided){'P16.4-ECO'}else{'P16.4-ECO,P16.4-ERGO,P16.4-LOC'});Market=$(if($Market){$Market}else{'KM'});CandidateSha=$ExpectedSha}
+  if($AuthorizeEcoWrite){$q.AuthorizeEcoWrite=$true};if($AuthorizeLocWrite){$q.AuthorizeLocWrite=$true};if($Interactive){$q.Interactive=$true};if($AuthorizeMarkets){$q.AuthorizeMarkets=$AuthorizeMarkets};if($EcoPolicyFile){$q.EcoPolicyFile=$EcoPolicyFile};if($AuthorizeOwnersFor){$q.AuthorizeOwnersFor=$AuthorizeOwnersFor};if($AcceptInstance){$q.AcceptInstance=$AcceptInstance};if($StepByStep){$q.StepByStep=$true};if($Guided){$q.Guided=$true;$q.GuidedScenario=$GuidedScenario};if($SlowMo){$q.SlowMo=$SlowMo}
   & $PSCommandPath @q
   exit $LASTEXITCODE
  }
@@ -191,13 +272,18 @@ try{
   $psi.EnvironmentVariables.Clear()
   $okMode=(($m -ceq 'replay' -and $Only) -or ($m -ceq 'new' -and !$Only) -or ($m -ceq 'resume' -and !$Only) -or ($m -ceq 'readback'))
   Require $okMode 'LOCAL_P16_MODE_ONLY_MISMATCH'
+  Require (!$EcoOpenProof -or ($Scope -ceq 'P16.4-ECO' -and $Market -ceq 'KM' -and $m -ceq 'resume' -and !$Guided -and !$ErgoReview)) 'LOCAL_P16_ECO_OPEN_NEEDS_RESUME_SCOPE_KM'
+  Require (!$EcoOpenProof -or ($EcoPolicyFile -and (Test-Path -LiteralPath $EcoPolicyFile))) 'LOCAL_P16_ECO_OPEN_NEEDS_POLICY_FILE'
+  Require (!$EcoOpenProof -or ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected)) 'LOCAL_P16_ECO_OPEN_NEEDS_INTERACTIVE_CONSOLE'
+  Require (!$ErgoReview -or ($m -ceq 'readback' -and !$AuthorizeEcoWrite -and !$AuthorizeLocWrite -and !$Guided)) 'LOCAL_P16_ERGO_REVIEW_READONLY_ONLY'
+  Require (!$Guided -or ($Scope -ceq 'P16.4-ECO' -and $Market -ceq 'KM' -and $m -ceq 'resume' -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected)) 'LOCAL_P16_GUIDED_REQUIRES_KM_ECO_RESUME_CONSOLE'
   Require ($Scope -cmatch '^(all|KM-A|KM-B|P16[.](?:[2-7]|4-ECO|4-ERGO|4-LOC)(,P16[.](?:[2-7]|4-ECO|4-ERGO|4-LOC))*)$') 'LOCAL_P16_SCOPE_INVALID'
   Require (!$AcceptInstance -or $AcceptInstance -cmatch '^[a-f0-9]{24}$') 'LOCAL_P16_ACCEPT_INSTANCE_INVALID'
   $tg=(& $node $orch registry P16)|ConvertFrom-Json;$mg=(& $node $orch registry M06)|ConvertFrom-Json
   Require ($tg.port -ne $mg.port -and $tg.database -cne $mg.database -and $tg.fingerprint -cne $mg.fingerprint) 'LOCAL_P16_TARGET_IS_M06'
   $p16dir=Join-Path $PSScriptRoot 'p16'
   $p16rt=Join-Path $root $tg.runtime
-  $p16run=Join-Path $p16dir 'Run-P16.cjs';$p16lots=Join-Path $p16dir 'Lots-P16.cjs';$p16guard=Join-Path $p16dir 'Guard-P16.cjs'
+  $p16run=Join-Path $p16dir $(if($ErgoReview){'Ergo-Review.cjs'}else{'Run-P16.cjs'});$p16lots=Join-Path $p16dir 'Lots-P16.cjs';$p16guard=Join-Path $p16dir 'Guard-P16.cjs'
   foreach($f in @($chrome,$vault,$p16run,$p16lots,$p16guard,(Join-Path $p16rt 'node_modules\pg\package.json'),(Join-Path $p16rt 'node_modules\playwright\package.json'))){Require (Test-Path -LiteralPath $f) 'LOCAL_P16_DEPENDENCY_MISSING'}
   Require (!(Test-Path -LiteralPath (Join-Path $p16rt '.env'))) 'LOCAL_P16_RUNTIME_ENV_FILE_PRESENT'
   $ls=@(Get-NetTCPConnection -LocalPort $tg.port -State Listen -ErrorAction SilentlyContinue)
@@ -237,7 +323,10 @@ try{
   $psi.EnvironmentVariables['KOMERCE_P16_ACCEPT_INSTANCE']=$AcceptInstance
   $psi.EnvironmentVariables['KOMERCE_P16_STEPBYSTEP']=$(if($StepByStep){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_PAUSE']=[string]$Pause
-  $psi.EnvironmentVariables['KOMERCE_P16_SLOWMO']=[string]$SlowMo
+  $psi.EnvironmentVariables['KOMERCE_P16_SLOWMO']=$(if($Guided){'800'}else{[string]$SlowMo})
+  $psi.EnvironmentVariables['KOMERCE_P16_ECO_OPEN']=$(if($EcoOpenProof){'XR'}else{'0'})
+  $psi.EnvironmentVariables['KOMERCE_P16_GUIDED']=$(if($Guided){'1'}else{'0'})
+  $psi.EnvironmentVariables['KOMERCE_P16_GUIDED_SCENARIO']=$GuidedScenario
   $psi.EnvironmentVariables['KOMERCE_P16_SUPERVISOR']=$sup
   $psi.EnvironmentVariables['KOMERCE_P16_PIN_RUNTIME']=$(if($PinRuntime){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_ALLOW_CANONICAL']=$(if($AllowCanonical){'1'}else{'0'})
@@ -258,6 +347,7 @@ try{
   $psi.EnvironmentVariables['KOMERCE_P16_INTERACTIVE']=$(if($Interactive){'1'}else{'0'})
   Require (!$AuthorizeOwnersFor -or $AuthorizeOwnersFor -notmatch '(CM|CG)' -or $AuthorizeOwnersFor -match '^KM(,|$)') 'LOCAL_P16_OWNERS_KM_PILOT_FIRST'
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_OWNERS_MARKETS']=$AuthorizeOwnersFor
+  $psi.EnvironmentVariables['KOMERCE_P16_ERGO_PROFILES']=$ErgoProfiles
   $psi.EnvironmentVariables['KOMERCE_P16_CANDIDATE_SHA']=$CandidateSha
   $psi.EnvironmentVariables['KOMERCE_P16_ECO_OWNERS']=$(if($env:KOMERCE_P16_ECO_OWNERS -ceq '1'){'1'}else{'0'})
   $psi.EnvironmentVariables['KOMERCE_P16_HISTORY_REPORT']=$HistoryReport
@@ -411,8 +501,22 @@ try{
  Write-Host ('[RUNNER EXIT] '+$proc.ExitCode)
  exit $proc.ExitCode
 }catch{
- $message=$_.Exception.Message
- if($message -notmatch '^LOCAL_[A-Z0-9_]+$'){$message='LOCAL_WRAPPER_FAILED'}
+ $ex=$_.Exception;$message=$ex.Message;$rawMessage=$message
+ $preHints=@{
+  'LOCAL_P16_ECO_OPEN_NEEDS_RESUME_SCOPE_KM'='PRECONDITION : -EcoOpenProof exige -Scope P16.4-ECO -Market KM -Mode resume, sans -Guided ni -ErgoReview.'
+  'LOCAL_P16_ECO_OPEN_NEEDS_POLICY_FILE'='PRECONDITION : -EcoPolicyFile absent ou illisible (fichier proprietaire des parametres de politique requis pour ECO.08 XR).'
+  'LOCAL_P16_ECO_OPEN_NEEDS_INTERACTIVE_CONSOLE'='PRECONDITION : console non interactive (entree redirigee) ; relancer depuis une fenetre PowerShell ouverte par l operateur.'
+  'LOCAL_P16_GUIDED_REQUIRES_KM_ECO_RESUME_CONSOLE'='PRECONDITION : mode guide = KM, Scope P16.4-ECO, Mode resume et console interactive.'
+  'LOCAL_P16_POLICY_FILE_UNREADABLE'='PRECONDITION : -EcoPolicyFile introuvable.'
+  'LOCAL_P16_ERGO_REVIEW_READONLY_ONLY'='PRECONDITION : -ErgoReview est en lecture seule (Mode readback, aucune autorisation d ecriture, pas de -Guided).'
+ }
+ if($message -notmatch '^LOCAL_[A-Z0-9_]+$'){$message='LOCAL_WRAPPER_FAILED'
+  $ii=$_.InvocationInfo
+  Write-Host ('[CAUSE] exception='+$ex.GetType().FullName+' | message='+$rawMessage+' | errorId='+$_.FullyQualifiedErrorId+' | categorie='+$_.CategoryInfo.Category+' | code=0x'+('{0:X}' -f $ex.HResult)) -ForegroundColor Red
+  if($ii){Write-Host ('[CAUSE] position='+$ii.ScriptName+':'+$ii.ScriptLineNumber+' | commande='+$ii.MyCommand+' | ligne='+([string]$ii.Line).Trim()) -ForegroundColor Red}
+  if($_.ScriptStackTrace){Write-Host ('[CAUSE] pile='+(($_.ScriptStackTrace -split "`n"|Select-Object -First 4) -join ' <- ')) -ForegroundColor Red}
+  if($ex.InnerException){Write-Host ('[CAUSE] interne='+$ex.InnerException.GetType().FullName+' : '+$ex.InnerException.Message) -ForegroundColor Red}
+ }elseif($preHints.ContainsKey($message)){Write-Host ('[CAUSE] '+$preHints[$message]) -ForegroundColor Red}
  Write-Host ('[ROUGE] '+$message) -ForegroundColor Red
  exit 1
 }finally{

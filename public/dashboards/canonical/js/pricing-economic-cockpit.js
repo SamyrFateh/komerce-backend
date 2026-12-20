@@ -744,7 +744,7 @@
   // Exclusive three-tab contract: one server snapshot for all views.
   // V13 overview is a read-only projection of the same scoped period response.
   // Never synthesize a complete result, currency conversion or coverage here.
-  function createV13Overview(doc,model,navigate){
+  function createV13Overview(doc,model,navigate,opts){
     const host=el(doc,'section','kmc-v7-centers kmc-v13-overview');
     const data=model?.profitability;
     const result=data?.groupPeriodResult||data?.marketPeriodResult;
@@ -762,6 +762,13 @@
       button.addEventListener('click',()=>navigate?.('profit'));kpis.append(button);
     }
     host.append(kpis);
+    if(opts&&opts.compact){
+      // Synthese compacte : le detail (formation du resultat, couverture, activite) reste dans les onglets.
+      const more=el(doc,'div','kmc-eco-overview-links');
+      more.append(link('Comprendre le résultat','profit'),link('Consulter les rapprochements','activity'),link('Consulter les centres de coûts','centers'));
+      host.append(more);
+      return host;
+    }
     const grid=el(doc,'div','kmc-v13-two'),formation=el(doc,'article','kmc-v6-panel'),coverage=el(doc,'article','kmc-v6-panel');
     formation.append(el(doc,'h4','','Comment se forme le résultat ?'));
     for(const [label,key] of [['Ventes reconnues','netSales'],['Coûts variables','variableCost'],['Contribution','contribution'],['Charges fixes','structure'],['Résultat','result']]){
@@ -1067,13 +1074,17 @@
   }
 
   function createDecisionReview(doc,actions){
-    const panel=el(doc,'details','kmc-v6-panel');
-    panel.append(el(doc,'summary','','Revue de la politique économique'),
-      el(doc,'p','kmc-v7-coverage','Diagnostic et simulation de la politique décisionnelle. La validation complète des choix tarifaires et de l’ouverture reste à qualifier.'));
-    const host=el(doc,'div','');panel.append(host);
+    // Action explicite (plus de section depliable) : ouvre l'atelier natif de revue de la politique economique.
+    const panel=el(doc,'section','kmc-v6-panel kmc-eco-policy-review');panel.dataset.ecoPolicyReview='';
+    const head=el(doc,'div','kmc-eco-policy-head');
+    const open=el(doc,'button','kmc-v7-action','Ouvrir la revue de la politique économique');open.type='button';open.setAttribute('aria-expanded','false');
+    head.append(el(doc,'p','kmc-v7-coverage','Diagnostic et simulation de la politique décisionnelle. La validation complète des choix tarifaires et de l’ouverture reste à qualifier.'),open);
+    const host=el(doc,'div','');host.hidden=true;panel.append(head,host);
     let loaded=false;
-    panel.addEventListener('toggle',async()=>{
-      if(!panel.open||loaded)return;
+    open.addEventListener('click',async()=>{
+      host.hidden=!host.hidden;open.setAttribute('aria-expanded',String(!host.hidden));
+      open.textContent=host.hidden?'Ouvrir la revue de la politique économique':'Fermer la revue';
+      if(host.hidden||loaded)return;
       loaded=true;
       try{await actions.mountDecisionReview(host);}catch(error){host.replaceChildren(el(doc,'p','kmc-v7-coverage','Revue indisponible : '+error.message));loaded=false;}
     });
@@ -1100,7 +1111,7 @@
     function render(){
       for(const [key,btn] of tabs)btn.setAttribute('aria-pressed',String(key===active));
       content.replaceChildren();
-      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select));if(actions?.loadLocalOffer)content.append(createLocalOfferPanel(doc,actions));content.append(createV13Overview(doc,model,select));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
+      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select));if(actions?.loadLocalOffer)content.append(createLocalOfferPanel(doc,actions));content.append(createV13Overview(doc,model,select,{compact:true}));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
       else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
       else if(active==='activity'){
         if(model.scope==='GROUP'&&model.hubActivity){
@@ -1115,12 +1126,27 @@
       else if(active==='profit')content.append(createV6Profitability(doc,model,actions));
       else if(active==='invoices')content.append(createV13Refacturation(doc,model,actions));
       else content.append(createV13Rules(doc,model,select));
+      if(typeof content.querySelectorAll==='function'){
+        for(const n of content.querySelectorAll('.kmc-v13-kpi strong,.kmc-v7-metric strong,.kmc-v13-result-line strong'))n.dataset.state=/^(Non |À rapprocher|—|Indisponible)/.test(n.textContent.trim())?'unavailable':'value';
+      }
+      if(active==='profit'&&typeof content.append==='function'){
+        const prices=el(doc,'button','kmc-v7-action kmc-eco-prices-open','Prix des produits');prices.type='button';prices.dataset.ecoPricesOpen='';
+        prices.addEventListener('click',()=>{const host=doc.getElementById&&doc.getElementById('market-autonomy-root');if(!host)return;const open=host.dataset.v44Open!=='1';host.dataset.v44Open=open?'1':'0';prices.setAttribute('aria-expanded',String(open));prices.textContent=open?'Masquer les prix des produits':'Prix des produits';if(open&&host.scrollIntoView)host.scrollIntoView({block:'start'});});
+        prices.setAttribute('aria-expanded','false');
+        content.append(prices);
+      }
     }
-    function select(key){active=key;render();if(typeof onTabChange==='function')onTabChange(key);}
+    function select(key){
+      const V=doc.defaultView&&doc.defaultView.KomerceV44Interaction;
+      if(key!==active&&V&&V.isDirty(content)&&!V.confirmLeave())return;
+      active=key;render();if(typeof onTabChange==='function')onTabChange(key);
+      if(V)V.enhanceSelects(content);
+    }
     for(const [key,label,description] of defs){
       const btn=el(doc,'button','kmc-v13-nav-button'+(key==='rules'?' kmc-v13-nav-extra':''),label);btn.type='button';btn.setAttribute('aria-label',label);btn.append(el(doc,'small','',description));btn.addEventListener('click',()=>select(key));tabs.push([key,btn]);nav.append(btn);
     }
     const assisted=Boolean(actions?.assist&&typeof actions.loadEcoJourney==='function');
+    {const V=doc.defaultView&&doc.defaultView.KomerceV44Interaction;if(V&&typeof MutationObserver==='function'&&doc.defaultView.MutationObserver)new doc.defaultView.MutationObserver(()=>V.enhanceSelects(content)).observe(content,{childList:true,subtree:true});}
     if(assisted)shell.append(content);else shell.append(nav,content);
     render();
     if(!assisted)return shell;
@@ -2891,6 +2917,7 @@
     rootNode.__economicV7V6Session?.dispose();
     const cockpit=el(doc,'div','kmc-economic-cockpit');
     cockpit.dataset[COCKPIT_ATTR]='';
+    cockpit.dataset.v44Grammar='gestion';
     const header=el(doc,'div','kmc-cockpit-page-header');
     const copy=el(doc,'div','kmc-cockpit-page-header-left');
     copy.append(el(doc,'h2','kmc-cockpit-page-title','Atelier économique'),
@@ -2918,6 +2945,7 @@
     cockpit.append(session.element);
     options.root.replaceChildren(cockpit);
     options.root.dataset.pricingMockContract = 'exclusive';
+    options.root.dataset.v44Grammar = 'gestion';
     await session.refresh(selected);
     return session.model;
   }

@@ -66,7 +66,7 @@ async function step(H,s){
   fin('PASS',{pg:proof,http:res&&res.status,outcome:res&&res.outcome,checkpoint:'ENREGISTRE'});await H.pause();return proof;
  }catch(e){
   const r=H.reasonOf(e);
-  if(e.operatorStop){H.stopped=r;fin('NOT_EXECUTED',{reason:r});log('NOT_EXECUTED',s.id+' — '+r+' (reprise possible depuis le dernier checkpoint)');return null;}
+  if(e.operatorStop||(H.stoppedNow&&H.stoppedNow())){H.stopped=e.operatorStop?r:(/^INTEGRITE:/.test(String(H.ctl&&H.ctl.reason||''))?'P16_ABORTED_BY_INTEGRITY_GUARD:'+String(H.ctl.reason).slice(10):'P16_ABORTED_BY_OPERATOR');fin('NOT_EXECUTED',{reason:H.stopped});log('NOT_EXECUTED',s.id+' — '+H.stopped+' (reprise possible depuis le dernier checkpoint)');return null;}
   if(e.blocked||/^P16_(NO_|FORM_ABSENT|COCKPIT|CENTER_NOT_NAV|NETWORK_SECTION|PREREQ|ACTOR)/.test(r)){fin('BLOCKED',{reason:r});log('BLOCKED',s.id+' — '+r);}
   else{fin('FAIL',{reason:r});log('FAIL',s.id+' — '+r);}
   return null;
@@ -309,10 +309,14 @@ async function ecoPg(H,p){
  const op=(await H.db.query("SELECT min(occurred_at) AS at FROM market_delegation_audit WHERE market_id=$1 AND action='MARKET_LIFECYCLE_CHANGED' AND payload_after->>'lifecycle_status'='ACTIVE'",[mid])).rows[0];
  const opened=Boolean(lc&&lc.lifecycle_status==='ACTIVE'),openedAt=op&&op.at||null;
  let revisionsAfterOpening=0;
- if(openedAt)revisionsAfterOpening=(await H.db.query('SELECT count(*)::int AS n FROM economic_cost_budget_revisions b JOIN economic_cost_posts po ON po.id=b.post_id JOIN economic_cost_centers c ON c.id=po.center_id WHERE c.market_id=$1 AND b.revision>=2 AND b.recorded_at>$2',[mid,openedAt])).rows[0].n;
+ if(openedAt)revisionsAfterOpening=(await H.db.query('SELECT count(*)::int AS n FROM economic_cost_budget_revisions b JOIN economic_cost_posts po ON po.id=b.post_id JOIN economic_cost_centers c ON c.id=po.center_id WHERE c.market_id=$1 AND b.revision>=2 AND b.recorded_at>(SELECT min(occurred_at) FROM market_delegation_audit WHERE market_id=$1 AND action=\'MARKET_LIFECYCLE_CHANGED\' AND payload_after->>\'lifecycle_status\'=\'ACTIVE\')',[mid])).rows[0].n;
  const budgeted=(await H.db.query('SELECT count(DISTINCT po.id)::int AS n FROM economic_cost_posts po JOIN economic_cost_centers c ON c.id=po.center_id JOIN economic_cost_budget_revisions b ON b.post_id=po.id WHERE c.market_id=$1 AND c.is_active',[mid])).rows[0].n;
  const backdated=rows.filter(r=>new Date(r.effective_from).getTime()<new Date(r.recorded_at).getTime()-5000).length;
- return {historyCount:rows.length,historyAppendOnly:backdated===0,recordedBy:cur&&cur.recorded_by,validations,validationsTable,opened,budgetedPosts:budgeted,
+ const dupV=rows.length-new Set(rows.map(r=>r.version)).size;
+ // ECO.09 : ouverture correlee = audit ACTIVE de CE marche posterieur (comparaison faite par PG, sans conversion de fuseau JS) a l'enregistrement de la version courante
+ let openingCorrelated=false;
+ if(cur){const oc=(await H.db.query("SELECT count(*)::int AS n FROM market_delegation_audit a, pricing_market_decision_policy_events e WHERE a.market_id=$1 AND e.market_id=$1 AND e.version=$2 AND a.action='MARKET_LIFECYCLE_CHANGED' AND a.payload_after->>'lifecycle_status'='ACTIVE' AND a.occurred_at>e.recorded_at",[mid,cur.version])).rows[0];openingCorrelated=oc.n>0;}
+ return {historyCount:rows.length,historyBackdated:backdated,historyDuplicates:dupV,openingCorrelated,historyAppendOnly:backdated===0&&dupV===0,recordedBy:cur&&cur.recorded_by,validations,validationsTable,opened,budgetedPosts:budgeted,
   adjustment:{opened,openedAt,revisionsAfterOpening},
   policy:cur&&{version:cur.version,effectiveNotFuture:true,complete:ECO.ATT.every(k=>cur.eco_attestations&&cur.eco_attestations[k]&&cur.eco_attestations[k].validated===true)}};
 }
@@ -328,7 +332,7 @@ async function openEcoPolicyForm(H,p,params){
  await H.ensureBrowser();H.cur.market=p.market;
  const F=await H.cockpit(p,true);
  await F.locator('nav.kmc-v13-nav button',{hasText:'Vue d’ensemble'}).first().click();
- const d=await H.openDetails(F,'Revue de la politique économique');
+ const d=F.locator('[data-eco-policy-review]').first();await d.waitFor({state:'attached',timeout:15000});const ob=d.locator('button',{hasText:'Ouvrir la revue'});if(await ob.count())await ob.first().click();
  const form=d.locator('form[data-market-decision-policy-form]');await form.first().waitFor({timeout:20000});
  const ed=d.locator('details[data-market-policy-editor]').first();if(!(await ed.evaluate(n=>n.open)))await ed.locator('xpath=./summary').click();
  const f=form.first();
@@ -704,6 +708,10 @@ async function locChain(H,p,mid){
    Object.assign(out,{qty:Number(it.quantity),source:it.fulfillment_source,paid:it.payment_status==='paid',collected:Number(it.collected)});
    const al=(await H.db.query("SELECT COALESCE(sum(a.quantity) FILTER (WHERE a.consumed_at IS NULL AND a.released_at IS NULL),0)::int AS active,COALESCE(sum(a.quantity) FILTER (WHERE a.consumed_at IS NOT NULL AND a.restored_at IS NULL),0)::int AS consumed,COALESCE(sum(a.quantity) FILTER (WHERE a.released_at IS NOT NULL),0)::int AS released,COALESCE(sum(a.quantity) FILTER (WHERE a.restored_at IS NOT NULL),0)::int AS restored FROM local_stock_allocations a JOIN local_stock ls ON ls.id=a.local_stock_id WHERE a.order_id=$1 AND ls.market_id=$2",[c.order_id,mid])).rows[0];
    out.alloc=al;
+   // mouvements de stock correles a CETTE commande et CETTE offre (une ligne d'allocation = un mouvement) : decrement unique, restitution bornee
+   const mv=(await H.db.query("SELECT a.id,a.quantity,(a.consumed_at IS NOT NULL) AS dec,(a.restored_at IS NOT NULL) AS res FROM local_stock_allocations a JOIN local_stock ls ON ls.id=a.local_stock_id WHERE a.order_id=$1 AND ls.market_id=$2 AND ls.product_id=$3",[c.order_id,mid,off.product_id])).rows;
+   out.movements=mv.flatMap(r=>[...(r.dec?[{orderId:c.order_id,offerId:c.offer_id,kind:'DECREMENT',qty:Number(r.quantity),key:String(r.id)}]:[]),...(r.res?[{orderId:c.order_id,offerId:c.offer_id,kind:'RESTORE',qty:Number(r.quantity),key:'R'+r.id}]:[])]);
+   out.cancelled=Boolean(c.cancelled);
    const rf=(await H.db.query("SELECT count(*)::int AS count,COALESCE(sum(amount_kmf),0)::text AS sum FROM refunds WHERE order_id=$1",[c.order_id])).rows[0];
    out.refunds={count:rf.count,sum:rf.sum,total:it.total};
    const s0=(await H.db.query('SELECT qty_physical FROM local_stock WHERE market_id=$1 AND product_id=$2',[mid,off.product_id])).rows[0];
@@ -887,15 +895,15 @@ async function run4Loc(H){
    // LOC.05/09/10/11 : uniquement la chaine correlee UNE offre / UNE commande ; les agregats historiques du marche ne certifient rien
    if(loc==='LOC.12'&&H.corr(p.key).product_id){
     const mid2=await H.marketId(p.market),pid2=H.corr(p.key).product_id,a=await locAudit(H,mid2,['LOCAL_STOCK_HIDDEN','LOCAL_STOCK_EXPOSED'],pid2);
-    const h=a.find(r=>r.action==='LOCAL_STOCK_HIDDEN'),e=a.find(r=>r.action==='LOCAL_STOCK_EXPOSED');
-    const ok=h&&e&&new Date(e.occurred_at)>new Date(h.occurred_at);
-    if(!ok){emit(loc,'RESERVE',{reason:'P16_LOC_SUSPEND_REACTIVATE_NOT_OBSERVED_ON_OFFER',detail:{product_id:pid2}});continue;}
+    const sv=LOC.judgeSuspension(pid2,a.map(r=>({offerId:pid2,action:r.action,at:new Date(r.occurred_at).toISOString()})));
+    if(sv.state!=='PASS'){emit(loc,'RESERVE',{reason:sv.reason,detail:{product_id:pid2,observedGestureRequired:true}});continue;}
+    const h={occurred_at:sv.detail.hiddenAt},e={occurred_at:sv.detail.exposedAt};
     const pr={loc,detail:{product_id:pid2,suspendedAt:h.occurred_at,reactivatedAt:e.occurred_at}},cp1=H.store().entries[id];
     if(cp1&&H.cpValid(cp1,ref,H.sha(cp1.proof.fields))){emit(loc,'ACQUIS',{detail:pr.detail,checkpoint:'EXISTANT_VALIDE'});continue;}
     H.store().entries[id]=H.mkCp(id,ref,'audit suspension puis reactivation de l\'offre correlee',pr,H.sha(pr));H.saveStore();emit(loc,'PASS',{detail:pr.detail,checkpoint:'ENREGISTRE'});continue;
    }
    if(['LOC.05','LOC.09','LOC.10','LOC.11'].includes(loc)){
-    const ch=await locChain(H,p,await H.marketId(p.market)),cv=loc==='LOC.05'?LOC.judgeLot(ch):LOC.judgeChain(loc,ch);
+    const ch=await locChain(H,p,await H.marketId(p.market)),cv=loc==='LOC.05'?LOC.judgeLot(ch):LOC.judgeLoc(loc,ch);
     if(cv.state!=='PASS'){emit(loc,cv.state,{reason:cv.reason,detail:{matrix:LOC.MATRIX[loc],correlation:{offerId:ch.offerId,orderId:ch.orderId},historicalAggregate:'non retenu pour la certification'}});continue;}
     const pr={loc,detail:cv.detail},hh=H.sha(pr),cp0=H.store().entries[id];
     if(cp0&&H.cpValid(cp0,ref,H.sha(cp0.proof.fields))){emit(loc,'ACQUIS',{detail:cv.detail,checkpoint:'EXISTANT_VALIDE'});continue;}
@@ -993,7 +1001,7 @@ async function run5Network(H){
   let d=null;
   const sRc=mk(H,p,L,'RELAIS_CREATE',rName,'creation d\'un relais','Le relais est un point de retrait local rattache a un seul marche.','POST network/relais (network.create)',{shot:true,
    reconcile:async()=>{const r=await relRow();return r&&{id:r.id,name:r.name,market_id:r.market_id};},
-   ui:async()=>{await H.ensureBrowser();H.cur.market=p.market;const F=await findNetwork(H,p,'Ajouter un relais');const c=F.locator('xpath=//*[./strong[normalize-space()="Ajouter un relais"]]').first();
+   ui:async()=>{await H.ensureBrowser();H.cur.market=p.market;const F=await findNetwork(H,p,'+ Ajouter un relais');await F.getByRole('button',{name:'+ Ajouter un relais'}).click();const c=F.locator('xpath=//*[./strong[normalize-space()="Ajouter un relais"]]').first();
     await c.getByLabel('Nom du relais').fill(rName);await c.getByLabel('Agent responsable').fill('Agent P16');await c.getByLabel('Téléphone').fill(NETPHONE[p.key]);await c.getByLabel('Adresse').fill('Adresse recette P16');
     const isl=c.locator('[data-island-select]');if(await isl.count()){const o=(await isl.locator('option').evaluateAll(os=>os.map(x=>x.value))).filter(Boolean);if(!o.length)throw Object.assign(new Error('P16_NO_ISLAND_OPTION'),{p16:'P16_NO_ISLAND_OPTION'});await isl.selectOption(o[0]);}else{const z=c.getByLabel('Île / zone');if(await z.count())await z.fill('Recette P16');}
     return netSubmit(H,c.getByRole('button',{name:'Créer le relais'}));},
@@ -1011,7 +1019,7 @@ async function run5Network(H){
   await step(H,sRa);
   const sPc=mk(H,p,L,'PROVIDER_CREATE',vName,'creation d\'un prestataire','Le prestataire est un intervenant local rattache a un seul marche.','POST network/providers (provider.manage)',{shot:true,
    reconcile:async()=>{const r=await provRow();return r&&{id:r.id,name:r.name,market_id:r.market_id};},
-   ui:async()=>{await H.ensureBrowser();H.cur.market=p.market;const F=await findNetwork(H,p,'Ajouter un prestataire');const c=F.locator('xpath=//*[./strong[normalize-space()="Ajouter un prestataire"]]').first();
+   ui:async()=>{await H.ensureBrowser();H.cur.market=p.market;const F=await findNetwork(H,p,'+ Ajouter un prestataire');await F.getByRole('button',{name:'+ Ajouter un prestataire'}).click();const c=F.locator('xpath=//*[./strong[normalize-space()="Ajouter un prestataire"]]').first();
     await c.getByPlaceholder('Nom du prestataire').fill(vName);await c.getByPlaceholder('Téléphone').fill(NETPHONE[p.key]);return netSubmit(H,c.getByRole('button',{name:'Ajouter',exact:true}));},
    verify:async()=>{const r=await provRow();H.check(r&&String(r.market_id)===String(mid)&&['pending','active'].includes(r.status),'P16_PG_PROVIDER_MISMATCH');return {id:r.id,name:r.name,market_id:r.market_id};},pgMsg:'prestataire present (en attente d\'activation native) et rattache au marche'});
   const o3=await step(H,sPc);d=o3?null:'P16_PREREQ_'+sPc.id;
@@ -1105,4 +1113,4 @@ async function run7(H){
  H.report.reserveList={reserves:res.map(x=>({id:x.id,reason:x.reason})),blocked:blk.map(x=>({id:x.id,reason:x.reason})),failed:fl.map(x=>({id:x.id,reason:x.reason}))};
  H.log('RESERVES','P16.7 reserves='+res.length+' bloques='+blk.length+' echecs='+fl.length+' (liste exacte dans report.json > reserveList et P16-consolidated.json)');
 }
-module.exports={run4Loc,run4Ergo,run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile};
+module.exports={run4Loc,run4Ergo,run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile,_ui:{openPost,formByTitle,fillIf,BRE,CRE,ARE,MRE,scaled,pre},_eco:{ecoPg,ecoGet,ecoPost,ecoStable,openEcoPolicyForm,openEcoStepForm}};

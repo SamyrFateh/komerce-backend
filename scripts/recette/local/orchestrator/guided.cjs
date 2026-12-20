@@ -9,7 +9,7 @@
 'use strict';
 const readline=require('node:readline');
 const DECISIONS=Object.freeze({c:'confirm',p:'pause',a:'abort',s:'skip'});
-class OperatorStop extends Error{constructor(kind,id){super('P16_'+(kind==='pause'?'PAUSED':'ABORTED')+'_BY_OPERATOR');this.p16=this.message;this.operatorStop=kind;this.stepId=id;}}
+class OperatorStop extends Error{constructor(kind,id,why){super(/^INTEGRITE:/.test(String(why||''))?'P16_ABORTED_BY_INTEGRITY_GUARD:'+String(why).slice(10):'P16_'+(kind==='pause'?'PAUSED':'ABORTED')+'_BY_OPERATOR');this.p16=this.message;this.operatorStop=kind;this.stepId=id;}}
 /** Business banner : objective, expected data, consequence, atelier to open. Never invents a value. */
 function describe({id,objective,expected,consequence,atelier,prefill}){
  return ['','=== GESTE '+id+' ===','Objectif   : '+(objective||'-'),'Donnees    : '+(expected||'-'),atelier?'Atelier    : '+atelier:null,consequence?'Consequence: '+consequence:null,
