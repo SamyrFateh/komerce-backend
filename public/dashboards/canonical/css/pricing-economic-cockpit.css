@@ -1460,3 +1460,12 @@ form.kmc-eco-form .kmc-eco-actions > button { min-height:var(--kmc-field-h); box
  .kmc-eco-gestures .kmc-eco-gesture{flex:0 0 auto;white-space:nowrap}
  .kmc-eco-gestures p{flex:0 0 auto}
 }
+/* Assistant : onglets en barre horizontale sous l'en-tête ; file 260 px + atelier pleine largeur ; validation = action principale. */
+.kmc-eco-assist>.kmc-v13-nav{position:static;display:flex;flex-wrap:nowrap;gap:6px;padding:6px;margin:0;overflow-x:auto;overscroll-behavior-x:contain}
+.kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-button{width:auto;min-height:40px;padding:8px 12px;flex:0 0 auto;white-space:nowrap}
+.kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-button small{display:none}
+.kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-extra{margin:0;border-top:0;border-radius:6px}
+.kmc-eco-assist .kmc-eco-assist-grid>.kmc-v13-workspace{display:block;min-width:0}
+.kmc-eco-validate,.kmc-eco-validate:not(:disabled):hover{background:#17665b;border-color:#17665b;color:#fff}
+.kmc-eco-validate:disabled{background:#17665b;color:#fff}
+@media(max-width:760px){.kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-button{min-height:44px}}

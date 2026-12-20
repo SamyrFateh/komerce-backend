@@ -1120,17 +1120,20 @@
     for(const [key,label,description] of defs){
       const btn=el(doc,'button','kmc-v13-nav-button'+(key==='rules'?' kmc-v13-nav-extra':''),label);btn.type='button';btn.setAttribute('aria-label',label);btn.append(el(doc,'small','',description));btn.addEventListener('click',()=>select(key));tabs.push([key,btn]);nav.append(btn);
     }
-    shell.append(nav,content);render();
-    if(!actions?.assist||typeof actions.loadEcoJourney!=='function')return shell;
-    return createEcoAssistant(doc,shell,{actions,share,active:()=>active,select,rerender:render});
+    const assisted=Boolean(actions?.assist&&typeof actions.loadEcoJourney==='function');
+    if(assisted)shell.append(content);else shell.append(nav,content);
+    render();
+    if(!assisted)return shell;
+    return createEcoAssistant(doc,shell,{nav,actions,share,active:()=>active,select,rerender:render});
   }
 
   // Mode assistant ECO KM : même atelier natif, file ECO.01-12 à gauche et zone de validation permanente. La validation passe par
   // le formulaire natif (POST /eco-validations) ; ici aucune règle métier, aucune écriture propre, aucune simulation.
+  const ECO_QUEUE_LABEL={'ECO.01':'Structure économique','ECO.02':'Responsabilités','ECO.03':'Budgets et charges','ECO.04':'Coefficient économique','ECO.05':'Prix plancher','ECO.06':'Marge souhaitée','ECO.07':'Simulation','ECO.08':'Approbation','ECO.09':'Ouverture','ECO.10':'Ajustements','ECO.11':'Révision','ECO.12':'Historique'};
   const ECO_ASSIST_KEY='kmc.eco.assistant';
   function readAssistMode(doc){try{return doc.defaultView.localStorage.getItem(ECO_ASSIST_KEY)!=='off';}catch(e){return true;}}
   function writeAssistMode(doc,on){try{doc.defaultView.localStorage.setItem(ECO_ASSIST_KEY,on?'on':'off');}catch(e){}}
-  function createEcoAssistant(doc,shell,{actions,share,active,select,rerender}){
+  function createEcoAssistant(doc,shell,{nav,actions,share,active,select,rerender}){
     const st=actions.assistState;
     let journey=null,on=readAssistMode(doc);
     const root=el(doc,'section','kmc-eco-assist');root.dataset.ecoAssist='';
@@ -1142,7 +1145,7 @@
     const grid=el(doc,'div','kmc-eco-assist-grid');
     const queue=el(doc,'aside','kmc-eco-queue');queue.dataset.ecoQueue='';queue.setAttribute('aria-label','Parcours ECO.01 à ECO.12');
     const foot=el(doc,'footer','kmc-eco-validation');foot.dataset.ecoValidation='';
-    grid.append(queue,shell);root.append(bar,grid,foot);
+    grid.append(queue,shell);root.append(bar,nav,grid,foot);
     const stepsOf=()=>journey?.steps||[];
     const firstOpen=()=>stepsOf().find(x=>x.status==='TODO'||x.status==='BLOCKED')||null;
     const target=()=>stepsOf().find(x=>x.id===st.selected)||firstOpen();
@@ -1158,7 +1161,7 @@
       const meter=el(doc,'progress','kmc-eco-meter');meter.setAttribute('max',String(total));meter.setAttribute('value',String(done));meter.setAttribute('aria-label','Progression du parcours économique');
       const list=el(doc,'ol','kmc-eco-queue-list');
       for(const s of steps){
-        const li=el(doc,'li','');const b=el(doc,'button','kmc-eco-queue-step is-'+String(s.status).toLowerCase()+(cur&&cur.id===s.id?' is-current':''),(s.status==='DONE'?'✓ ':cur&&cur.id===s.id?'● ':'○ ')+s.id+' · '+s.label);
+        const li=el(doc,'li','');const b=el(doc,'button','kmc-eco-queue-step is-'+String(s.status).toLowerCase()+(cur&&cur.id===s.id?' is-current':''),(s.status==='DONE'?'✓ ':cur&&cur.id===s.id?'● ':'○ ')+s.id.slice(4)+' · '+(ECO_QUEUE_LABEL[s.id]||s.label));
         b.type='button';b.dataset.ecoStep=s.id;b.dataset.ecoStatus=s.status;if(cur&&cur.id===s.id)b.setAttribute('aria-current','step');
         b.title=label[s.status]||s.status;
         b.addEventListener('click',()=>{st.selected=s.id;if(active()==='overview')rerender();else select('overview');paint();});
@@ -1175,7 +1178,7 @@
       const actionsBox=el(doc,'div','kmc-eco-validation-actions');
       const pause=el(doc,'button','kmc-v7-action',st.paused?'Reprendre':'Pause');pause.type='button';pause.dataset.ecoPause='';
       pause.addEventListener('click',()=>{st.paused=!st.paused;paint();});
-      const ok=el(doc,'button','kmc-v7-action kmc-eco-validate','Valider l’étape');ok.type='button';ok.dataset.ecoValidate='';
+      const ok=el(doc,'button','kmc-v7-action is-primary kmc-eco-validate','Valider l’étape');ok.type='button';ok.dataset.ecoValidate='';
       ok.disabled=!canValidate||st.paused;
       ok.addEventListener('click',()=>{
         if(active()!=='overview'){st.focusForm=true;select('overview');return;}
