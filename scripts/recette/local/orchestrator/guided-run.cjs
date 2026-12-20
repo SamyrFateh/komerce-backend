@@ -56,7 +56,7 @@ function attachKeys(ctl,{input=process.stdin,output=process.stdout}={}){
 
 // ---------------------------------------------------------------- registre des anomalies
 const SEVERITY=Object.freeze(['BLOQUANT','MAJEUR','MINEUR','INFO']);
-const INTEGRITY_KINDS=Object.freeze(['WRITE_OUTSIDE_WHITELIST','TARGET_MISMATCH','M06_TOUCHED','UNEXPECTED_WRITE']);
+const INTEGRITY_KINDS=Object.freeze(['WRITE_OUTSIDE_WHITELIST','TARGET_MISMATCH','TARGET_UNREACHABLE','M06_TOUCHED','UNEXPECTED_WRITE']);
 const FIX_BY_KIND=Object.freeze({
  JS_ERROR:'Corriger l\'exception JavaScript de l\'ecran (voir la pile en preuve) ; ajouter un test du composant concerne.',
  CONSOLE_ERROR:'Traiter l\'erreur console : cause applicative ou ressource manquante.',
@@ -83,6 +83,7 @@ function createAnomalies({dir=null,writeFile=fs.writeFileSync,rename=fs.renameSy
  function add({step='-',severity='MINEUR',kind,evidence='',fix=null,market='KM'}){
   if(!SEVERITY.includes(severity))throw new Error('ANOMALY_SEVERITY_UNKNOWN');
   if(!kind)throw new Error('ANOMALY_KIND_REQUIRED');
+  if(step&&typeof step==='object')step=step.id||step.kind||step.name||JSON.stringify(step).slice(0,80);
   const sev=INTEGRITY_KINDS.includes(kind)?'BLOQUANT':severity;
   const key=[step,kind,clip(evidence,160)].join('|');
   if(seen.has(key))return null;seen.add(key);

@@ -47,7 +47,9 @@ async function runGuidedEco(H){
  }
  // ----- integrite : cible, M06 -----
  async function integrity(where){
-  try{await H.targetCheck();}catch(e){anom.add({step:where,severity:'BLOQUANT',kind:'TARGET_MISMATCH',evidence:H.reasonOf(e)});ctl.stop('INTEGRITE:TARGET');}
+  // Une lenteur reseau (timeout) n'est pas une derive de cible : 3 essais espaces avant de conclure. Toute autre erreur = derive reelle -> arret integrite.
+  let last=null;for(let i=0;i<3;i++){try{await H.targetCheck();last=null;break;}catch(e){last=e;const r=String(H.reasonOf(e)||'');if(!/TIMEOUT|aborted|AbortError|ECONNRESET|fetch failed/i.test(r))break;await new Promise(z=>setTimeout(z,3000*(i+1)));}}
+  if(last){const r=String(H.reasonOf(last)||'');const transient=/TIMEOUT|aborted|AbortError|ECONNRESET|fetch failed/i.test(r);anom.add({step:where,severity:'BLOQUANT',kind:transient?'TARGET_UNREACHABLE':'TARGET_MISMATCH',evidence:r});ctl.stop(transient?'INTEGRITE:TARGET_UNREACHABLE':'INTEGRITE:TARGET');}
   try{if(!(await H.m06Unchanged())){anom.add({step:where,severity:'BLOQUANT',kind:'M06_TOUCHED',evidence:'compteur ou journal M06 modifie'});ctl.stop('INTEGRITE:M06');}}catch{}
   stopIfNeeded();
  }
