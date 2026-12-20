@@ -1182,16 +1182,20 @@
   }
 
   // Existing decision-policy UI, embedded without mounting a second workspace.
-  // Initial qualification is preview-only: it does not approve market opening.
+  // Owner decision (20/12/2026): the market manager approves the policy here (ECO.08) through the existing
+  // POST /decision-policy route; the server still enforces pricing.policy.set and the ECO attestations.
+  // Approving a policy never opens the market (ECO.09 stays a separate, server-controlled gesture).
   async function mountDecisionReview(options) {
-    const context = { ...options, reload: async () => {} };
+    const context = { ...options };
+    context.reload = async () => { if (!context.isCurrent()) return; context.root.replaceChildren(); await mountDecisionReview(options); };
     if (!context.requestedMarket || !context.isCurrent()) return;
     const originalFetch = context.fetch;
     context.fetch = (url, init) => {
       if (!context.isCurrent()) throw new Error('Périmètre économique obsolète.');
       const method = init?.method || 'GET';
-      if (method !== 'GET' && !(method === 'POST' && url === `${endpointFor(context)}/decision-policy/preview`)) {
-        throw new Error('Revue initiale : enregistrement non autorisé.');
+      const allowed = method === 'POST' && (url === `${endpointFor(context)}/decision-policy/preview` || url === `${endpointFor(context)}/decision-policy`);
+      if (method !== 'GET' && !allowed) {
+        throw new Error('Revue de politique : seule la politique de décision peut être enregistrée ici.');
       }
       return originalFetch(url, init);
     };
@@ -1203,12 +1207,6 @@
     feedback.setAttribute('role', 'status');
     context.root.appendChild(feedback);
     renderMarketDecision(context.root, context.ui, context.document, marketData, payload, context);
-    const form = context.root.querySelector('[data-market-decision-policy-form]');
-    if (form) {
-      const submit = form.querySelector('button[type="submit"]');
-      if (submit) { submit.disabled = true; submit.textContent = 'Validation complète à qualifier'; }
-      form.addEventListener('submit', event => { event.preventDefault(); event.stopPropagation(); });
-    }
     bind(context.root, context);
   }
 
