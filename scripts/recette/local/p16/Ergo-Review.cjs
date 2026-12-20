@@ -378,6 +378,7 @@ async function main(){
   let r;try{r=JSON.parse(fs.readFileSync(path.join(env.KOMERCE_RECIPE_CACHE,d,'report.json'),'utf8'));}catch{continue;}
   for(const po of POSTES){const st=(r.postes||[]).find(x=>x.poste===po.name);if(st&&st.state==='PASS'){const rows=(r.rows||[]).filter(x=>String(x.id).startsWith('ERGO.'+po.key+'.'));if(rows.length&&rows.every(x=>['PASS','NA'].includes(x.state)))acquired[po.key]={from:d,rows};}}
  }
+ for(const k of String(env.KOMERCE_P16_ERGO_REPLAY||'').split(',').filter(Boolean))acquired[k]=null;
  let report;
  try{report=await runReview({acquired:env.KOMERCE_P16_ERGO_REPLAY_ALL==='1'?{}:acquired,outDir:dir,base:'http://'+T0.http.host+':'+T0.http.port,db,vault,browser,profiles:parseProfiles(env.KOMERCE_P16_ERGO_PROFILES)});}
  finally{await browser.close().catch(()=>{});await db.end().catch(()=>{});}

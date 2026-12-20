@@ -29,6 +29,7 @@ function rules(){
   {id:'SHA_RUNTIME_PIN',re:/check\(version\?\.commit===expectedSha,'LOCAL_SHA_DRIFT'\);/g,to:"{const rt=process.env.KOMERCE_RECIPE_RUNTIME_SHA||expectedSha;check(version?.commit===rt,'LOCAL_SHA_DRIFT:attendu='+rt+' observe='+(version&&version.commit));}"},
   {id:'SHA_RUNTIME_PIN_AFTER',re:/check\(after\.commit===identity\.sha,'LOCAL_SHA_DRIFT'\);/g,to:"{const rt=process.env.KOMERCE_RECIPE_RUNTIME_SHA||identity.sha;check(after.commit===rt,'LOCAL_SHA_DRIFT:attendu='+rt+' observe='+(after&&after.commit));}"},
   {id:'CAMPAIGN_HTTP_RUNTIME_PIN',re:/v\?\.commit===identity\.sha&&v\.flags\?\.stripe_mode==='test','LOCAL_CAMPAIGN_HTTP_TARGET_DRIFT'\)/g,to:"v?.commit===(process.env.KOMERCE_RECIPE_RUNTIME_SHA||identity.sha)&&v.flags?.stripe_mode==='test','LOCAL_CAMPAIGN_HTTP_TARGET_DRIFT:fp='+(h&&h.target&&h.target.db_fingerprint)+'/'+identity.db_fingerprint+' env='+(h&&h.target&&h.target.identity&&h.target.identity.komerce_env)+' commit='+(v&&v.commit)+'/'+(process.env.KOMERCE_RECIPE_RUNTIME_SHA||identity.sha)+' stripe='+(v&&v.flags&&v.flags.stripe_mode))"},
+  {id:'ANY_HTTP_RUNTIME_PIN',re:/\.commit===identity\.sha\b/g,to:".commit===(process.env.KOMERCE_RECIPE_RUNTIME_SHA||identity.sha)"},
   {id:'RUNTIME_DIR',re:/'komerce-runtime-main-'\s*\+\s*(?:identity|x)\.sha\.slice\(0,\s*9\)/g,to:JSON.stringify(p.runtime).replace(/"/g,"'")},
   {id:'RUNTIME_DIR_PREFIX',re:/komerce-runtime-main-/g,to:'komerce-runtime-p16-'},
   {id:'CHECKPOINTS',re:/m06-permanent-/g,to:CHECKPOINT_PREFIX},
