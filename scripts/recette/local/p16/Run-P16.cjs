@@ -240,7 +240,7 @@ async function locNativeWrite({method,pathname,match,gesture,statuses=[200]}){
   const blockedBefore=report.networkBlocked.length;
   const [resp]=await Promise.all([page.waitForResponse(r=>r.url()===T.base+pathname&&r.request().method()===method&&t.used,{timeout:30000}),Promise.resolve().then(gesture)]);
   check(t.used&&report.networkBlocked.length===blockedBefore,'P16_LOC_TICKET_NOT_CONSUMED_EXACTLY');
-  check(statuses.includes(resp.status()),'P16_LOC_HTTP_'+resp.status());return resp;
+  if(!statuses.includes(resp.status())){let d=null;try{d=await resp.json();}catch{}const safe=v=>/^[A-Za-z][A-Za-z0-9_]{2,100}$/.test(v||'')?v:null;log('HTTP','LOC writer '+resp.status()+' '+[safe(d?.code),safe(d?.detail)].filter(Boolean).join(' '));}check(statuses.includes(resp.status()),'P16_LOC_HTTP_'+resp.status());return resp;
  }finally{if(cur.locTicket===t)cur.locTicket=null;}
 }
 
@@ -469,7 +469,7 @@ const mkCp=(id,ref,contract,proof,hash)=>({id,target:{db:T.db,fingerprint:storeD
 // ---------- snapshots ----------
 async function snapshot(){
  const {rows}=await db.query("SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname='public' ORDER BY tablename");
- const names=rows.map(x=>x.tablename).filter(n=>/^(economic_|market_|markets$|charges$|assignment_|membership_capabilities$|pricing_global_access_grants$|pricing_market_decision_policy_events$|relais$|providers$)/.test(n)||/audit/.test(n)||(STEPS.includes('P16.4-LOC')&&/^(orders$|order_|payment|local_stock|physical_offers$|product_market_|pickup|relay_|sav_|refund|wallet|inventory|parcel|shipment|purchase_order|purchase_lines$|hub_|international_|customs_|cash_|scans$|disputes$|transaction_documents$|client_notifications$|products$|product_skus$|financial_|finance_|accounting_)/.test(n)));
+ const names=rows.map(x=>x.tablename).filter(n=>/^(economic_|market_|markets$|charges$|assignment_|membership_capabilities$|pricing_global_access_grants$|pricing_market_decision_policy_events$|relais$|providers$)/.test(n)||/audit/.test(n)||(STEPS.includes('P16.4-LOC')&&/^(orders$|order_|recipients$|invoices$|payment|local_stock|physical_offers$|product_market_|pickup|relay_|sav_|refund|wallet|inventory|parcel|shipment|purchase_order|purchase_lines$|hub_|international_|customs_|cash_|scans$|disputes$|transaction_documents$|client_notifications$|products$|product_skus$|financial_|finance_|accounting_)/.test(n)));
  const out={};await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
  try{for(const n of names){check(/^[a-z0-9_]+$/.test(n),'P16_TABLE_NAME');
   const sql=/audit/.test(n)&&env.KOMERCE_P16_LOC_AUTO!=='1'?'SELECT count(*)::text AS count,\'\'::text AS hash FROM public."'+n+'"':'SELECT count(*)::text AS count,md5(coalesce(string_agg(h,\',\' ORDER BY h),\'\')) AS hash FROM (SELECT md5(to_jsonb(t)::text) AS h FROM public."'+n+'" t) x';
