@@ -25,6 +25,11 @@ const exact=(b,want)=>equal(b,want);
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const {runNativeStep,canResume,journalProof}=require('./native-checkpoint.cjs');
 const {openStorefrontCheckout,verifiedRelayLabel}=require('./native-storefront.cjs');
+// Observe the storefront's own GET instead of issuing a competing APIRequestContext GET.
+function isNativeRelayRead(r){
+ const u=new URL(r.url());
+ return r.method()==='GET'&&u.origin===BASE&&u.pathname==='/api/relais'&&(!u.search||u.search==='?market=KM');
+}
 async function createJourney(H,p,mid){
  const c=()=>H.corr(p.key),set=v=>{
   const delta={};for(const [k,value] of Object.entries(v)){if(value==null)continue;const current=c()[k];if(current!==undefined&&current!==null){if(!equal(current,value))throw new H.Blocked('P16_LOC_NATIVE_STATE_CONFLICT_'+k);}else delta[k]=value;}
@@ -90,15 +95,15 @@ async function createJourney(H,p,mid){
    for(let i=0;i<await axes.count();i++){const a=axes.nth(i),key=await a.getAttribute('data-axis-key'),k=Object.keys(combo).find(z=>z.toLowerCase()===key.toLowerCase());need(k!==undefined,'VARIANT_AXIS');const choice=a.locator('button[data-option-state="AVAILABLE"][data-option-value='+JSON.stringify(String(combo[k]))+']');need(await choice.count()===1,'VARIANT_UNAVAILABLE');if(await choice.getAttribute('aria-pressed')!=='true')await click(null,choice);}
    H.log('AUTO','LOC_BUY : variantes exactes et panier quantite 1');const add=page.locator('#k-add-cart-btn'),badge=page.locator('#k-modal-cart-badge');need(await add.isEnabled()&&Number(await badge.innerText().catch(()=>0))===0,'CART_NOT_CLEAN');await click(null,add);await page.waitForFunction(()=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)===1);
    H.log('AUTO','LOC_BUY : panier confirme, ouverture checkout');
-   const quoteBaseline=await H.snapshot();let quote=null,latest=0;const requests=new Map(),diag={requests:0,responses:[],failed:[],confirm:null};
+   const quoteBaseline=await H.snapshot();let quote=null,latest=0,relayRows=null;const requests=new Map(),diag={requests:0,responses:[],failed:[],relays:[],confirm:null};
    const isPreview=r=>r.url()===BASE+'/api/orders/preview'&&r.method()==='POST';
    const trackPreview=r=>{if(!isPreview(r))return;let b=null;try{b=r.postDataJSON();}catch{}const matched=checkoutMatches(b,f,null)&&b.relais_id===relayId;const seq=++diag.requests;requests.set(r,{seq,matched});if(matched){latest=seq;quote=null;}};
-   const trackFailed=r=>{if(!isPreview(r))return;diag.failed.push({seq:requests.get(r)?.seq||null,reason:String(r.failure()?.errorText||'failed').slice(0,100)});};
-   const capture=async r=>{const req=r.request();if(!isPreview(req))return;const x=requests.get(req);let d=null;try{d=await r.json();}catch{}const status=r.status();const info={seq:x?.seq||null,matched:x?.matched===true,status,code:String(d?.code||'').slice(0,100),reason:String(d?.reason||'').slice(0,100),error:String(d?.error||'').slice(0,160)};diag.responses.push(info);H.log('HTTP','LOC_BUY : calcul natif '+status+(info.code?' '+info.code:'')+(info.error?' — '+info.error:''));if(x?.matched&&x.seq===latest&&r.ok())quote=d;};
+   const trackFailed=r=>{if(isNativeRelayRead(r)){diag.relays.push({error:String(r.failure()?.errorText||'failed').slice(0,100)});return;}if(!isPreview(r))return;diag.failed.push({seq:requests.get(r)?.seq||null,reason:String(r.failure()?.errorText||'failed').slice(0,100)});};
+   const capture=async r=>{const req=r.request();if(isNativeRelayRead(req)){let d=null;try{d=await r.json();}catch{}const rows=Array.isArray(d)?d:(d?.relais||d?.data);diag.relays.push({status:r.status(),rows:Array.isArray(rows)?rows.length:null});relayRows=r.ok()&&Array.isArray(rows)?rows:null;return;}if(!isPreview(req))return;const x=requests.get(req);let d=null;try{d=await r.json();}catch{}const status=r.status();const info={seq:x?.seq||null,matched:x?.matched===true,status,code:String(d?.code||'').slice(0,100),reason:String(d?.reason||'').slice(0,100),error:String(d?.error||'').slice(0,160)};diag.responses.push(info);H.log('HTTP','LOC_BUY : calcul natif '+status+(info.code?' '+info.code:'')+(info.error?' — '+info.error:''));if(x?.matched&&x.seq===latest&&r.ok())quote=d;};
    page.on('request',trackPreview);page.on('requestfailed',trackFailed);page.on('response',capture);H.cur.locPreview={actorId:scope.user_id,match:b=>checkoutMatches(b,f,null)};
    try{
     await openStorefrontCheckout({page,click,sleep:H.sleep,log:m=>H.log('AUTO','LOC_BUY : '+m)});H.log('AUTO','LOC_BUY : relais exact');const summary=page.locator('#ck-relais-summary');await summary.waitFor({state:'visible'});
-    const publicRelays=await page.request.get('/api/relais?market=KM'),relayData=await publicRelays.json();const name=verifiedRelayLabel(Array.isArray(relayData)?relayData:(relayData.relais||relayData.data),{id:relayId,name:f.relay_name,market:'KM'});need(publicRelays.ok()&&name,'RELAY_PUBLIC_IDENTITY_NOT_UNIQUE');H.log('AUTO','LOC_BUY : relais public exact '+name);if(!(await summary.innerText()).includes(name)||(!diag.requests&&!quote)){H.log('AUTO','LOC_BUY : validation native du relais exact');await click(null,summary);const picker=page.locator('.ck-relais-overlay.is-open');await picker.waitFor({state:'visible'});const match=async()=>String(await picker.locator('.ck-relais-auto-name').innerText().catch(()=>'' )).trim()===name;for(const island of await picker.locator('button[data-ile]').allTextContents()){if(await match())break;await click(null,picker.locator('button[data-ile]').filter({hasText:island}).first());}need(await match(),'RELAY_NOT_SELECTABLE');await click(null,picker.locator('.ck-relais-sheet-cta'));}
+    for(let t=0;t<60&&!relayRows;t++)await H.sleep(250);const name=verifiedRelayLabel(relayRows,{id:relayId,name:f.relay_name,market:'KM'});if(!name){H.log('FAIL UI','LOC_BUY : lecture relais native '+JSON.stringify(diag));throw Error('P16_LOC_RELAY_PUBLIC_IDENTITY_NOT_PROVEN');}H.log('AUTO','LOC_BUY : relais public exact '+name);if(!(await summary.innerText()).includes(name)||(!diag.requests&&!quote)){H.log('AUTO','LOC_BUY : validation native du relais exact');await click(null,summary);const picker=page.locator('.ck-relais-overlay.is-open');await picker.waitFor({state:'visible'});const match=async()=>String(await picker.locator('.ck-relais-auto-name').innerText().catch(()=>'' )).trim()===name;for(const island of await picker.locator('button[data-ile]').allTextContents()){if(await match())break;await click(null,picker.locator('button[data-ile]').filter({hasText:island}).first());}need(await match(),'RELAY_NOT_SELECTABLE');await click(null,picker.locator('.ck-relais-sheet-cta'));}
     H.log('AUTO','LOC_BUY : cash relais et montant natif');const cash=page.locator('input[name="payment_mode"][value="cash_relais"]');need(await cash.count()===1,'CASH_NOT_AVAILABLE');if(!(await cash.isChecked())){need(await cash.isEnabled(),'CASH_RADIO_DISABLED');await humanCheck(null,cash);}
     const confirm=page.locator('#btn-confirm-order');let ready=false;
     for(let t=0;t<60;t++){if(quote&&await confirm.count()===1&&await confirm.isVisible()&&await confirm.isEnabled()){ready=true;break;}await H.sleep(250);}
@@ -135,4 +140,4 @@ async function createJourney(H,p,mid){
  }
  return {purchase,pickup,sav};
 }
-module.exports={allowedTransition,checkoutMatches,canResume,journalProof,createJourney};
+module.exports={allowedTransition,checkoutMatches,canResume,journalProof,createJourney,isNativeRelayRead};
