@@ -77,6 +77,8 @@ function digest(r,registry=ADAPTERS){
   '- Scénarios physiques exécutés : '+r.summary.physicalCasesTotal,
   '- Domaines partiellement étalonnés : '+r.summary.partialPhysicalDomains+'/8',
   '- Domaines entièrement certifiés : 0/8',
+  ...(r.sourceDiscovery.calibration?.retired||[]).map(x=>
+   '- '+x.ids.join(', ')+': '+x.status+' (NON CERTIFIÉ)'),
   '- Dénominateur des invariants contrôlés : NON MESURÉ (jalon G2)','',
   '## Épreuves physiques individuelles','',
   '| Scénario | Domaine | Verdict | Preuve sur clone |','|---|---|---|---|',

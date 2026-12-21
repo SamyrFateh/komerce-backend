@@ -29,6 +29,7 @@ function humanDigest(r){
   '','### Exécutions retenues et justification','',
   ...d.calibration.selected.map(x=>'- '+x.id+' : '+x.selectionReason+
    ' (preuves source : '+JSON.stringify(x.ownerEvidence)+')'),
+  ...(d.calibration.retired||[]).map(x=>'- '+x.ids.join(', ')+' : '+x.status),
   '','### Contrat de prudence','',
   '- Le classement est heuristique : aucun résultat statique ne prouve la route ou le bug.',
   '- Une paire sans adaptateur reste candidate en attente ; jamais exécutée avec un oracle inventé.',
@@ -37,14 +38,26 @@ function humanDigest(r){
  ];
  return lines.join('\n')+'\n';
 }
-function validateDiscovery(d,sha){
+function validateDiscovery(d,sha,{sourceOnly=false}={}){
+ const retired=d?.calibration?.retired||[];
+ const validRetirement=Array.isArray(retired)&&retired.length===1&&
+  retired[0].domain==='finance'&&
+  retired[0].status==='ADAPTER_RETIRED_REQUIRES_NEW_PHYSICAL_ORACLE'&&
+  retired[0].ids?.join('|')==='FIN-REFUND-BA|FIN-REFUND-AB'&&
+  retired[0].ownerEvidence?.facade==='services/payment-paypal.js'&&
+  retired[0].ownerEvidence?.authority==='services/paypal-refund-authority.js'&&
+  ['facadeHash','authorityHash'].every(k=>/^[a-f0-9]{64}$/.test(retired[0].ownerEvidence[k]))&&
+  !d.calibration.selected?.some(x=>x.domain==='finance'||retired[0].ids.includes(x.id));
+ if(!Array.isArray(retired)||(retired.length&&(!sourceOnly||!validRetirement)))
+  throw Error('V29_SELECTION_TOOL_ERROR: retired calibration is not a physical proof');
  if(d?.contract!=='komerce-metadata-driven-selection/v29'||d.sha!==sha||
   !/^[a-f0-9]{64}$/.test(d.selectionHash||'')||
   d.pairs?.equivalenceClasses<1||
   d.pairs?.reviewQueue?.length!==d.pairs.equivalenceClasses||
   d.inventory?.summary?.candidateWrites<1||
   d.rules?.count!==7||
-  !Array.isArray(d.calibration?.selected)||d.calibration.selected.length<1||
+  !Array.isArray(d.calibration?.selected)||
+  (d.calibration.selected.length<1&&!validRetirement)||
   d.calibration.selected.length>4||
   !/^[a-f0-9]{64}$/.test(d.calibration.hash||'')||
   d.calibration.selected.some(x=>!x.ownerEvidence)||
@@ -57,9 +70,9 @@ async function run(argv=process.argv.slice(2),env=process.env,deps={}){
  const usesData=['data','full','physical'].includes(options.mode);
  if(usesData)assertLocalTestTarget(env); // reject Railway/production before scan
  const source=await (deps.sourceScan||fromRepo)({
-  maxCases:options.maxCases,domains:options.domains});
+  maxCases:options.maxCases,domains:options.domains,sourceOnly:options.mode==='quick'});
  const expectedSha=deps.sha||source.sha;
- validateDiscovery(source,expectedSha);
+ validateDiscovery(source,expectedSha,{sourceOnly:options.mode==='quick'});
  const v28Deps={...deps,sha:expectedSha,
   freeze:({maxCases,domains})=>{
    if(source.calibration.budget!==maxCases||
@@ -96,6 +109,7 @@ async function run(argv=process.argv.slice(2),env=process.env,deps={}){
   unpairedTables:source.summary.singleWriterOrUnpairedTables,
   executed:merged.physical?.cases.map(x=>x.id)||[],
   unexecutableHypotheses:source.summary.priorityUnexecutable,
+  retiredCalibrations:source.calibration.retired||[],
   missingDomains:merged.summary.domainsNotPhysicallyCovered,
   reportDirectory:directory,
   productionFixProven:false};

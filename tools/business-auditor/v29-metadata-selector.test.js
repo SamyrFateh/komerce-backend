@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {scenarioEvidence,domainForTable}=require('./v29-metadata-selector');
+const {scenarioEvidence,domainForTable,retiredFinanceEvidence}=require('./v29-metadata-selector');
 const {validateDiscovery,humanDigest}=require('./v29-unified-discovery');
 const sha='12'.repeat(20),rank='af'.repeat(32);
 const source=()=>({
@@ -69,4 +69,34 @@ test('single report Markdown uses the persisted sourceDiscovery payload',()=>{
  assert.match(md,/ADAPTATEUR ET ORACLE À DÉVELOPPER/);
  assert.match(md,/OWNER_GRAPH/);
  assert.match(md,/refunds/);
+});
+
+test('durable authority retires only the historical finance recipes in source-only mode',()=>{
+ const files={
+  'services/payment-paypal.js':"return require('./paypal-refund-authority').refundPaypalOrder(args);",
+  'services/paypal-refund-authority.js':[
+   'const intent = await reserveRefundIntent(', 'await claimRefundIntent(',
+   'providerRequestKey: claimed.providerRequestKey', 'await markUnknown(',
+   'await reconcileRefundIntent(', 'await recordExternalRefund(client,',
+   'FOR UPDATE OF o,i', "env.FINANCE_DURABLE_REFUNDS_ENABLED !== '1'"].join(' ')
+ };
+ const paths=Object.keys(files),read=p=>files[p],ranking={...source(),rank:[]};
+ const evidence=retiredFinanceEvidence(paths,read);
+ assert.ok(evidence);
+ const calibration=scenarioEvidence(inventory(),ranking,{retiredFinance:evidence});
+ assert.deepEqual(calibration.selected.map(x=>x.id),['LOG-PARCEL-NOMINAL','LOG-PARCEL-CANCELLED']);
+ assert.deepEqual(calibration.retired[0].ids,['FIN-REFUND-BA','FIN-REFUND-AB']);
+ assert.throws(()=>scenarioEvidence(inventory(),ranking),/writer no longer present/);
+ assert.throws(()=>scenarioEvidence({...inventory(),writes:[]},ranking,{retiredFinance:evidence}),/writer no longer present: logistics/);
+ const report={contract:'komerce-metadata-driven-selection/v29',sha,selectionHash:rank,
+  pairs:{equivalenceClasses:1,reviewQueue:[{}]},inventory:{summary:{candidateWrites:10}},
+  rules:{count:7},calibration,summary:{requiresNewAdapterForFullCoverage:true}};
+ assert.doesNotThrow(()=>validateDiscovery(report,sha,{sourceOnly:true}));
+ assert.throws(()=>validateDiscovery(report,sha),/not a physical proof/);
+ const forged={...report,calibration:{...calibration,selected:[
+  ...calibration.selected,{id:'FIN-REFUND-BA',domain:'finance',ownerEvidence:evidence}]}};
+ assert.throws(()=>validateDiscovery(forged,sha,{sourceOnly:true}),/not a physical proof/);
+ files['services/paypal-refund-authority.js']=files['services/paypal-refund-authority.js'].replace('await claimRefundIntent(','');
+ assert.equal(retiredFinanceEvidence(paths,read),null);
+ assert.equal(retiredFinanceEvidence(paths.slice(0,1),read),null);
 });

@@ -35,7 +35,21 @@ function domainForTable(table,category,declared=[]){
  const d=x.find(v=>map[v]);
  return d?map[d]:'unclassified';
 }
-function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics']}={}){
+// The old direct PayPal writer was replaced by the durable intent authority.
+ // This is source evidence of adapter retirement, NOT a refund/concurrency proof.
+function retiredFinanceEvidence(paths,read){
+ const facade='services/payment-paypal.js',authority='services/paypal-refund-authority.js';
+ if(!paths.includes(facade)||!paths.includes(authority))return null;
+ const wrapper=read(facade),owner=read(authority);
+ if(!wrapper.includes("return require('./paypal-refund-authority').refundPaypalOrder(args);")||
+  !['const intent = await reserveRefundIntent(', 'await claimRefundIntent(',
+   'providerRequestKey: claimed.providerRequestKey', 'await markUnknown(',
+   'await reconcileRefundIntent(', 'await recordExternalRefund(client,',
+   'FOR UPDATE OF o,i', "env.FINANCE_DURABLE_REFUNDS_ENABLED !== '1'"]
+   .every(anchor=>owner.includes(anchor)))return null;
+ return {facade,authority,facadeHash:sha(wrapper),authorityHash:sha(owner)};
+}
+function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'],retiredFinance=null}={}){
  if(!Number.isInteger(maxCases)||maxCases<1||maxCases>4||
   !Array.isArray(domains)||!domains.length||domains.some(x=>!['finance','logistics'].includes(x))||
   new Set(domains).size!==domains.length)error('invalid physical budget/domain filter');
@@ -61,7 +75,11 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
  ];
  // Fail closed when a previously grounded recipe stops matching the actual
  // writer/source, rather than silently trusting old recipe IDs.
- const eligible=all.filter(x=>domains.includes(x.domain));
+ const requested=all.filter(x=>domains.includes(x.domain));
+ const retired=requested.filter(x=>!x.source&&x.domain==='finance'&&retiredFinance)
+  .map(x=>({domain:x.domain,ids:x.ids,status:'ADAPTER_RETIRED_REQUIRES_NEW_PHYSICAL_ORACLE',
+   ownerEvidence:retiredFinance}));
+ const eligible=requested.filter(x=>!retired.some(r=>r.domain===x.domain));
  if(eligible.some(x=>!x.source))
   error('calibrated owner writer no longer present: '+
    eligible.filter(x=>!x.source).map(x=>x.domain).join(','));
@@ -78,15 +96,16 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
   negatives=recipes.filter(r=>r.expect==='BUSINESS_VIOLATION');
  const selected=[...positives,...negatives].slice(0,maxCases);
  const seal=sha(stable({sourceRankingHash:ranking.rankHash,
-  selected:selected.map(r=>({id:r.id,evidence:r.ownerEvidence,expected:r.expect}))}));
+  selected:selected.map(r=>({id:r.id,evidence:r.ownerEvidence,expected:r.expect})),
+  ...(retired.length?{retired}:{})}));
  return {contract:'komerce-owner-grounded-calibrated-recipe-selection/v29',
   mode:'SOURCE_DISCOVERED_OWNER_ANCHORED_RECIPES',
   rankHash:ranking.rankHash,hash:seal,considered:recipes.length,
-  budget:maxCases,selected,unselected:recipes.filter(x=>!selected.some(y=>y.id===x.id)),
+  budget:maxCases,selected,retired,unselected:recipes.filter(x=>!selected.some(y=>y.id===x.id)),
   limits:'Only exact independently reviewed financial/logistics adapters are executable. No arbitrary writer pair is safe to run without fixture and oracle.'};
 }
 function prepare({paths,read,inventory,rules=RULES,maxCases=4,
- domains=['finance','logistics'],sha:commit}){
+ domains=['finance','logistics'],sourceOnly=false,sha:commit}){
  if(!Array.isArray(paths)||typeof read!=='function'||
   !/^[a-f0-9]{40}$/.test(commit||''))error('incomplete source provenance');
  const inv=inventory||buildWriterInventory(ROOT,{paths});
@@ -127,7 +146,8 @@ function prepare({paths,read,inventory,rules=RULES,maxCases=4,
    physicalStatus:'NO_TWO_WRITER_PAIR_OR_CALIBRATED_ADAPTER',
    hypothesis:'SINGLE_TABLE_SOURCE_REVIEW_NOT_CONFIRMED_BUG'}))
   .sort((a,b)=>b.sqlOccurrences-a.sqlOccurrences||a.table.localeCompare(b.table));
- const calibration=scenarioEvidence(inv,priority,{maxCases,domains});
+ const calibration=scenarioEvidence(inv,priority,{maxCases,domains,
+  retiredFinance:sourceOnly?retiredFinanceEvidence(paths,read):null});
  const qualifiedPhysicalCases=new Set(calibration.selected.map(x=>x.id));
  const evidence={
   contract:'komerce-metadata-driven-selection/v29',sha:commit,
@@ -147,6 +167,7 @@ function prepare({paths,read,inventory,rules=RULES,maxCases=4,
    physicalCalibrationsRunnable:qualifiedPhysicalCases.size,
    requiresNewAdapterForFullCoverage:true,
    domainsWithoutPhysicalAdapters:[
+    ...calibration.retired.map(x=>x.domain),
     'sourcing','pricing','catalogue','orders','inventory','authorization'
    ]
   },
@@ -165,6 +186,7 @@ function fromRepo(options={}){
  const cp=require('node:child_process');
  const commit=cp.execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
  return prepare({paths,read,inventory:inv,sha:commit,
-  maxCases:options.maxCases||4,domains:options.domains||['finance','logistics']});
+  maxCases:options.maxCases||4,domains:options.domains||['finance','logistics'],
+  sourceOnly:options.sourceOnly===true});
 }
-module.exports={domainForTable,scenarioEvidence,prepare,fromRepo};
+module.exports={domainForTable,scenarioEvidence,prepare,fromRepo,retiredFinanceEvidence};
