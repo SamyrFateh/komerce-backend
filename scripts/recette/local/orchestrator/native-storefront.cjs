@@ -19,4 +19,12 @@ async function openStorefrontCheckout({page,click,sleep,log=()=>{}}){
  log('checkout natif '+(target===CART.drawer?'drawer':'side-cart'));await click(null,page.locator(target));
  await page.locator(CART.checkout).waitFor({state:'visible',timeout:15000});return target===CART.drawer?'drawer':'side';
 }
-module.exports={openStorefrontCheckout,CART};
+// Exact storefront display projection (b-checkout.js getRelayDisplayName). It is
+// never a business identifier: require one unique public row with the pinned UUID.
+function relayDisplayName(value){const raw=String(value||'').trim();return raw.replace(/\s+\d{10,}(?:-[a-z0-9-]+)?$/i,'').trim()||raw;}
+function verifiedRelayLabel(rows,{id,name,market}){
+ const label=relayDisplayName(name);if(!Array.isArray(rows)||!label)return null;
+ const matching=rows.filter(r=>relayDisplayName(r.name||r.nom)===label);
+ return matching.length===1&&matching[0].id===id&&matching[0].market_code===market&&String(matching[0].name||matching[0].nom||'').trim()===String(name||'').trim()?label:null;
+}
+module.exports={openStorefrontCheckout,CART,relayDisplayName,verifiedRelayLabel};

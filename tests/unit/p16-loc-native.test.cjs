@@ -50,3 +50,10 @@ test('native storefront checkout follows visible side cart or drawer without clo
  const direct=simulate([CART.header],(s,v)=>{if(s===CART.header)v.add(CART.checkout);});assert.equal(await openStorefrontCheckout(direct.options),'header');assert.deepEqual(direct.clicks,[CART.header]);
  const absent=simulate([],done);await assert.rejects(openStorefrontCheckout(absent.options),/CART_ACCESS_UNAVAILABLE/);assert.deepEqual(absent.clicks,[]);
 });
+
+test('relay display suffix is projected only for the unique exact public UUID and market',()=>{
+ const {relayDisplayName,verifiedRelayLabel}=require('../../scripts/recette/local/orchestrator/native-storefront.cjs');
+ const relay={id:'c75ab380-23c4-46a1-9104-8d22456580e6',name:'IT Hub Relais 1785147404083-cxpu23',market_code:'KM'},scope={id:relay.id,name:relay.name,market:'KM'};
+ assert.equal(relayDisplayName(relay.name),'IT Hub Relais');assert.equal(verifiedRelayLabel([relay],scope),'IT Hub Relais');
+ assert.equal(verifiedRelayLabel([{...relay,id:'wrong'}],scope),null);assert.equal(verifiedRelayLabel([{...relay,market_code:'CM'}],scope),null);assert.equal(verifiedRelayLabel([relay,{...relay,id:'other',name:'IT Hub Relais 1785147404088-z1'}],scope),null);assert.equal(verifiedRelayLabel([{...relay,name:'IT Hub Relais'}],scope),null);
+});
