@@ -22,6 +22,7 @@ const RULES=Object.freeze({
  XR_RELAIS:{actor:'operator',tables:{relais:{insert:ONE}}},
  XR_PRICE:{actor:'operator',tables:{product_market_price_drafts:{insert:[0,1],update:true},product_market_price_draft_events:{insert:ANY}}},
  ECO_POLICY:{actor:'operator',tables:{pricing_market_decision_policy_events:{insert:ONE}}},
+ XR_BUDGET:{actor:'admin',tables:{economic_cost_budget_revisions:{insert:[1,2]}}},
  ECO_MARKET_OPEN:{actor:'admin',tables:{markets:{insert:NONE,update:true},market_operating_assignments:{insert:NONE,update:true},assignment_memberships:{insert:NONE,update:true},membership_capabilities:{insert:NONE,update:true},assignment_capability_ceiling:{insert:NONE,update:true}}},
  READ_ONLY:{actor:'any',tables:{}}
 });
@@ -51,6 +52,7 @@ function browserWriteAllowed({method,pathname,armed=[],code=CODE}){
  if(['GET','HEAD','OPTIONS'].includes(method))return {allow:true};
  if(method==='POST'&&pathname===PRICING+code+'/decision-policy'&&armed.includes('XR_POLICY'))return {allow:true,kind:'XR_POLICY'};
  if(method==='POST'&&pathname===MARKETS+code+'/lifecycle'&&armed.includes('XR_LIFECYCLE'))return {allow:true,kind:'XR_LIFECYCLE'};
+ if(method==='POST'&&/^\/api\/admin\/workspaces\/pricing\/market\/[A-Z]{2}\/cost-centers\/posts\/[0-9a-f-]{36}\/budget-revisions$/.test(pathname)&&pathname.startsWith(PRICING+code+'/')&&armed.includes('XR_BUDGET'))return {allow:true,kind:'XR_BUDGET'};
  // ECO.11 : previsualisation non persistante (read_only, persisted=false verifies) ; autorisee seulement pendant le geste arme
  if(method==='POST'&&pathname===PRICING+code+'/decision-policy/preview'&&armed.includes('XR_PREVIEW'))return {allow:true,kind:'XR_PREVIEW'};
  return {allow:false,reason:'P16_ECO_OPEN_WRITE_NOT_ALLOWED'};
@@ -234,8 +236,31 @@ async function runEcoOpenProof(io,{code=CODE,lab=false}={}){
    add('ECO.11',ok?'PASS':'FAIL',ok?{detail:{market:code,preview:'persisted=false, read_only=true, PG inchange',channel:io.ui.channel}}:{reason:'P16_XR_ECO11_PREVIEW_NOT_PROVEN',detail:{status:r.status,persisted:r.persisted,read_only:r.read_only,changed}});
   }
  }catch(e){add('ECO.11','FAIL',{reason:(e&&e.p16)||String(e&&e.message||e).slice(0,160)});}
- // ECO.10 (ajustement budgetaire post-ouverture) exige une structure de couts XR (centre, poste, budget v1) : hors perimetre de la sequence XR, reserve explicite
- add('ECO.10','RESERVE',{reason:'P16_XR_ECO10_REQUIRES_COST_STRUCTURE',detail:{market:code,note:'ouverture XR prouvee (ECO.09) ; ajustement post-ouverture non joue sans structure de couts XR'}});
+ // ---- 5c. ECO.10 sur XR : ajustement de budget APRES ouverture (revision >= 2) sur un poste canonique existant de XR, formulaire natif, profil admin ----
+ try{
+  const o9=rows.filter(r=>r.kind==='ECO.09').pop();
+  if(!(o9&&['PASS','ACQUIS'].includes(o9.state))||halt.tripped())add('ECO.10','NOT_EXECUTED',{reason:'P16_XR_PREREQ_ECO.09'});
+  else{
+   const post=(await io.pg("SELECT po.id,po.label,f.label AS family_label,c.label AS center_label FROM economic_cost_posts po JOIN economic_cost_families f ON f.id=po.family_id JOIN economic_cost_centers c ON c.id=f.center_id WHERE c.market_id=$1 ORDER BY c.code,f.code,po.code LIMIT 1",[m.id]))[0];
+   if(!post)add('ECO.10','RESERVE',{reason:'P16_XR_NO_COST_POST'});
+   else{
+    const revs=async()=>(await io.pg("SELECT b.revision,b.amount_native::text AS amount,b.currency,b.recorded_at>(SELECT min(occurred_at) FROM market_delegation_audit a WHERE a.market_id=$2 AND a.action='MARKET_LIFECYCLE_CHANGED' AND a.payload_after->>'lifecycle_status'='ACTIVE') AS after_opening FROM economic_cost_budget_revisions b WHERE b.post_id=$1 ORDER BY b.revision",[post.id,m.id]));
+    let rv=await revs();
+    if(rv.some(r=>r.revision>=2&&r.after_opening===true))add('ECO.10','ACQUIS',{detail:{post:post.label,revisions:rv}});
+    else{
+     const c=await io.confirm(id('ECO.10'),'Ajuster le budget du poste "'+post.label+'" du marche '+code+' apres ouverture (revision '+(rv.length?rv.length+1:'1 puis 2')+') ?');
+     if(c!=='confirm')add('ECO.10','NOT_EXECUTED',{reason:c==='stop'?'P16_OPERATOR_STOP':'P16_OPERATOR_SKIP'});
+     else{
+      const n=rv.length>=1?1:2;
+      const g=await guarded('XR_BUDGET','admin',async()=>io.ui.budgetRevise(post,n));
+      rv=await revs();const last=rv[rv.length-1];
+      const ok=last&&last.revision>=2&&last.after_opening===true;
+      add('ECO.10',ok?'PASS':'FAIL',ok?{detail:{market:code,post:post.label,revision:last.revision,amount:last.amount,currency:last.currency,afterOpening:true,channel:io.ui.channel,tables:Object.entries(g.delta).filter(([,d])=>d.changed).map(([t,d])=>t+':'+d.dCount)}}:{reason:'P16_XR_ECO10_ADJUSTMENT_NOT_AFTER_OPENING',detail:{revisions:rv}});
+     }
+    }
+   }
+  }
+ }catch(e){add('ECO.10','FAIL',{reason:(e&&e.p16)||String(e&&e.message||e).slice(0,160)});}
  // ---- 6. garde-fous : cloisonnement du compte sur CM/CG (jamais XR comme « autre marche »), vues Groupe ----
  try{
   const f0=await io.foreign(),b=await io.snapshot(),res=[];
@@ -281,6 +306,12 @@ function makeRunnerIO(H,{code=CODE,policyFile=null}={}){
   ui:{channel:'Chromium natif',
    async approvePolicy(params){await as('operator');H.cur.market=code;let pf;try{pf=await EC.openEcoPolicyForm(H,p,params);}catch(e){await H.failShot('XR.ECO08');try{const r=await raw('operator','GET',PRICING+code);H.log('PREUVE','HTTP GET '+PRICING+code+' -> '+r.status+' preparation_only='+(r.body&&r.body.preparation_only)+' can_manage_decision_policy='+(r.body&&r.body.access&&r.body.access.can_manage_decision_policy)+' capabilities='+JSON.stringify(r.body&&r.body.capabilities));const d=await raw('operator','GET',PRICING+code+'/decision');H.log('PREUVE','HTTP GET '+PRICING+code+'/decision -> '+d.status+' '+JSON.stringify(d.body&&(d.body.code||d.body.error)||'').slice(0,160));const q=await H.db.query("SELECT mc.capability FROM markets m JOIN market_operating_assignments a ON a.market_id=m.id AND a.status='ACTIVE' JOIN assignment_memberships am ON am.assignment_id=a.id AND am.status='ACTIVE' JOIN users u ON u.id=am.user_id AND lower(u.email)=lower($2) JOIN membership_capabilities mc ON mc.membership_id=am.id AND mc.revoked_at IS NULL JOIN assignment_capability_ceiling acc ON acc.assignment_id=a.id AND acc.capability=mc.capability AND acc.revoked_at IS NULL WHERE m.code=$1 AND mc.capability LIKE 'pricing.%' ORDER BY 1",[code,opEmail]);H.log('PREUVE','PG capacites pricing effectives du responsable sur '+code+' : '+q.rows.map(x=>x.capability).join(','));}catch(x){H.log('RESERVE','preuve diagnostic indisponible : '+String(x&&x.message).slice(0,120));}throw e;}H.guardState.armed.push('XR_POLICY');
     try{return await H.submit(pf,'Enregistrer la nouvelle politique',/\/decision-policy$/);}finally{H.guardState.armed=H.guardState.armed.filter(x=>x!=='XR_POLICY');}},
+   async budgetRevise(post,n){await as('admin');H.cur.market=code;const UI=require('./Lots-P16.cjs')._ui;H.guardState.armed.push('XR_BUDGET');
+    try{const out=[];for(let i=0;i<n;i++){const {F,detail}=await UI.openPost(H,p,{center_label:post.center_label,family_label:post.family_label,label:post.label});const f=await UI.formByTitle(detail,F,'Réviser le budget');
+      if(!(await f.isVisible())){const anc=f.locator('xpath=ancestor::details[1]');if(await anc.count())await H.unfold(anc);}
+      await f.locator('[name=amountNative]').fill(i===0?'1200':'1500');await UI.fillIf(f.locator('[name=currency]'),'EUR');await f.locator('[name=reason]').fill('RECETTE-FICTIF XR ajustement budgetaire apres ouverture (ECO.10) '+(i+1));
+      out.push(await H.submit(f,'Valider le budget',UI.BRE));}return out;}
+    finally{H.guardState.armed=H.guardState.armed.filter(x=>x!=='XR_BUDGET');}},
    async previewPolicy(params){await as('operator');H.cur.market=code;const pf=await EC.openEcoPolicyForm(H,p,params);H.guardState.armed.push('XR_PREVIEW');try{
     const b=pf.locator('[data-pricing-action=preview-decision-policy]');if(!(await b.count())||await b.first().isDisabled()){await H.failShot('XR.ECO11');throw Object.assign(new Error('P16_XR_PREVIEW_ACTION_ABSENT'),{p16:'P16_XR_PREVIEW_ACTION_ABSENT'});}
     const [r]=await Promise.all([H.page().waitForResponse(x=>x.request().method()==='POST'&&/\/decision-policy\/preview$/.test(new URL(x.url()).pathname),{timeout:30000}),b.first().click()]);let j=null;try{j=await r.json();}catch{}
