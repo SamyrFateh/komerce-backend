@@ -928,7 +928,7 @@ async function run4Loc(H){
    }else emit('LOC_GESTURES','NOT_EXECUTED',{reason:H.MODE==='readback'?'READBACK_NO_WRITE':'P16_LOC_WRITE_NOT_AUTHORIZED'});
    // cas negatifs (base inchangee) : jamais en readback pur
    if(H.MODE!=='readback')await locNegatives(H,p,mid,emit);
-  }catch(e){emit('PRECONDITION',e.blocked?'BLOCKED':'FAIL',{reason:H.reasonOf(e)});}
+  }catch(e){await H.failShot('LOC.'+p.key+'.PRECONDITION');emit('PRECONDITION',e.blocked?'BLOCKED':'FAIL',{reason:H.reasonOf(e),detail:{message:String(e&&e.message||e).replace(/\s+/g,' ').slice(0,400),url:(()=>{try{return H.page().url();}catch{return null;}})()}});}
   finally{await H.switchActor(null);}
   let facts;
   try{facts=await locFacts(H,p);}catch(e){emit('PRECONDITION','FAIL',{reason:H.reasonOf(e)});if(p.key==='KM')kmDone=false;continue;}
