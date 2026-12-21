@@ -8,7 +8,7 @@
  * @outputs       authorized_shipping_customs_projection, authorized_domain_mutations
  * @depends       db, middleware/auth, middleware/require-market-delegated-capability, middleware/require-dashboard-global-authority, services/shipping-customs-workspace
  * @used-by       bootstrap/api-routes.js
- * @db-read       markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, dashboard_global_access_grants
+ * @db-read       markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, dashboard_global_access_grants, international_shipments
  * @db-write      none
  * @db-txn        none
  * @doctrine      workspace_single_market_action_context, capability_is_the_authority_not_role, client_market_id_forbidden, workspace_role_least_privilege

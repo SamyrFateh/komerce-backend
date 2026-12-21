@@ -8,7 +8,7 @@
  * @outputs       service/physical_offer read models, auditable exposure mutations
  * @depends       services/market-delegation-team-service.js, services/market-delegation-service.js, services/providers-service.js
  * @used-by       routes/market-delegation-local-offer.js
- * @db-read       none
+ * @db-read       market_delegation_audit, physical_offers, product_skus, products
  * @db-write      none
  * @db-write-via:providers-service services, physical_offers
  * @db-write-via:market-delegation-service market_delegation_audit

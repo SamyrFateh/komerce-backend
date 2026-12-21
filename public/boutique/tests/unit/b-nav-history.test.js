@@ -219,7 +219,7 @@ describe('logo Komerce — accueil explicite', () => {
     const logo = document.createElement('a');
     logo.href = '/';
     logo.className = 'k-logo';
-    document.body.appendChild(logo);
+    document.getElementById('boutique-test-root').appendChild(logo);
     setupBnav();
     window.history.replaceState(null, '', window.location.pathname + '?market=KM');
     document.querySelector('[data-tab="' + tab + '"]').click();
@@ -240,7 +240,7 @@ describe('logo Komerce — accueil explicite', () => {
     const logo = document.createElement('a');
     logo.href = '#home';
     logo.className = 'k-logo';
-    document.body.appendChild(logo);
+    document.getElementById('boutique-test-root').appendChild(logo);
     setupBnav();
     document.querySelector('[data-tab="fav"]').click();
     const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...modifiers });
@@ -271,7 +271,7 @@ test('retour à la boutique explicite visible sur les vues secondaires', () => {
   shell.id = 'k-secondary-home';
   shell.hidden = true;
   shell.innerHTML = '<button id="k-secondary-home-btn">Retour à la boutique</button>';
-  document.body.appendChild(shell);
+  document.getElementById('boutique-test-root').appendChild(shell);
   setupBnav();
   for (const tab of ['track', 'fav', 'shares']) {
     document.querySelector('[data-tab="' + tab + '"]').click();
