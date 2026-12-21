@@ -41,6 +41,7 @@ async function runGuidedEco(H){
   for(const f of H.page().frames()){try{const m=await f.evaluate(MEASURE);if(m.doc.sw-m.doc.cw>out.doc.sw-out.doc.cw)out.doc=m.doc;out.forms.push(...m.forms);}catch{}}return out;}
  async function overflow(label,vp){try{for(const f of GR.overflowFindings(await measureAll(),{viewport:vp,step:label}))anom.add(f);}catch{}}
  async function pass390(label,openFn){
+  if(process.env.KOMERCE_P16_MOBILE!=='1')return;/* mobile reporte (decision proprietaire) : desktop 1440 seul par defaut */
   try{await H.page().setViewportSize({width:390,height:844});await openFn();await cap(label+'.390');await overflow(label,390);}
   catch(e){anom.add({step:label,severity:'MINEUR',kind:'STEP_FAILED',evidence:'passage 390 impossible : '+H.reasonOf(e)});}
   finally{try{await H.page().setViewportSize({width:1440,height:900});}catch{}}
