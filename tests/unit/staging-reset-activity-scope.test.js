@@ -84,7 +84,7 @@ describe('staging reset : portee activity (catalogue et sourcing preserves)', ()
         if (sql.includes('FROM pg_tables')) return { rows: schema.map((tablename) => ({ tablename })) };
         if (sql.includes('FROM pg_constraint')) return { rows: edges };
         if (/COUNT\(\*\)::bigint AS c FROM/.test(sql)) return { rows: [{ c: 0 }] };
-        if (sql.includes('net AS (')) return { rows: [] };
+        if (sql.includes('FROM public.physical_offers WHERE product_id IS NOT NULL OR sku_id IS NOT NULL')) return { rows: [{ n: 0 }] }; if (sql.includes('net AS (')) return { rows: [] };
         if (sql.includes('local_stock_allocations')) return { rows: [{ local_stock_rows: 0, units: 0 }] };
         throw new Error(`UNEXPECTED_QUERY:${sql.slice(0, 80)}`);
       }),
@@ -119,7 +119,7 @@ describe('staging reset : portee activity (catalogue et sourcing preserves)', ()
   test('prudent : le meme plan garde le catalogue dans la purge (comportement inchange)', async () => {
     const plan = await purge.buildPlan(fakeDb([]), { env: {} });
     expect(plan.scope).toBe('prudent');
-    expect(plan.roots).toContain('products');
+    expect(plan.roots).not.toContain('products'); expect(plan.delete_roots).toContain('products'); expect(plan.delete_roots).toContain('product_skus'); expect(plan.loc_blockers).toEqual([]);
     expect(plan.preserved_activity_tables).toBeUndefined();
   });
 

@@ -415,7 +415,7 @@ async function v44MarketInlineLoad(root,names){
 }
 function v44MarketOpen(panel,dialog,root,title){
  // One visible dossier; the underlying register is restored only on close/reload.
- panel=main;dialog.dataset.v44MarketPost='';dialog.setAttribute('aria-label',title);
+ panel=main;dialog.dataset.v44MarketPost='';if(!dialog.hasAttribute('aria-label')&&!dialog.hasAttribute('aria-labelledby'))dialog.setAttribute('aria-label',title);
  const h=document.createElement('h2');h.textContent=title;dialog.prepend(h);
  const before=[...panel.children];before.forEach(n=>{n.hidden=true;});panel.append(dialog);
  dialog.addEventListener('close',()=>{before.forEach(n=>{if(n.isConnected)n.hidden=false;});},{once:true});

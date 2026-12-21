@@ -141,6 +141,6 @@ describe('V44 embedded canonical economic Atelier', () => {
     expect(app.indexOf("global.document.body.setAttribute('data-v44-atelier-embedded','1')"))
       .toBeGreaterThan(app.indexOf('if (!authorized) {'));
     expect(router).toContain('global.KomerceCanonicalAdmin?.isV44PricingEmbedded?.()');
-    expect(css).toContain('body[data-v44-atelier-embedded="1"] .kmc-market-context');
+    expect(css).toContain('body[data-v44-atelier-embedded="1"][data-v44-atelier-embedded="1"] .kmc-market-context');
   });
 });
