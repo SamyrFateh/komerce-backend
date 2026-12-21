@@ -151,5 +151,6 @@ test('DRY pickup cycle: lost page session -> explicit new cycle; only declared b
  a.equal(ev(prefix+'LOC_CREDENTIAL_REISSUE_3',before,after).ok,true,'reissue may release one scan reservation');
  a.equal(ev(prefix+'LOC_CREDENTIAL_REISSUE_3',snap(2),after).ok,false,'never more than one');
  a.equal(WLm.evaluateStep({id:prefix+'LOC_CREDENTIAL',perim:'KM',actorRole:'client',objectRef:'P16_KM_LOC_CREDENTIAL',before,after}).ok,false,'release only on reissue');
+ a.match(src('scripts/recette/local/orchestrator/write-allowlist.cjs'),/LOC_HANDOFF:R\([^\n]*parcel_events:\{insert:\[0,2\]\},parcel_items:\{update:true\},pickup_reveal_codes:\{release:\[0,1\]\}/);
  a.match(driver,/need\(cy<=3,'PICKUP_CYCLE_LIMIT'\)/);a.match(driver,/write\(OPEN,'agent_relais'/);a.match(driver,/write\(SCAN,'agent_relais'/);
 });
