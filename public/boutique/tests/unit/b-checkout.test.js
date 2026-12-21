@@ -897,7 +897,7 @@ describe('b-checkout', () => {
       state.cart = [{ product: { id: 1 }, qty: 2 }];
 
       requireIdentity.mockResolvedValue({ phone: '+269123456', full_name: 'Amina' });
-      apiPost.mockResolvedValue({ order: { reference: 'CMD-001', id: 55 } });
+      apiPost.mockResolvedValue({ order: { reference: 'CMD-001', id: 55, payment_mode: 'cash_relais', payment_status: 'pending' } });
 
       const btn = document.createElement('button');
       setConfirmedCheckoutQuote();
@@ -917,11 +917,11 @@ describe('b-checkout', () => {
       expect(sentPayload).not.toHaveProperty('recipient_phone');
       expect(sentPayload.pickup_code_recipient).toBeUndefined();
       expect(clearCart).toHaveBeenCalled();
-      expect(showToast).toHaveBeenCalledWith('Commande confirmée !', 'success');
+      expect(showToast).toHaveBeenCalledWith('Commande enregistrée — paiement au relais.', 'success');
       expect(btn.dataset.busy).toBe('0');
       // renderOrderSuccess a bien tourné (appel interne, vérifié par effet de bord) :
       expect(buildOrderSuccessDOM).toHaveBeenCalled();
-      expect(dom.orderTitle.textContent).toBe('✅ Commande confirmée');
+      expect(dom.orderTitle.textContent).toBe('✅ Commande enregistrée');
     });
 
     it('Contrat liste : propage uniquement les claims sélectionnés et le destinataire organizer', async () => {

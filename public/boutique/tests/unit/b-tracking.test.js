@@ -404,7 +404,7 @@ describe('renderMyOrdersList', () => {
     el.querySelector('[data-ref="K1AAAA"]').click();
     await flush();
 
-    expect(apiGet).toHaveBeenCalledWith('/api/orders/K1AAAA');
+    expect(apiGet).toHaveBeenCalledWith('/api/orders/K1AAAA', { cache: 'no-store' });
     expect(apiGet).toHaveBeenCalledWith('/api/auth/me/documents?order_reference=K1AAAA');
     expect(apiGet).toHaveBeenCalledWith('/api/wallet');
     expect(el.querySelector('.k-order-ref')).not.toBeNull();
