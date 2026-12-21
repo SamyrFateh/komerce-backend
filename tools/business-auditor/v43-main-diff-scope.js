@@ -70,7 +70,7 @@ function run({out}={},env=process.env,deps={}){
   '.github/workflows/auditor-v4-evidence-campaign.yml','package.json'];
  const patch=git('diff','--binary','--full-index',base,'HEAD',...pathArgs);
  let clean=true;
- try{git('diff','--check',base,'HEAD',...pathArgs);}catch{clean=false;}
+ try{git('diff','--check',base,'HEAD',...pathArgs);}catch(e){clean=false;console.error(String(e.stdout||e.stderr||e.message).slice(0,20000));}
  const unmerged=git('ls-files','-u').trim();
  const mixedEvidence=Boolean(prBase&&env.AUDITOR_MIXED_PR_EVIDENCE==='1');
  const report=analyze({head,base,files,patch,unmerged,whitespaceClean:clean,allowMixedEvidence:mixedEvidence});
@@ -85,7 +85,7 @@ function run({out}={},env=process.env,deps={}){
   report.conflicts===0&&report.whitespaceClean&&report.diffBytes>0;
  report.mixedPrEvidenceOnly=mixedNoGo;
  if(!report.automatedScopeVerified&&!mixedNoGo)
-  fail('unsafe diff or unresolved conflicts: '+report.forbiddenPaths.join(','));
+  fail('unsafe diff or unresolved conflicts: '+JSON.stringify({whitespaceClean:report.whitespaceClean,conflicts:report.conflicts,forbiddenCount:report.unrelatedRuntimeChanges,diffBytes:report.diffBytes,mixedEvidence}));
  // Even a fully inspected machine patch is not an approved human review.
  const dir=path.resolve(out);fs.mkdirSync(dir,{recursive:true});
  fs.writeFileSync(path.join(dir,'g5-main-diff.json'),JSON.stringify(report,null,2)+'\n');
