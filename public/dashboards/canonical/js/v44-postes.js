@@ -31,12 +31,12 @@
         right: $$(ws, ':scope > [id^="relay-execution-"]'),
       }),
     },
-    { // Hub (Agent Hub, Direction Hub) : file = tableau des PO par etape, atelier = scanner + dossier ouvert
+    { // Hub (Agent Hub, Direction Hub) : file = tableau des PO par etape, scanner avant filtres, atelier = dossier ouvert
       id: 'hub', anchor: '.kmc-hub-po-visual', host: a => a,
       build: ws => ({
         family: 'operations', title: 'Atelier', triggers: '.kmc-hub-po-v8-tabs button,.kmc-hub-po-v8-tabs a,.kmc-hub-po-v8-chrome button',
-        left: present([$(ws, ':scope > .kmc-hub-po-v8-topline'), $(ws, ':scope > .kmc-hub-po-v8-tabs'), $(ws, ':scope > .kmc-hub-po-v8-chrome'), $(ws, ':scope > .kmc-hub-po-v8-board'), $(ws, ':scope > .kmc-hub-po-v8-footnote')]),
-        right: present([$(ws, ':scope > .kmc-hub-scanner-host'), $(ws, ':scope > .kmc-hub-po-v8-panels')]),
+        left: present([$(ws, ':scope > .kmc-hub-po-v8-topline'), $(ws, ':scope > .kmc-hub-po-v8-tabs'), $(ws, ':scope > .kmc-hub-scanner-host'), $(ws, ':scope > .kmc-hub-po-v8-chrome'), $(ws, ':scope > .kmc-hub-po-v8-board'), $(ws, ':scope > .kmc-hub-po-v8-footnote')]),
+        right: present([$(ws, ':scope > .kmc-hub-po-v8-panels')]),
       }),
     },
     { // Transitaire : file = expeditions confiees + parcours, atelier = scan et confirmation du transit
