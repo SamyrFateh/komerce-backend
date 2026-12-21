@@ -63,7 +63,7 @@ test('physical srcdoc projection requires active page and authorized actor', () 
 
 
 test('design sweep keeps live reader headings and scopes on selected embedded workspaces only', () => {
-  expect([...readerHeading]).toEqual(['clients','cash','eco']);
+  expect([...readerHeading]).toEqual(['clients','cash','eco','orders']);
   expect(readerHeading.has('hub')).toBe(false);
   expect(readerHeading.has('relay')).toBe(false);
   expect(sourcingFramePath('/dashboards/v43/sourcing/index.html','?v44_tab=overview')).toBe(true);
@@ -207,8 +207,14 @@ test('V44-M flat list preserves all five columns and does not target arbitrary d
   expect(mobileOrdersCss).toContain('@media (max-width:767px)');
   expect(mobileOrdersCss).toContain('html.km-mobile-components body[data-destination="orders"]');
   expect(mobileOrdersCss).toContain('table[data-v44-mobile-order-list]');
-  expect(mobileOrdersCss).toContain('grid-template-columns:minmax(0,1fr) auto');
-  for(let n=1;n<=5;n++) expect(mobileOrdersCss).toContain('td:nth-child('+n+')');
+  expect(mobileOrdersCss).toContain('grid-template-columns:minmax(0,5rem) minmax(0,1fr)');
+    expect(mobileOrdersCss).toContain('td[data-label]::before');
+  expect(mobileOrdersCss).toContain('content:attr(data-label)');
+  expect(mobileOrdersCss).toContain('td:first-child');
+  const source=require('fs').readFileSync(require('path').resolve(__dirname,'../../public/dashboards/v44/bridge/mobile.js'),'utf8');
+  expect(source).toContain('row.cells.length!==headers.length');
+    const records=require('fs').readFileSync(require('path').resolve(__dirname,'../../public/dashboards/v43/records/records-read.js'),'utf8');
+  expect(records).toContain('<td data-label="');
   expect(mobileOrdersCss).toContain('[data-v44-mobile-order-filter] + [data-v44-mobile-order-tabs]');
   expect(mobileOrdersCss).toContain('min-height:44px');
   expect(mobileOrdersCss).not.toContain('overflow-x:hidden');
@@ -274,6 +280,6 @@ test('V44: retain native order record identity and horizontal catalogue indicato
   expect(orders).toContain("button.dataset.recordTab===listTab");
   expect(css).toMatch(/#main\[data-v44-catalog-layout\] :is\(\.cg-metrics,\.km-market-metrics\)\s*\{[^}]*grid-auto-flow:column[^}]*overflow-x:auto/);
   expect(catalogue).toContain("main.dataset.v44CatalogLayout=''");
-  expect(shell).toContain("['commerce','cash','ops','catalog'].includes(page) ? '?v44_shell=1'");
+  expect(shell).toContain("['pilot','commerce','cash','ops','action','catalog'].includes(page) ? '?v44_shell=1'");
   expect(componentCss).toContain('.cg-metrics:not([data-v44-catalog-layout] .cg-metrics)');
 });
