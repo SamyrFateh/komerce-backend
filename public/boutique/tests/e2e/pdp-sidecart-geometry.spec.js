@@ -221,7 +221,7 @@ for (const width of SIZES) {
         panelGap: panel.top - Math.max(gallery.bottom, buybox.bottom),
         brandCount: document.querySelectorAll('#k-modal .k-modal-brand').length,
         cartIconDisplay: getComputedStyle(q('#k-modal .k-modal-cart-btn')).display,
-        longDescriptionClamped: Boolean(q('#k-modal-long-description .k-modal-enriched-read-more')),
+        detailsDisclosure: Boolean(q('#k-modal-long-description [data-desktop-details-toggle]')),
       };
     });
     expect(fidelity.emptyMediaTail).toBeLessThanOrEqual(35);
@@ -230,7 +230,27 @@ for (const width of SIZES) {
     expect(fidelity.panelGap).toBeLessThanOrEqual(65);
     expect(fidelity.brandCount).toBe(1);
     expect(fidelity.cartIconDisplay).toBe('none');
-    expect(fidelity.longDescriptionClamped).toBe(false);
+    // Doctrine #4305 : les détails longs sont repliés au départ et intégralement
+    // accessibles via le contrôle natif. Aucun contenu n'est tronqué à la source.
+    expect(fidelity.detailsDisclosure).toBe(true);
+    const description = page.locator('#k-modal-long-description .k-modal-enriched-text');
+    const specs = page.locator('#k-modal-desktop-specifications dt');
+    const toggle = page.locator('[data-desktop-details-toggle]');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveText('Voir tous les détails');
+    const count = await specs.count();
+    expect(count).toBeGreaterThan(0);
+    await expect(page.locator('#k-modal-desktop-specifications dt:not([hidden])')).toHaveCount(Math.min(4, count));
+    await expect(description).toHaveText(buildEnrichedFixture().product.description.trim());
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toHaveText('Réduire');
+    await expect(page.locator('#k-modal-desktop-specifications dt:not([hidden])')).toHaveCount(count);
+    await expect(description).toHaveClass(/is-expanded/);
+    expect(await description.evaluate(p => p.scrollHeight - p.clientHeight)).toBeLessThanOrEqual(1);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#k-modal-desktop-specifications dt:not([hidden])')).toHaveCount(Math.min(4, count));
     fs.writeFileSync(path.join(OUT, 'fidelity-' + width + '.json'), JSON.stringify(fidelity, null, 2));
     await page.locator('#k-modal .k-modal-main').evaluate(el => { el.scrollTop = 420; });
     await page.screenshot({

@@ -1,4 +1,22 @@
 /**
+ * @komerce-arch
+ * @role          hub-task-leases
+ * @domain        logistics
+ * @layer         service
+ * @criticality   high
+ * @purpose       Coordination des postes par réservation expirante, sans preuve physique ni autorité métier.
+ * @inputs        transaction_executor, market_scope, task_kind, resource_key, actor_id, session_token
+ * @outputs       lease_state, lease_audit_event
+ * @depends       none
+ * @used-by       routes/admin-operations-workspace.js, services/purchasing-engagement-service.js, services/global-task-leases.js, services/relay-order-task-leases.js
+ * @db-read       supplier_execution_payments, suppliers, orders, international_shipments, relais, international_shipment_hub_units, hub_physical_units, hub_box_effective_placements, hub_purchase_allocations, purchase_orders, markets, users, hub_task_leases
+ * @db-write      hub_task_leases, hub_task_lease_events
+ * @db-txn        caller_transaction_with_advisory_lock
+ * @doctrine      coordination_only_no_business_authorization
+ * @impact-areas  hub, purchasing, logistics, finance, sourcing
+ * @version       2026-12
+ */
+/**
  * Hub task reservation. A lease is coordination, never authorization or physical proof.
  * Existing business transactions remain the source of truth.
  */

@@ -1,3 +1,21 @@
+/**
+ * @komerce-arch
+ * @role          global-task-leases
+ * @domain        logistics
+ * @layer         service
+ * @criticality   high
+ * @purpose       Périmètre global Finance/Sourcing et réservation du dossier par acteur habilité.
+ * @inputs        executor, actor, resource_identity, session_token
+ * @outputs       global_scope, lease_state
+ * @depends       services/hub-task-leases.js, middleware/require-sourcing-global-authority.js, services/supplier-payment-settlement-service.js, services/sourcing-qualified-continuity-write.js
+ * @used-by       services/supplier-payment-settlement-service.js, services/sourcing-qualified-continuity-write.js
+ * @db-read       dashboard_global_access_grants, users, supplier_execution_payments, suppliers, hub_task_leases
+ * @db-write      none
+ * @db-txn        owns_transaction_for_change_otherwise_caller_transaction
+ * @doctrine      coordination_only_no_business_authorization
+ * @impact-areas  finance, sourcing, logistics
+ * @version       2026-12
+ */
 'use strict';
 // Global business resources use NULL market scope in the existing lease engine.
 const leases=require('./hub-task-leases');

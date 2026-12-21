@@ -1,3 +1,21 @@
+/**
+ * @komerce-arch
+ * @role          relay-order-task-leases
+ * @domain        logistics
+ * @layer         service
+ * @criticality   high
+ * @purpose       Coordination cash/SAV limitée à la commande du relais affecté et au périmètre autorisé.
+ * @inputs        executor, actor, order_reference, session_token
+ * @outputs       relay_order_scope, lease_state
+ * @depends       services/hub-task-leases.js, services/market-delegation-service.js, services/g6-local-recipe-scope-guard.js
+ * @used-by       routes/relay-dashboard.js
+ * @db-read       orders, users, relais, markets, hub_task_leases
+ * @db-write      none
+ * @db-txn        owns_transaction_for_change_otherwise_caller_transaction
+ * @doctrine      coordination_only_no_business_authorization
+ * @impact-areas  logistics, orders, relay, refunds
+ * @version       2026-12
+ */
 'use strict';
 // One order = one resource per workstation; no authority or business state is inferred from a lease.
 const leases=require('./hub-task-leases');

@@ -260,7 +260,9 @@ function extractDynamicImports(filepath, exportMap) {
 function resolveSource(importingFile, specifier) {
   if (!specifier.startsWith('.')) return null; // externe
   const dir      = path.dirname(importingFile);
-  let resolved   = path.resolve(dir, specifier);
+  // Les imports ESM peuvent versionner une ressource locale (?v=...) ou ajouter un fragment.
+  // Résoudre le fichier réel avant de contrôler son existence ET ses exports.
+  let resolved   = path.resolve(dir, specifier.split(/[?#]/, 1)[0]);
   if (!path.extname(resolved)) resolved += '.js';
   return resolved;
 }
