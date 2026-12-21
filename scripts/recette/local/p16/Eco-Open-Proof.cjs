@@ -281,8 +281,10 @@ async function runEcoOpenProof(io,{code=CODE,lab=false}={}){
 /** Statut du bloc A : lignes KM (ECO.07, 10-12 ...) inchangees ; ECO.08 et ECO.09 proviennent UNIQUEMENT de la sequence XR. */
 const RANK={PASS:0,ACQUIS:0,RESERVE:10,NOT_EXECUTED:10,BLOCKED:30,FAIL:20};
 function combineBlockA({kmRows=[],xrRows=[]}){
- const km=kmRows.filter(r=>!/[.]ECO[.](08|09)$/.test(r.id)&&/^P16[.]4-ECO[.]KM[.]ECO[.]\d\d$/.test(r.id));
  const xr=xrRows.filter(r=>/[.]XR[.]ECO[.](08|09|10|11)$/.test(r.id));
+ // ECO.09-11 ne peuvent etre prouves sur KM (ouvert avant la recette) : couverts par la preuve XR quand celle-ci est PASS/ACQUIS
+ const xrOk=k=>xr.some(r=>r.id.endsWith('.'+k)&&['PASS','ACQUIS'].includes(r.state));
+ const km=kmRows.filter(r=>!/[.]ECO[.](08|09)$/.test(r.id)&&/^P16[.]4-ECO[.]KM[.]ECO[.]\d\d$/.test(r.id)&&!(/[.]ECO[.](10|11)$/.test(r.id)&&xrOk(r.id.slice(-6))));
  const need=['ECO.08','ECO.09'].filter(k=>!xr.some(r=>r.id.endsWith('.'+k)));
  const all=[...km,...xr];let worst=0;for(const r of all)worst=Math.max(worst,RANK[r.state]??30);
  if(need.length)worst=Math.max(worst,10);
