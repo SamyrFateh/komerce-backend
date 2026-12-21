@@ -188,6 +188,11 @@
     const entries = [];
     function applyFilter() {
       const term = String(search.value || '').trim().toLocaleLowerCase('fr');
+      // Au-dela des 100 premiers produits charges, une recherche rend les produits correspondants (50 max) :
+      // un produit du marche reste atteignable depuis l'ecran, sans nouvelle lecture serveur.
+      if (term && allProducts.length > 100) {
+        allProducts.slice(100).filter(row => [row.product_ref, row.name, row.category].join(' ').toLocaleLowerCase('fr').includes(term)).slice(0, 50).forEach(addRow);
+      }
       let visible = 0;
       entries.forEach(entry => {
         const found = !term || entry.text.includes(term);
@@ -206,7 +211,11 @@
     const tbody = global.document.createElement('tbody');
     const canManage = Boolean(workspace.capabilities && workspace.capabilities.local_price_drafts);
 
-    (pricePayload.products || []).slice(0, 100).forEach(row => {
+    const allProducts = pricePayload.products || [];
+    const rendered = new Set();
+    const addRow = row => {
+      if (rendered.has(row.product_ref)) return;
+      rendered.add(row.product_ref);
       const tr = global.document.createElement('tr');
       tr.className = 'kmc-autonomy-row';
       tr.dataset.autonomyRow = row.product_ref;
@@ -347,7 +356,8 @@
         state,
         text: [row.product_ref, row.name, row.category].join(' ').toLocaleLowerCase('fr'),
       });
-    });
+    };
+    allProducts.slice(0, 100).forEach(addRow);
 
     applyFilter();
     table.appendChild(tbody);

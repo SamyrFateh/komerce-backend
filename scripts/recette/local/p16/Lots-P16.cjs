@@ -805,12 +805,14 @@ function locSteps(H,p,x,mid){
  const productRef=async()=>(await H.db.query('SELECT product_ref FROM products WHERE id=$1',[pid])).rows[0]?.product_ref||null;
  const draft=async()=>(await H.db.query('SELECT d.amount,d.currency,d.status,m.currency AS market_currency FROM product_market_price_drafts d JOIN markets m ON m.id=d.market_id WHERE d.market_id=$1 AND d.product_id=$2',[mid,pid])).rows[0]||null;
  // selecteurs data-* uniquement (LOC_PRICE / LOC_APPROVE) : ligne [data-autonomy-row], bascule [data-autonomy-toggle], champs [data-autonomy-field], actions [data-autonomy-action]
- const openPricing=async(ref)=>{await H.ensureBrowser();H.cur.market=p.market;await H.page().goto(H.T.base+'/admin/workspaces/pricing?market='+encodeURIComponent(p.market),{waitUntil:'domcontentloaded'});
-  // le mode assistant ECO (preference navigateur) masque la table d'autonomie : bascule d'affichage seulement, aucune ecriture
-  if(await H.page().evaluate(()=>{try{if(localStorage.getItem('kmc.eco.assistant')!=='off'){localStorage.setItem('kmc.eco.assistant','off');return true;}}catch(e){}return false;}))await H.page().reload({waitUntil:'domcontentloaded'});
-  // geste natif V44 : onglet Rentabilite > « Prix des produits » (la table d'autonomie est repliee par defaut dans l'atelier)
-  {const pg=H.page(),tab=pg.locator('nav.kmc-v13-nav button',{hasText:'Rentabilité'}).first();try{await tab.waitFor({timeout:20000});await tab.click();const ob=pg.locator('[data-eco-prices-open]').first();await ob.waitFor({timeout:15000});if((await ob.getAttribute('aria-expanded'))!=='true')await ob.click();}catch(e){}}
-  const row=H.page().locator('tr[data-autonomy-row="'+ref+'"]').first();await row.waitFor({timeout:30000});await row.locator('[data-autonomy-toggle]').click();return row;};
+ const openPricing=async(ref)=>{
+  // parcours V44 uniforme (jamais de page canonique en cadre principal) : shell > atelier economique (iframe) > Rentabilite > « Prix des produits » > recherche
+  const F=await H.cockpit(p,true);
+  await F.evaluate(()=>{try{if(localStorage.getItem('kmc.eco.assistant')!=='off')localStorage.setItem('kmc.eco.assistant','off');}catch(e){}}).catch(()=>{});
+  const tab=F.locator('nav.kmc-v13-nav button',{hasText:'Rentabilité'}).first();await tab.waitFor({timeout:20000});await tab.click();
+  const ob=F.locator('[data-eco-prices-open]').first();await ob.waitFor({timeout:20000});if((await ob.getAttribute('aria-expanded'))!=='true')await ob.click();
+  const q=F.locator('#market-autonomy-root input[type=search]').first();await q.waitFor({timeout:30000});await q.fill(String(ref));
+  const row=F.locator('tr[data-autonomy-row="'+ref+'"]').first();await row.waitFor({timeout:30000});await row.locator('[data-autonomy-toggle]').click();return row;};
  const waitPost=re=>H.page().waitForResponse(r=>r.request().method()==='POST'&&re.test(new URL(r.url()).pathname),{timeout:60000});
  const price=(PR||itv)?mkStep('LOC_PRICE','tarification locale (brouillon)','Le responsable marche fixe le prix de vente local dans la devise du marche ; la decision reste un brouillon soumis au controle economique (plancher, marge, politique ECO).','POST products/:ref/local-price (pricing.decide)',{
   prefill:Boolean(PR),atelier:'Prix et autonomie locale > ligne du produit de l\'offre correlee > Gerer le prix',consequence:'Brouillon DRAFT_PENDING_GATE ; aucune activation avant approbation par le profil habilite.',
