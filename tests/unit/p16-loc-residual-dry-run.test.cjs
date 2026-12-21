@@ -129,3 +129,13 @@ test('DRY pending LOC_CASH: abandon only on exact PG absence proof, otherwise bl
  const no=mk({ok:false});await a.rejects(runNativeStep(no.args),/PENDING_RECONCILIATION_REQUIRED/);a.equal(no.cancelled,0);a.equal(no.wrote,0);
  const yes=mk({ok:true,proof:{ps:'pending',cc:0,ctl:0,inv:0}});a.deepEqual(await runNativeStep(yes.args),{ok:1});a.equal(yes.cancelled,1);a.equal(yes.wrote,1,'exactly one fresh native gesture');
 });
+test('DRY credential reissue on resume: explicit, journaled, bounded, never silent',()=>{
+ const WLm=require('../../scripts/recette/local/orchestrator/write-allowlist.cjs');
+ a.equal(WLm.kindOf(prefix+'LOC_CREDENTIAL_REISSUE_2'),'LOC_CREDENTIAL_REISSUE');
+ a.deepEqual(WLm.RULES.LOC_CREDENTIAL_REISSUE.tables,{pickup_client_sessions:{insert:[1,1],update:true}});
+ a.equal(allowedTransition(prefix+'LOC_CREDENTIAL_REISSUE_1','client','POST','/api/pickup/client-session/credential'),true);
+ a.equal(allowedTransition(prefix+'LOC_CREDENTIAL_REISSUE_1','agent_relais','POST','/api/pickup/client-session/credential'),false);
+ a.equal(allowedTransition(prefix+'LOC_CREDENTIAL_REISSUE_x','client','POST','/api/pickup/client-session/credential'),false);
+ a.match(driver,/if\(!code&&!H\.store\(\)\.entries\[PREFIX\+'LOC_OPEN'\]&&!H\.pendingOf\(PREFIX\+'LOC_OPEN'\)\)/);
+ a.doesNotMatch(driver,/writeFileSync[^;]*code|loc_code|set\(\{[^}]*code:/,'clear code never persisted');
+});

@@ -47,6 +47,8 @@ const RULES=Object.freeze({
  LOC_CASH:R(['agent_relais'],['KM'],/^P16_KM_LOC_CASH$/,{hub_task_lease_events:{insert:[2,8]},pickup_reveal_codes:{insert:ONE},orders:{update:true},order_items:{update:true},cash_collections:{insert:ONE},invoices:{insert:ONE},cash_confirmation_controls:{insert:OPT,update:true},local_stock_allocations:{update:true},local_stock:{update:true},payment_transactions:{insert:OPT},payments:{insert:OPT},client_notifications:{insert:[0,3]},transaction_documents:{insert:[0,3]},order_events:{insert:[0,3]},order_status_history:{insert:[0,3]}}),
  LOC_DELIVER:R(['agent_relais'],['KM'],/^P16_KM_LOC_DELIVER$/,{orders:{update:true},order_items:{update:true},order_reference_unit_receipts:{insert:ONE},local_stock_economic_lot_lines:{insert:OPT,update:true},scans:{insert:ONE},parcels:{insert:ONE},parcel_items:{insert:ONE},parcel_events:{insert:[1,2]},client_notifications:{insert:[0,3]},order_events:{insert:[0,3]},order_status_history:{insert:[0,3]}}),
  LOC_CREDENTIAL:R(['client'],['KM'],/^P16_KM_LOC_CREDENTIAL$/,{pickup_client_sessions:{insert:ONE}}),
+ // renouvellement explicite (reprise) : nouveau code + revocation de l'ancien, rien d'autre
+ LOC_CREDENTIAL_REISSUE:R(['client'],['KM'],/^P16_KM_LOC_CREDENTIAL_REISSUE_[1-9]\d?$/,{pickup_client_sessions:{insert:ONE,update:true}}),
  LOC_OPEN:R(['agent_relais'],['KM'],/^P16_KM_LOC_OPEN$/,{pickup_client_sessions:{update:true}}),
  LOC_SCAN:R(['agent_relais'],['KM'],/^P16_KM_LOC_SCAN$/,{pickup_client_sessions:{update:true},pickup_client_session_items:{insert:ONE}}),
  LOC_HANDOFF:R(['agent_relais'],['KM'],/^P16_KM_LOC_HANDOFF$/,{order_delivery_waves:{update:true},pickup_client_sessions:{update:true},pickup_client_session_items:{update:true},orders:{update:true},order_items:{update:true},scans:{insert:ONE},local_stock_economic_lot_lines:{insert:OPT,update:true},parcels:{update:true},client_notifications:{insert:[0,3]},transaction_documents:{insert:[0,3]},order_events:{insert:[0,3]},order_status_history:{insert:[0,3]}}),
@@ -62,7 +64,7 @@ const RULES=Object.freeze({
 });
 const READ_ONLY=/^(ECO_SIMULATION$|ECO_REVISION_PREVIEW$|ERGO_|NEG_|TEAM_READ$|.*_PROJECTION$|.*_REFUSED$|READ_|CHECKPOINTS$|ISOLATION$)/;
 const AUDIT=/audit/;
-const kindOf=id=>String(id).split('.').slice(3).join('.').replace(/^ECO_CENTER_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,'ECO_CENTER_OWNER').replace(/^ECO_STEP_VALIDATION_(charges|coefficient|floor|margin|simulation)$/,'ECO_STEP_VALIDATION');
+const kindOf=id=>String(id).split('.').slice(3).join('.').replace(/^LOC_CREDENTIAL_REISSUE_[1-9]\d?$/,'LOC_CREDENTIAL_REISSUE').replace(/^ECO_CENTER_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,'ECO_CENTER_OWNER').replace(/^ECO_STEP_VALIDATION_(charges|coefficient|floor|margin|simulation)$/,'ECO_STEP_VALIDATION');
 const isWriteKind=k=>Object.hasOwn(RULES,k);
 /** every table that a snapshot must cover for the rules to be enforceable */
 const requiredTables=()=>[...new Set(Object.values(RULES).flatMap(r=>Object.keys(r.tables)))].sort();
