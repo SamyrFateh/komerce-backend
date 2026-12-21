@@ -674,6 +674,28 @@ function locParams(H,market){
  if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(x.product_id))||!Number.isInteger(Number(x.qty_received))||Number(x.qty_received)<1)return {ok:false,reason:'P16_LOC_PARAMETER_INVALID'};
  return {ok:true,params:x};
 }
+/** Mode automatique guide (-LocAuto) : selection d'un produit/SKU exact, d'un prestataire qualifie (status active) et d'un relais actif EXISTANTS du marche ;
+ *  donnees fictives de recette tracees (prefixe RECETTE-FICTIF). Reprise : le produit correle (checkpoint) est toujours reutilise, jamais re-choisi.
+ *  Aucune donnee metier inventee : prix = prix catalogue du produit dans la devise du marche (KM, KMF) ; absence d'element = BLOCKED explicite. */
+async function autoLocParams(H,p,mid){
+ const q=async(sql,a)=>(await H.db.query(sql,a)).rows;
+ const cur=(await q('SELECT currency FROM markets WHERE id=$1',[mid]))[0];
+ if(!cur||cur.currency!=='KMF')return {ok:false,reason:'P16_LOC_AUTO_KMF_MARKET_ONLY'};
+ const prov=(await q("SELECT id,name FROM providers WHERE market_id=$1 AND status='active' ORDER BY created_at,name LIMIT 1",[mid]))[0];
+ if(!prov)return {ok:false,reason:'P16_LOC_AUTO_NO_QUALIFIED_PROVIDER'};
+ const rel=(await q('SELECT name FROM relais WHERE market_id=$1 AND is_active ORDER BY created_at,name LIMIT 1',[mid]))[0];
+ if(!rel)return {ok:false,reason:'P16_LOC_AUTO_NO_ACTIVE_RELAIS'};
+ const c=H.corr(p.key);const SEL="SELECT p.id,p.product_ref,p.price_kmf::text AS price,(SELECT s.id FROM product_skus s WHERE s.product_id=p.id AND s.is_active ORDER BY s.created_at,s.id LIMIT 1) AS sku_id FROM products p";
+ const prod=c.product_id?(await q(SEL+' WHERE p.id=$1',[c.product_id]))[0]
+  :(await q(SEL+" WHERE p.is_active AND p.price_kmf>0 AND NOT EXISTS (SELECT 1 FROM local_stock ls WHERE ls.market_id=$1 AND ls.product_id=p.id) AND NOT EXISTS (SELECT 1 FROM physical_offers po WHERE po.market_id=$1 AND po.product_id=p.id) ORDER BY (EXISTS (SELECT 1 FROM product_skus s WHERE s.product_id=p.id AND s.is_active)) DESC,p.product_ref LIMIT 1",[mid]))[0];/* SKU exact si le produit en a, sinon produit seul (exact par construction) */
+ if(!prod)return {ok:false,reason:'P16_LOC_AUTO_NO_ELIGIBLE_PRODUCT'};
+ const tag='RECETTE-FICTIF-'+p.key+'-LOC-'+String(prod.product_ref).replace(/[^A-Za-z0-9]+/g,'-').slice(0,40);
+ const params={product_id:String(prod.id),sku_id:prod.sku_id?String(prod.sku_id):undefined,relais_name:rel.name,qty_received:2,proof_ref:tag+'-RCPT',
+  physical_offer:{provider_name:prov.name,title:'RECETTE-FICTIF '+p.key+' offre locale '+prod.product_ref},
+  price:{amount:Number(prod.price),reason:'RECETTE-FICTIF prix local aligne sur le prix catalogue du produit ('+prod.product_ref+')'}};
+ H.log('AUTO','LOC '+p.key+' : produit '+prod.product_ref+(prod.sku_id?' / SKU '+String(prod.sku_id).slice(0,8):'')+' | prestataire qualifie "'+prov.name+'" | relais "'+rel.name+'" | prix '+params.price.amount+' KMF (catalogue) | reception 2 | preuve '+params.proof_ref);
+ return {ok:true,params,auto:true};
+}
 function locExtra(x){
  const po=x.physical_offer,pr=x.price;
  return {
@@ -784,6 +806,10 @@ function locSteps(H,p,x,mid){
  const draft=async()=>(await H.db.query('SELECT d.amount,d.currency,d.status,m.currency AS market_currency FROM product_market_price_drafts d JOIN markets m ON m.id=d.market_id WHERE d.market_id=$1 AND d.product_id=$2',[mid,pid])).rows[0]||null;
  // selecteurs data-* uniquement (LOC_PRICE / LOC_APPROVE) : ligne [data-autonomy-row], bascule [data-autonomy-toggle], champs [data-autonomy-field], actions [data-autonomy-action]
  const openPricing=async(ref)=>{await H.ensureBrowser();H.cur.market=p.market;await H.page().goto(H.T.base+'/admin/workspaces/pricing?market='+encodeURIComponent(p.market),{waitUntil:'domcontentloaded'});
+  // le mode assistant ECO (preference navigateur) masque la table d'autonomie : bascule d'affichage seulement, aucune ecriture
+  if(await H.page().evaluate(()=>{try{if(localStorage.getItem('kmc.eco.assistant')!=='off'){localStorage.setItem('kmc.eco.assistant','off');return true;}}catch(e){}return false;}))await H.page().reload({waitUntil:'domcontentloaded'});
+  // geste natif V44 : onglet Rentabilite > « Prix des produits » (la table d'autonomie est repliee par defaut dans l'atelier)
+  {const pg=H.page(),tab=pg.locator('nav.kmc-v13-nav button',{hasText:'Rentabilité'}).first();try{await tab.waitFor({timeout:20000});await tab.click();const ob=pg.locator('[data-eco-prices-open]').first();await ob.waitFor({timeout:15000});if((await ob.getAttribute('aria-expanded'))!=='true')await ob.click();}catch(e){}}
   const row=H.page().locator('tr[data-autonomy-row="'+ref+'"]').first();await row.waitFor({timeout:30000});await row.locator('[data-autonomy-toggle]').click();return row;};
  const waitPost=re=>H.page().waitForResponse(r=>r.request().method()==='POST'&&re.test(new URL(r.url()).pathname),{timeout:60000});
  const price=(PR||itv)?mkStep('LOC_PRICE','tarification locale (brouillon)','Le responsable marche fixe le prix de vente local dans la devise du marche ; la decision reste un brouillon soumis au controle economique (plancher, marge, politique ECO).','POST products/:ref/local-price (pricing.decide)',{
@@ -797,7 +823,7 @@ function locSteps(H,p,x,mid){
    const [resp]=await Promise.all([waitPost(/\/local-price$/),row.locator('[data-autonomy-action=save]').click()]);
    H.check(resp.status()>=200&&resp.status()<300,'P16_HTTP_'+resp.status());return {status:resp.status()};},
   verify:async()=>{const d=await draft();H.check(d,'P16_LOC_PRICE_DRAFT_MISSING');H.check(d.currency===d.market_currency,'P16_LOC_PRICE_NOT_IN_MARKET_CURRENCY');const posted=body().amount;if(posted!=null)H.check(Number(d.amount)===Number(posted),'P16_LOC_PRICE_POSTED_PERSISTED_MISMATCH');else if(PR)H.check(Number(d.amount)===Number(PR.amount),'P16_LOC_PRICE_AMOUNT_MISMATCH');H.corrSet(p.key,{price_amount:Number(d.amount)});return {amount:Number(d.amount),currency:d.currency,status:d.status,product_id:pid};},pgMsg:'prix local relu : montant poste = montant persiste, devise du marche'}):null;
- const approve=(PR||itv)?mkStep('LOC_APPROVE','approbation du prix local par le profil habilite','Le profil central habilite active le prix apres simulation de la porte economique ; aucune activation sans controle.','POST products/:ref/local-price/activate (pricing.activate + catalog.expose)',{
+ const approve=(PR||itv)?mkStep('LOC_APPROVE','approbation du prix local par le profil habilite','Le profil habilite (capacites pricing.activate et catalog.expose, ici le responsable marche) active le prix apres simulation de la porte economique ; aucune activation sans controle.','POST products/:ref/local-price/activate (pricing.activate + catalog.expose)',{
   prefill:false,atelier:'Prix et autonomie locale > ligne du produit > Activer (profil central)',consequence:'Le prix passe de DRAFT_PENDING_GATE a un statut actif/autorise ; sans controle economique satisfait le serveur refuse.',
   reconcile:async()=>{hydrate('LOC_RECEIPT');if(!pid)return null;const d=await draft();return d&&d.status!=='DRAFT_PENDING_GATE'?{amount:Number(d.amount),status:d.status,product_id:pid}:null;},
   native:{open:async()=>{hydrate('LOC_RECEIPT');H.check(pid,'P16_LOC_NO_CORRELATED_PRODUCT');const ref=await productRef();H.check(ref,'P16_LOC_PRODUCT_REF_MISSING');pfRow=await openPricing(ref);},
@@ -807,16 +833,27 @@ function locSteps(H,p,x,mid){
    const [resp]=await Promise.all([waitPost(/\/local-price\/activate$/),b.click()]);
    H.check(resp.status()>=200&&resp.status()<300,'P16_HTTP_'+resp.status());return {status:resp.status()};},
   verify:async()=>{const d=await draft();H.check(d&&d.status!=='DRAFT_PENDING_GATE','P16_LOC_PRICE_NOT_APPROVED');return {amount:Number(d.amount),status:d.status,product_id:pid};},pgMsg:'approbation relue : statut different de DRAFT_PENDING_GATE'}):null;
- if(approve)approve.profile='admin';
+ // l'activation est portee par la capacite deleguee pricing.activate + catalog.expose (bouton natif present pour le responsable marche, absent pour l'admin central : verifie en bac a sable)
+ if(approve)approve.profile='operator';
  // LOC.05 : lot economique local (cloture du cout d'achat reel de la reception correlee) ; formulaire natif data-eco-category=CIRCUIT_LOCAL
  let lotForm=null;
  const lot=mkStep('LOC_LOT','lot economique local (cout d\'achat reel)','Le responsable cloture le cout d\'achat reel de la reception de l\'offre correlee : lot local, sans import, Hub ni douane.','POST costing/local-stock/receipt-lots/close (circuit local)',{
-  prefill:false,atelier:'Vue d\'ensemble > Cloture des receptions locales > Rapprocher les lots locaux',consequence:'Cout d\'achat local fige pour ce lot ; aucun cout d\'import, de transport international ni de douane.',
+  prefill:false,atelier:'Atelier economique > Rentabilite > Rapprocher les lots locaux',consequence:'Cout d\'achat local fige pour ce lot ; aucun cout d\'import, de transport international ni de douane.',
   reconcile:async()=>{const rid=corr().receipt_id;if(!rid)return null;const r=(await H.db.query('SELECT receipt_id,purchase_total_kmf::text AS total FROM local_stock_economic_lots WHERE receipt_id=$1 AND market_id=$2',[rid,mid])).rows[0];return r?{offerId:corr().offer_id||null,receipt_id:rid,purchase_total_kmf:r.total}:null;},
-  native:{open:async()=>{H.check(corr().receipt_id,'P16_LOC_NO_CORRELATED_RECEIPT');const panel=await locOpenPanel(H,p);await panel.locator('button',{hasText:'Rapprocher les lots locaux'}).first().click();await H.page().waitForTimeout(800);},
-   submit:async()=>{const frm=await findLotForm(H);const [resp]=await Promise.all([waitPost(/\/receipt-lots\/close$/),frm.locator('button[type=submit]',{hasText:'Clôturer le coût d’achat du lot'}).click()]);H.check(resp.status()>=200&&resp.status()<300,'P16_HTTP_'+resp.status());return {status:resp.status()};}},
+  native:{open:async()=>{H.check(corr().receipt_id,'P16_LOC_NO_CORRELATED_RECEIPT');await H.ensureBrowser();H.cur.market=p.market;const F=await H.cockpit(p,true);/* le panneau des lots locaux est dans l'onglet Rentabilite (verifie en bac a sable) */await F.locator('nav.kmc-v13-nav button',{hasText:'Rentabilité'}).first().click();const b=F.locator('button',{hasText:'Rapprocher les lots locaux'}).first();await b.waitFor({timeout:20000});await b.click();await H.page().waitForTimeout(1200);
+    // reception correlee (id = audit LOCAL_STOCK_RECEIPT) puis cout d'achat reel : produits.cost_kmf x quantite recue (jamais invente : absent = BLOCKED)
+    const sel=F.locator('select[aria-label="Lot reçu"]').first();await sel.waitFor({timeout:20000});
+    if(!(await sel.locator('option[value="'+corr().receipt_id+'"]').count()))throw Object.assign(new Error('P16_LOC_LOT_RECEIPT_NOT_LISTED'),{p16:'P16_LOC_LOT_RECEIPT_NOT_LISTED',blocked:true});
+    await sel.selectOption(String(corr().receipt_id));
+    const pc=(await H.db.query('SELECT cost_kmf::text AS c FROM products WHERE id=$1',[corr().product_id])).rows[0];const unit=pc&&Number(pc.c);
+    if(!(unit>0))throw Object.assign(new Error('P16_LOC_LOT_PRODUCT_COST_UNKNOWN'),{p16:'P16_LOC_LOT_PRODUCT_COST_UNKNOWN',blocked:true});
+    const qty=Number(corr().received_qty||1),total=unit*qty;lotForm=await findLotForm(H);
+    await lotForm.locator('[name=purchase_total_kmf]').fill(String(total));await lotForm.locator('[name=payment_proof_ref]').fill('RECETTE-FICTIF-'+p.key+'-LOC-PAY-'+String(corr().receipt_id).slice(0,8));
+    H.log('AUTO','lot local : cout d achat '+total+' KMF = cout produit '+unit+' x '+qty+' (justificatif fictif de recette)');},
+   submit:async()=>{const frm=lotForm||await findLotForm(H);const [resp]=await Promise.all([waitPost(/\/receipt-lots\/close$/),frm.locator('button[type=submit]',{hasText:'Clôturer le coût d’achat du lot'}).click()]);H.check(resp.status()>=200&&resp.status()<300,'P16_HTTP_'+resp.status());return {status:resp.status()};}},
   verify:async()=>{const rid=corr().receipt_id,r=(await H.db.query('SELECT receipt_id,purchase_total_kmf::text AS total FROM local_stock_economic_lots WHERE receipt_id=$1 AND market_id=$2',[rid,mid])).rows[0];H.check(r,'P16_LOC_LOT_NOT_PERSISTED');const b=body();if(b.purchase_total_kmf!=null)H.check(Number(r.total)===Number(b.purchase_total_kmf),'P16_LOC_LOT_POSTED_PERSISTED_MISMATCH');return {offerId:corr().offer_id||null,receipt_id:rid,purchase_total_kmf:r.total};},pgMsg:'lot economique relu : montant poste = montant persiste, rattache a la reception correlee'});
  lot.id=L+'.'+p.key+'.LOC_LOT';
+ lot.profile='admin';/* le panneau des lots locaux (costing) n'est propose qu'au profil central (verifie en bac a sable) */
  // LOC.09-11 : gestes de l'operateur (achat PSP local, retrait relais, SAV) observes, corretles a UNE offre et UNE commande
  const obs=(kind,title,metier,contract,atelier,consequence,verify,pgMsg)=>{const st=mkStep(kind,title,metier,contract,{observe:true,atelier,consequence,
    reconcile:async()=>{const e=H.store().entries[L+'.'+p.key+'.'+kind];return e&&e.proof&&e.proof.fields&&e.proof.fields.orderId?e.proof.fields:null;},
@@ -869,7 +906,9 @@ async function run4Loc(H){
   if(sc){for(const loc of LOC.IDS)emit(loc,'BLOCKED',{reason:sc.reason});emit('COHABITATION','BLOCKED',{reason:sc.reason});if(p.key==='KM')kmDone=false;continue;}
   try{
    await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;
-   const mid=await H.marketId(p.market),lp=locParams(H,p.key);
+   const mid=await H.marketId(p.market);let lp=locParams(H,p.key);
+   // automatique guide : parametres choisis parmi l'existant si le fichier proprietaire n'en fournit pas ; le mode manuel assiste reste disponible sans -LocAuto
+   if(H.env.KOMERCE_P16_LOC_AUTO==='1'&&!(lp.ok&&lp.params&&lp.params.product_id))lp=await autoLocParams(H,p,mid);
    // gestes natifs : seulement autorises (-AuthorizeLocWrite), parametres du proprietaire, jamais en readback
    if(H.MODE!=='readback'&&authorized){
     if(!lp.ok)emit('LOC_GESTURES','BLOCKED',{reason:lp.reason});
@@ -878,11 +917,13 @@ async function run4Loc(H){
      if(!g.price&&!H.guide.interactive)emit('LOC_PRICE','BLOCKED',{reason:'P16_LOC_PRICE_PARAMETERS_NOT_PROVIDED'});
      // ordre metier : offre -> reception -> prix -> approbation (profil central) -> publication ; l'approbation change d'acteur puis revient
      // ordre : offre -> reception -> lot economique -> prix -> approbation -> publication -> achat -> retrait -> SAV -> suspension -> reactivation (meme offre, meme commande)
-     const seq=[g.physicalOffer,g.receipt,g.lot,g.price,'APPROVE',g.publish,g.purchase,g.pickup,g.sav,g.suspend,g.reactivate].filter(Boolean);
+     // automatique : suspension/reactivation (LOC.12) jouees juste apres la publication, l'offre reste publiee pour les gestes acheteur/relais/SAV (LOC.09-11, assistes)
+     const seq=(H.env.KOMERCE_P16_LOC_AUTO==='1'?[g.physicalOffer,g.receipt,g.lot,g.price,'APPROVE',g.publish,g.suspend,g.reactivate,g.purchase,g.pickup,g.sav]:[g.physicalOffer,g.receipt,g.lot,g.price,'APPROVE',g.publish,g.purchase,g.pickup,g.sav,g.suspend,g.reactivate]).filter(Boolean);
      for(const st of seq){
-      if(st==='APPROVE'){if(!g.approve)continue;await H.switchActor(null);const r=await step(H,g.approve);await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;if(!r){emit('LOC_GESTURES','BLOCKED',{reason:'P16_LOC_GESTURE_INCOMPLETE_LOC_APPROVE'});break;}continue;}
+      if(st==='APPROVE'){if(!g.approve)continue;const central=g.approve.profile==='admin';if(central)await H.switchActor(null);const r=await step(H,g.approve);if(central){await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;}if(!r){emit('LOC_GESTURES','BLOCKED',{reason:'P16_LOC_GESTURE_INCOMPLETE_LOC_APPROVE'});break;}continue;}
       if(st.observe&&!H.guide.interactive){emit(st.kind,'NOT_EXECUTED',{reason:'P16_LOC_OPERATOR_GESTURE_REQUIRES_INTERACTIVE'});continue;}
-      const r=await step(H,st);if(!r){if(H.stopped){emit('LOC_GESTURES','NOT_EXECUTED',{reason:H.stopped});break;}emit('LOC_GESTURES','BLOCKED',{reason:'P16_LOC_GESTURE_INCOMPLETE_'+st.kind});break;}
+      const central=st.profile==='admin';if(central)await H.switchActor(null);
+      const r=await step(H,st);if(central){await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;}if(!r){if(H.stopped){emit('LOC_GESTURES','NOT_EXECUTED',{reason:H.stopped});break;}emit('LOC_GESTURES','BLOCKED',{reason:'P16_LOC_GESTURE_INCOMPLETE_'+st.kind});break;}
      }}
    }else emit('LOC_GESTURES','NOT_EXECUTED',{reason:H.MODE==='readback'?'READBACK_NO_WRITE':'P16_LOC_WRITE_NOT_AUTHORIZED'});
    // cas negatifs (base inchangee) : jamais en readback pur
@@ -1117,4 +1158,4 @@ async function run7(H){
 }
 // Repli natif : ouvert tel quel ; converti par V44 (data-v44-collapse=lifted) : le <summary> est le bouton explicite, le contenu passe dans l'atelier contextuel (section[data-v44-lifted] titree comme le bouton) ou reste dans le bloc (mode en ligne). Renvoie le conteneur qui porte le contenu.
 const unfold=async(d)=>{if(await d.evaluate(n=>n.open))return d;const sum=d.locator('xpath=./summary').first(),label=(await sum.innerText()).replace(/\s+/g,' ').trim(),lifted=(await d.getAttribute('data-v44-collapse'))==='lifted';await sum.click();if(!lifted)return d;const box=d.locator('xpath=ancestor::body//section[@data-v44-lifted][./h4[normalize-space()="'+label+'"]]').first();for(let i=0;i<20;i++){if(await box.count())return box;if(await d.locator('xpath=./div[contains(@class,"kmc-v44-lifted-inline")]').count())return d;await new Promise(r=>setTimeout(r,250));}throw Object.assign(new Error('P16_FOLD_NOT_OPENED'),{p16:'P16_FOLD_NOT_OPENED:'+label.slice(0,40)});};
-module.exports={_unfold:unfold,run4Loc,run4Ergo,run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile,_ui:{openPost,formByTitle,fillIf,BRE,CRE,ARE,MRE,scaled,pre},_eco:{ecoPg,ecoGet,ecoPost,ecoStable,openEcoPolicyForm,openEcoStepForm}};
+module.exports={_autoLocParams:autoLocParams,_unfold:unfold,run4Loc,run4Ergo,run3,run4,run4Eco,run5,run5Network,run5Capabilities,run6,run7,_step:step,_mk:mk,_historyReconcile:historyReconcile,_ui:{openPost,formByTitle,fillIf,BRE,CRE,ARE,MRE,scaled,pre},_eco:{ecoPg,ecoGet,ecoPost,ecoStable,openEcoPolicyForm,openEcoStepForm}};

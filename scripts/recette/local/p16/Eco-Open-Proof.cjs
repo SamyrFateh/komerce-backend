@@ -371,3 +371,11 @@ if(require.main===module&&process.argv[2]==='combine'){
  const fs=require('node:fs'),rd=f=>{try{return JSON.parse(fs.readFileSync(f,'utf8')).rows||[];}catch{return [];}};
  process.stdout.write(JSON.stringify(combineBlockA({kmRows:rd(process.argv[3]),xrRows:rd(process.argv[4])})));
 }
+// Statut du bloc A sans le rejouer (reprise B seule) : dernier rapport KM guide + dernier rapport XR du cache, combines par la meme regle.
+if(require.main===module&&process.argv[2]==='combine-latest'){
+ const fs=require('node:fs'),path=require('node:path'),dir=process.argv[3];
+ const reps=fs.readdirSync(dir).filter(n=>/^p16-/.test(n)&&!/^p16-checkpoints-/.test(n)).map(n=>path.join(dir,n,'report.json')).filter(f=>fs.existsSync(f)).map(f=>({f,t:fs.statSync(f).mtimeMs})).sort((a,b)=>b.t-a.t);
+ const rows=f=>{try{return JSON.parse(fs.readFileSync(f,'utf8')).rows||[];}catch{return [];}};
+ let km=null,xr=null;for(const r of reps){const rr=rows(r.f);if(!km&&rr.some(x=>/^P16[.]4-ECO[.]KM[.]ECO[.]12$/.test(x.id)))km=rr;if(!xr&&rr.some(x=>/[.]XR[.]ECO[.]08$/.test(x.id)))xr=rr;if(km&&xr)break;}
+ process.stdout.write(JSON.stringify({...combineBlockA({kmRows:km||[],xrRows:xr||[]}),kmFound:!!km,xrFound:!!xr}));
+}
