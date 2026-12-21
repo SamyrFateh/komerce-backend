@@ -132,11 +132,24 @@ test('DRY pending LOC_CASH: abandon only on exact PG absence proof, otherwise bl
 test('DRY credential reissue on resume: explicit, journaled, bounded, never silent',()=>{
  const WLm=require('../../scripts/recette/local/orchestrator/write-allowlist.cjs');
  a.equal(WLm.kindOf(prefix+'LOC_CREDENTIAL_REISSUE_2'),'LOC_CREDENTIAL_REISSUE');
- a.deepEqual(WLm.RULES.LOC_CREDENTIAL_REISSUE.tables,{pickup_client_sessions:{insert:[1,1],update:true}});
+ a.deepEqual(WLm.RULES.LOC_CREDENTIAL_REISSUE.tables,{pickup_client_sessions:{insert:[1,1],update:true},pickup_client_session_items:{release:[0,1]}});
  a.equal(allowedTransition(prefix+'LOC_CREDENTIAL_REISSUE_1','client','POST','/api/pickup/client-session/credential'),true);
  a.equal(allowedTransition(prefix+'LOC_CREDENTIAL_REISSUE_1','agent_relais','POST','/api/pickup/client-session/credential'),false);
  a.equal(allowedTransition(prefix+'LOC_CREDENTIAL_REISSUE_x','client','POST','/api/pickup/client-session/credential'),false);
- a.match(driver,/for\(let n=1;!code&&!H\.store\(\)\.entries\[PREFIX\+'LOC_OPEN'\]&&!H\.pendingOf\(PREFIX\+'LOC_OPEN'\);n\+\+\)/);
- a.match(driver,/need\(n<=3,'CREDENTIAL_REISSUE_LIMIT'\)/);a.match(driver,/credPrepare\(key\)/);a.doesNotMatch(driver,/set\(\{loc_sid:/,'write-once state: each reissue has its own key');
+ a.match(driver,/for\(let n=1;!code&&!done\(OPEN\)&&!pend\(OPEN\);n\+\+\)/);
+ a.match(driver,/need\(n<=5,'CREDENTIAL_REISSUE_LIMIT'\)/);a.match(driver,/credPrepare\(key\)/);a.doesNotMatch(driver,/set\(\{loc_sid:/,'write-once state: each reissue has its own key');
  a.doesNotMatch(driver,/writeFileSync[^;]*code|loc_code|set\(\{[^}]*code:/,'clear code never persisted');
+});
+test('DRY pickup cycle: lost page session -> explicit new cycle; only declared bounded release',()=>{
+ const WLm=require('../../scripts/recette/local/orchestrator/write-allowlist.cjs');
+ a.equal(WLm.kindOf(prefix+'LOC_OPEN_R1'),'LOC_OPEN');a.equal(WLm.kindOf(prefix+'LOC_SCAN_R2'),'LOC_SCAN');
+ a.equal(allowedTransition(prefix+'LOC_OPEN_R1','agent_relais','POST','/api/pickup/client-session/open'),true);
+ a.equal(allowedTransition(prefix+'LOC_HANDOFF_R1','agent_relais','POST','/api/pickup/client-session/'+sid+'/confirm'),false);
+ const snap=(n)=>({pickup_client_sessions:{count:'2',hash:'a'+n},pickup_client_session_items:{count:String(n),hash:'b'+n}});
+ const ev=(id,b,af)=>WLm.evaluateStep({id,perim:'KM',actorRole:'client',objectRef:'P16_KM_'+id.split('.').pop(),before:b,after:af});
+ const before=snap(1),after={pickup_client_sessions:{count:'3',hash:'z'},pickup_client_session_items:{count:'0',hash:'y'}};
+ a.equal(ev(prefix+'LOC_CREDENTIAL_REISSUE_3',before,after).ok,true,'reissue may release one scan reservation');
+ a.equal(ev(prefix+'LOC_CREDENTIAL_REISSUE_3',snap(2),after).ok,false,'never more than one');
+ a.equal(WLm.evaluateStep({id:prefix+'LOC_CREDENTIAL',perim:'KM',actorRole:'client',objectRef:'P16_KM_LOC_CREDENTIAL',before,after}).ok,false,'release only on reissue');
+ a.match(driver,/need\(cy<=3,'PICKUP_CYCLE_LIMIT'\)/);a.match(driver,/write\(OPEN,'agent_relais'/);a.match(driver,/write\(SCAN,'agent_relais'/);
 });

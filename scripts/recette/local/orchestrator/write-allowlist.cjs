@@ -48,9 +48,9 @@ const RULES=Object.freeze({
  LOC_DELIVER:R(['agent_relais'],['KM'],/^P16_KM_LOC_DELIVER$/,{orders:{update:true},order_items:{update:true},order_reference_unit_receipts:{insert:ONE},local_stock_economic_lot_lines:{insert:OPT,update:true},scans:{insert:ONE},parcels:{insert:ONE},parcel_items:{insert:ONE},parcel_events:{insert:[1,2]},client_notifications:{insert:[0,3]},order_events:{insert:[0,3]},order_status_history:{insert:[0,3]}}),
  LOC_CREDENTIAL:R(['client'],['KM'],/^P16_KM_LOC_CREDENTIAL$/,{pickup_client_sessions:{insert:ONE}}),
  // renouvellement explicite (reprise) : nouveau code + revocation de l'ancien, rien d'autre
- LOC_CREDENTIAL_REISSUE:R(['client'],['KM'],/^P16_KM_LOC_CREDENTIAL_REISSUE_[1-9]\d?$/,{pickup_client_sessions:{insert:ONE,update:true}}),
- LOC_OPEN:R(['agent_relais'],['KM'],/^P16_KM_LOC_OPEN$/,{pickup_client_sessions:{update:true}}),
- LOC_SCAN:R(['agent_relais'],['KM'],/^P16_KM_LOC_SCAN$/,{pickup_client_sessions:{update:true},pickup_client_session_items:{insert:ONE}}),
+ LOC_CREDENTIAL_REISSUE:R(['client'],['KM'],/^P16_KM_LOC_CREDENTIAL_REISSUE_[1-9]\d?$/,{pickup_client_sessions:{insert:ONE,update:true},pickup_client_session_items:{release:[0,1]}}),
+ LOC_OPEN:R(['agent_relais'],['KM'],/^P16_KM_LOC_OPEN(?:_R[1-9])?$/,{pickup_client_sessions:{update:true}}),
+ LOC_SCAN:R(['agent_relais'],['KM'],/^P16_KM_LOC_SCAN(?:_R[1-9])?$/,{pickup_client_sessions:{update:true},pickup_client_session_items:{insert:ONE}}),
  LOC_HANDOFF:R(['agent_relais'],['KM'],/^P16_KM_LOC_HANDOFF$/,{order_delivery_waves:{update:true},pickup_client_sessions:{update:true},pickup_client_session_items:{update:true},orders:{update:true},order_items:{update:true},scans:{insert:ONE},local_stock_economic_lot_lines:{insert:OPT,update:true},parcels:{update:true},client_notifications:{insert:[0,3]},transaction_documents:{insert:[0,3]},order_events:{insert:[0,3]},order_status_history:{insert:[0,3]}}),
  LOC_RETURN:R(['agent_relais'],['KM'],/^P16_KM_LOC_RETURN$/,{hub_task_lease_events:{insert:[2,8]},disputes:{insert:ONE},client_notifications:{insert:[0,2]},transaction_documents:{insert:OPT}}),
  LOC_INTAKE:R(['agent_relais'],['KM'],/^P16_KM_LOC_INTAKE$/,{hub_task_lease_events:{insert:[2,8]},disputes:{update:true},relay_product_return_receipts:{insert:ONE},client_notifications:{insert:[0,2]},transaction_documents:{insert:OPT}}),
@@ -64,7 +64,7 @@ const RULES=Object.freeze({
 });
 const READ_ONLY=/^(ECO_SIMULATION$|ECO_REVISION_PREVIEW$|ERGO_|NEG_|TEAM_READ$|.*_PROJECTION$|.*_REFUSED$|READ_|CHECKPOINTS$|ISOLATION$)/;
 const AUDIT=/audit/;
-const kindOf=id=>String(id).split('.').slice(3).join('.').replace(/^LOC_CREDENTIAL_REISSUE_[1-9]\d?$/,'LOC_CREDENTIAL_REISSUE').replace(/^ECO_CENTER_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,'ECO_CENTER_OWNER').replace(/^ECO_STEP_VALIDATION_(charges|coefficient|floor|margin|simulation)$/,'ECO_STEP_VALIDATION');
+const kindOf=id=>String(id).split('.').slice(3).join('.').replace(/^LOC_CREDENTIAL_REISSUE_[1-9]\d?$/,'LOC_CREDENTIAL_REISSUE').replace(/^(LOC_OPEN|LOC_SCAN)_R[1-9]$/,'$1').replace(/^ECO_CENTER_OWNER_(PUR|LOG|MKT|SAL|SAV|STR)$/,'ECO_CENTER_OWNER').replace(/^ECO_STEP_VALIDATION_(charges|coefficient|floor|margin|simulation)$/,'ECO_STEP_VALIDATION');
 const isWriteKind=k=>Object.hasOwn(RULES,k);
 /** every table that a snapshot must cover for the rules to be enforceable */
 const requiredTables=()=>[...new Set(Object.values(RULES).flatMap(r=>Object.keys(r.tables)))].sort();
@@ -95,7 +95,8 @@ function evaluateStep({id,perim,actorRole,objectRef,before,after,wrote=true}){
   if(AUDIT.test(t)){if(d.dCount<0)viol('AUDIT_ROWS_DELETED',t,d);continue;}
   const spec=rule.tables[t];
   if(!spec){viol('TABLE_NOT_ALLOWED_FOR_STEP',t,d);continue;}
-  if(d.dCount<0){viol('ROWS_DELETED',t,d);continue;}
+  // release:[min,max] = liberation produit declaree (reservations de scan d'une session revoquee), seule suppression admise, bornee
+  if(d.dCount<0){if(!(spec.release&&-d.dCount>=spec.release[0]&&-d.dCount<=spec.release[1]))viol('ROWS_DELETED',t,d);continue;}
   const [min,max]=spec.insert||NONE;
   if(d.dCount>max||d.dCount<0)viol('INSERT_COUNT_OUT_OF_RANGE',t,d);
   else if(d.dCount===0&&!spec.update)viol('UPDATE_NOT_ALLOWED',t,d);
