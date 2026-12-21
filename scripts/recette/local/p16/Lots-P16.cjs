@@ -25,6 +25,13 @@ async function step(H,s){
   console.log(H.banner({id:s.id,title:s.title,metier:s.metier,market:s.market,role:s.profile,object:s.ref,contract:s.contract}));
   if(s.dead){const pre=H.report.rows.find(x=>'P16_PREREQ_'+x.id===s.dead);if(pre&&pre.state==='NOT_EXECUTED'){fin('NOT_EXECUTED',{reason:s.dead});log('NOT_EXECUTED',s.id+' — '+s.dead);return null;}fin('BLOCKED',{reason:s.dead});log('BLOCKED',s.id+' — '+s.dead);return null;}
   if(s.readOnly){const res=await s.ui();const proof=await s.verify(res);log('PASS PG',s.pgMsg);fin('PASS',{pg:proof,checkpoint:'AUCUN (lecture seule)'});await H.pause();return proof;}
+  if(H.env?.KOMERCE_P16_LOC_AUTO==='1'&&s.autoJourney){
+   if(H.MODE!=='resume'||!H.selects(H.ONLY,s.id)){fin('NOT_EXECUTED',{reason:'P16_LOC_NOT_SELECTED'});return null;}
+   const prior=H.store().entries[s.id],proof=await s.autoJourney();
+   H.check(proof&&proof.orderId&&proof.offerId,'P16_LOC_NATIVE_PROOF_MISSING');
+   H.store().entries[s.id]=H.mkCp(s.id,s.ref,s.contract,proof,H.sha(proof));H.saveStore();
+   fin(prior?'ACQUIS':'PASS',{pg:proof,checkpoint:'ENREGISTRE',origin:'NATIVE_CHROMIUM'});return proof;
+  }
   let proof=await s.reconcile();const cp=H.store().entries[s.id];
   if(proof){
    const rec=H.pendingOf(s.id)?{recovered:'INTERRUPTION_APRES_ECRITURE_RAPPROCHEE_SANS_REECRITURE'}:{};if(H.pendingOf(s.id)){H.clearPending(s.id);log('ACQUIS',s.id+' interrompu apres ecriture reussie : objet relu en PG, reprise sans rejeu');}
@@ -33,9 +40,11 @@ async function step(H,s){
    else{log('ACQUIS',s.id+(cp?' checkpoint perime — remplace apres relecture PG':' present en PG sans checkpoint — rapproche sans reecriture'));H.store().entries[s.id]=H.mkCp(s.id,s.ref,s.contract,proof,h);H.saveStore();log('CHECKPOINT',s.id+' enregistre');fin('ACQUIS',{pg:proof,checkpoint:cp?'REMPLACE':'RAPPROCHE',...rec});}
    await H.pause();return proof;
   }
+  if(H.env?.KOMERCE_P16_LOC_AUTO==='1'&&/^P16\.4-LOC\./.test(s.id)&&H.pendingOf(s.id))throw new H.Blocked('P16_LOC_PENDING_RECONCILIATION_REQUIRED');
   if(cp)throw Object.assign(new Error('P16_CHECKPOINT_WITHOUT_OBJECT'),{p16:'P16_CHECKPOINT_WITHOUT_OBJECT'});
   if(H.MODE==='readback'||!H.selects(H.ONLY,s.id)){const why=H.MODE==='readback'?'READBACK_NO_WRITE':'NOT_SELECTED_FOR_TARGETED_REPLAY';fin('NOT_EXECUTED',{reason:why});log('NOT_EXECUTED',s.id+' — '+why);return null;}
   // geste natif guide : atelier reel ouvert (pre-remplissage JSON optionnel), saisie par l'operateur dans Chromium, confirmation explicite, puis seulement ecriture armee
+  if(H.env?.KOMERCE_P16_LOC_AUTO==='1'&&/^P16\.4-LOC\./.test(s.id)&&!/^LOC_(PUBLISH|SUSPEND|REACTIVATE)$/.test(s.kind))throw new H.Blocked(s.observe?'P16_LOC_AUTO_ADAPTER_REQUIRED':'P16_LOC_ACQUIS_RECONCILIATION_REQUIRED');
   if(s.observe){
    // geste realise par l'operateur lui-meme (achat, retrait, SAV...) : le runner observe, ne soumet rien
    await H.ensureBrowser();if(s.native&&s.native.open)await s.native.open();
@@ -50,7 +59,7 @@ async function step(H,s){
   if(guided){
    await H.ensureBrowser();await s.native.open();
    // -LocAuto : flux deroule sans question (choix journalises) ; garde-fous inchanges (liste blanche, empreintes PG, P16 seul)
-   const autoLoc=H.env.KOMERCE_P16_LOC_AUTO==='1'&&/^P16\.4-LOC\./.test(String(s.id));if(autoLoc)log('AUTO',s.id+' : geste natif enchaine sans confirmation ('+(s.atelier||'')+')');
+   const autoLoc=H.env?.KOMERCE_P16_LOC_AUTO==='1'&&/^P16\.4-LOC\./.test(String(s.id));if(autoLoc)log('AUTO',s.id+' : geste natif enchaine sans confirmation ('+(s.atelier||'')+')');
    const dec=autoLoc?'confirm':await H.guide.confirmWrite({id:s.id,objective:s.metier,expected:s.contract,consequence:s.consequence,atelier:s.atelier,prefill:s.prefill});
    if(dec==='skip'){fin('NOT_EXECUTED',{reason:'P16_SKIPPED_BY_OPERATOR'});log('NOT_EXECUTED',s.id+' — P16_SKIPPED_BY_OPERATOR');return null;}
   }
@@ -726,7 +735,7 @@ async function locChain(H,p,mid){
  if(!c.offer_id)return out;
  const off=(await H.db.query('SELECT id,product_id FROM physical_offers WHERE id=$1 AND market_id=$2',[c.offer_id,mid])).rows[0];
  if(!off){out.offerId=null;return out;}
- if(c.receipt_id){const l=(await H.db.query('SELECT receipt_id FROM local_stock_economic_lots WHERE receipt_id=$1 AND market_id=$2',[c.receipt_id,mid])).rows[0];out.lot=l?String(l.receipt_id):null;out.importLeak=false;out.customsLeak=false;out.hubLeak=false;}
+ if(c.receipt_id){const l=(await H.db.query('SELECT receipt_id FROM local_stock_economic_lots WHERE receipt_id=$1 AND market_id=$2',[c.receipt_id,mid])).rows[0];out.lot=l?String(l.receipt_id):null;const leak=(await H.db.query("SELECT count(*) FILTER (WHERE EXISTS(SELECT 1 FROM purchase_lines pl WHERE pl.order_item_id=i.id) OR EXISTS(SELECT 1 FROM purchase_orders po WHERE po.order_id=o.id))::int AS import, count(*) FILTER (WHERE EXISTS(SELECT 1 FROM parcels p JOIN customs_shipment_parcels cp ON cp.parcel_id=p.id WHERE p.order_id=o.id))::int AS customs, count(*) FILTER (WHERE EXISTS(SELECT 1 FROM hub_purchase_allocations a WHERE a.order_item_id=i.id) OR i.requested_transport_rail IS NOT NULL OR EXISTS(SELECT 1 FROM international_shipment_relay_receipts r WHERE r.order_item_id=i.id))::int AS hub FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.market_id=$1 AND i.product_id=$2 AND i.fulfillment_source='LOCAL_STOCK'",[mid,off.product_id])).rows[0];out.importLeak=Number(leak.import)>0;out.customsLeak=Number(leak.customs)>0;out.hubLeak=Number(leak.hub)>0;}
  if(c.order_id){
   const it=(await H.db.query("SELECT oi.id,oi.quantity,oi.fulfillment_source,COALESCE(oi.qty_collected,0)::int AS collected,o.payment_status,o.total_kmf::text AS total FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.id=$1 AND o.market_id=$2 AND oi.product_id=$3",[c.order_id,mid,off.product_id])).rows[0];
   out.orderOfferProductMatch=Boolean(it);
@@ -768,16 +777,31 @@ function locSteps(H,p,x,mid){
   verify:async()=>{learn();const a=(await locAudit(H,mid,['LOCAL_STOCK_RECEIPT'],pid)).find(r=>r.payload_after&&r.payload_after.proof_ref===proofRef.trim());H.check(a,'P16_LOC_RECEIPT_AUDIT_MISSING');const s0=await stock();const q=Number(body().qty_received||x.qty_received||1);H.check(s0&&s0.qty_physical>=q,'P16_LOC_RECEIPT_STOCK_MISSING');
    const rid=(await H.db.query("SELECT id FROM market_delegation_audit WHERE market_id=$1 AND action='LOCAL_STOCK_RECEIPT' AND payload_after->>'product_id'=$2 AND payload_after->>'proof_ref'=$3 ORDER BY occurred_at DESC LIMIT 1",[mid,pid,proofRef.trim()])).rows[0];
    H.corrSet(p.key,{product_id:pid,proof_ref:proofRef,receipt_id:rid&&rid.id,received_qty:q});return {product_id:pid,proof_ref:proofRef,qty_after:a.payload_after.qty_after};},pgMsg:'reception relue : audit + stock local (correlation produit/recu enregistree)'});
+ const exactExposure=async()=>{
+  const E=require('../orchestrator/loc-exposure.cjs'),c=corr();
+  H.check(c.product_id===pid&&c.receipt_id&&c.offer_id,'P16_LOC_EXPOSURE_CORRELATION_MISSING');
+  const r=(await H.db.query("SELECT occurred_at FROM market_delegation_audit WHERE id=$1 AND market_id=$2 AND action='LOCAL_STOCK_RECEIPT' AND payload_after->>'product_id'=$3 AND payload_after->>'proof_ref'=$4",[c.receipt_id,mid,pid,c.proof_ref])).rows;
+  const approv=await approvalProof();
+  H.check(r.length===1&&approv?.activation_event_id,'P16_LOC_EXPOSURE_ANCHOR_MISSING');
+  const a=(await H.db.query("SELECT created_at FROM product_market_price_draft_events WHERE id=$1 AND market_id=$2 AND product_id=$3 AND action='ACTIVATE'",[approv.activation_event_id,mid,pid])).rows;
+  const st=(await H.db.query("SELECT id,qty_physical,commercial_exposure,location FROM local_stock WHERE market_id=$1 AND product_id=$2",[mid,pid])).rows;
+  H.check(a.length===1&&st.length===1,'P16_LOC_EXPOSURE_STOCK_OR_ACTIVATION_AMBIGUOUS');
+  const ev=(await H.db.query("SELECT id,action,occurred_at,to_jsonb(a)->>'actor_user_id' AS actor_id FROM market_delegation_audit a WHERE market_id=$1 AND action IN ('LOCAL_STOCK_HIDDEN','LOCAL_STOCK_EXPOSED') AND payload_after->>'product_id'=$2",[mid,pid])).rows;
+  return {rows:E.exposureHistory({receiptAt:r[0].occurred_at,activationAt:a[0].created_at,events:ev,state:st[0].commercial_exposure,actorId:approv.actor_id}),state:st[0].commercial_exposure,stockId:st[0].id};
+ };
+ const indexOfToggle={LOC_PUBLISH:0,LOC_SUSPEND:1,LOC_REACTIVATE:2};
+ const exactToggleProof=async kind=>{const h=await exactExposure(),e=h.rows[indexOfToggle[kind]];return e?{product_id:pid,stock_id:h.stockId,event_id:e.id,occurred_at:e.occurred_at,exposure:kind==='LOC_SUSPEND'?'DISABLED':'ENABLED'}:null;};
  const toggle=(kind,label,want,doneFn)=>mkStep(kind,label,want==='ENABLED'?'Le responsable marche publie l\'offre locale dans le catalogue du marche.':'Le responsable marche suspend l\'offre locale (coupure immediate, reversible).','PUT local-stock/:product/exposure '+want,{
-  reconcile:async()=>{hydrate('LOC_RECEIPT');return pid?doneFn():null;},prefill:false,atelier:'Vue d\'ensemble > Offre locale > ligne du produit > '+(want==='ENABLED'?'Publier / Reactiver':'Suspendre'),consequence:want==='ENABLED'?'L\'offre devient visible dans le catalogue du marche.':'Coupure immediate de l\'offre ; reversible (LOC.12).',
-  native:{open:async()=>{hydrate('LOC_RECEIPT');tgl=await locOpenPanel(H,p);},submit:async()=>{const row=tgl.locator('[data-local-offer-row="'+pid+'"]');const b=row.locator('[data-local-offer-toggle="'+want+'"]');await b.waitFor({timeout:15000});
-   const [resp]=await Promise.all([H.page().waitForResponse(r=>r.request().method()==='PUT'&&/\/local-stock\/[0-9a-f-]{36}\/exposure$/.test(new URL(r.url()).pathname),{timeout:30000}),b.click()]);
+  reconcile:async()=>{hydrate('LOC_RECEIPT');return pid?(H.env?.KOMERCE_P16_LOC_AUTO==='1'?exactToggleProof(kind):doneFn()):null;},prefill:H.env?.KOMERCE_P16_LOC_AUTO==='1',atelier:'Vue d\'ensemble > Offre locale > ligne du produit > '+(want==='ENABLED'?'Publier / Reactiver':'Suspendre'),consequence:want==='ENABLED'?'L\'offre devient visible dans le catalogue du marche.':'Coupure immediate de l\'offre ; reversible (LOC.12).',
+  native:{open:async()=>{hydrate('LOC_RECEIPT');if(H.env?.KOMERCE_P16_LOC_AUTO==='1'){const h=await exactExposure();H.check(h.rows.length===indexOfToggle[kind],'P16_LOC_EXPOSURE_PRECONDITION');}tgl=await locOpenPanel(H,p);},submit:async()=>{const row=tgl.locator('[data-local-offer-row="'+pid+'"]');const b=row.locator('[data-local-offer-toggle="'+want+'"]');await b.waitFor({timeout:15000});
+   if(H.env?.KOMERCE_P16_LOC_AUTO==='1'){const E=require('../orchestrator/loc-exposure.cjs');const resp=await H.locNativeWrite({method:'PUT',pathname:LOCAPI(p,'/'+pid+'/exposure'),match:body=>E.exactExposureBody(body,want),gesture:()=>b.click()});return {status:resp.status()};}
+   const [resp]=await Promise.all([H.page().waitForResponse(r=>r.request().method()==='PUT'&&r.url()===H.T.base+'/api/markets/'+p.market+'/local-stock/'+pid+'/exposure'&&r.request().postDataJSON()?.commercial_exposure===want,{timeout:30000}),b.click()]);
    H.check(resp.status()===200,'P16_HTTP_'+resp.status());return {status:resp.status()};}},
   ui:async()=>{const panel=await locOpenPanel(H,p);const row=panel.locator('[data-local-offer-row="'+pid+'"]');
    const b=row.locator('[data-local-offer-toggle="'+want+'"]');await b.waitFor({timeout:15000});
-   const [resp]=await Promise.all([H.page().waitForResponse(r=>r.request().method()==='PUT'&&/\/local-stock\/[0-9a-f-]{36}\/exposure$/.test(new URL(r.url()).pathname),{timeout:30000}),b.click()]);
+   const [resp]=await Promise.all([H.page().waitForResponse(r=>r.request().method()==='PUT'&&r.url()===H.T.base+'/api/markets/'+p.market+'/local-stock/'+pid+'/exposure'&&r.request().postDataJSON()?.commercial_exposure===want,{timeout:30000}),b.click()]);
    H.check(resp.status()===200,'P16_HTTP_'+resp.status());return {status:resp.status()};},
-  verify:async()=>{const s0=await stock();H.check(s0&&s0.commercial_exposure===want,'P16_LOC_EXPOSURE_NOT_'+want);return {product_id:pid,exposure:want};},pgMsg:'exposition relue en PG'});
+  verify:async()=>{if(H.env?.KOMERCE_P16_LOC_AUTO==='1'){const proof=await exactToggleProof(kind);H.check(proof,'P16_LOC_EXPOSURE_EVENT_MISSING');return proof;}const s0=await stock();H.check(s0&&s0.commercial_exposure===want,'P16_LOC_EXPOSURE_NOT_'+want);return {product_id:pid,exposure:want};},pgMsg:'exposition relue en PG'});
  const hiddenAfter=async()=>{const a=await locAudit(H,mid,['LOCAL_STOCK_HIDDEN','LOCAL_STOCK_EXPOSED'],pid);return a;};
  const publish=toggle('LOC_PUBLISH','publication de l\'offre locale','ENABLED',async()=>{const a=await hiddenAfter();return a.some(r=>r.action==='LOCAL_STOCK_EXPOSED')?{product_id:pid,published:true}:null;});
  const suspend=toggle('LOC_SUSPEND','suspension de l\'offre locale','DISABLED',async()=>{const a=await hiddenAfter();return a.some(r=>r.action==='LOCAL_STOCK_HIDDEN')?{product_id:pid,suspended:true}:null;});
@@ -876,7 +900,7 @@ function locSteps(H,p,x,mid){
  lot.profile='admin';/* le panneau des lots locaux (costing) n'est propose qu'au profil central (verifie en bac a sable) */
  // LOC.09-11 : gestes de l'operateur (achat PSP local, retrait relais, SAV) observes, corretles a UNE offre et UNE commande
  const obs=(kind,title,metier,contract,atelier,consequence,verify,pgMsg)=>{const st=mkStep(kind,title,metier,contract,{observe:true,atelier,consequence,
-   reconcile:async()=>{const e=H.store().entries[L+'.'+p.key+'.'+kind];return e&&e.proof&&e.proof.fields&&e.proof.fields.orderId?e.proof.fields:null;},
+   reconcile:async()=>{if(H.env?.KOMERCE_P16_LOC_AUTO==='1')return null;const e=H.store().entries[L+'.'+p.key+'.'+kind];return e&&e.proof&&e.proof.fields&&e.proof.fields.orderId?e.proof.fields:null;},
    native:{open:async()=>{hydrate('LOC_RECEIPT');const c0=corr();if(!c0.stock_before&&pid){const s0=await stock();if(s0)H.corrSet(p.key,{stock_before:Number(s0.qty_physical)});}await H.page().goto(H.T.base+'/admin',{waitUntil:'domcontentloaded'}).catch(()=>{});}},
    verify,pgMsg});st.id=L+'.'+p.key+'.'+kind;return st;};
  const chain=async()=>locChain(H,p,mid);
@@ -888,6 +912,12 @@ function locSteps(H,p,x,mid){
   const c=corr();H.check(c.order_id,'P16_LOC_NO_CORRELATED_ORDER');const ch=await chain(),v=LOC.judgeChain('LOC.10',ch);H.check(v.state==='PASS',v.reason||'P16_LOC_PICKUP_NOT_PROVEN');return {...v.detail,offerId:ch.offerId,orderId:ch.orderId};},'retrait relu : decrement exact, une seule consommation');
  const sav=obs('LOC_SAV','SAV de la commande correlee','Un geste SAV (retour/remboursement) est traite sur la meme commande ; le remboursement ne depasse pas la commande.','Remboursement <= total de la commande correlee','Poste SAV / commande 360 de la commande correlee','Remboursement et restauration de stock coherents.',async()=>{
   const c=corr();H.check(c.order_id,'P16_LOC_NO_CORRELATED_ORDER');const ch=await chain(),v=LOC.judgeChain('LOC.11',ch);H.check(v.state==='PASS',v.reason||'P16_LOC_SAV_NOT_PROVEN');return {...v.detail,offerId:ch.offerId,orderId:ch.orderId};},'SAV relu sur la meme commande');
+ if(H.env?.KOMERCE_P16_LOC_AUTO==='1'){
+  let journey;const get=async()=>journey||(journey=await require('../orchestrator/loc-native.cjs').createJourney(H,p,mid));
+  for(const [st,method,contract] of [[purchase,'purchase','Commande LOCAL_STOCK cash_relais payee, allocation exacte'],[pickup,'pickup','Remise locale native, consommation unique'],[sav,'sav','Retour natif et compensation wallet bornee']]){
+   st.observe=false;st.autoJourney=async()=>{const j=await get();return j[method]();};st.contract=contract;st.metier=contract;
+  }
+ }
  return {receipt,publish,suspend,reactivate,stock,physicalOffer,price,approve,lot,purchase,pickup,sav};
 
 }
@@ -928,7 +958,7 @@ async function run4Loc(H){
    await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;
    const mid=await H.marketId(p.market);let lp=locParams(H,p.key);
    // automatique guide : parametres choisis parmi l'existant si le fichier proprietaire n'en fournit pas ; le mode manuel assiste reste disponible sans -LocAuto
-   if(H.env.KOMERCE_P16_LOC_AUTO==='1'&&!(lp.ok&&lp.params&&lp.params.product_id))lp=await autoLocParams(H,p,mid);
+   if(H.env?.KOMERCE_P16_LOC_AUTO==='1'&&!(lp.ok&&lp.params&&lp.params.product_id))lp=await autoLocParams(H,p,mid);
    // gestes natifs : seulement autorises (-AuthorizeLocWrite), parametres du proprietaire, jamais en readback
    if(H.MODE!=='readback'&&authorized){
     if(!lp.ok)emit('LOC_GESTURES','BLOCKED',{reason:lp.reason});
@@ -938,7 +968,7 @@ async function run4Loc(H){
      // ordre metier : offre -> reception -> prix -> approbation (profil central) -> publication ; l'approbation change d'acteur puis revient
      // ordre : offre -> reception -> lot economique -> prix -> approbation -> publication -> achat -> retrait -> SAV -> suspension -> reactivation (meme offre, meme commande)
      // automatique : suspension/reactivation (LOC.12) jouees juste apres la publication, l'offre reste publiee pour les gestes acheteur/relais/SAV (LOC.09-11, assistes)
-     const seq=(H.env.KOMERCE_P16_LOC_AUTO==='1'?[g.physicalOffer,g.receipt,g.lot,g.price,'APPROVE',g.publish,g.suspend,g.reactivate,g.purchase,g.pickup,g.sav]:[g.physicalOffer,g.receipt,g.lot,g.price,'APPROVE',g.publish,g.purchase,g.pickup,g.sav,g.suspend,g.reactivate]).filter(Boolean);
+     const seq=(H.env?.KOMERCE_P16_LOC_AUTO==='1'?[g.physicalOffer,g.receipt,g.lot,g.price,'APPROVE',g.publish,g.suspend,g.reactivate,g.purchase,g.pickup,g.sav]:[g.physicalOffer,g.receipt,g.lot,g.price,'APPROVE',g.publish,g.purchase,g.pickup,g.sav,g.suspend,g.reactivate]).filter(Boolean);
      for(const st of seq){
       if(st==='APPROVE'){if(!g.approve)continue;const central=g.approve.profile==='admin';if(central)await H.switchActor(null);const r=await step(H,g.approve);if(central){await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;}if(!r){emit('LOC_GESTURES','BLOCKED',{reason:'P16_LOC_GESTURE_INCOMPLETE_LOC_APPROVE'});break;}continue;}
       if(st.observe&&!H.guide.interactive){emit(st.kind,'NOT_EXECUTED',{reason:'P16_LOC_OPERATOR_GESTURE_REQUIRES_INTERACTIVE'});continue;}
@@ -949,7 +979,7 @@ async function run4Loc(H){
      }}
    }else emit('LOC_GESTURES','NOT_EXECUTED',{reason:H.MODE==='readback'?'READBACK_NO_WRITE':'P16_LOC_WRITE_NOT_AUTHORIZED'});
    // cas negatifs (base inchangee) : jamais en readback pur
-   if(H.MODE!=='readback')await locNegatives(H,p,mid,emit);
+   if(H.MODE!=='readback'&&H.env?.KOMERCE_P16_LOC_AUTO!=='1')await locNegatives(H,p,mid,emit);
   }catch(e){await H.failShot('LOC.'+p.key+'.PRECONDITION');emit('PRECONDITION',e.blocked?'BLOCKED':'FAIL',{reason:H.reasonOf(e),detail:{message:String(e&&e.message||e).replace(/\s+/g,' ').slice(0,400),url:(()=>{try{return H.page().url();}catch{return null;}})()}});}
   finally{await H.switchActor(null);}
   let facts;
@@ -958,6 +988,13 @@ async function run4Loc(H){
    const id=L+'.'+p.key+'.'+loc,ref='P16_'+p.key+'_'+loc,cp=H.store().entries[id],v=LOC.judge(loc,facts);
    if(!H.selects(H.ONLY,id)){emit(loc,'NOT_EXECUTED',{reason:'NOT_SELECTED_FOR_TARGETED_REPLAY'});continue;}
    // LOC.05/09/10/11 : uniquement la chaine correlee UNE offre / UNE commande ; les agregats historiques du marche ne certifient rien
+   if(H.env?.KOMERCE_P16_LOC_AUTO==='1'&&['LOC.08','LOC.12'].includes(loc)){
+    const kinds=loc==='LOC.08'?['LOC_PUBLISH','LOC_SUSPEND','LOC_REACTIVATE']:['LOC_SUSPEND','LOC_REACTIVATE'];
+    const proofs=kinds.map(k=>H.report.rows.find(r=>r.id===L+'.'+p.key+'.'+k&&['PASS','ACQUIS'].includes(r.state))?.pg);
+    if(proofs.some(x=>!x?.event_id)){emit(loc,'RESERVE',{reason:'P16_LOC_EXACT_EXPOSURE_NOT_PROVEN'});continue;}
+    const pr={loc,detail:{product_id:H.corr(p.key).product_id,events:proofs.map(e=>e.event_id)}};
+    H.store().entries[id]=H.mkCp(id,ref,'exposition correlee relue en PG',pr,H.sha(pr));H.saveStore();emit(loc,'PASS',{detail:pr.detail,checkpoint:'ENREGISTRE'});continue;
+   }
    if(loc==='LOC.12'&&H.corr(p.key).product_id){
     const mid2=await H.marketId(p.market),pid2=H.corr(p.key).product_id,a=await locAudit(H,mid2,['LOCAL_STOCK_HIDDEN','LOCAL_STOCK_EXPOSED'],pid2);
     const sv=LOC.judgeSuspension(pid2,a.map(r=>({offerId:pid2,action:r.action,at:new Date(r.occurred_at).toISOString()})));
@@ -966,6 +1003,11 @@ async function run4Loc(H){
     const pr={loc,detail:{product_id:pid2,suspendedAt:h.occurred_at,reactivatedAt:e.occurred_at}},cp1=H.store().entries[id];
     if(cp1&&H.cpValid(cp1,ref,H.sha(cp1.proof.fields))){emit(loc,'ACQUIS',{detail:pr.detail,checkpoint:'EXISTANT_VALIDE'});continue;}
     H.store().entries[id]=H.mkCp(id,ref,'audit suspension puis reactivation de l\'offre correlee',pr,H.sha(pr));H.saveStore();emit(loc,'PASS',{detail:pr.detail,checkpoint:'ENREGISTRE'});continue;
+   }
+   if(H.env?.KOMERCE_P16_LOC_AUTO==='1'&&['LOC.09','LOC.10','LOC.11'].includes(loc)){
+    const kind={'LOC.09':'LOC_PURCHASE','LOC.10':'LOC_PICKUP','LOC.11':'LOC_SAV'}[loc],row=H.report.rows.find(r=>r.id===L+'.'+p.key+'.'+kind&&['PASS','ACQUIS'].includes(r.state)),proof=row?.pg;
+    if(!proof||proof.orderId!==H.corr(p.key).order_id||proof.offerId!==H.corr(p.key).offer_id){emit(loc,'RESERVE',{reason:'P16_LOC_NATIVE_CHAIN_NOT_PROVEN'});continue;}
+    const pr={loc,detail:proof};H.store().entries[id]=H.mkCp(id,ref,'chaine native correlee PG',pr,H.sha(pr));H.saveStore();emit(loc,row.state,{detail:proof,checkpoint:'ENREGISTRE'});continue;
    }
    if(['LOC.05','LOC.09','LOC.10','LOC.11'].includes(loc)){
     const ch=await locChain(H,p,await H.marketId(p.market)),cv=loc==='LOC.05'?LOC.judgeLot(ch):LOC.judgeLoc(loc,ch);

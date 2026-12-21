@@ -139,7 +139,7 @@ function cpValid(cp,ref,proofHash){return !!cp&&cp.target?.db===T.db&&idn.checkp
 
 // ---------- UI ----------
 let sessionLost=0,relogging=false;
-async function relogin(){try{if(browser)await browser.close();}catch{}browser=null;ctx=null;page=null;lastPost=null;await ensureBrowser();}
+async function relogin(){check(!cur.locTicket,'P16_LOC_SESSION_LOST_DURING_WRITE');try{if(browser)await browser.close();}catch{}browser=null;ctx=null;page=null;lastPost=null;await ensureBrowser();}
 async function ensureBrowser(){
  if(browser)return;
  const {chromium}=req()('playwright');
@@ -160,7 +160,16 @@ async function ensureBrowser(){
   if(u.origin!==T.base)return r.abort();
   const m=q.method();
   if(['GET','HEAD','OPTIONS'].includes(m)){if(u.pathname==='/api/admin/economic/executive'||/\/labels\/.*\/print$/.test(u.pathname)){report.networkBlocked.push({method:m,path:u.pathname});return r.abort();}return r.continue();}
-  if(m==='POST'&&u.pathname==='/api/auth/login'&&loginOpen){loginOpen=false;return r.continue();}
+  if(m==='POST'&&u.pathname==='/api/auth/login'&&loginOpen){let b=null;try{b=q.postDataJSON();}catch{}if(b?.email!==actor.email||b?.password!==actor.password)return r.abort();loginOpen=false;return r.continue();}
+  // The ticket is checked before the general guided policy; it is an additional
+  // LOC-only gate, never a fallback for another lot or a different actor/market.
+  if(env.KOMERCE_P16_LOC_AUTO==='1'&&STEPS.includes('P16.4-LOC')){
+   const t=cur.locTicket;let body=null;try{body=q.postDataJSON();}catch{}
+   const enabled=env.KOMERCE_P16_LOC_WRITE==='1'&&MODE==='resume'&&STEPS.length===1&&cur.market==='KM'&&WRITE_MARKETS.includes(cur.market)&&!cur.readOnly&&!!G.cur&&G.cur.id===t?.stepId&&require('../orchestrator/loc-native.cjs').allowedTransition(G.cur.id,actor.role,m,u.pathname);
+   if(m==='POST'&&u.pathname==='/api/orders/preview'&&!u.search&&!cur.readOnly&&cur.locPreview?.actorId===actor.id&&actor.role==='client'&&cur.locPreview.match(body))return r.continue();
+   if(require('../orchestrator/loc-exposure.cjs').consumeTicket(t,{method:m,pathname:u.pathname,search:u.search,body,request:q,market:cur.market,actorId:actor.id,armed:cur.armed,enabled}))return r.continue();
+   report.networkBlocked.push({method:m,path:u.pathname,reason:'P16_LOC_TICKET_REQUIRED_OR_MISMATCH'});return r.abort();
+  }
   if(ECO_OPEN){const g=require('./Eco-Open-Proof.cjs').browserWriteAllowed({method:m,pathname:u.pathname,armed:guardState.armed,code:ECO_OPEN});if(g.allow)return r.continue();report.networkBlocked.push({method:m,path:u.pathname,reason:g.reason});return r.abort();}
   // mode guide : liste blanche reseau (ecriture hors liste, autre marche ou lifecycle non arme = refus + arret integrite)
   if(GUIDED){const gq=GR.guardRequest({method:m,pathname:u.pathname,market:'KM',armed:guardState.armed});
@@ -168,6 +177,7 @@ async function ensureBrowser(){
    if(gq.kind==='LIFECYCLE'&&cur.armed)return r.continue();}
   // qualification ergonomique : navigateur strictement en lecture seule, aucune ecriture metier possible
   if(cur.readOnly){report.networkBlocked.push({method:m,path:u.pathname});return r.abort();}
+
   const pv=env.KOMERCE_P16_ECO_WRITE==='1'&&WRITE_MARKETS.includes(cur.market)?ECOPREVIEWRE.exec(u.pathname):null;
   if(m==='POST'&&pv&&pv[1]===cur.market)return r.continue();
   // mode interactif : aucune ecriture metier sans confirmation explicite de l'operateur (cur.armed pose par le geste, retire apres soumission)
@@ -196,8 +206,8 @@ async function ensureBrowser(){
    if(/\/login/.test(page.url())&&!/login/.test(String(a[0]))){check(!relogging,'P16_SESSION_LOST_AFTER_RELOGIN');sessionLost++;log('PROFIL','session perdue sur '+String(a[0]).slice(0,80)+' : reconnexion du meme profil');relogging=true;try{await relogin();return await page.goto(...a);}finally{relogging=false;}}
    return res;};}
 ia.trackPage(page,T.base,track);
- page.on('request',q=>{if(q.method()==='POST'&&q.url().startsWith(T.base+'/api/')&&!/auth\/login/.test(q.url())){let b=null;try{b=q.postDataJSON();}catch{}lastPost={path:new URL(q.url()).pathname,body:b};}});
- page.on('dialog',d=>{if(d.type()==='beforeunload'){if(nav.ok)d.accept().catch(()=>{});else d.dismiss().catch(()=>{});return;}if(d.type()==='confirm'&&(/P16/.test(d.message())||(GUIDED&&guardState.armed.includes('LIFECYCLE')&&/ouvrir le marché KM/.test(d.message()))||(guardState.armed.includes('XR_LIFECYCLE')&&/^Confirmer : ouvrir le marché XR /.test(d.message()))))d.accept();else d.dismiss();});
+ page.on('request',q=>{if(['POST','PUT','PATCH'].includes(q.method())&&q.url().startsWith(T.base+'/api/')&&!/auth\/login/.test(q.url())){let b=null;try{b=q.postDataJSON();}catch{}lastPost={path:new URL(q.url()).pathname,body:b};}});
+ page.on('dialog',d=>{if(d.type()==='beforeunload'){if(nav.ok)d.accept().catch(()=>{});else d.dismiss().catch(()=>{});return;}if(d.type()==='confirm'&&(cur.locTicket?.stepId==='P16.4-LOC.KM.LOC_WALLET'&&actor.role==='admin'&&cur.armed||/P16/.test(d.message())||(GUIDED&&guardState.armed.includes('LIFECYCLE')&&/ouvrir le marché KM/.test(d.message()))||(guardState.armed.includes('XR_LIFECYCLE')&&/^Confirmer : ouvrir le marché XR /.test(d.message()))))d.accept();else d.dismiss();});
  if(GUIDED){const st=()=>guidedOp||'-';
   page.on('pageerror',e=>anom.add({step:st(),severity:'MAJEUR',kind:'JS_ERROR',evidence:String(e&&e.stack||e).slice(0,300)}));
   page.on('console',x=>{if(x.type()==='error')anom.add({step:st(),severity:'MINEUR',kind:'CONSOLE_ERROR',evidence:x.text().slice(0,300)});});
@@ -206,7 +216,7 @@ ia.trackPage(page,T.base,track);
  // login through the real login form
  let loginStatus;
  for(let attempt=0;;attempt++){
-  await page.goto('/login.html?next='+encodeURIComponent('/admin'));
+  await page.goto('/login.html?next='+encodeURIComponent(actor.role==='client'?'/boutique/?market=KM':'/admin'));
   await page.locator('#email').fill(actor.email);await page.locator('#password').fill(actor.password);
   const pend=page.waitForResponse(r=>r.url()===T.base+'/api/auth/login'&&r.request().method()==='POST');
   await page.locator('#btn-submit').click();const res=await pend;loginStatus=res.status();
@@ -223,6 +233,17 @@ ia.trackPage(page,T.base,track);
  log('PROFIL','connecte : '+actor.role+' (id '+actor.id.slice(0,8)+')');
 }
 const cur={market:null},nav={ok:false};
+async function locNativeWrite({method,pathname,match,gesture,statuses=[200]}){
+ check(env.KOMERCE_P16_LOC_AUTO==='1'&&env.KOMERCE_P16_LOC_WRITE==='1'&&MODE==='resume'&&STEPS.length===1&&STEPS[0]==='P16.4-LOC'&&cur.armed&&cur.market==='KM'&&WRITE_MARKETS.includes('KM')&&!cur.locTicket&&G.cur&&require('../orchestrator/loc-native.cjs').allowedTransition(G.cur.id,actor.role,method,pathname)&&typeof match==='function'&&typeof gesture==='function','P16_LOC_NATIVE_WRITE_FORBIDDEN');
+ const t={stepId:G.cur.id,market:cur.market,actorId:actor.id,method,path:pathname,match,used:false};cur.locTicket=t;
+ try{
+  const blockedBefore=report.networkBlocked.length;
+  const [resp]=await Promise.all([page.waitForResponse(r=>r.url()===T.base+pathname&&r.request().method()===method&&t.used,{timeout:30000}),Promise.resolve().then(gesture)]);
+  check(t.used&&report.networkBlocked.length===blockedBefore,'P16_LOC_TICKET_NOT_CONSUMED_EXACTLY');
+  check(statuses.includes(resp.status()),'P16_LOC_HTTP_'+resp.status());return resp;
+ }finally{if(cur.locTicket===t)cur.locTicket=null;}
+}
+
 function pushOverlay(){if(!GUIDED||!page)return;const op=guidedOp&&guidedOp.op;const pl=GR.overlayPayload(op||null,ctl.state,ctl.awaitingConfirm?'CONFIRMATION':(guidedOp&&guidedOp.phase)||'PREPARATION');pl.awaiting=Boolean(ctl.awaitingConfirm);page.evaluate(x=>{if(window.__recetteGuideSet)window.__recetteGuideSet(x);},pl).catch(()=>{});}
 const RR=require('../orchestrator/ref-resolver.cjs');
 const {captureModel}=require('../orchestrator/model-capture.cjs');
@@ -448,26 +469,26 @@ const mkCp=(id,ref,contract,proof,hash)=>({id,target:{db:T.db,fingerprint:storeD
 // ---------- snapshots ----------
 async function snapshot(){
  const {rows}=await db.query("SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname='public' ORDER BY tablename");
- const names=rows.map(x=>x.tablename).filter(n=>/^(economic_|market_|markets$|charges$|assignment_|membership_capabilities$|pricing_global_access_grants$|pricing_market_decision_policy_events$|relais$|providers$)/.test(n)||/audit/.test(n));
+ const names=rows.map(x=>x.tablename).filter(n=>/^(economic_|market_|markets$|charges$|assignment_|membership_capabilities$|pricing_global_access_grants$|pricing_market_decision_policy_events$|relais$|providers$)/.test(n)||/audit/.test(n)||(STEPS.includes('P16.4-LOC')&&/^(orders$|order_|payment|local_stock|physical_offers$|product_market_|pickup|relay_|sav_|refund|wallet|inventory|parcel|shipment|purchase_order|purchase_lines$|hub_|international_|customs_|cash_|scans$|disputes$|transaction_documents$|client_notifications$|products$|product_skus$|financial_|finance_|accounting_)/.test(n)));
  const out={};await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
  try{for(const n of names){check(/^[a-z0-9_]+$/.test(n),'P16_TABLE_NAME');
-  const sql=/audit/.test(n)?'SELECT count(*)::text AS count,\'\'::text AS hash FROM public."'+n+'"':'SELECT count(*)::text AS count,md5(coalesce(string_agg(h,\',\' ORDER BY h),\'\')) AS hash FROM (SELECT md5(to_jsonb(t)::text) AS h FROM public."'+n+'" t) x';
+  const sql=/audit/.test(n)&&env.KOMERCE_P16_LOC_AUTO!=='1'?'SELECT count(*)::text AS count,\'\'::text AS hash FROM public."'+n+'"':'SELECT count(*)::text AS count,md5(coalesce(string_agg(h,\',\' ORDER BY h),\'\')) AS hash FROM (SELECT md5(to_jsonb(t)::text) AS h FROM public."'+n+'" t) x';
   out[n]=(await db.query(sql)).rows[0];}await db.query('COMMIT');}
  catch(e){await db.query('ROLLBACK').catch(()=>{});throw e;}
  return out;
 }
-const gate=ia.makeGate({stepByStep:STEPBYSTEP});
+const gate=ia.makeGate({stepByStep:STEPBYSTEP&&env.KOMERCE_P16_LOC_AUTO!=='1'});
 /** Write guard: pending journal + before/after deltas checked against the per-step allow-list (B6). */
 const G={cur:null,
  async begin(id,info){storeData=rsm.markPending(storeData,id,run.runId,new Date().toISOString());saveStore();G.cur={id,info,before:await snapshot()};},
  async cancel(id){storeData=rsm.clearPending(storeData,id);saveStore();G.cur=null;},
- async end(id){
+ async end(id,commitProof){
   const c=G.cur;check(c&&c.id===id,'P16_WRITE_GUARD_STATE');
   const after=await snapshot(),res=wl.evaluateStep({id,perim:c.info.perim,actorRole:actor.role,objectRef:c.info.ref,before:c.before,after,wrote:true});
   (report.writeChecks=report.writeChecks||[]).push({id,kind:res.kind,wrote:!wl.READ_ONLY.test(res.kind),actorRole:actor.role,perim:c.info.perim,ok:res.ok,violations:res.violations,delta:Object.fromEntries(Object.entries(res.delta).filter(([,d])=>d.changed))});
   G.cur=null;
   if(!res.ok)throw Object.assign(new Error('P16_WRITE_NOT_ALLOWED:'+res.violations.map(x=>x.code+(x.table?'@'+x.table:'')).join(',')),{p16:'P16_WRITE_NOT_ALLOWED:'+res.violations.map(x=>x.code+(x.table?'@'+x.table:'')).join(',').slice(0,150)});
-  storeData=rsm.clearPending(storeData,id);saveStore();
+  if(commitProof)commitProof();storeData=rsm.clearPending(storeData,id);saveStore();
  }};
 function m06JournalDigest(){
  const d=path.join(env.KOMERCE_RECIPE_CACHE,reg.getTarget('M06').journalPrefix+reg.getTarget('M06').fingerprint);
@@ -477,6 +498,7 @@ function m06JournalDigest(){
 async function m06Stats(){const {rows:[r]}=await db.query("SELECT coalesce(sum(tup_inserted+tup_updated+tup_deleted),0)::text AS w FROM pg_stat_database WHERE datname=$1",[M06.db]);return r.w;}
 
 async function main(){
+ if(env.KOMERCE_P16_LOC_AUTO==='1')check(MODE==='resume'&&INTERACTIVE&&env.KOMERCE_P16_LOC_WRITE==='1'&&STEPS.length===1&&STEPS[0]==='P16.4-LOC'&&MARKETS_SEL.length===1&&MARKETS_SEL[0]==='KM'&&WRITE_MARKETS.length===1&&WRITE_MARKETS[0]==='KM'&&T.base==='http://127.0.0.1:3918'&&T.db==='komerce_p16_test'&&T.pgPort===5433,'P16_LOC_AUTO_SCOPE_FORBIDDEN');
  check(root&&env.KOMERCE_RECIPE_CACHE&&env.KOMERCE_RECIPE_CHROME&&env.KOMERCE_RECIPE_PG_PASSWORD,'P16_ENV_INCOMPLETE');
  const {Client}=req()('pg');
  db=new Client({host:'127.0.0.1',port:T.pgPort,database:T.db,user:'postgres',password:env.KOMERCE_RECIPE_PG_PASSWORD,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});
@@ -497,14 +519,14 @@ async function main(){
  report.selection={markets:MARKETS_SEL,p162:SELECTED.map(p=>p.key),lots3to5:PERIMS.filter(p=>p.market&&MARKETS_SEL.includes(p.key)).map(p=>p.key),lot6:'KM,CM,CG (cloisonnement : toujours les trois marches, refus croises)'};log('SELECTION','P16.2 : '+report.selection.p162.join(',')+' | P16.3-P16.5 : '+(report.selection.lots3to5.join(',')||'aucun')+' | P16.6 : '+report.selection.lot6);
  const rs=run.suffixSeq;log('MODE',MODE+' | run '+run.runId+(rs?' | suffixe _R'+rs+(REPLAY?' (nouvelles references, aucun objet existant touche)':' (reprise du jeu _R'+rs+')'):' | references de base')+(MODE==='readback'?' | AUCUNE ECRITURE':''));
  // actor : admin with active global pricing grant (needed for Groupe), from the local vault only
- vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');
+ vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}');if(env.KOMERCE_P16_LOC_AUTO==='1'){for(const a of Object.values(JSON.parse(env.KOMERCE_RECIPE_ACCOUNTS||'{}')||{}))if(a?.email&&a.password&&!vault[a.email])vault[a.email]=a;}
  const {rows:admins}=await db.query("SELECT u.id,u.email,u.role,EXISTS(SELECT 1 FROM pricing_global_access_grants g WHERE g.user_id=u.id AND g.revoked_at IS NULL) AS g FROM users u WHERE u.role='admin' AND u.email=ANY($1::text[]) ORDER BY g DESC,(u.email='admin@komerce.km') DESC,u.email",[Object.keys(vault)]);
  if(!admins.length)throw new Blocked('P16_CENTRAL_TEST_ACCOUNT_MISSING');
  actor={...admins[0],password:vault[admins[0].email].password};report.actor={role:actor.role,idPrefix:actor.id.slice(0,8),globalGrant:admins[0].g};
  if(!admins[0].g)report.reserves.push({perim:'GROUPE',reason:'P16_NO_GLOBAL_PRICING_GRANT',detail:'Aucun admin du coffre n\'a de grant global actif : le perimetre Groupe sera refuse par le serveur.'});
- const centralActor=actor; const switchActor=async email=>{let next=centralActor;if(email){check(vault[email]?.password,"P16_ACTOR_VAULT_MISSING");const q=await db.query("SELECT id,email,role FROM users WHERE email=$1 AND role=$2",[email,"market_operator"]);check(q.rows.length===1,"P16_ACTOR_NOT_FOUND");next={...q.rows[0],password:vault[email].password};}if(actor.id!==next.id){if(browser)await browser.close();browser=null;ctx=null;page=null;lastPost=null;actor=next;}await ensureBrowser();}; const cpTargetOk=cp=>!!cp&&cp.target?.db===T.db&&idn.checkpointTargetOk(cp,storeData.identity);
+ const centralActor=actor; const switchActor=async (email,role="market_operator")=>{check(role==="market_operator"||(email&&["client","agent_relais","admin"].includes(role)&&env.KOMERCE_P16_LOC_AUTO==="1"&&env.KOMERCE_P16_LOC_WRITE==="1"&&STEPS.includes("P16.4-LOC")&&MODE!=="readback"),"P16_ACTOR_ROLE_FORBIDDEN");let next=centralActor;if(email){check(vault[email]?.password,"P16_ACTOR_VAULT_MISSING");const q=await db.query("SELECT id,email,role FROM users WHERE email=$1 AND role=$2 AND ($2='market_operator' OR EXISTS (SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=users.id))",[email,role]);check(q.rows.length===1,"P16_ACTOR_NOT_FOUND");next={...q.rows[0],password:vault[email].password};}if(actor.id!==next.id){if(browser)await browser.close();browser=null;ctx=null;page=null;lastPost=null;actor=next;}await ensureBrowser();}; const cpTargetOk=cp=>!!cp&&cp.target?.db===T.db&&idn.checkpointTargetOk(cp,storeData.identity);
  if(STEPS.includes('P16.2'))for(const p of SELECTED){log('PERIMETRE','=== P16.2 '+p.name+' ===');try{await switchActor(p.market?RR.operatorEmail(p.market):null);await runPerim(p,rs);}finally{await switchActor(null);}await pause();}
- const H={relogin,get sessionLost(){return sessionLost;},corr:m=>gd.corrGet(storeData,m),corrSet:(m,patch)=>{storeData=gd.corrSet(storeData,m,patch);saveStore();},guide,writeMarkets:WRITE_MARKETS,get stopped(){return stoppedReason;},set stopped(v){stoppedReason=v;},G,gate,banner:ia.banner,MODE,ONLY,selects:rsm.selects,pendingOf:id=>storeData.pending[id]||null,clearPending:id=>{storeData=rsm.clearPending(storeData,id);saveStore();},cpTargetOk,sel:p=>p.market!==null&&MARKETS_SEL.includes(p.key),run:()=>run,switchActor,T,M06,env,db,report,log,check,sha,sleep,pause,esc,Blocked,reasonOf,PERIMS,codeOf,labelOf,marketId,authorized,rs,cur,mkCp,cpValid,snapshot,
+ const H={locNativeWrite,relogin,get sessionLost(){return sessionLost;},corr:m=>gd.corrGet(storeData,m),corrSet:(m,patch)=>{storeData=gd.corrSet(storeData,m,patch);saveStore();},guide,writeMarkets:WRITE_MARKETS,get stopped(){return stoppedReason;},set stopped(v){stoppedReason=v;},G,gate,banner:ia.banner,MODE,ONLY,selects:rsm.selects,pendingOf:id=>storeData.pending[id]||null,clearPending:id=>{storeData=rsm.clearPending(storeData,id);saveStore();},cpTargetOk,sel:p=>p.market!==null&&MARKETS_SEL.includes(p.key),run:()=>run,switchActor,T,M06,env,db,report,log,check,sha,sleep,pause,esc,Blocked,reasonOf,PERIMS,codeOf,labelOf,marketId,authorized,rs,cur,mkCp,cpValid,snapshot,
   store:()=>storeData,saveStore,actor:()=>actor,page:()=>page,ctx:()=>ctx,dir:()=>dir,vault,ensureBrowser,cockpit,failShot,ensureCenter,openDetails,unfold,submit,lastPost:()=>lastPost,
   freshModel:async p=>{await ensureBrowser();cur.market=p.market;
    try{const {model,value}=await captureModel({page,market:p.market,timeoutMs:30000,act:()=>cockpit(p,true)});return {F:value,model};}
@@ -528,7 +550,7 @@ async function finalize(){
  if(GUIDED){anom.flush();report.guided=Object.assign(report.guided||{},{anomalies:anom.count(),integrityStop:anom.hasIntegrity(),anomalyFiles:['anomalies.json','anomalies.md']});}
  if(db&&before){try{
   const after=await snapshot();report.snapshotAfter=after;
-  const ev=wl.evaluateRun({before,after,writtenKinds:(report.writeChecks||[]).filter(w=>w.wrote).map(w=>w.kind),observedTables:report.observedTables||[]});report.drift=ev.drift;
+  const ev=wl.evaluateRun({before,after,writtenKinds:(report.writeChecks||[]).filter(w=>w.wrote).map(w=>w.kind),observedTables:env.KOMERCE_P16_LOC_AUTO==='1'?[]:report.observedTables||[]});report.drift=ev.drift;
   report.rows.push({id:'P16.2.PG.SNAPSHOT',state:ev.ok?'PASS':'FAIL',drift:ev.drift,unexpected:ev.unexpected,reason:ev.ok?undefined:'P16_UNEXPECTED_DRIFT:'+ev.unexpected.join(',')});log(ev.ok?'PASS PG':'FAIL','empreintes PG avant/apres : tables modifiees = '+(ev.drift.join(', ')||'aucune')+(ev.ok?'':' | inattendues : '+ev.unexpected.join(', ')));
   const m=await m06Stats();report.m06WriteCounterAfter=m;const m06j=m06JournalDigest();const mv=wl.assertM06Untouched({counterBefore:m06Before,counterAfter:m,journalBefore:m06Journal0,journalAfter:m06j});
   report.rows.push({id:'P16.2.M06.UNTOUCHED',state:mv.ok?'PASS':'FAIL',reason:mv.ok?undefined:mv.violations.join(',')});log(mv.ok?'PASS PG':'FAIL','M06 : compteur d\'ecritures du cluster et journal permanent inchanges ('+m06Before+' -> '+m+')');

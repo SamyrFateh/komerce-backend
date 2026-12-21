@@ -42,6 +42,17 @@ const RULES=Object.freeze({
  LOC_PUBLISH:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_PUBLISH(_R\d+)?$/,{local_stock:{update:true}}),
  LOC_SUSPEND:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_SUSPEND(_R\d+)?$/,{local_stock:{update:true}}),
  LOC_REACTIVATE:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_REACTIVATE(_R\d+)?$/,{local_stock:{update:true}}),
+ // P16 KM native substeps only. No global authorizations or observedTables.
+ LOC_BUY:R(['client'],['KM'],/^P16_KM_LOC_BUY$/,{orders:{insert:ONE},order_items:{insert:ONE},order_reference_units:{insert:ONE},order_checkout_idempotency:{insert:ONE},local_stock_allocations:{insert:OPT},client_notifications:{insert:[0,3]},transaction_documents:{insert:[0,3]},order_events:{insert:[0,3]},order_status_history:{insert:[0,3]}}),
+ LOC_CASH:R(['agent_relais'],['KM'],/^P16_KM_LOC_CASH$/,{orders:{update:true},order_items:{update:true},cash_collections:{insert:ONE},cash_confirmation_controls:{insert:OPT,update:true},local_stock_allocations:{insert:OPT,update:true},local_stock:{update:true},payment_transactions:{insert:OPT},payments:{insert:OPT},client_notifications:{insert:[0,3]},transaction_documents:{insert:[0,3]},order_events:{insert:[0,3]},order_status_history:{insert:[0,3]},parcels:{insert:OPT}}),
+ LOC_DELIVER:R(['agent_relais'],['KM'],/^P16_KM_LOC_DELIVER$/,{orders:{update:true},order_items:{update:true},order_reference_unit_receipts:{insert:ONE},local_stock_allocations:{update:true},local_stock:{update:true},local_stock_economic_lot_lines:{insert:OPT,update:true},scans:{insert:OPT},parcels:{update:true},client_notifications:{insert:[0,3]},order_events:{insert:[0,3]},order_status_history:{insert:[0,3]}}),
+ LOC_CREDENTIAL:R(['client'],['KM'],/^P16_KM_LOC_CREDENTIAL$/,{pickup_client_sessions:{insert:ONE}}),
+ LOC_OPEN:R(['agent_relais'],['KM'],/^P16_KM_LOC_OPEN$/,{pickup_client_sessions:{update:true}}),
+ LOC_SCAN:R(['agent_relais'],['KM'],/^P16_KM_LOC_SCAN$/,{pickup_client_sessions:{update:true},pickup_client_session_items:{insert:ONE}}),
+ LOC_HANDOFF:R(['agent_relais'],['KM'],/^P16_KM_LOC_HANDOFF$/,{pickup_client_sessions:{update:true},pickup_client_session_items:{update:true},orders:{update:true},order_items:{update:true},scans:{insert:ONE},local_stock:{update:true},local_stock_allocations:{update:true},local_stock_economic_lot_lines:{insert:OPT,update:true},parcels:{update:true},client_notifications:{insert:[0,3]},transaction_documents:{insert:[0,3]},order_events:{insert:[0,3]},order_status_history:{insert:[0,3]}}),
+ LOC_RETURN:R(['agent_relais'],['KM'],/^P16_KM_LOC_RETURN$/,{disputes:{insert:ONE},client_notifications:{insert:[0,2]},transaction_documents:{insert:OPT}}),
+ LOC_INTAKE:R(['agent_relais'],['KM'],/^P16_KM_LOC_INTAKE$/,{disputes:{update:true},relay_product_return_receipts:{insert:ONE},client_notifications:{insert:[0,2]},transaction_documents:{insert:OPT}}),
+ LOC_WALLET:R(['admin'],['KM'],/^P16_KM_LOC_WALLET$/,{disputes:{update:true},relay_return_compensations:{insert:ONE},wallet_transactions:{insert:ONE},wallets:{insert:OPT,update:true},transaction_documents:{insert:ONE,update:true},client_notifications:{insert:[0,3]}}),
  ECO_STEP_VALIDATION:R(OPERATOR,MARKETS,/^(?:P16_(?:KM|CM|CG)_ECO_STEP|RECETTE-FICTIF-KM-[ACD]-ECO_STEP)_(charges|coefficient|floor|margin|simulation)(_R\d+)?$/,{market_eco_step_validations:{insert:ONE}}),
  ECO_POLICY:R(OPERATOR,MARKETS,REF_P16,{pricing_market_decision_policy_events:{insert:ONE}}),
  // Mode guide ECO KM : ouverture du marche KM par l'admin central (ECO.09, confirmee) ; jamais un autre marche
@@ -89,7 +100,8 @@ function evaluateStep({id,perim,actorRole,objectRef,before,after,wrote=true}){
  }
  for(const [t,spec] of Object.entries(rule.tables)){
   const [min]=spec.insert||NONE,d=delta[t];
-  if(min>0&&wrote&&d&&!d.missing&&d.dCount<min)viol('EXPECTED_INSERT_ABSENT',t,d);
+  if(min>0&&wrote&&/^LOC_/.test(kind)&&(!d||d.missing))viol('REQUIRED_LOC_TABLE_UNOBSERVED',t);
+  else if(min>0&&wrote&&d&&!d.missing&&d.dCount<min)viol('EXPECTED_INSERT_ABSENT',t,d);
  }
  return {ok:v.length===0,violations:v,delta,kind};
 }

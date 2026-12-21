@@ -1,0 +1,12 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {exposureHistory,consumeTicket,exactExposureBody}=require('../../scripts/recette/local/orchestrator/loc-exposure.cjs');
+const iso=n=>new Date(n*1000).toISOString();
+const ev=(n,action,actor_id='operator')=>({id:'id'+n,occurred_at:iso(n),action,actor_id});
+const exposed=n=>ev(n,'LOCAL_STOCK_EXPOSED'),hidden=n=>ev(n,'LOCAL_STOCK_HIDDEN');
+const h=(events,state='ENABLED')=>exposureHistory({receiptAt:iso(10),activationAt:iso(20),actorId:'operator',events,state});
+test('historical exposure cannot satisfy this reception/activation',()=>assert.deepEqual(h([exposed(5)],'DISABLED'),[]));
+test('exact chronological sequence, resume after each transition',()=>{assert.equal(h([exposed(21)]).length,1);assert.equal(h([exposed(21),hidden(22)],'DISABLED').length,2);assert.equal(h([exposed(23),hidden(22),exposed(21)]).length,3);});
+test('reject state drift, duplicate, hidden first, foreign actor and same timestamp',()=>{for(const es of [[hidden(21)],[exposed(21),exposed(22)],[ev(21,'LOCAL_STOCK_EXPOSED','other')],[exposed(21),hidden(21)],[exposed(21),hidden(22),exposed(23),hidden(24)]])assert.throws(()=>h(es));assert.throws(()=>h([exposed(21)],'DISABLED'));});
+test('ticket exact, one use; wrong path actor market verb query body and inactive scope rejected',()=>{const t={method:'PUT',path:'/api/markets/KM/local-stock/id/exposure',market:'KM',actorId:'operator',match:b=>exactExposureBody(b,'ENABLED'),used:false};const r={method:t.method,pathname:t.path,market:t.market,actorId:t.actorId,search:'',armed:true,enabled:true,body:{commercial_exposure:'ENABLED'}};for(const x of [{method:'POST'},{pathname:t.path+'/other'},{market:'CM'},{actorId:'other'},{search:'?x=1'},{armed:false},{enabled:false},{body:{commercial_exposure:'DISABLED'}},{body:{commercial_exposure:'ENABLED',market_id:'other'}}])assert.equal(consumeTicket(t,{...r,...x}),false);assert.equal(t.used,false);assert.equal(consumeTicket(t,r),true);assert.equal(consumeTicket(t,r),false);});
+test('throwing matcher is denied',()=>assert.equal(consumeTicket({method:'PUT',path:'/x',market:'KM',actorId:'a',match:()=>{throw Error('bad')}},{method:'PUT',pathname:'/x',market:'KM',actorId:'a',armed:true,enabled:true}),false));
