@@ -58,7 +58,9 @@ describe('Expéditions V44 : responsabilité et dossier relu', () => {
       }
       if(allowed && scan) expect(html).toContain('value="'+scan+'"');
       expect(html).not.toContain('Nouvelle étape');
-      expect(html).toContain('Responsable actuel');
+      const owners = {hub_ready:"Agent Hub",handed_over:"Agent transitaire",forwarder_received:"Agent transitaire",in_transit:"Agent transitaire",arrived:"Administration \u00b7 Douane",customs_released:"Hub \u00b7 Logistique locale",local_delivery:"Agent relais",relay_received:"Parcours termin\u00e9"};
+      expect(html).toContain("<strong>"+owners[stage]+"</strong>");
+      expect(html).toContain('data-v44-stage="'+stage+'"');
     }
   });
   test('maritime / aérien et référence imposée', () => {

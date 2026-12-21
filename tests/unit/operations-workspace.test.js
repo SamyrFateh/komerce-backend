@@ -119,7 +119,7 @@ describe('T8 — arrivée fournisseur sans manifeste (HB-08)', () => {
 
   test('la confirmation explicite appelle uniquement le writer physique canonique et garde sa référence sur erreur', () => {
     expect(routes).toContain("router.post('/hub/receive'");
-    expect(routes).toContain("hubOps.receiveSupplierPackageCommand(req.body || {}, req.user.id)");
+    expect(routes).toContain("hubOps.receiveSupplierPackageCommand(req.body || {}, req.user.id, {taskSession:req.get('X-Hub-Task-Session')})");
     expect(ops).toContain("reconciliation_mode: parsedPurchaseOrderId ? 'PRE_RECONCILED_TAG' : 'UNRECONCILED'");
     expect(ui).toContain('context.unmanifestedArrivalReference = null;');
     expect(ui).toContain('Vérifiez le dossier par référence avant de recommencer');
