@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 147,
-    "total_routes": 916,
+    "total_routes": 922,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -8664,6 +8664,156 @@
         }
       }
     },
+    "/api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/task-lease": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/task-lease",
+        "x-route-file": "routes/admin-operations-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservations de travail visibles pour le périmètre serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-contract-status": "service-read",
+                  "required": [
+                    "lease"
+                  ],
+                  "properties": {
+                    "lease": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "owner": {
+                              "type": "string"
+                            },
+                            "expires_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "mine": {
+                              "type": "boolean"
+                            },
+                            "market": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "resource": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "owner",
+                            "expires_at",
+                            "mine",
+                            "market",
+                            "kind",
+                            "resource"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/task-lease",
+        "x-route-file": "routes/admin-operations-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservation modifiée, sans geste métier implicite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "mine",
+                        "expires_at"
+                      ],
+                      "properties": {
+                        "mine": {
+                          "const": true
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "released"
+                      ],
+                      "properties": {
+                        "released": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/receive": {
       "post": {
         "summary": "POST /api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/receive",
@@ -9384,6 +9534,156 @@
                 "schema": {
                   "x-contract-status": "UNKNOWN",
                   "description": "Forme de réponse non couverte par un test. À compléter via des tests d'intégration."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease",
+        "x-route-file": "routes/admin-shipping-customs-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservations de travail visibles pour le périmètre serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-contract-status": "service-read",
+                  "required": [
+                    "lease"
+                  ],
+                  "properties": {
+                    "lease": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "owner": {
+                              "type": "string"
+                            },
+                            "expires_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "mine": {
+                              "type": "boolean"
+                            },
+                            "market": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "resource": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "owner",
+                            "expires_at",
+                            "mine",
+                            "market",
+                            "kind",
+                            "resource"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease",
+        "x-route-file": "routes/admin-shipping-customs-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservation modifiée, sans geste métier implicite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "mine",
+                        "expires_at"
+                      ],
+                      "properties": {
+                        "mine": {
+                          "const": true
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "released"
+                      ],
+                      "properties": {
+                        "released": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -15074,6 +15374,144 @@
                       "x-observed": true
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/task-lease": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/task-lease",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservations de travail visibles pour le périmètre serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-contract-status": "service-read",
+                  "required": [
+                    "lease"
+                  ],
+                  "properties": {
+                    "lease": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "owner": {
+                              "type": "string"
+                            },
+                            "expires_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "mine": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "owner",
+                            "expires_at",
+                            "mine"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/task-lease",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservation modifiée, sans geste métier implicite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "mine",
+                        "expires_at"
+                      ],
+                      "properties": {
+                        "mine": {
+                          "const": true
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "released"
+                      ],
+                      "properties": {
+                        "released": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -25313,6 +25751,144 @@
         }
       }
     },
+    "/api/relay/task-leases/{kind}/{reference}": {
+      "get": {
+        "summary": "GET /api/relay/task-leases/{kind}/{reference}",
+        "x-route-file": "routes/relay-dashboard.js",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservations de travail visibles pour le périmètre serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-contract-status": "service-read",
+                  "required": [
+                    "lease"
+                  ],
+                  "properties": {
+                    "lease": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "owner": {
+                              "type": "string"
+                            },
+                            "expires_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "mine": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "owner",
+                            "expires_at",
+                            "mine"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/relay/task-leases/{kind}/{reference}",
+        "x-route-file": "routes/relay-dashboard.js",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservation modifiée, sans geste métier implicite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "mine",
+                        "expires_at"
+                      ],
+                      "properties": {
+                        "mine": {
+                          "const": true
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "released"
+                      ],
+                      "properties": {
+                        "released": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/relay/returns/eligible": {
       "get": {
         "summary": "GET /api/relay/returns/eligible",
@@ -32856,6 +33432,116 @@
         }
       }
     },
+    "/api/hub/task-leases": {
+      "get": {
+        "summary": "GET /api/hub/task-leases",
+        "x-route-file": "routes/hub.js",
+        "responses": {
+          "200": {
+            "description": "Réservations de travail visibles pour le périmètre serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-contract-status": "route-read",
+                  "required": [
+                    "leases"
+                  ],
+                  "properties": {
+                    "leases": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "owner": {
+                            "type": "string"
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "mine": {
+                            "type": "boolean"
+                          },
+                          "market": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "resource": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "owner",
+                          "expires_at",
+                          "mine",
+                          "market",
+                          "kind",
+                          "resource"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/hub/task-leases",
+        "x-route-file": "routes/hub.js",
+        "responses": {
+          "200": {
+            "description": "Réservation modifiée, sans geste métier implicite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "mine",
+                        "expires_at"
+                      ],
+                      "properties": {
+                        "mine": {
+                          "const": true
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "released"
+                      ],
+                      "properties": {
+                        "released": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/hub/scan": {
       "post": {
         "summary": "POST /api/hub/scan",
@@ -37302,6 +37988,128 @@
                       "x-observed": true
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/purchasing/supplier-payments/{payment_id}/task-lease": {
+      "get": {
+        "summary": "GET /api/purchasing/supplier-payments/{payment_id}/task-lease",
+        "x-route-file": "routes/purchasing.js",
+        "parameters": [
+          {
+            "name": "payment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservations de travail visibles pour le périmètre serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-contract-status": "service-read",
+                  "required": [
+                    "lease"
+                  ],
+                  "properties": {
+                    "lease": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "owner": {
+                              "type": "string"
+                            },
+                            "expires_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "mine": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "owner",
+                            "expires_at",
+                            "mine"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/purchasing/supplier-payments/{payment_id}/task-lease",
+        "x-route-file": "routes/purchasing.js",
+        "parameters": [
+          {
+            "name": "payment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservation modifiée, sans geste métier implicite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "mine",
+                        "expires_at"
+                      ],
+                      "properties": {
+                        "mine": {
+                          "const": true
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "released"
+                      ],
+                      "properties": {
+                        "released": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }

@@ -111,6 +111,9 @@ module.exports = {
       'utils/pickup-receipt-html.js',
     ],
     services: [
+      'services/hub-task-leases.js',
+      'services/global-task-leases.js',
+      'services/relay-order-task-leases.js',
       'services/parcel-operations.js',
       'services/market-transport-tariff-gate.js',
       'services/market-transport-sale-rates.js',
@@ -210,6 +213,7 @@ module.exports = {
       'dashboards/admin/js/views/OrdersLogisticsView.js',
     ],
     tests: [
+      'tests/unit/relay-order-task-leases.test.js',
       'tests/unit/hub-v1-fixture-dependency-inventory.test.js',
       'tests/integration/hub-v1-fixture-dependency-inventory-postgres.test.js',
       'tests/integration/hub-v1-certification-runner-postgres.test.js',
@@ -521,6 +525,7 @@ module.exports = {
       { fn: 'recordPhysicalUnitOutcome', file: 'services/hub-physical-identity.js' },
     ],
     consumes: [
+      'sourcing (global-task-leases consomme le scope fournisseur canonique loadScope pour une réservation ; sans autorité de qualification propre)',
       'supplier-connectivity (lecture de remotePreflightRequirement pour afficher les canaux d’achat éligibles dans le dossier Hub, sans appel fournisseur)',
       'customs (lien documentaire international : le service douane possède seul la déclaration des droits et taxes ; le Hub orchestre sa transaction)',
       'documents (dépendance data cross-feature observée et gouvernée par O5)',

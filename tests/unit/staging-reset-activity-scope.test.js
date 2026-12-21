@@ -60,6 +60,17 @@ describe('staging reset : portee activity (catalogue et sourcing preserves)', ()
     expect(schema.filter((t) => c.isPurgeClass(t, 'activity')).length + schema.filter((t) => prot.has(t)).length).toBe(schema.length);
   });
 
+  test('nouveaux journaux ECO et reservations : aucune purge sans arbitrage de retention', () => {
+    for (const scope of c.RESET_SCOPES) {
+      for (const table of ['hub_task_leases', 'hub_task_lease_events', 'market_eco_step_validations']) {
+        expect(c.protectedSet(scope).has(table)).toBe(true);
+        expect(c.isPurgeClass(table, scope)).toBe(false);
+        expect(c.rootsTruncate(scope)).not.toContain(table);
+        expect(c.rootsDelete(scope)).not.toContain(table);
+      }
+    }
+  });
+
   test('racines activity : aucune racine preservee ; fondation et comptes restent proteges', () => {
     for (const t of [...c.rootsTruncate('activity'), ...c.rootsDelete('activity')]) expect(c.ACTIVITY_PRESERVED.has(t)).toBe(false);
     expect(c.rootsDelete('activity')).not.toContain('sourcing_captures');

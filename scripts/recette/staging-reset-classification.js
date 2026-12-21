@@ -126,6 +126,11 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   F('ceiling_template_capabilities', 'plafonds delegation'), F('assignment_capability_ceiling', 'plafonds par affectation'),
   F('market_operating_assignments', 'affectations operateur/marche (structure de delegation)'),
   F('market_delegation_audit', 'audit de delegation (configuration)', true),
+  // Retention non arbitree : les nouvelles tables de coordination et leurs preuves restent protegees,
+  // y compris en full. Un acteur encore reference bloque sa suppression, jamais une purge implicite.
+  F('hub_task_leases', 'reservations de travail a duree limitee ; conservation jusqu a revue de retention', true),
+  F('hub_task_lease_events', 'historique de reservation et reattribution ; conservation jusqu a revue de retention', true),
+  F('market_eco_step_validations', 'preuves ECO append-only par marche ; conservation dans tous les modes'),
   F('market_cash_control_policies', 'politiques de controle cash'), F('market_cash_destinations', 'destinations cash'),
   F('market_central_collection_modes', 'modes de collecte centrale'), F('market_payment_providers', 'fournisseurs de paiement par marche'),
   F('market_payment_accounts', 'comptes de paiement par marche (configuration)', true),

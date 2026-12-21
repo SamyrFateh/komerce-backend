@@ -556,6 +556,7 @@ module.exports = {
       'bootstrap/* — démarrage Express, routage, crons, migrations',
     ],
     consumes: [
+      'sourcing — le garde technique G6 LOCAL lit readQualifiedContinuity dans le service canonique, sans mutation de qualification',
       'purchasing — le garde technique C04 réutilise les contrôles canoniques de qualification checkout et de disponibilité achat, sans nouvelle autorité métier',
       'supplier-connectivity — le garde technique C04 compare les identités fournisseur exactes via le contrat canonique, sans appel externe',
       'market — utils/rates.js lit l\'autorité de conversion FX unique (services/fx-authority.js), plus aucun taux propre',
