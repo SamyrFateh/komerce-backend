@@ -561,6 +561,9 @@
       (marketData.errors || []).forEach(error => unavailable.appendChild(text(doc, 'small', 'kmc-market-decision-code', error)));
       slot.appendChild(unavailable);
       appendPolicyHistory(doc, slot, marketData.history?.policies || []);
+      // Premiere politique d'un marche (ex. en preparation) : sans politique, la decision serveur est indisponible ;
+      // le formulaire reste propose a qui detient pricing.policy.set (le serveur revalide tout a l'enregistrement).
+      if (payload.capabilities?.manage_decision_policy === true) appendPolicyForm(doc, slot, null);
       return;
     }
     const decision = marketData.decision;
