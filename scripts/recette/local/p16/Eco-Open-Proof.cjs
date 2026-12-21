@@ -263,7 +263,7 @@ function makeRunnerIO(H,{code=CODE,policyFile=null}={}){
   confirm:async(cid,text)=>{await H.ctl.checkpoint();console.log('>>> CONFIRMATION EXPLICITE REQUISE ('+cid+') : '+text+' [c] confirmer, [s] sauter, [q] arreter');return H.ctl.confirm({id:cid});},
   ck:{get:k=>((H.store().ecoOpenProof||{})[k])||null,set:(k,v)=>{const s=H.store();s.ecoOpenProof=s.ecoOpenProof||{};s.ecoOpenProof[k]=v;H.saveStore();}},
   ui:{channel:'Chromium natif',
-   async approvePolicy(params){await as('operator');H.cur.market=code;const pf=await EC.openEcoPolicyForm(H,p,params);H.guardState.armed.push('XR_POLICY');
+   async approvePolicy(params){await as('operator');H.cur.market=code;let pf;try{pf=await EC.openEcoPolicyForm(H,p,params);}catch(e){await H.failShot('XR.ECO08');throw e;}H.guardState.armed.push('XR_POLICY');
     try{return await H.submit(pf,'Enregistrer la nouvelle politique',/\/decision-policy$/);}finally{H.guardState.armed=H.guardState.armed.filter(x=>x!=='XR_POLICY');}},
    async openMarket(){await as('admin');await H.ensureBrowser();H.cur.market=code;await H.page().goto('/admin',{waitUntil:'domcontentloaded'});
     const nav=H.page().locator('button:visible',{hasText:/^\s*March[ée]s?\s*$/i}).first();await nav.waitFor({timeout:20000});await nav.click();
