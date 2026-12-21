@@ -84,3 +84,46 @@ test('DRY readiness audit: report actual source blockers without declaring certi
  if(/orderLease:\(host,ref,controls\)=>mountOrderLease\(host,'relay_sav'/.test(bridge))t.diagnostic('RISK SAV integrated: requires relay_sav lease; standalone route must be verified.');
  t.diagnostic('OFFLINE_ONLY: contract checks are not PG/Chromium certification; no permanent checkpoint changed.');
 });
+
+// Native lease ticket: strict path/body/actor/market/step, bounded counts, claim before release, never a bypass.
+test('DRY lease ticket: exact claim/release only, bounded, actor/market bound',()=>{
+ const NL=require('../../scripts/recette/local/orchestrator/native-lease.cjs');
+ a.throws(()=>NL.makeLeaseTicket({kind:'relay_hub',reference:ref,actorId:'u',market:'KM',stepId:'s'}));
+ a.throws(()=>NL.makeLeaseTicket({kind:'relay_cash',reference:ref,actorId:'u',market:'KM'}));
+ const t=NL.makeLeaseTicket({kind:'relay_cash',reference:ref,actorId:'u',market:'KM',stepId:'s'});
+ const req=(o={})=>({method:'POST',pathname:'/api/relay/task-leases/relay_cash/'+ref,search:'',body:{operation:'claim'},actorId:'u',market:'KM',...o});
+ a.equal(NL.allowLease(t,req({body:{operation:'release'}})),false,'release before claim');
+ a.equal(NL.allowLease(t,req({actorId:'x'})),false);a.equal(NL.allowLease(t,req({market:'CM'})),false);
+ a.equal(NL.allowLease(t,req({pathname:'/api/relay/task-leases/relay_sav/'+ref})),false);
+ a.equal(NL.allowLease(t,req({search:'?x=1'})),false);a.equal(NL.allowLease(t,req({body:{operation:'claim',force:true}})),false);
+ a.equal(NL.allowLease(t,req({method:'DELETE'})),false);
+ a.equal(NL.allowLease(t,req()),true);a.equal(NL.allowLease(t,req()),false,'single claim');
+ a.equal(NL.allowLease(t,req({body:{operation:'release'}})),true);a.equal(NL.allowLease(t,req({body:{operation:'release'}})),false);
+ t.active=false;a.equal(NL.allowLease(NL.makeLeaseTicket({kind:'relay_sav',reference:ref,actorId:'u',market:'KM',stepId:'s'}),req({pathname:'/api/relay/task-leases/relay_sav/'+ref})),true);
+});
+test('DRY driver: cash/SAV writes go through native claim; native V44 menu; no header injection; lease tables net-zero',()=>{
+ for(const k of ['relay_cash','relay_sav'])a.match(driver,new RegExp("leased\\(\\{kind:'"+k+"'"));
+ a.equal((driver.match(/leased\(\{kind:'relay_sav'/g)||[]).length,2,'return + intake');
+ a.doesNotMatch(driver,/X-Hub-Task-Session|setExtraHTTPHeaders|DELETE FROM hub_task_leases|relais-live\?view=execute/);
+ a.match(driver,/relayPost\(page,'receipt','tri'\)/);a.match(driver,/relayPost\(page,'exceptions','sav'\)/);
+ a.match(src('public/dashboards/v44/bridge/post-navigation.js'),/\['receipt','Réception & tri','relay-tri'\],\s*\['exceptions','Retours & SAV','relay-sav'\]/);
+ const WL=src('scripts/recette/local/orchestrator/write-allowlist.cjs');
+ for(const k of ['LOC_CASH','LOC_RETURN','LOC_INTAKE'])a.match(WL,new RegExp(k+":R\\([^\\n]*hub_task_lease_events:\\{insert:\\[2,8\\]\\}"));
+ a.doesNotMatch(WL,/hub_task_leases:/,'lease rows must net to zero (released before snapshot)');
+ const run=src('scripts/recette/local/p16/Run-P16.cjs');
+ a.match(run,/cur\.locLease&&!!G\.cur&&G\.cur\.id===cur\.locLease\.stepId/);
+});
+test('DRY pending LOC_CASH: abandon only on exact PG absence proof, otherwise blocked',async()=>{
+ const {runNativeStep}=require('../../scripts/recette/local/orchestrator/native-checkpoint.cjs');
+ a.match(driver,/r\.ps==='pending'&&r\.cc===0&&r\.ctl===0&&r\.inv===0/);
+ class Blocked extends Error{}
+ const mk=absent=>{const st={logs:[],cancelled:0,wrote:0,pending:{runId:'r'},entries:{}};let intent={id:prefix+'LOC_CASH',role:'agent_relais'};
+  const H={log:(...x)=>st.logs.push(x.join(' ')),Blocked,check:(v,m)=>{if(!v)throw Error(m);},store:()=>({entries:st.entries}),pendingOf:()=>st.pending,cur:{},sleep:async()=>{},sha:()=>'h',mkCp:()=>({}),
+   G:{cur:null,cancel:async()=>{throw Error('journal must not be erased');},reconcileAbsent:async(id,proof)=>{a.ok(proof);st.cancelled++;st.pending=null;},begin:async()=>{H.G.cur={before:{}};},end:async(id,f)=>f()},
+   locNativeWrite:async()=>{st.wrote++;return {json:async()=>({})};}};
+  st.args={id:prefix+'LOC_CASH',kind:'LOC_CASH',role:'agent_relais',perim:'KM',ref,H,
+  prepare:async()=>({path:'/api/admin/workspaces/operations/market/KM/orders/'+ref+'/confirm-cash',match:()=>true,gesture:()=>{}}),read:async()=>st.wrote?{ok:1}:null,switchTo:async()=>({}),allowedTransition:()=>true,
+  getIntent:()=>intent,saveIntent:x=>{intent=x;},validateTarget:async()=>true,provenAbsent:async()=>absent};return st;};
+ const no=mk({ok:false});await a.rejects(runNativeStep(no.args),/PENDING_RECONCILIATION_REQUIRED/);a.equal(no.cancelled,0);a.equal(no.wrote,0);
+ const yes=mk({ok:true,proof:{ps:'pending',cc:0,ctl:0,inv:0}});a.deepEqual(await runNativeStep(yes.args),{ok:1});a.equal(yes.cancelled,1);a.equal(yes.wrote,1,'exactly one fresh native gesture');
+});
