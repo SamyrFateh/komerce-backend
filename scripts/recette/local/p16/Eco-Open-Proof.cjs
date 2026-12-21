@@ -229,7 +229,7 @@ async function runEcoOpenProof(io,{code=CODE,lab=false}={}){
   else{
    const pp=xrPolicyParams(io.policyFile,code);
    const b=await io.snapshot();const r=await io.ui.previewPolicy(pp.params);const a=await io.snapshot();
-   const changed=Object.keys(wl.deltaOf(b,a)).filter(t=>!AUDIT.test(t));
+   const changed=Object.entries(wl.deltaOf(b,a)).filter(([t,d])=>d&&d.changed&&!AUDIT.test(t)).map(([t])=>t);
    const ok=r.status===200&&r.persisted===false&&r.read_only===true&&String(r.ui||'').trim().length>0&&!changed.length;
    add('ECO.11',ok?'PASS':'FAIL',ok?{detail:{market:code,preview:'persisted=false, read_only=true, PG inchange',channel:io.ui.channel}}:{reason:'P16_XR_ECO11_PREVIEW_NOT_PROVEN',detail:{status:r.status,persisted:r.persisted,read_only:r.read_only,changed}});
   }
@@ -257,7 +257,7 @@ async function runEcoOpenProof(io,{code=CODE,lab=false}={}){
 const RANK={PASS:0,ACQUIS:0,RESERVE:10,NOT_EXECUTED:10,BLOCKED:30,FAIL:20};
 function combineBlockA({kmRows=[],xrRows=[]}){
  const km=kmRows.filter(r=>!/[.]ECO[.](08|09)$/.test(r.id)&&/^P16[.]4-ECO[.]KM[.]ECO[.]\d\d$/.test(r.id));
- const xr=xrRows.filter(r=>/[.]XR[.]ECO[.](08|09)$/.test(r.id));
+ const xr=xrRows.filter(r=>/[.]XR[.]ECO[.](08|09|10|11)$/.test(r.id));
  const need=['ECO.08','ECO.09'].filter(k=>!xr.some(r=>r.id.endsWith('.'+k)));
  const all=[...km,...xr];let worst=0;for(const r of all)worst=Math.max(worst,RANK[r.state]??30);
  if(need.length)worst=Math.max(worst,10);
