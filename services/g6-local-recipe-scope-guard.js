@@ -127,4 +127,13 @@ async function readEligibility(executor,po,env=process.env){
  try{const proof=await assertPo(executor,po,{readOnly:true,env});return {eligible:true,scope:SCOPE,...(proof.qualified_human?{qualified_human:true}:{})};}
  catch(e){return {eligible:false,scope:SCOPE,reason:/^LOCAL_(?:RECIPE|C04)_[A-Z0-9_]+$/.test(e?.code||'')?e.code:'LOCAL_RECIPE_READ_FAILED'};}
 }
-module.exports={SCOPE,TAG,enabled,config,attest,checkout,assertPaidOrder,assertNoExternalSupplierPayment,assertPoRows,assertPo,readEligibility};
+// SAV des commandes de recette (decision proprietaire 17/11 etendue le 21/12 a P16 atteste) :
+// staging -> toutes ; P16 atteste (activation + base/port/empreinte) -> reelles + G6-LOCAL des acheteurs marques ; sinon reelles seules (fail-closed).
+async function returnScopeSql(executor,env=process.env){
+ if(String(env.KOMERCE_ENV||'').toLowerCase()==='staging')return '(o.simulation_scope IS NULL OR o.simulation_scope IS NOT NULL)';
+ if(!enabled(env)||String(env.NODE_ENV||'').toLowerCase()==='production')return 'o.simulation_scope IS NULL';
+ let c;try{c=await attest(executor,env);}catch{return 'o.simulation_scope IS NULL';}
+ const buyers=[...c.buyers].filter(x=>UUID.test(x));if(!buyers.length)return 'o.simulation_scope IS NULL';
+ return "(o.simulation_scope IS NULL OR (o.simulation_scope='"+SCOPE+"' AND o.user_id IN ("+buyers.map(x=>"'"+x+"'::uuid").join(',')+")))";
+}
+module.exports={SCOPE,TAG,enabled,config,attest,returnScopeSql,checkout,assertPaidOrder,assertNoExternalSupplierPayment,assertPoRows,assertPo,readEligibility};

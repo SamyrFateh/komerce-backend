@@ -1,5 +1,8 @@
 'use strict';
 /** @test-kind unit @test-runner jest @test-requires none */
+// La reservation relay_sav est prouvee par ses propres tests (relay-order-task-leases / hub-task-leases) ; ici on verifie qu'elle est exigee puis on isole la logique metier.
+const mockLeaseGuard=jest.fn().mockResolvedValue(true);
+jest.mock('../../services/relay-order-task-leases',()=>({guard:(...a)=>mockLeaseGuard(...a)}));
 const returns = require('../../services/relay-return-request-service');
 const mutation = require('../../services/dispute-mutation-service');
 
@@ -173,4 +176,9 @@ test('retour de recette : le dossier est créé mais exclu du signal réel',asyn
  expect(ops.some(x=>/INSERT INTO disputes/.test(x.sql))).toBe(true);
  expect(ops.some(x=>/INSERT INTO signals/.test(x.sql))).toBe(false);
  expect(ops.map(x=>x.sql)).toContain('COMMIT');
+});
+
+test('exige la reservation relay_sav du dossier avant toute ecriture',()=>{
+ const src=require('fs').readFileSync(require('path').join(__dirname,'../../services/relay-return-request-service.js'),'utf8');
+ expect(src).toMatch(/guard\(client,\{kind:'relay_sav',order,actor,token:taskLeaseToken\}\)/);
 });

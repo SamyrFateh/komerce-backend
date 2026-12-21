@@ -8,6 +8,9 @@
  */
 
 jest.mock('../../db', () => ({ getClient: jest.fn(), query: jest.fn() }));
+// Reservation 'purchase' : prouvee par les tests hub-task-leases ; ici exigee (assertion de source) puis isolee.
+const mockAssertPoLeases=jest.fn().mockResolvedValue(true);
+jest.mock('../../services/hub-task-leases',()=>({...jest.requireActual('../../services/hub-task-leases'),assertPoLeases:(...a)=>mockAssertPoLeases(...a)}));
 const mockOpenShortage = jest.fn().mockResolvedValue({});
 jest.mock('../../services/supplier-shortage-service', () => ({ openSupplierShortage: (...a) => mockOpenShortage(...a) }));
 jest.mock('../../services/hub-authorization-service', () => ({ assertCommitmentAuthorized: jest.fn().mockResolvedValue(undefined) }));
@@ -875,4 +878,9 @@ describe('ordinary staging dashboard cohort — explicit supplier simulation', (
     expect(out.notification).toMatchObject({channel:'simulation_no_notification',wa_url:null});
     expect(mockNotifyText).not.toHaveBeenCalled();expect(mockReadiness).not.toHaveBeenCalled();
   });
+});
+
+test('les engagements fournisseur exigent la reservation purchase du bon de commande',()=>{
+ const src=require('fs').readFileSync(require('path').join(__dirname,'../../services/purchasing-engagement-service.js'),'utf8');
+ expect((src.match(/assertPoLeases\(client,\{kind:'purchase',keys:\[po\.id\],actorId:actor\?\.id,token:taskSession\}\)/g)||[]).length).toBe(3);
 });

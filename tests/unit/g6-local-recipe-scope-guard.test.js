@@ -97,3 +97,18 @@ test('human supplier uses canonical quote and continuity with no C04 flag',async
  readQualifiedContinuity.mockResolvedValueOnce({sellable:false});
  await expect(g.assertPo(db([socket],[{id:hub}],[line]),humanPo,{actor:{id:hub,role:'agent_hub'},env})).rejects.toMatchObject({code:'LOCAL_RECIPE_HUMAN_QUALIFICATION_REQUIRED'});
 });
+describe('returnScopeSql (SAV des commandes de recette)',()=>{
+ const STRICT='o.simulation_scope IS NULL';
+ test('staging admet toutes les commandes de recette sans lecture',async()=>{const q=db();await expect(g.returnScopeSql(q,{KOMERCE_ENV:'staging'})).resolves.toBe('(o.simulation_scope IS NULL OR o.simulation_scope IS NOT NULL)');expect(q.query).not.toHaveBeenCalled();});
+ test.each([{},{KOMERCE_ENV:'production'},{...env,NODE_ENV:'production'},{...env,KOMERCE_LOCAL_RECIPE_ENABLED:'0'}])('fail-closed hors recette locale attestee %j',async e=>{const q=db();await expect(g.returnScopeSql(q,e)).resolves.toBe(STRICT);expect(q.query).not.toHaveBeenCalled();});
+ test('P16 atteste : reelles + G6-LOCAL des seuls acheteurs marques',async()=>{
+  const p16={...env,PORT:'3918',FRONTEND_URL:'http://127.0.0.1:3918',DATABASE_URL:'postgres://u:p@127.0.0.1:5433/komerce_p16_test'};
+  computeDbFingerprint.mockResolvedValue({database:'komerce_p16_test',fingerprint:env.KOMERCE_LOCAL_RECIPE_DB_FINGERPRINT});
+  await expect(g.returnScopeSql(db([{name:'komerce_p16_test',host:'127.0.0.1',port:5433}]),p16)).resolves.toBe("(o.simulation_scope IS NULL OR (o.simulation_scope='G6-LOCAL' AND o.user_id IN ('"+buyer+"'::uuid)))");
+ });
+ test('empreinte divergente ou base etrangere : stricte',async()=>{
+  computeDbFingerprint.mockResolvedValue({database:socket.name,fingerprint:'b'.repeat(24)});
+  await expect(g.returnScopeSql(db([socket]),env)).resolves.toBe(STRICT);
+  await expect(g.returnScopeSql(db([{...socket,name:'komerce_backend'}]),env)).resolves.toBe(STRICT);
+ });
+});
