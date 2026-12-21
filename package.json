@@ -168,7 +168,7 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.4.0",
     "nodemailer": "^10.0.12",
-    "papaparse": "^5.5.4",
+    "papaparse": "^5.7.1",
     "pdfkit": "^0.14.0",
     "pg": "^8.20.0",
     "pino": "^9.6.0",
