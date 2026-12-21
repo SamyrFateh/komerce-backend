@@ -106,7 +106,7 @@ test('DRY driver: cash/SAV writes go through native claim; native V44 menu; no h
  a.equal((driver.match(/leased\(\{kind:'relay_sav'/g)||[]).length,2,'return + intake');
  a.doesNotMatch(driver,/X-Hub-Task-Session|setExtraHTTPHeaders|DELETE FROM hub_task_leases|relais-live\?view=execute/);
  a.match(driver,/relayPost\(page,'receipt','tri'\)/);
- a.match(driver,/relayPost\(page,'post','tracking'\)/);a.doesNotMatch(driver,/waitPickupOrderCard/,'pickup opens from the V44 counter, never the hidden internal tab');a.match(driver,/relayPost\(page,'exceptions','sav'\)/);
+ a.match(driver,/relayPost\(page,'post','tracking'\)/);a.match(driver,/\[data-relay-return-search\]/);a.doesNotMatch(section(driver,'const open=async page=>','await write(\'LOC_RETURN\''),/button\[type="submit"\]/,'embedded SAV buttons are type=button');a.doesNotMatch(driver,/waitPickupOrderCard/,'pickup opens from the V44 counter, never the hidden internal tab');a.match(driver,/relayPost\(page,'exceptions','sav'\)/);
  a.match(src('public/dashboards/v44/bridge/post-navigation.js'),/\['receipt','Réception & tri','relay-tri'\],\s*\['exceptions','Retours & SAV','relay-sav'\]/);
  const WL=src('scripts/recette/local/orchestrator/write-allowlist.cjs');
  for(const k of ['LOC_CASH','LOC_RETURN','LOC_INTAKE'])a.match(WL,new RegExp(k+":R\\([^\\n]*hub_task_lease_events:\\{insert:\\[2,8\\]\\}"));
