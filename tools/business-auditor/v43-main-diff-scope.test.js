@@ -76,3 +76,11 @@ test('G5 rejects PR checkout that is not the synthetic merge with two parents',(
   {GITHUB_SHA:head,AUDITOR_PR_BASE_SHA:'d'.repeat(40)},{git}),
   /PR checkout must be a two-parent merge commit/);
 });
+
+test('G5 mixed campaign retains full diff and NO_GO beyond standalone size limit',()=>{
+ const files=['tools/business-auditor/x.js',...Array.from({length:260},(_,i)=>'services/file'+i+'.js')];
+ assert.throws(()=>analyze({...example(),files}),/G5_MAIN_DIFF_TOOL_ERROR/);
+ const p=analyze({...example(),files,allowMixedEvidence:true});
+ assert.equal(p.changedFileCount,261);assert.equal(p.unrelatedRuntimeChanges,260);
+ assert.equal(p.automatedScopeVerified,false);assert.equal(p.releaseApproved,false);
+});

@@ -15,9 +15,9 @@ function allowed(file){
    file==='.github/workflows/auditor-v4-evidence-campaign.yml'||
    file==='package.json';
 }
-function analyze({head,base=BASE,files,patch,unmerged='',whitespaceClean=true}){
+function analyze({head,base=BASE,files,patch,unmerged='',whitespaceClean=true,allowMixedEvidence=false}){
  if(!/^[a-f0-9]{40}$/.test(head||'')||!(/^[a-f0-9]{40}$/.test(base||''))||
-   !Array.isArray(files)||!files.length||files.length>250||typeof patch!=='string')
+   !Array.isArray(files)||!files.length||(!allowMixedEvidence&&files.length>250)||typeof patch!=='string')
   fail('missing source SHA or diff evidence');
  const invalid=files.filter(x=>typeof x!=='string'||x.startsWith('/')||
    x.includes('..')||!allowed(x));
@@ -72,7 +72,8 @@ function run({out}={},env=process.env,deps={}){
  let clean=true;
  try{git('diff','--check',base,'HEAD',...pathArgs);}catch{clean=false;}
  const unmerged=git('ls-files','-u').trim();
- const report=analyze({head,base,files,patch,unmerged,whitespaceClean:clean});
+ const mixedEvidence=Boolean(prBase&&env.AUDITOR_MIXED_PR_EVIDENCE==='1');
+ const report=analyze({head,base,files,patch,unmerged,whitespaceClean:clean,allowMixedEvidence:mixedEvidence});
  report.comparisonMode=prBase?'PR_COMPLETE_DIFF':'AUDITOR_PATHS_ONLY_ON_EVOLVING_MAIN';
  report.prHeadSha=actualPrHead;
  report.eventBaseSha=prBase;
@@ -80,7 +81,10 @@ function run({out}={},env=process.env,deps={}){
  report.excludedNonAuditorChangeCount=omitted.length;
  report.excludedNonAuditorPaths=omitted;
  report.scopeLimitation=prBase?null:'External commits on main are NOT reviewed or certified by this evidence';
- if(!report.automatedScopeVerified)
+ const mixedNoGo=mixedEvidence&&report.unrelatedRuntimeChanges>0&&
+  report.conflicts===0&&report.whitespaceClean&&report.diffBytes>0;
+ report.mixedPrEvidenceOnly=mixedNoGo;
+ if(!report.automatedScopeVerified&&!mixedNoGo)
   fail('unsafe diff or unresolved conflicts: '+report.forbiddenPaths.join(','));
  // Even a fully inspected machine patch is not an approved human review.
  const dir=path.resolve(out);fs.mkdirSync(dir,{recursive:true});
@@ -94,7 +98,7 @@ function run({out}={},env=process.env,deps={}){
   '- Changed files: '+files.length,
   '- Patch SHA256: '+report.patchSha256,
   '- Forbidden product runtime paths: '+report.unrelatedRuntimeChanges,
-  '- Machine diff scope: **PASS**',
+  '- Machine diff scope: **'+(report.automatedScopeVerified?'PASS':'NO_GO_MIXED_PR')+'**',
   '- Independent human review: **NOT YET ATTESTED**',
   '- V4.0 release authorization: **NO**','',
   'Machine scope control cannot replace semantic and blind G4 evidence.',

@@ -142,3 +142,12 @@ test('V47 requires all evidence names and never accepts partial CLI',()=>{
  assert.throws(()=>parse(args.slice(0,-2)),/missing evidence/);
  assert.throws(()=>parse(['--release','/tmp/file','--execute','bad']),/V47_EVIDENCE_TOOL_ERROR/);
 });
+
+test('V47 explicit mixed-PR evidence refuses technical release scope and validates full forbidden list',()=>{
+ const x=scope();Object.assign(x.diff,{mixedPrEvidenceOnly:true,automatedScopeVerified:false,
+  changedFiles:[...x.diff.changedFiles,'services/orders.js'],forbiddenPaths:['services/orders.js'],
+  unrelatedRuntimeChanges:1,whitespaceClean:true,diffBytes:100});
+ assert.throws(()=>verifyScope(x.diff,x.install,sha),/G5 full PR diff/);
+ assert.equal(verifyScope(x.diff,x.install,sha,true).safeDiff,false);
+ x.diff.forbiddenPaths=[];assert.throws(()=>verifyScope(x.diff,x.install,sha,true),/G5 full PR diff/);
+});

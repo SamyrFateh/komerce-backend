@@ -32,6 +32,8 @@ jobs:
           --health-retries 5
     env:
       AUDITOR_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      # Consolidated PRs keep complete diff evidence and a truthful auditor-release NO_GO.
+      AUDITOR_MIXED_PR_EVIDENCE: '1'
       NODE_ENV: test
       KOMERCE_DISABLE_CRONS: 'true'
       DATABASE_URL: postgresql://komerce:komerce@127.0.0.1:5432/komerce_test
@@ -90,7 +92,11 @@ jobs:
              audit.invariantCoverage.featureCardInvariantsCertified!==3||
              !g5.blockers.includes('G2_SEMANTIC_INVARIANT_MAPPING')||
              g5.blockers.includes('G5_OPERATOR_DOCUMENTATION_AND_INSTALL')||
-             !diff.automatedScopeVerified||diff.unrelatedRuntimeChanges!==0||
+             !((diff.automatedScopeVerified===true&&diff.unrelatedRuntimeChanges===0)||
+               (diff.mixedPrEvidenceOnly===true&&diff.automatedScopeVerified===false&&
+                diff.comparisonMode==='PR_COMPLETE_DIFF'&&diff.unrelatedRuntimeChanges>0&&
+                diff.forbiddenPaths.length===diff.unrelatedRuntimeChanges&&
+                diff.excludedNonAuditorChangeCount===0&&diff.whitespaceClean===true&&diff.conflicts===0))||
              diff.humanReviewApproved!==false||
              !g5.blockers.includes('G5_SAFE_MAIN_DIFF')||
              adversarial.sha!==audit.sha||
@@ -135,6 +141,11 @@ jobs:
             --install /tmp/komerce-auditor-g5-install/g5-install-smoke.json \
             --release /tmp/komerce-auditor-v4-release/g5-release-readiness.json \
             --out /tmp/komerce-auditor-v47-rc
+          node <<'NODE'
+          const diff=require('/tmp/komerce-auditor-g5-diff/g5-main-diff.json');
+          const rc=require('/tmp/komerce-auditor-v47-rc/bounded-release-candidate.json');
+          if(rc.finalReleaseAuthorized!==false||rc.technicalVerdict!==(diff.mixedPrEvidenceOnly?'NO_GO_MIXED_PR_SCOPE':'GO_BOUNDED_TECHNICAL_SCOPE')) throw Error('V47 scope verdict mismatch');
+          NODE
       - name: V48 autonomous owner discovery without source mutation inputs
         run: |
           npm run audit:logic:discover -- --all-reviewed --out /tmp/komerce-auditor-v48-baseline
