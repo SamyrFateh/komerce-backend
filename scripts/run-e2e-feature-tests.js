@@ -110,7 +110,48 @@ function selectSuites(suites, { feature, features, lot }) {
   return suites;
 }
 
-function runSuite(suite) {
+async function runDisposableEco(suite) {
+  const {Client}=require('pg');
+  const {randomBytes}=require('crypto');
+  const {assertTestDatabase}=require('../tests/helpers/e2eDbKit');
+  const source=new URL(process.env.DATABASE_URL);
+  assertTestDatabase(source.href);
+  if(!['localhost','127.0.0.1'].includes(source.hostname)||source.search||source.hash)
+    throw new Error('ECO_DISPOSABLE_LOOPBACK_REQUIRED');
+  const name='test_eco_'+randomBytes(12).toString('hex');
+  const target=new URL(source.href);
+  target.pathname='/'+name;
+  const maintenance=new URL(source.href);
+  maintenance.pathname='/postgres';
+  const client=new Client({connectionString:maintenance.href});
+  let created=false;
+  try {
+    await client.connect();
+    await client.query('CREATE DATABASE "'+name+'"');
+    created=true;
+    const env={...process.env,DATABASE_URL:target.href,NODE_ENV:'test',KOMERCE_DISABLE_CRONS:'true',ECO_DISPOSABLE_DB_NAME:name};
+    const schemaClient=new Client({connectionString:target.href});
+    await schemaClient.connect();
+    try {
+      const sql=fs.readFileSync(path.join(ROOT,'docs/db/railway-live-schema.sql'),'utf8');
+      await schemaClient.query(sql);
+    } finally {await schemaClient.end();}
+    const bootstrap=spawnSync(process.execPath,['scripts/ci-db-bootstrap.js'],{cwd:ROOT,env,stdio:'inherit'});
+    if(bootstrap.error||bootstrap.status!==0)throw new Error('ECO_BOOTSTRAP_FAILED');
+    const result=spawnSync(process.execPath,[JEST_BIN,'--runTestsByPath',suite.file,'--ci','--runInBand','--forceExit'],{cwd:ROOT,env,stdio:'inherit'});
+    return !result.error&&result.status===0;
+  } finally {
+    try {
+      if(created)await client.query('DROP DATABASE "'+name+'" WITH (FORCE)');
+    } finally {await client.end();}
+  }
+}
+
+async function runSuite(suite) {
+  if(suite.file==='tests/e2e-api/market-control-plane.provision-to-first-order.e2e.test.js'){
+    try{return await runDisposableEco(suite);}
+    catch(err){console.error('ECO disposable proof failed:',err.message);return false;}
+  }
   console.log(`\n── ${suite.file}  [feature: ${suite.feature}] ──`);
   const result = spawnSync(
     process.execPath,
@@ -167,7 +208,7 @@ async function main() {
 
   const failures = [];
   for (const suite of suites) {
-    if (!runSuite(suite)) failures.push(suite.file);
+    if (!(await runSuite(suite))) failures.push(suite.file);
   }
 
   const scope = args.feature ? `feature ${args.feature}`

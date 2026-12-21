@@ -12,7 +12,7 @@
 const request=require('../helpers/supertest-order-key');
 const express=require('express');
 const { signAuthToken }=require('../../utils/auth-session');
-const { describeE2E, createCleanup, activateLocalPrice, authorizeCentralCollectionForTest, tag, uuid }=require('../helpers/e2eDbKit');
+const { describeE2E, activateLocalPrice, authorizeCentralCollectionForTest, tag, uuid }=require('../helpers/e2eDbKit');
 
 jest.setTimeout(30000);
 
@@ -24,7 +24,14 @@ describeE2E('Market Control Plane H — provisioning -> première commande',({db
   let cleanup, app, adminToken, buyerToken, marketCode, marketId, relayId, assignmentId;
 
   beforeAll(async()=>{
-    cleanup=createCleanup(db);
+    const target=new URL(process.env.DATABASE_URL);
+    const name=process.env.ECO_DISPOSABLE_DB_NAME;
+    if(!name||!/^test_eco_[a-f0-9]{24}$/.test(name)||target.pathname!=='/'+name||!['localhost','127.0.0.1'].includes(target.hostname))
+      throw new Error('ECO_DISPOSABLE_RUNNER_REQUIRED');
+    const identity=await db.query('SELECT current_database() AS name');
+    if(identity.rows[0].name!==name)throw new Error('ECO_DATABASE_IDENTITY_MISMATCH');
+    // Immutable economic evidence is retained until the runner drops its database.
+    cleanup={track(){},trackSql(){},async run(){}};
 
     const {rows:used}=await db.query('SELECT code FROM markets');
     const occupied=new Set(used.map(r=>r.code));
@@ -142,7 +149,7 @@ describeE2E('Market Control Plane H — provisioning -> première commande',({db
     expect(stored).toMatchObject({lifecycle_status:'PROVISIONING',is_active:false});
   });
 
-  it('1c — prix préparé et relais routable suffisent sans attestation tarifaire',async()=>{
+  it('1c — prix préparé, relais routable et politique ECO approuvée avant ouverture',async()=>{
     const {rows:[product]}=await db.query(
       'INSERT INTO products (id,name,price_kmf,stock,is_active) VALUES ($1,$2,25000,50,TRUE) RETURNING product_ref',
       [productId,`E2E produit ${tag('product')}`]
@@ -162,7 +169,23 @@ describeE2E('Market Control Plane H — provisioning -> première commande',({db
     expect(view.status).toBe(200);
     expect(view.body.deliveryProof.proven).toBe(false);
     expect(view.body.preparation.routableRelays).toBeGreaterThan(0);
-    expect(view.body.readiness.ready_for_activation).toBe(true);
+    expect(view.body.readiness.ready_for_activation).toBe(false);
+    const denied=await request(app).post('/api/admin/markets/'+marketCode+'/lifecycle').set('Authorization',`Bearer ${adminToken}`).send({status:'ACTIVE'});
+    expect(denied.status).toBe(409);
+    expect(denied.body.code).toBe('MARKET_NOT_READY_FOR_ACTIVATION');
+    const leadToken=signAuthToken({id:leadId,role:'client'},{method:'e2e'});
+    const policy={version:'ECO-PREP-1',window_days:30,maturity_threshold:0.9,coverage_threshold:1,max_disposition_ratio:0.05,source:'responsable-marche',evidence_ref:'decision://e2e/prep/1',rationale:'Politique economique validee avant ouverture.',eco_attestations:Object.fromEntries(['cost_centers','charges','coefficient','floor','margin','simulation'].map(k=>[k,{validated:true,justification:'Validation E2E '+k}]))};
+    const endpoint='/api/admin/workspaces/pricing/market/'+marketCode+'/decision-policy';
+    const preview=await request(app).post(endpoint+'/preview').set('Authorization',`Bearer ${leadToken}`).send(policy);
+    expect(preview.status).toBe(200);
+    expect(preview.body).toMatchObject({read_only:true,persisted:false});
+    expect((await db.query('SELECT count(*)::int n FROM pricing_market_decision_policy_events WHERE market_id=$1',[marketId])).rows[0].n).toBe(0);
+    const approved=await request(app).post(endpoint).set('Authorization',`Bearer ${leadToken}`).send(policy);
+    expect(approved.status).toBe(201);
+    expect((await db.query('SELECT count(*)::int n FROM pricing_market_decision_policy_events WHERE market_id=$1',[marketId])).rows[0].n).toBe(1);
+    const ready=await request(app).get('/api/admin/markets/'+marketCode+'/control-plane').set('Authorization',`Bearer ${adminToken}`);
+    expect(ready.status).toBe(200);
+    expect(ready.body.readiness.ready_for_activation).toBe(true);
   });
 
   it('2 — activation passe uniquement parce que les deux readiness sont vertes',async()=>{
