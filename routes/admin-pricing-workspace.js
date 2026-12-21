@@ -353,8 +353,10 @@ router.get('/market/:marketCode', requirePricingReadCapability('pricing.read'), 
     if (req.marketPreparationOnly) {
       const access = marketAccessProjection(req);
       return res.json({preparation_only:true, market:{code:req.workspaceMarket.code,name:req.workspaceMarket.name,currency:req.workspaceMarket.currency},
-        access:{...access,can_manage_costs:false,can_manage_structure_events:false,can_manage_decision_policy:false,can_activate_local_prices:false,can_manage_market_observations:false,local_strategy_owner:false},
-        capabilities:{local_price_drafts:access.can_draft_local_prices,local_price_activation:false,local_price_buyer_activation:false}});
+        access:{...access,can_manage_costs:false,can_manage_structure_events:false,can_manage_decision_policy:access.can_manage_decision_policy===true,can_activate_local_prices:false,can_manage_market_observations:false,local_strategy_owner:false},
+        capabilities:{local_price_drafts:access.can_draft_local_prices,local_price_activation:false,local_price_buyer_activation:false,
+          // decision 20/12/2026 : la politique se fixe AVANT l'ouverture (ECO.08 puis ECO.09) ; le POST /decision-policy l'admet deja en preparation
+          manage_decision_policy:access.can_manage_decision_policy===true}});
     }
     const projection = await workspace.buildMarketWorkspace({ market: req.workspaceMarket });
     const access = marketAccessProjection(req);
