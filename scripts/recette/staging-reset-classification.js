@@ -66,7 +66,7 @@ const ENTRIES = [
   R('sourcing_candidates', 'sourcing'), R('sourcing_observations', 'sourcing'), R('sourcing_candidate_events', 'sourcing'),
   R('sourcing_canonical_entities', 'sourcing'),
   V('supplier_offer_continuity_approvals', 'preuves de qualification liées aux SKU et observations sourcing ; conservées en activity'),
-  R('sourcing_canonical_entity_refs', 'sourcing'), R('products', 'catalogue produits (reconstruit par API)'),
+  R('sourcing_canonical_entity_refs', 'sourcing'), R('product_skus', 'SKU catalogue : DELETE protege les liens LOC', { mode: 'delete' }), R('products', 'catalogue produits : DELETE protege les liens LOC', { mode: 'delete' }),
   R('catalog_product_quality_notes', 'observations SAV et qualité historisées, purgées avec les produits de recette'),
   V('economic_sku_rail_selection_events', 'retraits versionnes des variantes de recette, purges avec leurs SKU hors mode activity'),
   R('catalog_product_sale_holds', 'gel qualité de produits de recette, purgé sans toucher les référentiels globaux'),
@@ -112,7 +112,7 @@ market_price_observation_events market_price_observations mobile_money_transacti
 order_item_cost_imputations order_item_real_cost_allocations order_items order_status_history parcel_events parcel_items
 pickup_client_session_items pickup_code_generations pickup_print_tokens pickup_reveal_codes price_history pricing_maturity_disposition_events pricing_strategies pricing_strategy_history
 product_attributes product_content_profile product_content_sections product_market_exposure product_market_price_draft_events
-product_market_price_drafts product_sku_media product_sku_physical_codes product_skus product_suppliers product_variants purchase_lines purchasing_retry_state purchase_order_authorizations purchase_order_stage_notes manual_purchase_executions purchase_variance_decisions refund_execution_intents order_item_refund_reservations local_item_refund_reservations local_cash_refund_authorizations local_cash_refund_payouts local_mobile_refund_handoffs
+product_market_price_drafts product_sku_media product_sku_physical_codes product_suppliers product_variants purchase_lines purchasing_retry_state purchase_order_authorizations purchase_order_stage_notes manual_purchase_executions purchase_variance_decisions refund_execution_intents order_item_refund_reservations local_item_refund_reservations local_cash_refund_authorizations local_cash_refund_payouts local_mobile_refund_handoffs
 scans shared_cart_events shared_cart_saved_access sourcing_candidate_observations sourcing_identity_constraints sourcing_match_proposals
 sourcing_observation_evidence sourcing_resolution_bindings sourcing_resolution_decisions store_credits supplier_catalog_import_rejections
 supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/).map((t) => V(t, 'enfant FK d une racine purgee')),
