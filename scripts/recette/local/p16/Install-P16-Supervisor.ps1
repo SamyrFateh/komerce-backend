@@ -84,6 +84,8 @@ switch($Action){
     $psi=New-Object Diagnostics.ProcessStartInfo
     $psi.FileName=$cfg.node;$psi.WorkingDirectory=$cfg.runtime;$psi.UseShellExecute=$false;$psi.WindowStyle='Hidden'
     $psi.EnvironmentVariables['NODE_ENV']='test';$psi.EnvironmentVariables['KOMERCE_ENV']='test';$psi.EnvironmentVariables['PORT']=[string]$tg.port
+    # P16 seulement (jamais M06/staging) : une recette complete partage 127.0.0.1 et depasse le limiteur global ; interrupteur produit, sans effet si NODE_ENV=production
+    $psi.EnvironmentVariables['DISABLE_RATE_LIMIT']='1'
     $psi.EnvironmentVariables['DATABASE_URL']='postgres://postgres:'+[Uri]::EscapeDataString($cred.GetNetworkCredential().Password)+'@127.0.0.1:'+$tg.pgPort+'/'+$tg.database
     $psi.Arguments=($cfg.commandLine.Substring($cfg.commandLine.IndexOf('.exe')+4).TrimStart('"',' '))
     $p=[Diagnostics.Process]::Start($psi);$cred=$null
