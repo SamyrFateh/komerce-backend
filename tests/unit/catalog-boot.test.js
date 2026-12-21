@@ -28,7 +28,7 @@ test('le contexte tous marchés initialise le catalogue délégué sur un march�
   const fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => caps });
   const document = { getElementById: id => elements[id], addEventListener: jest.fn() };
   const code = fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/catalog/catalog-boot.js'), 'utf8');
-  vm.runInNewContext(code, { window, document, fetch, location: { origin } });
+  vm.runInNewContext(code, { window, document, fetch, URLSearchParams, location: { origin } });
   listeners.message({ origin, source: parent, data: { type: 'km-v43-catalog-market', market: 'ALL' } });
   await new Promise(setImmediate);
   expect(load).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ mode: 'market', market: 'KM' }));

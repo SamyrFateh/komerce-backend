@@ -17,7 +17,7 @@ test.each([
   const origin = 'https://komerce.test';
   const parent = { postMessage: jest.fn() };
   const listeners = {};
-  const main = { addEventListener: jest.fn(), querySelector: () => null };
+  const main = {querySelectorAll:()=>[], dataset:{}, addEventListener: jest.fn(), querySelector: () => null };
   const caps = { role: 'market_operator', destinations: [id], markets: [
     { market_code: 'CG', capabilities: ['team.read'] },
     { market_code: 'KM', capabilities: [capability] },
@@ -44,7 +44,7 @@ test('le raccourci de signal ouvre uniquement une commande dans le contexte opé
  const origin='https://komerce.test';
  const parent={postMessage:jest.fn()};
  const listeners={};
- const main={addEventListener:jest.fn()};
+ const main={querySelectorAll:()=>[],dataset:{},addEventListener:jest.fn()};
  const caps={role:'market_operator',destinations:['orders'],markets:[
   {market_code:'KM',capabilities:['dashboard.market.read','operations.read']},
   {market_code:'CG',capabilities:['dashboard.market.read']},
@@ -66,7 +66,7 @@ test('le raccourci de signal ouvre uniquement une commande dans le contexte opé
 
 test('Client 360 annonce le périmètre consolidé et revient au marché de départ', async () => {
  const origin='https://komerce.test', parent={postMessage:jest.fn()}, handlers={}, listeners={};
- const main={querySelector:()=>null,addEventListener:(name,fn)=>{handlers[name]=fn;}};
+ const main={querySelectorAll:()=>[],dataset:{},querySelector:()=>null,addEventListener:(name,fn)=>{handlers[name]=fn;}};
  const phone='+2691234567';
  const caps={role:'market_operator',destinations:['clients'],markets:['CM','KM'].map(market_code=>({market_code,capabilities:['client.read']}))};
  const fetch=jest.fn(async url=>({ok:true,json:async()=>url.includes('/session/')?caps:url.includes('/market/')
@@ -87,7 +87,7 @@ test('Client 360 annonce le périmètre consolidé et revient au marché de dép
 });
 
 test('observation autonome : référence exacte, lectures simultanées, avant/après sans writer',async()=>{
- const events={},main={addEventListener:(k,f)=>events[k]=f};
+ const events={},main={querySelectorAll:()=>[],dataset:{},addEventListener:(k,f)=>events[k]=f};
  const window={addEventListener(){}};window.parent=window;
  const caps={role:'market_operator',destinations:['orders','hub','ops','communications'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read','client.read']}]};
  let status='pending',revoked=false;const calls=[];
@@ -105,7 +105,7 @@ test('observation autonome : référence exacte, lectures simultanées, avant/ap
 
 test('une commande hors liste prioritaire reste accessible par référence exacte sans élargir le marché',async()=>{
  const events={},listeners={},parent={postMessage(){}},region={innerHTML:''},count={textContent:''};
- const main={addEventListener:(k,f)=>events[k]=f,querySelector:s=>s==='[data-record-results]'?region:count};
+ const main={querySelectorAll:()=>[],dataset:{},addEventListener:(k,f)=>events[k]=f,querySelector:s=>s==='[data-record-results]'?region:count};
  const window={parent,addEventListener:(k,f)=>listeners[k]=f,V43RecordsView:()=>({heading:()=>'',searchToolbar:()=>'',panel:(_,body)=>body,listTable:()=>'',tabs:()=>'',labels:{orders:[]},infoRows:()=>''})};
  const caps={role:'market_operator',destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
  let foreign=false;const calls=[];
@@ -125,7 +125,7 @@ test('une commande hors liste prioritaire reste accessible par référence exact
 
 test('recette guidée : étape, baseline, constat, scope et révocation restent liés', async()=>{
  const fixture=async function(boot,assert,AbortController,URLSearchParams){
- const events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+ const events={},main={querySelectorAll:()=>[],dataset:{},innerHTML:'',addEventListener:(k,f)=>events[k]=f};
  const window={addEventListener:(k,f)=>events[k]=f};window.parent=window;
  const caps={role:'market_operator',destinations:['orders','hub','ops','communications'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read','client.read']}]};
  let status='pending',scope='RCT1',revoked=false,limited=false;const calls=[];
@@ -161,7 +161,7 @@ test('recette guidée : étape, baseline, constat, scope et révocation restent 
 
 test('fil de recette : PO exacte, constats indépendants et changement d’identité', async()=>{
  const fixture=async function(boot,assert,AbortController,URLSearchParams){
- const events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+ const events={},main={querySelectorAll:()=>[],dataset:{},innerHTML:'',addEventListener:(k,f)=>events[k]=f};
  const window={addEventListener:(k,f)=>events[k]=f};window.parent=window;
  const actorA='00000000-0000-4000-8000-000000000001',actorB='00000000-0000-4000-8000-000000000002',po='10000000-0000-4000-8000-000000000001';
  let actor=actorA,scope='RCT1',status='pending',central=true,readOnly=false,flip=false,meReads=0;const calls=[];
@@ -208,7 +208,7 @@ test('fil de recette : PO exacte, constats indépendants et changement d’ident
 
 test('observation croisée : finance, transit et relais corrélés à la référence et au marché', async()=>{
  const fixture=async function(boot,assert,AbortController,URLSearchParams){
- const events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+ const events={},main={querySelectorAll:()=>[],dataset:{},innerHTML:'',addEventListener:(k,f)=>events[k]=f};
  const window={addEventListener:(k,f)=>events[k]=f};window.parent=window;
  const id='00000000-0000-4000-8000-000000000001';let financeRight=true,foreign=false,received=0,broken=false;const calls=[];
  const own='K123456',other='K999999';
@@ -244,7 +244,7 @@ test('observation croisée : finance, transit et relais corrélés à la référ
 test.each([['admin',true,'/api/admin/market-settlements/markets/KM/settlements'],['market_operator',false,'/api/market-delegation/markets/KM/settlements']])('G11 règlement utilise le lecteur canonique de %s',async(role,central,endpoint)=>{
  const actor='00000000-0000-4000-8000-000000000001',reference='10000000-0000-4000-8000-000000000001',other='10000000-0000-4000-8000-000000000002';
  const caps={role,central,destinations:['orders','cash'],markets:[{market_code:'KM',capabilities:['operations.read','finance.read']}]};
- const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+ const events={},main={querySelectorAll:()=>[],dataset:{},innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
  const window={addEventListener(){}};window.parent=window;
  const calls=[];let status='READY';
  const fetch=async(url,options)=>{calls.push([url,options]);const data=url.endsWith('capabilities')?caps:url.endsWith('/me')?{id:actor,role}:url===endpoint?{market:{code:'KM'},settlements:[{id:reference,status,amount:900,currency:'KMF'},{id:other,status:'FOREIGN_SENTINEL'}]}:null;if(!data)throw Error('wrong endpoint');return {ok:true,json:async()=>data};};
@@ -262,7 +262,7 @@ test('un dépôt G11 se compare par référence exacte sans requête commande ni
  const actor='00000000-0000-4000-8000-000000000001';
  const caps={role:'market_operator',destinations:['orders','cash'],markets:[{market_code:'KM',capabilities:['operations.read','finance.read']}]};
  let status='pending';const events={};
- const main={addEventListener:(name,fn)=>events[name]=fn};
+ const main={querySelectorAll:()=>[],dataset:{},addEventListener:(name,fn)=>events[name]=fn};
  const window={addEventListener(){}};window.parent=window;
  const fetch=jest.fn(async url=>({ok:true,json:async()=>url.endsWith('capabilities')?caps:url.endsWith('/me')?{id:actor,role:caps.role}:{
   scope:{code:'KM'},deposits:[{deposit_ref:'D-001',status},{deposit_ref:'D-002',status:'étranger'}],
@@ -286,7 +286,7 @@ test('G11/G12 : autorité propre à l’objet, marché et fin de session', async
  const id='00000000-0000-4000-8000-000000000001',uuid='00000000-0000-4000-8000-000000000002';
  async function start(kind,rights,dest,market='KM',role='market_operator'){
    let caps={role,central:role==='admin',destinations:dest,markets:[{market_code:'KM',capabilities:rights}]};
-   let status='pending';const calls=[],events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+   let status='pending';const calls=[],events={},main={querySelectorAll:()=>[],dataset:{},innerHTML:'',addEventListener:(k,f)=>events[k]=f};
    const window={addEventListener:(k,f)=>events[k]=f};window.parent=window;
    const fetch=async(url,o)=>{calls.push([url,o]);let body;
     if(url.endsWith('capabilities'))body=caps;
@@ -325,7 +325,7 @@ test('G11/G12 : autorité propre à l’objet, marché et fin de session', async
 });
 
 test.each([true,false])('G10 ouvre uniquement une commande projetée au relais (%s)',async exact=>{
- const events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+ const events={},main={querySelectorAll:()=>[],dataset:{},innerHTML:'',addEventListener:(k,f)=>events[k]=f};
  const window={addEventListener(){}};window.parent=window;
  const actor={id:'00000000-0000-4000-8000-000000000001',role:'admin'};
  const caps={role:'admin',central:true,destinations:['orders','relay'],markets:[{market_code:'KM',capabilities:[]}]};
@@ -348,7 +348,7 @@ test.each([true,false])('G10 ouvre uniquement une commande projetée au relais (
 });
 
 test('G07 propose uniquement la KomBox corrélée par le dossier Hub avant le départ',async()=>{
- const events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+ const events={},main={querySelectorAll:()=>[],dataset:{},innerHTML:'',addEventListener:(k,f)=>events[k]=f};
  const window={addEventListener(){}};window.parent=window;
  const actor={id:'00000000-0000-4000-8000-000000000001',role:'admin'};
  const caps={role:'admin',central:true,destinations:['orders','hub','shipping','relay'],markets:[{market_code:'KM',capabilities:[]}]};
@@ -382,7 +382,7 @@ test.each([
   ['clients','client.read','clients','/api/admin/entities/clients/market/KM',''],
 ])('%s : la page devenue vide revient à la dernière page du serveur', async (id,capability,rowsKey,endpoint,search) => {
   const origin='https://komerce.test',parent={postMessage:jest.fn()},events={},listeners={};
-  const main={querySelector:()=>null,addEventListener:(key,fn)=>events[key]=fn};
+  const main={querySelectorAll:()=>[],dataset:{},querySelector:()=>null,addEventListener:(key,fn)=>events[key]=fn};
   const caps={role:'market_operator',destinations:[id],markets:[{market_code:'KM',capabilities:[capability]}]};
   let shrinking=false;
   const fetch=jest.fn(async url=>{
@@ -414,7 +414,7 @@ test.each([
  ['CG',true,false],
  ['KM',false,false],
 ])('mode découverte %s / autorité %s : aucun appel métier et contrôle du périmètre',async(market,allowed,visible)=>{
- const main={addEventListener:jest.fn()};
+ const main={querySelectorAll:()=>[],dataset:{},addEventListener:jest.fn()};
  const caps={role:'market_operator',destinations:['orders'],markets:[{market_code:'KM',capabilities:allowed?['operations.read','dashboard.market.read']:['dashboard.market.read']}]};
  const fetch=jest.fn(async()=>({ok:true,json:async()=>caps}));
  const document={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
@@ -433,7 +433,7 @@ test.each([
 
 test('export du bilan : nouvelle lecture autorisée, contenu humain minimal et révocation',async()=>{
  const fixture=async function(boot,assert,AbortController,URLSearchParams){
-  const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+  const events={},main={querySelectorAll:()=>[],dataset:{},innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
   const window={addEventListener(){}};window.parent=window;
   const actor='00000000-0000-4000-8000-000000000001';
   const caps={role:'market_operator',central:false,destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
@@ -461,7 +461,7 @@ test('export du bilan : nouvelle lecture autorisée, contenu humain minimal et r
 
 test('reprise de bilan : données déclaratives seulement, refus du mauvais périmètre et nouveau baseline',async()=>{
  const fixture=async function(boot,assert,AbortController,URLSearchParams){
-  const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+  const events={},main={querySelectorAll:()=>[],dataset:{},innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
   const window={addEventListener(){}};window.parent=window;
   const actor='00000000-0000-4000-8000-000000000001',reference='K123456';
   const caps={role:'market_operator',central:false,destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
@@ -487,7 +487,7 @@ test('reprise de bilan : données déclaratives seulement, refus du mauvais pér
 
 test('bilan marché : consolidation de fichiers autorisés, doublons et simulation non confondus',async()=>{
  const fixture=async function(boot,assert,AbortController,URLSearchParams){
-  const events={},main={innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
+  const events={},main={querySelectorAll:()=>[],dataset:{},innerHTML:'',addEventListener:(k,fn)=>events[k]=fn};
   const window={addEventListener(){}};window.parent=window;
   const actor='00000000-0000-4000-8000-000000000001';
   const caps={role:'market_operator',central:false,destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
@@ -513,7 +513,7 @@ describe('V44 contextual dossier links',()=>{
  const caps={role:'market_operator',destinations:['clients','orders'],markets:['KM','CM'].map(market_code=>({market_code,capabilities:['dashboard.market.read','operations.read','client.read']}))};
  async function mount(id){
   const handlers={},listeners={},parent={postMessage:jest.fn()};
-  const main={dataset:{},innerHTML:'',textContent:'',querySelector:()=>null,querySelectorAll:()=>[],addEventListener:(k,fn)=>handlers[k]=fn};
+  const main={querySelectorAll:()=>[],dataset:{},innerHTML:'',textContent:'',querySelector:()=>null,querySelectorAll:()=>[],addEventListener:(k,fn)=>handlers[k]=fn};
   const window={parent,addEventListener:(k,fn)=>listeners[k]=fn};
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v43/records/records-reference.js'),'utf8'),{window});
   const fetch=jest.fn(async url=>{
