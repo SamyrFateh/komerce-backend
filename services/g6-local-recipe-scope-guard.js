@@ -26,7 +26,18 @@ function config(env=process.env){
 async function attest(executor,env=process.env){
  const c=config(env);
  const {rows:[t]}=await executor.query("SELECT current_database() name,host(inet_server_addr()) host,inet_server_port() port");
- requireFact(t?.name==='komerce_m06_test'&&t.host==='127.0.0.1'&&Number(t.port)===5433,'LOCAL_RECIPE_DB_FORBIDDEN');
+ // P16 is a separately isolated local instance. Never infer admission merely
+ // from a *_test database name or from a client-supplied field.
+ const p16=String(env.PORT)==='3918'||t?.name==='komerce_p16_test';
+ let p16Config=false;
+ if(p16){
+  try{
+   const url=new URL(env.DATABASE_URL);
+   p16Config=String(env.PORT)==='3918'&&/^http:\/\/127\.0\.0\.1:3918\/?$/.test(env.FRONTEND_URL||'')&&
+     ['postgres:','postgresql:'].includes(url.protocol)&&url.hostname==='127.0.0.1'&&url.port==='5433'&&url.pathname==='/komerce_p16_test'&&!url.search&&!url.hash;
+  }catch{/* Fail closed. */}
+ }
+ requireFact(t?.name===(p16?'komerce_p16_test':'komerce_m06_test')&&t.host==='127.0.0.1'&&Number(t.port)===5433&&(!p16||p16Config),'LOCAL_RECIPE_DB_FORBIDDEN');
  const f=await computeDbFingerprint(executor);
  requireFact(f.database===t.name&&f.fingerprint===c.fingerprint,'LOCAL_RECIPE_DB_FINGERPRINT_DRIFT');
  return c;
