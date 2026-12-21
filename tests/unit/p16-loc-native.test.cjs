@@ -20,8 +20,8 @@ test('checkout rejects other SKU, product, relay, quantity, wallet, price, modes
 });
 test('uncertain writes read only; missing journal does not imply a successful write',()=>{assert.equal(canResume(null,true),'RECONCILE_ONLY');assert.equal(canResume({},false),'READBACK');assert.equal(canResume(null,false),'WRITE');assert.equal(journalProof({}),false);assert.equal(journalProof({p16Native:true,kind:'LOC_BUY',evidence:{id}}),true);});
 test('PG allowlist refuses foreign role, market, missing mandatory tables and PO creation',()=>{
- const before={orders:{count:'0',hash:'a'},order_items:{count:'0',hash:'a'},order_reference_units:{count:'0',hash:'a'},order_checkout_idempotency:{count:'0',hash:'a'},purchase_orders:{count:'0',hash:'a'}};
- const after={...before,orders:{count:'1',hash:'b'},order_items:{count:'1',hash:'b'},order_reference_units:{count:'1',hash:'b'},order_checkout_idempotency:{count:'1',hash:'b'}};
+ const before={orders:{count:'0',hash:'a'},order_items:{count:'0',hash:'a'},order_reference_units:{count:'0',hash:'a'},order_checkout_idempotency:{count:'0',hash:'a'},order_cost_entry_events:{count:'0',hash:'a'},order_item_cost_imputations:{count:'0',hash:'a'},local_stock_allocations:{count:'0',hash:'a'},purchase_orders:{count:'0',hash:'a'}};
+ const after={...before,orders:{count:'1',hash:'b'},order_items:{count:'1',hash:'b'},order_reference_units:{count:'1',hash:'b'},order_checkout_idempotency:{count:'1',hash:'b'},order_cost_entry_events:{count:'1',hash:'b'},order_item_cost_imputations:{count:'1',hash:'b'},local_stock_allocations:{count:'1',hash:'b'}};
  const args={id:p+'LOC_BUY',perim:'KM',actorRole:'client',objectRef:'P16_KM_LOC_BUY',before,after};
  assert.equal(wl.evaluateStep(args).ok,true);assert.equal(wl.evaluateStep({...args,actorRole:'admin'}).ok,false);assert.equal(wl.evaluateStep({...args,perim:'CM'}).ok,false);
  assert.equal(wl.evaluateStep({...args,after:{...after,purchase_orders:{count:'1',hash:'b'}}}).ok,false);
@@ -64,4 +64,26 @@ test('relay evidence accepts only native same-origin KM GET, never another marke
  assert.equal(isNativeRelayRead(req(base+'?market=KM')),true);
  for(const u of [base+'?market=CM',base+'?market=KM&market=CM',base+'/other',base.replace('3918','3917')])assert.equal(isNativeRelayRead(req(u)),false);
  assert.equal(isNativeRelayRead(req(base,'POST')),false);
+});
+
+
+test('P16 local recipe attestation requires exact server and PG target, fingerprint, marked cash buyer',async()=>{
+ const guard=require('../../services/g6-local-recipe-scope-guard');
+ const {createHash}=require('node:crypto');
+ const buyer='11111111-1111-4111-8111-111111111111',hub='22222222-2222-4222-8222-222222222222';
+ const fp=name=>createHash('sha256').update([name,'1','2','3'].join('|')).digest('hex').slice(0,24);
+ const name='komerce_p16_test',socket={name,host:'127.0.0.1',port:5433};
+ const e={NODE_ENV:'test',KOMERCE_ENV:'test',PORT:'3918',FRONTEND_URL:'http://127.0.0.1:3918',DATABASE_URL:'postgres://test@127.0.0.1:5433/'+name,KOMERCE_LOCAL_RECIPE_ENABLED:'1',KOMERCE_LOCAL_RECIPE_DB_FINGERPRINT:fp(name),KOMERCE_LOCAL_RECIPE_BUYER_IDS:buyer,KOMERCE_LOCAL_RECIPE_HUB_IDS:hub};
+ const db=(sock=socket,marked=true)=>({query:async sql=>({rows:sql.includes('inet_server_addr')?[sock]:sql.includes('pg_database')?[{name:sock.name,oid:'1',started:'2'}]:sql.includes('pg_control_system')?[{sysid:'3'}]:sql.includes('e2e_test_accounts')?(marked?[{id:buyer}]:[]):[]})});
+ const user={id:buyer,role:'client'},body={payment_mode:'cash_relais',items:[{quantity:1}]};
+ assert.equal(await guard.checkout(db(),user,body,e),true);
+ for(const d of [{PORT:'3917'},{FRONTEND_URL:'http://127.0.0.1:3917'},{DATABASE_URL:'postgres://test@127.0.0.1:5433/komerce_m06_test'}])await assert.rejects(guard.checkout(db(),user,body,{...e,...d}),/LOCAL_RECIPE_DB_FORBIDDEN/);
+ for(const d of [{name:'komerce_m06_test'},{name:'komerce_other_test'},{host:'10.0.0.1'},{port:5432}])await assert.rejects(guard.checkout(db({...socket,...d}),user,body,e),/LOCAL_RECIPE_DB_FORBIDDEN/);
+ await assert.rejects(guard.checkout(db(),user,body,{...e,KOMERCE_LOCAL_RECIPE_DB_FINGERPRINT:fp('wrong')}),/FINGERPRINT_DRIFT/);
+ await assert.rejects(guard.checkout(db(socket,false),user,body,e),/ACTOR_NOT_MARKED/);
+ await assert.rejects(guard.checkout(db(),{...user,id:hub},body,e),/ACTOR_NOT_ALLOWED/);
+ for(const d of [{payment_mode:'stripe_eur'},{use_wallet:true}])await assert.rejects(guard.checkout(db(),user,{...body,...d},e),/CHECKOUT_CASH_ONLY/);
+ for(const d of [{KOMERCE_ENV:'staging'},{NODE_ENV:'production'},{RAILWAY_PROJECT_ID:'x'}])await assert.rejects(guard.checkout(db(),user,body,{...e,...d}),/ENV_FORBIDDEN/);
+ const m06={...socket,name:'komerce_m06_test'};
+ assert.equal(await guard.checkout(db(m06),user,body,{...e,PORT:'3917',FRONTEND_URL:'http://127.0.0.1:3917',DATABASE_URL:'postgres://test@127.0.0.1:5433/komerce_m06_test',KOMERCE_LOCAL_RECIPE_DB_FINGERPRINT:fp(m06.name)}),true);
 });
