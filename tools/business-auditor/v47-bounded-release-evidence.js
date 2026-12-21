@@ -158,9 +158,10 @@ function evaluate({audit,ledger,census,stock,relay,g3,inventory,multi,diff,insta
   fail('all independent evidence must refer to the same 40-hex SHA');
  const g2=verifyExact({audit,ledger,stock,relay,census,sha});
  const calibrated=benchmark(audit);
+ const durable=calibrated.truthSet.revision==='DURABLE_PAYPAL_V1';
  if(calibrated.calibrationGate!=='PASS'||
-   calibrated.calibration.truePositive!==3||
-   calibrated.calibration.trueNegative!==9)
+   calibrated.calibration.truePositive!==(durable?2:3)||
+   calibrated.calibration.trueNegative!==(durable?10:9))
   fail('G1 canonical physical witness corpus regression');
  if(!acceptsG3(g3,sha))fail('G3 independent generated inventory owner proof missing');
  const inventoryProof=verifyInventory(inventory,sha);
@@ -179,7 +180,8 @@ function evaluate({audit,ledger,census,stock,relay,g3,inventory,multi,diff,insta
   blindUnknownBugDetectionCertified:false,
   fullAutonomousScannerCertified:false,
   knownProductionDefectsDeclaredAsFixed:false,
-  evidence:{g1:{knownTruePositive:3,knownTrueNegative:9,
+  evidence:{g1:{knownTruePositive:calibrated.calibration.truePositive,knownTrueNegative:calibrated.calibration.trueNegative,
+    corpusRevision:calibrated.truthSet.revision,
     knownFalsePositive:0,corpus:'PUBLIC_PRECALIBRATED'},
    g2,g3:{generatedNominal:6,preselectedMutationsDetected:2},
    g4:{inventory:inventoryProof,multiDomain:multiProof,

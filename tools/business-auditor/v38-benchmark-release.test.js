@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {truth,benchmark}=require('./v38-calibration-benchmark');
+const {truth,durableTruth,benchmark}=require('./v38-calibration-benchmark');
 const {readiness}=require('./v38-release-readiness');
 const sha='d'.repeat(40);
 function audit(){
@@ -115,4 +115,20 @@ test('G5 does not certify overall semantic mapping from one correct DB-only inva
  a.semanticInvariantLedger={summary:{semanticallyVerified:1,notCovered:477}};
  const g=readiness({audit:a,benchmark:benchmark(a)});
  assert.ok(g.blockers.includes('G2_SEMANTIC_INVARIANT_MAPPING'));
+});
+
+test('durable corpus has separate immutable case IDs and rejects mixed or falsified results',()=>{
+ const x=audit();
+ x.physicalCaseIndex=Object.entries(durableTruth).map(([id,t])=>({id,domain:'test',
+  verdict:t.label==='HEALTHY'?'PASS_WITH_EVIDENCE':'BUSINESS_VIOLATION',cloneDropped:true,independentOracle:true}));
+ const b=benchmark(x);
+ assert.equal(b.calibrationGate,'PASS');
+ assert.equal(b.truthSet.revision,'DURABLE_PAYPAL_V1');
+ assert.deepEqual([b.calibration.truePositive,b.calibration.trueNegative],[2,10]);
+ assert.equal(truth['FIN-REFUND-AB'].label,'VIOLATION');
+ const ab=x.physicalCaseIndex.find(c=>c.id==='FIN-REFUND-AB-DURABLE');
+ ab.verdict='BUSINESS_VIOLATION';
+ assert.equal(benchmark(x).calibrationGate,'FAIL');
+ ab.id='FIN-REFUND-AB';
+ assert.throws(()=>benchmark(x),/G4_BENCHMARK_TOOL_ERROR/);
 });

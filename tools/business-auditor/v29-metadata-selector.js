@@ -12,7 +12,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {trackedJs,buildWriterInventory,sourceScope}=require('./writer-inventory');
 const {selectPairs}=require('./v21-static-pair-selector');
 const {collapseFrozenPairs,tablePriority}=require('./v22-prioritize-pairs');
-const {REGISTRY}=require('./v28-proof-adapters');
+const {REGISTRY,DURABLE_REGISTRY}=require('./v28-proof-adapters');
 const {RULES}=require('./rules');
 const ROOT=path.resolve(__dirname,'../..');
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
@@ -49,7 +49,16 @@ function retiredFinanceEvidence(paths,read){
    .every(anchor=>owner.includes(anchor)))return null;
  return {facade,authority,facadeHash:sha(wrapper),authorityHash:sha(owner)};
 }
-function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'],retiredFinance=null}={}){
+function durableFinanceEvidence(paths,read){
+ const authority=retiredFinanceEvidence(paths,read);
+ const cancel='routes/orders/cancel.js',ledger='services/refund-intent-ledger.js';
+ if(!authority||!paths.includes(cancel)||!paths.includes(ledger))return null;
+ const a=read(cancel),b=read(ledger);
+ if(!a.includes('await processRefund(')||!a.includes('FOR UPDATE OF o')||
+   !b.includes('REFUND_LEGACY_RECONCILIATION_REQUIRED')||!b.includes('WHERE id = $1 FOR UPDATE'))return null;
+ return {...authority,cancel,ledger,cancelHash:sha(a),ledgerHash:sha(b)};
+}
+function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'],retiredFinance=null,durableFinance=null}={}){
  if(!Number.isInteger(maxCases)||maxCases<1||maxCases>4||
   !Array.isArray(domains)||!domains.length||domains.some(x=>!['finance','logistics'].includes(x))||
   new Set(domains).size!==domains.length)error('invalid physical budget/domain filter');
@@ -63,6 +72,8 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
   x.file==='services/auto-parcel.js'&&x.physicalTableDeclared===true&&
   x.binding==='DIRECT_QUERY_ARGUMENT');
  const all=[
+  durableFinance?{domain:'finance',source:durableFinance,ids:DURABLE_REGISTRY.map(x=>x.id),
+   match:'CANONICAL_DURABLE_PAYPAL_AND_CANCEL_SOURCE',evidence:durableFinance}:
   {domain:'finance',source:refund,ids:['FIN-REFUND-BA','FIN-REFUND-AB'],
    match:'SAME_TABLE_PAIR_FROM_V22_OWNER_GRAPH',
    evidence:refund?{pairId:refund.id,table:refund.table,
@@ -84,7 +95,7 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
   error('calibrated owner writer no longer present: '+
    eligible.filter(x=>!x.source).map(x=>x.domain).join(','));
  const recipes=eligible.flatMap(x=>x.ids.map(id=>{
-  const c=REGISTRY.find(r=>r.id===id);
+  const c=[...REGISTRY,...DURABLE_REGISTRY].find(r=>r.id===id);
   if(!c||c.domain!==x.domain)error('registered independent oracle missing '+id);
   return {id,domain:c.domain,mode:c.mode,fixture:c.fixture,expect:c.expect,
    ownerEvidence:x.evidence,selectionReason:x.match};
@@ -92,8 +103,8 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
  // Fair, bounded execution: nominal finance then nominal logistics, then
  // adversarial finance then adversarial logistics. Never pick two identical
  // cases, even when one domain is absent.
- const positives=recipes.filter(r=>r.expect==='PASS_WITH_EVIDENCE'),
-  negatives=recipes.filter(r=>r.expect==='BUSINESS_VIOLATION');
+ const isChallenge=r=>r.expect==='BUSINESS_VIOLATION'||r.id==='FIN-REFUND-AB-DURABLE';
+ const positives=recipes.filter(r=>!isChallenge(r)),negatives=recipes.filter(isChallenge);
  const selected=[...positives,...negatives].slice(0,maxCases);
  const seal=sha(stable({sourceRankingHash:ranking.rankHash,
   selected:selected.map(r=>({id:r.id,evidence:r.ownerEvidence,expected:r.expect})),
@@ -147,7 +158,8 @@ function prepare({paths,read,inventory,rules=RULES,maxCases=4,
    hypothesis:'SINGLE_TABLE_SOURCE_REVIEW_NOT_CONFIRMED_BUG'}))
   .sort((a,b)=>b.sqlOccurrences-a.sqlOccurrences||a.table.localeCompare(b.table));
  const calibration=scenarioEvidence(inv,priority,{maxCases,domains,
-  retiredFinance:sourceOnly?retiredFinanceEvidence(paths,read):null});
+  retiredFinance:sourceOnly?retiredFinanceEvidence(paths,read):null,
+  durableFinance:durableFinanceEvidence(paths,read)});
  const qualifiedPhysicalCases=new Set(calibration.selected.map(x=>x.id));
  const evidence={
   contract:'komerce-metadata-driven-selection/v29',sha:commit,
@@ -189,4 +201,4 @@ function fromRepo(options={}){
   maxCases:options.maxCases||4,domains:options.domains||['finance','logistics'],
   sourceOnly:options.sourceOnly===true});
 }
-module.exports={domainForTable,scenarioEvidence,prepare,fromRepo,retiredFinanceEvidence};
+module.exports={domainForTable,scenarioEvidence,prepare,fromRepo,retiredFinanceEvidence,durableFinanceEvidence};

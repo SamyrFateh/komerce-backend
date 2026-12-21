@@ -100,3 +100,13 @@ test('durable authority retires only the historical finance recipes in source-on
  assert.equal(retiredFinanceEvidence(paths,read),null);
  assert.equal(retiredFinanceEvidence(paths.slice(0,1),read),null);
 });
+
+test('current durable owner recipes are distinct from historical finance counterexamples',()=>{
+ const evidence={facade:'services/payment-paypal.js',authority:'services/paypal-refund-authority.js',
+  cancel:'routes/orders/cancel.js',ledger:'services/refund-intent-ledger.js'};
+ const r=scenarioEvidence(inventory(),{...source(),rank:[]},{durableFinance:evidence});
+ assert.deepEqual(r.selected.map(x=>x.id),[
+  'FIN-REFUND-BA-DURABLE','LOG-PARCEL-NOMINAL','FIN-REFUND-AB-DURABLE','LOG-PARCEL-CANCELLED']);
+ assert.equal(r.selected[2].expect,'PASS_WITH_EVIDENCE');
+ assert.equal(r.retired.length,0);
+});
