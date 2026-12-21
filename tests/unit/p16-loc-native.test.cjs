@@ -57,3 +57,11 @@ test('relay display suffix is projected only for the unique exact public UUID an
  assert.equal(relayDisplayName(relay.name),'IT Hub Relais');assert.equal(verifiedRelayLabel([relay],scope),'IT Hub Relais');
  assert.equal(verifiedRelayLabel([{...relay,id:'wrong'}],scope),null);assert.equal(verifiedRelayLabel([{...relay,market_code:'CM'}],scope),null);assert.equal(verifiedRelayLabel([relay,{...relay,id:'other',name:'IT Hub Relais 1785147404088-z1'}],scope),null);assert.equal(verifiedRelayLabel([{...relay,name:'IT Hub Relais'}],scope),null);
 });
+test('relay evidence accepts only native same-origin KM GET, never another market or writer',()=>{
+ const {isNativeRelayRead}=require('../../scripts/recette/local/orchestrator/loc-native.cjs');
+ const req=(u,m='GET')=>({url:()=>u,method:()=>m}),base='http://127.0.0.1:3918/api/relais';
+ assert.equal(isNativeRelayRead(req(base)),true);
+ assert.equal(isNativeRelayRead(req(base+'?market=KM')),true);
+ for(const u of [base+'?market=CM',base+'?market=KM&market=CM',base+'/other',base.replace('3918','3917')])assert.equal(isNativeRelayRead(req(u)),false);
+ assert.equal(isNativeRelayRead(req(base,'POST')),false);
+});
