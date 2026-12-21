@@ -41,8 +41,13 @@ const orderId = (d, ref) => d.orders.find((o) => o.reference === ref).id;
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
+const dialogPages = new WeakSet();
+
 async function mount(page, { source, posts = [], delay = 0 } = {}) {
-  page.on('dialog', (dialog) => dialog.accept());
+  if (!dialogPages.has(page)) {
+    dialogPages.add(page);
+    page.on('dialog', (dialog) => dialog.accept());
+  }
   await page.route(`${ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url());
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });

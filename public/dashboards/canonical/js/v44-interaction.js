@@ -23,7 +23,7 @@
 
   // --- garde de brouillon : un champ est « sale » s'il a ete touche ET differe de sa valeur initiale ---
   function fieldDirty(f) {
-    if (!f.hasAttribute('data-v44-touched') || f.hasAttribute('data-v44-search')) return false;
+    if (!f.hasAttribute('data-v44-touched') || (f.hasAttribute('data-v44-search') || f.hasAttribute('data-hub-box-scan') || f.hasAttribute('data-hub-workshop-item-scan'))) return false;
     if (f.type === 'checkbox' || f.type === 'radio') return f.checked !== f.defaultChecked;
     if (f.tagName === 'SELECT') return [...f.options].findIndex(o => o.selected) !== [...f.options].findIndex(o => o.defaultSelected) && f.value !== '';
     return f.value !== f.defaultValue;
@@ -36,13 +36,13 @@
   const TEXTY = f => f.tagName === 'TEXTAREA' || (f.tagName === 'INPUT' && /^(text|search|email|tel|url|number|password|date)?$/.test(f.type || ''));
   const draftKey = f => [f.tagName, f.type || '', f.name || '', f.placeholder || '', f.getAttribute('aria-label') || '', (f.closest('[data-v44-grammar]') || {}).getAttribute ? f.closest('[data-v44-grammar]').getAttribute('data-v44-grammar') : ''].join('|');
   function rememberDraft(f) {
-    if (!TEXTY(f) || f.hasAttribute('data-v44-search') || f.type === 'password') return;
+    if (!TEXTY(f) || (f.hasAttribute('data-v44-search') || f.hasAttribute('data-hub-box-scan') || f.hasAttribute('data-hub-workshop-item-scan')) || f.type === 'password') return;
     if (f.value && f.value !== f.defaultValue) drafts.set(draftKey(f), f.value); else drafts.delete(draftKey(f));
   }
   function restoreDrafts(root) {
     if (!drafts.size || !root || !root.querySelectorAll) return;
     root.querySelectorAll('[data-v44-grammar] ' + FIELD.split(',').join(', [data-v44-grammar] ')).forEach(f => {
-      if (!TEXTY(f) || f.hasAttribute('data-v44-touched') || f.hasAttribute('data-v44-search') || f.value !== f.defaultValue) return;
+      if (!TEXTY(f) || f.hasAttribute('data-v44-touched') || (f.hasAttribute('data-v44-search') || f.hasAttribute('data-hub-box-scan') || f.hasAttribute('data-hub-workshop-item-scan')) || f.value !== f.defaultValue) return;
       const v = drafts.get(draftKey(f));
       if (v == null || v === f.defaultValue) return;
       f.value = v;
@@ -238,7 +238,7 @@
     const list = root.matches && root.matches('details') ? [root] : [];
     list.push(...root.querySelectorAll('details'));
     for (const d of list) {
-      if (!d.isConnected || d.getAttribute('data-v44-collapse') || !d.closest('[data-v44-grammar]')) continue;
+      if (d.hasAttribute('data-hub-inline-box') || !d.isConnected || d.getAttribute('data-v44-collapse') || !d.closest('[data-v44-grammar]')) continue;
       if (hasPrimary(d)) {
         const nested = d.parentElement && d.parentElement.closest('.kmc-v44-parked,.kmc-v44-lifted,.kmc-v44-lifted-inline,.kmc-market-atelier-slot,details');
         if (d.open || nested || /^autres actions$/i.test(labelOf(d))) unwrapDetails(d); else liftDetails(d);

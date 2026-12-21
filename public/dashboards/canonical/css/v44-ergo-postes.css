@@ -106,7 +106,7 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root:not([dat
 [data-v44-grammar][data-v44-bench][data-v44-showboth] #kmc-sourcing-panel-candidates[hidden],[data-v44-grammar][data-v44-bench][data-v44-showboth] #kmc-sourcing-panel-imports[hidden]{display:block!important}
 [data-v44-grammar][data-v44-bench][data-v44-poste=relais] .kmc-relay-execution-jumpbar{display:grid;grid-template-columns:1fr;gap:8px}
 [data-v44-grammar][data-v44-bench][data-v44-poste=relais] .kmc-relay-execution-jump{display:flex;justify-content:space-between;align-items:center;min-height:44px;box-sizing:border-box;padding:8px 12px}
-[data-v44-grammar][data-v44-bench][data-v44-poste=hub] .kmc-hub-po-v8-board{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+[data-v44-grammar][data-v44-bench][data-v44-poste=hub] .kmc-hub-po-v8-board:not(.is-list){grid-template-columns:repeat(6,minmax(210px,1fr));min-width:0;overflow-x:auto}
 [data-v44-grammar][data-v44-bench][data-v44-poste=hub] .kmc-hub-po-v8-board.is-list{grid-template-columns:1fr}
 [data-v44-grammar][data-v44-bench][data-v44-poste=groupe]{grid-template-columns:minmax(0,1.4fr) minmax(380px,1fr)}
 }
@@ -144,3 +144,7 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root:not([dat
 [data-v44-grammar] details>summary{list-style:none}
 [data-v44-grammar] details>summary::-webkit-details-marker{display:none}
 [data-v44-grammar] details>summary::marker{content:''}
+
+[data-v44-grammar][data-v44-bench][data-v44-poste=hub]:has([data-hub-quality-v3]){grid-template-columns:minmax(0,1fr)}
+[data-v44-grammar][data-v44-bench][data-v44-poste=hub]:has([data-hub-quality-v3]) .kmc-market-atelier{min-width:0;position:static}
+[data-v44-grammar][data-v44-bench][data-v44-poste=hub]:has(.kmc-hub-po-v8-board:not(.is-list):not([hidden])){grid-template-columns:minmax(0,1fr)}
