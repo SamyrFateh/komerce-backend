@@ -273,7 +273,7 @@ describeE2E('G6 — relais / retrait', ({ db }) => {
     expect(before.refunds).toEqual([]);
     expect(before.wallet).toEqual([]);
     expect(before.refund_intents).toEqual([]);
-    const results=await Promise.all([first,auth(secondId,'agent_relais')].map(t=>post('/'+id+'/confirm',t,{})));
+    expect((await post('/'+id+'/confirm',auth(secondId,'agent_relais'),{})).status).toBe(403); expect(await finance()).toEqual(before); const results=await Promise.all([first,first].map(t=>post('/'+id+'/confirm',t,{})));
     expect(results.map(x=>x.status).sort()).toEqual([200,409]);
     const winner=results.findIndex(x=>x.status===200);
     expect(results[1-winner].body.code).toBe('PICKUP_SESSION_NOT_OPEN');
@@ -281,7 +281,7 @@ describeE2E('G6 — relais / retrait', ({ db }) => {
     const after=await snapshot(order);
     expect(after.order_state.status).toBe('collected');
     expect(after.items).toMatchObject([{qty_collected:1}]);
-    expect(after.scans.filter(s=>s.step==='collected')).toMatchObject([{scanned_by:[f.agents[0],secondId][winner]}]);
+    expect(after.scans.filter(s=>s.step==='collected')).toMatchObject([{scanned_by:f.agents[0]}]);
     expect((await session(code)).status).toBe('CONSUMED');
     expect(after.selections).toHaveLength(1);
     expect(await finance()).toEqual(before);

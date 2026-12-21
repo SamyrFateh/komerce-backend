@@ -407,7 +407,7 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     const sessionId=opened.body.sessionId;
     expect((await pickup('/'+sessionId+'/scan',first,{code:received.body.parcel_reference})).status).toBe(200);
 
-    const results=await Promise.all([first,second].map(auth=>pickup('/'+sessionId+'/confirm',auth,{})));
+    expect((await pickup('/'+sessionId+'/confirm',second,{})).status).toBe(403); const results=await Promise.all([first,first].map(auth=>pickup('/'+sessionId+'/confirm',auth,{})));
     expect(results.map(response=>response.status).sort()).toEqual([200,409]);
     const winner=results.findIndex(response=>response.status===200);
     expect(results[1-winner].body.code).toBe('PICKUP_SESSION_NOT_OPEN');
@@ -418,7 +418,7 @@ describeE2E('Orders - local relay receipt without hub',({db})=>{
     const after=await receiptState('race');
     expect(after.order_state.status).toBe('collected');
     expect(after.parcel_items).toMatchObject([{qty_collected:1}]);
-    expect(after.scans.filter(scan=>scan.step==='collected')).toMatchObject([{scanned_by:raceAgents[winner]}]);
+    expect(after.scans.filter(scan=>scan.step==='collected')).toMatchObject([{scanned_by:raceAgents[0]}]);
     const {rows:[session]}=await q(
       `SELECT s.status,count(i.id)::int AS selected
        FROM pickup_client_sessions s LEFT JOIN pickup_client_session_items i ON i.session_id=s.id

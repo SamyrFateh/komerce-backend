@@ -250,7 +250,7 @@ describeE2E('G6 documents — avoir, isolation et reprise', ({ db }) => {
     // État métier déjà committé mais notification in-app absente (panne de projection).
     await q("UPDATE orders SET status='preparation' WHERE id=$1",[f.orderId]);
     const n=()=>q("SELECT id,event_key,user_id,order_reference FROM client_notifications WHERE entity_id=$1 AND entity_type='order'",[f.orderId]);
-    expect((await n()).rows).toEqual([]);
+    expect((await n()).rows).toEqual([expect.objectContaining({event_key:'order.preparation',user_id:buyerId})]); await q("DELETE FROM client_notifications WHERE entity_id=$1 AND entity_type='order' AND event_key='order.preparation'",[f.orderId]); expect((await n()).rows).toEqual([]);
     const sms=()=>q('SELECT count(*)::int AS n FROM sms_log WHERE order_id=$1',[f.orderId]);
     const smsBefore=await sms();
     for(let i=0;i<2;i++){
