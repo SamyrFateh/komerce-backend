@@ -197,7 +197,7 @@ async function ensureBrowser(){
    return res;};}
 ia.trackPage(page,T.base,track);
  page.on('request',q=>{if(q.method()==='POST'&&q.url().startsWith(T.base+'/api/')&&!/auth\/login/.test(q.url())){let b=null;try{b=q.postDataJSON();}catch{}lastPost={path:new URL(q.url()).pathname,body:b};}});
- page.on('dialog',d=>{if(d.type()==='beforeunload'){if(nav.ok)d.accept().catch(()=>{});else d.dismiss().catch(()=>{});return;}if(d.type()==='confirm'&&(/P16/.test(d.message())||(GUIDED&&guardState.armed.includes('LIFECYCLE')&&/ouvrir le marché KM/.test(d.message()))))d.accept();else d.dismiss();});
+ page.on('dialog',d=>{if(d.type()==='beforeunload'){if(nav.ok)d.accept().catch(()=>{});else d.dismiss().catch(()=>{});return;}if(d.type()==='confirm'&&(/P16/.test(d.message())||(GUIDED&&guardState.armed.includes('LIFECYCLE')&&/ouvrir le marché KM/.test(d.message()))||(guardState.armed.includes('XR_LIFECYCLE')&&/^Confirmer : ouvrir le marché XR /.test(d.message()))))d.accept();else d.dismiss();});
  if(GUIDED){const st=()=>guidedOp||'-';
   page.on('pageerror',e=>anom.add({step:st(),severity:'MAJEUR',kind:'JS_ERROR',evidence:String(e&&e.stack||e).slice(0,300)}));
   page.on('console',x=>{if(x.type()==='error')anom.add({step:st(),severity:'MINEUR',kind:'CONSOLE_ERROR',evidence:x.text().slice(0,300)});});

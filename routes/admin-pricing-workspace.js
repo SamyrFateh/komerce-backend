@@ -352,6 +352,17 @@ router.get('/market/:marketCode', requirePricingReadCapability('pricing.read'), 
     res.set('Cache-Control', 'private, no-store');
     if (req.marketPreparationOnly) {
       const access = marketAccessProjection(req);
+      // Cause racine ECO.08 XR (bac a sable 21/12) : cette lecture est autorisee en mode « preparation pricing »
+      // (pricing.read/decide seulement), donc pricing.policy.set n'apparait jamais dans access. On projette
+      // l'autorisation EXACTE de POST /decision-policy (meme resolveur, meme option allowPreparationReference).
+      let canSetPolicy = false;
+      if (req.user?.role !== 'admin') {
+        try {
+          await require('../services/market-delegation-service').resolveAuthorization(db, { userId: req.user.id, marketCode: req.workspaceMarket.code, requiredCapability: 'pricing.policy.set', allowPreparationReference: true });
+          canSetPolicy = true;
+        } catch (error) { if (!error || !['MARKET_CAPABILITY_REQUIRED','MARKET_MEMBERSHIP_REQUIRED'].includes(error.code)) throw error; }
+      }
+      access.can_manage_decision_policy = canSetPolicy;
       return res.json({preparation_only:true, market:{code:req.workspaceMarket.code,name:req.workspaceMarket.name,currency:req.workspaceMarket.currency},
         access:{...access,can_manage_costs:false,can_manage_structure_events:false,can_manage_decision_policy:access.can_manage_decision_policy===true,can_activate_local_prices:false,can_manage_market_observations:false,local_strategy_owner:false},
         capabilities:{local_price_drafts:access.can_draft_local_prices,local_price_activation:false,local_price_buyer_activation:false,

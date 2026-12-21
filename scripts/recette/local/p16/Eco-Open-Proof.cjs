@@ -286,8 +286,15 @@ function makeRunnerIO(H,{code=CODE,policyFile=null}={}){
    async openMarket(){await as('admin');await H.ensureBrowser();H.cur.market=code;await H.page().goto('/admin',{waitUntil:'domcontentloaded'});
     const nav=H.page().locator('button:visible',{hasText:/^\s*March[ée]s?\s*$/i}).first();await nav.waitFor({timeout:20000});await nav.click();
     let row=null;for(let i=0;i<40&&!row;i++){for(const f of H.page().frames()){const l=f.locator('tr[data-market-code="'+code+'"]');if(await l.count().catch(()=>0)){row=l.first();break;}}if(!row)await H.sleep(500);}
-    if(!row)throw Object.assign(new Error('P16_ECO_OPEN_SCREEN_NOT_FOUND'),{p16:'P16_ECO_OPEN_SCREEN_NOT_FOUND',blocked:true});
-    const btn=row.locator('[data-lifecycle-target="ACTIVE"]');if(!(await btn.count())||await btn.first().isDisabled())throw Object.assign(new Error('P16_ECO_OPEN_ACTION_DISABLED'),{p16:'P16_ECO_OPEN_ACTION_DISABLED',blocked:true});
+    let btn=row&&row.locator('[data-lifecycle-target="ACTIVE"]');
+    if(!row){ // registre V44 des marches (valide en bac a sable 21/12) : ligne XR -> « Ouvrir le dossier » -> action native ACTIVE + confirmation navigateur
+     let mf=null;for(const f of H.page().frames())if(/\/dashboards\/v43\/markets\//.test(f.url()))mf=f;
+     const open=mf&&mf.locator('[data-b5-market-open="'+code+'"]');
+     if(!open||!(await open.count()))throw Object.assign(new Error('P16_ECO_OPEN_SCREEN_NOT_FOUND'),{p16:'P16_ECO_OPEN_SCREEN_NOT_FOUND',blocked:true});
+     await open.first().click();
+     btn=mf.locator('[data-b5-market-control="ACTIVE"]');await btn.first().waitFor({state:'visible',timeout:20000}).catch(()=>{});
+     // confirmation navigateur acceptee par le gestionnaire global du runner, seulement quand XR_LIFECYCLE est arme (clic ci-dessous)
+    }if(!(await btn.count())||await btn.first().isDisabled())throw Object.assign(new Error('P16_ECO_OPEN_ACTION_DISABLED'),{p16:'P16_ECO_OPEN_ACTION_DISABLED',blocked:true});
     H.guardState.armed.push('XR_LIFECYCLE');
     try{const [r]=await Promise.all([H.page().waitForResponse(x=>x.request().method()==='POST'&&new URL(x.url()).pathname===MARKETS+code+'/lifecycle',{timeout:30000}),btn.first().click()]);if(r.status()>=400)throw Object.assign(new Error('P16_ECO_OPEN_HTTP_'+r.status()),{p16:'P16_ECO_OPEN_HTTP_'+r.status(),blocked:true});return {status:r.status()};}
     finally{H.guardState.armed=H.guardState.armed.filter(x=>x!=='XR_LIFECYCLE');}}}};
