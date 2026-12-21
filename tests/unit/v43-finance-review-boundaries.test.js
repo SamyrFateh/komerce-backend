@@ -33,17 +33,19 @@ test('V44: native finance tabs, authorized journal and indicator-only horizontal
   const native=btn();native.dataset.tab='Garde cash';buttons.push(native);
   const metrics={dataset:{},children:[{matches:()=>true},{matches:()=>true}]};
   const form={dataset:{},children:[{matches:()=>true},{matches:()=>false}]};
-  const slot={};
-  const el={dataset:{},ownerDocument:{createElement:btn,getElementById:()=>slot},querySelector:()=>({append:b=>buttons.push(b)}),querySelectorAll:s=>s==='.grid'?[metrics,form]:buttons};
-  const state={role:journal?'finance':'agent_relais',caps:{destinations:['cash']},rights:{journal,central:false},scopes:['KM'],market:'KM',journal:{}};
+  const slot={replaceChildren(){this.innerHTML="";}};
+  const el={dataset:{},ownerDocument:{createElement:btn,getElementById:()=>slot},querySelector:s=>s==="[data-v44-finance-content] .tabs"?null:({append:b=>buttons.push(b)}),querySelectorAll:s=>s==='.grid'?[metrics,form]:buttons};
+  const state={role:journal?'finance':'agent_relais',caps:{destinations:['cash'],financeMarkets:journal?['KM']:[]},rights:{journal,central:false},scopes:['KM'],market:'KM',journal:{}};
   window.V43FinanceViews.render(el,state,'Garde cash','30 jours');
   return {buttons,attrs,metrics,form,el,slot};
  }
  const finance=fixture(true),relay=fixture(false);
- expect(finance.buttons.map(b=>b.dataset.tab)).toEqual(['Garde cash','Journal & pièces']);
+ expect(finance.el.innerHTML).toContain('data-tab="Journal &amp; pièces"');
+ expect(finance.el.dataset.v44FinanceGroup).toBe("operations");
+ expect(relay.el.innerHTML).not.toContain('data-tab="Journal &amp; pièces"');
  expect(relay.buttons.map(b=>b.dataset.tab)).toEqual(['Garde cash']);
  expect(finance.el.dataset.v44MockView).toBe('Garde cash');
- expect(finance.metrics.dataset.v44FinanceIndicators).toBe('');
- expect(finance.form.dataset.v44FinanceIndicators).toBeUndefined();
+ expect(relay.metrics.dataset.v44FinanceIndicators).toBe('');
+ expect(relay.form.dataset.v44FinanceIndicators).toBeUndefined();
  expect(relay.slot.innerHTML).not.toContain('data-tab="Journal &amp; pièces"');
 });
