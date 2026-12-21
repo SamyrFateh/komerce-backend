@@ -331,7 +331,7 @@ function ecoParams(H,market){
 async function openEcoPolicyForm(H,p,params){
  await H.ensureBrowser();H.cur.market=p.market;
  const F=await H.cockpit(p,true);
- await F.locator('nav.kmc-v13-nav button',{hasText:'Vue d’ensemble'}).first().click();
+ {const ov=F.locator('nav.kmc-v13-nav button',{hasText:'Vue d’ensemble'}).first();if(await ov.count())await ov.click();}/* mode preparation : revue de politique affichee directement, sans onglets */
  const d=F.locator('[data-eco-policy-review]').first();await d.waitFor({state:'attached',timeout:15000});const ob=d.locator('button',{hasText:'Ouvrir la revue'});if(await ob.count())await ob.first().click();
  const ed=d.locator('details[data-market-policy-editor]').first();if(await ed.count())await H.unfold(ed);
  const form=F.locator('form[data-market-decision-policy-form]');await form.first().waitFor({timeout:20000});

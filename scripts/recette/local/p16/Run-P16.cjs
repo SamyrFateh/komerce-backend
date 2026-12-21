@@ -229,7 +229,7 @@ async function failShot(name){try{if(page&&dir)await page.screenshot({path:path.
 async function findFrame(ms){
  const deadline=Date.now()+(ms||45000);
  while(Date.now()<deadline){
-  for(const f of page.frames()){let n=0;try{n=await f.locator('nav.kmc-v13-nav button').count();}catch(e){if(!/detached|closed|destroyed|navigat/i.test(String(e&&e.message)))throw e;}if(n)return f;}
+  for(const f of page.frames()){let n=0;try{n=await f.locator('nav.kmc-v13-nav button, [data-v7-centers]').count();/* atelier complet (onglets) ou mode preparation d'un marche PROVISIONING (sans onglets) */}catch(e){if(!/detached|closed|destroyed|navigat/i.test(String(e&&e.message)))throw e;}if(n)return f;}
   await sleep(500);
  }
  return null;
@@ -267,7 +267,7 @@ async function cockpit(p,fresh){
  }
  const F=first||await findFrame();if(!F)throw new Blocked('P16_COCKPIT_NOT_REACHABLE');
  const tab=F.locator('nav.kmc-v13-nav button',{hasText:'Centres de coûts'}).first();
- if((await tab.getAttribute('aria-pressed'))!=='true')await tab.click();
+ if(await tab.count()&&(await tab.getAttribute('aria-pressed'))!=='true')await tab.click();
  const head=F.locator('.kmc-v7-heading p').first();await head.waitFor({timeout:30000});
  let t=(await head.innerText()).replace(/\s+/g,' ');
  if(p.market&&!t.includes('Marché '+p.market)){
