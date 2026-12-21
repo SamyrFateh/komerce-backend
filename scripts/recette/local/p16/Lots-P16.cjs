@@ -845,11 +845,13 @@ function locSteps(H,p,x,mid){
     const sel=F.locator('select[aria-label="Lot reçu"]').first();await sel.waitFor({timeout:20000});
     if(!(await sel.locator('option[value="'+corr().receipt_id+'"]').count()))throw Object.assign(new Error('P16_LOC_LOT_RECEIPT_NOT_LISTED'),{p16:'P16_LOC_LOT_RECEIPT_NOT_LISTED',blocked:true});
     await sel.selectOption(String(corr().receipt_id));
-    const pc=(await H.db.query('SELECT cost_kmf::text AS c FROM products WHERE id=$1',[corr().product_id])).rows[0];const unit=pc&&Number(pc.c);
+    const pc=(await H.db.query('SELECT cost_kmf::text AS c,price_kmf::text AS p FROM products WHERE id=$1',[corr().product_id])).rows[0];let unit=pc&&Number(pc.c),fict=false;
+    // cout produit absent : cout d'achat FICTIF de recette = 60 % du prix catalogue, annonce dans le log et trace dans la preuve (jamais silencieux)
+    if(!(unit>0)&&pc&&Number(pc.p)>0){unit=Math.round(Number(pc.p)*0.6);fict=true;}
     if(!(unit>0))throw Object.assign(new Error('P16_LOC_LOT_PRODUCT_COST_UNKNOWN'),{p16:'P16_LOC_LOT_PRODUCT_COST_UNKNOWN',blocked:true});
-    const qty=Number(corr().received_qty||1),total=unit*qty;lotForm=await findLotForm(H);
+    const qty=Number(corr().received_qty||1),total=unit*qty;H.corrSet(p.key,{lot_cost_basis:fict?'RECETTE-FICTIF 60% prix catalogue':'cost_kmf produit',lot_unit_kmf:unit});lotForm=await findLotForm(H);
     await lotForm.locator('[name=purchase_total_kmf]').fill(String(total));await lotForm.locator('[name=payment_proof_ref]').fill('RECETTE-FICTIF-'+p.key+'-LOC-PAY-'+String(corr().receipt_id).slice(0,8));
-    H.log('AUTO','lot local : cout d achat '+total+' KMF = cout produit '+unit+' x '+qty+' (justificatif fictif de recette)');},
+    H.log('AUTO','lot local : cout d achat '+total+' KMF = '+(fict?'cout FICTIF de recette (60 % du prix catalogue) ':'cout produit ')+unit+' x '+qty+' (justificatif fictif de recette)');},
    submit:async()=>{const frm=lotForm||await findLotForm(H);const [resp]=await Promise.all([waitPost(/\/receipt-lots\/close$/),frm.locator('button[type=submit]',{hasText:'Clôturer le coût d’achat du lot'}).click()]);H.check(resp.status()>=200&&resp.status()<300,'P16_HTTP_'+resp.status());return {status:resp.status()};}},
   verify:async()=>{const rid=corr().receipt_id,r=(await H.db.query('SELECT receipt_id,purchase_total_kmf::text AS total FROM local_stock_economic_lots WHERE receipt_id=$1 AND market_id=$2',[rid,mid])).rows[0];H.check(r,'P16_LOC_LOT_NOT_PERSISTED');const b=body();if(b.purchase_total_kmf!=null)H.check(Number(r.total)===Number(b.purchase_total_kmf),'P16_LOC_LOT_POSTED_PERSISTED_MISMATCH');return {offerId:corr().offer_id||null,receipt_id:rid,purchase_total_kmf:r.total};},pgMsg:'lot economique relu : montant poste = montant persiste, rattache a la reception correlee'});
  lot.id=L+'.'+p.key+'.LOC_LOT';
@@ -923,7 +925,9 @@ async function run4Loc(H){
       if(st==='APPROVE'){if(!g.approve)continue;const central=g.approve.profile==='admin';if(central)await H.switchActor(null);const r=await step(H,g.approve);if(central){await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;}if(!r){emit('LOC_GESTURES','BLOCKED',{reason:'P16_LOC_GESTURE_INCOMPLETE_LOC_APPROVE'});break;}continue;}
       if(st.observe&&!H.guide.interactive){emit(st.kind,'NOT_EXECUTED',{reason:'P16_LOC_OPERATOR_GESTURE_REQUIRES_INTERACTIVE'});continue;}
       const central=st.profile==='admin';if(central)await H.switchActor(null);
-      const r=await step(H,st);if(central){await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;}if(!r){if(H.stopped){emit('LOC_GESTURES','NOT_EXECUTED',{reason:H.stopped});break;}emit('LOC_GESTURES','BLOCKED',{reason:'P16_LOC_GESTURE_INCOMPLETE_'+st.kind});break;}
+      const r=await step(H,st);if(central){await H.switchActor(RR.operatorEmail(p.market));await H.ensureBrowser();H.cur.market=p.market;}
+      if(!r&&st===g.lot&&!H.stopped){emit('LOC_LOT_GESTURE','BLOCKED',{reason:'P16_LOC_GESTURE_INCOMPLETE_LOC_LOT'});continue;}/* LOC.05 independant de la suite : la chaine prix/publication continue */
+      if(!r){if(H.stopped){emit('LOC_GESTURES','NOT_EXECUTED',{reason:H.stopped});break;}emit('LOC_GESTURES','BLOCKED',{reason:'P16_LOC_GESTURE_INCOMPLETE_'+st.kind});break;}
      }}
    }else emit('LOC_GESTURES','NOT_EXECUTED',{reason:H.MODE==='readback'?'READBACK_NO_WRITE':'P16_LOC_WRITE_NOT_AUTHORIZED'});
    // cas negatifs (base inchangee) : jamais en readback pur
