@@ -109,6 +109,7 @@ test('DRY driver: cash/SAV writes go through native claim; native V44 menu; no h
  a.match(src('public/dashboards/v44/bridge/post-navigation.js'),/\['receipt','Réception & tri','relay-tri'\],\s*\['exceptions','Retours & SAV','relay-sav'\]/);
  const WL=src('scripts/recette/local/orchestrator/write-allowlist.cjs');
  for(const k of ['LOC_CASH','LOC_RETURN','LOC_INTAKE'])a.match(WL,new RegExp(k+":R\\([^\\n]*hub_task_lease_events:\\{insert:\\[2,8\\]\\}"));
+ a.match(WL,/LOC_CASH:R\([^\n]*pickup_reveal_codes:\{insert:ONE\}/,'cash issues exactly one reveal code');
  a.doesNotMatch(WL,/hub_task_leases:/,'lease rows must net to zero (released before snapshot)');
  const run=src('scripts/recette/local/p16/Run-P16.cjs');
  a.match(run,/cur\.locLease&&!!G\.cur&&G\.cur\.id===cur\.locLease\.stepId/);
