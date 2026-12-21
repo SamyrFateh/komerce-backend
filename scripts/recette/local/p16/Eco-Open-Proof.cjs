@@ -51,6 +51,8 @@ function browserWriteAllowed({method,pathname,armed=[],code=CODE}){
  if(['GET','HEAD','OPTIONS'].includes(method))return {allow:true};
  if(method==='POST'&&pathname===PRICING+code+'/decision-policy'&&armed.includes('XR_POLICY'))return {allow:true,kind:'XR_POLICY'};
  if(method==='POST'&&pathname===MARKETS+code+'/lifecycle'&&armed.includes('XR_LIFECYCLE'))return {allow:true,kind:'XR_LIFECYCLE'};
+ // ECO.11 : previsualisation non persistante (read_only, persisted=false verifies) ; autorisee seulement pendant le geste arme
+ if(method==='POST'&&pathname===PRICING+code+'/decision-policy/preview'&&armed.includes('XR_PREVIEW'))return {allow:true,kind:'XR_PREVIEW'};
  return {allow:false,reason:'P16_ECO_OPEN_WRITE_NOT_ALLOWED'};
 }
 const POLICY_FIELDS=['version','window_days','maturity_threshold','coverage_threshold','max_disposition_ratio','source','evidence_ref','rationale'];
@@ -259,7 +261,7 @@ function combineBlockA({kmRows=[],xrRows=[]}){
  const need=['ECO.08','ECO.09'].filter(k=>!xr.some(r=>r.id.endsWith('.'+k)));
  const all=[...km,...xr];let worst=0;for(const r of all)worst=Math.max(worst,RANK[r.state]??30);
  if(need.length)worst=Math.max(worst,10);
- return {exit:worst,missingXr:need,eco08:(xr.find(r=>/ECO[.]08$/.test(r.id))||{}).state||'ABSENT',eco09:(xr.find(r=>/ECO[.]09$/.test(r.id))||{}).state||'ABSENT'};
+ return {exit:worst,missingXr:need,eco08:(xr.find(r=>/ECO[.]08$/.test(r.id))||{}).state||'ABSENT',eco09:(xr.find(r=>/ECO[.]09$/.test(r.id))||{}).state||'ABSENT',eco10:(xrRows.find(r=>/[.]XR[.]ECO[.]10$/.test(r.id))||{}).state||'ABSENT',eco11:(xrRows.find(r=>/[.]XR[.]ECO[.]11$/.test(r.id))||{}).state||'ABSENT'};
 }
 /** Adaptateur Chromium/runner. approvePolicy et openMarket passent par l'UI native ; le reste par le contexte HTTP authentifie du profil. */
 function makeRunnerIO(H,{code=CODE,policyFile=null}={}){
@@ -279,10 +281,10 @@ function makeRunnerIO(H,{code=CODE,policyFile=null}={}){
   ui:{channel:'Chromium natif',
    async approvePolicy(params){await as('operator');H.cur.market=code;let pf;try{pf=await EC.openEcoPolicyForm(H,p,params);}catch(e){await H.failShot('XR.ECO08');try{const r=await raw('operator','GET',PRICING+code);H.log('PREUVE','HTTP GET '+PRICING+code+' -> '+r.status+' preparation_only='+(r.body&&r.body.preparation_only)+' can_manage_decision_policy='+(r.body&&r.body.access&&r.body.access.can_manage_decision_policy)+' capabilities='+JSON.stringify(r.body&&r.body.capabilities));const d=await raw('operator','GET',PRICING+code+'/decision');H.log('PREUVE','HTTP GET '+PRICING+code+'/decision -> '+d.status+' '+JSON.stringify(d.body&&(d.body.code||d.body.error)||'').slice(0,160));const q=await H.db.query("SELECT mc.capability FROM markets m JOIN market_operating_assignments a ON a.market_id=m.id AND a.status='ACTIVE' JOIN assignment_memberships am ON am.assignment_id=a.id AND am.status='ACTIVE' JOIN users u ON u.id=am.user_id AND lower(u.email)=lower($2) JOIN membership_capabilities mc ON mc.membership_id=am.id AND mc.revoked_at IS NULL JOIN assignment_capability_ceiling acc ON acc.assignment_id=a.id AND acc.capability=mc.capability AND acc.revoked_at IS NULL WHERE m.code=$1 AND mc.capability LIKE 'pricing.%' ORDER BY 1",[code,opEmail]);H.log('PREUVE','PG capacites pricing effectives du responsable sur '+code+' : '+q.rows.map(x=>x.capability).join(','));}catch(x){H.log('RESERVE','preuve diagnostic indisponible : '+String(x&&x.message).slice(0,120));}throw e;}H.guardState.armed.push('XR_POLICY');
     try{return await H.submit(pf,'Enregistrer la nouvelle politique',/\/decision-policy$/);}finally{H.guardState.armed=H.guardState.armed.filter(x=>x!=='XR_POLICY');}},
-   async previewPolicy(params){await as('operator');H.cur.market=code;const pf=await EC.openEcoPolicyForm(H,p,params);
+   async previewPolicy(params){await as('operator');H.cur.market=code;const pf=await EC.openEcoPolicyForm(H,p,params);H.guardState.armed.push('XR_PREVIEW');try{
     const b=pf.locator('[data-pricing-action=preview-decision-policy]');if(!(await b.count())||await b.first().isDisabled()){await H.failShot('XR.ECO11');throw Object.assign(new Error('P16_XR_PREVIEW_ACTION_ABSENT'),{p16:'P16_XR_PREVIEW_ACTION_ABSENT'});}
     const [r]=await Promise.all([H.page().waitForResponse(x=>x.request().method()==='POST'&&/\/decision-policy\/preview$/.test(new URL(x.url()).pathname),{timeout:30000}),b.first().click()]);let j=null;try{j=await r.json();}catch{}
-    await H.sleep(900);return {status:r.status(),persisted:j&&j.persisted,read_only:j&&j.read_only,ui:String(await pf.innerText().catch(()=>'')).replace(/\s+/g,' ').slice(0,300)};},
+    await H.sleep(900);return {status:r.status(),persisted:j&&j.persisted,read_only:j&&j.read_only,ui:String(await pf.innerText().catch(()=>'')).replace(/\s+/g,' ').slice(0,300)};}finally{H.guardState.armed=H.guardState.armed.filter(x=>x!=='XR_PREVIEW');}},
    async openMarket(){await as('admin');await H.ensureBrowser();H.cur.market=code;await H.page().goto('/admin',{waitUntil:'domcontentloaded'});
     const nav=H.page().locator('button:visible',{hasText:/^\s*March[ée]s?\s*$/i}).first();await nav.waitFor({timeout:20000});await nav.click();
     let row=null;for(let i=0;i<40&&!row;i++){for(const f of H.page().frames()){const l=f.locator('tr[data-market-code="'+code+'"]');if(await l.count().catch(()=>0)){row=l.first();break;}}if(!row)await H.sleep(500);}
