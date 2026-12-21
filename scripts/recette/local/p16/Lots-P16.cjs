@@ -827,16 +827,30 @@ function locSteps(H,p,x,mid){
    const [resp]=await Promise.all([waitPost(/\/local-price$/),row.locator('[data-autonomy-action=save]').click()]);
    H.check(resp.status()>=200&&resp.status()<300,'P16_HTTP_'+resp.status());return {status:resp.status()};},
   verify:async()=>{const d=await draft();H.check(d,'P16_LOC_PRICE_DRAFT_MISSING');H.check(d.currency===d.market_currency,'P16_LOC_PRICE_NOT_IN_MARKET_CURRENCY');const posted=body().amount;if(posted!=null)H.check(Number(d.amount)===Number(posted),'P16_LOC_PRICE_POSTED_PERSISTED_MISMATCH');else if(PR)H.check(Number(d.amount)===Number(PR.amount),'P16_LOC_PRICE_AMOUNT_MISMATCH');H.corrSet(p.key,{price_amount:Number(d.amount)});return {amount:Number(d.amount),currency:d.currency,status:d.status,product_id:pid};},pgMsg:'prix local relu : montant poste = montant persiste, devise du marche'}):null;
+ const approvalProof=async()=>{
+  hydrate('LOC_RECEIPT');if(!pid)return null;
+  const d=await draft();if(!d)return null;
+  if(d.status==='DRAFT_PENDING_GATE'||d.status==='LOCAL_AUTHORIZED_PENDING_CUTOVER')return null;
+  H.check(d.status==='LOCAL_ACTIVE','P16_LOC_APPROVAL_STATUS_DRIFT');
+  const expected=corr().price_amount;const actor=H.actor();
+  H.check(actor.role==='market_operator'&&actor.id&&expected!=null&&Number(expected)>0&&Number(d.amount)===Number(expected)&&d.currency===d.market_currency,'P16_LOC_APPROVAL_CONTEXT_DRIFT');
+  const q=await H.db.query("SELECT e.id,e.action,e.old_status,e.new_status,e.old_amount,e.new_amount,e.currency,e.actor_id,e.decision_snapshot,(e.created_at=d.active_at) AS active_match,(e.actor_id=d.decided_by) AS actor_match FROM product_market_price_draft_events e JOIN product_market_price_drafts d ON d.market_id=e.market_id AND d.product_id=e.product_id WHERE e.market_id=$1 AND e.product_id=$2 ORDER BY e.created_at DESC,e.id DESC LIMIT 2",[mid,pid]);
+  const [e,u]=q.rows;const s=e?.decision_snapshot;const ref=await productRef();
+  H.check(e?.action==='ACTIVATE'&&e.old_status==='LOCAL_AUTHORIZED_PENDING_CUTOVER'&&e.new_status==='LOCAL_ACTIVE'&&e.actor_id===actor.id&&e.active_match===true&&e.actor_match===true&&Number(e.old_amount)===Number(expected)&&Number(e.new_amount)===Number(expected)&&e.currency===d.currency,'P16_LOC_ACTIVATE_EVENT_DRIFT');
+  H.check(s?.activation_allowed===true&&s.market_code===p.market&&s.product_ref===ref&&Number(s.local_price)===Number(expected)&&s.currency===d.currency,'P16_LOC_ACTIVATION_PROOF_DRIFT');
+  H.check(u?.action==='AUTHORIZE'&&u.new_status==='LOCAL_AUTHORIZED_PENDING_CUTOVER'&&Number(u.new_amount)===Number(expected)&&u.currency===d.currency&&u.actor_id&&u.decision_snapshot?.market_code===p.market&&u.decision_snapshot?.product_ref===ref,'P16_LOC_AUTHORIZE_EVENT_DRIFT');
+  return {amount:Number(d.amount),currency:d.currency,status:d.status,product_id:pid,actor_id:actor.id,activation_event_id:e.id,authorization_event_id:u.id,decision_snapshot:s};
+ };
  const approve=(PR||itv)?mkStep('LOC_APPROVE','approbation du prix local par le profil habilite','Le profil habilite (capacites pricing.activate et catalog.expose, ici le responsable marche) active le prix apres simulation de la porte economique ; aucune activation sans controle.','POST products/:ref/local-price/activate (pricing.activate + catalog.expose)',{
   prefill:false,atelier:'Prix et autonomie locale > ligne du produit > Activer (profil central)',consequence:'Le prix passe de DRAFT_PENDING_GATE a un statut actif/autorise ; sans controle economique satisfait le serveur refuse.',
-  reconcile:async()=>{hydrate('LOC_RECEIPT');if(!pid)return null;const d=await draft();return d&&d.status!=='DRAFT_PENDING_GATE'?{amount:Number(d.amount),status:d.status,product_id:pid}:null;},
+  reconcile:approvalProof,
   native:{open:async()=>{hydrate('LOC_RECEIPT');H.check(pid,'P16_LOC_NO_CORRELATED_PRODUCT');const ref=await productRef();H.check(ref,'P16_LOC_PRODUCT_REF_MISSING');pfRow=await openPricing(ref);},
    submit:async()=>{const b=pfRow.locator('[data-autonomy-action=activate]');await b.waitFor({timeout:15000});const [resp]=await Promise.all([waitPost(/\/local-price\/activate$/),b.click()]);H.check(resp.status()>=200&&resp.status()<300,'P16_HTTP_'+resp.status());return {status:resp.status()};}},
   ui:async()=>{const ref=await productRef();H.check(ref,'P16_LOC_PRODUCT_REF_MISSING');const row=await openPricing(ref);
    const b=row.locator('[data-autonomy-action=activate]');await b.waitFor({timeout:15000});
    const [resp]=await Promise.all([waitPost(/\/local-price\/activate$/),b.click()]);
    H.check(resp.status()>=200&&resp.status()<300,'P16_HTTP_'+resp.status());return {status:resp.status()};},
-  verify:async()=>{const d=await draft();H.check(d&&d.status!=='DRAFT_PENDING_GATE','P16_LOC_PRICE_NOT_APPROVED');return {amount:Number(d.amount),status:d.status,product_id:pid};},pgMsg:'approbation relue : statut different de DRAFT_PENDING_GATE'}):null;
+  verify:async()=>{const proof=await approvalProof();H.check(proof,'P16_LOC_PRICE_NOT_APPROVED');return proof;},pgMsg:'approbation relue : evenements AUTHORIZE et ACTIVATE correles, preuve economique exacte'}):null;
  // l'activation est portee par la capacite deleguee pricing.activate + catalog.expose (bouton natif present pour le responsable marche, absent pour l'admin central : verifie en bac a sable)
  if(approve)approve.profile='operator';
  // LOC.05 : lot economique local (cloture du cout d'achat reel de la reception correlee) ; formulaire natif data-eco-category=CIRCUIT_LOCAL

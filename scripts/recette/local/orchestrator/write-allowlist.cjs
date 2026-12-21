@@ -37,7 +37,7 @@ const RULES=Object.freeze({
  LOC_RECEIPT:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_RECEIPT(_R\d+)?$/,{local_stock:{insert:OPT,update:true}}),
  LOC_PHYSICAL_OFFER:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_PHYSICAL_OFFER(_R\d+)?$/,{physical_offers:{insert:ONE}}),
  LOC_PRICE:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_PRICE(_R\d+)?$/,{product_market_price_drafts:{insert:OPT,update:true},product_market_price_draft_events:{insert:ONE}}),
- LOC_APPROVE:R(ADMIN,MARKETS,/^P16_(KM|CM|CG)_LOC_APPROVE(_R\d+)?$/,{product_market_price_drafts:{update:true},product_market_price_draft_events:{insert:ONE}}),
+ LOC_APPROVE:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_APPROVE(_R\d+)?$/,{product_market_price_drafts:{update:true},product_market_price_draft_events:{insert:[1,2]}}),
  LOC_LOT:R([...ADMIN,...OPERATOR],MARKETS,/^P16_(KM|CM|CG)_LOC_LOT(_R\d+)?$/,{local_stock_economic_lots:{insert:OPT},local_stock_economic_lot_lines:{insert:OPT}}),
  LOC_PUBLISH:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_PUBLISH(_R\d+)?$/,{local_stock:{update:true}}),
  LOC_SUSPEND:R(OPERATOR,MARKETS,/^P16_(KM|CM|CG)_LOC_SUSPEND(_R\d+)?$/,{local_stock:{update:true}}),
