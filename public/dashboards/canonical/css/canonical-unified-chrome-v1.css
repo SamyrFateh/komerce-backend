@@ -463,33 +463,33 @@ body.kmc-shell-v4 .kmc-admin-reference-submit:hover { background: #C2410C; }
 
 /* V44 embeds the authorized canonical Atelier, not a second admin portal.
    Keep the economic content and its own market control; remove only chrome. */
-body[data-v44-atelier-embedded="1"] {
-  padding: 0 !important;
-  margin: 0 !important;
+body[data-v44-atelier-embedded="1"][data-v44-atelier-embedded="1"] {
+  padding: 0;
+  margin: 0;
   --kmc-shell-sidebar-width: 0px;
   --kmc-shell-topbar-height: 0px;
   --kmc-shell-tabs-height: 0px;
 }
-body[data-v44-atelier-embedded="1"] > :is(
+body[data-v44-atelier-embedded="1"][data-v44-atelier-embedded="1"] > :is(
   #canonical-admin-navigation, #canonical-admin-topbar,
   #canonical-admin-domain-tabs, [data-canonical-shell-role="navigation"],
   [data-canonical-shell-role="topbar"], [data-canonical-shell-role="domain-tabs"]
 ) {
-  display: none !important;
+  display: none;
 }
-body[data-v44-atelier-embedded="1"] #canonical-admin-root {
-  width: 100% !important;
+body[data-v44-atelier-embedded="1"][data-v44-atelier-embedded="1"] #canonical-admin-root {
+  width: 100%;
   min-width: 0;
-  max-width: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
+  max-width: none;
+  margin: 0;
+  padding: 0;
   box-sizing: border-box;
 }
 
 /* Canonical normally hides this selector behind its topbar proxy.
    Inside V44 the canonical topbar is hidden, so the real selector is visible. */
-body[data-v44-atelier-embedded="1"] .kmc-market-context {
-  display: flex !important;
+body[data-v44-atelier-embedded="1"][data-v44-atelier-embedded="1"] .kmc-market-context {
+  display: flex;
   width: 100%;
   margin: 0 0 12px;
   box-sizing: border-box;

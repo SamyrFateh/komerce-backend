@@ -42,6 +42,8 @@ body.kmc-shell-v4 .kmc-workspace {
 }
 
 /* Canonical order: Hero → Attention/KPI → Primary → Secondary. */
+body.kmc-shell-v4 [data-dashboard-id] > [data-v44-bench] { order: 30; }
+
 body.kmc-shell-v4 [data-dashboard-hierarchy="hero-attention-primary-secondary"] {
   display: grid;
   grid-auto-rows: max-content;

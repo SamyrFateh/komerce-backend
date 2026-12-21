@@ -157,10 +157,11 @@ async function geometry(page, pathname) {
 
   const primary = actionCenterPage
     ? root.locator(':scope > .kmc-action-columns').first()
-    : root.locator(':scope > [data-dashboard-role="primary"]');
+    : root.locator('[data-dashboard-role="primary"]');
 
   await expect(hero).toBeVisible();
   await expect(attention).toBeVisible();
+  await expect(primary).toHaveCount(1);
   await expect(primary).toBeVisible();
 
   return page.evaluate(({ actionCenterPage }) => {
@@ -175,7 +176,7 @@ async function geometry(page, pathname) {
       : root.querySelector(':scope > [data-dashboard-role="attention"]');
     const primary = actionCenterPage
       ? root.querySelector(':scope > .kmc-action-columns')
-      : root.querySelector(':scope > [data-dashboard-role="primary"]');
+      : root.querySelector('[data-dashboard-role="primary"]');
     const market = document.querySelector('.kmc-admin-topbar .kmc-admin-market-select');
     const search = document.querySelector('.kmc-admin-search');
     const tabs = document.querySelector('.kmc-admin-domain-tabs');

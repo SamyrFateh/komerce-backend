@@ -66,7 +66,17 @@ test('30 membres restent accessibles avec 12 cartes initiales, recherche et affi
   await expect(page.getByText('Collaborateur 30')).toBeVisible();
 
   const visibleCard = page.locator('[data-member-card]:visible');
-  await expect(visibleCard.getByText('Voir les 2 droits')).toBeVisible();
+  await expect(visibleCard.getByText('2 droits', { exact:true })).toBeVisible();
+  const consult = visibleCard.getByRole('button', { name:'Consulter les droits' });
+  await expect(consult).toBeVisible();
+  await expect(visibleCard.locator('.kmc-team-rights')).not.toBeVisible();
+  await consult.click();
+  await expect(visibleCard.locator('.kmc-team-rights')).toBeVisible();
+  await expect(visibleCard.locator('.kmc-team-rights .kmc-team-pill')).toHaveCount(2);
+  await expect(visibleCard.getByText('Lire le dashboard pays')).toBeVisible();
+  await visibleCard.getByRole('button', { name:'Masquer les droits' }).click();
+  await expect(visibleCard.locator('.kmc-team-rights')).not.toBeVisible();
+  await expect(visibleCard.getByRole('button', { name:'Enregistrer les droits' })).toHaveCount(0);
   await expect(visibleCard.getByText('Lire le dashboard pays')).not.toBeVisible();
   expect(calls.every(call => call.method === 'GET')).toBe(true);
 });

@@ -15,14 +15,14 @@
 .kmc-economic-cockpit[data-v44-grammar] .kmc-v13-nav{flex-wrap:wrap;gap:6px}
 .kmc-economic-cockpit[data-v44-grammar] .kmc-eco-assist.is-free .kmc-eco-assist-grid{display:block}
 /* registre des centres de couts : cartes compactes (metriques 2x2), observes en grille lisible */
-.kmc-economic-cockpit[data-v44-grammar] .kmc-v7-center-grid{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.kmc-economic-cockpit[data-v44-grammar] .kmc-v7-center-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
 .kmc-economic-cockpit[data-v44-grammar] .kmc-v7-center-card{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
 .kmc-economic-cockpit[data-v44-grammar] .kmc-v7-center-card>:is(h4,p,.kmc-v7-kpis,.kmc-v7-coverage,details,section,div:not(.kmc-v7-metric)){grid-column:1/-1}
 .kmc-economic-cockpit[data-v44-grammar] .kmc-v7-center-card .kmc-v7-metric strong{font-size:16px;line-height:1.25}
-.kmc-economic-cockpit[data-v44-grammar] .kmc-v7-center-card .kmc-v7-kpis{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.kmc-economic-cockpit[data-v44-grammar] .kmc-v7-center-card .kmc-v7-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr))}
 .kmc-economic-cockpit[data-v44-grammar] .kmc-v7-center-card .kmc-v7-kpis strong{font-size:14px;line-height:1.3;overflow-wrap:normal;word-break:normal}
 /* Responsable Marche : registre (membres / reseau) a gauche, atelier actif a droite */
-.kmc-market-workbench[data-v44-grammar]{display:grid;grid-template-columns:minmax(300px,1.2fr) minmax(340px,1fr);gap:16px;align-items:start}
+.kmc-market-workbench[data-v44-grammar]{display:grid;grid-template-columns:minmax(300px,1.2fr) minmax(340px,1fr);gap: var(--kmc-ui-section-gap,12px);align-items:start}
 .kmc-market-workbench[data-v44-grammar]>*{min-width:0}
 .kmc-market-workbench[data-v44-grammar] .kmc-market-registry{order:1}
 .kmc-market-workbench[data-v44-grammar] .kmc-market-atelier{order:2;position:sticky;top:12px}
@@ -50,7 +50,7 @@
 main:has(.kmc-economic-cockpit[data-v44-grammar]) .kmc-workspace:has(>#market-autonomy-root),main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root{padding:0;margin:0;background:none;border:0;box-shadow:none}
 main:has(.kmc-economic-cockpit[data-v44-grammar]) .kmc-autonomy-prices{margin-top:12px;width:100%;box-sizing:border-box}
 /* indicateurs et formulaires : gabarits homogenes */
-[data-v44-grammar] .kmc-v7-metric,[data-v44-grammar] .kmc-v13-metric{min-height:76px;box-sizing:border-box}
+[data-v44-grammar] .kmc-v7-metric,[data-v44-grammar] .kmc-v13-metric{min-height:84px;box-sizing:border-box}
 [data-v44-grammar] :is(input:not([type=checkbox]):not([type=radio]),select){min-height:40px}
 }
 @media (min-width:768px){[data-v44-grammar] .kmc-v44-select-search{display:block;width:100%;margin-bottom:4px;box-sizing:border-box}}
@@ -64,14 +64,14 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) .kmc-autonomy-prices{margin-to
 /* pilotage : la chaine de flux passe a la ligne au lieu d'ecraser ses libelles */
 [data-v44-grammar=pilotage] .kmc-decision-surface-card .kmc-flow-strip,[data-v44-grammar=pilotage] .kmc-flow-strip{flex-wrap:wrap;gap:10px;overflow:visible}
 [data-v44-grammar=pilotage] .kmc-flow-strip>:not(.kmc-flow-stage){display:none}
-[data-v44-grammar=pilotage] .kmc-flow-strip .kmc-flow-stage{flex:1 1 168px!important;width:auto;min-width:0;max-width:none}
+body.kmc-shell-v4 .kmc-domain-cockpit[data-dashboard-id="pilotage"] [data-v44-grammar=pilotage] .kmc-flow-strip .kmc-flow-stage{flex:1 1 168px;width:auto;min-width:0;max-width:none}
 [data-v44-grammar=pilotage] .kmc-flow-stage-copy{min-width:0;overflow-wrap:anywhere}
 }
 @media (min-width:768px){[data-v44-grammar] .kmc-hub-app-branch{min-height:40px}}
-@media (min-width:768px){[data-v44-grammar] :is(.kmc-hub-app-branch,.kmc-hub-focus-toggle){min-height:40px!important;height:auto}}
+@media (min-width:768px){[data-v44-grammar][data-v44-grammar] :is(.kmc-hub-app-branch,.kmc-hub-focus-toggle){min-height:40px;height:auto}}
 @media (min-width:768px){
-/* barre de validation fixee en bas (sticky) ; le contenu garde sa marge, rien n'est recouvert */
-.kmc-economic-cockpit[data-v44-grammar] .kmc-eco-validation{position:sticky;bottom:0;margin-top:12px;z-index:5;box-shadow:0 -6px 16px rgba(20,40,63,.08)}
+
+
 .kmc-economic-cockpit[data-v44-grammar] .kmc-eco-assist-grid{padding-bottom:16px}
 /* indicateurs compacts et homogenes */
 [data-v44-grammar] :is(.kmc-v13-kpi,.kmc-v7-metric){min-height:84px;box-sizing:border-box}
@@ -100,10 +100,9 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root:not([dat
 @media (min-width:768px){
 /* lot 5 : postes recomposes (registre / file a gauche, atelier a droite) */
 [data-v44-grammar][data-v44-bench]{margin-top:12px}
-[data-v44-grammar][data-v44-bench] .kmc-market-registry{display:flex;flex-direction:column;gap:12px}
-[data-v44-grammar][data-v44-bench] .kmc-market-atelier{background:#fff;border:1px solid #dce3e9;border-radius:10px;padding:16px;box-sizing:border-box}
+[data-v44-grammar][data-v44-bench] .kmc-market-registry{display:flex;flex-direction:column;gap: var(--kmc-ui-section-gap,12px)}
+[data-v44-grammar][data-v44-bench] .kmc-market-atelier{background:#fff;border:1px solid #dce3e9;border-radius: var(--kmc-ui-card-radius,8px);padding: var(--kmc-ui-card-padding,16px);box-sizing:border-box}
 [data-v44-grammar][data-v44-bench] .kmc-market-atelier-slot>*+*{margin-top:12px}
-[data-v44-grammar][data-v44-bench][data-v44-showboth] #kmc-sourcing-panel-candidates[hidden],[data-v44-grammar][data-v44-bench][data-v44-showboth] #kmc-sourcing-panel-imports[hidden]{display:block!important}
 [data-v44-grammar][data-v44-bench][data-v44-poste=relais] .kmc-relay-execution-jumpbar{display:grid;grid-template-columns:1fr;gap:8px}
 [data-v44-grammar][data-v44-bench][data-v44-poste=relais] .kmc-relay-execution-jump{display:flex;justify-content:space-between;align-items:center;min-height:44px;box-sizing:border-box;padding:8px 12px}
 [data-v44-grammar][data-v44-bench][data-v44-poste=hub] .kmc-hub-po-v8-board:not(.is-list){grid-template-columns:repeat(6,minmax(210px,1fr));min-width:0;overflow-x:auto}
@@ -119,8 +118,8 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root:not([dat
 @media (min-width:768px){[data-v44-bench] .kmc-market-atelier section.kmc-workspace-section-actions h3{font-size:18px;line-height:1.3}}
 
 /* V44 : repliable partage (secondaire seulement), chevron cohérent, aucune fleche native ; blocs souleves en bouton + atelier ; sections depliees */
-[data-v44-grammar] details.kmc-v44-collapse{border:1px solid #d6dee6;border-radius:10px;background:#fff;margin-block:8px}
-[data-v44-grammar] details.kmc-v44-collapse>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;box-sizing:border-box;padding:8px 14px;cursor:pointer;font-weight:600;color:#1f3a4d}
+[data-v44-grammar] details.kmc-v44-collapse{border:1px solid #d6dee6;border-radius: var(--kmc-ui-card-radius,8px);background:#fff;margin-block:8px}
+[data-v44-grammar] details.kmc-v44-collapse>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height: var(--kmc-ui-control-height,40px);box-sizing:border-box;padding:8px 14px;cursor:pointer;font-weight:600;color:#1f3a4d}
 [data-v44-grammar] details.kmc-v44-collapse>summary::-webkit-details-marker{display:none}
 [data-v44-grammar] details.kmc-v44-collapse>summary::marker{content:''}
 [data-v44-grammar] details.kmc-v44-collapse>summary::after{content:'';flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s;margin-top:-3px}
@@ -148,3 +147,123 @@ main:has(.kmc-economic-cockpit[data-v44-grammar]) #market-autonomy-root:not([dat
 [data-v44-grammar][data-v44-bench][data-v44-poste=hub]:has([data-hub-quality-v3]){grid-template-columns:minmax(0,1fr)}
 [data-v44-grammar][data-v44-bench][data-v44-poste=hub]:has([data-hub-quality-v3]) .kmc-market-atelier{min-width:0;position:static}
 [data-v44-grammar][data-v44-bench][data-v44-poste=hub]:has(.kmc-hub-po-v8-board:not(.is-list):not([hidden])){grid-template-columns:minmax(0,1fr)}
+
+
+/* V44 UX GLOBAL FINAL: native economic forms and balanced text. */
+.kmc-economic-cockpit[data-v44-grammar] form.kmc-eco-form {
+  box-sizing:border-box;
+  min-width:0;
+  max-width:min(100%,720px);
+  gap:12px 16px;
+}
+.kmc-economic-cockpit[data-v44-grammar] form.kmc-eco-form label {
+  min-width:0;
+  max-width:100%;
+  gap:var(--kmc-ui-label-gap);
+  line-height:1.45;
+}
+.kmc-economic-cockpit[data-v44-grammar] form.kmc-eco-form :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]),select,textarea) {
+  box-sizing:border-box;
+  min-width:0;
+  max-width:100%;
+  min-height:var(--kmc-ui-control-height);
+  padding:8px 12px;
+  line-height:1.4;
+}
+[data-v44-grammar] :is(.kmc-v13-kpi,.kmc-v7-metric,.kmc-v13-metric) {
+  box-sizing:border-box;
+  min-height:84px;
+  padding:12px;
+  align-content:center;
+  gap:6px;
+}
+[data-v44-grammar] :is(.kmc-market-atelier,.kmc-v44-lifted,.kmc-v44-lifted-inline) p {
+  line-height:var(--kmc-ui-line-height);
+  overflow-wrap:anywhere;
+}
+@media(max-width:767px){
+  .kmc-economic-cockpit[data-v44-grammar] form.kmc-eco-form {
+    grid-template-columns:minmax(0,1fr);
+    max-width:100%;
+  }
+  .kmc-economic-cockpit[data-v44-grammar] form.kmc-eco-form :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]),select,textarea) {
+    min-height:var(--kmc-ui-control-height);
+    font-size:16px;
+  }
+}
+
+
+/* V44 UI CANON - responsive common primitives */
+@media (max-width:767px) {
+  [data-v44-grammar] {
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+
+  [data-v44-grammar] :is(section,aside,form,label,fieldset) {
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+
+  [data-v44-grammar] form {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:var(--kmc-ui-section-gap,12px);
+  }
+
+  [data-v44-grammar] form label {
+    display:grid;
+    gap:var(--kmc-ui-label-gap,8px);
+    line-height:var(--kmc-ui-line-height,1.5);
+    overflow-wrap:anywhere;
+  }
+
+  [data-v44-grammar] :is(
+    input:not([type=hidden]):not([type=checkbox]):not([type=radio]),
+    select,button,summary
+  ) {
+    min-height:var(--kmc-ui-control-height,44px);
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+
+  [data-v44-grammar] :is(
+    input:not([type=hidden]):not([type=checkbox]):not([type=radio]),
+    select,textarea
+  ) {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+
+  [data-v44-grammar] textarea {
+    min-height:88px;
+    resize:vertical;
+  }
+
+  [data-v44-grammar] table {
+    width:100%;
+    max-width:100%;
+    table-layout:fixed;
+  }
+
+  [data-v44-grammar] :is(th,td) {
+    overflow-wrap:anywhere;
+    white-space:normal;
+  }
+
+  [data-v44-grammar].kmc-market-workbench {
+    grid-template-columns:minmax(0,1fr);
+  }
+
+  [data-v44-grammar] .kmc-market-registry,
+  [data-v44-grammar] .kmc-market-atelier {
+    min-width:0;
+    max-width:100%;
+    position:static;
+  }
+}

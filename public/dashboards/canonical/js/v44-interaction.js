@@ -23,6 +23,7 @@
 
   // --- garde de brouillon : un champ est « sale » s'il a ete touche ET differe de sa valeur initiale ---
   function fieldDirty(f) {
+    if (excludedDraft(f)) return false;
     if (!f.hasAttribute('data-v44-touched') || (f.hasAttribute('data-v44-search') || f.hasAttribute('data-hub-box-scan') || f.hasAttribute('data-hub-workshop-item-scan'))) return false;
     if (f.type === 'checkbox' || f.type === 'radio') return f.checked !== f.defaultChecked;
     if (f.tagName === 'SELECT') return [...f.options].findIndex(o => o.selected) !== [...f.options].findIndex(o => o.defaultSelected) && f.value !== '';
@@ -34,16 +35,33 @@
   // brouillons conserves : certains postes natifs reconstruisent leur page a chaque lecture ; une saisie non enregistree est restituee dans le champ equivalent
   const drafts = new Map();
   const TEXTY = f => f.tagName === 'TEXTAREA' || (f.tagName === 'INPUT' && /^(text|search|email|tel|url|number|password|date)?$/.test(f.type || ''));
-  const draftKey = f => [f.tagName, f.type || '', f.name || '', f.placeholder || '', f.getAttribute('aria-label') || '', (f.closest('[data-v44-grammar]') || {}).getAttribute ? f.closest('[data-v44-grammar]').getAttribute('data-v44-grammar') : ''].join('|');
+  // UI06 : restauration uniquement dans un contexte metier explicite.
+  const excludedDraft = f => f.type === 'password' ||
+    f.type === 'search' ||
+    f.matches('[data-v44-search],[data-hub-box-scan],[data-hub-workshop-item-scan],[data-hub-final-box-scan],[data-relay-box-scan],.kmc-hub-scanner-input,[name="scan"]');
+
+  const draftKey = f => {
+    if (excludedDraft(f)) return null;
+    const context = f.closest('[data-v44-draft-context]');
+    const identity = context && context.getAttribute('data-v44-draft-context');
+    const field = f.name || f.id;
+    if (!identity || !identity.trim() || !field) return null;
+    return JSON.stringify([identity, f.tagName, f.type || '', field]);
+  };
   function rememberDraft(f) {
     if (!TEXTY(f) || (f.hasAttribute('data-v44-search') || f.hasAttribute('data-hub-box-scan') || f.hasAttribute('data-hub-workshop-item-scan')) || f.type === 'password') return;
-    if (f.value && f.value !== f.defaultValue) drafts.set(draftKey(f), f.value); else drafts.delete(draftKey(f));
+    const key = draftKey(f);
+    if (!key) return;
+    if (f.value !== f.defaultValue) drafts.set(key, f.value);
+    else drafts.delete(key);
   }
   function restoreDrafts(root) {
     if (!drafts.size || !root || !root.querySelectorAll) return;
     root.querySelectorAll('[data-v44-grammar] ' + FIELD.split(',').join(', [data-v44-grammar] ')).forEach(f => {
       if (!TEXTY(f) || f.hasAttribute('data-v44-touched') || (f.hasAttribute('data-v44-search') || f.hasAttribute('data-hub-box-scan') || f.hasAttribute('data-hub-workshop-item-scan')) || f.value !== f.defaultValue) return;
-      const v = drafts.get(draftKey(f));
+      const key = draftKey(f);
+      if (!key) return;
+      const v = drafts.get(key);
       if (v == null || v === f.defaultValue) return;
       f.value = v;
       f.setAttribute('data-v44-touched', '1');
@@ -177,7 +195,10 @@
   function openLifted(d, btn, holder, label) {
     if (isActive(holder)) { closeLifted(); return; }
     if (!closeLifted()) return;
-    const slot = doc().querySelector('.kmc-market-atelier-slot');
+    const owner = btn.closest('[data-v44-bench]') || btn.closest('.kmc-market-workbench');
+    const slots = owner ? [...owner.querySelectorAll('.kmc-market-atelier-slot')]
+      .filter(candidate => candidate.closest('[data-v44-bench], .kmc-market-workbench') === owner) : [];
+    const slot = slots.length === 1 ? slots[0] : null;
     const title = el('h4', 'kmc-v44-lifted-title', label), closeBtn = actionButton('Fermer', () => closeLifted(), { secondary: true });
     closeBtn.classList.add('kmc-v44-lifted-close');
     if (slot && !slot.contains(btn)) {
@@ -238,7 +259,7 @@
     const list = root.matches && root.matches('details') ? [root] : [];
     list.push(...root.querySelectorAll('details'));
     for (const d of list) {
-      if (d.hasAttribute('data-hub-inline-box') || !d.isConnected || d.getAttribute('data-v44-collapse') || !d.closest('[data-v44-grammar]')) continue;
+      if (d.closest('[data-v44-native-details], [data-eco-open], .kmc-economic-cockpit, [data-hub-inline-box], [data-relay-loss-details]') || !d.isConnected || d.getAttribute('data-v44-collapse') || !d.closest('[data-v44-grammar]')) continue;
       if (hasPrimary(d)) {
         const nested = d.parentElement && d.parentElement.closest('.kmc-v44-parked,.kmc-v44-lifted,.kmc-v44-lifted-inline,.kmc-market-atelier-slot,details');
         if (d.open || nested || /^autres actions$/i.test(labelOf(d))) unwrapDetails(d); else liftDetails(d);

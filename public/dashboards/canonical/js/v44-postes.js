@@ -67,14 +67,13 @@
         family: 'gestion', title: 'Atelier', triggers: '',
         left: present([$(ws, ':scope > .kmc-workspace-metrics'), $(ws, ':scope > #kmc-sourcing-panel-candidates')]),
         right: present([$(ws, ':scope > #kmc-sourcing-panel-imports')]),
-        showBoth: true,
       }),
     },
     { // Direction Groupe : synthese a gauche, detail et arbitrage par marche a droite
       id: 'groupe', anchor: '#pilotage-clocks,#pilotage-flow-health,#pilotage-markets', host: a => a.parentElement,
       build: ws => ({
         family: 'pilotage', title: 'Détail et arbitrage', triggers: '', fixedTitle: true,
-        left: present([$(ws, ':scope > .kmc-dashboard-header'), $(ws, ':scope > .kmc-dashboard-attention-band'), $(ws, ':scope > .kmc-purpose-box'),
+        left: present([$(ws, ':scope > .kmc-purpose-box'),
           $(ws, ':scope > #pilotage-flow-health'), $(ws, ':scope > #pilotage-clocks'), $(ws, ':scope > #pilotage-value-chain')]),
         right: present([$(ws, ':scope > #pilotage-markets'), $(ws, ':scope > #pilotage-access')]),
       }),
@@ -117,9 +116,17 @@
       b.element.setAttribute('data-v44-poste', c.id);
       // les nœuds deplaces dans le registre gardent leur contexte de hierarchie : l'encadre « A quoi sert cet ecran ? » (app.js) retrouve son ancre
       if (host.hasAttribute('data-dashboard-hierarchy')) b.registry.setAttribute('data-dashboard-hierarchy', host.getAttribute('data-dashboard-hierarchy'));
-      if (spec.showBoth) b.element.setAttribute('data-v44-showboth', '1');
       host.dataset.v44Composed = c.id;
-      host.insertBefore(b.element, first && first.parentNode === host ? first : null);
+      // Canon V44 : le banc de travail suit les zones communes du dashboard.
+      const hero = host.querySelector(':scope > [data-dashboard-role="hero"]');
+      const attention = host.querySelector(':scope > [data-dashboard-role="attention"]');
+      if (hero) {
+        const children = Array.from(host.children);
+        const boundary = attention && children.indexOf(attention) > children.indexOf(hero) ? attention : hero;
+        host.insertBefore(b.element, boundary.nextSibling);
+      } else {
+        host.insertBefore(b.element, first && first.parentNode === host ? first : null);
+      }
       if (v.restoreDrafts) v.restoreDrafts(doc);
     }
   }
