@@ -136,6 +136,7 @@ test('DRY credential reissue on resume: explicit, journaled, bounded, never sile
  a.equal(allowedTransition(prefix+'LOC_CREDENTIAL_REISSUE_1','client','POST','/api/pickup/client-session/credential'),true);
  a.equal(allowedTransition(prefix+'LOC_CREDENTIAL_REISSUE_1','agent_relais','POST','/api/pickup/client-session/credential'),false);
  a.equal(allowedTransition(prefix+'LOC_CREDENTIAL_REISSUE_x','client','POST','/api/pickup/client-session/credential'),false);
- a.match(driver,/if\(!code&&!H\.store\(\)\.entries\[PREFIX\+'LOC_OPEN'\]&&!H\.pendingOf\(PREFIX\+'LOC_OPEN'\)\)/);
+ a.match(driver,/for\(let n=1;!code&&!H\.store\(\)\.entries\[PREFIX\+'LOC_OPEN'\]&&!H\.pendingOf\(PREFIX\+'LOC_OPEN'\);n\+\+\)/);
+ a.match(driver,/need\(n<=3,'CREDENTIAL_REISSUE_LIMIT'\)/);a.match(driver,/credPrepare\(key\)/);a.doesNotMatch(driver,/set\(\{loc_sid:/,'write-once state: each reissue has its own key');
  a.doesNotMatch(driver,/writeFileSync[^;]*code|loc_code|set\(\{[^}]*code:/,'clear code never persisted');
 });
