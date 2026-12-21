@@ -23,6 +23,14 @@ function fakeDb(pay = {}) {
   const rows = [];
   const client = {
     query: jest.fn(async (sql, params) => {
+      if (sql === 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))') {
+        expect(params).toEqual([JSON.stringify([null, 'finance_payment', PAY])]);
+        return { rows: [] };
+      }
+      if (sql.startsWith('SELECT actor_id,session_token FROM hub_task_leases') && sql.endsWith('FOR UPDATE')) {
+        expect(params).toEqual([null, 'finance_payment', PAY]);
+        return { rows: [] }; // no active lease in this fixture
+      }
       if (/FROM supplier_execution_payments WHERE id = \$1 FOR UPDATE/.test(sql)) return { rows: params[0] === PAY ? [payment] : [] };
       if (/SELECT id FROM supplier_execution_payments/.test(sql)) return { rows: params[0] === PAY ? [{ id: PAY }] : [] };
       if (/idempotency_key = \$2/.test(sql)) return { rows: rows.filter((r) => r.idempotency_key === params[1]) };
