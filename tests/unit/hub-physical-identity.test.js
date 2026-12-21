@@ -12,14 +12,20 @@ jest.mock('../../services/incident-write-service', () => ({}));
 
 const { createPhysicalUnit } = require('../../services/hub-physical-identity');
 
-test('KOMBOX market is bound at INSERT, before the custody event or any packing', async () => {
+test('KOMBOX market is bound after authorized creation custody and before packing', async () => {
   const marketId = '00000000-0000-0000-0000-000000000201';
-  const unit = { id: '00000000-0000-0000-0000-000000000101', market_id: marketId };
-  const db = { query: jest.fn().mockResolvedValueOnce({ rows: [unit] }).mockResolvedValueOnce({ rows: [{}] }) };
-  expect(await createPhysicalUnit(db, { reference: 'BOX-TEST', unitType: 'MARKET_PARCEL', marketId })).toEqual(unit);
-  expect(db.query).toHaveBeenNthCalledWith(1, expect.stringMatching(/INSERT INTO hub_physical_units[\s\S]*market_id[\s\S]*\$9/),
-    ['BOX-TEST', 'MARKET_PARCEL', 'RECEIVED', null, null, null, null, null, marketId]);
-  expect(db.query).toHaveBeenNthCalledWith(2, expect.stringContaining('INSERT INTO hub_custody_events'), expect.any(Array));
+  const actorId = '00000000-0000-0000-0000-000000000301';
+  const unit = { id: '00000000-0000-0000-0000-000000000101', market_id: null };
+  const bound = {...unit, market_id:marketId};
+  const details = {operator_created:true,authorized_market_id:marketId};
+  const db = {query:jest.fn().mockResolvedValueOnce({rows:[unit]}).mockResolvedValueOnce({rows:[{}]}).mockResolvedValueOnce({rows:[bound]})};
+  expect(await createPhysicalUnit(db,{reference:'BOX-TEST',unitType:'MARKET_PARCEL',marketId,actorId,details})).toEqual(bound);
+  expect(db.query).toHaveBeenNthCalledWith(1,expect.stringMatching(/INSERT INTO hub_physical_units[\s\S]*market_id[\s\S]*\$9/),['BOX-TEST','MARKET_PARCEL','RECEIVED',null,null,actorId,null,null,null]);
+  expect(db.query).toHaveBeenNthCalledWith(2,expect.stringContaining('INSERT INTO hub_custody_events'),expect.arrayContaining([actorId,JSON.stringify({creation:true,...details})]));
+  expect(db.query).toHaveBeenNthCalledWith(3,expect.stringContaining('UPDATE hub_physical_units SET market_id = $2 WHERE id = $1 AND market_id IS NULL'),[unit.id,marketId]);
+  expect(db.query).toHaveBeenCalledTimes(3);
+  const refused = {query:jest.fn().mockResolvedValueOnce({rows:[unit]}).mockResolvedValueOnce({rows:[{}]}).mockResolvedValueOnce({rows:[]})};
+  await expect(createPhysicalUnit(refused,{reference:'BOX-TEST',unitType:'MARKET_PARCEL',marketId,actorId,details})).rejects.toMatchObject({code:'HUB_BOX_MARKET_UNRESOLVED'});
 });
 
 test('a supplier package cannot receive a market via the optional KOMBOX creation argument', async () => {
