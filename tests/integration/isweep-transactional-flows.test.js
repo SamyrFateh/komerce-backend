@@ -50,6 +50,8 @@ describe('TEST-1B cash pickup transactional flows (legacy G2 writer removed)', (
     const client = makeClient([
       { rows: [order] },
       { rows: [{ relais_id: 'relais-1' }] },
+      { rows: [] }, // advisory transaction lock
+      { rows: [] }, // no active relay_cash lease
       { rows: [] }, // prepareCashConfirmation: resolveCurrentPolicy (aucune assignment -> policy par défaut)
       { rows: [] }, // prepareCashConfirmation: getControlForUpdate (pas de contrôle existant)
       { rows: [{ id: 'control-1', required_approvals: 1, state: 'APPROVED' }] }, // INSERT cash_confirmation_controls
@@ -102,6 +104,8 @@ describe('TEST-1B cash pickup transactional flows (legacy G2 writer removed)', (
     const client = makeClient([
       { rows: [order] },
       { rows: [{ relais_id: 'relais-1' }] },
+      { rows: [] }, // advisory transaction lock
+      { rows: [] }, // no active relay_cash lease
       { rows: [] }, // prepareCashConfirmation: resolveCurrentPolicy
       { rows: [] }, // prepareCashConfirmation: getControlForUpdate
       { rows: [{ id: 'control-2', required_approvals: 1, state: 'APPROVED' }] }, // INSERT cash_confirmation_controls
@@ -125,6 +129,8 @@ describe('TEST-1B cash pickup transactional flows (legacy G2 writer removed)', (
     });
 
     expect(result.status).toBe(409);
+    expect(mockConfirmPaymentCycle).toHaveBeenCalledTimes(1);
+    expect(result.body.error).toContain('Stock insuffisant');
     expect(generateAndStoreSecret).not.toHaveBeenCalled();
     expect(client.calls.some(c => String(c.sql).includes('INSERT INTO cash_collections'))).toBe(false);
     expectTransactionRolledBack(client);

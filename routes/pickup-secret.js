@@ -113,7 +113,7 @@ router.post('/pay-cash/:orderId', authenticate, requireRelaisOrAdmin, async (req
   try {
     const result = await confirmPickupCashPayment({
       orderId: req.params.orderId,
-      user: req.user,
+      user: { ...req.user, taskLeaseToken: req.get('X-Hub-Task-Session') },
       payload: req.body,
       generateAndStoreSecret,
     });
