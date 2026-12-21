@@ -24,6 +24,7 @@ function checkoutMatches(b,f,quote){const i=b?.items?.[0];return b?.items?.lengt
 const exact=(b,want)=>equal(b,want);
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const {runNativeStep,canResume,journalProof}=require('./native-checkpoint.cjs');
+const {openStorefrontCheckout}=require('./native-storefront.cjs');
 async function createJourney(H,p,mid){
  const c=()=>H.corr(p.key),set=v=>{
   const delta={};for(const [k,value] of Object.entries(v)){if(value==null)continue;const current=c()[k];if(current!==undefined&&current!==null){if(!equal(current,value))throw new H.Blocked('P16_LOC_NATIVE_STATE_CONFLICT_'+k);}else delta[k]=value;}
@@ -79,23 +80,23 @@ async function createJourney(H,p,mid){
   await write('LOC_BUY','client',async page=>{
    // Persist the pre-order identity set; never attach to a historic order.
    const before=(await q('SELECT id FROM orders WHERE user_id=$1',[scope.user_id])).map(x=>x.id);set({loc_orders_before:before});
-   await goto(page,'/boutique/?market=KM');
+   H.log('AUTO','LOC_BUY : boutique KM et SKU public');await goto(page,'/boutique/?market=KM');
    const detail=await page.request.get('/api/products/'+f.product_id+'/detail?market=KM'),d=await detail.json();
    need(detail.ok()&&d.sellable_units?.filter(u=>u.sku_id===f.sku_id&&u.stock_status==='AVAILABLE'&&Number(u.available_quantity)>=1).length===1,'PUBLIC_SKU_NOT_AVAILABLE');
    await page.waitForFunction(()=>{const e=document.getElementById('k-hero-count');return e&&!e.hidden&&/[1-9]/.test(e.textContent||'');});
-   await fill(null,page.locator('#k-search-input'),f.name);const item=page.locator('#k-search-dropdown .k-search-item[data-id="'+f.product_id+'"]');await item.waitFor({state:'visible'});await click(null,item);
+   H.log('AUTO','LOC_BUY : recherche produit exact');await fill(null,page.locator('#k-search-input'),'');await page.locator('#k-search-dropdown').waitFor({state:'hidden',timeout:10000});await fill(null,page.locator('#k-search-input'),f.name);const item=page.locator('#k-search-dropdown .k-search-item[data-id="'+f.product_id+'"]');await item.waitFor({state:'visible'});await click(null,item);
    await page.locator('#k-modal-name').waitFor({state:'visible'});await page.locator('#k-modal-variants [data-pdc5-root]').waitFor({state:'attached'});
    const axes=page.locator('#k-modal-variants [data-axis-key]'),combo=f.variant_combo||{};need(await axes.count()===Object.keys(combo).length,'VARIANT_AXES');
    for(let i=0;i<await axes.count();i++){const a=axes.nth(i),key=await a.getAttribute('data-axis-key'),k=Object.keys(combo).find(z=>z.toLowerCase()===key.toLowerCase());need(k!==undefined,'VARIANT_AXIS');const choice=a.locator('button[data-option-state="AVAILABLE"][data-option-value='+JSON.stringify(String(combo[k]))+']');need(await choice.count()===1,'VARIANT_UNAVAILABLE');if(await choice.getAttribute('aria-pressed')!=='true')await click(null,choice);}
-   const add=page.locator('#k-add-cart-btn'),badge=page.locator('#k-modal-cart-badge');need(await add.isEnabled()&&Number(await badge.innerText().catch(()=>0))===0,'CART_NOT_CLEAN');await click(null,add);await page.waitForFunction(()=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)===1);
-   await click(null,page.locator('#k-modal-close'));await page.locator('#k-side-cart.has-items').waitFor({state:'visible'});
+   H.log('AUTO','LOC_BUY : variantes exactes et panier quantite 1');const add=page.locator('#k-add-cart-btn'),badge=page.locator('#k-modal-cart-badge');need(await add.isEnabled()&&Number(await badge.innerText().catch(()=>0))===0,'CART_NOT_CLEAN');await click(null,add);await page.waitForFunction(()=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)===1);
+   H.log('AUTO','LOC_BUY : panier confirme, ouverture checkout');
    const quoteBaseline=await H.snapshot();let quote=null;const capture=async r=>{try{if(r.url()===BASE+'/api/orders/preview'&&r.request().method()==='POST'&&r.ok()&&checkoutMatches(r.request().postDataJSON(),f,null)&&r.request().postDataJSON().relais_id===relayId)quote=await r.json();}catch{}};
    page.on('response',capture);H.cur.locPreview={actorId:scope.user_id,match:b=>checkoutMatches(b,f,null)};
    try{
-    await click(null,page.locator('#k-sc-checkout'));await page.locator('#k-order-modal.open').waitFor({state:'visible'});const summary=page.locator('#ck-relais-summary');await summary.waitFor({state:'visible'});
+    await openStorefrontCheckout({page,click,sleep:H.sleep,log:m=>H.log('AUTO','LOC_BUY : '+m)});H.log('AUTO','LOC_BUY : relais exact');const summary=page.locator('#ck-relais-summary');await summary.waitFor({state:'visible'});
     const name=String(f.relay_name).trim();if(!(await summary.innerText()).includes(name)){await click(null,summary);const picker=page.locator('.ck-relais-overlay.is-open');await picker.waitFor({state:'visible'});const match=async()=>String(await picker.locator('.ck-relais-auto-name').innerText().catch(()=>'' )).trim()===name;for(const island of await picker.locator('button[data-ile]').allTextContents()){if(await match())break;await click(null,picker.locator('button[data-ile]').filter({hasText:island}).first());}need(await match(),'RELAY_NOT_SELECTABLE');await click(null,picker.locator('.ck-relais-sheet-cta'));}
-    const cash=page.locator('input[name="payment_mode"][value="cash_relais"]');need(await cash.count()===1,'CASH_NOT_AVAILABLE');if(!(await cash.isChecked()))await humanCheck(null,cash);
-    const confirm=page.locator('#btn-confirm-order');await confirm.waitFor({state:'visible'});for(let t=0;t<40&&!quote;t++)await H.sleep(250);need(Number.isSafeInteger(Number(quote?.total_kmf))&&Number(quote.total_kmf)>0&&await confirm.isEnabled(),'QUOTE_MISSING');need(equal(await H.snapshot(),quoteBaseline),'PREVIEW_MUTATED_PG');set({loc_quote:Number(quote.total_kmf)});
+    H.log('AUTO','LOC_BUY : cash relais et montant natif');const cash=page.locator('input[name="payment_mode"][value="cash_relais"]');need(await cash.count()===1,'CASH_NOT_AVAILABLE');if(!(await cash.isChecked()))await humanCheck(null,cash);
+    const confirm=page.locator('#btn-confirm-order');await confirm.waitFor({state:'visible'});await page.waitForFunction(()=>{const e=document.getElementById('btn-confirm-order');return e&&!e.disabled;},{},{timeout:15000});for(let t=0;t<40&&!quote;t++)await H.sleep(250);need(Number.isSafeInteger(Number(quote?.total_kmf))&&Number(quote.total_kmf)>0&&await confirm.isEnabled(),'QUOTE_MISSING');need(equal(await H.snapshot(),quoteBaseline),'PREVIEW_MUTATED_PG');set({loc_quote:Number(quote.total_kmf)});
     return {path:'/api/orders',match:(b,r)=>checkoutMatches(b,f,Number(c().loc_quote))&&!!r?.headers()['idempotency-key'],gesture:()=>click(null,confirm),statuses:[201],ack:async data=>{need(UUID.test(data?.order?.id||'')&&refs.isOrderReference(data.order.reference),'CHECKOUT_ACK');const added=(await q('SELECT id FROM orders WHERE user_id=$1',[scope.user_id])).filter(x=>!before.includes(x.id));need(added.length===1&&added[0].id===data.order.id,'NEW_ORDER_NOT_UNIQUE');set({order_id:data.order.id});}};
    }finally{page.off('response',capture);H.cur.locPreview=null;}
   },async()=>{const o=await order();if(!o)return null;await isolation(o);return o;});

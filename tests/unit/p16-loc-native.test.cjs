@@ -39,3 +39,14 @@ test('shared checkpoint engine writes once, then reconciles successful readback 
  delete store.entries[a.id];pending.add(a.id);readback=null;
  await assert.rejects(runNativeStep(a),/PENDING_RECONCILIATION_REQUIRED/);assert.equal(writes,1);
 });
+
+test('native storefront checkout follows visible side cart or drawer without closing the accessible cart',async()=>{
+ const {openStorefrontCheckout,CART}=require('../../scripts/recette/local/orchestrator/native-storefront.cjs');
+ function simulate(start,effect){const visible=new Set(start),clicks=[];const page={locator:s=>({s,count:async()=>visible.has(s)?1:0,isVisible:async()=>visible.has(s),isEnabled:async()=>visible.has(s),evaluate:async()=>visible.has(s),waitFor:async()=>assert.ok(visible.has(s),s)})};return {clicks,options:{page,click:async(_,x)=>{clicks.push(x.s);effect(x.s,visible);},sleep:async()=>{}}};}
+ const done=(s,v)=>{if(s===CART.side||s===CART.drawer)v.add(CART.checkout);};
+ const side=simulate([CART.side,CART.close],done);assert.equal(await openStorefrontCheckout(side.options),'side');assert.deepEqual(side.clicks,[CART.side]);
+ const drawer=simulate([CART.drawer,CART.side],done);assert.equal(await openStorefrontCheckout(drawer.options),'drawer');assert.deepEqual(drawer.clicks,[CART.drawer]);
+ const fallback=simulate([CART.close,CART.header],(s,v)=>{if(s===CART.close)v.delete(CART.close);if(s===CART.header)v.add(CART.drawer);done(s,v);});assert.equal(await openStorefrontCheckout(fallback.options),'drawer');assert.deepEqual(fallback.clicks,[CART.close,CART.header,CART.drawer]);
+ const direct=simulate([CART.header],(s,v)=>{if(s===CART.header)v.add(CART.checkout);});assert.equal(await openStorefrontCheckout(direct.options),'header');assert.deepEqual(direct.clicks,[CART.header]);
+ const absent=simulate([],done);await assert.rejects(openStorefrontCheckout(absent.options),/CART_ACCESS_UNAVAILABLE/);assert.deepEqual(absent.clicks,[]);
+});

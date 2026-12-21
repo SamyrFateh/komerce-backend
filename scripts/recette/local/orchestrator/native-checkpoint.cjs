@@ -11,7 +11,7 @@ async function runNativeStep({H,id,kind,role,perim,ref,prepare,read,switchTo,all
     const fields={p16Native:true,kind,evidence:e};await H.G.end(id,()=>{H.store().entries[id]=H.mkCp(id,ref,j.path,fields,H.sha(fields));});H.log('ACQUIS',kind+' rapproche sans rejeu');return e;
    }H.log('RESERVE',kind+' ecriture incertaine ; readback='+Boolean(e));throw new H.Blocked('P16_NATIVE_PENDING_RECONCILIATION_REQUIRED_'+kind);}
   need(!await read(),'PREEXISTING_UNJOURNALED_'+kind);
-  const page=await switchTo(role),plan=await prepare(page);
+  H.log('AUTO',kind+' — preparation native, aucune ecriture armee');const page=await switchTo(role),plan=await prepare(page);
   need(allowedTransition(id,role,plan.method||'POST',plan.path),'TICKET_TRANSITION');
   await validateTarget();
   await H.G.begin(id,{perim,ref});saveIntent({id,role,method:plan.method||'POST',path:plan.path,before:H.G.cur.before});H.cur.armed=true;

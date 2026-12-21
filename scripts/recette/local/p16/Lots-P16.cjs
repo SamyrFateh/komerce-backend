@@ -916,6 +916,7 @@ function locSteps(H,p,x,mid){
   let journey;const get=async()=>journey||(journey=await require('../orchestrator/loc-native.cjs').createJourney(H,p,mid));
   for(const [st,method,contract] of [[purchase,'purchase','Commande LOCAL_STOCK cash_relais payee, allocation exacte'],[pickup,'pickup','Remise locale native, consommation unique'],[sav,'sav','Retour natif et compensation wallet bornee']]){
    st.observe=false;st.autoJourney=async()=>{const j=await get();return j[method]();};st.contract=contract;st.metier=contract;
+   if(method==='purchase'){st.title=L+' '+p.name+' — achat et paiement de l’offre locale (cash relais)';st.profile='client + agent_relais';}
   }
  }
  return {receipt,publish,suspend,reactivate,stock,physicalOffer,price,approve,lot,purchase,pickup,sav};
