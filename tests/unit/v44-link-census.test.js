@@ -1,3 +1,8 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
 'use strict';
 const {classify,controlIdentity}=require('../../scripts/recette/local/v44-link-census');
 test('safe census follows actual navigation but not writers or external links',()=>{

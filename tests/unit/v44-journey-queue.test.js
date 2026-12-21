@@ -1,3 +1,8 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
 'use strict';
 const { journeyQueue } = require('../../public/dashboards/v44/bridge/logistics-presentation');
 describe('V44 clickable dossier queue', () => {

@@ -1,3 +1,8 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
 'use strict';
 const mockReconcile=jest.fn();
 jest.mock('../../services/client-notification-service',()=>({reconcileOrderForId:(...args)=>mockReconcile(...args)}));

@@ -42,6 +42,15 @@ async function openWithFourCartLines(page, customDetail = null) {
   // Staging utilise les API de bootstrap réelles. Le fallback [] est
   // réservé au serveur local statique sans backend.
   if (!process.env.BASE_URL) {
+    // Le serveur statique ne possède pas la projection PG dynamique servie
+    // par server.js. Reproduire uniquement son contrat public pour ce test.
+    await page.route('**/boutique/js/market-registry.js', route => route.fulfill({
+      status: 200, contentType: 'application/javascript',
+      body: 'window.KomerceMarketRegistry = ' + JSON.stringify([
+        { code: 'KM', name: 'Comores', currency: 'KMF', minor_unit: 0, storefront_texts: {} },
+        { code: 'CM', name: 'Cameroun', currency: 'XAF', minor_unit: 0, storefront_texts: {} },
+      ]) + ';',
+    }));
     await page.route(/\/api\//, route => route.fulfill({
       status: 200, contentType: 'application/json', body: '[]',
     }));
@@ -61,7 +70,12 @@ async function openWithFourCartLines(page, customDetail = null) {
   // Ne pas dépendre des globals debug, absents volontairement en staging.
   // Playwright importe les modules canoniques dans l'origine de la page :
   // aucun instrument de debug n'est ajouté au runtime public.
-  await page.waitForSelector('#k-modal-overlay', { state: 'attached', timeout: 12000 });
+  // La présence du HTML ne prouve pas l'initialisation du catalogue.
+  await page.waitForFunction(async id => {
+    if (!document.body.classList.contains('k-view-shop')) return false;
+    const { state, dom } = await import('/boutique/js/b-store.js');
+    return Boolean(dom.modalOverlay && state.products.some(p => String(p.id) === String(id)));
+  }, product.id, { timeout: 12000 });
   await page.evaluate(async product => {
     const [{ state }, { bus }] = await Promise.all([
       import('/boutique/js/b-store.js'),
@@ -85,7 +99,6 @@ async function openWithFourCartLines(page, customDetail = null) {
       variant_label: item.variant,
     }));
     bus.emit('side-cart:render');
-    if (!state.products.some(p => String(p.id) === String(product.id))) state.products.push(product);
     bus.emit('modal:open', { id: product.id });
   }, product);
   await expect(page.locator('#k-modal')).toBeVisible({ timeout: 12000 });

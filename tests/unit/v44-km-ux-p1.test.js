@@ -1,3 +1,8 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');

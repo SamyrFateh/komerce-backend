@@ -1,3 +1,8 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
 'use strict';
 const { postContext, financePostGroups } = require('../../scripts/v43-front/finance-views');
 describe('V44 finance functional post', () => {

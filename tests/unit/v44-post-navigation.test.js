@@ -1,3 +1,8 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
 const { compose, mockMenu, chainFor, postContext, sourcingContext, marketAtelierUrl } = require('../../public/dashboards/v44/bridge/post-navigation');
 const { destinationsFor } = require('../../services/session-capabilities-service');
 
