@@ -92,6 +92,7 @@ function buildEcoJourney({ lifecycleStatus, centers, policy, decision, historyCo
     // Trois notions distinctes, jamais confondues.
     availability: {
       policy_approved: policyReady,
+      policy_version: policyReady ? policy.version : null,
       observations_mature: decisional,
       real_result_available: decisional,
       reason: decisional ? null : (decision?.reason || 'DECISION_UNAVAILABLE'),

@@ -216,6 +216,8 @@ ia.trackPage(page,T.base,track);
   log('ATTENTE','limiteur de connexion (429) : reprise dans '+Math.ceil(ms/1000)+' s, aucune action requise');await sleep(ms);
  }
  check(loginStatus===200,'P16_LOGIN_FAILED_HTTP_'+loginStatus);
+ // la redirection post-connexion se termine avant de rendre la main : sinon la page est encore /login et l'integrite concluait a tort a une session perdue (AN-009/018)
+ await page.waitForURL(u=>!/\/login/.test(u.pathname),{timeout:20000}).catch(()=>{});
  const me=await ctx.request.get('/api/auth/me',{maxRedirects:0}),mj=await me.json(),u=mj.user||mj;
  check(me.status()===200&&u.id===actor.id&&u.role===actor.role,'P16_IDENTITY_DRIFT');
  log('PROFIL','connecte : '+actor.role+' (id '+actor.id.slice(0,8)+')');

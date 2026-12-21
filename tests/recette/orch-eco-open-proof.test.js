@@ -71,7 +71,7 @@ test('sequence complete : provisionnement, prerequis natifs, refus avant politiq
  const order=r.rows.map(x=>x.kind);assert.ok(order.indexOf('ECO09_REFUSAL')<order.indexOf('ECO.08')&&order.indexOf('ECO.08')<order.indexOf('ECO.09'));
  assert.equal(st.confirms,2);
  assert.deepEqual(st.provBody.lead,{email:'op@t'});assert.equal(st.provBody.business_timezone,'Indian/Comoro');assert.deepEqual(st.provBody.cash_policy,km.cash[0]);assert.deepEqual(st.provBody.financial_limits,{a:10});
- assert.ok(r.reserves.some(x=>x.reason==='P16_XR_VISIBLE_IN_GROUP_VIEWS'));assert.ok(r.reserves.some(x=>x.reason==='P16_XR_POLICY_PARAMS_DERIVED_FROM_KM'));
+ assert.ok(r.reserves.some(x=>x.reason==='P16_XR_VISIBLE_IN_GROUP_VIEWS'));assert.ok(!r.reserves.some(x=>x.reason==='P16_XR_POLICY_PARAMS_DERIVED_FROM_KM'));// copie de KM = decision proprietaire, plus une reserve
  // XR n'est jamais l'autre marche des refus : seuls CM et CG sont sondes, KM jamais ecrit
  assert.ok(!st.calls.some(c=>/\/KM\b/.test(c[2])));
  assert.ok(st.calls.filter(c=>/\/(CM|CG)\//.test(c[2])).length===4);

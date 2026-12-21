@@ -1031,7 +1031,7 @@
       const head=el(doc,'header','kmc-eco-head');
       const meter=el(doc,'progress','kmc-eco-meter');meter.setAttribute('max',String(prog.total));meter.setAttribute('value',String(prog.done));meter.setAttribute('aria-label','Progression du parcours économique');
       const pills=el(doc,'ul','kmc-eco-pills');
-      for(const [ok,yes,no] of [[av.policy_approved,'Politique approuvée','Politique non approuvée'],[av.observations_mature,'Observations mûres','Observations non mûres'],[av.real_result_available,'Résultat réel disponible','Résultat réel indisponible']])pills.append(el(doc,'li',ok?'is-ok':'is-wait',ok?yes:no));
+      for(const [ok,yes,no] of [[av.policy_approved,av.policy_version?'Politique approuvée · version '+av.policy_version:'Politique approuvée','Politique non approuvée'],[av.observations_mature,'Observations mûres','Observations non mûres'],[av.real_result_available,'Résultat réel disponible','Résultat réel indisponible']])pills.append(el(doc,'li',ok?'is-ok':'is-wait',ok?yes:no));
       head.append(el(doc,'h4','','Parcours économique · '+prog.done+' / '+prog.total+' étapes'),meter,pills);
       // 2. action courante : objectif, conséquence, formulaire au moment utile, action principale puis accès aux ateliers
       const cur=el(doc,'article','kmc-eco-current-action');

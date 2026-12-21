@@ -82,7 +82,8 @@ async function readCentralRole(db, userId) {
 }
 
 // Decision proprietaire 20/12/2026 : un marche en preparation (PROVISIONING) est visible de son equipe,
-// limite aux lectures et aux capacites de preparation deja admises par le serveur (resolveAuthorization) ;
+// limite aux seules capacites de preparation admises par le serveur (resolveAuthorization), jamais les autres lectures
+// (ex. dashboard.market.read : le pilotage d'un marche non ouvert repondait 404) ;
 // aucune autre ecriture avant l'ouverture. L'autorisation reste verifiee route par route.
 // Miroir exact de PREPARATION_CAPABILITIES, PREPARATION_PRICING_CAPABILITIES et PREPARATION_REFERENCE_CAPABILITIES
 // (services/market-delegation-service.js) ; l'autorisation route par route reste la seule autorite.
@@ -102,7 +103,7 @@ async function readMembershipCapabilities(db, userId) {
        JOIN membership_capabilities mc ON mc.membership_id = am.id AND mc.revoked_at IS NULL
        JOIN assignment_capability_ceiling acc ON acc.assignment_id = a.id AND acc.capability = mc.capability AND acc.revoked_at IS NULL
        JOIN capability_registry cr ON cr.capability = acc.capability
-        AND (m.lifecycle_status = 'ACTIVE' OR cr.effect = 'READ'
+        AND (m.lifecycle_status = 'ACTIVE' OR (m.lifecycle_status = 'SUSPENDED' AND cr.effect = 'READ')
              OR (m.lifecycle_status = 'PROVISIONING' AND cr.capability = ANY($2::text[])))
       WHERE am.user_id = $1::uuid AND am.status = 'ACTIVE'
       ORDER BY m.code, mc.capability`,

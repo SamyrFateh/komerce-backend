@@ -113,7 +113,7 @@ async function runEcoOpenProof(io,{code=CODE,lab=false}={}){
   km=await readKmRefs(io);
   const u=await io.pg("SELECT id,email,role FROM users WHERE email=$1 AND role='market_operator'",[io.leadEmail]);
   if(u.length!==1)throw Object.assign(new Error('P16_REF_NOT_FOUND_OPERATOR'),{p16:'P16_REF_NOT_FOUND_OPERATOR',blocked:true});
-  lead=u[0];add('XR_KM_READ','PASS',{detail:{limits:Object.keys(km.limits).length,cash:km.cash,zeroAssumed:km.zeroAssumed}});if(km.zeroAssumed&&km.zeroAssumed.length)add('XR_CEILINGS_ZERO_ASSUMED','RESERVE',{reason:'P16_XR_CEILINGS_ZERO_ASSUMED',detail:{capabilities:km.zeroAssumed,why:'KM limit_amount NULL (non configure) ; XR fictif plafonne a 0, hypothese Opus a confirmer par le proprietaire'}});
+  lead=u[0];add('XR_KM_READ','PASS',{detail:{limits:Object.keys(km.limits).length,cash:km.cash,zeroAssumed:km.zeroAssumed}});if(km.zeroAssumed&&km.zeroAssumed.length)add('XR_CEILINGS_ZERO_ASSUMED','PASS',{decision:'proprietaire 20/12/2026 21:39 (issue #5427) : plafonds XR = 0 quand KM non configure',detail:{capabilities:km.zeroAssumed,why:'KM limit_amount NULL (non configure) ; XR fictif plafonne a 0, hypothese Opus a confirmer par le proprietaire'}});
  }catch(e){stop('XR_KM_READ',e);add('ECO.08','NOT_EXECUTED',{reason:halt.why});add('ECO.09','NOT_EXECUTED',{reason:halt.why});return fin();}
  // ---- 1. provisionnement idempotent ----
  try{
@@ -188,7 +188,7 @@ async function runEcoOpenProof(io,{code=CODE,lab=false}={}){
    if(!(pg.policy&&pg.policy.complete)){
     const pp=xrPolicyParams(io.policyFile,code);
     if(!pp.ok)throw Object.assign(new Error(pp.reason),{p16:pp.reason,blocked:true});
-    if(pp.derived)reserve(pp.reserve,'parametres XR copies de KM (version suffixee -'+code+')');
+    /* parametres XR = copie de KM par decision proprietaire (XR copie fictive de KM) : trace en detail d'ECO.08, pas une reserve */
     const c=await io.confirm(id('ECO.08'),'Approuver la politique du marche '+code+' (profil responsable XR) ?');
     if(c!=='confirm'){add('ECO.08','NOT_EXECUTED',{reason:c==='stop'?'P16_OPERATOR_STOP':'P16_OPERATOR_SKIP'});halt.trip('P16_XR_ECO08_NOT_CONFIRMED');}
     else{

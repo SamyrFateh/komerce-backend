@@ -158,6 +158,10 @@ async function runGuidedEco(H){
    const sub=f.locator('button[type=submit]');if(await sub.count()&&await sub.first().isDisabled())anom.add({step:id,severity:'MAJEUR',kind:'ACTION_DISABLED',evidence:'bouton de validation du formulaire "'+title+'" desactive'});
    return {f,detail};};
   const uiTxt=async(pairs,id)=>{const x=await UI.openPost(H,p,S.post);const t=await x.detail.innerText();for(const a of GR.compareUiPg(t,pairs,{step:id}))anom.add(a);};
+  // L'ecran montre l'etat COURANT du poste (derniere revision de budget, reste engage apres imputation) : en relecture, comparer a l'etat courant PG, pas a la valeur saisie historique (faux positifs AN-004/006).
+  const uiAny=async(name,values,id)=>{const x=await UI.openPost(H,p,S.post);const t=await x.detail.innerText();const ok=values.filter(v=>v!=null).some(v=>!GR.compareUiPg(t,[[name,v]],{step:id}).length);if(!ok)for(const a of GR.compareUiPg(t,[[name,values.filter(v=>v!=null).join(' ou ')]],{step:id}))anom.add(a);};
+  const curBudget=async()=>{const r=(await H.db.query('SELECT amount_native::text AS a FROM economic_cost_budget_revisions WHERE post_id=$1 ORDER BY revision DESC LIMIT 1',[S.post.id])).rows[0];return r&&String(Number(r.a));};
+  const curEngaged=async()=>{const r=(await H.db.query("SELECT (c.amount_native-COALESCE((SELECT sum(m.amount_native) FROM economic_cost_commitment_movements m WHERE m.commitment_id=c.id),0))::text AS a FROM economic_cost_commitments c WHERE c.post_id=$1 ORDER BY c.recorded_at DESC LIMIT 1",[S.post.id])).rows[0];return r&&String(Number(r.a));};
   const budgetSpec=(kind,b,rev,ref)=>spec(kind,ref,{dead:deadOf('POST'),
    reconcile:async()=>{const r=await budgetRow(b.reason);return r&&{id:r.id,revision:r.revision,amount_native:r.amount_native};},
    native:{open:async()=>{const {f}=await openForm('Réviser le budget',null,null,id(kind));form=f;await fill(f.locator('[name=amountNative]'),b.amount);await UI.fillIf(f.locator('[name=currency]'),b.currency);await fill(f.locator('[name=reason]'),b.reason);await cap(kind+'.avant');},submit:()=>H.submit(form,'Valider le budget',UI.BRE)},
@@ -165,13 +169,13 @@ async function runGuidedEco(H){
     if(kind==='BUDGET_V2'){H.check(await revAfterOpening(r.id),'P16_ECO_ADJUSTMENT_NOT_AFTER_OPENING');}
     await cap(kind+'.apres');return {id:r.id,revision:r.revision,currency:r.currency,amount_native:r.amount_native,amount_eur:r.amount_eur};},
    pgMsg:'revision de budget relue en PG (version, devise, montant)'});
-  await run(budgetSpec('BUDGET_V1',sc.budget,1,R('BUDGET')),{uiCheck:p2=>uiTxt([['budget',String(sc.budget.amount)]],id('BUDGET_V1'))});
+  await run(budgetSpec('BUDGET_V1',sc.budget,1,R('BUDGET')),{uiCheck:async p2=>uiAny('budget',[String(sc.budget.amount),await curBudget()],id('BUDGET_V1'))});
   const cm=sc.commitment,ac=sc.actual,im=sc.imputation;
   await run(spec('COMMIT_OPEN',R('ENGAGEMENT'),{dead:deadOf('POST','BUDGET_V1'),
    reconcile:async()=>{const r=await commitRow(cm.evidence_ref);return r&&{id:r.id,currency:r.currency,amount_native:r.amount_native};},
    native:{open:async()=>{const {f}=await openForm('Nouvel engagement','section.kmc-v7-commitment-actions',null,id('COMMIT_OPEN'));form=f;await fill(f.locator('[name=amountNative]'),cm.amount);await UI.fillIf(f.locator('[name=currency]'),cm.currency);await fill(f.locator('[name=evidenceRef]'),cm.evidence_ref);await cap('COMMIT_OPEN.avant');},submit:()=>H.submit(form,'Enregistrer',UI.CRE)},
    verify:async()=>{const r=await commitRow(cm.evidence_ref);H.check(r&&r.currency===cm.currency&&eq(r.amount_native,cm.amount),'P16_PG_COMMIT_MISMATCH');await cap('COMMIT_OPEN.apres');return {id:r.id,currency:r.currency,amount_native:r.amount_native};},
-   pgMsg:'engagement ouvert, montant et devise relus en PG'}),{uiCheck:()=>uiTxt([['engagement',String(cm.amount)]],id('COMMIT_OPEN'))});
+   pgMsg:'engagement ouvert, montant et devise relus en PG'}),{uiCheck:async()=>uiAny('engagement',[String(cm.amount),await curEngaged()],id('COMMIT_OPEN'))});
   await run(spec('ACTUAL',R('CHARGE'),{dead:deadOf('POST'),
    reconcile:async()=>{const r=await eventRow(ac.evidence_ref);return r&&{id:r.id,currency:r.currency,amount_original:r.amount_original};},
    native:{open:async()=>{const {f}=await openForm('Charge constatée','section.kmc-v7-commitment-actions',null,id('ACTUAL'));form=f;await fill(f.locator('[name=amountNative]'),ac.amount);await UI.fillIf(f.locator('[name=currency]'),ac.currency);await fill(f.locator('[name=evidenceRef]'),ac.evidence_ref);await cap('ACTUAL.avant');},submit:()=>H.submit(form,'Enregistrer la charge',UI.ARE)},
