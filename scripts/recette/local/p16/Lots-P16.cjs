@@ -333,8 +333,10 @@ async function openEcoPolicyForm(H,p,params){
  const F=await H.cockpit(p,true);
  {const ov=F.locator('nav.kmc-v13-nav button',{hasText:'Vue d’ensemble'}).first();if(await ov.count())await ov.click();}/* mode preparation : revue de politique affichee directement, sans onglets */
  const d=F.locator('[data-eco-policy-review]').first();await d.waitFor({state:'attached',timeout:15000});const ob=d.locator('button',{hasText:'Ouvrir la revue'});if(await ob.count())await ob.first().click();
- const ed=d.locator('details[data-market-policy-editor]').first();if(await ed.count())await H.unfold(ed);
- const form=F.locator('form[data-market-decision-policy-form]');await form.first().waitFor({timeout:20000});
+ // la revue se monte de facon asynchrone apres le clic : attendre le formulaire (attache), puis deplier son repli s'il est ferme
+ const form=F.locator('form[data-market-decision-policy-form]');await form.first().waitFor({state:'attached',timeout:30000});
+ if(!(await form.first().isVisible())){const ed=F.locator('details[data-market-policy-editor]').first();if(await ed.count())await H.unfold(ed);else{const anc=form.first().locator('xpath=ancestor::details[1]');if(await anc.count())await H.unfold(anc);}}
+ await form.first().waitFor({timeout:20000});
  const f=form.first();
  if(params){
   for(const k of ['version','window_days','maturity_threshold','coverage_threshold','max_disposition_ratio','source','evidence_ref'])await f.locator('[name='+k+']').fill(String(params[k]));
