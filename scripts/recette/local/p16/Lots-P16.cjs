@@ -49,7 +49,9 @@ async function step(H,s){
   const guided=H.guide.interactive&&s.native;
   if(guided){
    await H.ensureBrowser();await s.native.open();
-   const dec=await H.guide.confirmWrite({id:s.id,objective:s.metier,expected:s.contract,consequence:s.consequence,atelier:s.atelier,prefill:s.prefill});
+   // -LocAuto : flux deroule sans question (choix journalises) ; garde-fous inchanges (liste blanche, empreintes PG, P16 seul)
+   const autoLoc=H.env.KOMERCE_P16_LOC_AUTO==='1'&&/^P16\.4-LOC\./.test(String(s.id));if(autoLoc)log('AUTO',s.id+' : geste natif enchaine sans confirmation ('+(s.atelier||'')+')');
+   const dec=autoLoc?'confirm':await H.guide.confirmWrite({id:s.id,objective:s.metier,expected:s.contract,consequence:s.consequence,atelier:s.atelier,prefill:s.prefill});
    if(dec==='skip'){fin('NOT_EXECUTED',{reason:'P16_SKIPPED_BY_OPERATOR'});log('NOT_EXECUTED',s.id+' — P16_SKIPPED_BY_OPERATOR');return null;}
   }
   await H.G.begin(s.id,{perim:s.perim,ref:s.ref});
