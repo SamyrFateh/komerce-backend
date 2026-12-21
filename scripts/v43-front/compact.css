@@ -440,7 +440,7 @@ dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 1
   .km-business-register .km-business-table tr { min-width:0; padding:8px 0; }
   .km-business-register .km-business-table td[data-label] { min-width:0; }
   .km-business-register .km-business-table td[colspan] { display:block; }
- 
+
 }
 
 /* Signal detail: semantic hierarchy, not a stack of native grey controls. */
