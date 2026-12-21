@@ -1,4 +1,8 @@
 'use strict';
+// Reservation relay_cash : prouvee par tests/unit/relay-order-task-leases.test.js ; ici exigee (assertion de source) puis isolee.
+const mockRelayLeaseGuard=jest.fn().mockResolvedValue(true);
+jest.mock('../../services/relay-order-task-leases',()=>({...jest.requireActual('../../services/relay-order-task-leases'),guard:(...a)=>mockRelayLeaseGuard(...a)}));
+
 
 
 /**
