@@ -48,11 +48,13 @@ const relayReturns = require('../services/relay-return-request-service');
 const returnIntake = require('../services/relay-product-return-intake-service');
 const relayOrderLeases=require('../services/relay-order-task-leases');
 function relayOrderLeaseInput(req){return {kind:req.params.kind,reference:req.params.reference,actor:req.user,token:req.get('X-Hub-Task-Session'),operation:req.body?.operation};}
-for(const method of ['get','post'])router[method]('/task-leases/:kind/:reference',authenticate,requireRole(['agent_relais']),async(req,res,next)=>{
+const relayOrderLeaseHandler=method=>async(req,res,next)=>{
   try{res.set('Cache-Control','private, no-store');if(method==='post'&&Object.keys(req.body||{}).join(',')!=='operation')return res.status(400).json({code:'HUB_TASK_INVALID'});
   res.json(await (method==='get'?relayOrderLeases.read(db,relayOrderLeaseInput(req)):relayOrderLeases.change(db,relayOrderLeaseInput(req))));}
   catch(err){if(err.status&&err.code)return res.status(err.status).json({code:err.code,error:err.message});next(err);}
-});
+};
+router.get('/task-leases/:kind/:reference',authenticate,requireRole(['agent_relais']),relayOrderLeaseHandler('get'));
+router.post('/task-leases/:kind/:reference',authenticate,requireRole(['agent_relais']),relayOrderLeaseHandler('post'));
 const { wantsSimulation, isE2eTestAccount } = require('../services/simulation-visibility');
 const { v44Enabled } = require('../bootstrap/v44-front');
 const { applyLiveProjection } = require('../services/live-projection');
