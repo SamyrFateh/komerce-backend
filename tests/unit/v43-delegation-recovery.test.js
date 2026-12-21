@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path');
 const adapter=require('../../scripts/v43-front/b5-adapter');
 const read=p=>fs.readFileSync(path.join(__dirname,'../..',p),'utf8');
 const actor='22222222-2222-4222-8222-222222222222',assignment='33333333-3333-4333-8333-333333333333',operation='44444444-4444-4444-8444-444444444444',id='11111111-1111-4111-8111-111111111111';
-const mk=tag=>({tag,dataset:{},prepend(...n){this.children.unshift(...n)},show(){this.open=true},scrollIntoView(){},isConnected:true,children:[],listeners:{},childElementCount:1,append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},setAttribute(){},addEventListener(k,fn){const old=this.listeners[k];this.listeners[k]=old?(...a)=>{old(...a);return fn(...a)}:fn},showModal(){this.open=true},close(){this.open=false;this.listeners.close?.()},remove(){this.isConnected=false}});
+const mk=tag=>({tag,dataset:{},prepend(...n){this.children.unshift(...n)},show(){this.open=true},scrollIntoView(){},isConnected:true,children:[],listeners:{},childElementCount:1,append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},attributes:new Map(),setAttribute(k,v){this.attributes.set(k,String(v))},hasAttribute(k){return this.attributes.has(k)},getAttribute(k){return this.attributes.get(k)??null},addEventListener(k,fn){const old=this.listeners[k];this.listeners[k]=old?(...a)=>{old(...a);return fn(...a)}:fn},showModal(){this.open=true},close(){this.open=false;this.listeners.close?.()},remove(){this.isConnected=false}});
 function fixture(){
  const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
  let held=false;
