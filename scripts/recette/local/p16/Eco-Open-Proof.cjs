@@ -92,7 +92,7 @@ async function runEcoOpenProof(io,{code=CODE,lab=false}={}){
  const rows=[],reserves=[],id=k=>LOT+'.'+code+'.'+k,halt=ECO.createHalt();
  const add=(kind,state,x={})=>{const r={id:id(kind),lot:LOT,perim:code,kind,state,...x};rows.push(r);if(io.log)io.log(state,r.id+(x.reason?' - '+x.reason:''));return r;};
  const reserve=(reason,detail)=>{if(!reserves.some(r=>r.reason===reason))reserves.push({reason,detail});};
- const fin=()=>{const g=k=>rows.filter(r=>r.kind===k).pop();return {rows,reserves,status:{ECO08:g('ECO.08')&&g('ECO.08').state,ECO09:g('ECO.09')&&g('ECO.09').state}};};
+ const fin=()=>{const g=k=>rows.filter(r=>r.kind===k).pop();return {rows,reserves,status:{ECO08:g('ECO.08')&&g('ECO.08').state,ECO09:g('ECO.09')&&g('ECO.09').state,ECO10:g('ECO.10')&&g('ECO.10').state,ECO11:g('ECO.11')&&g('ECO.11').state}};};
  const stop=(kind,e)=>{const state=e&&e.blocked?'BLOCKED':'FAIL';add(kind,state,{reason:(e&&e.p16)||String(e&&e.message||e).slice(0,160),...(e&&e.detail?{detail:e.detail}:{})});halt.trip('P16_XR_PREREQ_'+kind);};
  const mkt=async()=>(await io.pg('SELECT id,code,name,currency,minor_unit,business_timezone,lifecycle_status FROM markets WHERE code=$1',[code]))[0]||null;
  /** ecriture encadree : instantane avant/apres, liste blanche de l'etape, lignes hors XR inchangees */
@@ -220,6 +220,20 @@ async function runEcoOpenProof(io,{code=CODE,lab=false}={}){
    }else{const {v}=await judge('ECO.09');add('ECO.09',v.state==='PASS'?'ACQUIS':v.state,{...(v.reason?{reason:v.reason}:{}),detail:{...(v.detail||{}),case:v.state==='PASS'?'OUVERTURE_DEJA_EFFECTIVE_RELUE':undefined}});}
   }
  }catch(e){stop('ECO.09',e);}
+ // ---- 5b. ECO.11 sur XR : previsualisation d'une revision APRES ouverture effective, sans persistance (lecture seule, PG inchange) ----
+ try{
+  const o9=rows.filter(r=>r.kind==='ECO.09').pop();
+  if(!(o9&&['PASS','ACQUIS'].includes(o9.state))||halt.tripped())add('ECO.11','NOT_EXECUTED',{reason:'P16_XR_PREREQ_ECO.09'});
+  else{
+   const pp=xrPolicyParams(io.policyFile,code);
+   const b=await io.snapshot();const r=await io.ui.previewPolicy(pp.params);const a=await io.snapshot();
+   const changed=Object.keys(wl.deltaOf(b,a)).filter(t=>!AUDIT.test(t));
+   const ok=r.status===200&&r.persisted===false&&r.read_only===true&&String(r.ui||'').trim().length>0&&!changed.length;
+   add('ECO.11',ok?'PASS':'FAIL',ok?{detail:{market:code,preview:'persisted=false, read_only=true, PG inchange',channel:io.ui.channel}}:{reason:'P16_XR_ECO11_PREVIEW_NOT_PROVEN',detail:{status:r.status,persisted:r.persisted,read_only:r.read_only,changed}});
+  }
+ }catch(e){add('ECO.11','FAIL',{reason:(e&&e.p16)||String(e&&e.message||e).slice(0,160)});}
+ // ECO.10 (ajustement budgetaire post-ouverture) exige une structure de couts XR (centre, poste, budget v1) : hors perimetre de la sequence XR, reserve explicite
+ add('ECO.10','RESERVE',{reason:'P16_XR_ECO10_REQUIRES_COST_STRUCTURE',detail:{market:code,note:'ouverture XR prouvee (ECO.09) ; ajustement post-ouverture non joue sans structure de couts XR'}});
  // ---- 6. garde-fous : cloisonnement du compte sur CM/CG (jamais XR comme « autre marche »), vues Groupe ----
  try{
   const f0=await io.foreign(),b=await io.snapshot(),res=[];
@@ -265,6 +279,10 @@ function makeRunnerIO(H,{code=CODE,policyFile=null}={}){
   ui:{channel:'Chromium natif',
    async approvePolicy(params){await as('operator');H.cur.market=code;let pf;try{pf=await EC.openEcoPolicyForm(H,p,params);}catch(e){await H.failShot('XR.ECO08');try{const r=await raw('operator','GET',PRICING+code);H.log('PREUVE','HTTP GET '+PRICING+code+' -> '+r.status+' preparation_only='+(r.body&&r.body.preparation_only)+' can_manage_decision_policy='+(r.body&&r.body.access&&r.body.access.can_manage_decision_policy)+' capabilities='+JSON.stringify(r.body&&r.body.capabilities));const d=await raw('operator','GET',PRICING+code+'/decision');H.log('PREUVE','HTTP GET '+PRICING+code+'/decision -> '+d.status+' '+JSON.stringify(d.body&&(d.body.code||d.body.error)||'').slice(0,160));const q=await H.db.query("SELECT mc.capability FROM markets m JOIN market_operating_assignments a ON a.market_id=m.id AND a.status='ACTIVE' JOIN assignment_memberships am ON am.assignment_id=a.id AND am.status='ACTIVE' JOIN users u ON u.id=am.user_id AND lower(u.email)=lower($2) JOIN membership_capabilities mc ON mc.membership_id=am.id AND mc.revoked_at IS NULL JOIN assignment_capability_ceiling acc ON acc.assignment_id=a.id AND acc.capability=mc.capability AND acc.revoked_at IS NULL WHERE m.code=$1 AND mc.capability LIKE 'pricing.%' ORDER BY 1",[code,opEmail]);H.log('PREUVE','PG capacites pricing effectives du responsable sur '+code+' : '+q.rows.map(x=>x.capability).join(','));}catch(x){H.log('RESERVE','preuve diagnostic indisponible : '+String(x&&x.message).slice(0,120));}throw e;}H.guardState.armed.push('XR_POLICY');
     try{return await H.submit(pf,'Enregistrer la nouvelle politique',/\/decision-policy$/);}finally{H.guardState.armed=H.guardState.armed.filter(x=>x!=='XR_POLICY');}},
+   async previewPolicy(params){await as('operator');H.cur.market=code;const pf=await EC.openEcoPolicyForm(H,p,params);
+    const b=pf.locator('[data-pricing-action=preview-decision-policy]');if(!(await b.count())||await b.first().isDisabled()){await H.failShot('XR.ECO11');throw Object.assign(new Error('P16_XR_PREVIEW_ACTION_ABSENT'),{p16:'P16_XR_PREVIEW_ACTION_ABSENT'});}
+    const [r]=await Promise.all([H.page().waitForResponse(x=>x.request().method()==='POST'&&/\/decision-policy\/preview$/.test(new URL(x.url()).pathname),{timeout:30000}),b.first().click()]);let j=null;try{j=await r.json();}catch{}
+    await H.sleep(900);return {status:r.status(),persisted:j&&j.persisted,read_only:j&&j.read_only,ui:String(await pf.innerText().catch(()=>'')).replace(/\s+/g,' ').slice(0,300)};},
    async openMarket(){await as('admin');await H.ensureBrowser();H.cur.market=code;await H.page().goto('/admin',{waitUntil:'domcontentloaded'});
     const nav=H.page().locator('button:visible',{hasText:/^\s*March[ée]s?\s*$/i}).first();await nav.waitFor({timeout:20000});await nav.click();
     let row=null;for(let i=0;i<40&&!row;i++){for(const f of H.page().frames()){const l=f.locator('tr[data-market-code="'+code+'"]');if(await l.count().catch(()=>0)){row=l.first();break;}}if(!row)await H.sleep(500);}
