@@ -1138,7 +1138,7 @@
     }
     function select(key){
       const V=doc.defaultView&&doc.defaultView.KomerceV44Interaction;
-      if(key!==active&&V&&V.isDirty(content)&&!V.confirmLeave())return;
+      if(key!==active&&V&&V.isDirty(content)&&!V.confirmLeave(content))return;
       active=key;render();if(typeof onTabChange==='function')onTabChange(key);
       if(V)V.enhanceSelects(content);
     }

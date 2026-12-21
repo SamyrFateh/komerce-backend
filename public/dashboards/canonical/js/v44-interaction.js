@@ -71,9 +71,9 @@
     if (!root) return;
     root.querySelectorAll('[data-v44-touched]').forEach(f => { drafts.delete(draftKey(f)); f.removeAttribute('data-v44-touched'); });
   }
-  function confirmLeave() {
+  function confirmLeave(root) {
     const ok = typeof global.confirm === 'function' ? global.confirm(MSG) : true;
-    if (ok) drafts.clear();
+    if (ok && root) markClean(root);
     return ok;
   }
   function installGlobalGuard() {
@@ -86,7 +86,7 @@
     doc().addEventListener('input', touch, true);
     doc().addEventListener('change', touch, true);
     // formulaire soumis (simulation comprise) : la saisie est consommee, la garde est desarmee
-    doc().addEventListener('submit', e => { const f = e.target; if (f && f.closest && f.closest('[data-v44-grammar]')) markClean(f); });
+    // Submission alone does not acknowledge server success.
     global.addEventListener('beforeunload', e => {
       const roots = doc().querySelectorAll('[data-v44-grammar]');
       if ([...roots].some(isDirty)) { e.preventDefault(); e.returnValue = ''; }
@@ -112,13 +112,13 @@
     const idle = () => { slot.replaceChildren(el('p', 'kmc-team-help', emptyText)); current = null; };
     idle();
     function close() {
-      if (isDirty(slot) && !confirmLeave()) return false;
+      if (isDirty(slot) && !confirmLeave(slot)) return false;
       idle();
       return true;
     }
     function open(id, build, { heading: h } = {}) {
       if (current === id) return true;
-      if (current && isDirty(slot) && !confirmLeave()) return false;
+      if (current && isDirty(slot) && !confirmLeave(slot)) return false;
       const content = build();
       const closeBtn = actionButton('Fermer l’atelier', close, { secondary: true });
       slot.replaceChildren(content, closeBtn);
@@ -178,7 +178,7 @@
   function closeLifted() {
     if (!lifted) return true;
     const { d, btn, holder, box, hid, title, closeBtn, inline } = lifted;
-    if (isDirty(box || holder) && !confirmLeave()) return false;
+    if (isDirty(box || holder) && !confirmLeave(box || holder)) return false;
     markClean(box || holder);
     if (title) title.remove();
     if (closeBtn) closeBtn.remove();
@@ -202,7 +202,7 @@
     const title = el('h4', 'kmc-v44-lifted-title', label), closeBtn = actionButton('Fermer', () => closeLifted(), { secondary: true });
     closeBtn.classList.add('kmc-v44-lifted-close');
     if (slot && !slot.contains(btn)) {
-      if (isDirty(slot) && !confirmLeave()) return;
+      if (isDirty(slot) && !confirmLeave(slot)) return;
       const box = el('section', 'kmc-v44-lifted');
       box.setAttribute('data-v44-lifted', '1');
       box.append(title, ...holder.childNodes, closeBtn);
@@ -311,7 +311,7 @@
         if (!el0.isConnected) return;
         const t = e.target && e.target.closest ? e.target.closest(triggers) : null;
         if (!t || slot.contains(t)) return;
-        if (isDirty(slot) && !confirmLeave()) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+        if (isDirty(slot) && !confirmLeave(slot)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
         markClean(slot);
       }, true);
     }

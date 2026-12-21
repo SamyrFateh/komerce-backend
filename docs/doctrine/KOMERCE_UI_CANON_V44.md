@@ -96,3 +96,7 @@ Boutique hors perimetre.
 - UI06 : isolation des contextes, brouillons, habilitations et comportements metier.
 - Les six invariants sont controles statiquement et dans Chromium selon leur nature.
 - Aucun rejeu des transactions historiques pour une qualification ergonomique.
+
+## UI07 - Stabilite visuelle et continuite
+
+Navigation authentifiee avant presentation. Aucun affichage transitoire du chrome historique ou non autorise. Composition native avant affichage lorsque possible. Registre, selection et atelier stables pendant les actualisations. Aucun masque global ni delai artificiel. Qualification Chromium des etats intermediaires aux quatre resolutions, en chargement initial, navigation et actualisation. Une capture finale seule ne constitue pas une preuve UI07.
