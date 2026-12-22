@@ -350,6 +350,285 @@
       +'<h3>Point de vigilance</h3><p>'+esc(lesson[2])+'</p>'
       +'<details><summary>Vérifier ma compréhension</summary><p><strong>'+esc(lesson[3])+'</strong></p><details><summary>Afficher la réponse</summary><p>'+esc(lesson[4])+'</p></details></details>';
   }
+  // Postes et flux en langage courant pour les partenaires marché. Lecture seule : aucun droit ni écriture ajoutés.
+  const partnerPosts=[
+   [
+    "client",
+    "Le client",
+    "Il choisit, commande, paie et retire ses articles.",
+    "La boutique de son pays",
+    []
+   ],
+   [
+    "marche",
+    "Le responsable de marché",
+    "Il pilote son pays : produits proposés, prix, relais, équipe et résultats.",
+    "Tout le back-office de son marché. Pour vous exercer : menu « Jouer ma recette »",
+    [
+     "Choisir les produits visibles et décider les prix de son pays.",
+     "Suivre les commandes, les alertes et les retards.",
+     "Suivre ses relais et son équipe.",
+     "Décider du sort des invendus, selon ses droits."
+    ]
+   ],
+   [
+    "hubchef",
+    "Le responsable du Hub",
+    "Il achète aux fournisseurs et organise le travail du Hub.",
+    "« Mon poste » du Hub",
+    []
+   ],
+   [
+    "hub",
+    "L’agent du Hub",
+    "Il reçoit les articles, les contrôle et prépare les KomBox, les caisses de transport.",
+    "« Mon poste » du Hub",
+    []
+   ],
+   [
+    "transitaire",
+    "Le transitaire",
+    "Il transporte les KomBox du Hub jusqu’au pays et suit la douane.",
+    "« Mon poste » du transitaire",
+    []
+   ],
+   [
+    "relais",
+    "L’agent du relais",
+    "Il encaisse les espèces, reçoit les articles et les remet au client.",
+    "« Comptoir client », « Réception & tri » et « Caisse & dépôts »",
+    []
+   ],
+   [
+    "finance",
+    "La Finance",
+    "Elle enregistre les paiements, contrôle les dépôts et suit les comptes.",
+    "« Finance & comptabilité »",
+    []
+   ]
+  ];
+  const partnerFlows=[
+   [
+    "commande",
+    "Une commande, de l’achat au retrait",
+    "Du premier clic du client jusqu’à la remise de ses articles.",
+    [
+     [
+      "Commander",
+      "client",
+      "Dans la boutique, il choisit ses articles, son relais et son moyen de paiement.",
+      "La commande apparaît avec le bon montant et le bon relais.",
+      "G01",
+      "Commandes"
+     ],
+     [
+      "Encaisser",
+      "relais",
+      "Si le client paie en espèces, l’agent encaisse puis confirme. En ligne, c’est le prestataire de paiement qui confirme.",
+      "Une commande créée n’est pas forcément payée : regardez l’état du paiement.",
+      "G01",
+      "Commandes"
+     ],
+     [
+      "Acheter au fournisseur",
+      "hubchef",
+      "Il vérifie les articles, puis envoie le bon de commande au fournisseur.",
+      "Un même bon de commande peut regrouper plusieurs clients.",
+      "G02",
+      "Supervision Hub"
+     ],
+     [
+      "Noter la réponse du fournisseur",
+      "hubchef",
+      "Il enregistre les quantités confirmées par le fournisseur.",
+      "Si 2 articles sur 3 sont confirmés, le troisième reste à traiter.",
+      "G03",
+      "Supervision Hub"
+     ],
+     [
+      "Payer le fournisseur",
+      "finance",
+      "Le Hub autorise l’achat ; la Finance enregistre le paiement et sa preuve.",
+      "Un paiement enregistré ne prouve pas à lui seul que l’argent est parti.",
+      "G04",
+      "Supervision Hub"
+     ],
+     [
+      "Recevoir et contrôler",
+      "hub",
+      "Il compte les articles arrivés et signale les défauts.",
+      "Un article reçu n’est pas forcément conforme : les deux quantités sont distinctes.",
+      "G05",
+      "Supervision Hub"
+     ],
+     [
+      "Préparer la KomBox",
+      "hub",
+      "Il place les articles conformes dans la KomBox, puis la ferme.",
+      "Une KomBox fermée n’est pas encore partie.",
+      "G06",
+      "Supervision Hub"
+     ],
+     [
+      "Remettre au transitaire",
+      "hub",
+      "Il remet la KomBox. Le transitaire confirme ensuite qu’il l’a prise en charge.",
+      "La bonne KomBox est rattachée à la bonne expédition.",
+      "G07",
+      "Chaîne opérationnelle"
+     ],
+     [
+      "Transporter jusqu’au pays",
+      "transitaire",
+      "Il enregistre le départ, le transit, la douane et l’arrivée.",
+      "Arrivée au pays ne veut pas dire disponible pour le client.",
+      "G08",
+      "Chaîne opérationnelle"
+     ],
+     [
+      "Recevoir et trier au relais",
+      "relais",
+      "Il reçoit la KomBox et répartit les articles par commande.",
+      "La commande est indiquée comme disponible avant de prévenir le client.",
+      "G09",
+      "Suivi des relais"
+     ],
+     [
+      "Remettre au client",
+      "relais",
+      "Il contrôle le retrait, puis remet les articles.",
+      "Une commande déjà payée ne se paie pas une seconde fois.",
+      "G10",
+      "Suivi des relais"
+     ]
+    ]
+   ],
+   [
+    "argent",
+    "L’argent, du relais aux comptes du marché",
+    "Ce que deviennent les espèces encaissées au relais.",
+    [
+     [
+      "Encaisser au relais",
+      "relais",
+      "Il reçoit les espèces du client et confirme le montant.",
+      "Le montant confirmé est celui de la commande.",
+      "",
+      "Finance & caisse"
+     ],
+     [
+      "Déposer les espèces",
+      "relais",
+      "Il déclare le montant qu’il remet.",
+      "Le dépôt déclaré correspond à l’argent réellement remis.",
+      "",
+      "Finance & caisse"
+     ],
+     [
+      "Confirmer la réception",
+      "finance",
+      "La personne autorisée à recevoir les fonds, en Finance ou au marché, compte et confirme.",
+      "Le montant reçu est égal au montant déclaré ; sinon, signalez l’écart.",
+      "",
+      "Finance & caisse"
+     ],
+     [
+      "Régler les comptes du marché",
+      "finance",
+      "Elle enregistre le règlement du marché avec sa preuve.",
+      "Un règlement ne correspond pas forcément à une seule commande.",
+      "",
+      "Finance & caisse"
+     ]
+    ]
+   ],
+   [
+    "invendus",
+    "Un invendu, du constat à la décision",
+    "Que faire d’un article qui n’a pas trouvé preneur.",
+    [
+     [
+      "Repérer l’article",
+      "marche",
+      "Il ouvre l’invendu et vérifie d’où il vient.",
+      "Un invendu n’est pas toujours lié à une commande.",
+      "",
+      "Stock local & invendus"
+     ],
+     [
+      "Décider",
+      "marche",
+      "La personne autorisée, au marché ou à l’administration, enregistre sa décision.",
+      "La décision proposée correspond à l’état réel de l’article.",
+      "",
+      "Stock local & invendus"
+     ],
+     [
+      "Contrôler le résultat",
+      "marche",
+      "Il relit la fiche de l’article après la décision.",
+      "S’il disparaît de la liste, sa fiche confirme qu’il est bien traité.",
+      "",
+      "Stock local & invendus"
+     ]
+    ]
+   ]
+  ];
+  async function partnerGuide(code,view,stepValue,order){
+    const page=(target,extra='')=>'/dashboards/v43/orders/index.html?parcours='+target+'&amp;market='+encodeURIComponent(code)+extra;
+    const place=({CM:'Cameroun',CG:'Congo',KM:'Comores',YT:'Mayotte'})[code]||code;
+    const ref=allowedReference(order)?order:null,keep=ref?'&amp;commande='+encodeURIComponent(ref):'';
+    const post=id=>partnerPosts.find(p=>p[0]===id);
+    const gestures=id=>partnerFlows.flatMap(f=>f[3].map((s,i)=>({flow:f,step:s,index:i})).filter(x=>x.step[1]===id));
+    const top=(title,text)=>'<div class="km-recipe-shell km-journey"><div class="km-recipe-header"><p class="km-recipe-kicker">DÉCOUVRIR KOMERCE · '+esc(place.toUpperCase())+'</p><h1>'+esc(title)+'</h1><p>'+esc(text)+'</p></div>';
+    const back='<p><a href="'+page('postes')+'">← Postes et flux</a></p>';
+    const row=(href,mark,title,text)=>'<li><a href="'+href+'"><span class="km-journey-number" aria-hidden="true">'+esc(mark)+'</span><span><strong>'+esc(title)+'</strong><span>'+esc(text)+'</span></span><span aria-hidden="true">→</span></a></li>';
+    const flow=partnerFlows.find(f=>f[0]===view),chosen=String(view).startsWith('poste-')?post(view.slice(6)):null;
+    if(chosen){
+      const [id,name,mission,screen,extra]=chosen,list=gestures(id);
+      main.innerHTML=top(name,mission)+back
+        +'<section class="panel"><h2>Son écran</h2><p>'+esc(screen)+'</p></section>'
+        +(extra.length?'<section class="panel"><h2>Son rôle au quotidien</h2><ul>'+extra.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></section>':'')
+        +'<section class="panel"><h2>Ses gestes</h2><ol class="km-journey-scenes">'+list.map(({flow:f,step:t,index:i})=>{
+          const before=f[3][i-1],after=f[3][i+1];
+          return '<li><h3>'+esc(t[0])+'</h3><p>'+esc(t[2])+'</p><p class="km-journey-who">'+(before&&before[1]!==id?'Avant : '+esc(post(before[1])[1])+' · ':'')+(after&&after[1]!==id?'Ensuite : '+esc(post(after[1])[1])+' · ':'')+'Flux : '+esc(f[1])+'</p><p><a href="'+page(f[0],'&amp;pas='+(i+1))+'">Voir ce geste dans le flux</a></p></li>';}).join('')+'</ol></section></div>';
+      return;
+    }
+    if(!flow){
+      main.innerHTML=top('Les postes et les flux','Découvrez qui fait quoi, puis déroulez une commande d’un poste à l’autre. Lire ces pages ne modifie rien.')
+        +'<h2>Les postes et leurs métiers</h2><ul class="km-journey-list km-journey-posts">'+partnerPosts.map(p=>row(page('poste-'+p[0]),p[1].replace(/^(Le |La |L’)/,'').charAt(0).toUpperCase(),p[1],p[2])).join('')+'</ul>'
+        +'<h2>Dérouler un flux</h2><ol class="km-journey-list">'+partnerFlows.map(f=>row(page(f[0]),String(f[3].length),f[1],f[3].length+' étapes · '+f[2])).join('')+'</ol>'
+        +'<p><a href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1&amp;market='+encodeURIComponent(code)+'">Outils de recette détaillés</a></p></div>';
+      return;
+    }
+    const steps=flow[3],at=Math.min(Math.max(Number.parseInt(stepValue,10)||1,1),steps.length)-1,[title,who,how,check,stage,where]=steps[at];
+    const actor=post(who),next=steps[at+1],isOrder=flow[0]==='commande';
+    main.innerHTML=top(flow[1],flow[2])+back
+      +'<ol class="km-journey-track" aria-label="Étapes du flux">'+steps.map((t,i)=>'<li '+(i===at?'aria-current="step"':i<at?'data-done':'')+'><a href="'+page(flow[0],'&amp;pas='+(i+1)+keep)+'"><span>'+(i+1)+'</span>'+esc(t[0])+'<small>'+esc(post(t[1])[1])+'</small></a></li>').join('')+'</ol>'
+      +'<section class="panel km-journey-step"><p class="km-recipe-kicker">ÉTAPE '+(at+1)+' SUR '+steps.length+'</p><h2>'+esc(title)+'</h2>'
+      +'<p class="km-journey-who">Au poste : <a href="'+page('poste-'+who)+'">'+esc(actor[1])+'</a></p><p>'+esc(how)+'</p><p class="km-recipe-vigilance"><strong>À vérifier :</strong> '+esc(check)+'</p>'
+      +'<p>Pour le suivre depuis votre marché : menu <strong>« '+esc(where)+' »</strong> du back-office.</p>'
+      +(isOrder&&ref?'<p><a class="km-journey-action" target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe='+encodeURIComponent(ref)+'&amp;market='+encodeURIComponent(code)+'&amp;etape='+stage+'">Voir où en est '+esc(ref)+' ↗</a></p>':'')
+      +(isOrder&&at===0?'<p><a href="/dashboards/v43/orders/index.html?observe_checkout=1&amp;market='+encodeURIComponent(code)+'" target="_blank" rel="noopener">Passer une commande de test ↗</a></p>':'')
+      +'</section><nav class="km-journey-nav" aria-label="Avancer dans le flux">'
+      +(at?'<a class="km-journey-action km-journey-next" href="'+page(flow[0],'&amp;pas='+at+keep)+'">← '+esc(steps[at-1][0])+'</a>':'<span></span>')
+      +(next?'<a class="km-journey-action" href="'+page(flow[0],'&amp;pas='+(at+2)+keep)+'">'+(next[1]===who?'Étape suivante : ':'Passer à '+esc(post(next[1])[1].replace(/^L/,'l'))+' : ')+esc(next[0].toLowerCase())+' →</a>':'<a class="km-journey-action" href="'+page('postes')+'">Flux terminé · choisir un autre flux</a>')+'</nav>'
+      +(isOrder?'<form action="/dashboards/v43/orders/index.html" class="km-recipe-card km-journey-try"><strong>Dérouler avec une vraie commande</strong><input type="hidden" name="parcours" value="commande"><input type="hidden" name="market" value="'+esc(code)+'"><input type="hidden" name="pas" value="'+(at+1)+'"><label>Numéro de commande <input name="commande" value="'+esc(ref||'')+'" list="km-journey-orders" required maxlength="80" autocomplete="off"></label><datalist id="km-journey-orders"></datalist><button>'+(ref?'Changer de commande':'Suivre cette commande')+'</button><p data-journey-orders role="status">Recherche des commandes…</p></form>':'')
+      +'</div>';
+    if(!isOrder)return;
+    const note=main.querySelector('[data-journey-orders]'),list=main.querySelector('#km-journey-orders');
+    try{
+      const recent=async queue=>{
+        const result=await request('/api/admin/dashboard/orders/market/'+encodeURIComponent(code)+'?'+new URLSearchParams({view:'records',queue,page:'1',search:''}));
+        if(result?.scope?.market?.code!==code||!Array.isArray(result.orders))throw Error();
+        return result.orders.map(o=>o.reference).filter(allowedReference);
+      };
+      // Commandes en cours d'abord, puis terminées : les deux se suivent dans le guide.
+      const refs=[...new Set([...await recent('all'),...await recent('history')])].slice(0,20);
+      list.innerHTML=refs.map(value=>'<option value="'+esc(value)+'"></option>').join('');
+      note.textContent=refs.length?'Cliquez dans le champ pour choisir une commande. Votre choix est gardé à chaque étape.':'Aucune commande dans la liste. Saisissez un numéro, ou passez une commande de test à l’étape 1.';
+    }catch{note.textContent='Liste indisponible. Saisissez le numéro affiché dans « Commandes ».';}
+  }
   function learnGuide(code){
     const url='/dashboards/v43/orders/index.html';
     main.innerHTML='<div class="km-recipe-shell km-recipe-learn"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>Découvrir Komerce</h1><p>Marché '+esc(code)+' · 12 étapes · apprentissage sans commande</p></div>'
@@ -426,8 +705,8 @@
     draw();
   }
 
-  async function observe(reference,code){
-    let before=null,latest=null,busy=false,closed=false,controller=null,message='',verdict='',step='G01',history=[],context=null;
+  async function observe(reference,code,firstStep){
+    let before=null,latest=null,busy=false,closed=false,controller=null,message='',verdict='',step=guideSteps.some(s=>s[0]===firstStep)?firstStep:'G01',history=[],context=null;
     const steps=guideSteps;
     const verdicts=[['partial','Concordance partielle constatée'],['gap','Écart constaté'],['inconclusive','Observation à compléter']];
     const reset=()=>{before=null;verdict='';};
@@ -852,6 +1131,12 @@
       return;
     }
     const tabs=view.tabs(orders?(view.orderTabs||[]):view.clientConfig.tabs);
+    if(recipeMode){
+      // Outils de recette : aucune recherche, onglet ou liste de l'écran Commandes.
+      const follow=checkoutScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener" class="km-recipe-card"><strong>Suivre une commande</strong> <label>Marché <select name="market">'+checkoutScopes.map(code=>'<option '+(code===market?'selected':'')+'>'+esc(code)+'</option>').join('')+'</select></label> <label>Numéro de commande <input name="observe" required maxlength="80"></label> <button>Suivre</button></form>':'';
+      main.innerHTML='<div class="km-recipe-shell"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>Outils de recette</h1><p>Préparer, suivre et consigner une recette. Lecture seule.</p><p><a href="/dashboards/v43/orders/index.html?parcours=postes'+(marketCodes.includes(market)?'&amp;market='+encodeURIComponent(market):'')+'">← Postes et flux</a></p></div><div data-record-results>'+recipeCards+follow+objectGuide+'</div></div>';
+      return;
+    }
     main.innerHTML=view.heading()+view.searchToolbar()+tabs+'<div data-record-results>'+body+'</div>';
     if(fullOrderList)for(const button of main.querySelectorAll('[data-record-tab]'))if(button.dataset.recordTab===listTab)button.setAttribute('aria-current','page');
   }
@@ -1077,6 +1362,12 @@
       if(!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)||!caps.markets?.some(m=>m.market_code===code)){main.textContent='Observation non autorisée.';return;}
       await marketBilan(code);return;
     }
+    if(params.has('parcours')){
+      const scopes=(caps.markets||[]).map(m=>m.market_code).filter(value=>/^[A-Z]{2}$/.test(value)&&observationAllowed(caps,value));
+      const chosen=code||scopes[0];
+      if(!scopes.includes(chosen)){main.textContent='Accès non autorisé pour ce marché.';return;}
+      await partnerGuide(chosen,params.get('parcours'),params.get('pas'),params.get('commande'));return;
+    }
     if(params.get('learn')==='1'){
       if(!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)||!caps.markets?.some(m=>m.market_code===code)){main.textContent='Observation non autorisée.';return;}
       learnGuide(code);return;
@@ -1095,7 +1386,7 @@
     }
     if(params.has('observe')){
       if(!allowedReference(reference)||!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)){main.textContent='Observation non autorisée.';return;}
-      await observe(reference,code);return;
+      await observe(reference,code,params.get('etape'));return;
     }
   }
   if(window.parent===window)await loadList();

@@ -584,6 +584,7 @@ module.exports = {
       'dashboards/v44/bridge/post-navigation.js',
       'dashboards/v44/bridge/offer-approval.js',
       'dashboards/v44/bridge/global-access-admin.js',
+      'dashboards/v44/bridge/manager-assistant.js',
       'dashboards/v44/bridge/human-supplier-qualification.js',
       'dashboards/v44/bridge/offer-continuity.js',
       'dashboards/v43/v43-boot.js',

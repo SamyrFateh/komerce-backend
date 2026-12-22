@@ -296,13 +296,28 @@
       }
       const recipe=guidedRecipeUrl(role,destinations,contract.caps,contract.market?.());
       if (recipe) {
-        // Existing read-only recipe window; opened apart so the working post stays in place.
-        const link=doc.createElement('a');
-        link.dataset.v44GuidedRecipe='';
-        link.href=recipe;link.target='_blank';link.rel='noopener';
-        link.textContent='Recette guidée ↗';
-        // First group: visible without scrolling the menu.
-        (mainMenu.firstElementChild||mainMenu).append(link);
+        // Existing read-only guide; opened apart so the working post stays in place.
+        // Trades first, then the flows that cross them.
+        const section=doc.createElement('div');
+        section.dataset.v44PartnerJourneys='';
+        section.setAttribute('role','group');section.setAttribute('aria-label','Découvrir Komerce');
+        const caption=doc.createElement('div');caption.className='v44-post-sidebar-title';caption.textContent='Découvrir Komerce';
+        section.append(caption);
+        if (role==='market_operator' && contract.openAssistant) {
+          const play=doc.createElement('button');
+          play.type='button';play.dataset.v44PlayRecipe='';play.textContent='Jouer ma recette';
+          play.addEventListener('click',()=>contract.openAssistant());
+          section.append(play);
+        }
+        for (const [id,text] of partnerJourneys) {
+          const link=doc.createElement('a');
+          link.dataset.v44GuidedRecipe=id;
+          link.href=recipe.replace('parcours=postes','parcours='+id);link.target='_blank';link.rel='noopener';
+          link.textContent=text+' ↗';
+          section.append(link);
+        }
+        // Right after the first group: visible without scrolling the menu.
+        if(mainMenu.firstElementChild)mainMenu.firstElementChild.after(section);else mainMenu.append(section);
       }
       sidebar.append(heading,mainMenu,status);
     } else {
@@ -335,13 +350,14 @@
   }
   // Same authority as the recipe reader itself (records-read observationAllowed):
   // central admin, or a market manager holding operations.read on that market.
+  const partnerJourneys=[['postes','Postes et métiers'],['commande','Dérouler une commande'],['argent','Dérouler l’argent'],['invendus','Dérouler un invendu']];
   function guidedRecipeUrl(role, destinations, caps, market) {
     if(!destinations.includes('orders'))return null;
     const readable=(caps?.markets||[]).filter(row=>/^[A-Z]{2}$/.test(row.market_code)&&
       (role==='admin'&&caps.central===true||role==='market_operator'&&row.capabilities?.includes('operations.read'))).map(row=>row.market_code);
     if(!readable.length)return null;
     const selected=readable.includes(market)?market:readable.length===1?readable[0]:null;
-    return '/dashboards/v43/orders/index.html?v44_records=1&recette=1'+(selected?'&market='+selected:'');
+    return '/dashboards/v43/orders/index.html?parcours=postes'+(selected?'&market='+selected:'');
   }
   // Two presentation entry points, one existing server-authorized destination.
   function shippingStations(role,destinations){
@@ -355,7 +371,7 @@
     if(role==='finance')return ['post','operations','exceptions','history'].includes(financeGroup)?financeGroup:null;
     return null;
   }
-  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, guidedRecipeUrl, shippingStations, contextualEntry };
+  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, guidedRecipeUrl, partnerJourneys, shippingStations, contextualEntry };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44PostNavigation = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -24,6 +24,12 @@ Total output lines: 292
 **Responsable : Opus.** Demande du propriétaire. Lien dans le groupe Pilotage, vers le lecteur de recette existant (Commandes), pour l'admin central et les responsables de marché détenant `operations.read`. Aucun droit, route ou geste ajouté ; absent des autres postes et du mobile.
 - **Prochaine action :** contrôler comptes, droits et un produit achetable par marché sur le staging avant d'inviter les partenaires.
 
+## Menu partenaire « Découvrir Komerce » — 22/12/2026 (Opus)
+
+**Responsable : Opus.** Demande du propriétaire. Entrée par les postes et métiers (client, responsable de marché, responsable et agent du Hub, transitaire, relais, Finance), puis trois flux à dérouler poste par poste : commande (11 étapes), argent, invendu. Même menu pour le responsable de marché et l'admin. La page « Outils de recette » n'affiche plus la liste Commandes. Remplace le lien « Recette guidée ». Pages en lecture seule ; mêmes droits (`operations.read`). Outils G01–G12 conservés derrière « Outils de recette détaillés ». Absent du menu mobile.
+- **Assistant « Jouer ma recette » (responsable de marché) :** 15 étapes jouées dans les vrais écrans, constat et commentaire par étape, reprise dans le même navigateur, bilan à copier ou télécharger. Constats humains, non certifiants ; aucune écriture serveur par l'assistant.
+- **Prochaine action :** confirmer les comptes de MM. Baleba (CM) et Koyamba (CG), puis les inviter.
+
 ## Page Utilisateurs au style V44 — 22/12/2026 (Opus)
 
 **Responsable : Opus.** Demande du propriétaire (page Utilisateurs). Carte et grille canoniques, comptes regroupés par état avec e-mail, un seul bouton selon l'état du compte. Fiche, profil, mot de passe, anonymisation, affectations et invitation : même grille de saisie. API, droits, confirmations et relectures serveur inchangés.
