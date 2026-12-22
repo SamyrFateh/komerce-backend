@@ -124,8 +124,10 @@ module.exports = {
       'css/mobile-money.css',
     ],
     tests: [
+      'tests/unit/cash-custody-service.test.js',
+      'tests/unit/market-payment-account-service.test.js',
       'tests/unit/stripe-golden-p4.test.js',
-      'tests/unit/market-payment-accounts.test.js',
+      'tests/unit/admin-market-payment-accounts.test.js',
       'tests/unit/market-payment-collection-gate.test.js',
       'tests/unit/market-delegation-payment-accounts.test.js',
       'tests/unit/isweep-transactional-flows.test.js',
@@ -226,6 +228,11 @@ module.exports = {
   },
   contract: {
     exposes: [
+      "POST /api/admin/market-payment-accounts/:accountId/status",
+      "POST /api/admin/market-payment-accounts/:accountId/verify",
+      "GET /api/admin/market-payment-accounts/markets/:marketCode",
+      "POST /api/admin/market-payment-accounts/markets/:marketCode",
+      "GET /api/market-delegation/markets/:marketCode/payment-accounts",
       'POST /api/payments/stripe/intent',
       'POST /api/payments/paypal/webhook',
       'POST /api/payments/cash/confirm',

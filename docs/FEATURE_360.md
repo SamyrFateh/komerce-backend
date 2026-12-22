@@ -210,13 +210,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 38 fichier(s) déclaré(s), boutique: 5 fichier(s)
+**Implementation** : 40 fichier(s) déclaré(s), boutique: 5 fichier(s)
   - boutique : 3
   - migrations : 4
   - routes : 4
   - scripts : 1
   - services : 8
-  - tests : 16
+  - tests : 18
   - utils : 2
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="auth-identity"]_
@@ -424,7 +424,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Owns** : `boutique_categories`, `boutique_subcategories`, `catalog_enrichment_runs`, `catalog_field_overrides`, `catalog_field_sync_state`, `catalog_media`, `catalog_media_recovery_audit`, `catalog_media_visual_fr_reviews`, `catalog_product_quality_notes`, `catalog_product_sale_holds`, `catalog_publication_decision_audit`, `catalog_stock_sync_state`, `catalog_taxonomy_audit`, `catalog_terminology_reference`, `product_attributes`, `product_content_profile`, `product_content_sections`, `product_market_exposure`, `product_sku_media`, `product_skus`, `product_variants`, `products`, `supplier_catalog_import_rejections`, `supplier_catalog_imports`, `supplier_catalog_sync_checkpoints`, `supplier_oauth_connections`
 **Writes (not owner)** : `sourcing_candidates` (writer-not-owner)
 
-**Exposes** : 10 internal API(s), 47 HTTP interface(s)
+**Exposes** : 10 internal API(s), 57 HTTP interface(s)
   - `applyPrice` (services/catalog-product-mutation-service.js) — resolved
   - `bulkAssignSourcingRail` (services/catalog-product-mutation-service.js) — resolved
   - `createDraftFromSourcingCandidate` (services/product-admin-service.js) — resolved
@@ -452,7 +452,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 461 fichier(s) déclaré(s), boutique: 33 fichier(s)
+**Implementation** : 468 fichier(s) déclaré(s), boutique: 33 fichier(s)
   - boutique : 39
   - ci : 25
   - config : 1
@@ -464,7 +464,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
   - schemas : 5
   - scripts : 35
   - services : 89
-  - tests : 212
+  - tests : 219
   - utils : 1
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="catalog"]_
@@ -494,7 +494,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Owns** : `customs_categories`, `customs_shipment_fees`, `customs_shipment_parcel_events`, `customs_shipment_parcels`, `customs_shipments`
 **Writes (not owner)** : `order_item_real_cost_allocations` (writer-not-owner)
 
-**Exposes** : 0 internal API(s), 20 HTTP interface(s)
+**Exposes** : 0 internal API(s), 24 HTTP interface(s)
 
 **Consumes** : auth (DECLARED_AND_OBSERVED), catalog (DECLARED_AND_OBSERVED), documents (DECLARED_AND_OBSERVED), economic-engine (DECLARED_AND_OBSERVED), infrastructure (DECLARED_AND_OBSERVED), logistics (DECLARED_AND_OBSERVED), market (DECLARED_AND_OBSERVED), orders (DECLARED_AND_OBSERVED)
 **Consumed by** : admin-dashboard (DECLARED_AND_OBSERVED), catalog (DECLARED_AND_OBSERVED), dashboard (DECLARED_AND_OBSERVED), documents (DECLARED_AND_OBSERVED), economic-engine (DECLARED_AND_OBSERVED), infrastructure (DECLARED_AND_OBSERVED), logistics (DECLARED_AND_OBSERVED), orders (DECLARED_AND_OBSERVED), sourcing (DECLARED_AND_OBSERVED)
@@ -591,7 +591,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Owns** : `customs_shipment_holds`, `order_incidents`, `partners`
 **Writes (not owner)** : `basket_items` (writer-not-owner), `baskets` (writer-not-owner), `invoices` (writer-not-owner), `order_comments` (writer-not-owner), `order_items` (writer-not-owner), `order_status_history` (writer-not-owner), `orders` (writer-not-owner), `parcel_items` (writer-not-owner), `parcels` (writer-not-owner), `products` (writer-not-owner), `recipients` (writer-not-owner), `relais` (writer-not-owner), `scan_events` (writer-not-owner), `sms_log` (writer-not-owner), `wallet_consumptions` (writer-not-owner), `wallet_credit_lots` (writer-not-owner), `wallet_transactions` (writer-not-owner), `wallets` (writer-not-owner)
 
-**Exposes** : 0 internal API(s), 107 HTTP interface(s)
+**Exposes** : 0 internal API(s), 218 HTTP interface(s)
 
 **Consumes** : auth (DECLARED_AND_OBSERVED), auth-identity (DECLARED_AND_OBSERVED), business-rules (DECLARED_AND_OBSERVED), catalog (DECLARED_AND_OBSERVED), customs (DECLARED_AND_OBSERVED), decision-signals (DECLARED_AND_OBSERVED), documents (DECLARED_AND_OBSERVED), economic-engine (DECLARED_AND_OBSERVED), external-provider-contracts (DECLARED_AND_OBSERVED), incident-management (DECLARED_AND_OBSERVED), infrastructure (DECLARED_AND_OBSERVED), inventory (DECLARED_AND_OBSERVED), local-stock (DECLARED_AND_OBSERVED), logistics (DECLARED_AND_OBSERVED), market (DECLARED_AND_OBSERVED), market-autonomy (DECLARED_AND_OBSERVED), market-control-plane (DECLARED_AND_OBSERVED), market-delegation (DECLARED_AND_OBSERVED), notifications (DECLARED_AND_OBSERVED), orders (DECLARED_AND_OBSERVED), payments (DECLARED_AND_OBSERVED), purchasing (DECLARED_AND_OBSERVED), refunds (DECLARED_AND_OBSERVED), shared-cart (DECLARED_AND_OBSERVED), sourcing (DECLARED_AND_OBSERVED), supplier-connectivity (DECLARED_AND_OBSERVED), wallet (DECLARED_AND_OBSERVED)
 **Consumed by** : admin-dashboard (DECLARED_AND_OBSERVED), decision-signals (DECLARED_AND_OBSERVED), economic-engine (DECLARED_AND_OBSERVED), infrastructure (DECLARED_AND_OBSERVED), logistics (DECLARED_AND_OBSERVED), market-control-plane (DECLARED_AND_OBSERVED), market-delegation (DECLARED_AND_OBSERVED), orders (DECLARED_AND_OBSERVED), purchasing (DECLARED_AND_OBSERVED), settlement (DECLARED_AND_OBSERVED), sourcing (DECLARED_AND_OBSERVED)
@@ -606,13 +606,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 742 fichier(s) déclaré(s)
+**Implementation** : 750 fichier(s) déclaré(s)
   - dash : 357
   - middleware : 1
   - migrations : 3
   - routes : 29
   - services : 48
-  - tests : 304
+  - tests : 312
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="dashboard"]_
 
@@ -704,7 +704,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Owns** : `invoices`, `transaction_documents`
 
-**Exposes** : 0 internal API(s), 11 HTTP interface(s)
+**Exposes** : 0 internal API(s), 12 HTTP interface(s)
 
 **Consumes** : auth (DECLARED_AND_OBSERVED), auth-identity (DECLARED_AND_OBSERVED), catalog (DECLARED_AND_OBSERVED), customs (DECLARED_AND_OBSERVED), infrastructure (DECLARED_AND_OBSERVED), logistics (DECLARED_AND_OBSERVED), market (DECLARED_AND_OBSERVED), market-delegation (DECLARED_AND_OBSERVED), notifications (DECLARED_AND_OBSERVED), orders (DECLARED_AND_OBSERVED), refunds (DECLARED_AND_OBSERVED), wallet (DECLARED_AND_OBSERVED)
 **Consumed by** : admin-dashboard (DECLARED_AND_OBSERVED), auth-identity (DECLARED_AND_OBSERVED), customs (DECLARED_AND_OBSERVED), dashboard (DECLARED_AND_OBSERVED), logistics (DECLARED_AND_OBSERVED), orders (DECLARED_AND_OBSERVED), payments (DECLARED_AND_OBSERVED), platform-ops (DECLARED_AND_OBSERVED), purchasing (DECLARED_AND_OBSERVED), refunds (DECLARED_AND_OBSERVED), wallet (DECLARED_AND_OBSERVED)
@@ -774,7 +774,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Owns** : `charges`, `competitor_prices`, `cost_benchmarks`, `cost_component_events`, `cost_component_market_override_events`, `cost_component_market_overrides`, `cost_components`, `economic_cost_budget_revisions`, `economic_cost_centers`, `economic_cost_commitment_movements`, `economic_cost_commitments`, `economic_cost_families`, `economic_cost_posts`, `economic_cost_resources`, `economic_group_period_closures`, `economic_risk_cost_events`, `economic_risk_watermark_events`, `economic_sku_rail_selection_events`, `economic_snapshots`, `economic_structure_cost_events`, `exchange_rates`, `finance_config`, `financial_movement_documents`, `financial_movements`, `international_n1_reconciliations`, `local_stock_economic_lot_lines`, `local_stock_economic_lots`, `market_cost_attributions`, `market_price_observation_events`, `market_price_observations`, `order_cost_entry_events`, `order_item_real_cost_allocations`, `price_history`, `pricing_category_dims`, `pricing_category_taxes`, `pricing_components`, `pricing_market_decision_policy_events`, `pricing_matrices_audit`, `pricing_maturity_disposition_events`, `pricing_strategies`, `pricing_strategy_history`, `risk_provisions`
 **Writes (not owner)** : `orders` (writer-not-owner)
 
-**Exposes** : 3 internal API(s), 131 HTTP interface(s)
+**Exposes** : 3 internal API(s), 159 HTTP interface(s)
   - `getCostReferenceReadiness` (services/economic-cost-reference-service.js) — resolved
   - `recommend` (services/pricing-engine.js) — resolved
   - `recordProductPriceChange` (services/economic-price-audit-service.js) — resolved
@@ -792,13 +792,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 246 fichier(s) déclaré(s)
+**Implementation** : 254 fichier(s) déclaré(s)
   - dash : 6
   - middleware : 1
   - migrations : 42
   - routes : 13
   - services : 65
-  - tests : 116
+  - tests : 124
   - utils : 3
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="economic-engine"]_
@@ -984,7 +984,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Owns** : `outbox_events`, `physical_outcome_receipts`, `schema_migrations`
 **Writes (not owner)** : `charges` (writer-not-owner), `economic_snapshots` (writer-not-owner), `finance_config` (writer-not-owner), `pickup_print_tokens` (writer-not-owner), `pickup_reveal_codes` (writer-not-owner), `revoked_tokens` (writer-not-owner), `users` (writer-not-owner)
 
-**Exposes** : 12 internal API(s), 4 HTTP interface(s)
+**Exposes** : 12 internal API(s), 6 HTTP interface(s)
   - `null` (bootstrap/*) — resolved
   - `null` (middleware/error-handler.js) — resolved
   - `null` (middleware/rate-limit.js) — resolved
@@ -1011,7 +1011,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Architectural debt** (1) :
 - `DECLARED_NOT_OBSERVED` (low) — contract.consumes déclare "supplier-connectivity" — aucune preuve O5 (ni DECLARED_AND_OBSERVED, ni OBSERVED_UNDECLARED)
 
-**Implementation** : 418 fichier(s) déclaré(s)
+**Implementation** : 419 fichier(s) déclaré(s)
   - assets : 33
   - bootstrap : 10
   - ci : 27
@@ -1021,7 +1021,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
   - middleware : 7
   - migrations : 9
   - routes : 1
-  - scripts : 121
+  - scripts : 122
   - services : 4
   - tests : 111
   - utils : 5
@@ -1254,7 +1254,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Owns** : `carriers`, `hub_box_bags`, `hub_box_custody_scans`, `hub_custody_events`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `hub_scan_label_box_scans`, `hub_scan_labels`, `hub_supplier_receipt_check_lines`, `hub_supplier_receipt_checks`, `hub_supplier_return_attestations`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `parcel_items`, `parcels`, `pickup_code_generations`, `pickup_collect_failures`, `pickup_print_tokens`, `pickup_reveal_codes`, `pickup_verify_attempts`, `product_sku_physical_codes`, `relais`, `relay_product_return_receipts`, `scan_events`, `scans`, `shipments`
 **Writes (not owner)** : `order_items` (writer-not-owner), `products` (writer-not-owner)
 
-**Exposes** : 32 internal API(s), 78 HTTP interface(s)
+**Exposes** : 32 internal API(s), 103 HTTP interface(s)
   - `addParcelItem` (services/parcel-item-mutation-service.js) — resolved
   - `addParcelItemTraced` (services/parcel-item-mutation-service.js) — resolved
   - `appendParcelShipmentInfo` (services/parcel-mutation-service.js) — resolved
@@ -1280,15 +1280,15 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 243 fichier(s) déclaré(s)
+**Implementation** : 257 fichier(s) déclaré(s)
   - boutique : 2
   - dash : 5
   - docs : 8
   - middleware : 1
   - migrations : 18
   - routes : 19
-  - services : 68
-  - tests : 119
+  - services : 65
+  - tests : 136
   - utils : 3
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="logistics"]_
@@ -1536,7 +1536,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Owns** : `market_delivery_attestations`
 
-**Exposes** : 11 internal API(s), 7 HTTP interface(s)
+**Exposes** : 11 internal API(s), 14 HTTP interface(s)
   - `central()`  — documented-signature-no-file
   - `completeMarketTimezone()`  — documented-signature-no-file
   - `computeGaps()`  — documented-signature-no-file
@@ -1563,11 +1563,11 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Architectural debt** (1) :
 - `DECLARED_NOT_OBSERVED` (low) — contract.consumes déclare "providers-services" — aucune preuve O5 (ni DECLARED_AND_OBSERVED, ni OBSERVED_UNDECLARED)
 
-**Implementation** : 20 fichier(s) déclaré(s)
+**Implementation** : 21 fichier(s) déclaré(s)
   - routes : 1
   - scripts : 2
   - services : 5
-  - tests : 12
+  - tests : 13
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="market-control-plane"]_
 
@@ -1688,7 +1688,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Owns** : `assignment_capability_ceiling`, `assignment_memberships`, `capability_registry`, `ceiling_template_capabilities`, `ceiling_templates`, `client_requests`, `market_cash_control_policies`, `market_delegation_audit`, `market_operating_assignments`, `market_team_invitations`, `membership_capabilities`
 
-**Exposes** : 35 internal API(s), 52 HTTP interface(s)
+**Exposes** : 35 internal API(s), 72 HTTP interface(s)
   - `acceptInvitation` (services/market-delegation-team-service.js) — resolved
   - `addMembership` (services/market-delegation-service.js) — resolved
   - `attachMarketDelegatedRoleFor` (middleware/require-market-delegated-role.js) — resolved
@@ -1714,7 +1714,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 134 fichier(s) déclaré(s)
+**Implementation** : 145 fichier(s) déclaré(s)
   - config : 1
   - docs : 2
   - middleware : 5
@@ -1722,7 +1722,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
   - routes : 18
   - scripts : 2
   - services : 25
-  - tests : 57
+  - tests : 68
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="market-delegation"]_
 
@@ -1859,11 +1859,11 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 53 fichier(s) déclaré(s), boutique: 6 fichier(s)
+**Implementation** : 54 fichier(s) déclaré(s), boutique: 6 fichier(s)
   - migrations : 6
   - routes : 4
   - services : 16
-  - tests : 25
+  - tests : 26
   - utils : 2
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="notifications"]_
@@ -1915,7 +1915,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Owns** : `customs_history`, `disputes`, `order_checkout_idempotency`, `order_comments`, `order_delivery_waves`, `order_item_cost_imputations`, `order_items`, `order_reference_unit_labels`, `order_reference_unit_receipts`, `order_reference_units`, `order_reference_v2_cursors`, `order_status_history`, `orders`, `pickup_client_session_items`, `pickup_client_sessions`, `recipients`, `relay_return_compensations`, `sms_log`
 **Writes (not owner)** : `scans` (writer-not-owner), `signals` (writer-not-owner)
 
-**Exposes** : 30 internal API(s), 27 HTTP interface(s)
+**Exposes** : 30 internal API(s), 42 HTTP interface(s)
   - `appendOrderNote` (services/order-mutation-service.js) — resolved
   - `backfillRoutingFields` (services/order-mutation-service.js) — resolved
   - `checkoutCart` (public/boutique/js/b-checkout.js) — resolved
@@ -1942,12 +1942,12 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Architectural debt** (1) :
 - `DECLARED_NOT_OBSERVED` (low) — contract.consumes déclare "market-control-plane" — aucune preuve O5 (ni DECLARED_AND_OBSERVED, ni OBSERVED_UNDECLARED)
 
-**Implementation** : 125 fichier(s) déclaré(s), boutique: 20 fichier(s)
+**Implementation** : 129 fichier(s) déclaré(s), boutique: 20 fichier(s)
   - boutique : 3
   - migrations : 3
   - routes : 11
   - services : 36
-  - tests : 71
+  - tests : 75
   - utils : 1
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="orders"]_
@@ -1995,7 +1995,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Owns** : `cash_collections`, `cash_confirmation_controls`, `cash_custody_losses`, `cash_custody_receipts`, `cash_deposit_allocations`, `cash_deposits`, `market_cash_destinations`, `market_central_collection_modes`, `market_payment_accounts`, `market_payment_providers`, `mobile_money_transactions`, `paypal_events_processed`, `stripe_events_processed`
 **Writes (not owner)** : `finance_operation_closures` (writer-not-owner)
 
-**Exposes** : 0 internal API(s), 25 HTTP interface(s)
+**Exposes** : 0 internal API(s), 30 HTTP interface(s)
 
 **Consumes** : auth (DECLARED_AND_OBSERVED), auth-identity (DECLARED_AND_OBSERVED), business-rules (DECLARED_AND_OBSERVED), documents (DECLARED_AND_OBSERVED), incident-management (DECLARED_AND_OBSERVED), infrastructure (DECLARED_AND_OBSERVED), logistics (DECLARED_AND_OBSERVED), loyalty (DECLARED_AND_OBSERVED), market (DECLARED_AND_OBSERVED), market-delegation (DECLARED_AND_OBSERVED), notifications (DECLARED_AND_OBSERVED), orders (DECLARED_AND_OBSERVED), platform-ops (DECLARED_AND_OBSERVED), purchasing (DECLARED_AND_OBSERVED), refunds (DECLARED_AND_OBSERVED)
 **Consumed by** : admin-dashboard (DECLARED_AND_OBSERVED), dashboard (DECLARED_AND_OBSERVED), decision-signals (DECLARED_AND_OBSERVED), infrastructure (DECLARED_AND_OBSERVED), logistics (DECLARED_AND_OBSERVED), market-control-plane (DECLARED_AND_OBSERVED), market-delegation (DECLARED_AND_OBSERVED), orders (DECLARED_AND_OBSERVED), refunds (DECLARED_AND_OBSERVED)
@@ -2010,13 +2010,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 93 fichier(s) déclaré(s), boutique: 6 fichier(s)
+**Implementation** : 95 fichier(s) déclaré(s), boutique: 6 fichier(s)
   - boutique : 4
   - migrations : 11
   - routes : 7
   - scripts : 1
   - services : 25
-  - tests : 45
+  - tests : 47
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="payments"]_
 
@@ -2291,7 +2291,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Owns** : `hub_authorization_grants`, `manual_purchase_executions`, `product_suppliers`, `provider_health_hourly`, `provider_health_state`, `purchase_lines`, `purchase_order_authorizations`, `purchase_order_stage_notes`, `purchase_orders`, `purchase_variance_decisions`, `purchasing_retry_state`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`, `supplier_execution_payments`, `supplier_payment_settlements`, `suppliers`
 **Writes (not owner)** : `finance_operation_closures` (writer-not-owner)
 
-**Exposes** : 14 internal API(s), 25 HTTP interface(s)
+**Exposes** : 14 internal API(s), 45 HTTP interface(s)
   - `adaptShippingRate` (services/suppliers/allegro-shipping-capability-adapter.js) — resolved
   - `compareLegacyCanonicalUnit` (services/suppliers/canonical-unit-cutover-comparison.js) — resolved
   - `confirmGroupedPurchaseOrder` (services/purchasing-engagement-service.js) — resolved
@@ -2317,12 +2317,12 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 200 fichier(s) déclaré(s)
+**Implementation** : 206 fichier(s) déclaré(s)
   - migrations : 21
   - routes : 2
   - scripts : 14
   - services : 61
-  - tests : 102
+  - tests : 108
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="purchasing"]_
 
@@ -2436,10 +2436,10 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 49 fichier(s) déclaré(s)
+**Implementation** : 51 fichier(s) déclaré(s)
   - migrations : 3
   - services : 13
-  - tests : 28
+  - tests : 30
   - utils : 5
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="refunds"]_
@@ -2649,7 +2649,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Owns** : `catalog_global_access_grants`, `dashboard_global_access_grants`, `decision_signal_global_access_grants`, `import_runtime_item_events`, `import_runtime_runs`, `pricing_global_access_grants`, `provider_credentials`, `sourcing_candidate_events`, `sourcing_candidates`, `sourcing_canonical_entities`, `sourcing_canonical_entity_refs`, `sourcing_captures`, `sourcing_global_access_grants`, `sourcing_match_proposals`, `sourcing_observation_evidence`, `sourcing_observations`, `sourcing_provider_control_events`, `sourcing_resolution_bindings`, `sourcing_resolution_decisions`, `sourcing_source_provides`, `sourcing_source_requests`, `sourcing_sources`, `supplier_commercial_category_mappings`, `supplier_offer_continuity_approvals`, `supplier_offer_continuity_policies`
 
-**Exposes** : 24 internal API(s), 30 HTTP interface(s)
+**Exposes** : 24 internal API(s), 66 HTTP interface(s)
   - `applyCanonicalSourceReadSeam` (services/catalog-product-read-cutover-trial.js) — resolved
   - `archiveMissingCandidatesFromCatalogImport` (services/sourcing-candidate-import-service.js) — resolved
   - `buildFinalAuthoritySnapshot` (services/sourcing-integrity-service.js) — resolved
@@ -2675,13 +2675,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 139 fichier(s) déclaré(s)
+**Implementation** : 146 fichier(s) déclaré(s)
   - middleware : 1
   - migrations : 16
   - routes : 2
   - scripts : 8
   - services : 44
-  - tests : 68
+  - tests : 75
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="sourcing"]_
 

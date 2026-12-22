@@ -156,6 +156,10 @@ module.exports = {
 
   contract: {
     exposes: [
+      "GET /api/admin/customs-shipments/:id/fees",
+      "POST /api/admin/customs-shipments/:id/fees",
+      "POST /api/admin/customs-shipments/:id/parcels",
+      "POST /api/admin/customs-shipments/:id/parcels/remove",
       'GET /api/admin/customs-shipments',
       // Rapatriées depuis le route-registry (audit 2026-07-06, lot interface-inverse)
       // — routes réelles câblées via bootstrap/api-routes.js, jamais déclarées jusqu'ici.

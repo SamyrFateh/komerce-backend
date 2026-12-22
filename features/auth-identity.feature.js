@@ -103,6 +103,8 @@ module.exports = {
       'migrations/368_internal_account_activation.sql',
     ],
       tests: [
+      'tests/unit/credential-invitation-email.test.js',
+      'tests/unit/g6-staging-buyer-identity-guard-markets.test.js',
       'tests/unit/g6-staging-buyer-scoped-checkout.test.js',
       'tests/unit/l10-invite-e2e-identities.test.js',
       'tests/e2e-api/auth-identity.pickup-authorization-staging.e2e.test.js',

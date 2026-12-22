@@ -138,7 +138,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - boutique: 3
 - utils: 2
 - migrations: 4
-- tests: 16
+- tests: 18
 - tables owned (lifecycle): 5 — `revoked_tokens`, `users`, `otp_codes`, `credential_action_tokens`, `user_pickup_authorizations`
 - tables written: 5
 - interfaces exposed: 28
@@ -191,10 +191,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - routes: 7
 - boutique: 39
 - dash: 1
-- tests: 212
+- tests: 219
 - tables owned (lifecycle): 26 — `products`, `boutique_categories`, `boutique_subcategories`, `catalog_taxonomy_audit`, `catalog_field_overrides`, `catalog_terminology_reference`, `catalog_enrichment_runs`, `catalog_media`, `catalog_media_recovery_audit`, `product_skus`, `product_sku_media`, `product_variants`, `product_content_profile`, `product_content_sections`, `product_market_exposure`, `product_attributes`, `supplier_catalog_imports`, `supplier_catalog_sync_checkpoints`, `supplier_oauth_connections`, `catalog_field_sync_state`, `catalog_media_visual_fr_reviews`, `catalog_publication_decision_audit`, `catalog_product_sale_holds`, `catalog_product_quality_notes`, `catalog_stock_sync_state`, `supplier_catalog_import_rejections`
 - tables written: 27
-- interfaces exposed: 47
+- interfaces exposed: 57
 - internal APIs: 10
 - dependencies (consumes): 18 — external-provider-contracts, sourcing, notifications, auth-identity, platform-ops, infrastructure, business-rules, economic-engine, customs, market-autonomy, market, sourcing, supplier-connectivity, purchasing, logistics, shared-cart, auth, orders
 - consumers: 23 — auth-identity, customs, dashboard, documents, economic-engine, infrastructure, inventory, local-stock, logistics, market-autonomy, market-control-plane, market-delegation, market-operator-dashboard, orders, platform-ops, purchasing, recommendations, recommendations, refunds, shared-cart, sourcing, unsold-resolution, admin-dashboard
@@ -210,7 +210,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tests: 17
 - tables owned (lifecycle): 5 — `customs_categories`, `customs_shipment_parcels`, `customs_shipments`, `customs_shipment_fees`, `customs_shipment_parcel_events`
 - tables written: 6
-- interfaces exposed: 20
+- interfaces exposed: 24
 - internal APIs: 0
 - dependencies (consumes): 8 — catalog, orders, logistics, infrastructure, documents, auth, economic-engine, market
 - consumers: 9 — catalog, dashboard, documents, economic-engine, infrastructure, logistics, orders, sourcing, admin-dashboard
@@ -224,10 +224,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - routes: 29
 - migrations: 3
 - dash: 357
-- tests: 304
+- tests: 312
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
-- interfaces exposed: 107
+- interfaces exposed: 218
 - internal APIs: 0
 - dependencies (consumes): 28 — market-control-plane, shared-cart, incident-management, orders, infrastructure, payments, refunds, logistics, inventory, local-stock, economic-engine, wallet, auth, auth-identity, market-delegation, customs, documents, notifications, purchasing, supplier-connectivity, external-provider-contracts, business-rules, decision-signals, market, market-delegation, sourcing, catalog, market-autonomy
 - consumers: 12 — economic-engine, infrastructure, logistics, market-control-plane, market-delegation, market-operator-dashboard, orders, purchasing, settlement, sourcing, admin-dashboard, decision-signals
@@ -259,7 +259,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tests: 21
 - tables owned (lifecycle): 2 — `invoices`, `transaction_documents`
 - tables written: 2
-- interfaces exposed: 11
+- interfaces exposed: 12
 - internal APIs: 0
 - dependencies (consumes): 12 — logistics, catalog, auth, infrastructure, orders, customs, wallet, refunds, auth-identity, market, market-delegation, notifications
 - consumers: 11 — auth-identity, customs, dashboard, logistics, orders, payments, platform-ops, purchasing, refunds, wallet, admin-dashboard
@@ -274,10 +274,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - routes: 13
 - migrations: 42
 - dash: 6
-- tests: 116
+- tests: 124
 - tables owned (lifecycle): 42 — `order_item_real_cost_allocations`, `exchange_rates`, `charges`, `competitor_prices`, `cost_benchmarks`, `cost_component_events`, `cost_component_market_override_events`, `cost_component_market_overrides`, `cost_components`, `economic_risk_cost_events`, `economic_risk_watermark_events`, `economic_snapshots`, `economic_sku_rail_selection_events`, `economic_structure_cost_events`, `economic_group_period_closures`, `economic_cost_centers`, `economic_cost_families`, `economic_cost_resources`, `economic_cost_posts`, `economic_cost_budget_revisions`, `economic_cost_commitments`, `economic_cost_commitment_movements`, `finance_config`, `international_n1_reconciliations`, `financial_movements`, `financial_movement_documents`, `market_price_observations`, `market_price_observation_events`, `local_stock_economic_lots`, `local_stock_economic_lot_lines`, `price_history`, `pricing_category_dims`, `pricing_category_taxes`, `pricing_components`, `pricing_matrices_audit`, `pricing_market_decision_policy_events`, `pricing_maturity_disposition_events`, `pricing_strategies`, `pricing_strategy_history`, `risk_provisions`, `market_cost_attributions`, `order_cost_entry_events`
 - tables written: 43
-- interfaces exposed: 131
+- interfaces exposed: 159
 - internal APIs: 3
 - dependencies (consumes): 18 — market-control-plane, sourcing, local-stock, refunds, platform-ops, customs, business-rules, auth-identity, market, market-autonomy, market-delegation, infrastructure, logistics, catalog, auth, dashboard, orders, loyalty
 - consumers: 16 — catalog, customs, dashboard, infrastructure, logistics, loyalty, market-autonomy, market-control-plane, market-delegation, orders, platform-ops, purchasing, refunds, sourcing, admin-dashboard, decision-signals
@@ -321,7 +321,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - validators: 1
 - bootstrap: 10
 - migrations: 9
-- scripts: 121
+- scripts: 122
 - docs: 61
 - ci: 27
 - assets: 33
@@ -331,7 +331,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tests: 111
 - tables owned (lifecycle): 3 — `schema_migrations`, `outbox_events`, `physical_outcome_receipts`
 - tables written: 10
-- interfaces exposed: 4
+- interfaces exposed: 6
 - internal APIs: 12
 - dependencies (consumes): 21 — sourcing, purchasing, supplier-connectivity, market, auth, auth-identity, catalog, customs, dashboard, economic-engine, inventory, logistics, market-delegation, notifications, platform-ops, orders, payments, recommendations, shared-cart, settlement, wallet
 - consumers: 34 — auth, auth-identity, auth-passkey, business-rules, catalog, customs, dashboard, documents, economic-engine, external-provider-contracts, incident-management, inventory, local-stock, logistics, loyalty, market, market-autonomy, market-control-plane, market-delegation, market-operator-dashboard, notifications, orders, payments, platform-ops, providers-services, purchasing, recommendations, refunds, settlement, shared-cart, sourcing, unsold-resolution, wallet, decision-signals
@@ -385,14 +385,14 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - migrations: 18
 - docs: 8
 - utils: 3
-- services: 68
+- services: 65
 - routes: 19
 - boutique: 2
 - dash: 5
-- tests: 119
+- tests: 136
 - tables owned (lifecycle): 32 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `hub_scan_labels`, `hub_scan_label_box_scans`, `hub_box_custody_scans`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
 - tables written: 34
-- interfaces exposed: 78
+- interfaces exposed: 103
 - internal APIs: 32
 - dependencies (consumes): 21 — sourcing, supplier-connectivity, customs, documents, incident-management, infrastructure, business-rules, economic-engine, orders, local-stock, auth, dashboard, auth-identity, catalog, notifications, payments, refunds, purchasing, loyalty, market, market-delegation
 - consumers: 23 — auth-identity, catalog, customs, dashboard, documents, economic-engine, incident-management, infrastructure, inventory, local-stock, market-control-plane, market-delegation, market-operator-dashboard, notifications, orders, payments, platform-ops, purchasing, recommendations, refunds, sourcing, admin-dashboard, decision-signals
@@ -448,10 +448,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - scripts: 2
 - services: 5
 - routes: 1
-- tests: 12
+- tests: 13
 - tables owned (lifecycle): 1 — `market_delivery_attestations`
 - tables written: 1
-- interfaces exposed: 7
+- interfaces exposed: 14
 - internal APIs: 11
 - dependencies (consumes): 15 — orders, market, market-delegation, providers-services, payments, logistics, dashboard, catalog, decision-signals, market-autonomy, economic-engine, sourcing, auth-identity, auth, infrastructure
 - consumers: 4 — dashboard, economic-engine, market-delegation, orders
@@ -467,10 +467,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - middleware: 5
 - services: 25
 - routes: 18
-- tests: 57
+- tests: 68
 - tables owned (lifecycle): 11 — `market_operating_assignments`, `assignment_memberships`, `membership_capabilities`, `assignment_capability_ceiling`, `market_cash_control_policies`, `capability_registry`, `client_requests`, `ceiling_templates`, `ceiling_template_capabilities`, `market_delegation_audit`, `market_team_invitations`
 - tables written: 11
-- interfaces exposed: 52
+- interfaces exposed: 72
 - internal APIs: 35
 - dependencies (consumes): 19 — notifications, decision-signals, local-stock, market, auth, auth-identity, infrastructure, logistics, catalog, providers-services, orders, settlement, economic-engine, market-autonomy, dashboard, payments, sourcing, market-control-plane, purchasing
 - consumers: 15 — dashboard, dashboard, documents, economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-operator-dashboard, notifications, orders, payments, settlement, unsold-resolution, decision-signals
@@ -492,7 +492,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 > Projeter une information essentielle dans l application avec acquittement propriétaire ; conserver les canaux sortants historiques séparés et best-effort.
 
-- tests: 25
+- tests: 26
 - migrations: 6
 - utils: 2
 - services: 16
@@ -513,10 +513,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 36
 - routes: 11
 - boutique: 3
-- tests: 71
+- tests: 75
 - tables owned (lifecycle): 18 — `order_items`, `orders`, `disputes`, `order_comments`, `order_item_cost_imputations`, `order_status_history`, `order_reference_units`, `recipients`, `sms_log`, `pickup_client_sessions`, `pickup_client_session_items`, `order_reference_unit_receipts`, `order_reference_unit_labels`, `customs_history`, `relay_return_compensations`, `order_delivery_waves`, `order_reference_v2_cursors`, `order_checkout_idempotency`
 - tables written: 20
-- interfaces exposed: 27
+- interfaces exposed: 42
 - internal APIs: 30
 - dependencies (consumes): 28 — sourcing, supplier-connectivity, dashboard, market-control-plane, market-delegation, platform-ops, infrastructure, decision-signals, decision-signals, incident-management, business-rules, wallet, economic-engine, logistics, catalog, market-autonomy, local-stock, market, purchasing, loyalty, payments, auth, auth-identity, customs, documents, notifications, refunds, shared-cart
 - consumers: 25 — auth-identity, catalog, customs, dashboard, documents, economic-engine, incident-management, infrastructure, inventory, logistics, loyalty, market-control-plane, market-delegation, market-operator-dashboard, notifications, payments, platform-ops, purchasing, recommendations, refunds, shared-cart, unsold-resolution, wallet, admin-dashboard, decision-signals
@@ -530,10 +530,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - routes: 7
 - migrations: 11
 - boutique: 4
-- tests: 45
+- tests: 47
 - tables owned (lifecycle): 13 — `market_payment_providers`, `market_central_collection_modes`, `cash_collections`, `cash_deposit_allocations`, `cash_deposits`, `market_cash_destinations`, `cash_confirmation_controls`, `mobile_money_transactions`, `paypal_events_processed`, `stripe_events_processed`, `cash_custody_losses`, `cash_custody_receipts`, `market_payment_accounts`
 - tables written: 14
-- interfaces exposed: 25
+- interfaces exposed: 30
 - internal APIs: 0
 - dependencies (consumes): 15 — auth-identity, incident-management, infrastructure, platform-ops, auth, refunds, documents, notifications, business-rules, orders, market, logistics, loyalty, purchasing, market-delegation
 - consumers: 9 — dashboard, infrastructure, logistics, market-control-plane, market-delegation, orders, refunds, admin-dashboard, decision-signals
@@ -593,10 +593,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - routes: 2
 - migrations: 21
 - scripts: 14
-- tests: 102
+- tests: 108
 - tables owned (lifecycle): 19 — `suppliers`, `purchase_lines`, `purchase_orders`, `product_suppliers`, `purchase_order_authorizations`, `hub_authorization_grants`, `purchase_order_stage_notes`, `supplier_execution_payments`, `supplier_payment_settlements`, `provider_health_hourly`, `provider_health_state`, `purchasing_retry_state`, `manual_purchase_executions`, `purchase_variance_decisions`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`
 - tables written: 20
-- interfaces exposed: 25
+- interfaces exposed: 45
 - internal APIs: 14
 - dependencies (consumes): 15 — documents, supplier-connectivity, external-provider-contracts, sourcing, catalog, infrastructure, orders, business-rules, auth, dashboard, market, economic-engine, notifications, incident-management, logistics
 - consumers: 11 — catalog, dashboard, infrastructure, logistics, market-delegation, orders, payments, platform-ops, refunds, sourcing, decision-signals
@@ -623,7 +623,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - utils: 5
 - migrations: 3
 - services: 13
-- tests: 28
+- tests: 30
 - tables owned (lifecycle): 7 — `refunds`, `refund_execution_intents`, `order_item_refund_reservations`, `local_item_refund_reservations`, `local_cash_refund_authorizations`, `local_cash_refund_payouts`, `local_mobile_refund_handoffs`
 - tables written: 7
 - interfaces exposed: 0
@@ -672,10 +672,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - scripts: 8
 - services: 44
 - routes: 2
-- tests: 68
+- tests: 75
 - tables owned (lifecycle): 25 — `sourcing_candidates`, `import_runtime_runs`, `pricing_global_access_grants`, `dashboard_global_access_grants`, `catalog_global_access_grants`, `decision_signal_global_access_grants`, `sourcing_global_access_grants`, `supplier_offer_continuity_policies`, `supplier_offer_continuity_approvals`, `sourcing_candidate_events`, `sourcing_sources`, `sourcing_provider_control_events`, `sourcing_source_provides`, `sourcing_captures`, `sourcing_observations`, `sourcing_observation_evidence`, `sourcing_canonical_entities`, `sourcing_canonical_entity_refs`, `sourcing_match_proposals`, `sourcing_resolution_decisions`, `sourcing_resolution_bindings`, `import_runtime_item_events`, `provider_credentials`, `sourcing_source_requests`, `supplier_commercial_category_mappings`
 - tables written: 25
-- interfaces exposed: 30
+- interfaces exposed: 66
 - internal APIs: 24
 - dependencies (consumes): 10 — logistics, notifications, supplier-connectivity, infrastructure, catalog, purchasing, economic-engine, customs, auth, dashboard
 - consumers: 11 — catalog, catalog, dashboard, economic-engine, infrastructure, logistics, market-control-plane, market-delegation, orders, purchasing, admin-dashboard
@@ -1053,6 +1053,16 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `PATCH /api/admin/rules/{id}` | business-rules | `routes/admin-rules.js` (resolved-owned) |
 | `POST /api/admin/rules/{id}/reset` | business-rules | `routes/admin-rules.js` (resolved-owned) |
 | `GET /api/admin/rules/audit` | business-rules | `routes/admin-rules.js` (resolved-owned) |
+| `POST /api/admin/catalog/approval-queue/{id}/media/{id}/visual-fr-review` | catalog | `routes/admin/catalog-approval.js` (resolved-owned) |
+| `GET /api/admin/catalog/approval-queue/{id}/visual-fr-proof` | catalog | `routes/admin/catalog-approval.js` (resolved-owned) |
+| `POST /api/admin/workspaces/catalog/approval/{id}/prepare-fr` | catalog | `routes/admin-catalog-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/catalog/approval/{id}/prepare-hub-default-sku` | catalog | `routes/admin-catalog-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/catalog/products/{id}/classify` | catalog | `routes/admin-catalog-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/catalog/products/{id}/media` | catalog | `routes/admin-catalog-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/catalog/products/{id}/quality` | catalog | `routes/admin-catalog-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/catalog/products/{id}/quality/{id}` | catalog | `routes/admin-catalog-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/catalog/products/{id}/recover-source-media` | catalog | `routes/admin-catalog-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/catalog/refinery/{id}/prepare-fr` | catalog | `routes/admin-catalog-workspace.js` (resolved-owned) |
 | `GET /api/products` | catalog | `routes/products.js` (resolved-owned) |
 | `GET /api/products/{id}` | catalog | `routes/products.js` (resolved-owned) |
 | `GET /api/products/{id}/detail` | catalog | `routes/catalog-product-detail.js` (resolved-owned) |
@@ -1100,6 +1110,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/integrations/aliexpress/oauth/refresh` | catalog | `routes/integrations-aliexpress.js` (resolved-owned) |
 | `GET /api/integrations/aliexpress/oauth/start` | catalog | `routes/integrations-aliexpress.js` (resolved-owned) |
 | `GET /api/integrations/aliexpress/status` | catalog | `routes/integrations-aliexpress.js` (resolved-owned) |
+| `GET /api/admin/customs-shipments/{id}/fees` | customs | `routes/admin-customs-shipments.js` (resolved-owned) |
+| `POST /api/admin/customs-shipments/{id}/fees` | customs | `routes/admin-customs-shipments.js` (resolved-owned) |
+| `POST /api/admin/customs-shipments/{id}/parcels` | customs | `routes/admin-customs-shipments.js` (resolved-owned) |
+| `POST /api/admin/customs-shipments/{id}/parcels/remove` | customs | `routes/admin-customs-shipments.js` (resolved-owned) |
 | `GET /api/admin/customs-shipments` | customs | `routes/admin-customs-shipments.js` (resolved-owned) |
 | `GET /api/admin/customs` | customs | `routes/admin/customs.js` (resolved-owned) |
 | `GET /api/admin/customs-categories` | customs | `routes/admin-customs-categories.js` (resolved-owned) |
@@ -1120,6 +1134,117 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/admin/customs-shipments/analytics/trends` | customs | `routes/admin-customs-shipments.js` (resolved-owned) |
 | `GET /api/admin/customs-shipments/rates/effective` | customs | `routes/admin-customs-shipments.js` (resolved-owned) |
 | `GET /api/admin/customs-shipments/status/pending` | customs | `routes/admin-customs-shipments.js` (resolved-owned) |
+| `POST /api/admin/dashboard/cache/clear` | dashboard | `routes/admin-dashboard.js` (resolved-owned) |
+| `GET /api/admin/dashboard/commerce` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
+| `GET /api/admin/dashboard/commerce/market/{id}` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
+| `GET /api/admin/dashboard/context` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
+| `GET /api/admin/dashboard/control-tower` | dashboard | `routes/admin-dashboard.js` (resolved-owned) |
+| `GET /api/admin/dashboard/costing` | dashboard | `routes/admin-dashboard.js` (resolved-owned) |
+| `GET /api/admin/dashboard/finance` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
+| `GET /api/admin/dashboard/finance/market/{id}` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
+| `GET /api/admin/dashboard/logistics` | dashboard | `routes/admin-dashboard.js` (resolved-owned) |
+| `GET /api/admin/dashboard/operations` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
+| `GET /api/admin/dashboard/operations/market/{id}` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
+| `GET /api/admin/dashboard/orders` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
+| `GET /api/admin/dashboard/orders/market/{id}` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
+| `GET /api/admin/dashboard/orders/rct1` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
+| `GET /api/admin/dashboard/unified` | dashboard | `routes/admin-dashboard.js` (resolved-owned) |
+| `GET /api/admin/dashboard/unified/market/{id}` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
+| `GET /api/admin/entities/checkout-observation/{id}` | dashboard | `routes/admin-order-360.js` (resolved-owned) |
+| `GET /api/admin/entities/golden-upstream` | dashboard | `routes/admin-order-360.js` (resolved-owned) |
+| `GET /api/admin/entities/orders/{id}/golden-evidence` | dashboard | `routes/admin-order-360.js` (resolved-owned) |
+| `GET /api/admin/entities/suppliers/{id}` | dashboard | `routes/admin-supplier-360.js` (resolved-owned) |
+| `GET /api/admin/providers/capabilities` | dashboard | `routes/admin-providers-capabilities.js` (resolved-owned) |
+| `DELETE /api/admin/users/{id}/catalog-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `POST /api/admin/users/{id}/catalog-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `DELETE /api/admin/users/{id}/dashboard-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `POST /api/admin/users/{id}/dashboard-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `DELETE /api/admin/users/{id}/decision-signal-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `POST /api/admin/users/{id}/decision-signal-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `DELETE /api/admin/users/{id}/pricing-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `POST /api/admin/users/{id}/pricing-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `POST /api/admin/users/{id}/resend-invitation` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `DELETE /api/admin/users/{id}/sourcing-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `POST /api/admin/users/{id}/sourcing-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `GET /api/admin/users/catalog-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `GET /api/admin/users/dashboard-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `GET /api/admin/users/decision-signal-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `GET /api/admin/users/pricing-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `GET /api/admin/users/sourcing-access` | dashboard | `routes/admin/users.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/custody/{id}/control` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/custody/{id}/receipt` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/custody/{id}/reversal` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/custody/losses` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/custody/losses/{id}/reversal` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/accounting/market/{id}/journal/{id}(summary|movements|documents|reconciliation)` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/bags` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/bags/{id}/close` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/bags/{id}/deposit` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/boxes` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/boxes/{id}/advance` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/boxes/{id}/bags` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/boxes/{id}/close` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/boxes/{id}/detach` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/boxes/{id}/fill` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/boxes/{id}/shipment` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/boxes/{id}/unfill` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/boxes/shipment` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/labels/articles/{id}/issue` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/labels/articles/{id}/pdf` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/labels/articles/{id}/print` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/labels/boxes/{id}/pdf` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/labels/boxes/{id}/print` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/labels/boxes/{id}/issue` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/labels/index` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/labels/resolve` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/orders/{id}/distribute` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/parcels/{id}/receive` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/relay-shipments` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/relay-shipments/{id}/bags/{id}` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/relay-shipments/{id}/receive` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/relay-shipments/{id}/task-lease` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/relay-shipments/{id}/task-lease` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/relay/boxes/scan` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/relay/labels/resolve` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/supply` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/supply/physical-code` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/operations/market/{id}/supply/receipts/{id}/quality` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/operations/market/{id}/supply/trace` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/customs/shipments/{id}/hold` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/customs/shipments/{id}/release` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/shipping-customs/market/{id}/international` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/shipping-customs/market/{id}/international/{id}` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/international/{id}/box-scan` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/international/{id}/costs` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/international/{id}/customs-amount` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/international/{id}/freight` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/international/{id}/link-customs` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/international/{id}/planned-departure` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/international/{id}/reconcile-costs` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/shipping-customs/market/{id}/international/{id}/task-lease` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/international/{id}/task-lease` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/international/{id}/tracking` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/shipping-customs/market/{id}/international/{id}/transition` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `GET /api/agent/action-center` | dashboard | `routes/agent-action-center.js` (resolved-owned) |
+| `POST /api/agent/action-center/{id}/acknowledge` | dashboard | `routes/agent-action-center.js` (resolved-owned) |
+| `POST /api/agent/action-center/{id}/snooze` | dashboard | `routes/agent-action-center.js` (resolved-owned) |
+| `GET /api/hub-dash/dubai` | dashboard | `routes/hub-dashboard.js` (resolved-owned) |
+| `POST /api/hub-dash/parcels/{id}/reassign-item` | dashboard | `routes/hub-dashboard.js` (resolved-owned) |
+| `GET /api/relay/incidents` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `GET /api/relay/local-cash-refunds` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `POST /api/relay/orders/{id}/items/{id}/local-cash-handoffs/{id}/confirm` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `POST /api/relay/orders/{id}/items/{id}/local-cash-handoffs/{id}/start` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `GET /api/relay/returns` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `POST /api/relay/returns` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `POST /api/relay/returns/{id}/compensation` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `GET /api/relay/returns/{id}/compensation-proposal` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `GET /api/relay/returns/eligible` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `POST /api/relay/returns/intake` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `POST /api/relay/returns/remarks` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `GET /api/relay/task-leases/{id}/{id}` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `POST /api/relay/task-leases/{id}/{id}` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `GET /api/relay/tracking` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
+| `POST /api/relay/tracking/{id}/identity` | dashboard | `routes/relay-dashboard.js` (resolved-owned) |
 | `GET /api/admin/dashboard` | dashboard | `routes/admin/dashboard.js` (resolved-owned) |
 | `GET /api/admin/dashboard/events` | dashboard | `routes/admin-dashboard-events.js` (resolved-owned) |
 | `GET /api/admin/demo/orders/{id}/timeline` | dashboard | `routes/admin/demo-order-flow.js` (resolved-owned) |
@@ -1227,6 +1352,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/admin/workspaces/shipping-customs/market/{id}/customs/shipments/{id}/declare` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
 | `POST /api/admin/workspaces/shipping-customs/market/{id}/customs/shipments/{id}/update` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
 | `POST /api/admin/workspaces/shipping-customs/market/{id}/parcels/{id}/confirm-transit` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `POST /api/admin/documents/reconcile` | documents | `routes/admin/documents.js` (resolved-owned) |
 | `GET /api/admin/communications` | documents | `routes/admin/documents.js` (resolved-owned) |
 | `GET /api/admin/communications/{id}/download` | documents | `routes/admin/documents.js` (resolved-owned) |
 | `GET /api/admin/documents` | documents | `routes/admin/documents.js` (resolved-owned) |
@@ -1238,6 +1364,34 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/invoices/{id}` | documents | `routes/invoices.js` (resolved-owned) |
 | `GET /api/invoices/{id}/json` | documents | `routes/invoices.js` (resolved-owned) |
 | `GET /api/invoices/{id}/download` | documents | `routes/invoices.js` (resolved-owned) |
+| `POST /api/admin/costing/monthly-fixed/{id}` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `GET /api/admin/costing/orders` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `POST /api/admin/costing/orders/{id}/lock-purchase` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `GET /api/admin/costing/orders/{id}/real-margin-shadow` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `GET /api/admin/costing/orders/{id}` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `POST /api/admin/costing/orders/{id}/manual-costs` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `POST /api/admin/costing/orders/{id}/manual-costs/{id}/correct` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `POST /api/admin/costing/orders/{id}/simulation-scope` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `POST /api/admin/costing/parcels/{id}/allocate` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `GET /api/admin/costing/products` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `GET /api/admin/costing/products/margin-steering` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `GET /api/admin/costing/real-margin-shadow` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `POST /api/admin/costing/recalibration-apply` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `GET /api/admin/costing/recalibration-proposal` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `GET /api/admin/costing/relais` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `POST /api/admin/costing/shipments/{id}/allocate` | economic-engine | `routes/admin-costing.js` (resolved-owned) |
+| `GET /api/admin/finance-config/fx-observations` | economic-engine | `routes/admin-finance-config.js` (resolved-owned) |
+| `POST /api/admin/finance-config/fx-observations` | economic-engine | `routes/admin-finance-config.js` (resolved-owned) |
+| `POST /api/admin/finance-config/fx-observations/{id}/approve` | economic-engine | `routes/admin-finance-config.js` (resolved-owned) |
+| `POST /api/admin/workspaces/pricing/market/{id}/decision-policy/preview` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/pricing/market/{id}/eco-journey` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/pricing/market/{id}/eco-validations` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/pricing/market/{id}/economic-p0-audit` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/pricing/market/{id}/products/{id}/forecast-preview` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/pricing/market/{id}/products/{id}/local-price/change-active` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/pricing/market/{id}/products/{id}/local-price/price-preview` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/pricing/market/{id}/structure-charges` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
+| `PATCH /api/admin/workspaces/pricing/market/{id}/structure-charges/{id}/description` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
 | `POST /api/pricing/recommend` | economic-engine | `routes/pricing.js` (resolved-owned) |
 | `GET /api/admin/workspaces/pricing` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
 | `POST /api/admin/workspaces/pricing/simulate` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
@@ -1369,6 +1523,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/admin/workspaces/pricing/structure-events/{id}/attributions` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
 | `POST /api/admin/workspaces/pricing/structure-events/{id}/attributions/reverse` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
 | `POST /api/admin/workspaces/pricing/structure-events/{id}/attributions/correct` | economic-engine | `routes/admin-pricing-workspace.js` (resolved-owned) |
+| `GET /api/public/markets` | infrastructure | `server.js` (resolved-owned) |
+| `GET /boutique/js/market-registry.js` | infrastructure | — (not-in-openapi-contract) |
 | `GET /api/health` | infrastructure | `server.js` (resolved-owned) |
 | `GET /api/public/config` | infrastructure | `server.js` (resolved-owned) |
 | `GET /webhook/authkey-whatsapp` | infrastructure | — (not-in-openapi-contract) |
@@ -1383,6 +1539,31 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/hub/inventory/stats` | inventory | `routes/inventory-api.js` (resolved-owned) |
 | `GET /api/local-stock/availability` | local-stock | `routes/local-stock.js` (resolved-owned) |
 | `GET /api/local-stock/checkout-preview` | local-stock | `routes/local-stock.js` (resolved-owned) |
+| `GET /api/hub/administration` | logistics | `routes/hub.js` (resolved-owned) |
+| `GET /api/hub/board` | logistics | `routes/hub.js` (resolved-owned) |
+| `DELETE /api/hub/box/{id}/shipment` | logistics | `routes/hub.js` (resolved-owned) |
+| `POST /api/hub/box/{id}/shipment` | logistics | `routes/hub.js` (resolved-owned) |
+| `GET /api/hub/director-todo` | logistics | `routes/hub.js` (resolved-owned) |
+| `GET /api/hub/dossier` | logistics | `routes/hub.js` (resolved-owned) |
+| `POST /api/hub/physical-codes/confirm` | logistics | `routes/hub.js` (resolved-owned) |
+| `GET /api/hub/physical-codes/resolve` | logistics | `routes/hub.js` (resolved-owned) |
+| `GET /api/hub/task-leases` | logistics | `routes/hub.js` (resolved-owned) |
+| `POST /api/hub/task-leases` | logistics | `routes/hub.js` (resolved-owned) |
+| `GET /api/hub/trace` | logistics | `routes/hub.js` (resolved-owned) |
+| `GET /api/pickup/client-session/{id}` | logistics | `routes/pickup-secret.js` (resolved-owned) |
+| `POST /api/pickup/client-session/{id}/cancel` | logistics | `routes/pickup-secret.js` (resolved-owned) |
+| `POST /api/pickup/client-session/{id}/confirm` | logistics | `routes/pickup-secret.js` (resolved-owned) |
+| `POST /api/pickup/client-session/{id}/scan` | logistics | `routes/pickup-secret.js` (resolved-owned) |
+| `POST /api/pickup/client-session/credential` | logistics | `routes/pickup-secret.js` (resolved-owned) |
+| `POST /api/pickup/client-session/open` | logistics | `routes/pickup-secret.js` (resolved-owned) |
+| `GET /api/pickup/client-session/relays` | logistics | `routes/pickup-secret.js` (resolved-owned) |
+| `POST /api/pickup/customer-regenerate/{id}` | logistics | `routes/pickup-secret.js` (resolved-owned) |
+| `GET /api/scan-terminal` | logistics | `routes/scan-terminal.js` (resolved-owned) |
+| `POST /api/scan-terminal` | logistics | `routes/scan-terminal.js` (resolved-owned) |
+| `POST /api/scan-terminal/logout` | logistics | `routes/scan-terminal.js` (resolved-owned) |
+| `POST /api/scan-terminal/pair` | logistics | `routes/scan-terminal.js` (resolved-owned) |
+| `GET /api/scan-terminal/pickup/{id}` | logistics | `routes/scan-terminal.js` (resolved-owned) |
+| `GET /api/scans/hub/receivable` | logistics | `routes/scans.js` (resolved-owned) |
 | `POST /api/v2/parcels/{id}/scan` | logistics | `routes/parcel-api-v2/scans.js` (resolved-owned) |
 | `GET /api/tracking/{id}` | logistics | `routes/tracking.js` (resolved-owned) |
 | `GET /api/carriers` | logistics | `routes/carriers.js` (resolved-owned) |
@@ -1473,6 +1654,13 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `PUT /api/loyalty/tiers/{id}` | loyalty | `routes/loyalty.js` (resolved-owned) |
 | `POST /api/loyalty/recalculate/{id}` | loyalty | `routes/loyalty.js` (resolved-owned) |
 | `POST /api/loyalty/recalculate-all` | loyalty | `routes/loyalty.js` (resolved-owned) |
+| `POST /api/admin/markets/{id}/assignment/replace-lead` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
+| `POST /api/admin/markets/{id}/assignment/status` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
+| `POST /api/admin/markets/{id}/delivery-attestations` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
+| `POST /api/admin/markets/{id}/delivery-attestations/{id}/revoke` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
+| `GET /api/admin/markets/{id}/exit-readiness` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
+| `GET /api/admin/markets/{id}/transport-sale-rates` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
+| `PUT /api/admin/markets/{id}/transport-sale-rates/{id}` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
 | `POST /api/admin/markets` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
 | `POST /api/admin/markets/{id}/lifecycle` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
 | `PUT /api/admin/markets/{id}/storefront` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
@@ -1480,6 +1668,26 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/admin/markets` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
 | `GET /api/admin/markets/central-authority` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
 | `GET /api/admin/markets/{id}/control-plane` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
+| `GET /api/market-delegation/catalog/authorized-markets` | market-delegation | `routes/market-delegation-catalog.js` (resolved-owned) |
+| `GET /api/market-delegation/central/team-matrix` | market-delegation | `routes/market-delegation-team.js` (resolved-owned) |
+| `POST /api/market-delegation/management/recovery/cancel` | market-delegation | `routes/market-delegation-management-recovery.js` (resolved-owned) |
+| `GET /api/market-delegation/markets/{id}/cash-custody` | market-delegation | `routes/market-delegation-cash-control.js` (resolved-owned) |
+| `POST /api/market-delegation/markets/{id}/cash-custody/destinations` | market-delegation | `routes/market-delegation-cash-control.js` (resolved-owned) |
+| `POST /api/market-delegation/markets/{id}/cash-custody/destinations/{id}/{id}` | market-delegation | `routes/market-delegation-cash-control.js` (resolved-owned) |
+| `GET /api/market-delegation/markets/{id}/clients` | market-delegation | `routes/market-delegation-client.js` (resolved-owned) |
+| `GET /api/market-delegation/markets/{id}/clients/{id}` | market-delegation | `routes/market-delegation-client.js` (resolved-owned) |
+| `GET /api/market-delegation/markets/{id}/config` | market-delegation | `routes/market-delegation-market-config.js` (resolved-owned) |
+| `GET /api/market-delegation/markets/{id}/cost-statement` | market-delegation | `routes/market-delegation-cost-statement.js` (resolved-owned) |
+| `GET /api/market-delegation/markets/{id}/customs-shipments` | market-delegation | `routes/market-delegation-customs.js` (resolved-owned) |
+| `POST /api/market-delegation/markets/{id}/local-offer/physical-offers` | market-delegation | `routes/market-delegation-local-offer.js` (resolved-owned) |
+| `GET /api/market-delegation/markets/{id}/network/relais-agents` | market-delegation | `routes/market-delegation-network.js` (resolved-owned) |
+| `POST /api/market-delegation/markets/{id}/network/relais/{id}/agents` | market-delegation | `routes/market-delegation-network.js` (resolved-owned) |
+| `POST /api/market-delegation/markets/{id}/network/relais/{id}/agents/invite` | market-delegation | `routes/market-delegation-network.js` (resolved-owned) |
+| `GET /api/market-delegation/session/capabilities` | market-delegation | `routes/market-delegation-session.js` (resolved-owned) |
+| `GET /api/markets/{id}/local-stock` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `PUT /api/markets/{id}/local-stock/{id}/exposure` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `POST /api/markets/{id}/local-stock/receipts` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `GET /api/markets/{id}/local-stock/receipts/{id}` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
 | `GET /api/client-requests` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `POST /api/client-requests` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `GET /api/client-requests/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
@@ -1538,6 +1746,21 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/auth/me/notifications/{id}/ack` | notifications | `routes/client-notifications.js` (resolved-owned) |
 | `GET /webhook/meta-whatsapp` | notifications | `routes/meta-whatsapp.js` (resolved-owned) |
 | `POST /webhook/meta-whatsapp` | notifications | `routes/meta-whatsapp.js` (resolved-owned) |
+| `POST /api/admin/orders/{id}/items/{id}/local-refund-reservations` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `POST /api/admin/orders/{id}/items/{id}/local-refund-reservations/{id}/authorize-cash` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `POST /api/admin/orders/{id}/items/{id}/local-refund-reservations/{id}/manual-mobile/{id}` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `POST /api/admin/orders/{id}/items/{id}/n27-remnant-reservations` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `POST /api/admin/orders/{id}/items/{id}/refund-reservations` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `POST /api/admin/orders/{id}/items/{id}/refund-reservations/{id}/execute` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `POST /api/admin/orders/{id}/items/{id}/refund-reservations/{id}/reconcile` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `GET /api/admin/orders/{id}/item-refund-context` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `GET /api/admin/orders/{id}/n27-remnant-context` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `GET /api/admin/orders/item-refund-readiness` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `GET /api/admin/orders/local-refunds` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `GET /api/admin/orders/n27-remnant-readiness` | orders | `routes/admin/orders.js` (resolved-owned) |
+| `POST /api/orders/{id}/close-g6-hub-recipe` | orders | `routes/orders/cancel.js` (resolved-owned) |
+| `POST /api/orders/preview` | orders | `routes/orders/create.js` (resolved-owned) |
+| `POST /api/orders/quote-pdf` | orders | `routes/orders/create.js` (resolved-owned) |
 | `GET /api/orders/{id}` | orders | `routes/orders/detail.js` (resolved-owned) |
 | `POST /api/orders/{id}/cancel` | orders | `routes/orders/cancel.js` (resolved-owned) |
 | `GET /api/admin/orders` | orders | `routes/admin/orders.js` (resolved-owned) |
@@ -1565,6 +1788,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/v2/orders/{id}/create-parcel` | orders | `routes/order-api-v2.js` (resolved-owned) |
 | `GET /api/v2/orders/pending-cash` | orders | `routes/order-api-v2.js` (resolved-owned) |
 | `GET /api/v2/orders/ready-for-parcel` | orders | `routes/order-api-v2.js` (resolved-owned) |
+| `POST /api/admin/market-payment-accounts/{id}/status` | payments | `routes/admin-market-payment-accounts.js` (resolved-owned) |
+| `POST /api/admin/market-payment-accounts/{id}/verify` | payments | `routes/admin-market-payment-accounts.js` (resolved-owned) |
+| `GET /api/admin/market-payment-accounts/markets/{id}` | payments | `routes/admin-market-payment-accounts.js` (resolved-owned) |
+| `POST /api/admin/market-payment-accounts/markets/{id}` | payments | `routes/admin-market-payment-accounts.js` (resolved-owned) |
+| `GET /api/market-delegation/markets/{id}/payment-accounts` | payments | `routes/market-delegation-payment-accounts.js` (resolved-owned) |
 | `POST /api/payments/stripe/intent` | payments | `routes/payments.js` (resolved-owned) |
 | `POST /api/payments/paypal/webhook` | payments | `routes/payments-paypal.js` (resolved-owned) |
 | `POST /api/payments/cash/confirm` | payments | `routes/payments.js` (resolved-owned) |
@@ -1626,6 +1854,26 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/providers-services/services/{id}` | providers-services | `routes/providers-services.js` (resolved-owned) |
 | `GET /api/providers-services/physical-offers/{id}` | providers-services | `routes/providers-services.js` (resolved-owned) |
 | `POST /api/providers-services/inquiries` | providers-services | `routes/providers-services.js` (resolved-owned) |
+| `GET /api/purchasing/authorizations/grants` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/authorizations/grants` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/authorizations/grants/{id}/revoke` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/lines/{id}/change-supplier` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `GET /api/purchasing/po/{id}/anomalies` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/po/{id}/anomalies/{id}/resolve` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/po/{id}/attach` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/po/{id}/authorize-commitment` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/po/{id}/authorize-payment` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/po/{id}/cancel-g6-recipe` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/po/{id}/lines/{id}/anomaly` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `GET /api/purchasing/po/{id}/reconciliation` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/po/{id}/sent` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/po/{id}/variance-decision` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/supplier-payments/{id}/finance-settlements` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `GET /api/purchasing/supplier-payments/{id}/settlements` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/supplier-payments/{id}/settlements` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `GET /api/purchasing/supplier-payments/{id}/task-lease` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/supplier-payments/{id}/task-lease` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `GET /api/purchasing/supplier-payments/finance-queue` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `GET /api/purchasing` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `GET /api/purchasing/suppliers` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `GET /api/purchasing/supplier-payments/{id}/finance-settlements/{id}` | purchasing | `routes/purchasing.js` (resolved-owned) |
@@ -1677,6 +1925,42 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/admin/shared-carts/{id}` | shared-cart | `routes/shared-cart.js` (resolved-owned) |
 | `POST /api/admin/shared-carts/{id}/expire` | shared-cart | `routes/shared-cart.js` (resolved-owned) |
 | `POST /api/admin/shared-carts/{id}/note` | shared-cart | `routes/shared-cart.js` (resolved-owned) |
+| `POST /api/admin/sourcing/candidates/{id}/restore-source-skus` | sourcing | `routes/sourcing-scanner.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/candidate-registry` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/candidates/{id}/boutique-category-options` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/candidates/{id}/confirm-boutique-category` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/catalog-suppliers` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/human-supplier-qualifications` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/human-supplier-qualifications/options` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/import-passages` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/import-runs` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/import-runs/{id}` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/import-runs/{id}/items/{id}` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/import-runs/{id}/population` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/import-runs/replay` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/offer-continuity` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/offer-continuity/{id}/{id}` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/offer-continuity/{id}/{id}/approve` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/offer-continuity/{id}/{id}/policy` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/offer-continuity/{id}/{id}/task-lease` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/offer-continuity/{id}/{id}/task-lease` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/operation-actor` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/sources` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `PATCH /api/admin/workspaces/sourcing/sources/{id}` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/sources/{id}/archive` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/sources/{id}/credentials` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/sources/{id}/credentials/revoke` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/sources/{id}/credentials/rotate` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/sources/{id}/credentials/status` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/sources/{id}/credentials/test` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/sources/{id}/import-now` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/sources/{id}/prepare` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/sources/{id}/restore` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/sources/{id}/test-connection` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/sourcing/sources/catalog` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/sourcing/sources/requests` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `DELETE /api/admin/workspaces/sourcing/sources/requests/{id}` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
+| `PATCH /api/admin/workspaces/sourcing/sources/requests/{id}` | sourcing | `routes/admin-sourcing-workspace.js` (resolved-owned) |
 | `GET /api/admin/sourcing/connectors` | sourcing | `routes/sourcing-scanner.js` (resolved-owned) |
 | `POST /api/admin/sourcing/catalogs/import` | sourcing | `routes/sourcing-scanner.js` (resolved-owned) |
 | `GET /api/admin/sourcing/catalogs` | sourcing | `routes/sourcing-scanner.js` (resolved-owned) |
@@ -2454,13 +2738,14 @@ Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la det
 - **[WRITER-NOT-OWNER]** wallet_transactions — table "wallet_transactions" : lifecycle owner = wallet (classification.signals.ownsTables), mais aussi écrite par dashboard
 - **[WRITER-NOT-OWNER]** wallets — table "wallets" : lifecycle owner = wallet (classification.signals.ownsTables), mais aussi écrite par dashboard
 
-### LIMITES DU GÉNÉRATEUR — hors dette (12)
+### LIMITES DU GÉNÉRATEUR — hors dette (13)
 
 - **[DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED]** scope:backend — 42 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/v43-b5.test.js: path.join(V43,id,'b5-reference.js') — limitation du modèle statique O5, jamais inventé
 - **[DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED]** scope:boutique — 1 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope boutique (ex. public/boutique/tests/unit/modal-cart-sku-guard.test.js: bundleConfigPath) — limitation du modèle statique O5, jamais inventé
 - **[EXPOSE-ENTRY-UNPARSED]** logistics / GET/POST /api/parcels — entrée contract.exposes non parseable (attendu "METHOD /path")
 - **[EXPOSE-ENTRY-UNPARSED]** orders / GET/POST /api/orders — entrée contract.exposes non parseable (attendu "METHOD /path")
 - **[EXPOSED-ROUTE-UNRESOLVED]** infrastructure / GET /*.html — "GET /*.html" déclaré par infrastructure mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
+- **[EXPOSED-ROUTE-UNRESOLVED]** infrastructure / GET /boutique/js/market-registry.js — "GET /boutique/js/market-registry.js" déclaré par infrastructure mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
 - **[EXPOSED-ROUTE-UNRESOLVED]** infrastructure / GET /webhook/authkey-whatsapp — "GET /webhook/authkey-whatsapp" déclaré par infrastructure mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
 - **[INTERFACE-CONSUMER-FILE-UNRESOLVED]** dash:SourcingScannerView (/api/admin/customs-categories) — module consumer "SourcingScannerView" (scope dash, endpoint /api/admin/customs-categories) non résolu vers un fileId gouverné — INTERFACE-CONSUMER-FILE-UNRESOLVED
 - **[INTERFACE-CONSUMER-FILE-UNRESOLVED]** dash:SourcingScannerView (/api/admin/sourcing/candidates) — module consumer "SourcingScannerView" (scope dash, endpoint /api/admin/sourcing/candidates) non résolu vers un fileId gouverné — INTERFACE-CONSUMER-FILE-UNRESOLVED
@@ -2481,7 +2766,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2759 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2833 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 15 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2529,7 +2814,7 @@ Meta Graph monté : oui.
 | catalog | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | economic-engine | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | catalog | external-provider-contracts | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| catalog | infrastructure | static-code | 113 | **DECLARED_AND_OBSERVED** |
+| catalog | infrastructure | static-code | 114 | **DECLARED_AND_OBSERVED** |
 | catalog | logistics | static-code, interface | 12 | **DECLARED_AND_OBSERVED** |
 | catalog | market | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | catalog | market-autonomy | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
@@ -2558,7 +2843,7 @@ Meta Graph monté : oui.
 | dashboard | economic-engine | static-code, data-read | 33 | **DECLARED_AND_OBSERVED** |
 | dashboard | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | incident-management | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
-| dashboard | infrastructure | static-code | 117 | **DECLARED_AND_OBSERVED** |
+| dashboard | infrastructure | static-code | 118 | **DECLARED_AND_OBSERVED** |
 | dashboard | inventory | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | logistics | static-code, data-read, data-write | 44 | **DECLARED_AND_OBSERVED** |
@@ -2575,7 +2860,7 @@ Meta Graph monté : oui.
 | dashboard | refunds | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | settlement | static-code | 1 | **OBSERVED_UNDECLARED** |
 | dashboard | shared-cart | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| dashboard | sourcing | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
+| dashboard | sourcing | static-code, data-read | 8 | **DECLARED_AND_OBSERVED** |
 | dashboard | supplier-connectivity | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | dashboard | wallet | data-write | 2 | **DECLARED_AND_OBSERVED** |
 | decision-signals | auth | static-code | 2 | **DECLARED_AND_OBSERVED** |
@@ -2606,14 +2891,14 @@ Meta Graph monté : oui.
 | economic-engine | catalog | static-code, data-read | 9 | **DECLARED_AND_OBSERVED** |
 | economic-engine | customs | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | economic-engine | dashboard | static-code | 17 | **DECLARED_AND_OBSERVED** |
-| economic-engine | infrastructure | static-code | 130 | **DECLARED_AND_OBSERVED** |
+| economic-engine | infrastructure | static-code | 131 | **DECLARED_AND_OBSERVED** |
 | economic-engine | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | economic-engine | logistics | static-code, data-read | 8 | **DECLARED_AND_OBSERVED** |
 | economic-engine | loyalty | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | economic-engine | market | static-code | 15 | **DECLARED_AND_OBSERVED** |
 | economic-engine | market-autonomy | static-code | 4 | **DECLARED_AND_OBSERVED** |
-| economic-engine | market-control-plane | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| economic-engine | market-delegation | static-code | 8 | **DECLARED_AND_OBSERVED** |
+| economic-engine | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
+| economic-engine | market-delegation | static-code | 9 | **DECLARED_AND_OBSERVED** |
 | economic-engine | orders | static-code, data-read, data-write | 6 | **DECLARED_AND_OBSERVED** |
 | economic-engine | platform-ops | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | economic-engine | refunds | data-read | 1 | **DECLARED_AND_OBSERVED** |
@@ -2671,13 +2956,13 @@ Meta Graph monté : oui.
 | logistics | documents | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | logistics | economic-engine | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | incident-management | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
-| logistics | infrastructure | static-code | 135 | **DECLARED_AND_OBSERVED** |
+| logistics | infrastructure | static-code | 137 | **DECLARED_AND_OBSERVED** |
 | logistics | local-stock | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | loyalty | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | logistics | market | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | logistics | market-delegation | static-code | 13 | **DECLARED_AND_OBSERVED** |
-| logistics | notifications | static-code | 17 | **DECLARED_AND_OBSERVED** |
-| logistics | orders | static-code, data-write, data-read | 62 | **DECLARED_AND_OBSERVED** |
+| logistics | notifications | static-code | 18 | **DECLARED_AND_OBSERVED** |
+| logistics | orders | static-code, data-write, data-read | 64 | **DECLARED_AND_OBSERVED** |
 | logistics | payments | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | purchasing | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
 | logistics | refunds | static-code | 4 | **DECLARED_AND_OBSERVED** |
@@ -2721,8 +3006,8 @@ Meta Graph monté : oui.
 | market-delegation | dashboard | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | market-delegation | decision-signals | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | economic-engine | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
-| market-delegation | infrastructure | static-code | 37 | **DECLARED_AND_OBSERVED** |
-| market-delegation | local-stock | static-code | 2 | **DECLARED_AND_OBSERVED** |
+| market-delegation | infrastructure | static-code | 40 | **DECLARED_AND_OBSERVED** |
+| market-delegation | local-stock | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | market-delegation | logistics | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market | static-code, data-read | 9 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market-autonomy | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
@@ -2757,15 +3042,15 @@ Meta Graph monté : oui.
 | orders | decision-signals | static-code, data-write | 4 | **DECLARED_AND_OBSERVED** |
 | orders | documents | static-code, interface | 10 | **DECLARED_AND_OBSERVED** |
 | orders | economic-engine | static-code | 12 | **DECLARED_AND_OBSERVED** |
-| orders | incident-management | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| orders | infrastructure | static-code, interface | 75 | **DECLARED_AND_OBSERVED** |
+| orders | incident-management | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
+| orders | infrastructure | static-code, interface | 76 | **DECLARED_AND_OBSERVED** |
 | orders | local-stock | static-code, interface | 5 | **DECLARED_AND_OBSERVED** |
-| orders | logistics | static-code, interface, data-read | 52 | **DECLARED_AND_OBSERVED** |
+| orders | logistics | static-code, interface, data-read | 51 | **DECLARED_AND_OBSERVED** |
 | orders | loyalty | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | orders | market | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | orders | market-autonomy | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | orders | market-delegation | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| orders | notifications | static-code | 15 | **DECLARED_AND_OBSERVED** |
+| orders | notifications | static-code | 14 | **DECLARED_AND_OBSERVED** |
 | orders | payments | static-code, interface | 9 | **DECLARED_AND_OBSERVED** |
 | orders | platform-ops | static-code | 44 | **DECLARED_AND_OBSERVED** |
 | orders | purchasing | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
@@ -2784,7 +3069,7 @@ Meta Graph monté : oui.
 | payments | logistics | static-code, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | payments | loyalty | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | payments | market | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| payments | market-delegation | static-code, data-read | 14 | **DECLARED_AND_OBSERVED** |
+| payments | market-delegation | static-code, data-read | 15 | **DECLARED_AND_OBSERVED** |
 | payments | notifications | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | payments | orders | static-code, data-read | 24 | **DECLARED_AND_OBSERVED** |
 | payments | platform-ops | static-code | 5 | **DECLARED_AND_OBSERVED** |
@@ -2823,11 +3108,11 @@ Meta Graph monté : oui.
 | purchasing | documents | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | economic-engine | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | purchasing | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| purchasing | incident-management | static-code | 4 | **DECLARED_AND_OBSERVED** |
-| purchasing | infrastructure | static-code | 74 | **DECLARED_AND_OBSERVED** |
+| purchasing | incident-management | static-code | 5 | **DECLARED_AND_OBSERVED** |
+| purchasing | infrastructure | static-code | 75 | **DECLARED_AND_OBSERVED** |
 | purchasing | logistics | static-code, data-read | 23 | **DECLARED_AND_OBSERVED** |
 | purchasing | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| purchasing | notifications | static-code | 15 | **DECLARED_AND_OBSERVED** |
+| purchasing | notifications | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | purchasing | orders | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | purchasing | refunds | static-code | 1 | **OBSERVED_UNDECLARED** |
 | purchasing | sourcing | static-code | 5 | **DECLARED_AND_OBSERVED** |

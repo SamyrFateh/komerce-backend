@@ -88,4 +88,13 @@ describe('Business Graph warning semantics — vérité de la dette', () => {
     expect(p.expectedTopology).toEqual([warning]);
     expect(p.classified[0].semantic.category).toBe('EXPECTED_TOPOLOGY');
   });
+
+  it('classe le registre public des marchés hors contrat API, sans blanchir les autres scripts', () => {
+    const warn = (ref) => ({ type: 'EXPOSED-ROUTE-UNRESOLVED', ref, msg: 'absent du contrat OpenAPI' });
+    const known = warn('infrastructure / GET /boutique/js/market-registry.js');
+    const other = warn('infrastructure / GET /boutique/js/autre.js');
+    const p = semantics.partition([known, other], { ROOT });
+    expect(p.generatorLimitations).toEqual([known]);
+    expect(p.debt).toEqual([other]);
+  });
 });
