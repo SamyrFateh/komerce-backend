@@ -27,7 +27,9 @@ Total output lines: 292
 ## Page Utilisateurs au style V44 — 22/12/2026 (Opus)
 
 **Responsable : Opus.** Demande du propriétaire (page Utilisateurs). Carte et grille canoniques, comptes regroupés par état avec e-mail, un seul bouton selon l'état du compte. Fiche, profil, mot de passe, anonymisation, affectations et invitation : même grille de saisie. API, droits, confirmations et relectures serveur inchangés.
-- **Prochaine action :** aucune.
+- **Recette guidée (page autonome) :** entrées et visite au même style ; le style n'existait que dans la coque V44.
+- **Audit des champs et boutons (admin, responsable CM, Hub, transitaire, relais ; clone local) — restes :** boutons sans style : Catalogue (« Exposer », « Masquer », « Valider pour le marché », « Décider les prix pays »), Finance (« Autres actions », « Clôtures & exports »), Certifications (« Gérer les prestataires »), Expéditions (« Historique transport »), Sourcing (« Suivant »). Champs collés au libellé : Supervision Hub (10), politique de caisse (3), Suivi Hub du relais (2), Historique du relais (1). Bouton principal en plusieurs couleurs selon l'écran.
+- **Prochaine action :** corriger ces restes après accord du propriétaire.
 
 ## Recette partenaire Responsable de marché (#5712) — 09/12/2026 (Opus, exécution Sonnet)
 

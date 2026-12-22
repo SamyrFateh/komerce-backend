@@ -106,3 +106,26 @@
 .km-recipe-mobile-jump{display:none}
 #recipe-action{scroll-margin-top:12px}
 @media(max-width:680px){.km-recipe-shell .km-recipe-mobile-jump{display:inline-block;padding:8px 0}}
+
+/* Entrées de recette : même grille de saisie canonique, dans le back-office comme en page autonome. */
+.km-recipe-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:12px 0}
+.km-recipe-card{display:grid;grid-template-columns:minmax(90px,140px) minmax(0,1fr) auto;align-items:end;gap:10px 12px;min-width:0;padding:16px;margin:12px 0 0;border:1px solid var(--km-color-line,#dfe5ec);border-radius:8px;background:var(--km-color-surface,#fff)}
+.km-recipe-cards>.km-recipe-card{grid-template-columns:minmax(0,1fr);align-content:start;align-items:start;margin:0}
+.km-recipe-card>:is(strong,p){grid-column:1/-1;margin:0}
+.km-recipe-card>strong{font-size:15px;line-height:1.35}
+.km-recipe-card>p{color:var(--km-color-muted,#68788a);font-size:13px;line-height:1.45}
+.km-recipe-cards>.km-recipe-card>p{order:1}
+.km-recipe-cards>.km-recipe-card>:is(label,button){order:2}
+.km-recipe-card>label{display:grid;gap:6px;min-width:0;font-size:13px;font-weight:600}
+.km-recipe-card :is(input:not([type=hidden]),select){box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:8px 10px;border:1px solid var(--km-color-line,#dfe5ec);border-radius:6px;background:var(--km-color-surface,#fff);color:var(--km-color-ink,#182336);font:inherit;font-weight:400}
+.km-recipe-card>button{justify-self:start;min-height:40px;max-width:100%;padding:8px 14px;border:1px solid var(--km-color-nav,#14243a);border-radius:6px;background:var(--km-color-nav,#14243a);color:#fff;font:inherit;font-weight:600;white-space:normal;cursor:pointer}
+.km-recipe-card :is(input,select,button):focus-visible{outline:2px solid var(--km-color-accent,#195b95);outline-offset:2px}
+#recipe-independent:has(>.km-recipe-card){margin-bottom:12px}
+.km-recipe-learn .panel{padding:20px;margin:12px 0}
+.km-recipe-learn .km-recipe-chapter{padding:8px 0}
+.km-recipe-learn summary{padding:8px 14px}
+@media(max-width:680px){
+ .km-recipe-card{grid-template-columns:minmax(0,1fr);padding:12px}
+ .km-recipe-card :is(input:not([type=hidden]),select){min-height:44px;font-size:16px}
+ .km-recipe-card>button{width:100%;min-height:44px}
+}
