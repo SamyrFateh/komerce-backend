@@ -6979,7 +6979,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 356,
+            "count": 357,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8664,6 +8664,11 @@
               {
                 "declared": "dashboards/v44/bridge/logistics-presentation.js",
                 "resolvedPath": "public/dashboards/v44/bridge/logistics-presentation.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/manager-assistant.js",
+                "resolvedPath": "public/dashboards/v44/bridge/manager-assistant.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10714,7 +10719,7 @@
             ]
           }
         },
-        "totalFiles": 741,
+        "totalFiles": 742,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
