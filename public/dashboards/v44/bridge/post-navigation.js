@@ -303,6 +303,15 @@
         section.setAttribute('role','group');section.setAttribute('aria-label','Découvrir Komerce');
         const caption=doc.createElement('div');caption.className='v44-post-sidebar-title';caption.textContent='Découvrir Komerce';
         section.append(caption);
+        // Commande 360: a single starting point for the market, ECO, native
+        // checkout and the Local/Hub chain. Reuses the same server-authorized
+        // entry condition as the existing read-only partner journeys.
+        const order360=doc.createElement('a');
+        order360.dataset.v44Order360='';
+        order360.href='/dashboards/v44/bridge/commande-360.html';
+        order360.target='_blank';order360.rel='noopener';
+        order360.textContent='Parcours Commande 360° · du marché au retrait ↗';
+        section.append(order360);
         if (role==='market_operator' && contract.openAssistant) {
           const play=doc.createElement('button');
           play.type='button';play.dataset.v44PlayRecipe='';play.textContent='Jouer ma recette';
