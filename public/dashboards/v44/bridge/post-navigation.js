@@ -294,6 +294,16 @@
         section.append(...controls);
         mainMenu.append(section);
       }
+      const recipe=guidedRecipeUrl(role,destinations,contract.caps,contract.market?.());
+      if (recipe) {
+        // Existing read-only recipe window; opened apart so the working post stays in place.
+        const link=doc.createElement('a');
+        link.dataset.v44GuidedRecipe='';
+        link.href=recipe;link.target='_blank';link.rel='noopener';
+        link.textContent='Recette guidée ↗';
+        // First group: visible without scrolling the menu.
+        (mainMenu.firstElementChild||mainMenu).append(link);
+      }
       sidebar.append(heading,mainMenu,status);
     } else {
       sidebar.append(heading,mainMenu,status);
@@ -323,6 +333,16 @@
     const selected=readable.includes(market)?market:market==='ALL'&&readable.length===1?readable[0]:null;
     return '/admin/workspaces/pricing'+(selected?'?market='+encodeURIComponent(selected):'');
   }
+  // Same authority as the recipe reader itself (records-read observationAllowed):
+  // central admin, or a market manager holding operations.read on that market.
+  function guidedRecipeUrl(role, destinations, caps, market) {
+    if(!destinations.includes('orders'))return null;
+    const readable=(caps?.markets||[]).filter(row=>/^[A-Z]{2}$/.test(row.market_code)&&
+      (role==='admin'&&caps.central===true||role==='market_operator'&&row.capabilities?.includes('operations.read'))).map(row=>row.market_code);
+    if(!readable.length)return null;
+    const selected=readable.includes(market)?market:readable.length===1?readable[0]:null;
+    return '/dashboards/v43/orders/index.html?v44_records=1&recette=1'+(selected?'&market='+selected:'');
+  }
   // Two presentation entry points, one existing server-authorized destination.
   function shippingStations(role,destinations){
     if(role!=='admin'||!destinations.includes('shipping'))return [];
@@ -335,7 +355,7 @@
     if(role==='finance')return ['post','operations','exceptions','history'].includes(financeGroup)?financeGroup:null;
     return null;
   }
-  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, shippingStations, contextualEntry };
+  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, guidedRecipeUrl, shippingStations, contextualEntry };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44PostNavigation = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);

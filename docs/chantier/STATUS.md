@@ -19,6 +19,11 @@ Total output lines: 292
 - **Défauts produit ouverts :** (1) relancer l'analyse après promotion permet de publier sans certification catalogue ; (2) requalifier un fournisseur efface la décision d'analyse ; (3) règlement autorisé affiché « Non autorisé » et en euros au lieu d'AED ; (4) la carte « 1 KOMBOX à vérifier » ouvre une liste vide ; (5) aucun lien du Hub vers la remise au transitaire après le contrôle du départ.
 - **Prochaine action :** passage P16 par le propriétaire, puis correction du défaut (1).
 
+## Menu V44 « Recette guidée » — 22/12/2026 (Opus)
+
+**Responsable : Opus.** Demande du propriétaire. Lien dans le groupe Pilotage, vers le lecteur de recette existant (Commandes), pour l'admin central et les responsables de marché détenant `operations.read`. Aucun droit, route ou geste ajouté ; absent des autres postes et du mobile.
+- **Prochaine action :** contrôler comptes, droits et un produit achetable par marché sur le staging avant d'inviter les partenaires.
+
 ## Recette partenaire Responsable de marché (#5712) — 09/12/2026 (Opus, exécution Sonnet)
 
 **Responsable : Opus.** Contrat statique RM5712, 48 capabilities couvertes, verrouillé en CI (#5713). Fiches pédagogiques RM01–RM10 (#5714 ; 16 capabilities sans écran V44 au départ).

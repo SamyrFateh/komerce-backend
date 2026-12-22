@@ -398,15 +398,18 @@ body.v44-post-shell > #nav > [data-v44-post-sidebar] .v44-post-sidebar-title {
   color:#a6b8ca; padding:8px; text-transform:uppercase; font-weight:700; font-size:12px;
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [role=navigation] { display:grid; gap:4px; min-width:0; }
-body.v44-post-shell > #nav > [data-v44-post-sidebar] button {
+body.v44-post-shell > #nav > [data-v44-post-sidebar] button,
+body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-guided-recipe] {
   display:block; width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere;
   text-align:left; justify-content:flex-start; border:0; border-radius:6px; padding:11px 9px;
   background:transparent; color:inherit; font-size:13px;
 }
+body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-guided-recipe] { box-sizing:border-box; text-decoration:none; }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] button[aria-current] {
   background:#285260; color:white; font-weight:700;
 }
-body.v44-post-shell > #nav > [data-v44-post-sidebar] button:focus-visible { outline:2px solid #9edbd0; outline-offset:1px; }
+body.v44-post-shell > #nav > [data-v44-post-sidebar] button:focus-visible,
+body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-guided-recipe]:focus-visible { outline:2px solid #9edbd0; outline-offset:1px; }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [aria-label="Rubriques du domaine"] {
   margin-top:14px; padding-top:10px; border-top:1px solid #456071;
 }
@@ -429,7 +432,8 @@ body.v44-post-shell > #nav > [data-v44-post-sidebar] small { color:#a6b8ca; padd
   body.v44-post-shell:not(.km-mobile-m1) > #nav > [data-v44-post-sidebar] [role=navigation] {
     display:flex; flex-wrap:wrap;
   }
-  body.v44-post-shell:not(.km-mobile-m1) > #nav > [data-v44-post-sidebar] button { width:auto; min-height:44px; }
+  body.v44-post-shell:not(.km-mobile-m1) > #nav > [data-v44-post-sidebar] button,
+  body.v44-post-shell:not(.km-mobile-m1) > #nav > [data-v44-post-sidebar] a[data-v44-guided-recipe] { width:auto; min-height:44px; }
   body.v44-post-shell.km-mobile-m1 > #nav > [data-v44-post-sidebar] { display:none!important; }
 }
 
@@ -1038,7 +1042,8 @@ html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] small{font-size
 }
 /* UI01: compact shell; the native ResizeObserver keeps offsets accurate. */
 body.v44-post-shell > #nav > [data-v44-post-sidebar] {padding-block:12px;}
-body.v44-post-shell > #nav > [data-v44-post-sidebar] button {padding:8px 9px;line-height:1.35;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] button,
+body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-guided-recipe] {padding:8px 9px;line-height:1.35;}
 @media (max-width:767px) {
   :root {--v44-u-control:var(--kmc-ui-control-height,var(--kmc-field-h,44px));}
   body.v44-post-shell.km-mobile-m1 > header {padding:4px 8px;gap:3px 6px;min-height:48px;}
