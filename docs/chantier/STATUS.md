@@ -10,6 +10,15 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Recette guidée C04 / M06 — 22/12/2026 (Opus)
+
+**Responsable : Opus.** Guide Chromium local (P16 uniquement) : `scripts/recette/local/c04-guided/`, 9 PO et 14 étapes par marché, KM, CM et CG.
+- **Clone local : FAIT.** 9/9 PO et 42/42 étapes dans les écrans V44, reprise sans doublon. Non certifiant.
+- **P16 : NON PROUVÉ.** À jouer par le propriétaire. CJ réel : NON PROUVÉ (étape 6 = fournisseur local simulé). Articles défectueux, inconnus ou non identifiables : NON JOUÉS.
+- **Écarté :** l'ancien lot C04 V11–V19 (requête SQL invalide dans l'assortiment commercial). Aucun service modifié.
+- **Défauts produit ouverts :** (1) relancer l'analyse après promotion permet de publier sans certification catalogue ; (2) requalifier un fournisseur efface la décision d'analyse ; (3) règlement autorisé affiché « Non autorisé » et en euros au lieu d'AED ; (4) la carte « 1 KOMBOX à vérifier » ouvre une liste vide ; (5) aucun lien du Hub vers la remise au transitaire après le contrôle du départ.
+- **Prochaine action :** passage P16 par le propriétaire, puis correction du défaut (1).
+
 ## Recette partenaire Responsable de marché (#5712) — 09/12/2026 (Opus, exécution Sonnet)
 
 **Responsable : Opus.** Contrat statique RM5712, 48 capabilities couvertes, verrouillé en CI (#5713). Fiches pédagogiques RM01–RM10 (#5714 ; 16 capabilities sans écran V44 au départ).
