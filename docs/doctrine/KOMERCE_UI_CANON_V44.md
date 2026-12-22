@@ -100,3 +100,12 @@ Boutique hors perimetre.
 ## UI07 - Stabilite visuelle et continuite
 
 Navigation authentifiee avant presentation. Aucun affichage transitoire du chrome historique ou non autorise. Composition native avant affichage lorsque possible. Registre, selection et atelier stables pendant les actualisations. Aucun masque global ni delai artificiel. Qualification Chromium des etats intermediaires aux quatre resolutions, en chargement initial, navigation et actualisation. Une capture finale seule ne constitue pas une preuve UI07.
+
+## Arbitrage propriétaire — Kanban informatif (22/12/2026)
+
+- Un Kanban de suivi unique : progression réelle, références, filtres, blocages et responsabilité ; aucune mutation par carte, aucun formulaire ou scan transactionnel dans le Kanban.
+- Ouvrir un dossier conduit à l'atelier métier correspondant, uniquement selon le périmètre et les capacités serveur. Les gestes transactionnels sont exclusivement dans cet atelier. Aucun nouveau writer, aucun changement de transition ou d'habilitation.
+- Agent Hub : poste opérationnel, exceptions et historique ; Direction Hub : supervision et décisions réellement autorisées ; Responsable marché : suivi de ses seuls marchés et autonomie des décisions locales déléguées. Consultation aval distincte de l'exécution.
+- Un seul sélecteur de contexte visible, pas de duplication du marché, du scanner ni de la navigation. Les six colonnes natives et les identifiants physiques sont conservés ; l'aval reste informatif.
+- La recette guidée utilise les mêmes postes, marchés et dossiers autorisés ; constat humain distinct de preuve serveur, isolation par acteur/marché, aucun accès central accordé par le guide.
+- L'audit Chromium compare le menu aux contrats de poste et aux capacités serveur, distingue les sous-vues d'une même destination et consigne chaque écart sans arrêter les autres vérifications indépendantes. Les résultats d'un audit de consultation ne certifient pas les gestes métier.
