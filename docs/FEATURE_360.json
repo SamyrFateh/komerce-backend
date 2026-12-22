@@ -30492,8 +30492,8 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "tests/unit/market-payment-accounts.test.js",
-                "resolvedPath": "tests/unit/market-payment-accounts.test.js",
+                "declared": "tests/unit/admin-market-payment-accounts.test.js",
+                "resolvedPath": "tests/unit/admin-market-payment-accounts.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -33792,8 +33792,8 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "tests/unit/hub-authorization-cumulative-cap.test.js",
-                "resolvedPath": "tests/unit/hub-authorization-cumulative-cap.test.js",
+                "declared": "tests/unit/hub-authorization-service-cumulative-cap.test.js",
+                "resolvedPath": "tests/unit/hub-authorization-service-cumulative-cap.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -35240,7 +35240,7 @@
         },
         {
           "statement": "N27 : les unités déjà retirées restent exclues ; une dette locale n’est réservable que pour un manque attesté au palier F1, les engagements fournisseur F2 et colis transport F3 restent bloqués, sans crédit wallet ni paiement prétendu",
-          "test": "tests/unit/n27-remnant-cancellation.test.js"
+          "test": "tests/unit/n27-remnant-cancellation-service.test.js"
         },
         {
           "statement": "FA-04/08 F3 : annulation Stripe reserve l intention avant COMMIT metier, jamais de POST fournisseur sous transaction, un resultat inconnu ne declenche aucun fallback wallet et reste a rapprocher",
@@ -35483,8 +35483,8 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "tests/unit/n27-remnant-cancellation.test.js",
-                "resolvedPath": "tests/unit/n27-remnant-cancellation.test.js",
+                "declared": "tests/unit/n27-remnant-cancellation-service.test.js",
+                "resolvedPath": "tests/unit/n27-remnant-cancellation-service.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {

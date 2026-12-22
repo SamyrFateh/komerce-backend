@@ -20690,8 +20690,8 @@
       {
         "feature": "payments",
         "category": "tests",
-        "declared": "tests/unit/market-payment-accounts.test.js",
-        "resolvedPath": "tests/unit/market-payment-accounts.test.js",
+        "declared": "tests/unit/admin-market-payment-accounts.test.js",
+        "resolvedPath": "tests/unit/admin-market-payment-accounts.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -22524,8 +22524,8 @@
       {
         "feature": "purchasing",
         "category": "tests",
-        "declared": "tests/unit/hub-authorization-cumulative-cap.test.js",
-        "resolvedPath": "tests/unit/hub-authorization-cumulative-cap.test.js",
+        "declared": "tests/unit/hub-authorization-service-cumulative-cap.test.js",
+        "resolvedPath": "tests/unit/hub-authorization-service-cumulative-cap.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -23154,8 +23154,8 @@
       {
         "feature": "refunds",
         "category": "tests",
-        "declared": "tests/unit/n27-remnant-cancellation.test.js",
-        "resolvedPath": "tests/unit/n27-remnant-cancellation.test.js",
+        "declared": "tests/unit/n27-remnant-cancellation-service.test.js",
+        "resolvedPath": "tests/unit/n27-remnant-cancellation-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -51818,7 +51818,7 @@
                 "targetFile": "services/market-delegation-read-authority.js"
               },
               {
-                "sourceFileId": "tests/unit/market-payment-accounts.test.js",
+                "sourceFileId": "tests/unit/admin-market-payment-accounts.test.js",
                 "targetFile": "services/market-delegation-team-service.js"
               },
               {
@@ -54524,7 +54524,7 @@
                 "targetFile": "db.js"
               },
               {
-                "sourceFileId": "tests/unit/n27-remnant-cancellation.test.js",
+                "sourceFileId": "tests/unit/n27-remnant-cancellation-service.test.js",
                 "targetFile": "db.js"
               },
               {

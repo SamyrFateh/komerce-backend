@@ -536,6 +536,8 @@ module.exports = {
   },
   contract: {
     exposes: [
+      "GET /api/public/markets",
+      "GET /boutique/js/market-registry.js",
       'GET /api/health',
       'GET /api/public/config',
       'GET /webhook/authkey-whatsapp',

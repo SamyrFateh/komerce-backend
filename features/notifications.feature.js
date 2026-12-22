@@ -43,6 +43,7 @@ module.exports = {
   // ── Perimetre fichiers ───────────────────────────────────────────────────
   files: {
     tests: [
+      'tests/unit/non-prod-phone-guard.test.js',
       'tests/unit/meta-whatsapp.test.js',
       'tests/unit/notification-api.test.js',
       'tests/unit/alerts.test.js',
