@@ -129,3 +129,23 @@
  .km-recipe-card :is(input:not([type=hidden]),select){min-height:44px;font-size:16px}
  .km-recipe-card>button{width:100%;min-height:44px}
 }
+
+/* Parcours partenaires : une liste claire, puis une page par parcours. */
+.km-journey{max-width:860px}
+.km-journey .panel{padding:20px;margin:12px 0}
+.km-journey-list,.km-journey-scenes{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.km-journey .km-journey-list a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--km-color-line,#dfe5ec);border-radius:8px;background:var(--km-color-surface,#fff);color:var(--km-color-ink,#182336);font-weight:400;text-decoration:none}
+.km-journey .km-journey-list a:hover{border-color:var(--km-color-nav,#14243a)}
+.km-journey-list strong,.km-journey-list strong+span{display:block}
+.km-journey-list strong{font-size:16px}
+.km-journey-list strong+span,.km-journey-who{color:var(--km-color-muted,#68788a);font-size:14px}
+.km-journey-number{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--km-color-nav,#14243a);color:#fff;font-weight:700}
+.km-journey-scenes li{padding:12px 0;border-top:1px solid var(--km-color-line,#dfe5ec)}
+.km-journey-scenes li:first-child{border-top:0;padding-top:0}
+.km-journey-scenes h3{margin:0 0 4px;font-size:16px}
+.km-journey-scenes p{margin:4px 0}
+.km-journey-scenes .km-recipe-vigilance{margin-top:8px}
+.km-journey .km-journey-action{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--km-color-nav,#14243a);border-radius:6px;background:var(--km-color-nav,#14243a);color:#fff;font-weight:600;text-decoration:none}
+.km-journey .km-journey-next{background:var(--km-color-surface,#fff);color:var(--km-color-nav,#14243a)}
+.km-journey .km-journey-try{grid-template-columns:minmax(0,1fr) auto;padding:0;border:0}
+@media(max-width:680px){.km-journey .km-journey-try{grid-template-columns:minmax(0,1fr)}.km-journey .panel{padding:14px}}

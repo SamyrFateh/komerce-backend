@@ -350,6 +350,219 @@
       +'<h3>Point de vigilance</h3><p>'+esc(lesson[2])+'</p>'
       +'<details><summary>Vérifier ma compréhension</summary><p><strong>'+esc(lesson[3])+'</strong></p><details><summary>Afficher la réponse</summary><p>'+esc(lesson[4])+'</p></details></details>';
   }
+  // Parcours en langage courant pour les partenaires marché. Lecture seule : aucun droit ni écriture ajoutés.
+  const partnerJourneys=[
+   [
+    "vendre",
+    "Vendre et encaisser",
+    "Un client choisit un produit, commande et paie.",
+    [
+     "G01"
+    ],
+    "Commandes",
+    [
+     [
+      "Le client commande",
+      "Le client",
+      "Dans la boutique, il choisit ses articles, son relais de retrait et son moyen de paiement.",
+      "La commande apparaît dans « Commandes », avec le bon montant et le bon relais."
+     ],
+     [
+      "Le paiement est confirmé",
+      "Le relais (espèces) ou le prestataire de paiement",
+      "En espèces, le relais encaisse puis confirme. En ligne, le prestataire confirme.",
+      "Une commande créée n’est pas forcément payée : vérifiez toujours l’état du paiement."
+     ]
+    ]
+   ],
+   [
+    "acheter",
+    "Acheter aux fournisseurs",
+    "La commande payée déclenche un achat chez le fournisseur.",
+    [
+     "G02",
+     "G03",
+     "G04"
+    ],
+    "Supervision Hub",
+    [
+     [
+      "L’achat est envoyé",
+      "Le responsable du Hub",
+      "Il vérifie les articles, puis envoie le bon de commande au fournisseur.",
+      "Un même bon de commande peut regrouper plusieurs clients."
+     ],
+     [
+      "Le fournisseur répond",
+      "Le responsable du Hub",
+      "Il note les quantités que le fournisseur confirme.",
+      "Si 2 articles sur 3 sont confirmés, le troisième reste à traiter."
+     ],
+     [
+      "Le fournisseur est payé",
+      "Le Hub, puis la Finance",
+      "Le Hub autorise, la Finance enregistre le paiement et sa preuve.",
+      "Un paiement enregistré ne prouve pas à lui seul que l’argent est parti."
+     ]
+    ]
+   ],
+   [
+    "preparer",
+    "Réceptionner et préparer les colis",
+    "Le Hub reçoit les articles, les contrôle et les met en KomBox.",
+    [
+     "G05",
+     "G06"
+    ],
+    "Supervision Hub",
+    [
+     [
+      "Les articles arrivent au Hub",
+      "L’agent du Hub",
+      "Il compte les articles reçus et signale les défauts.",
+      "Reçu ne veut pas dire conforme : les deux quantités sont distinctes."
+     ],
+     [
+      "La KomBox est préparée",
+      "L’agent du Hub",
+      "Il place les articles conformes dans une KomBox, la caisse de transport, puis la ferme.",
+      "Une KomBox fermée n’est pas encore partie."
+     ]
+    ]
+   ],
+   [
+    "expedier",
+    "Expédier vers votre pays",
+    "Les KomBox quittent le Hub et voyagent jusqu’à votre marché.",
+    [
+     "G07",
+     "G08"
+    ],
+    "Chaîne opérationnelle",
+    [
+     [
+      "Le Hub remet la KomBox",
+      "Le Hub, puis le transitaire",
+      "Le Hub remet la KomBox et le transitaire confirme sa prise en charge.",
+      "La bonne KomBox est rattachée à la bonne expédition."
+     ],
+     [
+      "Le transport avance",
+      "Le transitaire",
+      "Il enregistre le départ, le transit, la douane et l’arrivée.",
+      "Une expédition arrivée au pays n’est pas encore disponible pour le client."
+     ]
+    ]
+   ],
+   [
+    "livrer",
+    "Livrer au relais et remettre au client",
+    "Le relais reçoit les articles et les remet au bon client.",
+    [
+     "G09",
+     "G10"
+    ],
+    "Suivi des relais",
+    [
+     [
+      "Le relais reçoit et trie",
+      "L’agent du relais",
+      "Il reçoit la KomBox et répartit les articles par commande.",
+      "La commande est bien indiquée comme disponible avant de prévenir le client."
+     ],
+     [
+      "Le client retire sa commande",
+      "L’agent du relais",
+      "Il contrôle le retrait, puis remet les articles.",
+      "Une commande déjà payée ne se paie pas une seconde fois au retrait."
+     ]
+    ]
+   ],
+   [
+    "argent",
+    "Suivre l’argent du marché",
+    "Les espèces des relais sont déposées, puis les comptes du marché sont réglés.",
+    [
+     "G11"
+    ],
+    "Finance & caisse",
+    [
+     [
+      "Le relais dépose ses espèces",
+      "Le relais, puis la personne qui reçoit",
+      "Le relais déclare son dépôt ; la personne qui reçoit les fonds le confirme.",
+      "Le montant reçu est égal au montant déclaré."
+     ],
+     [
+      "Le marché règle ses comptes",
+      "La Finance et le responsable du marché",
+      "Ils enregistrent le règlement avec sa preuve.",
+      "Un règlement couvre une période ou un dossier, pas une seule commande."
+     ]
+    ]
+   ],
+   [
+    "invendus",
+    "Gérer les invendus",
+    "Décider quoi faire d’un article qui n’a pas trouvé preneur.",
+    [
+     "G12"
+    ],
+    "Stock local & invendus",
+    [
+     [
+      "L’article est repéré",
+      "Le responsable du marché ou l’administration",
+      "Il ouvre l’invendu et vérifie d’où il vient.",
+      "Un invendu n’est pas toujours lié à une commande."
+     ],
+     [
+      "Une décision est prise",
+      "La personne autorisée",
+      "Elle enregistre sa décision, puis relit l’article.",
+      "S’il disparaît de la liste, ouvrez sa fiche pour confirmer qu’il est bien traité."
+     ]
+    ]
+   ]
+  ];
+  async function partnerGuide(code,journeyId){
+    const url='/dashboards/v43/orders/index.html',q='&amp;market='+encodeURIComponent(code);
+    const name=(caps.markets||[]).find(m=>m.market_code===code)?.market_name;
+    const place=name||({CM:'Cameroun',CG:'Congo',KM:'Comores',YT:'Mayotte'})[code]||code;
+    const at=partnerJourneys.findIndex(j=>j[0]===journeyId),journey=partnerJourneys[at];
+    const top=(title,text)=>'<div class="km-recipe-shell km-journey"><div class="km-recipe-header"><p class="km-recipe-kicker">DÉCOUVRIR KOMERCE · '+esc(place.toUpperCase())+'</p><h1>'+esc(title)+'</h1><p>'+esc(text)+'</p></div>';
+    if(!journey){
+      main.innerHTML=top('Les parcours Komerce','Suivez une commande du premier clic jusqu’à la remise au client. Lire un parcours ne modifie rien.')
+        +'<ol class="km-journey-list">'+partnerJourneys.map((j,i)=>'<li><a href="'+url+'?parcours='+j[0]+q+'"><span class="km-journey-number">'+(i+1)+'</span><span><strong>'+esc(j[1])+'</strong><span>'+esc(j[2])+'</span></span><span aria-hidden="true">→</span></a></li>').join('')+'</ol>'
+        +'<section class="panel"><h2>Première visite ?</h2><p>Commencez par le parcours 1, puis avancez dans l’ordre. Chaque parcours se lit en quelques minutes.</p><p><a href="'+url+'?v44_records=1&amp;recette=1'+q+'">Outils de recette détaillés</a></p></section></div>';
+      return;
+    }
+    const [id,title,intro,steps,post,scenes]=journey,next=partnerJourneys[at+1];
+    const dossier=!['vendre','argent','invendus'].includes(id);
+    main.innerHTML=top((at+1)+'. '+title,intro)
+      +'<p><a href="'+url+'?parcours=1'+q+'">← Tous les parcours</a></p>'
+      +'<section class="panel"><h2>Ce qui se passe</h2><ol class="km-journey-scenes">'+scenes.map(([what,who,how,check])=>'<li><h3>'+esc(what)+'</h3><p class="km-journey-who">Qui agit : '+esc(who)+'</p><p>'+esc(how)+'</p><p class="km-recipe-vigilance"><strong>À vérifier :</strong> '+esc(check)+'</p></li>').join('')+'</ol></section>'
+      +'<section class="panel"><h2>Où le voir dans Komerce</h2><p>Revenez à l’onglet du back-office et ouvrez le menu <strong>« '+esc(post)+' »</strong>.</p></section>'
+      +'<section class="panel"><h2>Essayer</h2>'
+      +(id==='vendre'?'<p>Préparez une commande de test avec un collègue qui joue le client. Vous serez guidé pas à pas.</p><p><a class="km-journey-action" href="'+url+'?observe_checkout=1'+q+'">Préparer une commande de test</a></p>'
+        :dossier?'<p>Choisissez une commande existante pour suivre cette partie du parcours. Komerce affiche son état ; rien n’est modifié depuis cette page.</p><form action="'+url+'" class="km-recipe-card km-journey-try"><input type="hidden" name="market" value="'+esc(code)+'"><input type="hidden" name="etape" value="'+steps[0]+'"><label>Numéro de commande <input name="observe" list="km-journey-orders" required maxlength="80" autocomplete="off"></label><datalist id="km-journey-orders"></datalist><button>Suivre cette commande</button><p data-journey-orders role="status">Recherche des commandes récentes…</p></form>'
+        :'<p>Ce parcours se pratique directement dans « '+esc(post)+' », sur un dossier réel et avec vos droits habituels.</p>')
+      +'</section>'
+      +(next?'<p><a class="km-journey-action km-journey-next" href="'+url+'?parcours='+next[0]+q+'">Parcours suivant : '+esc(next[1])+' →</a></p>':'<p><strong>Vous avez vu les sept parcours.</strong></p>')+'</div>';
+    if(!dossier)return;
+    const note=main.querySelector('[data-journey-orders]'),list=main.querySelector('#km-journey-orders');
+    try{
+      const recent=async queue=>{
+        const result=await request('/api/admin/dashboard/orders/market/'+encodeURIComponent(code)+'?'+new URLSearchParams({view:'records',queue,page:'1',search:''}));
+        if(result?.scope?.market?.code!==code||!Array.isArray(result.orders))throw Error();
+        return result.orders.map(o=>o.reference).filter(allowedReference);
+      };
+      // Commandes en cours d'abord, puis terminées : les deux se suivent dans le guide.
+      const refs=[...new Set([...await recent('all'),...await recent('history')])].slice(0,20);
+      list.innerHTML=refs.map(ref=>'<option value="'+esc(ref)+'"></option>').join('');
+      note.textContent=refs.length?'Cliquez dans le champ pour voir les commandes récentes.':'Aucune commande pour l’instant. Commencez par le parcours « Vendre et encaisser ».';
+    }catch{note.textContent='Liste indisponible. Saisissez le numéro affiché dans « Commandes ».';}
+  }
   function learnGuide(code){
     const url='/dashboards/v43/orders/index.html';
     main.innerHTML='<div class="km-recipe-shell km-recipe-learn"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>Découvrir Komerce</h1><p>Marché '+esc(code)+' · 12 étapes · apprentissage sans commande</p></div>'
@@ -426,8 +639,8 @@
     draw();
   }
 
-  async function observe(reference,code){
-    let before=null,latest=null,busy=false,closed=false,controller=null,message='',verdict='',step='G01',history=[],context=null;
+  async function observe(reference,code,firstStep){
+    let before=null,latest=null,busy=false,closed=false,controller=null,message='',verdict='',step=guideSteps.some(s=>s[0]===firstStep)?firstStep:'G01',history=[],context=null;
     const steps=guideSteps;
     const verdicts=[['partial','Concordance partielle constatée'],['gap','Écart constaté'],['inconclusive','Observation à compléter']];
     const reset=()=>{before=null;verdict='';};
@@ -1077,6 +1290,12 @@
       if(!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)||!caps.markets?.some(m=>m.market_code===code)){main.textContent='Observation non autorisée.';return;}
       await marketBilan(code);return;
     }
+    if(params.has('parcours')){
+      const scopes=(caps.markets||[]).map(m=>m.market_code).filter(value=>/^[A-Z]{2}$/.test(value)&&observationAllowed(caps,value));
+      const chosen=code||scopes[0];
+      if(!scopes.includes(chosen)){main.textContent='Accès non autorisé pour ce marché.';return;}
+      await partnerGuide(chosen,params.get('parcours'));return;
+    }
     if(params.get('learn')==='1'){
       if(!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)||!caps.markets?.some(m=>m.market_code===code)){main.textContent='Observation non autorisée.';return;}
       learnGuide(code);return;
@@ -1095,7 +1314,7 @@
     }
     if(params.has('observe')){
       if(!allowedReference(reference)||!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)){main.textContent='Observation non autorisée.';return;}
-      await observe(reference,code);return;
+      await observe(reference,code,params.get('etape'));return;
     }
   }
   if(window.parent===window)await loadList();
