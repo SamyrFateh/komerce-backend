@@ -1235,3 +1235,10 @@ body.v44-post-shell > #nav > [data-v44-post-sidebar] {top:var(--km-shell-rendere
   [data-v44-shipping-reader="customs"] .v44-transport-metrics {grid-template-columns:repeat(2,minmax(0,1fr));}
   [data-v44-shipping-reader="customs"] .v44-post-queue [data-wform="readJourney"] .v4-form :is(input:not([type=hidden]),select){min-height:44px;font-size:16px;}
 }
+/* Accès global (Utilisateurs) : carte et grille canoniques ci-dessus ; seuls les écarts de mise en page sont ici. */
+[data-v44-transaction-forms="global-access"] { margin-top:14px; }
+[data-v44-transaction-forms="global-access"] .v44-form-intro { margin:0 0 12px;color:var(--km-color-muted,#68788a);font-size:13px; }
+[data-v44-transaction-forms="global-access"] .v4-form > button.ghost { padding:8px 14px;border:1px solid #9b302a;background:var(--km-color-surface,#fff);color:#9b302a; }
+@media(min-width:768px){
+  [data-v44-transaction-forms="global-access"] .v4-form { max-width:100%;grid-template-columns:minmax(10rem,1fr) minmax(0,2fr) minmax(0,2fr); }
+}
