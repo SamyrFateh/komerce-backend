@@ -50,7 +50,8 @@
       + '</section>';
   }
   function gestures(s, { reference, customs = false } = {}) {
-    if (!s.transit || readOnly(s.role)) return '';
+    if (!s.transit) return '';
+    if (readOnly(s.role)) return s.role === 'market_operator' && s.journey ? journeyProofs(s.journey) : '';
     const hub = s.role !== 'agent_transitaire';
     const carrier = s.role !== 'agent_hub';
     const refs = (s.journeys || []).map(d => option(d.reference, d.stage)).join('');
