@@ -3196,9 +3196,11 @@
             pending.order_reference + ' · ' + pending.product_name +
             ' · ' + pending.return_quantity + ' unité(s)');
           option.value = pending.id;
+          option.dataset.orderReference=pending.order_reference;
           intakeRequest.appendChild(option);
         }
         intake.hidden = pendingIntakes.length === 0;
+        if(!intake.hidden&&context.orderLease)context.orderLease(intake,intakeRequest.selectedOptions[0]?.dataset.orderReference,()=>[intakeSubmit]);
       } catch (error) { result.textContent = 'Liste SAV indisponible : ' + error.message; }
     }
 
@@ -3234,6 +3236,7 @@
         intakeSubmit.disabled = false;
       }
     };
+    intakeRequest.addEventListener('change',()=>context.orderLease?.(intake,intakeRequest.selectedOptions[0]?.dataset.orderReference,()=>[intakeSubmit]));
     intake.addEventListener('submit', runIntake);
     if (embeddedLookup) intakeSubmit.addEventListener('click', event => {
       if (!intakeSubmit.disabled && intake.reportValidity()) void runIntake(event);
@@ -3264,6 +3267,7 @@
         } else {
           updateQuantity();
           selection.hidden = false;
+          context.orderLease?.(selection,order.reference,()=>[create]);
           result.textContent = 'Sélectionnez l’article et le motif ; aucun crédit n’est créé.';
         }
       } catch (error) { result.textContent = error.message; }

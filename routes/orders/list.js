@@ -97,6 +97,7 @@ router.get('/', authenticate, async (req, res, next) => {
       [...params, Number(limit), Number(offset)]
     );
 
+    res.setHeader('Cache-Control', 'private, no-store');
     res.json(rows.map(row => ({ ...row, ...orderProjection(row.reference) })));
   } catch(err) { next(err); }
 });

@@ -8,7 +8,7 @@ const fs=require('fs'),path=require('path');
 const src=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/b5-boot.js'),'utf8');
 const flush=()=>new Promise(r=>setImmediate(r));
 function mount(load){
- const main={innerHTML:''},listeners={},parent={postMessage:jest.fn()};
+ const main={innerHTML:'',dataset:{}},listeners={},parent={postMessage:jest.fn()};
  const doc={getElementById:()=>main,body:{dataset:{destination:'settings',title:'Paramètres',subtitle:'Configuration'}},addEventListener:jest.fn()};
  const win={parent,V43B5Adapter:{load},V43B5Reference:()=>({body:()=>'<section>Lecture</section>',heading:()=>'<h1>Paramètres</h1>',tab:()=> 'Marchés'}),addEventListener:(k,fn)=>{listeners[k]=fn;}};
  new Function('window','document','location','fetch',src)(win,doc,{origin:'http://komerce.test'},jest.fn());
@@ -76,7 +76,7 @@ test('les surfaces B5 n’exposent pas le chargeur de cadres historiques',()=>{
 });
 test('RM04 : le registre des partenaires est monté une fois sous Certifications, jamais sur les autres destinations',async()=>{
  for(const [destination,expected] of [['providers',1],['settings',0]]){
-  const main={innerHTML:''},listeners={},parent={postMessage:jest.fn()},nodes={},appended=[];
+  const main={innerHTML:'',dataset:{}},listeners={},parent={postMessage:jest.fn()},nodes={},appended=[];
   const doc={getElementById:i=>i==='main'?main:nodes[i]||null,createElement:()=>({dataset:{}}),body:{dataset:{destination,title:'T',subtitle:'S'},appendChild:n=>{nodes[n.id]=n;appended.push(n);}},addEventListener:jest.fn()};
   const caps={markets:[{market_code:'KM',capabilities:['partners.read']}]},mountPartners=jest.fn(async()=>null);
   const win={parent,V44PartnersActions:{mount:mountPartners},V43B5Adapter:{load:async()=>({denied:false,caps})},V43B5Reference:()=>({body:()=>'<p>x</p>',heading:()=>'<h1>T</h1>',tab:()=>''}),addEventListener:(k,fn)=>{listeners[k]=fn;}};

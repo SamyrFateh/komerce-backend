@@ -53,9 +53,9 @@ describe('M03 — source manual Hub sold on order',()=>{
  });
  test('payment, cancellation and backorder use the frozen line flag symmetrically',()=>{
    const read=p=>fs.readFileSync(path.join(ROOT,p),'utf8');
-   expect(read('services/order-payment-confirmation.js')).toContain("items.filter(item => item.procure_on_order !== true)");
-   expect(read('services/order-status-machine.js')).toContain("items.filter(item => item.procure_on_order !== true)");
-   expect(read('services/parcel-operations.js')).toContain("boItems.filter(item => item.procure_on_order !== true)");
+   expect(read('services/order-payment-confirmation.js')).toContain("items.filter(item => item.procure_on_order !== true && item.fulfillment_source !== 'LOCAL_STOCK')");
+   expect(read('services/order-status-machine.js')).toContain("items.filter(item => item.procure_on_order !== true && item.fulfillment_source !== 'LOCAL_STOCK')");
+   expect(read('services/parcel-operations.js')).toContain("boItems.filter(item => item.procure_on_order !== true && item.fulfillment_source !== 'LOCAL_STOCK')");
    expect(read('services/order-checkout-persistence.js')).toContain('fulfillment_source, procure_on_order');
  });
 });

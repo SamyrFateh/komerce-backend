@@ -285,14 +285,14 @@ test.describe('Achats fournisseurs — espace canonique', () => {
     await mountWorkspace(page,api,{search:'?po='+poId});
     const action=page.locator('[data-workspace-action="cancel-g6-po"]');
     await expect(action).toBeVisible();
-    if(info.repeatEachIndex===0){fs.mkdirSync('test-artifacts/g6-po',{recursive:true});await page.screenshot({path:'test-artifacts/g6-po/avant.png',fullPage:true});}
+    if(info.repeatEachIndex===0){fs.mkdirSync('test-results/g6-po',{recursive:true});await page.screenshot({path:'test-results/g6-po/avant.png',fullPage:true});}
     await action.click();
     await expect(page.locator('[data-workspace-feedback]')).toContainText('PO de recette annulé');
     expect(mutatingCalls(api,'/po/'+poId+'/cancel-g6-recipe')).toEqual([expect.objectContaining({
       body:{reason:'Raison de test'}
     })]);
     expect(api.state.pos.get(poId).status).toBe('cancelled');
-    if(info.repeatEachIndex===0)await page.screenshot({path:'test-artifacts/g6-po/apres.png',fullPage:true});
+    if(info.repeatEachIndex===0)await page.screenshot({path:'test-results/g6-po/apres.png',fullPage:true});
   });
   test('G6-C : PO notifié avec commande hors G6 ne propose aucun bouton',async({page})=>{
     const api=createFakeApi();const poId='cccccccc-cccc-4ccc-8ccc-000000000008';
@@ -493,6 +493,7 @@ test.describe('Achats fournisseurs — espace canonique', () => {
     expect(mutatingCalls(api, route)).toHaveLength(0);
     await currency.fill('eur');
     await page.locator('[data-workspace-action="confirm-po"]').click();
+    await expect(page.locator('[data-purchasing-po-status="confirmed"]')).toBeVisible();
     const calls = mutatingCalls(api, route);
     expect(calls).toHaveLength(1);
     expect(calls[0].body.lines).toEqual([{

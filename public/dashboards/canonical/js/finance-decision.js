@@ -624,7 +624,7 @@
   }
 
   // Journal financier (Lot 5) : lecture directe de la projection serveur, jamais recalculée ici.
-  const eurText = value => `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0)} €`;
+  const eurText = value => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) ? 'Non disponible' : `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))} €`;
 
   function renderJournalSection(doc, payload) {
     const card = cardSection(doc, 'Mouvements financiers (pivot EUR)',

@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path');
 const adapter=require('../../scripts/v43-front/b5-adapter');
 const read=p=>fs.readFileSync(path.join(__dirname,'../..',p),'utf8');
 const actor='22222222-2222-4222-8222-222222222222',assignment='33333333-3333-4333-8333-333333333333',operation='44444444-4444-4444-8444-444444444444',id='11111111-1111-4111-8111-111111111111';
-const mk=tag=>({tag,isConnected:true,children:[],listeners:{},childElementCount:1,append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},setAttribute(){},addEventListener(k,fn){this.listeners[k]=fn},showModal(){this.open=true},close(){this.open=false;this.listeners.close?.()},remove(){this.isConnected=false}});
+const mk=tag=>({tag,dataset:{},prepend(...n){this.children.unshift(...n)},show(){this.open=true},scrollIntoView(){},isConnected:true,children:[],listeners:{},childElementCount:1,append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},attributes:new Map(),setAttribute(k,v){this.attributes.set(k,String(v))},hasAttribute(k){return this.attributes.has(k)},getAttribute(k){return this.attributes.get(k)??null},addEventListener(k,fn){const old=this.listeners[k];this.listeners[k]=old?(...a)=>{old(...a);return fn(...a)}:fn},showModal(){this.open=true},close(){this.open=false;this.listeners.close?.()},remove(){this.isConnected=false}});
 function fixture(){
  const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
  let held=false;
@@ -27,7 +27,7 @@ function manager(shared){
   if(o.method==='POST'){posts++;sent=true;if(mode==='lost')throw Error('lost');return response({success:true,kind:'invitation',invitation});}
   return response({...before,invitations:sent?[invitation]:[]});
  };
- const open=new Function('window','document','main','state','id','version','fetch','draw',source.slice(start,end)+'\nreturn openMarketManager;')(window,{createElement:mk},main,{selected:{code:'KM',teamActions:true}},'markets',1,fetch,()=>{});
+ const open=new Function('window','document','main','state','id','version','fetch','draw',source.slice(source.indexOf("function v44MarketOpen("),source.indexOf("function v44MarketRegister("))+"const v44MarketInlineLoad=async()=>window.V43B5LegacyFrame();const v44MarketRegister=()=>{};"+source.slice(start,end)+'\nreturn openMarketManager;')(window,{createElement:mk,getElementById:()=>null,head:mk("head")},main,{selected:{code:'KM',teamActions:true}},'markets',1,fetch,()=>{});
  return {open:()=>open('team','KM'),close:()=>main.querySelector().close(),post:()=>request('/api/market-delegation/markets/KM/team/invitations',{method:'POST',body:user}),posts:()=>posts,mode:v=>mode=v,actor:v=>currentActor=v};
 }
 test('invitation incertaine : fermeture, réouverture et autre onglet ne réémettent pas',async()=>{
@@ -56,7 +56,7 @@ function local(shared,status=404){
   if(url===base){if(changeAfterRead)readActor=id;return response({market:{code:'KM'},stock:[]});}
   throw Error('unexpected '+url);
  };
- const open=new Function('window','document','fetch','fetchJson','show','source','const others={querySelector:()=>document.body};let scope="KM",generation=1,deciding=false,priceDialog=null,view={};'+source.slice(start,end)+'\nreturn openLocalOffer;')(window,document,fetch,fetchJson,()=>{},source);
+ const open=new Function('window','document','fetch','fetchJson','show','source','const others={querySelector:()=>document.body};let scope="KM",generation=1,deciding=false,priceDialog=null,view={};'+source.slice(source.indexOf("function v44MarketOpen("),source.indexOf("function v44MarketRegister("))+"const v44MarketInlineLoad=async()=>window.V43B5LegacyFrame();const v44MarketRegister=()=>{};"+source.slice(start,end)+'\nreturn openLocalOffer;')(window,document,fetch,fetchJson,()=>{},source);
  const resume=()=>document.body.children.find(n=>n.open).children.find(n=>n.textContent==='Relire / reprendre la réception').listeners.click();
  return {open,post:()=>request(base+'/receipts',{method:'POST',headers:{'Idempotency-Key':operation},body}),posts:()=>posts,proof:()=>{proof=true;},change:()=>{changeAfterRead=true;},resume};
 }
@@ -93,7 +93,7 @@ async function relayRecoveryFixture(source,adapter,mk,fixture,response,error,act
   return response({market:{code:'KM'},assignment_id:assignment,actor_capabilities:['network.update'],can_invite_agent:true});
  };
  const start=source.indexOf('async function openMarketManager('),end=source.indexOf("document.addEventListener('click',event=>{\n const button=event.target.closest('[data-b5-market-manager]')",start);
- const open=new Function('window','document','main','state','id','version','fetch','draw',source.slice(start,end)+'\nreturn openMarketManager;')(window,{createElement:mk},main,{selected:{code:'KM',networkActions:true}},'markets',1,fetch,()=>{});
+ const open=new Function('window','document','main','state','id','version','fetch','draw',source.slice(source.indexOf("function v44MarketOpen("),source.indexOf("function v44MarketRegister("))+"const v44MarketInlineLoad=async()=>window.V43B5LegacyFrame();const v44MarketRegister=()=>{};"+source.slice(start,end)+'\nreturn openMarketManager;')(window,{createElement:mk,getElementById:()=>null,head:mk("head")},main,{selected:{code:'KM',networkActions:true}},'markets',1,fetch,()=>{});
  await open('network','KM');await error(()=>request(url,{method:'POST',body}));
  const saved=x.storage.getItem(key);assert(posts===1&&saved&&!saved.includes(body.email),'journal without personal data');
  main.querySelector().close();await open('network','KM');
@@ -113,7 +113,7 @@ async function relayAuditFixture(source,assert){
  const start=source.indexOf('async function readRelayInvitationRecovery('),end=source.indexOf('\nasync function inviteRelayAgent(',start);
  const U='11111111-1111-4111-8111-111111111111',A='22222222-2222-4222-8222-222222222222',R='33333333-3333-4333-8333-333333333333',K='44444444-4444-4444-8444-444444444444',M='55555555-5555-4555-8555-555555555555';
  let rows=[{payload_after:{relais_id:R,assignment_id:A,correlation_id:K,role:'agent_relais',user_id:U,membership_id:M,digest:'PRIVATE',email:'PRIVATE'}}],queries=[],denied=false;
- const reader=Function('requireExecutor','UUID','invitationError','relayAgentAuthority',source.slice(start,end)+'\nreturn readRelayInvitationRecovery;')(x=>x,/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i,(code,msg,status)=>Object.assign(Error(msg),{code,status}),async()=>{if(denied)throw Error('denied');return {market_code:'KM',market_id:M,assignment_id:A};});
+ const reader=Function('requireExecutor','UUID','invitationError','relayAgentAuthority',source.slice(source.indexOf("function v44MarketOpen("),source.indexOf("function v44MarketRegister("))+"const v44MarketInlineLoad=async()=>window.V43B5LegacyFrame();const v44MarketRegister=()=>{};"+source.slice(start,end)+'\nreturn readRelayInvitationRecovery;')(x=>x,/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i,(code,msg,status)=>Object.assign(Error(msg),{code,status}),async()=>{if(denied)throw Error('denied');return {market_code:'KM',market_id:M,assignment_id:A};});
  const db={query:async(sql,params)=>{queries.push({sql,params});return {rows};}};
  const args={marketCode:'KM',relaisId:R,actorUserId:U,actorRole:'market_operator',expectedActor:U,expectedAssignment:A,correlationId:K};
  const err=async f=>{try{await f();return false;}catch{return true;}};
@@ -217,7 +217,7 @@ async function teamOperationRecoveryFixture(front,server,assert){
   return response({market:{code:'KM'},assignment_id:A,actor_capabilities:['team.invite']});
  };
  const start=front.indexOf('async function openMarketManager('),end=front.indexOf("document.addEventListener('click',event=>{\n const button=event.target.closest('[data-b5-market-manager]')",start);
- const open=Function('window','document','main','state','id','version','fetch','draw',front.slice(start,end)+'\nreturn openMarketManager;')(window,{createElement:mk},main,{selected:{code:'KM',teamActions:true}},'markets',1,fetch,()=>{});
+ const open=Function('window','document','main','state','id','version','fetch','draw',front.slice(front.indexOf("function v44MarketOpen("),front.indexOf("function v44MarketRegister("))+"const v44MarketInlineLoad=async()=>window.V43B5LegacyFrame();const v44MarketRegister=()=>{};"+front.slice(start,end)+'\nreturn openMarketManager;')(window,{createElement:mk,getElementById:()=>null,head:mk("head")},main,{selected:{code:'KM',teamActions:true}},'markets',1,fetch,()=>{});
  await open('team','KM');await error(()=>request(url,{method:'POST',body:{email:'private@example.invalid',capabilities:['team.read']}}));
  const raw=x.storage.getItem(key);assert(raw&&!raw.includes('private@example.invalid'),'journal no PII');
  main.querySelector().close();await open('team','KM');
@@ -280,7 +280,7 @@ async function networkOperationRecoveryFixture(front,server,assert){
   return response({market:{code:'KM'},assignment_id:A,actor_capabilities:['network.update']});
  };
  const start=front.indexOf('async function openMarketManager('),end=front.indexOf("document.addEventListener('click',event=>{\n const button=event.target.closest('[data-b5-market-manager]')",start);
- const open=Function('window','document','main','state','id','version','fetch','draw',front.slice(start,end)+'\nreturn openMarketManager;')(window,{createElement:mk},main,{selected:{code:'KM',networkActions:true}},'markets',1,fetch,()=>{});
+ const open=Function('window','document','main','state','id','version','fetch','draw',front.slice(front.indexOf("function v44MarketOpen("),front.indexOf("function v44MarketRegister("))+"const v44MarketInlineLoad=async()=>window.V43B5LegacyFrame();const v44MarketRegister=()=>{};"+front.slice(start,end)+'\nreturn openMarketManager;')(window,{createElement:mk,getElementById:()=>null,head:mk("head")},main,{selected:{code:'KM',networkActions:true}},'markets',1,fetch,()=>{});
  await open('network','KM');await error(()=>request(url,{method:'POST',body:{user_id:G}}));
  const raw=x.storage.getItem(key);assert(JSON.parse(raw).agent===G,'agent exact in journal');
  main.querySelector().close();await open('network','KM');

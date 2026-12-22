@@ -38,7 +38,7 @@
       qrUnit: () => '<span class="muted" data-projection="non-projete">' + NP + '</span>',
       unitCode: u => u?.draft ? u.scans + ' / ' + u.expected + ' scanné(s)' : NP,
       article: u => '<div class="article"><div><b>' + esc(u.product) + '</b></div></div>',
-      sortHint: u => u?.draft && u.repere ? '<small class="muted">Repère : ' + esc(u.repere) + '</small>' : '',
+      sortHint: u => u?.draft ? '<strong class="v44-sort-letter" aria-label="Lettre de tri">'+esc(typeof u.repere==='string'&&/^[A-Z](?:[A-HJ-NP-Z2-9]{2})?$/.test(u.repere)?u.repere[0]:'—')+'</strong>' : '',
       expected: ref => { const r = rowOf(ref); return r && r.facts && r.facts.total != null ? r.facts.total : NP; },
       arrival: ref => { const us = unitsOf(ref); return !us.length ? h.stateTag(NP, '') : us.some(u => u.missing > 0) ? h.stateTag('Arrivée partielle', 'orange') : h.stateTag('Arrivée complète', 'green'); },
       missingLabel: () => NP,

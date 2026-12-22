@@ -188,6 +188,11 @@
     const entries = [];
     function applyFilter() {
       const term = String(search.value || '').trim().toLocaleLowerCase('fr');
+      // Au-dela des 100 premiers produits charges, une recherche rend les produits correspondants (50 max) :
+      // un produit du marche reste atteignable depuis l'ecran, sans nouvelle lecture serveur.
+      if (term && allProducts.length > 100) {
+        allProducts.slice(100).filter(row => [row.product_ref, row.name, row.category].join(' ').toLocaleLowerCase('fr').includes(term)).slice(0, 50).forEach(addRow);
+      }
       let visible = 0;
       entries.forEach(entry => {
         const found = !term || entry.text.includes(term);
@@ -206,9 +211,14 @@
     const tbody = global.document.createElement('tbody');
     const canManage = Boolean(workspace.capabilities && workspace.capabilities.local_price_drafts);
 
-    (pricePayload.products || []).slice(0, 100).forEach(row => {
+    const allProducts = pricePayload.products || [];
+    const rendered = new Set();
+    const addRow = row => {
+      if (rendered.has(row.product_ref)) return;
+      rendered.add(row.product_ref);
       const tr = global.document.createElement('tr');
       tr.className = 'kmc-autonomy-row';
+      tr.dataset.autonomyRow = row.product_ref;
       const state = row.decision_status === 'LOCAL_ACTIVE' ? 'active' : row.local_price != null ? 'draft' : 'missing';
       const product = el('td');
       product.title = row.name || row.product_ref || '';
@@ -231,6 +241,7 @@
       input.value = row.local_price == null ? '' : row.local_price;
       input.placeholder = pricePayload.market.currency;
       input.disabled = !canManage;
+      input.dataset.autonomyField = 'amount';
       localCell.appendChild(input);
       localCell.appendChild(el('small', '', ` ${pricePayload.market.currency}`));
       tr.appendChild(localCell);
@@ -238,6 +249,7 @@
       const stateCell = el('td', 'kmc-autonomy-state');
       stateCell.appendChild(el('span', 'kmc-autonomy-status is-' + state, state === 'active' ? 'Prix actif' : state === 'draft' ? 'À activer' : 'Prix à définir'));
       const toggle = el('button', 'kmc-autonomy-toggle', canManage ? 'Gérer le prix' : 'Voir le détail');
+      toggle.dataset.autonomyToggle = '';
       toggle.type = 'button';
       toggle.setAttribute('aria-expanded', 'false');
       toggle.addEventListener('click', () => {
@@ -256,6 +268,7 @@
       reason.placeholder = 'Motif de décision';
       reason.value = row.decision_reason || '';
       reason.disabled = !canManage;
+      reason.dataset.autonomyField = 'reason';
       reasonCell.appendChild(reason);
       tr.appendChild(reasonCell);
 
@@ -263,6 +276,7 @@
       if (canManage) {
         const save = el('button', 'kmc-workspace-action', 'Enregistrer');
         save.type = 'button';
+        save.dataset.autonomyAction = 'save';
         save.addEventListener('click', async () => {
           feedback(`Enregistrement ${row.product_ref}…`);
           try {
@@ -282,6 +296,7 @@
       if (!workspace.preparation_only && row.local_price != null) {
         const preview = el('button', 'kmc-workspace-action is-secondary', 'Vérifier le prix');
         preview.type = 'button';
+        preview.dataset.autonomyAction = 'preview';
         preview.addEventListener('click', async () => {
           feedback(`Simulation du gate ${row.product_ref}…`);
           try {
@@ -297,6 +312,7 @@
       if (!workspace.preparation_only && canManage && row.local_price != null && row.decision_status !== 'LOCAL_ACTIVE') {
         const activate = el('button', 'kmc-workspace-action', 'Activer le prix');
         activate.type = 'button';
+        activate.dataset.autonomyAction = 'activate';
         activate.addEventListener('click', async () => {
           feedback(`Activation ${row.product_ref}…`);
           try {
@@ -340,7 +356,8 @@
         state,
         text: [row.product_ref, row.name, row.category].join(' ').toLocaleLowerCase('fr'),
       });
-    });
+    };
+    allProducts.slice(0, 100).forEach(addRow);
 
     applyFilter();
     table.appendChild(tbody);

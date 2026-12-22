@@ -86,6 +86,7 @@ module.exports = {
       'services/economic-cost-commitment-service.js',
       'services/economic-cost-post-actual-service.js',
       'services/economic-cost-reference-service.js',
+      'services/economic-eco-journey.js',
       'services/economic-cost-write-authority.js',
       'services/pricing-apply.js',
       'services/cost-component-admin-service.js',
@@ -608,6 +609,7 @@ module.exports = {
       { fn: 'recordProductPriceChange', file: 'services/economic-price-audit-service.js' },
     ],
     consumes: [
+      'market-control-plane (economic-eco-journey lit getControlPlane pour la préparation ECO du marché, sans autorité d’activation)',
       'sourcing (lecture de pricing_global_access_grants, dont le writer admin est le service générique d autorités globales)',
       'local-stock (provenance LOCAL_STOCK : applicabilité de la chaîne import au CDR ; preuve: services/pricing-engine.js -> services/local-stock-service.js)',
       'refunds (dépendance data cross-feature observée et gouvernée par O5)',

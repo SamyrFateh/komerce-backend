@@ -44,7 +44,14 @@ test('registre, taxonomie, dossier produit et retour, mutations inertes',async({
  await expect(f.getByText('Catégorie test',{exact:true})).toBeVisible();
  await expect(f.getByRole('button',{name:'Créer la catégorie'})).toBeDisabled();
  await f.getByRole('button',{name:'Registre produits'}).click();
- await f.locator('[data-catalog-ref="KPR-TEST-1"]').click();
+ const product=f.locator('[data-catalog-ref="KPR-TEST-1"]');
+ await expect(product).toHaveClass('km-product-link');
+ await expect(product.locator('.km-product-placeholder')).toHaveText('Photo non disponible');
+ await expect(product.locator('.km-product-thumbnail')).toHaveCSS('width','48px');
+ await expect(product.locator('img')).toHaveCount(0);
+ await expect(product.locator('b')).toHaveCSS('display','block');
+ await product.focus();
+ await product.press('Enter');
  await expect(f.locator('dd').filter({hasText:/^Dossier serveur$/})).toHaveCount(1);
  await expect(f.locator('dd').filter({hasText:/^Dossier serveur$/})).toBeVisible();
  await expect(f.getByRole('button',{name:'Approuver la fiche'})).toBeDisabled();
@@ -58,6 +65,8 @@ test('registre, taxonomie, dossier produit et retour, mutations inertes',async({
 test('marché autorisé, dossier produit, masquage explicite et refus sans repli global',async({page})=>{
  const {frame:f,send,calls}=await mount(page);
  await send('KM');await expect(f.getByText('Assortiment KM',{exact:true})).toBeVisible();
+ await expect(f.locator('.km-market-product summary .km-product-placeholder')).toHaveText('Photo non disponible');
+ await expect(f.locator('.km-market-product summary .km-product-link small')).toHaveText('KPR-TEST-1');
  await f.locator('.km-market-product summary').click();
  await expect(f.locator('.km-market-product[open] dd').filter({hasText:/^KPR-TEST-1$/})).toBeVisible();
  await expect(f.locator('[data-market-decision]')).toHaveCount(0);

@@ -10,9 +10,9 @@ const routeSource = fs.readFileSync(path.join(ROOT, 'routes', 'market-delegation
 const bootstrapSource = fs.readFileSync(path.join(ROOT, 'bootstrap', 'api-routes.js'), 'utf8');
 
 describe('market-delegation local-offer routes', () => {
-  test('all four routes are authenticated', () => {
+  test('all five routes are authenticated', () => {
     const routeDeclarations = routeSource.match(/router\.(get|post|put|delete)\([^\n]+/g) || [];
-    expect(routeDeclarations).toHaveLength(4);
+    expect(routeDeclarations).toHaveLength(5);
     expect(routeDeclarations.every(line => line.includes('authenticate'))).toBe(true);
   });
 
@@ -55,4 +55,15 @@ test('canonical admin lens only opts into central READ for catalog.read',()=>{
   const firstWrite=source.indexOf('router.post(',firstGet);
   expect(source.slice(firstGet,firstWrite<0?undefined:firstWrite)).toContain('resolveCanonicalMarketRead(resolveAuthorization, client, {');
   expect(source.slice(firstGet,firstWrite<0?undefined:firstWrite)).toContain("primaryCapability: 'catalog.read'");
+});
+
+test('creation d offre physique : POST idempotent, marche et capacite cote serveur, jamais de publication ni stock',()=>{
+  expect(routeSource).toMatch(/router\.post\('\/markets\/:marketCode\/local-offer\/physical-offers', authenticate/);
+  expect(routeSource).toContain("req.headers['idempotency-key']");
+  expect(routeSource).toContain('createPhysicalOffer(client');
+  const svc=require('fs').readFileSync(require('path').join(__dirname,'../../services/market-delegation-local-offer-service.js'),'utf8');
+  const fn=svc.slice(svc.indexOf('async function createPhysicalOffer'),svc.indexOf('module.exports'));
+  expect(fn).toContain("requiredCapability: 'local_offer.manage'");
+  expect(fn).toContain("'LOCAL_PHYSICAL_OFFER_CREATED'");
+  expect(fn).not.toMatch(/local_stock|setPhysicalOfferExposure|ENABLED/);
 });

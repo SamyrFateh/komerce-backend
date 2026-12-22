@@ -7,7 +7,7 @@
  * @inputs        server_authorized_market_ids, canonical_market_code, pagination, stable_client_id
  * @outputs       whitelisted client communication metadata, existing immutable PDF bytes
  * @depends       db.js
- * @db-read       invoices, transaction_documents, orders, markets, notification_log, client_notifications
+ * @db-read       invoices, transaction_documents, orders, markets, users, notification_log, client_notifications
  * @db-write      none
  * @db-txn        none
  * @doctrine      private_documents, read_only_projection, sent_is_not_delivery, market_scope_server_resolved
@@ -93,7 +93,9 @@ const REGISTRY_SQL=String.raw`WITH records AS (
  AND ($5::timestamptz IS NULL OR emitted_at >= $5)
  AND ($6::timestamptz IS NULL OR emitted_at < $6)
 ), page AS (
- SELECT * FROM scoped ORDER BY emitted_at DESC NULLS LAST,id LIMIT $7 OFFSET $8
+ SELECT scoped.*, NULLIF(BTRIM(u.full_name),'') AS client_name
+ FROM scoped LEFT JOIN users u ON u.id=scoped.client_id AND scoped.market_id IS NOT NULL AND scoped.order_reference IS NOT NULL
+ ORDER BY scoped.emitted_at DESC NULLS LAST,scoped.id LIMIT $7 OFFSET $8
 )
 SELECT (SELECT COUNT(*)::int FROM scoped) AS total,
  COALESCE((SELECT jsonb_agg(page ORDER BY emitted_at DESC NULLS LAST,id) FROM page),'[]'::jsonb) AS records
@@ -103,7 +105,7 @@ function normalize(row,{canDownload}){
  const category=doc?docs[row.source_type]:events.get(row.event)||'Autre événement';
  const state=doc?(docStates.has(row.state)?row.state:'unknown'):inapp?(inStates.has(row.state)?row.state:'unknown'):(outStates.has(row.state)?row.state:'unknown');
  const amount=doc&&row.currency&&/^[A-Z]{3}$/.test(row.currency)&&/^-?[0-9]+(?:\.[0-9]+)?$/.test(String(row.amount))?String(row.amount)+' '+row.currency:null;
- return {id:row.id,kind:row.kind,source:row.source_type,reference:row.reference??null,client_id:row.client_id??null,market_code:row.market_code??null,
+ return {id:row.id,kind:row.kind,source:row.source_type,reference:row.reference??null,client_id:row.client_id??null,client_name:row.market_code&&row.order_reference&&row.client_id&&typeof row.client_name==='string'&&row.client_name.trim()?row.client_name.trim():null,market_code:row.market_code??null,
    order_reference:row.order_reference??null,emitted_at:row.emitted_at??null,category:category??'Autre document',
    event:doc?null:events.has(row.event)?row.event:'Autre événement',channel:doc?null:inapp?'In-app':channels[String(row.channel||'').toLowerCase()]??'Non projeté',
    state,amount,pdf_ready:canDownload&&doc&&row.pdf_ready===true};

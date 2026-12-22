@@ -18,7 +18,9 @@
   --kmc-dense-line: #dde3ec;
   --kmc-dense-head-bg: #f3f5f9;
   --kmc-dense-head-fg: #3a4352;
+  --kmc-field-h: 40px;
 }
+@media (max-width: 767px) { :root { --kmc-field-h: 44px; } }
 
 .kmc-health { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.5; flex-wrap: wrap; }
 .kmc-health.is-green { color: var(--health-green-fg); background: var(--health-green-bg); }
@@ -59,3 +61,27 @@
 @media (prefers-reduced-motion: reduce) { .kmc-skeleton { animation: none; } }
 
 .kmc-disabled-reason { font-size: 12px; color: var(--health-unknown-fg); font-style: italic; }
+
+/* V44 UI CANON - common primitives */
+:root {
+  --kmc-ui-page-gutter:24px;
+  --kmc-ui-section-gap:12px;
+  --kmc-ui-card-padding:16px;
+  --kmc-ui-control-height:var(--kmc-field-h);
+  --kmc-ui-label-gap:8px;
+  --kmc-ui-row-height:48px;
+  --kmc-ui-detail-row-height:56px;
+  --kmc-ui-control-radius:6px;
+  --kmc-ui-card-radius:8px;
+  --kmc-ui-font-main:14px;
+  --kmc-ui-font-secondary:12px;
+  --kmc-ui-line-height:1.5;
+}
+@media (max-width:767px) {
+  :root {
+    --kmc-ui-page-gutter:12px;
+    --kmc-ui-card-padding:12px;
+    --kmc-ui-row-height:56px;
+    --kmc-ui-detail-row-height:64px;
+  }
+}

@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {frozenSelection,inspectCase,rejectFakeFix,REGISTRY}=require('./v28-proof-adapters');
+const {frozenSelection,inspectCase,rejectFakeFix,REGISTRY,DURABLE_REGISTRY}=require('./v28-proof-adapters');
 function financial(mode){
  return {mode,capture:{eur:20,kmf:10000},simulation:'PAYPAL_FETCH_STRICT_NO_EXTERNAL_NETWORK',
   authMiddlewareExecuted:false,localCloneVerified:true,
@@ -64,4 +64,29 @@ test('oracle fails closed on missing actual owner or canonical schema proof',()=
 test('financial test cannot claim live authentication',()=>{
  const x=financial('BA');x.authMiddlewareExecuted=true;
  assert.throws(()=>inspectCase(REGISTRY[0],x),/V28_TOOL_ERROR/);
+});
+
+test('durable refund calibration requires exactly one economic outflow and verified outcomes',()=>{
+ const intentId='11111111-2222-4333-8444-555555555555';
+ const ba={...financial('BA'),durableAuthorityExecuted:true,
+  outcomes:{paypal:{http:200},replay:{http:200},cancel:{http:422}},
+  state:{refunds:[{refund_method:'paypal',status:'completed',stripe_refund_id:'pp1',amount_eur:20,amount_kmf:10000}],
+   walletCreditKmf:0,pspEvents:[{id:'pp1',amountEur:20,key:'kmr-ref-'+intentId}],
+   providerReads:['pp1'],intents:[{id:intentId,provider:'paypal',status:'confirmed',provider_ref:'pp1',amount_eur:20}],
+   order:{status:'refunded',payment_status:'refunded'}}};
+ const ab={...financial('AB'),durableAuthorityExecuted:true,
+  outcomes:{cancel:{http:200},paypal:{http:409,error:'REFUND_LEGACY_RECONCILIATION_REQUIRED'},
+   replay:{http:409,error:'REFUND_LEGACY_RECONCILIATION_REQUIRED'}},
+  state:{refunds:[{refund_method:'wallet_credit',status:'completed',amount_eur:20,amount_kmf:10000}],
+   walletCreditKmf:10000,pspEvents:[],providerReads:[],intents:[],order:{status:'cancelled'}}};
+ for(const [entry,record] of [[DURABLE_REGISTRY[0],ba],[DURABLE_REGISTRY[1],ab]]){
+  assert.equal(inspectCase(entry,record).result,'PASS_WITH_EVIDENCE');
+  assert.ok(rejectFakeFix(entry,record).signals.includes('I1_ECONOMIC_REFUNDS_EXCEED_CAPTURE'));
+  const failed=structuredClone(record);failed.outcomes.paypal.http=500;
+  assert.throws(()=>inspectCase(entry,failed),/V28_DURABLE_PROOF_MISSING/);
+ }
+ const noRead=structuredClone(ba);noRead.state.providerReads=[];
+ assert.throws(()=>inspectCase(DURABLE_REGISTRY[0],noRead),/V28_DURABLE_PROOF_MISSING/);
+ const zero=structuredClone(ab);zero.state.walletCreditKmf=0;
+ assert.throws(()=>inspectCase(DURABLE_REGISTRY[1],zero),/V28_DURABLE_PROOF_MISSING/);
 });

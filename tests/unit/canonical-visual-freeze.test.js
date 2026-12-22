@@ -26,7 +26,7 @@ describe('canonical visual freeze v1', () => {
 
     files.forEach(relative => {
       const html = read(relative);
-      const freeze = html.indexOf('/dashboards/canonical/css/visual-freeze-v1.css?v=261010-9');
+      const freeze = html.indexOf('/dashboards/canonical/css/visual-freeze-v1.css?v=261221-canon-final-1');
       const navigation = html.indexOf('/dashboards/canonical/css/navigation.css');
       expect(freeze).toBeGreaterThan(navigation);
       expect(freeze).toBeGreaterThanOrEqual(0);
@@ -35,7 +35,7 @@ describe('canonical visual freeze v1', () => {
 
   test('le shell, les dashboards et les workspaces partagent une même largeur canonique', () => {
     const css = read('public/dashboards/canonical/css/visual-freeze-v1.css');
-    expect(css).toContain('--kmc-shell-max: 1480px');
+    expect(css).toContain('--kmc-shell-max: 100%');
     expect(css).toContain('.kmc-admin-navigation-inner');
     expect(css).toContain('.kmc-admin-secondary-nav');
     expect(css).toContain('.kmc-dashboard');

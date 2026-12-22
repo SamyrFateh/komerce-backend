@@ -1,0 +1,11 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const p=path.join(require('node:os').homedir(),'Downloads','Komerce-M06-Natif-P10.ps1');
+let w=fs.readFileSync(p,'utf8').replace(/^\uFEFF/,'');
+const probe=fs.readFileSync(path.join(__dirname,'Probe-P13.cjs'),'utf8');
+new vm.Script(probe);
+const a=w.match(/\$js=@'\r?\n([\s\S]*?)\r?\n'@/);if(!a||!a[1].includes('M06 P10 9/14'))throw Error('P13_PROBE_WRAPPER_DRIFT');
+if(/^'@\s*$/m.test(probe))throw Error('P13_PROBE_HERE_STRING');
+w=w.replace(a[0],()=>"$js=@'\n"+probe+"\n'@");
+const out=path.join(__dirname,'Komerce-P13-Probe-Generated.ps1');fs.writeFileSync(out,'\uFEFF'+w,{flag:'wx'});
+console.log('[VERT] Sondeur lecture seule pret');

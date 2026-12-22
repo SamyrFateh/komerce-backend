@@ -13,6 +13,10 @@
 jest.mock('../../services/target-identity',()=>({computeDbFingerprint:jest.fn()}));
 const {computeDbFingerprint}=require('../../services/target-identity');
 const g=require('../../services/g6-local-recipe-scope-guard');
+jest.mock('../../services/suppliers/canonical-unit-purchasing-gate',()=>({evaluateCanonicalProcurementReadiness:jest.fn()}));
+jest.mock('../../services/sourcing-qualified-continuity-read',()=>({readQualifiedContinuity:jest.fn()}));
+const {evaluateCanonicalProcurementReadiness}=require('../../services/suppliers/canonical-unit-purchasing-gate');
+const {readQualifiedContinuity}=require('../../services/sourcing-qualified-continuity-read');
 const buyer='11111111-1111-4111-8111-111111111111',hub='22222222-2222-4222-8222-222222222222';
 const po={id:'33333333-3333-4333-8333-333333333333',trigger_mode:'manual',supplier_id:'supplier'};
 const order='44444444-4444-4444-8444-444444444444';
@@ -74,4 +78,37 @@ test('mixed orders, mixed currency and automatic mode never admitted',()=>{
 test('supplier payment rejects persisted local scope independently of flag',async()=>{
  await expect(g.assertNoExternalSupplierPayment(db([{exists:1}]),po.id)).rejects.toThrow('LOCAL_RECIPE_EXTERNAL_PAYMENT_FORBIDDEN');
  await expect(g.assertNoExternalSupplierPayment(db([]),po.id)).resolves.toBeUndefined();
+});
+
+test('human supplier uses canonical quote and continuity with no C04 flag',async()=>{
+ const supplier='55555555-5555-4555-8555-555555555555';
+ const humanPo={...po,supplier_id:supplier};
+ const identity={provider:'whatsapp',version:1,payload:{supplier_id:supplier,supplier_sku:'SKU'}};
+ const line={...row,provider:'whatsapp',supplier_platform:'whatsapp',supplier_id:supplier,
+  supplier_sku:'SKU',supplier_order_identity:identity};
+ const ready={ready:true,supplier_unit_ref:'unit',identity,money:{unit_price:25,currency:'AED'},
+  canonical_unit_id:'canonical',preflight:null,place_order_invoked:false};
+ evaluateCanonicalProcurementReadiness.mockResolvedValue(ready);
+ readQualifiedContinuity.mockResolvedValue({sellable:true});
+ await expect(g.assertPo(db([socket],[{id:hub}],[line]),humanPo,{actor:{id:hub,role:'agent_hub'},env})).resolves.toMatchObject({qualified_human:true,supplier_id:supplier,unit_price:25,currency:'AED',quantity:1});
+ expect(evaluateCanonicalProcurementReadiness).toHaveBeenCalledWith(expect.objectContaining({soldIdentity:identity,adapters:{}}));
+ evaluateCanonicalProcurementReadiness.mockResolvedValueOnce({...ready,money:{unit_price:26,currency:'AED'}});
+ await expect(g.assertPo(db([socket],[{id:hub}],[line]),humanPo,{actor:{id:hub,role:'agent_hub'},env})).rejects.toMatchObject({code:'LOCAL_RECIPE_HUMAN_QUALIFICATION_REQUIRED'});
+ readQualifiedContinuity.mockResolvedValueOnce({sellable:false});
+ await expect(g.assertPo(db([socket],[{id:hub}],[line]),humanPo,{actor:{id:hub,role:'agent_hub'},env})).rejects.toMatchObject({code:'LOCAL_RECIPE_HUMAN_QUALIFICATION_REQUIRED'});
+});
+describe('returnScopeSql (SAV des commandes de recette)',()=>{
+ const STRICT='o.simulation_scope IS NULL';
+ test('staging admet toutes les commandes de recette sans lecture',async()=>{const q=db();await expect(g.returnScopeSql(q,{KOMERCE_ENV:'staging'})).resolves.toBe('(o.simulation_scope IS NULL OR o.simulation_scope IS NOT NULL)');expect(q.query).not.toHaveBeenCalled();});
+ test.each([{},{KOMERCE_ENV:'production'},{...env,NODE_ENV:'production'},{...env,KOMERCE_LOCAL_RECIPE_ENABLED:'0'}])('fail-closed hors recette locale attestee %j',async e=>{const q=db();await expect(g.returnScopeSql(q,e)).resolves.toBe(STRICT);expect(q.query).not.toHaveBeenCalled();});
+ test('P16 atteste : reelles + G6-LOCAL des seuls acheteurs marques',async()=>{
+  const p16={...env,PORT:'3918',FRONTEND_URL:'http://127.0.0.1:3918',DATABASE_URL:'postgres://u:p@127.0.0.1:5433/komerce_p16_test'};
+  computeDbFingerprint.mockResolvedValue({database:'komerce_p16_test',fingerprint:env.KOMERCE_LOCAL_RECIPE_DB_FINGERPRINT});
+  await expect(g.returnScopeSql(db([{name:'komerce_p16_test',host:'127.0.0.1',port:5433}]),p16)).resolves.toBe("(o.simulation_scope IS NULL OR (o.simulation_scope='G6-LOCAL' AND o.user_id IN ('"+buyer+"'::uuid)))");
+ });
+ test('empreinte divergente ou base etrangere : stricte',async()=>{
+  computeDbFingerprint.mockResolvedValue({database:socket.name,fingerprint:'b'.repeat(24)});
+  await expect(g.returnScopeSql(db([socket]),env)).resolves.toBe(STRICT);
+  await expect(g.returnScopeSql(db([{...socket,name:'komerce_backend'}]),env)).resolves.toBe(STRICT);
+ });
 });

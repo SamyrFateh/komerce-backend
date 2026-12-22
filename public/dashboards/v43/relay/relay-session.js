@@ -21,6 +21,15 @@
     scanned: () => sum('scanned'),
     total: () => sum('available'),
     refs: () => (S ? (S.authorized ? S.orders.map(o => o.reference) : [S.ref]) : []),
+    // Presentation only: expose existing authorized article references, never derive ordinals from quantities.
+    pickupDisplay: () => S?.authorized ? S.orders.flatMap(order => {
+      const ref=order.reference;
+      if(typeof ref!=='string')return [];
+      const valid=order.reference_version===2&&/^[A-Z]{2}-[A-Z]{2}(?:0[1-9]|[1-9][0-9])-[A-Z][A-HJ-NP-Z2-9]{4}00$/.test(ref);
+      const letter=valid?ref.split('-')[2][0]:null;
+      const rows=valid&&Array.isArray(order.article_references)?order.article_references.filter(u=>typeof u.article_reference==='string'&&/^(?:0[1-9]|[1-9][0-9])$/.test(u.article_reference.slice(-2))&&u.article_reference.slice(0,-2)+'00'===ref).map(u=>({ref:u.article_reference,letter,projected:true,selected:typeof u.selected==='boolean'?u.selected:null})):[];
+      return rows.length?rows:[{ref,letter,projected:false,selected:null}];
+    }).sort((a,b)=>(a.letter||'~').localeCompare(b.letter||'~')||a.ref.localeCompare(b.ref)) : [],
     // Exact local article attestations are only projected from the authorized
     // server session. No ordinal guessed from counts or from the scanner.
     localUnits: () => S?.authorized ? S.orders.flatMap(order => {

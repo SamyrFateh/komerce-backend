@@ -15,6 +15,12 @@ function fakeDb(stage='hub_ready',prior=false,transport={}) {
     queries,
     async withTransaction(fn){return fn({query:async(sql,args)=>{
       queries.push({sql,args});
+      if(sql==='SELECT pg_advisory_xact_lock(hashtextextended($1, 0))'){
+        expect(args).toEqual([JSON.stringify([MARKET,'shipping','KM-SHIP-01'])]);return {rows:[]};
+      }
+      if(sql.startsWith('SELECT actor_id,session_token FROM hub_task_leases')&&sql.endsWith('FOR UPDATE')){
+        expect(args).toEqual([MARKET,'shipping','KM-SHIP-01']);return {rows:[]};
+      }
       if(sql.includes('FROM international_shipments WHERE reference='))return {rows:[{id:SHIP,stage,...transport}]};
       if(sql.includes('FROM hub_scan_labels l'))return {rows:[{
         id:LABEL,target_type:'COMBOX',physical_unit_id:BOX,market_id:MARKET,relais_id:RELAY
@@ -80,7 +86,7 @@ test('le départ est attesté pour la KomBox chargée sans faire partir le dossi
   const request={...input('CARRIER_DEPARTED'),container_sealed:true};
   const result=await service.confirmBoxScan(market,actor('agent_transitaire'),'KM-SHIP-01',request,db);
   expect(result.event_type).toBe('CARRIER_DEPARTED');
-  expect(db.queries.find(q=>q.sql.includes('SELECT actor_id')).args).toEqual([SHIP,BOX,'CARRIER_LOADED']);
+  expect(db.queries.find(q=>q.sql.includes('SELECT actor_id FROM hub_box_custody_scans')).args).toEqual([SHIP,BOX,'CARRIER_LOADED']);
   expect(db.queries.find(q=>q.sql.includes('INSERT INTO')).args.at(-1)).toMatchObject({
     transport_mode:'sea',container_reference:'CONT-1',tracking_reference:'TRACK-1',container_sealed:true
   });

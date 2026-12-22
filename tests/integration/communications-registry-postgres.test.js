@@ -14,7 +14,8 @@ beforeAll(async()=>{
  db=new Client({connectionString:process.env.DATABASE_URL});
  await db.connect();
  // PostgreSQL session-local tables only; never touch a permanent schema.
- await db.query("CREATE TEMP TABLE markets(id uuid PRIMARY KEY, code text); CREATE TEMP TABLE orders(id uuid PRIMARY KEY, user_id uuid, market_id uuid, reference text); CREATE TEMP TABLE invoices(id uuid PRIMARY KEY, order_id uuid, invoice_number text, owner_user_id uuid, created_at timestamptz, pdf_content bytea, pdf_sha256 text, payment_total_amount numeric, payment_currency text); CREATE TEMP TABLE transaction_documents(id uuid PRIMARY KEY, order_id uuid, document_type text, subject_type text, reference text, owner_user_id uuid, issued_at timestamptz, status text, pdf_content bytea, pdf_sha256 text); CREATE TEMP TABLE client_notifications(id uuid PRIMARY KEY,user_id uuid,entity_type text,entity_id uuid,created_at timestamptz,event_key text,status text); CREATE TEMP TABLE notification_log(id uuid PRIMARY KEY,order_ref text,created_at timestamptz,event text,channel text,status text,recipient text,detail jsonb)");
+ await db.query("CREATE TEMP TABLE users(id uuid PRIMARY KEY, full_name text); CREATE TEMP TABLE markets(id uuid PRIMARY KEY, code text); CREATE TEMP TABLE orders(id uuid PRIMARY KEY, user_id uuid, market_id uuid, reference text); CREATE TEMP TABLE invoices(id uuid PRIMARY KEY, order_id uuid, invoice_number text, owner_user_id uuid, created_at timestamptz, pdf_content bytea, pdf_sha256 text, payment_total_amount numeric, payment_currency text); CREATE TEMP TABLE transaction_documents(id uuid PRIMARY KEY, order_id uuid, document_type text, subject_type text, reference text, owner_user_id uuid, issued_at timestamptz, status text, pdf_content bytea, pdf_sha256 text); CREATE TEMP TABLE client_notifications(id uuid PRIMARY KEY,user_id uuid,entity_type text,entity_id uuid,created_at timestamptz,event_key text,status text); CREATE TEMP TABLE notification_log(id uuid PRIMARY KEY,order_ref text,created_at timestamptz,event text,channel text,status text,recipient text,detail jsonb)");
+ await db.query("INSERT INTO users VALUES($1,'Client KM'),($2,'Client CG')",[client,other]);
  await db.query("INSERT INTO markets VALUES($1,'KM'),($2,'CG')",[km,cg]);
  await db.query("INSERT INTO orders VALUES($1,$2,$3,'K000001'),($4,$5,$6,'K000002')",[o1,client,km,o2,other,cg]);
  await db.query("INSERT INTO invoices VALUES($1,$2,'FAC-KM',$3,'2026-11-29T10:00Z',$4,$5,12.5,'EUR'),($6,$7,'FAC-CG',$8,'2026-11-29T10:00Z',$4,$5,10,'XAF')",[inv1,o1,client,pdf,digest,inv2,o2,other]);
@@ -31,7 +32,7 @@ test('exact SQL: delegated market, no auth logs, no other market, stable pages a
  expect(first.total).toBe(4);expect(second.total).toBe(4);
  const rows=[...first.records,...second.records];
  expect(new Set(rows.map(r=>r.id)).size).toBe(4);
- expect(rows.every(r=>r.market_code==='KM'&&r.client_id===client&&!r.pdf_ready)).toBe(true);
+ expect(rows.every(r=>r.market_code==='KM'&&r.client_id===client&&r.client_name==='Client KM'&&!r.pdf_ready)).toBe(true);
  expect(rows.find(r=>r.id==='outbound:'+id(13))).toMatchObject({state:'sent',channel:'WhatsApp'});
  expect(rows.find(r=>r.id==='inapp:'+id(11))).toMatchObject({state:'acknowledged',channel:'In-app'});
  expect(JSON.stringify(rows)).not.toMatch(/SECRET|123456|FAC-CG|magic_link_sent/);
@@ -41,7 +42,7 @@ test('exact SQL: delegated market, no auth logs, no other market, stable pages a
 test('central sees unassigned source metadata without inventing scope and preserves immutable file boundary',async()=>{
  const all=await registry.list(read,{marketIds:null,canDownload:true});
  expect(all.total).toBe(10);
- expect(all.records.find(r=>r.id==='transaction:'+wallet)).toMatchObject({market_code:null,client_id:client,pdf_ready:false});
+ expect(all.records.find(r=>r.id==='transaction:'+wallet)).toMatchObject({market_code:null,client_id:client,client_name:null,pdf_ready:false});
  expect(all.records.find(r=>r.id==='outbound:'+id(15))).toMatchObject({category:'Authentification',market_code:null,client_id:null});
  expect(all.records.find(r=>r.id==='invoice:'+inv1)).toMatchObject({amount:'12.5 EUR',pdf_ready:true});
  expect(await registry.readPdf(read,{marketIds:null,marketCode:'KM',id:'invoice:'+inv1})).toEqual(pdf);

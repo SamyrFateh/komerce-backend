@@ -402,7 +402,7 @@ async function isServiceExposable(serviceId, marketId) {
  * @param {string} [params.zone]
  * @returns {Promise<object>}
  */
-async function createPhysicalOffer({ providerId, title, description = null, marketId, zone = null }) {
+async function createPhysicalOffer({ providerId, title, description = null, marketId, zone = null, productId = null, skuId = null }, executor = db) {
   if (!providerId || !title) {
     throw new Error('createPhysicalOffer: provider_id et title sont requis');
   }
@@ -410,13 +410,13 @@ async function createPhysicalOffer({ providerId, title, description = null, mark
     throw new Error('createPhysicalOffer: market_id est requis');
   }
 
-  const provider = await getProvider(providerId);
+  const provider = await getProvider(providerId, executor);
   if (!provider) throw new Error(`createPhysicalOffer: provider introuvable (${providerId})`);
   if (provider.status !== PROVIDER_STATUS.ACTIVE) {
     throw new Error(`createPhysicalOffer: provider non actif (statut=${provider.status})`);
   }
 
-  const { rows: marketRows } = await db.query(
+  const { rows: marketRows } = await executor.query(
     'SELECT id FROM markets WHERE id = $1 AND is_active = true',
     [marketId]
   );
@@ -424,11 +424,11 @@ async function createPhysicalOffer({ providerId, title, description = null, mark
     throw new Error(`createPhysicalOffer: marché introuvable ou inactif (${marketId})`);
   }
 
-  const { rows } = await db.query(
-    `INSERT INTO physical_offers (provider_id, title, description, market_id, zone, status, commercial_exposure)
-     VALUES ($1, $2, $3, $4, $5, $6, 'DISABLED')
-     RETURNING id, provider_id, title, description, market_id, zone, status, commercial_exposure, created_at, updated_at`,
-    [providerId, title, description, marketId, zone, PHYSICAL_OFFER_STATUS.DRAFT]
+  const { rows } = await executor.query(
+    `INSERT INTO physical_offers (provider_id, title, description, market_id, zone, status, commercial_exposure, product_id, sku_id)
+     VALUES ($1, $2, $3, $4, $5, $6, 'DISABLED', $7, $8)
+     RETURNING id, provider_id, title, description, market_id, zone, status, commercial_exposure, product_id, sku_id, created_at, updated_at`,
+    [providerId, title, description, marketId, zone, PHYSICAL_OFFER_STATUS.DRAFT, productId, skuId]
   );
   return rows[0];
 }
@@ -453,7 +453,7 @@ async function getPhysicalOffer(physicalOfferId, executor = db) {
  */
 async function listPhysicalOffersForMarket(marketId, executor = db) {
   const { rows } = await executor.query(
-    `SELECT id, provider_id, title, description, market_id, zone, status, commercial_exposure, created_at, updated_at
+    `SELECT id, provider_id, title, description, market_id, zone, status, commercial_exposure, product_id, sku_id, created_at, updated_at
        FROM physical_offers
       WHERE market_id = $1
       ORDER BY (commercial_exposure = 'DISABLED'), title`,

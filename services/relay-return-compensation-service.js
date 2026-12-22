@@ -43,8 +43,8 @@ function requireAdmin(actor) {
 
 async function loadDossier(client, requestId, lock, env = process.env) {
   // G6 recipes are explicitly tagged with simulation_scope. They may reach
-  // financial decision screens only on staging; production stays fail-closed.
-  const allowStagingSimulation = String(env.KOMERCE_ENV || '').toLowerCase() === 'staging';
+  // financial decision screens on staging or attested P16 only; production stays fail-closed.
+  const recipeScope = await require('./g6-local-recipe-scope-guard').returnScopeSql(client, env);
   const { rows: [row] } = await client.query(
     `SELECT d.id, d.status, d.type, d.return_quantity, d.return_order_item_id,
             o.id AS order_id, o.user_id AS payer_user_id, o.market_id, o.total_kmf, o.total_eur, o.fx_snapshot, o.reference,
@@ -53,8 +53,8 @@ async function loadDossier(client, requestId, lock, env = process.env) {
        FROM disputes d
        JOIN orders o ON o.id = d.order_id
        JOIN order_items oi ON oi.id = d.return_order_item_id AND oi.order_id = o.id
-      WHERE d.id = $1 AND ($2::boolean OR o.simulation_scope IS NULL)
-      ${lock ? 'FOR UPDATE OF d, oi' : ''}`, [requestId, allowStagingSimulation]);
+      WHERE d.id = $1 AND ${recipeScope}
+      ${lock ? 'FOR UPDATE OF d, oi' : ''}`, [requestId]);
   if (!row || row.type !== 'product_return') fail('COMPENSATION_DOSSIER_NOT_FOUND', 'Dossier de retour introuvable.', 404);
   return row;
 }

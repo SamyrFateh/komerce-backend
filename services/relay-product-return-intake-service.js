@@ -44,9 +44,8 @@ function normalizeInput(requestId,condition,zone,observation){
 }
 /** Physical custody; no mutation of the dispute, order, inventory or wallet. */
 // Même décision propriétaire 17/11 que relay-return-request-service : staging uniquement, prod fail-closed.
-const recipeScopeSql=()=>String(process.env.KOMERCE_ENV||'').toLowerCase()==='staging'
-  ?'(o.simulation_scope IS NULL OR o.simulation_scope IS NOT NULL)':'o.simulation_scope IS NULL';
-async function recordIntake({actor,requestId,condition,zone,observation,db}){
+const {returnScopeSql}=require('./g6-local-recipe-scope-guard');
+async function recordIntake({actor,requestId,condition,zone,observation,taskLeaseToken,db}){
   const relayId=requireRelayAgent(actor);
   const fields=normalizeInput(requestId,condition,zone,observation);
   const client=await db.getClient();
@@ -54,17 +53,18 @@ async function recordIntake({actor,requestId,condition,zone,observation,db}){
     await client.query('BEGIN');
     const {rows:[row]}=await client.query(
       `SELECT d.id,d.status,d.type,d.return_quantity,oi.qty_collected,
-              o.relais_id,o.simulation_scope,o.reference,p.name AS product_name
+              o.relais_id,o.simulation_scope,o.reference,o.id AS order_id,o.market_id,p.name AS product_name
          FROM disputes d
          JOIN orders o ON o.id=d.order_id
          JOIN order_items oi ON oi.id=d.return_order_item_id AND oi.order_id=o.id
          JOIN products p ON p.id=oi.product_id
-        WHERE d.id=$1 AND o.relais_id=$2 AND ${recipeScopeSql()}
+        WHERE d.id=$1 AND o.relais_id=$2 AND ${await returnScopeSql(client)}
         FOR UPDATE OF d`,
       [fields.requestId,relayId]
     );
     if(!row || row.type!=='product_return')
       reject('RETURN_INTAKE_NOT_FOUND','Dossier introuvable dans ce relais.',404);
+    try{await require('./relay-order-task-leases').guard(client,{kind:'relay_sav',order:{id:row.order_id,market_id:row.market_id},actor,token:taskLeaseToken});}catch(err){if(err.status&&err.code)reject(err.code,err.message,err.status);throw err;}
     const {rows:[existing]}=await client.query(
       'SELECT * FROM relay_product_return_receipts WHERE request_id=$1',
       [fields.requestId]

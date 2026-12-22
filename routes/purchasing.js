@@ -228,18 +228,18 @@ router.post('/lines/:id/cancel', ...purchaseOwnerGuard, async (req, res, next) =
 
 // PR 5 — engagement : soumission, confirmation par PO (reliquat), clôture de ligne, création manuelle de ligne.
 router.post('/po/:po_id/submit', ...purchaseOwnerGuard, async (req, res, next) => {
-  try { res.json(await engagement.submitPurchaseOrder(req.params.po_id, { actor: req.user, ...(req.body?.simulated === true ? { body: { simulated: true } } : {}) })); } catch (err) { groupedError(err, res, next); }
+  try { res.json(await engagement.submitPurchaseOrder(req.params.po_id, { actor: req.user, taskSession: req.get('X-Hub-Task-Session'), ...(req.body?.simulated === true ? { body: { simulated: true } } : {}) })); } catch (err) { groupedError(err, res, next); }
 });
 
 router.post('/po/:po_id/sent', ...purchaseOwnerGuard, async (req, res, next) => {
   try {
-    res.json(await engagement.recordPurchaseOrderSent(req.params.po_id, req.body || {}, { actor: req.user }));
+    res.json(await engagement.recordPurchaseOrderSent(req.params.po_id, req.body || {}, { actor: req.user, taskSession: req.get('X-Hub-Task-Session') }));
   } catch (err) { groupedError(err, res, next); }
 });
 
 router.post('/po/:po_id/confirm', ...purchaseOwnerGuard, async (req, res, next) => {
   try {
-    res.json(await engagement.confirmGroupedPurchaseOrder(req.params.po_id, req.body || {}, { actor: req.user }));
+    res.json(await engagement.confirmGroupedPurchaseOrder(req.params.po_id, req.body || {}, { actor: req.user, taskSession: req.get('X-Hub-Task-Session') }));
   } catch (err) { groupedError(err, res, next); }
 });
 
@@ -262,13 +262,13 @@ router.post('/authorizations/grants/:grant_id/revoke', ...guard, async (req, res
 });
 router.post('/po/:po_id/authorize-commitment', ...groupedGuard, async (req, res, next) => {
   try {
-    const out = await hubAuth.decide({ purchaseOrderId: req.params.po_id, authorizationType: 'purchase_commitment', actor: req.user, body: req.body || {} });
+    const out = await hubAuth.decide({ purchaseOrderId: req.params.po_id, authorizationType: 'purchase_commitment', actor: req.user, body: req.body || {}, taskSession: req.get('X-Hub-Task-Session') });
     res.status(out.idempotent_replay ? 200 : 201).json(out);
   } catch (err) { groupedError(err, res, next); }
 });
 router.post('/po/:po_id/authorize-payment', ...groupedGuard, async (req, res, next) => {
   try {
-    const out = await hubAuth.decide({ purchaseOrderId: req.params.po_id, authorizationType: 'supplier_payment', actor: req.user, body: req.body || {} });
+    const out = await hubAuth.decide({ purchaseOrderId: req.params.po_id, authorizationType: 'supplier_payment', actor: req.user, body: req.body || {}, taskSession: req.get('X-Hub-Task-Session') });
     res.status(out.idempotent_replay ? 200 : 201).json(out);
   } catch (err) { groupedError(err, res, next); }
 });
@@ -276,7 +276,7 @@ router.post('/po/:po_id/authorize-payment', ...groupedGuard, async (req, res, ne
 // L5 — décision séparée, append-only, du plafond d'écart vendeur/paiement.
 router.post('/po/:po_id/variance-decision', ...groupedGuard, async (req, res, next) => {
   try {
-    const out = await hubAuth.decideVariance({ purchaseOrderId: req.params.po_id, actor: req.user, body: req.body || {} });
+    const out = await hubAuth.decideVariance({ purchaseOrderId: req.params.po_id, actor: req.user, body: req.body || {}, taskSession: req.get('X-Hub-Task-Session') });
     res.status(out.idempotent_replay ? 200 : 201).json(out);
   } catch (err) { groupedError(err, res, next); }
 });
@@ -303,6 +303,10 @@ async function financePostingAuthority(req,res,next) {
     return next();
   } catch(err){return next(err);}
 }
+const globalTasks=require('../services/global-task-leases');
+function financeTaskInput(req){return {actor:req.user,paymentId:req.params.payment_id,token:req.get('X-Hub-Task-Session'),operation:req.body?.operation};}
+router.get('/supplier-payments/:payment_id/task-lease',authenticate,financePostingAuthority,async(req,res,next)=>{try{res.set('Cache-Control','private, no-store');res.json(await globalTasks.read(db,globalTasks.financeScope,financeTaskInput(req)));}catch(e){groupedError(e,res,next);}});
+router.post('/supplier-payments/:payment_id/task-lease',authenticate,financePostingAuthority,async(req,res,next)=>{try{res.set('Cache-Control','private, no-store');res.json(await globalTasks.change(db,globalTasks.financeScope,financeTaskInput(req)));}catch(e){groupedError(e,res,next);}});
 router.get('/supplier-payments/finance-queue',authenticate,financePostingAuthority,async(req,res,next)=>{
   try{
     res.set('Cache-Control','private, no-store');
@@ -312,7 +316,7 @@ router.get('/supplier-payments/finance-queue',authenticate,financePostingAuthori
 async function recordFinanceSettlement(req,res,next){
   try{
     const expectedActor=req.get('X-Finance-Actor');
-    const out=await settlements.recordSettlement(db,req.params.payment_id,req.body||{},req.user.id,{requireB4:true,...(expectedActor===undefined?{}:{expectedActor})});
+    const out=await settlements.recordSettlement(db,req.params.payment_id,req.body||{},req.user.id,{requireB4:true,taskLeaseToken:req.get('X-Hub-Task-Session'),...(expectedActor===undefined?{}:{expectedActor})});
     res.status(out.idempotent_replay?200:201).json(out);
   }catch(err){groupedError(err,res,next);}
 }

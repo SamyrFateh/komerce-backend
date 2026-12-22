@@ -238,7 +238,7 @@ body[data-admin-generation="canonical"] {
 .kmc-data-table,
 .kmc-workspace-table {
   color: #31425f;
-  font-size: 12.5px;
+  font-size: var(--kmc-ui-font-main,14px);
 }
 
 .kmc-data-table th,

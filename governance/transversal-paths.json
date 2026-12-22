@@ -8,6 +8,7 @@
     "public/boutique/css/mobile-shell-convergence.css",
     "public/boutique/css/mobile-catalog-convergence.css",
     "public/boutique/css/mobile-cart-convergence.css",
-    "tools/boutique-harnais/"
+    "tools/boutique-harnais/",
+    "tools/business-auditor/"
   ]
 }

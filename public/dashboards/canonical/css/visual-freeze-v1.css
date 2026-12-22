@@ -10,7 +10,7 @@
  */
 
 :root {
-  --kmc-shell-max: 1480px;
+  --kmc-shell-max: 100%;
   --kmc-shell-gutter: 32px;
   --kmc-shell-gutter-mobile: 24px;
   --kmc-page-gap: 14px;

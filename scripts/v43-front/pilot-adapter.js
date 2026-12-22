@@ -58,10 +58,14 @@
     $c.simulation == null;
   // Comparatif = stock par marché lu, jamais agrégation des marchés ou calcul ECO.
   function compareMarket(code, $u, period) {
-    const unavailable = { code, name: null, currency: null, alerts: null };
+    const unavailable = { code, name: null, currency: null, alerts: null, paid:null, delays:null, result:null, generatedAt:null };
     if (!validUnified($u, code, period)) return unavailable;
+    const $all=($u.kpis_global||[]).concat(...($u.view_blocks||[]).map($b=>$b.kpis_summary||[]));
+    const $res=find($all,'economic_period_result'),$dq=($res&&$res.data_quality)||{};
     return { code, name: nz($u.scope.market.name), currency: nz($u.scope.market.currency),
-      alerts: value(find($u.kpis_global, 'alertes_critiques')) };
+      alerts: value(find($all, 'alertes_critiques')), paid:value(find($all,'ca_encaisse')), delays:value(find($all,'retards_critiques')),
+      result:$res?{...value($res),status:nz($dq.status),month:nz($dq.period_start),reasons:reasonsOf($dq)}:null,
+      generatedAt:$u.data_quality?nz($u.data_quality.generated_at):null };
   }
   const reasonsOf = $dq => (Array.isArray($dq.reasons) ? $dq.reasons.map(String) : []);
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }

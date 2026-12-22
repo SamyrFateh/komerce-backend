@@ -91,6 +91,8 @@ async function getControlForUpdate(client, orderId) {
 async function prepareCashConfirmation({ dbClient, order, actor, source }) {
   const client = requireClient(dbClient);
   validateContext(order, actor, source);
+  try{await require('./relay-order-task-leases').guard(client,{kind:'relay_cash',order,actor,token:actor.taskLeaseToken});}
+  catch(err){if(err.status&&err.code)return {allowed:false,blocked:true,status:err.status,code:err.code,message:err.message};throw err;}
 
   const policy = await resolveCurrentPolicy(client, order.market_id);
   if (!policy.cash_enabled) {

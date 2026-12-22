@@ -19,7 +19,7 @@ describe('market-network (Réseau local) — île et rattachement agent', () => 
     expect(ui).toContain('islandSelect.required = true');
     expect(ui).toContain("L’île du relais est obligatoire.");
     expect(ui).toContain('island_code: islandSelect.value');
-    expect(ui).toContain('...(islandOptions.length ? [] : [[\'island\'');
+    expect(ui).toContain('...(islandOptions.length ? [] : [[\'zone\'');
   });
   test('rattachement : geste réservé à network.update, agents issus du serveur, POST sur la route gouvernée', () => {
     expect(ui).toContain("relais.is_active && canUpdate && agents.length");

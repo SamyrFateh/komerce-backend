@@ -25,6 +25,10 @@ jest.mock('../../services/signal-admin-service', () => mockAdmin);
 const mockGenerateSignals = jest.fn();
 jest.mock('../../services/signal-service', () => ({ generateSignals: (...args) => mockGenerateSignals(...args) }));
 
+const mockCurrency = {
+  getMarketCurrency: jest.fn(), projectAmount: jest.fn(), roundToMinorUnit: jest.fn(), formatAmount: jest.fn(),
+};
+jest.mock('../../utils/currency', () => mockCurrency);
 const workspace = require('../../services/action-center-workspace');
 
 beforeEach(() => {
@@ -324,4 +328,25 @@ test('litige du marché : référence commande, pas de UUID exposé et aucune le
  const global=await workspace.buildWorkspace();
  expect(mockDbQuery).not.toHaveBeenCalled();
  expect(global.signals[0].work_item.actionable).toBe(false);
+});
+
+
+test('cash alert projects the uncovered base to the scoped market, not the legacy title',async()=>{
+ const market={id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',code:'CG',name:'Congo',currency:'XAF'};
+ mockAdmin.listSignals.mockResolvedValue({signals:[{signal_ref:'KSG-000099',signal_type:'cash_expiring',title:'Cash non couvert — 4 991 KMF',status:'open',meta:{amount_kmf:4991,collected_by:'private-id'}}],total:1,limit:100,offset:0});
+ mockCurrency.getMarketCurrency.mockResolvedValue({currency:'XAF',minor_unit:0});
+ mockCurrency.projectAmount.mockResolvedValue(6654.6667);
+ mockCurrency.roundToMinorUnit.mockReturnValue(6655);
+ mockCurrency.formatAmount.mockReturnValue('6 655 XAF');
+ const result=await workspace.buildMarketWorkspace(market);
+ expect(mockCurrency.projectAmount).toHaveBeenCalledWith(4991,'KMF','XAF');
+ expect(result.signals[0]).toMatchObject({title:'Cash non couvert',amount:{value:4991,unit:'KMF'},amount_display:{value:6655,unit:'XAF',label:'6 655 XAF'}});
+ expect(JSON.stringify(result)).not.toContain('private-id');
+ mockCurrency.projectAmount.mockRejectedValue(new Error('FX unavailable'));
+ const unavailable=await workspace.buildMarketWorkspace(market);
+ expect(unavailable.signals[0].amount_display).toEqual({value:null,unit:'XAF',label:null});
+ mockAdmin.listSignals.mockResolvedValue({signals:[{signal_ref:'KSG-000100',signal_type:'cash_expiring',title:'Cash non couvert — 9 KMF',status:'open',meta:{amount_kmf:''}}],total:1,limit:100,offset:0});
+ const invalid=await workspace.buildMarketWorkspace(market);
+ expect(invalid.signals[0].amount.value).toBeNull();
+ expect(invalid.signals[0].amount_display.value).toBeNull();
 });

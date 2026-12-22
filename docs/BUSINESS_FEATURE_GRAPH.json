@@ -5927,6 +5927,20 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/hub-post.js",
+        "resolvedPath": "public/dashboards/v44/bridge/hub-post.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v44/bridge/post-navigation.js",
+        "resolvedPath": "public/dashboards/v44/bridge/post-navigation.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/offer-approval.js",
         "resolvedPath": "public/dashboards/v44/bridge/offer-approval.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -6662,6 +6676,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/records/records-recipe.css",
+        "resolvedPath": "public/dashboards/v43/records/records-recipe.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/records/records-reference.js",
         "resolvedPath": "public/dashboards/v43/records/records-reference.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7145,6 +7166,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/canonical/js/global-task-lease-ui.js",
+        "resolvedPath": "public/dashboards/canonical/js/global-task-lease-ui.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/canonical/js/hub-label-center.js",
         "resolvedPath": "public/dashboards/canonical/js/hub-label-center.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7322,6 +7350,27 @@
         "category": "dash",
         "declared": "dashboards/canonical/js/pricing-economic-cockpit.js",
         "resolvedPath": "public/dashboards/canonical/js/pricing-economic-cockpit.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/js/v44-interaction.js",
+        "resolvedPath": "public/dashboards/canonical/js/v44-interaction.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/js/v44-postes.js",
+        "resolvedPath": "public/dashboards/canonical/js/v44-postes.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/css/v44-ergo-postes.css",
+        "resolvedPath": "public/dashboards/canonical/css/v44-ergo-postes.css",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -10465,6 +10514,13 @@
         "category": "services",
         "declared": "services/economic-cost-reference-service.js",
         "resolvedPath": "services/economic-cost-reference-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "services",
+        "declared": "services/economic-eco-journey.js",
+        "resolvedPath": "services/economic-eco-journey.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -14607,6 +14663,13 @@
       {
         "feature": "infrastructure",
         "category": "tests",
+        "declared": "tests/unit/g6-local-c04-fixture-admission.test.js",
+        "resolvedPath": "tests/unit/g6-local-c04-fixture-admission.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "tests",
         "declared": "tests/unit/ensure-staging-market-relays.test.js",
         "resolvedPath": "tests/unit/ensure-staging-market-relays.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -15615,6 +15678,27 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "services/hub-task-leases.js",
+        "resolvedPath": "services/hub-task-leases.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "services/global-task-leases.js",
+        "resolvedPath": "services/global-task-leases.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "services/relay-order-task-leases.js",
+        "resolvedPath": "services/relay-order-task-leases.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "services/parcel-operations.js",
         "resolvedPath": "services/parcel-operations.js",
         "status": "resolved-in-technical-graph"
@@ -16247,6 +16331,13 @@
         "category": "dash",
         "declared": "dashboards/admin/js/views/OrdersLogisticsView.js",
         "resolvedPath": "public/dashboards/admin/js/views/OrdersLogisticsView.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/relay-order-task-leases.test.js",
+        "resolvedPath": "tests/unit/relay-order-task-leases.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -33522,6 +33613,12 @@
       },
       {
         "from": "economic-engine",
+        "to": "market-control-plane",
+        "raw": "market-control-plane (economic-eco-journey lit getControlPlane pour la préparation ECO du marché, sans autorité d’activation)",
+        "resolved": true
+      },
+      {
+        "from": "economic-engine",
         "to": "sourcing",
         "raw": "sourcing (lecture de pricing_global_access_grants, dont le writer admin est le service générique d autorités globales)",
         "resolved": true
@@ -33650,6 +33747,24 @@
         "from": "incident-management",
         "to": "decision-signals",
         "raw": "decision-signals (sink durable Action Center pour escalade SLA via signal-service)",
+        "resolved": true
+      },
+      {
+        "from": "infrastructure",
+        "to": "sourcing",
+        "raw": "sourcing — le garde technique G6 LOCAL lit readQualifiedContinuity dans le service canonique, sans mutation de qualification",
+        "resolved": true
+      },
+      {
+        "from": "infrastructure",
+        "to": "purchasing",
+        "raw": "purchasing — le garde technique C04 réutilise les contrôles canoniques de qualification checkout et de disponibilité achat, sans nouvelle autorité métier",
+        "resolved": true
+      },
+      {
+        "from": "infrastructure",
+        "to": "supplier-connectivity",
+        "raw": "supplier-connectivity — le garde technique C04 compare les identités fournisseur exactes via le contrat canonique, sans appel externe",
         "resolved": true
       },
       {
@@ -33812,6 +33927,12 @@
         "from": "local-stock",
         "to": "infrastructure",
         "raw": "infrastructure",
+        "resolved": true
+      },
+      {
+        "from": "logistics",
+        "to": "sourcing",
+        "raw": "sourcing (global-task-leases consomme le scope fournisseur canonique loadScope pour une réservation ; sans autorité de qualification propre)",
         "resolved": true
       },
       {
@@ -35010,6 +35131,12 @@
       },
       {
         "from": "sourcing",
+        "to": "logistics",
+        "raw": "logistics (réservation de travail fournisseur : global-task-leases, coordination transactionnelle sans transfert de l’autorité Sourcing)",
+        "resolved": true
+      },
+      {
+        "from": "sourcing",
         "to": "notifications",
         "raw": "notifications (émission et synchronisation des alertes de continuité qualifiée via utils/alerts.js)",
         "resolved": true
@@ -35204,6 +35331,12 @@
         "from": "admin-dashboard",
         "to": "sourcing",
         "raw": "sourcing",
+        "resolved": true
+      },
+      {
+        "from": "decision-signals",
+        "to": "market",
+        "raw": "market (utils/currency.js — projection en lecture seule du reliquat cash dans la devise du marché serveur, sans modifier la base comptable ni les signaux stockés)",
         "resolved": true
       },
       {
@@ -41787,6 +41920,10 @@
               },
               {
                 "sourceFileId": "routes/admin-operations-workspace.js",
+                "targetFile": "services/hub-task-leases.js"
+              },
+              {
+                "sourceFileId": "routes/admin-operations-workspace.js",
                 "targetFile": "services/hub-opaque-labels.js"
               },
               {
@@ -41796,6 +41933,10 @@
               {
                 "sourceFileId": "routes/admin-shipping-customs-workspace.js",
                 "targetFile": "services/international-shipment-journey.js"
+              },
+              {
+                "sourceFileId": "routes/admin-shipping-customs-workspace.js",
+                "targetFile": "services/hub-task-leases.js"
               },
               {
                 "sourceFileId": "routes/admin-shipping-customs-workspace.js",
@@ -41812,6 +41953,10 @@
               {
                 "sourceFileId": "routes/relay-dashboard.js",
                 "targetFile": "services/relay-product-return-intake-service.js"
+              },
+              {
+                "sourceFileId": "routes/relay-dashboard.js",
+                "targetFile": "services/relay-order-task-leases.js"
               },
               {
                 "sourceFileId": "tests/unit/admin-facades-route.test.js",
@@ -42652,6 +42797,22 @@
               {
                 "sourceFileId": "services/radar-queries.js",
                 "targetFile": "utils/parcels.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "decision-signals",
+        "to": "market",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/action-center-workspace.js",
+                "targetFile": "utils/currency.js"
               }
             ]
           }
@@ -44049,6 +44210,22 @@
       },
       {
         "from": "economic-engine",
+        "to": "market-control-plane",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/economic-eco-journey.js",
+                "targetFile": "services/market-control-plane.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "economic-engine",
         "to": "market-delegation",
         "channels": [
           {
@@ -44073,6 +44250,10 @@
               {
                 "sourceFileId": "routes/admin-pricing-workspace.js",
                 "targetFile": "services/market-delegation-catalog-service.js"
+              },
+              {
+                "sourceFileId": "routes/admin-pricing-workspace.js",
+                "targetFile": "services/market-delegation-service.js"
               },
               {
                 "sourceFileId": "routes/admin-costing.js",
@@ -45190,6 +45371,14 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/g6-local-recipe-scope-guard.js",
+                "targetFile": "services/purchasing-qualified-manual-preflight.js"
+              },
+              {
+                "sourceFileId": "services/g6-local-recipe-scope-guard.js",
+                "targetFile": "services/suppliers/canonical-unit-purchasing-gate.js"
+              },
+              {
                 "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/purchasing.js"
               },
@@ -45218,13 +45407,17 @@
                 "targetFile": "services/suppliers/http-timeout.js"
               },
               {
+                "sourceFileId": "tests/unit/g6-local-recipe-scope-guard.test.js",
+                "targetFile": "services/suppliers/canonical-unit-purchasing-gate.js"
+              },
+              {
                 "sourceFileId": "tests/integration/o9-1-critical-runtime-proofs.test.js",
                 "targetFile": "services/purchasing-trigger-service.js"
               }
             ]
           }
         ],
-        "conformanceStatus": "OBSERVED_UNDECLARED"
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
       },
       {
         "from": "infrastructure",
@@ -45310,17 +45503,25 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/g6-local-recipe-scope-guard.js",
+                "targetFile": "services/sourcing-qualified-continuity-read.js"
+              },
+              {
                 "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/sourcing-scanner.js"
               },
               {
                 "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/admin-sourcing-workspace.js"
+              },
+              {
+                "sourceFileId": "tests/unit/g6-local-recipe-scope-guard.test.js",
+                "targetFile": "services/sourcing-qualified-continuity-read.js"
               }
             ]
           }
         ],
-        "conformanceStatus": "OBSERVED_UNDECLARED"
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
       },
       {
         "from": "infrastructure",
@@ -45813,6 +46014,14 @@
                 "targetFile": "services/documents/pickup-proof.js"
               },
               {
+                "sourceFileId": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
+                "targetFile": "services/documents/document-service.js"
+              },
+              {
+                "sourceFileId": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
+                "targetFile": "services/documents/document-reconciliation.js"
+              },
+              {
                 "sourceFileId": "tests/integration/relay-return-intake-postgres.test.js",
                 "targetFile": "services/invoice-service.js"
               },
@@ -45917,6 +46126,10 @@
               {
                 "sourceFileId": "utils/parcels.js",
                 "targetFile": "utils/logger.js"
+              },
+              {
+                "sourceFileId": "services/relay-order-task-leases.js",
+                "targetFile": "services/g6-local-recipe-scope-guard.js"
               },
               {
                 "sourceFileId": "services/parcel-operations.js",
@@ -46097,6 +46310,10 @@
               {
                 "sourceFileId": "services/relay-shipment-receipt.js",
                 "targetFile": "utils/logger.js"
+              },
+              {
+                "sourceFileId": "services/relay-product-return-intake-service.js",
+                "targetFile": "services/g6-local-recipe-scope-guard.js"
               },
               {
                 "sourceFileId": "routes/parcels.js",
@@ -46511,6 +46728,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/relay-order-task-leases.js",
+                "targetFile": "services/market-delegation-service.js"
+              },
+              {
                 "sourceFileId": "services/market-transport-sale-rate-command.js",
                 "targetFile": "services/market-delegation-service.js"
               },
@@ -46795,6 +47016,10 @@
                 "targetFile": "services/qr-collection-core.js"
               },
               {
+                "sourceFileId": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
+                "targetFile": "services/verify-qr-collection.js"
+              },
+              {
                 "sourceFileId": "tests/integration/relay-return-intake-postgres.test.js",
                 "targetFile": "services/relay-return-compensation-service.js"
               },
@@ -46937,6 +47162,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/global-task-leases.js",
+                "targetFile": "services/supplier-payment-settlement-service.js"
+              },
+              {
                 "sourceFileId": "services/parcel-auto-create-service.js",
                 "targetFile": "services/purchasing-trigger-service.js"
               },
@@ -47032,6 +47261,26 @@
               {
                 "sourceFileId": "tests/unit/parcel-operations.test.js",
                 "targetFile": "services/refund-service.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "logistics",
+        "to": "sourcing",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/global-task-leases.js",
+                "targetFile": "middleware/require-sourcing-global-authority.js"
+              },
+              {
+                "sourceFileId": "services/global-task-leases.js",
+                "targetFile": "services/sourcing-qualified-continuity-write.js"
               }
             ]
           }
@@ -47687,6 +47936,10 @@
               {
                 "sourceFileId": "services/market-control-plane.js",
                 "targetFile": "services/economic-cost-reference-service.js"
+              },
+              {
+                "sourceFileId": "services/market-control-plane.js",
+                "targetFile": "services/pricing-market-decision-policy.js"
               },
               {
                 "sourceFileId": "services/central-authority.js",
@@ -49038,6 +49291,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "services/notifications/order.js",
+                "targetFile": "utils/logger.js"
+              },
+              {
                 "sourceFileId": "services/alert-engine.js",
                 "targetFile": "db.js"
               },
@@ -49388,6 +49645,18 @@
               {
                 "sourceFileId": "public/boutique/js/b-cart.js",
                 "targetFile": "public/boutique/js/render/render-product-card.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-cart.js",
+                "targetFile": "public/boutique/js/product-store.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-cart.js",
+                "targetFile": "public/boutique/js/view-models/modal-selection-model.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-cart.js",
+                "targetFile": "public/boutique/js/view-models/modal-cart-product-model.js"
               }
             ]
           },
@@ -49598,6 +49867,10 @@
                 "targetFile": "services/pricing-engine.js"
               },
               {
+                "sourceFileId": "tests/unit/order-status-machine.test.js",
+                "targetFile": "services/cost-allocation/canonical-margin-writer.js"
+              },
+              {
                 "sourceFileId": "tests/unit/orders-status-route.test.js",
                 "targetFile": "services/cost-allocation/canonical-margin-writer.js"
               }
@@ -49733,6 +50006,14 @@
               {
                 "sourceFileId": "services/admin-order-refund.js",
                 "targetFile": "utils/logger.js"
+              },
+              {
+                "sourceFileId": "services/relay-return-request-service.js",
+                "targetFile": "services/g6-local-recipe-scope-guard.js"
+              },
+              {
+                "sourceFileId": "services/relay-return-compensation-service.js",
+                "targetFile": "services/g6-local-recipe-scope-guard.js"
               },
               {
                 "sourceFileId": "services/order-payment-confirmation.js",
@@ -50047,6 +50328,10 @@
                 "targetFile": "services/pickup-secret-service.js"
               },
               {
+                "sourceFileId": "services/relay-return-request-service.js",
+                "targetFile": "services/relay-order-task-leases.js"
+              },
+              {
                 "sourceFileId": "routes/orders/detail.js",
                 "targetFile": "services/parcel-order-membership.js"
               },
@@ -50105,6 +50390,10 @@
               {
                 "sourceFileId": "tests/e2e-api/orders.single-collect.e2e.test.js",
                 "targetFile": "routes/pickup-secret.js"
+              },
+              {
+                "sourceFileId": "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+                "targetFile": "services/international-shipment-journey.js"
               },
               {
                 "sourceFileId": "tests/e2e-api/customer-to-customer.golden.e2e.test.js",
@@ -51361,6 +51650,10 @@
                 "targetFile": "services/pickup-secret-service.js"
               },
               {
+                "sourceFileId": "services/cash-confirmation-control-service.js",
+                "targetFile": "services/relay-order-task-leases.js"
+              },
+              {
                 "sourceFileId": "services/reconciliation-service.js",
                 "targetFile": "services/parcel-order-membership.js"
               },
@@ -52412,10 +52705,6 @@
             "evidence": [
               {
                 "sourceFileId": "public/boutique/js/main.js",
-                "targetFile": "public/boutique/js/b-notifications.js"
-              },
-              {
-                "sourceFileId": "public/boutique/js/main.js",
                 "targetFile": "public/boutique/js/b-on-demand.js"
               },
               {
@@ -52821,6 +53110,10 @@
               {
                 "sourceFileId": "routes/admin-provider-health.js",
                 "targetFile": "middleware/auth.js"
+              },
+              {
+                "sourceFileId": "tests/integration/hub-directrice-authorizations-postgres.test.js",
+                "targetFile": "utils/auth-session.js"
               }
             ]
           }
@@ -53268,6 +53561,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/hub-p0-transmission-box-shipment-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/hub-p0-procurement-chain-postgres.test.js",
                 "targetFile": "db.js"
               },
@@ -53376,8 +53673,20 @@
                 "targetFile": "services/hub-procurement-dossier.js"
               },
               {
+                "sourceFileId": "services/supplier-payment-settlement-service.js",
+                "targetFile": "services/global-task-leases.js"
+              },
+              {
                 "sourceFileId": "services/purchasing-engagement-service.js",
                 "targetFile": "services/hub-reference.js"
+              },
+              {
+                "sourceFileId": "services/purchasing-engagement-service.js",
+                "targetFile": "services/hub-task-leases.js"
+              },
+              {
+                "sourceFileId": "services/hub-authorization-service.js",
+                "targetFile": "services/hub-task-leases.js"
               },
               {
                 "sourceFileId": "services/purchasing-completion-service.js",
@@ -53388,8 +53697,16 @@
                 "targetFile": "services/auto-parcel.js"
               },
               {
+                "sourceFileId": "routes/purchasing.js",
+                "targetFile": "services/global-task-leases.js"
+              },
+              {
                 "sourceFileId": "tests/integration/supplier-source-anomaly-postgres.test.js",
                 "targetFile": "services/hub-procurement-dossier.js"
+              },
+              {
+                "sourceFileId": "tests/integration/hub-p0-transmission-box-shipment-postgres.test.js",
+                "targetFile": "services/international-shipment-journey.js"
               },
               {
                 "sourceFileId": "tests/integration/hub-p0-procurement-chain-postgres.test.js",
@@ -53422,6 +53739,10 @@
               {
                 "sourceFileId": "tests/integration/hub-p0-authorization-postgres.test.js",
                 "targetFile": "tests/integration/test-harness/seed-helpers.js"
+              },
+              {
+                "sourceFileId": "tests/unit/hub-physical-identity.test.js",
+                "targetFile": "services/hub-physical-identity.js"
               },
               {
                 "sourceFileId": "tests/unit/auto-parcel-closed-short.test.js",
@@ -55555,6 +55876,10 @@
               },
               {
                 "sourceFileId": "routes/admin-sourcing-workspace.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "routes/admin-sourcing-workspace.js",
                 "targetFile": "middleware/upload.js"
               },
               {
@@ -55636,6 +55961,26 @@
       },
       {
         "from": "sourcing",
+        "to": "logistics",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/sourcing-qualified-continuity-write.js",
+                "targetFile": "services/global-task-leases.js"
+              },
+              {
+                "sourceFileId": "routes/admin-sourcing-workspace.js",
+                "targetFile": "services/global-task-leases.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "sourcing",
         "to": "market-delegation",
         "channels": [
           {
@@ -55704,6 +56049,10 @@
               {
                 "sourceFileId": "tests/unit/sourcing-golden-e2e-service.test.js",
                 "targetFile": "services/suppliers/canonical-unit-purchasing-gate.js"
+              },
+              {
+                "sourceFileId": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
+                "targetFile": "services/purchase-line-snapshot.js"
               }
             ]
           },
@@ -56418,7 +56767,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2747
+        "filesObserved": 2758
       },
       "boutique": {
         "filesObserved": 221,
@@ -56453,7 +56802,7 @@
     ],
     "familySummary": {
       "PROJECTION": 0,
-      "COMPOSITION_ROOT_WIRING": 17,
+      "COMPOSITION_ROOT_WIRING": 15,
       "NON_RUNTIME_TEST": 21,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
@@ -56633,36 +56982,6 @@
         "to": "providers-services",
         "family": "COMPOSITION_ROOT_WIRING",
         "evidenceRole": "RUNTIME_AND_TEST",
-        "consumerKind": "technical-foundation",
-        "providerKind": "business-feature",
-        "channels": [
-          "static-code"
-        ],
-        "couplingObserved": "business-file-import",
-        "policy": "application-wiring-not-consumption",
-        "exceptionRequired": false,
-        "exceptionReasons": []
-      },
-      {
-        "from": "infrastructure",
-        "to": "purchasing",
-        "family": "COMPOSITION_ROOT_WIRING",
-        "evidenceRole": "MIXED",
-        "consumerKind": "technical-foundation",
-        "providerKind": "business-feature",
-        "channels": [
-          "static-code"
-        ],
-        "couplingObserved": "business-file-import",
-        "policy": "application-wiring-not-consumption",
-        "exceptionRequired": false,
-        "exceptionReasons": []
-      },
-      {
-        "from": "infrastructure",
-        "to": "sourcing",
-        "family": "COMPOSITION_ROOT_WIRING",
-        "evidenceRole": "RUNTIME_ONLY",
         "consumerKind": "technical-foundation",
         "providerKind": "business-feature",
         "channels": [
@@ -57038,12 +57357,11 @@
     "matrix": {
       "NON_RUNTIME_TEST|TEST_ONLY|business-transversal|business-feature|business-file-import": 2,
       "NON_RUNTIME_TEST|TEST_ONLY|business-transversal|frontend-transversal|business-file-import": 1,
-      "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-feature|business-file-import": 5,
+      "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-feature|business-file-import": 4,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|import-mixed": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|piloting-capability|business-file-import": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|business-file-import": 2,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-foundation|business-feature|business-file-import": 2,
-      "COMPOSITION_ROOT_WIRING|MIXED|technical-foundation|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 8,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 3,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|unclassified|business-file-import": 1,
@@ -61042,8 +61360,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 782,
-        "technicalNodesOwned": 782,
+        "technicalNodesTotal": 786,
+        "technicalNodesOwned": 786,
         "technicalOrphans": 0
       },
       "dash": {
@@ -61279,16 +61597,6 @@
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "infrastructure -> purchasing",
-        "msg": "dépendance cross-feature observée (canal: static-code, 8 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"purchasing\""
-      },
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "infrastructure -> sourcing",
-        "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"sourcing\""
-      },
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "infrastructure -> unsold-resolution",
         "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"unsold-resolution\""
       },
@@ -61345,7 +61653,7 @@
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "platform-ops -> notifications",
-        "msg": "dépendance cross-feature observée (canal: static-code, 4 preuve(s)) sans contract.consumes déclaré chez \"platform-ops\" vers \"notifications\""
+        "msg": "dépendance cross-feature observée (canal: static-code, 3 preuve(s)) sans contract.consumes déclaré chez \"platform-ops\" vers \"notifications\""
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
@@ -61518,9 +61826,9 @@
     "summary": {
       "signals": 6,
       "debt": 6,
-      "expectedTopology": 49,
+      "expectedTopology": 47,
       "generatorLimitations": 12,
-      "classifiedCandidates": 67
+      "classifiedCandidates": 65
     }
   }
 }

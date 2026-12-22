@@ -295,6 +295,7 @@ async function recordSettlement(database, paymentId, payload, userId, options = 
       return { settlement: shape(existing), idempotent_replay: true };
     }
 
+    await require('./global-task-leases').guard(client,'finance_payment',pay.id,userId,options.taskLeaseToken);
     if(supplierUiKey(n.key)){
       const {rows:closed}=await client.query("SELECT operation_key FROM finance_operation_closures WHERE namespace='supplier-settlement' AND operation_key=$1",[supplierClosureKey(pay.id,n.key)]);
       if(closed.length)throw fail(409,'FINANCE_SETTLEMENT_OPERATION_CLOSED','Cette clé a été définitivement clôturée sans règlement.');
@@ -337,6 +338,7 @@ async function recordSettlement(database, paymentId, payload, userId, options = 
           WHERE pl.purchase_order_id = $1 AND pl.cancelled_at IS NULL`, [pay.purchase_order_id]);
       await canonical.refreshCanonicalMarginForOrders(affected.map((r) => r.order_id), { client });
     }
+    await require('./global-task-leases').release(client,'finance_payment',pay.id,userId,options.taskLeaseToken);
     return { settlement: shape(row), idempotent_replay: false };
   });
 }

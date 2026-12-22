@@ -13,8 +13,8 @@ test('Atelier économique charge la surface cockpit fidèle au mock approuvé', 
   const source = fs.readFileSync(path.join(CANONICAL, 'js', 'pricing-economic-cockpit.js'), 'utf8');
   const css = fs.readFileSync(path.join(CANONICAL, 'css', 'pricing-economic-cockpit.css'), 'utf8');
 
-  expect(index).toContain('/dashboards/canonical/js/pricing-economic-cockpit.js?v=261201-eco-v13-2');
-  expect(index).toContain('/dashboards/canonical/css/pricing-economic-cockpit.css?v=261201-eco-v13-2');
+  expect(index).toContain('/dashboards/canonical/js/pricing-economic-cockpit.js?v=261221-canon-final-1');
+  expect(index).toContain('/dashboards/canonical/css/pricing-economic-cockpit.css?v=261220-eco-assist-2');
   expect(source).toContain('Charges structurelles à couvrir');
   expect(source).toContain('Coûts variables');
   expect(source).toContain('Charges fixes directes');
@@ -161,7 +161,7 @@ test('trois colonnes : un libellé, la dernière valeur, une action ou un état 
   expect(css).toContain('grid-column: auto;');
   expect(css).toContain('overflow-x: auto;');
   expect(index).toContain('pricing-atelier-views.css?v=261031-fixed-label-1');
-  expect(index).toContain('pricing-economic-cockpit.js?v=261201-eco-v13-2');
+  expect(index).toContain('pricing-economic-cockpit.js?v=261221-canon-final-1');
 });
 
 test('ajustements : enregistrement automatique (prix à la validation, coûts par champ), jamais à la frappe ni vide', () => {
@@ -241,4 +241,19 @@ describe('L4 — unité par valeur, signe, prix non décidé, applicabilité des
     expect(src).not.toContain('Enregistrer maintenant');
     expect(src).not.toContain('cockpitSaveAll');
   });
+});
+
+test('ERGO : hauteurs de champs sans conflit de specificite, releve Hub aligne, pilotage de la vue d’ensemble', () => {
+  const css = fs.readFileSync(path.join(CANONICAL, 'css', 'pricing-economic-cockpit.css'), 'utf8');
+  const team = fs.readFileSync(path.join(CANONICAL, 'css', 'market-team.css'), 'utf8');
+  const src = fs.readFileSync(path.join(CANONICAL, 'js', 'pricing-economic-cockpit.js'), 'utf8');
+  // la hauteur du textarea passe par une variable locale : la regle generique (specificite superieure) ne peut plus l'ecraser
+  expect(css).toContain('min-height:var(--kmc-control-h,var(--kmc-field-h))');
+  expect(css).toMatch(/form\.kmc-eco-form textarea \{ --kmc-control-h:88px;/);
+  expect(team).toMatch(/\.kmc-team-summary :is\(input[^)]*\)[^{]*\{[^}]*min-height: var\(--kmc-field-h, 40px\)/);
+  // navigation mobile : une seule rangee defilable, pas de grille de boutons
+  expect(css).toMatch(/kmc-v13-nav \{flex-wrap:nowrap;overflow-x:auto/);
+  // poste de pilotage : action courante, etapes suivantes et acquises repliees, six onglets conserves
+  for (const k of ['kmc-eco-current-action', 'kmc-eco-upcoming', 'kmc-eco-acquired', 'Étapes acquises', 'Objectif', 'Conséquence']) expect(src).toContain(k);
+  expect((src.match(/\['(overview|centers|activity|profit|invoices|rules)',/g) || []).length).toBeGreaterThanOrEqual(6);
 });

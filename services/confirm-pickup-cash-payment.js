@@ -149,7 +149,7 @@ async function confirmPickupCashPayment({
     const control = await prepareCashConfirmation({
       dbClient: client,
       order,
-      actor: { id: user.id, role: user.role },
+      actor: { id: user.id, role: user.role, taskLeaseToken: user.taskLeaseToken },
       source: 'pickup_pay_cash',
     });
 

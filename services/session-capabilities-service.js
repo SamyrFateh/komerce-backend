@@ -81,18 +81,33 @@ async function readCentralRole(db, userId) {
   return rows[0] || null;
 }
 
+// Decision proprietaire 20/12/2026 : un marche en preparation (PROVISIONING) est visible de son equipe,
+// limite aux seules capacites de preparation admises par le serveur (resolveAuthorization), jamais les autres lectures
+// (ex. dashboard.market.read : le pilotage d'un marche non ouvert repondait 404) ;
+// aucune autre ecriture avant l'ouverture. L'autorisation reste verifiee route par route.
+// Miroir exact de PREPARATION_CAPABILITIES, PREPARATION_PRICING_CAPABILITIES et PREPARATION_REFERENCE_CAPABILITIES
+// (services/market-delegation-service.js) ; l'autorisation route par route reste la seule autorite.
+const PREPARATION_PROJECTION = Object.freeze([
+  'team.read', 'team.invite', 'team.grant', 'team.revoke',
+  'network.read', 'network.create', 'network.update', 'network.suspend',
+  'market_config.read',
+  'pricing.read', 'pricing.decide', 'pricing.cost_component.update', 'structure.event.record', 'pricing.policy.set',
+]);
+
 async function readMembershipCapabilities(db, userId) {
   const { rows } = await db.query(
     `SELECT m.code AS market_code, mc.capability
        FROM assignment_memberships am
        JOIN market_operating_assignments a ON a.id = am.assignment_id AND a.status = 'ACTIVE'
-       JOIN markets m ON m.id = a.market_id AND m.lifecycle_status IN ('ACTIVE','SUSPENDED')
+       JOIN markets m ON m.id = a.market_id AND m.lifecycle_status IN ('ACTIVE','SUSPENDED','PROVISIONING')
        JOIN membership_capabilities mc ON mc.membership_id = am.id AND mc.revoked_at IS NULL
        JOIN assignment_capability_ceiling acc ON acc.assignment_id = a.id AND acc.capability = mc.capability AND acc.revoked_at IS NULL
-       JOIN capability_registry cr ON cr.capability = acc.capability AND (m.lifecycle_status = 'ACTIVE' OR cr.effect = 'READ')
+       JOIN capability_registry cr ON cr.capability = acc.capability
+        AND (m.lifecycle_status = 'ACTIVE' OR (m.lifecycle_status = 'SUSPENDED' AND cr.effect = 'READ')
+             OR (m.lifecycle_status = 'PROVISIONING' AND cr.capability = ANY($2::text[])))
       WHERE am.user_id = $1::uuid AND am.status = 'ACTIVE'
       ORDER BY m.code, mc.capability`,
-    [userId]
+    [userId, PREPARATION_PROJECTION]
   );
   const byMarket = new Map();
   for (const r of rows) {

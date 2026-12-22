@@ -86,7 +86,7 @@ async function insertBoxLinks(client, { shipmentId, units, actor = null }) {
   }
 }
 
-async function attachBoxToShipment({ unitId, shipmentReference, expectedMarketId = null, actor = null }) {
+async function attachBoxToShipment({ unitId, shipmentReference, expectedMarketId = null, actor = null, taskSession }) {
   const unit = requireUuid(unitId, 'unit_id');
   const reference = String(shipmentReference || '').trim();
   if (!reference) throw failure(400, 'HUB_OPERATOR_TEXT_INVALID', 'shipment_reference est requis');
@@ -103,6 +103,8 @@ async function attachBoxToShipment({ unitId, shipmentReference, expectedMarketId
         'SELECT id, market_id, stage FROM international_shipments WHERE reference = $1 FOR UPDATE', [reference]
       );
       if (!shipment) throw failure(404, 'INTERNATIONAL_SHIPMENT_NOT_FOUND', 'Expédition introuvable');
+      if (expectedMarketId && String(shipment.market_id)!==String(expectedMarketId)) throw failure(409,'HUB_BOX_SHIPMENT_MARKET_MISMATCH','Expédition hors marché');
+      await require('./hub-task-leases').assertLease(client,{marketId:shipment.market_id,kind:'shipping',key:reference,actorId:actor?.id,token:taskSession});
       const { rows: [existing] } = await client.query(
         'SELECT shipment_id FROM international_shipment_hub_units WHERE physical_unit_id = $1', [unit]
       );
@@ -125,16 +127,17 @@ async function attachBoxToShipment({ unitId, shipmentReference, expectedMarketId
   }
 }
 
-async function detachBoxFromShipment({ unitId, expectedMarketId = null, actor = null }) {
+async function detachBoxFromShipment({ unitId, expectedMarketId = null, actor = null, taskSession }) {
   const unit = requireUuid(unitId, 'unit_id');
   try {
     return await db.withTransaction(async (client) => {
       const {rows:[linked]}=await client.query(
-        'SELECT h.shipment_id,s.stage,s.market_id FROM international_shipment_hub_units h JOIN international_shipments s ON s.id=h.shipment_id WHERE h.physical_unit_id=$1 FOR UPDATE OF s',
+        'SELECT h.shipment_id,s.stage,s.market_id,s.reference FROM international_shipment_hub_units h JOIN international_shipments s ON s.id=h.shipment_id WHERE h.physical_unit_id=$1 FOR UPDATE OF s',
         [unit]);
       if(!linked) throw failure(404,'HUB_BOX_NOT_ATTACHED','Ce carton n’est rattaché à aucune expédition');
       if(expectedMarketId&&String(linked.market_id)!==String(expectedMarketId))
         throw failure(403,'HUB_BOX_SHIPMENT_MARKET_MISMATCH','Expédition d’un autre marché');
+      await require('./hub-task-leases').assertLease(client,{marketId:linked.market_id,kind:'shipping',key:linked.reference,actorId:actor?.id,token:taskSession});
       const {rowCount}=await client.query('DELETE FROM international_shipment_hub_units WHERE physical_unit_id=$1',[unit]);
       if(!rowCount)throw failure(409,'HUB_BOX_DETACH_CONCURRENT','Le carton a été modifié simultanément');
       if(actor&&actor.id)await client.query(

@@ -62,6 +62,30 @@ function normalizeSelectionByFamily(value) {
   }));
 }
 
+// Validations explicites du responsable marché (ECO.03→ECO.07). Aucune valeur
+// économique n'est proposée ni calculée ici : seule une validation motivée est tracée.
+const ECO_ATTESTATION_KEYS = Object.freeze(['cost_centers', 'charges', 'coefficient', 'floor', 'margin', 'simulation']);
+
+function normalizeEcoAttestations(value) {
+  if (value == null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) throw new Error('policy.eco_attestations must be an object');
+  const out = {};
+  for (const key of Object.keys(value).sort()) {
+    if (!ECO_ATTESTATION_KEYS.includes(key)) throw new Error(`policy.eco_attestations.${key} is not a known validation`);
+    const entry = value[key];
+    if (!entry || typeof entry !== 'object' || entry.validated !== true) {
+      throw new Error(`policy.eco_attestations.${key}.validated must be true`);
+    }
+    out[key] = { validated: true, justification: requiredText(entry.justification, `policy.eco_attestations.${key}.justification`, 10, 1000) };
+  }
+  if (!Object.keys(out).length) throw new Error('policy.eco_attestations must name at least one validation');
+  return out;
+}
+
+function missingEcoAttestations(attestations) {
+  return ECO_ATTESTATION_KEYS.filter(key => attestations?.[key]?.validated !== true);
+}
+
 function normalizePolicyInput(input = {}, actorId, options = {}) {
   if (!actorId) throw new Error('policy actor is required');
 
@@ -114,6 +138,7 @@ function normalizePolicyInput(input = {}, actorId, options = {}) {
   return {
     version,
     selection_by_family: normalizeSelectionByFamily(input.selection_by_family),
+    eco_attestations: normalizeEcoAttestations(input.eco_attestations),
     window_days: windowDays,
     maturity_threshold: maturityThreshold,
     coverage_threshold: coverageThreshold,
@@ -132,6 +157,7 @@ function publicPolicy(row) {
   return {
     version: row.version,
     selection_by_family: normalizeSelectionByFamily(row.selection_by_family),
+    eco_attestations: row.eco_attestations || null,
     window_days: Number(row.window_days),
     maturity_threshold: Number(row.maturity_threshold),
     coverage_threshold: Number(row.coverage_threshold),
@@ -154,7 +180,7 @@ async function recordMarketDecisionPolicy(marketId, input = {}, actorId, options
   try {
     await client.query('BEGIN');
     const marketRes = await client.query(
-      'SELECT id FROM markets WHERE id = $1 AND is_active = TRUE FOR UPDATE',
+      "SELECT id FROM markets WHERE id = $1 AND (is_active = TRUE OR lifecycle_status = 'PROVISIONING') FOR UPDATE",
       [marketId]
     );
     if (!marketRes.rows.length) throw new Error('market not found or inactive');
@@ -165,18 +191,18 @@ async function recordMarketDecisionPolicy(marketId, input = {}, actorId, options
         maturity_threshold, coverage_threshold, max_disposition_ratio,
         disposed_contribution_treatment,
         effective_from, effective_to,
-        source, evidence_ref, rationale, recorded_by, selection_by_family
+        source, evidence_ref, rationale, recorded_by, selection_by_family, eco_attestations
       ) VALUES (
         $1, $2, $3,
         $4, $5, $6,
         $7,
         $8, $9,
-        $10, $11, $12, $13, $14::jsonb
+        $10, $11, $12, $13, $14::jsonb, $15::jsonb
       )
       RETURNING version, window_days, maturity_threshold, coverage_threshold,
                 max_disposition_ratio, disposed_contribution_treatment,
                 effective_from, effective_to, source, evidence_ref, rationale,
-                recorded_at, selection_by_family
+                recorded_at, selection_by_family, eco_attestations
     `, [
       marketId,
       policy.version,
@@ -192,6 +218,7 @@ async function recordMarketDecisionPolicy(marketId, input = {}, actorId, options
       policy.rationale,
       actorId,
       policy.selection_by_family === null ? null : JSON.stringify(policy.selection_by_family),
+      policy.eco_attestations === null ? null : JSON.stringify(policy.eco_attestations),
     ]);
 
     await client.query('COMMIT');
@@ -212,7 +239,7 @@ async function getCurrentMarketDecisionPolicy(marketId, options = {}) {
     SELECT version, window_days, maturity_threshold, coverage_threshold,
            max_disposition_ratio, disposed_contribution_treatment,
            effective_from, effective_to, source, evidence_ref, rationale,
-           recorded_at, selection_by_family
+           recorded_at, selection_by_family, eco_attestations
       FROM pricing_market_decision_policy_events
      WHERE market_id = $1
        AND effective_from <= $2
@@ -230,7 +257,7 @@ async function listMarketDecisionPolicyHistory(marketId, options = {}) {
     SELECT version, window_days, maturity_threshold, coverage_threshold,
            max_disposition_ratio, disposed_contribution_treatment,
            effective_from, effective_to, source, evidence_ref, rationale,
-           recorded_at, selection_by_family
+           recorded_at, selection_by_family, eco_attestations
       FROM pricing_market_decision_policy_events
      WHERE market_id = $1
      ORDER BY effective_from DESC, recorded_at DESC, id DESC
@@ -543,6 +570,8 @@ async function previewMarketDecisionPolicy(marketId, input = {}, actorId, option
     current_policy: base,
     changed_fields: [
       ...POLICY_COMPARED_FIELDS.filter(f => !base || Number(base[f]) !== Number(candidate[f])),
+      ...(JSON.stringify(base?.eco_attestations ?? null) !== JSON.stringify(candidate.eco_attestations)
+        ? ['eco_attestations'] : []),
       ...(JSON.stringify(base?.selection_by_family ?? null) !== JSON.stringify(candidate.selection_by_family)
         ? ['selection_by_family'] : []),
     ],
@@ -553,6 +582,8 @@ async function previewMarketDecisionPolicy(marketId, input = {}, actorId, option
 }
 
 module.exports = {
+  ECO_ATTESTATION_KEYS,
+  missingEcoAttestations,
   previewMarketDecisionPolicy,
   DISPOSED_TREATMENT,
   normalizePolicyInput,

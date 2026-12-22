@@ -6,7 +6,7 @@
  */
 
 module.exports = {
-  testEnvironment: 'node',
+  testEnvironment: '<rootDir>/tests/helpers/postgres-required-environment.js',
   testTimeout: 15000,
 
   // Collect coverage from source files

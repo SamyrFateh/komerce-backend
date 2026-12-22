@@ -95,14 +95,14 @@ router.post('/collect', authenticate, requireRole(['admin', 'agent_relais']), va
  */
 router.post('/hub/receive', requireAuth, hubReceiveMarketOperatorScope, requireRole(['admin', 'agent_hub', 'market_operator']), async (req, res, next) => {
   try {
-    const result = await hubOps.receiveSupplierPackageCommand(req.body || {}, req.user.id);
+    const result = await hubOps.receiveSupplierPackageCommand(req.body || {}, req.user.id, {taskSession:req.get('X-Hub-Task-Session')});
     return res.status(result.status).json(result.body);
   } catch (err) { next(err); }
 });
 
 router.post('/hub/reconcile', requireAuth, requireRole(['admin', 'agent_hub']), async (req, res, next) => {
   try {
-    const result = await hubOps.reconcileSupplierPackageCommand(req.body || {}, req.user.id);
+    const result = await hubOps.reconcileSupplierPackageCommand(req.body || {}, req.user.id, {taskSession:req.get('X-Hub-Task-Session')});
     return res.status(result.status).json(result.body);
   } catch (err) { next(err); }
 });

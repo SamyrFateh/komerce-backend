@@ -365,6 +365,13 @@ const ROUTE_SCHEMA_MAP = [
 // ── 4. Champs de réponse connus (extraits de A2 + tests intégration) ─────────
 // Format : chemin → méthode → { fields: [...], source: 'test|scan|UNKNOWN' }
 const KNOWN_RESPONSES = {
+  // V44 task leases: observed read and transactional change responses; no new business authority.
+  '/api/hub/task-leases': { get: { fields: ['leases'], source: 'route-read' }, post: { fields: ['mine','expires_at','released'], source: 'service-read' } },
+  '/api/relay/task-leases/{kind}/{reference}': { get: { fields: ['lease'], source: 'service-read' }, post: { fields: ['mine','expires_at','released'], source: 'service-read' } },
+  '/api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/task-lease': { get: { fields: ['lease'], source: 'service-read' }, post: { fields: ['mine','expires_at','released'], source: 'service-read' } },
+  '/api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease': { get: { fields: ['lease'], source: 'service-read' }, post: { fields: ['mine','expires_at','released'], source: 'service-read' } },
+  '/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/task-lease': { get: { fields: ['lease'], source: 'service-read' }, post: { fields: ['mine','expires_at','released'], source: 'service-read' } },
+  '/api/purchasing/supplier-payments/{payment_id}/task-lease': { get: { fields: ['lease'], source: 'service-read' }, post: { fields: ['mine','expires_at','released'], source: 'service-read' } },
   // V43 Finance: successful response shapes read from the canonical routes/services.
   '/api/admin/workspaces/accounting/market/{marketCode}/custody/actions': { get: { fields: ['market','actor','actions'], source: 'route-read' } },
   '/api/admin/workspaces/accounting/market/{marketCode}/custody/reversals': { get: { fields: ['market','actor_id','targets','truncated','proof'], source: 'route-read' } },
@@ -3023,7 +3030,47 @@ const SUCCESS_STATUS_OVERRIDES = Object.freeze({
 // qui ne rentrent pas dans le moule "200 + UNKNOWN/test" et ne justifient pas une entrée
 // KNOWN_RESPONSES (pas un schéma de corps, juste un code de statut documenté en plus).
 // Format : "METHOD /chemin/{param}" → { [code]: { description } }
+// V44: the two successful lease mutations are disjoint (claim/renew/takeover vs release).
+// Every listed/read lease is a projection; no session token or actor ID is returned.
+function taskLeaseReadResponse(many, scoped) {
+  const properties = {
+    owner: { type: 'string' }, expires_at: { type: 'string', format: 'date-time' },
+    mine: { type: 'boolean' },
+  };
+  if (scoped) Object.assign(properties, {
+    market: { type: 'string' }, kind: { type: 'string' }, resource: { type: 'string' },
+  });
+  const record = { type: 'object', properties, required: Object.keys(properties) };
+  const key = many ? 'leases' : 'lease';
+  return { '200': { description: 'Réservations de travail visibles pour le périmètre serveur', content: {
+    'application/json': { schema: { type: 'object', 'x-contract-status': many ? 'route-read' : 'service-read',
+      required: [key], properties: { [key]: many ? { type: 'array', items: record } : { oneOf: [record, { type: 'null' }] } } } },
+  } } };
+}
+function taskLeaseChangeResponse() {
+  return { '200': { description: 'Réservation modifiée, sans geste métier implicite', content: {
+    'application/json': { schema: { 'x-contract-status': 'service-read', oneOf: [
+      { type: 'object', required: ['mine','expires_at'], properties: {
+        mine: { const: true }, expires_at: { type: 'string', format: 'date-time' },
+      } },
+      { type: 'object', required: ['released'], properties: { released: { type: 'boolean' } } },
+    ] } },
+  } } };
+}
+
 const RESPONSE_OVERRIDES = {
+  'GET /api/hub/task-leases': taskLeaseReadResponse(true, true),
+  'POST /api/hub/task-leases': taskLeaseChangeResponse(),
+  'GET /api/relay/task-leases/{kind}/{reference}': taskLeaseReadResponse(false, false),
+  'POST /api/relay/task-leases/{kind}/{reference}': taskLeaseChangeResponse(),
+  'GET /api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/task-lease': taskLeaseReadResponse(false, true),
+  'POST /api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/task-lease': taskLeaseChangeResponse(),
+  'GET /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease': taskLeaseReadResponse(false, true),
+  'POST /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease': taskLeaseChangeResponse(),
+  'GET /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/task-lease': taskLeaseReadResponse(false, false),
+  'POST /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/task-lease': taskLeaseChangeResponse(),
+  'GET /api/purchasing/supplier-payments/{payment_id}/task-lease': taskLeaseReadResponse(false, false),
+  'POST /api/purchasing/supplier-payments/{payment_id}/task-lease': taskLeaseChangeResponse(),
   'GET /api/admin/communications': {
     '200': { description: 'Registre privé, limité au périmètre serveur', content: { 'application/json': { schema: {
       type: 'object', 'x-contract-status': 'test', required: ['records','total','limit','offset','market_code','coverage'],

@@ -7,6 +7,10 @@ module.exports = {
     }],
   },
   transformIgnorePatterns: ['/node_modules/'],
+  // Le navigateur accepte le cache-buster ESM ; Jest charge le même fichier canonique.
+  moduleNameMapper: {
+    '^\\./b-notifications\\.js\\?v=\\d+$': '<rootDir>/js/b-notifications.js',
+  },
   setupFiles: ['./tests/unit/setup.js'],
   collectCoverageFrom: [
     'js/**/*.js',

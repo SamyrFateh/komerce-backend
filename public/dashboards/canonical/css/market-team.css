@@ -12,6 +12,16 @@
   align-items: center;
 }
 
+/* Champs et actions des relevés (Hub, quotes-parts) : même hauteur que les formulaires économiques (40 px bureau / 44 px mobile). */
+.kmc-team-summary > label { display: grid; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; }
+.kmc-team-summary :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, button) {
+  box-sizing: border-box;
+  min-height: var(--kmc-field-h, 40px);
+  max-width: 100%;
+}
+.kmc-team-summary > :is(input, select, label > input) { padding: 8px 10px; }
+.kmc-team-summary > button { padding: 8px 16px; }
+
 .kmc-team-pill {
   display: inline-flex;
   align-items: center;

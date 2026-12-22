@@ -74,6 +74,37 @@ describe('N27 remaining quantity decision',()=>{
       db:require('../../db')});
   });
 
+  test('already collected units, prior refunds, missing phase and blocked context are never proposed',async()=>{
+    const base=baseContext();
+    base.items[0].qty_refunded=1;
+    base.items[1].qty_collected=2;
+    readVerifiedShortageCandidates.mockResolvedValue(base);
+    const db={query:jest.fn().mockResolvedValue({rows:[
+      {order_item_id:ITEM1,supplier_pending:false,transport_pending:false},
+      {order_item_id:ITEM2,supplier_pending:false,transport_pending:false},
+    ]})};
+    let result=await readN27RemnantContext({orderReference:'K0N27A',actor:admin,db});
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0]).toMatchObject({order_item_id:ITEM1,available_quantity:1});
+    db.query.mockResolvedValue({rows:[]});
+    result=await readN27RemnantContext({orderReference:'K0N27A',actor:admin,db});
+    expect(result.candidates).toEqual([]);
+    expect(result.items.every(x=>x.phase==='UNKNOWN')).toBe(true);
+    db.query.mockResolvedValue({rows:[{order_item_id:ITEM1,supplier_pending:null,transport_pending:false}]});
+    result=await readN27RemnantContext({orderReference:'K0N27A',actor:admin,db});
+    expect(result.items[0].phase).toBe('UNKNOWN');expect(result.candidates).toEqual([]);
+    base.blocked=true;
+    db.query.mockResolvedValue({rows:[{order_item_id:ITEM1,supplier_pending:false,transport_pending:false}]});
+    expect((await readN27RemnantContext({orderReference:'K0N27A',actor:admin,db})).candidates).toEqual([]);
+  });
+
+  test('N27 prefix cannot turn an insufficient human reason into valid evidence',async()=>{
+    for(const reason of ['', 'ok', '    ', 12345678]){
+      await expect(reserveN27Remnant({actor:admin,reason})).rejects.toMatchObject({status:400,code:'N27_REASON_REQUIRED'});
+    }
+    expect(reserveLocalShortage).not.toHaveBeenCalled();
+  });
+
   test('non-admin cannot reserve a N27 liability',async()=>{
     await expect(reserveN27Remnant({actor:{role:'agent_hub'}}))
       .rejects.toMatchObject({status:403,code:'N27_ADMIN_REQUIRED'});

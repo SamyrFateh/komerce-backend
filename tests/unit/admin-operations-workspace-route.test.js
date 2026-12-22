@@ -215,9 +215,24 @@ test('KOMBOX vide : validation serveur de l’atelier et rattachement au marché
   expect(created.status).toBe(201);
   expect(created.body.qr_alias).toBe('QR-CM-BOX-1');
   expect(mockCreateOperatorUnitCommand).toHaveBeenCalledWith({ unit_type: 'MARKET_PARCEL' }, 'admin-1', {
-    idempotencyKey: 'box-workshop-1', idempotencyScope: 'market-cm-id',
+    idempotencyKey: 'box-workshop-1', idempotencyScope: 'market-cm-id', marketId: 'market-cm-id',
     workshop: { market_id: 'market-cm-id', relay: 'AJ01', rail: 'SEA_STANDARD' },
   });
+});
+
+test('KOMBOX sans atelier : seul le marché autorisé serveur est transmis', async () => {
+  const result = await request(app()).post('/api/admin/workspaces/operations/market/CM/boxes')
+    .set('Idempotency-Key', 'box-market-only').send({});
+  expect(result.status).toBe(201);
+  expect(mockCreateOperatorUnitCommand).toHaveBeenCalledWith(
+    { unit_type: 'MARKET_PARCEL' }, 'admin-1',
+    { idempotencyKey: 'box-market-only', idempotencyScope: 'market-cm-id', marketId: 'market-cm-id', workshop: null });
+  mockCreateOperatorUnitCommand.mockClear();
+  const forged = await request(app()).post('/api/admin/workspaces/operations/market/CM/boxes')
+    .set('Idempotency-Key', 'box-forged-market').send({ market_id: 'forged-market' });
+  expect(forged.status).toBe(400);
+  expect(forged.body.code).toBe('client_market_id_forbidden');
+  expect(mockCreateOperatorUnitCommand).not.toHaveBeenCalled();
 });
 
 test('toutes les anciennes mutations de sac client sont refusées 410 après vérification des droits Hub', async () => {
@@ -536,6 +551,8 @@ describe('V3 réception fournisseur : routes protégées et inactives par défau
   mockObserveSupplierReceipt.mockResolvedValue({check:{id:'check-1',conforming_unit_id:'unit-1'},replayed:false});
   mockAttestSupplierReturn.mockResolvedValue({attestation:{id:'return-1'},replayed:false});
   mockCompleteOrdersForPhysicalUnit.mockResolvedValue([]);
+  // Real guard: advisory locking and an empty active-lease read on this mocked transaction.
+  mockQualityTransactionClient.query.mockReset().mockResolvedValue({rows:[]});
  });
  afterEach(()=>{
   if(prior===undefined)delete process.env.HUB_SUPPLIER_QUALITY_V3_ENABLED;
@@ -569,6 +586,15 @@ describe('V3 réception fournisseur : routes protégées et inactives par défau
   const response=await request(app()).post(receipt).send(payload);
   expect(response.status).toBe(200);
   expect(mockCompleteOrdersForPhysicalUnit).toHaveBeenCalledTimes(1);
+ });
+ test('réception réservée à une autre session : refus avant toute mutation',async()=>{
+  mockQualityTransactionClient.query.mockImplementation(async sql=>({rows:String(sql).includes('FROM hub_task_leases')
+    ? [{actor_id:'other-actor',session_token:'00000000-0000-4000-8000-000000000001'}] : []}));
+  const response=await request(app()).post(receipt).send(payload);
+  expect(response.status).toBe(409);
+  expect(response.body.code).toBe('HUB_TASK_LEASE_REQUIRED');
+  expect(mockObserveSupplierReceipt).not.toHaveBeenCalled();
+  expect(mockCompleteOrdersForPhysicalUnit).not.toHaveBeenCalled();
  });
  test('retour physique sans complétude, ni paiement',async()=>{
   const response=await request(app()).post(returns).send({reference:'RET-1',quantity:1,physical_confirmed:true});

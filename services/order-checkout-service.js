@@ -388,6 +388,13 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
       customsPct,
       pickupCodeRecipient: pickup_code_recipient,
       userId: user.id,
+      resolveFulfillmentSources: () => resolveCheckoutFulfillmentSources(client, {
+        marketId: relais?.market_id || null,
+        demands: items.map(item => ({
+          productId: item.product_id,
+          quantity: parseInt(item.quantity, 10) || 1,
+        })),
+      }),
     });
     if (!itemsResolved.ok) {
       await client.query('ROLLBACK');
@@ -419,23 +426,8 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
     }
     let total_kmf = marketPricing.total_kmf;
 
-    // ── Fulfillment mixte — Lots B/C/D ────────────────────────────────
-    // Résolution serveur, sous la transaction orders déjà ouverte. Le owner
-    // local-stock acquiert les FOR UPDATE dans un ordre déterministe et les
-    // conserve jusqu'au COMMIT/ROLLBACK. Le frontend n'est jamais autorité.
-    // Le verdict est ensuite persisté sur order_items (Lot C).
-    // Aucun supplément transport commercial sur le maritime (#3936).
-    const fulfillmentSources = await resolveCheckoutFulfillmentSources(client, {
-      marketId: relais?.market_id || null,
-      demands: items.map(item => ({
-        productId: item.product_id,
-        quantity: parseInt(item.quantity, 10) || 1,
-      })),
-    });
-    for (const item of items) {
-      item._fulfillment_source =
-        fulfillmentSources[item.product_id] || FULFILLMENT_SOURCE.IMPORT;
-    }
+    // La provenance a été résolue sous les verrous produit et stock local
+    // avant tout contrôle de stock import ; elle reste figée jusqu'au commit.
 
     // Décision propriétaire #3936 : maritime inclus dans les prix catalogue,
     // donc aucun supplément transport n'est ajouté au client, y compris pour

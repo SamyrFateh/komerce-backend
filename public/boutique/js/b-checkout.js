@@ -2847,8 +2847,10 @@ expected_total_kmf: acceptedTotalKmf
 
     _clearCommittedCheckoutSource();
     state.checkoutAttemptKey = null;
-    renderOrderSuccess(orderData, recipName, clientEmail, apiResult || orderData);
-    showToast('Commande confirmée !', 'success');
+    const successOrder = { ...orderData, payment_mode: orderData.payment_mode || od.payment_mode };
+    renderOrderSuccess(successOrder, recipName, clientEmail, apiResult || orderData);
+    showToast(successOrder.payment_mode === 'cash_relais' && successOrder.payment_status !== 'paid'
+      ? 'Commande enregistrée — paiement au relais.' : 'Commande confirmée !', 'success');
     btn.dataset.busy = '0';
   } catch (e) {
     console.error('submitOrder:', e);
@@ -2882,7 +2884,8 @@ expected_total_kmf: acceptedTotalKmf
 export function renderOrderSuccess(order, recipientName, clientEmail, fullResult) {
   const body = dom.orderBody;
   body.classList.remove('k-order-body--checkout');
-  dom.orderTitle.textContent = '✅ Commande confirmée';
+  dom.orderTitle.textContent = order.payment_mode === 'cash_relais' && order.payment_status !== 'paid'
+    ? '✅ Commande enregistrée' : '✅ Commande confirmée';
   body.parentElement.querySelectorAll('.ck-confirm-btn').forEach(b => b.remove());
   body.querySelectorAll('.ck-back-btn').forEach(b => b.remove());
 
@@ -2914,7 +2917,7 @@ export function renderOrderSuccess(order, recipientName, clientEmail, fullResult
         // le contrat unique déjà en place pour l'onglet bas "Suivre"
         // (b-nav.js) via le bus, pour éviter tout cycle d'import direct
         // b-checkout.js ↔ b-nav.js.
-        bus.emit('nav:goto-track');
+        bus.emit('nav:goto-track', { orderReference: order.reference });
         document.querySelectorAll('.k-bnav-item').forEach(i => i.classList.remove('active'));
         const trackNav = document.querySelector('.k-bnav-item[data-tab="track"]');
         if (trackNav) trackNav.classList.add('active');

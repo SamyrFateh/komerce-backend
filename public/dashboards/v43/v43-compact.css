@@ -271,14 +271,17 @@ body:has(> header #km-global-navigation) > header .profile { display: inline; co
 .km-certification-group{border:1px solid var(--km-color-line);border-radius:8px;background:var(--km-color-surface)}
 .km-certification-group summary{padding:12px;cursor:pointer;overflow-wrap:anywhere}
 .km-certification-group summary span{display:block;color:var(--km-color-muted);font-size:12px;margin:4px 0 0 16px}
-.km-business-table{width:100%;table-layout:auto}
+.km-business-table{width:100%;table-layout:auto;min-width:0}
 .km-business-table :is(td,th){text-align:left!important;vertical-align:middle;overflow-wrap:anywhere}
 .km-business-table .km-number{text-align:right!important;font-variant-numeric:tabular-nums}
 .km-runtime-allowed{color:var(--km-color-success);font-weight:600}
 .km-runtime-denied{color:#9b302a;font-weight:600}
-body.km-compact-module .cg-detail-head{top:0;padding:6px 0 8px}
-@media(max-width:700px){
- .km-business-table,.km-business-table tbody{display:block;width:100%}
+/* The shell already pins navigation. An embedded catalogue dossier uses
+ * normal document flow so its own heading cannot cover its KPI/action rows. */
+body:not(:has(> header)) .cg-detail-head{position:static;top:auto;padding:6px 0 8px}
+body.km-compact-module:has(> header) .cg-detail-head{top:0;padding:6px 0 8px}
+@media(max-width:767px){
+ .km-business-table,.km-business-table tbody{display:block;width:100%;min-width:0}
  .km-business-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .km-business-table tr{display:grid;gap:2px;padding:8px;border-bottom:1px solid var(--km-color-line)}
  .km-business-table td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;padding:6px}
@@ -288,7 +291,12 @@ body.km-compact-module .cg-detail-head{top:0;padding:6px 0 8px}
 
 .km-product-link{display:inline-flex;gap:10px;align-items:center;text-align:left;background:transparent;color:var(--km-color-brand);padding:4px 0;max-width:100%;font-weight:600;text-decoration:underline;text-underline-offset:2px;white-space:normal;overflow-wrap:anywhere}
 .km-product-link img{width:44px;height:44px;object-fit:contain;border-radius:6px;flex:none}
-.km-product-link>div{min-width:0}
+.km-product-link>:is(div,span){min-width:0;text-align:left}
+.km-product-link :is(b,strong){display:block;font-weight:650;line-height:1.4}
+.km-product-link :is(small,.muted){display:block;margin-top:3px;color:var(--km-color-muted);font-size:12px;font-weight:400;text-decoration:none;overflow-wrap:anywhere}
+.km-product-link{border:0;cursor:pointer}
+.l5-identity .km-user-identity{justify-self:start;text-align:left;width:auto}
+@media(max-width:767px){.km-product-link{min-height:44px}}
 .km-product-link:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .cg-table:has(.km-product-link) th:last-child,.cg-table:has(.km-product-link) td:last-child:empty{width:1%;padding:0}
 @media(max-width:700px){.km-product-link img{width:36px;height:36px}}
@@ -397,29 +405,32 @@ body.km-compact-module:has(#tabs[aria-label="Navigation économique"]) .rule-tab
 /* Alertes : registre et consultation native, sans toucher au writer. */
 .km-signal-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; font-weight: 650; }
 .km-signal-filter select { min-height: 44px; max-width: 100%; }
-button.km-signal-identity { background: transparent; border: 0; color: var(--km-color-brand); text-align: left; text-decoration: underline; text-underline-offset: 2px; white-space: normal; overflow-wrap: anywhere; }
-button.km-signal-identity:focus-visible, dialog[data-signal-dialog] :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-dialog[data-signal-dialog] { box-sizing: border-box; width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; border: 1px solid var(--km-color-line); border-radius: 12px; padding: 20px; color: var(--km-color-ink); background: var(--km-color-surface); }
-dialog[data-signal-dialog]::backdrop { background: rgb(0 0 0 / 40%); }
+/* Shared business identity: no action semantics or routing in this layer. */
+:is(button,a[href]):is(.km-signal-identity,.km-record-identity,.km-communication-identity,.km-user-identity) {
+ display:inline-block;max-width:100%;padding:4px 0;border:0;background:transparent;
+ color:var(--km-color-brand);font:inherit;font-weight:650;text-align:left;
+ text-decoration:underline;text-underline-offset:2px;white-space:normal;overflow-wrap:anywhere;cursor:pointer
+}
+:is(button,a[href]):is(.km-signal-identity,.km-record-identity,.km-communication-identity,.km-user-identity):focus-visible,
+dialog[data-signal-dialog] :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:767px){:is(button,a[href]):is(.km-signal-identity,.km-record-identity,.km-communication-identity,.km-user-identity){min-height:44px}}
+/* One native overlay surface, two modes: short dialog or contextual side sheet. */
+dialog:is([data-signal-dialog],.km-central-users-dialog,.km-market-price-dialog){
+ box-sizing:border-box;max-width:100%;max-height:calc(100dvh - 24px);overflow-y:auto;overflow-x:hidden;
+ border:1px solid var(--km-color-line);border-radius:12px;padding:24px;
+ color:var(--km-color-ink);background:var(--km-color-surface,#fff);box-shadow:0 12px 40px #18233626
+}
+dialog:is([data-signal-dialog],.km-central-users-dialog,.km-market-price-dialog)::backdrop{background:#15233866}
+dialog[data-signal-dialog]{width:min(480px,100%);height:100dvh;max-height:100dvh;margin:0 0 0 auto;border-radius:12px 0 0 12px}
 dialog[data-signal-dialog] form { display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
 dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 100%; }
-@media(max-width: 600px) {
-  dialog[data-signal-dialog] { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border-radius: 0; }
-}
+@media(max-width:767px){dialog:is([data-signal-dialog],.km-central-users-dialog,.km-market-price-dialog){width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:16px}}
 
 /* Native readers opt in to one flexible register; no changes to route or action. */
 .km-business-register { min-width:0; max-width:100%; overflow:visible; }
 .km-business-register .km-business-table { min-width:0; width:100%; }
 .km-business-register .km-business-table :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
 .km-business-register .km-business-table .km-number { text-align:right!important; }
-.km-business-register .km-record-identity {
-  display:inline-block; max-width:100%; white-space:normal; overflow-wrap:anywhere;
-  border:0; background:transparent; color:var(--km-color-brand);
-  text-align:left; text-decoration:underline; text-underline-offset:2px;
-}
-.km-business-register :is(.km-record-identity,.km-signal-identity):focus-visible {
-  outline:2px solid currentColor; outline-offset:2px;
-}
 @media(min-width:701px) {
   .km-business-register .km-business-table thead th {
     position:sticky; top:0; z-index:1; background:var(--km-color-surface);
@@ -429,5 +440,335 @@ dialog[data-signal-dialog] :is(button,textarea) { min-height: 44px; max-width: 1
   .km-business-register .km-business-table tr { min-width:0; padding:8px 0; }
   .km-business-register .km-business-table td[data-label] { min-width:0; }
   .km-business-register .km-business-table td[colspan] { display:block; }
-  .km-business-register .km-business-table :is(.km-record-identity,.km-signal-identity) { min-height:44px; }
+
 }
+
+/* Signal detail: semantic hierarchy, not a stack of native grey controls. */
+dialog[data-signal-dialog] h2{margin:0;font-size:19px;line-height:1.35}
+dialog[data-signal-dialog] [role=status]{margin:0 0 6px;color:#516478;line-height:1.5}
+dialog[data-signal-dialog] button{border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#203348;padding:10px 14px;font:inherit;font-weight:600;text-align:center;white-space:normal}
+dialog[data-signal-dialog] button.km-signal-open-record{background:#076653;border-color:#076653;color:#fff}
+dialog[data-signal-dialog] button.km-signal-close{background:#f4f6f9;margin-top:4px}
+dialog[data-signal-dialog] button:not(:disabled):hover{filter:brightness(.96)}
+dialog[data-signal-dialog] button:disabled{opacity:.5;cursor:not-allowed}
+dialog[data-signal-dialog] textarea{box-sizing:border-box;width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px}
+
+/* A4: invitation compacte de la maquette gelée, contrôles natifs raccordés. */
+dialog.km-central-users-dialog{width:min(480px,calc(100% - 24px))}
+dialog.km-central-users-dialog[data-mode=detail]{width:min(780px,calc(100% - 24px))}
+.km-central-users-dialog .km-central-users-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
+.km-central-users-dialog .km-central-users-header p{margin:0;color:var(--km-color-muted);font-size:12px;line-height:1.5}
+.km-central-users-dialog .km-central-users-header button{background:var(--km-color-canvas);border:1px solid var(--km-color-line);color:var(--km-color-ink);min-height:36px;border-radius:6px;flex-shrink:0}
+.km-central-users-dialog :is(h2,h3){margin:0 0 12px;line-height:1.35}
+.km-central-users-dialog h2{font-size:19px}
+.km-central-users-dialog h3{font-size:15px}
+.km-central-users-dialog p{overflow-wrap:anywhere;line-height:1.5}
+.km-central-users-dialog p[role=status]:empty{display:none}
+.km-central-user-content{display:grid;min-width:0;gap:10px}
+.km-central-user-content .v4-form,.km-central-user-content form,.km-central-user-section,.km-central-user-danger{display:grid;gap:12px;min-width:0}
+.km-central-user-content label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;color:var(--km-color-ink);font-size:13px;font-weight:600;min-width:0}
+.km-central-user-content :is(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:42px;box-sizing:border-box;padding:8px 10px;border:1px solid var(--km-color-line);border-radius:6px;background:#fff;color:var(--km-color-ink);font:inherit;font-weight:400}
+.km-central-user-content fieldset{margin:0;padding:12px;border:1px solid var(--km-color-line);border-radius:6px;min-width:0}
+.km-central-user-content fieldset label{display:flex;gap:8px;align-items:center;font-weight:400;min-height:32px}
+.km-central-user-content fieldset input{margin:0}
+.km-central-user-content [hidden]{display:none!important}
+.km-central-user-content button,.km-central-users-dialog>button{justify-self:start;max-width:100%;min-height:40px;padding:9px 14px;border:1px solid var(--km-color-line);border-radius:6px;color:var(--km-color-ink);background:var(--km-color-canvas);font:inherit;white-space:normal}
+.km-central-user-content button.primary{background:var(--km-color-nav);border-color:var(--km-color-nav);color:#fff}
+.km-central-user-content button:disabled{opacity:.5;cursor:not-allowed}
+.km-central-user-detail{min-width:0}
+.km-central-user-section{border-top:1px solid var(--km-color-line);padding:16px 0;margin-top:12px}
+.km-central-user-danger{border:1px solid var(--km-color-danger);border-radius:8px;padding:12px;margin-top:8px}
+.km-central-user-danger button{border-color:var(--km-color-danger);color:var(--km-color-danger);background:#fff}
+.km-central-users-dialog :focus-visible{outline:2px solid var(--km-color-accent);outline-offset:2px}
+@media(min-width:701px){.km-central-users-dialog[data-mode=invite] .v4-form>label{grid-template-columns:110px minmax(0,1fr);align-items:center}}
+@media(max-width:767px){dialog.km-central-users-dialog,dialog.km-central-users-dialog[data-mode=detail]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:16px}.km-central-user-content button,.km-central-users-dialog .km-central-users-header button{min-height:44px}}
+
+/* Communications only retains a domain-specific column width. */
+@media(min-width:768px){.km-communication-register td:nth-child(2){min-width:9rem}}
+
+/* Native opt-in registers never introduce a vertical scroll inside a reader. */
+.km-business-register,.km-stock-register{max-height:none;overflow:visible}
+@media(min-width:768px){:is(.km-business-register,.km-stock-register) .km-business-table thead th{position:sticky;top:0;z-index:1;background:var(--km-color-surface,#fff)}}
+
+/* One stable product-media footprint, even when the source has no usable image. */
+.km-product-link > .km-product-thumbnail{
+  display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;min-width:48px;
+  box-sizing:border-box;border:1px solid var(--km-color-line,#dfe5ec);border-radius:6px;
+  background:var(--km-color-surface,#fff);overflow:hidden;text-decoration:none;
+}
+.km-product-link > .km-product-thumbnail img{
+  display:block;width:46px;height:46px;max-width:100%;object-fit:contain;flex:none;
+}
+.km-product-link .km-product-placeholder{
+  display:block;padding:3px;color:var(--km-color-muted,#68788a);font-size:10px;font-weight:400;
+  line-height:1.15;text-align:center;text-decoration:none;overflow-wrap:anywhere;
+}
+.km-product-link > :is(div,span):not(.km-product-thumbnail){min-width:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:767px){.km-product-link > .km-product-thumbnail{width:48px;height:48px}}
+
+/* Native action forms share the same control and feedback grammar. Scope is
+ * explicit: filters, scanner docks and unrelated navigation are not forms. */
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) {
+  --km-action-control-height:44px;
+  min-width:0;max-width:100%;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) label{
+  min-width:0;overflow-wrap:anywhere;line-height:1.4;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions)
+  :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea){
+  box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:var(--km-action-control-height);
+  padding:8px 10px;border:1px solid var(--km-color-line,#dfe5ec);border-radius:6px;
+  background:var(--km-color-surface,#fff);color:var(--km-color-ink,#182336);font:inherit;font-weight:400;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) input[readonly]{
+  background:var(--km-color-canvas,#f4f6f9);
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) button{
+  min-height:var(--km-action-control-height);max-width:100%;white-space:normal;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) :focus-visible{
+  outline:2px solid var(--km-color-accent,#195b95);outline-offset:2px;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,form[data-unsold-action],
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) button:disabled{
+  opacity:.55;cursor:not-allowed;
+}
+:is(.km-central-user-content,.km-global-catalog-actions,
+    #v43-supplier-payments,#v43-hub-invoice-actions,#v43-market-settlement-actions,
+    #v43-custody-reversal-actions,#v43-refund-actions) :is([role=status],[role=alert]):not(:empty),
+[data-unsold-feedback]:not(:empty){
+  box-sizing:border-box;min-width:0;max-width:100%;padding:10px 12px;border:1px solid var(--km-color-line,#dfe5ec);
+  border-radius:6px;background:var(--km-color-canvas,#f4f6f9);line-height:1.5;overflow-wrap:anywhere;
+}
+form[data-unsold-action]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:end;gap:12px;padding:12px 0;border-bottom:1px solid var(--km-color-line)}
+form[data-unsold-action] label{display:grid;gap:5px;font-weight:600}
+form[data-unsold-action] button{justify-self:start}
+@media(max-width:767px){form[data-unsold-action]{grid-template-columns:minmax(0,1fr)}}
+
+/* Native user register: identity takes the full row on a phone. */
+@media(max-width:700px){
+ .km-user-register td[data-label]:first-child{display:block;padding:6px 0}
+ .km-user-register td[data-label]:first-child::before{display:none}
+ .km-user-register td[data-label]:not(:first-child){padding:4px 0}
+ .km-user-register .l5-identity,.km-user-register .l5-identity span{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+ .km-user-register .l5-user-actions{min-width:0;flex-wrap:wrap}
+ .km-user-register .l5-user-actions .muted{white-space:normal;overflow-wrap:anywhere}
+ .km-user-register .km-user-identity{min-height:44px}
+}
+
+/* V44 Pilotage: shell owns the scope and period; avoid a second copy in its reader. */
+main[data-pilot-shell-context] > .km-compact-hero > :is(span.pill,label.pill:has(select#market)){
+ display:none!important;
+}
+main[data-pilot-shell-context] > .km-compact-hero{gap:8px;align-items:flex-start}
+
+/* V44 mock workbench: native Finance and Sourcing readers. */
+.v44-native-workbench{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);gap:10px;align-items:start;min-width:0}
+.v44-native-queue,.v44-native-detail{min-width:0;max-width:100%;display:grid;gap:8px;align-content:start}
+.v44-native-queue{padding:10px;background:#fff;border:1px solid #dce3eb;border-radius:8px}
+.v44-native-queue .v44-native-record{display:grid;gap:5px;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:0;padding:10px;border:1px solid #dce3eb;border-radius:6px;color:#08786d;background:#fff;font-weight:650}
+.v44-native-record[aria-pressed="true"]{border-color:#08786d;background:#edf7f6}
+.v44-native-detail>[hidden]{display:none!important}
+.v44-native-detail .v4-form{grid-template-columns:minmax(0,1fr)}
+.v44-native-detail .card{min-width:0;overflow-wrap:anywhere}
+@media(max-width:850px){.v44-native-workbench{grid-template-columns:minmax(0,1fr)}}
+
+/* V44 supervision: native cards and phase arrows in one horizontal row.
+   Scroll only this strip when six readable cards cannot fit. */
+[data-v44-post-load].ops52-flow {
+  display:grid; grid-template-columns:repeat(6,minmax(175px,1fr));
+  grid-template-rows:auto; grid-auto-flow:column; gap:14px; align-items:stretch;
+  max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
+}
+[data-v44-post-load] .ops52-col { min-width:0; }
+[data-v44-post-load] .ops52-col:not(:last-child)::after { display:block; content:'→'; }
+
+/* V44 Finance: preserve the native accounting indicators on one line.
+ * Only these attested metric groups scroll horizontally; forms and registers retain their layout. */
+[data-v44-finance] [data-v44-finance-indicators].grid {
+  display:grid; grid-template-columns:none; grid-auto-flow:column;
+  grid-template-rows:auto; grid-auto-columns:minmax(160px,1fr);
+  align-items:stretch; gap:8px; min-width:0; max-width:100%;
+  overflow-x:auto; overscroll-behavior-x:contain;
+}
+[data-v44-finance] [data-v44-finance-indicators] > :is(.mini,.card) {
+  min-width:0; overflow-wrap:anywhere;
+}
+
+/* V44 sourcing: retain the original four stages and five indicators in one row.
+ * Do not change the source-card registry or detail workbench. */
+[data-v44-sourcing-layout] .sl-flow,
+[data-v44-sourcing-layout] .sl-metrics {
+  display:grid; grid-template-rows:auto; grid-auto-flow:column;
+  min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain;
+}
+[data-v44-sourcing-layout] .sl-flow { grid-template-columns:repeat(4,minmax(150px,1fr)); }
+[data-v44-sourcing-layout] .sl-metrics { grid-template-columns:repeat(5,minmax(135px,1fr)); }
+[data-v44-sourcing-layout] :is(.sl-flow,.sl-metrics)>* { min-width:0; overflow-wrap:anywhere; }
+
+/* V44: the order identity follows its native record tabs; catalogues retain
+ * their own global and market projections in a horizontal indicator strip. */
+body[data-destination="orders"] .km-order-record-context {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px;
+  padding:10px 12px; margin:8px 0; border:1px solid var(--km-color-line,#dfe5ec);
+  border-radius:8px; background:var(--km-color-surface,#fff); overflow-wrap:anywhere;
+}
+body[data-destination="orders"] .km-order-record-context strong {color:var(--km-color-primary,#195b95)}
+#main[data-v44-catalog-layout] :is(.cg-metrics,.km-market-metrics) {
+  display:grid; grid-template-columns:none; grid-auto-flow:column;
+  grid-template-rows:auto; grid-auto-columns:minmax(135px,1fr);
+  min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain;
+  align-items:stretch; gap:8px;
+}
+#main[data-v44-catalog-layout] :is(.cg-metrics,.km-market-metrics)>* {min-width:0;overflow-wrap:anywhere}
+
+/* V44 direction and market pilotage: comparison and current priorities, no clipped controls. */
+[data-v44-pilot-post] .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));min-width:0;gap:8px}
+[data-v44-pilot-post] :is(.card,.panel,.value,.label){min-width:0;overflow-wrap:anywhere}
+[data-v44-pilot-post] .v4-period{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
+[data-v44-pilot-post] button[data-pilot-market]{white-space:normal;text-decoration:underline;text-underline-offset:2px;max-width:100%;overflow-wrap:anywhere}
+[data-v44-finance-settlement]{background:#edf5f2!important}
+@media(max-width:700px){[data-v44-pilot-post] .sheet .km-business-table td{min-width:0;overflow-wrap:anywhere}[data-v44-pilot-post] button[data-pilot-market]{min-height:44px}}
+
+
+/* Compact identity first; only the selected account action consumes space. */
+dialog.km-central-users-dialog[data-mode=detail] {width:min(640px,calc(100% - 24px));padding:16px 20px;}
+.km-central-users-dialog .km-central-users-header {position:sticky;top:0;background:#fff;z-index:2;margin:0 0 12px;padding:4px 0 8px;border-bottom:1px solid var(--km-color-line);}
+.km-central-users-dialog .km-user-dialog-close {width:40px;padding:4px;font-size:23px;line-height:1;}
+.km-central-user-detail > p {margin:3px 0;}
+.km-central-user-detail > h2 {margin:0 0 4px;}
+.km-central-user-detail > h3 {margin:12px 0 4px;}
+.km-central-user-detail > ul {margin:4px 0 12px;padding-left:20px;}
+.km-central-user-content .km-user-context-action {display:block;margin:6px 0;padding:8px 0;}
+.km-central-user-content .km-user-context-action.km-central-user-danger {padding:8px 12px;}
+.km-user-context-action > summary {cursor:pointer;font-size:14px;font-weight:650;min-height:32px;align-content:center;}
+.km-user-context-action:not([open]) > :not(summary) {display:none!important;}
+.km-user-context-action[open] > :is(form,label,fieldset,button,p) {margin:8px 0;}
+.km-user-context-action.km-central-user-danger > summary {color:var(--km-color-danger);}
+.km-user-register th {word-break:normal;overflow-wrap:normal;}
+.km-user-register th:nth-child(3) {min-width:72px;}
+@media(max-width:767px){
+ dialog.km-central-users-dialog[data-mode=detail]{width:100%;max-width:100%;padding:16px;}
+ .km-user-context-action > summary{min-height:44px;}
+}
+
+
+/* Direction and Finance: prioritize the readings, not repeated container chrome. */
+[data-v44-pilot-post] .v4-period {margin:14px 0 6px;}
+[data-v44-pilot-post] .v4-period h2 {margin:0;font-size:16px;}
+[data-v44-pilot-post] .v4-kpi {display:grid;align-content:start;gap:4px;padding:12px;}
+[data-v44-pilot-post] .v4-kpi .value {font-variant-numeric:tabular-nums;}
+[data-v44-pilot-post] .v4-kpi .link {justify-self:start;white-space:normal;}
+[data-v44-pilot-scope-note] {margin:6px 0 12px;}
+[data-v44-pilot-post] .v44-pilot-closure {border-top:1px solid var(--km-color-line);padding:10px 0;}
+[data-v44-pilot-post] .v44-pilot-closure summary {cursor:pointer;font-weight:600;}
+[data-v44-finance] .km-business-register .km-business-table :is(th,td) {padding:8px 10px;}
+[data-v44-finance] .km-business-table .km-number {font-variant-numeric:tabular-nums;}
+[data-v44-finance] .km-record-identity,[data-v44-post-load] ~ .ops52-detail .km-record-identity {white-space:normal;overflow-wrap:anywhere;text-align:left;}
+.ops52-detail .km-record-identity {text-decoration:underline;text-underline-offset:2px;}
+.ops52-detail .sheet[hidden] {display:none!important;}
+@media(max-width:767px){
+ [data-v44-finance] .km-business-register .km-business-table :is(th,td) {padding:6px;}
+ [data-v44-finance] .km-business-table td.km-number {text-align:left!important;}
+}
+
+/* Relay custody: one session amount, register first, proof on demand. */
+[data-v44-finance] .v44-relay-balance{display:grid;grid-template-columns:minmax(0,320px);gap:8px;}
+[data-v44-finance] .v44-relay-balance .card{padding:10px 12px;}
+[data-v44-finance] .v44-relay-balance b{font-size:22px;font-variant-numeric:tabular-nums;}
+[data-v44-finance] .v44-cash-proof{font-size:12px;min-width:0;}
+[data-v44-finance] .v44-cash-proof summary{cursor:pointer;color:var(--km-color-accent,#08776b);font-weight:600;}
+[data-v44-finance] .v44-cash-proof p{overflow-wrap:anywhere;margin:5px 0;}
+@media(max-width:767px){[data-v44-finance] .v44-relay-balance{grid-template-columns:minmax(0,1fr);}}
+
+/* V44 RELAY FINANCE DISCLOSURE CONTRACT: no competing navigation, no clipped controls. */
+details.v44-relay-finance-extra{display:block;min-width:0;max-width:100%;width:100%;box-sizing:border-box;}
+details.v44-relay-finance-extra[open] > .tabs{display:flex;position:static;flex-wrap:wrap;justify-content:flex-start;gap:8px;min-width:0;max-width:100%;width:100%;box-sizing:border-box;}
+details.v44-relay-finance-extra[open] > .tabs > button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+@media(max-width:767px){details.v44-relay-finance-extra > summary,details.v44-relay-finance-extra[open] > .tabs > button{min-height:44px;}}
+
+/* T4b — native finance post, scope only. */
+#main[data-v44-finance] {min-width:0;gap:8px}
+#main[data-v44-finance] [data-v44-finance-post] {margin-block:0 8px;gap:6px;min-width:0}
+#main[data-v44-finance] [data-v44-finance-content] {min-width:0}
+#main[data-v44-finance] :is(h1,h2,h3) {overflow-wrap:anywhere;margin-block:6px}
+#main[data-v44-finance] :is(.tabs,.toolbar) {gap:6px;flex-wrap:wrap}
+#main[data-v44-finance] :is(.tabs,.toolbar) button {min-height:40px;padding:6px 10px;white-space:normal}
+#main[data-v44-finance] .v44-business-table :is(th,td) {padding:7px 9px;vertical-align:middle}
+@media (max-width:767px) {
+ #main[data-v44-finance] :is(.tabs,.toolbar) button {min-height:44px;flex:1 1 130px}
+ #main[data-v44-finance] [data-v44-finance-post] {flex-wrap:wrap}
+}
+
+
+/* T5a — V44 native registry density (explicit destination roots only).
+   Preserve every native field, row, action and capability. */
+:is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) {min-width:0;gap:8px}
+:is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) .heading {margin-block:0 10px;gap:8px;flex-wrap:wrap}
+:is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) :is(.toolbar,.tabs) {gap:6px;flex-wrap:wrap;min-width:0}
+:is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) :is(.toolbar,.tabs) :is(button,input,select) {min-height:40px;max-width:100%;white-space:normal}
+:is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) .panel {padding:10px 12px;border-radius:8px;min-width:0}
+:is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) .panel > :is(h2,h3) {font-size:16px;line-height:1.35;margin-block:0 8px;overflow-wrap:anywhere}
+:is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) :is(.km-business-register,.km-stock-register,.sheet) {min-width:0;max-width:100%}
+:is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) .km-business-table :is(th,td) {padding:7px 9px;overflow-wrap:anywhere}
+:is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) .km-record-identity {white-space:normal;overflow-wrap:anywhere}
+body[data-destination="providers"] [data-rm-partners] {padding:10px 12px;min-width:0;max-width:100%}
+body[data-destination="providers"] [data-rm-partner-form] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;max-width:720px;min-width:0;padding:12px;border:1px solid var(--km-color-line,#dfe5ec);border-radius:8px;box-sizing:border-box}
+body[data-destination="providers"] [data-rm-partner-form] label {display:grid;gap:4px;min-width:0}
+body[data-destination="providers"] [data-rm-partner-form] :is(input:not([type=hidden]),select) {min-height:40px;width:100%;min-width:0;box-sizing:border-box}
+body[data-destination="providers"] [data-rm-partner-form] button[type=submit] {grid-column:1/-1;justify-self:start;min-height:40px}
+@media (max-width:767px) {
+ :is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) .panel {padding:8px}
+ :is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) :is(.toolbar,.tabs) :is(button,input,select) {min-height:44px}
+ :is(body[data-destination="markets"] #main[data-compact-market],body[data-destination="users"] #main[data-compact-market],body[data-destination="providers"] #main[data-compact-market],body[data-destination="docs"] #main[data-compact-market],body[data-destination="clients"] #main:has(.heading,.tabs,.km-business-register),#main:has([data-stock-tab]),#main[data-v44-catalog-layout]:has(.cg-root,.km-market-catalog-context,#market-catalog-root)) .km-business-table td[data-label] {min-width:0;padding:6px}
+ body[data-destination="providers"] [data-rm-partner-form] {grid-template-columns:minmax(0,1fr);padding:10px}
+ body[data-destination="providers"] [data-rm-partner-form] :is(input:not([type=hidden]),select,button) {min-height:44px}
+}
+
+
+/* V44 Finitions — native RM04 partner editor only. No form or writer changes. */
+body[data-destination="providers"] [data-rm-partners] [data-rm-partner-form] {
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;
+ box-sizing:border-box;max-width:720px;width:100%;padding:12px;
+ background:#fff;border:1px solid #dfe5ec;border-radius:8px;
+}
+body[data-destination="providers"] [data-rm-partners] [data-rm-partner-form] label {
+ display:grid;gap:4px;min-width:0;margin:0;font-size:13px;font-weight:600;
+}
+body[data-destination="providers"] [data-rm-partners] [data-rm-partner-form] :is(input:not([type=hidden]),select) {
+ box-sizing:border-box;min-width:0;width:100%;max-width:100%;
+ min-height:40px;padding:8px 10px;border:1px solid #c8d3df;
+ border-radius:6px;background:#fff;color:#182336;font:inherit;font-weight:400;
+}
+body[data-destination="providers"] [data-rm-partners] [data-rm-partner-form] button[type=submit] {
+ grid-column:1/-1;justify-self:start;min-height:40px;padding:8px 16px;
+ background:#17624f;color:white;border:1px solid #17624f;border-radius:6px;
+ font-weight:650;cursor:pointer;
+}
+body[data-destination="providers"] [data-rm-partners] [data-rm-partner-form] :focus-visible {outline:2px solid #195b95;outline-offset:2px}
+@media(max-width:767px){
+ body[data-destination="providers"] [data-rm-partners] [data-rm-partner-form]{grid-template-columns:minmax(0,1fr);padding:10px}
+ body[data-destination="providers"] [data-rm-partners] [data-rm-partner-form] :is(input:not([type=hidden]),select){min-height:44px;font-size:16px}
+ body[data-destination="providers"] [data-rm-partners] [data-rm-partner-form] button[type=submit]{min-height:44px;justify-self:stretch}
+}
+
+/* V44 ergo : aucune fleche native sur les replis ; titre en bouton avec chevron (decision proprietaire) */
+details>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;min-height:40px;box-sizing:border-box;padding:8px 14px;border:1px solid #d6dee6;border-radius:10px;background:#fff;font-weight:600;color:#1f3a4d}
+details>summary::-webkit-details-marker,details>summary::marker{display:none;content:""}
+details>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
+details[open]>summary::after{transform:rotate(-135deg)}
+details>summary:focus-visible{outline:2px solid #1f6feb;outline-offset:2px}

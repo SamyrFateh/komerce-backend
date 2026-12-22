@@ -8,7 +8,7 @@
  * @outputs       shipment_content_tree, immutable_relay_receipts, traceable_incidents
  * @depends       db, services/incident-write-service.js, services/order-reference-v2.js
  * @used-by       routes/admin-operations-workspace.js
- * @db-read       order_reference_unit_labels, international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels, order_delivery_waves, hub_scan_labels, hub_scan_label_box_scans
+ * @db-read       order_reference_unit_labels, international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels, order_delivery_waves, hub_scan_labels, hub_scan_label_box_scans, users
  * @db-write      international_shipment_relay_receipts, international_shipments, international_shipment_events, incidents
  * @db-write-via:order-reference-v2 order_reference_unit_receipts
  * @db-txn        withTransaction
@@ -24,6 +24,7 @@
 'use strict';
 const db = require('../db');
 const referenceV2 = require('./order-reference-v2');
+const receiptTaskLeases = require('./hub-task-leases');
 const { createScanIncident } = require('./incident-write-service');
 const { projectRelayReceiptToClientParcels, makeAttestedQuantitiesAvailable } = require('./relay-parcel-item-reconciliation');
 
@@ -242,6 +243,29 @@ async function deriveLinesFromScannedLabels(client, shipmentId, relaisId, codes)
   return { perItem, labelsByItem, boxIds: new Set(normalized.map((c) => byCode.get(c).box_unit_id)) };
 }
 
+// The immutable key is the shipment UUID + the server-bound relay UUID, never the entire market or a free-form client relay.
+async function receiptTaskScope(q,{market,actor,reference},lock=false){
+  if(!market?.id||!actor?.id||actor.role!=='agent_relais'||!actor.relais_id)fail(403,'RELAY_RECEIPT_ROLE_FORBIDDEN','Agent relais requis');
+  const {rows:[s]}=await q.query('SELECT id,reference,stage FROM international_shipments WHERE market_id=$1 AND reference=$2'+(lock?' FOR UPDATE':''),[market.id,String(reference||'')]);
+  if(!s)fail(404,'RELAY_SHIPMENT_NOT_FOUND','Expédition introuvable sur ce marché');
+  const {rows}=await q.query("SELECT u.id FROM users u JOIN relais r ON r.id=u.relais_id WHERE u.id=$1 AND u.role='agent_relais' AND r.id=$2 AND r.market_id=$3",[actor.id,actor.relais_id,market.id]);
+  if(rows.length!==1)fail(403,'HUB_TASK_RELAY_FORBIDDEN','Relais hors du périmètre de cet agent.');
+  if(!(await loadExpected(q,s.id,actor.relais_id)).length)fail(404,'HUB_TASK_NOT_FOUND','Aucun article destiné à ce relais.');
+  return {stage:s.stage,marketId:market.id,key:s.id+':'+actor.relais_id,actorId:actor.id};
+}
+async function readReceiptTask(input,database=db){
+  const scope=await receiptTaskScope(database,input);
+  return {lease:await receiptTaskLeases.listRelayReceipt(database,{...scope,token:input.token})};
+}
+async function changeReceiptTask(input,database=db){
+  if(!['claim','renew','release'].includes(input.operation))fail(400,'HUB_TASK_INVALID','Commande de réservation invalide.');
+  return database.withTransaction(async client=>{
+    const scope=await receiptTaskScope(client,input,true);
+    if(input.operation!=='release'&&scope.stage!=='local_delivery')fail(409,'RELAY_SHIPMENT_NOT_AT_RELAY','Expédition non réceptionnable.');
+    return receiptTaskLeases.change(client,{...scope,kind:'relay_receipt',token:input.token,operation:input.operation});
+  });
+}
+
 /** Attestation de réception par le relais (agent_relais rattaché à un relais) pour une expédition arrivée en local. */
 async function receiveShipment({ market, actor, reference, body = {} }, database = db) {
   if (!market || !market.id) fail(400, 'RELAY_MARKET_REQUIRED', 'Marché serveur requis');
@@ -272,6 +296,7 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
     if (s.stage !== 'local_delivery') fail(409, 'RELAY_SHIPMENT_NOT_AT_RELAY', `Expédition à l'étape "${s.stage}" : la réception relais s'atteste au transport local`);
 
     const mine = await loadExpected(client, s.id, actor.relais_id);
+    await receiptTaskLeases.assertLease(client,{marketId:market.id,kind:'relay_receipt',key:s.id+':'+actor.relais_id,actorId:actor.id,token:actor.taskSession});
     // Attestation additive par (article, KOMBOX). Mode scan : la portée est UNIQUEMENT le contenu des KOMBOX scannées (ou désignées) ;
     // les autres KOMBOX gardent leur état. Un écart se déclare explicitement (close_with_gap / declare_unreceived), jamais implicitement.
     // Mode lines[] (historique) : une attestation d'article (box NULL) pour toutes les KOMBOX de l'expédition.
@@ -387,4 +412,4 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
   return outcome;
 }
 
-module.exports = { listRelayShipments, receiveShipment, readBoxExpectation, readArticleBoxAssociation, projectRelayReceiptToClientParcels, RelayReceiptError, RELAY_VISIBLE_STAGES };
+module.exports = { readReceiptTask, changeReceiptTask, listRelayShipments, receiveShipment, readBoxExpectation, readArticleBoxAssociation, projectRelayReceiptToClientParcels, RelayReceiptError, RELAY_VISIBLE_STAGES };

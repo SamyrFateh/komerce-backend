@@ -74,11 +74,19 @@ async function approve(client,row,body,actor,now=new Date().toISOString()){
  await client.query('INSERT INTO supplier_offer_continuity_approvals(product_sku_id,supplier_id,canonical_unit_id,observation_id,approved_by) VALUES($1,$2,$3,$4,$5)',[row.id,row.supplier_id,row.canonical_unit_id,obs.observation_id,id]);
  return {approved:true,reused:false};
 }
-async function operate({productRef,sku,action,body,actor}){
+async function operate({productRef,sku,action,body,actor,taskLeaseToken}){
  actorId(actor);const client=await db.getClient();try{
- await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
- const row=await loadScope(client,productRef,sku);
+ await client.query(action==='review'?'BEGIN ISOLATION LEVEL REPEATABLE READ':'BEGIN ISOLATION LEVEL READ COMMITTED');
+ let row=await loadScope(client,productRef,sku);
+ if(action==='policy'||action==='approve'){
+   await lockSupplier(client,row);
+   const fresh=await loadScope(client,productRef,sku);
+   if(fresh.supplier_id!==row.supplier_id||fresh.canonical_unit_id!==row.canonical_unit_id||fresh.id!==row.id)throw fail('CONTINUITY_REVIEW_CHANGED');
+   row=fresh;
+   await require('./global-task-leases').guard(client,'sourcing_supplier',row.supplier_id,actor.id,taskLeaseToken);
+ }
  const result=action==='review'?await review(client,row):action==='policy'?await savePolicy(client,row,body,actor):action==='approve'?await approve(client,row,body,actor):(()=>{throw fail('CONTINUITY_ACTION_INVALID',400);})();
+ if(action==='policy'||action==='approve')await require('./global-task-leases').release(client,'sourcing_supplier',row.supplier_id,actor.id,taskLeaseToken);
  await client.query('COMMIT');return result;
  }catch(e){await client.query('ROLLBACK').catch(()=>{});throw e;}finally{client.release();}
 }

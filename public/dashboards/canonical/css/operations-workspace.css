@@ -115,9 +115,9 @@
 
 .kmc-workspace-action {
   appearance: none;
-  min-height: 36px;
+  min-height: var(--kmc-ui-control-height,40px);
   border: 1px solid var(--kmc-amber-strong, #d9901a);
-  border-radius: 9px;
+  border-radius: var(--kmc-ui-control-radius,6px);
   padding: 8px 12px;
   background: linear-gradient(180deg, #f7bd5f, #e9a83e);
   color: var(--kmc-navy, #0f1a2e);
@@ -128,6 +128,7 @@
   cursor: pointer;
   white-space: nowrap;
   transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease, background 120ms ease;
+  box-sizing: border-box;
 }
 
 .kmc-workspace-action:hover:not(:disabled) {
@@ -168,14 +169,15 @@
   width: 100%;
   overflow-x: auto;
   border: 1px solid var(--kmc-line, #e2e8f0);
-  border-radius: 12px;
+  border-radius: var(--kmc-ui-card-radius,8px);
   background: var(--kmc-card, #fff);
 }
 
 .kmc-workspace-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--kmc-ui-font-main,14px);
+  line-height: var(--kmc-ui-line-height,1.5);
 }
 
 .kmc-workspace-table th,
@@ -197,6 +199,7 @@
 
 .kmc-workspace-table tbody tr {
   transition: background 120ms ease;
+  height: var(--kmc-ui-row-height,48px);
 }
 
 .kmc-workspace-table tbody tr:hover {
@@ -255,7 +258,7 @@
 }
 
 .kmc-workspace-table td:last-child .kmc-workspace-nav-link {
-  min-height: 32px;
+  min-height: var(--kmc-ui-control-height,40px);
   border: 0;
   padding: 6px 8px;
   color: #225bb5;
@@ -711,7 +714,7 @@
 }
 
 .kmc-catalog-curation-table .kmc-catalog-actions-cell .kmc-workspace-action {
-  min-height: 30px;
+  min-height: var(--kmc-ui-control-height,40px);
   padding: 5px 8px;
   font-size: 12.5px;
   white-space: nowrap;
@@ -1866,7 +1869,7 @@
 .kmc-hub-sourcing-status { margin: 6px 0 0; color: #3c596d; font-size: 12px; line-height: 1.5; }
 .kmc-hub-sourcing-status:empty { display: none; }
 .kmc-hub-sourcing-footer .kmc-workspace-action {
-  min-height: 42px;
+  min-height: var(--kmc-ui-control-height,40px);
   padding: 10px 17px;
   white-space: normal;
 }

@@ -30,6 +30,7 @@ const {
   listPhysicalOffers,
   setServiceExposure,
   setPhysicalOfferExposure,
+  createPhysicalOffer,
 } = require('../services/market-delegation-local-offer-service');
 
 function correlationId(req) {
@@ -122,6 +123,24 @@ router.get('/markets/:marketCode/local-offer/physical-offers', authenticate, asy
       actor_capabilities: result.authz.capabilities,
       physical_offers: result.physicalOffers,
     });
+  } catch (error) {
+    if (sendDelegationError(res, error)) return;
+    next(error);
+  }
+});
+
+router.post('/markets/:marketCode/local-offer/physical-offers', authenticate, async (req, res, next) => {
+  try {
+    rejectMarketId(req.body);
+    const b = req.body || {};
+    const result = await withTransaction(client => createPhysicalOffer(client, {
+      marketCode: req.params.marketCode,
+      actorUserId: req.user.id,
+      idempotencyKey: req.headers['idempotency-key'] ? String(req.headers['idempotency-key']) : null,
+      providerId: b.provider_id, title: b.title, description: b.description, zone: b.zone,
+      productId: b.product_id, skuId: b.sku_id,
+    }));
+    res.status(result.replayed ? 200 : 201).json({ success: true, replayed: result.replayed, physical_offer: result.physical_offer });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
     next(error);

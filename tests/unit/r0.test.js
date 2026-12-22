@@ -19,11 +19,22 @@ test('calls the frozen render and does not define or rewrite navigation', () => 
       if (path.node.callee.name === 'render') renders.push(path.scope.getBinding('render'));
     },
     AssignmentExpression(path) {
-      expect(['render', 'kmNavRender', 'kmOpenDomain', 'changePage']).not.toContain(path.node.left.name);
+      expect(['render', 'kmOpenDomain']).not.toContain(path.node.left.name);
     },
   });
   expect(renders).toEqual([undefined]);
-  expect(bridge).not.toMatch(/km-domains|km-destinations|kmNavRender|kmOpenDomain|createElement\('button'\)/);
+  expect(bridge).toContain('const nativeChangePage = changePage;');
+  expect(bridge).toContain('if (!canNavigate(key) || !relayNavigationAllowed(key)) return;');
+  expect(bridge).toContain('nativeChangePage(key);');
+  expect(bridge).toContain('const nativeNavRender = kmNavRender;');
+  expect(bridge).toContain('else nativeNavRender();');
+  expect(bridge).toContain('if (destinations.includes(key)) changePage(key);');
+  expect(bridge).not.toMatch(/km-domains|km-destinations|kmOpenDomain/);
+  const buttonSites = bridge.split('\n').filter(line => line.includes("createElement('button')"));
+  expect(buttonSites).toHaveLength(2);
+  expect(buttonSites[0]).toContain('const control=');
+  expect(buttonSites[1]).toContain('recheck=');
+  expect(bridge).toContain("caps.sourcingWrite===true && destinations.includes('sourcing')");
   expect(bridge).toContain('/api/market-delegation/session/capabilities');
 });
 
@@ -37,7 +48,7 @@ test('loads the shipping workstation into the native V44 panel', () => {
   const bridge = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
   expect(bridge).toContain("main.querySelector('.tabs + .panel')");
   expect(bridge).toMatch(/V43ShippingBoot\.mount\(\{\s*main: root, market: code, embedded: true, reference,/);
-  expect(bridge).toContain('renderEmbedded: customs ? window.KomerceV44Customs : state => window.KomerceV44Transport(state, reference)');
+  expect(bridge).toContain('renderEmbedded: customs ? window.KomerceV44Customs : (state,presentation) => window.KomerceV44Transport(state, reference,presentation,{localInCustoms:caps.role===\'admin\'&&!reference})');
   expect(bridge).not.toContain('shipping-views.js');
 });
 
@@ -79,9 +90,14 @@ test('page Utilisateurs : l’action « Accès global » n’est montée que pou
 test('onglet fournisseurs Sourcing : l’écran « Qualifier un fournisseur humain » est monté après la surveillance, sous autorité d’opération', () => {
  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
  const continuity = src.indexOf('V44QualifiedOfferContinuity.mount(root)');
- const human = src.indexOf('/dashboards/v44/bridge/human-supplier-qualification.js');
+ const human = src.indexOf('/dashboards/v44/bridge/human-supplier-qualification.js', continuity);
  expect(continuity).toBeGreaterThan(-1);
  expect(human).toBeGreaterThan(continuity);
+  const qualification = src.slice(src.indexOf('const mountQualification=async host=>'),src.indexOf('const failure=host=>'));
+  expect(qualification).toContain('V44QualifiedOfferApproval.authority');
+  expect(qualification).toContain('if(host.isConnected)return');
+  expect(qualification).toContain('V44HumanSupplierQualification.mount(host,{actor:user?.actor})');
+  expect(qualification.indexOf('V44HumanSupplierQualification.mount')).toBeGreaterThan(qualification.indexOf('V44QualifiedOfferApproval.authority'));
  expect(src).toContain('V44HumanSupplierQualification.mount(root, { actor: user && user.actor })');
  expect(src).toContain('V44QualifiedOfferApproval.authority');
 });
@@ -105,7 +121,7 @@ test('R-A : Hub consultation réutilise le lecteur V43 sans modifier les postes 
 test('R-A : supervision douane limitée aux marchés délégués, jamais au transport', () => {
   const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
   expect(src).toContain("entry.capabilities?.includes('hub.supervise')");
-  expect(src).toContain("if (delegatedCustoms) tab = 'En douane'");
+  expect(src).toContain("if (delegatedCustoms || caps.role==='admin'&&shippingStation===\'customs\'&&!hubHandover) tab = 'En douane'");
   expect(src).toContain("delegatedCustoms && tab === 'En douane' && customsMarkets.includes(market)");
   expect(src).toContain('(delegatedCustoms && !customsSupervisor)');
   expect(src).toContain("if (control.textContent.trim() !== 'En douane') control.remove()");

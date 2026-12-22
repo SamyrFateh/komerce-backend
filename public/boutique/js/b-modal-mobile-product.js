@@ -215,12 +215,21 @@ function renderIdentity(detail, selection) {
 
 /* ── MDM-4 : Options SKU + availability ──────────────────────── */
 
-function mobileAxisLabel(axis) {
+function displayAxisLabel(axis) {
   const name = String(axis.display_name || axis.key || '');
-  if (/^(color|colour|couleur|coloris)$/i.test(name)) return 'Couleur';
-  if (/^(size|taille)$/i.test(name)) return 'Taille';
-  return name; // autres axes : ne jamais inventer une traduction
+  if (/^(compatibility by model|compatible model|model compatibility)$/i.test(name.trim())) return 'Modèle compatible';
+  if (/^(color|colour|couleur|coloris)$/i.test(name.trim())) return 'Couleur';
+  if (/^(size|taille)$/i.test(name.trim())) return 'Taille';
+  return name;
 }
+function supplierColourRef(axis, value) {
+  return displayAxisLabel(axis) === 'Couleur' && /^\d+$/.test(String(value).trim());
+}
+function displayOption(axis, value) {
+  return supplierColourRef(axis, value) ? 'Réf. ' + value : value;
+}
+
+function mobileAxisLabel(axis) { return displayAxisLabel(axis); }
 
 function renderAxis(detail, selection, axis, onSelectionChanged) {
   const group = document.createElement('section');
@@ -235,7 +244,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
     '<span class="k-vg-label-sep">·</span>' +
     '<span class="k-vg-label-val"></span>';
   label.querySelector('.k-vg-label-type').textContent = mobileAxisLabel(axis);
-  label.querySelector('.k-vg-label-val').textContent = selected || 'Choisir';
+  label.querySelector('.k-vg-label-val').textContent = selected ? displayOption(axis, selected) : 'Choisir';
   group.appendChild(label);
 
   const photo = isPhotoAxis(axis);
@@ -260,7 +269,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
     button.setAttribute('aria-pressed', active ? 'true' : 'false');
     button.setAttribute(
       'aria-label',
-      `${mobileAxisLabel(axis)} ${option.value}${
+      `${mobileAxisLabel(axis)} ${displayOption(axis, option.value)}${
         unavailable ? ` — ${optionMessage(stateValue)}` : ''
       }`
     );
@@ -275,10 +284,10 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
       image.loading = 'lazy';
       const name = document.createElement('span');
       name.className = 'k-sku-name';
-      name.textContent = option.value;
+      name.textContent = displayOption(axis, option.value);
       button.appendChild(image);
       button.appendChild(name);
-    } else if (photo) {
+    } else if (photo && !supplierColourRef(axis, option.value)) {
       // Swatch couleur pur : le choix reste lisible sans dépendre
       // uniquement de la teinte. Le rond porte la couleur, le bouton
       // conserve le nom visible et l'aria-label complet.
@@ -293,7 +302,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
 
       const name = document.createElement('span');
       name.className = 'k-sku-name';
-      name.textContent = option.value;
+      name.textContent = displayOption(axis, option.value);
 
       button.append(swatch, name);
       button.title = option.value;
@@ -301,7 +310,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
       button.className = `k-vp${active ? ' k-vp--active' : ''}${
         unavailable ? ' k-vp--out' : ''
       }`;
-      button.textContent = option.value;
+      button.textContent = displayOption(axis, option.value);
     }
 
     button.addEventListener('click', () => {
@@ -321,6 +330,11 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
   });
 
   group.appendChild(wrap);
+  if (axis.values.some(option => supplierColourRef(axis, option.value))) {
+    const note = document.createElement('small');
+    note.textContent = 'Les couleurs numérotées sont des références fournisseur.';
+    group.appendChild(note);
+  }
   return group;
 }
 
