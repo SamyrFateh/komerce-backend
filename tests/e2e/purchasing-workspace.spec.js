@@ -493,6 +493,7 @@ test.describe('Achats fournisseurs — espace canonique', () => {
     expect(mutatingCalls(api, route)).toHaveLength(0);
     await currency.fill('eur');
     await page.locator('[data-workspace-action="confirm-po"]').click();
+    await expect(page.locator('[data-purchasing-po-status="confirmed"]')).toBeVisible();
     const calls = mutatingCalls(api, route);
     expect(calls).toHaveLength(1);
     expect(calls[0].body.lines).toEqual([{
