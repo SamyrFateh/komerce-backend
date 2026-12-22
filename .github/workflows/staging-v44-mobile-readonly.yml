@@ -72,7 +72,7 @@ jobs:
           const { chromium } = require('playwright');
           const db = require('./db');
           const { confirmTarget } = require('./scripts/recette/target-guard');
-          const { expectedEntries } = require('./scripts/recette/v44-post-audit-contract.cjs');
+          const { expectedEntries, viewportNavigationSelector } = require('./scripts/recette/v44-post-audit-contract.cjs');
           const origin = process.env.STAGING_BASE_URL;
           // SHA-only and SHA+roles remain valid. Optional widths=390,900,1440.
           const command = process.env.EXPECTED_DEPLOY_SHA.trim().split(/\r?\n/);
@@ -449,8 +449,9 @@ jobs:
                     const mobile=width<768;
                     try {
                       await page.setViewportSize({width,height:mobile?844:900});
-                      // V44's desktop landmark is an aside#nav, not a nav element.
-                      await page.locator(mobile?'.km-mobile-bar':'#nav[aria-label="Navigation principale"]').waitFor({state:'visible',timeout:12000});
+                      // Prove the rendered navigation, not the zero-height landmark around the fixed sidebar.
+                      await page.locator(viewportNavigationSelector(width)).waitFor({state:'visible',timeout:12000});
+                      if(!mobile)await page.locator('.km-mobile-bar').waitFor({state:'hidden',timeout:12000});
                     } catch(e) {
                       report.failures.push({role,width,code:'VIEWPORT_NAV_FAILED',message:String(e.message).slice(0,240)});
                       await page.screenshot({path:out+'/'+role+'-'+width+'-nav-failed.png',timeout:15000}).catch(()=>{});

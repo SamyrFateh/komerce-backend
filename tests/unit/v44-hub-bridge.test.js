@@ -347,3 +347,28 @@ test('unpriced manual PO reuses canonical multi-vendor purchase form in V44 and 
 // P17_TIMER_LIFECYCLE
 beforeEach(() => jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick"] }));
 afterEach(() => { jest.clearAllTimers(); jest.useRealTimers(); });
+
+test('Hub Kanban and historical views cannot retain an operational scanner; packing remains available',()=>{
+ 
+ const start=source.indexOf('    const hubReadingView ='),end=source.indexOf('    const dossierTasks',start);
+ expect(start).toBeGreaterThan(-1);
+ const context={view:'board',hubPostMode:'follow',scannerEnabled:true,app:{toggleAttribute:jest.fn()}};
+ vm.createContext(context);
+ vm.runInContext(source.slice(start,end)+'\nsyncHubScannerContext();',context);
+ expect(context.scannerEnabled).toBe(false);
+ expect(context.app.toggleAttribute).toHaveBeenCalledWith('data-v44-hub-reading',true);
+ context.view='archive';context.hubPostMode='work';context.scannerEnabled=true;
+ vm.runInContext('syncHubScannerContext();',context);
+ expect(context.scannerEnabled).toBe(false);
+ for(const mode of ['work','operations','follow']) {
+  context.view='board';context.hubPostMode=mode;context.scannerEnabled=true;
+  vm.runInContext('syncHubScannerContext();',context);
+  expect(context.scannerEnabled).toBe(false);
+  expect(context.app.toggleAttribute).toHaveBeenLastCalledWith('data-v44-hub-reading',true);
+ }
+ context.view='pack:KM|IT01|SEA';context.scannerEnabled=true;
+ vm.runInContext('syncHubScannerContext();',context);
+ expect(context.scannerEnabled).toBe(true);
+ expect(context.app.toggleAttribute).toHaveBeenLastCalledWith('data-v44-hub-reading',false);
+ expect(source).toContain("if (hubScannerBlocked() && ['phone-toggle','phone-resume','phone-submit'].includes(name)) return;");
+});

@@ -2,7 +2,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {expectedEntries}=require('../../scripts/recette/v44-post-audit-contract.cjs');
+const {expectedEntries,viewportNavigationSelector}=require('../../scripts/recette/v44-post-audit-contract.cjs');
 const rows=(role,destinations,extra={})=>expectedEntries(role,{destinations,...extra},Object.fromEntries(destinations.map(k=>[k,k])));
 test('Hub: one post, exceptions and archive are separate cells on the same authorized destination',()=>{
  const r=rows('agent_hub',['hub','action','docs']);
@@ -33,4 +33,10 @@ test('relay, sourcing, finance and forwarder retain distinct native subviews; no
   assert.ok(r.every(e=>destinations.includes(e.page)));
  }
  assert.deepEqual(rows('agent_hub',['docs']).map(e=>e.page),['docs']);
+});
+
+test('inspect the rendered desktop sidebar rather than its zero-height parent landmark',()=>{
+ for(const width of [768,900,1440,1920])assert.equal(viewportNavigationSelector(width),'#nav[aria-label="Navigation principale"] > [data-v44-post-sidebar]');
+ for(const width of [320,390,767])assert.equal(viewportNavigationSelector(width),'.km-mobile-bar');
+ assert.throws(()=>viewportNavigationSelector(0),/INVALID_VIEWPORT_WIDTH/);
 });
