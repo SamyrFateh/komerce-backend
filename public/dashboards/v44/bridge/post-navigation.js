@@ -297,16 +297,16 @@
       const recipe=guidedRecipeUrl(role,destinations,contract.caps,contract.market?.());
       if (recipe) {
         // Existing read-only guide; opened apart so the working post stays in place.
-        // A market partner sees each journey by name; central keeps one entry.
+        // Trades first, then the flows that cross them.
         const section=doc.createElement('div');
         section.dataset.v44PartnerJourneys='';
         section.setAttribute('role','group');section.setAttribute('aria-label','Découvrir Komerce');
         const caption=doc.createElement('div');caption.className='v44-post-sidebar-title';caption.textContent='Découvrir Komerce';
         section.append(caption);
-        for (const [id,text] of role==='market_operator'?partnerJourneys:partnerJourneys.slice(0,1)) {
+        for (const [id,text] of partnerJourneys) {
           const link=doc.createElement('a');
           link.dataset.v44GuidedRecipe=id;
-          link.href=recipe.replace('parcours=1','parcours='+id);link.target='_blank';link.rel='noopener';
+          link.href=recipe.replace('parcours=postes','parcours='+id);link.target='_blank';link.rel='noopener';
           link.textContent=text+' ↗';
           section.append(link);
         }
@@ -344,15 +344,14 @@
   }
   // Same authority as the recipe reader itself (records-read observationAllowed):
   // central admin, or a market manager holding operations.read on that market.
-  const partnerJourneys=[['1','Tous les parcours'],['vendre','Vendre et encaisser'],['acheter','Acheter aux fournisseurs'],['preparer','Préparer les colis'],
-    ['expedier','Expédier vers le pays'],['livrer','Livrer et remettre'],['argent','Suivre l’argent'],['invendus','Gérer les invendus']];
+  const partnerJourneys=[['postes','Postes et métiers'],['commande','Dérouler une commande'],['argent','Dérouler l’argent'],['invendus','Dérouler un invendu']];
   function guidedRecipeUrl(role, destinations, caps, market) {
     if(!destinations.includes('orders'))return null;
     const readable=(caps?.markets||[]).filter(row=>/^[A-Z]{2}$/.test(row.market_code)&&
       (role==='admin'&&caps.central===true||role==='market_operator'&&row.capabilities?.includes('operations.read'))).map(row=>row.market_code);
     if(!readable.length)return null;
     const selected=readable.includes(market)?market:readable.length===1?readable[0]:null;
-    return '/dashboards/v43/orders/index.html?parcours=1'+(selected?'&market='+selected:'');
+    return '/dashboards/v43/orders/index.html?parcours=postes'+(selected?'&market='+selected:'');
   }
   // Two presentation entry points, one existing server-authorized destination.
   function shippingStations(role,destinations){

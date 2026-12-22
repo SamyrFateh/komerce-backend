@@ -556,11 +556,12 @@ describe('V44 contextual dossier links',()=>{
 });
 
 test.each([
- ['1','KM',true,'Les parcours Komerce'],
- ['vendre','KM',true,'1. Vendre et encaisser'],
- ['argent','KM',true,'6. Suivre l’argent du marché'],
- ['1','CG',true,null],
- ['1','KM',false,null],
+ ['postes','KM',true,'Les postes et leurs métiers'],
+ ['poste-relais','KM',true,'L’agent du relais'],
+ ['argent&pas=2','KM',true,'ÉTAPE 2 SUR 4'],
+ ['invendus&pas=99','KM',true,'ÉTAPE 3 SUR 3'],
+ ['postes','CG',true,null],
+ ['postes','KM',false,null],
 ])('parcours partenaire %s sur %s / autorité %s : langage courant, aucun appel métier',async(journey,market,allowed,title)=>{
  const main={querySelectorAll:()=>[],dataset:{},addEventListener:jest.fn()};
  const caps={role:'market_operator',destinations:['orders'],markets:[{market_code:'KM',capabilities:allowed?['operations.read','dashboard.market.read']:['dashboard.market.read']}]};

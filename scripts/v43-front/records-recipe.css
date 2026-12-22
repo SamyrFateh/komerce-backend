@@ -149,3 +149,24 @@
 .km-journey .km-journey-next{background:var(--km-color-surface,#fff);color:var(--km-color-nav,#14243a)}
 .km-journey .km-journey-try{grid-template-columns:minmax(0,1fr) auto;padding:0;border:0}
 @media(max-width:680px){.km-journey .km-journey-try{grid-template-columns:minmax(0,1fr)}.km-journey .panel{padding:14px}}
+.km-journey>h2{margin:24px 0 10px;font-size:18px}
+.km-journey-list{padding:0;margin:0}
+.km-journey-posts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.km-journey-track{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;list-style:none;padding:0;margin:16px 0}
+.km-journey .km-journey-track a{display:block;height:100%;padding:8px 10px;border:1px solid var(--km-color-line,#dfe5ec);border-radius:8px;background:var(--km-color-surface,#fff);color:var(--km-color-ink,#182336);font-size:13px;font-weight:600;line-height:1.35;text-decoration:none}
+.km-journey-track span{display:inline-block;min-width:18px;margin-right:4px;color:var(--km-color-muted,#68788a)}
+.km-journey-track small{display:block;margin-top:2px;color:var(--km-color-muted,#68788a);font-weight:400}
+.km-journey .km-journey-track [data-done] a{background:var(--km-color-canvas,#f4f6f9)}
+.km-journey .km-journey-track [aria-current=step] a{border-color:var(--km-color-nav,#14243a);background:var(--km-color-nav,#14243a);color:#fff}
+.km-journey-track [aria-current=step] :is(span,small){color:inherit}
+.km-journey-step h2{margin:4px 0;font-size:22px}
+.km-journey-nav{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin:12px 0}
+.km-journey .km-journey-try{padding:16px;border:1px solid var(--km-color-line,#dfe5ec)}
+@media(max-width:680px){
+ .km-journey-posts{grid-template-columns:minmax(0,1fr)}
+ .km-journey-track{display:flex;overflow-x:auto;padding-bottom:4px}
+ .km-journey-track li{flex:0 0 150px}
+ .km-journey-nav a{width:100%;justify-content:center;text-align:center}
+}
+.km-recipe-shell #recipe-independent{margin-top:12px}
+.km-recipe-shell #recipe-independent>summary{padding:8px 14px}
