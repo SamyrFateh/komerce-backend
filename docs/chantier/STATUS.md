@@ -24,9 +24,9 @@ Total output lines: 292
 **Responsable : Opus.** Demande du propriétaire. Lien dans le groupe Pilotage, vers le lecteur de recette existant (Commandes), pour l'admin central et les responsables de marché détenant `operations.read`. Aucun droit, route ou geste ajouté ; absent des autres postes et du mobile.
 - **Prochaine action :** contrôler comptes, droits et un produit achetable par marché sur le staging avant d'inviter les partenaires.
 
-## Formulaire « Accès global » au style V44 — 22/12/2026 (Opus)
+## Page Utilisateurs au style V44 — 22/12/2026 (Opus)
 
-**Responsable : Opus.** Demande du propriétaire (page Utilisateurs). Carte et grille canoniques, comptes regroupés par état avec e-mail, un seul bouton selon l'état du compte. API, droits, motif, confirmation et relecture serveur inchangés.
+**Responsable : Opus.** Demande du propriétaire (page Utilisateurs). Carte et grille canoniques, comptes regroupés par état avec e-mail, un seul bouton selon l'état du compte. Fiche, profil, mot de passe, anonymisation, affectations et invitation : même grille de saisie. API, droits, confirmations et relectures serveur inchangés.
 - **Prochaine action :** aucune.
 
 ## Recette partenaire Responsable de marché (#5712) — 09/12/2026 (Opus, exécution Sonnet)

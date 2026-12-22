@@ -449,16 +449,30 @@ function v44MarketOpen(panel,dialog,root,title){
  [data-v44-market-post] .kmc-team-member-copy small{color:#526779;font-size:12px;line-height:1.35}
  [data-v44-market-post] .kmc-team-member[data-v44-selected=true]{border:1px solid #33789f;background:white}
  [data-v44-market-post] .kmc-team-invite{margin:6px 0;padding:12px;background:white;width:100%;max-width:760px;box-sizing:border-box;justify-self:start}
- [data-v44-market-post] .km-central-users-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px}
- [data-v44-market-post] .km-central-user-content{width:100%;max-width:760px;min-width:0;box-sizing:border-box;overflow-wrap:anywhere}
- [data-v44-market-post] .km-central-user-content .km-user-context-action{padding:10px 12px;border:1px solid #dce5ed;border-radius:8px;background:#fff;margin:8px 0}
- [data-v44-market-post] .km-central-user-content .km-user-context-action:not([open]){padding:10px 12px}
- [data-v44-market-post] .km-central-user-content label:has(>input:not([type=checkbox])),[data-v44-market-post] .km-central-user-content label:has(>select){display:grid;gap:4px;width:min(100%,320px);margin:8px 0}
- [data-v44-market-post] .km-central-user-content label>input:not([type=checkbox]),[data-v44-market-post] .km-central-user-content label>select{width:100%}
- [data-v44-market-post] .km-central-user-content fieldset{min-width:0;border:1px solid #dce5ed;border-radius:8px;padding:8px;display:flex;flex-wrap:wrap;gap:8px}
+ [data-v44-market-post].km-central-users-dialog[data-mode]{width:100%;max-width:none;padding:0;background:transparent}
+ [data-v44-market-post].km-central-users-dialog .km-central-users-header{position:absolute;top:12px;right:12px;margin:0;padding:0;border:0;background:transparent}
+ [data-v44-market-post].km-central-users-dialog .km-user-dialog-close{width:40px;min-height:40px;padding:4px;border-color:transparent;background:transparent;color:#526779}
+ [data-v44-market-post] .km-central-user-content{display:block;width:100%;max-width:none;min-width:0;box-sizing:border-box;padding:20px;border:1px solid var(--km-color-line,#dfe5ec);border-radius:8px;background:var(--km-color-surface,#fff);overflow-wrap:anywhere}
+ [data-v44-market-post] .km-central-user-content h2{margin:0 48px 8px 0}
+ [data-v44-market-post] .km-central-user-content h3{margin:20px 0 6px;font-size:14px}
+ [data-v44-market-post] .km-central-user-content .km-user-identity{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--km-color-muted,#68788a)}
+ [data-v44-market-post] .km-central-user-content .km-user-identity p,[data-v44-market-post] .km-central-user-content .km-user-relay-binding p{margin:0}
+ [data-v44-market-post] .km-central-user-content ul{margin:0;padding-left:18px;font-size:13px}
+ [data-v44-market-post] .km-central-user-content .km-user-context-action,[data-v44-market-post] .km-central-user-content .km-user-context-action.km-central-user-danger{margin:12px 0 0;padding:0;border:1px solid var(--km-color-line,#dfe5ec);border-radius:8px;background:#fff}
+ [data-v44-market-post] .km-central-user-content .km-user-context-action>summary{min-height:44px;padding:8px 14px;border:0;border-radius:8px;background:transparent;font-size:14px}
+ [data-v44-market-post] .km-central-user-content .km-user-context-action.km-central-user-danger>summary{color:var(--km-color-danger,#9b302a)}
+ [data-v44-market-post] .km-central-user-content :is(.v4-form,.km-user-action-fields){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px 16px;max-width:720px;margin:0}
+ [data-v44-market-post] .km-central-user-content .km-user-context-action[open]>.km-user-action-fields{margin:0;padding:6px 14px 16px}
+ [data-v44-market-post] .km-central-user-content :is(.v4-form,.km-user-action-fields)>:is(p,form,fieldset,button){grid-column:1/-1;margin:0}
+ [data-v44-market-post] .km-central-user-content label:has(>:is(input:not([type=checkbox]),select)){display:grid;grid-template-columns:minmax(0,1fr);gap:6px;width:100%;margin:0;font-size:13px}
+ [data-v44-market-post] .km-central-user-content label>:is(input:not([type=checkbox]),select){width:100%;font-size:14px}
+ [data-v44-market-post] .km-central-user-content fieldset{display:flex;flex-wrap:wrap;gap:4px 18px;min-width:0;padding:8px 14px;border:1px solid var(--km-color-line,#dfe5ec);border-radius:8px}
  [data-v44-market-post] .km-central-user-content fieldset[hidden]{display:none!important}
- [data-v44-market-post] .km-central-user-content fieldset label{display:flex;align-items:center;gap:6px}
- @media(max-width:600px){[data-v44-market-post] .km-central-user-content .km-user-context-action{padding:8px}[data-v44-market-post] .km-central-user-content label:has(>input:not([type=checkbox])),[data-v44-market-post] .km-central-user-content label:has(>select){width:100%}}
+ [data-v44-market-post] .km-central-user-content legend{padding:0 6px;font-size:13px;font-weight:600}
+ [data-v44-market-post] .km-central-user-content fieldset label{display:flex;align-items:center;gap:6px;font-size:13px}
+ [data-v44-market-post] .km-central-user-content button.primary{justify-self:start;border-color:var(--km-color-nav,#14243a);background:var(--km-color-nav,#14243a);color:#fff}
+ [data-v44-market-post] .km-central-user-content .km-central-user-danger button{justify-self:start;border-color:var(--km-color-danger,#9b302a);background:#fff;color:var(--km-color-danger,#9b302a)}
+ @media(max-width:767px){[data-v44-market-post] .km-central-user-content{padding:16px 12px}[data-v44-market-post] .km-central-user-content :is(.v4-form,.km-user-action-fields){grid-template-columns:minmax(0,1fr)}[data-v44-market-post] .km-central-user-content label>:is(input:not([type=checkbox]),select){font-size:16px}}
  [data-v44-market-post] .kmc-team-invite:has(input[type=email]){max-width:560px}
  [data-v44-market-post] .kmc-team-invite:has(input[placeholder="Nom du prestataire"]){max-width:560px}
  [data-v44-market-post] .kmc-team-invite .kmc-team-form-row > input{flex:0 1 270px;max-width:100%}
@@ -796,11 +810,12 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
     if(other!==section){clearSecrets(other);other.open=false;}
    }
   });
-  return section;
+  const fields=add(section,'div');fields.className='km-user-action-fields';
+  return fields;
  };
  const render=async()=>{
   const data=await read();if(!current())return;
-  detail.replaceChildren();add(detail,'h2',data.user.full_name||data.user.email);add(detail,'p',data.user.email);const roleText=add(detail,'p','Profil : '+(labels[data.user.role]||'Profil non reconnu'));roleText.title=data.user.role||'';add(detail,'p',selectedUser.state);
+  detail.replaceChildren();add(detail,'h2',data.user.full_name||data.user.email);const identity=add(detail,'div');identity.className='km-user-identity';add(identity,'p',data.user.email);const roleText=add(identity,'p','Profil : '+(labels[data.user.role]||'Profil non reconnu'));roleText.title=data.user.role||'';add(identity,'p',selectedUser.state);
   if(data.user.email==='deleted_'+data.user.id+'@komerce.deleted'){add(detail,'p','Compte anonymisé définitivement · accès désactivé.');return;}
   add(detail,'h3','Délégations de marché');
   const list=add(detail,'ul');list.setAttribute('aria-label','Affectations actives');if(!data.active.length)add(list,'li',data.user.role==='market_operator'?'Aucune délégation de marché active.':'Aucune délégation de marché enregistrée pour ce profil.');
@@ -823,22 +838,23 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
    const boxes=markets.map(m=>{const label=add(group,'label'),input=add(label,'input');input.type='checkbox';input.value=m.code;add(label,'span',m.name?m.name+' · '+m.code:m.code);return input;});
    const sync=()=>{group.hidden=role.value!=='market_operator'||role.value===data.user.role;};
    role.addEventListener('change',sync);sync();
-   btn(profile,'Confirmer le changement de profil',()=>{
+   const change=btn(profile,'Confirmer le changement de profil',()=>{
     if(role.value===data.user.role){msg.textContent='Sélectionnez un profil différent.';return;}
     const codes=boxes.filter(x=>x.checked).map(x=>x.value);
     if(role.value==='market_operator'&&!codes.length){msg.textContent='Sélectionnez au moins un marché.';return;}
     if(!window.confirm('Modifier le profil de '+data.user.email+' vers '+labels[role.value]+' ?'+(data.user.role==='market_operator'?' Les affectations marché existantes seront retirées.':'')))return;
     void run(async()=>{await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/role','PUT',{role:role.value,...(role.value==='market_operator'?{market_codes:codes}:{})});await render();msg.textContent='Profil et affectations enregistrés et relus.';});
    });
+   change.className='primary';
   }else add(detail,'p','Modification de votre propre profil indisponible.');
   if(data.user.id!==actor){
    const security=detail;
    if(selectedUser.state==='Activation non requise'){
     const reset=contextual(security,'Réinitialiser le mot de passe');
-    const form=add(reset,'form'),password=field(form,'Nouveau mot de passe','password',72);
+    const form=add(reset,'form');form.className='v4-form';const password=field(form,'Nouveau mot de passe','password',72);
     password.autocomplete='new-password';password.minLength=8;password.pattern='(?=.*[A-Z])(?=.*[0-9]).{8,}';
     const again=field(form,'Confirmer le mot de passe','password',72);again.autocomplete='new-password';
-    const send=add(form,'button','Réinitialiser le mot de passe');send.type='submit';send.className='button';
+    const send=add(form,'button','Réinitialiser le mot de passe');send.type='submit';send.className='primary';
     form.addEventListener('submit',e=>{e.preventDefault();
      if(password.value!==again.value){msg.textContent='Les mots de passe doivent correspondre.';return;}
      if(!window.confirm('Réinitialiser le mot de passe de '+data.user.email+' ? Les anciennes sessions et liens seront invalidés.'))return;
