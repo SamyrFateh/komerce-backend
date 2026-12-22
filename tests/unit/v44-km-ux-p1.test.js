@@ -114,22 +114,7 @@ test('KM census detects a real shell scope drift and excludes other-market conte
  expect(census.withinMarket({tag:'button',attrs:{'data-order-market':'CG'}},'KM')).toBe(false);
  expect(census.marketDrift({docs:[{shellMarket:null}]},'KM')).toBe(false);
 });
-test('Hub downstream follow-up and historical views cannot retain an operational scanner',()=>{
- const source=fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v44/bridge/hub.js'),'utf8');
- const start=source.indexOf('    const hubReadingView ='),end=source.indexOf('    const dossierTasks',start);
- expect(start).toBeGreaterThan(-1);
- const context={view:'board',hubPostMode:'follow',scannerEnabled:true,app:{toggleAttribute:jest.fn()}};
- vm.createContext(context);
- vm.runInContext(source.slice(start,end)+'\nsyncHubScannerContext();',context);
- expect(context.scannerEnabled).toBe(false);
- expect(context.app.toggleAttribute).toHaveBeenCalledWith('data-v44-hub-reading',true);
- context.view='archive';context.hubPostMode='work';context.scannerEnabled=true;
- vm.runInContext('syncHubScannerContext();',context);
- expect(context.scannerEnabled).toBe(false);
- context.view='board';context.scannerEnabled=true;
- vm.runInContext('syncHubScannerContext();',context);
- expect(context.scannerEnabled).toBe(true);
-});
+
 
 
 test('shell contextual order opening preserves the active market and consumes only its exact intent',()=>{

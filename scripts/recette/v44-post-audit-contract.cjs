@@ -28,4 +28,9 @@ function expectedEntries(role,caps,labels={}){
   assert.ok(entries.every(e=>typeof e.label==='string'&&e.label.trim()),'POST_ENTRY_LABEL_MISSING');
   return entries;
 }
-module.exports={expectedEntries};
+// The desktop sidebar is fixed-position: its parent landmark can have zero geometry.
+function viewportNavigationSelector(width){
+  assert.ok(Number.isInteger(width)&&width>0,'INVALID_VIEWPORT_WIDTH');
+  return width<768?'.km-mobile-bar':'#nav[aria-label="Navigation principale"] > [data-v44-post-sidebar]';
+}
+module.exports={expectedEntries,viewportNavigationSelector};

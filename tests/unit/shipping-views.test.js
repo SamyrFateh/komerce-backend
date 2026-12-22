@@ -32,3 +32,5 @@ test('le constat des droits se rapporte au dossier arrivé déjà lié et conser
   expect(html).toContain('Droits et taxes 0 KMF');
   expect(html).not.toContain('data-wform="customsAmount"');
 });
+
+test.each(["CM","CG"])("V44 partner %s: exact manifest read only", market => { const state={role:"market_operator",market,transit:{ready:[],inTransit:[]},journey:{shipment:{reference:"EXP-"+market,stage:"in_transit"},box_journey:{boxes:[{reference:"BOX-"+market,unit_id:"U1",proofs:[],status:{key:"in_transit"}}]},hub_units:[{unit_id:"U1",reference:"BOX-"+market,gross_weight_kg:2}]}}; for(const views of [require("../../scripts/v43-front/shipping-views"),require("../../public/dashboards/v43/shipping/shipping-views")]){const html=views.gestures(state);expect(html).toContain("BOX-"+market);expect(html).toContain("data-carrier-box");expect(html).not.toMatch(/data-wform|data-w=|<button|<input|<select/);expect(views.gestures({...state,role:"client"})).toBe("");expect(views.gestures({...state,journey:null})).toBe("");expect(views.gestures({...state,transit:null})).toBe("");}});

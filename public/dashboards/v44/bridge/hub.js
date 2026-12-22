@@ -728,8 +728,10 @@
     // Central and delegated consultation remain unchanged.
     let hubPostMode = 'work', hubPostFilter = null;
     const hubReadingView = () => ['exceptions','archive'].includes(view) || view.startsWith('ex:') || (view==='board' && hubPostMode==='follow');
+    // The global physical scanner belongs to an opened dossier, never the Kanban.
+    const hubScannerBlocked = () => view === 'board' || hubReadingView();
     function syncHubScannerContext(){
-      const reading=hubReadingView();
+      const reading=hubScannerBlocked();
       app.toggleAttribute?.('data-v44-hub-reading',reading);
       if(reading)scannerEnabled=false;
     }
@@ -1481,7 +1483,8 @@
     open = id => { if (hubTabAllowed(id)) return nativeOpen(id); };
     const nativeAction = action;
     action = (name, id, button) => {
-      if (hubReadingView() && ['phone-toggle','phone-resume','phone-submit','aux-write','aux-print'].includes(name)) return;
+      if (hubScannerBlocked() && ['phone-toggle','phone-resume','phone-submit'].includes(name)) return;
+      if (hubReadingView() && ['aux-write','aux-print'].includes(name)) return;
       if (name==='qr-open'&&openPhysicalQr(id))return;
       if (READ_ONLY.has(name)) return nativeAction(name, id, button);
       if (!shipWritable()) return report('Écriture indisponible dans cette session.', true);
@@ -1554,7 +1557,7 @@
       return G.run(name, id, button, contract);
     };
     processPhoneScan = raw => {
-      if (hubReadingView() || !scannerEnabled || blocked || !S._hub?.canWrite || !isAgent() || (operator() && !heldHere('ship'))) return;
+      if (hubScannerBlocked() || !scannerEnabled || blocked || !S._hub?.canWrite || !isAgent() || (operator() && !heldHere('ship'))) return;
       const code = String(raw || '').trim();
       if (!code || !view.startsWith('pack:')) return report('Ouvrez l’atelier KOMBOX pour scanner.', true);
       const current = activeBox();
