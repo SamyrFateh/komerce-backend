@@ -77,6 +77,7 @@ module.exports = {
       'routes/admin-market-control-plane.js',
     ],
     tests: [
+      'tests/unit/central-market-operation-service.test.js',
       'tests/unit/dj-canonical-activation.test.js',
       'tests/unit/market-control-plane-service.test.js',
       'tests/unit/admin-market-control-plane-routes.test.js',
@@ -123,6 +124,13 @@ module.exports = {
 
   contract: {
     exposes: [
+      "POST /api/admin/markets/:marketCode/assignment/replace-lead",
+      "POST /api/admin/markets/:marketCode/assignment/status",
+      "POST /api/admin/markets/:marketCode/delivery-attestations",
+      "POST /api/admin/markets/:marketCode/delivery-attestations/:attestationId/revoke",
+      "GET /api/admin/markets/:marketCode/exit-readiness",
+      "GET /api/admin/markets/:marketCode/transport-sale-rates",
+      "PUT /api/admin/markets/:marketCode/transport-sale-rates/:rateKey",
       'POST /api/admin/markets', // admin central — provisionne, n’active pas
       'POST /api/admin/markets/:marketCode/lifecycle', // admin central — ACTIVE gated par readiness
       'PUT /api/admin/markets/:marketCode/storefront', // admin central — éditorial, writer canonique

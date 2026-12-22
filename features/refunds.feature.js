@@ -86,6 +86,8 @@ module.exports = {
     ],
     routes: [],
     tests: [
+      'tests/unit/local-mobile-refund-handoff.test.js',
+      'tests/unit/local-cash-refund-handoff.test.js',
       // E2E fonctionnel Feature First — refunds est PROPRIETAIRE du scenario ;
       // orders, payments, wallet, catalog et logistics sont traversees.
       'tests/e2e-api/refunds.no-double-application.e2e.test.js',
@@ -100,7 +102,7 @@ module.exports = {
       'tests/e2e-api/refunds.local-shortage-reservation.e2e.test.js',
       'tests/integration/fable-cash-refund-handoff-postgres.test.js',
       'tests/unit/g8-remboursements.test.js',
-      'tests/unit/n27-remnant-cancellation.test.js',
+      'tests/unit/n27-remnant-cancellation-service.test.js',
       'tests/unit/g6-negative-scenarios.test.js',
       'tests/unit/g6-n26b-compensation-screen.test.js',
       'tests/staging-canonical/g8-refunds-readonly.spec.js',
@@ -197,7 +199,7 @@ module.exports = {
     { statement: 'Fable F1/F2: l opération UUID est rejouable à l identique, mais refusée en divergence ; quantités et sommes réservées restent plafonnées à la preuve physique et à la capture, même avec une autre route de remboursement',
       test: 'tests/unit/local-item-refund-reservation.test.js' },
     { statement: 'N27 : les unités déjà retirées restent exclues ; une dette locale n’est réservable que pour un manque attesté au palier F1, les engagements fournisseur F2 et colis transport F3 restent bloqués, sans crédit wallet ni paiement prétendu',
-      test: 'tests/unit/n27-remnant-cancellation.test.js' },
+      test: 'tests/unit/n27-remnant-cancellation-service.test.js' },
     { statement: 'FA-04/08 F3 : annulation Stripe reserve l intention avant COMMIT metier, jamais de POST fournisseur sous transaction, un resultat inconnu ne declenche aucun fallback wallet et reste a rapprocher',
       test: 'tests/unit/stripe-refund-authority.test.js' },
     { statement: 'FA-08 : annulation Stripe en deux transactions PostgreSQL physiques, une seule intention, rollback avant COMMIT sans trace PSP ni annulation perdue', test: 'tests/e2e-api/refunds.stripe-business-intent-concurrency.e2e.test.js' },

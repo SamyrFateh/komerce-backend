@@ -366,6 +366,13 @@ module.exports = {
       'dashboards/admin/js/views/SuppliersView.js',
     ],
     tests: [
+      'tests/unit/product-360.test.js',
+      'tests/unit/catalog-unified-registry.test.js',
+      'tests/unit/catalog-media-recovery.test.js',
+      'tests/unit/refinery-fr-recheck.test.js',
+      'tests/unit/refinery-worklist.test.js',
+      'tests/unit/catalog-publication-decision-audit.test.js',
+      'tests/unit/catalog-promotion-editorial-identity.test.js',
       'tests/unit/g6-central-hub-on-order.test.js',
       'tests/unit/catalog-certification-gate-b.test.js',
       'tests/unit/pipeline-certification-scenario-core.test.js',
@@ -642,6 +649,16 @@ module.exports = {
 
   contract: {
     exposes: [
+      "POST /api/admin/catalog/approval-queue/:id/media/:mediaId/visual-fr-review",
+      "GET /api/admin/catalog/approval-queue/:id/visual-fr-proof",
+      "POST /api/admin/workspaces/catalog/approval/:productRef/prepare-fr",
+      "POST /api/admin/workspaces/catalog/approval/:productRef/prepare-hub-default-sku",
+      "POST /api/admin/workspaces/catalog/products/:productRef/classify",
+      "POST /api/admin/workspaces/catalog/products/:productRef/media",
+      "GET /api/admin/workspaces/catalog/products/:productRef/quality",
+      "POST /api/admin/workspaces/catalog/products/:productRef/quality/:action",
+      "POST /api/admin/workspaces/catalog/products/:productRef/recover-source-media",
+      "POST /api/admin/workspaces/catalog/refinery/:productRef/prepare-fr",
       'GET /api/products',
       'GET /api/products/:id',
       'GET /api/products/:id/detail',
