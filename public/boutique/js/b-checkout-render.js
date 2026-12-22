@@ -379,7 +379,8 @@ export function buildOrderSuccessDOM(body, order) {
 
   const title = document.createElement('h3');
   title.className = 'k-confirm-title';
-  title.textContent = 'Commande confirmée !';
+  const cashPending = order.payment_mode === 'cash_relais' && order.payment_status !== 'paid';
+  title.textContent = cashPending ? 'Commande enregistrée !' : 'Commande confirmée !';
   wrap.appendChild(title);
 
   const refBlock = document.createElement('div');
@@ -416,9 +417,9 @@ export function buildOrderSuccessDOM(body, order) {
 
   const notices = document.createElement('div');
   notices.className = 'k-confirm-notices';
-  notices.innerHTML =
-    '<div class="k-confirm-notice-row">📲 Vous allez recevoir un WhatsApp de confirmation</div>' +
-    '<div class="k-confirm-notice-row">🏪 Rendez-vous au relais avec cette référence</div>';
+  notices.textContent = cashPending
+    ? 'En attente de paiement au relais. Présentez votre code pour régler la commande.'
+    : 'Retrouvez le suivi de votre commande dans Komerce.';
   wrap.appendChild(notices);
 
   const actions = document.createElement('div');

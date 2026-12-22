@@ -480,10 +480,11 @@ function setupModalCart() {
       state.modalProductDetail,
       state.modalSelection
     );
-    addToCart(cartProduct, 1, dom.addCartBtn, {
+    const added = addToCart(cartProduct, 1, dom.addCartBtn, {
       requested_transport_rail: getRequestedTransportRail(),
     });
-    _syncModalQtyUI();
+    if (added) bus.emit('modal:close');
+    else _syncModalQtyUI();
   });
 }
 

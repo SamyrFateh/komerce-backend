@@ -939,7 +939,8 @@
 
   // Adaptation de présentation : mêmes sections/actions canoniques, sans
   // réintroduire le shell historique ni ses lectures automatiques.
-  async function mountCustodyActions({root, document:doc, fetch:fetchFn, marketCode, confirm, prompt, onCentralDecision, recoveryOptions, onBusyChange=()=>{}}) {
+  async function mountCustodyActions({root, document:doc, fetch:fetchFn, marketCode, confirm, prompt, onCentralDecision, recoveryOptions, onBusyChange=()=>{},targetDeposit=null}) {
+    if(targetDeposit!==null&&(typeof targetDeposit!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(targetDeposit)))throw Error('Dossier indisponible.');
     const url = endpointFor(marketCode);
     const identity={}; root.__cashIdentity=identity;
     const current=()=>root.__cashIdentity===identity&&root.isConnected!==false;
@@ -998,15 +999,28 @@
       context.actions=(readOnly||context.blocked)?{declare:false,receive:false,review:false,loss:false}:authority.actions;
       root.replaceChildren();
       const feedback=text(doc,'p','v4-status',message);feedback.setAttribute('data-workspace-feedback','');feedback.setAttribute('role','status');root.appendChild(feedback);
-      renderDepositCreation(root,ui,doc,payload,context);
-      renderDeposits(root,ui,doc,payload,context);
-      renderCustody(root,ui,doc,payload,context);
+      if(targetDeposit){
+        const transfers=payload.custody.transfers.filter(row=>row.deposit_ref===targetDeposit);
+        const deposits=payload.deposits.filter(row=>row.deposit_ref===targetDeposit);
+        if(transfers.length>1||deposits.length>1)throw Error('Dossier ambigu.');
+        if(transfers.length||deposits.length){
+          const exact=doc.createElement('section');exact.className='panel';exact.setAttribute('data-recipe-deposit',targetDeposit);
+          exact.appendChild(text(doc,'h2','','Dossier '+targetDeposit));root.appendChild(exact);
+          if(transfers.length)renderTransfers(exact,doc,context,transfers);
+          else renderDeposits(exact,ui,doc,{...payload,deposits},context);
+        }else root.appendChild(text(doc,'p','muted','Dossier indisponible dans la lecture autorisée.'));
+      }else{
+        renderDepositCreation(root,ui,doc,payload,context);
+        renderDeposits(root,ui,doc,payload,context);
+        renderCustody(root,ui,doc,payload,context);
+      }
       root.querySelectorAll('.kmc-workspace-table').forEach(n=>{n.className='table';});
       root.querySelectorAll('.kmc-workspace-table-wrap').forEach(n=>{n.className='sheet';});
       root.querySelectorAll('.kmc-workspace-empty').forEach(n=>{n.className='muted';});
       controls().forEach(n=>{n.className='primary';n.disabled=context.pending||context.blocked;});
       if(storageError)setFeedback(root,storageError+' · Aucune écriture de garde.','critical');
       else if(central)setFeedback(root,'Une décision centrale est en attente. Ouvrir Contre-écritures de garde pour la résoudre.','critical');
+      else if(saved&&targetDeposit){setFeedback(root,'Une opération est déjà conservée. Revenez au poste Finance habituel pour la rapprocher avant toute nouvelle action.','critical');}
       else if(saved){
         const displayed=stableJson(saved);
         const description=saved.type

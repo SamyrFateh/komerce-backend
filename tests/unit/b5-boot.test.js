@@ -6,7 +6,7 @@ const source=read('public/dashboards/v43/b5-boot.js');
 function render(id,state,kind,code){
  const button={dataset:{b5MarketManager:kind,marketCode:code},remove:jest.fn()};
  const central={remove:jest.fn()};
- const main={querySelectorAll:s=>s.includes('data-b5-market-control')?[central]:[button]};
+ const main={dataset:{},querySelectorAll:s=>s.includes('data-b5-market-control')?[central]:[button]};
  const start=source.indexOf('function renderState()'),end=source.indexOf('function wrapLegacyActions()',start);
  const run=new Function('window','document','main','id','state','tab','query','filter','detailTab','communicationSelected','communicationFilter','orderReference','clientId',source.slice(start,end)+';renderState();');
  run({V43B5Reference:()=>({body:()=>'',heading:()=>'',tab:()=>''})},{body:{dataset:{}}},main,id,state,'','','','','',{},'','');

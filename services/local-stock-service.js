@@ -12,7 +12,7 @@
  * @used-by       order-status-machine.js (consume à confirmed, release à
  *                cancelled), order-checkout-service.js (resolve avant pricing),
  *                order-checkout-persistence.js (allocate à la création)
- * @db-read       local_stock, local_stock_allocations, products, markets
+ * @db-read       local_stock, local_stock_allocations, products, markets, orders, order_items, parcel_items
  * @db-write      local_stock, local_stock_allocations
  * @db-txn        multi_statement — resolveCheckoutFulfillmentSources/
  *                allocateForOrderItem/consumeAllocationsForOrder/
@@ -449,8 +449,9 @@ async function consumeAllocationsForOrder(client, orderId) {
 }
 
 /**
- * Libère toutes les allocations actives d'une commande — sans jamais
- * toucher qty_physical (l'unité n'avait jamais été réellement prélevée).
+ * Libère les allocations actives sans toucher qty_physical. Le chemin explicite
+ * restoreConsumed restitue les allocations consommées uniquement lors d'une
+ * annulation précoce transactionnelle, sans preuve de sortie physique.
  * Appelée sur toute transition d'annulation (point d'accroche unique :
  * order-status-machine.js, transition vers 'cancelled', quelle que soit la
  * source — annulation utilisateur/admin, chaos simulateur, abandon cash
@@ -463,8 +464,42 @@ async function consumeAllocationsForOrder(client, orderId) {
  * @param {string} orderId
  * @returns {Promise<number>} nombre d'allocations libérées
  */
-async function releaseAllocationsForOrder(client, orderId) {
+async function releaseAllocationsForOrder(client, orderId, { restoreConsumed = false } = {}) {
   if (!client) throw new Error('releaseAllocationsForOrder: client de transaction requis');
+  if (restoreConsumed) {
+    // Une annulation commerciale précoce sous verrou commande peut rendre
+    // les unités consommées au paiement, uniquement si aucune ligne locale
+    // n'a quitté le stock par un circuit physique. Ne jamais effacer
+    // consumed_at : restored_at trace un nouvel événement distinct.
+    // Les allocations actives restent libérées comme précédemment.
+    const { rows } = await client.query(`
+      WITH changed AS (
+        UPDATE local_stock_allocations a
+           SET released_at = CASE WHEN a.consumed_at IS NULL THEN now() ELSE a.released_at END,
+               restored_at = CASE WHEN a.consumed_at IS NOT NULL THEN clock_timestamp() ELSE a.restored_at END
+         WHERE a.order_id = $1 AND a.released_at IS NULL AND a.restored_at IS NULL
+           AND (a.consumed_at IS NULL OR (
+             EXISTS (SELECT 1 FROM orders o WHERE o.id = a.order_id AND o.status = 'cancelled')
+             AND NOT EXISTS (
+               SELECT 1 FROM order_items oi
+                WHERE oi.order_id = a.order_id AND oi.fulfillment_source = 'LOCAL_STOCK'
+                  AND (COALESCE(oi.qty_collected,0) > 0 OR EXISTS (
+                    SELECT 1 FROM parcel_items pi WHERE pi.order_item_id = oi.id
+                  ))
+             )
+           ))
+         RETURNING a.local_stock_id, a.quantity, a.consumed_at
+      ), totals AS (
+        SELECT local_stock_id, SUM(quantity)::int AS quantity
+          FROM changed WHERE consumed_at IS NOT NULL GROUP BY local_stock_id
+      ), restored AS (
+        UPDATE local_stock s SET qty_physical = s.qty_physical + t.quantity, updated_at = now()
+          FROM totals t WHERE s.id = t.local_stock_id RETURNING s.id
+      )
+      SELECT COUNT(*)::int AS affected FROM changed
+    `, [orderId]);
+    return rows?.[0]?.affected || 0;
+  }
   const { rowCount } = await client.query(
     `UPDATE local_stock_allocations SET released_at = now()
       WHERE order_id = $1 AND consumed_at IS NULL AND released_at IS NULL`,

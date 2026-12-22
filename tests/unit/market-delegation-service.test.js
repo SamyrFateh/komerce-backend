@@ -123,3 +123,21 @@ test('preparation economic reference capability is opt-in and does not grant fin
   await expect(delegation.resolveAuthorization(db,{...base,allowPreparationReference:true})).resolves.toMatchObject({capabilities:['pricing.read','pricing.cost_component.update','structure.event.record']});
   await expect(delegation.resolveAuthorization(db,{...base,requiredCapability:'finance.act',allowPreparationReference:true})).rejects.toMatchObject({code:'MARKET_NOT_FOUND'});
 });
+
+test('ECO.08 en preparation : pricing.policy.set ouvert seulement pour qui le detient deja, rien d autre de commercial',async()=>{
+  const mk=caps=>({query:jest.fn(async sql=>{
+    if(sql.includes('LEFT JOIN market_operating_assignments'))return {rows:[{market_id:'m1',market_code:'GA',assignment_id:'a1',lifecycle_status:'PROVISIONING'}]};
+    if(sql.includes('FROM assignment_memberships'))return {rows:[{id:'mem',user_id:'u1'}]};
+    if(sql.includes('FROM membership_capabilities'))return {rows:caps.map(capability=>({capability}))};
+    if(sql.includes('FROM assignment_capability_ceiling'))return {rows:[{effect:'ACT'}]};
+    return {rows:[]};
+  })});
+  const base={userId:'u1',marketCode:'GA',requiredCapability:'pricing.policy.set'};
+  const lead=['pricing.read','pricing.policy.set','pricing.activate','catalog.expose','finance.act','pricing.decide','order.create','market.observation.record'];
+  await expect(delegation.resolveAuthorization(mk(lead),base)).rejects.toMatchObject({code:'MARKET_NOT_FOUND'});
+  await expect(delegation.resolveAuthorization(mk(lead),{...base,allowPreparationReference:true})).resolves.toMatchObject({capabilities:['pricing.read','pricing.policy.set']});
+  for(const requiredCapability of ['pricing.activate','catalog.expose','finance.act','pricing.decide','order.create','market.observation.record'])
+    await expect(delegation.resolveAuthorization(mk(lead),{...base,requiredCapability,allowPreparationReference:true})).rejects.toMatchObject({code:'MARKET_NOT_FOUND'});
+  // sans pricing.policy.set : refuse, aucune capacite n'est creee par la preparation
+  await expect(delegation.resolveAuthorization(mk(['pricing.read']),{...base,allowPreparationReference:true})).rejects.toMatchObject({code:'MARKET_CAPABILITY_REQUIRED'});
+});

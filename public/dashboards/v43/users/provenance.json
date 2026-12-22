@@ -53,6 +53,8 @@
   "users-action-inert": 1,
   "users-local-delegated": 1,
   "users-central-label": 1,
+  "users-relay-market": 1,
+  "users-relay-query": 1,
   "users-local-label": 1,
   "users-missing": 1,
   "users-local-missing": 1,
@@ -62,5 +64,5 @@
   "users-invite-state": 1
  },
  "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48",
- "generatedSha256": "43a25351c1cab4bae371c861d1f3b12f42b5823dcabbe8d6135fb3fd9ffc983c"
+ "generatedSha256": "6c274a3581608b4912f9d60762bc5dc14de99407e3ea2f02e22bba1bb85c162a"
 }

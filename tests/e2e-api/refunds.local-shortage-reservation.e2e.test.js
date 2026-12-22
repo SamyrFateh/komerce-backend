@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { describeE2E } = require('../helpers/e2eDbKit');
+const { reserveN27Remnant } = require('../../services/n27-remnant-cancellation-service');
 const { reserveLocalShortage } = require('../../services/local-item-refund-reservation');
 const uuid = () => crypto.randomUUID();
 
@@ -42,7 +43,13 @@ describeE2E('F1/F2 native shortage obligation — real PostgreSQL isolation', ({
         'CREATE TABLE refund_execution_intents (id uuid PRIMARY KEY,order_id uuid)',
         'CREATE TABLE order_item_refund_reservations (id uuid PRIMARY KEY,order_id uuid)',
         'CREATE TABLE refunds (id uuid PRIMARY KEY,order_id uuid)',
+        'CREATE TABLE purchase_orders (id uuid PRIMARY KEY,order_item_id uuid,status text)',
+        'CREATE TABLE purchase_lines (id uuid PRIMARY KEY,purchase_order_id uuid,order_item_id uuid,cancelled_at timestamptz,received_quantity int,effective_quantity int)',
+        'CREATE TABLE parcels (id uuid PRIMARY KEY,status text)',
+        'CREATE TABLE parcel_items (id uuid PRIMARY KEY,parcel_id uuid,order_item_id uuid)',
       ]) await primary.query(create);
+      // Projection métier minimale des fixtures de phase; le writer N27 reste réel.
+      await primary.query('CREATE VIEW v_purchase_line_progress AS SELECT pl.order_item_id,pl.cancelled_at IS NOT NULL AS cancelled,pl.received_quantity,pl.effective_quantity,po.status AS po_status FROM purchase_lines pl JOIN purchase_orders po ON po.id=pl.purchase_order_id');
       // All tables created under one isolated search_path, never public.
       // Re-run canonical migration 416 against the isolated schema.
       const source = fs.readFileSync(
@@ -66,7 +73,7 @@ describeE2E('F1/F2 native shortage obligation — real PostgreSQL isolation', ({
 
   beforeEach(async () => {
     await primary.query(
-      'TRUNCATE local_item_refund_reservations,international_shipment_relay_receipts,'
+      'TRUNCATE purchase_lines,purchase_orders,parcel_items,parcels,local_item_refund_reservations,international_shipment_relay_receipts,'
       + 'order_item_refund_reservations,refund_execution_intents,refunds,'
       + 'mobile_money_transactions,cash_collections,incidents,order_items,orders,markets,users CASCADE'
     );
@@ -163,5 +170,39 @@ describeE2E('F1/F2 native shortage obligation — real PostgreSQL isolation', ({
     );
     expect(row).toMatchObject({ capture_ref: sourceId,
       payment_mode:'mobile_money', currency:'XAF', minor_unit:0 });
+  });
+
+  test('G6 N27 — F2/F3 bloqués ; F1 réserve seulement le reliquat, jamais la remise acquise',async()=>{
+    const op=uuid(), po=uuid(), line=uuid(), parcel=uuid(), other=uuid();
+    const params=input(workerA,op,2);
+    const snap=async()=>({
+      items:(await primary.query('SELECT * FROM order_items ORDER BY id')).rows,
+      reserves:(await primary.query('SELECT * FROM local_item_refund_reservations')).rows,
+      refunds:(await primary.query('SELECT * FROM refunds')).rows,
+    });
+    await primary.query('INSERT INTO order_items(id,order_id,quantity,qty_collected,qty_refunded,price_kmf) VALUES($1,$2,1,1,0,1000)',[other,orderId]);
+    await primary.query("INSERT INTO purchase_orders VALUES($1,$2,'confirmed')",[po,itemId]);
+    await primary.query('INSERT INTO purchase_lines VALUES($1,$2,$3,NULL,1,3)',[line,po,itemId]);
+    const before=await snap();
+    await expect(reserveN27Remnant(params)).rejects.toMatchObject({code:'N27_SUPPLIER_COMMITMENT_PENDING'});
+    expect(await snap()).toEqual(before);
+    await primary.query("UPDATE purchase_orders SET status='cancelled' WHERE id=$1",[po]);
+    await primary.query("INSERT INTO parcels VALUES($1,'in_transit')",[parcel]);
+    await primary.query('INSERT INTO parcel_items VALUES($1,$2,$3)',[uuid(),parcel,itemId]);
+    await expect(reserveN27Remnant(params)).rejects.toMatchObject({code:'N27_TRANSPORT_PENDING'});
+    expect(await snap()).toEqual(before);
+    await primary.query("UPDATE parcels SET status='collected' WHERE id=$1",[parcel]);
+    await expect(reserveN27Remnant({...params,orderItemId:other})).rejects.toMatchObject({code:'LOCAL_REFUND_LINE_NOT_ELIGIBLE'});
+    await expect(reserveN27Remnant({...params,actor:{id:adminId,role:'client'}})).rejects.toMatchObject({code:'N27_ADMIN_REQUIRED'});
+    expect(await snap()).toEqual(before);
+    const result=await reserveN27Remnant(params);
+    expect(result).toMatchObject({status:'reserved',paid:false,amountMinor:'2000',currency:'KMF'});
+    const replay=await reserveN27Remnant(params);
+    expect(replay).toMatchObject({reservationId:result.reservationId,replayed:true});
+    const after=await snap();
+    expect(after.items).toEqual(before.items);
+    expect(after.refunds).toEqual([]);
+    expect(after.reserves).toHaveLength(1);
+    expect(after.reserves[0]).toMatchObject({order_item_id:itemId,quantity:2});
   });
 });

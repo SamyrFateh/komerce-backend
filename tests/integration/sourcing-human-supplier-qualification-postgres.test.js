@@ -78,6 +78,14 @@ describeDb('qualification fournisseur humain — chaîne réelle PostgreSQL', ()
     const approved = await continuity.operate({ ...target, action: 'review' });
     expect(approved.continuity?.sellable).toBe(true);
     expect(await guard(ids.sku1)).toEqual({ ok: true });
+    const snapshot=require('../../services/purchase-line-snapshot');
+    const client=await db.getClient();
+    try{
+      const exact=await snapshot.loadExactSoldSku(client,{sku_id:ids.sku1,product_id:ids.product});
+      const ready=await snapshot.resolveExactSkuProcurementReadiness(client,exact,2);
+      expect(ready).toMatchObject({unit_price:12.5,currency:'EUR',supplier_unit_ref:first.supplier_unit_ref,supplier_order_identity:first.supplier_order_identity,preflight:null});
+      expect(ready.canonical_unit_id).toBeTruthy();
+    }finally{client.release();}
   });
 
   test('5. autre unité du même produit non qualifiée : refus', async () => {

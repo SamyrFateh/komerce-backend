@@ -54,3 +54,19 @@ describe('V44 suivi par commande (#5795)',()=>{
   expect(facts({items:[{quantity:1,ready:null}]}).ready).toBeNull();
  });
 });
+
+describe('V44 comptoir unique : tâche issue du dossier opérationnel',()=>{
+ const task=sandbox.window.KomerceV44RelayCounterTask;
+ test('uniquement cash éligible ou remise payée et disponible dans le marché',()=>{
+  expect(task({market:'KM',state:'pending',cashPending:true,paid:false,rail:'cash'},'KM')).toBe('cash');
+  expect(task({market:'KM',state:'available',paid:true,facts:{ready:2}},'KM')).toBe('pickup');
+  for(const order of [
+    {market:'KM',cashPending:false,paid:false,rail:'cash'},
+    {market:'KM',cashPending:true,paid:false,rail:'online'},
+    {market:'CG',paid:true,facts:{ready:2}},
+    {market:'KM',state:'cancelled',paid:true,facts:{ready:2}},
+    {market:'KM',paid:true,facts:{ready:null}},
+    {market:'KM',paid:true,facts:{ready:0}},
+  ])expect(task(order,'KM')).toBeNull();
+ });
+});

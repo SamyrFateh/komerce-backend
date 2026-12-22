@@ -480,6 +480,9 @@
           global.KomerceCanonicalNavigation.syncContext({ market: resolved.marketCode });
         }
         selectedMarket = resolved.marketCode;
+        if (isV44PricingEmbedded() && (selectedMarket === null || /^[A-Z]{2}$/.test(selectedMarket || ''))) {
+          global.parent.postMessage({type:'km-v44-atelier-market',market:selectedMarket || 'ALL'},global.location.origin);
+        }
         description.textContent = scopeDescription(selectedMarket);
         if (placeholderOption && typeof select.removeChild === 'function') {
           select.removeChild(placeholderOption);
@@ -1110,8 +1113,39 @@
     });
   }
 
+  // A standalone canonical page must never lose its own navigation.
+  function isV44PricingEmbedded() {
+    try {
+      return global.location.pathname === '/admin/workspaces/pricing' &&
+        new URLSearchParams(global.location.search || '').get('v44_embed') === '1' &&
+        global.parent !== global && global.parent.location.origin === global.location.origin &&
+        global.parent.location.pathname === '/admin';
+    } catch { return false; }
+  }
+
+  function wireV44PricingLinks(doc) {
+    // Other canonical pages retain their anti-framing policy. An intentional
+    // dossier link opens separately instead of replacing the V44 workspace.
+    doc.addEventListener('click', event => {
+      const link = event.target?.closest?.('a[href]');
+      if (!link || link.hasAttribute('download') || link.getAttribute('target')) return;
+      const raw = link.getAttribute('href');
+      if (!raw || raw.startsWith('#')) return;
+      let url;
+      try { url = new URL(link.href, global.location.href); } catch { return; }
+      if (url.origin !== global.location.origin) return;
+      if (url.pathname === '/admin/workspaces/pricing') {
+        url.searchParams.set('v44_embed','1');
+        link.href = url.href;
+      } else if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
+        link.target = '_blank';
+        link.rel = 'noopener';
+      }
+    }, true);
+  }
+
   function renderPricingWorkspaceShell(root, user, adminContext) {
-    return renderMarketSurfaceShell(root, user, adminContext, {
+    const rendered=renderMarketSurfaceShell(root, user, adminContext, {
       surface: 'pricing-workspace',
       title: 'Atelier économique',
       requireMarket: true,
@@ -1121,6 +1155,18 @@
       atomicSwap: true,
       render: renderPricingWorkspace,
     });
+    if(user?.role==='market_operator'&&new URLSearchParams(global.location?.search||'').get('v44_return')==='1'){
+      const back=global.document.createElement('a');back.className='kmc-workspace-action';back.dataset.v44Return='';back.textContent='← Retour à mon marché';
+      const allowed=adminContext?.access?.allowedMarkets||[];
+      function updateBack(){
+        const selected=root.querySelector('.kmc-market-context-select')?.value||root.querySelector('[data-fixed-market]')?.getAttribute('data-fixed-market');
+        const params=new URLSearchParams({page:'pilot'});
+        if(allowed.includes(selected)&&/^[A-Z]{2}$/.test(selected))params.set('market',selected);
+        back.href='/admin#'+params.toString();
+      }
+      updateBack();back.addEventListener('click',updateBack);root.prepend(back);
+    }
+    return rendered;
   }
   function renderDemo(root, user) {
     if (!global.KomerceDemoOrderFlow) throw new Error('demo_order_flow_module_missing');
@@ -1249,6 +1295,22 @@
     root.replaceChildren(section);
   }
 
+  // V44 ERGO : famille de composition du poste (affichage seulement). Les regles de v44-ergo-postes.css exigent cet attribut.
+  const POSTE_GRAMMAR = {
+    [SURFACES.PRICING_WORKSPACE]: 'gestion',
+    [SURFACES.ACCOUNTING_WORKSPACE]: 'gestion', [SURFACES.SOURCING_WORKSPACE]: 'gestion', [SURFACES.PURCHASING_WORKSPACE]: 'gestion',
+    [SURFACES.SETTINGS]: 'gestion', [SURFACES.USERS_ADMIN]: 'gestion', [SURFACES.PROVIDERS_ADMIN]: 'gestion',
+    [SURFACES.HUB_WORKSTATION]: 'operations', [SURFACES.HUB_V42]: 'operations', [SURFACES.RELAIS_LIVE]: 'operations',
+    [SURFACES.SHIPPING_CUSTOMS_WORKSPACE]: 'operations', [SURFACES.IMPORT_RUNTIME]: 'operations',
+    [SURFACES.HUB_LIVE]: 'pilotage', [SURFACES.FINANCE]: 'pilotage', [SURFACES.PILOTAGE]: 'pilotage',
+  };
+  function markPoste(root, surface) {
+    if (root && root.dataset) {
+      if (POSTE_GRAMMAR[surface]) root.dataset.v44Grammar = POSTE_GRAMMAR[surface];
+      else delete root.dataset.v44Grammar;
+    }
+  }
+
   function renderReady(root, user, adminContext) {
     const surface = surfaceForPath(global.location.pathname);
     if (surface === SURFACES.PILOTAGE) {
@@ -1256,6 +1318,7 @@
       if (code) return renderMarketPreparation(root, adminContext, code);
     }
     watchPurposeBox(root, surface);
+    markPoste(root, surface);
     if (surface === SURFACES.SETTINGS) return renderSettingsWorkspace(root, user, adminContext);
     if (surface === SURFACES.PROVIDERS_ADMIN) return renderProvidersAdmin(root, user, adminContext);
     if (surface === SURFACES.USERS_ADMIN) return renderUsersAdmin(root, user, adminContext);
@@ -1321,6 +1384,11 @@
     const root = document.getElementById('canonical-admin-root');
     if (!root) throw new Error('canonical_admin_root_missing');
     const user = await requireSession();
+    const embeddedPricing = isV44PricingEmbedded();
+    if (embeddedPricing && !['admin','market_operator'].includes(user?.role)) {
+      root.replaceChildren(textNode(global.document,'p','kmc-workspace-note','Atelier économique indisponible pour ce profil.'));
+      return user;
+    }
 
     // `/admin` est l'unique porte d'entrée interne. Une session déjà ouverte
     // doit obtenir exactement la même landing métier qu'une session qui vient
@@ -1353,7 +1421,7 @@
     // user n'est pas encore résolu à ce moment (session asynchrone). On la
     // remonte ici avec le user authentifié pour que le filtrage par rôle
     // (masquage des utilités admin-only pour market_operator) s'applique.
-    if (global.KomerceCanonicalNavigation) {
+    if (global.KomerceCanonicalNavigation && !embeddedPricing) {
       const navEl = global.document.getElementById('canonical-admin-navigation');
       if (navEl && navEl.parentNode) navEl.parentNode.removeChild(navEl);
       global.KomerceCanonicalNavigation.mount({ user, surface, adminContext });
@@ -1395,6 +1463,10 @@
         authorized = nav.canAccessSurface(user, surface, adminContext);
       }
       if (!authorized) {
+        if (embeddedPricing) {
+          root.replaceChildren(textNode(global.document,'p','kmc-workspace-note','Aucun accès autorisé à cet atelier.'));
+          return user;
+        }
         const landing = user?.role === 'market_operator'
           ? nav.sidebarGroupsFor?.(user,adminContext).flatMap(group=>group.items)
               .find(item=>item.href!==global.location.pathname && (item.capability||item.capabilitiesAny))?.href
@@ -1405,6 +1477,10 @@
       }
     }
 
+    if (embeddedPricing) {
+      global.document.body.setAttribute('data-v44-atelier-embedded','1');
+      wireV44PricingLinks(global.document);
+    }
     await renderReady(root, user, adminContext);
     return user;
   }
@@ -1455,6 +1531,7 @@
     renderShippingCustomsWorkspaceShell,
     renderFinanceAccountingWorkspaceShell,
     renderPricingWorkspaceShell,
+    isV44PricingEmbedded,
     renderDemo,
     renderReady,
     renderMarketPreparation,

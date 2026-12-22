@@ -38,8 +38,9 @@
    select.value=keep;
    status.textContent=list.users.length?'Prêt.':'Aucun compte éligible.';
   };
-  render();
+  render();section.dataset.domainReady=dsel.value;
   async function act(method,active){
+   if(section.dataset.domainReady!==dsel.value)return;
    const id=select.value,dom=dsel.value;
    if(!id){status.textContent='Choisissez un compte.';return;}
    if(!reasonOk(reason.value)){status.textContent=errorText({code:'X_ACCESS_REASON_REQUIRED'});return;}
@@ -55,10 +56,10 @@
     status.textContent=active?'Accès accordé, relu côté serveur.':'Accès retiré, relu côté serveur.';
    }catch(e){status.textContent=e.message;}finally{grantB.disabled=revokeB.disabled=false;}
   }
-  dsel.addEventListener('change',async()=>{try{list=await getList(fetcher,dsel.value);select.value='';render();}catch(e){status.textContent='Lecture indisponible.';}});
+  dsel.addEventListener('change',async()=>{const domain=dsel.value;section.dataset.domainReady='';dsel.disabled=select.disabled=grantB.disabled=revokeB.disabled=true;select.value='';status.textContent='Chargement…';try{list=await getList(fetcher,domain);render();section.dataset.domainReady=domain;}catch(e){status.textContent='Lecture indisponible.';}finally{dsel.disabled=false;const ready=section.dataset.domainReady===dsel.value;select.disabled=grantB.disabled=revokeB.disabled=!ready;}});
   grantB.addEventListener('click',()=>act('POST',true));
   revokeB.addEventListener('click',()=>act('DELETE',false));
  }
  const api={reasonOk,errorText,verified,mount,DOMAINS};
- if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V44SourcingAccessAdmin=api;
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;else {root.V44SourcingAccessAdmin=api;root.V44GlobalAccessAdmin=api;}
 })(typeof window!=='undefined'?window:globalThis);

@@ -35,6 +35,8 @@ function extractB5(js,ast,sha){
       t("users-action-inert","onclick=\"l5Start('${a}','${u.id}')\"","disabled title=\"Action non raccordée\"");
       t("users-local-delegated", "panel('Équipe locale',link('Mon marché','Gérer les accès dans le dossier marché','markets'))", "panel('Équipe locale',(E.localRows===null?E.notProjected():simpleTable(['Nom','Profil','Marché','État'],E.localRows))+link('Mon marché','Gérer les accès dans le dossier marché','markets'))");
       t("users-central-label","Identités centrales · simulation","Identités centrales");
+      t("users-relay-market","${esc(u.scopes.join(","${esc([...new Set([...u.scopes,...(u.relayAssignment?.market_code?[u.relayAssignment.market_code]:[])])].join(");
+      t("users-relay-query","[u.name,u.email,u.role,l5RoleLabels[u.role]].join(","[u.name,u.email,u.role,l5RoleLabels[u.role],u.relayAssignment?.short_code,u.relayAssignment?.name,u.relayAssignment?.market_code].join(");
       t("users-local-label","Équipes locales · lecture du même scénario","Équipes locales");
       t("users-missing","'Identités centrales',l5IdentityTable(rows)","'Identités centrales',(E.users===null?E.notProjected():l5IdentityTable(rows))");
       t("users-local-missing","simpleTable(['Nom','Profil','Marché','État'],local)","(local===null?E.notProjected():simpleTable(['Nom','Profil','Marché','État'],local))");

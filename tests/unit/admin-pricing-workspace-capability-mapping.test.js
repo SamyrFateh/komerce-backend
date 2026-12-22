@@ -36,7 +36,7 @@ describe('admin-pricing-workspace — mapping endpoint → capability (MARKET-DE
     );
     const match = routeSource.match(routeLineRegex);
     expect(match).not.toBeNull();
-    expect(match[0]).toMatch(new RegExp(`require(Pricing|LocalStrategy|CatalogPrice)Capability\\('${capability.replace(/\./g, '\\.')}'\\)`));
+    expect(match[0]).toMatch(new RegExp(`require(Pricing|LocalStrategy|CatalogPrice)Capability\\('${capability.replace(/\./g, '\\.')}'(,\\s*\\{allowPreparationReference:\\s*true\\s*\\})?\\)`));
     // Pour les décisions de prix produit, l'Admin doit être revérifié en DB,
     // et les non-Admin continuent par le garde de délégation canonique.
     if (routeSuffix.includes('/products/:productRef/local-price')) {

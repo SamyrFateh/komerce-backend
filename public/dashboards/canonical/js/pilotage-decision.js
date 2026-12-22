@@ -166,7 +166,7 @@
         humanLabel('stages', row.stage, 'Étape inconnue'),
         row.owner_role ? `Responsable : ${humanLabel('owners', row.owner_role)}` : null,
       ].filter(Boolean).join(' · '),
-      priority: `${Number(row.order_count) || 0} cmd`,
+      priority: row.order_count == null || !Number.isFinite(Number(row.order_count)) ? 'Non disponible' : `${Number(row.order_count)} cmd`,
       tone: row.health === 'RED' ? 'critical' : (row.health === 'ORANGE' ? 'warning' : 'info'),
       href: withReturn(row.href || '/admin/operations#operations-control-chain'),
       actionLabel: 'Voir la chaîne →',

@@ -35,3 +35,15 @@ test('le poste équipe embarqué résout son marché puis respecte le refus du t
  expect(transport.mock.calls.map(([url])=>url)).toEqual(['/api/admin/dashboard/context','/api/market-delegation/markets/KM/team']);
  expect(root.appendChild).not.toHaveBeenCalled();
 });
+
+describe('libellés métier des droits (affichage seulement)', () => {
+  test('toute capability du référentiel a un libellé métier dans market-team.js', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const { CAPABILITIES } = require('../../config/market-delegation-capabilities');
+    const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/market-team.js'), 'utf8');
+    const labelled = new Set([...src.matchAll(/^\s+'([a-z_.]+)': '([^']+)'/gm)].map(m => m[1]));
+    const missing = CAPABILITIES.map(c => c.capability).filter(c => !labelled.has(c));
+    expect(missing).toEqual([]);
+  });
+});

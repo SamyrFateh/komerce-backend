@@ -21,6 +21,7 @@
   const draw = () => {
     main.dataset.compactMarket = state.market;
     tab = window.V43ActionViews.render(main, state, tab);
+    if(window.parent!==window&&/^[A-Z]{2}$/.test(state.market||''))window.parent.postMessage({type:'km-v43-action-market',market:state.market},location.origin);
   };
   function openSignal(row, trigger) {
     if (document.querySelector('dialog[data-signal-dialog]')) return;
@@ -52,6 +53,7 @@
     if (destination && window.parent !== window) {
       const openRecord = document.createElement('button');
       openRecord.type = 'button';
+      openRecord.className = 'km-signal-open-record';
       openRecord.textContent = refMatch ? 'Ouvrir la commande' : 'Ouvrir le dossier fournisseur';
       openRecord.addEventListener('click', () => window.parent.postMessage(destination, location.origin));
       form.append(openRecord);
@@ -87,6 +89,7 @@
     const close = document.createElement('button');
     close.autofocus = true;
     close.type = 'button';
+    close.className = 'km-signal-close';
     close.textContent = 'Fermer';
     close.addEventListener('click', () => dialog.close());
     const buttons = Object.entries(labels).filter(([action]) => !pending(row) && row.actions.includes(action) && (!state.agent || action !== 'resolve')).map(([action, label]) => {
@@ -183,7 +186,8 @@
     dialog.showModal();
   }
   try {
-    state = await window.V43ActionAdapter.load(fetchJson, {});
+    const requested = window.parent!==window&&typeof URLSearchParams!=='undefined' ? new URLSearchParams(location.search||'').get('v44_scope') : null;
+    state = await window.V43ActionAdapter.load(fetchJson, /^[A-Z]{2}$/.test(requested||'')?{market:requested}:{});
     if (state.denied) { denied(); return; }
     draw();
     document.addEventListener('click', ev => {

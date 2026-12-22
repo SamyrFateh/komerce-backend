@@ -10,6 +10,7 @@
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Finance non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux lectures financières.</p></section>'; };
   let tab = 'Synthèse', state = null, busy = false, posting = false, legacyLoading = false;
   let pspMonth = new Date().toISOString().slice(0, 7);
+  window.KomerceV44FinanceCanLeave=()=>!busy&&!posting&&!legacyLoading;
   // The historical factories render with V43 classes and do not inject styles.
   // Mount only into the explicitly opened local panel.
   const legacyScripts = new Map();
@@ -44,6 +45,7 @@
       } finally { loading = false; legacyLoading = false; }
     };
     panel.addEventListener('toggle', open);
+    if(panel.open)void open();
     // Closing a panel must not cancel an in-flight write or its readback.
   }
   /** RM07 : politique de caisse du responsable de marché, offerte selon la capability détenue sur le marché courant (remontée une fois par marché). */
@@ -57,6 +59,7 @@
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43FinanceViews.render(main, state, tab, pspMonth);
+    if(window.parent!==window&&state.scopes?.includes(state.market))window.parent.postMessage({type:'km-v43-finance-market',market:state.market},location.origin);
     mountCashPolicy();
     if (tab === 'Contre-écritures de garde') {
       const host=main.querySelector('#v43-custody-reversal-actions'),actions=window.V43CustodyReversalActions;
@@ -121,6 +124,7 @@
       const mount = window.KomerceCanonicalFinanceJournalWorkspace?.mountSupplierPayments;
       if (!mount) throw Error('File Finance indisponible');
       await mount({ root: host, document, fetch, user: { role: state.role }, variant: 'v43',
+        postLayout: new URLSearchParams(location.search).get('v44_shell') === '1',
         recoveryOptions:{storage:window.localStorage,locks:window.navigator.locks,uuid:()=>window.crypto.randomUUID(),confirm:window.confirm.bind(window)},
         onBusyChange: value => { posting = value; } });
     }, 'Lecture de la file Finance impossible.');
@@ -137,12 +141,46 @@
     }
   }
   try {
-    state = await window.V43FinanceAdapter.load(fetchJson, {});
+    const query=window.parent===window&&typeof URLSearchParams==='function'&&typeof location!=='undefined'&&location.search?new URLSearchParams(location.search):null;
+    const focused=query?.get('recette')==='G11';
+    const market=focused?query.get('market'):null,settlement=focused?query.get('settlement'):null,deposit=focused?query.get('deposit'):null;
+    if(focused&&(!/^[A-Z]{2}$/.test(market||'')||Boolean(settlement)===Boolean(deposit)||settlement&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(settlement)||deposit&&!/^[A-Za-z0-9_-]{1,80}$/.test(deposit))){denied();return;}
+    const requested=window.parent!==window&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search||'').get('v44_scope'):null;
+    state = await window.V43FinanceAdapter.load(fetchJson, focused?{market}:/^[A-Z]{2}$/.test(requested||'')?{market:requested}:{});
     if (state.denied) { denied(); return; }
+    if(focused){
+      if(state.market!==market||!window.V43FinanceAdapter.scopesFor(state.caps).includes(market)){denied();return;}
+      main.innerHTML='<section class="panel"><h1>Recette guidée · dossier Finance</h1><p>Marché '+market+' · seuls les gestes autorisés sur le dossier exact sont proposés.</p><a href="/admin#page=cash&amp;market='+market+'">Retour au poste Finance habituel</a></section><div id="v43-recipe-finance"></div>';
+      const host=main.querySelector('#v43-recipe-finance');
+      try{
+        const common={root:host,document,fetch,confirm:window.confirm.bind(window),onBusyChange:value=>{posting=value;}};
+        if(settlement){
+          const actions=window.V43MarketSettlementActions;if(!actions?.eligible(state))throw Error('Dossier indisponible.');
+          await actions.mount({...common,state,storage:window.localStorage,locks:window.navigator.locks,uuid:()=>window.crypto.randomUUID(),targetSettlement:settlement});
+        }else{
+          if(!state.workspace||state.workspace.market!==market)throw Error('Dossier indisponible.');
+          await loadLegacy(host,'/dashboards/canonical/js/finance-accounting-workspace.js');
+          const mount=window.KomerceCanonicalFinanceAccountingWorkspace?.mountCustodyActions;if(!mount)throw Error('Dossier indisponible.');
+          await mount({...common,marketCode:market,prompt:window.prompt.bind(window),targetDeposit:deposit,recoveryOptions:{storage:window.localStorage,locks:window.navigator.locks,uuid:()=>window.crypto.randomUUID()}});
+        }
+      }catch{host.textContent='Dossier indisponible ou accès refusé.';}
+      return;
+    }
     if (state.role === 'finance' && state.caps?.financePosting === true) tab = 'À valider';
+    if (state.role === 'agent_relais' && typeof location !== 'undefined' && new URLSearchParams(location.search).get('v44_shell') === '1') {
+      tab = 'Garde cash';
+      await loadCurrent();
+    }
     draw();
     document.addEventListener('click', async ev => {
-      if (busy || posting || legacyLoading) return;
+      if (busy || posting || legacyLoading || !state || state.denied) return;
+      const order=ev.target.closest?.('[data-finance-order-ref]');
+      if(order){
+        const reference=order.dataset.financeOrderRef;
+        if(main.contains(order)&&window.parent!==window&&window.V43FinanceViews.canOpenOrder(state,reference))
+          window.parent.postMessage({type:'km-v43-order-open',reference,orderMarket:state.market},location.origin);
+        return;
+      }
       const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
       if (nav) { window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin); return; }
       const metric = ev.target.closest && ev.target.closest('[data-km-metric]');

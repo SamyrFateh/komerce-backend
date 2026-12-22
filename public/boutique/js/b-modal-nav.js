@@ -59,7 +59,9 @@ import { state, dom } from './b-store.js';
       const prevBtn = document.createElement('button');
       prevBtn.id = 'k-modal-prev';
       prevBtn.className = 'k-modal-nav-btn';
-      prevBtn.innerHTML = '←';
+      prevBtn.textContent = '←';
+      prevBtn.setAttribute('aria-label', 'Produit précédent');
+      prevBtn.title = 'Produit précédent (←)';
       prevBtn.addEventListener('click', () => navigateModal(-1));
 
       const counter = document.createElement('span');
@@ -69,7 +71,9 @@ import { state, dom } from './b-store.js';
       const nextBtn = document.createElement('button');
       nextBtn.id = 'k-modal-next';
       nextBtn.className = 'k-modal-nav-btn';
-      nextBtn.innerHTML = '→';
+      nextBtn.textContent = '→';
+      nextBtn.setAttribute('aria-label', 'Produit suivant');
+      nextBtn.title = 'Produit suivant (→)';
       nextBtn.addEventListener('click', () => navigateModal(1));
 
       navEl.appendChild(prevBtn);

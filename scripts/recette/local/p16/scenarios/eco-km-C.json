@@ -1,0 +1,110 @@
+{
+ "id": "eco-km-C",
+ "market": "KM",
+ "prefix": "RECETTE-FICTIF",
+ "version": 1,
+ "note_fictive": "RECETTE-FICTIF : donnees entierement fictives, P16 local uniquement. Scenario C : references distinctes des autres scenarios.",
+ "fallback_center": {
+  "code": "STR",
+  "label": "Structure et fonctionnement"
+ },
+ "center": {
+  "code": "RECETTE_FICTIF_KM_C_CTR",
+  "label": "RECETTE-FICTIF KM-C Centre animation locale",
+  "reason": "RECETTE-FICTIF KM-C creation du centre"
+ },
+ "family": {
+  "code": "RECETTE_FICTIF_KM_C_FAM",
+  "label": "RECETTE-FICTIF KM-C Categorie frais de terrain",
+  "reason": "RECETTE-FICTIF KM-C creation de la categorie"
+ },
+ "resource": {
+  "code": "RECETTE_FICTIF_KM_C_RES",
+  "label": "RECETTE-FICTIF KM-C Ressource vehicule de liaison",
+  "resourceKind": "EQUIPEMENT",
+  "reason": "RECETTE-FICTIF KM-C creation de la ressource"
+ },
+ "post": {
+  "code": "RECETTE_FICTIF_KM_C_PST",
+  "label": "RECETTE-FICTIF KM-C Poste carburant et entretien",
+  "economicNature": "FIXED",
+  "allocationPerimeter": "DIRECT",
+  "allocationBasis": "RECETTE-FICTIF KM-C forfait mensuel direct marche KM",
+  "source": "STRUCTURE",
+  "reason": "RECETTE-FICTIF KM-C creation du poste"
+ },
+ "budget": {
+  "currency": "EUR",
+  "amount": "2400",
+  "reason": "RECETTE-FICTIF KM-C budget initial du poste"
+ },
+ "commitment": {
+  "currency": "EUR",
+  "amount": "800",
+  "evidence_ref": "RECETTE-FICTIF-KM-C-ENG-001"
+ },
+ "actual": {
+  "currency": "EUR",
+  "amount": "200",
+  "evidence_ref": "RECETTE-FICTIF-KM-C-CHG-001"
+ },
+ "imputation": {
+  "amount": "120",
+  "evidence_ref": "RECETTE-FICTIF-KM-C-IMP-001"
+ },
+ "validations": {
+  "charges": {
+   "justification": "RECETTE-FICTIF KM-C : budget, charges et imputation du poste verifie sur donnees fictives de recette",
+   "evidence_ref": "RECETTE-FICTIF-KM-C-VAL-CHARGES"
+  },
+  "coefficient": {
+   "justification": "RECETTE-FICTIF KM-C : coefficient economique affiche verifie sur donnees fictives de recette",
+   "evidence_ref": "RECETTE-FICTIF-KM-C-VAL-COEFFICIENT"
+  },
+  "floor": {
+   "justification": "RECETTE-FICTIF KM-C : plancher economique affiche verifie sur donnees fictives de recette",
+   "evidence_ref": "RECETTE-FICTIF-KM-C-VAL-FLOOR"
+  },
+  "margin": {
+   "justification": "RECETTE-FICTIF KM-C : marge souhaitee affichee verifie sur donnees fictives de recette",
+   "evidence_ref": "RECETTE-FICTIF-KM-C-VAL-MARGIN"
+  },
+  "simulation": {
+   "justification": "RECETTE-FICTIF KM-C : simulation tarifaire non persistante verifie sur donnees fictives de recette",
+   "evidence_ref": "RECETTE-FICTIF-KM-C-VAL-SIMULATION"
+  }
+ },
+ "policy": {
+  "version": "RECETTE-FICTIF-KM-C-POLITIQUE-V1",
+  "window_days": 120,
+  "maturity_threshold": 0.75,
+  "coverage_threshold": 1,
+  "max_disposition_ratio": 0.15,
+  "source": "RECETTE-FICTIF KM-C decision fictive du responsable marche",
+  "evidence_ref": "RECETTE-FICTIF-KM-C-POL-001",
+  "rationale": "RECETTE-FICTIF KM-C politique fictive pour recette guidee",
+  "attestations": {
+   "cost_centers": "RECETTE-FICTIF KM-C centres de couts verifies (fictif)",
+   "charges": "RECETTE-FICTIF KM-C charges et budgets verifies (fictif)",
+   "coefficient": "RECETTE-FICTIF KM-C coefficient examine (fictif)",
+   "floor": "RECETTE-FICTIF KM-C plancher examine (fictif)",
+   "margin": "RECETTE-FICTIF KM-C marge examinee (fictif)",
+   "simulation": "RECETTE-FICTIF KM-C simulation examinee (fictif)"
+  }
+ },
+ "adjustment": {
+  "currency": "EUR",
+  "amount": "2800",
+  "reason": "RECETTE-FICTIF KM-C ajustement du budget apres ouverture"
+ },
+ "revision_preview": {
+  "version": "RECETTE-FICTIF-KM-C-POLITIQUE-V2-APERCU",
+  "window_days": 45,
+  "maturity_threshold": 0.75,
+  "coverage_threshold": 1,
+  "max_disposition_ratio": 0.15,
+  "source": "RECETTE-FICTIF KM-C apercu de revision fictif",
+  "evidence_ref": "RECETTE-FICTIF-KM-C-POL-002",
+  "rationale": "RECETTE-FICTIF KM-C apercu sans persistance"
+ }
+}

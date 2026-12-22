@@ -1,3 +1,12 @@
+<!-- V44_UI_AUTHORITY -->
+
+> **Autorite ergonomique V44 :** `docs/doctrine/KOMERCE_UI_CANON_V44.md`.
+> Le present document conserve sa valeur historique et ses dispositions metier.
+> En cas de contradiction graphique, ergonomique ou interactionnelle,
+> le canon UI V44 prevaut.
+> Les habilitations, responsabilites, transitions et controles metier
+> ne sont pas modifies par cette subordination.
+
 # KOMERCE LAYOUT CANON V1
 
 ## Statut

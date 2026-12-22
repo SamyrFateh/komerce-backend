@@ -169,6 +169,7 @@ async function runReset(mode, { env = process.env, deps = {} } = {}) {
     target: { confirmed: true, fingerprint: target.fingerprint || null },
     tables_emptied: purgeReport.before,
     delete_roots: purgeReport.delete_roots,
+    loc_blockers: purgeReport.loc_blockers || [],
     purge_tables_total: purgeReport.cascade_tables.length + purgeReport.delete_roots.length,
     fixtures: purgeReport.fixtures,
     fixtures_deleted: purgeReport.fixtures_deleted || {},
@@ -190,7 +191,7 @@ async function runReset(mode, { env = process.env, deps = {} } = {}) {
   if (!execute) {
     report.status = 'DRY_RUN_OK';
     report.fixture_blockers = (purgeReport.fixtures && purgeReport.fixtures.blockers) || [];
-    if (report.fixture_blockers.length || (report.simulation && !report.simulation.ok)) report.status = 'DRY_RUN_BLOCKED';
+    if (report.loc_blockers.length || report.fixture_blockers.length || (report.simulation && !report.simulation.ok)) report.status = 'DRY_RUN_BLOCKED';
     return report;
   }
 

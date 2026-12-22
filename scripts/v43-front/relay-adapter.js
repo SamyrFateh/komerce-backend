@@ -99,12 +99,23 @@
   }
 
   /** Lectures existantes. Un refus de la garde cash (rôle sans finance.read) n'est pas une erreur : « Non projeté ». */
-  async function load(fetchJson, context, { operational = false } = {}) {
+  async function load(fetchJson, context, { operational = false, historyOnly = false } = {}) {
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
     if (!ROLES.includes(caps.role) || !Array.isArray(caps.destinations) || !caps.destinations.includes('relay') || (caps.role === 'agent_relais' && !caps.relay)) return build({ caps });
     const counter = operational && caps.role === 'agent_relais';
+    if(historyOnly&&(!counter||context))throw new Error('Lecture historique réservée au relais opérationnel hors recette.');
     let orders;
-    if (counter) {
+    const optional = async url => { try { return await fetchJson(url); } catch (e) { if (e && (e.status === 401 || e.status === 403 || e.status === 404)) return null; throw e; } };
+    if (context) {
+      // A focused recipe must not load the 50 newest unrelated orders (and their details).
+      const { market, order } = context;
+      if (!marketCodes(caps).includes(market) || !order || order.length > 120) return { denied: true };
+      const result = await optional('/api/relay/orders?market=' + encodeURIComponent(market)
+        + '&reference=' + encodeURIComponent(order) + '&limit=100' + (counter ? '&view=counter' : ''));
+      const exact = (result?.orders || []).find($o => $o.market_code === market && $o.reference === order && inScope(caps, $o));
+      if (!exact) return { denied: true };
+      orders = { orders: [exact], total: 1 };
+    } else if (counter) {
       // Ne pas confondre la première page avec la totalité des commandes du relais.
       const all = [], seen = new Set();
       for (let offset = 0; ; offset += 100) {
@@ -119,16 +130,14 @@
       }
       orders = { orders: all, total: all.length };
     } else orders = await fetchJson('/api/relay/orders?limit=50');
-    const optional = async url => { try { return await fetchJson(url); } catch (e) { if (e && (e.status === 401 || e.status === 403 || e.status === 404)) return null; throw e; } };
-    if (context) {
-      const { market, order } = context;
-      if (!marketCodes(caps).includes(market) || !order || order.length > 120) return { denied: true };
-      const result = await optional('/api/relay/orders?market=' + encodeURIComponent(market)
-        + '&reference=' + encodeURIComponent(order) + '&limit=100' + (counter ? '&view=counter' : ''));
-      const exact = (result?.orders || []).find($o => $o.market_code === market && $o.reference === order && inScope(caps, $o));
-      if (!exact) return { denied: true };
-      const others = (orders.orders || []).filter($o => $o.market_code !== market || $o.reference !== order);
-      orders = { ...orders, orders: [exact, ...others] };
+    // The historical register uses list-level handed/ready facts and
+    // scoped cash collections only. Do not fetch nominative order details
+    // or operational queues merely to consult that register.
+    if(historyOnly){
+      const collections=await optional('/api/cash/collections');
+      const history=build({caps,orders,collections});
+      history._relay.historyOnly=true;
+      return history;
     }
     const details = {};
     const ids = (orders.orders || []).filter($o => inScope(caps, $o)).map($o => $o.id);
@@ -142,7 +151,7 @@
       legacyCash ? optional('/api/cash/collections') : null,
       legacyCash ? optional('/api/cash/deposits') : null
     ]);
-    const codes = marketCodes(caps);
+    const codes = context ? [context.market] : marketCodes(caps);
     const custody = {};
     for (const code of codes) {
       // Central admin capabilities do not imply an active finance.read membership.
@@ -158,7 +167,7 @@
     }
     // Liste des relais du marché pour la session de retrait du responsable de marché : lecture existante network.read (null = non délégué, saisie conservée ; error = lecture en échec).
     const relays = {};
-    for (const code of execution(caps)?.collect || []) {
+    for (const code of (execution(caps)?.collect || []).filter(code=>!context||code===context.market)) {
       if (!(caps.markets || []).some(entry => entry.market_code === code && entry.capabilities?.includes('network.read'))) { relays[code] = null; continue; }
       try {
         const net = await fetchJson('/api/market-delegation/markets/' + encodeURIComponent(code) + '/network/relais');

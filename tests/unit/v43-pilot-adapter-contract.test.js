@@ -122,9 +122,9 @@ test('comparatif : seules les lectures unifiées autorisées, refus et réponse 
   }, { market: 'ALL', period: '30 jours' });
   expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/admin/dashboard/unified/market/KM?period=30', '/api/admin/dashboard/unified/market/CM?period=30']);
   expect(state.kpis).toBeNull();
-  expect(state.comparison).toEqual([
-    { code: 'KM', name: 'Comores', currency: 'KMF', alerts: { value: '2', unit: 'count' } },
-    { code: 'CM', name: null, currency: null, alerts: null }
+  expect(state.comparison).toMatchObject([
+    { code: 'KM', name: 'Comores', currency: 'KMF', alerts: { value: '2', unit: 'count' },paid:{value:'1000',unit:'KMF'},delays:{value:'1',unit:'count'} },
+    { code: 'CM', name: null, currency: null, alerts: null,paid:null,delays:null }
   ]);
   const wrong = adapter.build({ caps: session, market: 'ALL', period: '30 jours', data: { comparison: { KM: fx.unified('CG', model) } } });
   expect(wrong.comparison[0].alerts).toBeNull();

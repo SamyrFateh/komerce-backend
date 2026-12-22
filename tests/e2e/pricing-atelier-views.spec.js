@@ -337,7 +337,22 @@ for(const width of [1280,1440,1920]){
   await testInfo.attach('centres-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
   await tab(page,'Vue d’ensemble');
   await expect(page.getByRole('heading',{name:'Situation économique'})).toBeVisible();
-  expect(await page.locator('.kmc-v13-nav').evaluate(n=>Math.round(n.getBoundingClientRect().width))).toBe(235);
+  // V44 : l'assistant affiche les six onglets horizontalement, au-dessus
+  // de la file ECO et de l'atelier (et non dans l'ancienne colonne de 235 px).
+  const assistant=page.locator('.kmc-eco-assist');
+  const navigation=assistant.locator(':scope > .kmc-v13-nav');
+  await expect(assistant).toHaveAttribute('data-eco-assist-mode','on');
+  await expect(assistant.locator('[data-eco-queue]')).toBeVisible();
+  await expect(navigation.getByRole('button')).toHaveCount(6);
+  await expect(navigation.getByRole('button',{name:'Vue d’ensemble'})).toHaveAttribute('aria-pressed','true');
+  await expect(navigation).toHaveCSS('display','flex');
+  const geometry=await navigation.evaluate(n=>({
+    width:n.getBoundingClientRect().width,
+    parentWidth:n.parentElement.getBoundingClientRect().width,
+    buttonHeights:[...n.querySelectorAll('button')].map(b=>b.getBoundingClientRect().height)
+  }));
+  expect(Math.abs(geometry.width-geometry.parentWidth)).toBeLessThanOrEqual(2);
+  expect(geometry.buttonHeights.every(h=>h>=40)).toBe(true);
   await noOverflow(page);
   await testInfo.attach('overview-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
   await tab(page,'Règles d’imputation');

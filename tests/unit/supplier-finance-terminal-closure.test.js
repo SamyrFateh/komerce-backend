@@ -9,6 +9,12 @@ function fixture(){
  let terminal=null,fact=false;const calls=[];
  const db={query:async(sql,params)=>{
   calls.push({sql,params});
+  if(sql==='SELECT pg_advisory_xact_lock(hashtextextended($1, 0))'){
+   expect(params).toEqual([JSON.stringify([null,'finance_payment',payment])]);return {rows:[]};
+  }
+  if(sql.startsWith('SELECT actor_id,session_token FROM hub_task_leases')&&sql.endsWith('FOR UPDATE')){
+   expect(params).toEqual([null,'finance_payment',payment]);return {rows:[]};
+  }
   if(sql.includes('FOR UPDATE'))return {rows:[{id:payment,currency:'USD'}]};
   if(sql.includes('AS authorized'))return {rows:[{authorized:true,same_actor:false,reconciliation_status:'matched'}]};
   if(sql.includes('FROM supplier_payment_settlements'))return {rows:fact?[{id:'fact'}]:[]};

@@ -23,15 +23,30 @@ const pool=new Pool({connectionString:process.env.DATABASE_URL,max:2,connectionT
 const {distributeOrder}=require('../../services/auto-parcel');
 async function seed(c){
  const x={order:uuid(),item:uuid(),product:uuid(),relay:uuid(),
-  openParcel:uuid(),cancelledParcel:uuid()};
+  openParcel:uuid(),cancelledParcel:uuid(),sku:uuid(),supplier:uuid(),po:uuid(),line:uuid(),alloc:uuid(),unit:uuid()};
  const {rows:[market]}=await c.query("SELECT id FROM markets WHERE code='KM' LIMIT 1");
  if(!market)throw Error('V27_TOOL_ERROR: missing KM market');
  await c.query("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,'KBA V27 relay','R&D','+269000','LOCAL',$2)",[x.relay,market.id]);
  await c.query("INSERT INTO products(id,name,price_kmf,stock) VALUES($1,'KBA V27 product',5000,10)",[x.product]);
  await c.query("INSERT INTO orders(id,reference,relais_id,market_id,total_kmf,payment_mode,status,payment_status) VALUES($1,$2,$3,$4,5000,'stripe_eur','ordered','paid')",
   [x.order,'KBA27-'+x.order.slice(0,12),x.relay,market.id]);
- await c.query("INSERT INTO order_items(id,order_id,product_id,quantity,price_kmf,fulfillment_source) VALUES($1,$2,$3,1,5000,'IMPORT')",
-  [x.item,x.order,x.product]);
+ await c.query("INSERT INTO product_skus(id,product_id,sku,stock) VALUES($1,$2,'KBA27-SKU',10)",[x.sku,x.product]);
+ await c.query("INSERT INTO order_items(id,order_id,product_id,sku_id,quantity,price_kmf,fulfillment_source) VALUES($1,$2,$3,$4,1,5000,'IMPORT')",
+  [x.item,x.order,x.product,x.sku]);
+ // An IMPORT membership is only eligible after real Hub reception. Seed its
+ // exact purchase line and physical proof with FK/trigger enforcement enabled.
+ await c.query("INSERT INTO suppliers(id,name,platform) VALUES($1,'KBA V27 supplier','noon')",[x.supplier]);
+ await c.query("INSERT INTO purchase_orders(id,order_id,order_item_id,supplier_id,market_id,qty,supplier_sku,received_qty) VALUES($1,$2,$3,$4,$5,1,'KBA27-SKU',1)",
+  [x.po,x.order,x.item,x.supplier,market.id]);
+ await c.query("INSERT INTO purchase_lines(id,order_item_id,supplier_id,product_sku_id,supplier_sku,quantity,procurement_hub_ref,purchase_order_id) VALUES($1,$2,$3,$4,'KBA27-SKU',1,'DXB',$5)",
+  [x.line,x.item,x.supplier,x.sku,x.po]);
+ const identity=JSON.stringify({provider:'noon',version:1,payload:{orderId:x.po}});
+ await c.query("INSERT INTO hub_purchase_allocations(id,purchase_order_id,purchase_line_id,order_id,order_item_id,product_sku_id,supplier_id,supplier_unit_ref,supplier_order_identity,quantity,market_id,destination_ref) VALUES($1,$2,$3,$4,$5,$6,$7,'KBA27-SKU',$8::jsonb,1,$9,'KM')",
+  [x.alloc,x.po,x.line,x.order,x.item,x.sku,x.supplier,identity,market.id]);
+ await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state) VALUES($1,$2,'HANDLING_UNIT','RECEIVED')",[x.unit,'KBA27-'+x.unit]);
+ await c.query("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,1,'RECEIVE')",[x.unit,x.alloc]);
+ const {rows:[proof]}=await c.query("SELECT (SELECT COALESCE(SUM(received_quantity),0)::int FROM v_purchase_line_progress WHERE order_item_id=$1 AND NOT cancelled) AS received, (SELECT received FROM hub_item_physical_proof($1)) AS physical",[x.item]);
+ if(proof.received!==1||proof.physical!==1)throw Error('V27_TOOL_ERROR: IMPORT reception not independently proven');
  await c.query("INSERT INTO parcels(id,order_id,relais_id,reference,status,type) VALUES($1,$2,$3,$4,'preparation','standard')",
   [x.openParcel,x.order,x.relay,'KBA27-OPEN-'+x.openParcel.slice(0,12)]);
  if(mode==='CANCELLED_MEMBERSHIP'){
@@ -91,7 +106,7 @@ async function main(){
    "SELECT indexname,indexdef FROM pg_indexes WHERE tablename='parcel_items' AND indexdef ILIKE '%UNIQUE%' ORDER BY indexname");
   console.log('BUSINESS_AUDIT_V27_PHYSICAL '+JSON.stringify({
    mode,realOwnerCalled:true,realCanonicalSchema:true,sessionCount:2,
-   injectedBeforeOwnerInsert:injected,fixture:{itemCount:1},
+   injectedBeforeOwnerInsert:injected,fixture:{itemCount:1,rail:'IMPORT',received:1},
    sourceResponse:actual,response,before,after,ownerInserted,
    ownerInsertCalls,physicalRows,
    actualIndexes:uniqueKeys.map(z=>({name:z.indexname,definition:z.indexdef})),

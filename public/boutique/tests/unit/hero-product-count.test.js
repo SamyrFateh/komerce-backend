@@ -54,3 +54,13 @@ describe('updateHeroProductCount — hero.hero_count jamais inventé', () => {
     expect(() => updateHeroProductCount(42)).not.toThrow();
   });
 });
+
+
+test('hero reassurance is removed from the visual layout while the recipe count remains available', () => {
+  const html = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../../index.html'), 'utf8');
+  expect(html).not.toContain('class="k-hero-trust"');
+  const marker = html.match(/<div id="k-hero-catalog-state" hidden aria-hidden="true">([\s\S]*?)<\/div>/);
+  expect(marker).not.toBeNull();
+  expect(marker[1]).toContain('id="k-hero-count"');
+  expect(marker[1]).not.toMatch(/Paiement cash|Retrait relais/);
+});

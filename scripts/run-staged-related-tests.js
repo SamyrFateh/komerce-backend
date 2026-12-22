@@ -221,11 +221,18 @@ function runWorkspace(workspace, files, tracked) {
     return { ran: false, tests: 0, warned: true };
   }
 
+  // Les suites .test.cjs sont des suites node:test (hors testMatch Jest) : runner natif, jamais ignorées.
+  const nodeTests = tests.filter(test => /\.test\.cjs$/i.test(test));
+  const jestTests = tests.filter(test => !/\.test\.cjs$/i.test(test));
+  console.log(`Tests cibles ${workspace.name}: ${tests.length} suite(s) pour ${sources.length} source(s) staged.`);
+  if (nodeTests.length) {
+    const native = cp.spawnSync(process.execPath, ['--test', ...nodeTests], { cwd: workspace.cwd, stdio: 'inherit' });
+    if (native.status !== 0) return { ran: true, tests: tests.length, failed: true, status: native.status || 1 };
+  }
+  if (!jestTests.length) return { ran: true, tests: tests.length, failed: false };
   const jestArgs = [];
   if (workspace.config) jestArgs.push('--config', workspace.config);
-  jestArgs.push('--runTestsByPath', ...tests, '--runInBand');
-
-  console.log(`Tests cibles ${workspace.name}: ${tests.length} suite(s) pour ${sources.length} source(s) staged.`);
+  jestArgs.push('--runTestsByPath', ...jestTests, '--runInBand');
   const result = spawnJest(workspace, jestArgs, { stdio: 'inherit' });
   if (result.status !== 0) return { ran: true, tests: tests.length, failed: true, status: result.status || 1 };
   return { ran: true, tests: tests.length, failed: false };

@@ -4,6 +4,10 @@
  * @test-requires none
  */
 
+// Reservation relay_cash : prouvee par tests/unit/relay-order-task-leases.test.js ; ici isolee.
+const mockRelayLeaseGuard=jest.fn().mockResolvedValue(true);
+jest.mock('../../services/relay-order-task-leases',()=>({...jest.requireActual('../../services/relay-order-task-leases'),guard:(...a)=>mockRelayLeaseGuard(...a)}));
+
 const { makeClient, expectTransactionCommitted, expectTransactionRolledBack } = require('../integration/test-harness/mock-db');
 
 const mockDb = {

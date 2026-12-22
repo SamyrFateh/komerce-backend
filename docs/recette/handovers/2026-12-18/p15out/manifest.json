@@ -1,0 +1,39 @@
+{
+  "sources": {
+    "services/pricing-output.js": "ff397f997af47e0aef8501df9b92c4c4c080b62cf3723f5f75e608a4a9750735",
+    "routes/admin-pricing-workspace.js": "465c101d52800645830ac740ca59ab3c772e65505a70100cd0adb06612a8d4dc",
+    "services/pricing-workspace.js": "f14621f56037638aabdcb0971b461e238b0a2e605a23c1ea334d5dcf08634732",
+    "services/pricing-engine.js": "4eab8364e26da5f252d2f7633eb893dec890b55e9ab2e2b5f7c020e680c2b09f",
+    "services/pricing-cdr.js": "157d93837e8b9b18fdfe3cd38590f3c957f2baab683e241b4eb627fc924850b4",
+    "services/economic-cost-center-read-model.js": "99db1305511e4906e99106d716f6dc287f540c401dc04c3cc8a9e5b9f6a32cef",
+    "routes/admin-market-control-plane.js": "c2cfefa0015897b9cfe9581d29a72ffbffa0c88fbef7c574ae061f4eca6dac11",
+    "routes/market-delegation-network.js": "47229785f6d74ffa80797edcda1dd904e035d3bbfc52c3de6798a7017a8f6e33",
+    "routes/market-delegation-provider.js": "f4e9fc99689a9b29801e7da4d4d591af8ec8dc19323343e03519e782cafd11b4",
+    "routes/market-delegation-team.js": "e434f6a9cf092b1b679457c1a606fbc2c27c4db461546e3fe4d97888818a1f1c",
+    "routes/market-delegation-session.js": "2fc0bac3ceeddf3b340b3ed5ba1d7f51c769bd2dccd9b1533cf52ee97e66eeea",
+    "routes/market-delegation-market-config.js": "16cab93ca4bd06f6a6a493b7a731bf4389b6ef4bc9e5d12ab650b3512368f42f",
+    "routes/market-delegation-catalog.js": "8d7e444b27c69269144e7c3b5d431ac0003e4385d231c16854597387e7c917ed",
+    "routes/market-delegation-local-offer.js": "3d84e5794f4faec804accf2a77fdbc6d25ecf9d070236df47d18ff7ff1ab374d",
+    "routes/market-delegation-client-case.js": "e72b4ee7a6c9feb9bbdfa2c8e739afa3234871c5eee29f55b2cc93ba1eb64aa4",
+    "public/dashboards/canonical/js/pricing-economic-cockpit.js": "8fe89f720328bc8010dafa660999f4a842fc885db5a896899096231b8061bbd4",
+    "public/dashboards/canonical/js/market-team.js": "846ba6fdecc4fb20536d99009bc64c6b28cf2974740b2c822aab85290c164534",
+    "public/dashboards/canonical/js/market-network.js": "f123e1940c1cbc5f21007abc7c47a580a6283285e82903bb376d266de3b799f3",
+    "config/market-delegation-capabilities.js": "fc27dae5b2269763710681883d2b6cb9621950c9673313d4e6cbd6205402a8fb",
+    "routes/market-delegation-performance.js": "060745814789cb2ae83b3fc15322a9224adc81cc9b6c275d3d0c514d3ad6c380",
+    "services/market-delegation-performance-service.js": "808f5ca795bf9849128d23dee72ba8ace9e39af5484898277e3e34d0c5cbe05e",
+    "routes/market-delegation-cost-statement.js": "261a6d6a577f99af9a300eed2863454efed516ffe4970138cd978dfd2cfacec3",
+    "services/market-delegation-cost-statement-service.js": "990973ba20c4a3ed3d875f9bf338255922b603e27599a877f5e1d24ec1d68089",
+    "routes/market-delegation-settlement.js": "6d9c91bc6a3d3680b07d34282810135b05f0605753e847cd951c42a9542a28c5",
+    "services/market-delegation-settlement-service.js": "d76dbd0a47f6eb49398a816b661d8522fa2f741cde39dd55ba7638f611e81528",
+    "routes/market-delegation-customs.js": "1e7054c2bd93894a791423226c62be326407c5cb19b73bdc64570aa4d31a663d",
+    "services/market-delegation-customs-service.js": "eacdce577fd560c61b553c7d6568bcd53301e0215191b54aa2109b8d81efd245",
+    "routes/market-delegation-structure-event.js": "779c1276dc2687f973e3d6895173693ce4cc4590c2860c077a7b31a778a7dc6c",
+    "services/market-delegation-structure-event-service.js": "7ade48bcaaa6edcd6da963c506ecdd3e08806c0b45a39dc048cb17b51b03e7a2"
+  },
+  "candidates": {
+    "Probe-P15.cjs": "f6645aca8d6d17b7b8beee67de846aae447cd84c894fa2d36c378325565a16a2",
+    "Audit-P15.cjs": "abb38b99c552972a8216fe443cd42631e211b6dcca753e918007d9b62d0089f1",
+    "Mock-P15.cjs": "43a883672b15e18b837b826c4fd57e191628a24401ad3e20f1a38f7a4935a0f9",
+    "Prepare-P15.cjs": "95cb40555e2de747ba98ef181afe1318315286fc1f26974fddcb0b65f2200053"
+  }
+}

@@ -16,6 +16,7 @@
 'use strict';
 const db = require('../db');
 const labels = require('./hub-opaque-labels');
+const sharedTaskLeases = require('./hub-task-leases');
 
 const STEPS=Object.freeze({
   HUB_HANDOVER:{role:['admin','agent_hub'],stage:'hub_ready'},
@@ -104,6 +105,7 @@ async function confirmBoxScan(market,actor,reference,input={},database=db){
       'SELECT id,stage,transport_mode,tracking_reference,bill_of_lading_ref,container_reference,customs_shipment_id FROM international_shipments WHERE reference=$1 AND market_id=$2 FOR UPDATE',
       [shipmentRef,market.id]);
     if(!shipment)deny(404,'CUSTODY_SHIPMENT_NOT_FOUND','Expédition introuvable');
+    await sharedTaskLeases.assertLease(q,{marketId:market.id,kind:'shipping',key:shipmentRef,actorId:actor.id,token:actor.taskSession});
     if(shipment.stage!==STEPS[step].stage)
       deny(409,'CUSTODY_SHIPMENT_STAGE','Étape non autorisée dans cet état du transport');
     let label;

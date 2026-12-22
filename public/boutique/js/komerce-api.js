@@ -127,6 +127,7 @@ window.K = (() => {
     const opts = {
       method,
       credentials: 'include',           // Envoie le cookie httpOnly kmrc_jwt
+      ...(method === 'GET' && options.cache === 'no-store' ? { cache: 'no-store' } : {}),
       headers: Object.assign(
         { 'Content-Type': 'application/json' },
         options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}

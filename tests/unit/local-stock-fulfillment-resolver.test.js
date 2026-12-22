@@ -188,10 +188,17 @@ describe('allocation cohérente avec commercial_exposure', () => {
 describe('wiring Feature First orders → local-stock → transport', () => {
   it('résout la provenance avant contrôle du rail, sans supplément client', () => {
     const source = fs.readFileSync(path.join(__dirname, '../../services/order-checkout-service.js'), 'utf8');
-    const resolverCall = source.indexOf('await resolveCheckoutFulfillmentSources');
+    const resolution = fs.readFileSync(path.join(__dirname, '../../services/order-checkout-item-resolution.js'), 'utf8');
+    // Since the item-resolution extraction the resolver is injected as a callback and awaited
+    // in the resolution step, which runs (and tags every item) before the rail check below.
+    const wiring = source.indexOf('resolveFulfillmentSources: () => resolveCheckoutFulfillmentSources(client');
+    const resolutionCall = source.indexOf('resolveFulfillmentSources', 0);
     const railCheck = source.indexOf('resolveOrderItemTransportRail(item.requested_transport_rail ?? null)');
-    expect(resolverCall).toBeGreaterThan(-1);
-    expect(railCheck).toBeGreaterThan(resolverCall);
+    expect(wiring).toBeGreaterThan(-1);
+    expect(resolutionCall).toBeGreaterThan(-1);
+    expect(resolution).toContain('await resolveFulfillmentSources()');
+    expect(resolution).toContain("item._fulfillment_source = sources[item.product_id] || 'IMPORT'");
+    expect(railCheck).toBeGreaterThan(wiring);
     expect(source).toContain('item._fulfillment_source === FULFILLMENT_SOURCE.IMPORT');
     expect(source).toContain('const transport_price_kmf = 0;');
     expect(source).not.toContain('total_kmf += transport_price_kmf');

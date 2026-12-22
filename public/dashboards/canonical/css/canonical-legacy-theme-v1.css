@@ -653,7 +653,7 @@ body.kmc-shell-v4 .kmc-admin-primary-link.is-active,
 .kmc-data-table td,
 .kmc-workspace-table td {
   color: #374151;
-  font-size: 13.5px;
+  font-size: var(--kmc-ui-font-main,14px);
   font-weight: 400;
 }
 

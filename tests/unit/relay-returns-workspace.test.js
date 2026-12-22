@@ -47,7 +47,7 @@ describe('V44 garde le SAV canonique dans le relais authentifié', () => {
  function harness({tab='desk',origin='https://test.invalid',parentOrigin='https://test.invalid'}={}) {
    const fetch = jest.fn().mockResolvedValue({ok:true});
    const renderer = jest.fn();
-   const slot = { replaceWith: jest.fn() };
+   const slot = { replaceWith: jest.fn(), append: jest.fn() };
    const state = {_relay:{canScan:true,relaisId:'relay-1',marketCodes:['KM'],orders:[],names:{},label:'Relais 1'},v43:{cash:[]},_product:{}};
    const nav=[['desk','Comptoir'],['pickup','Remise']];
    const select={replaceChildren:jest.fn(),disabled:false};
@@ -57,8 +57,8 @@ describe('V44 garde le SAV canonique dans le relais authentifié', () => {
       S:{},v43Tabs:nav,render:jest.fn(),action:jest.fn(),relayPage:()=>'',v43Nav:()=>'',relayOrdersPanel:null,v43Rows:null,
       v43Cash:()=>'',v43Paid:null,v43Facts:null,v43Funds:null,v43History:null,v43AssistPanel:null,pickupClientDemo:null,
       relayBoxes:null,relayScope:null,filter:null,save:null,dirSeed:null,v43Names:{},product:{},processPhoneScan:null,
-      scannerEnabled:false,app:{querySelector:s=>s==='[data-v44-relay-sav]'?slot:null,querySelectorAll:()=>[]},
-      $:()=>select,Option:function(){},document:{},fetch,URL,esc:String,btn:()=>'',tell:jest.fn()};
+      scannerEnabled:false,app:{dataset:{},querySelector:s=>s==='[data-v44-relay-sav]'?slot:null,querySelectorAll:()=>[]},
+      $:()=>select,Option:function(){},document:{createElement:()=>({dataset:{},append:jest.fn(),addEventListener:jest.fn()})},crypto:require("node:crypto").webcrypto,setInterval:jest.fn(()=>1),clearInterval:jest.fn(),fetch,URL,esc:String,btn:()=>'',tell:jest.fn()};
    vm.runInNewContext(bridge,ctx);
    return {ctx,state,nav,renderer,fetch};
  }
@@ -85,13 +85,13 @@ describe('V44 garde le SAV canonique dans le relais authentifié', () => {
  test('V44 expose les attestations V2 non encore sélectionnées et garde le writer commun',()=>{
    const h=harness();
    const session={active:()=>true,view:()=>({authorized:true,ref:'KM-MO01-B7Q4X00'}),refs:()=>['KM-MO01-B7Q4X00'],
-      scanned:()=>1,total:()=>2,localUnits:()=>[{ref:'KM-MO01-B7Q4X01',selected:true},{ref:'KM-MO01-B7Q4X02',selected:false}]};
+      pickupDisplay:()=>[{ref:"KM-MO01-B7Q4X01",letter:"A",projected:true,selected:true},{ref:"KM-MO01-B7Q4X02",letter:"A",projected:true,selected:false}],scanned:()=>1,total:()=>2,localUnits:()=>[{ref:'KM-MO01-B7Q4X01',selected:true},{ref:'KM-MO01-B7Q4X02',selected:false}]};
    h.ctx.window.V43RelaySession=session;
    const run=jest.fn();h.ctx.window.V43HubGestures={has:name=>name==='pickup-attest-local',run};
    h.ctx.btn=(label,name,id)=>'<button data-do="'+name+'" data-id="'+id+'">'+label+'</button>';
    h.ctx.window.KomerceV44Relay(h.state);
    const html=h.ctx.relayOrdersPanel();
-   expect(html).toContain('KM-MO01-B7Q4X01</span><span>Attesté');
+   expect(html).toContain('KM-MO01-B7Q4X01</strong><span class="muted">Scanné / attesté');
    expect(html).toContain('data-do="pickup-attest-local" data-id="KM-MO01-B7Q4X02"');
    expect(html).not.toContain('data-do="pickup-attest-local" data-id="KM-MO01-B7Q4X01"');
    const button={};h.ctx.action('pickup-attest-local','KM-MO01-B7Q4X02',button);

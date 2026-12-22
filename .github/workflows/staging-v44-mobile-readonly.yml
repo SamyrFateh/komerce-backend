@@ -1,5 +1,7 @@
 name: V44 dashboard Chromium visual and navigation matrix
 on:
+  push:
+    branches: [gpt/recette-guidee-staging-5835]
   issues:
     types: [opened]
   workflow_dispatch:
@@ -9,7 +11,7 @@ on:
         required: true
         type: string
       roles:
-        description: Optional comma-separated audit roles (empty = all)
+        description: Roles or guided-recipe-KM-admin / guided-recipe-KM-market_operator (also CM, CG)
         required: false
         type: string
       widths:
@@ -141,7 +143,9 @@ jobs:
                 if(!(await (await f.frameElement()).isVisible()))return;
                 await f.waitForFunction(()=>{
                   const main=document.querySelector('#main,#app,main')||document.body;
-                  return !!main?.getClientRects().length && !!main.innerText.trim();
+                  const text=main?.innerText.trim()||'';
+                  const loading=/^(Lecture serveur…|Lecture du pilotage…|Chargement…|Chargement des sources…|Chargement des expéditions…)$/u;
+                  return !!main?.getClientRects().length && !!text && !loading.test(text);
                 },null,{timeout:8000});
               } catch { /* inspectSurface reports any still empty or inaccessible frame. */ }
             }));
@@ -309,7 +313,7 @@ jobs:
                     return {width:Math.round(r.width),height:Math.round(r.height),type:el.type||el.tagName.toLowerCase()};
                   });
                   return {path:location.pathname,shell:isShell,visible:visible(main),body:main.innerText.trim().length,
-                    pending:[...main.querySelectorAll('[data-v44-pending],[role=status]')].filter(visible).some(el=>/^(En cours de raccordement|Poste Expéditions indisponible\.|Chargement des expéditions…)$/u.test(el.innerText.trim())),
+                    pending:/^(Lecture serveur…|Lecture du pilotage…|Chargement…|Chargement des sources…|Chargement des expéditions…)$/u.test(main.innerText.trim())||[...main.querySelectorAll('[data-v44-pending],[role=status]')].filter(visible).some(el=>/^(En cours de raccordement|Poste Expéditions indisponible\.|Chargement des expéditions…)$/u.test(el.innerText.trim())),
                     anchors,controls};
                 },frame===page.mainFrame());
                 docs.push(data);
@@ -482,3 +486,69 @@ jobs:
           path: v44-mobile-proof/
           if-no-files-found: error
           retention-days: 30
+
+  guided_preflight:
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.ref == 'refs/heads/gpt/recette-guidee-staging-5835' &&
+      (github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' &&
+      (inputs.roles == 'guided-preflight' || startsWith(inputs.roles, 'guided-recipe-'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Check exact candidate
+        env:
+          EXPECTED: ${{ inputs.runtime_sha || github.sha }}
+        run: test "$EXPECTED" = "$GITHUB_SHA"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci --ignore-scripts
+      - name: Guided recipe focused tests
+        run: |
+          node --check scripts/recette/v44-guided-recipe-staging-audit.js
+          npx jest --config jest.unit.config.js --runInBand --runTestsByPath tests/unit/records-read.test.js tests/unit/v43-finance-boot.test.js tests/unit/v43-finance-custody.test.js tests/unit/v43-market-settlement-actions.test.js tests/unit/v43-recipe-exact-object-entry.test.js tests/unit/v43-relay-boot.test.js tests/unit/v43-relay-adapter-contract.test.js
+  guided_recipe:
+    needs: guided_preflight
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.ref == 'refs/heads/gpt/recette-guidee-staging-5835' &&
+      github.event_name == 'workflow_dispatch' &&
+      startsWith(inputs.roles, 'guided-recipe-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - name: Staging guided recipe read-only Chromium
+        env:
+          NODE_ENV: test
+          KOMERCE_ENV: staging
+          STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+          EXPECTED_RAILWAY_ENVIRONMENT: staging
+          EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha }}
+          GUIDE_SCOPE: ${{ inputs.roles }}
+          DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+          PGOPTIONS: '-c default_transaction_read_only=on'
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_MARKET_OPERATOR_KM_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_KM_EMAIL }}
+          E2E_MARKET_OPERATOR_KM_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_KM_PASSWORD }}
+          E2E_MARKET_OPERATOR_CM_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_CM_EMAIL }}
+          E2E_MARKET_OPERATOR_CM_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_CM_PASSWORD }}
+          E2E_MARKET_OPERATOR_CG_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_CG_EMAIL }}
+          E2E_MARKET_OPERATOR_CG_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_CG_PASSWORD }}
+        run: node scripts/recette/v44-guided-recipe-staging-audit.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v44-guided-staging-${{ github.run_id }}
+          path: v44-guided-staging-proof/
+          if-no-files-found: warn
+          retention-days: 7

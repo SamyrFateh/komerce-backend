@@ -14,7 +14,7 @@ function el(tag) {
     append(...n) { n.forEach(x => this.appendChild(x)); },
     replaceChildren(...n) { this.children = n; },
     setAttribute(k,v) { this.attrs[k] = v; },
-    addEventListener() {}, querySelector() { return null; },
+    addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; },
     insertBefore(n) { this.children.unshift(n); }, remove() {},
   };
 }
@@ -32,8 +32,8 @@ function createModule(file, apiName, { denied = false } = {}) {
     access: { mode: 'market', allowedMarkets: ['CM'], defaultMarket: 'CM',
       capabilities: [], delegatedCapabilities: { CM: [] } },
   };
-  const global = {
-    document: { getElementById: () => null, createElement: el, createTextNode: () => el('text') },
+  const global = { addEventListener() {}, removeEventListener() {},
+    document: { addEventListener() {}, removeEventListener() {}, querySelectorAll:()=>[], getElementById: () => null, createElement: el, createTextNode: () => el('text') },
     location: { search: '?market=CG' },
     KomerceAdminContext: require('../../public/dashboards/canonical/js/admin-context'),
     fetch: jest.fn(async url => ({
@@ -41,6 +41,7 @@ function createModule(file, apiName, { denied = false } = {}) {
       json: async () => url.endsWith('/context') ? context : denied ? {code:'MARKET_CAPABILITY_REQUIRED'} : payload,
     })),
   };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../../public/dashboards/canonical/js/v44-interaction.js"),"utf8"),{window:global,document:global.document,URL,URLSearchParams});
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,
     '../../public/dashboards/canonical/js', file + '.js'), 'utf8'),
     { window: global, URL, URLSearchParams });

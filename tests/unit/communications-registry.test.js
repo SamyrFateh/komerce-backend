@@ -45,3 +45,11 @@ test('private PDF only if materialized, exact document type and valid checksum',
  expect(await registry.readPdf(executor,{marketIds:null,marketCode:null,id:'outbound:'+doc})).toBeNull();
  expect(executor.query).not.toHaveBeenCalled();
 });
+
+
+test('client label only for a proven linked order in a market, never the recipient',()=>{
+ const row={id:'outbound:'+doc,kind:'notif',source_type:'outbound',event:'order_created',client_id:client,market_code:'KM',order_reference:'K000001',client_name:'Client test',recipient:'SECRET'};
+ expect(registry.normalize(row,{canDownload:false})).toMatchObject({client_name:'Client test'});
+ for(const key of ['market_code','order_reference','client_id'])expect(registry.normalize({...row,[key]:null},{canDownload:false}).client_name).toBeNull();
+ expect(JSON.stringify(registry.normalize(row,{canDownload:false}))).not.toContain('SECRET');
+});

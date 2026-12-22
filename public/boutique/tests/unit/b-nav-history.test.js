@@ -49,6 +49,7 @@ jest.mock('../../js/b-pager.js', () => ({ destroyMobilePager: jest.fn() }));
 jest.mock('../../js/b-scroll-owner.js', () => ({ scrollPageToTop: jest.fn() }));
 
 const { state, dom } = require('../../js/b-store.js');
+const { bus } = require('../../js/b-bus.js');
 const { openCart } = require('../../js/b-cart.js');
 const { renderFavView } = require('../../js/b-favs.js');
 const { renderTrackView, renderListsView } = require('../../js/b-tracking.js');
@@ -83,6 +84,22 @@ beforeEach(() => {
 });
 
 describe('setupBnav — historique des onglets (G-03/G-04)', () => {
+  test.each([null, 'fav'])('navigation vers une commande ciblée depuis %s', (previous) => {
+    setupBnav();
+    if (previous) document.querySelector('[data-tab="' + previous + '"]').click();
+    const pushSpy = jest.spyOn(window.history, 'pushState');
+    const replaceSpy = jest.spyOn(window.history, 'replaceState');
+    pushSpy.mockClear();
+    replaceSpy.mockClear();
+    const options = { orderId: 'order-fixture' };
+    bus.emit('nav:goto-track', options);
+    expect(renderTrackView).toHaveBeenCalledWith(options);
+    expect(document.body.classList.contains('k-view-track')).toBe(true);
+    expect(window.history.state.kTab).toBe('track');
+    expect(previous ? replaceSpy : pushSpy).toHaveBeenCalledWith({ kTab: 'track' }, '');
+    expect(previous ? pushSpy : replaceSpy).not.toHaveBeenCalled();
+  });
+
   test("Boutique -> clic Favoris : pushState({kTab:'fav'})", () => {
     setupBnav();
     const pushSpy = jest.spyOn(window.history, 'pushState');
@@ -193,4 +210,75 @@ describe("G-04 — rechargement sans ?tab= : restauration depuis l'entrée d'his
     expect(renderTrackView).not.toHaveBeenCalled();
     expect(openMonKomerce).not.toHaveBeenCalled();
   });
+});
+
+
+describe('logo Komerce — accueil explicite', () => {
+  afterEach(() => window.history.replaceState(null, '', window.location.pathname));
+  test.each(['track', 'fav', 'shares', 'komerce'])('depuis %s, le logo revient au catalogue sans restaurer l’onglet', (tab) => {
+    const logo = document.createElement('a');
+    logo.href = '/';
+    logo.className = 'k-logo';
+    document.getElementById('boutique-test-root').appendChild(logo);
+    setupBnav();
+    window.history.replaceState(null, '', window.location.pathname + '?market=KM');
+    document.querySelector('[data-tab="' + tab + '"]').click();
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    logo.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.body.classList.contains('k-view-shop')).toBe(true);
+    expect(window.history.state.kTab).toBeUndefined();
+    expect(new URLSearchParams(window.location.search).get('market')).toBe('KM');
+    handleParticipantUrl();
+    expect(document.body.classList.contains('k-view-shop')).toBe(true);
+  });
+
+  test.each([
+    { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true },
+    { button: 1 }, { button: 2 }, { prevented: true },
+  ])('préserve les gestes natifs du lien logo (%j)', (modifiers) => {
+    const logo = document.createElement('a');
+    logo.href = '#home';
+    logo.className = 'k-logo';
+    document.getElementById('boutique-test-root').appendChild(logo);
+    setupBnav();
+    document.querySelector('[data-tab="fav"]').click();
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...modifiers });
+    if (modifiers.prevented) event.preventDefault();
+    let defaultBeforeCleanup;
+    logo.addEventListener('click', e => {
+      defaultBeforeCleanup = e.defaultPrevented;
+      e.preventDefault(); // Évite la navigation native jsdom après la mesure.
+    }, { once: true });
+    logo.dispatchEvent(event);
+    expect(defaultBeforeCleanup).toBe(Boolean(modifiers.prevented));
+    expect(document.body.classList.contains('k-view-fav')).toBe(true);
+    expect(window.history.state.kTab).toBe('fav');
+  });
+
+  test('un lien explicite ?tab=shop prime sur un historique Mes commandes', () => {
+    window.history.replaceState({ kTab: 'track' }, '', window.location.pathname + '?market=KM&tab=shop');
+    handleParticipantUrl();
+    expect(document.body.classList.contains('k-view-shop')).toBe(true);
+    expect(window.history.state.kTab).toBeUndefined();
+    expect(window.location.search).toBe('?market=KM');
+  });
+});
+
+
+test('retour à la boutique explicite visible sur les vues secondaires', () => {
+  const shell = document.createElement('div');
+  shell.id = 'k-secondary-home';
+  shell.hidden = true;
+  shell.innerHTML = '<button id="k-secondary-home-btn">Retour à la boutique</button>';
+  document.getElementById('boutique-test-root').appendChild(shell);
+  setupBnav();
+  for (const tab of ['track', 'fav', 'shares']) {
+    document.querySelector('[data-tab="' + tab + '"]').click();
+    expect(shell.hidden).toBe(false);
+    shell.querySelector('button').click();
+    expect(shell.hidden).toBe(true);
+    expect(document.body.classList.contains('k-view-shop')).toBe(true);
+    expect(window.history.state.kTab).toBeUndefined();
+  }
 });

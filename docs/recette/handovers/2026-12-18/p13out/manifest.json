@@ -1,0 +1,30 @@
+{
+  "sources": {
+    "scripts/recette/v44-r4-relay-receipt.js": "7ebe2ad827131b4c0fd0195e92cfb1f52f28e6f7f183f19f23e89f6a5f1777e7",
+    "scripts/recette/v44-r4-pickup.js": "fadff4b47f8939ebd53c2fad703eac6c264762b4f0ad38fe28a7e6e4f235e2aa",
+    "scripts/recette/v44-r4-m01-checkpoint.js": "54c5da98016850ab01cb527839ce919116fdb3695699f9270f7ae7333c2d5eb1",
+    "scripts/recette/local/recipe-cli.js": "0955f4d1cf2a1f1fce5573c1e9034f291b5b3eb227a0699f8aa151e98aa37bc0",
+    "scripts/recette/local/komerce.ps1": "21109ab2674b7a8b570c18d1facd8530f057bb8844a5d0fa993e8822117b7ddf",
+    "scripts/recette/local/m06-complete-journey.js": "4cd253b022cc7c26d659bbeb7002d7ec6828a366f9843920355ea69a9042cda1",
+    "scripts/recette/local/m06-stage-checkpoint.js": "e70fabd68878988db64dd73139aeffc7ea9cfaea267a84df08ae2b3e79ec3080",
+    "scripts/recette/local/adapters/relay.cjs": "a515f126b16333c593ce7df249302ec483f9e8c7d533a6267125d75f1f243282",
+    "scripts/recette/local/adapters/sav.cjs": "aba55b19e537d260fb00cd2c3f4db85b91406cc0ddba2b37c6119bbb2a9a59d4",
+    "scripts/recette/local/adapters/pickup.cjs": "00eb0cb16b01aa9a6f223b165f2fc951dd9ed360da008d2bf2fc4edb0a7db620",
+    "scripts/recette/local/adapters/customs.cjs": "9eeb7ea94143cf9b44c24255116c9b3bb7b5b327a88a3877c4bfb3b400520ef8",
+    "public/dashboards/v43/relay/relay-session.js": "b34107cc1778c3ec98efc846069009fe13652aaac2229ee1ebf809e4602ed639",
+    "public/dashboards/v43/relay/relay-reader.js": "1c9ce1faab44208a15505ce5e6cde00b50cc5e8e93fe6fdfcfa1b98a0d68bd2e",
+    "public/dashboards/v43/relay/relay-boot.js": "73895b6ad39efec4f4981dfeeaf719ce17ffa55504b7aa593f9a5d08c2105e9c",
+    "public/dashboards/v43/shipping/shipping-boot.js": "a7105662e8cfd2403a1c62717ce63c38fd4b4e85b0aa760867f3cde869be753a",
+    "public/dashboards/v44/bridge/transport.js": "325ef3793f3fee41342b70210f8a8be0667416d65e692a149316665363f9d414",
+    "public/dashboards/v44/bridge/post-navigation.js": "bd19735e075087603ecb95f1fa8b5788afc46acc4beea71b9ecf7ec7361bab0f",
+    "public/dashboards/v44/bridge/customs.js": "68510a437dc982d9801ce593c1d47fe4f60cc7b222671e7d36aefe40967f2444",
+    "public/dashboards/v44/bridge/relay.js": "649dc60cb9d219a0463e41750a1b20901042a60c0f42007cad3e22fad2b6ed1b",
+    "public/dashboards/v44/bridge/r0.js": "434d3e92d874cc3e3ae0a245993bf15a50ef11b5017932788c909a9d0f9a959d"
+  },
+  "candidates": {
+    "relay.cjs": "6cab94d1ed09c0414b67a5d7613098f0e82e8d0bc3ed8ca5cb7d6e188e8be791",
+    "sav.cjs": "aba55b19e537d260fb00cd2c3f4db85b91406cc0ddba2b37c6119bbb2a9a59d4",
+    "pickup.cjs": "fb1da6d679ad71e2cfad6069daa63a4653cd7d0ecf5df671206a7beb83bb6b74",
+    "customs.cjs": "759249e17127651d7aa772c913a4aae8fb09402a35c42d76ceecdfe7ff0b9465"
+  }
+}

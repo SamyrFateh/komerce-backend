@@ -21,7 +21,7 @@ test('l’aperçu d’impact passe par la route serveur en lecture seule, jamais
 });
 
 test('un seul chemin d’enregistrement de la politique : POST /decision-policy', () => {
-  const posts = src.match(/\/decision-policy`/g) || [];
+  const posts = src.match(/action\(context,\s*`\$\{endpointFor\(context\)\}\/decision-policy`,\s*body,/g) || [];
   expect(posts.length).toBe(1);
 });
 

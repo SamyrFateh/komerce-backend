@@ -273,18 +273,25 @@ describe('b-cart', () => {
       jest.useRealTimers();
     });
 
-    it('bouton modal (dom.addCartBtn) : pas de classe added/in-cart immédiate, feedback différé "confirmed"', () => {
+    it('bouton modal : confirme l’ajout immédiatement, sans réarmer un bouton d’un autre produit', () => {
       jest.useFakeTimers();
-      addToCart(makeProduct(), 1, dom.addCartBtn);
-
-      expect(dom.addCartBtn.classList.contains('added')).toBe(false);
-      expect(showToast).not.toHaveBeenCalled();
-
-      cartQty.mockReturnValue(1);
-      jest.advanceTimersByTime(700);
-      expect(dom.addCartBtn.classList.contains('confirmed')).toBe(true);
-      expect(dom.addCartBtn.innerHTML).toContain('Ajouté');
-      jest.useRealTimers();
+      try {
+        const original = dom.addCartBtn;
+        const line = addToCart(makeProduct(), 1, original);
+        expect(line).toBe(state.cart[0]);
+        expect(original.classList.contains('added')).toBe(false);
+        expect(showToast).toHaveBeenCalledWith(expect.stringContaining('ajouté'), 'success');
+        const replacement = document.createElement('button');
+        replacement.textContent = 'Ajouter';
+        dom.addCartBtn = replacement;
+        jest.advanceTimersByTime(1500);
+        expect(original.classList.contains('confirmed')).toBe(false);
+        expect(replacement.textContent).toBe('Ajouter');
+        expect(replacement.classList.contains('confirmed')).toBe(false);
+        dom.addCartBtn = original;
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('bouton buy-now (id=k-buy-now-btn) sur desktop : émet side-cart:render, pas de toast', () => {
@@ -429,20 +436,36 @@ describe('b-cart', () => {
   });
 
   describe('quickAdd', () => {
-    it('trouve le produit dans state.products et appelle addToCart', () => {
-      state.products = [makeProduct({ id: 42 })];
-      quickAdd(42);
-      expect(state.cart).toHaveLength(1);
-      expect(state.cart[0].id).toBe(42);
+    it('lit le détail marché avant d’ajouter un produit simple au panier', async () => {
+      const previousFetch = global.fetch;
+      const previousMarket = window.KomerceMarket;
+      window.KomerceMarket = { DEFAULT: 'KM' };
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true, json: async () => ({ inventory_model: 'SIMPLE', option_axes: [], media: [] }),
+      });
+      try {
+        state.products = [makeProduct({ id: 42 })];
+        await quickAdd(42);
+        expect(fetch).toHaveBeenCalledWith('/api/products/42/detail?market=KM', { credentials: 'include' });
+        expect(state.cart).toHaveLength(1);
+        expect(state.cart[0].id).toBe(42);
+      } finally {
+        global.fetch = previousFetch;
+        window.KomerceMarket = previousMarket;
+      }
     });
 
-    it('produit introuvable → warn console, pas de crash, panier inchangé', () => {
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-      state.products = [];
-      expect(() => quickAdd(999)).not.toThrow();
-      expect(state.cart).toHaveLength(0);
-      expect(warnSpy).toHaveBeenCalled();
-      warnSpy.mockRestore();
+    it('produit introuvable : aucune requête, aucune mutation', async () => {
+      const previousFetch = global.fetch;
+      global.fetch = jest.fn();
+      try {
+        state.products = [];
+        await expect(quickAdd(999)).resolves.toBeUndefined();
+        expect(state.cart).toHaveLength(0);
+        expect(fetch).not.toHaveBeenCalled();
+      } finally {
+        global.fetch = previousFetch;
+      }
     });
   });
 

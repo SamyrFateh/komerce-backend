@@ -599,18 +599,21 @@
     width: 100%;
   }
 
-  /* Un même axe utilise toute sa ligne.
-     Les valeurs se contractent ensemble jusqu'au plancher,
-     puis seulement elles passent à la ligne suivante. */
+  /* Chaque valeur garde sa largeur naturelle avant de passer à la ligne.
+     Les axes longs (compatibilité, modèles, capacités...) ne doivent jamais
+     être comprimés en colonnes d'une lettre. Seule une valeur dépassant
+     toute la largeur du conteneur peut être coupée. */
   #k-modal .k-modal-buybox .k-vg-sizes .k-vp {
-    flex: 1 1 0;
-    width: auto;
-    min-width: 36px;
-    max-width: 120px;
+    box-sizing: border-box;
+    flex: 0 1 auto;
+    width: max-content;
+    min-width: min(100%, 48px);
+    max-width: 100%;
     min-height: 38px;
-    padding: 5px 6px;
+    padding: 8px 12px;
     white-space: normal;
-    overflow-wrap: anywhere;
+    word-break: normal;
+    overflow-wrap: break-word;
   }
 
   /* Axes image/couleur : comportement existant conservé, wrap explicite. */

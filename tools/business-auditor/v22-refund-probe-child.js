@@ -15,6 +15,9 @@ if(process.env.NODE_ENV!=='test'||process.env.KOMERCE_DISABLE_CRONS!=='true'||
  throw Error('TOOL_ERROR: refuse to use an external or non-cloned PostgreSQL database');
 const repo=path.resolve(__dirname,'../..');
 const mode=process.argv[2];
+const durable=process.env.KBA_DURABLE_PAYPAL_PROOF==='1';
+if(durable&&(!['AB','BA'].includes(mode)||process.env.KBA_V23_MUTANT||process.env.KBA_V24_MUTANT))
+ throw Error('TOOL_ERROR: durable proof must be unmutated AB or BA');
 if(process.env.KBA_V23_MUTANT && process.env.KBA_V23_MUTANT!=='PREFLIGHT_ONLY')
  throw Error('TOOL_ERROR: unknown research mutation (fail closed)');
 if(process.env.KBA_V24_MUTANT && process.env.KBA_V24_MUTANT!=='DURABLE_INTENT_COUNTERFACTUAL')
@@ -31,7 +34,7 @@ for(const module of [http,https]){
  module.request=()=>{throw Error('NETWORK_FORBIDDEN_HTTP_REQUEST')};
  module.get=()=>{throw Error('NETWORK_FORBIDDEN_HTTP_GET')};
 }
-const psp={events:[],gate:null,waiting:false};
+const psp={events:[],reads:[],gate:null,waiting:false};
 global.fetch=async (requested,opts={})=>{
  const u=String(requested);
  if(!u.startsWith('https://api-m.sandbox.paypal.com/'))
@@ -45,8 +48,18 @@ global.fetch=async (requested,opts={})=>{
   const id='PP-REF-'+(psp.events.length+1);
   const amountEur=Number(body.amount?.value);
   if(!(amountEur>0))throw Error('TOOL_ERROR: invalid simulated PSP amount');
-  psp.events.push({id,amountEur,key:opts.headers?.['PayPal-Request-Id']||null});
+  const key=opts.headers?.['PayPal-Request-Id']||null;
+  if(durable&&!/^kmr-ref-[0-9a-f-]{36}$/.test(key||''))throw Error('TOOL_ERROR: durable key absent');
+  psp.events.push({id,amountEur,key});
   return {ok:true,status:201,json:async()=>({id,status:'COMPLETED'})};
+ }
+ if(durable&&/\/v2\/payments\/refunds\/[^/]+$/.test(u)&&opts.method==='GET'){
+  const id=u.split('/').pop(),event=psp.events.find(x=>x.id===id);
+  if(!event)throw Error('TOOL_ERROR: PSP readback before POST');
+  psp.reads.push(id);
+  return {ok:true,status:200,json:async()=>({id,status:'COMPLETED',
+    amount:{currency_code:'EUR',value:event.amountEur.toFixed(2)},
+    supplementary_data:{related_ids:{capture_id:'CAP-OFFLINE'}}})};
  }
  throw Error('NETWORK_FORBIDDEN '+u.slice(0,120));
 };
@@ -109,9 +122,10 @@ async function paypalRefund(ids){
  const paypal=require(path.join(repo,'services/paypal-client'));
  try{
   const r=await refundPaypalOrder({orderId:ids.order,amountEur:20,reason:'isolated-probe',
-   adminUser:{id:ids.admin,role:'admin'},paypal,db});
+   adminUser:{id:ids.admin,role:'admin'},paypal,db,
+   ...(durable?{requestKey:'kba-'+ids.order,env:{KOMERCE_ENV:'staging',PAYPAL_ENV:'sandbox',FINANCE_DURABLE_REFUNDS_ENABLED:'1'}}:{})});
   return {http:r.status,error:r.body?.error??null};
- }catch(e){return {http:500,error:e.code||e.message?.slice(0,100)}}
+ }catch(e){return {http:durable?(e.status||500):500,error:e.code||e.message?.slice(0,100)}}
 }
 async function observe(ids){
  const sql=async(q,p)=>(await db.query(q,p)).rows;
@@ -131,10 +145,10 @@ async function main(){
   if(['AB','AB_REPEAT'].includes(mode)){
    cancelResult=await cancel(ids);
    paypalResult=await paypalRefund(ids);
-   if(v24&&mode==='AB_REPEAT')extraReplay=await paypalRefund(ids);
+   if(durable||(v24&&mode==='AB_REPEAT'))extraReplay=await paypalRefund(ids);
   }else if(mode==='BA'){
    paypalResult=await paypalRefund(ids);
-   if(v24)extraReplay=await paypalRefund(ids);
+   if(durable||v24)extraReplay=await paypalRefund(ids);
    cancelResult=await cancel(ids);
   }else{
    let release;
@@ -150,10 +164,14 @@ async function main(){
    paypalResult=await inFlight;
   }
   const state=await observe(ids);
+  if(durable){
+   state.intents=(await db.query('SELECT id,status,provider,provider_ref,amount_eur::float AS amount_eur FROM refund_execution_intents WHERE order_id=$1',[ids.order])).rows;
+   state.providerReads=psp.reads;
+  }
   if(v24){
    state.intents=(await db.query('SELECT owner,state,amount_eur::float,amount_kmf::int,provider_request_key,provider_refund_id FROM kba_refund_intents WHERE order_id=$1',[ids.order])).rows;
   }
-  result={mode,outcomes:{cancel:cancelResult,paypal:paypalResult,
+  result={mode,...(durable?{durableAuthorityExecuted:true}:{}),outcomes:{cancel:cancelResult,paypal:paypalResult,
    ...(extraReplay ? {replay:extraReplay} : {})},
    ...(process.env.KBA_V23_MUTANT ? {researchMutation:process.env.KBA_V23_MUTANT} : {}),
    ...(v24 ? {researchMutation:process.env.KBA_V24_MUTANT} : {}),

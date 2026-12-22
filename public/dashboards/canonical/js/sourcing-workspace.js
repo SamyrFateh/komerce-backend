@@ -767,16 +767,22 @@
   }
 
   function renderSuppliers(rootNode, ui, doc, payload, context) {
-    const slot = createSection(
+    const v44 = context.v44 === true;
+    const slot = v44 ? doc.createElement('section') : createSection(
       rootNode,
       ui,
       'Fournisseurs sourcing',
       '4E administre uniquement partner_type=sourcing. Transitaires, relais et équipes Hub restent hors de cette autorité.'
     );
+    if (v44) {
+      slot.dataset.v44SupplierRegistry = '';
+      rootNode.appendChild(slot);
+    }
     const bar = doc.createElement('div');
     bar.className = 'kmc-workspace-section-actions';
     const create = makeButton(doc, 'Nouveau fournisseur', 'create-supplier');
     bar.appendChild(create);
+    if(v44){bar.classList.add('v44-supplier-toolbar');bar.prepend(text(doc,'h2','','Fournisseurs'));}
     slot.appendChild(bar);
 
     // Un seul éditeur intégré pour création et mise à jour : les routes
@@ -788,6 +794,7 @@
     const form = doc.createElement('form');
     form.className = 'kmc-workspace-section-actions';
     form.setAttribute('data-sourcing-supplier-form', '');
+    if(v44){panel.classList.add('v44-supplier-editor');form.classList.add('v44-context-form');}
     const heading = text(doc, 'h3', 'kmc-workspace-subtitle', '');
     form.appendChild(heading);
     function supplierField(title, key, type = 'text') {
@@ -802,7 +809,24 @@
       return { wrapper, input };
     }
     const nameField = supplierField('Nom du fournisseur', 'name');
-    const countryField = supplierField('Code pays (2 lettres)', 'country_code');
+    const countryField = supplierField(v44 ? 'Pays du fournisseur (code ISO)' : 'Code pays (2 lettres)', 'country_code');
+    if(v44){
+      // Existing global suppliers supply suggestions, not a closed world
+      // list of countries and never the client-market capability list.
+      const options=doc.createElement('datalist');
+      options.id='v44-supplier-country-suggestions';
+      const names=typeof Intl.DisplayNames==='function'?new Intl.DisplayNames(['fr'],{type:'region'}):null;
+      const codes=[...new Set((payload.suppliers||[]).map(r=>String(r.country_code||'').toUpperCase()).filter(c=>/^[A-Z]{2}$/.test(c)))].sort();
+      for(const code of codes){
+        const option=doc.createElement('option');option.value=code;
+        try{option.label=names?.of(code)||code;}catch{option.label=code;}
+        options.appendChild(option);
+      }
+      countryField.input.setAttribute('list',options.id);
+      countryField.input.placeholder='Ex. FR';
+      countryField.wrapper.appendChild(options);
+      countryField.wrapper.appendChild(text(doc,'small','','Choix suggérés à partir des pays des fournisseurs existants ; un nouveau code ISO reste possible.'));
+    }
     const contactField = supplierField('Contact (facultatif)', 'contact_name');
     const delayField = supplierField('Délai fournisseur (jours)', 'lead_time_days', 'number');
     delayField.input.min = '0';
@@ -815,8 +839,9 @@
     save.type = 'submit';
     const cancel = makeButton(doc, 'Annuler', 'cancel-supplier', true);
     cancel.addEventListener('click', () => { panel.hidden = true; });
-    form.appendChild(save);
-    form.appendChild(cancel);
+    if(v44){
+      const actions=doc.createElement('div');actions.className='v44-context-form-actions';actions.append(cancel,save);form.appendChild(actions);
+    }else{form.appendChild(save);form.appendChild(cancel);}
     panel.appendChild(form);
     slot.appendChild(panel);
 
@@ -825,7 +850,7 @@
       editing = row;
       heading.textContent = row ? 'Modifier · ' + row.partner_ref : 'Nouveau fournisseur sourcing';
       nameField.input.value = row?.name || '';
-      countryField.input.value = row?.country_code || 'AE';
+      countryField.input.value = row?.country_code || (v44 ? '' : 'AE');
       contactField.input.value = row?.contact_name || '';
       delayField.input.value = row?.lead_time_days == null ? '' : String(row.lead_time_days);
       countryField.wrapper.hidden = Boolean(row);
@@ -878,13 +903,21 @@
     }
     const table = doc.createElement('table');
     table.className = 'kmc-workspace-table';
-    table.innerHTML = '<thead><tr><th>Référence</th><th>Fournisseur</th><th>Pays</th><th>Contact</th><th>Délai</th><th>État</th><th></th></tr></thead>';
+    table.innerHTML = '<thead><tr><th>Référence</th><th>Fournisseur</th><th>Pays</th><th>Contact</th><th>Délai</th><th>État</th><th>Actions</th></tr></thead>';
+    if(v44){table.classList.add('v44-business-table');table.dataset.v44SourcingRegistry='suppliers';}
     const tbody = doc.createElement('tbody');
     rows.forEach(row => {
       const tr = doc.createElement('tr');
-      tr.appendChild(td(doc, row.partner_ref));
+      const refCell=td(doc,row.partner_ref);
+      if(v44){
+        const ref=makeButton(doc,row.partner_ref,'open-supplier-reference',true);ref.className='v44-object-link';ref.addEventListener('click',()=>openSupplierForm(row));refCell.replaceChildren(ref);
+      }
+      tr.appendChild(refCell);
       tr.appendChild(td(doc, row.name));
-      tr.appendChild(td(doc, row.country_code || row.country_label));
+      const code=row.country_code;
+      let country=row.country_label||code;
+      if(v44&&code&&!row.country_label&&typeof Intl.DisplayNames==='function'){try{country=new Intl.DisplayNames(['fr'],{type:'region'}).of(code)||code;}catch{}}
+      tr.appendChild(td(doc, country));
       tr.appendChild(td(doc, row.contact_name || row.contact_phone || row.contact_email));
       tr.appendChild(td(doc, row.lead_time_days == null ? '—' : `${row.lead_time_days} j`));
       tr.appendChild(td(doc, row.is_active ? 'Actif' : 'Inactif'));
@@ -902,10 +935,52 @@
       });
       actions.appendChild(toggle);
       tr.appendChild(actions);
+      if(v44){
+        ['Référence','Fournisseur','Pays','Contact','Délai','État','Actions'].forEach((label,i)=>tr.children[i].dataset.label=label);
+        tr.children[4].classList.add('v44-numeric');tr.children[5].classList.add('v44-business-status',row.is_active?'is-valid':'is-suspended');
+      }
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
+    if(v44){
+      const filters=doc.createElement('div');filters.className='v44-supplier-filters';
+      const search=doc.createElement('input');search.type='search';search.placeholder='Rechercher un fournisseur…';search.setAttribute('aria-label','Rechercher un fournisseur');
+      const filter=doc.createElement('select');filter.setAttribute('aria-label','Statut fournisseur');
+      for(const [value,label] of [['all','Tous les statuts'],['active','Actifs'],['inactive','Inactifs']]){const opt=doc.createElement('option');opt.value=value;opt.textContent=label;filter.appendChild(opt);}
+      const count=text(doc,'p','v44-supplier-count','');count.setAttribute('role','status');
+      filters.append(search,filter);slot.append(filters,count);
+      function apply(){
+        context.supplierFilter={search:search.value,status:filter.value};
+        const q=search.value.trim().toLocaleLowerCase('fr');
+        let n=0;
+        [...tbody.children].forEach((tr,i)=>{
+          const row=rows[i];const matchStatus=filter.value==='all'||(filter.value==='active')===Boolean(row.is_active);
+          const matchText=tr.textContent.toLocaleLowerCase('fr').includes(q);
+          tr.hidden=!(matchStatus&&matchText);if(!tr.hidden)n++;
+        });count.textContent=n+' fournisseur(s) sur '+rows.length;
+      }
+      search.value=context.supplierFilter?.search||'';filter.value=context.supplierFilter?.status||'all';
+      search.addEventListener('input',apply);filter.addEventListener('change',apply);apply();
+    }
     slot.appendChild(wrapTable(doc, table));
+  }
+
+  // Native V44 host: reuse the same editor, validation, routes and readback
+  // as the Canonical supplier page; no second writer or nested old shell.
+  async function mountSuppliers(options={}){
+    const rootNode=options.root,doc=options.document,fetchFn=options.fetch;
+    if(!rootNode||!doc||typeof fetchFn!=='function')throw new Error('supplier_registry_dependencies_missing');
+    const context={v44:true,root:rootNode,fetch:fetchFn,confirm:options.confirm||(()=>false),supplierFilter:null};
+    context.reload=async()=>{
+      const payload=await jsonRequest(fetchFn,ENDPOINT,{timeoutMs:LOAD_TIMEOUT_MS});
+      if(payload?.scope?.mode!=='global_sourcing'||!Array.isArray(payload.suppliers))throw new Error('Périmètre Sourcing invalide.');
+      if(!rootNode.isConnected)return payload;
+      rootNode.replaceChildren();
+      const feedback=text(doc,'p','kmc-workspace-feedback','');feedback.dataset.workspaceFeedback='';feedback.setAttribute('role','status');rootNode.appendChild(feedback);
+      renderSuppliers(rootNode,null,doc,payload,context);
+      return payload;
+    };
+    return context.reload();
   }
 
   function renderPayload(rootNode, ui, doc, payload, context) {
@@ -1055,5 +1130,5 @@
     return context.reload();
   }
 
-  return Object.freeze({ ENDPOINT, metricItems, sourcingRemedy, nextCandidateAction, candidatePromotionEligible, mount });
+  return Object.freeze({ ENDPOINT, metricItems, sourcingRemedy, nextCandidateAction, candidatePromotionEligible, mount, mountSuppliers });
 });

@@ -13,18 +13,18 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 890,
-    "filesWithFullHeaders": 813,
+    "scannedCodeFiles": 894,
+    "filesWithFullHeaders": 817,
     "filesWithLiteHeaders": 77,
-    "filesWithAnyHeaders": 890,
+    "filesWithAnyHeaders": 894,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2304,
-    "edges": 11622,
-    "dbTables": 281,
-    "doctrines": 918,
-    "impactAreas": 215,
+    "graphNodes": 2316,
+    "edges": 11714,
+    "dbTables": 284,
+    "doctrines": 922,
+    "impactAreas": 216,
     "unresolvedCodeEdges": 1070,
     "dbWriteViaOverlapWarnings": 13,
     "multiWriterTables": 106
@@ -40,9 +40,9 @@
     "admin-dashboard": 39,
     "decision-signals": 14,
     "market": 10,
-    "economic-engine": 77,
+    "economic-engine": 78,
     "sourcing": 45,
-    "logistics": 79,
+    "logistics": 82,
     "boutique": 25,
     "checkout": 4,
     "shared-cart": 25,
@@ -118,7 +118,7 @@
     "schema": 1,
     "route": 144,
     "entrypoint": 1,
-    "service": 556,
+    "service": 560,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -130,8 +130,8 @@
   },
   "byCriticality": {
     "critical": 134,
-    "medium": 161,
-    "high": 506,
+    "medium": 162,
+    "high": 509,
     "low": 87,
     "unknown": 2
   },
@@ -7691,7 +7691,8 @@
         "assignment_memberships",
         "membership_capabilities",
         "assignment_capability_ceiling",
-        "dashboard_global_access_grants"
+        "dashboard_global_access_grants",
+        "international_shipments"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -8430,7 +8431,9 @@
       ],
       "dbRead": [
         "orders",
-        "users"
+        "users",
+        "relais",
+        "markets"
       ],
       "dbWrite": [
         "order_status_history",
@@ -11535,7 +11538,11 @@
         "recipients",
         "refunds",
         "refund_execution_intents",
-        "users"
+        "users",
+        "purchase_orders",
+        "purchase_lines",
+        "order_items",
+        "purchase_order_authorizations"
       ],
       "dbWrite": [
         "order_status_history",
@@ -13803,7 +13810,8 @@
       "depends": [
         "db.js",
         "services/signal-admin-service.js",
-        "services/signal-service.js"
+        "services/signal-service.js",
+        "utils/currency.js"
       ],
       "usedBy": [
         "routes/admin-action-center.js"
@@ -13814,7 +13822,9 @@
         "parcels",
         "cash_collections",
         "supplier_execution_payments",
-        "disputes"
+        "disputes",
+        "markets",
+        "currency_parities"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -15326,7 +15336,8 @@
         "products",
         "markets",
         "catalog_media",
-        "sourcing_candidates"
+        "sourcing_candidates",
+        "catalog_product_sale_holds"
       ],
       "dbWrite": [
         "product_market_exposure"
@@ -19641,6 +19652,7 @@
         "transaction_documents",
         "orders",
         "markets",
+        "users",
         "notification_log",
         "client_notifications"
       ],
@@ -20243,7 +20255,8 @@
         "order_item_real_cost_allocations",
         "economic_group_period_closures",
         "economic_risk_cost_events",
-        "economic_risk_watermark_events"
+        "economic_risk_watermark_events",
+        "market_delegation_audit"
       ],
       "dbWrite": [
         "economic_group_period_closures"
@@ -20534,6 +20547,61 @@
         "market-authorization"
       ],
       "version": "2026-11"
+    },
+    {
+      "id": "services/economic-eco-journey.js",
+      "file": "services/economic-eco-journey.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "economic-eco-journey-read-model",
+      "domain": "economic-engine",
+      "layer": "service",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "market row",
+        "read-only DB executor"
+      ],
+      "outputs": [
+        "ECO.01-ECO.12 progression",
+        "next useful action",
+        "policy/maturity/result availability"
+      ],
+      "depends": [
+        "db",
+        "services/pricing-market-decision-policy.js",
+        "services/economic-cost-reference-service.js"
+      ],
+      "usedBy": [
+        "routes/admin-pricing-workspace.js"
+      ],
+      "dbRead": [
+        "economic_cost_centers",
+        "economic_cost_posts",
+        "economic_cost_budget_revisions",
+        "economic_cost_commitments",
+        "market_delegation_audit",
+        "markets",
+        "market_eco_step_validations",
+        "pricing_market_decision_policy_events"
+      ],
+      "dbWrite": [
+        "market_eco_step_validations"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "eco_journey_is_projection_of_existing_truths",
+        "no_second_policy_engine",
+        "no_fabricated_economic_result"
+      ],
+      "impactAreas": [
+        "economic-engine",
+        "pricing",
+        "market-provisioning"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "services/economic-engine-queries.js",
@@ -21761,6 +21829,59 @@
         "catalog",
         "pricing",
         "sourcing"
+      ],
+      "version": "2026-12"
+    },
+    {
+      "id": "services/global-task-leases.js",
+      "file": "services/global-task-leases.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "global-task-leases",
+      "domain": "logistics",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": "Périmètre global Finance/Sourcing et réservation du dossier par acteur habilité.",
+      "inputs": [
+        "executor",
+        "actor",
+        "resource_identity",
+        "session_token"
+      ],
+      "outputs": [
+        "global_scope",
+        "lease_state"
+      ],
+      "depends": [
+        "services/hub-task-leases.js",
+        "middleware/require-sourcing-global-authority.js",
+        "services/supplier-payment-settlement-service.js",
+        "services/sourcing-qualified-continuity-write.js"
+      ],
+      "usedBy": [
+        "services/supplier-payment-settlement-service.js",
+        "services/sourcing-qualified-continuity-write.js"
+      ],
+      "dbRead": [
+        "dashboard_global_access_grants",
+        "users",
+        "supplier_execution_payments",
+        "suppliers",
+        "hub_task_leases"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "owns_transaction_for_change_otherwise_caller_transaction"
+      ],
+      "doctrine": [
+        "coordination_only_no_business_authorization"
+      ],
+      "impactAreas": [
+        "finance",
+        "sourcing",
+        "logistics"
       ],
       "version": "2026-12"
     },
@@ -23222,6 +23343,71 @@
       "version": "2026-11-v1"
     },
     {
+      "id": "services/hub-task-leases.js",
+      "file": "services/hub-task-leases.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "hub-task-leases",
+      "domain": "logistics",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": "Coordination des postes par réservation expirante, sans preuve physique ni autorité métier.",
+      "inputs": [
+        "transaction_executor",
+        "market_scope",
+        "task_kind",
+        "resource_key",
+        "actor_id",
+        "session_token"
+      ],
+      "outputs": [
+        "lease_state",
+        "lease_audit_event"
+      ],
+      "depends": [],
+      "usedBy": [
+        "routes/admin-operations-workspace.js",
+        "services/purchasing-engagement-service.js",
+        "services/global-task-leases.js",
+        "services/relay-order-task-leases.js"
+      ],
+      "dbRead": [
+        "supplier_execution_payments",
+        "suppliers",
+        "orders",
+        "international_shipments",
+        "relais",
+        "international_shipment_hub_units",
+        "hub_physical_units",
+        "hub_box_effective_placements",
+        "hub_purchase_allocations",
+        "purchase_orders",
+        "markets",
+        "users",
+        "hub_task_leases"
+      ],
+      "dbWrite": [
+        "hub_task_leases",
+        "hub_task_lease_events"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "caller_transaction_with_advisory_lock"
+      ],
+      "doctrine": [
+        "coordination_only_no_business_authorization"
+      ],
+      "impactAreas": [
+        "hub",
+        "purchasing",
+        "logistics",
+        "finance",
+        "sourcing"
+      ],
+      "version": "2026-12"
+    },
+    {
       "id": "services/hub-v1-fixture-checkout-guard.js",
       "file": "services/hub-v1-fixture-checkout-guard.js",
       "type": "file-lite",
@@ -24466,7 +24652,10 @@
         "local_stock",
         "local_stock_allocations",
         "products",
-        "markets"
+        "markets",
+        "orders",
+        "order_items",
+        "parcel_items"
       ],
       "dbWrite": [
         "local_stock",
@@ -25295,7 +25484,12 @@
       "usedBy": [
         "routes/market-delegation-local-offer.js"
       ],
-      "dbRead": [],
+      "dbRead": [
+        "market_delegation_audit",
+        "physical_offers",
+        "product_skus",
+        "products"
+      ],
       "dbWrite": [],
       "dbWriteVia": [
         {
@@ -27612,14 +27806,10 @@
         "cancellation"
       ],
       "outputs": [
-        "whatsapp_message",
-        "sms_fallback",
-        "email_fallback"
+        "in-app notification projection"
       ],
       "depends": [
-        "db.js",
-        "services/authkey-client.js",
-        "services/notifications/internals.js"
+        "services/client-notification-service.js"
       ],
       "usedBy": [
         "services/notification-service.js"
@@ -27631,7 +27821,7 @@
         "users"
       ],
       "dbWrite": [
-        "notification_log"
+        "client_notifications"
       ],
       "dbWriteVia": [],
       "dbTxn": [
@@ -34777,6 +34967,58 @@
       "version": "2026-09"
     },
     {
+      "id": "services/relay-order-task-leases.js",
+      "file": "services/relay-order-task-leases.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "relay-order-task-leases",
+      "domain": "logistics",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": "Coordination cash/SAV limitée à la commande du relais affecté et au périmètre autorisé.",
+      "inputs": [
+        "executor",
+        "actor",
+        "order_reference",
+        "session_token"
+      ],
+      "outputs": [
+        "relay_order_scope",
+        "lease_state"
+      ],
+      "depends": [
+        "services/hub-task-leases.js",
+        "services/market-delegation-service.js",
+        "services/g6-local-recipe-scope-guard.js"
+      ],
+      "usedBy": [
+        "routes/relay-dashboard.js"
+      ],
+      "dbRead": [
+        "orders",
+        "users",
+        "relais",
+        "markets",
+        "hub_task_leases"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "owns_transaction_for_change_otherwise_caller_transaction"
+      ],
+      "doctrine": [
+        "coordination_only_no_business_authorization"
+      ],
+      "impactAreas": [
+        "logistics",
+        "orders",
+        "relay",
+        "refunds"
+      ],
+      "version": "2026-12"
+    },
+    {
       "id": "services/relay-parcel-item-reconciliation.js",
       "file": "services/relay-parcel-item-reconciliation.js",
       "type": "file",
@@ -35076,7 +35318,8 @@
         "parcels",
         "order_delivery_waves",
         "hub_scan_labels",
-        "hub_scan_label_box_scans"
+        "hub_scan_label_box_scans",
+        "users"
       ],
       "dbWrite": [
         "international_shipment_relay_receipts",
@@ -43980,6 +44223,11 @@
       "table": "business_rules_history"
     },
     {
+      "id": "db:international_shipments",
+      "type": "db-table",
+      "table": "international_shipments"
+    },
+    {
       "id": "db:suppliers",
       "type": "db-table",
       "table": "suppliers"
@@ -44285,6 +44533,11 @@
       "table": "garment_models"
     },
     {
+      "id": "db:purchase_order_authorizations",
+      "type": "db-table",
+      "table": "purchase_order_authorizations"
+    },
+    {
       "id": "db:shared_carts",
       "type": "db-table",
       "table": "shared_carts"
@@ -44485,14 +44738,14 @@
       "table": "sourcing_observations"
     },
     {
-      "id": "db:catalog_media_recovery_audit",
-      "type": "db-table",
-      "table": "catalog_media_recovery_audit"
-    },
-    {
       "id": "db:catalog_product_sale_holds",
       "type": "db-table",
       "table": "catalog_product_sale_holds"
+    },
+    {
+      "id": "db:catalog_media_recovery_audit",
+      "type": "db-table",
+      "table": "catalog_media_recovery_audit"
     },
     {
       "id": "db:catalog_media_visual_fr_reviews",
@@ -44583,11 +44836,6 @@
       "id": "db:order_cost_entry_events",
       "type": "db-table",
       "table": "order_cost_entry_events"
-    },
-    {
-      "id": "db:international_shipments",
-      "type": "db-table",
-      "table": "international_shipments"
     },
     {
       "id": "db:international_n1_reconciliations",
@@ -44700,6 +44948,16 @@
       "table": "economic_risk_watermark_events"
     },
     {
+      "id": "db:market_eco_step_validations",
+      "type": "db-table",
+      "table": "market_eco_step_validations"
+    },
+    {
+      "id": "db:pricing_market_decision_policy_events",
+      "type": "db-table",
+      "table": "pricing_market_decision_policy_events"
+    },
+    {
       "id": "db:economic_variables",
       "type": "db-table",
       "table": "economic_variables"
@@ -44708,11 +44966,6 @@
       "id": "db:economic_sku_rail_selection_events",
       "type": "db-table",
       "table": "economic_sku_rail_selection_events"
-    },
-    {
-      "id": "db:pricing_market_decision_policy_events",
-      "type": "db-table",
-      "table": "pricing_market_decision_policy_events"
     },
     {
       "id": "db:supplier_execution_payment_proofs",
@@ -44735,6 +44988,11 @@
       "table": "e2e_test_accounts"
     },
     {
+      "id": "db:hub_task_leases",
+      "type": "db-table",
+      "table": "hub_task_leases"
+    },
+    {
       "id": "db:supplier_execution_fulfillments",
       "type": "db-table",
       "table": "supplier_execution_fulfillments"
@@ -44748,11 +45006,6 @@
       "id": "db:hub_authorization_grants",
       "type": "db-table",
       "table": "hub_authorization_grants"
-    },
-    {
-      "id": "db:purchase_order_authorizations",
-      "type": "db-table",
-      "table": "purchase_order_authorizations"
     },
     {
       "id": "db:purchase_variance_decisions",
@@ -44813,6 +45066,11 @@
       "id": "db:hub_supplier_return_attestations",
       "type": "db-table",
       "table": "hub_supplier_return_attestations"
+    },
+    {
+      "id": "db:hub_task_lease_events",
+      "type": "db-table",
+      "table": "hub_task_lease_events"
     },
     {
       "id": "db:import_runtime_item_events",
@@ -47315,6 +47573,21 @@
       "doctrine": "group_central_only"
     },
     {
+      "id": "doctrine:eco_journey_is_projection_of_existing_truths",
+      "type": "doctrine",
+      "doctrine": "eco_journey_is_projection_of_existing_truths"
+    },
+    {
+      "id": "doctrine:no_second_policy_engine",
+      "type": "doctrine",
+      "doctrine": "no_second_policy_engine"
+    },
+    {
+      "id": "doctrine:no_fabricated_economic_result",
+      "type": "doctrine",
+      "doctrine": "no_fabricated_economic_result"
+    },
+    {
       "id": "doctrine:couts_repartis_par_commande",
       "type": "doctrine",
       "doctrine": "couts_repartis_par_commande"
@@ -47503,6 +47776,11 @@
       "id": "doctrine:central_authority_explicit_grants",
       "type": "doctrine",
       "doctrine": "central_authority_explicit_grants"
+    },
+    {
+      "id": "doctrine:coordination_only_no_business_authorization",
+      "type": "doctrine",
+      "doctrine": "coordination_only_no_business_authorization"
     },
     {
       "id": "doctrine:projection_only_no_business_authority",
@@ -50548,6 +50826,11 @@
       "id": "impact:governance",
       "type": "impact-area",
       "area": "governance"
+    },
+    {
+      "id": "impact:market-provisioning",
+      "type": "impact-area",
+      "area": "market-provisioning"
     },
     {
       "id": "impact:external-provider-contracts",
@@ -62098,6 +62381,12 @@
     },
     {
       "from": "routes/admin-shipping-customs-workspace.js",
+      "to": "db:international_shipments",
+      "type": "db-read",
+      "label": "international_shipments"
+    },
+    {
+      "from": "routes/admin-shipping-customs-workspace.js",
       "to": "doctrine:workspace_single_market_action_context",
       "type": "doctrine",
       "label": "workspace_single_market_action_context"
@@ -63379,6 +63668,18 @@
       "to": "db:users",
       "type": "db-read",
       "label": "users"
+    },
+    {
+      "from": "routes/admin/users.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "routes/admin/users.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
     },
     {
       "from": "routes/admin/users.js",
@@ -67878,6 +68179,30 @@
     },
     {
       "from": "routes/orders/cancel.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "routes/orders/cancel.js",
+      "to": "db:purchase_lines",
+      "type": "db-read",
+      "label": "purchase_lines"
+    },
+    {
+      "from": "routes/orders/cancel.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "routes/orders/cancel.js",
+      "to": "db:purchase_order_authorizations",
+      "type": "db-read",
+      "label": "purchase_order_authorizations"
+    },
+    {
+      "from": "routes/orders/cancel.js",
       "to": "db:order_status_history",
       "type": "db-write",
       "label": "order_status_history"
@@ -71636,6 +71961,12 @@
       "label": "services/signal-service.js"
     },
     {
+      "from": "services/action-center-workspace.js",
+      "to": "utils/currency.js",
+      "type": "depends",
+      "label": "utils/currency.js"
+    },
+    {
       "from": "routes/admin-action-center.js",
       "to": "services/action-center-workspace.js",
       "type": "uses",
@@ -71676,6 +72007,18 @@
       "to": "db:disputes",
       "type": "db-read",
       "label": "disputes"
+    },
+    {
+      "from": "services/action-center-workspace.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/action-center-workspace.js",
+      "to": "db:currency_parities",
+      "type": "db-read",
+      "label": "currency_parities"
     },
     {
       "from": "services/action-center-workspace.js",
@@ -74126,6 +74469,12 @@
       "to": "db:sourcing_candidates",
       "type": "db-read",
       "label": "sourcing_candidates"
+    },
+    {
+      "from": "services/catalog-market-exposure-service.js",
+      "to": "db:catalog_product_sale_holds",
+      "type": "db-read",
+      "label": "catalog_product_sale_holds"
     },
     {
       "from": "services/catalog-market-exposure-service.js",
@@ -81348,6 +81697,12 @@
     },
     {
       "from": "services/documents/communications-registry.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/documents/communications-registry.js",
       "to": "db:notification_log",
       "type": "db-read",
       "label": "notification_log"
@@ -82479,6 +82834,12 @@
     },
     {
       "from": "services/economic-cost-center-read-model.js",
+      "to": "db:market_delegation_audit",
+      "type": "db-read",
+      "label": "market_delegation_audit"
+    },
+    {
+      "from": "services/economic-cost-center-read-model.js",
       "to": "db:economic_group_period_closures",
       "type": "db-write",
       "label": "economic_group_period_closures"
@@ -83050,6 +83411,120 @@
       "to": "impact:market-authorization",
       "type": "impact",
       "label": "market-authorization"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "db",
+      "type": "depends",
+      "label": "db"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "services/pricing-market-decision-policy.js",
+      "type": "depends",
+      "label": "services/pricing-market-decision-policy.js"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "services/economic-cost-reference-service.js",
+      "type": "depends",
+      "label": "services/economic-cost-reference-service.js"
+    },
+    {
+      "from": "routes/admin-pricing-workspace.js",
+      "to": "services/economic-eco-journey.js",
+      "type": "uses",
+      "label": "routes/admin-pricing-workspace.js"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "db:economic_cost_centers",
+      "type": "db-read",
+      "label": "economic_cost_centers"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "db:economic_cost_posts",
+      "type": "db-read",
+      "label": "economic_cost_posts"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "db:economic_cost_budget_revisions",
+      "type": "db-read",
+      "label": "economic_cost_budget_revisions"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "db:economic_cost_commitments",
+      "type": "db-read",
+      "label": "economic_cost_commitments"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "db:market_delegation_audit",
+      "type": "db-read",
+      "label": "market_delegation_audit"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "db:market_eco_step_validations",
+      "type": "db-read",
+      "label": "market_eco_step_validations"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "db:pricing_market_decision_policy_events",
+      "type": "db-read",
+      "label": "pricing_market_decision_policy_events"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "db:market_eco_step_validations",
+      "type": "db-write",
+      "label": "market_eco_step_validations"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "doctrine:eco_journey_is_projection_of_existing_truths",
+      "type": "doctrine",
+      "label": "eco_journey_is_projection_of_existing_truths"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "doctrine:no_second_policy_engine",
+      "type": "doctrine",
+      "label": "no_second_policy_engine"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "doctrine:no_fabricated_economic_result",
+      "type": "doctrine",
+      "label": "no_fabricated_economic_result"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "impact:economic-engine",
+      "type": "impact",
+      "label": "economic-engine"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "impact:pricing",
+      "type": "impact",
+      "label": "pricing"
+    },
+    {
+      "from": "services/economic-eco-journey.js",
+      "to": "impact:market-provisioning",
+      "type": "impact",
+      "label": "market-provisioning"
     },
     {
       "from": "services/economic-engine-queries.js",
@@ -85278,6 +85753,96 @@
       "to": "impact:sourcing",
       "type": "impact",
       "label": "sourcing"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "services/hub-task-leases.js",
+      "type": "depends",
+      "label": "services/hub-task-leases.js"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "middleware/require-sourcing-global-authority.js",
+      "type": "depends",
+      "label": "middleware/require-sourcing-global-authority.js"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "services/supplier-payment-settlement-service.js",
+      "type": "depends",
+      "label": "services/supplier-payment-settlement-service.js"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "services/sourcing-qualified-continuity-write.js",
+      "type": "depends",
+      "label": "services/sourcing-qualified-continuity-write.js"
+    },
+    {
+      "from": "services/supplier-payment-settlement-service.js",
+      "to": "services/global-task-leases.js",
+      "type": "uses",
+      "label": "services/supplier-payment-settlement-service.js"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "services/global-task-leases.js",
+      "type": "uses",
+      "label": "services/sourcing-qualified-continuity-write.js"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "db:dashboard_global_access_grants",
+      "type": "db-read",
+      "label": "dashboard_global_access_grants"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "db:supplier_execution_payments",
+      "type": "db-read",
+      "label": "supplier_execution_payments"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "db:hub_task_leases",
+      "type": "db-read",
+      "label": "hub_task_leases"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "doctrine:coordination_only_no_business_authorization",
+      "type": "doctrine",
+      "label": "coordination_only_no_business_authorization"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "impact:finance",
+      "type": "impact",
+      "label": "finance"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "impact:logistics",
+      "type": "impact",
+      "label": "logistics"
     },
     {
       "from": "services/golden-checkout-thread.js",
@@ -87959,6 +88524,156 @@
       "label": "purchasing"
     },
     {
+      "from": "routes/admin-operations-workspace.js",
+      "to": "services/hub-task-leases.js",
+      "type": "uses",
+      "label": "routes/admin-operations-workspace.js"
+    },
+    {
+      "from": "services/purchasing-engagement-service.js",
+      "to": "services/hub-task-leases.js",
+      "type": "uses",
+      "label": "services/purchasing-engagement-service.js"
+    },
+    {
+      "from": "services/global-task-leases.js",
+      "to": "services/hub-task-leases.js",
+      "type": "uses",
+      "label": "services/global-task-leases.js"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "services/hub-task-leases.js",
+      "type": "uses",
+      "label": "services/relay-order-task-leases.js"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:supplier_execution_payments",
+      "type": "db-read",
+      "label": "supplier_execution_payments"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:international_shipments",
+      "type": "db-read",
+      "label": "international_shipments"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:international_shipment_hub_units",
+      "type": "db-read",
+      "label": "international_shipment_hub_units"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:hub_physical_units",
+      "type": "db-read",
+      "label": "hub_physical_units"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:hub_box_effective_placements",
+      "type": "db-read",
+      "label": "hub_box_effective_placements"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:hub_purchase_allocations",
+      "type": "db-read",
+      "label": "hub_purchase_allocations"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:hub_task_leases",
+      "type": "db-read",
+      "label": "hub_task_leases"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:hub_task_leases",
+      "type": "db-write",
+      "label": "hub_task_leases"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "db:hub_task_lease_events",
+      "type": "db-write",
+      "label": "hub_task_lease_events"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "doctrine:coordination_only_no_business_authorization",
+      "type": "doctrine",
+      "label": "coordination_only_no_business_authorization"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "impact:hub",
+      "type": "impact",
+      "label": "hub"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "impact:logistics",
+      "type": "impact",
+      "label": "logistics"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "impact:finance",
+      "type": "impact",
+      "label": "finance"
+    },
+    {
+      "from": "services/hub-task-leases.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
       "from": "services/hub-v1-fixture-checkout-guard.js",
       "to": "backend-core",
       "type": "owned-by",
@@ -90212,6 +90927,24 @@
     },
     {
       "from": "services/local-stock-service.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/local-stock-service.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/local-stock-service.js",
+      "to": "db:parcel_items",
+      "type": "db-read",
+      "label": "parcel_items"
+    },
+    {
+      "from": "services/local-stock-service.js",
       "to": "db:local_stock",
       "type": "db-write",
       "label": "local_stock"
@@ -91635,6 +92368,30 @@
       "to": "services/market-delegation-local-offer-service.js",
       "type": "uses",
       "label": "routes/market-delegation-local-offer.js"
+    },
+    {
+      "from": "services/market-delegation-local-offer-service.js",
+      "to": "db:market_delegation_audit",
+      "type": "db-read",
+      "label": "market_delegation_audit"
+    },
+    {
+      "from": "services/market-delegation-local-offer-service.js",
+      "to": "db:physical_offers",
+      "type": "db-read",
+      "label": "physical_offers"
+    },
+    {
+      "from": "services/market-delegation-local-offer-service.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/market-delegation-local-offer-service.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
     },
     {
       "from": "services/market-delegation-local-offer-service.js",
@@ -95370,21 +96127,9 @@
     },
     {
       "from": "services/notifications/order.js",
-      "to": "db.js",
+      "to": "services/client-notification-service.js",
       "type": "depends",
-      "label": "db.js"
-    },
-    {
-      "from": "services/notifications/order.js",
-      "to": "services/authkey-client.js",
-      "type": "depends",
-      "label": "services/authkey-client.js"
-    },
-    {
-      "from": "services/notifications/order.js",
-      "to": "services/notifications/internals.js",
-      "type": "depends",
-      "label": "services/notifications/internals.js"
+      "label": "services/client-notification-service.js"
     },
     {
       "from": "services/notification-service.js",
@@ -95418,9 +96163,9 @@
     },
     {
       "from": "services/notifications/order.js",
-      "to": "db:notification_log",
+      "to": "db:client_notifications",
       "type": "db-write",
-      "label": "notification_log"
+      "label": "client_notifications"
     },
     {
       "from": "services/notifications/order.js",
@@ -107225,6 +107970,90 @@
       "label": "market"
     },
     {
+      "from": "services/relay-order-task-leases.js",
+      "to": "services/hub-task-leases.js",
+      "type": "depends",
+      "label": "services/hub-task-leases.js"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "services/market-delegation-service.js",
+      "type": "depends",
+      "label": "services/market-delegation-service.js"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "services/g6-local-recipe-scope-guard.js",
+      "type": "depends",
+      "label": "services/g6-local-recipe-scope-guard.js"
+    },
+    {
+      "from": "routes/relay-dashboard.js",
+      "to": "services/relay-order-task-leases.js",
+      "type": "uses",
+      "label": "routes/relay-dashboard.js"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "db:hub_task_leases",
+      "type": "db-read",
+      "label": "hub_task_leases"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "doctrine:coordination_only_no_business_authorization",
+      "type": "doctrine",
+      "label": "coordination_only_no_business_authorization"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "impact:logistics",
+      "type": "impact",
+      "label": "logistics"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "impact:orders",
+      "type": "impact",
+      "label": "orders"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "impact:relay",
+      "type": "impact",
+      "label": "relay"
+    },
+    {
+      "from": "services/relay-order-task-leases.js",
+      "to": "impact:refunds",
+      "type": "impact",
+      "label": "refunds"
+    },
+    {
       "from": "services/relay-parcel-item-reconciliation.js",
       "to": "db",
       "type": "depends",
@@ -107869,6 +108698,12 @@
       "to": "db:hub_scan_label_box_scans",
       "type": "db-read",
       "label": "hub_scan_label_box_scans"
+    },
+    {
+      "from": "services/relay-shipment-receipt.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
     },
     {
       "from": "services/relay-shipment-receipt.js",
@@ -122502,6 +123337,7 @@
         "routes/admin-catalog-workspace.js",
         "routes/admin-sourcing-workspace.js",
         "services/central-authority.js",
+        "services/global-task-leases.js",
         "services/session-capabilities-service.js"
       ]
     },
@@ -128232,6 +129068,7 @@
         "services/hub-opaque-labels.js",
         "services/hub-procurement-dossier.js",
         "services/hub-supplier-receipt-quality.js",
+        "services/hub-task-leases.js",
         "services/operations-workspace.js",
         "services/relay-shipment-receipt.js"
       ]
@@ -128497,6 +129334,7 @@
         "services/economic-cost-commitment-service.js",
         "services/economic-cost-post-actual-service.js",
         "services/economic-cost-reference-service.js",
+        "services/economic-eco-journey.js",
         "services/market-commercial-price-service.js",
         "services/market-cost-attribution-service.js",
         "services/market-local-price-activation-service.js",
@@ -128782,7 +129620,8 @@
         "assignment_memberships",
         "membership_capabilities",
         "assignment_capability_ceiling",
-        "dashboard_global_access_grants"
+        "dashboard_global_access_grants",
+        "international_shipments"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -128803,6 +129642,7 @@
         "db:assignment_capability_ceiling",
         "db:assignment_memberships",
         "db:dashboard_global_access_grants",
+        "db:international_shipments",
         "db:market_operating_assignments",
         "db:markets",
         "db:membership_capabilities",
@@ -129549,7 +130389,9 @@
       "ownedFiles": [],
       "dbRead": [
         "orders",
-        "users"
+        "users",
+        "relais",
+        "markets"
       ],
       "dbWrite": [
         "order_status_history",
@@ -129613,12 +130455,14 @@
         "db:assignment_memberships",
         "db:incidents",
         "db:market_operating_assignments",
+        "db:markets",
         "db:membership_capabilities",
         "db:operator_market_scopes",
         "db:operator_market_scopes (revocations)",
         "db:order_status_history",
         "db:orders",
         "db:recipients",
+        "db:relais",
         "db:scan_events",
         "db:scans",
         "db:sms_log",
@@ -132572,7 +133416,11 @@
         "recipients",
         "refunds",
         "refund_execution_intents",
-        "users"
+        "users",
+        "purchase_orders",
+        "purchase_lines",
+        "order_items",
+        "purchase_order_authorizations"
       ],
       "dbWrite": [
         "order_status_history",
@@ -132607,8 +133455,12 @@
       ],
       "mustCheck": [
         "bootstrap/api-routes.js",
+        "db:order_items",
         "db:order_status_history",
         "db:orders",
+        "db:purchase_lines",
+        "db:purchase_order_authorizations",
+        "db:purchase_orders",
         "db:recipients",
         "db:refund_execution_intents",
         "db:refunds",
@@ -134029,6 +134881,7 @@
         "middleware/require-market-delegated-role.js",
         "services/live-projection.js",
         "services/relay-dashboard-queries.js",
+        "services/relay-order-task-leases.js",
         "services/relay-product-return-intake-service.js",
         "services/relay-return-compensation-service.js",
         "services/relay-return-request-service.js",
@@ -134921,7 +135774,8 @@
       "directDependsOn": [
         "db.js",
         "services/signal-admin-service.js",
-        "services/signal-service.js"
+        "services/signal-service.js",
+        "utils/currency.js"
       ],
       "directUsedBy": [
         "routes/admin-action-center.js"
@@ -134933,7 +135787,9 @@
         "parcels",
         "cash_collections",
         "supplier_execution_payments",
-        "disputes"
+        "disputes",
+        "markets",
+        "currency_parities"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -134953,7 +135809,9 @@
       ],
       "mustCheck": [
         "db:cash_collections",
+        "db:currency_parities",
         "db:disputes",
+        "db:markets",
         "db:orders",
         "db:parcels",
         "db:products",
@@ -134970,7 +135828,8 @@
         "impact:purchasing",
         "routes/admin-action-center.js",
         "services/signal-admin-service.js",
-        "services/signal-service.js"
+        "services/signal-service.js",
+        "utils/currency.js"
       ]
     },
     "services/admin-order-refund.js": {
@@ -135156,7 +136015,6 @@
         "services/notifications/internals.js",
         "services/notifications/loyalty.js",
         "services/notifications/misc.js",
-        "services/notifications/order.js",
         "services/notifications/otp-auth.js",
         "services/notifications/parcel.js",
         "utils/logger.js",
@@ -136464,7 +137322,8 @@
         "products",
         "markets",
         "catalog_media",
-        "sourcing_candidates"
+        "sourcing_candidates",
+        "catalog_product_sale_holds"
       ],
       "dbWrite": [
         "product_market_exposure"
@@ -136481,6 +137340,7 @@
       ],
       "mustCheck": [
         "db:catalog_media",
+        "db:catalog_product_sale_holds",
         "db:markets",
         "db:product_market_exposure",
         "db:products",
@@ -138325,6 +139185,7 @@
         "routes/admin/demo-order-flow.js",
         "routes/client-notifications.js",
         "routes/client-requests.js",
+        "services/notifications/order.js",
         "services/order-status-machine.js",
         "services/purchasing-line-anomaly.js"
       ]
@@ -140868,6 +141729,7 @@
         "transaction_documents",
         "orders",
         "markets",
+        "users",
         "notification_log",
         "client_notifications"
       ],
@@ -140891,6 +141753,7 @@
         "db:notification_log",
         "db:orders",
         "db:transaction_documents",
+        "db:users",
         "doctrine:market_scope_server_resolved",
         "doctrine:private_documents",
         "doctrine:read_only_projection",
@@ -141475,7 +142338,8 @@
         "order_item_real_cost_allocations",
         "economic_group_period_closures",
         "economic_risk_cost_events",
-        "economic_risk_watermark_events"
+        "economic_risk_watermark_events",
+        "market_delegation_audit"
       ],
       "dbWrite": [
         "economic_group_period_closures"
@@ -141515,6 +142379,7 @@
         "db:international_shipment_hub_units",
         "db:international_shipment_relay_receipts",
         "db:international_shipments",
+        "db:market_delegation_audit",
         "db:markets",
         "db:order_item_real_cost_allocations",
         "db:order_items",
@@ -141759,6 +142624,7 @@
         "routes/admin-pricing-workspace.js",
         "services/economic-cost-center-read-model.js",
         "services/economic-cost-write-authority.js",
+        "services/economic-eco-journey.js",
         "services/market-control-plane.js",
         "services/market-delegation-service.js",
         "services/market-provisioning-service.js",
@@ -141830,6 +142696,66 @@
         "services/economic-cost-post-actual-service.js",
         "services/economic-cost-reference-service.js",
         "services/market-delegation-service.js"
+      ]
+    },
+    "services/economic-eco-journey.js": {
+      "role": "economic-eco-journey-read-model",
+      "domain": "economic-engine",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db",
+        "services/pricing-market-decision-policy.js",
+        "services/economic-cost-reference-service.js"
+      ],
+      "directUsedBy": [
+        "routes/admin-pricing-workspace.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "economic_cost_centers",
+        "economic_cost_posts",
+        "economic_cost_budget_revisions",
+        "economic_cost_commitments",
+        "market_delegation_audit",
+        "markets",
+        "market_eco_step_validations",
+        "pricing_market_decision_policy_events"
+      ],
+      "dbWrite": [
+        "market_eco_step_validations"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "eco_journey_is_projection_of_existing_truths",
+        "no_second_policy_engine",
+        "no_fabricated_economic_result"
+      ],
+      "impactAreas": [
+        "economic-engine",
+        "pricing",
+        "market-provisioning"
+      ],
+      "mustCheck": [
+        "db:economic_cost_budget_revisions",
+        "db:economic_cost_centers",
+        "db:economic_cost_commitments",
+        "db:economic_cost_posts",
+        "db:market_delegation_audit",
+        "db:market_eco_step_validations",
+        "db:markets",
+        "db:pricing_market_decision_policy_events",
+        "doctrine:eco_journey_is_projection_of_existing_truths",
+        "doctrine:no_fabricated_economic_result",
+        "doctrine:no_second_policy_engine",
+        "impact:economic-engine",
+        "impact:market-provisioning",
+        "impact:pricing",
+        "routes/admin-pricing-workspace.js",
+        "services/economic-cost-reference-service.js",
+        "services/pricing-market-decision-policy.js"
       ]
     },
     "services/economic-engine-queries.js": {
@@ -142983,7 +143909,8 @@
         "impact:checkout",
         "impact:purchasing",
         "impact:recette",
-        "impact:safety"
+        "impact:safety",
+        "services/relay-order-task-leases.js"
       ]
     },
     "services/g6-recipe-po-cancel-service.js": {
@@ -143130,6 +144057,57 @@
         "impact:sourcing",
         "routes/admin/users.js",
         "services/sourcing-global-access-admin.js"
+      ]
+    },
+    "services/global-task-leases.js": {
+      "role": "global-task-leases",
+      "domain": "logistics",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": "Périmètre global Finance/Sourcing et réservation du dossier par acteur habilité.",
+      "directDependsOn": [
+        "services/hub-task-leases.js",
+        "middleware/require-sourcing-global-authority.js",
+        "services/supplier-payment-settlement-service.js",
+        "services/sourcing-qualified-continuity-write.js"
+      ],
+      "directUsedBy": [
+        "services/supplier-payment-settlement-service.js",
+        "services/sourcing-qualified-continuity-write.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "dashboard_global_access_grants",
+        "users",
+        "supplier_execution_payments",
+        "suppliers",
+        "hub_task_leases"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "coordination_only_no_business_authorization"
+      ],
+      "impactAreas": [
+        "finance",
+        "sourcing",
+        "logistics"
+      ],
+      "mustCheck": [
+        "db:dashboard_global_access_grants",
+        "db:hub_task_leases",
+        "db:supplier_execution_payments",
+        "db:suppliers",
+        "db:users",
+        "doctrine:coordination_only_no_business_authorization",
+        "impact:finance",
+        "impact:logistics",
+        "impact:sourcing",
+        "middleware/require-sourcing-global-authority.js",
+        "services/hub-task-leases.js",
+        "services/sourcing-qualified-continuity-write.js",
+        "services/supplier-payment-settlement-service.js"
       ]
     },
     "services/golden-checkout-thread.js": {
@@ -144639,6 +145617,78 @@
         "services/hub-reception-quality-plan.js"
       ]
     },
+    "services/hub-task-leases.js": {
+      "role": "hub-task-leases",
+      "domain": "logistics",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": "Coordination des postes par réservation expirante, sans preuve physique ni autorité métier.",
+      "directDependsOn": [],
+      "directUsedBy": [
+        "routes/admin-operations-workspace.js",
+        "services/purchasing-engagement-service.js",
+        "services/global-task-leases.js",
+        "services/relay-order-task-leases.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "supplier_execution_payments",
+        "suppliers",
+        "orders",
+        "international_shipments",
+        "relais",
+        "international_shipment_hub_units",
+        "hub_physical_units",
+        "hub_box_effective_placements",
+        "hub_purchase_allocations",
+        "purchase_orders",
+        "markets",
+        "users",
+        "hub_task_leases"
+      ],
+      "dbWrite": [
+        "hub_task_leases",
+        "hub_task_lease_events"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "coordination_only_no_business_authorization"
+      ],
+      "impactAreas": [
+        "hub",
+        "purchasing",
+        "logistics",
+        "finance",
+        "sourcing"
+      ],
+      "mustCheck": [
+        "db:hub_box_effective_placements",
+        "db:hub_physical_units",
+        "db:hub_purchase_allocations",
+        "db:hub_task_lease_events",
+        "db:hub_task_leases",
+        "db:international_shipment_hub_units",
+        "db:international_shipments",
+        "db:markets",
+        "db:orders",
+        "db:purchase_orders",
+        "db:relais",
+        "db:supplier_execution_payments",
+        "db:suppliers",
+        "db:users",
+        "doctrine:coordination_only_no_business_authorization",
+        "impact:finance",
+        "impact:hub",
+        "impact:logistics",
+        "impact:purchasing",
+        "impact:sourcing",
+        "routes/admin-operations-workspace.js",
+        "services/global-task-leases.js",
+        "services/purchasing-engagement-service.js",
+        "services/relay-order-task-leases.js"
+      ]
+    },
     "services/hub-v1-fixture-checkout-guard.js": {
       "role": "hub-v1-fixture-checkout-guard",
       "domain": "orders",
@@ -145904,7 +146954,10 @@
         "local_stock",
         "local_stock_allocations",
         "products",
-        "markets"
+        "markets",
+        "orders",
+        "order_items",
+        "parcel_items"
       ],
       "dbWrite": [
         "local_stock",
@@ -145922,6 +146975,9 @@
         "db:local_stock",
         "db:local_stock_allocations",
         "db:markets",
+        "db:order_items",
+        "db:orders",
+        "db:parcel_items",
         "db:products",
         "doctrine:docs/doctrine/DOCTRINE_FULFILLMENT_MIXTE.md ;",
         "impact:local-stock",
@@ -146765,7 +147821,12 @@
         "routes/market-delegation-local-offer.js"
       ],
       "ownedFiles": [],
-      "dbRead": [],
+      "dbRead": [
+        "market_delegation_audit",
+        "physical_offers",
+        "product_skus",
+        "products"
+      ],
       "dbWrite": [],
       "dbWriteVia": [
         {
@@ -146795,6 +147856,8 @@
       "mustCheck": [
         "db:market_delegation_audit",
         "db:physical_offers",
+        "db:product_skus",
+        "db:products",
         "db:services",
         "doctrine:client_market_id_never_authority",
         "doctrine:local_offer_authority_is_capability_based",
@@ -147252,7 +148315,8 @@
         "services/market-payment-account-service.js",
         "services/market-provisioning-service.js",
         "services/market-transport-sale-rate-command.js",
-        "services/relay-dashboard-queries.js"
+        "services/relay-dashboard-queries.js",
+        "services/relay-order-task-leases.js"
       ]
     },
     "services/market-delegation-settlement-service.js": {
@@ -149138,9 +150202,7 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
-        "db.js",
-        "services/authkey-client.js",
-        "services/notifications/internals.js"
+        "services/client-notification-service.js"
       ],
       "directUsedBy": [
         "services/notification-service.js"
@@ -149153,7 +150215,7 @@
         "users"
       ],
       "dbWrite": [
-        "notification_log"
+        "client_notifications"
       ],
       "dbWriteVia": [],
       "doctrines": [
@@ -149167,7 +150229,7 @@
         "whatsapp"
       ],
       "mustCheck": [
-        "db:notification_log",
+        "db:client_notifications",
         "db:orders",
         "db:recipients",
         "db:relais",
@@ -149178,7 +150240,7 @@
         "impact:customer-support",
         "impact:orders",
         "impact:whatsapp",
-        "services/authkey-client.js",
+        "services/client-notification-service.js",
         "services/notification-service.js",
         "services/notifications/internals.js",
         "services/notifications/relay-location.js"
@@ -153306,6 +154368,7 @@
         "impact:pricing",
         "routes/admin-pricing-workspace.js",
         "services/cost-allocation/product-margin-steering.js",
+        "services/economic-eco-journey.js",
         "services/economic-sku-rail-selection.js",
         "services/market-delegation-performance-service.js",
         "services/market-local-price-activation-service.js",
@@ -155171,6 +156234,7 @@
         "routes/purchasing.js",
         "services/hub-authorization-service.js",
         "services/hub-reference.js",
+        "services/hub-task-leases.js",
         "services/notification-service.js",
         "services/procurement-execution-context.js",
         "services/purchase-line-snapshot.js",
@@ -156412,6 +157476,57 @@
         "utils/logger.js"
       ]
     },
+    "services/relay-order-task-leases.js": {
+      "role": "relay-order-task-leases",
+      "domain": "logistics",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": "Coordination cash/SAV limitée à la commande du relais affecté et au périmètre autorisé.",
+      "directDependsOn": [
+        "services/hub-task-leases.js",
+        "services/market-delegation-service.js",
+        "services/g6-local-recipe-scope-guard.js"
+      ],
+      "directUsedBy": [
+        "routes/relay-dashboard.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "orders",
+        "users",
+        "relais",
+        "markets",
+        "hub_task_leases"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "coordination_only_no_business_authorization"
+      ],
+      "impactAreas": [
+        "logistics",
+        "orders",
+        "relay",
+        "refunds"
+      ],
+      "mustCheck": [
+        "db:hub_task_leases",
+        "db:markets",
+        "db:orders",
+        "db:relais",
+        "db:users",
+        "doctrine:coordination_only_no_business_authorization",
+        "impact:logistics",
+        "impact:orders",
+        "impact:refunds",
+        "impact:relay",
+        "routes/relay-dashboard.js",
+        "services/g6-local-recipe-scope-guard.js",
+        "services/hub-task-leases.js",
+        "services/market-delegation-service.js"
+      ]
+    },
     "services/relay-parcel-item-reconciliation.js": {
       "role": "relay-parcel-item-reconciliation",
       "domain": "logistics",
@@ -156706,7 +157821,8 @@
         "parcels",
         "order_delivery_waves",
         "hub_scan_labels",
-        "hub_scan_label_box_scans"
+        "hub_scan_label_box_scans",
+        "users"
       ],
       "dbWrite": [
         "international_shipment_relay_receipts",
@@ -156752,6 +157868,7 @@
         "db:parcels",
         "db:products",
         "db:relais",
+        "db:users",
         "doctrine:market_scope_server_owned",
         "doctrine:no_status_deduced_from_hub_or_admin",
         "doctrine:relay_reception_attested_by_relay",
@@ -159767,6 +160884,7 @@
         "db:suppliers",
         "impact:purchasing",
         "impact:sourcing",
+        "services/global-task-leases.js",
         "services/sourcing-human-supplier-qualification.js"
       ]
     },
@@ -160678,7 +161796,8 @@
         "impact:economic-engine",
         "impact:purchasing",
         "routes/purchasing.js",
-        "services/cost-allocation/canonical-margin-writer.js"
+        "services/cost-allocation/canonical-margin-writer.js",
+        "services/global-task-leases.js"
       ]
     },
     "services/supplier-payment-state.js": {
@@ -164059,6 +165178,7 @@
         "doctrine:GAP_ANALYSIS_CURRENCY_BOUNDARY.md — FREEZE FINAL 22-08-2026.",
         "impact:economic-engine",
         "impact:market",
+        "services/action-center-workspace.js",
         "services/cash-deposit-service.js",
         "services/dashboard-metrics/market-currency.js",
         "services/fx-authority.js",
@@ -165426,21 +166546,6 @@
       ]
     },
     {
-      "table": "notification_log",
-      "writerCount": 9,
-      "writers": [
-        "services/notification-service.js",
-        "services/notifications/internals.js",
-        "services/notifications/loyalty.js",
-        "services/notifications/misc.js",
-        "services/notifications/notification-service.js",
-        "services/notifications/order.js",
-        "services/notifications/otp-auth.js",
-        "services/notifications/parcel.js",
-        "services/simulator/state-advancer.js"
-      ]
-    },
-    {
       "table": "order_items",
       "writerCount": 9,
       "writers": [
@@ -165467,6 +166572,20 @@
         "services/purchasing-line-anomaly.js",
         "services/relay-shipment-receipt.js",
         "services/supplier-shortage-service.js"
+      ]
+    },
+    {
+      "table": "notification_log",
+      "writerCount": 8,
+      "writers": [
+        "services/notification-service.js",
+        "services/notifications/internals.js",
+        "services/notifications/loyalty.js",
+        "services/notifications/misc.js",
+        "services/notifications/notification-service.js",
+        "services/notifications/otp-auth.js",
+        "services/notifications/parcel.js",
+        "services/simulator/state-advancer.js"
       ]
     },
     {
@@ -165725,6 +166844,16 @@
       ]
     },
     {
+      "table": "client_notifications",
+      "writerCount": 4,
+      "writers": [
+        "routes/client-notifications.js",
+        "services/client-notification-service.js",
+        "services/notifications/order.js",
+        "services/purchasing-line-anomaly.js"
+      ]
+    },
+    {
       "table": "finance_operation_closures",
       "writerCount": 4,
       "writers": [
@@ -165829,15 +166958,6 @@
         "bootstrap/startup-migrations.js",
         "services/economic-engine-queries.js",
         "services/market-structure-charge-reference.js"
-      ]
-    },
-    {
-      "table": "client_notifications",
-      "writerCount": 3,
-      "writers": [
-        "routes/client-notifications.js",
-        "services/client-notification-service.js",
-        "services/purchasing-line-anomaly.js"
       ]
     },
     {
@@ -169652,6 +170772,12 @@
       "label": "db.js"
     },
     {
+      "from": "services/economic-eco-journey.js",
+      "to": "db",
+      "type": "depends",
+      "label": "db"
+    },
+    {
       "from": "services/economic-engine-queries.js",
       "to": "db.js",
       "type": "depends",
@@ -170520,12 +171646,6 @@
       "to": "services/notifications/notification-service.js",
       "type": "uses",
       "label": "reminders"
-    },
-    {
-      "from": "services/notifications/order.js",
-      "to": "db.js",
-      "type": "depends",
-      "label": "db.js"
     },
     {
       "from": "services/notifications/parcel.js",

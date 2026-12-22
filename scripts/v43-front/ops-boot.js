@@ -12,13 +12,22 @@
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43OpsViews.render(main, state, filter);
+    if(window.parent!==window&&state.scopes?.includes(state.market))window.parent.postMessage({type:'km-v43-ops-market',market:state.market},location.origin);
   };
   try {
-    state = await window.V43OpsAdapter.load(fetchJson, {});
+    const requested=window.parent!==window&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search||'').get('v44_scope'):null;
+    state = await window.V43OpsAdapter.load(fetchJson, /^[A-Z]{2}$/.test(requested||'')?{market:requested}:{});
     if (state.denied) { denied(); return; }
     draw();
     document.addEventListener('click', async ev => {
-      if (busy) return;
+      if (busy || !state || state.denied) return;
+      const order=ev.target.closest?.('[data-ops-order-ref]');
+      if(order){
+        const reference=order.dataset.opsOrderRef;
+        if(main.contains(order)&&window.parent!==window&&window.V43OpsViews.canOpenOrder(state,reference))
+          window.parent.postMessage({type:'km-v43-order-open',reference,orderMarket:state.market},location.origin);
+        return;
+      }
       const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
       if (nav) { window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin); return; }
       const sel = ev.target.closest && ev.target.closest('[data-ops-phase]');
@@ -32,6 +41,9 @@
           const keys = phase ? [phase] : ref.phases().map(p => p[0]).filter(k => p_has(ref, k) && typeof E.count(k, health) === 'number' && E.count(k, health) > 0);
           state = await window.V43OpsAdapter.loadDrill(fetchJson, state, phase, health, keys);
         } else state = { ...state, drill: null };
+        draw();
+      } catch {
+        state={...state,drill:{phase,health,rows:[],total:null}};
         draw();
       } finally { busy = false; }
     });
