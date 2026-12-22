@@ -363,7 +363,7 @@
     "marche",
     "Le responsable de marché",
     "Il pilote son pays : produits proposés, prix, relais, équipe et résultats.",
-    "Tout le back-office de son marché",
+    "Tout le back-office de son marché. Pour vous exercer : menu « Jouer ma recette »",
     [
      "Choisir les produits visibles et décider les prix de son pays.",
      "Suivre les commandes, les alertes et les retards.",

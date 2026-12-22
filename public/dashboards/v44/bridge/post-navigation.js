@@ -303,6 +303,12 @@
         section.setAttribute('role','group');section.setAttribute('aria-label','Découvrir Komerce');
         const caption=doc.createElement('div');caption.className='v44-post-sidebar-title';caption.textContent='Découvrir Komerce';
         section.append(caption);
+        if (role==='market_operator' && contract.openAssistant) {
+          const play=doc.createElement('button');
+          play.type='button';play.dataset.v44PlayRecipe='';play.textContent='Jouer ma recette';
+          play.addEventListener('click',()=>contract.openAssistant());
+          section.append(play);
+        }
         for (const [id,text] of partnerJourneys) {
           const link=doc.createElement('a');
           link.dataset.v44GuidedRecipe=id;
