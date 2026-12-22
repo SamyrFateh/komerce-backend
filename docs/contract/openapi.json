@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 0,
-    "total_routes": 922,
+    "total_routes": 925,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -4223,9 +4223,6 @@
               }
             }
           },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          },
           "201": {
             "description": "Succès",
             "content": {
@@ -4365,6 +4362,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
           }
         }
       },
@@ -11349,6 +11349,156 @@
         }
       }
     },
+    "/api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease",
+        "x-route-file": "routes/admin-shipping-customs-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservations de travail visibles pour le périmètre serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-contract-status": "service-read",
+                  "required": [
+                    "lease"
+                  ],
+                  "properties": {
+                    "lease": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "owner": {
+                              "type": "string"
+                            },
+                            "expires_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "mine": {
+                              "type": "boolean"
+                            },
+                            "market": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string"
+                            },
+                            "resource": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "owner",
+                            "expires_at",
+                            "mine",
+                            "market",
+                            "kind",
+                            "resource"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease",
+        "x-route-file": "routes/admin-shipping-customs-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservation modifiée, sans geste métier implicite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "mine",
+                        "expires_at"
+                      ],
+                      "properties": {
+                        "mine": {
+                          "const": true
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "released"
+                      ],
+                      "properties": {
+                        "released": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/admin/workspaces/shipping-customs/market/{marketCode}/international": {
       "get": {
         "summary": "GET /api/admin/workspaces/shipping-customs/market/{marketCode}/international",
@@ -11653,156 +11803,6 @@
                     }
                   },
                   "x-contract-status": "service-read"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      }
-    },
-    "/api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease": {
-      "get": {
-        "summary": "GET /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease",
-        "x-route-file": "routes/admin-shipping-customs-workspace.js",
-        "parameters": [
-          {
-            "name": "marketCode",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "reference",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Réservations de travail visibles pour le périmètre serveur",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "x-contract-status": "service-read",
-                  "required": [
-                    "lease"
-                  ],
-                  "properties": {
-                    "lease": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "owner": {
-                              "type": "string"
-                            },
-                            "expires_at": {
-                              "type": "string",
-                              "format": "date-time"
-                            },
-                            "mine": {
-                              "type": "boolean"
-                            },
-                            "market": {
-                              "type": "string"
-                            },
-                            "kind": {
-                              "type": "string"
-                            },
-                            "resource": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "owner",
-                            "expires_at",
-                            "mine",
-                            "market",
-                            "kind",
-                            "resource"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      },
-      "post": {
-        "summary": "POST /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease",
-        "x-route-file": "routes/admin-shipping-customs-workspace.js",
-        "parameters": [
-          {
-            "name": "marketCode",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "reference",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Réservation modifiée, sans geste métier implicite",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "service-read",
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "required": [
-                        "mine",
-                        "expires_at"
-                      ],
-                      "properties": {
-                        "mine": {
-                          "const": true
-                        },
-                        "expires_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      }
-                    },
-                    {
-                      "type": "object",
-                      "required": [
-                        "released"
-                      ],
-                      "properties": {
-                        "released": {
-                          "type": "boolean"
-                        }
-                      }
-                    }
-                  ]
                 }
               }
             }
@@ -16932,6 +16932,55 @@
         }
       }
     },
+    "/api/admin/workspaces/sourcing/candidate-registry": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/sourcing/candidate-registry",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "scope": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "state": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "offset": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "limit": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "has_more": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "candidates": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/admin/workspaces/sourcing/catalog-suppliers": {
       "get": {
         "summary": "GET /api/admin/workspaces/sourcing/catalog-suppliers",
@@ -19270,97 +19319,6 @@
         }
       }
     },
-    "/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}": {
-      "get": {
-        "summary": "GET /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}",
-        "x-route-file": "routes/admin-sourcing-workspace.js",
-        "parameters": [
-          {
-            "name": "productRef",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "sku",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "service-read",
-                  "description": "Champs observés (source: service-read)",
-                  "type": "object",
-                  "properties": {
-                    "approved_current_observation": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "product_ref": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "sku": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "supplier_unit_ref": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "policy": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "observed_at": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "purchase_price": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "currency": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "stock_available": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "review_token": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "candidate_verdict": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "continuity": {
-                      "type": "string",
-                      "x-observed": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      }
-    },
     "/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/task-lease": {
       "get": {
         "summary": "GET /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/task-lease",
@@ -19489,6 +19447,97 @@
                       }
                     }
                   ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "approved_current_observation": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "product_ref": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "sku": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "supplier_unit_ref": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "policy": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "observed_at": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "purchase_price": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "stock_available": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "review_token": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "candidate_verdict": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "continuity": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
                 }
               }
             }
@@ -20619,6 +20668,73 @@
         }
       }
     },
+    "/api/admin/workspaces/pricing/market/{marketCode}/eco-journey": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/pricing/market/{marketCode}/eco-journey",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "market_code": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "steps": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "progress": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "next_action": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "availability": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "cost_centers": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "activation_control": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "evidence": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/admin/workspaces/pricing/market/{marketCode}/decision-policy/history": {
       "get": {
         "summary": "GET /api/admin/workspaces/pricing/market/{marketCode}/decision-policy/history",
@@ -20648,6 +20764,53 @@
                       "x-observed": true
                     },
                     "policies": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/market/{marketCode}/eco-validations": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/pricing/market/{marketCode}/eco-validations",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "action": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "result": {
                       "type": "string",
                       "x-observed": true
                     }
@@ -27172,7 +27335,7 @@
     "/api/admin/users/catalog-access": {
       "get": {
         "summary": "GET /api/admin/users/catalog-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "responses": {
           "200": {
             "description": "Succès",
@@ -27255,7 +27418,7 @@
     "/api/admin/users/{id}/catalog-access": {
       "post": {
         "summary": "POST /api/admin/users/{id}/catalog-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "parameters": [
           {
             "name": "id",
@@ -27324,7 +27487,7 @@
       },
       "delete": {
         "summary": "DELETE /api/admin/users/{id}/catalog-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "parameters": [
           {
             "name": "id",
@@ -27395,7 +27558,7 @@
     "/api/admin/users/dashboard-access": {
       "get": {
         "summary": "GET /api/admin/users/dashboard-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "responses": {
           "200": {
             "description": "Succès",
@@ -27478,7 +27641,7 @@
     "/api/admin/users/{id}/dashboard-access": {
       "post": {
         "summary": "POST /api/admin/users/{id}/dashboard-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "parameters": [
           {
             "name": "id",
@@ -27547,7 +27710,7 @@
       },
       "delete": {
         "summary": "DELETE /api/admin/users/{id}/dashboard-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "parameters": [
           {
             "name": "id",
@@ -27618,7 +27781,7 @@
     "/api/admin/users/decision-signal-access": {
       "get": {
         "summary": "GET /api/admin/users/decision-signal-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "responses": {
           "200": {
             "description": "Succès",
@@ -27701,7 +27864,7 @@
     "/api/admin/users/{id}/decision-signal-access": {
       "post": {
         "summary": "POST /api/admin/users/{id}/decision-signal-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "parameters": [
           {
             "name": "id",
@@ -27770,7 +27933,7 @@
       },
       "delete": {
         "summary": "DELETE /api/admin/users/{id}/decision-signal-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "parameters": [
           {
             "name": "id",
@@ -27841,7 +28004,7 @@
     "/api/admin/users/pricing-access": {
       "get": {
         "summary": "GET /api/admin/users/pricing-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "responses": {
           "200": {
             "description": "Succès",
@@ -27924,7 +28087,7 @@
     "/api/admin/users/{id}/pricing-access": {
       "post": {
         "summary": "POST /api/admin/users/{id}/pricing-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "parameters": [
           {
             "name": "id",
@@ -27993,7 +28156,7 @@
       },
       "delete": {
         "summary": "DELETE /api/admin/users/{id}/pricing-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "parameters": [
           {
             "name": "id",
@@ -28064,7 +28227,7 @@
     "/api/admin/users/sourcing-access": {
       "get": {
         "summary": "GET /api/admin/users/sourcing-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "responses": {
           "200": {
             "description": "Succès",
@@ -28148,7 +28311,7 @@
     "/api/admin/users/{id}/sourcing-access": {
       "post": {
         "summary": "POST /api/admin/users/{id}/sourcing-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "parameters": [
           {
             "name": "id",
@@ -28217,7 +28380,7 @@
       },
       "delete": {
         "summary": "DELETE /api/admin/users/{id}/sourcing-access",
-        "x-route-file": "routes/admin/catalog-approval.js",
+        "x-route-file": "routes/admin/users.js",
         "parameters": [
           {
             "name": "id",
@@ -33716,6 +33879,90 @@
                   "type": "object",
                   "properties": {
                     "incidents": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/relay/tracking": {
+      "get": {
+        "summary": "GET /api/relay/tracking",
+        "x-route-file": "routes/relay-dashboard.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "test",
+                  "description": "Champs observés (source: test)",
+                  "type": "object",
+                  "properties": {
+                    "orders": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "limit": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "offset": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "has_more": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/relay/tracking/{id}/identity": {
+      "post": {
+        "summary": "POST /api/relay/tracking/{id}/identity",
+        "x-route-file": "routes/relay-dashboard.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "test",
+                  "description": "Champs observés (source: test)",
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "phone": {
                       "type": "string",
                       "x-observed": true
                     }
@@ -46952,6 +47199,128 @@
         }
       }
     },
+    "/api/purchasing/supplier-payments/{payment_id}/task-lease": {
+      "get": {
+        "summary": "GET /api/purchasing/supplier-payments/{payment_id}/task-lease",
+        "x-route-file": "routes/purchasing.js",
+        "parameters": [
+          {
+            "name": "payment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservations de travail visibles pour le périmètre serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-contract-status": "service-read",
+                  "required": [
+                    "lease"
+                  ],
+                  "properties": {
+                    "lease": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "owner": {
+                              "type": "string"
+                            },
+                            "expires_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "mine": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "owner",
+                            "expires_at",
+                            "mine"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/purchasing/supplier-payments/{payment_id}/task-lease",
+        "x-route-file": "routes/purchasing.js",
+        "parameters": [
+          {
+            "name": "payment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réservation modifiée, sans geste métier implicite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "mine",
+                        "expires_at"
+                      ],
+                      "properties": {
+                        "mine": {
+                          "const": true
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "released"
+                      ],
+                      "properties": {
+                        "released": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/purchasing/supplier-payments/finance-queue": {
       "get": {
         "summary": "GET /api/purchasing/supplier-payments/finance-queue",
@@ -47104,128 +47473,6 @@
                       "x-observed": true
                     }
                   }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      }
-    },
-    "/api/purchasing/supplier-payments/{payment_id}/task-lease": {
-      "get": {
-        "summary": "GET /api/purchasing/supplier-payments/{payment_id}/task-lease",
-        "x-route-file": "routes/purchasing.js",
-        "parameters": [
-          {
-            "name": "payment_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Réservations de travail visibles pour le périmètre serveur",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "x-contract-status": "service-read",
-                  "required": [
-                    "lease"
-                  ],
-                  "properties": {
-                    "lease": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "owner": {
-                              "type": "string"
-                            },
-                            "expires_at": {
-                              "type": "string",
-                              "format": "date-time"
-                            },
-                            "mine": {
-                              "type": "boolean"
-                            }
-                          },
-                          "required": [
-                            "owner",
-                            "expires_at",
-                            "mine"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      },
-      "post": {
-        "summary": "POST /api/purchasing/supplier-payments/{payment_id}/task-lease",
-        "x-route-file": "routes/purchasing.js",
-        "parameters": [
-          {
-            "name": "payment_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Réservation modifiée, sans geste métier implicite",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "service-read",
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "required": [
-                        "mine",
-                        "expires_at"
-                      ],
-                      "properties": {
-                        "mine": {
-                          "const": true
-                        },
-                        "expires_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      }
-                    },
-                    {
-                      "type": "object",
-                      "required": [
-                        "released"
-                      ],
-                      "properties": {
-                        "released": {
-                          "type": "boolean"
-                        }
-                      }
-                    }
-                  ]
                 }
               }
             }
@@ -50461,6 +50708,78 @@
             "description": "Too Many Requests — rate limit exceeded"
           }
         }
+      },
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/local-offer/physical-offers",
+        "x-route-file": "routes/market-delegation-local-offer.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "replayed": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "physical_offer": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Offre physique créée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-contract-status": "route-read",
+                  "required": [
+                    "success",
+                    "replayed",
+                    "physical_offer"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "replayed": {
+                      "const": false
+                    },
+                    "physical_offer": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
       }
     },
     "/api/market-delegation/markets/{marketCode}/local-offer/physical-offers/{physicalOfferId}": {
@@ -53024,90 +53343,6 @@
                   "type": "object",
                   "properties": {
                     "config": {
-                      "type": "string",
-                      "x-observed": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      }
-    },
-    "/api/relay/tracking": {
-      "get": {
-        "summary": "GET /api/relay/tracking",
-        "x-route-file": "routes/relay-dashboard.js",
-        "responses": {
-          "200": {
-            "description": "Succès",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "test",
-                  "description": "Champs observés (source: test)",
-                  "type": "object",
-                  "properties": {
-                    "orders": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "limit": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "offset": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "has_more": {
-                      "type": "string",
-                      "x-observed": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      }
-    },
-    "/api/relay/tracking/{id}/identity": {
-      "post": {
-        "summary": "POST /api/relay/tracking/{id}/identity",
-        "x-route-file": "routes/relay-dashboard.js",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "test",
-                  "description": "Champs observés (source: test)",
-                  "type": "object",
-                  "properties": {
-                    "name": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "phone": {
                       "type": "string",
                       "x-observed": true
                     }

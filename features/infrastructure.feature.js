@@ -98,6 +98,7 @@ module.exports = {
       'migrations/228_outbox_events_foundation.sql',
     ],
     scripts: [
+      'governance/business-graph-warning-semantics.js',
       'scripts/recette/staging-e2e-provision.js',
       'scripts/v43-finance-terminal-pg-proof.js',
       'scripts/recette/staging-chromium-credentials-preflight.js',

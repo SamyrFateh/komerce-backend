@@ -24,6 +24,13 @@ Total output lines: 292
 **Responsable : Opus.** Demande du propriétaire. Lien dans le groupe Pilotage, vers le lecteur de recette existant (Commandes), pour l'admin central et les responsables de marché détenant `operations.read`. Aucun droit, route ou geste ajouté ; absent des autres postes et du mobile.
 - **Prochaine action :** contrôler comptes, droits et un produit achetable par marché sur le staging avant d'inviter les partenaires.
 
+## Debt Zero V44 D1–D3 — 23/12/2026 (GPT, finalisation Opus)
+
+**Responsable : Opus pour D1–D3, GPT auteur.** Branche `gpt/v44-debt-zero`, partie de `main` : le travail GPT dans un commit, les écarts résiduels dans un second. Aucun code métier.
+- **Corrigé :** quatre routes de #5858 absentes du contrat, compteur d'inconnues, fichiers propriétaires des accès globaux, trois tests déclarés deux fois, classement de `market-registry.js`.
+- **À savoir :** #5850 est déjà contenue dans `main` par #5858 ; ne pas la fusionner.
+- **Prochaine action :** revue et fusion ; D4–D9 en attente du mandat écrit.
+
 ## Menu partenaire « Découvrir Komerce » — 22/12/2026 (Opus)
 
 **Responsable : Opus.** Demande du propriétaire. Entrée par les postes et métiers (client, responsable de marché, responsable et agent du Hub, transitaire, relais, Finance), puis trois flux à dérouler poste par poste : commande (11 étapes), argent, invendu. Même menu pour le responsable de marché et l'admin. La page « Outils de recette » n'affiche plus la liste Commandes. Remplace le lien « Recette guidée ». Pages en lecture seule ; mêmes droits (`operations.read`). Outils G01–G12 conservés derrière « Outils de recette détaillés ». Absent du menu mobile.

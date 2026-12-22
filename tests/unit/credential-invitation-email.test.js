@@ -1,4 +1,5 @@
 'use strict';
+/** @test-kind unit @test-runner jest @test-requires none */
 const { credentialLink, sendCredentialLink } = require('../../services/credential-invitation-email');
 
 describe('credential invitation delivery', () => {

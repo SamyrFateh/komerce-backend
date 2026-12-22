@@ -365,6 +365,10 @@ const ROUTE_SCHEMA_MAP = [
 // ── 4. Champs de réponse connus (extraits de A2 + tests intégration) ─────────
 // Format : chemin → méthode → { fields: [...], source: 'test|scan|UNKNOWN' }
 const KNOWN_RESPONSES = {
+  // Routes V44 (#5858) absentes du contrat avant sa regeneration.
+  "/api/admin/workspaces/pricing/market/{marketCode}/eco-journey": { get: { fields: ["market_code","steps","progress","next_action","availability","cost_centers","activation_control","evidence"], source: 'service-read' } },
+  "/api/admin/workspaces/pricing/market/{marketCode}/eco-validations": { post: { fields: ["ok","action","result"], source: 'route-read' } },
+  "/api/admin/workspaces/sourcing/candidate-registry": { get: { fields: ["scope","state","offset","limit","has_more","candidates"], source: 'service-read' } },
   // D2r-s: final response contracts.
   "/api/admin/sourcing/candidates/{candidateRef}/restore-source-skus": { post: { fields: ["candidate_ref","product_ref","restored","status"], source: 'service-read' } },
   "/api/admin/workspaces/accounting/market/{marketCode}/journal/{view}(summary|movements|documents|reconciliation)": { get: { fields: [], source: 'service-read' } },
@@ -737,6 +741,7 @@ const KNOWN_RESPONSES = {
     put: { fields: ['success','service'], source: 'route-read' }
   },
   '/api/market-delegation/markets/{marketCode}/local-offer/physical-offers': {
+    post: { fields: ['success','replayed','physical_offer'], source: 'route-read' },
     get: { fields: ['market','assignment_id','actor_capabilities','physical_offers'], source: 'route-read' }
   },
   '/api/market-delegation/markets/{marketCode}/local-offer/physical-offers/{physicalOfferId}': {
@@ -3152,6 +3157,7 @@ if (inventory.length < 150) {
 }
 
 const SUCCESS_STATUS_OVERRIDES = Object.freeze({
+  "POST /api/admin/workspaces/pricing/market/{marketCode}/eco-validations": "201",
   "POST /api/hub-dash/parcels/{id}/reassign-item": "410",
   "POST /api/purchasing/lines/{id}/change-supplier": "201",
   "POST /api/admin/workspaces/operations/market/{marketCode}/bags": "410",
@@ -3596,6 +3602,16 @@ const RESPONSE_OVERRIDES = {
     '404': { description: 'Document introuvable' },
     '503': { description: 'Document temporairement indisponible' },
   },
+  // 200 = rejeu idempotent (schema genere) ; 201 = creation.
+  'POST /api/market-delegation/markets/{marketCode}/local-offer/physical-offers': {
+    '201': {
+      description: 'Offre physique créée',
+      content: { 'application/json': { schema: {
+        type: 'object', 'x-contract-status': 'route-read', required: ['success', 'replayed', 'physical_offer'],
+        properties: { success: { const: true }, replayed: { const: false }, physical_offer: { type: 'object' } },
+      } } },
+    },
+  },
   'POST /api/admin/users/{id}/market-scopes': {
     '201': {
       description: 'Scope marché créé',
@@ -3652,7 +3668,6 @@ for (const ep of inventory) {
   if (params.length) op.parameters = params;
 
   const respSchema = buildResponseSchema(prefix, method);
-  if (respSchema['x-contract-status'] === 'UNKNOWN') unknownCount++;
   const successStatus = SUCCESS_STATUS_OVERRIDES[`${ep.method} ${prefix}`] || '200';
   op.responses = {
     [successStatus]: { description: 'Succès', content: { 'application/json': { schema: respSchema } } },
@@ -3664,6 +3679,8 @@ for (const ep of inventory) {
 
   const overrides = RESPONSE_OVERRIDES[`${ep.method} ${prefix}`];
   if (overrides) Object.assign(op.responses, overrides);
+  // Compter ce qui est ecrit : une reponse remplacee par un override n'est plus inconnue.
+  if (Object.values(op.responses).some(x => x.content?.['application/json']?.schema?.['x-contract-status'] === 'UNKNOWN')) unknownCount++;
 
   openapi.paths[prefix][method] = op;
 }

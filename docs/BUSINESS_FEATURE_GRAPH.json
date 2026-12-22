@@ -1230,6 +1230,20 @@
       {
         "feature": "auth-identity",
         "category": "tests",
+        "declared": "tests/unit/credential-invitation-email.test.js",
+        "resolvedPath": "tests/unit/credential-invitation-email.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "auth-identity",
+        "category": "tests",
+        "declared": "tests/unit/g6-staging-buyer-identity-guard-markets.test.js",
+        "resolvedPath": "tests/unit/g6-staging-buyer-identity-guard-markets.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "auth-identity",
+        "category": "tests",
         "declared": "tests/unit/g6-staging-buyer-scoped-checkout.test.js",
         "resolvedPath": "tests/unit/g6-staging-buyer-scoped-checkout.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -3213,6 +3227,55 @@
         "category": "dash",
         "declared": "dashboards/admin/js/views/SuppliersView.js",
         "resolvedPath": "public/dashboards/admin/js/views/SuppliersView.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/product-360.test.js",
+        "resolvedPath": "tests/unit/product-360.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/catalog-unified-registry.test.js",
+        "resolvedPath": "tests/unit/catalog-unified-registry.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/catalog-media-recovery.test.js",
+        "resolvedPath": "tests/unit/catalog-media-recovery.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/refinery-fr-recheck.test.js",
+        "resolvedPath": "tests/unit/refinery-fr-recheck.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/refinery-worklist.test.js",
+        "resolvedPath": "tests/unit/refinery-worklist.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/catalog-publication-decision-audit.test.js",
+        "resolvedPath": "tests/unit/catalog-publication-decision-audit.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/catalog-promotion-editorial-identity.test.js",
+        "resolvedPath": "tests/unit/catalog-promotion-editorial-identity.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -8013,6 +8076,62 @@
       {
         "feature": "dashboard",
         "category": "tests",
+        "declared": "tests/unit/golden-recipe-staging-tools.test.js",
+        "resolvedPath": "tests/unit/golden-recipe-staging-tools.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/golden-gate-kit.test.js",
+        "resolvedPath": "tests/unit/golden-gate-kit.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/central-transit-roles.test.js",
+        "resolvedPath": "tests/unit/central-transit-roles.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/dashboard-invalidation-bus.test.js",
+        "resolvedPath": "tests/unit/dashboard-invalidation-bus.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/admin-dashboard-events.test.js",
+        "resolvedPath": "tests/unit/admin-dashboard-events.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/live-projection.test.js",
+        "resolvedPath": "tests/unit/live-projection.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/golden-upstream-evidence.test.js",
+        "resolvedPath": "tests/unit/golden-upstream-evidence.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/golden-checkout-thread.test.js",
+        "resolvedPath": "tests/unit/golden-checkout-thread.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
         "declared": "tests/staging-canonical/market-visibility-mono.spec.js",
         "resolvedPath": "tests/staging-canonical/market-visibility-mono.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -11373,6 +11492,62 @@
       {
         "feature": "economic-engine",
         "category": "tests",
+        "declared": "tests/unit/economic-cost-reference-service.test.js",
+        "resolvedPath": "tests/unit/economic-cost-reference-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "tests",
+        "declared": "tests/unit/economic-cost-post-actual-service.test.js",
+        "resolvedPath": "tests/unit/economic-cost-post-actual-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "tests",
+        "declared": "tests/unit/economic-cost-commitment-service.test.js",
+        "resolvedPath": "tests/unit/economic-cost-commitment-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "tests",
+        "declared": "tests/unit/economic-cost-write-authority.test.js",
+        "resolvedPath": "tests/unit/economic-cost-write-authority.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "tests",
+        "declared": "tests/unit/economic-eco-journey.test.js",
+        "resolvedPath": "tests/unit/economic-eco-journey.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "tests",
+        "declared": "tests/unit/customs-unknown.test.js",
+        "resolvedPath": "tests/unit/customs-unknown.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "tests",
+        "declared": "tests/unit/financial-journal-projectors.test.js",
+        "resolvedPath": "tests/unit/financial-journal-projectors.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "tests",
+        "declared": "tests/unit/financial-journal-reporting.test.js",
+        "resolvedPath": "tests/unit/financial-journal-reporting.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "tests",
         "declared": "tests/integration/economic-cost-center-api-postgres.test.js",
         "resolvedPath": "tests/integration/economic-cost-center-api-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -12691,6 +12866,13 @@
         "category": "migrations",
         "declared": "migrations/228_outbox_events_foundation.sql",
         "resolvedPath": "migrations/228_outbox_events_foundation.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "governance/business-graph-warning-semantics.js",
+        "resolvedPath": "governance/business-graph-warning-semantics.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -16000,29 +16182,8 @@
       {
         "feature": "logistics",
         "category": "services",
-        "declared": "tests/unit/hub-phone-scanner.test.js",
-        "resolvedPath": "tests/unit/hub-phone-scanner.test.js",
-        "status": "resolved-on-disk-no-header"
-      },
-      {
-        "feature": "logistics",
-        "category": "services",
         "declared": "public/dashboards/canonical/js/hub-focus-toggle.js",
         "resolvedPath": "public/dashboards/canonical/js/hub-focus-toggle.js",
-        "status": "resolved-on-disk-no-header"
-      },
-      {
-        "feature": "logistics",
-        "category": "services",
-        "declared": "tests/unit/hub-focus-toggle.test.js",
-        "resolvedPath": "tests/unit/hub-focus-toggle.test.js",
-        "status": "resolved-on-disk-no-header"
-      },
-      {
-        "feature": "logistics",
-        "category": "services",
-        "declared": "tests/unit/hub-phase-header.test.js",
-        "resolvedPath": "tests/unit/hub-phase-header.test.js",
         "status": "resolved-on-disk-no-header"
       },
       {
@@ -16338,6 +16499,125 @@
         "category": "dash",
         "declared": "dashboards/admin/js/views/OrdersLogisticsView.js",
         "resolvedPath": "public/dashboards/admin/js/views/OrdersLogisticsView.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/local-relay-receipt-service.test.js",
+        "resolvedPath": "tests/unit/local-relay-receipt-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/relay-parcel-item-reconciliation.test.js",
+        "resolvedPath": "tests/unit/relay-parcel-item-reconciliation.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-bag-box-service.test.js",
+        "resolvedPath": "tests/unit/hub-bag-box-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-box-shipment-service.test.js",
+        "resolvedPath": "tests/unit/hub-box-shipment-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/global-task-leases.test.js",
+        "resolvedPath": "tests/unit/global-task-leases.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-task-leases.test.js",
+        "resolvedPath": "tests/unit/hub-task-leases.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-bag-box-evidence-method.test.js",
+        "resolvedPath": "tests/unit/hub-bag-box-evidence-method.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-procurement-dossier-sim-scope.test.js",
+        "resolvedPath": "tests/unit/hub-procurement-dossier-sim-scope.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-procurement-dossier-opaque-qr.test.js",
+        "resolvedPath": "tests/unit/hub-procurement-dossier-opaque-qr.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-procurement-dossier.test.js",
+        "resolvedPath": "tests/unit/hub-procurement-dossier.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-receivable.test.js",
+        "resolvedPath": "tests/unit/hub-receivable.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-receive-idempotency.test.js",
+        "resolvedPath": "tests/unit/hub-receive-idempotency.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-phase-header.test.js",
+        "resolvedPath": "tests/unit/hub-phase-header.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-phone-scanner.test.js",
+        "resolvedPath": "tests/unit/hub-phone-scanner.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-focus-toggle.test.js",
+        "resolvedPath": "tests/unit/hub-focus-toggle.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/order-physical-coverage-service.test.js",
+        "resolvedPath": "tests/unit/order-physical-coverage-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/relay-product-return-intake-service.test.js",
+        "resolvedPath": "tests/unit/relay-product-return-intake-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -18044,6 +18324,13 @@
       {
         "feature": "market-control-plane",
         "category": "tests",
+        "declared": "tests/unit/central-market-operation-service.test.js",
+        "resolvedPath": "tests/unit/central-market-operation-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-control-plane",
+        "category": "tests",
         "declared": "tests/unit/dj-canonical-activation.test.js",
         "resolvedPath": "tests/unit/dj-canonical-activation.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -18667,6 +18954,76 @@
       {
         "feature": "market-delegation",
         "category": "tests",
+        "declared": "tests/unit/session-capabilities-service.test.js",
+        "resolvedPath": "tests/unit/session-capabilities-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/market-delegation-network-operation-service.test.js",
+        "resolvedPath": "tests/unit/market-delegation-network-operation-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/management-preparation-fence.test.js",
+        "resolvedPath": "tests/unit/management-preparation-fence.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/central-user-operation-service.test.js",
+        "resolvedPath": "tests/unit/central-user-operation-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/market-delegation-local-stock-service-market-local-stock.test.js",
+        "resolvedPath": "tests/unit/market-delegation-local-stock-service-market-local-stock.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/market-delegation-read-authority.test.js",
+        "resolvedPath": "tests/unit/market-delegation-read-authority.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/market-delegation-cost-statement-service.test.js",
+        "resolvedPath": "tests/unit/market-delegation-cost-statement-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/market-delegation-customs-service.test.js",
+        "resolvedPath": "tests/unit/market-delegation-customs-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/market-delegation-management-recovery.test.js",
+        "resolvedPath": "tests/unit/market-delegation-management-recovery.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/client-requests-on-demand.test.js",
+        "resolvedPath": "tests/unit/client-requests-on-demand.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
         "declared": "tests/unit/rm5712-partner-contract-check.test.js",
         "resolvedPath": "tests/unit/rm5712-partner-contract-check.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -18858,6 +19215,13 @@
         "category": "tests",
         "declared": "tests/unit/session-capabilities.test.js",
         "resolvedPath": "tests/unit/session-capabilities.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/market-delegation-session.test.js",
+        "resolvedPath": "tests/unit/market-delegation-session.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -19096,6 +19460,13 @@
         "category": "tests",
         "declared": "tests/unit/seed-market-test-data.test.js",
         "resolvedPath": "tests/unit/seed-market-test-data.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "notifications",
+        "category": "tests",
+        "declared": "tests/unit/non-prod-phone-guard.test.js",
+        "resolvedPath": "tests/unit/non-prod-phone-guard.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -19850,6 +20221,41 @@
       {
         "feature": "orders",
         "category": "tests",
+        "declared": "tests/unit/checkout-observation-reader.test.js",
+        "resolvedPath": "tests/unit/checkout-observation-reader.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "tests",
+        "declared": "tests/unit/order-fx-snapshot.test.js",
+        "resolvedPath": "tests/unit/order-fx-snapshot.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "tests",
+        "declared": "tests/unit/g6-hub-recipe-closure.test.js",
+        "resolvedPath": "tests/unit/g6-hub-recipe-closure.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "tests",
+        "declared": "tests/unit/rct1-checkout-reference-guard.test.js",
+        "resolvedPath": "tests/unit/rct1-checkout-reference-guard.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "tests",
+        "declared": "tests/unit/dashboard-rct1-orders.test.js",
+        "resolvedPath": "tests/unit/dashboard-rct1-orders.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "tests",
         "declared": "tests/unit/order-status-schema-canonical-closure.test.js",
         "resolvedPath": "tests/unit/order-status-schema-canonical-closure.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -19873,13 +20279,6 @@
         "category": "tests",
         "declared": "tests/unit/order-status-machine-mobile-money.test.js",
         "resolvedPath": "tests/unit/order-status-machine-mobile-money.test.js",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "orders",
-        "category": "tests",
-        "declared": "tests/unit/local-relay-receipt-service.test.js",
-        "resolvedPath": "tests/unit/local-relay-receipt-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -20679,6 +21078,20 @@
         "declared": "css/mobile-money.css",
         "resolvedPath": "public/boutique/css/mobile-money.css",
         "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "payments",
+        "category": "tests",
+        "declared": "tests/unit/cash-custody-service.test.js",
+        "resolvedPath": "tests/unit/cash-custody-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "payments",
+        "category": "tests",
+        "declared": "tests/unit/market-payment-account-service.test.js",
+        "resolvedPath": "tests/unit/market-payment-account-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
         "feature": "payments",
@@ -22167,6 +22580,48 @@
       {
         "feature": "purchasing",
         "category": "tests",
+        "declared": "tests/unit/audit-sku-supplier-link.test.js",
+        "resolvedPath": "tests/unit/audit-sku-supplier-link.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/supplier-fulfillment-persistence.test.js",
+        "resolvedPath": "tests/unit/supplier-fulfillment-persistence.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/supplier-shortage-service.test.js",
+        "resolvedPath": "tests/unit/supplier-shortage-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/central-hub-supplier.test.js",
+        "resolvedPath": "tests/unit/central-hub-supplier.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/g6-recipe-po-cancel-service.test.js",
+        "resolvedPath": "tests/unit/g6-recipe-po-cancel-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/supplier-http-timeout.test.js",
+        "resolvedPath": "tests/unit/supplier-http-timeout.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
         "declared": "tests/unit/purchasing-order-detail.test.js",
         "resolvedPath": "tests/unit/purchasing-order-detail.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -23094,6 +23549,20 @@
         "declared": "services/refund-intent-reconciliation.js",
         "resolvedPath": "services/refund-intent-reconciliation.js",
         "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "refunds",
+        "category": "tests",
+        "declared": "tests/unit/local-mobile-refund-handoff.test.js",
+        "resolvedPath": "tests/unit/local-mobile-refund-handoff.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "refunds",
+        "category": "tests",
+        "declared": "tests/unit/local-cash-refund-handoff.test.js",
+        "resolvedPath": "tests/unit/local-cash-refund-handoff.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
         "feature": "refunds",
@@ -24326,6 +24795,55 @@
         "declared": "routes/admin-sourcing-workspace.js",
         "resolvedPath": "routes/admin-sourcing-workspace.js",
         "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/476-global-authority-revocation-audit.test.js",
+        "resolvedPath": "tests/unit/476-global-authority-revocation-audit.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/sourcing-human-supplier-qualification-read.test.js",
+        "resolvedPath": "tests/unit/sourcing-human-supplier-qualification-read.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/sourcing-qualified-continuity-alerts.test.js",
+        "resolvedPath": "tests/unit/sourcing-qualified-continuity-alerts.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/sourcing-qualified-continuity-worklist.test.js",
+        "resolvedPath": "tests/unit/sourcing-qualified-continuity-worklist.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/sourcing-qualified-continuity-read.test.js",
+        "resolvedPath": "tests/unit/sourcing-qualified-continuity-read.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/sourcing-qualified-continuity-write.test.js",
+        "resolvedPath": "tests/unit/sourcing-qualified-continuity-write.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/supplier-commercial-category-mapping.test.js",
+        "resolvedPath": "tests/unit/supplier-commercial-category-mapping.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
         "feature": "sourcing",
@@ -26108,6 +26626,86 @@
       },
       {
         "feature": "catalog",
+        "entry": "POST /api/admin/catalog/approval-queue/:id/media/:mediaId/visual-fr-review",
+        "method": "POST",
+        "path": "/api/admin/catalog/approval-queue/{id}/media/{id}/visual-fr-review",
+        "routeFile": "routes/admin/catalog-approval.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "catalog",
+        "entry": "GET /api/admin/catalog/approval-queue/:id/visual-fr-proof",
+        "method": "GET",
+        "path": "/api/admin/catalog/approval-queue/{id}/visual-fr-proof",
+        "routeFile": "routes/admin/catalog-approval.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "catalog",
+        "entry": "POST /api/admin/workspaces/catalog/approval/:productRef/prepare-fr",
+        "method": "POST",
+        "path": "/api/admin/workspaces/catalog/approval/{id}/prepare-fr",
+        "routeFile": "routes/admin-catalog-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "catalog",
+        "entry": "POST /api/admin/workspaces/catalog/approval/:productRef/prepare-hub-default-sku",
+        "method": "POST",
+        "path": "/api/admin/workspaces/catalog/approval/{id}/prepare-hub-default-sku",
+        "routeFile": "routes/admin-catalog-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "catalog",
+        "entry": "POST /api/admin/workspaces/catalog/products/:productRef/classify",
+        "method": "POST",
+        "path": "/api/admin/workspaces/catalog/products/{id}/classify",
+        "routeFile": "routes/admin-catalog-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "catalog",
+        "entry": "POST /api/admin/workspaces/catalog/products/:productRef/media",
+        "method": "POST",
+        "path": "/api/admin/workspaces/catalog/products/{id}/media",
+        "routeFile": "routes/admin-catalog-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "catalog",
+        "entry": "GET /api/admin/workspaces/catalog/products/:productRef/quality",
+        "method": "GET",
+        "path": "/api/admin/workspaces/catalog/products/{id}/quality",
+        "routeFile": "routes/admin-catalog-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "catalog",
+        "entry": "POST /api/admin/workspaces/catalog/products/:productRef/quality/:action",
+        "method": "POST",
+        "path": "/api/admin/workspaces/catalog/products/{id}/quality/{id}",
+        "routeFile": "routes/admin-catalog-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "catalog",
+        "entry": "POST /api/admin/workspaces/catalog/products/:productRef/recover-source-media",
+        "method": "POST",
+        "path": "/api/admin/workspaces/catalog/products/{id}/recover-source-media",
+        "routeFile": "routes/admin-catalog-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "catalog",
+        "entry": "POST /api/admin/workspaces/catalog/refinery/:productRef/prepare-fr",
+        "method": "POST",
+        "path": "/api/admin/workspaces/catalog/refinery/{id}/prepare-fr",
+        "routeFile": "routes/admin-catalog-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "catalog",
         "entry": "GET /api/products",
         "method": "GET",
         "path": "/api/products",
@@ -26484,6 +27082,38 @@
       },
       {
         "feature": "customs",
+        "entry": "GET /api/admin/customs-shipments/:id/fees",
+        "method": "GET",
+        "path": "/api/admin/customs-shipments/{id}/fees",
+        "routeFile": "routes/admin-customs-shipments.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "customs",
+        "entry": "POST /api/admin/customs-shipments/:id/fees",
+        "method": "POST",
+        "path": "/api/admin/customs-shipments/{id}/fees",
+        "routeFile": "routes/admin-customs-shipments.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "customs",
+        "entry": "POST /api/admin/customs-shipments/:id/parcels",
+        "method": "POST",
+        "path": "/api/admin/customs-shipments/{id}/parcels",
+        "routeFile": "routes/admin-customs-shipments.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "customs",
+        "entry": "POST /api/admin/customs-shipments/:id/parcels/remove",
+        "method": "POST",
+        "path": "/api/admin/customs-shipments/{id}/parcels/remove",
+        "routeFile": "routes/admin-customs-shipments.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "customs",
         "entry": "GET /api/admin/customs-shipments",
         "method": "GET",
         "path": "/api/admin/customs-shipments",
@@ -26640,6 +27270,894 @@
         "method": "GET",
         "path": "/api/admin/customs-shipments/status/pending",
         "routeFile": "routes/admin-customs-shipments.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/dashboard/cache/clear",
+        "method": "POST",
+        "path": "/api/admin/dashboard/cache/clear",
+        "routeFile": "routes/admin-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/commerce",
+        "method": "GET",
+        "path": "/api/admin/dashboard/commerce",
+        "routeFile": "routes/admin-dashboard-market.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/commerce/market/:marketCode",
+        "method": "GET",
+        "path": "/api/admin/dashboard/commerce/market/{id}",
+        "routeFile": "routes/admin-dashboard-market.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/context",
+        "method": "GET",
+        "path": "/api/admin/dashboard/context",
+        "routeFile": "routes/admin-dashboard-market.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/control-tower",
+        "method": "GET",
+        "path": "/api/admin/dashboard/control-tower",
+        "routeFile": "routes/admin-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/costing",
+        "method": "GET",
+        "path": "/api/admin/dashboard/costing",
+        "routeFile": "routes/admin-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/finance",
+        "method": "GET",
+        "path": "/api/admin/dashboard/finance",
+        "routeFile": "routes/admin-dashboard-market.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/finance/market/:marketCode",
+        "method": "GET",
+        "path": "/api/admin/dashboard/finance/market/{id}",
+        "routeFile": "routes/admin-dashboard-market.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/logistics",
+        "method": "GET",
+        "path": "/api/admin/dashboard/logistics",
+        "routeFile": "routes/admin-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/operations",
+        "method": "GET",
+        "path": "/api/admin/dashboard/operations",
+        "routeFile": "routes/admin-dashboard-market.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/operations/market/:marketCode",
+        "method": "GET",
+        "path": "/api/admin/dashboard/operations/market/{id}",
+        "routeFile": "routes/admin-dashboard-market.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/orders",
+        "method": "GET",
+        "path": "/api/admin/dashboard/orders",
+        "routeFile": "routes/admin-dashboard-market.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/orders/market/:marketCode",
+        "method": "GET",
+        "path": "/api/admin/dashboard/orders/market/{id}",
+        "routeFile": "routes/admin-dashboard-market.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/orders/rct1",
+        "method": "GET",
+        "path": "/api/admin/dashboard/orders/rct1",
+        "routeFile": "routes/admin-dashboard-market.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/unified",
+        "method": "GET",
+        "path": "/api/admin/dashboard/unified",
+        "routeFile": "routes/admin-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/dashboard/unified/market/:marketCode",
+        "method": "GET",
+        "path": "/api/admin/dashboard/unified/market/{id}",
+        "routeFile": "routes/admin-dashboard-market.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/entities/checkout-observation/:marketCode",
+        "method": "GET",
+        "path": "/api/admin/entities/checkout-observation/{id}",
+        "routeFile": "routes/admin-order-360.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/entities/golden-upstream",
+        "method": "GET",
+        "path": "/api/admin/entities/golden-upstream",
+        "routeFile": "routes/admin-order-360.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/entities/orders/:orderReference/golden-evidence",
+        "method": "GET",
+        "path": "/api/admin/entities/orders/{id}/golden-evidence",
+        "routeFile": "routes/admin-order-360.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/entities/suppliers/:supplierId",
+        "method": "GET",
+        "path": "/api/admin/entities/suppliers/{id}",
+        "routeFile": "routes/admin-supplier-360.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/providers/capabilities",
+        "method": "GET",
+        "path": "/api/admin/providers/capabilities",
+        "routeFile": "routes/admin-providers-capabilities.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "DELETE /api/admin/users/:id/catalog-access",
+        "method": "DELETE",
+        "path": "/api/admin/users/{id}/catalog-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/users/:id/catalog-access",
+        "method": "POST",
+        "path": "/api/admin/users/{id}/catalog-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "DELETE /api/admin/users/:id/dashboard-access",
+        "method": "DELETE",
+        "path": "/api/admin/users/{id}/dashboard-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/users/:id/dashboard-access",
+        "method": "POST",
+        "path": "/api/admin/users/{id}/dashboard-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "DELETE /api/admin/users/:id/decision-signal-access",
+        "method": "DELETE",
+        "path": "/api/admin/users/{id}/decision-signal-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/users/:id/decision-signal-access",
+        "method": "POST",
+        "path": "/api/admin/users/{id}/decision-signal-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "DELETE /api/admin/users/:id/pricing-access",
+        "method": "DELETE",
+        "path": "/api/admin/users/{id}/pricing-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/users/:id/pricing-access",
+        "method": "POST",
+        "path": "/api/admin/users/{id}/pricing-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/users/:id/resend-invitation",
+        "method": "POST",
+        "path": "/api/admin/users/{id}/resend-invitation",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "DELETE /api/admin/users/:id/sourcing-access",
+        "method": "DELETE",
+        "path": "/api/admin/users/{id}/sourcing-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/users/:id/sourcing-access",
+        "method": "POST",
+        "path": "/api/admin/users/{id}/sourcing-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/users/catalog-access",
+        "method": "GET",
+        "path": "/api/admin/users/catalog-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/users/dashboard-access",
+        "method": "GET",
+        "path": "/api/admin/users/dashboard-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/users/decision-signal-access",
+        "method": "GET",
+        "path": "/api/admin/users/decision-signal-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/users/pricing-access",
+        "method": "GET",
+        "path": "/api/admin/users/pricing-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/users/sourcing-access",
+        "method": "GET",
+        "path": "/api/admin/users/sourcing-access",
+        "routeFile": "routes/admin/users.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/accounting/market/:marketCode/custody/:depositRef/control",
+        "method": "POST",
+        "path": "/api/admin/workspaces/accounting/market/{id}/custody/{id}/control",
+        "routeFile": "routes/admin-finance-accounting-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/accounting/market/:marketCode/custody/:depositRef/receipt",
+        "method": "POST",
+        "path": "/api/admin/workspaces/accounting/market/{id}/custody/{id}/receipt",
+        "routeFile": "routes/admin-finance-accounting-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/accounting/market/:marketCode/custody/:depositRef/reversal",
+        "method": "POST",
+        "path": "/api/admin/workspaces/accounting/market/{id}/custody/{id}/reversal",
+        "routeFile": "routes/admin-finance-accounting-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/accounting/market/:marketCode/custody/losses",
+        "method": "POST",
+        "path": "/api/admin/workspaces/accounting/market/{id}/custody/losses",
+        "routeFile": "routes/admin-finance-accounting-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/accounting/market/:marketCode/custody/losses/:lossId/reversal",
+        "method": "POST",
+        "path": "/api/admin/workspaces/accounting/market/{id}/custody/losses/{id}/reversal",
+        "routeFile": "routes/admin-finance-accounting-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/accounting/market/:marketCode/journal/:view(summary|movements|documents|reconciliation)",
+        "method": "GET",
+        "path": "/api/admin/workspaces/accounting/market/{id}/journal/{id}(summary|movements|documents|reconciliation)",
+        "routeFile": "routes/admin-finance-accounting-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/bags",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/bags",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/bags/:unitId/close",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/bags/{id}/close",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/bags/:unitId/deposit",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/bags/{id}/deposit",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/boxes",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/boxes",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/boxes/:unitId/advance",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/boxes/{id}/advance",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/boxes/:unitId/bags",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/boxes/{id}/bags",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/boxes/:unitId/close",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/boxes/{id}/close",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/boxes/:unitId/detach",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/boxes/{id}/detach",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/boxes/:unitId/fill",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/boxes/{id}/fill",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/boxes/:unitId/shipment",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/boxes/{id}/shipment",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/boxes/:unitId/unfill",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/boxes/{id}/unfill",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/boxes/shipment",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/boxes/shipment",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/labels/articles/:allocationId/issue",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/labels/articles/{id}/issue",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/labels/articles/:id/pdf",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/labels/articles/{id}/pdf",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/labels/articles/:id/print",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/labels/articles/{id}/print",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/labels/boxes/:id/pdf",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/labels/boxes/{id}/pdf",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/labels/boxes/:id/print",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/labels/boxes/{id}/print",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/labels/boxes/:unitId/issue",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/labels/boxes/{id}/issue",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/labels/index",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/labels/index",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/labels/resolve",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/labels/resolve",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/orders/:reference/distribute",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/orders/{id}/distribute",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/parcels/:reference/receive",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/parcels/{id}/receive",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/relay-shipments",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/relay-shipments",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/relay-shipments/:reference/bags/:bagRef",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/relay-shipments/{id}/bags/{id}",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/relay-shipments/:reference/receive",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/relay-shipments/{id}/receive",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/relay-shipments/:reference/task-lease",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/relay-shipments/{id}/task-lease",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/relay-shipments/:reference/task-lease",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/relay-shipments/{id}/task-lease",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/relay/boxes/scan",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/relay/boxes/scan",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/relay/labels/resolve",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/relay/labels/resolve",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/supply",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/supply",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/supply/physical-code",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/supply/physical-code",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/operations/market/:marketCode/supply/receipts/:unitId/quality",
+        "method": "POST",
+        "path": "/api/admin/workspaces/operations/market/{id}/supply/receipts/{id}/quality",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/operations/market/:marketCode/supply/trace",
+        "method": "GET",
+        "path": "/api/admin/workspaces/operations/market/{id}/supply/trace",
+        "routeFile": "routes/admin-operations-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/customs/shipments/:reference/hold",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/customs/shipments/{id}/hold",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/customs/shipments/:reference/release",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/customs/shipments/{id}/release",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/shipping-customs/market/:marketCode/international",
+        "method": "GET",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference",
+        "method": "GET",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/box-scan",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}/box-scan",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/costs",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}/costs",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/customs-amount",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}/customs-amount",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/freight",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}/freight",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/link-customs",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}/link-customs",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/planned-departure",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}/planned-departure",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/reconcile-costs",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}/reconcile-costs",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/task-lease",
+        "method": "GET",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}/task-lease",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/task-lease",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}/task-lease",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/tracking",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}/tracking",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/transition",
+        "method": "POST",
+        "path": "/api/admin/workspaces/shipping-customs/market/{id}/international/{id}/transition",
+        "routeFile": "routes/admin-shipping-customs-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/agent/action-center",
+        "method": "GET",
+        "path": "/api/agent/action-center",
+        "routeFile": "routes/agent-action-center.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/agent/action-center/:signalRef/acknowledge",
+        "method": "POST",
+        "path": "/api/agent/action-center/{id}/acknowledge",
+        "routeFile": "routes/agent-action-center.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/agent/action-center/:signalRef/snooze",
+        "method": "POST",
+        "path": "/api/agent/action-center/{id}/snooze",
+        "routeFile": "routes/agent-action-center.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/hub-dash/dubai",
+        "method": "GET",
+        "path": "/api/hub-dash/dubai",
+        "routeFile": "routes/hub-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/hub-dash/parcels/:id/reassign-item",
+        "method": "POST",
+        "path": "/api/hub-dash/parcels/{id}/reassign-item",
+        "routeFile": "routes/hub-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/relay/incidents",
+        "method": "GET",
+        "path": "/api/relay/incidents",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/relay/local-cash-refunds",
+        "method": "GET",
+        "path": "/api/relay/local-cash-refunds",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/relay/orders/:id/items/:itemId/local-cash-handoffs/:authorizationId/confirm",
+        "method": "POST",
+        "path": "/api/relay/orders/{id}/items/{id}/local-cash-handoffs/{id}/confirm",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/relay/orders/:id/items/:itemId/local-cash-handoffs/:authorizationId/start",
+        "method": "POST",
+        "path": "/api/relay/orders/{id}/items/{id}/local-cash-handoffs/{id}/start",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/relay/returns",
+        "method": "GET",
+        "path": "/api/relay/returns",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/relay/returns",
+        "method": "POST",
+        "path": "/api/relay/returns",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/relay/returns/:id/compensation",
+        "method": "POST",
+        "path": "/api/relay/returns/{id}/compensation",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/relay/returns/:id/compensation-proposal",
+        "method": "GET",
+        "path": "/api/relay/returns/{id}/compensation-proposal",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/relay/returns/eligible",
+        "method": "GET",
+        "path": "/api/relay/returns/eligible",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/relay/returns/intake",
+        "method": "POST",
+        "path": "/api/relay/returns/intake",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/relay/returns/remarks",
+        "method": "POST",
+        "path": "/api/relay/returns/remarks",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/relay/task-leases/:kind/:reference",
+        "method": "GET",
+        "path": "/api/relay/task-leases/{id}/{id}",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/relay/task-leases/:kind/:reference",
+        "method": "POST",
+        "path": "/api/relay/task-leases/{id}/{id}",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "GET /api/relay/tracking",
+        "method": "GET",
+        "path": "/api/relay/tracking",
+        "routeFile": "routes/relay-dashboard.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/relay/tracking/:id/identity",
+        "method": "POST",
+        "path": "/api/relay/tracking/{id}/identity",
+        "routeFile": "routes/relay-dashboard.js",
         "status": "resolved-owned"
       },
       {
@@ -27500,6 +29018,14 @@
       },
       {
         "feature": "documents",
+        "entry": "POST /api/admin/documents/reconcile",
+        "method": "POST",
+        "path": "/api/admin/documents/reconcile",
+        "routeFile": "routes/admin/documents.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "documents",
         "entry": "GET /api/admin/communications",
         "method": "GET",
         "path": "/api/admin/communications",
@@ -27584,6 +29110,230 @@
         "method": "GET",
         "path": "/api/invoices/{id}/download",
         "routeFile": "routes/invoices.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/costing/monthly-fixed/:yearMonth",
+        "method": "POST",
+        "path": "/api/admin/costing/monthly-fixed/{id}",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "GET /api/admin/costing/orders",
+        "method": "GET",
+        "path": "/api/admin/costing/orders",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/costing/orders/:id/lock-purchase",
+        "method": "POST",
+        "path": "/api/admin/costing/orders/{id}/lock-purchase",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "GET /api/admin/costing/orders/:id/real-margin-shadow",
+        "method": "GET",
+        "path": "/api/admin/costing/orders/{id}/real-margin-shadow",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "GET /api/admin/costing/orders/:orderId",
+        "method": "GET",
+        "path": "/api/admin/costing/orders/{id}",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/costing/orders/:orderId/manual-costs",
+        "method": "POST",
+        "path": "/api/admin/costing/orders/{id}/manual-costs",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/costing/orders/:orderId/manual-costs/:costType/correct",
+        "method": "POST",
+        "path": "/api/admin/costing/orders/{id}/manual-costs/{id}/correct",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/costing/orders/:orderId/simulation-scope",
+        "method": "POST",
+        "path": "/api/admin/costing/orders/{id}/simulation-scope",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/costing/parcels/:id/allocate",
+        "method": "POST",
+        "path": "/api/admin/costing/parcels/{id}/allocate",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "GET /api/admin/costing/products",
+        "method": "GET",
+        "path": "/api/admin/costing/products",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "GET /api/admin/costing/products/margin-steering",
+        "method": "GET",
+        "path": "/api/admin/costing/products/margin-steering",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "GET /api/admin/costing/real-margin-shadow",
+        "method": "GET",
+        "path": "/api/admin/costing/real-margin-shadow",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/costing/recalibration-apply",
+        "method": "POST",
+        "path": "/api/admin/costing/recalibration-apply",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "GET /api/admin/costing/recalibration-proposal",
+        "method": "GET",
+        "path": "/api/admin/costing/recalibration-proposal",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "GET /api/admin/costing/relais",
+        "method": "GET",
+        "path": "/api/admin/costing/relais",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/costing/shipments/:id/allocate",
+        "method": "POST",
+        "path": "/api/admin/costing/shipments/{id}/allocate",
+        "routeFile": "routes/admin-costing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "GET /api/admin/finance-config/fx-observations",
+        "method": "GET",
+        "path": "/api/admin/finance-config/fx-observations",
+        "routeFile": "routes/admin-finance-config.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/finance-config/fx-observations",
+        "method": "POST",
+        "path": "/api/admin/finance-config/fx-observations",
+        "routeFile": "routes/admin-finance-config.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/finance-config/fx-observations/:id/approve",
+        "method": "POST",
+        "path": "/api/admin/finance-config/fx-observations/{id}/approve",
+        "routeFile": "routes/admin-finance-config.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/workspaces/pricing/market/:marketCode/decision-policy/preview",
+        "method": "POST",
+        "path": "/api/admin/workspaces/pricing/market/{id}/decision-policy/preview",
+        "routeFile": "routes/admin-pricing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "GET /api/admin/workspaces/pricing/market/:marketCode/eco-journey",
+        "method": "GET",
+        "path": "/api/admin/workspaces/pricing/market/{id}/eco-journey",
+        "routeFile": "routes/admin-pricing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/workspaces/pricing/market/:marketCode/eco-validations",
+        "method": "POST",
+        "path": "/api/admin/workspaces/pricing/market/{id}/eco-validations",
+        "routeFile": "routes/admin-pricing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "GET /api/admin/workspaces/pricing/market/:marketCode/economic-p0-audit",
+        "method": "GET",
+        "path": "/api/admin/workspaces/pricing/market/{id}/economic-p0-audit",
+        "routeFile": "routes/admin-pricing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/workspaces/pricing/market/:marketCode/products/:productRef/forecast-preview",
+        "method": "POST",
+        "path": "/api/admin/workspaces/pricing/market/{id}/products/{id}/forecast-preview",
+        "routeFile": "routes/admin-pricing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/workspaces/pricing/market/:marketCode/products/:productRef/local-price/change-active",
+        "method": "POST",
+        "path": "/api/admin/workspaces/pricing/market/{id}/products/{id}/local-price/change-active",
+        "routeFile": "routes/admin-pricing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/workspaces/pricing/market/:marketCode/products/:productRef/local-price/price-preview",
+        "method": "POST",
+        "path": "/api/admin/workspaces/pricing/market/{id}/products/{id}/local-price/price-preview",
+        "routeFile": "routes/admin-pricing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "POST /api/admin/workspaces/pricing/market/:marketCode/structure-charges",
+        "method": "POST",
+        "path": "/api/admin/workspaces/pricing/market/{id}/structure-charges",
+        "routeFile": "routes/admin-pricing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "economic-engine",
+        "entry": "PATCH /api/admin/workspaces/pricing/market/:marketCode/structure-charges/:chargeId/description",
+        "method": "PATCH",
+        "path": "/api/admin/workspaces/pricing/market/{id}/structure-charges/{id}/description",
+        "routeFile": "routes/admin-pricing-workspace.js",
         "status": "resolved-owned"
       },
       {
@@ -28636,6 +30386,22 @@
       },
       {
         "feature": "infrastructure",
+        "entry": "GET /api/public/markets",
+        "method": "GET",
+        "path": "/api/public/markets",
+        "routeFile": "server.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "infrastructure",
+        "entry": "GET /boutique/js/market-registry.js",
+        "method": "GET",
+        "path": "/boutique/js/market-registry.js",
+        "routeFile": null,
+        "status": "not-in-openapi-contract"
+      },
+      {
+        "feature": "infrastructure",
         "entry": "GET /api/health",
         "method": "GET",
         "path": "/api/health",
@@ -28744,6 +30510,206 @@
         "method": "GET",
         "path": "/api/local-stock/checkout-preview",
         "routeFile": "routes/local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/hub/administration",
+        "method": "GET",
+        "path": "/api/hub/administration",
+        "routeFile": "routes/hub.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/hub/board",
+        "method": "GET",
+        "path": "/api/hub/board",
+        "routeFile": "routes/hub.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "DELETE /api/hub/box/:unit_id/shipment",
+        "method": "DELETE",
+        "path": "/api/hub/box/{id}/shipment",
+        "routeFile": "routes/hub.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/hub/box/:unit_id/shipment",
+        "method": "POST",
+        "path": "/api/hub/box/{id}/shipment",
+        "routeFile": "routes/hub.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/hub/director-todo",
+        "method": "GET",
+        "path": "/api/hub/director-todo",
+        "routeFile": "routes/hub.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/hub/dossier",
+        "method": "GET",
+        "path": "/api/hub/dossier",
+        "routeFile": "routes/hub.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/hub/physical-codes/confirm",
+        "method": "POST",
+        "path": "/api/hub/physical-codes/confirm",
+        "routeFile": "routes/hub.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/hub/physical-codes/resolve",
+        "method": "GET",
+        "path": "/api/hub/physical-codes/resolve",
+        "routeFile": "routes/hub.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/hub/task-leases",
+        "method": "GET",
+        "path": "/api/hub/task-leases",
+        "routeFile": "routes/hub.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/hub/task-leases",
+        "method": "POST",
+        "path": "/api/hub/task-leases",
+        "routeFile": "routes/hub.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/hub/trace",
+        "method": "GET",
+        "path": "/api/hub/trace",
+        "routeFile": "routes/hub.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/pickup/client-session/:id",
+        "method": "GET",
+        "path": "/api/pickup/client-session/{id}",
+        "routeFile": "routes/pickup-secret.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/pickup/client-session/:id/cancel",
+        "method": "POST",
+        "path": "/api/pickup/client-session/{id}/cancel",
+        "routeFile": "routes/pickup-secret.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/pickup/client-session/:id/confirm",
+        "method": "POST",
+        "path": "/api/pickup/client-session/{id}/confirm",
+        "routeFile": "routes/pickup-secret.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/pickup/client-session/:id/scan",
+        "method": "POST",
+        "path": "/api/pickup/client-session/{id}/scan",
+        "routeFile": "routes/pickup-secret.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/pickup/client-session/credential",
+        "method": "POST",
+        "path": "/api/pickup/client-session/credential",
+        "routeFile": "routes/pickup-secret.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/pickup/client-session/open",
+        "method": "POST",
+        "path": "/api/pickup/client-session/open",
+        "routeFile": "routes/pickup-secret.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/pickup/client-session/relays",
+        "method": "GET",
+        "path": "/api/pickup/client-session/relays",
+        "routeFile": "routes/pickup-secret.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/pickup/customer-regenerate/:orderId",
+        "method": "POST",
+        "path": "/api/pickup/customer-regenerate/{id}",
+        "routeFile": "routes/pickup-secret.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/scan-terminal",
+        "method": "GET",
+        "path": "/api/scan-terminal",
+        "routeFile": "routes/scan-terminal.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/scan-terminal",
+        "method": "POST",
+        "path": "/api/scan-terminal",
+        "routeFile": "routes/scan-terminal.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/scan-terminal/logout",
+        "method": "POST",
+        "path": "/api/scan-terminal/logout",
+        "routeFile": "routes/scan-terminal.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "POST /api/scan-terminal/pair",
+        "method": "POST",
+        "path": "/api/scan-terminal/pair",
+        "routeFile": "routes/scan-terminal.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/scan-terminal/pickup/:sessionId",
+        "method": "GET",
+        "path": "/api/scan-terminal/pickup/{id}",
+        "routeFile": "routes/scan-terminal.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "logistics",
+        "entry": "GET /api/scans/hub/receivable",
+        "method": "GET",
+        "path": "/api/scans/hub/receivable",
+        "routeFile": "routes/scans.js",
         "status": "resolved-owned"
       },
       {
@@ -29468,6 +31434,62 @@
       },
       {
         "feature": "market-control-plane",
+        "entry": "POST /api/admin/markets/:marketCode/assignment/replace-lead",
+        "method": "POST",
+        "path": "/api/admin/markets/{id}/assignment/replace-lead",
+        "routeFile": "routes/admin-market-control-plane.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-control-plane",
+        "entry": "POST /api/admin/markets/:marketCode/assignment/status",
+        "method": "POST",
+        "path": "/api/admin/markets/{id}/assignment/status",
+        "routeFile": "routes/admin-market-control-plane.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-control-plane",
+        "entry": "POST /api/admin/markets/:marketCode/delivery-attestations",
+        "method": "POST",
+        "path": "/api/admin/markets/{id}/delivery-attestations",
+        "routeFile": "routes/admin-market-control-plane.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-control-plane",
+        "entry": "POST /api/admin/markets/:marketCode/delivery-attestations/:attestationId/revoke",
+        "method": "POST",
+        "path": "/api/admin/markets/{id}/delivery-attestations/{id}/revoke",
+        "routeFile": "routes/admin-market-control-plane.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-control-plane",
+        "entry": "GET /api/admin/markets/:marketCode/exit-readiness",
+        "method": "GET",
+        "path": "/api/admin/markets/{id}/exit-readiness",
+        "routeFile": "routes/admin-market-control-plane.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-control-plane",
+        "entry": "GET /api/admin/markets/:marketCode/transport-sale-rates",
+        "method": "GET",
+        "path": "/api/admin/markets/{id}/transport-sale-rates",
+        "routeFile": "routes/admin-market-control-plane.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-control-plane",
+        "entry": "PUT /api/admin/markets/:marketCode/transport-sale-rates/:rateKey",
+        "method": "PUT",
+        "path": "/api/admin/markets/{id}/transport-sale-rates/{id}",
+        "routeFile": "routes/admin-market-control-plane.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-control-plane",
         "entry": "POST /api/admin/markets",
         "method": "POST",
         "path": "/api/admin/markets",
@@ -29520,6 +31542,166 @@
         "method": "GET",
         "path": "/api/admin/markets/{id}/control-plane",
         "routeFile": "routes/admin-market-control-plane.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/market-delegation/catalog/authorized-markets",
+        "method": "GET",
+        "path": "/api/market-delegation/catalog/authorized-markets",
+        "routeFile": "routes/market-delegation-catalog.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/market-delegation/central/team-matrix",
+        "method": "GET",
+        "path": "/api/market-delegation/central/team-matrix",
+        "routeFile": "routes/market-delegation-team.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/market-delegation/management/recovery/cancel",
+        "method": "POST",
+        "path": "/api/market-delegation/management/recovery/cancel",
+        "routeFile": "routes/market-delegation-management-recovery.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/market-delegation/markets/:marketCode/cash-custody",
+        "method": "GET",
+        "path": "/api/market-delegation/markets/{id}/cash-custody",
+        "routeFile": "routes/market-delegation-cash-control.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/market-delegation/markets/:marketCode/cash-custody/destinations",
+        "method": "POST",
+        "path": "/api/market-delegation/markets/{id}/cash-custody/destinations",
+        "routeFile": "routes/market-delegation-cash-control.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/market-delegation/markets/:marketCode/cash-custody/destinations/:destinationId/:verb",
+        "method": "POST",
+        "path": "/api/market-delegation/markets/{id}/cash-custody/destinations/{id}/{id}",
+        "routeFile": "routes/market-delegation-cash-control.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/market-delegation/markets/:marketCode/clients",
+        "method": "GET",
+        "path": "/api/market-delegation/markets/{id}/clients",
+        "routeFile": "routes/market-delegation-client.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/market-delegation/markets/:marketCode/clients/:clientPhone",
+        "method": "GET",
+        "path": "/api/market-delegation/markets/{id}/clients/{id}",
+        "routeFile": "routes/market-delegation-client.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/market-delegation/markets/:marketCode/config",
+        "method": "GET",
+        "path": "/api/market-delegation/markets/{id}/config",
+        "routeFile": "routes/market-delegation-market-config.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/market-delegation/markets/:marketCode/cost-statement",
+        "method": "GET",
+        "path": "/api/market-delegation/markets/{id}/cost-statement",
+        "routeFile": "routes/market-delegation-cost-statement.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/market-delegation/markets/:marketCode/customs-shipments",
+        "method": "GET",
+        "path": "/api/market-delegation/markets/{id}/customs-shipments",
+        "routeFile": "routes/market-delegation-customs.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/market-delegation/markets/:marketCode/local-offer/physical-offers",
+        "method": "POST",
+        "path": "/api/market-delegation/markets/{id}/local-offer/physical-offers",
+        "routeFile": "routes/market-delegation-local-offer.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/market-delegation/markets/:marketCode/network/relais-agents",
+        "method": "GET",
+        "path": "/api/market-delegation/markets/{id}/network/relais-agents",
+        "routeFile": "routes/market-delegation-network.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/market-delegation/markets/:marketCode/network/relais/:relaisId/agents",
+        "method": "POST",
+        "path": "/api/market-delegation/markets/{id}/network/relais/{id}/agents",
+        "routeFile": "routes/market-delegation-network.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/market-delegation/markets/:marketCode/network/relais/:relaisId/agents/invite",
+        "method": "POST",
+        "path": "/api/market-delegation/markets/{id}/network/relais/{id}/agents/invite",
+        "routeFile": "routes/market-delegation-network.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/market-delegation/session/capabilities",
+        "method": "GET",
+        "path": "/api/market-delegation/session/capabilities",
+        "routeFile": "routes/market-delegation-session.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/markets/:marketCode/local-stock",
+        "method": "GET",
+        "path": "/api/markets/{id}/local-stock",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "PUT /api/markets/:marketCode/local-stock/:productId/exposure",
+        "method": "PUT",
+        "path": "/api/markets/{id}/local-stock/{id}/exposure",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/markets/:marketCode/local-stock/receipts",
+        "method": "POST",
+        "path": "/api/markets/{id}/local-stock/receipts",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/markets/:marketCode/local-stock/receipts/:key",
+        "method": "GET",
+        "path": "/api/markets/{id}/local-stock/receipts/{id}",
+        "routeFile": "routes/market-local-stock.js",
         "status": "resolved-owned"
       },
       {
@@ -29988,6 +32170,126 @@
       },
       {
         "feature": "orders",
+        "entry": "POST /api/admin/orders/:id/items/:itemId/local-refund-reservations",
+        "method": "POST",
+        "path": "/api/admin/orders/{id}/items/{id}/local-refund-reservations",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "POST /api/admin/orders/:id/items/:itemId/local-refund-reservations/:reservationId/authorize-cash",
+        "method": "POST",
+        "path": "/api/admin/orders/{id}/items/{id}/local-refund-reservations/{id}/authorize-cash",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "POST /api/admin/orders/:id/items/:itemId/local-refund-reservations/:reservationId/manual-mobile/:action",
+        "method": "POST",
+        "path": "/api/admin/orders/{id}/items/{id}/local-refund-reservations/{id}/manual-mobile/{id}",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "POST /api/admin/orders/:id/items/:itemId/n27-remnant-reservations",
+        "method": "POST",
+        "path": "/api/admin/orders/{id}/items/{id}/n27-remnant-reservations",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "POST /api/admin/orders/:id/items/:itemId/refund-reservations",
+        "method": "POST",
+        "path": "/api/admin/orders/{id}/items/{id}/refund-reservations",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "POST /api/admin/orders/:id/items/:itemId/refund-reservations/:reservationId/execute",
+        "method": "POST",
+        "path": "/api/admin/orders/{id}/items/{id}/refund-reservations/{id}/execute",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "POST /api/admin/orders/:id/items/:itemId/refund-reservations/:reservationId/reconcile",
+        "method": "POST",
+        "path": "/api/admin/orders/{id}/items/{id}/refund-reservations/{id}/reconcile",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "GET /api/admin/orders/:orderReference/item-refund-context",
+        "method": "GET",
+        "path": "/api/admin/orders/{id}/item-refund-context",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "GET /api/admin/orders/:orderReference/n27-remnant-context",
+        "method": "GET",
+        "path": "/api/admin/orders/{id}/n27-remnant-context",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "GET /api/admin/orders/item-refund-readiness",
+        "method": "GET",
+        "path": "/api/admin/orders/item-refund-readiness",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "GET /api/admin/orders/local-refunds",
+        "method": "GET",
+        "path": "/api/admin/orders/local-refunds",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "GET /api/admin/orders/n27-remnant-readiness",
+        "method": "GET",
+        "path": "/api/admin/orders/n27-remnant-readiness",
+        "routeFile": "routes/admin/orders.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "POST /api/orders/:id/close-g6-hub-recipe",
+        "method": "POST",
+        "path": "/api/orders/{id}/close-g6-hub-recipe",
+        "routeFile": "routes/orders/cancel.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "POST /api/orders/preview",
+        "method": "POST",
+        "path": "/api/orders/preview",
+        "routeFile": "routes/orders/create.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "POST /api/orders/quote-pdf",
+        "method": "POST",
+        "path": "/api/orders/quote-pdf",
+        "routeFile": "routes/orders/create.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
         "entry": "GET /api/orders/:ref",
         "method": "GET",
         "path": "/api/orders/{id}",
@@ -30200,6 +32502,46 @@
         "method": "GET",
         "path": "/api/v2/orders/ready-for-parcel",
         "routeFile": "routes/order-api-v2.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "payments",
+        "entry": "POST /api/admin/market-payment-accounts/:accountId/status",
+        "method": "POST",
+        "path": "/api/admin/market-payment-accounts/{id}/status",
+        "routeFile": "routes/admin-market-payment-accounts.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "payments",
+        "entry": "POST /api/admin/market-payment-accounts/:accountId/verify",
+        "method": "POST",
+        "path": "/api/admin/market-payment-accounts/{id}/verify",
+        "routeFile": "routes/admin-market-payment-accounts.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "payments",
+        "entry": "GET /api/admin/market-payment-accounts/markets/:marketCode",
+        "method": "GET",
+        "path": "/api/admin/market-payment-accounts/markets/{id}",
+        "routeFile": "routes/admin-market-payment-accounts.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "payments",
+        "entry": "POST /api/admin/market-payment-accounts/markets/:marketCode",
+        "method": "POST",
+        "path": "/api/admin/market-payment-accounts/markets/{id}",
+        "routeFile": "routes/admin-market-payment-accounts.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "payments",
+        "entry": "GET /api/market-delegation/markets/:marketCode/payment-accounts",
+        "method": "GET",
+        "path": "/api/market-delegation/markets/{id}/payment-accounts",
+        "routeFile": "routes/market-delegation-payment-accounts.js",
         "status": "resolved-owned"
       },
       {
@@ -30692,6 +33034,166 @@
       },
       {
         "feature": "purchasing",
+        "entry": "GET /api/purchasing/authorizations/grants",
+        "method": "GET",
+        "path": "/api/purchasing/authorizations/grants",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/authorizations/grants",
+        "method": "POST",
+        "path": "/api/purchasing/authorizations/grants",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/authorizations/grants/:grant_id/revoke",
+        "method": "POST",
+        "path": "/api/purchasing/authorizations/grants/{id}/revoke",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/lines/:id/change-supplier",
+        "method": "POST",
+        "path": "/api/purchasing/lines/{id}/change-supplier",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "GET /api/purchasing/po/:po_id/anomalies",
+        "method": "GET",
+        "path": "/api/purchasing/po/{id}/anomalies",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/po/:po_id/anomalies/:incident_id/resolve",
+        "method": "POST",
+        "path": "/api/purchasing/po/{id}/anomalies/{id}/resolve",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/po/:po_id/attach",
+        "method": "POST",
+        "path": "/api/purchasing/po/{id}/attach",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/po/:po_id/authorize-commitment",
+        "method": "POST",
+        "path": "/api/purchasing/po/{id}/authorize-commitment",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/po/:po_id/authorize-payment",
+        "method": "POST",
+        "path": "/api/purchasing/po/{id}/authorize-payment",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/po/:po_id/cancel-g6-recipe",
+        "method": "POST",
+        "path": "/api/purchasing/po/{id}/cancel-g6-recipe",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/po/:po_id/lines/:line_id/anomaly",
+        "method": "POST",
+        "path": "/api/purchasing/po/{id}/lines/{id}/anomaly",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "GET /api/purchasing/po/:po_id/reconciliation",
+        "method": "GET",
+        "path": "/api/purchasing/po/{id}/reconciliation",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/po/:po_id/sent",
+        "method": "POST",
+        "path": "/api/purchasing/po/{id}/sent",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/po/:po_id/variance-decision",
+        "method": "POST",
+        "path": "/api/purchasing/po/{id}/variance-decision",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/supplier-payments/:payment_id/finance-settlements",
+        "method": "POST",
+        "path": "/api/purchasing/supplier-payments/{id}/finance-settlements",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "GET /api/purchasing/supplier-payments/:payment_id/settlements",
+        "method": "GET",
+        "path": "/api/purchasing/supplier-payments/{id}/settlements",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/supplier-payments/:payment_id/settlements",
+        "method": "POST",
+        "path": "/api/purchasing/supplier-payments/{id}/settlements",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "GET /api/purchasing/supplier-payments/:payment_id/task-lease",
+        "method": "GET",
+        "path": "/api/purchasing/supplier-payments/{id}/task-lease",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/supplier-payments/:payment_id/task-lease",
+        "method": "POST",
+        "path": "/api/purchasing/supplier-payments/{id}/task-lease",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "GET /api/purchasing/supplier-payments/finance-queue",
+        "method": "GET",
+        "path": "/api/purchasing/supplier-payments/finance-queue",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
         "entry": "GET /api/purchasing",
         "method": "GET",
         "path": "/api/purchasing",
@@ -31096,6 +33598,294 @@
         "method": "POST",
         "path": "/api/admin/shared-carts/{id}/note",
         "routeFile": "routes/shared-cart.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/sourcing/candidates/:candidateRef/restore-source-skus",
+        "method": "POST",
+        "path": "/api/admin/sourcing/candidates/{id}/restore-source-skus",
+        "routeFile": "routes/sourcing-scanner.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/candidate-registry",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/candidate-registry",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/candidates/:candidateRef/boutique-category-options",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/candidates/{id}/boutique-category-options",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/candidates/:candidateRef/confirm-boutique-category",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/candidates/{id}/confirm-boutique-category",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/catalog-suppliers",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/catalog-suppliers",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/human-supplier-qualifications",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/human-supplier-qualifications",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/human-supplier-qualifications/options",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/human-supplier-qualifications/options",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/import-passages",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/import-passages",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/import-runs",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/import-runs",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/import-runs/:runRef",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/import-runs/{id}",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/import-runs/:runRef/items/:supplierProductId",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/import-runs/{id}/items/{id}",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/import-runs/:runRef/population",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/import-runs/{id}/population",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/import-runs/replay",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/import-runs/replay",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/offer-continuity",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/offer-continuity",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/offer-continuity/:productRef/:sku",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/offer-continuity/{id}/{id}",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/offer-continuity/:productRef/:sku/approve",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/offer-continuity/{id}/{id}/approve",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/offer-continuity/:productRef/:sku/policy",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/offer-continuity/{id}/{id}/policy",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/offer-continuity/:productRef/:sku/task-lease",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/offer-continuity/{id}/{id}/task-lease",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/offer-continuity/:productRef/:sku/task-lease",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/offer-continuity/{id}/{id}/task-lease",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/operation-actor",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/operation-actor",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/sources",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/sources",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "PATCH /api/admin/workspaces/sourcing/sources/:sourceRef",
+        "method": "PATCH",
+        "path": "/api/admin/workspaces/sourcing/sources/{id}",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/sources/:sourceRef/archive",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/sources/{id}/archive",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/sources/:sourceRef/credentials",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/sources/{id}/credentials",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/sources/:sourceRef/credentials/revoke",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/sources/{id}/credentials/revoke",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/sources/:sourceRef/credentials/rotate",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/sources/{id}/credentials/rotate",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/sources/:sourceRef/credentials/status",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/sources/{id}/credentials/status",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/sources/:sourceRef/credentials/test",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/sources/{id}/credentials/test",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/sources/:sourceRef/import-now",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/sources/{id}/import-now",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/sources/:sourceRef/prepare",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/sources/{id}/prepare",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/sources/:sourceRef/restore",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/sources/{id}/restore",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/sources/:sourceRef/test-connection",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/sources/{id}/test-connection",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/sources/catalog",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/sources/catalog",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/sources/requests",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/sources/requests",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "DELETE /api/admin/workspaces/sourcing/sources/requests/:requestRef",
+        "method": "DELETE",
+        "path": "/api/admin/workspaces/sourcing/sources/requests/{id}",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "PATCH /api/admin/workspaces/sourcing/sources/requests/:requestRef",
+        "method": "PATCH",
+        "path": "/api/admin/workspaces/sourcing/sources/requests/{id}",
+        "routeFile": "routes/admin-sourcing-workspace.js",
         "status": "resolved-owned"
       },
       {
@@ -39452,6 +42242,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/unit/product-360.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/gate-b-interrupted-json-batch.test.js",
                 "targetFile": "db.js"
               },
@@ -41630,6 +44424,10 @@
                 "targetFile": "bootstrap/v44-front.js"
               },
               {
+                "sourceFileId": "tests/unit/dashboard-invalidation-bus.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/dashboard-admin-context-isolation.test.js",
                 "targetFile": "db.js"
               },
@@ -42603,6 +45401,10 @@
               {
                 "sourceFileId": "routes/admin/users.js",
                 "targetFile": "services/global-authority-grants-admin.js"
+              },
+              {
+                "sourceFileId": "tests/unit/golden-upstream-evidence.test.js",
+                "targetFile": "services/sourcing-canonical-unit-product-sku-resolution.js"
               },
               {
                 "sourceFileId": "tests/unit/import-runtime-journey.test.js",
@@ -43810,6 +46612,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/unit/economic-eco-journey.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/economic-cost-center-api-postgres.test.js",
                 "targetFile": "db.js"
               },
@@ -44225,6 +47031,10 @@
               {
                 "sourceFileId": "services/economic-eco-journey.js",
                 "targetFile": "services/market-control-plane.js"
+              },
+              {
+                "sourceFileId": "tests/unit/economic-eco-journey.test.js",
+                "targetFile": "services/market-control-plane.js"
               }
             ]
           }
@@ -44265,6 +47075,10 @@
               {
                 "sourceFileId": "routes/admin-costing.js",
                 "targetFile": "middleware/require-market-delegated-capability.js"
+              },
+              {
+                "sourceFileId": "tests/unit/economic-cost-write-authority.test.js",
+                "targetFile": "services/market-delegation-service.js"
               },
               {
                 "sourceFileId": "tests/unit/admin-pricing-workspace-market-route.test.js",
@@ -46487,6 +49301,14 @@
                 "targetFile": "validators/index.js"
               },
               {
+                "sourceFileId": "tests/unit/local-relay-receipt-service.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/unit/hub-box-shipment-service.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/hub-v1-fixture-dependency-inventory-postgres.test.js",
                 "targetFile": "db.js"
               },
@@ -46847,6 +49669,10 @@
                 "targetFile": "services/notification-service.js"
               },
               {
+                "sourceFileId": "tests/unit/local-relay-receipt-service.test.js",
+                "targetFile": "services/client-notification-service.js"
+              },
+              {
                 "sourceFileId": "tests/unit/parcel-api-v2-scans.test.js",
                 "targetFile": "services/notification-service.js"
               },
@@ -47017,6 +49843,14 @@
               {
                 "sourceFileId": "routes/pickup-secret.js",
                 "targetFile": "services/verify-qr-collection.js"
+              },
+              {
+                "sourceFileId": "tests/unit/local-relay-receipt-service.test.js",
+                "targetFile": "services/order-status-machine.js"
+              },
+              {
+                "sourceFileId": "tests/unit/local-relay-receipt-service.test.js",
+                "targetFile": "services/order-item-availability-service.js"
               },
               {
                 "sourceFileId": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
@@ -48686,6 +51520,14 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "tests/unit/market-delegation-local-stock-service-market-local-stock.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/unit/market-delegation-management-recovery.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/provision-market-operator.test.js",
                 "targetFile": "db.js"
               },
@@ -48695,6 +51537,10 @@
               },
               {
                 "sourceFileId": "tests/unit/session-capabilities.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/unit/market-delegation-session.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -48727,6 +51573,10 @@
               },
               {
                 "sourceFileId": "services/market-delegation-local-stock-service.js",
+                "targetFile": "services/local-stock-service.js"
+              },
+              {
+                "sourceFileId": "tests/unit/market-delegation-local-stock-service-market-local-stock.test.js",
                 "targetFile": "services/local-stock-service.js"
               }
             ]
@@ -49896,6 +52746,10 @@
               {
                 "sourceFileId": "services/g6-hub-recipe-closure.js",
                 "targetFile": "services/incident-write-service.js"
+              },
+              {
+                "sourceFileId": "tests/unit/g6-hub-recipe-closure.test.js",
+                "targetFile": "services/incident-write-service.js"
               }
             ]
           },
@@ -50119,7 +52973,11 @@
                 "targetFile": "utils/logger.js"
               },
               {
-                "sourceFileId": "tests/unit/local-relay-receipt-service.test.js",
+                "sourceFileId": "tests/unit/g6-hub-recipe-closure.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/unit/dashboard-rct1-orders.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -50363,16 +53221,12 @@
                 "targetFile": "services/parcel-auto-create-service.js"
               },
               {
-                "sourceFileId": "tests/unit/local-relay-receipt-service.test.js",
-                "targetFile": "services/parcel-item-mutation-service.js"
-              },
-              {
-                "sourceFileId": "tests/unit/local-relay-receipt-service.test.js",
+                "sourceFileId": "tests/unit/g6-hub-recipe-closure.test.js",
                 "targetFile": "services/parcel-operations.js"
               },
               {
-                "sourceFileId": "tests/unit/local-relay-receipt-service.test.js",
-                "targetFile": "services/local-relay-receipt-service.js"
+                "sourceFileId": "tests/unit/g6-hub-recipe-closure.test.js",
+                "targetFile": "services/hub-physical-identity.js"
               },
               {
                 "sourceFileId": "tests/unit/order-status-local-receipt.test.js",
@@ -50657,10 +53511,6 @@
               {
                 "sourceFileId": "routes/order-api-v2.js",
                 "targetFile": "services/notification-service.js"
-              },
-              {
-                "sourceFileId": "tests/unit/local-relay-receipt-service.test.js",
-                "targetFile": "services/client-notification-service.js"
               },
               {
                 "sourceFileId": "tests/unit/order-post-commit-hooks.test.js",
@@ -51816,6 +54666,10 @@
               {
                 "sourceFileId": "services/market-payment-account-service.js",
                 "targetFile": "services/market-delegation-read-authority.js"
+              },
+              {
+                "sourceFileId": "tests/unit/market-payment-account-service.test.js",
+                "targetFile": "services/market-delegation-team-service.js"
               },
               {
                 "sourceFileId": "tests/unit/admin-market-payment-accounts.test.js",
@@ -53348,6 +56202,10 @@
                 "targetFile": "services/incident-write-service.js"
               },
               {
+                "sourceFileId": "tests/unit/supplier-shortage-service.test.js",
+                "targetFile": "services/incident-write-service.js"
+              },
+              {
                 "sourceFileId": "tests/unit/purchasing-line-anomaly.test.js",
                 "targetFile": "services/incident-governance.js"
               },
@@ -53545,6 +56403,10 @@
               },
               {
                 "sourceFileId": "scripts/cj-real-debit-canonical-proof.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/unit/g6-recipe-po-cancel-service.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -53842,6 +56704,10 @@
               },
               {
                 "sourceFileId": "services/supplier-shortage-service.js",
+                "targetFile": "utils/alerts.js"
+              },
+              {
+                "sourceFileId": "tests/unit/supplier-shortage-service.test.js",
                 "targetFile": "utils/alerts.js"
               },
               {
@@ -56774,7 +59640,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2759
+        "filesObserved": 2833
       },
       "boutique": {
         "filesObserved": 221,
@@ -61796,6 +64662,11 @@
       },
       {
         "type": "EXPOSED-ROUTE-UNRESOLVED",
+        "ref": "infrastructure / GET /boutique/js/market-registry.js",
+        "msg": "\"GET /boutique/js/market-registry.js\" déclaré par infrastructure mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
+      },
+      {
+        "type": "EXPOSED-ROUTE-UNRESOLVED",
         "ref": "infrastructure / GET /webhook/authkey-whatsapp",
         "msg": "\"GET /webhook/authkey-whatsapp\" déclaré par infrastructure mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
       },
@@ -61834,8 +64705,8 @@
       "signals": 6,
       "debt": 6,
       "expectedTopology": 47,
-      "generatorLimitations": 12,
-      "classifiedCandidates": 65
+      "generatorLimitations": 13,
+      "classifiedCandidates": 66
     }
   }
 }

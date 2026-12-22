@@ -329,3 +329,19 @@ test('D2r-s: final response contracts preserve status and read-only boundaries',
   const pricing = contract.paths['/api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/forecast-preview'].post.responses['200'];
   expect(pricing.content['application/json'].schema.properties.writes.const).toBe(false);
 });
+
+test('routes V44 #5858 : présentes au contrat, statuts distincts, compteur égal aux inconnues écrites', () => {
+  const at = (route, method) => contract.paths[route][method];
+  const keys = (operation, status) => Object.keys(operation.responses[status].content['application/json'].schema.properties);
+  const pricing = '/api/admin/workspaces/pricing/market/{marketCode}';
+  expect(keys(at(pricing + '/eco-journey', 'get'), '200')).toEqual(['market_code', 'steps', 'progress', 'next_action', 'availability', 'cost_centers', 'activation_control', 'evidence']);
+  expect(keys(at(pricing + '/eco-validations', 'post'), '201')).toEqual(['ok', 'action', 'result']);
+  expect(at(pricing + '/eco-validations', 'post').responses['200']).toBeUndefined();
+  expect(keys(at('/api/admin/workspaces/sourcing/candidate-registry', 'get'), '200')).toEqual(['scope', 'state', 'offset', 'limit', 'has_more', 'candidates']);
+  const offers = at('/api/market-delegation/markets/{marketCode}/local-offer/physical-offers', 'post');
+  expect(keys(offers, '200')).toEqual(keys(offers, '201'));
+  expect(at('/api/admin/users/{id}/catalog-access', 'post')['x-route-file']).toBe('routes/admin/users.js');
+  const written = Object.values(contract.paths).flatMap(item => Object.values(item)).filter(operation =>
+    Object.values(operation.responses || {}).some(r => r.content?.['application/json']?.schema?.['x-contract-status'] === 'UNKNOWN')).length;
+  expect(contract['x-contract-debt'].unknown_responses).toBe(written);
+});
