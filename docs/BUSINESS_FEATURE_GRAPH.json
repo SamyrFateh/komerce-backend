@@ -5955,6 +5955,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/manager-assistant.js",
+        "resolvedPath": "public/dashboards/v44/bridge/manager-assistant.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/human-supplier-qualification.js",
         "resolvedPath": "public/dashboards/v44/bridge/human-supplier-qualification.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -56767,7 +56774,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2758
+        "filesObserved": 2759
       },
       "boutique": {
         "filesObserved": 221,
