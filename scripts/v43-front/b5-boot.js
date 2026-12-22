@@ -756,9 +756,28 @@ function mountNativeUserEntries(){
    binding.textContent=[a.market_code,a.short_code,a.name,a.is_active===false?'Relais suspendu':null].filter(Boolean).join(' · ');
    identity.append(binding);
   }
+  // Même libellé que la fiche et les équipes locales.
+  if(u.role==='market_operator'&&tr.cells[1])tr.cells[1].textContent='Responsable marché';
   const actions=tr.querySelector('.l5-user-actions');
-  if(actions){actions.replaceChildren();const info=document.createElement('span');info.className='muted';info.textContent=u.role==='market_operator'?'Affectations et sécurité dans la fiche':'Consulter la fiche';actions.append(info);}
+  if(actions){
+   const open=document.createElement('button');open.type='button';open.className='km-user-open';open.textContent='Ouvrir la fiche';
+   open.setAttribute('aria-label','Ouvrir la fiche de '+u.name);open.dataset.b5CentralUsers=u.id;actions.replaceChildren(open);
+  }
  }
+ // Équipes locales : même fiche, seulement si le nom et le marché désignent une seule identité.
+ const localRoles={market_operator:'Responsable marché',agent_relais:'Agent relais',agent_hub:'Agent Hub',agent_transitaire:'Transitaire',admin:'Administration',finance:'Finance',sourcing:'Sourcing',support:'Assistance'};
+ const localStates={ACTIVE:'Actif',SUSPENDED:'Suspendu',REVOKED:'Retiré',INVITED:'Invité'};
+ for(const table of main.querySelectorAll('.sheet > table.table:not(.l5-identities)'))for(const tr of table.querySelectorAll('tbody tr')){
+  const [name,role,market,status]=tr.cells;if(!status)continue;
+  const matches=state.users.filter(u=>u.id&&u.name===name.textContent&&u.role===role.textContent&&u.scopes?.includes(market.textContent));
+  if(Object.hasOwn(localRoles,role.textContent))role.textContent=localRoles[role.textContent];
+  if(Object.hasOwn(localStates,status.textContent))status.textContent=localStates[status.textContent];
+  if(matches.length!==1)continue;
+  const button=document.createElement('button');button.type='button';button.className='km-user-identity';button.textContent=name.textContent;
+  button.dataset.b5CentralUsers=matches[0].id;name.replaceChildren(button);
+ }
+ // Ce bouton quitte la page : il ne doit pas se lire comme « ouvrir la personne ».
+ for(const link of main.querySelectorAll('.line [data-km-nav="markets"]'))link.textContent='Aller à la page Marchés →';
 }
 async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current,actor}){
  const doc=root.ownerDocument;
