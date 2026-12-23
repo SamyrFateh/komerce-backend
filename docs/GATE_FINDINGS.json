@@ -4,7 +4,7 @@
   "contract": {
     "minimumAttributableSources": 18,
     "configuredSources": 18,
-    "attributableSources": 17,
+    "attributableSources": 18,
     "coverageBeforeViolations": true
   },
   "sources": [
@@ -147,9 +147,8 @@
       "gate": "check:css-guard",
       "scope": "boutique",
       "script": "npm --prefix public/boutique run check:css-guard",
-      "status": "failed",
-      "exitCode": 1,
-      "error": "sortie non nulle sans diagnostic attribuable",
+      "status": "ok",
+      "exitCode": 0,
       "errorCount": 0,
       "warningCount": 0,
       "coverageCount": 48,

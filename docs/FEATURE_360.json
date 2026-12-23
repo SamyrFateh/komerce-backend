@@ -68,7 +68,7 @@
   "projectionIntegrity": {
     "gateFindingsVersion": "GF-3.0",
     "gateSourcesTotal": 18,
-    "gateSourcesFailed": 1,
+    "gateSourcesFailed": 0,
     "totalFindings": 0,
     "attributedFindings": 0,
     "unattributedFindingsCount": 0,

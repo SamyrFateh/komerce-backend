@@ -493,7 +493,7 @@
       {
         "gate": "check:css-guard",
         "scope": "boutique",
-        "status": "failed",
+        "status": "ok",
         "errorCount": 0,
         "warningCount": 0
       },

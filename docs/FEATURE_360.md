@@ -19,7 +19,7 @@ _Projection déterministe de lecture au-dessus de la chaîne Feature First O2-O7
 ## Gate findings — intégrité de projection
 
 - Source : `docs/GATE_FINDINGS.json` (version GF-3.0)
-- Sources de gates : **18** (1 en échec)
+- Sources de gates : **18** (0 en échec)
 - Findings : **0** total, **0** attribué(s), **0** sans attribution exploitable
 - Fichiers non projetables : **0**
 - Fichiers multi-projetés : **0**
