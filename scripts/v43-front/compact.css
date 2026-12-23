@@ -775,3 +775,9 @@ details>summary:focus-visible{outline:2px solid #1f6feb;outline-offset:2px}
 .l5-user-actions .km-user-open{min-height:36px;padding:6px 12px;border:1px solid var(--km-color-line);border-radius:6px;background:var(--km-color-surface,#fff);color:var(--km-color-ink);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
 .l5-user-actions .km-user-open:focus-visible{outline:2px solid var(--km-color-accent);outline-offset:2px}
 @media(max-width:767px){.l5-user-actions .km-user-open{min-height:44px}}
+
+/* Cibles d'action : 40 px sur ordinateur, 44 px sur mobile. */
+body.km-compact-module main button.link { box-sizing: border-box; min-height: 40px; display: inline-flex; align-items: center; }
+@media (max-width: 767px) {
+  body.km-compact-module #other-actions > details > summary { min-height: 44px; }
+}

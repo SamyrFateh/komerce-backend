@@ -1463,3 +1463,8 @@ body.v44-post-shell > #nav > [data-v44-post-sidebar] {top:var(--km-shell-rendere
   body.v44-post-shell.v44-assistant-open > header { margin-right:340px; }
 }
 @media(max-width:999px){ [data-v44-manager-assistant] { top:auto;left:0;width:auto;height:52vh;border-left:0;border-top:1px solid var(--km-color-line,#dfe5ec); } body.v44-assistant-open { padding-bottom:52vh; } }
+
+/* Certification Chromium : cibles d'action à 40 px sur ordinateur, 44 px sur mobile. */
+body.v44-post-shell > header select { min-height:40px; }
+.v44-physical-dossier summary { min-height:40px; align-content:center; }
+@media (max-width:767px) { .v44-physical-dossier summary { min-height:44px; } }
