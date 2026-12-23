@@ -35,6 +35,54 @@
  const LOCAL=step('preparation','local','Réceptionner le stock local','Agent relais',RELAIS,'relay','Confirmez que les articles du stock local sont au relais.',['« Réception & tri » : ouvrez la commande.',TAKE,'Confirmez la présence des articles locaux avec votre preuve.'],'Les articles locaux sont au relais.',f=>all(f.localIn,f.locals),f=>of(f.localIn,f.locals,'Articles locaux au relais'));
  const RELAY=step('relais-reception','import','Réceptionner au relais','Agent relais',RELAIS,'relay','Scannez la KOMBOX et confirmez les articles reçus.',['« Réception & tri », puis « Activer le scanner ».','Scannez la KOMBOX, puis '+TAKE,'Scannez chaque article.','Indiquez la preuve, puis « Confirmer le contrôle de cette KOMBOX ».'],'Tous les articles importés sont au relais.',f=>all(f.importIn,f.imports),f=>of(f.importIn,f.imports,'Articles importés au relais'));
  const END=step('remise','end','Remettre au client','Agent relais et client',RELAIS,'relay','Vérifiez le code du client, scannez chaque article et confirmez la remise.',['Le client ouvre « Mes Commandes », puis « Afficher mon QR et mon code ».','« Comptoir client », « Remettre », puis « Préparer la remise ».','Saisissez le code, « Vérifier le code », puis scannez chaque article.','« Confirmer la remise ».'],'La commande est remise en une seule fois.',f=>f.collected,f=>f.collected?'Commande remise.':'Commande pas encore remise.');
+ // Ce qui vient d'être constaté, et ce que cela débloque. Le circuit décide de la suite quand elle diffère.
+ const STORY={
+  boutique:['La commande est enregistrée.','Le relais peut encaisser.'],
+  encaisser:['Le relais a reçu les espèces.',{local:'Les articles locaux peuvent être préparés pour le retrait.',hub:'Le Hub peut préparer les achats.',mixte:'Le Hub prépare les achats, le relais prépare les articles locaux.'}],
+  preparation:['Les articles du stock local sont au relais.',{local:'Le client peut venir les retirer.',mixte:'Ils attendent les articles importés : la remise se fait en une fois.'}],
+  achats:['Le Hub a préparé les bons fournisseurs.','La direction Hub doit les viser. Rien n’est engagé avant.'],
+  visa:['La direction Hub a donné son accord sur l’achat.','L’achat peut partir chez le fournisseur.'],
+  fournisseur:['Le fournisseur a confirmé.','Son règlement peut être autorisé.'],
+  reglement:['Le règlement du fournisseur est autorisé.','Le Hub attend la marchandise.'],
+  reception:['Le Hub a contrôlé et accepté les articles.','Ils peuvent être étiquetés et emballés.'],
+  kombox:['Les articles sont dans une KOMBOX fermée et pesée.','Elle peut être confiée au transitaire.'],
+  depart:['Le transitaire a pris la marchandise en charge.','La marchandise n’est plus sous la garde du Hub.'],
+  transport:['La marchandise est arrivée dans votre pays.','La douane peut être traitée.'],
+  douane:['Les droits sont constatés et la mainlevée donnée.','La KOMBOX est en route vers le relais.'],
+  'relais-reception':['Le relais a contrôlé chaque article importé.',{hub:'Le client peut venir retirer sa commande.',mixte:'La remise est possible dès que les articles locaux sont là aussi.'}],
+  remise:['Le client a tout reçu contre son code.','La commande est terminée.'],
+ };
+ /** Fil de la commande, du plus récent au plus ancien : heure, métier, fait et conséquence. */
+ function story(view,circuit){
+  return (view?.steps||[]).filter(s=>STORY[s.id]&&s.state==='DONE'&&view.facts?.moments?.[s.id]).map(s=>{const next=STORY[s.id][1];return {id:s.id,at:view.facts.moments[s.id],title:s.title,actor:s.actor,fact:STORY[s.id][0],next:typeof next==='string'?next:next[circuit]||''};}).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+ }
+ const GESTES={
+  'encaisser':[["encaisser-1", "Il ouvre la commande à encaisser"], ["encaisser-2", "Il compte les espèces, puis confirme"]],
+  'preparation':[["preparation-1", "Il contrôle les articles locaux, puis atteste leur présence"]],
+  'achats':[["achats-1", "Il prépare le bon pour ce fournisseur"]],
+  'visa':[["visa-1", "Elle indique son justificatif, puis donne son accord"]],
+  'fournisseur':[["fournisseur-1", "Elle lance l’achat"], ["fournisseur-2", "Elle confirme la réponse du fournisseur (simulée en recette)"]],
+  'reglement':[["reglement-1", "Elle vérifie le montant, puis autorise le règlement"]],
+  'reception':[["reception-1", "Il compare l’article au bon, atteste le contrôle, puis enregistre"]],
+  'kombox':[["kombox-1", "Il édite l’étiquette de chaque article"], ["kombox-2", "Il scanne chaque article dans la KOMBOX"], ["kombox-3", "Il pèse, contrôle, puis ferme la KOMBOX"]],
+  'depart':[["depart-1", "Il crée l’expédition et y rattache la KOMBOX"], ["depart-2", "Il fait constater la remise au transitaire"]],
+  'transport':[["transport-1", "Il scanne la KOMBOX, puis confirme qu’il l’a reçue"], ["transport-2", "Il scelle le conteneur, puis confirme le départ"], ["transport-3", "Il confirme l’arrivée à destination"]],
+  'douane':[["douane-1", "Elle enregistre les droits et taxes"], ["douane-2", "Elle enregistre la mainlevée"], ["douane-3", "Elle lance la livraison vers le relais"]],
+  'relais-reception':[["relais-reception-1", "Il scanne la KOMBOX arrivée"], ["relais-reception-2", "Il scanne chaque article, puis confirme le contrôle"]],
+  'remise':[["remise-1", "Il vérifie le code du client"], ["remise-2", "Il scanne chaque article, puis confirme la remise"]],
+ };
+ /** Écran réel de la personne qui agit, pris sur une commande fictive : ce qu'elle voit et où elle appuie. */
+ function showGesture(step,doc=root.document){
+  const shots=GESTES[step.id];if(!shots?.length)return null;
+  const el=(tag,text,parent,cls)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;parent?.append(n);return n;};
+  const box=el('dialog',null,doc.body,'v44-geste');box.setAttribute('aria-labelledby','v44-geste-title');
+  const head=el('header',null,box),title=el('h2',step.title+' — '+step.actor,head);title.id='v44-geste-title';
+  const close=el('button','Fermer',head);close.type='button';close.addEventListener('click',()=>box.close());
+  el('p','Écrans réels, avec une commande fictive. Le bouton utilisé est entouré en orange. Touchez une image pour l’agrandir.',box);
+  const list=el('ol',null,box);shots.forEach(([file,caption])=>{const li=el('li',null,list);el('strong',caption,li);const open=el('a',null,li),img=el('img',null,open);open.href=img.src='/dashboards/v44/bridge/gestes/'+file+'.webp';open.target='_blank';open.rel='noopener';open.title='Agrandir';img.alt='Écran : '+caption;img.width=1120;img.height=700;img.loading='lazy';});
+  box.addEventListener('close',()=>box.remove());box.showModal();return box;
+ }
+ const clock=at=>{const d=new Date(at),day=d.toDateString()===new Date().toDateString()?'':d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' · ';return Number.isNaN(d.getTime())?'':day+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});};
  function steps(circuit){
   if(circuit==='local')return [...PRE,LOCAL,END];
   return circuit==='mixte'?[...PRE,LOCAL,...HUB,RELAY,END]:[...PRE,...HUB,RELAY,END];
@@ -42,7 +90,7 @@
  /** Faits tirés de la lecture serveur du parcours. Aucune valeur n'est déduite d'une case cochée. */
  function factsOf({relays=null,products=null,journey=null}={}){
   const x=journey?.facts||{},n=k=>Number(x[k])||0,rank=STAGES.indexOf(x.stage);
-  return {relays,products,reference:journey?.reference||null,payment:journey?.payment_status||null,paid:journey?.payment_status==='paid',closed:['cancelled','refunded'].includes(journey?.status)?journey.status:null,
+  return {relays,products,moments:journey?.moments||{},reference:journey?.reference||null,payment:journey?.payment_status||null,paid:journey?.payment_status==='paid',closed:['cancelled','refunded'].includes(journey?.status)?journey.status:null,
    imports:n('import_units'),locals:n('local_units'),importIn:n('import_received'),localIn:n('local_received'),pos:n('purchase_orders'),committed:n('committed'),confirmed:n('confirmed'),settled:n('settled'),received:n('received'),packed:n('packed_units'),
    stage:rank<0?null:x.stage,at:s=>rank>=0&&rank>=STAGES.indexOf(s),collected:journey?.status==='collected'};
  }
@@ -98,9 +146,11 @@
  async function load(fetcher,state,caps){const {facts,circuit}=await read(fetcher,state,caps);if(CIRCUITS[circuit])state.circuit=circuit;return {...evaluate(state.circuit,facts),facts};}
  // Le responsable de marché suit les postes d'exécution en consultation : on ne lui dicte pas un geste que son écran n'offre pas.
  const mine=(step,caps)=>caps?.role==='admin'||step.roles.includes(caps?.role);
+ // Le responsable suit le transport dans la chaîne opérationnelle ; l'autre écran ne traite que les retenues.
+ const pageOf=(step,caps)=>step.page==='shipping'&&caps?.role==='market_operator'&&(caps.destinations||[]).includes('ops')?'ops':step.page;
  function urlOf(step,state,caps){
   const m=encodeURIComponent(state.market);if(step.page==='boutique')return '/boutique/?market='+m;
-  return (caps?.destinations||[]).includes(step.page)?'/admin#page='+step.page+'&market='+m:'';
+  return (caps?.destinations||[]).includes(pageOf(step,caps))?'/admin#page='+pageOf(step,caps)+'&market='+m:'';
  }
  const HOME='/dashboards/v44/bridge/commande-360.html';
  const LABEL={DONE:'Constaté',PASSED:'Franchi',TODO:'À faire',UNSEEN:'Non lisible'};
@@ -116,9 +166,10 @@
   const button=(text,parent,cls,fn)=>{const b=el('button',text,parent,cls);b.type='button';b.addEventListener('click',fn);return b;};
   const close=()=>{bar.remove();doc.body.classList.remove('v44-guide-open');};
   let view=null,message='',busy=false,help=false;
+  const told=()=>{const x=story(view,state.circuit)[0];return x?clock(x.at)+' · '+x.fact+' '+x.next:'Étape constatée. On continue.';};
   async function check(manual){
    if(busy)return;busy=true;message='Lecture en cours…';draw();const before=view?.current?.id;
-   try{view=await load(fetcher,state,caps);const c=view.current;message=!manual||before===undefined?'':c?.id===before?(c.state==='UNSEEN'?UNSEEN:'Pas encore constaté. '+(c.now?.(view.facts)||'')):'Étape constatée. On continue.';}
+   try{view=await load(fetcher,state,caps);const c=view.current;message=!manual||before===undefined?'':c?.id===before?(c.state==='UNSEEN'?UNSEEN:'Pas encore constaté. '+(c.now?.(view.facts)||'')):told();}
    catch(e){message=e.message;}finally{busy=false;draw();}
   }
   function go(url){if(!url)return;const same=new URL(url,win.location.href).pathname===win.location.pathname;win.location.assign(url);if(same)win.location.reload();}
@@ -138,12 +189,13 @@
    if(c&&!view.closed){
     const url=urlOf(c,state,caps);
     // Au mauvais endroit : conduit à l'écran. Au bon endroit : détaille les gestes, avec les noms exacts des boutons.
-    if(!turn&&url&&c.page!=='boutique'&&page()!==c.page)button('Voir l’écran',actions,'',()=>go(url));
-    if(turn&&url&&page()!==c.page)button('Me guider',actions,'',()=>{help=true;go(url);});
+    if(!turn&&url&&c.page!=='boutique'&&page()!==pageOf(c,caps))button('Voir l’écran',actions,'',()=>go(url));
+    if(turn&&url&&page()!==pageOf(c,caps))button('Me guider',actions,'',()=>{help=true;go(url);});
     else if(turn){const b=button(help?'Masquer les gestes':'Me guider',actions,'',()=>{help=!help;draw();});b.setAttribute('aria-expanded',String(help));}
     // Sans référence, il n'y a rien à relire : on la donne dans le parcours.
     if(c.id!=='boutique'){const ok=button('Vérifier et poursuivre',actions,'primary',()=>check(true));ok.disabled=busy;}
    }
+   if(c&&!turn&&!view.closed&&GESTES[c.id])button('Voir le geste',actions,'',()=>showGesture(c,doc));
    const back=el('a',c?.id==='boutique'?'Indiquer ma commande':'Parcours',actions,c?.id==='boutique'?'primary':'');back.setAttribute('aria-label',back.textContent==='Parcours'?'Retour au parcours':back.textContent);back.href=HOME+'?reprendre=1&market='+encodeURIComponent(state.market);
    button('Pause',actions,'v44-guide-pause',()=>{state.paused=true;box.write(state);close();});
    actions.append(toggle);
@@ -152,6 +204,6 @@
   let at=page();doc.addEventListener('click',()=>win.setTimeout(()=>{if(bar.isConnected&&page()!==at){at=page();draw();}},400));
   draw();await check(false);return {check,close};
  }
- const api={LEADS,AGENTS,mine,CIRCUITS,REF,LABEL,UNSEEN,HOME,KEY,steps,factsOf,evaluate,eligible,markets,clean,store,json,owner,load,urlOf,mountBar};
+ const api={STORY,GESTES,story,clock,showGesture,LEADS,AGENTS,mine,CIRCUITS,REF,LABEL,UNSEEN,HOME,KEY,steps,factsOf,evaluate,eligible,markets,clean,store,json,owner,load,urlOf,mountBar};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V44GuidedJourney=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -23,7 +23,7 @@ async function begin(next,direct){
 async function refresh(manual){
  if(busy)return;busy=true;fail('');const mine=++run,before=view?.current?.id;draw('Lecture en cours…');
  try{const got=await J.load(fetcher,state,caps);if(mine!==run)return;view=got;const c=view.current;
-  busy=false;draw(!manual?'':c?.id===before?(c?.state==='UNSEEN'?J.UNSEEN:'Pas encore constaté par Komerce.'):'Étape constatée. On continue.');
+  busy=false;draw(!manual?'':c?.id===before?(c?.state==='UNSEEN'?J.UNSEEN:'Pas encore constaté par Komerce.'):'');
  }catch(e){if(mine===run){busy=false;fail(e);draw('');}}finally{busy=false;}
 }
 async function recent(){
@@ -36,6 +36,8 @@ function draw(message){
  $('context').textContent=state.market+' · '+J.CIRCUITS[state.circuit]+(state.reference?' · '+state.reference:'');
  const total=view?.total||1,done=view?.done||0;$('progress').setAttribute('aria-valuemax',total);$('progress').setAttribute('aria-valuenow',done);$('progress').firstElementChild.style.width=100*done/total+'%';
  const list=$('steps');list.replaceChildren();
+ const told=J.story(view,state.circuit),log=$('story');log.replaceChildren();$('storyBox').hidden=!told.length;
+ for(const x of told){const li=el('li',null,log),step=view.steps.find(s=>s.id===x.id);el('small',J.clock(x.at)+' · '+x.actor,li);el('b',x.title,li);el('span',x.fact+' '+x.next,li);if(J.GESTES[x.id])button('Voir le geste',li,'link',()=>J.showGesture(step));}
  for(const s of view?.steps||[]){const li=el('li',null,list);li.dataset.state=s.state;if(s===view.current)li.setAttribute('aria-current','step');el('b',s.title,li);el('span',J.LABEL[s.state],li);}
  if(!view){el('p',message||'',card).setAttribute('role','status');if(!busy)button('Réessayer',card,'',()=>refresh(false));return;}
  const c=view.current,note=()=>{const n=el('p',message,card,'muted');n.setAttribute('role','status');n.style.marginTop='14px';};
@@ -54,6 +56,7 @@ function draw(message){
   form.addEventListener('submit',async e=>{e.preventDefault();let ref;try{ref=attach(input.value,state.market);}catch(x){fail(x);return;}
    const kept=state.reference;state.reference=ref;await refresh(true);if(view.facts.reference===ref)save();else{state.reference=kept;}});
  }else{const ok=button('Vérifier et poursuivre',actions,'',()=>refresh(true));ok.disabled=busy;}
+ if(!turn&&J.GESTES[c.id])button('Voir le geste',actions,'primary',()=>J.showGesture(c));
  if(view.parallel){const p=el('p','En parallèle : ',card,'muted');p.style.marginTop='14px';const u=J.urlOf(view.parallel,state,caps),t=view.parallel.title+' ('+view.parallel.actor+')';if(u){const a=el('a',t,p);a.href=u;}else p.append(t);}
  note();const why=el('details',null,card);el('summary','Résultat attendu',why);el('p',c.expect,why);
 }

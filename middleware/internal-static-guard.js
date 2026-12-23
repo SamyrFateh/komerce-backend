@@ -67,7 +67,7 @@ function internalStaticGuard(req, res, next) {
   let decoded = raw;
   try { decoded = decodeURIComponent(raw); } catch { /* Express traite l'URL invalide. */ }
   if (/^\/dashboards\/v44(?:\/|$)/i.test(decoded) &&
-      (!v44Enabled() || !['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/hub.js',
+      (!v44Enabled() || !/^\/dashboards\/v44\/bridge\/gestes\/[a-z-]+-\d\.webp$/.test(decoded) && !['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/hub.js',
         '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/transport.js',
         '/dashboards/v44/bridge/customs.js', '/dashboards/v44/bridge/mobile.js',
         '/dashboards/v44/bridge/logistics-presentation.js',

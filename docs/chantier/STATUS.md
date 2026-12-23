@@ -17,6 +17,7 @@ Total output lines: 292
 - **A2 et A3 :** moteur unique `guided-journey.js` (étapes, preuves lues, contexte), page Commande 360° refaite d'après la maquette V8, barre d'accompagnement dans les écrans `/admin`. La progression vient du dossier réel ; aucune case à cocher. Joué à l'écran pour CM, CG, KM sur clone local, avec des commandes existantes.
 - **Agents (accord propriétaire) :** relais, Hub et transitaire suivent une commande par sa référence. Lecture `GET /api/guided-journey/orders/:reference` : comptes et étapes seulement, règle de lecture existante. Visa, règlement, KOMBOX, transport et douane sont maintenant constatés ; le circuit est lu dans la commande.
 - **ECO :** sur un marché ouvert, ECO.09 à ECO.11 sont « si besoin » et sortent du décompte (accord propriétaire).
+- **Voir le geste (accord propriétaire) :** 24 images d'écrans réels, prises par le pilote sur commande fictive (`images-gestes.cjs`), et fil « Ce qui vient de se passer » : heure, métier, fait, conséquence. Tableau Hub du responsable corrigé : un achat reçu n'est plus « PO à transmettre ».
 - **Limites :** contexte gardé dans le navigateur ; staging non joué.
 - **Prochaine action :** recette partenaire sur staging, après contrôle des comptes.
 

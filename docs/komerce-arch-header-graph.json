@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2544,
-    "edges": 12234,
+    "edges": 12240,
     "dbTables": 283,
     "doctrines": 920,
     "impactAreas": 216,
@@ -22466,6 +22466,12 @@
         "orders",
         "markets",
         "order_items",
+        "order_status_history",
+        "cash_confirmation_controls",
+        "scans",
+        "pickup_client_session_items",
+        "international_shipment_events",
+        "international_shipment_relay_receipts",
         "order_reference_unit_receipts",
         "order_reference_unit_labels",
         "hub_scan_label_box_scans",
@@ -90007,6 +90013,42 @@
     },
     {
       "from": "services/guided-journey-facts-service.js",
+      "to": "db:order_status_history",
+      "type": "db-read",
+      "label": "order_status_history"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:cash_confirmation_controls",
+      "type": "db-read",
+      "label": "cash_confirmation_controls"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:scans",
+      "type": "db-read",
+      "label": "scans"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:pickup_client_session_items",
+      "type": "db-read",
+      "label": "pickup_client_session_items"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:international_shipment_events",
+      "type": "db-read",
+      "label": "international_shipment_events"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:international_shipment_relay_receipts",
+      "type": "db-read",
+      "label": "international_shipment_relay_receipts"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
       "to": "db:order_reference_unit_receipts",
       "type": "db-read",
       "label": "order_reference_unit_receipts"
@@ -150368,6 +150410,12 @@
         "orders",
         "markets",
         "order_items",
+        "order_status_history",
+        "cash_confirmation_controls",
+        "scans",
+        "pickup_client_session_items",
+        "international_shipment_events",
+        "international_shipment_relay_receipts",
         "order_reference_unit_receipts",
         "order_reference_unit_labels",
         "hub_scan_label_box_scans",
@@ -150390,18 +150438,24 @@
         "recette"
       ],
       "mustCheck": [
+        "db:cash_confirmation_controls",
         "db:hub_physical_units",
         "db:hub_scan_label_box_scans",
+        "db:international_shipment_events",
         "db:international_shipment_hub_units",
+        "db:international_shipment_relay_receipts",
         "db:international_shipments",
         "db:markets",
         "db:order_items",
         "db:order_reference_unit_labels",
         "db:order_reference_unit_receipts",
+        "db:order_status_history",
         "db:orders",
+        "db:pickup_client_session_items",
         "db:purchase_lines",
         "db:purchase_order_authorizations",
         "db:purchase_orders",
+        "db:scans",
         "doctrine:existing_order_read_authority",
         "doctrine:no_disclosure_on_refusal",
         "doctrine:read_only_projection",

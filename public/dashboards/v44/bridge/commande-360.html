@@ -16,6 +16,10 @@ fieldset{border:0;padding:0;margin:22px 0 26px}legend{font-weight:600;font-size:
 .bar{height:6px;background:#e4eaf3;border-radius:6px;margin-bottom:22px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#FB7A24}
 .now{border-left:3px solid #FB7A24;background:#fff9f3;padding:12px 16px;margin:18px 0}.now p{margin:0}details{margin-top:18px}summary{cursor:pointer;color:#475569;min-height:44px;display:flex;align-items:center}
 summary::before{content:'▸';margin-right:8px}details[open]>summary::before{content:'▾'}
+#storyBox{margin-top:18px}#storyBox h2{font-size:18px;margin-bottom:14px}ol.story{list-style:none;margin:0;padding:0}.story li{display:grid;gap:2px;border-left:2px solid #dfe7f2;padding:0 0 16px 16px;margin-left:4px}.story li:first-child{border-color:#FB7A24}.story small{color:#5a6b82}.story button.link{justify-self:start;border:0;background:none;color:#2459a6;padding:0;text-decoration:underline;text-underline-offset:3px}
+dialog.v44-geste{width:min(1000px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:0;border-radius:14px;padding:0 20px 20px;color:#102143;font-size:15px}dialog.v44-geste::backdrop{background:#10214399}
+.v44-geste header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;background:#fff;color:#102143}.v44-geste h2{font-size:19px;margin:0}.v44-geste ol{padding-left:20px}.v44-geste li{margin-bottom:22px}
+.v44-geste button{flex:none;min-height:44px;padding:0 16px;border:1px solid #cfdae8;border-radius:9px;background:#fff;color:#102143;font:inherit;font-weight:600;cursor:pointer}.v44-geste img{display:block;width:100%;max-width:none;max-height:none;height:auto;margin-top:8px;border:1px solid #dfe7f2;border-radius:8px}
 ol.how{margin:0 0 18px;padding-left:22px}ol.how li{margin:5px 0}ol.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #e6ecf5;padding:9px 0;font-size:14px}.steps [data-state=DONE] span{color:#17664b;font-weight:600}.steps [aria-current] b{color:#b34d0d}.steps b{font-weight:600}.steps span{flex:none;color:#5a6b82}
 #error:not(:empty){background:#fff3f3;border:1px solid #f1c9c4;color:#a73527;border-radius:9px;padding:12px;margin-bottom:16px}
 @media(max-width:560px){main{padding:20px 14px 40px}.card{padding:18px}.choices{grid-template-columns:1fr}.actions>*{flex:1 1 100%}h1{font-size:25px}h2{font-size:21px}header img{width:120px}}
@@ -35,6 +39,7 @@ ol.how{margin:0 0 18px;padding-left:22px}ol.how li{margin:5px 0}ol.steps{list-st
 <div class="top"><span id="context" class="muted"></span><button type="button" id="quit">Quitter</button></div>
 <div class="bar" id="progress" role="progressbar" aria-label="Progression" aria-valuemin="0"><i></i></div>
 <div class="card" id="current"></div>
+<section id="storyBox" class="card" hidden><h2>Ce qui vient de se passer</h2><ol class="story" id="story"></ol></section>
 <details id="all"><summary>Toutes les étapes</summary><ol class="steps" id="steps"></ol></details>
 </section>
 </main>

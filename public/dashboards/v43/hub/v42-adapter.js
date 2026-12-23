@@ -15,6 +15,10 @@
 
   /** Étape maquette d'une PO : brouillon/validation = « À lancer » ; engagée ou envoyée non confirmée = « Achat fournisseur attendu » ; confirmée ou reçue = « Arrivage attendu ». */
   function stageOf($po) {
+    // Tableau d'un responsable de marché : seule l'étape d'achat est transmise. Sans elle, un achat reçu passait pour « à transmettre ».
+    if ($po.purchase_step == null && $po.purchase_stage) {
+      return ['draft', 'issued_not_sent'].includes($po.purchase_stage) ? 'commitment' : $po.purchase_stage === 'sent' ? 'buy' : 'arrival';
+    }
     if (['draft', 'validation', null, undefined].includes($po.purchase_step)) return 'commitment';
     if ($po.purchase_step === 'engaged') return 'buy';
     return $po.purchase_step === 'sent' && !$po.confirmed_at ? 'buy' : 'arrival';
