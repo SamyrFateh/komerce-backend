@@ -7,7 +7,8 @@
  * @inputs        admin_category_payload, subcategory_payload, ordering
  * @outputs       category_config, subcategory_config, taxonomy_mutation_result, audited_taxonomy_mutation
  * @depends       middleware/auth.js, services/boutique-taxonomy-admin.js
- * @used-by       bootstrap/api-routes.js, admin-dashboard, shop-schema-sync
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  admin-dashboard, shop-schema-sync
  * @db-read       none
  * @db-write      none
  * @db-txn        delegated_to_taxonomy_admin_service

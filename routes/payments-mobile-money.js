@@ -8,7 +8,8 @@
  * @outputs       availability, mobile_money_transaction
  * @depends       db.js, middleware/auth-guest.js, services/payment-mobile-money.js,
  *                services/mobile-money/registry.js, services/market-payment-provider-config-service.js
- * @used-by       bootstrap/api-routes.js, boutique checkout, providers
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  boutique checkout, providers
  * @db-read       orders, markets, mobile_money_transactions, relais
  * @db-write      none
  * @db-txn        delegated_to_payment_mobile_money

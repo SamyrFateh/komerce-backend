@@ -6,7 +6,8 @@
  * @criticality   critical
  * @inputs        authoritative_amount, order_reference, return_urls, provider_webhook
  * @outputs       provider_transaction, payment_redirect, normalized_status, webhook_verification
- * @depends       KartaPay REST API
+ * @depends       none
+ * @depends-note  KartaPay REST API
  * @used-by       services/payment-mobile-money.js, routes/payments-mobile-money.js
  * @db-read       none
  * @db-write      none

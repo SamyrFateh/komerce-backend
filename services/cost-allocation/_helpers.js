@@ -7,9 +7,9 @@
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
  * @depends       ../order-cost-snapshot, ./cost-types
- * @used-by       allocate.js, variance.js (services/cost-allocation/*)
- * @db-read       (none)
- * @db-write      (none)
+ * @used-by       allocate.js, variance.js, services/customs-shipment-service.js, services/transport-cost-allocation.js (services/cost-allocation/*)
+ * @db-read       order_item_real_cost_allocations
+ * @db-write      order_item_real_cost_allocations
  * @db-txn        @none
  * @doctrine      pricing_market_viability_cost_scope
  * @impact-areas  economic-engine
@@ -119,7 +119,14 @@ async function lockEstimatedCostsForOrder(orderId, dbClient, options = {}) {
   return await snapshot.lockEstimatedCostsForOrder(orderId, dbClient, options);
 }
 
+/** Retire la ventilation d'une expédition : seule porte de suppression par expédition. Transaction de l'appelant. */
+async function clearShipmentAllocations(client, shipmentId) {
+  if (!shipmentId) throw new TypeError('clearShipmentAllocations: shipmentId requis');
+  return client.query('DELETE FROM order_item_real_cost_allocations WHERE shipment_id = $1', [shipmentId]);
+}
+
 module.exports = {
+  clearShipmentAllocations,
   COST_TYPES, ALLOCATION_METHODS,
   VARIABLE_COST_TYPES, FIXED_COST_TYPES, EXCEPTIONAL_COST_TYPES,
   shareByWeight, taxableWeight,

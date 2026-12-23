@@ -7,7 +7,8 @@
  * @inputs        authenticated user, canonical market code, structure cost event payload
  * @outputs       economic_structure_cost_events read model, auditable MARKET_DIRECT event recording
  * @depends       middleware/auth.js, services/market-delegation-structure-event-service.js
- * @used-by       bootstrap/api-routes.js, market operator dashboard
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market operator dashboard
  * @db-read       none
  * @db-write      none
  * @db-write-via:pricing-period-structure economic_structure_cost_events

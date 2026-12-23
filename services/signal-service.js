@@ -903,7 +903,33 @@ async function syncDisputeSignal(disputeId, executor) {
     owner_role: 'market_operator', recommendation: 'Examiner le litige dans Clients.' }, executor);
 }
 
+/**
+ * Résout les signaux de commande réévalués et levés, ou dont la commande n'est plus candidate
+ * (encaissée, payée, dans la fenêtre). Un signal non réévalué reste ouvert.
+ */
+async function resolveOrderSignalsNoLongerCandidate({ signalType, resolvedOrderIds = [], windowDays }, executor = db) {
+  await executor.query(
+    `UPDATE signals s
+        SET status = 'resolved', resolved_at = NOW(), snoozed_until = NULL, updated_at = NOW()
+      WHERE s.signal_type = $3
+        AND s.status IN ('open','acknowledged','snoozed')
+        AND s.entity_id IS NOT NULL
+        AND (
+          s.entity_id::text = ANY($1::text[])
+          OR NOT EXISTS (
+            SELECT 1 FROM orders o
+             WHERE o.id::text = s.entity_id::text
+               AND o.status::text = 'collected'
+               AND o.payment_status::text = 'paid'
+               AND o.updated_at > NOW() - ($2::int * INTERVAL '1 day')
+          )
+        )`,
+    [resolvedOrderIds.map(String), windowDays, signalType]
+  );
+}
+
 module.exports = {
+  resolveOrderSignalsNoLongerCandidate,
   syncDisputeSignal,
   resolveSignalForEntity,
   upsertSignal,

@@ -6,7 +6,8 @@
  * @criticality   medium
  * @inputs        client_session, wallet_balance, private_documents, profile
  * @outputs       komerce_view, authenticated_pdf_download
- * @depends       b-utils.js, b-identity.js, b-bus.js, documents API, wallet API
+ * @depends       b-utils.js, b-identity.js, b-bus.js
+ * @depends-note  documents API, wallet API
  * @used-by       b-nav.js, boutique.js
  * @doctrine      wallet_visible_client, navigation_sans_friction, otp_une_fois
  * @impact-areas  account, wallet, documents, boutique-navigation

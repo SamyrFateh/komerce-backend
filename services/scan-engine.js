@@ -6,10 +6,11 @@
  * @criticality   medium
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db, services/incident-write-service.js, services/notification-service.js, services/order-status-machine.js, services/parcel-order-membership.js, utils/logger.js
+ * @depends       db, services/incident-write-service.js, services/notification-service.js, services/order-item-availability-service.js, services/order-status-machine.js, services/parcel-order-membership.js, utils/logger.js
  * @used-by       routes/parcel-api-v2/scans.js
  * @db-read       incidents, order_items, orders, parcel_items, parcels, products, relais, scan_events, scans, users
- * @db-write      order_items, parcel_items, parcels, scan_events
+ * @db-write      parcel_items, parcels, scan_events
+ * @db-write-via:order-item-availability-service order_items
  * @db-write-via:incident-write-service incidents
  * @db-write-via:order-status-machine product_variants, order_status_history, products
  * @db-txn        resolve_before_behavior_change
@@ -37,6 +38,7 @@
  */
 const pool = require('../db');
 const { memberParcelPredicate, listOrdersRepresentedByParcel } = require('./parcel-order-membership');
+const { projectPhysicalQuantitiesFromParcels, projectCollectedQuantities } = require('./order-item-availability-service');
 const {
   createScanIncident: createIncident,
   resolvePhysicalProofIncident,
@@ -684,21 +686,7 @@ async function projectCollectedPickupQuantities(client, parcelId) {
   // les colis actifs associés à la ligne, pas de double allocation en cas
   // de multi-colis ni de mélange entre commandes.
   const ids = [...new Set(physical.map(pi => pi.order_item_id))];
-  await client.query(
-    `UPDATE order_items oi
-        SET qty_collected = agg.collected
-       FROM (
-         SELECT pi.order_item_id,
-                COALESCE(SUM(pi.qty_collected), 0)::integer AS collected
-           FROM parcel_items pi
-           JOIN parcels p ON p.id = pi.parcel_id
-          WHERE pi.order_item_id = ANY($1::uuid[])
-            AND p.status <> 'cancelled'
-          GROUP BY pi.order_item_id
-       ) agg
-      WHERE oi.id = agg.order_item_id`,
-    [ids]
-  );
+  await projectCollectedQuantities(client, ids);
   return { parcelId, orderItemIds: ids };
 }
 
@@ -746,12 +734,7 @@ async function collectPickupUnits(client, units) {
   const { rows: done } = await client.query(
     `SELECT parcel_id, bool_and(qty_collected = quantity) AS complete
        FROM parcel_items WHERE parcel_id = ANY($1::uuid[]) GROUP BY parcel_id`, [[...touched]]);
-  await client.query(
-    `UPDATE order_items oi SET qty_collected = agg.collected
-       FROM (SELECT pi.order_item_id, COALESCE(SUM(pi.qty_collected),0)::integer AS collected
-               FROM parcel_items pi JOIN parcels p ON p.id = pi.parcel_id
-              WHERE pi.order_item_id = ANY($1::uuid[]) AND p.status <> 'cancelled' GROUP BY pi.order_item_id) agg
-      WHERE oi.id = agg.order_item_id`, [[...wanted.keys()]]);
+  await projectCollectedQuantities(client, [...wanted.keys()]);
   return { touchedParcelIds: [...touched], completedParcelIds: done.filter(d => d.complete).map(d => d.parcel_id) };
 }
 
@@ -987,29 +970,7 @@ async function syncOrderFromParcels(client, orderId) {
 
   // Agréger les quantités des parcel_items par order_item_id
   try {
-  await client.query(`
-    UPDATE order_items oi SET
-      qty_allocated = COALESCE(agg.total_allocated, 0),
-      qty_packed    = COALESCE(agg.total_packed, 0),
-      qty_shipped   = COALESCE(agg.total_shipped, 0),
-      qty_received  = COALESCE(agg.total_received, 0),
-      qty_collected = COALESCE(agg.total_collected, 0)
-    FROM (
-      SELECT
-        pi.order_item_id,
-        SUM(pi.qty_allocated) AS total_allocated,
-        SUM(pi.qty_packed) AS total_packed,
-        SUM(pi.qty_shipped) AS total_shipped,
-        SUM(pi.qty_received) AS total_received,
-        SUM(pi.qty_collected) AS total_collected
-      FROM parcel_items pi
-      JOIN parcels p ON p.id = pi.parcel_id AND p.status != 'cancelled'
-      JOIN order_items own ON own.id = pi.order_item_id AND own.order_id = $1
-      WHERE pi.order_item_id IS NOT NULL
-      GROUP BY pi.order_item_id
-    ) agg
-    WHERE oi.id = agg.order_item_id
-  `, [orderId]);
+  await projectPhysicalQuantitiesFromParcels(client, orderId);
   } catch (err) {
     // Remboursement E7 réservé/en cours : le retrait client est refusé (refus métier, pas une 500).
     if (err && err.code === '23514' && /ITEM_REFUND_PENDING_QTY_NOT_COLLECTABLE/.test(err.message || '')) {

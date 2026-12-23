@@ -7,7 +7,8 @@
  * @inputs        authenticated operator, canonical market code, settlement action
  * @outputs       settlement read model, request, receipt acknowledgement
  * @depends       middleware/auth.js, services/market-delegation-settlement-service.js
- * @used-by       bootstrap/api-routes.js, market operator dashboard
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market operator dashboard
  * @db-read       none
  * @db-write      none
  * @db-write-via:market-settlement-service market_settlements, market_settlement_events, finance_operation_closures

@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        sellable_units_resolved (sku_id + media_refs), catalog_media_by_source_id
  * @outputs       sku_media_link_plan
- * @depends       @none
+ * @depends       none
  * @used-by       services/catalog-promotion.js (Lot 6)
  * @db-read       none
  * @db-write      none

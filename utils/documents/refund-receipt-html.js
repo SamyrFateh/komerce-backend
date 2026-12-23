@@ -7,7 +7,7 @@
  * @inputs        displayData (résultat de refund-receipt.js::buildDisplayData)
  * @outputs       string HTML imprimable (reçu de remboursement)
  * @depends       services/documents/refund-receipt.js
- * @used-by       routes/documents-html.js
+ * @used-by       tests/unit/refund-receipt-html.test.js
  * @db-read       (none)
  * @db-write      (none)
  * @db-txn        (none)

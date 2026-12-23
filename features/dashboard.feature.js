@@ -539,6 +539,23 @@ module.exports = {
 
   // ── Périmètre fichiers ─────────────────────────────────────────────────
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/dashboard-final-intersession-readonly.yml',
+      '.github/workflows/eco-v13-branch-context.yml',
+      '.github/workflows/g6-ergonomie-ux1-chromium.yml',
+      '.github/workflows/g6-ergonomie-ux2-chromium.yml',
+      '.github/workflows/g6-ergonomie-ux3-chromium.yml',
+      '.github/workflows/sourcing-live-single-screen-proof.yml',
+      '.github/workflows/staging-field-action-center-smoke.yml',
+      '.github/workflows/staging-v44-dashboard-d0-census.yml',
+      '.github/workflows/staging-v44-dashboard-parallel-readonly.yml',
+      '.github/workflows/staging-v44-mobile-readonly.yml',
+      '.github/workflows/staging-v44-r0-proof.yml',
+      '.github/workflows/staging-v44-r1-proof.yml',
+      '.github/workflows/staging-v44-r1-resume-kzsjs56.yml',
+      '.github/workflows/staging-v44-r4-m01-proof.yml',
+    ],
     middleware: [
       'middleware/require-dashboard-global-authority.js',
     ],

@@ -6,9 +6,10 @@
  * @criticality   critical
  * @inputs        db_or_transaction_executor, parcel item mutation payload
  * @outputs       query result / parcel item row
- * @depends       none (executor fourni par l'appelant)
- * @used-by       routes/hub-dashboard.js, services/inventory-service.js
- * @db-read       order_items, orders, parcels
+ * @depends       none
+ * @depends-note  executor fourni par l'appelant
+ * @used-by       routes/hub-dashboard.js, routes/parcels.js, services/auto-parcel.js, services/inventory-service.js, services/parcel-auto-create-service.js, services/parcel-operations.js
+ * @db-read       order_items, orders, parcel_items, parcels
  * @db-write      parcel_events, parcel_items
  * @db-txn        caller_transaction_preserved
  * @doctrine      writer_not_owner_boundary
@@ -22,26 +23,6 @@ function assertExecutor(executor) {
   if (!executor || typeof executor.query !== 'function') {
     throw new TypeError('parcel-item-mutation-service requires an executor exposing query(sql, params)');
   }
-}
-
-/**
- * Assigne l'intégralité d'un order_item à un colis après validation de son
- * appartenance à la commande. Sémantique historique de hub-dashboard/create-parcel.
- */
-async function assignWholeOrderItemToParcel(executor, {
-  parcelId,
-  orderItemId,
-  orderId,
-}) {
-  assertExecutor(executor);
-
-  return executor.query(
-    `INSERT INTO parcel_items (parcel_id, order_item_id, product_id, quantity)
-     SELECT $1, oi.id, oi.product_id, oi.quantity
-     FROM order_items oi WHERE oi.id = $2 AND oi.order_id = $3
-     ON CONFLICT DO NOTHING`,
-    [parcelId, orderItemId, orderId]
-  );
 }
 
 /**
@@ -61,6 +42,24 @@ async function assignParcelItem(executor, {
      VALUES ($1, $2, $3, $4)
      ON CONFLICT DO NOTHING`,
     [parcelId, orderItemId, productId, quantity]
+  );
+}
+
+/**
+ * Insère une ligne dans un colis que l'appelant vient de créer dans la même transaction.
+ * Sans ON CONFLICT : un article déjà affecté lève 23505 et annule tout, jamais de colis incomplet.
+ */
+async function insertNewParcelLine(executor, {
+  id, parcelId, orderItemId, productId, quantity, qtyAllocated = 0, qtyPacked = 0, productName = null,
+}) {
+  assertExecutor(executor);
+  return executor.query(
+    `INSERT INTO parcel_items (
+       id, parcel_id, order_item_id, product_id, quantity,
+       qty_allocated, qty_packed, qty_shipped, qty_received, qty_collected,
+       verified, product_name
+     ) VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, 0, 0, 0, false, $8)`,
+    [id, parcelId, orderItemId, productId, quantity, qtyAllocated, qtyPacked, productName]
   );
 }
 
@@ -85,6 +84,59 @@ async function addParcelItem(executor, {
   );
 
   return row || null;
+}
+
+/**
+ * Libère les lignes restées dans un colis ANNULÉ pour permettre leur réaffectation.
+ *
+ * Un colis annulé ne couvre plus rien, mais unique_order_item_per_parcel conserve sa ligne et
+ * bloquerait toute nouvelle affectation. La ligne quitte le colis annulé ; son contenu exact
+ * (quantités comprises) est figé dans parcel_events des deux colis, dans la même transaction.
+ *
+ * Refusé, sans rien modifier :
+ *  - reliquat annulé (`backorder`) : cancelBackorder a remboursé le client et rendu le stock ;
+ *  - article déjà expédié, reçu au relais ou remis : il n'est plus au Hub.
+ * Un article d'un colis actif n'est jamais lu ici : la double affectation active reste impossible.
+ */
+async function releaseCancelledMemberships(executor, { orderItemIds, toParcelId, actorId = null }) {
+  assertExecutor(executor);
+  if (!orderItemIds.length) return [];
+  const { rows } = await executor.query(
+    `SELECT pi.*, p.reference AS parcel_reference, p.type AS parcel_type, p.cancel_reason
+       FROM parcel_items pi JOIN parcels p ON p.id = pi.parcel_id
+      WHERE pi.order_item_id = ANY($1::uuid[]) AND p.status = 'cancelled' AND p.id <> $2
+      ORDER BY pi.id
+        FOR UPDATE OF pi, p`,
+    [orderItemIds, toParcelId]
+  );
+  for (const line of rows) {
+    if (line.parcel_type === 'backorder') {
+      throw mutationError('PARCEL_LINE_REFUNDED_NOT_REASSIGNABLE', 409,
+        `Article du reliquat annulé ${line.parcel_reference} : déjà remboursé, réaffectation interdite`);
+    }
+    if (Number(line.qty_shipped) > 0 || Number(line.qty_received) > 0 || Number(line.qty_collected) > 0) {
+      throw mutationError('PARCEL_LINE_ALREADY_SHIPPED', 409,
+        `Article du colis annulé ${line.parcel_reference} déjà expédié : réaffectation interdite sans retour au Hub`);
+    }
+  }
+  if (!rows.length) return rows;
+
+  const { rowCount } = await executor.query('DELETE FROM parcel_items WHERE id = ANY($1::uuid[])', [rows.map(line => line.id)]);
+  if (rowCount !== rows.length) {
+    throw mutationError('PARCEL_ITEM_NOT_RELEASED', 409, 'Libération incomplète du colis annulé : réaffectation refusée');
+  }
+  for (const { parcel_reference: reference, parcel_type: _type, cancel_reason: cancelReason, ...line } of rows) {
+    const metadata = {
+      order_item_id: line.order_item_id, product_id: line.product_id, quantity: line.quantity,
+      from_parcel_id: line.parcel_id, from_parcel_reference: reference, to_parcel_id: toParcelId,
+      reason: 'parcel_cancelled', parcel_cancel_reason: cancelReason || null, released_line: line,
+    };
+    await traceItemEvent(executor, { parcelId: line.parcel_id, eventType: 'item_reassigned_out', actorId,
+      notes: `Article ${line.order_item_id} libéré du colis annulé`, metadata });
+    await traceItemEvent(executor, { parcelId: toParcelId, eventType: 'item_reassigned_in', actorId,
+      notes: `Article ${line.order_item_id} ← colis annulé ${reference}`, metadata });
+  }
+  return rows;
 }
 
 /**
@@ -224,16 +276,21 @@ async function addParcelItemTraced(executor, { parcelId, orderItemId, quantity, 
   }
 
   const { rows: [existing] } = await executor.query(
-    `SELECT pi.parcel_id FROM parcel_items pi JOIN parcels p ON p.id = pi.parcel_id
+    `SELECT pi.parcel_id, p.status FROM parcel_items pi JOIN parcels p ON p.id = pi.parcel_id
      WHERE pi.order_item_id = $1`, [orderItemId]
   );
   if (existing) {
     if (existing.parcel_id === parcel.id) return { row: null, order_id: item.order_id, already_assigned: true };
-    throw mutationError('ITEM_ALREADY_IN_OTHER_PARCEL', 409,
-      'Article déjà affecté à un autre colis : utiliser la réaffectation tracée');
+    if (existing.status !== 'cancelled') {
+      throw mutationError('ITEM_ALREADY_IN_OTHER_PARCEL', 409,
+        'Article déjà affecté à un autre colis : utiliser la réaffectation tracée');
+    }
+    await releaseCancelledMemberships(executor, { orderItemIds: [orderItemId], toParcelId: parcel.id, actorId });
   }
 
   const row = await addParcelItem(executor, { parcelId: parcel.id, orderItemId, productId: item.product_id, quantity: qty });
+  // Aucune ligne créée : ne jamais tracer une affectation qui n'a pas eu lieu.
+  if (!row) throw mutationError('PARCEL_ITEM_NOT_ASSIGNED', 409, 'Article déjà affecté : affectation refusée');
   await traceItemEvent(executor, {
     parcelId: parcel.id, eventType: 'item_assigned', actorId,
     notes: `Article ${orderItemId} affecté`,
@@ -297,32 +354,12 @@ async function reassignParcelItem(executor, { fromParcelId, toParcelId, orderIte
   return { moved, from, to, order_id: item.order_id };
 }
 
-/**
- * Assigne une unité d'un order_item à un colis lors du scan inventory.
- * La quantité reste volontairement fixée à 1, comme avant extraction.
- */
-async function assignSingleOrderItemToParcel(executor, {
-  parcelId,
-  orderItemId,
-}) {
-  assertExecutor(executor);
-
-  return executor.query(
-    `INSERT INTO parcel_items (parcel_id, order_item_id, product_id, quantity)
-     SELECT $1, $2, oi.product_id, 1
-     FROM order_items oi WHERE oi.id = $3
-     ON CONFLICT DO NOTHING`,
-    [parcelId, orderItemId, orderItemId]
-  );
-}
-
 module.exports = {
-  assertSameMarket,
-  assignWholeOrderItemToParcel,
+  insertNewParcelLine,
+  releaseCancelledMemberships,
   assignParcelItem,
   addParcelItem,
   removeParcelItem,
-  assignSingleOrderItemToParcel,
   addParcelItemTraced,
   removeParcelItemTraced,
   reassignParcelItem,

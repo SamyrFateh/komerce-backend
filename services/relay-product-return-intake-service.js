@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        assigned_relay_agent, existing_dispute_id, observation, condition, optional_zone
  * @outputs       one_immutable_physical_receipt_per_return_request
- * @depends       db.js, disputes, orders, order_items, relay_product_return_receipts
+ * @depends       db.js, orders
  * @used-by       routes/relay-dashboard.js
  * @db-read       disputes, orders, order_items, products, relay_product_return_receipts
  * @db-write      relay_product_return_receipts

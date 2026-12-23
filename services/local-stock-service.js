@@ -9,7 +9,8 @@
  * @outputs       local_stock_row, availability_projection, allocation_row,
  *                checkout_fulfillment_projection
  * @depends       db
- * @used-by       order-status-machine.js (consume à confirmed, release à
+ * @used-by       routes/local-stock.js, services/discovery-rail-composer.js, services/hub-v1-fixture-payment.js, services/local-stock-checkout-preview.js, services/market-delegation-local-stock-service.js, services/order-checkout-persistence.js, services/order-checkout-service.js, services/order-status-machine.js, services/pricing-engine.js
+ * @used-by-note  release à
  *                cancelled), order-checkout-service.js (resolve avant pricing),
  *                order-checkout-persistence.js (allocate à la création)
  * @db-read       local_stock, local_stock_allocations, products, markets, orders, order_items, parcel_items

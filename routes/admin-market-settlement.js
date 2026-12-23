@@ -7,7 +7,8 @@
  * @inputs        central finance actor, canonical market code, attested amount, payment reference
  * @outputs       READY creation and central PAID transition
  * @depends       middleware/auth.js, middleware/require-dashboard-global-authority.js, services/market-delegation-service.js, services/market-settlement-service.js, services/hub-internal-invoice-service.js
- * @used-by       bootstrap/api-routes.js, central finance workspace
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  central finance workspace
  * @db-read       none
  * @db-write      none
  * @db-write-via:market-settlement-service market_settlements, market_settlement_events, finance_operation_closures

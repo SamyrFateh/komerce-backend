@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        dashboard_period, server_resolved_market
  * @outputs       canonical_commerce_projection, market_product_viability, market_product_availability, server_decision_signals
- * @depends       db, services/financial-journal-reporting, dashboard-metrics, dashboard-metrics/_helpers, pricing-market-corridor, local-stock-decision-projection
+ * @depends       db, services/financial-journal-reporting, local-stock-decision-projection, services/dashboard-metrics/_helpers.js, services/dashboard-metrics/index.js, services/pricing-market-corridor.js
  * @used-by       routes/admin-dashboard-market.js
  * @db-read       orders, order_items, products, order_item_cost_imputations, order_item_real_cost_allocations, parcel_items, parcels, customs_shipments, customs_shipment_parcels, markets, users
  * @db-write      none

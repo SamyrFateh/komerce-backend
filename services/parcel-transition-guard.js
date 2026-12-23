@@ -7,7 +7,7 @@
  * @inputs        parcel_id, target_status
  * @outputs       throws on blocked transition, resolves {allowed:true} otherwise
  * @depends       db, services/incident-governance
- * @used-by       services/parcel-operations.js#transitionParcelStatus
+ * @used-by       services/parcel-operations.js
  * @db-read       incidents, parcels
  * @db-write      none
  * @db-txn        caller_owned_queryable

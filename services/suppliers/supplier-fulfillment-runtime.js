@@ -7,7 +7,8 @@
  * @inputs        persisted supplier execution order + exact supplier unit/quantity + provider context
  * @outputs       provider read-back reconciliation + durable supplier fulfillment fact
  * @depends       services/suppliers/cj-fulfillment-reader.js, services/suppliers/aliexpress-fulfillment-reader.js, services/suppliers/allegro-fulfillment-reader.js, services/suppliers/supplier-fulfillment-persistence.js
- * @used-by       purchasing reconciliation jobs / bounded operator flows
+ * @used-by       tests/unit/supplier-fulfillment-runtime.test.js
+ * @used-by-note  purchasing reconciliation jobs / bounded operator flows
  * @db-read       supplier_execution_orders
  * @db-write      supplier_execution_fulfillments, supplier_execution_events
  * @db-txn        caller_owned_transaction

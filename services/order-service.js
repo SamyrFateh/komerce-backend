@@ -7,7 +7,8 @@
  * @inputs        order_payload, wallet_context, reference_seed
  * @outputs       order_reference, wallet_applied_state
  * @depends       db.js, services/wallet-service.js
- * @used-by       routes/orders.js, shared-cart-engine.js, checkout-flows
+ * @used-by       routes/orders.js, shared-cart-engine.js, services/order-checkout-service.js, services/sav-replacement-order.js
+ * @used-by-note  checkout-flows
  * @db-read       orders
  * @db-write      none
  * @db-txn        order_reference_unique, wallet_application_idempotent

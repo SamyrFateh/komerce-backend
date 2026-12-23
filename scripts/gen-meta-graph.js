@@ -32,6 +32,7 @@ const DOCS = path.join(ROOT, 'docs');
 const F_BACKEND = path.join(DOCS, 'komerce-arch-header-graph.json');
 const F_BTQ     = path.join(DOCS, 'BOUTIQUE_360.json');
 const F_DASH    = path.join(DOCS, 'DASHBOARDS_360.json');
+const F_CANON   = path.join(DOCS, 'DASHBOARDS_360_CANONICAL.json');
 const F_OPENAPI = path.join(DOCS, 'contract', 'openapi.json');
 const OUT_JSON  = path.join(DOCS, 'META_GRAPH.json');
 const OUT_MD    = path.join(DOCS, 'META_GRAPH.md');
@@ -52,6 +53,7 @@ function build() {
   const backend = load(F_BACKEND, 'backend');
   const btq     = load(F_BTQ, 'boutique');
   const dash    = load(F_DASH, 'dashboards');
+  const canon   = load(F_CANON, 'dashboards canonical');
   const openapi = load(F_OPENAPI, 'contrat OpenAPI');
 
   // ── Index backend : route-file -> node (services + tables en profondeur) ──
@@ -85,6 +87,10 @@ function build() {
   });
   (dash.callEdges || []).filter(e => !e.dynamic && e.route).forEach(e => {
     const p = norm(e.route); const x = ep(p); x.dashboards.add(e.view || e.module);
+  });
+  // Écrans canonical : le module est désigné par son chemin, jamais par un nom de vue ambigu.
+  (canon.apiEdges || []).filter(e => e.matchedRoute).forEach(e => {
+    ep(norm(e.matchedRoute)).dashboards.add(`canonical/js/${e.module}`);
   });
   // statut + profondeur depuis le contrat
   for (const [p, x] of Object.entries(endpoints)) {
@@ -134,7 +140,8 @@ function build() {
     sources: {
       backend: { nodes: backend.nodes.length },
       boutique: { modules: btq.summary.modules, endpoints: btq.summary.endpoints },
-      dashboards: { modules: dash.summary.modules, callEdges: (dash.callEdges || []).length },
+      dashboards: { modules: dash.summary.modules, callEdges: (dash.callEdges || []).length,
+        canonicalModules: canon.summary.modules, canonicalEdges: (canon.apiEdges || []).length },
       contract: { endpoints: Object.keys(openapi.paths || {}).length },
     },
     summary: {

@@ -8,7 +8,7 @@
  * @outputs       verified_physical_code, manual_proof_validity
  * @depends       services/hub-physical-codes.js
  * @used-by       services/hub-physical-identity.js
- * @db-read       none_direct_via_hub_physical_codes
+ * @db-read       none
  * @db-write      none
  * @db-txn        caller_owned_transaction_required
  * @doctrine      HUB-001 Physical Identity; proof_normalization_extracted_without_behavior_change

@@ -8,8 +8,8 @@
  * @outputs       decision_signal_financial_close_economic_facts_pending
  * @depends       db.js, services/order-financial-closure-reconciliation.js, services/signal-service.js
  * @used-by       bootstrap/crons.js
- * @db-read       orders, signals
- * @db-write      signals
+ * @db-read       orders
+ * @db-write      none
  * @db-write-via:signal-service signals
  * @db-txn        none
  * @doctrine      verdict_comes_from_reconcileOrderFinancialClose, producer_pushes_to_decision_signals_sink, bounded_evaluation_never_silent, fail_closed_on_evaluation_error
@@ -22,7 +22,7 @@
 const db = require('../db');
 const log = require('../utils/logger').child({ module: 'order-financial-closure-signal' });
 const { reconcileOrderFinancialClose, VERDICT } = require('./order-financial-closure-reconciliation');
-const { upsertSignal } = require('./signal-service');
+const { upsertSignal, resolveOrderSignalsNoLongerCandidate } = require('./signal-service');
 
 const SIGNAL_TYPE = 'financial_close_economic_facts_pending';
 const PENDING_REASON = 'FINANCIAL_CLOSE_ECONOMIC_FACTS_PENDING';
@@ -88,24 +88,7 @@ async function generateFinancialCloseSignals() {
       }
     }
 
-    await db.query(
-      `UPDATE signals s
-          SET status = 'resolved', resolved_at = NOW(), snoozed_until = NULL, updated_at = NOW()
-        WHERE s.signal_type = $3
-          AND s.status IN ('open','acknowledged','snoozed')
-          AND s.entity_id IS NOT NULL
-          AND (
-            s.entity_id::text = ANY($1::text[])
-            OR NOT EXISTS (
-              SELECT 1 FROM orders o
-               WHERE o.id::text = s.entity_id::text
-                 AND o.status::text = 'collected'
-                 AND o.payment_status::text = 'paid'
-                 AND o.updated_at > NOW() - ($2::int * INTERVAL '1 day')
-            )
-          )`,
-      [notPendingIds.map(String), WINDOW_DAYS, SIGNAL_TYPE]
-    );
+    await resolveOrderSignalsNoLongerCandidate({ signalType: SIGNAL_TYPE, resolvedOrderIds: notPendingIds, windowDays: WINDOW_DAYS });
 
     if (truncated) log.warn({ max: MAX_EVALUATIONS }, 'financial_close candidates truncated');
     return { generated, evaluated: evaluated.length, truncated };

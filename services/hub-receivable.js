@@ -6,7 +6,7 @@
  * @criticality   medium
  * @inputs        db
  * @outputs       receivable_purchase_orders_read_model
- * @depends       db, v_purchase_line_progress
+ * @depends       db
  * @used-by       routes/scans.js
  * @db-read       v_purchase_line_progress, purchase_orders, purchase_lines, product_skus, product_suppliers, products, suppliers
  * @db-write      none

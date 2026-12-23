@@ -7,7 +7,8 @@
  * @inputs        authenticated_session, sourcing_global_grant, business_references, action_payloads
  * @outputs       global_sourcing_projection, sourcing_action_results, source_autopilot_switch_results, source_registry_results
  * @depends       services/sourcing-human-supplier-qualification.js, services/sourcing-human-supplier-qualification-read.js, middleware/auth.js, middleware/require-sourcing-global-authority.js, services/import-runtime-runs.js, services/import-lot-registry.js, services/sourcing-workspace.js, services/sourcing-integrity-service.js, services/sourcing-catalog-change-observation.js
- * @used-by       bootstrap/api-routes.js, canonical sourcing workspace
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  canonical sourcing workspace
  * @db-read       none
  * @db-write      none
  * @db-txn        delegated_to_sourcing_workspace_service

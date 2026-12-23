@@ -12,7 +12,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {trackedJs,buildWriterInventory,sourceScope}=require('./writer-inventory');
 const {selectPairs}=require('./v21-static-pair-selector');
 const {collapseFrozenPairs,tablePriority}=require('./v22-prioritize-pairs');
-const {REGISTRY,DURABLE_REGISTRY}=require('./v28-proof-adapters');
+const {REGISTRY,DURABLE_REGISTRY,REASSIGN_REGISTRY}=require('./v28-proof-adapters');
 const {RULES}=require('./rules');
 const ROOT=path.resolve(__dirname,'../..');
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
@@ -58,7 +58,20 @@ function durableFinanceEvidence(paths,read){
    !b.includes('REFUND_LEGACY_RECONCILIATION_REQUIRED')||!b.includes('WHERE id = $1 FOR UPDATE'))return null;
  return {...authority,cancel,ledger,cancelHash:sha(a),ledgerHash:sha(b)};
 }
-function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'],retiredFinance=null,durableFinance=null}={}){
+// Source evidence that the cancelled-parcel defect was repaired in the owner. Removing any
+// anchor falls back to the historical recipe, whose expectations the owner no longer meets: red.
+function parcelReassignmentEvidence(paths,read){
+ const caller='services/auto-parcel.js',owner=PARCEL_ITEM_OWNER;
+ if(!paths.includes(caller)||!paths.includes(owner))return null;
+ const a=read(caller),b=read(owner);
+ if(!a.includes('await releaseCancelledMemberships(client,')||!a.includes("code = 'PARCEL_ITEM_NOT_ASSIGNED'")||
+   !['async function releaseCancelledMemberships(',"p.status = 'cancelled'",'FOR UPDATE OF pi, p',
+    'PARCEL_LINE_REFUNDED_NOT_REASSIGNABLE','PARCEL_LINE_ALREADY_SHIPPED',"eventType: 'item_reassigned_out'"]
+    .every(anchor=>b.includes(anchor)))return null;
+ return {caller,owner,callerHash:sha(a),ownerHash:sha(b)};
+}
+const PARCEL_ITEM_OWNER='services/parcel-item-mutation-service.js';
+function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'],retiredFinance=null,durableFinance=null,parcelReassignment=null}={}){
  if(!Number.isInteger(maxCases)||maxCases<1||maxCases>4||
   !Array.isArray(domains)||!domains.length||domains.some(x=>!['finance','logistics'].includes(x))||
   new Set(domains).size!==domains.length)error('invalid physical budget/domain filter');
@@ -68,8 +81,9 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
  const refund=ranking.rank.find(x=>x.table==='refunds'&&
   x.actors.some(a=>a.source==='routes/orders/cancel.js')&&
   x.actors.some(a=>a.source==='services/payment-paypal.js'));
+ // auto-parcel délègue l'INSERT au propriétaire de parcel_items (Debt Zero D4).
  const parcel=inv.writes.filter(x=>x.table==='parcel_items'&&
-  x.file==='services/auto-parcel.js'&&x.physicalTableDeclared===true&&
+  x.file===PARCEL_ITEM_OWNER&&x.physicalTableDeclared===true&&
   x.binding==='DIRECT_QUERY_ARGUMENT');
  const all=[
   durableFinance?{domain:'finance',source:durableFinance,ids:DURABLE_REGISTRY.map(x=>x.id),
@@ -79,10 +93,11 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
    evidence:refund?{pairId:refund.id,table:refund.table,
     actorSources:refund.actors.map(a=>a.source),score:refund.score}:null},
   {domain:'logistics',source:parcel.length?parcel:null,
-   ids:['LOG-PARCEL-NOMINAL','LOG-PARCEL-CANCELLED'],
+   ids:['LOG-PARCEL-NOMINAL',parcelReassignment?REASSIGN_REGISTRY[0].id:'LOG-PARCEL-CANCELLED'],
    match:'CANONICAL_AUTO_PARCEL_WRITER_IN_V06_INVENTORY',
-   evidence:parcel.length?{table:'parcel_items',writer:'services/auto-parcel.js',
-    writerLines:parcel.map(x=>x.line).slice(0,5)}:null}
+   evidence:parcel.length?{table:'parcel_items',writer:PARCEL_ITEM_OWNER,caller:'services/auto-parcel.js',
+    writerLines:parcel.map(x=>x.line).slice(0,5),
+    ...(parcelReassignment?{reassignment:parcelReassignment}:{})}:null}
  ];
  // Fail closed when a previously grounded recipe stops matching the actual
  // writer/source, rather than silently trusting old recipe IDs.
@@ -95,7 +110,7 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
   error('calibrated owner writer no longer present: '+
    eligible.filter(x=>!x.source).map(x=>x.domain).join(','));
  const recipes=eligible.flatMap(x=>x.ids.map(id=>{
-  const c=[...REGISTRY,...DURABLE_REGISTRY].find(r=>r.id===id);
+  const c=[...REGISTRY,...DURABLE_REGISTRY,...REASSIGN_REGISTRY].find(r=>r.id===id);
   if(!c||c.domain!==x.domain)error('registered independent oracle missing '+id);
   return {id,domain:c.domain,mode:c.mode,fixture:c.fixture,expect:c.expect,
    ownerEvidence:x.evidence,selectionReason:x.match};
@@ -103,7 +118,8 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
  // Fair, bounded execution: nominal finance then nominal logistics, then
  // adversarial finance then adversarial logistics. Never pick two identical
  // cases, even when one domain is absent.
- const isChallenge=r=>r.expect==='BUSINESS_VIOLATION'||r.id==='FIN-REFUND-AB-DURABLE';
+ const isChallenge=r=>r.expect==='BUSINESS_VIOLATION'||r.id==='FIN-REFUND-AB-DURABLE'||
+  r.id===REASSIGN_REGISTRY[0].id;
  const positives=recipes.filter(r=>!isChallenge(r)),negatives=recipes.filter(isChallenge);
  const selected=[...positives,...negatives].slice(0,maxCases);
  const seal=sha(stable({sourceRankingHash:ranking.rankHash,
@@ -159,7 +175,8 @@ function prepare({paths,read,inventory,rules=RULES,maxCases=4,
   .sort((a,b)=>b.sqlOccurrences-a.sqlOccurrences||a.table.localeCompare(b.table));
  const calibration=scenarioEvidence(inv,priority,{maxCases,domains,
   retiredFinance:sourceOnly?retiredFinanceEvidence(paths,read):null,
-  durableFinance:durableFinanceEvidence(paths,read)});
+  durableFinance:durableFinanceEvidence(paths,read),
+  parcelReassignment:parcelReassignmentEvidence(paths,read)});
  const qualifiedPhysicalCases=new Set(calibration.selected.map(x=>x.id));
  const evidence={
   contract:'komerce-metadata-driven-selection/v29',sha:commit,
@@ -201,4 +218,4 @@ function fromRepo(options={}){
   maxCases:options.maxCases||4,domains:options.domains||['finance','logistics'],
   sourceOnly:options.sourceOnly===true});
 }
-module.exports={domainForTable,scenarioEvidence,prepare,fromRepo,retiredFinanceEvidence,durableFinanceEvidence};
+module.exports={domainForTable,scenarioEvidence,prepare,fromRepo,retiredFinanceEvidence,durableFinanceEvidence,parcelReassignmentEvidence};

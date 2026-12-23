@@ -30,7 +30,7 @@ describe('H1 / HB-02 — répartition du reçu après rupture définitive', () =
     const c = clientFor({ ...base, received: 6, closed_short: true });
     const res = await distributeOrder('o1', c);
     expect(res.items_assigned).toBe(1);
-    expect(c.inserted[0]).toEqual(['p1', 'oi1', 6, 'pr1']);
+    expect(c.inserted[0]).toEqual(['p1', 'oi1', 'pr1', 6]);
   });
 
   test('sans rupture soldée : reçu partiel = article non prêt, aucun colis', async () => {

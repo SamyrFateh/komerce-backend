@@ -1,14 +1,14 @@
 # Dashboards 360 — carte d'architecture admin (générée)
 
 > ⚠️ Fichier **généré** par `scripts/gen-dashboards-360.js`. Ne pas éditer à la main.
-> Régénéré le 2026-08-28T17:19:33.812Z.
+> Régénéré le 2026-12-23T00:40:19.581Z.
 > Pendant front du graphe backend : les dashboards se couplent par la chaîne **route → vue → KmcApi → endpoint → contrat**, pas par un bus ni par les imports.
 
 ## Synthèse
 
-- Modules JS : **41** (41 header complet, 0 lite, **0 sans header**)
-- Routes SPA : **30**
-- Méthodes `KmcApi` : **100** exportées, 98 appelées par au moins une vue
+- Modules JS : **35** (35 header complet, 0 lite, **0 sans header**)
+- Routes SPA : **26**
+- Méthodes `KmcApi` : **87** exportées, 85 appelées par au moins une vue
 - Santé chaîne : 0 route(s) orpheline(s), 0 méthode(s) API morte(s), 0 méthode(s) API absente(s) (crash garanti), 0 violation(s) de doctrine
 - Contrats non prouvés réellement appelés : **0** (signal de risque, cf. bug `getOps()`/`.orders`)
 
@@ -25,15 +25,11 @@
 | `/admin/economic` | EconomicView | ct | tous | ✅ |
 | `/admin/pilotage-fin` | PilotageFinView | ct | tous | ✅ |
 | `/admin/invoices` | InvoicesView | ct | tous | ✅ |
-| `/admin/sourcing` | SourcingView | ct | admin, sourcing | ✅ |
-| `/admin/sourcing-scanner` | SourcingScannerView | ct | admin, sourcing | ✅ |
+| `/admin/providers` | ProvidersView | ct | admin, sourcing | ✅ |
 | `/admin/pricing` | PricingView | ct | admin, sourcing, finance | ✅ |
 | `/admin/pricing-workshop` | PricingWorkshopView | ct | admin | ✅ |
 | `/admin/pricing-strategy` | PricingStrategyView | ct | admin, sourcing, finance | ✅ |
 | `/admin/economic-flow` | EconomicFlowView | ct | admin, sourcing, finance | ✅ |
-| `/admin/categories` | CategoriesView | ct | admin | ✅ |
-| `/admin/products` | ProductsView | ct | admin | ✅ |
-| `/admin/catalog-approval` | CatalogApprovalView | ct | admin | ✅ |
 | `/admin/problems` | ProblemsView | bo | tous | ✅ |
 | `/admin/alerts` | ActionCenterView | bo | tous | ✅ |
 | `/admin/clients` | ClientsView | bo | admin, support, finance | ✅ |
@@ -43,7 +39,7 @@
 | `/admin/accounting` | AccountingView | bo | admin, finance | ✅ |
 | `/admin/customs` | CustomsView | bo | admin, finance | ✅ |
 | `/admin/suppliers` | SuppliersView | bo | admin, sourcing | ✅ |
-| `/admin/settings` | SettingsView | bo | admin | ✅ |
+| `/admin/markets` | MarketsView | bo | admin | ✅ |
 | `/admin/simulator` | SimulatorView | bo | admin | ✅ |
 | `/admin/shared-carts` | SharedCartsView | bo | admin, support | ✅ |
 
@@ -71,6 +67,8 @@
 | CostingView | `getCostingOrders` | ✅ | `GET /api/admin/costing/orders` | 🟢 prouvé |
 | CostingView | `getCostingProducts` | ✅ | `GET /api/admin/costing/products` | 🟢 prouvé |
 | CostingView | `getCostingRelais` | ✅ | `GET /api/admin/costing/relais` | 🟢 prouvé |
+| CostingView | `getMarginSteering` | ✅ | `GET /api/admin/costing/products/margin-steering` | 🟢 prouvé |
+| CostingView | `getMarkets` | ✅ | — | ❓ url non résolue |
 | CustomsView | `createCustomsShipment` | ✅ | `POST /api/admin/customs-shipments` | 🟢 prouvé |
 | CustomsView | `getCustomsRatesEffective` | ✅ | `GET /api/admin/customs-shipments/rates/effective` | 🟢 prouvé |
 | CustomsView | `getCustomsShipment` | ✅ | `GET /api/admin/customs-shipments/…` | 🔵 url dynamique (non comparable) |
@@ -86,7 +84,6 @@
 | HubRelaisView | `getDistribution` | ✅ | `GET /api/hub/auto-distribute` | 🟢 prouvé |
 | HubRelaisView | `getParcels` | ✅ | `GET /api/v2/parcels` | 🟢 prouvé |
 | HubRelaisView | `getPipeline` | ✅ | `GET /api/dashboard/pipeline` | 🟢 prouvé |
-| HubRelaisView | `hubMarkOrdered` | ✅ | `POST /api/hub/orders/mark-ordered` | 🟢 prouvé |
 | HubRelaisView | `hubShip` | ✅ | `POST /api/v2/parcels/…` | 🔵 url dynamique (non comparable) |
 | HubRelaisView | `relaisCollect` | ✅ | `POST /api/v2/parcels/…` | 🔵 url dynamique (non comparable) |
 | HubRelaisView | `relaisConfirmCash` | ✅ | `POST /api/v2/orders/…` | 🔵 url dynamique (non comparable) |
@@ -99,6 +96,12 @@
 | InvoicesView | `getCashReconciliation` | ✅ | `GET /api/cash/reconciliation` | 🟢 prouvé |
 | InvoicesView | `getCashUncollected` | ✅ | `GET /api/cash/uncollected` | 🟢 prouvé |
 | InvoicesView | `getInvoices` | ✅ | `GET /api/invoices` | 🟢 prouvé |
+| MarketsView | `getMarketCentralAuthority` | ✅ | — | ❓ url non résolue |
+| MarketsView | `getMarketControlPlane` | ✅ | — | ❓ url non résolue |
+| MarketsView | `getMarkets` | ✅ | — | ❓ url non résolue |
+| MarketsView | `provisionMarket` | ✅ | — | ❓ url non résolue |
+| MarketsView | `setMarketLifecycle` | ✅ | — | ❓ url non résolue |
+| MarketsView | `updateMarketStorefront` | ✅ | — | ❓ url non résolue |
 | OrdersLogisticsView | `getLogistics` | ✅ | `GET /api/admin/dashboard/logistics` | 🟢 prouvé |
 | OrdersLogisticsView | `getOrders` | ✅ | `GET /api/orders` | 🟢 prouvé |
 | PilotageFinView | `getEconomicHistory` | ✅ | `GET /api/admin/economic/history` | 🟢 prouvé |
@@ -112,6 +115,9 @@
 | PricingStrategyView | `getProducts` | ✅ | `GET /api/products` | 🟢 prouvé |
 | ProblemsView | `getOrders` | ✅ | `GET /api/orders` | 🟢 prouvé |
 | ProblemsView | `getParcelReconciliation` | ✅ | `GET /api/v2/parcels/reconciliation` | 🟢 prouvé |
+| ProvidersView | `getSourcingWorkspace` | ✅ | `GET /api/admin/workspaces/sourcing` | 🟢 prouvé |
+| ProvidersView | `setSourcingSourceAutopilot` | ✅ | `GET /api/admin/workspaces/sourcing/sources/…` | 🔵 url dynamique (non comparable) |
+| ProvidersView | `setSourcingSourceCapability` | ✅ | `POST /api/admin/workspaces/sourcing/sources/…` | 🔵 url dynamique (non comparable) |
 | SalesView | `getSales` | ✅ | `GET /api/dashboard/sales` | 🟢 prouvé |
 | SanteView | `getCashReconciliation` | ✅ | `GET /api/cash/reconciliation` | 🟢 prouvé |
 | SanteView | `getCashUncollected` | ✅ | `GET /api/cash/uncollected` | 🟢 prouvé |
@@ -121,15 +127,6 @@
 | SanteView | `getFinanceConfig` | ✅ | `GET /api/admin/finance-config` | 🟢 prouvé |
 | SanteView | `getOps` | ✅ | `GET /api/dashboard/ops` | 🟢 prouvé |
 | SanteView | `getSales` | ✅ | `GET /api/dashboard/sales` | 🟢 prouvé |
-| SettingsView | `getSettingRule` | ✅ | — | ❓ url non résolue |
-| SettingsView | `getSettings` | ✅ | — | ❓ url non résolue |
-| SettingsView | `getSettingsAudit` | ✅ | — | ❓ url non résolue |
-| SettingsView | `getSettingsDims` | ✅ | — | ❓ url non résolue |
-| SettingsView | `getSettingsTaxes` | ✅ | — | ❓ url non résolue |
-| SettingsView | `patchSettingRule` | ✅ | — | ❓ url non résolue |
-| SettingsView | `putSettingsDims` | ✅ | — | ❓ url non résolue |
-| SettingsView | `putSettingsTaxes` | ✅ | — | ❓ url non résolue |
-| SettingsView | `resetSettingRule` | ✅ | — | ❓ url non résolue |
 | SharedCartsView | `expireSharedCart` | ✅ | — | ❓ url non résolue |
 | SharedCartsView | `extendSharedCart` | ✅ | — | ❓ url non résolue |
 | SharedCartsView | `getSharedCart` | ✅ | — | ❓ url non résolue |
@@ -140,19 +137,6 @@
 | SimulatorView | `simStart` | ✅ | — | ❓ url non résolue |
 | SimulatorView | `simStatus` | ✅ | — | ❓ url non résolue |
 | SimulatorView | `simStop` | ✅ | — | ❓ url non résolue |
-| SourcingScannerView | `getCustomsCategories` | ✅ | `GET /api/admin/customs-categories` | 🟢 prouvé |
-| SourcingScannerView | `getSourcingCandidate` | ✅ | `GET /api/admin/sourcing/candidates/…` | 🔵 url dynamique (non comparable) |
-| SourcingScannerView | `getSourcingCandidates` | ✅ | `GET /api/admin/sourcing/candidates` | 🟢 prouvé |
-| SourcingScannerView | `getSourcingCatalogs` | ✅ | `GET /api/admin/sourcing/catalogs` | 🟢 prouvé |
-| SourcingScannerView | `importSourcingCatalog` | ✅ | `POST /api/admin/sourcing/catalogs/import` | 🟢 prouvé |
-| SourcingScannerView | `importSourcingProduct` | ✅ | `POST /api/admin/sourcing/candidates/…` | 🔵 url dynamique (non comparable) |
-| SourcingScannerView | `rejectSourcingCandidate` | ✅ | `POST /api/admin/sourcing/candidates/…` | 🔵 url dynamique (non comparable) |
-| SourcingScannerView | `scanSourcingCandidate` | ✅ | `POST /api/admin/sourcing/candidates/…` | 🔵 url dynamique (non comparable) |
-| SourcingScannerView | `updateSourcingCandidate` | ✅ | `PUT /api/admin/sourcing/candidates/…` | 🔵 url dynamique (non comparable) |
-| SourcingScannerView | `watchlistSourcingCandidate` | ✅ | `POST /api/admin/sourcing/candidates/…` | 🔵 url dynamique (non comparable) |
-| SourcingView | `getSourcingAnalysis` | ✅ | `GET /api/admin/sourcing/analysis` | 🟢 prouvé |
-| SourcingView | `getSourcingSynthesis` | ✅ | `GET /api/admin/sourcing/synthesis` | 🟢 prouvé |
-| SourcingView | `updateSourcingProduct` | ✅ | `PUT /api/admin/sourcing/products/…` | 🔵 url dynamique (non comparable) |
 | SuppliersView | `createPartner` | ✅ | `POST /api/admin/partners` | 🟢 prouvé |
 | SuppliersView | `deletePartner` | ✅ | `DELETE /api/admin/partners/…` | 🔵 url dynamique (non comparable) |
 | SuppliersView | `getPartners` | ✅ | `GET /api/admin/partners` | 🟢 prouvé |
@@ -176,15 +160,11 @@ graph LR
   _admin_economic["/admin/economic"] --> EconomicView["EconomicView"]
   _admin_pilotage_fin["/admin/pilotage-fin"] --> PilotageFinView["PilotageFinView"]
   _admin_invoices["/admin/invoices"] --> InvoicesView["InvoicesView"]
-  _admin_sourcing["/admin/sourcing"] --> SourcingView["SourcingView"]
-  _admin_sourcing_scanner["/admin/sourcing-scanner"] --> SourcingScannerView["SourcingScannerView"]
+  _admin_providers["/admin/providers"] --> ProvidersView["ProvidersView"]
   _admin_pricing["/admin/pricing"] --> PricingView["PricingView"]
   _admin_pricing_workshop["/admin/pricing-workshop"] --> PricingWorkshopView["PricingWorkshopView"]
   _admin_pricing_strategy["/admin/pricing-strategy"] --> PricingStrategyView["PricingStrategyView"]
   _admin_economic_flow["/admin/economic-flow"] --> EconomicFlowView["EconomicFlowView"]
-  _admin_categories["/admin/categories"] --> CategoriesView["CategoriesView"]
-  _admin_products["/admin/products"] --> ProductsView["ProductsView"]
-  _admin_catalog_approval["/admin/catalog-approval"] --> CatalogApprovalView["CatalogApprovalView"]
   _admin_problems["/admin/problems"] --> ProblemsView["ProblemsView"]
   _admin_alerts["/admin/alerts"] --> ActionCenterView["ActionCenterView"]
   _admin_clients["/admin/clients"] --> ClientsView["ClientsView"]
@@ -194,7 +174,7 @@ graph LR
   _admin_accounting["/admin/accounting"] --> AccountingView["AccountingView"]
   _admin_customs["/admin/customs"] --> CustomsView["CustomsView"]
   _admin_suppliers["/admin/suppliers"] --> SuppliersView["SuppliersView"]
-  _admin_settings["/admin/settings"] --> SettingsView["SettingsView"]
+  _admin_markets["/admin/markets"] --> MarketsView["MarketsView"]
   _admin_simulator["/admin/simulator"] --> SimulatorView["SimulatorView"]
   _admin_shared_carts["/admin/shared-carts"] --> SharedCartsView["SharedCartsView"]
   AccountingView -->|getFinance| _api_dashboard_finance["/api/dashboard/finance"]
@@ -216,6 +196,7 @@ graph LR
   CostingView -->|getCostingOrders| _api_admin_costing_orders["/api/admin/costing/orders"]
   CostingView -->|getCostingProducts| _api_admin_costing_products["/api/admin/costing/products"]
   CostingView -->|getCostingRelais| _api_admin_costing_relais["/api/admin/costing/relais"]
+  CostingView -->|getMarginSteering| _api_admin_costing_products_margin_steering["/api/admin/costing/products/margin-steering"]
   CustomsView -->|getCustomsShipments| _api_admin_customs_shipments["/api/admin/customs-shipments"]
   CustomsView -->|getCustomsRatesEffective| _api_admin_customs_shipments_rates_effective["/api/admin/customs-shipments/rates/effective"]
   CustomsView -->|getPartnersLogistique| _api_admin_partners["/api/admin/partners"]
@@ -229,7 +210,6 @@ graph LR
   EconomicView -->|getEconomicCoherence| _api_admin_economic_coherence["/api/admin/economic/coherence"]
   HubRelaisView -->|getPipeline| _api_dashboard_pipeline["/api/dashboard/pipeline"]
   HubRelaisView -->|getParcels| _api_v2_parcels["/api/v2/parcels"]
-  HubRelaisView -->|hubMarkOrdered| _api_hub_orders_mark_ordered["/api/hub/orders/mark-ordered"]
   HubRelaisView -->|hubShip| _api_v2_parcels["/api/v2/parcels"]
   HubRelaisView -->|autoDistribute| _api_hub_auto_distribute["/api/hub/auto-distribute"]
   HubRelaisView -->|getDistribution| _api_hub_auto_distribute["/api/hub/auto-distribute"]
@@ -257,6 +237,9 @@ graph LR
   PricingStrategyView -->|applyPricingStrategy| _api_pricing_strategy_apply["/api/pricing/strategy/apply"]
   ProblemsView -->|getOrders| _api_orders["/api/orders"]
   ProblemsView -->|getParcelReconciliation| _api_v2_parcels_reconciliation["/api/v2/parcels/reconciliation"]
+  ProvidersView -->|getSourcingWorkspace| _api_admin_workspaces_sourcing["/api/admin/workspaces/sourcing"]
+  ProvidersView -->|setSourcingSourceCapability| _api_admin_workspaces_sourcing_sources["/api/admin/workspaces/sourcing/sources"]
+  ProvidersView -->|setSourcingSourceAutopilot| _api_admin_workspaces_sourcing_sources["/api/admin/workspaces/sourcing/sources"]
   SalesView -->|getSales| _api_dashboard_sales["/api/dashboard/sales"]
   SanteView -->|getOps| _api_dashboard_ops["/api/dashboard/ops"]
   SanteView -->|getFinance| _api_dashboard_finance["/api/dashboard/finance"]
@@ -266,19 +249,6 @@ graph LR
   SanteView -->|getCashUncollected| _api_cash_uncollected["/api/cash/uncollected"]
   SanteView -->|getCustomsRatesEffective| _api_admin_customs_shipments_rates_effective["/api/admin/customs-shipments/rates/effective"]
   SanteView -->|getFinanceConfig| _api_admin_finance_config["/api/admin/finance-config"]
-  SourcingScannerView -->|getSourcingCatalogs| _api_admin_sourcing_catalogs["/api/admin/sourcing/catalogs"]
-  SourcingScannerView -->|getSourcingCandidates| _api_admin_sourcing_candidates["/api/admin/sourcing/candidates"]
-  SourcingScannerView -->|getCustomsCategories| _api_admin_customs_categories["/api/admin/customs-categories"]
-  SourcingScannerView -->|importSourcingCatalog| _api_admin_sourcing_catalogs_import["/api/admin/sourcing/catalogs/import"]
-  SourcingScannerView -->|getSourcingCandidate| _api_admin_sourcing_candidates["/api/admin/sourcing/candidates"]
-  SourcingScannerView -->|updateSourcingCandidate| _api_admin_sourcing_candidates["/api/admin/sourcing/candidates"]
-  SourcingScannerView -->|scanSourcingCandidate| _api_admin_sourcing_candidates["/api/admin/sourcing/candidates"]
-  SourcingScannerView -->|importSourcingProduct| _api_admin_sourcing_candidates["/api/admin/sourcing/candidates"]
-  SourcingScannerView -->|watchlistSourcingCandidate| _api_admin_sourcing_candidates["/api/admin/sourcing/candidates"]
-  SourcingScannerView -->|rejectSourcingCandidate| _api_admin_sourcing_candidates["/api/admin/sourcing/candidates"]
-  SourcingView -->|getSourcingSynthesis| _api_admin_sourcing_synthesis["/api/admin/sourcing/synthesis"]
-  SourcingView -->|getSourcingAnalysis| _api_admin_sourcing_analysis["/api/admin/sourcing/analysis"]
-  SourcingView -->|updateSourcingProduct| _api_admin_sourcing_products["/api/admin/sourcing/products"]
   SuppliersView -->|getPartners| _api_admin_partners["/api/admin/partners"]
   SuppliersView -->|getPartnersStats| _api_admin_partners_stats["/api/admin/partners/stats"]
   SuppliersView -->|updatePartner| _api_admin_partners["/api/admin/partners"]
@@ -292,12 +262,12 @@ graph LR
 
 ## 4. Signaux informatifs (non bloquants)
 
-- 🔵 **URLs construites dynamiquement** (segment avec id/paramètre concaténé — non comparables au contrat tel quel, à vérifier à la main si besoin) : `acknowledgeSignal (préfixe: POST /api/admin/signals/…)`, `deletePartner (préfixe: DELETE /api/admin/partners/…)`, `deletePricingCompetitor (préfixe: DELETE /api/pricing/strategy/competitors/…)`, `getCustomsShipment (préfixe: GET /api/admin/customs-shipments/…)`, `getSourcingCandidate (préfixe: GET /api/admin/sourcing/candidates/…)`, `hubShip (préfixe: POST /api/v2/parcels/…)`, `importSourcingProduct (préfixe: POST /api/admin/sourcing/candidates/…)`, `rejectSourcingCandidate (préfixe: POST /api/admin/sourcing/candidates/…)`, `relaisCollect (préfixe: POST /api/v2/parcels/…)`, `relaisConfirmCash (préfixe: POST /api/v2/orders/…)`, `relaisReceive (préfixe: POST /api/v2/parcels/…)`, `resolveSignal (préfixe: POST /api/admin/signals/…)`, `scanSourcingCandidate (préfixe: POST /api/admin/sourcing/candidates/…)`, `snoozeSignal (préfixe: POST /api/admin/signals/…)`, `updatePartner (préfixe: PUT /api/admin/partners/…)`, `updateSourcingCandidate (préfixe: PUT /api/admin/sourcing/candidates/…)`, `updateSourcingProduct (préfixe: PUT /api/admin/sourcing/products/…)`, `watchlistSourcingCandidate (préfixe: POST /api/admin/sourcing/candidates/…)`
-- ❓ **Méthodes API dont l'URL n'a pas pu être résolue statiquement** (à vérifier à la main) : `expireSharedCart`, `extendSharedCart`, `getSettingRule`, `getSettings`, `getSettingsAudit`, `getSettingsDims`, `getSettingsTaxes`, `getSharedCart`, `getSharedCarts`, `getUnsoldStats`, `noteSharedCart`, `patchSettingRule`, `putSettingsDims`, `putSettingsTaxes`, `resetSettingRule`, `simCleanup`, `simJournal`, `simStart`, `simStatus`, `simStop`
+- 🔵 **URLs construites dynamiquement** (segment avec id/paramètre concaténé — non comparables au contrat tel quel, à vérifier à la main si besoin) : `acknowledgeSignal (préfixe: POST /api/admin/signals/…)`, `deletePartner (préfixe: DELETE /api/admin/partners/…)`, `deletePricingCompetitor (préfixe: DELETE /api/pricing/strategy/competitors/…)`, `getCustomsShipment (préfixe: GET /api/admin/customs-shipments/…)`, `hubShip (préfixe: POST /api/v2/parcels/…)`, `relaisCollect (préfixe: POST /api/v2/parcels/…)`, `relaisConfirmCash (préfixe: POST /api/v2/orders/…)`, `relaisReceive (préfixe: POST /api/v2/parcels/…)`, `resolveSignal (préfixe: POST /api/admin/signals/…)`, `setSourcingSourceAutopilot (préfixe: GET /api/admin/workspaces/sourcing/sources/…)`, `setSourcingSourceCapability (préfixe: POST /api/admin/workspaces/sourcing/sources/…)`, `snoozeSignal (préfixe: POST /api/admin/signals/…)`, `updatePartner (préfixe: PUT /api/admin/partners/…)`
+- ❓ **Méthodes API dont l'URL n'a pas pu être résolue statiquement** (à vérifier à la main) : `expireSharedCart`, `extendSharedCart`, `getMarketCentralAuthority`, `getMarketControlPlane`, `getMarkets`, `getSharedCart`, `getSharedCarts`, `getUnsoldStats`, `noteSharedCart`, `provisionMarket`, `setMarketLifecycle`, `simCleanup`, `simJournal`, `simStart`, `simStatus`, `simStop`, `updateMarketStorefront`
 
 ## 5. Couverture des headers
 
-Complet : **41** · Lite : **0** · Sans header : **0**
+Complet : **35** · Lite : **0** · Sans header : **0**
 
 ## 6. Modules par domaine
 
@@ -313,12 +283,9 @@ Complet : **41** · Lite : **0** · Sans header : **0**
 | `components/KpiCard.js` | admin-kpi-card-component | ui-component | medium | none |
 | `components/UI.js` | admin-alert-ui-component | ui-component | low | none |
 | `filters-store.js` | admin-filter-state-store | state-store | high | kmc_api_only |
-| `product-card-model.admin.js` | admin-product-card-view-model | view-model | medium | none |
 | `utils.js` | admin-xss-escape-helpers | ui-renderer | medium | none |
 | `views/AccountingView.js` | admin-accounting-view | ui-page | high | kmc_api_only |
 | `views/ActionCenterView.js` | admin-action-center-view | ui-page | high | kmc_api_only |
-| `views/CatalogApprovalView.js` | admin-catalog-approval-view | ui-page | high | kmc_api_only |
-| `views/CategoriesView.js` | admin-categories-view | ui-page | medium | kmc_api_only |
 | `views/ClientsView.js` | admin-clients-view | ui-page | medium | kmc_api_only |
 | `views/ControlTowerView.js` | admin-control-tower-view | ui-page | high | kmc_api_only |
 | `views/CostingView.js` | admin-costing-view | ui-page | medium | kmc_api_only |
@@ -328,6 +295,7 @@ Complet : **41** · Lite : **0** · Sans header : **0**
 | `views/HubRelaisView.js` | admin-hub-relais-view | ui-page | high | kmc_api_only |
 | `views/InventoryView.js` | admin-inventory-view | ui-page | medium | kmc_api_only |
 | `views/InvoicesView.js` | admin-invoices-view | ui-page | high | kmc_api_only |
+| `views/MarketsView.js` | admin-markets-control-plane-view | ui-page | high | ui_never_authority, provisioning_before_activation |
 | `views/OrdersLogisticsView.js` | admin-orders-logistics-view | ui-page | high | kmc_api_only |
 | `views/PilotageFinView.js` | admin-pilotage-fin-view | ui-page | medium | kmc_api_only |
 | `views/PilotageView.js` | admin-pilotage-view | ui-page | high | kmc_api_only |
@@ -335,15 +303,11 @@ Complet : **41** · Lite : **0** · Sans header : **0**
 | `views/PricingView.js` | admin-pricing-view | ui-page | high | kmc_api_only |
 | `views/PricingWorkshopView.js` | admin-pricing-workshop-view | ui-page | medium | kmc_api_only |
 | `views/ProblemsView.js` | admin-problems-view | ui-page | high | kmc_api_only |
-| `views/ProductsView.js` | admin-products-view | ui-page | medium | kmc_api_only |
+| `views/ProvidersView.js` | admin-provider-control-center | ui-page | high | provider_capabilities_are_backend_authority, provider_runtime_certification_is_backend_truth, source_autopilot_is_explicit_operator_authority |
 | `views/SalesView.js` | admin-sales-view | ui-page | medium | kmc_api_only |
 | `views/SanteView.js` | admin-sante-view | ui-page | high | kmc_api_only |
-| `views/SettingsView.js` | admin-settings-view | ui-page | medium | kmc_api_only |
-| `views/SettingsViewLot1aGuard.js` | admin-settings-lot1a-retired-editors-guard | ui-page | medium | kmc_api_only, retired_settings_fail_closed |
 | `views/SharedCartsView.js` | admin-shared-carts-view | ui-page | high | kmc_api_only |
 | `views/SimulatorView.js` | admin-simulator-view | ui-page | low | kmc_api_only |
-| `views/SourcingScannerView.js` | admin-sourcing-scanner-view | ui-page | medium | kmc_api_only |
-| `views/SourcingView.js` | admin-sourcing-view | ui-page | medium | kmc_api_only |
 | `views/SuppliersView.js` | admin-suppliers-view | ui-page | medium | kmc_api_only |
 | `views/TransitaireView.js` | admin-transitaire-view | ui-page | medium | kmc_api_only |
 

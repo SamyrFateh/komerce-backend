@@ -215,6 +215,7 @@ describe('partialShip', () => {
       { rows: ai },           // SELECT order_items FOR UPDATE
       // INSERT colis partial
       { rows: [], rowCount: 1 },
+      { rows: [] },           // lignes restées dans un colis annulé (aucune)
       // INSERT parcel_item oi-001
       { rows: [], rowCount: 1 },
       // UPDATE order_items SET availability = available (oi-001)
@@ -222,6 +223,7 @@ describe('partialShip', () => {
       ...(withBackorder ? [
         // INSERT colis backorder
         { rows: [], rowCount: 1 },
+        { rows: [] },
         // INSERT parcel_item oi-002 (backorder)
         { rows: [], rowCount: 1 },
         // UPDATE order_items SET availability = backorder (oi-002)

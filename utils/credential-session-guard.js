@@ -7,7 +7,8 @@
  * @inputs        credential_token_or_verified_account_context
  * @outputs       verified_token_or_authorized_result
  * @depends       auth-identity
- * @used-by       V1 account activation and password recovery
+ * @used-by       middleware/auth-guest.js, middleware/auth.js, middleware/require-verified-identity.js, middleware/scan-terminal-auth.js, middleware/soft-auth.js
+ * @used-by-note  V1 account activation and password recovery
  * @db-read       none
  * @db-write      none
  * @db-txn        none

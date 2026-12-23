@@ -42,7 +42,7 @@ module.exports = {
   docs: ['../../../docs/doctrine/DOCTRINE_NOTIFICATIONS_CLIENT_KOMERCE.md'],
   contract: {
     exposes: [],
-    internalApi: ['b-notifications.js / setupClientNotifications / refreshClientNotifications'],
+    internalApi: ['b-notifications.js / setupClientNotifications'],
     consumes: [
       'market-delegation — dossiers client On Demand et pièces jointes privées',
       'notifications — flux ouvert et acquittement propriétaire',

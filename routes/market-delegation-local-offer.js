@@ -7,7 +7,8 @@
  * @inputs        authenticated user, canonical market code, exposure payloads
  * @outputs       service/physical_offer read models and auditable exposure mutations
  * @depends       middleware/auth.js, services/market-delegation-local-offer-service.js
- * @used-by       bootstrap/api-routes.js, market operator dashboard
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market operator dashboard
  * @db-read       none
  * @db-write      none
  * @db-write-via:providers-service services, physical_offers

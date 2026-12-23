@@ -94,7 +94,7 @@ module.exports = {
       'POST /api/unsold/scan',
       'GET /api/unsold/stats/summary',
     ],
-    consumes: ['orders (commande source de l\'invendu)', 'catalog (produit concerné)', 'auth', 'market-delegation', 'infrastructure (dépendance technique transversale observée : DB, logger, helpers ou bootstrap possédés par infrastructure)'],
+    consumes: ['orders (commande source de l\'invendu)', 'catalog (produit concerné)', 'auth', 'market-delegation', 'dashboard (contexte serveur lu par l’écran Invendus)', 'infrastructure (dépendance technique transversale observée : DB, logger, helpers ou bootstrap possédés par infrastructure)'],
   },
 
   // ── Dette assumée / documentée ────────────────────────────────────────────

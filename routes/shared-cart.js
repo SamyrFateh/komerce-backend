@@ -7,7 +7,7 @@
  * @inputs        public_token, auth_user, lifecycle_actions
  * @outputs       shared_cart_api, admin_views
  * @depends       services/shared-cart-engine.js, services/shared-cart-queries.js, middleware/soft-auth.js, middleware/auth.js
- * @used-by       server.js, public/boutique/js/b-group-view.js, public/boutique/js/b-share-cart.js, public/boutique/js/b-cart.js
+ * @used-by       server.js, public/boutique/js/b-share-cart.js, public/boutique/js/b-cart.js
  * @db-read       none
  * @db-write      none
  * @db-txn        delegated_to_shared_cart_services

@@ -7,7 +7,8 @@
  * @inputs        order_id, current_status, target_status, actor, reason
  * @outputs       validated_transition, order_history, side_effects
  * @depends       db.js, services/client-notification-service.js, services/pickup-secret-service.js
- * @used-by       order-payment-confirmation.js, routes/orders.js, cancellation-flows, admin-flows
+ * @used-by       order-payment-confirmation.js, routes/orders.js, routes/admin/system.js, routes/orders/cancel.js, routes/orders/status.js, routes/parcel-api-v2/helpers.js, routes/pickup-secret.js, routes/transitaire-api.js, services/admin-order-refund.js, services/cash-reminder-service.js, services/g6-hub-recipe-closure.js, services/hub-v1-fixture-payment.js, services/local-relay-receipt-service.js, services/operations-workspace.js, services/order-checkout-persistence.js, services/order-payment-confirmation.js, services/parcel-auto-create-service.js, services/parcel-operations.js, services/paypal-refund-authority.js, services/pickup-collection-recorder.js, services/pickup-collection-service.js, services/purchasing-completion-service.js, services/qr-collection-core.js, services/relay-parcel-item-reconciliation.js, services/sav-replacement-order.js, services/scan-engine.js, services/scan-operations.js, services/simulator/state-advancer.js, services/stripe-refund-authority.js, utils/orderParcelLinkRules.js, utils/parcelSync.js
+ * @used-by-note  cancellation-flows, admin-flows
  * @db-read       international_shipment_relay_receipts, order_items, orders, products, relais, scans, wallet_transactions, wallets
  * @db-write      order_items, order_status_history, orders
  * @db-write-via:pickup-secret-service pickup_reveal_codes

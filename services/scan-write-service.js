@@ -6,7 +6,8 @@
  * @criticality   critical
  * @inputs        db_or_transaction_executor, scan mutation payload
  * @outputs       query result / created scan row
- * @depends       none (executor fourni par l'appelant)
+ * @depends       none
+ * @depends-note  executor fourni par l'appelant
  * @used-by       routes/hub-dashboard.js, routes/admin/users.js, services/qr-collection-core.js
  * @db-read       none
  * @db-write      scans

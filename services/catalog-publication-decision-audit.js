@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        catalog_publication_decision, authenticated_actor, before_after_snapshots
  * @outputs       append_only_catalog_publication_decision_audit
- * @depends       caller supplied db executor
+ * @depends       none
+ * @depends-note  caller supplied db executor
  * @used-by       services/catalog-approval.js
  * @db-read       none
  * @db-write      catalog_publication_decision_audit

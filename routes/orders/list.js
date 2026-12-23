@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/order-reference-v2.js, services/pickup-secret-service.js, services/wallet-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       order_items, orders, products, recipients, relais, users
  * @db-write      none

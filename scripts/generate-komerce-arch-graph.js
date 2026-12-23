@@ -14,6 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { builtinModules } = require('module');
 
 const ROOT = path.resolve(__dirname, '..');
 const DOCS = path.join(ROOT, 'docs');
@@ -104,8 +105,9 @@ function splitList(value) {
   const clean = String(value).trim();
   if (!clean || /^\(?(none|n\/a)\)?$/i.test(clean)) return [];
 
+  // Virgule = séparateur, sauf à l'intérieur d'une précision entre parenthèses.
   return clean
-    .split(',')
+    .split(/,(?![^(]*\))/)
     .map(x => x.trim())
     .filter(Boolean)
     .filter(x => x !== '@unknown')
@@ -115,8 +117,32 @@ function splitList(value) {
 function normalizeTarget(target) {
   return String(target)
     .replace(/^`|`$/g, '')
-    .replace(/^\.\//, '')
     .trim();
+}
+
+const RUNTIME_GLOBALS = new Set(['fetch', 'window', 'document', 'localStorage', 'sessionStorage', 'navigator', 'crypto']);
+
+/**
+ * Dépendance réelle mais hors du dépôt : module natif Node, paquet npm déclaré,
+ * API du navigateur ou variable d'environnement. Rien n'est deviné : un nom
+ * inconnu reste un lien non résolu.
+ */
+function externalTarget(target, packages) {
+  const clean = String(target).trim();
+  const bare = clean.replace(/^node:/, '');
+  if (builtinModules.includes(bare)) return `external:node:${bare}`;
+  if (packages.has(clean)) return `external:npm:${clean}`;
+  if (RUNTIME_GLOBALS.has(clean) || /^browser\s+\S/.test(clean)) return `external:web:${clean.replace(/^browser\s+/, '')}`;
+  const env = clean.match(/^(?:env\s+|process\.env\.)([A-Z][A-Z0-9_]*\*?)$/);
+  return env ? `external:env:${env[1]}` : null;
+}
+
+/** Chemins candidats d'une cible, du plus exact au plus court (extension, index, relatif au fichier). */
+function pathCandidates(target, from) {
+  const clean = String(target).replace(/\s*\([^)]*\)?\s*$/, '').replace(/\s+(?:—|–|-)\s.*$/, '').trim();
+  const bases = [clean.replace(/^\.\//, '')];
+  if (from && /^\.\.?\//.test(target)) bases.unshift(path.posix.normalize(path.posix.join(path.posix.dirname(from), clean)));
+  return bases.flatMap(base => [base, `${base}.js`, `${base.replace(/\/$/, '')}/index.js`]);
 }
 
 function edgeId(edge) {
@@ -248,8 +274,59 @@ function main() {
     return id;
   }
 
-  function resolveCodeTarget(target) {
+  // Fichiers et modules réels cités par les en-têtes mais hors périmètre des en-têtes.
+  const repoFileNodes = new Map();
+  const externalNodes = new Map();
+  const packageJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const packages = new Set([
+    ...Object.keys(packageJson.dependencies || {}),
+    ...Object.keys(packageJson.devDependencies || {}),
+    ...Object.keys(packageJson.optionalDependencies || {}),
+  ]);
+
+  // Fiches feature : un en-tête peut nommer la feature consommatrice ou l'équipe propriétaire.
+  const featureNodes = new Map();
+  const featureDir = path.join(ROOT, 'features');
+  const declared = new Map();
+  for (const file of fs.existsSync(featureDir) ? fs.readdirSync(featureDir).filter(f => f.endsWith('.feature.js')).sort() : []) {
+    const card = require(path.join(featureDir, file));
+    if (card.owner && !declared.has(card.owner)) declared.set(card.owner, { id: `owner:${card.owner}`, type: 'owner', name: card.owner });
+    declared.set(card.name, { id: `feature:${card.name}`, type: 'feature', name: card.name });
+  }
+
+  function resolveDeclared(target) {
+    const node = declared.get(String(target).replace(/\s+feature$/, '').trim());
+    if (!node) return null;
+    featureNodes.set(node.id, node);
+    return node.id;
+  }
+
+  function resolveRepoFile(target, from) {
+    for (const candidate of pathCandidates(target, from)) {
+      if (nodeIds.has(candidate)) return candidate;
+      const full = path.join(ROOT, candidate);
+      if (candidate && !candidate.startsWith('..') && !path.isAbsolute(candidate)
+        && fs.existsSync(full) && fs.statSync(full).isFile()) {
+        if (!repoFileNodes.has(candidate)) repoFileNodes.set(candidate, { id: candidate, type: 'repo-file', file: candidate });
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  function resolveCodeTarget(target, from) {
     if (nodeIds.has(target)) return target;
+    const external = externalTarget(target, packages);
+    if (external) {
+      if (!externalNodes.has(external)) externalNodes.set(external, { id: external, type: 'external', name: target });
+      return external;
+    }
+    const repoFile = resolveRepoFile(target, from);
+    if (repoFile) return repoFile;
+    if (!roleToFile.has(target)) {
+      const declaredNode = resolveDeclared(target);
+      if (declaredNode) return declaredNode;
+    }
     if (fileSet.has(target)) return target;
     if (roleToFile.has(target)) return roleToFile.get(target);
 
@@ -278,13 +355,13 @@ function main() {
 
   for (const node of nodes) {
     if (node.owner) {
-      rawEdges.push({ from: node.id, to: resolveCodeTarget(node.owner), type: 'owned-by', label: node.owner });
+      rawEdges.push({ from: node.id, to: resolveCodeTarget(node.owner, node.id), type: 'owned-by', label: node.owner });
     }
     for (const dep of node.depends) {
-      rawEdges.push({ from: node.id, to: resolveCodeTarget(dep), type: 'depends', label: dep });
+      rawEdges.push({ from: node.id, to: resolveCodeTarget(dep, node.id), type: 'depends', label: dep });
     }
     for (const consumer of node.usedBy) {
-      rawEdges.push({ from: resolveCodeTarget(consumer), to: node.id, type: 'uses', label: consumer });
+      rawEdges.push({ from: resolveCodeTarget(consumer, node.id), to: node.id, type: 'uses', label: consumer });
     }
     for (const table of node.dbRead) {
       rawEdges.push({ from: node.id, to: addTableNode(table), type: 'db-read', label: table });
@@ -319,7 +396,10 @@ function main() {
     ...nodes,
     ...tableNodes.values(),
     ...doctrineNodes.values(),
-    ...impactNodes.values()
+    ...impactNodes.values(),
+    ...repoFileNodes.values(),
+    ...externalNodes.values(),
+    ...featureNodes.values()
   ];
 
   const graphNodeIds = new Set(allNodes.map(n => n.id));

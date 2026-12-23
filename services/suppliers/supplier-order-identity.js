@@ -7,7 +7,8 @@
  * @inputs        NormalizedSupplierProduct V2 sellable_unit
  * @outputs       canonical_supplier_unit_resolution
  * @depends       none
- * @used-by       supplier purchasing adapters, purchasing preflight
+ * @used-by       services/catalog-promotion.js, services/catalog-promotion/sku.js, services/catalog-qualified-supplier-offer.js, services/checkout-qualified-supplier-guard.js, services/purchase-line-snapshot.js, services/purchasing-canonical-money.js, services/purchasing-qualified-manual-preflight.js, services/sourcing-canonical-unit-product-sku-resolution.js, services/sourcing-human-supplier-qualification.js, services/sourcing-offer-continuity.js, services/sourcing-qualified-continuity-read.js, services/sourcing-qualified-continuity-write.js, services/suppliers/aliexpress-purchase-preflight.js, services/suppliers/canonical-unit-purchasing-gate.js, services/suppliers/supplier-fulfillment-readiness.js
+ * @used-by-note  supplier purchasing adapters, purchasing preflight
  * @db-read       none
  * @db-write      none
  * @db-txn        none

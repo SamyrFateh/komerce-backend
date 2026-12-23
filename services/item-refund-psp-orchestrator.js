@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        reserved item refund, committed intent, sandbox PSP adapters
  * @outputs       provider reconciliation and single financial refund row only after proof
- * @depends       db, refund-intent-ledger, refund-intent-reconciliation, paypal-client, order-item-refund-settlement, documents/refund-receipt
+ * @depends       db, services/documents/refund-receipt.js, services/order-item-refund-settlement.js, services/paypal-client.js, services/refund-intent-ledger.js, services/refund-intent-reconciliation.js
  * @used-by       routes/admin/orders.js
  * @db-read       orders, order_item_refund_reservations, refund_execution_intents, refunds
  * @db-write      order_item_refund_reservations, refund_execution_intents, refunds

@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/order-read-authorization.js, services/parcel-order-membership.js, services/*
+ * @depends       db.js, middleware/auth.js, services/order-read-authorization.js, services/parcel-order-membership.js, services/order-reference-v2.js, services/pickup-secret-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       order_reference_units, assignment_capability_ceiling, assignment_memberships, capability_registry, market_operating_assignments, markets, membership_capabilities, order_items, order_status_history, orders, parcel_items, parcels, products, relais, users
  * @db-write      none

@@ -72,6 +72,16 @@ module.exports = {
 
   // ── Perimetre fichiers ───────────────────────────────────────────────────
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/g13-staging-markets-econ-prices.yml',
+      '.github/workflows/pricing-floor-forecast-shadow.yml',
+      '.github/workflows/staging-economic-result-real-readonly.yml',
+      '.github/workflows/staging-g6-economic-fixture-reconcile.yml',
+      '.github/workflows/staging-rct1-engine.yml',
+      '.github/workflows/staging-rct1-preflight.yml',
+      '.github/workflows/staging-retire-rct1-products.yml',
+    ],
     utils: [
       'utils/eco-bridge.js',
       'utils/pricing-cache.js',
@@ -431,7 +441,7 @@ module.exports = {
       'local_stock_economic_lot_lines: RW!',
       'order_item_real_cost_allocations: RW!',  // OWNER (campagne WRITER-NOT-OWNER, 2026-08) — seul écrivain réel (via services/cost-allocation/*.js)
       'order_items: R',
-      'orders: RW',
+      'orders: R',               // W-via:order-mutation-service
       'parcel_items: R',
       'parcels: R',
       'price_history: W!',  // OWNER (campagne WRITER-NOT-OWNER, 2026-08)

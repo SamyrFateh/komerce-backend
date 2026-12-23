@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {frozenSelection,inspectCase,rejectFakeFix,REGISTRY,DURABLE_REGISTRY}=require('./v28-proof-adapters');
+const {frozenSelection,inspectCase,rejectFakeFix,REGISTRY,DURABLE_REGISTRY,REASSIGN_REGISTRY}=require('./v28-proof-adapters');
 function financial(mode){
  return {mode,capture:{eur:20,kmf:10000},simulation:'PAYPAL_FETCH_STRICT_NO_EXTERNAL_NETWORK',
   authMiddlewareExecuted:false,localCloneVerified:true,
@@ -89,4 +89,23 @@ test('durable refund calibration requires exactly one economic outflow and verif
  assert.throws(()=>inspectCase(DURABLE_REGISTRY[0],noRead),/V28_DURABLE_PROOF_MISSING/);
  const zero=structuredClone(ab);zero.state.walletCreditKmf=0;
  assert.throws(()=>inspectCase(DURABLE_REGISTRY[1],zero),/V28_DURABLE_PROOF_MISSING/);
+});
+
+test('repaired parcel case demands one traced active membership; every partial fix stays red',()=>{
+ const entry=REASSIGN_REGISTRY[0],from='old',to='open';
+ const ok={...logistics('CANCELLED_MEMBERSHIP'),ownerInserted:1,physicalRows:[1],ownerInsertCalls:1,
+  response:{success:true,items_assigned:1},cancelledParcelStatusAfter:'cancelled',
+  before:{activeCount:0,openCount:0,membership:[{parcelId:from,status:'cancelled',quantity:1}]},
+  after:{activeCount:1,openCount:1,membership:[{parcelId:to,status:'preparation',quantity:1}]},
+  reassignmentTrace:['item_reassigned_out','item_reassigned_in'].map((type,i)=>({type,
+   parcelId:i?to:from,from,to,reason:'parcel_cancelled',releasedQuantity:1}))};
+ assert.equal(inspectCase(entry,ok).result,'PASS_WITH_EVIDENCE');
+ assert.ok(rejectFakeFix(entry,ok).signals.includes('L3_ORDER_NOT_IN_EXACTLY_ONE_ACTIVE_PARCEL'));
+ const broken=change=>{const x=structuredClone(ok);change(x);return ()=>inspectCase(entry,x)};
+ assert.throws(broken(x=>{x.reassignmentTrace=[]}),/V28_REASSIGN_PROOF_MISSING/);
+ assert.throws(broken(x=>{x.reassignmentTrace.pop()}),/V28_REASSIGN_PROOF_MISSING/);
+ assert.throws(broken(x=>{x.cancelledParcelStatusAfter='preparation'}),/V28_REASSIGN_PROOF_MISSING/);
+ assert.throws(broken(x=>{x.after.membership.push({parcelId:from,status:'cancelled',quantity:1})}),/V28_REASSIGN_PROOF_MISSING/);
+ assert.throws(broken(x=>{x.after.activeCount=2}),/V28_PROOF_DRIFT/);
+ assert.throws(broken(x=>{x.ownerInserted=0;x.physicalRows=[0]}),/V28_PROOF_DRIFT/);
 });

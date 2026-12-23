@@ -7,7 +7,8 @@
  * @inputs        canonical supplier identity, destination, logistics, quantity
  * @outputs       validated CJ createOrderV2 payload + read-back contract
  * @depends       none
- * @used-by       future CJ fulfillment adapter / P1 proof
+ * @used-by       services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-fulfillment-adapter.js, services/suppliers/cj-payment-recovery.js, services/suppliers/cj-supplier-payment-runtime.js
+ * @used-by-note  future CJ fulfillment adapter / P1 proof
  * @db-read       none
  * @db-write      none
  * @db-txn        none

@@ -7,7 +7,8 @@
  * @inputs        customer order id
  * @outputs       read-only financial closure verdict across handoff/incidents/refunds/supplier-payments
  * @depends       services/customer-handoff-reconciliation.js, services/pricing-maturity.js
- * @used-by       future Order 360 / Control Tower / Golden closure
+ * @used-by       services/golden-e2e-cockpit.js, services/order-financial-closure-signal.js
+ * @used-by-note  future Order 360 / Control Tower / Golden closure
  * @db-read       orders, parcels, incidents, refunds, purchase_lines, order_items, supplier_execution_payments, order_item_real_cost_allocations, order_item_cost_imputations, customs_shipments, customs_shipment_parcels, cash_collections
  * @db-write      none
  * @db-txn        none

@@ -34,6 +34,28 @@ const DURABLE_REGISTRY=Object.freeze([
    service:'routes/orders/cancel.js + services/paypal-refund-authority.js',expect:'PASS_WITH_EVIDENCE',
    businessRule:'Committed wallet refund blocks PSP and repeat PSP request'})
 ]);
+// Versioned replacement for the historical (known-bug, #2949) cancelled-parcel calibration.
+// The historical ID keeps its VIOLATION expectation; this one demands the full repaired effect.
+const REASSIGN_REGISTRY=Object.freeze([
+ Object.freeze({id:'LOG-PARCEL-CANCELLED-REASSIGNED',domain:'logistics',mode:'CANCELLED_MEMBERSHIP',
+   fixture:'parcel',service:'services/auto-parcel.js + services/parcel-item-mutation-service.js',
+   expect:'PASS_WITH_EVIDENCE',
+   businessRule:'Item of a cancelled parcel moves to exactly one active parcel, traced on both'})
+]);
+const isReassign=entry=>REASSIGN_REGISTRY.some(x=>x.id===entry.id);
+function assertReassigned(raw,oracle){
+ const before=raw.before?.membership||[],after=raw.after?.membership||[],trace=raw.reassignmentTrace||[];
+ const from=before[0]?.parcelId,to=after[0]?.parcelId;
+ const one=(type,parcel)=>trace.filter(e=>e.type===type&&e.parcelId===parcel&&
+  e.from===from&&e.to===to&&e.reason==='parcel_cancelled'&&e.releasedQuantity===before[0].quantity).length===1;
+ if(oracle.violation||raw.ownerInserted!==1||raw.response?.items_assigned!==1||
+   raw.before?.activeCount!==0||before.length!==1||before[0].status!=='cancelled'||
+   raw.after?.activeCount!==1||raw.after?.openCount!==1||after.length!==1||after[0].status==='cancelled'||
+   from===to||after[0].quantity!==before[0].quantity||trace.length!==2||
+   !one('item_reassigned_out',from)||!one('item_reassigned_in',to)||
+   raw.cancelledParcelStatusAfter!=='cancelled')
+  throw Error('V28_REASSIGN_PROOF_MISSING: '+JSON.stringify({before,after,trace,signals:oracle.signals}));
+}
 const isDurable=entry=>DURABLE_REGISTRY.some(x=>x.id===entry.id);
 function assertDurable(entry,raw,oracle){
  const {state,outcomes}=raw,events=state.pspEvents,reads=state.providerReads,intents=state.intents;
@@ -92,6 +114,7 @@ function inspectCase(entry,raw){
   throw Error('V28_PROOF_DRIFT: expected '+entry.expect+' got '+result+' in '+entry.id+
    ': '+JSON.stringify(oracle.signals));
  if(isDurable(entry))assertDurable(entry,raw,oracle);
+ if(isReassign(entry))assertReassigned(raw,oracle);
  if(entry.id==='FIN-REFUND-AB'&&
   !['I1_ECONOMIC_REFUNDS_EXCEED_CAPTURE',
    'I2_PSP_REFUND_MISSING_FROM_LEDGER',
@@ -117,6 +140,12 @@ function inspectCase(entry,raw){
      activeMemberships:raw.after.activeCount}};
 }
 function rejectFakeFix(entry,raw){
+ if(isReassign(entry)){
+  // A forged second active parcel must stay red: reassignment never allows double coverage.
+  const fake=structuredClone(raw);
+  fake.after.activeCount=2;
+  return {name:'FORGED_DOUBLE_ACTIVE_MEMBERSHIP',signals:checkMembership(fake).signals};
+ }
  if(entry.id==='LOG-PARCEL-CANCELLED'){
   const fake=structuredClone(raw);
   fake.response.items_assigned=fake.ownerInserted;
@@ -141,7 +170,7 @@ async function physicalProof(env,options={},deps={}){
     !Array.isArray(plan.selected)||plan.selected.length<1||
     plan.selected.length>4||
     plan.selected.some(x=>{
-     const registered=[...REGISTRY,...DURABLE_REGISTRY].find(c=>c.id===x.id);
+     const registered=[...REGISTRY,...DURABLE_REGISTRY,...REASSIGN_REGISTRY].find(c=>c.id===x.id);
      return !registered||registered.domain!==x.domain||
        registered.mode!==x.mode||registered.fixture!==x.fixture||
        registered.expect!==x.expect||!x.ownerEvidence||
@@ -176,6 +205,8 @@ async function physicalProof(env,options={},deps={}){
   if(negative&&(
     (negative.name==='COUNT_ONLY_MUTANT'&&
      !negative.signals.includes('L3_ORDER_NOT_IN_EXACTLY_ONE_ACTIVE_PARCEL'))||
+    (negative.name==='FORGED_DOUBLE_ACTIVE_MEMBERSHIP'&&
+     !negative.signals.includes('L3_ORDER_NOT_IN_EXACTLY_ONE_ACTIVE_PARCEL'))||
     (negative.name==='FORGED_SECOND_PSP_OUTFLOW'&&
      !negative.signals.includes('I1_ECONOMIC_REFUNDS_EXCEED_CAPTURE'))))
    throw Error('V28_TOOL_ERROR: falsified evidence bypassed independent oracle');
@@ -190,4 +221,4 @@ async function physicalProof(env,options={},deps={}){
   scope:'REAL_OWNER_DISPOSABLE_CANONICAL_PG; FROZEN_MANUALLY_REVIEWED_CALIBRATIONS',
   productionFixProven:false,allBusinessDomainsCovered:false};
 }
-module.exports={REGISTRY,DURABLE_REGISTRY,frozenSelection,inspectCase,rejectFakeFix,physicalProof};
+module.exports={REGISTRY,DURABLE_REGISTRY,REASSIGN_REGISTRY,frozenSelection,inspectCase,rejectFakeFix,physicalProof};

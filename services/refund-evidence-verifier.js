@@ -7,7 +7,8 @@
  * @inputs        persisted refund intent, providerRefundId, trusted provider GET adapter
  * @outputs       explicit provider evidence verdict (NO ledger/order write)
  * @depends       refund-intent-ledger.js, services/paypal-client.js
- * @used-by       future refund settlement (NOT ACTIVATED)
+ * @used-by       services/refund-intent-reconciliation.js
+ * @used-by-note  future refund settlement (NOT ACTIVATED)
  * @db-read       none
  * @db-write      none
  * @db-txn        none

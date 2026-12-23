@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        canonical_market_decision
  * @outputs       enriched_market_decision_projection
- * @depends       services/pricing-market-decision-policy.js output contract
+ * @depends       none
+ * @depends-note  services/pricing-market-decision-policy.js output contract
  * @used-by       routes/admin-pricing-workspace.js
  * @db-read       none
  * @db-write      none

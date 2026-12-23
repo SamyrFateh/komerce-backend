@@ -7,7 +7,8 @@
  * @inputs        authenticated actor, explicit cancellation of one prepared decision
  * @outputs       durable NOT_EXECUTED proof or refusal
  * @depends       services/management-preparation-fence.js, middleware/auth.js
- * @used-by       bootstrap/api-routes.js, V43 management
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  V43 management
  * @db-read       none
  * @db-write      none
  * @db-write-via:market-delegation-service market_delegation_audit

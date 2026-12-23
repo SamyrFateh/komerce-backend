@@ -7,7 +7,8 @@
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
  * @depends       services/cost-allocation/cost-types.js
- * @used-by       control-tower.js, costing.js, logistics.js, workspaces.js (services/dashboard-metrics/*)
+ * @used-by       control-tower.js, costing.js, logistics.js, services/dashboard-commerce.js, services/dashboard-finance-canonical.js, services/dashboard-metrics/control-tower.js, services/dashboard-metrics/costing.js, services/dashboard-metrics/index.js, services/dashboard-metrics/logistics.js, services/dashboard-operations.js, services/dashboard-orders.js, services/dashboard-pilotage-market.js, services/dashboard-rct1-orders.js, services/logistics-control-chain-projection.js
+ * @used-by-note  workspaces.js (services/dashboard-metrics/*)
  * @db-read       cash_collections, orders, parcels
  * @db-write      (none)
  * @db-txn        @none

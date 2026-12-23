@@ -58,6 +58,20 @@ module.exports = {
   ],
 
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/golden-two-orders-inventory.yml',
+      '.github/workflows/order-wave-branch-preflight.yml',
+      '.github/workflows/staging-g6-a-client-guard-issue.yml',
+      '.github/workflows/staging-g6-a-cm-cg-buyer-chromium.yml',
+      '.github/workflows/staging-g6-a-order-readback-issue.yml',
+      '.github/workflows/staging-g6-a-price-snapshot-diagnostic.yml',
+      '.github/workflows/staging-g6-km-real-buyer-otp-order.yml',
+      '.github/workflows/staging-g6-order-readonly-readback.yml',
+      '.github/workflows/staging-g6-p2-buyer-cart-checkout-readonly.yml',
+      '.github/workflows/staging-v44-dashboard-d1-create-orders.yml',
+      '.github/workflows/staging-v44-dashboard-orders-readonly.yml',
+    ],
     migrations: [
       'migrations/472_order_article_reference_v2.sql',
       'migrations/473_order_reference_v2_relay_receipts.sql',
@@ -282,7 +296,7 @@ module.exports = {
       'sms_log: W',
       'users: R',
       'scans: W~',
-      'signals: W',
+      'signals: R',              // W-via:signal-service
     ],
   },
 
@@ -389,7 +403,6 @@ module.exports = {
       'sourcing (lecture de la continuité qualifiée de l’offre avant checkout, sans écriture Sourcing)',
       'supplier-connectivity (identité fournisseur et contrôle de disponibilité canonique avant checkout)',
       'dashboard (RCT1 canonical projection reuses dashboard-orders LIFECYCLE read-only contract; service dashboard-rct1-orders.js -> services/dashboard-orders.js)',
-      'market-control-plane (destination relais actif : marché de rattachement et disponibilité du relais validés au checkout ; attestation transporteur non requise)',
       'market-delegation (order-read-authorization.js consulte operations.read pour borner les détails de commande au marché délégué ; aucune capability ou identité reçue du client n’est une preuve)',
       'platform-ops (monitoring/exploitation transverse observé dans le code)',
       'infrastructure (dépendance technique transversale observée : DB, logger, helpers ou bootstrap possédés par infrastructure)',

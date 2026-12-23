@@ -7,7 +7,8 @@
  * @inputs        transport_rail, cost_component, allocation_key, entries, shipment_id
  * @outputs       allocation_contract, allocated_shares, persisted_real_cost_allocations
  * @depends       ./cost-allocation/_helpers, db (lazy for shipment persistence)
- * @used-by       services/cost-allocation/index.js, future shipment cost ingestion
+ * @used-by       services/cost-allocation/index.js, services/customs-shipment-service.js
+ * @used-by-note  future shipment cost ingestion
  * @db-read       customs_shipment_fees, customs_shipment_parcels, customs_shipments, order_items, parcel_items, parcels, products
  * @db-write      order_item_real_cost_allocations
  * @db-txn        allocateShipmentRealCosts
@@ -17,7 +18,7 @@
  */
 'use strict';
 
-const { shareByWeight } = require('./cost-allocation/_helpers');
+const { shareByWeight, clearShipmentAllocations } = require('./cost-allocation/_helpers');
 
 const COST_COMPONENTS = Object.freeze({
   FREIGHT: 'FREIGHT',
@@ -409,10 +410,7 @@ async function allocateShipmentRealCosts(shipmentId, dbClient = null, options = 
     const ship = shipRes.rows[0];
 
     if (ship.is_active === false) {
-      const removed = await client.query(
-        'DELETE FROM order_item_real_cost_allocations WHERE shipment_id = $1',
-        [shipmentId]
-      );
+      const removed = await clearShipmentAllocations(client, shipmentId);
       await refreshOrdersOfShipment(client, shipmentId);
       if (ownTx) await client.query('COMMIT');
       return {
@@ -458,10 +456,7 @@ async function allocateShipmentRealCosts(shipmentId, dbClient = null, options = 
     }
     const parcels = parcelsRes.rows;
 
-    await client.query(
-      'DELETE FROM order_item_real_cost_allocations WHERE shipment_id = $1',
-      [shipmentId]
-    );
+    await clearShipmentAllocations(client, shipmentId);
 
     const allocMethod = ship.allocation_method || 'by_cif_value';
     const transportRail = resolveShipmentTransportRail(ship.transport_mode);

@@ -7,7 +7,8 @@
  * @inputs        sanitized Allegro shipping-rate detail
  * @outputs       canonical ShippingCapability
  * @depends       services/suppliers/shipping-capability-contract.js
- * @used-by       scripts/allegro-shipping-capability-proof.js, provider contract tests
+ * @used-by       scripts/allegro-shipping-capability-proof.js
+ * @used-by-note  provider contract tests
  * @db-read       none
  * @db-write      none
  * @db-txn        none

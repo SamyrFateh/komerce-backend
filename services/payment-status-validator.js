@@ -6,7 +6,8 @@
  * @criticality   critical
  * @inputs        from, to, options { paymentEvent }
  * @outputs       {allowed, reason} | source-status arrays for SQL guards
- * @depends       (aucune — pure logique, pas de DB)
+ * @depends       none
+ * @depends-note  pure logique, pas de DB
  * @used-by       services/payment-service.js, services/order-status-machine.js
  * @doctrine      payment_status_single_entry, payment_status_transition_matrix (P5-N2/N3)
  * @version       2026-07

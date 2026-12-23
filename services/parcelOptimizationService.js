@@ -6,10 +6,10 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       services/parcel-order-membership.js, utils/parcelSync.js, utils/parcels.js, utils/reference.js
- * @used-by       none
- * @db-read       order_items, parcel_items, parcels, products
- * @db-write      orders, parcel_items, parcels
+ * @depends       none
+ * @used-by       services/transport-rails.js
+ * @db-read       none
+ * @db-write      none
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change
  * @impact-areas  logistics
@@ -28,9 +28,6 @@
  *   suggestParcelForItem(item, openParcels, config)
  *   buildParcelsFromAvailableItems(params)
  *
- * ── FONCTION DB (accès PostgreSQL) ──
- *   bootstrapOrderParcels(orderId, pool)
- *
  * ── COLD START ──
  *   - Pénalité newParcelBaseCost = 0 si aucun colis ouvert (pas de comparaison possible)
  *   - Stratégie "anchor first" : le 1er item crée un colis ancre sans scoring
@@ -41,10 +38,6 @@
 
 'use strict';
 
-const {
-  setComputedStatus,
-} = require('./order-mutation-service');
-const { memberParcelPredicate } = require('./parcel-order-membership');
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // CONFIGURATION PAR DÉFAUT
@@ -427,119 +420,6 @@ function buildParcelsFromAvailableItems({ items = [], existingParcels = [], conf
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// bootstrapOrderParcels(orderId, pool)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/**
- * Migre une commande legacy (sans parcels) vers le modèle parcel-centric.
- * C'est la SEULE fonction avec accès DB dans ce module.
- *
- * @param {string} orderId  — UUID de la commande à migrer
- * @param {object} pool     — Pool pg (require('../db'))
- * @param {object} config   — Configuration optionnelle
- *
- * @returns {{ createdParcels: object[], assignedItems: number, unassignedItems: object[] }}
- */
-async function bootstrapOrderParcels(orderId, pool, config = {}) {
-  const cfg = { ...DEFAULT_CONFIG, ...config };
-
-  // 1. Récupérer les order_items NON assignés à un parcel
-  const { rows: rawItems } = await pool.query(`
-    SELECT
-      oi.id                AS order_item_id,
-      oi.product_id,
-      oi.quantity          AS quantity_available,
-      oi.price_kmf         AS unit_value,
-      p.weight_kg          AS unit_weight,
-      p.volume_cm3         AS unit_volume,
-      p.category,
-      COALESCE(p.is_fragile, false) AS is_fragile,
-      COALESCE(p.is_bulky, false)   AS is_bulky,
-      p.compatibility_group
-    FROM order_items oi
-    LEFT JOIN products p ON p.id = oi.product_id
-    LEFT JOIN parcel_items pi ON pi.order_item_id = oi.id
-    WHERE oi.order_id = $1
-      AND pi.id IS NULL
-  `, [orderId]);
-
-  if (!rawItems.length) {
-    return { createdParcels: [], assignedItems: 0, unassignedItems: [] };
-  }
-
-  // 2. Optimiser la répartition (cold start : existingParcels = [])
-  const { createdParcels, unassignedItems } = buildParcelsFromAvailableItems({
-    items: rawItems,
-    existingParcels: [],
-    config: cfg,
-  });
-
-  if (!createdParcels.length) {
-    return { createdParcels: [], assignedItems: 0, unassignedItems };
-  }
-
-  // 3. Générer les références (séquentiellement pour éviter les collisions)
-  const { generateParcelRef } = require('../utils/reference');
-
-  const persistedParcels = [];
-  let totalAssigned = 0;
-
-  for (const cp of createdParcels) {
-    const reference = await generateParcelRef(pool);
-
-    // Déterminer le type de colis selon les items
-    const hasBackorder = cp.items.every(i => !i.quantity_available || parseInt(i.quantity_available) <= 0);
-    const type = hasBackorder ? 'backorder' : (createdParcels.length > 1 ? 'partial' : 'standard');
-
-    // 4. Insérer le parcel
-    const { rows: [parcel] } = await pool.query(`
-      INSERT INTO parcels (reference, order_id, type, status, weight_kg, notes)
-      VALUES ($1, $2, $3, 'draft', $4, $5)
-      RETURNING *
-    `, [
-      reference,
-      orderId,
-      type,
-      cp.total_weight || null,
-      cp.warnings.length ? cp.warnings.join('; ') : null,
-    ]);
-
-    // 5. Insérer les parcel_items
-    for (const item of cp.items) {
-      await pool.query(`
-        INSERT INTO parcel_items (parcel_id, order_item_id, product_id, quantity)
-        VALUES ($1, $2, $3, $4)
-        ON CONFLICT DO NOTHING
-      `, [parcel.id, item.order_item_id, item.product_id, item.quantity_available]);
-      totalAssigned++;
-    }
-
-    persistedParcels.push({ ...parcel, items: cp.items, warnings: cp.warnings });
-  }
-
-  // 6. Recalculer orders.computed_status via parcelSync
-  const { safeSyncScanToParcels } = require('../utils/parcelSync');
-  // On passe step=null pour juste recalculer sans scan (le mapping STEP_TO_PARCEL retourne null → early return)
-  // On utilise plutôt une query directe pour refresher computed_status
-  const { computeOrderStatus } = require('../utils/parcels');
-  const { rows: allParcels } = await pool.query(
-    `SELECT p.status, p.type FROM parcels p WHERE ${memberParcelPredicate('p', '$1')}`,
-    [orderId]
-  );
-  const newStatus = computeOrderStatus(allParcels);
-  await setComputedStatus(pool, {
-    orderId,
-    computedStatus: newStatus,
-  });
-
-  return {
-    createdParcels: persistedParcels,
-    assignedItems: totalAssigned,
-    unassignedItems,
-  };
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
 // EXPORTS
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -548,7 +428,6 @@ module.exports = {
   scoreParcelFit,
   suggestParcelForItem,
   buildParcelsFromAvailableItems,
-  bootstrapOrderParcels,
   // Helpers exposés pour tests
   _sortItemsByPriority,
   _itemTotalWeight,

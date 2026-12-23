@@ -6,10 +6,11 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/parcel-item-mutation-service.js, services/parcel-security.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       order_items, orders, parcel_events, parcel_items, parcels, products, relais, users
  * @db-write      orders, parcel_items, parcels, pickup_verify_attempts
+ * @db-write-via:parcel-item-mutation-service parcel_events, parcel_items
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change
  * @impact-areas  logistics
@@ -58,7 +59,7 @@ const { PARCEL_STATUSES } = require('../utils/parcels');
 // transporteur (volume) ni l'agent douanier (facture déclarée) ne regardent.
 // Actif phase Avion uniquement — à réécrire à neuf si ce besoin revient.
 const { evaluateOrderParcelLinkRules } = require('../utils/orderParcelLinkRules');
-const { addParcelItemTraced } = require('../services/parcel-item-mutation-service');
+const { addParcelItemTraced, removeParcelItemTraced } = require('../services/parcel-item-mutation-service');
 const log = require('../utils/logger').child({ module: 'parcels' });
 
 // [XREL-02] Rate-limit vérification scellé — réutilise la table
@@ -511,14 +512,31 @@ router.post('/:id/items', ...adminAgent, validate({ body: parcels.addItem }), as
 
 // DELETE /api/parcels/:id/items/:item_id
 router.delete('/:id/items/:item_id', ...adminAgent, async (req, res, next) => {
+  let client;
   try {
-    const { rows } = await db.query(
-      'DELETE FROM parcel_items WHERE parcel_id = $1 AND id = $2 RETURNING *',
+    client = await db.connect();
+    await client.query('BEGIN');
+    const { rows: [line] } = await client.query(
+      'SELECT order_item_id FROM parcel_items WHERE parcel_id = $1 AND id = $2',
       [req.params.id, req.params.item_id]
     );
-    if (!rows.length) return res.status(404).json({ error: 'Article de colis introuvable' });
-    res.json({ message: 'Article retiré du colis', deleted: rows[0] });
-  } catch(e) { next(e); }
+    // Service propriétaire : colis verrouillé, refus dès qu'il n'est plus en préparation, trace dans la même transaction.
+    const deleted = line && await removeParcelItemTraced(client, {
+      parcelId: req.params.id, orderItemId: line.order_item_id, actorId: req.user?.id,
+    });
+    if (!deleted) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Article de colis introuvable' });
+    }
+    await client.query('COMMIT');
+    res.json({ message: 'Article retiré du colis', deleted });
+  } catch (e) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    if (e.status) return res.status(e.status).json({ error: e.message, code: e.code || null });
+    next(e);
+  } finally {
+    if (client) client.release();
+  }
 });
 
 // POST /api/parcels/optimize — DÉMANTELÉ (doctrine DOUANE_DECLARATION_PIVOT, 2026-06-25)

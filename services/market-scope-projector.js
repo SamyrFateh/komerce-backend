@@ -7,7 +7,8 @@
  * @inputs        market_operating_assignments, assignment_memberships, membership_capabilities
  * @outputs       desired market authorization projection
  * @depends       services/market-scope-admin-service.js
- * @used-by       market-delegation mutations
+ * @used-by       routes/market-delegation-team.js, services/market-operator-provisioning.js, services/market-provisioning-service.js
+ * @used-by-note  market-delegation mutations
  * @db-read       markets, market_operating_assignments, assignment_capability_ceiling, assignment_memberships, membership_capabilities, capability_registry
  * @db-write      none
  * @db-txn        caller-owned

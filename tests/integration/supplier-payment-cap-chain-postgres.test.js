@@ -45,13 +45,13 @@ if (!process.env.DATABASE_URL) {
     return { poId, groupId };
   }
 
-  const pay = (po, amount, { currency = 'AED', key = id(), delayMs = 0, observed } = {}) => db.withTransaction((client) => executeSupplierPayment(client, {
+  const pay = (po, amount, { currency = 'AED', key = id(), delayMs = 0, observed } = {}) => executeSupplierPayment(db, {
     payment: { purchaseOrderId: po.poId, provider: 'cj', paymentExecutionKey: `${tag}-${key}`, supplierExecutionGroupId: po.groupId, expectedAmount: amount, currency },
     invokeProviderPayment: async () => {
       if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
       return { verdict: 'succeeded', observed_amount: observed ?? amount, real_debit_verified: true, reconciliation_status: 'matched', payment_ref: `ref-${id()}` };
     },
-  }));
+  });
   const refused = (p) => p.then(() => null, (e) => e.code || e.message);
 
   beforeAll(async () => {

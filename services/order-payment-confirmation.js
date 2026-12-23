@@ -7,7 +7,8 @@
  * @inputs        orderId, actor, source, dbClient
  * @outputs       confirmed_order, ordered_transition, stock_decrement, stockBlocked
  * @depends       services/order-status-machine.js, services/invoice-service.js, services/central-hub-on-order.js, db.js
- * @used-by       services/payment-stripe.js, services/payment-cash-confirm.js, services/shared-cart-engine.js, paypal-flows, wallet-full-order-flows
+ * @used-by       services/payment-stripe.js, services/payment-cash-confirm.js, services/shared-cart-engine.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/order-checkout-persistence.js, services/payment-mobile-money.js, services/payment-paypal.js
+ * @used-by-note  paypal-flows, wallet-full-order-flows
  * @db-read       order_items, product_skus, product_variants, products, suppliers, sourcing_candidates
  * @db-write      alerts, invoices
  * @db-write-via:product-admin-service products, product_variants, product_skus

@@ -7,7 +7,8 @@
  * @inputs        authenticated user, canonical market code, provider payloads
  * @outputs       provider read model and auditable provider mutations
  * @depends       middleware/auth.js, services/market-delegation-provider-service.js
- * @used-by       bootstrap/api-routes.js, market operator dashboard
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market operator dashboard
  * @db-read       none
  * @db-write      none
  * @db-write-via:providers-service providers

@@ -7,7 +7,8 @@
  * @inputs        market_id, period, financial_movements
  * @outputs       journal_summary, source_reconciliation
  * @depends       services/financial-journal.js
- * @used-by       finance projections, accounting workspace
+ * @used-by       routes/admin-finance-accounting-workspace.js, services/dashboard-commerce.js, services/dashboard-finance-canonical.js, services/signal-service.js
+ * @used-by-note  finance projections, accounting workspace
  * @db-read       financial_movements, financial_movement_documents, orders, refunds, supplier_payment_settlements, supplier_execution_payments, purchase_orders, order_item_real_cost_allocations
  * @db-write      none
  * @db-txn        none

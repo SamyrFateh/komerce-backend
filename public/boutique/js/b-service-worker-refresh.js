@@ -6,7 +6,8 @@
  * @criticality   medium
  * @inputs        navigator.serviceWorker, CacheStorage
  * @outputs       service-worker-update-check, stale-cache-cleanup
- * @depends       browser-service-worker-api, browser-cache-api
+ * @depends       none
+ * @depends-note  browser-service-worker-api, browser-cache-api
  * @used-by       public/boutique/index.html
  * @doctrine      csp_no_inline_script, mise_a_jour_sans_boucle
  * @impact-areas  boutique-bootstrap, cache, service-worker

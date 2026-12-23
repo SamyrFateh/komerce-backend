@@ -135,9 +135,8 @@ module.exports = {
       { fn: 'runStripeReadOnlyProof', file: 'scripts/stripe-provider-contract-proof.js' },
       { fn: 'runEbayBrowseReadOnlyProof', file: 'scripts/ebay-sandbox-browse-proof.js' },
     ],
-    consumes: [
-      'infrastructure — runtime Node et primitives techniques uniquement ; aucune vérité métier externe n est déléguée à infrastructure',
-    ],
+    // Aucune feature consommée : runtime Node seul ; aucune vérité métier externe n'est déléguée à infrastructure.
+    consumes: [],
   },
 
   authority: 'backend-core — le vocabulaire KNOWN/DERIVED/UNKNOWN, le contrat de conversation, les étapes P0..P4 et les règles communes de preuve externe ne peuvent diverger par provider ou par feature consommatrice.',

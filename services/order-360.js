@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        server_resolved_order, projection_options
  * @outputs       order_360_projection, authorized_purchasing_projection, authorized_costs_projection, logistics_control_position
- * @depends       db, logistics-control-chain-projection, dashboard-finance-canonical, relay-collect-amount, order-reference-v2
+ * @depends       db, logistics-control-chain-projection, order-reference-v2, services/dashboard-finance-canonical.js, services/relay-collect-amount.js
  * @used-by       routes/admin-order-360.js
  * @db-read       order_reference_units, orders, users, relais, markets, order_items, products, parcels, parcel_items, order_status_history, scans, order_incidents, order_comments, client_notifications, invoices, transaction_documents, purchase_orders, purchase_lines, suppliers
  * @db-write      none

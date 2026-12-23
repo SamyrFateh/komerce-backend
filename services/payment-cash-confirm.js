@@ -7,7 +7,8 @@
  * @inputs        cash_ref_code, relais_actor, order_reference
  * @outputs       payment_confirmation, stock_transition, rollback_or_alert
  * @depends       services/order-payment-confirmation.js, services/cash-confirmation-control-service.js, db.js
- * @used-by       routes/payments.js, relais-dashboard
+ * @used-by       routes/payments.js, services/operations-workspace.js, services/parcel-auto-create-service.js
+ * @used-by-note  relais-dashboard
  * @db-read       orders, users, market_operating_assignments, market_cash_control_policies, cash_confirmation_controls
  * @db-write      alerts, orders, cash_collections, cash_confirmation_controls
  * @db-txn        cash_confirmation_idempotency, shared_cash_control, rollback_or_alert_on_stock_failure
