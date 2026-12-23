@@ -14,10 +14,11 @@ const {createRequire}=require('node:module');
 const M=require('./model.cjs'),O=require('./oracles.cjs'),P=require('./prepare.cjs');
 const BASE='http://127.0.0.1:3918',PORT=3930,DB={host:'127.0.0.1',port:5433,database:'komerce_p16_test'};
 const {need,err}=M;
+const VIEWPORT={width:1440,height:900};
 /** Droits marché exercés par les gestes du parcours ; leur absence se traduit par un 403 à l'écran. */
 const NEEDS={relais:['execution.cash.confirm','execution.parcel.receive','execution.parcel.collect'],hub:['execution.parcel.ship'],transitaire:['execution.transit.confirm']};
 const ROLE_LABEL={client:'Client',relais:'Agent relais',direction_hub:'Direction Hub',hub:'Agent Hub',transitaire:'Transitaire',direction:'Direction'};
-const DB_ROLE={client:'client',relais:'agent_relais',direction_hub:'agent_hub',hub:'agent_hub',transitaire:'agent_transitaire',direction:'admin'};
+const DB_ROLE={client:'client',relais:'agent_relais',direction_hub:'agent_hub',hub:'agent_hub',transitaire:'agent_transitaire',direction:'admin',responsable:'market_operator',finance:'finance',sourcing:'sourcing'};
 /** Seule origine admise dans Chromium. */
 const localUrl=u=>{try{const x=new URL(u);return x.origin===BASE||['data:','blob:','about:'].includes(x.protocol);}catch{return false;}};
 /** Une étape n'est ouverte que si la précédente, dans l'ordre natif, est validée techniquement et humainement. */
@@ -32,22 +33,66 @@ async function actors(db,vault,env){
  for(const m of Object.keys(M.MARKETS)){out[m]={client:pick('client',u=>u.id===env.C04_BUYER_ID),relais:pick('relais',u=>u.market===m),direction_hub:pick('direction_hub',u=>u.id===env.C04_HUB_ID),
   hub:pick('hub',u=>u.id!==env.C04_HUB_ID&&u.markets.includes(m))||pick('hub',u=>u.id!==env.C04_HUB_ID&&!u.markets.length),
   transitaire:pick('transitaire',u=>u.markets.includes(m))||pick('transitaire',u=>!u.markets.length)};
-  out[m].operators=users.filter(u=>u.role==='market_operator'&&u.markets.includes(m));}
+  out[m].operators=users.filter(u=>u.role==='market_operator'&&u.markets.includes(m));
+  // Le responsable du marché est celui qui détient réellement la décision de prix et l'exposition ; un lecteur ou un adjoint n'est jamais promu ici.
+  const able=await q("SELECT DISTINCT b.user_id FROM membership_capabilities c JOIN assignment_memberships b ON b.id=c.membership_id AND b.status='ACTIVE' JOIN market_operating_assignments o ON o.id=b.assignment_id JOIN markets k ON k.id=o.market_id WHERE k.code=$1 AND c.capability IN ('pricing.activate','catalog.expose','local_offer.manage') AND c.revoked_at IS NULL GROUP BY b.user_id HAVING count(DISTINCT c.capability)=3",[m]);
+  out[m].responsable=out[m].operators.find(u=>able.some(x=>x.user_id===u.id))||null;
+  }
+ // Finance et sourcing sont créés par la route officielle, sans marqueur de recette : seul un domaine fictif du coffre est accepté.
+ const extra=await q("SELECT id,email,role::text FROM users WHERE email=ANY($1::text[]) AND email ~ '@(komerce\\.test|recette\\.komerce\\.invalid)$' AND role::text IN ('finance','sourcing') ORDER BY email",[emails]);
+ for(const m of Object.keys(M.MARKETS))for(const r of ['finance','sourcing'])out[m][r]=extra.find(u=>u.role===r)||null;
  out.admin=admins[0]||null;for(const m of Object.keys(M.MARKETS))out[m].direction=out.admin;return out;
 }
-async function main(env=process.env){
+/** Mêmes gardes pour le guide et le pilote : boucle locale, base P16 exacte, lecture seule, aucun environnement Railway. */
+async function connect(env){
  const root=path.resolve(env.KOMERCE_RECIPE_RUNTIME||''),cache=env.KOMERCE_RECIPE_CACHE,chrome=env.KOMERCE_RECIPE_CHROME;
  need(env.KOMERCE_RECIPE_RUNTIME&&cache&&chrome&&env.KOMERCE_RECIPE_PG_PASSWORD,'C04_ENV_INCOMPLETE');need(!Object.keys(env).some(k=>k.startsWith('RAILWAY_')&&env[k]),'C04_RAILWAY_FORBIDDEN');
  const vault=JSON.parse(env.KOMERCE_RECIPE_MARKET_VAULT||'{}'),password=env.KOMERCE_RECIPE_PG_PASSWORD;delete env.KOMERCE_RECIPE_MARKET_VAULT;delete env.KOMERCE_RECIPE_PG_PASSWORD;
  const cfg={C04_BUYER_ID:env.C04_BUYER_ID||'8e3a71d6-9e0d-44e1-ab92-23e3b24144f8',C04_HUB_ID:env.C04_HUB_ID||'d2b84cf2-a167-404c-8ab7-72ebf06cbc58'};
  const req=createRequire(path.join(root,'package.json')),{Client}=req('pg'),{chromium}=req('playwright'),{computeDbFingerprint}=req('./services/target-identity');
  const gate=req('./services/checkout-qualified-supplier-guard').checkQualifiedCheckout;
- const db=new Client({...DB,user:'postgres',password,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});let dbLost=false;db.on('error',()=>{dbLost=true;});await db.connect();
+ const db=new Client({...DB,user:'postgres',password,ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000,options:'-c default_transaction_read_only=on'});const link={lost:false};db.on('error',()=>{link.lost=true;});await db.connect();
  need((await db.query("SELECT current_setting('transaction_read_only') ro")).rows[0].ro==='on','C04_PG_NOT_READONLY');
  // L'instance change à chaque redémarrage de PostgreSQL ; la campagne est liée à l'identité durable de la base.
  const instance=(await computeDbFingerprint(db)).fingerprint;need(instance===env.KOMERCE_RECIPE_DB_FINGERPRINT,'C04_INSTANCE_PG_DIFFERENTE_DU_REGISTRE');
  const {rows:[who]}=await db.query('SELECT current_database() name,(SELECT oid::text FROM pg_database WHERE datname=current_database()) oid,(SELECT system_identifier::text FROM pg_control_system()) sys');
  need(who.name===DB.database,'C04_DB_FORBIDDEN');const fp=M.sha([who.name,who.oid,who.sys].join('|')).slice(0,24);
+ return {cache,chrome,vault,cfg,chromium,gate,db,link,fp};
+}
+/** Un Chromium, un contexte isolé par marché et par rôle, connexion native sur /login.html. `log` reçoit les réponses observées. */
+function chromiumPool({A,vault,env,chromium,chrome,log,campaign,watched,fail}){
+ let browser=null;const ctxs=new Map();
+ async function open(market,role,url,reload=false){
+  const a=A[market]?.[role];need(a&&vault[a.email]?.password,'C04_COMPTE_ABSENT');
+  if(!browser||!browser.isConnected()){ctxs.clear();browser=await chromium.launch({headless:env.C04_HEADLESS==='1',executablePath:chrome,args:env.C04_HEADLESS==='1'?['--no-sandbox']:['--start-maximized']});}
+  const key=market+'/'+role;let x=ctxs.get(key);
+  if(!x||x.page.isClosed()){
+   if(x)await x.ctx.close().catch(()=>{});
+   const ctx=await browser.newContext({viewport:env.C04_HEADLESS==='1'?VIEWPORT:null,serviceWorkers:'block'});
+   await ctx.route('**/*',r=>localUrl(r.request().url())?r.continue():r.abort());
+   // Sans écouteur, Playwright referme les boîtes de dialogue à la place de l'utilisateur.
+   const watch=page=>page.on('dialog',()=>{}).on('response',async r=>{try{const u=new URL(r.url()),q=r.request(),method=q.method();if(u.origin!==BASE||!u.pathname.startsWith('/api/'))return;
+     const line=method+' '+u.pathname,known=watched(line);
+     if(r.status()<300&&(known||method!=='GET')){let extra={};if(method==='GET'){const b=await r.json().catch(()=>({}));extra={reference:b.order?.reference||null,items:(b.items||[]).filter(i=>Number(i.remaining_returnable)===1).length};}log('HTTP',{campaign:campaign(),market,role,method,path:u.pathname,status:r.status(),...extra});}
+     else if(r.status()>=400&&method!=='GET'){let b={};try{b=await r.json();}catch{}const e={code:String(b.code||'HTTP_'+r.status()),detail:line+' → '+r.status()+' '+String(b.error||b.message||'').slice(0,160)};log('REFUS',{market,role,method,path:u.pathname,status:r.status(),code:e.code});fail(market+' · '+ROLE_LABEL[role],e);}
+    }catch(e){if(/JOURNAL/.test(e.code||''))fail('Journal',e);}});
+   ctx.on('page',watch);const page=await ctx.newPage();x={ctx,page};
+   try{
+   await page.goto(BASE+'/login.html?next='+encodeURIComponent(url),{waitUntil:'domcontentloaded'});
+   await page.locator('#email').fill(a.email);await page.locator('#password').fill(vault[a.email].password);
+   const w=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST',{timeout:20000});await page.locator('#btn-submit').click();const lr=await w;if(lr.status()!==200)throw Object.assign(err('C04_CONNEXION_REFUSEE'),{detail:a.email+' → '+lr.status()+' '+String((await lr.json().catch(()=>({}))).error||'').slice(0,120)});
+   await page.waitForURL(u=>u.pathname!=='/login.html',{timeout:20000});
+   const me=await(await page.request.get(BASE+'/api/auth/me')).json(),u=me.user||me;need(u.id===a.id&&u.role===DB_ROLE[role],'C04_IDENTITE_ACTEUR');
+   ctxs.set(key,x);}catch(e){ctxs.delete(key);await ctx.close().catch(()=>{});throw e;}
+  }else if(reload)await x.page.goto(BASE+url,{waitUntil:'domcontentloaded'});
+  await x.page.bringToFront();return x;
+ }
+ /** Nouvelle session de navigateur : panier vide et nouvelle connexion native. */
+ const fresh=async(market,role)=>{const key=market+'/'+role,x=ctxs.get(key);ctxs.delete(key);await x?.ctx.close().catch(()=>{});};
+ return {open,fresh,ctxs,close:async()=>{await browser?.close().catch(()=>{});}};
+}
+async function main(env=process.env){
+ const {cache,chrome,vault,cfg,chromium,gate,db,link,fp}=await connect(env);
  const home=path.join(cache,'c04-guided-'+fp);fs.mkdirSync(home,{recursive:true});
  const pointer=path.join(home,'active.json');
  const newId=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return 'G'+[...crypto.randomBytes(5)].map(b=>a[b%a.length]).join('');};
@@ -61,7 +106,7 @@ async function main(env=process.env){
  async function checks(){
   const c=[],add=(id,ok,detail='')=>c.push({id,ok:!!ok,detail});
   try{const r=await fetch(BASE+'/health/version',{redirect:'error',signal:AbortSignal.timeout(4000)}),v=await r.json();add('Serveur P16 (3918)',r.ok,String(v.commit||'').slice(0,12));}catch{add('Serveur P16 (3918)',false,'ne répond pas');}
-  add('Base P16 en lecture seule',!dbLost,fp);
+  add('Base P16 en lecture seule',!link.lost,fp);
   let marker=false;try{const x=JSON.parse(fs.readFileSync(env.KOMERCE_C04_TRANSPORT_MARKER,'utf8'));try{process.kill(x.pid,0);marker=true;}catch(e){marker=e.code==='EPERM';}}catch{}
   live.transport=marker;add('Stockage local des preuves fictives',marker,marker?'':'nécessaire uniquement pour admettre les produits ; sans lui, rien n’est envoyé');
   for(const m of Object.keys(M.MARKETS)){for(const r of Object.keys(ROLE_LABEL)){const a=A[m][r];let lack=[];
@@ -70,32 +115,7 @@ async function main(env=process.env){
   return c;
  }
  // ---- Chromium
- let browser=null;const ctxs=new Map();
- async function open(market,role,url,reload=false){
-  const a=A[market][role];need(a&&vault[a.email]?.password,'C04_COMPTE_ABSENT');
-  if(!browser||!browser.isConnected()){ctxs.clear();browser=await chromium.launch({headless:env.C04_HEADLESS==='1',executablePath:chrome,args:env.C04_HEADLESS==='1'?['--no-sandbox']:['--start-maximized']});}
-  const key=market+'/'+role;let x=ctxs.get(key);
-  if(!x||x.page.isClosed()){
-   if(x)await x.ctx.close().catch(()=>{});
-   const ctx=await browser.newContext({viewport:env.C04_HEADLESS==='1'?{width:1440,height:900}:null,serviceWorkers:'block'});
-   await ctx.route('**/*',r=>localUrl(r.request().url())?r.continue():r.abort());
-   // Sans écouteur, Playwright referme les boîtes de dialogue à la place de l'utilisateur.
-   const watch=page=>page.on('dialog',()=>{}).on('response',async r=>{try{const u=new URL(r.url()),q=r.request(),method=q.method();if(u.origin!==BASE||!u.pathname.startsWith('/api/'))return;
-     const line=method+' '+u.pathname,known=M.STEPS.some(s=>s.http.test(line));
-     if(r.status()<300&&(known||method!=='GET')){let extra={};if(method==='GET'){const b=await r.json().catch(()=>({}));extra={reference:b.order?.reference||null,items:(b.items||[]).filter(i=>Number(i.remaining_returnable)===1).length};}J.append('HTTP',{campaign,market,role,method,path:u.pathname,status:r.status(),...extra});}
-     else if(r.status()>=400&&method!=='GET'){let b={};try{b=await r.json();}catch{}const e={code:String(b.code||'HTTP_'+r.status()),detail:line+' → '+r.status()+' '+String(b.error||b.message||'').slice(0,160)};J.append('REFUS',{market,role,method,path:u.pathname,status:r.status(),code:e.code});fail(market+' · '+ROLE_LABEL[role],e);}
-    }catch(e){if(/JOURNAL/.test(e.code||''))fail('Journal',e);}});
-   ctx.on('page',watch);const page=await ctx.newPage();x={ctx,page};
-   try{
-   await page.goto(BASE+'/login.html?next='+encodeURIComponent(url),{waitUntil:'domcontentloaded'});
-   await page.locator('#email').fill(a.email);await page.locator('#password').fill(vault[a.email].password);
-   const w=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST',{timeout:20000});await page.locator('#btn-submit').click();const lr=await w;if(lr.status()!==200)throw Object.assign(err('C04_CONNEXION_REFUSEE'),{detail:a.email+' → '+lr.status()+' '+String((await lr.json().catch(()=>({}))).error||'').slice(0,120)});
-   await page.waitForURL(u=>u.pathname!=='/login.html',{timeout:20000});
-   const me=await(await page.request.get(BASE+'/api/auth/me')).json(),u=me.user||me;need(u.id===a.id&&u.role===DB_ROLE[role],'C04_IDENTITE_ACTEUR');
-   ctxs.set(key,x);}catch(e){ctxs.delete(key);await ctx.close().catch(()=>{});throw e;}
-  }else if(reload)await x.page.goto(BASE+url,{waitUntil:'domcontentloaded'});
-  await x.page.bringToFront();return x;
- }
+ const {open,ctxs,close:closeBrowser}=chromiumPool({A,vault,env,chromium,chrome,log:(t,d)=>J.append(t,d),campaign:()=>campaign,watched:l=>M.STEPS.some(s=>s.http.test(l)),fail});
  async function shot(market,s){const x=[s.role,s.extra?.role].map(r=>ctxs.get(market+'/'+r)).find(c=>c&&!c.page.isClosed());if(!x)return null;const dir=path.join(home,campaign,'captures');fs.mkdirSync(dir,{recursive:true});const name=[market,String(s.n).padStart(2,'0'),s.id,Date.now()].join('-')+'.png',file=path.join(dir,name);
   await x.page.screenshot({path:file,fullPage:false});return {file:'captures/'+name,sha256:M.sha(fs.readFileSync(file)),url:x.page.url().replace(BASE,'')};}
  async function verify(market,stepId){
@@ -170,7 +190,7 @@ async function main(env=process.env){
  await new Promise((ok,ko)=>server.once('error',e=>ko(e.code==='EADDRINUSE'?err('C04_GUIDE_DEJA_OUVERT'):e)).listen(PORT,'127.0.0.1',ok));
  console.log('[C04] Guide prêt : http://127.0.0.1:'+PORT+' — campagne '+campaign);
  if(env.C04_HEADLESS!=='1'){const b=await chromium.launch({headless:false,executablePath:chrome,args:['--app=http://127.0.0.1:'+PORT]});b.on('disconnected',()=>{console.log('[C04] Guide fermé. Relancez la même commande pour reprendre.');process.exit(0);});}
- return {server,db,ctxs,actors:A,open,close:async()=>{server.close();await browser?.close().catch(()=>{});await db.end();}};
+ return {server,db,ctxs,actors:A,open,close:async()=>{server.close();await closeBrowser();await db.end();}};
 }
 if(require.main===module)main().catch(e=>{console.error('[C04] BLOQUÉ : '+(e.code||'')+' '+String(e.message||'').split('\n')[0]);process.exit(1);});
-module.exports={main,localUrl,openable,httpProof,actors};
+module.exports={main,connect,chromiumPool,BASE,localUrl,openable,httpProof,actors};

@@ -1386,7 +1386,7 @@ html[data-v44-physical-post="relay"] #app .v44-relay-work-queue .relay-order-car
 
 /* V44 final UX candidate: shared controls, no field or handler changes. */
 body.v44-post-shell > header {align-items:center;gap:8px;min-height:56px;height:auto;box-sizing:border-box;padding-block:8px;}
-body.v44-post-shell > header :is(.km-market,#market) {align-self:center;line-height:1.35;min-height:36px;max-width:100%;margin-block:0;box-sizing:border-box;}
+body.v44-post-shell > header :is(.km-market,#market) {align-self:center;line-height:1.35;min-height:40px;max-width:100%;margin-block:0;box-sizing:border-box;}
 body.v44-post-shell > #nav > [data-v44-post-sidebar] {top:var(--km-shell-rendered-height,var(--km-shell-height,110px));}
 [data-v44-post-sidebar] > [role=navigation] {margin-top:8px;}
 [data-v44-value-chain] summary {cursor:pointer;font-size:12px;padding:4px 0;}
@@ -1463,3 +1463,8 @@ body.v44-post-shell > #nav > [data-v44-post-sidebar] {top:var(--km-shell-rendere
   body.v44-post-shell.v44-assistant-open > header { margin-right:340px; }
 }
 @media(max-width:999px){ [data-v44-manager-assistant] { top:auto;left:0;width:auto;height:52vh;border-left:0;border-top:1px solid var(--km-color-line,#dfe5ec); } body.v44-assistant-open { padding-bottom:52vh; } }
+
+/* Certification Chromium : cibles d'action à 40 px sur ordinateur, 44 px sur mobile. */
+body.v44-post-shell > header select { min-height:40px; }
+.v44-physical-dossier summary { min-height:40px; align-content:center; }
+@media (max-width:767px) { .v44-physical-dossier summary, body.v44-post-shell > header #market { min-height:44px; } }
