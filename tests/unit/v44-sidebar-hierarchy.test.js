@@ -26,6 +26,10 @@ describe('V44 sidebar hierarchy: market managers, same grants',()=>{
   expect(source).toContain('Commande 360° — Démarrer le parcours');
   expect(source).toContain("section.append(more)");
   expect(css).toContain('--v44-post-sidebar-width:260px');
+  expect(css).toContain('--v44-nav-navy:var(--kmc-brand-navy,#071A3D)');
+  expect(css).toContain('--v44-nav-blue:var(--kmc-brand-gold,#3B82F6)');
+  expect(css).toContain('--v44-nav-blue-strong:var(--kmc-brand-gold-strong,#1D5CD6)');
+  expect(css).not.toContain('background:#087965');
   expect(css).toContain('[data-v44-direction-links]');
   expect(css).toContain('[data-v44-partner-journeys]');
   expect(css).toContain('summary:focus-visible');
