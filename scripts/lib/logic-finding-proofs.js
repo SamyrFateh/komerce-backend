@@ -49,7 +49,7 @@ const PROOFS = Object.freeze([
   {
     rule: 'LS-04', file: 'routes/admin/system.js',
     reason: 'générateur de jeux d’essai, refusé en production avant toute écriture',
-    holds: ({ source }) => guardedBefore(source, /if \(env==='production'\) return res\.status\(403\)/, /INSERT INTO parcel_items/),
+    holds: ({ source }) => guardedBefore(source, /if \(env==='production'\) return res\.status\(403\)/, /INSERT\s+INTO\s+parcel_items/),
   },
   ...['services/simulator/cleanup.js', 'services/simulator/state-advancer.js'].map(file => ({
     rule: 'LS-04', file,
@@ -75,8 +75,8 @@ const PROOFS = Object.freeze([
   {
     rule: 'LS-04', file: 'scripts/seed-a8-staging-two-orders.js',
     reason: 'jeu d’essai manuel, refusé hors staging et sans --apply',
-    holds: ({ source }) => guardedBefore(source, /indexOf\('--apply'\) === -1\) throw/, /INSERT INTO parcel_items/)
-      && guardedBefore(source, /RAILWAY_ENVIRONMENT !== 'staging'\) \{\s*throw/, /INSERT INTO parcel_items/),
+    holds: ({ source }) => guardedBefore(source, /indexOf\('--apply'\) === -1\) throw/, /INSERT\s+INTO\s+parcel_items/)
+      && guardedBefore(source, /RAILWAY_ENVIRONMENT !== 'staging'\) \{\s*throw/, /INSERT\s+INTO\s+parcel_items/),
   },
 ]);
 
