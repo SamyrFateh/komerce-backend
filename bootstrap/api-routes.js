@@ -128,6 +128,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   const marketDelegationSessionRouter = require('../routes/market-delegation-session');
   const marketDelegationLocalOfferRouter = require('../routes/market-delegation-local-offer');
   const marketLocalStockRouter = require('../routes/market-local-stock');
+  const guidedJourneyRouter = require('../routes/guided-journey');
   const marketDelegationClientRouter = require('../routes/market-delegation-client');
   const marketDelegationClientCaseRouter = require('../routes/market-delegation-client-case');
   const marketDelegationSettlementRouter = require('../routes/market-delegation-settlement');
@@ -277,7 +278,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   app.use('/api/market-delegation', marketDelegationSessionRouter);
   app.use('/api/market-delegation', marketDelegationLocalOfferRouter);
   app.use('/api/markets', marketLocalStockRouter);
-  app.use('/api/guided-journey', require('../routes/guided-journey'));
+  app.use('/api/guided-journey', guidedJourneyRouter);
   app.use('/api/market-delegation', marketDelegationClientRouter);
   app.use('/api/market-delegation', marketDelegationClientCaseRouter);
   app.use('/api/market-delegation', marketDelegationSettlementRouter);
