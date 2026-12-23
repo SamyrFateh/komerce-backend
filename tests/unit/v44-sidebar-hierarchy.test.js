@@ -22,7 +22,7 @@ describe('V44 sidebar hierarchy: market managers, same grants',()=>{
   expect(source).toContain("doc.createElement('details')");
   expect(source).toContain("doc.createElement('summary')");
   expect(source).toContain('sidebarGroupState');
-  expect(source).toContain('data-v44-order360');
+  expect(source).toContain("order360.dataset.v44Order360=''");
   expect(source).toContain('Commande 360° — Démarrer le parcours');
   expect(source).toContain("section.append(more)");
   expect(css).toContain('--v44-post-sidebar-width:260px');
@@ -33,6 +33,13 @@ describe('V44 sidebar hierarchy: market managers, same grants',()=>{
   expect(css).toContain('[data-v44-direction-links]');
   expect(css).toContain('[data-v44-partner-journeys]');
   expect(css).toContain('summary:focus-visible');
+  expect(source).toContain('sidebar.dataset.v44SidebarRole = role');
+  expect(css).toContain('[data-v44-sidebar-role="market_operator"]');
+  expect(css).toContain('content:url("/images/Logo_Komerce.png")');
+  expect(css).toContain('--v44-market-canvas:var(--kmc-canon-bg,#f8fbff)');
+  expect(css).toContain('--v44-domain-accent:var(--kmc-canon-green,#18b86a)');
+  expect(css).toContain('--v44-domain-accent:var(--kmc-canon-orange,#fb7a24)');
+  expect(css).toContain('--v44-domain-accent:var(--kmc-canon-violet,#7b61ff)');
   expect(css).toContain('km-mobile-m1');
  });
 });

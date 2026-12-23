@@ -224,6 +224,7 @@
     const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !primaryPages.has(k))})).filter(g=>g.keys.length);
     const sidebar = doc.createElement('section');
     sidebar.dataset.v44PostSidebar = '';
+    sidebar.dataset.v44SidebarRole = role;
     sidebar.setAttribute('aria-label','Menu du poste métier');
     const heading = doc.createElement('div');
     heading.className = 'v44-post-sidebar-title';
@@ -298,7 +299,7 @@
         section.setAttribute('aria-label',group.label);
         const stateKey=role+':'+group.id;
         const isCurrent=controls.some(control=>control.hasAttribute('aria-current'));
-        section.open=isCurrent || (sidebarGroupState.has(stateKey) ? sidebarGroupState.get(stateKey) : group.id==='decision');
+        section.open=isCurrent || (sidebarGroupState.has(stateKey) ? sidebarGroupState.get(stateKey) : group.id==='decision' || (role==='market_operator' && ['commerce','posts'].includes(group.id)));
         const caption=doc.createElement('summary');
         caption.className='v44-post-sidebar-title';
         caption.textContent=group.label;
