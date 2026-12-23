@@ -12,7 +12,7 @@ test('Hub: one post, exceptions and archive are separate cells on the same autho
 });
 test('RM: local authorized menu and no central surfaces',()=>{
  const r=rows('market_operator',['pilot','ops','action','eco','commerce','cash','shipping','docs']);
- assert.deepEqual(r.slice(0,7).map(e=>e.label),['Mon marché','Chaîne opérationnelle','Alertes & exceptions','Atelier économique','Commerce & clients','Finance & caisse','Retenues douanières']);
+ assert.deepEqual(r.slice(0,7).map(e=>e.label),['Mon marché','Chaîne opérationnelle','Alertes & exceptions','Atelier économique','Commerce & clients','Finance & caisse','Douane']);
  assert.equal(r.some(e=>['hub','users','sourcing'].includes(e.page)),false);
 });
 test('direction: independent transport and customs, only for the existing shipping grant',()=>{

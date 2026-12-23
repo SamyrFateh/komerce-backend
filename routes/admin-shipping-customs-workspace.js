@@ -35,10 +35,13 @@ const log = require('../utils/logger').child({ module: 'admin-shipping-customs-w
 const router = express.Router();
 const MARKET_CODE = /^[A-Z]{2}$/;
 // Responsable pays : lecture/supervision strictement market-scoped.
-// Les gestes transit/douane restent séparés ci-dessous et ne lui sont pas accordés implicitement.
+// Le transit ne lui est pas accordé ; la douane l'est par capability déléguée, jamais implicitement.
 const requireWorkspaceReadRole = requireRole(['admin', 'agent_hub', 'agent_transitaire', 'market_operator']);
 const requireTransitAction = requireRole(['admin', 'agent_hub', 'agent_transitaire']);
 const requireCustomsAction = requireRole(['admin']);
+// Dédouanement : admin, ou responsable de CE marché avec customs.clear (dossier, droits, mainlevée, livraison locale).
+const requireCustomsClearRole = requireRole(['admin', 'market_operator']);
+const requireStageRole = requireRole(['admin', 'agent_hub', 'agent_transitaire', 'market_operator']);
 
 // D1 Market Control Plane : operator_market_scopes n'est plus une autorité
 // de ce workspace. Hors autorité dashboard globale explicite, toute lecture
@@ -46,11 +49,16 @@ const requireCustomsAction = requireRole(['admin']);
 // plus prouver execution.transit.confirm pour confirmer un transit.
 const requireLogisticsRead = requireMarketDelegatedCapability('logistics.read', { audit: false });
 const requireTransitExecution = requireMarketDelegatedCapability('execution.transit.confirm');
+const requireCustomsClearCapability = requireMarketDelegatedCapability('customs.clear');
+function requireClearForOperator(req, res, next) {
+  if (req.user && req.user.role === 'market_operator') return requireCustomsClearCapability(req, res, next);
+  return next();
+}
 
 // Doctrine « Hub central multi-marchés sans attribution manuelle des marchés » (cf. admin-operations-workspace) :
 // agent_hub et agent_transitaire accèdent à ce workspace sur tout marché ACTIF sans membership. Cette garde ne donne
 // QUE la lecture du workspace et les gestes de transit (requireTransitAction + ordre des étapes du journey) ; les gestes
-// douane/coûts/clôture restent requireCustomsAction (admin) et market_operator est inchangé.
+// coûts/clôture restent requireCustomsAction (admin).
 const { CENTRAL_TRANSIT_ROLES } = require('../config/central-transit-roles');
 function isCentralTransitAccess(req) {
   return Boolean(req.user && CENTRAL_TRANSIT_ROLES.includes(req.user.role)
@@ -199,7 +207,7 @@ router.post('/market/:marketCode/parcels/:reference/confirm-transit', requireTra
   }
 });
 
-router.post('/market/:marketCode/customs/shipments', requireCustomsAction, async (req, res, next) => {
+router.post('/market/:marketCode/customs/shipments', requireCustomsClearRole, requireClearForOperator, async (req, res, next) => {
   try {
     const result = await workspace.createCustomsShipment(req.body || {}, req.workspaceMarket, actionActor(req));
     return res.status(201).json({ ok: true, action: 'create_customs_shipment', result });
@@ -285,13 +293,13 @@ function journeyError(err,res,next){
   return next(err);
 }
 // V44 shared shipping lease: same persisted key as Hub departure, no additional lock table.
-const requireInternationalLeaseRole = requireRole(['admin','agent_transitaire']);
+const requireInternationalLeaseRole = requireRole(['admin','agent_transitaire','market_operator']);
 const internationalLeaseRef = req => String(req.params.reference || '').trim();
 function internationalLeaseStage(role,stage) {
-  return ['handed_over','forwarder_received','in_transit'].includes(stage) ||
-    (role==='admin' && ['arrived','customs_released'].includes(stage));
+  if(['arrived','customs_released'].includes(stage))return ['admin','market_operator'].includes(role);
+  return role!=='market_operator' && ['handed_over','forwarder_received','in_transit'].includes(stage);
 }
-router.get('/market/:marketCode/international/:reference/task-lease',requireInternationalLeaseRole,requireTransitExecutionForTransitaire,async(req,res,next)=>{
+router.get('/market/:marketCode/international/:reference/task-lease',requireInternationalLeaseRole,requireClearForOperator,requireTransitExecutionForTransitaire,async(req,res,next)=>{
   try {
     const reference=internationalLeaseRef(req),token=req.get('X-Hub-Task-Session');
     taskLeases.validate('shipping',reference,token);
@@ -302,7 +310,7 @@ router.get('/market/:marketCode/international/:reference/task-lease',requireInte
     return res.json({lease:leases.find(row=>row.kind==='shipping'&&row.resource===reference)||null});
   }catch(err){return sendWorkspaceError(err,res,next);}
 });
-router.post('/market/:marketCode/international/:reference/task-lease',requireInternationalLeaseRole,requireTransitExecutionForTransitaire,async(req,res,next)=>{
+router.post('/market/:marketCode/international/:reference/task-lease',requireInternationalLeaseRole,requireClearForOperator,requireTransitExecutionForTransitaire,async(req,res,next)=>{
   try {
     const reference=internationalLeaseRef(req),token=req.get('X-Hub-Task-Session'),operation=req.body?.operation;
     taskLeases.validate('shipping',reference,token);
@@ -346,7 +354,7 @@ router.post('/market/:marketCode/international/:reference/box-scan',
   });
 
 router.post('/market/:marketCode/international/:reference/transition',
-  requireTransitAction,requireTransitExecutionForTransitaire,async(req,res,next)=>{
+  requireStageRole,requireClearForOperator,requireTransitExecutionForTransitaire,async(req,res,next)=>{
     try{
       return res.json({ok:true,result:await journey.transition(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});
     }catch(err){return journeyError(err,res,next);}
@@ -373,13 +381,13 @@ router.post('/market/:marketCode/international/:reference/freight',requireCustom
     return res.json({ok:true,result:await journey.recordFreight(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});
   }catch(err){return journeyError(err,res,next);}
 });
-router.post('/market/:marketCode/international/:reference/link-customs',requireCustomsAction,async(req,res,next)=>{
+router.post('/market/:marketCode/international/:reference/link-customs',requireCustomsClearRole,requireClearForOperator,async(req,res,next)=>{
   try{
     return res.json({ok:true,result:await journey.linkCustoms(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});
   }catch(err){return journeyError(err,res,next);}
 });
 // Customs amount belongs to the shipment dossier, not to article allocations.
-router.post('/market/:marketCode/international/:reference/customs-amount',requireCustomsAction,async(req,res,next)=>{
+router.post('/market/:marketCode/international/:reference/customs-amount',requireCustomsClearRole,requireClearForOperator,async(req,res,next)=>{
   try{return res.json({ok:true,result:await journey.declareCustoms(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});}
   catch(err){return journeyError(err,res,next);}
 });

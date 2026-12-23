@@ -23,13 +23,15 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   const leaseToken=leaseEnabled?window.crypto.randomUUID():null;
   let leaseHeld=null,leaseRow=null,leaseReadScope=null,leasePending=false,leaseRenewed=0;
   const leaseBase=new WeakMap();
+  // Dédouaner : admin, ou responsable de marché détenant customs.clear sur CE marché ; le serveur re-prouve.
+  const clears=s=>s?.role==='admin'||s?.role==='market_operator'&&(s.caps?.markets||[]).some(entry=>entry.market_code===s.market&&entry.capabilities?.includes('customs.clear'));
   const leaseSame=(a,b)=>Boolean(a&&b&&a.market===b.market&&a.reference===b.reference);
   const leasePath=s=>'/api/admin/workspaces/shipping-customs/market/'+encodeURIComponent(s.market)+'/international/'+encodeURIComponent(s.reference);
   const leaseScope=()=>{
     const ship=state?.journey?.shipment,role=state?.role;
     if(!leaseEnabled||!ship?.reference||!state?.market||state.denied||!main.isConnected||!main.getClientRects().length||main.closest('[hidden]'))return null;
     if(transportPost&&(transportMode==='history'||!['admin','agent_transitaire'].includes(role)||!['handed_over','forwarder_received','in_transit'].includes(ship.stage)))return null;
-    if(customsPost&&(role!=='admin'||!['arrived','retained','local'].includes(customsFilter)||!['arrived','customs_released'].includes(ship.stage)))return null;
+    if(customsPost&&(!clears(state)||!['arrived','retained','local'].includes(customsFilter)||!['arrived','customs_released'].includes(ship.stage)))return null;
     const selected=main.querySelector('[data-wform="readJourney"] [name="reference"]')?.value;
     if(selected&&selected!==ship.reference)return null;
     const controls=[...main.querySelectorAll('button[data-w]')].filter(b=>leaseKinds.has(b.dataset.w)&&!b.closest('[hidden]'));
@@ -110,7 +112,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   const initialJourney = embedded ? reference : fromRecipe ? entry.get('shipment') : fromHub ? entry.get('reference') : null;
   async function load(market) {
     const next = await A.load(fetchJson, { market, fromHub });
-    if (next.transit && ['admin', 'agent_hub', 'agent_transitaire'].includes(next.role)) {
+    if (next.transit && (['admin', 'agent_hub', 'agent_transitaire'].includes(next.role) || clears(next))) {
       try { next.journeys = (await A.loadJourneys(fetchJson, next.market)).shipments; }
       catch (e) { next.journeys = null; }
     }
@@ -210,7 +212,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
       }
       const customsControl=customsPost&&ev.target.closest?.('[data-v44-customs-filter]');
       if(customsControl){
-        if(busy||!state||state.denied||state.role!=='admin')return;
+        if(busy||!state||state.denied||!clears(state))return;
         const filter=customsControl.dataset.v44CustomsFilter;
         if(!['before','arrived','retained','local','history'].includes(filter))return;
         customsFilter=filter;state.journey=null;draw();return;
@@ -246,11 +248,11 @@ async function mountShipping({ main = document.getElementById('main'), market, e
         const dossier = state.customs?.shipments?.find(row => row.ref === f.reference && row.active);
         if (!dossier || dossier.held !== (kind === 'releaseCustoms')) { out.textContent = 'Dossier absent de la lecture serveur ou état inchangé.'; return; }
         if (kind === 'holdCustoms' && (f.reason || '').trim().length < 3) { out.textContent = 'Motif de retenue obligatoire.'; return; }
-      } else if (!['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) { out.textContent = 'Poste en consultation.'; return; }
+      } else if (!['admin', 'agent_hub', 'agent_transitaire'].includes(state.role) && !(customsPost && clears(state))) { out.textContent = 'Poste en consultation.'; return; }
       const customsAction = ['createCustoms', 'linkCustoms', 'customsAmount'].includes(kind);
       const release = kind === 'transition' && f.to_stage === 'customs_released';
-      if (customsAction && (!embedded || reference || state.role !== 'admin')) return;
-      if (release && embedded && (!renderEmbedded || state.role !== 'admin' || f.reference !== state.journey?.shipment.reference ||
+      if (customsAction && (!embedded || reference || !clears(state))) return;
+      if (release && embedded && (!renderEmbedded || !clears(state) || f.reference !== state.journey?.shipment.reference ||
         state.journey.shipment.stage !== 'arrived' || !state.journey.shipment.customs_reference ||
         state.journey.shipment.customs_paid_kmf == null)) return;
       if ((customsAction || renderEmbedded) && [...form.querySelectorAll('input[required]')].some(input => !input.reportValidity())) return;
@@ -278,11 +280,11 @@ async function mountShipping({ main = document.getElementById('main'), market, e
         if(transportMode==='history'||hold||customsAction||release||f.to_stage==='local_delivery')return;
         if(['boxScan','transition','tracking'].includes(kind)&&!['handed_over','forwarder_received','in_transit'].includes(state.journey?.shipment?.stage))return;
       }
-      if(customsPost&&kind!=='readJourney'){
+      if(customsPost&&kind!=='readJourney'&&!(hold&&state.role==='market_operator')){
         if(!['arrived','retained','local'].includes(customsFilter)||hold||['boxScan','tracking','confirmTransit'].includes(kind))return;
         if(kind==='transition'&&!['customs_released','local_delivery'].includes(f.to_stage))return;
         const stage=state.journey?.shipment?.stage;
-        if(f.to_stage==='local_delivery'&&(state.role!=='admin'||stage!=='customs_released'))return;
+        if(f.to_stage==='local_delivery'&&(!clears(state)||stage!=='customs_released'))return;
       }
       if (kind !== 'readJourney' && !Object.hasOwn(factories, kind)) return;
       if(leaseEnabled&&leaseKinds.has(kind)&&!leaseOwn(leaseScope())){out.textContent='Prenez en charge ce dossier avant toute opération.';leasePaint();return;}

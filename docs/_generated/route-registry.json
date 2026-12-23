@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-23T13:27:41.306Z",
+  "generatedAt": "2026-12-23T17:24:13.810Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1014,
+  "count": 1015,
   "routes": [
     {
       "method": "GET",
@@ -6039,6 +6039,16 @@
       "mountedFrom": [
         "bootstrap/api-routes.js",
         "routes/dashboard.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/guided-journey/orders/:reference",
+      "mountPrefix": "/api/guided-journey",
+      "localPath": "/orders/:reference",
+      "routeFile": "routes/guided-journey.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
       ]
     },
     {

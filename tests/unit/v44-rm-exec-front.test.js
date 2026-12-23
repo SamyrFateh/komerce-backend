@@ -111,7 +111,7 @@ describe('Relais : session de retrait du responsable de marché', () => {
     const W = { ...RelayWriter, run: jest.fn(async (_s, req) => { calls.push(req); return queue.shift() || { ok: true, status: 200, data: {} }; }) };
     const relay = { canScan: false, exec, orders: [], kombox: { markets: {} }, workspace: { markets: {} } };
     const window = { crypto: require("node:crypto").webcrypto, V43RelayAdapter: { load: async () => ({ _relay: relay, relayTab: 'pickup' }) }, V43RelayViews: { other: () => '' },
-      V43RelaySession: { active: () => false, id: () => null, clear() {}, prepare() {} }, V43RelayWriter: W, V43HubApi: { refresh() {} }, V43HubRender: () => {}, parent: { postMessage() {} } };
+      V43RelaySession: { active: () => false, id: () => null, clear() {}, prepare() {}, localUnitsOf: require('../../scripts/v43-front/relay-session').localUnitsOf }, V43RelayWriter: W, V43HubApi: { refresh() {} }, V43HubRender: () => {}, parent: { postMessage() {} } };
     vm.runInNewContext(src('scripts/v43-front/relay-boot.js'), { window, document, fetch: () => {}, MutationObserver: class { observe() {} }, location: { origin: 'https://test.invalid' }, console, setTimeout });
     await flush();
     const click = async (kind, fields) => {

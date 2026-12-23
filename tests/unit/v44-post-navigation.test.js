@@ -42,7 +42,7 @@ describe('V44 functional workspaces', () => {
     expect(model.home).toBe('pilot');
     expect(model.groups[0].keys).toEqual(['pilot','action']);
     expect(model.groups.flatMap(group => group.keys).sort()).toEqual([...keys].sort());
-    expect(model.labels.shipping).toBe(role === 'admin' ? 'Expéditions internationales' : 'Retenues douanières');
+    expect(model.labels.shipping).toBe(role === 'admin' ? 'Expéditions internationales' : 'Douane');
     expect(compose(role,['docs']).home).toBe('docs');
   });
   test.each(['admin','market_operator'])('mock supervision opens the actual operational load reader when granted (%s)', role => {

@@ -178,11 +178,12 @@ test('G3 LOCAL_STOCK : réception directe exposée au seul relais affecté, sans
     .relay.local_receipt_pending.map(row => row.reference)).toEqual(['LOCAL-B']);
   expect(workspace.buildQueues(orders, [], { role:'agent_relais', relais_id:'relay-C' })
     .relay.local_receipt_pending).toHaveLength(0);
-  for (const role of ['agent_hub', 'market_operator', 'agent_transitaire']) {
+  for (const role of ['agent_hub', 'agent_transitaire']) {
     expect(workspace.buildQueues(orders, [], { role })
       .relay.local_receipt_pending).toHaveLength(0);
   }
-  expect(workspace.buildQueues(orders, [], { role:'admin' }).relay.local_receipt_pending).toHaveLength(2);
+  // Le marché est déjà borné par la route ; le geste du responsable exige execution.parcel.receive.
+  for (const role of ['admin', 'market_operator']) expect(workspace.buildQueues(orders, [], { role }).relay.local_receipt_pending).toHaveLength(2);
   expect(workspace.buildQueues(orders, []).relay.local_receipt_pending).toHaveLength(0);
 });
 

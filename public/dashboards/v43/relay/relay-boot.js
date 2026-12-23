@@ -125,7 +125,7 @@
       const out = b.nextElementSibling;
       if (window.V43RelayViews.picksValid && !window.V43RelayViews.picksValid(form)) { out.textContent = 'Choisissez un élément dans la liste (aucune saisie libre).'; return; }
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
-      const need = { receiveShipment: 'receive', receiveParcel: 'receive', confirmCash: 'cash', sessionOpen: 'collect' }[kind];
+      const need = { receiveShipment: 'receive', receiveParcel: 'receive', receiveLocal: 'receive', confirmCash: 'cash', sessionOpen: 'collect' }[kind];
       const sessionKind = ['sessionOpen', 'sessionScan', 'sessionConfirm', 'sessionCancel'].includes(kind);
       // Session de retrait du responsable de marché : capability execution.parcel.collect du marché de la session ; le code du client reste exigé par le serveur.
       const opMarket = kind === 'sessionOpen' ? mk : opSession?.market;
@@ -141,8 +141,13 @@
         if (!f.cash_received) { out.textContent = 'Confirmer que les espèces sont reçues et comptées.'; return; }
         if (!(state._relay.orders || []).some(o => o.ref === ref && o.market === mk && o.cashPending === true)) { out.textContent = 'Commande absente de la lecture serveur.'; return; }
       }
+      const localRow = kind === 'receiveLocal' ? state._relay.workspace?.markets?.[mk]?.localReceiptPending?.find(x => x.ref === ref) : null;
+      if (kind === 'receiveLocal') {
+        if (!localRow) { out.textContent = 'Commande absente de la lecture serveur.'; return; }
+        if (!f.local_received || !String(f.note || '').trim()) { out.textContent = 'Attester la présence des articles et saisir une référence ou observation.'; return; }
+      }
       if (state._relay.receiptDraft || SES.active()) { out.textContent = finishCurrent(); return; }
-      const factory = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f), confirmCash: () => W.confirmCash(mk, ref),
+      const factory = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f), confirmCash: () => W.confirmCash(mk, ref), receiveLocal: () => W.receiveLocalOrder(localRow.id, f.note),
         sessionOpen: () => W.sessionOpen({ credential: f.credential, relais_id: f.relais_id }), sessionScan: () => W.sessionScan(opSession.id, { code: f.code }),
         sessionConfirm: () => W.sessionConfirm(opSession.id), sessionCancel: () => W.sessionCancel(opSession.id) };
       if (!Object.hasOwn(factory, kind)) return;
@@ -155,7 +160,9 @@
       if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
       if (kind === 'sessionOpen') {
         if (!r.data || !r.data.sessionId) { invalidate(true); return; }
-        opSession = { id: r.data.sessionId, market: mk };
+        opSession = { id: r.data.sessionId, market: mk, units: SES.localUnitsOf(r.data.orders) };
+      } else if (kind === 'sessionScan') {
+        if (Array.isArray(r.data?.orders)) opSession.units = SES.localUnitsOf(r.data.orders);
       } else if (kind === 'sessionConfirm' || kind === 'sessionCancel') opSession = null;
       try { await reread(); }
       catch (e) { invalidate(); return; }
@@ -190,6 +197,7 @@
       if (act && fresh.relayTab !== undefined) fresh.relayTab = act.dataset.id;
       Object.keys(state).forEach(k => delete state[k]);
       Object.assign(state, fresh);
+      if (opSession) state._relay.opSession = opSession;
       if (native) native.refresh();
       else window.V43HubApi.refresh();
       sync();

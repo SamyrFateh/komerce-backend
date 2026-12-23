@@ -18,8 +18,15 @@ Total output lines: 292
 - **Agents (accord propriétaire) :** relais, Hub et transitaire suivent une commande par sa référence. Lecture `GET /api/guided-journey/orders/:reference` : comptes et étapes seulement, règle de lecture existante. Visa, règlement, KOMBOX, transport et douane sont maintenant constatés ; le circuit est lu dans la commande.
 - **ECO :** sur un marché ouvert, ECO.09 à ECO.11 sont « si besoin » et sortent du décompte (accord propriétaire).
 - **Voir le geste (accord propriétaire) :** 24 images d'écrans réels, prises par le pilote sur commande fictive (`images-gestes.cjs`), et fil « Ce qui vient de se passer » : heure, métier, fait, conséquence. Tableau Hub du responsable corrigé : un achat reçu n'est plus « PO à transmettre ».
-- **Limites :** contexte gardé dans le navigateur ; staging non joué.
-- **Prochaine action :** recette partenaire sur staging, après contrôle des comptes.
+- **Staging (accord propriétaire) :** relais et espèces actifs, comptes relais de recette CM et CG présents (#5653), stock local +10 par l'écran officiel (CM KPR-000166 : 20 ; CG KPR-000235 : 14 ; #5881, #5882).
+- **Déconnexion :** bouton rétabli dans l'en-tête V44 (branche `claude/v44-deconnexion`), oublié depuis l'ancien back-office.
+- **Limites :** contexte gardé dans le navigateur ; commande de staging non jouée.
+- **Douane au responsable (décision propriétaire 23/12, après D6b et mainlevée du 16/11) :** droit `customs.clear` par marché, donné d'office aux responsables par la migration 509 ; dossier, droits, mainlevée et livraison locale. Fret, frais, rapprochement et clôture restent centraux. Branche `claude/responsable-souverain`. Commande importée CG rejouée jusqu'à la remise sur clone, douane jouée par le responsable ; CM non rejoué (plafond catalogue du clone).
+- **Incident de déploiement (#5884) :** la 509 a échoué sur le staging (`capability customs.clear exceeds assignment ceiling`) car une affectation non active y a un responsable ; base inchangée, version #5883 restée en ligne. Correctif : `508a` relève le plafond avant la 509, panne reproduite puis levée sur base jetable (branche `claude/fix-migration-509`).
+- **Relais par le responsable (accord propriétaire 23/12) :** encaisser, réceptionner le stock local et remettre au client depuis « Suivi des relais », sur son marché. L'encaissement délégué livré le 09/12 était refusé par le serveur (relais personnel exigé) : corrigé. Migration 510 : droits donnés aux responsables, sans relever de plafond. Commande locale CG jouée de l'encaissement à la remise sur clone avec ce seul compte. Branche `claude/relais-responsable`.
+- **Reste :** la réception d'une KOMBOX exige toujours un agent rattaché au relais (réservation, étiquettes).
+- **Douane en ligne :** #5884 et #5886 déployées, migrations 508a et 509 appliquées.
+- **Prochaine action :** fusion sur ordre du propriétaire, puis recette partenaire « Stock local ».
 
 ## Boutique mobile : ajout au panier, retour, favoris — 23/12/2026 (Opus)
 

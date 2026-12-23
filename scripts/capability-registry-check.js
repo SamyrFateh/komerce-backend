@@ -7,7 +7,7 @@ const { validateRegistry } = require('../services/capability-registry');
 
 const CHECKPOINT = Object.freeze({
   lot: 'market-delegation-authority-ui-gaps',
-  total: 48,
+  total: 49,
   // `delegation` = dénominateur KPI d'autonomie (class DELEGATION AND
   // authority_scope MARKET AND delegation_mode DELEGABLE). market_config.update
   // (DELEGATION mais CENTRAL_ONLY/CENTRAL_HELD depuis la migration 246) n'y
@@ -15,8 +15,9 @@ const CHECKPOINT = Object.freeze({
   // délégables. D8 ajoute partners.read + partners.manage en DELEGATION LIVE :
   // le total passe à 48 et le dénominateur DELEGATION à 35. La migration 288 ajoute cash.custody.receive
   // (DELEGATION finance LIVE, comme settlement.receive) : total 49 avant retraite de mark_ordered ; L1 retire une execution obsolète : total 48, dénominateur 36.
-  delegation: 36,
-  live: 36,
+  // La migration 509 ajoute customs.clear (DELEGATION operations LIVE) : total 49, dénominateur 37.
+  delegation: 37,
+  live: 37,
   p0_live: 15,
 });
 

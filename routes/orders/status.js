@@ -43,12 +43,19 @@ const { transitionOrderStatus }     = require('../../services/order-status-machi
 const log = require('../../utils/logger').child({ module: 'status' });
 const pickupProofService = require('../../services/documents/pickup-proof');
 const { recordLocalRelayReceipt } = require('../../services/local-relay-receipt-service');
+const { marketOperatorObjectScope } = require('../../middleware/market-operator-object-scope');
 
 // Reception physique locale : l'agent du relais atteste la possession des
 // articles LOCAL_STOCK d'une commande locale ou mixte. Les articles IMPORT
 // restent dans leur propre chaîne Hub et leurs propres colis ; aucun faux transit.
+// Responsable de marché : execution.parcel.receive sur le marché de la commande ; il agit pour le relais de cette commande.
+const localReceiptScope = marketOperatorObjectScope('execution.parcel.receive', async (req) => {
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(req.params.id || ''))) return { markets: null };
+  const { rows: [order] } = await db.query('SELECT market_id, relais_id FROM orders WHERE id=$1::uuid', [req.params.id]);
+  return { markets: order?.market_id && order.relais_id ? [String(order.market_id)] : null, relaisId: order?.relais_id };
+}, { compatRole: 'agent_relais' });
 router.post('/:id/local-relay-receipt',
-  authenticate, requireRole(['admin','agent_relais']), async (req,res,next)=>{
+  authenticate, localReceiptScope, requireRole(['admin','agent_relais']), async (req,res,next)=>{
     try {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id))
         return res.status(400).json({code:'ORDER_ID_INVALID',error:'Identifiant de commande invalide'});

@@ -80,8 +80,8 @@
         toReceive: $w.summary.relay_to_receive, toCollect: $w.summary.relay_to_collect,
         // Source: canonical local_receipt_pending queue, exact relay ID (never display-name authority).
         localReceiptPending: !Array.isArray($w.queues.relay.local_receipt_pending) ? null : $w.queues.relay.local_receipt_pending
-          .filter(row => $caps.role === 'agent_relais' && String(row.relais_id) === String($caps.relay.relais_id) && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(row.id)) && typeof row.reference === 'string')
-          .map(row => ({ id: row.id, ref: row.reference, items: row.item_count })),
+          .filter(row => ($caps.role === 'agent_relais' ? String(row.relais_id) === String($caps.relay.relais_id) : !!execution($caps)?.receive.includes(code)) && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(row.id)) && typeof row.reference === 'string')
+          .map(row => ({ id: row.id, ref: row.reference, items: row.item_count, ...($caps.role === 'market_operator' ? { relay: row.relais_name || null } : {}) })),
         parcels: ($w.queues.relay.to_collect || []).filter(mine).map($k => ({ ref: $k.reference, order: $k.order_ref, status: $k.status, items: $k.item_count })),
         incoming: ($w.queues.relay.to_receive || []).filter(mine).map($k => ({ ref: $k.reference, order: $k.order_ref, status: $k.status, items: $k.item_count })) };
     }
@@ -130,6 +130,12 @@
       }
       orders = { orders: all, total: all.length };
     } else orders = await fetchJson('/api/relay/orders?limit=50');
+    // Responsable habilité à encaisser : la liste par défaut commence à l'expédition et tait les paiements attendus.
+    if (!context && execution(caps)?.cash.length) {
+      const due = await optional('/api/relay/orders?limit=100&status=pending');
+      const seen = new Set((orders.orders || []).map($o => $o.id)), more = (due?.orders || []).filter($o => !seen.has($o.id));
+      orders = { ...orders, orders: [...(orders.orders || []), ...more] };
+    }
     // The historical register uses list-level handed/ready facts and
     // scoped cash collections only. Do not fetch nominative order details
     // or operational queues merely to consult that register.

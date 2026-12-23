@@ -35,8 +35,10 @@ describe('adaptateur relais : exec par capability pour market_operator uniquemen
 describe('vues : gestes offerts selon la capability du marché', () => {
   test('réception : seuls les marchés détenus, formulaires de réception', () => {
     const html = Views.gestures('tri', relayState({ receive: ['KM'], cash: [] }));
-    expect(html).toContain('KM|EXP-KM');
+    // La KOMBOX exige un agent rattaché au relais : le formulaire n'est pas proposé, le serveur le refuserait.
+    expect(html).not.toContain('receiveShipment');
     expect(html).toContain('KM|P-KM');
+    expect(html).toContain('data-w="receiveLocal"');
     expect(html).not.toContain('CM|');
     expect(html).toContain('data-w="receiveParcel"');
   });
