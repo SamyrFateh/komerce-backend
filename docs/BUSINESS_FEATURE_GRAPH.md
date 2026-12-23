@@ -3070,7 +3070,7 @@ Meta Graph monté : oui.
 | orders | loyalty | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | orders | market | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | orders | market-autonomy | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| orders | market-delegation | static-code | 1 | **DECLARED_AND_OBSERVED** |
+| orders | market-delegation | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | orders | notifications | static-code | 14 | **DECLARED_AND_OBSERVED** |
 | orders | payments | static-code, interface | 9 | **DECLARED_AND_OBSERVED** |
 | orders | platform-ops | static-code | 44 | **DECLARED_AND_OBSERVED** |

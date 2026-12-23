@@ -220,7 +220,7 @@
     if (!team.actor_capabilities.includes('team.invite')) return null;
     const card = el('article', 'kmc-team-invite');
     card.appendChild(el('strong', '', 'Inviter un collaborateur'));
-    card.appendChild(el('p', 'kmc-team-help', 'Choisissez uniquement les droits nécessaires. Les actions terrain se délèguent explicitement, par un responsable habilité à attribuer des droits, et ne deviennent jamais vos propres droits d’exécution.'));
+    card.appendChild(el('p', 'kmc-team-help', 'Choisissez uniquement les droits nécessaires. Les actions terrain se délèguent explicitement, par un responsable habilité à attribuer des droits.'));
 
     const row = el('div', 'kmc-team-form-row');
     const email = global.document.createElement('input');

@@ -781,3 +781,8 @@ body.km-compact-module main button.link { box-sizing: border-box; min-height: 40
 @media (max-width: 767px) {
   body.km-compact-module #other-actions > details > summary { min-height: 44px; }
 }
+
+/* Attestation à cocher : case et texte sur la même ligne, faciles à toucher. */
+body.km-compact-module #other-actions .v43-check { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
+body.km-compact-module #other-actions .v43-check input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; }
+body.km-compact-module #other-actions [data-wform][hidden] { display: none; }

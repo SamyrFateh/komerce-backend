@@ -146,7 +146,13 @@
  async function load(fetcher,state,caps){const {facts,circuit}=await read(fetcher,state,caps);if(CIRCUITS[circuit])state.circuit=circuit;return {...evaluate(state.circuit,facts),facts};}
  // Le responsable de marché suit les postes d'exécution en consultation : on ne lui dicte pas un geste que son écran n'offre pas.
  // Exception : un geste délégué par le central sur ce marché ; le serveur re-prouve le droit.
- const DELEGATED={douane:'customs.clear'};
+ const DELEGATED={douane:'customs.clear',encaisser:'execution.cash.confirm',preparation:'execution.parcel.receive',remise:'execution.parcel.collect'};
+ // Le responsable fait ces gestes sur son propre écran « Suivi des relais ».
+ const LEAD_HOW={
+  encaisser:['Ouvrez « Encaissements ».','« Gestes délégués » : choisissez la commande.','Cochez « Espèces reçues et comptées ».','« Confirmer l’encaissement ».'],
+  preparation:['Ouvrez « Réception & tri ».','« Gestes délégués » : choisissez la commande.','Cochez « Articles présents au relais et contrôlés », puis indiquez une référence.','« Attester la réception ».'],
+  remise:['Le client ouvre « Mes Commandes », puis « Afficher mon QR et mon code ».','Ouvrez « Remise client », choisissez le relais et saisissez le code du client.','« Ouvrir la session », puis attestez ou scannez chaque article.','« Confirmer la remise ».']};
+ const howOf=(step,caps)=>caps?.role==='market_operator'&&LEAD_HOW[step.id]||step.how;
  const delegated=(step,caps,market)=>caps?.role==='market_operator'&&(caps.markets||[]).some(m=>m.market_code===market&&(m.capabilities||[]).includes(DELEGATED[step.id]));
  const mine=(step,caps,market)=>caps?.role==='admin'||step.roles.includes(caps?.role)||delegated(step,caps,market);
  // Le responsable suit le transport dans la chaîne opérationnelle ; la douane s'ouvre seulement s'il en a le droit.
@@ -186,7 +192,7 @@
    el('strong',view?.closed?'Commande annulée ou remboursée':c?c.title+' — '+c.actor:view?'Parcours terminé':'Recette guidée',text);
    const turn=c&&(mine(c,caps,state.market)||c.id==='boutique'&&LEADS.includes(caps.role));
    if(c&&!view.closed)el('span',turn?c.todo:'En attente de : '+c.actor+'. '+(c.now?.(view.facts)||''),text,'v44-guide-todo');
-   if(c&&turn&&help&&!view.closed){const list=el('ol',null,text,'v44-guide-how');for(const line of c.how)el('li',line,list);}
+   if(c&&turn&&help&&!view.closed){const list=el('ol',null,text,'v44-guide-how');for(const line of howOf(c,caps))el('li',line,list);}
    const said=el('span',message,text,'v44-guide-said');said.setAttribute('role','status');
    const actions=el('div',null,bar,'v44-guide-actions');
    if(c&&!view.closed){
@@ -207,6 +213,6 @@
   let at=page();doc.addEventListener('click',()=>win.setTimeout(()=>{if(bar.isConnected&&page()!==at){at=page();draw();}},400));
   draw();await check(false);return {check,close};
  }
- const api={STORY,GESTES,story,clock,showGesture,LEADS,AGENTS,mine,CIRCUITS,REF,LABEL,UNSEEN,HOME,KEY,steps,factsOf,evaluate,eligible,markets,clean,store,json,owner,load,urlOf,mountBar};
+ const api={STORY,GESTES,story,clock,showGesture,LEADS,AGENTS,mine,howOf,CIRCUITS,REF,LABEL,UNSEEN,HOME,KEY,steps,factsOf,evaluate,eligible,markets,clean,store,json,owner,load,urlOf,mountBar};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V44GuidedJourney=api;
 })(typeof window!=='undefined'?window:globalThis);

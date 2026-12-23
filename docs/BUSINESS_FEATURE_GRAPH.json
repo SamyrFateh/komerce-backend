@@ -55835,6 +55835,10 @@
               {
                 "sourceFileId": "services/order-read-authorization.js",
                 "targetFile": "services/market-delegation-service.js"
+              },
+              {
+                "sourceFileId": "routes/orders/status.js",
+                "targetFile": "middleware/market-operator-object-scope.js"
               }
             ]
           }

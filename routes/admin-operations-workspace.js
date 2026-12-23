@@ -935,7 +935,9 @@ router.post(
       const result = await workspace.confirmCash(
         req.params.reference,
         req.workspaceMarket,
-        {...actionActor(req),taskLeaseToken:req.get('X-Hub-Task-Session')}
+        {...actionActor(req),taskLeaseToken:req.get('X-Hub-Task-Session'),
+          // Marché prouvé par la capability, jamais fourni par le client.
+          ...(req.marketExecution?.persisted_role === 'market_operator' ? {delegatedMarketId:req.marketExecution.market_id} : {})}
       );
       return sendCashConfirmationResult(res, result);
     } catch (err) {
