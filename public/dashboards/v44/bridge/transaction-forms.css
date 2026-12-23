@@ -385,94 +385,121 @@ html[data-v44-physical-post] [data-v44-transaction-forms] > .v44-logistics-conte
 [data-v44-sourcing-post] span {color:#53677a;font-size:12px}
 @media(max-width:767px){[data-v44-sourcing-post]{display:grid;gap:5px}}
 
-/* V44 work navigation. Presentation only: capabilities remain server-owned.
- * Persistent disclosure choices are handled by post-navigation.js. */
-body.v44-post-shell { --v44-post-sidebar-width:260px; }
-body.v44-post-shell > #nav {background:#fff;color:#203849}
-body.v44-post-shell > #nav > [data-v44-post-sidebar] {
+/* V44 work navigation — KOMERCE CANONICAL brand contract.
+ * Source: canonical/css/komerce-visual-canon-v1.css.
+ * Brand navy + royal blue, white / ivory surfaces. Positive green is a business
+ * state only, never a menu accent. This shell changes no authorization. */
+body.v44-post-shell {
+  --v44-post-sidebar-width:260px;
+  --v44-nav-navy:var(--kmc-brand-navy,#071A3D);
+  --v44-nav-navy-deep:var(--kmc-brand-navy-2,#0D2A52);
+  --v44-nav-blue:var(--kmc-brand-gold,#3B82F6);
+  --v44-nav-blue-strong:var(--kmc-brand-gold-strong,#1D5CD6);
+  --v44-nav-champagne:var(--kmc-brand-champagne,#DBE8FD);
+  --v44-nav-ivory:var(--kmc-brand-ivory,#F8FAFC);
+  --v44-nav-line:var(--kmc-brand-line,#D5DCE6);
+}
+body.v44-post-shell > #nav{background:#fff;color:#15213A}
+body.v44-post-shell > #nav > [data-v44-post-sidebar]{
   box-sizing:border-box;position:fixed;top:var(--km-shell-height,110px);bottom:0;left:0;
   width:var(--v44-post-sidebar-width);padding:19px 13px 28px;
-  overflow:auto;overscroll-behavior:contain;background:#142b38;color:#e3edf0;z-index:28;
-  border-right:1px solid #33515f;scrollbar-color:#668795 #142b38;
+  overflow:auto;overscroll-behavior:contain;z-index:28;
+  background:linear-gradient(180deg,#081831 0%,var(--v44-nav-navy) 45%,#06152f 100%);
+  border-right:1px solid var(--v44-nav-blue);
+  color:#e7edf7;scrollbar-color:#667ca0 var(--v44-nav-navy);
+  font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-sidebar-identity]{
-  display:block;margin:0 3px 17px;padding:2px 6px 16px;border-bottom:1px solid #385260;
-  color:#fff;font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+  display:block;margin:0 3px 17px;padding:2px 6px 16px;
+  border-bottom:1px solid rgba(219,232,253,.28);color:#fff;
+  font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-sidebar-market]{
   display:block;width:max-content;margin-top:8px;padding:4px 9px;border-radius:20px;
-  background:#27564d;color:#d4fcf0;font-size:11px;font-weight:750;letter-spacing:.02em;text-transform:none;
+  border:1px solid rgba(219,232,253,.30);background:rgba(219,232,253,.13);
+  color:#f0f5ff;font-size:11px;font-weight:750;letter-spacing:.02em;text-transform:none;
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-mock-menu]{
   display:grid;gap:7px;min-width:0;
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group]{
-  margin:0;border:1px solid #355160;border-radius:10px;background:#1a3543;overflow:hidden;
+  margin:0;border:1px solid rgba(219,232,253,.20);
+  border-radius:10px;background:rgba(13,42,82,.70);overflow:hidden;
 }
-body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group] > summary{
+body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group]>summary{
   display:flex;align-items:center;justify-content:space-between;gap:7px;
-  padding:13px 12px;color:#eaf4f5;cursor:pointer;font-size:11px;font-weight:800;
+  padding:13px 12px;color:#fff;cursor:pointer;font-size:11px;font-weight:800;
   letter-spacing:.075em;text-transform:uppercase;list-style:none;
 }
-body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group] > summary::-webkit-details-marker{display:none}
-body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group] > summary::after{
-  content:'⌄';color:#99c3ca;font-size:17px;font-weight:600;transition:transform .15s ease;
+body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group]>summary::-webkit-details-marker{display:none}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group]>summary::after{
+  content:'⌄';color:var(--v44-nav-champagne);font-size:17px;font-weight:600;transition:transform .15s ease;
 }
-body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group]:not([open]) > summary::after{transform:rotate(-90deg)}
-body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group] > summary:hover{background:#284756}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group]:not([open])>summary::after{transform:rotate(-90deg)}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group]>summary:hover{
+  background:rgba(219,232,253,.13)
+}
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-direction-links]{
-  display:grid;gap:2px;padding:4px 6px 7px;border-top:1px solid #2e4c59;
+  display:grid;gap:2px;padding:4px 6px 7px;border-top:1px solid rgba(219,232,253,.14);
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] button,
 body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-guided-recipe]{
   box-sizing:border-box;display:block;width:100%;min-width:0;white-space:normal;
   overflow-wrap:anywhere;text-align:left;justify-content:flex-start;border:0;border-radius:7px;
-  padding:10px 11px;background:transparent;color:#d0dfe5;font:inherit;font-size:12px;
+  padding:10px 11px;background:transparent;color:#dae4f6;font:inherit;font-size:12px;
   font-weight:550;line-height:1.35;cursor:pointer;text-decoration:none;
 }
-body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-direction-links] > button{
+body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-direction-links]>button{
   padding-left:13px;border-left:3px solid transparent;
 }
-body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-direction-links] > button:hover,
-body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-guided-recipe]:hover{background:#315265;color:#fff}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-direction-links]>button:hover,
+body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-guided-recipe]:hover{
+  background:rgba(219,232,253,.16);color:#fff
+}
 body.v44-post-shell > #nav > [data-v44-post-sidebar] button[aria-current]{
-  background:#286657;color:#fff;font-weight:750;border-left-color:#9bdfcb;
+  background:rgba(59,130,246,.23);color:#fff;font-weight:750;
+  border-left:3px solid var(--v44-nav-blue);
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-partner-journeys]{
   display:grid;gap:7px;margin:6px 0 0;padding:12px 9px;
-  border:1px solid #3c726a;border-radius:11px;background:#173f42;
+  border:1px solid rgba(59,130,246,.5);border-radius:11px;
+  background:rgba(13,42,82,.78);
 }
-body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-partner-journeys] > .v44-post-sidebar-title{
-  padding:0 7px;color:#b9e8d6;font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-partner-journeys]>.v44-post-sidebar-title{
+  padding:0 7px;color:var(--v44-nav-champagne);font-size:11px;font-weight:800;
+  letter-spacing:.09em;text-transform:uppercase;
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-order360]{
-  box-sizing:border-box;display:block;padding:13px 12px;background:#087965;color:white;
-  border-radius:8px;font-size:13px;font-weight:800;text-decoration:none;line-height:1.35;
+  box-sizing:border-box;display:block;padding:13px 12px;
+  background:var(--v44-nav-blue-strong);color:#fff;border-radius:8px;
+  font-size:13px;font-weight:800;text-decoration:none;line-height:1.35;
 }
-body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-order360]:hover{background:#0b8d75}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-order360]:hover{
+  background:var(--v44-nav-blue)
+}
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-order360-hint]{
-  display:block;padding:0 6px;color:#bddecd;font-size:11px;line-height:1.5;
+  display:block;padding:0 6px;color:#c9dafa;font-size:11px;line-height:1.5;
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-sidebar-guides]{
-  border-top:1px solid #366b64;margin-top:7px;padding-top:5px;
+  border-top:1px solid rgba(219,232,253,.25);margin-top:7px;padding-top:5px;
 }
-body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-sidebar-guides] > summary{
-  padding:9px 7px;color:#b9d7d4;font-size:12px;cursor:pointer;
+body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-sidebar-guides]>summary{
+  padding:9px 7px;color:#dae4f6;font-size:12px;cursor:pointer;
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] button:focus-visible,
 body.v44-post-shell > #nav > [data-v44-post-sidebar] a:focus-visible,
 body.v44-post-shell > #nav > [data-v44-post-sidebar] summary:focus-visible{
-  outline:2px solid #a7ebdb;outline-offset:2px;
+  outline:2px solid #DBE8FD;outline-offset:2px;
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-mock-menu-status]{
-  margin:10px 6px;font-size:11px;color:#c3d6dc;overflow-wrap:anywhere;
+  margin:10px 6px;font-size:11px;color:#c3d1e8;overflow-wrap:anywhere;
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-mock-menu-status]:empty{display:none}
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-authorized-access]{
-  margin:14px 0 0;border-top:1px solid #456071;padding-top:10px
+  margin:14px 0 0;border-top:1px solid rgba(219,232,253,.25);padding-top:10px
 }
 body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-authorized-access]>summary{
-  cursor:pointer;color:#aec4d0;padding:8px;font-size:12px
+  cursor:pointer;color:#dae4f6;padding:8px;font-size:12px
 }
 @media(min-width:768px){
   body.v44-post-shell > main#main,body.v44-post-shell > #integrated-stage{
