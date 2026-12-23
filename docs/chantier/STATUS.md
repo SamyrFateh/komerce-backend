@@ -26,7 +26,11 @@ Total output lines: 292
 - **Relais par le responsable (accord propriétaire 23/12) :** encaisser, réceptionner le stock local et remettre au client depuis « Suivi des relais », sur son marché. L'encaissement délégué livré le 09/12 était refusé par le serveur (relais personnel exigé) : corrigé. Migration 510 : droits donnés aux responsables, sans relever de plafond. Commande locale CG jouée de l'encaissement à la remise sur clone avec ce seul compte. Branche `claude/relais-responsable`.
 - **Reste :** la réception d'une KOMBOX exige toujours un agent rattaché au relais (réservation, étiquettes).
 - **Douane en ligne :** #5884 et #5886 déployées, migrations 508a et 509 appliquées.
-- **Prochaine action :** fusion sur ordre du propriétaire, puis recette partenaire « Stock local ».
+- **Relais en ligne :** #5887 déployée, migration 510 appliquée.
+- **Client de recette CM et CG (accord propriétaire, branche `claude/client-recette`) :** un client par marché, marqué, toujours simulé au Hub, vraie référence V2. Identification par téléphone et code à la commande, sans mot de passe. Corrigé au passage : l'achat simulé d'un fournisseur local était impossible en staging (formulaire réel affiché, puis vendeur et canal manquants) ; l'indicatif proposé en boutique était +269 dans tous les pays.
+- **Preuve locale (copie en mode staging) :** import CG-CG01-CLB4800 joué à l'écran de la commande à la remise ; premières commandes par code CG et CM simulées. Suite du parcours CM non rejouée. Rien créé sur le staging.
+- **Relais et commandes simulées :** encaissement, réception et remise se jouent avec le compte relais de recette ; le responsable réel ne voit pas ces commandes au comptoir.
+- **Prochaine action :** fusion sur ordre du propriétaire, puis création des deux clients par le workflow `staging-client-recette-provision` (à blanc, puis réel) sur son accord.
 
 ## Boutique mobile : ajout au panier, retour, favoris — 23/12/2026 (Opus)
 

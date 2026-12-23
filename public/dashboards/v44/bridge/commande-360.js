@@ -44,7 +44,7 @@ function draw(message){
  if(view.closed){el('h2','Commande annulée ou remboursée',card);el('p','Le parcours s’arrête ici. Démarrez une nouvelle recette.',card);return;}
  if(!c){el('h2','La commande est remise',card);el('p','Chaque étape a été relue dans la commande réelle. Il reste à vérifier que le SAV propose bien les articles, sans créer de demande.',card);
   const a=el('div',null,card,'actions'),sav=J.urlOf({page:'relay'},state,caps);if(sav){const l=el('a','Ouvrir le relais',a,'button');l.href=sav;}button('Nouvelle recette',a,'primary',()=>{$('start').focus();home();});return;}
- el('div','Étape '+(view.steps.indexOf(c)+1)+' sur '+view.total+' · '+c.actor,card,'muted');const h=el('h2',c.title,card);h.tabIndex=-1;const turn=J.mine(c,caps,state.market)||c.id==='boutique'&&J.LEADS.includes(caps.role);el('p',turn?c.todo:'Cette étape revient à : '+c.actor+'. Vous pourrez continuer dès qu’elle sera constatée.',card);
+ el('div','Étape '+(view.steps.indexOf(c)+1)+' sur '+view.total+' · '+c.actor,card,'muted');const h=el('h2',c.title,card);h.tabIndex=-1;const turn=J.mine(c,caps,state.market,view.facts)||c.id==='boutique'&&J.LEADS.includes(caps.role);el('p',turn?c.todo:'Cette étape revient à : '+c.actor+'. Vous pourrez continuer dès qu’elle sera constatée.',card);
  const now=el('div',null,card,'now');el('p',c.state==='UNSEEN'?J.UNSEEN:'Constat : '+(c.now?.(view.facts)||'pas encore constaté.'),now);
  if(turn){const list=el('ol',null,card,'how');for(const line of J.howOf(c,caps))el('li',line,list);}
  const actions=el('div',null,card,'actions'),url=J.urlOf(c,state,caps),shop=c.page==='boutique';

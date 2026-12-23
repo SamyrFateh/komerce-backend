@@ -31,7 +31,7 @@ import { showToast }                                       from './b-cart-core.j
 import { state }                                            from './b-store.js';
 import {
   PHONE_COUNTRIES,
-  DEFAULT_IDENTITY_PHONE_CODE,
+  defaultIdentityPhoneCode,
   phoneBlockHTML,
   buildPhoneSelect,
   buildE164,
@@ -849,7 +849,7 @@ export function renderTrackViewSearchMode(el, { startWithHistory = false } = {})
           <p class="k-otp-hint">Entrez votre numéro pour recevoir un code WhatsApp et voir toutes vos commandes.</p>
           <div class="k-track-form">
             <div class="k-track-phone-wrap">
-              ${phoneBlockHTML('k-otp-country', 'k-otp-phone', DEFAULT_IDENTITY_PHONE_CODE)}
+              ${phoneBlockHTML('k-otp-country', 'k-otp-phone', defaultIdentityPhoneCode())}
             </div>
             <button class="k-track-btn" id="k-otp-request-btn">📲 Envoyer le code</button>
           </div>
@@ -906,7 +906,7 @@ export function renderTrackViewSearchMode(el, { startWithHistory = false } = {})
     el.querySelector('#k-track-quick').classList.remove('u-hidden');
   });
 
-  buildPhoneSelect('k-otp-country', 'k-otp-phone', DEFAULT_IDENTITY_PHONE_CODE, null);
+  buildPhoneSelect('k-otp-country', 'k-otp-phone', defaultIdentityPhoneCode(), null);
   const otpSel = el.querySelector('#k-otp-country');
   if (otpSel) otpSel.className = 'k-track-country';
   const otpInput = el.querySelector('#k-otp-phone');
@@ -918,13 +918,13 @@ export function renderTrackViewSearchMode(el, { startWithHistory = false } = {})
   }
 
   function getFullPhone() {
-    const code = el.querySelector('#k-otp-country')?.value || DEFAULT_IDENTITY_PHONE_CODE;
+    const code = el.querySelector('#k-otp-country')?.value || defaultIdentityPhoneCode();
     const raw  = el.querySelector('#k-otp-phone')?.value || '';
     return buildE164(code, raw);
   }
 
   function isPhoneValid() {
-    const code = el.querySelector('#k-otp-country')?.value || DEFAULT_IDENTITY_PHONE_CODE;
+    const code = el.querySelector('#k-otp-country')?.value || defaultIdentityPhoneCode();
     const raw  = el.querySelector('#k-otp-phone')?.value || '';
     const country = PHONE_COUNTRIES.find(c => c.code === code);
     if (!country) return false;

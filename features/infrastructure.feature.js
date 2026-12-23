@@ -100,6 +100,7 @@ module.exports = {
     scripts: [
       'governance/business-graph-warning-semantics.js',
       'scripts/recette/staging-e2e-provision.js',
+      'scripts/recette/client-recette-provision.js',
       'scripts/v43-finance-terminal-pg-proof.js',
       'scripts/recette/staging-chromium-credentials-preflight.js',
       'scripts/recette/summarize-staging-chromium.js',
@@ -297,6 +298,7 @@ module.exports = {
       '.github/workflows/staging-cert-archive-evidence.yml',
       '.github/workflows/staging-cert-prereq-readonly.yml',
       '.github/workflows/staging-cleanup-readiness.yml',
+      '.github/workflows/staging-client-recette-provision.yml',
       '.github/workflows/staging-g6-cleanup-recette.yml',
       '.github/workflows/staging-g6-prereq-probe.yml',
       '.github/workflows/staging-lab-snapshot.yml',
@@ -438,6 +440,7 @@ module.exports = {
       'tests/unit/staging-reset-classification.test.js',
       'tests/unit/staging-reset-entrypoint.test.js',
       'tests/unit/staging-e2e-provision.test.js',
+      'tests/unit/client-recette-provision.test.js',
       'tests/unit/staging-chromium-credentials-preflight.test.js',
       'tests/e2e-api/staging-e2e-provision.e2e.test.js',
       'tests/integration/staging-reset-real-db.test.js',

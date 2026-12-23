@@ -82,7 +82,7 @@ function chromiumPool({A,vault,env,chromium,chrome,log,campaign,watched,fail}){
    await page.locator('#email').fill(a.email);await page.locator('#password').fill(vault[a.email].password);
    const w=page.waitForResponse(r=>r.url()===BASE+'/api/auth/login'&&r.request().method()==='POST',{timeout:20000});await page.locator('#btn-submit').click();const lr=await w;if(lr.status()!==200)throw Object.assign(err('C04_CONNEXION_REFUSEE'),{detail:a.email+' → '+lr.status()+' '+String((await lr.json().catch(()=>({}))).error||'').slice(0,120)});
    await page.waitForURL(u=>u.pathname!=='/login.html',{timeout:20000});
-   const me=await(await page.request.get(BASE+'/api/auth/me')).json(),u=me.user||me;need(u.id===a.id&&u.role===DB_ROLE[role],'C04_IDENTITE_ACTEUR');
+   const me=await page.evaluate(()=>fetch('/api/auth/me').then(r=>r.json())),u=me.user||me;need(u.id===a.id&&u.role===DB_ROLE[role],'C04_IDENTITE_ACTEUR');
    ctxs.set(key,x);}catch(e){ctxs.delete(key);await ctx.close().catch(()=>{});throw e;}
   }else if(reload)await x.page.goto(BASE+url,{waitUntil:'domcontentloaded'});
   await x.page.bringToFront();return x;
