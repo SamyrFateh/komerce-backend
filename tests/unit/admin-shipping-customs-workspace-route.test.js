@@ -57,6 +57,7 @@ const mockActivateCustomsShipment = jest.fn();
 const mockHoldCustomsShipment = jest.fn();
 const mockReleaseCustomsShipment = jest.fn();
 let mockSuperviseMarketCodes = new Set(['CM']);
+let mockClearMarketCodes = new Set();
 
 jest.mock('../../services/shipping-customs-workspace', () => {
   class ShippingCustomsWorkspaceError extends Error {
@@ -151,6 +152,7 @@ beforeEach(() => {
   mockOperationsReadMarkets = new Set();
   mockTransitMarketCodes = new Set(['CM']);
   mockSuperviseMarketCodes = new Set(['CM']);
+  mockClearMarketCodes = new Set();
   mockHoldCustomsShipment.mockResolvedValue({ customs_held: true });
   mockReleaseCustomsShipment.mockResolvedValue({ customs_held: false });
   mockResolveAuthorization.mockImplementation(async (_db, { marketCode, requiredCapability }) => {
@@ -162,7 +164,9 @@ beforeEach(() => {
         ? mockTransitMarketCodes.has(marketCode)
         : requiredCapability === 'hub.supervise'
           ? mockSuperviseMarketCodes.has(marketCode)
-          : false;
+          : requiredCapability === 'customs.clear'
+            ? mockClearMarketCodes.has(marketCode)
+            : false;
     if (allowed) {
       const marketId = marketCode === 'CM' ? 'market-cm-id' : marketCode === 'CG' ? 'market-cg-id' : `market-${marketCode}-id`;
       return { market_id: marketId, market_code: marketCode, assignment_id: 'assignment-1', membership_id: 'membership-1' };
@@ -537,4 +541,40 @@ test('le scan QR international est un geste protégé, sans transition automatiq
     'INT-CM-001',expect.objectContaining(body)
   );
   expect(mockJourneyTransition).not.toHaveBeenCalled();
+});
+
+describe('Douane du responsable de marché (customs.clear)', () => {
+  const at = (market, path, body = {}) => request(app()).post('/api/admin/workspaces/shipping-customs/market/' + market + path).send(body);
+  const GESTURES = [
+    ['/customs/shipments', {}, () => mockCreateCustomsShipment],
+    ['/international/INT-1/link-customs', { customs_reference: 'CUS-1', proof_ref: 'P' }, () => mockJourneyCustoms],
+    ['/international/INT-1/customs-amount', { amount_kmf: 0, proof_ref: 'P' }, () => mockJourneyDeclareCustoms],
+    ['/international/INT-1/transition', { to_stage: 'customs_released', proof_ref: 'P' }, () => mockJourneyTransition],
+    ['/international/INT-1/transition', { to_stage: 'local_delivery', proof_ref: 'P' }, () => mockJourneyTransition],
+  ];
+  beforeEach(() => { mockUserRole = 'market_operator'; mockGrantedMarketCodes = new Set(['CM', 'CG']); mockClearMarketCodes = new Set(['CM']); });
+
+  test.each(GESTURES)('%s %j : accepté sur son marché', async (path, body, writer) => {
+    expect((await at('CM', path, body)).status).toBeLessThan(300);
+    expect(writer()).toHaveBeenCalledTimes(1);
+    expect(writer().mock.calls[0]).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'CM' })]));
+  });
+  test.each(GESTURES)('%s %j : refusé sans le droit et sur un autre marché', async (path, body, writer) => {
+    expect((await at('CG', path, body)).status).toBe(403);
+    mockClearMarketCodes = new Set();
+    expect((await at('CM', path, body)).status).toBe(403);
+    expect(writer()).not.toHaveBeenCalled();
+  });
+  test('fret, frais, rapprochement et activation du dossier restent centraux', async () => {
+    for (const path of ['/international/INT-1/freight', '/international/INT-1/costs', '/international/INT-1/reconcile-costs',
+      '/customs/shipments/CUS-1/update', '/customs/shipments/CUS-1/declare', '/customs/shipments/CUS-1/deactivate', '/customs/shipments/CUS-1/activate'])
+      expect((await at('CM', path)).status).toBe(403);
+  });
+  test('transporteur et Hub ne gagnent aucun geste de douane', async () => {
+    for (const role of ['agent_hub', 'agent_transitaire']) {
+      mockUserRole = role;
+      expect((await at('CM', '/customs/shipments')).status).toBe(403);
+      expect((await at('CM', '/international/INT-1/customs-amount', { amount_kmf: 0, proof_ref: 'P' })).status).toBe(403);
+    }
+  });
 });

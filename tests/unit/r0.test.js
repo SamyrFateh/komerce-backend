@@ -122,7 +122,8 @@ test('R-A : Hub consultation réutilise le lecteur V43 sans modifier les postes 
 });
 test('R-A : supervision douane limitée aux marchés délégués, jamais au transport', () => {
   const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
-  expect(src).toContain("entry.capabilities?.includes('hub.supervise')");
+  expect(src).toContain("['hub.supervise','customs.clear'].some(key => entry.capabilities?.includes(key))");
+  expect(src).toContain('customsPost:customs&&clearsCustoms(code)');
   expect(src).toContain("if (delegatedCustoms || caps.role==='admin'&&shippingStation===\'customs\'&&!hubHandover) tab = 'En douane'");
   expect(src).toContain("delegatedCustoms && tab === 'En douane' && customsMarkets.includes(market)");
   expect(src).toContain('(delegatedCustoms && !customsSupervisor)');

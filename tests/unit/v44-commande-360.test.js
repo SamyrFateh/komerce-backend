@@ -113,6 +113,10 @@ describe('moteur du parcours guidé',()=>{
   // Le responsable suit Hub, transport et relais en consultation : aucun geste d'exécution ne lui est dicté.
   expect(steps.filter(s=>J.mine(s,{role:'market_operator'})).map(s=>s.id)).toEqual(['relais','prix']);
   expect(steps.filter(s=>J.mine(s,{role:'agent_transitaire'})).map(s=>s.id)).toEqual(['transport']);
+  // La douane revient au responsable sur le seul marché où il en détient le droit.
+  const lead={role:'market_operator',destinations:['shipping','ops'],markets:[{market_code:'CM',capabilities:['customs.clear']},{market_code:'CG',capabilities:[]}]},douane=steps.find(s=>s.id==='douane');
+  expect([J.mine(douane,lead,'CM'),J.mine(douane,lead,'CG')]).toEqual([true,false]);
+  expect([J.urlOf(douane,{market:'CM'},lead),J.urlOf(douane,{market:'CG'},lead)]).toEqual(['/admin#page=shipping&market=CM','/admin#page=ops&market=CG']);
  });
  test('aucun lien vers un écran que la session n’ouvre pas',()=>{
   expect(J.urlOf({page:'hub'},{market:'CM'},{destinations:['orders']})).toBe('');

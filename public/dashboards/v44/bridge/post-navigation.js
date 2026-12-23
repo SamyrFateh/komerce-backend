@@ -48,7 +48,7 @@
     const labels = {
       pilot: market ? 'Pilotage marché' : 'Pilotage global',
       action:'Alertes & exceptions', ops:'Charge par poste', hub:'Kanban Hub',
-      shipping:market ? 'Retenues douanières' : 'Expéditions internationales',
+      shipping:market ? 'Douane' : 'Expéditions internationales',
       relay:market ? 'Suivi des relais' : 'Relais',
       markets:market ? 'Organisation du marché' : 'Marchés',
       ...(market?{eco:'Atelier économique',hub:'Supervision Hub',cash:'Finance & caisse',ops:'Chaîne opérationnelle'}:{}),
@@ -107,7 +107,7 @@
     if (role === 'admin') return ['Direction & administration','Pilotage groupe ; les opérations restent dans leurs espaces et soumises aux droits serveur.'];
     if (role === 'market_operator' && page==='eco') return ['Atelier économique','Gestion des charges locales selon habilitation ; quotes-parts mutualisées et valeurs dérivées en lecture seule.'];
     if (role === 'market_operator') return page === 'shipping'
-      ? ['Responsable marché · douane','Retenir ou libérer une retenue sur le marché délégué ; la mainlevée douanière reste distincte.']
+      ? ['Responsable marché · douane','Dédouaner les expéditions arrivées sur votre marché : droits, mainlevée, livraison locale. Une retenue levée ne vaut pas mainlevée.']
       : ['Responsable marché','Supervision du périmètre délégué et interventions explicitement autorisées.'];
     return null;
   }
@@ -171,7 +171,7 @@
   // order. Route only to a real existing reader; unavailable is NOT an empty queue.
   function mockMenu(role, destinations, caps = {}) {
     const allowed = new Set(destinations);
-    if(role==='market_operator')return [['post','Mon marché','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['economy','Atelier économique','eco'],['commerce','Commerce & clients','commerce'],['finance','Finance & caisse','cash'],['customs','Retenues douanières','shipping']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
+    if(role==='market_operator')return [['post','Mon marché','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['economy','Atelier économique','eco'],['commerce','Commerce & clients','commerce'],['finance','Finance & caisse','cash'],['customs','Douane','shipping']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='admin')return [['post','Pilotage global','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['commerce','Commerce','commerce'],['finance','Finance & économie',allowed.has('eco')?'eco':'cash'],['markets','Marchés','markets']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='agent_relais')return [
       ['post','Comptoir client','relay-tracking'],

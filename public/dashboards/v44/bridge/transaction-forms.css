@@ -1541,6 +1541,6 @@ dialog.v44-geste{width:min(1000px,calc(100vw - 24px));max-height:calc(100dvh - 2
 
 /* Changer de compte : visible à toutes les largeurs. */
 body > header > [data-v44-logout]{
-  flex:none;min-height:36px;padding:0 12px;border:1px solid #cbd5e1;border-radius:8px;
+  flex:none;min-height:44px;padding:0 12px;border:1px solid #cbd5e1;border-radius:8px;
   background:#fff;color:#0f172a;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;
 }

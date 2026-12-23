@@ -26,7 +26,8 @@ const STAGES = Object.freeze(['hub_ready','handed_over','forwarder_received','in
 const STAGE_ROLES = Object.freeze({
   handed_over:['admin','agent_hub'],forwarder_received:['admin','agent_transitaire'],
   in_transit:['admin','agent_transitaire'],arrived:['admin','agent_transitaire'],
-  customs_released:['admin'],local_delivery:['admin','agent_hub'],relay_received:['agent_relais'],
+  // Responsable de marché : capability customs.clear prouvée par la route sur le marché du dossier.
+  customs_released:['admin','market_operator'],local_delivery:['admin','agent_hub','market_operator'],relay_received:['agent_relais'],
 });
 const FEE_TYPES = Object.freeze(['handling','storage','forwarder','local_tax','exceptional','other','local_transport']);
 class JourneyError extends Error {
@@ -282,7 +283,7 @@ async function recordFreight(market,actor,reference,body={},database=db){
   });
 }
 async function linkCustoms(market,actor,reference,body={},database=db){
-  marketOk(market);actorOk(actor,['admin']);
+  marketOk(market);actorOk(actor,['admin','market_operator']);
   const customsRef=ref(body.customs_reference,'customs_reference');
   const proof=str(body.proof_ref,'proof_ref',240);
   return transact(database,async client=>{
@@ -314,7 +315,7 @@ async function linkCustoms(market,actor,reference,body={},database=db){
 // The canonical Hub flow declares the customs amount against its shipment dossier.
 // Unlike the legacy parcel-based declaration, it does not write item allocations.
 async function declareCustoms(market,actor,reference,body={},database=db){
-  marketOk(market);actorOk(actor,['admin']);
+  marketOk(market);actorOk(actor,['admin','market_operator']);
   const amount=number(body.amount_kmf,'amount_kmf');
   if(amount===null)fail(400,'JOURNEY_CUSTOMS_AMOUNT_REQUIRED','Droits/taxes connus requis : zéro confirmé accepté');
   const proof=str(body.proof_ref,'proof_ref',240);
