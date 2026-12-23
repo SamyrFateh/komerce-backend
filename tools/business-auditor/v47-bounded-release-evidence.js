@@ -164,10 +164,11 @@ function evaluate({audit,ledger,census,stock,relay,g3,inventory,multi,diff,insta
   fail('all independent evidence must refer to the same 40-hex SHA');
  const g2=verifyExact({audit,ledger,stock,relay,census,sha});
  const calibrated=benchmark(audit);
- const durable=calibrated.truthSet.revision==='DURABLE_PAYPAL_V1';
+ // Known violations left per frozen corpus revision; a repaired defect moves to its own healthy ID.
+ const known={HISTORICAL_V22:3,DURABLE_PAYPAL_V1:2,DURABLE_PAYPAL_PARCEL_REASSIGN_V1:1}[calibrated.truthSet.revision];
  if(calibrated.calibrationGate!=='PASS'||
-   calibrated.calibration.truePositive!==(durable?2:3)||
-   calibrated.calibration.trueNegative!==(durable?10:9))
+   calibrated.calibration.truePositive!==known||
+   calibrated.calibration.trueNegative!==12-known)
   fail('G1 canonical physical witness corpus regression');
  if(!acceptsG3(g3,sha))fail('G3 independent generated inventory owner proof missing');
  const inventoryProof=verifyInventory(inventory,sha);

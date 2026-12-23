@@ -133,3 +133,32 @@ describe('assertSameMarket (garde canonique exportée, lecture seule)', () => {
     await expect(assertSameMarket(e, { order_id: 'o1' }, 'o2')).rejects.toMatchObject({ code: 'MARKET_UNKNOWN', status: 409 });
   });
 });
+
+describe('releaseCancelledMemberships — refus avant toute écriture', () => {
+  const { releaseCancelledMemberships } = require('../../services/parcel-item-mutation-service');
+  const line = { id: 'pi-1', order_item_id: 'oi-1', product_id: 'p-1', parcel_id: 'old', quantity: 1, qty_shipped: 0, qty_received: 0, qty_collected: 0, parcel_type: 'standard', parcel_reference: 'KOM-1' };
+  const executor = (rows, deleted = rows.length) => ({ query: jest.fn(async sql => (/^\s*SELECT/.test(sql) ? { rows } : { rows: [], rowCount: deleted })) });
+  const args = { orderItemIds: ['oi-1'], toParcelId: 'new', actorId: 'u-1' };
+
+  test.each([
+    ['reliquat remboursé', { parcel_type: 'backorder' }, 'PARCEL_LINE_REFUNDED_NOT_REASSIGNABLE'],
+    ['article expédié', { qty_shipped: 1 }, 'PARCEL_LINE_ALREADY_SHIPPED'],
+    ['article remis', { qty_collected: 1 }, 'PARCEL_LINE_ALREADY_SHIPPED'],
+  ])('%s', async (_name, change, code) => {
+    const db = executor([line, { ...line, id: 'pi-2', ...change }]);
+    await expect(releaseCancelledMemberships(db, args)).rejects.toMatchObject({ code, status: 409 });
+    expect(db.query).toHaveBeenCalledTimes(1);
+  });
+
+  test('suppression partielle : erreur, aucune trace mensongère', async () => {
+    const db = executor([line], 0);
+    await expect(releaseCancelledMemberships(db, args)).rejects.toMatchObject({ code: 'PARCEL_ITEM_NOT_RELEASED' });
+    expect(db.query.mock.calls.some(([sql]) => /parcel_events/.test(sql))).toBe(false);
+  });
+
+  test('aucune ligne annulée : aucun effet', async () => {
+    const db = executor([]);
+    await expect(releaseCancelledMemberships(db, args)).resolves.toEqual([]);
+    expect(db.query).toHaveBeenCalledTimes(1);
+  });
+});

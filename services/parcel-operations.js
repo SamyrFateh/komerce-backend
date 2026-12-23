@@ -68,7 +68,7 @@ const {
   checkParcelCancellable,
   validateParcelTransition,
 } = require('./parcel-guards');
-const { insertNewParcelLine } = require('./parcel-item-mutation-service');
+const { insertNewParcelLine, releaseCancelledMemberships } = require('./parcel-item-mutation-service');
 const { assertParcelTransitionAllowed } = require('./parcel-transition-guard');
 
 const log = require('../utils/logger').child({ module: 'parcel-operations' });
@@ -219,6 +219,7 @@ async function partialShip(orderId, body, user) {
       [psId, orderId, psRef, order.relais_id, user.id, notes || null]
     );
 
+    await releaseCancelledMemberships(client, { orderItemIds: [...availItemIds], toParcelId: psId, actorId: user.id });
     const psItems = [];
     for (const ai of available_items) {
       const original = allItems.find(oi => oi.id === ai.order_item_id);
@@ -261,6 +262,7 @@ async function partialShip(orderId, body, user) {
         [boId, orderId, boRef, order.relais_id, user.id, backorderMaxDays]
       );
 
+      await releaseCancelledMemberships(client, { orderItemIds: allBackorderItems.map(i => i.id), toParcelId: boId, actorId: user.id });
       for (const boi of allBackorderItems) {
         const piId = crypto.randomUUID();
         await insertNewParcelLine(client, {

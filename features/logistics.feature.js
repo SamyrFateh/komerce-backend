@@ -361,6 +361,7 @@ module.exports = {
       'tests/e2e-api/logistics.order-coverage-rc2.e2e.test.js',
       'tests/unit/parcel-operations.test.js',
       'tests/unit/parcel-item-mutation-service.test.js',
+      'tests/integration/parcel-reassignment-after-cancellation-postgres.test.js',
       'tests/unit/parcel-mutation-service.test.js',
       'tests/unit/parcel-order-membership.test.js',
       'tests/e2e-api/hub-multi-order-parcels.e2e.test.js',
@@ -579,6 +580,7 @@ module.exports = {
       { fn: 'getOwnedRelais', file: 'services/relais-mutation-service.js' },
       { fn: 'detachUserFromScans', file: 'services/scan-write-service.js' },
       { fn: 'assignParcelItem', file: 'services/parcel-item-mutation-service.js' },
+      { fn: 'releaseCancelledMemberships', file: 'services/parcel-item-mutation-service.js' },
       { fn: 'addParcelItem', file: 'services/parcel-item-mutation-service.js' },
       { fn: 'removeParcelItem', file: 'services/parcel-item-mutation-service.js' },
       { fn: 'addParcelItemTraced', file: 'services/parcel-item-mutation-service.js' },
@@ -639,6 +641,8 @@ module.exports = {
   authority: 'backend-core — logistics possède la vérité physique et la custody ; scan-engine.js reste autorité de la machine de scan colis legacy, hub-physical-identity.js possède HUB-001 sans jamais réassigner les vérités Purchasing/Orders/Market',
 
   invariants: [
+    { statement: 'un colis annulé libère ses articles : réaffectation vers un seul colis actif, atomique et tracée sur les deux colis ; jamais un article remboursé (reliquat annulé), déjà expédié ou couvert par un colis actif',
+      test: 'tests/integration/parcel-reassignment-after-cancellation-postgres.test.js' },
     { statement: 'Un terminal en mode essai ne peut appeler aucun writer métier ; les étiquettes sont résolues dans le marché actif et, pour le relais, dans son rattachement et sa capability execution.parcel.receive. Admin inspecte les QR opaques ou alias de tous marchés actifs sans marché fourni et ne peut jamais appeler un writer. Le terminal ne possède aucun accès aux paiements.',
       test: 'tests/unit/scan-terminal-route.test.js' },
     { statement: 'Une commande IMPORT payée dont le fournisseur n est pas identifié ou dont les lignes d achat ne couvrent pas la quantité reste visible dans le dossier et le tableau global Hub comme sourcing requis ; les quantités à sourcer proviennent des lignes d achat effectives, jamais du stock ni de preuves physiques inventées. La reprise manuelle passe uniquement par le propriétaire purchasing.',

@@ -110,3 +110,17 @@ test('current durable owner recipes are distinct from historical finance counter
  assert.equal(r.selected[2].expect,'PASS_WITH_EVIDENCE');
  assert.equal(r.retired.length,0);
 });
+
+test('repaired parcel recipe is chosen only while every owner guard is present in source',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const {parcelReassignmentEvidence}=require('./v29-metadata-selector');
+ const caller='services/auto-parcel.js',owner='services/parcel-item-mutation-service.js';
+ const files=Object.fromEntries([caller,owner].map(f=>[f,fs.readFileSync(path.join(__dirname,'../..',f),'utf8')]));
+ const read=f=>files[f],evidence=parcelReassignmentEvidence([caller,owner],read);
+ assert.ok(evidence.callerHash&&evidence.ownerHash);
+ const ids=e=>scenarioEvidence(inventory(),{...source(),rank:[]},{domains:['logistics'],parcelReassignment:e}).selected.map(x=>x.id);
+ assert.deepEqual(ids(evidence),['LOG-PARCEL-NOMINAL','LOG-PARCEL-CANCELLED-REASSIGNED']);
+ assert.deepEqual(ids(null),['LOG-PARCEL-NOMINAL','LOG-PARCEL-CANCELLED']);
+ for(const guard of ['PARCEL_LINE_REFUNDED_NOT_REASSIGNABLE','PARCEL_LINE_ALREADY_SHIPPED','FOR UPDATE OF pi, p'])
+  assert.equal(parcelReassignmentEvidence([caller,owner],f=>files[f].replaceAll(guard,'')),null);
+});

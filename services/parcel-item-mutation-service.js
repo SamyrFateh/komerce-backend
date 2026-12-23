@@ -9,7 +9,7 @@
  * @depends       none
  * @depends-note  executor fourni par l'appelant
  * @used-by       routes/hub-dashboard.js, routes/parcels.js, services/auto-parcel.js, services/inventory-service.js, services/parcel-auto-create-service.js, services/parcel-operations.js
- * @db-read       order_items, orders, parcels
+ * @db-read       order_items, orders, parcel_items, parcels
  * @db-write      parcel_events, parcel_items
  * @db-txn        caller_transaction_preserved
  * @doctrine      writer_not_owner_boundary
@@ -84,6 +84,59 @@ async function addParcelItem(executor, {
   );
 
   return row || null;
+}
+
+/**
+ * Libère les lignes restées dans un colis ANNULÉ pour permettre leur réaffectation.
+ *
+ * Un colis annulé ne couvre plus rien, mais unique_order_item_per_parcel conserve sa ligne et
+ * bloquerait toute nouvelle affectation. La ligne quitte le colis annulé ; son contenu exact
+ * (quantités comprises) est figé dans parcel_events des deux colis, dans la même transaction.
+ *
+ * Refusé, sans rien modifier :
+ *  - reliquat annulé (`backorder`) : cancelBackorder a remboursé le client et rendu le stock ;
+ *  - article déjà expédié, reçu au relais ou remis : il n'est plus au Hub.
+ * Un article d'un colis actif n'est jamais lu ici : la double affectation active reste impossible.
+ */
+async function releaseCancelledMemberships(executor, { orderItemIds, toParcelId, actorId = null }) {
+  assertExecutor(executor);
+  if (!orderItemIds.length) return [];
+  const { rows } = await executor.query(
+    `SELECT pi.*, p.reference AS parcel_reference, p.type AS parcel_type, p.cancel_reason
+       FROM parcel_items pi JOIN parcels p ON p.id = pi.parcel_id
+      WHERE pi.order_item_id = ANY($1::uuid[]) AND p.status = 'cancelled' AND p.id <> $2
+      ORDER BY pi.id
+        FOR UPDATE OF pi, p`,
+    [orderItemIds, toParcelId]
+  );
+  for (const line of rows) {
+    if (line.parcel_type === 'backorder') {
+      throw mutationError('PARCEL_LINE_REFUNDED_NOT_REASSIGNABLE', 409,
+        `Article du reliquat annulé ${line.parcel_reference} : déjà remboursé, réaffectation interdite`);
+    }
+    if (Number(line.qty_shipped) > 0 || Number(line.qty_received) > 0 || Number(line.qty_collected) > 0) {
+      throw mutationError('PARCEL_LINE_ALREADY_SHIPPED', 409,
+        `Article du colis annulé ${line.parcel_reference} déjà expédié : réaffectation interdite sans retour au Hub`);
+    }
+  }
+  if (!rows.length) return rows;
+
+  const { rowCount } = await executor.query('DELETE FROM parcel_items WHERE id = ANY($1::uuid[])', [rows.map(line => line.id)]);
+  if (rowCount !== rows.length) {
+    throw mutationError('PARCEL_ITEM_NOT_RELEASED', 409, 'Libération incomplète du colis annulé : réaffectation refusée');
+  }
+  for (const { parcel_reference: reference, parcel_type: _type, cancel_reason: cancelReason, ...line } of rows) {
+    const metadata = {
+      order_item_id: line.order_item_id, product_id: line.product_id, quantity: line.quantity,
+      from_parcel_id: line.parcel_id, from_parcel_reference: reference, to_parcel_id: toParcelId,
+      reason: 'parcel_cancelled', parcel_cancel_reason: cancelReason || null, released_line: line,
+    };
+    await traceItemEvent(executor, { parcelId: line.parcel_id, eventType: 'item_reassigned_out', actorId,
+      notes: `Article ${line.order_item_id} libéré du colis annulé`, metadata });
+    await traceItemEvent(executor, { parcelId: toParcelId, eventType: 'item_reassigned_in', actorId,
+      notes: `Article ${line.order_item_id} ← colis annulé ${reference}`, metadata });
+  }
+  return rows;
 }
 
 /**
@@ -223,13 +276,16 @@ async function addParcelItemTraced(executor, { parcelId, orderItemId, quantity, 
   }
 
   const { rows: [existing] } = await executor.query(
-    `SELECT pi.parcel_id FROM parcel_items pi JOIN parcels p ON p.id = pi.parcel_id
+    `SELECT pi.parcel_id, p.status FROM parcel_items pi JOIN parcels p ON p.id = pi.parcel_id
      WHERE pi.order_item_id = $1`, [orderItemId]
   );
   if (existing) {
     if (existing.parcel_id === parcel.id) return { row: null, order_id: item.order_id, already_assigned: true };
-    throw mutationError('ITEM_ALREADY_IN_OTHER_PARCEL', 409,
-      'Article déjà affecté à un autre colis : utiliser la réaffectation tracée');
+    if (existing.status !== 'cancelled') {
+      throw mutationError('ITEM_ALREADY_IN_OTHER_PARCEL', 409,
+        'Article déjà affecté à un autre colis : utiliser la réaffectation tracée');
+    }
+    await releaseCancelledMemberships(executor, { orderItemIds: [orderItemId], toParcelId: parcel.id, actorId });
   }
 
   const row = await addParcelItem(executor, { parcelId: parcel.id, orderItemId, productId: item.product_id, quantity: qty });
@@ -300,7 +356,7 @@ async function reassignParcelItem(executor, { fromParcelId, toParcelId, orderIte
 
 module.exports = {
   insertNewParcelLine,
-  assertSameMarket,
+  releaseCancelledMemberships,
   assignParcelItem,
   addParcelItem,
   removeParcelItem,

@@ -102,6 +102,11 @@ async function main(){
    if(mode==='RECONCILE_RESULT'&&ownerInserted===0&&after.activeCount===1)
     response.already_assigned=true;
   }
+  // Read back the durable trace from the second connection, never from the owner's response.
+  const {rows:trace}=await other.query(
+   "SELECT parcel_id,event_type,metadata FROM parcel_events WHERE parcel_id=ANY($1::uuid[]) AND event_type LIKE 'item_reassigned%' ORDER BY event_type",
+   [[x.openParcel,x.cancelledParcel]]);
+  const {rows:[oldParcel]}=await other.query('SELECT status FROM parcels WHERE id=$1',[x.cancelledParcel]);
   const {rows:uniqueKeys}=await other.query(
    "SELECT indexname,indexdef FROM pg_indexes WHERE tablename='parcel_items' AND indexdef ILIKE '%UNIQUE%' ORDER BY indexname");
   console.log('BUSINESS_AUDIT_V27_PHYSICAL '+JSON.stringify({
@@ -109,6 +114,10 @@ async function main(){
    injectedBeforeOwnerInsert:injected,fixture:{itemCount:1,rail:'IMPORT',received:1},
    sourceResponse:actual,response,before,after,ownerInserted,
    ownerInsertCalls,physicalRows,
+   cancelledParcelStatusAfter:oldParcel?.status||null,
+   reassignmentTrace:trace.map(e=>({type:e.event_type,parcelId:e.parcel_id,
+    from:e.metadata?.from_parcel_id,to:e.metadata?.to_parcel_id,reason:e.metadata?.reason,
+    releasedQuantity:e.metadata?.released_line?.quantity})),
    actualIndexes:uniqueKeys.map(z=>({name:z.indexname,definition:z.indexdef})),
    noProductionTouch:true,authMiddlewareExecuted:false}));
  }finally{owner.release();other.release();await pool.end()}
