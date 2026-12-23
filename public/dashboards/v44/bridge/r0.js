@@ -95,6 +95,28 @@
     document.getElementById('period').hidden = true;
     document.getElementById('exception-shortcut').hidden = true;
     document.querySelectorAll('.km-context-links').forEach(element => element.remove());
+    mountLogout(header);
+  }
+
+  function mountLogout(header) {
+    if (header.querySelector('[data-v44-logout]')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.v44Logout = '';
+    button.textContent = 'Déconnexion';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+        if (!response.ok) throw new Error('logout');
+        window.location.replace('/login.html');
+      } catch {
+        // La session reste ouverte : le dire plutôt que d'afficher la page de connexion.
+        button.disabled = false;
+        button.textContent = 'Échec, réessayer';
+      }
+    });
+    header.append(button);
   }
 
   async function connectSession() {

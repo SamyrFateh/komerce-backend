@@ -18,8 +18,10 @@ Total output lines: 292
 - **Agents (accord propriétaire) :** relais, Hub et transitaire suivent une commande par sa référence. Lecture `GET /api/guided-journey/orders/:reference` : comptes et étapes seulement, règle de lecture existante. Visa, règlement, KOMBOX, transport et douane sont maintenant constatés ; le circuit est lu dans la commande.
 - **ECO :** sur un marché ouvert, ECO.09 à ECO.11 sont « si besoin » et sortent du décompte (accord propriétaire).
 - **Voir le geste (accord propriétaire) :** 24 images d'écrans réels, prises par le pilote sur commande fictive (`images-gestes.cjs`), et fil « Ce qui vient de se passer » : heure, métier, fait, conséquence. Tableau Hub du responsable corrigé : un achat reçu n'est plus « PO à transmettre ».
-- **Limites :** contexte gardé dans le navigateur ; staging non joué.
-- **Prochaine action :** recette partenaire sur staging, après contrôle des comptes.
+- **Staging (accord propriétaire) :** relais et espèces actifs, comptes relais de recette CM et CG présents (#5653), stock local +10 par l'écran officiel (CM KPR-000166 : 20 ; CG KPR-000235 : 14 ; #5881, #5882).
+- **Déconnexion :** bouton rétabli dans l'en-tête V44 (branche `claude/v44-deconnexion`), oublié depuis l'ancien back-office.
+- **Limites :** contexte gardé dans le navigateur ; commande de staging non jouée.
+- **Prochaine action :** fusion du bouton sur ordre du propriétaire, puis recette partenaire « Stock local ».
 
 ## Boutique mobile : ajout au panier, retour, favoris — 23/12/2026 (Opus)
 
