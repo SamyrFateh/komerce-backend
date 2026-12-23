@@ -63,3 +63,16 @@ test('guide uses canonical logo and light header',()=>{
  expect(html).toContain('src="/images/Logo_Komerce.png"');
  expect(html).toContain('header{background:#fff;color:#102143');
 });
+
+test('chaque script chargé par la page est réellement servi par le garde statique',()=>{
+ const page=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../public/dashboards/v44/bridge/commande-360.html'),'utf8');
+ const scripts=[...page.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);expect(scripts).toContain('/dashboards/v44/bridge/commande-360.js');
+ jest.isolateModules(()=>{
+  jest.doMock('../../bootstrap/v44-front',()=>({v44Enabled:()=>true}));
+  const {internalStaticGuard}=require('../../middleware/internal-static-guard');
+  const served=path=>{const next=jest.fn(),res={status:jest.fn(()=>res),end:jest.fn()};internalStaticGuard({method:'GET',path},res,next);return next.mock.calls.length===1;};
+  for(const path of scripts)expect([path,served(path)]).toEqual([path,true]);
+  expect(served('/dashboards/v44/bridge/inconnu.js')).toBe(false);
+ });
+ jest.dontMock('../../bootstrap/v44-front');
+});
