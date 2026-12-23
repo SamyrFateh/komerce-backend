@@ -1464,6 +1464,24 @@ body.v44-post-shell > #nav > [data-v44-post-sidebar] {top:var(--km-shell-rendere
 }
 @media(max-width:999px){ [data-v44-manager-assistant] { top:auto;left:0;width:auto;height:52vh;border-left:0;border-top:1px solid var(--km-color-line,#dfe5ec); } body.v44-assistant-open { padding-bottom:52vh; } }
 
+/* V44 light finish: shared sidebar, no role or destination changes. */
+body.v44-post-shell > #nav > [data-v44-post-sidebar]{background:#fff;border-right:1px solid #dfe7f2;box-shadow:3px 0 16px #10214306;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-sidebar-identity]{background:#f0f5fc;border:1px solid #e4ebf5;border-radius:12px;padding:12px;margin:0 0 12px;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group]{margin-bottom:5px;border-radius:10px;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-direction-group][open]{background:#f8fbff;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-direction-links]{padding:2px 4px 6px 15px;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] button{border-radius:8px;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-partner-journeys]{background:#fff;border-radius:12px;padding:10px;margin-block:8px;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-order360]{background:#fff0e5;color:#9a3412;border:1px solid #fbd4b8;border-radius:9px;min-height:44px;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] a[data-v44-order360]:hover{background:#ffe5d1;color:#9a3412;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-sidebar-guides]>summary{border-radius:8px;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] details[data-v44-sidebar-guides]>summary:hover{background:#f0f5fc;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-authorized-access]{border-color:#dfe7f2;}
+body.v44-post-shell > #nav > [data-v44-post-sidebar] [data-v44-authorized-access]>summary{color:#536781;}
+
+/* Static section headings only; disclosure controls retain their own styling. */
+body.v44-post-shell > #nav > [data-v44-post-sidebar] div.v44-post-sidebar-title{font-weight:700;color:#102143;}
+
 /* Certification Chromium : cibles d'action à 40 px sur ordinateur, 44 px sur mobile. */
 body.v44-post-shell > header select { min-height:40px; }
 .v44-physical-dossier summary { min-height:40px; align-content:center; }

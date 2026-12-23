@@ -28,7 +28,7 @@ jobs:
     if: >-
       github.repository == 'SamyrFateh/komerce-backend' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && inputs.roles != 'guided-preflight' && !startsWith(inputs.roles, 'guided-recipe-')) ||
       (github.event.issue.user.login == github.repository_owner &&
       github.event.issue.title == '[staging-op] v44-mobile-readonly'))
     runs-on: ubuntu-24.04
@@ -516,18 +516,29 @@ jobs:
   guided_preflight:
     if: >-
       github.repository == 'SamyrFateh/komerce-backend' &&
-      github.ref == 'refs/heads/gpt/recette-guidee-staging-5835' &&
-      (github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' &&
-      (inputs.roles == 'guided-preflight' || startsWith(inputs.roles, 'guided-recipe-'))))
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.roles == 'guided-preflight' || startsWith(inputs.roles, 'guided-recipe-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - name: Check exact candidate
-        env:
-          EXPECTED: ${{ inputs.runtime_sha || github.sha }}
-        run: test "$EXPECTED" = "$GITHUB_SHA"
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify and checkout deployed main ancestor
+        env:
+          EXPECTED: ${{ inputs.runtime_sha }}
+          SCOPE: ${{ inputs.roles }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$SCOPE" =~ ^(guided-preflight|guided-recipe-(KM|CM|CG)-(admin|market_operator))$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$EXPECTED" "$GITHUB_SHA"
+          git checkout --detach "$EXPECTED"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -540,13 +551,29 @@ jobs:
     needs: guided_preflight
     if: >-
       github.repository == 'SamyrFateh/komerce-backend' &&
-      github.ref == 'refs/heads/gpt/recette-guidee-staging-5835' &&
+      github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' &&
       startsWith(inputs.roles, 'guided-recipe-')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify and checkout deployed main ancestor
+        env:
+          EXPECTED: ${{ inputs.runtime_sha }}
+          SCOPE: ${{ inputs.roles }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$SCOPE" =~ ^(guided-preflight|guided-recipe-(KM|CM|CG)-(admin|market_operator))$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$EXPECTED" "$GITHUB_SHA"
+          git checkout --detach "$EXPECTED"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -570,7 +597,20 @@ jobs:
           E2E_MARKET_OPERATOR_CM_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_CM_PASSWORD }}
           E2E_MARKET_OPERATOR_CG_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_CG_EMAIL }}
           E2E_MARKET_OPERATOR_CG_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_CG_PASSWORD }}
-        run: node scripts/recette/v44-guided-recipe-staging-audit.js
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_DEPLOY_SHA"
+          node <<'JS'
+          const {execFileSync}=require('node:child_process');
+          const sha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+          if(sha!==process.env.EXPECTED_DEPLOY_SHA)throw Error('CHECKOUT_SHA_DRIFT');
+          // Legacy auditor expects GITHUB_SHA to identify its source checkout.
+          // Adapt only its explicit environment argument; preserve the real Actions context.
+          require('./scripts/recette/v44-guided-recipe-staging-audit').run({...process.env,GITHUB_SHA:sha}).then(result=>{
+            console.log(JSON.stringify(result));
+            if(result.verdict!=='PASS_SCOPED_CONTROLS')process.exitCode=1;
+          }).catch(()=>{console.error('STAGING_GUIDE_REFUSED_OR_FAILED');process.exitCode=1;});
+          JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
