@@ -7024,7 +7024,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 357,
+            "count": 358,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8679,6 +8679,11 @@
               {
                 "declared": "dashboards/v43/v43.css",
                 "resolvedPath": "public/dashboards/v43/v43.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/commande-360.html",
+                "resolvedPath": "public/dashboards/v44/bridge/commande-360.html",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10804,7 +10809,7 @@
             ]
           }
         },
-        "totalFiles": 750,
+        "totalFiles": 751,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
