@@ -89,3 +89,12 @@ test('entrée prix restaurée seulement pour acteur capable et contexte courant'
  expect(await mount(caps,1,'CM')).not.toHaveBeenCalled();
  expect(await mount(caps,1,'KM',true)).not.toHaveBeenCalled();
 });
+
+test('rattachement fournisseur : routes existantes, aucune ligne réécrite, relecture obligatoire',()=>{
+ const boot=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../scripts/v43-front/catalog/catalog-boot.js'),'utf8'),part=boot.slice(boot.indexOf("'Rattachement fournisseur'")-1200,boot.indexOf('Rattachement enregistré et relu.'));
+ expect(part).toContain('if(before&&(!mapped||bare))');
+ expect(part).toContain('fresh.skus.some(x=>x.id===bare.id&&!x.sku)');
+ expect(part).toContain('!fresh.suppliers.some(s=>s.matching_product_supplier_id)');
+ expect(part.indexOf('const after=await links()')).toBeGreaterThan(part.indexOf("'/map'"));
+ expect(part).toContain('Rattachement non confirmé par la relecture');
+});

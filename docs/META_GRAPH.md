@@ -1,19 +1,19 @@
 # Méta-graphe des coutures — les 3 territoires
 
 > ⚠️ Généré par `scripts/gen-meta-graph.js`. Ne pas éditer à la main.
-> Régénéré le 2026-12-23T00:40:20.676Z.
+> Régénéré le 2026-12-23T11:24:33.891Z.
 > Clé de voûte : le contrat OpenAPI. Chaque endpoint consommé est remonté
 > jusqu'à sa route backend → services → tables (`x-route-file`).
 
 ## Sources cousues
 
-- Backend : **2540** nœuds · Contrat : **925** endpoints
+- Backend : **2539** nœuds · Contrat : **926** endpoints
 - Boutique : **107** modules, 72 endpoints
 - Dashboards : **35** modules, 99 arêtes d'appel
 
 ## Synthèse des coutures
 
-- Endpoints consommés par au moins un front : **214**
+- Endpoints consommés par au moins un front : **215**
 - 🔗 Endpoints **partagés** (boutique + dashboards) : **5** — rayon de casse amplifié
 - 🔴 Coutures **fantômes** (front → hors contrat) : **0**
 - ⚠️ Tables touchées par **les deux** fronts : **28**
@@ -26,7 +26,7 @@
 | `/api/auth/me` | `routes/auth.js` | b-checkout, b-greeting, b-komerce, komerce-api | canonical/js/app.js, canonical/js/finance-journal-workspace.js, canonical/js/market-catalog.js, canonical/js/standalone-shell-bootstrap-v4.js, canonical/js/team-invite.js | `credential_action_tokens`, `loyalty_tiers`, `users`, `revoked_tokens` |
 | `/api/orders` | `routes/orders/create.js` | b-checkout, b-tracking, komerce-api | OrdersLogisticsView, ProblemsView | `finance_config` |
 | `/api/products` | `routes/products.js` | komerce-api | EconomicFlowView, PricingStrategyView | `product_skus`, `product_variants`, `products` |
-| `/api/purchasing/suppliers` | `routes/purchasing.js` | komerce-api | canonical/js/operations-workspace.js, canonical/js/purchasing-workspace.js | `orders`, `product_suppliers`, `purchase_orders`, `suppliers`, `supplier_execution_payments`, `supplier_payment_settlements` |
+| `/api/purchasing/suppliers` | `routes/purchasing.js` | komerce-api | canonical/js/operations-workspace.js, canonical/js/purchasing-workspace.js, canonical/js/sourcing-workspace.js | `orders`, `product_suppliers`, `purchase_orders`, `suppliers`, `supplier_execution_payments`, `supplier_payment_settlements` |
 
 ## 3. Tables à rayon de casse maximal (lues/écrites pour les 2 fronts)
 
@@ -43,21 +43,21 @@
 | `markets` | 17 | 7 | 28 |
 | `membership_capabilities` | 9 | 1 | 26 |
 | `order_items` | 12 | 3 | 11 |
-| `orders` | 29 | 9 | 22 |
+| `orders` | 29 | 9 | 23 |
 | `parcel_items` | 7 | 1 | 8 |
 | `parcels` | 13 | 2 | 15 |
 | `product_skus` | 1 | 1 | 2 |
-| `product_suppliers` | 3 | 1 | 6 |
+| `product_suppliers` | 3 | 1 | 7 |
 | `product_variants` | 1 | 1 | 2 |
 | `products` | 16 | 4 | 17 |
-| `purchase_orders` | 5 | 1 | 8 |
+| `purchase_orders` | 5 | 1 | 9 |
 | `relais` | 16 | 8 | 10 |
 | `revoked_tokens` | 1 | 4 | 6 |
 | `scan_events` | 3 | 1 | 3 |
 | `scans` | 1 | 1 | 1 |
-| `supplier_execution_payments` | 3 | 1 | 8 |
-| `supplier_payment_settlements` | 1 | 1 | 5 |
-| `suppliers` | 2 | 1 | 6 |
+| `supplier_execution_payments` | 3 | 1 | 9 |
+| `supplier_payment_settlements` | 1 | 1 | 6 |
+| `suppliers` | 2 | 1 | 7 |
 | `transaction_documents` | 2 | 2 | 1 |
 | `users` | 21 | 12 | 21 |
 
@@ -82,7 +82,7 @@ graph TD
   DASH((dashboards)) -->|2| ep__api_products
   ep__api_purchasing_suppliers["/api/purchasing/suppliers"] --> rt_routes_purchasing_js["routes/purchasing.js"]
   BTQ((boutique)) -->|1| ep__api_purchasing_suppliers
-  DASH((dashboards)) -->|2| ep__api_purchasing_suppliers
+  DASH((dashboards)) -->|3| ep__api_purchasing_suppliers
   classDef phantom fill:#fdd,stroke:#c00;
 ```
 

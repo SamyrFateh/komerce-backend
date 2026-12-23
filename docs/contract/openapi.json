@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 0,
-    "total_routes": 925,
+    "total_routes": 926,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -50887,6 +50887,53 @@
                     },
                     "can_manage": {
                       "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/markets/{marketCode}/local-stock/products": {
+      "get": {
+        "summary": "GET /api/markets/{marketCode}/local-stock/products",
+        "x-route-file": "routes/market-local-stock.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "market": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "products": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "more": {
+                      "type": "string",
+                      "x-observed": true
                     }
                   }
                 }

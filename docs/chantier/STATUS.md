@@ -10,6 +10,15 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Écrans V44 : Sourcing, stock local, zones tactiles — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Branche `opus/v44-derniers-ecarts`. Écrans seulement, plus une lecture `GET …/:marketCode/local-stock/products` sous les droits existants.
+- **Sourcing :** import d'un produit champ par champ, création du fournisseur local (administration), famille de calcul et classement boutique depuis « Sourcing & import » ; rattachement fournisseur sur la fiche Catalogue. Chaîne complète jouée à l'écran une fois sur clone local (KPR-000103), jusqu'à l'approbation de l'offre ; restent le prix et l'exposition, propres au marché.
+- **Stock local :** recherche par nom, référence ou SKU. Tests unitaires seulement ; écran réel NON PROUVÉ.
+- **Boutique :** zones tactiles agrandies, 27/27 sur clone avant les derniers écrans Sourcing.
+- **Suspendu :** pilote de certification et installation P16, la recette étant en cours de refonte par le propriétaire.
+- **Prochaine action :** revue et fusion sur ordre nominatif du propriétaire.
+
 ## Certification Chromium V44 — 23/12/2026 (Opus)
 
 **Responsable : Opus.** Mandat propriétaire. Branche `opus/v44-chromium-certification`, périmètre `scripts/recette/local/c04-guided/`. Base locale P16 seulement.

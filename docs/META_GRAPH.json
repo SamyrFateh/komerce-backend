@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T01:12:18.820Z",
+  "generatedAt": "2026-12-23T11:24:33.891Z",
   "sources": {
     "backend": {
       "nodes": 2539
@@ -11,14 +11,14 @@
     "dashboards": {
       "modules": 35,
       "callEdges": 99,
-      "canonicalEdges": 393
+      "canonicalEdges": 401
     },
     "contract": {
-      "endpoints": 925
+      "endpoints": 926
     }
   },
   "summary": {
-    "endpointsConsumed": 214,
+    "endpointsConsumed": 215,
     "sharedEndpoints": 5,
     "phantomSeams": 0,
     "sharedTables": 28
@@ -919,7 +919,8 @@
       ],
       "dashboards": [
         "canonical/js/operations-workspace.js",
-        "canonical/js/purchasing-workspace.js"
+        "canonical/js/purchasing-workspace.js",
+        "canonical/js/sourcing-workspace.js"
       ],
       "inContract": true,
       "status": "UNKNOWN",
@@ -2089,7 +2090,8 @@
     "/api/admin/workspaces/sourcing/candidates/{id}/category-options": {
       "boutique": [],
       "dashboards": [
-        "canonical/js/catalog-workspace.js"
+        "canonical/js/catalog-workspace.js",
+        "canonical/js/sourcing-workspace.js"
       ],
       "inContract": true,
       "status": "UNKNOWN",
@@ -3092,6 +3094,19 @@
       "dashboards": [
         "canonical/js/market-local-offer.js",
         "canonical/js/pricing-economic-cockpit.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-local-stock.js",
+      "services": [
+        "services/market-delegation-local-stock-service.js"
+      ],
+      "tables": []
+    },
+    "/api/markets/{id}/local-stock/products": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-local-offer.js"
       ],
       "inContract": true,
       "status": "UNKNOWN",
@@ -4964,6 +4979,7 @@
         "canonical/js/pricing-economic-cockpit.js",
         "canonical/js/purchasing-workspace.js",
         "canonical/js/relay-live.js",
+        "canonical/js/sourcing-workspace.js",
         "canonical/js/supplier-360.js",
         "canonical/js/unsold-workspace.js"
       ]
@@ -5493,6 +5509,7 @@
         "canonical/js/hub-workstation.js",
         "canonical/js/operations-workspace.js",
         "canonical/js/purchasing-workspace.js",
+        "canonical/js/sourcing-workspace.js",
         "canonical/js/supplier-360.js"
       ]
     },
@@ -5515,6 +5532,7 @@
         "canonical/js/operations-workspace.js",
         "canonical/js/order-360.js",
         "canonical/js/purchasing-workspace.js",
+        "canonical/js/sourcing-workspace.js",
         "canonical/js/supplier-360.js"
       ]
     },
@@ -5585,6 +5603,7 @@
         "canonical/js/hub-workstation.js",
         "canonical/js/operations-workspace.js",
         "canonical/js/purchasing-workspace.js",
+        "canonical/js/sourcing-workspace.js",
         "canonical/js/supplier-360.js"
       ]
     },
@@ -5605,6 +5624,7 @@
         "canonical/js/operations-workspace.js",
         "canonical/js/pricing-economic-cockpit.js",
         "canonical/js/purchasing-workspace.js",
+        "canonical/js/sourcing-workspace.js",
         "canonical/js/supplier-360.js"
       ]
     },
@@ -5620,7 +5640,8 @@
         "canonical/js/hub-context-actions.js",
         "canonical/js/hub-workstation.js",
         "canonical/js/operations-workspace.js",
-        "canonical/js/purchasing-workspace.js"
+        "canonical/js/purchasing-workspace.js",
+        "canonical/js/sourcing-workspace.js"
       ]
     },
     "boutique_categories": {
