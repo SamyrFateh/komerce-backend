@@ -298,7 +298,7 @@
         section.setAttribute('aria-label',group.label);
         const stateKey=role+':'+group.id;
         const isCurrent=controls.some(control=>control.hasAttribute('aria-current'));
-        section.open=isCurrent || sidebarGroupState.get(stateKey)!==false;
+        section.open=isCurrent || (sidebarGroupState.has(stateKey) ? sidebarGroupState.get(stateKey) : group.id==='decision');
         const caption=doc.createElement('summary');
         caption.className='v44-post-sidebar-title';
         caption.textContent=group.label;
