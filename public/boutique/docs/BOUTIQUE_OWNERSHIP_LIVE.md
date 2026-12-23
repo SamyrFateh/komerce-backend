@@ -69,12 +69,12 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `local-stock-badge.js` | 4 | 0 | 0/0 | — |
 | `b-catalog-desktop-enhancers.js` | 0 | 3 | 1/0 | Header, Chips catégories |
 | `b-modal-cart.js` | 1 | 2 | 3/1 | Modal produit |
+| `b-on-demand.js` | 2 | 1 | 2/0 | Carte produit |
 | `b-passkey-enrollment.js` | 3 | 0 | 0/0 | — |
 | `b-passkey-login.js` | 3 | 0 | 0/0 | — |
 | `b-utils.js` | 3 | 0 | 0/0 | Carte produit |
 | `discovery-rail.js` | 3 | 0 | 3/0 | Modal produit, Carte produit, Grille produits, Chips catégories |
 | `b-greeting.js` | 2 | 0 | 0/0 | — |
-| `b-on-demand.js` | 2 | 0 | 1/0 | — |
 | `b-pdp-curation-suggestions.js` | 2 | 0 | 2/0 | Modal produit |
 | `checkout-desktop-style.js` | 2 | 0 | 0/0 | — |
 | `discovery-desktop-style.js` | 2 | 0 | 0/0 | — |

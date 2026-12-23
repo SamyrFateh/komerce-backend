@@ -45,6 +45,11 @@ export function renderFavView() {
   const promoFavs   = favProducts.filter(p => (p.promo_pct || 0) > 0);
   updateFavPromoBadge(promoFavs.length);
 
+  // Un favori enregistré dont le produit n'est plus au catalogue de ce pays est signalé, jamais effacé ni passé sous silence.
+  const hidden = new Set(state.favs.map(String)).size - favProducts.length;
+  const hiddenNote = hidden > 0 && state.products.length
+    ? `<p class="k-fav-hint">${hidden} favori${hidden > 1 ? 's ne sont plus disponibles' : ' n’est plus disponible'} dans votre boutique.</p>` : '';
+
   if (!favProducts.length) {
     el.innerHTML = `<div class="k-secondary-page-head">
         <div class="k-secondary-page-copy">
@@ -59,10 +64,12 @@ export function renderFavView() {
           <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
           </svg>
-          <strong>Aucun favori pour l'instant</strong>
-          <p class="k-fav-hint">Appuyez sur le cœur d’un produit pour le retrouver ici.</p>
+          <strong>${hidden > 0 && state.products.length ? 'Aucun favori disponible' : 'Aucun favori pour l’instant'}</strong>
+          ${hiddenNote || '<p class="k-fav-hint">Appuyez sur le cœur d’un produit pour le retrouver ici.</p>'}
+          <button type="button" class="k-fav-browse" id="k-fav-browse">Voir les produits</button>
         </div>
       </div>`;
+    document.getElementById('k-fav-browse')?.addEventListener('click', () => document.getElementById('k-secondary-home-btn')?.click());
     return;
   }
 
@@ -95,7 +102,7 @@ export function renderFavView() {
     </div>
     <div class="k-secondary-page-panel k-fav-content">
       ${promoBanner}${shareBtn}
-      <div class="k-grid" id="k-fav-grid">${cardsHTML}</div>
+      <div class="k-grid" id="k-fav-grid">${cardsHTML}</div>${hiddenNote}
     </div>`;
 
   // Active le style WA vert sur .k-fav-share-btn uniquement si des favoris sont en promo.
