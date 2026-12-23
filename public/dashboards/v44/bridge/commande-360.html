@@ -1,41 +1,42 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Komerce V44 — Parcours Commande 360°</title>
+<title>Komerce V44 — Commande 360°</title>
 <style>
-:root{color-scheme:light;font:15px/1.5 system-ui,sans-serif;color:#102143;background:#F8FBFF}*{box-sizing:border-box}
-body{margin:0}button,input,select{font:inherit}button,a.action{display:inline-block;cursor:pointer;border:1px solid #aac1c6;border-radius:9px;padding:10px 14px;background:#fff;color:#153a43;text-decoration:none;font-weight:650}button:hover,a.action:hover{background:#e8f4ef}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #3B82F6;outline-offset:3px}button.primary,a.primary{background:#102143;border-color:#102143;color:white}button:disabled{opacity:.55;cursor:not-allowed}
-header{background:#102143;color:white;padding:19px max(20px,calc((100vw - 1200px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header a{color:white}header strong{font-size:20px}main{max-width:1220px;margin:auto;padding:28px 20px 70px}
-h1{font-size:clamp(25px,3vw,37px);letter-spacing:-.03em;line-height:1.15;margin:6px 0 12px}h2{font-size:20px;margin:0 0 8px}h3{margin:0 0 5px;font-size:16px}
-p{margin:6px 0 12px;color:#516b73}.eyebrow{font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:800;color:#102143}
-.panel{background:#fff;border:1px solid #dce5e7;border-radius:15px;padding:22px;margin-top:18px;box-shadow:0 4px 15px #10214308}
-.top{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}.flow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.chip{padding:5px 9px;border-radius:6px;background:#e9f2f2;font-size:12px;font-weight:700}.notice{font-size:13px;background:#fff7e7;border:1px solid #ead8b1;padding:13px;border-radius:9px;color:#6b5120}
-.phasebar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:20px 0}.phasebar button{text-align:left;padding:13px;min-height:77px}.phasebar button.active{border:2px solid #102143;background:#e8f4ef}.phasebar small{display:block;color:#637c84}.phasebar b{display:block;font-size:13px}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:13px}.tile{border:1px solid #dce5e7;border-radius:11px;padding:17px;background:#fbfcfd}
-ol{padding-left:22px}li{margin:8px 0}label{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:13px}select,input{border:1px solid #b9c9cc;border-radius:9px;padding:10px 11px;background:white;min-height:43px;max-width:100%}
-.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:17px}.muted{color:#5d737b;font-size:12px}.roles{color:#236152;background:#e8f4ef;border-radius:7px;display:inline-block;padding:6px 10px;font-size:12px;font-weight:700}
-.hidden{display:none!important}.line{height:1px;background:#dce5e7;margin:17px 0}.origin button[aria-pressed=true]{background:#102143;color:#fff;border-color:#102143}
-footer{color:#657c84;font-size:12px;margin:25px 0}#error{color:#a73527;font-weight:700}
-@media(max-width:800px){.top,.split{grid-template-columns:1fr}.phasebar{grid-template-columns:1fr 1fr}.panel{padding:17px}}
-
-button.primary,a.primary{background:#FB7A24;border-color:#FB7A24;color:#102143}button.primary:hover,a.primary:hover{background:#ff9855}button,select,input,a.action{min-height:44px}.phasebar:empty{display:none}.panel[hidden]{display:none}.flow label{flex:1;min-width:140px}.flow select{width:100%}.progress{font-weight:700;color:#102143}.actions a{max-width:100%;overflow-wrap:anywhere}#error:empty{display:none}#error{padding:12px;background:#fff3f3;border-radius:8px}#detail h2{font-size:25px}@media(max-width:480px){main{padding:16px 12px 40px}.phasebar{grid-template-columns:1fr}.actions>*{width:100%}}
-.journey{display:grid;grid-template-columns:minmax(210px,280px) minmax(0,1fr);gap:20px;align-items:start}.journey .phasebar{grid-template-columns:1fr;gap:6px}.journey .phasebar button{min-height:44px;padding:8px 12px}.journey .phasebar button.active{background:#eaf1ff;border-color:#3B82F6}.transfer{margin-top:12px;border-left:4px solid #FB7A24}.journey .panel{min-width:0}@media(max-width:800px){.journey{grid-template-columns:1fr}.journey .phasebar{grid-template-columns:repeat(2,minmax(0,1fr));max-height:240px;overflow:auto}}
-.circuit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}.circuit-grid button{text-align:left;padding:18px;border:1px solid #dce5e7;color:#102143}.circuit-grid b,.circuit-grid span{display:block}.circuit-grid span{font-size:13px;font-weight:400;margin-top:6px}.circuit-grid button[aria-pressed=true]{border:2px solid #3B82F6;background:#edf4ff}.step-progress{height:6px;background:#e5edf8;border-radius:6px;overflow:hidden;margin-bottom:16px}.step-progress span{display:block;height:100%;background:#3B82F6}.journey .phasebar button.active{border-left:4px solid #FB7A24}@media(max-width:600px){.circuit-grid{grid-template-columns:1fr}}
-[hidden]{display:none!important}.tile{background:#F8FBFF}.roles{background:#eaf1ff;color:#102143}.chip{background:#eaf1ff}.circuit-grid button:hover{background:#F8FBFF}.phasebar button:hover{background:#edf4ff}
-/* Shared light identity; existing canonical logo asset. */
-header{background:#fff;color:#102143;border-bottom:1px solid #dfe7f2;box-shadow:0 2px 12px #10214308}header a{color:#2459a6;font-weight:650;display:inline-flex;align-items:center;min-height:44px}header strong{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header img{width:151px;max-height:44px;object-fit:contain}header strong span{font-size:14px;color:#536781}.panel{border-color:#dfe7f2;border-radius:16px}.journey .phasebar{background:#fff;border:1px solid #dfe7f2;border-radius:14px;padding:10px;align-self:start}.journey .phasebar button{border-color:transparent;border-radius:8px;color:#26385a}.journey .phasebar button.active{background:#fff0e5;color:#9a3412;border-color:#fbd4b8;border-left:4px solid #fb7a24}.circuit-grid button[aria-pressed=true]{background:#eaf2ff;color:#102143}.step-progress span{background:#fb7a24}button:hover,a.action:hover{background:#f0f5fc}@media(max-width:480px){header img{width:125px}header{padding:12px}header strong{gap:8px}.journey .phasebar{padding:6px}}
+:root{color-scheme:light;font:16px/1.5 system-ui,sans-serif;color:#102143;background:#F8FBFF}*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0}header{background:#fff;color:#102143;border-bottom:1px solid #dfe7f2;padding:10px max(20px,calc((100vw - 780px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+header img{width:140px;max-height:44px;object-fit:contain}header a{color:#2459a6;font-weight:600;display:inline-flex;align-items:center;min-height:44px}
+main{max-width:820px;margin:auto;padding:32px 20px 60px}h1{font-size:30px;line-height:1.2;margin:0 0 20px}h2{font-size:24px;line-height:1.25;margin:4px 0 8px;outline:0}p{margin:0 0 16px}
+.card{background:#fff;border:1px solid #dfe7f2;border-radius:16px;padding:26px}.muted{color:#5a6b82;font-size:14px}
+label.field{display:grid;gap:6px;font-weight:600;font-size:14px;max-width:320px}
+button,select,input,a.button{font:inherit;min-height:44px;border:1px solid #cfdae8;border-radius:9px;padding:9px 16px;background:#fff;color:inherit}button,a.button{cursor:pointer;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:hover,a.button:hover{background:#f3f7fd}button:disabled{opacity:.55;cursor:default}.primary,a.button.primary{background:#FB7A24;border-color:#FB7A24;font-weight:700}.primary:hover,a.button.primary:hover{background:#ff9855}
+:is(button,a,select,input,summary):focus-visible{outline:3px solid #3B82F6;outline-offset:2px}
+fieldset{border:0;padding:0;margin:22px 0 26px}legend{font-weight:600;font-size:14px;margin-bottom:8px;padding:0}.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.choices button[aria-pressed=true]{background:#eaf2ff;border-color:#3B82F6;box-shadow:inset 0 0 0 1px #3B82F6}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.bar{height:6px;background:#e4eaf3;border-radius:6px;margin-bottom:22px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#FB7A24}
+.now{border-left:3px solid #FB7A24;background:#fff9f3;padding:12px 16px;margin:18px 0}.now p{margin:0}details{margin-top:18px}summary{cursor:pointer;color:#475569;min-height:44px;display:flex;align-items:center}
+summary::before{content:'▸';margin-right:8px}details[open]>summary::before{content:'▾'}
+ol.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #e6ecf5;padding:9px 0;font-size:14px}.steps [data-state=DONE] span{color:#17664b;font-weight:600}.steps [aria-current] b{color:#b34d0d}.steps b{font-weight:600}.steps span{flex:none;color:#5a6b82}
+#error:not(:empty){background:#fff3f3;border:1px solid #f1c9c4;color:#a73527;border-radius:9px;padding:12px;margin-bottom:16px}
+@media(max-width:560px){main{padding:20px 14px 40px}.card{padding:18px}.choices{grid-template-columns:1fr}.actions>*{flex:1 1 100%}h1{font-size:25px}h2{font-size:21px}header img{width:120px}}
 </style></head>
-<body><header><strong><img src="/images/Logo_Komerce.png" alt="KOMERCE" width="151"> <span style="font-weight:400">· Parcours guidés</span></strong><a id="returnPost" href="/admin">Retour au poste V44</a></header>
+<body><header><img src="/images/Logo_Komerce.png" alt="KOMERCE" width="140"><a id="returnPost" href="/admin">Retour à mon poste</a></header>
 <main>
-<div class="eyebrow">Parcours Commande 360° · V44</div><h1>Du responsable de marché jusqu'au retrait client</h1>
-<p>Découvrez les métiers dans l’ordre, puis ouvrez les postes autorisés. Pour pratiquer ou consigner vos observations, utilisez la recette détaillée existante.</p>
-<div id="error" role="alert"></div><button id="retry" type="button" hidden>Réessayer le chargement</button><noscript>JavaScript est nécessaire pour vérifier vos autorisations.</noscript>
-<div class="top">
-<section class="panel"><h2>Contexte de travail</h2><div class="flow"><label>Marché <select id="market" disabled><option value="">Vérification en cours…</option></select></label><label>Origine de la commande <select id="origin" disabled><option value="hub">Import / Hub</option><option value="local">Stock local</option><option value="mixte">Mixte : local + Hub</option></select></label></div><p class="muted" id="scope">Chargement des autorisations serveur…</p></section>
-<section class="panel"><h2>Une seule commande, plusieurs responsabilités</h2><div class="flow"><span class="chip">Marché</span>→<span class="chip">ECO</span>→<span class="chip">Boutique</span>→<span class="chip">Exécution</span>→<span class="chip">Remise / SAV</span></div><div class="notice" style="margin-top:16px">Sur staging : guide de navigation et contrôles sans écriture. Les écrans métier ouverts restent soumis aux droits réels de la session. Aucune validation fictive.</div></section>
-</div>
-<section class="panel"><div class="eyebrow">Choisir le circuit à explorer</div><h2>Une commande. Tous les métiers.</h2><div class="circuit-grid"><button data-circuit="hub" aria-pressed="true" disabled><b>Import / Hub</b><span>Fournisseur → KomBox → transport → douane → relais</span></button><button data-circuit="local" aria-pressed="false" disabled><b>Stock local</b><span>Réservation → préparation → retrait</span></button><button data-circuit="mixte" aria-pressed="false" disabled><b>Commande mixte</b><span>Deux branches, une référence</span></button></div><p id="journeyProgress" class="muted" aria-live="polite"></p></section><div class="journey"><nav class="phasebar" id="phases" aria-label="Interventions métier"></nav><section class="panel" id="detail" aria-live="polite" hidden></section></div>
-<section class="panel" id="dossier" hidden><h2>Dossier de commande</h2><p>Après le checkout, reportez sa référence V2 pour retrouver le même dossier lorsque vous passez d'un poste métier à un autre.</p><div class="flow"><label>Référence V2 <input id="orderRef" type="text" maxlength="80" placeholder="KM-…" autocomplete="off"></label><button id="keepRef">Vérifier la commande</button><span class="chip" id="referenceBadge">Aucune commande associée</span></div><p class="muted">Lecture du dossier réel, sans modification. Une identité confirmée ne certifie aucune intervention.</p><p id="proof" role="status"></p><a id="observeLink" class="action primary" target="_blank" rel="noopener" hidden>Ouvrir les observations de cette commande ↗</a></section>
-<footer>V44 · Ce parcours relie les lecteurs existants. Il ne valide ni une ouverture ECO, ni une commande, ni un paiement. Certification technique et humaine à produire séparément.</footer>
+<h1>Commande 360°</h1>
+<div id="error" role="alert"></div><button id="retry" type="button" hidden>Réessayer</button><noscript>JavaScript est nécessaire pour vérifier vos droits.</noscript>
+<section id="home" class="card" hidden>
+<p>Suivez une vraie commande, du marché jusqu’au client. Vous travaillez dans les vrais écrans, une action à la fois.</p>
+<label class="field">Marché<select id="market"></select></label>
+<fieldset><legend>Circuit de la commande</legend><div class="choices"><button type="button" data-circuit="hub">Import / Hub</button><button type="button" data-circuit="local">Stock local</button><button type="button" data-circuit="mixte">Mixte</button></div></fieldset>
+<div class="actions"><button type="button" class="primary" id="resume" hidden>Reprendre ma recette</button><button type="button" class="primary" id="start">Démarrer la recette</button></div>
+<details><summary>Suivre une commande existante</summary><label class="field">Référence de la commande<input id="existing" type="text" maxlength="80" autocomplete="off"></label><div class="actions" style="margin-top:12px"><button type="button" id="follow">Suivre cette commande</button></div></details>
+</section>
+<section id="run" hidden>
+<div class="top"><span id="context" class="muted"></span><button type="button" id="quit">Quitter</button></div>
+<div class="bar" id="progress" role="progressbar" aria-label="Progression" aria-valuemin="0"><i></i></div>
+<div class="card" id="current"></div>
+<details id="all"><summary>Toutes les étapes</summary><ol class="steps" id="steps"></ol></details>
+</section>
 </main>
- <script src="/dashboards/v44/bridge/commande-360.js" defer></script></body></html>
+<datalist id="recent"></datalist>
+<script src="/dashboards/v44/bridge/guided-journey.js" defer></script><script src="/dashboards/v44/bridge/commande-360.js" defer></script></body></html>
