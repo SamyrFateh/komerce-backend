@@ -131,3 +131,32 @@ test('Windows invariant batches are bounded without reducing coverage or changin
  }
  expect(gate.evaluateFileResult(undefined).ok).toBe(false);
 });
+
+
+test('native Windows unit crash alone permits bounded subdivision', () => {
+  const crash = {status: 3221226505, signal: null};
+  const split = (family='unit', platform='win32', batch=['a','b'], result=crash, report=null) =>
+    gate.canSplitNativeBatch(family, platform, batch, result, report);
+  expect(split()).toBe(true);
+  expect(split('unit','win32',['a'])).toBe(false);
+  expect(split('db')).toBe(false);
+  expect(split('boutique')).toBe(false);
+  expect(split('unit','linux')).toBe(false);
+  expect(split('unit','win32',['a','b'],{status:1})).toBe(false);
+  expect(split('unit','win32',['a','b'],crash,{})).toBe(false);
+  expect(split('unit','win32',['a','b'],{...crash,error:new Error('timeout')})).toBe(false);
+});
+
+
+test('resume rejects incomplete, skipped and foreign reports', () => {
+  const path = require('path');
+  const root = process.cwd();
+  const batch = ['tests/unit/a.test.js'];
+  const result = { name: path.join(root, batch[0]), status: 'passed', assertionResults: [{ status: 'passed' }] };
+  const report = { success: true, testResults: [result] };
+  expect(gate.resumeReportValid(report, batch, root)).toBe(true);
+  expect(gate.resumeReportValid({ ...report, success: false }, batch, root)).toBe(false);
+  expect(gate.resumeReportValid(report, ['foreign.js'], root)).toBe(false);
+  expect(gate.resumeReportValid({ ...report, testResults: [] }, batch, root)).toBe(false);
+  expect(gate.resumeReportValid({ ...report, testResults: [{ ...result, assertionResults: [{ status: 'passed' }, { status: 'pending' }] }] }, batch, root)).toBe(false);
+});

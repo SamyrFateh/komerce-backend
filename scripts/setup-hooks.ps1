@@ -6,7 +6,7 @@ if (-not $root) {
     exit 0
 }
 
-$hooksDir = Join-Path $root '.git\hooks'
+$hooksDir = (& git rev-parse --path-format=absolute --git-path hooks).Trim()
 $preCommit = Join-Path $hooksDir 'pre-commit'
 $preCommitPs1 = Join-Path $hooksDir 'pre-commit.komerce.ps1'
 $prePush = Join-Path $hooksDir 'pre-push'
@@ -150,7 +150,7 @@ $shim = @'
 #!/bin/sh
 # KOMERCE-HOOK v6 - PowerShell launcher
 ROOT_WIN="$(git rev-parse --show-toplevel)"
-exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$ROOT_WIN/.git/hooks/pre-commit.komerce.ps1"
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(git rev-parse --path-format=absolute --git-path hooks)/pre-commit.komerce.ps1"
 '@
 
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
