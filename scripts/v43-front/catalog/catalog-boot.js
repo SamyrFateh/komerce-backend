@@ -187,6 +187,35 @@
         }));
       }
     }
+    if(candidate(product)&&product.media?.sourcing_linked===true&&uuid.test(product.media?.product_id||'')){
+      // Fiche issue du Sourcing : code SKU puis fournisseur commandable. Routes existantes ; une ligne déjà faite n'est jamais réécrite.
+      const pid=product.media.product_id,suppliersUrl='/api/purchasing/suppliers?active=true&product_id='+pid,skusUrl='/api/products/'+pid+'/skus';
+      const links=async()=>{const [s,k]=await Promise.all([fetchJson(suppliersUrl),fetchJson(skusUrl)]);if(!current()||!Array.isArray(s)||!Array.isArray(k?.skus))throw Error('Rattachement non relu');return {suppliers:s,skus:k.skus.filter(x=>x.is_active)};};
+      const before=await links().catch(()=>null);if(!current())return;
+      const mapped=before?.suppliers.find(s=>s.matching_product_supplier_id),bare=before?.skus.length===1&&!before.skus[0].variant_combo&&!before.skus[0].sku?before.skus[0]:null;
+      if(before&&(!mapped||bare)){
+        const section=add(slot,'details');add(section,'summary','Rattachement fournisseur');
+        add(section,'p','Sans code SKU ni fournisseur rattaché, la fiche ne peut pas être approuvée : le produit ne serait pas commandable.');
+        const line=(label,type='text')=>{const l=add(section,'label',label),n=add(l,'input');n.type=type;n.setAttribute('aria-label',label);return n;};
+        const code=bare?line('Code SKU KOMERCE'):null;
+        const label=header.textContent||'',own=before.suppliers.filter(s=>s.name&&label.includes(s.name)).sort((a,b)=>b.name.length-a.name.length)[0];
+        const supplier=mapped?null:choose(section,'Fournisseur',[['','Choisir…'],...before.suppliers.map(s=>[s.id,s.name])]);if(supplier&&own)supplier.value=own.id;
+        const reference=mapped?null:line('Référence chez le fournisseur'),price=mapped?null:line('Prix fournisseur (AED)','number');if(price){price.min='0';price.step='any';}
+        btn(section,'Rattacher',()=>void run(async()=>{
+          const c=code?.value.trim(),r=reference?.value.trim(),amount=Number(price?.value);
+          if(code&&!/^[A-Za-z0-9._-]{2,100}$/.test(c))throw Error('Code SKU : lettres, chiffres, point, tiret ou souligné');
+          if(supplier&&(!supplier.value||!r||!(amount>0)))throw Error('Fournisseur, référence et prix AED positif requis');
+          const fresh=await links();if(!candidate(await read())||!await authority())throw Error('Fiche ou autorisation modifiée');
+          const post=async(url,body)=>{let ok=false;try{const x=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});ok=x.ok;if(!ok&&x.status<500)throw Object.assign(Error((await x.json().catch(()=>null))?.error||'Rattachement refusé'),{refused:true});}catch(e){if(e.refused)throw e;uncertain=true;}};
+          if(code&&fresh.skus.some(x=>x.id===bare.id&&!x.sku))await post(skusUrl,{sku:c,stock:Number(bare.stock)||0,price_kmf:bare.price_kmf??null,is_active:true});
+          if(supplier&&!fresh.suppliers.some(s=>s.matching_product_supplier_id))await post('/api/purchasing/suppliers/'+encodeURIComponent(supplier.value)+'/map',{product_id:pid,supplier_sku:r,supplier_price_aed:amount});
+          const after=await links();uncertain=true;
+          if((code&&!after.skus.some(x=>x.id===bare.id&&x.sku===c))||(supplier&&!after.suppliers.some(s=>s.id===supplier.value&&s.matching_product_supplier_id)))throw Error('Rattachement non confirmé par la relecture');
+          status.textContent='Rattachement enregistré et relu.';btn(slot,'Actualiser la fiche',()=>void show('ALL',{...view,status:'all',q:'',productRef:ref})).focus();
+        }));
+      }
+    }
+    if(!current())return;
     if(candidate(product)){
       const french=add(slot,'details');add(french,'summary','Préparation française');
       const name=field(french,'Titre français',product.identity?.title_fr),description=field(french,'Description française',product.identity?.description_fr);
@@ -453,7 +482,7 @@
       let confirmed=await proof(p);
       if(!confirmed){
         if(p.ack)throw Error('Accusé enregistré, preuve non retrouvée. Aucun nouveau POST.');
-        if(replay&&!window.confirm('Reprendre exactement la réception '+p.body.proof_ref+' : '+p.body.qty_received+' article(s), produit '+p.body.product_id+' ?'))throw Error('Reprise annulée.');
+        if(replay&&!window.confirm('Reprendre exactement la réception '+p.body.proof_ref+' : '+p.body.qty_received+' article(s), '+(p.label||'produit '+p.body.product_id)+' ?'))throw Error('Reprise annulée.');
         await identity();
         let reply;
         try{
@@ -485,8 +514,8 @@
           const x=options.body||{},key=options.headers?.['Idempotency-Key'];
           const body={product_id:x.product_id,sku_id:x.sku_id??null,relais_id:x.relais_id,qty_received:x.qty_received,proof_ref:String(x.proof_ref||'').trim(),note:x.note==null?null:String(x.note).slice(0,500)};
           if(!key||!body.product_id||!body.relais_id||!Number.isSafeInteger(body.qty_received)||body.qty_received<1||body.qty_received>1000000||!body.proof_ref||body.proof_ref.length>200)throw Error('Réception incomplète.');
-          if(!window.confirm('Confirmer la réception '+body.proof_ref+' : '+body.qty_received+' article(s), produit '+body.product_id+' ?'))throw Error('Réception annulée.');
-          const p={actor,market:selected,key,body,ack:false};save(p);
+          if(!window.confirm('Confirmer la réception '+body.proof_ref+' : '+body.qty_received+' article(s), '+(options.label||'produit '+body.product_id)+' ?'))throw Error('Réception annulée.');
+          const p={actor,market:selected,key,body,label:String(options.label||'').slice(0,200),ack:false};save(p);
           return settle(p);
         });
       }finally{end();}
@@ -497,7 +526,7 @@
       const requestImpl=async(url,options={})=>{
         if(!current()||serial!==revision)throw Error('Contexte modifié');
         const method=options.method||'GET';
-        if(method==='GET'&&(url==='/api/admin/dashboard/context'||url===base||url===offerBase+'services'||url===offerBase+'physical-offers'))return read(url);
+        if(method==='GET'&&(url==='/api/admin/dashboard/context'||url===base||url.startsWith(base+'/products?search=')||url===offerBase+'services'||url===offerBase+'physical-offers'))return read(url);
         if(method==='POST'&&url===base+'/receipts')return receipt(options);
         const stock=url.startsWith(base+'/')&&/^[^/]+\/exposure$/.test(url.slice(base.length+1));
         const match=url.startsWith(offerBase)?/^(services|physical-offers)\/([^/]+)$/.exec(url.slice(offerBase.length)):null;

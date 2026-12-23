@@ -714,6 +714,12 @@ function locExtra(x){
   price:pr&&Number(pr.amount)>0&&pr.reason&&String(pr.reason).trim().length>=5?pr:null
  };
 }
+/** Le responsable cherche le produit par sa référence, puis choisit produit et SKU dans les listes. */
+async function locPick(H,form,x){
+ const ref=(await H.db.query('SELECT product_ref FROM products WHERE id=$1',[x.product_id])).rows[0]?.product_ref;if(!ref)throw Error('P16_LOC_PRODUCT_UNKNOWN');
+ await form.locator('[name=product_search]').fill(String(ref));await form.locator('[name=product_id] option[value="'+x.product_id+'"]').waitFor({state:'attached',timeout:15000});
+ await form.locator('[name=product_id]').selectOption(String(x.product_id));if(x.sku_id)await form.locator('[name=sku_id]').selectOption(String(x.sku_id));
+}
 async function locOpenPanel(H,p){
  await H.ensureBrowser();H.cur.market=p.market;
  const F=await H.cockpit(p,true);
@@ -768,10 +774,10 @@ function locSteps(H,p,x,mid){
   prefill:Boolean(x.product_id),atelier:'Vue d\'ensemble > Offre locale > Declarer une reception',consequence:'Stock physique du marche +quantite ; aucune publication, aucun cout d\'import.',
   reconcile:async()=>{hydrate('LOC_RECEIPT');if(!pid||!proofRef)return null;const a=(await locAudit(H,mid,['LOCAL_STOCK_RECEIPT'],pid)).find(r=>r.payload_after&&r.payload_after.proof_ref===proofRef.trim());return a?{product_id:pid,proof_ref:proofRef,qty_after:a.payload_after.qty_after}:null;},
   native:{open:async()=>{const panel=await locOpenPanel(H,p);rf=panel.locator('form[data-local-offer-receipt]');
-   if(x.product_id){await rf.locator('[name=product_id]').fill(pid);if(x.sku_id)await rf.locator('[name=sku_id]').fill(String(x.sku_id));await rf.locator('[name=relais_id]').selectOption({label:String(x.relais_name)});await rf.locator('[name=qty_received]').fill(String(x.qty_received));await rf.locator('[name=proof_ref]').fill(String(x.proof_ref));}},
+   if(x.product_id){await locPick(H,rf,x);await rf.locator('[name=relais_id]').selectOption({label:String(x.relais_name)});await rf.locator('[name=qty_received]').fill(String(x.qty_received));await rf.locator('[name=proof_ref]').fill(String(x.proof_ref));}},
    submit:()=>H.submit(rf,'Enregistrer la réception',/\/local-stock\/receipts$/)},
   ui:async()=>{const panel=await locOpenPanel(H,p);const f=panel.locator('form[data-local-offer-receipt]');
-   await f.locator('[name=product_id]').fill(pid);if(x.sku_id)await f.locator('[name=sku_id]').fill(String(x.sku_id));
+   await locPick(H,f,x);
    await f.locator('[name=relais_id]').selectOption({label:String(x.relais_name)});await f.locator('[name=qty_received]').fill(String(x.qty_received));await f.locator('[name=proof_ref]').fill(String(x.proof_ref));
    return H.submit(f,'Enregistrer la réception',/\/local-stock\/receipts$/);},
   verify:async()=>{learn();const a=(await locAudit(H,mid,['LOCAL_STOCK_RECEIPT'],pid)).find(r=>r.payload_after&&r.payload_after.proof_ref===proofRef.trim());H.check(a,'P16_LOC_RECEIPT_AUDIT_MISSING');const s0=await stock();const q=Number(body().qty_received||x.qty_received||1);H.check(s0&&s0.qty_physical>=q,'P16_LOC_RECEIPT_STOCK_MISSING');
@@ -817,11 +823,11 @@ function locSteps(H,p,x,mid){
   prefill:Boolean(PO),atelier:'Vue d\'ensemble > Offre locale > Creer une offre physique',consequence:'Brouillon non publie, sans stock ; son identifiant devient l\'offre correlee de tout le parcours LOC.',
   reconcile:async()=>{const r=await offerRow();if(!r)return null;H.corrSet(p.key,{offer_id:String(r.id),product_id:String(r.product_id)});return {offer:r.id,status:r.status,exposure:r.commercial_exposure,product_id:r.product_id};},
   native:{open:async()=>{const panel=await locOpenPanel(H,p);pof=panel.locator('form[data-local-physical-offer-create]');await pof.waitFor({timeout:20000});
-    if(PO){await pof.locator('[name=provider_id]').selectOption({label:String(PO.provider_name)});await pof.locator('[name=title]').fill(String(PO.title).trim());await pof.locator('[name=product_id]').fill(String(x.product_id));if(x.sku_id)await pof.locator('[name=sku_id]').fill(String(x.sku_id));if(PO.zone)await pof.locator('[name=zone]').fill(String(PO.zone));}},
+    if(PO){await pof.locator('[name=provider_id]').selectOption({label:String(PO.provider_name)});await pof.locator('[name=title]').fill(String(PO.title).trim());await locPick(H,pof,x);if(PO.zone)await pof.locator('[name=zone]').fill(String(PO.zone));}},
    submit:()=>H.submit(pof,'Créer l’offre (brouillon)',/\/local-offer\/physical-offers$/)},
   ui:async()=>{const panel=await locOpenPanel(H,p);const f=panel.locator('form[data-local-physical-offer-create]');await f.waitFor({timeout:20000});
-   await f.locator('[name=provider_id]').selectOption({label:String(PO.provider_name)});await f.locator('[name=title]').fill(String(PO.title).trim());await f.locator('[name=product_id]').fill(pid);
-   if(x.sku_id)await f.locator('[name=sku_id]').fill(String(x.sku_id));if(PO.zone)await f.locator('[name=zone]').fill(String(PO.zone));
+   await f.locator('[name=provider_id]').selectOption({label:String(PO.provider_name)});await f.locator('[name=title]').fill(String(PO.title).trim());await locPick(H,f,x);
+   if(PO.zone)await f.locator('[name=zone]').fill(String(PO.zone));
    return H.submit(f,'Créer l’offre (brouillon)',/\/local-offer\/physical-offers$/);},
   verify:async()=>{const r=await offerRow();H.check(r,'P16_LOC_OFFER_NOT_CREATED');H.check(r.status==='draft'&&r.commercial_exposure==='DISABLED'||corr().offer_id,'P16_LOC_OFFER_NOT_DRAFT_UNPUBLISHED');if(pid)H.check(String(r.product_id)===pid,'P16_LOC_OFFER_PRODUCT_MISMATCH');
    const a=(await H.db.query("SELECT count(*)::int n FROM market_delegation_audit WHERE market_id=$1 AND action='LOCAL_PHYSICAL_OFFER_CREATED' AND payload_after->>'physical_offer_id'=$2",[mid,String(r.id)])).rows[0].n;H.check(a===1,'P16_LOC_OFFER_AUDIT_COUNT_'+a);

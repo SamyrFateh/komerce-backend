@@ -64,9 +64,9 @@ module.exports=function gestures({open,fresh,db,gate}){
     await row.locator('[data-autonomy-action=activate]').click();await p.waitForTimeout(3500);}
    await priceRow(p,(await facts(c,c.products[0])).facts.product_ref);},
   LOCAL_STOCK:async c=>{const p=await go(c.market,'responsable');await menu(p,'economy');await btn(p,/Vue d’ensemble/,3000);
-   for(const x of c.products.filter(y=>y.source==='LOCAL_STOCK')){const id=(await facts(c,x)).facts.product_id,row='[data-local-offer-row="'+id+'"]';
+   for(const x of c.products.filter(y=>y.source==='LOCAL_STOCK')){const {product_id:id,product_ref}=(await facts(c,x)).facts,row='[data-local-offer-row="'+id+'"]';
     if(!await one("SELECT 1 ok FROM market_delegation_audit a JOIN markets m ON m.id=a.market_id WHERE m.code=$1 AND a.action='LOCAL_STOCK_RECEIPT' AND a.payload_after->>'proof_ref'=$2",[c.market,'RECETTE-'+x.tag])){
-     const f=await find(p,'form[data-local-offer-receipt]');await f.locator('[name=product_id]').fill(id);await f.locator('[name=relais_id]').selectOption({label:c.relay});await f.locator('[name=qty_received]').fill('3');await f.locator('[name=proof_ref]').fill('RECETTE-'+x.tag);await f.getByRole('button',{name:'Enregistrer la réception'}).click();await p.waitForTimeout(3500);}
+     const f=await find(p,'form[data-local-offer-receipt]');await f.locator('[name=product_search]').fill(product_ref);await f.locator('[name=product_id] option[value="'+id+'"]').waitFor({state:'attached',timeout:15000});await f.locator('[name=product_id]').selectOption(id);await f.locator('[name=relais_id]').selectOption({label:c.relay});await f.locator('[name=qty_received]').fill('3');await f.locator('[name=proof_ref]').fill('RECETTE-'+x.tag);await f.getByRole('button',{name:'Enregistrer la réception'}).click();await p.waitForTimeout(3500);}
     const e=(await find(p,row)).locator('[data-local-offer-toggle="ENABLED"]');if(await e.count()){await e.click();await p.waitForTimeout(3000);}
     await(await find(p,row)).scrollIntoViewIfNeeded();}},
   BUYER:async c=>{await fresh(c.market,'client');const p=await go(c.market,'client','/boutique/?market='+c.market);

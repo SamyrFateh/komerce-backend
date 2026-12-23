@@ -198,3 +198,26 @@ test('une précondition acteur périmée interdit écriture et preuve',async()=>
  expect(res.status).toBe(409);expect(local.setLocalStock).not.toHaveBeenCalled();
  expect((await request(app()).get('/api/markets/CM/local-stock/receipts/k1').set('X-Local-Stock-Actor','other')).status).toBe(409);
 });
+
+describe('recherche produit pour la réception', () => {
+  const find = (search) => request(app()).get('/api/markets/CM/local-stock/products').query({ search });
+  test('mêmes droits que la réception ; un terme trop court est refusé sans lecture produit', async () => {
+    const reads = () => client.query.mock.calls.filter(([sql]) => /product_ref ILIKE/.test(sql));
+    expect((await find('a')).body.code).toBe('LOCAL_STOCK_SEARCH_INVALID');
+    global.__user = { id: 'adm', role: 'admin' };
+    expect((await find('carnet')).status).toBe(403);
+    expect(reads()).toHaveLength(0);
+  });
+  test('jokers neutralisés, marché renvoyé, 20 résultats au plus', async () => {
+    const base = client.query.getMockImplementation();
+    client.query.mockImplementation((sql, params) => (/product_ref ILIKE/.test(sql)
+      ? Promise.resolve({ rows: Array.from({ length: 21 }, (_, i) => ({ id: `p${i}`, product_ref: `KPR-${i}`, name: 'X', skus: [] })) }) : base(sql, params)));
+    const res = await find('50%_a');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ market: { code: 'CM' }, more: true });
+    expect(res.body.products).toHaveLength(20);
+    const [sql, params] = client.query.mock.calls.find(([q]) => /product_ref ILIKE/.test(q));
+    expect(sql).toMatch(/p\.is_active/);
+    expect(params).toEqual(['%50\\%\\_a%', '50%_a']);
+  });
+});

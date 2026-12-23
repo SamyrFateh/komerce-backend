@@ -46916,6 +46916,11 @@
                 "consumerFileId": "public/dashboards/canonical/js/purchasing-workspace.js"
               },
               {
+                "endpoint": "/api/purchasing/suppliers",
+                "routeFile": "routes/purchasing.js",
+                "consumerFileId": "public/dashboards/canonical/js/sourcing-workspace.js"
+              },
+              {
                 "endpoint": "/api/purchasing/supplier-payments/{id}/finance-settlements",
                 "routeFile": "routes/purchasing.js",
                 "consumerFileId": "public/dashboards/canonical/js/finance-journal-workspace.js"
@@ -47136,6 +47141,11 @@
                 "endpoint": "/api/admin/workspaces/sourcing/candidates/{id}/category-options",
                 "routeFile": "routes/admin-sourcing-workspace.js",
                 "consumerFileId": "public/dashboards/canonical/js/catalog-workspace.js"
+              },
+              {
+                "endpoint": "/api/admin/workspaces/sourcing/candidates/{id}/category-options",
+                "routeFile": "routes/admin-sourcing-workspace.js",
+                "consumerFileId": "public/dashboards/canonical/js/sourcing-workspace.js"
               },
               {
                 "endpoint": "/api/admin/workspaces/sourcing/candidates/{id}/resolve-category",
@@ -52845,6 +52855,11 @@
               },
               {
                 "endpoint": "/api/markets/{id}/local-stock/{id}/exposure",
+                "routeFile": "routes/market-local-stock.js",
+                "consumerFileId": "public/dashboards/canonical/js/market-local-offer.js"
+              },
+              {
+                "endpoint": "/api/markets/{id}/local-stock/products",
                 "routeFile": "routes/market-local-stock.js",
                 "consumerFileId": "public/dashboards/canonical/js/market-local-offer.js"
               },

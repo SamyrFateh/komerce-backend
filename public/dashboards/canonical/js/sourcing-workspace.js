@@ -357,6 +357,36 @@
     }
   }
 
+  async function chooseFamily(context, doc, row, button) {
+    const path = ENDPOINT + '/candidates/' + encodeURIComponent(row.candidate_ref);
+    const editor = openCandidateForm(context, 'Famille de calcul · ' + row.candidate_ref,
+      'Elle fixe les droits et le calcul du prix, puis relance le contrôle fournisseur. Aucune publication.', button);
+    editor.submit.disabled = true;
+    try {
+      const data = await jsonRequest(context.fetch, path + '/category-options');
+      if (data.candidate_ref !== row.candidate_ref) throw new Error('Dossier candidat différent.');
+      const suggested = (data.suggestions || []).map(item => item.key);
+      const rows = [...(data.categories || [])].sort((a, b) => suggested.includes(b.key) - suggested.includes(a.key));
+      if (!rows.length) throw new Error('Aucune famille active disponible.');
+      const label = text(doc, 'label', 'kmc-sourcing-editor-field', 'Famille');
+      const select = doc.createElement('select');
+      const empty = text(doc, 'option', '', 'Choisir une famille'); empty.value = ''; select.appendChild(empty);
+      rows.forEach(item => {
+        const option = text(doc, 'option', '', (suggested.includes(item.key) ? 'Proposé · ' : '') + (item.label || item.key));
+        option.value = item.key; select.appendChild(option);
+      });
+      label.appendChild(select);
+      editor.form.insertBefore(label, editor.form.querySelector('.kmc-sourcing-editor-actions'));
+      editor.submit.disabled = false;
+      editor.form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!select.value || editor.submit.disabled) return;
+        void sendCandidateForm(context, editor, path + '/resolve-category', { category_key: select.value },
+          row.candidate_ref + ' : famille enregistrée et contrôle fournisseur relancé.');
+      });
+    } catch (error) { editor.feedback.textContent = error.message; }
+  }
+
   function renderCandidates(rootNode, ui, doc, payload, context) {
     const slot = createSection(rootNode, ui, 'Exceptions fournisseur à résoudre',
       'Uniquement les faits fournisseur corrigeables ici. Les classements, traductions et validations sont dans le Catalogue.');
@@ -529,6 +559,13 @@
         classify.addEventListener('click', () => classifyBoutique(context, doc, row, classify));
         actions.appendChild(classify);
       }
+      // Famille de calcul : sans elle le contrôle fournisseur reste « à surveiller » et l'approbation Catalogue est refusée.
+      if (context.v44 && !row.product_ref && !row.komerce_category
+          && !['imported_to_catalog','rejected','archived','quarantined'].includes(row.state)) {
+        const family = makeButton(doc, 'Famille de calcul', 'resolve-category', true);
+        family.addEventListener('click', () => chooseFamily(context, doc, row, family));
+        actions.appendChild(family);
+      }
       const link = text(doc, 'a', 'kmc-workspace-nav-link', 'Catalogue');
       link.href = '/admin/workspaces/catalog?search=' + encodeURIComponent(
         row.product_ref || row.candidate_ref || '');
@@ -553,11 +590,15 @@
     bar.className = 'kmc-workspace-section-actions';
     const manual = makeButton(doc, 'Import manuel', 'manual-import');
     const csv = makeButton(doc, 'Import CSV', 'csv-import', true);
+    const json = makeButton(doc, 'Import JSON', 'json-import', true);
+    if (context.v44) manual.textContent = 'Nouveau produit';
     const cockpit = text(doc, 'a', 'kmc-workspace-nav-link', 'Ouvrir le Cockpit →');
     cockpit.href = '/admin/import-runtime';
     bar.appendChild(manual);
     bar.appendChild(csv);
-    bar.appendChild(cockpit);
+    // Dans le poste V44, le suivi et les sources ont déjà leurs onglets.
+    if (context.v44) bar.appendChild(json);
+    else bar.appendChild(cockpit);
     slot.appendChild(bar);
     // Les sources réelles remplacent les boutons CJ/AliExpress à volume 20 figé.
     const discoveryBar = doc.createElement('div');
@@ -598,6 +639,8 @@
     if (!sources.length) {
       discoveryBar.appendChild(text(doc, 'p', 'kmc-workspace-subtitle',
         'Aucune source configurée. Un import manuel reste possible.'));
+    }
+    if (!sources.length && !context.v44) {
       const setup = text(doc, 'a', 'kmc-workspace-nav-link', 'Configurer une source');
       setup.href = '/admin/import-runtime?view=sources';
       discoveryBar.appendChild(setup);
@@ -613,6 +656,12 @@
     const supplier = doc.createElement('select');
     supplier.setAttribute('aria-label', 'Fournisseur enregistré');
     supplier.setAttribute('data-manual-supplier', '');
+    // Fournisseur local absent de la liste : créé par la route Achats existante, puis sélectionné.
+    const newSupplier = doc.createElement('input');
+    newSupplier.setAttribute('aria-label', 'Nom du nouveau fournisseur local');
+    newSupplier.setAttribute('data-manual-new-supplier', '');
+    newSupplier.placeholder = 'Nom du nouveau fournisseur local';
+    const addSupplier = makeButton(doc, 'Créer ce fournisseur', 'create-import-supplier', true);
     const editor = doc.createElement('textarea');
     editor.rows = 8;
     editor.setAttribute('aria-label', 'Données produit');
@@ -624,6 +673,12 @@
     const cancel = makeButton(doc, 'Annuler', 'cancel-manual-import', true);
     panel.appendChild(heading);
     panel.appendChild(supplier);
+    if (context.createSupplier) {
+      panel.appendChild(newSupplier);
+      panel.appendChild(addSupplier);
+    }
+    const productForm = context.v44 ? createProductFields(doc) : null;
+    if (productForm) panel.appendChild(productForm.element);
     panel.appendChild(editor);
     const replay = doc.createElement('input');
     replay.type = 'checkbox';
@@ -638,10 +693,34 @@
     panel.appendChild(cancel);
     slot.appendChild(panel);
     let mode = 'manual';
+    addSupplier.addEventListener('click', async () => {
+      const name = String(newSupplier.value || '').trim();
+      if (name.length < 2) { feedback.textContent = 'Indiquez le nom du fournisseur.'; return; }
+      if ([...supplier.children].some(o => String(o.textContent).split(' · ')[0].toLowerCase() === name.toLowerCase())) {
+        feedback.textContent = 'Ce fournisseur existe déjà : choisissez-le dans la liste.'; return;
+      }
+      if (!context.confirm('Créer le fournisseur local « ' + name + ' » ?')) return;
+      addSupplier.disabled = true;
+      try {
+        const created = await context.createSupplier(name);
+        if (!created?.id) throw new Error('Création non confirmée. Relisez la liste avant de recommencer.');
+        const option = doc.createElement('option');
+        option.value = created.id;
+        option.textContent = created.name + ' · local';
+        supplier.appendChild(option);
+        supplier.value = created.id;
+        newSupplier.value = '';
+        feedback.textContent = 'Fournisseur créé et sélectionné.';
+      } catch (error) { feedback.textContent = error.message; }
+      finally { addSupplier.disabled = false; }
+    });
     async function open(modeValue) {
       mode = modeValue;
       panel.hidden = false;
-      heading.textContent = mode === 'csv' ? 'Importer un CSV fournisseur' : 'Importer un JSON fournisseur';
+      const guided = Boolean(productForm) && mode === 'manual';
+      if (productForm) productForm.element.hidden = !guided;
+      editor.hidden = guided;
+      heading.textContent = guided ? 'Importer un produit' : mode === 'csv' ? 'Importer un CSV fournisseur' : 'Importer un JSON fournisseur';
       supplier.hidden = false;
       editor.placeholder = mode === 'csv'
         ? 'supplier_product_id,product_name,purchase_price,currency'
@@ -685,16 +764,23 @@
     }
     manual.addEventListener('click', () => open('manual'));
     csv.addEventListener('click', () => open('csv'));
+    json.addEventListener('click', () => open('json'));
     cancel.addEventListener('click', () => { panel.hidden = true; });
     submit.addEventListener('click', async () => {
       const selectedSupplierId = String(supplier.value || '').trim();
+      const guided = Boolean(productForm) && mode === 'manual';
+      if (guided && selectedSupplierId) {
+        const problem = productForm.problem();
+        if (problem) { feedback.textContent = problem; return; }
+        editor.value = JSON.stringify([productForm.item(selectedSupplierId)]);
+      }
       const raw = String(editor.value || '').trim();
       if (!selectedSupplierId || !raw) {
         feedback.textContent = 'Sélectionnez un fournisseur enregistré et renseignez les données produit.';
         return;
       }
       let body;
-      if (mode === 'manual') {
+      if (mode !== 'csv') {
         let items;
         try { items = JSON.parse(raw); }
         catch (_) { feedback.textContent = 'JSON invalide : vérifiez la syntaxe.'; return; }
@@ -709,12 +795,67 @@
       const result = await runAction(context, submit, {
         url: replaying ? `${ENDPOINT}/import-runs/replay` : `${ENDPOINT}/imports`,
         body,
-        successMessage: `${mode === 'manual' ? 'Import manuel' : 'Import CSV'} lancé. Suivez son passage dans le cockpit Sourcing.`,
+        successMessage: `${mode === 'csv' ? 'Import CSV' : 'Import manuel'} lancé. Suivez son passage dans le cockpit Sourcing.`,
       });
       // runAction recharge le panneau uniquement en cas de succès.
       // En cas d'échec, l'import reste modifiable, sans état trompeur.
       if (!result) feedback.textContent = 'Vérifiez le message d’erreur et le dernier passage avant de reprendre.';
     });
+  }
+
+  // Un produit saisi champ par champ : même contrat d'import (schéma 2) que le JSON, sans JSON à écrire.
+  function createProductFields(doc) {
+    const element = doc.createElement('div');
+    element.className = 'v44-intake-fields';
+    element.setAttribute('data-manual-product-form', '');
+    const inputs = {};
+    const add = (name, label, { type = 'text', value = '', choices = null } = {}) => {
+      const wrap = text(doc, 'label', '', label);
+      const input = doc.createElement(choices ? 'select' : 'input');
+      if (choices) choices.forEach(choice => { const o = text(doc, 'option', '', choice); o.value = choice; input.appendChild(o); });
+      else { input.type = type; if (type === 'number') { input.min = '0'; input.step = 'any'; } }
+      input.name = name; input.value = value || (choices ? choices[0] : '');
+      wrap.appendChild(input); element.appendChild(wrap); inputs[name] = input;
+    };
+    add('product_name', 'Nom du produit');
+    add('reference', 'Référence fournisseur');
+    add('unit_ref', 'Référence de l’unité (facultatif)');
+    add('supplier_category', 'Catégorie fournisseur');
+    add('purchase_price', 'Prix d’achat', { type: 'number' });
+    add('currency', 'Devise', { choices: ['AED', 'EUR', 'USD', 'KMF', 'PLN'] });
+    add('stock_available', 'Quantité disponible', { type: 'number' });
+    add('weight_kg', 'Poids (kg)', { type: 'number' });
+    add('image_url', 'Adresse de la photo', { type: 'url' });
+    add('description', 'Description');
+    const read = name => String(inputs[name].value || '').trim();
+    return {
+      element,
+      problem() {
+        if (read('product_name').length < 3) return 'Indiquez le nom du produit.';
+        if (!/^[A-Za-z0-9._-]{2,100}$/.test(read('reference'))) return 'Référence fournisseur : lettres, chiffres, point, tiret ou souligné.';
+        if (read('unit_ref') && !/^[A-Za-z0-9._-]{2,100}$/.test(read('unit_ref'))) return 'Référence de l’unité invalide.';
+        if (!(Number(read('purchase_price')) > 0)) return 'Prix d’achat strictement positif requis.';
+        if (!/^\d+$/.test(read('stock_available'))) return 'Quantité disponible : nombre entier requis.';
+        if (read('weight_kg') && !(Number(read('weight_kg')) > 0)) return 'Poids positif attendu, ou laissez vide.';
+        if (!/^https:\/\/\S+$/.test(read('image_url'))) return 'Adresse de photo en https requise.';
+        return null;
+      },
+      item(supplierId) {
+        const reference = read('reference'), unit = read('unit_ref') || reference;
+        const price = Number(read('purchase_price')), stock = Number(read('stock_available')), currency = read('currency');
+        return {
+          schema_version: '2', supplier_product_id: reference, product_name: read('product_name'),
+          description: read('description') || read('product_name'), supplier_category: read('supplier_category') || null,
+          purchase_price: price, currency, stock_available: stock,
+          ...(read('weight_kg') ? { weight_kg: Number(read('weight_kg')) } : {}),
+          image_url: read('image_url'), media: [{ url: read('image_url'), role: 'PRODUCT', supplier_media_id: reference + '-IMG' }],
+          option_axes: [],
+          sellable_units: [{ supplier_sku: unit, supplier_unit_ref: unit,
+            supplier_order_identity: { provider: 'local', version: 1, payload: { supplier_id: supplierId, supplier_unit_ref: unit } },
+            option_values: {}, stock_available: stock, purchase_price: price, currency, is_active: true }],
+        };
+      },
+    };
   }
 
   function renderPortfolio(rootNode, ui, doc, payload, context) {
@@ -983,6 +1124,26 @@
     return context.reload();
   }
 
+  // Poste V44 : import et traitement des candidats, mêmes rendus et mêmes routes que l'écran canonique.
+  async function mountIntake(options={}){
+    const rootNode=options.root,doc=options.document,fetchFn=options.fetch;
+    if(!rootNode||!doc||typeof fetchFn!=='function')throw new Error('sourcing_intake_dependencies_missing');
+    const context={v44:true,embedded:true,root:rootNode,fetch:fetchFn,user:options.user||{},confirm:options.confirm||(()=>false),
+      createSupplier:options.createSupplier||null,navigate:options.navigate||(()=>{})};
+    context.reload=async()=>{
+      const payload=await jsonRequest(fetchFn,ENDPOINT,{timeoutMs:LOAD_TIMEOUT_MS});
+      if(payload?.scope?.mode!=='global_sourcing'||!Array.isArray(payload.candidates))throw new Error('Périmètre Sourcing invalide.');
+      if(!rootNode.isConnected)return payload;
+      rootNode.replaceChildren();
+      const feedback=text(doc,'p','kmc-workspace-feedback','');feedback.dataset.workspaceFeedback='';feedback.setAttribute('role','status');rootNode.appendChild(feedback);
+      renderImports(rootNode,options.ui,doc,payload,context);
+      renderCandidates(rootNode,options.ui,doc,payload,context);
+      return payload;
+    };
+    await context.reload();
+    options.onReload?.();
+  }
+
   function renderPayload(rootNode, ui, doc, payload, context) {
     rootNode.className = 'kmc-operations-workspace kmc-sourcing-workspace';
     rootNode.setAttribute('data-workspace-kind', 'sourcing');
@@ -1077,6 +1238,8 @@
       confirm: options.confirm || (typeof window !== 'undefined' ? window.confirm.bind(window) : () => true),
       prompt: options.prompt || (typeof window !== 'undefined' ? window.prompt.bind(window) : () => null),
       reload: null,
+      createSupplier: options.user?.role === 'admin' && options.embedded !== true
+        ? name => jsonRequest(fetchFn, '/api/purchasing/suppliers', { method: 'POST', body: { name, platform: 'local', auto_order: false } }) : null,
       navigate: options.navigate || (href => { if (typeof window !== 'undefined') window.location.assign(href); }),
     };
     const workspaceBusy = () => {
@@ -1130,5 +1293,5 @@
     return context.reload();
   }
 
-  return Object.freeze({ ENDPOINT, metricItems, sourcingRemedy, nextCandidateAction, candidatePromotionEligible, mount, mountSuppliers });
+  return Object.freeze({ ENDPOINT, metricItems, sourcingRemedy, nextCandidateAction, candidatePromotionEligible, mount, mountSuppliers, mountIntake });
 });

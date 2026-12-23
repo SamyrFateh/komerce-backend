@@ -75,6 +75,31 @@ async function listMarketStock(db, { actorUserId, actorRole, marketCode }) {
   return { authz, stock: rows, relais: relais.rows };
 }
 
+// Recherche pour la réception : nom, référence KOMERCE ou SKU. Mêmes droits que la déclaration ; produits actifs seulement.
+async function searchReceivableProducts(db, { actorUserId, actorRole, marketCode, search }) {
+  const authz = await authorize(db, { actorUserId, actorRole, marketCode });
+  const term = String(search || '').trim();
+  if (term.length < 2 || term.length > 80) {
+    throw err('LOCAL_STOCK_SEARCH_INVALID', 'Saisissez entre 2 et 80 caractères.', 400);
+  }
+  const like = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+  const { rows } = await db.query(
+    `SELECT p.id, p.product_ref, p.name,
+            COALESCE((SELECT json_agg(json_build_object('id', k.id, 'sku', k.sku, 'options', k.variant_combo) ORDER BY k.created_at, k.id)
+                        FROM product_skus k WHERE k.product_id = p.id AND k.is_active AND k.sku IS NOT NULL), '[]'::json) AS skus
+       FROM products p
+      WHERE p.is_active
+        AND (p.name ILIKE $1 OR p.product_ref ILIKE $1
+             OR EXISTS (SELECT 1 FROM product_skus s WHERE s.product_id = p.id AND s.is_active AND s.sku ILIKE $1))
+      ORDER BY (upper(p.product_ref) = upper($2)) DESC,
+               EXISTS (SELECT 1 FROM product_skus x WHERE x.product_id = p.id AND x.is_active AND upper(x.sku) = upper($2)) DESC,
+               p.name, p.product_ref
+      LIMIT 21`,
+    [like, term]
+  );
+  return { authz, products: rows.slice(0, 20), more: rows.length > 20 };
+}
+
 async function declareReceipt(db, {
   actorUserId, actorRole, marketCode, productId, skuId = null, relaisId, qtyReceived, proofRef, note = null, idempotencyKey,
 }) {
@@ -183,4 +208,4 @@ async function setExposure(db, { actorUserId, actorRole, marketCode, productId, 
   return row;
 }
 
-module.exports = { declareReceipt, getReceiptProof, setExposure, listMarketStock, POOL_LOCATION, CAPABILITY };
+module.exports = { searchReceivableProducts, declareReceipt, getReceiptProof, setExposure, listMarketStock, POOL_LOCATION, CAPABILITY };

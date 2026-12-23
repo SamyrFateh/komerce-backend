@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-23T00:40:25.718Z",
+  "generatedAt": "2026-12-23T11:24:38.976Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1010,
-    "protected": 953,
+    "total": 1011,
+    "protected": 954,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -5450,6 +5450,11 @@
     },
     {
       "key": "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/markets/{marketCode}/local-stock/products",
       "level": "PROTECTED",
       "roles": []
     },

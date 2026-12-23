@@ -1486,3 +1486,39 @@ body.v44-post-shell > #nav > [data-v44-post-sidebar] div.v44-post-sidebar-title{
 body.v44-post-shell > header select { min-height:40px; }
 .v44-physical-dossier summary { min-height:40px; align-content:center; }
 @media (max-width:767px) { .v44-physical-dossier summary, body.v44-post-shell > header #market { min-height:44px; } }
+
+/* Sourcing V44 : importer et traiter des produits dans le poste. */
+[data-v44-sourcing-intake] { background:#fff; border:1px solid var(--km-color-line,#dfe5ec); border-radius:12px; margin-bottom:16px; padding:0 16px; }
+[data-v44-sourcing-intake] > summary { min-height:44px; align-content:center; font-weight:700; cursor:pointer; }
+[data-v44-sourcing-intake][open] { padding-bottom:16px; }
+[data-v44-sourcing-intake] button { min-height:40px; padding:8px 14px; border:1px solid #cfd8e3; border-radius:8px; background:#fff; color:#102143; font:inherit; font-weight:600; cursor:pointer; }
+[data-v44-sourcing-intake] button:disabled { opacity:.55; cursor:wait; }
+[data-v44-sourcing-intake] button:is([data-workspace-action="manual-import"],[data-workspace-action="submit-manual-import"],[data-workspace-action="promote-candidate"],[data-workspace-action="submit-sourcing-edit"]) { background:#173549; border-color:#173549; color:#fff; }
+[data-v44-sourcing-intake] .kmc-workspace-section-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:10px 0; }
+[data-v44-sourcing-intake] .kmc-workspace-section-actions[hidden] { display:none; }
+[data-v44-sourcing-intake] [data-sourcing-manual-panel] { padding:16px; border:1px solid #dfe5ec; border-radius:10px; background:#f8fbff; }
+[data-v44-sourcing-intake] [data-sourcing-manual-panel] > :is(h3,p,textarea) { flex:1 1 100%; margin:0; }
+[data-v44-sourcing-intake] :is(input:not([type=checkbox]),select,textarea) { box-sizing:border-box; min-height:40px; padding:8px 10px; border:1px solid #cfd8e3; border-radius:8px; background:#fff; font:inherit; max-width:100%; }
+[data-v44-sourcing-intake] [data-sourcing-manual-panel] > :is(select,input) { flex:1 1 260px; }
+.v44-intake-fields { flex:1 1 100%; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+.v44-intake-fields[hidden] { display:none; }
+.v44-intake-fields label { display:grid; gap:4px; font-size:13px; font-weight:600; }
+[data-v44-sourcing-intake] table { width:100%; border-collapse:collapse; }
+[data-v44-sourcing-intake] :is(th,td) { padding:10px 8px; border-bottom:1px solid #e6ebf1; text-align:left; vertical-align:middle; }
+[data-v44-sourcing-intake] .kmc-cand-ref { display:block; color:#536781; }
+[data-v44-sourcing-intake] .kmc-sourcing-candidate-actions > * { margin:2px 6px 2px 0; }
+.kmc-sourcing-editor-overlay { position:fixed; inset:0; z-index:60; display:grid; place-items:center; padding:16px; background:#10214366; }
+.kmc-sourcing-editor { width:min(560px,100%); max-height:90vh; overflow:auto; background:#fff; border-radius:14px; padding:20px; }
+.kmc-sourcing-editor-form, .kmc-sourcing-editor-field { display:grid; gap:10px; }
+.kmc-sourcing-editor-actions { display:flex; gap:10px; justify-content:flex-end; }
+@media (max-width:767px) {
+  [data-v44-sourcing-intake] :is(button,input:not([type=checkbox]),select) { min-height:44px; }
+  [data-v44-sourcing-intake] :is(table,tbody,tr,td) { display:block; }
+  [data-v44-sourcing-intake] thead { display:none; }
+}
+
+/* Revue d’offre et réservation : mêmes contrôles que les autres formulaires V44, zone tactile comprise. */
+[data-v44-sourcing] .v44-offer-review :is(input,button){min-height:44px;padding:8px 14px;border:1px solid var(--km-color-line,#dfe5ec);border-radius:8px;background:#fff;color:inherit;font:inherit}
+[data-v44-sourcing] .v44-offer-review button:disabled{opacity:.5}
+[data-v44-sourcing] .v44-offer-review label{display:block;margin:8px 0}
+[data-v44-sourcing] .v44-offer-review button{margin:4px 8px 4px 0}

@@ -2862,11 +2862,11 @@ Meta Graph monté : oui.
 | dashboard | orders | static-code, interface, data-write, data-read | 26 | **DECLARED_AND_OBSERVED** |
 | dashboard | payments | static-code | 10 | **DECLARED_AND_OBSERVED** |
 | dashboard | platform | static-code | 1 | **OBSERVED_UNDECLARED** |
-| dashboard | purchasing | static-code, interface, data-read | 32 | **DECLARED_AND_OBSERVED** |
+| dashboard | purchasing | static-code, interface, data-read | 33 | **DECLARED_AND_OBSERVED** |
 | dashboard | refunds | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | settlement | static-code | 1 | **OBSERVED_UNDECLARED** |
 | dashboard | shared-cart | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| dashboard | sourcing | static-code, interface, data-read | 17 | **DECLARED_AND_OBSERVED** |
+| dashboard | sourcing | static-code, interface, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | dashboard | supplier-connectivity | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | dashboard | wallet | data-write | 2 | **DECLARED_AND_OBSERVED** |
 | decision-signals | auth | static-code | 2 | **DECLARED_AND_OBSERVED** |
@@ -3001,7 +3001,7 @@ Meta Graph monté : oui.
 | market-autonomy | infrastructure | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | market-autonomy | market | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | market-autonomy | market-control-plane | static-code | 2 | **OBSERVED_UNDECLARED** |
-| market-autonomy | market-delegation | interface | 29 | **DECLARED_AND_OBSERVED** |
+| market-autonomy | market-delegation | interface | 30 | **DECLARED_AND_OBSERVED** |
 | market-autonomy | settlement | interface | 2 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | auth | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | auth-identity | static-code | 1 | **DECLARED_AND_OBSERVED** |

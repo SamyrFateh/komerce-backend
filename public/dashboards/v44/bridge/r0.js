@@ -624,6 +624,41 @@
       next.addEventListener('click',()=>{offset+=50;void load();});
       void load();
     }
+    // Importer et traiter les candidats sans quitter le poste : écran canonique et journal d'opérations existants.
+    function mountSourcingIntake(root,registry){
+      const details=document.createElement('details'),summary=document.createElement('summary'),warning=document.createElement('p'),recheck=document.createElement('button'),host=document.createElement('div');
+      details.dataset.v44SourcingIntake='';summary.textContent='Importer et traiter des produits';
+      warning.setAttribute('role','status');recheck.type='button';recheck.textContent='Relire la preuve serveur';recheck.hidden=true;
+      details.append(summary,warning,recheck,host);root.prepend(details);
+      let started=false;
+      details.addEventListener('toggle',async()=>{
+        if(!details.open||started)return;started=true;warning.textContent='Chargement…';
+        try{
+          if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
+          await loadScript('/dashboards/v44/bridge/offer-approval.js');
+          if(!window.KomerceCanonicalUI)await loadScript('/dashboards/canonical/js/primitives.js');
+          await loadScript('/dashboards/canonical/js/sourcing-workspace.js');
+          const tools=window.KomerceSourcingOperationTools,fetcher=window.fetch.bind(window);
+          const user=await window.V44QualifiedOfferApproval.authority(fetcher,tools);
+          if(!root.isConnected)return;
+          if(!user||!window.navigator?.locks)throw Error('Accès aux actions Sourcing indisponible.');
+          const journal=tools.mutationJournal(window.localStorage);
+          const notify=entry=>{
+            warning.textContent=entry?'Une opération Sourcing reste à vérifier. Aucun nouvel envoi automatique.':'';
+            recheck.hidden=!entry||entry.actor!==user.actor||entry.state!=='acknowledged';recheck.dataset.operationId=entry?.id||'';
+          };
+          const request=tools.scopedFetch(fetcher,location.origin,user,journal,window.navigator.locks,notify);
+          recheck.addEventListener('click',async()=>{if(!await request.recheck(recheck.dataset.operationId))warning.textContent='La preuve exacte reste indisponible.';});
+          await window.KomerceCanonicalSourcingWorkspace.mountIntake({root:host,document,ui:window.KomerceCanonicalUI,fetch:request,user,confirm:window.confirm.bind(window),
+            // Route Achats existante, réservée par le serveur à l'administration et au Hub.
+            createSupplier:user.role!=='admin'?null:async name=>{
+              const res=await fetcher('/api/purchasing/suppliers',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({name,platform:'local',auto_order:false})});
+              const body=await res.json().catch(()=>null);if(!res.ok)throw Error(body?.error||'Création du fournisseur refusée.');return body;
+            }});
+          notify(journal.get());
+        }catch(error){started=false;if(root.isConnected)warning.textContent=error.message||'Actions Sourcing indisponibles.';}
+      });
+    }
     function projectSourcing() {
       const root = main.querySelector('[data-v44-sourcing]');
       if (!root || root.dataset.mounted) return;
@@ -701,7 +736,11 @@
       }
       if (['candidates', 'portfolio'].includes(sl.tab) && !sl.view) {
         const candidates = sl.tab === 'candidates';
-        if(candidates){mountCandidateRegistry(root);return;}
+        if(candidates){
+          const registry=document.createElement('div');root.replaceChildren(registry);mountCandidateRegistry(registry);
+          if(['admin','sourcing'].includes(caps.role)&&caps.sourcingWrite===true&&destinations.includes('sourcing'))mountSourcingIntake(root,registry);
+          return;
+        }
         // Authorized supplier management remains inside the V44 workstation.
         // Reuse the Canonical editor and the existing scoped operation journal.
         if (['admin','sourcing'].includes(caps.role) && caps.sourcingWrite===true && destinations.includes('sourcing')) {

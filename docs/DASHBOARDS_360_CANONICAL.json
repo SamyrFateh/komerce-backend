@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-23T00:40:20.155Z",
+  "generatedAt": "2026-12-23T11:24:33.361Z",
   "summary": {
     "navItems": 11,
     "navMatrixEntries": 29,
     "canonicalModules": 94,
-    "apiEdgesTraced": 393,
+    "apiEdgesTraced": 401,
     "surfaceWithoutModule": 0,
     "navHrefUnresolved": 0,
-    "unprovenContracts": 102,
+    "unprovenContracts": 103,
     "notFoundContracts": 0,
-    "notFoundDynamic": 23,
+    "notFoundDynamic": 24,
     "unresolvedFetches": 46,
     "legacyDependencies": 0,
     "clientMarketAuthoritySuspects": 0,
@@ -1512,6 +1512,14 @@
     },
     {
       "module": "market-local-offer.js",
+      "rawUrl": "/api/markets/${encodeURIComponent(marketCode)}/local-stock/products?search=${encodeURIComponent(term)}",
+      "httpMethod": "GET",
+      "normalized": "/api/markets/{param}/local-stock/products",
+      "matchedRoute": "/api/markets/{marketCode}/local-stock/products",
+      "contractStatus": "UNKNOWN"
+    },
+    {
+      "module": "market-local-offer.js",
       "rawUrl": "/api/markets/${encodeURIComponent(marketCode)}/local-stock/receipts",
       "httpMethod": "POST",
       "normalized": "/api/markets/{param}/local-stock/receipts",
@@ -2528,6 +2536,14 @@
     },
     {
       "module": "pricing-economic-cockpit.js",
+      "rawUrl": "/api/markets/${param}/local-stock/products?search=${param}",
+      "httpMethod": "POST",
+      "normalized": "/api/markets/{param}/local-stock/products",
+      "matchedRoute": null,
+      "contractStatus": "NOT_FOUND_DYNAMIC"
+    },
+    {
+      "module": "pricing-economic-cockpit.js",
       "rawUrl": "/api/markets/${param}/local-stock/receipts",
       "httpMethod": "POST",
       "normalized": "/api/markets/{param}/local-stock/receipts",
@@ -3264,6 +3280,14 @@
     },
     {
       "module": "sourcing-workspace.js",
+      "rawUrl": "/api/admin/workspaces/sourcing/candidates/${param}/category-options",
+      "httpMethod": "GET",
+      "normalized": "/api/admin/workspaces/sourcing/candidates/{param}/category-options",
+      "matchedRoute": "/api/admin/workspaces/sourcing/candidates/{candidateRef}/category-options",
+      "contractStatus": "UNKNOWN"
+    },
+    {
+      "module": "sourcing-workspace.js",
       "rawUrl": "/api/admin/workspaces/sourcing?candidate_ref=${param}",
       "httpMethod": "GET",
       "normalized": "/api/admin/workspaces/sourcing",
@@ -3285,6 +3309,22 @@
       "normalized": "/api/admin/workspaces/sourcing",
       "matchedRoute": "/api/admin/workspaces/sourcing",
       "contractStatus": "PROVEN"
+    },
+    {
+      "module": "sourcing-workspace.js",
+      "rawUrl": "/api/admin/workspaces/sourcing",
+      "httpMethod": "GET",
+      "normalized": "/api/admin/workspaces/sourcing",
+      "matchedRoute": "/api/admin/workspaces/sourcing",
+      "contractStatus": "PROVEN"
+    },
+    {
+      "module": "sourcing-workspace.js",
+      "rawUrl": "/api/purchasing/suppliers",
+      "httpMethod": "POST",
+      "normalized": "/api/purchasing/suppliers",
+      "matchedRoute": "/api/purchasing/suppliers",
+      "contractStatus": "UNKNOWN"
     },
     {
       "module": "sourcing-workspace.js",
@@ -3344,6 +3384,14 @@
     },
     {
       "module": "sourcing-workspace.js",
+      "rawUrl": "/api/admin/workspaces/sourcing/candidates/${param}/category-options",
+      "httpMethod": "GET",
+      "normalized": "/api/admin/workspaces/sourcing/candidates/{param}/category-options",
+      "matchedRoute": "/api/admin/workspaces/sourcing/candidates/{candidateRef}/category-options",
+      "contractStatus": "UNKNOWN"
+    },
+    {
+      "module": "sourcing-workspace.js",
       "rawUrl": "/api/admin/workspaces/sourcing?candidate_ref=${param}",
       "httpMethod": "GET",
       "normalized": "/api/admin/workspaces/sourcing",
@@ -3365,6 +3413,22 @@
       "normalized": "/api/admin/workspaces/sourcing",
       "matchedRoute": "/api/admin/workspaces/sourcing",
       "contractStatus": "PROVEN"
+    },
+    {
+      "module": "sourcing-workspace.js",
+      "rawUrl": "/api/admin/workspaces/sourcing",
+      "httpMethod": "GET",
+      "normalized": "/api/admin/workspaces/sourcing",
+      "matchedRoute": "/api/admin/workspaces/sourcing",
+      "contractStatus": "PROVEN"
+    },
+    {
+      "module": "sourcing-workspace.js",
+      "rawUrl": "/api/purchasing/suppliers",
+      "httpMethod": "POST",
+      "normalized": "/api/purchasing/suppliers",
+      "matchedRoute": "/api/purchasing/suppliers",
+      "contractStatus": "UNKNOWN"
     },
     {
       "module": "sourcing-workspace.js",
@@ -4301,7 +4365,7 @@
       "exportsGlobals": [
         "KomerceMarketLocalOffer"
       ],
-      "fetchCount": 7
+      "fetchCount": 8
     },
     {
       "file": "market-network.js",
@@ -4699,7 +4763,7 @@
       "exportsGlobals": [
         "KomercePricingEconomicCockpit"
       ],
-      "fetchCount": 14
+      "fetchCount": 15
     },
     {
       "file": "pricing-equilibrium-panel.js",
@@ -5050,7 +5114,7 @@
       "exportsGlobals": [
         "KomerceCanonicalSourcingWorkspace"
       ],
-      "fetchCount": 20
+      "fetchCount": 26
     },
     {
       "file": "standalone-shell-bootstrap-v4.js",
@@ -5195,6 +5259,7 @@
       "GET /api/market-delegation/markets/{marketCode}/settlements",
       "GET /api/market-delegation/markets/{marketCode}/team",
       "GET /api/markets/{marketCode}/local-stock",
+      "GET /api/markets/{marketCode}/local-stock/products",
       "GET /api/orders/{ref}",
       "GET /api/purchasing",
       "GET /api/purchasing/open-lines",
@@ -5293,6 +5358,7 @@
       "POST /api/admin/workspaces/sourcing/suppliers/{param}/{param} (sourcing-workspace.js)",
       "POST /api/market-delegation/markets/{param}/network/relais/{param}/{param} (market-network.js)",
       "POST /api/markets/{param}/local-stock (pricing-economic-cockpit.js)",
+      "POST /api/markets/{param}/local-stock/products (pricing-economic-cockpit.js)",
       "POST /api/orders/{param} (order-360.js)",
       "POST /api/pickup/client-session{param} (relay-pickup-session.js)",
       "PUT /api/market-delegation/markets/{param}/local-offer/{param}/{param} (market-local-offer.js)"
