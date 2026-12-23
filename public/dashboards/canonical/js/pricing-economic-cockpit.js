@@ -1083,7 +1083,7 @@
     const load=force=>Promise.resolve().then(()=>actions.loadEcoJourney(force)).then(journey=>{
       const steps=journey.steps||[],av=journey.availability||{},prog=journey.progress||{done:0,total:steps.length};
       const sel=actions.assistState?.selected,picked=sel?steps.find(x=>x.id===sel)||null:null;
-      const current=picked||steps.find(x=>x.status==='TODO'||x.status==='BLOCKED')||null;
+      const current=picked||steps.find(x=>!x.optional&&(x.status==='TODO'||x.status==='BLOCKED'))||null;
       // 1. en-tête compact : progression + trois notions distinctes (le marché est déjà porté par le sélecteur de contexte)
       const head=el(doc,'header','kmc-eco-head');
       const meter=el(doc,'progress','kmc-eco-meter');meter.setAttribute('max',String(prog.total));meter.setAttribute('value',String(prog.done));meter.setAttribute('aria-label','Progression du parcours économique');
@@ -1110,7 +1110,7 @@
       const nextList=el(doc,'ol','kmc-eco-steps');
       for(const step of later){
         const li=el(doc,'li','kmc-eco-step is-'+String(step.status).toLowerCase());
-        li.append(el(doc,'strong','',step.id+' · '+step.label),el(doc,'span','',' — '+(label[step.status]||step.status)+' · '+(step.status==='LATER'?'disponible après l’ouverture du marché':(step.detail||''))));
+        li.append(el(doc,'strong','',step.id+' · '+step.label),el(doc,'span','',' — '+(step.optional?'Si besoin':label[step.status]||step.status)+' · '+(step.status==='LATER'?'disponible après l’ouverture du marché':(step.detail||''))));
         nextList.append(li);
       }
       nextBox.append(nextList);
@@ -1235,7 +1235,7 @@
     const foot=el(doc,'footer','kmc-eco-validation');foot.dataset.ecoValidation='';
     grid.append(queue,shell);root.append(bar,nav,grid,foot);
     const stepsOf=()=>journey?.steps||[];
-    const firstOpen=()=>stepsOf().find(x=>x.status==='TODO'||x.status==='BLOCKED')||null;
+    const firstOpen=()=>stepsOf().find(x=>!x.optional&&(x.status==='TODO'||x.status==='BLOCKED'))||null;
     const target=()=>stepsOf().find(x=>x.id===st.selected)||firstOpen();
     const label={DONE:'Fait',TODO:'À faire',BLOCKED:'Bloqué',LATER:'Après ouverture'};
     function paint(){
@@ -1243,15 +1243,15 @@
       queue.hidden=!on;foot.hidden=!on;
       back.hidden=!(on&&(active()!=='overview'||(st.selected&&st.selected!==firstOpen()?.id)));
       if(!on)return;
-      const steps=stepsOf(),cur=target(),total=steps.length||12,done=steps.filter(x=>x.status==='DONE').length;
+      const steps=stepsOf(),cur=target(),counted=steps.filter(x=>!x.optional),total=counted.length||12,done=counted.filter(x=>x.status==='DONE').length;
       queue.replaceChildren();
       const h=el(doc,'h4','','Préparation du marché · '+done+' / '+total+' étapes');
       const meter=el(doc,'progress','kmc-eco-meter');meter.setAttribute('max',String(total));meter.setAttribute('value',String(done));meter.setAttribute('aria-label','Progression du parcours économique');
       const list=el(doc,'ol','kmc-eco-queue-list');
       for(const s of steps){
-        const li=el(doc,'li','');const b=el(doc,'button','kmc-eco-queue-step is-'+String(s.status).toLowerCase()+(cur&&cur.id===s.id?' is-current':''),(s.status==='DONE'?'✓ ':cur&&cur.id===s.id?'● ':'○ ')+s.id.slice(4)+' · '+(ECO_QUEUE_LABEL[s.id]||s.label));
+        const li=el(doc,'li','');const b=el(doc,'button','kmc-eco-queue-step is-'+String(s.status).toLowerCase()+(cur&&cur.id===s.id?' is-current':''),(s.status==='DONE'?'✓ ':cur&&cur.id===s.id?'● ':'○ ')+s.id.slice(4)+' · '+(ECO_QUEUE_LABEL[s.id]||s.label)+(s.optional?' · si besoin':''));
         b.type='button';b.dataset.ecoStep=s.id;b.dataset.ecoStatus=s.status;if(cur&&cur.id===s.id)b.setAttribute('aria-current','step');
-        b.title=label[s.status]||s.status;
+        b.title=s.optional?'Si besoin':label[s.status]||s.status;
         b.addEventListener('click',()=>{st.selected=s.id;if(active()==='overview')rerender();else select('overview');paint();});
         li.append(b);list.append(li);
       }

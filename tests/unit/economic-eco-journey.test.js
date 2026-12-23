@@ -101,8 +101,9 @@ describe('parcours ECO', () => {
     expect(refused.availability).toMatchObject({ policy_approved: true, observations_mature: false, real_result_available: false, reason: 'POLICY_DOES_NOT_COVER_CANONICAL_PERIOD' });
     const positive = buildEcoJourney({ lifecycleStatus: 'ACTIVE', centers: okCenters, policy, historyCount: 2, decision: { decision_status: 'COVERED' } });
     expect(positive.availability).toMatchObject({ policy_approved: true, observations_mature: true, real_result_available: true });
-    expect(positive.progress).toEqual({ done: 9, total: 12 });
-    for (const id of ['ECO.09','ECO.10','ECO.11']) expect(positive.steps.find(s=>s.id===id).status).toBe('TODO');
+    expect(positive.progress).toEqual({ done: 9, total: 9 });
+    expect(positive.next_action).toBeNull();
+    for (const id of ['ECO.09','ECO.10','ECO.11']) expect(positive.steps.find(s=>s.id===id)).toMatchObject({ status: 'TODO', optional: true });
   });
   test('refus temporel : politique enregistrée aujourd’hui non rétroactive (moteur réel)', async () => {
     db.query.mockResolvedValue({ rows: [{ ...policyRow(ALL), effective_from: NOW.toISOString() }] });

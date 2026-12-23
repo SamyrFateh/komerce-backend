@@ -21089,6 +21089,13 @@
       {
         "feature": "orders",
         "category": "services",
+        "declared": "services/guided-journey-facts-service.js",
+        "resolvedPath": "services/guided-journey-facts-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "orders",
+        "category": "services",
         "declared": "services/verify-qr-collection.js",
         "resolvedPath": "services/verify-qr-collection.js",
         "status": "resolved-in-technical-graph"
@@ -21329,6 +21336,13 @@
         "category": "routes",
         "declared": "routes/orders/detail.js",
         "resolvedPath": "routes/orders/detail.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "orders",
+        "category": "routes",
+        "declared": "routes/guided-journey.js",
+        "resolvedPath": "routes/guided-journey.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -33673,6 +33687,14 @@
         "method": "GET",
         "path": "/api/orders/{id}/history",
         "routeFile": "routes/orders/detail.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "orders",
+        "entry": "GET /api/guided-journey/orders/:reference",
+        "method": "GET",
+        "path": "/api/guided-journey/orders/{id}",
+        "routeFile": "routes/guided-journey.js",
         "status": "resolved-owned"
       },
       {
@@ -50040,6 +50062,10 @@
                 "targetFile": "routes/order-api-v2.js"
               },
               {
+                "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/guided-journey.js"
+              },
+              {
                 "sourceFileId": "bootstrap/crons.js",
                 "targetFile": "services/order-financial-closure-signal.js"
               },
@@ -54603,6 +54629,10 @@
                 "targetFile": "middleware/soft-auth.js"
               },
               {
+                "sourceFileId": "routes/guided-journey.js",
+                "targetFile": "middleware/auth.js"
+              },
+              {
                 "sourceFileId": "routes/orders/parcels.js",
                 "targetFile": "middleware/auth.js"
               },
@@ -55226,6 +55256,10 @@
               },
               {
                 "sourceFileId": "routes/orders/detail.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "routes/guided-journey.js",
                 "targetFile": "db.js"
               },
               {
@@ -61977,7 +62011,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2839
+        "filesObserved": 2841
       },
       "boutique": {
         "filesObserved": 221,
@@ -66585,8 +66619,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 786,
-        "technicalNodesOwned": 786,
+        "technicalNodesTotal": 788,
+        "technicalNodesOwned": 788,
         "technicalOrphans": 0
       },
       "dash": {

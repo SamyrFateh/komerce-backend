@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-23T12:45:24.623Z",
+  "generatedAt": "2026-12-23T15:00:07.640Z",
   "sources": {
     "backend": {
-      "nodes": 2539
+      "nodes": 2544
     },
     "boutique": {
       "modules": 107,
@@ -14,7 +14,7 @@
       "canonicalEdges": 401
     },
     "contract": {
-      "endpoints": 926
+      "endpoints": 927
     }
   },
   "summary": {

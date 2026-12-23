@@ -16,7 +16,7 @@ fieldset{border:0;padding:0;margin:22px 0 26px}legend{font-weight:600;font-size:
 .bar{height:6px;background:#e4eaf3;border-radius:6px;margin-bottom:22px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#FB7A24}
 .now{border-left:3px solid #FB7A24;background:#fff9f3;padding:12px 16px;margin:18px 0}.now p{margin:0}details{margin-top:18px}summary{cursor:pointer;color:#475569;min-height:44px;display:flex;align-items:center}
 summary::before{content:'▸';margin-right:8px}details[open]>summary::before{content:'▾'}
-ol.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #e6ecf5;padding:9px 0;font-size:14px}.steps [data-state=DONE] span{color:#17664b;font-weight:600}.steps [aria-current] b{color:#b34d0d}.steps b{font-weight:600}.steps span{flex:none;color:#5a6b82}
+ol.how{margin:0 0 18px;padding-left:22px}ol.how li{margin:5px 0}ol.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #e6ecf5;padding:9px 0;font-size:14px}.steps [data-state=DONE] span{color:#17664b;font-weight:600}.steps [aria-current] b{color:#b34d0d}.steps b{font-weight:600}.steps span{flex:none;color:#5a6b82}
 #error:not(:empty){background:#fff3f3;border:1px solid #f1c9c4;color:#a73527;border-radius:9px;padding:12px;margin-bottom:16px}
 @media(max-width:560px){main{padding:20px 14px 40px}.card{padding:18px}.choices{grid-template-columns:1fr}.actions>*{flex:1 1 100%}h1{font-size:25px}h2{font-size:21px}header img{width:120px}}
 </style></head>
@@ -27,9 +27,9 @@ ol.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;justify-conte
 <section id="home" class="card" hidden>
 <p>Suivez une vraie commande, du marché jusqu’au client. Vous travaillez dans les vrais écrans, une action à la fois.</p>
 <label class="field">Marché<select id="market"></select></label>
-<fieldset><legend>Circuit de la commande</legend><div class="choices"><button type="button" data-circuit="hub">Import / Hub</button><button type="button" data-circuit="local">Stock local</button><button type="button" data-circuit="mixte">Mixte</button></div></fieldset>
+<fieldset id="circuits"><legend>Circuit de la commande</legend><div class="choices"><button type="button" data-circuit="hub">Import / Hub</button><button type="button" data-circuit="local">Stock local</button><button type="button" data-circuit="mixte">Mixte</button></div></fieldset>
 <div class="actions"><button type="button" class="primary" id="resume" hidden>Reprendre ma recette</button><button type="button" class="primary" id="start">Démarrer la recette</button></div>
-<details><summary>Suivre une commande existante</summary><label class="field">Référence de la commande<input id="existing" type="text" maxlength="80" autocomplete="off"></label><div class="actions" style="margin-top:12px"><button type="button" id="follow">Suivre cette commande</button></div></details>
+<details id="followBox"><summary>Suivre une commande existante</summary><label class="field">Référence de la commande<input id="existing" type="text" maxlength="80" autocomplete="off"></label><div class="actions" style="margin-top:12px"><button type="button" id="follow">Suivre cette commande</button></div></details>
 </section>
 <section id="run" hidden>
 <div class="top"><span id="context" class="muted"></span><button type="button" id="quit">Quitter</button></div>

@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 0,
-    "total_routes": 926,
+    "total_routes": 927,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -51187,6 +51187,65 @@
                     },
                     "stock": {
                       "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/guided-journey/orders/{reference}": {
+      "get": {
+        "summary": "GET /api/guided-journey/orders/{reference}",
+        "x-route-file": "routes/guided-journey.js",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "reference": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "market": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "circuit": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "payment_status": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "facts": {
+                      "type": "string",
+                      "x-observed": true
                     }
                   }
                 }

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-23T12:45:31.257Z",
+  "generatedAt": "2026-12-23T15:00:14.608Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1011,
-    "protected": 954,
+    "total": 1012,
+    "protected": 955,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -4517,6 +4517,17 @@
       "level": "PROTECTED",
       "roles": [
         "admin"
+      ]
+    },
+    {
+      "key": "GET /api/guided-journey/orders/{reference}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator",
+        "agent_hub",
+        "agent_relais",
+        "agent_transitaire"
       ]
     },
     {
