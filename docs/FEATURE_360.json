@@ -21102,6 +21102,10 @@
       "authority": "backend-core — logistics possède la vérité physique et la custody ; scan-engine.js reste autorité de la machine de scan colis legacy, hub-physical-identity.js possède HUB-001 sans jamais réassigner les vérités Purchasing/Orders/Market",
       "invariants": [
         {
+          "statement": "un colis annulé libère ses articles : réaffectation vers un seul colis actif, atomique et tracée sur les deux colis ; jamais un article remboursé (reliquat annulé), déjà expédié ou couvert par un colis actif",
+          "test": "tests/integration/parcel-reassignment-after-cancellation-postgres.test.js"
+        },
+        {
           "statement": "Un terminal en mode essai ne peut appeler aucun writer métier ; les étiquettes sont résolues dans le marché actif et, pour le relais, dans son rattachement et sa capability execution.parcel.receive. Admin inspecte les QR opaques ou alias de tous marchés actifs sans marché fourni et ne peut jamais appeler un writer. Le terminal ne possède aucun accès aux paiements.",
           "test": "tests/unit/scan-terminal-route.test.js"
         },
@@ -22003,7 +22007,7 @@
             ]
           },
           "tests": {
-            "count": 136,
+            "count": 137,
             "files": [
               {
                 "declared": "scripts/recette/canonical/relay-receipt-scan.js",
@@ -22133,6 +22137,11 @@
               {
                 "declared": "tests/integration/market-transport-sale-rates-postgres.test.js",
                 "resolvedPath": "tests/integration/market-transport-sale-rates-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/parcel-reassignment-after-cancellation-postgres.test.js",
+                "resolvedPath": "tests/integration/parcel-reassignment-after-cancellation-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -22708,7 +22717,7 @@
             ]
           }
         },
-        "totalFiles": 293,
+        "totalFiles": 294,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -23652,6 +23661,11 @@
           {
             "fn": "recordQrCollectionScan",
             "file": "services/scan-write-service.js",
+            "status": "resolved"
+          },
+          {
+            "fn": "releaseCancelledMemberships",
+            "file": "services/parcel-item-mutation-service.js",
             "status": "resolved"
           },
           {

@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2539,
-    "edges": 12205,
+    "edges": 12206,
     "dbTables": 283,
     "doctrines": 918,
     "impactAreas": 216,
@@ -29948,6 +29948,7 @@
       "dbRead": [
         "order_items",
         "orders",
+        "parcel_items",
         "parcels"
       ],
       "dbWrite": [
@@ -103395,6 +103396,12 @@
     },
     {
       "from": "services/parcel-item-mutation-service.js",
+      "to": "db:parcel_items",
+      "type": "db-read",
+      "label": "parcel_items"
+    },
+    {
+      "from": "services/parcel-item-mutation-service.js",
       "to": "db:parcels",
       "type": "db-read",
       "label": "parcels"
@@ -158046,6 +158053,7 @@
       "dbRead": [
         "order_items",
         "orders",
+        "parcel_items",
         "parcels"
       ],
       "dbWrite": [

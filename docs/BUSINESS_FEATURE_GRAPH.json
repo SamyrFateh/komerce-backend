@@ -18310,6 +18310,13 @@
       {
         "feature": "logistics",
         "category": "tests",
+        "declared": "tests/integration/parcel-reassignment-after-cancellation-postgres.test.js",
+        "resolvedPath": "tests/integration/parcel-reassignment-after-cancellation-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
         "declared": "tests/unit/parcel-mutation-service.test.js",
         "resolvedPath": "tests/unit/parcel-mutation-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -36192,6 +36199,12 @@
       },
       {
         "feature": "logistics",
+        "fn": "releaseCancelledMemberships",
+        "file": "services/parcel-item-mutation-service.js",
+        "status": "resolved"
+      },
+      {
+        "feature": "logistics",
         "fn": "addParcelItem",
         "file": "services/parcel-item-mutation-service.js",
         "status": "resolved"
@@ -51415,6 +51428,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/parcel-reassignment-after-cancellation-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/e2e-api/hub-multi-order-parcels.e2e.test.js",
                 "targetFile": "db.js"
               },
@@ -61931,7 +61948,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2836
+        "filesObserved": 2837
       },
       "boutique": {
         "filesObserved": 221,

@@ -395,11 +395,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - routes: 19
 - boutique: 2
 - dash: 5
-- tests: 136
+- tests: 137
 - tables owned (lifecycle): 32 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `hub_scan_labels`, `hub_scan_label_box_scans`, `hub_box_custody_scans`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
 - tables written: 32
 - interfaces exposed: 103
-- internal APIs: 30
+- internal APIs: 31
 - dependencies (consumes): 21 — sourcing, supplier-connectivity, customs, documents, incident-management, infrastructure, business-rules, economic-engine, orders, local-stock, auth, dashboard, auth-identity, catalog, notifications, payments, refunds, purchasing, loyalty, market, market-delegation
 - consumers: 22 — auth-identity, catalog, customs, dashboard, documents, economic-engine, incident-management, infrastructure, inventory, local-stock, market-control-plane, market-delegation, notifications, orders, payments, platform-ops, purchasing, recommendations, refunds, sourcing, admin-dashboard, decision-signals
 
@@ -2128,6 +2128,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `getOwnedRelais` | `services/relais-mutation-service.js` | logistics | resolved |
 | `detachUserFromScans` | `services/scan-write-service.js` | logistics | resolved |
 | `assignParcelItem` | `services/parcel-item-mutation-service.js` | logistics | resolved |
+| `releaseCancelledMemberships` | `services/parcel-item-mutation-service.js` | logistics | resolved |
 | `addParcelItem` | `services/parcel-item-mutation-service.js` | logistics | resolved |
 | `removeParcelItem` | `services/parcel-item-mutation-service.js` | logistics | resolved |
 | `addParcelItemTraced` | `services/parcel-item-mutation-service.js` | logistics | resolved |
@@ -2770,7 +2771,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2836 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2837 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2968,7 +2969,7 @@ Meta Graph monté : oui.
 | logistics | documents | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | logistics | economic-engine | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | incident-management | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
-| logistics | infrastructure | static-code | 135 | **DECLARED_AND_OBSERVED** |
+| logistics | infrastructure | static-code | 136 | **DECLARED_AND_OBSERVED** |
 | logistics | local-stock | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | loyalty | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | logistics | market | static-code | 3 | **DECLARED_AND_OBSERVED** |
