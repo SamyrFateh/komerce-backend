@@ -175,7 +175,7 @@ export async function openOnDemand(ref=null,origin=null,seed=null){
  }finally{opening=false}
 }
 /** Décalage vertical (px, ≤ 0) qui dégage la bulle des boutons « + » et favoris qu'elle recouvrirait. */
-export function fabShift(fab,controls,gap=6){
+function fabShift(fab,controls,gap=6){
  let shift=0;
  for(let i=0;i<4;i++){
   const top=fab.top+shift,bottom=fab.bottom+shift;

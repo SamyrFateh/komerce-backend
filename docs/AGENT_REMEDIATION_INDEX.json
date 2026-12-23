@@ -467,7 +467,7 @@
         "scope": "boutique",
         "status": "ok",
         "errorCount": 0,
-        "warningCount": 2
+        "warningCount": 0
       },
       {
         "gate": "check:body-classes",
@@ -554,7 +554,7 @@
         "warningCount": 0
       }
     ],
-    "currentFindings": 2
+    "currentFindings": 0
   },
   "catalog": {
     "BACKEND-ARCH": {
