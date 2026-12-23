@@ -8,7 +8,7 @@
  * @outputs       counts and stages of one order journey; no customer data, no amount, no internal id
  * @depends       services/order-read-authorization.js
  * @used-by       routes/guided-journey.js
- * @db-read       orders, markets, order_items, order_reference_unit_receipts, order_reference_unit_labels, hub_scan_label_box_scans, hub_physical_units, international_shipments, international_shipment_hub_units, purchase_orders, purchase_lines, purchase_order_authorizations
+ * @db-read       orders, markets, order_items, order_status_history, cash_confirmation_controls, scans, pickup_client_session_items, international_shipment_events, international_shipment_relay_receipts, order_reference_unit_receipts, order_reference_unit_labels, hub_scan_label_box_scans, hub_physical_units, international_shipments, international_shipment_hub_units, purchase_orders, purchase_lines, purchase_order_authorizations
  * @db-write      none
  * @db-txn        none
  * @doctrine      read_only_projection, existing_order_read_authority, no_disclosure_on_refusal
@@ -61,6 +61,41 @@ async function readFacts(db, orderId) {
   return { ...counts, stage: ranks.length && !ranks.includes(-1) ? STAGES[Math.min(...ranks)] : null };
 }
 
+/** Heure à laquelle chaque étape s'est achevée. Un métier et une heure, jamais une personne. */
+async function readMoments(db, orderId) {
+  const { rows: [row] } = await db.query(
+    `WITH pos AS (
+       SELECT DISTINCT po.id, po.created_at, po.confirmed_at, po.hub_received_at
+         FROM purchase_lines pl JOIN purchase_orders po ON po.id = pl.purchase_order_id JOIN order_items i ON i.id = pl.order_item_id
+        WHERE i.order_id = $1 AND pl.cancelled_at IS NULL AND po.status::text <> 'cancelled'
+     ), boxed AS (
+       SELECT x.box_unit_id, x.scanned_at FROM order_reference_unit_labels u
+         JOIN hub_scan_label_box_scans x ON x.label_id = u.label_id AND x.removed_at IS NULL WHERE u.order_id = $1
+     ), moves AS (
+       SELECT e.shipment_id, e.to_stage::text AS stage, e.occurred_at FROM international_shipment_events e
+        WHERE e.event_type = 'stage_changed' AND e.shipment_id IN (
+          SELECT h.shipment_id FROM international_shipment_hub_units h WHERE h.physical_unit_id IN (SELECT box_unit_id FROM boxed))
+     )
+     SELECT (SELECT created_at FROM orders WHERE id = $1) AS boutique,
+            COALESCE((SELECT max(confirmed_at) FROM cash_confirmation_controls WHERE order_id = $1),
+                     (SELECT min(created_at) FROM order_status_history WHERE order_id = $1 AND status::text = 'confirmed')) AS encaisser,
+            (SELECT max(created_at) FROM pos) AS achats,
+            (SELECT max(a.decided_at) FROM purchase_order_authorizations a JOIN pos ON pos.id = a.purchase_order_id WHERE a.authorization_type = 'purchase_commitment') AS visa,
+            (SELECT max(confirmed_at) FROM pos) AS fournisseur,
+            (SELECT max(a.decided_at) FROM purchase_order_authorizations a JOIN pos ON pos.id = a.purchase_order_id WHERE a.authorization_type = 'supplier_payment') AS reglement,
+            (SELECT max(hub_received_at) FROM pos) AS reception,
+            (SELECT max(scanned_at) FROM boxed) AS kombox,
+            (SELECT max(occurred_at) FROM moves WHERE stage = 'handed_over') AS depart,
+            (SELECT max(occurred_at) FROM moves WHERE stage = 'arrived') AS transport,
+            (SELECT max(occurred_at) FROM moves WHERE stage = 'local_delivery') AS douane,
+            (SELECT max(s.created_at) FROM order_reference_unit_receipts r JOIN scans s ON s.id = r.local_scan_id WHERE r.order_id = $1) AS preparation,
+            (SELECT max(q.received_at) FROM order_reference_unit_receipts r JOIN international_shipment_relay_receipts q ON q.id = r.shipment_receipt_id WHERE r.order_id = $1) AS "relais-reception",
+            (SELECT max(s.created_at) FROM pickup_client_session_items p JOIN scans s ON s.id = p.collection_scan_id WHERE p.order_id = $1) AS remise`,
+    [orderId]
+  );
+  return Object.fromEntries(Object.entries(row || {}).filter(([, at]) => at));
+}
+
 /** Le transitaire ne lit que ce qui lui a été remis ; tous les autres rôles suivent la règle de lecture existante. */
 const mayRead = async (db, actor, order, facts) => actor?.role === 'agent_transitaire'
   ? STAGES.indexOf(facts.stage) >= STAGES.indexOf('handed_over')
@@ -79,7 +114,7 @@ async function readGuidedJourney(db, { actor, reference }) {
   return {
     reference: order.reference, market: { code: order.market_code },
     circuit: facts.local_units && facts.import_units ? 'mixte' : facts.local_units ? 'local' : 'hub',
-    status: order.status, payment_status: order.payment_status, facts,
+    status: order.status, payment_status: order.payment_status, facts, moments: await readMoments(db, order.id),
   };
 }
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T15:00:14.608Z",
+  "generatedAt": "2026-12-23T15:33:05.169Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
     "total": 1012,

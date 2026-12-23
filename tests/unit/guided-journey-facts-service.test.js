@@ -11,13 +11,14 @@ const { readGuidedJourney } = require('../../services/guided-journey-facts-servi
 
 const order = { id: 'o1', reference: 'CM-CM01-AAA100', status: 'ordered', payment_status: 'paid', user_id: 'secret-client', relais_id: 'r1', market_id: 'm1', market_code: 'CM' };
 const facts = { local_units: 1, import_units: 1, stages: ['in_transit', 'handed_over'] };
-const db = (found = order, row = facts) => ({ query: jest.fn().mockResolvedValueOnce({ rows: found ? [found] : [] }).mockResolvedValueOnce({ rows: [row] }) });
+const moments = { boutique: '2026-12-23T15:00:00Z', encaisser: null };
+const db = (found = order, row = facts) => ({ query: jest.fn().mockResolvedValueOnce({ rows: found ? [found] : [] }).mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({ rows: [moments] }) });
 const read = (executor, role) => readGuidedJourney(executor, { actor: { id: 'u1', role }, reference: 'cm-cm01-aaa100' });
 beforeEach(() => canReadOrder.mockReset().mockResolvedValue(true));
 
 test('rend des comptes et une étape, sans identité ni identifiant interne', async () => {
   const result = await read(db(), 'agent_hub');
-  expect(result).toEqual({ reference: 'CM-CM01-AAA100', market: { code: 'CM' }, circuit: 'mixte', status: 'ordered', payment_status: 'paid', facts: { local_units: 1, import_units: 1, stage: 'handed_over' } });
+  expect(result).toEqual({ reference: 'CM-CM01-AAA100', market: { code: 'CM' }, circuit: 'mixte', status: 'ordered', payment_status: 'paid', facts: { local_units: 1, import_units: 1, stage: 'handed_over' }, moments: { boutique: '2026-12-23T15:00:00Z' } });
   expect(JSON.stringify(result)).not.toMatch(/secret-client|"id"/);
 });
 

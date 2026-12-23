@@ -80,3 +80,10 @@ describe('adaptateur V42 : session = autorité, aucune donnée inventée', () =>
     expect(adapter.stageOf({ purchase_step: 'draft' })).toBe('commitment');
   });
 });
+
+test('tableau d’un responsable de marché : un achat reçu n’est jamais « à transmettre »', () => {
+  const { stageOf } = require('../../public/dashboards/v42/v42-adapter');
+  const scoped = purchase_stage => stageOf({ purchase_stage });
+  expect(['draft', 'issued_not_sent', 'sent', 'confirmed', 'partially_received', 'received'].map(scoped)).toEqual(['commitment', 'commitment', 'buy', 'arrival', 'arrival', 'arrival']);
+  expect(stageOf({})).toBe('commitment');
+});

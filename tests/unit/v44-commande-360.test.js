@@ -73,6 +73,22 @@ describe('moteur du parcours guidé',()=>{
   const local=at('mixte',order({...base,local_received:1}));expect([local.current.id,local.parallel]).toEqual(['achats',null]);
   const imported=at('mixte',order({...base,purchase_orders:1,committed:1,confirmed:1,settled:1,received:1,packed_units:1,stage:'relay_received',import_received:1}));expect(imported.current.id).toBe('preparation');
  });
+ test('le fil raconte seulement ce qui est constaté, du plus récent au plus ancien',()=>{
+  const v=at('hub',order({purchase_orders:1},{moments:{boutique:'2026-12-23T08:00:00Z',encaisser:'2026-12-23T09:00:00Z',achats:'2026-12-23T10:00:00Z',visa:'2026-12-23T11:00:00Z'}}));
+  v.facts=J.factsOf({relays:1,products:1,journey:order({},{moments:{boutique:'2026-12-23T08:00:00Z',encaisser:'2026-12-23T09:00:00Z',achats:'2026-12-23T10:00:00Z',visa:'2026-12-23T11:00:00Z'}})});
+  expect(J.story(v,'hub').map(x=>x.id)).toEqual(['achats','encaisser','boutique']);
+  expect(J.story(v,'hub')[1].next).toBe('Le Hub peut préparer les achats.');
+ });
+ test('chaque étape faite par un agent a ses images, toutes présentes et servies',()=>{
+  const {internalStaticGuard}=require('../../middleware/internal-static-guard');const known=J.steps('mixte');
+  for(const s of known.filter(x=>x.lane!=='pre'||x.id==='encaisser')){expect(J.GESTES[s.id]?.length).toBeGreaterThan(0);expect(J.STORY[s.id]).toHaveLength(2);}
+  for(const [file,caption] of Object.values(J.GESTES).flat()){expect(caption.length).toBeGreaterThan(8);expect(fs.existsSync(path.resolve(__dirname,'../../public/dashboards/v44/bridge/gestes',file+'.webp'))).toBe(true);}
+  expect(internalStaticGuard).toEqual(expect.any(Function));expect(staticGuard).toContain('gestes');
+ });
+ test('le responsable suit le transport dans la chaîne opérationnelle',()=>{
+  expect(J.urlOf({page:'shipping'},{market:'CM'},{role:'market_operator',destinations:['shipping','ops']})).toBe('/admin#page=ops&market=CM');
+  expect(J.urlOf({page:'shipping'},{market:'CM'},{role:'agent_transitaire',destinations:['shipping']})).toBe('/admin#page=shipping&market=CM');
+ });
  test('commande annulée signalée',()=>expect(at('hub',order({},{status:'cancelled'})).closed).toBe('cancelled'));
  test('le circuit réel de la commande remplace celui qui avait été choisi',async()=>{
   const state={market:'CM',circuit:'hub',reference:'CM-CM01-AAA100'},fetcher=async url=>({ok:true,json:async()=>url.includes('/guided-journey/')?order({local_units:1,import_units:0},{circuit:'local'}):{relais:[{}],total:1}});
