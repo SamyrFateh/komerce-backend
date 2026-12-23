@@ -7,7 +7,7 @@ if [[ -z "$ROOT" ]]; then
   exit 0
 fi
 
-HOOKS_DIR="$ROOT/.git/hooks"
+HOOKS_DIR="$(git rev-parse --path-format=absolute --git-path hooks)"
 PRE_COMMIT="$HOOKS_DIR/pre-commit"
 PRE_PUSH="$HOOKS_DIR/pre-push"
 mkdir -p "$HOOKS_DIR"
