@@ -56,6 +56,9 @@ describe('Certification Chromium',()=>{
   expect(fs.readFileSync(path.join(DIR,'server.cjs'),'utf8')).not.toMatch(/addCookies|storageState/);
   expect(fs.readFileSync(path.join(DIR,'autopilot.cjs'),'utf8')).not.toMatch(/request\.(post|put|patch|delete)|J\.append\('HUMAN'/);
  });
+ test('un serveur P16 sans les correctifs est refusé avant toute campagne',()=>{
+  expect(()=>C.assertRuntime(temp())).toThrow('CERT_RUNTIME_P16_TROP_ANCIEN');expect(()=>C.assertRuntime(path.join(__dirname,'../..'))).not.toThrow();
+ });
  test('réseau : P16 local seulement',()=>{expect(S.BASE).toBe('http://127.0.0.1:3918');for(const u of ['https://komerce-backend-production.up.railway.app/','http://127.0.0.1:3917/'])expect(S.localUrl(u)).toBe(false);});
  test('lanceur : un seul fichier, contenu identique aux modules relus, sans secret ni accès distant',()=>{
   const t=L.build();for(const f of L.FILES){const m=t.match(new RegExp("'"+f.replace('.','\\.')+"'=@\\('([a-f0-9]{64})','([A-Za-z0-9+/=]+)'\\)")),b=zlib.gunzipSync(Buffer.from(m[2],'base64'));expect(b.equals(fs.readFileSync(path.join(DIR,f)))).toBe(true);expect(M.sha(b)).toBe(m[1]);}

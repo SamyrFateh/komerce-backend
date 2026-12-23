@@ -40,11 +40,14 @@ const checksOf=entries=>{const m=new Map();for(const e of entries)if(e.type==='C
 function proofStore(env){try{const x=JSON.parse(fs.readFileSync(env.KOMERCE_C04_TRANSPORT_MARKER,'utf8'));try{process.kill(x.pid,0);return true;}catch(e){return e.code==='EPERM';}}catch{return false;}}
 /** Verrou d'exécution : un port de boucle locale, rendu par le système même après un arrêt brutal ; deux pilotes ne peuvent pas jouer la même base. */
 const lock=(port=3931)=>new Promise((ok,ko)=>{const x=net.createServer(c=>c.destroy());x.once('error',e=>ko(e.code==='EADDRINUSE'?err('CERT_DEJA_EN_COURS'):e));x.listen(port,'127.0.0.1',()=>ok(()=>new Promise(r=>x.close(r))));});
+/** Le serveur P16 doit porter les correctifs que la certification exige ; sinon rien n'est créé, aucune campagne n'est ouverte. */
+function assertRuntime(root){const f=path.join(root,'services','purchasing-completion-service.js');need(fs.existsSync(f)&&fs.readFileSync(f,'utf8').includes('evaluation.mixed'),'CERT_RUNTIME_P16_TROP_ANCIEN');}
 /** Le rapport ne sort jamais avec un secret du coffre. */
 function assertNoSecret(text,vault){for(const a of Object.values(vault))need(!a?.password||!text.includes(a.password),'CERT_SECRET_DANS_RAPPORT');return text;}
 
 async function main(env=process.env,argv=process.argv.slice(2)){
  const opt=parse(argv);if(env.KOMERCE_CERT_VISIBLE!=='1')env.C04_HEADLESS='1';
+ assertRuntime(path.resolve(env.KOMERCE_RECIPE_RUNTIME||''));
  const {cache,chrome,vault,cfg,chromium,gate,db,link,fp}=await S.connect(env);
  const home=path.join(cache,'chromium-certification-'+fp);fs.mkdirSync(home,{recursive:true});const unlock=await lock();
  let pool=null;const say=(...a)=>console.log(new Date().toTimeString().slice(0,8),...a);
@@ -147,7 +150,7 @@ const RESERVES=['Admission sourcing des produits : jouée par les routes natives
 function report({dir,campaign,fp,health,entries,vault}){
  const rows=matrix(M.state(entries)),checks=checksOf(entries),count=l=>({...Object.fromEntries(VERDICTS.map(v=>[v,l.filter(x=>x.verdict===v).length])),total:l.length});
  const resp=checks.filter(c=>c.kind==='RESPONSIVE'),access=checks.filter(c=>c.kind!=='RESPONSIVE'),blockers=[...rows.filter(r=>['FAIL','BLOCKED'].includes(r.verdict)).map(r=>r.market+' · '+CIRCUIT_LABEL[r.circuit]+' · '+r.title+' : '+r.verdict+' — '+r.missing.join(', ')),...checks.filter(c=>c.verdict!=='PASS').map(c=>[c.kind,c.market,c.role,c.view].filter(Boolean).join(' · ')+' : '+c.verdict+' — '+(c.detail||''))];
- const rep={schema:'KOMERCE_V44_CHROMIUM_CERTIFICATION_V1',at:new Date().toISOString(),campaign,environment:'LOCAL_P16_ONLY',db_fingerprint:fp,runtime_commit:health.commit||null,external_effects:false,totals:{business:count(rows),access:count(access),responsive:count(resp)},matrix:rows,access,responsive:resp,blockers,not_proven:RESERVES,journal_entries:entries.length,journal_head:entries.at(-1).hash};
+ const rep={schema:'KOMERCE_V44_CHROMIUM_CERTIFICATION_V1',at:new Date().toISOString(),campaign,environment:'LOCAL_P16_ONLY',db_fingerprint:fp,runtime_commit_declared:health.commit||null,external_effects:false,totals:{business:count(rows),access:count(access),responsive:count(resp)},matrix:rows,access,responsive:resp,blockers,not_proven:RESERVES,journal_entries:entries.length,journal_head:entries.at(-1).hash};
  rep.verdict=rows.every(r=>r.verdict==='PASS')&&checks.length&&checks.every(c=>c.verdict==='PASS')?'PASS':'NOT_PROVEN';
  const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),cap=c=>c?.file?`<a href="../../${e(c.file)}">capture</a>`:'',cell=v=>`<td class="${v}">${v}</td>`,out=path.join(dir,'exports',new Date().toISOString().replace(/[:.]/g,'-'));fs.mkdirSync(out,{recursive:true});
  const cols=Object.keys(M.MARKETS).flatMap(m=>Object.keys(M.CIRCUITS).map(c=>[m,c])),ids=[...new Map(rows.map(r=>[r.step,r])).values()].sort((a,b)=>M.step(a.step).seq-M.step(b.step).seq);
@@ -162,4 +165,4 @@ function report({dir,campaign,fp,health,entries,vault}){
  return {dir:out,file:path.join(out,'certification.html'),report:rep};
 }
 if(require.main===module)main().then(o=>process.exit(o.report.verdict==='PASS'?0:2)).catch(e=>{console.error('[CERTIFICATION] BLOQUÉE : '+(e.code||'')+' '+String(e.detail||e.message||'').split('\n')[0]);process.exit(1);});
-module.exports={main,parse,stepVerdict,matrix,checksOf,keyOf,lock,assertNoSecret,report,ROLES,VIEWS};
+module.exports={main,parse,assertRuntime,stepVerdict,matrix,checksOf,keyOf,lock,assertNoSecret,report,ROLES,VIEWS};

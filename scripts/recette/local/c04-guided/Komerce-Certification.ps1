@@ -3,8 +3,9 @@
 #   -Nouvelle                                    ouvre une nouvelle campagne
 #   -Verifier                                    connexions, isolement et responsive seulement (aucun geste metier)
 #   -Marches CM,CG   -Circuits LOCAL,IMPORT,MIXED   limite le perimetre
+#   -Runtime komerce-runtime-p16-xxxxxxxxx       dossier du serveur P16 s'il a ete mis a jour
 #   -Visible                                     montre Chromium
-param([switch]$Nouvelle,[switch]$Verifier,[switch]$Visible,[string[]]$Marches=@(),[string[]]$Circuits=@(),[string]$Racine='D:\Komerce\Recette',[switch]$InstallerSeulement)
+param([switch]$Nouvelle,[switch]$Verifier,[switch]$Visible,[string[]]$Marches=@(),[string[]]$Circuits=@(),[string]$Racine='D:\Komerce\Recette',[string]$Runtime='komerce-runtime-p16-efd5d4f29',[switch]$InstallerSeulement)
 $ErrorActionPreference='Stop'
 function Require($ok,[string]$code){if(!$ok){throw $code}}
 $payload=[ordered]@{
@@ -26,7 +27,7 @@ function New-RecipeAccount([string]$safe,[string]$role){
  $mail
 }
 function Start-Certification([string]$dir){
- $node=Join-Path $Racine 'runtime\node.exe';$chrome=Join-Path $Racine 'chromium\chromium-1194\chrome-win\chrome.exe';$rt=Join-Path $Racine 'komerce-runtime-p16-efd5d4f29';$safe=Join-Path $env:LOCALAPPDATA 'Komerce\Recette\coffre'
+ $node=Join-Path $Racine 'runtime\node.exe';$chrome=Join-Path $Racine 'chromium\chromium-1194\chrome-win\chrome.exe';Require ($Runtime -match '^komerce-runtime-p16-[a-f0-9]+$') 'CERT_RUNTIME_NOM';$rt=Join-Path $Racine $Runtime;$safe=Join-Path $env:LOCALAPPDATA 'Komerce\Recette\coffre'
  foreach($p in @($node,$chrome,(Join-Path $safe 'postgres.xml'),(Join-Path $rt 'node_modules\pg\package.json'),(Join-Path $rt 'node_modules\playwright\package.json'))){Require (Test-Path -LiteralPath $p) ('CERT_ABSENT '+$p)}
  $l=@(Get-NetTCPConnection -LocalPort 3918 -State Listen -ErrorAction SilentlyContinue);Require ($l.Count -gt 0 -and @($l|Where-Object{$_.LocalAddress -ne '127.0.0.1'}).Count -eq 0) 'CERT_SERVEUR_P16_ARRETE'
  $finance=New-RecipeAccount $safe 'finance';$sourcing=New-RecipeAccount $safe 'sourcing'
