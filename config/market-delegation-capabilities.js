@@ -21,6 +21,7 @@ const EFFECTS = Object.freeze({
   'operations.read': 'READ',
   'hub.supervise': 'ACT',
   'logistics.read': 'READ',
+  'customs.clear': 'ACT',
   'client.read': 'READ',
   'client.case.handle': 'ACT',
   'team.read': 'READ',
@@ -91,6 +92,8 @@ const CAPABILITIES = Object.freeze([
   // ici) ; seule la lecture du Workspace est concernée. Universelle comme
   // catalog.read/operations.read : viewer ou manager, lit son marché.
   ['logistics.read','DELEGATION','operations','MARKET','DELEGABLE',false,'LIVE'],
+  // La douane relève du responsable de marché : dossier, droits, mainlevée, livraison locale sur SON marché.
+  ['customs.clear','DELEGATION','operations','MARKET','DELEGABLE',true,'LIVE'],
   ['client.read','DELEGATION','client','MARKET','DELEGABLE',false,'LIVE'],
   ['client.case.handle','DELEGATION','client','MARKET','DELEGABLE',true,'LIVE'],
   ['team.read','DELEGATION','team','MARKET','DELEGABLE',false,'LIVE'],

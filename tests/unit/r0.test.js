@@ -31,10 +31,11 @@ test('calls the frozen render and does not define or rewrite navigation', () => 
   expect(bridge).toContain('if (destinations.includes(key)) changePage(key);');
   expect(bridge).not.toMatch(/km-domains|km-destinations|kmOpenDomain/);
   const buttonSites = bridge.split('\n').filter(line => line.includes("createElement('button')"));
-  expect(buttonSites).toHaveLength(3);
-  expect(buttonSites[0]).toContain("recheck=document.createElement('button'),host=");
-  expect(buttonSites[1]).toContain('const control=');
-  expect(buttonSites[2]).toContain('recheck=');
+  expect(buttonSites).toHaveLength(4);
+  expect(bridge.split(buttonSites[0])[0].trimEnd()).toMatch(/\[data-v44-logout\]'\)\) return;$/);
+  expect(buttonSites[1]).toContain("recheck=document.createElement('button'),host=");
+  expect(buttonSites[2]).toContain('const control=');
+  expect(buttonSites[3]).toContain('recheck=');
   expect(bridge).toContain("caps.sourcingWrite===true && destinations.includes('sourcing')");
   expect(bridge).toContain('/api/market-delegation/session/capabilities');
 });
@@ -121,7 +122,8 @@ test('R-A : Hub consultation réutilise le lecteur V43 sans modifier les postes 
 });
 test('R-A : supervision douane limitée aux marchés délégués, jamais au transport', () => {
   const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
-  expect(src).toContain("entry.capabilities?.includes('hub.supervise')");
+  expect(src).toContain("['hub.supervise','customs.clear'].some(key => entry.capabilities?.includes(key))");
+  expect(src).toContain('customsPost:customs&&clearsCustoms(code)');
   expect(src).toContain("if (delegatedCustoms || caps.role==='admin'&&shippingStation===\'customs\'&&!hubHandover) tab = 'En douane'");
   expect(src).toContain("delegatedCustoms && tab === 'En douane' && customsMarkets.includes(market)");
   expect(src).toContain('(delegatedCustoms && !customsSupervisor)');

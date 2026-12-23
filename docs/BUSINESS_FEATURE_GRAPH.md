@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 786 | 786 | 0 |
+| backend | 36 | 36 | 788 | 788 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 108 | 108 | 0 |
 
@@ -278,8 +278,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - migrations: 42
 - dash: 6
 - tests: 124
-- tables owned (lifecycle): 42 — `order_item_real_cost_allocations`, `exchange_rates`, `charges`, `competitor_prices`, `cost_benchmarks`, `cost_component_events`, `cost_component_market_override_events`, `cost_component_market_overrides`, `cost_components`, `economic_risk_cost_events`, `economic_risk_watermark_events`, `economic_snapshots`, `economic_sku_rail_selection_events`, `economic_structure_cost_events`, `economic_group_period_closures`, `economic_cost_centers`, `economic_cost_families`, `economic_cost_resources`, `economic_cost_posts`, `economic_cost_budget_revisions`, `economic_cost_commitments`, `economic_cost_commitment_movements`, `finance_config`, `international_n1_reconciliations`, `financial_movements`, `financial_movement_documents`, `market_price_observations`, `market_price_observation_events`, `local_stock_economic_lots`, `local_stock_economic_lot_lines`, `price_history`, `pricing_category_dims`, `pricing_category_taxes`, `pricing_components`, `pricing_matrices_audit`, `pricing_market_decision_policy_events`, `pricing_maturity_disposition_events`, `pricing_strategies`, `pricing_strategy_history`, `risk_provisions`, `market_cost_attributions`, `order_cost_entry_events`
-- tables written: 42
+- tables owned (lifecycle): 43 — `order_item_real_cost_allocations`, `exchange_rates`, `charges`, `competitor_prices`, `cost_benchmarks`, `cost_component_events`, `cost_component_market_override_events`, `cost_component_market_overrides`, `cost_components`, `economic_risk_cost_events`, `economic_risk_watermark_events`, `economic_snapshots`, `economic_sku_rail_selection_events`, `economic_structure_cost_events`, `economic_group_period_closures`, `market_eco_step_validations`, `economic_cost_centers`, `economic_cost_families`, `economic_cost_resources`, `economic_cost_posts`, `economic_cost_budget_revisions`, `economic_cost_commitments`, `economic_cost_commitment_movements`, `finance_config`, `international_n1_reconciliations`, `financial_movements`, `financial_movement_documents`, `market_price_observations`, `market_price_observation_events`, `local_stock_economic_lots`, `local_stock_economic_lot_lines`, `price_history`, `pricing_category_dims`, `pricing_category_taxes`, `pricing_components`, `pricing_matrices_audit`, `pricing_market_decision_policy_events`, `pricing_maturity_disposition_events`, `pricing_strategies`, `pricing_strategy_history`, `risk_provisions`, `market_cost_attributions`, `order_cost_entry_events`
+- tables written: 43
 - interfaces exposed: 159
 - internal APIs: 3
 - dependencies (consumes): 18 — market-control-plane, sourcing, local-stock, refunds, platform-ops, customs, business-rules, auth-identity, market, market-autonomy, market-delegation, infrastructure, logistics, catalog, auth, dashboard, orders, loyalty
@@ -396,8 +396,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - boutique: 2
 - dash: 5
 - tests: 137
-- tables owned (lifecycle): 32 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `hub_scan_labels`, `hub_scan_label_box_scans`, `hub_box_custody_scans`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
-- tables written: 32
+- tables owned (lifecycle): 34 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_task_leases`, `hub_task_lease_events`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `hub_scan_labels`, `hub_scan_label_box_scans`, `hub_box_custody_scans`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
+- tables written: 34
 - interfaces exposed: 103
 - internal APIs: 31
 - dependencies (consumes): 21 — sourcing, supplier-connectivity, customs, documents, incident-management, infrastructure, business-rules, economic-engine, orders, local-stock, auth, dashboard, auth-identity, catalog, notifications, payments, refunds, purchasing, loyalty, market, market-delegation
@@ -519,13 +519,13 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - ci: 11
 - migrations: 3
 - utils: 1
-- services: 36
-- routes: 11
+- services: 37
+- routes: 12
 - boutique: 3
 - tests: 75
 - tables owned (lifecycle): 18 — `order_items`, `orders`, `disputes`, `order_comments`, `order_item_cost_imputations`, `order_status_history`, `order_reference_units`, `recipients`, `sms_log`, `pickup_client_sessions`, `pickup_client_session_items`, `order_reference_unit_receipts`, `order_reference_unit_labels`, `customs_history`, `relay_return_compensations`, `order_delivery_waves`, `order_reference_v2_cursors`, `order_checkout_idempotency`
 - tables written: 19
-- interfaces exposed: 42
+- interfaces exposed: 43
 - internal APIs: 30
 - dependencies (consumes): 27 — sourcing, supplier-connectivity, dashboard, market-delegation, platform-ops, infrastructure, decision-signals, decision-signals, incident-management, business-rules, wallet, economic-engine, logistics, catalog, market-autonomy, local-stock, market, purchasing, loyalty, payments, auth, auth-identity, customs, documents, notifications, refunds, shared-cart
 - consumers: 24 — auth-identity, catalog, customs, dashboard, documents, economic-engine, incident-management, infrastructure, inventory, logistics, loyalty, market-control-plane, market-delegation, notifications, payments, platform-ops, purchasing, recommendations, refunds, shared-cart, unsold-resolution, wallet, admin-dashboard, decision-signals
@@ -847,6 +847,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `hub_supplier_receipt_check_lines` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_receipt_checks` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_return_attestations` | `logistics` | declared-table-owner | logistics | — |
+| `hub_task_lease_events` | `logistics` | declared-table-owner | logistics | — |
+| `hub_task_leases` | `logistics` | declared-table-owner | logistics | — |
 | `import_runtime_item_events` | `sourcing` | declared-table-owner | sourcing | — |
 | `import_runtime_runs` | `sourcing` | declared-table-owner | sourcing | catalog, dashboard |
 | `incidents` | `incident-management` | declared-table-owner | incident-management | dashboard, decision-signals, logistics, notifications, orders, payments, platform-ops, refunds |
@@ -876,6 +878,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `market_cost_attributions` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `market_delegation_audit` | `market-delegation` | declared-table-owner | market-delegation | — |
 | `market_delivery_attestations` | `market-control-plane` | single-writer | market-control-plane | — |
+| `market_eco_step_validations` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `market_operating_assignments` | `market-delegation` | declared-table-owner | market-delegation | decision-signals, market-control-plane, payments, settlement |
 | `market_payment_accounts` | `payments` | declared-table-owner | payments | — |
 | `market_payment_providers` | `payments` | declared-table-owner | payments | market-control-plane |
@@ -1783,6 +1786,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/orders/{id}/cancel-backorder` | orders | `routes/orders/parcels.js` (resolved-owned) |
 | `PATCH /api/orders/{id}/cost` | orders | `routes/orders/status.js` (resolved-owned) |
 | `GET /api/orders/{id}/history` | orders | `routes/orders/detail.js` (resolved-owned) |
+| `GET /api/guided-journey/orders/{id}` | orders | `routes/guided-journey.js` (resolved-owned) |
 | `POST /api/orders/{id}/mark-availability` | orders | `routes/orders/parcels.js` (resolved-owned) |
 | `GET /api/orders/{id}/parcels` | orders | `routes/orders/parcels.js` (resolved-owned) |
 | `POST /api/orders/{id}/partial-ship` | orders | `routes/orders/parcels.js` (resolved-owned) |
@@ -2771,7 +2775,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2839 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2841 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2939,7 +2943,7 @@ Meta Graph monté : oui.
 | infrastructure | market-control-plane | static-code | 1 | **OBSERVED_UNDECLARED** |
 | infrastructure | market-delegation | static-code | 22 | **DECLARED_AND_OBSERVED** |
 | infrastructure | notifications | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| infrastructure | orders | static-code | 6 | **DECLARED_AND_OBSERVED** |
+| infrastructure | orders | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | infrastructure | payments | static-code | 12 | **DECLARED_AND_OBSERVED** |
 | infrastructure | platform-ops | static-code | 8 | **DECLARED_AND_OBSERVED** |
 | infrastructure | providers-services | static-code | 2 | **OBSERVED_UNDECLARED** |
@@ -3050,7 +3054,7 @@ Meta Graph monté : oui.
 | notifications | market-delegation | interface, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | notifications | orders | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | notifications | platform-ops | static-code | 4 | **DECLARED_AND_OBSERVED** |
-| orders | auth | static-code | 14 | **DECLARED_AND_OBSERVED** |
+| orders | auth | static-code | 15 | **DECLARED_AND_OBSERVED** |
 | orders | auth-identity | static-code, interface, data-read | 13 | **DECLARED_AND_OBSERVED** |
 | orders | business-rules | static-code | 9 | **DECLARED_AND_OBSERVED** |
 | orders | catalog | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
@@ -3060,13 +3064,13 @@ Meta Graph monté : oui.
 | orders | documents | static-code, interface | 10 | **DECLARED_AND_OBSERVED** |
 | orders | economic-engine | static-code | 12 | **DECLARED_AND_OBSERVED** |
 | orders | incident-management | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
-| orders | infrastructure | static-code, interface | 76 | **DECLARED_AND_OBSERVED** |
+| orders | infrastructure | static-code, interface | 77 | **DECLARED_AND_OBSERVED** |
 | orders | local-stock | static-code, interface | 5 | **DECLARED_AND_OBSERVED** |
 | orders | logistics | static-code, interface, data-read | 53 | **DECLARED_AND_OBSERVED** |
 | orders | loyalty | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | orders | market | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | orders | market-autonomy | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| orders | market-delegation | static-code | 1 | **DECLARED_AND_OBSERVED** |
+| orders | market-delegation | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | orders | notifications | static-code | 14 | **DECLARED_AND_OBSERVED** |
 | orders | payments | static-code, interface | 9 | **DECLARED_AND_OBSERVED** |
 | orders | platform-ops | static-code | 44 | **DECLARED_AND_OBSERVED** |

@@ -42,7 +42,9 @@ const MANAGER_CEILING_QUERY = `
     JOIN capability_registry registry ON registry.capability = acc.capability
    WHERE acc.assignment_id = $1
      AND acc.revoked_at IS NULL
-     AND registry.class = 'DELEGATION'
+     AND (registry.class = 'DELEGATION'
+          -- Le responsable peut tenir le relais de son marché (migration 510).
+          OR registry.capability IN ('execution.cash.confirm','execution.parcel.receive','execution.parcel.collect'))
      AND registry.authority_scope = 'MARKET'
      AND registry.delegation_mode = 'DELEGABLE'
      AND registry.status = 'LIVE'

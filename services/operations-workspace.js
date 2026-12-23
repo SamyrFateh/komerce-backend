@@ -343,7 +343,7 @@ function buildQueues(orders, parcels, viewer = null) {
       // Projection d'attente, jamais une attestation physique. La mutation
       // conserve ses gardes serveur (paiement, allocations, rôle et relais).
       local_receipt_pending: orders.filter(row => row.local_receipt_candidate === true && viewer &&
-        (viewer.role === 'admin' || (viewer.role === 'agent_relais' && viewer.relais_id &&
+        (['admin', 'market_operator'].includes(viewer.role) || (viewer.role === 'agent_relais' && viewer.relais_id &&
           String(viewer.relais_id) === String(row.relais_id)))),
       to_receive: parcels.filter(row => ['shipped', 'in_transit'].includes(row.status)),
       to_collect: parcels.filter(row => row.status === 'available'),
@@ -663,7 +663,8 @@ async function confirmCash(reference, market, actor = {}) {
   // cash_collections and payment state are committed together.
   const result = await confirmCashByReference({
     cashRefCode: order.cash_ref_code,
-    actor: { id: actor.id, role: actor.role, taskLeaseToken:actor.taskLeaseToken },
+    actor: { id: actor.id, role: actor.role, taskLeaseToken:actor.taskLeaseToken,
+      ...(actor.delegatedMarketId ? { delegatedMarketId: actor.delegatedMarketId } : {}) },
     triggerPurchasing: require('./purchasing-trigger-service').triggerPurchasing,
     db,
   });

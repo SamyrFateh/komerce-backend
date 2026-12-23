@@ -59,8 +59,15 @@ async function confirmCashByReference({ cashRefCode, actor, triggerPurchasing, d
 
     const order = rows[0];
 
-    // Cross-relais check — invariant central non désactivable.
-    if (actor.role === 'agent_relais') {
+    // Responsable de marché : execution.cash.confirm prouvée par la route sur actor.delegatedMarketId.
+    // Il n'a pas de relais ; la commande doit relever de CE marché, sinon elle est réputée introuvable.
+    if (actor.delegatedMarketId) {
+      if (String(order.market_id) !== String(actor.delegatedMarketId)) {
+        await client.query('ROLLBACK');
+        return { status: 404, body: { error: 'Code invalide ou paiement déjà enregistré' } };
+      }
+    } else if (actor.role === 'agent_relais') {
+      // Cross-relais check — invariant central non désactivable.
       let agentRelaisId = null;
       let checkPossible = true;
       try {

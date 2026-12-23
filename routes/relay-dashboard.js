@@ -297,7 +297,7 @@ router.get('/orders', ...relayRead, async (req, res, next) => {
     // Live historique conserve son périmètre logistique et son filtre recette.
     const counter = req.query.view === 'counter' && req.query.projection !== 'live' && req.user.role === 'agent_relais';
     const includeSimulation = wantsSimulation(req.user, req.query) ||
-      (counter && v44Enabled() && await isE2eTestAccount(req.user.id));
+      ((counter || req.user.role === 'market_operator') && v44Enabled() && await isE2eTestAccount(req.user.id));
     res.json(applyLiveProjection(req, await getOrders(req.user, { status, search, ...(market ? {market} : {}), ...(reference ? {reference} : {}), limit, offset }, { authorizedMarkets: req.authorizedMarkets, includeSimulation, ...(counter ? { counter: true } : {}) })));
   } catch(err) { next(err); }
 });

@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 894,
-    "filesWithFullHeaders": 817,
+    "scannedCodeFiles": 896,
+    "filesWithFullHeaders": 819,
     "filesWithLiteHeaders": 77,
-    "filesWithAnyHeaders": 894,
+    "filesWithAnyHeaders": 896,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2539,
-    "edges": 12206,
+    "graphNodes": 2544,
+    "edges": 12240,
     "dbTables": 283,
-    "doctrines": 918,
+    "doctrines": 920,
     "impactAreas": 216,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -53,7 +53,7 @@
     "auth-passkey": 7,
     "tracking": 1,
     "wallet": 3,
-    "orders": 47,
+    "orders": 49,
     "providers-services": 7,
     "customs": 8,
     "dashboard": 34,
@@ -116,9 +116,9 @@
     "ui-behavior": 1,
     "state-store": 1,
     "schema": 1,
-    "route": 144,
+    "route": 145,
     "entrypoint": 1,
-    "service": 560,
+    "service": 561,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -130,7 +130,7 @@
   },
   "byCriticality": {
     "critical": 134,
-    "medium": 162,
+    "medium": 164,
     "high": 509,
     "low": 87,
     "unknown": 2
@@ -155,6 +155,7 @@
       ],
       "depends": [
         "routes/orders.js",
+        "routes/guided-journey.js",
         "routes/payments.js",
         "routes/payments-mobile-money.js",
         "routes/otp.js",
@@ -10043,6 +10044,46 @@
         "economic-engine"
       ],
       "version": "2026-06"
+    },
+    {
+      "id": "routes/guided-journey.js",
+      "file": "routes/guided-journey.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "guided-journey-route",
+      "domain": "orders",
+      "layer": "route",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "authenticated staff member",
+        "order reference"
+      ],
+      "outputs": [
+        "minimal journey facts of one readable order"
+      ],
+      "depends": [
+        "middleware/auth.js",
+        "services/guided-journey-facts-service.js"
+      ],
+      "usedBy": [
+        "bootstrap/api-routes.js",
+        "public/dashboards/v44/bridge/guided-journey.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "read_only_projection",
+        "no_disclosure_on_refusal"
+      ],
+      "impactAreas": [
+        "orders",
+        "recette"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "routes/health.js",
@@ -22394,6 +22435,66 @@
         "catalog"
       ],
       "version": "2026-10"
+    },
+    {
+      "id": "services/guided-journey-facts-service.js",
+      "file": "services/guided-journey-facts-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "guided-journey-facts",
+      "domain": "orders",
+      "layer": "service",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "authenticated actor",
+        "exact order reference"
+      ],
+      "outputs": [
+        "counts and stages of one order journey; no customer data",
+        "no amount",
+        "no internal id"
+      ],
+      "depends": [
+        "services/order-read-authorization.js"
+      ],
+      "usedBy": [
+        "routes/guided-journey.js"
+      ],
+      "dbRead": [
+        "orders",
+        "markets",
+        "order_items",
+        "order_status_history",
+        "cash_confirmation_controls",
+        "scans",
+        "pickup_client_session_items",
+        "international_shipment_events",
+        "international_shipment_relay_receipts",
+        "order_reference_unit_receipts",
+        "order_reference_unit_labels",
+        "hub_scan_label_box_scans",
+        "hub_physical_units",
+        "international_shipments",
+        "international_shipment_hub_units",
+        "purchase_orders",
+        "purchase_lines",
+        "purchase_order_authorizations"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "read_only_projection",
+        "existing_order_read_authority",
+        "no_disclosure_on_refusal"
+      ],
+      "impactAreas": [
+        "orders",
+        "recette"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "services/hub-administration-board.js",
@@ -45457,6 +45558,21 @@
       "table": "supplier_execution_order_lines"
     },
     {
+      "id": "db:order_reference_unit_receipts",
+      "type": "db-table",
+      "table": "order_reference_unit_receipts"
+    },
+    {
+      "id": "db:order_reference_unit_labels",
+      "type": "db-table",
+      "table": "order_reference_unit_labels"
+    },
+    {
+      "id": "db:hub_scan_label_box_scans",
+      "type": "db-table",
+      "table": "hub_scan_label_box_scans"
+    },
+    {
       "id": "db:hub_authorization_grants",
       "type": "db-table",
       "table": "hub_authorization_grants"
@@ -45470,16 +45586,6 @@
       "id": "db:manual_purchase_executions",
       "type": "db-table",
       "table": "manual_purchase_executions"
-    },
-    {
-      "id": "db:hub_scan_label_box_scans",
-      "type": "db-table",
-      "table": "hub_scan_label_box_scans"
-    },
-    {
-      "id": "db:order_reference_unit_labels",
-      "type": "db-table",
-      "table": "order_reference_unit_labels"
     },
     {
       "id": "db:outbox_events",
@@ -45530,11 +45636,6 @@
       "id": "db:inventory_items",
       "type": "db-table",
       "table": "inventory_items"
-    },
-    {
-      "id": "db:order_reference_unit_receipts",
-      "type": "db-table",
-      "table": "order_reference_unit_receipts"
     },
     {
       "id": "db:product_market_price_draft_events",
@@ -46825,6 +46926,11 @@
       "id": "doctrine:invalidate_cache_after_mutation",
       "type": "doctrine",
       "doctrine": "invalidate_cache_after_mutation"
+    },
+    {
+      "id": "doctrine:no_disclosure_on_refusal",
+      "type": "doctrine",
+      "doctrine": "no_disclosure_on_refusal"
     },
     {
       "id": "doctrine:central_hub_roles_remain_global",
@@ -48245,6 +48351,11 @@
       "id": "doctrine:proof_by_units_not_by_parcels",
       "type": "doctrine",
       "doctrine": "proof_by_units_not_by_parcels"
+    },
+    {
+      "id": "doctrine:existing_order_read_authority",
+      "type": "doctrine",
+      "doctrine": "existing_order_read_authority"
     },
     {
       "id": "doctrine:one_po_one_supplier_one_market",
@@ -51052,6 +51163,11 @@
       "area": "snapshots"
     },
     {
+      "id": "impact:recette",
+      "type": "impact-area",
+      "area": "recette"
+    },
+    {
       "id": "impact:supplier-import",
       "type": "impact-area",
       "area": "supplier-import"
@@ -51200,11 +51316,6 @@
       "id": "impact:reconciliation",
       "type": "impact-area",
       "area": "reconciliation"
-    },
-    {
-      "id": "impact:recette",
-      "type": "impact-area",
-      "area": "recette"
     },
     {
       "id": "impact:admin-costing",
@@ -51902,6 +52013,11 @@
       "file": "public/dashboards/canonical/js/demo-order-flow.js"
     },
     {
+      "id": "public/dashboards/v44/bridge/guided-journey.js",
+      "type": "repo-file",
+      "file": "public/dashboards/v44/bridge/guided-journey.js"
+    },
+    {
       "id": "public/dashboards/canonical/js/market-local-offer.js",
       "type": "repo-file",
       "file": "public/dashboards/canonical/js/market-local-offer.js"
@@ -52553,6 +52669,12 @@
       "to": "routes/orders.js",
       "type": "depends",
       "label": "routes/orders.js"
+    },
+    {
+      "from": "bootstrap/api-routes.js",
+      "to": "routes/guided-journey.js",
+      "type": "depends",
+      "label": "routes/guided-journey.js"
     },
     {
       "from": "bootstrap/api-routes.js",
@@ -68929,6 +69051,54 @@
       "to": "impact:economic-engine",
       "type": "impact",
       "label": "economic-engine"
+    },
+    {
+      "from": "routes/guided-journey.js",
+      "to": "middleware/auth.js",
+      "type": "depends",
+      "label": "middleware/auth.js"
+    },
+    {
+      "from": "routes/guided-journey.js",
+      "to": "services/guided-journey-facts-service.js",
+      "type": "depends",
+      "label": "services/guided-journey-facts-service.js"
+    },
+    {
+      "from": "bootstrap/api-routes.js",
+      "to": "routes/guided-journey.js",
+      "type": "uses",
+      "label": "bootstrap/api-routes.js"
+    },
+    {
+      "from": "public/dashboards/v44/bridge/guided-journey.js",
+      "to": "routes/guided-journey.js",
+      "type": "uses",
+      "label": "public/dashboards/v44/bridge/guided-journey.js"
+    },
+    {
+      "from": "routes/guided-journey.js",
+      "to": "doctrine:read_only_projection",
+      "type": "doctrine",
+      "label": "read_only_projection"
+    },
+    {
+      "from": "routes/guided-journey.js",
+      "to": "doctrine:no_disclosure_on_refusal",
+      "type": "doctrine",
+      "label": "no_disclosure_on_refusal"
+    },
+    {
+      "from": "routes/guided-journey.js",
+      "to": "impact:orders",
+      "type": "impact",
+      "label": "orders"
+    },
+    {
+      "from": "routes/guided-journey.js",
+      "to": "impact:recette",
+      "type": "impact",
+      "label": "recette"
     },
     {
       "from": "routes/health.js",
@@ -89810,6 +89980,156 @@
       "to": "impact:catalog",
       "type": "impact",
       "label": "catalog"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "services/order-read-authorization.js",
+      "type": "depends",
+      "label": "services/order-read-authorization.js"
+    },
+    {
+      "from": "routes/guided-journey.js",
+      "to": "services/guided-journey-facts-service.js",
+      "type": "uses",
+      "label": "routes/guided-journey.js"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:order_status_history",
+      "type": "db-read",
+      "label": "order_status_history"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:cash_confirmation_controls",
+      "type": "db-read",
+      "label": "cash_confirmation_controls"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:scans",
+      "type": "db-read",
+      "label": "scans"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:pickup_client_session_items",
+      "type": "db-read",
+      "label": "pickup_client_session_items"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:international_shipment_events",
+      "type": "db-read",
+      "label": "international_shipment_events"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:international_shipment_relay_receipts",
+      "type": "db-read",
+      "label": "international_shipment_relay_receipts"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:order_reference_unit_receipts",
+      "type": "db-read",
+      "label": "order_reference_unit_receipts"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:order_reference_unit_labels",
+      "type": "db-read",
+      "label": "order_reference_unit_labels"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:hub_scan_label_box_scans",
+      "type": "db-read",
+      "label": "hub_scan_label_box_scans"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:hub_physical_units",
+      "type": "db-read",
+      "label": "hub_physical_units"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:international_shipments",
+      "type": "db-read",
+      "label": "international_shipments"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:international_shipment_hub_units",
+      "type": "db-read",
+      "label": "international_shipment_hub_units"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:purchase_lines",
+      "type": "db-read",
+      "label": "purchase_lines"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "db:purchase_order_authorizations",
+      "type": "db-read",
+      "label": "purchase_order_authorizations"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "doctrine:read_only_projection",
+      "type": "doctrine",
+      "label": "read_only_projection"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "doctrine:existing_order_read_authority",
+      "type": "doctrine",
+      "label": "existing_order_read_authority"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "doctrine:no_disclosure_on_refusal",
+      "type": "doctrine",
+      "label": "no_disclosure_on_refusal"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "impact:orders",
+      "type": "impact",
+      "label": "orders"
+    },
+    {
+      "from": "services/guided-journey-facts-service.js",
+      "to": "impact:recette",
+      "type": "impact",
+      "label": "recette"
     },
     {
       "from": "services/hub-administration-board.js",
@@ -126219,6 +126539,7 @@
       "purpose": null,
       "directDependsOn": [
         "routes/orders.js",
+        "routes/guided-journey.js",
         "routes/payments.js",
         "routes/payments-mobile-money.js",
         "routes/otp.js",
@@ -126360,6 +126681,7 @@
         "routes/documents.js",
         "routes/economic.js",
         "routes/finance.js",
+        "routes/guided-journey.js",
         "routes/health.js",
         "routes/hub-dashboard.js",
         "routes/hub.js",
@@ -127123,6 +127445,7 @@
         "routes/documents.js",
         "routes/economic.js",
         "routes/finance.js",
+        "routes/guided-journey.js",
         "routes/health.js",
         "routes/hub-dashboard.js",
         "routes/hub.js",
@@ -136970,6 +137293,44 @@
         "impact:economic-engine",
         "middleware/auth.js",
         "utils/rates.js"
+      ]
+    },
+    "routes/guided-journey.js": {
+      "role": "guided-journey-route",
+      "domain": "orders",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "middleware/auth.js",
+        "services/guided-journey-facts-service.js"
+      ],
+      "directUsedBy": [
+        "bootstrap/api-routes.js",
+        "public/dashboards/v44/bridge/guided-journey.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "read_only_projection",
+        "no_disclosure_on_refusal"
+      ],
+      "impactAreas": [
+        "orders",
+        "recette"
+      ],
+      "mustCheck": [
+        "bootstrap/api-routes.js",
+        "doctrine:no_disclosure_on_refusal",
+        "doctrine:read_only_projection",
+        "impact:orders",
+        "impact:recette",
+        "middleware/auth.js",
+        "public/dashboards/v44/bridge/guided-journey.js",
+        "services/guided-journey-facts-service.js"
       ]
     },
     "routes/health.js": {
@@ -150031,6 +150392,79 @@
         "services/sourcing-certification.js"
       ]
     },
+    "services/guided-journey-facts-service.js": {
+      "role": "guided-journey-facts",
+      "domain": "orders",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "services/order-read-authorization.js"
+      ],
+      "directUsedBy": [
+        "routes/guided-journey.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "orders",
+        "markets",
+        "order_items",
+        "order_status_history",
+        "cash_confirmation_controls",
+        "scans",
+        "pickup_client_session_items",
+        "international_shipment_events",
+        "international_shipment_relay_receipts",
+        "order_reference_unit_receipts",
+        "order_reference_unit_labels",
+        "hub_scan_label_box_scans",
+        "hub_physical_units",
+        "international_shipments",
+        "international_shipment_hub_units",
+        "purchase_orders",
+        "purchase_lines",
+        "purchase_order_authorizations"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "read_only_projection",
+        "existing_order_read_authority",
+        "no_disclosure_on_refusal"
+      ],
+      "impactAreas": [
+        "orders",
+        "recette"
+      ],
+      "mustCheck": [
+        "db:cash_confirmation_controls",
+        "db:hub_physical_units",
+        "db:hub_scan_label_box_scans",
+        "db:international_shipment_events",
+        "db:international_shipment_hub_units",
+        "db:international_shipment_relay_receipts",
+        "db:international_shipments",
+        "db:markets",
+        "db:order_items",
+        "db:order_reference_unit_labels",
+        "db:order_reference_unit_receipts",
+        "db:order_status_history",
+        "db:orders",
+        "db:pickup_client_session_items",
+        "db:purchase_lines",
+        "db:purchase_order_authorizations",
+        "db:purchase_orders",
+        "db:scans",
+        "doctrine:existing_order_read_authority",
+        "doctrine:no_disclosure_on_refusal",
+        "doctrine:read_only_projection",
+        "impact:orders",
+        "impact:recette",
+        "routes/guided-journey.js",
+        "services/order-read-authorization.js"
+      ]
+    },
     "services/hub-administration-board.js": {
       "role": "hub-administration-board-reader",
       "domain": "purchasing",
@@ -157520,6 +157954,7 @@
         "owner:backend-core",
         "routes/orders/detail.js",
         "routes/orders/parcels.js",
+        "services/guided-journey-facts-service.js",
         "services/market-delegation-service.js"
       ]
     },

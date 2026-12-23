@@ -65,6 +65,7 @@
     'catalog.read': 'Lire le catalogue du marché',
     'local_offer.manage': 'Gérer l’offre locale',
     'execution.transit.confirm': 'Confirmer un transit',
+    'customs.clear': 'Dédouaner et lancer la livraison locale',
     'group_cost.allocate': 'Répartir les coûts du Groupe',
     'dashboard.global.read': 'Lire le tableau de bord du Groupe',
     'user.role.set': 'Définir le rôle d’un utilisateur',
@@ -219,7 +220,7 @@
     if (!team.actor_capabilities.includes('team.invite')) return null;
     const card = el('article', 'kmc-team-invite');
     card.appendChild(el('strong', '', 'Inviter un collaborateur'));
-    card.appendChild(el('p', 'kmc-team-help', 'Choisissez uniquement les droits nécessaires. Les actions terrain se délèguent explicitement, par un responsable habilité à attribuer des droits, et ne deviennent jamais vos propres droits d’exécution.'));
+    card.appendChild(el('p', 'kmc-team-help', 'Choisissez uniquement les droits nécessaires. Les actions terrain se délèguent explicitement, par un responsable habilité à attribuer des droits.'));
 
     const row = el('div', 'kmc-team-form-row');
     const email = global.document.createElement('input');

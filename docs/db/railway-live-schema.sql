@@ -3,7 +3,7 @@
 --
 
 
--- Dumped from database version 18.6 (Debian 18.6-1.pgdg13+2)
+-- Dumped from database version 18.7 (Debian 18.7-1.pgdg13+5)
 -- Dumped by pg_dump version 18.7 (Debian 18.7-1.pgdg13+5)
 
 SET statement_timeout = 0;
@@ -257,7 +257,8 @@ CREATE TYPE public.user_role AS ENUM (
     'agent_transitaire',
     'sourcing',
     'market_operator',
-    'finance'
+    'finance',
+    'support'
 );
 
 
@@ -2465,10 +2466,7 @@ BEGIN
     RAISE EXCEPTION 'hub_physical_outcome_immutable';
   END IF;
 
-  IF NEW.market_id IS DISTINCT FROM OLD.market_id
-     AND NEW.state NOT IN ('PACKED', 'DISPATCHED') THEN
-    RAISE EXCEPTION 'hub_market_only_derived_at_outbound';
-  END IF;
+  IF NEW.market_id IS DISTINCT FROM OLD.market_id AND NEW.state NOT IN ('PACKED', 'DISPATCHED') THEN IF NOT (OLD.market_id IS NULL AND NEW.market_id IS NOT NULL AND OLD.unit_type = 'MARKET_PARCEL' AND NEW.unit_type = OLD.unit_type AND OLD.state = 'RECEIVED' AND NEW.state = OLD.state AND OLD.created_by IS NOT NULL AND NEW.created_by = OLD.created_by AND OLD.outcome_type IS NULL AND NEW.outcome_type IS NULL AND EXISTS (SELECT 1 FROM markets m WHERE m.id = NEW.market_id) AND NOT EXISTS (SELECT 1 FROM hub_box_effective_placements p WHERE p.box_unit_id = OLD.id) AND (SELECT COUNT(*) FROM hub_custody_events e WHERE e.physical_unit_id = OLD.id AND e.details->>'creation' = 'true') = 1 AND EXISTS (SELECT 1 FROM hub_custody_events e WHERE e.physical_unit_id = OLD.id AND e.event_type = 'STATE_TRANSITION' AND e.from_state IS NULL AND e.to_state = 'RECEIVED' AND e.actor_id = OLD.created_by AND e.details->>'creation' = 'true' AND e.details->>'operator_created' = 'true' AND ((e.details->'workshop'->>'market_id' = NEW.market_id::text AND NULLIF(e.details->'workshop'->>'relay','') IS NOT NULL AND NULLIF(e.details->'workshop'->>'rail','') IS NOT NULL) OR (NOT (e.details ? 'workshop') AND e.details->>'authorized_market_id' = NEW.market_id::text)))) IS TRUE THEN RAISE EXCEPTION 'hub_market_only_derived_at_outbound'; END IF; END IF;
 
   IF NEW.state IS DISTINCT FROM OLD.state THEN
     IF OLD.state = 'QUARANTINED' THEN
@@ -3308,6 +3306,19 @@ BEGIN
 
   RETURN NEW;
 END $$;
+
+
+--
+-- Name: market_eco_step_validations_append_only(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.market_eco_step_validations_append_only() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'market_eco_step_validations is append-only' USING ERRCODE = '55000';
+END;
+$$;
 
 
 --
@@ -8804,6 +8815,56 @@ COMMENT ON TABLE public.hub_supplier_return_attestations IS 'Physical supplier h
 
 
 --
+-- Name: hub_task_lease_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.hub_task_lease_events (
+    id bigint NOT NULL,
+    market_id uuid,
+    task_kind text NOT NULL,
+    resource_key text NOT NULL,
+    actor_id uuid NOT NULL,
+    previous_actor_id uuid,
+    action text NOT NULL,
+    occurred_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT hub_task_lease_events_action_check CHECK ((action = ANY (ARRAY['claim'::text, 'release'::text, 'takeover'::text]))),
+    CONSTRAINT hub_task_lease_events_global_scope_check CHECK (((market_id IS NULL) = (task_kind = ANY (ARRAY['finance_payment'::text, 'sourcing_supplier'::text]))))
+);
+
+
+--
+-- Name: hub_task_lease_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.hub_task_lease_events ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.hub_task_lease_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: hub_task_leases; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.hub_task_leases (
+    market_id uuid,
+    task_kind text NOT NULL,
+    resource_key text NOT NULL,
+    actor_id uuid NOT NULL,
+    session_token uuid NOT NULL,
+    acquired_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT hub_task_leases_global_scope_check CHECK (((market_id IS NULL) = (task_kind = ANY (ARRAY['finance_payment'::text, 'sourcing_supplier'::text])))),
+    CONSTRAINT hub_task_leases_resource_key_check CHECK (((length(resource_key) >= 1) AND (length(resource_key) <= 160))),
+    CONSTRAINT hub_task_leases_task_kind_check CHECK ((task_kind = ANY (ARRAY['purchase'::text, 'receipt'::text, 'labels'::text, 'packing'::text, 'shipping'::text, 'relay_receipt'::text, 'relay_cash'::text, 'relay_sav'::text, 'finance_payment'::text, 'sourcing_supplier'::text])))
+);
+
+
+--
 -- Name: import_runtime_item_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -9402,6 +9463,8 @@ CREATE TABLE public.local_stock_allocations (
     allocated_at timestamp with time zone DEFAULT now() NOT NULL,
     consumed_at timestamp with time zone,
     released_at timestamp with time zone,
+    restored_at timestamp with time zone,
+    CONSTRAINT local_stock_allocation_restored_valid CHECK (((restored_at IS NULL) OR ((consumed_at IS NOT NULL) AND (released_at IS NULL) AND (restored_at >= consumed_at)))),
     CONSTRAINT local_stock_allocations_quantity_check CHECK ((quantity > 0))
 );
 
@@ -9418,6 +9481,13 @@ COMMENT ON TABLE public.local_stock_allocations IS 'Engagement d''une commande s
 --
 
 COMMENT ON COLUMN public.local_stock_allocations.quantity IS 'Quantité allouée par cet order_id pour ce local_stock_id. Un même order_id peut porter plusieurs lignes (un produit local par item de commande), jamais fusionnées — chaque allocation garde sa propre issue.';
+
+
+--
+-- Name: COLUMN local_stock_allocations.restored_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.local_stock_allocations.restored_at IS 'Restitution distincte après consommation, sous annulation commerciale avant preuve physique; consumed_at conservé.';
 
 
 --
@@ -9726,6 +9796,33 @@ CREATE TABLE public.market_delivery_attestations (
 --
 
 COMMENT ON TABLE public.market_delivery_attestations IS 'Preuve centrale, vérifiable et révocable, qu''une liaison de transport et un tarif applicable existent pour un marché. Jamais un booléen ; jamais déduite des tarifs globaux.';
+
+
+--
+-- Name: market_eco_step_validations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.market_eco_step_validations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    market_id uuid NOT NULL,
+    step_key text NOT NULL,
+    justification text NOT NULL,
+    evidence_ref text NOT NULL,
+    observed jsonb NOT NULL,
+    recorded_by uuid NOT NULL,
+    recorded_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT market_eco_step_validations_evidence_ref_check CHECK (((char_length(btrim(evidence_ref)) >= 3) AND (char_length(btrim(evidence_ref)) <= 1000))),
+    CONSTRAINT market_eco_step_validations_justification_check CHECK (((char_length(btrim(justification)) >= 10) AND (char_length(btrim(justification)) <= 1000))),
+    CONSTRAINT market_eco_step_validations_observed_check CHECK ((jsonb_typeof(observed) = 'object'::text)),
+    CONSTRAINT market_eco_step_validations_step_key_check CHECK ((step_key = ANY (ARRAY['charges'::text, 'coefficient'::text, 'floor'::text, 'margin'::text, 'simulation'::text])))
+);
+
+
+--
+-- Name: TABLE market_eco_step_validations; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.market_eco_step_validations IS 'Market-lead validations of ECO.03-ECO.07 with the server observations at record time. Never rewritten; the policy attestations (ECO.08) remain a separate, later approval.';
 
 
 --
@@ -11426,7 +11523,7 @@ CREATE TABLE public.partners (
     address text,
     zone text,
     partner_ref text DEFAULT ('KPT-'::text || lpad((nextval('public.partner_ref_seq'::regclass))::text, 6, '0'::text)) NOT NULL,
-    CONSTRAINT chk_partners_partner_type CHECK ((partner_type = ANY (ARRAY['relais_simple'::text, 'relais_showroom'::text, 'partenaire_avance'::text, 'atelier_couture'::text, 'artisan_retouche'::text, 'franchise_s5'::text]))),
+    CONSTRAINT chk_partners_partner_type CHECK ((partner_type = ANY (ARRAY['relais_simple'::text, 'relais_showroom'::text, 'partenaire_avance'::text, 'atelier_couture'::text, 'artisan_retouche'::text, 'franchise_s5'::text, 'sourcing'::text]))),
     CONSTRAINT partners_rating_check CHECK (((rating IS NULL) OR ((rating >= 1) AND (rating <= 5))))
 );
 
@@ -11491,10 +11588,13 @@ CREATE TABLE public.physical_offers (
     image_ref text,
     actions_enabled text[] DEFAULT ARRAY['request'::text] NOT NULL,
     offer_options jsonb DEFAULT '[]'::jsonb NOT NULL,
+    product_id uuid,
+    sku_id uuid,
     CONSTRAINT physical_offers_actions_enabled_allowed CHECK (((cardinality(actions_enabled) > 0) AND (actions_enabled <@ ARRAY['request'::text, 'quote'::text, 'callback'::text, 'call'::text, 'whatsapp'::text]))),
     CONSTRAINT physical_offers_commercial_exposure_check CHECK ((commercial_exposure = ANY (ARRAY['DISABLED'::text, 'ENABLED'::text]))),
     CONSTRAINT physical_offers_image_ref_public CHECK (((image_ref IS NULL) OR (image_ref ~ '^/[^/]'::text) OR (image_ref ~~ 'https://%'::text))),
-    CONSTRAINT physical_offers_options_array CHECK (((jsonb_typeof(offer_options) = 'array'::text) AND (jsonb_array_length(offer_options) <= 30)))
+    CONSTRAINT physical_offers_options_array CHECK (((jsonb_typeof(offer_options) = 'array'::text) AND (jsonb_array_length(offer_options) <= 30))),
+    CONSTRAINT physical_offers_sku_requires_product CHECK (((sku_id IS NULL) OR (product_id IS NOT NULL)))
 );
 
 
@@ -11894,9 +11994,11 @@ CREATE TABLE public.pricing_market_decision_policy_events (
     recorded_by uuid NOT NULL,
     recorded_at timestamp with time zone DEFAULT now() NOT NULL,
     selection_by_family jsonb,
+    eco_attestations jsonb,
     CONSTRAINT pricing_market_decision_poli_disposed_contribution_treatm_check CHECK ((disposed_contribution_treatment = 'EXCLUDE_FROM_NUMERATOR'::text)),
     CONSTRAINT pricing_market_decision_policy_even_max_disposition_ratio_check CHECK (((max_disposition_ratio >= (0)::numeric) AND (max_disposition_ratio <= (1)::numeric))),
     CONSTRAINT pricing_market_decision_policy_events_coverage_threshold_check CHECK ((coverage_threshold > (0)::numeric)),
+    CONSTRAINT pricing_market_decision_policy_events_eco_attestations_check CHECK (((eco_attestations IS NULL) OR (jsonb_typeof(eco_attestations) = 'object'::text))),
     CONSTRAINT pricing_market_decision_policy_events_evidence_ref_check CHECK (((char_length(btrim(evidence_ref)) >= 3) AND (char_length(btrim(evidence_ref)) <= 1000))),
     CONSTRAINT pricing_market_decision_policy_events_maturity_threshold_check CHECK (((maturity_threshold >= (0)::numeric) AND (maturity_threshold <= (1)::numeric))),
     CONSTRAINT pricing_market_decision_policy_events_rationale_check CHECK (((char_length(btrim(rationale)) >= 10) AND (char_length(btrim(rationale)) <= 2000))),
@@ -11934,6 +12036,13 @@ COMMENT ON COLUMN public.pricing_market_decision_policy_events.coverage_threshol
 --
 
 COMMENT ON COLUMN public.pricing_market_decision_policy_events.selection_by_family IS 'Optional, versioned catalog-family selection thresholds. Older policy events keep NULL.';
+
+
+--
+-- Name: COLUMN pricing_market_decision_policy_events.eco_attestations; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.pricing_market_decision_policy_events.eco_attestations IS 'Optional, versioned market-lead validations of the economic diagnostic steps. Older policy events keep NULL and are never rewritten.';
 
 
 --
@@ -17083,6 +17192,22 @@ ALTER TABLE ONLY public.hub_supplier_return_attestations
 
 
 --
+-- Name: hub_task_lease_events hub_task_lease_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_task_lease_events
+    ADD CONSTRAINT hub_task_lease_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: hub_task_leases hub_task_leases_scope_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_task_leases
+    ADD CONSTRAINT hub_task_leases_scope_key UNIQUE NULLS NOT DISTINCT (market_id, task_kind, resource_key);
+
+
+--
 -- Name: import_runtime_item_events import_runtime_item_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -17368,6 +17493,14 @@ ALTER TABLE ONLY public.market_delegation_audit
 
 ALTER TABLE ONLY public.market_delivery_attestations
     ADD CONSTRAINT market_delivery_attestations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: market_eco_step_validations market_eco_step_validations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_eco_step_validations
+    ADD CONSTRAINT market_eco_step_validations_pkey PRIMARY KEY (id);
 
 
 --
@@ -21200,6 +21333,13 @@ CREATE INDEX idx_physical_offers_market ON public.physical_offers USING btree (m
 
 
 --
+-- Name: idx_physical_offers_product; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_physical_offers_product ON public.physical_offers USING btree (market_id, product_id) WHERE (product_id IS NOT NULL);
+
+
+--
 -- Name: idx_physical_offers_provider; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -22460,6 +22600,13 @@ CREATE INDEX ix_hub_physical_units_order_bag ON public.hub_physical_units USING 
 
 
 --
+-- Name: ix_hub_task_leases_expiry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_hub_task_leases_expiry ON public.hub_task_leases USING btree (expires_at);
+
+
+--
 -- Name: ix_physical_code_sku; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -22478,6 +22625,13 @@ CREATE INDEX local_stock_economic_lot_lines_receipt_idx ON public.local_stock_ec
 --
 
 CREATE INDEX local_stock_economic_lots_market_sku_idx ON public.local_stock_economic_lots USING btree (market_id, sku_id, closed_at);
+
+
+--
+-- Name: market_eco_step_validations_latest_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX market_eco_step_validations_latest_idx ON public.market_eco_step_validations USING btree (market_id, step_key, recorded_at DESC);
 
 
 --
@@ -23689,6 +23843,13 @@ CREATE TRIGGER international_charges_immutable BEFORE DELETE OR UPDATE ON public
 --
 
 CREATE TRIGGER international_events_immutable BEFORE DELETE OR UPDATE ON public.international_shipment_events FOR EACH ROW EXECUTE FUNCTION public.international_facts_immutable();
+
+
+--
+-- Name: market_eco_step_validations market_eco_step_validations_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER market_eco_step_validations_append_only BEFORE DELETE OR UPDATE ON public.market_eco_step_validations FOR EACH ROW EXECUTE FUNCTION public.market_eco_step_validations_append_only();
 
 
 --
@@ -26601,6 +26762,46 @@ ALTER TABLE ONLY public.hub_supplier_return_attestations
 
 
 --
+-- Name: hub_task_lease_events hub_task_lease_events_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_task_lease_events
+    ADD CONSTRAINT hub_task_lease_events_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id);
+
+
+--
+-- Name: hub_task_lease_events hub_task_lease_events_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_task_lease_events
+    ADD CONSTRAINT hub_task_lease_events_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id);
+
+
+--
+-- Name: hub_task_lease_events hub_task_lease_events_previous_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_task_lease_events
+    ADD CONSTRAINT hub_task_lease_events_previous_actor_id_fkey FOREIGN KEY (previous_actor_id) REFERENCES public.users(id);
+
+
+--
+-- Name: hub_task_leases hub_task_leases_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_task_leases
+    ADD CONSTRAINT hub_task_leases_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id);
+
+
+--
+-- Name: hub_task_leases hub_task_leases_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_task_leases
+    ADD CONSTRAINT hub_task_leases_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id);
+
+
+--
 -- Name: import_runtime_item_events import_runtime_item_events_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -27318,6 +27519,22 @@ ALTER TABLE ONLY public.market_delivery_attestations
 
 ALTER TABLE ONLY public.market_delivery_attestations
     ADD CONSTRAINT market_delivery_attestations_revoked_by_fkey FOREIGN KEY (revoked_by) REFERENCES public.users(id);
+
+
+--
+-- Name: market_eco_step_validations market_eco_step_validations_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_eco_step_validations
+    ADD CONSTRAINT market_eco_step_validations_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: market_eco_step_validations market_eco_step_validations_recorded_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_eco_step_validations
+    ADD CONSTRAINT market_eco_step_validations_recorded_by_fkey FOREIGN KEY (recorded_by) REFERENCES public.users(id) ON DELETE RESTRICT;
 
 
 --
@@ -28185,11 +28402,27 @@ ALTER TABLE ONLY public.physical_offers
 
 
 --
+-- Name: physical_offers physical_offers_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.physical_offers
+    ADD CONSTRAINT physical_offers_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: physical_offers physical_offers_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.physical_offers
     ADD CONSTRAINT physical_offers_provider_id_fkey FOREIGN KEY (provider_id) REFERENCES public.providers(id) ON DELETE CASCADE;
+
+
+--
+-- Name: physical_offers physical_offers_sku_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.physical_offers
+    ADD CONSTRAINT physical_offers_sku_id_fkey FOREIGN KEY (sku_id) REFERENCES public.product_skus(id) ON DELETE RESTRICT;
 
 
 --

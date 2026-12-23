@@ -95,6 +95,28 @@
     document.getElementById('period').hidden = true;
     document.getElementById('exception-shortcut').hidden = true;
     document.querySelectorAll('.km-context-links').forEach(element => element.remove());
+    mountLogout(header);
+  }
+
+  function mountLogout(header) {
+    if (header.querySelector('[data-v44-logout]')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.v44Logout = '';
+    button.textContent = 'Déconnexion';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+        if (!response.ok) throw new Error('logout');
+        window.location.replace('/login.html');
+      } catch {
+        // La session reste ouverte : le dire plutôt que d'afficher la page de connexion.
+        button.disabled = false;
+        button.textContent = 'Échec, réessayer';
+      }
+    });
+    header.append(button);
   }
 
   async function connectSession() {
@@ -334,7 +356,7 @@
     };
     // Recette guidée en cours : la barre d'accompagnement suit la personne dans ses écrans natifs. Rien n'est chargé sinon.
     try{
-      if(['admin','market_operator'].includes(caps.role)&&Object.keys(window.localStorage).some(key=>key.startsWith('km-v44-recette:')))
+      if(['admin','market_operator','agent_hub','agent_relais','agent_transitaire'].includes(caps.role)&&Object.keys(window.localStorage).some(key=>key.startsWith('km-v44-recette:')))
         void loadScript('/dashboards/v44/bridge/guided-journey.js').then(()=>window.V44GuidedJourney.mountBar({caps,page:()=>page})).catch(()=>{});
     }catch{/* Stockage refusé : les écrans restent utilisables sans accompagnement. */}
     // Reflect the confirmed native view when an agent navigates inside a
@@ -409,7 +431,8 @@
     // The delegated shipping destination is the customs station, not the
     // transitaire's transport tabs. The frozen engine remains the renderer.
     const customsMarkets = (caps.markets || []).filter(entry =>
-      codes.includes(entry.market_code) && entry.capabilities?.includes('hub.supervise')).map(entry => entry.market_code);
+      codes.includes(entry.market_code) && ['hub.supervise','customs.clear'].some(key => entry.capabilities?.includes(key))).map(entry => entry.market_code);
+    const clearsCustoms = code => caps.role === 'admin' || (caps.markets || []).some(entry => entry.market_code === code && entry.capabilities?.includes('customs.clear'));
     const delegatedCustoms = caps.role === 'market_operator' && destinations.includes('shipping') && customsMarkets.length > 0;
     const nativeShipping = shippingV4;
     shippingV4 = () => {
@@ -1096,7 +1119,7 @@
         projectCustody();
         return;
       }
-      // Responsable de marché : uniquement l'onglet En douane (retenir / libérer), sur un marché où hub.supervise est détenue.
+      // Responsable de marché : uniquement l'onglet En douane, sur un marché où il détient la supervision ou le dédouanement.
       const customsSupervisor = delegatedCustoms && tab === 'En douane' && customsMarkets.includes(market);
       if (page !== 'shipping' || record || (!['admin', 'agent_hub', 'agent_transitaire'].includes(caps.role) && !delegatedCustoms)) {
         suppressUnavailableData();
@@ -1135,10 +1158,10 @@
       const station=customs?'customs':reference?'handover':'transport';
       nativePanel.dataset.v44ShippingStation=station;
       const outerTitle=main.querySelector(':scope > .heading h1');
-      if(outerTitle)outerTitle.textContent=customs?(delegatedCustoms?'Retenues douanières':'Douane & logistique locale'):'Expéditions internationales';
+      if(outerTitle)outerTitle.textContent=customs?(clearsCustoms(market)?'Douane & logistique locale':'Retenues douanières'):'Expéditions internationales';
       if(shippingHeading && (caps.role==='agent_transitaire'||customs))shippingHeading.hidden=true;
       if (shippingHeading) shippingHeading.textContent = customs
-        ? (delegatedCustoms ? 'Retenues douanières' : 'Douane & logistique locale')
+        ? (clearsCustoms(market) ? 'Douane & logistique locale' : 'Retenues douanières')
         : (reference ? 'Expédition · dossier international' : caps.role === 'agent_transitaire'
           ? 'Poste transitaire' : 'Dossiers internationaux');
       if (market === 'ALL' || !codes.includes(market) || (delegatedCustoms && !customsSupervisor)) {
@@ -1162,7 +1185,7 @@
         shippingPanels.set(panelKey, root);
         loadShippingAssets(customs)
           .then(() => window.V43ShippingBoot.mount({
-            main: root, market: code, embedded: true, reference, transportPost:!customs&&!reference&&['admin','agent_transitaire'].includes(caps.role),customsPost:customs&&caps.role==='admin',
+            main: root, market: code, embedded: true, reference, transportPost:!customs&&!reference&&['admin','agent_transitaire'].includes(caps.role),customsPost:customs&&clearsCustoms(code),
             renderEmbedded: customs ? window.KomerceV44Customs : (state,presentation) => window.KomerceV44Transport(state, reference,presentation,{localInCustoms:caps.role==='admin'&&!reference}),
           }))
           .catch(() => { status.textContent = 'Poste Expéditions indisponible.'; });

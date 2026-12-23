@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-21T18:25:46.432Z",
+  "generatedAt": "2026-12-23T17:24:13.810Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1013,
+  "count": 1015,
   "routes": [
     {
       "method": "GET",
@@ -6043,6 +6043,16 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/guided-journey/orders/:reference",
+      "mountPrefix": "/api/guided-journey",
+      "localPath": "/orders/:reference",
+      "routeFile": "routes/guided-journey.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/health",
       "mountPrefix": "",
       "localPath": "/api/health",
@@ -7454,6 +7464,16 @@
       "fullPath": "/api/markets/:marketCode/local-stock/:productId/exposure",
       "mountPrefix": "/api/markets",
       "localPath": "/:marketCode/local-stock/:productId/exposure",
+      "routeFile": "routes/market-local-stock.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/markets/:marketCode/local-stock/products",
+      "mountPrefix": "/api/markets",
+      "localPath": "/:marketCode/local-stock/products",
       "routeFile": "routes/market-local-stock.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
