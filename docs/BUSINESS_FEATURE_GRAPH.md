@@ -325,14 +325,14 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - validators: 1
 - bootstrap: 10
 - migrations: 9
-- scripts: 123
+- scripts: 124
 - docs: 61
-- ci: 45
+- ci: 46
 - assets: 33
 - db: 16
 - routes: 1
 - config: 12
-- tests: 112
+- tests: 113
 - tables owned (lifecycle): 3 — `schema_migrations`, `outbox_events`, `physical_outcome_receipts`
 - tables written: 10
 - interfaces exposed: 6
@@ -2775,7 +2775,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2841 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2843 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2925,7 +2925,7 @@ Meta Graph monté : oui.
 | incident-management | logistics | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | incident-management | orders | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | infrastructure | auth | static-code | 6 | **DECLARED_AND_OBSERVED** |
-| infrastructure | auth-identity | static-code | 5 | **DECLARED_AND_OBSERVED** |
+| infrastructure | auth-identity | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | infrastructure | auth-passkey | static-code | 1 | **OBSERVED_UNDECLARED** |
 | infrastructure | business-rules | static-code | 2 | **OBSERVED_UNDECLARED** |
 | infrastructure | catalog | static-code | 6 | **DECLARED_AND_OBSERVED** |
@@ -3059,7 +3059,7 @@ Meta Graph monté : oui.
 | orders | business-rules | static-code | 9 | **DECLARED_AND_OBSERVED** |
 | orders | catalog | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
 | orders | customs | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| orders | dashboard | static-code | 2 | **DECLARED_AND_OBSERVED** |
+| orders | dashboard | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | orders | decision-signals | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | orders | documents | static-code, interface | 10 | **DECLARED_AND_OBSERVED** |
 | orders | economic-engine | static-code | 12 | **DECLARED_AND_OBSERVED** |

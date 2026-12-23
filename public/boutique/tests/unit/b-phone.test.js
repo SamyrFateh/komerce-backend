@@ -317,6 +317,13 @@ describe('makeIntlPhoneInput', () => {
     expect(sel.value).toBe('+269');
   });
 
+  it.each([['CM', '+237'], ['CG', '+242'], ['DJ', '+253'], ['KM', '+269'], ['ZZ', '+269']])('boutique %s : indicatif %s proposé d’office', (market, code) => {
+    document.body.dataset.marketCode = market;
+    try {
+      expect(makeIntlPhoneInput('id-m', 'Label', { phone: '' }, 'phone').querySelector('select').value).toBe(code);
+    } finally { delete document.body.dataset.marketCode; }
+  });
+
   it('synchronise dataObj[key] à la saisie', () => {
     const dataObj = { phone: '' };
     const group = makeIntlPhoneInput('id2', 'Label', dataObj, 'phone');

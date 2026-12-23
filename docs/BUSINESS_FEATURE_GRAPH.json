@@ -13501,6 +13501,13 @@
       {
         "feature": "infrastructure",
         "category": "scripts",
+        "declared": "scripts/recette/client-recette-provision.js",
+        "resolvedPath": "scripts/recette/client-recette-provision.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
         "declared": "scripts/v43-finance-terminal-pg-proof.js",
         "resolvedPath": "scripts/v43-finance-terminal-pg-proof.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -14845,6 +14852,13 @@
       {
         "feature": "infrastructure",
         "category": "ci",
+        "declared": ".github/workflows/staging-client-recette-provision.yml",
+        "resolvedPath": ".github/workflows/staging-client-recette-provision.yml",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "ci",
         "declared": ".github/workflows/staging-g6-cleanup-recette.yml",
         "resolvedPath": ".github/workflows/staging-g6-cleanup-recette.yml",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -15757,6 +15771,13 @@
         "category": "tests",
         "declared": "tests/unit/staging-e2e-provision.test.js",
         "resolvedPath": "tests/unit/staging-e2e-provision.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "tests",
+        "declared": "tests/unit/client-recette-provision.test.js",
+        "resolvedPath": "tests/unit/client-recette-provision.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -49384,6 +49405,14 @@
               {
                 "sourceFileId": "scripts/recette/staging-e2e-provision.js",
                 "targetFile": "services/user-mutation-service.js"
+              },
+              {
+                "sourceFileId": "scripts/recette/client-recette-provision.js",
+                "targetFile": "services/user-mutation-service.js"
+              },
+              {
+                "sourceFileId": "tests/unit/client-recette-provision.test.js",
+                "targetFile": "services/g6-staging-buyer-identity-guard.js"
               }
             ]
           }
@@ -54930,6 +54959,10 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "services/guided-journey-facts-service.js",
+                "targetFile": "services/simulation-visibility.js"
+              },
               {
                 "sourceFileId": "services/dashboard-rct1-orders.js",
                 "targetFile": "services/dashboard-orders.js"
@@ -62015,7 +62048,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2841
+        "filesObserved": 2843
       },
       "boutique": {
         "filesObserved": 221,

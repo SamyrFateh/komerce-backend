@@ -17364,7 +17364,7 @@
             ]
           },
           "ci": {
-            "count": 45,
+            "count": 46,
             "files": [
               {
                 "declared": ".github/CODEOWNERS",
@@ -17534,6 +17534,11 @@
               {
                 "declared": ".github/workflows/staging-cleanup-readiness.yml",
                 "resolvedPath": ".github/workflows/staging-cleanup-readiness.yml",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": ".github/workflows/staging-client-recette-provision.yml",
+                "resolvedPath": ".github/workflows/staging-client-recette-provision.yml",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -18154,7 +18159,7 @@
             ]
           },
           "scripts": {
-            "count": 123,
+            "count": 124,
             "files": [
               {
                 "declared": ".claude/settings.json",
@@ -18667,6 +18672,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "scripts/recette/client-recette-provision.js",
+                "resolvedPath": "scripts/recette/client-recette-provision.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "scripts/recette/staging-chromium-credentials-preflight.js",
                 "resolvedPath": "scripts/recette/staging-chromium-credentials-preflight.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -18799,7 +18809,7 @@
             ]
           },
           "tests": {
-            "count": 112,
+            "count": 113,
             "files": [
               {
                 "declared": "tests/e2e-api/infrastructure.audit-logic-detectors.e2e.test.js",
@@ -19009,6 +19019,11 @@
               {
                 "declared": "tests/unit/ci-migrate.test.js",
                 "resolvedPath": "tests/unit/ci-migrate.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/client-recette-provision.test.js",
+                "resolvedPath": "tests/unit/client-recette-provision.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19404,7 +19419,7 @@
             ]
           }
         },
-        "totalFiles": 439,
+        "totalFiles": 442,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

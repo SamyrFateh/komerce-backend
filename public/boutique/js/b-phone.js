@@ -45,9 +45,18 @@ export const PHONE_COUNTRIES = [
   { code: '+212', flag: '🇲🇦', name: 'Maroc',            digits: 9,  max: 10, ph: '0612 345678' },
 ];
 
-// Identité Komerce et historique client : même défaut Comores. Les écrans
+// Identité Komerce et historique client : repli Comores hors marché connu. Les écrans
 // d'expédition peuvent choisir explicitement un autre pays selon leur contexte.
 export const DEFAULT_IDENTITY_PHONE_CODE = '+269';
+const MARKET_PHONE_CODES = { KM: '+269', CM: '+237', CG: '+242', DJ: '+253' };
+
+/** Indicatif proposé d'office : celui du pays de la boutique affichée, Comores à défaut. */
+export function defaultIdentityPhoneCode() {
+  const market = globalThis.document?.body?.dataset.marketCode ||
+    globalThis.window?.KomerceMarket?.getPreviewOverride?.() ||
+    globalThis.window?.KomerceMarket?.get?.()?.code;
+  return MARKET_PHONE_CODES[String(market || '').toUpperCase()] || DEFAULT_IDENTITY_PHONE_CODE;
+}
 
 // ── Helpers bas niveau ────────────────────────────────────────────
 
@@ -297,11 +306,12 @@ export function makeIntlPhoneInput(id, label, dataObj, key) {
   sel.style.height = '42px';
   sel.style.boxSizing = 'border-box';
   sel.style.flex = '0 0 82px';
+  const preselected = defaultIdentityPhoneCode();
   PHONE_COUNTRIES.forEach(function(c) {
     const opt = document.createElement('option');
     opt.value = c.code;
     opt.textContent = c.flag + ' ' + c.code;
-    if (c.code === DEFAULT_IDENTITY_PHONE_CODE) opt.selected = true;
+    if (c.code === preselected) opt.selected = true;
     sel.appendChild(opt);
   });
 

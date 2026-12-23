@@ -16,6 +16,7 @@
  * @version       2026-12
  */
 'use strict';
+const { isE2eTestAccount } = require('./simulation-visibility');
 
 const { canReadOrder } = require('./order-read-authorization');
 
@@ -105,7 +106,7 @@ async function readGuidedJourney(db, { actor, reference }) {
   const ref = String(reference || '').trim().toUpperCase();
   if (!REFERENCE.test(ref)) throw notFound();
   const { rows: [order] } = await db.query(
-    `SELECT o.id, o.reference, o.status::text AS status, o.payment_status::text AS payment_status, o.user_id, o.relais_id, o.market_id, m.code AS market_code
+    `SELECT o.id, o.reference, o.status::text AS status, o.payment_status::text AS payment_status, o.user_id, o.relais_id, o.market_id, o.simulation_scope, m.code AS market_code
        FROM orders o JOIN markets m ON m.id = o.market_id WHERE o.reference = $1`, [ref]
   );
   if (!order || actor?.role === 'client') throw notFound();
@@ -114,7 +115,9 @@ async function readGuidedJourney(db, { actor, reference }) {
   return {
     reference: order.reference, market: { code: order.market_code },
     circuit: facts.local_units && facts.import_units ? 'mixte' : facts.local_units ? 'local' : 'hub',
-    status: order.status, payment_status: order.payment_status, facts, moments: await readMoments(db, order.id),
+    status: order.status, payment_status: order.payment_status,
+    // Une commande simulée n'apparaît au comptoir que des comptes de recette : ne pas guider les autres vers une file vide.
+    counter_visible: order.simulation_scope == null || await isE2eTestAccount(actor.id, db), facts, moments: await readMoments(db, order.id),
   };
 }
 
