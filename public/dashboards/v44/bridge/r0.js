@@ -332,6 +332,11 @@
           {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:openShippingStation,market:()=>market,openAssistant:()=>loadScript('/dashboards/v44/bridge/manager-assistant.js').then(()=>window.V44ManagerAssistant.open({caps,market}))});
       } else nativeNavRender();
     };
+    // Recette guidée en cours : la barre d'accompagnement suit la personne dans ses écrans natifs. Rien n'est chargé sinon.
+    try{
+      if(['admin','market_operator'].includes(caps.role)&&Object.keys(window.localStorage).some(key=>key.startsWith('km-v44-recette:')))
+        void loadScript('/dashboards/v44/bridge/guided-journey.js').then(()=>window.V44GuidedJourney.mountBar({caps,page:()=>page})).catch(()=>{});
+    }catch{/* Stockage refusé : les écrans restent utilisables sans accompagnement. */}
     // Reflect the confirmed native view when an agent navigates inside a
     // dossier (e.g. pickup from the counter, finance contextual tabs).
     let observedPost=null,postObserver=null;

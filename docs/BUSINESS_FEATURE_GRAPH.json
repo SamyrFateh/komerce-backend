@@ -6550,6 +6550,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/guided-journey.js",
+        "resolvedPath": "public/dashboards/v44/bridge/guided-journey.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/offer-approval.js",
         "resolvedPath": "public/dashboards/v44/bridge/offer-approval.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -61970,7 +61977,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2838
+        "filesObserved": 2839
       },
       "boutique": {
         "filesObserved": 221,

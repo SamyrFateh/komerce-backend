@@ -1522,3 +1522,15 @@ body.v44-post-shell > header select { min-height:40px; }
 [data-v44-sourcing] .v44-offer-review button:disabled{opacity:.5}
 [data-v44-sourcing] .v44-offer-review label{display:block;margin:8px 0}
 [data-v44-sourcing] .v44-offer-review button{margin:4px 8px 4px 0}
+
+/* Recette guidée : barre basse, discrète et réductible ; le contenu garde sa place au-dessus. */
+[data-v44-guide]{position:fixed;z-index:45;left:0;right:0;bottom:0;display:flex;align-items:center;gap:16px;box-sizing:border-box;padding:10px 20px;border-top:3px solid #fb7a24;background:#fff;color:#102143;box-shadow:0 -4px 16px #10214314;font-size:14px;line-height:1.4}
+[data-v44-guide].is-small{left:auto;right:16px;bottom:16px;padding:0;border:0;background:transparent;box-shadow:none}
+.v44-guide-text{flex:1;min-width:0;display:flex;flex-direction:column}.v44-guide-text small{color:#5a6b82}.v44-guide-text strong{font-size:15px}.v44-guide-said{color:#8a4a12}.v44-guide-said:empty{display:none}
+.v44-guide-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+[data-v44-guide] :is(button,a){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border:1px solid #cfdae8;border-radius:9px;background:#fff;color:#102143;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+[data-v44-guide] :is(button,a).primary{background:#fb7a24;border-color:#fb7a24;font-weight:700}[data-v44-guide] button:disabled{opacity:.55}
+[data-v44-guide] :focus-visible{outline:3px solid #3b82f6;outline-offset:2px}[data-v44-guide].is-small .v44-guide-toggle{background:#fff;border-color:#fb7a24;box-shadow:0 4px 14px #10214322}
+@media(max-width:899px){[data-v44-guide]:not(.is-small){flex-direction:column;align-items:stretch;gap:8px;padding:10px 14px}.v44-guide-actions{justify-content:flex-start}}
+body.v44-guide-open{padding-bottom:88px}
+@media(max-width:599px){ [data-v44-guide] .v44-guide-todo,[data-v44-guide] .v44-guide-pause{display:none} [data-v44-guide]:not(.is-small) :is(button,a){flex:1 1 auto;padding:0 10px;font-size:13px} }

@@ -15,7 +15,9 @@ Total output lines: 292
 **Responsable : Opus.** Mandat propriétaire, lots A1 à A5. Branche `opus/v44-assistant-eco` pour A1.
 - **A1 :** le mode assistant se désactive (un redessin recochait la case), la pause est gardée par marché, « Me guider » conduit au geste natif, ECO.02 distingue centre à créer et centre sans responsable. ECO.02 joué en entier à l'écran pour CM sur clone local.
 - **À arbitrer :** sur un marché déjà ouvert, ECO.09 à ECO.11 restent « À faire » en permanence ; 12/12 est impossible.
-- **Prochaine action :** A2 (assistant commun) et A3 (Commande 360°).
+- **A2 et A3 :** moteur unique `guided-journey.js` (étapes, preuves lues, contexte), page Commande 360° refaite d'après la maquette V8, barre d'accompagnement dans les écrans `/admin`. La progression vient du dossier réel ; aucune case à cocher. Joué à l'écran pour CM, CG, KM sur clone local, avec des commandes existantes.
+- **Limites :** visa, règlement fournisseur et mainlevée ne figurent pas dans le dossier de commande : affichés « Non visible ici », jamais « Constaté ». Agents relais, Hub et transitaire n'ont pas la barre (pas de droit de lecture du dossier). Contexte gardé dans le navigateur.
+- **Prochaine action :** A4 (guidage au bouton près dans chaque poste), puis A5 (parcours complet neuf par circuit).
 
 ## Boutique mobile : ajout au panier, retour, favoris — 23/12/2026 (Opus)
 

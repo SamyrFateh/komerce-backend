@@ -318,21 +318,13 @@
         const section=doc.createElement('div');
         section.dataset.v44PartnerJourneys='';
         section.setAttribute('role','group');section.setAttribute('aria-label','Découvrir Komerce');
-        const caption=doc.createElement('div');caption.className='v44-post-sidebar-title';caption.textContent='PARCOURS GUIDÉS';
-        section.append(caption);
-        // Commande 360: a single starting point for the market, ECO, native
-        // checkout and the Local/Hub chain. Reuses the same server-authorized
-        // entry condition as the existing read-only partner journeys.
+        // Entrée unique de la recette guidée ; même condition d'accès serveur que les lecteurs de découverte.
         const order360=doc.createElement('a');
         order360.dataset.v44Order360='';
-        order360.href='/dashboards/v44/bridge/commande-360.html'+(new URLSearchParams(recipe.split('?')[1]).has('market')?'?market='+encodeURIComponent(new URLSearchParams(recipe.split('?')[1]).get('market')):'');
-        order360.target='_blank';order360.rel='noopener';
-        order360.textContent='Commande 360° — Démarrer le parcours';
+        const guided=new URLSearchParams(recipe.split('?')[1]);
+        order360.href='/dashboards/v44/bridge/commande-360.html'+(guided.has('market')?'?market='+encodeURIComponent(guided.get('market')):'');
+        order360.textContent='Commande 360°';
         section.append(order360);
-        const hint=doc.createElement('small');
-        hint.dataset.v44Order360Hint='';
-        hint.textContent='Marché → ECO → Boutique → Local / Hub → Retrait';
-        section.append(hint);
         const more=doc.createElement('details');
         more.dataset.v44SidebarGuides='';
         const moreLabel=doc.createElement('summary');
@@ -352,8 +344,8 @@
           more.append(link);
         }
         section.append(more);
-        // Right after the first group: visible without scrolling the menu.
-        if(mainMenu.firstElementChild)mainMenu.firstElementChild.after(section);else mainMenu.append(section);
+        // Juste sous l'identité du poste, avant les rubriques métier.
+        mainMenu.prepend(section);
       }
       sidebar.append(heading,mainMenu,status);
     } else {
