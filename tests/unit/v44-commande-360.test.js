@@ -94,6 +94,8 @@ describe('moteur du parcours guidé',()=>{
   const caps={role:'agent_relais',markets:[{market_code:'CM',capabilities:[]}]},steps=J.steps('hub');
   expect(J.eligible(caps,'CM')).toBe(true);expect(J.eligible(caps,'CG')).toBe(false);expect(J.eligible({...caps,role:'client'},'CM')).toBe(false);
   expect(steps.filter(s=>J.mine(s,caps)).map(s=>s.id)).toEqual(['encaisser','relais-reception','remise']);
+  // Le responsable suit Hub, transport et relais en consultation : aucun geste d'exécution ne lui est dicté.
+  expect(steps.filter(s=>J.mine(s,{role:'market_operator'})).map(s=>s.id)).toEqual(['relais','prix']);
   expect(steps.filter(s=>J.mine(s,{role:'agent_transitaire'})).map(s=>s.id)).toEqual(['transport']);
  });
  test('aucun lien vers un écran que la session n’ouvre pas',()=>{

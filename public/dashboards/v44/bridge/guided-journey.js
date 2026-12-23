@@ -96,7 +96,8 @@
  }
  /** Dès qu'une commande est associée, son circuit réel remplace celui qui avait été choisi. */
  async function load(fetcher,state,caps){const {facts,circuit}=await read(fetcher,state,caps);if(CIRCUITS[circuit])state.circuit=circuit;return {...evaluate(state.circuit,facts),facts};}
- const mine=(step,caps)=>caps?.role==='market_operator'||caps?.role==='admin'||step.roles.includes(caps?.role);
+ // Le responsable de marché suit les postes d'exécution en consultation : on ne lui dicte pas un geste que son écran n'offre pas.
+ const mine=(step,caps)=>caps?.role==='admin'||step.roles.includes(caps?.role);
  function urlOf(step,state,caps){
   const m=encodeURIComponent(state.market);if(step.page==='boutique')return '/boutique/?market='+m;
   return (caps?.destinations||[]).includes(step.page)?'/admin#page='+step.page+'&market='+m:'';
@@ -129,14 +130,15 @@
    const text=el('div',null,bar,'v44-guide-text');
    el('small',state.market+' · '+CIRCUITS[state.circuit]+(view?' · '+view.done+'/'+view.total:'')+(state.reference?' · '+state.reference:''),text);
    el('strong',view?.closed?'Commande annulée ou remboursée':c?c.title+' — '+c.actor:view?'Parcours terminé':'Recette guidée',text);
-   const turn=c&&mine(c,caps);
-   if(c&&!view.closed)el('span',turn?c.todo:'En attente de : '+c.actor+'. Cette étape ne se fait pas avec votre compte.',text,'v44-guide-todo');
+   const turn=c&&(mine(c,caps)||c.id==='boutique'&&LEADS.includes(caps.role));
+   if(c&&!view.closed)el('span',turn?c.todo:'En attente de : '+c.actor+'. '+(c.now?.(view.facts)||''),text,'v44-guide-todo');
    if(c&&turn&&help&&!view.closed){const list=el('ol',null,text,'v44-guide-how');for(const line of c.how)el('li',line,list);}
    const said=el('span',message,text,'v44-guide-said');said.setAttribute('role','status');
    const actions=el('div',null,bar,'v44-guide-actions');
    if(c&&!view.closed){
     const url=urlOf(c,state,caps);
     // Au mauvais endroit : conduit à l'écran. Au bon endroit : détaille les gestes, avec les noms exacts des boutons.
+    if(!turn&&url&&c.page!=='boutique'&&page()!==c.page)button('Voir l’écran',actions,'',()=>go(url));
     if(turn&&url&&page()!==c.page)button('Me guider',actions,'',()=>{help=true;go(url);});
     else if(turn){const b=button(help?'Masquer les gestes':'Me guider',actions,'',()=>{help=!help;draw();});b.setAttribute('aria-expanded',String(help));}
     // Sans référence, il n'y a rien à relire : on la donne dans le parcours.

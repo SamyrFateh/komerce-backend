@@ -42,11 +42,11 @@ function draw(message){
  if(view.closed){el('h2','Commande annulée ou remboursée',card);el('p','Le parcours s’arrête ici. Démarrez une nouvelle recette.',card);return;}
  if(!c){el('h2','La commande est remise',card);el('p','Chaque étape a été relue dans la commande réelle. Il reste à vérifier que le SAV propose bien les articles, sans créer de demande.',card);
   const a=el('div',null,card,'actions'),sav=J.urlOf({page:'relay'},state,caps);if(sav){const l=el('a','Ouvrir le relais',a,'button');l.href=sav;}button('Nouvelle recette',a,'primary',()=>{$('start').focus();home();});return;}
- el('div','Étape '+(view.steps.indexOf(c)+1)+' sur '+view.total+' · '+c.actor,card,'muted');const h=el('h2',c.title,card);h.tabIndex=-1;const turn=J.mine(c,caps);el('p',turn?c.todo:'Cette étape revient à : '+c.actor+'. Vous pourrez continuer dès qu’elle sera constatée.',card);
+ el('div','Étape '+(view.steps.indexOf(c)+1)+' sur '+view.total+' · '+c.actor,card,'muted');const h=el('h2',c.title,card);h.tabIndex=-1;const turn=J.mine(c,caps)||c.id==='boutique'&&J.LEADS.includes(caps.role);el('p',turn?c.todo:'Cette étape revient à : '+c.actor+'. Vous pourrez continuer dès qu’elle sera constatée.',card);
  const now=el('div',null,card,'now');el('p',c.state==='UNSEEN'?J.UNSEEN:'Constat : '+(c.now?.(view.facts)||'pas encore constaté.'),now);
  if(turn){const list=el('ol',null,card,'how');for(const line of c.how)el('li',line,list);}
- const actions=el('div',null,card,'actions'),url=turn?J.urlOf(c,state,caps):'';
- if(url){const open=el('a',c.page==='boutique'?'Ouvrir la boutique':'Ouvrir l’écran',actions,'button primary');open.href=url;if(c.page==='boutique'){open.target='_blank';open.rel='noopener';}}
+ const actions=el('div',null,card,'actions'),url=J.urlOf(c,state,caps),shop=c.page==='boutique';
+ if(url){const open=el('a',shop?'Ouvrir la boutique':turn?'Ouvrir l’écran':'Voir l’écran',actions,turn||shop?'button primary':'button');open.href=url;if(shop){open.target='_blank';open.rel='noopener';}}
  else if(turn)el('p','Votre compte n’ouvre pas cet écran.',card);
  if(c.id==='boutique'){
   const form=el('form',null,card),label=el('label','Référence de la commande',form,'field'),input=el('input',null,label);input.id='orderRef';input.setAttribute('list','recent');input.maxLength=80;input.autocomplete='off';input.placeholder=state.market+'-…';form.style.marginTop='18px';
