@@ -73,7 +73,7 @@ test('true tracked project metadata yields a non-empty cross-domain traceable in
  assert.ok(result.summary.candidateWrites>50,'No silent empty SQL result');
  assert.ok(result.tableSummary.some(t=>t.table==='orders'&&t.explicitOwners.length>0));
  assert.ok(result.tableSummary.some(t=>t.table==='parcel_items'));
- assert.ok(result.writes.some(x=>x.file==='services/auto-parcel.js'&&x.table==='parcel_items'));
+ assert.ok(result.writes.some(x=>x.file==='services/parcel-item-mutation-service.js'&&x.table==='parcel_items'));
  assert.ok(result.coverage.canonicalSchemaTables>=100);
  assert.ok(result.summary.physicalTableCandidates>50);
  assert.ok(result.summary.notProvenTableCandidates>0);

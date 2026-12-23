@@ -8,7 +8,7 @@ const source=()=>({
  rank:[{id:'PAIR-REFUNDS',table:'refunds',score:1000,
   actors:[{source:'routes/orders/cancel.js'},{source:'services/payment-paypal.js'}]}]});
 const inventory=()=>({contract:'komerce-business-writer-inventory/v1',
- writes:[{table:'parcel_items',file:'services/auto-parcel.js',
+ writes:[{table:'parcel_items',file:'services/parcel-item-mutation-service.js',
   physicalTableDeclared:true,binding:'DIRECT_QUERY_ARGUMENT',line:201}]});
 test('metadata-driven calibrated recipes are backed by live owner/table signatures',()=>{
  const r=scenarioEvidence(inventory(),source());

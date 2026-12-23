@@ -58,6 +58,7 @@ function durableFinanceEvidence(paths,read){
    !b.includes('REFUND_LEGACY_RECONCILIATION_REQUIRED')||!b.includes('WHERE id = $1 FOR UPDATE'))return null;
  return {...authority,cancel,ledger,cancelHash:sha(a),ledgerHash:sha(b)};
 }
+const PARCEL_ITEM_OWNER='services/parcel-item-mutation-service.js';
 function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'],retiredFinance=null,durableFinance=null}={}){
  if(!Number.isInteger(maxCases)||maxCases<1||maxCases>4||
   !Array.isArray(domains)||!domains.length||domains.some(x=>!['finance','logistics'].includes(x))||
@@ -68,8 +69,9 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
  const refund=ranking.rank.find(x=>x.table==='refunds'&&
   x.actors.some(a=>a.source==='routes/orders/cancel.js')&&
   x.actors.some(a=>a.source==='services/payment-paypal.js'));
+ // auto-parcel délègue l'INSERT au propriétaire de parcel_items (Debt Zero D4).
  const parcel=inv.writes.filter(x=>x.table==='parcel_items'&&
-  x.file==='services/auto-parcel.js'&&x.physicalTableDeclared===true&&
+  x.file===PARCEL_ITEM_OWNER&&x.physicalTableDeclared===true&&
   x.binding==='DIRECT_QUERY_ARGUMENT');
  const all=[
   durableFinance?{domain:'finance',source:durableFinance,ids:DURABLE_REGISTRY.map(x=>x.id),
@@ -81,7 +83,7 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
   {domain:'logistics',source:parcel.length?parcel:null,
    ids:['LOG-PARCEL-NOMINAL','LOG-PARCEL-CANCELLED'],
    match:'CANONICAL_AUTO_PARCEL_WRITER_IN_V06_INVENTORY',
-   evidence:parcel.length?{table:'parcel_items',writer:'services/auto-parcel.js',
+   evidence:parcel.length?{table:'parcel_items',writer:PARCEL_ITEM_OWNER,caller:'services/auto-parcel.js',
     writerLines:parcel.map(x=>x.line).slice(0,5)}:null}
  ];
  // Fail closed when a previously grounded recipe stops matching the actual
