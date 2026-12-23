@@ -325,7 +325,7 @@
         // entry condition as the existing read-only partner journeys.
         const order360=doc.createElement('a');
         order360.dataset.v44Order360='';
-        order360.href='/dashboards/v44/bridge/commande-360.html';
+        order360.href='/dashboards/v44/bridge/commande-360.html'+(new URLSearchParams(recipe.split('?')[1]).has('market')?'?market='+encodeURIComponent(new URLSearchParams(recipe.split('?')[1]).get('market')):'');
         order360.target='_blank';order360.rel='noopener';
         order360.textContent='Commande 360° — Démarrer le parcours';
         section.append(order360);

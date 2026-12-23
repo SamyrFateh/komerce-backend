@@ -44,3 +44,13 @@ describe('V44 sidebar hierarchy: all posts, same grants',()=>{
   expect(css).toContain('km-mobile-m1');
  });
 });
+
+test('light finish uses shared sidebar and soft orange journey accent',()=>{
+ expect(css).toContain('a[data-v44-order360]{background:#fff0e5;color:#9a3412');
+ expect(css).toContain('[data-v44-sidebar-identity]{background:#f0f5fc');
+ expect(css).toContain('[data-v44-authorized-access]>summary{color:#536781');
+});
+
+test('static sidebar section headings are bold without targeting clickable summaries',()=>{
+ expect(css).toContain('div.v44-post-sidebar-title{font-weight:700;color:#102143;}');
+});
