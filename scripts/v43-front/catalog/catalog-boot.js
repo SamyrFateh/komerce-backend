@@ -453,7 +453,7 @@
       let confirmed=await proof(p);
       if(!confirmed){
         if(p.ack)throw Error('Accusé enregistré, preuve non retrouvée. Aucun nouveau POST.');
-        if(replay&&!window.confirm('Reprendre exactement la réception '+p.body.proof_ref+' : '+p.body.qty_received+' article(s), produit '+p.body.product_id+' ?'))throw Error('Reprise annulée.');
+        if(replay&&!window.confirm('Reprendre exactement la réception '+p.body.proof_ref+' : '+p.body.qty_received+' article(s), '+(p.label||'produit '+p.body.product_id)+' ?'))throw Error('Reprise annulée.');
         await identity();
         let reply;
         try{
@@ -485,8 +485,8 @@
           const x=options.body||{},key=options.headers?.['Idempotency-Key'];
           const body={product_id:x.product_id,sku_id:x.sku_id??null,relais_id:x.relais_id,qty_received:x.qty_received,proof_ref:String(x.proof_ref||'').trim(),note:x.note==null?null:String(x.note).slice(0,500)};
           if(!key||!body.product_id||!body.relais_id||!Number.isSafeInteger(body.qty_received)||body.qty_received<1||body.qty_received>1000000||!body.proof_ref||body.proof_ref.length>200)throw Error('Réception incomplète.');
-          if(!window.confirm('Confirmer la réception '+body.proof_ref+' : '+body.qty_received+' article(s), produit '+body.product_id+' ?'))throw Error('Réception annulée.');
-          const p={actor,market:selected,key,body,ack:false};save(p);
+          if(!window.confirm('Confirmer la réception '+body.proof_ref+' : '+body.qty_received+' article(s), '+(options.label||'produit '+body.product_id)+' ?'))throw Error('Réception annulée.');
+          const p={actor,market:selected,key,body,label:String(options.label||'').slice(0,200),ack:false};save(p);
           return settle(p);
         });
       }finally{end();}
@@ -497,7 +497,7 @@
       const requestImpl=async(url,options={})=>{
         if(!current()||serial!==revision)throw Error('Contexte modifié');
         const method=options.method||'GET';
-        if(method==='GET'&&(url==='/api/admin/dashboard/context'||url===base||url===offerBase+'services'||url===offerBase+'physical-offers'))return read(url);
+        if(method==='GET'&&(url==='/api/admin/dashboard/context'||url===base||url.startsWith(base+'/products?search=')||url===offerBase+'services'||url===offerBase+'physical-offers'))return read(url);
         if(method==='POST'&&url===base+'/receipts')return receipt(options);
         const stock=url.startsWith(base+'/')&&/^[^/]+\/exposure$/.test(url.slice(base.length+1));
         const match=url.startsWith(offerBase)?/^(services|physical-offers)\/([^/]+)$/.exec(url.slice(offerBase.length)):null;

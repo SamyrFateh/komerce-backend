@@ -1687,9 +1687,10 @@ html.k-mobile-premium-v1 .k-chip-label {
   align-items: center;
   justify-content: center;
 }
-/* G-07 — zone tactile 40×40 sans changer le visuel 30×30 */
+/* G-07 — zone tactile 44×44 sans changer le visuel 30×30 (favori : 34×34) */
 .k-card-add-trigger { position: relative; }
-.k-card-add-trigger::after { content: ''; position: absolute; inset: -5px; }
+.k-card-add-trigger::after { content: ''; position: absolute; inset: -7px; }
+.k-card-fav::after { content: ''; position: absolute; inset: -5px; }
 .k-card-add:active {
   transform: scale(.90);
   background: var(--action-commerce-hover);
@@ -2431,6 +2432,8 @@ html.k-mobile-premium-v1 .k-chip-label {
     cursor: pointer;
     transition: background .15s, border-color .15s, color .15s;
   }
+  .k-sec-see-more { position: relative; }
+  .k-sec-see-more::after { content: ''; position: absolute; inset: -4px 0; }
   .k-sec-see-more:hover {
     background: var(--sand-warm);
     border-color: var(--border-text-12);
@@ -9358,6 +9361,8 @@ body.cart-open .k-wa-fab {
 .k-track-phone-wrap:focus-within { border-color:var(--coral); box-shadow: 0 0 0 3px rgba(200,92,45,.08); }
 .k-track-country      { flex:0 0 100px; border:none; border-right:1.5px solid var(--sand-dark); background:var(--sand); padding:0 10px; font-size:14px; font-weight:600; color:var(--text); outline:none; }
 .k-track-btn--ghost   { background:transparent; border:1.5px solid var(--border); color:var(--text-muted); border-radius:50px; padding:10px 20px; font-size:14px; font-weight:600; cursor:pointer; transition:all .2s var(--ease); }
+.k-track-btn--ghost { position:relative; }
+.k-track-btn--ghost::after { content:''; position:absolute; inset:-2px 0; }
 .k-track-btn--ghost:hover { background:var(--sand); color:var(--text); border-color:var(--text-muted); }
 
 /* Confirm legacy � d�plac� depuis interactions.css */
@@ -14234,6 +14239,9 @@ body.k-id-scroll-lock { overflow: hidden; }
   font-weight:700;
   cursor:pointer;
 }
+/* Zone cliquable 40 px, visuel 36 px inchangé. */
+.k-client-notification__view, .k-client-notification__ack { position:relative; }
+.k-client-notification__view::after, .k-client-notification__ack::after { content:''; position:absolute; inset:-3px 0; }
 .k-client-notification__view { border:1px solid var(--cta-green); background:var(--cta-green); color:var(--white); }
 .k-client-notification__ack { border:1px solid var(--stone-border); background:var(--stone); color:var(--stone-text); }
 .k-client-notification__ack:disabled { opacity:.55; cursor:wait; }

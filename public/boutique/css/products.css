@@ -184,9 +184,10 @@
   align-items: center;
   justify-content: center;
 }
-/* G-07 — zone tactile 40×40 sans changer le visuel 30×30 */
+/* G-07 — zone tactile 44×44 sans changer le visuel 30×30 (favori : 34×34) */
 .k-card-add-trigger { position: relative; }
-.k-card-add-trigger::after { content: ''; position: absolute; inset: -5px; }
+.k-card-add-trigger::after { content: ''; position: absolute; inset: -7px; }
+.k-card-fav::after { content: ''; position: absolute; inset: -5px; }
 .k-card-add:active {
   transform: scale(.90);
   background: var(--action-commerce-hover);
@@ -928,6 +929,8 @@
     cursor: pointer;
     transition: background .15s, border-color .15s, color .15s;
   }
+  .k-sec-see-more { position: relative; }
+  .k-sec-see-more::after { content: ''; position: absolute; inset: -4px 0; }
   .k-sec-see-more:hover {
     background: var(--sand-warm);
     border-color: var(--border-text-12);

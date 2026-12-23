@@ -247,19 +247,20 @@
     text-transform: uppercase;
     letter-spacing: .12em;
     color: var(--violet-mid-bright);
-    margin-bottom: 14px;
+    margin-bottom: 4px;
   }
 
+  /* Cible de 40 px : l'écart entre liens devient leur zone cliquable. */
   .k-footer-col-link {
     display: block;
-    padding: 0;
+    padding: 10px 0;
     border: 0;
     background: none;
     font-family: inherit;
     text-align: left;
     font-size: 13px;
     color: var(--text-muted);
-    margin-bottom: 9px;
+    margin-bottom: 0;
     cursor: pointer;
     text-decoration: none;
     transition: color .12s;

@@ -180,9 +180,39 @@
       form.appendChild(input);
       return input;
     };
-    const product = field('product_id', 'ID produit');
-    const sku = field('sku_id', 'ID SKU (traçabilité économique)');
-    sku.required = false;
+    // Recherche par nom, référence ou SKU ; l'identifiant technique reste la valeur de la liste.
+    const search = field('product_search', 'Produit : nom, référence ou SKU', 'search');
+    search.required = false; search.autocomplete = 'off';
+    const choice = (name, label, required) => {
+      const select = el('select'); select.name = name; select.required = required;
+      select.setAttribute('aria-label', label); form.appendChild(select); return select;
+    };
+    const fill = (select, options) => select.replaceChildren(...options.map(([value, text]) => { const o = el('option', '', text); o.value = value; return o; }));
+    const product = choice('product_id', 'Produit', true);
+    const sku = choice('sku_id', 'SKU (traçabilité économique)', false);
+    fill(product, [['', 'Recherchez puis choisissez un produit']]);
+    fill(sku, [['', 'SKU non précisé']]);
+    let found = []; let run = 0; let timer = null;
+    const showSkus = () => {
+      const skus = (found.find((p) => p.id === product.value) || {}).skus || [];
+      const exact = skus.length === 1 ? skus[0] : skus.find((k) => String(k.sku).toUpperCase() === search.value.trim().toUpperCase());
+      fill(sku, [['', 'SKU non précisé'], ...skus.map((k) => [k.id, [k.sku, ...Object.values(k.options || {})].filter(Boolean).join(' · ')])]);
+      sku.value = exact ? exact.id : '';
+    };
+    const lookup = async () => {
+      const term = search.value.trim(); run += 1; const mine = run;
+      if (term.length < 2) return;
+      try {
+        const out = await request(`${base}/products?search=${encodeURIComponent(term)}`);
+        if (mine !== run) return;
+        found = out.products || [];
+        fill(product, [['', found.length ? `Choisir parmi ${found.length} produit(s)${out.more ? ' — précisez la recherche' : ''}` : 'Aucun produit actif trouvé'], ...found.map((p) => [p.id, `${p.name} · ${p.product_ref}`])]);
+        product.value = found.length === 1 ? found[0].id : ''; showSkus();
+      } catch (error) { if (mine === run) fill(product, [['', error.message]]); }
+    };
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(lookup, 300); });
+    search.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); clearTimeout(timer); void lookup(); } });
+    product.addEventListener('change', showSkus);
     const relais = el('select');
     relais.name = 'relais_id'; relais.required = true;
     (data.relais || []).forEach((r) => { const o = el('option', '', r.name || r.id); o.value = r.id; relais.appendChild(o); });
@@ -202,6 +232,7 @@
       try {
         await request(`${base}/receipts`, {
           method: 'POST',
+          label: product.selectedOptions[0] ? product.selectedOptions[0].textContent : '',
           headers: { 'Idempotency-Key': key },
           body: { product_id: product.value.trim(), sku_id: sku.value.trim() || undefined, relais_id: relais.value, qty_received: Number(qty.value), proof_ref: proof.value.trim(), note: note.value.trim() || undefined },
         });

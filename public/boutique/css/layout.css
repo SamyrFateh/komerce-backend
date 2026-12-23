@@ -1049,6 +1049,9 @@ body:has(#k-page-scroll.k-pager-active) {
     border: 1px solid rgba(42,33,23,.08);
     box-shadow: none;
   }
+  /* Zone cliquable 40 px, visuel 36 px inchangé. */
+  .k-header-nav-btn { position: relative; }
+  .k-header-nav-btn::after { content: ''; position: absolute; inset: -3px 0; }
   .k-header-nav-btn svg {
     width: 18px; height: 18px;
     stroke: currentColor; fill: none; stroke-width: 2;

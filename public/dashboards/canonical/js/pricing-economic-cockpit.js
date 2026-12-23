@@ -35,6 +35,39 @@
     return node;
   }
 
+  // Recherche produit (nom, référence, SKU) : l'identifiant technique reste la valeur de la liste, jamais un texte à saisir.
+  function createProductPicker(doc,kit,search){
+    const query=kit.field({label:'Rechercher le produit',name:'product_search',required:false,placeholder:'Nom, référence ou SKU'});
+    query.type='search';query.autocomplete='off';
+    const product=kit.field({label:'Produit',name:'product_id',choices:[['','Recherchez puis choisissez un produit']]});
+    const sku=kit.field({label:'SKU',name:'sku_id',required:false,choices:[['','Non précisé']]});
+    const note=el(doc,'small','kmc-eco-hint','');note.setAttribute('role','status');product.parentNode?.append?.(note);
+    let found=[],run=0,timer=null;
+    const fill=(select,list)=>select.replaceChildren(...list.map(([v,t])=>{const o=el(doc,'option','',t);o.value=v;return o;}));
+    const skus=()=>{
+      const p=found.find(x=>x.id===product.value),list=p?.skus||[],term=query.value.trim().toUpperCase();
+      const describe=k=>[k.sku,...Object.values(k.options||{})].filter(Boolean).join(' · ');
+      fill(sku,[['',list.length>1?'Choisir un SKU (facultatif)':'Non précisé'],...list.map(k=>[k.id,describe(k)])]);
+      sku.value=(list.length===1?list[0]:list.find(k=>String(k.sku).toUpperCase()===term))?.id||'';
+    };
+    const load=async()=>{
+      const term=query.value.trim(),mine=++run;
+      if(term.length<2||typeof search!=='function')return;
+      note.textContent='Recherche…';
+      try{
+        const data=await search(term);if(mine!==run)return;
+        found=data.products||[];
+        fill(product,[['',found.length?'Choisir parmi '+found.length+' produit(s)':'Aucun produit actif trouvé'],...found.map(p=>[p.id,p.name+' · '+p.product_ref])]);
+        product.value=found.length===1?found[0].id:'';skus();
+        note.textContent=data.more?'Plus de 20 résultats : précisez la recherche.':'';
+      }catch(error){if(mine===run)note.textContent=error.message||'Recherche indisponible.';}
+    };
+    query.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(load,300);});
+    query.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);void load();}});
+    product.addEventListener('change',skus);
+    return {product,sku,load};
+  }
+
   // V7 consultation reads the persistent server model; no business math.
   function v7Money(value, currency = 'EUR') {
     if (typeof value !== 'string' || !(/^-?\d+(?:\.\d+)?$/).test(value)) return 'Non disponible';
@@ -943,8 +976,7 @@
       if(data.can_manage){
         const kit=createEcoForm(doc,{title:'Déclarer une réception locale',submitLabel:'Enregistrer la réception',okMessage:'Réception enregistrée.',category:'OFFRE_LOCALE'});
         kit.form.dataset.localOfferReceipt='';
-        const product=kit.field({label:'Produit',unit:'identifiant produit',name:'product_id',hint:'Produit actif ; SKU facultatif ci-dessous.'});
-        const sku=kit.field({label:'SKU',name:'sku_id',required:false});
+        const {product,sku}=createProductPicker(doc,kit,actions.searchLocalProducts);
         const relais=kit.field({label:'Relais de réception',name:'relais_id',choices:[['','Choisir un relais'],...(data.relais||[]).map(r=>[r.id,r.name])],value:''});
         const qty=kit.field({label:'Quantité reçue',unit:'unités',name:'qty_received'});qty.type='number';qty.min='1';qty.step='1';
         const proof=kit.field({label:'Référence justificatif de réception',name:'proof_ref',hint:'Bon de réception ou facture du fournisseur local.'});
@@ -977,8 +1009,7 @@
           const qualified=(po.providers||[]).filter(x=>x.status==='active');
           const provider=kit.field({label:'Prestataire qualifié',name:'provider_id',choices:[['','Choisir un prestataire actif'],...qualified.map(x=>[x.id,x.name])],value:'',hint:'Seuls les prestataires actifs du marché sont proposés ; le serveur revérifie.'});
           const title=kit.field({label:'Titre de l’offre',name:'title'});
-          const product=kit.field({label:'Produit exact',unit:'identifiant produit',name:'product_id'});
-          const sku=kit.field({label:'SKU exact',name:'sku_id',required:false,hint:'Facultatif ; doit appartenir au produit.'});
+          const {product,sku}=createProductPicker(doc,kit,actions.searchLocalProducts);
           const zone=kit.field({label:'Zone de service',name:'zone',required:false});
           const desc=kit.field({label:'Description',name:'description',required:false});
           kit.finish();
@@ -1275,6 +1306,7 @@
             recordEcoValidation:body=>workspace.jsonRequest(context.fetch,workspace.endpointFor({requestedMarket:context.requestedMarket})+'/eco-validations',{method:'POST',body})}:{}),
           ...(context.requestedMarket&&options.user&&['admin','market_operator'].includes(options.user.role)?{
             loadLocalOffer:()=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock'),
+            searchLocalProducts:term=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock/products?search='+encodeURIComponent(term)),
             declareLocalReceipt:(body,key)=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock/receipts',{method:'POST',body,headers:{'Idempotency-Key':key}}),
             loadLocalPhysicalOffers:()=>Promise.all([
               workspace.jsonRequest(context.fetch,'/api/market-delegation/markets/'+encodeURIComponent(context.requestedMarket)+'/local-offer/physical-offers'),
