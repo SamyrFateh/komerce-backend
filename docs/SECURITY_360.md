@@ -1,6 +1,6 @@
 # Security 360 — couverture des gardes (hybride runtime + statique)
 
-> 2026-12-23T19:14:53.220Z — 1012 endpoints
+> 2026-12-23T19:30:43.095Z — 1012 endpoints
 
 | Niveau | Compte |
 |---|---|
