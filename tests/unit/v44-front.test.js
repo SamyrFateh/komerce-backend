@@ -128,4 +128,12 @@ describe('V44 staging entry', () => {
   });
 });
 
-test("V44 local target isolation contract",()=>{const {v44Enabled}=require("../../bootstrap/v44-front");const base={V44_FRONT:"1",KOMERCE_ENV:"test",KOMERCE_LOCAL_V44:"1"};for(const [port,db] of [[3917,"komerce_m06_test"],[3918,"komerce_p16_test"]]){const e={...base,FRONTEND_URL:"http://127.0.0.1:"+port,DATABASE_URL:"postgresql://localhost@127.0.0.1:5433/"+db};expect(v44Enabled(e)).toBe(true);for(const patch of [{DATABASE_URL:e.DATABASE_URL.replace(db,db==="komerce_m06_test"?"komerce_p16_test":"komerce_m06_test")},{DATABASE_URL:e.DATABASE_URL.replace(":5433",":5432")},{DATABASE_URL:e.DATABASE_URL.replace("@127.0.0.1","@example.invalid")},{RAILWAY_ENVIRONMENT_NAME:"staging"},{KOMERCE_ENV:"production"},{KOMERCE_LOCAL_V44:"0"},{V44_FRONT:"0"},{DATABASE_URL:"invalid"},{FRONTEND_URL:"http://127.0.0.1:3919"}])expect(v44Enabled({...e,...patch})).toBe(false);}});
+test("V44 local target isolation contract",()=>{const {v44Enabled}=require("../../bootstrap/v44-front");const base={V44_FRONT:"1",KOMERCE_ENV:"test",KOMERCE_LOCAL_V44:"1"};for(const [port,db] of [[3917,"komerce_m06_test"],[3918,"komerce_p16_test"]]){const e={...base,FRONTEND_URL:"http://127.0.0.1:"+port,DATABASE_URL:"postgresql://localhost@127.0.0.1:5433/"+db};expect(v44Enabled(e)).toBe(true);for(const patch of [{DATABASE_URL:e.DATABASE_URL.replace(db,db==="komerce_m06_test"?"komerce_p16_test":"komerce_m06_test")},{DATABASE_URL:e.DATABASE_URL.replace(":5433",":5432")},{DATABASE_URL:e.DATABASE_URL.replace("@127.0.0.1","@example.invalid")},{RAILWAY_ENVIRONMENT_NAME:"staging"},{KOMERCE_ENV:"production"},{KOMERCE_LOCAL_V44:"0"},{V44_FRONT:"0"},{DATABASE_URL:"invalid"},{FRONTEND_URL:"http://127.0.0.1:3919"}])expect(v44Enabled({...e,...patch})).toBe(false);}
+});
+
+test('la déconnexion ferme la session serveur avant de quitter le poste', () => {
+  const source = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  const logout = source.slice(source.indexOf('function mountLogout'), source.indexOf('async function connectSession'));
+  expect(logout).toMatch(/fetch\('\/api\/auth\/logout', \{ method: 'POST'/);
+  expect(logout.indexOf('!response.ok')).toBeLessThan(logout.indexOf("location.replace('/login.html')"));
+});
