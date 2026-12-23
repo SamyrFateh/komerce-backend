@@ -64335,6 +64335,19 @@
       "lifecycleOwner": "economic-engine",
       "resolution": "declared-table-owner"
     },
+    "market_eco_step_validations": {
+      "writers": [
+        {
+          "feature": "economic-engine",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "economic-engine",
+      "resolution": "declared-table-owner"
+    },
     "economic_cost_centers": {
       "writers": [
         {
@@ -64912,6 +64925,32 @@
       ],
       "lifecycleOwner": "logistics",
       "resolution": "single-writer"
+    },
+    "hub_task_leases": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_task_lease_events": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
     },
     "hub_custody_events": {
       "writers": [

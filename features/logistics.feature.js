@@ -400,6 +400,8 @@ module.exports = {
       'business_rules: R',
       'customs_shipments: R',
       'carriers: RW',
+      'hub_task_leases: RW!',
+      'hub_task_lease_events: RW!',
       'hub_custody_events: RW!',
       'hub_box_bags: RW!',
       'hub_physical_unit_placements: RW!',

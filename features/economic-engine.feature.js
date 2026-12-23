@@ -419,6 +419,7 @@ module.exports = {
       'economic_sku_rail_selection_events: RW!',
       'economic_structure_cost_events: RW!',
       'economic_group_period_closures: RW!',
+      'market_eco_step_validations: RW!',
       'economic_cost_centers: RW!',
       'economic_cost_families: RW!',
       'economic_cost_resources: RW!',
