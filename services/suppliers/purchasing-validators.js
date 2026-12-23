@@ -7,7 +7,8 @@
  * @inputs        request body/params for supplier + purchase order endpoints
  * @outputs       Joi validation schemas
  * @depends       services/suppliers/provider-authority.js
- * @used-by       (see files.tests in features/purchasing.feature.js — not yet
+ * @used-by       tests/unit/provider-authority.test.js, tests/unit/supplier-platform-allegro.test.js
+ * @used-by-note  (see files.tests in features/purchasing.feature.js — not yet
  *                 wired to routes/purchasing.js, which validates inline)
  * @db-read       none
  * @db-write      none

@@ -7,7 +7,7 @@
  * @inputs        normalized_source_contract V2
  * @outputs       product_content_profile_row, product_content_sections_rows,
  *                product_attributes_rows
- * @depends       @none
+ * @depends       none
  * @used-by       services/catalog-promotion.js (Lot Content)
  * @db-read       none
  * @db-write      none

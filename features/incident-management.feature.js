@@ -41,6 +41,10 @@ module.exports = {
   },
 
   files: {
+    migrations: [
+      'migrations/230_incident_governance_contract.sql',
+      'migrations/231_incident_sla_escalation_contract.sql',
+    ],
     services: [
       'services/incident-service.js',
       'services/incident-write-service.js',
@@ -68,10 +72,6 @@ module.exports = {
       'orders: R',
       'parcels: R',
       'scan_events: R',
-    ],
-    migrations: [
-      'migrations/230_incident_governance_contract.sql',
-      'migrations/231_incident_sla_escalation_contract.sql',
     ],
   },
 

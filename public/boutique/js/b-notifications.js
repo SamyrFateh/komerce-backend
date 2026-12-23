@@ -124,7 +124,7 @@ function renderCurrent() {
   banner.append(icon, copy, actions);
 }
 
-export async function refreshClientNotifications({ force = false } = {}) {
+async function refreshClientNotifications({ force = false } = {}) {
   if (!identityReady) {
     hideBanner();
     return;

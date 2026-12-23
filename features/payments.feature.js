@@ -63,6 +63,16 @@ module.exports = {
 
   // ── Perimetre fichiers ───────────────────────────────────────────────────
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/golden-l4-isolated.yml',
+      '.github/workflows/staging-g6-a-cash-relay-eligibility-issue.yml',
+      '.github/workflows/staging-g6-a-relay-cash-real-chromium-issue.yml',
+      '.github/workflows/staging-g6-canonical-buyer-cash.yml',
+      '.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml',
+      '.github/workflows/staging-v44-dashboard-d1-confirm-cash.yml',
+      '.github/workflows/staging-v44-r4-m01-cash-fixture.yml',
+    ],
     scripts: [
       'scripts/stripe-golden-p4.js',
     ],

@@ -7,7 +7,8 @@
  * @inputs        parsed CSV/XLSX logical bundle
  * @outputs       validated ManagedCatalogFileBundle.v1 or explicit errors
  * @depends       ajv, ajv-formats, schemas/catalog/managed-catalog-file-bundle.v1.schema.json
- * @used-by       future CSV/XLSX adapters (M2), tests
+ * @used-by       tests/unit/managed-file-contract.test.js
+ * @used-by-note  future CSV/XLSX adapters (M2), tests
  * @db-read       none
  * @db-write      none
  * @db-txn        none

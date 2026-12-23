@@ -6,10 +6,11 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db, utils/logger.js, utils/reference.js
+ * @depends       db, services/parcel-item-mutation-service.js, utils/logger.js, utils/reference.js
  * @used-by       routes/auto-distribute-api.js
  * @db-read       order_items, orders, parcel_items, parcels, purchase_lines, v_purchase_line_progress, relais, users, scan_events, scans, hub_box_bags, customs_shipment_parcels, incidents, invoices, order_item_real_cost_allocations
  * @db-write      parcel_items, parcels
+ * @db-write-via:parcel-item-mutation-service parcel_items
  * @db-txn        distributeOrder verrouille la commande (FOR UPDATE) ; transaction propre sans client fourni
  * @doctrine      resolve_before_behavior_change
  * @impact-areas  logistics
@@ -33,6 +34,7 @@
 
 const db = require('../db');
 const log = require('../utils/logger').child({ module: 'auto-parcel' });
+const { assignParcelItem } = require('./parcel-item-mutation-service');
 const { generateParcelRef } = require('../utils/reference');
 
 // ── Config ──────────────────────────────────────────────────────
@@ -234,30 +236,20 @@ async function assignLane({ client, order, orderId, relaisId, destLabel, lane, i
     };
   }
 
-  // Assign items — use ONLY columns that exist in parcel_items
+  // Toute ligne éligible entre dans le colis, ou rien : une insertion ignorée laisserait un colis
+  // incomplet annoncé complet. L'erreur annule la transaction (distributeOrder).
   let assigned = 0;
   for (const item of items) {
-    try {
-      // parcel_items has: parcel_id, order_item_id, quantity, product_id
-      await client.query(`
-        INSERT INTO parcel_items (parcel_id, order_item_id, quantity, product_id)
-        VALUES ($1, $2, $3, $4)
-        ON CONFLICT DO NOTHING
-      `, [parcelId, item.id, item.quantity || 1, item.product_id || null]);
-      assigned++;
-    } catch (e) {
-      // Minimal fallback — just core columns
-      try {
-        await client.query(`
-          INSERT INTO parcel_items (parcel_id, order_item_id, quantity)
-          VALUES ($1, $2, $3)
-          ON CONFLICT DO NOTHING
-        `, [parcelId, item.id, item.quantity || 1]);
-        assigned++;
-      } catch (e2) {
-        log.warn(`[AUTO-PARCEL] Failed to assign item ${item.id}: ${e2.message}`);
-      }
+    const { rowCount } = await assignParcelItem(client, {
+      parcelId, orderItemId: item.id, productId: item.product_id || null, quantity: item.quantity || 1,
+    });
+    if (rowCount !== 1) {
+      const err = new Error(`Article ${item.id} déjà affecté à un autre colis : répartition annulée`);
+      err.code = 'PARCEL_ITEM_NOT_ASSIGNED';
+      err.status = 409;
+      throw err;
     }
+    assigned++;
   }
 
   log.info(`[AUTO-PARCEL] ${order.reference} → ${parcelRef} (${assigned}/${items.length} items, ${laneKind}, ${created ? 'new' : 'existing'})`);

@@ -24,12 +24,23 @@ Total output lines: 292
 **Responsable : Opus.** Demande du propriétaire. Lien dans le groupe Pilotage, vers le lecteur de recette existant (Commandes), pour l'admin central et les responsables de marché détenant `operations.read`. Aucun droit, route ou geste ajouté ; absent des autres postes et du mobile.
 - **Prochaine action :** contrôler comptes, droits et un produit achetable par marché sur le staging avant d'inviter les partenaires.
 
+## Debt Zero V44 D4–D9 — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Mandat propriétaire. Branche `opus/v44-debt-zero-d4-d9`.
+- **D4 :** 6 écarts d'autorité d'écriture ramenés à 0, plafond abaissé à 0. Suspicions logiques : 16 → 1. Corrigés : clé de remboursement PayPal obligatoire, retrait d'un article d'un colis tracé et refusé après départ, colis automatique complet ou rien, partage d'une ligne refusé proprement (409).
+- **D5 :** 21 alertes de code mort = erreur du détecteur, corrigée. 180 orphelins = workflows, rattachés selon ce qu'ils exécutent.
+- **D6 :** 1 071 liens non résolus → 0, désormais bloquant. **D7 :** 40 features saines sur 40 ; le graphe lit enfin les écrans canonical.
+- **D8 :** 0 vulnérabilité connue à la racine, dans `public`, Boutique et Dashboards.
+- **D9 :** deux défauts réels corrigés (intention de paiement fournisseur non durable ; rapprochement CJ refusé par PostgreSQL). Logique prouvée sur PostgreSQL avec fournisseur simulé ; les cinq preuves externes restent NON PROUVÉES (conditions : `docs/certification/SUPPLIER_EXECUTION_PROOF_MATRIX.md`).
+- **Réserve FA-08 :** le remboursement Stripe est appelé dans une transaction SQL ouverte ; clé stable, pas de double remboursement. Arbitrage propriétaire attendu.
+- **Prochaine action :** revue et fusion sur ordre nominatif du propriétaire.
+
 ## Debt Zero V44 D1–D3 — 23/12/2026 (GPT, finalisation Opus)
 
 **Responsable : Opus pour D1–D3, GPT auteur.** Branche `gpt/v44-debt-zero`, partie de `main` : le travail GPT dans un commit, les écarts résiduels dans un second. Aucun code métier.
 - **Corrigé :** quatre routes de #5858 absentes du contrat, compteur d'inconnues, fichiers propriétaires des accès globaux, trois tests déclarés deux fois, classement de `market-registry.js`.
-- **À savoir :** #5850 est déjà contenue dans `main` par #5858 ; ne pas la fusionner.
-- **Prochaine action :** revue et fusion ; D4–D9 en attente du mandat écrit.
+- **À savoir :** #5850 est déjà contenue dans `main` par #5852 ; ne pas la fusionner.
+- **FAIT :** fusionné (#5866) ; suite en D4–D9.
 
 ## Menu partenaire « Découvrir Komerce » — 22/12/2026 (Opus)
 

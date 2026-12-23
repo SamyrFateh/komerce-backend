@@ -7,7 +7,7 @@
  * @inputs        product_list_item (paint provisoire pré-fetch), product_detail_v1 + modal_selection_state (paint final)
  * @outputs       scalar_fields_paint
  * @depends       b-store.js, b-utils.js, b-modal-buybox-shared.js
- * @used-by       b-modal-core.js (openModal), b-modal-desktop-product.js, b-modal-mobile-product.js
+ * @used-by       b-modal-desktop-product.js, b-modal-mobile-product.js, public/boutique/js/b-modal-core.js
  * @doctrine      docs/doctrine/DOCTRINE_PRODUCT_DETAIL_CONTRACT.md
  * @impact-areas  product-modal, single-ownership
  * @version       2026-07 — Chantier déduplication (§3) : paintDetailFields

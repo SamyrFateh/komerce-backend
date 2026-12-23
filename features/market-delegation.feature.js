@@ -113,6 +113,10 @@ module.exports = {
   },
 
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/rm5712-staging-readiness.yml',
+    ],
     migrations: [
       'migrations/193_market_delegation_capability_registry.sql',
       'migrations/194_market_delegation_assignments.sql',

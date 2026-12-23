@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        normalized_source_contract.option_axes[]
  * @outputs       product_variants_descriptive_rows
- * @depends       @none
+ * @depends       none
  * @used-by       services/catalog-promotion.js (Lot 6)
  * @db-read       none
  * @db-write      none

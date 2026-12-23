@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        cost_type, snapshot_cost_key
  * @outputs       canonical_cost_type_classification, snapshot_to_real_mapping
- * @depends       @none
+ * @depends       none
  * @used-by       services/cost-allocation/variance.js, services/dashboard-metrics/_helpers.js, services/cost-allocation/_helpers.js, services/pricing-maturity.js
  * @db-read       none
  * @db-write      none

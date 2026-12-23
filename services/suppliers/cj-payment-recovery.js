@@ -7,7 +7,8 @@
  * @inputs        CJ order read-back facts for an ambiguous supplier payment
  * @outputs       conservative canonical recovery verdict
  * @depends       services/suppliers/cj-purchasing-contract.js, services/supplier-payment-state.js
- * @used-by       future CJ provider payment orchestrator
+ * @used-by       tests/unit/cj-payment-recovery.test.js
+ * @used-by-note  future CJ provider payment orchestrator
  * @db-read       supplier_execution_payments
  * @db-write      supplier_execution_payments, supplier_execution_events
  * @db-txn        caller_owned_transaction

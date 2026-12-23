@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/central-user-operation-service.js, services/credential-action-store.js, services/credential-invitation-email.js, services/global-authority-grants-admin.js, services/incident-write-service.js, services/management-preparation-fence.js, services/market-operator-provisioning.js, services/market-scope-admin-service.js, services/scan-write-service.js, services/shared-cart-user-cleanup.js, services/user-mutation-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       orders, users, relais, markets
  * @db-write      order_status_history, recipients, scan_events, sms_log, wallet_transactions, wallets

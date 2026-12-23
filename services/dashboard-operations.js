@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        server_resolved_market
  * @outputs       canonical_operations_projection
- * @depends       db, dashboard-metrics, dashboard-metrics/_helpers, dashboard-orders, logistics-control-chain-projection
+ * @depends       db, logistics-control-chain-projection, services/dashboard-metrics/_helpers.js, services/dashboard-metrics/index.js, services/dashboard-orders.js
  * @used-by       routes/admin-dashboard-market.js
  * @db-read       orders, order_items, purchase_lines, purchase_orders, hub_purchase_allocations, hub_physical_unit_placements, hub_physical_units, parcels, parcel_items, customs_shipment_parcels, customs_shipments, relais, signals, scan_events
  * @db-write      none

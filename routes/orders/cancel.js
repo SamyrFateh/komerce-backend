@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/documents/refund-receipt.js, services/g6-hub-recipe-closure.js, services/notification-service.js, services/order-fx-snapshot.js, services/order-status-machine.js, services/refund-service.js, services/stripe-refund-authority.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       orders, recipients, refunds, refund_execution_intents, users, purchase_orders, purchase_lines, order_items, purchase_order_authorizations
  * @db-write      order_status_history, orders

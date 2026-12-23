@@ -69,6 +69,17 @@ module.exports = {
 
   // ── Perimetre fichiers ───────────────────────────────────────────────────
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/staging-hub-e2e-market-grant.yml',
+      '.github/workflows/staging-market-activate.yml',
+      '.github/workflows/staging-market-full-certification.yml',
+      '.github/workflows/staging-market-isolation.yml',
+      '.github/workflows/staging-market-operator-isolation.yml',
+      '.github/workflows/staging-market-readiness.yml',
+      '.github/workflows/staging-market-suspend.yml',
+      '.github/workflows/staging-market-transport-sale-rates.yml',
+    ],
     scripts: [
       'scripts/cm-cg-market-reprovision-reset.js',
       'scripts/cm-cg-market-clean-reset.js',

@@ -7,7 +7,7 @@
  * @inputs        doc (ligne transaction_documents wallet_receipt avec metadata)
  * @outputs       string HTML imprimable (reçu wallet/avoir)
  * @depends       services/documents/wallet-receipt.js
- * @used-by       routes/documents-html.js
+ * @used-by       tests/unit/wallet-receipt-html.test.js
  * @db-read       (none)
  * @db-write      (none)
  * @db-txn        (none)

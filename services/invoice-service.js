@@ -7,7 +7,8 @@
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       immutable invoice snapshot, private PDF
  * @depends       db, services/documents/pdf-renderer.js, utils/documents/logo-base64.js
- * @used-by       routes/invoices.js, routes/documents.js, payment confirmation flows
+ * @used-by       routes/invoices.js, routes/documents.js, routes/cash.js, services/documents/document-reconciliation.js, services/order-payment-confirmation.js, services/payment-cash-confirm.js, services/payment-mobile-money.js, services/payment-paypal.js, services/payment-stripe.js
+ * @used-by-note  payment confirmation flows
  * @db-read       invoices, mobile_money_transactions, order_items, orders, parcels, products, recipients, relais
  * @db-write      invoices
  * @db-txn        resolve_before_behavior_change

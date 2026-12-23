@@ -6,10 +6,11 @@
  * @criticality   medium
  * @inputs        amount, market_id, currency
  * @outputs       formatted_amount_string, projected_amount
- * @depends       db, markets (M0), services/fx-authority.js
+ * @depends       db, services/fx-authority.js
  * @db-write      none
  * @db-read       markets, currency_parities
- * @used-by       non câblé — M5/P1 livrent l'outil, ne migrent pas les affichages *_kmf existants (P2)
+ * @used-by       services/action-center-workspace.js, services/cash-custody-service.js, services/cash-deposit-service.js, services/dashboard-metrics/market-currency.js, services/market-local-price-resolution-service.js, services/market-ready-to-sell-projection.js, services/order-display-snapshot.js, services/pricing-floor-forecast-preview.js, services/pricing-market-corridor.js
+ * @used-by-note  non câblé — M5/P1 livrent l'outil, ne migrent pas les affichages *_kmf existants (P2)
  * @doctrine      GAP_ANALYSIS_CURRENCY_BOUNDARY.md — FREEZE FINAL 22-08-2026.
  *                reference_currency = EUR (cette boundary). economic_engine_base_currency
  *                = KMF (economic-engine, inchangé, jamais touché ici). minor_unit consommé

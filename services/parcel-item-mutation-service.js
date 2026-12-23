@@ -6,8 +6,9 @@
  * @criticality   critical
  * @inputs        db_or_transaction_executor, parcel item mutation payload
  * @outputs       query result / parcel item row
- * @depends       none (executor fourni par l'appelant)
- * @used-by       routes/hub-dashboard.js, services/inventory-service.js
+ * @depends       none
+ * @depends-note  executor fourni par l'appelant
+ * @used-by       routes/hub-dashboard.js, routes/parcels.js, services/auto-parcel.js, services/inventory-service.js, services/parcel-auto-create-service.js, services/parcel-operations.js
  * @db-read       order_items, orders, parcels
  * @db-write      parcel_events, parcel_items
  * @db-txn        caller_transaction_preserved
@@ -22,26 +23,6 @@ function assertExecutor(executor) {
   if (!executor || typeof executor.query !== 'function') {
     throw new TypeError('parcel-item-mutation-service requires an executor exposing query(sql, params)');
   }
-}
-
-/**
- * Assigne l'intégralité d'un order_item à un colis après validation de son
- * appartenance à la commande. Sémantique historique de hub-dashboard/create-parcel.
- */
-async function assignWholeOrderItemToParcel(executor, {
-  parcelId,
-  orderItemId,
-  orderId,
-}) {
-  assertExecutor(executor);
-
-  return executor.query(
-    `INSERT INTO parcel_items (parcel_id, order_item_id, product_id, quantity)
-     SELECT $1, oi.id, oi.product_id, oi.quantity
-     FROM order_items oi WHERE oi.id = $2 AND oi.order_id = $3
-     ON CONFLICT DO NOTHING`,
-    [parcelId, orderItemId, orderId]
-  );
 }
 
 /**
@@ -61,6 +42,24 @@ async function assignParcelItem(executor, {
      VALUES ($1, $2, $3, $4)
      ON CONFLICT DO NOTHING`,
     [parcelId, orderItemId, productId, quantity]
+  );
+}
+
+/**
+ * Insère une ligne dans un colis que l'appelant vient de créer dans la même transaction.
+ * Sans ON CONFLICT : un article déjà affecté lève 23505 et annule tout, jamais de colis incomplet.
+ */
+async function insertNewParcelLine(executor, {
+  id, parcelId, orderItemId, productId, quantity, qtyAllocated = 0, qtyPacked = 0, productName = null,
+}) {
+  assertExecutor(executor);
+  return executor.query(
+    `INSERT INTO parcel_items (
+       id, parcel_id, order_item_id, product_id, quantity,
+       qty_allocated, qty_packed, qty_shipped, qty_received, qty_collected,
+       verified, product_name
+     ) VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, 0, 0, 0, false, $8)`,
+    [id, parcelId, orderItemId, productId, quantity, qtyAllocated, qtyPacked, productName]
   );
 }
 
@@ -234,6 +233,8 @@ async function addParcelItemTraced(executor, { parcelId, orderItemId, quantity, 
   }
 
   const row = await addParcelItem(executor, { parcelId: parcel.id, orderItemId, productId: item.product_id, quantity: qty });
+  // Aucune ligne créée : ne jamais tracer une affectation qui n'a pas eu lieu.
+  if (!row) throw mutationError('PARCEL_ITEM_NOT_ASSIGNED', 409, 'Article déjà affecté : affectation refusée');
   await traceItemEvent(executor, {
     parcelId: parcel.id, eventType: 'item_assigned', actorId,
     notes: `Article ${orderItemId} affecté`,
@@ -297,32 +298,12 @@ async function reassignParcelItem(executor, { fromParcelId, toParcelId, orderIte
   return { moved, from, to, order_id: item.order_id };
 }
 
-/**
- * Assigne une unité d'un order_item à un colis lors du scan inventory.
- * La quantité reste volontairement fixée à 1, comme avant extraction.
- */
-async function assignSingleOrderItemToParcel(executor, {
-  parcelId,
-  orderItemId,
-}) {
-  assertExecutor(executor);
-
-  return executor.query(
-    `INSERT INTO parcel_items (parcel_id, order_item_id, product_id, quantity)
-     SELECT $1, $2, oi.product_id, 1
-     FROM order_items oi WHERE oi.id = $3
-     ON CONFLICT DO NOTHING`,
-    [parcelId, orderItemId, orderItemId]
-  );
-}
-
 module.exports = {
+  insertNewParcelLine,
   assertSameMarket,
-  assignWholeOrderItemToParcel,
   assignParcelItem,
   addParcelItem,
   removeParcelItem,
-  assignSingleOrderItemToParcel,
   addParcelItemTraced,
   removeParcelItemTraced,
   reassignParcelItem,

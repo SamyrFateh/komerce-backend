@@ -7,7 +7,8 @@
  * @inputs        persisted CJ supplier payment id + explicit operator authorization
  * @outputs       replay-safe provider payment execution + billingHistory real-debit proof
  * @depends       services/supplier-payment-orchestrator.js, services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-fulfillment-adapter.js, services/suppliers/cj-purchasing-contract.js, services/suppliers/connectors/cj-connector.js, services/suppliers/provider-capability-certifications.js
- * @used-by       bounded operator flow / future admin action
+ * @used-by       scripts/cj-real-debit-canonical-proof.js, tests/unit/cj-supplier-payment-runtime.test.js
+ * @used-by-note  bounded operator flow / future admin action
  * @db-read       supplier_execution_payments, supplier_execution_orders, supplier_execution_groups
  * @db-write      supplier_execution_payments, supplier_execution_payment_proofs, supplier_execution_events
  * @db-txn        caller_owned_transaction
@@ -240,10 +241,11 @@ async function closeCjSupplierPayment(client, {
   }
 
   const fetchBillingHistory = await fetchBillingHistoryFactory(context);
-  const reconciliation = await reconcileCjBillingHistory(client, {
-    supplierPaymentId: payment.id,
-    fetchBillingHistory,
-  });
+  // Preuve, promotion et événement : tout ou rien. Lecture seule chez le fournisseur, rejouable sans débit.
+  const reconcile = tx => reconcileCjBillingHistory(tx, { supplierPaymentId: payment.id, fetchBillingHistory });
+  const reconciliation = typeof client.withTransaction === 'function'
+    ? await client.withTransaction(reconcile)
+    : await reconcile(client);
 
   return {
     invoked: payment.status === 'succeeded',

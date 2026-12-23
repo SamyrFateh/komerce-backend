@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        postgres_notify
  * @outputs       cache_invalidation, dashboard_change_hints
- * @depends       db, dashboard-cache
+ * @depends       db, services/dashboard-cache.js
  * @used-by       routes/admin-dashboard-events.js, server.js
  * @db-read       none
  * @db-write      none

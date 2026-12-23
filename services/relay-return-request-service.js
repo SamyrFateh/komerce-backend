@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        authenticated_relay_actor, order_reference, purchased_order_item_id, return_quantity, return_reason
  * @outputs       relay_scoped_eligible_lines_and_dispute_return_requests
- * @depends       db (transaction supplied), services/dispute-mutation-service.js, services/catalog-product-quality-service.js, orders, order_items, products
+ * @depends       db (transaction supplied), services/dispute-mutation-service.js, services/catalog-product-quality-service.js, orders
  * @used-by       routes/relay-dashboard.js
  * @db-read       orders, order_items, products, disputes, relay_product_return_receipts, relay_return_compensations
  * @db-write      none

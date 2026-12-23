@@ -6,8 +6,10 @@
  * @criticality   high
  * @inputs        visitor_context, navigation_context, product_context, discovery_surface, market_code
  * @outputs       ranked_products, discovery_sections, personalization_debug, local_discovery_cards
- * @depends       services/boutique-ranking-engine.js, services/discovery-rail-service.js, product-store, doctrine/BOUTIQUE_PERSONNALISATION_NAVIGATION.md
- * @used-by       bootstrap/api-routes.js, modal-suggestions, home-personalization, boutique-discovery-rail
+ * @depends       services/boutique-ranking-engine.js, services/discovery-rail-service.js
+ * @depends-note  product-store, doctrine/BOUTIQUE_PERSONNALISATION_NAVIGATION.md
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  modal-suggestions, home-personalization, boutique-discovery-rail
  * @db-read       none
  * @db-read-via:discovery-rail-service markets, products, local_stock, local_stock_allocations, services, physical_offers, providers
  * @db-write      none

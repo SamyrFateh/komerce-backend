@@ -6,8 +6,10 @@
  * @criticality   high
  * @inputs        authenticated actor, canonical recovery family and prepared correlation
  * @outputs       durable non-execution fence or refusal
- * @depends       services/market-delegation-service.js, canonical recovery readers
- * @used-by       routes/market-delegation-management-recovery.js, V43 management writers
+ * @depends       services/market-delegation-service.js
+ * @depends-note  canonical recovery readers
+ * @used-by       routes/market-delegation-management-recovery.js, routes/admin-market-control-plane.js, routes/admin/users.js, routes/market-delegation-network.js, routes/market-delegation-provider.js, routes/market-delegation-team.js
+ * @used-by-note  V43 management writers
  * @db-read       market_delegation_audit, markets, market_operating_assignments
  * @db-write      none
  * @db-write-via:market-delegation-service market_delegation_audit

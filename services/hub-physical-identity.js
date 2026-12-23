@@ -7,7 +7,8 @@
  * @inputs        caller_owned_transaction_executor, purchase_order_identity, physical_unit_operation
  * @outputs       immutable_purchase_allocation, physical_unit, custody_events, governed_incident, transactional_outbox_event
  * @depends       services/outbox-producer.js, services/incident-write-service.js, services/hub-physical-proof.js
- * @used-by       HUB-001 internal logistics boundary
+ * @used-by       routes/admin-operations-workspace.js, services/g6-hub-recipe-closure.js, services/hub-box-article-removal.js, services/hub-operations.js, services/hub-supplier-receipt-quality.js
+ * @used-by-note  HUB-001 internal logistics boundary
  * @db-read       purchase_orders, orders, order_items, incidents, hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events, purchase_lines, suppliers, manual_purchase_executions, hub_scan_labels, hub_scan_label_box_scans
  * @db-write      hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events, hub_scan_label_box_scans
  * @db-write-via:incident-write-service incidents

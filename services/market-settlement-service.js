@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        central attestation, assignment-scoped request/receipt, central payment attestation
  * @outputs       immutable settlement snapshots and append-only lifecycle events
- * @depends       db executor supplied by caller
+ * @depends       none
+ * @depends-note  db executor supplied by caller
  * @used-by       routes/admin-market-settlement.js, services/market-delegation-settlement-service.js
  * @db-read       markets, market_operating_assignments, market_settlements, market_settlement_events, finance_operation_closures
  * @db-write      market_settlements, market_settlement_events, finance_operation_closures

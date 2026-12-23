@@ -6,7 +6,8 @@
  * @criticality   low
  * @inputs        legacy-test-modal-url
  * @outputs       canonical-group-view-redirect
- * @depends       browser-location-api
+ * @depends       none
+ * @depends-note  browser-location-api
  * @used-by       public/boutique/test-modal-view-model.html
  * @doctrine      csp_no_inline_script, legacy_entry_redirect_only
  * @impact-areas  boutique-test-entry

@@ -7,7 +7,8 @@
  * @inputs        normalized provider shipping capability
  * @outputs       exact canonical shipping capability or fail-closed validation error
  * @depends       none
- * @used-by       provider shipping capability adapters and contract proofs
+ * @used-by       services/suppliers/allegro-shipping-capability-adapter.js
+ * @used-by-note  provider shipping capability adapters and contract proofs
  * @db-read       none
  * @db-write      none
  * @db-txn        none

@@ -7,7 +7,7 @@
  * @inputs        cart_state, phone_identity
  * @outputs       shared_list_link, clear_local_cart_signal, group_view_transition
  * @depends       b-store.js, b-cart-core.js, b-cart.js, group/group-side-cart.js, b-group-banner.js, b-identity.js
- * @used-by       boutique.js, b-modal-approche-c-hybrid.js
+ * @used-by       boutique.js, public/boutique/js/boutique.js, public/boutique/js/group/group-side-cart.js, public/boutique/tests/unit/b-share-cart-active-flows.test.js, public/boutique/tests/unit/b-share-cart.test.js
  * @doctrine      partage_immediat, boutique_canal_decouverte, checkout_canonique
  * @impact-areas  shared-list-creation, participant-flow, creator-flow, local-cart
  * @version       2026-08

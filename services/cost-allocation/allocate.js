@@ -40,7 +40,7 @@
 
 const db = require('../../db');
 const { getRates } = require('../../utils/rates');
-const { shareByWeight } = require('./_helpers');
+const { shareByWeight, clearShipmentAllocations } = require('./_helpers');
 const { resolveRelayCommissionCurrent } = require('../../utils/relay-commission');
 const { isSimulatedProvenance } = require('../simulation-scope-service');
 
@@ -105,10 +105,7 @@ async function allocateShipmentRealCosts(shipmentId, dbClient = null) {
     const parcels = parcelsRes.rows;
 
     // 3. Idempotence : supprimer les allocations existantes liees a ce shipment
-    await client.query(
-      `DELETE FROM order_item_real_cost_allocations WHERE shipment_id = $1`,
-      [shipmentId]
-    );
+    await clearShipmentAllocations(client, shipmentId);
 
     // 4. Calculer les parts shipment → parcels
     const totalCustoms = Number(ship.customs_paid_kmf) || 0;

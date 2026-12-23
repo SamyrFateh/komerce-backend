@@ -47,6 +47,33 @@ beforeEach(() => {
   state.markPaymentRequested.mockResolvedValue({ ...prepared, status:'requested' });
 });
 
+// Chaque phase ouvre sa propre transaction ; `open` prouve qu'aucune n'est tenue pendant l'appel fournisseur.
+let open = 0;
+let phases = 0;
+const database = { withTransaction: async (fn) => { open += 1; phases += 1; try { return await fn({}); } finally { open -= 1; } } };
+beforeEach(() => { open = 0; phases = 0; });
+
+test('un client déjà en transaction est refusé : l’intention ne serait pas durable', async () => {
+  const invoke = jest.fn();
+  await expect(executeSupplierPayment({ query: jest.fn() }, { payment: { purchaseOrderId: 'po-1' }, invokeProviderPayment: invoke }))
+    .rejects.toThrow('SUPPLIER_PAYMENT_DURABLE_INTENT_REQUIRED');
+  expect(state.prepareSupplierPayment).not.toHaveBeenCalled();
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+test('l’intention est validée et aucune transaction n’est ouverte pendant l’appel fournisseur', async () => {
+  state.markPaymentSucceeded.mockResolvedValue({ ...prepared, status: 'succeeded' });
+  const invoke = jest.fn(async () => {
+    expect(state.markPaymentRequested).toHaveBeenCalledTimes(1);
+    expect(open).toBe(0);
+    expect(phases).toBe(1);
+    return { verdict: 'succeeded', observed_amount: 62.07 };
+  });
+  await executeSupplierPayment(database, { payment: { purchaseOrderId: 'po-1' }, invokeProviderPayment: invoke });
+  expect(invoke).toHaveBeenCalledTimes(1);
+  expect(phases).toBe(2);
+});
+
 test('happy path marque requested avant appel provider puis succeeded', async () => {
   state.markPaymentSucceeded.mockResolvedValue({
     ...prepared,
@@ -63,7 +90,7 @@ test('happy path marque requested avant appel provider puis succeeded', async ()
     real_debit_verified:false,
   }));
 
-  const out = await executeSupplierPayment({}, {
+  const out = await executeSupplierPayment(database, {
     payment:{
       purchaseOrderId:'po-1', provider:'cj', paymentExecutionKey:'PEK-1',
       supplierExecutionGroupId:'grp-1', expectedAmount:62.07, currency:'USD',
@@ -89,7 +116,7 @@ test('timeout/exception non classée devient ambiguous, jamais retry local', asy
   state.markPaymentAmbiguous.mockResolvedValue({ ...prepared, status:'ambiguous' });
   const invoke = jest.fn(async () => { throw new Error('socket timeout'); });
 
-  const out = await executeSupplierPayment({}, {
+  const out = await executeSupplierPayment(database, {
     payment:{
       purchaseOrderId:'po-1', provider:'cj', paymentExecutionKey:'PEK-1',
       supplierExecutionGroupId:'grp-1', expectedAmount:62.07, currency:'USD',
@@ -111,7 +138,7 @@ test('erreur explicitement rejetée devient rejected', async () => {
   state.markPaymentRejected.mockResolvedValue({ ...prepared, status:'rejected' });
   const invoke = jest.fn(async () => { throw new Error('insufficient balance'); });
 
-  const out = await executeSupplierPayment({}, {
+  const out = await executeSupplierPayment(database, {
     payment:{
       purchaseOrderId:'po-1', provider:'cj', paymentExecutionKey:'PEK-1',
       supplierExecutionGroupId:'grp-1', expectedAmount:62.07, currency:'USD',
@@ -128,7 +155,7 @@ test('erreur explicitement rejetée devient rejected', async () => {
 test('résultat provider non concluant devient ambiguous', async () => {
   state.markPaymentAmbiguous.mockResolvedValue({ ...prepared, status:'ambiguous' });
 
-  const out = await executeSupplierPayment({}, {
+  const out = await executeSupplierPayment(database, {
     payment:{
       purchaseOrderId:'po-1', provider:'cj', paymentExecutionKey:'PEK-1',
       supplierExecutionGroupId:'grp-1', expectedAmount:62.07, currency:'USD',
@@ -148,7 +175,7 @@ test('gate bloque tout nouvel appel si le paiement existe déjà en ambiguous', 
   });
   const invoke = jest.fn();
 
-  const out = await executeSupplierPayment({}, {
+  const out = await executeSupplierPayment(database, {
     payment:{
       purchaseOrderId:'po-1', provider:'cj', paymentExecutionKey:'PEK-1',
       supplierExecutionGroupId:'grp-1', expectedAmount:62.07, currency:'USD',
@@ -172,7 +199,7 @@ test('gate bloque tout nouvel appel si le paiement est déjà succeeded', async 
   });
   const invoke = jest.fn();
 
-  const out = await executeSupplierPayment({}, {
+  const out = await executeSupplierPayment(database, {
     payment:{
       purchaseOrderId:'po-1', provider:'cj', paymentExecutionKey:'PEK-1',
       supplierExecutionGroupId:'grp-1', expectedAmount:62.07, currency:'USD',
@@ -191,7 +218,7 @@ test('P04 : sans autorisation de paiement de la directrice, aucun appel fourniss
   state.prepareSupplierPayment.mockResolvedValue(prepared);
   mockAssertPaymentAuthorized.mockRejectedValueOnce(Object.assign(new Error('non autorisé'), { code: 'SUPPLIER_PAYMENT_NOT_AUTHORIZED' }));
   const invoke = jest.fn();
-  await expect(executeSupplierPayment({}, { payment: { purchaseOrderId: 'po-1' }, invokeProviderPayment: invoke }))
+  await expect(executeSupplierPayment(database, { payment: { purchaseOrderId: 'po-1' }, invokeProviderPayment: invoke }))
     .rejects.toMatchObject({ code: 'SUPPLIER_PAYMENT_NOT_AUTHORIZED' });
   expect(invoke).not.toHaveBeenCalled();
   expect(state.markPaymentRequested).not.toHaveBeenCalled();
@@ -200,6 +227,6 @@ test('P04 : sans autorisation de paiement de la directrice, aucun appel fourniss
 test('refuse le paiement fournisseur local avant preparation et appel distant',async()=>{
  mockNoExternalPayment.mockRejectedValueOnce(Object.assign(new Error('LOCAL_RECIPE_EXTERNAL_PAYMENT_FORBIDDEN'),{code:'LOCAL_RECIPE_EXTERNAL_PAYMENT_FORBIDDEN'}));
  const invoke=jest.fn();
- await expect(executeSupplierPayment({}, {payment:{purchaseOrderId:'po-1'},invokeProviderPayment:invoke})).rejects.toThrow('LOCAL_RECIPE_EXTERNAL_PAYMENT_FORBIDDEN');
+ await expect(executeSupplierPayment(database, {payment:{purchaseOrderId:'po-1'},invokeProviderPayment:invoke})).rejects.toThrow('LOCAL_RECIPE_EXTERNAL_PAYMENT_FORBIDDEN');
  expect(state.prepareSupplierPayment).not.toHaveBeenCalled();expect(invoke).not.toHaveBeenCalled();
 });

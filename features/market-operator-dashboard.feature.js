@@ -15,6 +15,23 @@ module.exports = {
   // ── Identite ─────────────────────────────────────────────────────────────
   name:     'market-operator-dashboard',
   type:     'feature',
+  classification: {
+    kind: 'business-transversal',
+    decision: 'feature-transverse',
+    signals: {
+      ownsTables: false,
+      ownsLifecycle: false,
+      activeService: false,
+      multiConsumer: false,
+      ownsMigrations: false,
+      externalSideEffect: 'none',
+      surface: 'none',
+    },
+    rationale: [
+      'périmètre d’autorité du responsable pays, composé sur les surfaces de dashboard, orders, logistics et payments',
+      'ne possède que les scripts de provisionnement et de jeu d’essai du responsable marché',
+    ],
+  },
   domain:   'admin-dashboard',
   status:   'staging',
   owner:    'backend-core',
@@ -118,14 +135,12 @@ module.exports = {
   // ── Contrat ──────────────────────────────────────────────────────────────
   contract: {
     exposes: [],
+    // Les surfaces de ce périmètre sont possédées et exécutées par auth, dashboard, orders et logistics
+    // (cf. perimeter et surfaces) : cette fiche ne porte que ses deux scripts, seuls consommateurs réels.
     consumes: [
       'market (markets, Currency Boundary ; operator_market_scopes uniquement comme projection de compatibilité des surfaces non encore migrées)',
-      'auth (authenticate, requireRole + capabilities market-scoped)',
-      'dashboard (admin-dashboard-market routes, admin-context, canonical navigation/app.js, operations workspace, admin-finance-accounting-workspace — projection Finance pays et actions explicitement déléguées, jamais autorité globale implicite)',
       'catalog (vérité globale en lecture si nécessaire + projection/configuration product_market_exposure via son service owner)',
       'market-autonomy (décision locale DRAFT_PENDING_GATE via market-commercial-price-service ; aucun LOCAL_ACTIVE forcé)',
-      'orders (commandes et order_items market-scoped)',
-      'logistics (Hub/Relais, expéditions, douane et primitives de suivi market-scoped)',
       'market-delegation (services/market-delegation-service.js + services/market-scope-projector.js — autorité canonique assignment/membership/capabilities et projectAssignment(), consommées par scripts/provision-market-operator.js pour ne plus jamais écrire operator_market_scopes directement)',
       'infrastructure (db.js — pool utilisé par les scripts de provisioning et de seed staging)',
     ],

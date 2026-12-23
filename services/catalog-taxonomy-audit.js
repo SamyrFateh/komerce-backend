@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        taxonomy_mutation_fact, authenticated_actor, source_surface
  * @outputs       append_only_catalog_taxonomy_audit
- * @depends       db contract supplied by caller
+ * @depends       none
+ * @depends-note  db contract supplied by caller
  * @used-by       services/boutique-taxonomy-admin.js
  * @db-read       none
  * @db-write      catalog_taxonomy_audit

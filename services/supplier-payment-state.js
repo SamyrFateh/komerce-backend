@@ -7,7 +7,8 @@
  * @inputs        canonical supplier payment facts
  * @outputs       persisted payment lifecycle with replay safety
  * @depends       none
- * @used-by       future provider payment orchestration
+ * @used-by       services/supplier-payment-orchestrator.js, services/suppliers/cj-payment-recovery.js
+ * @used-by-note  future provider payment orchestration
  * @db-read       supplier_execution_payments
  * @db-write      supplier_execution_payments, supplier_execution_events
  * @db-txn        caller_owned_transaction

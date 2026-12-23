@@ -7,7 +7,8 @@
  * @inputs        persisted Supplier Order Identity, destination, quantity
  * @outputs       live AliExpress fulfillment evidence
  * @depends       services/suppliers/aliexpress-purchase-preflight.js, services/suppliers/connectors/aliexpress-connected-connector.js
- * @used-by       supplier fulfillment composition root / callers
+ * @used-by       services/suppliers/aliexpress-fulfillment-reader.js, services/suppliers/execution-adapter-registry.js
+ * @used-by-note  supplier fulfillment composition root / callers
  * @db-read       sourcing_candidates
  * @db-write      none
  * @db-txn        none

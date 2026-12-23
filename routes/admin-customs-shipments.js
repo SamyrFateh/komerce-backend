@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/customs-analytics.js, services/customs-shipment-fee-service.js, services/customs-shipment-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       customs_shipment_fees, customs_shipment_parcels, customs_shipments
  * @db-write      customs_shipment_parcel_events, customs_shipment_parcels, customs_shipments, orders, parcels

@@ -9,7 +9,7 @@
  * @depends       services/cost-allocation/index.js, services/cost-allocation/_helpers.js, services/documents/customs-invoice.js, services/parcel-mutation-service.js
  * @used-by       routes/admin-customs-shipments.js, services/order-status-machine.js, services/shipping-customs-workspace.js
  * @db-read       customs_effective_rates, customs_shipment_parcels, customs_shipments, customs_shipment_holds, international_shipments, order_item_real_cost_allocations, order_items, orders, parcel_items, parcels, products
- * @db-write      customs_shipment_parcel_events, customs_shipment_parcels, customs_shipments, order_item_real_cost_allocations, orders
+ * @db-write      customs_shipment_parcel_events, customs_shipment_parcels, customs_shipments, orders
  * @db-write-via:parcel-mutation-service parcels
  * @db-write-via:cost-allocation order_item_real_cost_allocations
  * @db-txn        createShipment_owns_full_transaction, declaration_allocation_atomic
@@ -24,7 +24,7 @@ const { assertMarketOperationAllowed } = require('./market-operation-guard');
 const { markCustomsCleared } = require('./parcel-mutation-service');
 const { recomputeCustomsCosts } = require('./order-mutation-service');
 const { generateCustomsRef } = require('../utils/reference');
-const { shareByWeight } = require('./cost-allocation/_helpers');
+const { shareByWeight, clearShipmentAllocations } = require('./cost-allocation/_helpers');
 const { normalizeFeeAllocation } = require('./transport-cost-allocation');
 
 // ── Intégrité financière des coûts douaniers ─────────────────────────────────
@@ -849,10 +849,7 @@ async function deactivateShipment(db, id, reason) {
     // Aucune allocation article active ne survit à la désactivation. Le fait
     // source (montant, méthode, deactivated_at/reason) reste sur customs_shipments
     // et la réactivation reventile entièrement.
-    const itemAllocations = await client.query(
-      `DELETE FROM order_item_real_cost_allocations WHERE shipment_id = $1`,
-      [id]
-    );
+    const itemAllocations = await clearShipmentAllocations(client, id);
     await propagateCostDouane(client, removed.map(r => r.parcel_id));
 
     await client.query('COMMIT');
@@ -973,10 +970,7 @@ async function deleteShipment(db, id) {
     );
 
     // Défensif : jamais d'allocation orpheline (FK ON DELETE SET NULL).
-    await client.query(
-      `DELETE FROM order_item_real_cost_allocations WHERE shipment_id = $1`,
-      [id]
-    );
+    await clearShipmentAllocations(client, id);
 
     const { rowCount } = await client.query(
       `DELETE FROM customs_shipments WHERE id = $1`, [id]

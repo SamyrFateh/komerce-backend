@@ -6,8 +6,10 @@
  * @criticality   high
  * @inputs        req.auth.authTime, req.auth.amr
  * @outputs       next_or_428_step_up_required
- * @depends       middleware/auth.js session proof context
- * @used-by       passkey management/enrollment, pickup authorization mutations
+ * @depends       none
+ * @depends-note  middleware/auth.js session proof context
+ * @used-by       routes/auth-passkey.js, routes/auth.js
+ * @used-by-note  passkey management/enrollment, pickup authorization mutations
  * @doctrine      auth7_step_up_by_freshness_and_method
  * @impact-areas  auth, account-security
  * @version       2026-08

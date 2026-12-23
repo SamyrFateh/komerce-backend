@@ -154,6 +154,8 @@ module.exports = {
       'catalog — products/SKU en lecture ; le prix global reste inchangé',
       'infrastructure — db.js pour transaction et audit',
       'market-delegation — memberships, capabilities team.*, provider.manage, cash_control.policy.manage et acceptation d’invitation ; l’UI n’invente aucune autorité',
+      'dashboard — contexte serveur de l’utilisateur (/api/admin/dashboard/context) lu par les écrans Autonomie pays',
+      'settlement — factures Hub du marché et leur paiement, via /api/admin/market-settlements',
       'auth-identity — création optionnelle d’un compte client depuis le lien d’invitation avant acceptation explicite',
     ],
   },

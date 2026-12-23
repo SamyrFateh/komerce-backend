@@ -78,6 +78,15 @@ module.exports = {
   ],
 
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/g2-hub-po-chromium-isolated.yml',
+      '.github/workflows/g6-cleanup-po-offline.yml',
+      '.github/workflows/p0-central-hub-supplier-postgres.yml',
+      '.github/workflows/staging-g6-kyjgm48-purchasing-readback.yml',
+      '.github/workflows/staging-g6-kyjgm48-repair-purchasing.yml',
+      '.github/workflows/staging-g6-p3-kuyiyuk-chromium.yml',
+    ],
     services: [
       'services/purchasing-qualified-confirmation.js',
       'services/purchasing-qualified-manual-preflight.js',
@@ -222,6 +231,7 @@ module.exports = {
       'tests/integration/supplier-payment-settlements-real-db.test.js',
       'tests/unit/supplier-payment-review.test.js',
       'tests/unit/supplier-payment-orchestrator.test.js',
+      'tests/integration/supplier-payment-chain-certification-postgres.test.js',
       'tests/unit/supplier-real-debit-verification.test.js',
       'tests/unit/supplier-payment-proof-persistence.test.js',
       'tests/unit/cj-billing-history-debit-proof.test.js',
@@ -496,6 +506,8 @@ module.exports = {
       test: 'tests/unit/supplier-payment-state.test.js' },
     { statement: 'l orchestrateur canonique marque toujours requested avant le side-effect provider ; une exception ou un résultat non concluant devient ambiguous sans second appel local, un rejet explicitement classé devient rejected, un succès n est persisté qu avec les faits observés, et les gates ambiguous/succeeded empêchent tout nouvel appel provider',
       test: 'tests/unit/supplier-payment-orchestrator.test.js' },
+    { statement: 'l’intention de payer un fournisseur est validée en base avant l’appel ; un arrêt après le débit interdit le second débit et passe par la relecture fournisseur',
+      test: 'tests/integration/supplier-payment-chain-certification-postgres.test.js' },
     { statement: 'real_debit_verified=true exige une preuve monétaire positive distincte du statut d ordre : payment local succeeded+matched, provider/montant/devise cohérents, payment_ref, proof_source, proof_ref et debit_confirmed=true ; toute preuve sandbox ou simulée est explicitement rejetée',
       test: 'tests/unit/supplier-real-debit-verification.test.js' },
     { statement: 'les preuves monétaires provider sont conservées séparément dans supplier_execution_payment_proofs ; une preuve native est unique par provider + proof_source + proof_ref, un replay identique est idempotent, un rebind vers un autre paiement est refusé et real_debit_verified n est promu que si statut, rapprochement, montant et devise du paiement local correspondent exactement',

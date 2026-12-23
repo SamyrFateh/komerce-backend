@@ -6,7 +6,8 @@
  * @criticality   critical
  * @inputs        order_reference, stripe_webhook, cash_ref_code
  * @outputs       stripe_intent, payment_confirmation, rates_config
- * @depends       services/payment-stripe.js, services/payment-cash-confirm.js, routes/purchasing.js, utils/rates.js, validators.js
+ * @depends       services/payment-stripe.js, services/payment-cash-confirm.js, routes/purchasing.js, utils/rates.js
+ * @depends-note  validators.js
  * @used-by       bootstrap/api-routes.js, public/boutique/js/b-checkout.js
  * @db-read       orders, stripe_events_processed
  * @db-write      none

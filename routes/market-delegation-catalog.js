@@ -7,7 +7,8 @@
  * @inputs        authenticated user, canonical market code, product exposure payload
  * @outputs       product exposure read model and auditable exposure mutations
  * @depends       middleware/auth.js, services/market-delegation-catalog-service.js
- * @used-by       bootstrap/api-routes.js, market operator dashboard
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market operator dashboard
  * @db-read       markets, market_operating_assignments, users
  * @db-write      none
  * @db-write-via:catalog-market-exposure-service product_market_exposure

@@ -7,7 +7,8 @@
  * @inputs        authenticated user, coarse roles already accepted by the route, active projected memberships
  * @outputs       optional request-local market_operator role before canonical requireRole guard
  * @depends       db.js
- * @used-by       routes that already admit market_operator
+ * @used-by       routes/admin-client-360.js, routes/admin-client-index.js, routes/admin-dashboard-market.js, routes/admin-order-360.js, routes/admin-product-360.js, routes/admin/partners.js, routes/hub-dashboard.js, routes/hub.js, routes/relay-dashboard.js
+ * @used-by-note  routes that already admit market_operator
  * @db-read       operator_market_scopes, assignment_memberships, market_operating_assignments
  * @db-write      none
  * @db-txn        none

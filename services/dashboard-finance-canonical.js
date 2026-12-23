@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        dashboard_period, server_resolved_market
  * @outputs       canonical_finance_projection
- * @depends       db, dashboard-metrics, dashboard-metrics/_helpers, supplier-payment-review, financial-journal-reporting, economic-cost-center-read-model, fx-authority
+ * @depends       db, financial-journal-reporting, economic-cost-center-read-model, fx-authority, services/dashboard-metrics/_helpers.js, services/dashboard-metrics/index.js, services/supplier-payment-review.js
  * @used-by       routes/admin-dashboard-market.js
  * @db-read       orders, refunds, order_items, order_item_cost_imputations, order_item_real_cost_allocations, relais, markets, parcel_items, parcels, customs_shipments, customs_shipment_parcels, financial_movements
  * @db-write      none

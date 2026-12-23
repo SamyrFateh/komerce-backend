@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        order_id, status, note (admin/agent)
  * @outputs       updated order status, pickup_proof (if collected)
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/cost-allocation/canonical-margin-writer.js, services/documents/pickup-proof.js, services/local-relay-receipt-service.js, services/loyalty-service.js, services/notification-service.js, services/order-status-machine.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       orders, recipients, relais, users
  * @db-write      customs_history, orders

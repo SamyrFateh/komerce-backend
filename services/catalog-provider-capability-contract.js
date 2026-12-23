@@ -7,7 +7,8 @@
  * @inputs        provider_capability_descriptor
  * @outputs       normalized_provider_capabilities
  * @depends       none
- * @used-by       supplier connectors, catalog diagnostics
+ * @used-by       tests/unit/catalog-provider-capability-contract.test.js
+ * @used-by-note  supplier connectors, catalog diagnostics
  * @db-read       none
  * @db-write      none
  * @db-txn        none

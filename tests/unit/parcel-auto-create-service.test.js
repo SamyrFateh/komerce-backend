@@ -197,22 +197,21 @@ describe('autoCreateParcel', () => {
     );
   });
 
-  test('INSERT parcel_item échoue → SAVEPOINT rollback, colis quand même créé', async () => {
+  test('INSERT parcel_item échoue → erreur remontée, aucun colis incomplet ni transition', async () => {
     const client = makeClient([
       { rows: [ORDER_PAID] },
       { rows: [] },
       { rows: [ITEM] },
       { rows: [{ max_seq: 0 }] },
       { rows: [] },                            // INSERT parcels OK
-      { error: new Error('fk_violation') },    // INSERT parcel_item → crash → SAVEPOINT
+      { error: new Error('fk_violation') },    // INSERT parcel_item → l'appelant annule sa transaction
       { rows: [] },                            // INSERT scan_events
     ]);
 
-    const result = await autoCreateParcel(client, ORDER_PAID.id, ACTOR);
-    expect(result.success).toBe(true);
-
-    const rbSp = client.calls.find(c => /ROLLBACK TO SAVEPOINT sp_pi/i.test(c.sql));
-    expect(rbSp).toBeDefined();
+    await expect(autoCreateParcel(client, ORDER_PAID.id, ACTOR)).rejects.toThrow('fk_violation');
+    expect(client.calls.some(c => /SAVEPOINT sp_pi/i.test(c.sql))).toBe(false);
+    expect(client.calls.some(c => /INSERT INTO scan_events/i.test(c.sql))).toBe(false);
+    expect(mockTransitionOrderStatus).not.toHaveBeenCalled();
   });
 
   test('commande déjà ordered → transition preparation seulement, pas confirmed→ordered', async () => {

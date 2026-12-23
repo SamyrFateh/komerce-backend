@@ -6,7 +6,7 @@
  * @criticality   medium
  * @inputs        normalized_supplier_products, catalog_import_context
  * @outputs       sourcing_candidates, import_summary, shadow_observation_summary, provider_runtime_certification_attempt
- * @depends       db.js, services/supplier-catalog-scanner.js, services/pricing-engine.js, services/sourcing-candidate-import-service.js, services/sourcing-observation-shadow-service.js, services/sourcing-provider-control-policy.js, services/sourcing-certification.js, services/suppliers/normalized-product.js, services/suppliers/connectors/*
+ * @depends       db.js, services/supplier-catalog-scanner.js, services/pricing-engine.js, services/sourcing-candidate-import-service.js, services/sourcing-observation-shadow-service.js, services/sourcing-provider-control-policy.js, services/sourcing-certification.js, services/suppliers/normalized-product.js
  * @used-by       routes/sourcing-scanner.js
  * @db-read       suppliers
  * @db-write      supplier_catalog_imports

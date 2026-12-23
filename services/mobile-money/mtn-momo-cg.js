@@ -6,7 +6,8 @@
  * @criticality   critical
  * @inputs        authoritative_amount, msisdn, callback_url
  * @outputs       provider_transaction, normalized_status
- * @depends       MTN MoMo Collections API
+ * @depends       none
+ * @depends-note  MTN MoMo Collections API
  * @used-by       services/payment-mobile-money.js
  * @db-read       none
  * @db-write      none

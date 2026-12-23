@@ -6,8 +6,10 @@
  * @criticality   high
  * @inputs        phone, template_context, notification_event, channel_preferences
  * @outputs       whatsapp_message, sms_fallback, email_fallback, delivery_log
- * @depends       services/whatsapp-meta.js, providers/authkey, email-provider
- * @used-by       otp.js, payment-stripe.js, order-status-machine.js, shared-cart-engine.js, reminders
+ * @depends       services/whatsapp-meta.js
+ * @depends-note  providers/authkey, email-provider
+ * @used-by       otp.js, payment-stripe.js, order-status-machine.js, shared-cart-engine.js, services/notification-service.js, services/pickup-exceptional-collection-service.js
+ * @used-by-note  reminders
  * @db-read       orders, parcels, recipients, relais, users
  * @db-write      alerts, notification_log
  * @db-txn        notification_non_blocking, failure_logged_not_rolled_back

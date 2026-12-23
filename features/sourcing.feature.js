@@ -84,6 +84,15 @@ module.exports = {
     'admin margin/rail (economic-engine, routes/sourcing.js) — homonymes, domaines disjoints.',
 
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/allegro-continuity-live-stock-delta-golden.yml',
+      '.github/workflows/allegro-isolated-continuity-golden.yml',
+      '.github/workflows/sourcing-shadow-stock-replay-golden.yml',
+      '.github/workflows/staging-retire-rct1-sourcing-handoffs.yml',
+      '.github/workflows/staging-sourcing-catalog-v5.yml',
+      '.github/workflows/supplier-import-proof-contract.yml',
+    ],
     dash: [],
     middleware: [
       'middleware/require-sourcing-global-authority.js',

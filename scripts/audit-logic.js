@@ -9,7 +9,7 @@
  * @criticality   high
  * @inputs        tracked JS files, git base/HEAD, canonical governance gates
  * @outputs       JSON/Markdown findings, CI exit code
- * @depends       scripts/lib/logic-detectors.js, git, node
+ * @depends       scripts/lib/logic-detectors.js, scripts/lib/logic-finding-proofs.js, git, node
  * @used-by       package.json audit:logic, .github/workflows/pr-enforcement.yml
  * @db-read       none
  * @db-write      none
@@ -24,6 +24,7 @@ const os = require('os');
 const path = require('path');
 const cp = require('child_process');
 const { scanSource } = require('./lib/logic-detectors');
+const { proveFalsePositive } = require('./lib/logic-finding-proofs');
 const { runDataRules } = require('./lib/logic-data-detectors');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -59,6 +60,8 @@ function collectStatic(base) {
   const changed = new Set(git(['diff', '--name-only', base, 'HEAD']).split('\n').filter(Boolean));
   if (!files.length) throw new Error('Aucun fichier applicatif suivi : audit incomplet (fail-closed)');
   const findings = [];
+  const proven = [];
+  const read = name => fs.readFileSync(path.join(ROOT, name), 'utf8');
   let scannedFiles = 0;
   for (const file of files) {
     let current;
@@ -71,10 +74,12 @@ function collectStatic(base) {
       ? new Set(scanSource(atBase(base, file), file).map(x => x.fingerprint))
       : null;
     for (const finding of currentFindings) {
+      const reason = proveFalsePositive(finding, read);
+      if (reason) { proven.push({ ...finding, status: 'FAUX_POSITIF_PROUVE', reason }); continue; }
       findings.push({ ...finding, novelty: historical && !historical.has(finding.fingerprint) ? 'NEW' : 'KNOWN' });
     }
   }
-  return { scannedFiles, trackedFiles: files.length, changedFiles: changed.size, findings };
+  return { scannedFiles, trackedFiles: files.length, changedFiles: changed.size, findings, proven };
 }
 const GATES = Object.freeze([
   ['Headers ↔ SQL', 'scripts/arch-header-sql-check.js'],
@@ -122,6 +127,10 @@ function markdown(result) {
     ...result.findings.map(f =>
       '| ' + f.rule + ' | ' + f.priority + ' | ' + f.category + ' | ' + f.novelty +
       ' | ' + f.file + ' | ' + f.line + ' | ' + f.snippet.replace(/[|]/g, '/') + ' |'),
+    '', '## Faux positifs prouvés par le code (revérifiés à chaque exécution)', '',
+    ...((result.proven || []).length
+      ? result.proven.map(f => '- ' + f.rule + ' ' + f.file + ':' + f.line + ' — ' + f.reason)
+      : ['Aucun.']),
     '', '## Limites', '',
     '- Heuristiques lexicales : faux positifs et faux négatifs possibles.',
     '- Le scanner ne prouve pas la cohérence d’une opération complète ni sa fréquence réelle.',
@@ -165,6 +174,7 @@ async function main() {
     byRule: Object.fromEntries([...new Set(staticResult.findings.map(f => f.rule))].sort().map(rule => [rule, staticResult.findings.filter(f => f.rule === rule).length])),
     changedFiles: staticResult.changedFiles,
     findings: staticResult.findings,
+    proven: staticResult.proven,
     newFindings: staticResult.findings.filter(x => x.novelty === 'NEW').length,
     gates,
     dataChecks: dataChecks || 'NOT_RUN',
@@ -176,7 +186,8 @@ async function main() {
   fs.writeFileSync(path.join(outDir, 'audit.json'), JSON.stringify(result, null, 2) + '\n');
   fs.writeFileSync(path.join(outDir, 'audit.md'), markdown(result));
   console.log('Audit logique Komerce — ' + result.scannedFiles + '/' + result.trackedFiles + ' fichiers suivis · ' +
-    result.findings.length + ' suspicions (' + result.newFindings + ' nouvelles).');
+    result.findings.length + ' suspicions (' + result.newFindings + ' nouvelles) · ' +
+    result.proven.length + ' faux positif(s) prouvé(s).');
   console.log('Gates : ' + (gates.length ? gates.map(x => x.name + '=' + x.status).join(', ') : 'non lancés (--static-only)'));
   if (dataChecks) {
     for (const rule of dataChecks) console.log('  ' + (rule.detectedAtLeast ? '!' : '✔') + ' ' +

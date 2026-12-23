@@ -7,7 +7,8 @@
  * @inputs        authenticated user, explicit global dashboard authority, canonical market code, team payloads
  * @outputs       central read-only team matrix, market team read model and auditable team mutations
  * @depends       middleware/auth.js, middleware/require-dashboard-global-authority.js, services/market-delegation-team-service.js, services/market-scope-projector.js
- * @used-by       bootstrap/api-routes.js, market operator dashboard
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market operator dashboard
  * @db-read       none
  * @db-write      none
  * @db-write-via:market-delegation-team-service market_team_invitations, assignment_memberships, membership_capabilities, market_delegation_audit

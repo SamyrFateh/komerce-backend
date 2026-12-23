@@ -7,7 +7,8 @@
  * @inputs        provider adapter + canonical readiness verdict
  * @outputs       capability-driven execution plan (AUTO_API / MANUAL_EXTERNAL / READINESS_ONLY / BLOCKED)
  * @depends       services/suppliers/supplier-fulfillment-adapter-contract.js
- * @used-by       purchasing orchestration / cockpit / future provider automation
+ * @used-by       tests/unit/purchasing-capability-execution-plan.test.js
+ * @used-by-note  purchasing orchestration / cockpit / future provider automation
  * @db-read       none
  * @db-write      none
  * @db-txn        none
