@@ -62,7 +62,16 @@ function buildEcoJourney({ lifecycleStatus, centers, policy, decision, historyCo
   const status = {};
   status['ECO.01'] = ['DONE', decision ? 'Diagnostic serveur lu.' : 'Diagnostic indisponible : relire.'];
   if (!decision) status['ECO.01'][0] = 'TODO';
-  status['ECO.02'] = centersOk ? ['DONE', 'References completes : ' + centers.canonical_present.join(', ') + '. Complementaires audites : ' + (centers.complementary_audited.join(', ') || 'aucun') + '. Approbation formelle en ECO.08.'] : ['TODO', 'References manquantes : ' + (centers.canonical_missing.join(', ') || 'aucune') + '. Centres a qualifier : ' + (centers.to_qualify.join(', ') || 'aucun') + '.'];
+  const labelOf = new Map(analyticalCenterDefinitions().map(def => [def.code, def.label]));
+  const named = code => `${labelOf.get(code)} (${code})`;
+  const awaiting = centers.awaiting_owner || [];
+  const missingCodes = centers.canonical_missing.filter(x => labelOf.has(x) && !awaiting.includes(x));
+  const missingNames = missingCodes.map(named);
+  // Un centre absent est déjà nommé par son code ; seules les familles manquantes d'un centre présent s'ajoutent.
+  const missingFamilies = centers.canonical_missing.filter(x => !labelOf.has(x) && !awaiting.includes(x) && !missingCodes.some(code => x === labelOf.get(code) || x.startsWith(labelOf.get(code) + ' — ')));
+  status['ECO.02'] = centersOk
+    ? ['DONE', `Centres de coûts complets : ${centers.canonical_present.join(', ')}.` + (centers.complementary_audited.length ? ` Complémentaires audités : ${centers.complementary_audited.join(', ')}.` : '') + ' Approbation formelle en ECO.08.']
+    : ['TODO', [missingNames.length && `Centres à créer : ${missingNames.join(', ')}.`, awaiting.length && `Centres sans responsable : ${awaiting.map(named).join(', ')}.`, missingFamilies.length && `Familles à compléter : ${missingFamilies.join(', ')}.`, centers.to_qualify.length && `Centres à qualifier : ${centers.to_qualify.join(', ')}.`].filter(Boolean).join(' ')];
   const preparation = { charges: 'Verifier les charges, budgets et imputations dans les centres de couts.', coefficient: 'Examiner le coefficient calcule et applique, puis justifier le choix.', floor: 'Examiner le prix plancher et ses composantes.', margin: 'Definir et justifier la marge souhaitee.', simulation: 'Simuler les consequences tarifaires avant approbation.' };
   // Preuve préparatoire (validation motivée du responsable) OU validation portée par la politique : jamais une valeur déduite.
   const proofs = {};
@@ -157,15 +166,18 @@ async function readEcoJourney(executor, market) {
   const canonicalCodes = analyticalCenterDefinitions().map(def => def.code);
   const [{ rows: centerRows }, readiness, policy, history, validations, evidence] = await Promise.all([
     executor.query(
-      `SELECT c.code,
+      `SELECT c.code, c.is_active,
               EXISTS(SELECT 1 FROM market_delegation_audit a WHERE a.action='ECONOMIC_COST_REFERENCE_CONFIGURED' AND a.market_id IS NOT DISTINCT FROM c.market_id AND a.payload_after->>'kind'='CENTER' AND a.payload_after->>'id'=c.id::text AND a.payload_after->>'code'=c.code) AS "manuallyConfigured"
-         FROM economic_cost_centers c WHERE c.market_id=$1::uuid AND c.is_active ORDER BY c.code`, [market.id]),
+         FROM economic_cost_centers c WHERE c.market_id=$1::uuid ORDER BY c.code`, [market.id]),
     getCostReferenceReadiness(executor, market.id),
     policyService.getCurrentMarketDecisionPolicy(market.id),
     policyService.listMarketDecisionPolicyHistory(market.id, { limit: 100 }),
     readStepValidations(executor, market.id),
     observeEvidence(executor, market.id),
   ]);
+  // Un centre n'est actif qu'avec un responsable (contrainte economic_cost_center_active_owner) : créé et affecté sont deux constats distincts.
+  const activeRows = centerRows.filter(row => row.is_active !== false);
+  const awaitingOwner = centerRows.filter(row => row.is_active === false && canonicalCodes.includes(row.code)).map(row => row.code);
   let decision = null;
   try { decision = await policyService.evaluateMarketDecision(market.id); } catch (_) { decision = null; }
   let activationControl = null;
@@ -175,7 +187,7 @@ async function readEcoJourney(executor, market) {
   }
   return buildEcoJourney({
     lifecycleStatus: market.lifecycle_status,
-    centers: classifyCostCenters(centerRows, canonicalCodes, readiness.missing),
+    centers: { ...classifyCostCenters(activeRows, canonicalCodes, readiness.missing), awaiting_owner: awaitingOwner },
     policy, decision, historyCount: history.length, activationControl, validations, evidence,
   });
 }

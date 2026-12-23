@@ -10,6 +10,13 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Assistance métier interactive V44 — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Mandat propriétaire, lots A1 à A5. Branche `opus/v44-assistant-eco` pour A1.
+- **A1 :** le mode assistant se désactive (un redessin recochait la case), la pause est gardée par marché, « Me guider » conduit au geste natif, ECO.02 distingue centre à créer et centre sans responsable. ECO.02 joué en entier à l'écran pour CM sur clone local.
+- **À arbitrer :** sur un marché déjà ouvert, ECO.09 à ECO.11 restent « À faire » en permanence ; 12/12 est impossible.
+- **Prochaine action :** A2 (assistant commun) et A3 (Commande 360°).
+
 ## Boutique mobile : ajout au panier, retour, favoris — 23/12/2026 (Opus)
 
 **Responsable : Opus.** Branche `opus/boutique-ajout-mobile`. Défauts vus par le propriétaire sur son téléphone : la bulle conseiller prenait l'appui du « + », le compteur couvrait le prix, le retour était trop gros, la page Favoris vide n'expliquait rien. Corrigé et joué en Chromium mobile sur clone local ; vrai téléphone à confirmer après fusion.

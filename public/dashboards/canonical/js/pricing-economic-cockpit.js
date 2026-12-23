@@ -234,7 +234,7 @@
               initialize.disabled=true;
               try{await actions.initializeReferences();}catch(e){feedback.textContent=e.message||'Initialisation refusée.';}finally{initialize.disabled=false;}
             });
-            config.append(initialize,feedback);
+            initialize.dataset.ecoInitialize='';config.append(initialize,feedback);
           }
           if(typeof actions.configureReference==='function')config.append(createV7ReferenceForm(doc,model,null,'CENTER',actions));
           host.append(config);
@@ -1045,8 +1045,34 @@
     'ECO.11':['Réviser la politique de façon ciblée, après prévisualisation.','La prévisualisation n’enregistre rien ; seule la validation crée une version.'],
     'ECO.12':['Reprendre l’historique, les habilitations et le cloisonnement.','Lecture de l’historique conservé ; aucun rétro-datage.'],
   };
+  // Adaptateur ECO de l'assistant : geste natif, acteur et preuve attendue par étape. Aucune règle métier, aucune écriture.
+  const ECO_INIT={do:'Ouvrez « Configurer les centres », puis cliquez sur « Initialiser les centres, familles et postes ». Aucun montant n’est créé.',proof:'Les six centres apparaissent et l’étape passe à « Fait ».',tab:'centers',target:'[data-eco-initialize]',right:'reference'};
+  const ECO_REVIEW={tab:'overview',target:'[data-eco-policy-review] button',open:true};
+  function ecoGuidance(step,evidence,model,costCenters){
+    if(!step)return null;
+    const waiting=costCenters?.awaiting_owner||[],created=!(costCenters?.canonical_missing||[]).some(c=>!waiting.includes(c)),next=waiting.length&&created?(model?.centers||[]).find(c=>waiting.includes(c.code)):null;
+    const owner=next&&{do:'Ouvrez « Affecter le responsable » du centre « '+next.label+' », choisissez la personne et indiquez le motif. '+(waiting.length>1?'Il reste '+waiting.length+' centres à affecter : recommencez avec « Me guider ».':'C’est le dernier centre à affecter.'),
+      proof:'Chaque centre a un responsable et l’étape passe à « Fait ».',tab:'centers',target:'details[data-eco-open="responsible"] select',centerId:next.id,right:'reference'};
+    const form={tab:'overview',target:'[data-eco-current] form[data-eco-form]'};
+    const all={
+      'ECO.02':owner||ECO_INIT,
+      'ECO.03':!evidence?.posts?(owner||ECO_INIT):!evidence.budgeted_posts?{do:'Ouvrez un centre, puis un poste, et enregistrez au moins un budget.',proof:'Au moins un poste budgété est constaté ; vous pourrez alors valider l’étape.',tab:'centers',target:'[data-v7-centers]',right:'budget'}:{do:'Relisez les budgets, puis renseignez la validation motivée.',proof:'La validation est enregistrée et relue.',...form},
+      'ECO.04':{do:'Relisez le coefficient calculé et le coefficient appliqué, puis justifiez votre choix.',proof:'La validation est enregistrée et relue.',...form},
+      'ECO.05':{do:'Relisez le prix plancher, puis justifiez votre accord.',proof:'La validation est enregistrée et relue.',...form},
+      'ECO.06':{do:'Relisez la marge souhaitée, puis justifiez-la.',proof:'La validation est enregistrée et relue.',...form},
+      'ECO.07':{do:'Lancez la simulation dans la revue de la politique, puis validez ce que vous avez constaté.',proof:'La validation est enregistrée et relue.',...form},
+      'ECO.08':{do:'Ouvrez la revue de la politique économique et approuvez une version.',proof:'Une version approuvée apparaît.',...ECO_REVIEW},
+      'ECO.09':{do:step.status==='BLOCKED'?'Terminez d’abord les centres de coûts et l’approbation de la politique.':'Aucun geste ici. L’ouverture du marché relève de l’administration centrale.',proof:'Le contrôle serveur d’ouverture est satisfait.',actor:'Administration centrale'},
+      'ECO.10':{do:'Si un budget doit changer, ajustez-le dans le poste concerné. Sinon, rien à faire.',proof:'Le nouveau budget est daté et historisé.',tab:'centers',target:'[data-v7-centers]',right:'budget'},
+      'ECO.11':{do:'Si votre politique doit changer, ouvrez sa revue et enregistrez une nouvelle version. Sinon, rien à faire.',proof:'La nouvelle version apparaît dans l’historique.',...ECO_REVIEW},
+      'ECO.12':{do:'Aucun geste ici : l’historique commence avec la première politique approuvée.',proof:'Au moins une version est conservée.',...ECO_REVIEW},
+    };
+    const g=all[step.id];if(!g)return null;
+    const refused=Boolean(g.right)&&!canCost(model,g.right);
+    return {...g,actor:g.actor||(refused?'Une personne ayant le droit de modifier les coûts, ou l’administration centrale':'Vous'),available:Boolean(g.target)&&!refused};
+  }
   const ECO_TAB_LABEL={overview:'la vue d’ensemble',centers:'Centres de coûts',activity:'Activité',profit:'Rentabilité',invoices:'Refacturation marchés',rules:'Règles d’imputation'};
-  function createEcoJourney(doc,actions,navigate){
+  function createEcoJourney(doc,actions,navigate,model){
     const panel=el(doc,'section','kmc-v6-panel kmc-eco-journey');
     panel.dataset.ecoJourney='';
     const body=el(doc,'div','kmc-eco-pilot');panel.append(body);
@@ -1067,11 +1093,11 @@
       // 2. action courante : objectif, conséquence, formulaire au moment utile, action principale puis accès aux ateliers
       const cur=el(doc,'article','kmc-eco-current-action');
       if(current){
-        const g=ECO_GUIDE[current.id]||['',''];
+        const g=ECO_GUIDE[current.id]||['',''],help=ecoGuidance(current,journey.evidence,model,journey.cost_centers);
         cur.dataset.ecoCurrent=current.id;
         cur.append(el(doc,'p','kmc-eco-kicker',(picked?'Étape consultée · ':'Étape en cours · ')+(label[current.status]||current.status)),el(doc,'h5','',current.id+' · '+current.label));
         const dl=el(doc,'dl','kmc-eco-facts');
-        for(const [k,v] of [['Objectif',g[0]],['Conséquence',g[1]],['État constaté',current.detail||'—']]){if(v)dl.append(el(doc,'dt','',k),el(doc,'dd','',v));}
+        for(const [k,v] of [['Objectif',g[0]],['État constaté',current.detail||'—'],...(current.status==='DONE'||current.status==='LATER'||!help?[]:[['À faire',help.do],['Qui',help.actor],['Résultat attendu',help.proof]]),['Conséquence',g[1]]]){if(v)dl.append(el(doc,'dt','',k),el(doc,'dd','',v));}
         cur.append(dl);
         if(typeof actions.recordEcoValidation==='function'&&ECO_VALIDATION_KEY[current.id]&&(current.status==='TODO'||picked))cur.append(createEcoValidationForm(doc,current,journey.evidence,actions,reload,{open:true}));
         const links=el(doc,'div','kmc-eco-actions');
@@ -1142,7 +1168,7 @@
     function render(){
       for(const [key,btn] of tabs)btn.setAttribute('aria-pressed',String(key===active));
       content.replaceChildren();
-      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select));if(actions?.loadLocalOffer)content.append(createLocalOfferPanel(doc,actions));content.append(createV13Overview(doc,model,select,{compact:true}));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
+      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select,model));if(actions?.loadLocalOffer)content.append(createLocalOfferPanel(doc,actions));content.append(createV13Overview(doc,model,select,{compact:true}));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
       else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
       else if(active==='activity'){
         if(model.scope==='GROUP'&&model.hubActivity){
@@ -1181,17 +1207,22 @@
     if(assisted)shell.append(content);else shell.append(nav,content);
     render();
     if(!assisted)return shell;
-    return createEcoAssistant(doc,shell,{nav,actions,share,active:()=>active,select,rerender:render});
+    return createEcoAssistant(doc,shell,{nav,actions,share,active:()=>active,select,rerender:render,model});
   }
 
   // Mode assistant ECO KM : même atelier natif, file ECO.01-12 à gauche et zone de validation permanente. La validation passe par
   // le formulaire natif (POST /eco-validations) ; ici aucune règle métier, aucune écriture propre, aucune simulation.
-  const ECO_QUEUE_LABEL={'ECO.01':'Structure économique','ECO.02':'Responsabilités','ECO.03':'Budgets et charges','ECO.04':'Coefficient économique','ECO.05':'Prix plancher','ECO.06':'Marge souhaitée','ECO.07':'Simulation','ECO.08':'Approbation','ECO.09':'Ouverture','ECO.10':'Ajustements','ECO.11':'Révision','ECO.12':'Historique'};
+  const ECO_QUEUE_LABEL={'ECO.01':'Diagnostic','ECO.02':'Centres et responsables','ECO.03':'Budgets et charges','ECO.04':'Coefficient économique','ECO.05':'Prix plancher','ECO.06':'Marge souhaitée','ECO.07':'Simulation','ECO.08':'Approbation','ECO.09':'Ouverture','ECO.10':'Ajustements','ECO.11':'Révision','ECO.12':'Historique'};
   const ECO_ASSIST_KEY='kmc.eco.assistant';
   function readAssistMode(doc){try{return doc.defaultView.localStorage.getItem(ECO_ASSIST_KEY)!=='off';}catch(e){return true;}}
   function writeAssistMode(doc,on){try{doc.defaultView.localStorage.setItem(ECO_ASSIST_KEY,on?'on':'off');}catch(e){}}
-  function createEcoAssistant(doc,shell,{nav,actions,share,active,select,rerender}){
+  // La pause est propre au marché et survit à l'actualisation ; l'étape, elle, vient toujours du serveur.
+  const pauseKey=st=>ECO_ASSIST_KEY+'.pause.'+(st.market||'');
+  function readAssistPause(doc,st){try{return doc.defaultView.localStorage.getItem(pauseKey(st))==='1';}catch(e){return false;}}
+  function writeAssistPause(doc,st){try{if(st.paused)doc.defaultView.localStorage.setItem(pauseKey(st),'1');else doc.defaultView.localStorage.removeItem(pauseKey(st));}catch(e){}}
+  function createEcoAssistant(doc,shell,{nav,actions,share,active,select,rerender,model}){
     const st=actions.assistState;
+    if(st.paused===undefined)st.paused=readAssistPause(doc,st);
     let journey=null,on=readAssistMode(doc);
     const root=el(doc,'section','kmc-eco-assist');root.dataset.ecoAssist='';
     const bar=el(doc,'header','kmc-eco-assist-bar');
@@ -1209,7 +1240,7 @@
     const label={DONE:'Fait',TODO:'À faire',BLOCKED:'Bloqué',LATER:'Après ouverture'};
     function paint(){
       root.dataset.ecoAssistMode=on?'on':'off';root.className='kmc-eco-assist'+(on?'':' is-free');
-      toggle.checked=on;queue.hidden=!on;foot.hidden=!on;
+      queue.hidden=!on;foot.hidden=!on;
       back.hidden=!(on&&(active()!=='overview'||(st.selected&&st.selected!==firstOpen()?.id)));
       if(!on)return;
       const steps=stepsOf(),cur=target(),total=steps.length||12,done=steps.filter(x=>x.status==='DONE').length;
@@ -1234,7 +1265,7 @@
       if(cur&&cur.detail)info.append(el(doc,'small','',' '+cur.detail));
       const actionsBox=el(doc,'div','kmc-eco-validation-actions');
       const pause=el(doc,'button','kmc-v7-action',st.paused?'Reprendre':'Pause');pause.type='button';pause.dataset.ecoPause='';
-      pause.addEventListener('click',()=>{st.paused=!st.paused;paint();});
+      pause.addEventListener('click',()=>{st.paused=!st.paused;writeAssistPause(doc,st);paint();});
       const ok=el(doc,'button','kmc-v7-action is-primary kmc-eco-validate','Valider l’étape');ok.type='button';ok.dataset.ecoValidate='';
       ok.disabled=!canValidate||st.paused;
       ok.addEventListener('click',()=>{
@@ -1244,12 +1275,34 @@
         const d=form.closest('details');if(d)d.open=true;
         if(typeof form.requestSubmit==='function')form.requestSubmit();else form.dispatchEvent(new doc.defaultView.Event('submit',{cancelable:true,bubbles:true}));
       });
-      actionsBox.append(pause,ok);foot.append(info,actionsBox);
+      const help=cur&&cur.status!=='DONE'&&cur.status!=='LATER'?ecoGuidance(cur,journey?.evidence,model,journey?.cost_centers):null;
+      const guide=el(doc,'button','kmc-v7-action'+(canValidate?'':' is-primary'),'Me guider');guide.type='button';guide.dataset.ecoGuide='';guide.disabled=Boolean(st.paused);
+      guide.addEventListener('click',()=>guideTo(help));
+      actionsBox.append(pause);if(help?.available)actionsBox.append(guide);if(canValidate)actionsBox.append(ok);
+      foot.append(info,actionsBox);
+    }
+    // Conduit au contrôle natif et le met en évidence ; le geste reste celui de la personne.
+    function guideTo(help){
+      if(!help?.target)return;
+      if(help.centerId&&actions.centerState&&actions.centerState.centerId!==help.centerId){Object.assign(actions.centerState,{centerId:help.centerId,familyId:null,postId:null});select(help.tab);}
+      else if(active()!==help.tab)select(help.tab);
+      let tries=0;
+      const show=()=>{
+        const node=root.querySelector(help.target);
+        if(!node){if(tries++<20&&root.isConnected)doc.defaultView.setTimeout(show,150);return;}
+        for(let d=node.closest('details');d;d=d.parentElement?.closest('details'))d.open=true;
+        if(help.open&&node.getAttribute('aria-expanded')==='false')node.click();
+        root.querySelectorAll('.is-guided').forEach(n=>n.classList.remove('is-guided'));
+        node.classList.add('is-guided');node.scrollIntoView?.({block:'center'});
+        (node.matches('button,input,select')?node:node.querySelector('input,select,button'))?.focus?.({preventScroll:true});
+      };
+      show();
     }
     toggle.addEventListener('change',()=>{on=toggle.checked;writeAssistMode(doc,on);paint();});
     back.addEventListener('click',()=>{st.selected=null;if(active()==='overview')rerender();else select('overview');paint();});
     share.onJourney=()=>{journey=share.journey;paint();};
     if(share.journey){journey=share.journey;}
+    else Promise.resolve().then(()=>actions.loadEcoJourney()).catch(()=>{});
     root.addEventListener('click',()=>{Promise.resolve().then(paint);});
     paint();return root;
   }
@@ -1274,7 +1327,7 @@
     let generation=0, active=['invoices','activity'].includes(options.initialTab)?options.initialTab:'overview', disposed=false, currentModel=null;
     const context={...options,requestedMarket:options.requestedMarket||null};
     const centerState={centerId:null,familyId:null,postId:null};
-    const assistState={selected:null,paused:false,focusForm:false};
+    const assistState={selected:null,focusForm:false,market:options.requestedMarket||''};
     let showHubActivity=options.initialHubActivity===true;
     async function refresh(periodStart=initialPeriod){
       if(disposed)return false;
@@ -1337,7 +1390,7 @@
         };
         if(model.preparationOnly){
           content.append(el(doc,'p','kmc-workspace-note','Configuration des référentiels et budgets prévisionnels. Charges constatées et engagements restent fermés avant activation.'));
-          if(actions.loadEcoJourney)content.append(createEcoJourney(doc,actions,key=>{active=key;}));
+          if(actions.loadEcoJourney)content.append(createEcoJourney(doc,actions,key=>{active=key;},model));
           content.append(createV7CostCenters(doc,model,actions));
           if(actions.mountDecisionReview)content.append(createDecisionReview(doc,actions));
         }else content.append(createV7V6Tabs(doc,model,active,key=>{active=key;},actions));
