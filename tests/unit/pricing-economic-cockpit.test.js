@@ -572,3 +572,17 @@ test('mode assistant ECO : file ECO.01-12, zone de validation, préférence mém
   const dflt=createV7V6Tabs(fresh,activityModel,'overview',null,actions);await new Promise(r=>setTimeout(r,0));expect(all(dflt).filter(x=>x.dataset&&'ecoAssist' in x.dataset)[0].dataset.ecoAssistMode).toBe('on');
   const plain=createV7V6Tabs(d,activityModel,'overview',null,{});expect(all(plain).filter(x=>x.dataset&&'ecoAssist' in x.dataset)).toHaveLength(0);
 });
+
+test('mode assistant ECO : un redessin entre le clic et le changement ne recoche pas la case',async()=>{
+  const store={};const d={createElement:node,defaultView:{localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;},removeItem:k=>{delete store[k];}}}};
+  const actions={assist:true,assistState:{selected:null,market:'CM'},loadEcoJourney:async()=>({steps:[{id:'ECO.02',label:'Centres',status:'TODO',tab:'centers'}],progress:{done:0,total:1},availability:{},cost_centers:{canonical_missing:['LOG'],awaiting_owner:['LOG']}})};
+  const view=createV7V6Tabs(d,{...activityModel,costCapabilities:{reference:true},centers:[{id:'c1',code:'LOG',label:'Logistique'}]},'overview',null,actions);
+  await new Promise(r=>setTimeout(r,0));
+  const one=a=>all(view).find(x=>x.dataset&&a in x.dataset);
+  // Étape sans validation possible : « Me guider » remplace un bouton grisé, et nomme le centre à affecter.
+  expect(one('ecoValidate')).toBeUndefined();expect(one('ecoGuide')).toBeTruthy();
+  expect(texts(view).join(' ')).toMatch(/Affecter le responsable.*Logistique/);
+  one('ecoPause').click();expect(store['kmc.eco.assistant.pause.CM']).toBe('1');
+  const toggle=one('ecoAssistToggle');toggle.checked=false;one('ecoPause').click();
+  expect(toggle.checked).toBe(false);toggle.change();expect(one('ecoAssist').dataset.ecoAssistMode).toBe('off');
+});
