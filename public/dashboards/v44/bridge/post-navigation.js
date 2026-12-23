@@ -213,6 +213,8 @@
         view:target&&allowed.has(target[0])?target[1]:null};
     }).filter(entry=>role==='agent_transitaire'?['post','history'].includes(entry.id):role!=='agent_hub'||entry.id!=='operations');
   }
+  // Preserve user disclosure choices across render cycles without persisting grants.
+  const sidebarGroupState = new Map();
   // One authenticated workspace: the sidebar calls the existing navigation
   // function, without changing its authorization or constructing new routes.
   function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
@@ -226,10 +228,20 @@
     const heading = doc.createElement('div');
     heading.className = 'v44-post-sidebar-title';
     heading.textContent = postNames[role] || 'Poste métier';
+    heading.dataset.v44SidebarIdentity = '';
+    if (['admin','market_operator'].includes(role)) {
+      const currentMarket = contract.market?.();
+      if (typeof currentMarket === 'string' && /^[A-Z]{2}$/.test(currentMarket)) {
+        const scope = doc.createElement('span');
+        scope.dataset.v44SidebarMarket = '';
+        scope.textContent = 'Marché ' + currentMarket;
+        heading.append(scope);
+      }
+    }
     const mainMenu = doc.createElement('div');
     mainMenu.dataset.v44MockMenu='';
     mainMenu.setAttribute('role','navigation');
-    mainMenu.setAttribute('aria-label','Menu du mock');
+    mainMenu.setAttribute('aria-label','Navigation métier');
     const status = doc.createElement('p');
     status.dataset.v44MockMenuStatus='';
     status.setAttribute('role','status');
@@ -281,17 +293,21 @@
           }
         }
         if (!controls.length) continue;
-        const section=doc.createElement('div');
+        const section=doc.createElement('details');
         section.dataset.v44DirectionGroup=group.id;
-        section.setAttribute('role','group');
         section.setAttribute('aria-label',group.label);
-        if (controls.length>1) {
-          const caption=doc.createElement('div');
-          caption.className='v44-post-sidebar-title';
-          caption.textContent=group.label;
-          section.append(caption);
-        }
-        section.append(...controls);
+        const stateKey=role+':'+group.id;
+        const isCurrent=controls.some(control=>control.hasAttribute('aria-current'));
+        section.open=isCurrent || sidebarGroupState.get(stateKey)!==false;
+        const caption=doc.createElement('summary');
+        caption.className='v44-post-sidebar-title';
+        caption.textContent=group.label;
+        section.append(caption);
+        const links=doc.createElement('div');
+        links.dataset.v44DirectionLinks='';
+        links.append(...controls);
+        section.append(links);
+        section.addEventListener('toggle',()=>sidebarGroupState.set(stateKey,section.open));
         mainMenu.append(section);
       }
       const recipe=guidedRecipeUrl(role,destinations,contract.caps,contract.market?.());
@@ -301,7 +317,7 @@
         const section=doc.createElement('div');
         section.dataset.v44PartnerJourneys='';
         section.setAttribute('role','group');section.setAttribute('aria-label','Découvrir Komerce');
-        const caption=doc.createElement('div');caption.className='v44-post-sidebar-title';caption.textContent='Découvrir Komerce';
+        const caption=doc.createElement('div');caption.className='v44-post-sidebar-title';caption.textContent='PARCOURS GUIDÉS';
         section.append(caption);
         // Commande 360: a single starting point for the market, ECO, native
         // checkout and the Local/Hub chain. Reuses the same server-authorized
@@ -310,21 +326,31 @@
         order360.dataset.v44Order360='';
         order360.href='/dashboards/v44/bridge/commande-360.html';
         order360.target='_blank';order360.rel='noopener';
-        order360.textContent='Parcours Commande 360° · du marché au retrait ↗';
+        order360.textContent='Commande 360° — Démarrer le parcours';
         section.append(order360);
+        const hint=doc.createElement('small');
+        hint.dataset.v44Order360Hint='';
+        hint.textContent='Marché → ECO → Boutique → Local / Hub → Retrait';
+        section.append(hint);
+        const more=doc.createElement('details');
+        more.dataset.v44SidebarGuides='';
+        const moreLabel=doc.createElement('summary');
+        moreLabel.textContent='Autres parcours de découverte';
+        more.append(moreLabel);
         if (role==='market_operator' && contract.openAssistant) {
           const play=doc.createElement('button');
           play.type='button';play.dataset.v44PlayRecipe='';play.textContent='Jouer ma recette';
           play.addEventListener('click',()=>contract.openAssistant());
-          section.append(play);
+          more.append(play);
         }
         for (const [id,text] of partnerJourneys) {
           const link=doc.createElement('a');
           link.dataset.v44GuidedRecipe=id;
           link.href=recipe.replace('parcours=postes','parcours='+id);link.target='_blank';link.rel='noopener';
           link.textContent=text+' ↗';
-          section.append(link);
+          more.append(link);
         }
+        section.append(more);
         // Right after the first group: visible without scrolling the menu.
         if(mainMenu.firstElementChild)mainMenu.firstElementChild.after(section);else mainMenu.append(section);
       }
