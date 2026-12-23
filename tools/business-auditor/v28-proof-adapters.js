@@ -170,7 +170,7 @@ async function physicalProof(env,options={},deps={}){
     !Array.isArray(plan.selected)||plan.selected.length<1||
     plan.selected.length>4||
     plan.selected.some(x=>{
-     const registered=[...REGISTRY,...DURABLE_REGISTRY].find(c=>c.id===x.id);
+     const registered=[...REGISTRY,...DURABLE_REGISTRY,...REASSIGN_REGISTRY].find(c=>c.id===x.id);
      return !registered||registered.domain!==x.domain||
        registered.mode!==x.mode||registered.fixture!==x.fixture||
        registered.expect!==x.expect||!x.ownerEvidence||
