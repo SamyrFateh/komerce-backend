@@ -57,33 +57,26 @@ test('chaque script chargé par la page est réellement servi par le garde stati
 });
 
 describe('moteur du parcours guidé',()=>{
- const order=(status,paid,extra={})=>({order:{reference:'CM-CM01-AAA100',status,payment:{status:paid?'paid':'pending'},market:{code:'CM'}},summary:{quantity:2,items_assigned:0},parcels:[],scans:[],purchasing:{purchase_orders:[]},...extra});
- const at=(circuit,dossier,relays=1,products=3)=>J.evaluate(circuit,J.factsOf({relays,products,dossier}));
+ const order=(facts={},over={})=>({reference:'CM-CM01-AAA100',market:{code:'CM'},circuit:'hub',status:'ordered',payment_status:'paid',facts:{local_units:0,import_units:2,...facts},...over});
+ const at=(circuit,journey,relays=1,products=3)=>J.evaluate(circuit,J.factsOf({relays,products,journey}));
  test('sans relais ni commande, la première action est la préparation puis la boutique',()=>{
   expect(at('hub',null,0).current.id).toBe('relais');expect(at('hub',null,1,0).current.id).toBe('prix');expect(at('hub',null).current.id).toBe('boutique');
  });
- test('chaque avancée vient du dossier réel',()=>{
-  expect(at('hub',order('pending',false)).current.id).toBe('encaisser');
-  expect(at('hub',order('ordered',true)).current.id).toBe('achats');
-  const po=status=>order('ordered',true,{purchasing:{purchase_orders:[{status}]}});
-  expect(at('hub',po('draft')).current).toMatchObject({id:'visa',state:'UNSEEN'});
-  expect(at('hub',po('confirmed')).current.id).toBe('reglement');
-  expect(at('hub',po('hub_received')).current.id).toBe('kombox');
-  const gone=order('shipped',true,{purchasing:{purchase_orders:[{status:'hub_received'}]},parcels:[{status:'shipped',shipped_at:'x'}],summary:{quantity:2,items_assigned:2}});
-  expect(at('hub',gone).current.id).toBe('transport');
+ test('import : chaque avancée est constatée, une à une',()=>{
+  const facts={},path=[];const next=(patch,over)=>{Object.assign(facts,patch);const v=at('hub',order(facts,over));path.push(v.current?.id||'fin');expect(v.steps.some(s=>s.state==='PASSED')).toBe(false);};
+  next({},{payment_status:'pending'});next({});next({purchase_orders:2});next({committed:2});next({confirmed:2});next({settled:2});next({received:1});next({received:2});next({packed_units:2});next({stage:'hub_ready'});
+  next({stage:'handed_over'});next({stage:'customs_released'});next({stage:'local_delivery'});next({stage:'relay_received',import_received:2});next({},{status:'collected'});
+  expect(path).toEqual(['encaisser','achats','visa','fournisseur','reglement','reception','reception','kombox','depart','depart','transport','douane','relais-reception','remise','fin']);
  });
- test('un contrôle invisible n’est jamais dit constaté : il est franchi par la suite',()=>{
-  const s=at('hub',order('collected',true));expect(s.finished).toBe(true);
-  expect(s.steps.find(x=>x.id==='visa').state).toBe('PASSED');expect(J.LABEL.PASSED).not.toBe(J.LABEL.DONE);
+ test('mixte : deux branches ouvertes sans ordre imposé, la remise attend les deux',()=>{
+  const base={local_units:1,import_units:1},open=at('mixte',order(base));expect([open.current.id,open.parallel.id]).toEqual(['preparation','achats']);
+  const local=at('mixte',order({...base,local_received:1}));expect([local.current.id,local.parallel]).toEqual(['achats',null]);
+  const imported=at('mixte',order({...base,purchase_orders:1,committed:1,confirmed:1,settled:1,received:1,packed_units:1,stage:'relay_received',import_received:1}));expect(imported.current.id).toBe('preparation');
  });
- test('mixte : deux branches ouvertes, sans ordre imposé, puis réunion',()=>{
-  const open=at('mixte',order('ordered',true));expect(open.current.id).toBe('preparation');expect(open.parallel.id).toBe('achats');
-  const localReady=order('available',true,{parcels:[{status:'available'}],summary:{quantity:2,items_assigned:1}});
-  const s=at('mixte',localReady);expect(s.current.id).toBe('achats');expect(s.steps.find(x=>x.id==='reunir').state).toBe('TODO');
- });
- test('commande annulée signalée, circuit local avec achats signalé',()=>{
-  expect(at('hub',order('cancelled',true)).closed).toBe('cancelled');
-  expect(at('local',order('ordered',true,{purchasing:{purchase_orders:[{status:'draft'}]}})).mismatch).toBe(true);
+ test('commande annulée signalée',()=>expect(at('hub',order({},{status:'cancelled'})).closed).toBe('cancelled'));
+ test('le circuit réel de la commande remplace celui qui avait été choisi',async()=>{
+  const state={market:'CM',circuit:'hub',reference:'CM-CM01-AAA100'},fetcher=async url=>({ok:true,json:async()=>url.includes('/guided-journey/')?order({local_units:1,import_units:0},{circuit:'local'}):{relais:[{}],total:1}});
+  const v=await J.load(fetcher,state,{role:'admin'});expect(state.circuit).toBe('local');expect(v.total).toBe(6);
  });
  test('contexte cloisonné par personne et par marché',()=>{
   const data={},storage={getItem:k=>data[k]??null,setItem:(k,v)=>{data[k]=v;}},caps={role:'market_operator',markets:[{market_code:'CM',capabilities:['operations.read']}]};
@@ -94,8 +87,14 @@ describe('moteur du parcours guidé',()=>{
   expect(J.clean({market:'CM',circuit:'hub',reference:'KM-RM01-X100'},caps).reference).toBe('');
  });
  test('une commande d’un autre marché est refusée à la lecture',async()=>{
-  const fetcher=async url=>({ok:true,json:async()=>url.includes('/entities/orders/')?{...order('pending',false),order:{reference:'CM-CM01-AAA100',market:{code:'CG'}}}:{relais:[{}],total:1}});
+  const fetcher=async url=>({ok:true,json:async()=>url.includes('/guided-journey/')?order({},{market:{code:'CG'}}):{relais:[{}],total:1}});
   await expect(J.load(fetcher,{market:'CM',circuit:'hub',reference:'CM-CM01-AAA100'})).rejects.toThrow('n’appartient pas au marché');
+ });
+ test('un agent suit la commande mais n’est guidé que sur ses propres gestes',()=>{
+  const caps={role:'agent_relais',markets:[{market_code:'CM',capabilities:[]}]},steps=J.steps('hub');
+  expect(J.eligible(caps,'CM')).toBe(true);expect(J.eligible(caps,'CG')).toBe(false);expect(J.eligible({...caps,role:'client'},'CM')).toBe(false);
+  expect(steps.filter(s=>J.mine(s,caps)).map(s=>s.id)).toEqual(['encaisser','relais-reception','remise']);
+  expect(steps.filter(s=>J.mine(s,{role:'agent_transitaire'})).map(s=>s.id)).toEqual(['transport']);
  });
  test('aucun lien vers un écran que la session n’ouvre pas',()=>{
   expect(J.urlOf({page:'hub'},{market:'CM'},{destinations:['orders']})).toBe('');

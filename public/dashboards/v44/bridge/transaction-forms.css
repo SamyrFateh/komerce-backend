@@ -1534,3 +1534,4 @@ body.v44-post-shell > header select { min-height:40px; }
 @media(max-width:899px){[data-v44-guide]:not(.is-small){flex-direction:column;align-items:stretch;gap:8px;padding:10px 14px}.v44-guide-actions{justify-content:flex-start}}
 body.v44-guide-open{padding-bottom:88px}
 @media(max-width:599px){ [data-v44-guide] .v44-guide-todo,[data-v44-guide] .v44-guide-pause{display:none} [data-v44-guide]:not(.is-small) :is(button,a){flex:1 1 auto;padding:0 10px;font-size:13px} }
+.v44-guide-how{margin:6px 0 0;padding-left:20px}.v44-guide-how li{margin:3px 0}

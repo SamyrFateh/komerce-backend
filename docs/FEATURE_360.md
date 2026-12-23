@@ -1887,6 +1887,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 - [object Object]
 - [object Object]
 - [object Object]
+- [object Object]
 - annulation libre et 100% avant ordered (plancher 24h) ; commande ferme des ordered — demande wallet-only ensuite (DOCTRINE_ANNULATION)
 - le badge Remboursable/Ferme du suivi EST le contrat : il ne dit jamais autre chose que ce que le code fait
 - [object Object]
@@ -1904,7 +1905,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Owns** : `customs_history`, `disputes`, `order_checkout_idempotency`, `order_comments`, `order_delivery_waves`, `order_item_cost_imputations`, `order_items`, `order_reference_unit_labels`, `order_reference_unit_receipts`, `order_reference_units`, `order_reference_v2_cursors`, `order_status_history`, `orders`, `pickup_client_session_items`, `pickup_client_sessions`, `recipients`, `relay_return_compensations`, `sms_log`
 **Writes (not owner)** : `scans` (writer-not-owner)
 
-**Exposes** : 30 internal API(s), 42 HTTP interface(s)
+**Exposes** : 30 internal API(s), 43 HTTP interface(s)
   - `appendOrderNote` (services/order-mutation-service.js) — resolved
   - `backfillRoutingFields` (services/order-mutation-service.js) — resolved
   - `checkoutCart` (public/boutique/js/b-checkout.js) — resolved
@@ -1930,12 +1931,12 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 140 fichier(s) déclaré(s), boutique: 20 fichier(s)
+**Implementation** : 142 fichier(s) déclaré(s), boutique: 20 fichier(s)
   - boutique : 3
   - ci : 11
   - migrations : 3
-  - routes : 11
-  - services : 36
+  - routes : 12
+  - services : 37
   - tests : 75
   - utils : 1
 

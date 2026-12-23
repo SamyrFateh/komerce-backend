@@ -91,12 +91,14 @@ function buildEcoJourney({ lifecycleStatus, centers, policy, decision, historyCo
   status['ECO.10'] = opened ? ['TODO', 'Ajustements ciblés disponibles dans les ateliers.'] : ['LATER', 'Après ouverture.'];
   status['ECO.11'] = opened ? ['TODO', 'Nouvelle version uniquement si la doctrine change.'] : ['LATER', 'Après ouverture.'];
   status['ECO.12'] = historyCount > 0 ? ['DONE', `${historyCount} version(s) conservée(s) dans l’historique.`] : ['TODO', 'Aucune version historisée.'];
-  const steps = STEPS.map(([id, label, tab]) => ({ id, label, tab, status: status[id][0], detail: status[id][1], ...(proofs[id] !== undefined ? { proof: proofs[id] } : {}) }));
-  const next = steps.find(step => step.status === 'TODO' || step.status === 'BLOCKED');
+  // Marché déjà ouvert : ces étapes ne servent qu'en cas de besoin et ne retiennent plus la progression.
+  const optional = id => opened && ['ECO.09', 'ECO.10', 'ECO.11'].includes(id);
+  const steps = STEPS.map(([id, label, tab]) => ({ id, label, tab, status: status[id][0], detail: status[id][1], ...(optional(id) ? { optional: true } : {}), ...(proofs[id] !== undefined ? { proof: proofs[id] } : {}) }));
+  const next = steps.find(step => !step.optional && (step.status === 'TODO' || step.status === 'BLOCKED'));
   const decisional = ['COVERED', 'UNCOVERED'].includes(decision?.decision_status);
   return {
     steps,
-    progress: { done: steps.filter(step => step.status === 'DONE').length, total: steps.length },
+    progress: { done: steps.filter(step => !step.optional && step.status === 'DONE').length, total: steps.filter(step => !step.optional).length },
     next_action: next ? { step: next.id, tab: next.tab, label: next.label, detail: next.detail } : null,
     // Trois notions distinctes, jamais confondues.
     availability: {

@@ -29384,6 +29384,10 @@
           "statement": "les détails, historiques et colis d’une commande sont lus uniquement par son client, un agent du relais lié, un agent Hub central ou un market_operator délégué à operations.read ; les autres lectures échouent sans divulgation",
           "test": "tests/unit/order-read-authorization.test.js"
         },
+        {
+          "statement": "la recette guidée lit d’une commande des comptes et des étapes seulement, sans client ni montant, sous la règle de lecture existante ; le transitaire ne lit que ce qui lui a été remis ; tout refus répond « introuvable »",
+          "test": "tests/unit/guided-journey-facts-service.test.js"
+        },
         "annulation libre et 100% avant ordered (plancher 24h) ; commande ferme des ordered — demande wallet-only ensuite (DOCTRINE_ANNULATION)",
         "le badge Remboursable/Ferme du suivi EST le contrat : il ne dit jamais autre chose que ce que le code fait",
         {
@@ -29528,7 +29532,7 @@
             ]
           },
           "routes": {
-            "count": 11,
+            "count": 12,
             "files": [
               {
                 "declared": "routes/admin/delete-order-cascade.js",
@@ -29538,6 +29542,11 @@
               {
                 "declared": "routes/admin/orders.js",
                 "resolvedPath": "routes/admin/orders.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "routes/guided-journey.js",
+                "resolvedPath": "routes/guided-journey.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -29588,7 +29597,7 @@
             ]
           },
           "services": {
-            "count": 36,
+            "count": 37,
             "files": [
               {
                 "declared": "services/admin-order-refund.js",
@@ -29623,6 +29632,11 @@
               {
                 "declared": "services/g6-hub-recipe-closure.js",
                 "resolvedPath": "services/g6-hub-recipe-closure.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/guided-journey-facts-service.js",
+                "resolvedPath": "services/guided-journey-facts-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -30163,7 +30177,7 @@
             ]
           }
         },
-        "totalFiles": 140,
+        "totalFiles": 142,
         "boutiqueManifest": "orders-client",
         "boutiqueFiles": {
           "count": 20,
@@ -30997,7 +31011,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 42
+          "count": 43
         }
       },
       "businessDependencies": [

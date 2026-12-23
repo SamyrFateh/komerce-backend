@@ -371,6 +371,12 @@
         const controls = group.keys.map(key => button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
         wrapGroup(group.id, group.label, controls);
       }
+      // Agents d'exécution : suivre la commande qu'on leur confie. La lecture de chaque commande reste décidée par le serveur.
+      if(['agent_hub','agent_relais','agent_transitaire'].includes(role)&&(contract.caps?.markets||[]).length){
+        const section=doc.createElement('div');section.dataset.v44PartnerJourneys='';
+        const link=doc.createElement('a');link.dataset.v44Order360='';link.href='/dashboards/v44/bridge/commande-360.html';link.textContent='Commande 360°';
+        section.append(link);mainMenu.prepend(section);
+      }
       sidebar.append(heading,mainMenu,status);
     }
     nav.replaceChildren(sidebar);

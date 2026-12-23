@@ -520,6 +520,7 @@ const KNOWN_RESPONSES = {
 
   "/api/markets/{marketCode}/local-stock/{productId}/exposure": { put: { fields: ["success","stock"], source: 'route-read' } },
   "/api/markets/{marketCode}/local-stock": { get: { fields: ["market","stock","relais","can_manage"], source: 'route-read' } },
+  "/api/guided-journey/orders/{reference}": { get: { fields: ["reference","market","circuit","status","payment_status","facts"], source: 'service-read' } },
   "/api/markets/{marketCode}/local-stock/products": { get: { fields: ["market","products","more"], source: 'route-read' } },
   // FX observations: routes/admin-finance-config.js and admin-finance-config.test.js.
   '/api/admin/finance-config/fx-observations': {

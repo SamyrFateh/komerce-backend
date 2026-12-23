@@ -22,7 +22,7 @@ async function begin(next,direct){
 }
 async function refresh(manual){
  if(busy)return;busy=true;fail('');const mine=++run,before=view?.current?.id;draw('Lecture en cours…');
- try{const got=await J.load(fetcher,state);if(mine!==run)return;view=got;const c=view.current;
+ try{const got=await J.load(fetcher,state,caps);if(mine!==run)return;view=got;const c=view.current;
   busy=false;draw(!manual?'':c?.id===before?(c?.state==='UNSEEN'?J.UNSEEN:'Pas encore constaté par Komerce.'):'Étape constatée. On continue.');
  }catch(e){if(mine===run){busy=false;fail(e);draw('');}}finally{busy=false;}
 }
@@ -40,15 +40,14 @@ function draw(message){
  if(!view){el('p',message||'',card).setAttribute('role','status');if(!busy)button('Réessayer',card,'',()=>refresh(false));return;}
  const c=view.current,note=()=>{const n=el('p',message,card,'muted');n.setAttribute('role','status');n.style.marginTop='14px';};
  if(view.closed){el('h2','Commande annulée ou remboursée',card);el('p','Le parcours s’arrête ici. Démarrez une nouvelle recette.',card);return;}
- const wrong=box=>{if(view.mismatch)el('p','Cette commande contient des achats fournisseurs : elle relève du circuit Import / Hub ou Mixte.',box);};
- if(!c){el('h2','La commande est remise',card);wrong(card);el('p','Chaque étape visible a été constatée dans le dossier réel. Il reste à vérifier que le SAV propose bien les articles, sans créer de demande.',card);
+ if(!c){el('h2','La commande est remise',card);el('p','Chaque étape a été relue dans la commande réelle. Il reste à vérifier que le SAV propose bien les articles, sans créer de demande.',card);
   const a=el('div',null,card,'actions'),sav=J.urlOf({page:'relay'},state,caps);if(sav){const l=el('a','Ouvrir le relais',a,'button');l.href=sav;}button('Nouvelle recette',a,'primary',()=>{$('start').focus();home();});return;}
- el('div','Étape '+(view.steps.indexOf(c)+1)+' sur '+view.total+' · '+c.actor,card,'muted');const h=el('h2',c.title,card);h.tabIndex=-1;el('p',c.todo,card);
+ el('div','Étape '+(view.steps.indexOf(c)+1)+' sur '+view.total+' · '+c.actor,card,'muted');const h=el('h2',c.title,card);h.tabIndex=-1;const turn=J.mine(c,caps);el('p',turn?c.todo:'Cette étape revient à : '+c.actor+'. Vous pourrez continuer dès qu’elle sera constatée.',card);
  const now=el('div',null,card,'now');el('p',c.state==='UNSEEN'?J.UNSEEN:'Constat : '+(c.now?.(view.facts)||'pas encore constaté.'),now);
- wrong(now);
- const actions=el('div',null,card,'actions'),url=J.urlOf(c,state,caps);
+ if(turn){const list=el('ol',null,card,'how');for(const line of c.how)el('li',line,list);}
+ const actions=el('div',null,card,'actions'),url=turn?J.urlOf(c,state,caps):'';
  if(url){const open=el('a',c.page==='boutique'?'Ouvrir la boutique':'Ouvrir l’écran',actions,'button primary');open.href=url;if(c.page==='boutique'){open.target='_blank';open.rel='noopener';}}
- else el('p','Votre compte n’ouvre pas cet écran. Cette étape revient à : '+c.actor+'.',card);
+ else if(turn)el('p','Votre compte n’ouvre pas cet écran.',card);
  if(c.id==='boutique'){
   const form=el('form',null,card),label=el('label','Référence de la commande',form,'field'),input=el('input',null,label);input.id='orderRef';input.setAttribute('list','recent');input.maxLength=80;input.autocomplete='off';input.placeholder=state.market+'-…';form.style.marginTop='18px';
   const ok=el('button','Associer cette commande',form);ok.type='submit';ok.style.marginTop='10px';ok.disabled=busy;void recent();
@@ -69,6 +68,8 @@ async function init(){
  fail('');$('retry').hidden=true;
  try{caps=await J.json(fetcher,'/api/market-delegation/session/capabilities');const codes=J.markets(caps);
   if(!codes.length)throw Error('Aucun marché ouvert à la recette guidée avec votre compte.');
+  // Un agent suit une commande qu'on lui confie ; il ne démarre pas de recette de marché.
+  const agent=J.AGENTS.includes(caps.role);for(const x of ['start','circuits'])$(x).hidden=agent;if(agent)$('followBox').open=true;
   const query=new URLSearchParams(location.search),asked=query.get('market');if(asked&&!codes.includes(asked))throw Error('Ce marché n’est pas ouvert à votre compte.');
   box=J.store(await J.owner(fetcher),window.localStorage);$('existing').setAttribute('list','recent');
   $('market').replaceChildren(...codes.map(m=>new Option(({KM:'Comores',CM:'Cameroun',CG:'Congo'}[m]||m)+' · '+m,m)));if(asked)$('market').value=asked;pick('hub');home();void recent();

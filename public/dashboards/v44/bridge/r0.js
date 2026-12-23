@@ -334,7 +334,7 @@
     };
     // Recette guidée en cours : la barre d'accompagnement suit la personne dans ses écrans natifs. Rien n'est chargé sinon.
     try{
-      if(['admin','market_operator'].includes(caps.role)&&Object.keys(window.localStorage).some(key=>key.startsWith('km-v44-recette:')))
+      if(['admin','market_operator','agent_hub','agent_relais','agent_transitaire'].includes(caps.role)&&Object.keys(window.localStorage).some(key=>key.startsWith('km-v44-recette:')))
         void loadScript('/dashboards/v44/bridge/guided-journey.js').then(()=>window.V44GuidedJourney.mountBar({caps,page:()=>page})).catch(()=>{});
     }catch{/* Stockage refusé : les écrans restent utilisables sans accompagnement. */}
     // Reflect the confirmed native view when an agent navigates inside a
