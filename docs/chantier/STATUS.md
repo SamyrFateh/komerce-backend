@@ -10,6 +10,14 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Certification Chromium V44 — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Mandat propriétaire. Branche `opus/v44-chromium-certification`, périmètre `scripts/recette/local/c04-guided/`. Base locale P16 seulement.
+- **Pilote :** connexions natives par rôle, 3 circuits (import, stock local, mixte), 117 étapes, reprise au premier contrôle non validé, matrice et rapport sans secret. Lanceur Windows unique généré par `lanceur.cjs`.
+- **Défauts produit corrigés :** (1) commande mixte : l'import n'avait pas de colis client quand le stock local était reçu d'abord ; (2) besoin d'achat perdu sur collision de verrou juste après l'encaissement.
+- **NON PROUVÉ :** admission Sourcing à l'écran, CJ réel, parcours guidé Commande 360° et menu universel (attendre le merge de `gpt/v44-partner-guide-permanent`), staging transactionnel.
+- **Prochaine action :** revue et fusion sur ordre nominatif du propriétaire, puis passage sur P16.
+
 ## Recette guidée C04 / M06 — 22/12/2026 (Opus)
 
 **Responsable : Opus.** Guide Chromium local (P16 uniquement) : `scripts/recette/local/c04-guided/`, 9 PO et 14 étapes par marché, KM, CM et CG.

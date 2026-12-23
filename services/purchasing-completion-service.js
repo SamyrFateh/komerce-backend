@@ -126,10 +126,9 @@ async function evaluateOrderProcurementCompletion(orderId, { actor = null } = {}
   const evaluation = await db.withTransaction(async (client) => {
     const { rows: [order] } = await client.query('SELECT id, status FROM orders WHERE id = $1', [orderId]);
     if (!order) return { found: false };
-    const { rows: items } = await client.query(`
-      SELECT id, quantity FROM order_items
-       WHERE order_id = $1 AND COALESCE(fulfillment_source, '') <> 'LOCAL_STOCK'
-    `, [orderId]);
+    const { rows: allItems } = await client.query(
+      'SELECT id, quantity, fulfillment_source FROM order_items WHERE order_id = $1', [orderId]);
+    const items = allItems.filter((i) => i.fulfillment_source !== 'LOCAL_STOCK');
     const { rows: lines } = await client.query(`
       SELECT line_id, order_item_id, purchase_order_id, effective_quantity, received_quantity
         FROM v_purchase_line_progress
@@ -141,7 +140,7 @@ async function evaluateOrderProcurementCompletion(orderId, { actor = null } = {}
       : { rows: [] };
     const poIds = lines.map((l) => l.purchase_order_id).filter(Boolean);
     const closed = await closeReceivedGroupedPurchaseOrders(client, poIds);
-    return { found: true, status: order.status, closed, ...computeCompletion(items, lines, new Set(settledRows.map((r) => r.id))) };
+    return { found: true, status: order.status, mixed: items.length < allItems.length, closed, ...computeCompletion(items, lines, new Set(settledRows.map((r) => r.id))) };
   });
 
   if (!evaluation.found) return { order_id: orderId, found: false, complete: false, transition: 'skipped' };
@@ -153,6 +152,11 @@ async function evaluateOrderProcurementCompletion(orderId, { actor = null } = {}
     purchase_orders_closed: evaluation.closed, transition: 'skipped',
   };
   if (!evaluation.complete) return verdict;
+  // Commande mixte : la réception du stock local au relais l'a déjà rendue « disponible ». Le statut ne recule pas,
+  // mais les articles importés reçus au Hub ont toujours besoin de leur colis client, sinon le relais ne peut pas les recevoir.
+  if (evaluation.mixed && evaluation.status === 'available') {
+    return { ...verdict, blockers: ['STATUS_NOT_ORDERED'], distribution: await autoDistribute(orderId) };
+  }
   if (evaluation.status !== 'ordered') return { ...verdict, blockers: ['STATUS_NOT_ORDERED'] };
 
   const result = await transitionOrderStatus({

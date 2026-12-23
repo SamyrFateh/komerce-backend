@@ -77,6 +77,8 @@ async function prepareProduct({db,p,admin,pricers,gate,say=()=>{}}){
   if(!review.policy){await lease();await admin.call('POST',oc+'/policy',{max_age_ms:7*86400000,renew_before_ms:86400000});}
   review=(await admin.call('GET',oc)).json;await lease();await admin.call('POST',oc+'/approve',{review_token:review.review_token});
  }
+ // Certification Chromium : le prix et l'exposition sont des gestes métier, ils restent à jouer à l'écran.
+ if(!pricers)return {...await oracles.product(db,p,gate),reused:false};
  // 7. prix local décidé par le moteur, exposition du marché
  const px=W+'/pricing/market/'+p.market+'/products/'+enc(x.product_ref)+'/local-price';let last=null,done=false;
  const status=async()=>(await q('SELECT d.status,d.amount::float amount FROM product_market_price_drafts d JOIN markets m ON m.id=d.market_id WHERE d.product_id=$1 AND m.code=$2',[x.id,p.market]))[0];

@@ -105,6 +105,20 @@ describe('purchasing-trigger-service — triggerPurchasing (modèle unique : lig
     expect(result.purchase_orders[0]).toMatchObject({ status: 'local_stock_no_purchase', purchase_order_id: null });
   });
 
+  it.each([[2, 'line_opened', 1], [99, 'error', 0]])('commande tenue %i fois par un autre traitement → %s, jamais deux lignes', async (busy, status, inserts) => {
+    db.query.mockResolvedValueOnce({ rows: [order] }).mockResolvedValueOnce({ rows: [itemWithId] });
+    const client = makeClient([{ rows: [supplierRow()] }, ...(inserts ? [{ rows: [] }, { rows: [{ id: 'line-1' }] }] : Array(6).fill({ rows: [] }))]);
+    const base = client.query; let left = busy;
+    client.query = jest.fn(async (sql, params) => {
+      if (/FOR SHARE OF o,oi NOWAIT/.test(sql) && left > 0) { left -= 1; throw Object.assign(new Error('lock'), { code: '55P03' }); }
+      return base(sql, params);
+    });
+    db.getClient.mockResolvedValue(client);
+    const result = await triggerPurchasing('o1');
+    expect(result.purchase_orders[0].status).toBe(status);
+    expect(client.calls.filter((q) => /INSERT INTO purchase_lines/i.test(q))).toHaveLength(inserts);
+  });
+
   it.each([
     ['manuel', { platform: 'local', auto_order: false }],
     ['whatsapp', { platform: 'whatsapp', auto_order: false }],

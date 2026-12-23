@@ -16,6 +16,7 @@ const engagement = require('../../services/purchasing-engagement-service');
 const hubOps = require('../../services/hub-operations');
 const bagBox = require('../../services/hub-bag-box-service');
 const workspace = require('../../services/operations-workspace');
+const { evaluateOrderProcurementCompletion } = require('../../services/purchasing-completion-service');
 const autoParcel = require('../../services/auto-parcel');
 const relay = require('../../services/relay-shipment-receipt');
 const { recordLocalRelayReceipt } = require('../../services/local-relay-receipt-service');
@@ -84,12 +85,16 @@ describeDb('A1 — commande mixte : réception locale avant répartition Hub (PG
     const local = await recordLocalRelayReceipt({ orderId, actor: relayAgent, physicalReceived: true, note: 'A1 réception locale' });
     expect(local).toMatchObject({ ok: true, status: 200, body: { status: 'available' } });
     localParcelId = local.body.parcel_id;
-    // 2) Le Hub reçoit ensuite le colis fournisseur de la ligne import.
+    // 2) Le Hub reçoit ensuite le colis fournisseur de la ligne import. La répartition automatique est mise en échec une fois :
+    //    la ligne doit rester visible « à répartir », puis la reprise doit créer le colis.
+    const outage = jest.spyOn(autoParcel, 'distributeOrder').mockRejectedValueOnce(new Error('A1 répartition indisponible'));
     const received = await hubOps.receiveSupplierPackageCommand({
       reference: tag + '-IN',
       contents: [{ purchase_order_id: prepared.purchase_order.id, product_sku_id: skuId, quantity: 1, evidence_code: barcode }],
     }, admin);
     expect(received.status).toBe(201);
+    expect(outage).toHaveBeenCalledWith(orderId);
+    outage.mockRestore();
     sourceUnitId = received.body.unit.id;
     importAllocation = (await q('SELECT id FROM hub_purchase_allocations WHERE purchase_line_id=$1', [purchaseLineId])).rows[0].id;
   });
@@ -112,10 +117,10 @@ describeDb('A1 — commande mixte : réception locale avant répartition Hub (PG
     expect(summary.unassigned.map((o) => o.reference)).toContain(orderRef);
   });
 
-  test('répartition d une seule commande : colis import créé, stock local hors distribution Hub (#4068)', async () => {
-    const out = await workspace.distributeSingleOrder(orderRef, market);
-    expect(out).toMatchObject({ success: true, error: null });
-    expect(out.nothing_eligible).toBe(false);
+  test('commande mixte déjà disponible : colis import créé automatiquement, stock local hors distribution Hub (#4068)', async () => {
+    const out = await evaluateOrderProcurementCompletion(orderId);
+    expect(out).toMatchObject({ complete: true, transition: 'skipped', distribution: { success: true, items_assigned: 1 } });
+    expect(await orderStatus()).toBe('available');
     const { rows } = await q(
       "SELECT p.id, p.status, oi.fulfillment_source FROM parcel_items pi JOIN parcels p ON p.id=pi.parcel_id JOIN order_items oi ON oi.id=pi.order_item_id WHERE oi.order_id=$1 AND p.status<>'cancelled' ORDER BY oi.fulfillment_source",
       [orderId]);

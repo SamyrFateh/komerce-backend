@@ -146,6 +146,28 @@ function buildOpenSnapshot(ps, exactSku, canonicalMoney) {
   };
 }
 
+// Juste après l'encaissement, les traitements qui suivent le paiement (facture, fidélité) tiennent brièvement la
+// commande. Une collision passagère est relue pendant une seconde au plus ; au-delà, l'alerte et la relance prennent le relais.
+const BUSY_RETRIES = 5;
+const BUSY_WAIT_MS = 200;
+async function readCommercialState(client, savepointIdx, itemId, orderId) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await commercialRead(client, `
+    SELECT oi.id AS commercial_item_id, o.id AS commercial_order_id, oi.fulfillment_source,
+           o.status::text AS order_status, o.payment_status::text AS payment_status,
+           to_jsonb(o)->>'payment_mode' AS payment_mode
+      FROM order_items oi JOIN orders o ON o.id=oi.order_id
+     WHERE oi.id=$1 AND o.id=$2 FOR SHARE OF o,oi NOWAIT
+        `, [itemId, orderId]);
+    } catch (err) {
+      if (err.code !== 'PURCHASE_COMMERCIAL_STATE_BUSY' || attempt >= BUSY_RETRIES) throw err;
+      await client.query(`ROLLBACK TO SAVEPOINT po_item_${savepointIdx}`);
+      await new Promise((resolve) => { setTimeout(resolve, BUSY_WAIT_MS); });
+    }
+  }
+}
+
 /**
  * @param {string} orderId
  * @param {object} [options]
@@ -220,13 +242,7 @@ async function triggerPurchasing(orderId, options = {}) {
         }
         // Read the authoritative order again inside the short write transaction.
         // Never create a need from the pre-read snapshot if payment or order changed.
-        const { rows: [current] } = await commercialRead(client, `
-          SELECT oi.id AS commercial_item_id, o.id AS commercial_order_id, oi.fulfillment_source,
-                 o.status::text AS order_status, o.payment_status::text AS payment_status,
-                 to_jsonb(o)->>'payment_mode' AS payment_mode
-            FROM order_items oi JOIN orders o ON o.id=oi.order_id
-           WHERE oi.id=$1 AND o.id=$2 FOR SHARE OF o,oi NOWAIT
-        `, [item.id, orderId]);
+        const { rows: [current] } = await readCommercialState(client, idx, item.id, orderId);
         if (!current) throw Object.assign(new Error('Article de commande indisponible'),{status:409,code:'ORDER_ITEM_NOT_FOUND'});
         await assertCommercialPurchaseItem(client,current);
         const coverage = await findItemCoverage(client, item);
