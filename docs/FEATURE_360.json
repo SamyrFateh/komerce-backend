@@ -7400,7 +7400,7 @@
             ]
           },
           "dash": {
-            "count": 358,
+            "count": 359,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9060,6 +9060,11 @@
               {
                 "declared": "dashboards/v44/bridge/commande-360.html",
                 "resolvedPath": "public/dashboards/v44/bridge/commande-360.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/commande-360.js",
+                "resolvedPath": "public/dashboards/v44/bridge/commande-360.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11185,7 +11190,7 @@
             ]
           }
         },
-        "totalFiles": 765,
+        "totalFiles": 766,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

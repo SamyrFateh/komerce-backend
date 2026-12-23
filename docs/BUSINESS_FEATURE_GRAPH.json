@@ -6543,6 +6543,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/commande-360.js",
+        "resolvedPath": "public/dashboards/v44/bridge/commande-360.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/offer-approval.js",
         "resolvedPath": "public/dashboards/v44/bridge/offer-approval.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -61948,7 +61955,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2837
+        "filesObserved": 2838
       },
       "boutique": {
         "filesObserved": 221,
