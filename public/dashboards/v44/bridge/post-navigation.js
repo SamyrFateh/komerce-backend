@@ -357,14 +357,29 @@
       }
       sidebar.append(heading,mainMenu,status);
     } else {
-      sidebar.append(heading,mainMenu,status);
+      const wrapGroup = (id, caption, controls, defaultOpen = false) => {
+        if (!controls.length) return;
+        const section = doc.createElement('details');
+        section.dataset.v44DirectionGroup = id;
+        section.setAttribute('aria-label', caption);
+        const stateKey = role + ':' + id;
+        section.open = controls.some(c => c.hasAttribute('aria-current')) ||
+          (sidebarGroupState.has(stateKey) ? sidebarGroupState.get(stateKey) : defaultOpen);
+        const summary = doc.createElement('summary');
+        summary.className = 'v44-post-sidebar-title'; summary.textContent = caption;
+        const links = doc.createElement('div'); links.dataset.v44DirectionLinks = '';
+        links.append(...controls); section.append(summary, links);
+        section.addEventListener('toggle', () => sidebarGroupState.set(stateKey, section.open));
+        mainMenu.append(section);
+      };
+      const primary = [...mainMenu.children];
+      mainMenu.replaceChildren();
+      wrapGroup('native-post', 'Mon espace métier', primary, true);
       for (const group of groups) {
-        const section = doc.createElement('div');
-        section.setAttribute('role','navigation');
-        section.setAttribute('aria-label',group.label);
-        for (const key of group.keys) section.append(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
-        sidebar.append(section);
+        const controls = group.keys.map(key => button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
+        wrapGroup(group.id, group.label, controls);
       }
+      sidebar.append(heading,mainMenu,status);
     }
     nav.replaceChildren(sidebar);
     nav.setAttribute('aria-label','Navigation principale');

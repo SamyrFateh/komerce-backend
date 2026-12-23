@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path');
 const nav=require('../../public/dashboards/v44/bridge/post-navigation');
 const source=fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v44/bridge/post-navigation.js'),'utf8');
 const css=fs.readFileSync(path.resolve(__dirname,'../../public/dashboards/v44/bridge/transaction-forms.css'),'utf8');
-describe('V44 sidebar hierarchy: market managers, same grants',()=>{
+describe('V44 sidebar hierarchy: all posts, same grants',()=>{
  test('market operator sees domain ordering while preserving exact authorized destinations',()=>{
   const keys=['pilot','ops','action','eco','commerce','orders','hub','relay','shipping','markets','users','docs'];
   const model=nav.compose('market_operator',keys);
@@ -34,7 +34,8 @@ describe('V44 sidebar hierarchy: market managers, same grants',()=>{
   expect(css).toContain('[data-v44-partner-journeys]');
   expect(css).toContain('summary:focus-visible');
   expect(source).toContain('sidebar.dataset.v44SidebarRole = role');
-  expect(css).toContain('[data-v44-sidebar-role="market_operator"]');
+  expect(css).toContain('[data-v44-post-sidebar]');
+  expect(css).not.toContain('[data-v44-sidebar-role="market_operator"]');
   expect(css).toContain('content:url("/images/Logo_Komerce.png")');
   expect(css).toContain('--v44-market-canvas:var(--kmc-canon-bg,#f8fbff)');
   expect(css).toContain('--v44-domain-accent:var(--kmc-canon-green,#18b86a)');
