@@ -175,3 +175,27 @@ test('Admin : atelier economique V44 (Groupe ou marche liste), aucun droit inven
  expect(marketAtelierUrl('market_operator',destinations,op,'CM')).toBe('/admin/workspaces/pricing');
  expect(marketAtelierUrl('market_operator',destinations,op,'KM')).toBe('/admin/workspaces/pricing?market=KM');
 });
+
+test('Recette guidée : lien réservé à qui peut réellement ouvrir la recette',()=>{
+ const {guidedRecipeUrl}=require('../../public/dashboards/v44/bridge/post-navigation');
+ const base='/dashboards/v43/orders/index.html?parcours=postes',d=['pilot','orders','docs'];
+ const op={markets:[{market_code:'KM',capabilities:['operations.read']},{market_code:'CG',capabilities:['team.read']}]};
+ expect(guidedRecipeUrl('market_operator',d,op,'KM')).toBe(base+'&market=KM');
+ expect(guidedRecipeUrl('market_operator',d,op,'CG')).toBe(base+'&market=KM');
+ expect(guidedRecipeUrl('market_operator',['pilot'],op,'KM')).toBeNull();
+ expect(guidedRecipeUrl('market_operator',d,{markets:[{market_code:'KM',capabilities:['team.read']}]},'KM')).toBeNull();
+ const admin={central:true,markets:[{market_code:'KM'},{market_code:'CM'}]};
+ expect(guidedRecipeUrl('admin',d,admin,'CM')).toBe(base+'&market=CM');
+ expect(guidedRecipeUrl('admin',d,admin,'ALL')).toBe(base);
+ expect(guidedRecipeUrl('admin',d,{...admin,central:false},'CM')).toBeNull();
+ for(const role of ['finance','support','sourcing','agent_hub','agent_relais','agent_transitaire'])expect(guidedRecipeUrl(role,d,{...admin,...op},'KM')).toBeNull();
+});
+
+test('Découvrir Komerce : chaque parcours du menu partenaire existe dans le guide',()=>{
+ const {partnerJourneys}=require('../../public/dashboards/v44/bridge/post-navigation');
+ const guide=require('fs').readFileSync(require('path').join(__dirname,'../../public/dashboards/v43/records/records-read.js'),'utf8');
+ const block=guide.slice(guide.indexOf('const partnerFlows='),guide.indexOf('async function partnerGuide('));
+ expect(partnerJourneys).toHaveLength(4);
+ for(const [id] of partnerJourneys.slice(1))expect(block).toContain('"'+id+'"');
+ expect(partnerJourneys.map(([,text])=>text).join(' ')).not.toMatch(/G\d\d|checkout|recette|PO/);
+});

@@ -7,7 +7,8 @@
  * @inputs        authenticated user, canonical market code, cash policy payload
  * @outputs       market cash policy read/update
  * @depends       db.js, middleware/auth.js, services/market-cash-control-policy-service.js, services/cash-custody-service.js
- * @used-by       bootstrap/api-routes.js, market autonomy UI
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market autonomy UI
  * @db-read       none
  * @db-write      none
  * @db-write-via:market-cash-control-policy-service market_cash_control_policies, market_delegation_audit

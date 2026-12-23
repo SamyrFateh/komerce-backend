@@ -59,12 +59,12 @@ jest.mock('../../services/parcel-security', () => ({
 jest.mock('../../utils/parcelSync', () => ({ safeSyncScanToParcels: jest.fn().mockResolvedValue({}) }));
 jest.mock('../../utils/reference', () => ({ generateParcelRef: jest.fn().mockResolvedValue('COL-000123') }));
 jest.mock('../../utils/orderParcelLinkRules', () => ({ evaluateOrderParcelLinkRules: jest.fn().mockResolvedValue(null) }));
-jest.mock('../../services/parcel-item-mutation-service', () => ({ addParcelItemTraced: jest.fn() }));
+jest.mock('../../services/parcel-item-mutation-service', () => ({ addParcelItemTraced: jest.fn(), removeParcelItemTraced: jest.fn() }));
 
 const parcelSecurity = require('../../services/parcel-security');
 const { safeSyncScanToParcels } = require('../../utils/parcelSync');
 const { evaluateOrderParcelLinkRules } = require('../../utils/orderParcelLinkRules');
-const { addParcelItemTraced } = require('../../services/parcel-item-mutation-service');
+const { addParcelItemTraced, removeParcelItemTraced } = require('../../services/parcel-item-mutation-service');
 
 const router = require('../../routes/parcels');
 
@@ -85,6 +85,7 @@ describe('routes/parcels', () => {
     // Les transactions BEGIN/COMMIT/ROLLBACK du routeur doivent toujours retourner une Promise.
     mockDbQuery.mockReset().mockResolvedValue({ rows: [] });
     addParcelItemTraced.mockReset();
+    removeParcelItemTraced.mockReset();
     mockUser = { id: 'admin-1', role: 'admin' };
     parcelSecurity.generateExternalCode.mockReturnValue('EXT-STUB');
     parcelSecurity.generateSealCode.mockReturnValue('SEAL-STUB');
@@ -225,17 +226,35 @@ describe('routes/parcels', () => {
   });
 
   describe('DELETE /:id/items/:item_id', () => {
-    test('404 si article de colis introuvable', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [] });
-      const res = await request(buildApp()).delete(`/api/parcels/${VALID_UUID_1}/items/${VALID_UUID_2}`);
+    const url = `/api/parcels/${VALID_UUID_1}/items/${VALID_UUID_2}`;
+    const sql = () => mockDbQuery.mock.calls.map(x => String(x[0]).split(' ')[0]);
+
+    test('404 si article de colis introuvable, sans suppression', async () => {
+      mockDbQuery.mockResolvedValue({ rows: [] });
+      const res = await request(buildApp()).delete(url);
       expect(res.status).toBe(404);
+      expect(removeParcelItemTraced).not.toHaveBeenCalled();
+      expect(sql()).toEqual(['BEGIN', 'SELECT', 'ROLLBACK']);
     });
 
-    test('retire un article du colis', async () => {
-      mockDbQuery.mockResolvedValueOnce({ rows: [{ id: VALID_UUID_2 }] });
-      const res = await request(buildApp()).delete(`/api/parcels/${VALID_UUID_1}/items/${VALID_UUID_2}`);
+    test('retire un article via le service propriétaire, dans une transaction', async () => {
+      mockDbQuery.mockImplementation(async q => ({ rows: /^SELECT/.test(q) ? [{ order_item_id: 'oi-1' }] : [] }));
+      removeParcelItemTraced.mockResolvedValueOnce({ id: VALID_UUID_2 });
+      const res = await request(buildApp()).delete(url);
       expect(res.status).toBe(200);
       expect(res.body.deleted).toEqual({ id: VALID_UUID_2 });
+      expect(removeParcelItemTraced).toHaveBeenCalledWith(expect.anything(),
+        { parcelId: VALID_UUID_1, orderItemId: 'oi-1', actorId: 'admin-1' });
+      expect(sql()).toEqual(['BEGIN', 'SELECT', 'COMMIT']);
+    });
+
+    test('colis déjà parti : 409 et rollback, rien n’est retiré', async () => {
+      mockDbQuery.mockImplementation(async q => ({ rows: /^SELECT/.test(q) ? [{ order_item_id: 'oi-1' }] : [] }));
+      removeParcelItemTraced.mockRejectedValueOnce(Object.assign(new Error('figé'), { code: 'PARCEL_NOT_MUTABLE', status: 409 }));
+      const res = await request(buildApp()).delete(url);
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('PARCEL_NOT_MUTABLE');
+      expect(sql()).toEqual(['BEGIN', 'SELECT', 'ROLLBACK']);
     });
   });
 

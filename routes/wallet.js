@@ -7,7 +7,8 @@
  * @inputs        client_session, wallet_mutation, order_reference
  * @outputs       wallet_balance, ledger_entries, wallet_application_result
  * @depends       services/wallet-service.js, middleware/auth.js, db.js
- * @used-by       bootstrap/api-routes.js, public/boutique/js/b-checkout.js, dashboards
+ * @used-by       bootstrap/api-routes.js, public/boutique/js/b-checkout.js
+ * @used-by-note  dashboards
  * @db-read       orders, users, wallet_credit_lots, wallets
  * @db-write      wallet_consumptions, wallet_credit_lots, wallet_transactions, wallets
  * @db-write-via:wallet-receipt transaction_documents

@@ -7,7 +7,8 @@
  * @inputs        authenticated user, canonical market code, client_search, client_sort, pagination, client_phone
  * @outputs       market-scoped client index projection, market-scoped client 360 projection
  * @depends       middleware/auth.js, middleware/require-market-delegated-capability.js, services/client-index.js, services/client-360.js
- * @used-by       bootstrap/api-routes.js, market operator dashboard (canonical Clients screen)
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market operator dashboard (canonical Clients screen)
  * @db-read       orders, users, recipients, markets
  * @db-write      none
  * @db-write-via:market-delegation-service market_delegation_audit

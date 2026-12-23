@@ -7,7 +7,8 @@
  * @inputs        canonical AliExpress supplier order identity, expected supplier unit/quantity, provider credentials
  * @outputs       bounded native AliExpress fulfillment facts + canonical FULFILLMENT reconciliation
  * @depends       services/suppliers/aliexpress-fulfillment-adapter.js, services/suppliers/supplier-fulfillment-reconciliation.js
- * @used-by       purchasing supplier fulfillment reconciliation runtime
+ * @used-by       services/suppliers/supplier-fulfillment-runtime.js
+ * @used-by-note  purchasing supplier fulfillment reconciliation runtime
  * @db-read       none
  * @db-write      none
  * @db-txn        none

@@ -6,7 +6,8 @@
  * @criticality   critical
  * @inputs        authoritative_amount, order_reference, callback_url
  * @outputs       provider_transaction, payment_redirect, normalized_status
- * @depends       Orange Money Web Payment API
+ * @depends       none
+ * @depends-note  Orange Money Web Payment API
  * @used-by       services/payment-mobile-money.js
  * @db-read       none
  * @db-write      none

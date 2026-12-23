@@ -6,10 +6,11 @@
  * @criticality   critical
  * @inputs        runtime_context, operator_command_payload
  * @outputs       physical_unit_result, custody_side_effects
- * @depends       db, services/hub-physical-identity.js, services/hub-reference.js, services/purchasing-completion-service.js
+ * @depends       db, services/catalog-product-mutation-service.js, services/hub-physical-identity.js, services/hub-reference.js, services/purchasing-completion-service.js
  * @used-by       routes/hub.js, routes/scans.js
  * @db-read       business_rules, hub_custody_events, hub_physical_units, parcel_items, parcels, products, scan_events
- * @db-write      products, scan_events
+ * @db-write      scan_events
+ * @db-write-via:catalog-product-mutation-service products
  * @db-write-via:hub-physical-identity hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events, incidents, outbox_events
  * @db-txn        operator_command_atomic
  * @doctrine      HUB-001 Physical Identity, Allocation & Custody; HUB-002 Operator Execution Cutover; DOCTRINE_DENSITE_VALEUR
@@ -33,6 +34,7 @@ const {
 } = require('./hub-physical-identity');
 
 const { parseInboundTag, generatePhysicalReference } = require('./hub-reference');
+const { recordPhysicalVolume } = require('./catalog-product-mutation-service');
 const { findPriorReception, replayResponse } = require('./hub-receive-idempotency');
 const { completeOrdersAfterHubReceipt, completeOrdersForPhysicalUnit } = require('./purchasing-completion-service');
 
@@ -639,19 +641,8 @@ async function recordVolume(productId, userId, payload) {
   if (volume_cm3 == null && repack_volume_cm3 == null) {
     return { status: 400, body: { error: 'Fournir volume_cm3 et/ou repack_volume_cm3' } };
   }
-  const sets = [];
-  const params = [];
-  let i = 1;
-  if (volume_cm3 != null) { sets.push(`volume_cm3 = $${i++}`); params.push(volume_cm3); }
-  if (repack_volume_cm3 != null) { sets.push(`repack_volume_cm3 = $${i++}`); params.push(repack_volume_cm3); }
-  params.push(productId);
-  const { rows } = await db.query(
-    `UPDATE products SET ${sets.join(', ')} WHERE id = $${i}
-     RETURNING id, name, volume_cm3, repack_volume_cm3, repack_exempt`,
-    params
-  );
-  if (!rows.length) return { status: 404, body: { error: 'Produit introuvable' } };
-  const p = rows[0];
+  const p = await recordPhysicalVolume(db, productId, { volumeCm3: volume_cm3, repackVolumeCm3: repack_volume_cm3 });
+  if (!p) return { status: 404, body: { error: 'Produit introuvable' } };
   const gain = (p.volume_cm3 != null && p.repack_volume_cm3 != null)
     ? Math.round(Number(p.volume_cm3) - Number(p.repack_volume_cm3)) : null;
   return { status: 200, body: { message: `Volume enregistré pour ${p.name}`, product: p, repack_gain_cm3: gain, recorded_by: userId } };

@@ -7,7 +7,8 @@
  * @inputs        canonical Allegro checkout form identity, expected offer/quantity, sandbox client
  * @outputs       bounded native Allegro fulfillment facts + canonical FULFILLMENT reconciliation
  * @depends       services/suppliers/allegro-fulfillment-adapter.js, services/suppliers/supplier-fulfillment-reconciliation.js
- * @used-by       purchasing supplier fulfillment reconciliation runtime
+ * @used-by       services/suppliers/supplier-fulfillment-runtime.js
+ * @used-by-note  purchasing supplier fulfillment reconciliation runtime
  * @db-read       none
  * @db-write      none
  * @db-txn        none

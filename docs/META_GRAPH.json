@@ -1,28 +1,45 @@
 {
-  "generatedAt": "2026-11-13T02:02:34.687Z",
+  "generatedAt": "2026-12-23T01:12:18.820Z",
   "sources": {
     "backend": {
-      "nodes": 2053
+      "nodes": 2539
     },
     "boutique": {
-      "modules": 103,
-      "endpoints": 65
+      "modules": 107,
+      "endpoints": 72
     },
     "dashboards": {
-      "modules": 41,
-      "callEdges": 111
+      "modules": 35,
+      "callEdges": 99,
+      "canonicalEdges": 393
     },
     "contract": {
-      "endpoints": 760
+      "endpoints": 925
     }
   },
   "summary": {
-    "endpointsConsumed": 98,
-    "sharedEndpoints": 2,
-    "phantomSeams": 1,
-    "sharedTables": 18
+    "endpointsConsumed": 214,
+    "sharedEndpoints": 5,
+    "phantomSeams": 0,
+    "sharedTables": 28
   },
   "endpoints": {
+    "/api/orders/quote-pdf": {
+      "boutique": [
+        "b-cart-quote"
+      ],
+      "dashboards": [],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/orders/create.js",
+      "services": [
+        "services/order-reference-v2.js",
+        "services/order-checkout-service.js"
+      ],
+      "tables": [
+        "finance_config"
+      ]
+    },
     "/api/local-stock/checkout-preview": {
       "boutique": [
         "b-checkout"
@@ -38,6 +55,52 @@
       "tables": [
         "markets",
         "relais"
+      ]
+    },
+    "/api/auth/me": {
+      "boutique": [
+        "b-checkout",
+        "b-greeting",
+        "b-komerce",
+        "komerce-api"
+      ],
+      "dashboards": [
+        "canonical/js/app.js",
+        "canonical/js/finance-journal-workspace.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/auth.js",
+      "services": [
+        "services/credential-action-store.js",
+        "services/credential-invitation-email.js",
+        "services/pickup-authorization-service.js"
+      ],
+      "tables": [
+        "credential_action_tokens",
+        "loyalty_tiers",
+        "users",
+        "revoked_tokens"
+      ]
+    },
+    "/api/orders/preview": {
+      "boutique": [
+        "b-checkout",
+        "komerce-api"
+      ],
+      "dashboards": [],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/orders/create.js",
+      "services": [
+        "services/order-reference-v2.js",
+        "services/order-checkout-service.js"
+      ],
+      "tables": [
+        "finance_config"
       ]
     },
     "/api/public/config": {
@@ -65,7 +128,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/relais.js",
       "services": [
-        "services/*"
+        "services/routing.js"
       ],
       "tables": [
         "relais",
@@ -109,6 +172,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/orders/create.js",
       "services": [
+        "services/order-reference-v2.js",
         "services/order-checkout-service.js"
       ],
       "tables": [
@@ -146,26 +210,6 @@
         "products"
       ]
     },
-    "/api/auth/me": {
-      "boutique": [
-        "b-greeting",
-        "b-komerce",
-        "komerce-api"
-      ],
-      "dashboards": [],
-      "inContract": true,
-      "status": "UNKNOWN",
-      "routeFile": "routes/auth.js",
-      "services": [
-        "services/*"
-      ],
-      "tables": [
-        "credential_action_tokens",
-        "loyalty_tiers",
-        "users",
-        "revoked_tokens"
-      ]
-    },
     "/api/auth/otp/request": {
       "boutique": [
         "b-identity",
@@ -181,7 +225,10 @@
       ],
       "tables": [
         "otp_codes",
-        "users"
+        "users",
+        "assignment_memberships",
+        "market_operating_assignments",
+        "markets"
       ]
     },
     "/api/auth/otp/verify": {
@@ -199,7 +246,10 @@
       ],
       "tables": [
         "otp_codes",
-        "users"
+        "users",
+        "assignment_memberships",
+        "market_operating_assignments",
+        "markets"
       ]
     },
     "/api/auth/me/documents": {
@@ -230,7 +280,9 @@
       "status": "UNKNOWN",
       "routeFile": "routes/auth.js",
       "services": [
-        "services/*"
+        "services/credential-action-store.js",
+        "services/credential-invitation-email.js",
+        "services/pickup-authorization-service.js"
       ],
       "tables": [
         "credential_action_tokens",
@@ -281,7 +333,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/relais.js",
       "services": [
-        "services/*"
+        "services/routing.js"
       ],
       "tables": [
         "relais",
@@ -304,6 +356,21 @@
         "orders",
         "relais"
       ]
+    },
+    "/api/client-requests": {
+      "boutique": [
+        "b-on-demand"
+      ],
+      "dashboards": [],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/client-requests.js",
+      "services": [
+        "services/market-delegation-client-request-service.js",
+        "services/signal-service.js",
+        "services/client-notification-service.js"
+      ],
+      "tables": []
     },
     "/api/auth/passkey/register/options": {
       "boutique": [
@@ -427,7 +494,8 @@
       "routeFile": "routes/payments-paypal.js",
       "services": [
         "services/paypal-client.js",
-        "services/payment-paypal.js"
+        "services/payment-paypal.js",
+        "services/paypal-refund-authority.js"
       ],
       "tables": [
         "orders"
@@ -471,7 +539,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/client-tracking.js",
       "services": [
-        "services/*"
+        "services/pickup-secret-service.js"
       ],
       "tables": [
         "invoices",
@@ -501,6 +569,66 @@
         "wallets",
         "wallet_consumptions",
         "wallet_transactions"
+      ]
+    },
+    "/api/pickup/client-session/credential": {
+      "boutique": [
+        "b-withdrawals"
+      ],
+      "dashboards": [],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/pickup-secret.js",
+      "services": [
+        "services/order-mutation-service.js",
+        "services/confirm-pickup-cash-payment.js",
+        "services/loyalty-service.js",
+        "services/order-status-machine.js",
+        "services/pickup-secret-access-service.js",
+        "services/pickup-secret-customer-rotation-service.js",
+        "services/pickup-secret-service.js",
+        "services/purchasing-trigger-service.js",
+        "services/verify-qr-collection.js"
+      ],
+      "tables": [
+        "order_items",
+        "orders",
+        "pickup_client_sessions",
+        "pickup_print_tokens",
+        "pickup_reveal_codes",
+        "products",
+        "relais",
+        "users"
+      ]
+    },
+    "/api/pickup/client-session/relays": {
+      "boutique": [
+        "b-withdrawals"
+      ],
+      "dashboards": [],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/pickup-secret.js",
+      "services": [
+        "services/order-mutation-service.js",
+        "services/confirm-pickup-cash-payment.js",
+        "services/loyalty-service.js",
+        "services/order-status-machine.js",
+        "services/pickup-secret-access-service.js",
+        "services/pickup-secret-customer-rotation-service.js",
+        "services/pickup-secret-service.js",
+        "services/purchasing-trigger-service.js",
+        "services/verify-qr-collection.js"
+      ],
+      "tables": [
+        "order_items",
+        "orders",
+        "pickup_client_sessions",
+        "pickup_print_tokens",
+        "pickup_reveal_codes",
+        "products",
+        "relais",
+        "users"
       ]
     },
     "/api/shared-carts/library": {
@@ -553,7 +681,9 @@
       "status": "UNKNOWN",
       "routeFile": "routes/auth.js",
       "services": [
-        "services/*"
+        "services/credential-action-store.js",
+        "services/credential-invitation-email.js",
+        "services/pickup-authorization-service.js"
       ],
       "tables": [
         "credential_action_tokens",
@@ -566,12 +696,16 @@
       "boutique": [
         "komerce-api"
       ],
-      "dashboards": [],
+      "dashboards": [
+        "canonical/js/navigation-policy-v4.js"
+      ],
       "inContract": true,
       "status": "UNKNOWN",
       "routeFile": "routes/auth.js",
       "services": [
-        "services/*"
+        "services/credential-action-store.js",
+        "services/credential-invitation-email.js",
+        "services/pickup-authorization-service.js"
       ],
       "tables": [
         "credential_action_tokens",
@@ -589,7 +723,8 @@
       "status": "UNKNOWN",
       "routeFile": "routes/parcels.js",
       "services": [
-        "services/*"
+        "services/parcel-item-mutation-service.js",
+        "services/parcel-security.js"
       ],
       "tables": [
         "order_items",
@@ -612,7 +747,8 @@
       "status": "UNKNOWN",
       "routeFile": "routes/parcels.js",
       "services": [
-        "services/*"
+        "services/parcel-item-mutation-service.js",
+        "services/parcel-security.js"
       ],
       "tables": [
         "order_items",
@@ -728,7 +864,8 @@
       "status": "UNKNOWN",
       "routeFile": "routes/logistics.js",
       "services": [
-        "services/*"
+        "services/notification-service.js",
+        "services/parcel-security.js"
       ],
       "tables": [
         "order_items",
@@ -747,9 +884,7 @@
       "inContract": true,
       "status": "UNKNOWN",
       "routeFile": "routes/carriers.js",
-      "services": [
-        "services/*"
-      ],
+      "services": [],
       "tables": [
         "carriers",
         "parcels"
@@ -767,6 +902,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/products.js",
       "services": [
+        "services/product-media-storage.js",
         "services/catalog-public-view.js",
         "services/market-local-price-resolution-service.js",
         "services/catalog-product-source-read-service.js"
@@ -781,12 +917,26 @@
       "boutique": [
         "komerce-api"
       ],
-      "dashboards": [],
+      "dashboards": [
+        "canonical/js/operations-workspace.js",
+        "canonical/js/purchasing-workspace.js"
+      ],
       "inContract": true,
       "status": "UNKNOWN",
       "routeFile": "routes/purchasing.js",
       "services": [
-        "services/*"
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
       ],
       "tables": [
         "orders",
@@ -805,9 +955,7 @@
       "inContract": true,
       "status": "UNKNOWN",
       "routeFile": "routes/categories.js",
-      "services": [
-        "services/*"
-      ],
+      "services": [],
       "tables": [
         "boutique_categories",
         "boutique_subcategories"
@@ -824,7 +972,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/dashboard-finance.js",
       "services": [
-        "services/*"
+        "services/dashboard-finance-metrics.js"
       ],
       "tables": []
     },
@@ -855,7 +1003,11 @@
       "services": [
         "services/cash-operations.js",
         "services/cash-deposit-service.js",
-        "services/*"
+        "services/invoice-service.js",
+        "services/loyalty-service.js",
+        "services/notification-service.js",
+        "services/pickup-secret-service.js",
+        "services/purchasing-trigger-service.js"
       ],
       "tables": [
         "cash_collections",
@@ -877,7 +1029,11 @@
       "services": [
         "services/cash-operations.js",
         "services/cash-deposit-service.js",
-        "services/*"
+        "services/invoice-service.js",
+        "services/loyalty-service.js",
+        "services/notification-service.js",
+        "services/pickup-secret-service.js",
+        "services/purchasing-trigger-service.js"
       ],
       "tables": [
         "cash_collections",
@@ -938,7 +1094,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/dashboard-clients.js",
       "services": [
-        "services/*"
+        "services/dashboard-clients-queries.js"
       ],
       "tables": []
     },
@@ -951,7 +1107,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/dashboard-clients.js",
       "services": [
-        "services/*"
+        "services/dashboard-clients-queries.js"
       ],
       "tables": []
     },
@@ -964,7 +1120,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/dashboard-clients.js",
       "services": [
-        "services/*"
+        "services/dashboard-clients-queries.js"
       ],
       "tables": []
     },
@@ -977,7 +1133,15 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-dashboard.js",
       "services": [
-        "services/*"
+        "services/dashboard-cache.js",
+        "services/dashboard-commerce.js",
+        "services/dashboard-metrics/index.js",
+        "services/dashboard-pilotage-alert-aggregation.js",
+        "services/dashboard-pilotage-markets.js",
+        "services/economic-cost-center-read-model.js",
+        "services/logistics-control-chain-projection.js",
+        "services/signal-simulation-scope.js",
+        "services/simulation-scope-service.js"
       ],
       "tables": [
         "customs_shipments",
@@ -1000,7 +1164,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/dashboard-ops.js",
       "services": [
-        "services/*"
+        "services/dashboard-ops-queries.js"
       ],
       "tables": []
     },
@@ -1013,7 +1177,15 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-dashboard.js",
       "services": [
-        "services/*"
+        "services/dashboard-cache.js",
+        "services/dashboard-commerce.js",
+        "services/dashboard-metrics/index.js",
+        "services/dashboard-pilotage-alert-aggregation.js",
+        "services/dashboard-pilotage-markets.js",
+        "services/economic-cost-center-read-model.js",
+        "services/logistics-control-chain-projection.js",
+        "services/signal-simulation-scope.js",
+        "services/simulation-scope-service.js"
       ],
       "tables": [
         "customs_shipments",
@@ -1035,9 +1207,16 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-costing.js",
       "services": [
-        "services/*",
         "services/cost-allocation/real-margin-shadow.js",
-        "services/cost-allocation/product-margin-steering.js"
+        "services/cost-allocation/product-margin-steering.js",
+        "services/economic-sku-rail-selection.js",
+        "services/cost-allocation/cost-expectation.js",
+        "services/cost-allocation/index.js",
+        "services/cost-allocation/local-stock-economic-lots.js",
+        "services/cost-allocation/manual-cost-entry-service.js",
+        "services/dashboard-cache.js",
+        "services/fx-authority.js",
+        "services/simulation-scope-service.js"
       ],
       "tables": [
         "customs_shipments",
@@ -1064,9 +1243,16 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-costing.js",
       "services": [
-        "services/*",
         "services/cost-allocation/real-margin-shadow.js",
-        "services/cost-allocation/product-margin-steering.js"
+        "services/cost-allocation/product-margin-steering.js",
+        "services/economic-sku-rail-selection.js",
+        "services/cost-allocation/cost-expectation.js",
+        "services/cost-allocation/index.js",
+        "services/cost-allocation/local-stock-economic-lots.js",
+        "services/cost-allocation/manual-cost-entry-service.js",
+        "services/dashboard-cache.js",
+        "services/fx-authority.js",
+        "services/simulation-scope-service.js"
       ],
       "tables": [
         "customs_shipments",
@@ -1093,9 +1279,53 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-costing.js",
       "services": [
-        "services/*",
         "services/cost-allocation/real-margin-shadow.js",
-        "services/cost-allocation/product-margin-steering.js"
+        "services/cost-allocation/product-margin-steering.js",
+        "services/economic-sku-rail-selection.js",
+        "services/cost-allocation/cost-expectation.js",
+        "services/cost-allocation/index.js",
+        "services/cost-allocation/local-stock-economic-lots.js",
+        "services/cost-allocation/manual-cost-entry-service.js",
+        "services/dashboard-cache.js",
+        "services/fx-authority.js",
+        "services/simulation-scope-service.js"
+      ],
+      "tables": [
+        "customs_shipments",
+        "finance_config",
+        "markets",
+        "order_item_cost_imputations",
+        "order_item_real_cost_allocations",
+        "order_items",
+        "orders",
+        "parcels",
+        "products",
+        "refunds",
+        "purchase_lines",
+        "relais",
+        "supplier_execution_payments"
+      ]
+    },
+    "/api/admin/costing/products/margin-steering": {
+      "boutique": [],
+      "dashboards": [
+        "CostingView",
+        "canonical/js/pricing-economic-cockpit.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-costing.js",
+      "services": [
+        "services/cost-allocation/real-margin-shadow.js",
+        "services/cost-allocation/product-margin-steering.js",
+        "services/economic-sku-rail-selection.js",
+        "services/cost-allocation/cost-expectation.js",
+        "services/cost-allocation/index.js",
+        "services/cost-allocation/local-stock-economic-lots.js",
+        "services/cost-allocation/manual-cost-entry-service.js",
+        "services/dashboard-cache.js",
+        "services/fx-authority.js",
+        "services/simulation-scope-service.js"
       ],
       "tables": [
         "customs_shipments",
@@ -1122,7 +1352,9 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-customs-shipments.js",
       "services": [
-        "services/*"
+        "services/customs-analytics.js",
+        "services/customs-shipment-fee-service.js",
+        "services/customs-shipment-service.js"
       ],
       "tables": [
         "customs_shipment_fees",
@@ -1143,7 +1375,9 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-customs-shipments.js",
       "services": [
-        "services/*"
+        "services/customs-analytics.js",
+        "services/customs-shipment-fee-service.js",
+        "services/customs-shipment-service.js"
       ],
       "tables": [
         "customs_shipment_fees",
@@ -1183,7 +1417,11 @@
       "status": "UNKNOWN",
       "routeFile": "routes/pricing.js",
       "services": [
-        "services/*"
+        "services/pricing-apply.js",
+        "services/pricing-dashboard.js",
+        "services/pricing-engine.js",
+        "services/pricing-rates.js",
+        "services/pricing-recommend.js"
       ],
       "tables": [
         "cost_benchmarks",
@@ -1201,7 +1439,11 @@
       "status": "UNKNOWN",
       "routeFile": "routes/pricing.js",
       "services": [
-        "services/*"
+        "services/pricing-apply.js",
+        "services/pricing-dashboard.js",
+        "services/pricing-engine.js",
+        "services/pricing-rates.js",
+        "services/pricing-recommend.js"
       ],
       "tables": [
         "cost_benchmarks",
@@ -1245,7 +1487,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/dashboard-ops.js",
       "services": [
-        "services/*"
+        "services/dashboard-ops-queries.js"
       ],
       "tables": []
     },
@@ -1257,9 +1499,7 @@
       "inContract": true,
       "status": "UNKNOWN",
       "routeFile": "routes/parcel-api-v2/read.js",
-      "services": [
-        "services/*"
-      ],
+      "services": [],
       "tables": [
         "incidents",
         "order_items",
@@ -1272,17 +1512,6 @@
         "users"
       ]
     },
-    "/api/hub/orders/mark-ordered": {
-      "boutique": [],
-      "dashboards": [
-        "HubRelaisView"
-      ],
-      "inContract": false,
-      "status": "NOT_FOUND",
-      "routeFile": null,
-      "services": [],
-      "tables": []
-    },
     "/api/hub/auto-distribute": {
       "boutique": [],
       "dashboards": [
@@ -1292,7 +1521,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/auto-distribute-api.js",
       "services": [
-        "services/*"
+        "services/auto-parcel.js"
       ],
       "tables": []
     },
@@ -1305,7 +1534,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/inventory-api.js",
       "services": [
-        "services/*"
+        "services/inventory-service.js"
       ],
       "tables": []
     },
@@ -1318,7 +1547,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/inventory-api.js",
       "services": [
-        "services/*"
+        "services/inventory-service.js"
       ],
       "tables": []
     },
@@ -1331,7 +1560,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/inventory-api.js",
       "services": [
-        "services/*"
+        "services/inventory-service.js"
       ],
       "tables": []
     },
@@ -1344,7 +1573,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/inventory-api.js",
       "services": [
-        "services/*"
+        "services/inventory-service.js"
       ],
       "tables": []
     },
@@ -1357,7 +1586,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/inventory-api.js",
       "services": [
-        "services/*"
+        "services/inventory-service.js"
       ],
       "tables": []
     },
@@ -1370,7 +1599,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/invoices.js",
       "services": [
-        "services/*"
+        "services/invoice-service.js"
       ],
       "tables": [
         "invoices",
@@ -1386,7 +1615,15 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-dashboard.js",
       "services": [
-        "services/*"
+        "services/dashboard-cache.js",
+        "services/dashboard-commerce.js",
+        "services/dashboard-metrics/index.js",
+        "services/dashboard-pilotage-alert-aggregation.js",
+        "services/dashboard-pilotage-markets.js",
+        "services/economic-cost-center-read-model.js",
+        "services/logistics-control-chain-projection.js",
+        "services/signal-simulation-scope.js",
+        "services/simulation-scope-service.js"
       ],
       "tables": [
         "customs_shipments",
@@ -1434,7 +1671,15 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-dashboard.js",
       "services": [
-        "services/*"
+        "services/dashboard-cache.js",
+        "services/dashboard-commerce.js",
+        "services/dashboard-metrics/index.js",
+        "services/dashboard-pilotage-alert-aggregation.js",
+        "services/dashboard-pilotage-markets.js",
+        "services/economic-cost-center-read-model.js",
+        "services/logistics-control-chain-projection.js",
+        "services/signal-simulation-scope.js",
+        "services/simulation-scope-service.js"
       ],
       "tables": [
         "customs_shipments",
@@ -1456,7 +1701,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/pricing-strategy.js",
       "services": [
-        "services/*"
+        "services/pricing-strategy-service.js"
       ],
       "tables": []
     },
@@ -1469,7 +1714,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/pricing-strategy.js",
       "services": [
-        "services/*"
+        "services/pricing-strategy-service.js"
       ],
       "tables": []
     },
@@ -1482,7 +1727,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/pricing-strategy.js",
       "services": [
-        "services/*"
+        "services/pricing-strategy-service.js"
       ],
       "tables": []
     },
@@ -1494,9 +1739,7 @@
       "inContract": true,
       "status": "UNKNOWN",
       "routeFile": "routes/parcel-api-v2/read.js",
-      "services": [
-        "services/*"
-      ],
+      "services": [],
       "tables": [
         "incidents",
         "order_items",
@@ -1509,6 +1752,26 @@
         "users"
       ]
     },
+    "/api/admin/workspaces/sourcing": {
+      "boutique": [],
+      "dashboards": [
+        "ProvidersView",
+        "canonical/js/sourcing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "services": [
+        "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-human-supplier-qualification-read.js",
+        "services/import-runtime-runs.js",
+        "services/import-lot-registry.js",
+        "services/sourcing-workspace.js",
+        "services/sourcing-integrity-service.js",
+        "services/sourcing-catalog-change-observation.js"
+      ],
+      "tables": []
+    },
     "/api/dashboard/sales": {
       "boutique": [],
       "dashboards": [
@@ -1519,7 +1782,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/dashboard-finance.js",
       "services": [
-        "services/*"
+        "services/dashboard-finance-metrics.js"
       ],
       "tables": []
     },
@@ -1533,121 +1796,11 @@
       "routeFile": "routes/admin-finance-config.js",
       "services": [
         "services/fx-observation-service.js",
-        "services/*"
+        "services/loyalty-service.js"
       ],
       "tables": [
         "finance_config",
         "fx_rate_observations"
-      ]
-    },
-    "/api/admin/sourcing/catalogs": {
-      "boutique": [],
-      "dashboards": [
-        "SourcingScannerView"
-      ],
-      "inContract": true,
-      "status": "UNKNOWN",
-      "routeFile": "routes/sourcing-scanner.js",
-      "services": [
-        "services/supplier-catalog-scanner.js",
-        "services/pricing-engine.js",
-        "services/suppliers/catalog-import-orchestrator.js",
-        "services/sourcing-import-dispatch.js",
-        "services/sourcing-candidate-actions.js"
-      ],
-      "tables": [
-        "sourcing_candidate_events",
-        "sourcing_candidates",
-        "supplier_catalog_imports"
-      ]
-    },
-    "/api/admin/sourcing/candidates": {
-      "boutique": [],
-      "dashboards": [
-        "SourcingScannerView"
-      ],
-      "inContract": true,
-      "status": "UNKNOWN",
-      "routeFile": "routes/sourcing-scanner.js",
-      "services": [
-        "services/supplier-catalog-scanner.js",
-        "services/pricing-engine.js",
-        "services/suppliers/catalog-import-orchestrator.js",
-        "services/sourcing-import-dispatch.js",
-        "services/sourcing-candidate-actions.js"
-      ],
-      "tables": [
-        "sourcing_candidate_events",
-        "sourcing_candidates",
-        "supplier_catalog_imports"
-      ]
-    },
-    "/api/admin/customs-categories": {
-      "boutique": [],
-      "dashboards": [
-        "SourcingScannerView"
-      ],
-      "inContract": true,
-      "status": "UNKNOWN",
-      "routeFile": "routes/admin-customs-categories.js",
-      "services": [
-        "services/*"
-      ],
-      "tables": [
-        "customs_categories"
-      ]
-    },
-    "/api/admin/sourcing/catalogs/import": {
-      "boutique": [],
-      "dashboards": [
-        "SourcingScannerView"
-      ],
-      "inContract": true,
-      "status": "UNKNOWN",
-      "routeFile": "routes/sourcing-scanner.js",
-      "services": [
-        "services/supplier-catalog-scanner.js",
-        "services/pricing-engine.js",
-        "services/suppliers/catalog-import-orchestrator.js",
-        "services/sourcing-import-dispatch.js",
-        "services/sourcing-candidate-actions.js"
-      ],
-      "tables": [
-        "sourcing_candidate_events",
-        "sourcing_candidates",
-        "supplier_catalog_imports"
-      ]
-    },
-    "/api/admin/sourcing/synthesis": {
-      "boutique": [],
-      "dashboards": [
-        "SourcingView"
-      ],
-      "inContract": true,
-      "status": "UNKNOWN",
-      "routeFile": "routes/sourcing.js",
-      "services": [
-        "services/*"
-      ],
-      "tables": [
-        "product_variants",
-        "products"
-      ]
-    },
-    "/api/admin/sourcing/analysis": {
-      "boutique": [],
-      "dashboards": [
-        "SourcingView"
-      ],
-      "inContract": true,
-      "status": "UNKNOWN",
-      "routeFile": "routes/sourcing.js",
-      "services": [
-        "services/*"
-      ],
-      "tables": [
-        "product_variants",
-        "products"
       ]
     },
     "/api/admin/partners/stats": {
@@ -1678,7 +1831,8 @@
       "status": "UNKNOWN",
       "routeFile": "routes/transitaire-api.js",
       "services": [
-        "services/*"
+        "services/notification-service.js",
+        "services/order-status-machine.js"
       ],
       "tables": [
         "orders",
@@ -1703,7 +1857,8 @@
       "status": "UNKNOWN",
       "routeFile": "routes/transitaire-api.js",
       "services": [
-        "services/*"
+        "services/notification-service.js",
+        "services/order-status-machine.js"
       ],
       "tables": [
         "orders",
@@ -1728,7 +1883,8 @@
       "status": "UNKNOWN",
       "routeFile": "routes/transitaire-api.js",
       "services": [
-        "services/*"
+        "services/notification-service.js",
+        "services/order-status-machine.js"
       ],
       "tables": [
         "orders",
@@ -1753,7 +1909,8 @@
       "status": "UNKNOWN",
       "routeFile": "routes/transitaire-api.js",
       "services": [
-        "services/*"
+        "services/notification-service.js",
+        "services/order-status-machine.js"
       ],
       "tables": [
         "orders",
@@ -1768,21 +1925,2703 @@
         "membership_capabilities",
         "assignment_capability_ceiling"
       ]
+    },
+    "/api/admin/dashboard/context": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/action-center.js",
+        "canonical/js/app.js",
+        "canonical/js/market-autonomy.js",
+        "canonical/js/market-cash-control.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/market-client-case.js",
+        "canonical/js/market-local-offer.js",
+        "canonical/js/market-network.js",
+        "canonical/js/market-readonly-views.js",
+        "canonical/js/market-settlement.js",
+        "canonical/js/market-team.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js",
+        "canonical/js/unsold-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-dashboard-market.js",
+      "services": [
+        "services/dashboard-pilotage-market",
+        "services/dashboard-commerce",
+        "services/dashboard-operations",
+        "services/dashboard-finance-canonical",
+        "services/dashboard-admin-context",
+        "services/canonical-reference-resolver",
+        "services/market-delegation-service",
+        "services/dashboard-metrics/market-currency"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "dashboard_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/approval/{id}/prepare-fr": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/categories": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/categories/{id}/update": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/categories/{id}/subcategories": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/refinery/{id}/prepare-fr": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/products/{id}/classify": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/sourcing/candidates/{id}/category-options": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "services": [
+        "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-human-supplier-qualification-read.js",
+        "services/import-runtime-runs.js",
+        "services/import-lot-registry.js",
+        "services/sourcing-workspace.js",
+        "services/sourcing-integrity-service.js",
+        "services/sourcing-catalog-change-observation.js"
+      ],
+      "tables": []
+    },
+    "/api/admin/workspaces/sourcing/candidates/{id}/resolve-category": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "services": [
+        "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-human-supplier-qualification-read.js",
+        "services/import-runtime-runs.js",
+        "services/import-lot-registry.js",
+        "services/sourcing-workspace.js",
+        "services/sourcing-integrity-service.js",
+        "services/sourcing-catalog-change-observation.js"
+      ],
+      "tables": []
+    },
+    "/api/admin/workspaces/sourcing/candidates/{id}/boutique-category-options": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js",
+        "canonical/js/sourcing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "services": [
+        "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-human-supplier-qualification-read.js",
+        "services/import-runtime-runs.js",
+        "services/import-lot-registry.js",
+        "services/sourcing-workspace.js",
+        "services/sourcing-integrity-service.js",
+        "services/sourcing-catalog-change-observation.js"
+      ],
+      "tables": []
+    },
+    "/api/admin/workspaces/sourcing/candidates/{id}/confirm-boutique-category": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js",
+        "canonical/js/sourcing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "services": [
+        "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-human-supplier-qualification-read.js",
+        "services/import-runtime-runs.js",
+        "services/import-lot-registry.js",
+        "services/sourcing-workspace.js",
+        "services/sourcing-integrity-service.js",
+        "services/sourcing-catalog-change-observation.js"
+      ],
+      "tables": []
+    },
+    "/api/admin/catalog/approval-queue/{id}/media/{id}/visual-fr-review": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin/catalog-approval.js",
+      "services": [
+        "services/catalog-approval.js"
+      ],
+      "tables": []
+    },
+    "/api/admin/workspaces/catalog/products/{id}/update": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/approval/{id}/prepare-hub-default-sku": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/products/{id}/quality": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/products/{id}/quality/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/products/{id}/recover-source-media": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/approval/{id}/approve": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/products/{id}/media": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/orders/{id}/status": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/demo-order-flow.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/orders/status.js",
+      "services": [
+        "services/cost-allocation/canonical-margin-writer.js",
+        "services/documents/pickup-proof.js",
+        "services/local-relay-receipt-service.js",
+        "services/loyalty-service.js",
+        "services/notification-service.js",
+        "services/order-status-machine.js"
+      ],
+      "tables": [
+        "orders",
+        "recipients",
+        "relais",
+        "users",
+        "customs_history"
+      ]
+    },
+    "/api/admin/demo/orders/{id}/timeline": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/demo-order-flow.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin/demo-order-flow.js",
+      "services": [
+        "services/client-notification-service.js"
+      ],
+      "tables": [
+        "orders",
+        "users",
+        "relais",
+        "markets",
+        "order_status_history",
+        "client_notifications",
+        "invoices",
+        "transaction_documents"
+      ]
+    },
+    "/api/admin/orders": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/demo-order-flow.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin/orders.js",
+      "services": [
+        "services/admin-order-refund.js",
+        "services/item-refund-psp-orchestrator.js",
+        "services/item-refund-reservation-service.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-item-refund-reservation.js",
+        "services/local-mobile-refund-handoff.js",
+        "services/n27-remnant-cancellation-service.js"
+      ],
+      "tables": [
+        "markets",
+        "order_items",
+        "orders",
+        "products",
+        "recipients",
+        "relais",
+        "users",
+        "incidents",
+        "international_shipment_relay_receipts",
+        "local_cash_refund_authorizations",
+        "local_item_refund_reservations",
+        "local_mobile_refund_handoffs",
+        "order_item_refund_reservations",
+        "refund_execution_intents",
+        "refunds",
+        "v_purchase_line_progress",
+        "purchase_lines",
+        "purchase_orders",
+        "parcels",
+        "parcel_items"
+      ]
+    },
+    "/api/purchasing/supplier-payments/{id}/finance-settlements": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/finance-journal-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/supplier-payments/{id}/finance-settlements/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/finance-journal-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/market-delegation/session/capabilities": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/finance-journal-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-session.js",
+      "services": [
+        "services/session-capabilities-service.js"
+      ],
+      "tables": [
+        "users"
+      ]
+    },
+    "/api/purchasing/supplier-payments/finance-queue": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/finance-journal-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/hub/dossier": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/hub-context-actions.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/hub.js",
+      "services": [
+        "services/hub-operations.js",
+        "services/hub-box-shipment-service.js"
+      ],
+      "tables": [
+        "orders",
+        "parcel_items",
+        "parcels",
+        "users",
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling"
+      ]
+    },
+    "/api/purchasing/po/{id}/variance-decision": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/hub-context-actions.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/hub-dash/orders/{id}/comment": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/hub-workstation.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/hub-dashboard.js",
+      "services": [
+        "services/live-projection.js",
+        "services/hub-dashboard-queries.js",
+        "services/hub-dubai-projection.js",
+        "services/simulation-visibility.js"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "order_items",
+        "orders",
+        "parcel_items",
+        "parcels",
+        "products",
+        "order_comments",
+        "order_incidents"
+      ]
+    },
+    "/api/purchasing/po/{id}/anomalies/{id}/resolve": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/hub-workstation.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/hub-dash/orders/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/hub-workstation.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/hub-dashboard.js",
+      "services": [
+        "services/live-projection.js",
+        "services/hub-dashboard-queries.js",
+        "services/hub-dubai-projection.js",
+        "services/simulation-visibility.js"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "order_items",
+        "orders",
+        "parcel_items",
+        "parcels",
+        "products",
+        "order_comments",
+        "order_incidents"
+      ]
+    },
+    "/api/hub/director-todo": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/hub-workstation.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/hub.js",
+      "services": [
+        "services/hub-operations.js",
+        "services/hub-box-shipment-service.js"
+      ],
+      "tables": [
+        "orders",
+        "parcel_items",
+        "parcels",
+        "users",
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling"
+      ]
+    },
+    "/api/hub/board": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/hub-workstation.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/hub.js",
+      "services": [
+        "services/hub-operations.js",
+        "services/hub-box-shipment-service.js"
+      ],
+      "tables": [
+        "orders",
+        "parcel_items",
+        "parcels",
+        "users",
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling"
+      ]
+    },
+    "/api/purchasing/po/{id}/anomalies": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/hub-workstation.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/hub/administration": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/hub-workstation.js",
+        "canonical/js/operations-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/hub.js",
+      "services": [
+        "services/hub-operations.js",
+        "services/hub-box-shipment-service.js"
+      ],
+      "tables": [
+        "orders",
+        "parcel_items",
+        "parcels",
+        "users",
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling"
+      ]
+    },
+    "/api/admin/workspaces/pricing/market/{id}/products/{id}/local-price": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-autonomy.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "services": [
+        "services/pricing-workspace.js",
+        "services/cost-component-market-service.js",
+        "services/pricing-market-decision-policy.js",
+        "services/pricing-market-decision-projection.js",
+        "services/pricing-market-corridor.js",
+        "services/market-commercial-price-service.js",
+        "services/market-local-price-activation-service.js",
+        "services/pricing-period-structure.js",
+        "services/market-cost-attribution-service.js",
+        "services/economic-cost-center-read-model.js",
+        "services/economic-cost-budget-service.js",
+        "services/economic-cost-commitment-service.js",
+        "services/economic-cost-post-actual-service.js",
+        "services/economic-cost-reference-service.js"
+      ],
+      "tables": [
+        "markets",
+        "products",
+        "product_market_exposure",
+        "pricing_global_access_grants",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "charges",
+        "economic_structure_cost_events",
+        "users"
+      ]
+    },
+    "/api/admin/workspaces/pricing/market/{id}/products/{id}/local-price/activation-preview": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-autonomy.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "services": [
+        "services/pricing-workspace.js",
+        "services/cost-component-market-service.js",
+        "services/pricing-market-decision-policy.js",
+        "services/pricing-market-decision-projection.js",
+        "services/pricing-market-corridor.js",
+        "services/market-commercial-price-service.js",
+        "services/market-local-price-activation-service.js",
+        "services/pricing-period-structure.js",
+        "services/market-cost-attribution-service.js",
+        "services/economic-cost-center-read-model.js",
+        "services/economic-cost-budget-service.js",
+        "services/economic-cost-commitment-service.js",
+        "services/economic-cost-post-actual-service.js",
+        "services/economic-cost-reference-service.js"
+      ],
+      "tables": [
+        "markets",
+        "products",
+        "product_market_exposure",
+        "pricing_global_access_grants",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "charges",
+        "economic_structure_cost_events",
+        "users"
+      ]
+    },
+    "/api/admin/workspaces/pricing/market/{id}/products/{id}/local-price/activate": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-autonomy.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "services": [
+        "services/pricing-workspace.js",
+        "services/cost-component-market-service.js",
+        "services/pricing-market-decision-policy.js",
+        "services/pricing-market-decision-projection.js",
+        "services/pricing-market-corridor.js",
+        "services/market-commercial-price-service.js",
+        "services/market-local-price-activation-service.js",
+        "services/pricing-period-structure.js",
+        "services/market-cost-attribution-service.js",
+        "services/economic-cost-center-read-model.js",
+        "services/economic-cost-budget-service.js",
+        "services/economic-cost-commitment-service.js",
+        "services/economic-cost-post-actual-service.js",
+        "services/economic-cost-reference-service.js"
+      ],
+      "tables": [
+        "markets",
+        "products",
+        "product_market_exposure",
+        "pricing_global_access_grants",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "charges",
+        "economic_structure_cost_events",
+        "users"
+      ]
+    },
+    "/api/admin/workspaces/pricing/market/{id}/products/{id}/local-price/reset": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-autonomy.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "services": [
+        "services/pricing-workspace.js",
+        "services/cost-component-market-service.js",
+        "services/pricing-market-decision-policy.js",
+        "services/pricing-market-decision-projection.js",
+        "services/pricing-market-corridor.js",
+        "services/market-commercial-price-service.js",
+        "services/market-local-price-activation-service.js",
+        "services/pricing-period-structure.js",
+        "services/market-cost-attribution-service.js",
+        "services/economic-cost-center-read-model.js",
+        "services/economic-cost-budget-service.js",
+        "services/economic-cost-commitment-service.js",
+        "services/economic-cost-post-actual-service.js",
+        "services/economic-cost-reference-service.js"
+      ],
+      "tables": [
+        "markets",
+        "products",
+        "product_market_exposure",
+        "pricing_global_access_grants",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "charges",
+        "economic_structure_cost_events",
+        "users"
+      ]
+    },
+    "/api/market-delegation/markets/{id}/network/relais": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-autonomy.js",
+        "canonical/js/market-network.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-network.js",
+      "services": [
+        "services/market-delegation-network-service.js"
+      ],
+      "tables": []
+    },
+    "/api/admin/workspaces/pricing/market/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-autonomy.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/pricing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "services": [
+        "services/pricing-workspace.js",
+        "services/cost-component-market-service.js",
+        "services/pricing-market-decision-policy.js",
+        "services/pricing-market-decision-projection.js",
+        "services/pricing-market-corridor.js",
+        "services/market-commercial-price-service.js",
+        "services/market-local-price-activation-service.js",
+        "services/pricing-period-structure.js",
+        "services/market-cost-attribution-service.js",
+        "services/economic-cost-center-read-model.js",
+        "services/economic-cost-budget-service.js",
+        "services/economic-cost-commitment-service.js",
+        "services/economic-cost-post-actual-service.js",
+        "services/economic-cost-reference-service.js"
+      ],
+      "tables": [
+        "markets",
+        "products",
+        "product_market_exposure",
+        "pricing_global_access_grants",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "charges",
+        "economic_structure_cost_events",
+        "users"
+      ]
+    },
+    "/api/admin/workspaces/pricing/market/{id}/commercial-prices": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-autonomy.js",
+        "canonical/js/markets-decision-bootstrap.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "services": [
+        "services/pricing-workspace.js",
+        "services/cost-component-market-service.js",
+        "services/pricing-market-decision-policy.js",
+        "services/pricing-market-decision-projection.js",
+        "services/pricing-market-corridor.js",
+        "services/market-commercial-price-service.js",
+        "services/market-local-price-activation-service.js",
+        "services/pricing-period-structure.js",
+        "services/market-cost-attribution-service.js",
+        "services/economic-cost-center-read-model.js",
+        "services/economic-cost-budget-service.js",
+        "services/economic-cost-commitment-service.js",
+        "services/economic-cost-post-actual-service.js",
+        "services/economic-cost-reference-service.js"
+      ],
+      "tables": [
+        "markets",
+        "products",
+        "product_market_exposure",
+        "pricing_global_access_grants",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "charges",
+        "economic_structure_cost_events",
+        "users"
+      ]
+    },
+    "/api/market-delegation/markets/{id}/cash-control-policy": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-cash-control.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-cash-control.js",
+      "services": [
+        "services/market-cash-control-policy-service.js",
+        "services/cash-custody-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/catalog/authorized-markets": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-catalog.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-catalog.js",
+      "services": [
+        "services/market-delegation-catalog-service.js"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "users"
+      ]
+    },
+    "/api/market-delegation/markets/{id}/catalog/exposure/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-catalog.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-catalog.js",
+      "services": [
+        "services/market-delegation-catalog-service.js"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "users"
+      ]
+    },
+    "/api/market-delegation/markets/{id}/catalog/exposure": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-catalog.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-catalog.js",
+      "services": [
+        "services/market-delegation-catalog-service.js"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "users"
+      ]
+    },
+    "/api/market-delegation/markets/{id}/client-cases/disputes/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-client-case.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-client-case.js",
+      "services": [
+        "services/market-delegation-client-case-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/client-cases/disputes": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-client-case.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-client-case.js",
+      "services": [
+        "services/market-delegation-client-case-service.js"
+      ],
+      "tables": []
+    },
+    "/api/markets/{id}/local-stock": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-local-offer.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-local-stock.js",
+      "services": [
+        "services/market-delegation-local-stock-service.js"
+      ],
+      "tables": []
+    },
+    "/api/markets/{id}/local-stock/{id}/exposure": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-local-offer.js",
+        "canonical/js/pricing-economic-cockpit.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-local-stock.js",
+      "services": [
+        "services/market-delegation-local-stock-service.js"
+      ],
+      "tables": []
+    },
+    "/api/markets/{id}/local-stock/receipts": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-local-offer.js",
+        "canonical/js/pricing-economic-cockpit.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-local-stock.js",
+      "services": [
+        "services/market-delegation-local-stock-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/local-offer/services": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-local-offer.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-local-offer.js",
+      "services": [
+        "services/market-delegation-local-offer-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/local-offer/physical-offers": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-local-offer.js",
+        "canonical/js/pricing-economic-cockpit.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-local-offer.js",
+      "services": [
+        "services/market-delegation-local-offer-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/network/relais/{id}/agents/invite": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-network.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-network.js",
+      "services": [
+        "services/market-delegation-network-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/network/relais/{id}/agents": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-network.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-network.js",
+      "services": [
+        "services/market-delegation-network-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/network/providers/{id}/activate": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-network.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-provider.js",
+      "services": [
+        "services/market-delegation-provider-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/network/providers/{id}/suspend": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-network.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-provider.js",
+      "services": [
+        "services/market-delegation-provider-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/network/providers": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-network.js",
+        "canonical/js/pricing-economic-cockpit.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-provider.js",
+      "services": [
+        "services/market-delegation-provider-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/network/relais-agents": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-network.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-network.js",
+      "services": [
+        "services/market-delegation-network-service.js"
+      ],
+      "tables": []
+    },
+    "/api/admin/market-settlements/markets/{id}/hub-invoices": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-readonly-views.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-market-settlement.js",
+      "services": [
+        "services/market-delegation-service.js",
+        "services/market-settlement-service.js",
+        "services/hub-internal-invoice-service.js"
+      ],
+      "tables": []
+    },
+    "/api/admin/market-settlements/markets/{id}/hub-invoices/{id}/payment": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-readonly-views.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-market-settlement.js",
+      "services": [
+        "services/market-delegation-service.js",
+        "services/market-settlement-service.js",
+        "services/hub-internal-invoice-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/settlements/{id}/request": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-settlement.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-settlement.js",
+      "services": [
+        "services/market-delegation-settlement-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/settlements/{id}/receive": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-settlement.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-settlement.js",
+      "services": [
+        "services/market-delegation-settlement-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/settlements": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-settlement.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-settlement.js",
+      "services": [
+        "services/market-delegation-settlement-service.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/team/invitations": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-team.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-team.js",
+      "services": [
+        "services/market-delegation-team-service.js",
+        "services/market-scope-projector.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/team/{id}/capabilities": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-team.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-team.js",
+      "services": [
+        "services/market-delegation-team-service.js",
+        "services/market-scope-projector.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/team/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-team.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-team.js",
+      "services": [
+        "services/market-delegation-team-service.js",
+        "services/market-scope-projector.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/team/invitations/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-team.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-team.js",
+      "services": [
+        "services/market-delegation-team-service.js",
+        "services/market-scope-projector.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/markets/{id}/team": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-team.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-team.js",
+      "services": [
+        "services/market-delegation-team-service.js",
+        "services/market-scope-projector.js"
+      ],
+      "tables": []
+    },
+    "/api/market-delegation/central/team-matrix": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/markets-decision-bootstrap.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-team.js",
+      "services": [
+        "services/market-delegation-team-service.js",
+        "services/market-scope-projector.js"
+      ],
+      "tables": []
+    },
+    "/api/admin/dashboard/reference/resolve": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/navigation-policy-v4.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-dashboard-market.js",
+      "services": [
+        "services/dashboard-pilotage-market",
+        "services/dashboard-commerce",
+        "services/dashboard-operations",
+        "services/dashboard-finance-canonical",
+        "services/dashboard-admin-context",
+        "services/canonical-reference-resolver",
+        "services/market-delegation-service",
+        "services/dashboard-metrics/market-currency"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "dashboard_global_access_grants"
+      ]
+    },
+    "/api/hub/physical-codes/confirm": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/operations-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/hub.js",
+      "services": [
+        "services/hub-operations.js",
+        "services/hub-box-shipment-service.js"
+      ],
+      "tables": [
+        "orders",
+        "parcel_items",
+        "parcels",
+        "users",
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling"
+      ]
+    },
+    "/api/scans/hub/receivable": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/operations-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/scans.js",
+      "services": [
+        "services/scan-operations.js",
+        "services/hub-operations.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "products",
+        "purchase_orders",
+        "scans",
+        "users"
+      ]
+    },
+    "/api/purchasing/suppliers/{id}/map": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/operations-workspace.js",
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/lines": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/operations-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/relay/returns": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/operations-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/relay-dashboard.js",
+      "services": [
+        "services/relay-return-request-service.js",
+        "services/relay-product-return-intake-service.js",
+        "services/live-projection.js",
+        "services/local-cash-refund-handoff.js",
+        "services/relay-dashboard-queries.js",
+        "services/relay-order-task-leases.js",
+        "services/relay-return-compensation-service.js",
+        "services/simulation-visibility.js"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "orders",
+        "local_cash_refund_authorizations",
+        "local_item_refund_reservations",
+        "order_comments",
+        "order_incidents"
+      ]
+    },
+    "/api/relay/returns/intake": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/operations-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/relay-dashboard.js",
+      "services": [
+        "services/relay-return-request-service.js",
+        "services/relay-product-return-intake-service.js",
+        "services/live-projection.js",
+        "services/local-cash-refund-handoff.js",
+        "services/relay-dashboard-queries.js",
+        "services/relay-order-task-leases.js",
+        "services/relay-return-compensation-service.js",
+        "services/simulation-visibility.js"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "orders",
+        "local_cash_refund_authorizations",
+        "local_item_refund_reservations",
+        "order_comments",
+        "order_incidents"
+      ]
+    },
+    "/api/relay/returns/eligible": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/operations-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/relay-dashboard.js",
+      "services": [
+        "services/relay-return-request-service.js",
+        "services/relay-product-return-intake-service.js",
+        "services/live-projection.js",
+        "services/local-cash-refund-handoff.js",
+        "services/relay-dashboard-queries.js",
+        "services/relay-order-task-leases.js",
+        "services/relay-return-compensation-service.js",
+        "services/simulation-visibility.js"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "orders",
+        "local_cash_refund_authorizations",
+        "local_item_refund_reservations",
+        "order_comments",
+        "order_incidents"
+      ]
+    },
+    "/api/relay/returns/remarks": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/operations-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/relay-dashboard.js",
+      "services": [
+        "services/relay-return-request-service.js",
+        "services/relay-product-return-intake-service.js",
+        "services/live-projection.js",
+        "services/local-cash-refund-handoff.js",
+        "services/relay-dashboard-queries.js",
+        "services/relay-order-task-leases.js",
+        "services/relay-return-compensation-service.js",
+        "services/simulation-visibility.js"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "orders",
+        "local_cash_refund_authorizations",
+        "local_item_refund_reservations",
+        "order_comments",
+        "order_incidents"
+      ]
+    },
+    "/api/orders/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/order-360.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/orders/detail.js",
+      "services": [
+        "services/order-read-authorization.js",
+        "services/parcel-order-membership.js",
+        "services/order-reference-v2.js",
+        "services/pickup-secret-service.js"
+      ],
+      "tables": [
+        "order_reference_units",
+        "assignment_capability_ceiling",
+        "assignment_memberships",
+        "capability_registry",
+        "market_operating_assignments",
+        "markets",
+        "membership_capabilities",
+        "order_items",
+        "order_status_history",
+        "orders",
+        "parcel_items",
+        "parcels",
+        "products",
+        "relais",
+        "users"
+      ]
+    },
+    "/api/orders/{id}/cancel": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/order-360.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/orders/cancel.js",
+      "services": [
+        "services/documents/refund-receipt.js",
+        "services/g6-hub-recipe-closure.js",
+        "services/notification-service.js",
+        "services/order-fx-snapshot.js",
+        "services/order-status-machine.js",
+        "services/refund-service.js",
+        "services/stripe-refund-authority.js"
+      ],
+      "tables": [
+        "orders",
+        "recipients",
+        "refunds",
+        "refund_execution_intents",
+        "users",
+        "purchase_orders",
+        "purchase_lines",
+        "order_items",
+        "purchase_order_authorizations",
+        "order_status_history"
+      ]
+    },
+    "/api/orders/{id}/close-g6-hub-recipe": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/order-360.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/orders/cancel.js",
+      "services": [
+        "services/documents/refund-receipt.js",
+        "services/g6-hub-recipe-closure.js",
+        "services/notification-service.js",
+        "services/order-fx-snapshot.js",
+        "services/order-status-machine.js",
+        "services/refund-service.js",
+        "services/stripe-refund-authority.js"
+      ],
+      "tables": [
+        "orders",
+        "recipients",
+        "refunds",
+        "refund_execution_intents",
+        "users",
+        "purchase_orders",
+        "purchase_lines",
+        "order_items",
+        "purchase_order_authorizations",
+        "order_status_history"
+      ]
+    },
+    "/api/admin/costing/local-stock/receipt-lots": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/pricing-economic-cockpit.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-costing.js",
+      "services": [
+        "services/cost-allocation/real-margin-shadow.js",
+        "services/cost-allocation/product-margin-steering.js",
+        "services/economic-sku-rail-selection.js",
+        "services/cost-allocation/cost-expectation.js",
+        "services/cost-allocation/index.js",
+        "services/cost-allocation/local-stock-economic-lots.js",
+        "services/cost-allocation/manual-cost-entry-service.js",
+        "services/dashboard-cache.js",
+        "services/fx-authority.js",
+        "services/simulation-scope-service.js"
+      ],
+      "tables": [
+        "customs_shipments",
+        "finance_config",
+        "markets",
+        "order_item_cost_imputations",
+        "order_item_real_cost_allocations",
+        "order_items",
+        "orders",
+        "parcels",
+        "products",
+        "refunds",
+        "purchase_lines",
+        "relais",
+        "supplier_execution_payments"
+      ]
+    },
+    "/api/admin/costing/local-stock/receipt-lots/close": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/pricing-economic-cockpit.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-costing.js",
+      "services": [
+        "services/cost-allocation/real-margin-shadow.js",
+        "services/cost-allocation/product-margin-steering.js",
+        "services/economic-sku-rail-selection.js",
+        "services/cost-allocation/cost-expectation.js",
+        "services/cost-allocation/index.js",
+        "services/cost-allocation/local-stock-economic-lots.js",
+        "services/cost-allocation/manual-cost-entry-service.js",
+        "services/dashboard-cache.js",
+        "services/fx-authority.js",
+        "services/simulation-scope-service.js"
+      ],
+      "tables": [
+        "customs_shipments",
+        "finance_config",
+        "markets",
+        "order_item_cost_imputations",
+        "order_item_real_cost_allocations",
+        "order_items",
+        "orders",
+        "parcels",
+        "products",
+        "refunds",
+        "purchase_lines",
+        "relais",
+        "supplier_execution_payments"
+      ]
+    },
+    "/api/admin/costing/local-stock/receipt-lots/link": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/pricing-economic-cockpit.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-costing.js",
+      "services": [
+        "services/cost-allocation/real-margin-shadow.js",
+        "services/cost-allocation/product-margin-steering.js",
+        "services/economic-sku-rail-selection.js",
+        "services/cost-allocation/cost-expectation.js",
+        "services/cost-allocation/index.js",
+        "services/cost-allocation/local-stock-economic-lots.js",
+        "services/cost-allocation/manual-cost-entry-service.js",
+        "services/dashboard-cache.js",
+        "services/fx-authority.js",
+        "services/simulation-scope-service.js"
+      ],
+      "tables": [
+        "customs_shipments",
+        "finance_config",
+        "markets",
+        "order_item_cost_imputations",
+        "order_item_real_cost_allocations",
+        "order_items",
+        "orders",
+        "parcels",
+        "products",
+        "refunds",
+        "purchase_lines",
+        "relais",
+        "supplier_execution_payments"
+      ]
+    },
+    "/api/admin/finance-config/fx-observations": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/pricing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-finance-config.js",
+      "services": [
+        "services/fx-observation-service.js",
+        "services/loyalty-service.js"
+      ],
+      "tables": [
+        "finance_config",
+        "fx_rate_observations"
+      ]
+    },
+    "/api/admin/finance-config/fx-observations/{id}/approve": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/pricing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-finance-config.js",
+      "services": [
+        "services/fx-observation-service.js",
+        "services/loyalty-service.js"
+      ],
+      "tables": [
+        "finance_config",
+        "fx_rate_observations"
+      ]
+    },
+    "/api/admin/workspaces/pricing/market/{id}/decision": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/pricing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "services": [
+        "services/pricing-workspace.js",
+        "services/cost-component-market-service.js",
+        "services/pricing-market-decision-policy.js",
+        "services/pricing-market-decision-projection.js",
+        "services/pricing-market-corridor.js",
+        "services/market-commercial-price-service.js",
+        "services/market-local-price-activation-service.js",
+        "services/pricing-period-structure.js",
+        "services/market-cost-attribution-service.js",
+        "services/economic-cost-center-read-model.js",
+        "services/economic-cost-budget-service.js",
+        "services/economic-cost-commitment-service.js",
+        "services/economic-cost-post-actual-service.js",
+        "services/economic-cost-reference-service.js"
+      ],
+      "tables": [
+        "markets",
+        "products",
+        "product_market_exposure",
+        "pricing_global_access_grants",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "charges",
+        "economic_structure_cost_events",
+        "users"
+      ]
+    },
+    "/api/admin/workspaces/pricing/market/{id}/decision-policy/history": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/pricing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "services": [
+        "services/pricing-workspace.js",
+        "services/cost-component-market-service.js",
+        "services/pricing-market-decision-policy.js",
+        "services/pricing-market-decision-projection.js",
+        "services/pricing-market-corridor.js",
+        "services/market-commercial-price-service.js",
+        "services/market-local-price-activation-service.js",
+        "services/pricing-period-structure.js",
+        "services/market-cost-attribution-service.js",
+        "services/economic-cost-center-read-model.js",
+        "services/economic-cost-budget-service.js",
+        "services/economic-cost-commitment-service.js",
+        "services/economic-cost-post-actual-service.js",
+        "services/economic-cost-reference-service.js"
+      ],
+      "tables": [
+        "markets",
+        "products",
+        "product_market_exposure",
+        "pricing_global_access_grants",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "charges",
+        "economic_structure_cost_events",
+        "users"
+      ]
+    },
+    "/api/admin/entities/products/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/product-360.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-product-360.js",
+      "services": [
+        "services/product-360"
+      ],
+      "tables": [
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "dashboard_global_access_grants",
+        "products"
+      ]
+    },
+    "/api/purchasing/lines/{id}/change-supplier": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/open-lines": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/po/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/lines/{id}/cancel": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/po/prepare": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/po/{id}/confirm": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/lines/{id}/settle": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/po/{id}/attach": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/po/{id}/detach": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/po/{id}/discard": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/po/{id}/submit": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/purchasing/po/{id}/cancel-g6-recipe": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/purchasing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/purchasing.js",
+      "services": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/global-task-leases.js",
+        "services/hub-authorization-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-canonical-money.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
+        "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
+        "services/purchasing-trigger-service.js",
+        "services/supplier-payment-settlement-service.js"
+      ],
+      "tables": [
+        "orders",
+        "product_suppliers",
+        "purchase_orders",
+        "suppliers",
+        "supplier_execution_payments",
+        "supplier_payment_settlements"
+      ]
+    },
+    "/api/relay/orders/{id}/incident": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/relay-live.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/relay-dashboard.js",
+      "services": [
+        "services/relay-return-request-service.js",
+        "services/relay-product-return-intake-service.js",
+        "services/live-projection.js",
+        "services/local-cash-refund-handoff.js",
+        "services/relay-dashboard-queries.js",
+        "services/relay-order-task-leases.js",
+        "services/relay-return-compensation-service.js",
+        "services/simulation-visibility.js"
+      ],
+      "tables": [
+        "markets",
+        "market_operating_assignments",
+        "assignment_memberships",
+        "membership_capabilities",
+        "assignment_capability_ceiling",
+        "orders",
+        "local_cash_refund_authorizations",
+        "local_item_refund_reservations",
+        "order_comments",
+        "order_incidents"
+      ]
+    },
+    "/api/admin/workspaces/sourcing/products/{id}/update": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/sourcing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "services": [
+        "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-human-supplier-qualification-read.js",
+        "services/import-runtime-runs.js",
+        "services/import-lot-registry.js",
+        "services/sourcing-workspace.js",
+        "services/sourcing-integrity-service.js",
+        "services/sourcing-catalog-change-observation.js"
+      ],
+      "tables": []
+    },
+    "/api/admin/workspaces/sourcing/catalog-suppliers": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/sourcing-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "services": [
+        "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-human-supplier-qualification-read.js",
+        "services/import-runtime-runs.js",
+        "services/import-lot-registry.js",
+        "services/sourcing-workspace.js",
+        "services/sourcing-integrity-service.js",
+        "services/sourcing-catalog-change-observation.js"
+      ],
+      "tables": []
+    },
+    "/api/admin/entities/suppliers/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/supplier-360.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-supplier-360.js",
+      "services": [
+        "services/supplier-360"
+      ],
+      "tables": [
+        "suppliers",
+        "product_suppliers",
+        "products",
+        "purchase_orders",
+        "orders",
+        "supplier_execution_orders",
+        "supplier_execution_payments"
+      ]
+    },
+    "/api/auth/register": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/team-invite.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/auth.js",
+      "services": [
+        "services/credential-action-store.js",
+        "services/credential-invitation-email.js",
+        "services/pickup-authorization-service.js"
+      ],
+      "tables": [
+        "credential_action_tokens",
+        "loyalty_tiers",
+        "users",
+        "revoked_tokens"
+      ]
+    },
+    "/api/market-delegation/team/invitations/{id}/accept": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/team-invite.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-delegation-team.js",
+      "services": [
+        "services/market-delegation-team-service.js",
+        "services/market-scope-projector.js"
+      ],
+      "tables": []
+    },
+    "/api/unsold/{id}": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/unsold-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/unsold.js",
+      "services": [],
+      "tables": [
+        "markets",
+        "order_items",
+        "orders",
+        "products",
+        "unsold_items",
+        "users",
+        "v_unsold_pipeline"
+      ]
+    },
+    "/api/unsold/{id}/whatsapp": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/unsold-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/unsold.js",
+      "services": [],
+      "tables": [
+        "markets",
+        "order_items",
+        "orders",
+        "products",
+        "unsold_items",
+        "users",
+        "v_unsold_pipeline"
+      ]
+    },
+    "/api/unsold/{id}/resolve": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/unsold-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/unsold.js",
+      "services": [],
+      "tables": [
+        "markets",
+        "order_items",
+        "orders",
+        "products",
+        "unsold_items",
+        "users",
+        "v_unsold_pipeline"
+      ]
+    },
+    "/api/unsold": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/unsold-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/unsold.js",
+      "services": [],
+      "tables": [
+        "markets",
+        "order_items",
+        "orders",
+        "products",
+        "unsold_items",
+        "users",
+        "v_unsold_pipeline"
+      ]
+    },
+    "/api/unsold/stats/summary": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/unsold-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/unsold.js",
+      "services": [],
+      "tables": [
+        "markets",
+        "order_items",
+        "orders",
+        "products",
+        "unsold_items",
+        "users",
+        "v_unsold_pipeline"
+      ]
+    },
+    "/api/unsold/scan": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/unsold-workspace.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/unsold.js",
+      "services": [],
+      "tables": [
+        "markets",
+        "order_items",
+        "orders",
+        "products",
+        "unsold_items",
+        "users",
+        "v_unsold_pipeline"
+      ]
     }
   },
   "diagnostics": {
     "sharedEndpoints": [
+      "/api/auth/logout",
+      "/api/auth/me",
       "/api/orders",
-      "/api/products"
+      "/api/products",
+      "/api/purchasing/suppliers"
     ],
-    "phantomSeams": [
-      "/api/hub/orders/mark-ordered"
-    ],
+    "phantomSeams": [],
     "sharedTables": [
       "assignment_capability_ceiling",
       "assignment_memberships",
+      "client_notifications",
+      "credential_action_tokens",
       "finance_config",
       "invoices",
+      "loyalty_tiers",
       "market_operating_assignments",
       "markets",
       "membership_capabilities",
@@ -1791,29 +4630,69 @@
       "parcel_items",
       "parcels",
       "product_skus",
+      "product_suppliers",
       "product_variants",
       "products",
+      "purchase_orders",
       "relais",
+      "revoked_tokens",
       "scan_events",
+      "scans",
       "supplier_execution_payments",
+      "supplier_payment_settlements",
+      "suppliers",
+      "transaction_documents",
       "users"
     ]
   },
   "tableBlast": {
+    "finance_config": {
+      "routes": [
+        "routes/admin-costing.js",
+        "routes/admin-finance-config.js",
+        "routes/orders/create.js"
+      ],
+      "boutique": [
+        "b-cart-quote",
+        "b-checkout",
+        "b-tracking",
+        "komerce-api"
+      ],
+      "dashboards": [
+        "CostingView",
+        "OrdersLogisticsView",
+        "ProblemsView",
+        "SanteView",
+        "canonical/js/pricing-economic-cockpit.js",
+        "canonical/js/pricing-workspace.js"
+      ]
+    },
     "markets": {
       "routes": [
         "routes/admin-costing.js",
+        "routes/admin-dashboard-market.js",
+        "routes/admin-pricing-workspace.js",
+        "routes/admin/demo-order-flow.js",
+        "routes/admin/orders.js",
         "routes/admin/partners.js",
+        "routes/hub-dashboard.js",
         "routes/hub.js",
         "routes/local-stock.js",
+        "routes/market-delegation-catalog.js",
+        "routes/orders/detail.js",
+        "routes/otp.js",
         "routes/payments-mobile-money.js",
         "routes/relais.js",
-        "routes/transitaire-api.js"
+        "routes/relay-dashboard.js",
+        "routes/transitaire-api.js",
+        "routes/unsold.js"
       ],
       "boutique": [
         "b-checkout",
+        "b-identity",
         "b-mobile-money",
         "b-nav",
+        "b-tracking",
         "komerce-api",
         "market-hydration"
       ],
@@ -1821,20 +4700,49 @@
         "CostingView",
         "CustomsView",
         "SuppliersView",
-        "TransitaireView"
+        "TransitaireView",
+        "canonical/js/action-center.js",
+        "canonical/js/app.js",
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/market-autonomy.js",
+        "canonical/js/market-cash-control.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/market-client-case.js",
+        "canonical/js/market-local-offer.js",
+        "canonical/js/market-network.js",
+        "canonical/js/market-readonly-views.js",
+        "canonical/js/market-settlement.js",
+        "canonical/js/market-team.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/navigation-policy-v4.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-economic-cockpit.js",
+        "canonical/js/pricing-workspace.js",
+        "canonical/js/relay-live.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js",
+        "canonical/js/unsold-workspace.js"
       ]
     },
     "relais": {
       "routes": [
         "routes/admin-costing.js",
         "routes/admin-dashboard.js",
+        "routes/admin/demo-order-flow.js",
+        "routes/admin/orders.js",
         "routes/client-notifications.js",
         "routes/client-tracking.js",
         "routes/local-stock.js",
         "routes/logistics.js",
+        "routes/orders/detail.js",
+        "routes/orders/status.js",
         "routes/parcel-api-v2/read.js",
         "routes/parcels.js",
         "routes/payments-mobile-money.js",
+        "routes/pickup-secret.js",
         "routes/relais.js",
         "routes/transitaire-api.js"
       ],
@@ -1844,6 +4752,7 @@
         "b-nav",
         "b-notifications",
         "b-tracking",
+        "b-withdrawals",
         "komerce-api",
         "market-hydration"
       ],
@@ -1854,7 +4763,129 @@
         "OrdersLogisticsView",
         "PilotageView",
         "ProblemsView",
-        "TransitaireView"
+        "TransitaireView",
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-economic-cockpit.js"
+      ]
+    },
+    "credential_action_tokens": {
+      "routes": [
+        "routes/auth.js"
+      ],
+      "boutique": [
+        "b-checkout",
+        "b-greeting",
+        "b-komerce",
+        "komerce-api"
+      ],
+      "dashboards": [
+        "canonical/js/app.js",
+        "canonical/js/finance-journal-workspace.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/navigation-policy-v4.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js"
+      ]
+    },
+    "loyalty_tiers": {
+      "routes": [
+        "routes/auth.js"
+      ],
+      "boutique": [
+        "b-checkout",
+        "b-greeting",
+        "b-komerce",
+        "komerce-api"
+      ],
+      "dashboards": [
+        "canonical/js/app.js",
+        "canonical/js/finance-journal-workspace.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/navigation-policy-v4.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js"
+      ]
+    },
+    "users": {
+      "routes": [
+        "routes/admin-pricing-workspace.js",
+        "routes/admin/demo-order-flow.js",
+        "routes/admin/orders.js",
+        "routes/auth-passkey.js",
+        "routes/auth.js",
+        "routes/cash.js",
+        "routes/hub.js",
+        "routes/logistics.js",
+        "routes/market-delegation-catalog.js",
+        "routes/market-delegation-session.js",
+        "routes/orders/cancel.js",
+        "routes/orders/detail.js",
+        "routes/orders/status.js",
+        "routes/otp.js",
+        "routes/parcel-api-v2/read.js",
+        "routes/parcels.js",
+        "routes/pickup-secret.js",
+        "routes/scans.js",
+        "routes/transitaire-api.js",
+        "routes/unsold.js",
+        "routes/wallet.js"
+      ],
+      "boutique": [
+        "b-checkout",
+        "b-greeting",
+        "b-identity",
+        "b-komerce",
+        "b-passkey-enrollment",
+        "b-passkey-login",
+        "b-passkey-security",
+        "b-passkey-step-up",
+        "b-tracking",
+        "b-wallet",
+        "b-withdrawals",
+        "komerce-api"
+      ],
+      "dashboards": [
+        "AccountingView",
+        "HubRelaisView",
+        "InvoicesView",
+        "ProblemsView",
+        "SanteView",
+        "TransitaireView",
+        "canonical/js/app.js",
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/finance-journal-workspace.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/market-autonomy.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/navigation-policy-v4.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-workspace.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js",
+        "canonical/js/unsold-workspace.js"
+      ]
+    },
+    "revoked_tokens": {
+      "routes": [
+        "routes/auth.js"
+      ],
+      "boutique": [
+        "b-checkout",
+        "b-greeting",
+        "b-komerce",
+        "komerce-api"
+      ],
+      "dashboards": [
+        "canonical/js/app.js",
+        "canonical/js/finance-journal-workspace.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/navigation-policy-v4.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js"
       ]
     },
     "currency_parities": {
@@ -1874,21 +4905,31 @@
         "routes/admin-costing.js",
         "routes/admin-customs-shipments.js",
         "routes/admin-dashboard.js",
+        "routes/admin-supplier-360.js",
+        "routes/admin/demo-order-flow.js",
+        "routes/admin/orders.js",
         "routes/cash.js",
         "routes/client-notifications.js",
         "routes/client-tracking.js",
         "routes/documents.js",
+        "routes/hub-dashboard.js",
         "routes/hub.js",
         "routes/invoices.js",
         "routes/logistics.js",
+        "routes/orders/cancel.js",
+        "routes/orders/detail.js",
+        "routes/orders/status.js",
         "routes/parcel-api-v2/read.js",
         "routes/parcels.js",
         "routes/payments-mobile-money.js",
         "routes/payments-paypal.js",
         "routes/payments.js",
+        "routes/pickup-secret.js",
         "routes/purchasing.js",
+        "routes/relay-dashboard.js",
         "routes/scans.js",
         "routes/transitaire-api.js",
+        "routes/unsold.js",
         "routes/wallet.js"
       ],
       "boutique": [
@@ -1899,6 +4940,7 @@
         "b-paypal",
         "b-tracking",
         "b-wallet",
+        "b-withdrawals",
         "komerce-api"
       ],
       "dashboards": [
@@ -1912,43 +4954,18 @@
         "PilotageView",
         "ProblemsView",
         "SanteView",
-        "TransitaireView"
-      ]
-    },
-    "users": {
-      "routes": [
-        "routes/auth-passkey.js",
-        "routes/auth.js",
-        "routes/cash.js",
-        "routes/hub.js",
-        "routes/logistics.js",
-        "routes/otp.js",
-        "routes/parcel-api-v2/read.js",
-        "routes/parcels.js",
-        "routes/scans.js",
-        "routes/transitaire-api.js",
-        "routes/wallet.js"
-      ],
-      "boutique": [
-        "b-checkout",
-        "b-greeting",
-        "b-identity",
-        "b-komerce",
-        "b-passkey-enrollment",
-        "b-passkey-login",
-        "b-passkey-security",
-        "b-passkey-step-up",
-        "b-tracking",
-        "b-wallet",
-        "komerce-api"
-      ],
-      "dashboards": [
-        "AccountingView",
-        "HubRelaisView",
-        "InvoicesView",
-        "ProblemsView",
-        "SanteView",
-        "TransitaireView"
+        "TransitaireView",
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/finance-journal-workspace.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-economic-cockpit.js",
+        "canonical/js/purchasing-workspace.js",
+        "canonical/js/relay-live.js",
+        "canonical/js/supplier-360.js",
+        "canonical/js/unsold-workspace.js"
       ]
     },
     "wallet_credit_lots": {
@@ -1999,24 +5016,6 @@
       ],
       "dashboards": []
     },
-    "finance_config": {
-      "routes": [
-        "routes/admin-costing.js",
-        "routes/admin-finance-config.js",
-        "routes/orders/create.js"
-      ],
-      "boutique": [
-        "b-checkout",
-        "b-tracking",
-        "komerce-api"
-      ],
-      "dashboards": [
-        "CostingView",
-        "OrdersLogisticsView",
-        "ProblemsView",
-        "SanteView"
-      ]
-    },
     "stripe_events_processed": {
       "routes": [
         "routes/payments.js"
@@ -2038,18 +5037,26 @@
     "products": {
       "routes": [
         "routes/admin-costing.js",
+        "routes/admin-pricing-workspace.js",
+        "routes/admin-product-360.js",
+        "routes/admin-supplier-360.js",
+        "routes/admin/orders.js",
         "routes/client-tracking.js",
+        "routes/hub-dashboard.js",
+        "routes/orders/detail.js",
         "routes/parcel-api-v2/read.js",
         "routes/parcels.js",
+        "routes/pickup-secret.js",
         "routes/pricing.js",
         "routes/products.js",
         "routes/scans.js",
         "routes/shares.js",
-        "routes/sourcing.js"
+        "routes/unsold.js"
       ],
       "boutique": [
         "b-favs",
         "b-tracking",
+        "b-withdrawals",
         "komerce-api"
       ],
       "dashboards": [
@@ -2059,41 +5066,18 @@
         "HubRelaisView",
         "PricingStrategyView",
         "ProblemsView",
-        "SourcingView"
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/market-autonomy.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-economic-cockpit.js",
+        "canonical/js/pricing-workspace.js",
+        "canonical/js/product-360.js",
+        "canonical/js/supplier-360.js",
+        "canonical/js/unsold-workspace.js"
       ]
-    },
-    "credential_action_tokens": {
-      "routes": [
-        "routes/auth.js"
-      ],
-      "boutique": [
-        "b-greeting",
-        "b-komerce",
-        "komerce-api"
-      ],
-      "dashboards": []
-    },
-    "loyalty_tiers": {
-      "routes": [
-        "routes/auth.js"
-      ],
-      "boutique": [
-        "b-greeting",
-        "b-komerce",
-        "komerce-api"
-      ],
-      "dashboards": []
-    },
-    "revoked_tokens": {
-      "routes": [
-        "routes/auth.js"
-      ],
-      "boutique": [
-        "b-greeting",
-        "b-komerce",
-        "komerce-api"
-      ],
-      "dashboards": []
     },
     "otp_codes": {
       "routes": [
@@ -2105,8 +5089,104 @@
       ],
       "dashboards": []
     },
+    "assignment_memberships": {
+      "routes": [
+        "routes/admin-dashboard-market.js",
+        "routes/admin-pricing-workspace.js",
+        "routes/admin-product-360.js",
+        "routes/admin/partners.js",
+        "routes/hub-dashboard.js",
+        "routes/hub.js",
+        "routes/orders/detail.js",
+        "routes/otp.js",
+        "routes/relay-dashboard.js",
+        "routes/transitaire-api.js"
+      ],
+      "boutique": [
+        "b-identity",
+        "b-tracking",
+        "komerce-api"
+      ],
+      "dashboards": [
+        "CustomsView",
+        "SuppliersView",
+        "TransitaireView",
+        "canonical/js/action-center.js",
+        "canonical/js/app.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/market-autonomy.js",
+        "canonical/js/market-cash-control.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/market-client-case.js",
+        "canonical/js/market-local-offer.js",
+        "canonical/js/market-network.js",
+        "canonical/js/market-readonly-views.js",
+        "canonical/js/market-settlement.js",
+        "canonical/js/market-team.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/navigation-policy-v4.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-workspace.js",
+        "canonical/js/product-360.js",
+        "canonical/js/relay-live.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js",
+        "canonical/js/unsold-workspace.js"
+      ]
+    },
+    "market_operating_assignments": {
+      "routes": [
+        "routes/admin-dashboard-market.js",
+        "routes/admin-pricing-workspace.js",
+        "routes/admin-product-360.js",
+        "routes/admin/partners.js",
+        "routes/hub-dashboard.js",
+        "routes/hub.js",
+        "routes/market-delegation-catalog.js",
+        "routes/orders/detail.js",
+        "routes/otp.js",
+        "routes/relay-dashboard.js",
+        "routes/transitaire-api.js"
+      ],
+      "boutique": [
+        "b-identity",
+        "b-tracking",
+        "komerce-api"
+      ],
+      "dashboards": [
+        "CustomsView",
+        "SuppliersView",
+        "TransitaireView",
+        "canonical/js/action-center.js",
+        "canonical/js/app.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/market-autonomy.js",
+        "canonical/js/market-cash-control.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/market-client-case.js",
+        "canonical/js/market-local-offer.js",
+        "canonical/js/market-network.js",
+        "canonical/js/market-readonly-views.js",
+        "canonical/js/market-settlement.js",
+        "canonical/js/market-team.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/navigation-policy-v4.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-workspace.js",
+        "canonical/js/product-360.js",
+        "canonical/js/relay-live.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js",
+        "canonical/js/unsold-workspace.js"
+      ]
+    },
     "invoices": {
       "routes": [
+        "routes/admin/demo-order-flow.js",
         "routes/client-tracking.js",
         "routes/documents.js",
         "routes/invoices.js"
@@ -2116,18 +5196,22 @@
         "b-tracking"
       ],
       "dashboards": [
-        "InvoicesView"
+        "InvoicesView",
+        "canonical/js/demo-order-flow.js"
       ]
     },
     "transaction_documents": {
       "routes": [
+        "routes/admin/demo-order-flow.js",
         "routes/documents.js"
       ],
       "boutique": [
         "b-komerce",
         "b-tracking"
       ],
-      "dashboards": []
+      "dashboards": [
+        "canonical/js/demo-order-flow.js"
+      ]
     },
     "mobile_money_transactions": {
       "routes": [
@@ -2140,24 +5224,34 @@
     },
     "client_notifications": {
       "routes": [
+        "routes/admin/demo-order-flow.js",
         "routes/client-notifications.js"
       ],
       "boutique": [
         "b-notifications"
       ],
-      "dashboards": []
+      "dashboards": [
+        "canonical/js/demo-order-flow.js"
+      ]
     },
     "order_items": {
       "routes": [
         "routes/admin-costing.js",
         "routes/admin-dashboard.js",
+        "routes/admin/orders.js",
         "routes/client-tracking.js",
+        "routes/hub-dashboard.js",
         "routes/logistics.js",
+        "routes/orders/cancel.js",
+        "routes/orders/detail.js",
         "routes/parcel-api-v2/read.js",
-        "routes/parcels.js"
+        "routes/parcels.js",
+        "routes/pickup-secret.js",
+        "routes/unsold.js"
       ],
       "boutique": [
         "b-tracking",
+        "b-withdrawals",
         "komerce-api"
       ],
       "dashboards": [
@@ -2166,7 +5260,12 @@
         "HubRelaisView",
         "OrdersLogisticsView",
         "PilotageView",
-        "ProblemsView"
+        "ProblemsView",
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-economic-cockpit.js",
+        "canonical/js/unsold-workspace.js"
       ]
     },
     "parcels": {
@@ -2174,10 +5273,13 @@
         "routes/admin-costing.js",
         "routes/admin-customs-shipments.js",
         "routes/admin-dashboard.js",
+        "routes/admin/orders.js",
         "routes/carriers.js",
         "routes/client-tracking.js",
+        "routes/hub-dashboard.js",
         "routes/hub.js",
         "routes/logistics.js",
+        "routes/orders/detail.js",
         "routes/parcel-api-v2/read.js",
         "routes/parcels.js",
         "routes/transitaire-api.js"
@@ -2195,7 +5297,13 @@
         "PilotageView",
         "ProblemsView",
         "SanteView",
-        "TransitaireView"
+        "TransitaireView",
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-economic-cockpit.js"
       ]
     },
     "scan_events": {
@@ -2213,6 +5321,33 @@
         "TransitaireView"
       ]
     },
+    "pickup_client_sessions": {
+      "routes": [
+        "routes/pickup-secret.js"
+      ],
+      "boutique": [
+        "b-withdrawals"
+      ],
+      "dashboards": []
+    },
+    "pickup_print_tokens": {
+      "routes": [
+        "routes/pickup-secret.js"
+      ],
+      "boutique": [
+        "b-withdrawals"
+      ],
+      "dashboards": []
+    },
+    "pickup_reveal_codes": {
+      "routes": [
+        "routes/pickup-secret.js"
+      ],
+      "boutique": [
+        "b-withdrawals"
+      ],
+      "dashboards": []
+    },
     "parcel_events": {
       "routes": [
         "routes/parcels.js"
@@ -2224,7 +5359,10 @@
     },
     "parcel_items": {
       "routes": [
+        "routes/admin/orders.js",
+        "routes/hub-dashboard.js",
         "routes/hub.js",
+        "routes/orders/detail.js",
         "routes/parcel-api-v2/read.js",
         "routes/parcels.js",
         "routes/transitaire-api.js"
@@ -2235,7 +5373,12 @@
       "dashboards": [
         "HubRelaisView",
         "ProblemsView",
-        "TransitaireView"
+        "TransitaireView",
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/order-360.js"
       ]
     },
     "pickup_verify_attempts": {
@@ -2247,40 +5390,16 @@
       ],
       "dashboards": []
     },
-    "market_operating_assignments": {
-      "routes": [
-        "routes/admin/partners.js",
-        "routes/hub.js",
-        "routes/transitaire-api.js"
-      ],
-      "boutique": [
-        "komerce-api"
-      ],
-      "dashboards": [
-        "CustomsView",
-        "SuppliersView",
-        "TransitaireView"
-      ]
-    },
-    "assignment_memberships": {
-      "routes": [
-        "routes/admin/partners.js",
-        "routes/hub.js",
-        "routes/transitaire-api.js"
-      ],
-      "boutique": [
-        "komerce-api"
-      ],
-      "dashboards": [
-        "CustomsView",
-        "SuppliersView",
-        "TransitaireView"
-      ]
-    },
     "membership_capabilities": {
       "routes": [
+        "routes/admin-dashboard-market.js",
+        "routes/admin-pricing-workspace.js",
+        "routes/admin-product-360.js",
         "routes/admin/partners.js",
+        "routes/hub-dashboard.js",
         "routes/hub.js",
+        "routes/orders/detail.js",
+        "routes/relay-dashboard.js",
         "routes/transitaire-api.js"
       ],
       "boutique": [
@@ -2289,13 +5408,42 @@
       "dashboards": [
         "CustomsView",
         "SuppliersView",
-        "TransitaireView"
+        "TransitaireView",
+        "canonical/js/action-center.js",
+        "canonical/js/app.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/market-autonomy.js",
+        "canonical/js/market-cash-control.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/market-client-case.js",
+        "canonical/js/market-local-offer.js",
+        "canonical/js/market-network.js",
+        "canonical/js/market-readonly-views.js",
+        "canonical/js/market-settlement.js",
+        "canonical/js/market-team.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/navigation-policy-v4.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-workspace.js",
+        "canonical/js/product-360.js",
+        "canonical/js/relay-live.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js",
+        "canonical/js/unsold-workspace.js"
       ]
     },
     "assignment_capability_ceiling": {
       "routes": [
+        "routes/admin-dashboard-market.js",
+        "routes/admin-pricing-workspace.js",
+        "routes/admin-product-360.js",
         "routes/admin/partners.js",
+        "routes/hub-dashboard.js",
         "routes/hub.js",
+        "routes/orders/detail.js",
+        "routes/relay-dashboard.js",
         "routes/transitaire-api.js"
       ],
       "boutique": [
@@ -2304,28 +5452,71 @@
       "dashboards": [
         "CustomsView",
         "SuppliersView",
-        "TransitaireView"
+        "TransitaireView",
+        "canonical/js/action-center.js",
+        "canonical/js/app.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/market-autonomy.js",
+        "canonical/js/market-cash-control.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/market-client-case.js",
+        "canonical/js/market-local-offer.js",
+        "canonical/js/market-network.js",
+        "canonical/js/market-readonly-views.js",
+        "canonical/js/market-settlement.js",
+        "canonical/js/market-team.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/navigation-policy-v4.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-workspace.js",
+        "canonical/js/product-360.js",
+        "canonical/js/relay-live.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js",
+        "canonical/js/unsold-workspace.js"
       ]
     },
     "product_suppliers": {
       "routes": [
+        "routes/admin-supplier-360.js",
         "routes/purchasing.js",
         "routes/scans.js"
       ],
       "boutique": [
         "komerce-api"
       ],
-      "dashboards": []
+      "dashboards": [
+        "canonical/js/finance-journal-workspace.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/purchasing-workspace.js",
+        "canonical/js/supplier-360.js"
+      ]
     },
     "purchase_orders": {
       "routes": [
+        "routes/admin-supplier-360.js",
+        "routes/admin/orders.js",
+        "routes/orders/cancel.js",
         "routes/purchasing.js",
         "routes/scans.js"
       ],
       "boutique": [
         "komerce-api"
       ],
-      "dashboards": []
+      "dashboards": [
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/finance-journal-workspace.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/order-360.js",
+        "canonical/js/purchasing-workspace.js",
+        "canonical/js/supplier-360.js"
+      ]
     },
     "scans": {
       "routes": [
@@ -2334,7 +5525,9 @@
       "boutique": [
         "komerce-api"
       ],
-      "dashboards": []
+      "dashboards": [
+        "canonical/js/operations-workspace.js"
+      ]
     },
     "shipments": {
       "routes": [
@@ -2368,37 +5561,51 @@
     },
     "product_variants": {
       "routes": [
-        "routes/products.js",
-        "routes/sourcing.js"
+        "routes/products.js"
       ],
       "boutique": [
         "komerce-api"
       ],
       "dashboards": [
         "EconomicFlowView",
-        "PricingStrategyView",
-        "SourcingView"
+        "PricingStrategyView"
       ]
     },
     "suppliers": {
       "routes": [
-        "routes/purchasing.js"
-      ],
-      "boutique": [
-        "komerce-api"
-      ],
-      "dashboards": []
-    },
-    "supplier_execution_payments": {
-      "routes": [
-        "routes/admin-costing.js",
+        "routes/admin-supplier-360.js",
         "routes/purchasing.js"
       ],
       "boutique": [
         "komerce-api"
       ],
       "dashboards": [
-        "CostingView"
+        "canonical/js/finance-journal-workspace.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/purchasing-workspace.js",
+        "canonical/js/supplier-360.js"
+      ]
+    },
+    "supplier_execution_payments": {
+      "routes": [
+        "routes/admin-costing.js",
+        "routes/admin-supplier-360.js",
+        "routes/purchasing.js"
+      ],
+      "boutique": [
+        "komerce-api"
+      ],
+      "dashboards": [
+        "CostingView",
+        "canonical/js/finance-journal-workspace.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/pricing-economic-cockpit.js",
+        "canonical/js/purchasing-workspace.js",
+        "canonical/js/supplier-360.js"
       ]
     },
     "supplier_payment_settlements": {
@@ -2408,7 +5615,13 @@
       "boutique": [
         "komerce-api"
       ],
-      "dashboards": []
+      "dashboards": [
+        "canonical/js/finance-journal-workspace.js",
+        "canonical/js/hub-context-actions.js",
+        "canonical/js/hub-workstation.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/purchasing-workspace.js"
+      ]
     },
     "boutique_categories": {
       "routes": [
@@ -2463,7 +5676,8 @@
         "CustomsView",
         "OrdersLogisticsView",
         "PilotageView",
-        "SanteView"
+        "SanteView",
+        "canonical/js/pricing-economic-cockpit.js"
       ]
     },
     "order_item_cost_imputations": {
@@ -2476,7 +5690,8 @@
         "ControlTowerView",
         "CostingView",
         "OrdersLogisticsView",
-        "PilotageView"
+        "PilotageView",
+        "canonical/js/pricing-economic-cockpit.js"
       ]
     },
     "order_item_real_cost_allocations": {
@@ -2489,7 +5704,8 @@
         "ControlTowerView",
         "CostingView",
         "OrdersLogisticsView",
-        "PilotageView"
+        "PilotageView",
+        "canonical/js/pricing-economic-cockpit.js"
       ]
     },
     "signals": {
@@ -2506,20 +5722,30 @@
     },
     "refunds": {
       "routes": [
-        "routes/admin-costing.js"
+        "routes/admin-costing.js",
+        "routes/admin/orders.js",
+        "routes/orders/cancel.js"
       ],
       "boutique": [],
       "dashboards": [
-        "CostingView"
+        "CostingView",
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-economic-cockpit.js"
       ]
     },
     "purchase_lines": {
       "routes": [
-        "routes/admin-costing.js"
+        "routes/admin-costing.js",
+        "routes/admin/orders.js",
+        "routes/orders/cancel.js"
       ],
       "boutique": [],
       "dashboards": [
-        "CostingView"
+        "CostingView",
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/order-360.js",
+        "canonical/js/pricing-economic-cockpit.js"
       ]
     },
     "customs_shipment_fees": {
@@ -2584,12 +5810,14 @@
     },
     "incidents": {
       "routes": [
+        "routes/admin/orders.js",
         "routes/parcel-api-v2/read.js"
       ],
       "boutique": [],
       "dashboards": [
         "HubRelaisView",
-        "ProblemsView"
+        "ProblemsView",
+        "canonical/js/demo-order-flow.js"
       ]
     },
     "fx_rate_observations": {
@@ -2598,43 +5826,269 @@
       ],
       "boutique": [],
       "dashboards": [
-        "SanteView"
+        "SanteView",
+        "canonical/js/pricing-workspace.js"
       ]
     },
-    "sourcing_candidate_events": {
+    "dashboard_global_access_grants": {
       "routes": [
-        "routes/sourcing-scanner.js"
+        "routes/admin-dashboard-market.js",
+        "routes/admin-product-360.js"
       ],
       "boutique": [],
       "dashboards": [
-        "SourcingScannerView"
+        "canonical/js/action-center.js",
+        "canonical/js/app.js",
+        "canonical/js/market-autonomy.js",
+        "canonical/js/market-cash-control.js",
+        "canonical/js/market-catalog.js",
+        "canonical/js/market-client-case.js",
+        "canonical/js/market-local-offer.js",
+        "canonical/js/market-network.js",
+        "canonical/js/market-readonly-views.js",
+        "canonical/js/market-settlement.js",
+        "canonical/js/market-team.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/navigation-policy-v4.js",
+        "canonical/js/product-360.js",
+        "canonical/js/standalone-shell-bootstrap-v4.js",
+        "canonical/js/team-invite.js",
+        "canonical/js/unsold-workspace.js"
       ]
     },
-    "sourcing_candidates": {
+    "catalog_global_access_grants": {
       "routes": [
-        "routes/sourcing-scanner.js"
+        "routes/admin-catalog-workspace.js"
       ],
       "boutique": [],
       "dashboards": [
-        "SourcingScannerView"
+        "canonical/js/catalog-workspace.js"
       ]
     },
-    "supplier_catalog_imports": {
+    "recipients": {
       "routes": [
-        "routes/sourcing-scanner.js"
+        "routes/admin/orders.js",
+        "routes/orders/cancel.js",
+        "routes/orders/status.js"
       ],
       "boutique": [],
       "dashboards": [
-        "SourcingScannerView"
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/order-360.js"
       ]
     },
-    "customs_categories": {
+    "customs_history": {
       "routes": [
-        "routes/admin-customs-categories.js"
+        "routes/orders/status.js"
       ],
       "boutique": [],
       "dashboards": [
-        "SourcingScannerView"
+        "canonical/js/demo-order-flow.js"
+      ]
+    },
+    "order_status_history": {
+      "routes": [
+        "routes/admin/demo-order-flow.js",
+        "routes/orders/cancel.js",
+        "routes/orders/detail.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/order-360.js"
+      ]
+    },
+    "international_shipment_relay_receipts": {
+      "routes": [
+        "routes/admin/orders.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/demo-order-flow.js"
+      ]
+    },
+    "local_cash_refund_authorizations": {
+      "routes": [
+        "routes/admin/orders.js",
+        "routes/relay-dashboard.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/relay-live.js"
+      ]
+    },
+    "local_item_refund_reservations": {
+      "routes": [
+        "routes/admin/orders.js",
+        "routes/relay-dashboard.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/relay-live.js"
+      ]
+    },
+    "local_mobile_refund_handoffs": {
+      "routes": [
+        "routes/admin/orders.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/demo-order-flow.js"
+      ]
+    },
+    "order_item_refund_reservations": {
+      "routes": [
+        "routes/admin/orders.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/demo-order-flow.js"
+      ]
+    },
+    "refund_execution_intents": {
+      "routes": [
+        "routes/admin/orders.js",
+        "routes/orders/cancel.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/demo-order-flow.js",
+        "canonical/js/order-360.js"
+      ]
+    },
+    "v_purchase_line_progress": {
+      "routes": [
+        "routes/admin/orders.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/demo-order-flow.js"
+      ]
+    },
+    "order_comments": {
+      "routes": [
+        "routes/hub-dashboard.js",
+        "routes/relay-dashboard.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/hub-workstation.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/relay-live.js"
+      ]
+    },
+    "order_incidents": {
+      "routes": [
+        "routes/hub-dashboard.js",
+        "routes/relay-dashboard.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/hub-workstation.js",
+        "canonical/js/operations-workspace.js",
+        "canonical/js/relay-live.js"
+      ]
+    },
+    "product_market_exposure": {
+      "routes": [
+        "routes/admin-pricing-workspace.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-autonomy.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/pricing-workspace.js"
+      ]
+    },
+    "pricing_global_access_grants": {
+      "routes": [
+        "routes/admin-pricing-workspace.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-autonomy.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/pricing-workspace.js"
+      ]
+    },
+    "charges": {
+      "routes": [
+        "routes/admin-pricing-workspace.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-autonomy.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/pricing-workspace.js"
+      ]
+    },
+    "economic_structure_cost_events": {
+      "routes": [
+        "routes/admin-pricing-workspace.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/market-autonomy.js",
+        "canonical/js/markets-decision-bootstrap.js",
+        "canonical/js/pricing-workspace.js"
+      ]
+    },
+    "order_reference_units": {
+      "routes": [
+        "routes/orders/detail.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/order-360.js"
+      ]
+    },
+    "capability_registry": {
+      "routes": [
+        "routes/orders/detail.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/order-360.js"
+      ]
+    },
+    "purchase_order_authorizations": {
+      "routes": [
+        "routes/orders/cancel.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/order-360.js"
+      ]
+    },
+    "supplier_execution_orders": {
+      "routes": [
+        "routes/admin-supplier-360.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/supplier-360.js"
+      ]
+    },
+    "unsold_items": {
+      "routes": [
+        "routes/unsold.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/unsold-workspace.js"
+      ]
+    },
+    "v_unsold_pipeline": {
+      "routes": [
+        "routes/unsold.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/unsold-workspace.js"
       ]
     }
   }

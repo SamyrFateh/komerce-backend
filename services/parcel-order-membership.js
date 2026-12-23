@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        db_or_transaction_executor, order_id | parcel_id
  * @outputs       parcels représentant une commande / commandes représentées par un colis
- * @depends       none (executor fourni par l'appelant)
+ * @depends       none
+ * @depends-note  executor fourni par l'appelant
  * @used-by       utils/parcelSync.js, services/scan-engine.js, routes/hub-dashboard.js
  * @db-read       order_items, parcel_items, parcels
  * @db-txn        caller_transaction_preserved

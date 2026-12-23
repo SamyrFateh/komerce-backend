@@ -7,7 +7,8 @@
  * @inputs        authenticated user, canonical market code, optional from/to
  * @outputs       comptes de paiement du marché (lecture seule, sans référence de coffre)
  * @depends       middleware/auth.js, services/market-payment-account-service.js
- * @used-by       bootstrap/api-routes.js, market operator dashboard
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market operator dashboard
  * @db-read       none
  * @db-write      none
  * @db-txn        none

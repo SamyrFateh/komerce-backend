@@ -34,13 +34,19 @@ function install({ stdio = 'inherit', exec = execFileSync, platform = process.pl
  */
 function ensureInstalled({
   env = process.env,
-  hooksDir = path.join(ROOT, '.git', 'hooks'),
+  hooksDir,
   exists = fs.existsSync,
   read = file => fs.readFileSync(file, 'utf8'),
   exec = execFileSync,
   platform = process.platform,
 } = {}) {
   if (env.CI || !exists(path.join(ROOT, '.git'))) return false;
+  if (!hooksDir) {
+    try {
+      hooksDir = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-path', 'hooks'], { cwd: ROOT, encoding: 'utf8' }).trim();
+      if (!hooksDir) return false;
+    } catch { return false; }
+  }
   const installed = path.join(hooksDir, 'pre-push');
   if (exists(installed)) {
     const current = read(installed);

@@ -7,7 +7,8 @@
  * @inputs        phone, code, name, purpose
  * @outputs       kmrc_jwt_cookie, lightweight_user, otp_state
  * @depends       services/notification-service.js, services/otp-test-mode.js, utils/phone.js, db.js
- * @used-by       bootstrap/api-routes.js, public/boutique/js/b-identity.js, public/boutique/js/b-tracking.js, checkout
+ * @used-by       bootstrap/api-routes.js, public/boutique/js/b-identity.js, public/boutique/js/b-tracking.js
+ * @used-by-note  checkout
  * @db-read       otp_codes, users, assignment_memberships, market_operating_assignments, markets
  * @db-write      otp_codes, users
  * @db-txn        otp_single_use, test_mode_never_prod, phone_normalization

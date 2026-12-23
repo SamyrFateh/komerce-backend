@@ -337,8 +337,15 @@ const RULES = [
         // à la branche implicite où la condition est fausse.
         let j = i - 1;
         while (j >= 0 && lines[j].trim() === '') j--;
-        const prev = j >= 0 ? lines[j].trim() : '';
-        if (/^(if|else if)\s*\(.*\)$/.test(prev)) continue;
+        if (/^(?:\}\s*)?else$/.test(j >= 0 ? lines[j].trim() : '')) continue;
+        // La condition peut tenir sur plusieurs lignes : remonter jusqu'à sa parenthèse ouvrante.
+        let head = '';
+        for (let k = j; k >= 0 && k > j - 40; k--) {
+          head = `${lines[k].trim()} ${head}`;
+          const bare = stripCommentAndString(head);
+          if ((bare.match(/\(/g) || []).length >= (bare.match(/\)/g) || []).length) break;
+        }
+        if (/^(?:\}\s*)?(?:else\s+)?(?:if|for|while)\s*\(.*\)\s*$/.test(head.trim())) continue;
 
         const next = lines[i + 1].trim();
         if (!next) continue;                                    // ligne vide — OK
@@ -497,4 +504,6 @@ function main() {
   if (args.strict && totalErrors > 0) process.exit(1);
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { RULES };

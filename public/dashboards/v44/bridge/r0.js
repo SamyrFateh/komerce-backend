@@ -329,7 +329,7 @@
       if (postNavigation) {
         window.KomerceV44PostNavigation.mountShell(document.getElementById('nav'), postNavigation,
           caps.role, destinations, page, kmNavLabel, key => { if (destinations.includes(key)) changePage(key); },
-          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:openShippingStation});
+          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:openShippingStation,market:()=>market,openAssistant:()=>loadScript('/dashboards/v44/bridge/manager-assistant.js').then(()=>window.V44ManagerAssistant.open({caps,market}))});
       } else nativeNavRender();
     };
     // Reflect the confirmed native view when an agent navigates inside a

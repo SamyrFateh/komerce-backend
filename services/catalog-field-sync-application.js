@@ -7,7 +7,7 @@
  * @inputs        immutable_catalog_change_observation_id, field_name
  * @outputs       applied_field_value_or_explicit_blocker, read_after_write_proof
  * @depends       db.js, services/catalog-field-sync-decision.js
- * @used-by       tests/integration/catalog-field-sync-application-real-db.test.js
+ * @used-by       tests/integration/catalog-field-sync-decision-catalog-field-sync-application-real-db.test.js
  * @db-read       products, catalog_field_overrides, catalog_field_sync_state
  * @db-write      products, catalog_field_sync_state
  * @db-txn        owned (BEGIN/COMMIT/ROLLBACK ; verrou FOR UPDATE sur la ligne products ciblée)

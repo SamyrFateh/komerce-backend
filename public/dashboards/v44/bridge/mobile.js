@@ -842,7 +842,8 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         }
       } else {
       if(primary.length){
-        const station=document.createElement('section');station.setAttribute('aria-label','Menu du poste métier');station.dataset.v44MobilePrimary='';
+        const station=document.createElement('details');station.setAttribute('aria-label','Menu du poste métier');station.dataset.v44MobilePrimary='';station.open=true;
+        const caption=document.createElement('summary');caption.textContent='Mon espace métier';station.append(caption);
         for(const entry of primary){
           const control=button(entry.page,entry.label,null,()=>openPrimary(entry.id),entry.active);
           control.dataset.v44MobileEntry=entry.id;control.disabled=entry.disabled;station.append(control);

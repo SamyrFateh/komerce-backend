@@ -7,7 +7,8 @@
  * @inputs        central admin actor, canonical market code in path
  * @outputs       market list/control view, provisioning/reprovisioning/lifecycle and assignment-status mutations, exit-readiness read, central authority overview
  * @depends       services/fx-authority.js, services/market-payment-provider-config-service.js, db.js, middleware/auth.js, services/market-control-plane.js, services/market-delivery-proof-service.js, services/central-authority.js
- * @used-by       bootstrap/api-routes.js, central admin workspace
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  central admin workspace
  * @db-read       none
  * @db-write      none
  * @db-write-via:market-delivery-proof-service market_delivery_attestations, market_delegation_audit

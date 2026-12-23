@@ -7,7 +7,8 @@
  * @inputs        finance_config, charges, trigger_event
  * @outputs       computed_variables, alerts, snapshots, executive_summary
  * @depends       db.js, services/economic-config.js, utils/eco-bridge.js
- * @used-by       routes/economic-engine.js, admin-dashboards
+ * @used-by       routes/economic.js, services/pricing-workspace.js
+ * @used-by-note  admin-dashboards
  * @db-read       charges, economic_snapshots, economic_variables, finance_config
  * @db-write      charges, economic_snapshots, finance_config
  * @db-txn        snapshot_debounce, coherence_model_recalculation

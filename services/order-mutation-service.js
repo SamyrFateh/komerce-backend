@@ -7,7 +7,7 @@
  * @inputs        caller_owned_executor, narrow_order_mutation_payload
  * @outputs       query_result_or_void
  * @depends       none
- * @used-by       customs, inventory, logistics, payments, purchasing, wallet
+ * @used-by       customs, economic-engine, inventory, logistics, payments, purchasing, wallet
  * @db-read       customs_shipment_parcels, customs_shipments, orders, parcels, relais
  * @db-write      orders
  * @db-txn        caller-owned
@@ -398,7 +398,27 @@ async function finalizePickupCollection(executor, {
   );
 }
 
+/** Cache dérivé de la marge canonique : la décision reste à economic-engine, l'écriture à orders. */
+async function setCanonicalMarginCache(executor, { orderId, margin_real_pct, margin_alert, sourcing_blocked }) {
+  return executor.query(
+    `UPDATE orders
+        SET margin_real_pct = $2, margin_alert = $3, sourcing_blocked = $4
+      WHERE id = $1
+        AND (margin_real_pct IS DISTINCT FROM $2::numeric
+          OR margin_alert IS DISTINCT FROM $3::boolean
+          OR sourcing_blocked IS DISTINCT FROM $4::boolean)`,
+    [orderId, margin_real_pct, margin_alert, sourcing_blocked]
+  );
+}
+
+/** Périmètre de simulation : posé une seule fois, jamais remplacé. */
+async function setSimulationScopeOnce(executor, { orderId, scope }) {
+  return executor.query('UPDATE orders SET simulation_scope = $2 WHERE id = $1 AND simulation_scope IS NULL', [orderId, scope]);
+}
+
 module.exports = {
+  setCanonicalMarginCache,
+  setSimulationScopeOnce,
   setInventoryCompletion,
   recomputeCustomsCosts,
   backfillRoutingFields,

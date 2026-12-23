@@ -7,7 +7,8 @@
  * @inputs        normalized supplier product, discovery query
  * @outputs       deterministic provider-independent relevance evidence
  * @depends       none
- * @used-by       AliExpress and CJ discovery/stress pipelines
+ * @used-by       scripts/aliexpress-golden-e2e.js, scripts/aliexpress-golden-repair-existing.js, scripts/aliexpress-golden-semantic.js
+ * @used-by-note  AliExpress and CJ discovery/stress pipelines
  * @db-read       none
  * @db-write      none
  * @db-txn        none

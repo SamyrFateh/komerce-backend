@@ -6,16 +6,20 @@
  * @criticality   high
  * @inputs        order id, scope (ex. RCT1), actor, reason
  * @outputs       scoped order (immutable), SQL predicates real activity vs recette scope
- * @depends       none
- * @used-by       services/dashboard-metrics/_helpers.js, services/manual-cost-entry-service.js, readers of cross-order aggregates
+ * @depends       services/order-mutation-service.js
+ * @used-by       services/dashboard-metrics/_helpers.js, services/manual-cost-entry-service.js, routes/admin-costing.js, routes/admin-dashboard-market.js, routes/admin-dashboard.js, services/client-360.js, services/client-index.js, services/cost-allocation/allocate.js, services/cost-allocation/manual-cost-entry-service.js, services/dashboard-commerce.js, services/dashboard-finance-canonical.js, services/logistics-control-chain-projection.js, services/order-checkout-service.js
+ * @used-by-note  readers of cross-order aggregates
  * @db-read       orders
- * @db-write      orders, order_cost_entry_events
+ * @db-write      order_cost_entry_events
+ * @db-write-via:order-mutation-service orders
  * @db-txn        caller_transaction_preserved
  * @doctrine      simulated_facts_never_real_activity, single_margin_engine, no_silent_requalification
  * @impact-areas  finance, dashboards, recette
  * @version       2026-10
  */
 'use strict';
+
+const { setSimulationScopeOnce } = require('./order-mutation-service');
 
 
 /**
@@ -67,7 +71,7 @@ async function assignOrderSimulationScope(executor, { orderId, scope, actorId = 
   if (order.simulation_scope === scope) return { order_id: orderId, simulation_scope: scope, already: true };
   if (order.simulation_scope) throw fail('SIMULATION_SCOPE_IMMUTABLE', `Commande déjà dans le périmètre ${order.simulation_scope}`);
 
-  await executor.query('UPDATE orders SET simulation_scope = $2 WHERE id = $1 AND simulation_scope IS NULL', [orderId, scope]);
+  await setSimulationScopeOnce(executor, { orderId, scope });
   await executor.query(
     `INSERT INTO order_cost_entry_events (order_id, event_type, new_value, reason, actor_id)
      VALUES ($1, 'simulation_scope_assigned', $2::jsonb, $3, $4)`,

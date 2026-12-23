@@ -58,6 +58,20 @@ module.exports = {
   ],
 
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/golden-two-orders-inventory.yml',
+      '.github/workflows/order-wave-branch-preflight.yml',
+      '.github/workflows/staging-g6-a-client-guard-issue.yml',
+      '.github/workflows/staging-g6-a-cm-cg-buyer-chromium.yml',
+      '.github/workflows/staging-g6-a-order-readback-issue.yml',
+      '.github/workflows/staging-g6-a-price-snapshot-diagnostic.yml',
+      '.github/workflows/staging-g6-km-real-buyer-otp-order.yml',
+      '.github/workflows/staging-g6-order-readonly-readback.yml',
+      '.github/workflows/staging-g6-p2-buyer-cart-checkout-readonly.yml',
+      '.github/workflows/staging-v44-dashboard-d1-create-orders.yml',
+      '.github/workflows/staging-v44-dashboard-orders-readonly.yml',
+    ],
     migrations: [
       'migrations/472_order_article_reference_v2.sql',
       'migrations/473_order_reference_v2_relay_receipts.sql',
@@ -125,11 +139,15 @@ module.exports = {
       'css/checkout-vertical-rail.css',
     ],
     tests: [
+      'tests/unit/checkout-observation-reader.test.js',
+      'tests/unit/order-fx-snapshot.test.js',
+      'tests/unit/g6-hub-recipe-closure.test.js',
+      'tests/unit/rct1-checkout-reference-guard.test.js',
+      'tests/unit/dashboard-rct1-orders.test.js',
       'tests/unit/order-status-schema-canonical-closure.test.js',
       'tests/unit/order-fulfillment-snapshot-migration.test.js',
       'tests/unit/order-fulfillment-snapshot.test.js',
       'tests/unit/order-status-machine-mobile-money.test.js',
-      'tests/unit/local-relay-receipt-service.test.js',
       'tests/unit/order-status-local-receipt.test.js',
       'tests/e2e-api/orders.local-relay-receipt.e2e.test.js',
       'tests/unit/qr-collection-core-emission.test.js',
@@ -278,7 +296,7 @@ module.exports = {
       'sms_log: W',
       'users: R',
       'scans: W~',
-      'signals: W',
+      'signals: R',              // W-via:signal-service
     ],
   },
 
@@ -290,6 +308,21 @@ module.exports = {
   },
   contract: {
     exposes: [
+      "POST /api/admin/orders/:id/items/:itemId/local-refund-reservations",
+      "POST /api/admin/orders/:id/items/:itemId/local-refund-reservations/:reservationId/authorize-cash",
+      "POST /api/admin/orders/:id/items/:itemId/local-refund-reservations/:reservationId/manual-mobile/:action",
+      "POST /api/admin/orders/:id/items/:itemId/n27-remnant-reservations",
+      "POST /api/admin/orders/:id/items/:itemId/refund-reservations",
+      "POST /api/admin/orders/:id/items/:itemId/refund-reservations/:reservationId/execute",
+      "POST /api/admin/orders/:id/items/:itemId/refund-reservations/:reservationId/reconcile",
+      "GET /api/admin/orders/:orderReference/item-refund-context",
+      "GET /api/admin/orders/:orderReference/n27-remnant-context",
+      "GET /api/admin/orders/item-refund-readiness",
+      "GET /api/admin/orders/local-refunds",
+      "GET /api/admin/orders/n27-remnant-readiness",
+      "POST /api/orders/:id/close-g6-hub-recipe",
+      "POST /api/orders/preview",
+      "POST /api/orders/quote-pdf",
       'GET/POST /api/orders',
       'GET /api/orders/:ref',
       'POST /api/orders/:id/cancel',
@@ -370,7 +403,6 @@ module.exports = {
       'sourcing (lecture de la continuité qualifiée de l’offre avant checkout, sans écriture Sourcing)',
       'supplier-connectivity (identité fournisseur et contrôle de disponibilité canonique avant checkout)',
       'dashboard (RCT1 canonical projection reuses dashboard-orders LIFECYCLE read-only contract; service dashboard-rct1-orders.js -> services/dashboard-orders.js)',
-      'market-control-plane (destination relais actif : marché de rattachement et disponibilité du relais validés au checkout ; attestation transporteur non requise)',
       'market-delegation (order-read-authorization.js consulte operations.read pour borner les détails de commande au marché délégué ; aucune capability ou identité reçue du client n’est une preuve)',
       'platform-ops (monitoring/exploitation transverse observé dans le code)',
       'infrastructure (dépendance technique transversale observée : DB, logger, helpers ou bootstrap possédés par infrastructure)',

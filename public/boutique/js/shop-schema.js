@@ -7,7 +7,8 @@
  * @inputs        category_keys, db_categories, subcategory_config
  * @outputs       normalized_categories, section_order, icons, subcategories
  * @depends       none
- * @used-by       b-catalog.js, b-subcat.js, b-cart.js, b-desktop-sidebar.js, renderers
+ * @used-by       b-catalog.js, b-subcat.js, b-cart.js, b-desktop-sidebar.js, public/boutique/js/b-cart.js, public/boutique/js/b-catalog.js, public/boutique/js/b-desktop-sidebar.js, public/boutique/js/b-modal-core.js, public/boutique/js/b-subcat.js, public/boutique/js/controllers/home-controller.js, public/boutique/js/product-store.js, public/boutique/js/render/category-shelf-visuals.js, public/boutique/js/render/render-categories.js, public/boutique/js/render/render-home-sections.js, public/boutique/js/render/render-product-card.js, public/boutique/tests/unit/home-controller.test.js, public/boutique/tests/unit/render-categories.test.js, public/boutique/tests/unit/shop-schema-active-flows.test.js
+ * @used-by-note  renderers
  * @doctrine      taxonomy_source_unique, categories_sans_hardcode_metier, navigation_sans_friction
  * @impact-areas  catalog, category-navigation, product-grid, admin-category-config
  * @version       2026-06

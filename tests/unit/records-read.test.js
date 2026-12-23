@@ -554,3 +554,23 @@ describe('V44 contextual dossier links',()=>{
   expect(o.parent.postMessage).toHaveBeenCalledWith({type:'km-v43-order-context-accepted',reference:own,orderMarket:'KM'},origin);
  });
 });
+
+test.each([
+ ['postes','KM',true,'Les postes et leurs métiers'],
+ ['poste-relais','KM',true,'L’agent du relais'],
+ ['argent&pas=2','KM',true,'ÉTAPE 2 SUR 4'],
+ ['invendus&pas=99','KM',true,'ÉTAPE 3 SUR 3'],
+ ['postes','CG',true,null],
+ ['postes','KM',false,null],
+])('parcours partenaire %s sur %s / autorité %s : langage courant, aucun appel métier',async(journey,market,allowed,title)=>{
+ const main={querySelectorAll:()=>[],dataset:{},addEventListener:jest.fn()};
+ const caps={role:'market_operator',destinations:['orders'],markets:[{market_code:'KM',capabilities:allowed?['operations.read','dashboard.market.read']:['dashboard.market.read']}]};
+ const fetch=jest.fn(async()=>({ok:true,json:async()=>caps}));
+ const document={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+ const window={addEventListener:jest.fn()};window.parent=window;
+ await vm.runInNewContext(code,{window,document,fetch,location:{origin:'https://komerce.test',search:'?parcours='+journey+'&market='+market},AbortController,URLSearchParams,clearTimeout});
+ expect(fetch.mock.calls.map(([url])=>url)).toEqual(['/api/market-delegation/session/capabilities']);
+ if(!title){expect(main.textContent).toBe('Accès non autorisé pour ce marché.');return;}
+ expect(main.innerHTML).toContain(title);
+ expect(main.innerHTML.replace(/<[^>]+>/g,' ')).not.toMatch(/\bG\d\d\b|checkout|\bPO\b/);
+});

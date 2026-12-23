@@ -7,7 +7,8 @@
  * @inputs        expected fulfillment facts, observed provider facts, bounded evidence
  * @outputs       canonical FULFILLMENT reconciliation result
  * @depends       services/suppliers/supplier-reconciliation-contract.js
- * @used-by       provider-specific fulfillment readers
+ * @used-by       services/suppliers/aliexpress-fulfillment-reader.js, services/suppliers/allegro-fulfillment-reader.js, services/suppliers/cj-fulfillment-reader.js
+ * @used-by-note  provider-specific fulfillment readers
  * @db-read       none
  * @db-write      none
  * @db-txn        none

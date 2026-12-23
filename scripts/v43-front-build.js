@@ -316,7 +316,7 @@ function b5Page(id,title,subtitle){
   return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main>'
     + '<script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script>'
     + (id==='providers'?'<script src="/dashboards/v43/providers/partners-actions.js"></script>':'')
-    + '<script src="/dashboards/v43/b5-boot.js?v=261221-canon-final-1"></script></body></html>\n';
+    + '<script src="/dashboards/v43/b5-boot.js?v=261223-users-open-1"></script></body></html>\n';
 }
 for (const [id, value] of Object.entries(b5Outputs)) {
   const prop = pagesNode.properties.find(p => (p.key.name || p.key.value) === id);

@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        authenticated_admin_session, postgres_change_hints
  * @outputs       authenticated_sse_invalidation_hints
- * @depends       middleware/auth, dashboard-invalidation-bus
+ * @depends       middleware/auth, services/dashboard-invalidation-bus.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       users, revoked_tokens
  * @db-write      none

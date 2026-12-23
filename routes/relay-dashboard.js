@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       services/relay-return-request-service.js, services/relay-product-return-intake-service.js, db.js, middleware/auth.js, middleware/require-market-delegated-role.js, middleware/require-market-delegated-capability.js, services/*, services/live-projection.js
+ * @depends       services/relay-return-request-service.js, services/relay-product-return-intake-service.js, db.js, middleware/auth.js, middleware/require-market-delegated-role.js, middleware/require-market-delegated-capability.js, services/live-projection.js, services/local-cash-refund-handoff.js, services/relay-dashboard-queries.js, services/relay-order-task-leases.js, services/relay-return-compensation-service.js, services/simulation-visibility.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, orders, local_cash_refund_authorizations, local_item_refund_reservations
  * @db-write      order_comments, order_incidents

@@ -7,7 +7,8 @@
  * @inputs        PO, server market scope, explicit operator observations and transaction client
  * @outputs       validated per-SKU quantity partition; no mutation
  * @depends       none
- * @used-by       pending canonical reception integration (#5298)
+ * @used-by       services/hub-supplier-receipt-quality.js
+ * @used-by-note  pending canonical reception integration (#5298)
  * @db-read      purchase_orders, purchase_lines, order_items, orders
  * @db-write     none
  * @db-txn       caller-owned transaction with PO and purchase-line locks

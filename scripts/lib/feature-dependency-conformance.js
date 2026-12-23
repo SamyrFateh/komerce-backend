@@ -230,6 +230,13 @@ function buildBoutiqueModuleToFileId(boutiqueManifestImplementedBy) {
 function buildDashViewToFileId(implementedByEdges) {
   const map = new Map(); // viewName -> [fileId,...]
   for (const e of implementedByEdges) {
+    // Écrans canonical : META_GRAPH les désigne par leur chemin exact.
+    const canonical = String(e.resolvedPath || '').match(/^(?:public\/|dash:)dashboards\/(canonical\/js\/.+)$/);
+    if (canonical && String(e.status).startsWith('resolved')) {
+      const known = map.get(canonical[1]) || [];
+      if (!known.includes(e.resolvedPath)) map.set(canonical[1], [...known, e.resolvedPath]);
+      continue;
+    }
     if (!e.resolvedPath || !e.resolvedPath.startsWith('dash:')) continue;
     if (!e.status || !e.status.startsWith('resolved')) continue;
     if (!e.resolvedPath.endsWith('.js')) continue;

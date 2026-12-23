@@ -32,3 +32,27 @@ The following capabilities are deliberately excluded from this gate:
 - B2B accounting reconciliation.
 
 A green `SUPPLIER_EXECUTION_CERTIFIED` verdict must never be interpreted as a financial certification.
+
+## Preuves financières — simulation locale contre preuve externe (D9, 2026-12-23)
+
+Preuve : `tests/integration/supplier-payment-chain-certification-postgres.test.js`, sur PostgreSQL reconstruit depuis zéro,
+fournisseur simulé par un registre local, aucun réseau, aucun débit. Cette section ne modifie pas le verdict du gate ci-dessus.
+
+| Preuve | Logique Komerce (PostgreSQL réel, fournisseur simulé) | Production fournisseur |
+|---|---|---|
+| `supplier_payment_production` | Le débit réel reste refusé tant que la capacité n'est pas certifiée | NON PROUVÉ |
+| `supplier_payment_reconciliation` | PROUVÉ — une ligne de relevé, promue une seule fois | NON PROUVÉ |
+| `expected_vs_debited_amount_reconciliation` | PROUVÉ — écart de débit : jamais vérifié, règlement refusé | NON PROUVÉ |
+| `payment_replay_without_double_debit` | PROUVÉ — rejeux, concurrence et processus tué juste après le débit : un seul débit | NON PROUVÉ |
+| `b2b_accounting_reconciliation` | PROUVÉ — conversion, frais, remboursement et journal rapprochés fait par fait | NON PROUVÉ |
+
+Conditions exactes pour lever les cinq réserves externes :
+
+1. autorisation écrite d'un débit réel borné (plafond du runtime : 20 USD) et portefeuille CJ approvisionné ;
+2. capacité `purchasing.real_debit` certifiée P4 / LIVE dans le registre des certifications ;
+3. une seule exécution, puis la ligne correspondante du relevé `billingHistory` de CJ ;
+4. le même débit retrouvé sur le relevé bancaire ou le portefeuille Komerce, dans sa devise réelle ;
+5. un rejeu contrôlé après coup, sans deuxième ligne au relevé.
+
+CJ n'offre pas de clé d'idempotence sur `payBalanceV2` : c'est l'intention `requested`, validée avant l'appel, qui interdit le
+second débit. Un paiement resté `requested` ou `ambiguous` se résout par relecture fournisseur, jamais par une relance.

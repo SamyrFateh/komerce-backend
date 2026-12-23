@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        locked order, authenticated cash actor, confirmation source
  * @outputs       approved cash execution or pending second approval
- * @depends       db.js, market_cash_control_policies
+ * @depends       db.js
  * @used-by       services/payment-cash-confirm.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js
  * @db-read       market_operating_assignments, market_cash_control_policies, cash_confirmation_controls
  * @db-write      cash_confirmation_controls

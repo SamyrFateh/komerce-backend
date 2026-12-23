@@ -7,7 +7,7 @@
  * @inputs        CJ API v2 credentials and product search/detail filters
  * @outputs       normalized_supplier_product_v2 with optional commandable units
  * @depends       services/suppliers/normalized-product.js
- * @used-by       services/sourcing-import-dispatch.js, scripts/cj-showcase-sampler.js
+ * @used-by       services/sourcing-import-dispatch.js, services/suppliers/cj-catalog-index.js, services/suppliers/cj-fulfillment-adapter.js, services/suppliers/cj-supplier-payment-runtime.js
  * @db-read       none
  * @db-write      none
  * @db-txn        none

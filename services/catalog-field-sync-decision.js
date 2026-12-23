@@ -7,7 +7,7 @@
  * @inputs        immutable_catalog_change_observation_id, field_name
  * @outputs       explicit_auditable_field_application_decision
  * @depends       db.js, services/sourcing-catalog-change-sku-identity-proof.js
- * @used-by       services/catalog-field-sync-application.js, tests/integration/catalog-field-sync-decision-real-db.test.js
+ * @used-by       services/catalog-field-sync-application.js
  * @db-read       catalog_field_sync_state, catalog_field_overrides, products, product_skus, sourcing_captures, sourcing_observations
  * @db-write      none
  * @db-txn        none

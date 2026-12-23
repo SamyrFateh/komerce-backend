@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        database_executor, optional_supplier_id
  * @outputs       canonical_supplier_reference
- * @depends       database, migrations/403_central_hub_supplier_catalog_link.sql
+ * @depends       migrations/403_central_hub_supplier_catalog_link.sql
+ * @depends-note  database
  * @used-by       services/suppliers/catalog-import-orchestrator.js, services/catalog-candidate-product-service.js
  * @db-read       suppliers
  * @db-write      suppliers

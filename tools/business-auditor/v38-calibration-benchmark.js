@@ -29,6 +29,11 @@ const durableTruth=Object.freeze({
  'FIN-REFUND-BA-DURABLE':{label:'HEALTHY',class:'finance-durable-psp-first-replay'},
  'FIN-REFUND-AB-DURABLE':{label:'HEALTHY',class:'finance-durable-cancel-first-refusal'}
 });
+// Same rule for the cancelled-parcel defect (#2949): its old VIOLATION label stays untouched above.
+const {'LOG-PARCEL-CANCELLED':_historicalParcelDefect,...durableWithoutParcelDefect}=durableTruth;
+const reassignedTruth=Object.freeze({...durableWithoutParcelDefect,
+ 'LOG-PARCEL-CANCELLED-REASSIGNED':{label:'HEALTHY',class:'logistics-parcel-reassigned-after-cancellation'}
+});
 const fail=s=>{throw Error('G4_BENCHMARK_TOOL_ERROR: '+s)};
 const ratio=(num,den)=>den?Number((num/den).toFixed(6)):null;
 function classify(x){
@@ -46,7 +51,7 @@ function benchmark(report,options={}){
   report.allBusinessDomainsCertified!==false)
   fail('report lacks genuine V3.4/V3.5 physical calibration');
  const rows=report.physicalCaseIndex,found=new Set();
- const expectedTruth=rows.some(x=>x.id==='FIN-REFUND-BA-DURABLE'||x.id==='FIN-REFUND-AB-DURABLE')?durableTruth:truth;
+ const expectedTruth=rows.some(x=>x.id==='LOG-PARCEL-CANCELLED-REASSIGNED')?reassignedTruth:rows.some(x=>x.id==='FIN-REFUND-BA-DURABLE'||x.id==='FIN-REFUND-AB-DURABLE')?durableTruth:truth;
  const expectedViolations=Object.values(expectedTruth).filter(x=>x.label==='VIOLATION').length;
  let tp=0,tn=0,fp=0,fn=0,errors=0;
  const records=[];
@@ -84,7 +89,7 @@ function benchmark(report,options={}){
  const result={contract:'komerce-retrospective-calibration/v38',
   sha:report.sha,calibration,
   truthSet:{kind:'FROZEN_KNOWN_NONBLIND',hash:sha(expectedTruth),
-   revision:expectedTruth===durableTruth?'DURABLE_PAYPAL_V1':'HISTORICAL_V22',
+   revision:expectedTruth===reassignedTruth?'DURABLE_PAYPAL_PARCEL_REASSIGN_V1':expectedTruth===durableTruth?'DURABLE_PAYPAL_V1':'HISTORICAL_V22',
    expectedCases:Object.keys(expectedTruth).length,
    explicitlyIncludesKnownAdversarialFixtures:true},
   records,calibrationGate:pass?'PASS':'FAIL',
@@ -115,4 +120,4 @@ function markdown(x){
   '','Cette précision ne mesure PAS la détection de nouveaux bugs inconnus ; les cas étaient déjà étalonnés.',
   'Les contre-exemples historiques et actuels sont des expériences adversariales attendues, pas des incidents production.',''].join('\n');
 }
-module.exports={truth,durableTruth,benchmark,markdown};
+module.exports={truth,durableTruth,reassignedTruth,benchmark,markdown};

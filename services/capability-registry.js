@@ -7,7 +7,8 @@
  * @inputs        capability_registry
  * @outputs       capability_reference, autonomy_rate, ceiling_validation
  * @depends       config/market-delegation-capabilities.js
- * @used-by       market-delegation-service, CI
+ * @used-by       services/market-delegation-service.js
+ * @used-by-note  CI
  * @db-read       capability_registry
  * @db-write      none
  * @db-txn        caller-owned

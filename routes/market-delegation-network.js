@@ -7,7 +7,8 @@
  * @inputs        authenticated user, canonical market code, relais payloads
  * @outputs       relais read model and auditable network mutations
  * @depends       middleware/auth.js, services/market-delegation-network-service.js
- * @used-by       bootstrap/api-routes.js, market operator dashboard
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market operator dashboard
  * @db-read       none
  * @db-write      none
  * @db-write-via:market-delegation-network-service relais, users, assignment_memberships, membership_capabilities, credential_action_tokens

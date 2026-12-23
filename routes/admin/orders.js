@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/admin-order-refund.js, services/item-refund-psp-orchestrator.js, services/item-refund-reservation-service.js, services/local-cash-refund-handoff.js, services/local-item-refund-reservation.js, services/local-mobile-refund-handoff.js, services/n27-remnant-cancellation-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       markets, order_items, orders, products, recipients, relais, users, incidents, international_shipment_relay_receipts, local_cash_refund_authorizations, local_item_refund_reservations, local_mobile_refund_handoffs, order_item_refund_reservations, refund_execution_intents, refunds, v_purchase_line_progress, purchase_lines, purchase_orders, parcels, parcel_items
  * @db-write      none

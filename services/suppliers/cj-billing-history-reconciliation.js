@@ -7,7 +7,8 @@
  * @inputs        persisted supplier payment + CJ billingHistory reader
  * @outputs       verified and persisted real-debit proof
  * @depends       services/suppliers/cj-purchasing-contract.js, services/supplier-real-debit-verification.js, services/supplier-payment-proof-persistence.js
- * @used-by       future CJ payment reconciliation runtime
+ * @used-by       services/suppliers/cj-supplier-payment-runtime.js
+ * @used-by-note  future CJ payment reconciliation runtime
  * @db-read       supplier_execution_payments, supplier_execution_groups, supplier_execution_group_members, supplier_execution_orders
  * @db-write      supplier_execution_payment_proofs, supplier_execution_payments, supplier_execution_events
  * @db-txn        caller_owned_transaction
@@ -29,7 +30,7 @@ async function loadPaymentContext(client, paymentId) {
       LEFT JOIN supplier_execution_groups g
         ON g.id = p.supplier_execution_group_id
      WHERE p.id = $1
-     FOR UPDATE
+     FOR UPDATE OF p
   `, [paymentId]);
   const payment = rows[0];
   if (!payment) throw new Error('SUPPLIER_PAYMENT_NOT_FOUND');

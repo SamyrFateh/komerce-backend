@@ -7,7 +7,8 @@
  * @inputs        orders, refunds, supplier_execution_payments, supplier_payment_settlements, order_item_real_cost_allocations, market_settlements
  * @outputs       financial_movements
  * @depends       db, services/financial-journal.js
- * @used-by       finance journal reconciliation, finance projections
+ * @used-by       bootstrap/crons.js
+ * @used-by-note  finance journal reconciliation, finance projections
  * @db-read       orders, refunds, supplier_execution_payments, supplier_execution_payment_proofs, supplier_payment_settlements, purchase_orders, order_item_real_cost_allocations, market_settlements, markets
  * @db-write      financial_movements, financial_movement_documents
  * @db-txn        caller_provided_client

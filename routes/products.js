@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        product_filters, product_id, optional_market_code, admin_product_payload
  * @outputs       market_aware_product_list, market_aware_product_detail, product_mutation_result
- * @depends       db.js, validators.js, middleware/auth.js, middleware/upload.js, services/product-media-storage.js, services/catalog-public-view.js, services/market-local-price-resolution-service.js, services/catalog-product-source-read-service.js
+ * @depends       db.js, middleware/auth.js, middleware/upload.js, services/product-media-storage.js, services/catalog-public-view.js, services/market-local-price-resolution-service.js, services/catalog-product-source-read-service.js
+ * @depends-note  validators.js
  * @used-by       bootstrap/api-routes.js, public/boutique/js/b-catalog.js, public/boutique/js/b-modal-core.js, komerce-api.js
  * @db-read       product_skus, product_variants, products
  * @db-write      none

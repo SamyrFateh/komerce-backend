@@ -7,7 +7,8 @@
  * @inputs        market_id, canonical_period_bounds, coverage_policy, disposition_policy, allocation_policies
  * @outputs       market_coverage_truth
  * @depends       db, services/pricing-maturity.js, services/pricing-period-structure.js, services/pricing-risk-period.js, services/cost-allocation/cost-types.js
- * @used-by       future pricing strategy gate, pricing workspace
+ * @used-by       services/pricing-market-decision-policy.js
+ * @used-by-note  future pricing strategy gate, pricing workspace
  * @db-read       orders, order_item_cost_imputations, order_item_real_cost_allocations
  * @db-write      none
  * @db-txn        none

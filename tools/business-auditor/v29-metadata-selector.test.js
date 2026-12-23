@@ -8,7 +8,7 @@ const source=()=>({
  rank:[{id:'PAIR-REFUNDS',table:'refunds',score:1000,
   actors:[{source:'routes/orders/cancel.js'},{source:'services/payment-paypal.js'}]}]});
 const inventory=()=>({contract:'komerce-business-writer-inventory/v1',
- writes:[{table:'parcel_items',file:'services/auto-parcel.js',
+ writes:[{table:'parcel_items',file:'services/parcel-item-mutation-service.js',
   physicalTableDeclared:true,binding:'DIRECT_QUERY_ARGUMENT',line:201}]});
 test('metadata-driven calibrated recipes are backed by live owner/table signatures',()=>{
  const r=scenarioEvidence(inventory(),source());
@@ -109,4 +109,18 @@ test('current durable owner recipes are distinct from historical finance counter
   'FIN-REFUND-BA-DURABLE','LOG-PARCEL-NOMINAL','FIN-REFUND-AB-DURABLE','LOG-PARCEL-CANCELLED']);
  assert.equal(r.selected[2].expect,'PASS_WITH_EVIDENCE');
  assert.equal(r.retired.length,0);
+});
+
+test('repaired parcel recipe is chosen only while every owner guard is present in source',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const {parcelReassignmentEvidence}=require('./v29-metadata-selector');
+ const caller='services/auto-parcel.js',owner='services/parcel-item-mutation-service.js';
+ const files=Object.fromEntries([caller,owner].map(f=>[f,fs.readFileSync(path.join(__dirname,'../..',f),'utf8')]));
+ const read=f=>files[f],evidence=parcelReassignmentEvidence([caller,owner],read);
+ assert.ok(evidence.callerHash&&evidence.ownerHash);
+ const ids=e=>scenarioEvidence(inventory(),{...source(),rank:[]},{domains:['logistics'],parcelReassignment:e}).selected.map(x=>x.id);
+ assert.deepEqual(ids(evidence),['LOG-PARCEL-NOMINAL','LOG-PARCEL-CANCELLED-REASSIGNED']);
+ assert.deepEqual(ids(null),['LOG-PARCEL-NOMINAL','LOG-PARCEL-CANCELLED']);
+ for(const guard of ['PARCEL_LINE_REFUNDED_NOT_REASSIGNABLE','PARCEL_LINE_ALREADY_SHIPPED','FOR UPDATE OF pi, p'])
+  assert.equal(parcelReassignmentEvidence([caller,owner],f=>files[f].replaceAll(guard,'')),null);
 });

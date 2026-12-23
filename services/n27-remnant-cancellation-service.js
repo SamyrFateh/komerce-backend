@@ -5,7 +5,7 @@
  * @criticality   critical
  * @inputs        admin actor, order reference, verified shortage facts
  * @outputs       read-only item/phase context and local refund liability reservation
- * @depends       db, item-refund-reservation-service, local-item-refund-reservation
+ * @depends       db, services/item-refund-reservation-service.js, services/local-item-refund-reservation.js
  * @used-by       routes/admin/orders.js
  * @db-read       orders, order_items, purchase_lines, purchase_orders, parcels, parcel_items, incidents, international_shipment_relay_receipts
  * @db-write      local_item_refund_reservations

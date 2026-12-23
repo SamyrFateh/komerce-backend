@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        provider_id, market_id, target_status, db_or_transaction_executor
  * @outputs       updated provider row
- * @depends       none (executor fourni par l'appelant)
+ * @depends       none
+ * @depends-note  executor fourni par l'appelant
  * @used-by       services/market-delegation-provider-service.js
  * @db-read       none
  * @db-write      providers

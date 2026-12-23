@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        admin_actor, product_return_dispute_id, movement, amount, reason, scale_code
  * @outputs       one_immutable_compensation_decision_per_return_request, wallet_credit_in_market_currency
- * @depends       db.js, services/wallet-service.js, services/fx-authority.js, services/sav-ledger-refund.js, services/sav-replacement-order.js, disputes, orders, order_items
+ * @depends       db.js, services/wallet-service.js, services/fx-authority.js, services/sav-ledger-refund.js, services/sav-replacement-order.js, orders
  * @used-by       routes/relay-dashboard.js
  * @db-read       disputes, orders, order_items, business_rules, relay_return_compensations, relay_product_return_receipts
  * @db-write      relay_return_compensations

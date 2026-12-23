@@ -6,8 +6,9 @@
  * @criticality   high
  * @inputs        product mutation command, pool_or_transaction_client
  * @outputs       updated catalog product state
- * @depends       db contract supplied by caller
- * @used-by       services/pricing-apply.js, services/apply-pricing-updates.js, services/pricing-strategy-service.js, services/sourcing-mutations.js, scripts/catalog-taxonomy-provenance-backfill.js
+ * @depends       none
+ * @depends-note  db contract supplied by caller
+ * @used-by       services/pricing-apply.js, services/apply-pricing-updates.js, services/pricing-strategy-service.js, services/sourcing-mutations.js, services/hub-operations.js, scripts/catalog-taxonomy-provenance-backfill.js
  * @db-read       boutique_categories, boutique_subcategories, catalog_media, customs_categories, order_items, orders, product_variants, products
  * @db-write      catalog_media, product_content_profile, product_variants, products
  * @db-txn        caller transaction preserved; replaceVariantsForSourcing owns its legacy dedicated transaction
@@ -421,7 +422,27 @@ async function saveEditorial(client, productId, { shortDescription, coverMediaId
   }
 }
 
+/**
+ * Mesure physique relevée au Hub (volume réel, volume après reconditionnement).
+ * Seules ces deux colonnes sont acceptées ; une mesure absente laisse la précédente intacte.
+ */
+async function recordPhysicalVolume(db, productId, { volumeCm3 = null, repackVolumeCm3 = null } = {}) {
+  const sets = [];
+  const params = [];
+  if (volumeCm3 != null) { params.push(volumeCm3); sets.push(`volume_cm3 = $${params.length}`); }
+  if (repackVolumeCm3 != null) { params.push(repackVolumeCm3); sets.push(`repack_volume_cm3 = $${params.length}`); }
+  if (!sets.length) return null;
+  params.push(productId);
+  const { rows: [product] } = await db.query(
+    `UPDATE products SET ${sets.join(', ')} WHERE id = $${params.length}
+     RETURNING id, name, volume_cm3, repack_volume_cm3, repack_exempt`,
+    params
+  );
+  return product || null;
+}
+
 module.exports = {
+  recordPhysicalVolume,
   saveEditorial,
   applyPrice,
   resolveBoutiqueTaxonomy,

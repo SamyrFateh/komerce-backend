@@ -6,10 +6,11 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db, utils/logger.js, utils/reference.js
+ * @depends       db, services/parcel-item-mutation-service.js, utils/logger.js, utils/reference.js
  * @used-by       routes/auto-distribute-api.js
  * @db-read       order_items, orders, parcel_items, parcels, purchase_lines, v_purchase_line_progress, relais, users, scan_events, scans, hub_box_bags, customs_shipment_parcels, incidents, invoices, order_item_real_cost_allocations
  * @db-write      parcel_items, parcels
+ * @db-write-via:parcel-item-mutation-service parcel_items
  * @db-txn        distributeOrder verrouille la commande (FOR UPDATE) ; transaction propre sans client fourni
  * @doctrine      resolve_before_behavior_change
  * @impact-areas  logistics
@@ -33,6 +34,7 @@
 
 const db = require('../db');
 const log = require('../utils/logger').child({ module: 'auto-parcel' });
+const { assignParcelItem, releaseCancelledMemberships } = require('./parcel-item-mutation-service');
 const { generateParcelRef } = require('../utils/reference');
 
 // ── Config ──────────────────────────────────────────────────────
@@ -94,20 +96,33 @@ async function distributeOrderLocked(orderId, dbClient) {
   }
 
   // Lignes SANS colis actif, avec leur circuit : LOCAL (hors import) ou IMPORT (recu / non recu au Hub).
-  const { rows: allItems } = await client.query(`
+  const { rows: unassignedItems } = await client.query(`
     SELECT oi.id, oi.quantity, oi.product_id, oi.fulfillment_source,
            COALESCE((SELECT SUM(v.received_quantity)::int FROM v_purchase_line_progress v
                       WHERE v.order_item_id = oi.id AND NOT v.cancelled), 0) AS received,
            -- H1 / HB-02 : rupture définitive = au moins une ligne soldée, plus aucune ligne en attente de réception.
            (EXISTS (SELECT 1 FROM purchase_lines pl WHERE pl.order_item_id = oi.id AND pl.cancelled_at IS NULL AND pl.settled_at IS NOT NULL)
             AND NOT EXISTS (SELECT 1 FROM v_purchase_line_progress v
-                             WHERE v.order_item_id = oi.id AND NOT v.cancelled AND v.received_quantity < v.effective_quantity)) AS closed_short
+                             WHERE v.order_item_id = oi.id AND NOT v.cancelled AND v.received_quantity < v.effective_quantity)) AS closed_short,
+           -- Ligne restée dans un colis annulé : réaffectable, sauf reliquat annulé (client déjà remboursé).
+           cancelled.in_cancelled_parcel, cancelled.refunded_backorder
       FROM order_items oi
+      LEFT JOIN LATERAL (
+        SELECT TRUE AS in_cancelled_parcel, BOOL_OR(p.type = 'backorder') AS refunded_backorder
+          FROM parcel_items pi JOIN parcels p ON p.id = pi.parcel_id AND p.status = 'cancelled'
+         WHERE pi.order_item_id = oi.id
+        HAVING COUNT(*) > 0
+      ) cancelled ON TRUE
      WHERE oi.order_id = $1
        AND NOT EXISTS (SELECT 1 FROM parcel_items pi JOIN parcels p ON p.id = pi.parcel_id AND p.status NOT IN ('cancelled')
                         WHERE pi.order_item_id = oi.id)
   `, [orderId]);
-  if (allItems.length === 0) return { success: false, error: 'No items in order' };
+  if (unassignedItems.length === 0) return { success: false, error: 'No items in order' };
+  const allItems = unassignedItems.filter(item => item.refunded_backorder !== true);
+  if (allItems.length === 0) {
+    return { success: true, order_ref: order.reference, nothing_eligible: true,
+      reason: 'Reliquat annulé et remboursé : aucun article à répartir' };
+  }
 
   // Doctrine d'eligibilite : un colis ne contient que des articles du MEME circuit et PRETS. Jamais de melange local/import,
   // jamais d'article non approvisionne ou non recu avec des articles prets : ceux-la restent sans colis jusqu'a reception.
@@ -234,30 +249,22 @@ async function assignLane({ client, order, orderId, relaisId, destLabel, lane, i
     };
   }
 
-  // Assign items — use ONLY columns that exist in parcel_items
+  // Toute ligne éligible entre dans le colis, ou rien : une insertion ignorée laisserait un colis
+  // incomplet annoncé complet. L'erreur annule la transaction (distributeOrder).
+  const cancelledIds = items.filter(item => item.in_cancelled_parcel === true).map(item => item.id);
+  if (cancelledIds.length) await releaseCancelledMemberships(client, { orderItemIds: cancelledIds, toParcelId: parcelId });
   let assigned = 0;
   for (const item of items) {
-    try {
-      // parcel_items has: parcel_id, order_item_id, quantity, product_id
-      await client.query(`
-        INSERT INTO parcel_items (parcel_id, order_item_id, quantity, product_id)
-        VALUES ($1, $2, $3, $4)
-        ON CONFLICT DO NOTHING
-      `, [parcelId, item.id, item.quantity || 1, item.product_id || null]);
-      assigned++;
-    } catch (e) {
-      // Minimal fallback — just core columns
-      try {
-        await client.query(`
-          INSERT INTO parcel_items (parcel_id, order_item_id, quantity)
-          VALUES ($1, $2, $3)
-          ON CONFLICT DO NOTHING
-        `, [parcelId, item.id, item.quantity || 1]);
-        assigned++;
-      } catch (e2) {
-        log.warn(`[AUTO-PARCEL] Failed to assign item ${item.id}: ${e2.message}`);
-      }
+    const { rowCount } = await assignParcelItem(client, {
+      parcelId, orderItemId: item.id, productId: item.product_id || null, quantity: item.quantity || 1,
+    });
+    if (rowCount !== 1) {
+      const err = new Error(`Article ${item.id} déjà affecté à un autre colis : répartition annulée`);
+      err.code = 'PARCEL_ITEM_NOT_ASSIGNED';
+      err.status = 409;
+      throw err;
     }
+    assigned++;
   }
 
   log.info(`[AUTO-PARCEL] ${order.reference} → ${parcelRef} (${assigned}/${items.length} items, ${laneKind}, ${created ? 'new' : 'existing'})`);

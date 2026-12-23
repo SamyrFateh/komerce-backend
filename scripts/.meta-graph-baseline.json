@@ -1,8 +1,11 @@
 {
   "phantomSeams": [],
   "sharedEndpoints": [
+    "/api/auth/logout",
+    "/api/auth/me",
     "/api/orders",
-    "/api/products"
+    "/api/products",
+    "/api/purchasing/suppliers"
   ],
-  "savedAt": "2026-08-29T08:37:55.936Z"
+  "savedAt": "2026-12-23T00:40:20.523Z"
 }

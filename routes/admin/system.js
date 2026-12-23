@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/customs-classification.js, services/incident-write-service.js, services/order-status-machine.js, services/pickup-secret-service.js, services/repair-ordered-without-purchase-orders.js, services/sourcing-qualified-continuity-write.js, services/user-mutation-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       order_items, orders, partners, products, relais, users
  * @db-write      basket_items, baskets, invoices, order_items, order_status_history, orders, parcel_items, parcels, partners, products, relais, scan_events, sms_log, wallet_consumptions, wallet_credit_lots, wallet_transactions, wallets

@@ -6,7 +6,7 @@
  * @criticality   medium
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/notification-service.js, services/parcel-security.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       order_items, orders, parcels, relais, shipments, users
  * @db-write      shipments

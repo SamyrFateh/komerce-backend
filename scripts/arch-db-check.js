@@ -161,6 +161,11 @@ function main() {
 
   // ---- Tier BLOQUANT : violations dures ----
   const hard = [];
+  // Debt Zero D6 : zéro lien structurel mort. Un nouveau lien non résolu est une erreur d'en-tête.
+  if (deadEdges > 0) {
+    hard.push(`Liens @depends/@used-by non résolus: ${deadEdges}\n  - ` + graph.unresolvedCodeEdges.slice(0, 40)
+      .map(e => `${e.from} [${e.type}] -> ${e.to}`).join('\n  - '));
+  }
   if (noHeaders.length > 0) {
     hard.push(`Fichiers sans header: ${noHeaders.length}\n  - ` + noHeaders.slice(0, 40).join('\n  - '));
   }

@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/pricing-apply.js, services/pricing-dashboard.js, services/pricing-engine.js, services/pricing-rates.js, services/pricing-recommend.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       cost_benchmarks, fabrics, garment_models, products
  * @db-write      cost_benchmarks

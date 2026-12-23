@@ -185,6 +185,10 @@ function classifyExposedRouteUnresolved(w) {
   if (/\/skus/.test(w.ref)) {
     return { category: 'ACTIONABLE_DRIFT', reason: 'route SKU déclarée dans catalog.contract.exposes mais absente du contrat OpenAPI généré — même pattern que la dette déjà documentée par catalog (routes historiques non nettoyées, cf. catalog.feature.js debt.knownGaps)' };
   }
+  // Script public genere par server.js depuis PostgreSQL : hors /api, donc hors contrat OpenAPI.
+  if (/GET \/boutique\/js\/market-registry\.js$/.test(w.ref)) {
+    return { category: 'GENERATOR_LIMITATION', reason: 'script public servi hors /api — le contrat OpenAPI ne couvre que les routes API' };
+  }
   if (/GET \/\*\.html|webhook\/authkey-whatsapp/.test(w.ref)) {
     return { category: 'GENERATOR_LIMITATION', reason: 'route wildcard ou webhook brut, non documentée en JSDoc OpenAPI — hors du format que le scanner sait extraire' };
   }

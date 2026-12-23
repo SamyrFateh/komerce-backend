@@ -120,3 +120,27 @@ describe('run-staged-related-tests — resolution ciblee', () => {
     expect(contentReferencesSource(testContent, 'public/boutique/css/cart.css')).toBe(false);
   });
 });
+
+
+describe('Windows staged runner batches', () => {
+  const { runBatches } = require('../../scripts/run-staged-related-tests');
+  test('preserves every selected suite in bounded batches', () => {
+    const files = Array.from({ length: 1155 }, (_, i) => `test-${i}`);
+    const batches = [];
+    expect(runBatches(files, batch => { batches.push(batch); return { status: 0 }; }, { platform: 'win32' })).toBe(0);
+    expect(batches.flat()).toEqual(files);
+    expect(Math.max(...batches.map(batch => batch.length))).toBe(16);
+  });
+  test.each([{ status: 1 }, { status: null, error: new Error('spawn failed') }, { status: null, signal: 'SIGTERM' }])('fails closed on %p', result => {
+    const run = jest.fn(() => result);
+    expect(runBatches(Array(33).fill('test'), run, { platform: 'win32' })).not.toBe(0);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+  test('keeps non-Windows execution unchanged', () => {
+    const run = jest.fn(() => ({ status: 0 }));
+    const files = Array(33).fill('test');
+    expect(runBatches(files, run, { platform: 'linux' })).toBe(0);
+    expect(run).toHaveBeenCalledWith(files);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});

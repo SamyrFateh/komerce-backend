@@ -7,7 +7,8 @@
  * @inputs        intent id, PSP refund reference, provider GET adapter
  * @outputs       durable provider-evidence status (NOT order refunded)
  * @depends       db.js, refund-intent-ledger.js, refund-evidence-verifier.js
- * @used-by       future guarded refund executor (NOT ACTIVATED)
+ * @used-by       services/item-refund-psp-orchestrator.js, services/paypal-refund-authority.js, services/sav-ledger-refund.js, services/stripe-refund-authority.js
+ * @used-by-note  future guarded refund executor (NOT ACTIVATED)
  * @db-read       refund_execution_intents, orders
  * @db-write      refund_execution_intents
  * @db-txn        provider GET before transaction, then order+intent locks, short commit

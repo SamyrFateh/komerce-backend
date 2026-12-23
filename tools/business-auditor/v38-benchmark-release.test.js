@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {truth,durableTruth,benchmark}=require('./v38-calibration-benchmark');
+const {truth,durableTruth,reassignedTruth,benchmark}=require('./v38-calibration-benchmark');
 const {readiness}=require('./v38-release-readiness');
 const sha='d'.repeat(40);
 function audit(){
@@ -131,4 +131,20 @@ test('durable corpus has separate immutable case IDs and rejects mixed or falsif
  assert.equal(benchmark(x).calibrationGate,'FAIL');
  ab.id='FIN-REFUND-AB';
  assert.throws(()=>benchmark(x),/G4_BENCHMARK_TOOL_ERROR/);
+});
+
+test('repaired parcel corpus keeps the historical defect label and rejects regressions or mixed IDs',()=>{
+ const x=audit();
+ x.physicalCaseIndex=Object.entries(reassignedTruth).map(([id,t])=>({id,domain:'test',
+  verdict:t.label==='HEALTHY'?'PASS_WITH_EVIDENCE':'BUSINESS_VIOLATION',cloneDropped:true,independentOracle:true}));
+ const b=benchmark(x);
+ assert.equal(b.calibrationGate,'PASS');
+ assert.equal(b.truthSet.revision,'DURABLE_PAYPAL_PARCEL_REASSIGN_V1');
+ assert.deepEqual([b.calibration.truePositive,b.calibration.trueNegative],[1,11]);
+ assert.equal(truth['LOG-PARCEL-CANCELLED'].label,'VIOLATION');
+ const parcel=x.physicalCaseIndex.find(c=>c.id==='LOG-PARCEL-CANCELLED-REASSIGNED');
+ parcel.verdict='BUSINESS_VIOLATION';
+ assert.equal(benchmark(x).calibrationGate,'FAIL');
+ parcel.id='LOG-PARCEL-CANCELLED';
+ assert.throws(()=>benchmark({...x,physicalCaseIndex:[...x.physicalCaseIndex.slice(1),{...parcel,id:'LOG-PARCEL-CANCELLED-REASSIGNED'}]}),/G4_BENCHMARK_TOOL_ERROR/);
 });

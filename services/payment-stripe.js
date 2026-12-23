@@ -7,7 +7,8 @@
  * @inputs        payment_intent, stripe_event, order_reference, metadata
  * @outputs       payment_confirmation, processed_event, stock_transition, notifications
  * @depends       services/order-payment-confirmation.js, services/notification-service.js, services/loyalty-service.js, routes/pickup-secret.js
- * @used-by       routes/payments.js, stripe_webhooks
+ * @used-by       routes/payments.js
+ * @used-by-note  stripe_webhooks
  * @db-read       orders
  * @db-write      alerts, orders, stripe_events_processed
  * @db-txn        stripe_event_idempotency, payment_to_stock_single_entry

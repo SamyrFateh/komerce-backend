@@ -6,7 +6,7 @@
  * @criticality   medium
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/g6-recipe-po-cancel-service.js, services/global-task-leases.js, services/hub-authorization-service.js, services/purchasing-admin-service.js, services/purchasing-canonical-money.js, services/purchasing-engagement-service.js, services/purchasing-grouped-service.js, services/purchasing-line-anomaly.js, services/purchasing-order-detail.js, services/purchasing-stage-notes.js, services/purchasing-trigger-service.js, services/supplier-payment-settlement-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       orders, product_suppliers, purchase_orders, suppliers, supplier_execution_payments, supplier_payment_settlements
  * @db-write      product_suppliers, suppliers, supplier_payment_settlements

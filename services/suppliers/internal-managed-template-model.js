@@ -7,7 +7,8 @@
  * @inputs        template profile, business defaults, requested row capacities
  * @outputs       deterministic workbook model with system/business field ownership
  * @depends       none
- * @used-by       future XLSX/CSV template writers (M2b)
+ * @used-by       tests/unit/internal-managed-template-model.test.js
+ * @used-by-note  future XLSX/CSV template writers (M2b)
  * @db-read       none
  * @db-write      none
  * @db-txn        none

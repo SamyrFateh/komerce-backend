@@ -6,10 +6,11 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db, utils/rules.js, utils/logger.js, services/cost-allocation/real-margin-shadow.js
+ * @depends       db, utils/rules.js, utils/logger.js, services/order-mutation-service.js, services/cost-allocation/real-margin-shadow.js
  * @used-by       services/refund-service.js, services/transport-cost-allocation.js, services/customs-shipment-service.js, services/order-status-machine.js, services/supplier-payment-settlement-service.js, routes/orders/status.js
  * @db-read       orders
- * @db-write      orders
+ * @db-write      none
+ * @db-write-via:order-mutation-service orders
  * @db-txn        caller_provided_or_single_statement
  * @doctrine      resolve_before_behavior_change
  * @impact-areas  economic-engine
@@ -43,6 +44,7 @@
 const db = require('../../db');
 const { getRuleNumber } = require('../../utils/rules');
 const { computeOrderRealMarginShadow } = require('./real-margin-shadow');
+const { setCanonicalMarginCache } = require('../order-mutation-service');
 const log = require('../../utils/logger').child({ module: 'canonical-margin-writer' });
 
 const ALERT_THRESHOLD_PCT = 10;
@@ -90,15 +92,7 @@ async function applyCanonicalMargin(orderId, opts = {}) {
   if (!preview) return { enabled: true, wrote: false, order_id: orderId, reason: 'order_not_found' };
   const { plan } = preview;
   const q = opts.client || db;
-  const { rowCount } = await q.query(
-    `UPDATE orders
-        SET margin_real_pct = $2, margin_alert = $3, sourcing_blocked = $4
-      WHERE id = $1
-        AND (margin_real_pct IS DISTINCT FROM $2::numeric
-          OR margin_alert IS DISTINCT FROM $3::boolean
-          OR sourcing_blocked IS DISTINCT FROM $4::boolean)`,
-    [orderId, plan.margin_real_pct, plan.margin_alert, plan.sourcing_blocked]
-  );
+  const { rowCount } = await setCanonicalMarginCache(q, { orderId, ...plan });
   return { enabled: true, wrote: rowCount > 0, order_id: orderId, plan };
 }
 

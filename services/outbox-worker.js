@@ -7,7 +7,8 @@
  * @inputs        pg_pool
  * @outputs       physical_outcome_receipts rows, outbox_events.processed_at
  * @depends       none
- * @used-by       futur HUB-001 (Physical Identity, Allocation & Custody), scripts de démarrage worker
+ * @used-by       bootstrap/crons.js
+ * @used-by-note  futur HUB-001 (Physical Identity, Allocation & Custody), scripts de démarrage worker
  * @db-read       outbox_events
  * @db-write      outbox_events, physical_outcome_receipts
  * @db-txn        opens_and_commits_own — seul module F0 autorisé à gérer sa propre transaction (le producer ne le fait jamais)

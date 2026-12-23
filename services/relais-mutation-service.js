@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        db_or_transaction_executor, relais payload
  * @outputs       relais read model, mutated relais row, stable relay short code
- * @depends       none (executor fourni par l'appelant)
+ * @depends       none
+ * @depends-note  executor fourni par l'appelant
  * @used-by       services/market-delegation-network-service.js
  * @db-read       relais
  * @db-write      relais
