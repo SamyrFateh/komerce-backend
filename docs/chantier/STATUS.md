@@ -23,7 +23,9 @@ Total output lines: 292
 - **Limites :** contexte gardé dans le navigateur ; commande de staging non jouée.
 - **Douane au responsable (décision propriétaire 23/12, après D6b et mainlevée du 16/11) :** droit `customs.clear` par marché, donné d'office aux responsables par la migration 509 ; dossier, droits, mainlevée et livraison locale. Fret, frais, rapprochement et clôture restent centraux. Branche `claude/responsable-souverain`. Commande importée CG rejouée jusqu'à la remise sur clone, douane jouée par le responsable ; CM non rejoué (plafond catalogue du clone).
 - **Incident de déploiement (#5884) :** la 509 a échoué sur le staging (`capability customs.clear exceeds assignment ceiling`) car une affectation non active y a un responsable ; base inchangée, version #5883 restée en ligne. Correctif : `508a` relève le plafond avant la 509, panne reproduite puis levée sur base jetable (branche `claude/fix-migration-509`).
-- **Reste, relais par le responsable :** le serveur accepte encaissement et remise délégués, mais l'écran ne liste pas les commandes en attente d'encaissement et n'a pas la réception du stock local. Le compte relais est utilisé en attendant.
+- **Relais par le responsable (accord propriétaire 23/12) :** encaisser, réceptionner le stock local et remettre au client depuis « Suivi des relais », sur son marché. L'encaissement délégué livré le 09/12 était refusé par le serveur (relais personnel exigé) : corrigé. Migration 510 : droits donnés aux responsables, sans relever de plafond. Commande locale CG jouée de l'encaissement à la remise sur clone avec ce seul compte. Branche `claude/relais-responsable`.
+- **Reste :** la réception d'une KOMBOX exige toujours un agent rattaché au relais (réservation, étiquettes).
+- **Douane en ligne :** #5884 et #5886 déployées, migrations 508a et 509 appliquées.
 - **Prochaine action :** fusion sur ordre du propriétaire, puis recette partenaire « Stock local ».
 
 ## Boutique mobile : ajout au panier, retour, favoris — 23/12/2026 (Opus)
