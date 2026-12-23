@@ -21,7 +21,9 @@ Total output lines: 292
 - **Staging (accord propriétaire) :** relais et espèces actifs, comptes relais de recette CM et CG présents (#5653), stock local +10 par l'écran officiel (CM KPR-000166 : 20 ; CG KPR-000235 : 14 ; #5881, #5882).
 - **Déconnexion :** bouton rétabli dans l'en-tête V44 (branche `claude/v44-deconnexion`), oublié depuis l'ancien back-office.
 - **Limites :** contexte gardé dans le navigateur ; commande de staging non jouée.
-- **Prochaine action :** fusion du bouton sur ordre du propriétaire, puis recette partenaire « Stock local ».
+- **Douane au responsable (décision propriétaire 23/12, après D6b et mainlevée du 16/11) :** droit `customs.clear` par marché, donné d'office aux responsables par la migration 509 ; dossier, droits, mainlevée et livraison locale. Fret, frais, rapprochement et clôture restent centraux. Branche `claude/responsable-souverain`. Commande importée CG rejouée jusqu'à la remise sur clone, douane jouée par le responsable ; CM non rejoué (plafond catalogue du clone).
+- **Reste, relais par le responsable :** le serveur accepte encaissement et remise délégués, mais l'écran ne liste pas les commandes en attente d'encaissement et n'a pas la réception du stock local. Le compte relais est utilisé en attendant.
+- **Prochaine action :** fusion sur ordre du propriétaire, puis recette partenaire « Stock local ».
 
 ## Boutique mobile : ajout au panier, retour, favoris — 23/12/2026 (Opus)
 

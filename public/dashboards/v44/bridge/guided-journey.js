@@ -28,7 +28,7 @@
   step('kombox','import','Constituer la KOMBOX','Hub · KOMBOX',HUBS,'hub','Étiquetez, scannez, pesez, puis fermez la KOMBOX.',['« Étiquetage » : « Émettre les étiquettes » pour chaque bon.','« KOMBOX » : ouvrez le marché, puis « Créer une KOMBOX ».','Scannez la KOMBOX, puis chaque article.','Pesez, cochez le contrôle final, puis « Fermer & éditer le manifeste ».'],'Tous les articles importés sont dans une KOMBOX fermée.',f=>all(f.packed,f.imports),f=>of(f.packed,f.imports,'Articles emballés')),
   step('depart','import','Remettre au transitaire','Hub · Expédition',HUBS,'hub','Créez l’expédition, rattachez la KOMBOX et confirmez la remise.',['« Départs » : ouvrez le marché, « Créer une expédition ».','Ajoutez le code de la KOMBOX, puis « Vérifier QR ».','Dans Expéditions & Douane, scannez la KOMBOX au départ.','« Confirmer : Remis au transitaire ».'],'Le transitaire a la marchandise.',f=>f.at('handed_over'),f=>f.at('hub_ready')?'Expédition créée, remise non confirmée.':'Aucune expédition.'),
   step('transport','import','Acheminer','Transitaire',['agent_transitaire'],'shipping','Prenez en charge, suivez le transport et confirmez l’arrivée.',['Choisissez le marché, puis ouvrez l’expédition.',TAKE,'Scannez la KOMBOX, puis « Confirmer la réception du dossier ».','Enregistrez le suivi, confirmez le départ, puis « Confirmer l’arrivée à destination ».'],'L’arrivée est constatée.',f=>f.at('arrived'),f=>'Transport : '+(STAGE[f.stage]||'pas commencé')+'.'),
-  step('douane','import','Dédouaner et livrer','Administration centrale · Douane',['admin'],'shipping','Enregistrez les droits, la mainlevée, puis la livraison locale.',['« Douane & logistique locale » : ouvrez l’expédition.','« Créer le dossier douanier », puis « Associer le dossier ».','« Constater les droits et taxes », puis « Enregistrer la mainlevée ».','« À acheminer » : « Confirmer l’acheminement local ».'],'La livraison au relais est lancée.',f=>f.at('local_delivery'),f=>'Transport : '+(STAGE[f.stage]||'pas commencé')+'.'),
+  step('douane','import','Dédouaner et livrer','Responsable de marché · Douane',['admin'],'shipping','Enregistrez les droits, la mainlevée, puis la livraison locale.',['« Douane & logistique locale » : ouvrez l’expédition.','« Créer le dossier douanier », puis « Associer le dossier ».','« Constater les droits et taxes », puis « Enregistrer la mainlevée ».','« À acheminer » : « Confirmer l’acheminement local ».'],'La livraison au relais est lancée.',f=>f.at('local_delivery'),f=>'Transport : '+(STAGE[f.stage]||'pas commencé')+'.'),
  ];
  const STAGE={hub_ready:'prêt au Hub',handed_over:'remis au transitaire',forwarder_received:'reçu par le transitaire',in_transit:'en route',arrived:'arrivé',customs_released:'dédouané',local_delivery:'en livraison locale',relay_received:'reçu au relais'};
  const STAGES=Object.keys(STAGE);
@@ -145,12 +145,15 @@
  /** Dès qu'une commande est associée, son circuit réel remplace celui qui avait été choisi. */
  async function load(fetcher,state,caps){const {facts,circuit}=await read(fetcher,state,caps);if(CIRCUITS[circuit])state.circuit=circuit;return {...evaluate(state.circuit,facts),facts};}
  // Le responsable de marché suit les postes d'exécution en consultation : on ne lui dicte pas un geste que son écran n'offre pas.
- const mine=(step,caps)=>caps?.role==='admin'||step.roles.includes(caps?.role);
- // Le responsable suit le transport dans la chaîne opérationnelle ; l'autre écran ne traite que les retenues.
- const pageOf=(step,caps)=>step.page==='shipping'&&caps?.role==='market_operator'&&(caps.destinations||[]).includes('ops')?'ops':step.page;
+ // Exception : un geste délégué par le central sur ce marché ; le serveur re-prouve le droit.
+ const DELEGATED={douane:'customs.clear'};
+ const delegated=(step,caps,market)=>caps?.role==='market_operator'&&(caps.markets||[]).some(m=>m.market_code===market&&(m.capabilities||[]).includes(DELEGATED[step.id]));
+ const mine=(step,caps,market)=>caps?.role==='admin'||step.roles.includes(caps?.role)||delegated(step,caps,market);
+ // Le responsable suit le transport dans la chaîne opérationnelle ; la douane s'ouvre seulement s'il en a le droit.
+ const pageOf=(step,caps,market)=>step.page==='shipping'&&caps?.role==='market_operator'&&!delegated(step,caps,market)&&(caps.destinations||[]).includes('ops')?'ops':step.page;
  function urlOf(step,state,caps){
   const m=encodeURIComponent(state.market);if(step.page==='boutique')return '/boutique/?market='+m;
-  return (caps?.destinations||[]).includes(pageOf(step,caps))?'/admin#page='+pageOf(step,caps)+'&market='+m:'';
+  return (caps?.destinations||[]).includes(pageOf(step,caps,state.market))?'/admin#page='+pageOf(step,caps,state.market)+'&market='+m:'';
  }
  const HOME='/dashboards/v44/bridge/commande-360.html';
  const LABEL={DONE:'Constaté',PASSED:'Franchi',TODO:'À faire',UNSEEN:'Non lisible'};
@@ -181,7 +184,7 @@
    const text=el('div',null,bar,'v44-guide-text');
    el('small',state.market+' · '+CIRCUITS[state.circuit]+(view?' · '+view.done+'/'+view.total:'')+(state.reference?' · '+state.reference:''),text);
    el('strong',view?.closed?'Commande annulée ou remboursée':c?c.title+' — '+c.actor:view?'Parcours terminé':'Recette guidée',text);
-   const turn=c&&(mine(c,caps)||c.id==='boutique'&&LEADS.includes(caps.role));
+   const turn=c&&(mine(c,caps,state.market)||c.id==='boutique'&&LEADS.includes(caps.role));
    if(c&&!view.closed)el('span',turn?c.todo:'En attente de : '+c.actor+'. '+(c.now?.(view.facts)||''),text,'v44-guide-todo');
    if(c&&turn&&help&&!view.closed){const list=el('ol',null,text,'v44-guide-how');for(const line of c.how)el('li',line,list);}
    const said=el('span',message,text,'v44-guide-said');said.setAttribute('role','status');
@@ -189,8 +192,8 @@
    if(c&&!view.closed){
     const url=urlOf(c,state,caps);
     // Au mauvais endroit : conduit à l'écran. Au bon endroit : détaille les gestes, avec les noms exacts des boutons.
-    if(!turn&&url&&c.page!=='boutique'&&page()!==pageOf(c,caps))button('Voir l’écran',actions,'',()=>go(url));
-    if(turn&&url&&page()!==pageOf(c,caps))button('Me guider',actions,'',()=>{help=true;go(url);});
+    if(!turn&&url&&c.page!=='boutique'&&page()!==pageOf(c,caps,state.market))button('Voir l’écran',actions,'',()=>go(url));
+    if(turn&&url&&page()!==pageOf(c,caps,state.market))button('Me guider',actions,'',()=>{help=true;go(url);});
     else if(turn){const b=button(help?'Masquer les gestes':'Me guider',actions,'',()=>{help=!help;draw();});b.setAttribute('aria-expanded',String(help));}
     // Sans référence, il n'y a rien à relire : on la donne dans le parcours.
     if(c.id!=='boutique'){const ok=button('Vérifier et poursuivre',actions,'primary',()=>check(true));ok.disabled=busy;}

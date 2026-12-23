@@ -35,8 +35,8 @@
   };
   const owner = {
     hub_ready: 'Agent Hub', handed_over: 'Agent transitaire', forwarder_received: 'Agent transitaire',
-    in_transit: 'Agent transitaire', arrived: 'Administration · Douane',
-    customs_released: 'Hub · Logistique locale', local_delivery: 'Agent relais', relay_received: 'Parcours terminé',
+    in_transit: 'Agent transitaire', arrived: 'Responsable de marché · Douane',
+    customs_released: 'Responsable de marché · Livraison locale', local_delivery: 'Agent relais', relay_received: 'Parcours terminé',
   };
   const customsStatus = value => ({open:'Ouvert',pending:'En attente',declared:'Déclaré',confirmed:'Confirmé',closed:'Clos'})[value] || 'État non projeté';
   const eventLabel = value => ({HUB_HANDOVER:'Remise par le Hub',CARRIER_ACCEPTED:'Prise en charge',CARRIER_LOADED:'Chargement',CARRIER_DEPARTED:'Départ attesté'})[value] || 'Événement non projeté';
@@ -45,8 +45,15 @@
     '<div class="v44-post-workspace"><div class="v44-post-queue" aria-label="File de dossiers">' + reader +
     '</div><div class="v44-post-detail" aria-label="Dossier sélectionné">' + detail + '</div></div>';
   window.KomerceV44Customs = (state,presentation) => {
-    if (state.role === 'market_operator') return supervision(state);
-    if (!state.transit || state.role !== 'admin') return '<p>Consultation · les opérations de douane relèvent de l’administration.</p>';
+    if (state.role === 'market_operator') {
+      const clears = (state.caps?.markets || []).some(entry => entry.market_code === state.market && entry.capabilities?.includes('customs.clear'));
+      if (!clears || !presentation) return supervision(state);
+      return clearance(state, presentation) + '<details class="v44-logistics-secondary"><summary>Retenues en douane</summary>' + supervision(state) + '</details>';
+    }
+    return clearance(state, presentation);
+  };
+  function clearance(state, presentation) {
+    if (!state.transit || !['admin', 'market_operator'].includes(state.role)) return '<p>Consultation · les opérations de douane relèvent de l’administration.</p>';
     const grouped=!!presentation;
     const shipment = state.journey?.shipment;
     const amount = 'type="number" min="0" step="any" required';
@@ -116,5 +123,5 @@
     }
     return workspace(reader, controls + box('transition', 'Enregistrer la mainlevée douanière', reference +
       hidden('to_stage', 'customs_released') + input('proof_ref', 'Justificatif de mainlevée douanière', 'required maxlength="240"'), 'Enregistrer la mainlevée') + manifest);
-  };
+  }
 })();
