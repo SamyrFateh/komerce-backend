@@ -31,10 +31,11 @@ test('calls the frozen render and does not define or rewrite navigation', () => 
   expect(bridge).toContain('if (destinations.includes(key)) changePage(key);');
   expect(bridge).not.toMatch(/km-domains|km-destinations|kmOpenDomain/);
   const buttonSites = bridge.split('\n').filter(line => line.includes("createElement('button')"));
-  expect(buttonSites).toHaveLength(3);
-  expect(buttonSites[0]).toContain("recheck=document.createElement('button'),host=");
-  expect(buttonSites[1]).toContain('const control=');
-  expect(buttonSites[2]).toContain('recheck=');
+  expect(buttonSites).toHaveLength(4);
+  expect(bridge.split(buttonSites[0])[0].trimEnd()).toMatch(/\[data-v44-logout\]'\)\) return;$/);
+  expect(buttonSites[1]).toContain("recheck=document.createElement('button'),host=");
+  expect(buttonSites[2]).toContain('const control=');
+  expect(buttonSites[3]).toContain('recheck=');
   expect(bridge).toContain("caps.sourcingWrite===true && destinations.includes('sourcing')");
   expect(bridge).toContain('/api/market-delegation/session/capabilities');
 });
