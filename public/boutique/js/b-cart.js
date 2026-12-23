@@ -473,7 +473,24 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
       control.classList.toggle('in-cart', canAdjust);
       control.classList.toggle('has-multiple-lines', hasMultipleLines);
       control.dataset.cartLines = String(summary.lineCount);
-      control.innerHTML = renderAddControl(pid, summary, safeName, 'grid');
+      const html = renderAddControl(pid, summary, safeName, 'grid');
+      // Preserve the actual touch targets while only the quantity changes.
+      const next = document.createElement('template');
+      next.innerHTML = html;
+      const expected = next.content;
+      const qty = control.querySelector('output.k-add-qty');
+      const nextQty = expected.querySelector('output.k-add-qty');
+      if (qty && nextQty && control.children.length === 3 &&
+          control.firstElementChild.isEqualNode(expected.firstElementChild) &&
+          control.lastElementChild.isEqualNode(expected.lastElementChild)) {
+        if (qty.textContent !== nextQty.textContent) qty.textContent = nextQty.textContent;
+      } else if (control.innerHTML !== html) {
+        // Compare parsed DOM, not HTML serialization (attribute escaping).
+        if (control.childNodes.length !== expected.childNodes.length ||
+            !Array.from(control.childNodes).every((node, i) => node.isEqualNode(expected.childNodes[i]))) {
+          control.innerHTML = html;
+        }
+      }
     });
   }
 
@@ -517,7 +534,7 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
    * @param {HTMLElement} btnEl
    * @param {{hasVariants?: boolean}} [opts]
    */
-  const quickAddsPending = new Set();
+  const quickAddsPending = new Map();
 
   async function quickAdd(productId, btnEl, opts) {
     const pid = String(productId);
@@ -537,13 +554,18 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
 
     const market = currentMarketCode();
     const key = JSON.stringify([market, pid]);
-    if (quickAddsPending.has(key)) return;
-    quickAddsPending.add(key);
+    const pending = quickAddsPending.get(key);
+    if (pending) {
+      if (pending.stillCurrent()) pending.qty += 1;
+      return;
+    }
     const initialModal = state.modalOpen ? state.modalProduct : null;
     const initialOpen = state.modalOpen;
     const stillCurrent = () => currentMarketCode() === market &&
       state.modalOpen === initialOpen &&
       (!initialOpen || state.modalProduct === initialModal);
+    const intent = { qty: 1, stillCurrent };
+    quickAddsPending.set(key, intent);
     try {
       const query = market ? '?market=' + encodeURIComponent(market) : '';
       const response = await fetch('/api/products/' + encodeURIComponent(pid) + '/detail' + query, {
@@ -563,12 +585,12 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
         return;
       }
       const cartProduct = buildModalCartProduct(product, detail, selection);
-      return addToCart(cartProduct, 1, btnEl, {
+      return addToCart(cartProduct, intent.qty, btnEl, {
         variant_combo: selection.selected_options,
         requested_transport_rail: null,
       });
     } catch (error) {
-      if (stillCurrent()) bus.emit('modal:open', { id: product.id });
+      if (stillCurrent()) showToast('Impossible de vérifier ce produit. Réessayez.', 'error');
     } finally {
       quickAddsPending.delete(key);
     }

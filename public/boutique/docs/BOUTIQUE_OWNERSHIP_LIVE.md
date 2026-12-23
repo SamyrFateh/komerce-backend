@@ -31,7 +31,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | Module JS | DOM | CSS-inj | bus on/emit | Composants ciblés |
 |-----------|:---:|:-------:|:-----------:|-------------------|
 | `b-checkout.js` | 118 | 7 | 0/5 | Bottom-nav mobile |
-| `b-cart.js` | 94 | 24 | 5/8 | Modal produit, Side-cart desktop, Panier, Carte produit, Chips catégories, Bottom-nav mobile |
+| `b-cart.js` | 96 | 24 | 5/7 | Modal produit, Side-cart desktop, Panier, Carte produit, Chips catégories, Bottom-nav mobile |
 | `b-modal-desktop-product.js` | 100 | 1 | 0/1 | Modal produit |
 | `b-modal-mobile-product.js` | 91 | 1 | 0/1 | Modal produit |
 | `b-checkout-render.js` | 78 | 0 | 0/0 | — |
