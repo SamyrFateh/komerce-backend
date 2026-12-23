@@ -27,7 +27,7 @@ describe('mobile shell convergence', () => {
     expect(css).toMatch(/\.k-header \.k-cart-avatar\s*\{[^}]*width:\s*32px[^}]*height:\s*32px/s);
     expect(css).toMatch(/\.k-header-inner\s*\{[^}]*gap:\s*5px/s);
     expect(css).toMatch(/\.k-header\s*\{[^}]*padding-right:\s*18px/s);
-    expect(css).toMatch(/\.k-search input\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0[^}]*opacity:\s*0[^}]*cursor:\s*pointer/s);
+    expect(css).toMatch(/\.k-search input\s*\{[^}]*position:\s*absolute[^}]*inset:\s*-5px[^}]*width:\s*44px[^}]*height:\s*44px[^}]*opacity:\s*0[^}]*cursor:\s*pointer/s);
     expect(css).toMatch(/\.k-header:has\(\.k-search:focus-within\)\s*\{[^}]*background:\s*var\(--white\)[^}]*backdrop-filter:\s*none/s);
     expect(css).toMatch(/\.k-header:has\(\.k-search:focus-within\) \.k-header-inner > \.k-logo,[\s\S]*\.k-header-actions\s*\{[^}]*opacity:\s*0[^}]*visibility:\s*hidden[^}]*pointer-events:\s*none/s);
     expect(css).toMatch(/\.k-search:focus-within\s*\{[^}]*position:\s*fixed[^}]*top:\s*calc\(env\(safe-area-inset-top, 0px\) \+ 5px\)[^}]*left:\s*12px[^}]*right:\s*12px[^}]*height:\s*34px[^}]*z-index:\s*190[^}]*box-shadow:\s*0 0 0 3px/s);
