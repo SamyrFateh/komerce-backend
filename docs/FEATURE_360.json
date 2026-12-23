@@ -15023,6 +15023,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "market_eco_step_validations",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "market_price_observation_events",
             "resolution": "declared-table-owner"
           },
@@ -15244,6 +15248,12 @@
           },
           {
             "table": "market_cost_attributions",
+            "mode": "RW",
+            "lifecycleOwner": "economic-engine",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "market_eco_step_validations",
             "mode": "RW",
             "lifecycleOwner": "economic-engine",
             "ownershipStatus": "owner"
@@ -15535,6 +15545,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "market_eco_step_validations",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "market_price_observation_events",
             "resolution": "declared-table-owner"
           },
@@ -15756,6 +15770,12 @@
           },
           {
             "table": "market_cost_attributions",
+            "mode": "RW",
+            "lifecycleOwner": "economic-engine",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "market_eco_step_validations",
             "mode": "RW",
             "lifecycleOwner": "economic-engine",
             "ownershipStatus": "owner"
@@ -22785,6 +22805,14 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "hub_task_lease_events",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_task_leases",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "international_shipment_charges",
             "resolution": "declared-table-owner"
           },
@@ -22934,6 +22962,18 @@
           },
           {
             "table": "hub_supplier_return_attestations",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_task_lease_events",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_task_leases",
             "mode": "RW",
             "lifecycleOwner": "logistics",
             "ownershipStatus": "owner"
@@ -23201,6 +23241,14 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "hub_task_lease_events",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_task_leases",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "international_shipment_charges",
             "resolution": "declared-table-owner"
           },
@@ -23350,6 +23398,18 @@
           },
           {
             "table": "hub_supplier_return_attestations",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_task_lease_events",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_task_leases",
             "mode": "RW",
             "lifecycleOwner": "logistics",
             "ownershipStatus": "owner"
