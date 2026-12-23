@@ -1,80 +1,42 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Komerce V44 — Parcours Commande 360°</title>
+<title>Komerce V44 — Commande 360°</title>
 <style>
-:root{color-scheme:light;font:15px/1.5 system-ui,sans-serif;color:#17313a;background:#f4f7f8}*{box-sizing:border-box}
-body{margin:0}button,input,select{font:inherit}button,a.action{display:inline-block;cursor:pointer;border:1px solid #aac1c6;border-radius:9px;padding:10px 14px;background:#fff;color:#153a43;text-decoration:none;font-weight:650}button:hover,a.action:hover{background:#e8f4ef}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #5db7a1;outline-offset:3px}button.primary,a.primary{background:#087963;border-color:#087963;color:white}button:disabled{opacity:.55;cursor:not-allowed}
-header{background:#17313a;color:white;padding:19px max(20px,calc((100vw - 1200px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header a{color:white}header strong{font-size:20px}main{max-width:1220px;margin:auto;padding:28px 20px 70px}
-h1{font-size:clamp(25px,3vw,37px);letter-spacing:-.03em;line-height:1.15;margin:6px 0 12px}h2{font-size:20px;margin:0 0 8px}h3{margin:0 0 5px;font-size:16px}
-p{margin:6px 0 12px;color:#516b73}.eyebrow{font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:800;color:#087963}
-.panel{background:#fff;border:1px solid #dce5e7;border-radius:15px;padding:22px;margin-top:18px;box-shadow:0 4px 15px #17313a08}
-.top{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}.flow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.chip{padding:5px 9px;border-radius:6px;background:#e9f2f2;font-size:12px;font-weight:700}.notice{font-size:13px;background:#fff7e7;border:1px solid #ead8b1;padding:13px;border-radius:9px;color:#6b5120}
-.phasebar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:20px 0}.phasebar button{text-align:left;padding:13px;min-height:77px}.phasebar button.active{border:2px solid #087963;background:#e8f4ef}.phasebar small{display:block;color:#637c84}.phasebar b{display:block;font-size:13px}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:13px}.tile{border:1px solid #dce5e7;border-radius:11px;padding:17px;background:#fbfcfd}
-ol{padding-left:22px}li{margin:8px 0}label{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:13px}select,input{border:1px solid #b9c9cc;border-radius:9px;padding:10px 11px;background:white;min-height:43px;max-width:100%}
-.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:17px}.muted{color:#5d737b;font-size:12px}.roles{color:#236152;background:#e8f4ef;border-radius:7px;display:inline-block;padding:6px 10px;font-size:12px;font-weight:700}
-.hidden{display:none!important}.line{height:1px;background:#dce5e7;margin:17px 0}.origin button[aria-pressed=true]{background:#087963;color:#fff;border-color:#087963}
-footer{color:#657c84;font-size:12px;margin:25px 0}#error{color:#a73527;font-weight:700}
-@media(max-width:800px){.top,.split{grid-template-columns:1fr}.phasebar{grid-template-columns:1fr 1fr}.panel{padding:17px}}
+:root{color-scheme:light;font:16px/1.5 system-ui,sans-serif;color:#102143;background:#F8FBFF}*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0}header{background:#fff;color:#102143;border-bottom:1px solid #dfe7f2;padding:10px max(20px,calc((100vw - 780px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+header img{width:140px;max-height:44px;object-fit:contain}header a{color:#2459a6;font-weight:600;display:inline-flex;align-items:center;min-height:44px}
+main{max-width:820px;margin:auto;padding:32px 20px 60px}h1{font-size:30px;line-height:1.2;margin:0 0 20px}h2{font-size:24px;line-height:1.25;margin:4px 0 8px;outline:0}p{margin:0 0 16px}
+.card{background:#fff;border:1px solid #dfe7f2;border-radius:16px;padding:26px}.muted{color:#5a6b82;font-size:14px}
+label.field{display:grid;gap:6px;font-weight:600;font-size:14px;max-width:320px}
+button,select,input,a.button{font:inherit;min-height:44px;border:1px solid #cfdae8;border-radius:9px;padding:9px 16px;background:#fff;color:inherit}button,a.button{cursor:pointer;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:hover,a.button:hover{background:#f3f7fd}button:disabled{opacity:.55;cursor:default}.primary,a.button.primary{background:#FB7A24;border-color:#FB7A24;font-weight:700}.primary:hover,a.button.primary:hover{background:#ff9855}
+:is(button,a,select,input,summary):focus-visible{outline:3px solid #3B82F6;outline-offset:2px}
+fieldset{border:0;padding:0;margin:22px 0 26px}legend{font-weight:600;font-size:14px;margin-bottom:8px;padding:0}.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.choices button[aria-pressed=true]{background:#eaf2ff;border-color:#3B82F6;box-shadow:inset 0 0 0 1px #3B82F6}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.bar{height:6px;background:#e4eaf3;border-radius:6px;margin-bottom:22px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#FB7A24}
+.now{border-left:3px solid #FB7A24;background:#fff9f3;padding:12px 16px;margin:18px 0}.now p{margin:0}details{margin-top:18px}summary{cursor:pointer;color:#475569;min-height:44px;display:flex;align-items:center}
+summary::before{content:'▸';margin-right:8px}details[open]>summary::before{content:'▾'}
+ol.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #e6ecf5;padding:9px 0;font-size:14px}.steps [data-state=DONE] span{color:#17664b;font-weight:600}.steps [aria-current] b{color:#b34d0d}.steps b{font-weight:600}.steps span{flex:none;color:#5a6b82}
+#error:not(:empty){background:#fff3f3;border:1px solid #f1c9c4;color:#a73527;border-radius:9px;padding:12px;margin-bottom:16px}
+@media(max-width:560px){main{padding:20px 14px 40px}.card{padding:18px}.choices{grid-template-columns:1fr}.actions>*{flex:1 1 100%}h1{font-size:25px}h2{font-size:21px}header img{width:120px}}
 </style></head>
-<body><header><strong>KOMERCE <span style="font-weight:400">· Parcours guidés</span></strong><a href="/admin">Retour au poste V44</a></header>
+<body><header><img src="/images/Logo_Komerce.png" alt="KOMERCE" width="140"><a id="returnPost" href="/admin">Retour à mon poste</a></header>
 <main>
-<div class="eyebrow">Parcours Commande 360° · V44</div><h1>Du responsable de marché jusqu'au retrait client</h1>
-<p>On prépare le marché, on vérifie ses règles économiques, puis on passe une véritable commande dans la boutique. La même référence suit ensuite les postes Local et/ou Hub.</p>
-<div id="error" role="alert"></div>
-<div class="top">
-<section class="panel"><h2>Contexte de travail</h2><div class="flow"><label>Marché <select id="market"></select></label><label>Origine de la commande <select id="origin"><option value="hub">Import / Hub</option><option value="local">Stock local</option><option value="mixte">Mixte : local + Hub</option></select></label></div><p class="muted" id="scope">Chargement des autorisations serveur…</p></section>
-<section class="panel"><h2>Une seule commande, plusieurs responsabilités</h2><div class="flow"><span class="chip">Marché</span>→<span class="chip">ECO</span>→<span class="chip">Boutique</span>→<span class="chip">Exécution</span>→<span class="chip">Remise / SAV</span></div><div class="notice" style="margin-top:16px">Sur staging : guide de navigation et contrôles sans écriture. Les écrans métier ouverts restent soumis aux droits réels de la session. Aucune validation fictive.</div></section>
-</div>
-<nav class="phasebar" id="phases" aria-label="Étapes principales"></nav>
-<section class="panel" id="detail" aria-live="polite"></section>
-<section class="panel"><h2>Dossier de commande</h2><p>Après le checkout, reportez sa référence V2 pour retrouver le même dossier lorsque vous passez d'un poste métier à un autre.</p><div class="flow"><label>Référence V2 <input id="orderRef" type="text" maxlength="80" placeholder="KM-…" autocomplete="off"></label><button id="keepRef">Associer visuellement</button><span class="chip" id="referenceBadge">Aucune commande associée</span></div><p class="muted">La référence n'est pas interrogée sur ce guide : elle reste NON VÉRIFIÉE tant qu'un lecteur métier ne l'a pas confirmée.</p></section>
-<footer>V44 · Ce parcours relie les lecteurs existants. Il ne valide ni une ouverture ECO, ni une commande, ni un paiement. Certification technique et humaine à produire séparément.</footer>
+<h1>Commande 360°</h1>
+<div id="error" role="alert"></div><button id="retry" type="button" hidden>Réessayer</button><noscript>JavaScript est nécessaire pour vérifier vos droits.</noscript>
+<section id="home" class="card" hidden>
+<p>Suivez une vraie commande, du marché jusqu’au client. Vous travaillez dans les vrais écrans, une action à la fois.</p>
+<label class="field">Marché<select id="market"></select></label>
+<fieldset><legend>Circuit de la commande</legend><div class="choices"><button type="button" data-circuit="hub">Import / Hub</button><button type="button" data-circuit="local">Stock local</button><button type="button" data-circuit="mixte">Mixte</button></div></fieldset>
+<div class="actions"><button type="button" class="primary" id="resume" hidden>Reprendre ma recette</button><button type="button" class="primary" id="start">Démarrer la recette</button></div>
+<details><summary>Suivre une commande existante</summary><label class="field">Référence de la commande<input id="existing" type="text" maxlength="80" autocomplete="off"></label><div class="actions" style="margin-top:12px"><button type="button" id="follow">Suivre cette commande</button></div></details>
+</section>
+<section id="run" hidden>
+<div class="top"><span id="context" class="muted"></span><button type="button" id="quit">Quitter</button></div>
+<div class="bar" id="progress" role="progressbar" aria-label="Progression" aria-valuemin="0"><i></i></div>
+<div class="card" id="current"></div>
+<details id="all"><summary>Toutes les étapes</summary><ol class="steps" id="steps"></ol></details>
+</section>
 </main>
-<script>
-(function(){
-'use strict';
-var $=function(id){return document.getElementById(id)},state={market:'',origin:'hub',phase:0,reference:'',caps:null};
-var titles=['Responsable de marché','Moteur ECO','Passer la commande','Parcours Local / Hub','Retrait et SAV'];
-var descriptions=[
-'Le responsable de marché prépare le cadre opérationnel : habilitations, équipes, relais, fournisseurs, offre commerciale et périmètre du marché.',
-'Le moteur ECO est configuré avant la première commande : centres de coûts, postes, budgets, engagements, charges, politique, simulation et ouverture effective quand elle est autorisée.',
-'Le client ouvre la boutique réelle, choisit ses articles et passe une commande. La référence V2 devient le fil rouge de la recette.',
-'L’origine de chaque ligne détermine les métiers impliqués. Une commande mixte garde une seule référence et deux branches de traitement.',
-'Les unités sont remises au client, le retrait est vérifié puis le contrôle SAV clôt la lecture du parcours.'
-];
-var items=[
-['Vérifier le marché et son responsable','Contrôler les habilitations et le périmètre KM/CM/CG','Contrôler l’organisation, les équipes, les relais et l’offre disponible'],
-['Vérifier centres de coûts et postes','Vérifier budgets, engagements, charges et politique ECO','Exécuter la simulation native en lecture seule et vérifier la décision d’ouverture'],
-['Ouvrir la boutique du marché','Choisir les articles locaux et/ou importés selon la disponibilité réelle','Confirmer le panier puis relever la référence V2 de la commande'],
-['Identifier les lignes et leurs origines','Suivre chaque préparation, réception, transfert et scan natif','Rapprocher les branches de la même commande avant le retrait'],
-['Vérifier la réception au relais','Vérifier le code client, les unités et la remise effective','Consulter le SAV sans créer de litige de démonstration']
-];
-function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function go(path){var a=document.createElement('a');a.href=path;a.target='_blank';a.rel='noopener';a.click()}
-function eligible(m){if(!state.caps)return false;var c=state.caps;if(c.role==='admin'&&c.central===true)return true;return c.role==='market_operator'&&Array.isArray(c.markets)&&c.markets.some(function(x){return x.market_code===m&&Array.isArray(x.capabilities)&&x.capabilities.includes('operations.read')})}
-function marketCodes(c){return [...new Set((c.markets||[]).filter(function(x){return /^[A-Z]{2}$/.test(x.market_code)&&eligible(x.market_code)}).map(function(x){return x.market_code}))]}
-function ecoAllowed(){var c=state.caps;if(!c)return false;if(c.role==='admin'&&c.central===true)return true;return (c.markets||[]).some(function(x){return x.market_code===state.market&&(x.capabilities||[]).includes('pricing.read')})}
-function phaseInfo(){var p=state.phase,origin=state.origin,m=state.market;var extra='';
-if(p===0)extra='<p>Le marché ne peut pas être considéré prêt à partir d’une simple case cochée. Vérifier les informations dans les postes natifs.</p>';
-if(p===1)extra='<p>Une simulation ECO ne vaut pas ouverture. Les validations de gestion restent des opérations natives, jamais exécutées par ce guide.</p>';
-if(p===2)extra='<p>Le checkout doit être effectué dans la boutique. Ce guide n’ajoute pas d’articles au panier et ne crée aucune commande.</p>';
-if(p===3){extra='<div class="split"><div class="tile"><h3>Branche Local</h3><p>Allocation de stock → préparation locale → acheminement relais → retrait.</p></div><div class="tile"><h3>Branche Hub</h3><p>Préparation PO → achats fournisseur → réception Hub → KomBox → transport → douane → relais.</p></div></div><p>'+ (origin==='mixte'?'Les deux branches sont concernées : même commande, lignes distinctes.':origin==='local'?'La branche Local est concernée.':'La branche import / Hub est concernée.')+'</p>'}
-if(p===4)extra='<p>La réception, la remise et le SAV doivent être constatés sur les vrais écrans avec le même ordre de référence et les unités exactes.</p>';
-var actions=p===0?[['Ouvrir le pilotage marché','/admin']]:p===1?[['Ouvrir l’atelier ECO','/admin/workspaces/pricing?market='+encodeURIComponent(m)]]:p===2?[['Ouvrir la boutique','/boutique/?market='+encodeURIComponent(m)]]:p===3?[['Ouvrir le poste Hub / opérations','/admin'],['Consulter les commandes','/dashboards/v43/orders/index.html?market='+encodeURIComponent(m)]]:[['Ouvrir le poste relais / suivi','/admin'],['Consulter les commandes','/dashboards/v43/orders/index.html?market='+encodeURIComponent(m)]];
-if(p===1&&!ecoAllowed())actions=[];
-return '<div class="eyebrow">ÉTAPE '+String(p+1).padStart(2,'0')+' / 05</div><h2>'+esc(titles[p])+'</h2><span class="roles">Acteur : '+['Responsable de marché / Direction','Responsable marché / ECO','Client','Hub / relais / logistique / direction','Relais / client / SAV'][p]+'</span><p>'+esc(descriptions[p])+'</p><div class="line"></div><h3>Dans le système réel</h3><ol>'+items[p].map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ol>'+extra+'<div class="notice">Contrôler le résultat dans l’écran métier : ce guide n’écrit aucun statut PASS.</div><div class="actions">'+actions.map(function(a){return '<a class="action primary" target="_blank" rel="noopener" href="'+esc(a[1])+'">'+esc(a[0])+' ↗</a>'}).join('')+'<button id="next" '+(p===4?'disabled':'')+'>Étape suivante →</button></div>';
-}
-function render(){
-$('phases').innerHTML=titles.map(function(t,i){return '<button data-phase="'+i+'" class="'+(i===state.phase?'active':'')+'" aria-current="'+(i===state.phase?'step':'false')+'"><small>Étape '+(i+1)+'</small><b>'+esc(t)+'</b></button>'}).join('');
-$('detail').innerHTML=phaseInfo();
-$('phases').querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){state.phase=+b.dataset.phase;render()})});
-var n=$('next');if(n)n.addEventListener('click',function(){state.phase=Math.min(4,state.phase+1);render()});
-}
-$('origin').addEventListener('change',function(){state.origin=this.value;render()});
-$('market').addEventListener('change',function(){state.market=this.value;state.reference='';$('referenceBadge').textContent='Aucune commande associée';$('orderRef').value='';render()});
-$('keepRef').addEventListener('click',function(){var v=$('orderRef').value.trim().toUpperCase();if(!new RegExp('^'+state.market+'-[A-Z0-9_-]{3,76}$').test(v)){alert('Référence V2 du marché '+state.market+' attendue.');return}state.reference=v;$('referenceBadge').textContent=v+' · non vérifiée'});
-fetch('/api/market-delegation/session/capabilities',{credentials:'same-origin',cache:'no-store'}).then(function(r){if(r.status===401){location.replace('/login.html');throw Error('AUTH')}if(!r.ok)throw Error('Accès à la session impossible ('+r.status+').');return r.json()}).then(function(c){state.caps=c;var codes=marketCodes(c);if(!codes.length)throw Error('Aucun marché autorisé pour le parcours.');codes.forEach(function(m){var opt=document.createElement('option');opt.value=m;opt.textContent=m;$('market').append(opt)});state.market=codes[0];$('scope').textContent='Profil '+c.role+' · marchés autorisés : '+codes.join(', ')+' · lecture et navigation uniquement';render()}).catch(function(e){if(e.message==='AUTH')return;$('error').textContent=e.message;$('detail').textContent='Parcours indisponible : les droits ne sont pas prouvés.';$('phases').remove();$('market').disabled=true;$('origin').disabled=true;$('keepRef').disabled=true});
-})();
-</script></body></html>
+<datalist id="recent"></datalist>
+<script src="/dashboards/v44/bridge/guided-journey.js" defer></script><script src="/dashboards/v44/bridge/commande-360.js" defer></script></body></html>

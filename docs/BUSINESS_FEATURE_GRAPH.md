@@ -225,7 +225,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 48
 - routes: 29
 - migrations: 3
-- dash: 358
+- dash: 360
 - tests: 312
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
@@ -2771,7 +2771,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2837 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2839 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2862,11 +2862,11 @@ Meta Graph monté : oui.
 | dashboard | orders | static-code, interface, data-write, data-read | 26 | **DECLARED_AND_OBSERVED** |
 | dashboard | payments | static-code | 10 | **DECLARED_AND_OBSERVED** |
 | dashboard | platform | static-code | 1 | **OBSERVED_UNDECLARED** |
-| dashboard | purchasing | static-code, interface, data-read | 32 | **DECLARED_AND_OBSERVED** |
+| dashboard | purchasing | static-code, interface, data-read | 33 | **DECLARED_AND_OBSERVED** |
 | dashboard | refunds | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | settlement | static-code | 1 | **OBSERVED_UNDECLARED** |
 | dashboard | shared-cart | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| dashboard | sourcing | static-code, interface, data-read | 17 | **DECLARED_AND_OBSERVED** |
+| dashboard | sourcing | static-code, interface, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | dashboard | supplier-connectivity | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | dashboard | wallet | data-write | 2 | **DECLARED_AND_OBSERVED** |
 | decision-signals | auth | static-code | 2 | **DECLARED_AND_OBSERVED** |
@@ -3001,7 +3001,7 @@ Meta Graph monté : oui.
 | market-autonomy | infrastructure | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | market-autonomy | market | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | market-autonomy | market-control-plane | static-code | 2 | **OBSERVED_UNDECLARED** |
-| market-autonomy | market-delegation | interface | 29 | **DECLARED_AND_OBSERVED** |
+| market-autonomy | market-delegation | interface | 30 | **DECLARED_AND_OBSERVED** |
 | market-autonomy | settlement | interface | 2 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | auth | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | auth-identity | static-code | 1 | **DECLARED_AND_OBSERVED** |

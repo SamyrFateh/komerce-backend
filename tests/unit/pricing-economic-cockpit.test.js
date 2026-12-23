@@ -512,7 +512,7 @@ test('Offre locale V44 : publier/suspendre/réceptionner depuis le poste, origin
   await toggles[0].click();expect(actions.setLocalExposure).toHaveBeenCalledWith('p1','ENABLED');
   const form=all(panel).find(n=>n.tag==='form');
   expect(form.dataset.ecoCategory).toBe('OFFRE_LOCALE');
-  expect(all(form).filter(n=>n.name).map(n=>n.name)).toEqual(['product_id','sku_id','relais_id','qty_received','proof_ref']);
+  expect(all(form).filter(n=>n.name).map(n=>n.name)).toEqual(['product_search','product_id','sku_id','relais_id','qty_received','proof_ref']);
   const set=(n,v)=>{all(form).find(x=>x.name===n).value=v;};
   await form.submit({preventDefault(){}});expect(actions.declareLocalReceipt).not.toHaveBeenCalled();
   set('product_id','p1');set('relais_id','r1');set('qty_received','3');set('proof_ref','BL-1');
@@ -521,6 +521,17 @@ test('Offre locale V44 : publier/suspendre/réceptionner depuis le poste, origin
   data.can_manage=false;
   const ro=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));
   expect(all(ro).some(n=>n.dataset&&n.dataset.localOfferToggle)).toBe(false);expect(all(ro).some(n=>n.tag==='form')).toBe(false);
+});
+test('Stock local : recherche par nom, référence ou SKU ; l’identifiant technique n’est jamais affiché',async()=>{
+  const {createLocalOfferPanel}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
+  const uid='11111111-2222-4333-8444-555555555555',k1='aaaaaaaa-2222-4333-8444-555555555555';
+  const actions={loadLocalOffer:jest.fn(async()=>({can_manage:true,stock:[],relais:[{id:'r1',name:'Relais A'}]})),declareLocalReceipt:jest.fn(async()=>({})),
+    searchLocalProducts:jest.fn(async()=>({products:[{id:uid,product_ref:'KPR-000068',name:'Carnet',skus:[{id:k1,sku:'CAR-1',options:{Couleur:'Bleu'}},{id:'k2',sku:'CAR-2'}]}]}))};
+  const panel=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));
+  const form=all(panel).find(n=>n.tag==='form'),by=n=>all(form).find(x=>x.name===n);
+  by('product_search').value='car-1';by('product_search').input();await new Promise(r=>setTimeout(r,350));
+  expect(actions.searchLocalProducts).toHaveBeenCalledWith('car-1');expect(by('product_id').value).toBe(uid);expect(by('sku_id').value).toBe(k1);
+  expect(texts(panel).some(t=>t.includes('Carnet · KPR-000068'))).toBe(true);expect(texts(panel).some(t=>t.includes(uid)||t.includes(k1))).toBe(false);
 });
 test('Offre locale V44 : création native d\u2019offre physique, prestataires qualifiés seuls, brouillon non publié, origine visible',async()=>{
   const {createLocalOfferPanel}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
@@ -532,7 +543,7 @@ test('Offre locale V44 : création native d\u2019offre physique, prestataires qu
   expect(texts(panel).some(t=>/origine : prestataire local · non publiée · brouillon/.test(t))).toBe(true);
   const form=all(panel).find(n=>n.tag==='form'&&n.dataset&&n.dataset.localPhysicalOfferCreate!==undefined);
   expect(form.dataset.ecoCategory).toBe('OFFRE_LOCALE');
-  expect(all(form).filter(n=>n.name).map(n=>n.name)).toEqual(['provider_id','title','product_id','sku_id','zone','description']);
+  expect(all(form).filter(n=>n.name).map(n=>n.name)).toEqual(['provider_id','title','product_search','product_id','sku_id','zone','description']);
   expect(JSON.stringify(all(form).find(n=>n.name==='provider_id').options||all(form).find(n=>n.name==='provider_id').children||'')).not.toMatch(/Atelier B/);
   const set=(n,v)=>{all(form).find(x=>x.name===n).value=v;};
   await form.submit({preventDefault(){}});expect(actions.createLocalPhysicalOffer).not.toHaveBeenCalled();
@@ -560,4 +571,18 @@ test('mode assistant ECO : file ECO.01-12, zone de validation, préférence mém
   const fresh={createElement:node,defaultView:{localStorage:{getItem:()=>null,setItem(){}}}};
   const dflt=createV7V6Tabs(fresh,activityModel,'overview',null,actions);await new Promise(r=>setTimeout(r,0));expect(all(dflt).filter(x=>x.dataset&&'ecoAssist' in x.dataset)[0].dataset.ecoAssistMode).toBe('on');
   const plain=createV7V6Tabs(d,activityModel,'overview',null,{});expect(all(plain).filter(x=>x.dataset&&'ecoAssist' in x.dataset)).toHaveLength(0);
+});
+
+test('mode assistant ECO : un redessin entre le clic et le changement ne recoche pas la case',async()=>{
+  const store={};const d={createElement:node,defaultView:{localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;},removeItem:k=>{delete store[k];}}}};
+  const actions={assist:true,assistState:{selected:null,market:'CM'},loadEcoJourney:async()=>({steps:[{id:'ECO.02',label:'Centres',status:'TODO',tab:'centers'}],progress:{done:0,total:1},availability:{},cost_centers:{canonical_missing:['LOG'],awaiting_owner:['LOG']}})};
+  const view=createV7V6Tabs(d,{...activityModel,costCapabilities:{reference:true},centers:[{id:'c1',code:'LOG',label:'Logistique'}]},'overview',null,actions);
+  await new Promise(r=>setTimeout(r,0));
+  const one=a=>all(view).find(x=>x.dataset&&a in x.dataset);
+  // Étape sans validation possible : « Me guider » remplace un bouton grisé, et nomme le centre à affecter.
+  expect(one('ecoValidate')).toBeUndefined();expect(one('ecoGuide')).toBeTruthy();
+  expect(texts(view).join(' ')).toMatch(/Affecter le responsable.*Logistique/);
+  one('ecoPause').click();expect(store['kmc.eco.assistant.pause.CM']).toBe('1');
+  const toggle=one('ecoAssistToggle');toggle.checked=false;one('ecoPause').click();
+  expect(toggle.checked).toBe(false);toggle.change();expect(one('ecoAssist').dataset.ecoAssistMode).toBe('off');
 });

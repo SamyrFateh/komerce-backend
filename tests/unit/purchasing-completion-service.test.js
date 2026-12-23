@@ -97,6 +97,19 @@ describe('groupedOrderIdsFrom', () => {
 });
 
 describe('evaluateOrderProcurementCompletion', () => {
+  test('commande mixte déjà disponible (stock local reçu) : les articles importés reçoivent leur colis, le statut ne recule pas', async () => {
+    const world = { order: { id: ORDER, status: 'available' }, lines: [line('l1', 'i1', PO, 1, 1)], pos: {} };
+    useClient({ ...world, items: [{ id: 'i1', quantity: 1, fulfillment_source: 'IMPORT' }, { id: 'i2', quantity: 1, fulfillment_source: 'LOCAL_STOCK' }] });
+    const result = await svc.evaluateOrderProcurementCompletion(ORDER);
+    expect(mockDistribute).toHaveBeenCalledWith(ORDER);
+    expect(mockTransition).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ complete: true, transition: 'skipped', distribution: { success: true } });
+    mockDistribute.mockClear();
+    useClient({ ...world, items: [{ id: 'i1', quantity: 1, fulfillment_source: 'IMPORT' }] });
+    await svc.evaluateOrderProcurementCompletion(ORDER);
+    expect(mockDistribute).not.toHaveBeenCalled();
+  });
+
   test('commande introuvable : verdict found=false, aucune transition', async () => {
     useClient({ order: null });
     expect(await svc.evaluateOrderProcurementCompletion(ORDER)).toEqual({ order_id: ORDER, found: false, complete: false, transition: 'skipped' });

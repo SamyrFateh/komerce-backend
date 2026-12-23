@@ -10,6 +10,36 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Assistance métier interactive V44 — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Mandat propriétaire, lots A1 à A5. Branche `opus/v44-assistant-eco` pour A1.
+- **A1 :** le mode assistant se désactive (un redessin recochait la case), la pause est gardée par marché, « Me guider » conduit au geste natif, ECO.02 distingue centre à créer et centre sans responsable. ECO.02 joué en entier à l'écran pour CM sur clone local.
+- **À arbitrer :** sur un marché déjà ouvert, ECO.09 à ECO.11 restent « À faire » en permanence ; 12/12 est impossible.
+- **A2 et A3 :** moteur unique `guided-journey.js` (étapes, preuves lues, contexte), page Commande 360° refaite d'après la maquette V8, barre d'accompagnement dans les écrans `/admin`. La progression vient du dossier réel ; aucune case à cocher. Joué à l'écran pour CM, CG, KM sur clone local, avec des commandes existantes.
+- **Limites :** visa, règlement fournisseur et mainlevée ne figurent pas dans le dossier de commande : affichés « Non visible ici », jamais « Constaté ». Agents relais, Hub et transitaire n'ont pas la barre (pas de droit de lecture du dossier). Contexte gardé dans le navigateur.
+- **Prochaine action :** A4 (guidage au bouton près dans chaque poste), puis A5 (parcours complet neuf par circuit).
+
+## Boutique mobile : ajout au panier, retour, favoris — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Branche `opus/boutique-ajout-mobile`. Défauts vus par le propriétaire sur son téléphone : la bulle conseiller prenait l'appui du « + », le compteur couvrait le prix, le retour était trop gros, la page Favoris vide n'expliquait rien. Corrigé et joué en Chromium mobile sur clone local ; vrai téléphone à confirmer après fusion.
+
+## Écrans V44 : Sourcing, stock local, zones tactiles — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Branche `opus/v44-derniers-ecarts`. Écrans seulement, plus une lecture `GET …/:marketCode/local-stock/products` sous les droits existants.
+- **Sourcing :** import d'un produit champ par champ, création du fournisseur local (administration), famille de calcul et classement boutique depuis « Sourcing & import » ; rattachement fournisseur sur la fiche Catalogue. Chaîne complète jouée à l'écran une fois sur clone local (KPR-000103), jusqu'à l'approbation de l'offre ; restent le prix et l'exposition, propres au marché.
+- **Stock local :** recherche par nom, référence ou SKU. Tests unitaires seulement ; écran réel NON PROUVÉ.
+- **Boutique :** zones tactiles agrandies, 27/27 sur clone avant les derniers écrans Sourcing.
+- **Suspendu :** pilote de certification et installation P16, la recette étant en cours de refonte par le propriétaire.
+- **Prochaine action :** revue et fusion sur ordre nominatif du propriétaire.
+
+## Certification Chromium V44 — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Mandat propriétaire. Branche `opus/v44-chromium-certification`, périmètre `scripts/recette/local/c04-guided/`. Base locale P16 seulement.
+- **Pilote :** connexions natives par rôle, 3 circuits (import, stock local, mixte), 117 étapes, reprise au premier contrôle non validé, matrice et rapport sans secret. Lanceur Windows unique généré par `lanceur.cjs`.
+- **Défauts produit corrigés :** (1) commande mixte : l'import n'avait pas de colis client quand le stock local était reçu d'abord ; (2) besoin d'achat perdu sur collision de verrou juste après l'encaissement.
+- **NON PROUVÉ :** admission Sourcing à l'écran, CJ réel, parcours guidé Commande 360° et menu universel (attendre le merge de `gpt/v44-partner-guide-permanent`), staging transactionnel.
+- **Prochaine action :** revue et fusion sur ordre nominatif du propriétaire, puis passage sur P16.
+
 ## Recette guidée C04 / M06 — 22/12/2026 (Opus)
 
 **Responsable : Opus.** Guide Chromium local (P16 uniquement) : `scripts/recette/local/c04-guided/`, 9 PO et 14 étapes par marché, KM, CM et CG.

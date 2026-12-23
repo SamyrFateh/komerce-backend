@@ -711,6 +711,8 @@ module.exports = {
       'dashboards/v44/bridge/hub-post.js',
       'dashboards/v44/bridge/post-navigation.js',
       'dashboards/v44/bridge/commande-360.html',
+      'dashboards/v44/bridge/commande-360.js',
+      'dashboards/v44/bridge/guided-journey.js',
       'dashboards/v44/bridge/offer-approval.js',
       'dashboards/v44/bridge/global-access-admin.js',
       'dashboards/v44/bridge/manager-assistant.js',

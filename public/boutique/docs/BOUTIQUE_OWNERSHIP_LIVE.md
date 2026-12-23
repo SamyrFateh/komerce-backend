@@ -17,7 +17,7 @@ Ce fichier répond à une seule question : **quand je touche X, qu'est-ce que j'
 | **Side-cart desktop** `.k-side-cart*` | boutique-desktop.css (10), layout.css (7), shared-list-side-cart.css (4), hero.css (3), responsive-desktop-matrix.css (2) | 5 | 🔴 |
 | **Carte produit** `.k-card*` | products.css (24), critical-home.css (15), categories.css (9), boutique-desktop.css (4), discovery-rail.css (1), layout.css (1) | 6 | 🔴 |
 | **Grille produits** `.k-grid*` | products.css (16), critical-home.css (7), layout.css (6), interactions.css (3), cart.css (2), responsive-desktop-matrix.css (2) | 6 | 🔴 |
-| **Header** `.k-header*` | layout.css (23), mobile-shell-convergence.css (7), hero.css (1), tokens.css (1) | 4 | 🔴 |
+| **Header** `.k-header*` | layout.css (23), mobile-shell-convergence.css (8), hero.css (1), tokens.css (1) | 4 | 🔴 |
 | **Hero** `.k-hero*` | hero.css (10), tokens.css (5), hero-ultra-mobile.css (3), critical-home.css (2), mobile-catalog-convergence.css (2), cart.css (1) | 6 | 🔴 |
 | **Chips catégories** `.k-chip*` | categories.css (70), critical-home.css (42), layout.css (2), category-cutout-navigation-desktop.css (1), category-cutout-navigation.css (1), interactions.css (1) | 6 | 🔴 |
 | **Bottom-nav mobile** `.k-bnav*` | layout.css (4), interactions.css (2), mobile-shell-convergence.css (1) | 3 | 🔴 |
@@ -69,12 +69,12 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `local-stock-badge.js` | 4 | 0 | 0/0 | — |
 | `b-catalog-desktop-enhancers.js` | 0 | 3 | 1/0 | Header, Chips catégories |
 | `b-modal-cart.js` | 1 | 2 | 3/1 | Modal produit |
+| `b-on-demand.js` | 2 | 1 | 2/0 | Carte produit |
 | `b-passkey-enrollment.js` | 3 | 0 | 0/0 | — |
 | `b-passkey-login.js` | 3 | 0 | 0/0 | — |
 | `b-utils.js` | 3 | 0 | 0/0 | Carte produit |
 | `discovery-rail.js` | 3 | 0 | 3/0 | Modal produit, Carte produit, Grille produits, Chips catégories |
 | `b-greeting.js` | 2 | 0 | 0/0 | — |
-| `b-on-demand.js` | 2 | 0 | 1/0 | — |
 | `b-pdp-curation-suggestions.js` | 2 | 0 | 2/0 | Modal produit |
 | `checkout-desktop-style.js` | 2 | 0 | 0/0 | — |
 | `discovery-desktop-style.js` | 2 | 0 | 0/0 | — |

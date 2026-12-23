@@ -13,12 +13,17 @@ const COST=Object.freeze({amount:20,currency:'AED'}),STOCK=20,BASE_PRICE_KMF=100
 const ITEMS=Object.freeze({KM:[['LAMP','Lampe de bureau pliable'],['BACKPACK','Sac à dos en toile'],['KETTLE','Bouilloire électrique']],
  CM:[['CLOCK','Horloge murale en bois'],['UMBRELLA','Parapluie automatique'],['MAT','Tapis de sport']],
  CG:[['TRAY','Plateau de service en bambou'],['CUSHION','Coussin de voyage'],['TOOLBOX','Boîte à outils compacte']]});
+/** Circuits de la certification Chromium. Le guide partenaires ne joue que l'import ; chaque circuit a ses propres produits, donc sa propre commande. */
+const CIRCUITS=Object.freeze({IMPORT:null,
+ LOCAL:[{slot:4,code:'NOTEBOOK',name:'Carnet de notes relié',source:'LOCAL_STOCK'}],
+ MIXED:[{slot:5,code:'BOTTLE',name:'Gourde isotherme',source:'IMPORT'},{slot:6,code:'APRON',name:'Tablier de cuisine',source:'LOCAL_STOCK'}]});
 const err=c=>Object.assign(Error(c),{code:c});const need=(v,c)=>{if(!v)throw err(c);};
 const CAMPAIGN=/^[A-Z0-9]{4,10}$/;
-function products(campaign,market){
- need(CAMPAIGN.test(campaign||''),'C04_CAMPAIGN_ID');need(MARKETS[market],'C04_MARKET');
- return ITEMS[market].map(([code,name],i)=>{const tag=['C04',campaign,market,i+1].join('-');
-  return {tag,slot:i+1,market,code,name:name+' '+campaign,source_name:'Fixture '+code+' '+tag,supplier:'RECETTE FICTIVE '+tag,supplier_product_id:tag+'-P',supplier_sku:tag+'-S',unit_ref:tag+'-U',
+function products(campaign,market,circuit='IMPORT'){
+ need(CAMPAIGN.test(campaign||''),'C04_CAMPAIGN_ID');need(Object.hasOwn(MARKETS,market),'C04_MARKET');need(Object.hasOwn(CIRCUITS,circuit),'C04_CIRCUIT');
+ const list=CIRCUITS[circuit]||ITEMS[market].map(([code,name],i)=>({slot:i+1,code,name,source:'IMPORT'}));
+ return list.map(({slot,code,name,source})=>{const tag=['C04',campaign,market,slot].join('-');
+  return {tag,slot,source,market,code,name:name+' '+campaign,source_name:'Fixture '+code+' '+tag,supplier:'RECETTE FICTIVE '+tag,supplier_product_id:tag+'-P',supplier_sku:tag+'-S',unit_ref:tag+'-U',
    price:MARKETS[market].price,currency:MARKETS[market].currency,cost:COST.amount,cost_currency:COST.currency,stock:STOCK};});
 }
 // http : au moins une réponse 2xx observée dans Chromium pour ce motif, dans la campagne et le marché.
@@ -58,7 +63,18 @@ const STEPS=Object.freeze([
   do:["« Retours & SAV » : tapez la référence de la commande, « Rechercher ».", "Vérifiez que les 3 articles sont dans la liste « Article ».", "N’ouvrez aucun dossier."],expected:'3 articles éligibles, aucun litige créé.'}
 ]);
 STEPS.forEach((x,i)=>{x.seq=i+1;});
-const step=id=>{const s=STEPS.find(x=>x.id===id);need(s,'C04_STEP');return s;};
+/** Étapes propres à la certification Chromium ; le guide partenaires garde ses 14 étapes. */
+const CERT_STEPS=Object.freeze([
+ {id:'PRICE_PUBLICATION',seq:0.2,title:'Prix décidé et publication',role:'responsable',screen:'Atelier économique · Rentabilité',http:/^POST \/api\/admin\/workspaces\/pricing\/market\/[A-Z]{2}\/products\/[^/]+\/local-price\/activate$/},
+ {id:'LOCAL_STOCK',seq:0.5,title:'Stock local reçu et publié',role:'responsable',screen:'Atelier économique · Vue d’ensemble',http:/^PUT \/api\/markets\/[A-Z]{2}\/local-stock\/[^/]+\/exposure$/},
+ {id:'LOCAL_RELAY_AVAILABLE',seq:2.5,title:'Réception locale au relais',role:'relais',screen:'Relais · Réception & tri',http:/^POST \/api\/orders\/[^/]+\/local-relay-receipt$/}
+]);
+/** Parcours d'un circuit : les étapes import disparaissent sans article importé, les étapes locales sans article local. */
+function journey(circuit){
+ const src=new Set(products('ANY1','KM',circuit).map(p=>p.source));
+ return [...CERT_STEPS,...STEPS].sort((a,b)=>a.seq-b.seq).filter(s=>(s.seq<3||s.seq>12||src.has('IMPORT'))&&(!['LOCAL_STOCK','LOCAL_RELAY_AVAILABLE'].includes(s.id)||src.has('LOCAL_STOCK')));
+}
+const step=id=>{const s=STEPS.find(x=>x.id===id)||CERT_STEPS.find(x=>x.id===id);need(s,'C04_STEP');return s;};
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 /** Append-only journal, hash-chained and fsynced. The state is always recomputed from it: a resume can only re-read. */
 function journal(dir,identity){
@@ -93,4 +109,4 @@ function summary(s){
   const po=s.steps[m+'/PO_PREPARE'];if(verdict(po)==='PASS')for(const p of po.tech.pg.po_ids)pos.add(p);}
  return {markets,steps_pass:done,steps_total:STEPS.length*3,po_pass:pos.size,po_total:9,verdict:pos.size===9&&done===STEPS.length*3?'PASS':'NOT_PROVEN'};
 }
-module.exports={MARKETS,COST,STOCK,BASE_PRICE_KMF,STEPS,CAMPAIGN,products,step,journal,state,verdict,summary,sha,need,err};
+module.exports={MARKETS,CIRCUITS,COST,STOCK,BASE_PRICE_KMF,STEPS,CERT_STEPS,CAMPAIGN,products,journey,step,journal,state,verdict,summary,sha,need,err};

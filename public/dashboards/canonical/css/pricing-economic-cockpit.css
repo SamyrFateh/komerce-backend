@@ -1475,3 +1475,4 @@ form.kmc-eco-form .kmc-eco-actions > button { min-height:var(--kmc-field-h); box
 .kmc-economic-cockpit details>summary::marker{content:''}
 .kmc-economic-cockpit details>summary::after{content:'';flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
 .kmc-economic-cockpit details[open]>summary::after{transform:rotate(-135deg)}
+.kmc-eco-assist .is-guided{outline:3px solid #fb7a24;outline-offset:3px;border-radius:8px}

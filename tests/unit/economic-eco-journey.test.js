@@ -81,6 +81,11 @@ describe('parcours ECO', () => {
     const c = classifyCostCenters([{ code: 'A' }, { code: 'X', manuallyConfigured: true }, { code: 'Y', manuallyConfigured: false }], ['A', 'B'], ['B']);
     expect(c).toEqual({ canonical_missing: ['B'], canonical_present: ['A'], complementary_audited: ['X'], to_qualify: ['Y'] });
   });
+  test('ECO.02 distingue un centre à créer d’un centre sans responsable, sans doublon', () => {
+    const detail = centers => buildEcoJourney({ lifecycleStatus: 'ACTIVE', centers: { ...okCenters, ...centers }, policy: null, decision: null }).steps[1];
+    expect(detail({ canonical_missing: ['Logistique', 'LOG'] })).toMatchObject({ status: 'TODO', detail: 'Centres à créer : Logistique (LOG).' });
+    expect(detail({ canonical_missing: ['LOG'], awaiting_owner: ['LOG'] })).toMatchObject({ status: 'TODO', detail: 'Centres sans responsable : Logistique (LOG).' });
+  });
   test('prochaine action = premier contrôle manquant, rien n’est fabriqué', () => {
     const j = buildEcoJourney({ lifecycleStatus: 'PROVISIONING', centers: { ...okCenters, canonical_missing: ['B'] }, policy: null, decision: { decision_status: 'NOT_DECISIONAL', reason: 'MARKET_DECISION_POLICY_REQUIRED' } });
     expect(j.next_action).toMatchObject({ step: 'ECO.02', tab: 'centers' });

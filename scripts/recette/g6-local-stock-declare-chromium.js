@@ -114,7 +114,9 @@ async function main(){
    const form=actor.page.locator('[data-market-local-offer] form:has(input[name="qty_received"])');
    try{await form.waitFor({state:'visible',timeout:30000})}
    catch(_){report.verdict='SCREEN_MISSING_DECLARATION';save();process.exitCode=3;return}
-   await humanFill(null,form.locator('input[name="product_id"]'),prod.id);
+   await humanFill(null,form.locator('input[name="product_search"]'),prod.product_ref);
+   await form.locator('select[name="product_id"] option[value="'+prod.id+'"]').waitFor({state:'attached',timeout:15000});
+   await humanSelect(null,form.locator('select[name="product_id"]'),prod.id);
    const relais=await form.locator('select[name="relais_id"] option').evaluateAll(o=>o.map(x=>x.value).filter(Boolean));
    check(relais.length>0,'G6_LOCAL_STOCK_NO_ACTIVE_RELAY');
    await humanSelect(null,form.locator('select[name="relais_id"]'),relais[0]);

@@ -23,7 +23,8 @@ describe('V44 sidebar hierarchy: all posts, same grants',()=>{
   expect(source).toContain("doc.createElement('summary')");
   expect(source).toContain('sidebarGroupState');
   expect(source).toContain("order360.dataset.v44Order360=''");
-  expect(source).toContain('Commande 360° — Démarrer le parcours');
+  expect(source).toContain("order360.textContent='Commande 360°'");
+  expect(source).toContain('mainMenu.prepend(section)');
   expect(source).toContain("section.append(more)");
   expect(css).toContain('--v44-post-sidebar-width:260px');
   expect(css).toContain('--v44-nav-navy:var(--kmc-brand-navy,#071A3D)');
@@ -43,4 +44,14 @@ describe('V44 sidebar hierarchy: all posts, same grants',()=>{
   expect(css).toContain('--v44-domain-accent:var(--kmc-canon-violet,#7b61ff)');
   expect(css).toContain('km-mobile-m1');
  });
+});
+
+test('light finish uses shared sidebar and soft orange journey accent',()=>{
+ expect(css).toContain('a[data-v44-order360]{background:#fff0e5;color:#9a3412');
+ expect(css).toContain('[data-v44-sidebar-identity]{background:#f0f5fc');
+ expect(css).toContain('[data-v44-authorized-access]>summary{color:#536781');
+});
+
+test('static sidebar section headings are bold without targeting clickable summaries',()=>{
+ expect(css).toContain('div.v44-post-sidebar-title{font-weight:700;color:#102143;}');
 });
