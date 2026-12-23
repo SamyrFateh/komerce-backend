@@ -403,6 +403,12 @@ body.cart-open .k-hero { pointer-events: none; }
 }
 .k-fav-empty { min-height: 260px; text-align: center; padding: 40px 20px; color: var(--text-muted); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
 .k-fav-empty strong { color: var(--text); font-size: 16px; }
+.k-fav-empty { min-height: 0; padding: 28px 20px; }
+.k-fav-browse { min-height: 44px; margin-top: 6px; padding: 0 20px; border-radius: 999px; background: var(--action-commerce); color: var(--text); font-size: 14px; font-weight: 700; cursor: pointer; }
+/* Retour discret : lien texte, zone tactile 44 px. */
+.k-secondary-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0 10px 0 2px; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; }
+.k-secondary-back span { font-size: 22px; line-height: 1; margin-top: -3px; }
+.k-secondary-back:hover { color: var(--text); }
 .k-track-orders-panel h3 { margin: 0 0 8px; color: var(--text); font-size: 16px; }
 
 .k-order-card { background: var(--white); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 6px var(--overlay-black-sm); }

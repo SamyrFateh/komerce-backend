@@ -4,7 +4,7 @@
   "contract": {
     "minimumAttributableSources": 18,
     "configuredSources": 18,
-    "attributableSources": 18,
+    "attributableSources": 17,
     "coverageBeforeViolations": true
   },
   "sources": [
@@ -90,7 +90,7 @@
       "status": "ok",
       "exitCode": 0,
       "errorCount": 0,
-      "warningCount": 0,
+      "warningCount": 2,
       "coverageCount": 108,
       "unprojectableCount": 0,
       "multiProjectedCount": 0,
@@ -147,8 +147,9 @@
       "gate": "check:css-guard",
       "scope": "boutique",
       "script": "npm --prefix public/boutique run check:css-guard",
-      "status": "ok",
-      "exitCode": 0,
+      "status": "failed",
+      "exitCode": 1,
+      "error": "sortie non nulle sans diagnostic attribuable",
       "errorCount": 0,
       "warningCount": 0,
       "coverageCount": 48,
@@ -279,5 +280,60 @@
       "unattributedFindings": []
     }
   ],
-  "findings": []
+  "findings": [
+    {
+      "gate": "check:imports",
+      "scope": "boutique",
+      "verdict": "warn",
+      "type": "TEXT-GATE-DIAGNOSTIC",
+      "feature": "notifications",
+      "file": null,
+      "message": "⚠ js/b-on-demand.js — 1 export(s) non consommé(s) :",
+      "sourceFile": "public/boutique/js/b-on-demand.js",
+      "remediation": {
+        "code": "BOUTIQUE-STATIC-GATE",
+        "scope": "boutique",
+        "owner": "owner du fichier Boutique signalé",
+        "cause": "Un invariant statique Boutique (imports, tokens, breakpoints, z-index, sticky, body classes, injection, HTML) est violé.",
+        "action": "Corriger la ligne signalée dans son owner canonique et relancer le gate source.",
+        "forbidden": "Ne pas créer d’exception globale ou de deuxième chemin de modification.",
+        "baselinePolicy": "never-increase-to-pass",
+        "severity": "error",
+        "autoRemediation": true,
+        "evidence": {
+          "gate": "check:imports",
+          "feature": "notifications",
+          "file": "public/boutique/js/b-on-demand.js",
+          "message": "⚠ js/b-on-demand.js — 1 export(s) non consommé(s) :"
+        }
+      }
+    },
+    {
+      "gate": "check:imports",
+      "scope": "boutique",
+      "verdict": "warn",
+      "type": "TEXT-GATE-DIAGNOSTIC",
+      "feature": "notifications",
+      "file": null,
+      "message": "✔ Aucun import fantôme ni cycle inconnu ni module manquant.",
+      "sourceFile": "public/boutique/js/b-on-demand.js",
+      "remediation": {
+        "code": "BOUTIQUE-STATIC-GATE",
+        "scope": "boutique",
+        "owner": "owner du fichier Boutique signalé",
+        "cause": "Un invariant statique Boutique (imports, tokens, breakpoints, z-index, sticky, body classes, injection, HTML) est violé.",
+        "action": "Corriger la ligne signalée dans son owner canonique et relancer le gate source.",
+        "forbidden": "Ne pas créer d’exception globale ou de deuxième chemin de modification.",
+        "baselinePolicy": "never-increase-to-pass",
+        "severity": "error",
+        "autoRemediation": true,
+        "evidence": {
+          "gate": "check:imports",
+          "feature": "notifications",
+          "file": "public/boutique/js/b-on-demand.js",
+          "message": "✔ Aucun import fantôme ni cycle inconnu ni module manquant."
+        }
+      }
+    }
+  ]
 }

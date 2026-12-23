@@ -174,8 +174,33 @@ export async function openOnDemand(ref=null,origin=null,seed=null){
   if(ref)await thread(ref);else await inbox(seed)
  }finally{opening=false}
 }
+/** Décalage vertical (px, ≤ 0) qui dégage la bulle des boutons « + » et favoris qu'elle recouvrirait. */
+export function fabShift(fab,controls,gap=6){
+ let shift=0;
+ for(let i=0;i<4;i++){
+  const top=fab.top+shift,bottom=fab.bottom+shift;
+  const hit=controls.find(c=>c.right+gap>fab.left&&c.left-gap<fab.right&&c.bottom+gap>top&&c.top-gap<bottom);
+  if(!hit)return shift;
+  shift=Math.floor(hit.top-gap-fab.bottom);
+ }
+ return shift;
+}
+// La bulle flotte au-dessus de la grille : sans cela elle prend le clic destiné au bouton d'ajout placé dessous.
+function keepFabClear(){
+ const fab=document.getElementById('k-wa-fab');if(!fab||typeof requestAnimationFrame!=='function')return;
+ let queued=false,shift=0;
+ const place=()=>{queued=false;const b=fab.getBoundingClientRect();if(!b.width)return;
+  const base={left:b.left,right:b.right,top:b.top-shift,bottom:b.bottom-shift};
+  const near=[...document.querySelectorAll('.k-card-add,.k-card-fav')].map(n=>n.getBoundingClientRect()).filter(r=>r.width&&r.bottom>base.top-260&&r.top<base.bottom+20);
+  const next=fabShift(base,near);if(next!==shift){shift=next;fab.style.marginBottom=shift?-shift+'px':'';}
+ };
+ const ask=()=>{if(!queued){queued=true;requestAnimationFrame(place)}};
+ window.addEventListener('scroll',ask,{passive:true,capture:true});window.addEventListener('resize',ask,{passive:true});
+ bus.on('cart:update',ask);document.addEventListener('click',ask);ask();
+}
 export function setupOnDemand(){
  if(installed)return;installed=true;
+ keepFabClear();
  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-on-demand]');if(!b)return;e.preventDefault();
   let seed=b.dataset.onDemand==='search'?{motif:'other',body:document.getElementById('k-search-input')?.value?.trim()||''}:null;
   if(b.dataset.onDemand==='product'&&state.modalOpen&&state.modalProduct?.id){const p=state.modalProduct;seed={motif:'express',body:p.name||'',productId:String(p.id),skuId:state.modalSelection?.selected_sku_id||null}}

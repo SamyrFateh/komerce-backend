@@ -10,6 +10,10 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Boutique mobile : ajout au panier, retour, favoris — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Branche `opus/boutique-ajout-mobile`. Défauts vus par le propriétaire sur son téléphone : la bulle conseiller prenait l'appui du « + », le compteur couvrait le prix, le retour était trop gros, la page Favoris vide n'expliquait rien. Corrigé et joué en Chromium mobile sur clone local ; vrai téléphone à confirmer après fusion.
+
 ## Écrans V44 : Sourcing, stock local, zones tactiles — 23/12/2026 (Opus)
 
 **Responsable : Opus.** Branche `opus/v44-derniers-ecarts`. Écrans seulement, plus une lecture `GET …/:marketCode/local-stock/products` sous les droits existants.

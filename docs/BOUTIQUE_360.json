@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T00:40:20.359Z",
+  "generatedAt": "2026-12-23T12:19:09.165Z",
   "summary": {
     "modules": 107,
     "withHeader": 107,
@@ -1648,6 +1648,7 @@
       "usedBy": [],
       "emits": [],
       "listens": [
+        "cart:update",
         "on-demand:open"
       ],
       "imports": [
@@ -3652,7 +3653,8 @@
         "b-cart-quote",
         "b-mini-cart",
         "b-modal-cart",
-        "b-modal-suggestions"
+        "b-modal-suggestions",
+        "b-on-demand"
       ]
     },
     "modal:open": {

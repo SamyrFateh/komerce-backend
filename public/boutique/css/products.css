@@ -998,3 +998,29 @@
     font-size: 12px;
   }
 }
+
+/* ── COMPTEUR SUR CARTE MOBILE ─────────────────────────────────
+   Le prix reste entièrement lisible à gauche du compteur, et un doigt posé
+   à son bord n'ouvre plus la fiche produit. */
+@media (max-width: 899px) {
+  .k-card-add.in-cart {
+    min-width: 66px;
+    max-width: 66px;
+  }
+
+  /* Sous les boutons − et + : la marge protège, elle ne capte jamais leur appui. */
+  .k-card-add.in-cart::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -7px;
+  }
+
+  .k-card-bottom:has(> .k-card-add.in-cart) {
+    padding-right: 72px;
+  }
+
+  .k-card-bottom:has(> .k-card-add.in-cart) .k-card-price {
+    font-size: clamp(12px, 3.6vw, 17px);
+  }
+}

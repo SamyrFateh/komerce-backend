@@ -37,3 +37,15 @@ test('changing market before send fails closed',async()=>{
  await openOnDemand();click('Nouvelle demande');const input=dialog().querySelector('textarea');input.value='Pièce';input.dispatchEvent(new Event('input'));click('Continuer');click('Passer cette étape');market='CM';click('Envoyer ma demande');await flush();expect(fetch).toHaveBeenCalledTimes(1);expect(dialog().textContent).toContain('marché a changé');
 });
 test('notification deep-link registers once',()=>{setupOnDemand();setupOnDemand();expect(mockBus.on).toHaveBeenCalledTimes(1);expect(mockBus.on).toHaveBeenCalledWith('on-demand:open',expect.any(Function))});
+
+test('la bulle conseiller s’écarte des boutons de carte et reste en place sinon', async () => {
+  const { fabShift } = await import('../../js/b-on-demand.js');
+  const box = (left, top, w, h) => ({ left, top, right: left + w, bottom: top + h });
+  const fab = box(319, 561, 40, 40);
+  expect(fabShift(fab, [box(141, 570, 32, 32)])).toBe(0);
+  const shift = fabShift(fab, [box(317, 570, 32, 32)]);
+  expect(fab.bottom + shift).toBeLessThanOrEqual(570);
+  // Un second bouton juste au-dessus est évité aussi.
+  const twice = fabShift(fab, [box(317, 570, 32, 32), box(315, 520, 34, 34)]);
+  expect(fab.bottom + twice).toBeLessThanOrEqual(520);
+});
