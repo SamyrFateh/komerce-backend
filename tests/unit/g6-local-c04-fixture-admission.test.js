@@ -47,7 +47,10 @@ test('C04 confirmation always uses exact seller, price, currency and quantity',(
  const lines=[{purchase_line_id:uuid(40),confirmed_quantity:1,confirmed_unit_price:25,confirmed_currency:'AED'}];
  expect(W.simulateVendor(uuid(50),lines,'G6-LOCAL',uuid(20)).body).toMatchObject({simulated:true,seller_supplier_id:uuid(20),channel:'in_person',lines});
  expect(W.simulateVendor(uuid(50),lines,'G6-LOCAL').body.seller_supplier_id).toBeUndefined();
- expect(()=>W.simulateVendor(uuid(50),lines,undefined,uuid(20))).toThrow('LOCAL_C04_VENDOR_CONFIRMATION_INVALID');
+ // Recette staging : même vendeur de PO, canal interne, preuve SIM-STAGING inchangée ; le serveur reste l'autorité.
+ expect(W.simulateVendor(uuid(50),lines,undefined,uuid(20)).body).toMatchObject({simulated:true,seller_supplier_id:uuid(20),channel:'other',supplier_order_id:'SIM-STAGING-'+uuid(50),purchase_proof_ref:'SIM-STAGING-ACHAT-'+uuid(50)});
+ expect(()=>W.simulateVendor(uuid(50),null,undefined,uuid(20))).toThrow('LOCAL_VENDOR_SCOPE_INVALID');
+ expect(()=>W.simulateVendor(uuid(50),lines,undefined,'x')).toThrow('LOCAL_VENDOR_SCOPE_INVALID');
 });
 test('C04 order requires exactly three distinct configured units on the same local order',()=>{
  const {assertOrderRows}=require('../../scripts/recette/local/c04-qualified-fixtures');

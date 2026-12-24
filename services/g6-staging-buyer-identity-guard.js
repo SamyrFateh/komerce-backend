@@ -14,6 +14,8 @@ const bcrypt = require('bcryptjs');
 // Formats nationaux acceptes (meme regle fail-closed pour chaque marche) : KM +269 (7 chiffres), CM +237 et CG +242 (9 chiffres).
 const G6_BUYER_PHONE = /^(?:\+269\d{7}|\+237\d{9}|\+242\d{9})$/;
 const G6_BUYER_EMAIL = /^g6-e2e-[a-f0-9]{8}@komerce\.test$/i;
+// Client de recette guidée, un par marché : même marqueur et même simulation que G6, connexion ordinaire réutilisable.
+const GUIDED_BUYER_EMAIL = /^recette-client-(?:km|cm|cg)@komerce\.co$/i;
 const fail = code => Object.assign(new Error(code), {code, status:409});
 
 function isStaging(env=process.env) {
@@ -22,8 +24,11 @@ function isStaging(env=process.env) {
 function isG6BuyerName(user) {
   return user?.role==='client' && G6_BUYER_EMAIL.test(String(user.email||''));
 }
+function isGuidedBuyerName(user) {
+  return user?.role==='client' && GUIDED_BUYER_EMAIL.test(String(user.email||''));
+}
 async function verifyMarkedG6Buyer(executor,user,env=process.env) {
-  if(!isStaging(env)||!isG6BuyerName(user))return false;
+  if(!isStaging(env)||!(isG6BuyerName(user)||isGuidedBuyerName(user)))return false;
   const {rows}=await executor.query(
     'SELECT 1 FROM e2e_test_accounts WHERE user_id=$1::uuid LIMIT 1',[user.id]);
   if(rows.length!==1)throw fail('G6_MARKED_BUYER_REQUIRED');
@@ -64,6 +69,6 @@ async function hasPreparedG6BuyerOtp(executor,{phone,purpose='login',env=process
   return {buyer,prepared:rows.length===1};
 }
 module.exports={
-  isG6BuyerName,verifyMarkedG6Buyer,findMarkedG6BuyerByPhone,
+  isG6BuyerName,isGuidedBuyerName,verifyMarkedG6Buyer,findMarkedG6BuyerByPhone,
   preseedG6BuyerOtp,hasPreparedG6BuyerOtp
 };

@@ -645,6 +645,10 @@
       });
     }
 
+    // Commande de recette G6 au prix déjà connu : le serveur n'accepte que la preuve simulée, jamais une saisie vendeur.
+    const simulatedQuote = detail => detail.g6_recipe?.eligible === true && detail.lines.every(line =>
+      line.simulation_scope === 'G6-BUYER' && line.expected_unit_price != null && Boolean(line.supplier_currency));
+
     async function mountSupplierSimulation(panel, po) {
       const current = () => panel.isConnected && view === po.reference && marketOK(po.market) && writable();
       const read = async () => {
@@ -667,7 +671,7 @@
         const local=detail.local_recipe?.scope==='G6-LOCAL'&&detail.local_recipe?.eligible===true&&detail.lines.every(line=>line.simulation_scope==='G6-LOCAL');
         const qualifiedHuman=local&&detail.local_recipe?.qualified_human===true;
         if(qualifiedHuman&&(!manualCaptureRequired(detail)||detail.lines.length!==1||!uuid.test(detail.purchase_order.supplier_id)))return;
-        if (manualCaptureRequired(detail)&&!qualifiedHuman) {
+        if (manualCaptureRequired(detail)&&!qualifiedHuman&&!simulatedQuote(detail)) {
           if(local)return; // A qualified vendor must be admitted by the server.
           mountManualCapture(panel, po, detail, current, read);
           return;
@@ -692,7 +696,7 @@
             const fresh = await read();
             if (!current()) return;
             const scoped=fresh&&(local?fresh.local_recipe?.scope==='G6-LOCAL'&&fresh.local_recipe?.eligible===true&&fresh.lines.every(line=>line.simulation_scope==='G6-LOCAL'):fresh.g6_recipe?.eligible===true&&fresh.lines.every(line=>line.simulation_scope==='G6-BUYER'));
-            if (!scoped || (local&&Boolean(fresh.local_recipe?.qualified_human)!==qualifiedHuman) || (qualifiedHuman?(fresh.lines.length!==1||fresh.purchase_order.supplier_id!==detail.purchase_order.supplier_id||!manualCaptureRequired(fresh)):manualCaptureRequired(fresh)) ||
+            if (!scoped || (local&&Boolean(fresh.local_recipe?.qualified_human)!==qualifiedHuman) || (qualifiedHuman?(fresh.lines.length!==1||fresh.purchase_order.supplier_id!==detail.purchase_order.supplier_id||!manualCaptureRequired(fresh)):manualCaptureRequired(fresh)&&!simulatedQuote(fresh)) ||
                 Boolean(fresh.purchase_order.sent_at) !== confirming ||
                 (confirming && fresh.purchase_order.supplier_order_id !== (local?'SIM-LOCAL-':'SIM-STAGING-') + po.id))
               throw new Error('Dossier fournisseur modifié. Relisez le dossier.');
@@ -703,7 +707,7 @@
               return { purchase_line_id: line.line_id, confirmed_quantity: Number(line.quantity),...(qualifiedHuman?{confirmed_unit_price:Number(line.expected_unit_price),confirmed_currency:line.supplier_currency}:{}) };
             }) : null;
             sent = true;
-            const result = await W.run(leaseSend, W.simulateVendor(po.id, lines, local?'G6-LOCAL':undefined,qualifiedHuman&&confirming?fresh.purchase_order.supplier_id:null));
+            const result = await W.run(leaseSend, W.simulateVendor(po.id, lines, local?'G6-LOCAL':undefined,confirming&&(qualifiedHuman||(!local&&manualCaptureRequired(fresh)))?fresh.purchase_order.supplier_id:null));
             if (!result.ok) {
               if (!result.status || result.status >= 500) blocked = true;
               return report(message(result), true);

@@ -90,7 +90,7 @@
  /** Faits tirés de la lecture serveur du parcours. Aucune valeur n'est déduite d'une case cochée. */
  function factsOf({relays=null,products=null,journey=null}={}){
   const x=journey?.facts||{},n=k=>Number(x[k])||0,rank=STAGES.indexOf(x.stage);
-  return {relays,products,moments:journey?.moments||{},reference:journey?.reference||null,payment:journey?.payment_status||null,paid:journey?.payment_status==='paid',closed:['cancelled','refunded'].includes(journey?.status)?journey.status:null,
+  return {relays,products,counter:journey?.counter_visible!==false,moments:journey?.moments||{},reference:journey?.reference||null,payment:journey?.payment_status||null,paid:journey?.payment_status==='paid',closed:['cancelled','refunded'].includes(journey?.status)?journey.status:null,
    imports:n('import_units'),locals:n('local_units'),importIn:n('import_received'),localIn:n('local_received'),pos:n('purchase_orders'),committed:n('committed'),confirmed:n('confirmed'),settled:n('settled'),received:n('received'),packed:n('packed_units'),
    stage:rank<0?null:x.stage,at:s=>rank>=0&&rank>=STAGES.indexOf(s),collected:journey?.status==='collected'};
  }
@@ -153,8 +153,8 @@
   preparation:['Ouvrez « Réception & tri ».','« Gestes délégués » : choisissez la commande.','Cochez « Articles présents au relais et contrôlés », puis indiquez une référence.','« Attester la réception ».'],
   remise:['Le client ouvre « Mes Commandes », puis « Afficher mon QR et mon code ».','Ouvrez « Remise client », choisissez le relais et saisissez le code du client.','« Ouvrir la session », puis attestez ou scannez chaque article.','« Confirmer la remise ».']};
  const howOf=(step,caps)=>caps?.role==='market_operator'&&LEAD_HOW[step.id]||step.how;
- const delegated=(step,caps,market)=>caps?.role==='market_operator'&&(caps.markets||[]).some(m=>m.market_code===market&&(m.capabilities||[]).includes(DELEGATED[step.id]));
- const mine=(step,caps,market)=>caps?.role==='admin'||step.roles.includes(caps?.role)||delegated(step,caps,market);
+ const delegated=(step,caps,market,facts)=>caps?.role==='market_operator'&&!(step.page==='relay'&&facts?.counter===false)&&(caps.markets||[]).some(m=>m.market_code===market&&(m.capabilities||[]).includes(DELEGATED[step.id]));
+ const mine=(step,caps,market,facts)=>caps?.role==='admin'||step.roles.includes(caps?.role)||delegated(step,caps,market,facts);
  // Le responsable suit le transport dans la chaîne opérationnelle ; la douane s'ouvre seulement s'il en a le droit.
  const pageOf=(step,caps,market)=>step.page==='shipping'&&caps?.role==='market_operator'&&!delegated(step,caps,market)&&(caps.destinations||[]).includes('ops')?'ops':step.page;
  function urlOf(step,state,caps){
@@ -190,7 +190,7 @@
    const text=el('div',null,bar,'v44-guide-text');
    el('small',state.market+' · '+CIRCUITS[state.circuit]+(view?' · '+view.done+'/'+view.total:'')+(state.reference?' · '+state.reference:''),text);
    el('strong',view?.closed?'Commande annulée ou remboursée':c?c.title+' — '+c.actor:view?'Parcours terminé':'Recette guidée',text);
-   const turn=c&&(mine(c,caps,state.market)||c.id==='boutique'&&LEADS.includes(caps.role));
+   const turn=c&&(mine(c,caps,state.market,view.facts)||c.id==='boutique'&&LEADS.includes(caps.role));
    if(c&&!view.closed)el('span',turn?c.todo:'En attente de : '+c.actor+'. '+(c.now?.(view.facts)||''),text,'v44-guide-todo');
    if(c&&turn&&help&&!view.closed){const list=el('ol',null,text,'v44-guide-how');for(const line of howOf(c,caps))el('li',line,list);}
    const said=el('span',message,text,'v44-guide-said');said.setAttribute('role','status');

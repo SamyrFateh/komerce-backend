@@ -455,6 +455,29 @@ describe('b-cart', () => {
       }
     });
 
+    it('cumule trois intentions pendant une seule lecture du détail', async () => {
+      const previousFetch = global.fetch;
+      const previousMarket = window.KomerceMarket;
+      window.KomerceMarket = { DEFAULT: 'KM' };
+      let resolveDetail;
+      global.fetch = jest.fn(() => new Promise(resolve => { resolveDetail = resolve; }));
+      try {
+        state.products = [makeProduct({ id: 42 })];
+        const first = quickAdd(42);
+        await quickAdd(42);
+        await quickAdd(42);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(state.cart).toHaveLength(0);
+        resolveDetail({ ok: true, json: async () => ({ inventory_model: 'SIMPLE', option_axes: [], media: [] }) });
+        await first;
+        expect(state.cart).toHaveLength(1);
+        expect(state.cart[0].qty).toBe(3);
+      } finally {
+        global.fetch = previousFetch;
+        window.KomerceMarket = previousMarket;
+      }
+    });
+
     it('produit introuvable : aucune requête, aucune mutation', async () => {
       const previousFetch = global.fetch;
       global.fetch = jest.fn();
@@ -523,6 +546,23 @@ describe('b-cart', () => {
   });
 
   describe('markAllCartButtons', () => {
+    it('conserve les boutons pendant une variation de quantité et les synchronisations sans changement', () => {
+      state.cart = [{ product: { id: 5 }, qty: 4 }];
+      const control = document.createElement('div');
+      control.className = 'k-card-add';
+      control.dataset.add = '5';
+      document.body.appendChild(control);
+      markAllCartButtons();
+      const plus = control.querySelector('[data-action="increment"]');
+      const minus = control.querySelector('[data-action="decrement"]');
+      state.cart[0].qty = 5;
+      markAllCartButtons();
+      markAllCartButtons();
+      expect(control.querySelector('[data-action="increment"]')).toBe(plus);
+      expect(control.querySelector('[data-action="decrement"]')).toBe(minus);
+      expect(control.querySelector('.k-add-qty').textContent).toBe('5');
+    });
+
     it('affiche le stepper − qty + pour un produit dans le panier', () => {
       state.cart = [{ product: { id: 5 }, qty: 4 }];
       const btn = document.createElement('div');

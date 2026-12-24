@@ -50,6 +50,7 @@ jest.mock('../../js/b-cart-core.js', () => ({
 jest.mock('../../js/b-phone.js', () => ({
   PHONE_COUNTRIES: [{ code: '+269', name: 'Comores', digits: 7 }],
   DEFAULT_IDENTITY_PHONE_CODE: '+269',
+  defaultIdentityPhoneCode: () => '+269',
   phoneBlockHTML: jest.fn(
     (selId, inpId, code) =>
       `<select id="${selId}"></select><input id="${inpId}" type="tel" data-default="${code}">`

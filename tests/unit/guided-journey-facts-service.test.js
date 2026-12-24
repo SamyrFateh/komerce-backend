@@ -18,7 +18,7 @@ beforeEach(() => canReadOrder.mockReset().mockResolvedValue(true));
 
 test('rend des comptes et une étape, sans identité ni identifiant interne', async () => {
   const result = await read(db(), 'agent_hub');
-  expect(result).toEqual({ reference: 'CM-CM01-AAA100', market: { code: 'CM' }, circuit: 'mixte', status: 'ordered', payment_status: 'paid', facts: { local_units: 1, import_units: 1, stage: 'handed_over' }, moments: { boutique: '2026-12-23T15:00:00Z' } });
+  expect(result).toEqual({ reference: 'CM-CM01-AAA100', market: { code: 'CM' }, circuit: 'mixte', status: 'ordered', payment_status: 'paid', counter_visible: true, facts: { local_units: 1, import_units: 1, stage: 'handed_over' }, moments: { boutique: '2026-12-23T15:00:00Z' } });
   expect(JSON.stringify(result)).not.toMatch(/secret-client|"id"/);
 });
 
@@ -36,4 +36,11 @@ test('le transitaire ne lit qu’une commande qui lui a été remise', async () 
   await expect(read(db(order, { ...facts, stages: null }), 'agent_transitaire')).rejects.toMatchObject({ status: 404 });
   await expect(read(db(), 'agent_transitaire')).resolves.toMatchObject({ facts: { stage: 'handed_over' } });
   expect(canReadOrder).not.toHaveBeenCalled();
+});
+
+test('une commande simulée est signalée absente du comptoir, sauf pour un compte de recette', async () => {
+  const simulated = marked => ({ query: jest.fn(sql => Promise.resolve({ rows: /e2e_test_accounts/.test(sql) ? (marked ? [{ exists: true, ok: 1 }] : [])
+    : /FROM orders o/.test(sql) && /simulation_scope/.test(sql) ? [{ ...order, simulation_scope: 'G6-BUYER' }] : /stages/.test(sql) ? [facts] : [moments] })) });
+  await expect(read(simulated(false), 'market_operator')).resolves.toMatchObject({ counter_visible: false });
+  await expect(read(simulated(true), 'agent_relais')).resolves.toMatchObject({ counter_visible: true });
 });
