@@ -151,3 +151,58 @@
     stroke-width: 2.4;
   }
 }
+
+/* Hero mobile V44 : l'en-tête se superpose à la frise (onglet Boutique seulement). */
+@media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
+  /* En-tête superposé à la frise : il ne consomme plus de hauteur. */
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header {
+    z-index: 120;
+    height: var(--k-frieze-h);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    pointer-events: none;
+  }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-header-inner {
+    position: relative;
+    height: 100%;
+    padding: 0;
+    background: transparent;
+  }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo,
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:not(:focus-within),
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-header-actions { position: absolute; margin: 0; pointer-events: auto; }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:focus-within { pointer-events: auto; }
+
+  /* Logo animé posé sur le carton. */
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo {
+    left: 50%;
+    top: 81.6%;
+    transform: translate(-50%, -50%);
+    justify-content: center;
+    min-width: 0;
+  }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-brand { margin: 0; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-wordmark { display: none; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini {
+    width: calc(var(--k-frieze-h) * .425);
+    height: calc(var(--k-frieze-h) * .315);
+  }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:not(:focus-within) {
+    left: 4px;
+    top: 4px;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    background: transparent;
+    border: 0;
+  }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-header-actions { right: 4px; top: 4px; }
+}

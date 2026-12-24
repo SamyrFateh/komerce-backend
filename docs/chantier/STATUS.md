@@ -10,6 +10,12 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Hero mobile V44 « le duo » — 24/12/2026 (Sonnet, puis GPT)
+
+**Responsable : GPT (Work)** pour l'intégration sur la base locale, puis le transport en staging. Préparé par Sonnet sur la branche `sonnet/v44-hero-duo` (non fusionnée, sans PR). Fil : #5427.
+- **Fait :** frise 80 px en haut (onglet Boutique mobile), loupe à gauche, logo animé sur le carton, panier à droite. Desktop inchangé.
+- **Prochaine action :** intégration locale, vérification avec catalogue (résultats de recherche, panier, défilement, autres onglets), validation du propriétaire, puis staging.
+
 ## Assistance métier interactive V44 — 23/12/2026 (Opus)
 
 **Responsable : Opus.** Mandat propriétaire, lots A1 à A5. Branche `opus/v44-assistant-eco` pour A1.
