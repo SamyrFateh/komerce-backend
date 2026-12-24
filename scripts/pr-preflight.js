@@ -433,7 +433,8 @@ function main() {
 
   if (!scope.changedFiles.length) {
     console.log('\n✔ Aucun changement à valider.');
-    markGreen();
+    if (!dryRun) markGreen();
+    else console.log('DRY-RUN — plan uniquement, aucune preuve.');
     return;
   }
 
@@ -452,6 +453,10 @@ function main() {
     else process.env.KOMERCE_PREFLIGHT_RESUME = previousResume;
     if (previousBase === undefined) delete process.env.KOMERCE_PREFLIGHT_RESUME_BASE;
     else process.env.KOMERCE_PREFLIGHT_RESUME_BASE = previousBase;
+  }
+  if (dryRun) {
+    console.log('DRY-RUN — plan uniquement, aucune preuve.');
+    return;
   }
   markGreen();
   if (pending.length) {
