@@ -23,9 +23,9 @@ const heroBootstrap = fs.readFileSync(heroBootstrapPath, 'utf8');
 const indexHtml = fs.readFileSync(indexPath, 'utf8');
 
 describe('hero ultra mobile contract', () => {
-  test('reste strictement mobile : frise de 80 px en haut', () => {
+  test('reste strictement mobile : frise de 50 px en haut', () => {
     expect(css).toContain('@media (max-width: 899px)');
-    expect(css).toContain('--k-frieze-h: min(80px, 20.5128vw);');
+    expect(css).toContain('--k-frieze-h: min(50px, 12.8205vw);');
     expect(css).not.toContain('@media (min-width: 900px)');
   });
 
@@ -41,6 +41,11 @@ describe('hero ultra mobile contract', () => {
       expect(shellCss).toContain(`:not(.k-view-${view})`);
     }
     expect(shellCss).toContain('.k-search:not(:focus-within)');
+  });
+
+  test('nom en haut à gauche, logo animé sur le carton', () => {
+    expect(shellCss).toMatch(/\.k-logo-wordmark \{[^}]*left: 6px;[^}]*top: 6px;/);
+    expect(shellCss).toMatch(/\.k-logo-mini \{[^}]*left: 48\.68%;[^}]*top: 82\.3%;/);
   });
 
   test('slogan masqué sur mobile, conservé dans le document', () => {

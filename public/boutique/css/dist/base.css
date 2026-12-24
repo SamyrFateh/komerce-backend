@@ -2973,18 +2973,18 @@ body:has(#k-page-scroll.k-pager-active) {
  * @domain        catalog
  * @layer         ui
  * @owner         public/boutique/css/hero.css
- * @purpose       Hero mobile V44 : frise « le duo » tout en haut ; loupe, logo animé (sur le carton)
- *                et panier sont superposés, l'en-tête ne consomme plus de hauteur.
+ * @purpose       Hero mobile V44 : frise « le duo » tout en haut ; KOMERCE, loupe, panier et logo animé
+ *                (sur le carton) sont superposés, l'en-tête ne consomme plus de hauteur.
  * @impact-areas  boutique, hero, mobile, header
  * @version       2026-12
  */
 
 /*
- * Frise 1170×240 (ratio 390×80). Onglet Boutique seulement : les autres vues
+ * Frise 1170×150 (ratio 390×50). Onglet Boutique seulement : les autres vues
  * gardent l'en-tête habituel. Slogan masqué sur mobile.
  */
 @media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
-  html { --k-frieze-h: min(80px, 20.5128vw); }
+  html { --k-frieze-h: min(50px, 12.8205vw); }
 
   html .k-hero,
   html .k-hero .k-hero-inner { padding: 0; }
@@ -2995,7 +2995,7 @@ body:has(#k-page-scroll.k-pager-active) {
     margin: 0;
     border-radius: 0;
     box-shadow: none;
-    background-color: rgb(243 246 230);
+    background-color: rgb(243 247 230);
   }
 
   html .k-hero-media .k-hero-figures {
@@ -3176,10 +3176,11 @@ body:has(#k-page-scroll.k-pager-active) {
 
 /* Hero mobile V44 : l'en-tête se superpose à la frise (onglet Boutique seulement). */
 @media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
-  /* En-tête superposé à la frise : il ne consomme plus de hauteur. */
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header {
     z-index: 120;
     height: var(--k-frieze-h);
+    margin: 0;
+    padding: 0;
     background: transparent;
     border: 0;
     box-shadow: none;
@@ -3189,42 +3190,91 @@ body:has(#k-page-scroll.k-pager-active) {
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-header-inner {
     position: relative;
+    width: 100%;
+    max-width: none;
     height: 100%;
+    margin: 0;
     padding: 0;
     background: transparent;
   }
 
-  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo,
-  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:not(:focus-within),
-  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-header-actions { position: absolute; margin: 0; pointer-events: auto; }
-
-  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:focus-within { pointer-events: auto; }
-
-  /* Logo animé posé sur le carton. */
+  /* La marque couvre la frise sans capter les gestes : seul le nom est cliquable. */
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo {
-    left: 50%;
-    top: 81.6%;
-    transform: translate(-50%, -50%);
-    justify-content: center;
+    position: absolute;
+    display: block;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
     min-width: 0;
+    margin: 0;
+    transform: none;
+    pointer-events: none;
   }
 
-  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-brand { margin: 0; }
-  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-wordmark { display: none; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-brand {
+    display: block;
+    position: static;
+    margin: 0;
+  }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-wordmark {
+    display: block;
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    margin: 0;
+    pointer-events: auto;
+  }
+
+  /* Logo animé posé sur le carton (position mesurée dans la frise). */
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini {
-    width: calc(var(--k-frieze-h) * .425);
-    height: calc(var(--k-frieze-h) * .315);
+    display: block;
+    position: absolute;
+    left: 48.68%;
+    top: 82.3%;
+    transform: translate(-50%, -50%);
+    width: calc(var(--k-frieze-h) * .28);
+    height: calc(var(--k-frieze-h) * .21);
   }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:not(:focus-within) {
-    left: 4px;
-    top: 4px;
+    position: absolute;
+    right: 40px;
+    left: auto;
+    top: 0;
     flex: none;
     width: 40px;
     height: 40px;
+    margin: 0;
     background: transparent;
     border: 0;
+    pointer-events: auto;
   }
 
-  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-header-actions { right: 4px; top: 4px; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:focus-within {
+    pointer-events: auto;
+  }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-header-actions {
+    position: absolute;
+    right: 0;
+    top: 0;
+    margin: 0;
+    padding: 0;
+    pointer-events: auto;
+  }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-cart-btn.k-header-action {
+    width: 34px;
+    height: 34px;
+    min-width: 0;
+    margin: 2px 4px 0 0;
+    padding: 0;
+  }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-cart-btn.k-header-action .k-cart-avatar {
+    width: 32px;
+    height: 32px;
+  }
 }

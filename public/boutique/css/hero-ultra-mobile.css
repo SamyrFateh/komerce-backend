@@ -4,18 +4,18 @@
  * @domain        catalog
  * @layer         ui
  * @owner         public/boutique/css/hero.css
- * @purpose       Hero mobile V44 : frise « le duo » tout en haut ; loupe, logo animé (sur le carton)
- *                et panier sont superposés, l'en-tête ne consomme plus de hauteur.
+ * @purpose       Hero mobile V44 : frise « le duo » tout en haut ; KOMERCE, loupe, panier et logo animé
+ *                (sur le carton) sont superposés, l'en-tête ne consomme plus de hauteur.
  * @impact-areas  boutique, hero, mobile, header
  * @version       2026-12
  */
 
 /*
- * Frise 1170×240 (ratio 390×80). Onglet Boutique seulement : les autres vues
+ * Frise 1170×150 (ratio 390×50). Onglet Boutique seulement : les autres vues
  * gardent l'en-tête habituel. Slogan masqué sur mobile.
  */
 @media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
-  html { --k-frieze-h: min(80px, 20.5128vw); }
+  html { --k-frieze-h: min(50px, 12.8205vw); }
 
   html .k-hero,
   html .k-hero .k-hero-inner { padding: 0; }
@@ -26,7 +26,7 @@
     margin: 0;
     border-radius: 0;
     box-shadow: none;
-    background-color: rgb(243 246 230);
+    background-color: rgb(243 247 230);
   }
 
   html .k-hero-media .k-hero-figures {
