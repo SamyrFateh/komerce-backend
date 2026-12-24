@@ -16,6 +16,9 @@ Total output lines: 292
 - **Fait :** frise 80 px en haut (onglet Boutique mobile), loupe à gauche, logo animé sur le carton, panier à droite. Desktop inchangé.
 - **Prochaine action :** intégration locale, vérification avec catalogue (résultats de recherche, panier, défilement, autres onglets), validation du propriétaire, puis staging.
 
+- **Choix du propriétaire (24/12, 23h50), remplace la frise de 80 px décrite ci-dessus :** frise de **50 px** (41 px à 320), image « bannière 3 » en 1170×150 ; « KOMERCE » dans sa police d'origine en haut à gauche ; logo animé sur le carton ; loupe (dans la frise) et avatar panier réduit en haut à droite. Unit 2610/2610 ; recherche ouverte et panier testés sans API.
+
+
 ## Assistance métier interactive V44 — 23/12/2026 (Opus)
 
 **Responsable : Opus.** Mandat propriétaire, lots A1 à A5. Branche `opus/v44-assistant-eco` pour A1.
