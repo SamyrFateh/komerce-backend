@@ -103,8 +103,30 @@
     rootNode.appendChild(section);
     if (management) {
       if (management.notice) rootNode.appendChild(node(doc, 'p', 'kmc-users-action-message', management.notice));
+      const V = typeof window !== 'undefined' ? window.KomerceV44Interaction : null;
+      const before = new Set(Array.from(rootNode.children));
       renderInviteManager(rootNode, doc, management);
+      const inviteNode = Array.from(rootNode.children).find(n => !before.has(n));
+      const before2 = new Set(Array.from(rootNode.children));
       const selectOperator = renderMarketAssignments(rootNode, payload, doc, management);
+      const assignNode = Array.from(rootNode.children).find(n => !before2.has(n));
+      let openAssign = null;
+      if (V && inviteNode && assignNode) {
+        // Grammaire V44 (gestion) : registre des utilisateurs a gauche, un seul atelier actif a droite, declenche par un bouton explicite.
+        const bench = node(doc, 'div', 'kmc-market-workbench');
+        bench.setAttribute('data-v44-grammar', 'gestion');
+        bench.setAttribute('data-v44-wide', '1');
+        const registry = node(doc, 'div', 'kmc-market-registry');
+        const actions = node(doc, 'div', 'kmc-market-actions');
+        const atelier = V.createAtelier({ title: 'Atelier', emptyText: 'Choisissez une action pour ouvrir son atelier ici.' });
+        actions.appendChild(V.actionButton('+ Inviter un responsable marché', () => { atelier.open('invite', () => inviteNode, { heading: 'Atelier · inviter un responsable marché' }); }));
+        actions.appendChild(V.actionButton('Gérer les périmètres des responsables', () => { atelier.open('assign', () => assignNode, { heading: 'Atelier · périmètres des responsables' }); }, { secondary: true }));
+        rootNode.removeChild(section); rootNode.removeChild(inviteNode); rootNode.removeChild(assignNode);
+        registry.append(actions, section);
+        bench.append(registry, atelier.element);
+        rootNode.appendChild(bench);
+        openAssign = () => atelier.open('assign', () => assignNode, { heading: 'Atelier · périmètres des responsables' });
+      }
       if (selectOperator && table && typeof table.querySelectorAll === 'function') {
         const tableRows = table.querySelectorAll('tbody tr');
         (payload.users || []).forEach((user, index) => {
@@ -114,7 +136,7 @@
           const link = node(doc, 'button', 'kmc-users-inline-edit', 'Modifier le périmètre');
           link.type = 'button';
           link.setAttribute('aria-label', 'Modifier le périmètre de ' + (user.full_name || user.email));
-          link.addEventListener('click', () => selectOperator(user.id));
+          link.addEventListener('click', () => { if (openAssign) openAssign(); selectOperator(user.id); });
           scopeCell.appendChild(link);
         });
       }

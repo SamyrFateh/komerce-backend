@@ -145,7 +145,7 @@ test('canonical mature cohort result never replaces complete cockpit KPI',()=>{
 
 test('shared economic session rejects stale period replies, preserves active tab, clears failures',async()=>{
   const pending=[];
-  const workspace={endpointFor:jest.fn(()=>'/api/admin/workspaces/pricing/market/CM'),jsonRequest:jest.fn(()=>new Promise((resolve,reject)=>pending.push({resolve,reject})))};
+  const workspace={endpointFor:jest.fn(()=>'/api/admin/workspaces/pricing/market/CM'),jsonRequest:jest.fn((fetcher,url)=>/\/eco-journey$/.test(url)?Promise.resolve({steps:[],progress:{done:0,total:12},availability:{}}):new Promise((resolve,reject)=>pending.push({resolve,reject})))};
   const session=createV7V6Session(doc,workspace,{requestedMarket:'CM',fetch:jest.fn()},'2026-01-01');
   const first=session.refresh();
   const second=session.refresh('2026-02-01');
@@ -344,6 +344,21 @@ test('economic input layout is bounded and reuses canonical tokens without KPI s
 
  });
 
+test("V13 separates audited complementary centers from canonical and legacy references",()=>{
+ const analyticalCenters=["PUR","LOG","MKT","SAL","SAV","STR"].map(code=>({code,label:code}));
+ for(const scope of ["GROUP","MARKET"]){
+ const model={scope,marketCode:scope==="MARKET"?"KM":null,analyticalCenters,centers:[{id:"canonical",code:"LOG",label:"Logistique"},{id:"custom",code:"CUSTOM",label:"Centre complementaire",manuallyConfigured:true,is_active:false},{id:"legacy",code:"HUB_CENTRAL",label:"Ancien Hub",manuallyConfigured:false},{id:"unknown",code:"UNKNOWN",label:"Centre non audite"}],families:[{id:"f",center_id:"custom",label:"Famille complementaire"}],posts:[]};
+ const host=createV7CostCenters(doc,model);
+ const grids=all(host).filter(n=>n.className==="kmc-v7-center-grid");
+ expect(grids.map(g=>g.children.length)).toEqual([6,1]);
+ expect(texts(host)).toContain("Centre complementaire");
+ expect(texts(host)).not.toContain("Ancien Hub");
+ expect(texts(host)).not.toContain("Centre non audite");
+ find(grids[1],"Consulter").click();
+ expect(texts(host)).toContain("Famille complementaire");
+ }
+});
+
 test('V13 invoices reuse the canonical consumer with the selected scope and month',async()=>{
   const mountRefacturation=jest.fn(async(root)=>root.append(node('statement')));
   const scoped=createV7V6Tabs(doc,activityModel,'invoices',null,{mountRefacturation});
@@ -432,3 +447,142 @@ test('group center cards display consolidated amounts, keep edits central and sh
  find(host,'Douane').click();
  expect(texts(host)).toContain('Aucune observation documentée');
  });
+
+test('ECO : la vue d’ensemble affiche progression et prochaine action, sans 7e onglet, et navigue vers l’onglet existant', async () => {
+  const journey = { steps: [{ id: 'ECO.02', label: 'Complétude des centres de coûts', tab: 'centers', status: 'TODO', detail: '1 référence canonique manquante.' }],
+    progress: { done: 3, total: 12 }, next_action: { step: 'ECO.02', tab: 'centers', label: 'Complétude des centres de coûts' },
+    availability: { policy_approved: false, observations_mature: false, real_result_available: false } };
+  const loadEcoJourney = jest.fn().mockResolvedValue(journey);
+  const view = createV7V6Tabs(doc, activityModel, 'overview', null, { loadEcoJourney });
+  expect(all(view).filter(x => x.tag === 'nav').flatMap(n => n.children)).toHaveLength(6);
+  await new Promise(r => setImmediate(r));
+  expect(loadEcoJourney).toHaveBeenCalledTimes(1);
+  expect(texts(view)).toContain('Parcours économique · 3 / 12 étapes');
+  expect(texts(view)).toContain('Politique non approuvée');
+  expect(texts(view)).toContain('Résultat réel indisponible');
+  expect(texts(view)).toContain('ECO.02 · Complétude des centres de coûts');
+  expect(texts(view)).toContain('Compléter les six centres de coûts canoniques et leurs responsables.');
+  const next = all(view).find(x => x.tag === 'button' && String(x.textContent).startsWith('Ouvrir l’atelier Centres de coûts'));
+  next.click();
+  expect(texts(view).some(t => t.startsWith('Parcours économique ·'))).toBe(false);
+  expect(texts(view)).toContain('Activité de la période'.length ? texts(view).find(t => t === 'Budgets, engagements, dépenses') : '');
+});
+
+test('ECO : sans lecture du parcours, l’onglet reste inchangé', () => {
+  const view = createV7V6Tabs(doc, activityModel, 'overview', null, {});
+  expect(texts(view).some(t => String(t).startsWith('Parcours économique'))).toBe(false);
+});
+
+test('ECO forms V3 : un seul kit, marqueur kmc-eco-form, valeur actuelle distincte, motif contextualisé',()=>{
+  const base={...activityModel,periodStart:'2026-12-01',centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Salaires',budget:{native:'100.0000',currency:'XAF',revision:2}}]};
+  const form=createV7BudgetForm(doc,base,base.posts[0],{reviseBudget:jest.fn()});
+  expect(form.className).toBe('kmc-v7-budget-form kmc-eco-form');
+  const labels=all(form).filter(n=>n.tag==='label').map(n=>n.textContent);
+  expect(labels).toEqual(['Montant proposé (montant natif)','Devise (code ISO 4217)','Motif']);
+  expect(texts(form)).toContain('Valeur actuelle : 100 XAF (révision 2)');
+  expect(texts(form).some(t=>/Motif de la révision du poste « Salaires » pour 2026-12-01/.test(t))).toBe(true);
+  expect(all(form).find(x=>x.name==='currency').maxLength).toBe(3);
+});
+test('ECO forms V3 : aucune valeur actuelle inventée sans budget ; soumission invalide = retour homogène sans appel',async()=>{
+  const post={id:'p',label:'Poste'};const reviseBudget=jest.fn();
+  const form=createV7BudgetForm(doc,{periodStart:'2026-12-01'},post,{reviseBudget});
+  expect(texts(form)).toContain('Valeur actuelle : Aucun budget enregistré');
+  await form.submit({preventDefault(){}});
+  expect(reviseBudget).not.toHaveBeenCalled();
+  expect(texts(form)).toContain('Montant, devise ou motif invalide.');
+});
+test('ECO forms V3 : CSS unique à bloc marqué, champs 40/44 px par token, sans doublon V2',()=>{
+  const css=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/css/pricing-economic-cockpit.css'),'utf8');
+  const tokens=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/css/tokens.css'),'utf8');
+  expect(tokens).toMatch(/--kmc-field-h:\s*40px/);expect(tokens).toMatch(/max-width:\s*767px\)\s*\{\s*:root\s*\{\s*--kmc-field-h:\s*44px/);
+  expect(css).toMatch(/min-height:var\(--kmc-field-h\)/);
+  expect(css).not.toContain('V44_ECO_FORMS_V2');
+  expect((css.match(/V44_ECO_FORMS_V3/g)||[]).length).toBe(1);
+  expect(css).not.toMatch(/body\[data-v44-atelier-embedded="1"\] :is\(\.kmc-v7-budget-form/);
+});
+
+test('Offre locale V44 : publier/suspendre/réceptionner depuis le poste, origine visible, lecture seule sans can_manage',async()=>{
+  const {createLocalOfferPanel}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
+  const data={can_manage:true,stock:[{product_id:'p1',name:'Savon',qty_physical:4,commercial_exposure:'DISABLED'},{product_id:'p2',name:'Huile',qty_physical:2,commercial_exposure:'ENABLED'}],relais:[{id:'r1',name:'Relais A'}]};
+  const actions={loadLocalOffer:jest.fn(async()=>data),setLocalExposure:jest.fn(async()=>({})),declareLocalReceipt:jest.fn(async()=>({}))};
+  const panel=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));
+  const toggles=all(panel).filter(n=>n.dataset&&n.dataset.localOfferToggle);
+  expect(toggles.map(n=>n.textContent)).toEqual(['Publier','Suspendre']);
+  expect(texts(panel).some(t=>/origine : stock local/.test(t))).toBe(true);
+  await toggles[0].click();expect(actions.setLocalExposure).toHaveBeenCalledWith('p1','ENABLED');
+  const form=all(panel).find(n=>n.tag==='form');
+  expect(form.dataset.ecoCategory).toBe('OFFRE_LOCALE');
+  expect(all(form).filter(n=>n.name).map(n=>n.name)).toEqual(['product_search','product_id','sku_id','relais_id','qty_received','proof_ref']);
+  const set=(n,v)=>{all(form).find(x=>x.name===n).value=v;};
+  await form.submit({preventDefault(){}});expect(actions.declareLocalReceipt).not.toHaveBeenCalled();
+  set('product_id','p1');set('relais_id','r1');set('qty_received','3');set('proof_ref','BL-1');
+  await form.submit({preventDefault(){}});
+  expect(actions.declareLocalReceipt).toHaveBeenCalledWith({product_id:'p1',relais_id:'r1',qty_received:3,proof_ref:'BL-1'},expect.any(String));
+  data.can_manage=false;
+  const ro=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));
+  expect(all(ro).some(n=>n.dataset&&n.dataset.localOfferToggle)).toBe(false);expect(all(ro).some(n=>n.tag==='form')).toBe(false);
+});
+test('Stock local : recherche par nom, référence ou SKU ; l’identifiant technique n’est jamais affiché',async()=>{
+  const {createLocalOfferPanel}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
+  const uid='11111111-2222-4333-8444-555555555555',k1='aaaaaaaa-2222-4333-8444-555555555555';
+  const actions={loadLocalOffer:jest.fn(async()=>({can_manage:true,stock:[],relais:[{id:'r1',name:'Relais A'}]})),declareLocalReceipt:jest.fn(async()=>({})),
+    searchLocalProducts:jest.fn(async()=>({products:[{id:uid,product_ref:'KPR-000068',name:'Carnet',skus:[{id:k1,sku:'CAR-1',options:{Couleur:'Bleu'}},{id:'k2',sku:'CAR-2'}]}]}))};
+  const panel=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));
+  const form=all(panel).find(n=>n.tag==='form'),by=n=>all(form).find(x=>x.name===n);
+  by('product_search').value='car-1';by('product_search').input();await new Promise(r=>setTimeout(r,350));
+  expect(actions.searchLocalProducts).toHaveBeenCalledWith('car-1');expect(by('product_id').value).toBe(uid);expect(by('sku_id').value).toBe(k1);
+  expect(texts(panel).some(t=>t.includes('Carnet · KPR-000068'))).toBe(true);expect(texts(panel).some(t=>t.includes(uid)||t.includes(k1))).toBe(false);
+});
+test('Offre locale V44 : création native d\u2019offre physique, prestataires qualifiés seuls, brouillon non publié, origine visible',async()=>{
+  const {createLocalOfferPanel}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
+  const actions={loadLocalOffer:jest.fn(async()=>({can_manage:true,stock:[],relais:[]})),
+    loadLocalPhysicalOffers:jest.fn(async()=>({providers:[{id:'f1',name:'Atelier A',status:'active'},{id:'f2',name:'Atelier B',status:'pending'}],offers:[{id:'o1',provider_id:'f1',title:'Pose',status:'draft',commercial_exposure:'DISABLED'}]})),
+    createLocalPhysicalOffer:jest.fn(async()=>({}))};
+  const panel=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));await new Promise(r=>setTimeout(r,0));
+  const section=all(panel).find(n=>n.dataset&&n.dataset.localPhysicalOffers!==undefined);expect(section).toBeTruthy();
+  expect(texts(panel).some(t=>/origine : prestataire local · non publiée · brouillon/.test(t))).toBe(true);
+  const form=all(panel).find(n=>n.tag==='form'&&n.dataset&&n.dataset.localPhysicalOfferCreate!==undefined);
+  expect(form.dataset.ecoCategory).toBe('OFFRE_LOCALE');
+  expect(all(form).filter(n=>n.name).map(n=>n.name)).toEqual(['provider_id','title','product_search','product_id','sku_id','zone','description']);
+  expect(JSON.stringify(all(form).find(n=>n.name==='provider_id').options||all(form).find(n=>n.name==='provider_id').children||'')).not.toMatch(/Atelier B/);
+  const set=(n,v)=>{all(form).find(x=>x.name===n).value=v;};
+  await form.submit({preventDefault(){}});expect(actions.createLocalPhysicalOffer).not.toHaveBeenCalled();
+  set('provider_id','f1');set('title','Installation clim');set('product_id','p1');
+  await form.submit({preventDefault(){}});
+  expect(actions.createLocalPhysicalOffer).toHaveBeenCalledWith({provider_id:'f1',title:'Installation clim',product_id:'p1'},expect.any(String));
+});
+test('ECO forms : chaque formulaire expose data-eco-category stable',()=>{
+  const base={...activityModel,periodStart:'2026-12-01',centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Poste',budget:{native:'1',currency:'EUR',revision:1}}]};
+  expect(createV7BudgetForm(doc,base,base.posts[0],{}).dataset.ecoCategory).toBe('BUDGET');
+});
+
+test('mode assistant ECO : file ECO.01-12, zone de validation, préférence mémorisée, boutons natifs ; sans assistant = atelier seul',async()=>{
+  const store={'kmc.eco.assistant':'on'};const d={createElement:node,defaultView:{localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;}}}};
+  const steps=Array.from({length:12},(_,i)=>({id:'ECO.'+String(i+1).padStart(2,'0'),label:'E'+i,status:i<2?'DONE':i===2?'TODO':'LATER'}));
+  const actions={assist:true,assistState:{selected:null,paused:false},loadEcoJourney:jest.fn(async()=>({steps,progress:{done:2,total:12},availability:{}})),recordEcoValidation:jest.fn()};
+  const view=createV7V6Tabs(d,activityModel,'overview',null,actions);
+  await new Promise(r=>setTimeout(r,0));
+  const has=a=>all(view).filter(x=>x.dataset&&a in x.dataset);
+  expect(has('ecoAssist')).toHaveLength(1);expect(has('ecoStep')).toHaveLength(12);expect(has('ecoValidate')).toHaveLength(1);expect(has('ecoValidate')[0].disabled).toBe(false);
+  expect(actions.loadEcoJourney).toHaveBeenCalledTimes(1);
+  const toggle=has('ecoAssistToggle')[0];toggle.checked=false;toggle.change();expect(store['kmc.eco.assistant']).toBe('off');
+  expect(has('ecoAssist')[0].dataset.ecoAssistMode).toBe('off');
+  // V44 : assistant facultatif, COCHE par defaut ; la preference memorisee prime
+  const fresh={createElement:node,defaultView:{localStorage:{getItem:()=>null,setItem(){}}}};
+  const dflt=createV7V6Tabs(fresh,activityModel,'overview',null,actions);await new Promise(r=>setTimeout(r,0));expect(all(dflt).filter(x=>x.dataset&&'ecoAssist' in x.dataset)[0].dataset.ecoAssistMode).toBe('on');
+  const plain=createV7V6Tabs(d,activityModel,'overview',null,{});expect(all(plain).filter(x=>x.dataset&&'ecoAssist' in x.dataset)).toHaveLength(0);
+});
+
+test('mode assistant ECO : un redessin entre le clic et le changement ne recoche pas la case',async()=>{
+  const store={};const d={createElement:node,defaultView:{localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;},removeItem:k=>{delete store[k];}}}};
+  const actions={assist:true,assistState:{selected:null,market:'CM'},loadEcoJourney:async()=>({steps:[{id:'ECO.02',label:'Centres',status:'TODO',tab:'centers'}],progress:{done:0,total:1},availability:{},cost_centers:{canonical_missing:['LOG'],awaiting_owner:['LOG']}})};
+  const view=createV7V6Tabs(d,{...activityModel,costCapabilities:{reference:true},centers:[{id:'c1',code:'LOG',label:'Logistique'}]},'overview',null,actions);
+  await new Promise(r=>setTimeout(r,0));
+  const one=a=>all(view).find(x=>x.dataset&&a in x.dataset);
+  // Étape sans validation possible : « Me guider » remplace un bouton grisé, et nomme le centre à affecter.
+  expect(one('ecoValidate')).toBeUndefined();expect(one('ecoGuide')).toBeTruthy();
+  expect(texts(view).join(' ')).toMatch(/Affecter le responsable.*Logistique/);
+  one('ecoPause').click();expect(store['kmc.eco.assistant.pause.CM']).toBe('1');
+  const toggle=one('ecoAssistToggle');toggle.checked=false;one('ecoPause').click();
+  expect(toggle.checked).toBe(false);toggle.change();expect(one('ecoAssist').dataset.ecoAssistMode).toBe('off');
+});

@@ -53,7 +53,7 @@
     "dashboards:canonical:360:check": "node scripts/gen-dashboards-360-canonical.js --check-zero && node scripts/check-dashboards-360-canonical-zero.js --tmp",
     "dashboards:canonical:360:save": "node scripts/gen-dashboards-360-canonical.js && node scripts/check-dashboards-360-canonical-zero.js",
     "dashboards:360": "npm run dashboards:legacy:360 && npm run dashboards:canonical:360",
-    "dashboards:360:check": "npm run dashboards:legacy:360:check && npm run dashboards:canonical:360:check",
+    "dashboards:360:check": "npm run css:tokens-guard && npm run dashboards:legacy:360:check && npm run dashboards:canonical:360:check",
     "dashboards:360:save": "npm run dashboards:legacy:360:save && npm run dashboards:canonical:360:save",
     "boutique:360": "node scripts/gen-boutique-360.js",
     "boutique:360:check": "node scripts/gen-boutique-360.js --check",
@@ -168,7 +168,7 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.4.0",
     "nodemailer": "^10.0.12",
-    "papaparse": "^5.5.4",
+    "papaparse": "^5.7.1",
     "pdfkit": "^0.14.0",
     "pg": "^8.20.0",
     "pino": "^9.6.0",
@@ -199,7 +199,7 @@
     "fast-copy": "4.1.1",
     "argparse": "2.0.1",
     "glob": "14.0.6",
-    "minimatch": "11.0.9",
+    "minimatch": "11.0.22",
     "cross-spawn": "7.1.1"
   }
 }

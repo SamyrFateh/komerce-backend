@@ -61,6 +61,16 @@ router.get('/:marketCode/local-stock', authenticate, async (req, res, next) => {
   } catch (e) { if (!sendError(res, e)) next(e); }
 });
 
+router.get('/:marketCode/local-stock/products', authenticate, async (req, res, next) => {
+  try {
+    const out = await withClient(c => svc.searchReceivableProducts(c, {
+      actorUserId: req.user.id, actorRole: req.user.role, marketCode: req.params.marketCode, search: req.query.search,
+    }));
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ market: { code: out.authz.market_code }, products: out.products, more: out.more });
+  } catch (e) { if (!sendError(res, e)) next(e); }
+});
+
 router.get('/:marketCode/local-stock/receipts/:key', authenticate, async (req,res,next)=>{
   try{
     requireReceiptActor(req);

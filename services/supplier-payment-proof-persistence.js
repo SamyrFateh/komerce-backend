@@ -7,7 +7,8 @@
  * @inputs        verified provider monetary evidence
  * @outputs       durable supplier payment proof reference
  * @depends       none
- * @used-by       future supplier payment reconciliation runtime
+ * @used-by       services/suppliers/cj-billing-history-reconciliation.js
+ * @used-by-note  future supplier payment reconciliation runtime
  * @db-read       supplier_execution_payment_proofs
  * @db-write      supplier_execution_payment_proofs, supplier_execution_payments, supplier_execution_events
  * @db-txn        caller_owned_transaction

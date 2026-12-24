@@ -32,10 +32,14 @@
       app.before(context);
       if (!state.boardOnly) state._context.market = marketRef;
     }
+    const shellMarket = query?.get('v44_scope');
     if (state.boardOnly) {
-      let board=state,market=step?marketRef:'ALL',query=step?orderRef:'',busy=false,denied=false,detail='',notice='';
+      document.body?.classList.add('hub-consultation');
+      const initialMarket = /^(ALL|[A-Z]{2})$/.test(shellMarket || '') ? shellMarket : 'ALL';
+      let board=state,market=step?marketRef:initialMarket,query=step?orderRef:'',busy=false,denied=false,detail='',notice='';
       const draw=()=>{
-        app.innerHTML=denied?'<section class="card"><h2>Consultation Hub indisponible</h2><p role="status">Accès refusé ou lecture impossible. Aucune ancienne donnée conservée.</p><button type="button" data-hub-consult-refresh>Relire le tableau</button></section>':window.V43HubViews.boardConsultation(board,market,query,{busy,detail,notice});
+        const scopeUnavailable=market!=='ALL'&&!board.markets.includes(market);
+        app.innerHTML=scopeUnavailable&&!denied?'<section class="card"><h2>Consultation Hub indisponible sur ce marché</h2><p role="status">Le marché sélectionné n’est pas projeté. Aucun autre marché affiché.</p><button type="button" data-hub-consult-refresh>Relire le tableau</button></section>':denied?'<section class="card"><h2>Consultation Hub indisponible</h2><p role="status">Accès refusé ou lecture impossible. Aucune ancienne donnée conservée.</p><button type="button" data-hub-consult-refresh>Relire le tableau</button></section>':window.V43HubViews.boardConsultation(board,market,query,{busy,detail,notice});
       };
       async function refresh(){
         if(busy)return;
@@ -44,7 +48,7 @@
           const next=await window.V43HubAdapter.boardConsultation(fetchJson);
           if(next.denied||!next.boardOnly)throw Error('Accès indisponible');
           board=next;denied=false;
-          if(market!=='ALL'&&!board.markets.includes(market)){market='ALL';detail='';}
+          if(market!=='ALL'&&!board.markets.includes(market)){detail='';}
           if(detail&&!board.rows.some(row=>row.market+'|'+row.reference===detail))detail='';
           notice='Tableau relu auprès du serveur.';
         }catch{board={markets:[],rows:[]};detail='';denied=true;}
@@ -52,7 +56,11 @@
       }
       app.addEventListener('change',event=>{
         if(denied||busy)return;
-        if(event.target.id==='hub-consultation-market')market=event.target.value;
+        if(event.target.id==='hub-consultation-market'){
+          const requested=event.target.value;
+          if(requested!=='ALL'&&!board.markets.includes(requested))return;
+          market=requested;
+        }
         else if(event.target.id==='hub-consultation-reference')query=event.target.value;
         else return;
         detail='';draw();

@@ -45,7 +45,7 @@ export async function initiateMobileMoneyPayment(orderReference, msisdn) {
   return apiPost('/api/payments/mobile-money/initiate', body, { retries: 0, timeoutMs: 12000 });
 }
 
-export async function refreshMobileMoneyPayment(transactionId) {
+async function refreshMobileMoneyPayment(transactionId) {
   if (!transactionId) throw new Error('Transaction Mobile Money requise');
   return apiPost(
     `/api/payments/mobile-money/transactions/${encodeURIComponent(transactionId)}/refresh`,

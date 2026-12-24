@@ -6,10 +6,11 @@
  * @criticality   medium
  * @inputs        raw_json_source_batch, import_profile_v1
  * @outputs       supplier_catalog_imports (batch), sourcing_candidates (staging), supplier_catalog_import_rejections
- * @depends       db.js, services/sourcing-certification.js, services/suppliers/connectors/json-connector.js
+ * @depends       db.js, services/sourcing-candidate-import-service.js, services/sourcing-certification.js, services/suppliers/connectors/json-connector.js
  * @used-by       services/suppliers/catalog-import-orchestrator.js (source_type=json), scripts/pilot-json-import.js
  * @db-read       none
- * @db-write      sourcing_candidates, supplier_catalog_import_rejections, supplier_catalog_imports
+ * @db-write      supplier_catalog_import_rejections, supplier_catalog_imports
+ * @db-write-via:sourcing-candidate-import-service sourcing_candidates
  * @db-txn        BEGIN au staging, jamais autour de l'INSERT du batch ni de l'UPDATE FAILED
  * @doctrine      docs/doctrine/PROPOSITION_TRANSACTION_IMPORT_CATALOGUE.md, docs/doctrine/DOCTRINE_INGESTION_CATALOGUE.md
  * @impact-areas  catalog, sourcing
@@ -44,6 +45,7 @@
 const crypto = require('crypto');
 const db = require('../../db');
 const jsonConnector = require('./connectors/json-connector');
+const { stageCandidateFromJsonImport } = require('../sourcing-candidate-import-service');
 const {
   SOURCING_CERTIFICATION_VERSION,
   reconcileSourcingCounts,
@@ -93,69 +95,7 @@ async function stageCandidate(client, importId, entry, state, profile) {
   // (ex. QUARANTINED_CURRENCY_POLICY) — même sémantique que le chemin legacy.
   const normalizedSourceContract = entry.contract ? JSON.stringify(entry.contract) : null;
 
-  await client.query(
-    `INSERT INTO sourcing_candidates (
-       import_id, supplier_name, supplier_product_id,
-       product_name, supplier_category, purchase_price, currency,
-       image_url, product_url, description, stock_available,
-       min_order_qty, supplier_delay_days, weight_kg,
-       data_sources, state, raw_payload, normalized_source_contract,
-       promotion_status, findings,
-       profile_id, profile_version, profile_hash,
-       source_sha256, source_row_sha256, connector_version, observed_at
-     ) VALUES (
-       $1, $2, $3,
-       $4, $5, $6, $7,
-       $8, $9, $10, $11,
-       $12, $13, $14,
-       $15::jsonb, $16, $17::jsonb, $18::jsonb,
-       $19, $20::jsonb,
-       $21, $22, $23,
-       $24, $25, $26, NOW()
-     )
-     ON CONFLICT (supplier_name, supplier_product_id)
-       WHERE supplier_product_id IS NOT NULL
-     DO UPDATE SET
-       import_id           = EXCLUDED.import_id,
-       product_name         = EXCLUDED.product_name,
-       supplier_category    = EXCLUDED.supplier_category,
-       purchase_price       = EXCLUDED.purchase_price,
-       currency             = EXCLUDED.currency,
-       image_url            = EXCLUDED.image_url,
-       product_url          = EXCLUDED.product_url,
-       description          = EXCLUDED.description,
-       stock_available      = EXCLUDED.stock_available,
-       min_order_qty        = EXCLUDED.min_order_qty,
-       supplier_delay_days  = EXCLUDED.supplier_delay_days,
-       weight_kg            = EXCLUDED.weight_kg,
-       raw_payload          = EXCLUDED.raw_payload,
-       normalized_source_contract = EXCLUDED.normalized_source_contract,
-       promotion_status     = EXCLUDED.promotion_status,
-       findings             = EXCLUDED.findings,
-       profile_id           = EXCLUDED.profile_id,
-       profile_version      = EXCLUDED.profile_version,
-       profile_hash         = EXCLUDED.profile_hash,
-       source_sha256        = EXCLUDED.source_sha256,
-       source_row_sha256    = EXCLUDED.source_row_sha256,
-       connector_version    = EXCLUDED.connector_version,
-       observed_at          = NOW(),
-       state                = EXCLUDED.state
-     -- ING-I5 : un candidat terminal reste un snapshot cohérent. On ne
-     -- conserve pas seulement son state tout en écrasant son contrat, son
-     -- batch et ses diagnostics par une observation plus récente.
-     WHERE sourcing_candidates.state NOT IN ('imported_to_catalog', 'rejected')
-     `,
-    [
-      importId, profile.supplier_name, entry.supplier_product_id,
-      c.product_name ?? null, c.supplier_category ?? null, c.purchase_price ?? null, c.currency ?? null,
-      c.image_url ?? null, c.product_url ?? null, c.description ?? null, c.stock_available ?? null,
-      c.min_order_qty ?? null, c.supplier_delay_days ?? null, c.weight_kg ?? null,
-      JSON.stringify({ source: 'json_connector' }), state, JSON.stringify(entry.raw_payload ?? null), normalizedSourceContract,
-      promotionStatus, JSON.stringify(findings),
-      profile.profile_id, profile.profile_version, profile.profile_hash || null,
-      profile.source_sha256 || null, entry.source_row_sha256 || null, profile.connector_version || null,
-    ]
-  );
+  await stageCandidateFromJsonImport(client, { importId, entry, contract: c, state, profile, normalizedSourceContract, promotionStatus, findings });
 }
 
 /**

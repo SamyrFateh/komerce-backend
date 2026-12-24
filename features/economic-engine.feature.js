@@ -72,6 +72,16 @@ module.exports = {
 
   // ── Perimetre fichiers ───────────────────────────────────────────────────
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/g13-staging-markets-econ-prices.yml',
+      '.github/workflows/pricing-floor-forecast-shadow.yml',
+      '.github/workflows/staging-economic-result-real-readonly.yml',
+      '.github/workflows/staging-g6-economic-fixture-reconcile.yml',
+      '.github/workflows/staging-rct1-engine.yml',
+      '.github/workflows/staging-rct1-preflight.yml',
+      '.github/workflows/staging-retire-rct1-products.yml',
+    ],
     utils: [
       'utils/eco-bridge.js',
       'utils/pricing-cache.js',
@@ -86,6 +96,7 @@ module.exports = {
       'services/economic-cost-commitment-service.js',
       'services/economic-cost-post-actual-service.js',
       'services/economic-cost-reference-service.js',
+      'services/economic-eco-journey.js',
       'services/economic-cost-write-authority.js',
       'services/pricing-apply.js',
       'services/cost-component-admin-service.js',
@@ -219,6 +230,14 @@ module.exports = {
       'dashboards/admin/js/views/EconomicFlowView.js',
     ],
     tests: [
+      'tests/unit/economic-cost-reference-service.test.js',
+      'tests/unit/economic-cost-post-actual-service.test.js',
+      'tests/unit/economic-cost-commitment-service.test.js',
+      'tests/unit/economic-cost-write-authority.test.js',
+      'tests/unit/economic-eco-journey.test.js',
+      'tests/unit/customs-unknown.test.js',
+      'tests/unit/financial-journal-projectors.test.js',
+      'tests/unit/financial-journal-reporting.test.js',
       'tests/integration/economic-cost-center-api-postgres.test.js',
       'tests/unit/economic-cost-center-read-model.test.js',
       'tests/unit/economic-cost-budget-service.test.js',
@@ -400,6 +419,7 @@ module.exports = {
       'economic_sku_rail_selection_events: RW!',
       'economic_structure_cost_events: RW!',
       'economic_group_period_closures: RW!',
+      'market_eco_step_validations: RW!',
       'economic_cost_centers: RW!',
       'economic_cost_families: RW!',
       'economic_cost_resources: RW!',
@@ -422,7 +442,7 @@ module.exports = {
       'local_stock_economic_lot_lines: RW!',
       'order_item_real_cost_allocations: RW!',  // OWNER (campagne WRITER-NOT-OWNER, 2026-08) — seul écrivain réel (via services/cost-allocation/*.js)
       'order_items: R',
-      'orders: RW',
+      'orders: R',               // W-via:order-mutation-service
       'parcel_items: R',
       'parcels: R',
       'price_history: W!',  // OWNER (campagne WRITER-NOT-OWNER, 2026-08)
@@ -457,6 +477,34 @@ module.exports = {
   },
   contract: {
     exposes: [
+      "POST /api/admin/costing/monthly-fixed/:yearMonth",
+      "GET /api/admin/costing/orders",
+      "POST /api/admin/costing/orders/:id/lock-purchase",
+      "GET /api/admin/costing/orders/:id/real-margin-shadow",
+      "GET /api/admin/costing/orders/:orderId",
+      "POST /api/admin/costing/orders/:orderId/manual-costs",
+      "POST /api/admin/costing/orders/:orderId/manual-costs/:costType/correct",
+      "POST /api/admin/costing/orders/:orderId/simulation-scope",
+      "POST /api/admin/costing/parcels/:id/allocate",
+      "GET /api/admin/costing/products",
+      "GET /api/admin/costing/products/margin-steering",
+      "GET /api/admin/costing/real-margin-shadow",
+      "POST /api/admin/costing/recalibration-apply",
+      "GET /api/admin/costing/recalibration-proposal",
+      "GET /api/admin/costing/relais",
+      "POST /api/admin/costing/shipments/:id/allocate",
+      "GET /api/admin/finance-config/fx-observations",
+      "POST /api/admin/finance-config/fx-observations",
+      "POST /api/admin/finance-config/fx-observations/:id/approve",
+      "POST /api/admin/workspaces/pricing/market/:marketCode/decision-policy/preview",
+      "GET /api/admin/workspaces/pricing/market/:marketCode/eco-journey",
+      "POST /api/admin/workspaces/pricing/market/:marketCode/eco-validations",
+      "GET /api/admin/workspaces/pricing/market/:marketCode/economic-p0-audit",
+      "POST /api/admin/workspaces/pricing/market/:marketCode/products/:productRef/forecast-preview",
+      "POST /api/admin/workspaces/pricing/market/:marketCode/products/:productRef/local-price/change-active",
+      "POST /api/admin/workspaces/pricing/market/:marketCode/products/:productRef/local-price/price-preview",
+      "POST /api/admin/workspaces/pricing/market/:marketCode/structure-charges",
+      "PATCH /api/admin/workspaces/pricing/market/:marketCode/structure-charges/:chargeId/description",
       'POST /api/pricing/recommend',
       'GET /api/admin/workspaces/pricing',
       'POST /api/admin/workspaces/pricing/simulate',
@@ -608,6 +656,7 @@ module.exports = {
       { fn: 'recordProductPriceChange', file: 'services/economic-price-audit-service.js' },
     ],
     consumes: [
+      'market-control-plane (economic-eco-journey lit getControlPlane pour la préparation ECO du marché, sans autorité d’activation)',
       'sourcing (lecture de pricing_global_access_grants, dont le writer admin est le service générique d autorités globales)',
       'local-stock (provenance LOCAL_STOCK : applicabilité de la chaîne import au CDR ; preuve: services/pricing-engine.js -> services/local-stock-service.js)',
       'refunds (dépendance data cross-feature observée et gouvernée par O5)',

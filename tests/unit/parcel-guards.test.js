@@ -93,12 +93,17 @@ describe('validateSplitItems', () => {
     expect(result.body.error).toMatch(/Robe A/);
   });
 
-  test('422 — % disponible insuffisant (1/5 = 20% < seuil 30%)', () => {
-    const available = [{ order_item_id: 'oi1', quantity: 1 }];
-    const result = validateSplitItems(available, allItems, 30);
+  test('409 — une ligne ne se coupe pas entre deux colis (contrainte SQL)', () => {
+    const result = validateSplitItems([{ order_item_id: 'oi1', quantity: 2 }], allItems, 30);
+    expect(result).toMatchObject({ ok: false, status: 409, body: { code: 'PARCEL_LINE_SPLIT_UNSUPPORTED', order_item_id: 'oi1' } });
+  });
+
+  test('422 — % disponible insuffisant (2/5 = 40% < seuil 50%)', () => {
+    const available = [{ order_item_id: 'oi2', quantity: 2 }];
+    const result = validateSplitItems(available, allItems, 50);
     expect(result.ok).toBe(false);
     expect(result.status).toBe(422);
-    expect(result.body.available_pct).toBeCloseTo(20, 1);
+    expect(result.body.available_pct).toBeCloseTo(40, 1);
   });
 });
 

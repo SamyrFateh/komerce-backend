@@ -35,6 +35,39 @@
     return node;
   }
 
+  // Recherche produit (nom, référence, SKU) : l'identifiant technique reste la valeur de la liste, jamais un texte à saisir.
+  function createProductPicker(doc,kit,search){
+    const query=kit.field({label:'Rechercher le produit',name:'product_search',required:false,placeholder:'Nom, référence ou SKU'});
+    query.type='search';query.autocomplete='off';
+    const product=kit.field({label:'Produit',name:'product_id',choices:[['','Recherchez puis choisissez un produit']]});
+    const sku=kit.field({label:'SKU',name:'sku_id',required:false,choices:[['','Non précisé']]});
+    const note=el(doc,'small','kmc-eco-hint','');note.setAttribute('role','status');product.parentNode?.append?.(note);
+    let found=[],run=0,timer=null;
+    const fill=(select,list)=>select.replaceChildren(...list.map(([v,t])=>{const o=el(doc,'option','',t);o.value=v;return o;}));
+    const skus=()=>{
+      const p=found.find(x=>x.id===product.value),list=p?.skus||[],term=query.value.trim().toUpperCase();
+      const describe=k=>[k.sku,...Object.values(k.options||{})].filter(Boolean).join(' · ');
+      fill(sku,[['',list.length>1?'Choisir un SKU (facultatif)':'Non précisé'],...list.map(k=>[k.id,describe(k)])]);
+      sku.value=(list.length===1?list[0]:list.find(k=>String(k.sku).toUpperCase()===term))?.id||'';
+    };
+    const load=async()=>{
+      const term=query.value.trim(),mine=++run;
+      if(term.length<2||typeof search!=='function')return;
+      note.textContent='Recherche…';
+      try{
+        const data=await search(term);if(mine!==run)return;
+        found=data.products||[];
+        fill(product,[['',found.length?'Choisir parmi '+found.length+' produit(s)':'Aucun produit actif trouvé'],...found.map(p=>[p.id,p.name+' · '+p.product_ref])]);
+        product.value=found.length===1?found[0].id:'';skus();
+        note.textContent=data.more?'Plus de 20 résultats : précisez la recherche.':'';
+      }catch(error){if(mine===run)note.textContent=error.message||'Recherche indisponible.';}
+    };
+    query.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(load,300);});
+    query.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);void load();}});
+    product.addEventListener('change',skus);
+    return {product,sku,load};
+  }
+
   // V7 consultation reads the persistent server model; no business math.
   function v7Money(value, currency = 'EUR') {
     if (typeof value !== 'string' || !(/^-?\d+(?:\.\d+)?$/).test(value)) return 'Non disponible';
@@ -115,6 +148,35 @@
       if(!list.length)return 'Aucun engagement enregistré';
       return list.map(k=>v7Money(k.remaining_native,k.currency)+(k.requires_reconciliation?' · correction à rapprocher':'')).join(' ; ');
     }
+    // Boutons explicites : ouvrent les formulaires natifs existants (aucun nouveau formulaire) ; le serveur reste l'autorité.
+    function openNative(kind){
+      const t=host.querySelector('[data-eco-open="'+kind+'"]');if(!t)return false;
+      for(let n=t;n&&n!==host;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;
+      if(typeof t.scrollIntoView==='function')t.scrollIntoView({block:'center'});
+      const f=t.querySelector('input,select,textarea,summary');if(f&&typeof f.focus==='function')f.focus();
+      return true;
+    }
+    function gestureBar(center){
+      const bar=el(doc,'div','kmc-eco-gestures');bar.dataset.ecoGestures='';
+      const msg=el(doc,'p','kmc-v7-coverage');msg.setAttribute('role','status');
+      const defs=[['center','+ Centre',false],['configure','Configurer',false],['family','+ Catégorie',true],['post','+ Poste',true],['budget','Saisir budget',true],['engagement','Saisir engagement',true],['charge','Saisir charge',true]];
+      for(const [kind,label,needsCenter] of defs){
+        const b=button(label,()=>{
+          msg.textContent='';
+          if(['budget','engagement','charge'].includes(kind)&&!host.querySelector('[data-eco-open="'+kind+'"]')){
+            const fam=families.find(f=>f.id===state.familyId)||families.find(f=>f.center_id===state.centerId);
+            const first=fam&&posts.find(p=>p.center_id===state.centerId&&p.family_id===fam.id);
+            if(!first){msg.textContent='Aucun poste dans ce centre : ajoutez d’abord un poste.';return;}
+            state.familyId=fam.id;state.postId=first.id;render();
+          }
+          if(!openNative(kind))msg.textContent=kind==='charge'?'Réel alimenté par la source propriétaire ou non autorisé : aucune saisie ici.':'Geste non disponible pour ce profil ou ce périmètre.';
+        },'kmc-v7-action kmc-eco-gesture');
+        b.dataset.ecoAction=kind;
+        if(needsCenter&&!center){b.disabled=true;b.title='Choisissez d’abord un centre.';}
+        bar.append(b);
+      }
+      bar.append(msg);return bar;
+    }
     function render(){
       host.replaceChildren();
       const center=centers.find(c=>c.id===state.centerId);
@@ -122,6 +184,7 @@
       heading.append(el(doc,'h3','',center?center.label:'Centres de coûts'),
         el(doc,'p','',model?.scope==='GROUP'?(model.referenceScope==='CENTRAL_ONLY'?(consolidated&&!center?'Groupe · références consolidées, couverture partielle · ':'Références centrales · consolidation des centres à rapprocher · '):'Centres groupe · ')+(model.periodStart||''):('Marché '+(model?.marketCode||'')+' · '+(model?.periodStart||''))));
       if(center)heading.append(button('Tous les centres',()=>{state.centerId=null;state.familyId=null;state.postId=null;render();}));
+      host.append(gestureBar(center));
       const total=!center&&consolidated?consolidated.totals:model;
       host.append(heading,metrics(center?center.budgetSummary:total?.budgetSummary,center?center.commitmentSummary:total?.commitmentSummary,center?center.structureEvidence:total?.structureEvidence,center?center.recordedBalance:total?.recordedBalance));
       if(center){
@@ -157,13 +220,12 @@
           :visible;
         for(const c of canonicalCards)cardFor(c,grid);
         if(!canonicalCards.length&&!analytical)grid.append(el(doc,'p','kmc-v7-empty','Aucun centre enregistré dans ce périmètre.'));
-        host.append(grid);
-        if(consolidated){
+        host.append(grid); if(analytical||consolidated){const additional=centers.filter(c=>c.id&&c.manuallyConfigured===true&&!canonicalCodes.has(c.code)&&(!state.onlyOverBudget||c.recordedBalance?.status==="RECORDED_OVER_BUDGET"));if(additional.length){const extra=el(doc,"div","kmc-v7-center-grid");host.append(el(doc,"h4","","Centres complémentaires configurés"),extra);for(const c of additional)cardFor(c,extra);}} if(consolidated){
           const u=consolidated.unclassified;
           host.append(el(doc,'h4','','À qualifier · groupe'),metrics(u?.budgetSummary,u?.commitmentSummary,u?.structureEvidence,u?.recordedBalance),el(doc,'p','kmc-v7-coverage','Faits non rattachés au référentiel V13. Charges non rapprochées : '+(u?.structureEvidence?.unmapped??'Non disponible')));
         }
         if(canCost(model,'reference')&&(typeof actions.initializeReferences==='function'||typeof actions.configureReference==='function')){
-          const config=el(doc,'details','kmc-v7-commitment');
+          const config=el(doc,'details','kmc-v7-commitment');config.dataset.ecoOpen='configure';
           config.append(el(doc,'summary','','Configurer les centres'));
           // Keep recovery available for incomplete references without promoting it above the cockpit.
           if(typeof actions.initializeReferences==='function'){
@@ -172,7 +234,7 @@
               initialize.disabled=true;
               try{await actions.initializeReferences();}catch(e){feedback.textContent=e.message||'Initialisation refusée.';}finally{initialize.disabled=false;}
             });
-            config.append(initialize,feedback);
+            initialize.dataset.ecoInitialize='';config.append(initialize,feedback);
           }
           if(typeof actions.configureReference==='function')config.append(createV7ReferenceForm(doc,model,null,'CENTER',actions));
           host.append(config);
@@ -191,7 +253,7 @@
       }
       host.append(selectors);
       if(canCost(model,'reference')&&typeof actions.configureReference==='function'){
-        const config=el(doc,'details','kmc-v7-commitment');
+        const config=el(doc,'details','kmc-v7-commitment');config.dataset.ecoOpen='configure';
         config.append(el(doc,'summary','','Configurer ce centre'));
         for(const kind of ['FAMILY','RESOURCE','RESPONSIBLE'])config.append(createV7ReferenceForm(doc,model,center,kind,actions));
         host.append(config);
@@ -234,141 +296,149 @@
     render();return host;
   }
 
+  // Kit unique des formulaires économiques internes : champ (libellé métier + unité), valeur actuelle distincte de la valeur
+  // proposée, motif contextualisé, clé d'idempotence et action/retour homogènes. Aucune règle métier ici : le serveur tranche.
+  const ECO_INVALID = Symbol('eco-form-invalid');
+  function createEcoForm(doc,{title=null,submitLabel,okMessage=null,category=null}){
+    const form=el(doc,'form','kmc-v7-budget-form kmc-eco-form');
+    form.dataset.ecoForm='';
+    if(category)form.dataset.ecoCategory=category;
+    if(title)form.append(el(doc,'h4','',title));
+    const submit=el(doc,'button','kmc-v7-action',submitLabel),feedback=el(doc,'p','kmc-v7-coverage');
+    submit.type='submit';feedback.setAttribute('role','status');
+    function field({label,unit=null,name,choices=null,value='',current=null,hint=null,required=true,readOnly=false,maxLength=null,placeholder=''}){
+      const wrap=el(doc,'label','kmc-filter-field',label+(unit?' ('+unit+')':'')),input=el(doc,choices?'select':'input','kmc-filter-control');
+      input.name=name;input.required=required;
+      if(choices){for(const [v,t] of choices){const option=el(doc,'option','',t);option.value=v;input.append(option);}input.value=value!==''?value:choices[0][0];}
+      else{input.value=value;input.placeholder=placeholder;input.readOnly=readOnly;if(maxLength)input.maxLength=maxLength;}
+      wrap.append(input);
+      if(current!=null)wrap.append(el(doc,'small','kmc-eco-current','Valeur actuelle : '+current));
+      if(hint)wrap.append(el(doc,'small','kmc-eco-hint',hint));
+      form.append(wrap);return input;
+    }
+    const reason=context=>field({label:'Motif',name:'reason',hint:context,placeholder:'Justification (3 caractères minimum)'});
+    let key=null,fingerprint=null,busy=false;
+    // Même demande = même clé ; toute modification du corps régénère la clé.
+    function requestKey(body){
+      const next=JSON.stringify(body);if(next!==fingerprint){key=null;fingerprint=next;}
+      if(!key){if(typeof globalThis.crypto?.randomUUID!=='function')return null;key=globalThis.crypto.randomUUID();}
+      return key;
+    }
+    const invalid=message=>{feedback.textContent=message;return ECO_INVALID;};
+    function onSubmit(handler){
+      form.addEventListener('submit',async e=>{
+        e.preventDefault();if(busy)return;
+        busy=true;submit.disabled=true;
+        try{const result=await handler();if(result!==ECO_INVALID&&okMessage)feedback.textContent=okMessage;}
+        catch(error){feedback.textContent=error.message||'Opération refusée.';}
+        finally{busy=false;submit.disabled=false;}
+      });
+    }
+    return {form,field,reason,requestKey,invalid,onSubmit,finish(){form.append(submit,feedback);return form;}};
+  }
+
+  // V7 consultation reads the persistent server model; no business math.
   function createV7ReferenceForm(doc,model,center,kind,actions){
     const labels={CENTER:'Ajouter un centre',FAMILY:'Ajouter une famille',RESOURCE:'Ajouter une ressource',RESPONSIBLE:'Affecter le responsable'};
-    const details=el(doc,'details','kmc-v7-commitment'),form=el(doc,'form','kmc-v7-budget-form');
-    details.append(el(doc,'summary','',labels[kind]),form);
-    function field(label,name,choices){
-      const wrap=el(doc,'label','kmc-filter-field',label),input=el(doc,choices?'select':'input','kmc-filter-control');
-      input.name=name;input.required=true;
-      if(choices){for(const [v,t] of choices){const option=el(doc,'option','',t);option.value=v;input.append(option);}input.value=choices[0][0];}
-      wrap.append(input);form.append(wrap);return input;
-    }
+    const details=el(doc,'details','kmc-v7-commitment');
+    const kit=createEcoForm(doc,{submitLabel:'Enregistrer',category:{CENTER:'CENTRE',FAMILY:'REFERENCE',RESOURCE:'REFERENCE',RESPONSIBLE:'AFFECTATION'}[kind]});
+    details.dataset.ecoOpen=kind==='CENTER'?'center':kind==='FAMILY'?'family':kind.toLowerCase();
+    details.append(el(doc,'summary','',labels[kind]),kit.form);
+    const noun={CENTER:'du centre',FAMILY:'de la famille',RESOURCE:'de la ressource',RESPONSIBLE:'du centre'}[kind];
     const fields={};
     if(kind==='RESPONSIBLE'){
-      fields.responsibleUserId=field('Responsable','responsibleUserId',[['','Non affecté'],...(model.responsibleCandidates||[]).map(u=>[u.id,u.label||'Responsable'])]);
-      fields.responsibleUserId.required=false;fields.responsibleUserId.value=center.responsible_user_id||'';
+      const candidates=model.responsibleCandidates||[];
+      const holder=candidates.find(u=>u.id===center.responsible_user_id);
+      fields.responsibleUserId=kit.field({label:'Responsable du centre',name:'responsibleUserId',required:false,
+        choices:[['','Non affecté'],...candidates.map(u=>[u.id,u.label||'Responsable'])],value:center.responsible_user_id||'',
+        current:center.responsible_user_id?(holder?.label||'Responsable affecté'):'Non affecté',hint:'Un poste métier = un responsable.'});
     }else{
-      fields.code=field('Code','code');fields.label=field('Libellé','label');
-      if(kind==='RESOURCE')fields.resourceKind=field('Nature','resourceKind');
+      fields.code=kit.field({label:'Code',name:'code',hint:'Majuscules, chiffres et _ ; commence par une lettre.',placeholder:'EX_CODE'});
+      fields.label=kit.field({label:'Libellé',name:'label'});
+      if(kind==='RESOURCE')fields.resourceKind=kit.field({label:'Nature de la ressource',name:'resourceKind'});
     }
-    fields.reason=field('Motif','reason');
-    const submit=el(doc,'button','kmc-v7-action','Enregistrer'),feedback=el(doc,'p','kmc-v7-coverage');
-    submit.type='submit';feedback.setAttribute('role','status');form.append(submit,feedback);
-    let busy=false;
-    form.addEventListener('submit',async e=>{
-      e.preventDefault();if(busy)return;
+    fields.reason=kit.reason('Motif '+noun+(center?.label?' « '+center.label+' »':'')+'.');
+    kit.finish();
+    kit.onSubmit(async()=>{
       const body={kind,centerId:center?.id||null,reason:fields.reason.value.trim()};
       if(kind==='RESPONSIBLE'){
         body.responsibleUserId=fields.responsibleUserId.value||null;body.expectedResponsibleUserId=center.responsible_user_id||null;
       }else{
         body.code=fields.code.value.trim().toUpperCase();body.label=fields.label.value.trim();
         if(kind==='RESOURCE')body.resourceKind=fields.resourceKind.value.trim();
-        if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(body.code)||!body.label||(kind==='RESOURCE'&&!body.resourceKind)){feedback.textContent='Référence invalide.';return;}
+        if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(body.code)||!body.label||(kind==='RESOURCE'&&!body.resourceKind))return kit.invalid('Référence invalide.');
       }
-      if(body.reason.length<3){feedback.textContent='Motif obligatoire.';return;}
-      busy=true;submit.disabled=true;
-      try{await actions.configureReference(body);}catch(error){feedback.textContent=error.message||'Opération refusée.';}finally{busy=false;submit.disabled=false;}
+      if(body.reason.length<3)return kit.invalid('Motif obligatoire.');
+      await actions.configureReference(body);
     });
     return details;
   }
 
   function createV7PostForm(doc,model,family,resources,actions){
-    const details=el(doc,'details','kmc-v7-commitment'),form=el(doc,'form','kmc-v7-budget-form');
-    details.append(el(doc,'summary','','Ajouter un poste'),form);
-    function field(label,name,choices){
-      const wrap=el(doc,'label','kmc-filter-field',label),input=el(doc,choices?'select':'input','kmc-filter-control');
-      input.name=name;input.required=true;
-      if(choices)for(const [value,title] of choices){const option=el(doc,'option','',title);option.value=value;input.append(option);}
-      if(choices)input.value=choices[0][0];
-      wrap.append(input);form.append(wrap);return input;
-    }
-    const label=field('Libellé','label'),code=field('Code','code'),nature=field('Nature','economicNature',[['FIXED','Fixe'],['VARIABLE','Variable'],['MIXED','Mixte']]);
-    const perimeter=field('Attribution','allocationPerimeter',model.scope==='GROUP'?[['MUTUALIZED','Mutualisé'],['DIRECT','Direct']]:[['DIRECT','Direct'],['MUTUALIZED','Mutualisé']]);
-    const basis=field('Clé d’imputation','allocationBasis');
-    const source=field('Source du réel','source',[['CANONICAL_SOURCE','Source métier propriétaire (pas de ressaisie)'],['STRUCTURE','Journal des charges de structure']]);
-    const resource=field('Ressource','resourceId',[['','Non renseignée'],...resources.map(r=>[r.id,r.label])]);resource.required=false;
-    const reason=field('Motif','reason'),submit=el(doc,'button','kmc-v7-action','Créer le poste'),feedback=el(doc,'p','kmc-v7-coverage');
-    submit.type='submit';feedback.setAttribute('role','status');form.append(submit,feedback);
-    let busy=false;
-    form.addEventListener('submit',async e=>{
-      e.preventDefault();if(busy)return;
+    const details=el(doc,'details','kmc-v7-commitment');
+    const kit=createEcoForm(doc,{submitLabel:'Créer le poste',okMessage:'Poste créé.',category:'IMPUTATION'});
+    details.dataset.ecoOpen='post';
+    details.append(el(doc,'summary','','Ajouter un poste'),kit.form);
+    const group=model.scope==='GROUP';
+    const label=kit.field({label:'Libellé du poste',name:'label'}),code=kit.field({label:'Code',name:'code',hint:'Majuscules, chiffres et _.'});
+    const nature=kit.field({label:'Nature',name:'economicNature',choices:[['FIXED','Fixe'],['VARIABLE','Variable'],['MIXED','Mixte']]});
+    const perimeter=kit.field({label:'Attribution',name:'allocationPerimeter',choices:group?[['MUTUALIZED','Mutualisé'],['DIRECT','Direct']]:[['DIRECT','Direct'],['MUTUALIZED','Mutualisé']]});
+    const basis=kit.field({label:'Clé d’imputation',name:'allocationBasis',hint:'Base de répartition de la charge (ex. commandes, kg).'});
+    const source=kit.field({label:'Source du réel',name:'source',choices:[['CANONICAL_SOURCE','Source métier propriétaire (pas de ressaisie)'],['STRUCTURE','Journal des charges de structure']]});
+    const resource=kit.field({label:'Ressource',name:'resourceId',required:false,choices:[['','Non renseignée'],...resources.map(r=>[r.id,r.label])]});
+    const reason=kit.reason('Motif de la création dans la famille « '+(family.label||'')+' ».');
+    kit.finish();
+    kit.onSubmit(async()=>{
       const body={label:label.value.trim(),code:code.value.trim().toUpperCase(),economicNature:nature.value,allocationPerimeter:perimeter.value,allocationBasis:basis.value.trim(),source:source.value,resourceId:resource.value||null,reason:reason.value.trim()};
-      if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(body.code)||body.label.length<3||!body.allocationBasis||body.reason.length<3){feedback.textContent='Libellé, code, clé ou motif invalide.';return;}
-      if(body.source==='STRUCTURE'&&(body.economicNature!=='FIXED'||body.allocationPerimeter!==(model.scope==='GROUP'?'MUTUALIZED':'DIRECT'))){feedback.textContent='La structure doit être fixe et respecter le périmètre du centre.';return;}
-      busy=true;submit.disabled=true;
-      try{await actions.createPost(family.id,body);feedback.textContent='Poste créé.';}catch(error){feedback.textContent=error.message||'Création refusée.';}finally{busy=false;submit.disabled=false;}
+      if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(body.code)||body.label.length<3||!body.allocationBasis||body.reason.length<3)return kit.invalid('Libellé, code, clé ou motif invalide.');
+      if(body.source==='STRUCTURE'&&(body.economicNature!=='FIXED'||body.allocationPerimeter!==(group?'MUTUALIZED':'DIRECT')))return kit.invalid('La structure doit être fixe et respecter le périmètre du centre.');
+      await actions.createPost(family.id,body);
     });
     return details;
   }
 
   function createV7BudgetForm(doc,model,post,actions){
-    const form=el(doc,'form','kmc-v7-budget-form');
-    const heading=el(doc,'h4','','Réviser le budget du poste');
-    const field=(label,name,value,placeholder)=>{
-      const wrap=el(doc,'label','kmc-filter-field',label);
-      const input=el(doc,'input','kmc-filter-control');input.name=name;input.value=value;input.placeholder=placeholder;input.required=true;
-      wrap.append(input);form.append(wrap);return input;
-    };
-    form.append(heading);
-    // Keep integer amounts intact; strip only insignificant fractional zeros.
     const native=post.budget?.native||'';
-    const amount=field('Montant natif','amountNative',native.includes('.')?native.replace(/0+$/,'').replace(/\.$/,''):native,'0.00');
-    const currency=field('Devise ISO','currency',post.budget?.currency||'EUR','EUR');currency.maxLength=3;
-    const reason=field('Motif de la révision','reason','','Justification');
-    const submit=el(doc,'button','kmc-v7-action','Valider le budget');submit.type='submit';
-    const feedback=el(doc,'p','kmc-v7-coverage');feedback.setAttribute('role','status');
-    form.append(submit,feedback);
-    let key=null,fingerprint=null,busy=false;
-    form.addEventListener('submit',async event=>{
-      event.preventDefault();if(busy)return;
+    const clean=native.includes('.')?native.replace(/0+$/,'').replace(/\.$/,''):native;
+    const currentCurrency=post.budget?.currency||'EUR';
+    const kit=createEcoForm(doc,{title:'Réviser le budget du poste',submitLabel:'Valider le budget',okMessage:'Budget enregistré.',category:'BUDGET'});
+    const amount=kit.field({label:'Montant proposé',unit:'montant natif',name:'amountNative',value:clean,placeholder:'0.00',
+      current:post.budget?clean+' '+currentCurrency+' (révision '+(post.budget.revision||0)+')':'Aucun budget enregistré',hint:'Budget de la période '+model.periodStart+'.'});
+    const currency=kit.field({label:'Devise',unit:'code ISO 4217',name:'currency',value:currentCurrency,placeholder:'EUR',maxLength:3});
+    kit.form.dataset.ecoOpen='budget';
+    const reason=kit.reason('Motif de la révision du poste « '+(post.label||'')+' » pour '+model.periodStart+'.');
+    kit.finish();
+    kit.onSubmit(async()=>{
       const body={periodStart:model.periodStart,expectedRevision:post.budget?.revision||0,currency:currency.value.trim().toUpperCase(),amountNative:amount.value.trim().replace(',','.'),reason:reason.value.trim()};
-      if(!/^(0|[1-9][0-9]{0,13})(\.[0-9]{1,4})?$/.test(body.amountNative)||!/^[A-Z]{3}$/.test(body.currency)||body.reason.length<3){feedback.textContent='Montant, devise ou motif invalide.';return;}
-      const nextFingerprint=JSON.stringify(body);
-      if(fingerprint!==nextFingerprint){key=null;fingerprint=nextFingerprint;}
-      if(!key){if(typeof globalThis.crypto?.randomUUID!=='function'){feedback.textContent='Identifiant de requête indisponible.';return;}key=globalThis.crypto.randomUUID();}
-      busy=true;submit.disabled=true;
-      try{await actions.reviseBudget(post.id,{...body,requestKey:key});feedback.textContent='Budget enregistré.';}
-      catch(error){feedback.textContent=error.message||'Révision refusée.';}
-      finally{busy=false;submit.disabled=false;}
+      if(!/^(0|[1-9][0-9]{0,13})(\.[0-9]{1,4})?$/.test(body.amountNative)||!/^[A-Z]{3}$/.test(body.currency)||body.reason.length<3)return kit.invalid('Montant, devise ou motif invalide.');
+      const requestKey=kit.requestKey(body);if(!requestKey)return kit.invalid('Identifiant de requête indisponible.');
+      await actions.reviseBudget(post.id,{...body,requestKey});
     });
-    return form;
+    return kit.form;
   }
 
   function createV7CommitmentForms(doc,model,post,actions){
     const section=el(doc,'section','kmc-v7-commitment-actions');
     function operation(label,submitLabel,defaults,run,choices){
-      const form=el(doc,'form','kmc-v7-budget-form');
-      form.append(el(doc,'h4','',label));
-      function field(label,name,value,readOnly=false){
-        const wrap=el(doc,'label','kmc-filter-field',label),input=el(doc,'input','kmc-filter-control');
-        input.name=name;input.value=value;input.required=true;input.readOnly=readOnly;wrap.append(input);form.append(wrap);return input;
-      }
-      const amount=field('Montant natif','amountNative',''),currency=field('Devise ISO','currency',defaults.currency||'EUR',Boolean(defaults.fixedCurrency));
-      currency.maxLength=3;
-      const evidence=field('Référence du justificatif','evidenceRef','');
+      const kit=createEcoForm(doc,{title:label,submitLabel,okMessage:'Opération enregistrée.',category:label==='Charge constatée'?'CHARGE':'ENGAGEMENT'});
+      if(label==='Charge constatée')kit.form.dataset.ecoOpen='charge';else if(label==='Nouvel engagement')kit.form.dataset.ecoOpen='engagement';
+      const amount=kit.field({label:'Montant',unit:'montant natif',name:'amountNative',hint:defaults.remaining?'Reste disponible : '+defaults.remaining+'.':null});
+      const currency=kit.field({label:'Devise',unit:'code ISO 4217',name:'currency',value:defaults.currency||'EUR',readOnly:Boolean(defaults.fixedCurrency),maxLength:3});
+      const evidence=kit.field({label:'Référence du justificatif',name:'evidenceRef',hint:'Facture, bon ou décision qui justifie l’opération.'});
       let fact=null;
       if(choices){
-        const wrap=el(doc,'label','kmc-filter-field','Charge constatée à rapprocher');
-        fact=el(doc,'select','kmc-filter-control');fact.required=true;fact.name='structureEventId';
-        const empty=el(doc,'option','','Choisir une charge');empty.value='';fact.append(empty);
-        for(const row of choices){const option=el(doc,'option','',(row.evidenceRef||'Fait canonique')+' · '+v7Money(row.remainingNative,row.currency));option.value=row.id;fact.append(option);}
-        fact.value='';wrap.append(fact);form.append(wrap);
+        fact=kit.field({label:'Charge constatée à rapprocher',name:'structureEventId',
+          choices:[['','Choisir une charge'],...choices.map(row=>[row.id,(row.evidenceRef||'Fait canonique')+' · '+v7Money(row.remainingNative,row.currency)])],value:''});
       }
-      const submit=el(doc,'button','kmc-v7-action',submitLabel);submit.type='submit';
-      const feedback=el(doc,'p','kmc-v7-coverage');feedback.setAttribute('role','status');form.append(submit,feedback);
-      let key=null,fingerprint=null,busy=false;
-      form.addEventListener('submit',async e=>{
-        e.preventDefault();if(busy)return;
+      kit.finish();
+      kit.onSubmit(async()=>{
         const body={periodStart:model.periodStart,amountNative:amount.value.trim().replace(',','.'),currency:currency.value.trim().toUpperCase(),evidenceRef:evidence.value.trim()};
         if(fact)body.structureEventId=fact.value;
-        if(!/^(0|[1-9][0-9]{0,13})(\.[0-9]{1,4})?$/.test(body.amountNative)||!/[1-9]/.test(body.amountNative)||!/^[A-Z]{3}$/.test(body.currency)||body.evidenceRef.length<3||(fact&&!choices.some(f=>f.id===body.structureEventId))){feedback.textContent='Montant ou justificatif invalide.';return;}
-        const next=JSON.stringify(body);if(next!==fingerprint){key=null;fingerprint=next;}
-        if(!key){if(typeof globalThis.crypto?.randomUUID!=='function'){feedback.textContent='Identifiant de requête indisponible.';return;}key=globalThis.crypto.randomUUID();}
-        busy=true;submit.disabled=true;
-        try{await run({...body,requestKey:key});feedback.textContent='Opération enregistrée.';}catch(error){feedback.textContent=error.message||'Opération refusée.';}finally{busy=false;submit.disabled=false;}
+        if(!/^(0|[1-9][0-9]{0,13})(\.[0-9]{1,4})?$/.test(body.amountNative)||!/[1-9]/.test(body.amountNative)||!/^[A-Z]{3}$/.test(body.currency)||body.evidenceRef.length<3||(fact&&!choices.some(f=>f.id===body.structureEventId)))return kit.invalid('Montant ou justificatif invalide.');
+        const requestKey=kit.requestKey(body);if(!requestKey)return kit.invalid('Identifiant de requête indisponible.');
+        await run({...body,requestKey});
       });
-      return form;
+      return kit.form;
     }
     if(canCost(model,'actual')&&post.acceptsStructureActual===true&&typeof actions.recordActual==='function'){
       section.append(operation('Charge constatée','Enregistrer la charge',{currency:post.budget?.currency},({requestKey,...body})=>actions.recordActual(post.id,body)));
@@ -383,9 +453,10 @@
       const block=el(doc,'details','kmc-v7-commitment');
       block.append(el(doc,'summary','',(k.evidence_ref||'Engagement')+' · reste '+v7Money(k.remaining_native,k.currency)));
       if(k.requires_reconciliation)block.append(el(doc,'p','kmc-v7-coverage','Correction à rapprocher avant consommation.'));
-      block.append(operation('Libérer une partie','Libérer',{currency:k.currency,fixedCurrency:true},({currency,...body})=>actions.moveCommitment(k.id,{...body,kind:'RELEASE'})));
+      const remaining=v7Money(k.remaining_native,k.currency);
+      block.append(operation('Libérer une partie','Libérer',{currency:k.currency,fixedCurrency:true,remaining},({currency,...body})=>actions.moveCommitment(k.id,{...body,kind:'RELEASE'})));
       const facts=(post.eligibleStructureFacts||[]).filter(f=>f.currency===k.currency);
-      if(canCost(model,'consume')&&!k.requires_reconciliation&&facts.length)block.append(operation('Rapprocher une charge existante','Consommer l’engagement',{currency:k.currency,fixedCurrency:true},({currency,...body})=>actions.moveCommitment(k.id,{...body,kind:'CONSUME_STRUCTURE'}),facts));
+      if(canCost(model,'consume')&&!k.requires_reconciliation&&facts.length)block.append(operation('Rapprocher une charge existante','Consommer l’engagement',{currency:k.currency,fixedCurrency:true,remaining},({currency,...body})=>actions.moveCommitment(k.id,{...body,kind:'CONSUME_STRUCTURE'}),facts));
       section.append(block);
     }
     return section;
@@ -538,36 +609,29 @@
           detail.replaceChildren();
           const receipt=data.receipts.find(row=>row.receipt_id===select.value);
           if(!receipt)return;
-          const input=(name,placeholder,type='text')=>{const node=el(doc,'input');node.name=name;node.placeholder=placeholder;node.type=type;node.required=true;node.setAttribute('aria-label',placeholder);return node;};
-          const form=el(doc,'form','kmc-team-invite');
-          const submit=el(doc,'button','kmc-workspace-action',receipt.closed_at?'Rattacher la vente attestée':'Clôturer le coût d’achat du lot');
-          submit.type='submit';
-          const feedback=el(doc,'p','kmc-v7-coverage');
+          const kit=createEcoForm(doc,{submitLabel:receipt.closed_at?'Rattacher la vente attestée':'Clôturer le coût d’achat du lot',category:'CIRCUIT_LOCAL'});
+          const input=(name,label,{unit=null,type='text',hint=null,min=null,step=null}={})=>{const node=kit.field({label,unit,name,hint});node.type=type;if(min!=null)node.min=min;if(step!=null)node.step=step;return node;};
           let body;
           if(!receipt.closed_at){
-            const amount=input('purchase_total_kmf','Montant total réellement réglé (KMF)','number');amount.min='0';amount.step='0.01';
+            const amount=input('purchase_total_kmf','Montant total réellement réglé',{unit:'KMF',type:'number',min:'0',step:'0.01',hint:'Coût d’achat local réel ; aucun coût d’import ni de transport international.'});
             const proof=input('payment_proof_ref','Référence justificatif du règlement');
-            form.append(amount,proof);
             body=()=>({purchase_total_kmf:amount.value,payment_proof_ref:proof.value});
           }else{
             detail.append(el(doc,'p','kmc-v7-coverage','Achat clôturé : '+receipt.purchase_total_kmf+' KMF. Rattacher uniquement une vente dont le lot est attesté.'));
-            const sale=el(doc,'select');sale.required=true;sale.setAttribute('aria-label','Vente du SKU');
+            const saleWrap=el(doc,'label','kmc-filter-field','Vente du SKU');
+            const sale=el(doc,'select','kmc-filter-control');sale.required=true;
             for(const row of data.sales.filter(row=>row.sku_id===receipt.sku_id && Date.parse(row.sold_at)>=Date.parse(receipt.received_at))){
               const option=el(doc,'option','',row.order_reference+' · '+row.remaining_quantity+' unité(s) à rattacher');option.value=row.order_item_id;sale.append(option);
             }
+            saleWrap.append(sale);kit.form.append(saleWrap);
+            const qty=input('quantity','Quantité attestée de ce lot',{unit:'unités',type:'number',min:'1',step:'1'});
             const proof=input('lot_proof_ref','Justificatif du rattachement physique');
-            const qty=input('quantity','Quantité attestée de ce lot','number');qty.min='1';qty.step='1';
             const setMax=()=>{const row=data.sales.find(row=>row.order_item_id===sale.value);qty.max=String(Math.min(Number(receipt.quantity)-Number(receipt.linked_quantity),Number(row?.remaining_quantity||0)));};
             sale.addEventListener('change',setMax);setMax();
-            form.append(sale,qty,proof);
             body=()=>({order_item_id:sale.value,quantity:Number(qty.value),lot_proof_ref:proof.value});
           }
-          form.append(submit,feedback);
-          form.addEventListener('submit',async event=>{
-            event.preventDefault();submit.disabled=true;
-            try{await actions.writeLocalLot(receipt.receipt_id,receipt.closed_at?'link':'close',body());await refresh();}
-            catch(error){feedback.textContent=error.message||'Rapprochement refusé.';submit.disabled=false;}
-          });
+          const form=kit.finish();
+          kit.onSubmit(async()=>{await actions.writeLocalLot(receipt.receipt_id,receipt.closed_at?'link':'close',body());await refresh();});
           detail.append(form);
         });
       } catch(error){out.textContent=error.message||'Lots indisponibles.';}
@@ -713,7 +777,7 @@
   // Exclusive three-tab contract: one server snapshot for all views.
   // V13 overview is a read-only projection of the same scoped period response.
   // Never synthesize a complete result, currency conversion or coverage here.
-  function createV13Overview(doc,model,navigate){
+  function createV13Overview(doc,model,navigate,opts){
     const host=el(doc,'section','kmc-v7-centers kmc-v13-overview');
     const data=model?.profitability;
     const result=data?.groupPeriodResult||data?.marketPeriodResult;
@@ -731,6 +795,13 @@
       button.addEventListener('click',()=>navigate?.('profit'));kpis.append(button);
     }
     host.append(kpis);
+    if(opts&&opts.compact){
+      // Synthese compacte : le detail (formation du resultat, couverture, activite) reste dans les onglets.
+      const more=el(doc,'div','kmc-eco-overview-links');
+      more.append(link('Comprendre le résultat','profit'),link('Consulter les rapprochements','activity'),link('Consulter les centres de coûts','centers'));
+      host.append(more);
+      return host;
+    }
     const grid=el(doc,'div','kmc-v13-two'),formation=el(doc,'article','kmc-v6-panel'),coverage=el(doc,'article','kmc-v6-panel');
     formation.append(el(doc,'h4','','Comment se forme le résultat ?'));
     for(const [label,key] of [['Ventes reconnues','netSales'],['Coûts variables','variableCost'],['Contribution','contribution'],['Charges fixes','structure'],['Résultat','result']]){
@@ -858,7 +929,236 @@
     return refresh();
   }
 
+  // Progression ECO.01→12 : projection de la lecture serveur, aucun calcul économique ici.
+  const ECO_VALIDATION_KEY={'ECO.03':'charges','ECO.04':'coefficient','ECO.05':'floor','ECO.06':'margin','ECO.07':'simulation'};
+  const ECO_VALIDATION_CATEGORY={'ECO.03':'CHARGE_VALIDATION','ECO.04':'COEFFICIENT','ECO.05':'PLANCHER','ECO.06':'MARGE','ECO.07':'SIMULATION'};
+  // Validation préparatoire (ECO.03-07) : indépendante de l'approbation ECO.08 ; le serveur refuse si le fait observé manque.
+  function createEcoValidationForm(doc,step,evidence,actions,reload,{open=false}={}){
+    const details=el(doc,'details','kmc-v7-commitment');
+    details.open=open;
+    const kit=createEcoForm(doc,{submitLabel:'Valider cette étape',okMessage:'Validation préparatoire enregistrée.',category:ECO_VALIDATION_CATEGORY[step.id]});
+    details.append(el(doc,'summary','',(step.status==='TODO'?'Valider ':'Renouveler la validation ')+step.id),kit.form);
+    const observed=step.id==='ECO.03'&&evidence?'Observé : '+evidence.budgeted_posts+' poste(s) budgété(s) sur '+evidence.posts+'.':null;
+    const p=step.proof,held=p?(p.source==='PREPARATION'?'validée le '+String(p.recorded_at||'').slice(0,10)+(p.evidence_ref?' · preuve '+p.evidence_ref:''):'portée par la politique en vigueur'):'aucune validation enregistrée';
+    const why=kit.field({label:'Justification de la validation',name:'justification',current:held,placeholder:'10 caractères minimum',hint:'Ce que le responsable marché a vérifié pour « '+step.label+' ».'+(observed?' '+observed:'')});
+    const ref=kit.field({label:'Référence de preuve',name:'evidence_ref',placeholder:'revue://…',hint:'Document ou décision qui atteste la vérification.'});
+    kit.finish();
+    kit.onSubmit(async()=>{
+      const body={step:ECO_VALIDATION_KEY[step.id],justification:why.value.trim(),evidence_ref:ref.value.trim()};
+      if(body.justification.length<10||body.evidence_ref.length<3)return kit.invalid('Justification (10 caractères) et preuve requises.');
+      await actions.recordEcoValidation(body);
+      if(typeof reload==='function')reload();
+    });
+    return details;
+  }
+
+  // Offre locale (responsable marché) : réception déclarée, publication, suspension, réactivation ; le serveur reste l'autorité (local_offer.manage).
+  function createLocalOfferPanel(doc,actions){
+    const panel=el(doc,'section','kmc-v6-panel kmc-local-offer');
+    panel.dataset.localOffer='';
+    panel.append(el(doc,'h4','','Offre locale du marché'));
+    const body=el(doc,'div','');panel.append(body);
+    body.append(el(doc,'p','kmc-v7-coverage','Lecture de l’offre locale…'));
+    const load=()=>Promise.resolve().then(()=>actions.loadLocalOffer()).then(data=>{
+      const rows=el(doc,'ul','kmc-local-offer-rows');
+      for(const row of data.stock||[]){
+        const li=el(doc,'li','');li.dataset.localOfferRow=row.product_id;
+        const enabled=row.commercial_exposure==='ENABLED';
+        li.append(el(doc,'strong','',row.name||row.product_id),el(doc,'span','',' · '+row.qty_physical+' unité(s) · origine : stock local · '+(enabled?'publié':'non publié')));
+        if(data.can_manage){
+          const b=el(doc,'button','kmc-v7-action',enabled?'Suspendre':'Publier');b.type='button';b.dataset.localOfferToggle=enabled?'DISABLED':'ENABLED';
+          b.addEventListener('click',async()=>{b.disabled=true;try{await actions.setLocalExposure(row.product_id,enabled?'DISABLED':'ENABLED');await load();}catch(e){li.append(el(doc,'small','kmc-v7-coverage',e.message||'Opération refusée.'));b.disabled=false;}});
+          li.append(b);
+        }
+        rows.append(li);
+      }
+      const children=[el(doc,'p','kmc-v7-coverage',(data.stock||[]).length?'Les offres locales cohabitent avec l’import ; l’origine reste visible.':'Aucune offre locale déclarée.'),rows];
+      if(data.can_manage){
+        const kit=createEcoForm(doc,{title:'Déclarer une réception locale',submitLabel:'Enregistrer la réception',okMessage:'Réception enregistrée.',category:'OFFRE_LOCALE'});
+        kit.form.dataset.localOfferReceipt='';
+        const {product,sku}=createProductPicker(doc,kit,actions.searchLocalProducts);
+        const relais=kit.field({label:'Relais de réception',name:'relais_id',choices:[['','Choisir un relais'],...(data.relais||[]).map(r=>[r.id,r.name])],value:''});
+        const qty=kit.field({label:'Quantité reçue',unit:'unités',name:'qty_received'});qty.type='number';qty.min='1';qty.step='1';
+        const proof=kit.field({label:'Référence justificatif de réception',name:'proof_ref',hint:'Bon de réception ou facture du fournisseur local.'});
+        kit.finish();
+        kit.onSubmit(async()=>{
+          const body={product_id:product.value.trim(),relais_id:relais.value,qty_received:Number(qty.value),proof_ref:proof.value.trim()};
+          if(sku.value.trim())body.sku_id=sku.value.trim();
+          if(!body.product_id||!body.relais_id||!Number.isInteger(body.qty_received)||body.qty_received<1||!body.proof_ref)return kit.invalid('Produit, relais, quantité entière et justificatif requis.');
+          const key=kit.requestKey(body);if(!key)return kit.invalid('Identifiant de requête indisponible.');
+          await actions.declareLocalReceipt(body,key);await load();
+        });
+        children.push(kit.form);
+      }
+      if(actions.loadLocalPhysicalOffers){
+        const section=el(doc,'section','kmc-local-physical-offers');section.dataset.localPhysicalOffers='';
+        section.append(el(doc,'h5','','Offres physiques de prestataires locaux'));
+        body.replaceChildren(...children,section);
+        Promise.resolve().then(()=>actions.loadLocalPhysicalOffers()).then(po=>{
+          const list=el(doc,'ul','kmc-local-offer-rows');
+          const names=new Map((po.providers||[]).map(x=>[x.id,x.name]));
+          for(const o of po.offers||[]){
+            const li=el(doc,'li','');li.dataset.localPhysicalOfferRow=o.id;
+            li.append(el(doc,'strong','',o.title),el(doc,'span','',' · '+(names.get(o.provider_id)||'prestataire')+' · origine : prestataire local · '+(o.commercial_exposure==='ENABLED'?'publiée':'non publiée')+' · '+(o.status==='draft'?'brouillon':o.status==='active'?'active':'suspendue')));
+            list.append(li);
+          }
+          section.append(el(doc,'p','kmc-v7-coverage',(po.offers||[]).length?'Créer une offre ne crée aucun stock et ne la publie pas.':'Aucune offre physique locale.'),list);
+          if(!data.can_manage||!actions.createLocalPhysicalOffer)return;
+          const kit=createEcoForm(doc,{title:'Créer une offre physique locale',submitLabel:'Créer l’offre (brouillon)',okMessage:'Offre créée en brouillon, non publiée, sans stock.',category:'OFFRE_LOCALE'});
+          kit.form.dataset.localPhysicalOfferCreate='';
+          const qualified=(po.providers||[]).filter(x=>x.status==='active');
+          const provider=kit.field({label:'Prestataire qualifié',name:'provider_id',choices:[['','Choisir un prestataire actif'],...qualified.map(x=>[x.id,x.name])],value:'',hint:'Seuls les prestataires actifs du marché sont proposés ; le serveur revérifie.'});
+          const title=kit.field({label:'Titre de l’offre',name:'title'});
+          const {product,sku}=createProductPicker(doc,kit,actions.searchLocalProducts);
+          const zone=kit.field({label:'Zone de service',name:'zone',required:false});
+          const desc=kit.field({label:'Description',name:'description',required:false});
+          kit.finish();
+          kit.onSubmit(async()=>{
+            const b={provider_id:provider.value,title:title.value.trim(),product_id:product.value.trim()};
+            if(sku.value.trim())b.sku_id=sku.value.trim();if(zone.value.trim())b.zone=zone.value.trim();if(desc.value.trim())b.description=desc.value.trim();
+            if(!b.provider_id||b.title.length<3||!b.product_id)return kit.invalid('Prestataire, titre (3 caractères min.) et produit exact requis.');
+            const key=kit.requestKey(b);if(!key)return kit.invalid('Identifiant de requête indisponible.');
+            await actions.createLocalPhysicalOffer(b,key);await load();
+          });
+          section.append(kit.form);
+        }).catch(error=>{section.append(el(doc,'p','kmc-v7-coverage','Offres physiques indisponibles : '+(error.message||'erreur')));});
+        return;
+      }
+      body.replaceChildren(...children);
+    }).catch(error=>{body.replaceChildren(el(doc,'p','kmc-v7-coverage','Offre locale indisponible : '+(error.message||'erreur')));});
+    load();
+    return panel;
+  }
+
+  // Guide métier par étape : objectif et conséquence (texte d'aide), jamais une valeur ni un seuil.
+  const ECO_GUIDE={
+    'ECO.01':['Lire le diagnostic économique du marché.','Lecture seule : aucune écriture.'],
+    'ECO.02':['Compléter les six centres de coûts canoniques et leurs responsables.','Sans centres complets, aucune validation ni ouverture n’est possible.'],
+    'ECO.03':['Vérifier les charges, budgets et imputations des postes de coûts.','Valide la base de coûts ; n’approuve pas la politique.'],
+    'ECO.04':['Examiner le coefficient calculé et celui appliqué, puis justifier le choix.','Trace la justification ; ne modifie aucun coefficient.'],
+    'ECO.05':['Examiner le plancher économique et ses composantes.','Trace la validation ; ne modifie aucun prix.'],
+    'ECO.06':['Examiner la marge cible souhaitée.','Trace la validation ; ne modifie aucune marge.'],
+    'ECO.07':['Examiner la simulation des conséquences tarifaires (non persistante).','Trace la validation ; la simulation n’enregistre rien.'],
+    'ECO.08':['Approuver une version de politique qui reprend les validations ECO.03 à ECO.07.','Version append-only à effet immédiat, jamais antidatée ; n’ouvre pas le marché.'],
+    'ECO.09':['Faire contrôler par le serveur que le marché peut ouvrir.','Un refus serveur est légitime ; l’ouverture reste un geste distinct.'],
+    'ECO.10':['Ajuster budgets et engagements après l’ouverture.','Chaque ajustement est versionné et postérieur à l’ouverture.'],
+    'ECO.11':['Réviser la politique de façon ciblée, après prévisualisation.','La prévisualisation n’enregistre rien ; seule la validation crée une version.'],
+    'ECO.12':['Reprendre l’historique, les habilitations et le cloisonnement.','Lecture de l’historique conservé ; aucun rétro-datage.'],
+  };
+  // Adaptateur ECO de l'assistant : geste natif, acteur et preuve attendue par étape. Aucune règle métier, aucune écriture.
+  const ECO_INIT={do:'Ouvrez « Configurer les centres », puis cliquez sur « Initialiser les centres, familles et postes ». Aucun montant n’est créé.',proof:'Les six centres apparaissent et l’étape passe à « Fait ».',tab:'centers',target:'[data-eco-initialize]',right:'reference'};
+  const ECO_REVIEW={tab:'overview',target:'[data-eco-policy-review] button',open:true};
+  function ecoGuidance(step,evidence,model,costCenters){
+    if(!step)return null;
+    const waiting=costCenters?.awaiting_owner||[],created=!(costCenters?.canonical_missing||[]).some(c=>!waiting.includes(c)),next=waiting.length&&created?(model?.centers||[]).find(c=>waiting.includes(c.code)):null;
+    const owner=next&&{do:'Ouvrez « Affecter le responsable » du centre « '+next.label+' », choisissez la personne et indiquez le motif. '+(waiting.length>1?'Il reste '+waiting.length+' centres à affecter : recommencez avec « Me guider ».':'C’est le dernier centre à affecter.'),
+      proof:'Chaque centre a un responsable et l’étape passe à « Fait ».',tab:'centers',target:'details[data-eco-open="responsible"] select',centerId:next.id,right:'reference'};
+    const form={tab:'overview',target:'[data-eco-current] form[data-eco-form]'};
+    const all={
+      'ECO.02':owner||ECO_INIT,
+      'ECO.03':!evidence?.posts?(owner||ECO_INIT):!evidence.budgeted_posts?{do:'Ouvrez un centre, puis un poste, et enregistrez au moins un budget.',proof:'Au moins un poste budgété est constaté ; vous pourrez alors valider l’étape.',tab:'centers',target:'[data-v7-centers]',right:'budget'}:{do:'Relisez les budgets, puis renseignez la validation motivée.',proof:'La validation est enregistrée et relue.',...form},
+      'ECO.04':{do:'Relisez le coefficient calculé et le coefficient appliqué, puis justifiez votre choix.',proof:'La validation est enregistrée et relue.',...form},
+      'ECO.05':{do:'Relisez le prix plancher, puis justifiez votre accord.',proof:'La validation est enregistrée et relue.',...form},
+      'ECO.06':{do:'Relisez la marge souhaitée, puis justifiez-la.',proof:'La validation est enregistrée et relue.',...form},
+      'ECO.07':{do:'Lancez la simulation dans la revue de la politique, puis validez ce que vous avez constaté.',proof:'La validation est enregistrée et relue.',...form},
+      'ECO.08':{do:'Ouvrez la revue de la politique économique et approuvez une version.',proof:'Une version approuvée apparaît.',...ECO_REVIEW},
+      'ECO.09':{do:step.status==='BLOCKED'?'Terminez d’abord les centres de coûts et l’approbation de la politique.':'Aucun geste ici. L’ouverture du marché relève de l’administration centrale.',proof:'Le contrôle serveur d’ouverture est satisfait.',actor:'Administration centrale'},
+      'ECO.10':{do:'Si un budget doit changer, ajustez-le dans le poste concerné. Sinon, rien à faire.',proof:'Le nouveau budget est daté et historisé.',tab:'centers',target:'[data-v7-centers]',right:'budget'},
+      'ECO.11':{do:'Si votre politique doit changer, ouvrez sa revue et enregistrez une nouvelle version. Sinon, rien à faire.',proof:'La nouvelle version apparaît dans l’historique.',...ECO_REVIEW},
+      'ECO.12':{do:'Aucun geste ici : l’historique commence avec la première politique approuvée.',proof:'Au moins une version est conservée.',...ECO_REVIEW},
+    };
+    const g=all[step.id];if(!g)return null;
+    const refused=Boolean(g.right)&&!canCost(model,g.right);
+    return {...g,actor:g.actor||(refused?'Une personne ayant le droit de modifier les coûts, ou l’administration centrale':'Vous'),available:Boolean(g.target)&&!refused};
+  }
+  const ECO_TAB_LABEL={overview:'la vue d’ensemble',centers:'Centres de coûts',activity:'Activité',profit:'Rentabilité',invoices:'Refacturation marchés',rules:'Règles d’imputation'};
+  function createEcoJourney(doc,actions,navigate,model){
+    const panel=el(doc,'section','kmc-v6-panel kmc-eco-journey');
+    panel.dataset.ecoJourney='';
+    const body=el(doc,'div','kmc-eco-pilot');panel.append(body);
+    body.append(el(doc,'p','kmc-v7-coverage','Lecture du parcours…'));
+    const reload=()=>load(true);
+    const label={DONE:'Fait',TODO:'À faire',BLOCKED:'Bloqué',LATER:'Après ouverture'};
+    const goTo=(tab,text)=>{const b=el(doc,'button','kmc-eco-link',text);b.type='button';b.addEventListener('click',()=>navigate?.(tab));return b;};
+    const load=force=>Promise.resolve().then(()=>actions.loadEcoJourney(force)).then(journey=>{
+      const steps=journey.steps||[],av=journey.availability||{},prog=journey.progress||{done:0,total:steps.length};
+      const sel=actions.assistState?.selected,picked=sel?steps.find(x=>x.id===sel)||null:null;
+      const current=picked||steps.find(x=>!x.optional&&(x.status==='TODO'||x.status==='BLOCKED'))||null;
+      // 1. en-tête compact : progression + trois notions distinctes (le marché est déjà porté par le sélecteur de contexte)
+      const head=el(doc,'header','kmc-eco-head');
+      const meter=el(doc,'progress','kmc-eco-meter');meter.setAttribute('max',String(prog.total));meter.setAttribute('value',String(prog.done));meter.setAttribute('aria-label','Progression du parcours économique');
+      const pills=el(doc,'ul','kmc-eco-pills');
+      for(const [ok,yes,no] of [[av.policy_approved,av.policy_version?'Politique approuvée · version '+av.policy_version:'Politique approuvée','Politique non approuvée'],[av.observations_mature,'Observations mûres','Observations non mûres'],[av.real_result_available,'Résultat réel disponible','Résultat réel indisponible']])pills.append(el(doc,'li',ok?'is-ok':'is-wait',ok?yes:no));
+      head.append(el(doc,'h4','','Parcours économique · '+prog.done+' / '+prog.total+' étapes'),meter,pills);
+      // 2. action courante : objectif, conséquence, formulaire au moment utile, action principale puis accès aux ateliers
+      const cur=el(doc,'article','kmc-eco-current-action');
+      if(current){
+        const g=ECO_GUIDE[current.id]||['',''],help=ecoGuidance(current,journey.evidence,model,journey.cost_centers);
+        cur.dataset.ecoCurrent=current.id;
+        cur.append(el(doc,'p','kmc-eco-kicker',(picked?'Étape consultée · ':'Étape en cours · ')+(label[current.status]||current.status)),el(doc,'h5','',current.id+' · '+current.label));
+        const dl=el(doc,'dl','kmc-eco-facts');
+        for(const [k,v] of [['Objectif',g[0]],['État constaté',current.detail||'—'],...(current.status==='DONE'||current.status==='LATER'||!help?[]:[['À faire',help.do],['Qui',help.actor],['Résultat attendu',help.proof]]),['Conséquence',g[1]]]){if(v)dl.append(el(doc,'dt','',k),el(doc,'dd','',v));}
+        cur.append(dl);
+        if(typeof actions.recordEcoValidation==='function'&&ECO_VALIDATION_KEY[current.id]&&(current.status==='TODO'||picked))cur.append(createEcoValidationForm(doc,current,journey.evidence,actions,reload,{open:true}));
+        const links=el(doc,'div','kmc-eco-actions');
+        if(current.tab&&current.tab!=='overview'){links.append(goTo(current.tab,'Ouvrir l’atelier '+(ECO_TAB_LABEL[current.tab]||current.tab)));cur.append(links);}
+      }else cur.append(el(doc,'p','kmc-eco-kicker','Parcours terminé'),el(doc,'p','kmc-v7-coverage','Aucune action requise.'));
+      // 3. étapes suivantes (conditions de disponibilité explicites) puis étapes acquises repliées et consultables
+      const later=steps.filter(x=>x!==current&&(x.status==='TODO'||x.status==='BLOCKED'||x.status==='LATER'));
+      const done=steps.filter(x=>x!==current&&x.status==='DONE');
+      const nextBox=el(doc,'details','kmc-eco-group kmc-eco-upcoming');nextBox.append(el(doc,'summary','','Étapes suivantes ('+later.length+')'));
+      const nextList=el(doc,'ol','kmc-eco-steps');
+      for(const step of later){
+        const li=el(doc,'li','kmc-eco-step is-'+String(step.status).toLowerCase());
+        li.append(el(doc,'strong','',step.id+' · '+step.label),el(doc,'span','',' — '+(step.optional?'Si besoin':label[step.status]||step.status)+' · '+(step.status==='LATER'?'disponible après l’ouverture du marché':(step.detail||''))));
+        nextList.append(li);
+      }
+      nextBox.append(nextList);
+      const doneBox=el(doc,'details','kmc-eco-group kmc-eco-acquired');doneBox.append(el(doc,'summary','','Étapes acquises ('+done.length+')'));
+      const doneList=el(doc,'ol','kmc-eco-steps');
+      for(const step of done){
+        const li=el(doc,'li','kmc-eco-step is-done');
+        li.append(el(doc,'strong','',step.id+' · '+step.label),el(doc,'span','',' — '+(step.detail||'')));
+        if(typeof actions.recordEcoValidation==='function'&&ECO_VALIDATION_KEY[step.id])li.append(createEcoValidationForm(doc,step,journey.evidence,actions,reload));
+        doneList.append(li);
+      }
+      doneBox.append(doneList);
+      body.replaceChildren(head,cur,...(later.length?[nextBox]:[]),...(done.length?[doneBox]:[]));
+      if(actions.assistState?.focusForm){actions.assistState.focusForm=false;const f=cur.querySelector('form[data-eco-form] input,form[data-eco-form] select');if(f&&typeof f.focus==='function')f.focus();}
+    }).catch(error=>{body.replaceChildren(el(doc,'p','kmc-v7-coverage','Parcours indisponible : '+error.message));});
+    load();
+    return panel;
+  }
+
+  function createDecisionReview(doc,actions){
+    // Action explicite (plus de section depliable) : ouvre l'atelier natif de revue de la politique economique.
+    const panel=el(doc,'section','kmc-v6-panel kmc-eco-policy-review');panel.dataset.ecoPolicyReview='';
+    const head=el(doc,'div','kmc-eco-policy-head');
+    const open=el(doc,'button','kmc-v7-action','Ouvrir la revue de la politique économique');open.type='button';open.setAttribute('aria-expanded','false');
+    head.append(el(doc,'p','kmc-v7-coverage','Diagnostic et simulation de la politique décisionnelle. La validation complète des choix tarifaires et de l’ouverture reste à qualifier.'),open);
+    const host=el(doc,'div','');host.hidden=true;panel.append(head,host);
+    let loaded=false;
+    open.addEventListener('click',async()=>{
+      host.hidden=!host.hidden;open.setAttribute('aria-expanded',String(!host.hidden));
+      open.textContent=host.hidden?'Ouvrir la revue de la politique économique':'Fermer la revue';
+      if(host.hidden||loaded)return;
+      loaded=true;
+      try{await actions.mountDecisionReview(host);}catch(error){host.replaceChildren(el(doc,'p','kmc-v7-coverage','Revue indisponible : '+error.message));loaded=false;}
+    });
+    return panel;
+  }
+
   function createV7V6Tabs(doc, model, initial='overview', onTabChange,actions){
+    // Parcours ECO : une seule lecture partagée entre la file de l'assistant et le parcours natif.
+    const share={journey:null,onJourney:null};
+    if(actions?.assist&&typeof actions.loadEcoJourney==='function'){
+      const raw=actions.loadEcoJourney;let pending=null;
+      actions={...actions,loadEcoJourney:force=>{
+        if(pending&&!force)return pending;
+        pending=Promise.resolve().then(()=>raw()).then(j=>{share.journey=j;if(share.onJourney)share.onJourney();return j;});
+        return pending;
+      }};
+    }
     const shell=el(doc,'section','kmc-v7v6-tabs kmc-v13-workspace'),nav=el(doc,'nav','kmc-v13-nav'),content=el(doc,'div','kmc-v7v6-content');
     nav.setAttribute('aria-label','Atelier économique');
     const defs=[['overview','Vue d’ensemble','Situation et alertes'],['centers','Centres de coûts','Budgets, engagements, dépenses'],['activity','Activité','Expéditions et rapprochements'],['profit','Rentabilité','Contribution et résultat'],['invoices','Refacturation marchés','Relations Hub / marchés'],['rules','Règles d’imputation',model.scope==='GROUP'?'Paramétrage central · lecture seule':'Référentiel commun · lecture seule']];
@@ -868,7 +1168,7 @@
     function render(){
       for(const [key,btn] of tabs)btn.setAttribute('aria-pressed',String(key===active));
       content.replaceChildren();
-      if(active==='overview')content.append(createV13Overview(doc,model,select));
+      if(active==='overview'){if(actions?.loadEcoJourney)content.append(createEcoJourney(doc,actions,select,model));if(actions?.loadLocalOffer)content.append(createLocalOfferPanel(doc,actions));content.append(createV13Overview(doc,model,select,{compact:true}));if(actions?.mountDecisionReview)content.append(createDecisionReview(doc,actions));}
       else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
       else if(active==='activity'){
         if(model.scope==='GROUP'&&model.hubActivity){
@@ -883,12 +1183,128 @@
       else if(active==='profit')content.append(createV6Profitability(doc,model,actions));
       else if(active==='invoices')content.append(createV13Refacturation(doc,model,actions));
       else content.append(createV13Rules(doc,model,select));
+      if(typeof content.querySelectorAll==='function'){
+        for(const n of content.querySelectorAll('.kmc-v13-kpi strong,.kmc-v7-metric strong,.kmc-v13-result-line strong'))n.dataset.state=/^(Non |À rapprocher|—|Indisponible)/.test(n.textContent.trim())?'unavailable':'value';
+      }
+      if(active==='profit'&&typeof content.append==='function'){
+        const prices=el(doc,'button','kmc-v7-action kmc-eco-prices-open','Prix des produits');prices.type='button';prices.dataset.ecoPricesOpen='';
+        prices.addEventListener('click',()=>{const host=doc.getElementById&&doc.getElementById('market-autonomy-root');if(!host)return;const open=host.dataset.v44Open!=='1';host.dataset.v44Open=open?'1':'0';prices.setAttribute('aria-expanded',String(open));prices.textContent=open?'Masquer les prix des produits':'Prix des produits';if(open&&host.scrollIntoView)host.scrollIntoView({block:'start'});});
+        prices.setAttribute('aria-expanded','false');
+        content.append(prices);
+      }
     }
-    function select(key){active=key;render();if(typeof onTabChange==='function')onTabChange(key);}
+    function select(key){
+      const V=doc.defaultView&&doc.defaultView.KomerceV44Interaction;
+      if(key!==active&&V&&V.isDirty(content)&&!V.confirmLeave(content))return;
+      active=key;render();if(typeof onTabChange==='function')onTabChange(key);
+      if(V)V.enhanceSelects(content);
+    }
     for(const [key,label,description] of defs){
       const btn=el(doc,'button','kmc-v13-nav-button'+(key==='rules'?' kmc-v13-nav-extra':''),label);btn.type='button';btn.setAttribute('aria-label',label);btn.append(el(doc,'small','',description));btn.addEventListener('click',()=>select(key));tabs.push([key,btn]);nav.append(btn);
     }
-    shell.append(nav,content);render();return shell;
+    const assisted=Boolean(actions?.assist&&typeof actions.loadEcoJourney==='function');
+    {const V=doc.defaultView&&doc.defaultView.KomerceV44Interaction;if(V&&typeof MutationObserver==='function'&&doc.defaultView.MutationObserver)new doc.defaultView.MutationObserver(()=>V.enhanceSelects(content)).observe(content,{childList:true,subtree:true});}
+    if(assisted)shell.append(content);else shell.append(nav,content);
+    render();
+    if(!assisted)return shell;
+    return createEcoAssistant(doc,shell,{nav,actions,share,active:()=>active,select,rerender:render,model});
+  }
+
+  // Mode assistant ECO KM : même atelier natif, file ECO.01-12 à gauche et zone de validation permanente. La validation passe par
+  // le formulaire natif (POST /eco-validations) ; ici aucune règle métier, aucune écriture propre, aucune simulation.
+  const ECO_QUEUE_LABEL={'ECO.01':'Diagnostic','ECO.02':'Centres et responsables','ECO.03':'Budgets et charges','ECO.04':'Coefficient économique','ECO.05':'Prix plancher','ECO.06':'Marge souhaitée','ECO.07':'Simulation','ECO.08':'Approbation','ECO.09':'Ouverture','ECO.10':'Ajustements','ECO.11':'Révision','ECO.12':'Historique'};
+  const ECO_ASSIST_KEY='kmc.eco.assistant';
+  function readAssistMode(doc){try{return doc.defaultView.localStorage.getItem(ECO_ASSIST_KEY)!=='off';}catch(e){return true;}}
+  function writeAssistMode(doc,on){try{doc.defaultView.localStorage.setItem(ECO_ASSIST_KEY,on?'on':'off');}catch(e){}}
+  // La pause est propre au marché et survit à l'actualisation ; l'étape, elle, vient toujours du serveur.
+  const pauseKey=st=>ECO_ASSIST_KEY+'.pause.'+(st.market||'');
+  function readAssistPause(doc,st){try{return doc.defaultView.localStorage.getItem(pauseKey(st))==='1';}catch(e){return false;}}
+  function writeAssistPause(doc,st){try{if(st.paused)doc.defaultView.localStorage.setItem(pauseKey(st),'1');else doc.defaultView.localStorage.removeItem(pauseKey(st));}catch(e){}}
+  function createEcoAssistant(doc,shell,{nav,actions,share,active,select,rerender,model}){
+    const st=actions.assistState;
+    if(st.paused===undefined)st.paused=readAssistPause(doc,st);
+    let journey=null,on=readAssistMode(doc);
+    const root=el(doc,'section','kmc-eco-assist');root.dataset.ecoAssist='';
+    const bar=el(doc,'header','kmc-eco-assist-bar');
+    const toggleLabel=el(doc,'label','kmc-eco-assist-toggle'),toggle=el(doc,'input','');
+    toggle.type='checkbox';toggle.checked=on;toggle.dataset.ecoAssistToggle='';toggleLabel.append(toggle,el(doc,'span','',' Mode assistant'));
+    const back=el(doc,'button','kmc-v7-action kmc-eco-back','← Retour à l’étape ECO courante');back.type='button';back.dataset.ecoBack='';
+    bar.append(toggleLabel,back);
+    const grid=el(doc,'div','kmc-eco-assist-grid');
+    const queue=el(doc,'aside','kmc-eco-queue');queue.dataset.ecoQueue='';queue.setAttribute('aria-label','Parcours ECO.01 à ECO.12');
+    const foot=el(doc,'footer','kmc-eco-validation');foot.dataset.ecoValidation='';
+    grid.append(queue,shell);root.append(bar,nav,grid,foot);
+    const stepsOf=()=>journey?.steps||[];
+    const firstOpen=()=>stepsOf().find(x=>!x.optional&&(x.status==='TODO'||x.status==='BLOCKED'))||null;
+    const target=()=>stepsOf().find(x=>x.id===st.selected)||firstOpen();
+    const label={DONE:'Fait',TODO:'À faire',BLOCKED:'Bloqué',LATER:'Après ouverture'};
+    function paint(){
+      root.dataset.ecoAssistMode=on?'on':'off';root.className='kmc-eco-assist'+(on?'':' is-free');
+      queue.hidden=!on;foot.hidden=!on;
+      back.hidden=!(on&&(active()!=='overview'||(st.selected&&st.selected!==firstOpen()?.id)));
+      if(!on)return;
+      const steps=stepsOf(),cur=target(),counted=steps.filter(x=>!x.optional),total=counted.length||12,done=counted.filter(x=>x.status==='DONE').length;
+      queue.replaceChildren();
+      const h=el(doc,'h4','','Préparation du marché · '+done+' / '+total+' étapes');
+      const meter=el(doc,'progress','kmc-eco-meter');meter.setAttribute('max',String(total));meter.setAttribute('value',String(done));meter.setAttribute('aria-label','Progression du parcours économique');
+      const list=el(doc,'ol','kmc-eco-queue-list');
+      for(const s of steps){
+        const li=el(doc,'li','');const b=el(doc,'button','kmc-eco-queue-step is-'+String(s.status).toLowerCase()+(cur&&cur.id===s.id?' is-current':''),(s.status==='DONE'?'✓ ':cur&&cur.id===s.id?'● ':'○ ')+s.id.slice(4)+' · '+(ECO_QUEUE_LABEL[s.id]||s.label)+(s.optional?' · si besoin':''));
+        b.type='button';b.dataset.ecoStep=s.id;b.dataset.ecoStatus=s.status;if(cur&&cur.id===s.id)b.setAttribute('aria-current','step');
+        b.title=s.optional?'Si besoin':label[s.status]||s.status;
+        b.addEventListener('click',()=>{st.selected=s.id;if(active()==='overview')rerender();else select('overview');paint();});
+        li.append(b);list.append(li);
+      }
+      queue.append(h,meter,list);
+      foot.replaceChildren();
+      const info=el(doc,'div','kmc-eco-validation-info');
+      const canValidate=Boolean(cur&&ECO_VALIDATION_KEY[cur.id]&&typeof actions.recordEcoValidation==='function'&&(cur.status==='TODO'||st.selected===cur.id));
+      const statusText=!cur?'Parcours terminé · aucune validation requise':st.paused?'Assistant en pause':cur.id+' · '+(label[cur.status]||cur.status)+(canValidate?' · validation par preuve enregistrée côté serveur':' · cette étape se traite par son geste natif ou son atelier');
+      const strong=el(doc,'strong','',statusText);strong.dataset.ecoValidationStatus='';
+      info.append(strong);
+      if(cur&&cur.detail)info.append(el(doc,'small','',' '+cur.detail));
+      const actionsBox=el(doc,'div','kmc-eco-validation-actions');
+      const pause=el(doc,'button','kmc-v7-action',st.paused?'Reprendre':'Pause');pause.type='button';pause.dataset.ecoPause='';
+      pause.addEventListener('click',()=>{st.paused=!st.paused;writeAssistPause(doc,st);paint();});
+      const ok=el(doc,'button','kmc-v7-action is-primary kmc-eco-validate','Valider l’étape');ok.type='button';ok.dataset.ecoValidate='';
+      ok.disabled=!canValidate||st.paused;
+      ok.addEventListener('click',()=>{
+        if(active()!=='overview'){st.focusForm=true;select('overview');return;}
+        const form=root.querySelector('[data-eco-current] form[data-eco-form]');
+        if(!form){st.focusForm=true;rerender();return;}
+        const d=form.closest('details');if(d)d.open=true;
+        if(typeof form.requestSubmit==='function')form.requestSubmit();else form.dispatchEvent(new doc.defaultView.Event('submit',{cancelable:true,bubbles:true}));
+      });
+      const help=cur&&cur.status!=='DONE'&&cur.status!=='LATER'?ecoGuidance(cur,journey?.evidence,model,journey?.cost_centers):null;
+      const guide=el(doc,'button','kmc-v7-action'+(canValidate?'':' is-primary'),'Me guider');guide.type='button';guide.dataset.ecoGuide='';guide.disabled=Boolean(st.paused);
+      guide.addEventListener('click',()=>guideTo(help));
+      actionsBox.append(pause);if(help?.available)actionsBox.append(guide);if(canValidate)actionsBox.append(ok);
+      foot.append(info,actionsBox);
+    }
+    // Conduit au contrôle natif et le met en évidence ; le geste reste celui de la personne.
+    function guideTo(help){
+      if(!help?.target)return;
+      if(help.centerId&&actions.centerState&&actions.centerState.centerId!==help.centerId){Object.assign(actions.centerState,{centerId:help.centerId,familyId:null,postId:null});select(help.tab);}
+      else if(active()!==help.tab)select(help.tab);
+      let tries=0;
+      const show=()=>{
+        const node=root.querySelector(help.target);
+        if(!node){if(tries++<20&&root.isConnected)doc.defaultView.setTimeout(show,150);return;}
+        for(let d=node.closest('details');d;d=d.parentElement?.closest('details'))d.open=true;
+        if(help.open&&node.getAttribute('aria-expanded')==='false')node.click();
+        root.querySelectorAll('.is-guided').forEach(n=>n.classList.remove('is-guided'));
+        node.classList.add('is-guided');node.scrollIntoView?.({block:'center'});
+        (node.matches('button,input,select')?node:node.querySelector('input,select,button'))?.focus?.({preventScroll:true});
+      };
+      show();
+    }
+    toggle.addEventListener('change',()=>{on=toggle.checked;writeAssistMode(doc,on);paint();});
+    back.addEventListener('click',()=>{st.selected=null;if(active()==='overview')rerender();else select('overview');paint();});
+    share.onJourney=()=>{journey=share.journey;paint();};
+    if(share.journey){journey=share.journey;}
+    else Promise.resolve().then(()=>actions.loadEcoJourney()).catch(()=>{});
+    root.addEventListener('click',()=>{Promise.resolve().then(paint);});
+    paint();return root;
   }
 
   async function fetchV7V6Model(workspace, options, periodStart){
@@ -911,6 +1327,7 @@
     let generation=0, active=['invoices','activity'].includes(options.initialTab)?options.initialTab:'overview', disposed=false, currentModel=null;
     const context={...options,requestedMarket:options.requestedMarket||null};
     const centerState={centerId:null,familyId:null,postId:null};
+    const assistState={selected:null,focusForm:false,market:options.requestedMarket||''};
     let showHubActivity=options.initialHubActivity===true;
     async function refresh(periodStart=initialPeriod){
       if(disposed)return false;
@@ -933,7 +1350,24 @@
           }
           return result;
         };
-        const actions={centerState,
+        const actions={centerState,assist:true,assistState,
+          ...(context.requestedMarket && typeof workspace.mountDecisionReview==='function' ? {
+            mountDecisionReview:root=>workspace.mountDecisionReview({...context,root,document:doc,
+              isCurrent:()=>!disposed&&request===generation&&currentModel===model&&root.isConnected===true})
+          }:{}),
+          ...(context.requestedMarket?{loadEcoJourney:()=>workspace.jsonRequest(context.fetch,workspace.endpointFor({requestedMarket:context.requestedMarket})+'/eco-journey'),
+            recordEcoValidation:body=>workspace.jsonRequest(context.fetch,workspace.endpointFor({requestedMarket:context.requestedMarket})+'/eco-validations',{method:'POST',body})}:{}),
+          ...(context.requestedMarket&&options.user&&['admin','market_operator'].includes(options.user.role)?{
+            loadLocalOffer:()=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock'),
+            searchLocalProducts:term=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock/products?search='+encodeURIComponent(term)),
+            declareLocalReceipt:(body,key)=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock/receipts',{method:'POST',body,headers:{'Idempotency-Key':key}}),
+            loadLocalPhysicalOffers:()=>Promise.all([
+              workspace.jsonRequest(context.fetch,'/api/market-delegation/markets/'+encodeURIComponent(context.requestedMarket)+'/local-offer/physical-offers'),
+              workspace.jsonRequest(context.fetch,'/api/market-delegation/markets/'+encodeURIComponent(context.requestedMarket)+'/network/providers')
+            ]).then(([a,b])=>({offers:a.physical_offers||[],providers:b.providers||[]})),
+            createLocalPhysicalOffer:(body,key)=>workspace.jsonRequest(context.fetch,'/api/market-delegation/markets/'+encodeURIComponent(context.requestedMarket)+'/local-offer/physical-offers',{method:'POST',body,headers:{'Idempotency-Key':key}}),
+            setLocalExposure:(productId,exposure)=>workspace.jsonRequest(context.fetch,'/api/markets/'+encodeURIComponent(context.requestedMarket)+'/local-stock/'+encodeURIComponent(productId)+'/exposure',{method:'PUT',body:{commercial_exposure:exposure}})
+          }:{}),
           allowedMarkets:options.user?.role==='admin'?(options.adminContext?.access?.allowedMarkets||[]):[],
           mountRefacturation:options.mountRefacturation,
           initialHubActivity:showHubActivity,onHubActivityChange:value=>{showHubActivity=value;},
@@ -956,7 +1390,9 @@
         };
         if(model.preparationOnly){
           content.append(el(doc,'p','kmc-workspace-note','Configuration des référentiels et budgets prévisionnels. Charges constatées et engagements restent fermés avant activation.'));
+          if(actions.loadEcoJourney)content.append(createEcoJourney(doc,actions,key=>{active=key;},model));
           content.append(createV7CostCenters(doc,model,actions));
+          if(actions.mountDecisionReview)content.append(createDecisionReview(doc,actions));
         }else content.append(createV7V6Tabs(doc,model,active,key=>{active=key;},actions));
         status.textContent='';
         return true;
@@ -1667,7 +2103,7 @@
     if (canManage) {
       const form = doc.createElement('form');
       form.dataset.cockpitPriceForm = corridor?.product?.product_ref || '';
-      form.className = 'kmc-cockpit-final-price-form is-inline';
+      form.className = 'kmc-cockpit-final-price-form kmc-eco-form is-inline';
       const input = doc.createElement('input');
       input.type = 'number';
       input.name = 'amount';
@@ -1941,7 +2377,7 @@
 
     const body = el(doc, 'div', 'kmc-structure-panel-body');
     const form = doc.createElement('form');
-    form.className = 'kmc-variable-cost-panel-form';
+    form.className = 'kmc-variable-cost-panel-form kmc-eco-form';
     const error = el(doc, 'div', 'kmc-structure-panel-error');
     error.hidden = true;
     form.appendChild(error);
@@ -2566,6 +3002,7 @@
     rootNode.__economicV7V6Session?.dispose();
     const cockpit=el(doc,'div','kmc-economic-cockpit');
     cockpit.dataset[COCKPIT_ATTR]='';
+    cockpit.dataset.v44Grammar='gestion';
     const header=el(doc,'div','kmc-cockpit-page-header');
     const copy=el(doc,'div','kmc-cockpit-page-header-left');
     copy.append(el(doc,'h2','kmc-cockpit-page-title','Atelier économique'),
@@ -2593,6 +3030,7 @@
     cockpit.append(session.element);
     options.root.replaceChildren(cockpit);
     options.root.dataset.pricingMockContract = 'exclusive';
+    options.root.dataset.v44Grammar = 'gestion';
     await session.refresh(selected);
     return session.model;
   }
@@ -2609,6 +3047,7 @@
   return {
     createV7CostCenters,
     createV7BudgetForm,
+    createLocalOfferPanel,
     createV7PostForm,
     createV7CommitmentForms,
     createV6Activity,

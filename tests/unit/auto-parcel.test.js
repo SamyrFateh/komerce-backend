@@ -94,7 +94,17 @@ describe('auto-parcel', () => {
       expect(result.parcel_created).toBe(false);
       expect(result.items_assigned).toBe(1);
       expect(db.query.mock.calls.some(call => String(call[0]).includes('INSERT INTO parcels'))).toBe(false);
-      expect(db.query.mock.calls[4][1]).toEqual(['parcel-open', 'oi-001', 1, 'product-001']);
+      expect(db.query.mock.calls[4][1]).toEqual(['parcel-open', 'oi-001', 'product-001', 1]);
+    });
+
+    it('article déjà dans un autre colis : refus, jamais compté comme affecté', async () => {
+      db.query
+        .mockResolvedValueOnce({ rows: [makeOrder()] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [makeItem({ quantity: 1 })] })
+        .mockResolvedValueOnce({ rows: [{ id: 'parcel-open', reference: 'KOM-P-2026-000010', item_count: 5, order_count: 2 }] })
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 });
+      await expect(distributeOrder('order-001')).rejects.toMatchObject({ code: 'PARCEL_ITEM_NOT_ASSIGNED', status: 409 });
     });
 
     it('LOCAL_STOCK : aucune distribution Hub ni INSERT colis avant attestation relais', async () => {

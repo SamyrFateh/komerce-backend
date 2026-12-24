@@ -151,6 +151,17 @@ describe('confirmCashByReference', () => {
     expectTransactionRolledBack(client);
   });
 
+  test('responsable délégué : refusé hors de son marché, sans lire ni exiger de relais personnel', async () => {
+    const client = makeClient([{ rows: [{ ...ORDER, market_id: 'market-CM' }] }]);
+    const result = await confirmCashByReference({
+      cashRefCode: 'CASH-001', actor: { id: 42, role: 'agent_relais', delegatedMarketId: 'market-CG' }, triggerPurchasing, db: makeDb(client),
+    });
+    expect(result.status).toBe(404);
+    expect(mockConfirmPaymentCycle).not.toHaveBeenCalled();
+    expect(client.calls.some(call => /SELECT relais_id FROM users/.test(String(call.sql)))).toBe(false);
+    require('../integration/test-harness/mock-db').expectTransactionRolledBack(client);
+  });
+
   test('403 si agent_relais sans relais_id configuré', async () => {
     const client = makeClient([
       { rows: [ORDER] },           // SELECT orders

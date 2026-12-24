@@ -213,7 +213,9 @@ async function promoteCandidate(id, body = {}, actorId = null, options = {}) {
   let initialPrice = null;
   try {
     await client.query('BEGIN');
-    candidate = await requireCandidate(id, client);
+    const {rows:[lockedCandidate]}=await client.query('SELECT * FROM sourcing_candidates WHERE id=$1 FOR UPDATE',[id]);
+    if(!lockedCandidate)throw new SourcingCandidateActionError(404,'Candidat introuvable','candidate_not_found');
+    candidate=lockedCandidate;
 
     if (candidate.state === 'imported_to_catalog' && candidate.product_id) {
       throw new SourcingCandidateActionError(409, 'Déjà importé', 'candidate_already_promoted', { product_id: candidate.product_id });

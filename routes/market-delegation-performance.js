@@ -7,7 +7,8 @@
  * @inputs        authenticated user, canonical market code, optional calendar period
  * @outputs       projection lisible de la performance économique du marché
  * @depends       middleware/auth.js, services/market-delegation-performance-service.js
- * @used-by       bootstrap/api-routes.js, market operator dashboard
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market operator dashboard
  * @db-read       none
  * @db-write      none
  * @db-txn        none

@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        authenticated_relay_actor, order_reference, purchased_order_item_id, return_quantity, return_reason
  * @outputs       relay_scoped_eligible_lines_and_dispute_return_requests
- * @depends       db (transaction supplied), services/dispute-mutation-service.js, services/catalog-product-quality-service.js, orders, order_items, products
+ * @depends       db (transaction supplied), services/dispute-mutation-service.js, services/catalog-product-quality-service.js, orders
  * @used-by       routes/relay-dashboard.js
  * @db-read       orders, order_items, products, disputes, relay_product_return_receipts, relay_return_compensations
  * @db-write      none
@@ -31,12 +31,8 @@ class ReturnRequestError extends Error {
     this.status = status;
   }
 }
-// Décision propriétaire 17/11 : commandes de recette (simulation_scope) acceptées au SAV
-// sur le staging uniquement ; en production l'exclusion reste stricte (fail-closed).
-const realOrStagingRecipe = (env = process.env) =>
-  String(env.KOMERCE_ENV || '').toLowerCase() === 'staging'
-    ? '(o.simulation_scope IS NULL OR o.simulation_scope IS NOT NULL)'
-    : 'o.simulation_scope IS NULL';
+// Décision propriétaire 17/11 (+21/12 P16 attesté) : périmètre unique dans g6-local-recipe-scope-guard.returnScopeSql.
+const {returnScopeSql}=require('./g6-local-recipe-scope-guard');
 const fail = (code, message, status) => { throw new ReturnRequestError(code, message, status); };
 
 function relayScope(actor) {
@@ -59,10 +55,11 @@ function normalizeReference(reference) {
 }
 
 async function findOrder(executor, reference, scope, lock = false) {
+  const recipeScope = await returnScopeSql(executor);
   const { rows } = await executor.query(
     `SELECT o.id, o.reference, o.status, o.payment_status, o.relais_id, o.market_id
        FROM orders o
-      WHERE o.reference = $1 AND ${realOrStagingRecipe()}
+      WHERE o.reference = $1 AND ${recipeScope}
         AND ($2::uuid IS NULL OR o.relais_id = $2::uuid)
       ${lock ? 'FOR UPDATE OF o' : ''}`,
     [reference, scope]
@@ -112,7 +109,7 @@ async function listReturnRequests({ actor, executor, limit = 50 }) {
        JOIN order_items oi ON oi.id = d.return_order_item_id AND oi.order_id = o.id
        JOIN products p ON p.id = oi.product_id
        LEFT JOIN relay_product_return_receipts rr ON rr.request_id=d.id
-      WHERE d.type = 'product_return' AND ${realOrStagingRecipe()}
+      WHERE d.type = 'product_return' AND ${await returnScopeSql(executor)}
         AND ($1::uuid IS NULL OR o.relais_id = $1::uuid)
       ORDER BY d.created_at DESC LIMIT $2`,
     [scope, count]
@@ -130,7 +127,7 @@ async function addRemark({actor,reference,orderItemId,note,executor}){
   },executor);
 }
 
-async function createReturnRequest({ actor, reference, orderItemId, quantity, reason, note, db }) {
+async function createReturnRequest({ actor, reference, orderItemId, quantity, reason, note, taskLeaseToken, db }) {
   const scope = relayScope(actor);
   const ref = normalizeReference(reference);
   if (!UUID.test(String(orderItemId || ''))) fail('RETURN_ITEM_INVALID', 'Article commandé invalide.');
@@ -148,6 +145,7 @@ async function createReturnRequest({ actor, reference, orderItemId, quantity, re
   try {
     await client.query('BEGIN');
     const order = await findOrder(client, ref, scope, true);
+    try{await require('./relay-order-task-leases').guard(client,{kind:'relay_sav',order,actor,token:taskLeaseToken});}catch(err){if(err.status&&err.code)fail(err.code,err.message,err.status);throw err;}
     // A partial pickup may leave the parent order 'available': use authoritative
     // item-level collected quantity, never the order's projected status alone.
     const { rows: items } = await client.query(

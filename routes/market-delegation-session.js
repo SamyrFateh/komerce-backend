@@ -7,7 +7,8 @@
  * @inputs        authenticated user
  * @outputs       session capability projection (role, markets, relay assignment, destinations)
  * @depends       middleware/auth.js, services/session-capabilities-service.js
- * @used-by       bootstrap/api-routes.js, back-office V43 shell
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  back-office V43 shell
  * @db-read       users
  * @db-write      none
  * @db-txn        none

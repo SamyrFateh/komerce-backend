@@ -6,7 +6,7 @@
  * @criticality   medium
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, middleware/require-market-delegated-capability.js, services/*
+ * @depends       db.js, middleware/auth.js, middleware/require-market-delegated-capability.js, services/notification-service.js, services/order-status-machine.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       orders, parcel_items, parcels, relais, scan_events, users, markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling
  * @db-write      parcels, scan_events

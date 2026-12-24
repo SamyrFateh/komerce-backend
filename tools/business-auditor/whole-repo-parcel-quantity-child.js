@@ -18,7 +18,6 @@ global.fetch=()=>{throw Error('NO_NETWORK')};
 const {Pool}=require('pg');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,max:2,connectionTimeoutMillis:5000});
 const appdb=require('../../db');
-const {seed}=require('./v14-sequence-explorer');
 const {distributeOrder}=require('../../services/auto-parcel');
 const {transitionParcelStatus}=require('../../services/parcel-operations');
 const {syncOrderFromParcels}=require('../../services/scan-engine');
@@ -49,7 +48,30 @@ async function main(){
   await c.query("SET LOCAL statement_timeout='15000ms'");
   const {rows:[m]}=await c.query("SELECT id FROM markets WHERE code='KM'");
   if(!m)throw Error('KM_MARKET_MISSING');
-  const ids=await seed(c,m.id);
+  const uuid=require('node:crypto').randomUUID;
+  const x={order:uuid(),item:uuid(),product:uuid(),relay:uuid(),sku:uuid(),supplier:uuid(),po:uuid(),line:uuid(),alloc:uuid(),unit:uuid()};
+  const ids={A:x.order,items:{A:x.item}};
+ await c.query("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,'KBA V27 relay','R&D','+269000','LOCAL',$2)",[x.relay,m.id]);
+ await c.query("INSERT INTO products(id,name,price_kmf,stock) VALUES($1,'KBA V27 product',5000,10)",[x.product]);
+ await c.query("INSERT INTO orders(id,reference,relais_id,market_id,total_kmf,payment_mode,status,payment_status) VALUES($1,$2,$3,$4,5000,'stripe_eur','ordered','paid')",
+  [x.order,'KBA27-'+x.order.slice(0,12),x.relay,m.id]);
+ await c.query("INSERT INTO product_skus(id,product_id,sku,stock) VALUES($1,$2,'KBA27-SKU',10)",[x.sku,x.product]);
+ await c.query("INSERT INTO order_items(id,order_id,product_id,sku_id,quantity,price_kmf,fulfillment_source) VALUES($1,$2,$3,$4,1,5000,'IMPORT')",
+  [x.item,x.order,x.product,x.sku]);
+ // An IMPORT membership is only eligible after real Hub reception. Seed its
+ // exact purchase line and physical proof with FK/trigger enforcement enabled.
+ await c.query("INSERT INTO suppliers(id,name,platform) VALUES($1,'KBA V27 supplier','noon')",[x.supplier]);
+ await c.query("INSERT INTO purchase_orders(id,order_id,order_item_id,supplier_id,market_id,qty,supplier_sku,received_qty) VALUES($1,$2,$3,$4,$5,1,'KBA27-SKU',1)",
+  [x.po,x.order,x.item,x.supplier,m.id]);
+ await c.query("INSERT INTO purchase_lines(id,order_item_id,supplier_id,product_sku_id,supplier_sku,quantity,procurement_hub_ref,purchase_order_id) VALUES($1,$2,$3,$4,'KBA27-SKU',1,'DXB',$5)",
+  [x.line,x.item,x.supplier,x.sku,x.po]);
+ const identity=JSON.stringify({provider:'noon',version:1,payload:{orderId:x.po}});
+ await c.query("INSERT INTO hub_purchase_allocations(id,purchase_order_id,purchase_line_id,order_id,order_item_id,product_sku_id,supplier_id,supplier_unit_ref,supplier_order_identity,quantity,market_id,destination_ref) VALUES($1,$2,$3,$4,$5,$6,$7,'KBA27-SKU',$8::jsonb,1,$9,'KM')",
+  [x.alloc,x.po,x.line,x.order,x.item,x.sku,x.supplier,identity,m.id]);
+ await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state) VALUES($1,$2,'HANDLING_UNIT','RECEIVED')",[x.unit,'KBA27-'+x.unit]);
+ await c.query("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,1,'RECEIVE')",[x.unit,x.alloc]);
+ const {rows:[proof]}=await c.query("SELECT (SELECT COALESCE(SUM(received_quantity),0)::int FROM v_purchase_line_progress WHERE order_item_id=$1 AND NOT cancelled) AS received, (SELECT received FROM hub_item_physical_proof($1)) AS physical",[x.item]);
+ if(proof.received!==1||proof.physical!==1)throw Error('V27_TOOL_ERROR: IMPORT reception not independently proven');
   const allocation=await distributeOrder(ids.A,c);
   const {rows:[p]}=await c.query([
    'SELECT p.id,p.status, COUNT(pi.id)::int AS item_count',
@@ -59,12 +81,11 @@ async function main(){
   ].join(' '),[ids.items.A]);
   if(!p||p.item_count<1||!allocation)
    throw Error('REAL_ALLOCATION_NOT_CREATED');
-  // Establish a physically valid, allocated parcel line as the scanner would
-  // observe after an allocation/packing step. auto-parcel creates membership
-  // but intentionally leaves qty_allocated at its schema default of zero.
-  // This is SQL fixture setup, NOT a claim that the packed HTTP path was run.
+  // The actual receipt establishes the physical proof. Read back the full
+  // allocated line after the canonical writer; do not manufacture quantities.
+  // Receipt preparation is SQL fixture setup, not an HTTP packing claim.
   const qtySet=await c.query(
-   'UPDATE parcel_items SET qty_allocated=quantity WHERE parcel_id=$1 AND order_item_id=$2 RETURNING qty_allocated',
+   'SELECT qty_allocated FROM parcel_items WHERE parcel_id=$1 AND order_item_id=$2',
    [p.id,ids.items.A]);
   if(qtySet.rowCount!==1||Number(qtySet.rows[0].qty_allocated)<1)
    throw Error('PHYSICAL_ALLOCATED_QUANTITY_FIXTURE_NOT_VALID');

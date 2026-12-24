@@ -70,11 +70,11 @@ jobs:
       - name: Deux parcours Chromium PO G6 sans serveur
         run: npx playwright test tests/e2e/purchasing-workspace.spec.js --grep 'G6-C'
       - name: Captures PO avant et après
-        run: test -s test-artifacts/g6-po/avant.png && test -s test-artifacts/g6-po/apres.png
+        run: test -s test-results/g6-po/avant.png && test -s test-results/g6-po/apres.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: g6-cleanup-po-${{ github.run_id }}
-          path: test-artifacts/g6-po/
+          path: test-results/g6-po/
           retention-days: 14
           if-no-files-found: warn

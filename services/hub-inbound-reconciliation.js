@@ -6,8 +6,9 @@
  * @criticality   high
  * @inputs        persisted supplier fulfillment id
  * @outputs       canonical inbound verdict comparing supplier fulfillment to physical Hub receipt
- * @depends       supplier_execution_fulfillments, supplier_execution_orders, supplier_execution_order_lines, purchase_lines, hub_purchase_allocations, hub_physical_unit_placements, hub_physical_units, incidents
- * @used-by       future Hub/Control Tower reconciliation surfaces
+ * @depends       none
+ * @used-by       services/golden-e2e-cockpit.js
+ * @used-by-note  future Hub/Control Tower reconciliation surfaces
  * @db-read       supplier_execution_fulfillments, supplier_execution_orders, supplier_execution_order_lines, purchase_lines, hub_purchase_allocations, hub_physical_unit_placements, hub_physical_units, incidents
  * @db-write      none
  * @db-txn        none

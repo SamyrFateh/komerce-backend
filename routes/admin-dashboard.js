@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/dashboard-cache.js, services/dashboard-commerce.js, services/dashboard-metrics/index.js, services/dashboard-pilotage-alert-aggregation.js, services/dashboard-pilotage-markets.js, services/economic-cost-center-read-model.js, services/logistics-control-chain-projection.js, services/signal-simulation-scope.js, services/simulation-scope-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       customs_shipments, order_item_cost_imputations, order_item_real_cost_allocations, order_items, orders, parcels, relais, signals
  * @db-write      none

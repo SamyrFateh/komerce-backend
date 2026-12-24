@@ -7,7 +7,8 @@
  * @inputs        process environment and DATABASE_URL
  * @outputs       fail-closed disposable E2E runtime proof
  * @depends       none
- * @used-by       supplier E2E stress and final acceptance scripts
+ * @used-by       scripts/catalog-cj-certified-500-materialize.js, scripts/catalog-cj-certified-500-resolve-watch.js, scripts/catalog-cj-certified-500-watch-audit.js
+ * @used-by-note  supplier E2E stress and final acceptance scripts
  * @db-read       none
  * @db-write      none
  * @db-txn        none

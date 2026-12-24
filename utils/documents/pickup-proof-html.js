@@ -7,7 +7,7 @@
  * @inputs        displayData (résultat de pickup-proof.js::buildDisplayData)
  * @outputs       string HTML imprimable (preuve de retrait)
  * @depends       services/documents/pickup-proof.js
- * @used-by       routes/documents-html.js
+ * @used-by       tests/unit/pickup-proof-html.test.js
  * @db-read       (none)
  * @db-write      (none)
  * @db-txn        (none)

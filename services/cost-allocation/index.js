@@ -73,6 +73,7 @@ module.exports = {
   lockEstimatedCostsForOrder: helpers.lockEstimatedCostsForOrder,
 
   // Allocations reelles
+  clearShipmentAllocations: helpers.clearShipmentAllocations,
   allocateShipmentRealCosts: transportCostAllocation.allocateShipmentRealCosts,
   allocateParcelRealCosts: allocate.allocateParcelRealCosts,
   allocateProductPurchaseCosts: allocate.allocateProductPurchaseCosts,

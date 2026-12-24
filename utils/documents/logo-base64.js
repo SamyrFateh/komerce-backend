@@ -7,7 +7,7 @@
  * @inputs        (none)
  * @outputs       string data-URI PNG (logo Komerce)
  * @depends       (none)
- * @used-by       utils/documents/*-html.js
+ * @used-by       services/documents/cart-quote-pdf.js, services/invoice-service.js, utils/documents/customs-invoice-html.js, utils/documents/pickup-proof-html.js, utils/documents/refund-receipt-html.js, utils/documents/wallet-receipt-html.js
  * @db-read       (none)
  * @db-write      (none)
  * @db-txn        (none)

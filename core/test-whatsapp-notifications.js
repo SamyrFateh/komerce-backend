@@ -10,7 +10,8 @@
  * @inputs       CLI phone argument, env vars AUTHKEY_API_KEY, WID_OTP, WID_MAGIC_LINK
  * @outputs      WhatsApp test messages, stdout report
  * @depends      services/authkey-client, services/notification-service
- * @used-by      manual-ops
+ * @used-by      none
+ * @used-by-note  manual-ops
  * @db-read      none
  * @db-write     none
  * @db-txn       none

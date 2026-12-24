@@ -31,7 +31,7 @@ import { showToast }                                       from './b-cart-core.j
 import { state }                                            from './b-store.js';
 import {
   PHONE_COUNTRIES,
-  DEFAULT_IDENTITY_PHONE_CODE,
+  defaultIdentityPhoneCode,
   phoneBlockHTML,
   buildPhoneSelect,
   buildE164,
@@ -54,22 +54,39 @@ const TRACK_STEPS = [
 ];
 
 export function buildTimeline(status) {
-  const idx = TRACK_STEPS.findIndex(s => s.key === status);
+  // A terminal status is not a step in the forward logistics sequence.
+  // Never project future milestones or imply a refund before confirmation.
+  if (status === 'cancelled' || status === 'refunded') {
+    const label = status === 'refunded' ? 'Commande remboursée' : 'Commande annulée';
+    return '<div class="k-track-step"><div class="k-track-step-dot">✕</div>' +
+      '<div class="k-track-step-info"><div class="k-track-step-label">' + label +
+      '</div><div class="k-track-step-sub">Le suivi de livraison est terminé.</div></div></div>';
+  }
+  const normalized = ({ confirmed: 'pending', paid: 'pending', ordered: 'preparation', delivered: 'collected' })[status] || status;
+  const idx = TRACK_STEPS.findIndex(s => s.key === normalized);
+  if (idx < 0) return '<div class="k-track-step"><div class="k-track-step-info"><div class="k-track-step-label">Statut indisponible</div></div></div>';
   return TRACK_STEPS.map((s, i) => {
     const done    = i < idx;
     const current = i === idx;
     const cls     = done ? 'done' : current ? 'current' : '';
     return `<div class="k-track-step">
-      <div class="k-track-step-dot ${cls}">${done ? '✓' : s.icon}</div>
+      <div class="k-track-step-dot ${cls}">${done ? '✓' : current ? s.icon : '○'}</div>
       <div class="k-track-step-info">
         <div class="k-track-step-label">${s.label}</div>
-        <div class="k-track-step-sub">${s.sub}</div>
+        <div class="k-track-step-sub">${done || current ? s.sub : 'À venir'}</div>
       </div>
     </div>`;
   }).join('');
 }
 
-export function getStatusDisplay(status, paymentStatus) {
+function isCashPending(order) {
+  return order.status === 'pending' && order.payment_mode === 'cash_relais' && order.payment_status === 'pending';
+}
+
+export function getStatusDisplay(status, paymentStatus, paymentMode) {
+  if (isCashPending({status, payment_mode:paymentMode, payment_status:paymentStatus})) {
+    return {emoji:'⏳',label:'En attente de paiement au relais',cls:'pending'};
+  }
   const map = {
     pending:     { emoji: '⏳', label: 'En attente',      cls: 'pending' },
     confirmed:   { emoji: '✅', label: 'Confirmée',       cls: 'confirmed' },
@@ -82,6 +99,7 @@ export function getStatusDisplay(status, paymentStatus) {
     collected:   { emoji: '✅', label: 'Retirée',         cls: 'delivered' },
     delivered:   { emoji: '✅', label: 'Livrée',          cls: 'delivered' },
     cancelled:   { emoji: '❌', label: 'Annulée',         cls: 'cancelled' },
+    refunded:    { emoji: '↩', label: 'Remboursée',     cls: 'cancelled' },
   };
   return map[status] || { emoji: '📦', label: status || 'Inconnu', cls: 'pending' };
 }
@@ -305,7 +323,20 @@ function appendCancelAction(container, order) {
     button.disabled = true;
     try {
       const result = await apiPost('/api/orders/' + encodeURIComponent(order.id) + '/cancel', {}, { retries: 0 });
-      out.textContent = (result && result.message) || 'Commande annulée.';
+      if (!result?.success || !CANCEL_HIDDEN_STATUSES.includes(result.status) || result.status === 'collected') {
+        out.textContent = 'Annulation non confirmée. Vérifiez l’état de la commande avant de réessayer.';
+        button.disabled = false;
+        return;
+      }
+      out.textContent = result.message || 'Commande annulée.';
+      // The response confirms the terminal status. Update the detail in place,
+      // without another cancellation, another payment, or guessed refund.
+      const card = section.closest('.k-order-card');
+      const timeline = card?.querySelector('.k-track-steps');
+      if (timeline) timeline.innerHTML = buildTimeline(result.status);
+      card?.querySelector('[data-cash-instruction]')?.remove();
+      card?.querySelector('.k-order-pickup-code')?.remove();
+      title.textContent = result.status === 'refunded' ? 'Remboursement' : 'Annulation';
       button.hidden = true;
     } catch (err) {
       out.textContent = err?.status === 422 || err?.status === 403 || err?.status === 404
@@ -319,6 +350,13 @@ function appendCancelAction(container, order) {
 }
 
 export function renderOrderDetail(order, container, { privateResources = null } = {}) {
+  const cashPending = isCashPending(order);
+  const cashInstruction = cashPending
+    ? '<section class="k-order-essentials" data-cash-instruction><h3>En attente de paiement au relais</h3><p>Rendez-vous ' +
+      (order.relais?.name ? 'au relais ' + sanitize(order.relais.name) : 'dans votre relais') +
+      ' pour régler votre commande en espèces et la confirmer.</p>' +
+      (order.relais?.address ? '<p>' + sanitize(order.relais.address) + '</p>' : '') + '</section>'
+    : '';
   container.innerHTML = `
     <div class="k-order-card">
       <div class="k-order-card-head">
@@ -326,12 +364,36 @@ export function renderOrderDetail(order, container, { privateResources = null } 
         <span class="k-order-date">${order.created_at ? new Date(order.created_at).toLocaleDateString('fr-FR') : ''}</span>
       </div>
       <div class="k-order-card-total">${fmt(orderTotalKmf(order), 'KMF')}</div>
+      ${cashInstruction}
       <div class="k-track-steps">${buildTimeline(order.status || 'pending')}</div>
     </div>`;
   appendEssentialOrderResources(container, order, privateResources);
   // Ne pas proposer l'accès au secret dans la recherche publique par référence.
   // Le rendu privé provient de « Mes commandes » après restauration d'identité.
   if (privateResources !== null) { appendPickupCodeAction(container, order); appendCancelAction(container, order); }
+}
+
+async function openPrivateOrderDetail(el, ref) {
+  const encodedRef = encodeURIComponent(ref);
+  const [data, documentPayload, wallet] = await Promise.all([
+    apiGet('/api/orders/' + encodedRef, { cache: 'no-store' }),
+    apiGet('/api/auth/me/documents?order_reference=' + encodedRef).catch(() => null),
+    apiGet('/api/wallet').catch(() => null),
+  ]);
+  el.innerHTML = '';
+  const backBtn = document.createElement('button');
+  backBtn.className = 'k-track-btn k-track-btn--ghost';
+  backBtn.textContent = '← Retour à mes commandes';
+  backBtn.addEventListener('click', () => renderTrackView());
+  el.appendChild(backBtn);
+  const box = document.createElement('div');
+  el.appendChild(box);
+  renderOrderDetail(data.order || data, box, {
+    privateResources: {
+      documents: Array.isArray(documentPayload?.documents) ? documentPayload.documents : [],
+      wallet,
+    },
+  });
 }
 
 export function renderMyOrdersList(el, orders) {
@@ -343,7 +405,7 @@ export function renderMyOrdersList(el, orders) {
     '<section class="k-track-orders-panel k-secondary-page-panel">';
 
   const cards = orders.map(o => {
-    const statusInfo   = getStatusDisplay(o.status || 'pending', o.payment_status);
+    const statusInfo   = getStatusDisplay(o.status || 'pending', o.payment_status, o.payment_mode);
     const totalStr     = fmt(o.total_kmf || 0, 'KMF');
     const dateStr      = formatOrderDate(o.created_at);
     const productName  = o.product_name || 'Commande';
@@ -383,26 +445,7 @@ export function renderMyOrdersList(el, orders) {
       if (!ref) return;
       card.classList.add('k-myorder-loading');
       try {
-        const encodedRef = encodeURIComponent(ref);
-        const [data, documentPayload, wallet] = await Promise.all([
-          apiGet('/api/orders/' + encodedRef),
-          apiGet('/api/auth/me/documents?order_reference=' + encodedRef).catch(() => null),
-          apiGet('/api/wallet').catch(() => null),
-        ]);
-        el.innerHTML = '';
-        const backBtn = document.createElement('button');
-        backBtn.className = 'k-track-btn k-track-btn--ghost';
-        backBtn.textContent = '← Retour à mes commandes';
-        backBtn.addEventListener('click', () => renderTrackView());
-        el.appendChild(backBtn);
-        const box = document.createElement('div');
-        el.appendChild(box);
-        renderOrderDetail(data.order || data, box, {
-          privateResources: {
-            documents: Array.isArray(documentPayload?.documents) ? documentPayload.documents : [],
-            wallet,
-          },
-        });
+        await openPrivateOrderDetail(el, ref);
       } catch (e) {
         showToast('Impossible de charger cette commande.', 'error');
         card.classList.remove('k-myorder-loading');
@@ -467,7 +510,7 @@ function switchTrackTab(tab) {
   if (tab === 'lists') renderListsTab(listsWrap);
 }
 
-export function renderTrackView() {
+export function renderTrackView({ orderReference } = {}) {
   ensureTrackShell();
   switchTrackTab('orders');
 
@@ -486,8 +529,12 @@ export function renderTrackView() {
       return;
     }
 
+    if (orderReference) {
+      await openPrivateOrderDetail(el, orderReference);
+      return;
+    }
     let ordersErr = null;
-    const ordersResult = await apiGet('/api/orders?limit=20').catch((e) => { ordersErr = e; return null; });
+    const ordersResult = await apiGet('/api/orders?limit=20', { cache: 'no-store' }).catch((e) => { ordersErr = e; return null; });
 
     // L'identité existait au moment de l'appel : un 401/403 signifie donc une
     // session expirée, distincte de la toute première visite.
@@ -802,7 +849,7 @@ export function renderTrackViewSearchMode(el, { startWithHistory = false } = {})
           <p class="k-otp-hint">Entrez votre numéro pour recevoir un code WhatsApp et voir toutes vos commandes.</p>
           <div class="k-track-form">
             <div class="k-track-phone-wrap">
-              ${phoneBlockHTML('k-otp-country', 'k-otp-phone', DEFAULT_IDENTITY_PHONE_CODE)}
+              ${phoneBlockHTML('k-otp-country', 'k-otp-phone', defaultIdentityPhoneCode())}
             </div>
             <button class="k-track-btn" id="k-otp-request-btn">📲 Envoyer le code</button>
           </div>
@@ -859,7 +906,7 @@ export function renderTrackViewSearchMode(el, { startWithHistory = false } = {})
     el.querySelector('#k-track-quick').classList.remove('u-hidden');
   });
 
-  buildPhoneSelect('k-otp-country', 'k-otp-phone', DEFAULT_IDENTITY_PHONE_CODE, null);
+  buildPhoneSelect('k-otp-country', 'k-otp-phone', defaultIdentityPhoneCode(), null);
   const otpSel = el.querySelector('#k-otp-country');
   if (otpSel) otpSel.className = 'k-track-country';
   const otpInput = el.querySelector('#k-otp-phone');
@@ -871,13 +918,13 @@ export function renderTrackViewSearchMode(el, { startWithHistory = false } = {})
   }
 
   function getFullPhone() {
-    const code = el.querySelector('#k-otp-country')?.value || DEFAULT_IDENTITY_PHONE_CODE;
+    const code = el.querySelector('#k-otp-country')?.value || defaultIdentityPhoneCode();
     const raw  = el.querySelector('#k-otp-phone')?.value || '';
     return buildE164(code, raw);
   }
 
   function isPhoneValid() {
-    const code = el.querySelector('#k-otp-country')?.value || DEFAULT_IDENTITY_PHONE_CODE;
+    const code = el.querySelector('#k-otp-country')?.value || defaultIdentityPhoneCode();
     const raw  = el.querySelector('#k-otp-phone')?.value || '';
     const country = PHONE_COUNTRIES.find(c => c.code === code);
     if (!country) return false;

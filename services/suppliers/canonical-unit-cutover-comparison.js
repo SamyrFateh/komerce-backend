@@ -7,7 +7,8 @@
  * @inputs        legacy_sku_resolution, canonical_unit_resolution
  * @outputs       cutover_parity_status
  * @depends       none
- * @used-by       purchasing cutover reports
+ * @used-by       tests/unit/canonical-unit-cutover-comparison.test.js
+ * @used-by-note  purchasing cutover reports
  * @db-read       none
  * @db-write      none
  * @db-txn        none

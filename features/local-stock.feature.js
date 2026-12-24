@@ -56,6 +56,13 @@ module.exports = {
   },
 
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/staging-g6-local-stock-declare.yml',
+      '.github/workflows/staging-local-offers-5245.yml',
+      '.github/workflows/staging-local-stock-certification.yml',
+      '.github/workflows/staging-relay-local-native-clicks.yml',
+    ],
     services: [
       'services/local-stock-service.js',
       'services/local-stock-decision-projection.js',

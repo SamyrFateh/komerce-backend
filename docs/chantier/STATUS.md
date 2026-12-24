@@ -10,6 +10,95 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Assistance métier interactive V44 — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Mandat propriétaire, lots A1 à A5. Branche `opus/v44-assistant-eco` pour A1.
+- **A1 :** le mode assistant se désactive (un redessin recochait la case), la pause est gardée par marché, « Me guider » conduit au geste natif, ECO.02 distingue centre à créer et centre sans responsable. ECO.02 joué en entier à l'écran pour CM sur clone local.
+- **A2 et A3 :** moteur unique `guided-journey.js` (étapes, preuves lues, contexte), page Commande 360° refaite d'après la maquette V8, barre d'accompagnement dans les écrans `/admin`. La progression vient du dossier réel ; aucune case à cocher. Joué à l'écran pour CM, CG, KM sur clone local, avec des commandes existantes.
+- **Agents (accord propriétaire) :** relais, Hub et transitaire suivent une commande par sa référence. Lecture `GET /api/guided-journey/orders/:reference` : comptes et étapes seulement, règle de lecture existante. Visa, règlement, KOMBOX, transport et douane sont maintenant constatés ; le circuit est lu dans la commande.
+- **ECO :** sur un marché ouvert, ECO.09 à ECO.11 sont « si besoin » et sortent du décompte (accord propriétaire).
+- **Voir le geste (accord propriétaire) :** 24 images d'écrans réels, prises par le pilote sur commande fictive (`images-gestes.cjs`), et fil « Ce qui vient de se passer » : heure, métier, fait, conséquence. Tableau Hub du responsable corrigé : un achat reçu n'est plus « PO à transmettre ».
+- **Staging (accord propriétaire) :** relais et espèces actifs, comptes relais de recette CM et CG présents (#5653), stock local +10 par l'écran officiel (CM KPR-000166 : 20 ; CG KPR-000235 : 14 ; #5881, #5882).
+- **Déconnexion :** bouton rétabli dans l'en-tête V44 (branche `claude/v44-deconnexion`), oublié depuis l'ancien back-office.
+- **Limites :** contexte gardé dans le navigateur ; commande de staging non jouée.
+- **Douane au responsable (décision propriétaire 23/12, après D6b et mainlevée du 16/11) :** droit `customs.clear` par marché, donné d'office aux responsables par la migration 509 ; dossier, droits, mainlevée et livraison locale. Fret, frais, rapprochement et clôture restent centraux. Branche `claude/responsable-souverain`. Commande importée CG rejouée jusqu'à la remise sur clone, douane jouée par le responsable ; CM non rejoué (plafond catalogue du clone).
+- **Incident de déploiement (#5884) :** la 509 a échoué sur le staging (`capability customs.clear exceeds assignment ceiling`) car une affectation non active y a un responsable ; base inchangée, version #5883 restée en ligne. Correctif : `508a` relève le plafond avant la 509, panne reproduite puis levée sur base jetable (branche `claude/fix-migration-509`).
+- **Relais par le responsable (accord propriétaire 23/12) :** encaisser, réceptionner le stock local et remettre au client depuis « Suivi des relais », sur son marché. L'encaissement délégué livré le 09/12 était refusé par le serveur (relais personnel exigé) : corrigé. Migration 510 : droits donnés aux responsables, sans relever de plafond. Commande locale CG jouée de l'encaissement à la remise sur clone avec ce seul compte. Branche `claude/relais-responsable`.
+- **Reste :** la réception d'une KOMBOX exige toujours un agent rattaché au relais (réservation, étiquettes).
+- **Douane en ligne :** #5884 et #5886 déployées, migrations 508a et 509 appliquées.
+- **Relais en ligne :** #5887 déployée, migration 510 appliquée.
+- **Client de recette CM et CG (accord propriétaire, branche `claude/client-recette`) :** un client par marché, marqué, toujours simulé au Hub, vraie référence V2. Identification par téléphone et code à la commande, sans mot de passe. Corrigé au passage : l'achat simulé d'un fournisseur local était impossible en staging (formulaire réel affiché, puis vendeur et canal manquants) ; l'indicatif proposé en boutique était +269 dans tous les pays.
+- **Preuve locale (copie en mode staging) :** import CG-CG01-CLB4800 joué à l'écran de la commande à la remise ; premières commandes par code CG et CM simulées. Suite du parcours CM non rejouée. Rien créé sur le staging.
+- **Relais et commandes simulées :** encaissement, réception et remise se jouent avec le compte relais de recette ; le responsable réel ne voit pas ces commandes au comptoir.
+- **Prochaine action :** fusion sur ordre du propriétaire, puis création des deux clients par le workflow `staging-client-recette-provision` (à blanc, puis réel) sur son accord.
+
+## Boutique mobile : ajout au panier, retour, favoris — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Branche `opus/boutique-ajout-mobile`. Défauts vus par le propriétaire sur son téléphone : la bulle conseiller prenait l'appui du « + », le compteur couvrait le prix, le retour était trop gros, la page Favoris vide n'expliquait rien. Corrigé et joué en Chromium mobile sur clone local ; vrai téléphone à confirmer après fusion.
+
+## Écrans V44 : Sourcing, stock local, zones tactiles — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Branche `opus/v44-derniers-ecarts`. Écrans seulement, plus une lecture `GET …/:marketCode/local-stock/products` sous les droits existants.
+- **Sourcing :** import d'un produit champ par champ, création du fournisseur local (administration), famille de calcul et classement boutique depuis « Sourcing & import » ; rattachement fournisseur sur la fiche Catalogue. Chaîne complète jouée à l'écran une fois sur clone local (KPR-000103), jusqu'à l'approbation de l'offre ; restent le prix et l'exposition, propres au marché.
+- **Stock local :** recherche par nom, référence ou SKU. Tests unitaires seulement ; écran réel NON PROUVÉ.
+- **Boutique :** zones tactiles agrandies, 27/27 sur clone avant les derniers écrans Sourcing.
+- **Suspendu :** pilote de certification et installation P16, la recette étant en cours de refonte par le propriétaire.
+- **Prochaine action :** revue et fusion sur ordre nominatif du propriétaire.
+
+## Certification Chromium V44 — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Mandat propriétaire. Branche `opus/v44-chromium-certification`, périmètre `scripts/recette/local/c04-guided/`. Base locale P16 seulement.
+- **Pilote :** connexions natives par rôle, 3 circuits (import, stock local, mixte), 117 étapes, reprise au premier contrôle non validé, matrice et rapport sans secret. Lanceur Windows unique généré par `lanceur.cjs`.
+- **Défauts produit corrigés :** (1) commande mixte : l'import n'avait pas de colis client quand le stock local était reçu d'abord ; (2) besoin d'achat perdu sur collision de verrou juste après l'encaissement.
+- **NON PROUVÉ :** admission Sourcing à l'écran, CJ réel, parcours guidé Commande 360° et menu universel (attendre le merge de `gpt/v44-partner-guide-permanent`), staging transactionnel.
+- **Prochaine action :** revue et fusion sur ordre nominatif du propriétaire, puis passage sur P16.
+
+## Recette guidée C04 / M06 — 22/12/2026 (Opus)
+
+**Responsable : Opus.** Guide Chromium local (P16 uniquement) : `scripts/recette/local/c04-guided/`, 9 PO et 14 étapes par marché, KM, CM et CG.
+- **Clone local : FAIT.** 9/9 PO et 42/42 étapes dans les écrans V44, reprise sans doublon. Non certifiant.
+- **P16 : NON PROUVÉ.** À jouer par le propriétaire. CJ réel : NON PROUVÉ (étape 6 = fournisseur local simulé). Articles défectueux, inconnus ou non identifiables : NON JOUÉS.
+- **Écarté :** l'ancien lot C04 V11–V19 (requête SQL invalide dans l'assortiment commercial). Aucun service modifié.
+- **Défauts produit ouverts :** (1) relancer l'analyse après promotion permet de publier sans certification catalogue ; (2) requalifier un fournisseur efface la décision d'analyse ; (3) règlement autorisé affiché « Non autorisé » et en euros au lieu d'AED ; (4) la carte « 1 KOMBOX à vérifier » ouvre une liste vide ; (5) aucun lien du Hub vers la remise au transitaire après le contrôle du départ.
+- **Prochaine action :** passage P16 par le propriétaire, puis correction du défaut (1).
+
+## Menu V44 « Recette guidée » — 22/12/2026 (Opus)
+
+**Responsable : Opus.** Demande du propriétaire. Lien dans le groupe Pilotage, vers le lecteur de recette existant (Commandes), pour l'admin central et les responsables de marché détenant `operations.read`. Aucun droit, route ou geste ajouté ; absent des autres postes et du mobile.
+- **Prochaine action :** contrôler comptes, droits et un produit achetable par marché sur le staging avant d'inviter les partenaires.
+
+## Debt Zero V44 D4–D9 — 23/12/2026 (Opus)
+
+**Responsable : Opus.** Mandat propriétaire. Branche `opus/v44-debt-zero-d4-d9`.
+- **D4 :** 6 écarts d'autorité d'écriture ramenés à 0, plafond abaissé à 0. Suspicions logiques : 16 → 1. Corrigés : clé de remboursement PayPal obligatoire, retrait d'un article d'un colis tracé et refusé après départ, colis automatique complet ou rien, partage d'une ligne refusé proprement (409).
+- **D5 :** 21 alertes de code mort = erreur du détecteur, corrigée. 180 orphelins = workflows, rattachés selon ce qu'ils exécutent.
+- **D6 :** 1 071 liens non résolus → 0, désormais bloquant. **D7 :** 40 features saines sur 40 ; le graphe lit enfin les écrans canonical.
+- **D8 :** 0 vulnérabilité connue à la racine, dans `public`, Boutique et Dashboards.
+- **D9 :** deux défauts réels corrigés (intention de paiement fournisseur non durable ; rapprochement CJ refusé par PostgreSQL). Logique prouvée sur PostgreSQL avec fournisseur simulé ; les cinq preuves externes restent NON PROUVÉES (conditions : `docs/certification/SUPPLIER_EXECUTION_PROOF_MATRIX.md`).
+- **Réserve FA-08 :** le remboursement Stripe est appelé dans une transaction SQL ouverte ; clé stable, pas de double remboursement. Arbitrage propriétaire attendu.
+- **Prochaine action :** revue et fusion sur ordre nominatif du propriétaire.
+
+## Debt Zero V44 D1–D3 — 23/12/2026 (GPT, finalisation Opus)
+
+**Responsable : Opus pour D1–D3, GPT auteur.** Branche `gpt/v44-debt-zero`, partie de `main` : le travail GPT dans un commit, les écarts résiduels dans un second. Aucun code métier.
+- **Corrigé :** quatre routes de #5858 absentes du contrat, compteur d'inconnues, fichiers propriétaires des accès globaux, trois tests déclarés deux fois, classement de `market-registry.js`.
+- **À savoir :** #5850 est déjà contenue dans `main` par #5852 ; ne pas la fusionner.
+- **FAIT :** fusionné (#5866) ; suite en D4–D9.
+
+## Menu partenaire « Découvrir Komerce » — 22/12/2026 (Opus)
+
+**Responsable : Opus.** Demande du propriétaire. Entrée par les postes et métiers (client, responsable de marché, responsable et agent du Hub, transitaire, relais, Finance), puis trois flux à dérouler poste par poste : commande (11 étapes), argent, invendu. Même menu pour le responsable de marché et l'admin. La page « Outils de recette » n'affiche plus la liste Commandes. Remplace le lien « Recette guidée ». Pages en lecture seule ; mêmes droits (`operations.read`). Outils G01–G12 conservés derrière « Outils de recette détaillés ». Absent du menu mobile.
+- **Assistant « Jouer ma recette » (responsable de marché) :** 15 étapes jouées dans les vrais écrans, constat et commentaire par étape, reprise dans le même navigateur, bilan à copier ou télécharger. Constats humains, non certifiants ; aucune écriture serveur par l'assistant.
+- **Prochaine action :** confirmer les comptes de MM. Baleba (CM) et Koyamba (CG), puis les inviter.
+
+## Page Utilisateurs au style V44 — 22/12/2026 (Opus)
+
+**Responsable : Opus.** Demande du propriétaire (page Utilisateurs). Carte et grille canoniques, comptes regroupés par état avec e-mail, un seul bouton selon l'état du compte. Fiche, profil, mot de passe, anonymisation, affectations et invitation : même grille de saisie. API, droits, confirmations et relectures serveur inchangés.
+- **Ouverture d'une fiche (23/12) :** bouton « Ouvrir la fiche » sur chaque ligne et nom cliquable dans « Équipes locales » ; l'ancien « Ouvrir → » menait à la page Marchés et porte désormais ce nom.
+- **Recette guidée (page autonome) :** entrées et visite au même style ; le style n'existait que dans la coque V44.
+- **Audit des champs et boutons (admin, responsable CM, Hub, transitaire, relais ; clone local) — restes :** boutons sans style : Catalogue (« Exposer », « Masquer », « Valider pour le marché », « Décider les prix pays »), Finance (« Autres actions », « Clôtures & exports »), Certifications (« Gérer les prestataires »), Expéditions (« Historique transport »), Sourcing (« Suivant »). Champs collés au libellé : Supervision Hub (10), politique de caisse (3), Suivi Hub du relais (2), Historique du relais (1). Bouton principal en plusieurs couleurs selon l'écran.
+- **Prochaine action :** corriger ces restes après accord du propriétaire.
+
 ## Recette partenaire Responsable de marché (#5712) — 09/12/2026 (Opus, exécution Sonnet)
 
 **Responsable : Opus.** Contrat statique RM5712, 48 capabilities couvertes, verrouillé en CI (#5713). Fiches pédagogiques RM01–RM10 (#5714 ; 16 capabilities sans écran V44 au départ).

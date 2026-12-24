@@ -113,6 +113,10 @@ module.exports = {
   },
 
   files: {
+    ci: [
+      // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
+      '.github/workflows/rm5712-staging-readiness.yml',
+    ],
     migrations: [
       'migrations/193_market_delegation_capability_registry.sql',
       'migrations/194_market_delegation_assignments.sql',
@@ -205,6 +209,16 @@ module.exports = {
       'routes/market-delegation-market-config.js',
     ],
     tests: [
+      'tests/unit/session-capabilities-service.test.js',
+      'tests/unit/market-delegation-network-operation-service.test.js',
+      'tests/unit/management-preparation-fence.test.js',
+      'tests/unit/central-user-operation-service.test.js',
+      'tests/unit/market-delegation-local-stock-service-market-local-stock.test.js',
+      'tests/unit/market-delegation-read-authority.test.js',
+      'tests/unit/market-delegation-cost-statement-service.test.js',
+      'tests/unit/market-delegation-customs-service.test.js',
+      'tests/unit/market-delegation-management-recovery.test.js',
+      'tests/unit/client-requests-on-demand.test.js',
       'tests/unit/rm5712-partner-contract-check.test.js',
       'tests/unit/provision-market-operator.test.js',
       'tests/unit/market-operator-provisioning.test.js',
@@ -233,6 +247,7 @@ module.exports = {
       'tests/unit/market-ready-to-sell-projection.test.js',
       'tests/unit/market-delegation-catalog-routes.test.js',
       'tests/unit/session-capabilities.test.js',
+      'tests/unit/market-delegation-session.test.js',
       'tests/unit/e2e-recette-eligibility.test.js',
       'tests/unit/market-delegation-local-offer-service.test.js',
       'tests/unit/market-delegation-local-offer-routes.test.js',
@@ -304,6 +319,26 @@ module.exports = {
 
   contract: {
     exposes: [
+      "GET /api/market-delegation/catalog/authorized-markets",
+      "GET /api/market-delegation/central/team-matrix",
+      "POST /api/market-delegation/management/recovery/cancel",
+      "GET /api/market-delegation/markets/:marketCode/cash-custody",
+      "POST /api/market-delegation/markets/:marketCode/cash-custody/destinations",
+      "POST /api/market-delegation/markets/:marketCode/cash-custody/destinations/:destinationId/:verb",
+      "GET /api/market-delegation/markets/:marketCode/clients",
+      "GET /api/market-delegation/markets/:marketCode/clients/:clientPhone",
+      "GET /api/market-delegation/markets/:marketCode/config",
+      "GET /api/market-delegation/markets/:marketCode/cost-statement",
+      "GET /api/market-delegation/markets/:marketCode/customs-shipments",
+      "POST /api/market-delegation/markets/:marketCode/local-offer/physical-offers",
+      "GET /api/market-delegation/markets/:marketCode/network/relais-agents",
+      "POST /api/market-delegation/markets/:marketCode/network/relais/:relaisId/agents",
+      "POST /api/market-delegation/markets/:marketCode/network/relais/:relaisId/agents/invite",
+      "GET /api/market-delegation/session/capabilities",
+      "GET /api/markets/:marketCode/local-stock",
+      "PUT /api/markets/:marketCode/local-stock/:productId/exposure",
+      "POST /api/markets/:marketCode/local-stock/receipts",
+      "GET /api/markets/:marketCode/local-stock/receipts/:key",
       'GET /api/client-requests',
       'POST /api/client-requests',
       'GET /api/client-requests/:ref',

@@ -43,12 +43,22 @@ module.exports = {
       '../js/b-scroll-owner.js',
       '../js/b-boutique-wow-style.js',
       '../js/anti-fouc.js',
+      // GAP-F4 étape 2 — bascule components.css de preload vers stylesheet ;
+      // script externe requis par la CSP (scriptSrcAttr: 'none').
+      '../js/preload-css-swap.js',
       '../js/b-service-worker-refresh.js',
       '../js/test-modal-view-model-redirect.js',
       '../js/b-nav.js',
       '../js/boutique.js',
     ],
     css: [
+      // Miroir GÉNÉRÉ (cf. son en-tête @provenance et
+      // scripts/generate-critical-home-css.js) : duplique verbatim des
+      // règles déjà présentes dans leurs fichiers propriétaires sémantiques
+      // (categories.css, products.css…) pour un chargement précoce, sans
+      // introduire de décision de style indépendante — appartient au
+      // domaine transverse boutique plutôt qu'à une seule feature métier.
+      '../css/critical-home.css',
       '../css/tokens.css',
       '../css/reset.css',
       '../css/layout.css',

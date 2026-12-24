@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        server_resolved_market, optional_server_resolved_order
  * @outputs       canonical_logistics_control_chain_projection, single_order_control_snapshot
- * @depends       db, dashboard-metrics/_helpers
+ * @depends       db, services/dashboard-metrics/_helpers.js
  * @used-by       services/dashboard-operations.js, services/order-360.js
  * @db-read       orders, order_status_history, order_items, purchase_lines, purchase_orders, supplier_execution_payments, hub_purchase_allocations, hub_physical_unit_placements, hub_physical_units, parcels, customs_shipment_parcels, customs_shipments, incidents, alerts, signals
  * @db-write      none

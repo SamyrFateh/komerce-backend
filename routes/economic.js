@@ -7,7 +7,8 @@
  * @inputs        admin_requests, variable_mutations, charge_mutations
  * @outputs       executive_summary, variables, charges, coherence, history
  * @depends       services/economic-engine-queries.js, utils/eco-bridge.js, middleware/auth.js
- * @used-by       bootstrap/api-routes.js, admin-dashboards
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  admin-dashboards
  * @db-read       none
  * @db-write      none
  * @db-txn        invalidate_cache_after_mutation, admin_only_mutation

@@ -335,11 +335,12 @@ function dashboardFixtureRun(rows, env = process.env) {
   return run;
 }
 
-async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {} } = {}) {
+async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {}, taskSession } = {}) {
   requireUuid(poId, 'po_id');
 
   const outcome = await withTransaction(async (client) => {
     const po = await lockGroupedPo(client, poId);
+    await require('./hub-task-leases').assertPoLeases(client,{kind:'purchase',keys:[po.id],actorId:actor?.id,token:taskSession});
     await require('./hub-authorization-service').assertCommitmentAuthorized(client, po.id);
     const { rows: lineRows } = await commercialRead(client, `
       SELECT pl.id, pl.product_sku_id, pl.supplier_sku, pl.supplier_unit_ref, pl.supplier_order_identity,
@@ -649,7 +650,7 @@ async function getPurchaseReconciliation(poId) {
   return { purchase_order_id: poId, currencies };
 }
 
-async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, context = {} } = {}) {
+async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, context = {}, taskSession } = {}) {
   requireUuid(poId, 'po_id');
   // V42 (C2) : « Confirmer » sans ressaisie des quantités : sans `lines`, chaque ligne non annulée est confirmée à sa quantité
   // commandée. Seule la réception physique atteste les quantités réellement reçues ; le détail par ligne reste accepté.
@@ -662,6 +663,7 @@ async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, cont
 
   const outcome = await withTransaction(async (client) => {
     const po = await lockGroupedPo(client, poId, { requireDraft: false });
+    await require('./hub-task-leases').assertPoLeases(client,{kind:'purchase',keys:[po.id],actorId:actor?.id,token:taskSession});
     if (confirmations === null) {
       const { rows: asOrdered } = await client.query(
         'SELECT id, quantity FROM purchase_lines WHERE purchase_order_id = $1 AND cancelled_at IS NULL ORDER BY id', [po.id]);
@@ -669,6 +671,14 @@ async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, cont
       confirmations = asOrdered.map((l) => ({ id: l.id, confirmedQuantity: Number(l.quantity), price: null, currency: null }));
     }
     const simulation = await g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller: true, actor });
+    // A scoped local quote is deliberately fixed. The ordinary qualified
+    // confirmation authority below still verifies the actual seller and money.
+    if(simulation?.qualified_human&&(body.seller_supplier_id!==simulation.supplier_id||
+       body.executions!=null||body.variance_reason!=null||confirmations.length!==1||
+       confirmations[0].confirmedQuantity!==simulation.quantity||
+       confirmations[0].price!==simulation.unit_price||confirmations[0].currency!==simulation.currency)){
+      throw fail(409,'LOCAL_RECIPE_HUMAN_QUOTE_DRIFT','Confirmation locale différente de la ligne qualifiée.');
+    }
     if (simulation) {
       const { rows: [sent] } = await client.query(
         'SELECT sent_at, sent_channel, sent_note, sent_by, supplier_order_id FROM purchase_orders WHERE id=$1', [po.id]);
@@ -1156,7 +1166,7 @@ async function g6SupplierSimulation(client, po, body, { allowCentralHubMultiSell
 // l'envoi réellement effectué : canal, auteur, heure ; immuable ensuite (trigger migration 358).
 const SENT_CHANNELS = new Set(['email', 'whatsapp', 'phone', 'api', 'other']);
 
-async function recordPurchaseOrderSent(poId, body = {}, { actor = null } = {}) {
+async function recordPurchaseOrderSent(poId, body = {}, { actor = null, taskSession } = {}) {
   requireUuid(poId, 'po_id');
   const channel = String((body && body.channel) || '').trim().toLowerCase();
   if (!SENT_CHANNELS.has(channel)) {
@@ -1167,6 +1177,7 @@ async function recordPurchaseOrderSent(poId, body = {}, { actor = null } = {}) {
 
   return withTransaction(async (client) => {
     const po = await lockGroupedPo(client, poId, { requireDraft: false });
+    await require('./hub-task-leases').assertPoLeases(client,{kind:'purchase',keys:[po.id],actorId:actor?.id,token:taskSession});
     const simulation = await g6SupplierSimulation(client, po, body,{actor});
     if (simulation && (channel !== 'other' || supplierOrderId !== simulation.supplierOrderRef)) {
       throw fail(400, 'G6_SUPPLIER_SIMULATED_SEND_PROOF_INVALID', 'Canal interne other et référence SIM-STAGING-<id PO> obligatoires');

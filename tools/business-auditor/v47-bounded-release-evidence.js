@@ -124,7 +124,7 @@ function verifyMultidomain(report,sha,readSource=(p)=>fs.readFileSync(path.join(
   fail('G4 mutated source/oracle verdict mismatch');
  return {ownerFamilies:3,faults:6,detected:6,equivalentControls:3,falsePositives:0};
 }
-function verifyScope(diff,install,sha){
+function verifyScope(diff,install,sha,allowMixedEvidence=false){
  const pr=diff?.comparisonMode==='PR_COMPLETE_DIFF';
  const scopedMain=diff?.comparisonMode==='AUDITOR_PATHS_ONLY_ON_EVOLVING_MAIN';
  if(!pr&&!scopedMain)fail('G5 comparison mode not recognized');
@@ -134,17 +134,23 @@ function verifyScope(diff,install,sha){
    diff.excludedNonAuditorPaths.length!==diff.excludedNonAuditorChangeCount||
    !diff.scopeLimitation||diff.excludedNonAuditorPaths.some(x=>allowedChange(x))))
   fail('G5 main excluded source changes must remain explicitly disclosed');
+ const forbidden=Array.isArray(diff?.changedFiles)?diff.changedFiles.filter(x=>!allowedChange(x)):[];
+ const mixed=allowMixedEvidence&&pr&&diff.mixedPrEvidenceOnly===true&&
+  diff.automatedScopeVerified===false&&forbidden.length>0&&
+  diff.unrelatedRuntimeChanges===forbidden.length&&
+  JSON.stringify(diff.forbiddenPaths)===JSON.stringify(forbidden)&&
+  diff.whitespaceClean===true&&diff.diffBytes>0;
  if(diff?.contract!=='komerce-reviewed-main-integration/v1'||
   diff.targetSha!==sha||diff.baseBranch!=='main'||
-  diff.automatedScopeVerified!==true||
-  diff.unrelatedRuntimeChanges!==0||diff.conflicts!==0||
+  (!mixed&&(diff.automatedScopeVerified!==true||diff.unrelatedRuntimeChanges!==0))||diff.conflicts!==0||
   diff.humanReviewApproved!==false||
   !Array.isArray(diff.changedFiles)||!diff.changedFiles.length||
-  diff.changedFiles.some(x=>!allowedChange(x))||
+  (!mixed&&diff.changedFiles.some(x=>!allowedChange(x)))||
   !/^[a-f0-9]{64}$/.test(diff.patchSha256||'')||
   !acceptsInstall(install,sha))
   fail('G5 full PR diff, install or local-only controls not proved');
- return {safeDiff:true,changedFiles:diff.changedFiles.length,
+ return {safeDiff:!mixed,changedFiles:diff.changedFiles.length,
+  mixedPrEvidenceOnly:mixed,forbiddenPaths:mixed?forbidden:[],
   comparisonMode:diff.comparisonMode,
   unrelatedMainPathsNotCertified:scopedMain?diff.excludedNonAuditorChangeCount:0,
   installation:'PASS',humanReview:'REQUIRED_NOT_FORGED'};
@@ -158,14 +164,16 @@ function evaluate({audit,ledger,census,stock,relay,g3,inventory,multi,diff,insta
   fail('all independent evidence must refer to the same 40-hex SHA');
  const g2=verifyExact({audit,ledger,stock,relay,census,sha});
  const calibrated=benchmark(audit);
+ // Known violations left per frozen corpus revision; a repaired defect moves to its own healthy ID.
+ const known={HISTORICAL_V22:3,DURABLE_PAYPAL_V1:2,DURABLE_PAYPAL_PARCEL_REASSIGN_V1:1}[calibrated.truthSet.revision];
  if(calibrated.calibrationGate!=='PASS'||
-   calibrated.calibration.truePositive!==3||
-   calibrated.calibration.trueNegative!==9)
+   calibrated.calibration.truePositive!==known||
+   calibrated.calibration.trueNegative!==12-known)
   fail('G1 canonical physical witness corpus regression');
  if(!acceptsG3(g3,sha))fail('G3 independent generated inventory owner proof missing');
  const inventoryProof=verifyInventory(inventory,sha);
  const multiProof=verifyMultidomain(multi,sha,deps.readSource);
- const scope=verifyScope(diff,install,sha);
+ const scope=verifyScope(diff,install,sha,deps.allowMixedEvidence===true);
  if(fullRelease?.sha!==sha||fullRelease.decision!=='NO_GO'||
    fullRelease.mergeMainAuthorized!==false||
    !['G2_SEMANTIC_INVARIANT_MAPPING','G4_BLIND_OUT_OF_SAMPLE_BENCHMARK',
@@ -173,13 +181,14 @@ function evaluate({audit,ledger,census,stock,relay,g3,inventory,multi,diff,insta
   fail('full-autonomy G4/G5 limitations incorrectly hidden');
  return {
   contract:'komerce-bounded-auditor-release-candidate/v47',sha,
-  technicalVerdict:'GO_BOUNDED_TECHNICAL_SCOPE',
+  technicalVerdict:scope.safeDiff?'GO_BOUNDED_TECHNICAL_SCOPE':'NO_GO_MIXED_PR_SCOPE',
   certification:'NOT_CERTIFIED_PENDING_INDEPENDENT_REVIEW',
   finalReleaseAuthorized:false,
   blindUnknownBugDetectionCertified:false,
   fullAutonomousScannerCertified:false,
   knownProductionDefectsDeclaredAsFixed:false,
-  evidence:{g1:{knownTruePositive:3,knownTrueNegative:9,
+  evidence:{g1:{knownTruePositive:calibrated.calibration.truePositive,knownTrueNegative:calibrated.calibration.trueNegative,
+    corpusRevision:calibrated.truthSet.revision,
     knownFalsePositive:0,corpus:'PUBLIC_PRECALIBRATED'},
    g2,g3:{generatedNominal:6,preselectedMutationsDetected:2},
    g4:{inventory:inventoryProof,multiDomain:multiProof,
@@ -218,7 +227,7 @@ function run(opts,env=process.env){
   stock:load('stock'),relay:load('relay'),g3:load('g3'),
   inventory:load('inventory'),multi:load('multi'),
   diff:load('diff'),install:load('install'),fullRelease:load('release')
- });
+ },{allowMixedEvidence:env.AUDITOR_MIXED_PR_EVIDENCE==='1'});
  const out=path.resolve(opts.out);
  fs.mkdirSync(out,{recursive:true});
  fs.writeFileSync(path.join(out,'bounded-release-candidate.json'),

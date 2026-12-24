@@ -388,7 +388,19 @@ function runPlan(plan, dryRun = false) {
   return pending;
 }
 
+function configureWindowsBash() {
+  if (process.platform !== "win32") return;
+  const fs = require("fs");
+  const candidates = [process.env.ProgramFiles, process.env.ProgramW6432, process.env["ProgramFiles(x86)"]].filter(Boolean).map(p => path.join(p, "Git", "bin", "bash.exe"));
+  const bash = candidates.find(p => fs.existsSync(p));
+  if (!bash) throw new Error("Git Bash introuvable");
+  const result = cp.spawnSync(bash, ["--version"], { encoding: "utf8" });
+  if (result.error || result.status !== 0 || !/^GNU bash/m.test(result.stdout || "")) throw new Error("Git Bash invalide");
+  process.env.PATH = path.dirname(bash) + path.delimiter + (process.env.PATH || "");
+}
+
 function main() {
+  if (!has("--dry-run")) configureWindowsBash();
   const baseRef = argValue('--base', process.env.PREFLIGHT_BASE || 'origin/main');
   const headRef = argValue('--head', 'HEAD');
   const baseSha = resolveBase(baseRef);
@@ -425,7 +437,22 @@ function main() {
     return;
   }
 
-  const pending = runPlan(plan, dryRun) || [];
+  const previousResume = process.env.KOMERCE_PREFLIGHT_RESUME;
+  const previousBase = process.env.KOMERCE_PREFLIGHT_RESUME_BASE;
+  let pending;
+  try {
+    delete process.env.KOMERCE_PREFLIGHT_RESUME;
+    if (has('--resume') && !dryRun && !process.env.CI && headRef === 'HEAD' && treeSnapshot.size === 0) {
+      process.env.KOMERCE_PREFLIGHT_RESUME = '1';
+      process.env.KOMERCE_PREFLIGHT_RESUME_BASE = baseSha;
+    }
+    pending = runPlan(plan, dryRun) || [];
+  } finally {
+    if (previousResume === undefined) delete process.env.KOMERCE_PREFLIGHT_RESUME;
+    else process.env.KOMERCE_PREFLIGHT_RESUME = previousResume;
+    if (previousBase === undefined) delete process.env.KOMERCE_PREFLIGHT_RESUME_BASE;
+    else process.env.KOMERCE_PREFLIGHT_RESUME_BASE = previousBase;
+  }
   markGreen();
   if (pending.length) {
     console.log(`\n⚠ ${quick ? 'PREVOL RAPIDE' : 'PRE-FLIGHT'} VERT SAUF ACCORD HUMAIN — ${pending.join(', ')}.`);

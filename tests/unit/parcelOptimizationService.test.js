@@ -18,8 +18,7 @@
  *   ✓ suggestParcelForItem : cold start, aucun colis valide, assign_existing vs create_new
  *   ✓ buildParcelsFromAvailableItems : guard-fous vides, no_stock, anchor first,
  *     oversized → colis solo + warning, répartition multi-colis
- *   ✓ bootstrapOrderParcels (DB mockée) : no-op si rien à assigner, insertion
- *     parcel + parcel_items + recalcul computed_status
+ *   ✓ aucun accès base
  */
 
 const {
@@ -27,7 +26,6 @@ const {
   scoreParcelFit,
   suggestParcelForItem,
   buildParcelsFromAvailableItems,
-  bootstrapOrderParcels,
   _sortItemsByPriority,
   _itemTotalWeight,
   _itemTotalVolume,
@@ -216,50 +214,8 @@ describe('buildParcelsFromAvailableItems', () => {
   });
 });
 
-describe('bootstrapOrderParcels (DB mockée)', () => {
-  test('aucun order_item non assigné -> no-op', async () => {
-    const pool = { query: jest.fn().mockResolvedValueOnce({ rows: [] }) };
-    const res = await bootstrapOrderParcels('O1', pool);
-    expect(res).toEqual({ createdParcels: [], assignedItems: 0, unassignedItems: [] });
-    expect(pool.query).toHaveBeenCalledTimes(1);
-  });
-
-  test('happy path : crée 1 colis, insère parcel_items, recalcule computed_status', async () => {
-    jest.resetModules();
-    jest.doMock('../../utils/reference', () => ({ generateParcelRef: jest.fn().mockResolvedValue('KOM-P-2026-000001') }));
-    jest.doMock('../../utils/parcelSync', () => ({ safeSyncScanToParcels: jest.fn() }));
-    jest.doMock('../../utils/parcels', () => ({ computeOrderStatus: jest.fn().mockReturnValue('preparation') }));
-
-    const { bootstrapOrderParcels: bootstrap } = require('../../services/parcelOptimizationService');
-
-    const rawItems = [{
-      order_item_id: 'OI1', product_id: 'PR1', quantity_available: 2, unit_value: 1000,
-      unit_weight: 1, unit_volume: 100, category: 'food', is_fragile: false, is_bulky: false,
-    }];
-
-    const pool = {
-      query: jest.fn()
-        .mockResolvedValueOnce({ rows: rawItems }) // SELECT order_items non assignés
-        .mockResolvedValueOnce({ rows: [{ id: 'PID1', reference: 'KOM-P-2026-000001' }] }) // INSERT parcels
-        .mockResolvedValueOnce({ rows: [] }) // INSERT parcel_items
-        .mockResolvedValueOnce({ rows: [{ status: 'draft', type: 'standard' }] }) // SELECT parcels for computeOrderStatus
-        .mockResolvedValueOnce({ rows: [] }), // UPDATE orders.computed_status
-    };
-
-    const res = await bootstrap('O1', pool);
-
-    expect(res.createdParcels).toHaveLength(1);
-    expect(res.assignedItems).toBe(1);
-    expect(res.unassignedItems).toEqual([]);
-
-    const updateCall = pool.query.mock.calls.find(c => c[0].includes('UPDATE orders SET computed_status'));
-    expect(updateCall[1]).toEqual(['preparation', 'O1']);
-    // HUB-B : le recalcul lit les colis par appartenance (lignes), pas par parcels.order_id seul
-    const parcelsRead = pool.query.mock.calls.find(c => c[0].includes('SELECT p.status, p.type FROM parcels p'));
-    expect(parcelsRead[0]).toContain('parcel_items');
-
-    jest.dontMock('../../utils/reference');
-    jest.dontMock('../../utils/parcelSync');
-    jest.dontMock('../../utils/parcels');
-  });
+test('écriture directe retirée : le module ne fait plus que des calculs', () => {
+  expect(require('../../services/parcelOptimizationService').bootstrapOrderParcels).toBeUndefined();
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../services/parcelOptimizationService.js'), 'utf8');
+  expect(src).not.toMatch(/INSERT INTO|\.query\(/);
 });

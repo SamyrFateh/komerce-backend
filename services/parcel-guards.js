@@ -101,6 +101,19 @@ function validateSplitItems(available_items, allItems, minAvailablePct) {
         },
       };
     }
+    // La base interdit une même ligne dans deux colis (unique_order_item_per_parcel, migration 017) :
+    // refuser avant toute écriture plutôt que d'échouer en erreur interne.
+    if (ai.quantity < found.quantity) {
+      return {
+        ok: false,
+        status: 409,
+        body: {
+          error: `« ${found.product_name} » : envoi de ${ai.quantity} sur ${found.quantity} impossible, une ligne ne peut pas être répartie entre deux colis. Envoyez la ligne entière ou gardez-la en attente.`,
+          code: 'PARCEL_LINE_SPLIT_UNSUPPORTED',
+          order_item_id: found.id,
+        },
+      };
+    }
   }
 
   const totalQty     = allItems.reduce((sum, i) => sum + i.quantity, 0);

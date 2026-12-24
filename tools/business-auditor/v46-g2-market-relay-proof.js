@@ -75,6 +75,10 @@ async function physical(url){
   await client.query(
    "INSERT INTO orders(id,reference,relais_id,market_id,total_kmf,payment_mode,status) VALUES($1,$2,$3,$4,5000,'stripe_eur','confirmed')",
    [order,'G2-'+crypto.randomUUID().slice(0,12),relay,market.id]);
+  // Flush and validate deferred FK/constraint trigger events from the valid
+  // seed before ALTER TABLE. PostgreSQL rejects trigger DDL with pending
+  // events; do not disable constraints or bypass a failed seed.
+  await client.query('SET CONSTRAINTS ALL IMMEDIATE');
   for(let i=0;i<rules.length;i++){
    const x=rules[i],id=i===0?relay:order;
    const {rows:[before]}=await client.query(

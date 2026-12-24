@@ -124,7 +124,7 @@ async function poAmount(client, po, body) {
 }
 
 /** Décision tracée d'une des deux autorisations sur une PO. Le décideur doit détenir le grant ACTIF correspondant. */
-async function decide({ purchaseOrderId, authorizationType, actor, body = {} }, database = db) {
+async function decide({ purchaseOrderId, authorizationType, actor, body = {}, taskSession }, database = db) {
   requireType(authorizationType);
   if (typeof purchaseOrderId !== 'string' || !UUID.test(purchaseOrderId)) fail(400, 'PURCHASE_ORDER_INVALID', 'po_id invalide');
   const proof = typeof body.proof_ref === 'string' ? body.proof_ref.trim() : '';
@@ -136,6 +136,7 @@ async function decide({ purchaseOrderId, authorizationType, actor, body = {} }, 
     if (!(await hasGrant(client, actor.id, authorizationType))) {
       fail(403, 'AUTHORIZATION_GRANT_REQUIRED', 'Vous ne détenez pas cette autorisation (attribuée par l\'Admin central)');
     }
+    await require('./hub-task-leases').assertPoLeases(client,{kind:'purchase',keys:[po.id],actorId:actor.id,token:taskSession});
     const { rows: [existing] } = await client.query(
       `SELECT ${DECISION_FIELDS} FROM purchase_order_authorizations WHERE purchase_order_id = $1 AND authorization_type = $2`, [po.id, authorizationType]);
     if (existing) return { ...existing, idempotent_replay: true };
@@ -192,7 +193,7 @@ async function assertCommitmentAuthorized(client, purchaseOrderId) {
  * Le détenteur du grant supplier_payment approuve un plafond exceptionnel documenté
  * dans la devise de la PO ; aucune mutation de l'autorisation ou des preuves vendeur.
  */
-async function decideVariance({ purchaseOrderId, actor, body = {} }, database = db) {
+async function decideVariance({ purchaseOrderId, actor, body = {}, taskSession }, database = db) {
   if (typeof purchaseOrderId !== 'string' || !UUID.test(purchaseOrderId)) fail(400, 'PURCHASE_ORDER_INVALID', 'po_id invalide');
   if (!actor || !actor.id) fail(403, 'AUTHORIZATION_GRANT_REQUIRED', 'Authentification requise');
   const currency = String(body.currency || '').trim().toUpperCase();
@@ -208,6 +209,7 @@ async function decideVariance({ purchaseOrderId, actor, body = {} }, database = 
     if (!po) fail(404, 'PURCHASE_ORDER_NOT_FOUND', 'PO introuvable');
     if (!(await hasGrant(client, actor.id, 'supplier_payment')))
       fail(403, 'AUTHORIZATION_GRANT_REQUIRED', 'Délégation paiement fournisseur requise');
+    await require('./hub-task-leases').assertPoLeases(client,{kind:'purchase',keys:[po.id],actorId:actor.id,token:taskSession});
     const { rows: [authorization] } = await client.query(
       "SELECT amount, currency FROM purchase_order_authorizations WHERE purchase_order_id=$1 AND authorization_type='supplier_payment'",
       [purchaseOrderId]);

@@ -6,8 +6,10 @@
  * @criticality   high
  * @inputs        api_requests, credentials, payloads
  * @outputs       normalized_api_responses, api_errors
- * @depends       backend_api
- * @used-by       boutique.js, public/boutique/index.html, feature_modules
+ * @depends       none
+ * @depends-note  backend_api
+ * @used-by       boutique.js, public/boutique/index.html, public/boutique/tests/unit/komerce-api-timeout.test.js, public/boutique/tests/unit/komerce-api.test.js
+ * @used-by-note  feature_modules
  * @doctrine      api_frontend_unique, credentials_preserved, errors_lisibles
  * @impact-areas  all-boutique-api, checkout, catalog, tracking, shared-cart
  * @version       2026-06
@@ -127,6 +129,7 @@ window.K = (() => {
     const opts = {
       method,
       credentials: 'include',           // Envoie le cookie httpOnly kmrc_jwt
+      ...(method === 'GET' && options.cache === 'no-store' ? { cache: 'no-store' } : {}),
       headers: Object.assign(
         { 'Content-Type': 'application/json' },
         options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}

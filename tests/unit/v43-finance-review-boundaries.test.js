@@ -16,3 +16,36 @@ test('périmètre exact et non-projeté : garde personnelle, autres détenteurs 
  const market=adapter.build({caps:admin,market:'KM',data:{workspace:{...raw,scope:{code:'KM'},summary:{held_kmf:50}}}});
  expect(views.env(market,'Garde cash','2026-12').cashSnapshot().balances.final).toBe(null);
 });
+
+test('V44: native finance tabs, authorized journal and indicator-only horizontal layout',()=>{
+ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+ const read=p=>fs.readFileSync(path.resolve(__dirname,'../..',p),'utf8');
+ const source=read('scripts/v43-front/finance-views.js');
+ expect(source).toBe(read('public/dashboards/v43/finance/finance-views.js'));
+ const css=read('scripts/v43-front/compact.css');
+ expect(css).toBe(read('public/dashboards/v43/v43-compact.css'));
+ expect(css).toMatch(/\[data-v44-finance\] \[data-v44-finance-indicators\]\.grid\s*\{[^}]*grid-auto-flow:column[^}]*overflow-x:auto/);
+ const window={location:{search:'?v44_shell=1'},V43Components:require('../../public/dashboards/v43/v43-components'),V43FinanceReference:()=>({heading:()=>'',context:()=>'',body:()=>''})};
+ vm.runInNewContext(source,{window,URLSearchParams,Intl});
+ function fixture(journal){
+  const buttons=[],attrs={};
+  const btn=()=>({dataset:{},getAttribute(k){return k==='data-tab'?this.dataset.tab:attrs[k]},setAttribute(k,v){attrs[k]=v},removeAttribute(k){delete attrs[k]},classList:{toggle(){}}});
+  const native=btn();native.dataset.tab='Garde cash';buttons.push(native);
+  const metrics={dataset:{},children:[{matches:()=>true},{matches:()=>true}]};
+  const form={dataset:{},children:[{matches:()=>true},{matches:()=>false}]};
+  const slot={replaceChildren(){this.innerHTML="";}};
+  const el={dataset:{},ownerDocument:{createElement:btn,getElementById:()=>slot},querySelector:s=>s==="[data-v44-finance-content] .tabs"?null:({append:b=>buttons.push(b)}),querySelectorAll:s=>s==='.grid'?[metrics,form]:buttons};
+  const state={role:journal?'finance':'agent_relais',caps:{destinations:['cash'],financeMarkets:journal?['KM']:[]},rights:{journal,central:false},scopes:['KM'],market:'KM',journal:{}};
+  window.V43FinanceViews.render(el,state,'Garde cash','30 jours');
+  return {buttons,attrs,metrics,form,el,slot};
+ }
+ const finance=fixture(true),relay=fixture(false);
+ expect(finance.el.innerHTML).toContain('data-tab="Journal &amp; pièces"');
+ expect(finance.el.dataset.v44FinanceGroup).toBe("operations");
+ expect(relay.el.innerHTML).not.toContain('data-tab="Journal &amp; pièces"');
+ expect(relay.buttons.map(b=>b.dataset.tab)).toEqual(['Garde cash']);
+ expect(finance.el.dataset.v44MockView).toBe('Garde cash');
+ expect(relay.metrics.dataset.v44FinanceIndicators).toBe('');
+ expect(relay.form.dataset.v44FinanceIndicators).toBeUndefined();
+ expect(relay.slot.innerHTML).not.toContain('data-tab="Journal &amp; pièces"');
+});

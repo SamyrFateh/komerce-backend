@@ -155,15 +155,19 @@ async function nativeHub(page){
  const caps=await capsResponse.json();
  const scopes=[...new Set((caps.markets||[]).map(x=>x.market_code).filter(x=>x&&x!=='ALL'))];
  check(caps.role==='agent_hub'&&scopes.includes(MK.code)&&caps.destinations?.includes('hub'),'G6_KOMBOX_V44_MARKET_SCOPE');
- await page.getByRole('navigation',{name:'Domaines'}).waitFor({state:'visible',timeout:25000});
+ // V44_KOMBOX_POST_NAVIGATION
+ await page.locator('#v44-r0-curtain').waitFor({state:'detached',timeout:25000});
+ await page.locator('[data-v44-post-sidebar] [data-v44-mock-entry="post"]').waitFor({state:'visible',timeout:25000});
  await market.waitFor({state:'attached',timeout:25000});
  if(await market.isVisible()){
    if(await market.inputValue()!==MK.code)await humanSelect(page,market,MK.code);
  }else check(scopes.length===1&&scopes[0]===MK.code,'G6_KOMBOX_V44_IMPLICIT_MARKET_NOT_UNIQUE');
- await humanClick(page,page.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}));
- await humanClick(page,page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
+ await humanClick(page,page.locator('[data-v44-post-sidebar] [data-v44-mock-entry="post"]'));
+ console.log('[VERT] KOMBOX / EXPEDITION - Mon poste Hub');
  const frame=page.frameLocator('iframe:visible');
- await frame.getByRole('navigation',{name:'Dossiers ouverts'}).getByRole('button',{name:'Tableau',exact:true}).waitFor();
+ // V44_KOMBOX_KANBAN_CONTROL: the visible label is now Kanban; observe the real board.
+ await frame.locator('#app .board').waitFor({state:'visible',timeout:25000});
+ console.log('[VERT] KOMBOX / EXPEDITION - Kanban visible');
  return frame;
 }
 async function dossier(page){
@@ -189,7 +193,9 @@ async function nativeKombox(actor,plan,onCheckpoint=()=>{}){
  const pos=(await board.json()).purchase_orders.filter(x=>x.id===PO&&x.market===MK.code);
  check(pos.length===1&&/^[A-Za-z0-9_.:-]+$/.test(pos[0].reference),'G6_KOMBOX_V44_PO_ID');
  const poRef=pos[0].reference;
+ console.log('[RUNNING] KOMBOX - atelier '+group+' / '+poRef);
  await nativePack(frame,page,group);
+ console.log('[VERT] KOMBOX - atelier exact ouvert, creation disponible');
  let created;
  if(RESUME){
   const found=d.boxes.filter(x=>x.unit_id===EXISTING.id||x.reference===EXISTING.reference);
@@ -220,19 +226,65 @@ async function nativeKombox(actor,plan,onCheckpoint=()=>{}){
   scans=articleScanPlan({quantity,allocationId:alloc.allocation_id,aliases:[LABEL_ALIAS],labels:fresh.labels});
   report.imported_label={run:47558103265,artifact:15948821146,allocation_id:alloc.allocation_id,http:201,print_http:200,api_pg_reconciled:true};save();
  }else{
- const print=frame.locator('[data-wform="issueBoxLabel"]');
- await humanSelect(page,print.locator('[name="target"]'),MK.code+'|'+created.id);
- await printLabels(actor,print.locator('[data-print="boxes"]'),API+'/labels/boxes/'+created.id+'/print','print-combox-at-creation',[boxLabels[0].short_alias]);
- await humanClick(page,frame.getByRole('navigation',{name:'Dossiers ouverts'}).getByRole('button',{name:'Tableau',exact:true}));
+ // V44_KOMBOX_PRINT_CONTEXTUAL_ACTOR: print the exact existing box directly in its workshop.
+ console.log('[RUNNING] KOMBOX - ouverture atelier pour etiquette '+created.reference);
+ const printDiag=async label=>{
+  const info=await frame.locator('#app').evaluate((app,id)=>{
+   const shown=n=>!!(n&&n.getClientRects().length);
+   return {dossier:app.dataset.v44HubDossier||null,view:app.dataset.v44MockView||null,
+    board:shown(app.querySelector('.board')),cards:app.querySelectorAll('.workspace-box').length,
+    exactPrint:[...app.querySelectorAll('[data-v44-print-kombox]')].filter(n=>n.dataset.v44PrintKombox===id).map(n=>({visible:shown(n),disabled:n.disabled})),
+    controls:[...app.querySelectorAll('[data-v44-hub-dossier-tasks] button')].map(n=>({task:n.dataset.hubTask,active:n.getAttribute('aria-pressed')}))};
+  },created.id).catch(()=>({frameUnavailable:true}));
+  console.log('[DIAG KOMBOX '+label+'] '+JSON.stringify(info));
+ };
+ try{
+  await nativePack(frame,page,group);
+  await printDiag('ATELIER');
+  const print=frame.locator('[data-v44-print-kombox='+JSON.stringify(created.id)+']');
+  await print.first().waitFor({state:'attached',timeout:12000});
+  if(!await print.first().isVisible()){
+   const details=frame.locator('details:not([open])').filter({has:print});
+   for(let i=0;i<4&&await details.count();i++){
+    const disclosure=details.first();
+    const summary=disclosure.locator(':scope > summary');
+    if(await summary.count()!==1||!await summary.isVisible())break;
+    await humanClick(page,summary);
+   }
+  }
+  const visiblePrint=frame.locator('[data-v44-print-kombox='+JSON.stringify(created.id)+']:visible');
+  await visiblePrint.first().waitFor({state:'visible',timeout:12000});
+  check(await visiblePrint.count()===1,'G6_KOMBOX_CONTEXTUAL_PRINT_AMBIGUOUS');
+  console.log('[VERT] KOMBOX - impression sur le dossier exact');
+  await printLabels(actor,visiblePrint,API+'/labels/boxes/'+created.id+'/print','print-combox-at-creation',[boxLabels[0].short_alias]);
+  console.log('[VERT] KOMBOX - etiquette serveur et QR verifies');
+ }catch(e){await printDiag('ECHEC');throw e;}
+ // The article labels belong to the purchase dossier, not the general print register.
+ await humanClick(page,page.locator('[data-v44-post-sidebar] [data-v44-mock-entry="post"]'));
+ await frame.locator('#app .board').waitFor({state:'visible',timeout:25000});
+ console.log('[VERT] KOMBOX - retour Kanban pour etiquettes articles');
  const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+JSON.stringify(poRef)+']');
  await card.waitFor({state:'visible',timeout:20000});check(await card.count()===1,'G6_KOMBOX_V44_PO_CARD_AMBIGUOUS');
  await humanClick(page,card);
   const row=frame.locator('[data-c10="article-issue"][data-allocation='+JSON.stringify(alloc.allocation_id)+']');
+  // The new PO dossier shows one task at a time; make the label task visible.
+  const labelTask=frame.locator('[data-v44-hub-dossier-tasks] [data-hub-task="labels"]');
+  if(!await row.isVisible()){
+   await labelTask.waitFor({state:'visible',timeout:15000});
+   check(await labelTask.count()===1,'G6_KOMBOX_PO_LABEL_TASK_AMBIGUOUS');
+   await humanClick(page,labelTask);
+  }
+  await row.waitFor({state:'visible',timeout:20000});
+  console.log('[VERT] KOMBOX - tache etiquetage PO ouverte');
   const issued=await gesture(actor,'issue-article-labels-'+alloc.allocation_id.slice(0,8),API+'/labels/articles/'+alloc.allocation_id+'/issue',row,b=>b&&Object.keys(b).length===0);
   const aliases=(issued.labels||[]).map(x=>x.alias);
   check(issued.type==='ARTICLE'&&issued.count===quantity,'G6_KOMBOX_V44_ARTICLE_LABEL_COUNT');
   scans=articleScanPlan({quantity,allocationId:alloc.allocation_id,aliases,labels:(await readState()).labels});
-  await printLabels(actor,frame.locator('[data-c10="article-print"][data-allocation='+JSON.stringify(alloc.allocation_id)+']'),API+'/labels/articles/'+alloc.allocation_id+'/print?format=thermal','print-article-labels-'+alloc.allocation_id.slice(0,8),aliases);
+  const articlePrint=frame.locator('[data-c10="article-print"][data-allocation='+JSON.stringify(alloc.allocation_id)+']');
+  if(!await articlePrint.isVisible()&&await labelTask.isVisible())await humanClick(page,labelTask);
+  await articlePrint.waitFor({state:'visible',timeout:20000});
+  await printLabels(actor,articlePrint,API+'/labels/articles/'+alloc.allocation_id+'/print?format=thermal','print-article-labels-'+alloc.allocation_id.slice(0,8),aliases);
+  console.log('[VERT] KOMBOX - trois etiquettes articles verifiees');
  }
  report.fill_checkpoints=[];onCheckpoint({phase:'LABELS_PRINTED',quantity});
  await nativePack(frame,page,group);

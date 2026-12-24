@@ -6,8 +6,9 @@
  * @criticality   high
  * @inputs        phone_number_id, template_name, recipient_phone, message_payload
  * @outputs       meta_message_id, delivery_response, adapter_error
- * @depends       Meta Graph API, env META_WA_*, utils/non-prod-phone-guard.js
- * @used-by       notification-service.js, routes/meta-whatsapp.js
+ * @depends       env META_WA_*, utils/non-prod-phone-guard.js
+ * @depends-note  Meta Graph API
+ * @used-by       routes/meta-whatsapp.js, routes/shared-cart.js
  * @db-read       none
  * @db-write      none
  * @db-txn        external_provider_only, secrets_env_only

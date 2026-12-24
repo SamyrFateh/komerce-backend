@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Recette C04 / M06</title>
+<style>
+:root{--ink:#14252b;--mut:#5a6b72;--line:#d8e0e3;--bg:#f3f6f7;--card:#fff;--acc:#0b6b60;--ok:#176b3a;--ko:#a92a1f;--wait:#8a5a00}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 24px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}h1{font-size:19px;margin:0}
+header .sp{flex:1}.count b{font-size:19px}main{display:grid;grid-template-columns:330px 1fr;gap:20px;padding:20px 24px;max-width:1500px;margin:auto}@media(max-width:900px){main{grid-template-columns:1fr}}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:9px 16px;cursor:pointer}button:hover:not(:disabled){border-color:var(--acc)}button:disabled{opacity:.45;cursor:not-allowed}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}button:focus-visible{outline:3px solid #7cc7bd;outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+#list{list-style:none;margin:0;padding:0}.todo{margin:0;padding-left:20px}.todo li{margin-bottom:5px}.code{font:600 16px ui-monospace,Consolas,monospace;padding:4px 10px;letter-spacing:.04em}#list button{width:100%;text-align:left;border:0;background:none;padding:9px 10px;display:flex;gap:10px;align-items:center}#list button[aria-current=step]{background:#e2f1ee;font-weight:600}
+.v{font-size:12px;font-weight:700;margin-left:auto;white-space:nowrap}.PASS{color:var(--ok)}.FAIL,.BLOCKED{color:var(--ko)}.NOT_PROVEN{color:var(--wait)}
+h2{margin:0 0 4px;font-size:22px}.sub{color:var(--mut);margin:0 0 14px}dl{display:grid;grid-template-columns:130px 1fr;gap:8px 14px;margin:0 0 16px}dt{color:var(--mut)}dd{margin:0}
+.act{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.box{border:1px solid var(--line);border-radius:8px;padding:12px}
+img{max-width:100%;border:1px solid var(--line);border-radius:8px}textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px}table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.err{background:#fdeeec;color:var(--ko);border-radius:8px;padding:10px 14px;margin-bottom:12px}code{overflow-wrap:anywhere}
+</style></head><body>
+<header><h1>Recette C04 / M06</h1><span id="camp"></span><span class="sp"></span><span class="count" id="count"></span><button id="exp">Exporter</button></header>
+<main><nav class="card"><div class="tabs" role="tablist" id="tabs"></div><ol id="list"></ol></nav><section><div id="err" role="alert"></div><div id="body"></div></section></main>
+<script>
+const T='__TOKEN__',$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LBL={PASS:'Validé',FAIL:'En échec',BLOCKED:'Bloqué',NOT_PROVEN:'Non prouvé'};
+const WHY={COMMANDE_ABSENTE:'Aucune commande de la campagne trouvée.',REPONSE_HTTP_NON_OBSERVEE:'L’action n’a pas été vue dans la fenêtre Chromium du guide.',CAPTURE_ABSENTE:'Ouvrez l’écran de l’étape avant de vérifier.',PANIER_DIFFERENT_DES_3_PRODUITS:'La commande ne contient pas exactement les 3 produits, 1 unité chacun.',ENCAISSEMENT:'Encaissement pas encore confirmé.',TROIS_PO:'Il faut 3 PO distinctes, une par fournisseur.',ENGAGEMENTS_3:'Visa d’engagement manquant sur au moins une PO.',ACHATS_SIMULES_3:'Achat simulé manquant sur au moins une PO.',AUTORISATIONS_PAIEMENT_3:'Autorisation de paiement manquante.',RECEPTIONS_3:'Réception incomplète.',ETIQUETTES_ET_SCANS_3:'Il faut 3 étiquettes scannées dans la KomBox.',KOMBOX_FERMEE:'La KomBox n’est pas fermée.',REMISE_TRANSITAIRE:'Expédition pas encore remise.',ARRIVEE_ET_SCANS_DE_GARDE:'Arrivée ou scans du transitaire manquants.',DOUANE_ET_LIVRAISON_LOCALE:'Douane ou livraison locale incomplète.',RECEPTION_RELAIS_3:'Les 3 unités ne sont pas reçues au relais.',SAV_3_ARTICLES:'La recherche SAV n’a pas montré les 3 articles de cette commande.',REMISE_3:'Les 3 unités ne sont pas remises.'};
+let S=null,mk='KM',cur=null,busy=false,start=true;
+const key=()=>mk+'/'+cur;
+async function load(){const r=await fetch('/state');S=await r.json();if(!cur)cur=S.summary.markets[mk].next||S.steps[0].id;draw();}
+async function act(name,b={}){if(busy)return;busy=true;$('#err').innerHTML='';draw();const poll=name==='prepare'?setInterval(()=>fetch('/state').then(r=>r.json()).then(x=>{S=x;draw();}),2500):null;
+ let e=null,j={};try{const r=await fetch('/'+name,{method:'POST',headers:{'content-type':'application/json','x-c04-token':T},body:JSON.stringify(b)});j=await r.json();if(!r.ok)e=j;}catch{e={code:'Le guide ne répond plus. Relancez la commande.'};}
+ if(poll)clearInterval(poll);busy=false;await load().catch(()=>{});if(e)$('#err').innerHTML='<div class="err"><b>'+esc(e.code)+'</b><br>'+esc(e.detail||'')+'</div>';return j;}
+function draw(){if(!S)return;
+ $('#camp').textContent='Campagne '+S.campaign;$('#count').innerHTML='PO <b>'+S.summary.po_pass+'/9</b> · Étapes <b>'+S.summary.steps_pass+'/'+S.summary.steps_total+'</b>';
+ $('#tabs').innerHTML=['KM','CM','CG'].map(m=>`<button role="tab" data-m="${m}" aria-selected="${m===mk}">${m} ${S.summary.markets[m].pass}/14</button>`).join('');
+ $('#list').innerHTML=`<li><button data-home ${start?'aria-current="step"':''}>Préparation<span class="v ${S.products.every(p=>p.ok)?'PASS':'NOT_PROVEN'}">${S.products.filter(p=>p.ok).length}/9</span></button></li>`+S.steps.map(s=>{const v=S.state[mk+'/'+s.id]?.verdict||'NOT_PROVEN';return `<li><button data-s="${s.id}" ${!start&&s.id===cur?'aria-current="step"':''}><span>${s.n}</span><span>${esc(s.title)}</span><span class="v ${v}">${LBL[v]}</span></button></li>`;}).join('');
+ $('#body').innerHTML=start?home():step();
+}
+function home(){const ko=S.checks.filter(c=>!c.ok),all=S.products.every(p=>p.ok);
+ return `<div class="card"><h2>Préparation</h2><p class="sub">9 produits de recette, 3 par marché, un fournisseur chacun.</p>
+ <table><tr><th>Marché</th><th>Produit</th><th>Coût</th><th>Prix</th><th>État</th></tr>${S.products.map(p=>`<tr><td>${p.market}</td><td>${esc(p.name)}<br><small>${esc(p.product_ref||'pas encore créé')}</small></td><td>${esc(p.cost)}</td><td>${p.price} ${p.currency}</td><td class="${p.ok?'PASS':'NOT_PROVEN'}">${p.ok?'Achetable':esc(p.missing.join(', '))}</td></tr>`).join('')}</table>
+ <div class="act"><button class="p" data-a="prepare" ${busy||all?'disabled':''}>${busy?esc(S.busy||'En cours…'):'Préparer les produits'}</button><button class="${all?'p':''}" data-next>${S.summary.steps_pass?'Reprendre':'Démarrer'}</button><button data-a="campaign" ${busy?'disabled':''}>Nouvelle campagne</button></div>${S.campaigns.length>1?'<p class="sub">Revenir à : '+S.campaigns.filter(c=>c!==S.campaign).map(c=>'<button data-back="'+esc(c)+'">'+esc(c)+'</button>').join(' ')+'</p>':''}</div>
+ <div class="card"><h2>Prérequis</h2><p class="sub">${ko.length?ko.length+' point(s) à régler':'Tout est en place'}</p><table>${S.checks.map(c=>`<tr><td>${esc(c.id)}</td><td class="${c.ok?'PASS':'FAIL'}">${c.ok?'OK':'Manquant'}</td><td>${esc(c.detail)}</td></tr>`).join('')}</table></div>`;}
+const code=c=>`<button class="code" data-copy="${esc(c)}" title="Copier">${esc(c)}</button>`;
+function codes(){const c=S.codes[mk];if(!c||!c.box&&!c.articles.length)return 'Ils apparaîtront ici dès que les étiquettes sont émises.';return (c.box?'KomBox '+code(c.box.code)+(c.box.shipment?' · expédition '+esc(c.box.shipment):''):'KomBox : à créer')+'<br>'+c.articles.map(a=>code(a.code)+' '+esc(a.name)).join('<br>');}
+function step(){const s=S.steps.find(x=>x.id===cur),x=S.state[key()]||{},t=x.tech,h=x.human,i=S.steps.indexOf(s),open=S.steps.slice(0,i).every(q=>S.state[mk+'/'+q.id]?.verdict==='PASS'),dis=busy||!open?'disabled':'',o=S.summary.markets[mk].order,done=x.verdict==='PASS';
+ return `<div class="card"><h2>${s.n}. ${esc(s.title)}</h2><p class="sub">${mk}${o?' · commande '+esc(o.order_reference):''}</p>${open?'':'<div class="err">Terminez d’abord l’étape précédente.</div>'}
+ <dl><dt>Rôle</dt><dd>${esc(s.role_label)}</dd><dt>Écran</dt><dd>${esc(s.screen)}</dd><dt>À faire</dt><dd><ol class="todo">${s.do.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol></dd><dt>Attendu</dt><dd>${esc(s.expected)}</dd>${s.id==='BUYER'?`<dt>Produits</dt><dd>${S.products.filter(p=>p.market===mk).map(p=>code(p.name)).join('<br>')}<br>Relais : ${esc(S.actors[mk].relais)}</dd>`:''}${o?`<dt>Commande</dt><dd>${code(o.order_reference)}</dd>`:''}${s.codes?`<dt>Codes à saisir</dt><dd>${codes()}</dd>`:''}${s.note?`<dt>À savoir</dt><dd>${esc(s.note)}</dd>`:''}</dl>
+ <div class="act"><button class="${t?'':'p'}" data-a="open" ${dis}>Ouvrir l’écran</button>${s.extra?`<button data-a="open2" ${dis}>${esc(s.extra.label)}</button>`:''}<button class="${t&&t.verdict!=='PASS'?'p':''}" data-a="verify" ${dis}>Vérifier</button><button class="${t?.verdict==='PASS'&&!done?'p':''}" data-a="ok" ${busy||t?.verdict!=='PASS'?'disabled':''}>Valider</button><button data-a="ko" ${busy||!t?'disabled':''}>Refuser</button><button class="${done?'p':''}" data-next ${done?'':'disabled'}>Suivant</button></div>
+ <label>Remarque<textarea id="note" rows="2">${esc(h?.note||'')}</textarea></label></div>
+ <div class="card"><div class="two"><div class="box"><b>Vérification technique</b><br><span class="${t?.verdict||'NOT_PROVEN'}">${LBL[t?.verdict||'NOT_PROVEN']}</span>${t?.missing?.length?'<ul>'+t.missing.map(m=>'<li>'+esc(WHY[m]||m)+'</li>').join('')+'</ul>':''}</div><div class="box"><b>Votre validation</b><br><span class="${h?.verdict||'NOT_PROVEN'}">${h?(h.tech_hash===t?.hash?LBL[h.verdict]:'À refaire après la dernière vérification'):'En attente'}</span></div></div>
+ ${t?`<details style="margin-top:14px"><summary>Preuves</summary><pre style="white-space:pre-wrap"><code>${esc(JSON.stringify({base:t.pg,http:t.http?.last},null,1))}</code></pre></details>`:''}${t?.capture?`<p><img src="/${esc(t.capture.file)}" alt="Capture de l’écran vérifié"></p>`:''}</div>
+ ${S.errors.length?`<div class="card"><b>Derniers refus observés</b><table>${S.errors.slice(0,5).map(e=>`<tr><td>${esc(e.where)}</td><td>${esc(e.code)}</td><td>${esc(e.detail)}</td></tr>`).join('')}</table></div>`:''}`;}
+document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.copy){try{await navigator.clipboard.writeText(d.copy);b.textContent='Copié';setTimeout(()=>{b.textContent=d.copy;},900);}catch{}return;}
+ if(d.m){mk=d.m;cur=S.summary.markets[mk].next||S.steps[0].id;return draw();}if('home' in d){start=true;return draw();}if(d.s){cur=d.s;start=false;return draw();}
+ if('next' in d){start=false;const order=['KM','CM','CG'];if(!S.summary.markets[mk].next)mk=order.find(m=>S.summary.markets[m].next)||mk;cur=S.summary.markets[mk].next||S.steps[13].id;return draw();}
+ const note=$('#note')?.value;
+ if(b.id==='exp'){const r=await act('export');if(r?.dir)$('#err').innerHTML='<div class="card">Rapport enregistré :<br><code>'+esc(r.dir)+'</code></div>';return;}
+ if(d.back){cur=null;return act('campaign',{id:d.back});}
+ if(d.a==='prepare')return act('prepare');if(d.a==='campaign'){if(!d.sure){d.sure=1;b.textContent='Confirmer : l’ancienne reste conservée';return;}cur=null;start=true;return act('campaign');}
+ if(d.a==='open')return act('open',{market:mk,step:cur});if(d.a==='open2')return act('open',{market:mk,step:cur,extra:true});if(d.a==='verify')return act('verify',{market:mk,step:cur});
+ if(d.a==='ok')return act('human',{market:mk,step:cur,verdict:'PASS',note});if(d.a==='ko')return act('human',{market:mk,step:cur,verdict:'FAIL',note});
+});
+load();
+// Codes et compteurs : relecture légère, sans toucher à une saisie en cours.
+setInterval(()=>{if(!busy&&!document.hidden&&document.activeElement?.id!=='note')load().catch(()=>{});},5000);
+</script></body></html>

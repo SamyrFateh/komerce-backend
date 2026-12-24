@@ -1277,7 +1277,7 @@
 .kmc-v7-commitment > summary { width:fit-content; cursor:pointer; color:var(--kmc-navy); font-size:13px; font-weight:600; }
 .kmc-v7-commitment[open] > :not(summary) { margin-top:8px; }
 .kmc-v7-post-detail > .kmc-v7-budget-form,.kmc-v7-post-detail > .kmc-v7-commitment-actions { grid-column:1/-1; }
-.kmc-v7-budget-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); align-items:end; gap:8px 12px; width:100%; max-width:760px; min-width:0; padding:12px; border:1px solid var(--kmc-line); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); }
+.kmc-v7-budget-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); align-items:start; gap:12px; width:100%; max-width:760px; min-width:0; padding:16px; border:1px solid var(--kmc-line); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); }
 .kmc-v7-budget-form .kmc-filter-field { min-width:0; gap:4px; font-size:13px; color:var(--kmc-muted); }
 .kmc-v7-budget-form .kmc-filter-control { min-width:0; max-width:100%; }
 .kmc-v7-budget-form > h4,.kmc-v7-budget-form > .kmc-v7-coverage { grid-column:1/-1; margin:0; }
@@ -1329,3 +1329,150 @@
 .kmc-v13-rule-table th{color:var(--eco-muted);background:#f6f8fa;font-size:12px}
 .kmc-v13-rule-table th:nth-child(1){width:20%}.kmc-v13-rule-table th:nth-child(2){width:15%}.kmc-v13-rule-table th:nth-child(3){width:24%}.kmc-v13-rule-table th:nth-child(4){width:19%}.kmc-v13-rule-table th:nth-child(5){width:22%}
 .kmc-v13-rule-pill{display:inline-block;background:#e6f3f0;color:#17675e;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:650}
+/* V44_ECO_KPI_MOBILE: canonical cost-centre KPI component, not a new cockpit. */
+@media (max-width:767px) {
+  .kmc-v7-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .kmc-v7-kpis .kmc-v7-metric { min-width:0; padding:10px; }
+  .kmc-v7-kpis .kmc-v7-metric span { white-space:normal; overflow-wrap:break-word; }
+  .kmc-v7-kpis .kmc-v7-metric strong { font-size:clamp(14px,4vw,16px); overflow-wrap:anywhere; }
+}
+
+/* T4b — native economic cockpit, scope only. */
+.kmc-economic-cockpit {gap:10px;min-width:0}
+.kmc-economic-cockpit .kmc-cockpit-page-header {gap:8px;flex-wrap:wrap}
+.kmc-economic-cockpit .kmc-cockpit-page-title {font-size:20px;line-height:1.25}
+.kmc-economic-cockpit .kmc-cockpit-page-header-right {gap:6px;flex-wrap:wrap;min-width:0}
+.kmc-economic-cockpit .kmc-cockpit-period-select {min-height:40px;max-width:100%}
+@media (max-width:767px) {
+ .kmc-economic-cockpit .kmc-cockpit-page-header-right {width:100%;justify-content:flex-start}
+ .kmc-economic-cockpit .kmc-cockpit-period-wrap {flex-wrap:wrap;max-width:100%}
+ .kmc-economic-cockpit .kmc-cockpit-period-select {min-height:44px}
+}
+
+/* C1: compact economic workspace only inside the existing V44 shell. */
+body[data-v44-atelier-embedded="1"] .kmc-v13-workspace {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+body[data-v44-atelier-embedded="1"] .kmc-v13-nav {position:static;display:flex;flex-wrap:wrap;gap:6px;padding:6px;margin:0}
+body[data-v44-atelier-embedded="1"] .kmc-v13-nav-button {width:auto;min-height:40px;padding:8px 12px}
+body[data-v44-atelier-embedded="1"] .kmc-v13-nav-button small {display:none}
+body[data-v44-atelier-embedded="1"] .kmc-v13-nav-extra {margin:0;border-top:0;border-radius:6px}
+body[data-v44-atelier-embedded="1"] .kmc-v7-centers {padding:12px;gap:12px}
+body[data-v44-atelier-embedded="1"] .kmc-v7-center-card {padding:12px;gap:8px}
+body[data-v44-atelier-embedded="1"] .kmc-v7-metric {padding:8px;gap:4px}
+body[data-v44-atelier-embedded="1"] .kmc-v13-kpi {padding:10px}
+@media(max-width:767px){
+ body[data-v44-atelier-embedded="1"] .kmc-v13-nav {flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+ body[data-v44-atelier-embedded="1"] .kmc-v13-nav-button {min-height:44px;flex:0 0 auto;scroll-snap-align:start;white-space:nowrap}
+ body[data-v44-atelier-embedded="1"] .kmc-v7-center-grid {grid-template-columns:minmax(0,1fr)}
+ body[data-v44-atelier-embedded="1"] .kmc-v7-post-detail {grid-template-columns:minmax(0,1fr)}
+}
+
+/* C4: compact controls and financial cards in the authenticated embedded atelier. */
+body[data-v44-atelier-embedded="1"] .kmc-cockpit-page-header {align-items:center}
+body[data-v44-atelier-embedded="1"] .kmc-cockpit-page-header-right {align-items:center;flex-shrink:1}
+body[data-v44-atelier-embedded="1"] .kmc-market-context {align-items:center;gap:8px;min-width:0}
+body[data-v44-atelier-embedded="1"] .kmc-market-context-field {align-self:center;min-width:0}
+body[data-v44-atelier-embedded="1"] .kmc-market-context-select {min-height:40px;max-width:100%}
+body[data-v44-atelier-embedded="1"] .kmc-v7-kpis {align-items:start;gap:8px}
+body[data-v44-atelier-embedded="1"] .kmc-v7-metric {align-content:start;min-height:0;line-height:1.35}
+body[data-v44-atelier-embedded="1"] .kmc-v13-kpi {min-height:0;align-self:start}
+@media(max-width:767px){
+ body[data-v44-atelier-embedded="1"] .kmc-market-context {flex-wrap:wrap}
+ body[data-v44-atelier-embedded="1"] .kmc-market-context-select {min-height:44px}
+}
+
+/* V44_ECO_FORMS_V3 — bloc unique des formulaires économiques internes (marqueur .kmc-eco-form).
+   Champs : --kmc-field-h (tokens.css, 40 px bureau / 44 px mobile) ; valeur actuelle (.kmc-eco-current) distincte de la valeur proposée. */
+form.kmc-eco-form { box-sizing:border-box; min-width:0; width:100%; max-width:100%; gap:12px 16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); }
+form.kmc-eco-form :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea) {
+  box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:var(--kmc-control-h,var(--kmc-field-h)); padding:8px 10px; border:1px solid var(--kmc-line-strong); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); color:var(--kmc-ink); font:inherit; font-weight:400;
+}
+form.kmc-eco-form textarea { --kmc-control-h:88px; resize:vertical; }
+form.kmc-eco-form input[readonly] { background:var(--kmc-paper); }
+form.kmc-eco-form input[type=checkbox] { width:18px; height:18px; min-height:0; flex:none; accent-color:var(--kmc-blue); vertical-align:middle; }
+form.kmc-eco-form :is(input,select,textarea,button):focus-visible { outline:2px solid var(--kmc-blue); outline-offset:2px; }
+form.kmc-eco-form > :is(label,.kmc-market-policy-field) { display:grid; gap:5px; min-width:0; color:var(--kmc-ink); font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+form.kmc-eco-form > label:has(> input[type=checkbox]) { display:flex; align-items:flex-start; gap:8px; }
+form.kmc-eco-form > :is(label:has(textarea),label:has([name=reason]),label:has(> input[type=checkbox]),.is-wide,[role=status],.kmc-market-policy-preview) { grid-column:1/-1; min-width:0; overflow-wrap:anywhere; }
+form.kmc-eco-form > button { grid-column:1/-1; justify-self:start; min-height:var(--kmc-field-h); max-width:100%; white-space:normal; padding:8px 16px; }
+form.kmc-eco-form :is(.kmc-eco-current,.kmc-eco-hint) { display:block; font-size:12px; font-weight:400; color:var(--kmc-muted); overflow-wrap:anywhere; }
+form.kmc-eco-form .kmc-eco-current { color:var(--kmc-ink); }
+form.kmc-eco-form fieldset[data-eco-attestations] > div { display:grid; gap:5px; margin-bottom:10px; min-width:0; }
+.kmc-eco-steps .kmc-v7-commitment > summary, .kmc-v7-commitment > summary { min-height:var(--kmc-field-h); box-sizing:border-box; padding:10px 8px; line-height:20px; max-width:100%; overflow-wrap:anywhere; }
+.kmc-v7-commitment[open] > summary { color:var(--kmc-teal); }
+.kmc-eco-step { overflow-wrap:anywhere; min-width:0; }
+@media (max-width:767px) {
+  form.kmc-eco-form:is(.kmc-v7-budget-form,.kmc-market-policy-form) { grid-template-columns:minmax(0,1fr); padding:12px; }
+  form.kmc-eco-form :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea) { font-size:16px; }
+  form.kmc-eco-form > button { width:100%; }
+}
+
+/* V44_ECO_PILOT — poste de pilotage de la vue d'ensemble : en-tête compact, action courante, étapes repliées.
+   Réutilise les composants Hub/Admin (kmc-v6-panel, kmc-v7-commitment) et les tokens ; aucun style de formulaire propre. */
+.kmc-eco-pilot { display:grid; gap:12px; min-width:0; }
+.kmc-eco-head { display:grid; grid-template-columns:minmax(0,1fr) minmax(120px,260px); gap:8px 16px; align-items:center; min-width:0; }
+.kmc-eco-head > h4 { margin:0; }
+.kmc-eco-meter { width:100%; height:10px; accent-color:var(--kmc-teal); }
+.kmc-eco-pills { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
+.kmc-eco-pills li { padding:3px 10px; border:1px solid var(--kmc-line); border-radius:999px; background:var(--kmc-paper); color:var(--kmc-muted); font-size:12px; font-weight:600; }
+.kmc-eco-pills li.is-ok { color:var(--kmc-teal); border-color:currentColor; }
+.kmc-eco-current-action { display:grid; gap:10px; min-width:0; padding:16px; border:1px solid var(--kmc-line); border-left:4px solid var(--kmc-blue); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); }
+.kmc-eco-current-action > h5 { margin:0; font-size:16px; overflow-wrap:anywhere; }
+.kmc-eco-kicker { margin:0; color:var(--kmc-blue); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+.kmc-eco-facts { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 12px; margin:0; font-size:13px; }
+.kmc-eco-facts dt { color:var(--kmc-muted); font-weight:600; }
+.kmc-eco-facts dd { margin:0; overflow-wrap:anywhere; }
+.kmc-eco-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.kmc-eco-link { min-height:var(--kmc-field-h); padding:8px 16px; border:1px solid var(--kmc-line-strong); border-radius:var(--kmc-radius-sm); background:var(--kmc-card); color:var(--kmc-navy); font:inherit; font-weight:600; cursor:pointer; }
+.kmc-eco-link:focus-visible { outline:2px solid var(--kmc-blue); outline-offset:2px; }
+.kmc-eco-group > summary { min-height:var(--kmc-field-h); display:flex; align-items:center; cursor:pointer; color:var(--kmc-navy); font-weight:600; }
+.kmc-eco-group .kmc-eco-steps { margin:4px 0 0; padding-left:18px; display:grid; gap:6px; }
+form.kmc-eco-form fieldset[data-eco-attestations] { border:1px solid var(--kmc-line); border-radius:var(--kmc-radius-sm); padding:12px; }
+@media (min-width:768px) { form.kmc-eco-form fieldset[data-eco-attestations] > div { grid-template-columns:minmax(0,1fr) minmax(0,2fr); align-items:start; } }
+form.kmc-eco-form .kmc-eco-actions { grid-column:1/-1; }
+@media (max-width:767px) { .kmc-eco-head { grid-template-columns:minmax(0,1fr); } .kmc-eco-facts { grid-template-columns:minmax(0,1fr); } .kmc-eco-actions > button { flex:1 1 100%; } }
+form.kmc-eco-form .kmc-eco-actions > button { min-height:var(--kmc-field-h); box-sizing:border-box; padding:8px 16px; max-width:100%; white-space:normal; }
+
+/* Mode assistant ECO KM : file à gauche, atelier natif au centre, validation permanente en bas. */
+.kmc-eco-assist{display:grid;gap:12px;min-width:0}
+.kmc-eco-assist-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.kmc-eco-assist-toggle{display:inline-flex;align-items:center;gap:8px;font-weight:650;min-height:40px}
+.kmc-eco-assist-grid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start;min-width:0}
+.kmc-eco-assist.is-free .kmc-eco-assist-grid{grid-template-columns:minmax(0,1fr)}
+.kmc-eco-queue{background:#fff;border:1px solid var(--eco-line);border-radius:10px;padding:14px;position:sticky;top:12px;min-width:0}
+.kmc-eco-queue[hidden],.kmc-eco-validation[hidden],.kmc-eco-back[hidden]{display:none}
+.kmc-eco-queue h4{margin:0 0 8px}
+.kmc-eco-queue-list{list-style:none;margin:8px 0 0;padding:0}
+.kmc-eco-queue-step{display:block;width:100%;min-height:36px;text-align:left;border:0;border-radius:6px;background:transparent;padding:6px 8px;font:inherit;cursor:pointer;white-space:normal}
+.kmc-eco-queue-step.is-done{color:#116b63}
+.kmc-eco-queue-step.is-current{background:#e5f2ef;font-weight:650}
+.kmc-eco-validation{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--eco-line);border-radius:10px;padding:10px 14px}
+.kmc-eco-validation-actions{display:flex;gap:8px;flex-wrap:wrap}
+.kmc-eco-gestures{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.kmc-eco-gestures p{flex:1 1 100%;margin:0}
+.kmc-eco-gesture:disabled,.kmc-eco-validate:disabled{opacity:.5;cursor:default}
+@media(max-width:760px){
+ .kmc-eco-assist-grid{display:block}
+ .kmc-eco-queue{position:static;margin-bottom:12px;padding:10px}
+ .kmc-eco-queue-list{max-height:150px;overflow:auto}
+ .kmc-eco-queue-step,.kmc-eco-gesture,.kmc-eco-validation .kmc-v7-action{min-height:44px}
+ .kmc-eco-validation{padding:8px 12px}
+ .kmc-eco-gestures{overflow-x:auto;flex-wrap:nowrap}
+ .kmc-eco-gestures .kmc-eco-gesture{flex:0 0 auto;white-space:nowrap}
+ .kmc-eco-gestures p{flex:0 0 auto}
+}
+/* Assistant : onglets en barre horizontale sous l'en-tête ; file 260 px + atelier pleine largeur ; validation = action principale. */
+.kmc-eco-assist>.kmc-v13-nav{position:static;display:flex;flex-wrap:nowrap;gap:6px;padding:6px;margin:0;overflow-x:auto;overscroll-behavior-x:contain}
+.kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-button{width:auto;min-height:40px;padding:8px 12px;flex:0 0 auto;white-space:nowrap}
+.kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-button small{display:none}
+.kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-extra{margin:0;border-top:0;border-radius:6px}
+.kmc-eco-assist .kmc-eco-assist-grid>.kmc-v13-workspace{display:block;min-width:0}
+.kmc-eco-validate,.kmc-eco-validate:not(:disabled):hover{background:#17665b;border-color:#17665b;color:#fff}
+.kmc-eco-validate:disabled{background:#17665b;color:#fff}
+@media(max-width:760px){.kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-button{min-height:44px}}
+/* Atelier economique : pas de fleche native ; le titre du repli est un bouton explicite avec chevron (meme rendu que le composant V44 partage). */
+.kmc-economic-cockpit details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;box-sizing:border-box;padding:8px 14px;cursor:pointer;border:1px solid var(--kmc-border,#d6dde3);border-radius:8px;font-weight:600}
+.kmc-economic-cockpit details>summary::-webkit-details-marker{display:none}
+.kmc-economic-cockpit details>summary::marker{content:''}
+.kmc-economic-cockpit details>summary::after{content:'';flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
+.kmc-economic-cockpit details[open]>summary::after{transform:rotate(-135deg)}
+.kmc-eco-assist .is-guided{outline:3px solid #fb7a24;outline-offset:3px;border-radius:8px}

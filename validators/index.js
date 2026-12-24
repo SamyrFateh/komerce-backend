@@ -8,7 +8,7 @@
  * @inputs       HTTP request payloads, route params, query strings
  * @outputs      Joi validation schemas
  * @depends      joi
- * @used-by      routes/*
+ * @used-by      routes/admin/partners.js, routes/admin/system.js, routes/auth-step-up-otp.js, routes/auth.js, routes/config.js, routes/hub.js, routes/logistics.js, routes/modules.js, routes/orders/cancel.js, routes/orders/create.js, routes/orders/parcels.js, routes/orders/status.js, routes/parcels.js, routes/payments.js, routes/pickup-secret.js, routes/products.js, routes/scans.js
  * @db-read      none
  * @db-write     none
  * @db-txn       none

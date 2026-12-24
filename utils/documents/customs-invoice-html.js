@@ -7,7 +7,7 @@
  * @inputs        doc (ligne transaction_documents customs_invoice avec metadata)
  * @outputs       string HTML A4 imprimable (facture douanière classifiée)
  * @depends       services/documents/customs-invoice.js
- * @used-by       routes/documents-html.js
+ * @used-by       tests/unit/customs-invoice-html.test.js
  * @db-read       (none)
  * @db-write      (none)
  * @db-txn        (none)

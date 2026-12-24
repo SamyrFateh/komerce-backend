@@ -223,9 +223,11 @@ describe('recette Relais avec le véritable adaptateur de lecture', () => {
   }
 
   test.each([['G09', 'tri'], ['G10', 'pickup']])('%s ouvre la commande autorisée hors des 50 premières', async (step, tab) => {
-    const { window, click, status } = await open(step, [{ ...exact, reference: 'KOLDER-OTHER' }, exact]);
+    const { window, click, status, fetch } = await open(step, [{ ...exact, reference: 'KOLDER-OTHER' }, exact]);
     const [state] = window.V43HubRender.mock.calls[0];
-    expect(state._relay.orders.map(row => row.ref)).toEqual([exact, ...latest].map(row => row.reference));
+    expect(state._relay.orders.map(row => row.ref)).toEqual([exact.reference]);
+    expect(fetch.mock.calls.map(([url]) => url)).not.toContain('/api/relay/orders?limit=50');
+    expect(fetch.mock.calls.map(([url]) => url).filter(url => url.startsWith('/api/relay/orders/'))).toEqual(['/api/relay/orders/old']);
     expect(click).toHaveBeenCalledWith('[data-do="v43-tab"][data-id="' + tab + '"]');
     expect(status.textContent).toContain('KM · KOLDER');
   });

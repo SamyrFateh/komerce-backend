@@ -77,6 +77,7 @@ module.exports = {
       'routes/admin-market-control-plane.js',
     ],
     tests: [
+      'tests/unit/central-market-operation-service.test.js',
       'tests/unit/dj-canonical-activation.test.js',
       'tests/unit/market-control-plane-service.test.js',
       'tests/unit/admin-market-control-plane-routes.test.js',
@@ -123,6 +124,13 @@ module.exports = {
 
   contract: {
     exposes: [
+      "POST /api/admin/markets/:marketCode/assignment/replace-lead",
+      "POST /api/admin/markets/:marketCode/assignment/status",
+      "POST /api/admin/markets/:marketCode/delivery-attestations",
+      "POST /api/admin/markets/:marketCode/delivery-attestations/:attestationId/revoke",
+      "GET /api/admin/markets/:marketCode/exit-readiness",
+      "GET /api/admin/markets/:marketCode/transport-sale-rates",
+      "PUT /api/admin/markets/:marketCode/transport-sale-rates/:rateKey",
       'POST /api/admin/markets', // admin central — provisionne, n’active pas
       'POST /api/admin/markets/:marketCode/lifecycle', // admin central — ACTIVE gated par readiness
       'PUT /api/admin/markets/:marketCode/storefront', // admin central — éditorial, writer canonique
@@ -148,8 +156,7 @@ module.exports = {
       'orders (commandes réelles collectées lues pour la base HISTORY de la preuve de livrabilité : simulation_scope IS NULL)',
       'market (markets comme référentiel lu)',
       'market-delegation (affectation, équipe, plafond, politique de caisse lus ; normalizeMarketCode)',
-      'providers-services (fournisseurs de paiement du marché lus)',
-      'payments (configuration initiale du provider paiement via le writer canonique market-payment-provider-config-service)',
+      'payments (fournisseurs de paiement du marché lus dans market_payment_providers ; configuration initiale du provider paiement via le writer canonique market-payment-provider-config-service)',
       'logistics (relais lus ; isRelaisRoutable, même autorité de routage que le checkout)',
       'dashboard (dashboard_global_access_grants et require-dashboard-global-authority : autorisation centrale explicite lue)',
       'catalog (catalog_global_access_grants et require-catalog-global-authority : autorisation centrale explicite lue)',

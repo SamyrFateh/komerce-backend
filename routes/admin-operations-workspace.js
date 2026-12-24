@@ -307,6 +307,10 @@ router.get(
 
 // V3: activation explicite seulement après migration et certification.
 const supplierReceiptQuality = require('../services/hub-supplier-receipt-quality');
+const hubTaskLeases = require('../services/hub-task-leases');
+const guardTask=(client,req,kind,key)=>hubTaskLeases.assertLease(client,{
+  marketId:req.workspaceMarket.id,kind,key,actorId:req.user.id,token:req.get('X-Hub-Task-Session')
+});
 const {completeOrdersForPhysicalUnit} = require('../services/purchasing-completion-service');
 function requireSupplierQualityV3(req,res,next){
   if(process.env.HUB_SUPPLIER_QUALITY_V3_ENABLED!=='true')
@@ -337,10 +341,13 @@ router.post(
   async(req,res,next)=>{
     try{
       const body=req.body||{};
-      const result=await db.withTransaction(client=>supplierReceiptQuality.observeSupplierReceipt(client,{
+      const result=await db.withTransaction(async client=>{
+        await guardTask(client,req,'receipt',body.purchase_order_id);
+        return supplierReceiptQuality.observeSupplierReceipt(client,{
         purchaseOrderId:body.purchase_order_id,marketId:req.workspaceMarket.id,actorId:req.user.id,
         reference:body.reference,observations:body.observations,physicalConfirmed:body.physical_confirmed
-      }));
+        });
+      });
       // After commit, including replay after a network interruption.
       if(result.check.conforming_unit_id)await completeOrdersForPhysicalUnit(result.check.conforming_unit_id,{actor:{id:req.user.id}});
       return res.status(result.replayed?200:201).json({ok:true,check:result.check,replayed:result.replayed});
@@ -381,6 +388,7 @@ router.post(
         return res.status(400).json({code:'HUB_RECEIPT_QUALITY_INVALID',error:'Réception, PO ou étape invalide'});
       }
       const result=await db.withTransaction(async client=>{
+        await guardTask(client,req,'receipt',poId);
         const {rows:[unit]}=await client.query(
           "SELECT id,state FROM hub_physical_units WHERE id=$1 AND unit_type='SUPPLIER_PACKAGE' FOR UPDATE",[unitId]);
         const {rows:[scope]}=await client.query(
@@ -432,9 +440,11 @@ router.post(
   requireHubWorkspaceAction,
   async (req,res,next)=>{
     try{
-      const labels=await db.withTransaction(client=>hubLabels.issueArticleLabels(client,{
-        allocationId:req.params.allocationId,marketId:req.workspaceMarket.id,actorId:req.user.id,
-      }));
+      const labels=await db.withTransaction(async client=>{
+        const {rows:[allocation]}=await client.query('SELECT purchase_order_id FROM hub_purchase_allocations WHERE id=$1 AND market_id=$2',[req.params.allocationId,req.workspaceMarket.id]);
+        if(allocation)await guardTask(client,req,'labels',allocation.purchase_order_id);
+        return hubLabels.issueArticleLabels(client,{allocationId:req.params.allocationId,marketId:req.workspaceMarket.id,actorId:req.user.id});
+      });
       res.set('Cache-Control','private, no-store');
       return res.status(201).json({ok:true,type:'ARTICLE',count:labels.length,
         labels:labels.map(l=>({alias:l.short_alias,unit_number:l.unit_number}))});
@@ -447,10 +457,11 @@ router.post(
   requireHubWorkspaceAction,
   async(req,res,next)=>{
     try{
-      const label=await db.withTransaction(client=>hubLabels.issueBoxLabel(client,{
-        boxId:req.params.unitId,marketId:req.workspaceMarket.id,
-        relaisId:req.body&&req.body.relais_id,actorId:req.user.id,
-      }));
+      const label=await db.withTransaction(async client=>{
+        await guardTask(client,req,'packing',req.params.unitId);
+        return hubLabels.issueBoxLabel(client,{boxId:req.params.unitId,marketId:req.workspaceMarket.id,
+          relaisId:req.body&&req.body.relais_id,actorId:req.user.id});
+      });
       res.set('Cache-Control','private, no-store');
       return res.status(201).json({ok:true,type:'COMBOX',alias:label.short_alias});
     }catch(err){return sendWorkspaceError(err,res,next);}
@@ -644,7 +655,7 @@ router.post(
         unit_type: 'MARKET_PARCEL', ...(body.reference ? { reference: body.reference } : {}),
       }, req.user.id, {
         idempotencyKey: req.get('Idempotency-Key') || '',
-        idempotencyScope: req.workspaceMarket.id, workshop,
+        idempotencyScope: req.workspaceMarket.id, marketId: req.workspaceMarket.id, workshop,
       });
       // V35 : l'identité QR de la KOMBOX naît avec elle ; un rejeu idempotent renvoie le même jeton.
       if (out.status >= 200 && out.status < 300 && out.body && out.body.physical_unit) {
@@ -676,7 +687,7 @@ router.post(
         from_unit_id: body.from_unit_id, to_unit_id: req.params.unitId, allocation_id: body.allocation_id,
         quantity: body.quantity, operation_type: 'REPACK',
         evidence_method: body.evidence_method, evidence_code: body.evidence_code, evidence_ref: body.evidence_ref,
-      }, req.user.id);
+      }, req.user.id, {taskSession:req.get('X-Hub-Task-Session')});
       // Premier remplissage : la destination relais devient connue, liée une seule fois au même QR.
       if (out.status >= 200 && out.status < 300) await ensureBoxLabel(req.params.unitId, req);
       return res.status(out.status).json(out.body);
@@ -700,7 +711,7 @@ router.post(
       const out = await hubOps.removeFromBoxCommand({
         box_unit_id: req.params.unitId, allocation_id: body.allocation_id, quantity: body.quantity,
         evidence_method: body.evidence_method, evidence_code: body.evidence_code, evidence_ref: body.evidence_ref,
-      }, req.user.id);
+      }, req.user.id, {taskSession:req.get('X-Hub-Task-Session')});
       return res.status(out.status).json(out.body);
     } catch (err) { return sendWorkspaceError(err, res, next); }
   }
@@ -722,6 +733,7 @@ router.post(
       const refused = await boxMarketGuard(req.params.unitId, req.workspaceMarket.id, null);
       if (refused) return res.status(refused.status).json(refused.body);
       const result = await db.withTransaction(async client => {
+        await guardTask(client,req,'packing',req.params.unitId.toLowerCase());
         const { rows: [box] } = await client.query(
           "SELECT id, reference, state FROM hub_physical_units WHERE id=$1 AND unit_type='MARKET_PARCEL' FOR UPDATE",
           [req.params.unitId]
@@ -804,7 +816,7 @@ router.post(
       const out = await hubOps.transitionOperatorUnitCommand({
         unit_id:req.params.unitId,to_state:body.to_state,
         details:{box_qr_scan:body.box_qr_scan,label_applied_confirmed:body.label_applied_confirmed},
-      },req.user.id);
+      }, req.user.id, {taskSession:req.get('X-Hub-Task-Session')});
       return res.status(out.status).json(out.body);
     } catch (err) { return sendWorkspaceError(err, res, next); }
   }
@@ -841,6 +853,7 @@ router.post(
         shipmentReference: (req.body || {}).shipment_reference,
         expectedMarketId: req.workspaceMarket.id,
         actor: actionActor(req),
+        taskSession:req.get('X-Hub-Task-Session'),
       });
       return res.status(201).json(result);
     } catch (err) {
@@ -857,7 +870,7 @@ router.post(
   async (req, res, next) => {
     try {
       const result = await boxShipment.detachBoxFromShipment({
-        unitId: req.params.unitId, expectedMarketId: req.workspaceMarket.id, actor: actionActor(req),
+        unitId: req.params.unitId, expectedMarketId: req.workspaceMarket.id, actor: actionActor(req), taskSession:req.get('X-Hub-Task-Session'),
       });
       return res.json({ ok: true, result });
     } catch (err) { return sendWorkspaceError(err, res, next); }
@@ -922,7 +935,9 @@ router.post(
       const result = await workspace.confirmCash(
         req.params.reference,
         req.workspaceMarket,
-        actionActor(req)
+        {...actionActor(req),taskLeaseToken:req.get('X-Hub-Task-Session'),
+          // Marché prouvé par la capability, jamais fourni par le client.
+          ...(req.marketExecution?.persisted_role === 'market_operator' ? {delegatedMarketId:req.marketExecution.market_id} : {})}
       );
       return sendCashConfirmationResult(res, result);
     } catch (err) {
@@ -965,6 +980,19 @@ router.get(
   }
 );
 
+// V44 receipt coordination uses exactly the same execution and physical-relay binding as the canonical receipt writer.
+function relayReceiptTaskInput(req){
+  const role=req.user?.persisted_role||req.user?.role;
+  if(role!=='agent_relais'||!req.relayMarketAuthority?.relais_id)throw Object.assign(Error('Agent relais rattaché requis.'),{status:403,code:'HUB_TASK_RELAY_FORBIDDEN'});
+  return {market:req.workspaceMarket,actor:{id:req.user.id,role,relais_id:req.relayMarketAuthority.relais_id},reference:req.params.reference,token:req.get('X-Hub-Task-Session'),operation:req.body?.operation};
+}
+router.get('/market/:marketCode/relay-shipments/:reference/task-lease',
+  attachRelayExecutionCapability('execution.parcel.receive'),requireRole(['agent_relais']),requireRelayPhysicalMarket,
+  async(req,res,next)=>{try{res.set('Cache-Control','private, no-store');return res.json(await relayReceipts.readReceiptTask(relayReceiptTaskInput(req)));}catch(err){return sendWorkspaceError(err,res,next);}});
+router.post('/market/:marketCode/relay-shipments/:reference/task-lease',
+  attachRelayExecutionCapability('execution.parcel.receive'),requireRole(['agent_relais']),requireRelayPhysicalMarket,
+  async(req,res,next)=>{try{res.set('Cache-Control','private, no-store');return res.json(await relayReceipts.changeReceiptTask(relayReceiptTaskInput(req)));}catch(err){return sendWorkspaceError(err,res,next);}});
+
 router.post(
   '/market/:marketCode/relay-shipments/:reference/receive',
   attachRelayExecutionCapability('execution.parcel.receive'),
@@ -974,7 +1002,7 @@ router.post(
     try {
       const result = await relayReceipts.receiveShipment({
         market: req.workspaceMarket,
-        actor: { ...actionActor(req), relais_id: req.user && req.user.relais_id },
+        actor: { ...actionActor(req), relais_id: req.user && req.user.relais_id, taskSession: req.get('X-Hub-Task-Session') },
         reference: req.params.reference,
         body: req.body || {},
       });

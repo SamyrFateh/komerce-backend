@@ -1,0 +1,18 @@
+{
+  "sources": {
+    "scripts/recette/local/v44-ux-audit.js": "5211ae5c9274ec8f0ca40143f98c19437a5c55f60ca8328da2e591821e503a99",
+    "scripts/recette/local/komerce.ps1": "21109ab2674b7a8b570c18d1facd8530f057bb8844a5d0fa993e8822117b7ddf",
+    "scripts/recette/staging-market-operator-isolation.js": "10e00cca35ba5638f6320139092d8439670b9304fe0afcabc23b3a3fcff12436",
+    "scripts/recette/canonical/market-profile.js": "c8b782fb3765fe73c9294e84b89ec454295c6536ff3f995f43948be540675849",
+    "scripts/recette/canonical/stages/N32_CROSS_MARKET_ROLES.js": "7e894d4156c46c6153befc7c3dd307e93ace4468573c1da12059ebeee81d0fe0",
+    "scripts/recette/rct1/steps-markets.js": "02a0ef0950e574420e501ad8d68249de4ac5a9956f4ca0e5f6a2294efee0d73c",
+    "public/dashboards/v44/bridge/post-navigation.js": "bd19735e075087603ecb95f1fa8b5788afc46acc4beea71b9ecf7ec7361bab0f",
+    "public/dashboards/v44/bridge/r0.js": "434d3e92d874cc3e3ae0a245993bf15a50ef11b5017932788c909a9d0f9a959d",
+    "routes/market-delegation-catalog.js": "8d7e444b27c69269144e7c3b5d431ac0003e4385d231c16854597387e7c917ed"
+  },
+  "candidates": {
+    "Probe-P14.cjs": "3cff62e350a5a7851b1560000c665e5265f36130f611a68e304a675f8466fd4c",
+    "Audit-P14.cjs": "fccc7a00b190a0a22f87ff3719a1a32a00f1274215650fb45b2bbb1847ff2a92",
+    "Prepare-P14.cjs": "92373e571bc333a4f6b25ab2c052b031cb545f004bcd93cb7d1e0967bed52c3a"
+  }
+}

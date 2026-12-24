@@ -115,7 +115,7 @@ function readDbWrite(relPath) {
 
 // ─── Vérification d'un manifest ───────────────────────────────────────────
 
-function checkManifest(m) {
+function checkManifest(m, manifests = []) {
   const errors   = []; // bloquants en --strict
   const warnings = []; // toujours warnings
 
@@ -206,11 +206,13 @@ function checkManifest(m) {
 
   // ── Warning : multiConsumer:true sans consommateurs déclarés ──────────────
   if (cl.signals?.multiConsumer === true) {
-    const consumes = m.contract?.consumes || [];
-    if (consumes.length === 0) {
+    // Un consommateur est une AUTRE fiche qui déclare consommer celle-ci.
+    const consumed = manifests.some(other => other !== m && (other.contract?.consumes || [])
+      .some(entry => new RegExp(`^${name}(?![\\w-])`).test(String(entry))));
+    if (!consumed && (m.contract?.consumes || []).length === 0) {
       warnings.push({
         type: 'MULTICONSUMER-UNDECLARED', feature: name,
-        msg: 'signals.multiConsumer:true mais contract.consumes est vide — lister les features consommatrices',
+        msg: 'signals.multiConsumer:true mais aucune fiche ne déclare consommer cette feature',
       });
     }
   }
@@ -230,7 +232,7 @@ function checkManifest(m) {
   if (eff && eff !== 'none') {
     const invs = m.invariants || [];
     const hasEffectInvariant = invs.some(inv =>
-      /idempotence|webhook|stripe|paypal|whatsapp|meta|outbound|message|payment|refund/i.test(inv)
+      /idempotence|webhook|stripe|paypal|whatsapp|meta|outbound|message|payment|refund/i.test(typeof inv === 'string' ? inv : inv?.statement || '')
     );
     if (!hasEffectInvariant) {
       warnings.push({
@@ -272,7 +274,7 @@ function run() {
       summary.unclassified++;
     }
 
-    const { errors, warnings } = checkManifest(m);
+    const { errors, warnings } = checkManifest(m, manifests);
     allErrors.push(...errors);
     allWarnings.push(...warnings);
   }

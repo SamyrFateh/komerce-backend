@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        validated_product_image_buffer, product_id
  * @outputs       durable_https_image_url, provider_file_id
- * @depends       ImageKit upload API, IMAGEKIT_PRIVATE_KEY
+ * @depends       none
+ * @depends-note  ImageKit upload API, IMAGEKIT_PRIVATE_KEY
  * @used-by       routes/products.js
  * @db-read       none
  * @db-write      none

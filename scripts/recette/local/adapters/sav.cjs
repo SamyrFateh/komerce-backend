@@ -100,7 +100,9 @@ async function main(){
  check(response?.status()===200&&response.headers()['x-admin-generation']==='v44-r0'&&new URL(pg.url()).origin===BASE&&new URL(pg.url()).pathname==='/admin','LOCAL_SAV_NATIVE_REQUIRED');
  mark('relay-frame');const frame=pg.frameLocator('#integrated-host iframe'),sav=frame.locator('[data-v44-relay-sav]');
  await frame.locator('#app').waitFor({state:'visible',timeout:25000});
- mark('sav-tab');const savTab=frame.locator('[data-do="v43-tab"][data-id="sav"]');
+ // V44_SAV_POST_NAVIGATION
+ await pg.locator('#v44-r0-curtain').waitFor({state:'detached',timeout:25000});
+ mark('sav-tab');const savTab=pg.locator('[data-v44-post-sidebar] [data-v44-mock-entry="exceptions"]');
  await savTab.waitFor({state:'visible',timeout:25000});check(await savTab.count()===1,'LOCAL_SAV_TAB_NOT_UNIQUE');
  await humanClick(pg,savTab);await sav.waitFor({state:'visible',timeout:25000});
  check(await savTab.getAttribute('aria-current')==='page','LOCAL_SAV_TAB_NOT_ACTIVE');

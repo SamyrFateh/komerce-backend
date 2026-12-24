@@ -68,6 +68,7 @@
       headers: {
         Accept: 'application/json',
         ...(options.body == null ? {} : { 'Content-Type': 'application/json' }),
+        ...(options.headers || {}),
       },
       body: options.body == null ? undefined : JSON.stringify(options.body),
     });
@@ -430,6 +431,54 @@
     outSlot.appendChild(text(doc, 'small', '', changed.length ? `Paramètres modifiés : ${changed.join(', ')}.` : 'Aucun paramètre numérique modifié.'));
   }
 
+  // Validations ECO.02-ECO.07 portées par la même politique versionnée (aucun second formulaire).
+  const ECO_ATTESTATION_FIELDS = [
+    ['cost_centers', 'ECO.02 · Centres de coûts complets'],
+    ['charges', 'ECO.03 · Charges, budgets et imputations'],
+    ['coefficient', 'ECO.04 · Coefficient et justification'],
+    ['floor', 'ECO.05 · Plancher'],
+    ['margin', 'ECO.06 · Marge souhaitée'],
+    ['simulation', 'ECO.07 · Conséquences tarifaires simulées'],
+  ];
+
+  function ecoAttestationsFrom(data) {
+    const out = {};
+    ECO_ATTESTATION_FIELDS.forEach(([key]) => {
+      if (data.get('eco_' + key) === 'on') out[key] = { validated: true, justification: String(data.get('eco_' + key + '_note') || '').trim() };
+    });
+    return Object.keys(out).length ? out : undefined;
+  }
+
+  function appendEcoAttestationFields(doc, form, currentPolicy) {
+    const box = doc.createElement('fieldset');
+    box.className = 'kmc-market-policy-field is-wide';
+    box.dataset.ecoAttestations = '';
+    box.appendChild(text(doc, 'legend', '', 'Validations du responsable marché (requises pour l’ouverture)'));
+    box.appendChild(text(doc, 'small', 'kmc-eco-hint', 'Les validations préparatoires ECO.03 à ECO.07 sont enregistrées séparément depuis le parcours ; cette approbation les reprend dans la version.'));
+    ECO_ATTESTATION_FIELDS.forEach(([key, labelText]) => {
+      const row = doc.createElement('div');
+      const label = doc.createElement('label');
+      const check = doc.createElement('input');
+      check.type = 'checkbox';
+      check.name = 'eco_' + key;
+      check.checked = currentPolicy?.eco_attestations?.[key]?.validated === true;
+      label.appendChild(check);
+      label.appendChild(text(doc, 'span', '', ' ' + labelText));
+      const note = doc.createElement('input');
+      note.type = 'text';
+      note.name = 'eco_' + key + '_note';
+      note.placeholder = 'Justification proposée (10 caractères minimum)';
+      note.setAttribute('aria-label', `Justification : ${labelText}`);
+      const held = currentPolicy?.eco_attestations?.[key];
+      note.value = held?.justification || '';
+      row.appendChild(label);
+      row.appendChild(text(doc, 'small', 'kmc-eco-current', held?.validated === true ? `Valeur actuelle : validée (${held.justification || 'sans justification'})` : 'Valeur actuelle : non validée'));
+      row.appendChild(note);
+      box.appendChild(row);
+    });
+    form.appendChild(box);
+  }
+
   function appendPolicyForm(doc, slot, currentPolicy) {
     const details = doc.createElement('details');
     details.className = 'kmc-market-policy-editor';
@@ -439,21 +488,23 @@
     details.appendChild(text(doc, 'p', 'kmc-market-policy-editor-help', currentPolicy ? `Version en vigueur : ${currentPolicy.version || 'non libellée'}. La nouvelle version prend effet immédiatement et n’est jamais antidatée.` : 'Aucune version en vigueur. La première version prend effet immédiatement.'));
     details.appendChild(text(doc, 'p', 'kmc-market-policy-editor-help', 'La nouvelle version est append-only : elle ne réécrit jamais l’historique. Aucun seuil n’est proposé automatiquement.'));
     const form = doc.createElement('form');
-    form.className = 'kmc-market-policy-form';
+    form.className = 'kmc-market-policy-form kmc-eco-form';
+    form.dataset.ecoCategory = 'POLITIQUE REVISION';
     form.dataset.marketDecisionPolicyForm = '';
+    // [nom, libellé métier, type, pas, unité] — la valeur actuelle est affichée à part, la valeur proposée reste modifiable.
     const specs = [
-      ['version', 'Version', 'text', null],
-      ['window_days', 'Fenêtre (jours)', 'number', '1'],
-      ['maturity_threshold', 'Seuil de maturité (0–1)', 'number', '0.01'],
-      ['coverage_threshold', 'Seuil de couverture (ratio)', 'number', '0.01'],
-      ['max_disposition_ratio', 'Dispositions max. (0–1)', 'number', '0.01'],
-      ['source', 'Source de la politique', 'text', null],
-      ['evidence_ref', 'Référence de preuve', 'text', null],
+      ['version', 'Version proposée', 'text', null, 'libellé unique'],
+      ['window_days', 'Fenêtre d’observation', 'number', '1', 'jours'],
+      ['maturity_threshold', 'Seuil de maturité', 'number', '0.01', 'ratio de 0 à 1'],
+      ['coverage_threshold', 'Seuil de couverture', 'number', '0.01', 'ratio contribution ÷ charges fixes'],
+      ['max_disposition_ratio', 'Part maximale de dispositions', 'number', '0.01', 'ratio de 0 à 1'],
+      ['source', 'Source de la politique', 'text', null, null],
+      ['evidence_ref', 'Référence de preuve', 'text', null, null],
     ];
-    specs.forEach(([name, labelText, type, step]) => {
+    specs.forEach(([name, labelText, type, step, unit]) => {
       const label = doc.createElement('label');
       label.className = 'kmc-market-policy-field';
-      label.appendChild(text(doc, 'span', '', labelText));
+      label.appendChild(text(doc, 'span', '', unit ? `${labelText} (${unit})` : labelText));
       const input = doc.createElement('input');
       input.name = name;
       input.type = type;
@@ -464,24 +515,32 @@
       if (name === 'coverage_threshold') input.min = '0.01';
       if (currentPolicy && name !== 'version' && currentPolicy[name] != null) input.value = currentPolicy[name];
       label.appendChild(input);
+      if (currentPolicy) label.appendChild(text(doc, 'small', 'kmc-eco-current', `Valeur actuelle : ${currentPolicy[name] != null ? currentPolicy[name] : 'non renseignée'}`));
       form.appendChild(label);
     });
     const rationaleLabel = doc.createElement('label');
     rationaleLabel.className = 'kmc-market-policy-field is-wide';
     rationaleLabel.appendChild(text(doc, 'span', '', 'Justification de cette version'));
+    rationaleLabel.appendChild(text(doc, 'small', 'kmc-eco-hint', currentPolicy ? `Pourquoi cette version remplace la version ${currentPolicy.version || 'en vigueur'} (prise d’effet immédiate, jamais antidatée).` : 'Pourquoi cette première version est approuvée (prise d’effet immédiate).'));
     const rationale = doc.createElement('textarea');
     rationale.name = 'rationale';
     rationale.required = true;
     rationale.rows = 3;
     rationaleLabel.appendChild(rationale);
     form.appendChild(rationaleLabel);
+    appendEcoAttestationFields(doc, form, currentPolicy);
     const submit = button(doc, 'Enregistrer la nouvelle politique', 'submit-decision-policy');
     submit.type = 'submit';
     submit.removeAttribute('data-pricing-action');
     const preview = button(doc, 'Voir l’impact avant validation', 'preview-decision-policy');
     preview.type = 'button';
-    form.appendChild(preview);
-    form.appendChild(submit);
+    // hiérarchie : action principale (enregistrer) puis action secondaire (prévisualiser) ; les actions métier précèdent les attestations techniques
+    preview.classList.add('is-secondary');
+    const actionsRow = doc.createElement('div');
+    actionsRow.className = 'kmc-eco-actions';
+    actionsRow.appendChild(submit);
+    actionsRow.appendChild(preview);
+    form.appendChild(actionsRow);
     const previewSlot = doc.createElement('div');
     previewSlot.className = 'kmc-market-policy-preview';
     previewSlot.dataset.policyPreview = '';
@@ -502,6 +561,9 @@
       (marketData.errors || []).forEach(error => unavailable.appendChild(text(doc, 'small', 'kmc-market-decision-code', error)));
       slot.appendChild(unavailable);
       appendPolicyHistory(doc, slot, marketData.history?.policies || []);
+      // Premiere politique d'un marche (ex. en preparation) : sans politique, la decision serveur est indisponible ;
+      // le formulaire reste propose a qui detient pricing.policy.set (le serveur revalide tout a l'enregistrement).
+      if (payload.capabilities?.manage_decision_policy === true) appendPolicyForm(doc, slot, null);
       return;
     }
     const decision = marketData.decision;
@@ -748,7 +810,7 @@
     host.appendChild(table);
 
     const form = doc.createElement('form');
-    form.className = 'kmc-workspace-inline-form';
+    form.className = 'kmc-workspace-inline-form kmc-eco-form';
     form.dataset.pricingCompetitorForm = '';
     form.dataset.productRef = productRef;
     form.innerHTML = '<input name="competitor_name" required placeholder="Concurrent"><input name="price_kmf" type="number" min="1" required placeholder="Prix KMF"><input name="notes" placeholder="Note"><button class="kmc-workspace-action" type="submit">Ajouter observation</button>';
@@ -866,7 +928,7 @@
 
     if (!marketMode) {
       const form = doc.createElement('form');
-      form.className = 'kmc-workspace-inline-form';
+      form.className = 'kmc-workspace-inline-form kmc-eco-form';
       form.dataset.pricingCostForm = '';
       form.innerHTML = '<input name="key" required placeholder="clé"><input name="label" required placeholder="Libellé"><select name="family"><option value="landed_relay">landed_relay</option><option value="business">business</option><option value="exceptional">exceptional</option></select><input name="category" required placeholder="catégorie"><input name="default_value" type="number" min="0" step="0.01" required placeholder="valeur"><select name="unit"><option value="kmf">kmf</option><option value="pct">pct</option><option value="kmf_per_kg">kmf_per_kg</option><option value="kmf_per_m3">kmf_per_m3</option></select><button class="kmc-workspace-action" type="submit">Créer composant</button>';
       slot.appendChild(form);
@@ -1023,6 +1085,8 @@
         const data = new FormData(form);
         const body = Object.fromEntries(['version', 'source', 'evidence_ref', 'rationale'].map(k => [k, data.get(k)]));
         ['window_days', 'maturity_threshold', 'coverage_threshold', 'max_disposition_ratio'].forEach(k => { body[k] = Number(data.get(k)); });
+        const previewAttestations = ecoAttestationsFrom(data);
+        if (previewAttestations) body.eco_attestations = previewAttestations;
         const result = await action(context, `${endpointFor(context)}/decision-policy/preview`, body, 'Aperçu calculé. Rien n’est enregistré.');
         if (result) renderPolicyPreview(context.document, outSlot, result);
         return;
@@ -1104,6 +1168,7 @@
           source: data.get('source'),
           evidence_ref: data.get('evidence_ref'),
           rationale: data.get('rationale'),
+          eco_attestations: ecoAttestationsFrom(data),
         };
         const result = await action(context, `${endpointFor(context)}/decision-policy`, body, 'Nouvelle politique enregistrée.');
         if (result) await context.reload();
@@ -1117,6 +1182,35 @@
         if (result) await context.reload();
       }
     });
+  }
+
+  // Existing decision-policy UI, embedded without mounting a second workspace.
+  // Owner decision (20/12/2026): the market manager approves the policy here (ECO.08) through the existing
+  // POST /decision-policy route; the server still enforces pricing.policy.set and the ECO attestations.
+  // Approving a policy never opens the market (ECO.09 stays a separate, server-controlled gesture).
+  async function mountDecisionReview(options) {
+    const context = { ...options };
+    context.reload = async () => { if (!context.isCurrent()) return; context.root.replaceChildren(); await mountDecisionReview(options); };
+    if (!context.requestedMarket || !context.isCurrent()) return;
+    const originalFetch = context.fetch;
+    context.fetch = (url, init) => {
+      if (!context.isCurrent()) throw new Error('Périmètre économique obsolète.');
+      const method = init?.method || 'GET';
+      const allowed = method === 'POST' && (url === `${endpointFor(context)}/decision-policy/preview` || url === `${endpointFor(context)}/decision-policy`);
+      if (method !== 'GET' && !allowed) {
+        throw new Error('Revue de politique : seule la politique de décision peut être enregistrée ici.');
+      }
+      return originalFetch(url, init);
+    };
+    const payload = await jsonRequest(context.fetch, endpointFor(context));
+    const marketData = await loadMarketDecisionData(context);
+    if (!context.isCurrent()) return;
+    const feedback = text(context.document, 'p', 'kmc-workspace-feedback', '');
+    feedback.dataset.workspaceFeedback = '';
+    feedback.setAttribute('role', 'status');
+    context.root.appendChild(feedback);
+    renderMarketDecision(context.root, context.ui, context.document, marketData, payload, context);
+    bind(context.root, context);
   }
 
   async function mount(options) {
@@ -1215,5 +1309,5 @@
     return load();
   }
 
-  return { ENDPOINT, endpointFor, mount, jsonRequest, metrics, recommendationByRef, formatEconomicValue, formatRatio, formatPercentRatio, MARKET_DECISION_META, MARKET_REASON_LABELS, MARKET_AUTHORIZATION_LABELS };
+  return { ENDPOINT, endpointFor, ecoAttestationsFrom, mount, mountDecisionReview, jsonRequest, metrics, recommendationByRef, formatEconomicValue, formatRatio, formatPercentRatio, MARKET_DECISION_META, MARKET_REASON_LABELS, MARKET_AUTHORIZATION_LABELS };
 });

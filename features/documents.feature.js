@@ -158,6 +158,7 @@ module.exports = {
 
   contract: {
     exposes: [
+      "POST /api/admin/documents/reconcile",
       'GET /api/admin/communications',
       'GET /api/admin/communications/:id/download',
       'GET /api/admin/documents',

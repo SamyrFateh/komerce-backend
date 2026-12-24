@@ -254,6 +254,31 @@ if (!process.env.DATABASE_URL) {
         await c.query('DROP TABLE zz_unclassified_new_table');
       }
     });
+    test('LOC linked catalogue: prudent and full blocked without mutation', async () => {
+      const market = (await c.query('SELECT id FROM markets ORDER BY code LIMIT 1')).rows[0];
+      const provider = await insertRow(c, 'providers', { market_id: market.id });
+      const product = await insertRow(c, 'products', { inventory_model: 'SKU' });
+      const sku = await insertRow(c, 'product_skus', { product_id: product.id, stock: 4 });
+      await insertRow(c, 'physical_offers', {
+        provider_id: provider.id, market_id: market.id,
+        title: 'LOC protected offer', product_id: product.id, sku_id: sku.id
+      });
+      const before = await fingerprintAll(c);
+      for (const scope of ['prudent', 'full']) {
+        const extra = { KOMERCE_STAGING_RESET_MODE: scope };
+        const dry = drive(eph.url, 'dry-run', extra);
+        expect(dry.report.scope).toBe(scope);
+        expect(dry.report.status).toBe('DRY_RUN_BLOCKED');
+        expect(dry.report.loc_blockers).toEqual([
+          { table: 'physical_offers', rows: 1, reason: 'LOC_CATALOG_LINK_PROTECTED' }
+        ]);
+        const run = drive(eph.url, 'execute', extra);
+        expect(run.ok).toBe(false);
+        expect(run.message).toMatch(/PURGE_ABORTED_LOC_CATALOG_LINK_PROTECTED/);
+        expect(sameExcept(before, await fingerprintAll(c), new Set())).toEqual([]);
+      }
+    });
+
   });
 
   describe('STAGING RESET — REAL_DB — mode full', () => {

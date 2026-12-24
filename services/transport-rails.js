@@ -7,7 +7,8 @@
  * @inputs        transport_rail_code, packing_items
  * @outputs       canonical_transport_rail, rail_aware_packing_result
  * @depends       services/parcelOptimizationService.js
- * @used-by       future transport routing and packing orchestration
+ * @used-by       services/catalog-product-detail.js, services/transport-pricing.js
+ * @used-by-note  future transport routing and packing orchestration
  * @db-read       none
  * @db-write      none
  * @db-txn        none

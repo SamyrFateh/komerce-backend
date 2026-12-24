@@ -457,6 +457,8 @@ async function readClientPickupSession({ client, sessionId, agent }) {
 async function lockOpenSession(client, sessionId, agent) {
   const { rows: [s] } = await client.query(`SELECT * FROM pickup_client_sessions WHERE id=$1 FOR UPDATE`, [sessionId]);
   if (!s || String(s.relais_id) !== String(agent && agent.relais_id)) throw new SessionError(404, 'PICKUP_SESSION_UNKNOWN');
+  // The existing withdrawal session is the reservation; no second lease.
+  if (!agent?.id || String(s.opened_by) !== String(agent.id)) throw new SessionError(403, 'PICKUP_SESSION_NOT_OWNER');
   if (s.status !== 'OPEN') throw new SessionError(409, 'PICKUP_SESSION_NOT_OPEN');
   if (new Date(s.expires_at) <= new Date()) {
     await client.query(`UPDATE pickup_client_sessions SET status='EXPIRED', closed_at=now() WHERE id=$1`, [s.id]);

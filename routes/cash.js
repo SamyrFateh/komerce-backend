@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/cash-operations.js, services/cash-deposit-service.js, services/*
+ * @depends       db.js, middleware/auth.js, services/cash-operations.js, services/cash-deposit-service.js, services/invoice-service.js, services/loyalty-service.js, services/notification-service.js, services/pickup-secret-service.js, services/purchasing-trigger-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       cash_collections, cash_deposits, orders, users
  * @db-write      cash_deposits

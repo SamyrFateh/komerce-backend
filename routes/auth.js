@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/credential-action-store.js, services/credential-invitation-email.js, services/pickup-authorization-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       credential_action_tokens, loyalty_tiers, users
  * @db-write      revoked_tokens, users

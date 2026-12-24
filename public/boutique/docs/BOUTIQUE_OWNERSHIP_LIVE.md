@@ -17,7 +17,7 @@ Ce fichier répond à une seule question : **quand je touche X, qu'est-ce que j'
 | **Side-cart desktop** `.k-side-cart*` | boutique-desktop.css (10), layout.css (7), shared-list-side-cart.css (4), hero.css (3), responsive-desktop-matrix.css (2) | 5 | 🔴 |
 | **Carte produit** `.k-card*` | products.css (24), critical-home.css (15), categories.css (9), boutique-desktop.css (4), discovery-rail.css (1), layout.css (1) | 6 | 🔴 |
 | **Grille produits** `.k-grid*` | products.css (16), critical-home.css (7), layout.css (6), interactions.css (3), cart.css (2), responsive-desktop-matrix.css (2) | 6 | 🔴 |
-| **Header** `.k-header*` | layout.css (23), mobile-shell-convergence.css (7), hero.css (1), tokens.css (1) | 4 | 🔴 |
+| **Header** `.k-header*` | layout.css (23), mobile-shell-convergence.css (8), hero.css (1), tokens.css (1) | 4 | 🔴 |
 | **Hero** `.k-hero*` | hero.css (10), tokens.css (5), hero-ultra-mobile.css (3), critical-home.css (2), mobile-catalog-convergence.css (2), cart.css (1) | 6 | 🔴 |
 | **Chips catégories** `.k-chip*` | categories.css (70), critical-home.css (42), layout.css (2), category-cutout-navigation-desktop.css (1), category-cutout-navigation.css (1), interactions.css (1) | 6 | 🔴 |
 | **Bottom-nav mobile** `.k-bnav*` | layout.css (4), interactions.css (2), mobile-shell-convergence.css (1) | 3 | 🔴 |
@@ -31,13 +31,13 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | Module JS | DOM | CSS-inj | bus on/emit | Composants ciblés |
 |-----------|:---:|:-------:|:-----------:|-------------------|
 | `b-checkout.js` | 118 | 7 | 0/5 | Bottom-nav mobile |
-| `b-cart.js` | 95 | 24 | 5/8 | Modal produit, Side-cart desktop, Panier, Carte produit, Chips catégories, Bottom-nav mobile |
-| `b-modal-desktop-product.js` | 98 | 1 | 0/1 | Modal produit |
-| `b-modal-mobile-product.js` | 89 | 1 | 0/1 | Modal produit |
-| `b-checkout-render.js` | 79 | 0 | 0/0 | — |
-| `b-modal-core.js` | 13 | 65 | 4/5 | Modal produit, Side-cart desktop, Carte produit, Grille produits |
+| `b-cart.js` | 96 | 24 | 5/7 | Modal produit, Side-cart desktop, Panier, Carte produit, Chips catégories, Bottom-nav mobile |
+| `b-modal-desktop-product.js` | 100 | 1 | 0/1 | Modal produit |
+| `b-modal-mobile-product.js` | 91 | 1 | 0/1 | Modal produit |
+| `b-checkout-render.js` | 78 | 0 | 0/0 | — |
+| `b-modal-core.js` | 9 | 65 | 4/5 | Modal produit, Side-cart desktop, Carte produit, Grille produits |
 | `boutique.js` | 15 | 49 | 3/0 | Modal produit, Grille produits, Chips catégories |
-| `b-tracking.js` | 50 | 0 | 0/0 | Section catalogue |
+| `b-tracking.js` | 51 | 0 | 0/0 | Section catalogue |
 | `b-modal-product.js` | 28 | 11 | 3/1 | Modal produit |
 | `b-cart-quote.js` | 33 | 0 | 3/0 | Panier |
 | `b-phone.js` | 16 | 17 | 0/0 | — |
@@ -48,8 +48,8 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-mini-cart.js` | 4 | 19 | 2/0 | Panier |
 | `b-modal-buybox-shared.js` | 22 | 0 | 0/1 | Modal produit |
 | `b-pager.js` | 1 | 20 | 0/1 | Grille produits, Header, Hero, Chips catégories, Bottom-nav mobile |
-| `b-modal-nav.js` | 10 | 10 | 1/4 | Modal produit |
 | `b-catalog.js` | 16 | 2 | 3/3 | Carte produit, Grille produits, Hero, Chips catégories, Section catalogue |
+| `b-modal-nav.js` | 8 | 10 | 1/4 | Modal produit |
 | `b-identity.js` | 11 | 5 | 0/0 | — |
 | `b-passkey-security.js` | 15 | 0 | 0/0 | — |
 | `b-subcat.js` | 4 | 9 | 0/0 | Carte produit, Grille produits, Header, Hero, Section catalogue |
@@ -68,13 +68,13 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `komerce-api.js` | 4 | 0 | 0/0 | — |
 | `local-stock-badge.js` | 4 | 0 | 0/0 | — |
 | `b-catalog-desktop-enhancers.js` | 0 | 3 | 1/0 | Header, Chips catégories |
-| `b-modal-cart.js` | 1 | 2 | 3/0 | Modal produit |
+| `b-modal-cart.js` | 1 | 2 | 3/1 | Modal produit |
+| `b-on-demand.js` | 2 | 1 | 2/0 | Carte produit |
 | `b-passkey-enrollment.js` | 3 | 0 | 0/0 | — |
 | `b-passkey-login.js` | 3 | 0 | 0/0 | — |
 | `b-utils.js` | 3 | 0 | 0/0 | Carte produit |
 | `discovery-rail.js` | 3 | 0 | 3/0 | Modal produit, Carte produit, Grille produits, Chips catégories |
 | `b-greeting.js` | 2 | 0 | 0/0 | — |
-| `b-on-demand.js` | 2 | 0 | 1/0 | — |
 | `b-pdp-curation-suggestions.js` | 2 | 0 | 2/0 | Modal produit |
 | `checkout-desktop-style.js` | 2 | 0 | 0/0 | — |
 | `discovery-desktop-style.js` | 2 | 0 | 0/0 | — |

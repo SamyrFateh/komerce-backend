@@ -7,7 +7,8 @@
  * @inputs        credential_token_or_verified_account_context
  * @outputs       verified_token_or_authorized_result
  * @depends       auth-identity
- * @used-by       V1 account activation and password recovery
+ * @used-by       routes/admin/users.js, routes/auth.js, services/market-delegation-network-service.js
+ * @used-by-note  V1 account activation and password recovery
  * @db-read       credential_action_tokens
  * @db-write      credential_action_tokens
  * @db-txn        caller-owned

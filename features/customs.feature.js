@@ -150,12 +150,16 @@ module.exports = {
       // cette table en direct (voir MULTI_WRITER_TABLES.md).
       'customs_shipment_fees: RW!',
       'customs_shipment_parcel_events: RW!',
-      'order_item_real_cost_allocations: W',
+      'order_item_real_cost_allocations: R',  // W-via:cost-allocation
     ],
   },
 
   contract: {
     exposes: [
+      "GET /api/admin/customs-shipments/:id/fees",
+      "POST /api/admin/customs-shipments/:id/fees",
+      "POST /api/admin/customs-shipments/:id/parcels",
+      "POST /api/admin/customs-shipments/:id/parcels/remove",
       'GET /api/admin/customs-shipments',
       // Rapatriées depuis le route-registry (audit 2026-07-06, lot interface-inverse)
       // — routes réelles câblées via bootstrap/api-routes.js, jamais déclarées jusqu'ici.

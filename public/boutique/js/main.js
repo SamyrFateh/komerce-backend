@@ -31,7 +31,7 @@ import { setupDiscoveryModalDetail } from './b-modal-discovery-detail.js';
 import { setupDiscoveryInquiry } from './discovery-inquiry.js';
 // FIX GREETING — b-greeting importé mais jamais appelé dans setupBoutiqueRuntime
 import { greetIfKnown } from './b-greeting.js';
-import { setupClientNotifications } from './b-notifications.js';
+import { setupClientNotifications } from './b-notifications.js?v=365';
 import { setupOnDemand } from './b-on-demand.js';
 import { setupKomerceNavIdentity } from './b-komerce-nav-identity.js';
 import { setupPasskeyEnrollment } from './b-passkey-enrollment.js';

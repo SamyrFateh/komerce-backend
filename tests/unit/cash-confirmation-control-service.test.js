@@ -1,4 +1,8 @@
 'use strict';
+// Reservation relay_cash : prouvee par tests/unit/relay-order-task-leases.test.js ; ici exigee (assertion de source) puis isolee.
+const mockRelayLeaseGuard=jest.fn().mockResolvedValue(true);
+jest.mock('../../services/relay-order-task-leases',()=>({...jest.requireActual('../../services/relay-order-task-leases'),guard:(...a)=>mockRelayLeaseGuard(...a)}));
+
 
 /**
  * @test-kind unit
@@ -172,4 +176,9 @@ describe('cash-confirmation-control-service', () => {
     expect(source).toMatch(/state = 'CONFIRMED'[\s\S]*required_approvals = 2 AND second_actor_user_id IS NOT NULL/);
     expect(source).toContain('UNIQUE REFERENCES orders(id)');
   });
+});
+
+test('la confirmation cash exige la reservation relay_cash du dossier',()=>{
+ const src=require('fs').readFileSync(require('path').join(__dirname,'../../services/cash-confirmation-control-service.js'),'utf8');
+ expect(src).toMatch(/guard\(client,\{kind:'relay_cash',order,actor,token:actor\.taskLeaseToken\}\)/);
 });

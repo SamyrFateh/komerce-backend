@@ -158,6 +158,17 @@ describe('GET /api/admin/users', () => {
     expect(res.body.total).toBe(1);
   });
 
+  it('projette le rattachement physique du relais sans fabriquer une délégation', async () => {
+    const relay_assignment={relais_id:'r1',short_code:'IT01',name:'Relais KM',market_code:'KM',is_active:true};
+    db.query.mockResolvedValueOnce({rows:[{id:'u1',role:'agent_relais',relay_assignment}]})
+      .mockResolvedValueOnce({rows:[{count:'1'}]});
+    marketScopes.listActiveScopesForUsers.mockResolvedValueOnce([]);
+    const res=await request(app).get('/api/admin/users?role=agent_relais');
+    expect(res.status).toBe(200);
+    expect(res.body.users[0]).toMatchObject({relay_assignment,market_scopes:[]});
+    expect(db.query.mock.calls[0][0]).toContain("LEFT JOIN relais r ON u.role='agent_relais' AND r.id=u.relais_id");
+  });
+
   it('filtre market_operator est reconnu', async () => {
     db.query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ count: '0' }] });
     await request(app).get('/api/admin/users?role=market_operator');
@@ -206,6 +217,16 @@ describe('GET /api/admin/users/:id/market-scopes', () => {
     const res = await request(app).get('/api/admin/users/u1/market-scopes');
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('dashboard_global_access_denied');
+  });
+
+  it('sépare le relais réel des délégations dans la fiche utilisateur', async () => {
+    const relay_assignment={relais_id:'r1',short_code:'IT01',name:'Relais KM',market_code:'KM',is_active:true};
+    db.query.mockResolvedValueOnce({rows:[{id:'u1',role:'agent_relais',relay_assignment}]});
+    marketScopes.listUserMarketScopeHistory.mockResolvedValueOnce([]);
+    const res=await request(app).get('/api/admin/users/u1/market-scopes');
+    expect(res.status).toBe(200);
+    expect(res.body.user.relay_assignment).toEqual(relay_assignment);
+    expect(res.body.active).toEqual([]);
   });
 
   it('retourne scopes actifs et historique', async () => {

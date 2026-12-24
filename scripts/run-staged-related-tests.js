@@ -166,6 +166,22 @@ function spawnJest(workspace, jestArgs, options = {}) {
   });
 }
 
+// Bound Windows command lines and isolate native runner failures without
+// treating a failed test or a failed spawn as a successful proof.
+function runBatches(files, run, { platform = process.platform, label = 'tests' } = {}) {
+  const size = platform === 'win32' ? 16 : Math.max(1, files.length);
+  for (let offset = 0; offset < files.length; offset += size) {
+    const batch = files.slice(offset, offset + size);
+    console.log(`${label}: ${offset + 1}-${offset + batch.length}/${files.length}`);
+    const result = run(batch);
+    if (result.error || result.signal || result.status !== 0) {
+      console.error(`${label}: exit=${result.status}, signal=${result.signal || '-'}, error=${result.error ? result.error.message : '-'}`);
+      return result.status || 1;
+    }
+  }
+  return 0;
+}
+
 function relatedTests(workspace, sourceFiles) {
   if (sourceFiles.length === 0) return [];
 
@@ -175,8 +191,8 @@ function relatedTests(workspace, sourceFiles) {
   jestArgs.push('--listTests', '--findRelatedTests', ...localSources, '--passWithNoTests');
 
   const result = spawnJest(workspace, jestArgs, { encoding: 'utf8' });
-  if (result.status !== 0) {
-    throw new Error(`Resolution Jest impossible pour ${workspace.name}:\n${result.stderr || result.stdout || ''}`);
+  if (result.error || result.signal || result.status !== 0) {
+    throw new Error(`Resolution Jest impossible pour ${workspace.name}:\n${result.error?.message || result.stderr || result.stdout || result.signal || ''}`);
   }
 
   return result.stdout.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(test => path.resolve(test));
@@ -221,13 +237,20 @@ function runWorkspace(workspace, files, tracked) {
     return { ran: false, tests: 0, warned: true };
   }
 
-  const jestArgs = [];
-  if (workspace.config) jestArgs.push('--config', workspace.config);
-  jestArgs.push('--runTestsByPath', ...tests, '--runInBand');
-
+  // Les suites .test.cjs sont des suites node:test (hors testMatch Jest) : runner natif, jamais ignorées.
+  const nodeTests = tests.filter(test => /\.test\.cjs$/i.test(test));
+  const jestTests = tests.filter(test => !/\.test\.cjs$/i.test(test));
   console.log(`Tests cibles ${workspace.name}: ${tests.length} suite(s) pour ${sources.length} source(s) staged.`);
-  const result = spawnJest(workspace, jestArgs, { stdio: 'inherit' });
-  if (result.status !== 0) return { ran: true, tests: tests.length, failed: true, status: result.status || 1 };
+  const nativeStatus = runBatches(nodeTests, batch => cp.spawnSync(process.execPath,
+    ['--test', ...batch], { cwd: workspace.cwd, stdio: 'inherit' }), { label: `${workspace.name} node:test` });
+  if (nativeStatus !== 0) return { ran: true, tests: tests.length, failed: true, status: nativeStatus };
+  const jestStatus = runBatches(jestTests, batch => {
+    const jestArgs = [];
+    if (workspace.config) jestArgs.push('--config', workspace.config);
+    jestArgs.push('--runTestsByPath', ...batch, '--runInBand');
+    return spawnJest(workspace, jestArgs, { stdio: 'inherit' });
+  }, { label: `${workspace.name} Jest` });
+  if (jestStatus !== 0) return { ran: true, tests: tests.length, failed: true, status: jestStatus };
   return { ran: true, tests: tests.length, failed: false };
 }
 
@@ -329,4 +352,5 @@ module.exports = {
   workspaceSourceFiles,
   contentReferencesSource,
   listRelatedTests,
+  runBatches,
 };

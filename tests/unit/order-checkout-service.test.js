@@ -82,7 +82,7 @@ describe('order-checkout-service — vagues temporaires staging', () => {
   });
 
   test('désactivé sur les simulations dédiées et les comptes G6 déjà certifiés', () => {
-    expect(source).toContain('!internalSimulation && !g6Buyer && wavesEnabled()');
+    expect(source).toContain('!internalSimulation && !legacyG6Buyer && wavesEnabled()');
     expect(source).toContain('internalSimulation.reference');
     expect(source).toContain('waveRef ? waveRef.reference : await getUniqueRef(client)');
   });
@@ -171,6 +171,6 @@ describe('garde acheteur de recette G6 (staging uniquement)', () => {
   });
   test('production fail-closed : le marquage ne s\'active que sur staging', () => {
     const g = require('fs').readFileSync(require('path').join(__dirname, '../../services/g6-staging-buyer-identity-guard.js'), 'utf8');
-    expect(g).toContain('if(!isStaging(env)||!isG6BuyerName(user))return false');
+    expect(g).toContain('if(!isStaging(env)||!(isG6BuyerName(user)||isGuidedBuyerName(user)))return false');
   });
 });

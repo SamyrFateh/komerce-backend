@@ -172,7 +172,7 @@ function createCleanup(db) {
 /**
  * Remplace `describe` dans les E2E à base réelle.
  *
- *   - DATABASE_URL absent  → suite skippée, message explicite, exit 0.
+ *   - DATABASE_URL absent  → échec en CI ; skip explicite hors CI.
  *   - DATABASE_URL suspect → suite EN ÉCHEC (on ne skippe pas une garde de
  *     sécurité : un skip silencieux sur une URL de prod est exactement le
  *     scénario qu'on veut rendre impossible).
@@ -183,6 +183,9 @@ function createCleanup(db) {
  */
 function describeE2E(title, body) {
   if (!process.env.DATABASE_URL) {
+    if (['true','1'].includes(String(process.env.CI).toLowerCase())) {
+      throw new Error('[e2eDbKit] CI sans DATABASE_URL : aucune preuve PostgreSQL, échec obligatoire.');
+    }
     // eslint-disable-next-line jest/no-disabled-tests
     describe.skip(`${title} — SKIPPED: DATABASE_URL absent`, () => {
       it('exige DATABASE_URL (voir .github/workflows/ci.yml)', () => {});

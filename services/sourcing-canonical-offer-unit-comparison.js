@@ -7,7 +7,8 @@
  * @inputs        shadow_offer_unit_projections, legacy_product_skus
  * @outputs       read_only_offer_unit_parity_report
  * @depends       db.js, services/sourcing-canonical-offer-projection.js, services/sourcing-canonical-unit-projection.js
- * @used-by       scripts/future-shadow-comparison
+ * @used-by       tests/unit/sourcing-canonical-offer-unit-comparison.test.js
+ * @used-by-note  scripts/future-shadow-comparison
  * @db-read       sourcing_canonical_entities, product_skus
  * @db-write      none
  * @db-txn        none

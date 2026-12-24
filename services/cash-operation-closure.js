@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        authenticated actor, resolved market, original operation key and preparation
  * @outputs       durable terminal non-execution proof
- * @depends       migration 466 and caller-owned transaction
+ * @depends       none
+ * @depends-note  migration 466 and caller-owned transaction
  * @used-by       services/cash-deposit-service.js, services/cash-custody-service.js, services/finance-accounting-workspace.js, routes/admin-finance-accounting-workspace.js
  * @db-read       market_delegation_audit, finance_operation_closures
  * @db-write      finance_operation_closures

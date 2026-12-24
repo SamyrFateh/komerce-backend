@@ -7,8 +7,8 @@
  * @inputs        transaction_client, order_item_availability_payload
  * @outputs       updated_order_item_or_void
  * @depends       none
- * @used-by       services/parcel-operations.js
- * @db-read       none
+ * @used-by       services/parcel-operations.js, services/scan-engine.js
+ * @db-read       order_items, parcel_items, parcels
  * @db-write      order_items
  * @db-txn        caller_owned
  * @doctrine      lifecycle_owner_boundary
@@ -63,7 +63,62 @@ async function setOrderItemAvailabilityStatus(client, orderItemId, status) {
   );
 }
 
+/**
+ * Projette sur les lignes d'UNE commande les quantités physiques portées par ses colis actifs.
+ * Logistics observe les colis ; orders garde seul l'écriture d'order_items. La couverture complète
+ * avant clôture reste vérifiée par l'appelant (scan-engine, RC-2) : cette projection ne clôt rien.
+ */
+async function projectPhysicalQuantitiesFromParcels(client, orderId) {
+  assertClient(client);
+
+  await client.query(`
+    UPDATE order_items oi SET
+      qty_allocated = COALESCE(agg.total_allocated, 0),
+      qty_packed    = COALESCE(agg.total_packed, 0),
+      qty_shipped   = COALESCE(agg.total_shipped, 0),
+      qty_received  = COALESCE(agg.total_received, 0),
+      qty_collected = COALESCE(agg.total_collected, 0)
+    FROM (
+      SELECT
+        pi.order_item_id,
+        SUM(pi.qty_allocated) AS total_allocated,
+        SUM(pi.qty_packed) AS total_packed,
+        SUM(pi.qty_shipped) AS total_shipped,
+        SUM(pi.qty_received) AS total_received,
+        SUM(pi.qty_collected) AS total_collected
+      FROM parcel_items pi
+      JOIN parcels p ON p.id = pi.parcel_id AND p.status != 'cancelled'
+      JOIN order_items own ON own.id = pi.order_item_id AND own.order_id = $1
+      WHERE pi.order_item_id IS NOT NULL
+      GROUP BY pi.order_item_id
+    ) agg
+    WHERE oi.id = agg.order_item_id
+  `, [orderId]);
+}
+
+/** Projette la seule quantité remise au client, sommée sur tous les colis actifs de chaque ligne. */
+async function projectCollectedQuantities(client, orderItemIds) {
+  assertClient(client);
+  await client.query(
+    `UPDATE order_items oi
+        SET qty_collected = agg.collected
+       FROM (
+         SELECT pi.order_item_id,
+                COALESCE(SUM(pi.qty_collected), 0)::integer AS collected
+           FROM parcel_items pi
+           JOIN parcels p ON p.id = pi.parcel_id
+          WHERE pi.order_item_id = ANY($1::uuid[])
+            AND p.status <> 'cancelled'
+          GROUP BY pi.order_item_id
+       ) agg
+      WHERE oi.id = agg.order_item_id`,
+    [orderItemIds]
+  );
+}
+
 module.exports = {
+  projectCollectedQuantities,
+  projectPhysicalQuantitiesFromParcels,
   updateOrderItemAvailabilityDetails,
   setOrderItemAvailabilityStatus,
 };

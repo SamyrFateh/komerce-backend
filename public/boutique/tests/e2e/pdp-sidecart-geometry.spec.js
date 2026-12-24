@@ -42,6 +42,15 @@ async function openWithFourCartLines(page, customDetail = null) {
   // Staging utilise les API de bootstrap réelles. Le fallback [] est
   // réservé au serveur local statique sans backend.
   if (!process.env.BASE_URL) {
+    // Le serveur statique ne possède pas la projection PG dynamique servie
+    // par server.js. Reproduire uniquement son contrat public pour ce test.
+    await page.route('**/boutique/js/market-registry.js', route => route.fulfill({
+      status: 200, contentType: 'application/javascript',
+      body: 'window.KomerceMarketRegistry = ' + JSON.stringify([
+        { code: 'KM', name: 'Comores', currency: 'KMF', minor_unit: 0, storefront_texts: {} },
+        { code: 'CM', name: 'Cameroun', currency: 'XAF', minor_unit: 0, storefront_texts: {} },
+      ]) + ';',
+    }));
     await page.route(/\/api\//, route => route.fulfill({
       status: 200, contentType: 'application/json', body: '[]',
     }));
@@ -61,7 +70,12 @@ async function openWithFourCartLines(page, customDetail = null) {
   // Ne pas dépendre des globals debug, absents volontairement en staging.
   // Playwright importe les modules canoniques dans l'origine de la page :
   // aucun instrument de debug n'est ajouté au runtime public.
-  await page.waitForSelector('#k-modal-overlay', { state: 'attached', timeout: 12000 });
+  // La présence du HTML ne prouve pas l'initialisation du catalogue.
+  await page.waitForFunction(async id => {
+    if (!document.body.classList.contains('k-view-shop')) return false;
+    const { state, dom } = await import('/boutique/js/b-store.js');
+    return Boolean(dom.modalOverlay && state.products.some(p => String(p.id) === String(id)));
+  }, product.id, { timeout: 12000 });
   await page.evaluate(async product => {
     const [{ state }, { bus }] = await Promise.all([
       import('/boutique/js/b-store.js'),
@@ -85,7 +99,6 @@ async function openWithFourCartLines(page, customDetail = null) {
       variant_label: item.variant,
     }));
     bus.emit('side-cart:render');
-    if (!state.products.some(p => String(p.id) === String(product.id))) state.products.push(product);
     bus.emit('modal:open', { id: product.id });
   }, product);
   await expect(page.locator('#k-modal')).toBeVisible({ timeout: 12000 });
@@ -208,7 +221,7 @@ for (const width of SIZES) {
         panelGap: panel.top - Math.max(gallery.bottom, buybox.bottom),
         brandCount: document.querySelectorAll('#k-modal .k-modal-brand').length,
         cartIconDisplay: getComputedStyle(q('#k-modal .k-modal-cart-btn')).display,
-        longDescriptionClamped: Boolean(q('#k-modal-long-description .k-modal-enriched-read-more')),
+        detailsDisclosure: Boolean(q('#k-modal-long-description [data-desktop-details-toggle]')),
       };
     });
     expect(fidelity.emptyMediaTail).toBeLessThanOrEqual(35);
@@ -217,7 +230,27 @@ for (const width of SIZES) {
     expect(fidelity.panelGap).toBeLessThanOrEqual(65);
     expect(fidelity.brandCount).toBe(1);
     expect(fidelity.cartIconDisplay).toBe('none');
-    expect(fidelity.longDescriptionClamped).toBe(false);
+    // Doctrine #4305 : les détails longs sont repliés au départ et intégralement
+    // accessibles via le contrôle natif. Aucun contenu n'est tronqué à la source.
+    expect(fidelity.detailsDisclosure).toBe(true);
+    const description = page.locator('#k-modal-long-description .k-modal-enriched-text');
+    const specs = page.locator('#k-modal-desktop-specifications dt');
+    const toggle = page.locator('[data-desktop-details-toggle]');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveText('Voir tous les détails');
+    const count = await specs.count();
+    expect(count).toBeGreaterThan(0);
+    await expect(page.locator('#k-modal-desktop-specifications dt:not([hidden])')).toHaveCount(Math.min(4, count));
+    await expect(description).toHaveText(buildEnrichedFixture().product.description.trim());
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toHaveText('Réduire');
+    await expect(page.locator('#k-modal-desktop-specifications dt:not([hidden])')).toHaveCount(count);
+    await expect(description).toHaveClass(/is-expanded/);
+    expect(await description.evaluate(p => p.scrollHeight - p.clientHeight)).toBeLessThanOrEqual(1);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#k-modal-desktop-specifications dt:not([hidden])')).toHaveCount(Math.min(4, count));
     fs.writeFileSync(path.join(OUT, 'fidelity-' + width + '.json'), JSON.stringify(fidelity, null, 2));
     await page.locator('#k-modal .k-modal-main').evaluate(el => { el.scrollTop = 420; });
     await page.screenshot({

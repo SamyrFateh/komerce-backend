@@ -7,7 +7,8 @@
  * @inputs        caller_owned_executor (DOIT être dans une transaction déjà ouverte), event fields
  * @outputs       outbox_events row id
  * @depends       none
- * @used-by       futur HUB-001 (Physical Identity, Allocation & Custody)
+ * @used-by       services/hub-physical-identity.js
+ * @used-by-note  futur HUB-001 (Physical Identity, Allocation & Custody)
  * @db-read       outbox_events
  * @db-write      outbox_events
  * @db-txn        caller-owned — ce module n'ouvre JAMAIS sa propre transaction

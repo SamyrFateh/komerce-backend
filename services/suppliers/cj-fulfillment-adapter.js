@@ -7,7 +7,8 @@
  * @inputs        exact CJ SOI, quantity, procurement destination/logistics, CJ credentials
  * @outputs       live readiness + native order payload + idempotent create/read-back result
  * @depends       services/suppliers/connectors/cj-connector.js, services/suppliers/cj-purchasing-contract.js, services/suppliers/supplier-fulfillment-readiness.js
- * @used-by       candidate for services/suppliers/execution-adapter-registry.js after runtime cutover gate
+ * @used-by       services/suppliers/cj-fulfillment-reader.js, services/suppliers/cj-supplier-payment-runtime.js, services/suppliers/execution-adapter-registry.js
+ * @used-by-note  candidate for services/suppliers/execution-adapter-registry.js after runtime cutover gate
  * @db-read       none
  * @db-write      none
  * @db-txn        none

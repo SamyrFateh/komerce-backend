@@ -7,7 +7,7 @@
  * @inputs        public_product_detail_v1, modal_option_selection
  * @outputs       modal_selection_state
  * @depends       none
- * @used-by       future b-modal-core.js, future b-modal-product.js, future b-modal-desktop-enhancers.js
+ * @used-by       public/boutique/js/b-cart.js, public/boutique/js/b-modal-desktop-product.js, public/boutique/js/b-modal-mobile-product.js, public/boutique/js/b-modal-product-detail-bootstrap.js, public/boutique/tests/unit/b-modal-desktop-product.test.js, public/boutique/tests/unit/b-modal-mobile-product-pdc6-coverage.test.js, public/boutique/tests/unit/b-modal-mobile-product.test.js, public/boutique/tests/unit/b-modal-product-detail-bootstrap.test.js, public/boutique/tests/unit/b-modal-variant-guidance.test.js, public/boutique/tests/unit/golden-product-selection-gpm3.test.js, public/boutique/tests/unit/modal-mobile-desktop-parity.test.js, public/boutique/tests/unit/modal-selection-model.test.js, public/boutique/tests/unit/shipping-mode-pill.test.js
  * @db-read       none
  * @db-write      none
  * @db-txn        none

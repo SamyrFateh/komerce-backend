@@ -6,9 +6,9 @@
  * @criticality   critical
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/documents/refund-receipt.js, services/g6-hub-recipe-closure.js, services/notification-service.js, services/order-fx-snapshot.js, services/order-status-machine.js, services/refund-service.js, services/stripe-refund-authority.js
  * @used-by       bootstrap/api-routes.js
- * @db-read       orders, recipients, refunds, refund_execution_intents, users
+ * @db-read       orders, recipients, refunds, refund_execution_intents, users, purchase_orders, purchase_lines, order_items, purchase_order_authorizations
  * @db-write      order_status_history, orders
  * @db-write-via:refund-service      refunds
  * @db-write-via:stripe-refund-authority refund_execution_intents
@@ -22,7 +22,7 @@
 /**
  * KOMERCE — Annulation commande — v2.1 (source fix)
  *
- * POST /:id/cancel — annulation avec remboursement automatique
+ * POST /:id/cancel — annulation F1 ; commande ferme F2 hors plancher
  *
  * Auth : client (sa propre commande) ou admin (toute commande)
  * Body : { reason?: string }
@@ -33,9 +33,9 @@
  *   This file handles: access control, cutoff check, Stripe refund, SMS.
  *
  * Règles (business_rules) :
- *   CANCEL_FREE_WINDOW_HOURS  — fenêtre remboursement 100% (défaut: 24h)
- *   CANCEL_PARTIAL_REFUND_PCT — % remboursé hors fenêtre  (défaut: 80%)
- *   CANCEL_CUTOFF_STATUS      — statut max pour annulation (défaut: shipped)
+ *   CANCEL_FREE_WINDOW_HOURS — plancher de protection (au moins 24h)
+ *   CANCEL_CUTOFF_STATUS     — coupure, jamais au-delà de shipped
+ *   Doctrine annulation v1.1 A-2 : aucun barème partiel automatique F2.
  */
 
 'use strict';
@@ -86,7 +86,21 @@ router.post('/:id/cancel', authenticate, validate(orders.cancelOrder), async (re
 
     // ── 1. Récupérer la commande ──────────────────────────────────────────────
     const { rows: [order] } = await client.query(
-      `SELECT o.*,
+       `SELECT o.*,
+              EXISTS (
+                SELECT 1 FROM purchase_orders po
+                WHERE (po.status::text IN ('notified','confirmed','shipped','hub_received')
+                       OR (po.status::text <> 'cancelled' AND EXISTS (
+                         SELECT 1 FROM purchase_order_authorizations a
+                         WHERE a.purchase_order_id = po.id AND a.authorization_type = 'purchase_commitment'
+                       )))
+                  AND (po.order_id = o.id OR EXISTS (
+                    SELECT 1 FROM purchase_lines pl
+                    JOIN order_items oi ON oi.id = pl.order_item_id
+                    WHERE pl.purchase_order_id = po.id AND oi.order_id = o.id
+                      AND pl.cancelled_at IS NULL
+                  ))
+              ) AS has_committed_purchase,
               u.phone       AS user_phone,
               u.full_name   AS user_full_name,
               u.phone_payer,
@@ -145,15 +159,18 @@ router.post('/:id/cancel', authenticate, validate(orders.cancelOrder), async (re
     }
 
     // ── 4. Vérifier le statut de coupure (CANCEL_CUTOFF_STATUS) ──────────────
-    const cutoffStatus = await getRule('CANCEL_CUTOFF_STATUS', 'shipped');
+    const configuredCutoff = await getRule('CANCEL_CUTOFF_STATUS', 'shipped');
     const STATUS_ORDER = [
       'pending', 'confirmed', 'ordered', 'preparation',
       'shipped', 'in_transit', 'available', 'collected',
     ];
     const currentIdx = STATUS_ORDER.indexOf(order.status);
-    const cutoffIdx  = STATUS_ORDER.indexOf(cutoffStatus);
+    const configuredIdx = STATUS_ORDER.indexOf(configuredCutoff);
+    const cutoffIdx = configuredIdx < 0 ? STATUS_ORDER.indexOf('shipped')
+      : Math.min(configuredIdx, STATUS_ORDER.indexOf('shipped'));
+    const cutoffStatus = STATUS_ORDER[cutoffIdx];
 
-    if (currentIdx >= cutoffIdx) {
+    if (currentIdx < 0 || currentIdx >= cutoffIdx) {
       await client.query('ROLLBACK');
       return res.status(422).json({
         error: `Annulation impossible — commande en statut "${order.status}". L'annulation n'est possible que jusqu'au statut "${cutoffStatus}" exclu. Pour un retour, contactez le SAV.`,
@@ -162,12 +179,31 @@ router.post('/:id/cancel', authenticate, validate(orders.cancelOrder), async (re
       });
     }
 
-    // ── 5. Calculer le remboursement (partie cash/stripe) ────────────────────
+    // A-2 : aucun remboursement ni transition pour une commande ferme.
+    // Les PO groupées peuvent être engagées avant la projection ordered.
+    // Le plancher est calculé depuis la confirmation client, jamais depuis
+    // un achat fournisseur plus récent qui rouvrirait la fenêtre.
+    const configuredHours = Number(await getRule('CANCEL_FREE_WINDOW_HOURS', 24));
+    const freeWindowHours = Number.isFinite(configuredHours) ? Math.max(24, configuredHours) : 24;
+    const paidAt = order.confirmed_at || order.created_at;
+    const hoursSincePaid = (Date.now() - new Date(paidAt || NaN).getTime()) / (1000 * 60 * 60);
+    const inFreeWindow = Number.isFinite(hoursSincePaid) && hoursSincePaid >= 0 &&
+      hoursSincePaid <= freeWindowHours;
+    const firm = currentIdx >= STATUS_ORDER.indexOf('ordered') || order.has_committed_purchase === true;
+    if (firm && !inFreeWindow) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'Commande ferme — contactez le service client pour demander une annulation.',
+        code: 'CANCEL_REQUEST_REQUIRED',
+        current_status: order.status,
+      });
+    }
+
+    // ── 5. Calculer le remboursement F1 (partie cash/stripe) ────────────────────
     const isPaid         = order.payment_status === 'paid';
     let refundAmountKmf  = 0;
     let refundAmountEur  = 0;
     let refundType       = 'none';
-    let inFreeWindow     = false;
 
     // FA-14 : une commande réglée intégralement par wallet est marquée paid
     // avec total_kmf=0 et total_eur=0 (aucune capture externe à rembourser).
@@ -178,17 +214,8 @@ router.post('/:id/cancel', authenticate, validate(orders.cancelOrder), async (re
       order.total_eur != null && Number(order.total_eur) === 0 &&
       Number(order.wallet_applied_kmf) > 0;
     if (isPaid && !walletOnlyPaid) {
-      const freeWindowHours  = await getRule('CANCEL_FREE_WINDOW_HOURS', 24);
-      const partialRefundPct = await getRule('CANCEL_PARTIAL_REFUND_PCT', 80);
-
-      const paidAt         = order.ordered_at || order.created_at;
-      const hoursSincePaid = (Date.now() - new Date(paidAt).getTime()) / (1000 * 60 * 60);
-      inFreeWindow         = hoursSincePaid <= freeWindowHours;
-
-      const refundPct   = inFreeWindow ? 100 : partialRefundPct;
-
-      // Reste remboursable du montant réellement encaissé (snapshot d'origine) : jamais de reconversion ni de repli.
-      const closing   = await computeClosingRefund(client, order, refundPct);
+      // F1 est toujours intégral, même hors plancher avant achat.
+      const closing = await computeClosingRefund(client, order, 100);
       refundAmountKmf = closing.kmf;
       refundAmountEur = closing.eur;
       refundType      = closing.type;

@@ -7,7 +7,7 @@
  * @inputs        client, order, amountKmf, amountEur, refundType, reason, userId
  * @outputs       refund row, stripe/wallet refund result
  * @depends       db.js, stripe, services/wallet-service.js, services/order-fx-snapshot.js
- * @used-by       routes/orders/cancel.js, services/admin-order-refund.js, services/cancel-shared-cart-with-refunds.js
+ * @used-by       routes/orders/cancel.js, services/admin-order-refund.js, services/parcel-operations.js, services/paypal-refund-authority.js, services/sav-ledger-refund.js, services/stripe-refund-authority.js
  * @db-read       orders, refunds, wallets, wallet_transactions, markets
  * @db-write      refunds
  * @db-txn        resolve_before_behavior_change

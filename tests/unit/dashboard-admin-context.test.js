@@ -234,8 +234,9 @@ test('devises de présentation limitées au scope réel et sans fallback KMF', a
   const ctx=await resolveDashboardAdminContext({id:'operator',role:'market_operator'});
   expect(ctx.access.marketCurrencies).toEqual({CM:'XAF',ZZ:'JPY',CG:null});
   expect(Object.isFrozen(ctx.access.marketCurrencies)).toBe(true);
-  expect(mockQuery.mock.calls[1][0]).toContain('is_active = TRUE AND code = ANY($1::text[])');
-  expect(mockQuery.mock.calls[1][1]).toEqual([['CM','ZZ','CG']]);
+  // operateur : la devise d'un marche en preparation deja autorise est projetee (decision 20/12) ; jamais hors scope
+  expect(mockQuery.mock.calls[1][0]).toContain("(is_active = TRUE OR (lifecycle_status = 'PROVISIONING' AND code = ANY($2::text[]))) AND code = ANY($1::text[])");
+  expect(mockQuery.mock.calls[1][1]).toEqual([['CM','ZZ','CG'],['CM','ZZ','CG']]);
   expect(ctx.access.marketCurrencies.KM).toBeUndefined();
 });
 

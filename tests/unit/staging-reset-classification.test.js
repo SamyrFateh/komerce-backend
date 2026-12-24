@@ -99,7 +99,7 @@ describe('staging reset classification : garde anti-derive', () => {
     expect(purge.PROTECTED_TABLES).toBe(c.PROTECTED);
     for (const t of c.ROOTS_TRUNCATE) expect(c.PROTECTED.has(t)).toBe(false);
     expect(purge.ROOT_CANDIDATES).toEqual(c.ROOTS_TRUNCATE);
-    expect(purge.DELETE_ROOTS).toEqual(['sourcing_captures']);
+    expect(purge.DELETE_ROOTS).toEqual(['product_skus', 'products', 'sourcing_captures']);
     expect(c.ROOTS_TRUNCATE).not.toContain('sourcing_captures');
   });
 

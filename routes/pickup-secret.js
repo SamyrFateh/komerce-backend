@@ -6,7 +6,7 @@
  * @criticality   medium
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*, services/order-mutation-service.js
+ * @depends       db.js, middleware/auth.js, services/order-mutation-service.js, services/confirm-pickup-cash-payment.js, services/loyalty-service.js, services/order-status-machine.js, services/pickup-secret-access-service.js, services/pickup-secret-customer-rotation-service.js, services/pickup-secret-service.js, services/purchasing-trigger-service.js, services/verify-qr-collection.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       order_items, orders, pickup_client_sessions, pickup_print_tokens, pickup_reveal_codes, products, relais, users
  * @db-write      pickup_print_tokens, pickup_reveal_codes
@@ -113,7 +113,7 @@ router.post('/pay-cash/:orderId', authenticate, requireRelaisOrAdmin, async (req
   try {
     const result = await confirmPickupCashPayment({
       orderId: req.params.orderId,
-      user: req.user,
+      user: { ...req.user, taskLeaseToken: req.get('X-Hub-Task-Session') },
       payload: req.body,
       generateAndStoreSecret,
     });

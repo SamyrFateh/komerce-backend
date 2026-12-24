@@ -16,16 +16,50 @@
     ref.select(filter.phase, filter.health);
     return { E, ref };
   }
+  function canOpenOrder(s,reference){
+    return typeof reference==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(reference)&&
+      s.caps?.destinations?.includes('orders')&&
+      (s.caps.role==='admin'&&s.caps.central===true||s.caps.role==='market_operator'&&s.caps.markets?.some(m=>m.market_code===s.market&&['dashboard.market.read','operations.read'].every(k=>m.capabilities?.includes(k))))&&
+      s.drill?.rows?.filter(row=>row.ref===reference).length===1;
+  }
+  function bindOrderLinks(el,s){
+    const detail=el.querySelector('.ops52-detail');
+    if(!detail)return;
+    for(const row of detail.querySelectorAll('tbody tr')){
+      const cell=row.firstElementChild;
+      const reference=cell?.textContent.trim();
+      // The generated reference has a mock inline navigation command.
+      // Remove only that command and bind the actual projected reference.
+      row.querySelectorAll('[data-km-click]').forEach(button=>button.remove());
+      if(!canOpenOrder(s,reference))continue;
+      const button=el.ownerDocument.createElement('button');
+      button.type='button';button.className='link km-record-identity';button.dataset.opsOrderRef=reference;
+      button.textContent=reference;button.setAttribute('aria-label','Ouvrir la commande '+reference);
+      cell.replaceChildren(button);
+    }
+    if(s.drill?.total==null){
+      const note=el.ownerDocument.createElement('p');note.setAttribute('role','status');
+      note.textContent='Détail non projeté. Actualisez le périmètre avant de conclure à une file vide.';
+      detail.append(note);
+      const table=detail.querySelector('.sheet');if(table)table.hidden=true;
+    }
+  }
   function render(el, s, filter) {
     const { E, ref } = instance(s, filter);
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
     el.innerHTML = heading + (s.chain ? ref.body() : '<div class="panel"><h2>Où en sont les commandes ?</h2>' + NP + '</div>');
+    // V44 uses the native horizontal six-phase supervision, not a second register.
+    if (root.location && new URLSearchParams(root.location.search).get('v44_shell') === '1') {
+      const flow = el.querySelector('.ops52-flow');
+      if (flow) flow.dataset.v44PostLoad = '';
+      bindOrderLinks(el,s);
+    }
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions');
     const d = s.drill;
     if (slot) slot.innerHTML = d && d.rows ? '<p class="muted" data-ops-shown>Lignes affichées : ' + esc(d.rows.length) + ' sur ' + esc(d.total == null ? 'Non projeté' : d.total) + ' (première page du serveur).</p>' : '';
     return E;
   }
-  const api = { render, instance };
+  const api = { render, instance, canOpenOrder, bindOrderLinks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43OpsViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

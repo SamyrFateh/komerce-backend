@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*, services/cost-allocation/real-margin-shadow.js, services/cost-allocation/product-margin-steering.js, services/economic-sku-rail-selection.js, middleware/require-pricing-global-authority.js
+ * @depends       db.js, middleware/auth.js, services/cost-allocation/real-margin-shadow.js, services/cost-allocation/product-margin-steering.js, services/economic-sku-rail-selection.js, middleware/require-pricing-global-authority.js, services/cost-allocation/cost-expectation.js, services/cost-allocation/index.js, services/cost-allocation/local-stock-economic-lots.js, services/cost-allocation/manual-cost-entry-service.js, services/dashboard-cache.js, services/fx-authority.js, services/simulation-scope-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       customs_shipments, finance_config, markets, order_item_cost_imputations, order_item_real_cost_allocations, order_items, orders, parcels, products, refunds, purchase_lines, relais, supplier_execution_payments
  * @db-write      finance_config

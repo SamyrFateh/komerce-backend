@@ -13,7 +13,11 @@ const mockWarn = jest.fn();
 
 jest.mock('../../db', () => ({ query: (...args) => mockQuery(...args) }));
 jest.mock('../../utils/logger', () => ({ child: () => ({ info: jest.fn(), warn: (...a) => mockWarn(...a), error: jest.fn() }) }));
-jest.mock('../../services/signal-service', () => ({ upsertSignal: (...args) => mockUpsert(...args) }));
+jest.mock('../../services/signal-service', () => ({
+  upsertSignal: (...args) => mockUpsert(...args),
+  // Résolution réelle du propriétaire : le SQL reste vérifié ici.
+  resolveOrderSignalsNoLongerCandidate: jest.requireActual('../../services/signal-service').resolveOrderSignalsNoLongerCandidate,
+}));
 jest.mock('../../services/order-financial-closure-reconciliation', () => {
   const actual = jest.requireActual('../../services/order-financial-closure-reconciliation');
   return { ...actual, reconcileOrderFinancialClose: (...args) => mockReconcile(...args) };
@@ -84,8 +88,10 @@ test('une panne de lecture est non fatale et rapportée', async () => {
 });
 
 describe('en-tête @komerce-arch — mode d’accès (Lot A2)', () => {
-  test('l’UPDATE direct de signals est déclaré en @db-write (en plus de la délégation signal-service)', () => {
+  test('orders n’écrit plus signals : la résolution est déléguée à signal-service', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '../../services/order-financial-closure-signal.js'), 'utf8');
-    expect(src).toMatch(/@db-write\s+signals\b/);
+    expect(src).toMatch(/@db-write\s+none\b/);
+    expect(src).toMatch(/@db-write-via:signal-service signals/);
+    expect(src).not.toMatch(/UPDATE\s+signals/i);
   });
 });

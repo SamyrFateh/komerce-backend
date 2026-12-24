@@ -72,6 +72,7 @@ Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 })
 const { state, dom, scroll } = require('../../js/b-store.js');
 const { bus } = require('../../js/b-bus.js');
 const { addToCart, renderCartBody, loadSharedCart } = require('../../js/b-cart.js');
+const { setupModalCart, _syncModalQtyUI } = require('../../js/b-modal-cart.js');
 
 function product(id, overrides = {}) {
   return {
@@ -323,26 +324,34 @@ test('fly-to-cart vers le panier modal conserve sa géométrie après impact', (
   }
 });
 
-test('le bouton modal ouvre le drawer mobile et recentre le side-cart desktop', () => {
+test.each([false, true])('le vrai bouton Ajouter ferme la fiche seulement après mutation (%s desktop)', (desktop) => {
+  mockIsDesktop.mockReturnValue(desktop);
   const emitSpy = jest.spyOn(bus, 'emit');
-  addToCart(product(3), 1, dom.addCartBtn);
-  jest.advanceTimersByTime(700);
-  dom.addCartBtn.click();
-  jest.advanceTimersByTime(150);
-  expect(emitSpy).toHaveBeenCalledWith('modal:close');
-  expect(dom.cartOverlay.classList.contains('open')).toBe(true);
-
-  mountDrawer();
-  mockIsDesktop.mockReturnValue(true);
-  const sc = document.createElement('div');
-  sc.id = 'k-side-cart';
-  sc.scrollIntoView = jest.fn();
-  document.body.appendChild(sc);
-  addToCart(product(4), 1, dom.addCartBtn);
-  jest.advanceTimersByTime(700);
-  dom.addCartBtn.click();
-  expect(sc.scrollIntoView).toHaveBeenCalled();
-  emitSpy.mockRestore();
+  try {
+    dom.qtyMinus = document.createElement('button');
+    dom.qtyPlus = document.createElement('button');
+    dom.modalQtyVal = document.createElement('span');
+    state.modalProduct = product(3);
+    state.modalProductDetail = null;
+    state.modalSelection = null;
+    setupModalCart();
+    _syncModalQtyUI();
+    dom.addCartBtn.click();
+    expect(state.cart).toHaveLength(0);
+    expect(emitSpy).not.toHaveBeenCalledWith('modal:close');
+    state.modalProductDetail = { inventory_model: 'SIMPLE', option_axes: [], media: [] };
+    _syncModalQtyUI();
+    dom.addCartBtn.click();
+    expect(state.cart).toHaveLength(1);
+    expect(state.cart[0].product.id).toBe(3);
+    expect(emitSpy).toHaveBeenCalledWith('modal:close');
+    jest.advanceTimersByTime(1500);
+    expect(dom.addCartBtn.classList.contains('confirmed')).toBe(false);
+  } finally {
+    emitSpy.mockRestore();
+    state.modalProductDetail = null;
+    state.modalSelection = null;
+  }
 });
 
 test('câble image, nom, quantité et suppression dans le drawer', () => {

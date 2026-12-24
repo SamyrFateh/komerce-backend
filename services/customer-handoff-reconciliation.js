@@ -6,8 +6,9 @@
  * @criticality   high
  * @inputs        customer order id
  * @outputs       canonical handoff verdict from parcel progression + authorized collection proof
- * @depends       orders, parcels, scans, services/parcel-order-membership.js
- * @used-by       future Control Tower / Order 360 / financial closure
+ * @depends       orders, services/parcel-order-membership.js
+ * @used-by       services/economic-cost-center-read-model.js, services/golden-e2e-cockpit.js, services/order-financial-closure-reconciliation.js
+ * @used-by-note  future Control Tower / Order 360 / financial closure
  * @db-read       order_items, orders, parcel_items, parcels, scans
  * @db-write      none
  * @db-txn        none

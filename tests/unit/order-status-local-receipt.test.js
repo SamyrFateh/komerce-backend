@@ -6,7 +6,7 @@ jest.mock('../../services/local-stock-service',()=>({
   consumeAllocationsForOrder:jest.fn(),releaseAllocationsForOrder:jest.fn()
 }));
 jest.mock('../../services/client-notification-service',()=>({
-  emitOrderMilestone:jest.fn(),resolveOrderMilestones:jest.fn()
+  emitOrderMilestone:jest.fn(),resolveOrderMilestones:jest.fn(),reconcileOrderMilestonesForUser:jest.fn()
 }));
 jest.mock('../../services/order-physical-coverage-service',()=>({
   getOrderPhysicalCoverage:jest.fn().mockResolvedValue({covered:true,uncovered:[]})

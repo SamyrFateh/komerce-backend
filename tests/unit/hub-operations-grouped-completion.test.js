@@ -31,13 +31,30 @@ const hubPhysical = require('../../services/hub-physical-identity');
 const hubOps = require('../../services/hub-operations');
 
 const PO1 = '00000000-0000-0000-0000-000000000301';
+const MARKET = '00000000-0000-0000-0000-000000000201';
 const U1 = '00000000-0000-0000-0000-000000000101';
 const I1 = '00000000-0000-0000-0000-000000000401';
 const allocations = [{ allocation: { order_id: 'o1', purchase_line_id: 'l1' }, quantity: 2 }];
 
 beforeEach(() => {
   jest.clearAllMocks();
-  db.withTransaction.mockImplementation(async (work) => work({ query: jest.fn() }));
+  db.withTransaction.mockImplementation(async (work) => work({
+    query: jest.fn(async (sql, params) => {
+      if (sql === 'SELECT id,market_id FROM purchase_orders WHERE id=ANY($1::uuid[]) ORDER BY id') {
+        expect(params).toEqual([[PO1]]);
+        return { rows: [{ id: PO1, market_id: MARKET }] };
+      }
+      if (sql === 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))') {
+        expect(params).toEqual([JSON.stringify([MARKET, 'receipt', PO1])]);
+        return { rows: [] };
+      }
+      if (sql.startsWith('SELECT actor_id,session_token FROM hub_task_leases') && sql.endsWith('FOR UPDATE')) {
+        expect(params).toEqual([MARKET, 'receipt', PO1]);
+        return { rows: [] };
+      }
+      throw new Error('Unexpected SQL: ' + sql);
+    }),
+  }));
 });
 
 describe('PR 7 — complétude d\'achat après COMMIT des réceptions Hub', () => {

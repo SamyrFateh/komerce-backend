@@ -7,7 +7,8 @@
  * @inputs        reconciliation scope, expected facts, observed facts, bounded evidence, canonical verdict
  * @outputs       validated provider-agnostic reconciliation result
  * @depends       none
- * @used-by       purchasing reconciliation boundaries and provider adapters
+ * @used-by       services/suppliers/supplier-fulfillment-persistence.js, services/suppliers/supplier-fulfillment-reconciliation.js
+ * @used-by-note  purchasing reconciliation boundaries and provider adapters
  * @db-read       none
  * @db-write      none
  * @db-txn        none

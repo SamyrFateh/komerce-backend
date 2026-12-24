@@ -6,7 +6,7 @@
  * @criticality   medium
  * @inputs        raw_value
  * @outputs       parsed_value_or_invalid_flag
- * @depends       @none
+ * @depends       none
  * @used-by       services/suppliers/connectors/csv-connector.js, services/suppliers/connectors/manual-connector.js
  * @db-read       (none)
  * @db-write      (none)

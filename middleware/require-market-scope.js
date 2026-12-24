@@ -6,7 +6,8 @@
  * @criticality   high
  * @inputs        req.user.id, operator_market_scopes (DB)
  * @outputs       req.authorizedMarkets (Set<uuid>), next_or_403
- * @depends       db.js, operator_market_scopes (M1), markets (M0)
+ * @depends       db.js
+ * @depends-note  table markets (M0)
  * @used-by       routes/hub-dashboard.js (GAP-1), routes/relay-dashboard.js (GAP-2), routes/admin/partners.js (GAP-3)
  * @db-read       operator_market_scopes
  * @db-write      none

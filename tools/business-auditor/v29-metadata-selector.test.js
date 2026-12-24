@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {scenarioEvidence,domainForTable}=require('./v29-metadata-selector');
+const {scenarioEvidence,domainForTable,retiredFinanceEvidence}=require('./v29-metadata-selector');
 const {validateDiscovery,humanDigest}=require('./v29-unified-discovery');
 const sha='12'.repeat(20),rank='af'.repeat(32);
 const source=()=>({
@@ -8,7 +8,7 @@ const source=()=>({
  rank:[{id:'PAIR-REFUNDS',table:'refunds',score:1000,
   actors:[{source:'routes/orders/cancel.js'},{source:'services/payment-paypal.js'}]}]});
 const inventory=()=>({contract:'komerce-business-writer-inventory/v1',
- writes:[{table:'parcel_items',file:'services/auto-parcel.js',
+ writes:[{table:'parcel_items',file:'services/parcel-item-mutation-service.js',
   physicalTableDeclared:true,binding:'DIRECT_QUERY_ARGUMENT',line:201}]});
 test('metadata-driven calibrated recipes are backed by live owner/table signatures',()=>{
  const r=scenarioEvidence(inventory(),source());
@@ -69,4 +69,58 @@ test('single report Markdown uses the persisted sourceDiscovery payload',()=>{
  assert.match(md,/ADAPTATEUR ET ORACLE À DÉVELOPPER/);
  assert.match(md,/OWNER_GRAPH/);
  assert.match(md,/refunds/);
+});
+
+test('durable authority retires only the historical finance recipes in source-only mode',()=>{
+ const files={
+  'services/payment-paypal.js':"return require('./paypal-refund-authority').refundPaypalOrder(args);",
+  'services/paypal-refund-authority.js':[
+   'const intent = await reserveRefundIntent(', 'await claimRefundIntent(',
+   'providerRequestKey: claimed.providerRequestKey', 'await markUnknown(',
+   'await reconcileRefundIntent(', 'await recordExternalRefund(client,',
+   'FOR UPDATE OF o,i', "env.FINANCE_DURABLE_REFUNDS_ENABLED !== '1'"].join(' ')
+ };
+ const paths=Object.keys(files),read=p=>files[p],ranking={...source(),rank:[]};
+ const evidence=retiredFinanceEvidence(paths,read);
+ assert.ok(evidence);
+ const calibration=scenarioEvidence(inventory(),ranking,{retiredFinance:evidence});
+ assert.deepEqual(calibration.selected.map(x=>x.id),['LOG-PARCEL-NOMINAL','LOG-PARCEL-CANCELLED']);
+ assert.deepEqual(calibration.retired[0].ids,['FIN-REFUND-BA','FIN-REFUND-AB']);
+ assert.throws(()=>scenarioEvidence(inventory(),ranking),/writer no longer present/);
+ assert.throws(()=>scenarioEvidence({...inventory(),writes:[]},ranking,{retiredFinance:evidence}),/writer no longer present: logistics/);
+ const report={contract:'komerce-metadata-driven-selection/v29',sha,selectionHash:rank,
+  pairs:{equivalenceClasses:1,reviewQueue:[{}]},inventory:{summary:{candidateWrites:10}},
+  rules:{count:7},calibration,summary:{requiresNewAdapterForFullCoverage:true}};
+ assert.doesNotThrow(()=>validateDiscovery(report,sha,{sourceOnly:true}));
+ assert.throws(()=>validateDiscovery(report,sha),/not a physical proof/);
+ const forged={...report,calibration:{...calibration,selected:[
+  ...calibration.selected,{id:'FIN-REFUND-BA',domain:'finance',ownerEvidence:evidence}]}};
+ assert.throws(()=>validateDiscovery(forged,sha,{sourceOnly:true}),/not a physical proof/);
+ files['services/paypal-refund-authority.js']=files['services/paypal-refund-authority.js'].replace('await claimRefundIntent(','');
+ assert.equal(retiredFinanceEvidence(paths,read),null);
+ assert.equal(retiredFinanceEvidence(paths.slice(0,1),read),null);
+});
+
+test('current durable owner recipes are distinct from historical finance counterexamples',()=>{
+ const evidence={facade:'services/payment-paypal.js',authority:'services/paypal-refund-authority.js',
+  cancel:'routes/orders/cancel.js',ledger:'services/refund-intent-ledger.js'};
+ const r=scenarioEvidence(inventory(),{...source(),rank:[]},{durableFinance:evidence});
+ assert.deepEqual(r.selected.map(x=>x.id),[
+  'FIN-REFUND-BA-DURABLE','LOG-PARCEL-NOMINAL','FIN-REFUND-AB-DURABLE','LOG-PARCEL-CANCELLED']);
+ assert.equal(r.selected[2].expect,'PASS_WITH_EVIDENCE');
+ assert.equal(r.retired.length,0);
+});
+
+test('repaired parcel recipe is chosen only while every owner guard is present in source',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const {parcelReassignmentEvidence}=require('./v29-metadata-selector');
+ const caller='services/auto-parcel.js',owner='services/parcel-item-mutation-service.js';
+ const files=Object.fromEntries([caller,owner].map(f=>[f,fs.readFileSync(path.join(__dirname,'../..',f),'utf8')]));
+ const read=f=>files[f],evidence=parcelReassignmentEvidence([caller,owner],read);
+ assert.ok(evidence.callerHash&&evidence.ownerHash);
+ const ids=e=>scenarioEvidence(inventory(),{...source(),rank:[]},{domains:['logistics'],parcelReassignment:e}).selected.map(x=>x.id);
+ assert.deepEqual(ids(evidence),['LOG-PARCEL-NOMINAL','LOG-PARCEL-CANCELLED-REASSIGNED']);
+ assert.deepEqual(ids(null),['LOG-PARCEL-NOMINAL','LOG-PARCEL-CANCELLED']);
+ for(const guard of ['PARCEL_LINE_REFUNDED_NOT_REASSIGNABLE','PARCEL_LINE_ALREADY_SHIPPED','FOR UPDATE OF pi, p'])
+  assert.equal(parcelReassignmentEvidence([caller,owner],f=>files[f].replaceAll(guard,'')),null);
 });

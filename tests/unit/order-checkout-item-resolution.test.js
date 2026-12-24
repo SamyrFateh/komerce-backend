@@ -199,3 +199,21 @@ describe('M03 — Central Hub manual unit sold on order, without fictitious stoc
     expect(items[0]._procure_on_order).toBeUndefined();
   });
 });
+
+describe('G6 #5825 — provenance locale résolue côté serveur',()=>{
+  const args=(sources,extra={})=>({
+    client:{query:jest.fn().mockResolvedValue({rows:[{id:'p1',name:'Local',inventory_model:'LEGACY_VARIANTS',stock:0,price_kmf:1000,has_variants:false}]})},
+    items:[{product_id:'p1',quantity:2,...extra}],maxQty:10,fretPerKg:0,aedKmf:0,customsPct:0,
+    pickupCodeRecipient:'buyer',userId:'u1',
+    resolveFulfillmentSources:async()=>sources
+  });
+  test('stock local suffisant : stock import nul ne bloque pas',async()=>{
+    const input=args({p1:'LOCAL_STOCK'});
+    expect(await resolveCheckoutItems(input)).toMatchObject({ok:true});
+    expect(input.items[0]._fulfillment_source).toBe('LOCAL_STOCK');
+  });
+  test('provenance import serveur : un champ client LOCAL_STOCK ne contourne rien',async()=>{
+    const input=args({p1:'IMPORT'},{_fulfillment_source:'LOCAL_STOCK'});
+    expect(await resolveCheckoutItems(input)).toMatchObject({ok:false,status:409,body:{available_stock:0}});
+  });
+});

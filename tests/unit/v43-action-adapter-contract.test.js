@@ -199,3 +199,14 @@ test('un résultat alertes retourné pour un autre marché ne peut pas être aff
   expect(s.scope).toBeNull();
   expect(s.history.total).toBe(1);
 });
+
+
+test('cash alerts display only a structured projected amount, never parse a legacy KMF title',()=>{
+ const market='CM', w={scope:{market:{code:market,name:'Cameroun',currency:'XAF'}},pagination:{total:1},signals:[{signal_ref:'KSG-000099',signal_type:'cash_expiring',title:'Cash non couvert — 4 991 KMF',amount_display:{value:6655,unit:'XAF',label:'6 655 XAF'}}]};
+ const project=()=>adapter.build({caps:caps('admin'),market,data:{active:w}}).active.rows[0].title;
+ expect(project()).toBe('Cash non couvert — 6 655 XAF');
+ w.signals[0].amount_display={value:null,unit:'XAF',label:null};
+ expect(project()).toBe('Cash non couvert — montant non projeté');
+ delete w.signals[0].amount_display;
+ expect(project()).not.toContain('KMF');
+});

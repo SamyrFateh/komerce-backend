@@ -7,7 +7,8 @@
  * @inputs        cash_ref_code, relais_actor, order_reference
  * @outputs       payment_confirmation, stock_transition, rollback_or_alert
  * @depends       services/order-payment-confirmation.js, services/cash-confirmation-control-service.js, db.js
- * @used-by       routes/payments.js, relais-dashboard
+ * @used-by       routes/payments.js, services/operations-workspace.js, services/parcel-auto-create-service.js
+ * @used-by-note  relais-dashboard
  * @db-read       orders, users, market_operating_assignments, market_cash_control_policies, cash_confirmation_controls
  * @db-write      alerts, orders, cash_collections, cash_confirmation_controls
  * @db-txn        cash_confirmation_idempotency, shared_cash_control, rollback_or_alert_on_stock_failure
@@ -58,8 +59,15 @@ async function confirmCashByReference({ cashRefCode, actor, triggerPurchasing, d
 
     const order = rows[0];
 
-    // Cross-relais check — invariant central non désactivable.
-    if (actor.role === 'agent_relais') {
+    // Responsable de marché : execution.cash.confirm prouvée par la route sur actor.delegatedMarketId.
+    // Il n'a pas de relais ; la commande doit relever de CE marché, sinon elle est réputée introuvable.
+    if (actor.delegatedMarketId) {
+      if (String(order.market_id) !== String(actor.delegatedMarketId)) {
+        await client.query('ROLLBACK');
+        return { status: 404, body: { error: 'Code invalide ou paiement déjà enregistré' } };
+      }
+    } else if (actor.role === 'agent_relais') {
+      // Cross-relais check — invariant central non désactivable.
       let agentRelaisId = null;
       let checkPossible = true;
       try {

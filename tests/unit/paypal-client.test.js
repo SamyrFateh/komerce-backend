@@ -143,12 +143,14 @@ describe('captureOrder', () => {
 
 // ─── refundCapture ──────────────────────────────────────────────────────────
 
+const REFUND_KEY = 'kmr-ref-11111111-2222-4333-8444-555555555555';
+
 describe('refundCapture', () => {
   test('refund total : payload sans amount', async () => {
     mockOAuthOnce();
     mockFetchOnce({ id: 'REF-1', status: 'COMPLETED' });
 
-    await paypal.refundCapture('CAP-1');
+    await paypal.refundCapture('CAP-1', { providerRequestKey: REFUND_KEY });
     const body = JSON.parse(lastFetchCall()[1].body);
     expect(body.amount).toBeUndefined();
   });
@@ -157,7 +159,7 @@ describe('refundCapture', () => {
     mockOAuthOnce();
     mockFetchOnce({ id: 'REF-2', status: 'COMPLETED' });
 
-    await paypal.refundCapture('CAP-1', { amountEur: 50.5, reason: 'partial', invoiceId: 'K-X' });
+    await paypal.refundCapture('CAP-1', { amountEur: 50.5, reason: 'partial', invoiceId: 'K-X', providerRequestKey: REFUND_KEY });
     const body = JSON.parse(lastFetchCall()[1].body);
     expect(body.amount.currency_code).toBe('EUR');
     expect(body.amount.value).toBe('50.50');
@@ -172,8 +174,8 @@ describe('refundCapture', () => {
     let now = 1000000;
     const spy = jest.spyOn(Date, 'now').mockImplementation(() => { now += 1000; return now; });
     try {
-      await paypal.refundCapture('CAP-REPLAY', { amountEur: 15 });
-      await paypal.refundCapture('CAP-REPLAY', { amountEur: 15 });
+      await paypal.refundCapture('CAP-REPLAY', { amountEur: 15, providerRequestKey: REFUND_KEY });
+      await paypal.refundCapture('CAP-REPLAY', { amountEur: 15, providerRequestKey: REFUND_KEY });
     } finally {
       spy.mockRestore();
     }
@@ -182,17 +184,16 @@ describe('refundCapture', () => {
       .map(([, options]) => options.headers['PayPal-Request-Id']);
   }
 
-  test.failing('RC-9 : rejouer la même opération de remboursement préserve sa clé PayPal', async () => {
+  test('RC-9 : rejouer la même opération de remboursement préserve sa clé PayPal', async () => {
     const keys = await replayKeys();
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
   });
 
-  test('RC-9 : témoin positif — le client fabrique actuellement deux clés distinctes', async () => {
-    const keys = await replayKeys();
-    expect(keys).toHaveLength(2);
-    expect(keys[0]).not.toBe(keys[1]);
-    expect(keys[0]).toContain('refund-CAP-REPLAY');
+  test.each([undefined, null])('RC-9 : sans clé persistée (%s), aucun remboursement ne part', async providerRequestKey => {
+    await expect(paypal.refundCapture('CAP-REPLAY', { amountEur: 15, providerRequestKey }))
+      .rejects.toMatchObject({ code: 'REFUND_PROVIDER_REQUEST_KEY_INVALID' });
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   test('RC-9 : l’intention persistée impose la même clé PayPal à deux appels factices', async () => {
@@ -448,7 +449,7 @@ describe('paypal-client — Lot A, branches manquantes', () => {
         json: async () => { throw new Error('no body'); },
         text: async () => '',
       }));
-      const result = await paypal.refundCapture('CAP-1');
+      const result = await paypal.refundCapture('CAP-1', { providerRequestKey: REFUND_KEY });
       expect(result).toBeNull();
     });
 
@@ -693,7 +694,7 @@ describe('paypal-client — Lot A, branches manquantes', () => {
       mockFetchOnce({ id: 'REF-3', status: 'COMPLETED' });
       const longReason = 'x'.repeat(300);
       const longInvoice = 'y'.repeat(200);
-      await paypal.refundCapture('CAP-1', { reason: longReason, invoiceId: longInvoice });
+      await paypal.refundCapture('CAP-1', { reason: longReason, invoiceId: longInvoice, providerRequestKey: REFUND_KEY });
       const body = JSON.parse(lastFetchCall()[1].body);
       expect(body.note_to_payer.length).toBe(255);
       expect(body.invoice_id.length).toBe(127);

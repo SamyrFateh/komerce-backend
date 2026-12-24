@@ -35,8 +35,22 @@
       "http_method": "GET",
       "endpoint": "/api/dashboard/clients",
       "status": "PROVEN",
-      "top_level_fields": ["periode", "kpi", "segments", "at_risk_clients", "vip_clients", "top_clients", "top_produits", "par_relais", "evolution"],
-      "proof": { "type": "service-read", "path": "services/dashboard-clients-queries.js", "symbol": "getClientsAnalysis" }
+      "top_level_fields": [
+        "periode",
+        "kpi",
+        "segments",
+        "at_risk_clients",
+        "vip_clients",
+        "top_clients",
+        "top_produits",
+        "par_relais",
+        "evolution"
+      ],
+      "proof": {
+        "type": "service-read",
+        "path": "services/dashboard-clients-queries.js",
+        "symbol": "getClientsAnalysis"
+      }
     },
     {
       "view": "SanteView",
@@ -52,8 +66,20 @@
       "http_method": "GET",
       "endpoint": "/api/dashboard/finance",
       "status": "PROVEN",
-      "top_level_fields": ["period", "taux", "kpi", "paiements", "marges", "par_categorie", "top_produits"],
-      "proof": { "type": "service-read", "path": "services/finance-metrics/finance-summary.js", "symbol": "getFinanceSummary" }
+      "top_level_fields": [
+        "period",
+        "taux",
+        "kpi",
+        "paiements",
+        "marges",
+        "par_categorie",
+        "top_produits"
+      ],
+      "proof": {
+        "type": "service-read",
+        "path": "services/finance-metrics/finance-summary.js",
+        "symbol": "getFinanceSummary"
+      }
     },
     {
       "view": "SanteView",
@@ -69,8 +95,18 @@
       "http_method": "GET",
       "endpoint": "/api/dashboard/ops",
       "status": "PROVEN",
-      "top_level_fields": ["activite", "sla", "logistique", "delais", "alertes"],
-      "proof": { "type": "service-read", "path": "services/dashboard-ops-queries.js", "symbol": "getOps" }
+      "top_level_fields": [
+        "activite",
+        "sla",
+        "logistique",
+        "delais",
+        "alertes"
+      ],
+      "proof": {
+        "type": "service-read",
+        "path": "services/dashboard-ops-queries.js",
+        "symbol": "getOps"
+      }
     },
     {
       "view": "SanteView",
@@ -78,8 +114,23 @@
       "http_method": "GET",
       "endpoint": "/api/dashboard/sales",
       "status": "PROVEN",
-      "top_level_fields": ["period", "kpi", "marges", "by_island", "by_payment", "top_products", "by_category", "evolution", "funnel", "cohorts"],
-      "proof": { "type": "service-read", "path": "services/finance-metrics/sales-analysis.js", "symbol": "getSalesAnalysis" }
+      "top_level_fields": [
+        "period",
+        "kpi",
+        "marges",
+        "by_island",
+        "by_payment",
+        "top_products",
+        "by_category",
+        "evolution",
+        "funnel",
+        "cohorts"
+      ],
+      "proof": {
+        "type": "service-read",
+        "path": "services/finance-metrics/sales-analysis.js",
+        "symbol": "getSalesAnalysis"
+      }
     },
     {
       "view": "PilotageView",
@@ -87,8 +138,19 @@
       "http_method": "GET",
       "endpoint": "/api/admin/dashboard/unified",
       "status": "PROVEN",
-      "top_level_fields": ["kpis_global", "view_blocks", "economic_flow", "principles", "system_alerts", "data_quality"],
-      "proof": { "type": "test", "path": "tests/unit/admin-dashboard.test.js", "symbol": "GET /unified" }
+      "top_level_fields": [
+        "kpis_global",
+        "view_blocks",
+        "economic_flow",
+        "principles",
+        "system_alerts",
+        "data_quality"
+      ],
+      "proof": {
+        "type": "test",
+        "path": "tests/unit/admin-dashboard.test.js",
+        "symbol": "GET /unified"
+      }
     },
     {
       "view": "ControlTowerView",
@@ -96,8 +158,19 @@
       "http_method": "GET",
       "endpoint": "/api/admin/dashboard/control-tower",
       "status": "PROVEN",
-      "top_level_fields": ["kpis", "charts", "tables", "alerts", "drilldown_links", "data_quality"],
-      "proof": { "type": "test+route-read", "path": "tests/unit/admin-dashboard.test.js", "symbol": "GET /control-tower" }
+      "top_level_fields": [
+        "kpis",
+        "charts",
+        "tables",
+        "alerts",
+        "drilldown_links",
+        "data_quality"
+      ],
+      "proof": {
+        "type": "test+route-read",
+        "path": "tests/unit/admin-dashboard.test.js",
+        "symbol": "GET /control-tower"
+      }
     },
     {
       "view": "ControlTowerView",
@@ -105,8 +178,18 @@
       "http_method": "GET",
       "endpoint": "/api/dashboard/ops",
       "status": "PROVEN",
-      "top_level_fields": ["activite", "sla", "logistique", "delais", "alertes"],
-      "proof": { "type": "service-read", "path": "services/dashboard-ops-queries.js", "symbol": "getOps" }
+      "top_level_fields": [
+        "activite",
+        "sla",
+        "logistique",
+        "delais",
+        "alertes"
+      ],
+      "proof": {
+        "type": "service-read",
+        "path": "services/dashboard-ops-queries.js",
+        "symbol": "getOps"
+      }
     },
     {
       "view": "ControlTowerView",
@@ -116,7 +199,11 @@
       "resolved_endpoint": "/api/unsold/stats/summary",
       "status": "UNKNOWN",
       "reason": "Le générateur 360 ne résout pas les patches post-load KmcApi. L'URL est prouvée par api-client-unsold.js, mais la forme du row SQL reste à figer strictement.",
-      "proof": { "type": "api-client-read", "path": "public/dashboards/admin/js/api-client-unsold.js", "symbol": "getUnsoldStats" }
+      "proof": {
+        "type": "api-client-read",
+        "path": "public/dashboards/admin/js/api-client-unsold.js",
+        "symbol": "getUnsoldStats"
+      }
     },
     {
       "view": "EconomicView",
@@ -156,8 +243,19 @@
       "http_method": "GET",
       "endpoint": "/api/admin/dashboard/costing",
       "status": "PROVEN",
-      "top_level_fields": ["kpis", "charts", "tables", "alerts", "drilldown_links", "data_quality"],
-      "proof": { "type": "test+route-read", "path": "tests/unit/admin-dashboard.test.js", "symbol": "GET /costing" }
+      "top_level_fields": [
+        "kpis",
+        "charts",
+        "tables",
+        "alerts",
+        "drilldown_links",
+        "data_quality"
+      ],
+      "proof": {
+        "type": "test+route-read",
+        "path": "tests/unit/admin-dashboard.test.js",
+        "symbol": "GET /costing"
+      }
     },
     {
       "view": "CostingView",
@@ -184,6 +282,35 @@
       "reason": "Endpoint résolu ; payload de liste à figer par preuve structurelle dédiée."
     },
     {
+      "view": "CostingView",
+      "method": "getMarginSteering",
+      "http_method": "GET",
+      "endpoint": "/api/admin/costing/products/margin-steering",
+      "status": "PROVEN",
+      "top_level_fields": [
+        "market_id",
+        "evaluated_at",
+        "since_days",
+        "observed_landed_cost_window_days",
+        "rules",
+        "products",
+        "truncated"
+      ],
+      "proof": {
+        "type": "service-read",
+        "path": "services/cost-allocation/product-margin-steering.js",
+        "symbol": "listProductMarginSteering"
+      }
+    },
+    {
+      "view": "CostingView",
+      "method": "getMarkets",
+      "http_method": "GET",
+      "endpoint": null,
+      "status": "UNKNOWN",
+      "reason": "Le générateur 360 ne résout pas l'URL en gabarit ${BASE_API}/admin/markets ; forme de réponse à figer par une preuve dédiée."
+    },
+    {
       "view": "PilotageFinView",
       "method": "getEconomicHistory",
       "http_method": "GET",
@@ -205,8 +332,20 @@
       "http_method": "GET",
       "endpoint": "/api/dashboard/finance",
       "status": "PROVEN",
-      "top_level_fields": ["period", "taux", "kpi", "paiements", "marges", "par_categorie", "top_produits"],
-      "proof": { "type": "service-read", "path": "services/finance-metrics/finance-summary.js", "symbol": "getFinanceSummary" }
+      "top_level_fields": [
+        "period",
+        "taux",
+        "kpi",
+        "paiements",
+        "marges",
+        "par_categorie",
+        "top_produits"
+      ],
+      "proof": {
+        "type": "service-read",
+        "path": "services/finance-metrics/finance-summary.js",
+        "symbol": "getFinanceSummary"
+      }
     }
   ]
 }

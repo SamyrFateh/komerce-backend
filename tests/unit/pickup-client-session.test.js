@@ -42,7 +42,7 @@ function fakeDb({ units, labels, skuCodes = {}, orders, receivedUnits = [], parc
       }
       if (sql.includes("SET status='OPEN'")) {
         const s = sessions.find(x => x.id === a[0] && x.status === 'ISSUED');
-        if (!s) return { rows: [] }; s.status = 'OPEN'; s.opened_at = new Date(); return { rows: [s] };
+        if (!s) return { rows: [] }; s.status = 'OPEN'; s.opened_by = a[1]; s.opened_at = new Date(); return { rows: [s] };
       }
       if (sql.includes('WHERE id=$1 AND relais_id=$2 AND opened_at IS NOT NULL')) {
         return { rows: sessions.filter(s => s.id === a[0] && s.relais_id === a[1] && s.opened_at) };
@@ -169,6 +169,22 @@ describe('V35 R3 — session de retrait client x relais par unité', () => {
     expect(db.items.map(i=>i.session_id)).toEqual(['consumed','other-user','other-relay']);
     expect((await scan(db,fresh.sessionId,'AAAAAAA2')).refused).toBe(false);
     expect(recordCanonicalCollection).not.toHaveBeenCalled();
+  });
+
+  test('la session reste réservée à l’agent qui l’a ouverte, même au sein du même relais', async () => {
+    const db = setup(); const { sessionId } = await open(db);
+    const otherAgent = { ...agent, id: 'a2' };
+    expect(db.sessions[0].opened_by).toBe(agent.id);
+    await expect(core.recordClientSessionScan({ client: db.client, sessionId, agent: otherAgent, code: 'AAAAAAA2' }))
+      .rejects.toMatchObject({ code: 'PICKUP_SESSION_NOT_OWNER' });
+    await expect(core.confirmClientPickupSession({ client: db.client, sessionId, agent: otherAgent }))
+      .rejects.toMatchObject({ code: 'PICKUP_SESSION_NOT_OWNER' });
+    await expect(core.cancelClientPickupSession({ client: db.client, sessionId, agent: otherAgent }))
+      .rejects.toMatchObject({ code: 'PICKUP_SESSION_NOT_OWNER' });
+    expect(db.items).toHaveLength(0);
+    expect(recordCanonicalCollection).not.toHaveBeenCalled();
+    expect(db.sessions[0].status).toBe('OPEN');
+    expect((await scan(db, sessionId, 'AAAAAAA2')).refused).toBe(false);
   });
 
   test('aucune unité disponible (impayé) : pas de justificatif', async () => {

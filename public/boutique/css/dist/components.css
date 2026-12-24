@@ -1687,9 +1687,10 @@ html.k-mobile-premium-v1 .k-chip-label {
   align-items: center;
   justify-content: center;
 }
-/* G-07 — zone tactile 40×40 sans changer le visuel 30×30 */
+/* G-07 — zone tactile 44×44 sans changer le visuel 30×30 (favori : 34×34) */
 .k-card-add-trigger { position: relative; }
-.k-card-add-trigger::after { content: ''; position: absolute; inset: -5px; }
+.k-card-add-trigger::after { content: ''; position: absolute; inset: -7px; }
+.k-card-fav::after { content: ''; position: absolute; inset: -5px; }
 .k-card-add:active {
   transform: scale(.90);
   background: var(--action-commerce-hover);
@@ -2431,6 +2432,8 @@ html.k-mobile-premium-v1 .k-chip-label {
     cursor: pointer;
     transition: background .15s, border-color .15s, color .15s;
   }
+  .k-sec-see-more { position: relative; }
+  .k-sec-see-more::after { content: ''; position: absolute; inset: -4px 0; }
   .k-sec-see-more:hover {
     background: var(--sand-warm);
     border-color: var(--border-text-12);
@@ -2496,6 +2499,32 @@ html.k-mobile-premium-v1 .k-chip-label {
 
   html.k-mobile-premium-v1 .k-card-price-eur {
     font-size: 12px;
+  }
+}
+
+/* ── COMPTEUR SUR CARTE MOBILE ─────────────────────────────────
+   Le prix reste entièrement lisible à gauche du compteur, et un doigt posé
+   à son bord n'ouvre plus la fiche produit. */
+@media (max-width: 899px) {
+  .k-card-add.in-cart {
+    min-width: 66px;
+    max-width: 66px;
+  }
+
+  /* Sous les boutons − et + : la marge protège, elle ne capte jamais leur appui. */
+  .k-card-add.in-cart::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -7px;
+  }
+
+  .k-card-bottom:has(> .k-card-add.in-cart) {
+    padding-right: 72px;
+  }
+
+  .k-card-bottom:has(> .k-card-add.in-cart) .k-card-price {
+    font-size: clamp(12px, 3.6vw, 17px);
   }
 }
 
@@ -7042,18 +7071,21 @@ html.k-mobile-premium-v1 .k-chip-label {
     width: 100%;
   }
 
-  /* Un même axe utilise toute sa ligne.
-     Les valeurs se contractent ensemble jusqu'au plancher,
-     puis seulement elles passent à la ligne suivante. */
+  /* Chaque valeur garde sa largeur naturelle avant de passer à la ligne.
+     Les axes longs (compatibilité, modèles, capacités...) ne doivent jamais
+     être comprimés en colonnes d'une lettre. Seule une valeur dépassant
+     toute la largeur du conteneur peut être coupée. */
   #k-modal .k-modal-buybox .k-vg-sizes .k-vp {
-    flex: 1 1 0;
-    width: auto;
-    min-width: 36px;
-    max-width: 120px;
+    box-sizing: border-box;
+    flex: 0 1 auto;
+    width: max-content;
+    min-width: min(100%, 48px);
+    max-width: 100%;
     min-height: 38px;
-    padding: 5px 6px;
+    padding: 8px 12px;
     white-space: normal;
-    overflow-wrap: anywhere;
+    word-break: normal;
+    overflow-wrap: break-word;
   }
 
   /* Axes image/couleur : comportement existant conservé, wrap explicite. */
@@ -8697,8 +8729,13 @@ body.cart-open .k-hero { pointer-events: none; }
   background: var(--white);
   box-shadow: var(--shadow-sm);
 }
-.k-fav-empty { min-height: 260px; text-align: center; padding: 40px 20px; color: var(--text-muted); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
+.k-fav-empty { min-height: 0; text-align: center; padding: 28px 20px; color: var(--text-muted); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
 .k-fav-empty strong { color: var(--text); font-size: 16px; }
+.k-fav-browse { min-height: 44px; margin-top: 6px; padding: 0 20px; border-radius: 999px; background: var(--action-commerce); color: var(--text); font-size: 14px; font-weight: 700; cursor: pointer; }
+/* Retour discret : lien texte, zone tactile 44 px. */
+.k-secondary-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0 10px 0 2px; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; }
+.k-secondary-back span { font-size: 22px; line-height: 1; margin-top: -3px; }
+.k-secondary-back:hover { color: var(--text); }
 .k-track-orders-panel h3 { margin: 0 0 8px; color: var(--text); font-size: 16px; }
 
 .k-order-card { background: var(--white); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 6px var(--overlay-black-sm); }
@@ -9355,6 +9392,8 @@ body.cart-open .k-wa-fab {
 .k-track-phone-wrap:focus-within { border-color:var(--coral); box-shadow: 0 0 0 3px rgba(200,92,45,.08); }
 .k-track-country      { flex:0 0 100px; border:none; border-right:1.5px solid var(--sand-dark); background:var(--sand); padding:0 10px; font-size:14px; font-weight:600; color:var(--text); outline:none; }
 .k-track-btn--ghost   { background:transparent; border:1.5px solid var(--border); color:var(--text-muted); border-radius:50px; padding:10px 20px; font-size:14px; font-weight:600; cursor:pointer; transition:all .2s var(--ease); }
+.k-track-btn--ghost { position:relative; }
+.k-track-btn--ghost::after { content:''; position:absolute; inset:-2px 0; }
 .k-track-btn--ghost:hover { background:var(--sand); color:var(--text); border-color:var(--text-muted); }
 
 /* Confirm legacy � d�plac� depuis interactions.css */
@@ -14204,25 +14243,26 @@ body.k-id-scroll-lock { overflow: hidden; }
   display:flex;
   align-items:center;
   gap:10px;
+  box-sizing:border-box;
   width:max-content;
-  max-width:min(720px,calc(100vw - 32px));
+  max-width:min(560px,calc(100vw - 24px));
   margin:0;
   padding:9px 12px;
-  border:1px solid var(--status-available-text);
+  border:1px solid var(--border);
   border-radius:12px;
-  background:var(--status-available-bg);
+  background:var(--white);
   color:var(--text);
   box-shadow:var(--shadow-sage-10);
   transform:translateX(-50%);
 }
-.k-client-notification__icon { flex:0 0 auto; font-size:20px; }
+.k-client-notification__icon { flex:0 0 auto; font-size:17px; }
 .k-client-notification__copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
 .k-client-notification__copy strong { font-size:13px; }
-.k-client-notification__copy span { color:var(--text-muted); font-size:12px; }
-.k-client-notification__actions { display:flex; align-items:center; gap:7px; }
+.k-client-notification__copy span { color:var(--text-muted); font-size:12px; overflow-wrap:anywhere; }
+.k-client-notification__actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
 .k-client-notification__view,
 .k-client-notification__ack {
-  min-height:34px;
+  min-height:36px;
   padding:6px 10px;
   border-radius:9px;
   font:inherit;
@@ -14230,10 +14270,14 @@ body.k-id-scroll-lock { overflow: hidden; }
   font-weight:700;
   cursor:pointer;
 }
+/* Zone cliquable 40 px, visuel 36 px inchangé. */
+.k-client-notification__view, .k-client-notification__ack { position:relative; }
+.k-client-notification__view::after, .k-client-notification__ack::after { content:''; position:absolute; inset:-3px 0; }
 .k-client-notification__view { border:1px solid var(--cta-green); background:var(--cta-green); color:var(--white); }
 .k-client-notification__ack { border:1px solid var(--stone-border); background:var(--stone); color:var(--stone-text); }
 .k-client-notification__ack:disabled { opacity:.55; cursor:wait; }
-.k-client-notification--important { border-color:var(--sage-dark); background:var(--sage-bg-pale); }
+.k-client-notification--important { border-color:var(--border); background:var(--white); }
+.k-client-notification--urgent { border-color:var(--stone-border); border-left:3px solid var(--status-available-text); }
 
 .k-myorder-card[data-action-required="true"] {
   border-color:var(--status-available-text);
@@ -14249,11 +14293,13 @@ body.k-id-scroll-lock { overflow: hidden; }
     top:calc(var(--header-h,44px) + env(safe-area-inset-top,0px) + 8px);
     align-items:flex-start;
     flex-wrap:wrap;
-    width:calc(100vw - 16px);
-    max-width:none;
+    width:min(420px,calc(100vw - 20px));
+    max-width:calc(100vw - 20px);
   }
-  .k-client-notification__copy { min-width:calc(100% - 36px); }
+  .k-client-notification__copy { flex:1 1 calc(100% - 36px); min-width:0; }
   .k-client-notification__actions { width:100%; justify-content:flex-end; }
+  .k-client-notification__view, .k-client-notification__ack { min-height:44px; }
+  .k-client-notification__ack { min-width:48px; }
 }
 @media (prefers-reduced-motion:reduce) {
   .k-myorder-card[data-action-required="true"] { animation:none; border-width:2px; }

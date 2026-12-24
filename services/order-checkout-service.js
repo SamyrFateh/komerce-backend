@@ -63,7 +63,7 @@
 
 const db      = require('../db');
 const { assignOrderSimulationScope } = require('./simulation-scope-service');
-const {verifyMarkedG6Buyer}=require('./g6-staging-buyer-identity-guard');
+const {verifyMarkedG6Buyer, isGuidedBuyerName}=require('./g6-staging-buyer-identity-guard');
 const localRecipe=require('./g6-local-recipe-scope-guard');
 const { reserveRct1OrderReference, expectedProductTotalKmf, isAllowedRct1Reference } = require('./rct1-checkout-reference-guard');
 const { reserveHubFixtureReference, isAllowedHubFixtureReference, assertHubFixtureOwnership } = require('./hub-v1-fixture-checkout-guard');
@@ -211,6 +211,8 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
     // and only in staging. Set their simulation scope in the SAME checkout
     // transaction, so no post-commit notification can run.
     const g6Buyer=await verifyMarkedG6Buyer(client,user);
+    // Le client de recette guidée suit le parcours réel (références V2, vagues) ; seules les fixtures G6 gardent leur ancien contrat.
+    const legacyG6Buyer=g6Buyer && !isGuidedBuyerName(user);
     // Server configuration only; never infer a simulation scope from client payload.
     const localBuyer=await localRecipe.checkout(client,user,body);
     // Décision propriétaire 17/11 : plusieurs lignes et unités permises, en cash relais
@@ -233,7 +235,7 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
     // The limit applies to the actual sum of units, not number of cart lines.
     // Preview and creation use the same guard. Dedicated legacy G6/internal
     // fixtures retain their existing contract, including their references.
-    const referenceV2Requested = !internalSimulation && !g6Buyer && referenceV2.requested();
+    const referenceV2Requested = !internalSimulation && !legacyG6Buyer && referenceV2.requested();
     if (referenceV2Requested) {
       try {
         if (!wavesEnabled()) throw Object.assign(new Error('ORDER_REFERENCE_V2_WAVES_REQUIRED'),
@@ -324,7 +326,7 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
       throw e;
     }
 
-    const waveGroupingEnabled = !previewOnly && !internalSimulation && !g6Buyer && wavesEnabled();
+    const waveGroupingEnabled = !previewOnly && !internalSimulation && !legacyG6Buyer && wavesEnabled();
     let recipient_id = null;
     // Lot 3 (checkout) : plus de « qui récupère ? » dans le formulaire — le
     // backend n'accepte aucune identité de retrait alternative depuis le
@@ -388,6 +390,13 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
       customsPct,
       pickupCodeRecipient: pickup_code_recipient,
       userId: user.id,
+      resolveFulfillmentSources: () => resolveCheckoutFulfillmentSources(client, {
+        marketId: relais?.market_id || null,
+        demands: items.map(item => ({
+          productId: item.product_id,
+          quantity: parseInt(item.quantity, 10) || 1,
+        })),
+      }),
     });
     if (!itemsResolved.ok) {
       await client.query('ROLLBACK');
@@ -419,23 +428,8 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
     }
     let total_kmf = marketPricing.total_kmf;
 
-    // ── Fulfillment mixte — Lots B/C/D ────────────────────────────────
-    // Résolution serveur, sous la transaction orders déjà ouverte. Le owner
-    // local-stock acquiert les FOR UPDATE dans un ordre déterministe et les
-    // conserve jusqu'au COMMIT/ROLLBACK. Le frontend n'est jamais autorité.
-    // Le verdict est ensuite persisté sur order_items (Lot C).
-    // Aucun supplément transport commercial sur le maritime (#3936).
-    const fulfillmentSources = await resolveCheckoutFulfillmentSources(client, {
-      marketId: relais?.market_id || null,
-      demands: items.map(item => ({
-        productId: item.product_id,
-        quantity: parseInt(item.quantity, 10) || 1,
-      })),
-    });
-    for (const item of items) {
-      item._fulfillment_source =
-        fulfillmentSources[item.product_id] || FULFILLMENT_SOURCE.IMPORT;
-    }
+    // La provenance a été résolue sous les verrous produit et stock local
+    // avant tout contrôle de stock import ; elle reste figée jusqu'au commit.
 
     // Décision propriétaire #3936 : maritime inclus dans les prix catalogue,
     // donc aucun supplément transport n'est ajouté au client, y compris pour

@@ -39,6 +39,12 @@ jest.mock('../../services/cancel-order-purchase-orders', () => ({
   syncPurchaseOrdersOnOrderCancel: jest.fn().mockResolvedValue({ cancelled: 0, alerted: 0 }),
 }));
 
+// A8 est testé dans sa propre suite. Ici le mock isole la frontière de
+// recalcul de marge (les séquences SQL de la machine d'état restent réelles).
+jest.mock('../../services/cost-allocation/canonical-margin-writer', () => ({
+  refreshCanonicalMarginForOrders: jest.fn().mockResolvedValue({enabled:false,refreshed:0,written:0,failed:0}),
+}));
+const {refreshCanonicalMarginForOrders}=require('../../services/cost-allocation/canonical-margin-writer');
 const walletService = require('../../services/wallet-service');
 const { syncPurchaseOrdersOnOrderCancel } = require('../../services/cancel-order-purchase-orders');
 
@@ -66,6 +72,7 @@ const mockDb = { query: mockQuery };
 // Reset mocks before each test
 beforeEach(() => {
   mockQuery.mockReset();
+  refreshCanonicalMarginForOrders.mockClear();
   walletService.removeFromOrder.mockReset();
   walletService.credit.mockReset();
   syncPurchaseOrdersOnOrderCancel.mockReset();
@@ -439,6 +446,7 @@ describe('transitionOrderStatus() — cancel_reason persisté', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ ...mockOrder, status: 'ordered' }] }) // SELECT
       .mockResolvedValueOnce({ rows: [] }) // UPDATE orders SET status, cancel_reason
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 }) // release local allocation
       .mockResolvedValueOnce({ rows: [{ wallet_applied_kmf: 0, user_id: null, reference: 'KMC-CR' }] }) // SELECT wallet fields
       .mockResolvedValueOnce({ rows: [] }) // SELECT order_items (stock restore)
       .mockResolvedValueOnce({ rows: [] }); // INSERT history
@@ -573,6 +581,7 @@ describe('transitionOrderStatus() — effets annulation : restauration stock', (
     });
 
     expect(result.cancelEffects.stockItemsRestored).toBe(1);
+    expect(refreshCanonicalMarginForOrders).toHaveBeenCalledWith([mockOrder.id], {client:mockDb});
     expect(mockQuery).toHaveBeenNthCalledWith(6,
       'UPDATE products SET stock = stock + $1 WHERE id = $2', [3, 'prod-1']
     );
@@ -584,6 +593,20 @@ describe('transitionOrderStatus() — effets annulation : restauration stock', (
       expect.stringContaining('UPDATE product_variants'),
       [3, 'prod-1', 'couleur', 'rouge']
     );
+  });
+
+  test('ligne LOCAL_STOCK : aucune restauration import, même si le produit porte un SKU', async () => {
+    mockQuery.mockResolvedValueOnce({rows:[{...mockOrder,status:'confirmed'}]})
+      .mockResolvedValueOnce({rows:[]})
+      .mockResolvedValueOnce({rows:[],rowCount:0})
+      .mockResolvedValueOnce({rows:[{wallet_applied_kmf:0,user_id:null,reference:'KMC-LOCAL'}]})
+      .mockResolvedValueOnce({rows:[{product_id:'prod-local',sku_id:'sku-local',inventory_model:'SKU',quantity:2,fulfillment_source:'LOCAL_STOCK'}]})
+      .mockResolvedValue({rows:[],rowCount:0});
+    const result=await transitionOrderStatus({orderId:mockOrder.id,newStatus:'cancelled',actor:{id:'admin-1',role:'admin'},source:'patch',dbClient:mockDb});
+    expect(result.success).toBe(true);
+    expect(result.cancelEffects.stockItemsRestored).toBe(0);
+    expect(mockQuery.mock.calls.some(([sql])=>/UPDATE (products|product_skus|product_variants)\b/i.test(sql))).toBe(false);
+    expect(refreshCanonicalMarginForOrders).toHaveBeenCalledWith([mockOrder.id],{client:mockDb});
   });
 
   test('previousStatus < confirmed (pending) → stock jamais décrémenté, pas de restauration', async () => {

@@ -118,10 +118,10 @@ describe('scans — POST /hub/receive', () => {
     };
     mockReceiveSupplierPackageCommand.mockResolvedValueOnce({ status: 201, body: { quarantined: false, unit: { id: 'u1' } } });
 
-    const res = await request(app).post('/api/scans/hub/receive').send(payload);
+    const res = await request(app).post('/api/scans/hub/receive').set('X-Hub-Task-Session','00000000-0000-4000-8000-000000000901').send(payload);
 
     expect(res.status).toBe(201);
-    expect(mockReceiveSupplierPackageCommand).toHaveBeenCalledWith(payload, 'admin-1');
+    expect(mockReceiveSupplierPackageCommand).toHaveBeenCalledWith(payload, 'admin-1', {taskSession:'00000000-0000-4000-8000-000000000901'});
     expect(mockQuery).not.toHaveBeenCalled();
   });
 
@@ -139,7 +139,7 @@ describe('scans — POST /hub/receive', () => {
     const res = await request(app).post('/api/scans/hub/receive').send(payload);
 
     expect(res.status).toBe(201);
-    expect(mockReceiveSupplierPackageCommand).toHaveBeenCalledWith(payload, 'admin-1');
+    expect(mockReceiveSupplierPackageCommand).toHaveBeenCalledWith(payload, 'admin-1', {taskSession:undefined});
   });
 
   it('propage une quarantaine gouvernée en 202 sans la transformer en succès nominal', async () => {
@@ -174,7 +174,7 @@ describe('scans — POST /hub/reconcile', () => {
     const res = await request(app).post('/api/scans/hub/reconcile').send(payload);
 
     expect(res.status).toBe(200);
-    expect(mockReconcileSupplierPackageCommand).toHaveBeenCalledWith(payload, 'admin-1');
+    expect(mockReconcileSupplierPackageCommand).toHaveBeenCalledWith(payload, 'admin-1', {taskSession:undefined});
     expect(mockQuery).not.toHaveBeenCalled();
   });
 

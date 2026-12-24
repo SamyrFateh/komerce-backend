@@ -28,7 +28,13 @@ async function nativeDossier(frame,page,key){
  // V44 retains the already opened workshop. Its Tableau is the native board, not the old review tab.
  if(await tab.isVisible()){check(await tab.count()===1,'G6_V44_DOSSIER_TAB_AMBIGUOUS');await humanClick(page,tab);}
  else{
-   if(!await tile.isVisible())await humanClick(page,nav.getByRole('button',{name:'Tableau',exact:true}));
+   // V44_NATIVE_KANBAN_CONTROL: stable native action, not the old label Tableau.
+   if(!await tile.isVisible()&&!await frame.locator('#app .board').isVisible()){
+    const board=nav.locator('[data-do="view"][data-id="board"]');
+    await board.waitFor({state:'visible',timeout:20000});
+    check(await board.count()===1,'G6_V44_DOSSIER_BOARD_AMBIGUOUS');
+    await humanClick(page,board);
+   }
    await tile.waitFor({state:'visible',timeout:20000});
    check(await tile.count()===1,'G6_KOMBOX_V44_WORKSHOP_AMBIGUOUS');
    await humanClick(page,tile);

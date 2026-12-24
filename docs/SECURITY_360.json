@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-10T20:09:29.932Z",
+  "generatedAt": "2026-12-23T21:08:25.167Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 995,
-    "protected": 938,
+    "total": 1012,
+    "protected": 955,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -2950,6 +2950,20 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/task-lease",
+      "level": "PROTECTED",
+      "roles": [
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/task-lease",
+      "level": "PROTECTED",
+      "roles": [
+        "agent_relais"
+      ]
+    },
+    {
       "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay-shipments",
       "level": "PROTECTED",
       "roles": []
@@ -3192,6 +3206,16 @@
     },
     {
       "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/decision",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/eco-journey",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/eco-validations",
       "level": "PROTECTED",
       "roles": []
     },
@@ -3494,6 +3518,26 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_transitaire",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/task-lease",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_transitaire",
+        "market_operator"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/tracking",
       "level": "PROTECTED",
       "roles": [
@@ -3731,6 +3775,22 @@
     },
     {
       "key": "POST /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/policy",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/task-lease",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/task-lease",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4460,6 +4520,17 @@
       ]
     },
     {
+      "key": "GET /api/guided-journey/orders/{reference}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator",
+        "agent_hub",
+        "agent_relais",
+        "agent_transitaire"
+      ]
+    },
+    {
       "key": "GET /api/hub-dash/dashboard",
       "level": "PROTECTED",
       "roles": [
@@ -4887,6 +4958,22 @@
       ]
     },
     {
+      "key": "GET /api/hub/task-leases",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub/task-leases",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "GET /api/hub/today",
       "level": "PROTECTED",
       "roles": [
@@ -5169,6 +5256,11 @@
       "roles": []
     },
     {
+      "key": "POST /api/market-delegation/markets/{marketCode}/local-offer/physical-offers",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "PUT /api/market-delegation/markets/{marketCode}/local-offer/services/{serviceId}",
       "level": "PROTECTED",
       "roles": []
@@ -5369,6 +5461,11 @@
     },
     {
       "key": "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/markets/{marketCode}/local-stock/products",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6378,6 +6475,16 @@
       "roles": []
     },
     {
+      "key": "GET /api/purchasing/supplier-payments/{payment_id}/task-lease",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/purchasing/supplier-payments/{payment_id}/task-lease",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "GET /api/purchasing/supplier-payments/finance-queue",
       "level": "PROTECTED",
       "roles": []
@@ -6578,6 +6685,20 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/relay/task-leases/{kind}/{reference}",
+      "level": "PROTECTED",
+      "roles": [
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "POST /api/relay/task-leases/{kind}/{reference}",
+      "level": "PROTECTED",
+      "roles": [
         "agent_relais"
       ]
     },

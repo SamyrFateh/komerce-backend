@@ -7,7 +7,8 @@
  * @inputs        orderId, actor, source, dbClient
  * @outputs       confirmed_order, ordered_transition, stock_decrement, stockBlocked
  * @depends       services/order-status-machine.js, services/invoice-service.js, services/central-hub-on-order.js, db.js
- * @used-by       services/payment-stripe.js, services/payment-cash-confirm.js, services/shared-cart-engine.js, paypal-flows, wallet-full-order-flows
+ * @used-by       services/payment-stripe.js, services/payment-cash-confirm.js, services/shared-cart-engine.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/order-checkout-persistence.js, services/payment-mobile-money.js, services/payment-paypal.js
+ * @used-by-note  paypal-flows, wallet-full-order-flows
  * @db-read       order_items, product_skus, product_variants, products, suppliers, sourcing_candidates
  * @db-write      alerts, invoices
  * @db-write-via:product-admin-service products, product_variants, product_skus
@@ -192,6 +193,9 @@ async function confirmPaymentCycle({ orderId, actor, source, dbClient, note }) {
       }
       continue;
     }
+    // LOCAL_STOCK a déjà été consommé atomiquement par la transition confirmed.
+    // Les stocks produit/SKU import ne sont pas un second stock à débiter.
+    if (item.fulfillment_source === 'LOCAL_STOCK') continue;
     if (item.inventory_model === 'SKU') {
       if (!item.sku_id) {
         // Bug de résolution en amont (création de commande) — jamais un
@@ -318,7 +322,7 @@ async function confirmPaymentCycle({ orderId, actor, source, dbClient, note }) {
 
   // Stock suffisant pour tous les articles → décrémenter
   // (produits + variantes dans la même TX — VAGUE 3, via product-admin-service)
-  await adjustStock(dbClient, items.filter(item => item.procure_on_order !== true), 'decrement');
+  await adjustStock(dbClient, items.filter(item => item.procure_on_order !== true && item.fulfillment_source !== 'LOCAL_STOCK'), 'decrement');
 
   // LOY-01 : hook fidélité branché en post-commit dans chaque chemin de paiement
   // (payment-stripe, payment-paypal ×2, payment-cash-confirm, routes/cash,

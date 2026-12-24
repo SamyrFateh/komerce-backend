@@ -7,7 +7,8 @@
  * @inputs        raw_products, cache_state, availability_flags, market_context
  * @outputs       normalized_products, market_scoped_cached_products, promo_products
  * @depends       localStorage, shop-schema.js, market-context.js, komerce-api.js
- * @used-by       b-catalog.js, boutique.js, suggestion-modules
+ * @used-by       b-catalog.js, boutique.js, public/boutique/js/b-cart.js, public/boutique/js/b-catalog.js, public/boutique/js/b-modal-core.js, public/boutique/js/b-modal-product-detail-bootstrap.js, public/boutique/js/render/render-home-sections.js, public/boutique/tests/unit/mobile-home-catalog-exhaustive.test.js, public/boutique/tests/unit/product-store-active-flows.test.js, public/boutique/tests/unit/render-home-sections.test.js
+ * @used-by-note  suggestion-modules
  * @doctrine      product_source_unique, catalogue_cache_fallback, produit_reference_stable, market_cache_isolation
  * @impact-areas  catalog, product-discovery, suggestions, offline-fallback, market-autonomy
  * @version       2026-09

@@ -524,7 +524,7 @@ describe('forme regroupée — routes (PR 4)', () => {
     const route = router.stack.find(layer => layer.route && layer.route.path === routePath && layer.route.methods.post).route;
     const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
     const next = jest.fn();
-    await route.stack[route.stack.length - 1].handle({ params: { po_id: PO, id: 'L1' }, user: currentUser }, res, next);
+    await route.stack[route.stack.length - 1].handle({ params: { po_id: PO, id: 'L1' }, user: currentUser, get: jest.fn().mockReturnValue(undefined) }, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.json).toHaveBeenCalled();
   });

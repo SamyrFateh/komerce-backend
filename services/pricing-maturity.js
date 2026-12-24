@@ -7,7 +7,8 @@
  * @inputs        order_id, market_id, canonical_cohort_bounds, disposition_policy
  * @outputs       order_maturity, maturity_watermark, disposition_event
  * @depends       db, services/cost-allocation/cost-types.js
- * @used-by       future pricing coverage gate
+ * @used-by       services/order-financial-closure-reconciliation.js, services/pricing-market-coverage.js
+ * @used-by-note  future pricing coverage gate
  * @db-read       customs_shipment_parcels, customs_shipments, international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, international_shipment_charges, international_n1_reconciliations, customs_shipment_fees, hub_physical_units, hub_box_effective_placements, hub_purchase_allocations, order_item_cost_imputations, order_item_real_cost_allocations, order_items, orders, parcel_items, parcels, pricing_maturity_disposition_events
  * @db-write      pricing_maturity_disposition_events
  * @db-txn        caller_managed_for_disposition_write

@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        order, provider, capture, event id, EUR amount
  * @outputs       durable intent id and stable PSP request key
- * @depends       db.js, orders, refunds, refund_execution_intents
+ * @depends       db.js, orders, refunds
  * @used-by       services/paypal-refund-authority.js, services/sav-ledger-refund.js, services/item-refund-reservation-service.js
  * @db-read       orders, refunds, refund_execution_intents
  * @db-write      refund_execution_intents

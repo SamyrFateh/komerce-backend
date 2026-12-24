@@ -42,7 +42,15 @@ const PO1 = '00000000-0000-0000-0000-000000000301';
 const I1 = '00000000-0000-0000-0000-000000000401';
 
 function clientWithUnit(unit) {
-  return { query: jest.fn().mockResolvedValue({ rows: unit ? [unit] : [] }) };
+  return { query: jest.fn(async (sql, params) => {
+    const text = String(sql);
+    // Persisted PO scope and no active lease: exercise the real transaction guard.
+    if (text.includes('SELECT id,market_id FROM purchase_orders WHERE id=ANY'))
+      return { rows: params[0].map(id => ({ id, market_id: A1 })) };
+    if (text.includes('pg_advisory_xact_lock') || text.includes('FROM hub_task_leases'))
+      return { rows: [] };
+    return { rows: unit ? [unit] : [] };
+  }) };
 }
 
 beforeEach(() => {
@@ -214,14 +222,57 @@ test('operator KOMBOX creation binds the selected workshop to its initial custod
   hubPhysical.createPhysicalUnit.mockResolvedValue({ id: U2, reference: 'KOM-BOX-WORKSHOP', unit_type: 'MARKET_PARCEL', state: 'RECEIVED' });
   const workshop = { market_id: A1, relay: 'AJ01', rail: 'SEA_STANDARD' };
   const result = await hubOps.createOperatorUnitCommand({ unit_type: 'MARKET_PARCEL' }, 'user-1', {
-    idempotencyKey: 'workshop-create-1', idempotencyScope: A1, workshop,
+    idempotencyKey: 'workshop-create-1', idempotencyScope: A1, marketId: A1, workshop,
   });
 
   expect(result.status).toBe(201);
   expect(hubPhysical.createPhysicalUnit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
     unitType: 'MARKET_PARCEL',
+    marketId: A1,
     details: expect.objectContaining({ operator_created: true, workshop }),
   }));
+});
+
+test('scoped KOMBOX persists market even without workshop and ignores forged payload market', async () => {
+  hubPhysical.createPhysicalUnit.mockResolvedValue({ id: U2, reference: 'BOX', market_id: A1 });
+  const result = await hubOps.createOperatorUnitCommand(
+    { unit_type: 'MARKET_PARCEL', market_id: U1 }, 'user-1', { marketId: A1 });
+  expect(result.status).toBe(201);
+  expect(hubPhysical.createPhysicalUnit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ marketId: A1 }));
+});
+
+test('scoped KOMBOX rejects contradictory workshop or idempotency scope before transaction', async () => {
+  for (const options of [{ marketId: A1, workshop: { market_id: U1 } }, { marketId: A1, idempotencyScope: U1 }]) {
+    const result = await hubOps.createOperatorUnitCommand({ unit_type: 'MARKET_PARCEL' }, 'user-1', options);
+    expect(result.status).toBe(400);
+    expect(result.body.code).toBe('HUB_BOX_MARKET_MISMATCH');
+  }
+  expect(db.withTransaction).not.toHaveBeenCalled();
+  expect(hubPhysical.createPhysicalUnit).not.toHaveBeenCalled();
+});
+
+test.each([A1, null, U1])('scoped KOMBOX idempotent replay checks persisted market %s', async (storedMarket) => {
+  const payload = { unit_type: 'MARKET_PARCEL', reference: 'BOX-REPLAY' };
+  const fingerprint = require('crypto').createHash('sha256').update(JSON.stringify({
+    unit_type: 'MARKET_PARCEL', reference: 'BOX-REPLAY', order_id: null, bag_plan: null,
+    external_ref: null, location_ref: null,
+  })).digest('hex');
+  const tx = { query: jest.fn().mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({
+    rows: [{ id: U2, reference: 'BOX-REPLAY', market_id: storedMarket, request_fingerprint: fingerprint }],
+  }) };
+  db.withTransaction.mockImplementation(async (work) => work(tx));
+  const result = await hubOps.createOperatorUnitCommand(payload, 'user-1', {
+    marketId: A1, idempotencyScope: A1, idempotencyKey: 'same-key',
+  });
+  expect(hubPhysical.createPhysicalUnit).not.toHaveBeenCalled();
+  if (storedMarket === A1) {
+    expect(result.status).toBe(200);
+    expect(result.body.replayed).toBe(true);
+    expect(result.body.physical_unit.id).toBe(U2);
+  } else {
+    expect(result.status).toBe(409);
+    expect(result.body.code).toBe('HUB_BOX_MARKET_UNRESOLVED');
+  }
 });
 
 test('quarantined receiving returns 202 and preserves incident result', async () => {
@@ -232,6 +283,20 @@ test('quarantined receiving returns 202 and preserves incident result', async ()
   }, 'user-1');
   expect(result.status).toBe(202);
   expect(result.body.incident.id).toBe(I1);
+});
+
+test('receipt with an active foreign reservation refuses before physical writer', async () => {
+  const tx = clientWithUnit(null);
+  const original = tx.query.getMockImplementation();
+  tx.query.mockImplementation(async (sql, params) => String(sql).includes('FROM hub_task_leases')
+    ? { rows: [{ actor_id: 'other-actor', session_token: U2 }] } : original(sql, params));
+  db.withTransaction.mockImplementation(async work => work(tx));
+  const result = await hubOps.receiveSupplierPackageCommand({
+    reference: 'SUP-LEASE-REFUSAL', contents: [{ purchase_order_id: PO1, quantity: 1 }],
+  }, 'user-1');
+  expect(result.status).toBe(409);
+  expect(result.body.code).toBe('HUB_TASK_LEASE_REQUIRED');
+  expect(hubPhysical.receiveSupplierPackage).not.toHaveBeenCalled();
 });
 
 test('invalid receipt quantity fails before HUB-001 call', async () => {

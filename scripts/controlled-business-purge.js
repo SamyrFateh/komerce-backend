@@ -105,6 +105,10 @@ async function buildPlan(q = db, { withFixtures = false, env = process.env } = {
   const roots = classification.rootsTruncate(scope).filter((table) => existing.has(table));
   const deleteRoots = classification.rootsDelete(scope).filter((table) => existing.has(table));
   const edges = await foreignKeyEdges(q);
+  const deleteDescendants = computeCascadeClosure(deleteRoots, edges);
+  for (const table of deleteDescendants) {
+    if (classification.isPurgeClass(table, scope) && !deleteRoots.includes(table) && !roots.includes(table)) roots.push(table);
+  }
   const cascadeTables = computeCascadeClosure(roots, edges);
   const protectedCascadeHits = protectedHits(cascadeTables, protectedSet);
 
@@ -128,7 +132,13 @@ async function buildPlan(q = db, { withFixtures = false, env = process.env } = {
     .filter((table) => !protectedSet.has(table) && !deleteRoots.includes(table));
   const hintedOutsideCounts = await countTables(hintedOutsideCascade, q);
 
+  const locBlockers = [];
+  if (existing.has('physical_offers') && deleteRoots.includes('products')) {
+    const { rows } = await q.query('SELECT COUNT(*)::int AS n FROM public.physical_offers WHERE product_id IS NOT NULL OR sku_id IS NOT NULL');
+    if (Number(rows[0].n) > 0) locBlockers.push({ table: 'physical_offers', rows: Number(rows[0].n), reason: 'LOC_CATALOG_LINK_PROTECTED' });
+  }
   const plan = {
+    loc_blockers: locBlockers,
     scope,
     roots,
     delete_roots: deleteRoots,
@@ -178,12 +188,17 @@ async function run({ execute = false, withFixtures = false, env = process.env, q
   // Une cascade vers la fondation ou un schema non classe interdit meme un dry-run "vert".
   if (plan.protected_cascade_hits.length || plan.classification_drift.unclassified_tables.length) assertPlanSafe(plan, base);
   if (!execute) {
-    if (env.KOMERCE_STAGING_RESET_SIMULATE === '1' && !(plan.fixtures && plan.fixtures.blockers.length)) {
+    if (!plan.loc_blockers.length && env.KOMERCE_STAGING_RESET_SIMULATE === '1' && !(plan.fixtures && plan.fixtures.blockers.length)) {
       base.simulation = await simulatePurge(plan, { withFixtures, env });
     }
     return base;
   }
   assertPlanSafe(plan, base);
+  if (plan.loc_blockers.length) {
+    const error = new Error('PURGE_ABORTED_LOC_CATALOG_LINK_PROTECTED');
+    error.report = base;
+    throw error;
+  }
   if (String(env.KOMERCE_CONTROLLED_PURGE_CONFIRM || '') !== CONFIRM_TOKEN) {
     const error = new Error('PURGE_CONFIRMATION_TOKEN_MISSING');
     error.report = base;

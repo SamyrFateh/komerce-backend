@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/central-user-operation-service.js, services/credential-action-store.js, services/credential-invitation-email.js, services/global-authority-grants-admin.js, services/incident-write-service.js, services/management-preparation-fence.js, services/market-operator-provisioning.js, services/market-scope-admin-service.js, services/scan-write-service.js, services/shared-cart-user-cleanup.js, services/user-mutation-service.js
  * @used-by       bootstrap/api-routes.js
- * @db-read       orders, users
+ * @db-read       orders, users, relais, markets
  * @db-write      order_status_history, recipients, scan_events, sms_log, wallet_transactions, wallets
  * @db-write-via:user-mutation-service users
  * @db-write-via:sourcing-global-access-admin sourcing_global_access_grants
@@ -189,8 +189,14 @@ router.get('/users', ...guard, async (req, res, next) => {
     const { rows } = await db.query(
       `SELECT u.id, u.full_name, u.email, u.phone, u.role, u.created_at, u.updated_at, u.last_login_at, u.account_activation_required,
          COALESCE(u.currency_pref, 'KMF') AS currency_pref,
-         COALESCE(u.country, 'KM') AS country
-       FROM users u WHERE ${where} ORDER BY u.created_at DESC
+         COALESCE(u.country, 'KM') AS country,
+         CASE WHEN u.role = 'agent_relais' AND r.id IS NOT NULL THEN
+           json_build_object('relais_id',r.id,'short_code',r.short_code,'name',r.name,'market_code',m.code,'is_active',r.is_active)
+         ELSE NULL END AS relay_assignment
+       FROM users u
+       LEFT JOIN relais r ON u.role='agent_relais' AND r.id=u.relais_id
+       LEFT JOIN markets m ON m.id=r.market_id
+       WHERE ${where} ORDER BY u.created_at DESC
        LIMIT $${pi} OFFSET $${pi + 1}`,
       [...params, Number(limit), Number(offset)]
     );
@@ -224,7 +230,14 @@ router.get('/users/markets', ...marketAuthorityGuard, async (req, res, next) => 
 router.get('/users/:id/market-scopes', ...marketAuthorityGuard, async (req, res, next) => {
   try {
     const { rows: [user] } = await db.query(
-      'SELECT id, full_name, email, role FROM users WHERE id = $1::uuid',
+      `SELECT u.id, u.full_name, u.email, u.role,
+         CASE WHEN u.role = 'agent_relais' AND r.id IS NOT NULL THEN
+           json_build_object('relais_id',r.id,'short_code',r.short_code,'name',r.name,'market_code',m.code,'is_active',r.is_active)
+         ELSE NULL END AS relay_assignment
+       FROM users u
+       LEFT JOIN relais r ON u.role='agent_relais' AND r.id=u.relais_id
+       LEFT JOIN markets m ON m.id=r.market_id
+       WHERE u.id = $1::uuid`,
       [req.params.id]
     );
     if (!user) return res.status(404).json({ error: 'Utilisateur introuvable' });

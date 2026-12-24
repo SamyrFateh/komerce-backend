@@ -7,7 +7,8 @@
  * @inputs        central admin actor, canonical market code or account id in path
  * @outputs       payment accounts per market (central view), creation and status transitions
  * @depends       db.js, middleware/auth.js, services/market-payment-account-service.js
- * @used-by       bootstrap/api-routes.js, central admin workspace
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  central admin workspace
  * @db-read       none
  * @db-write      none
  * @db-write-via:market-payment-account-service market_payment_accounts

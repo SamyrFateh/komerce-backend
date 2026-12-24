@@ -127,20 +127,26 @@ describe('Cycle bouton panier ↔ stepper — bout en bout (règle F, oracle §6
     expect(dom.addCartBtn.innerHTML).toContain('Dans le panier (2)');
   });
 
-  test('qté 0 (produit jamais ajouté) → clic "+" → addToCart réellement exécuté, produit ajouté au panier', () => {
+  test('qté 0 : seul Ajouter est disponible, puis le stepper cible la ligne réelle', () => {
     const product = { id: 99, name: 'Bracelet coquillage', price_kmf: 3000, image_url: '' };
     state.modalProduct = product;
+    state.modalProductDetail = { inventory_model: 'SIMPLE', option_axes: [], media: [] };
     state.products = [product];
     state.cart = [];
     _syncModalQtyUI();
 
     expect(dom.addCartBtn.classList.contains('in-cart')).toBe(false);
-
-    dom.qtyPlus.dispatchEvent(new window.Event('click'));
-
+    expect(dom.qtyPlus.disabled).toBe(true);
+    dom.qtyPlus.click();
+    expect(state.cart).toHaveLength(0);
+    dom.addCartBtn.click();
     expect(state.cart).toHaveLength(1);
     expect(state.cart[0].product.id).toBe(99);
+    _syncModalQtyUI();
     expect(dom.addCartBtn.classList.contains('in-cart')).toBe(true);
+    expect(dom.qtyPlus.disabled).toBe(false);
+    dom.qtyPlus.click();
+    expect(state.cart[0].qty).toBe(2);
   });
 
   test('SKU multi-variantes → le stepper ne mute que la ligne sélectionnée', () => {

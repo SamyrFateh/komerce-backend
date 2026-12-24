@@ -1,60 +1,65 @@
 # Méta-graphe des coutures — les 3 territoires
 
 > ⚠️ Généré par `scripts/gen-meta-graph.js`. Ne pas éditer à la main.
-> Régénéré le 2026-11-13T02:02:34.687Z.
+> Régénéré le 2026-12-23T21:08:16.055Z.
 > Clé de voûte : le contrat OpenAPI. Chaque endpoint consommé est remonté
 > jusqu'à sa route backend → services → tables (`x-route-file`).
 
 ## Sources cousues
 
-- Backend : **2053** nœuds · Contrat : **760** endpoints
-- Boutique : **103** modules, 65 endpoints
-- Dashboards : **41** modules, 111 arêtes d'appel
+- Backend : **2544** nœuds · Contrat : **927** endpoints
+- Boutique : **107** modules, 72 endpoints
+- Dashboards : **35** modules, 99 arêtes d'appel
 
 ## Synthèse des coutures
 
-- Endpoints consommés par au moins un front : **98**
-- 🔗 Endpoints **partagés** (boutique + dashboards) : **2** — rayon de casse amplifié
-- 🔴 Coutures **fantômes** (front → hors contrat) : **1**
-- ⚠️ Tables touchées par **les deux** fronts : **18**
+- Endpoints consommés par au moins un front : **215**
+- 🔗 Endpoints **partagés** (boutique + dashboards) : **5** — rayon de casse amplifié
+- 🔴 Coutures **fantômes** (front → hors contrat) : **0**
+- ⚠️ Tables touchées par **les deux** fronts : **28**
 
 ## 1. Endpoints partagés — toucher = casse double
 
 | Endpoint | Route backend | Boutique | Dashboards | Tables |
 |---|---|---|---|---|
+| `/api/auth/logout` | `routes/auth.js` | komerce-api | canonical/js/navigation-policy-v4.js | `credential_action_tokens`, `loyalty_tiers`, `users`, `revoked_tokens` |
+| `/api/auth/me` | `routes/auth.js` | b-checkout, b-greeting, b-komerce, komerce-api | canonical/js/app.js, canonical/js/finance-journal-workspace.js, canonical/js/market-catalog.js, canonical/js/standalone-shell-bootstrap-v4.js, canonical/js/team-invite.js | `credential_action_tokens`, `loyalty_tiers`, `users`, `revoked_tokens` |
 | `/api/orders` | `routes/orders/create.js` | b-checkout, b-tracking, komerce-api | OrdersLogisticsView, ProblemsView | `finance_config` |
 | `/api/products` | `routes/products.js` | komerce-api | EconomicFlowView, PricingStrategyView | `product_skus`, `product_variants`, `products` |
-
-## 2. Coutures fantômes (à trancher)
-
-Endpoints appelés par un front mais absents du contrat backend — route legacy non nettoyée, ou bug qui couve (classe `.orders` / `getCosting`).
-
-| Endpoint | Appelé par |
-|---|---|
-| `/api/hub/orders/mark-ordered` ❌ | dashboards:HubRelaisView |
+| `/api/purchasing/suppliers` | `routes/purchasing.js` | komerce-api | canonical/js/operations-workspace.js, canonical/js/purchasing-workspace.js, canonical/js/sourcing-workspace.js | `orders`, `product_suppliers`, `purchase_orders`, `suppliers`, `supplier_execution_payments`, `supplier_payment_settlements` |
 
 ## 3. Tables à rayon de casse maximal (lues/écrites pour les 2 fronts)
 
 | Table | Routes | Modules boutique | Vues dashboards |
 |---|---|---|---|
-| `assignment_capability_ceiling` | 3 | 1 | 3 |
-| `assignment_memberships` | 3 | 1 | 3 |
-| `finance_config` | 3 | 3 | 4 |
-| `invoices` | 3 | 2 | 1 |
-| `market_operating_assignments` | 3 | 1 | 3 |
-| `markets` | 7 | 5 | 4 |
-| `membership_capabilities` | 3 | 1 | 3 |
-| `order_items` | 6 | 2 | 6 |
-| `orders` | 19 | 8 | 11 |
-| `parcel_items` | 4 | 1 | 3 |
-| `parcels` | 10 | 2 | 9 |
+| `assignment_capability_ceiling` | 9 | 1 | 26 |
+| `assignment_memberships` | 10 | 3 | 26 |
+| `client_notifications` | 2 | 1 | 1 |
+| `credential_action_tokens` | 1 | 4 | 6 |
+| `finance_config` | 3 | 4 | 6 |
+| `invoices` | 4 | 2 | 2 |
+| `loyalty_tiers` | 1 | 4 | 6 |
+| `market_operating_assignments` | 11 | 3 | 26 |
+| `markets` | 17 | 7 | 28 |
+| `membership_capabilities` | 9 | 1 | 26 |
+| `order_items` | 12 | 3 | 11 |
+| `orders` | 29 | 9 | 23 |
+| `parcel_items` | 7 | 1 | 8 |
+| `parcels` | 13 | 2 | 15 |
 | `product_skus` | 1 | 1 | 2 |
-| `product_variants` | 2 | 1 | 3 |
-| `products` | 9 | 3 | 7 |
-| `relais` | 11 | 7 | 7 |
+| `product_suppliers` | 3 | 1 | 7 |
+| `product_variants` | 1 | 1 | 2 |
+| `products` | 16 | 4 | 17 |
+| `purchase_orders` | 5 | 1 | 9 |
+| `relais` | 16 | 8 | 10 |
+| `revoked_tokens` | 1 | 4 | 6 |
 | `scan_events` | 3 | 1 | 3 |
-| `supplier_execution_payments` | 2 | 1 | 1 |
-| `users` | 11 | 11 | 6 |
+| `scans` | 1 | 1 | 1 |
+| `supplier_execution_payments` | 3 | 1 | 9 |
+| `supplier_payment_settlements` | 1 | 1 | 6 |
+| `suppliers` | 2 | 1 | 7 |
+| `transaction_documents` | 2 | 2 | 1 |
+| `users` | 21 | 12 | 21 |
 
 ## 4. Carte des coutures (partagés + fantômes)
 
@@ -63,14 +68,21 @@ graph TD
   subgraph FRONTS
     direction LR
   end
+  ep__api_auth_logout["/api/auth/logout"] --> rt_routes_auth_js["routes/auth.js"]
+  BTQ((boutique)) -->|1| ep__api_auth_logout
+  DASH((dashboards)) -->|1| ep__api_auth_logout
+  ep__api_auth_me["/api/auth/me"] --> rt_routes_auth_js["routes/auth.js"]
+  BTQ((boutique)) -->|4| ep__api_auth_me
+  DASH((dashboards)) -->|5| ep__api_auth_me
   ep__api_orders["/api/orders"] --> rt_routes_orders_create_js["routes/orders/create.js"]
   BTQ((boutique)) -->|3| ep__api_orders
   DASH((dashboards)) -->|2| ep__api_orders
   ep__api_products["/api/products"] --> rt_routes_products_js["routes/products.js"]
   BTQ((boutique)) -->|1| ep__api_products
   DASH((dashboards)) -->|2| ep__api_products
-  ep__api_hub_orders_mark_ordered["/api/hub/orders/mark-ordered ❌"]:::phantom
-  DASH((dashboards)) -->|1| ep__api_hub_orders_mark_ordered
+  ep__api_purchasing_suppliers["/api/purchasing/suppliers"] --> rt_routes_purchasing_js["routes/purchasing.js"]
+  BTQ((boutique)) -->|1| ep__api_purchasing_suppliers
+  DASH((dashboards)) -->|3| ep__api_purchasing_suppliers
   classDef phantom fill:#fdd,stroke:#c00;
 ```
 

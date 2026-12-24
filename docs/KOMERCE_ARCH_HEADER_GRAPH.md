@@ -6,19 +6,19 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 890
-- Files with full headers: 813
+- Scanned code files: 896
+- Files with full headers: 819
 - Files with lite headers: 77
-- Files with any headers: 890
+- Files with any headers: 896
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2304
-- Edges: 11622
-- DB tables: 281
-- Doctrines: 918
-- Impact areas: 215
-- Unresolved code edges: 1070
+- Graph nodes: 2544
+- Edges: 12240
+- DB tables: 283
+- Doctrines: 920
+- Impact areas: 216
+- Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 106
 - Avertissements db-write / db-write-via en chevauchement: 13
 
@@ -39,14 +39,14 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - dashboard: 34
 - decision-signals: 14
 - documents: 17
-- economic-engine: 77
+- economic-engine: 78
 - external-provider-contracts: 1
 - finance: 3
 - incident-management: 5
 - infrastructure: 26
 - inventory: 2
 - local-stock: 4
-- logistics: 79
+- logistics: 82
 - logistics,purchasing: 1
 - loyalty: 3
 - market: 10
@@ -57,7 +57,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - notification: 22
 - notifications: 2
 - operations: 11
-- orders: 47
+- orders: 49
 - payment: 32
 - payments: 1
 - platform-ops: 2
@@ -95,10 +95,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - manual-test: 1
 - middleware: 29
 - presenter: 1
-- route: 144
+- route: 145
 - route-manifest: 1
 - schema: 1
-- service: 556
+- service: 561
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -515,6 +515,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/finance-metrics/sales-analysis.js — economic-engine-sales-analysis (economic-engine, high, full)
 - services/fx-engine-rates.js — fx-engine-rates (market, high, full)
 - services/global-authority-grants-admin.js — global-authority-grants-admin (authorization, high, full)
+- services/global-task-leases.js — global-task-leases (logistics, high, full)
 - services/hub-administration-board.js — hub-administration-board-reader (purchasing, high, full)
 - services/hub-box-shipment-service.js — hub-box-shipment (logistics, high, full)
 - services/hub-dashboard-queries.js — dashboard-hub-dashboard-queries (dashboard, high, full)
@@ -527,6 +528,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/hub-reception-quality-plan.js — hub-reception-quality-plan (logistics, high, full)
 - services/hub-reference.js — hub-reference (logistics, high, full)
 - services/hub-supplier-receipt-quality.js — hub-supplier-receipt-quality (logistics,purchasing, high, full)
+- services/hub-task-leases.js — hub-task-leases (logistics, high, full)
 - services/import-lot-registry.js — import-lot-registry-projection (admin-dashboard, high, full)
 - services/import-runtime-runs.js — import-runtime-run-projection (sourcing, high, full)
 - services/incident-escalation.js — incident-sla-escalation (incident-management, high, full)
@@ -649,6 +651,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/relais-mutation-service.js — logistics-relais-mutation-service (logistics, high, full)
 - services/relay-collect-amount.js — dashboard-relay-collect-amount (dashboard, high, full)
 - services/relay-dashboard-queries.js — dashboard-relay-dashboard-queries (dashboard, high, full)
+- services/relay-order-task-leases.js — relay-order-task-leases (logistics, high, full)
 - services/relay-parcel-item-reconciliation.js — relay-parcel-item-reconciliation (logistics, high, full)
 - services/relay-shipment-receipt.js — relay-shipment-receipt-owner (logistics, high, full)
 - services/sav-replacement-order.js — sav-replacement-order (orders, high, full)
@@ -927,6 +930,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/market-structure-charge-reference.js -> charges
 - WRITE routes/client-notifications.js -> client_notifications
 - WRITE services/client-notification-service.js -> client_notifications
+- WRITE services/notifications/order.js -> client_notifications
 - WRITE services/purchasing-line-anomaly.js -> client_notifications
 - WRITE services/market-delegation-client-request-service.js -> client_requests
 - WRITE services/pricing-strategy-service.js -> competitor_prices
@@ -967,7 +971,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/economic-engine-queries.js -> economic_snapshots
 - WRITE services/pricing-period-structure.js -> economic_structure_cost_events
 - WRITE routes/modules.js -> fabrics
-- WRITE bootstrap/startup-migrations.js -> finance_config
 
 ## DB Write-Via Edges (délégation déclarée)
 
@@ -1094,17 +1097,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Multi-Writer Tables (>=2 écrivains directs, hors délégations)
 
-- orders: 36 écrivains directs — routes/admin-customs-shipments.js, routes/admin/delete-order-cascade.js, routes/admin/system.js, routes/orders/cancel.js, routes/orders/qr.js, routes/orders/status.js, routes/parcels.js, routes/tracking.js, services/admin-order-refund.js, services/cash-reminder-service.js, services/cost-allocation/canonical-margin-writer.js, services/customs-shipment-service.js, services/hub-v1-fixture-payment.js, services/inventory-service.js, services/order-checkout-persistence.js, services/order-checkout-service.js, services/order-cost-snapshot.js, services/order-mutation-service.js, services/order-status-machine.js, services/parcel-auto-create-service.js, services/parcelOptimizationService.js, services/payment-cash-confirm.js, services/payment-paypal.js, services/payment-service.js, services/payment-stripe.js, services/paypal-refund-authority.js, services/pickup-secret-access-service.js, services/pickup-secret-service.js, services/purchasing-admin-service.js, services/qr-collection-core.js, services/routing.js, services/sav-replacement-order.js, services/scan-operations.js, services/simulation-scope-service.js, services/stripe-refund-authority.js, services/verify-qr-collection.js
+- orders: 33 écrivains directs — routes/admin-customs-shipments.js, routes/admin/delete-order-cascade.js, routes/admin/system.js, routes/orders/cancel.js, routes/orders/qr.js, routes/orders/status.js, routes/parcels.js, routes/tracking.js, services/admin-order-refund.js, services/cash-reminder-service.js, services/customs-shipment-service.js, services/hub-v1-fixture-payment.js, services/inventory-service.js, services/order-checkout-persistence.js, services/order-checkout-service.js, services/order-cost-snapshot.js, services/order-mutation-service.js, services/order-status-machine.js, services/parcel-auto-create-service.js, services/payment-cash-confirm.js, services/payment-paypal.js, services/payment-service.js, services/payment-stripe.js, services/paypal-refund-authority.js, services/pickup-secret-access-service.js, services/pickup-secret-service.js, services/purchasing-admin-service.js, services/qr-collection-core.js, services/routing.js, services/sav-replacement-order.js, services/scan-operations.js, services/stripe-refund-authority.js, services/verify-qr-collection.js
 - alerts: 26 écrivains directs — services/admin-order-refund.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/g6-recipe-po-cancel-service.js, services/notification-service.js, services/notifications/notification-service.js, services/order-payment-confirmation.js, services/payment-cash-confirm.js, services/payment-mobile-money.js, services/payment-paypal.js, services/payment-stripe.js, services/pickup-authorization-service.js, services/pickup-collection-service.js, services/pickup-exceptional-collection-service.js, services/product-publication-guard.js, services/provider-health-service.js, services/purchasing-cancel-service.js, services/purchasing-completion-service.js, services/purchasing-engagement-service.js, services/purchasing-retry-service.js, services/purchasing-trigger-service.js, services/repair-ordered-without-purchase-orders.js, services/scan-operations.js, services/supplier-shortage-service.js, utils/alerts.js, utils/parcelSync.js
-- parcels: 17 écrivains directs — routes/admin-customs-shipments.js, routes/admin/system.js, routes/carriers.js, routes/parcels.js, routes/transitaire-api.js, services/auto-parcel.js, services/local-relay-receipt-service.js, services/parcel-auto-create-service.js, services/parcel-mutation-service.js, services/parcel-operations.js, services/parcel-security.js, services/parcelOptimizationService.js, services/purchasing-completion-service.js, services/scan-engine.js, services/simulator/cleanup.js, services/simulator/state-advancer.js, utils/parcelSync.js
-- parcel_items: 13 écrivains directs — routes/admin/system.js, routes/parcels.js, services/auto-parcel.js, services/local-relay-receipt-service.js, services/parcel-auto-create-service.js, services/parcel-item-mutation-service.js, services/parcel-operations.js, services/parcelOptimizationService.js, services/purchasing-completion-service.js, services/relay-parcel-item-reconciliation.js, services/scan-engine.js, services/simulator/cleanup.js, services/simulator/state-advancer.js
-- products: 13 écrivains directs — routes/admin/system.js, services/catalog-approval.js, services/catalog-candidate-product-service.js, services/catalog-enrichment.js, services/catalog-field-sync-application.js, services/catalog-overrides.js, services/catalog-product-mutation-service.js, services/catalog-workspace.js, services/hub-operations.js, services/product-admin-service.js, services/product-sku-service.js, services/product-stock-service.js, services/refinery-fr-recheck.js
+- parcels: 16 écrivains directs — routes/admin-customs-shipments.js, routes/admin/system.js, routes/carriers.js, routes/parcels.js, routes/transitaire-api.js, services/auto-parcel.js, services/local-relay-receipt-service.js, services/parcel-auto-create-service.js, services/parcel-mutation-service.js, services/parcel-operations.js, services/parcel-security.js, services/purchasing-completion-service.js, services/scan-engine.js, services/simulator/cleanup.js, services/simulator/state-advancer.js, utils/parcelSync.js
+- products: 12 écrivains directs — routes/admin/system.js, services/catalog-approval.js, services/catalog-candidate-product-service.js, services/catalog-enrichment.js, services/catalog-field-sync-application.js, services/catalog-overrides.js, services/catalog-product-mutation-service.js, services/catalog-workspace.js, services/product-admin-service.js, services/product-sku-service.js, services/product-stock-service.js, services/refinery-fr-recheck.js
 - scans: 12 écrivains directs — routes/admin/delete-order-cascade.js, routes/transit-dashboard.js, services/local-relay-receipt-service.js, services/pickup-collection-recorder.js, services/pickup-collection-service.js, services/relay-parcel-item-reconciliation.js, services/scan-operations.js, services/scan-write-service.js, services/simulator/cleanup.js, services/simulator/state-advancer.js, services/verify-qr-collection.js, utils/parcelSync.js
 - order_status_history: 10 écrivains directs — routes/admin/delete-order-cascade.js, routes/admin/system.js, routes/admin/users.js, routes/orders/cancel.js, services/hub-v1-fixture-payment.js, services/order-checkout-persistence.js, services/order-checkout-service.js, services/order-status-machine.js, services/paypal-refund-authority.js, services/stripe-refund-authority.js
+- parcel_items: 10 écrivains directs — routes/admin/system.js, routes/parcels.js, services/auto-parcel.js, services/local-relay-receipt-service.js, services/parcel-item-mutation-service.js, services/purchasing-completion-service.js, services/relay-parcel-item-reconciliation.js, services/scan-engine.js, services/simulator/cleanup.js, services/simulator/state-advancer.js
 - supplier_execution_events: 10 écrivains directs — services/purchasing-cj-grouped-execution.js, services/supplier-execution-persistence.js, services/supplier-payment-orchestrator.js, services/supplier-payment-proof-persistence.js, services/supplier-payment-state.js, services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-payment-recovery.js, services/suppliers/cj-supplier-payment-runtime.js, services/suppliers/supplier-fulfillment-persistence.js, services/suppliers/supplier-fulfillment-runtime.js
-- notification_log: 9 écrivains directs — services/notification-service.js, services/notifications/internals.js, services/notifications/loyalty.js, services/notifications/misc.js, services/notifications/notification-service.js, services/notifications/order.js, services/notifications/otp-auth.js, services/notifications/parcel.js, services/simulator/state-advancer.js
-- order_items: 9 écrivains directs — routes/admin/delete-order-cascade.js, routes/admin/system.js, services/order-checkout-persistence.js, services/order-checkout-service.js, services/order-item-availability-service.js, services/order-item-refund-settlement.js, services/order-status-machine.js, services/sav-replacement-order.js, services/scan-engine.js
 - incidents: 8 écrivains directs — services/incident-escalation.js, services/incident-service.js, services/incident-write-service.js, services/purchasing-completion-service.js, services/purchasing-engagement-service.js, services/purchasing-line-anomaly.js, services/relay-shipment-receipt.js, services/supplier-shortage-service.js
+- notification_log: 8 écrivains directs — services/notification-service.js, services/notifications/internals.js, services/notifications/loyalty.js, services/notifications/misc.js, services/notifications/notification-service.js, services/notifications/otp-auth.js, services/notifications/parcel.js, services/simulator/state-advancer.js
+- order_items: 8 écrivains directs — routes/admin/delete-order-cascade.js, routes/admin/system.js, services/order-checkout-persistence.js, services/order-checkout-service.js, services/order-item-availability-service.js, services/order-item-refund-settlement.js, services/order-status-machine.js, services/sav-replacement-order.js
 - pickup_print_tokens: 7 écrivains directs — bootstrap/crons.js, routes/pickup-secret.js, services/pickup-collection-recorder.js, services/pickup-collection-service.js, services/pickup-secret-access-service.js, services/pickup-secret-customer-rotation-service.js, services/pickup-secret-rotation-service.js
 - pickup_reveal_codes: 7 écrivains directs — bootstrap/crons.js, routes/pickup-secret.js, services/pickup-collection-recorder.js, services/pickup-collection-service.js, services/pickup-secret-access-service.js, services/pickup-secret-customer-rotation-service.js, services/pickup-secret-rotation-service.js
 - purchase_lines: 7 écrivains directs — services/g6-recipe-po-cancel-service.js, services/purchase-line-snapshot.js, services/purchasing-admin-service.js, services/purchasing-cancel-service.js, services/purchasing-engagement-service.js, services/purchasing-grouped-service.js, services/purchasing-trigger-service.js
@@ -1114,31 +1117,30 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - parcel_events: 6 écrivains directs — services/local-relay-receipt-service.js, services/parcel-item-mutation-service.js, services/parcel-security.js, services/parcel-shipment-handover.js, services/relay-parcel-item-reconciliation.js, utils/parcelSync.js
 - scan_events: 6 écrivains directs — routes/admin/system.js, routes/admin/users.js, routes/transitaire-api.js, services/hub-operations.js, services/parcel-auto-create-service.js, services/scan-engine.js
 - shared_cart_events: 6 écrivains directs — services/cart-share-service.js, services/shared-cart-creation.js, services/shared-cart-engine.js, services/shared-cart-internals.js, services/shared-cart-lifecycle.js, services/shared-cart-queries.js
-- signals: 6 écrivains directs — bootstrap/crons.js, routes/agent-action-center.js, services/action-center-agent-scope.js, services/order-financial-closure-signal.js, services/signal-admin-service.js, services/signal-service.js
 - supplier_execution_payments: 6 écrivains directs — services/supplier-payment-orchestrator.js, services/supplier-payment-proof-persistence.js, services/supplier-payment-state.js, services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-payment-recovery.js, services/suppliers/cj-supplier-payment-runtime.js
 - transaction_documents: 6 écrivains directs — routes/documents.js, services/documents/customs-invoice.js, services/documents/document-service.js, services/documents/pickup-proof.js, services/documents/refund-receipt.js, services/documents/wallet-receipt.js
 - finance_config: 5 écrivains directs — bootstrap/startup-migrations.js, routes/admin-costing.js, routes/admin-finance-config.js, services/economic-config.js, services/economic-engine-queries.js
 - invoices: 5 écrivains directs — routes/admin/system.js, routes/documents.js, routes/invoices.js, services/invoice-service.js, services/order-payment-confirmation.js
-- order_item_real_cost_allocations: 5 écrivains directs — services/cost-allocation/allocate.js, services/cost-allocation/index.js, services/cost-allocation/manual-cost-entry-service.js, services/customs-shipment-service.js, services/transport-cost-allocation.js
+- order_item_real_cost_allocations: 5 écrivains directs — services/cost-allocation/_helpers.js, services/cost-allocation/allocate.js, services/cost-allocation/index.js, services/cost-allocation/manual-cost-entry-service.js, services/transport-cost-allocation.js
 - shared_carts: 5 écrivains directs — services/cart-share-service.js, services/shared-cart-creation.js, services/shared-cart-engine.js, services/shared-cart-lifecycle.js, services/shared-cart-queries.js
+- signals: 5 écrivains directs — bootstrap/crons.js, routes/agent-action-center.js, services/action-center-agent-scope.js, services/signal-admin-service.js, services/signal-service.js
 - sourcing_sources: 5 écrivains directs — services/provider-credential-service.js, services/sourcing-observation-shadow-service.js, services/sourcing-provider-control-policy.js, services/sourcing-source-autopilot.js, services/sourcing-source-registry.js
 - users: 5 écrivains directs — bootstrap/startup-migrations.js, routes/auth.js, routes/client-auth.js, routes/otp.js, services/user-mutation-service.js
 - basket_items: 4 écrivains directs — routes/admin/system.js, services/shared-cart-creation.js, services/shared-cart-engine.js, services/shared-cart-user-cleanup.js
 - baskets: 4 écrivains directs — routes/admin/system.js, services/shared-cart-creation.js, services/shared-cart-engine.js, services/shared-cart-user-cleanup.js
 - cash_confirmation_controls: 4 écrivains directs — services/cash-confirmation-control-service.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/payment-cash-confirm.js
 - catalog_media: 4 écrivains directs — services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/catalog-visual-fr-human-review-write.js, services/catalog-workspace.js
+- client_notifications: 4 écrivains directs — routes/client-notifications.js, services/client-notification-service.js, services/notifications/order.js, services/purchasing-line-anomaly.js
 - finance_operation_closures: 4 écrivains directs — services/cash-operation-closure.js, services/hub-internal-invoice-service.js, services/market-settlement-service.js, services/supplier-payment-settlement-service.js
 - product_skus: 4 écrivains directs — services/catalog-promotion.js, services/catalog-stock-sync-application.js, services/product-sku-service.js, services/product-stock-service.js
 - product_variants: 4 écrivains directs — services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/product-stock-service.js, services/product-variant-service.js
 - refunds: 4 écrivains directs — services/item-refund-psp-orchestrator.js, services/paypal-refund-authority.js, services/refund-service.js, services/stripe-refund-authority.js
-- sourcing_candidates: 4 écrivains directs — routes/sourcing-scanner.js, services/sourcing-candidate-actions.js, services/sourcing-candidate-import-service.js, services/suppliers/catalog-import-json.js
 - supplier_oauth_connections: 4 écrivains directs — routes/integrations-aliexpress.js, services/suppliers/aliexpress-oauth.js, services/suppliers/allegro-sandbox-client.js, services/suppliers/connectors/aliexpress-connected-connector.js
 - wallet_transactions: 4 écrivains directs — routes/admin/system.js, routes/admin/users.js, routes/wallet.js, services/wallet-service.js
 - wallets: 4 écrivains directs — routes/admin/system.js, routes/admin/users.js, routes/wallet.js, services/wallet-service.js
 - cash_collections: 3 écrivains directs — services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/payment-cash-confirm.js
 - catalog_field_overrides: 3 écrivains directs — services/catalog-overrides.js, services/product-admin-service.js, services/refinery-fr-recheck.js
 - charges: 3 écrivains directs — bootstrap/startup-migrations.js, services/economic-engine-queries.js, services/market-structure-charge-reference.js
-- client_notifications: 3 écrivains directs — routes/client-notifications.js, services/client-notification-service.js, services/purchasing-line-anomaly.js
 - financial_movement_documents: 3 écrivains directs — bootstrap/crons.js, services/financial-journal-projectors.js, services/financial-journal.js
 - financial_movements: 3 écrivains directs — bootstrap/crons.js, services/financial-journal-projectors.js, services/financial-journal.js
 - international_shipment_events: 3 écrivains directs — services/hub-box-shipment-service.js, services/international-shipment-journey.js, services/relay-shipment-receipt.js
@@ -1148,6 +1150,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - relais: 3 écrivains directs — routes/admin/system.js, services/relais-mutation-service.js, services/routing.js
 - revoked_tokens: 3 écrivains directs — bootstrap/crons.js, routes/auth.js, services/scanner-token-revocation-service.js
 - sms_log: 3 écrivains directs — routes/admin/delete-order-cascade.js, routes/admin/system.js, routes/admin/users.js
+- sourcing_candidates: 3 écrivains directs — routes/sourcing-scanner.js, services/sourcing-candidate-actions.js, services/sourcing-candidate-import-service.js
 - sourcing_captures: 3 écrivains directs — services/sourcing-catalog-change-observation.js, services/sourcing-observation-shadow-service.js, services/sourcing-source-autopilot.js
 - sourcing_provider_control_events: 3 écrivains directs — services/provider-credential-service.js, services/sourcing-provider-control-policy.js, services/sourcing-source-registry.js
 - supplier_execution_payment_proofs: 3 écrivains directs — services/supplier-payment-proof-persistence.js, services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-supplier-payment-runtime.js
@@ -1157,12 +1160,12 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## DB Write / Write-Via Overlap Warnings
 
+- routes/parcels.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> parcel_items
 - routes/sourcing-scanner.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> sourcing_candidates
-- services/customs-shipment-service.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> order_item_real_cost_allocations
+- services/auto-parcel.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> parcel_items
 - services/g6-recipe-po-cancel-service.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> alerts
 - services/local-relay-receipt-service.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> parcels, parcel_items, parcel_events
 - services/market-delegation-team-service.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> assignment_memberships
-- services/order-financial-closure-signal.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> signals
 - services/pickup-collection-service.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> pickup_print_tokens, pickup_reveal_codes, scans
 - services/pickup-exceptional-collection-service.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> alerts
 - services/pickup-secret-access-service.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> orders
@@ -1173,126 +1176,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Unresolved Code Edges
 
-- uses: (see files.tests in features/purchasing.feature.js — not yet -> services/suppliers/purchasing-validators.js ((see files.tests in features/purchasing.feature.js — not yet)
-- uses: accounting workspace -> services/financial-journal-reporting.js (accounting workspace)
-- uses: admin-dashboard -> routes/admin-boutique-categories.js (admin-dashboard)
-- uses: admin-dashboards -> routes/economic.js (admin-dashboards)
-- uses: admin-dashboards -> services/economic-engine-queries.js (admin-dashboards)
-- uses: admin-flows -> services/order-status-machine.js (admin-flows)
-- uses: AliExpress and CJ discovery/stress pipelines -> services/suppliers/discovery-semantic-relevance.js (AliExpress and CJ discovery/stress pipelines)
-- uses: all-boutique-js-modules -> public/boutique/js/b-store.js (all-boutique-js-modules)
-- uses: all-boutique-js-modules -> public/boutique/js/b-utils.js (all-boutique-js-modules)
-- uses: Allocation & Custody) -> services/outbox-producer.js (Allocation & Custody))
-- uses: Allocation & Custody) -> services/outbox-worker.js (Allocation & Custody))
-- uses: auth routes -> utils/auth-session.js (auth routes)
-- uses: b-modal-approche-c-hybrid.js -> public/boutique/js/b-share-cart.js (b-modal-approche-c-hybrid.js)
-- uses: b-modal-core.js (openModal) -> public/boutique/js/b-modal-product-fields.js (b-modal-core.js (openModal))
-- uses: back-office V43 shell -> routes/market-delegation-session.js (back-office V43 shell)
-- depends: bootstrap/api-routes.js -> routes/economic-engine.js (routes/economic-engine.js)
-- depends: bootstrap/server-lifecycle.js -> node:http (node:http)
-- depends: bootstrap/startup-migrations.js -> scripts/fix-schema.js (scripts/fix-schema.js)
-- depends: bootstrap/startup-migrations.js -> scripts/migration-037-fix-products.js (scripts/migration-037-fix-products.js)
-- depends: bootstrap/startup-migrations.js -> scripts/migration-038-replace-products.js (scripts/migration-038-replace-products.js)
-- depends: bootstrap/startup-migrations.js -> scripts/migration-039-french-descriptions.js (scripts/migration-039-french-descriptions.js)
-- depends: bootstrap/startup-migrations.js -> scripts/run-migrations.js (scripts/run-migrations.js)
-- depends: bootstrap/v44-front.js -> node:crypto (node:crypto)
-- depends: bootstrap/v44-front.js -> node:fs/promises (node:fs/promises)
-- depends: bootstrap/v44-front.js -> node:path (node:path)
-- uses: bounded operator flow / future admin action -> services/suppliers/cj-supplier-payment-runtime.js (bounded operator flow / future admin action)
-- uses: boutique checkout -> routes/payments-mobile-money.js (boutique checkout)
-- uses: boutique-discovery-rail -> routes/boutique-suggestions.js (boutique-discovery-rail)
-- uses: cancellation-flows -> services/order-status-machine.js (cancellation-flows)
-- uses: candidate for services/suppliers/execution-adapter-registry.js after runtime cutover gate -> services/suppliers/cj-fulfillment-adapter.js (candidate for services/suppliers/execution-adapter-registry.js after runtime cutover gate)
-- uses: canonical sourcing workspace -> routes/admin-sourcing-workspace.js (canonical sourcing workspace)
-- uses: cart-surfaces -> public/boutique/js/b-mini-cart.js (cart-surfaces)
-- uses: catalog diagnostics -> services/catalog-provider-capability-contract.js (catalog diagnostics)
-- uses: central admin workspace -> routes/admin-market-control-plane.js (central admin workspace)
-- uses: central admin workspace -> routes/admin-market-payment-accounts.js (central admin workspace)
-- uses: central finance workspace -> routes/admin-market-settlement.js (central finance workspace)
-- uses: checkout-flows -> services/order-service.js (checkout-flows)
-- uses: checkout -> routes/otp.js (checkout)
-- uses: CI -> services/capability-registry.js (CI)
-- depends: core/test-whatsapp-notifications.js -> services/authkey-client (services/authkey-client)
-- depends: core/test-whatsapp-notifications.js -> services/notification-service (services/notification-service)
-- uses: customs -> services/order-mutation-service.js (customs)
-- uses: dashboard -> services/market-scope-admin-service.js (dashboard)
-- uses: dashboard -> services/shared-cart-user-cleanup.js (dashboard)
-- uses: dashboard -> services/user-mutation-service.js (dashboard)
-- uses: dashboards -> routes/wallet.js (dashboards)
-- uses: desktop-enhancers -> public/boutique/js/b-scroll-owner.js (desktop-enhancers)
-- uses: evaluateCanonicalProcurementReadiness) -> services/suppliers/canonical-unit-purchasing-gate.js (evaluateCanonicalProcurementReadiness))
-- uses: feature_modules -> public/boutique/js/komerce-api.js (feature_modules)
-- uses: finance journal reconciliation -> services/financial-journal-projectors.js (finance journal reconciliation)
-- uses: finance projections -> services/financial-journal-projectors.js (finance projections)
-- uses: finance projections -> services/financial-journal-reporting.js (finance projections)
-- uses: futur HUB-001 (Physical Identity -> services/outbox-producer.js (futur HUB-001 (Physical Identity)
-- uses: futur HUB-001 (Physical Identity -> services/outbox-worker.js (futur HUB-001 (Physical Identity)
-- uses: future b-modal-core.js -> public/boutique/js/view-models/modal-selection-model.js (future b-modal-core.js)
-- uses: future b-modal-desktop-enhancers.js -> public/boutique/js/view-models/modal-selection-model.js (future b-modal-desktop-enhancers.js)
-- uses: future b-modal-product.js -> public/boutique/js/view-models/modal-selection-model.js (future b-modal-product.js)
-- uses: future CJ fulfillment adapter / P1 proof -> services/suppliers/cj-purchasing-contract.js (future CJ fulfillment adapter / P1 proof)
-- uses: future CJ payment reconciliation runtime -> services/suppliers/cj-billing-history-reconciliation.js (future CJ payment reconciliation runtime)
-- uses: future CJ provider payment orchestrator -> services/suppliers/cj-payment-recovery.js (future CJ provider payment orchestrator)
-- uses: future Control Tower / Order 360 / financial closure -> services/customer-handoff-reconciliation.js (future Control Tower / Order 360 / financial closure)
-- uses: future CSV/XLSX adapters (M2) -> services/suppliers/managed-file-contract.js (future CSV/XLSX adapters (M2))
-- uses: future guarded refund executor (NOT ACTIVATED) -> services/refund-intent-reconciliation.js (future guarded refund executor (NOT ACTIVATED))
-- uses: future Hub/Control Tower reconciliation surfaces -> services/hub-inbound-reconciliation.js (future Hub/Control Tower reconciliation surfaces)
-- uses: future Order 360 / Control Tower / Golden closure -> services/order-financial-closure-reconciliation.js (future Order 360 / Control Tower / Golden closure)
-- uses: future pricing coverage gate -> services/pricing-maturity.js (future pricing coverage gate)
-- uses: future pricing strategy gate -> services/pricing-market-coverage.js (future pricing strategy gate)
-- uses: future provider payment adapters -> services/supplier-payment-orchestrator.js (future provider payment adapters)
-- uses: future provider payment orchestration -> services/supplier-payment-state.js (future provider payment orchestration)
-- uses: future refund settlement (NOT ACTIVATED) -> services/refund-evidence-verifier.js (future refund settlement (NOT ACTIVATED))
-- uses: future shipment cost ingestion -> services/transport-cost-allocation.js (future shipment cost ingestion)
-- uses: future supplier payment reconciliation runtime -> services/supplier-payment-proof-persistence.js (future supplier payment reconciliation runtime)
-- uses: future transport routing and packing orchestration -> services/transport-rails.js (future transport routing and packing orchestration)
-- uses: future XLSX/CSV template writers (M2b) -> services/suppliers/internal-managed-template-model.js (future XLSX/CSV template writers (M2b))
-- uses: GAP-4A — jamais evaluateSupplierFulfillmentReadiness) ; services/suppliers/aliexpress-fulfillment-adapter.js les reçoit en paramètres injectés par cet appelant -> services/suppliers/supplier-fulfillment-readiness.js (GAP-4A — jamais evaluateSupplierFulfillmentReadiness) ; services/suppliers/aliexpress-fulfillment-adapter.js les reçoit en paramètres injectés par cet appelant)
-- uses: GAP-4A) -> services/suppliers/provider-authority.js (GAP-4A))
-- uses: GAP-4A/4B -> services/suppliers/execution-adapter-registry.js (GAP-4A/4B)
-- uses: GAP-5) -> services/suppliers/execution-adapter-registry.js (GAP-5))
-- uses: GAP-5) -> services/suppliers/provider-authority.js (GAP-5))
-- uses: GAP-5) -> services/suppliers/purchase-order-confirmation-boundary.js (GAP-5))
-- uses: home-personalization -> routes/boutique-suggestions.js (home-personalization)
-- uses: HUB-001 internal logistics boundary -> services/hub-physical-identity.js (HUB-001 internal logistics boundary)
-- uses: inventory -> services/order-mutation-service.js (inventory)
-- uses: lecture verrouillée) -> services/pickup-authorization-service.js (lecture verrouillée))
-- uses: logistics -> services/order-mutation-service.js (logistics)
-- uses: magic-link validation -> utils/auth-session.js (magic-link validation)
-- uses: manual-ops -> core/test-whatsapp-notifications.js (manual-ops)
-- uses: market autonomy UI -> routes/market-delegation-cash-control.js (market autonomy UI)
-- uses: market operator dashboard (canonical Clients screen) -> routes/market-delegation-client.js (market operator dashboard (canonical Clients screen))
-- uses: market operator dashboard -> routes/market-delegation-catalog.js (market operator dashboard)
-- uses: market operator dashboard -> routes/market-delegation-client-case.js (market operator dashboard)
-- uses: market operator dashboard -> routes/market-delegation-cost-statement.js (market operator dashboard)
-- uses: market operator dashboard -> routes/market-delegation-customs.js (market operator dashboard)
-- uses: market operator dashboard -> routes/market-delegation-local-offer.js (market operator dashboard)
-- uses: market operator dashboard -> routes/market-delegation-network.js (market operator dashboard)
-- uses: market operator dashboard -> routes/market-delegation-payment-accounts.js (market operator dashboard)
-- uses: market operator dashboard -> routes/market-delegation-performance.js (market operator dashboard)
-- uses: market operator dashboard -> routes/market-delegation-provider.js (market operator dashboard)
-- uses: market operator dashboard -> routes/market-delegation-settlement.js (market operator dashboard)
-- uses: market operator dashboard -> routes/market-delegation-structure-event.js (market operator dashboard)
-- uses: market operator dashboard -> routes/market-delegation-team.js (market operator dashboard)
-- uses: market-delegation mutations -> services/market-scope-projector.js (market-delegation mutations)
-- uses: market-delegation routes -> services/market-delegation-service.js (market-delegation routes)
-- uses: market-delegation-service -> services/capability-registry.js (market-delegation-service)
-- uses: market-delegation -> services/market-scope-admin-service.js (market-delegation)
-- uses: market-scope-projector -> services/market-delegation-service.js (market-scope-projector)
-- depends: middleware/auth-guest.js -> db (db)
-- depends: middleware/auth.js -> db (db)
-- depends: middleware/market-operator-object-scope.js -> db.js (db.js)
-- depends: middleware/require-catalog-global-authority.js -> db.js (db.js)
-- depends: middleware/require-dashboard-global-authority.js -> db.js (db.js)
-- depends: middleware/require-decision-signal-global-authority.js -> db.js (db.js)
-- depends: middleware/require-market-delegated-capability.js -> db.js (db.js)
-- depends: middleware/require-market-delegated-role.js -> db.js (db.js)
-- depends: middleware/require-market-execution-capability.js -> db.js (db.js)
-- depends: middleware/require-market-scope.js -> db.js (db.js)
-- depends: middleware/require-market-scope.js -> markets (M0) (markets (M0))
-- depends: middleware/require-market-scope.js -> operator_market_scopes (M1) (operator_market_scopes (M1))
-- depends: middleware/require-pricing-global-authority.js -> db.js (db.js)
-- depends: middleware/require-recent-auth.js -> middleware/auth.js session proof context (middleware/auth.js session proof context)
+- none
 
 ## Files Still Without Headers Or Aggregation
 

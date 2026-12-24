@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        locked order, authenticated cash actor, confirmation source
  * @outputs       approved cash execution or pending second approval
- * @depends       db.js, market_cash_control_policies
+ * @depends       db.js
  * @used-by       services/payment-cash-confirm.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js
  * @db-read       market_operating_assignments, market_cash_control_policies, cash_confirmation_controls
  * @db-write      cash_confirmation_controls
@@ -91,6 +91,8 @@ async function getControlForUpdate(client, orderId) {
 async function prepareCashConfirmation({ dbClient, order, actor, source }) {
   const client = requireClient(dbClient);
   validateContext(order, actor, source);
+  try{await require('./relay-order-task-leases').guard(client,{kind:'relay_cash',order,actor,token:actor.taskLeaseToken});}
+  catch(err){if(err.status&&err.code)return {allowed:false,blocked:true,status:err.status,code:err.code,message:err.message};throw err;}
 
   const policy = await resolveCurrentPolicy(client, order.market_id);
   if (!policy.cash_enabled) {

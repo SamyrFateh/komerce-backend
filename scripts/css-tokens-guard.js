@@ -56,12 +56,58 @@ function measure() {
     if (count) important[name] = count;
     if (name !== 'tokens.css' && /--health-(green|orange|red|unknown)[a-z-]*\s*:/.test(css)) healthOutsideTokens.push(name);
   }
-  return { important, healthOutsideTokens };
+  const uiOutsideTokens = [];
+  const uiTokens = new Set();
+  const uiPattern = /(--kmc-ui-[a-z0-9-]+)\s*:/g;
+  const bridgeDir = path.join(ROOT, 'public', 'dashboards', 'v44', 'bridge');
+
+  function inspectUi(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        inspectUi(file);
+        continue;
+      }
+      if (!entry.name.endsWith('.css')) continue;
+      const css = stripComments(fs.readFileSync(file, 'utf8'));
+      for (const match of css.matchAll(uiPattern)) {
+        if (file === path.join(CSS_DIR, 'tokens.css')) {
+          uiTokens.add(match[1]);
+        } else {
+          uiOutsideTokens.push(`${path.relative(ROOT, file)}: ${match[1]}`);
+        }
+      }
+    }
+  }
+
+  inspectUi(CSS_DIR);
+  inspectUi(bridgeDir);
+
+  return { important, healthOutsideTokens, uiOutsideTokens, uiTokens: [...uiTokens] };
 }
 
 function check(baseline = { important: IMPORTANT_CEILING }) {
-  const { important, healthOutsideTokens } = measure();
+  const { important, healthOutsideTokens, uiOutsideTokens, uiTokens } = measure();
   const errors = [];
+  const requiredUiTokens = [
+    'page-gutter', 'section-gap', 'card-padding',
+    'control-height', 'label-gap', 'row-height',
+    'detail-row-height', 'control-radius', 'card-radius',
+    'font-main', 'font-secondary', 'line-height'
+  ].map(name => `--kmc-ui-${name}`);
+
+  uiOutsideTokens.forEach(item =>
+    errors.push(`${item}: token UI defini hors tokens.css`));
+
+  requiredUiTokens.forEach(name => {
+    if (!uiTokens.includes(name)) {
+      errors.push(`tokens.css: token obligatoire absent ${name}`);
+    }
+  });
+
+  if (!fs.existsSync(path.join(ROOT, 'docs', 'doctrine', 'KOMERCE_UI_CANON_V44.md'))) {
+    errors.push('Canon UI V44 absent');
+  }
   healthOutsideTokens.forEach(name => errors.push(`${name}: token --health-* défini hors tokens.css`));
   for (const [name, count] of Object.entries(important)) {
     const allowed = (baseline.important || {})[name] || 0;
@@ -76,7 +122,7 @@ if (require.main === module) {
     errors.forEach(error => console.error(`✖ ${error}`));
     process.exit(1);
   }
-  console.log('✔ css-tokens-guard : aucun nouveau !important, tokens de santé uniques');
+  console.log('✔ css-tokens-guard : aucun nouveau !important, tokens de sante et UI centralises');
 }
 
 module.exports = { check, measure };

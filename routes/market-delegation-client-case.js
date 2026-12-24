@@ -7,7 +7,8 @@
  * @inputs        authenticated user, canonical market code, dispute workflow payload
  * @outputs       dispute read model and auditable workflow mutations
  * @depends       middleware/auth.js, services/market-delegation-client-case-service.js
- * @used-by       bootstrap/api-routes.js, market operator dashboard
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  market operator dashboard
  * @db-read       none
  * @db-write      none
  * @db-write-via:dispute-mutation-service disputes

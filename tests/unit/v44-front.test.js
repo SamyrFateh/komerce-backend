@@ -23,11 +23,11 @@ const injections = [
 ];
 
 describe('V44 staging entry', () => {
-  let app;
-  const settings = ['V44_FRONT', 'V43_FRONT', 'KOMERCE_ENV', 'RAILWAY_ENVIRONMENT_NAME'];
+  let app, server;
+  const settings = ['V44_FRONT', 'V43_FRONT', 'KOMERCE_ENV', 'RAILWAY_ENVIRONMENT_NAME', 'KOMERCE_LOCAL_V44', 'FRONTEND_URL', 'DATABASE_URL'];
   let previous;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     previous = Object.fromEntries(settings.map(key => [key, process.env[key]]));
     for (const key of settings) delete process.env[key];
     app = express();
@@ -35,9 +35,11 @@ describe('V44 staging entry', () => {
     app.use(internalStaticGuard);
     app.use(express.static(join(root, 'public')));
     mountHtmlRoutes(app, root);
+    server = require("node:http").createServer(app); await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,resolve);});
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    if(server?.listening) await new Promise((resolve,reject)=>server.close(err=>err?reject(err):resolve()));
     for (const key of settings) {
       if (previous[key] === undefined) delete process.env[key];
       else process.env[key] = previous[key];
@@ -48,7 +50,7 @@ describe('V44 staging entry', () => {
     process.env.V44_FRONT = '1';
     process.env.KOMERCE_ENV = 'staging';
     process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
-    const result = await request(app).get('/admin').expect(200).expect('X-Admin-Generation', 'v44-r0');
+    const result = await request(server).get('/admin').expect(200).expect('X-Admin-Generation', 'v44-r0');
     const policy = result.headers['content-security-policy'];
     expect(policy).toContain("script-src 'self' 'sha256-");
     expect(policy).toContain("script-src-attr 'unsafe-hashes' 'sha256-");
@@ -80,11 +82,11 @@ describe('V44 staging entry', () => {
     }
     expect(recovered.equals(frozen)).toBe(true);
     expect(createHash('sha256').update(recovered).digest('hex')).toBe('ac91ee2ef3d5a52be4e675ecba1166be705b5582c218a6cd67572dd88088e6cc');
-    await request(app).get('/dashboards/v44/bridge/r0.js').expect(200);
-    await request(app).get('/dashboards/v44/bridge/hub.js').expect(200);
-    await request(app).get('/dashboards/v44/bridge/mobile.js').expect(200);
-    await request(app).get('/dashboards/v44/bridge/transaction-forms.css').expect(200).expect('Content-Type', /css/);
-    await request(app).get('/dashboards/canonical/css/purchasing-workspace.css').expect(200);
+    await request(server).get('/dashboards/v44/bridge/r0.js').expect(200);
+    await request(server).get('/dashboards/v44/bridge/hub.js').expect(200);
+    await request(server).get('/dashboards/v44/bridge/mobile.js').expect(200);
+    await request(server).get('/dashboards/v44/bridge/transaction-forms.css').expect(200).expect('Content-Type', /css/);
+    await request(server).get('/dashboards/canonical/css/purchasing-workspace.css').expect(200);
   });
 
   test.each([
@@ -99,15 +101,15 @@ describe('V44 staging entry', () => {
     process.env.V44_FRONT = '1';
     process.env.KOMERCE_ENV = 'staging';
     process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
-    const result = await request(app).get(url).expect(302);
+    const result = await request(server).get(url).expect(302);
     expect(result.headers.location).toBe(target);
-    await request(app).get('/admin').expect('X-Admin-Generation','v44-r0');
+    await request(server).get('/admin').expect('X-Admin-Generation','v44-r0');
   });
   test('explicit compatibility and deep contextual routes remain accessible', async () => {
     process.env.V44_FRONT='1';process.env.KOMERCE_ENV='staging';process.env.RAILWAY_ENVIRONMENT_NAME='staging';
-    await request(app).get('/admin/commerce?canonical=1').expect('X-Admin-Generation','canonical');
-    await request(app).get('/admin/orders/KABC123').expect('X-Admin-Generation','canonical');
-    await request(app).get('/admin/pilotage?legacy=1').expect('X-Admin-Generation','legacy-1');
+    await request(server).get('/admin/commerce?canonical=1').expect('X-Admin-Generation','canonical');
+    await request(server).get('/admin/orders/KABC123').expect('X-Admin-Generation','canonical');
+    await request(server).get('/admin/pilotage?legacy=1').expect('X-Admin-Generation','legacy-1');
   });
   test.each([
     ['staging', 'staging', undefined],
@@ -117,11 +119,21 @@ describe('V44 staging entry', () => {
     if (flag) process.env.V44_FRONT = flag;
     process.env.KOMERCE_ENV = application;
     process.env.RAILWAY_ENVIRONMENT_NAME = deployment;
-    const result = await request(app).get('/admin').expect(200);
+    const result = await request(server).get('/admin').expect(200);
     expect(result.headers['x-admin-generation']).toBe('canonical');
-    await request(app).get('/dashboards/v44/bridge/r0.js').expect(404);
-    await request(app).get('/dashboards/v44/bridge/hub.js').expect(404);
-    await request(app).get('/dashboards/v44/bridge/mobile.js').expect(404);
-    await request(app).get('/dashboards/v44/bridge/transaction-forms.css').expect(404);
+    await request(server).get('/dashboards/v44/bridge/r0.js').expect(404);
+    await request(server).get('/dashboards/v44/bridge/hub.js').expect(404);
+    await request(server).get('/dashboards/v44/bridge/mobile.js').expect(404);
+    await request(server).get('/dashboards/v44/bridge/transaction-forms.css').expect(404);
   });
+});
+
+test("V44 local target isolation contract",()=>{const {v44Enabled}=require("../../bootstrap/v44-front");const base={V44_FRONT:"1",KOMERCE_ENV:"test",KOMERCE_LOCAL_V44:"1"};for(const [port,db] of [[3917,"komerce_m06_test"],[3918,"komerce_p16_test"]]){const e={...base,FRONTEND_URL:"http://127.0.0.1:"+port,DATABASE_URL:"postgresql://localhost@127.0.0.1:5433/"+db};expect(v44Enabled(e)).toBe(true);for(const patch of [{DATABASE_URL:e.DATABASE_URL.replace(db,db==="komerce_m06_test"?"komerce_p16_test":"komerce_m06_test")},{DATABASE_URL:e.DATABASE_URL.replace(":5433",":5432")},{DATABASE_URL:e.DATABASE_URL.replace("@127.0.0.1","@example.invalid")},{RAILWAY_ENVIRONMENT_NAME:"staging"},{KOMERCE_ENV:"production"},{KOMERCE_LOCAL_V44:"0"},{V44_FRONT:"0"},{DATABASE_URL:"invalid"},{FRONTEND_URL:"http://127.0.0.1:3919"}])expect(v44Enabled({...e,...patch})).toBe(false);}
+});
+
+test('la déconnexion ferme la session serveur avant de quitter le poste', () => {
+  const source = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  const logout = source.slice(source.indexOf('function mountLogout'), source.indexOf('async function connectSession'));
+  expect(logout).toMatch(/fetch\('\/api\/auth\/logout', \{ method: 'POST'/);
+  expect(logout.indexOf('!response.ok')).toBeLessThan(logout.indexOf("location.replace('/login.html')"));
 });

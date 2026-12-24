@@ -83,7 +83,7 @@ test.describe('S7 Finance / Comptabilité — L3', () => {
   test('agent_hub ne reçoit pas la destination Comptabilité dans la navigation canonique', async ({ page }) => {
     await page.route(ORIGIN + '/**', async route => {
       const url = new URL(route.request().url());
-      if (url.pathname === PAGE) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html><body><main id="canonical-admin-root"></main><script>window.KOMERCE_CANONICAL_AUTH_USER={role:"agent_hub"}</script><script src="/dashboards/canonical/js/navigation-policy-v4.js"></script></body></html>' });
+      if (url.pathname === PAGE) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html><body><main id="canonical-admin-root"></main><script>window.KOMERCE_CANONICAL_AUTH_USER={role:"agent_hub"};window.KOMERCE_CANONICAL_ADMIN_CONTEXT=null;</script><script src="/dashboards/canonical/js/navigation-policy-v4.js"></script></body></html>' });
       if (url.pathname.startsWith('/dashboards/canonical/')) { const file = path.join(CANONICAL, url.pathname.replace('/dashboards/canonical/', '')); return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' }); }
       return route.fulfill({ status: 404, body: '' });
     });

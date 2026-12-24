@@ -412,7 +412,6 @@ function destroyMobilePager() {
 function _setupHorizontalWrap() {}
 function _syncChipToScroll() {}
 function _onPagerScroll() {}
-function _setupPagerDots() {}
 
 export {
   _setupMobilePager,
@@ -424,6 +423,5 @@ export {
   _scrollPagerToGhost,
   _reshuffleToutInDOM,
   _setupInfiniteLoop,
-  _setupPagerDots,
   destroyMobilePager,
 };

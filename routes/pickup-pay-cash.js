@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/*
+ * @depends       db.js, middleware/auth.js, services/confirm-pickup-cash-payment.js, services/pickup-secret-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       none
  * @db-write      none
@@ -39,7 +39,7 @@ router.post('/:orderId', authenticate, requireRelaisOrAdmin, async (req, res, ne
   try {
     const result = await confirmPickupCashPayment({
       orderId: req.params.orderId,
-      user: req.user,
+      user: { ...req.user, taskLeaseToken: req.get('X-Hub-Task-Session') },
       payload: req.body,
       generateAndStoreSecret,
     });

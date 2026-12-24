@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-10T10:51:39.759Z",
+  "generatedAt": "2026-12-23T17:24:13.810Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 980,
+  "count": 1015,
   "routes": [
     {
       "method": "GET",
@@ -2660,6 +2660,78 @@
       ]
     },
     {
+      "method": "DELETE",
+      "fullPath": "/api/admin/users/:id/catalog-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/catalog-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/users/:id/catalog-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/catalog-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "fullPath": "/api/admin/users/:id/dashboard-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/dashboard-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/users/:id/dashboard-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/dashboard-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "fullPath": "/api/admin/users/:id/decision-signal-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/decision-signal-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/users/:id/decision-signal-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/decision-signal-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
       "method": "GET",
       "fullPath": "/api/admin/users/:id/market-scopes",
       "mountPrefix": "/api/admin",
@@ -2708,6 +2780,30 @@
       ]
     },
     {
+      "method": "DELETE",
+      "fullPath": "/api/admin/users/:id/pricing-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/pricing-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/users/:id/pricing-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/pricing-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
       "method": "POST",
       "fullPath": "/api/admin/users/:id/resend-invitation",
       "mountPrefix": "/api/admin",
@@ -2732,10 +2828,94 @@
       ]
     },
     {
+      "method": "DELETE",
+      "fullPath": "/api/admin/users/:id/sourcing-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/sourcing-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/users/:id/sourcing-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/sourcing-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/users/catalog-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/catalog-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/users/dashboard-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/dashboard-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/users/decision-signal-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/decision-signal-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
       "method": "GET",
       "fullPath": "/api/admin/users/markets",
       "mountPrefix": "/api/admin",
       "localPath": "/users/markets",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/users/pricing-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/pricing-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/users/sourcing-access",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/sourcing-access",
       "routeFile": "routes/admin/users.js",
       "mountedFrom": [
         "bootstrap/api-routes.js",
@@ -3515,6 +3695,26 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/admin/workspaces/operations/market/:marketCode/relay-shipments/:reference/task-lease",
+      "mountPrefix": "/api/admin/workspaces/operations",
+      "localPath": "/market/:marketCode/relay-shipments/:reference/task-lease",
+      "routeFile": "routes/admin-operations-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/operations/market/:marketCode/relay-shipments/:reference/task-lease",
+      "mountPrefix": "/api/admin/workspaces/operations",
+      "localPath": "/market/:marketCode/relay-shipments/:reference/task-lease",
+      "routeFile": "routes/admin-operations-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/admin/workspaces/operations/market/:marketCode/relay/boxes/scan",
       "mountPrefix": "/api/admin/workspaces/operations",
       "localPath": "/market/:marketCode/relay/boxes/scan",
@@ -3955,6 +4155,26 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/eco-journey",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/eco-journey",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/eco-validations",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/eco-validations",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/economic-p0-audit",
       "mountPrefix": "/api/admin/workspaces/pricing",
       "localPath": "/market/:marketCode/economic-p0-audit",
@@ -4384,6 +4604,26 @@
       ]
     },
     {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/task-lease",
+      "mountPrefix": "/api/admin/workspaces/shipping-customs",
+      "localPath": "/market/:marketCode/international/:reference/task-lease",
+      "routeFile": "routes/admin-shipping-customs-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/task-lease",
+      "mountPrefix": "/api/admin/workspaces/shipping-customs",
+      "localPath": "/market/:marketCode/international/:reference/task-lease",
+      "routeFile": "routes/admin-shipping-customs-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "POST",
       "fullPath": "/api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/tracking",
       "mountPrefix": "/api/admin/workspaces/shipping-customs",
@@ -4418,6 +4658,16 @@
       "fullPath": "/api/admin/workspaces/sourcing",
       "mountPrefix": "/api/admin/workspaces/sourcing",
       "localPath": "/",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/sourcing/candidate-registry",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/candidate-registry",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -4658,6 +4908,26 @@
       "fullPath": "/api/admin/workspaces/sourcing/offer-continuity/:productRef/:sku/policy",
       "mountPrefix": "/api/admin/workspaces/sourcing",
       "localPath": "/offer-continuity/:productRef/:sku/policy",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/sourcing/offer-continuity/:productRef/:sku/task-lease",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/offer-continuity/:productRef/:sku/task-lease",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/offer-continuity/:productRef/:sku/task-lease",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/offer-continuity/:productRef/:sku/task-lease",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -5773,6 +6043,16 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/guided-journey/orders/:reference",
+      "mountPrefix": "/api/guided-journey",
+      "localPath": "/orders/:reference",
+      "routeFile": "routes/guided-journey.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/health",
       "mountPrefix": "",
       "localPath": "/api/health",
@@ -6291,6 +6571,26 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/hub/task-leases",
+      "mountPrefix": "/api/hub",
+      "localPath": "/task-leases",
+      "routeFile": "routes/hub.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub/task-leases",
+      "mountPrefix": "/api/hub",
+      "localPath": "/task-leases",
+      "routeFile": "routes/hub.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/hub/today",
       "mountPrefix": "/api/hub",
       "localPath": "/today",
@@ -6740,6 +7040,16 @@
       ]
     },
     {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-offer/physical-offers",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-offer/physical-offers",
+      "routeFile": "routes/market-delegation-local-offer.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "PUT",
       "fullPath": "/api/market-delegation/markets/:marketCode/local-offer/physical-offers/:physicalOfferId",
       "mountPrefix": "/api/market-delegation",
@@ -7154,6 +7464,16 @@
       "fullPath": "/api/markets/:marketCode/local-stock/:productId/exposure",
       "mountPrefix": "/api/markets",
       "localPath": "/:marketCode/local-stock/:productId/exposure",
+      "routeFile": "routes/market-local-stock.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/markets/:marketCode/local-stock/products",
+      "mountPrefix": "/api/markets",
+      "localPath": "/:marketCode/local-stock/products",
       "routeFile": "routes/market-local-stock.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -8741,6 +9061,26 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/purchasing/supplier-payments/:payment_id/task-lease",
+      "mountPrefix": "/api/purchasing",
+      "localPath": "/supplier-payments/:payment_id/task-lease",
+      "routeFile": "routes/purchasing.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/purchasing/supplier-payments/:payment_id/task-lease",
+      "mountPrefix": "/api/purchasing",
+      "localPath": "/supplier-payments/:payment_id/task-lease",
+      "routeFile": "routes/purchasing.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/purchasing/supplier-payments/finance-queue",
       "mountPrefix": "/api/purchasing",
       "localPath": "/supplier-payments/finance-queue",
@@ -8994,6 +9334,46 @@
       "fullPath": "/api/relay/returns/remarks",
       "mountPrefix": "/api/relay",
       "localPath": "/returns/remarks",
+      "routeFile": "routes/relay-dashboard.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/relay/task-leases/:kind/:reference",
+      "mountPrefix": "/api/relay",
+      "localPath": "/task-leases/:kind/:reference",
+      "routeFile": "routes/relay-dashboard.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/relay/task-leases/:kind/:reference",
+      "mountPrefix": "/api/relay",
+      "localPath": "/task-leases/:kind/:reference",
+      "routeFile": "routes/relay-dashboard.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/relay/tracking",
+      "mountPrefix": "/api/relay",
+      "localPath": "/tracking",
+      "routeFile": "routes/relay-dashboard.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/relay/tracking/:id/identity",
+      "mountPrefix": "/api/relay",
+      "localPath": "/tracking/:id/identity",
       "routeFile": "routes/relay-dashboard.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

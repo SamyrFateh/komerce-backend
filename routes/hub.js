@@ -82,6 +82,42 @@ function addMarketScope(req, conditions, params, column = 'o.market_id') {
   params.push(req.authorizedMarkets ? Array.from(req.authorizedMarkets) : []);
 }
 
+// V44 multi-agent coordination. Market scope is server-derived, not client authority.
+const taskLeases = require('../services/hub-task-leases');
+async function taskMarkets(req) {
+  const grants=req.user.role==='admin'?[]:await listAuthorizedMarketsForCapability(db,{
+    userId:req.user.id,requiredCapability:'operations.read'
+  });
+  const {rows}=await db.query("SELECT id,code FROM markets WHERE is_active=TRUE AND ($1::uuid[] IS NULL OR id=ANY($1::uuid[]))",
+    [grants.length?grants.map(g=>g.market_id):null]);
+  return rows;
+}
+function taskError(err,res,next){
+  if(Number.isInteger(err.status)&&err.status>=400&&err.status<500)return res.status(err.status).json({code:err.code,error:err.message});
+  return next(err);
+}
+router.get('/task-leases',...hubAuth,async(req,res,next)=>{
+  try{
+    const markets=await taskMarkets(req);
+    res.set('Cache-Control','private, no-store');
+    return res.json({leases:await taskLeases.list(db,markets.map(m=>m.id),req.user.id,req.get('X-Hub-Task-Session'))});
+  }catch(err){return taskError(err,res,next);}
+});
+router.post('/task-leases',...hubAuth,async(req,res,next)=>{
+  try{
+    const body=req.body||{};
+    if(['relay_receipt','relay_cash','relay_sav','finance_payment','sourcing_supplier'].includes(body.kind))return res.status(403).json({code:'HUB_TASK_RELAY_FORBIDDEN',error:'Utiliser le poste relais.'});
+    const markets=await taskMarkets(req),market=markets.find(m=>m.code===body.market);
+    if(!market)return res.status(403).json({code:'HUB_TASK_MARKET_FORBIDDEN',error:'Marché hors périmètre.'});
+    const result=await db.withTransaction(client=>taskLeases.change(client,{
+      marketId:market.id,kind:body.kind,key:body.resource,actorId:req.user.id,
+      token:req.get('X-Hub-Task-Session'),operation:body.operation,canTakeover:req.user.role==='admin'
+    }));
+    res.set('Cache-Control','private, no-store');
+    return res.json(result);
+  }catch(err){return taskError(err,res,next);}
+});
+
 router.post('/scan', ...hubAuth, validate({ body: hub.scan }), async (req, res, next) => {
   try {
     const result = await hubOps.receiveParcel(req.body.parcel_ref, req.user.id, req.body.notes);

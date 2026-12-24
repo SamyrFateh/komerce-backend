@@ -41,7 +41,7 @@ function makeDb({ row = dossier(), existing = null } = {}) {
     query: jest.fn(async (sql, params) => {
       calls.push({ sql, params });
       if (/FROM disputes d/.test(sql)) {
-        const stagingScopeAllowed = params?.[1] === true;
+        const stagingScopeAllowed = /simulation_scope IS NOT NULL/.test(sql);
         return { rows: row && (!row.simulation_scope || stagingScopeAllowed) ? [row] : [] };
       }
       if (/FROM relay_return_compensations/.test(sql)) return { rows: existing ? [existing] : [] };
@@ -155,12 +155,14 @@ describe('proposeCompensation', () => {
     const staging = makeDb({ row: recipe });
     const proposal = await svc.proposeCompensation({ actor: ADMIN, requestId: REQ, db: staging.db, env: { KOMERCE_ENV: 'staging' } });
     expect(proposal.request_id).toBe(REQ);
-    expect(staging.calls[0].params).toEqual([REQ, true]);
+    expect(staging.calls[0].params).toEqual([REQ]);
+    expect(staging.calls[0].sql).toMatch(/simulation_scope IS NOT NULL/);
 
     const production = makeDb({ row: recipe });
     await expect(svc.proposeCompensation({ actor: ADMIN, requestId: REQ, db: production.db, env: { KOMERCE_ENV: 'production' } }))
       .rejects.toMatchObject({ code: 'COMPENSATION_DOSSIER_NOT_FOUND', status: 404 });
-    expect(production.calls[0].params).toEqual([REQ, false]);
+    expect(production.calls[0].params).toEqual([REQ]);
+    expect(production.calls[0].sql).toMatch(/AND o\.simulation_scope IS NULL/);
     expect(mockCredit).not.toHaveBeenCalled();
   });
 
@@ -170,7 +172,7 @@ describe('proposeCompensation', () => {
       actor: ADMIN, requestId: REQ, movement: 'wallet_credit', amount: 1200,
       reason: 'Défaut constaté sur la commande G6', db, env: { KOMERCE_ENV: 'staging' },
     });
-    expect(calls[1].params).toEqual([REQ, true]);
+    expect(calls[1].params).toEqual([REQ]);
     expect(result.replayed).toBe(false);
     expect(mockCredit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       idempotencyKey: `sav_comp_${REQ}`,

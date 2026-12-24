@@ -17,6 +17,7 @@
 const db = require('../db');
 const { generateShipmentRef } = require('../utils/reference');
 const boxShipment = require('./hub-box-shipment-service');
+const sharedTaskLeases = require('./hub-task-leases');
 const custodyScans = require('./hub-box-custody-scans');
 const customsService = require('./customs-shipment-service');
 const { markFullyHandedOverParcelsShipped } = require('./parcel-shipment-handover');
@@ -25,7 +26,8 @@ const STAGES = Object.freeze(['hub_ready','handed_over','forwarder_received','in
 const STAGE_ROLES = Object.freeze({
   handed_over:['admin','agent_hub'],forwarder_received:['admin','agent_transitaire'],
   in_transit:['admin','agent_transitaire'],arrived:['admin','agent_transitaire'],
-  customs_released:['admin'],local_delivery:['admin','agent_hub'],relay_received:['agent_relais'],
+  // Responsable de marché : capability customs.clear prouvée par la route sur le marché du dossier.
+  customs_released:['admin','market_operator'],local_delivery:['admin','agent_hub','market_operator'],relay_received:['agent_relais'],
 });
 const FEE_TYPES = Object.freeze(['handling','storage','forwarder','local_tax','exceptional','other','local_transport']);
 class JourneyError extends Error {
@@ -133,6 +135,7 @@ async function transition(market,actor,reference,body={},database=db){
   const proof=str(body.proof_ref,'proof_ref',240);
   return transact(database,async client=>{
     const s=await get(client,market,reference,true);
+    await sharedTaskLeases.assertLease(client,{marketId:market.id,kind:'shipping',key:s.reference,actorId:actor.id,token:actor.taskSession});
     if(s.customs_shipment_id){
       const {rows:held}=await client.query(
         "SELECT 1 FROM customs_shipment_holds WHERE shipment_id=$1 AND status='held' LIMIT 1",[s.customs_shipment_id]);
@@ -219,6 +222,7 @@ async function updateTracking(market,actor,reference,body={},database=db){
   if(values.every(v=>v===undefined)&&eta===undefined)fail(400,'JOURNEY_TRACKING_EMPTY','Aucune information renseignée');
   return transact(database,async client=>{
     const s=await get(client,market,reference,true);
+    await sharedTaskLeases.assertLease(client,{marketId:market.id,kind:'shipping',key:s.reference,actorId:actor.id,token:actor.taskSession});
     const next=values.map((v,i)=>v===undefined?s[cols[i]]:v);
     const nextEta=eta===undefined?s.estimated_arrival_at:eta;
     await client.query('UPDATE international_shipments SET tracking_reference=$3,container_reference=$4,bill_of_lading_ref=$5,estimated_arrival_at=$6,updated_at=now() WHERE id=$1 AND market_id=$2',
@@ -242,6 +246,7 @@ async function setPlannedDeparture(market,actor,reference,body={},database=db,no
   }
   return transact(database,async client=>{
     const s=await get(client,market,reference,true);
+    await sharedTaskLeases.assertLease(client,{marketId:market.id,kind:'shipping',key:s.reference,actorId:actor.id,token:actor.taskSession});
     if(s.stage!=='hub_ready')fail(409,'JOURNEY_PLANNED_DEPARTURE_STAGE','Départ prévu modifiable uniquement au stade hub_ready');
     const prev=s.planned_departure_at?new Date(s.planned_departure_at).toISOString():null;
     const nextIso=next?next.toISOString():null;
@@ -266,6 +271,7 @@ async function recordFreight(market,actor,reference,body={},database=db){
   if(weight!==null&&!/^\d{1,9}(?:\.\d{1,3})?$/.test(weight))fail(400,'JOURNEY_INVALID_actual_weight_kg','Poids pesé hors limite');
   return transact(database,async client=>{
     const s=await get(client,market,reference,true);
+    await sharedTaskLeases.assertLease(client,{marketId:market.id,kind:'shipping',key:s.reference,actorId:actor.id,token:actor.taskSession});
     if(STAGES.indexOf(s.stage)<STAGES.indexOf('forwarder_received'))
       fail(409,'JOURNEY_FORWARDER_RECEIPT_REQUIRED','Réception transitaire non prouvée');
     if(s.freight_invoice_kmf!=null)fail(409,'JOURNEY_FREIGHT_ALREADY_RECORDED','Facture déjà enregistrée');
@@ -277,11 +283,12 @@ async function recordFreight(market,actor,reference,body={},database=db){
   });
 }
 async function linkCustoms(market,actor,reference,body={},database=db){
-  marketOk(market);actorOk(actor,['admin']);
+  marketOk(market);actorOk(actor,['admin','market_operator']);
   const customsRef=ref(body.customs_reference,'customs_reference');
   const proof=str(body.proof_ref,'proof_ref',240);
   return transact(database,async client=>{
     const s=await get(client,market,reference,true);
+    await sharedTaskLeases.assertLease(client,{marketId:market.id,kind:'shipping',key:s.reference,actorId:actor.id,token:actor.taskSession});
     if(s.customs_shipment_id)fail(409,'JOURNEY_CUSTOMS_ALREADY_LINKED','Dossier douane déjà lié');
     const {rows:[c]}=await client.query(
       'SELECT id FROM customs_shipments WHERE reference=$1 AND market_id=$2 AND is_active=TRUE',
@@ -308,12 +315,13 @@ async function linkCustoms(market,actor,reference,body={},database=db){
 // The canonical Hub flow declares the customs amount against its shipment dossier.
 // Unlike the legacy parcel-based declaration, it does not write item allocations.
 async function declareCustoms(market,actor,reference,body={},database=db){
-  marketOk(market);actorOk(actor,['admin']);
+  marketOk(market);actorOk(actor,['admin','market_operator']);
   const amount=number(body.amount_kmf,'amount_kmf');
   if(amount===null)fail(400,'JOURNEY_CUSTOMS_AMOUNT_REQUIRED','Droits/taxes connus requis : zéro confirmé accepté');
   const proof=str(body.proof_ref,'proof_ref',240);
   return transact(database,async client=>{
     const s=await get(client,market,reference,true);
+    await sharedTaskLeases.assertLease(client,{marketId:market.id,kind:'shipping',key:s.reference,actorId:actor.id,token:actor.taskSession});
     if(STAGES.indexOf(s.stage)<STAGES.indexOf('arrived'))
       fail(409,'JOURNEY_CUSTOMS_ARRIVAL_REQUIRED','Constater arrivée avant déclaration');
     if(!s.customs_shipment_id)fail(409,'JOURNEY_CUSTOMS_LINK_REQUIRED','Dossier douane non lié');
@@ -338,6 +346,7 @@ async function recordCost(market,actor,reference,body={},database=db){
     fail(400,'JOURNEY_KIND_INVALID','Crédit strictement positif requis');
   return transact(database,async client=>{
     const s=await get(client,market,reference,true);
+    await sharedTaskLeases.assertLease(client,{marketId:market.id,kind:'shipping',key:s.reference,actorId:actor.id,token:actor.taskSession});
     if(type==='local_transport'&&STAGES.indexOf(s.stage)<STAGES.indexOf('customs_released'))
       fail(409,'JOURNEY_RELEASE_REQUIRED','Transport local seulement après mainlevée');
     if(type!=='local_transport'&&STAGES.indexOf(s.stage)<STAGES.indexOf('arrived'))

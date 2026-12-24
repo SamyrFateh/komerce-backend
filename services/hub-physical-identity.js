@@ -7,7 +7,8 @@
  * @inputs        caller_owned_transaction_executor, purchase_order_identity, physical_unit_operation
  * @outputs       immutable_purchase_allocation, physical_unit, custody_events, governed_incident, transactional_outbox_event
  * @depends       services/outbox-producer.js, services/incident-write-service.js, services/hub-physical-proof.js
- * @used-by       HUB-001 internal logistics boundary
+ * @used-by       routes/admin-operations-workspace.js, services/g6-hub-recipe-closure.js, services/hub-box-article-removal.js, services/hub-operations.js, services/hub-supplier-receipt-quality.js
+ * @used-by-note  HUB-001 internal logistics boundary
  * @db-read       purchase_orders, orders, order_items, incidents, hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events, purchase_lines, suppliers, manual_purchase_executions, hub_scan_labels, hub_scan_label_box_scans
  * @db-write      hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events, hub_scan_label_box_scans
  * @db-write-via:incident-write-service incidents
@@ -469,11 +470,13 @@ async function createPhysicalUnit(executor, {
   initialState = 'RECEIVED',
   orderId = null,
   bagPlan = null,
+  marketId = null,
   details = {},
 }) {
   const db = requireExecutor(executor);
   if (!reference || !String(reference).trim()) fail('HUB_PHYSICAL_REFERENCE_REQUIRED');
   if (!UNIT_TYPES.has(unitType)) fail('HUB_PHYSICAL_UNIT_TYPE_INVALID');
+  if (marketId != null && unitType !== 'MARKET_PARCEL') fail('HUB_BOX_MARKET_TYPE_INVALID');
   if (orderId && unitType !== 'HANDLING_UNIT') fail('HUB_ORDER_BAG_REQUIRES_HANDLING_UNIT');
   if (bagPlan && !orderId) fail('HUB_ORDER_BAG_PLAN_REQUIRES_ORDER');
   if (!UNIT_STATES.has(initialState)) fail('HUB_PHYSICAL_STATE_INVALID');
@@ -483,10 +486,10 @@ async function createPhysicalUnit(executor, {
 
   const { rows: [unit] } = await db.query(
     `INSERT INTO hub_physical_units (
-       reference, unit_type, state, external_ref, current_location_ref, created_by, order_id, bag_plan
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
+       reference, unit_type, state, external_ref, current_location_ref, created_by, order_id, bag_plan, market_id
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9)
      RETURNING *`,
-    [String(reference).trim(), unitType, initialState, externalRef, locationRef, actorId, orderId, bagPlan ? JSON.stringify(bagPlan) : null]
+    [String(reference).trim(), unitType, initialState, externalRef, locationRef, actorId, orderId, bagPlan ? JSON.stringify(bagPlan) : null, null]
   );
 
   await insertCustodyEvent(db, {
@@ -498,7 +501,7 @@ async function createPhysicalUnit(executor, {
     locationRef,
     details: { creation: true, ...details },
   });
-  return unit;
+  if (marketId != null) { const { rows: [boundUnit] } = await db.query("UPDATE hub_physical_units SET market_id = $2 WHERE id = $1 AND market_id IS NULL RETURNING *", [unit.id, marketId]); if (!boundUnit) fail("HUB_BOX_MARKET_UNRESOLVED"); return boundUnit; } return unit;
 }
 
 function manifestEntry(c) {

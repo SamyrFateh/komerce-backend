@@ -6,10 +6,11 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db, services/parcel-order-membership.js, services/order-status-machine.js, services/payment-cash-confirm.js, services/purchasing-trigger-service.js, utils/logger.js
+ * @depends       db, services/parcel-item-mutation-service.js, services/parcel-order-membership.js, services/order-status-machine.js, services/payment-cash-confirm.js, services/purchasing-trigger-service.js, utils/logger.js
  * @used-by       routes/order-api-v2.js
  * @db-read       order_items, orders, parcel_items, parcels, products, relais, users
- * @db-write      orders, parcel_items, parcels, scan_events
+ * @db-write      orders, parcels, scan_events
+ * @db-write-via:parcel-item-mutation-service parcel_items
  * @db-write-via:order-status-machine product_variants, order_status_history, products
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change
@@ -45,6 +46,7 @@ const db  = require('../db');
 
 const { transitionOrderStatus } = require('./order-status-machine');
 const { memberParcelPredicate } = require('./parcel-order-membership');
+const { insertNewParcelLine } = require('./parcel-item-mutation-service');
 const log = require('../utils/logger').child({ module: 'parcel-auto-create-service' });
 
 /**
@@ -137,30 +139,15 @@ async function autoCreateParcel(client, orderId, actor) {
     ]
   );
 
-  // 9. Insérer les parcel_items (SAVEPOINT par item pour isolation)
+  // 9. Insérer les parcel_items — toutes, ou aucun colis : l'en-tête annonce déjà leur nombre
   for (const item of items) {
-    try {
-      await client.query('SAVEPOINT sp_pi');
-      await client.query(
-        `INSERT INTO parcel_items (
-           id, parcel_id, order_item_id, product_id, quantity,
-           qty_allocated, qty_packed, qty_shipped, qty_received, qty_collected,
-           verified, product_name
-         ) VALUES (
-           $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5,
-           $6, $7, 0, 0, 0,
-           false, $8
-         )`,
-        // Article d'import : aucune quantité affectée/emballée sans preuve physique (réception Hub, KOM-BOX) ;
-        // elles sont dérivées des placements Hub (migration 363). Hors import (stock local) : circuit direct relais.
-        [randomUUID(), parcelId, item.id, item.product_id, item.quantity,
-         item.fulfillment_source === 'IMPORT' ? 0 : item.quantity,
-         item.fulfillment_source === 'IMPORT' ? 0 : item.quantity, item.product_name]
-      );
-      await client.query('RELEASE SAVEPOINT sp_pi');
-    } catch (_) {
-      await client.query('ROLLBACK TO SAVEPOINT sp_pi');
-    }
+    // Article d'import : aucune quantité affectée/emballée sans preuve physique (réception Hub, KOM-BOX) ;
+    // elles sont dérivées des placements Hub (migration 363). Hors import (stock local) : circuit direct relais.
+    const placed = item.fulfillment_source === 'IMPORT' ? 0 : item.quantity;
+    await insertNewParcelLine(client, {
+      id: randomUUID(), parcelId, orderItemId: item.id, productId: item.product_id, quantity: item.quantity,
+      qtyAllocated: placed, qtyPacked: placed, productName: item.product_name,
+    });
   }
 
   // 10. Insérer l'événement de scan initial (SAVEPOINT — non bloquant)

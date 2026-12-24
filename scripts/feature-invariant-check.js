@@ -214,6 +214,82 @@ function invariantBatchSize(platform = process.platform) {
   return platform === 'win32' ? 4 : 16;
 }
 
+// Only retry a reportless native Windows termination, and only for unit tests.
+function canSplitNativeBatch(family, platform, batch, result, report) {
+  return family === KIND.UNIT && platform === 'win32' && batch.length > 1 &&
+    !report && !result.error && !result.signal &&
+    (result.status >>> 0) === 0xC0000409;
+}
+
+// Local opt-in only. Hash actual workspace bytes, including ignored dependencies.
+function resumeFingerprint(root, env = process.env) {
+  const crypto = require('crypto');
+  const hash = crypto.createHash('sha256');
+  const add = value => hash.update(JSON.stringify(value) + '\n');
+  add([process.version, process.platform, process.arch, process.execPath, root]);
+  add(Object.keys(env).sort().map(key => [key, env[key]]));
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a,b) => a.name.localeCompare(b.name))) {
+      if (entry.name === '.git') continue;
+      const file = path.join(dir, entry.name);
+      add(path.relative(root, file));
+      if (entry.isSymbolicLink()) throw new Error('resume: lien symbolique non couvert');
+      if (entry.isDirectory()) walk(file);
+      else if (entry.isFile()) add(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'));
+      else throw new Error('resume: type de fichier non couvert');
+    }
+  }
+  walk(root);
+  return hash.digest('hex');
+}
+
+function resumeReportValid(report, batch, root) {
+  if (!report || report.success !== true || !Array.isArray(report.testResults) || report.testResults.length !== batch.length) return false;
+  const names = report.testResults.map(r => path.relative(root, r.name || r.testFilePath || '').replace(/\\/g, '/'));
+  return new Set(names).size === batch.length && batch.every(file => names.includes(file)) && report.testResults.every(r => r.status === 'passed' && evaluateFileResult(r).ok);
+}
+
+function openResume(root) {
+  if (process.env.CI || process.env.KOMERCE_PREFLIGHT_RESUME !== '1') return null;
+  try {
+    const git = args => {
+      const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+      if (result.error || result.status !== 0) throw new Error('git resume indisponible');
+      return result.stdout.trim();
+    };
+    if (git(['status', '--porcelain', '--untracked-files=all'])) return null;
+    const identity = () => require('crypto').createHash('sha256').update(JSON.stringify([git(['rev-parse', 'HEAD']), git(['rev-parse', 'HEAD^{tree}']), resumeFingerprint(root)])).digest('hex');
+    const key = identity();
+    const dir = path.join(git(['rev-parse', '--absolute-git-dir']), 'komerce-unit-resume-v1', key);
+    fs.mkdirSync(dir, { recursive: true });
+    const fileFor = batch => path.join(dir, require('crypto').createHash('sha256').update(JSON.stringify(batch)).digest('hex') + '.json');
+    return {
+      read(batch) {
+        try {
+          if (identity() !== key) return null;
+          const report = JSON.parse(fs.readFileSync(fileFor(batch), 'utf8'));
+          return resumeReportValid(report, batch, root) ? report : null;
+        } catch { return null; }
+      },
+      write(batch, report) {
+        if (!resumeReportValid(report, batch, root)) return;
+        let tmp;
+        try {
+          if (identity() !== key) return;
+          const file = fileFor(batch);
+          tmp = file + '.' + require('crypto').randomBytes(12).toString('hex') + '.tmp';
+          fs.writeFileSync(tmp, JSON.stringify(report), { flag: 'wx' });
+          fs.renameSync(tmp, file);
+        } catch { /* cache unavailable: no proof retained */ }
+        finally { if (tmp) try { fs.unlinkSync(tmp); } catch {} }
+      }
+    };
+  } catch (error) {
+    console.log('Resume desactive: ' + error.message);
+    return null;
+  }
+}
+
 function runFamily(family, files, { verbose } = {}) {
   const isBoutique = family === KIND.BOUTIQUE;
   const cwd = isBoutique ? path.join(ROOT, 'public', 'boutique') : ROOT;
@@ -228,12 +304,18 @@ function runFamily(family, files, { verbose } = {}) {
     }]));
   }
 
+  const resume = family === KIND.UNIT ? openResume(ROOT) : null;
   const verdicts = new Map();
   const batchSize = invariantBatchSize();
 
+  const queue = [];
   for (let offset = 0; offset < files.length; offset += batchSize) {
-    const batch = files.slice(offset, offset + batchSize);
-    const number = Math.floor(offset / batchSize) + 1;
+    queue.push(files.slice(offset, offset + batchSize));
+  }
+  let number = 0;
+  while (queue.length) {
+    const batch = queue.shift();
+    number++;
 
     const outFile = path.join(
       os.tmpdir(),
@@ -266,7 +348,8 @@ function runFamily(family, files, { verbose } = {}) {
     if (!verbose) args.push('--silent');
     args.push('--runTestsByPath', ...targets);
 
-    const result = spawnSync(process.execPath, args, {
+    const cached = resume?.read(batch);
+    const result = cached ? { status: 0 } : spawnSync(process.execPath, args, {
       cwd,
       env: process.env,
       stdio: 'pipe',
@@ -275,9 +358,9 @@ function runFamily(family, files, { verbose } = {}) {
       timeout: 30 * 60_000
     });
 
-    let report = null;
+    let report = cached || null;
     try {
-      report = JSON.parse(fs.readFileSync(outFile, 'utf8'));
+      if (!cached) report = JSON.parse(fs.readFileSync(outFile, 'utf8'));
     } catch { /* rapport absent ou invalide */ }
 
     try {
@@ -296,6 +379,16 @@ function runFamily(family, files, { verbose } = {}) {
         stderr: (result.stderr || '').slice(-1500)
       });
     }
+
+    if (canSplitNativeBatch(family, process.platform, batch, result, report)) {
+      const middle = Math.ceil(batch.length / 2);
+      queue.unshift(batch.slice(0, middle), batch.slice(middle));
+      console.log(`  Jest ${family} lot ${number}: crash natif, subdivision ${middle}+${batch.length-middle}`);
+      continue;
+    }
+
+    if (cached) console.log(`  [ACQUIS] Jest ${family} lot ${number}`);
+    else if (!result.error && !result.signal && result.status === 0) resume?.write(batch, report);
 
     // Les suites E2E en sous-processus avaient uniquement le tail stderr.
     // Préserver la cause exacte des assertions ratées depuis le JSON Jest.
@@ -412,5 +505,5 @@ if (require.main === module) process.exit(main());
 
 module.exports = {
   KIND, globToRegExp, loadRunners, classifyTest, coveredByOfficialRunner, collect, evalCard, textualAtBase,
-  staticFindings, ratchetFindings, evaluateFileResult, invariantBatchSize, parseRunArg, main,
+  staticFindings, ratchetFindings, evaluateFileResult, resumeReportValid, resumeFingerprint, invariantBatchSize, canSplitNativeBatch, parseRunArg, main,
 };

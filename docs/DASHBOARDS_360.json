@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-08-28T17:19:33.812Z",
+  "generatedAt": "2026-12-23T21:08:13.879Z",
   "summary": {
-    "modules": 41,
-    "routes": 30,
-    "apiMethodsExported": 100,
-    "apiMethodsCalled": 98,
+    "modules": 35,
+    "routes": 26,
+    "apiMethodsExported": 87,
+    "apiMethodsCalled": 85,
     "orphanRoutes": 0,
     "deadApiMethods": 0,
     "missingApiMethods": 0,
@@ -196,28 +196,6 @@
       "rawFetchCount": 0
     },
     {
-      "file": "product-card-model.admin.js",
-      "id": "product-card-model.admin",
-      "hasHeader": true,
-      "isLite": false,
-      "role": "admin-product-card-view-model",
-      "domain": "admin-dashboard",
-      "layer": "view-model",
-      "criticality": "medium",
-      "owner": null,
-      "doctrine": [
-        "none"
-      ],
-      "depends": [
-        "none"
-      ],
-      "usedBy": [
-        "views/ProductsView.js"
-      ],
-      "apiCalls": [],
-      "rawFetchCount": 0
-    },
-    {
       "file": "utils.js",
       "id": "utils",
       "hasHeader": true,
@@ -298,52 +276,6 @@
         "resolveSignal",
         "generateSignals"
       ],
-      "rawFetchCount": 0
-    },
-    {
-      "file": "views/CatalogApprovalView.js",
-      "id": "CatalogApprovalView",
-      "hasHeader": true,
-      "isLite": false,
-      "role": "admin-catalog-approval-view",
-      "domain": "admin-dashboard",
-      "layer": "ui-page",
-      "criticality": "high",
-      "owner": null,
-      "doctrine": [
-        "kmc_api_only"
-      ],
-      "depends": [
-        "utils.js"
-      ],
-      "usedBy": [
-        "none"
-      ],
-      "apiCalls": [],
-      "rawFetchCount": 0
-    },
-    {
-      "file": "views/CategoriesView.js",
-      "id": "CategoriesView",
-      "hasHeader": true,
-      "isLite": false,
-      "role": "admin-categories-view",
-      "domain": "admin-dashboard",
-      "layer": "ui-page",
-      "criticality": "medium",
-      "owner": null,
-      "doctrine": [
-        "kmc_api_only"
-      ],
-      "depends": [
-        "api-client.js",
-        "filters-store.js",
-        "utils.js"
-      ],
-      "usedBy": [
-        "none"
-      ],
-      "apiCalls": [],
       "rawFetchCount": 0
     },
     {
@@ -429,7 +361,9 @@
         "getCosting",
         "getCostingOrders",
         "getCostingProducts",
-        "getCostingRelais"
+        "getCostingRelais",
+        "getMarkets",
+        "getMarginSteering"
       ],
       "rawFetchCount": 0
     },
@@ -543,7 +477,6 @@
       "apiCalls": [
         "getPipeline",
         "getParcels",
-        "hubMarkOrdered",
         "hubShip",
         "autoDistribute",
         "getDistribution",
@@ -608,6 +541,36 @@
         "getInvoices",
         "getCashReconciliation",
         "getCashUncollected"
+      ],
+      "rawFetchCount": 0
+    },
+    {
+      "file": "views/MarketsView.js",
+      "id": "MarketsView",
+      "hasHeader": true,
+      "isLite": false,
+      "role": "admin-markets-control-plane-view",
+      "domain": "admin-dashboard",
+      "layer": "ui-page",
+      "criticality": "high",
+      "owner": null,
+      "doctrine": [
+        "ui_never_authority",
+        "provisioning_before_activation"
+      ],
+      "depends": [
+        "api-client.js"
+      ],
+      "usedBy": [
+        "admin SPA /admin/markets"
+      ],
+      "apiCalls": [
+        "getMarketControlPlane",
+        "updateMarketStorefront",
+        "setMarketLifecycle",
+        "getMarkets",
+        "getMarketCentralAuthority",
+        "provisionMarket"
       ],
       "rawFetchCount": 0
     },
@@ -803,28 +766,31 @@
       "rawFetchCount": 0
     },
     {
-      "file": "views/ProductsView.js",
-      "id": "ProductsView",
+      "file": "views/ProvidersView.js",
+      "id": "ProvidersView",
       "hasHeader": true,
       "isLite": false,
-      "role": "admin-products-view",
+      "role": "admin-provider-control-center",
       "domain": "admin-dashboard",
       "layer": "ui-page",
-      "criticality": "medium",
+      "criticality": "high",
       "owner": null,
       "doctrine": [
-        "kmc_api_only"
+        "provider_capabilities_are_backend_authority",
+        "provider_runtime_certification_is_backend_truth",
+        "source_autopilot_is_explicit_operator_authority"
       ],
       "depends": [
-        "api-client.js",
-        "filters-store.js",
-        "utils.js",
-        "product-card-model.admin.js"
+        "api-client.js"
       ],
       "usedBy": [
-        "none"
+        "public/dashboards/admin/js/app.js"
       ],
-      "apiCalls": [],
+      "apiCalls": [
+        "getSourcingWorkspace",
+        "setSourcingSourceCapability",
+        "setSourcingSourceAutopilot"
+      ],
       "rawFetchCount": 0
     },
     {
@@ -890,63 +856,6 @@
       "rawFetchCount": 0
     },
     {
-      "file": "views/SettingsView.js",
-      "id": "SettingsView",
-      "hasHeader": true,
-      "isLite": false,
-      "role": "admin-settings-view",
-      "domain": "admin-dashboard",
-      "layer": "ui-page",
-      "criticality": "medium",
-      "owner": null,
-      "doctrine": [
-        "kmc_api_only"
-      ],
-      "depends": [
-        "api-client.js",
-        "filters-store.js",
-        "utils.js"
-      ],
-      "usedBy": [
-        "none"
-      ],
-      "apiCalls": [
-        "getSettingRule",
-        "patchSettingRule",
-        "getSettings",
-        "resetSettingRule",
-        "putSettingsTaxes",
-        "putSettingsDims",
-        "getSettingsTaxes",
-        "getSettingsDims",
-        "getSettingsAudit"
-      ],
-      "rawFetchCount": 0
-    },
-    {
-      "file": "views/SettingsViewLot1aGuard.js",
-      "id": "SettingsViewLot1aGuard",
-      "hasHeader": true,
-      "isLite": false,
-      "role": "admin-settings-lot1a-retired-editors-guard",
-      "domain": "admin-dashboard",
-      "layer": "ui-page",
-      "criticality": "medium",
-      "owner": null,
-      "doctrine": [
-        "kmc_api_only",
-        "retired_settings_fail_closed"
-      ],
-      "depends": [
-        "SettingsView.js"
-      ],
-      "usedBy": [
-        "admin dashboard bootstrap"
-      ],
-      "apiCalls": [],
-      "rawFetchCount": 0
-    },
-    {
       "file": "views/SharedCartsView.js",
       "id": "SharedCartsView",
       "hasHeader": true,
@@ -1003,69 +912,6 @@
         "simStop",
         "simCleanup",
         "simJournal"
-      ],
-      "rawFetchCount": 0
-    },
-    {
-      "file": "views/SourcingScannerView.js",
-      "id": "SourcingScannerView",
-      "hasHeader": true,
-      "isLite": false,
-      "role": "admin-sourcing-scanner-view",
-      "domain": "admin-dashboard",
-      "layer": "ui-page",
-      "criticality": "medium",
-      "owner": null,
-      "doctrine": [
-        "kmc_api_only"
-      ],
-      "depends": [
-        "api-client.js",
-        "filters-store.js",
-        "utils.js"
-      ],
-      "usedBy": [
-        "none"
-      ],
-      "apiCalls": [
-        "getSourcingCatalogs",
-        "getSourcingCandidates",
-        "getCustomsCategories",
-        "importSourcingCatalog",
-        "getSourcingCandidate",
-        "updateSourcingCandidate",
-        "scanSourcingCandidate",
-        "importSourcingProduct",
-        "watchlistSourcingCandidate",
-        "rejectSourcingCandidate"
-      ],
-      "rawFetchCount": 0
-    },
-    {
-      "file": "views/SourcingView.js",
-      "id": "SourcingView",
-      "hasHeader": true,
-      "isLite": false,
-      "role": "admin-sourcing-view",
-      "domain": "admin-dashboard",
-      "layer": "ui-page",
-      "criticality": "medium",
-      "owner": null,
-      "doctrine": [
-        "kmc_api_only"
-      ],
-      "depends": [
-        "api-client.js",
-        "filters-store.js",
-        "utils.js"
-      ],
-      "usedBy": [
-        "none"
-      ],
-      "apiCalls": [
-        "getSourcingSynthesis",
-        "getSourcingAnalysis",
-        "updateSourcingProduct"
       ],
       "rawFetchCount": 0
     },
@@ -1185,17 +1031,8 @@
       "roles": null
     },
     {
-      "path": "/admin/sourcing",
-      "view": "SourcingView",
-      "shell": "ct",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "path": "/admin/sourcing-scanner",
-      "view": "SourcingScannerView",
+      "path": "/admin/providers",
+      "view": "ProvidersView",
       "shell": "ct",
       "roles": [
         "admin",
@@ -1238,30 +1075,6 @@
         "admin",
         "sourcing",
         "finance"
-      ]
-    },
-    {
-      "path": "/admin/categories",
-      "view": "CategoriesView",
-      "shell": "ct",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "path": "/admin/products",
-      "view": "ProductsView",
-      "shell": "ct",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "path": "/admin/catalog-approval",
-      "view": "CatalogApprovalView",
-      "shell": "ct",
-      "roles": [
-        "admin"
       ]
     },
     {
@@ -1342,8 +1155,8 @@
       ]
     },
     {
-      "path": "/admin/settings",
-      "view": "SettingsView",
+      "path": "/admin/markets",
+      "view": "MarketsView",
       "shell": "bo",
       "roles": [
         "admin"
@@ -1549,6 +1362,24 @@
       "contractStatus": "PROVEN"
     },
     {
+      "view": "CostingView",
+      "method": "getMarkets",
+      "defined": true,
+      "route": null,
+      "httpMethod": "GET",
+      "dynamic": false,
+      "contractStatus": "UNRESOLVED"
+    },
+    {
+      "view": "CostingView",
+      "method": "getMarginSteering",
+      "defined": true,
+      "route": "/api/admin/costing/products/margin-steering",
+      "httpMethod": "GET",
+      "dynamic": false,
+      "contractStatus": "PROVEN"
+    },
+    {
       "view": "CustomsView",
       "method": "getCustomsShipments",
       "defined": true,
@@ -1662,15 +1493,6 @@
       "defined": true,
       "route": "/api/v2/parcels",
       "httpMethod": "GET",
-      "dynamic": false,
-      "contractStatus": "PROVEN"
-    },
-    {
-      "view": "HubRelaisView",
-      "method": "hubMarkOrdered",
-      "defined": true,
-      "route": "/api/hub/orders/mark-ordered",
-      "httpMethod": "POST",
       "dynamic": false,
       "contractStatus": "PROVEN"
     },
@@ -1801,6 +1623,60 @@
       "contractStatus": "PROVEN"
     },
     {
+      "view": "MarketsView",
+      "method": "getMarketControlPlane",
+      "defined": true,
+      "route": null,
+      "httpMethod": "GET",
+      "dynamic": false,
+      "contractStatus": "UNRESOLVED"
+    },
+    {
+      "view": "MarketsView",
+      "method": "updateMarketStorefront",
+      "defined": true,
+      "route": null,
+      "httpMethod": "PUT",
+      "dynamic": false,
+      "contractStatus": "UNRESOLVED"
+    },
+    {
+      "view": "MarketsView",
+      "method": "setMarketLifecycle",
+      "defined": true,
+      "route": null,
+      "httpMethod": "POST",
+      "dynamic": false,
+      "contractStatus": "UNRESOLVED"
+    },
+    {
+      "view": "MarketsView",
+      "method": "getMarkets",
+      "defined": true,
+      "route": null,
+      "httpMethod": "GET",
+      "dynamic": false,
+      "contractStatus": "UNRESOLVED"
+    },
+    {
+      "view": "MarketsView",
+      "method": "getMarketCentralAuthority",
+      "defined": true,
+      "route": null,
+      "httpMethod": "GET",
+      "dynamic": false,
+      "contractStatus": "UNRESOLVED"
+    },
+    {
+      "view": "MarketsView",
+      "method": "provisionMarket",
+      "defined": true,
+      "route": null,
+      "httpMethod": "POST",
+      "dynamic": false,
+      "contractStatus": "UNRESOLVED"
+    },
+    {
       "view": "OrdersLogisticsView",
       "method": "getLogistics",
       "defined": true,
@@ -1918,6 +1794,33 @@
       "contractStatus": "PROVEN"
     },
     {
+      "view": "ProvidersView",
+      "method": "getSourcingWorkspace",
+      "defined": true,
+      "route": "/api/admin/workspaces/sourcing",
+      "httpMethod": "GET",
+      "dynamic": false,
+      "contractStatus": "PROVEN"
+    },
+    {
+      "view": "ProvidersView",
+      "method": "setSourcingSourceCapability",
+      "defined": true,
+      "route": "/api/admin/workspaces/sourcing/sources",
+      "httpMethod": "POST",
+      "dynamic": true,
+      "contractStatus": "DYNAMIC"
+    },
+    {
+      "view": "ProvidersView",
+      "method": "setSourcingSourceAutopilot",
+      "defined": true,
+      "route": "/api/admin/workspaces/sourcing/sources",
+      "httpMethod": "GET",
+      "dynamic": true,
+      "contractStatus": "DYNAMIC"
+    },
+    {
       "view": "SalesView",
       "method": "getSales",
       "defined": true,
@@ -1997,87 +1900,6 @@
       "httpMethod": "GET",
       "dynamic": false,
       "contractStatus": "PROVEN"
-    },
-    {
-      "view": "SettingsView",
-      "method": "getSettingRule",
-      "defined": true,
-      "route": null,
-      "httpMethod": "GET",
-      "dynamic": false,
-      "contractStatus": "UNRESOLVED"
-    },
-    {
-      "view": "SettingsView",
-      "method": "patchSettingRule",
-      "defined": true,
-      "route": null,
-      "httpMethod": "PATCH",
-      "dynamic": false,
-      "contractStatus": "UNRESOLVED"
-    },
-    {
-      "view": "SettingsView",
-      "method": "getSettings",
-      "defined": true,
-      "route": null,
-      "httpMethod": "GET",
-      "dynamic": false,
-      "contractStatus": "UNRESOLVED"
-    },
-    {
-      "view": "SettingsView",
-      "method": "resetSettingRule",
-      "defined": true,
-      "route": null,
-      "httpMethod": "POST",
-      "dynamic": false,
-      "contractStatus": "UNRESOLVED"
-    },
-    {
-      "view": "SettingsView",
-      "method": "putSettingsTaxes",
-      "defined": true,
-      "route": null,
-      "httpMethod": "PUT",
-      "dynamic": false,
-      "contractStatus": "UNRESOLVED"
-    },
-    {
-      "view": "SettingsView",
-      "method": "putSettingsDims",
-      "defined": true,
-      "route": null,
-      "httpMethod": "PUT",
-      "dynamic": false,
-      "contractStatus": "UNRESOLVED"
-    },
-    {
-      "view": "SettingsView",
-      "method": "getSettingsTaxes",
-      "defined": true,
-      "route": null,
-      "httpMethod": "GET",
-      "dynamic": false,
-      "contractStatus": "UNRESOLVED"
-    },
-    {
-      "view": "SettingsView",
-      "method": "getSettingsDims",
-      "defined": true,
-      "route": null,
-      "httpMethod": "GET",
-      "dynamic": false,
-      "contractStatus": "UNRESOLVED"
-    },
-    {
-      "view": "SettingsView",
-      "method": "getSettingsAudit",
-      "defined": true,
-      "route": null,
-      "httpMethod": "GET",
-      "dynamic": false,
-      "contractStatus": "UNRESOLVED"
     },
     {
       "view": "SharedCartsView",
@@ -2170,123 +1992,6 @@
       "contractStatus": "UNRESOLVED"
     },
     {
-      "view": "SourcingScannerView",
-      "method": "getSourcingCatalogs",
-      "defined": true,
-      "route": "/api/admin/sourcing/catalogs",
-      "httpMethod": "GET",
-      "dynamic": false,
-      "contractStatus": "PROVEN"
-    },
-    {
-      "view": "SourcingScannerView",
-      "method": "getSourcingCandidates",
-      "defined": true,
-      "route": "/api/admin/sourcing/candidates",
-      "httpMethod": "GET",
-      "dynamic": false,
-      "contractStatus": "PROVEN"
-    },
-    {
-      "view": "SourcingScannerView",
-      "method": "getCustomsCategories",
-      "defined": true,
-      "route": "/api/admin/customs-categories",
-      "httpMethod": "GET",
-      "dynamic": false,
-      "contractStatus": "PROVEN"
-    },
-    {
-      "view": "SourcingScannerView",
-      "method": "importSourcingCatalog",
-      "defined": true,
-      "route": "/api/admin/sourcing/catalogs/import",
-      "httpMethod": "POST",
-      "dynamic": false,
-      "contractStatus": "PROVEN"
-    },
-    {
-      "view": "SourcingScannerView",
-      "method": "getSourcingCandidate",
-      "defined": true,
-      "route": "/api/admin/sourcing/candidates",
-      "httpMethod": "GET",
-      "dynamic": true,
-      "contractStatus": "DYNAMIC"
-    },
-    {
-      "view": "SourcingScannerView",
-      "method": "updateSourcingCandidate",
-      "defined": true,
-      "route": "/api/admin/sourcing/candidates",
-      "httpMethod": "PUT",
-      "dynamic": true,
-      "contractStatus": "DYNAMIC"
-    },
-    {
-      "view": "SourcingScannerView",
-      "method": "scanSourcingCandidate",
-      "defined": true,
-      "route": "/api/admin/sourcing/candidates",
-      "httpMethod": "POST",
-      "dynamic": true,
-      "contractStatus": "DYNAMIC"
-    },
-    {
-      "view": "SourcingScannerView",
-      "method": "importSourcingProduct",
-      "defined": true,
-      "route": "/api/admin/sourcing/candidates",
-      "httpMethod": "POST",
-      "dynamic": true,
-      "contractStatus": "DYNAMIC"
-    },
-    {
-      "view": "SourcingScannerView",
-      "method": "watchlistSourcingCandidate",
-      "defined": true,
-      "route": "/api/admin/sourcing/candidates",
-      "httpMethod": "POST",
-      "dynamic": true,
-      "contractStatus": "DYNAMIC"
-    },
-    {
-      "view": "SourcingScannerView",
-      "method": "rejectSourcingCandidate",
-      "defined": true,
-      "route": "/api/admin/sourcing/candidates",
-      "httpMethod": "POST",
-      "dynamic": true,
-      "contractStatus": "DYNAMIC"
-    },
-    {
-      "view": "SourcingView",
-      "method": "getSourcingSynthesis",
-      "defined": true,
-      "route": "/api/admin/sourcing/synthesis",
-      "httpMethod": "GET",
-      "dynamic": false,
-      "contractStatus": "PROVEN"
-    },
-    {
-      "view": "SourcingView",
-      "method": "getSourcingAnalysis",
-      "defined": true,
-      "route": "/api/admin/sourcing/analysis",
-      "httpMethod": "GET",
-      "dynamic": false,
-      "contractStatus": "PROVEN"
-    },
-    {
-      "view": "SourcingView",
-      "method": "updateSourcingProduct",
-      "defined": true,
-      "route": "/api/admin/sourcing/products",
-      "httpMethod": "PUT",
-      "dynamic": true,
-      "contractStatus": "DYNAMIC"
-    },
-    {
       "view": "SuppliersView",
       "method": "getPartners",
       "defined": true,
@@ -2369,8 +2074,8 @@
     }
   ],
   "headerCoverage": {
-    "total": 41,
-    "full": 41,
+    "total": 35,
+    "full": 35,
     "lite": 0,
     "missing": 0
   },
@@ -2386,44 +2091,36 @@
     "unresolvedRoutes": [
       "expireSharedCart",
       "extendSharedCart",
-      "getSettingRule",
-      "getSettings",
-      "getSettingsAudit",
-      "getSettingsDims",
-      "getSettingsTaxes",
+      "getMarketCentralAuthority",
+      "getMarketControlPlane",
+      "getMarkets",
       "getSharedCart",
       "getSharedCarts",
       "getUnsoldStats",
       "noteSharedCart",
-      "patchSettingRule",
-      "putSettingsDims",
-      "putSettingsTaxes",
-      "resetSettingRule",
+      "provisionMarket",
+      "setMarketLifecycle",
       "simCleanup",
       "simJournal",
       "simStart",
       "simStatus",
-      "simStop"
+      "simStop",
+      "updateMarketStorefront"
     ],
     "dynamicRoutes": [
       "acknowledgeSignal (préfixe: POST /api/admin/signals/…)",
       "deletePartner (préfixe: DELETE /api/admin/partners/…)",
       "deletePricingCompetitor (préfixe: DELETE /api/pricing/strategy/competitors/…)",
       "getCustomsShipment (préfixe: GET /api/admin/customs-shipments/…)",
-      "getSourcingCandidate (préfixe: GET /api/admin/sourcing/candidates/…)",
       "hubShip (préfixe: POST /api/v2/parcels/…)",
-      "importSourcingProduct (préfixe: POST /api/admin/sourcing/candidates/…)",
-      "rejectSourcingCandidate (préfixe: POST /api/admin/sourcing/candidates/…)",
       "relaisCollect (préfixe: POST /api/v2/parcels/…)",
       "relaisConfirmCash (préfixe: POST /api/v2/orders/…)",
       "relaisReceive (préfixe: POST /api/v2/parcels/…)",
       "resolveSignal (préfixe: POST /api/admin/signals/…)",
-      "scanSourcingCandidate (préfixe: POST /api/admin/sourcing/candidates/…)",
+      "setSourcingSourceAutopilot (préfixe: GET /api/admin/workspaces/sourcing/sources/…)",
+      "setSourcingSourceCapability (préfixe: POST /api/admin/workspaces/sourcing/sources/…)",
       "snoozeSignal (préfixe: POST /api/admin/signals/…)",
-      "updatePartner (préfixe: PUT /api/admin/partners/…)",
-      "updateSourcingCandidate (préfixe: PUT /api/admin/sourcing/candidates/…)",
-      "updateSourcingProduct (préfixe: PUT /api/admin/sourcing/products/…)",
-      "watchlistSourcingCandidate (préfixe: POST /api/admin/sourcing/candidates/…)"
+      "updatePartner (préfixe: PUT /api/admin/partners/…)"
     ]
   },
   "byDomain": {
@@ -2436,12 +2133,9 @@
       "components/KpiCard.js",
       "components/UI.js",
       "filters-store.js",
-      "product-card-model.admin.js",
       "utils.js",
       "views/AccountingView.js",
       "views/ActionCenterView.js",
-      "views/CatalogApprovalView.js",
-      "views/CategoriesView.js",
       "views/ClientsView.js",
       "views/ControlTowerView.js",
       "views/CostingView.js",
@@ -2451,6 +2145,7 @@
       "views/HubRelaisView.js",
       "views/InventoryView.js",
       "views/InvoicesView.js",
+      "views/MarketsView.js",
       "views/OrdersLogisticsView.js",
       "views/PilotageFinView.js",
       "views/PilotageView.js",
@@ -2458,15 +2153,11 @@
       "views/PricingView.js",
       "views/PricingWorkshopView.js",
       "views/ProblemsView.js",
-      "views/ProductsView.js",
+      "views/ProvidersView.js",
       "views/SalesView.js",
       "views/SanteView.js",
-      "views/SettingsView.js",
-      "views/SettingsViewLot1aGuard.js",
       "views/SharedCartsView.js",
       "views/SimulatorView.js",
-      "views/SourcingScannerView.js",
-      "views/SourcingView.js",
       "views/SuppliersView.js",
       "views/TransitaireView.js"
     ]

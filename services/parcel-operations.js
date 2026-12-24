@@ -6,10 +6,11 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db, services/notification-service.js, services/order-item-availability-service.js, services/order-status-machine.js, services/parcel-guards.js, services/parcel-service.js, services/parcel-transition-guard.js, services/refund-service.js, services/stripe-refund-authority.js, utils/alerts.js, utils/logger.js, utils/reference.js, utils/rules.js
+ * @depends       db, services/parcel-item-mutation-service.js, services/notification-service.js, services/order-item-availability-service.js, services/order-status-machine.js, services/parcel-guards.js, services/parcel-service.js, services/parcel-transition-guard.js, services/refund-service.js, services/stripe-refund-authority.js, utils/alerts.js, utils/logger.js, utils/reference.js, utils/rules.js
  * @used-by       routes/orders/parcels.js
  * @db-read       refund_execution_intents, order_items, orders, parcel_items, parcels, products, relais, users
- * @db-write      parcel_items, parcels
+ * @db-write      parcels
+ * @db-write-via:parcel-item-mutation-service parcel_items
  * @db-write-via:order-item-availability-service order_items
  * @db-write-via:order-status-machine order_status_history
  * @db-write-via:product-admin-service products
@@ -67,6 +68,7 @@ const {
   checkParcelCancellable,
   validateParcelTransition,
 } = require('./parcel-guards');
+const { insertNewParcelLine, releaseCancelledMemberships } = require('./parcel-item-mutation-service');
 const { assertParcelTransitionAllowed } = require('./parcel-transition-guard');
 
 const log = require('../utils/logger').child({ module: 'parcel-operations' });
@@ -217,15 +219,14 @@ async function partialShip(orderId, body, user) {
       [psId, orderId, psRef, order.relais_id, user.id, notes || null]
     );
 
+    await releaseCancelledMemberships(client, { orderItemIds: [...availItemIds], toParcelId: psId, actorId: user.id });
     const psItems = [];
     for (const ai of available_items) {
       const original = allItems.find(oi => oi.id === ai.order_item_id);
       const piId     = crypto.randomUUID();
-      await client.query(
-        `INSERT INTO parcel_items (id, parcel_id, order_item_id, product_id, quantity)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [piId, psId, ai.order_item_id, original.product_id, ai.quantity]
-      );
+      await insertNewParcelLine(client, {
+        id: piId, parcelId: psId, orderItemId: ai.order_item_id, productId: original.product_id, quantity: ai.quantity,
+      });
       psItems.push({
         id:            piId,
         order_item_id: ai.order_item_id,
@@ -243,17 +244,8 @@ async function partialShip(orderId, body, user) {
 
     // ── 7b. Créer le colis « backorder » pour les articles restants ────────
     const backorderItems = allItems.filter(oi => !availItemIds.has(oi.id));
-    const partialBackorders = available_items
-      .filter(ai => {
-        const orig = allItems.find(oi => oi.id === ai.order_item_id);
-        return orig && ai.quantity < orig.quantity;
-      })
-      .map(ai => {
-        const orig = allItems.find(oi => oi.id === ai.order_item_id);
-        return { ...orig, quantity: orig.quantity - ai.quantity, _isPartial: true };
-      });
-
-    const allBackorderItems = [...backorderItems, ...partialBackorders];
+    // Une ligne n'est jamais coupée entre deux colis (validateSplitItems, unique_order_item_per_parcel).
+    const allBackorderItems = backorderItems;
 
     let boId  = null;
     let boRef = null;
@@ -270,13 +262,12 @@ async function partialShip(orderId, body, user) {
         [boId, orderId, boRef, order.relais_id, user.id, backorderMaxDays]
       );
 
+      await releaseCancelledMemberships(client, { orderItemIds: allBackorderItems.map(i => i.id), toParcelId: boId, actorId: user.id });
       for (const boi of allBackorderItems) {
         const piId = crypto.randomUUID();
-        await client.query(
-          `INSERT INTO parcel_items (id, parcel_id, order_item_id, product_id, quantity)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [piId, boId, boi.id, boi.product_id, boi.quantity]
-        );
+        await insertNewParcelLine(client, {
+        id: piId, parcelId: boId, orderItemId: boi.id, productId: boi.product_id, quantity: boi.quantity,
+      });
         boItems.push({
           id:            piId,
           order_item_id: boi.id,
@@ -285,13 +276,7 @@ async function partialShip(orderId, body, user) {
           price_kmf:     boi.price_kmf,
         });
 
-        if (!boi._isPartial) {
-          await setOrderItemAvailabilityStatus(
-            client,
-            boi.id,
-            'backorder'
-          );
-        }
+        await setOrderItemAvailabilityStatus(client, boi.id, 'backorder');
       }
     }
 
@@ -526,7 +511,7 @@ async function cancelBackorder(orderId, body, user) {
     // Régression directe sinon : restauration backorder d'un produit SKU
     // retomberait sur products.stock au lieu de product_skus.
     const { rows: boItems } = await client.query(
-      `SELECT pi.*, oi.price_kmf, oi.variant_combo, oi.sku_id, oi.procure_on_order, p.name AS product_name, p.has_variants, p.inventory_model
+      `SELECT pi.*, oi.price_kmf, oi.variant_combo, oi.sku_id, oi.procure_on_order, oi.fulfillment_source, p.name AS product_name, p.has_variants, p.inventory_model
        FROM parcel_items pi
        JOIN products p ON p.id = pi.product_id
        JOIN order_items oi ON oi.id = pi.order_item_id
@@ -544,7 +529,7 @@ async function cancelBackorder(orderId, body, user) {
     });
 
     // Restaurer le stock (I-06, via product-admin-service)
-    await adjustStock(client, boItems.filter(item => item.procure_on_order !== true), 'increment');
+    await adjustStock(client, boItems.filter(item => item.procure_on_order !== true && item.fulfillment_source !== 'LOCAL_STOCK'), 'increment');
 
     // Stripe : réserve durablement dans CETTE transaction, en même temps que
     // l'annulation du colis et la restauration stock. Aucun POST PSP sous verrou.

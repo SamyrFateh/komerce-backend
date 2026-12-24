@@ -7,7 +7,8 @@
  * @inputs        authenticated_session, sourcing_global_grant, business_references, action_payloads
  * @outputs       global_sourcing_projection, sourcing_action_results, source_autopilot_switch_results, source_registry_results
  * @depends       services/sourcing-human-supplier-qualification.js, services/sourcing-human-supplier-qualification-read.js, middleware/auth.js, middleware/require-sourcing-global-authority.js, services/import-runtime-runs.js, services/import-lot-registry.js, services/sourcing-workspace.js, services/sourcing-integrity-service.js, services/sourcing-catalog-change-observation.js
- * @used-by       bootstrap/api-routes.js, canonical sourcing workspace
+ * @used-by       bootstrap/api-routes.js
+ * @used-by-note  canonical sourcing workspace
  * @db-read       none
  * @db-write      none
  * @db-txn        delegated_to_sourcing_workspace_service
@@ -471,16 +472,21 @@ router.post('/suppliers/:partnerRef/activate', async (req, res, next) => {
 
 
 const offerContinuity=require('../services/sourcing-qualified-continuity-write');
+const globalTasks=require('../services/global-task-leases');
+const taskDb=require('../db');
+function offerTaskInput(req){return {actor:req.user,productRef:req.params.productRef,sku:req.params.sku,token:req.get('X-Hub-Task-Session'),operation:req.body?.operation};}
+router.get('/offer-continuity/:productRef/:sku/task-lease',async(req,res,next)=>{try{res.set('Cache-Control','private, no-store');res.json(await globalTasks.read(taskDb,globalTasks.offerScope,offerTaskInput(req)));}catch(e){handleError(e,res,next);}});
+router.post('/offer-continuity/:productRef/:sku/task-lease',async(req,res,next)=>{try{res.set('Cache-Control','private, no-store');res.json(await globalTasks.change(taskDb,globalTasks.offerScope,offerTaskInput(req)));}catch(e){handleError(e,res,next);}});
 router.get('/offer-continuity/:productRef/:sku', async(req,res,next)=>{
  try {res.set('Cache-Control','private, no-store');res.json(await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'review',actor:req.user}));}
  catch(e){handleError(e,res,next);}
 });
 router.post('/offer-continuity/:productRef/:sku/policy', async(req,res,next)=>{
- try {sendAction(res,'configure_offer_continuity_policy',await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'policy',body:req.body,actor:req.user}));}
+ try {sendAction(res,'configure_offer_continuity_policy',await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'policy',body:req.body,actor:req.user,taskLeaseToken:req.get('X-Hub-Task-Session')}));}
  catch(e){handleError(e,res,next);}
 });
 router.post('/offer-continuity/:productRef/:sku/approve', async(req,res,next)=>{
- try {sendAction(res,'approve_supplier_offer',await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'approve',body:req.body,actor:req.user}));}
+ try {sendAction(res,'approve_supplier_offer',await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'approve',body:req.body,actor:req.user,taskLeaseToken:req.get('X-Hub-Task-Session')}));}
  catch(e){handleError(e,res,next);}
 });
 

@@ -48,13 +48,13 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 
 | Objet | Compte | Note |
 |---|---|---|
-| Tables | 278 | Vérifié sur le dump live Railway. |
+| Tables | 281 | Vérifié sur le dump live Railway. |
 | Vues | 21 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 578 | Performance + contraintes uniques |
-| Foreign keys | 603 | Cohérence relationnelle |
-| Fonctions | 179 | Fonctions présentes dans le dump live Railway. |
-| Triggers | 250 | Triggers présents dans le dump live Railway. |
+| Index | 581 | Performance + contraintes uniques |
+| Foreign keys | 612 | Cohérence relationnelle |
+| Fonctions | 180 | Fonctions présentes dans le dump live Railway. |
+| Triggers | 251 | Triggers présents dans le dump live Railway. |
 | Extensions | `pgcrypto`, `uuid-ossp` | UUID + chiffrement |
 
 ---
@@ -1158,3 +1158,26 @@ Colonnes ajoutées (intended_migration_schema, nullables) : `international_shipm
 
 
 Migration additive : appliquer avant activation des lecteurs/écrivains de continuité. Vérifier les objets sur le dump live avant promotion ; aucune donnée historique requalifiée par la migration. Pour un rollback applicatif, conserver ces preuves et tables, sans DROP automatique.
+
+
+### Restitution explicite du stock local (migration 477)
+
+`local_stock_allocations.restored_at` (timestamptz nullable) trace la restitution d'une allocation déjà consommée lors d'une annulation commerciale antérieure à la preuve physique. Pas de backfill : `consumed_at` reste la preuve historique. La contrainte impose `consumed_at IS NOT NULL`, `released_at IS NULL` et un horodatage de restitution au moins égal à celui de consommation.
+
+<!-- schema-pending: hub_task_leases, hub_task_lease_events (migrations 499, 501–503, intended_migration_schema ; présence live à vérifier) -->
+### Réservations de tâches opérationnelles (499, 501–503)
+
+`hub_task_leases` coordonne les dossiers par `(market_id, task_kind, resource_key)`, identité de l'acteur et de la session, `acquired_at` et `expires_at`. Clé UNIQUE NULLS NOT DISTINCT à partir de 503 ; marché nul uniquement pour les ressources globales `finance_payment` et `sourcing_supplier`. Les autres tâches (achat, réception, étiquettes, packing, expédition, réception/cash/SAV relais) exigent un marché. FKs vers marchés et utilisateurs, index d'expiration. Une réservation n'est ni autorité métier ni preuve physique.
+
+`hub_task_lease_events` journalise `claim`, `release`, `takeover` avec ressource, acteur, précédent acteur éventuel et horodatage ; même règle de périmètre global à partir de 503. Aucun mouvement métier ajouté par ces migrations.
+<!-- /schema-pending -->
+
+### Attestations de politique économique (migration 506)
+
+`pricing_market_decision_policy_events.eco_attestations` (jsonb nullable, objet si non nul) contient les validations versionnées du diagnostic ECO.03–ECO.07. Les événements historiques restent nuls et ne sont pas réécrits.
+
+<!-- schema-pending: market_eco_step_validations (migration 507, intended_migration_schema ; présence live à vérifier) -->
+### Validations préparatoires ECO (migration 507)
+
+`market_eco_step_validations` : identifiant UUID, marché, étape (`charges`, `coefficient`, `floor`, `margin`, `simulation`), justification, référence probante, observations serveur JSON, auteur et date. FKs marchés/utilisateurs RESTRICT, index par marché/étape/date, déclencheur interdisant UPDATE et DELETE. Journal append-only distinct de l'approbation ECO.08.
+<!-- /schema-pending -->

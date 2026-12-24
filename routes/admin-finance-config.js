@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/fx-observation-service.js, services/*
+ * @depends       db.js, middleware/auth.js, services/fx-observation-service.js, services/loyalty-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       finance_config
  * @db-write      finance_config, fx_rate_observations

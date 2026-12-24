@@ -163,7 +163,10 @@
       "supplier_oauth_connections",
       "supplier_offer_continuity_approvals",
       "supplier_offer_continuity_policies",
-      "suppliers"
+      "suppliers",
+      "hub_task_leases",
+      "hub_task_lease_events",
+      "market_eco_step_validations"
     ],
     "delete_all": [
       "alerts",

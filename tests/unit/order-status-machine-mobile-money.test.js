@@ -16,6 +16,7 @@ jest.mock('../../services/product-admin-service', () => ({
 }));
 
 jest.mock('../../services/client-notification-service', () => ({
+  reconcileOrderMilestonesForUser: jest.fn(),
   emitOrderMilestone: jest.fn(),
   resolveOrderMilestones: jest.fn(),
 }));
