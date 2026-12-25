@@ -90,6 +90,13 @@ describe('certification et transport', () => {
 });
 
 describe('invalidation de la reprise des gates', () => {
+  let previousCI;
+  beforeEach(() => { previousCI = process.env.CI; delete process.env.CI; });
+  afterEach(() => { if (previousCI === undefined) delete process.env.CI; else process.env.CI = previousCI; });
+  test('reprise interdite en CI', () => {
+    process.env.CI = 'true';
+    expect(q.openResume(root, { derived: [] })).toBeNull();
+  });
   const step = { label: 'Docs history', file: 'node', argv: ['x'] };
   const settle = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2100);
   const lookup = (day = '2026-01-01', baseSha = 'b') => {
