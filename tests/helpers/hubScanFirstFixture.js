@@ -92,4 +92,10 @@ const labelsOf = async (poId) => (await q(
   `SELECT l.*, pl.product_sku_id, oi.order_id FROM hub_scan_labels l JOIN purchase_lines pl ON pl.id=l.purchase_line_id JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id
     WHERE pl.purchase_order_id=$1 ORDER BY o.confirmed_at, pl.id, l.unit_number`, [poId])).rows;
 
-module.exports = { seedPurchaseOrder, openBox, labelsOf, q };
+// Les vagues et curseurs V2 référencent les relais (RESTRICT) : laissés en place, ils bloqueraient les suites suivantes sur la même base.
+async function dropFixtures() {
+  require('./e2eDbKit').assertTestDatabase(process.env.DATABASE_URL);
+  await q('TRUNCATE order_delivery_waves, order_reference_v2_cursors, hub_sort_lanes CASCADE');
+}
+
+module.exports = { dropFixtures, seedPurchaseOrder, openBox, labelsOf, q };

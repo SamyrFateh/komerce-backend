@@ -18,7 +18,7 @@ if (!process.env.DATABASE_URL) {
   const supervision = require('../../services/hub-station-supervision');
   const labels = require('../../services/hub-opaque-labels');
   const { createUser } = require('./test-harness/seed-helpers');
-  const { seedPurchaseOrder, openBox, labelsOf, q } = require('../helpers/hubScanFirstFixture');
+  const { dropFixtures, seedPurchaseOrder, openBox, labelsOf, q } = require('../helpers/hubScanFirstFixture');
 
   let admin; let agent; let marketIds;
   const tx = (work) => db.withTransaction(work);
@@ -41,7 +41,7 @@ if (!process.env.DATABASE_URL) {
     marketIds = (await q('SELECT id FROM markets WHERE is_active')).rows.map((r) => r.id);
   });
   beforeEach(async () => { await freeStations(); await settings({ direct_box_allowed: true, lanes_allowed: true, printer_available: true }); });
-  afterAll(async () => { await freeStations(); await db.pool.end().catch(() => {}); });
+  afterAll(async () => { await freeStations(); await dropFixtures(); await db.pool.end().catch(() => {}); });
 
   test.each(['KM', 'CM', 'CG'])('%s — nominal : identités réservées à la PO, deux scans par pièce, instruction neutre puis confirmation', async (marketCode) => {
     const po = await seedPurchaseOrder({ marketCode, clients: two, actor: admin });
