@@ -16,6 +16,7 @@ Total output lines: 292
 - **Cause prouvée (geste filmé) :** halo tactile du navigateur. La carte est cliquable, donc Android peignait tout son rectangle à chaque « + ». Le halo n'était neutralisé qu'à partir de 900 px. Ni reconstruction, ni image rechargée, ni déplacement.
 - **Correctif :** halo neutralisé sur la carte à toutes les tailles ; la carte ne se réduit plus quand on appuie sur un de ses boutons ; un ajout n'écrit plus dans les contrôles des autres cartes.
 - **Preuve locale (technique) :** écart nul sur toutes les images filmées ; 6 appuis = quantité 6 et badge 6, fiche jamais ouverte, positions stables, sur KM, CM, CG.
+- **Complément (retour propriétaire) :** toucher « Komerce » teintait tout le bandeau (halo sur le lien) et reconstruisait le catalogue dans un autre ordre. Halo retiré pour toute la boutique (`html`, propriété héritée) ; déjà en boutique, « Komerce » et l'onglet Boutique remontent en haut sans rien reconstruire.
 - **Prochaine action :** déploiement staging, puis essai du propriétaire sur Android et iPhone réels. Retour arrière : `c925878f8`, aucune migration.
 
 ## Hero canonique V44 « le trajet » — 25/12/2026 (Claude)
