@@ -393,13 +393,13 @@ function boutiqueUnitPilotStep() {
       ['pretest:unit', 'posttest:unit'].some(name => Object.hasOwn(pkg.scripts, name))) {
     throw new Error('F07: Boutique unit command or lifecycle changed');
   }
-  return nodeRun('Boutique unit tests (experimental, no cache)',
-    'public/boutique/node_modules/jest/bin/jest.js',
-    ['--config', 'public/boutique/jest.config.js', 'tests/unit', '--runInBand', '--no-cache', '--ci']);
+  return { ...nodeRun('Boutique unit tests (experimental, no cache)',
+    'node_modules/jest/bin/jest.js',
+    ['--config', 'jest.config.js', 'tests/unit', '--runInBand', '--no-cache', '--ci']), cwd: path.join(ROOT, 'public/boutique') };
 }
 function gateResumeEligible(step) {
   if (step.fn || step.pendingExit !== undefined) return false;
-  return (step.file === process.execPath && JSON.stringify(step.argv) === JSON.stringify(['public/boutique/node_modules/jest/bin/jest.js', '--config', 'public/boutique/jest.config.js', 'tests/unit', '--runInBand', '--no-cache', '--ci'])) || visualDuplicate(step) || (step.file === process.execPath && [
+  return (step.file === process.execPath && JSON.stringify(step.argv) === JSON.stringify(['node_modules/jest/bin/jest.js', '--config', 'jest.config.js', 'tests/unit', '--runInBand', '--no-cache', '--ci']) && step.cwd === path.join(ROOT, 'public/boutique')) || visualDuplicate(step) || (step.file === process.execPath && [
     ['scripts/boutique-ownership-full-check.js', '--strict'],
     ['public/boutique/scripts/check-selector-ownership.js'],
     ['public/boutique/scripts/check-runtime-css-var-ownership.js'],
@@ -407,7 +407,7 @@ function gateResumeEligible(step) {
 }
 
 function createGateResume(engine, context) {
-  const key = step => ['preflight-gate-v1', ...context, step.file, ...step.argv];
+  const key = step => ['preflight-gate-v2', ...context, step.cwd || ROOT, step.file, ...step.argv];
   return {
     lookup(step) { return gateResumeEligible(step) && !!engine.read(key(step)); },
     begin(step) { return gateResumeEligible(step) ? Date.now() : null; },
@@ -464,7 +464,7 @@ function runPlan(plan, dryRun = false, journal = null, options = {}) {
     const resumeBefore = options.resume ? options.resume.begin(step) : null;
     const visualBefore = options.deduplicate && visualComposite(step) ? visualSnapshot() : null;
     const r = cp.spawnSync(executable, argv, {
-      cwd: ROOT,
+      cwd: step.cwd || ROOT,
       stdio: 'inherit',
       env: process.env,
     });
