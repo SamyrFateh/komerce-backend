@@ -127,7 +127,7 @@ function treeState(root, derived) {
 }
 
 /** Empreinte complète. Lève une erreur explicite si une garantie manque. */
-function attest(root, dev, env = process.env, derived = []) {
+function attest(root, dev, env = process.env, derived = [], surface = null) {
   const tree = treeState(root, derived);
   const hidden = gitRun(root, ['ls-files', '-v']).split('\n').find(line => /^[a-zS]/.test(line));
   if (hidden) throw new Error(`fichier masqué à git : ${hidden.slice(2)}`);
@@ -136,7 +136,10 @@ function attest(root, dev, env = process.env, derived = []) {
   for (const rel of ignored.split('\0').filter(Boolean).sort()) ignoredContent(root, path.join(root, rel), acc);
   // Écriture trop récente (ou horloge reculée) : une seconde écriture au même instant serait invisible.
   if (acc.newest > Date.now() - RACY_MS) throw new Error('dépendances modifiées à l’instant');
-  const head = gitRun(root, ['rev-parse', 'HEAD', 'HEAD^{tree}']).trim();
+  // surface : seuls les blobs qu'il retient entrent dans l'identité (invalidation sélective).
+  const head = surface
+    ? sha(gitRun(root, ['ls-tree', '-r', '-z', 'HEAD']).split('\0').filter(l => l && surface(l.slice(l.indexOf('\t') + 1))).join('\n'))
+    : gitRun(root, ['rev-parse', 'HEAD', 'HEAD^{tree}']).trim();
   return { key: sha(JSON.stringify([VERSION, head, tree, environmentKey(root, env), acc.hash.digest('hex')])), files: acc.files };
 }
 
@@ -156,7 +159,7 @@ function prune(base, keep) {
  * isValid(report, batch) : validation stricte du rapport Jest, fournie par l'appelant.
  * Retourne null (reprise inactive, motif affiché) ou { read, write, readSplit, writeSplit, stillValid, stats }.
  */
-function openUnitResume(root, { isValid, derived = [], env = process.env, log = console.log } = {}) {
+function openUnitResume(root, { isValid, derived = [], surface = null, env = process.env, log = console.log } = {}) {
   if (env.CI || env.KOMERCE_PREFLIGHT_RESUME !== '1') return null;
   try {
     const started = Date.now();
@@ -167,7 +170,7 @@ function openUnitResume(root, { isValid, derived = [], env = process.env, log = 
     const tracked = gitRun(root, ['ls-files', '-z']).split('\0').filter(Boolean);
     let witness = sourceWitness(root, tracked);
     const tree = treeState(root, derived);
-    const { key, files } = attest(root, dev, env, derived);
+    const { key, files } = attest(root, dev, env, derived, surface);
     const dir = path.join(base, key);
     fs.mkdirSync(dir, { recursive: true });
     fs.utimesSync(dir, new Date(), new Date());
@@ -223,7 +226,12 @@ function openUnitResume(root, { isValid, derived = [], env = process.env, log = 
       },
       writeSplit(batch, at) { save('split', batch, { at }); },
       stillValid() {
-        try { return attest(root, dev, env, derived).key === key; } catch { return false; }
+        try { return attest(root, dev, env, derived, surface).key === key; } catch { return false; }
+      },
+      // Entre deux étapes seulement : une projection régénérée puis restaurée change le ctime sans
+      // changer le contenu. Le témoin n'est repris que si l'arbre est redevenu celui de l'ouverture.
+      resync() {
+        try { if (treeState(root, derived) !== tree) return false; witness = sourceWitness(root, tracked); return true; } catch { return false; }
       },
     };
   } catch (error) {

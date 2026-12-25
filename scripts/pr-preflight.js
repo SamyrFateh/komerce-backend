@@ -24,6 +24,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { classifyDiff } = require('./pr-enforcement-scope');
 const stamp = require('./lib/preflight-stamp');
+const qualification = require('./lib/local-qualification');
 
 const ROOT = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
@@ -98,6 +99,7 @@ const CI_ONLY = Object.freeze({
   'scripts/pr-governance-check.js': 'lit le corps de PR via l’API GitHub : n’existe qu’après ouverture de la PR',
   'scripts/pr-enforcement-scope.js': 'classification du diff : réutilisée en processus par le preflight (classifyDiff)',
   'scripts/ci-unit-repair-scope.js': 'optimisation CI des pushes de réparation de tests (saute les jobs lourds) : aucun gate à rejouer',
+  'scripts/ci-local-proof.js': 'admission parallèle : vérifie côté GitHub la preuve produite par la qualification locale, ne rejoue rien',
   'scripts/ci-verdict-guard.js': 'agrège les résultats de jobs CI du run (fraîcheur de tête, preuves réutilisées) : n’existe que dans le job verdict',
   'scripts/ci-gate-reuse.js': 'réutilise uniquement des preuves de jobs CI verts selon le delta entre HEAD successifs et les métadonnées GitHub Actions',
   'scripts/ci-rebase-no-impact.js': 'preuve CI de synchronisation sans impact : dépend du dernier workflow PR vert, de ses jobs et des SHA avant/après update',
@@ -558,6 +560,12 @@ function main() {
   const experimental = has('--deduplicate-local') || has('--resume-visual-local') || gatePilot;
   if (has('--deduplicate-local') && (process.env.CI || headRef !== 'HEAD' || has('--prepare'))) throw new Error('Experimental deduplication requires local HEAD qualification');
   if (has('--prepare') && (dryRun || process.env.CI || headRef !== 'HEAD')) throw new Error('--prepare réservé au HEAD local, hors dry-run');
+  const qualify = has('--qualify');
+  const admin = has('--admin');
+  if ((qualify || admin) && (process.env.CI || headRef !== 'HEAD' || dryRun || quick || experimental || has('--prepare') || has('--resume') || (qualify && admin))) {
+    throw new Error('--qualify et --admin : HEAD local seulement, sans autre mode');
+  }
+  if (qualify) qualification.useUtf8Console();
   if (!dryRun && !process.env.CI && headRef === 'HEAD' && (scope.boutique || scope.backend || has('--prepare'))) {
     const derived = prepareBoutiqueDerived();
     if (derived.length) {
@@ -575,7 +583,7 @@ function main() {
   const fullPlan = buildPlan(scope, baseSha, headSha, { treeSnapshot, quick });
   const plan = heavyOnly ? [boutiqueUnitPilotStep()] : gateOnly ? fullPlan.filter(gateResumeEligible) : fullPlan;
   if (gateOnly && !heavyOnly && plan.length !== 6) throw new Error(`F07: expected six eligible gates, found ${plan.length}`);
-  if (!dryRun && !gateOnly) require('./setup-hooks-runner').ensureInstalled();
+  if (!dryRun && !gateOnly && !admin) require('./setup-hooks-runner').ensureInstalled();
   const markGreen = () => {
     if (experimental) { console.log('Experimental deduplication: no certification stamp.'); return; }
     const reason = stamp.refusal({ dryRun, headRef, dirtyFiles: treeSnapshot.size });
@@ -602,6 +610,27 @@ function main() {
     console.log('\n✔ Aucun changement à valider.');
     if (!dryRun) markGreen();
     else console.log('DRY-RUN — plan uniquement, aucune preuve.');
+    return;
+  }
+
+  if (admin) {
+    const report = qualification.runAdmin(plan, { runPlan, restore: () => assertTreeUnchanged(treeSnapshot) });
+    console.log(report.failures.length
+      ? `\n✖ ${report.failures.length} anomalie(s) avant tests coûteux :\n  - ${report.failures.join('\n  - ')}`
+      : `\n✔ Aucune anomalie administrative (${report.ran} contrôles, ${report.skipped} suite(s) coûteuse(s) non lancée(s)). Aucune certification.`);
+    if (report.failures.length) process.exitCode = 1;
+    return;
+  }
+  if (qualify) {
+    const pending = qualification.runQualification(plan, {
+      root: ROOT, baseSha, headSha, runPlan, gateResumeEligible, boutiqueUnitStep: boutiqueUnitPilotStep,
+      visualChain: VISUAL_CHAIN, restore: () => assertTreeUnchanged(treeSnapshot), journal: createJournal({ baseSha, headSha, quick }),
+      derived: CI_RESTORED_PROJECTIONS,
+    });
+    markGreen();
+    console.log(pending.length
+      ? `\n⚠ QUALIFICATION VERTE SAUF ACCORD HUMAIN — ${pending.join(', ')}.`
+      : '\n✔ QUALIFICATION COMPLÈTE VERTE sur le SHA exact.');
     return;
   }
 
