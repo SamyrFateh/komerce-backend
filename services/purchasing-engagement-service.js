@@ -439,6 +439,8 @@ async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {}
         : `UPDATE purchase_orders SET status = 'notified', ordered_at = NOW(), updated_at = NOW() WHERE id = $1`,
       apiSent ? [po.id, uuidOrNull(actor && actor.id)] : [po.id]
     );
+    // D1 : les identités unitaires KOMERCE sont réservées dans la même transaction que la validation de la PO.
+    await require('./hub-opaque-labels').reservePurchaseOrderLabels(client, { purchaseOrderId: po.id, actorId: uuidOrNull(actor && actor.id) });
     // Invariant 14 de la carte : le lien WhatsApp s'écrit APRÈS la persistance de la PO.
     let waUrl = null;
     if (!simulationScope && header.trigger_mode === 'whatsapp' && supplier.contact_phone) {

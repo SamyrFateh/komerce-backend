@@ -77,6 +77,36 @@ async function observeSupplierReceipt(client,{purchaseOrderId,marketId,actorId,r
     [check.id,line.product_sku_id,line.expected_quantity,line.received_quantity,line.rejected_quantity]);
   return {check,plan,allocations,replayed:false};
 }
+// Hub Scan First : constat canonique d'un colis dont chaque pièce a déjà été reçue ou refusée au scan.
+// Aucune seconde réception : le stock conforme existe déjà, seul le constat (attendu, reçu, refusé) est figé ici.
+async function recordStationCheck(client,{purchaseOrderId,marketId,actorId,reference,pieces}={}){
+  checkScope(client,marketId,actorId,reference);
+  await lockReference(client,'supplier-check',reference);
+  const {rows:remaining}=await client.query(
+    `SELECT pl.product_sku_id,SUM(GREATEST(purchase_line_effective_quantity(pl.cancelled_at,pl.settled_quantity,pl.confirmed_quantity,pl.quantity)
+              -purchase_line_received_quantity(pl.id),0))::int AS quantity
+       FROM purchase_lines pl WHERE pl.purchase_order_id=$1 AND pl.cancelled_at IS NULL GROUP BY pl.product_sku_id`,[purchaseOrderId]);
+  const counts=new Map();
+  for(const piece of pieces){
+    const line=counts.get(piece.product_sku_id)||{received:0,rejected:0};
+    line.received++;if(piece.kind==='DEFECT')line.rejected++;
+    counts.set(piece.product_sku_id,line);
+  }
+  const hash=crypto.createHash('sha256').update(JSON.stringify(pieces.map(p=>[p.id,p.kind]).sort())).digest('hex');
+  const {rows:[check]}=await client.query(
+    'INSERT INTO hub_supplier_receipt_checks(reference,purchase_order_id,market_id,observed_by,observation_hash) VALUES($1,$2,$3,$4,$5) RETURNING id',
+    [reference,purchaseOrderId,marketId,actorId,hash]);
+  const skus=new Set([...remaining.filter(r=>r.quantity>0).map(r=>r.product_sku_id),...counts.keys()]);
+  for(const sku of [...skus].sort()){
+    const line=counts.get(sku)||{received:0,rejected:0};
+    const left=remaining.find(r=>r.product_sku_id===sku)?.quantity||0;
+    // Attendu à l'ouverture = reste après conformes + conformes de ce colis.
+    const expected=Math.max(left+line.received-line.rejected,line.received);
+    await client.query('INSERT INTO hub_supplier_receipt_check_lines(check_id,product_sku_id,expected_quantity,received_quantity,rejected_quantity) VALUES($1,$2,$3,$4,$5)',
+      [check.id,sku,expected,line.received,line.rejected]);
+  }
+  return check.id;
+}
 async function attestSupplierReturn(client,{checkLineId,marketId,actorId,reference,quantity,physicalConfirmed}={}){
   checkScope(client,marketId,actorId,reference);
   if(!uuid.test(checkLineId||'')||!Number.isSafeInteger(quantity)||quantity<1||physicalConfirmed!==true)fail('HUB_SUPPLIER_RETURN_INVALID');
@@ -115,4 +145,4 @@ async function listSupplierReceiptChecks(client,{purchaseOrderId,marketId}={}){
       ORDER BY c.observed_at DESC,c.id,l.product_sku_id`,[purchaseOrderId,marketId]);
   return {eligible:true,checks:rows};
 }
-module.exports={observeSupplierReceipt,attestSupplierReturn,conformingContents,listSupplierReceiptChecks};
+module.exports={recordStationCheck,observeSupplierReceipt,attestSupplierReturn,conformingContents,listSupplierReceiptChecks};

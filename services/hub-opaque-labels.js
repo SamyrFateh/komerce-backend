@@ -92,6 +92,17 @@ async function insertOpaque(q, {type,allocationId=null,number=null,boxId=null,ma
 }
 async function issueArticleLabels(q,{allocationId,marketId,actorId}) {
   const item=await loadArticle(q,allocationId,marketId);
+  // Hub Scan First : identités déjà réservées à la PO puis activées pièce par pièce — jamais une seconde série.
+  const {rows:activated}=await q.query(
+    `SELECT * FROM hub_scan_labels WHERE target_type='ARTICLE' AND allocation_id=$1
+       AND purchase_line_id IS NOT NULL AND activated_at IS NOT NULL AND retired_at IS NULL ORDER BY unit_number`,[item.id]);
+  if(activated.length){
+    const bound=[];
+    for(const row of activated) bound.push(referenceV2.isOrderReference(item.order_reference)
+      ? {...row,...await referenceV2.bindHubLabel(q,{orderId:item.order_id,orderItemId:item.order_item_id,labelId:row.id,parentReference:item.order_reference})}
+      : row);
+    return bound;
+  }
   const unitReferences = new Map();
   for(let number=1;number<=item.count;number++) {
     const label = await insertOpaque(q,{type:'ARTICLE',allocationId:item.id,number,
@@ -167,6 +178,71 @@ async function issueBoxLabel(q,{boxId,marketId,relaisId=null,actorId}) {
   return label;
 }
 
+// ── Hub Scan First (#5427) : identité réservée à la PO, activée à la réception conforme ─────────────────────────
+// Ordre D1 : date de paiement confirmé. Idempotent : ne crée que les identités manquantes, jamais de remplacement implicite.
+async function reservePurchaseOrderLabels(q,{purchaseOrderId,actorId=null}) {
+  const {rows:[po]}=await q.query('SELECT id,order_id,status FROM purchase_orders WHERE id=$1 FOR UPDATE',[validId(purchaseOrderId)]);
+  if(!po) throw new LabelError(404,'HUB_LABEL_PO_NOT_FOUND');
+  if(po.order_id!==null||['draft','pending','cancelled'].includes(po.status)) return {reserved:0};
+  const {rows:lines}=await q.query(
+    `SELECT pl.id,o.market_id,o.relais_id,
+            purchase_line_effective_quantity(pl.cancelled_at,pl.settled_quantity,pl.confirmed_quantity,pl.quantity)::int AS quantity,
+            purchase_line_received_quantity(pl.id)::int AS received,
+            (SELECT COUNT(*)::int FROM hub_scan_labels l WHERE l.purchase_line_id=pl.id AND l.replaces_label_id IS NULL) AS labelled
+       FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id
+      WHERE pl.purchase_order_id=$1 AND pl.cancelled_at IS NULL AND pl.product_sku_id IS NOT NULL AND o.relais_id IS NOT NULL
+      ORDER BY COALESCE(o.payment_received_at,o.cash_paid_at,o.confirmed_at,o.created_at),pl.id FOR UPDATE OF pl`,[po.id]);
+  let reserved=0;
+  for(const line of lines) {
+    // Pièces reçues avant la bascule : leurs étiquettes existent déjà, on ne réserve que le reste.
+    const offset=line.labelled?0:line.received;
+    for(let number=offset+line.labelled+1;number<=line.quantity;number++) {
+      await insertReserved(q,{lineId:line.id,number,marketId:line.market_id,relaisId:line.relais_id,actorId}); reserved++;
+    }
+  }
+  return {reserved};
+}
+async function insertReserved(q,{lineId,number,marketId,relaisId,actorId=null,replacesLabelId=null}) {
+  for(let attempt=0;attempt<16;attempt++) {
+    const {rows:[row]}=await q.query(
+      `INSERT INTO hub_scan_labels(target_type,purchase_line_id,unit_number,market_id,relais_id,qr_value,short_alias,created_by,activated_at,replaces_label_id)
+       VALUES('ARTICLE',$1,$2,$3,$4,$5,$6,$7,NULL,$8) ON CONFLICT DO NOTHING RETURNING *`,
+      [lineId,number,marketId,relaisId,qrValue(),shortAlias(),actorId,replacesLabelId]);
+    if(row) return row;
+    const {rows:[existing]}=await q.query('SELECT * FROM hub_scan_labels WHERE purchase_line_id=$1 AND unit_number=$2',[lineId,number]);
+    if(existing) return existing;
+  }
+  throw new LabelError(409,'HUB_LABEL_CODE_COLLISION_RETRY');
+}
+// Pièce contrôlée conforme : l'identité rejoint l'allocation canonique, puis l'ordinal client V2.
+async function activateReservedLabel(q,{labelId,allocationId}) {
+  const {rows:[row]}=await q.query(
+    `UPDATE hub_scan_labels l SET allocation_id=a.id,activated_at=clock_timestamp()
+       FROM hub_purchase_allocations a
+      WHERE l.id=$1 AND a.id=$2 AND a.purchase_line_id=l.purchase_line_id AND l.activated_at IS NULL AND l.retired_at IS NULL
+      RETURNING l.*,a.order_id,a.order_item_id`,[validId(labelId),validId(allocationId)]);
+  if(!row) throw new LabelError(409,'HUB_LABEL_NOT_ACTIVABLE');
+  const {rows:[order]}=await q.query('SELECT reference FROM orders WHERE id=$1',[row.order_id]);
+  if(referenceV2.isOrderReference(order.reference)) await referenceV2.bindHubLabel(q,{
+    orderId:row.order_id,orderItemId:row.order_item_id,labelId:row.id,parentReference:order.reference});
+  return row;
+}
+async function deactivateReservedLabel(q,{labelId}) {
+  await q.query('UPDATE hub_scan_labels SET activated_at=NULL WHERE id=$1 AND purchase_line_id IS NOT NULL AND retired_at IS NULL',[validId(labelId)]);
+}
+async function retireLabel(q,{labelId,reason}) {
+  await q.query('UPDATE hub_scan_labels SET retired_at=clock_timestamp(),retired_reason=$2 WHERE id=$1 AND retired_at IS NULL',[validId(labelId),reason]);
+}
+// Remplacement : nouvelle identité, lien conservé avec l'ancienne.
+async function reserveReplacementLabel(q,{labelId,actorId}) {
+  const {rows:[old]}=await q.query('SELECT * FROM hub_scan_labels WHERE id=$1 AND purchase_line_id IS NOT NULL FOR UPDATE',[validId(labelId)]);
+  if(!old) throw new LabelError(404,'HUB_LABEL_NOT_FOUND');
+  const {rows:[prior]}=await q.query('SELECT * FROM hub_scan_labels WHERE replaces_label_id=$1',[old.id]);
+  if(prior) return prior;
+  const {rows:[next]}=await q.query('SELECT MAX(unit_number)::int+1 AS number FROM hub_scan_labels WHERE purchase_line_id=$1',[old.purchase_line_id]);
+  return insertReserved(q,{lineId:old.purchase_line_id,number:next.number,marketId:old.market_id,relaisId:old.relais_id,actorId,replacesLabelId:old.id});
+}
+
 // Read-only administrator inspection. Caller must authenticate the current
 // admin and enforce the dedicated scanner scope; never use this as a writer guard.
 async function inspectLabelAcrossActiveMarkets(q,{code}) {
@@ -192,6 +268,7 @@ async function resolveLabel(q,{code,marketId,relaisId=null}) {
        LEFT JOIN orders o ON o.id=a.order_id
        LEFT JOIN hub_physical_units u ON u.id=l.physical_unit_id
       WHERE (l.qr_value=$1 OR l.short_alias=$1) AND l.market_id=$2
+        AND l.activated_at IS NOT NULL AND l.retired_at IS NULL
         AND ($3::uuid IS NULL OR l.relais_id=$3)`, [scan,validScope(marketId),relaisId?validId(relaisId):null]
   );
   if(!row) throw new LabelError(404,'HUB_LABEL_NOT_FOUND');
@@ -245,7 +322,7 @@ async function listMarketLabelGroups(q,{marketId,limit=80}) {
        LEFT JOIN orders o ON o.id=a.order_id
        LEFT JOIN hub_physical_units u ON l.target_type='COMBOX' AND u.id=l.physical_unit_id
        LEFT JOIN relais r ON r.id=l.relais_id
-      WHERE l.market_id=$1
+      WHERE l.market_id=$1 AND l.activated_at IS NOT NULL
       GROUP BY l.target_type,l.allocation_id,l.physical_unit_id
       ORDER BY MAX(l.created_at) DESC
       LIMIT $2`,[id,size]
@@ -316,4 +393,4 @@ async function boxRequiresOpaqueQr(db, unitId) {
     ) AS qr_required`,[unitId,'^[A-Z]{2}-[A-Z]{2}[0-9]{2}-[A-Z]([A-Z0-9]{2}[0-9]{2}|[A-HJ-NP-Z2-9]{4}00)$']);
   return qrPolicy?.qr_required === true;
 }
-module.exports={LabelError,normalizeScan,issueArticleLabels,issueBoxLabel,resolveLabel,inspectLabelAcrossActiveMarkets,listLabels,listArticlePlacementLabels,listMarketLabelGroups,printHtml,boxRequiresOpaqueQr};
+module.exports={reservePurchaseOrderLabels,activateReservedLabel,deactivateReservedLabel,retireLabel,reserveReplacementLabel,LabelError,normalizeScan,issueArticleLabels,issueBoxLabel,resolveLabel,inspectLabelAcrossActiveMarkets,listLabels,listArticlePlacementLabels,listMarketLabelGroups,printHtml,boxRequiresOpaqueQr};

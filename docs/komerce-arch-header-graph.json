@@ -13,21 +13,21 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 896,
-    "filesWithFullHeaders": 819,
+    "scannedCodeFiles": 900,
+    "filesWithFullHeaders": 823,
     "filesWithLiteHeaders": 77,
-    "filesWithAnyHeaders": 896,
+    "filesWithAnyHeaders": 900,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2544,
-    "edges": 12240,
-    "dbTables": 283,
-    "doctrines": 920,
+    "graphNodes": 2560,
+    "edges": 12346,
+    "dbTables": 291,
+    "doctrines": 924,
     "impactAreas": 216,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
-    "multiWriterTables": 106
+    "multiWriterTables": 112
   },
   "byDomain": {
     "infrastructure": 26,
@@ -42,7 +42,7 @@
     "market": 10,
     "economic-engine": 78,
     "sourcing": 45,
-    "logistics": 82,
+    "logistics": 86,
     "boutique": 25,
     "checkout": 4,
     "shared-cart": 25,
@@ -116,9 +116,9 @@
     "ui-behavior": 1,
     "state-store": 1,
     "schema": 1,
-    "route": 145,
+    "route": 146,
     "entrypoint": 1,
-    "service": 561,
+    "service": 564,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 134,
     "medium": 164,
-    "high": 509,
+    "high": 513,
     "low": 87,
     "unknown": 2
   },
@@ -10215,6 +10215,53 @@
         "market"
       ],
       "version": "2026-10-d4"
+    },
+    {
+      "id": "routes/hub-station.js",
+      "file": "routes/hub-station.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "hub-station-routes",
+      "domain": "logistics",
+      "layer": "route",
+      "criticality": "high",
+      "owner": "backend-core",
+      "purpose": "API des trois surfaces Hub Scan First : poste agent, Kanban géant, supervision du responsable Hub.",
+      "inputs": [
+        "session authentifiée",
+        "code scanné",
+        "décisions motivées"
+      ],
+      "outputs": [
+        "JSON privé",
+        "planches HTML imprimables"
+      ],
+      "depends": [
+        "services/hub-station-service.js",
+        "services/hub-station-supervision.js",
+        "services/purchasing-completion-service.js",
+        "middleware/auth.js",
+        "middleware/upload-hub.js"
+      ],
+      "usedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "dbRead": [
+        "markets"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "une transaction par geste"
+      ],
+      "doctrine": [
+        "server_derived_market_scope ; kanban_projection_only"
+      ],
+      "impactAreas": [
+        "hub",
+        "dashboard"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "routes/hub.js",
@@ -23443,6 +23490,61 @@
       "version": "2026-11"
     },
     {
+      "id": "services/hub-piece-custody.js",
+      "file": "services/hub-piece-custody.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "hub-piece-custody",
+      "domain": "logistics",
+      "layer": "service",
+      "criticality": "high",
+      "owner": "backend-core",
+      "purpose": "Hub Scan First : annuler la réception d'une seule pièce et constater qu'une KOMBOX est pleine, avec les primitives et la custody de HUB-001.",
+      "inputs": [
+        "transaction appelante",
+        "unité physique",
+        "allocation",
+        "acteur",
+        "motif"
+      ],
+      "outputs": [
+        "placement fermé ou marque « pleine »",
+        "événement de custody"
+      ],
+      "depends": [
+        "services/hub-physical-identity.js"
+      ],
+      "usedBy": [
+        "services/hub-station-service.js"
+      ],
+      "dbRead": [
+        "hub_physical_unit_placements"
+      ],
+      "dbWrite": [
+        "hub_physical_units",
+        "hub_physical_unit_placements"
+      ],
+      "dbWriteVia": [
+        {
+          "via": "hub-physical-identity",
+          "tables": [
+            "hub_custody_events"
+          ]
+        }
+      ],
+      "dbTxn": [
+        "transaction de l'appelant"
+      ],
+      "doctrine": [
+        "HUB-001 Physical Identity",
+        "Allocation & Custody ; aucune_suppression_d_historique"
+      ],
+      "impactAreas": [
+        "hub"
+      ],
+      "version": "2026-12"
+    },
+    {
       "id": "services/hub-procurement-dossier.js",
       "file": "services/hub-procurement-dossier.js",
       "type": "file",
@@ -23694,6 +23796,193 @@
         "supplier-integration"
       ],
       "version": "2026-10"
+    },
+    {
+      "id": "services/hub-station-service.js",
+      "file": "services/hub-station-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "hub-station-scan-interpreter",
+      "domain": "logistics",
+      "layer": "service",
+      "criticality": "high",
+      "owner": "backend-core",
+      "purpose": "Poste agent Hub à la douchette (maquette V6) : un code scanné → une instruction. L'état du poste est persistant ; chaque effet physique est délégué à la boundary HUB-001 et aux étiquettes opaques.",
+      "inputs": [
+        "poste",
+        "code scanné",
+        "clé de requête",
+        "acteur authentifié et marchés autorisés"
+      ],
+      "outputs": [
+        "signal (accepté, déjà compté, refusé) et état affichable du poste"
+      ],
+      "depends": [
+        "services/hub-physical-identity.js",
+        "services/hub-piece-custody.js",
+        "services/hub-opaque-labels.js",
+        "services/hub-physical-codes.js",
+        "services/hub-box-article-removal.js",
+        "services/hub-supplier-receipt-quality.js",
+        "services/hub-reference.js"
+      ],
+      "usedBy": [
+        "routes/hub-station.js",
+        "services/hub-station-supervision.js"
+      ],
+      "dbRead": [
+        "hub_scan_labels",
+        "hub_scan_stations",
+        "hub_station_parcels",
+        "hub_piece_results",
+        "hub_station_settings",
+        "hub_sort_lanes",
+        "hub_physical_units",
+        "hub_physical_unit_placements",
+        "hub_custody_events",
+        "hub_unit_supplier_aliases",
+        "purchase_orders",
+        "purchase_lines",
+        "order_items",
+        "orders",
+        "products",
+        "product_skus",
+        "product_sku_media",
+        "catalog_media",
+        "relais",
+        "markets"
+      ],
+      "dbWrite": [
+        "hub_scan_stations",
+        "hub_station_parcels",
+        "hub_piece_results",
+        "hub_station_scans",
+        "hub_sort_lanes"
+      ],
+      "dbWriteVia": [
+        {
+          "via": "hub-physical-identity",
+          "tables": [
+            "hub_purchase_allocations",
+            "hub_physical_units",
+            "hub_physical_unit_placements",
+            "hub_custody_events",
+            "hub_scan_label_box_scans"
+          ]
+        },
+        {
+          "via": "hub-opaque-labels",
+          "tables": [
+            "hub_scan_labels"
+          ]
+        },
+        {
+          "via": "hub-supplier-receipt-quality",
+          "tables": [
+            "hub_supplier_receipt_checks",
+            "hub_supplier_receipt_check_lines"
+          ]
+        }
+      ],
+      "dbTxn": [
+        "un scan = une transaction ; poste puis PO verrouillés"
+      ],
+      "doctrine": [
+        "HUB-001 ; Hub Scan First D1–D7 (#5427) ; scan_de_destination_vaut_controle_pas_preuve_de_depot"
+      ],
+      "impactAreas": [
+        "hub",
+        "purchasing",
+        "dashboard"
+      ],
+      "version": "2026-12"
+    },
+    {
+      "id": "services/hub-station-supervision.js",
+      "file": "services/hub-station-supervision.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "hub-station-supervision",
+      "domain": "logistics",
+      "layer": "service",
+      "criticality": "high",
+      "owner": "backend-core",
+      "purpose": "Kanban géant (projection en lecture seule) et gestes du responsable Hub : réglages, voies, contenants, réouverture, photos, exceptions, réaffectation explicite, planches.",
+      "inputs": [
+        "marchés autorisés",
+        "acteur authentifié",
+        "décision motivée"
+      ],
+      "outputs": [
+        "projection murale",
+        "dossier de supervision",
+        "traces de décision"
+      ],
+      "depends": [
+        "services/hub-station-service.js",
+        "services/hub-opaque-labels.js",
+        "services/hub-label-pdf.js"
+      ],
+      "usedBy": [
+        "routes/hub-station.js"
+      ],
+      "dbRead": [
+        "hub_station_parcels",
+        "hub_piece_results",
+        "hub_scan_stations",
+        "hub_scan_labels",
+        "hub_sort_lanes",
+        "hub_station_settings",
+        "hub_station_scans",
+        "hub_physical_units",
+        "purchase_orders",
+        "purchase_lines",
+        "order_items",
+        "orders",
+        "relais",
+        "markets",
+        "users",
+        "product_skus",
+        "products",
+        "hub_purchase_allocations"
+      ],
+      "dbWrite": [
+        "hub_station_settings",
+        "hub_sort_lanes",
+        "hub_station_parcels",
+        "hub_scan_stations",
+        "hub_piece_results",
+        "hub_piece_reassignments",
+        "hub_unit_supplier_aliases"
+      ],
+      "dbWriteVia": [
+        {
+          "via": "hub-opaque-labels",
+          "tables": [
+            "hub_scan_labels"
+          ]
+        },
+        {
+          "via": "hub-physical-identity",
+          "tables": [
+            "hub_physical_units",
+            "hub_physical_unit_placements",
+            "hub_custody_events"
+          ]
+        }
+      ],
+      "dbTxn": [
+        "chaque geste dans la transaction du routeur"
+      ],
+      "doctrine": [
+        "kanban_projection_only ; Hub Scan First D5–D7 (#5427) ; aucune_reaffectation_silencieuse"
+      ],
+      "impactAreas": [
+        "hub",
+        "dashboard",
+        "purchasing"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "services/hub-supplier-receipt-quality.js",
@@ -45608,6 +45897,41 @@
       "table": "order_delivery_waves"
     },
     {
+      "id": "db:hub_scan_stations",
+      "type": "db-table",
+      "table": "hub_scan_stations"
+    },
+    {
+      "id": "db:hub_station_parcels",
+      "type": "db-table",
+      "table": "hub_station_parcels"
+    },
+    {
+      "id": "db:hub_piece_results",
+      "type": "db-table",
+      "table": "hub_piece_results"
+    },
+    {
+      "id": "db:hub_station_settings",
+      "type": "db-table",
+      "table": "hub_station_settings"
+    },
+    {
+      "id": "db:hub_sort_lanes",
+      "type": "db-table",
+      "table": "hub_sort_lanes"
+    },
+    {
+      "id": "db:hub_unit_supplier_aliases",
+      "type": "db-table",
+      "table": "hub_unit_supplier_aliases"
+    },
+    {
+      "id": "db:hub_station_scans",
+      "type": "db-table",
+      "table": "hub_station_scans"
+    },
+    {
       "id": "db:hub_supplier_receipt_checks",
       "type": "db-table",
       "table": "hub_supplier_receipt_checks"
@@ -45616,6 +45940,11 @@
       "id": "db:hub_supplier_receipt_check_lines",
       "type": "db-table",
       "table": "hub_supplier_receipt_check_lines"
+    },
+    {
+      "id": "db:hub_piece_reassignments",
+      "type": "db-table",
+      "table": "hub_piece_reassignments"
     },
     {
       "id": "db:hub_supplier_return_attestations",
@@ -46936,6 +47265,11 @@
       "id": "doctrine:central_hub_roles_remain_global",
       "type": "doctrine",
       "doctrine": "central_hub_roles_remain_global"
+    },
+    {
+      "id": "doctrine:server_derived_market_scope ; kanban_projection_only",
+      "type": "doctrine",
+      "doctrine": "server_derived_market_scope ; kanban_projection_only"
     },
     {
       "id": "doctrine:HUB-001 Physical Identity",
@@ -48483,6 +48817,11 @@
       "doctrine": "HUB-001 Physical Identity; proof_normalization_extracted_without_behavior_change"
     },
     {
+      "id": "doctrine:Allocation & Custody ; aucune_suppression_d_historique",
+      "type": "doctrine",
+      "doctrine": "Allocation & Custody ; aucune_suppression_d_historique"
+    },
+    {
       "id": "doctrine:une décision",
       "type": "doctrine",
       "doctrine": "une décision"
@@ -48536,6 +48875,16 @@
       "id": "doctrine:docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md",
       "type": "doctrine",
       "doctrine": "docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md"
+    },
+    {
+      "id": "doctrine:HUB-001 ; Hub Scan First D1–D7 (#5427) ; scan_de_destination_vaut_controle_pas_preuve_de_depot",
+      "type": "doctrine",
+      "doctrine": "HUB-001 ; Hub Scan First D1–D7 (#5427) ; scan_de_destination_vaut_controle_pas_preuve_de_depot"
+    },
+    {
+      "id": "doctrine:kanban_projection_only ; Hub Scan First D5–D7 (#5427) ; aucune_reaffectation_silencieuse",
+      "type": "doctrine",
+      "doctrine": "kanban_projection_only ; Hub Scan First D5–D7 (#5427) ; aucune_reaffectation_silencieuse"
     },
     {
       "id": "doctrine:no_rejected_client_stock_no_implicit_supplier_return",
@@ -69355,6 +69704,72 @@
       "to": "impact:market",
       "type": "impact",
       "label": "market"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "owner:backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "services/hub-station-service.js",
+      "type": "depends",
+      "label": "services/hub-station-service.js"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "services/hub-station-supervision.js",
+      "type": "depends",
+      "label": "services/hub-station-supervision.js"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "services/purchasing-completion-service.js",
+      "type": "depends",
+      "label": "services/purchasing-completion-service.js"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "middleware/auth.js",
+      "type": "depends",
+      "label": "middleware/auth.js"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "middleware/upload-hub.js",
+      "type": "depends",
+      "label": "middleware/upload-hub.js"
+    },
+    {
+      "from": "bootstrap/api-routes.js",
+      "to": "routes/hub-station.js",
+      "type": "uses",
+      "label": "bootstrap/api-routes.js"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "doctrine:server_derived_market_scope ; kanban_projection_only",
+      "type": "doctrine",
+      "label": "server_derived_market_scope ; kanban_projection_only"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "impact:hub",
+      "type": "impact",
+      "label": "hub"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "impact:dashboard",
+      "type": "impact",
+      "label": "dashboard"
     },
     {
       "from": "routes/hub.js",
@@ -91810,6 +92225,67 @@
       "label": "logistics"
     },
     {
+      "from": "services/hub-piece-custody.js",
+      "to": "owner:backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "services/hub-physical-identity.js",
+      "type": "depends",
+      "label": "services/hub-physical-identity.js"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "services/hub-piece-custody.js",
+      "type": "uses",
+      "label": "services/hub-station-service.js"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "db:hub_physical_unit_placements",
+      "type": "db-read",
+      "label": "hub_physical_unit_placements"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "db:hub_physical_units",
+      "type": "db-write",
+      "label": "hub_physical_units"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "db:hub_physical_unit_placements",
+      "type": "db-write",
+      "label": "hub_physical_unit_placements"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "db:hub_custody_events",
+      "type": "db-write-via",
+      "label": "hub_custody_events",
+      "via": "hub-physical-identity"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "doctrine:HUB-001 Physical Identity",
+      "type": "doctrine",
+      "label": "HUB-001 Physical Identity"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "doctrine:Allocation & Custody ; aucune_suppression_d_historique",
+      "type": "doctrine",
+      "label": "Allocation & Custody ; aucune_suppression_d_historique"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "impact:hub",
+      "type": "impact",
+      "label": "hub"
+    },
+    {
       "from": "services/hub-procurement-dossier.js",
       "to": "db.js",
       "type": "depends",
@@ -92288,6 +92764,528 @@
       "to": "impact:supplier-integration",
       "type": "impact",
       "label": "supplier-integration"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "owner:backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "services/hub-physical-identity.js",
+      "type": "depends",
+      "label": "services/hub-physical-identity.js"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "services/hub-piece-custody.js",
+      "type": "depends",
+      "label": "services/hub-piece-custody.js"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "services/hub-opaque-labels.js",
+      "type": "depends",
+      "label": "services/hub-opaque-labels.js"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "services/hub-physical-codes.js",
+      "type": "depends",
+      "label": "services/hub-physical-codes.js"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "services/hub-box-article-removal.js",
+      "type": "depends",
+      "label": "services/hub-box-article-removal.js"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "services/hub-supplier-receipt-quality.js",
+      "type": "depends",
+      "label": "services/hub-supplier-receipt-quality.js"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "services/hub-reference.js",
+      "type": "depends",
+      "label": "services/hub-reference.js"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "services/hub-station-service.js",
+      "type": "uses",
+      "label": "routes/hub-station.js"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "services/hub-station-service.js",
+      "type": "uses",
+      "label": "services/hub-station-supervision.js"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_scan_labels",
+      "type": "db-read",
+      "label": "hub_scan_labels"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_scan_stations",
+      "type": "db-read",
+      "label": "hub_scan_stations"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_station_parcels",
+      "type": "db-read",
+      "label": "hub_station_parcels"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_piece_results",
+      "type": "db-read",
+      "label": "hub_piece_results"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_station_settings",
+      "type": "db-read",
+      "label": "hub_station_settings"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_sort_lanes",
+      "type": "db-read",
+      "label": "hub_sort_lanes"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_physical_units",
+      "type": "db-read",
+      "label": "hub_physical_units"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_physical_unit_placements",
+      "type": "db-read",
+      "label": "hub_physical_unit_placements"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_custody_events",
+      "type": "db-read",
+      "label": "hub_custody_events"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_unit_supplier_aliases",
+      "type": "db-read",
+      "label": "hub_unit_supplier_aliases"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:purchase_lines",
+      "type": "db-read",
+      "label": "purchase_lines"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:product_sku_media",
+      "type": "db-read",
+      "label": "product_sku_media"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:catalog_media",
+      "type": "db-read",
+      "label": "catalog_media"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_scan_stations",
+      "type": "db-write",
+      "label": "hub_scan_stations"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_station_parcels",
+      "type": "db-write",
+      "label": "hub_station_parcels"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_piece_results",
+      "type": "db-write",
+      "label": "hub_piece_results"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_station_scans",
+      "type": "db-write",
+      "label": "hub_station_scans"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_sort_lanes",
+      "type": "db-write",
+      "label": "hub_sort_lanes"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_purchase_allocations",
+      "type": "db-write-via",
+      "label": "hub_purchase_allocations",
+      "via": "hub-physical-identity"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_physical_units",
+      "type": "db-write-via",
+      "label": "hub_physical_units",
+      "via": "hub-physical-identity"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_physical_unit_placements",
+      "type": "db-write-via",
+      "label": "hub_physical_unit_placements",
+      "via": "hub-physical-identity"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_custody_events",
+      "type": "db-write-via",
+      "label": "hub_custody_events",
+      "via": "hub-physical-identity"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_scan_label_box_scans",
+      "type": "db-write-via",
+      "label": "hub_scan_label_box_scans",
+      "via": "hub-physical-identity"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_scan_labels",
+      "type": "db-write-via",
+      "label": "hub_scan_labels",
+      "via": "hub-opaque-labels"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_supplier_receipt_checks",
+      "type": "db-write-via",
+      "label": "hub_supplier_receipt_checks",
+      "via": "hub-supplier-receipt-quality"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "db:hub_supplier_receipt_check_lines",
+      "type": "db-write-via",
+      "label": "hub_supplier_receipt_check_lines",
+      "via": "hub-supplier-receipt-quality"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "doctrine:HUB-001 ; Hub Scan First D1–D7 (#5427) ; scan_de_destination_vaut_controle_pas_preuve_de_depot",
+      "type": "doctrine",
+      "label": "HUB-001 ; Hub Scan First D1–D7 (#5427) ; scan_de_destination_vaut_controle_pas_preuve_de_depot"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "impact:hub",
+      "type": "impact",
+      "label": "hub"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "impact:dashboard",
+      "type": "impact",
+      "label": "dashboard"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "owner:backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "services/hub-station-service.js",
+      "type": "depends",
+      "label": "services/hub-station-service.js"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "services/hub-opaque-labels.js",
+      "type": "depends",
+      "label": "services/hub-opaque-labels.js"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "services/hub-label-pdf.js",
+      "type": "depends",
+      "label": "services/hub-label-pdf.js"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "services/hub-station-supervision.js",
+      "type": "uses",
+      "label": "routes/hub-station.js"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_station_parcels",
+      "type": "db-read",
+      "label": "hub_station_parcels"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_piece_results",
+      "type": "db-read",
+      "label": "hub_piece_results"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_scan_stations",
+      "type": "db-read",
+      "label": "hub_scan_stations"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_scan_labels",
+      "type": "db-read",
+      "label": "hub_scan_labels"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_sort_lanes",
+      "type": "db-read",
+      "label": "hub_sort_lanes"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_station_settings",
+      "type": "db-read",
+      "label": "hub_station_settings"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_station_scans",
+      "type": "db-read",
+      "label": "hub_station_scans"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_physical_units",
+      "type": "db-read",
+      "label": "hub_physical_units"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:purchase_lines",
+      "type": "db-read",
+      "label": "purchase_lines"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_purchase_allocations",
+      "type": "db-read",
+      "label": "hub_purchase_allocations"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_station_settings",
+      "type": "db-write",
+      "label": "hub_station_settings"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_sort_lanes",
+      "type": "db-write",
+      "label": "hub_sort_lanes"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_station_parcels",
+      "type": "db-write",
+      "label": "hub_station_parcels"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_scan_stations",
+      "type": "db-write",
+      "label": "hub_scan_stations"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_piece_results",
+      "type": "db-write",
+      "label": "hub_piece_results"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_piece_reassignments",
+      "type": "db-write",
+      "label": "hub_piece_reassignments"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_unit_supplier_aliases",
+      "type": "db-write",
+      "label": "hub_unit_supplier_aliases"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_scan_labels",
+      "type": "db-write-via",
+      "label": "hub_scan_labels",
+      "via": "hub-opaque-labels"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_physical_units",
+      "type": "db-write-via",
+      "label": "hub_physical_units",
+      "via": "hub-physical-identity"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_physical_unit_placements",
+      "type": "db-write-via",
+      "label": "hub_physical_unit_placements",
+      "via": "hub-physical-identity"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "db:hub_custody_events",
+      "type": "db-write-via",
+      "label": "hub_custody_events",
+      "via": "hub-physical-identity"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "doctrine:kanban_projection_only ; Hub Scan First D5–D7 (#5427) ; aucune_reaffectation_silencieuse",
+      "type": "doctrine",
+      "label": "kanban_projection_only ; Hub Scan First D5–D7 (#5427) ; aucune_reaffectation_silencieuse"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "impact:hub",
+      "type": "impact",
+      "label": "hub"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "impact:dashboard",
+      "type": "impact",
+      "label": "dashboard"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
     },
     {
       "from": "services/hub-supplier-receipt-quality.js",
@@ -126684,6 +127682,7 @@
         "routes/guided-journey.js",
         "routes/health.js",
         "routes/hub-dashboard.js",
+        "routes/hub-station.js",
         "routes/hub.js",
         "routes/integrations-aliexpress.js",
         "routes/inventory-api.js",
@@ -127448,6 +128447,7 @@
         "routes/guided-journey.js",
         "routes/health.js",
         "routes/hub-dashboard.js",
+        "routes/hub-station.js",
         "routes/hub.js",
         "routes/integrations-aliexpress.js",
         "routes/inventory-api.js",
@@ -128474,6 +129474,7 @@
         "impact:hub",
         "impact:quality",
         "middleware/upload.js",
+        "routes/hub-station.js",
         "routes/hub.js"
       ]
     },
@@ -137485,6 +138486,50 @@
         "utils/logger.js",
         "utils/parcelSync.js",
         "utils/reference.js"
+      ]
+    },
+    "routes/hub-station.js": {
+      "role": "hub-station-routes",
+      "domain": "logistics",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": "owner:backend-core",
+      "purpose": "API des trois surfaces Hub Scan First : poste agent, Kanban géant, supervision du responsable Hub.",
+      "directDependsOn": [
+        "services/hub-station-service.js",
+        "services/hub-station-supervision.js",
+        "services/purchasing-completion-service.js",
+        "middleware/auth.js",
+        "middleware/upload-hub.js"
+      ],
+      "directUsedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "markets"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "server_derived_market_scope ; kanban_projection_only"
+      ],
+      "impactAreas": [
+        "hub",
+        "dashboard"
+      ],
+      "mustCheck": [
+        "bootstrap/api-routes.js",
+        "db:markets",
+        "doctrine:server_derived_market_scope ; kanban_projection_only",
+        "impact:dashboard",
+        "impact:hub",
+        "middleware/auth.js",
+        "middleware/upload-hub.js",
+        "owner:backend-core",
+        "services/hub-station-service.js",
+        "services/hub-station-supervision.js",
+        "services/purchasing-completion-service.js"
       ]
     },
     "routes/hub.js": {
@@ -150684,7 +151729,8 @@
         "services/hub-opaque-labels.js",
         "services/hub-operations.js",
         "services/hub-physical-identity.js",
-        "services/hub-physical-proof.js"
+        "services/hub-physical-proof.js",
+        "services/hub-station-service.js"
       ]
     },
     "services/hub-box-custody-scans.js": {
@@ -151120,7 +152166,8 @@
         "impact:hub",
         "impact:logistics",
         "impact:scanning",
-        "owner:backend-core"
+        "owner:backend-core",
+        "services/hub-station-supervision.js"
       ]
     },
     "services/hub-opaque-labels.js": {
@@ -151196,6 +152243,8 @@
         "services/hub-box-article-removal.js",
         "services/hub-box-custody-scans.js",
         "services/hub-physical-identity.js",
+        "services/hub-station-service.js",
+        "services/hub-station-supervision.js",
         "services/order-reference-v2.js"
       ]
     },
@@ -151323,7 +152372,8 @@
         "db:v_purchase_line_market",
         "doctrine:code_identifies_sku_not_client; allocation_remains_in_hub_purchase_allocations",
         "routes/hub.js",
-        "services/hub-physical-proof.js"
+        "services/hub-physical-proof.js",
+        "services/hub-station-service.js"
       ]
     },
     "services/hub-physical-identity.js": {
@@ -151420,6 +152470,8 @@
         "services/hub-opaque-labels.js",
         "services/hub-operations.js",
         "services/hub-physical-proof.js",
+        "services/hub-piece-custody.js",
+        "services/hub-station-service.js",
         "services/hub-supplier-receipt-quality.js",
         "services/incident-write-service.js",
         "services/outbox-producer.js"
@@ -151454,6 +152506,54 @@
         "services/hub-box-article-removal.js",
         "services/hub-physical-codes.js",
         "services/hub-physical-identity.js"
+      ]
+    },
+    "services/hub-piece-custody.js": {
+      "role": "hub-piece-custody",
+      "domain": "logistics",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": "owner:backend-core",
+      "purpose": "Hub Scan First : annuler la réception d'une seule pièce et constater qu'une KOMBOX est pleine, avec les primitives et la custody de HUB-001.",
+      "directDependsOn": [
+        "services/hub-physical-identity.js"
+      ],
+      "directUsedBy": [
+        "services/hub-station-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "hub_physical_unit_placements"
+      ],
+      "dbWrite": [
+        "hub_physical_units",
+        "hub_physical_unit_placements"
+      ],
+      "dbWriteVia": [
+        {
+          "via": "hub-physical-identity",
+          "tables": [
+            "hub_custody_events"
+          ]
+        }
+      ],
+      "doctrines": [
+        "HUB-001 Physical Identity",
+        "Allocation & Custody ; aucune_suppression_d_historique"
+      ],
+      "impactAreas": [
+        "hub"
+      ],
+      "mustCheck": [
+        "db:hub_custody_events",
+        "db:hub_physical_unit_placements",
+        "db:hub_physical_units",
+        "doctrine:Allocation & Custody ; aucune_suppression_d_historique",
+        "doctrine:HUB-001 Physical Identity",
+        "impact:hub",
+        "owner:backend-core",
+        "services/hub-physical-identity.js",
+        "services/hub-station-service.js"
       ]
     },
     "services/hub-procurement-dossier.js": {
@@ -151729,8 +152829,237 @@
         "impact:purchasing",
         "impact:supplier-integration",
         "services/hub-operations.js",
+        "services/hub-station-service.js",
         "services/purchasing-engagement-service.js",
         "services/purchasing-trigger-service.js"
+      ]
+    },
+    "services/hub-station-service.js": {
+      "role": "hub-station-scan-interpreter",
+      "domain": "logistics",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": "owner:backend-core",
+      "purpose": "Poste agent Hub à la douchette (maquette V6) : un code scanné → une instruction. L'état du poste est persistant ; chaque effet physique est délégué à la boundary HUB-001 et aux étiquettes opaques.",
+      "directDependsOn": [
+        "services/hub-physical-identity.js",
+        "services/hub-piece-custody.js",
+        "services/hub-opaque-labels.js",
+        "services/hub-physical-codes.js",
+        "services/hub-box-article-removal.js",
+        "services/hub-supplier-receipt-quality.js",
+        "services/hub-reference.js"
+      ],
+      "directUsedBy": [
+        "routes/hub-station.js",
+        "services/hub-station-supervision.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "hub_scan_labels",
+        "hub_scan_stations",
+        "hub_station_parcels",
+        "hub_piece_results",
+        "hub_station_settings",
+        "hub_sort_lanes",
+        "hub_physical_units",
+        "hub_physical_unit_placements",
+        "hub_custody_events",
+        "hub_unit_supplier_aliases",
+        "purchase_orders",
+        "purchase_lines",
+        "order_items",
+        "orders",
+        "products",
+        "product_skus",
+        "product_sku_media",
+        "catalog_media",
+        "relais",
+        "markets"
+      ],
+      "dbWrite": [
+        "hub_scan_stations",
+        "hub_station_parcels",
+        "hub_piece_results",
+        "hub_station_scans",
+        "hub_sort_lanes"
+      ],
+      "dbWriteVia": [
+        {
+          "via": "hub-physical-identity",
+          "tables": [
+            "hub_purchase_allocations",
+            "hub_physical_units",
+            "hub_physical_unit_placements",
+            "hub_custody_events",
+            "hub_scan_label_box_scans"
+          ]
+        },
+        {
+          "via": "hub-opaque-labels",
+          "tables": [
+            "hub_scan_labels"
+          ]
+        },
+        {
+          "via": "hub-supplier-receipt-quality",
+          "tables": [
+            "hub_supplier_receipt_checks",
+            "hub_supplier_receipt_check_lines"
+          ]
+        }
+      ],
+      "doctrines": [
+        "HUB-001 ; Hub Scan First D1–D7 (#5427) ; scan_de_destination_vaut_controle_pas_preuve_de_depot"
+      ],
+      "impactAreas": [
+        "hub",
+        "purchasing",
+        "dashboard"
+      ],
+      "mustCheck": [
+        "db:catalog_media",
+        "db:hub_custody_events",
+        "db:hub_physical_unit_placements",
+        "db:hub_physical_units",
+        "db:hub_piece_results",
+        "db:hub_purchase_allocations",
+        "db:hub_scan_label_box_scans",
+        "db:hub_scan_labels",
+        "db:hub_scan_stations",
+        "db:hub_sort_lanes",
+        "db:hub_station_parcels",
+        "db:hub_station_scans",
+        "db:hub_station_settings",
+        "db:hub_supplier_receipt_check_lines",
+        "db:hub_supplier_receipt_checks",
+        "db:hub_unit_supplier_aliases",
+        "db:markets",
+        "db:order_items",
+        "db:orders",
+        "db:product_sku_media",
+        "db:product_skus",
+        "db:products",
+        "db:purchase_lines",
+        "db:purchase_orders",
+        "db:relais",
+        "doctrine:HUB-001 ; Hub Scan First D1–D7 (#5427) ; scan_de_destination_vaut_controle_pas_preuve_de_depot",
+        "impact:dashboard",
+        "impact:hub",
+        "impact:purchasing",
+        "owner:backend-core",
+        "routes/hub-station.js",
+        "services/hub-box-article-removal.js",
+        "services/hub-opaque-labels.js",
+        "services/hub-physical-codes.js",
+        "services/hub-physical-identity.js",
+        "services/hub-piece-custody.js",
+        "services/hub-reference.js",
+        "services/hub-station-supervision.js",
+        "services/hub-supplier-receipt-quality.js"
+      ]
+    },
+    "services/hub-station-supervision.js": {
+      "role": "hub-station-supervision",
+      "domain": "logistics",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": "owner:backend-core",
+      "purpose": "Kanban géant (projection en lecture seule) et gestes du responsable Hub : réglages, voies, contenants, réouverture, photos, exceptions, réaffectation explicite, planches.",
+      "directDependsOn": [
+        "services/hub-station-service.js",
+        "services/hub-opaque-labels.js",
+        "services/hub-label-pdf.js"
+      ],
+      "directUsedBy": [
+        "routes/hub-station.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "hub_station_parcels",
+        "hub_piece_results",
+        "hub_scan_stations",
+        "hub_scan_labels",
+        "hub_sort_lanes",
+        "hub_station_settings",
+        "hub_station_scans",
+        "hub_physical_units",
+        "purchase_orders",
+        "purchase_lines",
+        "order_items",
+        "orders",
+        "relais",
+        "markets",
+        "users",
+        "product_skus",
+        "products",
+        "hub_purchase_allocations"
+      ],
+      "dbWrite": [
+        "hub_station_settings",
+        "hub_sort_lanes",
+        "hub_station_parcels",
+        "hub_scan_stations",
+        "hub_piece_results",
+        "hub_piece_reassignments",
+        "hub_unit_supplier_aliases"
+      ],
+      "dbWriteVia": [
+        {
+          "via": "hub-opaque-labels",
+          "tables": [
+            "hub_scan_labels"
+          ]
+        },
+        {
+          "via": "hub-physical-identity",
+          "tables": [
+            "hub_physical_units",
+            "hub_physical_unit_placements",
+            "hub_custody_events"
+          ]
+        }
+      ],
+      "doctrines": [
+        "kanban_projection_only ; Hub Scan First D5–D7 (#5427) ; aucune_reaffectation_silencieuse"
+      ],
+      "impactAreas": [
+        "hub",
+        "dashboard",
+        "purchasing"
+      ],
+      "mustCheck": [
+        "db:hub_custody_events",
+        "db:hub_physical_unit_placements",
+        "db:hub_physical_units",
+        "db:hub_piece_reassignments",
+        "db:hub_piece_results",
+        "db:hub_purchase_allocations",
+        "db:hub_scan_labels",
+        "db:hub_scan_stations",
+        "db:hub_sort_lanes",
+        "db:hub_station_parcels",
+        "db:hub_station_scans",
+        "db:hub_station_settings",
+        "db:hub_unit_supplier_aliases",
+        "db:markets",
+        "db:order_items",
+        "db:orders",
+        "db:product_skus",
+        "db:products",
+        "db:purchase_lines",
+        "db:purchase_orders",
+        "db:relais",
+        "db:users",
+        "doctrine:kanban_projection_only ; Hub Scan First D5–D7 (#5427) ; aucune_reaffectation_silencieuse",
+        "impact:dashboard",
+        "impact:hub",
+        "impact:purchasing",
+        "owner:backend-core",
+        "routes/hub-station.js",
+        "services/hub-label-pdf.js",
+        "services/hub-opaque-labels.js",
+        "services/hub-station-service.js"
       ]
     },
     "services/hub-supplier-receipt-quality.js": {
@@ -151777,7 +153106,8 @@
         "impact:purchasing",
         "routes/admin-operations-workspace.js",
         "services/hub-physical-identity.js",
-        "services/hub-reception-quality-plan.js"
+        "services/hub-reception-quality-plan.js",
+        "services/hub-station-service.js"
       ]
     },
     "services/hub-task-leases.js": {
@@ -162626,6 +163956,7 @@
         "impact:orders",
         "impact:purchasing",
         "routes/admin-operations-workspace.js",
+        "routes/hub-station.js",
         "services/auto-parcel.js",
         "services/hub-operations.js",
         "services/order-status-machine.js",
@@ -174080,11 +175411,59 @@
       ]
     },
     {
+      "table": "hub_physical_unit_placements",
+      "writerCount": 2,
+      "writers": [
+        "services/hub-physical-identity.js",
+        "services/hub-piece-custody.js"
+      ]
+    },
+    {
+      "table": "hub_physical_units",
+      "writerCount": 2,
+      "writers": [
+        "services/hub-physical-identity.js",
+        "services/hub-piece-custody.js"
+      ]
+    },
+    {
+      "table": "hub_piece_results",
+      "writerCount": 2,
+      "writers": [
+        "services/hub-station-service.js",
+        "services/hub-station-supervision.js"
+      ]
+    },
+    {
       "table": "hub_scan_label_box_scans",
       "writerCount": 2,
       "writers": [
         "services/hub-box-article-removal.js",
         "services/hub-physical-identity.js"
+      ]
+    },
+    {
+      "table": "hub_scan_stations",
+      "writerCount": 2,
+      "writers": [
+        "services/hub-station-service.js",
+        "services/hub-station-supervision.js"
+      ]
+    },
+    {
+      "table": "hub_sort_lanes",
+      "writerCount": 2,
+      "writers": [
+        "services/hub-station-service.js",
+        "services/hub-station-supervision.js"
+      ]
+    },
+    {
+      "table": "hub_station_parcels",
+      "writerCount": 2,
+      "writers": [
+        "services/hub-station-service.js",
+        "services/hub-station-supervision.js"
       ]
     },
     {

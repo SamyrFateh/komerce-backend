@@ -89,6 +89,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   const healthRouter     = require('../routes/health');
   const parcelsRouter    = require('../routes/parcels');
   const hubRouter        = require('../routes/hub');
+  const hubStationRouter = require('../routes/hub-station');
   const carriersRouter   = require('../routes/carriers');
   const walletRouter     = require('../routes/wallet');
   const relayDashRouter  = require('../routes/relay-dashboard');
@@ -244,6 +245,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   app.use('/api/logistics',  logisticsRouter);
   app.use('/api/parcels',    parcelsRouter);
   app.use('/api/hub',        hubRouter);
+  app.use('/api/hub-station', hubStationRouter);
   app.use('/api/hub/inventory', inventoryApiRouter);
   app.use('/api/transitaire', transitaireApiRouter);
   app.use('/api/hub', autoDistributeRouter);

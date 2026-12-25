@@ -10,6 +10,14 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `sonnet/v44-hub-scan-first`. Mandat propriétaire du 25/12, maquette V6 et D1–D7 (#5427). Zone réservée : `services/hub-station-*`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 511.
+- **Livré :** trois écrans raccordés aux services V44, identité réservée dès la PO, double scan, onze exceptions, réaffectation décidée par le responsable. Dossier : `docs/recette/hub-scan-first/README.md`.
+- **Preuve locale (technique) :** Chromium et PostgreSQL réels sur KM, CM et CG. Pas de certification staging.
+- **Après déploiement :** au prochain rafraîchissement du schéma, classer les huit nouvelles tables dans `governance/golden-staging-clean-policy.json` (conservées).
+- **Prochaine action :** revue de la PR, puis essai physique avec une vraie douchette.
+
 ## Flash des cartes produits sur mobile — 25/12/2026 (Claude)
 
 **Responsable : Claude.** Branche `sonnet/v44-cartes-sans-flash`. Mandat propriétaire du 25/12, correctif ciblé.

@@ -1,0 +1,137 @@
+/**
+ * @komerce-arch
+ * @role          hub-station-routes
+ * @domain        logistics
+ * @layer         route
+ * @owner         backend-core
+ * @criticality   high
+ * @purpose       API des trois surfaces Hub Scan First : poste agent, Kanban géant, supervision du responsable Hub.
+ * @inputs        session authentifiée, code scanné, décisions motivées
+ * @outputs       JSON privé, planches HTML imprimables
+ * @depends       services/hub-station-service.js, services/hub-station-supervision.js, services/purchasing-completion-service.js, middleware/auth.js, middleware/upload-hub.js
+ * @used-by       bootstrap/api-routes.js
+ * @db-read       markets
+ * @db-write      none
+ * @db-txn        une transaction par geste
+ * @doctrine      server_derived_market_scope ; kanban_projection_only
+ * @impact-areas  hub, dashboard
+ * @version       2026-12
+ */
+'use strict';
+
+const express = require('express');
+const fs = require('fs');
+const db = require('../db');
+const { authenticate, requireRole } = require('../middleware/auth');
+const uploadHub = require('../middleware/upload-hub');
+const { listAuthorizedMarketsForCapability } = require('../services/market-delegation-service');
+const { hasGrant } = require('../services/hub-authorization-service');
+const { completeOrdersForPhysicalUnit } = require('../services/purchasing-completion-service');
+const station = require('../services/hub-station-service');
+const supervision = require('../services/hub-station-supervision');
+const { LabelError } = require('../services/hub-opaque-labels');
+const { HubPhysicalError } = require('../services/hub-physical-identity');
+const QRCode = require('qrcode');
+
+const router = express.Router();
+router.use(authenticate, requireRole(['admin', 'agent_hub']));
+
+// Le périmètre de marchés est dérivé du serveur : sans délégation nominative, l'agent Hub couvre tous les marchés actifs.
+router.use(async (req, res, next) => {
+  try {
+    const grants = req.user.role === 'admin' ? [] : await listAuthorizedMarketsForCapability(db, { userId: req.user.id, requiredCapability: 'operations.read' });
+    const { rows } = await db.query('SELECT id FROM markets WHERE is_active = TRUE AND ($1::uuid[] IS NULL OR id = ANY($1::uuid[]))', [grants.length ? grants.map((g) => g.market_id) : null]);
+    req.hubMarketIds = rows.map((r) => r.id);
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  } catch (err) { next(err); }
+});
+
+// Responsable Hub : administrateur, ou agent Hub à qui la Direction a confié une autorisation nominative.
+async function isResponsible(user) {
+  if (user.role === 'admin') return true;
+  return await hasGrant(db, user.id, 'purchase_commitment') || hasGrant(db, user.id, 'supplier_payment');
+}
+const responsible = async (req, res, next) => {
+  try {
+    if (await isResponsible(req.user)) return next();
+    return res.status(403).json({ code: 'HUB_RESPONSIBLE_REQUIRED', error: 'Réservé au responsable Hub' });
+  } catch (err) { return next(err); }
+};
+const handle = (work) => async (req, res, next) => {
+  try { await work(req, res); } catch (err) {
+    if (err instanceof station.StationError || err instanceof LabelError) return res.status(err.status).json({ code: err.code, error: err.message });
+    if (err instanceof station.ScanRefused || err instanceof HubPhysicalError) return res.status(409).json({ code: err.code || 'HUB_STATION_REFUSED', error: err.message });
+    return next(err);
+  }
+};
+const scope = (req) => ({ marketIds: req.hubMarketIds, actorId: req.user.id });
+const dropFile = (req) => { if (req.file?.path) try { fs.unlinkSync(req.file.path); } catch (_) { /* déjà supprimé */ } };
+
+// Après commit : complétude des commandes servies par les pièces de ce colis (même service que la réception existante).
+async function completeParcel(parcelId, actorId) {
+  const { rows } = await db.query("SELECT physical_unit_id FROM hub_piece_results WHERE parcel_unit_id = $1 AND kind = 'CONFORMING' AND voided_at IS NULL", [parcelId]);
+  for (const row of rows) await completeOrdersForPhysicalUnit(row.physical_unit_id, { actor: { id: actorId } });
+}
+
+// ── Poste agent ─────────────────────────────────────────────────────────────────────────────────────────────
+router.get('/stations', handle(async (req, res) => {
+  const { rows } = await db.query('SELECT id, code FROM hub_scan_stations ORDER BY code');
+  res.json({ stations: rows, responsible: await isResponsible(req.user) });
+}));
+router.post('/stations', responsible, handle(async (req, res) => {
+  res.status(201).json(await db.withTransaction((q) => supervision.createStation(q)));
+}));
+router.get('/stations/:id', handle(async (req, res) => res.json(await station.stationView(db, req.params.id))));
+router.post('/stations/:id/scan', handle(async (req, res) => {
+  const outcome = await station.scan({ stationId: req.params.id, code: req.body?.code, requestKey: req.get('Idempotency-Key'), ...scope(req) }, { transaction: db.withTransaction });
+  if (outcome.completed) await completeParcel(outcome.completed, req.user.id);
+  res.json({ signal: outcome.signal, message: outcome.message, replayed: Boolean(outcome.replayed), capture: Boolean(outcome.capture), view: await station.stationView(db, req.params.id) });
+}));
+router.post('/stations/:id/photo', uploadHub.single('photo'), uploadHub.validateMagicBytes, handle(async (req, res) => {
+  if (!req.file) throw new station.StationError(400, 'HUB_STATION_PHOTO_REQUIRED', 'Photo manquante');
+  try {
+    const outcome = await db.withTransaction((q) => station.attachPhoto(q, { stationId: req.params.id, photoUrl: uploadHub.PUBLIC_PREFIX + req.file.filename, actorId: req.user.id }));
+    res.status(201).json({ ...outcome, view: await station.stationView(db, req.params.id) });
+  } catch (err) { dropFile(req); throw err; }
+}));
+// Étiquette à imprimer : identité opaque, marché et relais. Lecture seule, une réimpression ne change rien.
+router.get('/labels/:id', handle(async (req, res) => {
+  const label = await station.labelById(db, req.params.id);
+  if (!label || !req.hubMarketIds.includes(label.market_id)) throw new station.StationError(404, 'HUB_LABEL_NOT_FOUND', 'Étiquette introuvable');
+  res.json({ alias: label.short_alias, market: label.market_code, relay: label.relay_code, qr: await QRCode.toDataURL(label.qr_value, { errorCorrectionLevel: 'M', margin: 2, width: 270 }) });
+}));
+
+// ── Kanban géant : lecture seule ────────────────────────────────────────────────────────────────────────────
+router.get('/wall', handle(async (req, res) => res.json(await supervision.wall(db, scope(req)))));
+
+// ── Responsable Hub ─────────────────────────────────────────────────────────────────────────────────────────
+router.get('/supervision', responsible, handle(async (req, res) => res.json(await supervision.supervision(db, scope(req)))));
+const gesture = (method, path, work, after) => router[method](path, responsible, handle(async (req, res) => {
+  const result = await db.withTransaction((q) => work(q, { ...scope(req), ...req.params }, req.body || {}));
+  if (after) await after(result, req);
+  res.json({ ok: true, ...(result && typeof result === 'object' ? result : {}) });
+}));
+gesture('put', '/settings', (q, ctx, body) => supervision.updateSettings(q, { ...ctx, patch: body }));
+gesture('post', '/lanes', (q, ctx, body) => supervision.createLane(q, { ...ctx, relaisId: body.relais_id, rail: body.rail }));
+gesture('patch', '/containers/:kind/:id', async (q, ctx, body) => { await supervision.updateContainer(q, { ...ctx, kind: ctx.kind === 'box' ? 'BOX' : 'LANE', full: body.full, active: body.active }); });
+gesture('post', '/stations/:id/release', (q, ctx, body) => supervision.releaseStation(q, { ...ctx, stationId: ctx.id, reason: body.reason }),
+  async (result, req) => { if (result.completed) await completeParcel(result.completed, req.user.id); });
+gesture('post', '/parcels/:id/reopen', (q, ctx, body) => supervision.reopenParcel(q, { ...ctx, unitId: ctx.id, stationId: body.station_id, reason: body.reason }));
+gesture('post', '/pieces/:id/resolve', (q, ctx, body) => supervision.resolvePiece(q, { ...ctx, resultId: ctx.id, resolution: body.resolution, reason: body.reason }));
+gesture('post', '/pieces/:id/reassign', (q, ctx, body) => supervision.reassign(q, { ...ctx, defectId: ctx.id, resultId: body.result_id, reason: body.reason }),
+  async (result, req) => completeOrdersForPhysicalUnit(result.unit_id, { actor: { id: req.user.id } }));
+gesture('post', '/purchase-orders/:id/unit-aliases', (q, ctx, body) => supervision.linkSupplierAlias(q, { ...ctx, poId: ctx.id, supplierCode: body.supplier_code, labelCode: body.label_code }));
+router.post('/pieces/:id/photo', responsible, uploadHub.single('photo'), uploadHub.validateMagicBytes, handle(async (req, res) => {
+  if (!req.file) throw new station.StationError(400, 'HUB_STATION_PHOTO_REQUIRED', 'Photo manquante');
+  try {
+    await db.withTransaction((q) => supervision.completePhoto(q, { ...scope(req), resultId: req.params.id, photoUrl: uploadHub.PUBLIC_PREFIX + req.file.filename, reason: req.body?.reason }));
+    res.status(201).json({ ok: true });
+  } catch (err) { dropFile(req); throw err; }
+}));
+router.get('/purchase-orders/:id/sheet', responsible, handle(async (req, res) => {
+  res.type('html').send(await db.withTransaction((q) => supervision.purchaseOrderSheet(q, { ...scope(req), poId: req.params.id })));
+}));
+router.get('/commands/sheet', responsible, handle(async (req, res) => { res.type('html').send(await supervision.commandSheet(db, scope(req))); }));
+
+module.exports = router;

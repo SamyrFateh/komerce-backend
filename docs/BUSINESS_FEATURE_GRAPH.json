@@ -16909,6 +16909,13 @@
       },
       {
         "feature": "logistics",
+        "category": "migrations",
+        "declared": "migrations/511_hub_scan_first.sql",
+        "resolvedPath": "migrations/511_hub_scan_first.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
         "category": "docs",
         "declared": "docs/doctrine/DOCTRINE_DENSITE_VALEUR.md",
         "resolvedPath": "docs/doctrine/DOCTRINE_DENSITE_VALEUR.md",
@@ -16982,6 +16989,27 @@
         "category": "utils",
         "declared": "utils/pickup-receipt-html.js",
         "resolvedPath": "utils/pickup-receipt-html.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "services/hub-piece-custody.js",
+        "resolvedPath": "services/hub-piece-custody.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "services/hub-station-service.js",
+        "resolvedPath": "services/hub-station-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "services/hub-station-supervision.js",
+        "resolvedPath": "services/hub-station-supervision.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -17288,6 +17316,27 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "public/hub/scan-first/index.html",
+        "resolvedPath": "public/hub/scan-first/index.html",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "public/hub/scan-first/hub-scan.css",
+        "resolvedPath": "public/hub/scan-first/hub-scan.css",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "public/hub/scan-first/hub-scan.js",
+        "resolvedPath": "public/hub/scan-first/hub-scan.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "public/dashboards/canonical/js/hub-phase-header.js",
         "resolvedPath": "public/dashboards/canonical/js/hub-phase-header.js",
         "status": "resolved-on-disk-no-header"
@@ -17574,6 +17623,13 @@
       },
       {
         "feature": "logistics",
+        "category": "routes",
+        "declared": "routes/hub-station.js",
+        "resolvedPath": "routes/hub-station.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
         "category": "boutique",
         "declared": "js/b-tracking.js",
         "resolvedPath": "public/boutique/js/b-tracking.js",
@@ -17654,6 +17710,20 @@
         "category": "tests",
         "declared": "tests/unit/global-task-leases.test.js",
         "resolvedPath": "tests/unit/global-task-leases.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-station.test.js",
+        "resolvedPath": "tests/unit/hub-station.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/integration/hub-station-postgres.test.js",
+        "resolvedPath": "tests/integration/hub-station-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -49893,6 +49963,10 @@
               },
               {
                 "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/hub-station.js"
+              },
+              {
+                "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/carriers.js"
               },
               {
@@ -50794,6 +50868,10 @@
                 "targetFile": "middleware/auth.js"
               },
               {
+                "sourceFileId": "routes/hub-station.js",
+                "targetFile": "middleware/auth.js"
+              },
+              {
                 "sourceFileId": "tests/unit/parcel-api-v2-index.test.js",
                 "targetFile": "middleware/auth.js"
               }
@@ -51432,11 +51510,19 @@
                 "targetFile": "validators/index.js"
               },
               {
+                "sourceFileId": "routes/hub-station.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/local-relay-receipt-service.test.js",
                 "targetFile": "db.js"
               },
               {
                 "sourceFileId": "tests/unit/hub-box-shipment-service.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/hub-station-postgres.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -51734,6 +51820,10 @@
               {
                 "sourceFileId": "routes/hub.js",
                 "targetFile": "middleware/market-operator-object-scope.js"
+              },
+              {
+                "sourceFileId": "routes/hub-station.js",
+                "targetFile": "services/market-delegation-service.js"
               },
               {
                 "sourceFileId": "tests/unit/market-transport-sale-rate-command.test.js",
@@ -52155,6 +52245,14 @@
               {
                 "sourceFileId": "routes/hub.js",
                 "targetFile": "services/hub-administration-board.js"
+              },
+              {
+                "sourceFileId": "routes/hub-station.js",
+                "targetFile": "services/hub-authorization-service.js"
+              },
+              {
+                "sourceFileId": "routes/hub-station.js",
+                "targetFile": "services/purchasing-completion-service.js"
               },
               {
                 "sourceFileId": "tests/integration/hub-live-cockpit-postgres.test.js",
@@ -59069,6 +59167,14 @@
                 "targetFile": "services/hub-task-leases.js"
               },
               {
+                "sourceFileId": "services/purchasing-engagement-service.js",
+                "targetFile": "services/hub-opaque-labels.js"
+              },
+              {
+                "sourceFileId": "services/purchasing-cj-grouped-execution.js",
+                "targetFile": "services/hub-opaque-labels.js"
+              },
+              {
                 "sourceFileId": "services/hub-authorization-service.js",
                 "targetFile": "services/hub-task-leases.js"
               },
@@ -62133,7 +62239,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2852
+        "filesObserved": 2859
       },
       "boutique": {
         "filesObserved": 221,
@@ -66780,8 +66886,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 788,
-        "technicalNodesOwned": 788,
+        "technicalNodesTotal": 792,
+        "technicalNodesOwned": 792,
         "technicalOrphans": 0
       },
       "dash": {

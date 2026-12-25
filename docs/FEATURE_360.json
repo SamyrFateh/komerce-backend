@@ -21572,7 +21572,7 @@
             ]
           },
           "migrations": {
-            "count": 18,
+            "count": 19,
             "files": [
               {
                 "declared": "migrations/095_value_density_foundation.sql",
@@ -21663,11 +21663,16 @@
                 "declared": "migrations/465_hub_box_departure_proof.sql",
                 "resolvedPath": "migrations/465_hub_box_departure_proof.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/511_hub_scan_first.sql",
+                "resolvedPath": "migrations/511_hub_scan_first.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           },
           "routes": {
-            "count": 19,
+            "count": 20,
             "files": [
               {
                 "declared": "routes/auto-distribute-api.js",
@@ -21682,6 +21687,11 @@
               {
                 "declared": "routes/client-tracking.js",
                 "resolvedPath": "routes/client-tracking.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "routes/hub-station.js",
+                "resolvedPath": "routes/hub-station.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -21767,7 +21777,7 @@
             ]
           },
           "services": {
-            "count": 65,
+            "count": 71,
             "files": [
               {
                 "declared": "public/dashboards/canonical/js/hub-focus-toggle.js",
@@ -21792,6 +21802,21 @@
               {
                 "declared": "public/dashboards/canonical/js/relay-spaces.js",
                 "resolvedPath": "public/dashboards/canonical/js/relay-spaces.js",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "public/hub/scan-first/hub-scan.css",
+                "resolvedPath": "public/hub/scan-first/hub-scan.css",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "public/hub/scan-first/hub-scan.js",
+                "resolvedPath": "public/hub/scan-first/hub-scan.js",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "public/hub/scan-first/index.html",
+                "resolvedPath": "public/hub/scan-first/index.html",
                 "status": "resolved-on-disk-no-header"
               },
               {
@@ -21880,6 +21905,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "services/hub-piece-custody.js",
+                "resolvedPath": "services/hub-piece-custody.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "services/hub-procurement-dossier.js",
                 "resolvedPath": "services/hub-procurement-dossier.js",
                 "status": "resolved-in-technical-graph"
@@ -21902,6 +21932,16 @@
               {
                 "declared": "services/hub-reference.js",
                 "resolvedPath": "services/hub-reference.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/hub-station-service.js",
+                "resolvedPath": "services/hub-station-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/hub-station-supervision.js",
+                "resolvedPath": "services/hub-station-supervision.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -22097,7 +22137,7 @@
             ]
           },
           "tests": {
-            "count": 137,
+            "count": 139,
             "files": [
               {
                 "declared": "scripts/recette/canonical/relay-receipt-scan.js",
@@ -22202,6 +22242,11 @@
               {
                 "declared": "tests/integration/hub-physical-proof-postgres.test.js",
                 "resolvedPath": "tests/integration/hub-physical-proof-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/hub-station-postgres.test.js",
+                "resolvedPath": "tests/integration/hub-station-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -22452,6 +22497,11 @@
               {
                 "declared": "tests/unit/hub-reference.test.js",
                 "resolvedPath": "tests/unit/hub-reference.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/hub-station.test.js",
+                "resolvedPath": "tests/unit/hub-station.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -22807,7 +22857,7 @@
             ]
           }
         },
-        "totalFiles": 294,
+        "totalFiles": 304,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

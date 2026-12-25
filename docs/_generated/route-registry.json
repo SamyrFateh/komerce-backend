@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-23T17:24:13.810Z",
+  "generatedAt": "2026-12-25T19:09:41.938Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1015,
+  "count": 1026,
   "routes": [
     {
       "method": "GET",
@@ -6225,6 +6225,116 @@
       "mountPrefix": "/api/hub-dash",
       "localPath": "/validate/:id",
       "routeFile": "routes/hub-dashboard.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/commands/sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/commands/sheet",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/labels/:id",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/labels/:id",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/pieces/:id/photo",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/pieces/:id/photo",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/purchase-orders/:id/sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/purchase-orders/:id/sheet",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/stations",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/stations",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/stations/:id",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations/:id",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/stations/:id/photo",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations/:id/photo",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/stations/:id/scan",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations/:id/scan",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/supervision",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/supervision",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/wall",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/wall",
+      "routeFile": "routes/hub-station.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]

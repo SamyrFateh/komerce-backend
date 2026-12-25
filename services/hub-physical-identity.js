@@ -261,7 +261,7 @@ async function snapshotFromConfirmedCentralHubExecution(executor, row) {
 // PO regroupée : la quantité reçue est répartie sur les lignes de la PO portant le product_sku_id déclaré,
 // non annulées et non soldées, par ordre de commande (orders.created_at) puis id de ligne. Chaque ligne servie
 // reçoit son propre instantané d'allocation (ligne + order_items + orders).
-async function resolveGroupedLineEntries(db, content) {
+async function resolveGroupedLineEntries(db, content, purchaseLineId = null) {
   if (!content.product_sku_id) {
     fail('HUB_PURCHASE_SKU_MISMATCH', 'product_sku_id obligatoire pour une Purchase Order regroupée');
   }
@@ -300,9 +300,10 @@ async function resolveGroupedLineEntries(db, content) {
       WHERE pl.purchase_order_id = $1
         AND pl.product_sku_id = $2
         AND pl.cancelled_at IS NULL
+        AND ($3::uuid IS NULL OR pl.id = $3::uuid)
       ORDER BY o.created_at ASC, pl.id ASC
       FOR UPDATE OF pl`,
-    [content.purchase_order_id, content.product_sku_id]
+    [content.purchase_order_id, content.product_sku_id, purchaseLineId]
   );
   // HB-06/HB-07 : le reçu est lu APRÈS le verrou des lignes (une réception concurrente de la même variante attend),
   // via l'unique définition SQL de la quantité reçue (hors quarantaine).
@@ -336,7 +337,7 @@ async function resolveGroupedLineEntries(db, content) {
 // Un contenu déclaré → une ou plusieurs entrées {content, snapshot} (une par allocation).
 //   - PO historique : une entrée, allocation au niveau PO (comportement inchangé) ;
 //   - PO regroupée (order_id NULL) : une entrée par ligne servie.
-async function resolveContentEntries(executor, content) {
+async function resolveContentEntries(executor, content, purchaseLineId = null) {
   const db = requireExecutor(executor);
   const { rows: [header] } = await db.query(
     // Lock the PO before any purchase_lines rows. Confirmation uses this same order
@@ -349,7 +350,7 @@ async function resolveContentEntries(executor, content) {
     if (header.status === 'cancelled') fail('HUB_PURCHASE_ORDER_CANCELLED', 'Purchase Order annulée');
     // Un brouillon n'a rien engagé auprès du fournisseur : rien ne peut en être reçu.
     if (header.status === 'draft') fail('HUB_PURCHASE_ORDER_NOT_SUBMITTED', 'Purchase Order regroupée encore en brouillon');
-    return resolveGroupedLineEntries(db, content);
+    return resolveGroupedLineEntries(db, content, purchaseLineId);
   }
 
   const snapshot = await resolvePurchaseSnapshot(db, content.purchase_order_id);
@@ -654,6 +655,7 @@ async function receiveSupplierPackage(executor, {
   actorId = null,
   locationRef = null,
   contents,
+  unitReceipt = null, // Hub Scan First : { purchaseLineId, labelAlias } fourni par le serveur seul, jamais par le client.
 }) {
   const db = requireExecutor(executor);
   const normalized = normalizeInboundContents(contents);
@@ -661,7 +663,7 @@ async function receiveSupplierPackage(executor, {
   const resolved = [];
   for (const content of normalized) {
     try {
-      resolved.push(...await resolveContentEntries(db, content));
+      resolved.push(...await resolveContentEntries(db, content, unitReceipt && unitReceipt.purchaseLineId));
     } catch (error) {
       if (!(error instanceof HubPhysicalError)) throw error;
       return createQuarantinedInbound(db, {
@@ -705,6 +707,7 @@ async function receiveSupplierPackage(executor, {
       allocation, quantity: entry.content.quantity, evidenceCode,
       evidenceMethod: entry.content.evidence_method === 'MANUAL' ? 'MANUAL' : null,
       evidenceRef: entry.content.evidence_method === 'MANUAL' ? entry.content.evidence_ref : null,
+      ...(unitReceipt && unitReceipt.labelAlias ? { evidenceCode: unitReceipt.labelAlias } : {}),
     });
   }
 
@@ -1484,6 +1487,7 @@ module.exports = {
   transitionPhysicalUnit,
   moveAllocationQuantity,
   lockUnits,
+  insertCustodyEvent,
   CONTENT_MUTABLE_STATES,
   recordPhysicalUnitOutcome,
 };
