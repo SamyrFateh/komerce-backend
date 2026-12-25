@@ -43,11 +43,19 @@ redéploiement du déploiement précédent est l'autre voie.
 - Preuve écrite après chaque étape : une interruption conserve les étapes terminées.
 - Au moindre doute (volume sans ctime, fichier réécrit), l'étape est réellement jouée.
 
-## Reprise des gates statiques
+## Chaîne
 
-Liste fermée (`RESUMABLE` dans `scripts/lib/local-qualification.js`) : gates et suites dont le verdict ne dépend que du commit, de la base, de l'environnement, des fichiers ignorés, des dépendances et du jour UTC. Chaque commande de `check:fast:static` a sa propre preuve. Sont toujours rejoués : les audits npm (réseau), Debt Zero, les générateurs de projections, les étapes qui réécrivent un document suivi et tout libellé absent de la liste.
+`PREPARE → IMPACT → QUALIFY → SEAL → SIGN` : `npm run gov:qualify`. `ADMIT` : GitHub. `TRANSPORT` : `gov:certify`, `gov:transport`.
 
-Mesure Linux, Node 22, commit `3af8061d2` : 143 s à froid, 20,6 s inchangé. Aucune mesure Windows à ce jour.
+**Préparation.** `scripts/lib/projections.js` liste les projections versionnées, ce que chacune lit et leur ordre. `gov:prepare` les régénère toutes ; `gov:qualify` et `gov:admin` aussi, et refusent avant toute suite si l'une diffère du commit. Une projection identique, date mise à part, n'est pas réécrite. Aucune baseline n'est actualisée (`--save` interdit par test). Un nouveau générateur doit être classé dans `PROJECTIONS` ou `EXCLUDED`, sinon `projections.test.js` échoue. Les étapes du plan qui rejouaient ces générateurs sont `COVERED`.
+
+**Gates.** Liste fermée `RESUMABLE` (`scripts/lib/local-qualification.js`) : verdict repris à commit, base, environnement, dépendances et jour UTC identiques. Toujours rejoués : audits npm (réseau), Debt Zero, contrôle final de l'arbre, tout libellé absent de la liste.
+
+**Suites Jest.** Une preuve par suite (`scripts/lib/unit-resume.js`), partagée entre certifications, invariants, tests liés et suite Boutique. Pendant la preuve, `scripts/lib/input-recorder.js` note les fichiers du dépôt réellement consultés, les absences constatées et les dossiers listés. La suite n'est rejouée que si l'un d'eux change. Un sous-processus, un worker ou un accès à `.git` la rend dépendante du commit entier. Environnement, dépendances, configuration Jest ou `package.json` modifiés : tout est rejoué. Validité : 7 jours.
+
+Les seuils de couverture ne sont pas concernés : ils restent mesurés par la CI (`test:unit:coverage`), qui ne lit aucune preuve locale.
+
+**Vérifier l'enregistreur** : comparer ses traces à `strace -f -e trace=openat` sur un échantillon de suites (90 suites le 25/12/2026, aucune lecture manquée).
 
 ## Admission, certification et transport
 
