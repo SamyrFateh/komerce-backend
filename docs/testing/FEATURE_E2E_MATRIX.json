@@ -842,8 +842,8 @@
         ]
       },
       "tests": {
-        "declared": 140,
-        "proofs": 140,
+        "declared": 142,
+        "proofs": 142,
         "byCategory": {
           "unit": [
             "tests/unit/local-relay-receipt-service.test.js",
@@ -853,6 +853,8 @@
             "tests/unit/global-task-leases.test.js",
             "tests/unit/hub-scan.test.js",
             "tests/unit/hub-piece-custody.test.js",
+            "tests/unit/hub-station.test.js",
+            "tests/unit/hub-dispatch-station.test.js",
             "tests/unit/hub-task-leases.test.js",
             "tests/unit/hub-bag-box-evidence-method.test.js",
             "tests/unit/hub-procurement-dossier-sim-scope.test.js",

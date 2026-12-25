@@ -82,6 +82,7 @@ module.exports = {
       '.github/workflows/g8-staging-readonly-browser.yml',
       '.github/workflows/hub-domain-chromium.yml',
       '.github/workflows/hub-h1h9-closure-sonnet.yml',
+      '.github/workflows/hub-scan-first-staging.yml',
       '.github/workflows/hub-v1-certification-dual-proof.yml',
       '.github/workflows/hub-v1-chromium-encrypted-recording.yml',
       '.github/workflows/hub-v1-clicks-staging.yml',
@@ -153,6 +154,7 @@ module.exports = {
     services: [
       'services/hub-piece-custody.js',
       'services/hub-station-service.js',
+      'services/hub-dispatch-station.js',
       'services/hub-station-supervision.js',
       'services/hub-task-leases.js',
       'services/global-task-leases.js',
@@ -264,6 +266,8 @@ module.exports = {
       'tests/unit/global-task-leases.test.js',
       'tests/unit/hub-scan.test.js',
       'tests/unit/hub-piece-custody.test.js',
+      'tests/unit/hub-station.test.js',
+      'tests/unit/hub-dispatch-station.test.js',
       'tests/integration/hub-station-postgres.test.js',
       'tests/unit/hub-task-leases.test.js',
       'tests/unit/hub-bag-box-evidence-method.test.js',
@@ -422,6 +426,14 @@ module.exports = {
       'hub_supplier_return_attestations: RW!',
       'hub_purchase_allocations: RW!',
       'hub_scan_labels: RW!',
+      'hub_station_settings: RW!',
+      'hub_sort_lanes: RW!',
+      'hub_station_parcels: RW!',
+      'hub_scan_stations: RW!',
+      'hub_piece_results: RW!',
+      'hub_unit_supplier_aliases: RW!',
+      'hub_piece_reassignments: RW!',
+      'hub_station_scans: RW!',
       'pickup_client_sessions: R', // exact pickup proof read through existing session owner
       'pickup_client_session_items: R', // collection scan linked through Orders V2 binder
       'order_reference_unit_receipts: R', // physical receipt writes through Orders-owned binder

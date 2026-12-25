@@ -1192,7 +1192,7 @@ Additif, #5427 D1–D7. Allocations, placements, custody et réceptions restent 
 - `hub_station_settings` : ligne unique, dépôt direct, voies, imprimante.
 - `hub_sort_lanes` : voie scannable avec marché, relais et rail de transport.
 - `hub_station_parcels` : unité physique du colis ouvert au poste et sa PO ; ouverture, clôture, réouverture.
-- `hub_scan_stations` : poste, colis ouvert, pièce présentée (`pending`), confirmations en cours (`mode`).
+- `hub_scan_stations` : poste, colis ouvert, pièce présentée (`pending`), confirmations en cours (`mode`). Migration 512 : `activity` (`SORT` tri, `PACK` fermeture, `SHIP` départ), portée par le poste et non par l'agent ; `pending` est NULL quand rien n'est en main.
 - `hub_piece_results` : un résultat par pièce (`CONFORMING`, `DEFECT`, `DISPUTE`, `UNKNOWN`, `EXCESS`, `DUPLICATE`), append-only par déclencheur ; annulation, photo et décision s'ajoutent. Index unique partiel : une identité comptée une seule fois.
 - `hub_unit_supplier_aliases` : numéro de pièce fournisseur → une identité, dans une PO.
 - `hub_piece_reassignments` : changement de client décidé, motif et conséquences figées.

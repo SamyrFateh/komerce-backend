@@ -5,12 +5,12 @@
  * @layer         service
  * @owner         backend-core
  * @criticality   high
- * @purpose       Hub Scan First : annuler la réception d'une seule pièce et constater qu'une KOMBOX est pleine, avec les primitives et la custody de HUB-001.
+ * @purpose       Hub Scan First : annuler la réception d'une seule pièce, constater qu'une KOMBOX est pleine et la fermer, avec les primitives et la custody de HUB-001.
  * @inputs        transaction appelante, unité physique, allocation, acteur, motif
  * @outputs       placement fermé ou marque « pleine », événement de custody
- * @depends       services/hub-physical-identity.js
- * @used-by       services/hub-station-service.js
- * @db-read       hub_physical_unit_placements
+ * @depends       services/hub-physical-identity.js, services/hub-combox-destination-guard.js
+ * @used-by       services/hub-station-service.js, services/hub-dispatch-station.js, routes/admin-operations-workspace.js
+ * @db-read       hub_physical_unit_placements, hub_physical_units, hub_box_effective_placements, hub_purchase_allocations, order_items
  * @db-write      hub_physical_units, hub_physical_unit_placements
  * @db-write-via:hub-physical-identity hub_custody_events
  * @db-txn        transaction de l'appelant
@@ -21,7 +21,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const { HubPhysicalError, CONTENT_MUTABLE_STATES, lockUnits, insertCustodyEvent, transitionPhysicalUnit } = require('./hub-physical-identity');
+const { HubPhysicalError, CONTENT_MUTABLE_STATES, lockUnits, insertCustodyEvent, transitionPhysicalUnit, recordBoxGrossWeight } = require('./hub-physical-identity');
 
 function fail(code, message) { throw new HubPhysicalError(code, message); }
 function requireExecutor(executor) {
@@ -67,4 +67,27 @@ async function setBoxFull(executor, { unitId, full, actorId = null }) {
   return box;
 }
 
-module.exports = { voidPieceReceipt, setBoxFull };
+// Fermeture d'une KOMBOX, commune au bureau V44 et au poste Fermeture. Poids obligatoire en aérien, facultatif en maritime (décision du 25/12/2026).
+const CLOSE_SEQUENCE = ['RECEIVED', 'IDENTIFIED', 'QUALITY_CHECKED', 'LOCATED', 'ALLOCATED', 'PICKED', 'PACKED'];
+async function closeBox(executor, { boxId, weightKg = null, actorId = null, details = {} }) {
+  const db = requireExecutor(executor);
+  const { rows: [box] } = await db.query(
+    "SELECT id, reference, state FROM hub_physical_units WHERE id = $1 AND unit_type = 'MARKET_PARCEL' FOR UPDATE", [boxId]);
+  if (!box) fail('HUB_PHYSICAL_UNIT_NOT_FOUND', 'KomBox introuvable');
+  if (box.state === 'PACKED') return { id: box.id, state: box.state, already_closed: true };
+  if (!CLOSE_SEQUENCE.includes(box.state)) fail('HUB_BOX_NOT_CLOSABLE', 'KomBox non fermable');
+  const { rows: [content] } = await db.query(
+    `SELECT COUNT(*)::int AS pieces, array_agg(DISTINCT oi.requested_transport_rail::text) AS rails
+       FROM hub_box_effective_placements p JOIN hub_purchase_allocations a ON a.id = p.allocation_id JOIN order_items oi ON oi.id = a.order_item_id
+      WHERE p.box_unit_id = $1`, [box.id]);
+  if (content.pieces < 1) fail('HUB_BOX_EMPTY', 'KomBox vide');
+  const { effectiveRail } = require('./hub-combox-destination-guard');
+  if (weightKg == null && !content.rails.every((rail) => effectiveRail(rail) === 'SEA_STANDARD')) fail('HUB_BOX_WEIGHT_REQUIRED', 'Poids obligatoire en aérien');
+  for (const toState of CLOSE_SEQUENCE.slice(CLOSE_SEQUENCE.indexOf(box.state) + 1)) {
+    await transitionPhysicalUnit(db, { unitId: box.id, toState, actorId, details: { operator_action: 'close_combox', ...details } });
+  }
+  if (weightKg != null) await recordBoxGrossWeight(db, { unitId: box.id, weightKg });
+  return { id: box.id, state: 'PACKED', already_closed: false };
+}
+
+module.exports = { voidPieceReceipt, setBoxFull, closeBox };

@@ -36,7 +36,9 @@ test('trois signaux sonores distincts, fréquences de la maquette', () => {
 test('le mural est passif et le poste n’a aucun bouton métier', () => {
   const section = (id, next) => html.slice(html.indexOf(`<div id="${id}"`), html.indexOf(`<div id="${next}"`));
   expect(section('wall', 'boss')).not.toMatch(/<(button|input|a|select)\b/);
-  expect(section('agent', 'wall')).not.toMatch(/<button/);
+  // Deux commandes hors métier seulement : balance en panne, et quitter le poste.
+  expect([...section('agent', 'wall').matchAll(/<button[^>]*id="([^"]+)"/g)].map((m) => m[1])).toEqual(['weigh-open', 'leave']);
+  expect(section('agent', 'wall').match(/<button/g)).toHaveLength(2);
   expect(js.slice(js.indexOf('function startWall'), js.indexOf('// ── Responsable Hub'))).not.toMatch(/method:/);
 });
 test('aucun état métier simulé dans l’écran réel', () => {

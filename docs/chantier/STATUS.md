@@ -10,6 +10,14 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Hub : postes agents Tri, Fermeture, Départ — 26/12/2026 (Claude)
+
+**Responsable : Claude (Opus).** Branche `sonnet/v44-hub-postes-agents`. Décisions propriétaire du 25/12 (#5427). Zone réservée : `services/hub-station-*`, `services/hub-dispatch-station.js`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 512.
+- **Livré :** postes Fermeture et Départ sur les services canoniques, activité portée par le poste, poids facultatif en maritime, « Kanban Hub » remplacé par le mural, agent Hub dirigé vers son poste, ouverture de KomBox et d'expédition par le responsable.
+- **Corrigé (recette staging du 26/12, 36 PASS, 2 FAIL) :** réglages verrouillés dès qu'un poste avait servi ; ancien Kanban encore ouvert par le menu ; base reconstruite sans ligne de réglages ; tables non déclarées dans la carte logistique.
+- **Preuve locale (technique) :** 21 tests PostgreSQL, 47 contrôles Chromium, guide de 39 gestes joué intégralement.
+- **Prochaine action :** fusion, puis workflow « Hub Scan First recette Chromium (staging) », puis recette guidée du propriétaire et des partenaires.
+
 ## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
 
 **Responsable : Claude.** Branche `sonnet/v44-hub-scan-first`. Mandat propriétaire du 25/12, maquette V6 et D1–D7 (#5427). Zone réservée : `services/hub-station-*`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 511.

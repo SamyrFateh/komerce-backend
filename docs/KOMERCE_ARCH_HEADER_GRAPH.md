@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 900
-- Files with full headers: 823
+- Scanned code files: 901
+- Files with full headers: 824
 - Files with lite headers: 77
-- Files with any headers: 900
+- Files with any headers: 901
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2560
-- Edges: 12355
+- Graph nodes: 2562
+- Edges: 12405
 - DB tables: 291
-- Doctrines: 924
+- Doctrines: 925
 - Impact areas: 216
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 112
@@ -46,7 +46,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - infrastructure: 26
 - inventory: 2
 - local-stock: 4
-- logistics: 86
+- logistics: 87
 - logistics,purchasing: 1
 - loyalty: 3
 - market: 10
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 146
 - route-manifest: 1
 - schema: 1
-- service: 564
+- service: 565
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -520,6 +520,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/hub-administration-board.js — hub-administration-board-reader (purchasing, high, full)
 - services/hub-box-shipment-service.js — hub-box-shipment (logistics, high, full)
 - services/hub-dashboard-queries.js — dashboard-hub-dashboard-queries (dashboard, high, full)
+- services/hub-dispatch-station.js — hub-dispatch-station (logistics, high, full)
 - services/hub-inbound-reconciliation.js — hub-inbound-reconciliation (logistics, high, full)
 - services/hub-internal-invoice-service.js — hub-internal-invoice-lifecycle (settlement, high, full)
 - services/hub-physical-codes.js — hub-physical-codes (logistics, high, full)
@@ -1030,7 +1031,9 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/market-delegation-settlement.js -> finance_operation_closures (via market-settlement-service)
 - WRITE services/market-delegation-settlement-service.js -> finance_operation_closures (via market-settlement-service)
 - WRITE routes/scan-terminal.js -> hub_box_custody_scans (via hub-box-custody-scans)
+- WRITE services/hub-dispatch-station.js -> hub_box_custody_scans (via hub-box-custody-scans)
 - WRITE services/g6-hub-recipe-closure.js -> hub_custody_events (via hub-physical-identity)
+- WRITE services/hub-dispatch-station.js -> hub_custody_events (via hub-physical-identity)
 - WRITE services/hub-operations.js -> hub_custody_events (via hub-physical-identity)
 - WRITE services/hub-piece-custody.js -> hub_custody_events (via hub-physical-identity)
 - WRITE services/hub-station-service.js -> hub_custody_events (via hub-physical-identity)
@@ -1040,6 +1043,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/hub-station-service.js -> hub_physical_unit_placements (via hub-physical-identity)
 - WRITE services/hub-station-supervision.js -> hub_physical_unit_placements (via hub-physical-identity)
 - WRITE services/g6-hub-recipe-closure.js -> hub_physical_units (via hub-physical-identity)
+- WRITE services/hub-dispatch-station.js -> hub_physical_units (via hub-physical-identity)
 - WRITE services/hub-operations.js -> hub_physical_units (via hub-physical-identity)
 - WRITE services/hub-station-service.js -> hub_physical_units (via hub-physical-identity)
 - WRITE services/hub-station-supervision.js -> hub_physical_units (via hub-physical-identity)
@@ -1064,6 +1068,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/scan-engine.js -> incidents (via incident-write-service)
 - WRITE services/shipping-customs-workspace.js -> incidents (via scan-engine)
 - WRITE routes/providers-services.js -> inquiries (via providers-inquiry-service)
+- WRITE services/hub-dispatch-station.js -> international_shipment_events (via hub-box-shipment-service)
+- WRITE services/hub-dispatch-station.js -> international_shipment_events (via international-shipment-journey)
+- WRITE services/hub-dispatch-station.js -> international_shipment_hub_units (via hub-box-shipment-service)
+- WRITE services/hub-dispatch-station.js -> international_shipments (via international-shipment-journey)
 - WRITE services/operations-workspace.js -> inventory_items (via inventory-service)
 - WRITE routes/admin/documents.js -> invoices (via document-reconciliation)
 - WRITE services/documents/document-reconciliation.js -> invoices (via invoice-service)
@@ -1091,13 +1099,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/market-delegation-provider.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-settlement.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-structure-event.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-team.js -> market_delegation_audit (via market-delegation-team-service)
-- WRITE routes/market-local-stock.js -> market_delegation_audit (via market-delegation-local-stock-service)
-- WRITE services/cash-custody-service.js -> market_delegation_audit (via market-delegation-service)
-- WRITE services/central-market-operation-service.js -> market_delegation_audit (via market-delegation-service)
-- WRITE services/central-user-operation-service.js -> market_delegation_audit (via market-delegation-service)
-- WRITE services/economic-cost-reference-service.js -> market_delegation_audit (via market-delegation-service)
-- WRITE services/economic-cost-write-authority.js -> market_delegation_audit (via market-delegation-service)
 
 ## Multi-Writer Tables (>=2 écrivains directs, hors délégations)
 

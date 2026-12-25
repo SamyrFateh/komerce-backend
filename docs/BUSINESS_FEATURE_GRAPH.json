@@ -16581,6 +16581,13 @@
       {
         "feature": "logistics",
         "category": "ci",
+        "declared": ".github/workflows/hub-scan-first-staging.yml",
+        "resolvedPath": ".github/workflows/hub-scan-first-staging.yml",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "ci",
         "declared": ".github/workflows/hub-v1-certification-dual-proof.yml",
         "resolvedPath": ".github/workflows/hub-v1-certification-dual-proof.yml",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -17003,6 +17010,13 @@
         "category": "services",
         "declared": "services/hub-station-service.js",
         "resolvedPath": "services/hub-station-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "services/hub-dispatch-station.js",
+        "resolvedPath": "services/hub-dispatch-station.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -17724,6 +17738,20 @@
         "category": "tests",
         "declared": "tests/unit/hub-piece-custody.test.js",
         "resolvedPath": "tests/unit/hub-piece-custody.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-station.test.js",
+        "resolvedPath": "tests/unit/hub-station.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-dispatch-station.test.js",
+        "resolvedPath": "tests/unit/hub-dispatch-station.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -46404,6 +46432,10 @@
               },
               {
                 "sourceFileId": "routes/admin-operations-workspace.js",
+                "targetFile": "services/hub-piece-custody.js"
+              },
+              {
+                "sourceFileId": "routes/admin-operations-workspace.js",
                 "targetFile": "services/hub-operations.js"
               },
               {
@@ -51526,6 +51558,10 @@
               },
               {
                 "sourceFileId": "tests/unit/hub-box-shipment-service.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/unit/hub-station.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -62246,7 +62282,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2860
+        "filesObserved": 2863
       },
       "boutique": {
         "filesObserved": 221,
@@ -65267,6 +65303,110 @@
       "lifecycleOwner": "logistics",
       "resolution": "declared-table-owner"
     },
+    "hub_station_settings": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_sort_lanes": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_station_parcels": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_scan_stations": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_piece_results": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_unit_supplier_aliases": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_piece_reassignments": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_station_scans": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
     "pickup_client_sessions": {
       "writers": [
         {
@@ -66893,8 +67033,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 792,
-        "technicalNodesOwned": 792,
+        "technicalNodesTotal": 793,
+        "technicalNodesOwned": 793,
         "technicalOrphans": 0
       },
       "dash": {

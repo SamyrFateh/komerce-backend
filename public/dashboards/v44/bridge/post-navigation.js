@@ -217,6 +217,16 @@
   const sidebarGroupState = new Map();
   // One authenticated workspace: the sidebar calls the existing navigation
   // function, without changing its authorization or constructing new routes.
+  // Hub Scan First remplace l'ancien Kanban : « Kanban Hub » ouvre le mural. Les achats et dossiers PO, réservés au responsable, gardent leur lecteur V44.
+  const hubScreens=Object.freeze([['mural','Kanban Hub','/admin/hub-mural'],['supervision','Supervision Hub','/admin/hub-responsable'],['poste','Poste agent','/admin/hub-poste']]);
+  function hubControls(doc,dossiers,open=url=>doc.defaultView.location.assign(url)){
+    const controls=hubScreens.map(([id,text,url])=>{
+      const control=doc.createElement('button');control.type='button';control.textContent=text;control.dataset.v44HubScreen=id;
+      control.addEventListener('click',()=>open(url));return control;
+    });
+    if(dossiers){dossiers.textContent='Achats & dossiers Hub';controls.push(dossiers);}
+    return controls;
+  }
   function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
     const doc = nav.ownerDocument;
     const allowed = new Set(destinations);
@@ -283,6 +293,8 @@
         for (const key of group.keys.filter(k=>allowed.has(k))) {
           if (primaryButtons.has(key)) {
             controls.push(primaryButtons.get(key));
+          } else if (role==='admin' && key==='hub') {
+            controls.push(...hubControls(doc,button(label(key),"changePage('hub')",key===page?'page':null,()=>navigate(key))));
           } else if (role==='admin' && key==='shipping') {
             for (const station of shippingStations(role,destinations)) {
               const control=button(station.label,"shippingStation('"+station.id+"')",page==='shipping'&&contract.shippingStation===station.id?'page':null,()=>contract.openShipping?.(station.id));
@@ -366,7 +378,8 @@
       };
       const primary = [...mainMenu.children];
       mainMenu.replaceChildren();
-      wrapGroup('native-post', 'Mon espace métier', primary, true);
+      if (role==='agent_hub') wrapGroup('hub-live', 'Hub en direct', hubControls(doc), true);
+      wrapGroup('native-post', role==='agent_hub' ? 'Achats & dossiers Hub' : 'Mon espace métier', primary, true);
       for (const group of groups) {
         const controls = group.keys.map(key => button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
         wrapGroup(group.id, group.label, controls);
@@ -420,7 +433,7 @@
     if(role==='finance')return ['post','operations','exceptions','history'].includes(financeGroup)?financeGroup:null;
     return null;
   }
-  const api = { compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, guidedRecipeUrl, partnerJourneys, shippingStations, contextualEntry };
+  const api = { hubScreens, compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, guidedRecipeUrl, partnerJourneys, shippingStations, contextualEntry };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44PostNavigation = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);

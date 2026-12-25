@@ -83,7 +83,7 @@ describe('admin-operations-workspace — placement direct en COMBOX (#3900)', ()
   test('la fermeture verrouille la COMBOX et refuse une boîte vide', () => {
     expect(src).toContain("'/market/:marketCode/boxes/:unitId/close'");
     expect(src).toContain("unit_type='MARKET_PARCEL' FOR UPDATE");
-    expect(src).toContain('if (Number(contents.count) < 1)');
+    expect(src).toContain('pieceCustody.closeBox(client, { boxId: box.id, weightKg');
   });
 });
 
