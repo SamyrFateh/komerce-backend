@@ -396,6 +396,12 @@ function runPlan(plan, dryRun = false, journal = null, options = {}) {
       record('COVERED');
       continue;
     }
+    const elsewhere = dryRun ? null : options.elsewhere?.(step);
+    if (elsewhere) {
+      console.log('  ' + elsewhere);
+      record('ELSEWHERE');
+      continue;
+    }
     process.stdout.write(`  $ ${step.file} ${step.argv.join(' ')}\n`);
     if (dryRun) continue;
     const isWindowsCmd = process.platform === 'win32' && /\.(cmd|bat)$/i.test(step.file);
@@ -407,12 +413,6 @@ function runPlan(plan, dryRun = false, journal = null, options = {}) {
     const argv = isNpm ? [npmCli, ...step.argv]
       : isNpx ? [npxCli, ...step.argv]
       : step.argv;
-    const elsewhere = options.elsewhere?.(step);
-    if (elsewhere) {
-      console.log('  ' + elsewhere);
-      record('ELSEWHERE');
-      continue;
-    }
     const proven = options.resume && options.resume.lookup(step);
     if (proven) {
       console.log('  REUSED — preuve locale valide, entrées identiques');
