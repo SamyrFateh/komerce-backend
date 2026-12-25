@@ -10,12 +10,14 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
-## Hero mobile V44 « le trajet » — 25/12/2026 (Claude, puis GPT)
+## Hero mobile V44 « le trajet » — 25/12/2026 (Claude)
 
-**Responsable : GPT (Work)** pour l'intégration locale, puis le transport. Remplace « le duo » (#5890). Mobile seulement, onglet Boutique ; desktop inchangé.
+**Responsable : Claude** jusqu'au déploiement staging, puis essai du propriétaire. Branche `sonnet/v44-hero-trajet-recherche`. Remplace « le duo » (#5890). Mobile seulement, onglet Boutique ; desktop inchangé.
 - **Choix du propriétaire (25/12) :** deux mains sans visages, téléphone et carton, pointillé orange animé une fois ; « KOMERCE » dans sa police d'origine ; logo net sur le carton.
-- **Trois candidats :** `sonnet/v44-hero-trajet-44` et `-50` (seule `--k-frieze-h` diffère), et `sonnet/v44-hero-trajet-recherche` (recommandé) : recherche visible sous la frise (84 px), puis KOMERCE, recherche et panier sur 44 px après le premier défilement. Choix final au propriétaire.
-- **Prochaine action :** essai local avec catalogue (recherche, panier, défilement, retour depuis un autre onglet), sur un vrai téléphone si possible, puis validation du propriétaire.
+- **Version mise à l'essai sur staging (demande du propriétaire, 25/12) :** recherche visible sous la frise (84 px), puis KOMERCE, recherche et panier sur 44 px après le premier défilement. Variantes locales non retenues pour cet essai : 44 et 50 px avec loupe.
+- **Limites :** joué avec 60 produits simulés sous Chromium ; vrai iPhone, vrai Android, panier rempli non testés.
+- **Retour arrière :** le staging servait `8d4e6a6` avant déploiement ; aucune migration.
+- **Prochaine action :** essai du propriétaire sur téléphone (fluidité du repli, clavier, panier), puis validation ou ajustement.
 
 ## Assistance métier interactive V44 — 23/12/2026 (Opus)
 
