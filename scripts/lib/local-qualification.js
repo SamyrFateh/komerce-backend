@@ -25,6 +25,8 @@ const fs = require('fs');
 const path = require('path');
 
 const HEAVY = /unit tests|Related unit|Boutique fast gates|Feature invariants|certification invariants|Provider proof unit|Recette targeted/i;
+// Suites Jest hermétiques, reprises à arbre, base et environnement identiques (même doctrine que F08).
+const JEST_RESUMABLE = /^(?:Related unit tests|Catalog \+ sourcing certification invariants|Supplier execution certification invariants)$/;
 const LAST = 'Tree unchanged (derived artifacts)';
 
 /** Chemins qui ne peuvent influencer les tests Boutique, sauf s'ils y sont cités. */
@@ -105,7 +107,8 @@ function openResumes(root, { derived }) {
   };
 }
 
-function createResume(engines, { baseSha, headSha, gateResumeEligible, reused }) {
+function createResume(engines, { baseSha, headSha, gateResumeEligible: eligibleGate, reused }) {
+  const gateResumeEligible = step => eligibleGate(step) || JEST_RESUMABLE.test(step.label);
   const pick = step => (step.label === 'Boutique unit tests'
     ? { engine: engines.boutique, key: ['qualify-boutique-unit-v1', step.file, ...step.argv] }
     : { engine: engines.tree, key: ['qualify-gate-v1', baseSha, headSha, step.cwd || '', step.file, ...step.argv] });
@@ -175,4 +178,4 @@ function runQualification(plan, o) {
   }
 }
 
-module.exports = { HEAVY, UNRELATED, useUtf8Console, splitBoutiqueFast, orderPlan, runAdmin, boutiqueSurface, createResume, runQualification };
+module.exports = { HEAVY, JEST_RESUMABLE, UNRELATED, useUtf8Console, splitBoutiqueFast, orderPlan, runAdmin, boutiqueSurface, createResume, runQualification };
