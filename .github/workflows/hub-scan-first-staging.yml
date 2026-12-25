@@ -13,9 +13,6 @@ on:
         description: 'guide : marchés des lots, ex. KM ou KM CM CG'
         required: false
         default: KM
-  push:
-    branches: [recette/hub-scan-first-staging]
-    paths: ['docs/recette/hub-scan-first/LANCEMENT']
 
 permissions:
   contents: read
@@ -87,10 +84,10 @@ jobs:
           MARKETS_INPUT: ${{ inputs.markets }}
         run: |
           set -euo pipefail
-          MODE="${MODE_INPUT:-$(head -1 docs/recette/hub-scan-first/LANCEMENT | cut -d' ' -f1)}"
+          MODE="$MODE_INPUT"
           export E2E_EXPECTED_DEPLOY_SHA="$(curl -fsS "$STAGING_BASE_URL/health/version" | node -pe 'JSON.parse(require("fs").readFileSync(0)).commit')"
           MARKETS="KM CM CG KM"
-          if [ "$MODE" = guide ]; then MARKETS="${MARKETS_INPUT:-$(head -1 docs/recette/hub-scan-first/LANCEMENT | cut -d' ' -f3-)}"; MARKETS="${MARKETS:-KM}"; fi
+          if [ "$MODE" = guide ]; then MARKETS="${MARKETS_INPUT:-KM}"; fi
           PLAN=""
           for M in $MARKETS; do
             RUN8="$(node -p 'require("crypto").randomBytes(4).toString("hex").toUpperCase()')"

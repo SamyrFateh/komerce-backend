@@ -9,7 +9,7 @@ on:
         description: 'Epreuve : C2T3T4, C3, C45, T5PREP, T9CREATE (ecritures sur fixture RUN8 neuve) ou T9CHECK (lecture seule)'
         required: true
         type: choice
-        options: [C2T3T4, C3, C45, T5PREP, T9CREATE, T9CHECK]
+        options: [C2T3T4, C3, C45, T5PREP, T9CREATE, T9CHECK, SCANFIRST, SCANGUIDE]
       t9_run8:
         description: 'T9CHECK : RUN8 de l objet T9 a controler (defaut EB87CC74, objet du 15/11)'
         required: false
@@ -85,6 +85,8 @@ jobs:
             T5PREP) echo "T5PREP=1" >> "$GITHUB_OUTPUT";;
             T9CREATE) echo "T9_CREATE=1" >> "$GITHUB_OUTPUT";;
             T9CHECK) echo "T9_CHECK=1" >> "$GITHUB_OUTPUT";;
+            SCANFIRST) echo "SCAN=recette" >> "$GITHUB_OUTPUT";;
+            SCANGUIDE) echo "SCAN=guide" >> "$GITHUB_OUTPUT";;
             *) echo "unknown epreuve"; exit 1;;
           esac
           echo "any=1" >> "$GITHUB_OUTPUT"
@@ -186,6 +188,28 @@ jobs:
           node scripts/recette/hub-v1-certification-runner.js --allow-remote-staging --run="$RUN8" --market=KM --stop-after=2
           node scripts/recette/hub-v1-http-action-runner.js
           node scripts/recette/hub-h1h9-sonnet-c345.js t5prep
+      - name: Lots fictifs puis Chromium
+        if: steps.arm.outputs.SCAN != ''
+        shell: bash
+        env:
+          MODE_INPUT: ${{ steps.arm.outputs.SCAN }}
+          MARKETS_INPUT: KM
+        run: |
+          set -euo pipefail
+          npx playwright install --with-deps chromium > /dev/null
+          MODE="${MODE_INPUT:-$(head -1 docs/recette/hub-scan-first/LANCEMENT | cut -d' ' -f1)}"
+          export E2E_EXPECTED_DEPLOY_SHA="$(curl -fsS "$STAGING_BASE_URL/health/version" | node -pe 'JSON.parse(require("fs").readFileSync(0)).commit')"
+          MARKETS="KM CM CG KM"
+          if [ "$MODE" = guide ]; then MARKETS="${MARKETS_INPUT:-$(head -1 docs/recette/hub-scan-first/LANCEMENT | cut -d' ' -f3-)}"; MARKETS="${MARKETS:-KM}"; fi
+          PLAN=""
+          for M in $MARKETS; do
+            RUN8="$(node -p 'require("crypto").randomBytes(4).toString("hex").toUpperCase()')"
+            export HUB_V1_CERTIFICATION_RUN="$RUN8"
+            node scripts/recette/hub-v1-certification-runner.js --allow-remote-staging --run="$RUN8" --market="$M" --stop-after=2 --dry-run
+            node scripts/recette/hub-v1-certification-runner.js --allow-remote-staging --run="$RUN8" --market="$M" --stop-after=2
+            PLAN="$PLAN,$M:$RUN8"
+          done
+          HUB_SCAN_MODE="$MODE" HUB_SCAN_PLAN="$PLAN" node scripts/recette/hub-scan-first-staging-chromium.js
       - name: Preserve evidence
         if: always() && (steps.arm.outputs.any == '1')
         uses: actions/upload-artifact@v4
@@ -194,5 +218,7 @@ jobs:
           path: |
             test-results/hub-h1h9-sonnet
             test-results/hub-v1-http
+            test-results/hub-scan-first-staging
+            test-results/hub-v1-cert
           if-no-files-found: warn
           retention-days: 30
