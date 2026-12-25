@@ -14068,6 +14068,69 @@
       {
         "feature": "infrastructure",
         "category": "scripts",
+        "declared": "scripts/lib/unit-resume.js",
+        "resolvedPath": "scripts/lib/unit-resume.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lib/local-qualification.js",
+        "resolvedPath": "scripts/lib/local-qualification.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/ci-local-proof.js",
+        "resolvedPath": "scripts/ci-local-proof.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/gov-headers.js",
+        "resolvedPath": "scripts/gov-headers.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lib-local-visual-resume.js",
+        "resolvedPath": "scripts/lib-local-visual-resume.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lib/input-recorder.js",
+        "resolvedPath": "scripts/lib/input-recorder.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lib/write-projection.js",
+        "resolvedPath": "scripts/lib/write-projection.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lib/projections.js",
+        "resolvedPath": "scripts/lib/projections.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "governance/proof-signers.json",
+        "resolvedPath": "governance/proof-signers.json",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
         "declared": "scripts/hooks/pre-push",
         "resolvedPath": "scripts/hooks/pre-push",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -21435,6 +21498,20 @@
         "declared": "css/checkout-vertical-rail.css",
         "resolvedPath": "public/boutique/css/checkout-vertical-rail.css",
         "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "orders",
+        "category": "tests",
+        "declared": "tests/unit/guided-journey-facts-service.test.js",
+        "resolvedPath": "tests/unit/guided-journey-facts-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "tests",
+        "declared": "tests/unit/guided-journey-route.test.js",
+        "resolvedPath": "tests/unit/guided-journey-route.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
         "feature": "orders",
@@ -33035,6 +33112,14 @@
         "entry": "GET /api/markets/:marketCode/local-stock",
         "method": "GET",
         "path": "/api/markets/{id}/local-stock",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/markets/:marketCode/local-stock/products",
+        "method": "GET",
+        "path": "/api/markets/{id}/local-stock/products",
         "routeFile": "routes/market-local-stock.js",
         "status": "resolved-owned"
       },
@@ -62048,7 +62133,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2843
+        "filesObserved": 2853
       },
       "boutique": {
         "filesObserved": 221,

@@ -20,8 +20,11 @@
 
 const cp = require('child_process');
 const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
 const { classifyDiff } = require('./pr-enforcement-scope');
 const stamp = require('./lib/preflight-stamp');
+const qualification = require('./lib/local-qualification');
 
 const ROOT = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
@@ -345,19 +348,107 @@ function buildPlan(scope, baseSha, headSha = 'HEAD', options = {}) {
   return plan;
 }
 
-function runPlan(plan, dryRun = false) {
+// F09: local, opt-in, same-run only. Never reuse historical PASS records.
+const VISUAL_CHAIN = Object.freeze({"check:fast": "npm run check:fast:static && npm run test:unit", "check:fast:static": "npm run quality:gate && npm run check:group-wording && npm run check:html && npm run check:imports && npm run check:body-classes && npm run check:no-injection && npm run check:assets && npm run check:important && npm run check:css-guard && npm run check:css-specificity-guard && npm run check:css-dist-only && npm run check:cache && npm run check:breakpoints && npm run check:visual-lock && npm run audit:arch && npm run audit:arch:live && npm run audit:ownership && npm run audit:modal-ownership && npm run audit:modal-layout && npm run audit:registry && npm run audit:gate && npm run feature:guard:strict", "check:visual-lock": "npm run check:css-vars && npm run check:zindex && npm run check:keyframes && npm run check:sticky && npm run check:inline-scripts", "check:css-vars": "node scripts/check-css-vars.js --strict", "check:zindex": "node scripts/check-zindex-contract.js --strict", "check:sticky": "node scripts/check-sticky-integrity.js --strict"});
+const VISUAL_HASHES = Object.freeze({"check-css-vars.js": "41e32a189f4f75922f5acf831d656f2acaf89f219c4ce64c8b24f79084f1ba44", "check-zindex-contract.js": "e6850b11a2c691041341b322bf6b4d0b53afa620b129339598d8976efa8f10f7", "check-sticky-integrity.js": "032e68e0ac4f491b58d6cba9395b176ea980d38a7afcf41288a83cf2843ab4ac"});
+function visualSnapshot(root = ROOT) {
+  try {
+    const boutique = path.join(root, 'public/boutique');
+    const pkg = JSON.parse(fs.readFileSync(path.join(boutique, 'package.json'), 'utf8'));
+    if (!Object.entries(VISUAL_CHAIN).every(([k,v]) => pkg.scripts[k] === v)) return null;
+    // Lifecycle hooks can change inputs or replace the meaning of a command.
+    if (Object.keys(pkg.scripts).some(k => /^(pre|post)/.test(k) && k !== 'precommit')) return null;
+    const hash = crypto.createHash('sha256');
+    function add(file) {
+      const st = fs.lstatSync(file);
+      if (st.isSymbolicLink()) throw new Error('symlink');
+      if (st.isDirectory()) {
+        for (const n of fs.readdirSync(file).sort()) add(path.join(file,n));
+      } else if (st.isFile()) {
+        const bytes = fs.readFileSync(file);
+        hash.update(JSON.stringify([path.relative(root,file), bytes.length, crypto.createHash('sha256').update(bytes).digest('hex')]));
+      } else throw new Error('unsupported input');
+    }
+    for (const [name, expected] of Object.entries(VISUAL_HASHES)) {
+      const file = path.join(boutique,'scripts',name);
+      if (crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== expected) return null;
+      add(file);
+    }
+    for (const name of ['package.json','css','js','governance']) add(path.join(boutique,name));
+    return hash.digest('hex');
+  } catch { return null; }
+}
+function visualComposite(step) {
+  return step.file === npmBin && ['check:fast','check:fast:static'].some(name =>
+    JSON.stringify(step.argv) === JSON.stringify(['--prefix','public/boutique','run',name]));
+}
+function visualDuplicate(step) {
+  return step.file === process.execPath && Object.keys(VISUAL_HASHES).some(name =>
+    JSON.stringify(step.argv) === JSON.stringify(['public/boutique/scripts/'+name,'--strict']));
+}
+
+// F07 pilot: exact commands only, no hydration, network, human or DB gates.
+function boutiqueUnitPilotStep() {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/boutique/package.json'), 'utf8'));
+  if (pkg.scripts['test:unit'] !== 'jest tests/unit --runInBand' ||
+      ['pretest:unit', 'posttest:unit'].some(name => Object.hasOwn(pkg.scripts, name))) {
+    throw new Error('F07: Boutique unit command or lifecycle changed');
+  }
+  return { ...nodeRun('Boutique unit tests (experimental, no cache)',
+    'node_modules/jest/bin/jest.js',
+    ['--config', 'jest.config.js', 'tests/unit', '--runInBand', '--no-cache', '--ci']), cwd: path.join(ROOT, 'public/boutique') };
+}
+function gateResumeEligible(step) {
+  if (step.fn || step.pendingExit !== undefined) return false;
+  return (step.file === process.execPath && JSON.stringify(step.argv) === JSON.stringify(['node_modules/jest/bin/jest.js', '--config', 'jest.config.js', 'tests/unit', '--runInBand', '--no-cache', '--ci']) && step.cwd === path.join(ROOT, 'public/boutique')) || visualDuplicate(step) || (step.file === process.execPath && [
+    ['scripts/boutique-ownership-full-check.js', '--strict'],
+    ['public/boutique/scripts/check-selector-ownership.js'],
+    ['public/boutique/scripts/check-runtime-css-var-ownership.js'],
+  ].some(argv => JSON.stringify(argv) === JSON.stringify(step.argv)));
+}
+
+function createGateResume(engine, context) {
+  const key = step => ['preflight-gate-v2', ...context, step.cwd || ROOT, step.file, ...step.argv];
+  return {
+    lookup(step) { return gateResumeEligible(step) && !!engine.read(key(step)); },
+    begin(step) { return gateResumeEligible(step) ? Date.now() : null; },
+    pass(step, started) {
+      if (started !== null && gateResumeEligible(step)) {
+        engine.write(key(step), { success: true, kind: 'preflight-gate-v1' }, Date.now() - started);
+      }
+    },
+    stillValid() { return engine.stillValid(); },
+  };
+}
+
+function runPlan(plan, dryRun = false, journal = null, options = {}) {
+  let visualProof = null;
   const pending = [];
   for (let i = 0; i < plan.length; i += 1) {
     const step = plan[i];
+    const started = Date.now();
+    const record = status => { if (!dryRun && journal) journal(step, i, status, Date.now() - started); };
     process.stdout.write(`\n[${i + 1}/${plan.length}] ${step.label}\n`);
+    if (!dryRun && options.deduplicate && visualProof && visualDuplicate(step) && visualSnapshot() === visualProof) {
+      console.log('  COVERED — same-run Boutique composite, unchanged inputs');
+      record('COVERED');
+      continue;
+    }
     if (step.fn) {
       if (!dryRun) {
         try {
           step.fn();
+          record('PASS');
         } catch (error) {
+          record('FAIL');
           throw new Error(`${step.label} : ${error.message}`);
         }
       }
+      continue;
+    }
+    if (!dryRun && options.resume?.covered?.(step)) {
+      console.log('  COVERED — projection déjà régénérée par la préparation de ce passage');
+      record('COVERED');
       continue;
     }
     process.stdout.write(`  $ ${step.file} ${step.argv.join(' ')}\n`);
@@ -371,21 +462,68 @@ function runPlan(plan, dryRun = false) {
     const argv = isNpm ? [npmCli, ...step.argv]
       : isNpx ? [npxCli, ...step.argv]
       : step.argv;
+    if (options.resume && options.resume.lookup(step)) {
+      console.log('  REUSED — experimental local PASS');
+      record('REUSED');
+      continue;
+    }
+    const resumeBefore = options.resume ? options.resume.begin(step) : null;
+    const visualBefore = options.deduplicate && visualComposite(step) ? visualSnapshot() : null;
     const r = cp.spawnSync(executable, argv, {
-      cwd: ROOT,
+      cwd: step.cwd || ROOT,
       stdio: 'inherit',
       env: process.env,
     });
-    if (r.error) throw r.error;
+    if (r.error) { record('FAIL'); throw r.error; }
     if (step.pendingExit !== undefined && r.status === step.pendingExit) {
+      record('PENDING');
       pending.push(step.label);
       continue;
     }
     if (r.status !== 0) {
+      record('FAIL');
       throw new Error(`${step.label} a échoué (exit ${r.status}). Corriger avant d'ouvrir/mettre à jour la PR.`);
     }
+    if (options.resume) options.resume.pass(step, resumeBefore);
+    record('PASS');
+    if (visualComposite(step)) visualProof = visualBefore && visualSnapshot() === visualBefore ? visualBefore : null;
   }
   return pending;
+}
+
+// Projections que la CI ne restaure pas : le preflight simple exige leur fraîcheur.
+const COMMITTED_DERIVED = Object.freeze(['boutique-architecture-live', 'boutique-ownership-live', 'security-360']);
+
+/** Régénère les projections dans l'ordre de leurs dépendances et retourne celles qui diffèrent du commit. */
+function prepareProjections({ ids = null, changes = trackedChanges, execute = runPlan } = {}) {
+  const { orderProjections } = require('./lib/projections');
+  const list = orderProjections().filter(p => !ids || ids.includes(p.id));
+  const outputs = new Set(list.flatMap(p => p.outputs));
+  const before = changes();
+  execute(list.map(p => nodeRun('Prepare ' + p.id, p.argv[0], p.argv.slice(1))));
+  const after = changes();
+  const unexpected = [...new Set([...before.keys(), ...after.keys()])]
+    .filter(name => !outputs.has(name) && before.get(name) !== after.get(name));
+  if (unexpected.length) throw new Error('Mutation inattendue pendant la préparation : ' + unexpected.join(', '));
+  return [...after.keys()].filter(name => outputs.has(name));
+}
+
+// Historical execution journal only. Never used to skip gates or issue stamps.
+function createJournal({ baseSha, headSha, quick }) {
+  const dir = path.resolve(ROOT, git(['rev-parse', '--git-path', 'komerce-preflight-history']));
+  fs.mkdirSync(dir, { recursive: true });
+  const run = crypto.randomUUID();
+  const fingerprints = require('./ci-input-fingerprint').fingerprintsFromRef(headSha, { base: baseSha });
+  return (step, index, status, durationMs) => {
+    const record = { version: 1, purpose: 'historical-only', run, baseSha, headSha, quick,
+      platform: process.platform, node: process.version, fingerprints, index, label: step.label,
+      command: { file: step.file, argv: step.argv },
+      status, durationMs, at: new Date().toISOString() };
+    const target = path.join(dir, `${run}-${index}.json`);
+    const tmp = target + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(record) + '\n', { flag: 'wx' });
+    fs.renameSync(tmp, target);
+  };
 }
 
 function configureWindowsBash() {
@@ -396,11 +534,13 @@ function configureWindowsBash() {
   if (!bash) throw new Error("Git Bash introuvable");
   const result = cp.spawnSync(bash, ["--version"], { encoding: "utf8" });
   if (result.error || result.status !== 0 || !/^GNU bash/m.test(result.stdout || "")) throw new Error("Git Bash invalide");
-  process.env.PATH = path.dirname(bash) + path.delimiter + (process.env.PATH || "");
+  const bin = path.dirname(bash);
+  const parts = (process.env.PATH || "").split(path.delimiter).filter(p => p.toLowerCase() !== bin.toLowerCase());
+  process.env.PATH = [bin, ...parts].join(path.delimiter);
 }
 
 function main() {
-  if (!has("--dry-run")) configureWindowsBash();
+  if (!has("--dry-run") && !has('--prepare')) configureWindowsBash();
   const baseRef = argValue('--base', process.env.PREFLIGHT_BASE || 'origin/main');
   const headRef = argValue('--head', 'HEAD');
   const baseSha = resolveBase(baseRef);
@@ -408,10 +548,47 @@ function main() {
   const scope = classifyDiff(baseSha, headSha);
   const treeSnapshot = trackedChanges();
   const quick = has('--quick');
-  const plan = buildPlan(scope, baseSha, headSha, { treeSnapshot, quick });
   const dryRun = has('--dry-run');
-  require('./setup-hooks-runner').ensureInstalled();
+  if (has('--resume-visual-local') && (process.env.CI || headRef !== 'HEAD' || has('--prepare') || dryRun || has('--resume'))) throw new Error('Experimental visual resume requires local HEAD, without other resume or dry-run');
+  const heavyOnly = has('--pilot-boutique-unit-only');
+  const gateOnly = has('--pilot-gates-only') || heavyOnly;
+  if (heavyOnly && (has('--pilot-gates-only') || quick || !scope.boutique)) throw new Error('F07: incompatible Boutique unit pilot scope');
+  const gatePilot = has('--resume-gates-local');
+  if (gateOnly && !gatePilot) throw new Error('--pilot-gates-only requires --resume-gates-local');
+  if (gatePilot && (process.env.CI || headRef !== 'HEAD' || dryRun || has('--prepare') || has('--resume-visual-local') || has('--deduplicate-local'))) throw new Error('F07 requires local HEAD and no conflicting mode');
+  const experimental = has('--deduplicate-local') || has('--resume-visual-local') || gatePilot;
+  if (has('--deduplicate-local') && (process.env.CI || headRef !== 'HEAD' || has('--prepare'))) throw new Error('Experimental deduplication requires local HEAD qualification');
+  if (has('--prepare') && (dryRun || process.env.CI || headRef !== 'HEAD')) throw new Error('--prepare réservé au HEAD local, hors dry-run');
+  const qualify = has('--qualify');
+  const admin = has('--admin');
+  if ((qualify || admin) && (process.env.CI || headRef !== 'HEAD' || dryRun || quick || experimental || has('--prepare') || has('--resume') || (qualify && admin))) {
+    throw new Error('--qualify et --admin : HEAD local seulement, sans autre mode');
+  }
+  if (qualify) qualification.useUtf8Console();
+  const prepare = ids => {
+    const derived = prepareProjections({ ids });
+    if (!derived.length) return;
+    console.log('\nPREPARATION — projections régénérées, à relire et committer :\n  - ' + derived.join('\n  - '));
+    if (!has('--prepare')) throw new Error('Projections à committer avant qualification ; aucune suite coûteuse exécutée.');
+  };
+  // --qualify prépare lui-même : il sait reprendre une préparation déjà prouvée.
+  if (!dryRun && !process.env.CI && headRef === 'HEAD' && !qualify && (scope.boutique || scope.backend || admin || has('--prepare'))) {
+    if (has('--prepare')) require('./gov-headers').insertMissing(ROOT, baseSha);
+    prepare(admin || has('--prepare') ? null : COMMITTED_DERIVED);
+  }
+  if (has('--prepare')) {
+    console.log('PREPARATION TERMINÉE — aucune certification.');
+    return;
+  }
+  if (!dryRun && !process.env.CI && headRef === 'HEAD' && trackedChanges().size) {
+    throw new Error('Candidat suivi non propre : committer les sources et projections avant qualification.');
+  }
+  const fullPlan = buildPlan(scope, baseSha, headSha, { treeSnapshot, quick });
+  const plan = heavyOnly ? [boutiqueUnitPilotStep()] : gateOnly ? fullPlan.filter(gateResumeEligible) : fullPlan;
+  if (gateOnly && !heavyOnly && plan.length !== 6) throw new Error(`F07: expected six eligible gates, found ${plan.length}`);
+  if (!dryRun && !gateOnly && !admin) require('./setup-hooks-runner').ensureInstalled();
   const markGreen = () => {
+    if (experimental) { console.log('Experimental deduplication: no certification stamp.'); return; }
     const reason = stamp.refusal({ dryRun, headRef, dirtyFiles: treeSnapshot.size });
     if (reason) {
       console.log(`(tampon pre-push non posé : ${reason})`);
@@ -432,8 +609,32 @@ function main() {
   console.log(`scope: backend=${scope.backend} dashboard=${scope.dashboard} boutique=${scope.boutique} migrations=${scope.migrations} governance=${scope.governance}`);
 
   if (!scope.changedFiles.length) {
+    if (experimental) { console.log('EXPERIMENTAL — no certification.'); return; }
     console.log('\n✔ Aucun changement à valider.');
+    if (!dryRun) markGreen();
+    else console.log('DRY-RUN — plan uniquement, aucune preuve.');
+    return;
+  }
+
+  if (admin) {
+    const report = qualification.runAdmin(plan, { runPlan, restore: () => assertTreeUnchanged(treeSnapshot),
+      extra: () => require('./gov-headers').assertNoPlaceholders(ROOT, baseSha) });
+    console.log(report.failures.length
+      ? `\n✖ ${report.failures.length} anomalie(s) avant tests coûteux :\n  - ${report.failures.join('\n  - ')}`
+      : `\n✔ Aucune anomalie administrative (${report.ran} contrôles, ${report.skipped} suite(s) coûteuse(s) non lancée(s)). Aucune certification.`);
+    if (report.failures.length) process.exitCode = 1;
+    return;
+  }
+  if (qualify) {
+    const pending = qualification.runQualification(plan, {
+      root: ROOT, baseSha, headSha, runPlan, gateResumeEligible, boutiqueUnitStep: boutiqueUnitPilotStep,
+      visualChain: VISUAL_CHAIN, journal: createJournal({ baseSha, headSha, quick }),
+      derived: CI_RESTORED_PROJECTIONS, prepare: () => prepare(null), prepared: require('./lib/projections').PREPARED_STEPS,
+    });
     markGreen();
+    console.log(pending.length
+      ? `\n⚠ QUALIFICATION VERTE SAUF ACCORD HUMAIN — ${pending.join(', ')}.`
+      : '\n✔ QUALIFICATION COMPLÈTE VERTE sur le SHA exact.');
     return;
   }
 
@@ -442,16 +643,38 @@ function main() {
   let pending;
   try {
     delete process.env.KOMERCE_PREFLIGHT_RESUME;
-    if (has('--resume') && !dryRun && !process.env.CI && headRef === 'HEAD' && treeSnapshot.size === 0) {
+    if ((has('--resume') || gatePilot) && !dryRun && !process.env.CI && headRef === 'HEAD' && treeSnapshot.size === 0) {
       process.env.KOMERCE_PREFLIGHT_RESUME = '1';
       process.env.KOMERCE_PREFLIGHT_RESUME_BASE = baseSha;
     }
-    pending = runPlan(plan, dryRun) || [];
+    const journal = !dryRun && !process.env.CI && headRef === 'HEAD' && treeSnapshot.size === 0 ? createJournal({ baseSha, headSha, quick }) : null;
+    const gateEngine = gatePilot ? require('./lib/unit-resume').openUnitResume(ROOT, {
+      isValid: report => report?.success === true && report.kind === 'preflight-gate-v1',
+    }) : null;
+    if (gatePilot && !gateEngine) throw new Error('F07: input attestation refused; no qualification gates executed');
+    const resume = gateEngine ? createGateResume(gateEngine, [baseSha, headSha, quick]) : has('--resume-visual-local') ? require('./lib-local-visual-resume').createResume({
+      dir: path.resolve(ROOT, git(['rev-parse', '--git-path', 'komerce-visual-resume-v1'])),
+      context: [baseSha, headSha, quick, ROOT, process.platform, process.arch, process.version,
+        require('./lib-local-visual-resume').digest(fs.readFileSync(process.execPath)),
+        require('./lib-local-visual-resume').digest(JSON.stringify(Object.entries(process.env).sort()))],
+      snapshot: visualSnapshot, eligible: visualDuplicate,
+    }) : null;
+    pending = runPlan(plan, dryRun, journal, { resume, deduplicate: !resume && has('--deduplicate-local') && !process.env.CI && headRef === 'HEAD' }) || [];
+    if (gateEngine && !gateEngine.stillValid()) throw new Error('F07: final input attestation changed; experimental result rejected');
+    if (gateEngine) console.log('F07: ' + JSON.stringify(gateEngine.stats));
   } finally {
     if (previousResume === undefined) delete process.env.KOMERCE_PREFLIGHT_RESUME;
     else process.env.KOMERCE_PREFLIGHT_RESUME = previousResume;
     if (previousBase === undefined) delete process.env.KOMERCE_PREFLIGHT_RESUME_BASE;
     else process.env.KOMERCE_PREFLIGHT_RESUME_BASE = previousBase;
+  }
+  if (dryRun) {
+    console.log('DRY-RUN — plan uniquement, aucune preuve.');
+    return;
+  }
+  if (experimental) {
+    console.log('EXPERIMENTAL — no certification; pending=' + pending.length);
+    return;
   }
   markGreen();
   if (pending.length) {
@@ -479,5 +702,7 @@ module.exports = {
   buildPlan,
   resolveBase,
   runPlan,
+  prepareProjections,
   trackedChanges,
+  visualSnapshot, visualComposite, visualDuplicate, gateResumeEligible, createGateResume,
 };

@@ -158,6 +158,11 @@ function main() {
     console.log('✔ Agent Remediation Index frais et conforme aux mesures courantes.');
     return 0;
   }
+  const current = readJson('docs/AGENT_REMEDIATION_INDEX.json');
+  if (current && JSON.stringify(stable(current)) === JSON.stringify(stable(model))) {
+    console.log('✔ Agent Remediation Index inchangé.');
+    return 0;
+  }
   fs.writeFileSync(OUT, `${JSON.stringify(model, null, 2)}\n`, 'utf8');
   console.log(`✔ ${path.relative(ROOT, OUT)} généré.`);
   return 0;

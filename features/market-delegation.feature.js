@@ -336,6 +336,7 @@ module.exports = {
       "POST /api/market-delegation/markets/:marketCode/network/relais/:relaisId/agents/invite",
       "GET /api/market-delegation/session/capabilities",
       "GET /api/markets/:marketCode/local-stock",
+      "GET /api/markets/:marketCode/local-stock/products",
       "PUT /api/markets/:marketCode/local-stock/:productId/exposure",
       "POST /api/markets/:marketCode/local-stock/receipts",
       "GET /api/markets/:marketCode/local-stock/receipts/:key",

@@ -33,6 +33,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -74,28 +75,19 @@ describe('invariant auth-identity — toute route mutante passe par un middlewar
   let bySecurityKey;
 
   beforeAll(() => {
-    // Le runner Security 360 construit la cartographie depuis le CODE RÉEL et
-    // écrit ses projections. Un test ne doit toutefois jamais laisser le dépôt
-    // modifié : on conserve donc les artefacts canoniques, on charge le rapport
-    // fraîchement régénéré en mémoire, puis on restaure exactement les fichiers.
-    const jsonPath = path.join(ROOT, 'docs/SECURITY_360.json');
-    const mdPath = path.join(ROOT, 'docs/SECURITY_360.md');
-    const previousJson = fs.readFileSync(jsonPath, 'utf8');
-    const previousMd = fs.readFileSync(mdPath, 'utf8');
-
+    // Le runner Security 360 construit la cartographie depuis le CODE RÉEL. Il écrit dans un
+    // répertoire temporaire : le test ne touche aucun fichier du dépôt.
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'kmc-security360-'));
     try {
-      execFileSync('node', ['scripts/run-security-360.js'], {
+      execFileSync('node', ['scripts/run-security-360.js', '--out-dir', out], {
         cwd: ROOT,
         stdio: 'pipe',
         env: { ...process.env },
       });
-      delete require.cache[require.resolve(jsonPath)];
-      const report = require(jsonPath);
+      const report = JSON.parse(fs.readFileSync(path.join(out, 'SECURITY_360.json'), 'utf8'));
       bySecurityKey = new Map(report.routes.map((r) => [r.key, r]));
     } finally {
-      fs.writeFileSync(jsonPath, previousJson);
-      fs.writeFileSync(mdPath, previousMd);
-      delete require.cache[require.resolve(jsonPath)];
+      fs.rmSync(out, { recursive: true, force: true });
     }
   });
 
