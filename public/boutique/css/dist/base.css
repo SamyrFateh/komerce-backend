@@ -710,6 +710,12 @@ body {
   background: var(--white);
 }
 
+/* Pas de voile de touche du navigateur (propriété héritée) : sur le lien Komerce,
+   Android teintait tout le bandeau. Le focus clavier reste visible. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
 #k-page-scroll,
 #k-catalog-section {
   background: var(--white);
