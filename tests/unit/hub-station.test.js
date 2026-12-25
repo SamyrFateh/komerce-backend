@@ -1,9 +1,10 @@
-'use strict';
 /**
  * @test-kind unit
  * @test-runner jest
+ * @test-requires none
  * @brief API du poste Hub : garde du responsable sur chaque geste, périmètre de marchés dérivé du serveur, clé de scan transmise.
  */
+'use strict';
 const express = require('express');
 const request = require('supertest');
 
