@@ -1,3 +1,20 @@
+/**
+ * @komerce-arch
+ * @role          visual-gate-resume-store
+ * @domain        infrastructure
+ * @layer         tooling
+ * @criticality   low
+ * @inputs        étapes éligibles du preflight, empreinte des entrées visuelles
+ * @outputs       succès locaux expérimentaux dans <git-dir>/komerce-visual-resume-v1
+ * @depends       none
+ * @used-by       scripts/pr-preflight.js
+ * @db-read       none
+ * @db-write      none
+ * @db-txn        none
+ * @doctrine      AGENTS.md
+ * @impact-areas  governance, developer-workflow
+ * @version       2026-12
+ */
 'use strict';
 // Local experimental evidence only; never an admission or certification proof.
 const fs = require('fs');

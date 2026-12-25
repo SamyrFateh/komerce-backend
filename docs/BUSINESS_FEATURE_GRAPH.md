@@ -325,7 +325,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - validators: 1
 - bootstrap: 10
 - migrations: 9
-- scripts: 124
+- scripts: 133
 - docs: 61
 - ci: 46
 - assets: 33
@@ -478,7 +478,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tests: 68
 - tables owned (lifecycle): 11 — `market_operating_assignments`, `assignment_memberships`, `membership_capabilities`, `assignment_capability_ceiling`, `market_cash_control_policies`, `capability_registry`, `client_requests`, `ceiling_templates`, `ceiling_template_capabilities`, `market_delegation_audit`, `market_team_invitations`
 - tables written: 11
-- interfaces exposed: 72
+- interfaces exposed: 73
 - internal APIs: 35
 - dependencies (consumes): 19 — notifications, decision-signals, local-stock, market, auth, auth-identity, infrastructure, logistics, catalog, providers-services, orders, settlement, economic-engine, market-autonomy, dashboard, payments, sourcing, market-control-plane, purchasing
 - consumers: 15 — dashboard, dashboard, documents, economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-operator-dashboard, notifications, orders, payments, settlement, unsold-resolution, decision-signals
@@ -522,7 +522,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 37
 - routes: 12
 - boutique: 3
-- tests: 75
+- tests: 77
 - tables owned (lifecycle): 18 — `order_items`, `orders`, `disputes`, `order_comments`, `order_item_cost_imputations`, `order_status_history`, `order_reference_units`, `recipients`, `sms_log`, `pickup_client_sessions`, `pickup_client_session_items`, `order_reference_unit_receipts`, `order_reference_unit_labels`, `customs_history`, `relay_return_compensations`, `order_delivery_waves`, `order_reference_v2_cursors`, `order_checkout_idempotency`
 - tables written: 19
 - interfaces exposed: 43
@@ -1702,6 +1702,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/market-delegation/markets/{id}/network/relais/{id}/agents/invite` | market-delegation | `routes/market-delegation-network.js` (resolved-owned) |
 | `GET /api/market-delegation/session/capabilities` | market-delegation | `routes/market-delegation-session.js` (resolved-owned) |
 | `GET /api/markets/{id}/local-stock` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `GET /api/markets/{id}/local-stock/products` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
 | `PUT /api/markets/{id}/local-stock/{id}/exposure` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
 | `POST /api/markets/{id}/local-stock/receipts` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
 | `GET /api/markets/{id}/local-stock/receipts/{id}` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
@@ -2775,7 +2776,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2843 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2853 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_

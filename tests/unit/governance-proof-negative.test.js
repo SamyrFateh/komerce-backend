@@ -94,7 +94,7 @@ describe('invalidation de la reprise des gates', () => {
   const settle = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2100);
   const lookup = (day = '2026-01-01', baseSha = 'b') => {
     const headSha = git('rev-parse', 'HEAD');
-    const resume = q.createResume(q.openResumes(root, { derived: ['docs/GEN.md'] }), { baseSha, headSha, reused: [], day });
+    const resume = q.createResume(q.openResume(root, { derived: ['docs/GEN.md'] }), { baseSha, headSha, reused: [], day });
     return { resume, hit: () => resume.lookup(step) };
   };
 

@@ -38,15 +38,12 @@ const RESUMABLE = Object.freeze(new Set([
   'Boutique 360 baseline', 'Boutique CSS vars', 'Boutique z-index contract', 'Boutique sticky integrity',
   'Golden CDR parity', 'Migration immutability', 'Schema freshness', 'Schema intent documentation',
   'Schema anti-resurrection', 'Related unit tests', 'Catalog + sourcing certification invariants',
-  'Supplier execution certification invariants', 'Feature invariants — preuve unitaire',
+  'Supplier execution certification invariants', 'Feature invariants — preuve unitaire', 'Boutique unit tests',
 ]));
 // Interrogent le registre npm : le verdict change sans que le dépôt change.
 const NETWORK_SCRIPTS = new Set(['audit:gate']);
 const STATIC_PREFIX = 'Boutique static: ';
 const LAST = 'Tree unchanged (derived artifacts)';
-
-/** Chemins qui ne peuvent influencer les tests Boutique, sauf s'ils y sont cités. */
-const UNRELATED = /^(?:docs\/|migrations\/|\.github\/|[^/]+\.md$)/;
 
 function useUtf8Console() {
   if (process.platform === 'win32') cp.spawnSync('cmd.exe', ['/d', '/c', 'chcp 65001>nul'], { stdio: 'inherit' });
@@ -76,8 +73,25 @@ function splitBoutiqueFast(plan, root, visualChain, unitStep) {
       const script = part.slice('npm run '.length);
       return { ...fast, label: STATIC_PREFIX + script, argv: ['--prefix', 'public/boutique', 'run', script] };
     }),
-    { ...unitStep(), label: 'Boutique unit tests' });
+    // unitStep() refuse si la commande officielle change ; même périmètre, joué avec une preuve par suite.
+    { ...suiteStep(unitStep().file, ['--boutique-unit']), label: 'Boutique unit tests' });
   return out;
+}
+
+const suiteStep = (node, argv) => ({ file: node, argv: ['scripts/run-staged-related-tests.js', ...argv] });
+
+/**
+ * Certifications : mêmes fichiers de test, jest.unit.config.js (mêmes environnement, délais et mocks que
+ * jest.config.js, seuls roots/testMatch diffèrent). Une suite déjà prouvée n'est pas rejouée.
+ */
+function shareCertifications(plan) {
+  return plan.map(step => {
+    const [tool, ...rest] = step.argv || [];
+    const tests = rest.slice(0, -2);
+    return / certification invariants$/.test(step.label) && tool === 'jest' && rest.slice(-2).join(' ') === '--runInBand --silent'
+      && tests.length && tests.every(t => /^tests\/unit\/.+\.test\.js$/.test(t))
+      ? { label: step.label, ...suiteStep(process.execPath, ['--files', tests.join(',')]) } : step;
+  });
 }
 
 /** Contrôles peu coûteux d'abord ; l'ordre relatif est conservé dans chaque groupe. */
@@ -109,61 +123,36 @@ function runAdmin(plan, { runPlan, restore, extra = () => {} }) {
   return { ran: cheap.length, skipped: body.length - cheap.length, failures };
 }
 
-/** Surface des tests Boutique : tout sauf les chemins sans rapport qu'aucun source Boutique ne cite. */
-function boutiqueSurface(root) {
-  const { extractRefs } = require('../ci-input-fingerprint');
-  const refs = new Set();
-  const files = git(root, ['ls-files', '-z', 'public/boutique']).split('\0')
-    .filter(f => /\.(?:js|cjs|mjs|json)$/.test(f));
-  for (const file of files) for (const ref of extractRefs(fs.readFileSync(path.join(root, file), 'utf8'))) refs.add(ref);
-  const list = [...refs];
-  return file => !UNRELATED.test(file) || list.some(r => file === r || file.startsWith(r + '/'));
+function openResume(root, { derived }) {
+  return require('./unit-resume').openUnitResume(root, {
+    isValid: report => report?.success === true && report.kind === 'preflight-gate-v1',
+    derived: [...derived], regenerated: true, env: { ...process.env, KOMERCE_PREFLIGHT_RESUME: '1' },
+  });
 }
 
-function openResumes(root, { derived }) {
-  const { openUnitResume } = require('./unit-resume');
-  const isValid = report => report?.success === true && report.kind === 'preflight-gate-v1';
-  const env = { ...process.env, KOMERCE_PREFLIGHT_RESUME: '1' };
-  const scopedEnv = { ...env };
-  delete scopedEnv.KOMERCE_PREFLIGHT_RESUME_BASE;
-  const options = { isValid, derived: [...derived], regenerated: true };
-  return {
-    tree: openUnitResume(root, { ...options, env }),
-    boutique: openUnitResume(root, { ...options, env: scopedEnv, surface: boutiqueSurface(root) }),
-  };
-}
-
-function createResume(engines, { baseSha, headSha, gateResumeEligible, reused, day = new Date().toISOString().slice(0, 10) }) {
+function createResume(engine, { baseSha, headSha, gateResumeEligible, reused, prepared = new Set(), day = new Date().toISOString().slice(0, 10) }) {
   const resumable = step => isResumable(step, gateResumeEligible);
-  const pick = step => (step.label === 'Boutique unit tests'
-    ? { engine: engines.boutique, key: ['qualify-boutique-unit-v1', step.file, ...step.argv] }
-    : { engine: engines.tree, key: ['qualify-gate-v2', day, baseSha, headSha, step.label, step.cwd || '', step.file, ...step.argv] });
+  const key = step => ['qualify-gate-v3', day, baseSha, headSha, step.label, step.cwd || '', step.file, ...step.argv];
   return {
+    covered: step => prepared.has(step.label),
     lookup(step) {
-      if (!resumable(step)) return false;
-      const { engine, key } = pick(step);
-      if (!engine || !engine.read(key)) return false;
+      if (!resumable(step) || !engine?.read(key(step))) return false;
       reused.push(step);
       return true;
     },
-    begin(step) {
-      if (!resumable(step)) return null;
-      const { engine } = pick(step);
-      return engine && engine.resync() ? Date.now() : null;
-    },
+    begin(step) { return resumable(step) && engine?.resync() ? Date.now() : null; },
     pass(step, started) {
-      if (started === null) return;
-      const { engine, key } = pick(step);
-      engine.write(key, { success: true, kind: 'preflight-gate-v1' }, Date.now() - started);
+      if (started !== null) engine.write(key(step), { success: true, kind: 'preflight-gate-v1' }, Date.now() - started);
     },
   };
 }
 
-function writeReport(root, { headSha, baseSha, rows, totalMs }) {
+function writeReport(root, { headSha, baseSha, rows, totalMs, phases }) {
   const dir = path.resolve(root, git(root, ['rev-parse', '--git-path', 'komerce-proof']).trim());
   fs.mkdirSync(dir, { recursive: true });
   const lines = [`# Qualification ${headSha.slice(0, 12)} (base ${baseSha.slice(0, 12)})`, '',
-    `Durée totale : ${(totalMs / 1000).toFixed(1)} s`, '', '| Étape | Statut | Durée (s) |', '| --- | --- | --- |',
+    `Durée totale : ${(totalMs / 1000).toFixed(1)} s`, '',
+    ...Object.entries(phases).map(([name, ms]) => `- ${name} : ${(ms / 1000).toFixed(1)} s`), '', '| Étape | Statut | Durée (s) |', '| --- | --- | --- |',
     ...rows.map(r => `| ${r.label} | ${r.status} | ${(r.ms / 1000).toFixed(1)} |`), ''];
   const file = path.join(dir, `${headSha}-${Date.now()}.md`);
   fs.writeFileSync(file, '\uFEFF' + lines.join('\n'), 'utf8'); // BOM : lisible par PowerShell 5
@@ -181,23 +170,39 @@ function runQualification(plan, o) {
     rows.push({ label: step.label, status, ms });
     o.journal(step, index, status, ms);
   };
+  const phases = { preparation: 0, impact: 0, execution: 0, verification: 0 };
+  let mark = Date.now();
+  const lap = name => { phases[name] += Date.now() - mark; mark = Date.now(); };
   try {
-    const ordered = orderPlan(splitBoutiqueFast(plan, o.root, o.visualChain, o.boutiqueUnitStep));
-    const engines = openResumes(o.root, o);
-    const reused = [];
-    const resume = createResume(engines, { ...o, reused });
-    const pending = o.runPlan(ordered, false, journal, { resume, deduplicate: true });
-    // Les reprises ne valent que si rien n'a bougé ; sinon les étapes reprises sont réellement jouées.
-    const stale = reused.filter(step => !(step.label === 'Boutique unit tests' ? engines.boutique : engines.tree).stillValid());
-    if (stale.length) {
-      console.log(`\n  Reprise invalidée pour ${stale.length} gate(s) : exécution réelle.`);
-      // Régénération des projections avant de rejouer : « Tree unchanged » les a restaurées.
-      o.runPlan([...ordered.filter(step => /graph refresh|hydration/i.test(step.label)), ...stale,
-        ...ordered.filter(step => step.label === LAST)], false, journal);
+    // PREPARE. L'empreinte n'est ouverte que sur un arbre stabilisé.
+    let engine = openResume(o.root, o);
+    lap('impact');
+    const prepareKey = ['prepare-v1', o.headSha];
+    if (engine?.read(prepareKey)) console.log('PREPARATION — déjà prouvée pour ce candidat.');
+    else {
+      const since = Date.now();
+      o.prepare();
+      engine?.write(prepareKey, { success: true, kind: 'preflight-gate-v1' }, Date.now() - since);
     }
-    const report = writeReport(o.root, { ...o, rows, totalMs: Date.now() - started });
-    console.log(`\n  Rapport des durées : ${report}`);
+    lap('preparation');
+    // IMPACT puis QUALIFY.
+    const ordered = orderPlan(shareCertifications(splitBoutiqueFast(plan, o.root, o.visualChain, o.boutiqueUnitStep)));
+    const reused = [];
+    const resume = createResume(engine, { ...o, reused });
+    lap('impact');
+    const pending = o.runPlan(ordered, false, journal, { resume, deduplicate: true });
+    lap('execution');
+    // Les reprises ne valent que si rien n'a bougé ; sinon les étapes reprises sont réellement jouées.
+    if (reused.length && !engine.stillValid()) {
+      console.log(`\n  Reprise invalidée pour ${reused.length} gate(s) : exécution réelle.`);
+      o.runPlan([...reused, ...ordered.filter(step => step.label === LAST)], false, journal);
+    }
+    lap('verification');
+    // SEAL puis SIGN.
     if (!pending.length) require('../ci-local-proof').record(o.root, { head: o.headSha, base: o.baseSha, steps: rows });
+    lap('verification');
+    const report = writeReport(o.root, { ...o, rows, phases, totalMs: Date.now() - started });
+    console.log(`\n  Durées : ${Object.entries(phases).map(([n, ms]) => `${n} ${(ms / 1000).toFixed(1)} s`).join(', ')}\n  Rapport : ${report}`);
     return pending;
   } finally {
     for (const [name, value] of [['KOMERCE_PREFLIGHT_RESUME', previous.resume], ['KOMERCE_PREFLIGHT_RESUME_BASE', previous.base]]) {
@@ -206,4 +211,4 @@ function runQualification(plan, o) {
   }
 }
 
-module.exports = { HEAVY, RESUMABLE, NETWORK_SCRIPTS, isResumable, UNRELATED, useUtf8Console, splitBoutiqueFast, orderPlan, runAdmin, boutiqueSurface, openResumes, createResume, runQualification };
+module.exports = { HEAVY, RESUMABLE, NETWORK_SCRIPTS, isResumable, useUtf8Console, splitBoutiqueFast, shareCertifications, orderPlan, runAdmin, openResume, createResume, runQualification };

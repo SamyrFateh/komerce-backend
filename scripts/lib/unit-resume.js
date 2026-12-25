@@ -35,12 +35,16 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 
 const VERSION = 'komerce-unit-resume-v2';
 const RACY_MS = 2000;
 const MAX_CONTENT_BYTES = 64 * 1024 * 1024;
-const KEEP = 5;
+const KEEP = 8;
+const MAX_AGE_MS = 7 * 24 * 3600 * 1000;
+// Entrées de toute suite : lanceur, configuration, mocks automatiques (résolus sans lecture explicite).
+const ALWAYS = /^(?:public\/boutique\/)?(?:package\.json|jest[^/]*\.js|babel[^/]*|\.babelrc[^/]*)$|(?:^|\/)__mocks__\/|^scripts\/lib\/(?:unit-resume|input-recorder)\.js$|^scripts\/(?:run-staged-related-tests|feature-invariant-check)\.js$/;
 // Identifiants de fenêtre/terminal : changent à chaque session, lus par aucun code du dépôt.
 const VOLATILE_ENV = new Set(['WT_SESSION', 'WT_PROFILE_ID', 'TERM_SESSION_ID', 'WINDOWID', 'SHLVL', 'OLDPWD', '_']);
 
@@ -128,7 +132,7 @@ function treeState(root, derived, regenerated = false) {
 }
 
 /** Empreinte complète. Lève une erreur explicite si une garantie manque. */
-function attest(root, dev, env = process.env, derived = [], surface = null, regenerated = false) {
+function attest(root, dev, env = process.env, derived = [], regenerated = false) {
   const tree = treeState(root, derived, regenerated);
   const hidden = gitRun(root, ['ls-files', '-v']).split('\n').find(line => /^[a-zS]/.test(line));
   if (hidden) throw new Error(`fichier masqué à git : ${hidden.slice(2)}`);
@@ -137,16 +141,59 @@ function attest(root, dev, env = process.env, derived = [], surface = null, rege
   for (const rel of ignored.split('\0').filter(Boolean).sort()) ignoredContent(root, path.join(root, rel), acc);
   // Écriture trop récente (ou horloge reculée) : une seconde écriture au même instant serait invisible.
   if (acc.newest > Date.now() - RACY_MS) throw new Error('dépendances modifiées à l’instant');
-  // surface : seuls les blobs qu'il retient entrent dans l'identité (invalidation sélective).
-  const head = surface
-    ? sha(gitRun(root, ['ls-tree', '-r', '-z', 'HEAD']).split('\0').filter(l => l && surface(l.slice(l.indexOf('\t') + 1))).join('\n'))
-    : gitRun(root, ['rev-parse', 'HEAD', 'HEAD^{tree}']).trim();
-  return { key: sha(JSON.stringify([VERSION, head, tree, environmentKey(root, env), acc.hash.digest('hex')])), files: acc.files };
+  const head = gitRun(root, ['rev-parse', 'HEAD', 'HEAD^{tree}']).trim();
+  const outside = acc.hash.digest('hex');
+  // suiteKey : tout sauf le contenu suivi, qui est vérifié entrée par entrée pour chaque suite.
+  const suiteEnv = { ...env, NODE_ENV: env.NODE_ENV || 'test' }; // valeur que Jest pose lui-même
+  delete suiteEnv.KOMERCE_PREFLIGHT_RESUME_BASE;
+  return { key: sha(JSON.stringify([VERSION, head, tree, environmentKey(root, env), outside])),
+    suiteKey: sha(JSON.stringify([VERSION, 'suites', tree, environmentKey(root, suiteEnv), outside])), files: acc.files };
 }
 
 /** Témoin des sources suivies pendant une exécution : toute écriture, même annulée, le change. */
 function sourceWitness(root, tracked) {
   return tracked.map(rel => statLine(rel, fs.lstatSync(path.join(root, rel), { bigint: true })));
+}
+
+/** Vue du contenu suivi : blobs de HEAD, plus le contenu réel des projections modifiées. */
+function trackedView(root, base) {
+  const blobs = new Map();
+  const dirs = new Set(['']);
+  for (const line of gitRun(root, ['ls-tree', '-r', '-z', 'HEAD']).split('\0').filter(Boolean)) {
+    const tab = line.indexOf('\t');
+    const rel = line.slice(tab + 1);
+    blobs.set(rel, line.slice(0, tab));
+    for (let d = rel; d.includes('/');) { d = d.slice(0, d.lastIndexOf('/')); dirs.add(d); }
+  }
+  for (const line of gitRun(root, ['status', '--porcelain', '-z']).split('\0').filter(Boolean)) {
+    const rel = line.slice(3);
+    blobs.set(rel, sha(fs.readFileSync(path.join(root, rel))));
+  }
+  const all = [...blobs.keys()].sort();
+  const always = all.filter(rel => ALWAYS.test(rel));
+  const whole = sha(JSON.stringify([gitRun(root, ['rev-parse', 'HEAD', 'HEAD^{tree}']), base]));
+  // Volume insensible à la casse : une seule graphie, donc jamais un « absent » à tort.
+  const folded = process.platform === 'win32' || process.platform === 'darwin' ? new Map(all.map(rel => [rel.toLowerCase(), rel])) : null;
+  const names = new Map();
+  const list = dir => {
+    if (!names.has(dir)) names.set(dir, sha(all.filter(rel => !dir || rel.startsWith(dir + '/')).join('\n')));
+    return names.get(dir);
+  };
+  return ({ paths, lists, absent, doubt }) => {
+    if (doubt) return whole;
+    const state = rel => blobs.get(folded ? folded.get(rel.toLowerCase()) || rel : rel) || (dirs.has(rel) ? 'dossier' : 'absent');
+    return sha(JSON.stringify([[...new Set([...always, ...paths, ...absent])].sort().map(rel => [rel, state(rel)]), [...lists].sort().map(dir => [dir, list(dir)])]));
+  };
+}
+
+/** Entrées d'une suite depuis la trace du processus. Suite non délimitée ou trace incomplète : null. */
+function suiteInputs(trace, file) {
+  const own = trace?.done && trace.suites[file];
+  if (!own) return null;
+  const { shared } = trace;
+  const doubt = own.doubt || shared.doubt;
+  return doubt ? { paths: [], lists: [], absent: [], doubt }
+    : { paths: [...new Set([...shared.paths, ...own.paths])], lists: [...new Set([...shared.lists, ...own.lists])], absent: trace.absent, doubt: null };
 }
 
 function prune(base, keep) {
@@ -160,7 +207,7 @@ function prune(base, keep) {
  * isValid(report, batch) : validation stricte du rapport Jest, fournie par l'appelant.
  * Retourne null (reprise inactive, motif affiché) ou { read, write, readSplit, writeSplit, stillValid, stats }.
  */
-function openUnitResume(root, { isValid, derived = [], surface = null, regenerated = false, env = process.env, log = console.log } = {}) {
+function openUnitResume(root, { isValid, derived = [], regenerated = false, env = process.env, log = console.log } = {}) {
   if (env.CI || env.KOMERCE_PREFLIGHT_RESUME !== '1') return null;
   try {
     const started = Date.now();
@@ -171,10 +218,10 @@ function openUnitResume(root, { isValid, derived = [], surface = null, regenerat
     const tracked = gitRun(root, ['ls-files', '-z']).split('\0').filter(Boolean);
     let witness = sourceWitness(root, tracked);
     const tree = treeState(root, derived, regenerated);
-    const { key, files } = attest(root, dev, env, derived, surface, regenerated);
+    const { key, suiteKey, files } = attest(root, dev, env, derived, regenerated);
     const dir = path.join(base, key);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.utimesSync(dir, new Date(), new Date());
+    const suiteDir = path.join(base, suiteKey);
+    for (const d of [dir, suiteDir]) { fs.mkdirSync(d, { recursive: true }); fs.utimesSync(d, new Date(), new Date()); }
     prune(base, KEEP);
     const stats = { attestMs: Date.now() - started, files, reused: 0, savedMs: 0, written: 0 };
     log(`  Reprise active : empreinte ${key.slice(0, 12)}, ${files} fichier(s) hors git, ${stats.attestMs} ms`);
@@ -206,8 +253,51 @@ function openUnitResume(root, { isValid, derived = [], surface = null, regenerat
       if (treeState(root, derived, regenerated) === tree) witness = now;
       return false;
     };
+    let digest = null;
+    const digestOf = inputs => { digest = digest || trackedView(root, env.KOMERCE_PREFLIGHT_RESUME_BASE || ''); return digest(inputs); };
+    const suiteFile = (context, file) => path.join(suiteDir, `suite-${sha(JSON.stringify([context, file]))}.gz`);
     return {
       stats,
+      /** Résultat Jest prouvé d'une suite dont aucune entrée consultée n'a changé, sinon null. */
+      readSuite(context, file) {
+        try {
+          const box = JSON.parse(zlib.gunzipSync(fs.readFileSync(suiteFile(context, file))));
+          const age = Date.now() - box.at;
+          if (box.v !== VERSION || box.key !== suiteKey || !(age >= 0 && age <= MAX_AGE_MS)) return null;
+          if (box.seal !== sha(JSON.stringify([context, file, box.at, box.inputs, box.digest, box.result]))) return null;
+          if (digestOf(box.inputs) !== box.digest) return null;
+          stats.reused += 1;
+          stats.savedMs += Number(box.result.ms) || 0;
+          return box.result;
+        } catch { return null; }
+      },
+      /** Prépare l'enregistrement des entrées d'un Jest --runInBand. */
+      record(suites) {
+        const file = path.join(suiteDir, `.trace-${process.pid}-${crypto.randomBytes(6).toString('hex')}`);
+        fs.writeFileSync(file, JSON.stringify({ root, files: suites }));
+        return { nodeArgs: ['--require', path.join(__dirname, 'input-recorder.js')], env: { KOMERCE_INPUT_TRACE: file },
+          read() { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } finally { fs.rmSync(file, { force: true }); } } };
+      },
+      /** Une preuve par suite réussie. Lot ayant réécrit une source : aucune preuve. */
+      writeSuites(context, suites, report, trace) {
+        try {
+          if (!report || report.success !== true || !sourcesUntouched()) return;
+          const byFile = new Map((report.testResults || []).map(r => [path.relative(root, r.name || r.testFilePath || '').replace(/\\/g, '/'), r]));
+          for (const file of suites) {
+            const r = byFile.get(file);
+            const inputs = suiteInputs(trace, file);
+            if (!r || r.status !== 'passed' || !inputs) continue;
+            const result = { status: r.status, ms: (r.endTime - r.startTime) || 0, assertionResults: (r.assertionResults || []).map(a => ({ status: a.status })) };
+            const at = Date.now();
+            const body = { v: VERSION, key: suiteKey, at, inputs, digest: digestOf(inputs), result };
+            const target = suiteFile(context, file);
+            const tmp = `${target}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+            fs.writeFileSync(tmp, zlib.gzipSync(JSON.stringify({ ...body, seal: sha(JSON.stringify([context, file, at, inputs, body.digest, result])) })));
+            fs.renameSync(tmp, target);
+            stats.written += 1;
+          }
+        } catch (error) { log('  Preuves par suite non conservées : ' + error.message); }
+      },
       read(batch) {
         const body = load('report', batch);
         if (!body || !isValid(body.report, batch)) return null;
@@ -227,7 +317,7 @@ function openUnitResume(root, { isValid, derived = [], surface = null, regenerat
       },
       writeSplit(batch, at) { save('split', batch, { at }); },
       stillValid() {
-        try { return attest(root, dev, env, derived, surface, regenerated).key === key; } catch { return false; }
+        try { return attest(root, dev, env, derived, regenerated).key === key; } catch { return false; }
       },
       // Entre deux étapes seulement : une projection régénérée puis restaurée change le ctime sans
       // changer le contenu. Le témoin n'est repris que si l'arbre est redevenu celui de l'ouverture.
