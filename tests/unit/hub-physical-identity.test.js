@@ -71,3 +71,17 @@ test('Le contrat SQL déclare les lectures et écritures des preuves QR existant
   expect(header.match(/@db-read[^\n]*/)[0]).toContain('hub_scan_label_box_scans');
   expect(header.match(/@db-write[^\n]*/)[0]).toContain('hub_scan_label_box_scans');
 });
+
+test('Hub Scan First : la ligne d’achat visée vient du serveur, jamais du manifeste envoyé par un client', () => {
+  const { receiveSupplierPackage } = require('../../services/hub-physical-identity');
+  const po = '00000000-0000-4000-8000-000000000001'; const sku = '00000000-0000-4000-8000-000000000002'; const line = '00000000-0000-4000-8000-000000000003';
+  const lineFilter = async (extra) => {
+    const db = { query: jest.fn(async (sql) => ({ rows: /SELECT id, (order_id, )?status FROM purchase_orders/.test(sql) ? [{ id: po, order_id: null, status: 'notified' }] : [] })) };
+    await receiveSupplierPackage(db, { reference: 'R', ...extra }).catch(() => {});
+    return db.query.mock.calls.find(([sql]) => /FOR UPDATE OF pl/.test(sql))[1][2];
+  };
+  return Promise.all([
+    expect(lineFilter({ contents: [{ purchase_order_id: po, product_sku_id: sku, quantity: 1, purchase_line_id: line }] })).resolves.toBeNull(),
+    expect(lineFilter({ contents: [{ purchase_order_id: po, product_sku_id: sku, quantity: 1 }], unitReceipt: { purchaseLineId: line } })).resolves.toBe(line),
+  ]);
+});

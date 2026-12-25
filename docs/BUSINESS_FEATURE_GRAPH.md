@@ -395,7 +395,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - routes: 20
 - boutique: 2
 - dash: 5
-- tests: 139
+- tests: 140
 - tables owned (lifecycle): 34 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_task_leases`, `hub_task_lease_events`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `hub_scan_labels`, `hub_scan_label_box_scans`, `hub_box_custody_scans`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
 - tables written: 34
 - interfaces exposed: 103
@@ -2776,7 +2776,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2859 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2860 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_

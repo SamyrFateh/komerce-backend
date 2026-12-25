@@ -17715,8 +17715,15 @@
       {
         "feature": "logistics",
         "category": "tests",
-        "declared": "tests/unit/hub-station.test.js",
-        "resolvedPath": "tests/unit/hub-station.test.js",
+        "declared": "tests/unit/hub-scan.test.js",
+        "resolvedPath": "tests/unit/hub-scan.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-piece-custody.test.js",
+        "resolvedPath": "tests/unit/hub-piece-custody.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -62239,7 +62246,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2859
+        "filesObserved": 2860
       },
       "boutique": {
         "filesObserved": 221,

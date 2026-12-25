@@ -22137,7 +22137,7 @@
             ]
           },
           "tests": {
-            "count": 139,
+            "count": 140,
             "files": [
               {
                 "declared": "scripts/recette/canonical/relay-receipt-scan.js",
@@ -22465,6 +22465,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/hub-piece-custody.test.js",
+                "resolvedPath": "tests/unit/hub-piece-custody.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/hub-procurement-dossier-opaque-qr.test.js",
                 "resolvedPath": "tests/unit/hub-procurement-dossier-opaque-qr.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -22500,8 +22505,8 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "tests/unit/hub-station.test.js",
-                "resolvedPath": "tests/unit/hub-station.test.js",
+                "declared": "tests/unit/hub-scan.test.js",
+                "resolvedPath": "tests/unit/hub-scan.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -22857,7 +22862,7 @@
             ]
           }
         },
-        "totalFiles": 304,
+        "totalFiles": 305,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
