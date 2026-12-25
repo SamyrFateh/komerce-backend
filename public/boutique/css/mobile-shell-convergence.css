@@ -205,16 +205,26 @@
     pointer-events: auto;
   }
 
-  /* Logo animé posé sur le carton (position mesurée dans la frise). */
+  /* Logo animé posé sur le carton : écart au centre proportionnel à la hauteur de la frise. */
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini {
     display: block;
     position: absolute;
-    left: 48.68%;
-    top: 82.3%;
+    left: calc(50% + var(--k-frieze-h) * .8003);
+    top: 42.6%;
     transform: translate(-50%, -50%);
-    width: calc(var(--k-frieze-h) * .28);
-    height: calc(var(--k-frieze-h) * .21);
+    width: calc(var(--k-frieze-h) * .5);
+    height: calc(var(--k-frieze-h) * .37);
+    animation: k-logo-arrivee .55s 1.5s ease-out;
   }
+
+  /* Netteté à cette taille : traits renforcés, aucun halo flou ; battement et signal conservés. */
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green { stroke: var(--green-dark-text); animation: none; filter: none; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green > g:first-child { stroke-width: 20; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green > g:last-of-type { stroke-width: 15; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green > circle { stroke-width: 20; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-heart circle { animation-name: k-logo-battement-net; filter: none; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-signal path,
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-signal circle { stroke-width: 9; filter: none; }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:not(:focus-within) {
     position: absolute;
@@ -255,4 +265,12 @@
     width: 32px;
     height: 32px;
   }
+}
+
+@keyframes k-logo-battement-net { 0%, 13%, 30%, 100% { transform: scale(1); } 6% { transform: scale(1.3); } 20% { transform: scale(1.2); } }
+@keyframes k-logo-arrivee { 45% { transform: translate(-50%, -50%) scale(1.12); } }
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini,
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-heart circle { animation: none; }
 }

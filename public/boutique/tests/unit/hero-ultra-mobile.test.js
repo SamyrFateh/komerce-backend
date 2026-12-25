@@ -13,7 +13,7 @@ const shellCssPath = path.resolve(__dirname, '../../css/mobile-shell-convergence
 const heroCssPath = path.resolve(__dirname, '../../css/hero.css');
 const layoutCssPath = path.resolve(__dirname, '../../css/layout.css');
 const heroBootstrapPath = path.resolve(__dirname, '../../js/hero-bootstrap.js');
-const artPath = path.resolve(__dirname, '../../../images/komerce-hero-duo-mobile.webp');
+const artPath = path.resolve(__dirname, '../../../images/komerce-hero-trajet-mobile.webp');
 const indexPath = path.resolve(__dirname, '../../index.html');
 const css = fs.readFileSync(cssPath, 'utf8');
 const shellCss = fs.readFileSync(shellCssPath, 'utf8');
@@ -23,17 +23,19 @@ const heroBootstrap = fs.readFileSync(heroBootstrapPath, 'utf8');
 const indexHtml = fs.readFileSync(indexPath, 'utf8');
 
 describe('hero ultra mobile contract', () => {
-  test('reste strictement mobile : frise de 50 px en haut', () => {
+  test('reste strictement mobile : frise de 44 px en haut', () => {
     expect(css).toContain('@media (max-width: 899px)');
-    expect(css).toContain('--k-frieze-h: min(50px, 12.8205vw);');
+    expect(css).toContain('--k-frieze-h: 44px;');
     expect(css).not.toContain('@media (min-width: 900px)');
   });
 
   test('frise entière : ni zoom ni fondu', () => {
-    expect(css).toContain("background-image: url('/images/komerce-hero-duo-mobile.webp');");
-    expect(css).toContain('background-size: contain;');
+    expect(css).toContain("background-image: url('/images/komerce-hero-trajet-mobile.webp');");
+    expect(css).toContain('background-size: auto 100%;');
     expect(css).not.toContain('background-size: cover;');
     expect(css).not.toContain('mask-image');
+    // Les zones à toucher de 40 px restent dans la frise : loupe et panier ne débordent pas.
+    expect(Number(/--k-frieze-h: (\d+)px/.exec(css)[1])).toBeGreaterThanOrEqual(44);
   });
 
   test('en-tête superposé hors des autres onglets, recherche au focus préservée', () => {
@@ -45,7 +47,22 @@ describe('hero ultra mobile contract', () => {
 
   test('nom en haut à gauche, logo animé sur le carton', () => {
     expect(shellCss).toMatch(/\.k-logo-wordmark \{[^}]*left: 6px;[^}]*top: 6px;/);
-    expect(shellCss).toMatch(/\.k-logo-mini \{[^}]*left: 48\.68%;[^}]*top: 82\.3%;/);
+    expect(shellCss).toMatch(/\.k-logo-mini \{[^}]*left: calc\(50% \+ var\(--k-frieze-h\) \* \.8003\);[^}]*top: 42\.6%;/);
+  });
+
+  test('logo net : aucun halo sur le carton, battement et signal conservés', () => {
+    expect(shellCss).toMatch(/\.klm-green \{[^}]*animation: none; filter: none;/);
+    expect(shellCss).toMatch(/\.klm-heart circle \{ animation-name: k-logo-battement-net; filter: none;/);
+    expect(shellCss).toMatch(/\.klm-signal circle \{[^}]*filter: none;/);
+    // Même spécificité que les règles animées, sinon la préférence « animations réduites » est ignorée.
+    expect(shellCss).toMatch(/prefers-reduced-motion: reduce\) \{\s*body:not\(\.k-view-track\)[^{]*\.klm-heart circle \{ animation: none; \}/);
+  });
+
+  test('trajet : décoratif, mobile seulement, joué une fois, fixe si animations réduites', () => {
+    expect(indexHtml).toMatch(/<svg class="k-hero-trail"[^>]*aria-hidden="true"/);
+    expect(css).toMatch(/\n\.k-hero-trail \{ display: none; \}/);
+    expect(css).toMatch(/animation: k-hero-trajet 1\.1s \.5s [^;]* both;/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.k-hero-trail-reveal \{ animation: none; \}/);
   });
 
   test('slogan masqué sur mobile, conservé dans le document', () => {
@@ -97,7 +114,7 @@ describe('hero ultra mobile contract', () => {
   });
 
   test('P-04 : l\'image mobile de la scène est préchargée, uniquement sous 900 px', () => {
-    expect(indexHtml).toMatch(/<link rel="preload" as="image" href="\/images\/komerce-hero-duo-mobile\.webp" type="image\/webp" media="\(max-width: 899px\)" fetchpriority="high">/);
+    expect(indexHtml).toMatch(/<link rel="preload" as="image" href="\/images\/komerce-hero-trajet-mobile\.webp" type="image\/webp" media="\(max-width: 899px\)" fetchpriority="high">/);
     // aucun préchargement d'image sans media (ce serait téléchargé sur tous les écrans)
     const imgPreloads = indexHtml.match(/<link rel="preload" as="image"[^>]*>/g) || [];
     imgPreloads.forEach((tag) => expect(tag).toMatch(/media="/));

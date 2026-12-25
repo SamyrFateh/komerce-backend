@@ -10,14 +10,12 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
-## Hero mobile V44 « le duo » — 24/12/2026 (Sonnet, puis GPT)
+## Hero mobile V44 « le trajet » — 25/12/2026 (Claude, puis GPT)
 
-**Responsable : GPT (Work)** pour l'intégration sur la base locale, puis le transport en staging. Préparé par Sonnet sur la branche `sonnet/v44-hero-duo` (non fusionnée, sans PR). Fil : #5427.
-- **Fait :** frise 80 px en haut (onglet Boutique mobile), loupe à gauche, logo animé sur le carton, panier à droite. Desktop inchangé.
-- **Prochaine action :** intégration locale, vérification avec catalogue (résultats de recherche, panier, défilement, autres onglets), validation du propriétaire, puis staging.
-
-- **Choix du propriétaire (24/12, 23h50), remplace la frise de 80 px décrite ci-dessus :** frise de **50 px** (41 px à 320), image « bannière 3 » en 1170×150 ; « KOMERCE » dans sa police d'origine en haut à gauche ; logo animé sur le carton ; loupe (dans la frise) et avatar panier réduit en haut à droite. Unit 2610/2610 ; recherche ouverte et panier testés sans API.
-
+**Responsable : GPT (Work)** pour l'intégration locale, puis le transport. Remplace « le duo » (#5890). Mobile seulement, onglet Boutique ; desktop inchangé.
+- **Choix du propriétaire (25/12) :** deux mains sans visages, téléphone et carton, pointillé orange animé une fois ; « KOMERCE » dans sa police d'origine ; logo net sur le carton.
+- **Deux candidats :** `sonnet/v44-hero-trajet-44` et `sonnet/v44-hero-trajet-50`, seule la hauteur diffère (`--k-frieze-h`). Hauteur finale à confirmer par le propriétaire (44 px recommandé).
+- **Prochaine action :** essai local avec catalogue (recherche, panier, défilement, retour depuis un autre onglet), sur un vrai téléphone si possible, puis validation du propriétaire.
 
 ## Assistance métier interactive V44 — 23/12/2026 (Opus)
 

@@ -2973,18 +2973,21 @@ body:has(#k-page-scroll.k-pager-active) {
  * @domain        catalog
  * @layer         ui
  * @owner         public/boutique/css/hero.css
- * @purpose       Hero mobile V44 : frise « le duo » tout en haut ; KOMERCE, loupe, panier et logo animé
+ * @purpose       Hero mobile V44 : frise « le trajet » tout en haut ; KOMERCE, loupe, panier et logo animé
  *                (sur le carton) sont superposés, l'en-tête ne consomme plus de hauteur.
  * @impact-areas  boutique, hero, mobile, header
  * @version       2026-12
  */
 
 /*
- * Frise 1170×150 (ratio 390×50). Onglet Boutique seulement : les autres vues
- * gardent l'en-tête habituel. Slogan masqué sur mobile.
+ * Image 1560×200 calée sur la hauteur de la frise : --k-frieze-h règle seul la taille
+ * de la scène, du tracé et du logo. Onglet Boutique seulement : les autres vues gardent
+ * l'en-tête habituel. Slogan masqué sur mobile.
  */
+.k-hero-trail { display: none; }
+
 @media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
-  html { --k-frieze-h: min(50px, 12.8205vw); }
+  html { --k-frieze-h: 44px; }
 
   html .k-hero,
   html .k-hero .k-hero-inner { padding: 0; }
@@ -3001,14 +3004,44 @@ body:has(#k-page-scroll.k-pager-active) {
   html .k-hero-media .k-hero-figures {
     inset: 0;
     border-radius: 0;
-    background-image: url('/images/komerce-hero-duo-mobile.webp');
-    background-size: contain;
+    background-image: url('/images/komerce-hero-trajet-mobile.webp');
+    background-size: auto 100%;
     background-position: center center;
+  }
+
+  html .k-hero-media .k-hero-trail {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: calc(var(--k-frieze-h) * 7.8);
+    height: 100%;
+    max-width: none;
+    transform: translateX(-50%);
+    fill: none;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+
+  .k-hero-trail-dots { stroke: var(--orange); stroke-width: 7.5; stroke-dasharray: 12.5 9.375; }
+
+  .k-hero-trail-reveal {
+    fill: none;
+    stroke: white;
+    stroke-width: 24;
+    stroke-dasharray: 101;
+    animation: k-hero-trajet 1.1s .5s cubic-bezier(.45, 0, .3, 1) both;
   }
 
   html .k-hero-media .k-hero-mini-slogan--premium { display: none; }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) #k-hero-fixed-wrap { top: 0; }
+}
+
+@keyframes k-hero-trajet { from { stroke-dashoffset: 101; } to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .k-hero-trail-reveal { animation: none; }
 }
 
 /* G-06 — Mobile en paysage à faible hauteur : la scène et le slogan cèdent
@@ -3227,16 +3260,26 @@ body:has(#k-page-scroll.k-pager-active) {
     pointer-events: auto;
   }
 
-  /* Logo animé posé sur le carton (position mesurée dans la frise). */
+  /* Logo animé posé sur le carton : écart au centre proportionnel à la hauteur de la frise. */
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini {
     display: block;
     position: absolute;
-    left: 48.68%;
-    top: 82.3%;
+    left: calc(50% + var(--k-frieze-h) * .8003);
+    top: 42.6%;
     transform: translate(-50%, -50%);
-    width: calc(var(--k-frieze-h) * .28);
-    height: calc(var(--k-frieze-h) * .21);
+    width: calc(var(--k-frieze-h) * .5);
+    height: calc(var(--k-frieze-h) * .37);
+    animation: k-logo-arrivee .55s 1.5s ease-out;
   }
+
+  /* Netteté à cette taille : traits renforcés, aucun halo flou ; battement et signal conservés. */
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green { stroke: var(--green-dark-text); animation: none; filter: none; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green > g:first-child { stroke-width: 20; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green > g:last-of-type { stroke-width: 15; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green > circle { stroke-width: 20; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-heart circle { animation-name: k-logo-battement-net; filter: none; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-signal path,
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-signal circle { stroke-width: 9; filter: none; }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:not(:focus-within) {
     position: absolute;
@@ -3277,4 +3320,12 @@ body:has(#k-page-scroll.k-pager-active) {
     width: 32px;
     height: 32px;
   }
+}
+
+@keyframes k-logo-battement-net { 0%, 13%, 30%, 100% { transform: scale(1); } 6% { transform: scale(1.3); } 20% { transform: scale(1.2); } }
+@keyframes k-logo-arrivee { 45% { transform: translate(-50%, -50%) scale(1.12); } }
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini,
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-heart circle { animation: none; }
 }
