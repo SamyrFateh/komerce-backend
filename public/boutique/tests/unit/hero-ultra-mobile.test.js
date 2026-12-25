@@ -53,7 +53,10 @@ describe('hero ultra mobile contract', () => {
   });
 
   test('nom à gauche dans l’axe de la loupe, logo animé sur le carton', () => {
-    expect(shellCss).toMatch(/\.k-logo-wordmark \{[^}]*left: 10px;[^}]*top: 20px;[^}]*translateY\(-50%\);[^}]*font-size: clamp\(12px, 3\.9vw, 15px\);/);
+    expect(shellCss).toMatch(/\.k-logo-wordmark \{[^}]*left: 10px;[^}]*top: 20px;[^}]*translateY\(-50%\);[^}]*font-family: 'Komerce Wordmark', var\(--font\);[^}]*font-size: clamp\(18px, 5\.8vw, 23px\);[^}]*text-transform: none;/);
+    // Police réduite aux lettres du mot : embarquée, donc à garder minuscule.
+    expect(indexHtml).toContain('<span class="k-logo-wordmark">Komerce</span>');
+    expect(/data:font\/woff2;base64,([^)]+)\)/.exec(shellCss)[1].length).toBeLessThan(4096);
     expect(shellCss).toMatch(/\.k-logo-mini \{[^}]*left: calc\(50% \+ var\(--k-frieze-h\) \* \.8003\);[^}]*top: 42\.6%;/);
   });
 
@@ -72,8 +75,14 @@ describe('hero ultra mobile contract', () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.k-hero-trail-reveal \{ animation: none; \}/);
   });
 
-  test('slogan masqué sur mobile, conservé dans le document', () => {
-    expect(css).toContain('.k-hero-media .k-hero-mini-slogan--premium { display: none; }');
+  test('slogan sur une ligne sous la scène, sans recouvrir la frise ni le liseré', () => {
+    const slogan = css.slice(css.indexOf('html .k-hero-media .k-hero-mini-slogan--premium {'));
+    expect(css).toContain('--k-slogan-h: 20px;');
+    expect(css).toContain('height: calc(var(--k-frieze-h) + var(--k-slogan-h));');
+    expect(slogan).toMatch(/^[^{]*\{[^}]*inset: var\(--k-frieze-h\) 0 auto;[^}]*flex-direction: row;[^}]*height: calc\(var\(--k-slogan-h\) - 5px\);/);
+    expect(slogan).toMatch(/\.k-line-2 \{[^}]*font-size: 11\.5px;[^}]*white-space: nowrap;/);
+    // Badge, sous-titre et boutons desktop restent absents du mobile.
+    expect(slogan).toContain('> :not(.k-line-1):not(.k-line-2) { display: none; }');
     expect(indexHtml).toContain('Commandez en ligne.');
     expect(indexHtml).toContain('Retirez près de chez vous.');
   });

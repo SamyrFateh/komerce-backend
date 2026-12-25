@@ -13,11 +13,11 @@ Total output lines: 292
 ## Hero mobile V44 « le trajet » — 25/12/2026 (Claude)
 
 **Responsable : Claude** jusqu'au déploiement staging. Branche `sonnet/v44-hero-rail-serre`. Mobile seulement, onglet Boutique ; desktop inchangé.
-- **Choix du propriétaire (25/12) :** deux mains sans visages, téléphone et carton, pointillé orange animé une fois ; « KOMERCE » dans sa police d'origine ; logo net sur le carton ; hauteur 44 px.
+- **Choix du propriétaire (25/12) :** deux mains sans visages, téléphone et carton, pointillé orange animé une fois ; logo net sur le carton ; scène de 44 px.
 - **Recherche :** #5894 a mis à l'essai un champ visible sous la frise ; essayé par le propriétaire sur Android, refusé. Retour à la loupe, sans repli au défilement.
 - **Corrigé :** la pastille du panier sortait de l'écran (« 37 » se lisait « 3 »).
 - **En ligne :** #5895 déployée sur staging (`63b2214e4`), vue par le propriétaire sur Android.
-- **Ajustement demandé (25/12) :** KOMERCE agrandi et aligné sur la loupe ; bande vide sous les rayons resserrée, produits remontés de 14 px, zones à toucher des rayons inchangées (56 px).
+- **Ajustement demandé (25/12) :** nom agrandi, aligné sur la loupe et écrit « Komerce » en Bricolage Grotesque (choix 7 du propriétaire, à étendre au desktop et aux autres onglets après validation mobile) ; slogan « Commandez en ligne. Retirez près de chez vous. » remis sur une ligne sous la scène (hero 64 px) ; bande vide sous les rayons resserrée de 14 px, zones à toucher des rayons inchangées (56 px).
 - **Retour arrière :** `63b2214e4` ; aucune migration.
 - **Prochaine action :** déploiement staging, puis validation du propriétaire sur téléphone.
 

@@ -152,6 +152,15 @@
   }
 }
 
+/* Nom « Komerce » du hero : Bricolage Grotesque 800, réduite aux lettres du mot et embarquée
+   pour s'afficher sans délai ni requête. © 2022 The Bricolage Grotesque Project Authors
+   (github.com/ateliertriay/bricolage), SIL Open Font License 1.1 (scripts.sil.org/OFL). */
+@font-face {
+  font-family: 'Komerce Wordmark';
+  font-weight: 800;
+  src: url(data:font/woff2;base64,d09GMgABAAAAAAUAABAAAAAACaQAAASmAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYbgXocKgZgP1NUQVRWAFwRCAqEdIQrATYCJAMcCxAABCAFhXgHIAwHGzMIIxE2g3F6hOIvD2wy1B5s/Q4UlKEEqHGLMmw2uy/j85/JhEfguEzIjyDGaJOxPXCestw5Yb32u/f2HEG8rtfZfTp9AJLtMENHwB0xlOlSJWVuYJwOTpQOJ7oyQ+2ZUkhPT3+6D9f2kgLmb4KKbIdmaiN2+h/AtnEAJD33fzd0l3yc/2vqojQKb1GGM4v8i7bkyKL5JjjQDqGiCd1wb8ADwjK3Rs4ECXGPxiFLDhm+CrqJQC8ghVALgW5LWUNutU2xSfSfdDiciX4V/Bp5Jx6NzkQnHVLpAqVuwxJDZRC53qmDKhTTGssIRWqpfSAAUFjZVv1q7aTCPo5Ta6Egqa2tltDOt3bTM/oW0R2qre2VKpa+7C+6jOXwk0a6uIr/SqNFXpX7YUfzGcUh1oiNyZ66VVUpKwQAbL5XsU68ZUdnlIf+/1BdETcgIAfzFjT6hNCpYFTBSvLU0/CHxLlHwZZMce6xWyBDqg2bFxCDDkMIGSOOQkiiqzQgYWvDECvb2ft18uDY0ZGOdrJTndEWCIe7331ud5tbCnpKiPYNgA7Qb0/7mpgDVIC4pqaYX2b5VQcHxntaPfnij8pY6Hngu2228+H3nz9N2bt7n/veOO/udvhVP6g5LnRt0XP19983e93/xDrqqpcmewEXPL2OPW8OUPe+d7bSKznDD4sjV+vp367m1x4zq+fqxyd6cr76rqdEj57s+Pr7ve4DPn77e9ldLnxofApo2PskdEmW5zQXPH63z9VvvkDjD13BRHzpf16w12MvPP2blruln9oO1+PXxTgZ7S+8tNJRvkYv+u18b9dJ1uV9az383NI3Xdy75nKWT41tj3a7Yow8k5lR6Ewq9IXS1mFxQevV3SOrZNDInoYPl12DGHpdaunU5Q1uqQ8cSTF7sm0Aph2Pcjui1ByDhV5iT8pl/P4pY0lFV82cB90vqy0O/p+2RLA0tJUq2RAxk3/WuUJuhjfDAVumAMD/25U/dtZ7Llfg96q1t3NHARIQ9R4rFoR8GsnW1SMHOOT988vs3zE6vT19cPh33+Jlbh4fnRqdPjjhZ8pOZwc99aNZ8vPwxxIg6K4fgxl6sNrQMbalSk8KHjXz5c7VcfpUAH/v19x3tvZcnBs2Ycuk8GczO0eahfGttXcgiC2GH7zj80MHNvq3s5S/8asdH4a/yv2nbWwL5cNyPBRqCYIPZCrfeQj/8x5BIztyH8vlqRWaMZ5TYeUgS+W6hhA3wCTQ4Ui1fdWE7CLQ56FWUHXhPQA3bOU9buqPTm6xT4y3V05uyz5xEqe2WbyTEExmAm7ozWlu6s5luF2GczXuoM5cbQswMnWuHRKX6xvtNlswCpwgGJvblTGOdovLcbYZIDNiCEB8+HZP6Cpyr13wQGzIhO3Fh43ONYvgiv0su9n5fPc5c4CTaGf03ONuhSBC/7M3O4/TGVdEn65cwxFTLx+axWeJy7p9c+c8C+IZjuMDsWaxHlhWq+B8tQqyLRYi3nWfjSl2s4aL/72LBxyjM6LILFcPzbPhBH3F6+tRNF/lCoKcaY0hCz6rzuplSAC0W0ItipIvXL6g04OONLQ7CRr9Umh8qho=) format('woff2');
+}
+
 /* Hero mobile V44 : l'en-tête se superpose à la frise (onglet Boutique seulement). */
 @media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header {
@@ -203,7 +212,10 @@
     top: 20px; /* même axe que la loupe */
     transform: translateY(-50%);
     margin: 0;
-    font-size: clamp(12px, 3.9vw, 15px); /* s'arrête avant la main, même à 320 px */
+    font-family: 'Komerce Wordmark', var(--font);
+    font-size: clamp(18px, 5.8vw, 23px); /* s'arrête avant la main, même à 320 px */
+    letter-spacing: -.03em;
+    text-transform: none;
     line-height: 1;
     pointer-events: auto;
   }
