@@ -23,7 +23,7 @@ const git = (...args) => {
 const settle = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2100);
 const open = (env = {}) => openUnitResume(root, { isValid: () => false, env: { KOMERCE_PREFLIGHT_RESUME: '1', ...env }, log: () => {} });
 const report = (files, success = true) => ({ success, testResults: files.map(f => ({ name: at(f), status: 'passed', startTime: 0, endTime: 5, assertionResults: [{ status: 'passed' }] })) });
-const proven = (env, context = 'ctx') => [A, B].filter(f => open(env)?.readSuite(context, f));
+const proven = (env, context = 'ctx') => { const e = open(env); return [A, B].filter(f => e?.readSuite(context, f)); };
 
 /** Processus réel sous l'enregistreur ; le « lanceur » est dans node_modules/jest-runner comme dans Jest. */
 function run(engine, bodies) {
@@ -36,7 +36,9 @@ function run(engine, bodies) {
 }
 
 jest.setTimeout(60_000);
-beforeEach(() => {
+// Une fixture par test, vieillies ensemble : le module refuse les écritures trop récentes.
+const fixtures = [];
+const fixture = () => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kmc-suites-')));
   git('init', '-q');
   put('.gitignore', 'node_modules/\n');
@@ -45,8 +47,11 @@ beforeEach(() => {
   put('node_modules/jest-runner/run.js', `const fs = require('fs');
 for (const [f, body] of [['${A}', process.env.BODY_A], ['${B}', process.env.BODY_B]]) { fs.readFileSync(f, 'utf8'); require('../test-body')(body); }`);
   put('node_modules/test-body.js', 'module.exports = body => new Function("require", body)(require);');
-  git('add', '.'); git('commit', '-qm', 'x'); settle();
-});
+  git('add', '.'); git('commit', '-qm', 'x');
+  return root;
+};
+beforeAll(() => { for (let i = 0; i < 6; i++) fixtures.push(fixture()); settle(); });
+beforeEach(() => { root = fixtures.pop(); });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 const read = (...files) => files.map(f => `require('fs').readFileSync('${f}');`).join('');
