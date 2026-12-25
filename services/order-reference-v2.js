@@ -8,7 +8,7 @@
  * @outputs       unique_order_root, stable_unit_ordinals, contextual_short_reference
  * @depends       crypto
  * @used-by       services/order-delivery-wave-service.js, services/order-checkout-persistence.js, services/hub-opaque-labels.js, services/relay-shipment-receipt.js, services/local-relay-receipt-service.js, services/pickup-collection-recorder.js
- * @db-read       order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_items, international_shipment_relay_receipts, hub_scan_label_box_scans, international_shipment_hub_units, pickup_client_sessions, pickup_client_session_items
+ * @db-read       order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_items, international_shipment_relay_receipts, hub_scan_label_box_scans, international_shipment_hub_units, pickup_client_sessions, pickup_client_session_items, hub_scan_labels
  * @db-write      order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_reference_unit_receipts, pickup_client_session_items
  * @db-txn        participant, never owns transaction
  * @doctrine      docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md

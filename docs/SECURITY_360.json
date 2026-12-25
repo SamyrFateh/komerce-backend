@@ -1,64 +1,15 @@
 {
-  "generatedAt": "2026-12-25T19:09:42.798Z",
+  "generatedAt": "2026-12-25T19:33:53.920Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
     "total": 1031,
-    "protected": 966,
+    "protected": 974,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
-    "unknown": 8
+    "unknown": 0
   },
-  "flagged": [
-    {
-      "key": "PATCH /api/hub-station/containers/{kind}/{id}",
-      "level": "UNKNOWN",
-      "severity": "audit",
-      "roles": []
-    },
-    {
-      "key": "POST /api/hub-station/lanes",
-      "level": "UNKNOWN",
-      "severity": "audit",
-      "roles": []
-    },
-    {
-      "key": "POST /api/hub-station/parcels/{id}/reopen",
-      "level": "UNKNOWN",
-      "severity": "audit",
-      "roles": []
-    },
-    {
-      "key": "POST /api/hub-station/pieces/{id}/reassign",
-      "level": "UNKNOWN",
-      "severity": "audit",
-      "roles": []
-    },
-    {
-      "key": "POST /api/hub-station/pieces/{id}/resolve",
-      "level": "UNKNOWN",
-      "severity": "audit",
-      "roles": []
-    },
-    {
-      "key": "POST /api/hub-station/purchase-orders/{id}/unit-aliases",
-      "level": "UNKNOWN",
-      "severity": "audit",
-      "roles": []
-    },
-    {
-      "key": "PUT /api/hub-station/settings",
-      "level": "UNKNOWN",
-      "severity": "audit",
-      "roles": []
-    },
-    {
-      "key": "POST /api/hub-station/stations/{id}/release",
-      "level": "UNKNOWN",
-      "severity": "audit",
-      "roles": []
-    }
-  ],
+  "flagged": [],
   "dispositions": [
     {
       "key": "POST /api/auth/activate-account",
@@ -4733,8 +4684,11 @@
     },
     {
       "key": "PATCH /api/hub-station/containers/{kind}/{id}",
-      "level": "UNKNOWN",
-      "roles": []
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
     },
     {
       "key": "GET /api/hub-station/labels/{id}",
@@ -4746,13 +4700,19 @@
     },
     {
       "key": "POST /api/hub-station/lanes",
-      "level": "UNKNOWN",
-      "roles": []
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
     },
     {
       "key": "POST /api/hub-station/parcels/{id}/reopen",
-      "level": "UNKNOWN",
-      "roles": []
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
     },
     {
       "key": "POST /api/hub-station/pieces/{id}/photo",
@@ -4764,13 +4724,19 @@
     },
     {
       "key": "POST /api/hub-station/pieces/{id}/reassign",
-      "level": "UNKNOWN",
-      "roles": []
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
     },
     {
       "key": "POST /api/hub-station/pieces/{id}/resolve",
-      "level": "UNKNOWN",
-      "roles": []
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
     },
     {
       "key": "GET /api/hub-station/purchase-orders/{id}/sheet",
@@ -4782,13 +4748,19 @@
     },
     {
       "key": "POST /api/hub-station/purchase-orders/{id}/unit-aliases",
-      "level": "UNKNOWN",
-      "roles": []
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
     },
     {
       "key": "PUT /api/hub-station/settings",
-      "level": "UNKNOWN",
-      "roles": []
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
     },
     {
       "key": "POST /api/hub-station/stations/{id}/photo",
@@ -4800,8 +4772,11 @@
     },
     {
       "key": "POST /api/hub-station/stations/{id}/release",
-      "level": "UNKNOWN",
-      "roles": []
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
     },
     {
       "key": "POST /api/hub-station/stations/{id}/scan",

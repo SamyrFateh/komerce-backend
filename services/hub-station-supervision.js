@@ -10,7 +10,7 @@
  * @outputs       projection murale, dossier de supervision, traces de décision
  * @depends       services/hub-station-service.js, services/hub-opaque-labels.js, services/hub-label-pdf.js
  * @used-by       routes/hub-station.js
- * @db-read       hub_station_parcels, hub_piece_results, hub_scan_stations, hub_scan_labels, hub_sort_lanes, hub_station_settings, hub_station_scans, hub_physical_units, purchase_orders, purchase_lines, order_items, orders, relais, markets, users, product_skus, products, hub_purchase_allocations
+ * @db-read       hub_station_parcels, hub_piece_results, hub_scan_stations, hub_scan_labels, hub_sort_lanes, hub_station_settings, hub_station_scans, hub_physical_units, purchase_orders, purchase_lines, order_items, orders, relais, markets, users, product_skus, products, hub_purchase_allocations, hub_physical_unit_placements, product_sku_physical_codes
  * @db-write      hub_station_settings, hub_sort_lanes, hub_station_parcels, hub_scan_stations, hub_piece_results, hub_piece_reassignments, hub_unit_supplier_aliases
  * @db-write-via:hub-opaque-labels hub_scan_labels
  * @db-write-via:hub-physical-identity hub_physical_units, hub_physical_unit_placements, hub_custody_events

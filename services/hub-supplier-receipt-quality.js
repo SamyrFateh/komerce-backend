@@ -8,7 +8,7 @@
  * @outputs immutable receipt and return attestations, canonical conforming placements
  * @depends services/hub-reception-quality-plan.js, services/hub-physical-identity.js
  * @used-by routes/admin-operations-workspace.js
- * @db-read purchase_orders, hub_supplier_receipt_checks, hub_supplier_receipt_check_lines, hub_supplier_return_attestations
+ * @db-read purchase_orders, hub_supplier_receipt_checks, hub_supplier_receipt_check_lines, hub_supplier_return_attestations, purchase_lines
  * @db-write hub_supplier_receipt_checks, hub_supplier_receipt_check_lines, hub_supplier_return_attestations
  * @db-txn caller-owned transaction; reference advisory lock then PO/line locks
  * @doctrine no_rejected_client_stock_no_implicit_supplier_return

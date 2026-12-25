@@ -8,7 +8,7 @@
  * @outputs       immutable_opaque_qr_label, print_document, read_only_scan_resolution
  * @depends       crypto, qrcode, db, services/order-reference-v2.js
  * @used-by       routes/admin-operations-workspace.js, services/hub-physical-identity.js
- * @db-read       hub_scan_labels, hub_scan_label_box_scans, hub_purchase_allocations, hub_physical_unit_placements, hub_physical_units, orders, relais, markets
+ * @db-read       hub_scan_labels, hub_scan_label_box_scans, hub_purchase_allocations, hub_physical_unit_placements, hub_physical_units, orders, relais, markets, order_items, purchase_lines, purchase_orders
  * @db-write      hub_scan_labels
  * @db-write-via:order-reference-v2 order_reference_unit_labels
  * @db-txn        issue transaction caller-owned; scan resolution read-only

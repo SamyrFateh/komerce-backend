@@ -10,7 +10,7 @@
  * @outputs       signal (accepté, déjà compté, refusé) et état affichable du poste
  * @depends       services/hub-physical-identity.js, services/hub-piece-custody.js, services/hub-opaque-labels.js, services/hub-physical-codes.js, services/hub-box-article-removal.js, services/hub-supplier-receipt-quality.js, services/hub-reference.js
  * @used-by       routes/hub-station.js, services/hub-station-supervision.js
- * @db-read       hub_scan_labels, hub_scan_stations, hub_station_parcels, hub_piece_results, hub_station_settings, hub_sort_lanes, hub_physical_units, hub_physical_unit_placements, hub_custody_events, hub_unit_supplier_aliases, purchase_orders, purchase_lines, order_items, orders, products, product_skus, product_sku_media, catalog_media, relais, markets
+ * @db-read       hub_scan_labels, hub_scan_stations, hub_station_parcels, hub_piece_results, hub_station_settings, hub_sort_lanes, hub_physical_units, hub_physical_unit_placements, hub_custody_events, hub_unit_supplier_aliases, purchase_orders, purchase_lines, order_items, orders, products, product_skus, product_sku_media, catalog_media, relais, markets, hub_purchase_allocations, hub_scan_label_box_scans
  * @db-write      hub_scan_stations, hub_station_parcels, hub_piece_results, hub_station_scans, hub_sort_lanes
  * @db-write-via:hub-physical-identity hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events, hub_scan_label_box_scans
  * @db-write-via:hub-opaque-labels hub_scan_labels

@@ -107,21 +107,22 @@ router.get('/wall', handle(async (req, res) => res.json(await supervision.wall(d
 
 // ── Responsable Hub ─────────────────────────────────────────────────────────────────────────────────────────
 router.get('/supervision', responsible, handle(async (req, res) => res.json(await supervision.supervision(db, scope(req)))));
-const gesture = (method, path, work, after) => router[method](path, responsible, handle(async (req, res) => {
+// Un geste = une transaction. La garde `responsible` reste écrite sur chaque route.
+const gesture = (work, after) => handle(async (req, res) => {
   const result = await db.withTransaction((q) => work(q, { ...scope(req), ...req.params }, req.body || {}));
   if (after) await after(result, req);
   res.json({ ok: true, ...(result && typeof result === 'object' ? result : {}) });
-}));
-gesture('put', '/settings', (q, ctx, body) => supervision.updateSettings(q, { ...ctx, patch: body }));
-gesture('post', '/lanes', (q, ctx, body) => supervision.createLane(q, { ...ctx, relaisId: body.relais_id, rail: body.rail }));
-gesture('patch', '/containers/:kind/:id', async (q, ctx, body) => { await supervision.updateContainer(q, { ...ctx, kind: ctx.kind === 'box' ? 'BOX' : 'LANE', full: body.full, active: body.active }); });
-gesture('post', '/stations/:id/release', (q, ctx, body) => supervision.releaseStation(q, { ...ctx, stationId: ctx.id, reason: body.reason }),
-  async (result, req) => { if (result.completed) await completeParcel(result.completed, req.user.id); });
-gesture('post', '/parcels/:id/reopen', (q, ctx, body) => supervision.reopenParcel(q, { ...ctx, unitId: ctx.id, stationId: body.station_id, reason: body.reason }));
-gesture('post', '/pieces/:id/resolve', (q, ctx, body) => supervision.resolvePiece(q, { ...ctx, resultId: ctx.id, resolution: body.resolution, reason: body.reason }));
-gesture('post', '/pieces/:id/reassign', (q, ctx, body) => supervision.reassign(q, { ...ctx, defectId: ctx.id, resultId: body.result_id, reason: body.reason }),
-  async (result, req) => completeOrdersForPhysicalUnit(result.unit_id, { actor: { id: req.user.id } }));
-gesture('post', '/purchase-orders/:id/unit-aliases', (q, ctx, body) => supervision.linkSupplierAlias(q, { ...ctx, poId: ctx.id, supplierCode: body.supplier_code, labelCode: body.label_code }));
+});
+router.put('/settings', responsible, gesture((q, ctx, body) => supervision.updateSettings(q, { ...ctx, patch: body })));
+router.post('/lanes', responsible, gesture((q, ctx, body) => supervision.createLane(q, { ...ctx, relaisId: body.relais_id, rail: body.rail })));
+router.patch('/containers/:kind/:id', responsible, gesture(async (q, ctx, body) => { await supervision.updateContainer(q, { ...ctx, kind: ctx.kind === 'box' ? 'BOX' : 'LANE', full: body.full, active: body.active }); }));
+router.post('/stations/:id/release', responsible, gesture((q, ctx, body) => supervision.releaseStation(q, { ...ctx, stationId: ctx.id, reason: body.reason }),
+  async (result, req) => { if (result.completed) await completeParcel(result.completed, req.user.id); }));
+router.post('/parcels/:id/reopen', responsible, gesture((q, ctx, body) => supervision.reopenParcel(q, { ...ctx, unitId: ctx.id, stationId: body.station_id, reason: body.reason })));
+router.post('/pieces/:id/resolve', responsible, gesture((q, ctx, body) => supervision.resolvePiece(q, { ...ctx, resultId: ctx.id, resolution: body.resolution, reason: body.reason })));
+router.post('/pieces/:id/reassign', responsible, gesture((q, ctx, body) => supervision.reassign(q, { ...ctx, defectId: ctx.id, resultId: body.result_id, reason: body.reason }),
+  async (result, req) => completeOrdersForPhysicalUnit(result.unit_id, { actor: { id: req.user.id } })));
+router.post('/purchase-orders/:id/unit-aliases', responsible, gesture((q, ctx, body) => supervision.linkSupplierAlias(q, { ...ctx, poId: ctx.id, supplierCode: body.supplier_code, labelCode: body.label_code })));
 router.post('/pieces/:id/photo', responsible, uploadHub.single('photo'), uploadHub.validateMagicBytes, handle(async (req, res) => {
   if (!req.file) throw new station.StationError(400, 'HUB_STATION_PHOTO_REQUIRED', 'Photo manquante');
   try {
