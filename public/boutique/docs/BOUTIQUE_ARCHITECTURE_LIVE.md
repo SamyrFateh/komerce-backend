@@ -24,17 +24,17 @@
 | `critical-home.css` | 1580 | critical-home.css |
 | `discovery-desktop-v2.css` | 165 | discovery-desktop-v2.css |
 | `discovery-rail.css` | 280 | components.css |
-| `hero.css` | 994 | base.css |
+| `hero.css` | 912 | base.css |
 | `hero-cart-proxy.css` | 22 | components.css |
-| `hero-ultra-mobile.css` | 120 | base.css |
+| `hero-ultra-mobile.css` | 122 | base.css |
 | `identity.css` | 346 | components.css |
 | `interactions.css` | 445 | components.css |
 | `komerce.css` | 330 | components.css |
-| `layout.css` | 1252 | base.css |
+| `layout.css` | 1260 | base.css |
 | `mobile-cart-convergence.css` | 109 | components.css |
 | `mobile-catalog-convergence.css` | 83 | components.css |
 | `mobile-money.css` | 97 | components.css |
-| `mobile-shell-convergence.css` | 301 | base.css |
+| `mobile-shell-convergence.css` | 289 | base.css |
 | `modal-cart-sku-guard.css` | 20 | components.css |
 | `modal-desktop-density.css` | 50 | components.css |
 | `modal-enriched-content.css` | 223 | components.css |
@@ -60,7 +60,7 @@
 | `shared-list-side-cart.css` | 935 | components.css |
 | `shared-list-side-cart-responsive.css` | 91 | components.css |
 | `side-cart-desktop-polish.css` | 323 | desktop.css |
-| `tokens.css` | 625 | base.css |
+| `tokens.css` | 606 | base.css |
 | `wallet.css` | 191 | components.css |
 
 ## 2. Ordre de chargement CSS (index.html)
@@ -68,10 +68,10 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=283
+ 1. /boutique/css/dist/base.css?v=286
  2. /boutique/css/dist/critical-home.css?v=5
- 3. /boutique/css/dist/components.css?v=693
- 4. /boutique/css/dist/components.css?v=693
+ 3. /boutique/css/dist/components.css?v=694
+ 4. /boutique/css/dist/components.css?v=694
  5. /boutique/css/dist/desktop.css?v=158
 ```
 
@@ -92,7 +92,7 @@ Cascade réelle des bundles livrés :
 | `.k-side-cart` ⚠️ | `boutique-desktop.css` (0/6)<br>`layout.css` (2/0)<br>`responsive-desktop-matrix.css` (0/2) |
 | `#k-desktop-catalog-wrap` | `layout.css` (1/6) |
 | `.k-header` ⚠️ | `layout.css` (9/7)<br>`mobile-shell-convergence.css` (27/0) |
-| `.k-hero-media` ⚠️ | `hero.css` (2/7)<br>`hero-ultra-mobile.css` (8/0)<br>`mobile-catalog-convergence.css` (1/0) |
+| `.k-hero-media` ⚠️ | `hero.css` (2/9)<br>`hero-ultra-mobile.css` (8/0)<br>`mobile-catalog-convergence.css` (1/0) |
 | `.k-modal` ⚠️ | `modal-product.css` (0/1)<br>`modal-shell.css` (9/3) |
 
 > ⚠️ = plusieurs fichiers touchent le sélecteur ; confronter au contrat d’ownership avant modification.

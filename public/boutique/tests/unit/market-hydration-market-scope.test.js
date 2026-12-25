@@ -64,7 +64,7 @@ function bootPreview(code = 'CM') {
     setTimeout,
   });
 
-  return { window, nativeFetch };
+  return { window, nativeFetch, document };
 }
 
 describe('market-hydration — relay preview scope', () => {
@@ -103,5 +103,14 @@ describe('market-hydration — relay preview scope', () => {
       'https://example.org/api/relais',
       undefined
     );
+  });
+});
+
+describe('market-hydration — hero canonique', () => {
+  test.each(['CM', 'CG'])('%s : aucun texte visible du hero ne dépend du marché', (code) => {
+    const { document } = bootPreview(code);
+    const heroIds = document.getElementById.mock.calls.map(([id]) => id).filter((id) => id.startsWith('k-hero-'));
+    // Seuls restent le titre invisible (référencement) et le texte alternatif.
+    expect(heroIds.sort()).toEqual(['k-hero-h1', 'k-hero-img-tag']);
   });
 });
