@@ -416,6 +416,71 @@ describe('b-catalog — navigation et recherche', () => {
     expect(mockOpenModal).not.toHaveBeenCalled();
   });
 
+  test('le rayon vide renvoie vers « Tout », le swipe et les points ne déclenchent pas la fiche', () => {
+    mockState.activeCat = 'Tech';
+    mockState.filtered = [product(1)];
+    catalog.renderGrid();
+
+    const allChip = document.createElement('button');
+    allChip.className = 'k-chip';
+    allChip.dataset.cat = 'all';
+    const openAll = jest.fn();
+    allChip.addEventListener('click', openAll);
+    document.body.appendChild(allChip);
+    mockDom.grid.insertAdjacentHTML('beforeend', '<button data-empty-see-all>Voir tout le catalogue</button>');
+    mockDom.grid.querySelector('[data-empty-see-all]').click();
+    expect(openAll).toHaveBeenCalledTimes(1);
+
+    const card = mockDom.grid.querySelector('.k-card');
+    card.insertAdjacentHTML('beforeend', '<div class="k-card-dots"><i></i></div>');
+    card.querySelector('.k-card-dots i').click();
+    card.dataset.justSwiped = '1';
+    card.click();
+    expect(mockOpenModal).not.toHaveBeenCalled();
+    delete card.dataset.justSwiped;
+
+    const control = card.querySelector('.k-card-add');
+    control.dataset.hasVariants = '1';
+    control.innerHTML = '<button data-action="add">+</button><span>1</span>';
+    control.querySelector('span').click();
+    expect(mockQuickAdd).not.toHaveBeenCalled();
+    control.querySelector('button').click();
+    expect(mockQuickAdd).toHaveBeenCalledWith('1', expect.any(HTMLElement), { hasVariants: true });
+  });
+
+  test('« Voir plus » révèle les cartes et « Voir tout » ouvre le rayon', () => {
+    mockState.products = [product(1), product(2, 'Mode')];
+    mockState.filtered = [...mockState.products];
+    mockRenderHomeSections.mockReturnValueOnce(
+      '<div class="k-cat-section"><button class="k-sec-see-all" data-see-cat="Mode">Voir tout</button>' +
+      '<span class="k-sec-more-card"><div class="k-card" data-id="2"></div></span>' +
+      '<div class="k-sec-see-more-wrap"><button class="k-sec-see-more">Voir plus</button></div></div>'
+    );
+    catalog.renderGrid();
+    mockDom.grid.querySelector('.k-sec-see-more').click();
+    expect(mockDom.grid.querySelector('.k-sec-more-card')).toBeNull();
+    expect(mockDom.grid.querySelector('.k-sec-see-more')).toBeNull();
+    mockDom.grid.querySelector('.k-sec-see-all').click();
+    expect(mockState.activeCat).toBe('Mode');
+    expect(mockScrollPageToTop).toHaveBeenCalledWith('smooth');
+  });
+
+  test('sur mobile, une recherche lancée depuis un rayon affiche la page Tout', () => {
+    jest.useFakeTimers();
+    mockIsDesktop.mockReturnValue(false);
+    mockState.activeCat = 'Tech';
+    mockState.products = [product(1, 'Mode', { name: 'Robe' })];
+    mockState.filtered = [...mockState.products];
+    mockDom.searchInput.value = 'robe';
+    catalog.renderGrid();
+    jest.advanceTimersByTime(100);
+    expect(mockScrollPagerToCat).toHaveBeenLastCalledWith('all', 'instant');
+    mockDom.searchInput.value = '';
+    catalog.renderGrid();
+    jest.advanceTimersByTime(100);
+    expect(mockScrollPagerToCat).toHaveBeenLastCalledWith('Tech', 'instant');
+  });
+
   test('route le scroll vers le pager mobile puis une section desktop', () => {
     mockIsDesktop.mockReturnValue(false);
     mockDom.pageScroll.classList.add('k-pager-active');
@@ -497,6 +562,48 @@ describe('b-catalog — navigation et recherche', () => {
     expect(mockOpenModal).toHaveBeenCalledWith('1');
     expect(mockDom.searchInput.value).toBe('');
     expect(mockDom.searchDrop.classList.contains('open')).toBe(false);
+  });
+
+  test('parcourt les résultats au clavier, ouvre avec Entrée et ferme avec Échap', () => {
+    jest.useFakeTimers();
+    mockState.products = [
+      product(1, 'Tech', { name: 'Téléphone Alpha' }),
+      product(2, 'Mode', { name: 'Robe Alpha' }),
+    ];
+    mockState.filtered = [...mockState.products];
+    catalog.setupSearch();
+    const type = (value) => {
+      mockDom.searchInput.value = value;
+      mockDom.searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+      jest.advanceTimersByTime(250);
+    };
+    const press = key => mockDom.searchInput.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    const active = () => mockDom.searchDrop.querySelector('.is-active')?.dataset.id;
+
+    type('alpha');
+    press('a');
+    expect(active()).toBeUndefined();
+    press('ArrowDown');
+    expect(active()).toBe('1');
+    press('ArrowDown');
+    press('ArrowDown');
+    expect(active()).toBe('1');
+    press('ArrowUp');
+    expect(active()).toBe('2');
+    expect(mockDom.searchInput.getAttribute('aria-activedescendant')).toBe('k-search-item-1');
+    press('Escape');
+    expect(mockDom.searchDrop.classList.contains('open')).toBe(false);
+    press('Enter');
+    expect(mockOpenModal).toHaveBeenCalledWith('2');
+
+    type('alpha');
+    press('Enter');
+    expect(mockDom.searchDrop.classList.contains('open')).toBe(false);
+    expect(mockOpenModal).toHaveBeenCalledTimes(1);
+
+    type('introuvable');
+    press('ArrowDown');
+    expect(active()).toBeUndefined();
   });
 
   // [P0-A #2] Verrouille le correctif « grille vide après recherche »

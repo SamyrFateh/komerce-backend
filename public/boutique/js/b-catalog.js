@@ -833,7 +833,6 @@ function _bindGridEvents() {
       const chip = document.querySelector('.k-chip[data-cat="' + cat + '"]');
       if (chip) { chip.classList.add('active'); centerActiveChip(chip); }
       // Fix: sync subcats rail + sidebar desktop (était absent → orphelins desktop)
-      _toggleSidebarForCat(cat);
       if (isDesktop()) {
         import('./controllers/home-controller.js').then(function(m) {
           m.renderSubcatRail(cat);
