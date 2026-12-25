@@ -12,12 +12,12 @@ Total output lines: 292
 
 ## Hero mobile V44 « le trajet » — 25/12/2026 (Claude)
 
-**Responsable : Claude** jusqu'au déploiement staging, puis essai du propriétaire. Branche `sonnet/v44-hero-trajet-recherche`. Remplace « le duo » (#5890). Mobile seulement, onglet Boutique ; desktop inchangé.
-- **Choix du propriétaire (25/12) :** deux mains sans visages, téléphone et carton, pointillé orange animé une fois ; « KOMERCE » dans sa police d'origine ; logo net sur le carton.
-- **Version mise à l'essai sur staging (demande du propriétaire, 25/12) :** recherche visible sous la frise (84 px), puis KOMERCE, recherche et panier sur 44 px après le premier défilement. Variantes locales non retenues pour cet essai : 44 et 50 px avec loupe.
-- **Limites :** joué avec 60 produits simulés sous Chromium ; vrai iPhone, vrai Android, panier rempli non testés.
-- **Retour arrière :** le staging servait `8d4e6a6` avant déploiement ; aucune migration.
-- **Prochaine action :** essai du propriétaire sur téléphone (fluidité du repli, clavier, panier), puis validation ou ajustement.
+**Responsable : Claude** jusqu'au déploiement staging. Branche `sonnet/v44-hero-pastille-panier`. Mobile seulement, onglet Boutique ; desktop inchangé.
+- **Choix du propriétaire (25/12) :** deux mains sans visages, téléphone et carton, pointillé orange animé une fois ; « KOMERCE » dans sa police d'origine ; logo net sur le carton ; hauteur 44 px.
+- **Recherche :** #5894 a mis à l'essai un champ visible sous la frise ; essayé par le propriétaire sur Android, refusé. Retour à la loupe, sans repli au défilement.
+- **Corrigé :** la pastille du panier sortait de l'écran (« 37 » se lisait « 3 »).
+- **Retour arrière :** version précédente `a3d856a33` (#5894) ; aucune migration.
+- **Prochaine action :** déploiement staging, puis validation du propriétaire sur téléphone.
 
 ## Assistance métier interactive V44 — 23/12/2026 (Opus)
 

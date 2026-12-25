@@ -4,8 +4,8 @@
  * @domain        catalog
  * @layer         ui
  * @owner         public/boutique/css/hero.css
- * @purpose       Hero mobile V44 : frise « le trajet », puis champ de recherche visible. Après le premier
- *                défilement, une seule ligne : KOMERCE, recherche, panier (body.k-hero-compact).
+ * @purpose       Hero mobile V44 : frise « le trajet » tout en haut ; KOMERCE, loupe, panier et logo animé
+ *                (sur le carton) sont superposés, l'en-tête ne consomme plus de hauteur.
  * @impact-areas  boutique, hero, mobile, header
  * @version       2026-12
  */
@@ -13,20 +13,19 @@
 /*
  * Image 1560×200 calée sur la hauteur de la frise : --k-frieze-h règle seul la taille
  * de la scène, du tracé et du logo. Onglet Boutique seulement : les autres vues gardent
- * l'en-tête habituel. Slogan masqué sur mobile. --k-masthead-h = frise + recherche ;
- * b-pager.js pose k-hero-compact et recale la cage du catalogue.
+ * l'en-tête habituel. Slogan masqué sur mobile.
  */
 .k-hero-trail { display: none; }
 
 @media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
-  html { --k-frieze-h: 44px; --k-masthead-h: calc(var(--k-frieze-h) + 40px); }
+  html { --k-frieze-h: 44px; }
 
   html .k-hero,
   html .k-hero .k-hero-inner { padding: 0; }
 
   html .k-hero .k-hero-inner .k-hero-media {
     width: 100%;
-    height: var(--k-masthead-h);
+    height: var(--k-frieze-h);
     margin: 0;
     border-radius: 0;
     box-shadow: none;
@@ -34,8 +33,7 @@
   }
 
   html .k-hero-media .k-hero-figures {
-    inset: 0 0 auto;
-    height: var(--k-frieze-h);
+    inset: 0;
     border-radius: 0;
     background-image: url('/images/komerce-hero-trajet-mobile.webp');
     background-size: auto 100%;
@@ -48,7 +46,7 @@
     left: 50%;
     top: 0;
     width: calc(var(--k-frieze-h) * 7.8);
-    height: var(--k-frieze-h);
+    height: 100%;
     max-width: none;
     transform: translateX(-50%);
     fill: none;
@@ -69,10 +67,6 @@
   html .k-hero-media .k-hero-mini-slogan--premium { display: none; }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) #k-hero-fixed-wrap { top: 0; }
-
-  html body.k-hero-compact { --k-masthead-h: var(--k-frieze-h); }
-  html body.k-hero-compact .k-hero-media .k-hero-figures,
-  html body.k-hero-compact .k-hero-media .k-hero-trail { display: none; }
 }
 
 @keyframes k-hero-trajet { from { stroke-dashoffset: 101; } to { stroke-dashoffset: 0; } }
