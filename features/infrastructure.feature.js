@@ -181,6 +181,7 @@ module.exports = {
       'scripts/lib/agent-context-pack.js',
       'scripts/lib/agent-context-handoff.js',
       'scripts/lib/preflight-stamp.js',
+      'scripts/lib/unit-resume.js',
       'scripts/hooks/pre-push',
       'scripts/agent-checkpoint.js',
       'scripts/lib/security-guard-tokens.js',
