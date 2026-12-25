@@ -2922,6 +2922,29 @@ END $$;
 
 
 --
+-- Name: hub_piece_result_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.hub_piece_result_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'HUB_PIECE_RESULT_APPEND_ONLY' USING ERRCODE='23514'; END IF;
+  IF (NEW.id, NEW.parcel_unit_id, NEW.purchase_order_id, NEW.piece_ref, NEW.kind, NEW.counted, NEW.accepted_by, NEW.accepted_at, NEW.destination_code)
+     IS DISTINCT FROM
+     (OLD.id, OLD.parcel_unit_id, OLD.purchase_order_id, OLD.piece_ref, OLD.kind, OLD.counted, OLD.accepted_by, OLD.accepted_at, OLD.destination_code)
+     OR NEW.label_id IS DISTINCT FROM OLD.label_id OR NEW.bin IS DISTINCT FROM OLD.bin
+     OR NEW.physical_unit_id IS DISTINCT FROM OLD.physical_unit_id
+     OR (OLD.voided_at IS NOT NULL AND NEW IS DISTINCT FROM OLD)
+     OR (OLD.resolved_at IS NOT NULL AND NEW.resolved_at IS DISTINCT FROM OLD.resolved_at)
+     OR (OLD.photo_url IS NOT NULL AND NEW.photo_url IS NULL) THEN
+    RAISE EXCEPTION 'HUB_PIECE_RESULT_IMMUTABLE' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: hub_reject_custody_event_mutation(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3000,9 +3023,16 @@ CREATE FUNCTION public.hub_scan_label_identity_immutable() RETURNS trigger
 BEGIN
   IF NEW.qr_value IS DISTINCT FROM OLD.qr_value OR NEW.short_alias IS DISTINCT FROM OLD.short_alias
      OR NEW.target_type IS DISTINCT FROM OLD.target_type OR NEW.physical_unit_id IS DISTINCT FROM OLD.physical_unit_id
-     OR NEW.allocation_id IS DISTINCT FROM OLD.allocation_id OR NEW.unit_number IS DISTINCT FROM OLD.unit_number
+     OR (OLD.allocation_id IS NOT NULL AND NEW.allocation_id IS DISTINCT FROM OLD.allocation_id)
+     OR NEW.purchase_line_id IS DISTINCT FROM OLD.purchase_line_id
+     OR NEW.replaces_label_id IS DISTINCT FROM OLD.replaces_label_id
+     OR NEW.unit_number IS DISTINCT FROM OLD.unit_number
      OR NEW.market_id IS DISTINCT FROM OLD.market_id THEN
     RAISE EXCEPTION 'HUB_LABEL_IDENTITY_IMMUTABLE' USING ERRCODE='23514';
+  END IF;
+  IF OLD.retired_at IS NOT NULL AND (NEW.retired_at IS DISTINCT FROM OLD.retired_at
+     OR NEW.activated_at IS DISTINCT FROM OLD.activated_at) THEN
+    RAISE EXCEPTION 'HUB_LABEL_RETIRED_FINAL' USING ERRCODE='23514';
   END IF;
   IF OLD.relais_id IS NOT NULL AND NEW.relais_id IS DISTINCT FROM OLD.relais_id THEN
     RAISE EXCEPTION 'HUB_LABEL_BOX_DESTINATION_IMMUTABLE' USING ERRCODE='23514';
@@ -3333,6 +3363,23 @@ BEGIN
   RETURN NULL;
 END;
 $$;
+
+
+--
+-- Name: order_reference_unit_label_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.order_reference_unit_label_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.order_id = OLD.order_id AND NEW.order_item_id = OLD.order_item_id
+     AND NEW.ordinal = OLD.ordinal AND NEW.label_id IS DISTINCT FROM OLD.label_id
+     AND EXISTS (SELECT 1 FROM public.hub_scan_labels l WHERE l.id = OLD.label_id AND l.retired_at IS NOT NULL) THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'ORDER_REFERENCE_V2_UNIT_IMMUTABLE' USING ERRCODE='23514';
+END $$;
 
 
 --
@@ -8539,6 +8586,7 @@ CREATE TABLE public.hub_physical_units (
     order_id uuid,
     bag_plan jsonb,
     gross_weight_kg numeric(9,3),
+    full_at timestamp with time zone,
     CONSTRAINT chk_hub_physical_outcome_timestamp CHECK ((((outcome_type IS NULL) AND (outcome_recorded_at IS NULL)) OR ((outcome_type IS NOT NULL) AND (outcome_recorded_at IS NOT NULL)))),
     CONSTRAINT chk_hub_physical_units_gross_weight_positive CHECK (((gross_weight_kg IS NULL) OR (gross_weight_kg > (0)::numeric))),
     CONSTRAINT hub_order_bag_plan_type_check CHECK (((bag_plan IS NULL) OR ((order_id IS NOT NULL) AND (unit_type = 'HANDLING_UNIT'::text) AND (jsonb_typeof(bag_plan) = 'array'::text)))),
@@ -8637,6 +8685,76 @@ CREATE TABLE public.hub_internal_invoices (
 
 
 --
+-- Name: hub_piece_reassignments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.hub_piece_reassignments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    result_id uuid NOT NULL,
+    new_result_id uuid NOT NULL,
+    from_label_id uuid NOT NULL,
+    to_label_id uuid NOT NULL,
+    from_order_id uuid NOT NULL,
+    to_order_id uuid NOT NULL,
+    reason text NOT NULL,
+    consequences jsonb NOT NULL,
+    decided_by uuid NOT NULL,
+    decided_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT hub_piece_reassignments_reason_check CHECK (((length(btrim(reason)) >= 6) AND (length(btrim(reason)) <= 500)))
+);
+
+
+--
+-- Name: hub_piece_results; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.hub_piece_results (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    station_id uuid NOT NULL,
+    parcel_unit_id uuid NOT NULL,
+    purchase_order_id uuid NOT NULL,
+    market_id uuid NOT NULL,
+    piece_ref text NOT NULL,
+    kind text NOT NULL,
+    label_id uuid,
+    product_sku_id uuid,
+    counted boolean NOT NULL,
+    physical_unit_id uuid,
+    bin text,
+    destination_code text NOT NULL,
+    defect_reason text,
+    photo_url text,
+    photo_by uuid,
+    photo_at timestamp with time zone,
+    accepted_by uuid NOT NULL,
+    accepted_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    check_id uuid,
+    voided_at timestamp with time zone,
+    voided_by uuid,
+    void_reason text,
+    resolved_at timestamp with time zone,
+    resolved_by uuid,
+    resolution text,
+    resolution_note text,
+    CONSTRAINT chk_hub_piece_counted CHECK ((counted = (kind = ANY (ARRAY['CONFORMING'::text, 'DEFECT'::text])))),
+    CONSTRAINT chk_hub_piece_photo CHECK (((photo_url IS NULL) = (photo_at IS NULL))),
+    CONSTRAINT chk_hub_piece_place CHECK ((((kind = 'CONFORMING'::text) AND (physical_unit_id IS NOT NULL) AND (bin IS NULL) AND (label_id IS NOT NULL)) OR ((kind = 'DEFECT'::text) AND (bin = 'BAC ROUGE'::text) AND (label_id IS NOT NULL)) OR ((kind = ANY (ARRAY['DISPUTE'::text, 'UNKNOWN'::text, 'EXCESS'::text, 'DUPLICATE'::text])) AND (bin = 'BAC JAUNE'::text)))),
+    CONSTRAINT chk_hub_piece_resolution CHECK (((resolved_at IS NULL) = (resolution IS NULL))),
+    CONSTRAINT chk_hub_piece_void CHECK (((voided_at IS NULL) = (void_reason IS NULL))),
+    CONSTRAINT hub_piece_results_bin_check CHECK ((bin = ANY (ARRAY['BAC ROUGE'::text, 'BAC JAUNE'::text]))),
+    CONSTRAINT hub_piece_results_kind_check CHECK ((kind = ANY (ARRAY['CONFORMING'::text, 'DEFECT'::text, 'DISPUTE'::text, 'UNKNOWN'::text, 'EXCESS'::text, 'DUPLICATE'::text]))),
+    CONSTRAINT hub_piece_results_resolution_check CHECK ((resolution = ANY (ARRAY['REPLACEMENT_EXPECTED'::text, 'SUPPLIER_RETURN'::text, 'BACK_TO_SORT'::text, 'RELABELLED'::text, 'KEPT_ASIDE'::text])))
+);
+
+
+--
+-- Name: TABLE hub_piece_results; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.hub_piece_results IS 'Résultat de contrôle par pièce ; le stock conforme reste écrit par la réception canonique HUB-001.';
+
+
+--
 -- Name: hub_purchase_allocations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8716,8 +8834,14 @@ CREATE TABLE public.hub_scan_labels (
     short_alias text NOT NULL,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    purchase_line_id uuid,
+    activated_at timestamp with time zone DEFAULT now(),
+    retired_at timestamp with time zone,
+    retired_reason text,
+    replaces_label_id uuid,
     CONSTRAINT chk_hub_scan_label_relay_required CHECK (((target_type = 'COMBOX'::text) OR (relais_id IS NOT NULL))),
-    CONSTRAINT chk_hub_scan_label_target CHECK ((((target_type = 'ARTICLE'::text) AND (allocation_id IS NOT NULL) AND (unit_number IS NOT NULL) AND (physical_unit_id IS NULL)) OR ((target_type = 'COMBOX'::text) AND (physical_unit_id IS NOT NULL) AND (allocation_id IS NULL) AND (unit_number IS NULL)))),
+    CONSTRAINT chk_hub_scan_label_retired CHECK (((retired_at IS NULL) = (retired_reason IS NULL))),
+    CONSTRAINT chk_hub_scan_label_target CHECK ((((target_type = 'ARTICLE'::text) AND (unit_number IS NOT NULL) AND (physical_unit_id IS NULL) AND ((allocation_id IS NOT NULL) OR ((purchase_line_id IS NOT NULL) AND (activated_at IS NULL)))) OR ((target_type = 'COMBOX'::text) AND (physical_unit_id IS NOT NULL) AND (allocation_id IS NULL) AND (unit_number IS NULL) AND (purchase_line_id IS NULL)))),
     CONSTRAINT hub_scan_labels_qr_value_check CHECK ((qr_value ~ '^KQ1_[A-F0-9]{32}$'::text)),
     CONSTRAINT hub_scan_labels_short_alias_check CHECK ((short_alias ~ '^[A-HJ-NP-Z2-9]{8}$'::text)),
     CONSTRAINT hub_scan_labels_target_type_check CHECK ((target_type = ANY (ARRAY['ARTICLE'::text, 'COMBOX'::text]))),
@@ -8737,6 +8861,110 @@ COMMENT ON TABLE public.hub_scan_labels IS 'Étiquettes QR opaques Hub #5215 : i
 --
 
 COMMENT ON COLUMN public.hub_scan_labels.relais_id IS 'Relais de destination ; NULL seulement pour une COMBOX encore vide, lié une seule fois au premier remplissage.';
+
+
+--
+-- Name: COLUMN hub_scan_labels.activated_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.hub_scan_labels.activated_at IS 'NULL = identité réservée à la PO, pièce pas encore reçue conforme (D1/D4).';
+
+
+--
+-- Name: hub_scan_stations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.hub_scan_stations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    code text NOT NULL,
+    parcel_unit_id uuid,
+    pending jsonb,
+    mode jsonb DEFAULT '{}'::jsonb NOT NULL,
+    last_result_id uuid,
+    actor_id uuid,
+    last_scan_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT hub_scan_stations_code_check CHECK ((code ~ '^POSTE [0-9]{2}$'::text))
+);
+
+
+--
+-- Name: TABLE hub_scan_stations; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.hub_scan_stations IS 'Poste agent à la douchette ; état présenté, sans autorité métier.';
+
+
+--
+-- Name: hub_sort_lanes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.hub_sort_lanes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    code text NOT NULL,
+    market_id uuid NOT NULL,
+    relais_id uuid NOT NULL,
+    transport_rail text NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    full_at timestamp with time zone,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT hub_sort_lanes_code_check CHECK ((code ~ '^VOIE [0-9]{2,3}$'::text))
+);
+
+
+--
+-- Name: hub_station_parcels; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.hub_station_parcels (
+    unit_id uuid NOT NULL,
+    purchase_order_id uuid NOT NULL,
+    market_id uuid NOT NULL,
+    status text DEFAULT 'OPEN'::text NOT NULL,
+    opened_by uuid NOT NULL,
+    opened_at timestamp with time zone DEFAULT now() NOT NULL,
+    closed_by uuid,
+    closed_at timestamp with time zone,
+    closings integer DEFAULT 0 NOT NULL,
+    reopened_by uuid,
+    reopen_reason text,
+    CONSTRAINT hub_station_parcels_check CHECK (((status = 'CLOSED'::text) = (closed_at IS NOT NULL))),
+    CONSTRAINT hub_station_parcels_status_check CHECK ((status = ANY (ARRAY['OPEN'::text, 'CLOSED'::text])))
+);
+
+
+--
+-- Name: hub_station_scans; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.hub_station_scans (
+    request_key uuid NOT NULL,
+    station_id uuid NOT NULL,
+    actor_id uuid NOT NULL,
+    code text NOT NULL,
+    signal text NOT NULL,
+    message text NOT NULL,
+    result_id uuid,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT hub_station_scans_signal_check CHECK ((signal = ANY (ARRAY['good'::text, 'warn'::text, 'bad'::text])))
+);
+
+
+--
+-- Name: hub_station_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.hub_station_settings (
+    id smallint DEFAULT 1 NOT NULL,
+    direct_box_allowed boolean DEFAULT true NOT NULL,
+    lanes_allowed boolean DEFAULT true NOT NULL,
+    printer_available boolean DEFAULT true NOT NULL,
+    updated_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT hub_station_settings_id_check CHECK ((id = 1))
+);
 
 
 --
@@ -8861,6 +9089,21 @@ CREATE TABLE public.hub_task_leases (
     CONSTRAINT hub_task_leases_global_scope_check CHECK (((market_id IS NULL) = (task_kind = ANY (ARRAY['finance_payment'::text, 'sourcing_supplier'::text])))),
     CONSTRAINT hub_task_leases_resource_key_check CHECK (((length(resource_key) >= 1) AND (length(resource_key) <= 160))),
     CONSTRAINT hub_task_leases_task_kind_check CHECK ((task_kind = ANY (ARRAY['purchase'::text, 'receipt'::text, 'labels'::text, 'packing'::text, 'shipping'::text, 'relay_receipt'::text, 'relay_cash'::text, 'relay_sav'::text, 'finance_payment'::text, 'sourcing_supplier'::text])))
+);
+
+
+--
+-- Name: hub_unit_supplier_aliases; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.hub_unit_supplier_aliases (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    purchase_order_id uuid NOT NULL,
+    code text NOT NULL,
+    label_id uuid NOT NULL,
+    created_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT hub_unit_supplier_aliases_code_check CHECK (((code = upper(btrim(code))) AND ((length(code) >= 3) AND (length(code) <= 128))))
 );
 
 
@@ -17096,6 +17339,22 @@ ALTER TABLE ONLY public.hub_physical_units
 
 
 --
+-- Name: hub_piece_reassignments hub_piece_reassignments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_reassignments
+    ADD CONSTRAINT hub_piece_reassignments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: hub_piece_results hub_piece_results_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: hub_purchase_allocations hub_purchase_allocations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -17133,6 +17392,70 @@ ALTER TABLE ONLY public.hub_scan_labels
 
 ALTER TABLE ONLY public.hub_scan_labels
     ADD CONSTRAINT hub_scan_labels_short_alias_key UNIQUE (short_alias);
+
+
+--
+-- Name: hub_scan_stations hub_scan_stations_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_scan_stations
+    ADD CONSTRAINT hub_scan_stations_code_key UNIQUE (code);
+
+
+--
+-- Name: hub_scan_stations hub_scan_stations_parcel_unit_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_scan_stations
+    ADD CONSTRAINT hub_scan_stations_parcel_unit_id_key UNIQUE (parcel_unit_id);
+
+
+--
+-- Name: hub_scan_stations hub_scan_stations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_scan_stations
+    ADD CONSTRAINT hub_scan_stations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: hub_sort_lanes hub_sort_lanes_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_sort_lanes
+    ADD CONSTRAINT hub_sort_lanes_code_key UNIQUE (code);
+
+
+--
+-- Name: hub_sort_lanes hub_sort_lanes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_sort_lanes
+    ADD CONSTRAINT hub_sort_lanes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: hub_station_parcels hub_station_parcels_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_parcels
+    ADD CONSTRAINT hub_station_parcels_pkey PRIMARY KEY (unit_id);
+
+
+--
+-- Name: hub_station_scans hub_station_scans_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_scans
+    ADD CONSTRAINT hub_station_scans_pkey PRIMARY KEY (request_key);
+
+
+--
+-- Name: hub_station_settings hub_station_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_settings
+    ADD CONSTRAINT hub_station_settings_pkey PRIMARY KEY (id);
 
 
 --
@@ -17205,6 +17528,30 @@ ALTER TABLE ONLY public.hub_task_lease_events
 
 ALTER TABLE ONLY public.hub_task_leases
     ADD CONSTRAINT hub_task_leases_scope_key UNIQUE NULLS NOT DISTINCT (market_id, task_kind, resource_key);
+
+
+--
+-- Name: hub_unit_supplier_aliases hub_unit_supplier_aliases_label_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_unit_supplier_aliases
+    ADD CONSTRAINT hub_unit_supplier_aliases_label_id_key UNIQUE (label_id);
+
+
+--
+-- Name: hub_unit_supplier_aliases hub_unit_supplier_aliases_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_unit_supplier_aliases
+    ADD CONSTRAINT hub_unit_supplier_aliases_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: hub_unit_supplier_aliases hub_unit_supplier_aliases_purchase_order_id_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_unit_supplier_aliases
+    ADD CONSTRAINT hub_unit_supplier_aliases_purchase_order_id_code_key UNIQUE (purchase_order_id, code);
 
 
 --
@@ -20108,6 +20455,20 @@ CREATE INDEX idx_hub_physical_units_state ON public.hub_physical_units USING btr
 
 
 --
+-- Name: idx_hub_piece_results_bin; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_hub_piece_results_bin ON public.hub_piece_results USING btree (bin, accepted_at) WHERE ((bin IS NOT NULL) AND (voided_at IS NULL) AND (resolved_at IS NULL));
+
+
+--
+-- Name: idx_hub_piece_results_po; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_hub_piece_results_po ON public.hub_piece_results USING btree (purchase_order_id, accepted_at);
+
+
+--
 -- Name: idx_hub_placements_allocation_active; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -20140,6 +20501,20 @@ CREATE INDEX idx_hub_purchase_allocations_order ON public.hub_purchase_allocatio
 --
 
 CREATE INDEX idx_hub_scan_labels_market_relais ON public.hub_scan_labels USING btree (market_id, relais_id);
+
+
+--
+-- Name: idx_hub_station_parcels_po; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_hub_station_parcels_po ON public.hub_station_parcels USING btree (purchase_order_id, status);
+
+
+--
+-- Name: idx_hub_station_scans_station; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_hub_station_scans_station ON public.hub_station_scans USING btree (station_id, created_at DESC);
 
 
 --
@@ -22971,6 +23346,20 @@ CREATE UNIQUE INDEX uq_hub_label_combox ON public.hub_scan_labels USING btree (p
 
 
 --
+-- Name: uq_hub_label_purchase_line_unit; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_hub_label_purchase_line_unit ON public.hub_scan_labels USING btree (purchase_line_id, unit_number) WHERE (purchase_line_id IS NOT NULL);
+
+
+--
+-- Name: uq_hub_piece_counted_label; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_hub_piece_counted_label ON public.hub_piece_results USING btree (label_id) WHERE (counted AND (voided_at IS NULL));
+
+
+--
 -- Name: uq_hub_scan_label_box_scans_active_label; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -23797,6 +24186,13 @@ CREATE TRIGGER hub_box_custody_scans_immutable BEFORE DELETE OR UPDATE ON public
 
 
 --
+-- Name: hub_piece_results hub_piece_results_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER hub_piece_results_guard BEFORE DELETE OR UPDATE ON public.hub_piece_results FOR EACH ROW EXECUTE FUNCTION public.hub_piece_result_guard();
+
+
+--
 -- Name: hub_scan_labels hub_scan_labels_identity_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -23863,7 +24259,7 @@ CREATE TRIGGER order_reference_unit_label_scope_guard BEFORE INSERT ON public.or
 -- Name: order_reference_unit_labels order_reference_unit_labels_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER order_reference_unit_labels_immutable BEFORE DELETE OR UPDATE ON public.order_reference_unit_labels FOR EACH ROW EXECUTE FUNCTION public.order_reference_v2_identity_immutable();
+CREATE TRIGGER order_reference_unit_labels_immutable BEFORE DELETE OR UPDATE ON public.order_reference_unit_labels FOR EACH ROW EXECUTE FUNCTION public.order_reference_unit_label_guard();
 
 
 --
@@ -26554,6 +26950,158 @@ ALTER TABLE ONLY public.hub_physical_units
 
 
 --
+-- Name: hub_piece_reassignments hub_piece_reassignments_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_reassignments
+    ADD CONSTRAINT hub_piece_reassignments_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_reassignments hub_piece_reassignments_from_label_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_reassignments
+    ADD CONSTRAINT hub_piece_reassignments_from_label_id_fkey FOREIGN KEY (from_label_id) REFERENCES public.hub_scan_labels(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_reassignments hub_piece_reassignments_from_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_reassignments
+    ADD CONSTRAINT hub_piece_reassignments_from_order_id_fkey FOREIGN KEY (from_order_id) REFERENCES public.orders(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_reassignments hub_piece_reassignments_new_result_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_reassignments
+    ADD CONSTRAINT hub_piece_reassignments_new_result_id_fkey FOREIGN KEY (new_result_id) REFERENCES public.hub_piece_results(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_reassignments hub_piece_reassignments_result_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_reassignments
+    ADD CONSTRAINT hub_piece_reassignments_result_id_fkey FOREIGN KEY (result_id) REFERENCES public.hub_piece_results(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_reassignments hub_piece_reassignments_to_label_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_reassignments
+    ADD CONSTRAINT hub_piece_reassignments_to_label_id_fkey FOREIGN KEY (to_label_id) REFERENCES public.hub_scan_labels(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_reassignments hub_piece_reassignments_to_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_reassignments
+    ADD CONSTRAINT hub_piece_reassignments_to_order_id_fkey FOREIGN KEY (to_order_id) REFERENCES public.orders(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_accepted_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_accepted_by_fkey FOREIGN KEY (accepted_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_check_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_check_id_fkey FOREIGN KEY (check_id) REFERENCES public.hub_supplier_receipt_checks(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_label_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_label_id_fkey FOREIGN KEY (label_id) REFERENCES public.hub_scan_labels(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_parcel_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_parcel_unit_id_fkey FOREIGN KEY (parcel_unit_id) REFERENCES public.hub_station_parcels(unit_id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_photo_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_photo_by_fkey FOREIGN KEY (photo_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_physical_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_physical_unit_id_fkey FOREIGN KEY (physical_unit_id) REFERENCES public.hub_physical_units(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_product_sku_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_product_sku_id_fkey FOREIGN KEY (product_sku_id) REFERENCES public.product_skus(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_purchase_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_purchase_order_id_fkey FOREIGN KEY (purchase_order_id) REFERENCES public.purchase_orders(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_resolved_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_resolved_by_fkey FOREIGN KEY (resolved_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_station_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_station_id_fkey FOREIGN KEY (station_id) REFERENCES public.hub_scan_stations(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_piece_results hub_piece_results_voided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_piece_results
+    ADD CONSTRAINT hub_piece_results_voided_by_fkey FOREIGN KEY (voided_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: hub_purchase_allocations hub_purchase_allocations_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -26690,11 +27238,147 @@ ALTER TABLE ONLY public.hub_scan_labels
 
 
 --
+-- Name: hub_scan_labels hub_scan_labels_purchase_line_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_scan_labels
+    ADD CONSTRAINT hub_scan_labels_purchase_line_id_fkey FOREIGN KEY (purchase_line_id) REFERENCES public.purchase_lines(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: hub_scan_labels hub_scan_labels_relais_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.hub_scan_labels
     ADD CONSTRAINT hub_scan_labels_relais_id_fkey FOREIGN KEY (relais_id) REFERENCES public.relais(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_scan_labels hub_scan_labels_replaces_label_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_scan_labels
+    ADD CONSTRAINT hub_scan_labels_replaces_label_id_fkey FOREIGN KEY (replaces_label_id) REFERENCES public.hub_scan_labels(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_scan_stations hub_scan_stations_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_scan_stations
+    ADD CONSTRAINT hub_scan_stations_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: hub_scan_stations hub_scan_stations_parcel_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_scan_stations
+    ADD CONSTRAINT hub_scan_stations_parcel_unit_id_fkey FOREIGN KEY (parcel_unit_id) REFERENCES public.hub_station_parcels(unit_id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_sort_lanes hub_sort_lanes_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_sort_lanes
+    ADD CONSTRAINT hub_sort_lanes_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: hub_sort_lanes hub_sort_lanes_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_sort_lanes
+    ADD CONSTRAINT hub_sort_lanes_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_sort_lanes hub_sort_lanes_relais_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_sort_lanes
+    ADD CONSTRAINT hub_sort_lanes_relais_id_fkey FOREIGN KEY (relais_id) REFERENCES public.relais(id) ON DELETE CASCADE;
+
+
+--
+-- Name: hub_station_parcels hub_station_parcels_closed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_parcels
+    ADD CONSTRAINT hub_station_parcels_closed_by_fkey FOREIGN KEY (closed_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_station_parcels hub_station_parcels_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_parcels
+    ADD CONSTRAINT hub_station_parcels_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_station_parcels hub_station_parcels_opened_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_parcels
+    ADD CONSTRAINT hub_station_parcels_opened_by_fkey FOREIGN KEY (opened_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_station_parcels hub_station_parcels_purchase_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_parcels
+    ADD CONSTRAINT hub_station_parcels_purchase_order_id_fkey FOREIGN KEY (purchase_order_id) REFERENCES public.purchase_orders(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_station_parcels hub_station_parcels_reopened_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_parcels
+    ADD CONSTRAINT hub_station_parcels_reopened_by_fkey FOREIGN KEY (reopened_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_station_parcels hub_station_parcels_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_parcels
+    ADD CONSTRAINT hub_station_parcels_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES public.hub_physical_units(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_station_scans hub_station_scans_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_scans
+    ADD CONSTRAINT hub_station_scans_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_station_scans hub_station_scans_result_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_scans
+    ADD CONSTRAINT hub_station_scans_result_id_fkey FOREIGN KEY (result_id) REFERENCES public.hub_piece_results(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_station_scans hub_station_scans_station_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_scans
+    ADD CONSTRAINT hub_station_scans_station_id_fkey FOREIGN KEY (station_id) REFERENCES public.hub_scan_stations(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_station_settings hub_station_settings_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_station_settings
+    ADD CONSTRAINT hub_station_settings_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -26799,6 +27483,30 @@ ALTER TABLE ONLY public.hub_task_leases
 
 ALTER TABLE ONLY public.hub_task_leases
     ADD CONSTRAINT hub_task_leases_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id);
+
+
+--
+-- Name: hub_unit_supplier_aliases hub_unit_supplier_aliases_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_unit_supplier_aliases
+    ADD CONSTRAINT hub_unit_supplier_aliases_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_unit_supplier_aliases hub_unit_supplier_aliases_label_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_unit_supplier_aliases
+    ADD CONSTRAINT hub_unit_supplier_aliases_label_id_fkey FOREIGN KEY (label_id) REFERENCES public.hub_scan_labels(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: hub_unit_supplier_aliases hub_unit_supplier_aliases_purchase_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_unit_supplier_aliases
+    ADD CONSTRAINT hub_unit_supplier_aliases_purchase_order_id_fkey FOREIGN KEY (purchase_order_id) REFERENCES public.purchase_orders(id) ON DELETE RESTRICT;
 
 
 --
