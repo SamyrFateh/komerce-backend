@@ -386,6 +386,30 @@ function visualDuplicate(step) {
     JSON.stringify(step.argv) === JSON.stringify(['public/boutique/scripts/'+name,'--strict']));
 }
 
+// F07 pilot: exact commands only, no hydration, network, human or DB gates.
+function gateResumeEligible(step) {
+  if (step.fn || step.pendingExit !== undefined) return false;
+  return visualDuplicate(step) || (step.file === process.execPath && [
+    ['scripts/boutique-ownership-full-check.js', '--strict'],
+    ['public/boutique/scripts/check-selector-ownership.js'],
+    ['public/boutique/scripts/check-runtime-css-var-ownership.js'],
+  ].some(argv => JSON.stringify(argv) === JSON.stringify(step.argv)));
+}
+
+function createGateResume(engine, context) {
+  const key = step => ['preflight-gate-v1', ...context, step.file, ...step.argv];
+  return {
+    lookup(step) { return gateResumeEligible(step) && !!engine.read(key(step)); },
+    begin(step) { return gateResumeEligible(step) ? Date.now() : null; },
+    pass(step, started) {
+      if (started !== null && gateResumeEligible(step)) {
+        engine.write(key(step), { success: true, kind: 'preflight-gate-v1' }, Date.now() - started);
+      }
+    },
+    stillValid() { return engine.stillValid(); },
+  };
+}
+
 function runPlan(plan, dryRun = false, journal = null, options = {}) {
   let visualProof = null;
   const pending = [];
@@ -423,7 +447,7 @@ function runPlan(plan, dryRun = false, journal = null, options = {}) {
       : isNpx ? [npxCli, ...step.argv]
       : step.argv;
     if (options.resume && options.resume.lookup(step)) {
-      console.log('  REUSED — experimental local visual PASS');
+      console.log('  REUSED — experimental local PASS');
       record('REUSED');
       continue;
     }
@@ -455,6 +479,8 @@ function runPlan(plan, dryRun = false, journal = null, options = {}) {
 const BOUTIQUE_DERIVED = Object.freeze([
   'public/boutique/docs/BOUTIQUE_ARCHITECTURE_LIVE.md',
   'public/boutique/docs/BOUTIQUE_OWNERSHIP_LIVE.md',
+  'docs/SECURITY_360.json',
+  'docs/SECURITY_360.md',
 ]);
 
 function prepareBoutiqueDerived({ changes = trackedChanges, execute = runPlan } = {}) {
@@ -462,6 +488,7 @@ function prepareBoutiqueDerived({ changes = trackedChanges, execute = runPlan } 
   execute([
     nodeRun('Prepare boutique architecture', 'public/boutique/scripts/gen-boutique-arch-live.js'),
     nodeRun('Prepare boutique ownership', 'public/boutique/scripts/gen-ownership.js'),
+    nodeRun('Prepare Security 360', 'scripts/run-security-360.js'),
   ]);
   const after = changes();
   const unexpected = [...new Set([...before.keys(), ...after.keys()])]
@@ -496,7 +523,9 @@ function configureWindowsBash() {
   if (!bash) throw new Error("Git Bash introuvable");
   const result = cp.spawnSync(bash, ["--version"], { encoding: "utf8" });
   if (result.error || result.status !== 0 || !/^GNU bash/m.test(result.stdout || "")) throw new Error("Git Bash invalide");
-  process.env.PATH = path.dirname(bash) + path.delimiter + (process.env.PATH || "");
+  const bin = path.dirname(bash);
+  const parts = (process.env.PATH || "").split(path.delimiter).filter(p => p.toLowerCase() !== bin.toLowerCase());
+  process.env.PATH = [bin, ...parts].join(path.delimiter);
 }
 
 function main() {
@@ -510,10 +539,14 @@ function main() {
   const quick = has('--quick');
   const dryRun = has('--dry-run');
   if (has('--resume-visual-local') && (process.env.CI || headRef !== 'HEAD' || has('--prepare') || dryRun || has('--resume'))) throw new Error('Experimental visual resume requires local HEAD, without other resume or dry-run');
-  const experimental = has('--deduplicate-local') || has('--resume-visual-local');
+  const gateOnly = has('--pilot-gates-only');
+  const gatePilot = has('--resume-gates-local');
+  if (gateOnly && !gatePilot) throw new Error('--pilot-gates-only requires --resume-gates-local');
+  if (gatePilot && (process.env.CI || headRef !== 'HEAD' || dryRun || has('--prepare') || has('--resume-visual-local') || has('--deduplicate-local'))) throw new Error('F07 requires local HEAD and no conflicting mode');
+  const experimental = has('--deduplicate-local') || has('--resume-visual-local') || gatePilot;
   if (has('--deduplicate-local') && (process.env.CI || headRef !== 'HEAD' || has('--prepare'))) throw new Error('Experimental deduplication requires local HEAD qualification');
   if (has('--prepare') && (dryRun || process.env.CI || headRef !== 'HEAD')) throw new Error('--prepare réservé au HEAD local, hors dry-run');
-  if (!dryRun && !process.env.CI && headRef === 'HEAD' && (scope.boutique || has('--prepare'))) {
+  if (!dryRun && !process.env.CI && headRef === 'HEAD' && (scope.boutique || scope.backend || has('--prepare'))) {
     const derived = prepareBoutiqueDerived();
     if (derived.length) {
       console.log('PREPARATION — projections régénérées, à committer : ' + derived.join(', '));
@@ -527,8 +560,10 @@ function main() {
   if (!dryRun && !process.env.CI && headRef === 'HEAD' && trackedChanges().size) {
     throw new Error('Candidat suivi non propre : committer les sources et projections avant qualification.');
   }
-  const plan = buildPlan(scope, baseSha, headSha, { treeSnapshot, quick });
-  if (!dryRun) require('./setup-hooks-runner').ensureInstalled();
+  const fullPlan = buildPlan(scope, baseSha, headSha, { treeSnapshot, quick });
+  const plan = gateOnly ? fullPlan.filter(gateResumeEligible) : fullPlan;
+  if (gateOnly && plan.length !== 6) throw new Error(`F07: expected six eligible gates, found ${plan.length}`);
+  if (!dryRun && !gateOnly) require('./setup-hooks-runner').ensureInstalled();
   const markGreen = () => {
     if (experimental) { console.log('Experimental deduplication: no certification stamp.'); return; }
     const reason = stamp.refusal({ dryRun, headRef, dirtyFiles: treeSnapshot.size });
@@ -563,12 +598,16 @@ function main() {
   let pending;
   try {
     delete process.env.KOMERCE_PREFLIGHT_RESUME;
-    if (has('--resume') && !dryRun && !process.env.CI && headRef === 'HEAD' && treeSnapshot.size === 0) {
+    if ((has('--resume') || gatePilot) && !dryRun && !process.env.CI && headRef === 'HEAD' && treeSnapshot.size === 0) {
       process.env.KOMERCE_PREFLIGHT_RESUME = '1';
       process.env.KOMERCE_PREFLIGHT_RESUME_BASE = baseSha;
     }
     const journal = !dryRun && !process.env.CI && headRef === 'HEAD' && treeSnapshot.size === 0 ? createJournal({ baseSha, headSha, quick }) : null;
-    const resume = has('--resume-visual-local') ? require('./lib-local-visual-resume').createResume({
+    const gateEngine = gatePilot ? require('./lib/unit-resume').openUnitResume(ROOT, {
+      isValid: report => report?.success === true && report.kind === 'preflight-gate-v1',
+    }) : null;
+    if (gatePilot && !gateEngine) throw new Error('F07: input attestation refused; no qualification gates executed');
+    const resume = gateEngine ? createGateResume(gateEngine, [baseSha, headSha, quick]) : has('--resume-visual-local') ? require('./lib-local-visual-resume').createResume({
       dir: path.resolve(ROOT, git(['rev-parse', '--git-path', 'komerce-visual-resume-v1'])),
       context: [baseSha, headSha, quick, ROOT, process.platform, process.arch, process.version,
         require('./lib-local-visual-resume').digest(fs.readFileSync(process.execPath)),
@@ -576,6 +615,8 @@ function main() {
       snapshot: visualSnapshot, eligible: visualDuplicate,
     }) : null;
     pending = runPlan(plan, dryRun, journal, { resume, deduplicate: !resume && has('--deduplicate-local') && !process.env.CI && headRef === 'HEAD' }) || [];
+    if (gateEngine && !gateEngine.stillValid()) throw new Error('F07: final input attestation changed; experimental result rejected');
+    if (gateEngine) console.log('F07: ' + JSON.stringify(gateEngine.stats));
   } finally {
     if (previousResume === undefined) delete process.env.KOMERCE_PREFLIGHT_RESUME;
     else process.env.KOMERCE_PREFLIGHT_RESUME = previousResume;
@@ -618,5 +659,5 @@ module.exports = {
   runPlan,
   prepareBoutiqueDerived,
   trackedChanges,
-  visualSnapshot, visualComposite, visualDuplicate,
+  visualSnapshot, visualComposite, visualDuplicate, gateResumeEligible, createGateResume,
 };

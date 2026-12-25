@@ -523,11 +523,23 @@ if (MODE === 'check') {
 }
 
 if (!fs.existsSync(DOCS)) fs.mkdirSync(DOCS, { recursive: true });
-fs.writeFileSync(path.join(DOCS, 'SECURITY_360.json'), JSON.stringify({ generatedAt: report.generatedAt, ...projection }, null, 2) + '\n');
-fs.writeFileSync(path.join(DOCS, 'SECURITY_360.md'), renderMarkdown(report.generatedAt) + '\n');
+const jsonPath = path.join(DOCS, 'SECURITY_360.json');
+const mdPath = path.join(DOCS, 'SECURITY_360.md');
+let previous = null;
+try { previous = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (_) {}
+const unchanged = previous && typeof previous.generatedAt === 'string' && previous.generatedAt.length > 0
+  && JSON.stringify(comparableProjection(previous)) === JSON.stringify(comparableProjection(projection));
+const generatedAt = unchanged ? previous.generatedAt : report.generatedAt;
+function writeIfChanged(file, content) {
+  let existing = null;
+  try { existing = fs.readFileSync(file, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (existing !== content) fs.writeFileSync(file, content);
+}
+if (!unchanged) writeIfChanged(jsonPath, JSON.stringify({ generatedAt, ...projection }, null, 2) + '\n');
+writeIfChanged(mdPath, renderMarkdown(generatedAt) + '\n');
 
 if (MODE === 'save') {
-  fs.writeFileSync(BASELINE, JSON.stringify({ flagged: current }, null, 2) + '\n');
+  writeIfChanged(BASELINE, JSON.stringify({ flagged: current }, null, 2) + '\n');
   console.log(`\x1b[32m\x1b[1m✔ Baseline security-360 figée\x1b[0m (🔴 ${summary.admin_no_guard} · 🟠 ${summary.unprotected} · ❔ ${summary.unknown}).`);
   process.exit(0);
 }
