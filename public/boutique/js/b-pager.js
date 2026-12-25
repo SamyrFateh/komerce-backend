@@ -43,6 +43,32 @@ let _isSettingUpMobilePager = false;
 
 const _pageScrollByCat = new Map();
 
+// En-tête mobile compact : après un premier vrai défilement, la frise s'efface et
+// la recherche reste. Un seul sens tant qu'on est dans la Boutique : la géométrie ne
+// rebouge plus en changeant de catégorie. Le grand en-tête revient en rouvrant l'onglet.
+const HERO_COMPACT_CLASS = 'k-hero-compact';
+const HERO_COMPACT_AFTER_PX = 48;
+const HERO_COMPACT_IDLE_MS = 120;
+let _heroCompactTimer = null;
+
+function _scheduleHeroCompact(page) {
+  if (document.body.classList.contains(HERO_COMPACT_CLASS)) return;
+  clearTimeout(_heroCompactTimer);
+  // Attendre la fin du geste : corriger scrollTop en plein élan le couperait sur iOS.
+  _heroCompactTimer = setTimeout(() => _applyHeroCompact(page), HERO_COMPACT_IDLE_MS);
+}
+
+function _applyHeroCompact(page) {
+  if (isDesktop() || !page.isConnected || page.scrollTop < HERO_COMPACT_AFTER_PX) return;
+  if (dom.searchInput && document.activeElement === dom.searchInput) return;
+  const pagerTop = () => parseFloat(document.documentElement.style.getPropertyValue('--pager-top')) || 0;
+  const before = pagerTop();
+  document.body.classList.add(HERO_COMPACT_CLASS);
+  _recalcPagerVars();
+  // Les produits ne sautent pas : la cage remonte, le défilement compense d'autant.
+  page.scrollTop -= Math.max(0, before - pagerTop());
+}
+
 function _scheduleRecalc() {
   if (_recalcRaf) cancelAnimationFrame(_recalcRaf);
   _recalcRaf = requestAnimationFrame(() => {
@@ -204,6 +230,7 @@ function _setupPageScrollMemory(grid) {
 
     page._pagerVerticalScrollH = () => {
       _pageScrollByCat.set(cat, page.scrollTop);
+      _scheduleHeroCompact(page);
       if (cat === 'all') {
         const ghost = grid.querySelector(':scope > .k-cat-section[data-ghost="right"]');
         if (ghost) ghost.scrollTop = page.scrollTop;

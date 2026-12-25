@@ -34,7 +34,8 @@
 
   // ── MOBILE : repère stable pendant toute la navigation pager ───────────
   // Le hero compact + le rail catégories forment désormais un masthead fixe.
-  // Le scroll vertical n'en change jamais la géométrie : quand l'utilisateur
+  // Une seule exception, tenue par b-pager.js : au premier défilement la frise
+  // s'efface une fois (k-hero-compact), puis plus rien ne bouge. Quand l'utilisateur
   // swipe horizontalement, la nouvelle page démarre donc toujours sous le même
   // repère visuel et peut montrer `Disponible ici` en tête si ce bloc existe.
   function setupMobile(){

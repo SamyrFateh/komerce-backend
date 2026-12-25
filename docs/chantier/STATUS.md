@@ -10,14 +10,14 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
-## Hero mobile V44 « le duo » — 24/12/2026 (Sonnet, puis GPT)
+## Hero mobile V44 « le trajet » — 25/12/2026 (Claude)
 
-**Responsable : GPT (Work)** pour l'intégration sur la base locale, puis le transport en staging. Préparé par Sonnet sur la branche `sonnet/v44-hero-duo` (non fusionnée, sans PR). Fil : #5427.
-- **Fait :** frise 80 px en haut (onglet Boutique mobile), loupe à gauche, logo animé sur le carton, panier à droite. Desktop inchangé.
-- **Prochaine action :** intégration locale, vérification avec catalogue (résultats de recherche, panier, défilement, autres onglets), validation du propriétaire, puis staging.
-
-- **Choix du propriétaire (24/12, 23h50), remplace la frise de 80 px décrite ci-dessus :** frise de **50 px** (41 px à 320), image « bannière 3 » en 1170×150 ; « KOMERCE » dans sa police d'origine en haut à gauche ; logo animé sur le carton ; loupe (dans la frise) et avatar panier réduit en haut à droite. Unit 2610/2610 ; recherche ouverte et panier testés sans API.
-
+**Responsable : Claude** jusqu'au déploiement staging, puis essai du propriétaire. Branche `sonnet/v44-hero-trajet-recherche`. Remplace « le duo » (#5890). Mobile seulement, onglet Boutique ; desktop inchangé.
+- **Choix du propriétaire (25/12) :** deux mains sans visages, téléphone et carton, pointillé orange animé une fois ; « KOMERCE » dans sa police d'origine ; logo net sur le carton.
+- **Version mise à l'essai sur staging (demande du propriétaire, 25/12) :** recherche visible sous la frise (84 px), puis KOMERCE, recherche et panier sur 44 px après le premier défilement. Variantes locales non retenues pour cet essai : 44 et 50 px avec loupe.
+- **Limites :** joué avec 60 produits simulés sous Chromium ; vrai iPhone, vrai Android, panier rempli non testés.
+- **Retour arrière :** le staging servait `8d4e6a6` avant déploiement ; aucune migration.
+- **Prochaine action :** essai du propriétaire sur téléphone (fluidité du repli, clavier, panier), puis validation ou ajustement.
 
 ## Assistance métier interactive V44 — 23/12/2026 (Opus)
 

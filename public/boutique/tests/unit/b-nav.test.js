@@ -292,9 +292,11 @@ describe('switchView', () => {
 
   test('quitter shop pour un autre onglet -> destroyMobilePager()', () => {
     mountViews();
-    document.body.classList.add('k-view-shop');
+    document.body.classList.add('k-view-shop', 'k-hero-compact');
     switchView('fav');
     expect(destroyMobilePager).toHaveBeenCalled();
+    // Le grand en-tête revient à la prochaine ouverture de la Boutique.
+    expect(document.body.classList.contains('k-hero-compact')).toBe(false);
   });
 
   test('ne quitte pas shop -> pas de destroyMobilePager()', () => {
