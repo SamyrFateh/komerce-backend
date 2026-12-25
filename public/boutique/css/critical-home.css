@@ -844,13 +844,13 @@
 
   .k-cat-cutout .k-chip-label,
   .k-cat-cutout.active .k-chip-label {
-    max-width: 54px;
+    max-width: 74px;
     z-index: 2;
     margin-top: 1px;
     padding: 0 2px 2px;
     background: var(--white);
     color: var(--catalog-nav-muted);
-    font-size: 9.5px;
+    font-size: 12px;
     font-weight: 620;
     line-height: 1.15;
     letter-spacing: -.01em;
@@ -868,7 +868,8 @@
 .k-grid,
 .k-sec-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* Deux cartes sur téléphone, trois dès que chacune garde 220 px. */
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr));
   gap: 8px;
   padding: 4px 12px 12px;
 }
@@ -891,17 +892,17 @@
 }
 .k-card-fav {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 34px;
-  height: 34px;
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
   background: var(--surface-sand-94);
   border: none;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 17px;
   color: var(--ocean-dark);
   box-shadow: var(--elev-1);
   transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .2s var(--ease);
@@ -910,10 +911,10 @@
 }
 .k-card-add {
   position: absolute;
-  bottom: 7px;
-  right: 7px;
-  width: 32px;
-  height: 32px;
+  bottom: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
   background: var(--action-commerce);
   border-radius: 50%;
   box-shadow: var(--action-commerce-shadow);
@@ -937,7 +938,7 @@
   justify-content: center;
 }
 .k-card-add-plus {
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 900;
   color: var(--text);
   line-height: 1;
@@ -1101,12 +1102,13 @@
 }
 #k-grid.k-grid-cat-pager:not(.k-grid-flat-subcat) > .k-cat-section > .k-sec-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr));
   gap: 8px;
   width: 100%;
   box-sizing: border-box;
   padding: 4px 0 12px;
 }
+
 @media (min-width: 900px) {
   .k-sec-header {
     display: flex;
@@ -1437,14 +1439,16 @@
   .k-card-name {
     font-size: 13px;
     font-weight: 500;
-    line-height: 1.18;
-    min-height: 1.18em;
+    line-height: 1.2;
+    min-height: 2.4em;
+    -webkit-line-clamp: 2;
   }
 
+  /* Prix sur sa propre ligne, puis euros à gauche et bouton 44 px à droite. */
   .k-card-bottom {
-    margin-top: 2px;
+    margin-top: 4px;
     gap: 3px;
-    padding-right: 38px;
+    padding-right: 0;
   }
 
   .k-card-price {
@@ -1454,11 +1458,11 @@
   }
 
   .k-card-price-col {
-    min-height: 30px;
+    min-height: 62px;
   }
 
   .k-card-price-eur {
-    font-size: 11px;
+    font-size: 12px;
   } }
 @media (max-width: 899px) {
   .k-cart-drawer {

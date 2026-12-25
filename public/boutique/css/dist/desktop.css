@@ -93,8 +93,8 @@
 
   .k-scroll-top {
     position: fixed;
-    bottom: 32px;
-    right: 32px;
+    bottom: 74px;
+    right: 16px;
     width: 44px; height: 44px;
     border-radius: 50%;
     background: var(--white);
@@ -1666,7 +1666,9 @@
   html.k-home-premium-v1 .k-shelf-rail,
   .k-shelf-rail {
     display: grid;
-    grid-template-columns: repeat(8, minmax(72px, 1fr));
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(72px, 1fr);
     align-items: end;
     gap: 8px;
     width: 100%;
@@ -2033,6 +2035,8 @@
 
   /* pas de filtre premium sur l'image atlas */
   html.k-home-premium-v1 .k-shelf-rail .k-chip-photo img { filter: none; }
+  /* objet centré au-dessus de son nom */
+  .k-shelf-rail .k-cat-cutout .k-chip-photo.k-shelf-object-slot { margin-inline: auto; }
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -2343,7 +2347,9 @@
   /* Étagère catégories : même grammaire, densité laptop. */
   html.k-home-premium-v1 .k-shelf-rail,
   .k-shelf-rail {
-    grid-template-columns: repeat(8, minmax(58px, 1fr));
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(58px, 1fr);
     gap: 4px;
     padding: 5px 8px 7px;
   }
