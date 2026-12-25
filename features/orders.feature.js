@@ -141,6 +141,8 @@ module.exports = {
       'css/checkout-vertical-rail.css',
     ],
     tests: [
+      'tests/unit/guided-journey-facts-service.test.js',
+      'tests/unit/guided-journey-route.test.js',
       'tests/unit/checkout-observation-reader.test.js',
       'tests/unit/order-fx-snapshot.test.js',
       'tests/unit/g6-hub-recipe-closure.test.js',

@@ -123,3 +123,8 @@ describe('invalidation de la reprise des gates', () => {
     expect(lookup().hit()).toBe(false);
   });
 });
+
+test('le Hub généré ne porte aucun gestionnaire inline, bloqué par la CSP', () => {
+  const read = rel => fs.readFileSync(path.join(__dirname, '../../public', rel), 'utf8');
+  expect(read('dashboards/v43/hub/hub-render.js')).not.toMatch(/\son[a-z]+="/);
+});
