@@ -31,7 +31,7 @@
  * - home-controller.js mounts and binds the rendered rail.
  */
 
-import { sanitize } from '../b-utils.js';
+import { imageRemoveOnErrorAttr, sanitize } from '../b-utils.js';
 import { getRailCategories } from '../shop-schema.js';
 import { getShelfCategoryVisual, renderShelfUse } from './category-shelf-visuals.js';
 
@@ -44,7 +44,7 @@ function fallbackBadge(category) {
 
 function renderLegacyImage(category) {
   if (!category.image) return '';
-  return `<img class="k-shelf-legacy-image" src="${sanitize(category.image)}" alt="" aria-hidden="true" loading="lazy" width="640" height="348" onerror="this.remove();">`;
+  return `<img class="k-shelf-legacy-image" src="${sanitize(category.image)}" alt="" aria-hidden="true" loading="lazy" width="640" height="348" ${imageRemoveOnErrorAttr()}>`;
 }
 
 function renderChipPhoto(category) {
@@ -61,7 +61,7 @@ function renderChipPhoto(category) {
   // Dégradation gracieuse : ancien asset photo > badge SVG/texte.
   if (category.image) {
     return `<span class="k-chip-photo k-chip-photo--img">
-      <img src="${sanitize(category.image)}" alt="${sanitize(category.label)}" loading="lazy" width="640" height="348" onerror="this.closest('.k-chip-photo').classList.add('is-img-error');this.remove();">
+      <img src="${sanitize(category.image)}" alt="${sanitize(category.label)}" loading="lazy" width="640" height="348" ${imageRemoveOnErrorAttr('.k-chip-photo')}>
       <span class="k-chip-fallback" aria-hidden="true">${fallbackBadge(category)}</span>
     </span>`;
   }

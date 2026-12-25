@@ -268,10 +268,17 @@ function _buildFromRows(rows) {
 
 function _buildIndex(cats) {
   const map = new Map();
-  cats.forEach(c => {
-    map.set(c.key, c);
+  const isHidden = c => c.showInRail === false && c.showInSections === false;
+  const claim = c => {
+    if (!map.has(c.key)) map.set(c.key, c);
     (c.dbKeys || []).forEach(dbKey => { if (!map.has(dbKey)) map.set(dbKey, c); });
-  });
+  };
+  // Un rayon masqué partout cède ses produits au rayon visible qui les déclare
+  // (ex. Enfant → Mode & Beauté) : sinon ils n'apparaissent dans aucun rayon.
+  const visible = cats.filter(c => !isHidden(c));
+  visible.forEach(c => map.set(c.key, c));
+  visible.forEach(claim);
+  cats.filter(isHidden).forEach(claim);
   return map;
 }
 
@@ -309,12 +316,17 @@ export async function loadShopSchema() {
   }
 }
 
+// Un filtre commercial (Soldes) n'existe en rayon que s'il a des produits.
+let _hasPromoProducts = false;
+export function setPromoAvailability(available) { _hasPromoProducts = Boolean(available); }
+function _isBrowsable(c) { return c.filterType !== 'promo' || _hasPromoProducts; }
+
 export function getRawCategories() { return _categories || _FALLBACK_CATEGORIES; }
 function _cats() { return _categories || _FALLBACK_CATEGORIES; }
 function _idx()  { return _byKey      || _buildIndex(_FALLBACK_CATEGORIES); }
 export function getCategoryList() { return [..._cats()].sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)); }
 export function getRailCategories() {
-  return getCategoryList().filter(c => c.showInRail !== false).map(c => {
+  return getCategoryList().filter(c => c.showInRail !== false && _isBrowsable(c)).map(c => {
     if (c.railBadge) return c;
     return { ...c, railBadge: c.iconSvg ? { kind: 'svg', svg: c.iconSvg } : c.sectionEmoji ? { kind: 'text', text: c.sectionEmoji } : null };
   });
@@ -322,12 +334,12 @@ export function getRailCategories() {
 export function getMobileRailCategories() { return getRailCategories().filter(c => c.showInMobileRail !== false); }
 export function getUniverseCategories() { return getCategoryList().filter(c => c.type === NAV_TYPES.UNIVERSE); }
 export function getCommercialFilters() { return getCategoryList().filter(c => c.type === NAV_TYPES.COMMERCIAL_FILTER); }
-export function getRailCategoryKeys() { return getCategoryList().filter(c => c.showInRail !== false).map(c => c.key); }
+export function getRailCategoryKeys() { return getCategoryList().filter(c => c.showInRail !== false && _isBrowsable(c)).map(c => c.key); }
 export function getCategoryByKey(key) { return _idx().get(key) || null; }
 export function getCategoryType(key) { return getCategoryByKey(key)?.type || null; }
 export function isCommercialFilter(key) { return getCategoryType(key) === NAV_TYPES.COMMERCIAL_FILTER; }
 export function isUniverseCategory(key) { return getCategoryType(key) === NAV_TYPES.UNIVERSE; }
-export function getSectionOrder() { return getCategoryList().filter(c => c.showInSections).map(c => c.key); }
+export function getSectionOrder() { return getCategoryList().filter(c => c.showInSections && _isBrowsable(c)).map(c => c.key); }
 export function getCategoryLabel(key) { const c = getCategoryByKey(key); return c ? c.label : key; }
 export function getCategoryIcon(key) { const c = getCategoryByKey(key); return c?.railBadge || null; }
 export function getCategorySectionEmoji(key) { const c = getCategoryByKey(key); return c?.sectionEmoji || '📦'; }

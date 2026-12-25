@@ -122,7 +122,6 @@ jest.mock('../../js/b-pager.js', () => ({
   _onPagerScroll: jest.fn(),
   _scrollPagerToCat: mockScrollPagerToCat,
   _scrollPagerToGhost: jest.fn(),
-  _reshuffleToutInDOM: jest.fn(),
   _setupInfiniteLoop: mockSetupInfiniteLoop,
   destroyMobilePager: mockDestroyMobilePager,
 }));
@@ -477,7 +476,7 @@ describe('b-catalog — navigation et recherche', () => {
     expect(mockOpenModal).toHaveBeenCalledTimes(1);
   });
 
-  test('recherche dans la catégorie desktop et ouvre le résultat', () => {
+  test('recherche dans tout le catalogue depuis un rayon desktop et ouvre le résultat', () => {
     jest.useFakeTimers();
     mockState.activeCat = 'Tech';
     mockState.products = [
@@ -491,9 +490,9 @@ describe('b-catalog — navigation et recherche', () => {
     mockDom.searchInput.dispatchEvent(new Event('input', { bubbles: true }));
     jest.advanceTimersByTime(250);
 
-    expect(mockState.filtered.map((item) => item.id)).toEqual([1]);
+    expect(mockState.filtered.map((item) => item.id)).toEqual([1, 2]);
     expect(mockDom.searchDrop.classList.contains('open')).toBe(true);
-    expect(mockDom.searchDrop.querySelectorAll('.k-search-item')).toHaveLength(1);
+    expect(mockDom.searchDrop.querySelectorAll('.k-search-item')).toHaveLength(2);
     mockDom.searchDrop.querySelector('.k-search-item').click();
     expect(mockOpenModal).toHaveBeenCalledWith('1');
     expect(mockDom.searchInput.value).toBe('');

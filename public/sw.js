@@ -53,6 +53,22 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+const OFFLINE_PAGE = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — hors ligne</title>
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+gap:16px;padding:24px;box-sizing:border-box;text-align:center;font:17px/1.5 system-ui,sans-serif;background:#f0f5e6;color:#1f3329}
+strong{font-size:28px;color:#1b5e34}a{min-height:48px;padding:0 28px;display:flex;align-items:center;border-radius:24px;
+background:#1b5e34;color:#fff;font-weight:700;text-decoration:none}</style></head><body><strong>Komerce</strong>
+<div>Pas de connexion internet.<br>Votre panier est conservé sur ce téléphone.</div><a href="">Réessayer</a></body></html>`;
+
+function offlineResponse(request) {
+  if (request.mode !== 'navigate') return new Response('Hors ligne', { status: 503 });
+  return new Response(OFFLINE_PAGE, {
+    status: 503,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
 function isCacheable(request, response) {
   if (!response || !response.ok) return false;
   if (response.type !== 'basic') return false;
@@ -112,7 +128,7 @@ self.addEventListener('fetch', (event) => {
           .then(
             (cached) =>
               cached ||
-              new Response('Hors ligne', { status: 503 })
+              offlineResponse(event.request)
           )
       )
   );

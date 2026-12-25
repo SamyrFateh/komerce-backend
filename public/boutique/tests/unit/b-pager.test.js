@@ -75,7 +75,7 @@ test('conserve le contrat d exports attendu par les appelants historiques', () =
   [
     '_setupMobilePager', '_recalcPagerVars',
     '_setupHorizontalWrap', '_syncChipToScroll', '_onPagerScroll',
-    '_scrollPagerToCat', '_scrollPagerToGhost', '_reshuffleToutInDOM',
+    '_scrollPagerToCat', '_scrollPagerToGhost',
     '_setupInfiniteLoop', 'destroyMobilePager',
   ].forEach((name) => expect(typeof pager[name]).toBe('function'));
 });

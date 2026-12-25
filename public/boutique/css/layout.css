@@ -224,7 +224,8 @@ html {
   cursor: pointer;
   transition: background .15s;
 }
-.k-search-item:hover { background: var(--sand); }
+.k-search-item:hover,
+.k-search-item.is-active { background: var(--sand); }
 .k-search-item img { width: 40px; height: 40px; border-radius: var(--radius-sm); object-fit: cover; }
 .k-search-item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .k-search-item-price { font-size: 12px; color: var(--coral); font-weight: 700; }
