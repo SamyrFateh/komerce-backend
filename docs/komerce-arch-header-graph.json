@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2562,
-    "edges": 12405,
+    "edges": 12408,
     "dbTables": 291,
     "doctrines": 925,
     "impactAreas": 216,
@@ -23000,9 +23000,12 @@
       ],
       "dbRead": [
         "hub_physical_units",
+        "hub_physical_unit_placements",
+        "hub_scan_stations",
         "hub_scan_labels",
         "hub_custody_events",
         "hub_box_effective_placements",
+        "purchase_orders",
         "hub_purchase_allocations",
         "hub_piece_results",
         "purchase_lines",
@@ -91517,6 +91520,18 @@
     },
     {
       "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_physical_unit_placements",
+      "type": "db-read",
+      "label": "hub_physical_unit_placements"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_scan_stations",
+      "type": "db-read",
+      "label": "hub_scan_stations"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
       "to": "db:hub_scan_labels",
       "type": "db-read",
       "label": "hub_scan_labels"
@@ -91532,6 +91547,12 @@
       "to": "db:hub_box_effective_placements",
       "type": "db-read",
       "label": "hub_box_effective_placements"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
     },
     {
       "from": "services/hub-dispatch-station.js",
@@ -152463,9 +152484,12 @@
       "ownedFiles": [],
       "dbRead": [
         "hub_physical_units",
+        "hub_physical_unit_placements",
+        "hub_scan_stations",
         "hub_scan_labels",
         "hub_custody_events",
         "hub_box_effective_placements",
+        "purchase_orders",
         "hub_purchase_allocations",
         "hub_piece_results",
         "purchase_lines",
@@ -152518,10 +152542,12 @@
         "db:hub_box_custody_scans",
         "db:hub_box_effective_placements",
         "db:hub_custody_events",
+        "db:hub_physical_unit_placements",
         "db:hub_physical_units",
         "db:hub_piece_results",
         "db:hub_purchase_allocations",
         "db:hub_scan_labels",
+        "db:hub_scan_stations",
         "db:international_shipment_events",
         "db:international_shipment_hub_units",
         "db:international_shipments",
@@ -152529,6 +152555,7 @@
         "db:order_items",
         "db:orders",
         "db:purchase_lines",
+        "db:purchase_orders",
         "db:relais",
         "db:users",
         "doctrine:HUB-001 ; agent_execute_responsable_decide ; poids_facultatif_en_maritime ; badge_plus_confirmation_explicite",

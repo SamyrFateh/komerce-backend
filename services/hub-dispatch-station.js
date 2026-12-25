@@ -10,7 +10,7 @@
  * @outputs       signal et instruction ; mêmes enveloppe, journal et idempotence que le poste de tri
  * @depends       services/hub-piece-custody.js, services/hub-physical-identity.js, services/hub-box-shipment-service.js, services/hub-box-custody-scans.js, services/international-shipment-journey.js, services/hub-task-leases.js, services/hub-combox-destination-guard.js
  * @used-by       services/hub-station-service.js, services/hub-station-supervision.js, routes/hub-station.js
- * @db-read       hub_physical_units, hub_scan_labels, hub_custody_events, hub_box_effective_placements, hub_purchase_allocations, hub_piece_results, purchase_lines, order_items, orders, relais, markets, users, international_shipments, international_shipment_hub_units
+ * @db-read       hub_physical_units, hub_physical_unit_placements, hub_scan_stations, hub_scan_labels, hub_custody_events, hub_box_effective_placements, purchase_orders, hub_purchase_allocations, hub_piece_results, purchase_lines, order_items, orders, relais, markets, users, international_shipments, international_shipment_hub_units
  * @db-write      none
  * @db-write-via:hub-physical-identity hub_physical_units, hub_custody_events
  * @db-write-via:hub-box-shipment-service international_shipment_hub_units, international_shipment_events
