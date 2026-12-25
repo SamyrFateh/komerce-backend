@@ -22,6 +22,10 @@ const topFns = () => parse(SERVED, { sourceType: 'script' }).program.body[0].exp
 const MUTATORS = ['addUnit', 'removeUnit', 'applyReceipt', 'validateReceipt', 'changeEx', 'pickupAction', 'pickupScan', 'attestBoxDeparture', 'kcDeclare', 'kcReceive', 'relayScan', 'carrierScan', 'v4Authorize', 'log', 'v11Event'];
 
 describe('module Hub servi', () => {
+  test('aucun gestionnaire inline, bloqué par la CSP : hub-render.js délègue', () => {
+    expect(SERVED).not.toMatch(/\son[a-z]+="/);
+    expect(SERVED).toContain("document.addEventListener('change'");
+  });
   test('aucune persistance locale, QR de test ni succès simulé', () => {
     expect(SERVED).not.toMatch(/indexedDB|v11Db|v11Store|v11Get|v11AddDoc|qrMatrix|qrSvg|QR de test|TEST-SCAN|localStorage|sessionStorage|simul|fictif/i);
     for (const f of fs.readdirSync(path.join(V43, 'hub')).filter(x => /\.(js|html|css)$/.test(x))) expect(fs.readFileSync(path.join(V43, 'hub', f), 'utf8')).not.toMatch(/indexedDB|QR de test|simulation|simulé|localStorage|TEST-SCAN/i);
