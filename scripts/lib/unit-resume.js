@@ -117,18 +117,19 @@ function environmentKey(root, env = process.env) {
  * État des fichiers suivis par rapport à HEAD. Seules les projections que le preflight régénère puis
  * restaure (derived) peuvent différer : leur contenu exact entre alors dans l'empreinte.
  */
-function treeState(root, derived) {
+function treeState(root, derived, regenerated = false) {
   const out = gitRun(root, ['status', '--porcelain', '-z', '--untracked-files=all']);
   return JSON.stringify(out.split('\0').filter(Boolean).sort().map(line => {
     const rel = line.slice(3);
     if (line.slice(0, 3) !== ' M ' || !derived.includes(rel)) throw new Error('arbre de travail non propre : ' + rel);
-    return [rel, sha(fs.readFileSync(path.join(root, rel)))];
-  }));
+    // regenerated : projection reconstruite depuis les sources suivies, donc hors identité.
+    return regenerated ? null : [rel, sha(fs.readFileSync(path.join(root, rel)))];
+  }).filter(Boolean));
 }
 
 /** Empreinte complète. Lève une erreur explicite si une garantie manque. */
-function attest(root, dev, env = process.env, derived = [], surface = null) {
-  const tree = treeState(root, derived);
+function attest(root, dev, env = process.env, derived = [], surface = null, regenerated = false) {
+  const tree = treeState(root, derived, regenerated);
   const hidden = gitRun(root, ['ls-files', '-v']).split('\n').find(line => /^[a-zS]/.test(line));
   if (hidden) throw new Error(`fichier masqué à git : ${hidden.slice(2)}`);
   const acc = { hash: crypto.createHash('sha256'), dev, newest: 0, files: 0, bytes: 0 };
@@ -159,7 +160,7 @@ function prune(base, keep) {
  * isValid(report, batch) : validation stricte du rapport Jest, fournie par l'appelant.
  * Retourne null (reprise inactive, motif affiché) ou { read, write, readSplit, writeSplit, stillValid, stats }.
  */
-function openUnitResume(root, { isValid, derived = [], surface = null, env = process.env, log = console.log } = {}) {
+function openUnitResume(root, { isValid, derived = [], surface = null, regenerated = false, env = process.env, log = console.log } = {}) {
   if (env.CI || env.KOMERCE_PREFLIGHT_RESUME !== '1') return null;
   try {
     const started = Date.now();
@@ -169,8 +170,8 @@ function openUnitResume(root, { isValid, derived = [], surface = null, env = pro
     if (dev === null) throw new Error('ce volume ne garantit pas le ctime');
     const tracked = gitRun(root, ['ls-files', '-z']).split('\0').filter(Boolean);
     let witness = sourceWitness(root, tracked);
-    const tree = treeState(root, derived);
-    const { key, files } = attest(root, dev, env, derived, surface);
+    const tree = treeState(root, derived, regenerated);
+    const { key, files } = attest(root, dev, env, derived, surface, regenerated);
     const dir = path.join(base, key);
     fs.mkdirSync(dir, { recursive: true });
     fs.utimesSync(dir, new Date(), new Date());
@@ -202,7 +203,7 @@ function openUnitResume(root, { isValid, derived = [], surface = null, env = pro
       const touched = tracked.filter((_, i) => now[i] !== witness[i]);
       if (!touched.length) return true;
       log(`  Lot non conservé : ${touched.slice(0, 3).join(', ')} réécrit pendant l'exécution`);
-      if (treeState(root, derived) === tree) witness = now;
+      if (treeState(root, derived, regenerated) === tree) witness = now;
       return false;
     };
     return {
@@ -226,12 +227,12 @@ function openUnitResume(root, { isValid, derived = [], surface = null, env = pro
       },
       writeSplit(batch, at) { save('split', batch, { at }); },
       stillValid() {
-        try { return attest(root, dev, env, derived, surface).key === key; } catch { return false; }
+        try { return attest(root, dev, env, derived, surface, regenerated).key === key; } catch { return false; }
       },
       // Entre deux étapes seulement : une projection régénérée puis restaurée change le ctime sans
       // changer le contenu. Le témoin n'est repris que si l'arbre est redevenu celui de l'ouverture.
       resync() {
-        try { if (treeState(root, derived) !== tree) return false; witness = sourceWitness(root, tracked); return true; } catch { return false; }
+        try { if (treeState(root, derived, regenerated) !== tree) return false; witness = sourceWitness(root, tracked); return true; } catch { return false; }
       },
     };
   } catch (error) {

@@ -8,7 +8,7 @@
  * @inputs        preuve locale signée, governance/proof-signers.json lu sur la BASE, arbre git du candidat
  * @outputs       verdict d'admission consultatif, description de PR, certification et contrôle de transport
  * @depends       scripts/ci-input-fingerprint.js, git
- * @used-by       scripts/lib/local-qualification.js, .github/workflows/pr-enforcement.yml
+ * @used-by       scripts/lib/local-qualification.js, .github/workflows/pr-enforcement-dispatch.yml
  * @db-read       none
  * @db-write      none
  * @db-txn        none
@@ -44,7 +44,7 @@ const keyId = publicKey => crypto.createHash('sha256').update(publicKey.export({
 const keyPath = env => env.KOMERCE_PROOF_KEY || path.join(os.homedir(), '.komerce', 'proof-key.pem');
 
 function git(root, args) {
-  const r = cp.spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const r = cp.spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, env: process.env });
   if (r.status !== 0) throw new Error((r.stderr || `git ${args[0]} failed`).trim());
   return r.stdout.trim();
 }
@@ -86,6 +86,18 @@ function parseBlock(text) {
   const found = [...String(text || '').matchAll(BLOCK)].map(m => m[1]);
   if (found.length !== 1) return null; // absente ou ambiguë
   try { return JSON.parse(Buffer.from(found[0], 'base64').toString('utf8')); } catch { return null; }
+}
+
+/** Contenu d'une boîte signée par un signataire autorisé, sinon null. */
+function opened(box, signers) {
+  if (!box || typeof box.body !== 'string') return null;
+  for (const s of signers || []) {
+    try {
+      const key = crypto.createPublicKey(s.publicKey);
+      if (keyId(key) === box.signer && crypto.verify(null, Buffer.from(box.body), key, Buffer.from(String(box.signature), 'base64'))) return JSON.parse(box.body);
+    } catch { /* clé ou contenu illisible : refus */ }
+  }
+  return null;
 }
 
 /**
@@ -135,6 +147,7 @@ function prBody(root, base) {
   try { box = latest(root, head); } catch { /* pas encore qualifié */ }
   const proof = box && JSON.parse(box.body);
   return [
+    `<!-- Titre proposé : ${log.split('\n').pop()?.slice(2) || ''} -->`,
     '<!-- À rédiger par l’auteur : section « Pourquoi » (titre de niveau 2), cause et besoin. -->', '',
     '## Quoi', '', log, '', `${files.length} fichier(s) :`, '', ...files.map(f => '- `' + f.replace('\t', ' ') + '`'), '',
     '## Tests', '',
@@ -155,28 +168,34 @@ function keygen(env = process.env) {
   return { file, entry: { id: keyId(publicKey), publicKey: publicKey.export({ type: 'spki', format: 'pem' }) } };
 }
 
-/** Certification fonctionnelle : déclarée par une personne, liée à l'arbre exact testé sur Permanent. */
-function certify(root, { by, note }) {
+/** Certification fonctionnelle : déclarée par une personne, signée, liée à l'arbre exact testé sur Permanent. */
+function certify(root, { by, note, env = process.env }) {
   if (!by || !note) throw new Error('usage : gov:certify -- --by <nom> --note "<ce qui a été vérifié sur Permanent>"');
   if (git(root, ['status', '--porcelain'])) throw new Error('arbre non propre : la certification porte sur un arbre exact');
+  const file = keyPath(env);
+  if (!fs.existsSync(file)) throw new Error('clé de signature absente : npm run gov:keygen');
   const tree = git(root, ['rev-parse', 'HEAD^{tree}']);
   const dir = proofDir(root);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `certification-${tree}.json`), JSON.stringify({ tree, by, note, at: new Date().toISOString() }) + '\n');
+  fs.writeFileSync(path.join(dir, `certification-${tree}.json`),
+    JSON.stringify(sign({ tree, by, note, at: new Date().toISOString() }, fs.readFileSync(file))) + '\n');
   return tree;
 }
 
 /** Ce qui part en staging est-il l'arbre certifié et qualifié ? Lecture seule, aucun déploiement. */
-function transport(root, { candidate = 'HEAD', target }) {
+function transport(root, { candidate = 'HEAD', target, signersRef = 'origin/main' }) {
   if (!target) throw new Error('usage : gov:transport -- --target <ref ou SHA à déployer> [--candidate <SHA qualifié>]');
   const head = git(root, ['rev-parse', candidate]);
   const tree = git(root, ['rev-parse', `${head}^{tree}`]);
   const targetSha = git(root, ['rev-parse', `${target}^{commit}`]);
-  let qualified = false;
-  try { qualified = JSON.parse(latest(root, head).body).tree === tree; } catch { /* absente */ }
-  const certified = fs.existsSync(path.join(proofDir(root), `certification-${tree}.json`));
+  const signers = readSigners(root, signersRef);
+  const read = file => { try { return JSON.parse(fs.readFileSync(path.join(proofDir(root), file), 'utf8')); } catch { return null; } };
+  const proof = opened(read(`${head}.json`), signers);
+  const qualified = proof?.v === VERSION && proof.head === head && proof.tree === tree
+    && Array.isArray(proof.steps) && proof.steps.length > 0 && proof.steps.every(s => ['PASS', 'REUSED', 'COVERED'].includes(s.status));
+  const certified = opened(read(`certification-${tree}.json`), signers)?.tree === tree;
   const identical = git(root, ['rev-parse', `${targetSha}^{tree}`]) === tree;
-  return { ok: qualified && certified && identical, qualified, certified, identical, tree, target: targetSha,
+  return { ok: qualified && certified && identical, qualified, certified, identical, authorizedSigners: signers.length, tree, target: targetSha,
     rollback: `git revert --no-edit ${targetSha}   # ou -m 1 si commit de merge ; les migrations ne sont pas annulées` };
 }
 
@@ -200,7 +219,7 @@ function main(argv = process.argv.slice(2)) {
   } else if (command === 'certify') {
     console.log('Certifié : arbre ' + certify(root, { by: arg(argv, '--by'), note: arg(argv, '--note') }));
   } else if (command === 'transport') {
-    const result = transport(root, { candidate: arg(argv, '--candidate') || 'HEAD', target: arg(argv, '--target') });
+    const result = transport(root, { candidate: arg(argv, '--candidate') || 'HEAD', target: arg(argv, '--target'), signersRef: arg(argv, '--signers-ref') || 'origin/main' });
     console.log(JSON.stringify(result, null, 2));
     if (!result.ok) process.exitCode = 1;
   } else if (command === 'admit') {
@@ -213,7 +232,7 @@ function main(argv = process.argv.slice(2)) {
     } catch (error) { result = { admissible: false, reason: 'verification-impossible:' + error.message, platformOnly: false }; }
     const lines = ['### Admission parallèle des preuves locales (consultative, aucun gate sauté)', '',
       `- preflight : ${result.admissible ? 'ADMISSIBLE' : 'REFUSÉ'} (${result.reason})`,
-      `- résultat CI réel du preflight : ${process.env.CI_PREFLIGHT_RESULT || 'inconnu'}`,
+      '- à comparer avec le résultat réel du job preflight de cette PR',
       ...Object.entries(NOT_COVERED).map(([gate, why]) => `- ${gate} : hors preuve locale (${why})`), ''];
     console.log(lines.join('\n'));
     if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n'));
@@ -226,4 +245,4 @@ if (require.main === module) {
   try { main(); } catch (error) { console.error('✖ ' + error.message); process.exitCode = 1; }
 }
 
-module.exports = { VERSION, ADMISSIBLE, NOT_COVERED, sign, record, parseBlock, admit, readSigners, prBody, keygen, certify, transport, keyId };
+module.exports = { VERSION, ADMISSIBLE, NOT_COVERED, sign, opened, record, parseBlock, admit, readSigners, prBody, keygen, certify, transport, keyId };

@@ -25,8 +25,24 @@ const fs = require('fs');
 const path = require('path');
 
 const HEAVY = /unit tests|Related unit|Boutique fast gates|Feature invariants|certification invariants|Provider proof unit|Recette targeted/i;
-// Suites Jest hermétiques, reprises à arbre, base et environnement identiques (même doctrine que F08).
-const JEST_RESUMABLE = /^(?:Related unit tests|Catalog \+ sourcing certification invariants|Supplier execution certification invariants)$/;
+// Liste fermée : gates et suites dont le verdict ne dépend que de l'arbre, de la base, de
+// l'environnement, des dépendances et du jour. Tout libellé absent est réellement joué.
+const RESUMABLE = Object.freeze(new Set([
+  'Touched tests / completion-at-contact', 'Architecture header hygiene', 'Headers ↔ SQL', 'Audit logique statique',
+  'Hub authority gate', 'Feature invariants — runner officiel et cliquet', 'Business graph semantic check',
+  'Business graph ratchet', 'Business graph dependency disposition', 'Feature 360 projection check',
+  'Agent remediation contract', 'Agent remediation index check', 'Feature registry', 'Feature card schema',
+  'Touched files ownership', 'Docs history', 'Impact suppression hygiene', 'Test execution headers', 'Feature audit',
+  'Backend code quality', 'Supplier execution certification manifest', 'Backend feature guard',
+  'Contract consumer check', 'Security 360 freshness and ratchet', 'Dashboard 360 structural ratchet',
+  'Boutique 360 baseline', 'Boutique CSS vars', 'Boutique z-index contract', 'Boutique sticky integrity',
+  'Golden CDR parity', 'Migration immutability', 'Schema freshness', 'Schema intent documentation',
+  'Schema anti-resurrection', 'Related unit tests', 'Catalog + sourcing certification invariants',
+  'Supplier execution certification invariants', 'Feature invariants — preuve unitaire',
+]));
+// Interrogent le registre npm : le verdict change sans que le dépôt change.
+const NETWORK_SCRIPTS = new Set(['audit:gate']);
+const STATIC_PREFIX = 'Boutique static: ';
 const LAST = 'Tree unchanged (derived artifacts)';
 
 /** Chemins qui ne peuvent influencer les tests Boutique, sauf s'ils y sont cités. */
@@ -37,46 +53,55 @@ function useUtf8Console() {
 }
 
 function git(root, args) {
-  const r = cp.spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const r = cp.spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, env: process.env });
   if (r.status !== 0) throw new Error(`git ${args[0]} indisponible`);
   return r.stdout;
 }
 
-/** `check:fast` = `check:fast:static && test:unit` : séparé seulement si cette définition est intacte. */
+/**
+ * `check:fast` = `check:fast:static && test:unit`, et `check:fast:static` = une suite de `npm run X` :
+ * mêmes commandes, même ordre, une preuve par commande. Séparé seulement si les définitions sont intactes.
+ */
 function splitBoutiqueFast(plan, root, visualChain, unitStep) {
   const index = plan.findIndex(step => step.label === 'Boutique fast gates');
   if (index < 0) return plan;
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'public/boutique/package.json'), 'utf8'));
-  if (pkg.scripts['check:fast'] !== visualChain['check:fast']) return plan;
+  if (['check:fast', 'check:fast:static'].some(name => pkg.scripts[name] !== visualChain[name])) return plan;
+  const parts = visualChain['check:fast:static'].split(' && ');
+  if (!parts.every(part => /^npm run [\w:-]+$/.test(part))) return plan;
   const fast = plan[index];
   const out = [...plan];
   out.splice(index, 1,
-    { ...fast, label: 'Boutique static gates', argv: ['--prefix', 'public/boutique', 'run', 'check:fast:static'] },
+    ...parts.map(part => {
+      const script = part.slice('npm run '.length);
+      return { ...fast, label: STATIC_PREFIX + script, argv: ['--prefix', 'public/boutique', 'run', script] };
+    }),
     { ...unitStep(), label: 'Boutique unit tests' });
   return out;
 }
 
-/**
- * Contrôles peu coûteux d'abord ; l'ordre relatif est conservé dans chaque groupe. Les gates
- * reprenables passent après la restauration : leur preuve exige un arbre identique à HEAD.
- */
-function orderPlan(plan, restore, resumable = () => false) {
+/** Contrôles peu coûteux d'abord ; l'ordre relatif est conservé dans chaque groupe. */
+function orderPlan(plan) {
   const body = plan.filter(step => step.label !== LAST);
-  const late = step => HEAVY.test(step.label) || resumable(step);
   return [
-    ...body.filter(step => !late(step)),
-    { label: 'Restore CI projections', file: '(preflight)', argv: [], fn: restore },
-    ...body.filter(step => resumable(step) && !HEAVY.test(step.label)),
+    ...body.filter(step => !HEAVY.test(step.label)),
     ...body.filter(step => HEAVY.test(step.label)),
     ...plan.filter(step => step.label === LAST),
   ];
 }
 
+function isResumable(step, eligibleGate = () => false) {
+  if (step.fn || step.pendingExit !== undefined) return false;
+  if (step.label.startsWith(STATIC_PREFIX)) return !NETWORK_SCRIPTS.has(step.label.slice(STATIC_PREFIX.length));
+  return RESUMABLE.has(step.label) || eligibleGate(step);
+}
+
 /** Toutes les anomalies peu coûteuses en une passe, sans lancer de suite. */
-function runAdmin(plan, { runPlan, restore }) {
+function runAdmin(plan, { runPlan, restore, extra = () => {} }) {
   const body = plan.filter(step => step.label !== LAST);
   const cheap = body.filter(step => !HEAVY.test(step.label));
   const failures = [];
+  try { extra(); } catch (error) { failures.push(error.message); }
   for (const step of cheap) {
     try { runPlan([step]); } catch (error) { failures.push(error.message); }
   }
@@ -101,27 +126,28 @@ function openResumes(root, { derived }) {
   const env = { ...process.env, KOMERCE_PREFLIGHT_RESUME: '1' };
   const scopedEnv = { ...env };
   delete scopedEnv.KOMERCE_PREFLIGHT_RESUME_BASE;
+  const options = { isValid, derived: [...derived], regenerated: true };
   return {
-    tree: openUnitResume(root, { isValid, derived: [...derived], env }),
-    boutique: openUnitResume(root, { isValid, derived: [...derived], env: scopedEnv, surface: boutiqueSurface(root) }),
+    tree: openUnitResume(root, { ...options, env }),
+    boutique: openUnitResume(root, { ...options, env: scopedEnv, surface: boutiqueSurface(root) }),
   };
 }
 
-function createResume(engines, { baseSha, headSha, gateResumeEligible: eligibleGate, reused }) {
-  const gateResumeEligible = step => eligibleGate(step) || JEST_RESUMABLE.test(step.label);
+function createResume(engines, { baseSha, headSha, gateResumeEligible, reused, day = new Date().toISOString().slice(0, 10) }) {
+  const resumable = step => isResumable(step, gateResumeEligible);
   const pick = step => (step.label === 'Boutique unit tests'
     ? { engine: engines.boutique, key: ['qualify-boutique-unit-v1', step.file, ...step.argv] }
-    : { engine: engines.tree, key: ['qualify-gate-v1', baseSha, headSha, step.cwd || '', step.file, ...step.argv] });
+    : { engine: engines.tree, key: ['qualify-gate-v2', day, baseSha, headSha, step.label, step.cwd || '', step.file, ...step.argv] });
   return {
     lookup(step) {
-      if (!gateResumeEligible(step)) return false;
+      if (!resumable(step)) return false;
       const { engine, key } = pick(step);
       if (!engine || !engine.read(key)) return false;
       reused.push(step);
       return true;
     },
     begin(step) {
-      if (!gateResumeEligible(step)) return null;
+      if (!resumable(step)) return null;
       const { engine } = pick(step);
       return engine && engine.resync() ? Date.now() : null;
     },
@@ -145,6 +171,7 @@ function writeReport(root, { headSha, baseSha, rows, totalMs }) {
 }
 
 function runQualification(plan, o) {
+  require('../gov-headers').assertNoPlaceholders(o.root, o.baseSha);
   const started = Date.now();
   const previous = { resume: process.env.KOMERCE_PREFLIGHT_RESUME, base: process.env.KOMERCE_PREFLIGHT_RESUME_BASE };
   process.env.KOMERCE_PREFLIGHT_RESUME = '1';
@@ -155,7 +182,7 @@ function runQualification(plan, o) {
     o.journal(step, index, status, ms);
   };
   try {
-    const ordered = orderPlan(splitBoutiqueFast(plan, o.root, o.visualChain, o.boutiqueUnitStep), o.restore, o.gateResumeEligible);
+    const ordered = orderPlan(splitBoutiqueFast(plan, o.root, o.visualChain, o.boutiqueUnitStep));
     const engines = openResumes(o.root, o);
     const reused = [];
     const resume = createResume(engines, { ...o, reused });
@@ -164,8 +191,9 @@ function runQualification(plan, o) {
     const stale = reused.filter(step => !(step.label === 'Boutique unit tests' ? engines.boutique : engines.tree).stillValid());
     if (stale.length) {
       console.log(`\n  Reprise invalidée pour ${stale.length} gate(s) : exécution réelle.`);
-      o.runPlan(stale, false, journal);
-      o.restore();
+      // Régénération des projections avant de rejouer : « Tree unchanged » les a restaurées.
+      o.runPlan([...ordered.filter(step => /graph refresh|hydration/i.test(step.label)), ...stale,
+        ...ordered.filter(step => step.label === LAST)], false, journal);
     }
     const report = writeReport(o.root, { ...o, rows, totalMs: Date.now() - started });
     console.log(`\n  Rapport des durées : ${report}`);
@@ -178,4 +206,4 @@ function runQualification(plan, o) {
   }
 }
 
-module.exports = { HEAVY, JEST_RESUMABLE, UNRELATED, useUtf8Console, splitBoutiqueFast, orderPlan, runAdmin, boutiqueSurface, createResume, runQualification };
+module.exports = { HEAVY, RESUMABLE, NETWORK_SCRIPTS, isResumable, UNRELATED, useUtf8Console, splitBoutiqueFast, orderPlan, runAdmin, boutiqueSurface, openResumes, createResume, runQualification };

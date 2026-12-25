@@ -522,9 +522,12 @@ if (MODE === 'check') {
   process.exit(0);
 }
 
-if (!fs.existsSync(DOCS)) fs.mkdirSync(DOCS, { recursive: true });
-const jsonPath = path.join(DOCS, 'SECURITY_360.json');
-const mdPath = path.join(DOCS, 'SECURITY_360.md');
+// --out-dir : génération hors du dépôt (tests). Le mode --check lit toujours docs/.
+const outIndex = process.argv.indexOf('--out-dir');
+const OUT = outIndex >= 0 && process.argv[outIndex + 1] ? path.resolve(process.argv[outIndex + 1]) : DOCS;
+if (!fs.existsSync(OUT)) fs.mkdirSync(OUT, { recursive: true });
+const jsonPath = path.join(OUT, 'SECURITY_360.json');
+const mdPath = path.join(OUT, 'SECURITY_360.md');
 let previous = null;
 try { previous = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch (_) {}
 const unchanged = previous && typeof previous.generatedAt === 'string' && previous.generatedAt.length > 0

@@ -9,14 +9,18 @@ const step = label => ({ label, file: 'node', argv: [] });
 
 test('les suites passent après les contrôles peu coûteux, sans gate perdu', () => {
   const plan = [step('Backend code quality'), step('Related unit tests'), step('Docs history'), step('Tree unchanged (derived artifacts)')];
-  expect(q.orderPlan(plan, () => {}).map(s => s.label)).toEqual(
-    ['Backend code quality', 'Docs history', 'Restore CI projections', 'Related unit tests', 'Tree unchanged (derived artifacts)']);
+  expect(q.orderPlan(plan).map(s => s.label)).toEqual(
+    ['Backend code quality', 'Docs history', 'Related unit tests', 'Tree unchanged (derived artifacts)']);
 });
 
-test('un gate reprenable s’exécute après la restauration des projections', () => {
-  const plan = [step('Boutique selector ownership'), step('Architecture graph refresh'), step('Related unit tests')];
-  expect(q.orderPlan(plan, () => {}, s => /ownership/.test(s.label)).map(s => s.label)).toEqual(
-    ['Architecture graph refresh', 'Restore CI projections', 'Boutique selector ownership', 'Related unit tests']);
+test('réseau, accord humain, générateurs et libellés inconnus ne sont jamais repris', () => {
+  for (const label of ['Npm audit gate', 'Boutique static: audit:gate', 'Architecture graph refresh',
+    'Governance projections hydration', 'Route registry hydration', 'Nouveau gate']) {
+    expect(q.isResumable(step(label))).toBe(false);
+  }
+  expect(q.isResumable({ ...step('Docs history'), pendingExit: 3 })).toBe(false);
+  expect(q.isResumable(step('Docs history'))).toBe(true);
+  expect(q.isResumable(step('Boutique static: check:assets'))).toBe(true);
 });
 
 test('le mode admin collecte toutes les anomalies et ne lance aucune suite', () => {

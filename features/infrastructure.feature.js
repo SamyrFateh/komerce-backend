@@ -184,6 +184,7 @@ module.exports = {
       'scripts/lib/unit-resume.js',
       'scripts/lib/local-qualification.js',
       'scripts/ci-local-proof.js',
+      'scripts/gov-headers.js',
       'governance/proof-signers.json',
       'scripts/hooks/pre-push',
       'scripts/agent-checkpoint.js',

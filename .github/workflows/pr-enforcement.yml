@@ -915,39 +915,6 @@ jobs:
           PR_BODY="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')"
           export PR_BODY
           npm run pr:preflight -- --base "$PREFLIGHT_BASE"
-  # Admission PARALLÈLE des preuves locales : consultative, absente de `verdict.needs`, ne saute aucun gate.
-  # Le vérificateur vient de la BASE (indépendant du candidat) ; absent de la base => rien à vérifier.
-  local_proof_shadow:
-    name: Local proof admission (shadow)
-    needs: [changes, preflight]
-    if: always() && needs.changes.result == 'success'
-    continue-on-error: true
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.base_sha || github.event.pull_request.base.sha }}
-          fetch-depth: 1
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - name: Verify local proof against the exact candidate
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
-          HEAD_SHA: ${{ inputs.head_sha || github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ inputs.base_sha || github.event.pull_request.base.sha }}
-          CI_PREFLIGHT_RESULT: ${{ needs.preflight.result }}
-        run: |
-          set -euo pipefail
-          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo 'Invalid PR_NUMBER'; exit 2; }
-          if [ ! -f scripts/ci-local-proof.js ]; then echo 'Vérificateur absent de la base : aucune admission.'; exit 0; fi
-          git fetch --no-tags --depth=1 origin "$HEAD_SHA"
-          PR_BODY="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')"
-          export PR_BODY
-          node scripts/ci-local-proof.js admit --head "$HEAD_SHA" --base "$BASE_SHA"
-
   verdict:
     name: Required verdict
     if: always()

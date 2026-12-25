@@ -99,7 +99,6 @@ const CI_ONLY = Object.freeze({
   'scripts/pr-governance-check.js': 'lit le corps de PR via l’API GitHub : n’existe qu’après ouverture de la PR',
   'scripts/pr-enforcement-scope.js': 'classification du diff : réutilisée en processus par le preflight (classifyDiff)',
   'scripts/ci-unit-repair-scope.js': 'optimisation CI des pushes de réparation de tests (saute les jobs lourds) : aucun gate à rejouer',
-  'scripts/ci-local-proof.js': 'admission parallèle : vérifie côté GitHub la preuve produite par la qualification locale, ne rejoue rien',
   'scripts/ci-verdict-guard.js': 'agrège les résultats de jobs CI du run (fraîcheur de tête, preuves réutilisées) : n’existe que dans le job verdict',
   'scripts/ci-gate-reuse.js': 'réutilise uniquement des preuves de jobs CI verts selon le delta entre HEAD successifs et les métadonnées GitHub Actions',
   'scripts/ci-rebase-no-impact.js': 'preuve CI de synchronisation sans impact : dépend du dernier workflow PR vert, de ses jobs et des SHA avant/après update',
@@ -567,6 +566,7 @@ function main() {
   }
   if (qualify) qualification.useUtf8Console();
   if (!dryRun && !process.env.CI && headRef === 'HEAD' && (scope.boutique || scope.backend || has('--prepare'))) {
+    if (has('--prepare')) require('./gov-headers').insertMissing(ROOT, baseSha);
     const derived = prepareBoutiqueDerived();
     if (derived.length) {
       console.log('PREPARATION — projections régénérées, à committer : ' + derived.join(', '));
@@ -614,7 +614,8 @@ function main() {
   }
 
   if (admin) {
-    const report = qualification.runAdmin(plan, { runPlan, restore: () => assertTreeUnchanged(treeSnapshot) });
+    const report = qualification.runAdmin(plan, { runPlan, restore: () => assertTreeUnchanged(treeSnapshot),
+      extra: () => require('./gov-headers').assertNoPlaceholders(ROOT, baseSha) });
     console.log(report.failures.length
       ? `\n✖ ${report.failures.length} anomalie(s) avant tests coûteux :\n  - ${report.failures.join('\n  - ')}`
       : `\n✔ Aucune anomalie administrative (${report.ran} contrôles, ${report.skipped} suite(s) coûteuse(s) non lancée(s)). Aucune certification.`);
@@ -624,7 +625,7 @@ function main() {
   if (qualify) {
     const pending = qualification.runQualification(plan, {
       root: ROOT, baseSha, headSha, runPlan, gateResumeEligible, boutiqueUnitStep: boutiqueUnitPilotStep,
-      visualChain: VISUAL_CHAIN, restore: () => assertTreeUnchanged(treeSnapshot), journal: createJournal({ baseSha, headSha, quick }),
+      visualChain: VISUAL_CHAIN, journal: createJournal({ baseSha, headSha, quick }),
       derived: CI_RESTORED_PROJECTIONS,
     });
     markGreen();
