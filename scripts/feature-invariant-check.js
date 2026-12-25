@@ -366,6 +366,7 @@ function runFamily(family, files, { verbose } = {}) {
 
     const inputs = trace?.read();
     if (!result.error && !result.signal && result.status === 0 && resumeReportValid(report, batch, ROOT)) resume?.writeSuites(UNIT_CONTEXT, batch, report, inputs);
+    else if (!result.signal) resume?.dropSuites(UNIT_CONTEXT, batch, report);
 
     // Les suites E2E en sous-processus avaient uniquement le tail stderr.
     // Préserver la cause exacte des assertions ratées depuis le JSON Jest.

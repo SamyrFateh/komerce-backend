@@ -155,6 +155,7 @@
     "gov:pr-body": "node scripts/ci-local-proof.js pr-body",
     "gov:certify": "node scripts/ci-local-proof.js certify",
     "gov:transport": "node scripts/ci-local-proof.js transport",
+    "gov:verify": "node scripts/ci-local-proof.js verify",
     "agent:context": "node scripts/agent-context.js",
     "arch:impact": "node scripts/agent-context.js --impact",
     "market:guard-inventory": "node scripts/market-guard-inventory.js",

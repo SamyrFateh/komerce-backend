@@ -21,6 +21,7 @@
 'use strict';
 
 const cp = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -39,6 +40,7 @@ const RESUMABLE = Object.freeze(new Set([
   'Golden CDR parity', 'Migration immutability', 'Schema freshness', 'Schema intent documentation',
   'Schema anti-resurrection', 'Related unit tests', 'Catalog + sourcing certification invariants',
   'Supplier execution certification invariants', 'Feature invariants — preuve unitaire', 'Boutique unit tests',
+  'Boutique global ownership', 'Boutique selector ownership', 'Boutique runtime CSS var ownership', 'Changed unit tests',
 ]));
 // Interrogent le registre npm : le verdict change sans que le dépôt change.
 const NETWORK_SCRIPTS = new Set(['audit:gate']);
@@ -59,22 +61,23 @@ function git(root, args) {
  * `check:fast` = `check:fast:static && test:unit`, et `check:fast:static` = une suite de `npm run X` :
  * mêmes commandes, même ordre, une preuve par commande. Séparé seulement si les définitions sont intactes.
  */
-function splitBoutiqueFast(plan, root, visualChain, unitStep) {
-  const index = plan.findIndex(step => step.label === 'Boutique fast gates');
+function splitBoutiqueFast(plan, root, chain, unitIntact) {
+  const index = plan.findIndex(step => ['Boutique fast gates', 'Boutique static gates'].includes(step.label));
   if (index < 0) return plan;
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'public/boutique/package.json'), 'utf8'));
-  if (['check:fast', 'check:fast:static'].some(name => pkg.scripts[name] !== visualChain[name])) return plan;
-  const parts = visualChain['check:fast:static'].split(' && ');
-  if (!parts.every(part => /^npm run [\w:-]+$/.test(part))) return plan;
+  if (['check:fast', 'check:fast:static'].some(name => pkg.scripts[name] !== chain[name])) return plan;
+  const parts = chain['check:fast:static'].split(' && ');
   const fast = plan[index];
+  const complete = fast.label === 'Boutique fast gates';
+  if (!parts.every(part => /^npm run [\w:-]+$/.test(part)) || (complete && !unitIntact())) return plan;
   const out = [...plan];
   out.splice(index, 1,
     ...parts.map(part => {
       const script = part.slice('npm run '.length);
       return { ...fast, label: STATIC_PREFIX + script, argv: ['--prefix', 'public/boutique', 'run', script] };
     }),
-    // unitStep() refuse si la commande officielle change ; même périmètre, joué avec une preuve par suite.
-    { ...suiteStep(unitStep().file, ['--boutique-unit']), label: 'Boutique unit tests' });
+    // Même périmètre que `test:unit`, joué avec une preuve par suite.
+    ...(complete ? [{ ...suiteStep(process.execPath, ['--boutique-unit']), label: 'Boutique unit tests' }] : []));
   return out;
 }
 
@@ -104,10 +107,26 @@ function orderPlan(plan) {
   ];
 }
 
-function isResumable(step, eligibleGate = () => false) {
+const canonicalPlan = (plan, { root, chain, unitIntact }) => orderPlan(shareCertifications(splitBoutiqueFast(plan, root, chain, unitIntact)));
+
+function isResumable(step) {
   if (step.fn || step.pendingExit !== undefined) return false;
   if (step.label.startsWith(STATIC_PREFIX)) return !NETWORK_SCRIPTS.has(step.label.slice(STATIC_PREFIX.length));
-  return RESUMABLE.has(step.label) || eligibleGate(step);
+  return RESUMABLE.has(step.label);
+}
+
+/** Contrôle statique reprenable : ni suite de tests, ni réseau, ni générateur. */
+const isStatic = step => isResumable(step) && !HEAVY.test(step.label) && step.label !== 'Changed unit tests';
+
+/** Empreinte de ce qu'un contrôle a dit, indépendante du système : couleurs, chemins, durées et dates neutralisés. */
+function outputDigest(root, ...streams) {
+  const base = root.replace(/\\/g, '/');
+  const text = streams.map(s => String(s || '')).join('\n').replace(/\x1b\[[0-9;]*m/g, '').replace(/\r/g, '').replace(/\\/g, '/')
+    .replaceAll(base, '.')
+    .replace(/\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+Z?)?/g, '<date>')
+    .replace(/\b\d+(?:[.,]\d+)?\s?(?:ms|s)\b/g, '<durée>')
+    .split('\n').map(line => line.trimEnd()).filter(Boolean).join('\n');
+  return crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
 }
 
 /** Toutes les anomalies peu coûteuses en une passe, sans lancer de suite. */
@@ -130,20 +149,21 @@ function openResume(root, { derived }) {
   });
 }
 
-function createResume(engine, { baseSha, headSha, gateResumeEligible, reused, prepared = new Set(), day = new Date().toISOString().slice(0, 10) }) {
-  const resumable = step => isResumable(step, gateResumeEligible);
-  const key = step => ['qualify-gate-v3', day, baseSha, headSha, step.label, step.cwd || '', step.file, ...step.argv];
+function createResume(engine, { baseSha, headSha, reused, prepared = new Set(), day = new Date().toISOString().slice(0, 10) }) {
+  const key = step => ['qualify-gate-v4', day, baseSha, headSha, step.label, step.cwd || '', step.file, ...step.argv];
   return {
     covered: step => prepared.has(step.label),
     lookup(step) {
-      if (!resumable(step) || !engine?.read(key(step))) return false;
-      reused.push(step);
-      return true;
+      const report = isResumable(step) ? engine?.read(key(step)) : null;
+      if (report) reused.push(step);
+      return report || null;
     },
-    begin(step) { return resumable(step) && engine?.resync() ? Date.now() : null; },
-    pass(step, started) {
-      if (started !== null) engine.write(key(step), { success: true, kind: 'preflight-gate-v1' }, Date.now() - started);
+    begin(step) { return isResumable(step) && engine?.resync() ? Date.now() : null; },
+    pass(step, started, out) {
+      if (started !== null) engine.write(key(step), { success: true, kind: 'preflight-gate-v1', out }, Date.now() - started);
     },
+    // Un échec plus récent retire l'acquis antérieur du même contrôle.
+    fail(step) { engine?.forget(key(step)); },
   };
 }
 
@@ -166,8 +186,8 @@ function runQualification(plan, o) {
   process.env.KOMERCE_PREFLIGHT_RESUME = '1';
   process.env.KOMERCE_PREFLIGHT_RESUME_BASE = o.baseSha;
   const rows = [];
-  const journal = (step, index, status, ms) => {
-    rows.push({ label: step.label, status, ms });
+  const journal = (step, index, status, ms, out) => {
+    rows.push({ label: step.label, status, ms, out });
     o.journal(step, index, status, ms);
   };
   const phases = { preparation: 0, impact: 0, execution: 0, verification: 0 };
@@ -186,24 +206,28 @@ function runQualification(plan, o) {
     }
     lap('preparation');
     // IMPACT puis QUALIFY.
-    const ordered = orderPlan(shareCertifications(splitBoutiqueFast(plan, o.root, o.visualChain, o.boutiqueUnitStep)));
     const reused = [];
     const resume = createResume(engine, { ...o, reused });
     lap('impact');
-    const pending = o.runPlan(ordered, false, journal, { resume, deduplicate: true });
+    const pending = o.runPlan(plan, false, journal, { resume });
     lap('execution');
     // Les reprises ne valent que si rien n'a bougé ; sinon les étapes reprises sont réellement jouées.
     if (reused.length && !engine.stillValid()) {
       console.log(`\n  Reprise invalidée pour ${reused.length} gate(s) : exécution réelle.`);
-      o.runPlan([...reused, ...ordered.filter(step => step.label === LAST)], false, journal);
+      o.runPlan([...reused, ...plan.filter(step => step.label === LAST)], false, journal);
     }
     lap('verification');
-    // SEAL puis SIGN.
-    if (!pending.length) require('../ci-local-proof').record(o.root, { head: o.headSha, base: o.baseSha, steps: rows });
+    o.verifyFinal();
+    // SEAL puis SIGN. Une étape rejouée après invalidation remplace sa première ligne.
+    const steps = [...new Map(rows.map(row => [row.label, row])).values()];
+    require('../ci-local-proof').record(o.root, { head: o.headSha, base: o.baseSha, steps, level: o.level });
     lap('verification');
     const report = writeReport(o.root, { ...o, rows, phases, totalMs: Date.now() - started });
     console.log(`\n  Durées : ${Object.entries(phases).map(([n, ms]) => `${n} ${(ms / 1000).toFixed(1)} s`).join(', ')}\n  Rapport : ${report}`);
     return pending;
+  } catch (error) {
+    require('../ci-local-proof').invalidate(o.root, o.headSha);
+    throw error;
   } finally {
     for (const [name, value] of [['KOMERCE_PREFLIGHT_RESUME', previous.resume], ['KOMERCE_PREFLIGHT_RESUME_BASE', previous.base]]) {
       if (value === undefined) delete process.env[name]; else process.env[name] = value;
@@ -211,4 +235,4 @@ function runQualification(plan, o) {
   }
 }
 
-module.exports = { HEAVY, RESUMABLE, NETWORK_SCRIPTS, isResumable, useUtf8Console, splitBoutiqueFast, shareCertifications, orderPlan, runAdmin, openResume, createResume, runQualification };
+module.exports = { HEAVY, RESUMABLE, NETWORK_SCRIPTS, isResumable, isStatic, outputDigest, useUtf8Console, splitBoutiqueFast, shareCertifications, orderPlan, canonicalPlan, runAdmin, openResume, createResume, runQualification };

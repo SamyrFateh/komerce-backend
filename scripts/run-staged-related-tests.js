@@ -213,6 +213,7 @@ function runJestSuites(workspace, tests, jestArgsFor, label) {
     try { report = JSON.parse(fs.readFileSync(out, 'utf8')); } catch { /* rapport absent : aucune preuve */ }
     fs.rmSync(out, { force: true });
     if (result.error || result.signal || result.status !== 0) {
+      engine.dropSuites(context, batch.map(rel), report);
       console.error(`${label}: exit=${result.status}, signal=${result.signal || '-'}, error=${result.error ? result.error.message : '-'}`);
       return result.status || 1;
     }

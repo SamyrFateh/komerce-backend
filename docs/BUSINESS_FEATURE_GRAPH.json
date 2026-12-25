@@ -14096,13 +14096,6 @@
       {
         "feature": "infrastructure",
         "category": "scripts",
-        "declared": "scripts/lib-local-visual-resume.js",
-        "resolvedPath": "scripts/lib-local-visual-resume.js",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "infrastructure",
-        "category": "scripts",
         "declared": "scripts/lib/input-recorder.js",
         "resolvedPath": "scripts/lib/input-recorder.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -14126,6 +14119,13 @@
         "category": "scripts",
         "declared": "governance/proof-signers.json",
         "resolvedPath": "governance/proof-signers.json",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "governance/control-admission.json",
+        "resolvedPath": "governance/control-admission.json",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -62133,7 +62133,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2853
+        "filesObserved": 2852
       },
       "boutique": {
         "filesObserved": 221,

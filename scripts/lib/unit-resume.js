@@ -278,6 +278,11 @@ function openUnitResume(root, { isValid, derived = [], regenerated = false, env 
         return { nodeArgs: ['--require', path.join(__dirname, 'input-recorder.js')], env: { KOMERCE_INPUT_TRACE: file },
           read() { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } finally { fs.rmSync(file, { force: true }); } } };
       },
+      /** Retire l'acquis des suites dont une exécution plus récente a échoué ; sans rapport lisible, de tout le lot. */
+      dropSuites(context, suites, report) {
+        const passed = new Set((report?.testResults || []).filter(r => r.status === 'passed').map(r => path.relative(root, r.name || r.testFilePath || '').replace(/\\/g, '/')));
+        for (const file of suites) if (!passed.has(file)) fs.rmSync(suiteFile(context, file), { force: true });
+      },
       /** Une preuve par suite réussie. Lot ayant réécrit une source : aucune preuve. */
       writeSuites(context, suites, report, trace) {
         try {
@@ -310,6 +315,7 @@ function openUnitResume(root, { isValid, derived = [], regenerated = false, env 
           if (isValid(report, batch) && sourcesUntouched() && save('report', batch, { report, ms })) stats.written += 1;
         } catch { /* contrôle impossible : aucune preuve conservée */ }
       },
+      forget(batch) { fs.rmSync(fileFor('report', batch), { force: true }); },
       // Une subdivision n'est pas un succès : elle évite seulement de rejouer un crash natif connu.
       readSplit(batch) {
         const at = load('split', batch)?.at;

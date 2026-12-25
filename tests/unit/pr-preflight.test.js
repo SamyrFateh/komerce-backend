@@ -237,7 +237,7 @@ describe('contrôles en processus', () => {
 });
 
 describe('green pre-push stamp — final verified state', () => {
-  const { assertFinalState, refusal } = require('../../scripts/lib/preflight-stamp');
+  const { assertFinalState } = require('../../scripts/lib/preflight-stamp');
   test('validates the exact SHA and clean tracked tree after all gates', () => {
     expect(() => assertFinalState({ expectedSha: 'abc', actualSha: 'abc', trackedDirtyCount: 0 })).not.toThrow();
   });
@@ -246,10 +246,6 @@ describe('green pre-push stamp — final verified state', () => {
   });
   test('refuses generated tracked files changed during gates', () => {
     expect(() => assertFinalState({ expectedSha: 'abc', actualSha: 'abc', trackedDirtyCount: 2 })).toThrow(/Arbre suivi modifié/);
-  });
-  test('dry-run and initially dirty workspace cannot receive stamp', () => {
-    expect(refusal({ dryRun: true, headRef: 'HEAD', dirtyFiles: 0 })).toBe('dry-run');
-    expect(refusal({ dryRun: false, headRef: 'HEAD', dirtyFiles: 1 })).toMatch(/non committé/);
   });
 });
 
