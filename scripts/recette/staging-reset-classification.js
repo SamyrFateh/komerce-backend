@@ -97,6 +97,12 @@ const ENTRIES = [
   R('economic_risk_watermark_events', 'jalons de risque calcules sur commandes (FK RESTRICT users)', { uncertain: true }),
 
   // ── purge_via_fk : fermeture FK (verifiee contre PostgreSQL par le test d integration) ──
+  V('hub_scan_stations', 'postes Hub : le colis ouvert suit les unites Hub purgees ; recrees par le responsable'),
+  V('hub_station_parcels', 'colis ouverts au poste, enfants FK des unites Hub et des PO purgees'),
+  V('hub_piece_results', 'resultats de controle par piece, enfants FK des PO et etiquettes purgees'),
+  V('hub_piece_reassignments', 'reaffectations de recette, enfants FK des commandes purgees'),
+  V('hub_unit_supplier_aliases', 'alias unitaires, enfants FK des PO et etiquettes purgees'),
+  V('hub_station_scans', 'journal des scans, enfant FK des postes et resultats purges'),
   V('hub_supplier_receipt_checks', 'constats qualité des PO de recette, enfants FK des achats purgeables'),
   V('hub_supplier_receipt_check_lines', 'lignes des constats qualité, enfants FK des constats purgeables'),
   V('hub_supplier_return_attestations', 'preuves de retours fournisseur de recette, enfants FK des lignes de constat purgeables'),
@@ -130,12 +136,6 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   // y compris en full. Un acteur encore reference bloque sa suppression, jamais une purge implicite.
   F('hub_station_settings', 'reglages du responsable Hub ; configuration', true),
   F('hub_sort_lanes', 'voies de tri declarees par le responsable Hub ; configuration', true),
-  F('hub_scan_stations', 'postes agent Hub ; conservation jusqu a revue de retention', true),
-  F('hub_station_parcels', 'colis ouverts au poste ; conservation jusqu a revue de retention', true),
-  F('hub_piece_results', 'resultat de controle par piece, append-only ; conservation jusqu a revue de retention', true),
-  F('hub_piece_reassignments', 'decisions de reaffectation tracees ; conservation jusqu a revue de retention', true),
-  F('hub_unit_supplier_aliases', 'alias unitaires fournisseur ; conservation jusqu a revue de retention', true),
-  F('hub_station_scans', 'journal des scans ; conservation jusqu a revue de retention', true),
   F('hub_task_leases', 'reservations de travail a duree limitee ; conservation jusqu a revue de retention', true),
   F('hub_task_lease_events', 'historique de reservation et reattribution ; conservation jusqu a revue de retention', true),
   F('market_eco_step_validations', 'preuves ECO append-only par marche ; conservation dans tous les modes'),

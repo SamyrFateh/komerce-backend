@@ -15,7 +15,7 @@ Total output lines: 292
 **Responsable : Claude.** Branche `sonnet/v44-hub-scan-first`. Mandat propriétaire du 25/12, maquette V6 et D1–D7 (#5427). Zone réservée : `services/hub-station-*`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 511.
 - **Livré :** trois écrans raccordés aux services V44, identité réservée dès la PO, double scan, onze exceptions, réaffectation décidée par le responsable. Dossier : `docs/recette/hub-scan-first/README.md`.
 - **Preuve locale (technique) :** Chromium et PostgreSQL réels sur KM, CM et CG. Pas de certification staging.
-- **Après déploiement :** au prochain rafraîchissement du schéma, classer les huit nouvelles tables dans `governance/golden-staging-clean-policy.json` (conservées).
+- **Après déploiement :** au prochain rafraîchissement du schéma, classer les huit nouvelles tables dans `governance/golden-staging-clean-policy.json` comme dans `staging-reset-classification.js`.
 - **Prochaine action :** revue de la PR, puis essai physique avec une vraie douchette.
 
 ## Flash des cartes produits sur mobile — 25/12/2026 (Claude)

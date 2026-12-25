@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS public.hub_sort_lanes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL UNIQUE CHECK (code ~ '^VOIE [0-9]{2,3}$'),
   market_id uuid NOT NULL REFERENCES public.markets(id) ON DELETE RESTRICT,
-  relais_id uuid NOT NULL REFERENCES public.relais(id) ON DELETE RESTRICT,
+  relais_id uuid NOT NULL REFERENCES public.relais(id) ON DELETE CASCADE,
   transport_rail text NOT NULL,
   is_active boolean NOT NULL DEFAULT true,
   full_at timestamptz,
