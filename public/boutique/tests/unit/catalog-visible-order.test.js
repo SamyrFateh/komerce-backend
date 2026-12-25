@@ -3,7 +3,7 @@
 /**
  * @test-kind unit
  * @test-runner jest
- * @test-requires jsdom
+ * @test-requires none
  */
 
 const { state } = require('../../js/b-store.js');

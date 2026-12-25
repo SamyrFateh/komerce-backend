@@ -3,7 +3,7 @@
 /**
  * @test-kind unit
  * @test-runner jest
- * @test-requires jsdom
+ * @test-requires none
  */
 
 const { optimizeImgUrl, imageRemoveOnErrorAttr, productImageFallbackAttr, PRODUCT_IMAGE_FALLBACK_URL } = require('../../js/b-utils.js');
