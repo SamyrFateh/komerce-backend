@@ -18182,6 +18182,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "governance/control-admission.json",
+                "resolvedPath": "governance/control-admission.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "governance/proof-signers.json",
                 "resolvedPath": "governance/proof-signers.json",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -18589,11 +18594,6 @@
               {
                 "declared": "scripts/lab/external-mocks/index.js",
                 "resolvedPath": "scripts/lab/external-mocks/index.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": "scripts/lib-local-visual-resume.js",
-                "resolvedPath": "scripts/lib-local-visual-resume.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {

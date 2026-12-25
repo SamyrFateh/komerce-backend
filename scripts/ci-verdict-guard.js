@@ -15,7 +15,7 @@
 const GATES = ['provider_contracts', 'backend', 'unit_coverage', 'migrations', 'from_scratch',
   'dashboard', 'boutique', 'governance', 'metadata'];
 
-function decideVerdict({ runHead, currentHead, results = {}, scope = {}, reuse = {}, rebaseNoImpact = false, unitRepairOnly = false }) {
+function decideVerdict({ runHead, currentHead, results = {}, scope = {}, reuse = {}, rebaseNoImpact = false, unitRepairOnly = false, delegated = [] }) {
   if (!currentHead || !runHead || runHead !== currentHead) {
     return { publish: false, state: 'none', reason: 'stale-run-head-differs-from-current-pr-head' };
   }
@@ -29,6 +29,8 @@ function decideVerdict({ runHead, currentHead, results = {}, scope = {}, reuse =
   if (results.preflight !== 'success' && !(results.preflight === 'skipped' && reuse.preflight === true)) {
     return fail('preflight-missing-or-not-proven');
   }
+  // Controls the preflight left to a sibling job: that job must have really run and passed here.
+  for (const job of delegated) if (results[job] !== 'success') return fail('delegated-control-not-proven:' + job);
   // The Metadata gate reads the live PR body: never reusable, never scope-conditioned.
   if (results.metadata !== 'success') return fail('metadata-gate-missing-or-failed');
   for (const gate of GATES.filter(g => g !== 'metadata')) {

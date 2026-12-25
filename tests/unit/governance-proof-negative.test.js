@@ -49,11 +49,13 @@ describe('en-têtes : rien de jugement n’est inventé', () => {
 });
 
 describe('certification et transport', () => {
-  let head; let entry;
-  const run = () => lp.transport(root, { target: 'HEAD', signersRef: 'HEAD' });
-  const qualify = steps => lp.record(root, { head, base: head, steps, env });
+  let head; let entry; let verdict;
+  const run = over => lp.transport(root, { candidate: head, target: 'HEAD', signersRef: head, verdict: () => verdict, ...over });
+  const qualify = (steps = [{ label: 'x', status: 'PASS' }], base = head) => lp.record(root, { head, base, steps, env });
+  const certify = () => lp.certify(root, { by: 'u', note: 'ok', env });
 
   beforeEach(() => {
+    verdict = true;
     jest.spyOn(console, 'log').mockImplementation(() => {});
     // lsTree hérite de l'environnement réel du processus (GIT_DIR sous hook) : empreinte simulée.
     jest.spyOn(require('../../scripts/ci-input-fingerprint'), 'fingerprintsFromRef').mockReturnValue({ v: 'c', gates: {} });
@@ -62,30 +64,56 @@ describe('certification et transport', () => {
     head = commit('base');
   });
 
-  test('accepté seulement avec preuve et certification signées de l’arbre exact', () => {
-    qualify([{ label: 'x', status: 'PASS' }]);
+  test('accepté seulement avec certification, qualification, verdict GitHub et contenu identique', () => {
+    qualify();
     expect(run()).toMatchObject({ ok: false, qualified: true, certified: false });
-    lp.certify(root, { by: 'u', note: 'ok', env });
-    expect(run()).toMatchObject({ ok: true, identical: true });
+    certify();
+    expect(run()).toMatchObject({ ok: true, content: 'identique', refusals: [] });
+    verdict = false;
+    expect(run()).toMatchObject({ ok: false, admitted: false });
+    verdict = null;
+    expect(run().refusals.join()).toContain('illisible');
   });
 
-  test('certification écrite à la main, preuve altérée ou incomplète : refus', () => {
+  test('certification écrite à la main, preuve altérée, incomplète ou rapide : refus', () => {
     qualify([{ label: 'x', status: 'PENDING' }]);
     const tree = git('rev-parse', 'HEAD^{tree}');
     put(`.git/komerce-proof/certification-${tree}.json`, JSON.stringify({ tree, by: 'x', note: 'x' }));
     expect(run()).toMatchObject({ ok: false, qualified: false, certified: false });
-    qualify([{ label: 'x', status: 'PASS' }]);
+    qualify();
     const file = at('.git', 'komerce-proof', `${head}.json`);
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('PASS', 'SKIP'));
     expect(run().qualified).toBe(false);
+    expect(lp.record(root, { head, base: head, steps: [], level: 'quick', env }).signature).toBeNull();
   });
 
-  test('cible dont l’arbre diffère du candidat : refus', () => {
-    qualify([{ label: 'x', status: 'PASS' }]);
-    lp.certify(root, { by: 'u', note: 'ok', env });
-    put('scripts/a.js', "'use strict';\n// autre\n");
-    commit('autre');
-    expect(lp.transport(root, { candidate: head, target: 'HEAD', signersRef: head })).toMatchObject({ ok: false, identical: false });
+  test('squash : même contenu accepté malgré un autre SHA ; base avancée ou contenu altéré refusés', () => {
+    const base = head;
+    git('checkout', '-qb', 'candidat');
+    put('scripts/b.js', "'use strict';\n");
+    head = commit('candidat');
+    qualify(undefined, base); certify();
+    const squash = parent => { git('checkout', '-q', '--detach', parent); git('merge', '-q', '--squash', 'candidat'); return commit('squash'); };
+    const exact = squash(base);
+    expect(exact).not.toBe(head);
+    expect(run({ target: exact })).toMatchObject({ ok: true, content: 'identique' });
+
+    git('checkout', '-q', '--detach', base);
+    put('docs/autre.md', 'x');
+    const moved = squash(commit('main avance'));
+    const refused = run({ target: moved });
+    expect(refused).toMatchObject({ ok: false, content: 'fusion-fidele-sur-autre-base' });
+    expect(refused.refusals.join()).toContain('jamais qualifié ensemble');
+
+    put('scripts/b.js', '// altéré\n');
+    expect(run({ target: commit('altéré') })).toMatchObject({ ok: false, content: 'different' });
+  });
+
+  test('cible déployée : commit exact exigé, réponse illisible refusée', async () => {
+    const reply = (commit, ok = true) => async () => ({ ok, status: 503, json: async () => ({ commit }) });
+    await expect(lp.deployed('https://x.test', reply(head))).resolves.toBe(head);
+    await expect(lp.deployed('https://x.test', reply('local'))).rejects.toThrow('commit exact');
+    await expect(lp.deployed('https://x.test', reply(head, false))).rejects.toThrow('503');
   });
 });
 
@@ -102,7 +130,7 @@ describe('invalidation de la reprise des gates', () => {
   const lookup = (day = '2026-01-01', baseSha = 'b') => {
     const headSha = git('rev-parse', 'HEAD');
     const resume = q.createResume(q.openResume(root, { derived: ['docs/GEN.md'] }), { baseSha, headSha, reused: [], day });
-    return { resume, hit: () => resume.lookup(step) };
+    return { resume, hit: () => Boolean(resume.lookup(step)) };
   };
 
   test('reprise à l’identique ; refus après source, fichier ignoré, base ou jour différents', () => {
@@ -113,6 +141,10 @@ describe('invalidation de la reprise des gates', () => {
     commit('x');
     settle();
     const first = lookup().resume;
+    first.pass(step, first.begin(step));
+    expect(lookup().hit()).toBe(true);
+    lookup().resume.fail(step); // un échec plus récent retire l'acquis
+    expect(lookup().hit()).toBe(false);
     first.pass(step, first.begin(step));
     expect(lookup().hit()).toBe(true);
     put('docs/GEN.md', 'v2'); // projection régénérée : hors identité

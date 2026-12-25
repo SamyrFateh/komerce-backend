@@ -2776,7 +2776,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2853 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2852 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_

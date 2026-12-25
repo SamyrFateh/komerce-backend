@@ -36,7 +36,7 @@ describe('admission d’une preuve locale', () => {
   const pem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' });
   const signers = [{ publicKey: pair.publicKey.export({ type: 'spki', format: 'pem' }) }];
   const fingerprints = { v: 'c', gates: { preflight: 'f' } };
-  const proof = (over = {}) => ({ v: lp.VERSION, head: 'h', base: 'b', tree: 't', fingerprints,
+  const proof = (over = {}) => ({ v: lp.VERSION, level: 'full', head: 'h', base: 'b', tree: 't', fingerprints,
     env: { platform: 'linux', node: '20.1.0' }, steps: [{ label: 'x', status: 'PASS' }], at: new Date().toISOString(), ...over });
   const ctx = { head: 'h', base: 'b', tree: 't', fingerprints, signers };
   const verdict = (over, c = ctx) => lp.admit(lp.sign(proof(over), pem), c);
@@ -47,6 +47,7 @@ describe('admission d’une preuve locale', () => {
     ['autre-candidat', { head: 'z' }],
     ['autre-candidat', { tree: 'z' }],
     ['autre-base', { base: 'z' }],
+    ['contrat-de-preuve-incompatible', { level: 'quick' }],
     ['preuve-obsolete', { at: '2000-01-01T00:00:00Z' }],
     ['input-fingerprint-changed', { fingerprints: { v: 'c', gates: { preflight: 'z' } } }],
     ['qualification-incomplete', { steps: [{ label: 'x', status: 'PENDING' }] }],
@@ -62,5 +63,6 @@ describe('admission d’une preuve locale', () => {
     expect(lp.parseBlock(block)).toEqual(box);
     expect(lp.parseBlock(block + block)).toBeNull();
     expect(lp.admit(null, ctx).admissible).toBe(false);
+    expect(lp.admit(box, { ...ctx, lastFailure: true }).reason).toBe('echec-github-plus-recent');
   });
 });
