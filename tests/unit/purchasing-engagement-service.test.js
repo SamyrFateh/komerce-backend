@@ -13,6 +13,8 @@ const mockAssertPoLeases=jest.fn().mockResolvedValue(true);
 jest.mock('../../services/hub-task-leases',()=>({...jest.requireActual('../../services/hub-task-leases'),assertPoLeases:(...a)=>mockAssertPoLeases(...a)}));
 const mockOpenShortage = jest.fn().mockResolvedValue({});
 jest.mock('../../services/supplier-shortage-service', () => ({ openSupplierShortage: (...a) => mockOpenShortage(...a) }));
+const mockReserveLabels = jest.fn().mockResolvedValue({ reserved: 1 }); // D1 : écriture réelle prouvée par hub-station-postgres.test.js
+jest.mock('../../services/hub-opaque-labels', () => ({ reservePurchaseOrderLabels: (...a) => mockReserveLabels(...a) }));
 jest.mock('../../services/hub-authorization-service', () => ({ assertCommitmentAuthorized: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../../utils/logger', () => {
   const f = jest.fn(() => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
@@ -249,7 +251,9 @@ describe('submitPurchaseOrder', () => {
         [/SELECT trigger_mode/, { rows: [{ trigger_mode: mode }] }],
       ]);
       db.query.mockImplementation(async (sql) => (/FROM purchase_orders WHERE id/.test(sql) ? { rows: [{ id: PO, status: 'notified' }] } : { rows: [] }));
+      mockReserveLabels.mockClear();
       await engagement.submitPurchaseOrder(PO, { actor: { id: uuid(42) } });
+      expect(mockReserveLabels).toHaveBeenCalledWith(expect.objectContaining({ query: expect.any(Function) }), { purchaseOrderId: PO, actorId: uuid(42) });
       return calls.find((c) => /UPDATE purchase_orders SET status = 'notified'/.test(c.sql));
     };
     const auto = await run('auto');

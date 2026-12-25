@@ -6,6 +6,8 @@
  * @brief CJ grouped submission: exact plan, provider mutation outside SQL transaction, durable evidence before sent, fail-closed paths.
  */
 const assert=require('node:assert/strict');
+const mockReserve=jest.fn(async()=>({reserved:1}));
+jest.mock('../../services/hub-opaque-labels',()=>({reservePurchaseOrderLabels:(...a)=>mockReserve(...a)}));
 const {executeGroupedCj}=require('../../services/purchasing-cj-grouped-execution');
 function fixture(opts={}){
  const po={id:'PO-1',supplier_id:'supplier-1',procurement_hub_ref:'DXB',trigger_mode:'auto',status:'draft'};
@@ -36,7 +38,7 @@ function fixture(opts={}){
 }
 async function runCases(){
  let count=0;
- let f=fixture();let out=await executeGroupedCj(f.plan,f.deps);assert(out.place_order_invoked&&f.committed());assert(f.calls.indexOf('commit')<f.calls.indexOf('provider'));assert(f.calls.indexOf('provider')<f.calls.indexOf('persist'));assert(f.calls.indexOf('persist')<f.calls.indexOf('mark-sent'));count++;console.log('[VERT] CREATE_READBACK_PERSIST_BEFORE_SENT');
+ let f=fixture();let out=await executeGroupedCj(f.plan,f.deps);assert(out.place_order_invoked&&f.committed());assert.equal(JSON.stringify(mockReserve.mock.calls.map(c=>c[1])),'[{"purchaseOrderId":"PO-1","actorId":"actor"}]');assert(f.calls.indexOf('commit')<f.calls.indexOf('provider'));assert(f.calls.indexOf('provider')<f.calls.indexOf('persist'));assert(f.calls.indexOf('persist')<f.calls.indexOf('mark-sent'));count++;console.log('[VERT] CREATE_READBACK_PERSIST_BEFORE_SENT');
  for(const [opt,code] of [[{disabled:true},'CJ_EXECUTION_NOT_AUTHORIZED'],[{busy:true},'CJ_EXECUTION_IN_PROGRESS'],[{noAuth:true},'NO_AUTH'],[{drift:true},'CJ_GROUPED_LINE_CHANGED'],[{existing:true},'CJ_EXECUTION_REVIEW_REQUIRED'],[{blocking:true},'CJ_EXECUTION_REVIEW_REQUIRED']]){f=fixture(opt);await assert.rejects(executeGroupedCj(f.plan,f.deps),e=>e.code===code);assert(!f.calls.includes('provider')&&!f.calls.includes('mark-sent'));count++;console.log('[VERT] '+code);}
  for(const opt of [{boundaryFailure:true},{boundaryFailure:true,ambiguous:true},{wrongVid:true},{persistFailure:true},{noUpdate:true}]){f=fixture(opt);await assert.rejects(executeGroupedCj(f.plan,f.deps));assert(!f.committed());if(opt.ambiguous||opt.wrongVid)assert(f.calls.includes('ambiguity'));if(!opt.noUpdate)assert(!f.calls.includes('mark-sent'));count++;console.log('[VERT] NEGATIVE '+JSON.stringify(opt));}
  assert.equal(count,12);console.log('CJ_GROUPED_CANDIDATE_UNIT_PASS '+count+'/12');

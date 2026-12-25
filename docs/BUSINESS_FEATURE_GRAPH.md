@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 788 | 788 | 0 |
+| backend | 36 | 36 | 792 | 792 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 108 | 108 | 0 |
 
@@ -388,14 +388,14 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - ci: 36
 - middleware: 1
-- migrations: 18
+- migrations: 19
 - docs: 8
 - utils: 3
-- services: 65
-- routes: 19
+- services: 71
+- routes: 20
 - boutique: 2
 - dash: 5
-- tests: 137
+- tests: 140
 - tables owned (lifecycle): 34 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_task_leases`, `hub_task_lease_events`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `hub_scan_labels`, `hub_scan_label_box_scans`, `hub_box_custody_scans`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
 - tables written: 34
 - interfaces exposed: 103
@@ -2776,7 +2776,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2852 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2860 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2938,7 +2938,7 @@ Meta Graph monté : oui.
 | infrastructure | incident-management | static-code | 1 | **OBSERVED_UNDECLARED** |
 | infrastructure | inventory | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | infrastructure | local-stock | static-code | 2 | **OBSERVED_UNDECLARED** |
-| infrastructure | logistics | static-code | 24 | **DECLARED_AND_OBSERVED** |
+| infrastructure | logistics | static-code | 25 | **DECLARED_AND_OBSERVED** |
 | infrastructure | loyalty | static-code | 2 | **OBSERVED_UNDECLARED** |
 | infrastructure | market | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | infrastructure | market-control-plane | static-code | 1 | **OBSERVED_UNDECLARED** |
@@ -2965,7 +2965,7 @@ Meta Graph monté : oui.
 | local-stock | infrastructure | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | local-stock | logistics | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | local-stock | market | data-read | 1 | **DECLARED_AND_OBSERVED** |
-| logistics | auth | static-code | 15 | **DECLARED_AND_OBSERVED** |
+| logistics | auth | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | logistics | auth-identity | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | logistics | business-rules | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | logistics | catalog | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
@@ -2974,15 +2974,15 @@ Meta Graph monté : oui.
 | logistics | documents | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | logistics | economic-engine | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | incident-management | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
-| logistics | infrastructure | static-code | 136 | **DECLARED_AND_OBSERVED** |
+| logistics | infrastructure | static-code | 138 | **DECLARED_AND_OBSERVED** |
 | logistics | local-stock | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | loyalty | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | logistics | market | static-code | 3 | **DECLARED_AND_OBSERVED** |
-| logistics | market-delegation | static-code | 13 | **DECLARED_AND_OBSERVED** |
+| logistics | market-delegation | static-code | 14 | **DECLARED_AND_OBSERVED** |
 | logistics | notifications | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | logistics | orders | static-code, data-read | 64 | **DECLARED_AND_OBSERVED** |
 | logistics | payments | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| logistics | purchasing | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
+| logistics | purchasing | static-code, data-read | 19 | **DECLARED_AND_OBSERVED** |
 | logistics | refunds | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | logistics | sourcing | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | supplier-connectivity | static-code | 2 | **DECLARED_AND_OBSERVED** |
@@ -3132,7 +3132,7 @@ Meta Graph monté : oui.
 | purchasing | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | incident-management | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | purchasing | infrastructure | static-code | 76 | **DECLARED_AND_OBSERVED** |
-| purchasing | logistics | static-code, data-read | 23 | **DECLARED_AND_OBSERVED** |
+| purchasing | logistics | static-code, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | purchasing | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | notifications | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | purchasing | orders | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |

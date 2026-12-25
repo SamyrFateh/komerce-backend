@@ -124,6 +124,7 @@ describeE2E('E2E-HUB-COCKPIT — rôles et parcours HTTP', ({ db }) => {
       await client.query('DELETE FROM hub_physical_units WHERE id = ANY($1::uuid[])', [unitIds]);
       await client.query('DELETE FROM hub_purchase_allocations WHERE market_id = $1', [fx.marketA.id]);
       await client.query('DELETE FROM purchase_order_authorizations WHERE purchase_order_id IN (SELECT id FROM purchase_orders WHERE market_id = $1)', [fx.marketA.id]);
+      await client.query('DELETE FROM hub_scan_labels WHERE market_id = $1', [fx.marketA.id]); // identités réservées dès la PO
       await client.query('DELETE FROM purchase_lines WHERE order_item_id IN (SELECT id FROM order_items WHERE order_id = ANY($1::uuid[]))', [orderIds]);
       await client.query('DELETE FROM purchase_orders WHERE market_id = $1', [fx.marketA.id]);
       const { rows: tables } = await client.query(
