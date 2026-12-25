@@ -13,6 +13,12 @@ test('les suites passent après les contrôles peu coûteux, sans gate perdu', (
     ['Backend code quality', 'Docs history', 'Restore CI projections', 'Related unit tests', 'Tree unchanged (derived artifacts)']);
 });
 
+test('un gate reprenable s’exécute après la restauration des projections', () => {
+  const plan = [step('Boutique selector ownership'), step('Architecture graph refresh'), step('Related unit tests')];
+  expect(q.orderPlan(plan, () => {}, s => /ownership/.test(s.label)).map(s => s.label)).toEqual(
+    ['Architecture graph refresh', 'Restore CI projections', 'Boutique selector ownership', 'Related unit tests']);
+});
+
 test('le mode admin collecte toutes les anomalies et ne lance aucune suite', () => {
   const ran = [];
   const runPlan = ([s]) => { ran.push(s.label); throw new Error(s.label); };

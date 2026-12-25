@@ -54,12 +54,17 @@ function splitBoutiqueFast(plan, root, visualChain, unitStep) {
   return out;
 }
 
-/** Contrôles peu coûteux d'abord ; l'ordre relatif est conservé dans chaque groupe. */
-function orderPlan(plan, restore) {
+/**
+ * Contrôles peu coûteux d'abord ; l'ordre relatif est conservé dans chaque groupe. Les gates
+ * reprenables passent après la restauration : leur preuve exige un arbre identique à HEAD.
+ */
+function orderPlan(plan, restore, resumable = () => false) {
   const body = plan.filter(step => step.label !== LAST);
+  const late = step => HEAVY.test(step.label) || resumable(step);
   return [
-    ...body.filter(step => !HEAVY.test(step.label)),
+    ...body.filter(step => !late(step)),
     { label: 'Restore CI projections', file: '(preflight)', argv: [], fn: restore },
+    ...body.filter(step => resumable(step) && !HEAVY.test(step.label)),
     ...body.filter(step => HEAVY.test(step.label)),
     ...plan.filter(step => step.label === LAST),
   ];
@@ -147,7 +152,7 @@ function runQualification(plan, o) {
     o.journal(step, index, status, ms);
   };
   try {
-    const ordered = orderPlan(splitBoutiqueFast(plan, o.root, o.visualChain, o.boutiqueUnitStep), o.restore);
+    const ordered = orderPlan(splitBoutiqueFast(plan, o.root, o.visualChain, o.boutiqueUnitStep), o.restore, o.gateResumeEligible);
     const engines = openResumes(o.root, o);
     const reused = [];
     const resume = createResume(engines, { ...o, reused });
