@@ -387,9 +387,19 @@ function visualDuplicate(step) {
 }
 
 // F07 pilot: exact commands only, no hydration, network, human or DB gates.
+function boutiqueUnitPilotStep() {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/boutique/package.json'), 'utf8'));
+  if (pkg.scripts['test:unit'] !== 'jest tests/unit --runInBand' ||
+      ['pretest:unit', 'posttest:unit'].some(name => Object.hasOwn(pkg.scripts, name))) {
+    throw new Error('F07: Boutique unit command or lifecycle changed');
+  }
+  return nodeRun('Boutique unit tests (experimental, no cache)',
+    'public/boutique/node_modules/jest/bin/jest.js',
+    ['--config', 'public/boutique/jest.config.js', 'tests/unit', '--runInBand', '--no-cache', '--ci']);
+}
 function gateResumeEligible(step) {
   if (step.fn || step.pendingExit !== undefined) return false;
-  return visualDuplicate(step) || (step.file === process.execPath && [
+  return (step.file === process.execPath && JSON.stringify(step.argv) === JSON.stringify(['public/boutique/node_modules/jest/bin/jest.js', '--config', 'public/boutique/jest.config.js', 'tests/unit', '--runInBand', '--no-cache', '--ci'])) || visualDuplicate(step) || (step.file === process.execPath && [
     ['scripts/boutique-ownership-full-check.js', '--strict'],
     ['public/boutique/scripts/check-selector-ownership.js'],
     ['public/boutique/scripts/check-runtime-css-var-ownership.js'],
@@ -539,7 +549,9 @@ function main() {
   const quick = has('--quick');
   const dryRun = has('--dry-run');
   if (has('--resume-visual-local') && (process.env.CI || headRef !== 'HEAD' || has('--prepare') || dryRun || has('--resume'))) throw new Error('Experimental visual resume requires local HEAD, without other resume or dry-run');
-  const gateOnly = has('--pilot-gates-only');
+  const heavyOnly = has('--pilot-boutique-unit-only');
+  const gateOnly = has('--pilot-gates-only') || heavyOnly;
+  if (heavyOnly && (has('--pilot-gates-only') || quick || !scope.boutique)) throw new Error('F07: incompatible Boutique unit pilot scope');
   const gatePilot = has('--resume-gates-local');
   if (gateOnly && !gatePilot) throw new Error('--pilot-gates-only requires --resume-gates-local');
   if (gatePilot && (process.env.CI || headRef !== 'HEAD' || dryRun || has('--prepare') || has('--resume-visual-local') || has('--deduplicate-local'))) throw new Error('F07 requires local HEAD and no conflicting mode');
@@ -561,8 +573,8 @@ function main() {
     throw new Error('Candidat suivi non propre : committer les sources et projections avant qualification.');
   }
   const fullPlan = buildPlan(scope, baseSha, headSha, { treeSnapshot, quick });
-  const plan = gateOnly ? fullPlan.filter(gateResumeEligible) : fullPlan;
-  if (gateOnly && plan.length !== 6) throw new Error(`F07: expected six eligible gates, found ${plan.length}`);
+  const plan = heavyOnly ? [boutiqueUnitPilotStep()] : gateOnly ? fullPlan.filter(gateResumeEligible) : fullPlan;
+  if (gateOnly && !heavyOnly && plan.length !== 6) throw new Error(`F07: expected six eligible gates, found ${plan.length}`);
   if (!dryRun && !gateOnly) require('./setup-hooks-runner').ensureInstalled();
   const markGreen = () => {
     if (experimental) { console.log('Experimental deduplication: no certification stamp.'); return; }
