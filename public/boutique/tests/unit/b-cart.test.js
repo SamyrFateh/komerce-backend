@@ -563,6 +563,23 @@ describe('b-cart', () => {
       expect(control.querySelector('.k-add-qty').textContent).toBe('5');
     });
 
+    it('ne touche pas au DOM des cartes non concernées, malgré l’indentation du rendu initial', () => {
+      state.cart = [];
+      const control = document.createElement('div');
+      control.className = 'k-card-add';
+      control.dataset.add = '5';
+      document.body.appendChild(control);
+      markAllCartButtons();
+      control.innerHTML = `\n      ${control.innerHTML}\n    `;
+      const observer = new MutationObserver(() => {});
+      observer.observe(control, { subtree: true, childList: true, attributes: true, characterData: true });
+      markAllCartButtons();
+      // jsdom enregistre un classList.toggle sans effet : seules comptent les vraies écritures.
+      const writes = observer.takeRecords().filter((m) => m.attributeName !== 'class');
+      observer.disconnect();
+      expect(writes).toEqual([]);
+    });
+
     it('affiche le stepper − qty + pour un produit dans le panier', () => {
       state.cart = [{ product: { id: 5 }, qty: 4 }];
       const btn = document.createElement('div');
