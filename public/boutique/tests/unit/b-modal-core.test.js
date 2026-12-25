@@ -337,6 +337,18 @@ describe('b-modal-core', () => {
       expect(updateModalNavArrows).toHaveBeenCalledWith(state.filtered, 0);
     });
 
+    it('numérote la fiche selon les cartes affichées dans le rayon', () => {
+      state.products = [makeProduct({ id: 1 }), makeProduct({ id: 2 })];
+      state.filtered = [...state.products];
+      document.body.insertAdjacentHTML('beforeend',
+        '<div id="k-grid"><div class="k-card" data-id="2"></div><div class="k-card" data-id="1"></div></div>');
+      openModal(1);
+      const [list, index] = updateModalNavArrows.mock.calls.at(-1);
+      expect(list.map(p => p.id)).toEqual([2, 1]);
+      expect(index).toBe(1);
+      document.getElementById('k-grid').remove();
+    });
+
     it('modal déjà ouverte → ne repousse pas d\'entrée history au ré-appel', () => {
       dom.modalOverlay.classList.add('open');
       openModal(1);
