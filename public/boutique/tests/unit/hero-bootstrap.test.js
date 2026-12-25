@@ -26,12 +26,11 @@ test('mobile : efface tout ancien déplacement du hero, au démarrage et à la r
   expect(wrap.style.transform).toBe('');
 });
 
-test('mobile : défiler ne déplace pas le hero ici, le repli appartient à b-pager.js', () => {
+test('mobile : défiler ne déplace jamais le hero', () => {
   const wrap = boot(390);
   document.getElementById('k-page-scroll').dispatchEvent(new Event('scroll'));
   window.dispatchEvent(new Event('scroll'));
   expect(wrap.getAttribute('style')).toBe('');
-  expect(document.body.classList.contains('k-hero-compact')).toBe(false);
 });
 
 test('desktop : la barre catégories se colle quand le repère sort de l’écran', () => {

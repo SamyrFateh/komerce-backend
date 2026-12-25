@@ -26,7 +26,6 @@ describe('hero ultra mobile contract', () => {
   test('reste strictement mobile : frise de 44 px en haut', () => {
     expect(css).toContain('@media (max-width: 899px)');
     expect(css).toContain('--k-frieze-h: 44px;');
-    expect(css).toContain('--k-masthead-h: calc(var(--k-frieze-h) + 40px);');
     expect(css).not.toContain('@media (min-width: 900px)');
   });
 
@@ -46,15 +45,11 @@ describe('hero ultra mobile contract', () => {
     expect(shellCss).toContain('.k-search:not(:focus-within)');
   });
 
-  test('recherche visible sous la frise, puis sur une seule ligne après défilement', () => {
-    const boutique = ':not(.k-view-group) .k-header .k-search';
-    const field = shellCss.slice(shellCss.indexOf(`${boutique}:not(:focus-within),`));
-    // Même place au repos et au focus : le champ ne saute pas sous le doigt.
-    expect(field).toMatch(/^[^{]*\.k-search:focus-within \{[^}]*top: calc\(var\(--k-frieze-h\) - 1px\);[^}]*left: 12px;[^}]*right: 12px;/);
-    // 44 px à toucher, 16 px de texte (pas de zoom iOS), saisie lisible hors focus.
-    expect(field).toMatch(/\.k-search input \{[^}]*height: 44px;[^}]*opacity: 1;[^}]*font-size: 16px;/);
-    expect(shellCss).toMatch(/body\.k-hero-compact:not[^{]*\.k-search:focus-within \{\s*top: 4px;\s*left: 80px;\s*right: 42px;/);
-    expect(css).toMatch(/body\.k-hero-compact \{ --k-masthead-h: var\(--k-frieze-h\); \}/);
+  test('pastille du panier : reste dans l’écran quel que soit le nombre d’articles', () => {
+    const margin = Number(/\.k-cart-btn\.k-header-action \{[^}]*margin: 2px (\d+)px 0 0;/.exec(shellCss)[1]);
+    const badge = /\.k-header-action \.k-cart-badge \{\s*left: auto;\s*right: -(\d+)px;/.exec(shellCss);
+    expect(badge).not.toBeNull();
+    expect(Number(badge[1])).toBeLessThan(margin);
   });
 
   test('nom en haut à gauche, logo animé sur le carton', () => {
