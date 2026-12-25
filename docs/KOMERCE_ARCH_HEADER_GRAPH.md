@@ -6,18 +6,18 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 900
+- Scanned code files: 902
 - Files with full headers: 823
-- Files with lite headers: 77
-- Files with any headers: 900
+- Files with lite headers: 79
+- Files with any headers: 902
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2560
-- Edges: 12355
+- Graph nodes: 2563
+- Edges: 12361
 - DB tables: 291
 - Doctrines: 924
-- Impact areas: 216
+- Impact areas: 217
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 112
 - Avertissements db-write / db-write-via en chevauchement: 13
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 141
+- catalog: 143
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -85,7 +85,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - controller: 1
 - cron: 1
 - data-service: 1
-- domain-helper: 1
+- domain-helper: 3
 - domain-logic: 1
 - entrypoint: 1
 - external-adapter: 2
@@ -797,6 +797,8 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/b-withdrawals.js -> owner backend-core (boutique-withdrawals)
 - public/boutique/js/card-config.js -> owner public/boutique/js/b-catalog.js (boutique-card-config)
 - public/boutique/js/cart-product-summary.js -> owner public/boutique/js/b-cart.js (cart-product-summary)
+- public/boutique/js/catalog-search.js -> owner public/boutique/js/b-catalog.js (catalog-search)
+- public/boutique/js/catalog-visible-order.js -> owner public/boutique/js/b-modal-nav.js (catalog-visible-order)
 - public/boutique/js/checkout-desktop-style.js -> owner public/boutique/js/b-checkout.js (checkout-desktop-style-loader)
 - public/boutique/js/discovery-actions.js -> owner public/boutique/js/discovery-actions.js (catalog-discovery-actions)
 - public/boutique/js/discovery-api.js -> owner public/boutique/js/discovery-api.js (boutique-discovery-api)
