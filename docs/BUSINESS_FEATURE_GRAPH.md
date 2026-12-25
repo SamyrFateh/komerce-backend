@@ -396,8 +396,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - boutique: 2
 - dash: 5
 - tests: 140
-- tables owned (lifecycle): 34 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_task_leases`, `hub_task_lease_events`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `hub_scan_labels`, `hub_scan_label_box_scans`, `hub_box_custody_scans`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
-- tables written: 34
+- tables owned (lifecycle): 42 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_task_leases`, `hub_task_lease_events`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `hub_scan_labels`, `hub_station_settings`, `hub_sort_lanes`, `hub_station_parcels`, `hub_scan_stations`, `hub_piece_results`, `hub_unit_supplier_aliases`, `hub_piece_reassignments`, `hub_station_scans`, `hub_scan_label_box_scans`, `hub_box_custody_scans`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
+- tables written: 42
 - interfaces exposed: 103
 - internal APIs: 31
 - dependencies (consumes): 21 — sourcing, supplier-connectivity, customs, documents, incident-management, infrastructure, business-rules, economic-engine, orders, local-stock, auth, dashboard, auth-identity, catalog, notifications, payments, refunds, purchasing, loyalty, market, market-delegation
@@ -841,14 +841,22 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `hub_internal_invoices` | `settlement` | declared-table-owner | settlement | — |
 | `hub_physical_unit_placements` | `logistics` | declared-table-owner | logistics | dashboard, decision-signals |
 | `hub_physical_units` | `logistics` | declared-table-owner | logistics | dashboard |
+| `hub_piece_reassignments` | `logistics` | declared-table-owner | logistics | — |
+| `hub_piece_results` | `logistics` | declared-table-owner | logistics | — |
 | `hub_purchase_allocations` | `logistics` | declared-table-owner | logistics | dashboard, decision-signals, orders |
 | `hub_scan_label_box_scans` | `logistics` | declared-table-owner | logistics | orders |
 | `hub_scan_labels` | `logistics` | declared-table-owner | logistics | orders |
+| `hub_scan_stations` | `logistics` | declared-table-owner | logistics | — |
+| `hub_sort_lanes` | `logistics` | declared-table-owner | logistics | — |
+| `hub_station_parcels` | `logistics` | declared-table-owner | logistics | — |
+| `hub_station_scans` | `logistics` | declared-table-owner | logistics | — |
+| `hub_station_settings` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_receipt_check_lines` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_receipt_checks` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_return_attestations` | `logistics` | declared-table-owner | logistics | — |
 | `hub_task_lease_events` | `logistics` | declared-table-owner | logistics | — |
 | `hub_task_leases` | `logistics` | declared-table-owner | logistics | — |
+| `hub_unit_supplier_aliases` | `logistics` | declared-table-owner | logistics | — |
 | `import_runtime_item_events` | `sourcing` | declared-table-owner | sourcing | — |
 | `import_runtime_runs` | `sourcing` | declared-table-owner | sourcing | catalog, dashboard |
 | `incidents` | `incident-management` | declared-table-owner | incident-management | dashboard, decision-signals, logistics, notifications, orders, payments, platform-ops, refunds |

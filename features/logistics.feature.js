@@ -422,6 +422,14 @@ module.exports = {
       'hub_supplier_return_attestations: RW!',
       'hub_purchase_allocations: RW!',
       'hub_scan_labels: RW!',
+      'hub_station_settings: RW!',
+      'hub_sort_lanes: RW!',
+      'hub_station_parcels: RW!',
+      'hub_scan_stations: RW!',
+      'hub_piece_results: RW!',
+      'hub_unit_supplier_aliases: RW!',
+      'hub_piece_reassignments: RW!',
+      'hub_station_scans: RW!',
       'pickup_client_sessions: R', // exact pickup proof read through existing session owner
       'pickup_client_session_items: R', // collection scan linked through Orders V2 binder
       'order_reference_unit_receipts: R', // physical receipt writes through Orders-owned binder
