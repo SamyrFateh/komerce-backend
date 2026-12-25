@@ -2973,8 +2973,8 @@ body:has(#k-page-scroll.k-pager-active) {
  * @domain        catalog
  * @layer         ui
  * @owner         public/boutique/css/hero.css
- * @purpose       Hero mobile V44 : frise « le trajet » tout en haut ; KOMERCE, loupe, panier et logo animé
- *                (sur le carton) sont superposés, l'en-tête ne consomme plus de hauteur.
+ * @purpose       Hero mobile V44 : frise « le trajet », puis champ de recherche visible. Après le premier
+ *                défilement, une seule ligne : KOMERCE, recherche, panier (body.k-hero-compact).
  * @impact-areas  boutique, hero, mobile, header
  * @version       2026-12
  */
@@ -2982,19 +2982,20 @@ body:has(#k-page-scroll.k-pager-active) {
 /*
  * Image 1560×200 calée sur la hauteur de la frise : --k-frieze-h règle seul la taille
  * de la scène, du tracé et du logo. Onglet Boutique seulement : les autres vues gardent
- * l'en-tête habituel. Slogan masqué sur mobile.
+ * l'en-tête habituel. Slogan masqué sur mobile. --k-masthead-h = frise + recherche ;
+ * b-pager.js pose k-hero-compact et recale la cage du catalogue.
  */
 .k-hero-trail { display: none; }
 
 @media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
-  html { --k-frieze-h: 44px; }
+  html { --k-frieze-h: 44px; --k-masthead-h: calc(var(--k-frieze-h) + 40px); }
 
   html .k-hero,
   html .k-hero .k-hero-inner { padding: 0; }
 
   html .k-hero .k-hero-inner .k-hero-media {
     width: 100%;
-    height: var(--k-frieze-h);
+    height: var(--k-masthead-h);
     margin: 0;
     border-radius: 0;
     box-shadow: none;
@@ -3002,7 +3003,8 @@ body:has(#k-page-scroll.k-pager-active) {
   }
 
   html .k-hero-media .k-hero-figures {
-    inset: 0;
+    inset: 0 0 auto;
+    height: var(--k-frieze-h);
     border-radius: 0;
     background-image: url('/images/komerce-hero-trajet-mobile.webp');
     background-size: auto 100%;
@@ -3015,7 +3017,7 @@ body:has(#k-page-scroll.k-pager-active) {
     left: 50%;
     top: 0;
     width: calc(var(--k-frieze-h) * 7.8);
-    height: 100%;
+    height: var(--k-frieze-h);
     max-width: none;
     transform: translateX(-50%);
     fill: none;
@@ -3036,6 +3038,10 @@ body:has(#k-page-scroll.k-pager-active) {
   html .k-hero-media .k-hero-mini-slogan--premium { display: none; }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) #k-hero-fixed-wrap { top: 0; }
+
+  html body.k-hero-compact { --k-masthead-h: var(--k-frieze-h); }
+  html body.k-hero-compact .k-hero-media .k-hero-figures,
+  html body.k-hero-compact .k-hero-media .k-hero-trail { display: none; }
 }
 
 @keyframes k-hero-trajet { from { stroke-dashoffset: 101; } to { stroke-dashoffset: 0; } }
@@ -3211,7 +3217,7 @@ body:has(#k-page-scroll.k-pager-active) {
 @media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header {
     z-index: 120;
-    height: var(--k-frieze-h);
+    height: var(--k-masthead-h);
     margin: 0;
     padding: 0;
     background: transparent;
@@ -3238,7 +3244,7 @@ body:has(#k-page-scroll.k-pager-active) {
     left: 0;
     top: 0;
     width: 100%;
-    height: 100%;
+    height: var(--k-frieze-h);
     min-width: 0;
     margin: 0;
     transform: none;
@@ -3281,23 +3287,66 @@ body:has(#k-page-scroll.k-pager-active) {
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-signal path,
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-signal circle { stroke-width: 9; filter: none; }
 
-  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:not(:focus-within) {
+  /* Champ de recherche toujours visible, sous la frise ; il ne bouge pas quand on le touche. */
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:not(:focus-within),
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:focus-within {
     position: absolute;
-    right: 40px;
-    left: auto;
-    top: 0;
+    top: calc(var(--k-frieze-h) - 1px);
+    left: 12px;
+    right: 12px;
     flex: none;
-    width: 40px;
-    height: 40px;
+    width: auto;
+    height: 36px;
     margin: 0;
-    background: transparent;
-    border: 0;
+    border-radius: 18px;
+    background: var(--white);
+    border: 1px solid var(--ocean-dark-deep);
     pointer-events: auto;
   }
 
-  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:focus-within {
-    pointer-events: auto;
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search input {
+    position: absolute;
+    inset: -5px 0;
+    width: 100%;
+    height: 44px;
+    padding: 0 12px 0 38px;
+    opacity: 1;
+    background: transparent;
+    color: var(--text);
+    caret-color: auto;
+    cursor: text;
+    font-size: 16px;
+    text-overflow: ellipsis;
   }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search .k-search-icon {
+    left: 13px;
+    transform: translateY(-50%);
+  }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header:has(.k-search:focus-within) .k-header-inner > .k-logo,
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header:has(.k-search:focus-within) .k-header-inner > .k-header-actions {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header:has(.k-search:focus-within) .k-header-inner > .k-header-actions { pointer-events: auto; }
+
+  /* Après le premier défilement : KOMERCE, recherche et panier sur la hauteur de la frise. */
+  body.k-hero-compact:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:not(:focus-within),
+  body.k-hero-compact:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:focus-within {
+    top: 4px;
+    left: 80px;
+    right: 42px;
+  }
+
+  body.k-hero-compact:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search .k-search-dropdown {
+    left: -68px;
+    right: -30px;
+  }
+
+  body.k-hero-compact:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-wordmark { top: 14px; }
+  body.k-hero-compact:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini { display: none; }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-header-actions {
     position: absolute;

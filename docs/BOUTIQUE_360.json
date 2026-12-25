@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T08:25:54.657Z",
+  "generatedAt": "2026-12-25T15:04:01.803Z",
   "summary": {
     "modules": 107,
     "withHeader": 107,
@@ -1581,6 +1581,7 @@
         "b-scroll-owner"
       ],
       "bodyClasses": [
+        "k-hero-compact",
         "k-view-shop",
         "k-view-",
         "cart-open"
@@ -5185,6 +5186,9 @@
       ],
       "k-sg-open": [
         "b-modal-product"
+      ],
+      "k-hero-compact": [
+        "b-nav"
       ],
       "k-view-shop": [
         "b-nav",

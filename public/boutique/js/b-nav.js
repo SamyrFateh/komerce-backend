@@ -158,6 +158,8 @@ export function switchView(tab) {
   // partiellement vivants et perturbent le retour Boutique.
   if (wasShop && tab !== 'shop') {
     destroyMobilePager();
+    // Le grand en-tête (frise + recherche) revient à la prochaine ouverture de la Boutique.
+    document.body.classList.remove('k-hero-compact');
   }
 
   // BUG-05 (historique) — arrêter le polling groupe dès qu'on quitte l'onglet group.

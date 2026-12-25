@@ -14,7 +14,7 @@ Total output lines: 292
 
 **Responsable : GPT (Work)** pour l'intégration locale, puis le transport. Remplace « le duo » (#5890). Mobile seulement, onglet Boutique ; desktop inchangé.
 - **Choix du propriétaire (25/12) :** deux mains sans visages, téléphone et carton, pointillé orange animé une fois ; « KOMERCE » dans sa police d'origine ; logo net sur le carton.
-- **Deux candidats :** `sonnet/v44-hero-trajet-44` et `sonnet/v44-hero-trajet-50`, seule la hauteur diffère (`--k-frieze-h`). Hauteur finale à confirmer par le propriétaire (44 px recommandé).
+- **Trois candidats :** `sonnet/v44-hero-trajet-44` et `-50` (seule `--k-frieze-h` diffère), et `sonnet/v44-hero-trajet-recherche` (recommandé) : recherche visible sous la frise (84 px), puis KOMERCE, recherche et panier sur 44 px après le premier défilement. Choix final au propriétaire.
 - **Prochaine action :** essai local avec catalogue (recherche, panier, défilement, retour depuis un autre onglet), sur un vrai téléphone si possible, puis validation du propriétaire.
 
 ## Assistance métier interactive V44 — 23/12/2026 (Opus)
