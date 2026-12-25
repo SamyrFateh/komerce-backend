@@ -38,7 +38,7 @@ const RESUMABLE = Object.freeze(new Set([
   'Boutique 360 baseline', 'Boutique CSS vars', 'Boutique z-index contract', 'Boutique sticky integrity',
   'Golden CDR parity', 'Migration immutability', 'Schema freshness', 'Schema intent documentation',
   'Schema anti-resurrection', 'Related unit tests', 'Catalog + sourcing certification invariants',
-  'Supplier execution certification invariants', 'Feature invariants — preuve unitaire',
+  'Supplier execution certification invariants', 'Feature invariants — preuve unitaire', 'Boutique unit tests',
 ]));
 // Interrogent le registre npm : le verdict change sans que le dépôt change.
 const NETWORK_SCRIPTS = new Set(['audit:gate']);

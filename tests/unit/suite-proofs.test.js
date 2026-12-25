@@ -4,13 +4,13 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 const { openUnitResume } = require('../../scripts/lib/unit-resume');
 
 // Sous un hook git, GIT_DIR désigne le dépôt réel. Jest isole process.env : les sous-processus doivent le recevoir explicitement.
 for (const key of Object.keys(process.env)) if (/^GIT_/i.test(key)) delete process.env[key];
 
-const RECORDER = path.resolve(__dirname, '../../scripts/lib/input-recorder.js');
 const A = 'tests/unit/a.test.js';
 const B = 'tests/unit/b.test.js';
 let root;
@@ -96,9 +96,10 @@ test('échec, trace absente, preuve altérée, autre configuration, environnemen
   expect(proven({ FEATURE_X: '1' })).toEqual([]);
   const base = at('.git/komerce-unit-resume-v2');
   const files = fs.readdirSync(base).flatMap(d => fs.readdirSync(path.join(base, d)).filter(f => f.startsWith('suite-')).map(f => path.join(base, d, f)));
-  const good = files.map(f => fs.readFileSync(f, 'utf8'));
-  files.forEach((f, i) => fs.writeFileSync(f, good[i].replace('"doubt":null', '"doubt": 0')));
-  files.forEach((f, i) => fs.writeFileSync(f, good[i].replace('"passed"', '"todo"')));
+  const good = files.map(f => fs.readFileSync(f));
+  files.forEach(f => fs.writeFileSync(f, zlib.gzipSync(zlib.gunzipSync(fs.readFileSync(f)).toString().replace('"passed"', '"todo"'))));
+  expect(proven()).toEqual([]);
+  files.forEach(f => fs.writeFileSync(f, 'tronqué'));
   expect(proven()).toEqual([]);
   files.forEach((f, i) => fs.writeFileSync(f, good[i]));
   expect(proven()).toEqual([A, B]);

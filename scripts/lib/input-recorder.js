@@ -47,14 +47,14 @@ if (traceFile) {
     return rel;
   };
 
-  /** L'appelant direct est-il le lanceur Jest ? (un test peut lire le source d'un autre test) */
-  const calledByRunner = () => {
+  /** Le module Jest nommé est-il l'appelant direct ? (un test peut lire le source d'un autre test) */
+  const calledBy = name => {
     const { prepareStackTrace, stackTraceLimit } = Error;
     try {
       Error.prepareStackTrace = (_, sites) => sites;
       Error.stackTraceLimit = 12;
       const caller = new Error().stack.map(s => s.getFileName() || '').find(f => f && f !== __filename && !f.startsWith('node:') && !/[\\/]graceful-fs[\\/]/.test(f));
-      return /[\\/]node_modules[\\/]jest-runner[\\/]/.test(caller || '');
+      return (caller || '').replace(/\\/g, '/').includes(`/node_modules/${name}/`);
     } finally { Error.prepareStackTrace = prepareStackTrace; Error.stackTraceLimit = stackTraceLimit; }
   };
 
@@ -64,7 +64,9 @@ if (traceFile) {
     try { rel = relative(p); } catch { doubt('chemin illisible'); return; }
     if (rel === null) return;
     if (rel === '.git' || rel.startsWith('.git/')) { if (current) doubt('.git'); return; }
-    if (kind === 'content' && suites.has(rel) && calledByRunner()) {
+    // L'inventaire préalable de Jest parcourt tout le dépôt : aucune suite n'en lit le contenu.
+    if (!current && calledBy('jest-haste-map')) return;
+    if (kind === 'content' && suites.has(rel) && calledBy('jest-runner')) {
       current = perSuite.get(rel) || bucket();
       perSuite.set(rel, current);
     }

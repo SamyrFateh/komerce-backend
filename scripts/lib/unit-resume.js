@@ -35,6 +35,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 
 const VERSION = 'komerce-unit-resume-v2';
@@ -254,13 +255,13 @@ function openUnitResume(root, { isValid, derived = [], regenerated = false, env 
     };
     let digest = null;
     const digestOf = inputs => { digest = digest || trackedView(root, env.KOMERCE_PREFLIGHT_RESUME_BASE || ''); return digest(inputs); };
-    const suiteFile = (context, file) => path.join(suiteDir, `suite-${sha(JSON.stringify([context, file]))}.json`);
+    const suiteFile = (context, file) => path.join(suiteDir, `suite-${sha(JSON.stringify([context, file]))}.gz`);
     return {
       stats,
       /** Résultat Jest prouvé d'une suite dont aucune entrée consultée n'a changé, sinon null. */
       readSuite(context, file) {
         try {
-          const box = JSON.parse(fs.readFileSync(suiteFile(context, file), 'utf8'));
+          const box = JSON.parse(zlib.gunzipSync(fs.readFileSync(suiteFile(context, file))));
           const age = Date.now() - box.at;
           if (box.v !== VERSION || box.key !== suiteKey || !(age >= 0 && age <= MAX_AGE_MS)) return null;
           if (box.seal !== sha(JSON.stringify([context, file, box.at, box.inputs, box.digest, box.result]))) return null;
@@ -291,7 +292,7 @@ function openUnitResume(root, { isValid, derived = [], regenerated = false, env 
             const body = { v: VERSION, key: suiteKey, at, inputs, digest: digestOf(inputs), result };
             const target = suiteFile(context, file);
             const tmp = `${target}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-            fs.writeFileSync(tmp, JSON.stringify({ ...body, seal: sha(JSON.stringify([context, file, at, inputs, body.digest, result])) }));
+            fs.writeFileSync(tmp, zlib.gzipSync(JSON.stringify({ ...body, seal: sha(JSON.stringify([context, file, at, inputs, body.digest, result])) })));
             fs.renameSync(tmp, target);
             stats.written += 1;
           }
