@@ -41,6 +41,7 @@
 
 const fs   = require('fs');
 const path = require('path');
+const { writeProjection } = require('./lib/write-projection');
 
 const args = process.argv.slice(2);
 function argVal(flag, def) { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : def; }
@@ -312,6 +313,6 @@ try {
   }
 } catch { /* première génération ou artefact illisible */ }
 
-fs.writeFileSync(OUT, JSON.stringify({ generatedAt, ...semantic }, null, 2));
+writeProjection([OUT, JSON.stringify({ generatedAt, ...semantic }, null, 2)]);
 
 console.log(`route-registry: ${registry.length} route(s) résolue(s) → ${path.relative(ROOT, OUT)}`);

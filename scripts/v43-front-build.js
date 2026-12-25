@@ -97,7 +97,21 @@ const hubBody = hub.body.replace('Référentiel fictif de recette · partenaires
 if (/<header|resetPanel|id="actor"/.test(hubBody)) throw new Error('prototype résiduel dans le corps du Hub');
 const { pruneHub } = require('./lib/v43-hub-prune');
 const hubUnpruned = 'window.V43HubRender=function(INIT){\n' + hub.js + '\n};\n';
-const hubPruned = pruneHub(hubUnpruned);
+// CSP scriptSrcAttr 'none' : les gestionnaires inline de la référence sont bloqués par le navigateur ; ils deviennent une délégation.
+const hubDelegation = `document.addEventListener('change', e => {
+  const el = e.target, kind = el.dataset && el.dataset.v43Change, at = id => document.getElementById(id);
+  if (kind === 'terms') { at('v15DueWrap').hidden = el.value !== 'deferred'; if (el.value !== 'deferred') at('v15PaymentDue').value = ''; }
+  if (kind === 'mismatch') { at('v15Qty').value = el.checked ? 'different' : 'all'; at('v23MismatchNote').hidden = !el.checked; }
+  if (kind === 'method') { at('v24Remote').hidden = el.value === 'direct'; at('v24Direct').hidden = el.value !== 'direct'; }
+});
+`;
+const hubDelegated = [['v15DueWrap', 'terms', 1], ['v23Mismatch', 'mismatch', 1], ['v24Remote', 'method', 2]]
+  .reduce((js, [marker, name, count]) => {
+    const found = js.match(new RegExp(` onchange="[^"]*${marker}[^"]*"`, 'g')) || [];
+    if (found.length !== count) throw new Error('gestionnaire Hub inattendu : ' + marker + ' x' + found.length);
+    return found.reduce((out, handler) => out.replace(handler, ` data-v43-change="${name}"`), js);
+  }, hubUnpruned).replace(/\n\};\n$/, () => '\n' + hubDelegation + '};\n');
+const hubPruned = pruneHub(hubDelegated);
 const hubJs = "'use strict';\n/* Généré par scripts/v43-front-build.js depuis le module Hub embarqué de la référence V43 R1, élagué des mutations et persistances locales (scripts/lib/v43-hub-prune.js, hub/provenance.json). Ne pas éditer à la main. */\n" + hubPruned.code;
 const hubPageBase = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Hub V43</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/hub/hub.css"></head><body>' + hubBody

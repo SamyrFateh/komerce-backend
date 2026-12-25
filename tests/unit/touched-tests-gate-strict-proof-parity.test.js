@@ -92,3 +92,9 @@ describe('touched-tests gate — parité des preuves A/B/C en --strict', () => {
     expect(result.status).toBe(1);
   });
 });
+
+ test('refuses empty and placeholder Tests sections', () => {
+  for (const prBody of ['## Tests', '## Tests\n\n## Quoi\nOther', '## Tests\n<!-- fill here -->', '## Tests\n- TODO']) {
+    expect(runGate({files: ['public/boutique/js/boutique.js'], prBody}).status).toBe(1);
+  }
+});

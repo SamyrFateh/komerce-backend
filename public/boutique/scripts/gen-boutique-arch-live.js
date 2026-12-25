@@ -10,6 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeProjection } = require('../../../scripts/lib/write-projection');
 const { BUNDLES } = require('./css-bundles.js');
 const { CRITICAL_SELECTOR_OWNERSHIP } = require('./critical-selector-ownership.js');
 const { RUNTIME_CSS_VAR_OWNERSHIP } = require('./runtime-css-var-ownership.js');
@@ -345,7 +346,7 @@ function render(snapshot = buildSnapshot()) {
 function writeLiveDoc() {
   const outDir = path.dirname(OUT);
   if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(OUT, render(), 'utf8');
+  writeProjection([OUT, render()]);
   console.log(`  ✓  ${path.relative(ROOT, OUT)} généré (${(fs.statSync(OUT).size / 1024).toFixed(1)} KB)`);
 }
 

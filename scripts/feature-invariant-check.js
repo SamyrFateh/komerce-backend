@@ -9,7 +9,7 @@
  * @criticality   high
  * @inputs        features/*.feature.js (HEAD et base git), jest.unit.config.js, playwright.config.js
  * @outputs       rapport + exit code
- * @depends       jest, features/*.feature.js
+ * @depends       jest, features/*.feature.js, scripts/lib/unit-resume.js
  * @used-by       scripts/map-check.js, scripts/pr-preflight.js, .github/workflows/pr-enforcement.yml, .github/workflows/nightly-e2e-certification.yml
  * @db-read       none
  * @db-txn        none
@@ -50,6 +50,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { openUnitResume } = require('./lib/unit-resume');
+
+// Même configuration, même mode : partagé avec run-staged-related-tests.js.
+const UNIT_CONTEXT = 'backend:jest.unit.config.js';
 
 const ROOT = path.resolve(__dirname, '..');
 const FEAT_DIR = path.join(ROOT, 'features');
@@ -221,73 +225,10 @@ function canSplitNativeBatch(family, platform, batch, result, report) {
     (result.status >>> 0) === 0xC0000409;
 }
 
-// Local opt-in only. Hash actual workspace bytes, including ignored dependencies.
-function resumeFingerprint(root, env = process.env) {
-  const crypto = require('crypto');
-  const hash = crypto.createHash('sha256');
-  const add = value => hash.update(JSON.stringify(value) + '\n');
-  add([process.version, process.platform, process.arch, process.execPath, root]);
-  add(Object.keys(env).sort().map(key => [key, env[key]]));
-  function walk(dir) {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a,b) => a.name.localeCompare(b.name))) {
-      if (entry.name === '.git') continue;
-      const file = path.join(dir, entry.name);
-      add(path.relative(root, file));
-      if (entry.isSymbolicLink()) throw new Error('resume: lien symbolique non couvert');
-      if (entry.isDirectory()) walk(file);
-      else if (entry.isFile()) add(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'));
-      else throw new Error('resume: type de fichier non couvert');
-    }
-  }
-  walk(root);
-  return hash.digest('hex');
-}
-
 function resumeReportValid(report, batch, root) {
   if (!report || report.success !== true || !Array.isArray(report.testResults) || report.testResults.length !== batch.length) return false;
   const names = report.testResults.map(r => path.relative(root, r.name || r.testFilePath || '').replace(/\\/g, '/'));
   return new Set(names).size === batch.length && batch.every(file => names.includes(file)) && report.testResults.every(r => r.status === 'passed' && evaluateFileResult(r).ok);
-}
-
-function openResume(root) {
-  if (process.env.CI || process.env.KOMERCE_PREFLIGHT_RESUME !== '1') return null;
-  try {
-    const git = args => {
-      const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-      if (result.error || result.status !== 0) throw new Error('git resume indisponible');
-      return result.stdout.trim();
-    };
-    if (git(['status', '--porcelain', '--untracked-files=all'])) return null;
-    const identity = () => require('crypto').createHash('sha256').update(JSON.stringify([git(['rev-parse', 'HEAD']), git(['rev-parse', 'HEAD^{tree}']), resumeFingerprint(root)])).digest('hex');
-    const key = identity();
-    const dir = path.join(git(['rev-parse', '--absolute-git-dir']), 'komerce-unit-resume-v1', key);
-    fs.mkdirSync(dir, { recursive: true });
-    const fileFor = batch => path.join(dir, require('crypto').createHash('sha256').update(JSON.stringify(batch)).digest('hex') + '.json');
-    return {
-      read(batch) {
-        try {
-          if (identity() !== key) return null;
-          const report = JSON.parse(fs.readFileSync(fileFor(batch), 'utf8'));
-          return resumeReportValid(report, batch, root) ? report : null;
-        } catch { return null; }
-      },
-      write(batch, report) {
-        if (!resumeReportValid(report, batch, root)) return;
-        let tmp;
-        try {
-          if (identity() !== key) return;
-          const file = fileFor(batch);
-          tmp = file + '.' + require('crypto').randomBytes(12).toString('hex') + '.tmp';
-          fs.writeFileSync(tmp, JSON.stringify(report), { flag: 'wx' });
-          fs.renameSync(tmp, file);
-        } catch { /* cache unavailable: no proof retained */ }
-        finally { if (tmp) try { fs.unlinkSync(tmp); } catch {} }
-      }
-    };
-  } catch (error) {
-    console.log('Resume desactive: ' + error.message);
-    return null;
-  }
 }
 
 function runFamily(family, files, { verbose } = {}) {
@@ -304,17 +245,52 @@ function runFamily(family, files, { verbose } = {}) {
     }]));
   }
 
-  const resume = family === KIND.UNIT ? openResume(ROOT) : null;
+  let resume = family === KIND.UNIT
+    ? openUnitResume(ROOT, {
+      isValid: (report, batch) => resumeReportValid(report, batch, ROOT),
+      derived: require('./pr-preflight').CI_RESTORED_PROJECTIONS,
+    })
+    : null;
+  const reused = [];
   const verdicts = new Map();
   const batchSize = invariantBatchSize();
+  // Une suite déjà prouvée (ici, par les tests liés ou les certifications) n'est pas rejouée.
+  if (resume) {
+    files = files.filter(file => {
+      const proven = resume.readSuite(UNIT_CONTEXT, file);
+      if (!proven || !evaluateFileResult(proven).ok) return true;
+      reused.push([file]);
+      verdicts.set(file, evaluateFileResult(proven));
+      return false;
+    });
+    if (reused.length) console.log(`  [ACQUIS] ${reused.length} suite(s) dont aucune entrée n'a changé, ${files.length} à jouer`);
+  }
 
   const queue = [];
   for (let offset = 0; offset < files.length; offset += batchSize) {
     queue.push(files.slice(offset, offset + batchSize));
   }
   let number = 0;
-  while (queue.length) {
+  while (queue.length || reused.length) {
+    if (!queue.length) {
+      // Fin de parcours : les lots repris ne comptent que si rien n'a bougé depuis l'ouverture.
+      const { stats } = resume;
+      if (resume.stillValid()) {
+        console.log(`  Reprise confirmée : ${stats.reused} suite(s) reprise(s), ${stats.written} preuve(s) ajoutée(s), ~${Math.round(stats.savedMs / 1000)} s économisée(s)`);
+        break;
+      }
+      console.log(`  Reprise invalidée : mutation pendant l'exécution, ${reused.length} suite(s) rejouée(s)`);
+      queue.push(reused.splice(0).flat());
+      resume = null;
+      continue;
+    }
     const batch = queue.shift();
+    const splitAt = resume ? resume.readSplit(batch) : 0;
+    if (splitAt) {
+      queue.unshift(batch.slice(0, splitAt), batch.slice(splitAt));
+      console.log(`  Jest ${family} : subdivision connue ${splitAt}+${batch.length - splitAt}`);
+      continue;
+    }
     number++;
 
     const outFile = path.join(
@@ -348,19 +324,19 @@ function runFamily(family, files, { verbose } = {}) {
     if (!verbose) args.push('--silent');
     args.push('--runTestsByPath', ...targets);
 
-    const cached = resume?.read(batch);
-    const result = cached ? { status: 0 } : spawnSync(process.execPath, args, {
+    const trace = resume?.record(batch);
+    const result = spawnSync(process.execPath, [...(trace?.nodeArgs || []), ...args], {
       cwd,
-      env: process.env,
+      env: { ...process.env, ...trace?.env },
       stdio: 'pipe',
       encoding: 'utf8',
       maxBuffer: 20 * 1024 * 1024,
       timeout: 30 * 60_000
     });
 
-    let report = cached || null;
+    let report = null;
     try {
-      if (!cached) report = JSON.parse(fs.readFileSync(outFile, 'utf8'));
+      report = JSON.parse(fs.readFileSync(outFile, 'utf8'));
     } catch { /* rapport absent ou invalide */ }
 
     try {
@@ -382,13 +358,15 @@ function runFamily(family, files, { verbose } = {}) {
 
     if (canSplitNativeBatch(family, process.platform, batch, result, report)) {
       const middle = Math.ceil(batch.length / 2);
+      resume?.writeSplit(batch, middle);
       queue.unshift(batch.slice(0, middle), batch.slice(middle));
       console.log(`  Jest ${family} lot ${number}: crash natif, subdivision ${middle}+${batch.length-middle}`);
       continue;
     }
 
-    if (cached) console.log(`  [ACQUIS] Jest ${family} lot ${number}`);
-    else if (!result.error && !result.signal && result.status === 0) resume?.write(batch, report);
+    const inputs = trace?.read();
+    if (!result.error && !result.signal && result.status === 0 && resumeReportValid(report, batch, ROOT)) resume?.writeSuites(UNIT_CONTEXT, batch, report, inputs);
+    else if (!result.signal) resume?.dropSuites(UNIT_CONTEXT, batch, report);
 
     // Les suites E2E en sous-processus avaient uniquement le tail stderr.
     // Préserver la cause exacte des assertions ratées depuis le JSON Jest.
@@ -505,5 +483,5 @@ if (require.main === module) process.exit(main());
 
 module.exports = {
   KIND, globToRegExp, loadRunners, classifyTest, coveredByOfficialRunner, collect, evalCard, textualAtBase,
-  staticFindings, ratchetFindings, evaluateFileResult, resumeReportValid, resumeFingerprint, invariantBatchSize, canSplitNativeBatch, parseRunArg, main,
+  staticFindings, ratchetFindings, evaluateFileResult, resumeReportValid, runFamily, invariantBatchSize, canSplitNativeBatch, parseRunArg, main,
 };

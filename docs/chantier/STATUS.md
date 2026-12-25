@@ -10,6 +10,15 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Hero mobile V44 « le duo » — 24/12/2026 (Sonnet, puis GPT)
+
+**Responsable : GPT (Work)** pour l'intégration sur la base locale, puis le transport en staging. Préparé par Sonnet sur la branche `sonnet/v44-hero-duo` (non fusionnée, sans PR). Fil : #5427.
+- **Fait :** frise 80 px en haut (onglet Boutique mobile), loupe à gauche, logo animé sur le carton, panier à droite. Desktop inchangé.
+- **Prochaine action :** intégration locale, vérification avec catalogue (résultats de recherche, panier, défilement, autres onglets), validation du propriétaire, puis staging.
+
+- **Choix du propriétaire (24/12, 23h50), remplace la frise de 80 px décrite ci-dessus :** frise de **50 px** (41 px à 320), image « bannière 3 » en 1170×150 ; « KOMERCE » dans sa police d'origine en haut à gauche ; logo animé sur le carton ; loupe (dans la frise) et avatar panier réduit en haut à droite. Unit 2610/2610 ; recherche ouverte et panier testés sans API.
+
+
 ## Assistance métier interactive V44 — 23/12/2026 (Opus)
 
 **Responsable : Opus.** Mandat propriétaire, lots A1 à A5. Branche `opus/v44-assistant-eco` pour A1.
@@ -324,3 +333,7 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 ## G6 M06 — préparation de fixture (22/11/2026)
 
 **Responsable :** GPT. **Statut :** raccordement partiel au runner canonique proposé en PR; M06 reste bloqué dans le dispatch complet des 46 (`NOT_BOUND` pour la certification de bout en bout); aucun writer staging exécuté. **Base vérifiée :** #5086 (`6b38d28e600174114bd9991a4cc54d7c5c25eb78`), correction M03 conservée; #5127 COMBOX directe fusionnée; #5129 parcours acheteur sur commande fusionné; #5130 capture d’achat manuel multi-vendeur fusionnée; #5132 autorisation interne distincte du paiement fusionnée; #5137 réception Hub physique fusionnée; #5142 composition directe et fermeture COMBOX fusionnées; #5146 remise au transitaire fusionnée. **Contrat de fixture :** KM, produit central Hub MANUAL `KPR-000255`, stock interne nul, vente sur commande et commande acheteur quantité 3. Le formulaire Hub et la capture d’achat conservent les faits et preuves fournis par l’opérateur; engagement indicatif 30 EUR; autorisation égale au total confirmé, sans débit externe. **Chaîne désormais raccordée dans le graphe M06 :** BUYER → RELAY_CASH → HUB_PO → HUB_COMMITMENT → HUB_VENDOR_READINESS → achat manuel → autorisation interne distincte → réception physique → COMBOX directe → remise au transitaire → réception transitaire/suivi/arrivée → douane et transport local → réception relais → retrait client → oracle de disponibilité SAV. Les adaptateurs finaux réutilisent les écrans canoniques avec la quantité réelle M06 (3) et un oracle SAV en lecture seule; le graph ne les certifie pas à lui seul. **Vérification ciblée :** 32 tests unitaires ciblés verts sur plans/liaisons M06 et dispatch 46, syntaxe des adaptateurs et diff check verts. **Limite :** aucun parcours staging de bout en bout joué; M06 demeure `NOT_BOUND` pour le dispatch complet des 46 tant que la preuve Chromium/PostgreSQL de chaque étape n’a pas été exécutée et examinée. Les assertions #5086 M03 restent inchangées.
+
+### Governance Full Auto V44 — finalisation (25/12/2026)
+
+**Responsable :** Opus (développement), propriétaire (visas). **Statut :** #5890 et #5891 fusionnées ; convergence finale sur la branche locale `gpt/v44-governance-convergence-final`, sans push ni PR. **Périmètre :** moteur unique poste / hook / CI, décision d'admission par contrôle (`governance/control-admission.json`), transport et vérification de cible. **Non prouvé :** exécution réelle sur GitHub, comparaison Windows ↔ GitHub, transport réel. **Prochaine action :** qualification Windows, PR, lecture du résumé du job preflight, puis visa `siblingJobs`. Mode opératoire : `docs/ci/GOUVERNANCE_PREUVES_LOCALES.md`.

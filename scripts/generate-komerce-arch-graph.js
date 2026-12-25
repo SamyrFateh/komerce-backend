@@ -14,6 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeProjection } = require('./lib/write-projection');
 const { builtinModules } = require('module');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -503,7 +504,7 @@ function main() {
   };
 
   fs.mkdirSync(DOCS, { recursive: true });
-  fs.writeFileSync(path.join(DOCS, 'komerce-arch-header-graph.json'), JSON.stringify(graph, null, 2) + '\n');
+  writeProjection([path.join(DOCS, 'komerce-arch-header-graph.json'), JSON.stringify(graph, null, 2) + '\n']);
 
   const criticalFiles = nodes
     .filter(n => ['critical', 'high'].includes(n.criticality))
@@ -593,7 +594,7 @@ function main() {
   md.push('When a file starts reading/writing DB tables, update `@db-read`, `@db-write`, and `@db-txn` before regenerating this graph.');
   md.push('');
 
-  fs.writeFileSync(path.join(DOCS, 'KOMERCE_ARCH_HEADER_GRAPH.md'), md.join('\n'));
+  writeProjection([path.join(DOCS, 'KOMERCE_ARCH_HEADER_GRAPH.md'), md.join('\n')]);
 
   console.log(`Generated graph: ${fullNodes.length} full, ${liteNodes.length} lite, ${edges.length} edges, ${filesWithoutHeaders.length} uncovered, ${filesWithMisplacedHeaders.length} misplaced`);
 }

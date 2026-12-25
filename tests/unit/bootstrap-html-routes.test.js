@@ -571,7 +571,9 @@ describe('bootstrap/html-routes', () => {
 
     test('l’accès direct /hub/index.html redirige sans charger l’ancien JavaScript', () => {
       const source = require('fs').readFileSync(require('path').resolve(__dirname, '../../public/hub/index.html'), 'utf8');
-      expect(source).toContain("window.location.replace('/admin/hub')");
+      // La CSP bloque tout script inline : la redirection repose sur le meta refresh.
+      expect(source).toContain('http-equiv="refresh" content="0; url=/admin/hub"');
+      expect(source).not.toMatch(/<script(?![^>]*\bsrc=)/);
       expect(source).not.toContain('/hub/js/hub.js');
     });
   });

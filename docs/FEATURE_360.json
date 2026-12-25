@@ -18159,7 +18159,7 @@
             ]
           },
           "scripts": {
-            "count": 124,
+            "count": 133,
             "files": [
               {
                 "declared": ".claude/settings.json",
@@ -18179,6 +18179,16 @@
               {
                 "declared": "governance/business-graph-warning-semantics.js",
                 "resolvedPath": "governance/business-graph-warning-semantics.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "governance/control-admission.json",
+                "resolvedPath": "governance/control-admission.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "governance/proof-signers.json",
+                "resolvedPath": "governance/proof-signers.json",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -18337,6 +18347,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "scripts/ci-local-proof.js",
+                "resolvedPath": "scripts/ci-local-proof.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "scripts/ci-migrate.js",
                 "resolvedPath": "scripts/ci-migrate.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -18472,6 +18487,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "scripts/gov-headers.js",
+                "resolvedPath": "scripts/gov-headers.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "scripts/gov09-aud10-check.js",
                 "resolvedPath": "scripts/gov09-aud10-check.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -18597,6 +18617,16 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "scripts/lib/input-recorder.js",
+                "resolvedPath": "scripts/lib/input-recorder.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scripts/lib/local-qualification.js",
+                "resolvedPath": "scripts/lib/local-qualification.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "scripts/lib/logic-data-detectors.js",
                 "resolvedPath": "scripts/lib/logic-data-detectors.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -18622,8 +18652,23 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "scripts/lib/projections.js",
+                "resolvedPath": "scripts/lib/projections.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "scripts/lib/security-guard-tokens.js",
                 "resolvedPath": "scripts/lib/security-guard-tokens.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scripts/lib/unit-resume.js",
+                "resolvedPath": "scripts/lib/unit-resume.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scripts/lib/write-projection.js",
+                "resolvedPath": "scripts/lib/write-projection.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19419,7 +19464,7 @@
             ]
           }
         },
-        "totalFiles": 442,
+        "totalFiles": 451,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -28074,7 +28119,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 72
+          "count": 73
         }
       },
       "businessDependencies": [
@@ -29862,7 +29907,7 @@
             ]
           },
           "tests": {
-            "count": 75,
+            "count": 77,
             "files": [
               {
                 "declared": "tests/e2e-api/customer-to-customer.golden.e2e.test.js",
@@ -29987,6 +30032,16 @@
               {
                 "declared": "tests/unit/g6-hub-recipe-closure.test.js",
                 "resolvedPath": "tests/unit/g6-hub-recipe-closure.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/guided-journey-facts-service.test.js",
+                "resolvedPath": "tests/unit/guided-journey-facts-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/guided-journey-route.test.js",
+                "resolvedPath": "tests/unit/guided-journey-route.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -30252,7 +30307,7 @@
             ]
           }
         },
-        "totalFiles": 142,
+        "totalFiles": 144,
         "boutiqueManifest": "orders-client",
         "boutiqueFiles": {
           "count": 20,

@@ -19,7 +19,7 @@ Principe : on optimise la production des preuves, jamais les exigences. Toute in
 | — migrations / from_scratch / boutique / provider | `:467-757` | selon scope | skipped sur ce run |
 | — Required verdict | `:865` | `if: always()` | 4 s, publie le statut `Required verdict` |
 | ~12 workflows `pull_request` à filtre `paths` | `hub-domain-chromium`, `g6-ergonomie-ux1/2/3`, `g6-cleanup-hub/po-offline`, `g2-hub-po`, `catalog-*`, `international-journey`, `boutique-greeting-cart` | filtre de chemins évalué sur **tout le diff de la PR** | voir C3/C4 ; **non requis** (seul `Required verdict` l'est : ruleset `rules/branches/main`) |
-| Préflight local | `scripts/pr-preflight.js` `--quick`, tampon `scripts/hooks/pre-push` | avant push | quick omet les suites larges (`:238`, `:309-316`) |
+| Préflight local | `scripts/pr-preflight.js` `--quick`, preuve reconnue par `scripts/hooks/pre-push` | avant push | quick omet les suites larges (`:238`, `:309-316`) |
 | Staging-op / certifs | ~150 workflows `staging-*`, `g13-*`, `cj-*`, `hub-v1-*`… | issue / dispatch | hors périmètre PR ; non mesurés ici |
 
 Protections de branche : inchangées et non touchées (ruleset : un seul contexte requis, `Required verdict`).
