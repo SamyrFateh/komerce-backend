@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2560,
-    "edges": 12355,
+    "edges": 12357,
     "dbTables": 291,
     "doctrines": 924,
     "impactAreas": 216,
@@ -10247,7 +10247,9 @@
         "bootstrap/api-routes.js"
       ],
       "dbRead": [
-        "markets"
+        "markets",
+        "hub_scan_stations",
+        "hub_piece_results"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -45316,6 +45318,16 @@
       "table": "parcel_events"
     },
     {
+      "id": "db:hub_scan_stations",
+      "type": "db-table",
+      "table": "hub_scan_stations"
+    },
+    {
+      "id": "db:hub_piece_results",
+      "type": "db-table",
+      "table": "hub_piece_results"
+    },
+    {
       "id": "db:supplier_oauth_connections",
       "type": "db-table",
       "table": "supplier_oauth_connections"
@@ -45906,19 +45918,9 @@
       "table": "order_delivery_waves"
     },
     {
-      "id": "db:hub_scan_stations",
-      "type": "db-table",
-      "table": "hub_scan_stations"
-    },
-    {
       "id": "db:hub_station_parcels",
       "type": "db-table",
       "table": "hub_station_parcels"
-    },
-    {
-      "id": "db:hub_piece_results",
-      "type": "db-table",
-      "table": "hub_piece_results"
     },
     {
       "id": "db:hub_station_settings",
@@ -69761,6 +69763,18 @@
       "to": "db:markets",
       "type": "db-read",
       "label": "markets"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "db:hub_scan_stations",
+      "type": "db-read",
+      "label": "hub_scan_stations"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "db:hub_piece_results",
+      "type": "db-read",
+      "label": "hub_piece_results"
     },
     {
       "from": "routes/hub-station.js",
@@ -138570,7 +138584,9 @@
       ],
       "ownedFiles": [],
       "dbRead": [
-        "markets"
+        "markets",
+        "hub_scan_stations",
+        "hub_piece_results"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -138583,6 +138599,8 @@
       ],
       "mustCheck": [
         "bootstrap/api-routes.js",
+        "db:hub_piece_results",
+        "db:hub_scan_stations",
         "db:markets",
         "doctrine:server_derived_market_scope ; kanban_projection_only",
         "impact:dashboard",
