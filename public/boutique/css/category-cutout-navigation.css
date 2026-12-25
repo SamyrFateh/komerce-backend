@@ -222,7 +222,8 @@
     display: block;
     width: 54px;
     height: 3px;
-    margin: 4px auto 5px;
+    /* Remonte dans le bas vide des vignettes, qui gardent leurs 56 px à toucher. */
+    margin: -7px auto 2px;
     border-radius: 999px;
     background: var(--green-alpha-14);
     pointer-events: none;

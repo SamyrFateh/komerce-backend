@@ -62,6 +62,8 @@ describe('Komerce Shelf category navigation contract', () => {
     expect(mobile).toContain('color: var(--catalog-nav-strong);');
     expect(mobileBlock).toMatch(/padding:\s*2px 6px 3px/);
     expect(mobileBlock).toMatch(/margin-top:\s*1px/);
+    // L'indicateur occupe le bas vide des vignettes : pas de bande blanche avant les produits.
+    expect(mobileBlock).toMatch(/\.k-category-scroll-cue:not\(\[hidden\]\)\s*\{[^}]*margin:\s*-7px auto 2px/);
     expect(mobileBlock).toMatch(/font-size:\s*9\.5px/);
     expect(mobileBlock).toMatch(/background:\s*var\(--white\)/);
   });

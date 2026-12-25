@@ -52,8 +52,8 @@ describe('hero ultra mobile contract', () => {
     expect(Number(badge[1])).toBeLessThan(margin);
   });
 
-  test('nom en haut à gauche, logo animé sur le carton', () => {
-    expect(shellCss).toMatch(/\.k-logo-wordmark \{[^}]*left: 6px;[^}]*top: 6px;/);
+  test('nom à gauche dans l’axe de la loupe, logo animé sur le carton', () => {
+    expect(shellCss).toMatch(/\.k-logo-wordmark \{[^}]*left: 10px;[^}]*top: 20px;[^}]*translateY\(-50%\);[^}]*font-size: clamp\(12px, 3\.9vw, 15px\);/);
     expect(shellCss).toMatch(/\.k-logo-mini \{[^}]*left: calc\(50% \+ var\(--k-frieze-h\) \* \.8003\);[^}]*top: 42\.6%;/);
   });
 

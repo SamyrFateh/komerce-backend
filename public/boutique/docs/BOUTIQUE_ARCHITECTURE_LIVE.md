@@ -17,7 +17,7 @@
 | `boutique-desktop.css` | 1324 | desktop.css |
 | `cart.css` | 2427 | components.css |
 | `categories.css` | 983 | components.css |
-| `category-cutout-navigation.css` | 511 | components.css |
+| `category-cutout-navigation.css` | 512 | components.css |
 | `category-cutout-navigation-desktop.css` | 649 | desktop.css |
 | `checkout-desktop-v2.css` | 83 | checkout-desktop-v2.css |
 | `checkout-vertical-rail.css` | 1798 | components.css |
@@ -34,7 +34,7 @@
 | `mobile-cart-convergence.css` | 109 | components.css |
 | `mobile-catalog-convergence.css` | 83 | components.css |
 | `mobile-money.css` | 97 | components.css |
-| `mobile-shell-convergence.css` | 286 | base.css |
+| `mobile-shell-convergence.css` | 289 | base.css |
 | `modal-cart-sku-guard.css` | 20 | components.css |
 | `modal-desktop-density.css` | 50 | components.css |
 | `modal-enriched-content.css` | 223 | components.css |
@@ -68,10 +68,10 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=278
+ 1. /boutique/css/dist/base.css?v=279
  2. /boutique/css/dist/critical-home.css?v=5
- 3. /boutique/css/dist/components.css?v=692
- 4. /boutique/css/dist/components.css?v=692
+ 3. /boutique/css/dist/components.css?v=693
+ 4. /boutique/css/dist/components.css?v=693
  5. /boutique/css/dist/desktop.css?v=158
 ```
 
