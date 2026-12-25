@@ -507,7 +507,12 @@ function main() {
   const admin = has('--admin');
   // --qualify et --resume restent acceptés : sur HEAD local, c'est désormais le seul comportement.
   if ((has('--qualify') || admin) && (!local || quick || has('--prepare'))) throw new Error('--qualify et --admin : HEAD local seulement, sans autre mode');
-  if (local) qualification.useUtf8Console();
+  if (local) {
+    // npm nomme la commande lancée dans l'environnement : gov:qualify et pr:preflight doivent partager leurs acquis.
+    // Retirées, et non ignorées : aucun contrôle ne peut donc en dépendre.
+    for (const name of Object.keys(process.env)) if (/^npm_(?!config_)/i.test(name) || name === 'INIT_CWD') delete process.env[name];
+    qualification.useUtf8Console();
+  }
   const prepare = () => {
     const derived = prepareProjections();
     if (!derived.length) return;
