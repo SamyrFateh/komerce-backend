@@ -132,15 +132,11 @@
 
 
 /* ══════════════════════════════════════════════════════════════════
-   11. UTILITIES — Focus visible & tap-highlight (source unique)
+   11. UTILITIES — Focus visible (tap-highlight des cartes → products.css)
    PALETTE-FIX-01 : outline ocean au lieu de vert foncé hardcodé.
    Note : .k-modal tap-highlight + focus → migré vers modal.css (S4.5)
    ══════════════════════════════════════════════════════════════════ */
 @media (min-width: 900px) {
-
-  .k-card, .k-card * {
-    -webkit-tap-highlight-color: transparent;
-  }
 
   .k-card:focus,           .k-card:focus-visible,
   .k-card-img-wrap:focus,  .k-card-img-wrap:focus-visible {

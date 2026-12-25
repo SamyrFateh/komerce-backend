@@ -10,6 +10,14 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Flash des cartes produits sur mobile — 25/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `sonnet/v44-cartes-sans-flash`. Mandat propriétaire du 25/12, correctif ciblé.
+- **Cause prouvée (geste filmé) :** halo tactile du navigateur. La carte est cliquable, donc Android peignait tout son rectangle à chaque « + ». Le halo n'était neutralisé qu'à partir de 900 px. Ni reconstruction, ni image rechargée, ni déplacement.
+- **Correctif :** halo neutralisé sur la carte à toutes les tailles ; la carte ne se réduit plus quand on appuie sur un de ses boutons ; un ajout n'écrit plus dans les contrôles des autres cartes.
+- **Preuve locale (technique) :** écart nul sur toutes les images filmées ; 6 appuis = quantité 6 et badge 6, fiche jamais ouverte, positions stables, sur KM, CM, CG.
+- **Prochaine action :** déploiement staging, puis essai du propriétaire sur Android et iPhone réels. Retour arrière : `c925878f8`, aucune migration.
+
 ## Hero canonique V44 « le trajet » — 25/12/2026 (Claude)
 
 **Responsable : Claude.** Branche `sonnet/v44-hero-canonique`. Mandat propriétaire du 25/12 : hero mobile validé sur téléphone réel (staging, `b1eb8855a`, #5896), à généraliser à tous les marchés, mobile et desktop.
@@ -19,7 +27,7 @@ Total output lines: 292
 - **Desktop :** même scène, slogan et boutons conservés ; logo du carton repris de l'en-tête sans copie. Nom « Komerce » identique dans tous les onglets mobiles.
 - **Preuve locale (technique) :** KM, CM, CG et un marché fictif identiques au pixel à 360, 900, 1200, 1440 et 1920 px ; catalogue, recherche, panier et onglets joués avec données simulées.
 - **Reste hors lot :** image de partage social (`og:image`), encore avec personnages, commune à tous les marchés ; champs admin « Accroche pays » et « Livraison », désormais sans effet sur le Hero.
-- **Prochaine action :** déploiement staging, contrôle KM, CM, CG mobile et desktop, puis clôture. Retour arrière : `b1eb8855a`, aucune migration.
+- **Clos :** #5897 déployée (`c925878f8`). Staging réel : hero identique au pixel entre KM, CM et CG à 360 et 1440 px, catalogues et devises corrects. Retour arrière : `b1eb8855a`, aucune migration.
 
 ## Assistance métier interactive V44 — 23/12/2026 (Opus)
 

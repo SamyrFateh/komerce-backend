@@ -1552,7 +1552,15 @@ html.k-mobile-premium-v1 .k-chip-label {
   position: relative;
 }
 
-.k-card:active {
+/* Android et iOS peignent un halo sur le plus grand parent cliquable : toucher « + »
+   faisait donc clignoter la carte entière. Les boutons gardent leur propre retour. */
+.k-card,
+.k-card * {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* La carte ne réagit qu'à son propre appui, pas à celui de « + », « − » ou du cœur. */
+.k-card:active:not(:has(.k-card-add:active, .k-card-fav:active)) {
   transform: scale(.98);
 }
 

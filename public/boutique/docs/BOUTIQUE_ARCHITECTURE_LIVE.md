@@ -14,7 +14,7 @@
 
 | Fichier | Lignes | Bundle(s) |
 |---|---:|---|
-| `boutique-desktop.css` | 1324 | desktop.css |
+| `boutique-desktop.css` | 1320 | desktop.css |
 | `cart.css` | 2427 | components.css |
 | `categories.css` | 983 | components.css |
 | `category-cutout-navigation.css` | 512 | components.css |
@@ -51,7 +51,7 @@
 | `on-demand.css` | 65 | components.css |
 | `paypal.css` | 102 | components.css |
 | `product-image-loading.css` | 64 | components.css |
-| `products.css` | 1027 | components.css |
+| `products.css` | 1035 | components.css |
 | `reset.css` | 85 | base.css |
 | `responsive-desktop-matrix.css` | 143 | desktop.css |
 | `service-detail.css` | 392 | service-detail.css |
@@ -70,9 +70,9 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=286
  2. /boutique/css/dist/critical-home.css?v=5
- 3. /boutique/css/dist/components.css?v=694
- 4. /boutique/css/dist/components.css?v=694
- 5. /boutique/css/dist/desktop.css?v=158
+ 3. /boutique/css/dist/components.css?v=695
+ 4. /boutique/css/dist/components.css?v=695
+ 5. /boutique/css/dist/desktop.css?v=159
 ```
 
 ## 3. Cartographie des sélecteurs critiques
@@ -86,9 +86,9 @@ Cascade réelle des bundles livrés :
 | `.k-subchip` ⚠️ | `boutique-desktop.css` (19/12)<br>`categories.css` (6/0) |
 | `.k-grid` ⚠️ | `cart.css` (2/0)<br>`layout.css` (0/1)<br>`products.css` (11/2)<br>`responsive-desktop-matrix.css` (0/2) |
 | `.k-sec-grid` ⚠️ | `categories.css` (1/0)<br>`products.css` (3/2)<br>`responsive-desktop-matrix.css` (0/2) |
-| `.k-card` ⚠️ | `boutique-desktop.css` (0/2)<br>`categories.css` (9/0)<br>`products.css` (8/16) |
+| `.k-card` ⚠️ | `boutique-desktop.css` (0/1)<br>`categories.css` (9/0)<br>`products.css` (9/16) |
 | `.k-card-add` ⚠️ | `cart.css` (0/2)<br>`products.css` (14/3) |
-| `.k-card-fav` ⚠️ | `cart.css` (0/1)<br>`products.css` (5/3) |
+| `.k-card-fav` ⚠️ | `cart.css` (0/1)<br>`products.css` (6/3) |
 | `.k-side-cart` ⚠️ | `boutique-desktop.css` (0/6)<br>`layout.css` (2/0)<br>`responsive-desktop-matrix.css` (0/2) |
 | `#k-desktop-catalog-wrap` | `layout.css` (1/6) |
 | `.k-header` ⚠️ | `layout.css` (9/7)<br>`mobile-shell-convergence.css` (27/0) |

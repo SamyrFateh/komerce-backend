@@ -472,7 +472,8 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
 
       control.classList.toggle('in-cart', canAdjust);
       control.classList.toggle('has-multiple-lines', hasMultipleLines);
-      control.dataset.cartLines = String(summary.lineCount);
+      const lines = String(summary.lineCount);
+      if (control.dataset.cartLines !== lines) control.dataset.cartLines = lines;
       const html = renderAddControl(pid, summary, safeName, 'grid');
       // Preserve the actual touch targets while only the quantity changes.
       const next = document.createElement('template');
@@ -485,9 +486,10 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
           control.lastElementChild.isEqualNode(expected.lastElementChild)) {
         if (qty.textContent !== nextQty.textContent) qty.textContent = nextQty.textContent;
       } else if (control.innerHTML !== html) {
-        // Compare parsed DOM, not HTML serialization (attribute escaping).
-        if (control.childNodes.length !== expected.childNodes.length ||
-            !Array.from(control.childNodes).every((node, i) => node.isEqualNode(expected.childNodes[i]))) {
+        // Compare parsed elements, not HTML serialization (attribute escaping) nor the
+        // indentation of the initial render: untouched cards must not be rebuilt.
+        if (control.children.length !== expected.children.length ||
+            !Array.from(control.children).every((node, i) => node.isEqualNode(expected.children[i]))) {
           control.innerHTML = html;
         }
       }
