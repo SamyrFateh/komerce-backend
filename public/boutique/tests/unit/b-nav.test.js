@@ -311,6 +311,27 @@ describe('switchView', () => {
     expect(scrollPageToTop).toHaveBeenCalledWith('auto');
   });
 
+  test('toucher Komerce en boutique -> remonte sans reconstruire le catalogue', () => {
+    mountViews();
+    const grid = document.createElement('div');
+    grid.id = 'k-grid';
+    grid.innerHTML = '<div class="k-cat-section"><div class="k-card"></div></div>';
+    document.body.appendChild(grid);
+    const page = grid.firstChild;
+    page.scrollTop = 900; // page de catégorie défilée (scroller réel sur mobile)
+    page.scrollTo = jest.fn();
+    document.body.classList.add('k-view-shop');
+    global.requestAnimationFrame = (fn) => { fn(); return 1; };
+    renderGrid.mockClear();
+    switchView('shop');
+    expect(renderGrid).not.toHaveBeenCalled();
+    expect(scrollPageToTop).toHaveBeenCalledWith('smooth');
+    expect(page.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    grid.innerHTML = '';
+    switchView('shop');
+    expect(renderGrid).toHaveBeenCalled(); // catalogue vide : il est bien construit
+  });
+
   test('onglet non-shop -> scrollPageToTop("smooth") direct (pas de rAF)', () => {
     mountViews();
     switchView('track');

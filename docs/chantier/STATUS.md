@@ -10,14 +10,33 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
-## Hero mobile V44 « le duo » — 24/12/2026 (Sonnet, puis GPT)
+## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
 
-**Responsable : GPT (Work)** pour l'intégration sur la base locale, puis le transport en staging. Préparé par Sonnet sur la branche `sonnet/v44-hero-duo` (non fusionnée, sans PR). Fil : #5427.
-- **Fait :** frise 80 px en haut (onglet Boutique mobile), loupe à gauche, logo animé sur le carton, panier à droite. Desktop inchangé.
-- **Prochaine action :** intégration locale, vérification avec catalogue (résultats de recherche, panier, défilement, autres onglets), validation du propriétaire, puis staging.
+**Responsable : Claude.** Branche `sonnet/v44-hub-scan-first`. Mandat propriétaire du 25/12, maquette V6 et D1–D7 (#5427). Zone réservée : `services/hub-station-*`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 511.
+- **Livré :** trois écrans raccordés aux services V44, identité réservée dès la PO, double scan, onze exceptions, réaffectation décidée par le responsable. Dossier : `docs/recette/hub-scan-first/README.md`.
+- **Preuve locale (technique) :** Chromium et PostgreSQL réels sur KM, CM et CG. Pas de certification staging.
+- **Après déploiement :** au prochain rafraîchissement du schéma, classer les huit nouvelles tables dans `governance/golden-staging-clean-policy.json` comme dans `staging-reset-classification.js`.
+- **Prochaine action :** revue de la PR, puis essai physique avec une vraie douchette.
 
-- **Choix du propriétaire (24/12, 23h50), remplace la frise de 80 px décrite ci-dessus :** frise de **50 px** (41 px à 320), image « bannière 3 » en 1170×150 ; « KOMERCE » dans sa police d'origine en haut à gauche ; logo animé sur le carton ; loupe (dans la frise) et avatar panier réduit en haut à droite. Unit 2610/2610 ; recherche ouverte et panier testés sans API.
+## Flash des cartes produits sur mobile — 25/12/2026 (Claude)
 
+**Responsable : Claude.** Branche `sonnet/v44-cartes-sans-flash`. Mandat propriétaire du 25/12, correctif ciblé.
+- **Cause prouvée (geste filmé) :** halo tactile du navigateur. La carte est cliquable, donc Android peignait tout son rectangle à chaque « + ». Le halo n'était neutralisé qu'à partir de 900 px. Ni reconstruction, ni image rechargée, ni déplacement.
+- **Correctif :** halo neutralisé sur la carte à toutes les tailles ; la carte ne se réduit plus quand on appuie sur un de ses boutons ; un ajout n'écrit plus dans les contrôles des autres cartes.
+- **Preuve locale (technique) :** écart nul sur toutes les images filmées ; 6 appuis = quantité 6 et badge 6, fiche jamais ouverte, positions stables, sur KM, CM, CG.
+- **Complément (retour propriétaire) :** toucher « Komerce » teintait tout le bandeau (halo sur le lien) et reconstruisait le catalogue dans un autre ordre. Halo retiré pour toute la boutique (`html`, propriété héritée) ; déjà en boutique, « Komerce » et l'onglet Boutique remontent en haut sans rien reconstruire.
+- **Prochaine action :** déploiement staging, puis essai du propriétaire sur Android et iPhone réels. Retour arrière : `c925878f8`, aucune migration.
+
+## Hero canonique V44 « le trajet » — 25/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `sonnet/v44-hero-canonique`. Mandat propriétaire du 25/12 : hero mobile validé sur téléphone réel (staging, `b1eb8855a`, #5896), à généraliser à tous les marchés, mobile et desktop.
+- **Règle :** un seul Hero, un seul visuel (`komerce-hero-trajet-mobile.webp`), une seule charte (`--hero-band`, `--hero-accent`, `--hero-stripe`). Aucune variante par pays ; un test l'interdit. Un marché futur n'a rien à ajouter.
+- **Retiré :** couleurs et liserés de drapeaux (KM, CM, CG, DJ, YT), badge et sous-titre par pays du desktop, personnages, six images devenues inutiles.
+- **Liseré commun :** vert et orange Komerce ; l'ancien liseré vu à l'essai reprenait le drapeau comorien.
+- **Desktop :** même scène, slogan et boutons conservés ; logo du carton repris de l'en-tête sans copie. Nom « Komerce » identique dans tous les onglets mobiles.
+- **Preuve locale (technique) :** KM, CM, CG et un marché fictif identiques au pixel à 360, 900, 1200, 1440 et 1920 px ; catalogue, recherche, panier et onglets joués avec données simulées.
+- **Reste hors lot :** image de partage social (`og:image`), encore avec personnages, commune à tous les marchés ; champs admin « Accroche pays » et « Livraison », désormais sans effet sur le Hero.
+- **Clos :** #5897 déployée (`c925878f8`). Staging réel : hero identique au pixel entre KM, CM et CG à 360 et 1440 px, catalogues et devises corrects. Retour arrière : `b1eb8855a`, aucune migration.
 
 ## Assistance métier interactive V44 — 23/12/2026 (Opus)
 

@@ -13,7 +13,7 @@ const shellCssPath = path.resolve(__dirname, '../../css/mobile-shell-convergence
 const heroCssPath = path.resolve(__dirname, '../../css/hero.css');
 const layoutCssPath = path.resolve(__dirname, '../../css/layout.css');
 const heroBootstrapPath = path.resolve(__dirname, '../../js/hero-bootstrap.js');
-const artPath = path.resolve(__dirname, '../../../images/komerce-hero-duo-mobile.webp');
+const artPath = path.resolve(__dirname, '../../../images/komerce-hero-trajet-mobile.webp');
 const indexPath = path.resolve(__dirname, '../../index.html');
 const css = fs.readFileSync(cssPath, 'utf8');
 const shellCss = fs.readFileSync(shellCssPath, 'utf8');
@@ -23,17 +23,20 @@ const heroBootstrap = fs.readFileSync(heroBootstrapPath, 'utf8');
 const indexHtml = fs.readFileSync(indexPath, 'utf8');
 
 describe('hero ultra mobile contract', () => {
-  test('reste strictement mobile : frise de 50 px en haut', () => {
+  test('reste strictement mobile : frise de 44 px en haut', () => {
     expect(css).toContain('@media (max-width: 899px)');
-    expect(css).toContain('--k-frieze-h: min(50px, 12.8205vw);');
+    expect(css).toContain('--k-frieze-h: 44px;');
     expect(css).not.toContain('@media (min-width: 900px)');
   });
 
   test('frise entière : ni zoom ni fondu', () => {
-    expect(css).toContain("background-image: url('/images/komerce-hero-duo-mobile.webp');");
-    expect(css).toContain('background-size: contain;');
+    // Image déclarée une seule fois, dans hero.css, pour mobile et desktop.
+    expect(heroCss).toContain("url('/images/komerce-hero-trajet-mobile.webp') center / auto 100% no-repeat;");
+    expect(css).not.toContain('url(');
     expect(css).not.toContain('background-size: cover;');
     expect(css).not.toContain('mask-image');
+    // Les zones à toucher de 40 px restent dans la frise : loupe et panier ne débordent pas.
+    expect(Number(/--k-frieze-h: (\d+)px/.exec(css)[1])).toBeGreaterThanOrEqual(44);
   });
 
   test('en-tête superposé hors des autres onglets, recherche au focus préservée', () => {
@@ -43,13 +46,49 @@ describe('hero ultra mobile contract', () => {
     expect(shellCss).toContain('.k-search:not(:focus-within)');
   });
 
-  test('nom en haut à gauche, logo animé sur le carton', () => {
-    expect(shellCss).toMatch(/\.k-logo-wordmark \{[^}]*left: 6px;[^}]*top: 6px;/);
-    expect(shellCss).toMatch(/\.k-logo-mini \{[^}]*left: 48\.68%;[^}]*top: 82\.3%;/);
+  test('pastille du panier : reste dans l’écran quel que soit le nombre d’articles', () => {
+    const margin = Number(/\.k-cart-btn\.k-header-action \{[^}]*margin: 2px (\d+)px 0 0;/.exec(shellCss)[1]);
+    const badge = /\.k-header-action \.k-cart-badge \{\s*left: auto;\s*right: -(\d+)px;/.exec(shellCss);
+    expect(badge).not.toBeNull();
+    expect(Number(badge[1])).toBeLessThan(margin);
   });
 
-  test('slogan masqué sur mobile, conservé dans le document', () => {
-    expect(css).toContain('.k-hero-media .k-hero-mini-slogan--premium { display: none; }');
+  test('nom à gauche dans l’axe de la loupe, logo animé sur le carton', () => {
+    expect(shellCss).toMatch(/\.k-logo-wordmark \{[^}]*left: 10px;[^}]*top: 20px;[^}]*translateY\(-50%\);[^}]*font-size: clamp\(18px, 5\.8vw, 23px\);/);
+    // Même écriture dans tous les onglets mobiles.
+    expect(layoutCss).toMatch(/\.k-logo-wordmark \{[^}]*font-family: 'Komerce Wordmark', var\(--font\);/);
+    expect(layoutCss).not.toMatch(/\.k-logo-wordmark \{[^}]*uppercase/);
+    // Police réduite aux lettres du mot : embarquée, donc à garder minuscule.
+    expect(indexHtml).toContain('<span class="k-logo-wordmark">Komerce</span>');
+    expect(/data:font\/woff2;base64,([^)]+)\)/.exec(layoutCss)[1].length).toBeLessThan(4096);
+    expect(shellCss).toMatch(/\.k-logo-mini \{[^}]*left: calc\(50% \+ var\(--k-frieze-h\) \* \.8003\);[^}]*top: 42\.6%;/);
+  });
+
+  test('logo net : aucun halo sur le carton, battement et signal conservés', () => {
+    expect(shellCss).toMatch(/\.klm-green \{[^}]*animation: none; filter: none;/);
+    expect(shellCss).toMatch(/\.klm-heart circle \{ animation-name: k-logo-battement-net; filter: none;/);
+    expect(shellCss).toMatch(/\.klm-signal circle \{[^}]*filter: none;/);
+    // Même spécificité que les règles animées, sinon la préférence « animations réduites » est ignorée.
+    expect(shellCss).toMatch(/prefers-reduced-motion: reduce\) \{\s*body:not\(\.k-view-track\)[^{]*\.klm-heart circle \{ animation: none; \}/);
+  });
+
+  test('trajet : décoratif, commun mobile et desktop, joué une fois, fixe si animations réduites', () => {
+    expect(indexHtml).toMatch(/<svg class="k-hero-trail"[^>]*aria-hidden="true"/);
+    expect(css).toMatch(/\n\.k-hero-trail \{\s*position: absolute;/);
+    // Un seul logo sur le carton : celui de l'en-tête sur mobile, la copie SVG sur desktop.
+    expect(css).toMatch(/@media \(max-width: 899px\) \{\s*\.k-hero-box-logo \{ display: none; \}/);
+    expect(css).toMatch(/animation: k-hero-trajet 1\.1s \.5s [^;]* both;/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.k-hero-trail-reveal \{ animation: none; \}/);
+  });
+
+  test('slogan sur une ligne sous la scène, sans recouvrir la frise ni le liseré', () => {
+    const slogan = css.slice(css.indexOf('html .k-hero-media .k-hero-mini-slogan--premium {'));
+    expect(css).toContain('--k-slogan-h: 20px;');
+    expect(css).toContain('height: calc(var(--k-frieze-h) + var(--k-slogan-h));');
+    expect(slogan).toMatch(/^[^{]*\{[^}]*inset: var\(--k-frieze-h\) 0 auto;[^}]*flex-direction: row;[^}]*height: calc\(var\(--k-slogan-h\) - 5px\);/);
+    expect(slogan).toMatch(/\.k-line-2 \{[^}]*font-size: 11\.5px;[^}]*white-space: nowrap;/);
+    // Badge, sous-titre et boutons desktop restent absents du mobile.
+    expect(slogan).toContain('> :not(.k-line-1):not(.k-line-2) { display: none; }');
     expect(indexHtml).toContain('Commandez en ligne.');
     expect(indexHtml).toContain('Retirez près de chez vous.');
   });
@@ -96,11 +135,9 @@ describe('hero ultra mobile contract', () => {
     expect(css).toMatch(/orientation: landscape\) and \(max-height: 500px\) \{\s*\.k-hero \{ display: none; \}/);
   });
 
-  test('P-04 : l\'image mobile de la scène est préchargée, uniquement sous 900 px', () => {
-    expect(indexHtml).toMatch(/<link rel="preload" as="image" href="\/images\/komerce-hero-duo-mobile\.webp" type="image\/webp" media="\(max-width: 899px\)" fetchpriority="high">/);
-    // aucun préchargement d'image sans media (ce serait téléchargé sur tous les écrans)
+  test('P-04 : un seul préchargement d’image, celui du visuel commun', () => {
     const imgPreloads = indexHtml.match(/<link rel="preload" as="image"[^>]*>/g) || [];
-    imgPreloads.forEach((tag) => expect(tag).toMatch(/media="/));
+    expect(imgPreloads).toHaveLength(1);
+    expect(imgPreloads[0]).toContain('/images/komerce-hero-trajet-mobile.webp');
   });
 });
-

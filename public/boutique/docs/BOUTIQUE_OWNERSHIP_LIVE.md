@@ -15,10 +15,10 @@ Ce fichier répond à une seule question : **quand je touche X, qu'est-ce que j'
 |-----------|---------------------------|:------:|:----:|
 | **Modal produit** `.k-modal*` | modal-shell.css (37), modal-product.css (4), interactions.css (2), boutique-desktop.css (1), discovery-rail.css (1), modal-mobile-canonical.css (1) | 6 | 🔴 |
 | **Side-cart desktop** `.k-side-cart*` | boutique-desktop.css (10), layout.css (7), shared-list-side-cart.css (4), hero.css (3), responsive-desktop-matrix.css (2) | 5 | 🔴 |
-| **Carte produit** `.k-card*` | products.css (24), critical-home.css (15), categories.css (9), boutique-desktop.css (4), discovery-rail.css (1), layout.css (1) | 6 | 🔴 |
+| **Carte produit** `.k-card*` | products.css (26), critical-home.css (15), categories.css (9), boutique-desktop.css (2), discovery-rail.css (1), layout.css (1) | 6 | 🔴 |
 | **Grille produits** `.k-grid*` | products.css (16), critical-home.css (7), layout.css (6), interactions.css (3), cart.css (2), responsive-desktop-matrix.css (2) | 6 | 🔴 |
-| **Header** `.k-header*` | layout.css (23), mobile-shell-convergence.css (19), hero.css (1), tokens.css (1) | 4 | 🔴 |
-| **Hero** `.k-hero*` | hero.css (10), tokens.css (5), hero-ultra-mobile.css (4), critical-home.css (2), mobile-catalog-convergence.css (2), cart.css (1) | 6 | 🔴 |
+| **Header** `.k-header*` | mobile-shell-convergence.css (30), layout.css (23), hero.css (1), tokens.css (1) | 4 | 🔴 |
+| **Hero** `.k-hero*` | hero.css (10), hero-ultra-mobile.css (4), critical-home.css (2), mobile-catalog-convergence.css (2), cart.css (1) | 5 | 🔴 |
 | **Chips catégories** `.k-chip*` | categories.css (70), critical-home.css (42), layout.css (2), category-cutout-navigation-desktop.css (1), category-cutout-navigation.css (1), interactions.css (1) | 6 | 🔴 |
 | **Bottom-nav mobile** `.k-bnav*` | layout.css (4), interactions.css (2), mobile-shell-convergence.css (1) | 3 | 🔴 |
 
@@ -55,7 +55,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-subcat.js` | 4 | 9 | 0/0 | Carte produit, Grille produits, Header, Hero, Section catalogue |
 | `b-modal-product-detail-bootstrap.js` | 9 | 0 | 2/2 | Modal produit |
 | `b-modal-social-proof.js` | 9 | 0 | 0/0 | Modal produit |
-| `b-nav.js` | 5 | 3 | 4/1 | Panier, Grille produits, Header, Hero, Panier groupe, Bottom-nav mobile, Section catalogue |
+| `b-nav.js` | 5 | 3 | 4/1 | Panier, Carte produit, Grille produits, Header, Hero, Panier groupe, Bottom-nav mobile, Section catalogue |
 | `b-notifications.js` | 8 | 0 | 0/2 | — |
 | `hero-bootstrap.js` | 0 | 8 | 0/0 | Grille produits, Hero, Section catalogue |
 | `b-desktop-upgrade.js` | 3 | 4 | 0/0 | Side-cart desktop |

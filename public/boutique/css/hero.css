@@ -14,7 +14,7 @@
   position: absolute;
   inset: auto 0 0;
   height: 4px;
-  background: var(--hero-market-stripe, transparent);
+  background: var(--hero-stripe);
   pointer-events: none;
 }
 
@@ -60,7 +60,7 @@
   font-family: var(--font-display);
   font-size: clamp(18px, 4.8vw, 24px);
   font-weight: 900;
-  color: var(--hero-market-accent, var(--ocean));
+  color: var(--hero-accent);
   line-height: 1.05;
   text-shadow: 0 0 12px var(--white), 0 0 24px var(--surface-white-92);
 }
@@ -100,47 +100,22 @@
 .k-hero-figures {
   position: absolute;
   inset: 0;
-  background-image: url('/images/komerce_hero_catalog_canonical_v4.webp');
-  background-repeat: no-repeat;
-  -webkit-mask-image: none;
-  mask-image: none;
+  background: url('/images/komerce-hero-trajet-mobile.webp') center / auto 100% no-repeat;
 }
-/* Desktop : même scène de remise v3 que mobile, avec marge haute native.
-   Le calque est dimensionné exactement à l'image (ratio natif 2022×778) pour
-   porter des coins arrondis comme sur mobile, au lieu d'un rectangle à bords
-   nets posé sur le fond crème. Collé à droite de 900 à 1199 px (la colonne
-   texte n'y laisse pas assez de place pour le décaler sans chevauchement). */
+/* Desktop : la même scène que sur mobile (image, tracé et logo calés sur la hauteur).
+   De 900 à 1199 px elle est réduite pour laisser sa place à la colonne texte. */
 @media (min-width: 900px) {
-  .k-hero-figures {
-    background-image: url('/images/komerce-hero-handoff-v3.webp');
-    top: 0;
-    bottom: auto;
-    left: auto;
-    right: 0;
-    height: 100%;
+  .k-hero-figures,
+  .k-hero-media .k-hero-trail {
+    inset: auto 0 0 auto;
     width: auto;
-    aspect-ratio: 2022 / 778;
-    background-size: cover;
-    background-position: center;
-    border-radius: 16px;
+    height: 76%;
+    aspect-ratio: 3.4;
   }
 }
-/* ≥ 1200 px : la scène se décale vers le centre comme prévu par la
-   composition desktop (≈ l'ancien 74 %), en gardant de l'air à droite. */
 @media (min-width: 1200px) {
-  .k-hero-figures { right: 16%; }
-}
-/* Mobile : dérivé art-directed du même master. Les coiffures restent
-   entièrement dans le cadre ; le bas des torses absorbe la coupe. */
-@media (max-width: 899px) {
-  .k-hero-figures {
-    background-image: url('/images/komerce_hero_catalog_canonical_v5_mobile.webp');
-    background-size: auto 92%;
-    /* GAP-F5 — recentré la scène de remise : 70%→58% (décalage gauche pour
-       mieux centrer l'échange colis), 12%→4% (remonte les personnages pour
-       que le comptoir et les gestes soient visibles sans couper les têtes). */
-    background-position: 58% 4%;
-  }
+  .k-hero-figures,
+  .k-hero-media .k-hero-trail { right: 4%; height: 100%; }
 }
 
 .k-hero-cats-sticky {
@@ -416,20 +391,6 @@
     text-align: left;
   }
 
-  html.k-mobile-premium-v1 .k-hero-mini-slogan--premium .k-hero-badge {
-    display: inline-block;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--white) 89%, var(--hero-market-accent, transparent));
-    color: var(--hero-market-accent, var(--text));
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-    box-shadow: 0 2px 6px var(--border-text-08);
-    margin-bottom: 6px;
-  }
-
   html.k-mobile-premium-v1 .k-hero-mini-slogan--premium .k-line-1,
   html.k-mobile-premium-v1 .k-hero-mini-slogan--premium .k-line-2 {
     text-align: left;
@@ -440,7 +401,6 @@
   html.k-mobile-premium-v1 .k-hero-cta-row,
   html.k-mobile-premium-v1 .k-hero-trust,
   html.k-mobile-premium-v1 .k-hero-bubble,
-  html.k-mobile-premium-v1 .k-hero-sub,
   html.k-mobile-premium-v1 .k-hero-overlay {
     display: none;
   }
@@ -687,33 +647,6 @@
   /* Masquer le bubble sur desktop */
   html.k-home-premium-v1 .k-hero-bubble { display: none; }
 
-  /* Badge eyebrow */
-  html.k-home-premium-v1 .k-hero-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    color: var(--hero-market-accent, var(--green-text));
-    background: color-mix(in srgb, var(--hero-market-accent, transparent) 10%, transparent);
-    align-self: flex-start;
-    padding: 2px 7px;
-    border-radius: 999px;
-    margin-bottom: 4px;
-  }
-  html.k-home-premium-v1 .k-hero-badge::before {
-    content: '';
-    display: inline-block;
-    width: 18px;
-    height: 2px;
-    background: var(--hero-market-stripe, var(--green-text));
-    border-radius: 2px;
-    flex-shrink: 0;
-  }
-
   /* Titre display — line 1 */
   html.k-home-premium-v1 .k-hero-mini-slogan--premium .k-line-1 {
     display: block;
@@ -735,17 +668,7 @@
     line-height: 1.02;
     color: var(--green-dark-text);
     letter-spacing: -.02em;
-    margin-bottom: 8px;
-  }
-
-  /* Sous-titre */
-  html.k-home-premium-v1 .k-hero-sub {
-    display: block;
-    font-size: clamp(13px, 1.05vw, 16px);
-    color: var(--hero-text-muted);
-    line-height: 1.45;
-    margin: 0 0 10px;
-    max-width: 420px;
+    margin-bottom: 14px;
   }
 
   /* CTAs row */
@@ -758,7 +681,7 @@
   }
 
   html.k-home-premium-v1 .k-hero-cta-primary {
-    background: var(--hero-market-accent, var(--coral));
+    background: var(--hero-accent);
     color: var(--white);
     border: none;
     min-height: 40px;
@@ -768,13 +691,13 @@
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--hero-market-accent, var(--coral)) 28%, transparent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--hero-accent) 28%, transparent);
     transition: background .15s, box-shadow .15s;
     white-space: nowrap;
   }
   html.k-home-premium-v1 .k-hero-cta-primary:hover {
-    background: color-mix(in srgb, var(--hero-market-accent, var(--coral-dark)) 86%, black);
-    box-shadow: 0 4px 14px color-mix(in srgb, var(--hero-market-accent, var(--coral)) 38%, transparent);
+    background: color-mix(in srgb, var(--hero-accent) 86%, black);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--hero-accent) 38%, transparent);
   }
 
   html.k-home-premium-v1 .k-hero-cta-ghost {
@@ -877,8 +800,6 @@
     text-align: left;
     align-items: flex-start;
   }
-  html.k-home-premium-v1 .k-hero-badge,
-  html.k-home-premium-v1 .k-hero-sub,
   html.k-home-premium-v1 .k-hero-trust {
     text-align: left;
   }
@@ -930,10 +851,7 @@
 
   /* Fond premium rapatrié du wrap (perdu avec display:contents). */
   html.k-home-premium-v1 .k-hero {
-    background:
-      radial-gradient(circle at 76% 50%, var(--ocean-bg-08) 0%, transparent 30%),
-      radial-gradient(circle at 18% 58%, var(--coral-focus-08) 0%, transparent 26%),
-      var(--white);
+    background: var(--hero-band);
   }
 
   /* Barre nav épinglée sous le header, sur tout le scroll catalogue.

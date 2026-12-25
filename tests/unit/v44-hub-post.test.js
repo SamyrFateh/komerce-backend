@@ -5,6 +5,17 @@
  */
 const { classify, visibleLanes, horizontalTracks } = require('../../public/dashboards/v44/bridge/hub-post');
 describe('Hub operational Kanban', () => {
+  test('les écrans de tri sont des liens séparés ; la supervision n’est proposée qu’à la Direction', () => {
+    const { mountScanSurfaces } = require('../../public/dashboards/v44/bridge/hub-post');
+    const node = () => ({ dataset: {}, children: [], attrs: {}, append(...n) { this.children.push(...n); }, setAttribute(k, v) { this.attrs[k] = v; } });
+    const app = { ownerDocument: { createElement: node } };
+    const header = (found) => ({ ...node(), querySelector: () => found });
+    const agent = header(null); mountScanSurfaces(app, agent, false);
+    expect(agent.children[0].children.map((a) => [a.href, a.target])).toEqual([['/admin/hub-poste', '_blank'], ['/admin/hub-mural', '_blank']]);
+    const direction = header(null); mountScanSurfaces(app, direction, true);
+    expect(direction.children[0].children.map((a) => a.textContent)).toContain('Supervision du tri');
+    const again = header({}); mountScanSurfaces(app, again, true); expect(again.children).toHaveLength(0);
+  });
   const titles = ['Commandes clients', 'Achats', 'Réception Hub', 'Emballage', 'Expédition', 'Réception Relais'];
   const rows = titles.map(title => ({ title, ...classify(title) }));
   test.each([...titles, 'Réception relais', 'Réceptions attendues', 'Autre'])('keeps native label %s and identifies downstream only', title => {

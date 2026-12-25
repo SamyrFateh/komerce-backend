@@ -125,6 +125,7 @@ async function executeGroupedCj(plan, deps) {
         sent_at=NOW(), sent_channel='api', sent_by=$2, supplier_order_id=$3
         WHERE id=$1 AND status='draft' AND supplier_order_id IS NULL RETURNING id`, [id,actorId,native.supplier_order_id]);
       if (changed.rows.length !== 1) throw fail(409,'CJ_EXECUTION_PO_STATE_CHANGED','Rapprochement de la création CJ requis');
+      await require('./hub-opaque-labels').reservePurchaseOrderLabels(client, { purchaseOrderId:id, actorId });
     });
     return { place_order_invoked:true, supplier_order_id:native.supplier_order_id, payment_invoked:false, confirmation_invoked:false };
   } finally {

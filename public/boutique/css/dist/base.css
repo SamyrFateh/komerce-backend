@@ -602,30 +602,11 @@
   --sand-gradient-0:       rgba(244,241,236,0);
 }
 
-/* Accents visuels uniquement : le marché est résolu par market-hydration. */
-[data-market-code="KM"] .k-hero {
-  --hero-market-accent: #176247;
-  --hero-market-stripe: linear-gradient(90deg, #15945b 0 20%, #ffc82d 20% 40%, #fff 40% 60%, #df2739 60% 80%, #3155a4 80%);
-}
-
-[data-market-code="CM"] .k-hero {
-  --hero-market-accent: #155239;
-  --hero-market-stripe: linear-gradient(90deg, #007a5e 0 33.33%, #ce1126 33.33% 66.67%, #fcd116 66.67%);
-}
-
-[data-market-code="CG"] .k-hero {
-  --hero-market-accent: #9d2536;
-  --hero-market-stripe: linear-gradient(110deg, #009543 0 33.33%, #fbde4a 33.33% 66.67%, #dc241f 66.67%);
-}
-
-[data-market-code="DJ"] .k-hero {
-  --hero-market-accent: #185779;
-  --hero-market-stripe: linear-gradient(90deg, #6ab2e7 0 45%, #77c35c 45% 90%, #d72738 90%);
-}
-
-[data-market-code="YT"] .k-hero {
-  --hero-market-accent: #233e74;
-  --hero-market-stripe: linear-gradient(90deg, #264b9b 0 33.33%, #fff 33.33% 66.67%, #e53743 66.67%);
+/* Charte unique du Hero, tous marchés : aucune variante par pays. */
+:root {
+  --hero-band: rgb(243 247 230);
+  --hero-accent: #176247;
+  --hero-stripe: linear-gradient(90deg, #15945b 0 66.67%, var(--orange) 66.67%);
 }
 
 
@@ -727,6 +708,12 @@ body:has(#k-page-scroll.k-pager-active) {
 html,
 body {
   background: var(--white);
+}
+
+/* Pas de voile de touche du navigateur (propriété héritée) : sur le lien Komerce,
+   Android teintait tout le bandeau. Le focus clavier reste visible. */
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 #k-page-scroll,
@@ -837,6 +824,15 @@ body {
   .k-logo      { min-width: 0; flex-shrink: 0; }
 }
 
+/* Nom « Komerce » sur mobile : Bricolage Grotesque 800, réduite aux lettres du mot et embarquée
+   pour s'afficher sans délai ni requête. © 2022 The Bricolage Grotesque Project Authors
+   (github.com/ateliertriay/bricolage), SIL Open Font License 1.1 (scripts.sil.org/OFL). */
+@font-face {
+  font-family: 'Komerce Wordmark';
+  font-weight: 800;
+  src: url(data:font/woff2;base64,d09GMgABAAAAAAUAABAAAAAACaQAAASmAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYbgXocKgZgP1NUQVRWAFwRCAqEdIQrATYCJAMcCxAABCAFhXgHIAwHGzMIIxE2g3F6hOIvD2wy1B5s/Q4UlKEEqHGLMmw2uy/j85/JhEfguEzIjyDGaJOxPXCestw5Yb32u/f2HEG8rtfZfTp9AJLtMENHwB0xlOlSJWVuYJwOTpQOJ7oyQ+2ZUkhPT3+6D9f2kgLmb4KKbIdmaiN2+h/AtnEAJD33fzd0l3yc/2vqojQKb1GGM4v8i7bkyKL5JjjQDqGiCd1wb8ADwjK3Rs4ECXGPxiFLDhm+CrqJQC8ghVALgW5LWUNutU2xSfSfdDiciX4V/Bp5Jx6NzkQnHVLpAqVuwxJDZRC53qmDKhTTGssIRWqpfSAAUFjZVv1q7aTCPo5Ta6Egqa2tltDOt3bTM/oW0R2qre2VKpa+7C+6jOXwk0a6uIr/SqNFXpX7YUfzGcUh1oiNyZ66VVUpKwQAbL5XsU68ZUdnlIf+/1BdETcgIAfzFjT6hNCpYFTBSvLU0/CHxLlHwZZMce6xWyBDqg2bFxCDDkMIGSOOQkiiqzQgYWvDECvb2ft18uDY0ZGOdrJTndEWCIe7331ud5tbCnpKiPYNgA7Qb0/7mpgDVIC4pqaYX2b5VQcHxntaPfnij8pY6Hngu2228+H3nz9N2bt7n/veOO/udvhVP6g5LnRt0XP19983e93/xDrqqpcmewEXPL2OPW8OUPe+d7bSKznDD4sjV+vp367m1x4zq+fqxyd6cr76rqdEj57s+Pr7ve4DPn77e9ldLnxofApo2PskdEmW5zQXPH63z9VvvkDjD13BRHzpf16w12MvPP2blruln9oO1+PXxTgZ7S+8tNJRvkYv+u18b9dJ1uV9az383NI3Xdy75nKWT41tj3a7Yow8k5lR6Ewq9IXS1mFxQevV3SOrZNDInoYPl12DGHpdaunU5Q1uqQ8cSTF7sm0Aph2Pcjui1ByDhV5iT8pl/P4pY0lFV82cB90vqy0O/p+2RLA0tJUq2RAxk3/WuUJuhjfDAVumAMD/25U/dtZ7Llfg96q1t3NHARIQ9R4rFoR8GsnW1SMHOOT988vs3zE6vT19cPh33+Jlbh4fnRqdPjjhZ8pOZwc99aNZ8vPwxxIg6K4fgxl6sNrQMbalSk8KHjXz5c7VcfpUAH/v19x3tvZcnBs2Ycuk8GczO0eahfGttXcgiC2GH7zj80MHNvq3s5S/8asdH4a/yv2nbWwL5cNyPBRqCYIPZCrfeQj/8x5BIztyH8vlqRWaMZ5TYeUgS+W6hhA3wCTQ4Ui1fdWE7CLQ56FWUHXhPQA3bOU9buqPTm6xT4y3V05uyz5xEqe2WbyTEExmAm7ozWlu6s5luF2GczXuoM5cbQswMnWuHRKX6xvtNlswCpwgGJvblTGOdovLcbYZIDNiCEB8+HZP6Cpyr13wQGzIhO3Fh43ONYvgiv0su9n5fPc5c4CTaGf03ONuhSBC/7M3O4/TGVdEn65cwxFTLx+axWeJy7p9c+c8C+IZjuMDsWaxHlhWq+B8tQqyLRYi3nWfjSl2s4aL/72LBxyjM6LILFcPzbPhBH3F6+tRNF/lCoKcaY0hCz6rzuplSAC0W0ItipIvXL6g04OONLQ7CRr9Umh8qho=) format('woff2');
+}
+
 /* ── Signature mobile : K + "Komerce" empilés (affinage premium) ──
    .k-logo-brand = conteneur flex colonne, masqué sur desktop.
    .k-logo-wordmark = libellé textuel sous le pictogramme K.
@@ -858,11 +854,10 @@ body {
   }
   .k-logo-wordmark {
     display: block;
-    font-family: inherit;
-    font-size: 11px;
+    font-family: 'Komerce Wordmark', var(--font);
+    font-size: 15px;
     font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    letter-spacing: -.03em;
     color: var(--green-dark-text, #1d5b2a);
     white-space: nowrap;
   }
@@ -1987,7 +1982,7 @@ body:has(#k-page-scroll.k-pager-active) {
   position: absolute;
   inset: auto 0 0;
   height: 4px;
-  background: var(--hero-market-stripe, transparent);
+  background: var(--hero-stripe);
   pointer-events: none;
 }
 
@@ -2033,7 +2028,7 @@ body:has(#k-page-scroll.k-pager-active) {
   font-family: var(--font-display);
   font-size: clamp(18px, 4.8vw, 24px);
   font-weight: 900;
-  color: var(--hero-market-accent, var(--ocean));
+  color: var(--hero-accent);
   line-height: 1.05;
   text-shadow: 0 0 12px var(--white), 0 0 24px var(--surface-white-92);
 }
@@ -2073,47 +2068,22 @@ body:has(#k-page-scroll.k-pager-active) {
 .k-hero-figures {
   position: absolute;
   inset: 0;
-  background-image: url('/images/komerce_hero_catalog_canonical_v4.webp');
-  background-repeat: no-repeat;
-  -webkit-mask-image: none;
-  mask-image: none;
+  background: url('/images/komerce-hero-trajet-mobile.webp') center / auto 100% no-repeat;
 }
-/* Desktop : même scène de remise v3 que mobile, avec marge haute native.
-   Le calque est dimensionné exactement à l'image (ratio natif 2022×778) pour
-   porter des coins arrondis comme sur mobile, au lieu d'un rectangle à bords
-   nets posé sur le fond crème. Collé à droite de 900 à 1199 px (la colonne
-   texte n'y laisse pas assez de place pour le décaler sans chevauchement). */
+/* Desktop : la même scène que sur mobile (image, tracé et logo calés sur la hauteur).
+   De 900 à 1199 px elle est réduite pour laisser sa place à la colonne texte. */
 @media (min-width: 900px) {
-  .k-hero-figures {
-    background-image: url('/images/komerce-hero-handoff-v3.webp');
-    top: 0;
-    bottom: auto;
-    left: auto;
-    right: 0;
-    height: 100%;
+  .k-hero-figures,
+  .k-hero-media .k-hero-trail {
+    inset: auto 0 0 auto;
     width: auto;
-    aspect-ratio: 2022 / 778;
-    background-size: cover;
-    background-position: center;
-    border-radius: 16px;
+    height: 76%;
+    aspect-ratio: 3.4;
   }
 }
-/* ≥ 1200 px : la scène se décale vers le centre comme prévu par la
-   composition desktop (≈ l'ancien 74 %), en gardant de l'air à droite. */
 @media (min-width: 1200px) {
-  .k-hero-figures { right: 16%; }
-}
-/* Mobile : dérivé art-directed du même master. Les coiffures restent
-   entièrement dans le cadre ; le bas des torses absorbe la coupe. */
-@media (max-width: 899px) {
-  .k-hero-figures {
-    background-image: url('/images/komerce_hero_catalog_canonical_v5_mobile.webp');
-    background-size: auto 92%;
-    /* GAP-F5 — recentré la scène de remise : 70%→58% (décalage gauche pour
-       mieux centrer l'échange colis), 12%→4% (remonte les personnages pour
-       que le comptoir et les gestes soient visibles sans couper les têtes). */
-    background-position: 58% 4%;
-  }
+  .k-hero-figures,
+  .k-hero-media .k-hero-trail { right: 4%; height: 100%; }
 }
 
 .k-hero-cats-sticky {
@@ -2389,20 +2359,6 @@ body:has(#k-page-scroll.k-pager-active) {
     text-align: left;
   }
 
-  html.k-mobile-premium-v1 .k-hero-mini-slogan--premium .k-hero-badge {
-    display: inline-block;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--white) 89%, var(--hero-market-accent, transparent));
-    color: var(--hero-market-accent, var(--text));
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-    box-shadow: 0 2px 6px var(--border-text-08);
-    margin-bottom: 6px;
-  }
-
   html.k-mobile-premium-v1 .k-hero-mini-slogan--premium .k-line-1,
   html.k-mobile-premium-v1 .k-hero-mini-slogan--premium .k-line-2 {
     text-align: left;
@@ -2413,7 +2369,6 @@ body:has(#k-page-scroll.k-pager-active) {
   html.k-mobile-premium-v1 .k-hero-cta-row,
   html.k-mobile-premium-v1 .k-hero-trust,
   html.k-mobile-premium-v1 .k-hero-bubble,
-  html.k-mobile-premium-v1 .k-hero-sub,
   html.k-mobile-premium-v1 .k-hero-overlay {
     display: none;
   }
@@ -2660,33 +2615,6 @@ body:has(#k-page-scroll.k-pager-active) {
   /* Masquer le bubble sur desktop */
   html.k-home-premium-v1 .k-hero-bubble { display: none; }
 
-  /* Badge eyebrow */
-  html.k-home-premium-v1 .k-hero-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    color: var(--hero-market-accent, var(--green-text));
-    background: color-mix(in srgb, var(--hero-market-accent, transparent) 10%, transparent);
-    align-self: flex-start;
-    padding: 2px 7px;
-    border-radius: 999px;
-    margin-bottom: 4px;
-  }
-  html.k-home-premium-v1 .k-hero-badge::before {
-    content: '';
-    display: inline-block;
-    width: 18px;
-    height: 2px;
-    background: var(--hero-market-stripe, var(--green-text));
-    border-radius: 2px;
-    flex-shrink: 0;
-  }
-
   /* Titre display — line 1 */
   html.k-home-premium-v1 .k-hero-mini-slogan--premium .k-line-1 {
     display: block;
@@ -2708,17 +2636,7 @@ body:has(#k-page-scroll.k-pager-active) {
     line-height: 1.02;
     color: var(--green-dark-text);
     letter-spacing: -.02em;
-    margin-bottom: 8px;
-  }
-
-  /* Sous-titre */
-  html.k-home-premium-v1 .k-hero-sub {
-    display: block;
-    font-size: clamp(13px, 1.05vw, 16px);
-    color: var(--hero-text-muted);
-    line-height: 1.45;
-    margin: 0 0 10px;
-    max-width: 420px;
+    margin-bottom: 14px;
   }
 
   /* CTAs row */
@@ -2731,7 +2649,7 @@ body:has(#k-page-scroll.k-pager-active) {
   }
 
   html.k-home-premium-v1 .k-hero-cta-primary {
-    background: var(--hero-market-accent, var(--coral));
+    background: var(--hero-accent);
     color: var(--white);
     border: none;
     min-height: 40px;
@@ -2741,13 +2659,13 @@ body:has(#k-page-scroll.k-pager-active) {
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--hero-market-accent, var(--coral)) 28%, transparent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--hero-accent) 28%, transparent);
     transition: background .15s, box-shadow .15s;
     white-space: nowrap;
   }
   html.k-home-premium-v1 .k-hero-cta-primary:hover {
-    background: color-mix(in srgb, var(--hero-market-accent, var(--coral-dark)) 86%, black);
-    box-shadow: 0 4px 14px color-mix(in srgb, var(--hero-market-accent, var(--coral)) 38%, transparent);
+    background: color-mix(in srgb, var(--hero-accent) 86%, black);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--hero-accent) 38%, transparent);
   }
 
   html.k-home-premium-v1 .k-hero-cta-ghost {
@@ -2850,8 +2768,6 @@ body:has(#k-page-scroll.k-pager-active) {
     text-align: left;
     align-items: flex-start;
   }
-  html.k-home-premium-v1 .k-hero-badge,
-  html.k-home-premium-v1 .k-hero-sub,
   html.k-home-premium-v1 .k-hero-trust {
     text-align: left;
   }
@@ -2903,10 +2819,7 @@ body:has(#k-page-scroll.k-pager-active) {
 
   /* Fond premium rapatrié du wrap (perdu avec display:contents). */
   html.k-home-premium-v1 .k-hero {
-    background:
-      radial-gradient(circle at 76% 50%, var(--ocean-bg-08) 0%, transparent 30%),
-      radial-gradient(circle at 18% 58%, var(--coral-focus-08) 0%, transparent 26%),
-      var(--white);
+    background: var(--hero-band);
   }
 
   /* Barre nav épinglée sous le header, sur tout le scroll catalogue.
@@ -2973,42 +2886,113 @@ body:has(#k-page-scroll.k-pager-active) {
  * @domain        catalog
  * @layer         ui
  * @owner         public/boutique/css/hero.css
- * @purpose       Hero mobile V44 : frise « le duo » tout en haut ; KOMERCE, loupe, panier et logo animé
+ * @purpose       Hero mobile V44 : frise « le trajet » tout en haut ; KOMERCE, loupe, panier et logo animé
  *                (sur le carton) sont superposés, l'en-tête ne consomme plus de hauteur.
  * @impact-areas  boutique, hero, mobile, header
  * @version       2026-12
  */
 
 /*
- * Frise 1170×150 (ratio 390×50). Onglet Boutique seulement : les autres vues
- * gardent l'en-tête habituel. Slogan masqué sur mobile.
+ * Image 1560×200 calée sur la hauteur de la frise : --k-frieze-h règle seul la taille
+ * de la scène, du tracé et du logo. Onglet Boutique seulement : les autres vues gardent
+ * l'en-tête habituel. Sous la scène, le slogan sur une ligne ; le liseré de couleur
+ * couvre les 4 derniers pixels.
  */
+/* Tracé et logo du carton, communs mobile et desktop. */
+.k-hero-trail {
+  position: absolute;
+  fill: none;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.k-hero-trail-dots { stroke: var(--orange); stroke-width: 7.5; stroke-dasharray: 12.5 9.375; }
+
+.k-hero-trail-reveal {
+  stroke: white;
+  stroke-width: 24;
+  stroke-dasharray: 101;
+  animation: k-hero-trajet 1.1s .5s cubic-bezier(.45, 0, .3, 1) both;
+}
+
 @media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
-  html { --k-frieze-h: min(50px, 12.8205vw); }
+  html { --k-frieze-h: 44px; --k-slogan-h: 20px; }
 
   html .k-hero,
   html .k-hero .k-hero-inner { padding: 0; }
 
   html .k-hero .k-hero-inner .k-hero-media {
     width: 100%;
-    height: var(--k-frieze-h);
+    height: calc(var(--k-frieze-h) + var(--k-slogan-h));
     margin: 0;
     border-radius: 0;
     box-shadow: none;
-    background-color: rgb(243 247 230);
+    background-color: var(--hero-band);
   }
 
   html .k-hero-media .k-hero-figures {
-    inset: 0;
+    inset: 0 0 auto;
+    height: var(--k-frieze-h);
     border-radius: 0;
-    background-image: url('/images/komerce-hero-duo-mobile.webp');
-    background-size: contain;
-    background-position: center center;
   }
 
-  html .k-hero-media .k-hero-mini-slogan--premium { display: none; }
+  html .k-hero-media .k-hero-trail {
+    left: 50%;
+    top: 0;
+    width: calc(var(--k-frieze-h) * 7.8);
+    height: var(--k-frieze-h);
+    max-width: none;
+    transform: translateX(-50%);
+  }
+
+  html .k-hero-media .k-hero-mini-slogan--premium {
+    position: absolute;
+    inset: var(--k-frieze-h) 0 auto;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: auto;
+    max-width: none;
+    height: calc(var(--k-slogan-h) - 5px);
+    margin: 0;
+    padding: 0;
+    background: none;
+    transform: none;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  html .k-hero-media .k-hero-mini-slogan--premium > :not(.k-line-1):not(.k-line-2) { display: none; }
+
+  html .k-hero-media .k-hero-mini-slogan--premium .k-line-1,
+  html .k-hero-media .k-hero-mini-slogan--premium .k-line-2 {
+    display: block;
+    margin: 0;
+    font-family: var(--font);
+    font-size: 11.5px;
+    line-height: 1;
+    letter-spacing: 0;
+    white-space: nowrap;
+    text-shadow: none;
+  }
+
+  html .k-hero-media .k-hero-mini-slogan--premium .k-line-1 { font-weight: 600; color: var(--green-dark-text); }
+  html .k-hero-media .k-hero-mini-slogan--premium .k-line-2 { font-weight: 800; color: rgb(194 71 10); }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) #k-hero-fixed-wrap { top: 0; }
+}
+
+@keyframes k-hero-trajet { from { stroke-dashoffset: 101; } to { stroke-dashoffset: 0; } }
+
+/* Sur mobile, le logo du carton est celui de l'en-tête, animé. */
+@media (max-width: 899px) {
+  .k-hero-box-logo { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-hero-trail-reveal { animation: none; }
 }
 
 /* G-06 — Mobile en paysage à faible hauteur : la scène et le slogan cèdent
@@ -3221,26 +3205,39 @@ body:has(#k-page-scroll.k-pager-active) {
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-wordmark {
     display: block;
     position: absolute;
-    left: 6px;
-    top: 6px;
+    left: 10px;
+    top: 20px; /* même axe que la loupe */
+    transform: translateY(-50%);
     margin: 0;
+    font-size: clamp(18px, 5.8vw, 23px); /* s'arrête avant la main, même à 320 px */
+    line-height: 1;
     pointer-events: auto;
   }
 
-  /* Logo animé posé sur le carton (position mesurée dans la frise). */
+  /* Logo animé posé sur le carton : écart au centre proportionnel à la hauteur de la frise. */
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini {
     display: block;
     position: absolute;
-    left: 48.68%;
-    top: 82.3%;
+    left: calc(50% + var(--k-frieze-h) * .8003);
+    top: 42.6%;
     transform: translate(-50%, -50%);
-    width: calc(var(--k-frieze-h) * .28);
-    height: calc(var(--k-frieze-h) * .21);
+    width: calc(var(--k-frieze-h) * .5);
+    height: calc(var(--k-frieze-h) * .37);
+    animation: k-logo-arrivee .55s 1.5s ease-out;
   }
+
+  /* Netteté à cette taille : traits renforcés, aucun halo flou ; battement et signal conservés. */
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green { stroke: var(--green-dark-text); animation: none; filter: none; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green > g:first-child { stroke-width: 20; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green > g:last-of-type { stroke-width: 15; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-green > circle { stroke-width: 20; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-heart circle { animation-name: k-logo-battement-net; filter: none; }
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-signal path,
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-signal circle { stroke-width: 9; filter: none; }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-search:not(:focus-within) {
     position: absolute;
-    right: 40px;
+    right: 46px;
     left: auto;
     top: 0;
     flex: none;
@@ -3256,6 +3253,9 @@ body:has(#k-page-scroll.k-pager-active) {
     pointer-events: auto;
   }
 
+  /* Recherche ouverte : la frise est couverte, aucun morceau ne dépasse du champ. */
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header:has(.k-search:focus-within) { background: var(--hero-band); }
+
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-header-actions {
     position: absolute;
     right: 0;
@@ -3269,12 +3269,26 @@ body:has(#k-page-scroll.k-pager-active) {
     width: 34px;
     height: 34px;
     min-width: 0;
-    margin: 2px 4px 0 0;
+    margin: 2px 10px 0 0;
     padding: 0;
+  }
+
+  /* Pastille ancrée à droite : « 37 » ou « 120 » s'élargit vers la gauche, jamais hors de l'écran. */
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-cart-btn.k-header-action .k-cart-badge {
+    left: auto;
+    right: -7px;
   }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-cart-btn.k-header-action .k-cart-avatar {
     width: 32px;
     height: 32px;
   }
+}
+
+@keyframes k-logo-battement-net { 0%, 13%, 30%, 100% { transform: scale(1); } 6% { transform: scale(1.3); } 20% { transform: scale(1.2); } }
+@keyframes k-logo-arrivee { 45% { transform: translate(-50%, -50%) scale(1.12); } }
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini,
+  body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) .k-header .k-logo-mini .klm-heart circle { animation: none; }
 }

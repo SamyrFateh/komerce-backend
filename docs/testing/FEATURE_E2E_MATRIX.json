@@ -842,8 +842,8 @@
         ]
       },
       "tests": {
-        "declared": 137,
-        "proofs": 137,
+        "declared": 140,
+        "proofs": 140,
         "byCategory": {
           "unit": [
             "tests/unit/local-relay-receipt-service.test.js",
@@ -851,6 +851,8 @@
             "tests/unit/hub-bag-box-service.test.js",
             "tests/unit/hub-box-shipment-service.test.js",
             "tests/unit/global-task-leases.test.js",
+            "tests/unit/hub-scan.test.js",
+            "tests/unit/hub-piece-custody.test.js",
             "tests/unit/hub-task-leases.test.js",
             "tests/unit/hub-bag-box-evidence-method.test.js",
             "tests/unit/hub-procurement-dossier-sim-scope.test.js",
@@ -952,6 +954,7 @@
             "tests/unit/international-journey-panel.test.js"
           ],
           "integration": [
+            "tests/integration/hub-station-postgres.test.js",
             "tests/integration/hub-v1-fixture-dependency-inventory-postgres.test.js",
             "tests/integration/hub-v1-certification-runner-postgres.test.js",
             "tests/integration/auto-parcel-reference-postgres.test.js",

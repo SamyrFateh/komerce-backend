@@ -1240,6 +1240,7 @@
           }
           header.append(nav);
         }
+        window.KomerceV44HubPost?.mountScanSurfaces?.(app, header, isDir());
         const nativeMenu=header?.querySelector("[data-v44-hub-native-navigation]"); if(nativeMenu){let shellOwnsHub=false;try{const shell=window.parent.document.querySelector("[data-v44-post-sidebar]");shellOwnsHub=!!shell?.querySelector("[data-v44-mock-entry=history][data-v44-mock-page=hub]:not([disabled])")&&!!shell?.querySelector("[data-v44-mock-entry=exceptions][data-v44-mock-page=hub]:not([disabled])");}catch{}const hide=isAgent()||shellOwnsHub;nativeMenu.hidden=hide;if(hide)nativeMenu.style.setProperty("display","none","important");else nativeMenu.style.removeProperty("display");}
       }
       // V44_PACKED_QR_WORKSHOP_ENTRY: a sealed KOMBOX still needs its QR check,

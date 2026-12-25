@@ -286,3 +286,15 @@ Le contrat est transverse : boutique et suivi client, commandes et encaissements
 
 **Portée de ce document :** arbitrage canonique à intégrer dans les cartes et implémentations propriétaires ; il ne prétend pas que le code est certifié.
 
+---
+
+## 13. Hub Scan First — amendement du 25/12/2026
+
+Mandat propriétaire du 25/12/2026, décisions D1–D7 de #5427, maquette `docs/recette/hub-scan-first/komerce-hub-visa-v6.html`. Cette section prévaut sur les formulations antérieures qu'elle nomme ; les autorités HUB-001 ne changent pas.
+
+- **§11.4 et §12.7 (étiquettes) :** une identité unitaire est **réservée** à la validation de la PO et peut être imprimée aussitôt. Imprimer ne prouve rien : elle n'est **activée**, donc liée à une allocation et à un ordinal client, qu'à la réception conforme. Une pièce non conforme garde son identité, retirée et jamais réutilisée ; son remplacement reçoit une nouvelle identité liée à l'ancienne.
+- **§11.3 (ouverture) :** une anomalie isole la pièce (bac rouge ou jaune), pas tout le colis. L'agent ne saisit aucune quantité.
+- **§11.6 (emplacements) :** les **voies** deviennent des emplacements scannables, chacune avec un marché, un relais et un rail. Le rail est le transport ; la voie est le lieu. Racks et tables restent hors périmètre.
+- **§1, §3 et §12.1 (client servi) :** l'allocation reste immuable. Les pièces sont proposées par date de paiement confirmé dans chaque PO. Le responsable Hub peut décider qu'une pièce encore en voie sert un autre client de la même PO, même variante et même prix d'achat : la réception est annulée puis refaite pour l'autre ligne, avec motif et conséquences tracés. Tout autre cas demande un arbitrage.
+- **Scan de destination :** il vaut déclaration de conformité, pas preuve de dépôt.
+- **Kanban géant :** projection en lecture seule, sans donnée client ni performance individuelle.

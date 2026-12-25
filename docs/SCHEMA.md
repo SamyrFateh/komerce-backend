@@ -48,13 +48,13 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 
 | Objet | Compte | Note |
 |---|---|---|
-| Tables | 281 | Vérifié sur le dump live Railway. |
+| Tables | 289 | Vérifié sur le dump live Railway. |
 | Vues | 21 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 581 | Performance + contraintes uniques |
-| Foreign keys | 612 | Cohérence relationnelle |
-| Fonctions | 180 | Fonctions présentes dans le dump live Railway. |
-| Triggers | 251 | Triggers présents dans le dump live Railway. |
+| Index | 587 | Performance + contraintes uniques |
+| Foreign keys | 651 | Cohérence relationnelle |
+| Fonctions | 182 | Fonctions présentes dans le dump live Railway. |
+| Triggers | 252 | Triggers présents dans le dump live Railway. |
 | Extensions | `pgcrypto`, `uuid-ossp` | UUID + chiffrement |
 
 ---
@@ -1180,4 +1180,22 @@ Migration additive : appliquer avant activation des lecteurs/écrivains de conti
 ### Validations préparatoires ECO (migration 507)
 
 `market_eco_step_validations` : identifiant UUID, marché, étape (`charges`, `coefficient`, `floor`, `margin`, `simulation`), justification, référence probante, observations serveur JSON, auteur et date. FKs marchés/utilisateurs RESTRICT, index par marché/étape/date, déclencheur interdisant UPDATE et DELETE. Journal append-only distinct de l'approbation ECO.08.
+<!-- /schema-pending -->
+
+<!-- schema-pending: hub_station_settings, hub_sort_lanes, hub_station_parcels, hub_scan_stations, hub_piece_results, hub_unit_supplier_aliases, hub_piece_reassignments, hub_station_scans (migration 511, intended_migration_schema ; présence live à vérifier) -->
+### Hub Scan First (migration 511)
+
+Additif, #5427 D1–D7. Allocations, placements, custody et réceptions restent les seules vérités de quantité.
+
+- `hub_scan_labels` : + `purchase_line_id` (identité réservée à la PO), `activated_at` (NULL = réservée, pièce pas encore reçue conforme ; les étiquettes antérieures sont actives), `retired_at` et `retired_reason` (jamais réutilisable), `replaces_label_id`. `allocation_id` peut passer une seule fois de NULL à une valeur.
+- `hub_physical_units.full_at` timestamptz nullable : KOMBOX constatée pleine au scan ; l'état canonique ne change pas.
+- `hub_station_settings` : ligne unique, dépôt direct, voies, imprimante.
+- `hub_sort_lanes` : voie scannable avec marché, relais et rail de transport.
+- `hub_station_parcels` : unité physique du colis ouvert au poste et sa PO ; ouverture, clôture, réouverture.
+- `hub_scan_stations` : poste, colis ouvert, pièce présentée (`pending`), confirmations en cours (`mode`).
+- `hub_piece_results` : un résultat par pièce (`CONFORMING`, `DEFECT`, `DISPUTE`, `UNKNOWN`, `EXCESS`, `DUPLICATE`), append-only par déclencheur ; annulation, photo et décision s'ajoutent. Index unique partiel : une identité comptée une seule fois.
+- `hub_unit_supplier_aliases` : numéro de pièce fournisseur → une identité, dans une PO.
+- `hub_piece_reassignments` : changement de client décidé, motif et conséquences figées.
+- `hub_station_scans` : journal, clé primaire = clé de requête (rejeu sans second effet).
+- `order_reference_unit_labels` : `label_id` ne peut changer que si l'ancienne étiquette est retirée.
 <!-- /schema-pending -->

@@ -182,7 +182,20 @@
     nav.after(bar);
     apply(selected);
   }
-  const api = { classify, visibleLanes, horizontalTracks, keepView, mount, chooseTask, mountDossier };
+  // Hub Scan First : trois écrans séparés (poste à la douchette, mural passif, supervision). Des liens, jamais un geste dans le Kanban.
+  function mountScanSurfaces(app, header, direction) {
+    if (!header || header.querySelector('[data-v44-hub-scan-surfaces]')) return;
+    const nav = app.ownerDocument.createElement('span');
+    nav.dataset.v44HubScanSurfaces = '';
+    nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', 'Écrans du Hub');
+    for (const [path, label] of [['/admin/hub-poste', 'Poste de scan'], ['/admin/hub-mural', 'Kanban géant'], ...(direction ? [['/admin/hub-responsable', 'Supervision du tri']] : [])]) {
+      const link = app.ownerDocument.createElement('a');
+      link.href = path; link.target = '_blank'; link.rel = 'noopener'; link.className = 'pill'; link.textContent = label;
+      nav.append(link);
+    }
+    header.append(nav);
+  }
+  const api = { mountScanSurfaces, classify, visibleLanes, horizontalTracks, keepView, mount, chooseTask, mountDossier };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44HubPost = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);
