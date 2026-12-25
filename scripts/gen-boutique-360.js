@@ -31,6 +31,7 @@
 
 const fs   = require('fs');
 const path = require('path');
+const { writeProjection } = require('./lib/write-projection');
 
 const ROOT        = path.resolve(__dirname, '..');
 const BTQ         = path.join(ROOT, 'public', 'boutique');
@@ -428,7 +429,7 @@ if (require.main === module) {
   }
   if (CHECK) process.exit(runCheck(model));
   if(!fs.existsSync(DOCS)) fs.mkdirSync(DOCS,{recursive:true});
-  fs.writeFileSync(OUT_JSON, JSON.stringify(model,null,2)); fs.writeFileSync(OUT_MD, renderMd(model));
+  writeProjection([OUT_JSON, JSON.stringify(model,null,2)], [OUT_MD, renderMd(model)]);
   console.log(`${GRN}${BLD}✔ BOUTIQUE_360 généré${R} ${DIM}(${model.summary.modules} modules, ${model.summary.events} événements, ${model.summary.endpoints} endpoints)${R}`);
   console.log(`${CYN}  docs/BOUTIQUE_360.md${R} + ${CYN}docs/BOUTIQUE_360.json${R}`);
   if(model.summary.notFoundEndpoints) console.log(`${YLW}  ⚠ ${model.summary.notFoundEndpoints} endpoint(s) hors contrat — voir §1.${R}`);

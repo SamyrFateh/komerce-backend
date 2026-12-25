@@ -52,6 +52,9 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { openUnitResume } = require('./lib/unit-resume');
 
+// Même configuration, même mode : partagé avec run-staged-related-tests.js.
+const UNIT_CONTEXT = 'backend:jest.unit.config.js';
+
 const ROOT = path.resolve(__dirname, '..');
 const FEAT_DIR = path.join(ROOT, 'features');
 
@@ -251,6 +254,17 @@ function runFamily(family, files, { verbose } = {}) {
   const reused = [];
   const verdicts = new Map();
   const batchSize = invariantBatchSize();
+  // Une suite déjà prouvée (ici, par les tests liés ou les certifications) n'est pas rejouée.
+  if (resume) {
+    files = files.filter(file => {
+      const proven = resume.readSuite(UNIT_CONTEXT, file);
+      if (!proven || !evaluateFileResult(proven).ok) return true;
+      reused.push([file]);
+      verdicts.set(file, evaluateFileResult(proven));
+      return false;
+    });
+    if (reused.length) console.log(`  [ACQUIS] ${reused.length} suite(s) dont aucune entrée n'a changé, ${files.length} à jouer`);
+  }
 
   const queue = [];
   for (let offset = 0; offset < files.length; offset += batchSize) {
@@ -262,11 +276,11 @@ function runFamily(family, files, { verbose } = {}) {
       // Fin de parcours : les lots repris ne comptent que si rien n'a bougé depuis l'ouverture.
       const { stats } = resume;
       if (resume.stillValid()) {
-        console.log(`  Reprise confirmée : ${stats.reused} lot(s) repris, ${stats.written} preuve(s) ajoutée(s), ~${Math.round(stats.savedMs / 1000)} s économisée(s)`);
+        console.log(`  Reprise confirmée : ${stats.reused} suite(s) reprise(s), ${stats.written} preuve(s) ajoutée(s), ~${Math.round(stats.savedMs / 1000)} s économisée(s)`);
         break;
       }
-      console.log(`  Reprise invalidée : mutation pendant l'exécution, ${reused.length} lot(s) rejoué(s)`);
-      queue.push(...reused.splice(0));
+      console.log(`  Reprise invalidée : mutation pendant l'exécution, ${reused.length} suite(s) rejouée(s)`);
+      queue.push(reused.splice(0).flat());
       resume = null;
       continue;
     }
@@ -310,21 +324,19 @@ function runFamily(family, files, { verbose } = {}) {
     if (!verbose) args.push('--silent');
     args.push('--runTestsByPath', ...targets);
 
-    const cached = resume?.read(batch);
-    if (cached) reused.push(batch);
-    const startedAt = Date.now();
-    const result = cached ? { status: 0 } : spawnSync(process.execPath, args, {
+    const trace = resume?.record(batch);
+    const result = spawnSync(process.execPath, [...(trace?.nodeArgs || []), ...args], {
       cwd,
-      env: process.env,
+      env: { ...process.env, ...trace?.env },
       stdio: 'pipe',
       encoding: 'utf8',
       maxBuffer: 20 * 1024 * 1024,
       timeout: 30 * 60_000
     });
 
-    let report = cached || null;
+    let report = null;
     try {
-      if (!cached) report = JSON.parse(fs.readFileSync(outFile, 'utf8'));
+      report = JSON.parse(fs.readFileSync(outFile, 'utf8'));
     } catch { /* rapport absent ou invalide */ }
 
     try {
@@ -352,8 +364,8 @@ function runFamily(family, files, { verbose } = {}) {
       continue;
     }
 
-    if (cached) console.log(`  [ACQUIS] Jest ${family} lot ${number}`);
-    else if (!result.error && !result.signal && result.status === 0) resume?.write(batch, report, Date.now() - startedAt);
+    const inputs = trace?.read();
+    if (!result.error && !result.signal && result.status === 0 && resumeReportValid(report, batch, ROOT)) resume?.writeSuites(UNIT_CONTEXT, batch, report, inputs);
 
     // Les suites E2E en sous-processus avaient uniquement le tail stderr.
     // Préserver la cause exacte des assertions ratées depuis le JSON Jest.

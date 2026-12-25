@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T21:08:15.487Z",
+  "generatedAt": "2026-12-25T08:25:54.657Z",
   "summary": {
     "modules": 107,
     "withHeader": 107,
@@ -339,10 +339,6 @@
         {
           "name": "side-cart:render",
           "hasArg": false
-        },
-        {
-          "name": "modal:open",
-          "hasArg": true
         },
         {
           "name": "modal:open",

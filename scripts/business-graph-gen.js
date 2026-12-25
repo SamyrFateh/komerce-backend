@@ -25,6 +25,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeProjection } = require('./lib/write-projection');
 // Lot O6 — couche de disposition (qualification/décision) au-dessus des paires O5.
 const featureDependencyDisposition = require('./lib/feature-dependency-disposition');
 const warningSemantics = require('../governance/business-graph-warning-semantics.js');
@@ -1671,9 +1672,7 @@ if (CHECK) {
 }
 
 fs.mkdirSync(DOCS, { recursive: true });
-fs.writeFileSync(OUT_JSON, jsonOut);
-fs.writeFileSync(OUT_MD, mdOut);
-fs.writeFileSync(OUT_O6_INVENTORY, o6InventoryOut);
+writeProjection([OUT_JSON, jsonOut], [OUT_MD, mdOut], [OUT_O6_INVENTORY, o6InventoryOut]);
 console.log(`${C.grn}${C.bld}✔ Business Feature Graph généré${C.r} — ${model.nodes.features.length} feature(s), ${model.drifts.error.length} error(s), ${model.drifts.debt.length} debt/drift, ${model.drifts.expectedTopology.length} expected, ${model.drifts.generatorLimitations.length} tool-limit`);
 console.log(`  docs/BUSINESS_FEATURE_GRAPH.json + docs/BUSINESS_FEATURE_GRAPH.md + docs/O6_INVENTORY.md`);
 }

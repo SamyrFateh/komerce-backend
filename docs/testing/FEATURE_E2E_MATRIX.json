@@ -7,7 +7,7 @@
       "runner": "scripts/run-e2e-feature-tests.js",
       "commands": {
         "feature": "npm run test:e2e:feature -- --feature=<nom>",
-        "lot": "npm run test:e2e:lot -- --lot=<1|2|3>",
+        "lot": "npm run test:e2e:lot -- --lot=<1|2|3|4>",
         "all": "npm run test:e2e:features"
       },
       "requires": "DATABASE_URL vers une base de test (garde fail-closed : tests/helpers/e2eDbKit.js)"
@@ -21,14 +21,14 @@
       "command": "npm run test:e2e:business (depuis public/boutique)",
       "requires": "BASE_URL vers un environnement de staging + compte de test",
       "specs": {
-        "total": 53,
+        "total": 63,
         "authenticated": 22
       }
     }
   },
   "tally": {
-    "PARTIAL": 18,
-    "PROVEN": 9,
+    "PROVEN": 23,
+    "PARTIAL": 13,
     "NOT_APPLICABLE": 1
   },
   "features": [
@@ -42,15 +42,23 @@
       "lot": 1,
       "exposedRoutes": 0,
       "invariants": {
-        "declared": 5,
-        "executable": 0,
-        "tests": []
+        "declared": 6,
+        "executable": 1,
+        "tests": [
+          "tests/unit/scan-terminal-auth.test.js"
+        ]
       },
       "tests": {
-        "declared": 13,
-        "proofs": 13,
+        "declared": 17,
+        "proofs": 17,
         "byCategory": {
+          "integration": [
+            "tests/integration/auth-user-cache-real-db.test.js"
+          ],
           "unit": [
+            "tests/unit/auth.test.js",
+            "tests/unit/scan-terminal-auth.test.js",
+            "tests/unit/login-market-operator-contract.test.js",
             "tests/unit/auth-cookie.test.js",
             "tests/unit/auth-session.test.js",
             "tests/unit/auth-session-policy.test.js",
@@ -68,11 +76,10 @@
         },
         "missingFiles": []
       },
-      "status": "PARTIAL",
+      "status": "PROVEN",
       "gaps": [
         "Aucun E2E fonctionnel possédé.",
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
-        "5/5 invariant(s) non exécutable(s)."
+        "5/6 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -83,7 +90,7 @@
       "domain": "auth-identity",
       "lifecycle": "production",
       "lot": 1,
-      "exposedRoutes": 22,
+      "exposedRoutes": 28,
       "invariants": {
         "declared": 5,
         "executable": 2,
@@ -93,22 +100,32 @@
         ]
       },
       "tests": {
-        "declared": 8,
-        "proofs": 9,
+        "declared": 18,
+        "proofs": 19,
         "byCategory": {
+          "unit": [
+            "tests/unit/credential-invitation-email.test.js",
+            "tests/unit/g6-staging-buyer-identity-guard-markets.test.js",
+            "tests/unit/g6-staging-buyer-scoped-checkout.test.js",
+            "tests/unit/l10-invite-e2e-identities.test.js",
+            "tests/unit/otp-test-mode.test.js",
+            "tests/unit/user-mutation-service.test.js",
+            "tests/unit/credential-action-store.test.js",
+            "tests/unit/scanner-token-revocation-service.test.js",
+            "tests/unit/credential-link-token.test.js",
+            "tests/unit/credential-session-guard.test.js",
+            "tests/unit/client-auth.test.js",
+            "tests/unit/pickup-authorization-service.test.js",
+            "tests/unit/name-normalize.test.js",
+            "tests/unit/auth-step-up-otp-route.test.js",
+            "tests/unit/staging-hub-e2e-market-grant.test.js"
+          ],
           "e2e-api": [
             "tests/e2e-api/auth-identity.pickup-authorization-staging.e2e.test.js"
           ],
           "integration": [
             "tests/integration/admin-authz-probe.test.js",
             "tests/integration/otp-no-guest.test.js"
-          ],
-          "unit": [
-            "tests/unit/otp-test-mode.test.js",
-            "tests/unit/user-mutation-service.test.js",
-            "tests/unit/client-auth.test.js",
-            "tests/unit/pickup-authorization-service.test.js",
-            "tests/unit/name-normalize.test.js"
           ],
           "invariant": [
             "tests/invariants/auth-identity.mutating-routes-guarded.test.js"
@@ -171,18 +188,68 @@
       "domain": "catalog",
       "lifecycle": "production",
       "lot": 1,
-      "exposedRoutes": 31,
+      "exposedRoutes": 57,
       "invariants": {
-        "declared": 18,
-        "executable": 0,
-        "tests": []
+        "declared": 35,
+        "executable": 10,
+        "tests": [
+          "tests/unit/product-media-storage.test.js",
+          "tests/unit/product-publication-guard.test.js",
+          "tests/unit/catalog-registry.test.js",
+          "tests/unit/catalog-commercial-assortment.test.js",
+          "tests/e2e-api/products.kmf-numeric.e2e.test.js",
+          "tests/unit/catalog-certification.test.js",
+          "tests/unit/certification-accounting.test.js",
+          "tests/unit/gate-c-provider-composition.test.js",
+          "tests/unit/gate-c-lifecycle-composition.test.js",
+          "tests/unit/pipeline-certification-manifest.test.js"
+        ]
       },
       "tests": {
-        "declared": 41,
-        "proofs": 41,
+        "declared": 219,
+        "proofs": 223,
         "byCategory": {
           "unit": [
+            "tests/unit/product-360.test.js",
+            "tests/unit/catalog-unified-registry.test.js",
+            "tests/unit/catalog-media-recovery.test.js",
+            "tests/unit/refinery-fr-recheck.test.js",
+            "tests/unit/refinery-worklist.test.js",
+            "tests/unit/catalog-publication-decision-audit.test.js",
+            "tests/unit/catalog-promotion-editorial-identity.test.js",
+            "tests/unit/g6-central-hub-on-order.test.js",
+            "tests/unit/catalog-certification-gate-b.test.js",
+            "tests/unit/pipeline-certification-scenario-core.test.js",
+            "tests/unit/e2e-catalog-500-plan.test.js",
+            "tests/unit/gate-b-publication-torture.test.js",
+            "tests/unit/gate-b-physical-bounds.test.js",
+            "tests/unit/gate-b-semantic-torture.test.js",
+            "tests/unit/gate-b-interrupted-json-batch.test.js",
+            "tests/unit/catalog-sync-checkpoint-gate-a.test.js",
+            "tests/unit/gate-a-provider-failure-injection.test.js",
+            "tests/unit/gate-a-v2-drift-torture.test.js",
+            "tests/unit/gate-a-final-real-seams.test.js",
+            "tests/unit/pipeline-certification-gate-c.test.js",
+            "tests/unit/allegro-sandbox-client.test.js",
+            "tests/unit/allegro-connector.test.js",
+            "tests/unit/allegro-accept-language.test.js",
+            "tests/unit/allegro-contract-only.test.js",
+            "tests/unit/allegro-conversation-requiredness.test.js",
+            "tests/unit/allegro-golden-customer-checkout-proof.test.js",
+            "tests/unit/allegro-golden-prebuyer-proof.test.js",
+            "tests/unit/allegro-golden-preflight-contract.test.js",
+            "tests/unit/allegro-offer-prerequisites-proof.test.js",
+            "tests/unit/allegro-offer-prerequisites.test.js",
+            "tests/unit/allegro-sandbox-safe-errors.test.js",
+            "tests/unit/allegro-sandbox-shipping-rate-sanitization.test.js",
+            "tests/unit/allegro-shipping-contract-client.test.js",
+            "tests/unit/allegro-shipping-rate-contract.test.js",
+            "tests/unit/ebay-connector.test.js",
+            "tests/unit/ebay-p3-pipeline-proof.test.js",
+            "tests/unit/allegro-sandbox-check.test.js",
             "tests/unit/admin-boutique-categories.test.js",
+            "tests/unit/catalog-product-route-canary-http.test.js",
+            "tests/unit/catalog-product-source-read-service.test.js",
             "tests/unit/api-connector-base.test.js",
             "tests/unit/categories-cache.test.js",
             "tests/unit/categories.test.js",
@@ -190,9 +257,72 @@
             "tests/unit/csv-connector.test.js",
             "tests/unit/manual-connector.test.js",
             "tests/unit/manual-connector-source-v2.test.js",
+            "tests/unit/internal-managed-m0-contract.test.js",
+            "tests/unit/managed-file-contract.test.js",
+            "tests/unit/internal-managed-template-model.test.js",
             "tests/unit/noon-connector.test.js",
+            "tests/unit/cj-connector.test.js",
+            "tests/unit/aliexpress-connector.test.js",
+            "tests/unit/aliexpress-oauth.test.js",
+            "tests/unit/aliexpress-500-catalog-sync.test.js",
+            "tests/unit/aliexpress-500-catalog-topup.test.js",
+            "tests/unit/aliexpress-feed-surface-proof.test.js",
+            "tests/unit/aliexpress-feed-topup-runtime.test.js",
+            "tests/unit/aliexpress-fulfillment-adapter.test.js",
+            "tests/unit/aliexpress-golden-e2e.test.js",
+            "tests/unit/aliexpress-golden-repair-existing.test.js",
+            "tests/unit/aliexpress-golden-semantic.test.js",
+            "tests/unit/discovery-semantic-relevance.test.js",
+            "tests/unit/e2e-isolated-runtime.test.js",
+            "tests/unit/catalog-e2e-700-acceptance.test.js",
+            "tests/unit/catalog-e2e-taxonomy-bootstrap.test.js",
+            "tests/unit/catalog-cj-certified-500-resolve-watch.test.js",
+            "tests/unit/catalog-712-production-readonly-audit.test.js",
+            "tests/unit/catalog-cj-certified-500-materialize.test.js",
+            "tests/unit/catalog-e2e-712-acceptance.test.js",
+            "tests/unit/catalog-certification.test.js",
+            "tests/unit/catalog-qualified-supplier-offer.test.js",
+            "tests/unit/catalog-712-transfer.test.js",
+            "tests/unit/aliexpress-native-sku-identity.test.js",
+            "tests/unit/aliexpress-promote-authority-regression.test.js",
+            "tests/unit/aliexpress-promote-drafts-staging.test.js",
+            "tests/unit/aliexpress-promote-run-staging.test.js",
+            "tests/unit/aliexpress-promote-source-only.test.js",
+            "tests/unit/aliexpress-refinery-audit-staging.test.js",
+            "tests/unit/aliexpress-refinery-rescan-staging.test.js",
+            "tests/unit/aliexpress-refresh-imported-contracts.test.js",
+            "tests/unit/aliexpress-wave2-completion-smoke.test.js",
+            "tests/unit/aliexpress-wave2-completion.test.js",
+            "tests/unit/aliexpress-wave2-feed-surface.test.js",
+            "tests/unit/aliexpress-wave2-sourcing.test.js",
+            "tests/unit/cj-real-showcase-taxonomy-repair.test.js",
+            "tests/unit/promote-showcase-imagekit-staging.test.js",
+            "tests/unit/showcase-catalog.test.js",
+            "tests/unit/showcase-curate-staging-500-hybrid.test.js",
+            "tests/unit/showcase-curate-staging-500-primary.test.js",
+            "tests/unit/showcase-curate-staging-500.test.js",
+            "tests/unit/showcase-imagekit-v2.test.js",
+            "tests/unit/showcase-media-audit-retry.test.js",
+            "tests/unit/showcase-media-mirror.test.js",
+            "tests/unit/showcase-media-provider.test.js",
+            "tests/unit/showcase-rebalance-staging-500.test.js",
+            "tests/unit/showcase-source-build.test.js",
+            "tests/unit/showcase-v2-media-realism.test.js",
+            "tests/unit/showcase-v2-plan.test.js",
+            "tests/unit/showcase-v2-reset.test.js",
+            "tests/unit/showcase-v2-source-build.test.js",
+            "tests/unit/cj-connector-doc-contract.test.js",
+            "tests/unit/cj-real-showcase-seed.test.js",
+            "tests/unit/cj-catalog-index.test.js",
+            "tests/unit/cj-full-catalog-sync.test.js",
+            "tests/unit/cj-full-catalog-sync-gate-a-pagination.test.js",
             "tests/unit/catalog-candidate-product-service.test.js",
+            "tests/unit/commercial-taxonomy-semantics.test.js",
+            "tests/unit/commercial-category-agreement.test.js",
             "tests/unit/catalog-product-mutation-service.test.js",
+            "tests/unit/catalog-taxonomy-provenance-backfill.test.js",
+            "tests/unit/catalog-change-intake.test.js",
+            "tests/unit/catalog-provider-capability-contract.test.js",
             "tests/unit/catalog-promotion.test.js",
             "tests/unit/catalog-promotion-axes.test.js",
             "tests/unit/catalog-promotion-sku.test.js",
@@ -202,37 +332,118 @@
             "tests/unit/normalized-product.test.js",
             "tests/unit/normalized-product-source-contract-v2.test.js",
             "tests/unit/product-admin-service.test.js",
+            "tests/unit/product-media-storage.test.js",
+            "tests/unit/product-variant-service.test.js",
+            "tests/unit/product-sku-service.test.js",
+            "tests/unit/product-sellable-service.test.js",
+            "tests/unit/catalog-product-quality-service.test.js",
+            "tests/unit/catalog-product-quality-guards.test.js",
+            "tests/unit/product-stock-service.test.js",
             "tests/unit/product-price-audit.test.js",
             "tests/unit/product-publication-guard.test.js",
+            "tests/unit/catalog-media-visual-fr-proof.test.js",
+            "tests/unit/catalog-visual-fr-evidence-read.test.js",
+            "tests/unit/catalog-visual-fr-human-review-write.test.js",
+            "tests/unit/catalog-refinery-combined-proof.test.js",
             "tests/unit/products.test.js",
             "tests/unit/catalog-product-detail.test.js",
             "tests/unit/catalog-test-placeholder-migration.test.js",
             "tests/unit/modal-mobile-canonical.test.js",
             "tests/unit/supplier-catalog-scanner.test.js",
             "tests/unit/catalog-import-orchestrator.test.js",
+            "tests/unit/real-supplier-1000-stress-staging.test.js",
+            "tests/unit/catalog-fr-free-e2e-preparation.test.js",
+            "tests/unit/cj-broad-catalog-stress-fill.test.js",
+            "tests/unit/cj-refinery-commandability-continuation.test.js",
+            "tests/unit/catalog-fr-quality.test.js",
+            "tests/unit/catalog-fr-quality-workpack.test.js",
+            "tests/unit/catalog-fr-quality-apply.test.js",
+            "tests/unit/catalog-terminology-memory.test.js",
+            "tests/unit/catalog-termium-import.test.js",
+            "tests/unit/cj-fr-cold-start-challenge.test.js",
+            "tests/unit/catalog-fr-quality-campaign-audit.test.js",
+            "tests/unit/catalog-refinery-final-acceptance.test.js",
+            "tests/unit/cj-500-e2e-catalog-sync.test.js",
             "tests/unit/catalog-import-orchestrator-source-v2.test.js",
             "tests/unit/catalog-eligibility.test.js",
             "tests/unit/scan-engine-content-verification.test.js",
             "tests/unit/scan-engine-extras.test.js",
+            "tests/unit/scan-engine-refund-pending.test.js",
             "tests/unit/catalog-public-view.test.js",
             "tests/unit/catalog-enrichment.test.js",
             "tests/unit/catalog-enrichment-extended.test.js",
             "tests/unit/catalog-enrichment-fixtures.js",
             "tests/unit/catalog-overrides.test.js",
             "tests/unit/json-source-pipeline.test.js",
+            "tests/unit/pipeline-constants.test.js",
+            "tests/unit/media-normalizer.test.js",
+            "tests/unit/promotion-classifier.test.js",
+            "tests/unit/source-product-normalizer.test.js",
+            "tests/unit/catalog-sync-checkpoint.test.js",
             "tests/unit/json-connector.test.js",
-            "tests/unit/catalog-approval.test.js"
+            "tests/unit/catalog-approval.test.js",
+            "tests/unit/catalog-taxonomy-audit.test.js",
+            "tests/unit/integrations-aliexpress-route.test.js",
+            "tests/unit/admin-catalog-approval-route.test.js",
+            "tests/unit/catalog-enrichment-editorial-invariants.test.js",
+            "tests/unit/catalog-enrichment-error-paths.test.js",
+            "tests/unit/catalog-enrichment-uncovered.test.js",
+            "tests/unit/catalog-image-health-audit-contract.test.js",
+            "tests/unit/catalog-import-eligibility-evidence.test.js",
+            "tests/unit/catalog-product-detail-axis-display-name.test.js",
+            "tests/unit/catalog-promotion-supplier-order-identity-db.test.js",
+            "tests/unit/catalog-promotion-supplier-order-identity.test.js",
+            "tests/unit/catalog-promotion-v2-contract.test.js",
+            "tests/unit/product-detail-content-schema.test.js",
+            "tests/unit/golden-product-content-e2e-seam.test.js",
+            "tests/unit/golden-product-gpm1.test.js",
+            "tests/unit/normalized-supplier-product-v2-content.test.js",
+            "tests/unit/product-skus-supplier-order-identity-migration.test.js",
+            "tests/unit/retired-catalog-startup-migrations.test.js",
+            "tests/unit/supplier-catalog-scanner-audio-category.test.js",
+            "tests/unit/supplier-catalog-scanner-refinery-regression.test.js",
+            "tests/unit/supplier-catalog-scanner-no-hardcoded-taxonomy.test.js",
+            "tests/unit/aliexpress-incremental-e2e-200-taxonomy-repair.test.js",
+            "tests/unit/aliexpress-incremental-e2e-200-worker.test.js",
+            "tests/unit/staging-catalog-prune.test.js",
+            "tests/unit/l1-market-buyer-boundary.test.js",
+            "tests/unit/isweep-services.test.js",
+            "tests/unit/admin-catalog-workspace-route.test.js",
+            "tests/unit/catalog-workspace.test.js",
+            "tests/unit/catalog-registry.test.js",
+            "tests/unit/catalog-commercial-assortment.test.js",
+            "tests/unit/catalog-run-progress.test.js",
+            "tests/unit/sourcing-import-dispatch.test.js",
+            "tests/unit/boutique-taxonomy-admin.test.js",
+            "tests/unit/canonical-catalog-workspace-boundary.test.js",
+            "tests/unit/canonical-catalog-authority-boundary.test.js",
+            "tests/unit/require-catalog-global-authority.test.js",
+            "tests/unit/catalog-market-exposure-service.test.js",
+            "tests/unit/catalog-market-exposure-snapshot.test.js",
+            "tests/unit/catalog-public-exposure-gate.test.js",
+            "tests/unit/certification-accounting.test.js",
+            "tests/unit/gate-c-provider-composition.test.js",
+            "tests/unit/gate-c-lifecycle-composition.test.js",
+            "tests/unit/pipeline-certification-manifest.test.js"
           ],
           "integration": [
+            "tests/integration/catalog-field-sync-decision-catalog-field-sync-application-real-db.test.js",
+            "tests/integration/catalog-stock-sync-decision-real-db.test.js",
+            "tests/integration/catalog-product-quality-hold-postgres.test.js",
+            "tests/integration/catalog-stock-sync-application-real-db.test.js",
+            "tests/integration/catalog-stock-sync-concurrency-real-db.test.js",
+            "tests/integration/catalog-approval-queue-contract.test.js",
             "tests/integration/catalog-import-json.integration.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/products.kmf-numeric.e2e.test.js"
           ]
         },
         "missingFiles": []
       },
-      "status": "PARTIAL",
+      "status": "PROVEN",
       "gaps": [
-        "Aucun E2E fonctionnel possédé.",
-        "18/18 invariant(s) non exécutable(s)."
+        "25/35 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -243,38 +454,71 @@
       "domain": "orders",
       "lifecycle": "production",
       "lot": 1,
-      "exposedRoutes": 28,
+      "exposedRoutes": 44,
       "invariants": {
-        "declared": 7,
-        "executable": 3,
+        "declared": 17,
+        "executable": 13,
         "tests": [
+          "tests/unit/order-reference-v2.test.js",
+          "tests/unit/pickup-client-session.test.js",
+          "tests/unit/order-read-authorization.test.js",
+          "tests/unit/guided-journey-facts-service.test.js",
+          "tests/e2e-api/orders.total-kmf-numeric.e2e.test.js",
+          "tests/e2e-api/orders.line-prices-numeric.e2e.test.js",
+          "tests/e2e-api/orders.remaining-kmf-numeric.e2e.test.js",
           "tests/invariants/orders.refund-to-payer.test.js",
+          "tests/unit/dispute-mutation-service.test.js",
+          "tests/unit/order-financial-closure-reconciliation.test.js",
+          "tests/e2e-api/customer-to-customer.golden.e2e.test.js",
           "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
           "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js"
         ]
       },
       "tests": {
-        "declared": 33,
-        "proofs": 34,
+        "declared": 77,
+        "proofs": 78,
         "byCategory": {
-          "e2e-api": [
-            "tests/e2e-api/orders.single-collect.e2e.test.js",
-            "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
-            "tests/e2e-api/orders.checkout-payment-cycle.e2e.test.js"
-          ],
           "unit": [
+            "tests/unit/guided-journey-facts-service.test.js",
+            "tests/unit/guided-journey-route.test.js",
+            "tests/unit/checkout-observation-reader.test.js",
+            "tests/unit/order-fx-snapshot.test.js",
+            "tests/unit/g6-hub-recipe-closure.test.js",
+            "tests/unit/rct1-checkout-reference-guard.test.js",
+            "tests/unit/dashboard-rct1-orders.test.js",
+            "tests/unit/order-status-schema-canonical-closure.test.js",
+            "tests/unit/order-fulfillment-snapshot-migration.test.js",
+            "tests/unit/order-fulfillment-snapshot.test.js",
+            "tests/unit/order-status-machine-mobile-money.test.js",
+            "tests/unit/order-status-local-receipt.test.js",
+            "tests/unit/qr-collection-core-emission.test.js",
             "tests/unit/admin-order-refund.test.js",
+            "tests/unit/order-read-authorization.test.js",
+            "tests/unit/admin-order-refund-payment-service.test.js",
             "tests/unit/cancel-order-purchase-orders.test.js",
             "tests/unit/delete-order-cascade.test.js",
-            "tests/unit/hub-mark-ordered.test.js",
             "tests/unit/order-api-v2.test.js",
             "tests/unit/order-cost-snapshot.test.js",
             "tests/unit/order-display-snapshot.test.js",
             "tests/unit/order-payment-confirmation.test.js",
+            "tests/unit/order-checkout-service-relay-boundary.test.js",
+            "tests/unit/hub-v1-fixture-checkout-guard.test.js",
+            "tests/unit/hub-v1-fixture-payment.test.js",
+            "tests/unit/order-checkout-item-resolution.test.js",
+            "tests/unit/order-checkout-persistence.test.js",
+            "tests/unit/order-post-commit-hooks.test.js",
             "tests/unit/order-item-availability-service.test.js",
+            "tests/unit/order-item-refund-settlement.test.js",
             "tests/unit/order-mutation-service.test.js",
+            "tests/unit/dispute-mutation-service.test.js",
+            "tests/unit/relay-return-request-service.test.js",
+            "tests/unit/relay-return-compensation-service.test.js",
+            "tests/unit/sav-replacement-order.test.js",
             "tests/unit/payment-service.test.js",
             "tests/unit/order-service.test.js",
+            "tests/unit/order-delivery-wave-service.test.js",
+            "tests/unit/order-reference-v2.test.js",
+            "tests/unit/pickup-client-session.test.js",
             "tests/unit/orderParcelLinkRules.test.js",
             "tests/unit/orders-parcels-route.test.js",
             "tests/unit/parcels.test.js",
@@ -284,17 +528,38 @@
             "tests/unit/cash-operations.test.js",
             "tests/unit/confirm-payment-cycle.test.js",
             "tests/unit/order-status-machine.test.js",
+            "tests/unit/order-financial-closure-reconciliation.test.js",
+            "tests/unit/order-financial-closure-signal.test.js",
             "tests/unit/order-status-client-notifications.test.js",
             "tests/unit/orders-aggregator-route.test.js",
             "tests/unit/orders-cancel-route.test.js",
             "tests/unit/orders-create-route.test.js",
+            "tests/unit/checkout-qualified-supplier-guard.test.js",
+            "tests/unit/order-checkout-idempotency.test.js",
+            "tests/unit/v43-checkout-observation.test.js",
+            "tests/unit/public-cart-quote-service.test.js",
+            "tests/unit/order-checkout-market-lifecycle.test.js",
             "tests/unit/orders-detail.test.js",
             "tests/unit/orders-list.test.js",
             "tests/unit/orders-status-route.test.js"
           ],
+          "e2e-api": [
+            "tests/e2e-api/orders.local-relay-receipt.e2e.test.js",
+            "tests/e2e-api/orders.single-collect.e2e.test.js",
+            "tests/e2e-api/orders.cancellation-doctrine.e2e.test.js",
+            "tests/e2e-api/orders.checkout-payment-cycle.e2e.test.js",
+            "tests/e2e-api/customer-to-customer.golden.e2e.test.js",
+            "tests/e2e-api/orders.total-kmf-numeric.e2e.test.js",
+            "tests/e2e-api/orders.remaining-kmf-numeric.e2e.test.js",
+            "tests/e2e-api/orders.line-prices-numeric.e2e.test.js"
+          ],
           "integration": [
             "tests/integration/order-display-snapshot.test.js",
-            "tests/integration/admin-order-refund-payment-service.test.js"
+            "tests/integration/hub-v1-fixture-payment-postgres.test.js",
+            "tests/integration/hub-v1-atomic-checkout-payment-postgres.test.js",
+            "tests/integration/order-delivery-wave-migration-postgres.test.js",
+            "tests/integration/admin-order-refund-payment-service.test.js",
+            "tests/integration/checkout-idempotency-postgres.test.js"
           ],
           "invariant": [
             "tests/invariants/orders.refund-to-payer.test.js"
@@ -304,7 +569,7 @@
       },
       "status": "PROVEN",
       "gaps": [
-        "4/7 invariant(s) non exécutable(s)."
+        "4/17 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -315,42 +580,85 @@
       "domain": "payment",
       "lifecycle": "production",
       "lot": 1,
-      "exposedRoutes": 18,
+      "exposedRoutes": 30,
       "invariants": {
-        "declared": 4,
-        "executable": 3,
+        "declared": 16,
+        "executable": 14,
         "tests": [
+          "tests/unit/payment-mobile-money.test.js",
+          "tests/unit/payment-stripe.test.js",
+          "tests/unit/paypal-client.test.js",
+          "tests/unit/paypal-client.test.js",
+          "tests/unit/paypal-client.test.js",
           "tests/invariants/payments.webhook-idempotency.test.js",
           "tests/e2e-api/payments.paypal-amount-currency.e2e.test.js",
-          "tests/invariants/payments.no-double-confirm.test.js"
+          "tests/unit/payment-mobile-money.test.js",
+          "tests/unit/kartapay-webhook.test.js",
+          "tests/unit/mobile-money-reconciliation.test.js",
+          "tests/invariants/payments.no-double-confirm.test.js",
+          "tests/unit/cash-confirmation-control-service.test.js",
+          "tests/unit/cash-confirmation-control-service.test.js",
+          "tests/unit/cash-confirmation-control-service.test.js"
         ]
       },
       "tests": {
-        "declared": 19,
-        "proofs": 21,
+        "declared": 47,
+        "proofs": 49,
         "byCategory": {
-          "e2e-api": [
-            "tests/e2e-api/payments.paypal-webhook-contract.e2e.test.js",
-            "tests/e2e-api/payments.paypal-amount-currency.e2e.test.js"
-          ],
           "unit": [
+            "tests/unit/cash-custody-service.test.js",
+            "tests/unit/market-payment-account-service.test.js",
+            "tests/unit/stripe-golden-p4.test.js",
+            "tests/unit/admin-market-payment-accounts.test.js",
+            "tests/unit/market-payment-collection-gate.test.js",
+            "tests/unit/market-delegation-payment-accounts.test.js",
+            "tests/unit/isweep-transactional-flows.test.js",
+            "tests/unit/payment-fx-authority.test.js",
+            "tests/unit/paypal-webhook.test.js",
             "tests/unit/payment-cash-confirm.test.js",
+            "tests/unit/payment-qualified-supplier-guard.test.js",
             "tests/unit/payment-paypal.test.js",
+            "tests/unit/payment-paypal-known-logic-bugs.test.js",
             "tests/unit/payment-status-validator.test.js",
             "tests/unit/payment-stripe.test.js",
             "tests/unit/payments-webhook.test.js",
             "tests/unit/paypal-client.test.js",
-            "tests/unit/paypal-webhook.test.js",
             "tests/unit/cash-operations-service.test.js",
+            "tests/unit/cash-confirmation-control-service.test.js",
+            "tests/unit/cash-deposit-service.test.js",
+            "tests/unit/cash-operation-closure.test.js",
+            "tests/unit/cash-custody-loss-retry.test.js",
+            "tests/unit/cash-custody-receipt-retry.test.js",
+            "tests/unit/cash-custody-reversal-read.test.js",
+            "tests/unit/cash-custody-reversal-retry.test.js",
+            "tests/unit/cash-deposit-creation-retry.test.js",
+            "tests/unit/cash-deposit-review-retry.test.js",
+            "tests/unit/cash-order-provenance-readonly.test.js",
             "tests/unit/cash-reminder-service.test.js",
             "tests/unit/cash-route.test.js",
             "tests/unit/confirm-pickup-cash-payment.test.js",
-            "tests/unit/create-stripe-order-intent.test.js",
             "tests/unit/payment-paypal-events.test.js",
             "tests/unit/payments-paypal.test.js",
             "tests/unit/payments-route.test.js",
             "tests/unit/pickup-pay-cash.test.js",
-            "tests/unit/reconciliation-service.test.js"
+            "tests/unit/reconciliation-service.test.js",
+            "tests/unit/mobile-money-providers.test.js",
+            "tests/unit/payment-mobile-money.test.js",
+            "tests/unit/market-payment-provider-config-service.test.js",
+            "tests/unit/mobile-money-reconciliation.test.js",
+            "tests/unit/kartapay-webhook.test.js"
+          ],
+          "integration": [
+            "tests/integration/post-o8-payments-seams.test.js",
+            "tests/integration/stripe-payment-seams.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/payments.stripe-pipeline-p3.e2e.test.js",
+            "tests/e2e-api/payments.paypal-webhook-contract.e2e.test.js",
+            "tests/e2e-api/payments.paypal-amount-currency.e2e.test.js"
+          ],
+          "boutique-unit": [
+            "public/boutique/tests/unit/b-mobile-money.test.js"
           ],
           "invariant": [
             "tests/invariants/payments.webhook-idempotency.test.js",
@@ -361,7 +669,7 @@
       },
       "status": "PROVEN",
       "gaps": [
-        "1/4 invariant(s) non exécutable(s)."
+        "2/16 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -374,15 +682,21 @@
       "lot": 1,
       "exposedRoutes": 16,
       "invariants": {
-        "declared": 9,
+        "declared": 10,
         "executable": 0,
         "tests": []
       },
       "tests": {
-        "declared": 13,
-        "proofs": 13,
+        "declared": 18,
+        "proofs": 18,
         "byCategory": {
+          "e2e-api": [
+            "tests/e2e-api/shared-cart.claim-concurrent.e2e.test.js"
+          ],
           "unit": [
+            "tests/unit/shared-cart-v4-2-creation.test.js",
+            "tests/unit/shares-snapshot-boundary.test.js",
+            "tests/unit/shares-token-entropy.test.js",
             "tests/unit/baskets.test.js",
             "tests/unit/shared-cart-creation.test.js",
             "tests/unit/shared-cart-creator-route.test.js",
@@ -395,16 +709,16 @@
             "tests/unit/shares-route.test.js",
             "tests/unit/shared-cart-lifecycle.test.js",
             "tests/unit/shared-cart-queries.test.js",
-            "tests/unit/cart-share-service.test.js"
+            "tests/unit/cart-share-service.test.js",
+            "tests/unit/shared-cart-user-cleanup.test.js"
           ]
         },
         "missingFiles": []
       },
-      "status": "PARTIAL",
+      "status": "PROVEN",
       "gaps": [
-        "Aucun E2E fonctionnel possédé.",
         "Aucune preuve traversant les couches réelles (unitaire seul).",
-        "9/9 invariant(s) non exécutable(s)."
+        "10/10 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -415,15 +729,15 @@
       "domain": "customs",
       "lifecycle": "production",
       "lot": 2,
-      "exposedRoutes": 20,
+      "exposedRoutes": 24,
       "invariants": {
-        "declared": 1,
+        "declared": 3,
         "executable": 0,
         "tests": []
       },
       "tests": {
-        "declared": 6,
-        "proofs": 6,
+        "declared": 17,
+        "proofs": 17,
         "byCategory": {
           "unit": [
             "tests/unit/admin-customs-categories.test.js",
@@ -431,16 +745,29 @@
             "tests/unit/admin-customs-shipments.test.js",
             "tests/unit/customs-analytics.test.js",
             "tests/unit/customs-classification.test.js",
-            "tests/unit/customs-shipment-service.test.js"
+            "tests/unit/customs-dynamic-category-classifier.test.js",
+            "tests/unit/customs-shipment-service.test.js",
+            "tests/unit/customs-shipment-fee-service.test.js",
+            "tests/unit/admin-customs-shipment-fees-route.test.js",
+            "tests/unit/admin-customs-shipment-parcels-route.test.js",
+            "tests/unit/customs-shipment-service-market-atomicity.test.js"
+          ],
+          "integration": [
+            "tests/integration/customs-shipment-fees-real-db.test.js",
+            "tests/integration/customs-effective-rates-real-db.test.js",
+            "tests/integration/customs-certification-real-db.test.js",
+            "tests/integration/customs-groupage-canonical-real-db.test.js",
+            "tests/integration/customs-shipments-contract.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/customs.unsold-fabrics-numeric.e2e.test.js"
           ]
         },
         "missingFiles": []
       },
-      "status": "PARTIAL",
+      "status": "PROVEN",
       "gaps": [
-        "Aucun E2E fonctionnel possédé.",
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
-        "1/1 invariant(s) non exécutable(s)."
+        "3/3 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -453,22 +780,20 @@
       "lot": 2,
       "exposedRoutes": 8,
       "invariants": {
-        "declared": 1,
-        "executable": 1,
+        "declared": 2,
+        "executable": 2,
         "tests": [
+          "tests/unit/inventory-service.test.js",
           "tests/e2e-api/inventory.stock-never-negative.e2e.test.js"
         ]
       },
       "tests": {
-        "declared": 4,
-        "proofs": 4,
+        "declared": 3,
+        "proofs": 3,
         "byCategory": {
           "unit": [
             "tests/unit/inventory-api-route.test.js",
             "tests/unit/inventory-service.test.js"
-          ],
-          "integration": [
-            "tests/integration/parcel-auto-create-cash-payment.test.js"
           ],
           "e2e-api": [
             "tests/e2e-api/inventory.stock-never-negative.e2e.test.js"
@@ -477,7 +802,9 @@
         "missingFiles": []
       },
       "status": "PROVEN",
-      "gaps": []
+      "gaps": [
+        "Aucune preuve traversant les couches réelles (unitaire seul)."
+      ]
     },
     {
       "name": "logistics",
@@ -487,26 +814,87 @@
       "domain": "logistics",
       "lifecycle": "production",
       "lot": 2,
-      "exposedRoutes": 71,
+      "exposedRoutes": 104,
       "invariants": {
-        "declared": 8,
-        "executable": 1,
+        "declared": 32,
+        "executable": 20,
         "tests": [
-          "tests/e2e-api/orders.pickup-code-vs-authorized-name.e2e.test.js"
+          "tests/integration/parcel-reassignment-after-cancellation-postgres.test.js",
+          "tests/unit/scan-terminal-route.test.js",
+          "tests/unit/hub-unsourced-order-dossier.test.js",
+          "tests/integration/relay-shipment-receipt-postgres.test.js",
+          "tests/integration/hub-physical-proof-postgres.test.js",
+          "tests/unit/hub-bag-box-ui-contract.test.js",
+          "tests/integration/hub-physical-hardening-postgres.test.js",
+          "tests/e2e-api/logistics.order-coverage-rc2.e2e.test.js",
+          "tests/unit/scan-order-coverage-guard.test.js",
+          "tests/unit/scan-collection-guard.test.js",
+          "tests/e2e-api/orders.pickup-code-vs-authorized-name.e2e.test.js",
+          "tests/integration/hub-physical-identity-postgres.test.js",
+          "tests/integration/hub-physical-identity-postgres.test.js",
+          "tests/unit/hub-inbound-reconciliation.test.js",
+          "tests/unit/customer-handoff-reconciliation.test.js",
+          "tests/integration/hub-physical-identity-postgres.test.js",
+          "tests/integration/hub-physical-identity-postgres.test.js",
+          "tests/integration/hub-physical-identity-postgres.test.js",
+          "tests/unit/transitaire-api.test.js",
+          "tests/unit/hub.test.js"
         ]
       },
       "tests": {
-        "declared": 37,
-        "proofs": 37,
+        "declared": 137,
+        "proofs": 137,
         "byCategory": {
-          "e2e-api": [
-            "tests/e2e-api/orders.pickup-code-vs-authorized-name.e2e.test.js"
-          ],
-          "integration": [
-            "tests/integration/test-harness/seed-helpers.js"
-          ],
           "unit": [
+            "tests/unit/local-relay-receipt-service.test.js",
+            "tests/unit/relay-parcel-item-reconciliation.test.js",
+            "tests/unit/hub-bag-box-service.test.js",
+            "tests/unit/hub-box-shipment-service.test.js",
+            "tests/unit/global-task-leases.test.js",
+            "tests/unit/hub-task-leases.test.js",
+            "tests/unit/hub-bag-box-evidence-method.test.js",
+            "tests/unit/hub-procurement-dossier-sim-scope.test.js",
+            "tests/unit/hub-procurement-dossier-opaque-qr.test.js",
+            "tests/unit/hub-procurement-dossier.test.js",
+            "tests/unit/hub-receivable.test.js",
+            "tests/unit/hub-receive-idempotency.test.js",
+            "tests/unit/hub-phase-header.test.js",
+            "tests/unit/hub-phone-scanner.test.js",
+            "tests/unit/hub-focus-toggle.test.js",
+            "tests/unit/order-physical-coverage-service.test.js",
+            "tests/unit/relay-product-return-intake-service.test.js",
+            "tests/unit/relay-order-task-leases.test.js",
+            "tests/unit/hub-v1-fixture-dependency-inventory.test.js",
+            "tests/unit/relay-product-return-intake.test.js",
+            "tests/unit/relay-shipment-parcel-projection.test.js",
+            "tests/unit/market-transport-tariff-gate.test.js",
+            "tests/unit/market-transport-sale-rate-command.test.js",
+            "tests/unit/staging-market-transport-sale-rates.test.js",
+            "tests/unit/hub-dubai-projection.test.js",
+            "tests/unit/hub-global-board.test.js",
+            "tests/unit/hub-reception-quality-plan.test.js",
+            "tests/unit/hub-supplier-receipt-quality.test.js",
+            "tests/unit/hub-unsourced-order-dossier.test.js",
+            "tests/unit/hub-director-todo-age.test.js",
+            "tests/unit/hub-order-status.test.js",
+            "tests/unit/hub-physical-proof.test.js",
+            "tests/unit/g6-v35-ref-script-contract.test.js",
+            "tests/unit/g6-v35-pickup-session-gestures.test.js",
+            "tests/unit/g6-relay-receipt-scan-plan.test.js",
+            "tests/unit/relay-shipment-receipt-scan.test.js",
+            "tests/unit/hub-physical-codes.test.js",
+            "tests/unit/hub-opaque-labels.test.js",
+            "tests/unit/hub-label-pdf.test.js",
+            "tests/unit/hub-box-custody-scans.test.js",
+            "tests/unit/hub-opaque-label-ui-contract.test.js",
+            "tests/unit/hub-bag-box-ui-contract.test.js",
+            "tests/unit/relais-short-code.test.js",
+            "tests/unit/order-physical-coverage-gate.test.js",
+            "tests/unit/hub-combox-destination-guard.test.js",
             "tests/unit/auto-distribute-api.test.js",
+            "tests/unit/hub-authority-gate.test.js",
+            "tests/unit/hub-operations-volume.test.js",
+            "tests/unit/upload-hub.test.js",
             "tests/unit/auto-parcel.test.js",
             "tests/unit/carriers.test.js",
             "tests/unit/client-tracking.test.js",
@@ -520,34 +908,94 @@
             "tests/unit/parcel-service.test.js",
             "tests/unit/parcelOptimizationService.test.js",
             "tests/unit/parcelSync.test.js",
+            "tests/unit/parcelSync.partial-pickup.test.js",
             "tests/unit/pickup-receipt-html.test.js",
             "tests/unit/pickup-secret.test.js",
             "tests/unit/pickup-secret-service.test.js",
+            "tests/unit/pickup-secret-issuer.test.js",
+            "tests/unit/pickup-secret-access-service.test.js",
+            "tests/unit/pickup-collection-service.test.js",
+            "tests/unit/pickup-collection-recorder.test.js",
+            "tests/unit/pickup-exceptional-collection-service.test.js",
+            "tests/unit/pickup-code-helpers.test.js",
+            "tests/unit/pickup-secret-rotation-service.test.js",
+            "tests/unit/pickup-agent-lockout.test.js",
+            "tests/unit/pickup-secret-customer-rotation-service.test.js",
             "tests/unit/scan-operations.test.js",
             "tests/unit/scan-write-service.test.js",
+            "tests/unit/relais-mutation-service.test.js",
             "tests/unit/scan-engine.test.js",
+            "tests/unit/scan-collection-guard.test.js",
+            "tests/unit/scan-order-coverage-guard.test.js",
             "tests/unit/parcel-operations.test.js",
             "tests/unit/parcel-item-mutation-service.test.js",
             "tests/unit/parcel-mutation-service.test.js",
+            "tests/unit/parcel-order-membership.test.js",
             "tests/unit/parcel-guards.test.js",
             "tests/unit/parcel-auto-create-service.test.js",
             "tests/unit/hub-operations.test.js",
+            "tests/unit/hub-inbound-reconciliation.test.js",
+            "tests/unit/customer-handoff-reconciliation.test.js",
+            "tests/unit/hub-reference.test.js",
             "tests/unit/parcels-route.test.js",
             "tests/unit/parcel-api-v2-read.test.js",
             "tests/unit/relais.test.js",
             "tests/unit/routing.test.js",
             "tests/unit/transport-rails.test.js",
             "tests/unit/scans.test.js",
+            "tests/unit/scan-terminal-route.test.js",
             "tests/unit/tracking.test.js",
             "tests/unit/transit-dashboard.test.js",
-            "tests/unit/transitaire-api.test.js"
+            "tests/unit/transitaire-api.test.js",
+            "tests/unit/international-shipment-journey.test.js",
+            "tests/unit/parcel-shipment-handover.test.js",
+            "tests/unit/international-journey-panel.test.js"
+          ],
+          "integration": [
+            "tests/integration/hub-v1-fixture-dependency-inventory-postgres.test.js",
+            "tests/integration/hub-v1-certification-runner-postgres.test.js",
+            "tests/integration/auto-parcel-reference-postgres.test.js",
+            "tests/integration/auto-parcel-cleanup-postgres.test.js",
+            "tests/integration/hub-live-cockpit-postgres.test.js",
+            "tests/integration/hub-physical-proof-postgres.test.js",
+            "tests/integration/relay-shipment-receipt-postgres.test.js",
+            "tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js",
+            "tests/integration/hub-box-article-removal-postgres.test.js",
+            "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
+            "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
+            "tests/integration/relay-return-intake-postgres.test.js",
+            "tests/integration/market-transport-sale-rates-postgres.test.js",
+            "tests/integration/hub-physical-identity-postgres.test.js",
+            "tests/integration/hub-order-bag-ownership-postgres.test.js",
+            "tests/integration/hub-opaque-labels-postgres.test.js",
+            "tests/integration/hub-physical-hardening-postgres.test.js",
+            "tests/integration/hub-volume-photo-contract.test.js",
+            "tests/integration/txg05-parcel-items-product-id.test.js",
+            "tests/integration/test-harness/seed-helpers.js",
+            "tests/integration/parcel-reassignment-after-cancellation-postgres.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/logistics.hub-live-cockpit-roles.e2e.test.js",
+            "tests/e2e-api/orders.pickup-code-vs-authorized-name.e2e.test.js",
+            "tests/e2e-api/hub.historical-receipt-coverage.e2e.test.js",
+            "tests/e2e-api/logistics.order-coverage-rc2.e2e.test.js",
+            "tests/e2e-api/hub-multi-order-parcels.e2e.test.js",
+            "tests/e2e-api/hub-membership-readers.e2e.test.js"
+          ],
+          "autre": [
+            "scripts/recette/g6-v35-ref-pickup-chromium.js",
+            "scripts/recette/canonical/relay-receipt-scan.js",
+            "scripts/recette/canonical/v35-pickup-session.js",
+            "tests/e2e/relay-pickup-session.spec.js",
+            "tests/e2e/relay-spaces.spec.js",
+            "tests/e2e/scan-terminal.spec.js"
           ]
         },
         "missingFiles": []
       },
       "status": "PROVEN",
       "gaps": [
-        "7/8 invariant(s) non exécutable(s)."
+        "12/32 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -558,20 +1006,25 @@
       "domain": "loyalty",
       "lifecycle": "production",
       "lot": 2,
-      "exposedRoutes": 7,
+      "exposedRoutes": 12,
       "invariants": {
         "declared": 2,
         "executable": 0,
         "tests": []
       },
       "tests": {
-        "declared": 3,
-        "proofs": 3,
+        "declared": 6,
+        "proofs": 6,
         "byCategory": {
           "unit": [
             "tests/unit/loyalty-notification.test.js",
             "tests/unit/loyalty-route.test.js",
-            "tests/unit/loyalty-service.test.js"
+            "tests/unit/loyalty-service.test.js",
+            "tests/unit/admin-loyalty-route.test.js",
+            "tests/unit/post-o8-loyalty-seams.test.js"
+          ],
+          "integration": [
+            "tests/integration/post-o8-loyalty-real-db.test.js"
           ]
         },
         "missingFiles": []
@@ -579,7 +1032,6 @@
       "status": "PARTIAL",
       "gaps": [
         "Aucun E2E fonctionnel possédé.",
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
         "2/2 invariant(s) non exécutable(s)."
       ]
     },
@@ -591,39 +1043,187 @@
       "domain": "purchasing",
       "lifecycle": "production",
       "lot": 2,
-      "exposedRoutes": 10,
+      "exposedRoutes": 45,
       "invariants": {
-        "declared": 4,
-        "executable": 1,
+        "declared": 54,
+        "executable": 48,
         "tests": [
-          "tests/e2e-api/purchasing.no-duplicate-po.e2e.test.js"
+          "tests/integration/supplier-payment-settlements-real-db.test.js",
+          "tests/integration/purchase-line-progress-postgres.test.js",
+          "tests/integration/purchase-lines-postgres.test.js",
+          "tests/integration/purchase-lines-grouped-postgres.test.js",
+          "tests/integration/purchase-lines-engagement-postgres.test.js",
+          "tests/integration/hub-autonomous-purchasing-postgres.test.js",
+          "tests/e2e-api/purchasing.grouped-flow.e2e.test.js",
+          "tests/e2e-api/purchasing.no-duplicate-po.e2e.test.js",
+          "tests/unit/purchasing-trigger-service.test.js",
+          "tests/integration/purchasing-exact-sku-po.test.js",
+          "tests/unit/purchasing-canonical-money.test.js",
+          "tests/unit/allegro-shipping-capability-adapter.test.js",
+          "tests/unit/purchasing-trigger-service.test.js",
+          "tests/unit/cj-fulfillment-adapter.test.js",
+          "tests/unit/cj-p2-confirm-pay-sandbox-proof.test.js",
+          "tests/unit/cj-p2-grouped-parent-sandbox-proof.test.js",
+          "tests/unit/cj-p2-grouped-parent-sandbox-proof.test.js",
+          "tests/unit/cj-p2-grouped-parent-sandbox-proof.test.js",
+          "tests/integration/supplier-execution-fulfillments-postgres.test.js",
+          "tests/unit/supplier-fulfillment-runtime.test.js",
+          "tests/unit/allegro-fulfillment-reader.test.js",
+          "tests/unit/aliexpress-fulfillment-reader.test.js",
+          "tests/unit/cj-fulfillment-reader.test.js",
+          "tests/unit/supplier-payment-review.test.js",
+          "tests/integration/supplier-execution-payments-postgres.test.js",
+          "tests/unit/supplier-payment-state.test.js",
+          "tests/unit/supplier-payment-orchestrator.test.js",
+          "tests/integration/supplier-payment-chain-certification-postgres.test.js",
+          "tests/unit/supplier-real-debit-verification.test.js",
+          "tests/unit/supplier-payment-proof-persistence.test.js",
+          "tests/unit/cj-billing-history-debit-proof.test.js",
+          "tests/unit/cj-billing-history-reconciliation.test.js",
+          "tests/unit/cj-supplier-payment-runtime.test.js",
+          "tests/unit/cj-billing-history-readonly-proof.test.js",
+          "tests/unit/cj-real-debit-proof.test.js",
+          "tests/unit/cj-payment-recovery.test.js",
+          "tests/integration/supplier-execution-persistence-postgres.test.js",
+          "tests/unit/supplier-execution-persistence.test.js",
+          "tests/unit/supplier-execution-certification.test.js",
+          "tests/unit/cj-golden-trigger-purchasing-proof.test.js",
+          "tests/unit/cj-fulfillment-adapter.test.js",
+          "tests/unit/cj-fulfillment-adapter.test.js",
+          "tests/unit/supplier-fulfillment-readiness.test.js",
+          "tests/unit/allegro-fulfillment-adapter.test.js",
+          "tests/unit/allegro-sandbox-purchase-proof.test.js",
+          "tests/unit/supplier-fulfillment-readiness.test.js",
+          "tests/unit/aliexpress-purchase-preflight.test.js",
+          "tests/unit/aliexpress-fulfillment-adapter.test.js"
         ]
       },
       "tests": {
-        "declared": 10,
-        "proofs": 10,
+        "declared": 109,
+        "proofs": 110,
         "byCategory": {
-          "e2e-api": [
-            "tests/e2e-api/purchasing.no-duplicate-po.e2e.test.js"
-          ],
           "unit": [
+            "tests/unit/audit-sku-supplier-link.test.js",
+            "tests/unit/supplier-fulfillment-persistence.test.js",
+            "tests/unit/supplier-shortage-service.test.js",
+            "tests/unit/central-hub-supplier.test.js",
+            "tests/unit/g6-recipe-po-cancel-service.test.js",
+            "tests/unit/supplier-http-timeout.test.js",
+            "tests/unit/purchasing-order-detail.test.js",
+            "tests/unit/purchasing-stage-notes.test.js",
+            "tests/unit/purchasing-line-anomaly.test.js",
+            "tests/unit/hub-administration-board.test.js",
+            "tests/unit/purchase-line-snapshot.test.js",
+            "tests/unit/supplier-source-resolution.test.js",
+            "tests/unit/procurement-execution-context.test.js",
+            "tests/unit/purchase-lines-parity-check.test.js",
+            "tests/unit/purchasing-authorizations-route.test.js",
+            "tests/unit/supplier-payment-state.test.js",
+            "tests/unit/supplier-payment-settlement-service.test.js",
+            "tests/unit/purchasing-supplier-payment-settlements-route.test.js",
+            "tests/unit/supplier-finance-recovery-proof.test.js",
+            "tests/unit/supplier-finance-terminal-closure.test.js",
+            "tests/unit/supplier-payment-review.test.js",
+            "tests/unit/supplier-payment-orchestrator.test.js",
+            "tests/unit/supplier-real-debit-verification.test.js",
+            "tests/unit/supplier-payment-proof-persistence.test.js",
+            "tests/unit/cj-billing-history-debit-proof.test.js",
+            "tests/unit/cj-billing-history-reconciliation.test.js",
+            "tests/unit/cj-supplier-payment-runtime.test.js",
+            "tests/unit/cj-billing-history-readonly-proof.test.js",
+            "tests/unit/cj-real-debit-proof.test.js",
+            "tests/unit/cj-real-debit-canonical-proof.test.js",
+            "tests/unit/supplier-execution-persistence.test.js",
+            "tests/unit/supplier-execution-certification.test.js",
+            "tests/unit/supplier-reconciliation-contract.test.js",
+            "tests/unit/supplier-fulfillment-reconciliation.test.js",
+            "tests/unit/purchasing-engagement-service.test.js",
+            "tests/unit/purchasing-cj-grouped-execution.test.js",
+            "tests/unit/purchasing-qualified-confirmation.test.js",
+            "tests/unit/purchasing-qualified-manual-preflight.test.js",
+            "tests/unit/hub-h3-quantities.test.js",
+            "tests/unit/hub-physical-identity.test.js",
+            "tests/unit/hub-authorization-service-cumulative-cap.test.js",
+            "tests/unit/hub-authorization-variance-decision.test.js",
+            "tests/unit/purchasing-completion-service.test.js",
+            "tests/unit/purchasing-retry-service.test.js",
+            "tests/unit/provider-health-service.test.js",
+            "tests/unit/admin-provider-health-route.test.js",
+            "tests/unit/supplier-shortage-refund.test.js",
+            "tests/unit/auto-parcel-closed-short.test.js",
+            "tests/unit/purchasing-grouped-service.test.js",
+            "tests/unit/hub-operations-grouped-completion.test.js",
+            "tests/unit/allegro-golden-native-money-grouped-proof.test.js",
+            "tests/unit/allegro-fulfillment-adapter.test.js",
+            "tests/unit/allegro-fulfillment-reader.test.js",
+            "tests/unit/shipping-capability-contract.test.js",
+            "tests/unit/allegro-purchase-reconciliation.test.js",
+            "tests/unit/allegro-seller-order-read.test.js",
+            "tests/unit/allegro-sandbox-purchase-proof.test.js",
+            "tests/unit/allegro-shipping-capability-adapter.test.js",
+            "tests/unit/allegro-shipping-capability-proof.test.js",
             "tests/unit/purchasing.test.js",
-            "tests/unit/purchasing-receive-service.test.js",
             "tests/unit/purchasing-cancel-service.test.js",
             "tests/unit/purchasing-route.test.js",
             "tests/unit/purchasing-trigger-service.test.js",
-            "tests/unit/receive-purchase-order.test.js",
+            "tests/unit/purchasing-adapter-resolution.test.js",
+            "tests/unit/purchasing-trigger-exact-sku.test.js",
+            "tests/unit/purchasing-canonical-money.test.js",
+            "tests/unit/canonical-unit-purchasing-gate.test.js",
+            "tests/unit/procurement-execution-boundary.test.js",
+            "tests/unit/purchasing-capability-execution-plan.test.js",
+            "tests/unit/purchase-order-confirmation-boundary.test.js",
+            "tests/unit/purchasing-readiness-vocabulary-mapping.test.js",
+            "tests/unit/canonical-unit-cutover-comparison.test.js",
+            "tests/unit/aliexpress-purchase-preflight.test.js",
+            "tests/unit/aliexpress-fulfillment-reader.test.js",
+            "tests/unit/aliexpress-readiness-golden-proof.test.js",
+            "tests/unit/cj-purchasing-contract.test.js",
+            "tests/unit/cj-fulfillment-adapter.test.js",
+            "tests/unit/cj-fulfillment-reader.test.js",
+            "tests/unit/supplier-fulfillment-runtime.test.js",
+            "tests/unit/cj-p1-create-readback-proof.test.js",
+            "tests/unit/cj-golden-trigger-purchasing-proof.test.js",
+            "tests/unit/cj-p2-confirm-pay-sandbox-proof.test.js",
+            "tests/unit/cj-payment-recovery.test.js",
+            "tests/unit/cj-p2-grouped-parent-sandbox-proof.test.js",
+            "tests/unit/supplier-fulfillment-readiness.test.js",
             "tests/unit/repair-ordered-purchasing.test.js",
             "tests/unit/repair-ordered-without-purchase-orders.test.js",
-            "tests/unit/purchasing-admin-service.test.js"
+            "tests/unit/purchasing-admin-service.test.js",
+            "tests/unit/aliexpress-fulfillment-adapter.test.js"
+          ],
+          "integration": [
+            "tests/integration/purchasing-order-detail-postgres.test.js",
+            "tests/integration/supplier-source-resolution-postgres.test.js",
+            "tests/integration/supplier-source-anomaly-postgres.test.js",
+            "tests/integration/purchase-lines-postgres.test.js",
+            "tests/integration/purchase-line-progress-postgres.test.js",
+            "tests/integration/purchase-lines-grouped-postgres.test.js",
+            "tests/integration/hub-p0-transmission-box-shipment-postgres.test.js",
+            "tests/integration/hub-p0-procurement-chain-postgres.test.js",
+            "tests/integration/hub-autonomous-purchasing-postgres.test.js",
+            "tests/integration/hub-p0-authorization-postgres.test.js",
+            "tests/integration/purchase-lines-engagement-postgres.test.js",
+            "tests/integration/hub-directrice-authorizations-postgres.test.js",
+            "tests/integration/supplier-execution-persistence-postgres.test.js",
+            "tests/integration/supplier-execution-payments-postgres.test.js",
+            "tests/integration/supplier-payment-settlements-real-db.test.js",
+            "tests/integration/supplier-payment-chain-certification-postgres.test.js",
+            "tests/integration/supplier-payment-proofs-postgres.test.js",
+            "tests/integration/supplier-execution-fulfillments-postgres.test.js",
+            "tests/integration/purchasing-exact-sku-po.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/purchasing.grouped-flow.e2e.test.js",
+            "tests/e2e-api/purchasing.no-duplicate-po.e2e.test.js"
           ]
         },
         "missingFiles": []
       },
       "status": "PROVEN",
       "gaps": [
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
-        "3/4 invariant(s) non exécutable(s)."
+        "6/54 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -636,29 +1236,76 @@
       "lot": 2,
       "exposedRoutes": 0,
       "invariants": {
-        "declared": 1,
-        "executable": 0,
-        "tests": []
+        "declared": 19,
+        "executable": 17,
+        "tests": [
+          "tests/integration/fable-cash-refund-handoff-postgres.test.js",
+          "tests/e2e-api/refunds.local-shortage-reservation.e2e.test.js",
+          "tests/unit/local-item-refund-reservation.test.js",
+          "tests/unit/n27-remnant-cancellation-service.test.js",
+          "tests/unit/stripe-refund-authority.test.js",
+          "tests/e2e-api/refunds.stripe-business-intent-concurrency.e2e.test.js",
+          "tests/e2e-api/refunds.stripe-crash-boundaries.e2e.test.js",
+          "tests/e2e-api/refunds.intents-physical-concurrency.e2e.test.js",
+          "tests/unit/paypal-refund-authority.test.js",
+          "tests/e2e-api/refunds.intent-provider-reference-unique.e2e.test.js",
+          "tests/e2e-api/refunds.intents-reconciliation.e2e.test.js",
+          "tests/unit/refund-intent-reconciliation.test.js",
+          "tests/unit/refund-evidence-verifier.test.js",
+          "tests/e2e-api/refunds.durable-intent-ledger.e2e.test.js",
+          "tests/unit/refund-intent-ledger.test.js",
+          "tests/unit/refund-stripe-txn-known-risk.test.js",
+          "tests/unit/refund-service.test.js"
+        ]
       },
       "tests": {
-        "declared": 4,
-        "proofs": 4,
+        "declared": 30,
+        "proofs": 30,
         "byCategory": {
-          "e2e-api": [
-            "tests/e2e-api/refunds.no-double-application.e2e.test.js"
-          ],
           "unit": [
+            "tests/unit/local-mobile-refund-handoff.test.js",
+            "tests/unit/local-cash-refund-handoff.test.js",
             "tests/unit/refund-service.test.js",
-            "tests/unit/refunds-util.test.js",
+            "tests/unit/item-refund-reservation-service.test.js",
+            "tests/unit/local-item-refund-reservation.test.js",
+            "tests/unit/g8-remboursements.test.js",
+            "tests/unit/n27-remnant-cancellation-service.test.js",
+            "tests/unit/g6-negative-scenarios.test.js",
+            "tests/unit/g6-n26b-compensation-screen.test.js",
+            "tests/unit/item-refund-psp-orchestrator.test.js",
+            "tests/unit/refund-intent-ledger.test.js",
+            "tests/unit/paypal-refund-authority.test.js",
+            "tests/unit/stripe-refund-authority.test.js",
+            "tests/unit/sav-ledger-refund.test.js",
+            "tests/unit/refund-evidence-verifier.test.js",
+            "tests/unit/refund-intent-reconciliation.test.js",
+            "tests/unit/refund-stripe-txn-known-risk.test.js",
             "tests/unit/refund-receipt-html.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/refunds.no-double-application.e2e.test.js",
+            "tests/e2e-api/refunds.credits-cash-numeric.e2e.test.js",
+            "tests/e2e-api/refunds.local-shortage-reservation.e2e.test.js",
+            "tests/e2e-api/refunds.item-partial-physical.e2e.test.js",
+            "tests/e2e-api/refunds.stripe-business-intent-concurrency.e2e.test.js",
+            "tests/e2e-api/refunds.stripe-crash-boundaries.e2e.test.js",
+            "tests/e2e-api/refunds.intents-reconciliation.e2e.test.js",
+            "tests/e2e-api/refunds.intents-physical-concurrency.e2e.test.js",
+            "tests/e2e-api/refunds.intent-provider-reference-unique.e2e.test.js",
+            "tests/e2e-api/refunds.durable-intent-ledger.e2e.test.js"
+          ],
+          "integration": [
+            "tests/integration/fable-cash-refund-handoff-postgres.test.js"
+          ],
+          "autre": [
+            "tests/staging-canonical/g8-refunds-readonly.spec.js"
           ]
         },
         "missingFiles": []
       },
       "status": "PROVEN",
       "gaps": [
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
-        "1/1 invariant(s) non exécutable(s)."
+        "2/19 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -671,25 +1318,34 @@
       "lot": 2,
       "exposedRoutes": 7,
       "invariants": {
-        "declared": 2,
-        "executable": 0,
-        "tests": []
+        "declared": 4,
+        "executable": 2,
+        "tests": [
+          "tests/e2e-api/unsold-resolution.pipeline-real-db.e2e.test.js",
+          "tests/unit/unsold.test.js"
+        ]
       },
       "tests": {
-        "declared": 1,
-        "proofs": 1,
+        "declared": 4,
+        "proofs": 4,
         "byCategory": {
           "unit": [
-            "tests/unit/unsold.test.js"
+            "tests/unit/unsold.test.js",
+            "tests/unit/unsold-workspace.test.js"
+          ],
+          "autre": [
+            "tests/local-chromium/g6e-unsold.spec.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/unsold-resolution.pipeline-real-db.e2e.test.js"
           ]
         },
         "missingFiles": []
       },
-      "status": "PARTIAL",
+      "status": "PROVEN",
       "gaps": [
-        "Aucun E2E fonctionnel possédé.",
         "Aucune preuve traversant les couches réelles (unitaire seul).",
-        "2/2 invariant(s) non exécutable(s)."
+        "2/4 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -709,16 +1365,20 @@
         ]
       },
       "tests": {
-        "declared": 4,
-        "proofs": 5,
+        "declared": 6,
+        "proofs": 7,
         "byCategory": {
           "e2e-api": [
-            "tests/e2e-api/wallet.no-double-credit-concurrent.e2e.test.js"
+            "tests/e2e-api/wallet.no-double-credit-concurrent.e2e.test.js",
+            "tests/e2e-api/wallet.kmf-numeric.e2e.test.js"
           ],
           "unit": [
             "tests/unit/wallet-service.test.js",
             "tests/unit/store-credits.test.js",
             "tests/unit/wallet-route.test.js"
+          ],
+          "integration": [
+            "tests/integration/wallet-refund-seams.test.js"
           ],
           "invariant": [
             "tests/invariants/wallet.single-application-per-event.test.js"
@@ -746,12 +1406,15 @@
         "tests": []
       },
       "tests": {
-        "declared": 2,
-        "proofs": 2,
+        "declared": 3,
+        "proofs": 3,
         "byCategory": {
           "unit": [
             "tests/unit/rules-engine.test.js",
             "tests/unit/admin-rules.test.js"
+          ],
+          "integration": [
+            "tests/integration/business-rules-cache-real-db.test.js"
           ]
         },
         "missingFiles": []
@@ -759,7 +1422,6 @@
       "status": "PARTIAL",
       "gaps": [
         "Aucun E2E fonctionnel possédé.",
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
         "3/3 invariant(s) non exécutable(s)."
       ]
     },
@@ -771,31 +1433,261 @@
       "domain": "dashboard",
       "lifecycle": "production",
       "lot": 3,
-      "exposedRoutes": 65,
+      "exposedRoutes": 218,
       "invariants": {
-        "declared": 8,
-        "executable": 0,
-        "tests": []
+        "declared": 34,
+        "executable": 18,
+        "tests": [
+          "tests/unit/admin-finance-accounting-workspace-route.test.js",
+          "tests/unit/admin-operations-workspace-route.test.js",
+          "tests/unit/hub-dashboard-route.test.js",
+          "tests/unit/relay-dashboard-route.test.js",
+          "tests/unit/admin-dashboard-market.test.js",
+          "tests/unit/admin-order-360-route.test.js",
+          "tests/unit/admin-order-360-route.test.js",
+          "tests/e2e-api/dashboard.control-chain-golden.e2e.test.js",
+          "tests/unit/dashboard-finance-canonical.test.js",
+          "tests/e2e/purchasing-workspace.spec.js",
+          "tests/unit/import-lot-registry.test.js",
+          "tests/unit/import-runtime-journey.test.js",
+          "tests/unit/relay-live-journey.test.js",
+          "tests/unit/hub-live-journey.test.js",
+          "tests/unit/import-runtime-journey.test.js",
+          "tests/e2e/import-runtime-cockpit.spec.js",
+          "tests/unit/import-runtime-journey.test.js",
+          "tests/unit/import-runtime-journey.test.js"
+        ]
       },
       "tests": {
-        "declared": 34,
-        "proofs": 34,
+        "declared": 312,
+        "proofs": 312,
         "byCategory": {
-          "autre": [
-            "tests/test-dashboard.js"
-          ],
           "unit": [
+            "tests/unit/golden-recipe-staging-tools.test.js",
+            "tests/unit/golden-gate-kit.test.js",
+            "tests/unit/central-transit-roles.test.js",
+            "tests/unit/dashboard-invalidation-bus.test.js",
+            "tests/unit/admin-dashboard-events.test.js",
+            "tests/unit/live-projection.test.js",
+            "tests/unit/golden-upstream-evidence.test.js",
+            "tests/unit/golden-checkout-thread.test.js",
+            "tests/unit/staging-market-visibility-mono-summary.test.js",
+            "tests/unit/staging-five-market-matrix.test.js",
+            "tests/unit/control-tower.test.js",
+            "tests/unit/admin-dashboard-commerce-route.test.js",
+            "tests/unit/admin-dashboard-finance-route.test.js",
+            "tests/unit/admin-dashboard-operations-route.test.js",
+            "tests/unit/import-lot-registry.test.js",
+            "tests/unit/canonical-import-runtime-boundary.test.js",
+            "tests/unit/import-runtime-journey.test.js",
+            "tests/unit/hub-live-journey.test.js",
+            "tests/unit/relay-live-journey.test.js",
+            "tests/unit/import-runtime-mock-fidelity.test.js",
+            "tests/unit/canonical-purchasing-workspace-boundary.test.js",
+            "tests/unit/canonical-hub-workstation.test.js",
+            "tests/unit/v42-adapter-contract.test.js",
+            "tests/unit/v42-front-build.test.js",
+            "tests/unit/action-reference.test.js",
+            "tests/unit/records-reference.test.js",
+            "tests/unit/v43-front-build.test.js",
+            "tests/unit/r0.test.js",
+            "tests/unit/v44-hub-bridge.test.js",
+            "tests/unit/v44-mobile-navigation.test.js",
+            "tests/unit/v43-b5.test.js",
+            "tests/unit/v43-b5-boot.test.js",
+            "tests/unit/sourcing-legacy-panel.test.js",
+            "tests/unit/b5-legacy-frame.test.js",
+            "tests/unit/purchase-boot.test.js",
+            "tests/unit/v43-b5-reference.test.js",
+            "tests/unit/v43-render.test.js",
+            "tests/unit/v43-tokens.test.js",
+            "tests/unit/v43-hub-adapter.test.js",
+            "tests/unit/v43-relay-adapter-contract.test.js",
+            "tests/unit/v43-eco-adapter-contract.test.js",
+            "tests/unit/v43-finance-adapter-contract.test.js",
+            "tests/unit/v43-ops-adapter-contract.test.js",
+            "tests/unit/v43-ops-boot.test.js",
+            "tests/unit/v43-pilot-adapter-contract.test.js",
+            "tests/unit/v43-commerce-adapter-contract.test.js",
+            "tests/unit/v43-pilot-boot.test.js",
+            "tests/unit/v43-commerce-boot.test.js",
+            "tests/unit/v43-kpi-provenance.test.js",
+            "tests/unit/v43-shipping-adapter-contract.test.js",
+            "tests/unit/v43-shipping-boot.test.js",
+            "tests/unit/shipping-views.test.js",
+            "tests/unit/v43-compact.test.js",
+            "tests/unit/v43-writers.test.js",
+            "tests/unit/v43-hub-writers.test.js",
+            "tests/unit/v43-eco-boot.test.js",
+            "tests/unit/v44-rm-pricing-screens.test.js",
+            "tests/unit/v43-finance-boot.test.js",
+            "tests/unit/v43-boot-harness.js",
+            "tests/unit/v44-rm-case-structure-screens.test.js",
+            "tests/unit/v44-rm-partners-cash-screens.test.js",
+            "tests/unit/relay-boot.test.js",
+            "tests/unit/v44-relay-amount-label.test.js",
+            "tests/unit/hub-adapter.test.js",
+            "tests/unit/hub-boot.test.js",
+            "tests/unit/hub-render.test.js",
+            "tests/unit/v42-boot.test.js",
+            "tests/unit/v42-render.test.js",
+            "tests/unit/v42-adapter.test.js",
+            "tests/unit/hub-context-actions-authorizations.test.js",
+            "tests/unit/market-currency.test.js",
+            "tests/unit/dashboard-market-scope-helpers.test.js",
+            "tests/unit/dashboard-contracts-0c.test.js",
+            "tests/unit/operations-workspace-state-source.test.js",
+            "tests/unit/hub-label-center.test.js",
+            "tests/unit/parcel-reference-dashboard-regression.test.js",
+            "tests/unit/parcel-reference-order-360-regression.test.js",
+            "tests/unit/parcel-reference-runtime-contract.test.js",
+            "tests/unit/market-catalog-decision.test.js",
+            "tests/unit/pricing-structure-event-panel.test.js",
+            "tests/unit/pricing-workspace-decision.test.js",
+            "tests/unit/pricing-product-focus.test.js",
+            "tests/unit/pricing-workspace-presentation.test.js",
+            "tests/unit/parcel-reference-action-center-regression.test.js",
+            "tests/unit/parcel-reference-signal-regression.test.js",
+            "tests/unit/parcel-reference-signal-drift.todo.test.js",
+            "tests/unit/business-alignment-closure.test.js",
+            "tests/unit/canonical-accounting-workspace-decision.test.js",
+            "tests/unit/canonical-client-360-app.test.js",
+            "tests/unit/canonical-client-360-boundary.test.js",
+            "tests/unit/canonical-client-360.test.js",
+            "tests/unit/canonical-client-router-v4.test.js",
+            "tests/unit/canonical-commerce.test.js",
+            "tests/unit/canonical-orders.test.js",
+            "tests/unit/canonical-control-tower-cutover.test.js",
+            "tests/unit/canonical-costing-cutover.test.js",
+            "tests/unit/canonical-dashboard-drills-role-aware.test.js",
+            "tests/unit/canonical-dashboard-drills.test.js",
+            "tests/unit/canonical-finance-coverage-boundary.test.js",
+            "tests/unit/canonical-finance.test.js",
+            "tests/unit/canonical-finish-polish-v1.test.js",
+            "tests/unit/canonical-hybrid-shell-v4.test.js",
+            "tests/unit/canonical-health-primitives.test.js",
+            "tests/unit/canonical-360-read-only.test.js",
+            "tests/unit/canonical-tokens-css.test.js",
+            "tests/unit/canonical-market-access.test.js",
+            "tests/unit/canonical-markets-decision.test.js",
+            "tests/unit/markets-decision-bootstrap.test.js",
+            "tests/unit/markets-management.test.js",
+            "tests/unit/canonical-navigation-policy-v3.test.js",
+            "tests/unit/canonical-navigation-policy-v4-capability-gate.test.js",
+            "tests/unit/canonical-operations-workspace-app.test.js",
+            "tests/unit/canonical-operations-workspace-decision.test.js",
+            "tests/unit/canonical-operations-workspace.test.js",
+            "tests/unit/canonical-operations.test.js",
+            "tests/unit/dashboard-operations.test.js",
+            "tests/unit/decision-visual.test.js",
+            "tests/unit/logistics-control-chain-projection.test.js",
+            "tests/unit/canonical-reference-resolver.test.js",
+            "tests/unit/golden-e2e-cockpit-journey.test.js",
+            "tests/unit/golden-recipe-scenarios.test.js",
+            "tests/unit/canonical-order-360-app.test.js",
+            "tests/unit/canonical-order-360-boundary.test.js",
+            "tests/unit/canonical-order-360.test.js",
+            "tests/unit/admin-providers-capabilities.test.js",
+            "tests/unit/agent-action-center.test.js",
+            "tests/unit/action-center-agent-scope.test.js",
+            "tests/unit/provider-certification-overview.test.js",
+            "tests/unit/providers-admin.test.js",
+            "tests/unit/users-admin.test.js",
+            "tests/unit/canonical-pilotage.test.js",
+            "tests/unit/canonical-pricing-decision-chain.test.js",
+            "tests/unit/canonical-pricing-economic-cockpit.test.js",
+            "tests/unit/canonical-pricing-atelier-views.test.js",
+            "tests/unit/canonical-pricing-equilibrium-panel.test.js",
+            "tests/unit/canonical-primitives-contract.test.js",
+            "tests/unit/canonical-product-360-app.test.js",
+            "tests/unit/canonical-product-360-boundary.test.js",
+            "tests/unit/canonical-product-360.test.js",
+            "tests/unit/canonical-supplier-360.test.js",
+            "tests/unit/canonical-supplier-360-boundary.test.js",
+            "tests/unit/canonical-shipping-customs-workspace-boundary.test.js",
+            "tests/unit/canonical-shipping-customs-workspace-decision.test.js",
+            "tests/unit/canonical-sourcing-workspace-decision.test.js",
+            "tests/unit/canonical-standalone-shell-v4.test.js",
+            "tests/unit/canonical-theme-v2.test.js",
+            "tests/unit/canonical-legacy-theme-v1.test.js",
+            "tests/unit/cockpit-legacy-v1.test.js",
+            "tests/unit/visual-freeze-v1.test.js",
+            "tests/unit/canonical-visual-freeze.test.js",
             "tests/unit/admin-costing-full.test.js",
             "tests/unit/admin-dashboard-route.test.js",
+            "tests/unit/api-routes.test.js",
+            "tests/unit/html-routes.test.js",
+            "tests/unit/app.test.js",
+            "tests/unit/navigation.test.js",
+            "tests/unit/admin-supplier-360.test.js",
             "tests/unit/admin-dashboard.test.js",
+            "tests/unit/admin-demo-order-flow.test.js",
             "tests/unit/admin-facades-route.test.js",
             "tests/unit/admin-loyalty.test.js",
             "tests/unit/admin-orders-route.test.js",
             "tests/unit/admin-radar.test.js",
             "tests/unit/admin-system.test.js",
+            "tests/unit/canonical-admin-app.test.js",
             "tests/unit/canonical-dashboard-boundary.test.js",
             "tests/unit/canonical-dashboard-primitives.test.js",
             "tests/unit/canonical-dashboard-schema-renderer.test.js",
+            "tests/unit/canonical-dashboard-admin-context.test.js",
+            "tests/unit/canonical-demo-order-flow.test.js",
+            "tests/unit/canonical-finance-accounting-workspace-boundary.test.js",
+            "tests/unit/canonical-sourcing-workspace-boundary.test.js",
+            "tests/unit/sourcing-handoff-clean-queue.test.js",
+            "tests/unit/canonical-action-center-boundary.test.js",
+            "tests/unit/partner-admin-service.test.js",
+            "tests/unit/require-dashboard-global-authority.test.js",
+            "tests/unit/admin-client-360-route.test.js",
+            "tests/unit/admin-client-index-route.test.js",
+            "tests/unit/client-index-service.test.js",
+            "tests/unit/canonical-client-index.test.js",
+            "tests/unit/admin-dashboard-market.test.js",
+            "tests/unit/admin-operations-workspace-route.test.js",
+            "tests/unit/hub-live-komboxes-ops.test.js",
+            "tests/unit/manual-scan-confirmation.test.js",
+            "tests/unit/admin-order-360-route.test.js",
+            "tests/unit/admin-product-360-route.test.js",
+            "tests/unit/admin-shipping-customs-workspace-route.test.js",
+            "tests/unit/client-360-service.test.js",
+            "tests/unit/dashboard-admin-context.test.js",
+            "tests/unit/dashboard-commerce.test.js",
+            "tests/unit/market-business-day.test.js",
+            "tests/unit/dashboard-finance-canonical.test.js",
+            "tests/unit/dashboard-pilotage-market.test.js",
+            "tests/unit/dashboard-pilotage-alert-aggregation.test.js",
+            "tests/unit/dashboard-pilotage-markets.test.js",
+            "tests/unit/operations-workspace-service.test.js",
+            "tests/unit/operations-relay-projection.test.js",
+            "tests/unit/order-360-service.test.js",
+            "tests/unit/product-360-service.test.js",
+            "tests/unit/supplier-360-service.test.js",
+            "tests/unit/shipping-customs-workspace.test.js",
+            "tests/unit/canonical-pricing-workspace-boundary.test.js",
+            "tests/unit/finance-accounting-workspace.test.js",
+            "tests/unit/admin-finance-accounting-workspace-route.test.js",
+            "tests/unit/finance-relay-isolation.test.js",
+            "tests/unit/v43-finance-authority-boundaries.test.js",
+            "tests/unit/v43-finance-market-boundaries.test.js",
+            "tests/unit/v43-finance-review-boundaries.test.js",
+            "tests/unit/v43-finance-custody.test.js",
+            "tests/unit/v43-finance-posting.test.js",
+            "tests/unit/v43-finance-closing-export.test.js",
+            "tests/unit/v43-finance-legacy-exports.test.js",
+            "tests/unit/v43-finance-legacy-recovery-contract.test.js",
+            "tests/unit/v43-finance-refunds.test.js",
+            "tests/unit/v43-finance-invoice-actions.test.js",
+            "tests/unit/v43-market-settlement-actions.test.js",
+            "tests/unit/v43-custody-declaration-recovery.test.js",
+            "tests/unit/v43-custody-receipt-recovery.test.js",
+            "tests/unit/v43-custody-review-recovery.test.js",
+            "tests/unit/v43-custody-reversal-actions.test.js",
+            "tests/unit/v43-custody-terminal-closure.test.js",
+            "tests/unit/v43-psp-market-scope.test.js",
+            "tests/unit/v43-refund-export-boundaries.test.js",
+            "tests/unit/v43-g8-shared-mount.test.js",
+            "tests/unit/v43-supplier-settlement-persistence.test.js",
             "tests/unit/dashboard-cache.test.js",
             "tests/unit/dashboard-clients-route.test.js",
             "tests/unit/dashboard-control-tower.test.js",
@@ -813,11 +1705,125 @@
             "tests/unit/dashboard-logistics.test.js",
             "tests/unit/dashboard-metrics-index.test.js",
             "tests/unit/system.test.js",
+            "tests/unit/sw.test.js",
             "tests/unit/users.test.js",
             "tests/unit/dashboard-clients-queries.test.js",
             "tests/unit/dashboard-metrics.test.js",
             "tests/unit/dashboard-ops-queries.test.js",
-            "tests/unit/relay-dashboard-queries.test.js"
+            "tests/unit/relay-dashboard-queries.test.js",
+            "tests/unit/relay-collect-amount.test.js",
+            "tests/unit/simulation-visibility.test.js"
+          ],
+          "autre": [
+            "tests/staging-canonical/market-visibility-mono.spec.js",
+            "tests/staging-business/market-chromium-real-readonly.spec.js",
+            "tests/e2e/purchasing-workspace.spec.js",
+            "tests/e2e/v43-b4-pixel.spec.js",
+            "tests/e2e/v43-catalogue.spec.js",
+            "tests/e2e/v43-sourcing.spec.js",
+            "tests/e2e/v43-stock.spec.js",
+            "tests/e2e/v43-records.spec.js",
+            "tests/e2e/v43-b5.spec.js",
+            "tests/e2e/v43-eco.spec.js",
+            "tests/e2e/v44-rm06-pricing.spec.js",
+            "tests/e2e/v44-rm-case-structure.spec.js",
+            "tests/e2e/v44-rm-partners-cash.spec.js",
+            "tests/e2e/v43-finance.spec.js",
+            "tests/e2e/v43-ops.spec.js",
+            "tests/e2e/v43-pilot.spec.js",
+            "tests/e2e/v43-commerce.spec.js",
+            "tests/e2e/v43-shipping.spec.js",
+            "tests/e2e/v43-shipping-write.spec.js",
+            "tests/e2e/v43-hub-write.spec.js",
+            "tests/e2e/v44-r4-relay.spec.js",
+            "tests/e2e/v43-shell.spec.js",
+            "tests/e2e/v43-shell-pixel.spec.js",
+            "tests/e2e/context-return-links.spec.js",
+            "tests/e2e/import-runtime-cockpit.spec.js",
+            "tests/e2e/import-runtime-source-registry.spec.js",
+            "tests/e2e/import-runtime-credentials.spec.js",
+            "tests/e2e/hub-live-cockpit.spec.js",
+            "tests/e2e/hub-label-center.spec.js",
+            "tests/e2e/hub-live-supply.spec.js",
+            "tests/e2e/hub-live-flux-cockpit.spec.js",
+            "tests/e2e/fixtures/hub-cockpit-shape.js",
+            "tests/e2e/fixtures/hub-cockpit-snapshots/needs.json",
+            "tests/e2e/fixtures/hub-cockpit-snapshots/draft.json",
+            "tests/e2e/fixtures/hub-cockpit-snapshots/validation.json",
+            "tests/e2e/fixtures/hub-cockpit-snapshots/sent.json",
+            "tests/e2e/fixtures/hub-cockpit-snapshots/partial.json",
+            "tests/e2e/hub-global-board.spec.js",
+            "tests/e2e/hub-administration-board.spec.js",
+            "tests/e2e/hub-context-actions.spec.js",
+            "tests/e2e/relais-live-cockpit.spec.js",
+            "tests/e2e/live-ops-shell.spec.js",
+            "playwright.config.js",
+            "tests/e2e/dashboard-role-matrix.spec.js",
+            "tests/e2e/order-360-lineage.spec.js",
+            "tests/e2e/b9-ui-truth-paths.spec.js",
+            "tests/e2e/control-tower-visual.spec.js",
+            "tests/e2e/legacy-theme-audit.spec.js",
+            "tests/e2e/operations-control-board.spec.js",
+            "tests/e2e/layout-canon-conformance.spec.js",
+            "tests/e2e/golden-cockpit-browser-flow.spec.js",
+            "tests/test-dashboard.js",
+            "public/boutique/tests/e2e/admin-pricing-market-decision.spec.js"
+          ],
+          "integration": [
+            "tests/integration/signal-simulation-scope-postgres.test.js",
+            "tests/integration/dashboard-admin-context-isolation.test.js",
+            "tests/integration/dashboard-global-authority-isolation.test.js",
+            "tests/integration/dashboard-market-scope-isolation.test.js",
+            "tests/integration/txg03-hub-dashboard.test.js",
+            "tests/integration/relay-operational-incidents-postgres.test.js",
+            "tests/integration/dashboard-orders-real-db.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/dashboard.control-chain-golden.e2e.test.js",
+            "tests/e2e-api/commerce-business-day.e2e.test.js"
+          ]
+        },
+        "missingFiles": []
+      },
+      "status": "PROVEN",
+      "gaps": [
+        "16/34 invariant(s) non exécutable(s)."
+      ]
+    },
+    {
+      "name": "decision-signals",
+      "manifest": "capabilities/decision-signals.capability.js",
+      "kind": "capability",
+      "type": null,
+      "domain": null,
+      "lifecycle": "staging",
+      "lot": 3,
+      "exposedRoutes": 9,
+      "invariants": {
+        "declared": 8,
+        "executable": 0,
+        "tests": []
+      },
+      "tests": {
+        "declared": 15,
+        "proofs": 15,
+        "byCategory": {
+          "unit": [
+            "tests/unit/radar-queries.test.js",
+            "tests/unit/radar-alerts-cash-reconciliation-signals.test.js",
+            "tests/unit/radar-alerts-logistics-signals.test.js",
+            "tests/unit/radar-alerts-payment-signals.test.js",
+            "tests/unit/radar-alerts-treasury-commerce-signals.test.js",
+            "tests/unit/signals.test.js",
+            "tests/unit/signal-service.test.js",
+            "tests/unit/decision-signals.capability.test.js",
+            "tests/unit/signal-admin-service.test.js",
+            "tests/unit/action-center-workspace.test.js",
+            "tests/unit/admin-action-center-route.test.js",
+            "tests/unit/require-decision-signal-global-authority.test.js",
+            "tests/unit/signals-error-propagation.test.js",
+            "tests/unit/action-center-migration-contract.test.js",
+            "tests/unit/decision-signals-market-scope-contract.test.js"
           ]
         },
         "missingFiles": []
@@ -830,39 +1836,6 @@
       ]
     },
     {
-      "name": "decision-signals",
-      "manifest": "capabilities/decision-signals.capability.js",
-      "kind": "capability",
-      "type": null,
-      "domain": null,
-      "lifecycle": "staging",
-      "lot": 3,
-      "exposedRoutes": 0,
-      "invariants": {
-        "declared": 2,
-        "executable": 0,
-        "tests": []
-      },
-      "tests": {
-        "declared": 3,
-        "proofs": 3,
-        "byCategory": {
-          "unit": [
-            "tests/unit/radar-queries.test.js",
-            "tests/unit/signals.test.js",
-            "tests/unit/signal-service.test.js"
-          ]
-        },
-        "missingFiles": []
-      },
-      "status": "PARTIAL",
-      "gaps": [
-        "Aucun E2E fonctionnel possédé.",
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
-        "2/2 invariant(s) non exécutable(s)."
-      ]
-    },
-    {
       "name": "documents",
       "manifest": "features/documents.feature.js",
       "kind": "feature",
@@ -870,20 +1843,22 @@
       "domain": "documents",
       "lifecycle": "production",
       "lot": 3,
-      "exposedRoutes": 9,
+      "exposedRoutes": 12,
       "invariants": {
         "declared": 7,
         "executable": 0,
         "tests": []
       },
       "tests": {
-        "declared": 14,
-        "proofs": 14,
+        "declared": 21,
+        "proofs": 21,
         "byCategory": {
           "unit": [
             "tests/unit/customs-invoice-html.test.js",
             "tests/unit/customs-invoice.test.js",
             "tests/unit/document-service.test.js",
+            "tests/unit/communications-registry.test.js",
+            "tests/unit/communications-registry-route.test.js",
             "tests/unit/documents.test.js",
             "tests/unit/logo-base64.test.js",
             "tests/unit/pickup-proof-html.test.js",
@@ -891,18 +1866,25 @@
             "tests/unit/wallet-receipt-html.test.js",
             "tests/unit/wallet-receipt.test.js",
             "tests/unit/refund-receipt.test.js",
+            "tests/unit/document-reconciliation.test.js",
             "tests/unit/invoice-service.test.js",
             "tests/unit/invoices-route.test.js",
             "tests/unit/documents-route.test.js",
-            "tests/unit/pdf-renderer.test.js"
+            "tests/unit/pdf-renderer.test.js",
+            "tests/unit/cart-quote-pdf.test.js"
+          ],
+          "integration": [
+            "tests/integration/communications-registry-postgres.test.js",
+            "tests/integration/admin-documents-contract.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/invoices-finance-config.kmf-numeric.e2e.test.js"
           ]
         },
         "missingFiles": []
       },
-      "status": "PARTIAL",
+      "status": "PROVEN",
       "gaps": [
-        "Aucun E2E fonctionnel possédé.",
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
         "7/7 invariant(s) non exécutable(s)."
       ]
     },
@@ -914,18 +1896,37 @@
       "domain": "economic-engine",
       "lifecycle": "production",
       "lot": 3,
-      "exposedRoutes": 73,
+      "exposedRoutes": 159,
       "invariants": {
-        "declared": 2,
+        "declared": 11,
         "executable": 0,
         "tests": []
       },
       "tests": {
-        "declared": 51,
-        "proofs": 51,
+        "declared": 124,
+        "proofs": 124,
         "byCategory": {
           "unit": [
+            "tests/unit/economic-cost-reference-service.test.js",
+            "tests/unit/economic-cost-post-actual-service.test.js",
+            "tests/unit/economic-cost-commitment-service.test.js",
+            "tests/unit/economic-cost-write-authority.test.js",
+            "tests/unit/economic-eco-journey.test.js",
+            "tests/unit/customs-unknown.test.js",
+            "tests/unit/financial-journal-projectors.test.js",
+            "tests/unit/financial-journal-reporting.test.js",
+            "tests/unit/economic-cost-center-read-model.test.js",
+            "tests/unit/economic-cost-budget-service.test.js",
+            "tests/unit/admin-finance-config-relay-retired.test.js",
+            "tests/unit/admin-pricing-workspace-structure-events-route.test.js",
+            "tests/unit/pricing-cdr-currency-allocation.test.js",
+            "tests/unit/pricing-cdr-fx.test.js",
+            "tests/unit/pricing-observed-cost-truth.test.js",
+            "tests/unit/sourcing-analysis-density.test.js",
+            "tests/unit/relay-commission-allocation.test.js",
+            "tests/unit/relay-commission.test.js",
             "tests/unit/admin-cost-components.test.js",
+            "tests/unit/cost-component-admin-service.test.js",
             "tests/unit/admin-costing.test.js",
             "tests/unit/admin-finance-config.test.js",
             "tests/unit/admin-pricing-components.test.js",
@@ -933,6 +1934,22 @@
             "tests/unit/apply-pricing-updates.test.js",
             "tests/unit/economic-price-audit-service.test.js",
             "tests/unit/cost-allocation-variance.test.js",
+            "tests/unit/real-margin-shadow.test.js",
+            "tests/unit/international-n1-reconciliation.test.js",
+            "tests/unit/cost-expectation.test.js",
+            "tests/unit/simulation-scope-service.test.js",
+            "tests/unit/manual-cost-entry-service.test.js",
+            "tests/unit/d2b-justified-readers.test.js",
+            "tests/unit/product-margin-steering.test.js",
+            "tests/unit/local-stock-economic-lots.test.js",
+            "tests/unit/economic-sku-rail-selection.test.js",
+            "tests/unit/canonical-margin-writer.test.js",
+            "tests/unit/real-margin-shadow-settlements.test.js",
+            "tests/unit/order-cost-imputation-n2-n3-migration.test.js",
+            "tests/unit/pricing-maturity-disposition-migration.test.js",
+            "tests/unit/economic-structure-cost-events-migration.test.js",
+            "tests/unit/economic-risk-period-truth-migration.test.js",
+            "tests/unit/pricing-market-decision-policy-migration.test.js",
             "tests/unit/eco-bridge.test.js",
             "tests/unit/economic-route.test.js",
             "tests/unit/finance-annulations.test.js",
@@ -942,6 +1959,24 @@
             "tests/unit/pricing-cache.test.js",
             "tests/unit/pricing-cdr.test.js",
             "tests/unit/pricing-engine.test.js",
+            "tests/unit/pricing-floor-forecast-shadow.test.js",
+            "tests/unit/pricing-floor-forecast-preview.test.js",
+            "tests/unit/pricing-maturity.test.js",
+            "tests/unit/pricing-period-structure.test.js",
+            "tests/unit/market-structure-charge-reference.test.js",
+            "tests/unit/pricing-period-structure-allocate-pool.test.js",
+            "tests/unit/pricing-period-structure-attributions.test.js",
+            "tests/unit/market-cost-attribution-service.test.js",
+            "tests/unit/market-cost-attribution-conservation-audit.test.js",
+            "tests/unit/market-cost-attribution-conservation-check.test.js",
+            "tests/unit/admin-pricing-workspace-market-cost-attribution-route.test.js",
+            "tests/unit/pricing-market-coverage.test.js",
+            "tests/unit/pricing-risk-period.test.js",
+            "tests/unit/pricing-market-decision-policy.test.js",
+            "tests/unit/pricing-market-decision-projection.test.js",
+            "tests/unit/economic-result-real-readonly.test.js",
+            "tests/unit/economic-result-readonly-pin.test.js",
+            "tests/unit/pricing-market-corridor.test.js",
             "tests/unit/pricing-output.test.js",
             "tests/unit/pricing-recommend.test.js",
             "tests/unit/pricing-route.test.js",
@@ -965,17 +2000,37 @@
             "tests/unit/economic-variables-migration-119.test.js",
             "tests/unit/economic-variables-readonly-1a4.test.js",
             "tests/unit/pricing-apply.test.js",
+            "tests/unit/admin-pricing-workspace-route.test.js",
+            "tests/unit/admin-pricing-workspace-market-route.test.js",
+            "tests/unit/admin-pricing-workspace-capability-mapping.test.js",
+            "tests/unit/cost-component-market-service.test.js",
+            "tests/unit/pricing-cost-explainability.test.js",
+            "tests/unit/pricing-workspace.test.js",
+            "tests/unit/require-pricing-global-authority.test.js",
             "tests/unit/pricing-chain.test.js",
             "tests/unit/pricing-dashboard-truth.test.js",
             "tests/unit/pricing-flow-contract.test.js",
             "tests/unit/pricing-guards.test.js",
             "tests/unit/pricing-rates.test.js",
+            "tests/unit/pricing-parameters-status.test.js",
             "tests/unit/pricing-strategy-service.test.js",
             "tests/unit/pricing-surcharge-benchmarks.test.js",
             "tests/unit/finance-payments.test.js",
             "tests/unit/admin-risk-provisions.test.js"
           ],
           "integration": [
+            "tests/integration/economic-cost-center-api-postgres.test.js",
+            "tests/integration/economic-cost-commitments-postgres.test.js",
+            "tests/integration/economic-cost-budget-revisions-postgres.test.js",
+            "tests/integration/economic-cost-center-reference-postgres.test.js",
+            "tests/integration/txg01-pricing-matrices.test.js",
+            "tests/integration/txg02-pricing-strategy-service.test.js",
+            "tests/integration/relay-commission-per-order-postgres.test.js",
+            "tests/integration/financial-journal-postgres.test.js",
+            "tests/integration/cost-allocation-conservation-real-db.test.js",
+            "tests/integration/product-margin-steering-real-db.test.js",
+            "tests/integration/canonical-margin-writer-real-db.test.js",
+            "tests/integration/market-cost-attributions-conservation-real-db.test.js",
             "tests/integration/sourcing-engine-routes.test.js",
             "tests/integration/sourcing-flow-g5.test.js"
           ]
@@ -985,7 +2040,7 @@
       "status": "PARTIAL",
       "gaps": [
         "Aucun E2E fonctionnel possédé.",
-        "2/2 invariant(s) non exécutable(s)."
+        "11/11 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -998,17 +2053,25 @@
       "lot": 3,
       "exposedRoutes": 0,
       "invariants": {
-        "declared": 3,
+        "declared": 10,
         "executable": 0,
         "tests": []
       },
       "tests": {
-        "declared": 2,
-        "proofs": 2,
+        "declared": 8,
+        "proofs": 8,
         "byCategory": {
           "unit": [
             "tests/unit/incident-service.test.js",
-            "tests/unit/incident-write-service.test.js"
+            "tests/unit/incident-write-service.test.js",
+            "tests/unit/incident-governance.test.js",
+            "tests/unit/incident-escalation.test.js",
+            "tests/unit/parcel-transition-guard.test.js",
+            "tests/unit/parcel-operations-incident-governance.test.js"
+          ],
+          "integration": [
+            "tests/integration/incident-f3-postgres.test.js",
+            "tests/integration/parcel-transition-guard-real-db.test.js"
           ]
         },
         "missingFiles": []
@@ -1016,8 +2079,7 @@
       "status": "PARTIAL",
       "gaps": [
         "Aucun E2E fonctionnel possédé.",
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
-        "3/3 invariant(s) non exécutable(s)."
+        "10/10 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -1028,26 +2090,112 @@
       "domain": "infrastructure",
       "lifecycle": "production",
       "lot": 3,
-      "exposedRoutes": 4,
+      "exposedRoutes": 6,
       "invariants": {
-        "declared": 4,
-        "executable": 0,
-        "tests": []
+        "declared": 16,
+        "executable": 12,
+        "tests": [
+          "tests/unit/sourcing-provenance-invariant.test.js",
+          "tests/unit/logic-detectors.test.js",
+          "tests/e2e-api/infrastructure.audit-logic-detectors.e2e.test.js",
+          "tests/unit/logic-data-detectors.test.js",
+          "tests/unit/logic-detectors.test.js",
+          "tests/unit/debt-zero-gate.test.js",
+          "tests/unit/feature-invariant-check.test.js",
+          "tests/unit/pr-preflight-ci-parity.test.js",
+          "tests/unit/agent-guardrails-hooks.test.js",
+          "tests/unit/agent-checkpoint.test.js",
+          "tests/unit/market-guard-inventory.test.js",
+          "tests/unit/security-guard-tokens.test.js"
+        ]
       },
       "tests": {
-        "declared": 17,
-        "proofs": 17,
+        "declared": 113,
+        "proofs": 113,
         "byCategory": {
-          "integration": [
-            "tests/integration/groupe-paiement.manual.js",
-            "tests/integration/test-harness/mock-db.js"
-          ],
-          "autre": [
-            "tests/test-benchmarks.js",
-            "tests/test-chain.js",
-            "tests/test-flow-contract.js"
-          ],
           "unit": [
+            "tests/unit/lab-external-mocks.test.js",
+            "tests/unit/audit-logic.test.js",
+            "tests/unit/logic-detectors.test.js",
+            "tests/unit/governance-debt-zero-d4-d9.test.js",
+            "tests/unit/sourcing-provenance-invariant.test.js",
+            "tests/unit/logic-data-detectors.test.js",
+            "tests/unit/feature-invariant-check.test.js",
+            "tests/unit/impact-check-security-conventions.test.js",
+            "tests/unit/require-non-production.test.js",
+            "tests/unit/target-identity.test.js",
+            "tests/unit/g6-local-recipe-scope-guard.test.js",
+            "tests/unit/g6-local-c04-fixture-admission.test.js",
+            "tests/unit/ensure-staging-market-relays.test.js",
+            "tests/unit/relay-map-csp.test.js",
+            "tests/unit/r5-prod-guard.test.js",
+            "tests/unit/validate.test.js",
+            "tests/unit/agent-remediation-contract.test.js",
+            "tests/unit/agent-context.test.js",
+            "tests/unit/agent-context-impact.test.js",
+            "tests/unit/agent-context-pack.test.js",
+            "tests/unit/agent-context-handoff.test.js",
+            "tests/unit/agent-guardrails-hooks.test.js",
+            "tests/unit/agent-checkpoint.test.js",
+            "tests/unit/security-guard-tokens.test.js",
+            "tests/unit/market-guard-inventory.test.js",
+            "tests/unit/alerts-contract-check.test.js",
+            "tests/unit/collision-count-wording-check.test.js",
+            "tests/unit/concept-impact-gate.test.js",
+            "tests/unit/contract-check-runtime-scan.test.js",
+            "tests/unit/controlled-business-purge.test.js",
+            "tests/unit/staging-reset-classification.test.js",
+            "tests/unit/staging-reset-entrypoint.test.js",
+            "tests/unit/staging-e2e-provision.test.js",
+            "tests/unit/client-recette-provision.test.js",
+            "tests/unit/staging-chromium-credentials-preflight.test.js",
+            "tests/unit/debt-zero-gate.test.js",
+            "tests/unit/feature-360-internal-api-projection.test.js",
+            "tests/unit/feature-dependency-data-channel.test.js",
+            "tests/unit/feature-dependency-disposition-composition.test.js",
+            "tests/unit/gen-boutique-360.p3b-ownership.test.js",
+            "tests/unit/gen-dashboards-360-canonical.contract-status.test.js",
+            "tests/unit/gen-dashboards-360-legacy-contract-status.test.js",
+            "tests/unit/golden-cdr-preflight.test.js",
+            "tests/unit/governance-derived-projection-preflight.test.js",
+            "tests/unit/migration-collision-governance.test.js",
+            "tests/unit/pr-enforcement-golden-scope.test.js",
+            "tests/unit/pr-enforcement-package-json-scope.test.js",
+            "tests/unit/pr-enforcement-scope.test.js",
+            "tests/unit/pr-enforcement-security360-scope.test.js",
+            "tests/unit/pr-enforcement-shallow-checkout.test.js",
+            "tests/unit/pr-enforcement-workflow-governance.test.js",
+            "tests/unit/pr-preflight.test.js",
+            "tests/unit/pr-preflight-ci-parity.test.js",
+            "tests/unit/run-staged-related-tests.test.js",
+            "tests/unit/security-360-dispositions.test.js",
+            "tests/unit/table-ownership.test.js",
+            "tests/unit/touched-tests-gate-coverage-thresholds.test.js",
+            "tests/unit/touched-tests-gate-css.test.js",
+            "tests/unit/shadow-domains-boundary.test.js",
+            "tests/unit/business-graph-determinism.test.js",
+            "tests/unit/business-graph-warning-semantics.test.js",
+            "tests/unit/business-graph-warning-stream.test.js",
+            "tests/unit/pr-enforcement-business-graph-runtime-scope.test.js",
+            "tests/unit/arch-drift-pending-migration.test.js",
+            "tests/unit/bootstrap-api-routes.test.js",
+            "tests/unit/bootstrap-crons.test.js",
+            "tests/unit/bootstrap-env.test.js",
+            "tests/unit/bootstrap-html-routes.test.js",
+            "tests/unit/v44-front.test.js",
+            "tests/unit/bootstrap-security.test.js",
+            "tests/unit/bootstrap-server-lifecycle.test.js",
+            "tests/unit/bootstrap-startup-migrations.test.js",
+            "tests/unit/check-currency-format.test.js",
+            "tests/unit/check-currency-truncation.test.js",
+            "tests/unit/check-migration-immutability.test.js",
+            "tests/unit/check-schema-freshness.test.js",
+            "tests/unit/check-schema-resurrection.test.js",
+            "tests/unit/check-sku-coverage.test.js",
+            "tests/unit/ci-migrate.test.js",
+            "tests/unit/db-numeric-type-parser.test.js",
+            "tests/unit/railway-migration-deploy-contract.test.js",
+            "tests/unit/schema-promote-columns.test.js",
             "tests/unit/error-handler-fallback.test.js",
             "tests/unit/error-handler.test.js",
             "tests/unit/logger.test.js",
@@ -1058,16 +2206,40 @@
             "tests/unit/db.test.js",
             "tests/unit/rates.test.js",
             "tests/unit/reference.test.js",
+            "tests/unit/certification-accounting.test.js",
             "tests/unit/request-id.test.js",
+            "tests/unit/schema-sync-summary.test.js",
+            "tests/unit/e2e-impact-scope.test.js",
+            "tests/unit/integration-impact-scope.test.js",
+            "tests/unit/ci-gate-reuse.test.js",
+            "tests/unit/run-e2e-feature-tests.test.js",
             "tests/unit/upload.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/infrastructure.audit-logic-detectors.e2e.test.js",
+            "tests/e2e-api/staging-e2e-provision.e2e.test.js"
+          ],
+          "integration": [
+            "tests/integration/staging-reset-real-db.test.js",
+            "tests/integration/groupe-paiement.manual.js",
+            "tests/integration/o9-1-critical-runtime-proofs.test.js",
+            "tests/integration/r6-crash-window.test.js",
+            "tests/integration/txg04-system.test.js",
+            "tests/integration/test-harness/mock-db.js",
+            "tests/integration/outbox-producer.test.js",
+            "tests/integration/outbox-worker.test.js"
+          ],
+          "autre": [
+            "tests/test-benchmarks.js",
+            "tests/test-chain.js",
+            "tests/test-flow-contract.js"
           ]
         },
         "missingFiles": []
       },
-      "status": "PARTIAL",
+      "status": "PROVEN",
       "gaps": [
-        "Aucun E2E fonctionnel possédé.",
-        "4/4 invariant(s) non exécutable(s)."
+        "4/16 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -1080,18 +2252,20 @@
       "lot": 3,
       "exposedRoutes": 6,
       "invariants": {
-        "declared": 8,
+        "declared": 9,
         "executable": 0,
         "tests": []
       },
       "tests": {
-        "declared": 18,
-        "proofs": 18,
+        "declared": 26,
+        "proofs": 26,
         "byCategory": {
-          "autre": [
-            "core/test-whatsapp-notifications.js"
-          ],
           "unit": [
+            "tests/unit/non-prod-phone-guard.test.js",
+            "tests/unit/meta-whatsapp.test.js",
+            "tests/unit/notification-api.test.js",
+            "tests/unit/alerts.test.js",
+            "tests/unit/alert-engine.test.js",
             "tests/unit/authkey-client.test.js",
             "tests/unit/email.test.js",
             "tests/unit/notification-internals.test.js",
@@ -1103,7 +2277,13 @@
             "tests/unit/order-notification.test.js",
             "tests/unit/parcel-notification.test.js",
             "tests/unit/client-notification-service.test.js",
-            "tests/unit/client-notifications-route.test.js"
+            "tests/unit/conversation-photo-sanitizer.test.js",
+            "tests/unit/conversation-service.test.js",
+            "tests/unit/client-notifications-route.test.js",
+            "tests/unit/relay-location.test.js"
+          ],
+          "autre": [
+            "core/test-whatsapp-notifications.js"
           ],
           "notifications": [
             "tests/notifications/notification-service-internals.test.js",
@@ -1119,7 +2299,7 @@
       "gaps": [
         "Aucun E2E fonctionnel possédé.",
         "Aucune preuve traversant les couches réelles (unitaire seul).",
-        "8/8 invariant(s) non exécutable(s)."
+        "9/9 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -1137,19 +2317,12 @@
         "tests": []
       },
       "tests": {
-        "declared": 20,
-        "proofs": 20,
+        "declared": 23,
+        "proofs": 23,
         "byCategory": {
-          "integration": [
-            "tests/integration/api.test.js",
-            "tests/integration/isweep-invariants.test.js",
-            "tests/integration/isweep-services.test.js",
-            "tests/integration/isweep-transactional-flows.test.js",
-            "tests/integration/relais-idor-probe.test.js",
-            "tests/integration/security-grid.test.js"
-          ],
           "unit": [
-            "tests/unit/relais-idor-probe.test.js",
+            "tests/unit/versioned-asset-cache.test.js",
+            "tests/unit/internal-static-guard.test.js",
             "tests/unit/validators.test.js",
             "tests/unit/config-route.test.js",
             "tests/unit/health.test.js",
@@ -1163,6 +2336,16 @@
             "tests/unit/simulator-platform-ops.test.js",
             "tests/unit/simulator-route.test.js",
             "tests/unit/state-advancer.test.js"
+          ],
+          "integration": [
+            "tests/integration/api.test.js",
+            "tests/integration/isweep-invariants.test.js",
+            "tests/integration/isweep-services.test.js",
+            "tests/integration/isweep-transactional-flows.test.js",
+            "tests/integration/relais-idor-probe.test.js",
+            "tests/integration/security-grid.test.js",
+            "tests/integration/alerts-contract-real-db.test.js",
+            "tests/integration/alerts-contract-red-proof.test.js"
           ]
         },
         "missingFiles": []
@@ -1183,17 +2366,27 @@
       "lot": 3,
       "exposedRoutes": 1,
       "invariants": {
-        "declared": 1,
-        "executable": 0,
-        "tests": []
+        "declared": 7,
+        "executable": 6,
+        "tests": [
+          "tests/unit/discovery-rail-composer.test.js",
+          "tests/unit/discovery-rail-composer.test.js",
+          "tests/unit/discovery-rail-composer.test.js",
+          "tests/unit/discovery-rail-composer.test.js",
+          "tests/unit/discovery-rail-service.test.js",
+          "tests/unit/discovery-rail-service.test.js"
+        ]
       },
       "tests": {
-        "declared": 2,
-        "proofs": 2,
+        "declared": 5,
+        "proofs": 5,
         "byCategory": {
           "unit": [
             "tests/unit/boutique-ranking-engine.test.js",
-            "tests/unit/boutique-suggestions.test.js"
+            "tests/unit/boutique-suggestions.test.js",
+            "tests/unit/discovery-rail-composer.test.js",
+            "tests/unit/discovery-rail-service.test.js",
+            "tests/unit/discovery-cj-local-repair.test.js"
           ]
         },
         "missingFiles": []
@@ -1202,7 +2395,7 @@
       "gaps": [
         "Aucun E2E fonctionnel possédé.",
         "Aucune preuve traversant les couches réelles (unitaire seul).",
-        "1/1 invariant(s) non exécutable(s)."
+        "1/7 invariant(s) non exécutable(s)."
       ]
     },
     {
@@ -1213,19 +2406,292 @@
       "domain": "sourcing",
       "lifecycle": "production",
       "lot": 3,
-      "exposedRoutes": 11,
+      "exposedRoutes": 66,
       "invariants": {
-        "declared": 4,
+        "declared": 35,
+        "executable": 13,
+        "tests": [
+          "tests/integration/sourcing-manual-provenance-real-db.test.js",
+          "tests/unit/import-runtime-runs.test.js",
+          "tests/unit/import-runtime-runs.test.js",
+          "tests/unit/admin-import-runtime-runs-route.test.js",
+          "tests/unit/import-runtime-runs.test.js",
+          "tests/unit/sourcing-catalogue-handoff.test.js",
+          "tests/integration/provider-credential-vault-real-db.test.js",
+          "tests/unit/sourcing-source-autopilot.test.js",
+          "tests/integration/provider-credential-vault-real-db.test.js",
+          "tests/unit/sourcing-source-autopilot.test.js",
+          "tests/unit/sourcing-certification.test.js",
+          "tests/unit/sourcing-certification-gate-a.test.js",
+          "tests/unit/certification-accounting.test.js"
+        ]
+      },
+      "tests": {
+        "declared": 75,
+        "proofs": 76,
+        "byCategory": {
+          "unit": [
+            "tests/unit/476-global-authority-revocation-audit.test.js",
+            "tests/unit/sourcing-human-supplier-qualification-read.test.js",
+            "tests/unit/sourcing-qualified-continuity-alerts.test.js",
+            "tests/unit/sourcing-qualified-continuity-worklist.test.js",
+            "tests/unit/sourcing-qualified-continuity-read.test.js",
+            "tests/unit/sourcing-qualified-continuity-write.test.js",
+            "tests/unit/supplier-commercial-category-mapping.test.js",
+            "tests/unit/sourcing-offer-continuity.test.js",
+            "tests/unit/sourcing-scanner.test.js",
+            "tests/unit/sourcing-candidate-enrichment-mode.test.js",
+            "tests/unit/supplier-targeted-refresh-staging.test.js",
+            "tests/unit/sourcing-candidate-import-service.test.js",
+            "tests/unit/sourcing-observation-shadow-plan.test.js",
+            "tests/unit/sourcing-observation-shadow-service.test.js",
+            "tests/unit/sourcing-catalog-change-observation.test.js",
+            "tests/unit/sourcing-catalog-change-unit-resolution-proof.test.js",
+            "tests/unit/sourcing-catalog-change-sku-identity-proof.test.js",
+            "tests/unit/sourcing-resolution-evidence.test.js",
+            "tests/unit/sourcing-shadow-resolution-service.test.js",
+            "tests/unit/sourcing-shadow-proof-service.test.js",
+            "tests/unit/sourcing-golden-e2e-service.test.js",
+            "tests/unit/sourcing-integrity-audit.test.js",
+            "tests/unit/audit-cj-kir-category-evidence.test.js",
+            "tests/unit/sourcing-canonical-commercial-projection-core.test.js",
+            "tests/unit/sourcing-canonical-product-projection.test.js",
+            "tests/unit/sourcing-canonical-offer-projection.test.js",
+            "tests/unit/sourcing-canonical-unit-projection.test.js",
+            "tests/unit/sourcing-canonical-unit-product-sku-resolution.test.js",
+            "tests/unit/sourcing-canonical-offer-unit-comparison.test.js",
+            "tests/unit/sourcing-shadow-quantity-trial.test.js",
+            "tests/unit/sourcing-catalog-product-linkage.test.js",
+            "tests/unit/catalog-product-route-canary.test.js",
+            "tests/unit/sourcing-product-read-comparison.test.js",
+            "tests/unit/catalog-product-read-cutover-trial.test.js",
+            "tests/unit/admin-sourcing-workspace-route.test.js",
+            "tests/unit/sourcing-workspace.test.js",
+            "tests/unit/sourcing-source-autopilot.test.js",
+            "tests/unit/sourcing-workspace-source-control.test.js",
+            "tests/unit/aliexpress-discovery.test.js",
+            "tests/unit/sourcing-provider-control-policy.test.js",
+            "tests/unit/sourcing-certification.test.js",
+            "tests/unit/sourcing-certification-gate-a.test.js",
+            "tests/unit/sourcing-certification-gate-a-fixture-harness.test.js",
+            "tests/unit/sourcing-candidate-actions.test.js",
+            "tests/unit/sourcing-global-access-admin.test.js",
+            "tests/unit/global-authority-grants-admin.test.js",
+            "tests/unit/admin-users-sourcing-access-route.test.js",
+            "tests/unit/v44-global-access-admin.test.js",
+            "tests/unit/sourcing-human-supplier-qualification.test.js",
+            "tests/unit/v44-human-supplier-qualification.test.js",
+            "tests/unit/catalog-promotion-human-identity.test.js",
+            "tests/unit/sourcing-catalogue-handoff.test.js",
+            "tests/unit/require-sourcing-global-authority.test.js",
+            "tests/unit/sourcing-observation-foundation-migration.test.js",
+            "tests/unit/sourcing-resolution-foundation-migration.test.js",
+            "tests/unit/import-runtime-runs.test.js",
+            "tests/unit/import-runtime-item-events.test.js",
+            "tests/unit/admin-import-runtime-runs-route.test.js",
+            "tests/unit/sourcing-source-registry.test.js",
+            "tests/unit/sourcing-workspace-source-registry.test.js",
+            "tests/unit/sourcing-import-dispatch-connection.test.js",
+            "tests/unit/provider-credential-service.test.js",
+            "tests/unit/admin-sourcing-credentials-route.test.js",
+            "tests/unit/certification-accounting.test.js"
+          ],
+          "integration": [
+            "tests/integration/sourcing-candidate-arbitration-real-db.test.js",
+            "tests/integration/sourcing-manual-provenance-real-db.test.js",
+            "tests/integration/sourcing-candidate-stock-zero-real-db.test.js",
+            "tests/integration/catalog-change-unit-resolution-proof-real-db.test.js",
+            "tests/integration/catalog-change-sku-identity-proof-real-db.test.js",
+            "tests/integration/catalog-change-unit-stock-observation-real-db.test.js",
+            "tests/integration/global-authority-grants-admin-postgres.test.js",
+            "tests/integration/sourcing-global-access-admin-postgres.test.js",
+            "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
+            "tests/integration/import-runtime-item-events-real-db.test.js",
+            "tests/integration/sourcing-source-registry-real-db.test.js",
+            "tests/integration/provider-credential-vault-real-db.test.js"
+          ]
+        },
+        "missingFiles": []
+      },
+      "status": "PROVEN",
+      "gaps": [
+        "Aucun E2E fonctionnel possédé.",
+        "22/35 invariant(s) non exécutable(s)."
+      ]
+    },
+    {
+      "name": "market-delegation",
+      "manifest": "features/market-delegation.feature.js",
+      "kind": "feature",
+      "type": "feature",
+      "domain": "market-delegation",
+      "lifecycle": "staging",
+      "lot": 4,
+      "exposedRoutes": 73,
+      "invariants": {
+        "declared": 46,
+        "executable": 46,
+        "tests": [
+          "tests/unit/market-delegation-audit-market.test.js",
+          "tests/unit/market-operator-provisioning.test.js",
+          "tests/unit/market-delegation-p0.test.js",
+          "tests/unit/market-delegation-transitaire-authority.test.js",
+          "tests/unit/market-delegation-hub-authority.test.js",
+          "tests/unit/require-market-execution-capability.test.js",
+          "tests/unit/market-delegation-p0.test.js",
+          "tests/unit/market-delegation-p0.test.js",
+          "tests/unit/market-delegation-p0.test.js",
+          "tests/unit/market-delegation-runtime-bridge.test.js",
+          "tests/unit/market-delegation-runtime-bridge.test.js",
+          "tests/unit/market-delegation-runtime-bridge.test.js",
+          "tests/unit/market-delegation-team-service.test.js",
+          "tests/unit/market-delegation-team-service.test.js",
+          "tests/unit/market-delegation-team-service.test.js",
+          "tests/unit/market-delegation-team-routes.test.js",
+          "tests/unit/market-delegation-legacy-backfill.test.js",
+          "tests/unit/market-cash-control-policy-service.test.js",
+          "tests/unit/market-delegation-network-service.test.js",
+          "tests/unit/market-delegation-network-service.test.js",
+          "tests/unit/market-delegation-network-service.test.js",
+          "tests/unit/market-delegation-network-routes.test.js",
+          "tests/unit/market-delegation-provider-service.test.js",
+          "tests/unit/market-delegation-provider-service.test.js",
+          "tests/unit/market-delegation-catalog-service.test.js",
+          "tests/unit/market-delegation-p0.test.js",
+          "tests/unit/market-delegation-catalog-routes.test.js",
+          "tests/unit/market-ready-to-sell-projection.test.js",
+          "tests/unit/market-delegation-local-offer-service.test.js",
+          "tests/unit/market-delegation-local-offer-service.test.js",
+          "tests/unit/market-delegation-p0.test.js",
+          "tests/unit/market-delegation-local-offer-routes.test.js",
+          "tests/unit/dispute-mutation-service.test.js",
+          "tests/unit/market-delegation-client-case-service.test.js",
+          "tests/unit/market-delegation-client-case-routes.test.js",
+          "tests/unit/market-delegation-client-case-service.test.js",
+          "tests/unit/market-delegation-p0.test.js",
+          "tests/unit/market-delegation-settlement-service.test.js",
+          "tests/unit/market-delegation-settlement-service.test.js",
+          "tests/unit/market-delegation-settlement-routes.test.js",
+          "tests/unit/market-delegation-p0.test.js",
+          "tests/unit/market-delegation-structure-event-service.test.js",
+          "tests/unit/market-delegation-structure-event-service.test.js",
+          "tests/unit/market-delegation-structure-event-service.test.js",
+          "tests/unit/market-delegation-p0.test.js",
+          "tests/unit/capability-registry-effect.test.js"
+        ]
+      },
+      "tests": {
+        "declared": 68,
+        "proofs": 69,
+        "byCategory": {
+          "unit": [
+            "tests/unit/session-capabilities-service.test.js",
+            "tests/unit/market-delegation-network-operation-service.test.js",
+            "tests/unit/management-preparation-fence.test.js",
+            "tests/unit/central-user-operation-service.test.js",
+            "tests/unit/market-delegation-local-stock-service-market-local-stock.test.js",
+            "tests/unit/market-delegation-read-authority.test.js",
+            "tests/unit/market-delegation-cost-statement-service.test.js",
+            "tests/unit/market-delegation-customs-service.test.js",
+            "tests/unit/market-delegation-management-recovery.test.js",
+            "tests/unit/client-requests-on-demand.test.js",
+            "tests/unit/rm5712-partner-contract-check.test.js",
+            "tests/unit/provision-market-operator.test.js",
+            "tests/unit/market-operator-provisioning.test.js",
+            "tests/unit/market-delegation-p0.test.js",
+            "tests/unit/market-delegation-audit-market.test.js",
+            "tests/unit/market-delegation-operating-governance.test.js",
+            "tests/unit/market-delegation-provisioning-writers.test.js",
+            "tests/unit/market-lifecycle-authorization.test.js",
+            "tests/unit/capability-registry-effect.test.js",
+            "tests/unit/market-delegation-transitaire-authority.test.js",
+            "tests/unit/market-delegation-hub-authority.test.js",
+            "tests/unit/require-market-execution-capability.test.js",
+            "tests/unit/market-delegation-team-service.test.js",
+            "tests/unit/market-delegation-team-routes.test.js",
+            "tests/unit/market-delegation-legacy-backfill.test.js",
+            "tests/unit/market-delegation-runtime-bridge.test.js",
+            "tests/unit/market-cash-control-policy-service.test.js",
+            "tests/unit/market-cash-control-provisioning.test.js",
+            "tests/unit/market-delegation-cash-control-routes.test.js",
+            "tests/unit/market-delegation-network-service.test.js",
+            "tests/unit/market-delegation-network-routes.test.js",
+            "tests/unit/market-network.test.js",
+            "tests/unit/market-delegation-provider-service.test.js",
+            "tests/unit/market-delegation-provider-routes.test.js",
+            "tests/unit/market-delegation-catalog-service.test.js",
+            "tests/unit/market-ready-to-sell-projection.test.js",
+            "tests/unit/market-delegation-catalog-routes.test.js",
+            "tests/unit/session-capabilities.test.js",
+            "tests/unit/market-delegation-session.test.js",
+            "tests/unit/e2e-recette-eligibility.test.js",
+            "tests/unit/market-delegation-local-offer-service.test.js",
+            "tests/unit/market-delegation-local-offer-routes.test.js",
+            "tests/unit/market-delegation-client-routes.test.js",
+            "tests/unit/market-delegation-market-config-route.test.js",
+            "tests/unit/market-delegation-client-case-service.test.js",
+            "tests/unit/market-delegation-client-request-service.test.js",
+            "tests/unit/market-delegation-client-case-routes.test.js",
+            "tests/unit/market-delegation-settlement-service.test.js",
+            "tests/unit/market-delegation-settlement-routes.test.js",
+            "tests/unit/market-delegation-structure-event-service.test.js",
+            "tests/unit/market-delegation-structure-event-routes.test.js",
+            "tests/unit/market-delegation-performance-service.test.js",
+            "tests/unit/market-delegation-performance-routes.test.js",
+            "tests/unit/market-delegation-cost-statement.test.js",
+            "tests/unit/market-delegation-customs.test.js",
+            "tests/unit/market-delegation-execution-capability.test.js",
+            "tests/unit/retired-mark-ordered-capability.test.js",
+            "tests/unit/dispute-mutation-service.test.js"
+          ],
+          "integration": [
+            "tests/integration/on-demand-conversations.test.js",
+            "tests/integration/retired-mark-ordered-capability-postgres.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/market-delegation.execution-bridge.e2e.test.js",
+            "tests/e2e-api/market-delegation.authority-team-network.e2e.test.js",
+            "tests/e2e-api/market-delegation.client-finance.e2e.test.js",
+            "tests/e2e-api/market-delegation.commerce-network.e2e.test.js",
+            "tests/e2e-api/market-delegation.dashboard-reads.e2e.test.js",
+            "tests/e2e-api/market-delegation.operations-read.e2e.test.js",
+            "tests/e2e-api/market-delegation.pricing.e2e.test.js",
+            "tests/e2e-api/market-delegation.promotion-migrations.e2e.test.js",
+            "tests/e2e-api/market-delegation.structure.e2e.test.js"
+          ]
+        },
+        "missingFiles": []
+      },
+      "status": "PROVEN",
+      "gaps": []
+    },
+    {
+      "name": "external-provider-contracts",
+      "manifest": "features/external-provider-contracts.feature.js",
+      "kind": "feature",
+      "type": "transversal",
+      "domain": "external-provider-contracts",
+      "lifecycle": "staging",
+      "lot": null,
+      "exposedRoutes": 0,
+      "invariants": {
+        "declared": 9,
         "executable": 0,
         "tests": []
       },
       "tests": {
-        "declared": 2,
-        "proofs": 2,
+        "declared": 8,
+        "proofs": 8,
         "byCategory": {
           "unit": [
-            "tests/unit/sourcing-scanner.test.js",
-            "tests/unit/sourcing-candidate-import-service.test.js"
+            "tests/unit/provider-contract-proof.test.js",
+            "tests/unit/external-provider-onboarding-contracts.test.js",
+            "tests/unit/external-provider-boundary-scan.test.js",
+            "tests/unit/external-provider-batch-proof.test.js",
+            "tests/unit/provider-certification-reconciliation.test.js",
+            "tests/unit/stripe-provider-contract-proof.test.js",
+            "tests/unit/ebay-sandbox-browse-proof.test.js",
+            "tests/unit/provider-proof-workflow-ownership.test.js"
           ]
         },
         "missingFiles": []
@@ -1234,7 +2700,54 @@
       "gaps": [
         "Aucun E2E fonctionnel possédé.",
         "Aucune preuve traversant les couches réelles (unitaire seul).",
-        "4/4 invariant(s) non exécutable(s)."
+        "9/9 invariant(s) non exécutable(s)."
+      ]
+    },
+    {
+      "name": "local-stock",
+      "manifest": "features/local-stock.feature.js",
+      "kind": "feature",
+      "type": "feature",
+      "domain": "local-stock",
+      "lifecycle": "staging",
+      "lot": null,
+      "exposedRoutes": 2,
+      "invariants": {
+        "declared": 12,
+        "executable": 12,
+        "tests": [
+          "tests/unit/local-stock-service.test.js",
+          "tests/unit/local-stock-service.test.js",
+          "tests/unit/local-stock-decision-projection.test.js",
+          "tests/unit/local-stock-checkout-preview.test.js",
+          "tests/unit/local-stock-checkout-preview.test.js",
+          "tests/unit/local-stock-checkout-preview.test.js",
+          "tests/unit/local-stock-fulfillment-resolver.test.js",
+          "tests/unit/local-stock-service.test.js",
+          "tests/unit/local-stock-service.test.js",
+          "tests/unit/local-stock-routes.test.js",
+          "tests/unit/local-stock-routes.test.js",
+          "tests/unit/local-stock-routes.test.js"
+        ]
+      },
+      "tests": {
+        "declared": 5,
+        "proofs": 5,
+        "byCategory": {
+          "unit": [
+            "tests/unit/local-stock-service.test.js",
+            "tests/unit/local-stock-decision-projection.test.js",
+            "tests/unit/local-stock-routes.test.js",
+            "tests/unit/local-stock-checkout-preview.test.js",
+            "tests/unit/local-stock-fulfillment-resolver.test.js"
+          ]
+        },
+        "missingFiles": []
+      },
+      "status": "PARTIAL",
+      "gaps": [
+        "Aucun E2E fonctionnel possédé.",
+        "Aucune preuve traversant les couches réelles (unitaire seul)."
       ]
     },
     {
@@ -1243,11 +2756,255 @@
       "kind": "feature",
       "type": "feature",
       "domain": "market",
-      "lifecycle": "draft",
+      "lifecycle": "production",
       "lot": null,
       "exposedRoutes": 0,
       "invariants": {
-        "declared": 29,
+        "declared": 30,
+        "executable": 0,
+        "tests": []
+      },
+      "tests": {
+        "declared": 32,
+        "proofs": 32,
+        "byCategory": {
+          "unit": [
+            "tests/unit/require-market-scope.test.js",
+            "tests/unit/market-operation-guard.test.js",
+            "tests/unit/fx-no-competing-authority.test.js",
+            "tests/unit/fx-authority-decimal.test.js",
+            "tests/unit/fx-chain-service.test.js",
+            "tests/unit/fx-public-reference-feed.test.js",
+            "tests/unit/market-scope-admin-service.test.js",
+            "tests/unit/currency.test.js",
+            "tests/unit/currency-boundary-p1.test.js",
+            "tests/unit/f1-market-integrity-migration.test.js",
+            "tests/unit/market-operator-governance-gaps.test.js",
+            "tests/unit/market-lifecycle-schema.test.js",
+            "tests/unit/market-lifecycle-writer.test.js",
+            "tests/unit/market-lifecycle-transition.test.js",
+            "tests/unit/cm-cg-market-reprovision-reset.test.js",
+            "tests/unit/cm-cg-market-clean-reset.test.js",
+            "tests/unit/cm-cg-market-full-reset.test.js",
+            "tests/unit/market-lifecycle-service.test.js",
+            "tests/unit/public-market-storefront.test.js",
+            "tests/unit/market-storefront-editor.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/market-operation-guard.e2e.test.js"
+          ],
+          "integration": [
+            "tests/integration/fx-chain-postgres.test.js",
+            "tests/integration/fx-authority-postgres.test.js",
+            "tests/integration/fx-engine-rates-postgres.test.js",
+            "tests/integration/fx-observation-service-postgres.test.js",
+            "tests/integration/order-fx-snapshot-postgres.test.js",
+            "tests/integration/fx-public-reference-postgres.test.js",
+            "tests/integration/market-scope-isolation.test.js",
+            "tests/integration/currency-boundary.test.js",
+            "tests/integration/currency-parities-boundary.test.js",
+            "tests/integration/market-open-matrix.test.js",
+            "tests/integration/f1-market-integrity-destructive.test.js"
+          ]
+        },
+        "missingFiles": []
+      },
+      "status": "PROVEN",
+      "gaps": [
+        "30/30 invariant(s) non exécutable(s)."
+      ]
+    },
+    {
+      "name": "market-autonomy",
+      "manifest": "features/market-autonomy.feature.js",
+      "kind": "feature",
+      "type": "feature",
+      "domain": "market-autonomy",
+      "lifecycle": "staging",
+      "lot": null,
+      "exposedRoutes": 0,
+      "invariants": {
+        "declared": 10,
+        "executable": 10,
+        "tests": [
+          "tests/unit/market-commercial-price-service.test.js",
+          "tests/unit/market-local-price-resolution-service.test.js",
+          "tests/unit/market-local-price-resolution-service.test.js",
+          "tests/unit/market-local-price-activation-service.test.js",
+          "tests/unit/market-local-price-activation-service.test.js",
+          "tests/unit/market-local-price-resolution-service.test.js",
+          "tests/unit/market-commercial-price-service.test.js",
+          "tests/unit/market-commercial-price-service.test.js",
+          "tests/unit/market-delegation-team-ui.test.js",
+          "tests/unit/market-cash-control-ui.test.js"
+        ]
+      },
+      "tests": {
+        "declared": 11,
+        "proofs": 11,
+        "byCategory": {
+          "unit": [
+            "tests/unit/market-catalog-pricing-list.test.js",
+            "tests/unit/migration-308-suspend-unproven-markets.test.js",
+            "tests/unit/market-commercial-price-service.test.js",
+            "tests/unit/market-local-price-resolution-service.test.js",
+            "tests/unit/market-local-price-activation-service.test.js",
+            "tests/unit/market-delegation-team-ui.test.js",
+            "tests/unit/market-cash-control-ui.test.js",
+            "tests/unit/market-readonly-views.test.js"
+          ],
+          "integration": [
+            "tests/integration/market-dj-provisioning-postgres.test.js",
+            "tests/integration/market-local-price-state-transition-real-db.test.js"
+          ],
+          "autre": [
+            "tests/e2e/market-readonly-views.spec.js"
+          ]
+        },
+        "missingFiles": []
+      },
+      "status": "PROVEN",
+      "gaps": [
+        "Aucun E2E fonctionnel possédé."
+      ]
+    },
+    {
+      "name": "market-control-plane",
+      "manifest": "features/market-control-plane.feature.js",
+      "kind": "feature",
+      "type": "feature",
+      "domain": "market-control-plane",
+      "lifecycle": "staging",
+      "lot": null,
+      "exposedRoutes": 14,
+      "invariants": {
+        "declared": 6,
+        "executable": 0,
+        "tests": []
+      },
+      "tests": {
+        "declared": 13,
+        "proofs": 13,
+        "byCategory": {
+          "unit": [
+            "tests/unit/central-market-operation-service.test.js",
+            "tests/unit/dj-canonical-activation.test.js",
+            "tests/unit/market-control-plane-service.test.js",
+            "tests/unit/admin-market-control-plane-routes.test.js",
+            "tests/unit/central-authority.test.js",
+            "tests/unit/market-provisioning-service.test.js",
+            "tests/unit/market-delivery-proof-service.test.js",
+            "tests/unit/order-checkout-delivery-proof.test.js",
+            "tests/unit/market-reprovisioning-service.test.js",
+            "tests/unit/market-control-plane-readiness.test.js",
+            "tests/unit/market-control-plane-lifecycle-gate.test.js",
+            "tests/unit/cm-cg-market-delegation-audit.test.js"
+          ],
+          "e2e-api": [
+            "tests/e2e-api/market-control-plane.provision-to-first-order.e2e.test.js"
+          ]
+        },
+        "missingFiles": []
+      },
+      "status": "PROVEN",
+      "gaps": [
+        "Aucune preuve traversant les couches réelles (unitaire seul).",
+        "6/6 invariant(s) non exécutable(s)."
+      ]
+    },
+    {
+      "name": "market-operator-dashboard",
+      "manifest": "features/market-operator-dashboard.feature.js",
+      "kind": "feature",
+      "type": "feature",
+      "domain": "admin-dashboard",
+      "lifecycle": "staging",
+      "lot": null,
+      "exposedRoutes": 0,
+      "invariants": {
+        "declared": 15,
+        "executable": 0,
+        "tests": []
+      },
+      "tests": {
+        "declared": 3,
+        "proofs": 3,
+        "byCategory": {
+          "unit": [
+            "tests/unit/canonical-operations-workspace-boundary.test.js",
+            "tests/unit/canonical-navigation.test.js",
+            "tests/unit/seed-market-test-data.test.js"
+          ]
+        },
+        "missingFiles": []
+      },
+      "status": "PARTIAL",
+      "gaps": [
+        "Aucun E2E fonctionnel possédé.",
+        "Aucune preuve traversant les couches réelles (unitaire seul).",
+        "15/15 invariant(s) non exécutable(s)."
+      ]
+    },
+    {
+      "name": "providers-services",
+      "manifest": "features/providers-services.feature.js",
+      "kind": "feature",
+      "type": "feature",
+      "domain": "providers-services",
+      "lifecycle": "staging",
+      "lot": null,
+      "exposedRoutes": 3,
+      "invariants": {
+        "declared": 9,
+        "executable": 9,
+        "tests": [
+          "tests/unit/providers-service.test.js",
+          "tests/unit/providers-service.test.js",
+          "tests/unit/providers-services-routes.test.js",
+          "tests/unit/providers-interaction-policy.test.js",
+          "tests/unit/providers-services-routes.test.js",
+          "tests/unit/providers-services-routes.test.js",
+          "tests/unit/providers-services-routes.test.js",
+          "public/boutique/tests/unit/discovery-inquiry.test.js",
+          "tests/unit/seed-discovery-staging.test.js"
+        ]
+      },
+      "tests": {
+        "declared": 7,
+        "proofs": 8,
+        "byCategory": {
+          "unit": [
+            "tests/unit/providers-service.test.js",
+            "tests/unit/provider-status-mutation-service.test.js",
+            "tests/unit/providers-inquiry-service.test.js",
+            "tests/unit/providers-services-routes.test.js",
+            "tests/unit/providers-interaction-policy.test.js",
+            "tests/unit/seed-discovery-staging.test.js",
+            "tests/unit/manual-discovery-content.test.js"
+          ],
+          "boutique-unit": [
+            "public/boutique/tests/unit/discovery-inquiry.test.js"
+          ]
+        },
+        "missingFiles": []
+      },
+      "status": "PARTIAL",
+      "gaps": [
+        "Aucun E2E fonctionnel possédé.",
+        "Aucune preuve traversant les couches réelles (unitaire seul)."
+      ]
+    },
+    {
+      "name": "settlement",
+      "manifest": "features/settlement.feature.js",
+      "kind": "feature",
+      "type": "feature",
+      "domain": "settlement",
+      "lifecycle": "staging",
+      "lot": null,
+      "exposedRoutes": 9,
+      "invariants": {
+        "declared": 8,
         "executable": 0,
         "tests": []
       },
@@ -1256,17 +3013,57 @@
         "proofs": 9,
         "byCategory": {
           "unit": [
-            "tests/unit/require-market-scope.test.js",
-            "tests/unit/currency.test.js",
-            "tests/unit/currency-boundary-p1.test.js"
+            "tests/unit/market-settlement-service.test.js",
+            "tests/unit/hub-internal-invoice-service.test.js",
+            "tests/unit/admin-market-settlement-routes.test.js",
+            "tests/unit/market-settlement-migration.test.js",
+            "tests/unit/market-settlement-operation-proof.test.js",
+            "tests/unit/market-settlement-terminal-closure.test.js",
+            "tests/unit/hub-internal-invoice-actor-recovery.test.js",
+            "tests/unit/hub-internal-invoice-terminal-closure.test.js"
           ],
-          "integration": [
-            "tests/integration/market-scope-isolation.test.js",
-            "tests/integration/currency-boundary.test.js",
-            "tests/integration/currency-parities-boundary.test.js",
-            "tests/integration/market-open-mayotte.test.js",
-            "tests/integration/market-open-cameroon.test.js",
-            "tests/integration/market-open-congo.test.js"
+          "e2e-api": [
+            "tests/e2e-api/settlement.state-machine.e2e.test.js"
+          ]
+        },
+        "missingFiles": []
+      },
+      "status": "PROVEN",
+      "gaps": [
+        "Aucune preuve traversant les couches réelles (unitaire seul).",
+        "8/8 invariant(s) non exécutable(s)."
+      ]
+    },
+    {
+      "name": "supplier-connectivity",
+      "manifest": "features/supplier-connectivity.feature.js",
+      "kind": "feature",
+      "type": "feature",
+      "domain": "supplier-connectivity",
+      "lifecycle": "staging",
+      "lot": null,
+      "exposedRoutes": 0,
+      "invariants": {
+        "declared": 7,
+        "executable": 5,
+        "tests": [
+          "tests/unit/supplier-fulfillment-adapter-contract.test.js",
+          "tests/unit/provider-authority.test.js",
+          "tests/unit/provider-authority.test.js",
+          "tests/unit/supplier-order-identity.test.js",
+          "tests/unit/supplier-order-identity.test.js"
+        ]
+      },
+      "tests": {
+        "declared": 5,
+        "proofs": 5,
+        "byCategory": {
+          "unit": [
+            "tests/unit/provider-authority.test.js",
+            "tests/unit/provider-capability-certifications.test.js",
+            "tests/unit/supplier-order-identity.test.js",
+            "tests/unit/supplier-fulfillment-adapter-contract.test.js",
+            "tests/unit/supplier-platform-allegro.test.js"
           ]
         },
         "missingFiles": []
@@ -1274,7 +3071,8 @@
       "status": "PARTIAL",
       "gaps": [
         "Aucun E2E fonctionnel possédé.",
-        "29/29 invariant(s) non exécutable(s)."
+        "Aucune preuve traversant les couches réelles (unitaire seul).",
+        "2/7 invariant(s) non exécutable(s)."
       ]
     },
     {

@@ -446,6 +446,11 @@ function runPlan(plan, dryRun = false, journal = null, options = {}) {
       }
       continue;
     }
+    if (!dryRun && options.resume?.covered?.(step)) {
+      console.log('  COVERED — projection déjà régénérée par la préparation de ce passage');
+      record('COVERED');
+      continue;
+    }
     process.stdout.write(`  $ ${step.file} ${step.argv.join(' ')}\n`);
     if (dryRun) continue;
     const isWindowsCmd = process.platform === 'win32' && /\.(cmd|bat)$/i.test(step.file);
@@ -486,26 +491,21 @@ function runPlan(plan, dryRun = false, journal = null, options = {}) {
   return pending;
 }
 
-// These two projections are committed, unlike CI_RESTORED_PROJECTIONS.
-const BOUTIQUE_DERIVED = Object.freeze([
-  'public/boutique/docs/BOUTIQUE_ARCHITECTURE_LIVE.md',
-  'public/boutique/docs/BOUTIQUE_OWNERSHIP_LIVE.md',
-  'docs/SECURITY_360.json',
-  'docs/SECURITY_360.md',
-]);
+// Projections que la CI ne restaure pas : le preflight simple exige leur fraîcheur.
+const COMMITTED_DERIVED = Object.freeze(['boutique-architecture-live', 'boutique-ownership-live', 'security-360']);
 
-function prepareBoutiqueDerived({ changes = trackedChanges, execute = runPlan } = {}) {
+/** Régénère les projections dans l'ordre de leurs dépendances et retourne celles qui diffèrent du commit. */
+function prepareProjections({ ids = null, changes = trackedChanges, execute = runPlan } = {}) {
+  const { orderProjections } = require('./lib/projections');
+  const list = orderProjections().filter(p => !ids || ids.includes(p.id));
+  const outputs = new Set(list.flatMap(p => p.outputs));
   const before = changes();
-  execute([
-    nodeRun('Prepare boutique architecture', 'public/boutique/scripts/gen-boutique-arch-live.js'),
-    nodeRun('Prepare boutique ownership', 'public/boutique/scripts/gen-ownership.js'),
-    nodeRun('Prepare Security 360', 'scripts/run-security-360.js'),
-  ]);
+  execute(list.map(p => nodeRun('Prepare ' + p.id, p.argv[0], p.argv.slice(1))));
   const after = changes();
   const unexpected = [...new Set([...before.keys(), ...after.keys()])]
-    .filter(name => !BOUTIQUE_DERIVED.includes(name) && before.get(name) !== after.get(name));
+    .filter(name => !outputs.has(name) && before.get(name) !== after.get(name));
   if (unexpected.length) throw new Error('Mutation inattendue pendant la préparation : ' + unexpected.join(', '));
-  return [...after.keys()].filter(name => BOUTIQUE_DERIVED.includes(name));
+  return [...after.keys()].filter(name => outputs.has(name));
 }
 
 // Historical execution journal only. Never used to skip gates or issue stamps.
@@ -565,13 +565,16 @@ function main() {
     throw new Error('--qualify et --admin : HEAD local seulement, sans autre mode');
   }
   if (qualify) qualification.useUtf8Console();
-  if (!dryRun && !process.env.CI && headRef === 'HEAD' && (scope.boutique || scope.backend || has('--prepare'))) {
+  const prepare = ids => {
+    const derived = prepareProjections({ ids });
+    if (!derived.length) return;
+    console.log('\nPREPARATION — projections régénérées, à relire et committer :\n  - ' + derived.join('\n  - '));
+    if (!has('--prepare')) throw new Error('Projections à committer avant qualification ; aucune suite coûteuse exécutée.');
+  };
+  // --qualify prépare lui-même : il sait reprendre une préparation déjà prouvée.
+  if (!dryRun && !process.env.CI && headRef === 'HEAD' && !qualify && (scope.boutique || scope.backend || admin || has('--prepare'))) {
     if (has('--prepare')) require('./gov-headers').insertMissing(ROOT, baseSha);
-    const derived = prepareBoutiqueDerived();
-    if (derived.length) {
-      console.log('PREPARATION — projections régénérées, à committer : ' + derived.join(', '));
-      if (!has('--prepare')) throw new Error('Projections à committer avant qualification ; aucune suite coûteuse exécutée.');
-    }
+    prepare(admin || has('--prepare') ? null : COMMITTED_DERIVED);
   }
   if (has('--prepare')) {
     console.log('PREPARATION TERMINÉE — aucune certification.');
@@ -626,7 +629,7 @@ function main() {
     const pending = qualification.runQualification(plan, {
       root: ROOT, baseSha, headSha, runPlan, gateResumeEligible, boutiqueUnitStep: boutiqueUnitPilotStep,
       visualChain: VISUAL_CHAIN, journal: createJournal({ baseSha, headSha, quick }),
-      derived: CI_RESTORED_PROJECTIONS,
+      derived: CI_RESTORED_PROJECTIONS, prepare: () => prepare(null), prepared: require('./lib/projections').PREPARED_STEPS,
     });
     markGreen();
     console.log(pending.length
@@ -699,7 +702,7 @@ module.exports = {
   buildPlan,
   resolveBase,
   runPlan,
-  prepareBoutiqueDerived,
+  prepareProjections,
   trackedChanges,
   visualSnapshot, visualComposite, visualDuplicate, gateResumeEligible, createGateResume,
 };

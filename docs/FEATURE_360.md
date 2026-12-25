@@ -1004,7 +1004,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 442 fichier(s) déclaré(s)
+**Implementation** : 451 fichier(s) déclaré(s)
   - assets : 33
   - bootstrap : 10
   - ci : 46
@@ -1014,7 +1014,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
   - middleware : 7
   - migrations : 9
   - routes : 1
-  - scripts : 124
+  - scripts : 133
   - services : 4
   - tests : 113
   - utils : 5
@@ -1681,7 +1681,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Owns** : `assignment_capability_ceiling`, `assignment_memberships`, `capability_registry`, `ceiling_template_capabilities`, `ceiling_templates`, `client_requests`, `market_cash_control_policies`, `market_delegation_audit`, `market_operating_assignments`, `market_team_invitations`, `membership_capabilities`
 
-**Exposes** : 35 internal API(s), 72 HTTP interface(s)
+**Exposes** : 35 internal API(s), 73 HTTP interface(s)
   - `acceptInvitation` (services/market-delegation-team-service.js) — resolved
   - `addMembership` (services/market-delegation-service.js) — resolved
   - `attachMarketDelegatedRoleFor` (middleware/require-market-delegated-role.js) — resolved
@@ -1931,13 +1931,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 142 fichier(s) déclaré(s), boutique: 20 fichier(s)
+**Implementation** : 144 fichier(s) déclaré(s), boutique: 20 fichier(s)
   - boutique : 3
   - ci : 11
   - migrations : 3
   - routes : 12
   - services : 37
-  - tests : 75
+  - tests : 77
   - utils : 1
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="orders"]_

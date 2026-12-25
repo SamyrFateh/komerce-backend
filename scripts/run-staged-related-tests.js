@@ -13,6 +13,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const cp = require('child_process');
 
@@ -29,6 +30,8 @@ function normalize(value) {
 }
 
 function stagedFiles() {
+  // Suite Boutique complète : même périmètre que `jest tests/unit`.
+  if (args.includes('--boutique-unit')) return trackedFiles().filter(file => /^public\/boutique\/tests\/unit\/.+\.test\.js$/.test(file));
   const explicit = argVal('--files');
   if (explicit) return explicit.split(',').map(normalize).map(s => s.trim()).filter(Boolean);
 
@@ -182,6 +185,47 @@ function runBatches(files, run, { platform = process.platform, label = 'tests' }
   return 0;
 }
 
+/** Lots Jest avec reprise par suite. Inactif en CI et hors qualification locale. */
+function runJestSuites(workspace, tests, jestArgsFor, label) {
+  const rel = file => path.relative(ROOT, file).replace(/\\/g, '/');
+  const context = `${workspace.name}:${workspace.config || 'jest.config.js'}`;
+  const engine = require('./lib/unit-resume').openUnitResume(ROOT, {
+    isValid: () => false, derived: require('./pr-preflight').CI_RESTORED_PROJECTIONS, env: { ...process.env, NODE_ENV: 'test' },
+  });
+  const plain = list => runBatches(list, batch => spawnJest(workspace, jestArgsFor(batch), { stdio: 'inherit' }), { label });
+  if (!engine) return plain(tests);
+  const proven = tests.filter(file => engine.readSuite(context, rel(file)));
+  const todo = tests.filter(file => !proven.includes(file));
+  console.log(`  [ACQUIS] ${proven.length} suite(s) dont aucune entrée n'a changé, ${todo.length} à jouer`);
+  // Lots bornés : une interruption ne perd que le lot en cours.
+  const size = process.platform === 'win32' && workspace.name === 'backend' ? 16 : 48;
+  for (let offset = 0; offset < todo.length; offset += size) {
+    const batch = todo.slice(offset, offset + size);
+    console.log(`${label}: ${offset + 1}-${offset + batch.length}/${todo.length}`);
+    const trace = engine.record(batch.map(rel));
+    const out = path.join(os.tmpdir(), `kmc-related-${process.pid}-${offset}.json`);
+    const invocation = jestInvocation(workspace.cwd);
+    const extra = ['--ci', '--json', `--outputFile=${out}`, ...(workspace.name === 'boutique' ? ['--no-cache'] : [])];
+    const result = cp.spawnSync(invocation.command, [...trace.nodeArgs, ...invocation.prefixArgs, ...jestArgsFor(batch), ...extra],
+      { cwd: workspace.cwd, stdio: 'inherit', env: { ...process.env, NODE_ENV: 'test', ...trace.env } });
+    const inputs = trace.read();
+    let report = null;
+    try { report = JSON.parse(fs.readFileSync(out, 'utf8')); } catch { /* rapport absent : aucune preuve */ }
+    fs.rmSync(out, { force: true });
+    if (result.error || result.signal || result.status !== 0) {
+      console.error(`${label}: exit=${result.status}, signal=${result.signal || '-'}, error=${result.error ? result.error.message : '-'}`);
+      return result.status || 1;
+    }
+    if (!report || report.success !== true || report.numTotalTestSuites !== batch.length) { console.error(`${label}: rapport Jest absent ou incomplet`); return 1; }
+    engine.writeSuites(context, batch.map(rel), report, inputs);
+  }
+  if (proven.length && !engine.stillValid()) {
+    console.log(`  Reprise invalidée : mutation pendant l'exécution, ${proven.length} suite(s) rejouée(s)`);
+    return plain(proven);
+  }
+  return 0;
+}
+
 function relatedTests(workspace, sourceFiles) {
   if (sourceFiles.length === 0) return [];
 
@@ -244,12 +288,8 @@ function runWorkspace(workspace, files, tracked) {
   const nativeStatus = runBatches(nodeTests, batch => cp.spawnSync(process.execPath,
     ['--test', ...batch], { cwd: workspace.cwd, stdio: 'inherit' }), { label: `${workspace.name} node:test` });
   if (nativeStatus !== 0) return { ran: true, tests: tests.length, failed: true, status: nativeStatus };
-  const jestStatus = runBatches(jestTests, batch => {
-    const jestArgs = [];
-    if (workspace.config) jestArgs.push('--config', workspace.config);
-    jestArgs.push('--runTestsByPath', ...batch, '--runInBand');
-    return spawnJest(workspace, jestArgs, { stdio: 'inherit' });
-  }, { label: `${workspace.name} Jest` });
+  const jestStatus = runJestSuites(workspace, jestTests, batch =>
+    [...(workspace.config ? ['--config', workspace.config] : []), '--runTestsByPath', ...batch, '--runInBand'], `${workspace.name} Jest`);
   if (jestStatus !== 0) return { ran: true, tests: tests.length, failed: true, status: jestStatus };
   return { ran: true, tests: tests.length, failed: false };
 }
