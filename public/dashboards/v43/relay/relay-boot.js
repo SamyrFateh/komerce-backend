@@ -472,7 +472,7 @@
           }
           if (!r.ok) {
             const plain = a === 'pickup-auth' && pickupText(r);
-            if (plain) { wipe(c, '#pickupCode'); SES.note?.(plain); c.render(); return c.tell(plain, true); }
+            if (plain) { const typed = val(c, '#pickupCode'); SES.note?.(plain); c.render(); const field = c.$('#pickupCode'); if (field) field.value = typed; return c.tell(plain, true); }
             return c.tell((r.code ? r.code + ' · ' : '') + r.message, true);
           }
           if (g.done) g.done(r, c);
