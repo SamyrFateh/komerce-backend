@@ -26,7 +26,7 @@
  *   5. le bouton panier conserve une cible tactile correcte
  *   6. l'asset panier_tresse_vert.webp reste utilisé (HTML)
  *   7. le badge panier reste présent (CSS + HTML)
- *   8. #k-modal-nav ne garde que le compteur ; les flèches encadrent la photo (2026-12)
+ *   8. #k-modal-nav masqué : pas de passage d'un produit à l'autre (2026-12-26)
  *   9. l'override desktop ≥900px reste présent (non-régression)
  *   10. MIGRATION v3.0 (LOT 3) : plus de hack position:fixed sur les actions —
  *       une vraie ligne de grille .k-modal les réserve
@@ -170,22 +170,13 @@ describe('topbar mobile canonique — oracle REF-2026-07e', () => {
     expect(badgeRule).not.toMatch(/var\(--cta-green\)|var\(--coral\)/);
   });
 
-  test('la topbar mobile ne garde que le compteur, centré ; ses flèches sont masquées', () => {
-    const navRule = mobileMediaBlock.match(/#k-modal-nav\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(navRule).toMatch(/left\s*:\s*50%/);
-    expect(mobileMediaBlock).toMatch(/#k-modal-nav \.k-modal-nav-btn\s*\{\s*display\s*:\s*none/);
-  });
-
-  test('les flèches latérales : mobile seulement, 44px, sous la médiane de la photo', () => {
-    expect(baseBlock).toMatch(/^\.k-modal-side-nav\s*\{\s*display\s*:\s*none/m);
-    const rule = mobile.match(/#k-modal \.k-modal-side-nav:not\(\[hidden\]\)\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toMatch(/top\s*:\s*68%/);
-    expect(rule).toMatch(/width\s*:\s*44px/);
-    expect(rule).toMatch(/height\s*:\s*44px/);
+  test('sur mobile, ni compteur ni flèches entre produits', () => {
+    expect(mobileMediaBlock).toMatch(/#k-modal-nav\s*\{\s*display\s*:\s*none/);
+    expect(mobile).not.toMatch(/k-modal-side-nav/);
   });
 
   test('une seule sortie sur mobile : la croix', () => {
-    expect(mobileMediaBlock).toMatch(/#k-modal \.k-modal-back\s*\{\s*display\s*:\s*none/);
+    expect(mobileMediaBlock).toMatch(/#k-modal \.k-modal-back\.k-modal-back--exit\s*\{\s*display\s*:\s*none/);
   });
 
   test('desktop ≥900px conserve son propre override de topbar (non-régression)', () => {

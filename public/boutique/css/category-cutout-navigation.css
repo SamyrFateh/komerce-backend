@@ -252,12 +252,12 @@
 
   .k-cats-can-scroll-back .k-cats-wrap-fade-left {
     width: 14px;
-    background: linear-gradient(to right, var(--white), transparent);
+    background: linear-gradient(to right, var(--page-bg), transparent);
   }
 
   .k-cats-can-scroll-forward .k-cats-wrap-fade-right {
     width: 36px;
-    background: linear-gradient(to left, var(--white), transparent);
+    background: linear-gradient(to left, var(--page-bg), transparent);
   }
 
   /* Keep the direction cue inside the viewport even when only a sliver of
