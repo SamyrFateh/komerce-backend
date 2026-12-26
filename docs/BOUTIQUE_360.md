@@ -1,7 +1,7 @@
 # Boutique 360 — carte d'architecture front (générée)
 
 > ⚠️ Généré par `scripts/gen-boutique-360.js`. Ne pas éditer à la main.
-> Régénéré le 2026-12-26T19:05:26.805Z.
+> Régénéré le 2026-12-26T19:07:24.704Z.
 > Couplage par **bus d'événements**. Couture backend par **endpoints → contrat OpenAPI**.
 
 ## Synthèse
@@ -105,7 +105,7 @@
 | `favorites:view-refresh` | b-catalog | b-favs | 🟢 sain |
 | `komerce:show` | b-komerce | b-nav | 🟢 sain |
 | `modal:close` | b-checkout, b-modal-cart | b-modal-core | 🟢 sain |
-| `modal:closed` | b-modal-core | b-modal-discovery-detail, b-modal-image-ux, b-modal-product-detail-bootstrap, b-modal-video, discovery-rail, group-side-cart, local-stock-badge-mount | 🟠 consommateur non déclaré : b-modal-video |
+| `modal:closed` | b-modal-core | b-modal-discovery-detail, b-modal-image-ux, b-modal-product-detail-bootstrap, b-modal-video, discovery-rail, group-side-cart, local-stock-badge-mount | 🟢 sain (propriétaire: modal-product) |
 | `modal:composition-synced` | b-modal-product-detail-bootstrap | b-modal-core, b-modal-desktop-enhancers, b-modal-suggestions | 🟢 sain (propriétaire: modal-product) |
 | `modal:detail-ready` | b-modal-product-detail-bootstrap | b-modal-cart, b-modal-product, b-modal-suggestions, local-stock-badge-mount | 🟢 sain |
 | `modal:discovery-opened` | b-modal-core | b-modal-discovery-detail | 🟢 sain (propriétaire: catalog) |
@@ -225,7 +225,7 @@ graph LR
 |---|---|---|---|---|---|
 | `modal:opened` | modal-product | b-modal-core | b-modal-desktop-enhancers, b-modal-product-detail-bootstrap, b-pdp-curation-suggestions, boutique | value | 🟢 propriété saine |
 | `modal:discovery-opened` | catalog | b-modal-core | b-modal-discovery-detail | value | 🟢 propriété saine |
-| `modal:closed` | modal-product | b-modal-core | b-modal-discovery-detail, b-modal-image-ux, b-modal-product-detail-bootstrap, b-modal-video, discovery-rail, group-side-cart, local-stock-badge-mount | none | 🟠 consommateur non déclaré : b-modal-video |
+| `modal:closed` | modal-product | b-modal-core | b-modal-discovery-detail, b-modal-image-ux, b-modal-product-detail-bootstrap, b-modal-video, discovery-rail, group-side-cart, local-stock-badge-mount | none | 🟢 propriété saine |
 | `modal:composition-synced` | modal-product | b-modal-product-detail-bootstrap | b-modal-core, b-modal-desktop-enhancers, b-modal-suggestions | none | 🟢 propriété saine |
 | `discovery:request` | catalog | discovery-actions | discovery-inquiry | value | 🟢 propriété saine |
 | `on-demand:open` | notifications-client | b-notifications | b-on-demand | value | 🟢 propriété saine |
