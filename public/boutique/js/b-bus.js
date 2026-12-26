@@ -39,6 +39,7 @@
  *   modal:suggestions-rendered { product } — suggestions modal rendues, prêtes pour curation PDP
  *   carousel:changed { index }             — slide produit actif changé ; synchroniser l'UX image
  *   carousel:fullscreen-return { index }   — fermeture du zoom : restituer l'image N du SKU dans le carrousel canonique [b-modal-image-ux.js → b-modal-product.js]
+ *   modal:prepare { id }                   — feuilletage mobile : lire d'avance la fiche voisine [b-modal-nav.js → b-modal-product-detail-bootstrap.js]
  *   modal:detail-ready —                  — Product Detail Contract résolu ; réconcilier l'état panier modal
  *   modal:selection-rendered —            — un axe SKU a été choisi et le renderer responsive a fini ; réconcilier les CTA sur la sélection finale
  *   nav:goto-track   —                  — ouvrir l'onglet Suivi depuis la confirmation de commande [b-checkout.js → b-nav.js, FIX 2026-07-11]

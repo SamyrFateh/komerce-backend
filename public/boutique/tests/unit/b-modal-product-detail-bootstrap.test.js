@@ -143,6 +143,48 @@ describe('product detail modal bootstrap', () => {
     delete global.fetch;
   });
 
+  test('fiche préparée : rendue dans le même tour, sans squelette ni second appel, une seule fois', async () => {
+    const payload = { ...detail(), media: [{ id: 'm1', url: '/images/m1.webp' }] };
+    fetch.mockResolvedValue({ ok: true, json: jest.fn().mockResolvedValue(payload) });
+    const RealImage = window.Image;
+    const preloaded = [];
+    window.Image = global.Image = class { set src(value) { preloaded.push(value); } };
+    handlers['modal:prepare']({ id: PRODUCT_ID });
+    await flush();
+    handlers['modal:prepare']({ id: PRODUCT_ID }); // déjà prête : rien de plus
+    window.Image = global.Image = RealImage;
+    expect(preloaded).toHaveLength(1);
+    expect(renderMobileProductDetail).not.toHaveBeenCalled();
+
+    handlers['modal:opened']({ id: PRODUCT_ID });
+    expect(renderMobileProductDetail).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-mdm-skeleton]')).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    handlers['modal:opened']({ id: PRODUCT_ID });
+    await flush();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test('fiche préparée depuis plus d’une minute, ou préparation en échec : relue au serveur', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    fetch.mockResolvedValue({ ok: true, json: jest.fn().mockResolvedValue(detail()) });
+    handlers['modal:prepare']({ id: PRODUCT_ID });
+    await flush();
+    now.mockReturnValue(1_000_000 + 60_001);
+    handlers['modal:opened']({ id: PRODUCT_ID });
+    await flush();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    now.mockRestore();
+
+    fetch.mockResolvedValueOnce({ ok: false, status: 500 });
+    handlers['modal:prepare']({ id: PRODUCT_ID });
+    await flush();
+    handlers['modal:opened']({ id: PRODUCT_ID });
+    await flush();
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
   test('mobile : rend PDC puis publie modal:detail-ready', async () => {
     const payload = detail();
     fetch.mockResolvedValue({ ok: true, json: jest.fn().mockResolvedValue(payload) });

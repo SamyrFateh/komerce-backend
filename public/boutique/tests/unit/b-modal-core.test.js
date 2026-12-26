@@ -639,3 +639,29 @@ describe('b-modal-core', () => {
     });
   });
 });
+
+describe('bouton retour : utile seulement vers un produit précédent', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetDom();
+    dom.modalBack = document.createElement('button');
+    state.products = [makeProduct(), makeProduct({ id: 2, name: 'Huile' })];
+    state.filtered = []; state.cart = []; state.favs = []; state.viewedHistory = [];
+    state.modalHistory = []; state.modalProduct = null; state.modalOpen = false;
+    jest.spyOn(window.history, 'pushState').mockImplementation(() => {});
+    jest.spyOn(window.history, 'replaceState').mockImplementation(() => {});
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('depuis le catalogue il vaut la croix ; depuis une suggestion il ramène au produit', () => {
+    const exits = () => dom.modalBack.classList.contains('k-modal-back--exit');
+    openModal(1);
+    expect([exits(), dom.modalBack.getAttribute('aria-label')]).toEqual([true, 'Retour au catalogue']);
+    openModal(2);
+    expect([exits(), dom.modalBack.getAttribute('aria-label')]).toEqual([false, 'Retour au produit précédent']);
+    expect(dom.modalBackLabel.textContent).toBe('Retour');
+    modalGoBack();
+    expect(state.modalProduct.id).toBe(1);
+    expect(exits()).toBe(true);
+  });
+});
