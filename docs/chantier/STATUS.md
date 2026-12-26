@@ -23,6 +23,13 @@ Total output lines: 292
 - **Preuve locale V2 (technique) :** Chromium tactile à 320, 390 et 430 px sur l'API de staging en lecture ; ordinateur identique au pixel à 900 et 1440 px. Pas d'essai sur téléphone réel.
 - **Prochaine action :** déploiement staging, puis essai du propriétaire. Aucune promotion en production.
 
+## Multimédia fournisseur : photos au Tri, puis vidéos — 26/12/2026 (Opus)
+
+**Responsable : Opus.** Accord du propriétaire le 26/12 : exploiter tout le contenu multimédia fourni par le sourcing, sans référentiel parallèle. Plan : #5427, 8097319981. Une PR par étape.
+- **Étape 1 (branche `opus/hub-tri-photos-variante`) :** au poste Tri, les photos actives de la variante attendue défilent toutes les 3 s dans le même cadre ; produit à variante unique, toutes ses photos ; sinon photo générale annoncée « vérifier la variante ». Aucun geste ajouté, D1–D7 inchangées. Import CJ : une photo partagée reste rattachée à chaque variante (effet au prochain import).
+- **Preuve locale (technique) :** 24 tests PostgreSQL du poste, essai Chromium du défilement à 1280 et 600 px sur données simulées.
+- **Étapes suivantes :** photos CJ réellement disponibles contre photos conservées ; vidéos (récupération, contrôle, validation) ; lecture dans la fiche. Staging seulement.
+
 ## Hub : postes agents Tri, Fermeture, Départ — 26/12/2026 (Claude)
 
 **Responsable : Claude (Opus).** Branche `sonnet/v44-hub-postes-agents`. Décisions propriétaire du 25/12 (#5427). Zone réservée : `services/hub-station-*`, `services/hub-dispatch-station.js`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 512.
@@ -423,3 +430,27 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 **Cause du blocage de la remise :** HTTP 429 sur la relecture de session, quota global de 500 requêtes par 15 min et par IP. Accord propriétaire du 26/12 : quota par personne connectée, `/api/auth` et anonymes toujours par IP, limiteurs dédiés inchangés.
 **#5821 et #5825 :** code de #5827 et #5826 déjà présent sur `main` ; 26 preuves PostgreSQL vertes le 26/12 (`g6-annulation-finance`, `g6-checkout`).
 **Prochaine action :** rejouer la remise sur staging, puis argent et stock, puis une commande CM et une CG.
+
+### Certification nocturne réparée (26/12/2026)
+
+**Responsable :** Claude (Opus). **Périmètre :** `tests/e2e-cash/*`, `nightly-e2e-certification.yml`. Les tests ouvraient d'anciens écrans ; aucun chiffre faux trouvé. Les espèces se jouent maintenant dans « Gérer les remises » (écran V43/V44) ; la remise d'un colis par un délégué est prouvée refusée sans le code du client. **Local :** 34/34. **Prochaine action :** lire le premier passage nocturne sur `main`.
+**Constat mise en production :** `bootstrap/v44-front.js` n'active la V44 que sur staging ; décision propriétaire nécessaire pour la production.
+
+### Robot de recette unique, local et staging (26/12/2026)
+
+**Responsable :** Claude (Opus). **Décision propriétaire :** un seul robot Chromium, `scripts/recette/local/c04-guided/` (`gestes.cjs` partagé). Il crée ses propres fournisseurs, produits, prix et commandes, joue les vrais écrans avec un compte par rôle et relit PostgreSQL.
+- **Local, à chaque changement important :** `autopilot.cjs --marches=KM`, circuits import, stock local et mixte, puis `--cas` pour tous les cas particuliers, ou `--cas=N02,N19` pour ne rejouer que ceux-là. Jamais tous à la fois si un seul a changé.
+- **Staging, avant une ouverture ou une démonstration :** workflow « V44 commande complète Chromium recette (staging) », une commande par pays.
+- **CI et base réelle :** les règles métier (`tests/e2e-api/g6-*` et preuves PostgreSQL associées).
+**Campagne des 51 cas** (`campaign-*.js`, `batch sweep`) : en sommeil, rien n'est supprimé, ne pas la relancer ni la compléter. **Ne pas ouvrir d'autre campagne.** Les anciens robots `g6-dynamic-fresh-full-*` du staging ne servent plus de preuve sur les écrans V44.
+**Acquis du 26/12 :** commande complète KM sur staging 14/14 (run du 26/12, commande KM-IT01-B7NV800) ; 154 preuves PostgreSQL vertes.
+
+**Les 46 scénarios, marché KM seul (décision propriétaire du 26/12), soit 44 sans M04 et M05 :**
+- **Prouvés à l'écran, en local :** M01, M02, M03, M06, N01, N02, N03, N04, N06, N07, N08, N09, N11, N12, N17, N18, N19, N20, N21, N23, N24, N25, N26, N27, N28, N29, N32, N35, N37, N39. N30 partiel : Commande 360° et relais ; les tableaux de bord excluent les commandes de test.
+- **Prouvés à l'écran, sur staging :** N14, N15, N16 (recette Hub 48/48), N22 (ancien passage, deux relais KM).
+- **N05 et N33 :** vus sur la boutique staging (KPR-000165) : bouton bloqué sans taille, deux tailles sur deux lignes ; l'achat lui-même est prouvé côté serveur (`g6-checkout`).
+- **Prouvés côté serveur seulement :** N13 et N40 (la garde de recette refuse tout écart à l'écran), N10, N31, N34, N36, N38.
+- **Limites :** N21 joué avec un relais d'un autre pays ; N19 et N20 lus au relais, pas au transport ; en local, un achat de deux pièces ne peut pas être confirmé (garde : une pièce).
+- **Règle d'annulation (décision propriétaire du 26/12) :** le client n'annule plus dès que l'achat fournisseur est engagé, même dans les 24 h. La direction peut l'accepter avec un motif tant que rien n'est emballé (page Remboursements, « Annuler une commande déjà achetée ») ; la pièce va au bac jaune, puis « Retour fournisseur ». Prouvé en local par N39-F1, N39-F2, N39-DIR, N39-HUB.
+- **Défauts trouvés et corrigés :** la marchandise d'une commande annulée et remboursée partait au client et bloquait la réception de toute la KomBox (désormais bac jaune au tri, refus à la fermeture) ; un article « disponible maintenant » passait en import sans prévenir (désormais `availability_changed`, seconde confirmation) ; un relais ne pouvait pas déclarer une KomBox vide ; le panier affichait « cj_color : Green ».
+

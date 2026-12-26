@@ -328,11 +328,12 @@
       if (current) {
         const ready = current.authorized;
         detail = '<section class="card pickup-active" id="pickupActive"><div class="row"><h2>' +
-          (current.waiting ? 'Remise en attente du serveur' : ready ? 'Retrait autorisé' : 'Autorisation de retrait') + '</h2>' +
-          btn('Quitter la remise', 'pickup-cancel') + '</div><p class="v44-pickup-reference">' + esc((ready && session.refs?.().join(' · ')) || current.ref) + '</p>' +
+          (current.resume ? 'Remise à relire' : current.waiting ? 'Remise en attente du serveur' : ready ? 'Retrait autorisé' : 'Autorisation de retrait') + '</h2>' +
+          btn('Quitter la remise', 'pickup-cancel') + '</div><p class="v44-pickup-reference">' + esc((ready && session.refs?.().join(' · ')) || current.ref) + '</p>' + (current.note ? '<p class="v44-pickup-note" role="alert">' + esc(current.note) + '</p>' : '') +
           (ready ? '<p class="v44-pickup-progress">' + session.scanned() + ' / ' + session.total() +
             ' scanné(s)</p>' + localPickupUnits() + (session.total() > 0 && session.scanned() === session.total()
               ? '<p>Tous les articles disponibles sont scannés</p>' : '') + btn('Confirmer la remise', 'pickup-finish', current.ref, 'good', current.waiting || !session.scanned())
+          : current.resume ? btn('Relire la remise', 'pickup-auth', current.ref, 'primary')
           : '<label>Code de retrait <input id="pickupCode" type="password" maxlength="37" autocomplete="off"></label>' +
             btn('Vérifier le code', 'pickup-auth', current.ref, 'primary')) + '</section>';
       }
@@ -398,9 +399,12 @@
         list(draft.items.map(item => '<span class="v44-sort-letter" aria-label="Lettre de tri">'+esc(typeof item.repere==='string'&&/^[A-Z](?:[A-HJ-NP-Z2-9]{2})?$/.test(item.repere)?item.repere[0]:'—')+'</span> <strong>'+esc(item.product)+'</strong> · '+
           draft.scans.filter(scan => scan.itemId === item.itemId).length + ' / ' + item.expected)) +
         '<label>Référence de preuve <input id="v43ReceiptProof" value="' + esc(draft.proof) + '"></label>' +
-        '<label><input id="v43ReceiptGap" type="checkbox"' + (draft.gap ? ' checked' : '') + '> Clôturer avec écart</label>' +
-        btn('Confirmer le contrôle de cette KOMBOX', 'relay-finish', draft.box, 'good', !draft.scans.length) +
+        '<label><input id="v43ReceiptGap" type="checkbox"' + (draft.gap ? ' checked' : '') + '> Clôturer avec écart (pièce manquante ou KOMBOX vide)</label>' +
+        btn('Confirmer le contrôle de cette KOMBOX', 'relay-finish', draft.box, 'good', !draft.scans.length && !draft.gap) +
         btn('Quitter le contrôle', 'relay-receipt-cancel')));
+      // KOMBOX vide : l'écart coché suffit, aucun article à scanner.
+      const gapBox = app.querySelector('#v43ReceiptGap'), finish = app.querySelector('[data-do="relay-finish"]');
+      gapBox?.addEventListener?.('change', () => { if (finish) finish.disabled = !draft.scans.length && !gapBox.checked; });
       window.V44RelayReceiptLease?.mount(app.querySelector('[data-v44-relay-receipt-lease]'));
     }
 

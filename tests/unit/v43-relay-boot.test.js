@@ -82,6 +82,23 @@ test('429 après un scan accepté : relecture automatique, sans nouveau scan ni 
     expect(t.tells.at(-1)[0]).toMatch(/vous pouvez continuer/);
   }finally{global.setTimeout=real;S.clear();}
 });
+test('mauvais code : phrase utile gardée à l’écran, code effacé, durée du blocage affichée',async()=>{
+  const t=await mount();const S=require('../../scripts/v43-front/relay-session.js');S.clear();Object.assign(t.SES,S);
+  await t.gestures.run('pickup-open','K1',null,t.c);
+  let p=t.gestures.run('pickup-auth','K1',null,t.c);await flush();t.finish({ok:false,status:404,code:'PICKUP_SESSION_UNKNOWN',message:'Refusé par le serveur (404).'});await p;
+  expect(S.view().note).toMatch(/Code inconnu dans ce relais/);expect(t.tells.at(-1)[0]).not.toMatch(/PICKUP_|404/);
+  p=t.gestures.run('pickup-auth','K1',null,t.c);await flush();t.finish({ok:false,status:429,code:'PICKUP_SESSION_AGENT_LOCKED',retryAfterMin:12,message:'x'});await p;
+  expect(S.view().note).toMatch(/bloquée pour vous pendant 12 minute/);S.clear();
+});
+test('coupure pendant la confirmation : la remise est à relire, puis annoncée enregistrée',async()=>{
+  const t=await mount();const S=require('../../scripts/v43-front/relay-session.js');S.clear();Object.assign(t.SES,S);
+  t.W.sessionRead=id=>({op:'read',id});t.W.sessionConfirm=id=>({op:'confirm',id});const o=[{reference:'K1',available:1,scanned:1}];
+  await t.gestures.run('pickup-open','K1',null,t.c);let p=t.gestures.run('pickup-auth','K1',null,t.c);await flush();t.finish({ok:true,data:{sessionId:'S1',orders:o}});await flush();t.finish({ok:true,data:{sessionId:'S1',status:'OPEN',orders:o}});await p;
+  p=t.gestures.run('pickup-finish','K1',null,t.c);await flush();t.finish({ok:false,status:0,code:null,message:'Réseau'});await p;
+  expect(S.view()).toMatchObject({resume:true,authorized:false});expect(S.view().note).toMatch(/Relisez-la/);
+  p=t.gestures.run('pickup-auth','K1',null,t.c);await flush();t.finish({ok:true,data:{sessionId:'S1',status:'CONSUMED',orders:o}});await p;
+  expect(t.calls).toEqual(['open','read','confirm','read']);expect(t.tells.at(-1)[0]).toMatch(/bien enregistrée/);S.clear();
+});
 test('refus de périmètre à la relecture : la session est supprimée',async()=>{
   const t=await mount(); const S=require('../../scripts/v43-front/relay-session.js');S.clear();Object.assign(t.SES,S);
   t.W.sessionRead=id=>({op:'read',id});
@@ -108,6 +125,16 @@ test('C19 scanner : manifeste exact, étiquette hors boîte ou doublon refusés,
   expect(t.calls).toEqual(['receive','receive']);
 });
 
+
+test('N19 KOMBOX vide : écart obligatoire, puis non-réception bornée à cette KOMBOX', async () => {
+  const lookup=jest.fn(async()=>({box:'KB1',shipment:'EXP',stage:'local_delivery',items:[{itemId:'I1',product:'Lampe',expected:2,attested:false,received:null}]}));
+  const t=await mount(true,{tab:'tri',lookup,relay:{marketCodes:['KM'],kombox:{markets:{KM:{shipments:[{reference:'EXP',receivable:true,boxes:[{ref:'KB1',unitId:'U1',orders:[{ref:'K1',items:[{itemId:'I1',expected:2,received:null}]}]}]}]}}}}});
+  const fields={'#phoneScan':{value:'KB1'},'#v43ReceiptProof':{value:'BORD-1'},'#v43ReceiptGap':{checked:false}};t.c.$=sel=>fields[sel];
+  await t.gestures.run('phone-submit','',null,t.c);
+  await t.gestures.run('relay-finish','KB1',null,t.c);expect(t.calls).toEqual([]);expect(t.tells.at(-1)[0]).toContain('KOMBOX est vide');
+  fields['#v43ReceiptGap'].checked=true;const p=t.gestures.run('relay-finish','KB1',null,t.c);await flush();
+  expect(t.W.receiveShipment).toHaveBeenCalledWith('KM','EXP',{declare_unreceived:true,box_reference:'KB1',proof_ref:'BORD-1'});t.finish({ok:true});await p;
+});
 
 test('C19 : un POST confirmé dont la relecture échoue ferme les écritures sur les deux surfaces', async () => {
   const t = await mount(true, { reload: async () => { throw new Error('GET indisponible'); } });

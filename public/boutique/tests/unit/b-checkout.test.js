@@ -139,6 +139,7 @@ jest.mock('../../js/b-utils.js', () => ({
   fmt: jest.fn((n) => String(n) + ' KMF'),
   sanitize: jest.fn((s) => s),
   genIdempotencyKey: jest.fn(() => 'idem-key-1'),
+  optimizeImgUrl: jest.fn((u) => u),
   apiGet: jest.fn(),
   apiPost: jest.fn(),
 }));
@@ -1343,14 +1344,18 @@ describe('b-checkout', () => {
   describe('checkout premium — projection sans modification métier', () => {
     it('montre un sous-total indicatif et des variantes lisibles', async () => {
       state.cart = [{
-        product: { id: 1, name: 'Chemise', price_kmf: 8990 },
+        product: { id: 1, name: 'Chemise', price_kmf: 8990, image_url: 'https://res.cloudinary.com/demo/chemise.jpg' },
         qty: 2,
         variant_combo: { cj_color: 'Red', cj_size: '3XL' },
       }];
       renderCheckout();
       expect(document.getElementById('ck-recap-subtotal-value').textContent).toContain('17980');
       const variant = dom.orderBody.querySelector('.ck-recap-item-variant').textContent;
-      expect(variant).toContain('Couleur : Red');
+      expect(variant).toContain('Couleur : Rouge');
+      const photo = dom.orderBody.querySelector('img.ck-recap-item-img');
+      photo.dispatchEvent(new Event('error'));
+      expect(photo.hasAttribute('src')).toBe(false);
+      expect(photo.classList.contains('ck-recap-item-img--empty')).toBe(true);
       expect(variant).toContain('Taille : 3XL');
       expect(variant).not.toContain('cj_');
     });
@@ -1702,6 +1707,30 @@ describe('b-checkout', () => {
       expect(dom.orderBody.querySelector('.ck-relais-map-link').href)
         .toContain('query=Relais%20Moroni%2C%20Moroni');
       expect(dom.orderModal.querySelector('.k-order-modal').inert).toBe(false);
+    });
+
+    it('deux relais dans la même ville : les deux sont proposés, rien n\'est présumé', async () => {
+      apiGet.mockImplementation((path) => Promise.resolve(path === '/api/relais' ? [
+        { id: 1, name: 'Relais Centre', zone: 'Yaoundé', address: 'Centre' },
+        { id: 2, name: 'Relais Bastos', zone: 'Yaoundé', address: 'Bastos' },
+        { id: 3, name: 'Relais Akwa', zone: 'Douala', address: 'Akwa' },
+      ] : {}));
+      renderCheckout();
+      await flush();
+      const summary = dom.orderBody.querySelector('#ck-relais-summary');
+      expect(summary.textContent).toContain('3 points possibles');
+      expect(state.orderData.selectedRelaisId).toBeNull();
+      summary.click();
+      const overlay = document.querySelector('.ck-relais-overlay');
+      [...overlay.querySelectorAll('.ck-relais-iles button')].find((b) => b.dataset.ile === 'Yaoundé').click();
+      expect(overlay.querySelectorAll('.ck-relais-option')).toHaveLength(2);
+      expect(overlay.querySelector('.ck-relais-sheet-cta').disabled).toBe(true);
+      overlay.querySelector('[data-relais="2"]').click();
+      expect(overlay.querySelector('[data-relais="2"]').getAttribute('aria-pressed')).toBe('true');
+      overlay.querySelector('.ck-relais-sheet-cta').click();
+      await flush();
+      expect(state.orderData.selectedRelaisId).toBe(2);
+      expect(dom.orderBody.querySelector('#ck-relais-summary').textContent).toContain('Relais Bastos');
     });
   });
 

@@ -51096,6 +51096,14 @@
                 "targetFile": "middleware/auth.js"
               },
               {
+                "sourceFileId": "routes/relais.js",
+                "targetFile": "utils/auth-cookie.js"
+              },
+              {
+                "sourceFileId": "routes/relais.js",
+                "targetFile": "utils/auth-token-policy.js"
+              },
+              {
                 "sourceFileId": "routes/logistics.js",
                 "targetFile": "middleware/auth.js"
               },
@@ -51262,6 +51270,10 @@
               {
                 "sourceFileId": "routes/scan-terminal.js",
                 "targetFile": "config/central-transit-roles.js"
+              },
+              {
+                "sourceFileId": "routes/relais.js",
+                "targetFile": "services/simulation-visibility.js"
               },
               {
                 "sourceFileId": "tests/integration/relay-shipment-receipt-postgres.test.js",
@@ -55302,8 +55314,16 @@
                 "targetFile": "services/central-hub-on-order.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-checkout.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
+              },
+              {
                 "sourceFileId": "tests/unit/order-checkout-item-resolution.test.js",
                 "targetFile": "services/product-sku-service.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-cart.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-cart.js",
@@ -55328,6 +55348,10 @@
               {
                 "sourceFileId": "public/boutique/js/b-cart.js",
                 "targetFile": "public/boutique/js/view-models/modal-cart-product-model.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-cart-quote.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
               }
             ]
           },

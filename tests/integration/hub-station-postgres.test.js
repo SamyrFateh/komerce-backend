@@ -74,6 +74,26 @@ if (!process.env.DATABASE_URL) {
     expect(again).toHaveLength(2); expect(await labelsOf(po.poId)).toHaveLength(3);
   });
 
+  test('photos de contrôle : la variante attendue seule, actives seulement, sinon photo générale annoncée', async () => {
+    const po = await seedPurchaseOrder({ marketCode: 'KM', clients: two, actor: admin });
+    const [first] = await labelsOf(po.poId);
+    const { rows: [sku] } = await q('SELECT id, product_id FROM product_skus WHERE id=$1', [first.product_sku_id]);
+    const { rows: [other] } = await q(`INSERT INTO product_skus(product_id, sku, stock, is_active, source, variant_combo) VALUES ($1, 'AUTRE-' || gen_random_uuid(), 0, true, 'MANUAL', '{"couleur":"Rose"}') RETURNING id`, [sku.product_id]);
+    await q(`UPDATE products SET image_url='https://img.test/generale.jpg' WHERE id=$1`, [sku.product_id]);
+    const shown = async () => { const l = await station.labelById(db, first.id); return { urls: l.image_urls, first: l.image_url, general: l.image_general }; };
+    const media = async (name, order, active, skuId) => {
+      const { rows: [m] } = await q('INSERT INTO catalog_media(product_id,url,display_order,is_active) VALUES ($1,$2,$3,$4) RETURNING id', [sku.product_id, `https://img.test/${name}.jpg`, order, active]);
+      if (skuId) await q('INSERT INTO product_sku_media(sku_id,media_id) VALUES ($1,$2)', [skuId, m.id]);
+    };
+    await media('commune', 0, true); await media('rose', 1, true, other.id);
+    expect(await shown()).toEqual({ urls: ['https://img.test/generale.jpg'], first: 'https://img.test/generale.jpg', general: true });
+    await media('noir-retiree', 2, false, sku.id); await media('noir-face', 3, true, sku.id); await media('noir-dos', 4, true, sku.id);
+    expect(await shown()).toEqual({ urls: ['https://img.test/noir-face.jpg', 'https://img.test/noir-dos.jpg'], first: 'https://img.test/noir-face.jpg', general: false });
+    await q('DELETE FROM product_sku_media WHERE sku_id=$1', [other.id]); await q('DELETE FROM product_skus WHERE id=$1', [other.id]);
+    expect((await shown()).urls).toEqual(['https://img.test/noir-face.jpg', 'https://img.test/noir-dos.jpg', 'https://img.test/commune.jpg', 'https://img.test/rose.jpg']);
+    await q('DELETE FROM catalog_media WHERE product_id=$1', [sku.product_id]);
+  });
+
   test('1. défectueux : identité conservée, bac rouge, photo obligatoire avant décision, remplacement lié', async () => {
     const po = await seedPurchaseOrder({ marketCode: 'KM', clients: two, actor: admin }); await openBox({ po, actor: admin });
     const st = await newStation(); const [first] = await labelsOf(po.poId);
@@ -112,6 +132,15 @@ if (!process.env.DATABASE_URL) {
     expect((await post(st, out.replacement_alias)).message).toBe('Contrôle requis');
   });
 
+  test('2 bis. commande annulée avant l’arrivée : bac jaune, jamais en KomBox ; le client suivant est servi d’abord', async () => {
+    const po = await seedPurchaseOrder({ marketCode: 'CM', clients: two, actor: admin }); await openBox({ po, actor: admin });
+    const st = await newStation(); const [first] = await labelsOf(po.poId);
+    await q(`UPDATE orders SET status='cancelled' WHERE id=(SELECT oi.order_id FROM hub_scan_labels l JOIN purchase_lines pl ON pl.id=l.purchase_line_id JOIN order_items oi ON oi.id=pl.order_item_id WHERE l.qr_value=$1)`, [first.qr_value]);
+    await post(st, po.tag);
+    const seen = await post(st, first.short_alias);
+    expect(seen.message).toBe('Commande annulée · isoler'); expect(seen.view.instruction).toBe('BAC JAUNE');
+    expect(await post(st, 'BAC JAUNE')).toMatchObject({ signal: 'good', view: { stats: { ok: 0, exceptions: 1 } } });
+  });
   test('3. non identifiable et excédent : bac jaune sans affectation, comptés à part', async () => {
     const po = await seedPurchaseOrder({ marketCode: 'CG', clients: [two[0]], actor: admin }); const box = await openBox({ po, actor: admin }); const st = await newStation();
     await post(st, po.tag);
@@ -279,6 +308,13 @@ if (!process.env.DATABASE_URL) {
     expect((await post(p, air.alias)).signal).toBe('good'); expect(await unit(air.id)).toEqual({ state: 'PACKED', kg: 12.45 });
     expect((await post(p, sea.qr)).view.instruction).toMatch(/Coller/); expect((await post(p, sea.qr)).signal).toBe('good'); expect(await unit(sea.id)).toEqual({ state: 'PACKED', kg: null });
     expect((await post(p, sea.qr)).message).toMatch(/Déjà fermée/);
+  });
+  test('fermeture : une pièce de commande annulée après rangement bloque la KomBox, avec la référence à retirer', async () => {
+    const { po, boxes: [air] } = await sorted({ clients: two, boxes: [[0, 'AIR_EXPRESS'], [1, 'SEA_STANDARD']] });
+    const { rows: [o] } = await q('SELECT DISTINCT x.id, x.reference FROM hub_box_effective_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id JOIN orders x ON x.id=a.order_id WHERE p.box_unit_id=$1', [air.id]);
+    await q("UPDATE orders SET status='cancelled' WHERE id=$1", [o.id]);
+    const seen = await post(await job('PACK'), air.qr); expect(seen.signal).toBe('bad'); expect(seen.message).toContain(o.reference);
+    expect(await unit(air.id)).toEqual({ state: 'RECEIVED', kg: null }); expect(po.poId).toBeTruthy();
   });
   test('fermeture anticipée : pièces encore attendues = décision motivée du responsable ; PLEIN suffit ; un seul poste par KomBox', async () => {
     const po = await seedPurchaseOrder({ marketCode: 'CM', clients: [{ relay: 0, rail: 'SEA_STANDARD', paidAt: '2026-12-01T08:00:00Z', items: [[0, 3]] }], actor: admin });

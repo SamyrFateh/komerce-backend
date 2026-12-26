@@ -230,7 +230,7 @@ function buildCommandableStructure(raw = {}) {
 
   const { axes, optionsByVid } = buildVariantOptionModel(raw, variants);
   const variantMedia = [];
-  const seenMedia = new Set();
+  const mediaIdByImage = new Map();
   const sellableUnits = variants.map((variant) => {
     const vid = String(variant.vid || '').trim();
     const variantSku = String(variant.variantSku || '').trim() || vid;
@@ -239,8 +239,7 @@ function buildCommandableStructure(raw = {}) {
     const image = normalizeHttpUrl(variant.variantImage);
     const mediaRefs = [];
 
-    if (image && !seenMedia.has(image)) {
-      seenMedia.add(image);
+    if (image && !mediaIdByImage.has(image)) {
       const mediaId = `${productId}:variant:${vid}`;
       variantMedia.push({
         supplier_media_id: mediaId,
@@ -250,8 +249,10 @@ function buildCommandableStructure(raw = {}) {
         option_values: optionsByVid.get(vid) || null,
         display_order: variantMedia.length + 1,
       });
-      mediaRefs.push(mediaId);
+      mediaIdByImage.set(image, mediaId);
     }
+    // Une photo partagée par plusieurs variantes reste rattachée à chacune.
+    if (image) mediaRefs.push(mediaIdByImage.get(image));
 
     return {
       supplier_sku: variantSku,

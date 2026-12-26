@@ -57,12 +57,16 @@ const variantText = (combo) => {
 
 const LABEL_SQL = `
   SELECT l.id, l.qr_value, l.short_alias, l.unit_number, l.activated_at, l.retired_at, l.purchase_line_id, l.allocation_id,
-         l.market_id, l.relais_id, pl.purchase_order_id, pl.product_sku_id, oi.order_id, oi.requested_transport_rail,
+         l.market_id, l.relais_id, pl.purchase_order_id, pl.product_sku_id, oi.order_id, o.status::text AS order_status, oi.requested_transport_rail,
          r.short_code AS relay_code, r.name AS relay_name, m.code AS market_code,
          p.name AS product_name, sku.variant_combo,
-         COALESCE((SELECT cm.url FROM product_sku_media sm JOIN catalog_media cm ON cm.id = sm.media_id
-                    WHERE sm.sku_id = sku.id ORDER BY sm.display_order NULLS LAST, sm.created_at LIMIT 1),
-                  p.image_url, p.images->>0) AS image_url
+         COALESCE(NULLIF(p.image_url, ''), p.images->>0) AS product_image,
+         EXISTS (SELECT 1 FROM product_skus other WHERE other.product_id = p.id AND other.id <> sku.id) AS has_other_variants,
+         ARRAY(SELECT cm.url FROM catalog_media cm
+                 LEFT JOIN product_sku_media sm ON sm.media_id = cm.id AND sm.sku_id = sku.id
+                WHERE cm.product_id = p.id AND cm.is_active AND NULLIF(BTRIM(cm.url), '') IS NOT NULL
+                  AND (sm.sku_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM product_skus other WHERE other.product_id = p.id AND other.id <> sku.id))
+                ORDER BY sm.sku_id IS NULL, sm.display_order NULLS LAST, cm.display_order NULLS LAST, cm.created_at LIMIT 8) AS photos
     FROM hub_scan_labels l
     JOIN purchase_lines pl ON pl.id = l.purchase_line_id
     JOIN order_items oi ON oi.id = pl.order_item_id
@@ -72,8 +76,16 @@ const LABEL_SQL = `
     JOIN relais r ON r.id = l.relais_id
     JOIN markets m ON m.id = l.market_id`;
 
-function shapeLabel(row) {
-  if (!row) return null;
+// Photos de contrôle : celles de la variante attendue, ou toutes si le produit n'en a qu'une. Jamais celles d'une autre
+// variante ; à défaut, la photo générale du produit est montrée et annoncée comme telle.
+function controlPhotos({ photos, product_image: general, has_other_variants: variants, ...row }) {
+  const urls = [...new Set(photos || [])];
+  if (urls.length) return { ...row, image_url: urls[0], image_urls: urls, image_general: false };
+  return { ...row, image_url: general || null, image_urls: general ? [general] : [], image_general: Boolean(general && variants) };
+}
+function shapeLabel(raw) {
+  if (!raw) return null;
+  const row = controlPhotos(raw);
   const rail = effectiveRail(row.requested_transport_rail);
   return { ...row, rail, destination: `${row.relay_name || row.relay_code || row.market_code} · ${railLabel(rail)}` };
 }
@@ -86,7 +98,7 @@ const FREE = `l.retired_at IS NULL AND l.activated_at IS NULL AND pl.cancelled_a
   AND NOT EXISTS (SELECT 1 FROM hub_piece_results h WHERE h.label_id = l.id AND h.voided_at IS NULL AND h.kind <> 'DUPLICATE'
                    AND (h.resolved_at IS NULL OR h.resolution <> 'BACK_TO_SORT'))
   AND purchase_line_effective_quantity(pl.cancelled_at, pl.settled_quantity, pl.confirmed_quantity, pl.quantity) > purchase_line_received_quantity(pl.id)`;
-const SERVICE_ORDER = `COALESCE(o.payment_received_at, o.cash_paid_at, o.confirmed_at, o.created_at), pl.id, l.unit_number`;
+const SERVICE_ORDER = `(o.status IN ('cancelled','refunded')), COALESCE(o.payment_received_at, o.cash_paid_at, o.confirmed_at, o.created_at), pl.id, l.unit_number`;
 
 async function isFree(q, labelId) {
   const { rows } = await q.query(`SELECT 1 FROM hub_scan_labels l JOIN purchase_lines pl ON pl.id = l.purchase_line_id WHERE l.id = $1 AND ${FREE}`, [labelId]);
@@ -228,6 +240,7 @@ async function stationView(q, stationId) {
     printer_available: settings.printer_available,
     product: label && !(pending.kind === 'litige' && pending.hidden) ? {
       name: label.product_name, variant: variantText(label.variant_combo), image_url: label.image_url,
+      image_urls: label.image_urls, image_general: label.image_general,
       identity: pending.kind === 'label' ? null : label.short_alias, destination: label.destination,
       market: label.market_code, relay: label.relay_code,
     } : null,
@@ -312,6 +325,9 @@ async function closeParcelRecord(q, { unitId, actorId }) {
 }
 
 // ── Pièce ───────────────────────────────────────────────────────────────────────────────────────────────────
+// Commande annulée ou remboursée : la pièce ne part jamais vers le client, le responsable décide (stock, autre client, retour).
+const isCancelled = (label) => ['cancelled', 'refunded'].includes(label.order_status);
+const CANCELLED_PIECE = (label) => ({ signal: 'warn', message: 'Commande annulée · isoler', pending: { kind: 'litige', label_id: label.id } });
 async function presentLabel(q, ctx, label) {
   if (String(label.purchase_order_id) !== String(ctx.station.purchase_order_id)) {
     return { signal: 'warn', message: 'Étiquette d’une autre PO · isoler', pending: { kind: 'litige', label_id: label.id, foreign: true } };
@@ -319,6 +335,7 @@ async function presentLabel(q, ctx, label) {
   if (label.retired_at || !await isFree(q, label.id)) {
     return { signal: 'warn', message: 'Déjà compté · isoler', pending: { kind: 'duplicate', label_id: label.id } };
   }
+  if (isCancelled(label)) return CANCELLED_PIECE(label);
   return { signal: 'warn', message: 'Contrôle requis', pending: { kind: 'normal', label_id: label.id } };
 }
 async function findLabel(q, code, station) {
@@ -352,6 +369,7 @@ async function presentVariant(q, ctx, skuId) {
   if (!expected) refuse('Ligne absente de cette PO · scanner INCONNU pour isoler');
   const label = await nextFreeLabel(q, { poId: station.purchase_order_id, skuId, stationId: station.id });
   if (!label) return { signal: 'warn', message: 'Excédent · isoler', pending: { kind: 'excess', sku_id: skuId } };
+  if (isCancelled(label)) return CANCELLED_PIECE(label);
   return { signal: 'warn', message: 'Variante reconnue · contrôler puis poser une étiquette', pending: { kind: 'label', label_id: label.id } };
 }
 async function presentPiece(q, ctx, code) {
@@ -490,6 +508,7 @@ async function transferPiece(q, ctx, code) {
   const { rows: [result] } = label ? await q.query("SELECT * FROM hub_piece_results WHERE label_id = $1 AND kind = 'CONFORMING' AND voided_at IS NULL", [label.id]) : { rows: [] };
   const at = result ? await pieceLocation(q, result) : null;
   if (!box || !label || !at?.code || at.box_unit_id || !compatible(box, label)) refuse('Transfert incompatible');
+  if (isCancelled(label)) refuse('Commande annulée · remettre la pièce au responsable');
   await moveIntoBox(q, { fromUnitId: result.physical_unit_id, box, allocationId: label.allocation_id, qr: label.qr_value, marketId: label.market_id, actorId });
   return { signal: 'good', message: 'Transfert accepté', result: result.id };
 }

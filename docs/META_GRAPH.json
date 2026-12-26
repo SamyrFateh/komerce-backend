@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T07:56:06.491Z",
+  "generatedAt": "2026-12-26T15:20:07.291Z",
   "sources": {
     "backend": {
       "nodes": 2575
@@ -3708,6 +3708,8 @@
         "purchase_lines",
         "order_items",
         "purchase_order_authorizations",
+        "hub_purchase_allocations",
+        "hub_box_effective_placements",
         "order_status_history"
       ]
     },
@@ -3738,6 +3740,8 @@
         "purchase_lines",
         "order_items",
         "purchase_order_authorizations",
+        "hub_purchase_allocations",
+        "hub_box_effective_placements",
         "order_status_history"
       ]
     },
@@ -6079,6 +6083,24 @@
       ]
     },
     "purchase_order_authorizations": {
+      "routes": [
+        "routes/orders/cancel.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/order-360.js"
+      ]
+    },
+    "hub_purchase_allocations": {
+      "routes": [
+        "routes/orders/cancel.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/order-360.js"
+      ]
+    },
+    "hub_box_effective_placements": {
       "routes": [
         "routes/orders/cancel.js"
       ],

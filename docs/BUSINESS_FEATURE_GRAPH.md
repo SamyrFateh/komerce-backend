@@ -2976,12 +2976,12 @@ Meta Graph monté : oui.
 | local-stock | infrastructure | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | local-stock | logistics | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | local-stock | market | data-read | 1 | **DECLARED_AND_OBSERVED** |
-| logistics | auth | static-code | 16 | **DECLARED_AND_OBSERVED** |
+| logistics | auth | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | logistics | auth-identity | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | logistics | business-rules | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | logistics | catalog | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | logistics | customs | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| logistics | dashboard | static-code | 3 | **DECLARED_AND_OBSERVED** |
+| logistics | dashboard | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | logistics | documents | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | logistics | economic-engine | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | incident-management | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
@@ -3069,7 +3069,7 @@ Meta Graph monté : oui.
 | orders | auth | static-code | 15 | **DECLARED_AND_OBSERVED** |
 | orders | auth-identity | static-code, interface, data-read | 13 | **DECLARED_AND_OBSERVED** |
 | orders | business-rules | static-code | 9 | **DECLARED_AND_OBSERVED** |
-| orders | catalog | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
+| orders | catalog | static-code, data-read | 20 | **DECLARED_AND_OBSERVED** |
 | orders | customs | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | orders | dashboard | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | orders | decision-signals | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |

@@ -40,7 +40,7 @@
     catch (x) { return { ok: false, status: 0, code: null, message: 'Réseau indisponible : l’opération n’a pas été confirmée.' }; }
     let j = null; try { j = await r.json(); } catch (x) { j = null; }
     if (r.ok) return { ok: true, status: r.status, data: j };
-    return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
+    return { ok: false, status: r.status, code: j && j.code ? j.code : null, ...(j && Number(j.retry_after_min) > 0 ? { retryAfterMin: Number(j.retry_after_min) } : {}), message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
   const api = { receiveShipment, receiveParcel, receiveLocalOrder, sessionOpen, sessionScan, sessionConfirm, sessionCancel, sessionRead, confirmCash, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayWriter = api;

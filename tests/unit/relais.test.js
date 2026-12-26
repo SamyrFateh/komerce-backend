@@ -120,6 +120,31 @@ describe('relais — GET / (liste publique, sans auth)', () => {
   });
 });
 
+describe('relais — relais de test masqués aux clients ordinaires', () => {
+  const jwt = require('jsonwebtoken'), secret = 'relais-unit-secret';
+  const row = (id, name, zone, market = 'cm') => ({ id, name, zone, market_id: market, market_code: 'CM' });
+  const cm = [row('a', 'Relais Komerce Yaoundé Centre', 'Yaoundé'), row('b', 'Relais Komerce Bastos', 'Yaoundé'), row('c', 'CLAUDE-PAR Relais CM', 'E2E'), row('d', 'E2E Relais CM', 'E2E')];
+  const names = res => res.body.map(r => r.id);
+  it('tous les vrais relais, aucun relais de test', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: cm });
+    expect(names(await request(app).get('/api/relais?market=CM'))).toEqual(['a', 'b']);
+  });
+  it('sans vrai relais, un seul relais de test par lieu', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: cm.slice(2) });
+    expect(names(await request(app).get('/api/relais?market=CM'))).toEqual(['c']);
+  });
+  it('le client de recette marqué voit tout ; une signature inconnue reste un client ordinaire', async () => {
+    const old = process.env.JWT_SECRET; process.env.JWT_SECRET = secret;
+    const token = key => jwt.sign({ id: 'u1', token_use: 'session', jti: 'j1', auth_time: Math.floor(Date.now() / 1000), amr: ['otp'] }, key, { algorithm: 'HS256', expiresIn: '1h' });
+    try {
+      mockQuery.mockResolvedValueOnce({ rows: cm }).mockResolvedValueOnce({ rows: [{ ok: 1 }] });
+      expect(names(await request(app).get('/api/relais?market=CM').set('Authorization', 'Bearer ' + token(secret)))).toHaveLength(4);
+      mockQuery.mockReset(); mockQuery.mockResolvedValueOnce({ rows: cm });
+      expect(names(await request(app).get('/api/relais?market=CM').set('Authorization', 'Bearer ' + token('autre')))).toEqual(['a', 'b']);
+    } finally { if (old === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = old; }
+  });
+});
+
 describe('relais — GET /public', () => {
   it('renvoie { relais: [...] } sans authentification', async () => {
     const rows = [{

@@ -1580,6 +1580,10 @@ body.cart-open .k-wa-fab {
   background: var(--sage-bg); border: 1px solid var(--border-sage-14);
   border-radius: 13px; padding: 13px;
 }
+.ck-relais-list { display: flex; flex-direction: column; gap: 8px; max-height: 42vh; overflow: auto; padding: 1px; }
+.ck-relais-option { width: 100%; min-height: 44px; font: inherit; text-align: left; cursor: pointer; background: var(--white); }
+.ck-relais-option.on { background: var(--sage-bg); box-shadow: 0 0 0 1px var(--coral) inset; }
+.ck-relais-option:not(.on) .ck-relais-auto-ok { background: transparent; border: 1.5px solid var(--border); }
 .ck-relais-auto-ok {
   width: 24px; height: 24px; flex: 0 0 auto; border-radius: 999px; background: var(--coral); color: var(--white);
   display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: .8rem;

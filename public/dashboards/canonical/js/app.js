@@ -1485,6 +1485,16 @@
     return user;
   }
 
+  /** Une panne au démarrage se voit : jamais « Chargement… » sans fin. */
+  function showBootFailure() {
+    const root = global.document?.getElementById('canonical-admin-root');
+    // Un écran qui a déjà expliqué sa propre panne garde son message, plus précis.
+    if (!root || !/Vérification de votre session/.test(root.textContent || '')) return;
+    const note = textNode(global.document, 'p', 'kmc-workspace-note', 'Votre espace n’a pas pu s’ouvrir. Rechargez la page ; si le problème continue, prévenez votre responsable.');
+    note.setAttribute('role', 'alert');
+    root.replaceChildren(note);
+  }
+
   global.KomerceCanonicalAdmin = {
     SURFACES,
     boot,
@@ -1547,6 +1557,7 @@
       boot().catch(err => {
         if (err.message !== 'unauthorized' && err.message !== 'forbidden') {
           console.error('[canonical-admin] bootstrap failed', err);
+          showBootFailure();
         }
       });
     }, { once: true });
@@ -1554,6 +1565,7 @@
     boot().catch(err => {
       if (err.message !== 'unauthorized' && err.message !== 'forbidden') {
         console.error('[canonical-admin] bootstrap failed', err);
+        showBootFailure();
       }
     });
   }

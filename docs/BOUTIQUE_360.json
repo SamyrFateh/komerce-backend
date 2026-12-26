@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T11:04:32.936Z",
+  "generatedAt": "2026-12-26T14:29:31.402Z",
   "summary": {
     "modules": 113,
     "withHeader": 113,
@@ -237,7 +237,8 @@
       "imports": [
         "b-store",
         "b-bus",
-        "b-utils"
+        "b-utils",
+        "modal-option-display"
       ],
       "bodyClasses": [
         "k-quote-open"
@@ -314,6 +315,7 @@
         "cart-body:render-personal"
       ],
       "imports": [
+        "modal-option-display",
         "b-bus",
         "b-store",
         "b-catalog",
@@ -537,6 +539,7 @@
         "b-store",
         "b-utils",
         "b-market-price-format",
+        "modal-option-display",
         "b-cart-core",
         "b-paypal",
         "b-mobile-money",

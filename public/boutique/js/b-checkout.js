@@ -25,6 +25,7 @@ import { bus }           from './b-bus.js';
 import { state, dom, $, $$, scroll }  from './b-store.js';
 import { fmt, sanitize, genIdempotencyKey, apiGet, apiPost, optimizeImgUrl } from './b-utils.js';
 import { fmtMarketAmount, fmtLocalProductPrice, fmtLocalLinesTotal } from './b-market-price-format.js';
+import { displayCombo } from './modal-option-display.js';
 import { showToast, saveCart } from './b-cart-core.js';
 import { renderPayPalButton, ensurePayPalSDK } from './b-paypal.js'; // Migration 079
 import { getMobileMoneyAvailabilityForRelay, checkoutModeAvailable, initiateMobileMoneyPayment, waitForMobileMoneyPayment } from './b-mobile-money.js'; // Migration 169
@@ -753,6 +754,14 @@ function _applyCheckoutFulfillmentPreview(stateByProduct = new Map()) {
   return true;
 }
 
+/** Articles montrés « Disponible maintenant » : le serveur refuse de les passer en import en silence. */
+function _announcedLocalProducts() {
+  const { items } = _currentCheckoutSelection();
+  return [...new Set((Array.isArray(items) ? items : [])
+    .filter(item => _checkoutItemIncluded(item) && item.fulfillment_preview_state === 'LOCAL_STOCK')
+    .map(_checkoutLineProductId).filter(Boolean))];
+}
+
 let _serverQuoteAbortController = null;
 
 /** Devis serveur du total (livraison comprise) — même calcul que la création de commande. */
@@ -1160,13 +1169,13 @@ async function _loadRelaisSection(container, od) {
       return;
     }
 
-    // 1 relais par île : on retient le premier visible de chaque groupe.
+    // Tous les relais, rangés par île ou par ville.
     const byIle = {};
     list.forEach(r => {
       const ile = classifyRelayGroup(r);
       const hay = [r.name, r.nom, r.address, r.adresse, r.location].filter(Boolean).join(' ').toLowerCase();
       if (hay.includes('domoni')) return;          // filtre historique
-      if (!byIle[ile]) byIle[ile] = r;             // 1 seul relais / île
+      (byIle[ile] = byIle[ile] || []).push(r);
     });
     const allIles = getRelayGroupOrder(Object.keys(byIle));
     if (!allIles.length) {
@@ -1202,21 +1211,22 @@ async function _loadRelaisSection(container, od) {
 function _ensureRelaisSelection(od, byIle, allIles) {
   if (od.selectedRelaisId) {
     for (const ile of allIles) {
-      if (byIle[ile] && byIle[ile].id === od.selectedRelaisId) {
+      const chosen = byIle[ile].find(r => r.id === od.selectedRelaisId);
+      if (chosen) {
         od.selectedIsland     = ile;
         od.fulfillment_zone   = (ile === 'France') ? 'france' : 'comoros';
-        od.selectedRelaisName = byIle[ile].name || byIle[ile].nom || '';
+        od.selectedRelaisName = chosen.name || chosen.nom || '';
         return true;
       }
     }
   }
-  if (allIles.length > 1) {
+  if (allIles.length > 1 || byIle[allIles[0]].length > 1) {
     od.selectedRelaisId = null;
     od.selectedRelaisName = '';
     return false;
   }
   const pick = allIles[0];
-  const r = byIle[pick];
+  const r = byIle[pick][0];
   od.selectedIsland     = pick;
   od.fulfillment_zone   = (pick === 'France') ? 'france' : 'comoros';
   od.selectedRelaisId   = r.id;
@@ -1242,7 +1252,7 @@ function _renderRelaisChoice(container, od, byIle, allIles) {
     state:    'current',
     icon:     '📍',
     label:    'Choisissez votre point de retrait',
-    sublabel: allIles.length + ' points possibles',
+    sublabel: allIles.reduce((n, ile) => n + byIle[ile].length, 0) + ' points possibles',
     onChange: () => _openRelaisPicker(od, byIle, allIles, () => _onRelaisChosen(container, od, byIle, allIles)),
   });
   header.id = 'ck-relais-summary';
@@ -1272,9 +1282,9 @@ function _renderRelaisSummary(container, od, byIle, allIles) {
   header.id = 'ck-relais-summary';
   header.classList.add('ck-relais-summary');
 
-  const selectedRelay = Object.values(byIle).find(
+  const selectedRelay = Object.values(byIle).flat().find(
     relay => String(relay?.id) === String(od.selectedRelaisId)
-  ) || byIle[od.selectedIsland];
+  );
   const mapUrl = buildRelayMapUrl(selectedRelay);
   if (mapUrl) {
     const mapLink = document.createElement('a');
@@ -1313,7 +1323,7 @@ function _renderPaymentHeader(container) {
   container.appendChild(title);
 }
 
-/** Feuille pays → île, relais auto. Remplace renderFulfillmentSelector + chips d'îles. */
+/** Feuille pays → île ou ville → relais ; un relais unique est choisi d'office. Remplace renderFulfillmentSelector + chips d'îles. */
 function _openRelaisPicker(od, byIle, allIles, onDone) {
   const islandsComoros = allIles.filter(i => i !== 'France');
   const hasFrance = allIles.includes('France');
@@ -1321,7 +1331,11 @@ function _openRelaisPicker(od, byIle, allIles, onDone) {
   if (draft.zone === 'france') draft.island = 'France';
   else if (!islandsComoros.includes(draft.island)) draft.island = islandsComoros[0] || null;
 
-  const relOf = () => draft.zone === 'france' ? byIle['France'] : byIle[draft.island];
+  draft.relayId = od.selectedRelaisId || null;
+  const here = () => (draft.zone === 'france' ? byIle['France'] : byIle[draft.island]) || [];
+  const relOf = () => here().length === 1 ? here()[0] : here().find(r => String(r.id) === String(draft.relayId)) || null;
+  const relayBody = r => '<span class="ck-relais-auto-body"><span class="ck-relais-auto-name">' + sanitize(getRelayDisplayName(r.name || r.nom || '')) + '</span>'
+    + (r.address || r.adresse || r.location ? '<span class="ck-relais-auto-addr">' + sanitize(r.address || r.adresse || r.location) + '</span>' : '') + '</span>';
 
   const ov = document.createElement('div');
   ov.className = 'ck-relais-overlay';
@@ -1376,13 +1390,16 @@ function _openRelaisPicker(od, byIle, allIles, onDone) {
               + '<div class="ck-relais-iles">'
               +   islandsComoros.map(i => '<button type="button" data-ile="' + sanitize(i) + '" class="' + (draft.island === i ? 'on' : '') + '">' + sanitize(i) + '</button>').join('')
               + '</div>')
-      +   (r
-            ? '<div class="ck-relais-auto"><span class="ck-relais-auto-ok" aria-hidden="true">✓</span>'
-              + '<span class="ck-relais-auto-body"><span class="ck-relais-auto-name">' + sanitize(getRelayDisplayName(r.name || r.nom || '')) + '</span>'
-              + (r.address || r.adresse || r.location ? '<span class="ck-relais-auto-addr">' + sanitize(r.address || r.adresse || r.location) + '</span>' : '')
-              + '</span></div>'
-              + '<div class="ck-relais-auto-cap">Un seul relais par ' + (isFr ? 'zone' : 'île') + ' — sélectionné automatiquement.</div>'
-            : '<div class="ck-relais-empty">Aucun relais disponible</div>')
+      +   (here().length > 1
+            ? '<div class="ck-relais-list" role="group" aria-label="Relais disponibles">' + here().map(x => {
+              const on = String(x.id) === String(r?.id);
+              return '<button type="button" class="ck-relais-auto ck-relais-option' + (on ? ' on' : '') + '" data-relais="' + sanitize(String(x.id)) + '" aria-pressed="' + on + '">'
+                + '<span class="ck-relais-auto-ok" aria-hidden="true">' + (on ? '✓' : '') + '</span>' + relayBody(x) + '</button>';
+            }).join('') + '</div>'
+            : r
+              ? '<div class="ck-relais-auto"><span class="ck-relais-auto-ok" aria-hidden="true">✓</span>' + relayBody(r) + '</div>'
+                + '<div class="ck-relais-auto-cap">Un seul relais ici — sélectionné automatiquement.</div>'
+              : '<div class="ck-relais-empty">Aucun relais disponible</div>')
       +   '<button type="button" class="ck-relais-sheet-cta"' + (r ? '' : ' disabled') + '>Valider'
       +     (isFr ? ' France' : (draft.island ? ' ' + sanitize(draft.island) : '')) + '</button>'
       + '</div></div>';
@@ -1399,6 +1416,11 @@ function _openRelaisPicker(od, byIle, allIles, onDone) {
       const b = e.target.closest('button'); if (!b) return;
       draft.island = b.dataset.ile; paint();
       focusPicker('[data-ile="' + draft.island + '"]');
+    });
+    ov.querySelector('.ck-relais-list')?.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      draft.relayId = b.dataset.relais; paint();
+      focusPicker('[data-relais="' + draft.relayId + '"]');
     });
     ov.querySelector('.ck-relais-sheet-x').addEventListener('click', close);
     ov.querySelector('.ck-relais-sheet-cta').addEventListener('click', () => {
@@ -1449,7 +1471,7 @@ function classifyRelayGroup(relais) {
   if (haystack.includes('anjouan')) return 'Ndzouani';
   if (haystack.includes('grande comore') || haystack.includes('ngazidja') || haystack.includes('moroni')) return 'Ngazidja';
   if (haystack.includes('moh') || haystack.includes('fomboni')) return 'Mwali';
-  return relais.island || relais.ile || relais.island_name || 'Comores';
+  return relais.island || relais.ile || relais.island_name || relais.zone || 'Comores';
 }
 
 function getRelayDisplayName(value) {
@@ -1846,6 +1868,7 @@ function _buildRecapItemsBlock(
       image.loading = 'lazy';
       image.addEventListener('error', () => {
         image.classList.add('ck-recap-item-img--empty');
+        image.removeAttribute('src'); // case neutre, sans icône d'image cassée
       }, { once: true });
       row.appendChild(image);
     } else {
@@ -1857,16 +1880,8 @@ function _buildRecapItemsBlock(
 
     const info = document.createElement('span');
     info.className = 'ck-recap-item-info';
-    const variantCombo = it.variant_combo
-      && typeof it.variant_combo === 'object'
-      && !Array.isArray(it.variant_combo)
-      ? Object.entries(it.variant_combo)
-      : [];
     // Traduction de présentation uniquement ; variant_combo reste canonique.
-    const axisLabels = { cj_color: 'Couleur', color: 'Couleur', couleur: 'Couleur', cj_size: 'Taille', size: 'Taille', taille: 'Taille' };
-    const variantText = variantCombo.length
-      ? variantCombo.map(([axis, value]) => (axisLabels[String(axis).toLowerCase()] || axis) + ' : ' + String(value)).join(' · ')
-      : (it.variant_label || product.variant_label || '');
+    const variantText = displayCombo(it.variant_combo) || (it.variant_label || product.variant_label || '');
     info.innerHTML =
       '<span class="ck-recap-item-name">' + sanitize(product.name || '') + '</span>'
       + (variantText
@@ -2721,6 +2736,7 @@ export async function submitOrder(btn) {
     return;
   }
   const acceptedTotalKmf = acceptedQuote.total;
+  const announcedLocal = _announcedLocalProducts();
 
   if(!checkoutModeAvailable(od.mobileMoneyAvailability,od.payment_mode||'cash_relais')){
     showToast('Ce moyen de paiement est indisponible pour ce point relais.', 'error');
@@ -2789,7 +2805,7 @@ export async function submitOrder(btn) {
           payment_mode: od.payment_mode, use_wallet: od.use_wallet || false,
           tracking_phone: trackingPhone || undefined,
           pickup_code_recipient: pickupCodeRecipient,
-          expected_total_kmf: acceptedTotalKmf
+          expected_total_kmf: acceptedTotalKmf, expected_local_products: announcedLocal
           // L5 / P0-4 (mandat §8) — share_token retiré : un checkout
           // PERSONAL_CART ne doit porter aucune donnée de liste partagée.
           // state.shareToken peut être alimenté par une liste reçue affichée
@@ -2808,7 +2824,7 @@ items, relais_id: od.selectedRelaisId || undefined,
 payment_mode: 'mobile_money', use_wallet: od.use_wallet || false,
 tracking_phone: trackingPhone || undefined,
 pickup_code_recipient: pickupCodeRecipient,
-expected_total_kmf: acceptedTotalKmf
+expected_total_kmf: acceptedTotalKmf, expected_local_products: announcedLocal
         }, { idempotencyKey: state.mobileMoneyAttemptKey });
         orderData = apiResult.order || apiResult;
         state.pendingMobileMoneyOrderRef = orderData.reference;
@@ -2823,7 +2839,7 @@ expected_total_kmf: acceptedTotalKmf
         payment_mode: od.payment_mode, use_wallet: od.use_wallet || false,
         tracking_phone: trackingPhone || undefined,
         pickup_code_recipient: pickupCodeRecipient,
-        expected_total_kmf: acceptedTotalKmf
+        expected_total_kmf: acceptedTotalKmf, expected_local_products: announcedLocal
         // L5 / P0-4 (mandat §8) — share_token retiré, cf. commentaire ci-dessus.
       }, { idempotencyKey: state.checkoutAttemptKey });
       orderData = apiResult.order || apiResult;
@@ -2894,6 +2910,11 @@ expected_total_kmf: acceptedTotalKmf
       _invalidateCheckoutPaymentAttempt();
       _refreshCheckoutServerQuote(od);
       showToast('Le prix a changé. Vérifiez le nouveau total, puis confirmez à nouveau.', 'error');
+    } else if (e.code === 'availability_changed') {
+      // Le délai annoncé n'est plus vrai : relire la disponibilité, puis attendre un second clic.
+      _invalidateCheckoutPaymentAttempt();
+      _refreshCheckoutFulfillmentPreview(od);
+      showToast(e.message, 'error');
     } else {
       showToast(e.message || 'Erreur lors de la commande.', 'error');
     }
@@ -3048,7 +3069,7 @@ async function _createKomerceOrderForPayPal() {
     relais_id:        od.selectedRelaisId,
     payment_mode:     'paypal_eur',
     use_wallet:       od.use_wallet || false,
-    expected_total_kmf: paypalQuote.total,
+    expected_total_kmf: paypalQuote.total, expected_local_products: _announcedLocalProducts(),
     tracking_phone:   trackingPhone,
     pickup_code_recipient: state.checkoutDisplayContext?.origin === 'SHARED_LIST'
       ? (od.pickupCodeRecipient === 'organizer' ? 'organizer' : 'buyer')

@@ -137,3 +137,12 @@ export function optionThumbnail(detail, axis, option) {
   }
   return new Set(photos.values()).size === photos.size ? photos.get(option.value) : null;
 }
+
+/** « Couleur : Vert · Taille : S » : le même texte au panier, à la commande et sur le devis. */
+export function displayCombo(combo) {
+  if (!combo || typeof combo !== 'object' || Array.isArray(combo)) return '';
+  return Object.entries(combo).map(([key, value]) => {
+    const axis = { key: String(key).replace(/^cj_/i, '') };
+    return displayAxisLabel(axis) + ' : ' + displayOption(axis, value);
+  }).join(' · ');
+}
