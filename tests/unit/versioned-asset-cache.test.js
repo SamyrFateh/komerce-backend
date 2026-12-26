@@ -53,10 +53,10 @@ describe('buildStaticCacheHeaders — fonction pure', () => {
 
   test('fichier de build : cache long, son nom porte l’empreinte ; le manifeste, lui, se revalide', () => {
     const built = fakeRes();
-    buildStaticCacheHeaders(built, '/app/public/boutique/build/main-0a1b.js', false);
+    buildStaticCacheHeaders(built, '/app/public/boutique/build/dist/main-0a1b.js', false);
     expect(built.headers['Cache-Control']).toBe('public, max-age=31536000, immutable');
     const manifest = fakeRes();
-    buildStaticCacheHeaders(manifest, '/app/public/boutique/build/manifest.json', false);
+    buildStaticCacheHeaders(manifest, '/app/public/boutique/build/dist/manifest.json', false);
     expect(manifest.headers['Cache-Control']).toBeUndefined();
   });
 

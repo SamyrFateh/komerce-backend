@@ -24,19 +24,19 @@ describe('fichiers regroupés de la boutique', () => {
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   test('remplace les seuls fichiers construits', () => {
-    expect(applyBundle(PAGE, { '/boutique/js/main.js': '/boutique/build/main-1.js' }))
-      .toBe(PAGE.replace('/boutique/js/main.js?v=3', '/boutique/build/main-1.js'));
+    expect(applyBundle(PAGE, { '/boutique/js/main.js': '/boutique/build/dist/main-1.js' }))
+      .toBe(PAGE.replace('/boutique/js/main.js?v=3', '/boutique/build/dist/main-1.js'));
   });
 
   test('build absent, illisible ou incomplet : la page garde ses fichiers d’origine', async () => {
     write('index.html', PAGE);
     expect(await readStorefront(dir)).toBe(PAGE);
     expect(mockLog.warn).not.toHaveBeenCalled();
-    for (const manifest of ['{', JSON.stringify({ files: { '/boutique/js/main.js': '/boutique/build/main-1.js' } })]) {
+    for (const manifest of ['{', JSON.stringify({ files: { '/boutique/js/main.js': '/boutique/build/dist/main-1.js' } })]) {
       const other = path.join(dir, `m${manifest.length}`);
-      fs.mkdirSync(path.join(other, 'build'), { recursive: true });
+      fs.mkdirSync(path.join(other, 'build', 'dist'), { recursive: true });
       fs.writeFileSync(path.join(other, 'index.html'), PAGE);
-      fs.writeFileSync(path.join(other, 'build', 'manifest.json'), manifest);
+      fs.writeFileSync(path.join(other, 'build', 'dist', 'manifest.json'), manifest);
       expect(await readStorefront(other)).toBe(PAGE);
     }
     expect(mockLog.warn).toHaveBeenCalledTimes(2);

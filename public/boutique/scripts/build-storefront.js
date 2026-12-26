@@ -3,7 +3,7 @@
  * Regroupe et allège la boutique pour la mise en ligne : `node scripts/build-storefront.js`.
  *
  * Les sources restent servies telles quelles en développement. Le résultat va dans
- * public/boutique/build/ (non versionné), avec un manifeste que lit
+ * public/boutique/build/dist/ (non versionné), avec un manifeste que lit
  * bootstrap/storefront-bundle.js. Le nom de chaque fichier porte l'empreinte de son contenu.
  */
 'use strict';
@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const esbuild = require('esbuild');
 
 const ROOT = path.resolve(__dirname, '..');
-const OUT = path.join(ROOT, 'build');
+const OUT = path.join(ROOT, 'build', 'dist');
 const JS_TARGET = 'es2020';
 const CSS_TARGET = ['safari14', 'chrome87'];
 // Scripts classiques chargés avant le module principal ; market-registry.js est produit par le serveur.
@@ -30,7 +30,7 @@ async function build({ root = ROOT, out = OUT } = {}) {
     const { name, ext } = path.parse(source);
     const hash = crypto.createHash('sha256').update(contents).digest('hex').slice(0, 12);
     fs.writeFileSync(path.join(out, `${name}-${hash}${ext}`), contents);
-    files[`/boutique/${source}`] = `/boutique/build/${name}-${hash}${ext}`;
+    files[`/boutique/${source}`] = `/boutique/build/dist/${name}-${hash}${ext}`;
   };
 
   const main = await esbuild.build({

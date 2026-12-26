@@ -47,7 +47,7 @@ Total output lines: 292
 - **Boutons des cartes (branche `claude/boutique-boutons-compromis`) :** retour du propriétaire sur Samsung, 44 px trop gros à l'œil. « + » 36 px, cœur 32 px, « − 2 + » 92 × 34 px, bulle conseiller 36 px ; la zone de toucher reste à 44 px. #5911 fusionnée le 26/12.
 - **Petites corrections (branche `claude/boutique-petites-corrections`) :** points 23, 34, 35 et 39 de l'audit, numéros de la page d'aide. Audit : 81 points sur 91 ; restent 18 à 21 (chantier vitesse) et 12, 62, 82, 83, 86, 87 (propriétaire).
 - **Statut :** #5912 fusionnée le 26/12.
-- **Vitesse, points 18 à 21 (branche `claude/boutique-vitesse`) :** `npm run build` regroupe et allège scripts et styles dans `public/boutique/build/` (non versionné) ; `bootstrap/storefront-bundle.js` les sert, et garde les fichiers d'origine si le build manque. Catalogue : 60 produits d'abord, la suite par pages de 250 ; ordre SQL total. Ancienne copie `public/boutique/dist/` retirée. Banc local, 3G lente : première carte 9,4 s → 3,9 s.
+- **Vitesse, points 18 à 21 (branche `claude/boutique-vitesse`) :** `npm run build` regroupe et allège scripts et styles dans `public/boutique/build/dist/` (non versionné) ; `bootstrap/storefront-bundle.js` les sert, et garde les fichiers d'origine si le build manque. Catalogue : 60 produits d'abord, la suite par pages de 250 ; ordre SQL total. Ancienne copie `public/boutique/dist/` retirée. Banc local, 3G lente : première carte 9,4 s → 3,9 s.
 - **À décider (propriétaire) :** textes légaux, newsletter, numéro WhatsApp par pays, e-mail d'assistance, icône du panier.
 
 ## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)

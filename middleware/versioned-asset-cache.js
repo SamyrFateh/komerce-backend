@@ -38,7 +38,7 @@
 
 const path = require('path');
 
-const BUILD_DIR = path.join('public', 'boutique', 'build', path.sep);
+const BUILD_DIR = path.join('public', 'boutique', 'build', 'dist', path.sep);
 
 function markVersionedRequest(req, res, next) {
   res.locals.hasVersionParam = typeof req.query.v !== 'undefined';

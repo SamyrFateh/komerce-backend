@@ -4,7 +4,7 @@
  * @domain        platform-ops
  * @layer         bootstrap
  * @criticality   high
- * @inputs        public/boutique/index.html, public/boutique/build/manifest.json
+ * @inputs        public/boutique/index.html, public/boutique/build/dist/manifest.json
  * @outputs       page de la boutique pointant vers les fichiers regroupés
  * @depends       utils/logger
  * @used-by       server.js, bootstrap/html-routes.js, bootstrap/storefront-pages.js
@@ -31,8 +31,8 @@ function applyBundle(html, files) {
 
 function readManifest(boutiqueDir) {
   try {
-    const { files } = JSON.parse(fs.readFileSync(path.join(boutiqueDir, 'build', 'manifest.json'), 'utf8'));
-    const built = Object.values(files).every(url => fs.existsSync(path.join(boutiqueDir, 'build', path.basename(url))));
+    const { files } = JSON.parse(fs.readFileSync(path.join(boutiqueDir, 'build', 'dist', 'manifest.json'), 'utf8'));
+    const built = Object.values(files).every(url => fs.existsSync(path.join(boutiqueDir, 'build', 'dist', path.basename(url))));
     if (built) return files;
     log.warn('Build de la boutique incomplet : fichiers d’origine servis');
   } catch (error) {
