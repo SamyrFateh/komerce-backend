@@ -11,7 +11,7 @@
  * de protéger le câblage du boot, les événements globaux et le reset desktop.
  */
 
-const mockBus = { on: jest.fn() };
+const mockBus = { on: jest.fn(), emit: jest.fn() };
 const mockInitDom = jest.fn();
 const mockUpdateCartBadge = jest.fn();
 const mockSetupCats = jest.fn();
@@ -156,6 +156,55 @@ test('boutique câble le boot, les événements globaux et le reset desktop', ()
   expect(chip.click).toHaveBeenCalledTimes(1);
   document.querySelector('[data-footer-action="share-list"]').click();
   expect(mockOpenCart).toHaveBeenCalledTimes(1);
+});
+
+describe('lien reçu vers un produit et suivi de commande', () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  function boot(pathname) {
+    let api;
+    history.replaceState({}, '', pathname);
+    Object.defineProperty(document, 'readyState', { configurable: true, value: 'complete' });
+    jest.isolateModules(() => {
+      const store = require('../../js/b-store.js');
+      const { showToast } = require('../../js/b-cart-core.js');
+      mockLoadProducts.mockImplementationOnce(async () => { store.state.products = [{ id: 'p-1', product_ref: 'KPR-1' }, { id: 'p-2' }]; });
+      require('../../js/boutique.js');
+      api = { showToast };
+    });
+    return api;
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    document.body.innerHTML = '<div id="k-grid"></div><button class="k-header-nav-btn" data-tab="track"></button><button data-footer-action="track"></button>';
+    window.scrollTo = jest.fn();
+  });
+  afterEach(() => history.replaceState({}, '', '/'));
+
+  test('la fiche demandée s’ouvre après le catalogue, au-dessus de la boutique du pays', async () => {
+    boot('/KM/produit/kpr-1');
+    expect(window.location.pathname).toBe('/KM');
+    await flush();
+    expect(mockBus.emit).toHaveBeenCalledWith('modal:open', { id: 'p-1' });
+  });
+
+  test('produit retiré : le client le sait ; sans lien, rien ne s’ouvre', async () => {
+    const { showToast } = boot('/KM/produit/KPR-9');
+    await flush();
+    expect(showToast).toHaveBeenCalledWith('Ce produit n’est plus proposé dans ce pays.', 'error');
+    boot('/KM');
+    await flush();
+    expect(mockBus.emit).not.toHaveBeenCalled();
+  });
+
+  test('« Suivi de commande » ouvre la page de suivi', () => {
+    boot('/KM');
+    const tab = document.querySelector('.k-header-nav-btn');
+    tab.click = jest.fn();
+    document.querySelector('[data-footer-action="track"]').click();
+    expect(tab.click).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('syncModalViewportOwner (fix Samsung Internet)', () => {

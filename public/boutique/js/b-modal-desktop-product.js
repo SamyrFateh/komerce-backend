@@ -38,6 +38,7 @@ import {
   CONTENT_LABELS,
 } from './view-models/product-content-model.js';
 import { isModalPurchaseReady } from './view-models/modal-cart-product-model.js';
+import { productShareUrl, shareProduct } from './product-address.js';
 import { displayAxisLabel, displayOption, supplierColourRef, optionSwatch, orderedOptions, OPTION_LIST_THRESHOLD } from './modal-option-display.js';
 
 let _qtyObserver = null;
@@ -232,6 +233,11 @@ export function renderTrust() {
  * donc rerendu uniquement quand le produit affiché change.
  */
 export function renderShare(detail) {
+  const fab = document.getElementById('k-modal-share-fab');
+  if (fab) {
+    fab.hidden = detail?.product?.id == null;
+    fab.onclick = () => shareProduct(detail.product);
+  }
   const el = document.getElementById('k-modal-share-row');
   if (!el) return;
   const productId = detail?.product?.id;
@@ -243,7 +249,7 @@ export function renderShare(detail) {
   if (el.dataset.pid === String(productId)) return;
   el.dataset.pid = String(productId);
 
-  const url = `${window.location.origin}/?p=${productId}`;
+  const url = productShareUrl(detail.product);
   const message = encodeURIComponent(`👀 Regarde ce que j'ai trouvé sur Komerce !\n${url}`);
   el.innerHTML = `
     <button class="k-modal-share-btn k-modal-share-btn--wa" type="button" data-href="https://wa.me/?text=${message}">

@@ -492,6 +492,8 @@
   font: inherit;
   font-size: 16px;
 }
+/* Ordinateur : la rangée « Partager » existe déjà sous les boutons. */
+.k-modal-share-fab { display: none; }
 .k-modal-eur-price { font-size: 13px; color: var(--text-muted); white-space: nowrap; margin-right: auto; }
 #k-modal .k-od-search-link--product { order: 200; }
 .k-modal-eur-price:empty { display: none; }

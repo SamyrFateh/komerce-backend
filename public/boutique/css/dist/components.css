@@ -5485,6 +5485,8 @@ html.k-mobile-premium-v1 .k-chip-label {
   font: inherit;
   font-size: 16px;
 }
+/* Ordinateur : la rangée « Partager » existe déjà sous les boutons. */
+.k-modal-share-fab { display: none; }
 .k-modal-eur-price { font-size: 13px; color: var(--text-muted); white-space: nowrap; margin-right: auto; }
 #k-modal .k-od-search-link--product { order: 200; }
 .k-modal-eur-price:empty { display: none; }
@@ -7308,6 +7310,24 @@ html.k-mobile-premium-v1 .k-chip-label {
     z-index: 5;
   }
 
+  /* Partager : sous le cœur, dans la photo, hors de la zone d'achat. */
+  #k-modal .k-modal-img-wrap > .k-modal-share-fab:not([hidden]) {
+    position: absolute;
+    top: 64px;
+    right: 12px;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--surface-sand-94);
+    border: 1px solid var(--border-text-10);
+    color: var(--text);
+    cursor: pointer;
+    z-index: 5;
+  }
+
   #k-modal .k-modal-info h2 {
     font-size: 18px;
     line-height: 1.2;
@@ -8821,7 +8841,7 @@ body.cart-open .k-hero { pointer-events: none; }
   gap: 2px;
 }
 .k-order-essential-row strong { color: var(--text); font-size: .8rem; }
-.k-order-essential-row span { color: var(--text-muted); font-size: .7rem; }
+.k-order-essential-row span { color: var(--text-muted); font-size: 12px; }
 .k-order-document-download {
   flex-shrink: 0;
   padding: 8px 11px;
@@ -8887,9 +8907,9 @@ body.cart-open .k-hero { pointer-events: none; }
 .k-track-step-dot.current { background: var(--coral); color: white; }
 .k-track-step-info { flex: 1; }
 .k-track-step-label { font-size: 13px; font-weight: 600; color: var(--text); }
-.k-track-step-sub   { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.k-track-step-sub   { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 .k-track-steps--compact .k-track-step { padding: 5px 0; }
-.k-track-steps--compact .k-track-step-dot { width: 22px; height: 22px; font-size: .65rem; }
+.k-track-steps--compact .k-track-step-dot { width: 22px; height: 22px; font-size: 12px; }
 .k-track-steps--compact .k-track-step-sub { display: none; }
 
 /* -- TOAST ----------------------------------------------------- */
@@ -9204,11 +9224,11 @@ body.cart-open .k-wa-fab {
 
 /* Phone intl */
 .k-ck-phone-wrap   { display:flex; height:34px; gap:4px; }
-.k-ck-phone-select { flex:0 0 76px; height:42px; border:1.5px solid var(--overlay-black-sm); border-radius:11px; background:var(--white); padding:0 6px; font-size:.8rem; outline:none; transition:border-color .2s; }
+.k-ck-phone-select { flex:0 0 112px; height:42px; border:1.5px solid var(--overlay-black-sm); border-radius:11px; background:var(--white); padding:0 6px; font-size:.8rem; outline:none; transition:border-color .2s; }
 .k-ck-phone-input  { flex:1; height:42px; border:1.5px solid var(--overlay-black-sm); border-radius:11px; padding:0 10px; outline:none; font-size:.96rem; box-sizing:border-box; background:var(--white); transition:border-color .2s; }
 .k-ck-phone-wrap:focus-within .k-ck-phone-select,
 .k-ck-phone-wrap:focus-within .k-ck-phone-input { border-color:var(--coral); }
-.k-ck-phone-help { font-size:.7rem; line-height:1.2; color:var(--text-form-muted); margin-top:3px; }
+.k-ck-phone-help { font-size:12px; line-height:1.2; color:var(--text-form-muted); margin-top:3px; }
 .k-phone-row { height:38px; }
 .k-phone-row select, .k-phone-row input { height:38px; font-size:.84rem; }
 
@@ -9264,9 +9284,9 @@ body.cart-open .k-wa-fab {
 .ck-pay-chip--off    { cursor:not-allowed; pointer-events:none; }
 .ck-chip-icon { line-height:1; }
 .ck-chip-lbl  { font-weight:700; color:var(--text); line-height:1.2; }
-.ck-chip-lbl em.ck-soon       { font-style:normal; font-size:.58rem; font-weight:600; background:var(--coral); color:var(--white); border-radius:4px; padding:1px 4px; display:inline-block; margin-top:2px; }
-.ck-chip-lbl em.ck-stripe-tag { font-style:normal; font-size:.58rem; font-weight:700; background:var(--blue-stripe-bg); color:var(--blue-stripe-text); display:inline-block; }
-.ck-soon { font-size:.62rem; background:var(--coral); color:white; padding:1px 5px; border-radius:5px; font-weight:700; vertical-align:middle; }
+.ck-chip-lbl em.ck-soon       { font-style:normal; font-size:12px; font-weight:600; background:var(--coral); color:var(--white); border-radius:4px; padding:1px 4px; display:inline-block; margin-top:2px; }
+.ck-chip-lbl em.ck-stripe-tag { font-style:normal; font-size:12px; font-weight:700; background:var(--blue-stripe-bg); color:var(--blue-stripe-text); display:inline-block; }
+.ck-soon { font-size:12px; background:var(--coral); color:white; padding:1px 5px; border-radius:5px; font-weight:700; vertical-align:middle; }
 .ck-pay-mvola { display:flex; align-items:center; gap:8px; padding:8px 11px; border:2px solid rgba(0,0,0,.08); border-radius:8px; margin-bottom:4px; cursor:not-allowed; opacity:.5; font-size:.88rem; font-weight:600; background:var(--white); }
 .ck-pay-mvola input { width:15px; height:15px; flex-shrink:0; }
 
@@ -9285,7 +9305,7 @@ body.cart-open .k-wa-fab {
 
 /* Relais */
 .ck-relais-section   { margin-bottom:10px; }
-.ck-relais-section-title { font-size:.7rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.05em; margin-bottom:5px; }
+.ck-relais-section-title { font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.05em; margin-bottom:5px; }
 .ck-relais-ile-label { font-size:.76rem; color:var(--text-muted); margin-bottom:5px; }
 .ck-relais-ile-grid  { display:grid; }
 .ck-relais-ile-btn   { padding:0 8px; border:1.5px solid rgba(31,48,36,.10); border-radius:13px; background:var(--white); color:var(--text); font-weight:700; text-align:center; }
@@ -9293,7 +9313,7 @@ body.cart-open .k-wa-fab {
 .ck-relais-item      { position:relative; border:1.5px solid rgba(31,48,36,.10); border-radius:13px; background:var(--white); cursor:pointer; box-shadow:0 3px 10px rgba(31,48,36,.04); }
 .ck-relais-item--compact { padding-top:9px; padding-bottom:9px; }
 .ck-relais-item.selected { border-color:var(--coral); background:var(--sage-bg); box-shadow:0 0 0 1px var(--border-coral-09), 0 6px 14px rgba(62,94,69,.07); }
-.ck-relais-item.selected::before { content:"\2713"; position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; border-radius:50%; background:var(--coral); color:var(--white); font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+.ck-relais-item.selected::before { content:"\2713"; position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; border-radius:50%; background:var(--coral); color:var(--white); font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; }
 .ck-relais-name { display:block; font-weight:700; color:var(--text); }
 .ck-relais-addr { display:block; margin-top:2px; line-height:1.25; color:var(--text-muted); }
 
@@ -9328,7 +9348,7 @@ body.cart-open .k-wa-fab {
 .k-order-body           { flex:1; overflow-y:auto; padding:4px 10px 8px; }
 .k-order-body--checkout { padding: 12px 12px calc(90px + env(safe-area-inset-bottom)); }
 .ck-order-title-text    { font-size:.92rem; font-weight:800; letter-spacing:.01em; }
-.ck-modal-back-btn--header { min-height:32px; color:var(--white); font-size:.74rem; font-weight:700; white-space:nowrap; }
+.ck-modal-back-btn--header { min-height:32px; color:var(--white); font-size:12px; font-weight:700; white-space:nowrap; }
 
 /* Recap articles mini */
 .ck-recap        { background:var(--sand); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; margin-bottom:16px; }
@@ -9341,7 +9361,7 @@ body.cart-open .k-wa-fab {
 .ck-recap-thumb--empty { background:var(--sand-dark); }
 .ck-recap-info   { flex:1; min-width:0; }
 .ck-recap-name   { font-size:13px; font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.ck-recap-qty    { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.ck-recap-qty    { font-size:12px; color:var(--text-muted); margin-top:2px; }
 .ck-recap-more   { font-size:12px; color:var(--text-muted); font-style:italic; text-align:center; padding-top:6px; border-top:1px dashed var(--border); }
 
 /* Tracking label */
@@ -9460,10 +9480,10 @@ body.cart-open .k-wa-fab {
 .k-confirm-cash-ref    { display:inline-block; background:var(--cream-amber-bg); color:var(--amber-text-mid); font-weight:800; font-size:1.15rem; padding:8px 22px; border-radius:10px; margin:6px 0; letter-spacing:2px; border:2px solid var(--amber-light-bg); font-family:monospace; }
 
 /* -- Checkout ultra compact ------------------------------------ */
-.ck-relay-note    { font-size:.72rem; color:var(--text-muted); margin:0 0 5px; line-height:1.3; }
+.ck-relay-note    { font-size:12px; color:var(--text-muted); margin:0 0 5px; line-height:1.3; }
 .ck-step-card     { padding:2px 0; }
 .ck-step-title    { font-size:.9rem; font-weight:700; color:var(--text); }
-.ck-step-sub      { font-size:.72rem; color:var(--text-muted); margin-top:1px; line-height:1.3; }
+.ck-step-sub      { font-size:12px; color:var(--text-muted); margin-top:1px; line-height:1.3; }
 .ck-step-actions  { margin-top:4px; }
 .ck-step-btn      { width:100%; padding:9px 14px; border-radius:10px; font-size:.85rem; font-weight:700; cursor:pointer; border:none; transition:all .15s; }
 .ck-step-btn--primary { background:var(--sage-dark); color:var(--white); }
@@ -9477,7 +9497,7 @@ body.cart-open .k-wa-fab {
 
 /* Indicateur de suivi optionnel � discret */
 .ck-track-details summary { font-size:.78rem; font-weight:600; color:var(--text-muted); padding:6px 0; }
-.ck-track-hint    { font-size:.7rem; color:var(--text-muted); margin-top:2px; }
+.ck-track-hint    { font-size:12px; color:var(--text-muted); margin-top:2px; }
 
 /* --------------------------------------------------------------
    FLAT SUBCAT � layout natif scroll-snap (b-subcat.js)
@@ -9713,7 +9733,7 @@ body.cart-open .k-wa-fab {
   white-space: nowrap;
   letter-spacing: .01em;
 }
-.k-ck-id-verified-ic { font-size: .72rem; line-height: 1; }
+.k-ck-id-verified-ic { font-size: 12px; line-height: 1; }
 .k-ck-id-change {
   border: 0;
   background: transparent;
@@ -9894,7 +9914,7 @@ body.cart-open .k-wa-fab {
   font-size: .88rem; font-weight: 700; color: var(--text); line-height: 1.2;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.ck-relais-summary-sub { font-size: .74rem; font-weight: 600; color: var(--sage-dark); line-height: 1.2; }
+.ck-relais-summary-sub { font-size: 12px; font-weight: 600; color: var(--sage-dark); line-height: 1.2; }
 .ck-relais-summary-change { margin-left: auto; flex: 0 0 auto; font-size: .8rem; font-weight: 700; color: var(--sage-dark); }
 .ck-relais-section.is-error .ck-relais-summary { border-color: var(--coral); background: var(--terracotta-bg-pale); }
 
@@ -9956,8 +9976,8 @@ body.cart-open .k-wa-fab {
 }
 .ck-relais-auto-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .ck-relais-auto-name { font-size: .88rem; font-weight: 700; color: var(--text); }
-.ck-relais-auto-addr { font-size: .74rem; font-weight: 600; color: var(--sage-dark); }
-.ck-relais-auto-cap { font-size: .72rem; font-weight: 600; color: var(--text-muted); font-style: italic; margin: 9px 4px 0; }
+.ck-relais-auto-addr { font-size: 12px; font-weight: 600; color: var(--sage-dark); }
+.ck-relais-auto-cap { font-size: 12px; font-weight: 600; color: var(--text-muted); font-style: italic; margin: 9px 4px 0; }
 .ck-relais-sheet-cta {
   width: 100%; margin-top: 16px; border: 0; border-radius: 13px; cursor: pointer;
   background: var(--ocean); color: var(--white); font: inherit; font-weight: 800; font-size: .95rem; padding: 14px;
@@ -10167,7 +10187,7 @@ body.cart-open .k-wa-fab {
   margin-bottom: 4px;
 }
 .ck-relais-name { font-size: .84rem; }
-.ck-relais-addr { font-size: .68rem; }
+.ck-relais-addr { font-size: 12px; }
 
 /* Paiement chips compact */
 .ck-pay-grid { margin-bottom: 4px; }
@@ -14285,6 +14305,31 @@ body.k-id-scroll-lock { overflow: hidden; }
   .k-kmc-form .k-kmc-action-btn { width: auto; }
 }
 
+/* Aide et informations */
+.k-help{box-sizing:border-box;width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 32px);margin:auto;padding:0;border:0;border-radius:20px;background:var(--white);color:var(--text);box-shadow:var(--shadow-lg);overflow:hidden}
+.k-help[open]{display:flex;flex-direction:column}
+.k-help::backdrop{background:var(--overlay-black-22)}
+.k-help-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 20px;border-bottom:1px solid var(--border-text-12)}
+.k-help-head h2{margin:0;font-size:18px;line-height:1.3}
+.k-help-close{width:44px;height:44px;border:0;border-radius:12px;background:var(--sage-bg);color:var(--text);font-size:25px;cursor:pointer}
+.k-help-body{overflow:auto;overscroll-behavior:contain;padding:4px 20px 24px}
+.k-help-section h3{margin:20px 0 10px;font-size:16px;outline:0}
+.k-help-section p,.k-help-section span{font-size:14px;line-height:1.5}
+.k-help-steps,.k-help-relays{display:grid;gap:12px;margin:0;padding-left:20px}
+.k-help-relays{padding-left:0;list-style:none}
+.k-help-steps strong,.k-help-relays strong{display:block;font-size:14px}
+.k-help-relays span{display:block}
+.k-help-relays a{display:inline-flex;align-items:center;min-height:44px;color:var(--cta-green);font-size:14px;font-weight:600}
+.k-help-section details{border-bottom:1px solid var(--border-text-12)}
+.k-help-section summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+.k-help-section summary::-webkit-details-marker{display:none}
+.k-help-section summary::after{content:'+';font-size:20px;color:var(--cta-green)}
+.k-help-section details[open] summary::after{content:'–'}
+.k-help-section details p{margin:0 0 14px}
+.k-help-talk{width:100%;min-height:48px;border:0;border-radius:12px;background:var(--cta-green);color:var(--white);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.k-help :focus-visible{outline:2px solid var(--sage-deeper);outline-offset:2px}
+.k-help h3:focus-visible{outline:0}
+
 
 /* ── notifications.css ───────────────────────────────────── */
 /* Notification client essentielle : un seul bandeau, une seule action métier. */
@@ -14576,7 +14621,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 }
 
 .ck-step-header-text::before {
-  font-size: .58rem;
+  font-size: 12px;
   font-weight: 900;
   line-height: 1;
   letter-spacing: .08em;
@@ -14600,7 +14645,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 .ck-step-header-sub {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: .68rem;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.22;
   text-overflow: ellipsis;
@@ -14609,13 +14654,13 @@ body.k-id-scroll-lock { overflow: hidden; }
 
 .ck-step-header-change {
   flex: 0 0 auto;
-  min-height: 28px;
-  padding: 0 8px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--checkout-control-soft);
-  color: var(--text-muted);
-  font-size: .66rem;
+  color: var(--text);
+  font-size: .8rem;
   font-weight: 800;
   cursor: pointer;
 }
@@ -14760,7 +14805,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 .ck-recap-toggle-sub {
   flex: 0 0 auto;
   margin-left: auto;
-  font-size: .72rem;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
@@ -14777,7 +14822,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   min-width: 0;
   overflow: hidden;
   color: var(--text);
-  font-size: .74rem;
+  font-size: 12px;
   font-weight: 850;
   line-height: 1.15;
   text-overflow: ellipsis;
@@ -14791,7 +14836,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   border-radius: 999px;
   background: var(--sand-warm);
   color: var(--text-muted);
-  font-size: .62rem;
+  font-size: 12px;
   font-weight: 850;
   line-height: 1;
   white-space: nowrap;
@@ -14855,7 +14900,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 
 .ck-recap-fulfillment-title {
   color: var(--text);
-  font-size: .74rem;
+  font-size: 12px;
   font-weight: 850;
   line-height: 1.2;
 }
@@ -14863,7 +14908,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 .ck-recap-fulfillment-note {
   min-width: 0;
   color: var(--text-muted);
-  font-size: .64rem;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.25;
   text-align: right;
@@ -14950,7 +14995,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 
 .ck-recap-item-qty {
   color: var(--text-muted);
-  font-size: .72rem;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -15025,7 +15070,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 
 #ck-payment-summary .ck-section-title {
   padding: 0 0 8px;
-  font-size: .68rem;
+  font-size: 12px;
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: .08em;
@@ -15185,7 +15230,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 
 .ck-recipient-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ck-recipient-copy strong { font-size: .84rem; color: var(--text); }
-.ck-recipient-copy small { font-size: .72rem; color: var(--text-muted); line-height: 1.25; }
+.ck-recipient-copy small { font-size: 12px; color: var(--text-muted); line-height: 1.25; }
 
 
 /* Ã¢â€â‚¬Ã¢â€â‚¬ Total final Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */
@@ -15239,7 +15284,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 }
 
 .ck-confirm-main { font-size: .88rem; font-weight: 900; }
-.ck-confirm-subtext { color: var(--action-commerce-text); font-size: .62rem; opacity: .72; }
+.ck-confirm-subtext { color: var(--action-commerce-text); font-size: 12px; opacity: .72; }
 
 /* Ã¢â€â‚¬Ã¢â€â‚¬ Informations secondaires Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */
 
@@ -15496,7 +15541,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   .ck-checkout-recent-heading p {
     margin: 3px 0 0;
     color: var(--text-muted);
-    font-size: .74rem;
+    font-size: 12px;
   }
 
   .ck-checkout-recent-grid {
@@ -15588,7 +15633,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   .ck-checkout-recent-detail {
     margin-top: 2px;
     color: var(--text-muted);
-    font-size: .67rem;
+    font-size: 12px;
   }
 
   .ck-checkout-recent-footer {
@@ -15603,14 +15648,14 @@ body.k-id-scroll-lock { overflow: hidden; }
 
   .ck-checkout-recent-price {
     color: var(--text);
-    font-size: .72rem;
+    font-size: 12px;
     font-weight: 850;
     white-space: nowrap;
   }
 
   .ck-checkout-recent-status {
     color: var(--green-text);
-    font-size: .65rem;
+    font-size: 12px;
     font-weight: 760;
     white-space: nowrap;
   }
@@ -15622,7 +15667,7 @@ body.k-id-scroll-lock { overflow: hidden; }
     border-radius: 999px;
     background: transparent;
     color: var(--green-text);
-    font-size: .68rem;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
   }
@@ -15717,7 +15762,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   content: "Vérifiez vos informations, puis choisissez votre paiement.";
   margin-top: 7px;
   color: var(--text-muted);
-  font-size: .74rem;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -15781,7 +15826,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   margin-top: 4px;
   max-width: 24em;
   color: var(--text-muted);
-  font-size: .66rem;
+  font-size: 12px;
   line-height: 1.4;
   font-weight: 500;
 }
@@ -15805,7 +15850,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   background: var(--checkout-control-soft);
   text-align: center;
   color: var(--text-muted);
-  font-size: .67rem;
+  font-size: 12px;
   font-weight: 700;
 }
 .ck-checkout-trust span + span { border-left: 1px solid rgba(31,48,36,.12); }
@@ -15898,7 +15943,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   border-radius: 50%;
   background: var(--coral);
   color: var(--white);
-  font-size: .68rem;
+  font-size: 12px;
   font-weight: 900;
 }
 .k-order-overlay.open .ck-pay-chip:hover:not(.ck-pay-chip--off) {
@@ -15953,7 +15998,7 @@ body.k-id-scroll-lock { overflow: hidden; }
     padding: 16px 14px 16px 18px;
   }
   .ck-recap-subtotal strong { font-size: 1.16rem; }
-  .ck-checkout-trust { font-size: .6rem; }
+  .ck-checkout-trust { font-size: 12px; }
   .k-order-overlay.open .ck-pay-chip .ck-chip-icon { font-size: 1.05rem; }
   .k-order-overlay.open .ck-pay-chip--active::after { top: 5px; right: 5px; }
   /* Checkout mobile compact V2 : les sections existantes restent les seuls
@@ -15983,7 +16028,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   .k-order-overlay.open .ck-recap-count { font-weight: 750; }
   .k-order-overlay.open .ck-recap-origin-line { flex-wrap: wrap; gap: 4px 8px; }
   .k-order-overlay.open .ck-recap-origin-title,
-  .k-order-overlay.open .ck-recap-toggle-sub { font-size: .65rem; }
+  .k-order-overlay.open .ck-recap-toggle-sub { font-size: 12px; }
   .k-order-overlay.open .ck-recap-toggle-sub {
     margin-left: 0;
     white-space: normal;
@@ -16023,7 +16068,7 @@ body.k-id-scroll-lock { overflow: hidden; }
     font-size: .77rem;
     font-weight: 800;
   }
-  .k-order-overlay.open .ck-recap-item-qty { font-size: .67rem; }
+  .k-order-overlay.open .ck-recap-item-qty { font-size: 12px; }
   .k-order-overlay.open .ck-recap-item-price { font-size: .76rem; }
   .k-order-overlay.open .ck-recap-subtotal {
     margin: 7px 0 0;
@@ -16041,7 +16086,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   .k-order-overlay.open .ck-recap-subtotal-caption { font-size: .76rem; }
   .k-order-overlay.open .ck-recap-subtotal-caption small {
     margin-top: 3px;
-    font-size: .64rem;
+    font-size: 12px;
     line-height: 1.25;
   }
   .k-order-overlay.open .ck-recap-subtotal strong {
@@ -16053,7 +16098,7 @@ body.k-id-scroll-lock { overflow: hidden; }
     padding: 9px 4px;
     border-radius: 12px;
     gap: 4px;
-    font-size: .59rem;
+    font-size: 12px;
   }
   .k-order-overlay.open .ck-checkout-aside {
     padding: 0;
@@ -16083,7 +16128,7 @@ body.k-id-scroll-lock { overflow: hidden; }
     font-weight: 900;
   }
   .k-order-overlay.open .ck-mobile-relay-heading span {
-    font-size: .67rem;
+    font-size: 12px;
     color: var(--text-muted);
   }
   .k-order-overlay.open .ck-relais-section { margin: 0 0 8px; }
@@ -16131,7 +16176,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   .k-order-overlay.open .ck-secure-pickup-notice--footer {
     margin: 3px 0 0;
     padding: 6px 0 0;
-    font-size: .7rem;
+    font-size: 12px;
   }
   .k-order-overlay.open .ck-final-total {
     margin: 7px 2px 0;
@@ -16157,6 +16202,12 @@ body.k-id-scroll-lock { overflow: hidden; }
     color: var(--white);
   }
 }
+
+/* Lien de carte : une vraie cible, sans grossir la ligne. */
+.ck-relais-map-link { display: inline-flex; align-items: center; min-height: 44px; }
+.ck-relais-summary--todo { border-color: var(--coral-dark); }
+.ck-chip-why { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.ck-chip-why[hidden] { display: none; }
 
 
 /* ── mobile-catalog-convergence.css ──────────────────────── */

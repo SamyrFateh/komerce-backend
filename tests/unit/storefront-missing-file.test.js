@@ -20,9 +20,10 @@ describe('fichier absent de la boutique', () => {
     expect(res.headers['content-type']).toContain('text/plain');
   });
 
-  it('garde la boutique pour une page sans extension', async () => {
+  it('dit qu’une page inconnue n’existe pas, avec un retour vers la boutique', async () => {
     const res = await request(app).get('/une-page');
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('k-grid');
+    expect(res.status).toBe(404);
+    expect(res.text).toContain('Cette page n’existe pas');
+    expect(res.text).toContain('Voir la boutique');
   });
 });

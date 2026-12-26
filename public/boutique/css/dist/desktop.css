@@ -242,7 +242,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: .12em;
-    color: var(--violet-mid-bright);
+    color: var(--cta-green);
     margin-bottom: 4px;
   }
 
@@ -293,7 +293,7 @@
     width: 100%;
     padding: 10px;
     border-radius: 8px;
-    background: var(--violet-mid-bright);
+    background: var(--cta-green);
     color: var(--white);
     font-size: 13px;
     font-weight: 700;
@@ -302,7 +302,7 @@
     cursor: pointer;
     transition: background .15s, transform .12s;
   }
-  .k-footer-newsletter-btn:hover { background: var(--violet); }
+  .k-footer-newsletter-btn:hover { background: var(--green-dark-text); }
   .k-footer-newsletter-btn:active { transform: scale(.98); }
 
   .k-footer-bottom {
@@ -330,7 +330,7 @@
     text-decoration: none;
     transition: color .12s;
   }
-  .k-footer-legal-link:hover { color: var(--violet-mid-bright); }
+  .k-footer-legal-link:hover { color: var(--cta-green); }
 }
 
 /* Le footer reste indépendant du side-cart overlay. */

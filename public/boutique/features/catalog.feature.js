@@ -55,6 +55,7 @@ module.exports = {
       '../js/b-catalog.js',
       '../js/catalog-search.js',
       '../js/modal-option-display.js',
+      '../js/product-address.js',
       '../js/catalog-visible-order.js',
       '../js/b-desktop-global-cart-access.js',
       '../js/b-desktop-sidebar.js',

@@ -1,12 +1,12 @@
 # Boutique 360 — carte d'architecture front (générée)
 
 > ⚠️ Généré par `scripts/gen-boutique-360.js`. Ne pas éditer à la main.
-> Régénéré le 2026-12-26T02:08:16.312Z.
+> Régénéré le 2026-12-26T02:30:32.846Z.
 > Couplage par **bus d'événements**. Couture backend par **endpoints → contrat OpenAPI**.
 
 ## Synthèse
 
-- Modules JS : **110** (110 headés) · Événements bus : **27** · Bundles CSS : **7**
+- Modules JS : **112** (112 headés) · Événements bus : **27** · Bundles CSS : **7**
 - Endpoints appelés : **72** — 🔴 0 hors contrat · ⚪ 49 non prouvés · 🔵 27 dynamiques
 - Santé bus : 0 émission(s) orpheline(s), 0 écouteur(s) orphelin(s), 0 non déclaré(s)
 
@@ -109,7 +109,7 @@
 | `modal:composition-synced` | b-modal-product-detail-bootstrap | b-modal-core, b-modal-desktop-enhancers, b-modal-suggestions | 🟢 sain (propriétaire: modal-product) |
 | `modal:detail-ready` | b-modal-product-detail-bootstrap | b-modal-cart, b-modal-product, b-modal-suggestions, local-stock-badge-mount | 🟢 sain |
 | `modal:discovery-opened` | b-modal-core | b-modal-discovery-detail | 🟢 sain (propriétaire: catalog) |
-| `modal:open` | b-cart, b-checkout, b-modal-nav, b-modal-suggestions, group-side-cart | b-modal-core, b-product-open-contract | 🟢 sain |
+| `modal:open` | b-cart, b-checkout, b-modal-nav, b-modal-suggestions, boutique, group-side-cart | b-modal-core, b-product-open-contract | 🟢 sain |
 | `modal:opened` | b-modal-core | b-modal-desktop-enhancers, b-modal-product-detail-bootstrap, b-pdp-curation-suggestions, boutique | 🟢 sain (propriétaire: modal-product) |
 | `modal:selection-rendered` | b-modal-desktop-product, b-modal-mobile-product | b-modal-cart, b-modal-product | 🟢 sain |
 | `modal:suggestions-rendered` | b-modal-suggestions | b-pdp-curation-suggestions | 🟢 sain |
@@ -152,6 +152,8 @@ graph LR
   b_modal_nav["b-modal-nav"] -->|modal:open| b_product_open_contract["b-product-open-contract"]
   b_modal_suggestions["b-modal-suggestions"] -->|modal:open| b_modal_core["b-modal-core"]
   b_modal_suggestions["b-modal-suggestions"] -->|modal:open| b_product_open_contract["b-product-open-contract"]
+  boutique["boutique"] -->|modal:open| b_modal_core["b-modal-core"]
+  boutique["boutique"] -->|modal:open| b_product_open_contract["b-product-open-contract"]
   group_side_cart["group-side-cart"] -->|modal:open| b_modal_core["b-modal-core"]
   group_side_cart["group-side-cart"] -->|modal:open| b_product_open_contract["b-product-open-contract"]
   b_cart["b-cart"] -->|checkout:open| boutique["boutique"]

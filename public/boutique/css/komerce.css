@@ -327,3 +327,28 @@
 
   .k-kmc-form .k-kmc-action-btn { width: auto; }
 }
+
+/* Aide et informations */
+.k-help{box-sizing:border-box;width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 32px);margin:auto;padding:0;border:0;border-radius:20px;background:var(--white);color:var(--text);box-shadow:var(--shadow-lg);overflow:hidden}
+.k-help[open]{display:flex;flex-direction:column}
+.k-help::backdrop{background:var(--overlay-black-22)}
+.k-help-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 20px;border-bottom:1px solid var(--border-text-12)}
+.k-help-head h2{margin:0;font-size:18px;line-height:1.3}
+.k-help-close{width:44px;height:44px;border:0;border-radius:12px;background:var(--sage-bg);color:var(--text);font-size:25px;cursor:pointer}
+.k-help-body{overflow:auto;overscroll-behavior:contain;padding:4px 20px 24px}
+.k-help-section h3{margin:20px 0 10px;font-size:16px;outline:0}
+.k-help-section p,.k-help-section span{font-size:14px;line-height:1.5}
+.k-help-steps,.k-help-relays{display:grid;gap:12px;margin:0;padding-left:20px}
+.k-help-relays{padding-left:0;list-style:none}
+.k-help-steps strong,.k-help-relays strong{display:block;font-size:14px}
+.k-help-relays span{display:block}
+.k-help-relays a{display:inline-flex;align-items:center;min-height:44px;color:var(--cta-green);font-size:14px;font-weight:600}
+.k-help-section details{border-bottom:1px solid var(--border-text-12)}
+.k-help-section summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+.k-help-section summary::-webkit-details-marker{display:none}
+.k-help-section summary::after{content:'+';font-size:20px;color:var(--cta-green)}
+.k-help-section details[open] summary::after{content:'–'}
+.k-help-section details p{margin:0 0 14px}
+.k-help-talk{width:100%;min-height:48px;border:0;border-radius:12px;background:var(--cta-green);color:var(--white);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.k-help :focus-visible{outline:2px solid var(--sage-deeper);outline-offset:2px}
+.k-help h3:focus-visible{outline:0}
