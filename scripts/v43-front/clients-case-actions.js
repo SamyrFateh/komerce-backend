@@ -6,6 +6,7 @@
 (function (root) {
   'use strict';
   const CAP = 'client.case.handle';
+  const TYPE = { product_return: 'Retour produit', delivery: 'Livraison', payment: 'Paiement', quality: 'Qualité', refund: 'Remboursement', other: 'Autre' };
   const LABEL = { open: 'Ouvert', processing: 'En traitement', resolved: 'Résolu', closed: 'Clos' };
   const NEXT = { open: ['processing'], processing: ['resolved', 'closed', 'open'], resolved: ['closed', 'processing'], closed: ['processing'] };
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,7 +32,7 @@
       if (err) h += '<p class="notice" data-rm-error>Lecture impossible : ' + esc(err) + ' Aucune action n’est proposée.</p>';
       else if (!data.disputes.length) h += '<p class="muted" data-rm-empty>Aucun litige sur ce marché.</p>';
       else {
-        h += '<table><thead><tr><th>Commande</th><th>Type</th><th>Niveau</th><th>Statut</th><th>Description</th></tr></thead><tbody>' + data.disputes.map(d => '<tr><td>' + esc(d.order_reference || '—') + '</td><td>' + esc(d.type) + '</td><td>' + esc(d.level == null ? '—' : d.level) + '</td><td>' + esc(LABEL[d.status] || d.status) + '</td><td>' + esc(d.description || '—') + '</td></tr>').join('') + '</tbody></table>';
+        h += '<table><thead><tr><th>Commande</th><th>Type</th><th>Niveau</th><th>Statut</th><th>Description</th></tr></thead><tbody>' + data.disputes.map(d => '<tr><td>' + esc(d.order_reference || '—') + '</td><td>' + esc(TYPE[d.type] || d.type) + '</td><td>' + esc(d.level == null ? '—' : d.level) + '</td><td>' + esc(LABEL[d.status] || d.status) + '</td><td>' + esc(d.description || '—') + '</td></tr>').join('') + '</tbody></table>';
         if ((data.actor_capabilities || []).includes(CAP)) h += '<form data-rm-case-form><label>Litige <select name="id" required><option value="">Choisir…</option>' + data.disputes.map(d => '<option value="' + esc(d.id) + '">' + esc((d.order_reference || '—') + ' · ' + (LABEL[d.status] || d.status)) + '</option>').join('') + '</select></label>'
           + '<label>Nouveau statut <select name="status" required><option value="">Choisir…</option>' + Object.keys(LABEL).map(s => '<option value="' + s + '">' + LABEL[s] + '</option>').join('') + '</select></label><label>Note factuelle (obligatoire pour résoudre ou clore) <textarea name="resolution" maxlength="2000"></textarea></label><button type="submit">Enregistrer</button></form><p class="muted">Le remboursement reste une décision centrale.</p>';
       }

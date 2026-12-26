@@ -10,6 +10,28 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Multimédia, étape 4 : lien de démonstration — 26/12/2026 (Opus)
+
+- **Étape 3 (#5946) :** fusionnée, rejouée sur staging avec une vidéo d'essai. Reste une vraie vidéo AliExpress, après validation par le propriétaire.
+- **Étape 4 :** lien https choisi et confirmé à la main dans le dossier Catalogue, retirable. Le client voit « Voir la démonstration du produit ↗ » dans les détails, seulement sans vidéo validée. Aucun import ne l'écrit. Migration 514, additive.
+- **Périmètre :** Catalogue et `public/boutique`. Responsable : Opus. Prochaine action : mesurer les médias CJ (nouvelle lecture seule à autoriser), puis vidéo manuelle des fournisseurs locaux.
+
+## Multimédia, étape 3 : la vidéo dans la fiche — 26/12/2026 (Opus)
+
+- **Fait :** #5944 (fond unique) et #5943 (vidéos fournisseur, étape 2) fusionnées ; fond contrôlé sur staging, CSP vidéo active.
+- **Étape 3 :** la couverture de la vidéo validée est la dernière vue de la galerie, avec ▶. Aucune lecture automatique ; quitter la vue, le produit ou la fiche arrête la lecture. Sans vidéo validée, la fiche ne change pas.
+- **Corrigé au passage :** le halo blanc revenait à partir de la deuxième photo d'une fiche.
+- **À prouver :** lecture d'une vraie vidéo AliExpress sur staging, après une première validation humaine.
+- **Périmètre :** `public/boutique` seulement. Responsable : Opus. Prochaine action : étape 4, lien « Voir la démonstration du produit ».
+
+## Boutique : un seul fond, photos fondues dans le décor — 26/12/2026 (Opus)
+
+- **Demande propriétaire :** supprimer les halos blancs autour des photos, partout, et harmoniser le fond.
+- **Règle :** fond crème unique (`--page-bg`) pour page, fiche, panier, en-tête, barre du bas et favoris. Le blanc reste réservé à ce qui se touche ou se remplit (boutons, champs, formulaire de commande). Le bandeau vert ne change pas.
+- **Photos :** fondu CSS (`multiply`) et découpe au contour réel ; aucun fichier image modifié, aucune photo retouchée.
+- **Périmètre :** `public/boutique` seulement. Responsable : Opus. Fusionné (#5944), contrôlé sur staging.
+- **V2 mobile (#5931) :** fusionnée et contrôlée sur staging ; retour sur téléphone réel attendu.
+
 ## Boutique mobile : feuilleter les fiches d'une main, fiche épurée — 26/12/2026 (Opus)
 
 **Responsable : Opus.** Branche `opus/boutique-feuilletage-mobile`. Mandat propriétaire du 26/12 (#5427, 8089898932), essai staging, tous marchés ; ordinateur inchangé. Zone réservée : `public/boutique/js/b-modal-*`, `css/modal-*`.
@@ -28,7 +50,10 @@ Total output lines: 292
 **Responsable : Opus.** Accord du propriétaire le 26/12 : exploiter tout le contenu multimédia fourni par le sourcing, sans référentiel parallèle. Plan : #5427, 8097319981. Une PR par étape.
 - **Étape 1 (branche `opus/hub-tri-photos-variante`) :** au poste Tri, les photos actives de la variante attendue défilent toutes les 3 s dans le même cadre ; produit à variante unique, toutes ses photos ; sinon photo générale annoncée « vérifier la variante ». Aucun geste ajouté, D1–D7 inchangées. Import CJ : une photo partagée reste rattachée à chaque variante (effet au prochain import).
 - **Preuve locale (technique) :** 24 tests PostgreSQL du poste, essai Chromium du défilement à 1280 et 600 px sur données simulées.
-- **Étapes suivantes :** photos CJ réellement disponibles contre photos conservées ; vidéos (récupération, contrôle, validation) ; lecture dans la fiche. Staging seulement.
+- **Statut étape 1 :** #5941 fusionnée le 26/12, servie sur staging. Pas encore vue avec un vrai colis.
+- **Mesure (lecture seule, branche `audit/multimedia-readonly`, non fusionnée) :** 6 candidats AliExpress sur 19 ont une vidéo approuvée, avec adresse et couverture. CJ non mesuré : la sélection n'a remonté que des produits de test.
+- **Étape 2 (branche `opus/multimedia-videos-fournisseur`, migration 513) :** vidéo portée par `catalog_media`, jamais active comme image ; contrat V2 `video` ; AliExpress et JSON (`PROMOTE_IF_QUALIFIED`) ; reprise des produits déjà importés ; validation humaine dans le dossier Catalogue. Rien n'est lisible par le client sans validation, et une vidéo écartée ne retient jamais le produit.
+- **Étapes suivantes :** lecture dans la fiche (étape 3) ; vidéos et photos CJ après mesure ; ajout manuel pour un fournisseur local. Staging seulement.
 
 ## Hub : postes agents Tri, Fermeture, Départ — 26/12/2026 (Claude)
 
@@ -454,3 +479,17 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 - **Règle d'annulation (décision propriétaire du 26/12) :** le client n'annule plus dès que l'achat fournisseur est engagé, même dans les 24 h. La direction peut l'accepter avec un motif tant que rien n'est emballé (page Remboursements, « Annuler une commande déjà achetée ») ; la pièce va au bac jaune, puis « Retour fournisseur ». Prouvé en local par N39-F1, N39-F2, N39-DIR, N39-HUB.
 - **Défauts trouvés et corrigés :** la marchandise d'une commande annulée et remboursée partait au client et bloquait la réception de toute la KomBox (désormais bac jaune au tri, refus à la fermeture) ; un article « disponible maintenant » passait en import sans prévenir (désormais `availability_changed`, seconde confirmation) ; un relais ne pouvait pas déclarer une KomBox vide ; le panier affichait « cj_color : Green ».
 
+### 26/12 — Vérité des chiffres du back-office V44 (Opus) · branche `claude/verite-v44`
+
+- **Méthode :** copie locale de la base du banc, 78 commandes connues (Comores, Cameroun, Congo) ; chaque écran V44 lu dans Chromium et comparé à la base.
+- **Exact dès la première lecture :** ventes payées, encaissements nets, commandes créées et actives, paiements en attente, acheteurs, taux de retrait, remboursements, stocks, par pays et en groupe.
+- **Corrigé :** alertes de paiement, de colis et de perte sans pays, donc invisibles de tous les responsables (`services/signal-service.js`) ; vue Groupe des Alertes qui montrait un pays sans le dire ; perte totale absente du comptoir relais ; âge et propriétaire des alertes ; montant des reçus de remboursement ; total des listes ; libellés techniques.
+- **Contrôle de nuit :** `tests/e2e-cash/backoffice-v43-truth.spec.js` (Commerce, Alertes, Relais).
+- **Reste à savoir :** « Responsable non désigné » pour KM, CM et CG est exact, la désignation n'a pas été faite sur les comptes de recette ; elle est à faire pour chaque pays avant l'ouverture. Une perte n'entre dans les Alertes qu'après son délai de traitement (24 h). Le résultat économique reste « Non disponible » tant que les centres de coûts ne sont pas remplis.
+
+### 26/12 — Fiche mobile sans passage entre produits, auréoles blanches (Opus) · branche `claude/fiche-geste`
+
+- **Décision propriétaire :** sur mobile, on ne passe plus d'un produit à l'autre dans la fiche ; balayer = photos, vers le bas = fermer. Les suggestions et les sous-familles servent à voir d'autres produits. Après une suggestion, une flèche ramène au produit d'origine. Ordinateur inchangé.
+- **Auréoles :** sur Safari et les Chrome plus anciens, le cadre de la photo forme un calque isolé sans fond et le blanc réapparaissait ; il porte désormais le fond de page. Bande blanche à droite des rayons corrigée.
+- **Vérifié :** 2 725 tests boutique ; Safari (WebKit 26) et Chrome avec l'ancien comportement simulé, sur les données du staging.
+- **Reste :** les photos avec un vrai décor ou un fond gris clair ne peuvent pas se fondre ; il faut une autre photo principale ou un détourage.

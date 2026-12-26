@@ -130,27 +130,8 @@ describe('modal-mobile-canonical.css - suggestion responsibilities', () => {
   });
 });
 
-describe('modal-mobile-canonical.css - feuilletage et fiche épurée', () => {
+describe('modal-mobile-canonical.css - fiche épurée', () => {
   const css = fs.readFileSync(path.join(__dirname, '../../css/modal-mobile-canonical.css'), 'utf8');
-
-  test('les flèches restent dans les marges : une à chaque bord, absentes des services', () => {
-    expect(css).toMatch(/#k-modal-side-prev\s*\{\s*left:\s*9px/);
-    expect(css).toMatch(/#k-modal-side-next\s*\{\s*right:\s*9px/);
-    expect(css).toMatch(/k-modal--service \.k-modal-side-nav\s*\{\s*display:\s*none/);
-  });
-
-  test('le voisin annoncé porte son nom, sans capter le doigt', () => {
-    const hint = css.match(/\.k-modal-side-nav::after\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(hint).toMatch(/attr\(data-name\)/);
-    expect(hint).toMatch(/pointer-events:\s*none/);
-    expect(css).toMatch(/is-announced::after\s*\{\s*opacity:\s*1/);
-  });
-
-  test('la photo de transition couvre la zone sans capter le doigt', () => {
-    const veil = css.match(/\.k-modal-swap-veil\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(veil).toMatch(/inset:\s*0/);
-    expect(veil).toMatch(/pointer-events:\s*none/);
-  });
 
   test('la réassurance du haut cède la place aux options', () => {
     expect(css).toMatch(/#k-modal #k-modal-trust\s*\{\s*display:\s*none/);

@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-26T15:20:07.291Z",
+  "generatedAt": "2026-12-26T19:32:59.806Z",
   "sources": {
     "backend": {
-      "nodes": 2575
+      "nodes": 2580
     },
     "boutique": {
-      "modules": 113,
+      "modules": 114,
       "endpoints": 72
     },
     "dashboards": {

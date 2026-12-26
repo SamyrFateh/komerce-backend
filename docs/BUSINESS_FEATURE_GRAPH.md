@@ -82,9 +82,9 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 795 | 795 | 0 |
+| backend | 36 | 36 | 797 | 797 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
-| boutique | 16 | 16 | 114 | 114 | 0 |
+| boutique | 16 | 16 | 115 | 115 | 0 |
 
 _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipeline — non scanné par arch:gen backend, couverture non mesurable ici (SCOPE, pas un gap)
 
@@ -186,15 +186,15 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - ci: 87
 - utils: 1
 - scripts: 35
-- services: 89
+- services: 91
 - schemas: 5
-- migrations: 26
-- config: 1
+- migrations: 27
+- config: 2
 - docs: 19
 - routes: 7
 - boutique: 44
 - dash: 1
-- tests: 220
+- tests: 223
 - tables owned (lifecycle): 26 — `products`, `boutique_categories`, `boutique_subcategories`, `catalog_taxonomy_audit`, `catalog_field_overrides`, `catalog_terminology_reference`, `catalog_enrichment_runs`, `catalog_media`, `catalog_media_recovery_audit`, `product_skus`, `product_sku_media`, `product_variants`, `product_content_profile`, `product_content_sections`, `product_market_exposure`, `product_attributes`, `supplier_catalog_imports`, `supplier_catalog_sync_checkpoints`, `supplier_oauth_connections`, `catalog_field_sync_state`, `catalog_media_visual_fr_reviews`, `catalog_publication_decision_audit`, `catalog_product_sale_holds`, `catalog_product_quality_notes`, `catalog_stock_sync_state`, `supplier_catalog_import_rejections`
 - tables written: 26
 - interfaces exposed: 57
@@ -2787,8 +2787,8 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2869 fichier(s) `.js`/`.mjs` observés (canal A)
-- boutique : 228 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
+- backend : 2875 fichier(s) `.js`/`.mjs` observés (canal A)
+- boutique : 229 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
   - _dash interface channel: consumer file resolution câblée via docs/DASHBOARDS_360.json (bridge vue -> fileId basé sur les entrées "views/" déjà gouvernées par implementedByEdges) — les modules dashboards référencés par META_GRAPH mais absents des vues gouvernées (ou ambigus) restent INTERFACE-CONSUMER-FILE-UNRESOLVED, jamais devinés_
@@ -2836,15 +2836,15 @@ Meta Graph monté : oui.
 | catalog | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | economic-engine | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | catalog | external-provider-contracts | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| catalog | infrastructure | static-code | 115 | **DECLARED_AND_OBSERVED** |
+| catalog | infrastructure | static-code | 116 | **DECLARED_AND_OBSERVED** |
 | catalog | logistics | static-code, interface | 12 | **DECLARED_AND_OBSERVED** |
 | catalog | market | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | market-autonomy | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | catalog | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | orders | static-code, data-read | 16 | **DECLARED_AND_OBSERVED** |
-| catalog | platform-ops | static-code | 81 | **DECLARED_AND_OBSERVED** |
+| catalog | platform-ops | static-code | 80 | **DECLARED_AND_OBSERVED** |
 | catalog | purchasing | static-code, data-read | 15 | **DECLARED_AND_OBSERVED** |
-| catalog | shared-cart | static-code, interface | 13 | **DECLARED_AND_OBSERVED** |
+| catalog | shared-cart | static-code, interface | 15 | **DECLARED_AND_OBSERVED** |
 | catalog | sourcing | static-code, data-read | 40 | **DECLARED_AND_OBSERVED** |
 | catalog | supplier-connectivity | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | customs | auth | static-code | 3 | **DECLARED_AND_OBSERVED** |
@@ -2940,7 +2940,7 @@ Meta Graph monté : oui.
 | infrastructure | auth-identity | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | infrastructure | auth-passkey | static-code | 1 | **OBSERVED_UNDECLARED** |
 | infrastructure | business-rules | static-code | 2 | **OBSERVED_UNDECLARED** |
-| infrastructure | catalog | static-code | 7 | **DECLARED_AND_OBSERVED** |
+| infrastructure | catalog | static-code | 8 | **DECLARED_AND_OBSERVED** |
 | infrastructure | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | infrastructure | dashboard | static-code | 19 | **DECLARED_AND_OBSERVED** |
 | infrastructure | decision-signals | static-code | 4 | **OBSERVED_UNDECLARED** |

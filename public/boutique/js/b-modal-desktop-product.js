@@ -28,6 +28,7 @@ import {
 } from './view-models/modal-selection-model.js';
 import { buildCarouselSlides, goToSlide } from './b-modal-product.js';
 import { setupImageUX } from './b-modal-image-ux.js';
+import { appendDemonstrationLink } from './b-modal-video.js';
 import { renderSubtotalInto, renderPaymentModes, wireBuyNowButton } from './b-modal-buybox-shared.js';
 import { deriveDeliveryMode, reconcileDeliverySelection } from './view-models/delivery-mode-model.js';
 import { showToast } from './b-cart-core.js';
@@ -53,7 +54,7 @@ function mediaSignature(selection) {
 }
 
 function renderMedia(detail, selection, force = false) {
-  const signature = mediaSignature(selection);
+  const signature = `${mediaSignature(selection)}#${detail.video?.url || ''}`;
   if (!force && state.modalMediaSignature === signature) return;
   state.modalMediaSignature = signature;
 
@@ -65,6 +66,7 @@ function renderMedia(detail, selection, force = false) {
     name: detail.product.name,
     images: media.map((item) => item.url),
     media, // preserve reviewed caption and variant association
+    video: detail.video,
     image_url: media[0]?.url || '',
   });
   goToSlide(0);
@@ -630,17 +632,18 @@ function renderLongDescription(detail) {
       ? detail.product.description.trim()
       : '';
 
-  if (!description) {
+  if (!description && !detail?.demonstration_url) {
     container.hidden = true;
     return;
   }
 
   container.hidden = false;
-  appendEnrichedTextBlock(container, {
+  if (description) appendEnrichedTextBlock(container, {
     heading: 'Description',
     text: description,
     offerReadMore: false, // La description principale reste intégrale dans sa carte desktop.
   });
+  appendDemonstrationLink(container, detail);
 }
 
 function appendEnrichedBulletBlock(container, { heading, items, variant }) {

@@ -1049,7 +1049,7 @@
     await refresh();
   }
   const requestedRecipeMarket=recipeMode?objectParams?.get('market'):null;
-  let market=marketCodes.includes(requestedRecipeMarket)?requestedRecipeMarket:central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab=orders?'Toutes':'Comptes',pending,searchTimer;
+  let market=marketCodes.includes(requestedRecipeMarket)?requestedRecipeMarket:central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,totalRows=0,search='',record=null,tab='Synthèse',listTab=orders?'Toutes':'Comptes',pending,searchTimer;
   let listReturn=null;
   const notProjected='<p class="note">Lecture indisponible pour ce périmètre.</p>';
   async function load(path,{preserveList=false}={}){
@@ -1103,10 +1103,10 @@
   function listView({preserveList=false}={}){
     if(fullOrderList)main.dataset.v44MockView=listTab;
     const visible=visibleRows();
-    const label=visible.length+' dossier(s) affiché(s)';
+    const label=visible.length+(totalRows>visible.length?' sur '+totalRows:'')+' dossier(s) affiché(s)';
     const view=window.V43RecordsView({esc,tab:listTab,canOpen,id,search,countLabel:label,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market});
-    const cols=orders?(fullOrderList?['Référence','Marché','État','Unités','Client','Montant','Date']:['Référence','Marché','État','Unités']):view.clientConfig.cols;
-    const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),fullOrderList&&listTab==='Bloquées'?'Bloquée · sourcing':row.status,fullOrderList?row.units:null,...(fullOrderList?[row.client_name??'—',orderAmount(row),orderDate(row.created_at)]:[])]:[row.name,null,row.last_order_at]);
+    const cols=orders?(fullOrderList?['Référence','Marché','État','Unités','Client','Montant','Date']:['Référence','Marché','État','Unités']):['Compte','Commandes valides','Dernière commande'];
+    const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),fullOrderList&&listTab==='Bloquées'?'Bloquée · sourcing':row.status,fullOrderList?row.units:null,...(fullOrderList?[row.client_name??'—',orderAmount(row),orderDate(row.created_at)]:[])]:[row.name,row.orders_valid,orderDate(row.last_order_at)]);
     const pagination=(orders&&!fullOrderList)||totalPages<2?'':'<nav aria-label="Pagination des dossiers"><button data-record-command="previous" '+(page<=1?'disabled':'')+'>Précédent</button> Page '+page+' sur '+totalPages+' <button data-record-command="next" '+(page>=totalPages?'disabled':'')+'>Suivant</button></nav>';
     const exact=exactReference();
     const objectForms=orders?[['settlement','Règlement marché'],['deposit','Dépôt'],['unsold','Invendu']].map(([kind,label])=>{
@@ -1149,7 +1149,7 @@
     searchTimer=undefined;
     record=null;
     rows=[];
-    totalPages=0;
+    totalPages=0;totalRows=0;
     if((!central||market!=='ALL')&&!marketCodes.includes(market)){
       pending?.abort();
       rows=[];
@@ -1182,6 +1182,7 @@
       return;
     }
     totalPages=Number.isSafeInteger(pagination?.total_pages)?pagination.total_pages:0;
+    totalRows=Number.isSafeInteger(pagination?.total)?pagination.total:0;
     if(paginated&&pagination&&page>Math.max(1,totalPages)){
       // Rows may disappear between reads; re-read the last valid server page.
       // No client-side synthesis and no change of market, queue or search.

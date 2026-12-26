@@ -135,7 +135,7 @@
   }
 
   .k-bnav {
-    background: rgba(255,255,255,.96);
+    background: var(--surface-sand-97);
     border-top: 0;
     box-shadow: 0 -8px 24px var(--border-text-06);
   }

@@ -20,7 +20,6 @@
 
 import { bus } from './b-bus.js';
 import { state, dom } from './b-store.js';
-import { optimizeImgUrl } from './b-utils.js';
 import { OPTION_STATE, createModalSelection, selectModalOption } from './view-models/modal-selection-model.js';
 import { isDesktop } from './b-scroll-owner.js';
 import {
@@ -139,40 +138,12 @@ function onViewportResize() {
   _resizeTimer = setTimeout(syncResponsiveComposition, 120);
 }
 
-// Fiche voisine préparée pendant le feuilletage mobile : elle s'affiche d'un seul tenant.
-// Durée courte : prix et stock restent ceux de la minute, et le serveur tranche à l'achat.
-const PREPARED_TTL_MS = 60_000;
-const _prepared = new Map();
-
-function detailUrl(productId) {
+async function fetchProductDetail(productId) {
   const marketCode = currentMarketCode();
   const marketQuery = marketCode ? `?market=${encodeURIComponent(marketCode)}` : '';
-  return `/api/products/${productId}/detail${marketQuery}`;
-}
-
-async function fetchProductDetail(productId) {
-  const response = await fetch(detailUrl(productId), { credentials: 'include' });
+  const response = await fetch(`/api/products/${productId}/detail${marketQuery}`, { credentials: 'include' });
   if (!response.ok) throw new Error(`Product detail HTTP ${response.status}`);
   return response.json();
-}
-
-async function prepareProductDetail(productId) {
-  const key = detailUrl(productId);
-  if (_prepared.has(key)) return;
-  try {
-    const detail = await fetchProductDetail(productId);
-    _prepared.clear(); // une seule fiche d'avance
-    _prepared.set(key, { detail, at: Date.now() });
-    const first = detail?.media?.[0]?.url;
-    if (first) new Image().src = optimizeImgUrl(first, 800);
-  } catch { /* préparation facultative : l'ouverture normale prendra le relais */ }
-}
-
-function takePreparedDetail(productId) {
-  const key = detailUrl(productId);
-  const entry = _prepared.get(key);
-  _prepared.delete(key);
-  return entry && Date.now() - entry.at < PREPARED_TTL_MS ? entry.detail : null;
 }
 
 // Choix du client par produit, le temps de la visite : revenir sur une fiche mobile retrouve
@@ -204,11 +175,10 @@ async function loadProductDetail(product) {
   clearProductDetailState();
   _viewportMode = null;
   lockTransactionalPath();
-  const prepared = takePreparedDetail(productId);
-  if (!prepared) renderDetailSkeleton();
+  renderDetailSkeleton();
 
   try {
-    const detail = prepared || await fetchProductDetail(productId);
+    const detail = await fetchProductDetail(productId);
     if (generation !== _generation) return;
     if (!state.modalOpen) return;
     if (currentProductId() !== productId) return;
@@ -238,7 +208,6 @@ export function setupProductDetailModal() {
 
   bus.on('modal:selection-rendered', rememberChoice);
 
-  bus.on('modal:prepare', ({ id } = {}) => { if (id != null) prepareProductDetail(String(id)); });
 
   if (state.modalOpen && state.modalProduct && !state.modalProductDetail) {
     loadProductDetail(state.modalProduct);

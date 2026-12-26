@@ -6234,8 +6234,13 @@ CREATE TABLE public.catalog_media (
     is_active boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    video_url text,
+    video_state text,
+    video_reviewed_by text,
+    video_reviewed_at timestamp with time zone,
     CONSTRAINT catalog_media_option_values_object CHECK (((option_values IS NULL) OR (jsonb_typeof(option_values) = 'object'::text))),
-    CONSTRAINT catalog_media_role_check CHECK (((role)::text = ANY ((ARRAY['PRODUCT'::character varying, 'SCENE'::character varying, 'DETAIL'::character varying, 'SIZE_GUIDE'::character varying, 'OTHER'::character varying])::text[])))
+    CONSTRAINT catalog_media_role_check CHECK (((role)::text = ANY ((ARRAY['PRODUCT'::character varying, 'SCENE'::character varying, 'DETAIL'::character varying, 'SIZE_GUIDE'::character varying, 'OTHER'::character varying])::text[]))),
+    CONSTRAINT catalog_media_video_check CHECK ((((video_url IS NULL) AND (video_state IS NULL) AND (video_reviewed_by IS NULL) AND (video_reviewed_at IS NULL)) OR ((video_url ~ '^https://'::text) AND (is_active = false) AND (video_state IS NOT NULL) AND (((video_state = 'PENDING'::text) AND (video_reviewed_by IS NULL) AND (video_reviewed_at IS NULL)) OR ((video_state = ANY (ARRAY['APPROVED'::text, 'REJECTED'::text])) AND (video_reviewed_by IS NOT NULL) AND (video_reviewed_at IS NOT NULL))))))
 );
 
 
@@ -12453,7 +12458,11 @@ CREATE TABLE public.product_content_profile (
     reviewed boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    demonstration_url text,
+    demonstration_confirmed_by text,
+    demonstration_confirmed_at timestamp with time zone,
     CONSTRAINT product_content_profile_brand_len CHECK (((brand IS NULL) OR (char_length(brand) <= 200))),
+    CONSTRAINT product_content_profile_demonstration_check CHECK ((((demonstration_url IS NULL) AND (demonstration_confirmed_by IS NULL) AND (demonstration_confirmed_at IS NULL)) OR ((demonstration_url ~ '^https://'::text) AND (demonstration_confirmed_by IS NOT NULL) AND (demonstration_confirmed_at IS NOT NULL)))),
     CONSTRAINT product_content_profile_short_desc_len CHECK (((short_description IS NULL) OR (char_length(short_description) <= 500))),
     CONSTRAINT product_content_profile_source_check CHECK (((source)::text = ANY ((ARRAY['SUPPLIER'::character varying, 'AI_ENRICHED'::character varying, 'MANUAL'::character varying])::text[])))
 );
@@ -23548,6 +23557,13 @@ CREATE UNIQUE INDEX uq_users_email ON public.users USING btree (email) WHERE (em
 --
 
 CREATE UNIQUE INDEX ux_catalog_media_source_identity ON public.catalog_media USING btree (product_id, source_media_id) WHERE (source_media_id IS NOT NULL);
+
+
+--
+-- Name: ux_catalog_media_video; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_catalog_media_video ON public.catalog_media USING btree (product_id) WHERE (video_url IS NOT NULL);
 
 
 --

@@ -22,7 +22,8 @@
         [['', 'Toutes'], ['critical', 'Critique'], ['urgent', 'Urgent'], ['warning', 'À surveiller'], ['info', 'Information']]
           .map(([value, label]) => '<option value="' + esc(value) + '"' + (value === (s.severity || '') ? ' selected' : '') + '>' + esc(label) + '</option>').join('') + '</select>'
       : '';
-    el.innerHTML = heading + (priority ? '<div class="km-signal-filter">' + priority + '</div>' : '') + (s.active ? ref.body() : '<div class="panel"><h2>Exceptions</h2>' + NP + '</div>');
+    const group = s.group ? '<p class="note" data-v43-action-group>Tous les pays : ' + s.group.map(g => esc(g.market) + ' ' + (g.total === null ? 'non disponible' : g.total)).join(' · ') + '. Affiché : ' + esc(s.market) + '.</p>' : '';
+    el.innerHTML = heading + group + (priority ? '<div class="km-signal-filter">' + priority + '</div>' : '') + (s.active ? ref.body() : '<div class="panel"><h2>Exceptions</h2>' + NP + '</div>');
     const table = el.querySelector('.v4-queue');
     if (table) {
       table.querySelectorAll('tbody tr').forEach(row => {
@@ -42,6 +43,16 @@
       });
       const headings = table.querySelectorAll('thead th');
       if (headings.length === 9) headings[8].remove();
+      // Une colonne que le serveur ne renseigne jamais n'est pas affichée.
+      const post = [...table.querySelectorAll('thead th')].findIndex(th => th.textContent.trim() === 'Poste');
+      if (post >= 0) {
+        const filled = [...table.querySelectorAll('tbody tr')].filter(row => row.cells.length > 1);
+        if (filled.every(row => row.cells[post]?.textContent.trim() === 'Non disponible')) {
+          table.querySelectorAll('thead th')[post].remove();
+          filled.forEach(row => row.cells[post].remove());
+          table.querySelectorAll('tbody td[colspan]').forEach(cell => { cell.colSpan = table.querySelectorAll('thead th').length; });
+        }
+      }
       table.classList.add('km-business-table');
       table.closest('.sheet')?.classList.add('km-business-register');
       const labels = [...table.querySelectorAll('thead th')].map(th => {

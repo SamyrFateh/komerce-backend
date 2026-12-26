@@ -2483,6 +2483,20 @@
       {
         "feature": "catalog",
         "category": "services",
+        "declared": "services/catalog-supplier-video.js",
+        "resolvedPath": "services/catalog-supplier-video.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
+        "declared": "services/catalog-demonstration.js",
+        "resolvedPath": "services/catalog-demonstration.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
         "declared": "services/catalog-visual-fr-human-review-write.js",
         "resolvedPath": "services/catalog-visual-fr-human-review-write.js",
         "status": "resolved-in-technical-graph"
@@ -3092,6 +3106,13 @@
       {
         "feature": "catalog",
         "category": "migrations",
+        "declared": "migrations/513_catalog_media_supplier_video.sql",
+        "resolvedPath": "migrations/513_catalog_media_supplier_video.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
         "declared": "migrations/107_product_variants_axis_display_name.sql",
         "resolvedPath": "migrations/107_product_variants_axis_display_name.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -3213,6 +3234,13 @@
         "category": "config",
         "declared": "config/import-profiles/komerce-test-dummyjson.v1.json",
         "resolvedPath": "config/import-profiles/komerce-test-dummyjson.v1.json",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "config",
+        "declared": "config/supplier-video-hosts.js",
+        "resolvedPath": "config/supplier-video-hosts.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -4697,6 +4725,27 @@
         "category": "tests",
         "declared": "tests/unit/catalog-visual-fr-human-review-write.test.js",
         "resolvedPath": "tests/unit/catalog-visual-fr-human-review-write.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/integration/catalog-supplier-video-postgres.test.js",
+        "resolvedPath": "tests/integration/catalog-supplier-video-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/catalog-supplier-video-route.test.js",
+        "resolvedPath": "tests/unit/catalog-supplier-video-route.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/catalog-demonstration-route.test.js",
+        "resolvedPath": "tests/unit/catalog-demonstration-route.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -42101,6 +42150,14 @@
       {
         "boutiqueManifest": "shared-cart-modal",
         "category": "js",
+        "declared": "../js/b-modal-video.js",
+        "resolvedPath": "public/boutique/js/b-modal-video.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "shared-cart-modal",
+        "category": "js",
         "declared": "../js/b-modal-product.js",
         "resolvedPath": "public/boutique/js/b-modal-product.js",
         "exists": true,
@@ -44052,6 +44109,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/catalog-supplier-video-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/catalog-product-detail.test.js",
                 "targetFile": "db.js"
               },
@@ -44463,10 +44524,6 @@
               },
               {
                 "sourceFileId": "public/boutique/js/b-modal-product-detail-bootstrap.js",
-                "targetFile": "public/boutique/js/b-utils.js"
-              },
-              {
-                "sourceFileId": "public/boutique/js/b-modal-product-detail-bootstrap.js",
                 "targetFile": "public/boutique/js/b-scroll-owner.js"
               },
               {
@@ -44807,12 +44864,20 @@
                 "targetFile": "public/boutique/js/b-modal-image-ux.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-modal-mobile-product.js",
+                "targetFile": "public/boutique/js/b-modal-video.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-modal-desktop-product.js",
                 "targetFile": "public/boutique/js/b-modal-product.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-modal-desktop-product.js",
                 "targetFile": "public/boutique/js/b-modal-image-ux.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-modal-desktop-product.js",
+                "targetFile": "public/boutique/js/b-modal-video.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-subcat.js",
@@ -49868,6 +49933,10 @@
               {
                 "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/admin-catalog-workspace.js"
+              },
+              {
+                "sourceFileId": "bootstrap/security.js",
+                "targetFile": "config/supplier-video-hosts.js"
               },
               {
                 "sourceFileId": "server.js",
@@ -61011,10 +61080,6 @@
               },
               {
                 "sourceFileId": "public/boutique/js/b-modal-nav.js",
-                "targetFile": "public/boutique/js/b-utils.js"
-              },
-              {
-                "sourceFileId": "public/boutique/js/b-modal-nav.js",
                 "targetFile": "public/boutique/js/b-scroll-owner.js"
               },
               {
@@ -61092,6 +61157,10 @@
               {
                 "sourceFileId": "public/boutique/tests/unit/group-side-cart.test.js",
                 "targetFile": "public/boutique/js/b-scroll-owner.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-modal-video.js",
+                "targetFile": "public/boutique/js/b-bus.js"
               },
               {
                 "sourceFileId": "public/boutique/tests/unit/b-modal-core.test.js",
@@ -62547,10 +62616,10 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2869
+        "filesObserved": 2875
       },
       "boutique": {
-        "filesObserved": 228,
+        "filesObserved": 229,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
@@ -67298,8 +67367,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 795,
-        "technicalNodesOwned": 795,
+        "technicalNodesTotal": 797,
+        "technicalNodesOwned": 797,
         "technicalOrphans": 0
       },
       "dash": {
@@ -67313,8 +67382,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 114,
-        "technicalNodesOwned": 114,
+        "technicalNodesTotal": 115,
+        "technicalNodesOwned": 115,
         "technicalOrphans": 0
       }
     },

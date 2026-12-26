@@ -38,19 +38,19 @@
 | `modal-cart-sku-guard.css` | 20 | components.css |
 | `modal-desktop-density.css` | 50 | components.css |
 | `modal-enriched-content.css` | 223 | components.css |
-| `modal-media.css` | 465 | components.css |
-| `modal-mobile-canonical.css` | 1008 | components.css |
+| `modal-media.css` | 500 | components.css |
+| `modal-mobile-canonical.css` | 925 | components.css |
 | `modal-mobile-suggestion-actions.css` | 68 | components.css |
 | `modal-product.css` | 1529 | components.css |
 | `modal-product-lot4-hybrid.css` | 656 | components.css |
 | `modal-product-polish.css` | 434 | components.css |
-| `modal-shell.css` | 1617 | components.css |
+| `modal-shell.css` | 1608 | components.css |
 | `modal-suggestion-card-polish.css` | 26 | components.css |
 | `modal-suggestion-filter.css` | 22 | components.css |
 | `notifications.css` | 71 | components.css |
 | `on-demand.css` | 67 | components.css |
 | `paypal.css` | 102 | components.css |
-| `product-image-loading.css` | 64 | components.css |
+| `product-image-loading.css` | 100 | components.css |
 | `products.css` | 1079 | components.css |
 | `reset.css` | 85 | base.css |
 | `responsive-desktop-matrix.css` | 145 | desktop.css |
@@ -68,11 +68,11 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=299
- 2. /boutique/css/dist/critical-home.css?v=8
- 3. /boutique/css/dist/components.css?v=724
- 4. /boutique/css/dist/components.css?v=724
- 5. /boutique/css/dist/desktop.css?v=163
+ 1. /boutique/css/dist/base.css?v=302
+ 2. /boutique/css/dist/critical-home.css?v=10
+ 3. /boutique/css/dist/components.css?v=736
+ 4. /boutique/css/dist/components.css?v=736
+ 5. /boutique/css/dist/desktop.css?v=165
 ```
 
 ## 3. Cartographie des sélecteurs critiques

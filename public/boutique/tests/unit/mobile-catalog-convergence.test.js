@@ -17,7 +17,7 @@ describe('mobile catalog convergence', () => {
     expect(css).toContain('var(--ocean-bg-08)');
     expect(css).toContain('var(--coral-focus-08)');
     expect(css).toMatch(/\.k-hero \.k-hero-inner \.k-hero-media\s*\{[^}]*border-radius:\s*0[^}]*background:\s*transparent[^}]*box-shadow:\s*none/s);
-    expect(css).toMatch(/\.k-shelf-rail\s*\{[^}]*background:\s*var\(--white\)[^}]*box-shadow:\s*none/s);
+    expect(css).toMatch(/\.k-shelf-rail\s*\{[^}]*background:\s*var\(--page-bg\)[^}]*box-shadow:\s*none/s);
   });
 
   test('ne réserve plus une bande artificielle pour la recherche fixe', () => {

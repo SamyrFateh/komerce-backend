@@ -79,10 +79,10 @@ test('marché refusé par le serveur : « Non disponible », jamais un zéro ; �
   await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
   await expect(page.locator('#main')).not.toContainText('0 exception(s)');
 });
-test('âge et poste : « Non disponible » (aucun lecteur serveur), aucune valeur de la maquette', async ({ page }) => {
+test('âge calculé depuis la date serveur ; colonne Poste retirée tant que le serveur ne la fournit pas', async ({ page }) => {
   await mountAction(page, { role: 'admin', markets: ['KM'], models });
-  await expect(page.locator('#main tbody tr').first()).toContainText('Non disponible');
-  await expect(page.locator('#main')).not.toContainText('4 j');
+  await expect(page.locator('#main tbody tr').first()).toContainText(/\d+ (h|j)/);
+  await expect(page.locator('#main thead')).not.toContainText('Poste');
 });
 
 const results = [];
@@ -146,7 +146,7 @@ test('registre Alertes : contenu et identité conservés en lecture mobile',asyn
   await page.setViewportSize({width:390,height:844});
   await mountAction(page,{role:'admin',markets:['KM'],models,writes});
   const table=page.locator('.km-business-register table');
-  await expect(table.locator('thead th')).toHaveCount(8);
+  await expect(table.locator('thead th')).toHaveCount(7);
   await expect(table.locator('tbody tr').first()).toHaveCSS('display','grid');
   await expect(table.locator('td[data-label="Motif"]')).toHaveText('Contrôle du colis');
   await expect(table.getByRole('button',{name:'Ouvrir le signal KSG-000001'})).toBeVisible();

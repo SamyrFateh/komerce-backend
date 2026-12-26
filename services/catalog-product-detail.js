@@ -18,6 +18,7 @@
 
 'use strict';
 
+const { publicVideo } = require('./catalog-supplier-video');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
 const detailSchema = require('../schemas/catalog/product-detail.v1.schema.json');
@@ -504,7 +505,7 @@ async function getProductDetail(dbClient, productId) {
       [productId]
     ),
     dbClient.query(
-      `SELECT brand, short_description, source, enrichment_version, reviewed
+      `SELECT brand, short_description, source, enrichment_version, reviewed, demonstration_url
          FROM product_content_profile
         WHERE product_id = $1`,
       [productId]
@@ -536,6 +537,7 @@ async function getProductDetail(dbClient, productId) {
     return null;
   const usingCanonicalMedia = canonicalMedia.length > 0;
   const media = usingCanonicalMedia ? canonicalMedia : buildMedia(product, variantRows);
+  const video = usingCanonicalMedia ? await publicVideo(dbClient, productId) : null;
 
   // Associations explicites SKU <-> média — seulement pertinentes quand le
   // média canonique est effectivement utilisé (les ids legacy ne
@@ -593,6 +595,9 @@ async function getProductDetail(dbClient, productId) {
       };
     })(),
     media,
+    ...(video ? { video } : {}),
+    // Repli : un lien choisi à la main, seulement quand aucune vidéo validée n'explique le produit.
+    ...(!video && profileRow?.demonstration_url ? { demonstration_url: profileRow.demonstration_url } : {}),
     option_axes: buildOptionAxes(variantRows),
     sellable_units: buildSellableUnits(product, skuRows, media, explicitSkuMediaMap),
     delivery_options: buildDeliveryOptions(product, transportRates),

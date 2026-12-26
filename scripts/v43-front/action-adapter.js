@@ -51,13 +51,19 @@
     }
     const scopes = scopesFor(caps);
     if (!scopes.length) return { denied: true, caps, data: {} };
-    const code = market || scopes[0];
+    // Vue Groupe : les alertes se traitent pays par pays ; on dit combien il y en a partout et on ouvre celui qui en a le plus.
+    let group = null;
+    if (market === 'ALL' && scopes.length > 1) {
+      group = await Promise.all(scopes.map(async c => { const w = await optional(fetchJson, AC + encodeURIComponent(c)); return { market: c, total: w?.scope?.market?.code === c && Number.isSafeInteger(w.pagination?.total) ? w.pagination.total : null }; }));
+      market = [...group].sort((a, b) => (b.total || 0) - (a.total || 0))[0].market;
+    }
+    const code = market && market !== 'ALL' ? market : scopes[0];
     if (!scopes.includes(code)) return { ...build({ caps, market: code }), caps, data: {} };
     const u = AC + encodeURIComponent(code);
     const filter = severity ? 'severity=' + encodeURIComponent(severity) : '';
     const [active, history] = await Promise.all([optional(fetchJson, u + (filter ? '?' + filter : '')), optional(fetchJson, u + '?status=resolved' + (filter ? '&' + filter : ''))]);
     const data = { active, history };
-    return { ...build({ caps, market: code, data }), caps, data, severity };
+    return { ...build({ caps, market: code, data }), caps, data, severity, group };
   }
   async function verifySignal(fetchJson, { market, ref, expected, role, actor, receiptVersion, snoozedUntil }) {
     try {

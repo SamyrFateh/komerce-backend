@@ -71,7 +71,8 @@ beforeAll(async () => {
       CREATE TABLE orders (
         id TEXT PRIMARY KEY,
         reference TEXT,
-        market_id TEXT,
+        market_id UUID,
+        simulation_scope TEXT,
         status TEXT
       );
       CREATE TABLE parcels (
@@ -130,7 +131,7 @@ beforeAll(async () => {
         confidence TEXT,
         meta JSONB NOT NULL DEFAULT '{}',
         expires_at TIMESTAMPTZ,
-        market_id TEXT,
+        market_id UUID,
         status TEXT NOT NULL DEFAULT 'open',
         snoozed_until TIMESTAMPTZ,
         resolved_at TIMESTAMPTZ,
@@ -156,7 +157,7 @@ afterAll(async () => {
 
 describe('F3 PostgreSQL — SLA escalation', () => {
   test('two workers cannot double-escalate the same overdue incident', async () => {
-    await seedParcel({ parcelId: 'p-concurrent', orderId: 'o-concurrent', marketId: 'market-a' });
+    await seedParcel({ parcelId: 'p-concurrent', orderId: 'o-concurrent', marketId: '00000000-0000-4000-8000-00000000000a' });
     const inc = await seedIncident({ id: 'inc-concurrent', parcel_id: 'p-concurrent', order_id: 'o-concurrent' });
 
     const c1 = await clientInSchema();
@@ -350,7 +351,7 @@ describe('S4 PostgreSQL — scan corrective -> preuve -> résolution', () => {
 
 describe('F3 PostgreSQL — upstream truth revalidation', () => {
   test('authoritative correction + predicate pass is required before resolution', async () => {
-    await seedParcel({ parcelId: 'p-upstream', orderId: 'o-upstream', marketId: 'market-a', orderStatus: 'pending' });
+    await seedParcel({ parcelId: 'p-upstream', orderId: 'o-upstream', marketId: '00000000-0000-4000-8000-00000000000a', orderStatus: 'pending' });
     const inc = await seedIncident({
       id: 'inc-upstream',
       incident_type: 'reconciliation_error',

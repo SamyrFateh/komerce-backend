@@ -33,6 +33,7 @@
 'use strict';
 
 const { FINDINGS, finding } = require('./pipeline-constants');
+const VIDEO_HOSTS = require('../../config/supplier-video-hosts');
 
 // ── 5. Détection vidéo (3 formes possibles, jamais représentable) ─────────
 
@@ -63,6 +64,21 @@ function detectVideoForms(p) {
     if (videoMedia.length > 0) forms.push('form3_media_array');
   }
   return { forms, videoItems, hasVideo: forms.length > 0 };
+}
+
+/**
+ * Vidéo lisible en boutique : adresse https sur un hôte prouvé, image de couverture https, statut fournisseur approuvé.
+ * @returns {{ video: {supplier_media_id: string|null, url: string, poster_url: string}|null, reason: string|null }}
+ */
+function qualifyVideo({ url, poster, status = 'approved', supplierMediaId = null } = {}) {
+  const read = (value) => { try { const u = new URL(String(value)); return u.protocol === 'https:' ? u : null; } catch { return null; } };
+  const source = read(url);
+  if (!source) return { video: null, reason: 'VIDEO_URL_MISSING_OR_NOT_HTTPS' };
+  if (!VIDEO_HOSTS.includes(source.host)) return { video: null, reason: 'VIDEO_HOST_NOT_ALLOWED' };
+  if (status !== 'approved') return { video: null, reason: 'VIDEO_NOT_APPROVED_BY_SUPPLIER' };
+  const cover = read(poster);
+  if (!cover) return { video: null, reason: 'VIDEO_POSTER_MISSING' };
+  return { video: { supplier_media_id: supplierMediaId == null ? null : String(supplierMediaId), url: source.href, poster_url: cover.href }, reason: null };
 }
 
 // ── 6. Galerie médias déterministe + déduplication des relations ──────────
@@ -145,5 +161,6 @@ function normalizeMedia(p, profile) {
 module.exports = {
   classifyUrlSyntactically,
   detectVideoForms,
+  qualifyVideo,
   normalizeMedia,
 };

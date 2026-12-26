@@ -9,7 +9,8 @@
     const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value));
     if (!match || typeof unit !== 'string' || !/^[A-Z]{3}$/.test(unit) || unit === 'XXX') return null;
     const digits = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: unit }).resolvedOptions().minimumFractionDigits;
-    const decimals = (match[3] || '').padEnd(digits, '0');
+    // Seuls des zéros sans valeur au-delà des décimales de la devise sont retirés (435000.0000 XAF → 435 000 XAF).
+    const decimals = (match[3] || '').replace(/0+$/, '').padEnd(digits, '0');
     return match[1] + integer.format(BigInt(match[2])) + (decimals ? ',' + decimals : '') + ' ' + unit;
   }
   // Counts are server facts, not monetary values or booleans. Keep zero

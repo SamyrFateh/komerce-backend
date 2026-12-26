@@ -417,7 +417,7 @@
 /* ── Premium desktop home — hero (rapatrié de b-home-premium-v1.js, Lot 3) ── */
 @media (min-width: 900px) {
   html.k-home-premium-v1 #k-hero-fixed-wrap {
-    background: var(--white);
+    background: var(--page-bg);
   }
 
   html.k-home-premium-v1 .k-hero-media {
