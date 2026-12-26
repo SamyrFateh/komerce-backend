@@ -8,7 +8,7 @@
  * @outputs       response_or_domain_result, side_effects
  * @depends       db.js, middleware/auth.js, services/documents/refund-receipt.js, services/g6-hub-recipe-closure.js, services/notification-service.js, services/order-fx-snapshot.js, services/order-status-machine.js, services/refund-service.js, services/stripe-refund-authority.js
  * @used-by       bootstrap/api-routes.js
- * @db-read       orders, recipients, refunds, refund_execution_intents, users, purchase_orders, purchase_lines, order_items, purchase_order_authorizations
+ * @db-read       orders, recipients, refunds, refund_execution_intents, users, purchase_orders, purchase_lines, order_items, purchase_order_authorizations, hub_purchase_allocations, hub_box_effective_placements
  * @db-write      order_status_history, orders
  * @db-write-via:refund-service      refunds
  * @db-write-via:stripe-refund-authority refund_execution_intents
@@ -22,7 +22,7 @@
 /**
  * KOMERCE — Annulation commande — v2.1 (source fix)
  *
- * POST /:id/cancel — annulation F1 ; commande ferme F2 hors plancher
+ * POST /:id/cancel — annulation libre avant achat ; ferme dès l'achat engagé, sauf exception direction avant emballage
  *
  * Auth : client (sa propre commande) ou admin (toute commande)
  * Body : { reason?: string }
@@ -33,7 +33,7 @@
  *   This file handles: access control, cutoff check, Stripe refund, SMS.
  *
  * Règles (business_rules) :
- *   CANCEL_FREE_WINDOW_HOURS — plancher de protection (au moins 24h)
+ *   CANCEL_FREE_WINDOW_HOURS — délai tant que rien n'est acheté (au moins 24h)
  *   CANCEL_CUTOFF_STATUS     — coupure, jamais au-delà de shipped
  *   Doctrine annulation v1.1 A-2 : aucun barème partiel automatique F2.
  */
@@ -101,6 +101,11 @@ router.post('/:id/cancel', authenticate, validate(orders.cancelOrder), async (re
                       AND pl.cancelled_at IS NULL
                   ))
               ) AS has_committed_purchase,
+              EXISTS (
+                SELECT 1 FROM hub_box_effective_placements p
+                  JOIN hub_purchase_allocations a ON a.id = p.allocation_id
+                 WHERE a.order_id = o.id
+              ) AS has_packed_item,
               u.phone       AS user_phone,
               u.full_name   AS user_full_name,
               u.phone_payer,
@@ -189,14 +194,31 @@ router.post('/:id/cancel', authenticate, validate(orders.cancelOrder), async (re
     const hoursSincePaid = (Date.now() - new Date(paidAt || NaN).getTime()) / (1000 * 60 * 60);
     const inFreeWindow = Number.isFinite(hoursSincePaid) && hoursSincePaid >= 0 &&
       hoursSincePaid <= freeWindowHours;
-    const firm = currentIdx >= STATUS_ORDER.indexOf('ordered') || order.has_committed_purchase === true;
-    if (firm && !inFreeWindow) {
-      await client.query('ROLLBACK');
-      return res.status(409).json({
-        error: 'Commande ferme — contactez le service client pour demander une annulation.',
-        code: 'CANCEL_REQUEST_REQUIRED',
-        current_status: order.status,
-      });
+    // Décision propriétaire du 26/12/2026 : dès que l'achat fournisseur est engagé, le client n'annule plus,
+    // même dans les 24 h. « ordered » suit le paiement, il ne prouve pas l'achat : la PO engagée fait foi.
+    const purchased = order.has_committed_purchase === true;
+    const firm = purchased || (currentIdx >= STATUS_ORDER.indexOf('ordered') && !inFreeWindow);
+    if (firm) {
+      // Exception : la direction, avec un motif, tant qu'aucun article n'est rangé en KomBox.
+      // La pièce ira au bac jaune du Hub, pour retour fournisseur ou reprise.
+      const exceptional = isAdmin && String(reason || '').trim().length >= 8;
+      if (!exceptional) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: purchased
+            ? 'Votre article est déjà acheté chez le fournisseur. Pour une demande exceptionnelle, contactez le service client.'
+            : 'Commande ferme — contactez le service client pour demander une annulation.',
+          code: 'CANCEL_REQUEST_REQUIRED',
+          current_status: order.status,
+        });
+      }
+      if (order.has_packed_item === true) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'Un article est déjà emballé en KomBox : l’annulation n’est plus possible.',
+          code: 'CANCEL_ALREADY_PACKED', current_status: order.status,
+        });
+      }
     }
 
     // ── 5. Calculer le remboursement F1 (partie cash/stripe) ────────────────────

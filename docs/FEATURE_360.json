@@ -29812,7 +29812,10 @@
           "statement": "la recette guidée lit d’une commande des comptes et des étapes seulement, sans client ni montant, sous la règle de lecture existante ; le transitaire ne lit que ce qui lui a été remis ; tout refus répond « introuvable »",
           "test": "tests/unit/guided-journey-facts-service.test.js"
         },
-        "annulation libre et 100% avant ordered (plancher 24h) ; commande ferme des ordered — demande wallet-only ensuite (DOCTRINE_ANNULATION)",
+        {
+          "statement": "annulation libre et 100% avant l’achat fournisseur engagé ; ensuite commande ferme, même dans les 24 h, sauf exception motivée de la direction avant rangement en KomBox (DOCTRINE_ANNULATION v1.2)",
+          "test": "tests/unit/orders-cancel-route.test.js"
+        },
         "le badge Remboursable/Ferme du suivi EST le contrat : il ne dit jamais autre chose que ce que le code fait",
         {
           "statement": "orders.total_kmf (numeric depuis la migration 213) reste décodée en number côté JS, jamais en string — sans quoi toute arithmétique bare sur ce champ deviendrait une concaténation de chaînes",
