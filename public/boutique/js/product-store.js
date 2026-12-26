@@ -15,7 +15,7 @@
  */
 'use strict';
 
-import { getDbKeysForCategory, matchesSubcategory, normalizeCategoryKey } from './shop-schema.js';
+import { getDbKeysForCategory, matchesSubcategory, normalizeCategoryKey, setPromoAvailability } from './shop-schema.js';
 
 const CACHE_KEY = 'komerce_products_cache';
 let productCache = [];
@@ -80,6 +80,7 @@ export function normalizeProduct(product) {
 
 export function setProducts(products) {
   productCache = products.map(normalizeProduct);
+  setPromoAvailability(productCache.some((product) => (product.promo_pct || 0) > 0));
   return productCache;
 }
 

@@ -38,21 +38,18 @@
      Ne jamais remettre en inline, ne jamais ajouter defer/async, ne jamais
      déplacer après les <link rel=stylesheet>. Cf. js/anti-fouc.js. -->
 <script src="/boutique/js/anti-fouc.js"></script>
-<link rel="stylesheet" href="/boutique/css/dist/base.css?v=287">
-<link rel="stylesheet" href="/boutique/css/dist/critical-home.css?v=5">
-<link id="k-components-preload" rel="preload" href="/boutique/css/dist/components.css?v=695" as="style">
-<noscript><link rel="stylesheet" href="/boutique/css/dist/components.css?v=695"></noscript>
+<link rel="stylesheet" href="/boutique/css/dist/base.css?v=290">
+<link rel="stylesheet" href="/boutique/css/dist/critical-home.css?v=7">
+<link id="k-components-preload" rel="preload" href="/boutique/css/dist/components.css?v=699" as="style">
+<noscript><link rel="stylesheet" href="/boutique/css/dist/components.css?v=699"></noscript>
 <script src="/boutique/js/preload-css-swap.js"></script>
-<link rel="stylesheet" href="/boutique/css/dist/desktop.css?v=159">
+<link rel="stylesheet" href="/boutique/css/dist/desktop.css?v=161">
 <!-- event.css RETIRÉ (2026-07) : ce bundle ne contenait QUE tokens.css, déjà
      embarqué dans base.css. Il était chargé en DERNIER, donc prioritaire en
      cascade, alors que deploy-css.js ne le régénérait jamais (absent de
      BUNDLES dans scripts/css-bundles.js). Vérifié : tout changement de token
      dans tokens.css était silencieusement réimposé à son ancienne valeur par
      ce fichier. Aucune page /event/* n'existe dans le repo ni dans les routes. -->
-
-<!-- Précharge Stripe sans bloquer le parsing ; le checkout gère délai et repli. -->
-<script src="https://js.stripe.com/v3/" defer data-k-stripe-sdk></script>
 
 <!-- v11: inline mobile CSS removed — all styles in boutique.css -->
 </head>
@@ -119,8 +116,8 @@
     </a>
     <div class="k-search" id="k-search">
       <svg class="k-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
-      <input type="search" id="k-search-input" placeholder="Rechercher un produit..." autocomplete="off">
-      <div class="k-search-dropdown" id="k-search-dropdown"></div>
+      <input type="search" id="k-search-input" placeholder="Rechercher un produit..." autocomplete="off" aria-controls="k-search-dropdown">
+      <div class="k-search-dropdown" id="k-search-dropdown" role="listbox" aria-label="Résultats de recherche"></div>
     </div>
     <div class="k-header-actions">
       <button class="k-header-nav-btn k-header-nav-btn--group" data-tab="komerce" aria-label="Mon Komerce" id="k-header-komerce-btn">

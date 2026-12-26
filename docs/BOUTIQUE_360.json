@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-25T16:35:23.314Z",
+  "generatedAt": "2026-12-25T23:53:30.331Z",
   "summary": {
-    "modules": 107,
-    "withHeader": 107,
+    "modules": 109,
+    "withHeader": 109,
     "events": 27,
     "declaredActive": 44,
     "declaredDead": 9,
@@ -444,6 +444,7 @@
         "b-pager",
         "b-modal",
         "shop-schema",
+        "catalog-search",
         "render-product-card",
         "render-home-sections",
         "home-controller",
@@ -1055,6 +1056,7 @@
         "product-store",
         "b-modal-suggestions",
         "b-modal-nav",
+        "catalog-visible-order",
         "b-modal-cart"
       ],
       "bodyClasses": [
@@ -1295,7 +1297,8 @@
       "listens": [],
       "imports": [
         "b-bus",
-        "b-store"
+        "b-store",
+        "catalog-visible-order"
       ],
       "bodyClasses": [],
       "emitCalls": [
@@ -2557,6 +2560,42 @@
       "imports": [
         "b-cart",
         "cart-product-summary"
+      ],
+      "bodyClasses": [],
+      "emitCalls": []
+    },
+    {
+      "file": "public/boutique/js/catalog-search.js",
+      "id": "catalog-search",
+      "hasHeader": true,
+      "role": "catalog-search",
+      "domain": "catalog",
+      "layer": "domain-helper",
+      "criticality": null,
+      "doctrine": [],
+      "depends": [],
+      "usedBy": [],
+      "emits": [],
+      "listens": [],
+      "imports": [],
+      "bodyClasses": [],
+      "emitCalls": []
+    },
+    {
+      "file": "public/boutique/js/catalog-visible-order.js",
+      "id": "catalog-visible-order",
+      "hasHeader": true,
+      "role": "catalog-visible-order",
+      "domain": "catalog",
+      "layer": "domain-helper",
+      "criticality": null,
+      "doctrine": [],
+      "depends": [],
+      "usedBy": [],
+      "emits": [],
+      "listens": [],
+      "imports": [
+        "b-store"
       ],
       "bodyClasses": [],
       "emitCalls": []

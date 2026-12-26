@@ -487,13 +487,13 @@
 
   .k-cat-cutout .k-chip-label,
   .k-cat-cutout.active .k-chip-label {
-    max-width: 54px;
+    max-width: 74px;
     z-index: 2;
     margin-top: 1px;
     padding: 0 2px 2px;
     background: var(--white);
     color: var(--catalog-nav-muted);
-    font-size: 9.5px;
+    font-size: 12px;
     font-weight: 620;
     line-height: 1.15;
     letter-spacing: -.01em;

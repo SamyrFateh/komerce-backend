@@ -13,18 +13,18 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 900,
+    "scannedCodeFiles": 902,
     "filesWithFullHeaders": 823,
-    "filesWithLiteHeaders": 77,
-    "filesWithAnyHeaders": 900,
+    "filesWithLiteHeaders": 79,
+    "filesWithAnyHeaders": 902,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2560,
-    "edges": 12355,
+    "graphNodes": 2563,
+    "edges": 12363,
     "dbTables": 291,
     "doctrines": 924,
-    "impactAreas": 216,
+    "impactAreas": 217,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
     "multiWriterTables": 112
@@ -36,7 +36,7 @@
     "auth": 15,
     "market-delegation": 49,
     "platform-ops": 2,
-    "catalog": 141,
+    "catalog": 143,
     "admin-dashboard": 39,
     "decision-signals": 14,
     "market": 10,
@@ -105,7 +105,7 @@
     "state": 1,
     "util": 32,
     "frontend": 1,
-    "domain-helper": 1,
+    "domain-helper": 3,
     "adapter": 6,
     "ui-runtime": 2,
     "controller": 1,
@@ -132,7 +132,7 @@
     "critical": 134,
     "medium": 164,
     "high": 513,
-    "low": 87,
+    "low": 89,
     "unknown": 2
   },
   "nodes": [
@@ -4910,6 +4910,58 @@
       ],
       "impactAreas": [],
       "version": null
+    },
+    {
+      "id": "public/boutique/js/catalog-search.js",
+      "file": "public/boutique/js/catalog-search.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "catalog-search",
+      "domain": "catalog",
+      "layer": "domain-helper",
+      "criticality": "low",
+      "owner": "public/boutique/js/b-catalog.js",
+      "purpose": "recherche tolérante (accents, pluriel, début de mot, référence) et ordre stable du catalogue",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "catalog",
+        "search"
+      ],
+      "version": "2026-12"
+    },
+    {
+      "id": "public/boutique/js/catalog-visible-order.js",
+      "file": "public/boutique/js/catalog-visible-order.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "catalog-visible-order",
+      "domain": "catalog",
+      "layer": "domain-helper",
+      "criticality": "low",
+      "owner": "public/boutique/js/b-modal-nav.js",
+      "purpose": "donner à la fiche produit l'ordre des cartes réellement affichées",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "modal",
+        "catalog"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "public/boutique/js/checkout-desktop-style.js",
@@ -10247,7 +10299,9 @@
         "bootstrap/api-routes.js"
       ],
       "dbRead": [
-        "markets"
+        "markets",
+        "hub_piece_results",
+        "hub_scan_stations"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -45316,6 +45370,16 @@
       "table": "parcel_events"
     },
     {
+      "id": "db:hub_piece_results",
+      "type": "db-table",
+      "table": "hub_piece_results"
+    },
+    {
+      "id": "db:hub_scan_stations",
+      "type": "db-table",
+      "table": "hub_scan_stations"
+    },
+    {
       "id": "db:supplier_oauth_connections",
       "type": "db-table",
       "table": "supplier_oauth_connections"
@@ -45906,19 +45970,9 @@
       "table": "order_delivery_waves"
     },
     {
-      "id": "db:hub_scan_stations",
-      "type": "db-table",
-      "table": "hub_scan_stations"
-    },
-    {
       "id": "db:hub_station_parcels",
       "type": "db-table",
       "table": "hub_station_parcels"
-    },
-    {
-      "id": "db:hub_piece_results",
-      "type": "db-table",
-      "table": "hub_piece_results"
     },
     {
       "id": "db:hub_station_settings",
@@ -51339,6 +51393,11 @@
       "id": "impact:boutique-home",
       "type": "impact-area",
       "area": "boutique-home"
+    },
+    {
+      "id": "impact:search",
+      "type": "impact-area",
+      "area": "search"
     },
     {
       "id": "impact:home-navigation",
@@ -61382,6 +61441,42 @@
       "label": "feature_first_public_boundary"
     },
     {
+      "from": "public/boutique/js/catalog-search.js",
+      "to": "public/boutique/js/b-catalog.js",
+      "type": "owned-by",
+      "label": "public/boutique/js/b-catalog.js"
+    },
+    {
+      "from": "public/boutique/js/catalog-search.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "public/boutique/js/catalog-search.js",
+      "to": "impact:search",
+      "type": "impact",
+      "label": "search"
+    },
+    {
+      "from": "public/boutique/js/catalog-visible-order.js",
+      "to": "public/boutique/js/b-modal-nav.js",
+      "type": "owned-by",
+      "label": "public/boutique/js/b-modal-nav.js"
+    },
+    {
+      "from": "public/boutique/js/catalog-visible-order.js",
+      "to": "impact:modal",
+      "type": "impact",
+      "label": "modal"
+    },
+    {
+      "from": "public/boutique/js/catalog-visible-order.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
       "from": "public/boutique/js/checkout-desktop-style.js",
       "to": "public/boutique/js/b-checkout.js",
       "type": "owned-by",
@@ -69761,6 +69856,18 @@
       "to": "db:markets",
       "type": "db-read",
       "label": "markets"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "db:hub_piece_results",
+      "type": "db-read",
+      "label": "hub_piece_results"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "db:hub_scan_stations",
+      "type": "db-read",
+      "label": "hub_scan_stations"
     },
     {
       "from": "routes/hub-station.js",
@@ -130186,6 +130293,7 @@
         "public/boutique/js/b-greeting.js",
         "public/boutique/js/b-home-premium-v1.js",
         "public/boutique/js/card-config.js",
+        "public/boutique/js/catalog-search.js",
         "public/boutique/js/render/render-categories.js",
         "public/boutique/js/render/render-product-card.js",
         "public/boutique/js/taxonomy-no-hardcode.test.js",
@@ -130233,6 +130341,7 @@
         "public/boutique/js/b-utils.js",
         "public/boutique/js/boutique.js",
         "public/boutique/js/card-config.js",
+        "public/boutique/js/catalog-search.js",
         "public/boutique/js/controllers/home-controller.js",
         "public/boutique/js/product-store.js",
         "public/boutique/js/render/render-categories.js",
@@ -131220,7 +131329,9 @@
       "purpose": "supports public/boutique/js/b-modal-core.js",
       "directDependsOn": [],
       "directUsedBy": [],
-      "ownedFiles": [],
+      "ownedFiles": [
+        "public/boutique/js/catalog-visible-order.js"
+      ],
       "dbRead": [],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -131232,7 +131343,8 @@
         "impact:boutique",
         "public/boutique/js/b-bus.js",
         "public/boutique/js/b-modal-core.js",
-        "public/boutique/js/b-store.js"
+        "public/boutique/js/b-store.js",
+        "public/boutique/js/catalog-visible-order.js"
       ]
     },
     "public/boutique/js/b-modal-product-detail-bootstrap.js": {
@@ -133002,6 +133114,54 @@
         "public/boutique/js/b-cart.js",
         "public/boutique/js/b-modal-suggestions.js",
         "public/boutique/js/cart-product-summary.js"
+      ]
+    },
+    "public/boutique/js/catalog-search.js": {
+      "role": "catalog-search",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "public/boutique/js/b-catalog.js",
+      "purpose": "recherche tolérante (accents, pluriel, début de mot, référence) et ordre stable du catalogue",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "catalog",
+        "search"
+      ],
+      "mustCheck": [
+        "impact:catalog",
+        "impact:search",
+        "public/boutique/js/b-catalog.js"
+      ]
+    },
+    "public/boutique/js/catalog-visible-order.js": {
+      "role": "catalog-visible-order",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "public/boutique/js/b-modal-nav.js",
+      "purpose": "donner à la fiche produit l'ordre des cartes réellement affichées",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "modal",
+        "catalog"
+      ],
+      "mustCheck": [
+        "impact:catalog",
+        "impact:modal",
+        "public/boutique/js/b-modal-nav.js"
       ]
     },
     "public/boutique/js/checkout-desktop-style.js": {
@@ -138570,7 +138730,9 @@
       ],
       "ownedFiles": [],
       "dbRead": [
-        "markets"
+        "markets",
+        "hub_piece_results",
+        "hub_scan_stations"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -138583,6 +138745,8 @@
       ],
       "mustCheck": [
         "bootstrap/api-routes.js",
+        "db:hub_piece_results",
+        "db:hub_scan_stations",
         "db:markets",
         "doctrine:server_derived_market_scope ; kanban_projection_only",
         "impact:dashboard",

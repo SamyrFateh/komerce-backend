@@ -99,18 +99,43 @@ function _projectKmf(amountKmf, targetCurrency) {
   return (amountKmf / kmfRate) * targetRate;
 }
 
-/* ── IMAGE CLOUDINARY ───────────────────────────────────── */
+/* ── PHOTOS : VERSION RÉDUITE CHEZ L'HÉBERGEUR ───────────── */
+
+const ALICDN_SIZES = [80, 120, 220, 350, 480, 640, 960];
+
+/** Un réducteur par hébergeur connu ; un hébergeur inconnu garde son URL. */
+const IMAGE_RESIZERS = [
+  { host: /(^|\.)res\.cloudinary\.com$/, resize: (url, w) => (url.includes('f_auto') ? url
+    : url.replace('/upload/', '/upload/f_auto,q_auto' + (w ? ',w_' + w : '') + '/')) },
+  { host: /(^|\.)cjdropshipping\.com$/, resize: (url, w) =>
+    url + '?x-oss-process=image/resize,w_' + (w || 800) + '/format,webp/quality,q_75' },
+  { host: /^ik\.imagekit\.io$/, resize: (url, w) => url + '?tr=w-' + (w || 800) + ',q-75' },
+  { host: /(^|\.)alicdn\.com$/, resize: (url, w) => {
+    if (!/\/kf\/[^/]+\.(jpe?g|png)$/i.test(url)) return url;
+    const size = ALICDN_SIZES.find(candidate => candidate >= (w || 800)) || 960;
+    return url + '_' + size + 'x' + size + 'q75.jpg_.webp';
+  } },
+];
 
 /**
- * Optimise une URL Cloudinary avec f_auto/q_auto et largeur optionnelle.
- * @param {string} url - URL image (Cloudinary ou autre)
+ * Demande à l'hébergeur une photo à la taille affichée.
+ * @param {string} url - URL image
  * @param {number} [w]  - Largeur cible en pixels
- * @returns {string} URL optimisée
+ * @returns {string} URL réduite, ou l'URL d'origine si l'hébergeur ne sait pas réduire
  */
 export function optimizeImgUrl(url, w) {
-  if (!url || url.indexOf('res.cloudinary.com') === -1) return url;
-  if (url.indexOf('f_auto') !== -1) return url;
-  return url.replace('/upload/', '/upload/f_auto,q_auto' + (w ? ',w_' + w : '') + '/');
+  const match = /^https?:\/\/([^/?#]+)[^?#]*$/i.exec(url || '');
+  if (!match || /\.(gif|svg)$/i.test(url)) return url;
+  const provider = IMAGE_RESIZERS.find(({ host }) => host.test(match[1].toLowerCase()));
+  return provider ? provider.resize(url, w) : url;
+}
+
+/** URL d'origine d'une photo réduite chez un fournisseur, sinon null. */
+function _originalImageUrl(src) {
+  const original = String(src || '')
+    .replace(/\?(x-oss-process|tr)=.*$/, '')
+    .replace(/_\d+x\d+q75\.jpg_\.webp$/, '');
+  return original && original !== src ? original : null;
 }
 
 /**
@@ -230,7 +255,7 @@ export function fmtPrice(kmf) {
 
 /**
  * Fallback image universel — data URI inline, ne dépend d'aucun fichier serveur.
- * Affiche un carré sable neutre avec une icône 📦 centrée.
+ * Affiche un visuel neutre « Photo à venir ».
  *
  * Pourquoi data URI plutôt que /images/placeholder-product.svg :
  *   · Cloudinary peut renvoyer HTTP 200 avec sa propre image d'erreur
@@ -242,9 +267,12 @@ export function fmtPrice(kmf) {
 export const PRODUCT_IMAGE_FALLBACK_URL = (() => {
   const svg = [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">',
-    '<rect width="64" height="64" rx="10" fill="#f5f0e8"/>',
-    '<text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle"',
-    ' font-size="26" font-family="system-ui,sans-serif">📦</text>',
+    '<rect width="64" height="64" fill="#f3f6e6"/>',
+    '<g fill="none" stroke="#2a7a3e" stroke-width="2" stroke-linejoin="round" opacity=".55">',
+    '<rect x="19" y="17" width="26" height="20" rx="3"/><circle cx="27" cy="24" r="2.5"/>',
+    '<path d="m20 35 8-7 5 4 4-4 8 7"/></g>',
+    '<text x="32" y="48" text-anchor="middle" font-size="5" fill="#33503c"',
+    ' font-family="system-ui,sans-serif">Photo à venir</text>',
     '</svg>',
   ].join('');
   return 'data:image/svg+xml,' + encodeURIComponent(svg);
@@ -256,12 +284,34 @@ export const PRODUCT_IMAGE_FALLBACK_URL = (() => {
  */
 export function applyProductImageFallback(image) {
   if (!image || image.dataset?.kFallbackApplied === '1') return false;
+  // Version réduite refusée par l'hébergeur : retenter une fois l'original.
+  const original = image.dataset.kOriginalTried === '1' ? null : _originalImageUrl(image.src);
+  if (original) {
+    image.dataset.kOriginalTried = '1';
+    image.src = original;
+    return true;
+  }
   image.dataset.kFallbackApplied = '1';
   image.removeAttribute('srcset');
   image.alt = '';
   image.classList.add('is-image-fallback');
   image.src = PRODUCT_IMAGE_FALLBACK_URL;
   return true;
+}
+
+/**
+ * Marqueur HTML : en cas d'échec, retire l'image et pose `is-img-error` sur son
+ * conteneur, dont le CSS révèle le pictogramme de repli.
+ * @param {string} [hostSelector] - conteneur à marquer
+ */
+export function imageRemoveOnErrorAttr(hostSelector) {
+  return 'data-k-remove-on-error="' + (hostSelector || '') + '"';
+}
+
+function _removeFailedImage(image) {
+  const hostSelector = image.dataset.kRemoveOnError;
+  if (hostSelector) image.closest(hostSelector)?.classList.add('is-img-error');
+  image.remove();
 }
 
 /**
@@ -299,11 +349,14 @@ function _installProductImageFallbackDelegation() {
   root.dataset.kProductImageFallbackBound = '1';
 
   document.addEventListener('error', (event) => {
-    if (_isManagedProductImage(event.target)) applyProductImageFallback(event.target);
+    if (event.target?.dataset?.kRemoveOnError !== undefined) _removeFailedImage(event.target);
+    else if (_isManagedProductImage(event.target)) applyProductImageFallback(event.target);
   }, true);
 
   document.addEventListener('load', (event) => {
-    if (_isManagedProductImage(event.target)) _validateProductImage(event.target);
+    const image = event.target;
+    if (image?.dataset?.kRemoveOnError !== undefined && image.naturalWidth < MIN_DIM) _removeFailedImage(image);
+    else if (_isManagedProductImage(image)) _validateProductImage(image);
   }, true);
 }
 

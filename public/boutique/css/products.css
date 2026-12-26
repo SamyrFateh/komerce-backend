@@ -8,7 +8,8 @@
 .k-grid,
 .k-sec-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* Deux cartes sur téléphone, trois dès que chacune garde 220 px. */
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr));
   gap: 8px;
   padding: 4px 12px 12px;
 }
@@ -38,6 +39,7 @@
 
 /* ── CARTE ───────────────────────────────────────────────────── */
 .k-card {
+  container: product-card / inline-size;
   background: var(--sand);
   border-radius: 14px;
   border: 1px solid var(--border);
@@ -120,17 +122,17 @@
 /* Bouton favori */
 .k-card-fav {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 34px;
-  height: 34px;
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
   background: var(--surface-sand-94);
   border: none;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 17px;
   color: var(--ocean-dark);
   box-shadow: var(--elev-1);
   transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .2s var(--ease);
@@ -161,10 +163,10 @@
    css/modal-product-polish.css) plutôt que le glyphe plat sans fond. */
 .k-card-add {
   position: absolute;
-  bottom: 7px;
-  right: 7px;
-  width: 32px;
-  height: 32px;
+  bottom: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
   background: var(--action-commerce);
   border-radius: 50%;
   box-shadow: var(--action-commerce-shadow);
@@ -192,10 +194,6 @@
   align-items: center;
   justify-content: center;
 }
-/* G-07 — zone tactile 44×44 sans changer le visuel 30×30 (favori : 34×34) */
-.k-card-add-trigger { position: relative; }
-.k-card-add-trigger::after { content: ''; position: absolute; inset: -7px; }
-.k-card-fav::after { content: ''; position: absolute; inset: -5px; }
 .k-card-add:active {
   transform: scale(.90);
   background: var(--action-commerce-hover);
@@ -212,20 +210,20 @@
 /* État "dans le panier" : stepper inline, pilule verte pleine */
 .k-card-add.in-cart {
   width: auto;
-  min-width: 68px;
-  max-width: 86px;
-  height: 32px;
+  min-width: 108px;
+  max-width: 108px;
+  height: 44px;
   padding: 0;
   background: var(--state-positive);
-  border: 1px solid var(--state-positive);
+  border: 0;
   border-radius: 999px;
   box-shadow: 0 3px 9px rgba(42,122,62,.20);
   display: flex;
   align-items: center;
   justify-content: space-between;
   animation: cartAddPulse .35s cubic-bezier(.34,1.56,.64,1);
-  right: 7px;
-  bottom: 7px;
+  right: 6px;
+  bottom: 6px;
 }
 
 @keyframes cartAddPulse {
@@ -236,7 +234,7 @@
 
 .k-card-add.in-cart .k-add-minus,
 .k-card-add.in-cart .k-add-plus-ic {
-  flex: 0 0 26px;
+  flex: 0 0 44px;
   height: 100%;
   display: flex;
   align-items: center;
@@ -332,7 +330,7 @@
 /* Glyphe "+" du bouton .k-card-add — encre sombre sur jaune commerce
    (cf. harmonisation ci-dessus, plus de fond transparent). */
 .k-card-add-plus {
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 900;
   color: var(--text);
   line-height: 1;
@@ -342,7 +340,7 @@
 .k-add-minus,
 .k-add-plus-ic {
   color: var(--white);
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
   width: 22px;
   height: 22px;
@@ -358,7 +356,7 @@
 
 .k-add-qty {
   color: var(--white);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
   min-width: 16px;
   text-align: center;
@@ -409,7 +407,7 @@
 .k-card-desc {
   font-family: var(--font);
   font-size: 12px;
-  color: var(--text-light);
+  color: var(--text-muted);
   line-height: 1.28;
   margin-top: 4px;
   display: -webkit-box;
@@ -676,12 +674,13 @@
 /* Grille 2 colonnes dans chaque page */
 #k-grid.k-grid-cat-pager:not(.k-grid-flat-subcat) > .k-cat-section > .k-sec-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr));
   gap: 8px;
   width: 100%;
   box-sizing: border-box;
   padding: 4px 0 12px;
 }
+
 
 /* ══════════════════════════════════════════════════════════════
    DESKTOP PREMIUM — cartes produits
@@ -1011,11 +1010,6 @@
    Le prix reste entièrement lisible à gauche du compteur, et un doigt posé
    à son bord n'ouvre plus la fiche produit. */
 @media (max-width: 899px) {
-  .k-card-add.in-cart {
-    min-width: 66px;
-    max-width: 66px;
-  }
-
   /* Sous les boutons − et + : la marge protège, elle ne capte jamais leur appui. */
   .k-card-add.in-cart::before {
     content: '';
@@ -1024,11 +1018,20 @@
     inset: -7px;
   }
 
-  .k-card-bottom:has(> .k-card-add.in-cart) {
-    padding-right: 72px;
+  /* Le compteur occupe la ligne du bas : l'ancien prix lui laisse la place. */
+  .k-card-bottom:has(> .k-card-add.in-cart) .k-card-old-price {
+    display: none;
   }
+}
 
-  .k-card-bottom:has(> .k-card-add.in-cart) .k-card-price {
-    font-size: clamp(12px, 3.6vw, 17px);
+/* Carte très étroite : le compteur prend toute la ligne des euros. */
+@container product-card (max-width: 150px) {
+  .k-card-bottom:has(> .k-card-add.in-cart) .k-card-price-eur {
+    display: none;
   }
+}
+
+/* Téléphone couché : le rail indique déjà le rayon, la hauteur revient aux produits. */
+@media (max-width: 899px) and (orientation: landscape) and (max-height: 500px) {
+  .k-grid-cat-pager > .k-cat-section > .k-sec-header { display: none; }
 }

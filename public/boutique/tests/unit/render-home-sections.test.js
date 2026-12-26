@@ -10,7 +10,7 @@
  * tests/unit/render-home-sections.test.js
  * Source: js/render/render-home-sections.js (2026-06)
  * Export réel unique : renderHomeSections({ items, allProducts, isMobile,
- * renderCard, normalizeCategory, shuffle }) — signature objet, PAS positionnelle.
+ * renderCard, normalizeCategory, arrange }) — signature objet, PAS positionnelle.
  *
  * Dépendances réelles : shop-schema.js (getSectionOrder, getCategorySectionEmoji,
  * getSubcategories), product-store.js (getPromoProducts, partitionProductsByCategory
@@ -25,7 +25,7 @@ const { state } = require('../../js/b-store.js');
 describe('render-home-sections', () => {
   const renderCard = (p) => `<div class="stub-card">${p.name}</div>`;
   const normalizeCategory = (c) => c;
-  const noShuffle = (arr) => arr; // shuffle déterministe pour les tests
+  const keepOrder = (arr) => arr; // ordre inchangé pour les tests
 
   const products = [
     { id: 1, name: 'Robe', category: 'Mode', price_kmf: 1000, is_available: true },
@@ -46,13 +46,13 @@ describe('render-home-sections', () => {
     });
 
     it('retourne une string HTML non vide', () => {
-      const html = renderHomeSections({ items, allProducts: items, isMobile: true, renderCard, normalizeCategory, shuffle: noShuffle });
+      const html = renderHomeSections({ items, allProducts: items, isMobile: true, renderCard, normalizeCategory, arrange: keepOrder });
       expect(typeof html).toBe('string');
       expect(html.length).toBeGreaterThan(0);
     });
 
     it('contient une section "Tout" en premier avec tous les items', () => {
-      const html = renderHomeSections({ items, allProducts: items, isMobile: true, renderCard, normalizeCategory, shuffle: noShuffle });
+      const html = renderHomeSections({ items, allProducts: items, isMobile: true, renderCard, normalizeCategory, arrange: keepOrder });
       expect(html).toContain('data-cat="all"');
       expect(html).toContain('Tout');
       expect(html).toContain('k-sec-header-cutout');
@@ -60,19 +60,19 @@ describe('render-home-sections', () => {
     });
 
     it('inclut une section Soldes basée sur getPromoProducts (produit 3 a promo_pct=30)', () => {
-      const html = renderHomeSections({ items, allProducts: items, isMobile: true, renderCard, normalizeCategory, shuffle: noShuffle });
+      const html = renderHomeSections({ items, allProducts: items, isMobile: true, renderCard, normalizeCategory, arrange: keepOrder });
       expect(html).toContain('data-cat="Soldes"');
       expect(html).toContain('Robe en promo');
       expect(html).toContain('cat-soldes-badge-v2.svg');
     });
 
     it('items vides → pas de crash, retourne quand même les sections (vides)', () => {
-      expect(() => renderHomeSections({ items: [], allProducts: [], isMobile: true, renderCard, normalizeCategory, shuffle: noShuffle })).not.toThrow();
+      expect(() => renderHomeSections({ items: [], allProducts: [], isMobile: true, renderCard, normalizeCategory, arrange: keepOrder })).not.toThrow();
     });
 
     it('catégorie sans produit → bloc data-empty="1" avec message "Bientôt disponible"', () => {
       // products n'a aucun produit en catégorie "Enfant" (présente dans shop-schema fallback)
-      const html = renderHomeSections({ items, allProducts: items, isMobile: true, renderCard, normalizeCategory, shuffle: noShuffle });
+      const html = renderHomeSections({ items, allProducts: items, isMobile: true, renderCard, normalizeCategory, arrange: keepOrder });
       expect(html).toContain('data-empty="1"');
       expect(html).toContain('Bientôt disponible');
     });

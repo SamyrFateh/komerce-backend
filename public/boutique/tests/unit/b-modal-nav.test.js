@@ -273,3 +273,18 @@ describe('navigateModal', () => {
     expect(scrollEl.style.transform).toBe('translateX(24px)');
   });
 });
+
+describe('ordre des cartes affichées', () => {
+  it('« suivant » ouvre la carte voisine à l’écran, pas celle de la liste interne', () => {
+    const opened = [];
+    bus.on('modal:open', payload => opened.push(payload.id));
+    state.products = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    state.filtered = [...state.products];
+    state.modalProduct = state.products[0];
+    document.body.insertAdjacentHTML('beforeend',
+      '<div id="k-grid"><div class="k-card" data-id="a"></div><div class="k-card" data-id="c"></div><div class="k-card" data-id="b"></div></div>');
+    navigateModal(1);
+    jest.runAllTimers();
+    expect(opened).toEqual(['c']);
+  });
+});

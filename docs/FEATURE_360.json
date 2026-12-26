@@ -2622,7 +2622,7 @@
       "implementation": {
         "byCategory": {
           "boutique": {
-            "count": 39,
+            "count": 41,
             "files": [
               {
                 "declared": "css/categories.css",
@@ -2762,6 +2762,16 @@
               {
                 "declared": "js/b-subcat.js",
                 "resolvedPath": "public/boutique/js/b-subcat.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "js/catalog-search.js",
+                "resolvedPath": "public/boutique/js/catalog-search.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "js/catalog-visible-order.js",
+                "resolvedPath": "public/boutique/js/catalog-visible-order.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -5337,7 +5347,7 @@
             ]
           }
         },
-        "totalFiles": 530,
+        "totalFiles": 532,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 33,
@@ -22896,6 +22906,14 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "hub_piece_reassignments",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_piece_results",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "hub_purchase_allocations",
             "resolution": "declared-table-owner"
           },
@@ -22905,6 +22923,26 @@
           },
           {
             "table": "hub_scan_labels",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_scan_stations",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_sort_lanes",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_parcels",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_scans",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_settings",
             "resolution": "declared-table-owner"
           },
           {
@@ -22925,6 +22963,10 @@
           },
           {
             "table": "hub_task_leases",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_unit_supplier_aliases",
             "resolution": "declared-table-owner"
           },
           {
@@ -23046,6 +23088,18 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "hub_piece_reassignments",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_piece_results",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "hub_purchase_allocations",
             "mode": "RW",
             "lifecycleOwner": "logistics",
@@ -23059,6 +23113,36 @@
           },
           {
             "table": "hub_scan_labels",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_scan_stations",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_sort_lanes",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_parcels",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_scans",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_settings",
             "mode": "RW",
             "lifecycleOwner": "logistics",
             "ownershipStatus": "owner"
@@ -23089,6 +23173,12 @@
           },
           {
             "table": "hub_task_leases",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_unit_supplier_aliases",
             "mode": "RW",
             "lifecycleOwner": "logistics",
             "ownershipStatus": "owner"
@@ -23332,6 +23422,14 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "hub_piece_reassignments",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_piece_results",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "hub_purchase_allocations",
             "resolution": "declared-table-owner"
           },
@@ -23341,6 +23439,26 @@
           },
           {
             "table": "hub_scan_labels",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_scan_stations",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_sort_lanes",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_parcels",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_scans",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_settings",
             "resolution": "declared-table-owner"
           },
           {
@@ -23361,6 +23479,10 @@
           },
           {
             "table": "hub_task_leases",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_unit_supplier_aliases",
             "resolution": "declared-table-owner"
           },
           {
@@ -23482,6 +23604,18 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "hub_piece_reassignments",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_piece_results",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "hub_purchase_allocations",
             "mode": "RW",
             "lifecycleOwner": "logistics",
@@ -23495,6 +23629,36 @@
           },
           {
             "table": "hub_scan_labels",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_scan_stations",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_sort_lanes",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_parcels",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_scans",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_settings",
             "mode": "RW",
             "lifecycleOwner": "logistics",
             "ownershipStatus": "owner"
@@ -23525,6 +23689,12 @@
           },
           {
             "table": "hub_task_leases",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_unit_supplier_aliases",
             "mode": "RW",
             "lifecycleOwner": "logistics",
             "ownershipStatus": "owner"

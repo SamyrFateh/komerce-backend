@@ -10,7 +10,7 @@
  * @outputs       JSON privé, planches HTML imprimables
  * @depends       services/hub-station-service.js, services/hub-station-supervision.js, services/purchasing-completion-service.js, middleware/auth.js, middleware/upload-hub.js
  * @used-by       bootstrap/api-routes.js
- * @db-read       markets
+ * @db-read       markets, hub_piece_results, hub_scan_stations
  * @db-write      none
  * @db-txn        une transaction par geste
  * @doctrine      server_derived_market_scope ; kanban_projection_only

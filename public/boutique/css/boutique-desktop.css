@@ -88,8 +88,8 @@
 
   .k-scroll-top {
     position: fixed;
-    bottom: 32px;
-    right: 32px;
+    bottom: 74px;
+    right: 16px;
     width: 44px; height: 44px;
     border-radius: 50%;
     background: var(--white);

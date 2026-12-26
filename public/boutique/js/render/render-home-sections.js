@@ -68,7 +68,8 @@ export function renderHomeSections({
   isMobile,
   renderCard,
   normalizeCategory,
-  shuffle,
+  arrange,
+  isSearching = false,
 }) {
   const order = getSectionOrder(); // inclut maintenant Soldes en position 1
   const parts = [];
@@ -84,8 +85,9 @@ export function renderHomeSections({
     // Partitionner UNE FOIS avant la boucle (pas à chaque itération)
     const byCategoryMobile = partitionProductsByCategory(mobileItems);
 
-    // ── PAGE "TOUT" — mélange aléatoire, toujours en premier ──
-    const allShuffled = shuffle(mobileItems.slice()).slice(0, 40);
+    // ── PAGE "TOUT" — ordre stable et varié, toujours en premier ──
+    // Une recherche garde l'ordre de pertinence reçu.
+    const allArranged = (isSearching ? mobileItems : arrange(mobileItems)).slice(0, 40);
     parts.push('<div class="k-cat-section" data-cat="all">');
     parts.push(
       '<div class="k-sec-header" data-cat="all">' +
@@ -95,7 +97,7 @@ export function renderHomeSections({
       '</div>'
     );
     parts.push('<div class="k-sec-grid">');
-    for (const product of allShuffled) parts.push(renderCard(product));
+    for (const product of allArranged) parts.push(renderCard(product));
     parts.push('</div></div>');
 
     // ── PAGES PAR CATÉGORIE (dont Soldes) — ordre défini par shop-schema ──
@@ -103,8 +105,8 @@ export function renderHomeSections({
       let products;
 
       if (category === 'Soldes') {
-        // Soldes : filtre par promo_pct, mélangé
-        products = shuffle(getPromoProducts().slice()).slice(0, 30);
+        // Soldes : filtre par promo_pct
+        products = arrange(getPromoProducts()).slice(0, 30);
       } else {
         // Autres catégories : depuis la partition calculée une fois
         products = byCategoryMobile[category];
@@ -122,7 +124,12 @@ export function renderHomeSections({
         '</div>'
       );
       if (isEmpty) {
-        parts.push('<div class="k-sec-empty"><span class="k-sec-empty-icon">📦</span><span class="k-sec-empty-msg">Bientôt disponible</span></div>');
+        parts.push(
+          '<div class="k-sec-empty"><span class="k-sec-empty-icon" aria-hidden="true">📦</span>' +
+          '<span class="k-sec-empty-msg">' + (isSearching ? 'Aucun résultat dans ce rayon' : 'Bientôt disponible') + '</span>' +
+          (isSearching ? '' : '<button type="button" class="k-track-retry-btn" data-empty-see-all>Voir tout le catalogue</button>') +
+          '</div>'
+        );
       } else {
         parts.push('<div class="k-sec-grid">');
         for (const product of products) parts.push(renderCard(product));
