@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2575,
-    "edges": 12448,
+    "edges": 12450,
     "dbTables": 291,
     "doctrines": 927,
     "impactAreas": 219,
@@ -12162,7 +12162,9 @@
         "purchase_orders",
         "purchase_lines",
         "order_items",
-        "purchase_order_authorizations"
+        "purchase_order_authorizations",
+        "hub_purchase_allocations",
+        "hub_box_effective_placements"
       ],
       "dbWrite": [
         "order_status_history",
@@ -45759,6 +45761,11 @@
       "table": "purchase_order_authorizations"
     },
     {
+      "id": "db:hub_box_effective_placements",
+      "type": "db-table",
+      "table": "hub_box_effective_placements"
+    },
+    {
       "id": "db:shared_carts",
       "type": "db-table",
       "table": "shared_carts"
@@ -46147,11 +46154,6 @@
       "id": "db:international_shipment_hub_units",
       "type": "db-table",
       "table": "international_shipment_hub_units"
-    },
-    {
-      "id": "db:hub_box_effective_placements",
-      "type": "db-table",
-      "table": "hub_box_effective_placements"
     },
     {
       "id": "db:economic_group_period_closures",
@@ -72809,6 +72811,18 @@
       "to": "db:purchase_order_authorizations",
       "type": "db-read",
       "label": "purchase_order_authorizations"
+    },
+    {
+      "from": "routes/orders/cancel.js",
+      "to": "db:hub_purchase_allocations",
+      "type": "db-read",
+      "label": "hub_purchase_allocations"
+    },
+    {
+      "from": "routes/orders/cancel.js",
+      "to": "db:hub_box_effective_placements",
+      "type": "db-read",
+      "label": "hub_box_effective_placements"
     },
     {
       "from": "routes/orders/cancel.js",
@@ -141444,7 +141458,9 @@
         "purchase_orders",
         "purchase_lines",
         "order_items",
-        "purchase_order_authorizations"
+        "purchase_order_authorizations",
+        "hub_purchase_allocations",
+        "hub_box_effective_placements"
       ],
       "dbWrite": [
         "order_status_history",
@@ -141480,6 +141496,8 @@
       "mustCheck": [
         "bootstrap/api-routes.js",
         "db.js",
+        "db:hub_box_effective_placements",
+        "db:hub_purchase_allocations",
         "db:order_items",
         "db:order_status_history",
         "db:orders",
