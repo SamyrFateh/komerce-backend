@@ -1,11 +1,11 @@
 /**
  * Rendu Finance & comptabilité V43 : affichage seul des valeurs projetées par le serveur (adaptateur). Aucune somme, aucun FX, aucun écart calculé ici.
- * Valeur absente ou lecture refusée = « Non projeté » (jamais zéro, jamais « conforme »). Classes de la référence V43 (v43.css).
+ * Valeur absente ou lecture refusée = « Non disponible » (jamais zéro, jamais « conforme »). Classes de la référence V43 (v43.css).
  */
 (function (root) {
   'use strict';
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NP = '<span class="muted" data-projection="non-projete">Non projeté</span>';
+  const NP = '<span class="muted" data-projection="non-projete">Non disponible</span>';
   const components = typeof module !== 'undefined' && module.exports ? require('../../public/dashboards/v43/v43-components') : root.V43Components;
   const TABS = components.FINANCE_TABS;
   const num = (v, cur) => { if (v == null) return NP; const n = Number(v); const t = Number.isFinite(n) ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n) : esc(v); return t + (cur ? ' ' + esc(cur) : ''); };
@@ -31,7 +31,7 @@
   }
   const orderLink=(s,ref)=>isV44Shell()&&canOpenOrder(s,ref)
     ? '<button type="button" class="link km-record-identity" data-finance-order-ref="'+esc(ref)+'" data-order-market="'+esc(s.market)+'">'+esc(ref)+'</button>' : esc(ref);
-  const np = (msg) => '<div class="note" data-projection="non-projete">Non projeté : ' + esc(msg) + '</div>';
+  const np = (msg) => '<div class="note" data-projection="non-projete">Non disponible : ' + esc(msg) + '</div>';
   const kpi = (l, v, sub) => '<div class="card"><div class="label">' + esc(l) + '</div><b>' + v + '</b>' + (sub ? '<div class="muted">' + esc(sub) + '</div>' : '') + '</div>';
   function journal(s) {
     if (!s.rights.journal) return panel('Journal & pièces', np('le journal financier n’est pas accessible à ce rôle.'));
@@ -73,9 +73,9 @@
   const simpleTableLocal = (cols, rows) => tbl(cols, rows.map(r => r.map(esc)));
   const MON_ZERO = { amount: '0', currency: 'KMF' };
   const plain = v => String(v == null ? '' : v);
-  const npText = 'Non projeté';
+  const npText = 'Non disponible';
   const moneyText = m => (m ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(m.amount)) + (m.currency ? ' ' + m.currency : '') : null);
-  /** Une seule valeur par rôle de détenteur (aucune somme côté front) : liste vide = 0 (liste complète du serveur), un détenteur = son solde, plusieurs = non projeté. */
+  /** Une seule valeur par rôle de détenteur (aucune somme côté front) : liste vide = 0 (liste complète du serveur), un détenteur = son solde, plusieurs = non disponible. */
   function holderBalance(w, pred) {
     const hs = w.holders.filter(pred);
     if (hs.length === 0) return MON_ZERO;
@@ -292,7 +292,7 @@
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
     const relayScopedCash=shell&&s.role==='agent_relais'&&s.workspace?.relayScoped===true&&s.market!=='ALL';
     const body = relayScopedCash&&tab==='Garde cash' ? components.tabs(TABS,tab)+relayCustody(s) : DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
-    const scopeNote=s.workspace?.relayScoped?'<p class="muted">Commandes et encaissements : votre relais. Garde des espèces et remises : votre session. Agrégats des autres détenteurs et clôture marché : non projetés.</p>':'';
+    const scopeNote=s.workspace?.relayScoped?'<p class="muted">Commandes et encaissements : votre relais. Garde des espèces et remises : votre session. Agrégats des autres détenteurs et clôture marché : non disponible.</p>':'';
     const context = post ? '<section class="panel" data-v44-finance-post><strong>' + esc(post.title) + ' · ' + esc(tab) + '</strong><p class="muted">' + esc(post.description) + '</p></section>' : '';
     const relayCashPost = shell && s.role === 'agent_relais';
     const relayActions = relayCashPost && s.workspace?.relayScoped === true && s.market !== 'ALL'

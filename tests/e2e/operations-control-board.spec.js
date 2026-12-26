@@ -255,7 +255,7 @@ test.describe('Operations — logistics control board', () => {
     expect(helpers).toEqual([
       '2 commandes positionnées', '6 commandes positionnées',
       '5 commandes positionnées', '6 commandes positionnées',
-      '2 commandes positionnées', 'Non projetée ici · voir Order 360',
+      '2 commandes positionnées', 'Non disponible ici · voir Order 360',
     ]);
     await expect(phases.nth(1)).toHaveAttribute('href', /stage=PURCHASING/);
     await expect(phases.nth(2)).toHaveAttribute('href', /stage=HUB/);

@@ -2,7 +2,7 @@
  * @e2e v43-relay.spec.js
  * @feature dashboard
  * @brief Comptoir Relais V43 (module embarqué de la référence gelée, /dashboards/v43/relay/) : lectures seules scopées à l'affectation relais lue sur
- * GET /api/market-delegation/session/capabilities, refus (relais non affecté, autre marché, rôle non habilité), « Non projeté » pour tri/remise et totaux
+ * GET /api/market-delegation/session/capabilities, refus (relais non affecté, autre marché, rôle non habilité), « Non disponible » pour tri/remise et totaux
  * de caisse, aucun geste simulé, aucune écriture. Fixture dérivée du module de la référence (jamais versionnée). Parité pixel : PIXEL_V43=1.
  */
 'use strict';
@@ -42,7 +42,7 @@ test('agent relais affecté : commandes du relais, tri et remise lus, aucune éc
   await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toBeAttached();
   await tab(page, 'Caisse');
   await expect(page.locator('#app .scannerbar')).toBeHidden();
-  await expect(page.locator('#app .v42-head-metrics strong', { hasText: 'Non projeté' })).toHaveCount(3);
+  await expect(page.locator('#app .v42-head-metrics strong', { hasText: 'Non disponible' })).toHaveCount(3);
   expect(writes).toEqual([]);
 });
 test('encaissements : commandes cash à encaisser lues sur le serveur, montant du tableau de bord', async ({ page }) => {
@@ -80,7 +80,7 @@ test('gestes de lecture : recherche, dossier client, commande, onglets, reçu, m
   await expect(page.locator('#app')).toContainText('Accueil au comptoir');
   await page.locator('[data-do="v43-client"]', { hasText: 'Client KM-052' }).click();
   await expect(page.locator('#app')).toContainText('Commande K6U1N52');
-  await expect(page.locator('#app')).toContainText('Suivi par unité · Non projeté');
+  await expect(page.locator('#app')).toContainText('Suivi par unité · Non disponible');
   await page.locator('[data-do="v43-info-focus"]').first().click();
   await page.locator('[data-do="v43-cash-open"]').first().click();
   await expect(page.locator('#app')).toContainText('Montant exact à encaisser');
@@ -122,17 +122,17 @@ test('admin central : listes cash autorisées, garde déléguée non appelée', 
   expect(reads).toContain('/api/cash/deposits');
   expect(reads).not.toContain('/api/market-delegation/markets/KM/cash-custody');
 });
-test('lectures V35 refusées (403) : « Non projeté » par marché, jamais zéro ; consultation d\'un scan en lecture pure', async ({ page }) => {
+test('lectures V35 refusées (403) : « Non disponible » par marché, jamais zéro ; consultation d\'un scan en lecture pure', async ({ page }) => {
   const writes = [], reads = [];
   await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads, ops: { deny: true } });
   await tab(page, 'Réception & tri');
-  await expect(page.locator('#app [data-projection="non-projete"]').first()).toContainText('Départs confiés : Non projeté');
-  await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toContainText('Expéditions : Non projeté');
+  await expect(page.locator('#app [data-projection="non-projete"]').first()).toContainText('Départs confiés : Non disponible');
+  await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toContainText('Expéditions : Non disponible');
   await tab(page, 'Remise client');
-  await expect(page.locator('#other-actions')).toContainText('Colis du marché KM : Non projeté');
+  await expect(page.locator('#other-actions')).toContainText('Colis du marché KM : Non disponible');
   expect(writes).toEqual([]);
 });
-test('scan consulté en lecture : contenu attendu du serveur, aucune attestation ; code inconnu = Non projeté', async ({ page }) => {
+test('scan consulté en lecture : contenu attendu du serveur, aucune attestation ; code inconnu = Non disponible', async ({ page }) => {
   const writes = [], reads = [];
   await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads });
   await tab(page, 'Réception & tri');
@@ -156,7 +156,7 @@ test('scan consulté en lecture : contenu attendu du serveur, aucune attestation
   await expect(page.locator('#v43LookupOut')).toContainText('KOMBOX KB-TEST-1');
   await expect(page.locator('#v43LookupOut')).toContainText('Non attesté');
   await page.locator('#v43LookupCode').fill('INCONNU'); await page.locator('[data-do="v43-lookup"]').click();
-  await expect(page.locator('#v43LookupOut')).toContainText('Non projeté');
+  await expect(page.locator('#v43LookupOut')).toContainText('Non disponible');
   expect(reads.filter(r => r.includes('/relay/boxes/scan')).length).toBe(2);
   expect(writes).toEqual([]);
 });

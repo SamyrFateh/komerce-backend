@@ -408,6 +408,7 @@ for (const rel of ['sourcing/index.html', 'sourcing/tools.html', 'finance/index.
     throw Error('V43 : montage historique interdit dans ' + rel);
   }
 }
+require('./lib/v43-wording').applyWording(writes);
 for (const [rel, data] of Object.entries(writes)) {
   const p = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });

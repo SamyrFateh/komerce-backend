@@ -2,7 +2,7 @@
  * @e2e v43-action.spec.js
  * @feature dashboard
  * @brief Alertes & exceptions V43 (/dashboards/v43/action/) : lectures seules (GET /api/admin/action-center/market/:code, signaux actifs et résolus, PR #5407) ;
- * refus par rôle (responsable marché, agent relais : accès refusé, aucun appel) et par marché (403 : « Non projeté ») ; aucune écriture, aucun calcul.
+ * refus par rôle (responsable marché, agent relais : accès refusé, aucun appel) et par marché (403 : « Non disponible ») ; aucune écriture, aucun calcul.
  * Fixture dérivée du seed de la référence gelée. Parité pixel contre la page Alertes de la référence : PIXEL_V43=1.
  */
 'use strict';
@@ -34,10 +34,10 @@ test('admin : signaux du marché lus en GET (actifs puis résolus), onglets, auc
   await expect(page.locator('#market')).toHaveCount(1);
   await expect(page.locator('#main tbody tr').first()).toContainText('KSG-000001');
   await page.locator('.tabs button', { hasText: 'En retard' }).click();
-  await expect(page.locator('#main [data-projection="non-projete"]')).toContainText('Non projeté');
+  await expect(page.locator('#main [data-projection="non-projete"]')).toContainText('Non disponible');
   await expect(page.locator('#main tbody tr')).toHaveCount(0);
   await page.locator('.tabs button', { hasText: 'Déléguées' }).click();
-  await expect(page.locator('#main [data-projection="non-projete"]')).toContainText('Non projeté');
+  await expect(page.locator('#main [data-projection="non-projete"]')).toContainText('Non disponible');
   await expect(page.locator('#main tbody tr')).toHaveCount(0);
   await page.locator('.tabs button', { hasText: 'Historique' }).click();
   await expect(page.locator('#main')).toContainText('0 exception(s) · Historique');
@@ -46,7 +46,7 @@ test('admin : signaux du marché lus en GET (actifs puis résolus), onglets, auc
   expect(writes).toEqual([]);
   expect(reads.filter(u => !u.startsWith('/api/market-delegation/') && !/^\/api\/admin\/action-center\/market\/(KM|CM)(\?status=resolved)?$/.test(u))).toEqual([]);
 });
-test('Ouvrir relit l’identité et affiche le signal exact sans écriture ni geste non projeté', async ({ page }) => {
+test('Ouvrir relit l’identité et affiche le signal exact sans écriture ni geste non disponible', async ({ page }) => {
   const writes = [], reads = [];
   await mountAction(page, { role: 'admin', markets: ['KM'], models, reads, writes });
   await expect(page.locator('#main tbody tr').first()).toBeVisible();
@@ -74,14 +74,14 @@ test('responsable marché et agent relais : accès refusé, aucune lecture du ce
     expect(reads.filter(u => u.includes('/action-center/'))).toEqual([]);
   }
 });
-test('marché refusé par le serveur : « Non projeté », jamais un zéro ; âge et poste : « Non projeté »', async ({ page }) => {
+test('marché refusé par le serveur : « Non disponible », jamais un zéro ; âge et poste : « Non disponible »', async ({ page }) => {
   await mountAction(page, { role: 'admin', markets: ['KM'], models, deny: ['KM'] });
   await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
   await expect(page.locator('#main')).not.toContainText('0 exception(s)');
 });
-test('âge et poste : « Non projeté » (aucun lecteur serveur), aucune valeur de la maquette', async ({ page }) => {
+test('âge et poste : « Non disponible » (aucun lecteur serveur), aucune valeur de la maquette', async ({ page }) => {
   await mountAction(page, { role: 'admin', markets: ['KM'], models });
-  await expect(page.locator('#main tbody tr').first()).toContainText('Non projeté');
+  await expect(page.locator('#main tbody tr').first()).toContainText('Non disponible');
   await expect(page.locator('#main')).not.toContainText('4 j');
 });
 

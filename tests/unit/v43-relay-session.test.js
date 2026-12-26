@@ -47,7 +47,7 @@ describe('module servi', () => {
     expect(ref).toMatch(/Autorisation de retrait/); expect(ref).toMatch(/pickup-auth/); expect(ref).toMatch(/pickup-finish/); expect(ref).toMatch(/E\.sessionUnits\(\)/);
     expect(ref).not.toMatch(/pickupUnits|pickupSession|pickupPaid|pickupOwner|Annuler les scans/);
     expect(JSON.parse(read('provenance.json')).transforms['S01-units']).toBe(1);
-    expect(ref).toContain('maxlength="37"'); expect(ref).toContain('E.sessionTotal()'); expect(ref).toContain('Suivi individuel non projeté');
+    expect(ref).toContain('maxlength="37"'); expect(ref).toContain('E.sessionTotal()'); expect(ref).toContain('Suivi individuel non disponible');
   });
   test('aucun stockage navigateur, code client jamais journalisé, un seul envoi à la fois', () => {
     for (const f of ['relay-session.js', 'relay-boot.js']) expect(read(f)).not.toMatch(/localStorage|sessionStorage|indexedDB|console\.(log|info|debug)/i);

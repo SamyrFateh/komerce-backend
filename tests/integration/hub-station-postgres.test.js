@@ -154,7 +154,7 @@ if (!process.env.DATABASE_URL) {
     expect(await boxCount(sea.id)).toBe(0); expect((await post(st, box.code)).signal).toBe('good');
   });
 
-  test('7. KomBox pleine entre deux scans : nouvelle destination sans rescanner l’article ; rien d’ouvert = attendre', async () => {
+  test('7. KOMBOX pleine entre deux scans : nouvelle destination sans rescanner l’article ; rien d’ouvert = attendre', async () => {
     const po = await seedPurchaseOrder({ marketCode: 'KM', clients: two, actor: admin }); const box = await openBox({ po, actor: admin });
     const lane = await tx((c) => supervision.createLane(c, { relaisId: po.relays[0].id, rail: 'AIR_EXPRESS', marketIds, actorId: admin.id }));
     const st = await newStation(); await post(st, po.tag); const [l, l2] = await labelsOf(po.poId);
@@ -164,7 +164,7 @@ if (!process.env.DATABASE_URL) {
     expect((await post(st, box.qr)).signal).toBe('bad'); expect((await post(st, lane.code)).signal).toBe('good');
     await post(st, l2.qr_value); await post(st, 'PLEIN');
     expect((await post(st, lane.code)).view.instruction).toBe('Attendre une destination');
-    expect((await supervision.wall(db, { marketIds })).alerts[0].text).toMatch(/en attente : ouvrir une KomBox KM/);
+    expect((await supervision.wall(db, { marketIds })).alerts[0].text).toMatch(/en attente : ouvrir une KOMBOX KM/);
     const second = await openBox({ po, actor: admin }); // ouverte ailleurs : l'instruction arrive seule
     expect((await station.stationView(db, st)).instruction).toBe(second.code); expect((await post(st, second.qr)).signal).toBe('good');
   });
@@ -209,7 +209,7 @@ if (!process.env.DATABASE_URL) {
     expect((await q('SELECT COUNT(*)::int AS n FROM order_reference_unit_labels b JOIN hub_scan_labels x ON x.id=b.label_id WHERE b.order_id=$1 AND x.retired_at IS NULL', [po.orders[0].id])).rows[0].n).toBe(2);
   });
 
-  test('10. transfert voie → KomBox, pièce par pièce, destination contrôlée', async () => {
+  test('10. transfert voie → KOMBOX, pièce par pièce, destination contrôlée', async () => {
     const po = await seedPurchaseOrder({ marketCode: 'CM', clients: two, actor: admin });
     const lane = await tx((c) => supervision.createLane(c, { relaisId: po.relays[0].id, rail: 'AIR_EXPRESS', marketIds, actorId: admin.id }));
     const st = await newStation(); await settings({ direct_box_allowed: false }); await post(st, po.tag);

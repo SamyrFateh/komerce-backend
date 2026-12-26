@@ -619,7 +619,7 @@
         if(target==='ENDED'){
           const exit=await request(fetchImpl,'/api/admin/markets/'+encodeURIComponent(market.code)+'/exit-readiness');
           if(exit.market_code!==market.code||exit.ready_to_end!==true)throw Error('Fin de mandat refusée : '+(exit.blockers||[]).join(', '));
-          warning=' Cette fin est irréversible. Litiges ouverts : '+(exit.open_disputes??'non projeté')+'. Contrôles non couverts par le serveur : '+(exit.not_covered||[]).join(', ')+'. Vérifier séparément ces éléments.';
+          warning=' Cette fin est irréversible. Litiges ouverts : '+(exit.open_disputes??'non disponible')+'. Contrôles non couverts par le serveur : '+(exit.not_covered||[]).join(', ')+'. Vérifier séparément ces éléments.';
         }
         if(!confirmImpl('Confirmer le mandat '+market.code+' → '+target+' ?'+warning))return;
         await request(fetchImpl,'/api/admin/markets/'+encodeURIComponent(market.code)+'/assignment/status',{method:'POST',body:{status:target,reason:String(reason).trim()}});

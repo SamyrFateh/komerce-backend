@@ -259,7 +259,7 @@ test('V42 Transitaire : poids réel, progression de réception puis de chargemen
   expect(all(manifest,n=>n.tagName==='PROGRESS')[0]).toMatchObject({max:2,value:1});
   const loaded=render('forwarder_received',[boxes[0],{...boxes[1],gross_weight_kg:null}],proofs);
   expect(all(loaded,n=>n.tagName==='PROGRESS')[0].value).toBe(0);
-  expect(all(loaded,n=>n.tagName==='STRONG').map(n=>n.textContent)).toContain('Non projeté');
+  expect(all(loaded,n=>n.tagName==='STRONG').map(n=>n.textContent)).toContain('Non disponible');
   const unknown=render('handed_over',boxes,null);
   expect(all(unknown,n=>n.tagName==='PROGRESS')).toHaveLength(0);
   expect(ctx.fetch).not.toHaveBeenCalled();

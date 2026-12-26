@@ -62,14 +62,14 @@ ${ADV.map(a => `| ${a[0]} | ${a[1]} |`).join('\n')}
 ## Écarts résiduels justifiés (tableaux Direction et Agent, direction/tableau 4,5 % et agent/tableau 4,2 %)
 - Onglet Opérations : la maquette est un cadre + bouton interne, l'app un seul bouton de même gabarit ; contour et ombre intérieure équivalents, anticrénelage différent.
 - Titre : h2 dans l'app, h1 dans la maquette (sémantique d'accessibilité conservée).
-- Carte CM-PO-0151 (ambre) et KM-PO-0142 (ambre + date « 29 nov., 10:00 ») : la maquette déduit le risque d'un seuil de montant et d'une date d'arrivée attendue ; ni l'un ni l'autre n'est projeté par la lecture /api/hub/board. Affichage « Non projeté » conservé, rien d'inventé.
+- Carte CM-PO-0151 (ambre) et KM-PO-0142 (ambre + date « 29 nov., 10:00 ») : la maquette déduit le risque d'un seuil de montant et d'une date d'arrivée attendue ; ni l'un ni l'autre n'est projeté par la lecture /api/hub/board. Affichage « Non disponible » conservé, rien d'inventé.
 - Bilan physique soldé : projection serveur en lecture seule `physical_settled` (hub-global-board.js : réception complète, plus d'article à placer, articles placés couverts par leurs étiquettes ; null si la page `fillable` est partielle). La fixture la dérive du seed ; contrat de clés dans tests/unit/pixel-v42-fixture-contract.test.js.
 - QR de test du prototype : masqué côté maquette (artefact de prototype, absent de l'app).
 
 ## Écarts fonctionnels non alignés (à arbitrer)
 - Relais : la barre de recherche COMBOX/commande et les liens Réception locale, Incidents et SAV, Vue de secours existent dans l'app, pas dans la maquette ; le sous-titre porte le code relais (AJ01) que le contexte de test ne projette pas.
 - Transitaire : le panneau « chaîne internationale » et les sections de suivi sous la carte n'existent pas dans la maquette.
-- Dossier PO : le tableau reste masqué sous un dossier actif (régression `display:grid` corrigée) ; en réception Direction la page suit la maquette (en-tête, frise, tuiles, tableau, étiquetage). Restent : carte Commentaires du dossier (l'app a des notes par étape, pas de fil), phases Achats (panneaux Achats et Validation fournisseur en deux colonnes, lecture `/supply` à simuler), parcours Agent (rédacteur), tuiles Conformes et À étiqueter « Non projeté » (non produits par la lecture du tableau), vignette emoji et nom de marché de la maquette (non projetés).
+- Dossier PO : le tableau reste masqué sous un dossier actif (régression `display:grid` corrigée) ; en réception Direction la page suit la maquette (en-tête, frise, tuiles, tableau, étiquetage). Restent : carte Commentaires du dossier (l'app a des notes par étape, pas de fil), phases Achats (panneaux Achats et Validation fournisseur en deux colonnes, lecture `/supply` à simuler), parcours Agent (rédacteur), tuiles Conformes et À étiqueter « Non disponible » (non produits par la lecture du tableau), vignette emoji et nom de marché de la maquette (non disponible).
 
 Notes : la maquette « Gestion » est une page unique (pas 7 onglets) ; l'app a 4 rubriques. Un état « non atteint » signifie que le chemin app n'a pas produit un rendu distinct du tableau.
 `);

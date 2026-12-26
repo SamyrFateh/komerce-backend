@@ -4,7 +4,7 @@
  * /api/admin/market-settlements/markets/:code/{settlements,hub-invoices} ; /api/admin/finance/stripe-proofs (PSP, admin). Les lectures de caisse /api/cash/collections|deposits
  * sont les mêmes services que le workspace accounting (déjà projetés par marché) : non rappelées ici.
  * ECO reste l'autorité des coûts : Finance les lit (liens, catégories du journal), ne les recalcule pas. Aucun calcul : somme, FX et écart viennent du serveur.
- * Une donnée indisponible ou un refus = null (« Non projeté »), jamais zéro ni conforme. Contrat de champs : tests/unit/v43-finance-adapter-contract.test.js.
+ * Une donnée indisponible ou un refus = null (« Non disponible »), jamais zéro ni conforme. Contrat de champs : tests/unit/v43-finance-adapter-contract.test.js.
  */
 (function (root) {
   'use strict';

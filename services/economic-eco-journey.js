@@ -72,7 +72,7 @@ function buildEcoJourney({ lifecycleStatus, centers, policy, decision, historyCo
   status['ECO.02'] = centersOk
     ? ['DONE', `Centres de coûts complets : ${centers.canonical_present.join(', ')}.` + (centers.complementary_audited.length ? ` Complémentaires audités : ${centers.complementary_audited.join(', ')}.` : '') + ' Approbation formelle en ECO.08.']
     : ['TODO', [missingNames.length && `Centres à créer : ${missingNames.join(', ')}.`, awaiting.length && `Centres sans responsable : ${awaiting.map(named).join(', ')}.`, missingFamilies.length && `Familles à compléter : ${missingFamilies.join(', ')}.`, centers.to_qualify.length && `Centres à qualifier : ${centers.to_qualify.join(', ')}.`].filter(Boolean).join(' ')];
-  const preparation = { charges: 'Verifier les charges, budgets et imputations dans les centres de couts.', coefficient: 'Examiner le coefficient calcule et applique, puis justifier le choix.', floor: 'Examiner le prix plancher et ses composantes.', margin: 'Definir et justifier la marge souhaitee.', simulation: 'Simuler les consequences tarifaires avant approbation.' };
+  const preparation = { charges: 'Budgets et charges des centres de coûts encore à vérifier.', coefficient: 'Coefficient calculé et appliqué encore à examiner et à justifier.', floor: 'Prix plancher et composantes encore à examiner.', margin: 'Marge souhaitée encore à définir et à justifier.', simulation: 'Conséquences tarifaires encore à simuler avant approbation.' };
   // Preuve préparatoire (validation motivée du responsable) OU validation portée par la politique : jamais une valeur déduite.
   const proofs = {};
   for (const [id, key] of Object.entries(ATTESTED)) {

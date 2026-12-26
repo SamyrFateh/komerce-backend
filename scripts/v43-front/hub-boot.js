@@ -402,7 +402,7 @@
         }
         if(!current())return;
         rows=next;board.innerHTML=V.anomalyBoard(rows);
-        notice.textContent=(errors.length?'Lecture partielle · '+errors.join(' ; ')+' · ':'')+rows.length+' incident(s) lus'+(rows.some(x=>!x.stage)?' · '+rows.filter(x=>!x.stage).length+' état(s) non projeté(s) dans les colonnes':'');
+        notice.textContent=(errors.length?'Lecture partielle · '+errors.join(' ; ')+' · ':'')+rows.length+' incident(s) lus'+(rows.some(x=>!x.stage)?' · '+rows.filter(x=>!x.stage).length+' état(s) non disponible(s) dans les colonnes':'');
         const x=rows.find(x=>x.id===selected);if(x)show(x);
       }
       function show(x){

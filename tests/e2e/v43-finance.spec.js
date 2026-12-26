@@ -2,7 +2,7 @@
  * @e2e v43-finance.spec.js
  * @feature dashboard
  * @brief Finance & comptabilité V43 (/dashboards/v43/finance/) : lectures seules (workspace accounting, journal, règlements, refacturation, PSP) ; refus par rôle
- * (agent relais : journal/PSP/règlements « Non projeté » ; rôle non habilité : accès refusé ; marché hors délégation sans appel) ; aucune écriture, aucun calcul.
+ * (agent relais : journal/PSP/règlements « Non disponible » ; rôle non habilité : accès refusé ; marché hors délégation sans appel) ; aucune écriture, aucun calcul.
  * Parité pixel contre la page Finance de la référence gelée : PIXEL_V43=1.
  */
 'use strict';
@@ -130,7 +130,7 @@ test('PSP : un responsable marché n\u2019émet aucune lecture stripe-proofs', a
   await tab(page, 'PSP'); await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
   expect(reads.filter(u => u.includes('stripe-proofs'))).toEqual([]);
 });
-test('agent relais : cash de son marché ; journal, règlements, PSP et refacturation « Non projeté », sans appel', async ({ page }) => {
+test('agent relais : cash de son marché ; journal, règlements, PSP et refacturation « Non disponible », sans appel', async ({ page }) => {
   const reads = [];
   await mount(page, 'finance', { role: 'agent_relais', reads, relay: { relais_id: 'r1', name: 'Relais AJ01', market_code: 'KM' } });
   await expect(page.locator('#main')).toContainText('Flux financiers');
@@ -148,7 +148,7 @@ test('rôle non habilité (agent Hub) : accès refusé', async ({ page }) => {
   await expect(page.locator('[data-v43-denied]')).toBeVisible();
   expect(reads.filter(u => !u.includes('capabilities'))).toEqual([]);
 });
-test('lecture refusée : « Non projeté », jamais de valeur ni de conformité', async ({ page }) => {
+test('lecture refusée : « Non disponible », jamais de valeur ni de conformité', async ({ page }) => {
   await mount(page, 'finance', { role: 'admin', deny: { prefix: '/api/admin/workspaces/accounting/' } });
   await tab(page, 'Garde cash'); await expect(page.locator('#main section.panel', { hasText: 'Garde cash' }).locator('[data-projection="non-projete"]').first()).toBeVisible();
   await tab(page, 'Synthèse');

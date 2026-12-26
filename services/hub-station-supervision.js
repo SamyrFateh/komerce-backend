@@ -74,12 +74,12 @@ async function wall(q, { marketIds, now = new Date() }) {
   const blocked = [];
   for (const w of waiting) {
     const label = await station.labelById(q, w.label_id);
-    if (!await station.destinationFor(q, label)) blocked.push(`${w.code} en attente : ouvrir une KomBox ${label.market_code} ${label.relay_code} · ${railLabel(label.rail)}`);
+    if (!await station.destinationFor(q, label)) blocked.push(`${w.code} en attente : ouvrir une KOMBOX ${label.market_code} ${label.relay_code} · ${railLabel(label.rail)}`);
   }
   const alerts = [
     ...blocked.map((text) => ({ text, late: true })),
     ...(photos ? [{ text: `${photos} photo(s) manquante(s)`, late: false }] : []),
-    ...(!boxes.some((b) => !b.full_at) ? [{ text: 'Aucune KomBox ouverte', late: false }] : []),
+    ...(!boxes.some((b) => !b.full_at) ? [{ text: 'Aucune KOMBOX ouverte', late: false }] : []),
     ...orders.filter((o) => !o.open && o.remaining > 0).map((o) => ({ text: `${o.ref} : ${o.remaining} attendus non reçus · ${age(o.closed_at)}`, late: late(o.closed_at) })),
     ...bins.map((b) => ({ text: `${b.piece_ref} · ${b.bin} · ${age(b.accepted_at)}`, late: late(b.accepted_at) })),
   ].sort((a, b) => b.late - a.late);
@@ -160,7 +160,7 @@ async function updateContainer(q, { kind, id, full, active, marketIds, actorId }
   const target = uuid(id, 'Contenant');
   if (kind === 'BOX') {
     const box = (await station.openBoxes(q, marketIds)).find((b) => b.id === target);
-    if (!box || typeof full !== 'boolean') fail(404, 'HUB_CONTAINER_NOT_FOUND', 'KomBox introuvable ou fermée');
+    if (!box || typeof full !== 'boolean') fail(404, 'HUB_CONTAINER_NOT_FOUND', 'KOMBOX introuvable ou fermée');
     return station.markFull(q, box, full, actorId);
   }
   const { rows: [lane] } = await q.query('SELECT * FROM hub_sort_lanes WHERE id = $1 AND market_id = ANY($2::uuid[]) FOR UPDATE', [target, marketIds]);

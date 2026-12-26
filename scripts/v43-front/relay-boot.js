@@ -20,9 +20,11 @@
     // dossiers nominatifs opérationnels tant qu'un autre espace n'est pas ouvert.
     const trackingFirst = embedded && !!nativeMount && !recipe;
     const A = window.V43RelayAdapter;
+    const shellScope = !recipe && window.parent !== window ? query?.get('v44_scope') : null;
+    const shellMarket = /^[A-Z]{2}$/.test(shellScope || '') ? shellScope : null;
     const trackingCaps = trackingFirst ? await fetchJson('/api/market-delegation/session/capabilities') : null;
     const trackingState = () => A.build({caps: trackingCaps, orders:{orders:[]}});
-    const state = trackingFirst ? trackingState() : await A.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
+    const state = trackingFirst ? trackingState() : await A.load(fetchJson, recipe, { operational: embedded && !!nativeMount, market: shellMarket });
     const trackingAccess = trackingFirst ? {
       load: async (targetTab) => {
         const fresh = await A.load(fetchJson, null, {operational:true, historyOnly:targetTab==='history'});
@@ -183,7 +185,7 @@
     const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel', 'pickup-attest-local']);
     const reread = async () => {
       const act = app.querySelector('.v43-nav .tab.active button');
-      const fresh = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
+      const fresh = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount, market: shellMarket });
       if (fresh.denied || (state._relay?.canScan && (!fresh._relay?.canScan || fresh._relay.relaisId !== state._relay.relaisId))) {
         throw new Error('Périmètre du comptoir non relu.');
       }

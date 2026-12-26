@@ -154,6 +154,13 @@ async function seedFxPegs(client) {
   return { skipped: false, count };
 }
 
+/** Réglages uniques du poste Hub (migration 511) : la ligne id = 1 manque dès que le schéma canonique porte déjà la table. */
+async function seedHubStationSettings(client) {
+  if (!(await tableExists(client, 'hub_station_settings'))) return 0;
+  const { rowCount } = await client.query('INSERT INTO hub_station_settings (id) VALUES (1) ON CONFLICT DO NOTHING');
+  return rowCount || 0;
+}
+
 async function seedCapabilities(client) {
   if (!(await tableExists(client, 'capability_registry'))) return { skipped: true, count: 0 };
 
@@ -251,6 +258,7 @@ async function seedReferenceData(client) {
     const markets = await seedMarkets(connection);
     const currencyParities = await seedCurrencyParities(connection);
     const fxPegs = await seedFxPegs(connection);
+    await seedHubStationSettings(connection);
     const capabilities = await seedCapabilities(connection);
     const templateId = await ensureCurrentCeilingTemplate(connection);
     const ceiling = await seedCeilingCapabilities(connection, templateId);

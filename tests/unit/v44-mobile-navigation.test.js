@@ -246,7 +246,7 @@ test('V44 preserves native horizontal supervision and Hub styling at every width
   expect(views).toContain("flow.dataset.v44PostLoad = ''");
   expect(views).not.toContain('Charge par poste · commandes positionnées');
   expect(views).not.toContain('v44-load-track');
-  expect(css).toMatch(/\[data-v44-post-load\]\.ops52-flow\s*\{[^}]*grid-template-columns:repeat\(6,minmax\(175px,1fr\)\)[^}]*overflow-x:auto/);
+  expect(css).toMatch(/\[data-v44-post-load\]\.ops52-flow\s*\{[^}]*grid-template-columns:repeat\(6,minmax\(132px,1fr\)\)[^}]*overflow-x:auto/);
   expect(css).toContain(".ops52-col:not(:last-child)::after { display:block; content:'→'; }");
   expect(hub).toMatch(/#app \.board\.v21board\s*\{[^}]*grid-template-columns:repeat\(6,minmax\(175px,1fr\)\)/);
   expect(hub).not.toContain('[data-v44-hub-workbench] > .lane .ticket');

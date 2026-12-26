@@ -2,7 +2,7 @@
  * Adaptateur Commerce V43 : lecture serveur -> état d'affichage. Fonction pure `build`, lecture GET seule dans `load`.
  * Lecture : GET /api/admin/dashboard/commerce/market/:code?period=N (routes/admin-dashboard-market.js ; services/dashboard-commerce.js buildCommerce : @db-write none, SELECT seuls ;
  * projection en devise du marché par services/dashboard-metrics/market-currency.js). Seuls les champs de la maquette sont projetés : ventes payées, commandes créées, acheteurs payants
- * (cohorte), assortiment (produits vendus). La marge et les signaux de rentabilité ne sont PAS lus (la rentabilité vient d'ECO). Aucun calcul : valeur absente = null (« Non projeté »).
+ * (cohorte), assortiment (produits vendus). La marge et les signaux de rentabilité ne sont PAS lus (la rentabilité vient d'ECO). Aucun calcul : valeur absente = null (« Non disponible »).
  * Contrat de champs : tests/unit/v43-commerce-adapter-contract.test.js (variables `$`).
  */
 (function (root) {

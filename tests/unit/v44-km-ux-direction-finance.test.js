@@ -61,7 +61,7 @@ test('pilot keeps certified values, explicit noncertification and no consolidate
  const views=w.V43PilotViews;
  const E={metric:k=>({alerts:'3',delays:'1',paid:'200 KMF',cash:'100 KMF',result:'50 KMF'})[k],kpiFreshness:()=>'',resultSub:()=> 'Décembre UTC',closureTitle:()=> 'Provisoire',closureNote:()=> 'Motif serveur'};
  const h=views.direction({...state,role:'admin',period:'30 jours',scope:{name:'Comores',currency:'KMF'},kpis:{}},E);
- assert.ok(h.includes('Pilotage du marché'));assert.ok(h.includes('200 KMF'));assert.ok(h.includes('50 KMF'));assert.ok(h.includes('non certifié'));assert.ok(h.includes('Motif serveur'));
+ assert.ok(h.includes('Pilotage du marché'));assert.ok(h.includes('200 KMF'));assert.ok(h.includes('50 KMF'));assert.ok(h.includes('calcul pas encore disponible'));assert.ok(h.includes('Motif serveur'));
  const all=views.direction({...state,role:'admin',market:'ALL',period:'30 jours',comparison:[{code:'KM',currency:'KMF',paid:{value:200,unit:'KMF'},alerts:{value:3}},{code:'CM',currency:'XAF',paid:{value:100,unit:'XAF'}}]},E);
  assert.ok(all.includes('Pilotage global'));assert.ok(all.includes('200 KMF'));assert.ok(all.includes('100 XAF'));assert.ok(all.includes('aucun total multidevise'));assert.ok(!all.includes('300 KMF'));
 });

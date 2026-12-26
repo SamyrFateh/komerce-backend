@@ -10,6 +10,15 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Back-office : audit complet, écrans puis serveur — 26/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `claude/backoffice-audit-ecrans`, puis une PR serveur. Mandat propriétaire du 26/12 : lister, corriger, fusionner. Zone réservée : `scripts/v43-front/**`, `public/dashboards/v43/**`, `public/dashboards/v44/bridge/**`.
+- **Chiffres :** un marché sans commande affiche 0 dans la chaîne des opérations ; compteur Emballage sans la carte permanente ; Opérations et Finance annoncent le pays affiché quand « Groupe » est choisi.
+- **Relais :** l'écran suit le pays choisi (il montrait le relais du Congo partout).
+- **Mots :** table unique `scripts/lib/v43-wording.js`, appliquée par le builder, empreintes recalculées ; « Non projeté » devient « Non disponible », KOMBOX a une seule orthographe, heures locales, dates françaises.
+- **Preuve locale (technique) :** Chromium sur banc jetable, 20 pages, 7 métiers ; injection de code dans les noms neutralisée sur toutes les pages visitées.
+- **Prochaine action :** PR serveur, dont le cloisonnement par relais de `/api/v2`.
+
 ## Boutique : trouver, charger vite, cartes (audit, lots 1 à 3) — 26/12/2026 (Claude)
 
 **Responsable : Claude.** Branche `claude/boutique-lot1-trouver`. Accord propriétaire du 26/12 sur l'audit boutique (91 corrections, neuf lots). Zone réservée : `public/boutique/**`.
@@ -18,7 +27,7 @@ Total output lines: 292
 - **Cartes :** boutons 44 px, nom sur deux lignes, trois colonnes dès 220 px par carte, libellés 12 px, rayons ordinateur centrés, bulle conseiller replacée à chaque rendu.
 - **Preuve locale (technique) :** Chromium, fichiers de la branche et API de staging en lecture seule, KM, CM et CG, de 320 à 1440 px. Pas d'essai sur téléphone réel.
 - **Hors lot :** regroupement des scripts et styles (18 à 20), pagination serveur (21), libellés « Bricol. » et « Perso. » (donnée d'administration).
-- **Prochaine action :** validation du propriétaire avant fusion, puis lots 4 et 5.
+- **Statut :** #5902 fusionnée le 26/12, accord du propriétaire. Prochaine action : lots 4 à 9.
 
 ## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
 

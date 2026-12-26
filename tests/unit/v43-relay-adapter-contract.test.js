@@ -4,7 +4,7 @@
  * @test-requires none
  * @brief Contrat du Comptoir Relais V43 (lectures) : chaque champ serveur lu par l'adaptateur (variables `$`) existe dans le sérialiseur réel
  * (SQL et objets de services/relay-dashboard-queries.js, routes/cash.js, services/cash-custody-service.js, session de capacités) ; la fixture des tests
- * navigateur ne contient aucune clé inconnue du serveur ; refus et « Non projeté » de l'adaptateur pur.
+ * navigateur ne contient aucune clé inconnue du serveur ; refus et « Non disponible » de l'adaptateur pur.
  * @komerce-arch hub-v42-pixel
  */
 'use strict';
@@ -82,7 +82,7 @@ describe('contrat de l\'adaptateur relais V43', () => {
   });
 });
 
-describe('adaptateur relais : session = autorité, lectures seules, Non projeté', () => {
+describe('adaptateur relais : session = autorité, lectures seules, Non disponible', () => {
   const caps = (role, over = {}) => ({ role, central: role === 'admin', relay: { relais_id: 'r1', name: 'Relais A', market_code: 'KM' }, markets: [{ market_code: 'KM', capabilities: ['operations.read'] }], destinations: ['relay'], ...over });
   const order = (o = {}) => ({ id: 'o1', reference: 'K1', status: 'available', market_code: 'KM', payment_mode: 'cash_relais', payment_status: 'pending', a_encaisser: { amount: 100, currency: 'KMF', available: true },
     client_nom: 'Aïcha', client_phone: '+269 1', relais_nom: 'Relais A', relay_ready_units: 2, relay_handed_units: 1, incidents_ouverts: 0, ...o });
@@ -101,7 +101,7 @@ describe('adaptateur relais : session = autorité, lectures seules, Non projeté
     expect(m._relay.orders.map(o => o.ref)).toEqual(['K1']);
     expect(m._context.consultation).toBe(true);
   });
-  test('donnée indisponible : null / Non projeté, jamais zéro', () => {
+  test('donnée indisponible : null / Non disponible, jamais zéro', () => {
     const s = adapter.build({ caps: caps('agent_relais'), orders: { orders: [order({ a_encaisser: { amount: null, currency: 'XAF', available: false } })] } });
     const r = s._relay.orders[0];
     expect(r.amount).toBeNull(); expect(r.facts.total).toBeNull(); expect(r.lines).toEqual([]);
@@ -121,7 +121,7 @@ describe('adaptateur relais : session = autorité, lectures seules, Non projeté
     const s = await adapter.load(async u => { calls.push(u); return caps('agent_hub', { destinations: ['hub'] }); });
     expect(s.denied).toBe(true); expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
   });
-  test('load : lectures GET existantes uniquement, garde 403 = Non projeté', async () => {
+  test('load : lectures GET existantes uniquement, garde 403 = Non disponible', async () => {
     const calls = [];
     const s = await adapter.load(async u => {
       calls.push(u);
@@ -184,7 +184,7 @@ describe('lot 3 : lectures Caisse autorisées et refus conservés', () => {
   });
 });
 
-describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, Non projeté', () => {
+describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, Non disponible', () => {
   const caps = (role, over = {}) => ({ role, central: role === 'admin', relay: { relais_id: 'r1', name: 'Relais A', market_code: 'KM' }, markets: [], destinations: ['relay'], ...over });
   const order = (o = {}) => ({ id: 'o1', reference: 'K1', status: 'available', market_code: 'KM', payment_mode: 'cash_relais', payment_status: 'pending', a_encaisser: { amount: 1, currency: 'KMF', available: true },
     client_nom: 'A', client_phone: '+269 1', relais_nom: 'Relais A', relay_ready_units: 2, relay_handed_units: 1, incidents_ouverts: 0, ...o });
@@ -206,7 +206,7 @@ describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, N
     expect(it[0]).toMatchObject({ itemId: 'i1', expected: 2, received: null, gap: null, missing: 1, handed: 0 });
     expect(it[1]).toMatchObject({ received: 1, gap: 1 });
   });
-  test('autre marché : réponse d\'un autre marché ou lecture refusée = null (Non projeté) ; non lue = read false', () => {
+  test('autre marché : réponse d\'un autre marché ou lecture refusée = null (Non disponible) ; non lue = read false', () => {
     const s = build(caps('agent_relais'), { shipments: { KM: { ...ships, market: { code: 'CM' } }, CG: null }, workspaces: { KM: { ...ws, scope: { code: 'CM' } } } });
     expect(s._relay.kombox.markets).toEqual({ KM: null, CG: null }); expect(s._relay.workspace.markets.KM).toBeNull();
     expect(build(caps('agent_relais'), { shipments: undefined, workspaces: undefined })._relay.kombox.read).toBe(false);

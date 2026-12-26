@@ -49,12 +49,12 @@ describe('vues de Supervision V43 : rendu par le module extrait', () => {
   test('marché lisible : chaîne, sélecteur de marché (plusieurs périmètres), nom du marché du serveur', () => {
     const el = out(); views.render(el, base, { phase: null, health: null });
     expect(el.innerHTML).toContain('Où en sont les commandes ?'); expect(el.innerHTML).toContain('<select id="market">');
-    expect(el.innerHTML).toContain('2 commandes positionnées');
+    expect(el.innerHTML).toContain('2 commande(s) en cours');
     const one = out(); views.render(one, { ...base, scopes: ['KM'] }, { phase: null, health: null }); expect(one.innerHTML).toContain('Comores · KMF');
   });
-  test('marché refusé par le serveur : « Non projeté », jamais un compteur ; un seul périmètre : pas de sélecteur', () => {
+  test('marché refusé par le serveur : « Non disponible », jamais un compteur ; un seul périmètre : pas de sélecteur', () => {
     const el = out(); views.render(el, { ...base, scopes: ['KM'], chain: null }, { phase: null, health: null });
-    expect(el.innerHTML).toContain('data-projection="non-projete"'); expect(el.innerHTML).not.toContain('<select'); expect(el.innerHTML).not.toContain('commandes positionnées');
+    expect(el.innerHTML).toContain('data-projection="non-projete"'); expect(el.innerHTML).not.toContain('<select'); expect(el.innerHTML).not.toContain('commande(s) en cours');
   });
   test('détail : lignes du serveur et état « affichées sur total » hors du corps', () => {
     const el = out(); views.render(el, { ...base, drill: { phase: 'RELAY', health: null, total: 2, rows: [{ ref: 'K1', stage: 'RELAY', health: 'RED', cause: 'Mainlevée attendue' }] } }, { phase: 'RELAY', health: null });

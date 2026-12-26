@@ -45,7 +45,7 @@
       for(const unit of fresh.units||[]){
         const key=String(unit.sku);
         if(!Object.prototype.hasOwnProperty.call(product,key)){
-          Object.defineProperty(product,key,{value:['Article non projeté','Identité produit à vérifier',''],enumerable:true,configurable:true,writable:true});
+          Object.defineProperty(product,key,{value:['Article non disponible','Identité produit à vérifier',''],enumerable:true,configurable:true,writable:true});
         }
       }
       v36Orders.splice(0, v36Orders.length, ...fresh._upstream.orders);
@@ -176,7 +176,7 @@
         if (!supply.ok) throw new Error(message(supply));
         if (supply.data?.market?.code !== target.market ||
             typeof supply.data?.supplier_quality_v3_enabled !== 'boolean') {
-          throw new Error('Disponibilité du contrôle qualité non projetée.');
+          throw new Error('Disponibilité du contrôle qualité non disponible.');
         }
         // The V3 reader itself is gated by this server feature flag. A disabled
         // feature uses the existing legacy receipt contract, not a failed V3 call.
@@ -185,7 +185,7 @@
           const eligibility = await W.run(leaseSend, W.readReceiptChecks(target.market, target.id));
           if (!current()) return;
           if (!eligibility.ok) throw new Error(message(eligibility));
-          if (typeof eligibility.data?.eligible !== 'boolean') throw new Error('Éligibilité de réception non projetée.');
+          if (typeof eligibility.data?.eligible !== 'boolean') throw new Error('Éligibilité de réception non disponible.');
           legacy = !eligibility.data.eligible;
         }
         let rows;
@@ -436,7 +436,7 @@
         key:'po:'+p.id,reference:p.reference,subtitle:[...new Set((p.lines||[]).map(l=>l.order).filter(Boolean))].join(' · '),supplier:po(p.reference)?.supplier||'',amount:purchaseAmount(p),quantity:p.ordered==null?'':p.ordered+' art.',status:purchaseStep(p),selected:p.reference===selected,kind:'po',target:p
       }));return {id:'purchase-active',title:'Achats en cours',rows};
     }
-    function purchaseGroupFile(groups){return {id:'purchase-prepare',title:'Achats à préparer',rows:groups.map(group=>({key:'prepare:'+purchaseGroupKey(group),reference:group.reference||'Référence non projetée',subtitle:group.lines.map(l=>l.product_name||'Article non renseigné').join(' · '),supplier:group.supplier||'',quantity:group.lines.every(l=>l.effective_quantity!=null&&Number.isSafeInteger(Number(l.effective_quantity)))?'× '+group.lines.reduce((n,l)=>n+Number(l.effective_quantity),0):'',kind:'prepare',group}))};}
+    function purchaseGroupFile(groups){return {id:'purchase-prepare',title:'Achats à préparer',rows:groups.map(group=>({key:'prepare:'+purchaseGroupKey(group),reference:group.reference||'Référence non disponible',subtitle:group.lines.map(l=>l.product_name||'Article non renseigné').join(' · '),supplier:group.supplier||'',quantity:group.lines.every(l=>l.effective_quantity!=null&&Number.isSafeInteger(Number(l.effective_quantity)))?'× '+group.lines.reduce((n,l)=>n+Number(l.effective_quantity),0):'',kind:'prepare',group}))};}
 
     function mountPreparation() {
       if (view !== 'board' || !writable() || S._hub.rights?.po !== true ||
@@ -553,7 +553,7 @@
             for(let i=0;i<cards.length;i++)cards[i].setAttribute('aria-pressed',String(i===index));
             const back=button('v44-purchase-back-list','← Commandes');back.addEventListener('click',()=>{if(!auxiliaryBusy&&!G.isBusy()){clear();cards[index]?.focus();}});
             const head=make('div','v44-purchase-detail-head');head.append(make('h3','','Préparation de l’achat'),back);
-            const identity=make('div','v44-purchase-identity');identity.append(make('small','muted','Commande'),make('strong','code',group.reference||'Référence non projetée'));
+            const identity=make('div','v44-purchase-identity');identity.append(make('small','muted','Commande'),make('strong','code',group.reference||'Référence non disponible'));
             const supplier=make('div','v44-purchase-supplier');supplier.append(make('small','muted','Fournisseur'),make('strong','',group.supplier||'Non renseigné'));
             const products=make('div','v44-purchase-products');products.append(make('small','muted','Articles'));
             for(const line of group.lines){const row=make('div','v44-purchase-product');row.append(make('span','',line.product_name||'Article non renseigné'),make('strong','',line.effective_quantity==null?'—':'× '+line.effective_quantity));products.append(row);}
@@ -1277,7 +1277,8 @@
             btn.append(title,meta);lane.append(btn);
           }
           const counter=lane.querySelector(':scope > h3 .count, :scope > h3 .v36-count');
-          const total=String(lane.querySelectorAll('.ticket[data-do="open"]').length);
+          // La carte permanente « Atelier multi-KOMBOX » est un raccourci, pas un dossier à emballer.
+          const total=String(lane.querySelectorAll('.ticket[data-do="open"]:not([data-id="pack:all"])').length);
           if(counter&&counter.textContent!==total)counter.textContent=total;
         }
       }

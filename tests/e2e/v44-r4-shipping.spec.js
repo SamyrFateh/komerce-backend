@@ -137,7 +137,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       await page.locator('[data-lease-claim]').click();
       await expect(page.locator('[data-lease-status]')).toHaveText('Pris en charge par vous');
       await submit('linkCustoms', { customs_reference: 'CUS-20261205-ABC234', proof_ref: 'P-LIEN' });
-      await expect(page.getByText('Douane CUS-20261205-ABC234 · Droits et taxes Non projeté')).toBeVisible();
+      await expect(page.getByText('Douane CUS-20261205-ABC234 · Droits et taxes Non disponible')).toBeVisible();
       await submit('customsAmount', { amount_kmf: '0', proof_ref: 'P-DROITS' });
       await expect(page.getByText('Douane CUS-20261205-ABC234 · Droits et taxes 0 KMF')).toBeVisible();
       await submit('transition', { proof_ref: 'P-MAINLEVEE' });

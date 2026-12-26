@@ -4,7 +4,7 @@
  * @test-requires none
  * @brief Contrat de Alertes & exceptions V43 (lectures) : chaque champ serveur lu par l'adaptateur (variables `$`) existe dans le sérialiseur réel de GET /api/admin/action-center/market/:code
  * (services/action-center-workspace.js publicSignal, PR #5407 : snooze échu projeté « open », aucune écriture) ; fixture des tests navigateur sans clé inconnue ;
- * refus (rôle non habilité, marché hors périmètre : aucun appel) ; « Non projeté » ; lecture seule (GET uniquement).
+ * refus (rôle non habilité, marché hors périmètre : aucun appel) ; « Non disponible » ; lecture seule (GET uniquement).
  * @komerce-arch hub-v42-pixel
  */
 'use strict';
@@ -64,32 +64,32 @@ const route = calls => async u => {
   if (u.includes('capabilities')) return caps('admin');
   return fx.workspace('KM', model, new URLSearchParams(u.split('?')[1] || '').get('status'));
 };
-describe('Alertes V43 : périmètre, refus, Non projeté, lecture seule', () => {
+describe('Alertes V43 : périmètre, refus, Non disponible, lecture seule', () => {
   test('périmètres : admin = marchés affectés ; tout autre rôle (destination action absente) : refusé', () => {
     expect(adapter.scopesFor(caps('admin'))).toEqual(['CM', 'KM']);
     expect(adapter.scopesFor(caps('market_operator', { destinations: ['hub'] }))).toEqual([]);
     expect(adapter.build({ caps: caps('agent_relais', { destinations: ['relay'] }), market: 'KM', data: {} })).toEqual({ denied: true });
   });
-  test('marché hors périmètre : aucun appel autre que les capacités ; marché refusé par le serveur : listes absentes (Non projeté)', async () => {
+  test('marché hors périmètre : aucun appel autre que les capacités ; marché refusé par le serveur : listes absentes (Non disponible)', async () => {
     const calls = [];
     const s = await adapter.load(route(calls), { market: 'ZZ' });
     expect(s.denied).toBe(true); expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
     const refused = await adapter.load(async u => { if (u.includes('capabilities')) return caps('admin'); const e = new Error('403'); e.status = 403; throw e; }, { market: 'KM' });
     expect(refused.denied).toBe(false); expect(refused.active).toBeNull(); expect(refused.history).toBeNull();
-    const E = reader.make(refused, { esc: x => x }, 'M'); expect(E.rows()).toEqual([]); expect(E.count('En cours', 0)).toBe('Non projeté');
+    const E = reader.make(refused, { esc: x => x }, 'M'); expect(E.rows()).toEqual([]); expect(E.count('En cours', 0)).toBe('Non disponible');
   });
-  test('lecture : actifs et résolus par GET ; totaux serveur ; âge et poste « Non projeté » ; GET uniquement', async () => {
+  test('lecture : actifs et résolus par GET ; totaux serveur ; âge et poste « Non disponible » ; GET uniquement', async () => {
     const calls = [];
     const s = await adapter.load(route(calls), { market: 'KM' });
     expect(calls.slice(1).sort()).toEqual(['/api/admin/action-center/market/KM', '/api/admin/action-center/market/KM?status=resolved']);
     expect(s.active.total).toBe(2); expect(s.history.total).toBe(1);
     const E = reader.make(s, { esc: x => x }, 'M'), rows = E.rows();
-    expect(rows.map(r => [r.priority, r.status, r.age])).toEqual([['Critique', 'Ouvert', 'Non projeté'], ['Urgent', 'Ouvert', 'Non projeté'], ['À surveiller', 'Résolu', 'Non projeté']]);
-    expect(E.owner('customs')).toBe('Transitaire'); expect(E.owner(null)).toBe('Non projeté'); expect(E.post({})).toBe('Non projeté');
-    // liste tronquée par la pagination : total serveur (En cours) ou « Non projeté » (jamais le nombre de lignes chargées)
+    expect(rows.map(r => [r.priority, r.status, r.age])).toEqual([['Critique', 'Ouvert', 'Non disponible'], ['Urgent', 'Ouvert', 'Non disponible'], ['À surveiller', 'Résolu', 'Non disponible']]);
+    expect(E.owner('customs')).toBe('Transitaire'); expect(E.owner(null)).toBe('Non disponible'); expect(E.post({})).toBe('Non disponible');
+    // liste tronquée par la pagination : total serveur (En cours) ou « Non disponible » (jamais le nombre de lignes chargées)
     const part = { ...s, active: { total: 120, rows: s.active.rows } };
     expect(reader.make(part, { esc: x => x }, 'M').count('En cours', 2)).toBe(120);
-    expect(reader.make(part, { esc: x => x }, 'M').count('En retard', 1)).toBe('Non projeté');
+    expect(reader.make(part, { esc: x => x }, 'M').count('En retard', 1)).toBe('Non disponible');
     expect(src('scripts/v43-front/action-adapter.js')).not.toMatch(/method:|POST|PUT|PATCH|DELETE|localStorage/);
   });
 });
@@ -206,7 +206,7 @@ test('cash alerts display only a structured projected amount, never parse a lega
  const project=()=>adapter.build({caps:caps('admin'),market,data:{active:w}}).active.rows[0].title;
  expect(project()).toBe('Cash non couvert — 6 655 XAF');
  w.signals[0].amount_display={value:null,unit:'XAF',label:null};
- expect(project()).toBe('Cash non couvert — montant non projeté');
+ expect(project()).toBe('Cash non couvert — montant non disponible');
  delete w.signals[0].amount_display;
  expect(project()).not.toContain('KMF');
 });
