@@ -495,6 +495,7 @@ async function transferPiece(q, ctx, code) {
   const { rows: [result] } = label ? await q.query("SELECT * FROM hub_piece_results WHERE label_id = $1 AND kind = 'CONFORMING' AND voided_at IS NULL", [label.id]) : { rows: [] };
   const at = result ? await pieceLocation(q, result) : null;
   if (!box || !label || !at?.code || at.box_unit_id || !compatible(box, label)) refuse('Transfert incompatible');
+  if (isCancelled(label)) refuse('Commande annulée · remettre la pièce au responsable');
   await moveIntoBox(q, { fromUnitId: result.physical_unit_id, box, allocationId: label.allocation_id, qr: label.qr_value, marketId: label.market_id, actorId });
   return { signal: 'good', message: 'Transfert accepté', result: result.id };
 }
