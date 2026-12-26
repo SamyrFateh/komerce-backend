@@ -142,7 +142,19 @@ async function main() {
     assert.equal(await boss.locator('#bossmsg').getAttribute('class'), 'good', `${id}=${value} : ${await boss.locator('#bossmsg').innerText()}`);
   };
   const stationCodes = [];
+  // Geste réel du responsable : motif puis « Libérer le poste ». Un passage interrompu laisse un colis ouvert, qui verrouille les réglages du Hub.
+  const releaseStations = async (codes) => {
+    for (const { id } of await sql('SELECT id FROM hub_scan_stations WHERE code = ANY($1::text[]) AND (parcel_unit_id IS NOT NULL OR pending IS NOT NULL)', [codes])) {
+      await boss.evaluate(() => { bossmsg.textContent = ''; }); await boss.fill(`[data-reason="s-${id}"]`, 'Fin de recette'); await boss.click(`[data-release="${id}"]`); await boss.waitForFunction(() => bossmsg.textContent !== '');
+      assert.equal(await boss.locator('#bossmsg').getAttribute('class'), 'good', `libération : ${await boss.locator('#bossmsg').innerText()}`);
+    }
+  };
   try {
+    // Restes d'un passage précédent : seulement des postes inactifs depuis 15 min dont le colis vient d'un lot fictif de recette.
+    const left = (await sql(`SELECT s.code FROM hub_scan_stations s JOIN hub_station_parcels p ON p.unit_id = s.parcel_unit_id WHERE s.last_scan_at < now() - interval '15 minutes'
+      AND EXISTS (SELECT 1 FROM purchase_lines pl WHERE pl.purchase_order_id = p.purchase_order_id)
+      AND NOT EXISTS (SELECT 1 FROM purchase_lines pl JOIN order_items oi ON oi.id = pl.order_item_id JOIN orders o ON o.id = oi.order_id WHERE pl.purchase_order_id = p.purchase_order_id AND o.simulation_scope IS DISTINCT FROM 'E2E-HUB-V1')`)).map((r) => r.code);
+    if (left.length) { console.log(`Postes de recette restés occupés : ${left.join(', ')}`); await releaseStations(left); }
     await check('SUP-01', 'Responsable : ouvrir deux postes à l’écran', 'Deux postes créés', async () => {
       for (let i = 0; i < 2; i++) { await boss.evaluate(() => { bossmsg.textContent = ''; }); await boss.click('[data-do=station]'); await boss.waitForFunction(() => /ouvert$/.test(bossmsg.textContent)); stationCodes.push((await boss.locator('#bossmsg').innerText()).match(/POSTE \d+/)[0]); }
       return stationCodes.join(', ');
@@ -285,6 +297,7 @@ async function main() {
   } finally {
     // Restitution des réglages partagés, même après un échec.
     for (const page of browser.contexts().flatMap((c) => c.pages()).filter((p) => p.url().includes('hub-poste'))) await page.evaluate(() => 0).catch(() => {});
+    await boss.reload().then(() => boss.waitForSelector('[data-do=station]')).then(() => releaseStations(stationCodes)).catch((e) => console.log(`Postes non libérés : ${e.message.slice(0, 200)}`));
     await check('FIN-01', 'Réglages du Hub rendus à leur état initial', JSON.stringify(initial), async () => {
       await boss.reload(); await boss.waitForSelector('[data-do=station]'); const now = await boss.evaluate(() => ({ direct: direct.checked, ways: ways.checked, printer: printer.checked })); if (JSON.stringify(now) === JSON.stringify(initial)) return 'inchangés';
       if (initial.direct) await setting('direct', true); if (initial.ways) await setting('ways', true); await setting('direct', initial.direct); await setting('ways', initial.ways); await setting('printer', initial.printer); return 'restitués';
