@@ -337,9 +337,9 @@ test('C22 : relecture indisponible après ouverture, l’écran relit seul, sans
   const qr='KPS1_'+'A'.repeat(32);
   await page.locator('#pickupCode').fill(qr);await expect(page.locator('#pickupCode')).toHaveValue(qr);await page.locator('[data-do="pickup-auth"]').click();
   await expect(page.locator('#toast')).toContainText('se relit toute seule');
-  await expect(page.locator('#pickupActive')).not.toContainText('Retrait autorisé');
-  await expect(page.locator('#pickupCode')).toHaveValue('');
-  await expect(page.locator('[data-do="pickup-finish"]')).toHaveCount(0);
+  await expect(page.locator('#pickupActive')).toContainText('Retrait autorisé');
+  await expect(page.locator('#pickupCode')).toHaveCount(0);
+  await expect(page.locator('[data-do="pickup-finish"]')).toBeDisabled();
   expect(writes).toHaveLength(1);
   await expect(page.locator('#toast')).toContainText('Remise relue par le serveur',{timeout:12000});
   await expect(page.locator('#pickupActive')).toContainText('Retrait autorisé');
