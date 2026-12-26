@@ -85,6 +85,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-store.js` | 0 | 1 | 1/2 | Modal produit, Panier, Grille produits, Hero |
 | `b-withdrawals.js` | 1 | 0 | 0/0 | — |
 | `local-stock-badge-mount.js` | 1 | 0 | 2/0 | Modal produit |
+| `product-image-loading-ux.js` | 0 | 1 | 0/0 | Modal produit, Carte produit |
 
 ---
 
