@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-26T01:38:26.589Z",
+  "generatedAt": "2026-12-26T11:21:56.144Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1039,
-    "protected": 982,
+    "total": 1040,
+    "protected": 983,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -6834,6 +6834,15 @@
     },
     {
       "key": "GET /api/relay/orders/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/relay/orders/details",
       "level": "PROTECTED",
       "roles": [
         "admin",
