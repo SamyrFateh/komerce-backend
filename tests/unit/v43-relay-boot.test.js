@@ -82,6 +82,23 @@ test('429 après un scan accepté : relecture automatique, sans nouveau scan ni 
     expect(t.tells.at(-1)[0]).toMatch(/vous pouvez continuer/);
   }finally{global.setTimeout=real;S.clear();}
 });
+test('mauvais code : phrase utile gardée à l’écran, code effacé, durée du blocage affichée',async()=>{
+  const t=await mount();const S=require('../../scripts/v43-front/relay-session.js');S.clear();Object.assign(t.SES,S);
+  await t.gestures.run('pickup-open','K1',null,t.c);
+  let p=t.gestures.run('pickup-auth','K1',null,t.c);await flush();t.finish({ok:false,status:404,code:'PICKUP_SESSION_UNKNOWN',message:'Refusé par le serveur (404).'});await p;
+  expect(S.view().note).toMatch(/Code inconnu dans ce relais/);expect(t.tells.at(-1)[0]).not.toMatch(/PICKUP_|404/);
+  p=t.gestures.run('pickup-auth','K1',null,t.c);await flush();t.finish({ok:false,status:429,code:'PICKUP_SESSION_AGENT_LOCKED',retryAfterMin:12,message:'x'});await p;
+  expect(S.view().note).toMatch(/bloquée pour vous pendant 12 minute/);S.clear();
+});
+test('coupure pendant la confirmation : la remise est à relire, puis annoncée enregistrée',async()=>{
+  const t=await mount();const S=require('../../scripts/v43-front/relay-session.js');S.clear();Object.assign(t.SES,S);
+  t.W.sessionRead=id=>({op:'read',id});t.W.sessionConfirm=id=>({op:'confirm',id});const o=[{reference:'K1',available:1,scanned:1}];
+  await t.gestures.run('pickup-open','K1',null,t.c);let p=t.gestures.run('pickup-auth','K1',null,t.c);await flush();t.finish({ok:true,data:{sessionId:'S1',orders:o}});await flush();t.finish({ok:true,data:{sessionId:'S1',status:'OPEN',orders:o}});await p;
+  p=t.gestures.run('pickup-finish','K1',null,t.c);await flush();t.finish({ok:false,status:0,code:null,message:'Réseau'});await p;
+  expect(S.view()).toMatchObject({resume:true,authorized:false});expect(S.view().note).toMatch(/Relisez-la/);
+  p=t.gestures.run('pickup-auth','K1',null,t.c);await flush();t.finish({ok:true,data:{sessionId:'S1',status:'CONSUMED',orders:o}});await p;
+  expect(t.calls).toEqual(['open','read','confirm','read']);expect(t.tells.at(-1)[0]).toMatch(/bien enregistrée/);S.clear();
+});
 test('refus de périmètre à la relecture : la session est supprimée',async()=>{
   const t=await mount(); const S=require('../../scripts/v43-front/relay-session.js');S.clear();Object.assign(t.SES,S);
   t.W.sessionRead=id=>({op:'read',id});

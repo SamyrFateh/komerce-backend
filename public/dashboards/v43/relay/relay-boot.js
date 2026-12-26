@@ -182,6 +182,16 @@
     const finishCurrent = () => state._relay.receiptDraft
       ? 'Terminer ou quitter le contrôle de la KOMBOX.'
       : 'Terminer ou quitter la session de remise.';
+    const PICKUP_TEXT = {
+      PICKUP_SESSION_UNKNOWN: 'Code inconnu dans ce relais. Vérifiez-le avec le client ; après 5 erreurs, la remise se bloque.',
+      PICKUP_SESSION_CREDENTIAL_INVALID: 'Code incomplet ou illisible. Demandez au client de le relire.',
+      PICKUP_SESSION_ALREADY_USED: 'Ce code a déjà servi. Le client doit en afficher un nouveau.',
+      PICKUP_SESSION_NOT_ACTIVE: 'Ce code n’est plus valable. Le client doit en afficher un nouveau.',
+      PICKUP_SESSION_EXPIRED: 'Ce code a expiré. Le client doit en afficher un nouveau.',
+      PICKUP_SESSION_NO_ELIGIBLE_ORDER: 'Rien à remettre à ce client dans ce relais.',
+      PICKUP_SESSION_AGENT_LOCKED: 'Trop de codes erronés : la remise est bloquée pour vous',
+    };
+    const pickupText = r => r.code === 'PICKUP_SESSION_AGENT_LOCKED' ? PICKUP_TEXT[r.code] + (r.retryAfterMin ? ' pendant ' + r.retryAfterMin + ' minute(s).' : ' quelques minutes.') : PICKUP_TEXT[r.code] || null;
     const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel', 'pickup-attest-local']);
     const reread = async () => {
       const act = app.querySelector('.v43-nav .tab.active button');
@@ -231,6 +241,7 @@
         SES.clear();
         if (!allowClosed || !q.data.status) throw new Error('Session de retrait non ouverte : ' + String(q.data.status || 'état inconnu'));
       }
+      return q.data.status;
     };
     // Relit seule la remise en attente ; rien n'est rejoué, seul le GET est répété.
     let heldRead = null;
@@ -431,12 +442,13 @@
           busy = true; if (b) b.disabled = true;
           wipe(c, '#pickupCode');
           try {
-            try { await readSession(true); }
+            let closed = null;
+            try { closed = await readSession(true); }
             catch (e) {
               if (!SES.id()) { invalidate(true); return; }
               SES.suspend(); c.render(); c.tell(e.message, true); return;
             }
-            try { await reread(); c.tell('Session relue par le serveur.'); }
+            try { await reread(); c.tell(closed === 'CONSUMED' ? 'Remise bien enregistrée : le client peut partir.' : 'Session relue par le serveur.'); }
             catch (e) { invalidate(true); }
           }
           finally { busy = false; if (b && b.isConnected) b.disabled = false; }
@@ -451,13 +463,18 @@
           if(r.ok&&a==='relay-finish')await releaseReceiptLease(scope);
           if (uncertain(r)) {
             if (SES.id() && pickupActions.has(a)) {
-              SES.suspend(); wipe(c, '#phoneScan'); c.render();
-              return c.tell('Résultat non confirmé. Utilisez Vérifier le code pour relire la session.', true);
+              SES.suspend(); wipe(c, '#phoneScan');
+              SES.note?.('Connexion coupée : on ne sait pas encore si la remise est enregistrée. Relisez-la avant toute autre action, ne demandez pas de nouveau code.'); c.render();
+              return c.tell('Résultat non confirmé. Relisez la remise.', true);
             }
             if (a === 'pickup-auth') wipe(c, '#pickupCode');
             invalidate(true); return;
           }
-          if (!r.ok) return c.tell((r.code ? r.code + ' · ' : '') + r.message, true);
+          if (!r.ok) {
+            const plain = a === 'pickup-auth' && pickupText(r);
+            if (plain) { wipe(c, '#pickupCode'); SES.note?.(plain); c.render(); return c.tell(plain, true); }
+            return c.tell((r.code ? r.code + ' · ' : '') + r.message, true);
+          }
           if (g.done) g.done(r, c);
           // Relecture serveur de la session (GET #5406) : les compteurs affichés sont ceux du serveur, jamais une liste gardée en local.
           try { if (SES.id()) await readSession(); }

@@ -1703,6 +1703,30 @@ describe('b-checkout', () => {
         .toContain('query=Relais%20Moroni%2C%20Moroni');
       expect(dom.orderModal.querySelector('.k-order-modal').inert).toBe(false);
     });
+
+    it('deux relais dans la même ville : les deux sont proposés, rien n\'est présumé', async () => {
+      apiGet.mockImplementation((path) => Promise.resolve(path === '/api/relais' ? [
+        { id: 1, name: 'Relais Centre', zone: 'Yaoundé', address: 'Centre' },
+        { id: 2, name: 'Relais Bastos', zone: 'Yaoundé', address: 'Bastos' },
+        { id: 3, name: 'Relais Akwa', zone: 'Douala', address: 'Akwa' },
+      ] : {}));
+      renderCheckout();
+      await flush();
+      const summary = dom.orderBody.querySelector('#ck-relais-summary');
+      expect(summary.textContent).toContain('3 points possibles');
+      expect(state.orderData.selectedRelaisId).toBeNull();
+      summary.click();
+      const overlay = document.querySelector('.ck-relais-overlay');
+      [...overlay.querySelectorAll('.ck-relais-iles button')].find((b) => b.dataset.ile === 'Yaoundé').click();
+      expect(overlay.querySelectorAll('.ck-relais-option')).toHaveLength(2);
+      expect(overlay.querySelector('.ck-relais-sheet-cta').disabled).toBe(true);
+      overlay.querySelector('[data-relais="2"]').click();
+      expect(overlay.querySelector('[data-relais="2"]').getAttribute('aria-pressed')).toBe('true');
+      overlay.querySelector('.ck-relais-sheet-cta').click();
+      await flush();
+      expect(state.orderData.selectedRelaisId).toBe(2);
+      expect(dom.orderBody.querySelector('#ck-relais-summary').textContent).toContain('Relais Bastos');
+    });
   });
 
   describe('renderCheckout — paiement (chips) et wallet', () => {

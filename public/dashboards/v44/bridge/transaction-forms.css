@@ -672,6 +672,7 @@ html[data-v44-physical-post="relay"] .v44-relay-work-queue .relay-order-card {
 }
 html[data-v44-physical-post="relay"] .v44-relay-work-queue .relay-order-card.selected { border-color:#08786d; background:#edf7f6; }
 html[data-v44-physical-post="relay"] .v44-relay-work-detail .pickup-active { background:#edf5f2; border-color:#dce3eb; }
+html[data-v44-physical-post="relay"] .v44-pickup-note { margin:8px 0 12px; padding:10px 12px; border-left:4px solid #b45309; border-radius:6px; background:#fff7e6; color:#7a3c05; font-weight:600; }
 html[data-v44-physical-post="relay"] .v44-pickup-reference { color:#08786d; font-weight:700; overflow-wrap:anywhere; }
 @media(max-width:850px) {
   html[data-v44-physical-post="relay"] .v44-relay-workbench { grid-template-columns:minmax(0,1fr); }

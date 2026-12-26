@@ -1160,13 +1160,13 @@ async function _loadRelaisSection(container, od) {
       return;
     }
 
-    // 1 relais par île : on retient le premier visible de chaque groupe.
+    // Tous les relais, rangés par île ou par ville.
     const byIle = {};
     list.forEach(r => {
       const ile = classifyRelayGroup(r);
       const hay = [r.name, r.nom, r.address, r.adresse, r.location].filter(Boolean).join(' ').toLowerCase();
       if (hay.includes('domoni')) return;          // filtre historique
-      if (!byIle[ile]) byIle[ile] = r;             // 1 seul relais / île
+      (byIle[ile] = byIle[ile] || []).push(r);
     });
     const allIles = getRelayGroupOrder(Object.keys(byIle));
     if (!allIles.length) {
@@ -1202,21 +1202,22 @@ async function _loadRelaisSection(container, od) {
 function _ensureRelaisSelection(od, byIle, allIles) {
   if (od.selectedRelaisId) {
     for (const ile of allIles) {
-      if (byIle[ile] && byIle[ile].id === od.selectedRelaisId) {
+      const chosen = byIle[ile].find(r => r.id === od.selectedRelaisId);
+      if (chosen) {
         od.selectedIsland     = ile;
         od.fulfillment_zone   = (ile === 'France') ? 'france' : 'comoros';
-        od.selectedRelaisName = byIle[ile].name || byIle[ile].nom || '';
+        od.selectedRelaisName = chosen.name || chosen.nom || '';
         return true;
       }
     }
   }
-  if (allIles.length > 1) {
+  if (allIles.length > 1 || byIle[allIles[0]].length > 1) {
     od.selectedRelaisId = null;
     od.selectedRelaisName = '';
     return false;
   }
   const pick = allIles[0];
-  const r = byIle[pick];
+  const r = byIle[pick][0];
   od.selectedIsland     = pick;
   od.fulfillment_zone   = (pick === 'France') ? 'france' : 'comoros';
   od.selectedRelaisId   = r.id;
@@ -1242,7 +1243,7 @@ function _renderRelaisChoice(container, od, byIle, allIles) {
     state:    'current',
     icon:     '📍',
     label:    'Choisissez votre point de retrait',
-    sublabel: allIles.length + ' points possibles',
+    sublabel: allIles.reduce((n, ile) => n + byIle[ile].length, 0) + ' points possibles',
     onChange: () => _openRelaisPicker(od, byIle, allIles, () => _onRelaisChosen(container, od, byIle, allIles)),
   });
   header.id = 'ck-relais-summary';
@@ -1272,9 +1273,9 @@ function _renderRelaisSummary(container, od, byIle, allIles) {
   header.id = 'ck-relais-summary';
   header.classList.add('ck-relais-summary');
 
-  const selectedRelay = Object.values(byIle).find(
+  const selectedRelay = Object.values(byIle).flat().find(
     relay => String(relay?.id) === String(od.selectedRelaisId)
-  ) || byIle[od.selectedIsland];
+  );
   const mapUrl = buildRelayMapUrl(selectedRelay);
   if (mapUrl) {
     const mapLink = document.createElement('a');
@@ -1313,7 +1314,7 @@ function _renderPaymentHeader(container) {
   container.appendChild(title);
 }
 
-/** Feuille pays → île, relais auto. Remplace renderFulfillmentSelector + chips d'îles. */
+/** Feuille pays → île ou ville → relais ; un relais unique est choisi d'office. Remplace renderFulfillmentSelector + chips d'îles. */
 function _openRelaisPicker(od, byIle, allIles, onDone) {
   const islandsComoros = allIles.filter(i => i !== 'France');
   const hasFrance = allIles.includes('France');
@@ -1321,7 +1322,11 @@ function _openRelaisPicker(od, byIle, allIles, onDone) {
   if (draft.zone === 'france') draft.island = 'France';
   else if (!islandsComoros.includes(draft.island)) draft.island = islandsComoros[0] || null;
 
-  const relOf = () => draft.zone === 'france' ? byIle['France'] : byIle[draft.island];
+  draft.relayId = od.selectedRelaisId || null;
+  const here = () => (draft.zone === 'france' ? byIle['France'] : byIle[draft.island]) || [];
+  const relOf = () => here().length === 1 ? here()[0] : here().find(r => String(r.id) === String(draft.relayId)) || null;
+  const relayBody = r => '<span class="ck-relais-auto-body"><span class="ck-relais-auto-name">' + sanitize(getRelayDisplayName(r.name || r.nom || '')) + '</span>'
+    + (r.address || r.adresse || r.location ? '<span class="ck-relais-auto-addr">' + sanitize(r.address || r.adresse || r.location) + '</span>' : '') + '</span>';
 
   const ov = document.createElement('div');
   ov.className = 'ck-relais-overlay';
@@ -1376,13 +1381,16 @@ function _openRelaisPicker(od, byIle, allIles, onDone) {
               + '<div class="ck-relais-iles">'
               +   islandsComoros.map(i => '<button type="button" data-ile="' + sanitize(i) + '" class="' + (draft.island === i ? 'on' : '') + '">' + sanitize(i) + '</button>').join('')
               + '</div>')
-      +   (r
-            ? '<div class="ck-relais-auto"><span class="ck-relais-auto-ok" aria-hidden="true">✓</span>'
-              + '<span class="ck-relais-auto-body"><span class="ck-relais-auto-name">' + sanitize(getRelayDisplayName(r.name || r.nom || '')) + '</span>'
-              + (r.address || r.adresse || r.location ? '<span class="ck-relais-auto-addr">' + sanitize(r.address || r.adresse || r.location) + '</span>' : '')
-              + '</span></div>'
-              + '<div class="ck-relais-auto-cap">Un seul relais par ' + (isFr ? 'zone' : 'île') + ' — sélectionné automatiquement.</div>'
-            : '<div class="ck-relais-empty">Aucun relais disponible</div>')
+      +   (here().length > 1
+            ? '<div class="ck-relais-list" role="group" aria-label="Relais disponibles">' + here().map(x => {
+              const on = String(x.id) === String(r?.id);
+              return '<button type="button" class="ck-relais-auto ck-relais-option' + (on ? ' on' : '') + '" data-relais="' + sanitize(String(x.id)) + '" aria-pressed="' + on + '">'
+                + '<span class="ck-relais-auto-ok" aria-hidden="true">' + (on ? '✓' : '') + '</span>' + relayBody(x) + '</button>';
+            }).join('') + '</div>'
+            : r
+              ? '<div class="ck-relais-auto"><span class="ck-relais-auto-ok" aria-hidden="true">✓</span>' + relayBody(r) + '</div>'
+                + '<div class="ck-relais-auto-cap">Un seul relais ici — sélectionné automatiquement.</div>'
+              : '<div class="ck-relais-empty">Aucun relais disponible</div>')
       +   '<button type="button" class="ck-relais-sheet-cta"' + (r ? '' : ' disabled') + '>Valider'
       +     (isFr ? ' France' : (draft.island ? ' ' + sanitize(draft.island) : '')) + '</button>'
       + '</div></div>';
@@ -1399,6 +1407,11 @@ function _openRelaisPicker(od, byIle, allIles, onDone) {
       const b = e.target.closest('button'); if (!b) return;
       draft.island = b.dataset.ile; paint();
       focusPicker('[data-ile="' + draft.island + '"]');
+    });
+    ov.querySelector('.ck-relais-list')?.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      draft.relayId = b.dataset.relais; paint();
+      focusPicker('[data-relais="' + draft.relayId + '"]');
     });
     ov.querySelector('.ck-relais-sheet-x').addEventListener('click', close);
     ov.querySelector('.ck-relais-sheet-cta').addEventListener('click', () => {
@@ -1449,7 +1462,7 @@ function classifyRelayGroup(relais) {
   if (haystack.includes('anjouan')) return 'Ndzouani';
   if (haystack.includes('grande comore') || haystack.includes('ngazidja') || haystack.includes('moroni')) return 'Ngazidja';
   if (haystack.includes('moh') || haystack.includes('fomboni')) return 'Mwali';
-  return relais.island || relais.ile || relais.island_name || 'Comores';
+  return relais.island || relais.ile || relais.island_name || relais.zone || 'Comores';
 }
 
 function getRelayDisplayName(value) {

@@ -63,11 +63,9 @@ async function main(env = process.env) {
       check(a?.role === ROLES[role], 'ROLE_INATTENDU_' + role.toUpperCase()); return { ...a, email, password };
     };
     for (const [role, key] of Object.entries(secret)) { A[role] = await account(role, key); check(A[role], 'COMPTE_ABSENT_' + role.toUpperCase()); }
-    // La boutique propose un relais par île, le premier de la liste publique : l'agent retenu est celui de ce relais.
-    const list = await (await fetch(BASE + '/api/relais?market=' + MARKET)).json(), offered = new Map(); for (const r of Array.isArray(list) ? list : list.relais || list.data || []) { const ile = r.island || r.zone || ''; if (!offered.has(ile)) offered.set(ile, r); }
+    // La boutique propose tous les relais au client de recette marqué ; l'agent du marché suffit.
     const agents = [A.relais, await account('relais', 'AGENT_RELAIS').catch(() => null)].filter(a => a?.market === MARKET);
-    report.relays = { offered: [...offered.values()].map(r => r.name), agents: agents.map(a => a.relais) };
-    A.relais = agents.find(a => [...offered.values()].some(r => r.id === a.relais_id)); check(A.relais, 'AUCUN_AGENT_AU_RELAIS_PROPOSE');
+    report.relays = { agents: agents.map(a => a.relais) }; A.relais = agents[0]; check(A.relais, 'AUCUN_AGENT_RELAIS_DU_MARCHE');
     A.client = await one("SELECT u.id,u.role::text,u.phone,u.email FROM users u JOIN e2e_test_accounts e ON e.user_id=u.id WHERE lower(u.email)=$1 AND u.role='client'", ['recette-client-' + MARKET.toLowerCase() + '@komerce.co']); check(A.client?.phone?.startsWith(DIAL[MARKET]), 'CLIENT_RECETTE_ABSENT');
     const products = [];
     for (const ref of REFS) {
