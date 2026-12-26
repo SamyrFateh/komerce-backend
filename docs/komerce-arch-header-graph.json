@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 910,
-    "filesWithFullHeaders": 826,
+    "scannedCodeFiles": 911,
+    "filesWithFullHeaders": 827,
     "filesWithLiteHeaders": 84,
-    "filesWithAnyHeaders": 910,
+    "filesWithAnyHeaders": 911,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2576,
-    "edges": 12457,
+    "graphNodes": 2579,
+    "edges": 12463,
     "dbTables": 291,
-    "doctrines": 927,
+    "doctrines": 929,
     "impactAreas": 219,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -48,7 +48,7 @@
     "shared-cart": 25,
     "account": 3,
     "payment": 32,
-    "shared-cart-modal": 7,
+    "shared-cart-modal": 8,
     "recommendations": 6,
     "auth-passkey": 7,
     "tracking": 1,
@@ -91,7 +91,7 @@
     "middleware": 29,
     "ui-bootstrap": 4,
     "ui-component": 43,
-    "ui-enhancer": 3,
+    "ui-enhancer": 4,
     "ui-renderer": 11,
     "ui-page": 5,
     "ui-service": 5,
@@ -132,7 +132,7 @@
     "critical": 134,
     "medium": 165,
     "high": 515,
-    "low": 94,
+    "low": 95,
     "unknown": 2
   },
   "nodes": [
@@ -3710,6 +3710,45 @@
         "catalog-navigation"
       ],
       "version": "2026-08"
+    },
+    {
+      "id": "public/boutique/js/b-modal-video.js",
+      "file": "public/boutique/js/b-modal-video.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "product-modal-video",
+      "domain": "shared-cart-modal",
+      "layer": "ui-enhancer",
+      "criticality": "low",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "product_detail_video",
+        "carousel_track",
+        "carousel_events"
+      ],
+      "outputs": [
+        "video_slide_playback"
+      ],
+      "depends": [
+        "b-bus.js"
+      ],
+      "usedBy": [
+        "b-modal-product.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "video_validee_seulement",
+        "lecture_au_geste_du_client"
+      ],
+      "impactAreas": [
+        "product-modal",
+        "media-carousel"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "public/boutique/js/b-modal.js",
@@ -47028,6 +47067,16 @@
       "doctrine": "no_hardcoded_taxonomy"
     },
     {
+      "id": "doctrine:video_validee_seulement",
+      "type": "doctrine",
+      "doctrine": "video_validee_seulement"
+    },
+    {
+      "id": "doctrine:lecture_au_geste_du_client",
+      "type": "doctrine",
+      "doctrine": "lecture_au_geste_du_client"
+    },
+    {
       "id": "doctrine:mobile_desktop_coherence",
       "type": "doctrine",
       "doctrine": "mobile_desktop_coherence"
@@ -59114,6 +59163,42 @@
       "to": "impact:catalog-navigation",
       "type": "impact",
       "label": "catalog-navigation"
+    },
+    {
+      "from": "public/boutique/js/b-modal-video.js",
+      "to": "public/boutique/js/b-bus.js",
+      "type": "depends",
+      "label": "b-bus.js"
+    },
+    {
+      "from": "public/boutique/js/b-modal-product.js",
+      "to": "public/boutique/js/b-modal-video.js",
+      "type": "uses",
+      "label": "b-modal-product.js"
+    },
+    {
+      "from": "public/boutique/js/b-modal-video.js",
+      "to": "doctrine:video_validee_seulement",
+      "type": "doctrine",
+      "label": "video_validee_seulement"
+    },
+    {
+      "from": "public/boutique/js/b-modal-video.js",
+      "to": "doctrine:lecture_au_geste_du_client",
+      "type": "doctrine",
+      "label": "lecture_au_geste_du_client"
+    },
+    {
+      "from": "public/boutique/js/b-modal-video.js",
+      "to": "impact:product-modal",
+      "type": "impact",
+      "label": "product-modal"
+    },
+    {
+      "from": "public/boutique/js/b-modal-video.js",
+      "to": "impact:media-carousel",
+      "type": "impact",
+      "label": "media-carousel"
     },
     {
       "from": "public/boutique/js/b-modal.js",
@@ -130940,6 +131025,7 @@
         "public/boutique/js/b-modal-product-detail-bootstrap.js",
         "public/boutique/js/b-modal-product.js",
         "public/boutique/js/b-modal-suggestions.js",
+        "public/boutique/js/b-modal-video.js",
         "public/boutique/js/b-nav.js",
         "public/boutique/js/b-notifications.js",
         "public/boutique/js/b-pager.js",
@@ -132540,6 +132626,7 @@
         "public/boutique/js/b-modal-core.js",
         "public/boutique/js/b-modal-desktop-product.js",
         "public/boutique/js/b-modal-mobile-product.js",
+        "public/boutique/js/b-modal-video.js",
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-utils.js"
       ]
@@ -132618,6 +132705,40 @@
         "public/boutique/js/b-utils.js",
         "public/boutique/js/cart-public-api.js",
         "public/boutique/js/render/render-product-card.js"
+      ]
+    },
+    "public/boutique/js/b-modal-video.js": {
+      "role": "product-modal-video",
+      "domain": "shared-cart-modal",
+      "criticality": "low",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "public/boutique/js/b-bus.js"
+      ],
+      "directUsedBy": [
+        "public/boutique/js/b-modal-product.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "video_validee_seulement",
+        "lecture_au_geste_du_client"
+      ],
+      "impactAreas": [
+        "product-modal",
+        "media-carousel"
+      ],
+      "mustCheck": [
+        "doctrine:lecture_au_geste_du_client",
+        "doctrine:video_validee_seulement",
+        "impact:media-carousel",
+        "impact:product-modal",
+        "public/boutique/js/b-bus.js",
+        "public/boutique/js/b-modal-product.js"
       ]
     },
     "public/boutique/js/b-modal.js": {

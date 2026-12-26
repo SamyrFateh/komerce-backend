@@ -60,6 +60,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `hero-bootstrap.js` | 0 | 8 | 0/0 | Grille produits, Hero, Section catalogue |
 | `b-desktop-upgrade.js` | 3 | 4 | 0/0 | Side-cart desktop |
 | `b-modal-suggestions.js` | 6 | 0 | 3/2 | Modal produit |
+| `b-modal-video.js` | 4 | 2 | 2/0 | Modal produit |
 | `b-favs.js` | 5 | 0 | 1/0 | Carte produit, Grille produits, Bottom-nav mobile, Section catalogue |
 | `b-paypal.js` | 5 | 0 | 0/0 | — |
 | `b-home-premium-v1.js` | 4 | 0 | 2/0 | Hero, Chips catégories |
@@ -168,7 +169,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | Indicateur | Valeur | Cible |
 |------------|:------:|:-----:|
 | Composants en multipropriété CSS | 8 | 0 |
-| Modules JS écrivant le DOM | 50 | ≤ 5 |
+| Modules JS écrivant le DOM | 51 | ≤ 5 |
 | Breakpoints distincts | 5 | ≤ 2 |
 | Violations breakpoint | 26 | 0 |
 | `!important` | 17 | < 5 |

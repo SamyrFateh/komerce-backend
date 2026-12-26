@@ -38842,7 +38842,7 @@
         "totalFiles": 62,
         "boutiqueManifest": "shared-cart-modal",
         "boutiqueFiles": {
-          "count": 18,
+          "count": 19,
           "files": [
             {
               "declared": "../js/b-modal-cart.js",
@@ -38882,6 +38882,13 @@
             {
               "declared": "../js/b-modal-social-proof.js",
               "resolvedPath": "public/boutique/js/b-modal-social-proof.js",
+              "category": "js",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../js/b-modal-video.js",
+              "resolvedPath": "public/boutique/js/b-modal-video.js",
               "category": "js",
               "exists": true,
               "status": "resolved-on-disk"

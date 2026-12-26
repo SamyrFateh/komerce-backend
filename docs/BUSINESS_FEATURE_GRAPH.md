@@ -84,7 +84,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 |---|---|---|---|---|---|
 | backend | 36 | 36 | 796 | 796 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
-| boutique | 16 | 16 | 114 | 114 | 0 |
+| boutique | 16 | 16 | 115 | 115 | 0 |
 
 _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipeline — non scanné par arch:gen backend, couverture non mesurable ici (SCOPE, pas un gap)
 
@@ -2788,7 +2788,7 @@ Meta Graph monté : oui.
 ### Coverage par scope
 
 - backend : 2873 fichier(s) `.js`/`.mjs` observés (canal A)
-- boutique : 228 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
+- boutique : 229 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
   - _dash interface channel: consumer file resolution câblée via docs/DASHBOARDS_360.json (bridge vue -> fileId basé sur les entrées "views/" déjà gouvernées par implementedByEdges) — les modules dashboards référencés par META_GRAPH mais absents des vues gouvernées (ou ambigus) restent INTERFACE-CONSUMER-FILE-UNRESOLVED, jamais devinés_
@@ -3185,7 +3185,7 @@ Meta Graph monté : oui.
 | shared-cart | market-autonomy | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | shared-cart | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | shared-cart | orders | static-code, data-read | 13 | **DECLARED_AND_OBSERVED** |
-| shared-cart | platform-ops | static-code | 52 | **DECLARED_AND_OBSERVED** |
+| shared-cart | platform-ops | static-code | 53 | **DECLARED_AND_OBSERVED** |
 | shared-cart | recommendations | static-code, interface | 3 | **DECLARED_AND_OBSERVED** |
 | sourcing | auth | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | sourcing | catalog | static-code, data-read | 39 | **DECLARED_AND_OBSERVED** |

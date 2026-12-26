@@ -57,6 +57,7 @@ module.exports = {
       '../js/b-modal-cart.js',
       '../js/b-modal-social-proof.js',
       '../js/b-modal-image-ux.js',
+      '../js/b-modal-video.js',
       '../js/b-modal-product.js',
     ],
     tests: [

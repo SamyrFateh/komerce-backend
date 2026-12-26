@@ -2663,7 +2663,7 @@ html.k-mobile-premium-v1 .k-chip-label {
 .k-cart-item-img-el,
 .k-sc-item-img,
 .kpill-pop-img,
-#k-modal .k-modal-slide,
+#k-modal .k-modal-carousel-track,
 #k-modal .k-modal-swap-veil img {
   mix-blend-mode: multiply;
 }
@@ -2683,8 +2683,9 @@ html.k-mobile-premium-v1 .k-chip-label {
     round 14px);
 }
 .k-card-slide-img.is-framed { --photo-pad: 8px; --photo-trim: 2px; }
-/* La piste est un calque à part (transform) : sans fond, la photo n'aurait rien sur quoi se fondre. */
-#k-modal .k-modal-carousel-track { background: var(--page-bg); }
+/* La piste glisse (transform), donc forme un calque : c'est elle qui se fond, sur le fond fixe du
+   cadre. Un fond posé sur la piste ne couvrirait que la première photo. */
+#k-modal .k-modal-carousel { background: var(--page-bg); isolation: isolate; }
 
 
 /* ── discovery-rail.css ──────────────────────────────────── */
@@ -5053,6 +5054,36 @@ html.k-mobile-premium-v1 .k-chip-label {
 
 
 .k-modal-fullscreen-caption[hidden] { display: none; }
+
+/* ── Vidéo du fournisseur : dernière vue de la galerie ───────────────── */
+.k-modal-video-play {
+  position: absolute; top: 50%; z-index: 2;
+  min-width: 68px; height: 68px; padding: 0 0 0 5px;
+  transform: translate(-50%, -50%);
+  border: 0; border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 82%, transparent); color: var(--white);
+  font-size: 26px; line-height: 1; cursor: pointer;
+  touch-action: pan-y;
+}
+.k-modal-video-play[hidden] { display: none; }
+.k-modal-video-play:disabled { padding: 0 18px; height: 44px; font-size: 14px; cursor: default; }
+.k-modal-video-play:focus-visible { outline: 3px solid var(--action-commerce); outline-offset: 3px; }
+.k-modal-video {
+  position: absolute; top: 0; z-index: 3;
+  width: 100%; height: 100%;
+  object-fit: contain; background: var(--white); /* fondu avec la piste : devient le fond de page */
+}
+.k-modal-thumb.is-video { position: relative; }
+.k-modal-thumb.is-video::after {
+  content: '▶'; position: absolute; inset: 0;
+  display: grid; place-items: center;
+  width: 28px; height: 28px; margin: auto; padding-left: 2px;
+  border-radius: 999px; background: color-mix(in srgb, var(--text) 82%, transparent);
+  color: var(--white); font-size: 12px;
+  pointer-events: none;
+}
+/* Pendant la lecture, le compteur couvrirait les commandes. */
+.k-modal-img-wrap:has(.k-modal-video) .k-modal-counter { visibility: hidden; }
 
 
 /* ── modal-product.css ───────────────────────────────────── */

@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 910
-- Files with full headers: 826
+- Scanned code files: 911
+- Files with full headers: 827
 - Files with lite headers: 84
-- Files with any headers: 910
+- Files with any headers: 911
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2576
-- Edges: 12457
+- Graph nodes: 2579
+- Edges: 12463
 - DB tables: 291
-- Doctrines: 927
+- Doctrines: 929
 - Impact areas: 219
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 112
@@ -69,7 +69,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - settlement: 3
 - shared: 1
 - shared-cart: 25
-- shared-cart-modal: 7
+- shared-cart-modal: 8
 - sourcing: 45
 - supplier-connectivity: 4
 - tracking: 1
@@ -108,7 +108,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-boundary: 2
 - ui-component: 43
 - ui-controller: 3
-- ui-enhancer: 3
+- ui-enhancer: 4
 - ui-helper: 1
 - ui-infrastructure: 1
 - ui-page: 5

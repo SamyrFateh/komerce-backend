@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T14:29:31.402Z",
+  "generatedAt": "2026-12-26T19:07:24.704Z",
   "summary": {
-    "modules": 113,
-    "withHeader": 113,
+    "modules": 114,
+    "withHeader": 114,
     "events": 28,
     "declaredActive": 45,
     "declaredDead": 9,
@@ -1477,7 +1477,8 @@
       "imports": [
         "b-bus",
         "b-store",
-        "b-utils"
+        "b-utils",
+        "b-modal-video"
       ],
       "bodyClasses": [
         "k-sg-open"
@@ -1559,6 +1560,35 @@
           "hasArg": true
         }
       ]
+    },
+    {
+      "file": "public/boutique/js/b-modal-video.js",
+      "id": "b-modal-video",
+      "hasHeader": true,
+      "role": "product-modal-video",
+      "domain": "shared-cart-modal",
+      "layer": "ui-enhancer",
+      "criticality": "low",
+      "doctrine": [
+        "video_validee_seulement",
+        "lecture_au_geste_du_client"
+      ],
+      "depends": [
+        "b-bus.js"
+      ],
+      "usedBy": [
+        "b-modal-product.js"
+      ],
+      "emits": [],
+      "listens": [
+        "carousel:changed",
+        "modal:closed"
+      ],
+      "imports": [
+        "b-bus"
+      ],
+      "bodyClasses": [],
+      "emitCalls": []
     },
     {
       "file": "public/boutique/js/b-modal.js",
@@ -3978,6 +4008,7 @@
         "b-modal-discovery-detail",
         "b-modal-image-ux",
         "b-modal-product-detail-bootstrap",
+        "b-modal-video",
         "discovery-rail",
         "group-side-cart",
         "local-stock-badge-mount"
@@ -4006,7 +4037,8 @@
         "b-modal-product"
       ],
       "listeners": [
-        "b-modal-image-ux"
+        "b-modal-image-ux",
+        "b-modal-video"
       ]
     },
     "modal:prepare": {
@@ -5022,7 +5054,8 @@
         "b-pager",
         "group-side-cart",
         "local-stock-badge-mount",
-        "discovery-rail"
+        "discovery-rail",
+        "b-modal-video"
       ],
       "modal:composition-synced": [
         "b-modal-desktop-enhancers",
@@ -5203,12 +5236,14 @@
         "b-pager",
         "group-side-cart",
         "local-stock-badge-mount",
-        "discovery-rail"
+        "discovery-rail",
+        "b-modal-video"
       ],
       "actualConsumers": [
         "b-modal-discovery-detail",
         "b-modal-image-ux",
         "b-modal-product-detail-bootstrap",
+        "b-modal-video",
         "discovery-rail",
         "group-side-cart",
         "local-stock-badge-mount"
