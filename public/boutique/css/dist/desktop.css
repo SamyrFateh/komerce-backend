@@ -1158,7 +1158,7 @@
     background: var(--white);
   }
   .k-sc-item-stepper button {
-    width: 20px; height: 20px;
+    width: 32px; height: 32px;
     border: none; background: transparent;
     color: var(--text); font-size: 14px; font-weight: 700;
     cursor: pointer; display: flex; align-items: center;
@@ -1172,10 +1172,10 @@
     padding: 0 2px;
     border-left: 1px solid var(--border-text-08);
     border-right: 1px solid var(--border-text-08);
-    line-height: 20px; user-select: none;
+    line-height: 32px; user-select: none;
   }
   .k-sc-item-remove {
-    width: 20px; height: 20px;
+    width: 32px; height: 32px;
     border: 1px solid var(--border-text-08);
     border-radius: 5px; background: transparent;
     color: var(--text-muted); cursor: pointer;

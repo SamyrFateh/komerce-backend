@@ -2976,9 +2976,9 @@ html.k-mobile-premium-v1 .k-chip-label {
 /* PR-D3 — nav-btn pill texte sobre (← produit précédent / → produit suivant) */
 .k-modal-nav-btn {
   display: flex; align-items: center; gap: 4px;
-  height: 30px; padding: 0 10px; border-radius: 20px;
+  height: 36px; min-width: 36px; justify-content: center; padding: 0 10px; border-radius: 20px;
   background: var(--sand); border: 1px solid var(--border);
-  font-size: 12px; font-weight: 500; color: var(--text-muted);
+  font-size: 20px; line-height: 1; font-weight: 500; color: var(--text-muted);
   cursor: pointer; white-space: nowrap;
   transition: background .15s, color .15s;
 }
@@ -3326,25 +3326,25 @@ html.k-mobile-premium-v1 .k-chip-label {
     padding: 2px;
   }
   #k-modal-nav .k-modal-nav-btn {
-    height: 28px; width: 28px; padding: 0; border-radius: 50%;
-    justify-content: center; gap: 0; font-size: 13px;
+    height: 36px; width: 36px; padding: 0; border-radius: 50%;
+    justify-content: center; gap: 0; font-size: 22px; line-height: 1;
     background: transparent; border: none; box-shadow: none;
   }
-  /* G-07 — zone tactile 40×40 sans changer le visuel 28×28 */
+  /* Zone tactile 44×44 pour un visuel de 36×36 */
   #k-modal-nav .k-modal-nav-btn { position: relative; }
-  #k-modal-nav .k-modal-nav-btn::after { content: ''; position: absolute; inset: -6px; }
+  #k-modal-nav .k-modal-nav-btn::after { content: ''; position: absolute; inset: -4px; }
   #k-modal-nav .k-modal-nav-counter { font-size: 10.5px; min-width: 42px; padding: 0 2px; text-align: center; }
 
   /* Retour / fermeture : même langage visuel, cible tactile 40px,
      surface claire translucide très légère, bordure fine, sans ombre. */
   #k-modal .k-modal-back {
-    min-width: 40px; min-height: 40px;
+    min-width: 44px; min-height: 44px;
     padding: 8px;
     border-radius: 50%;
     justify-content: center;
   }
   #k-modal .k-modal-close {
-    width: 40px; height: 40px;
+    width: 44px; height: 44px;
     background: var(--surface-white-96);
     border: 1px solid var(--border);
     box-shadow: none;
@@ -4958,9 +4958,22 @@ html.k-mobile-premium-v1 .k-chip-label {
 
 /* Source-linked French customer presentation, shared by desktop and mobile.
    A caption is readable below the image, never inferred from source alt text. */
+/* Lue par les lecteurs d'écran ici, montrée en plein écran : sur la fiche, elle repoussait le nom et le prix. */
 .k-modal-media-fr-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.k-modal-fullscreen-caption {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
   box-sizing: border-box;
-  margin: 6px 0 10px;
+  margin: 0;
   padding: 9px 12px;
   background: var(--white);
   border: 1px solid var(--border-text-15);
@@ -4973,6 +4986,8 @@ html.k-mobile-premium-v1 .k-chip-label {
   overflow-wrap: anywhere;
 }
 
+
+.k-modal-fullscreen-caption[hidden] { display: none; }
 
 
 /* ── modal-product.css ───────────────────────────────────── */
@@ -5457,6 +5472,23 @@ html.k-mobile-premium-v1 .k-chip-label {
   gap: 8px;
 }
 
+/* Axe long : une liste native à ouvrir, plutôt qu'une rangée à faire défiler. */
+.k-vg-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.k-modal-eur-price { font-size: 13px; color: var(--text-muted); white-space: nowrap; margin-right: auto; }
+#k-modal .k-od-search-link--product { order: 200; }
+.k-modal-eur-price:empty { display: none; }
+#k-modal:focus { outline: none; }
 .k-vp {
   display: flex;
   align-items: center;
@@ -7415,7 +7447,7 @@ html.k-mobile-premium-v1 .k-chip-label {
      36vh single) rendait la hauteur du hero dépendante du mode galerie
      plutôt que d'un ratio stable — Golden Elite (multi-image) produisait un
      cadre visiblement plus haut qu'une fixture SVG single-image, à contenu
-     équivalent. Remplacé par un ratio 16:9 compact, identique
+     équivalent. Remplacé par un ratio 5:4 (photo lisible, prix encore au premier écran), identique
      quel que soit gallery-mode ou has-variants : la hauteur ne dépend plus
      que de la largeur du wrapper, donc cohérente entre produits.
 
@@ -7430,12 +7462,12 @@ html.k-mobile-premium-v1 .k-chip-label {
   #k-modal .k-modal-img-wrap[data-gallery-mode="multiple"],
   #k-modal .k-modal-img-wrap[data-gallery-mode="single"] {
     width: 100%;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 5 / 4;
     height: auto;
     min-height: 150px;
-    max-height: 62vh;
-    max-height: 62dvh;
-    max-height: calc(var(--k-modal-vvh, 100dvh) * 0.62);
+    max-height: 42vh;
+    max-height: 42dvh;
+    max-height: calc(var(--k-modal-vvh, 100dvh) * 0.42);
   }
 
   /* MDM-9 : le sujet réel (single-image) reste compensé par un zoom CSS
@@ -7462,12 +7494,12 @@ html.k-mobile-premium-v1 .k-chip-label {
      évolue. */
   #k-modal.k-modal--has-variants .k-modal-img-wrap,
   #k-modal.k-modal--has-variants .k-modal-img-wrap[data-gallery-mode="multiple"] {
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 5 / 4;
     height: auto;
     min-height: 150px;
-    max-height: 62vh;
-    max-height: 62dvh;
-    max-height: calc(var(--k-modal-vvh, 100dvh) * 0.62);
+    max-height: 42vh;
+    max-height: 42dvh;
+    max-height: calc(var(--k-modal-vvh, 100dvh) * 0.42);
   }
 
   #k-modal .k-modal-img-wrap[data-gallery-mode="single"] .k-modal-slide {
@@ -7635,7 +7667,7 @@ html.k-mobile-premium-v1 .k-chip-label {
 
   #k-modal .k-vp {
     flex: 0 0 auto;
-    min-height: 34px;
+    min-height: 44px;
     height: auto;
     min-width: 48px;
     max-width: 160px;
@@ -8401,7 +8433,7 @@ body.cart-open .k-hero { pointer-events: none; }
 
 /* Bouton fermeture compact */
 #k-cart-close {
-  width: 30px; height: 30px;
+  width: 44px; height: 44px;
   border-radius: 50%; border: 1px solid var(--border);
   background: var(--white); color: var(--text-muted);
   display: flex; align-items: center; justify-content: center;
@@ -8559,10 +8591,10 @@ body.cart-open .k-hero { pointer-events: none; }
 .k-cart-item-price { font-size: 12px; color: var(--text); font-weight: 850; }
 .k-cart-item-old-price { margin-left: 5px; color: var(--item-old-price); font-size: 9px; font-weight: 600; text-decoration: line-through; }
 
-/* Stepper compact pill — grid 26×26×26, hauteur 28px, fond blanc, bordure fine */
+/* Stepper pill — cibles de 44px, fond blanc, bordure fine */
 .k-cart-item-qty {
-  display: grid; grid-template-columns: 26px 26px 26px;
-  align-items: center; height: 28px;
+  display: grid; grid-template-columns: 44px 28px 44px;
+  align-items: center; height: 46px;
   border: 1px solid var(--stepper-border); border-radius: 999px;
   background: var(--white);
   width: fit-content;
@@ -8570,13 +8602,13 @@ body.cart-open .k-hero { pointer-events: none; }
 .k-qty-ctrl {
   display: grid; place-items: center; height: 100%;
   background: transparent; border: none;
-  font-size: 13px; font-weight: 760; color: var(--text);
+  font-size: 18px; font-weight: 700; color: var(--text);
   cursor: pointer; touch-action: manipulation;
   transition: background .12s;
   border-radius: 999px;
 }
 .k-qty-ctrl:hover { background: var(--sand); }
-.k-qty-ctrl-val { display: grid; place-items: center; height: 100%; font-size: 12px; font-weight: 760; color: var(--text); }
+.k-qty-ctrl-val { display: grid; place-items: center; height: 100%; font-size: 14px; font-weight: 760; color: var(--text); }
 
 /* Zone contrôle (stepper + remove) */
 .k-cart-item-control { display: flex; align-items: center; gap: 4px; }
@@ -8586,7 +8618,7 @@ body.cart-open .k-hero { pointer-events: none; }
   font-size: 18px; line-height: 1;
   cursor: pointer; border: none; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  width: 28px; height: 28px;
+  width: 44px; height: 44px;
   transition: color .15s;
 }
 .k-cart-item-remove:hover { color: var(--red); }
@@ -8610,14 +8642,14 @@ body.cart-open .k-hero { pointer-events: none; }
   display: flex; justify-content: space-between; align-items: baseline;
 }
 .k-cart-recap-label { color: var(--text-muted); font-size: 12px; font-weight: 500; }
-.k-cart-recap-val   { font-family: Georgia, serif; font-size: 22px; font-weight: 400; letter-spacing: -.02em; color: var(--text); }
+.k-cart-recap-val   { font-family: inherit; font-size: 22px; font-weight: 400; letter-spacing: -.02em; color: var(--text); }
 .k-cart-recap-free  { color: var(--cta-green); font-weight: 600; font-size: 12px; }
 .k-cart-recap-divider { display: none; }
 /* .k-cart-total-row masquée (doublon) */
 #k-cart-footer .k-cart-total-row { display: none; }
 .k-cart-total-row   { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0 0; }
 .k-cart-total-label { font-size: 15px; color: var(--text); }
-.k-cart-total-val   { font-family: Georgia, serif; font-size: 22px; color: var(--text); }
+.k-cart-total-val   { font-family: inherit; font-size: 22px; color: var(--text); }
 .k-cart-total-conv  { font-size: 12px; color: var(--text-muted); display: block; text-align: right; margin-top: 2px; }
 
 /* CTA transactionnel principal — accent commerce canonique. */
@@ -10770,6 +10802,9 @@ body.k-quote-open { overflow: hidden; }
   .k-quote-total > strong { font-size: 22px; }
   .k-quote-actions button { min-height: 50px; }
 }
+
+/* Actions du panier : 44px au minimum, sur toutes les surfaces du tiroir. */
+#k-cart-drawer .k-cart-footer .kcf-btn { min-height: 44px; }
 
 
 /* ── interactions.css ────────────────────────────────────── */
@@ -16381,6 +16416,8 @@ body.k-id-scroll-lock { overflow: hidden; }
 .k-on-demand-feedback:empty{display:none}
 .k-on-demand [hidden]{display:none}
 .k-od-search-link{display:block;width:100%;margin-top:8px;border:0;background:transparent;color:var(--green-dark-text);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:8px}
+/* Sur la fiche : après les boutons d'achat, discret, sans concurrencer le prix. */
+.k-od-search-link--product{min-height:44px;margin-top:4px;font-size:13px;font-weight:500;color:var(--text-muted)}
 @media(max-width:899px){
  .k-on-demand{inset:0;width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0}
  .k-on-demand-head{padding-top:calc(12px + env(safe-area-inset-top,0px))}

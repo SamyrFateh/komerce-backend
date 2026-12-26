@@ -432,9 +432,22 @@
 
 /* Source-linked French customer presentation, shared by desktop and mobile.
    A caption is readable below the image, never inferred from source alt text. */
+/* Lue par les lecteurs d'écran ici, montrée en plein écran : sur la fiche, elle repoussait le nom et le prix. */
 .k-modal-media-fr-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.k-modal-fullscreen-caption {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
   box-sizing: border-box;
-  margin: 6px 0 10px;
+  margin: 0;
   padding: 9px 12px;
   background: var(--white);
   border: 1px solid var(--border-text-15);
@@ -447,3 +460,5 @@
   overflow-wrap: anywhere;
 }
 
+
+.k-modal-fullscreen-caption[hidden] { display: none; }

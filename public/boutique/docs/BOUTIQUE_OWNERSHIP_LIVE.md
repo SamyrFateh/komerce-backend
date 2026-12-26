@@ -32,8 +32,8 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 |-----------|:---:|:-------:|:-----------:|-------------------|
 | `b-checkout.js` | 118 | 7 | 0/5 | Bottom-nav mobile |
 | `b-cart.js` | 96 | 24 | 5/7 | Modal produit, Side-cart desktop, Panier, Carte produit, Chips catégories, Bottom-nav mobile |
-| `b-modal-desktop-product.js` | 100 | 1 | 0/1 | Modal produit |
-| `b-modal-mobile-product.js` | 91 | 1 | 0/1 | Modal produit |
+| `b-modal-desktop-product.js` | 106 | 1 | 0/2 | Modal produit |
+| `b-modal-mobile-product.js` | 92 | 1 | 0/1 | Modal produit |
 | `b-checkout-render.js` | 78 | 0 | 0/0 | — |
 | `b-modal-core.js` | 9 | 65 | 4/5 | Modal produit, Side-cart desktop, Carte produit, Grille produits |
 | `boutique.js` | 15 | 49 | 3/0 | Modal produit, Grille produits, Chips catégories |

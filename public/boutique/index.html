@@ -40,10 +40,10 @@
 <script src="/boutique/js/anti-fouc.js"></script>
 <link rel="stylesheet" href="/boutique/css/dist/base.css?v=290">
 <link rel="stylesheet" href="/boutique/css/dist/critical-home.css?v=7">
-<link id="k-components-preload" rel="preload" href="/boutique/css/dist/components.css?v=699" as="style">
-<noscript><link rel="stylesheet" href="/boutique/css/dist/components.css?v=699"></noscript>
+<link id="k-components-preload" rel="preload" href="/boutique/css/dist/components.css?v=703" as="style">
+<noscript><link rel="stylesheet" href="/boutique/css/dist/components.css?v=703"></noscript>
 <script src="/boutique/js/preload-css-swap.js"></script>
-<link rel="stylesheet" href="/boutique/css/dist/desktop.css?v=161">
+<link rel="stylesheet" href="/boutique/css/dist/desktop.css?v=162">
 <!-- event.css RETIRÉ (2026-07) : ce bundle ne contenait QUE tokens.css, déjà
      embarqué dans base.css. Il était chargé en DERNIER, donc prioritaire en
      cascade, alors que deploy-css.js ne le régénérait jamais (absent de
@@ -266,7 +266,7 @@
           </span>
           <strong id="k-sc-total" class="k-sc-subtotal-amount"></strong>
         </div>
-        <button id="k-sc-quote" class="k-quote-trigger k-sc-btn-quote" type="button">Fais-moi un devis</button>
+        <button id="k-sc-quote" class="k-quote-trigger k-sc-btn-quote" type="button">Demander un devis</button>
         <button id="k-sc-checkout" class="k-sc-btn-checkout" type="button">
           Commander (<span id="k-sc-count-inline">0</span>)
         </button>
@@ -287,10 +287,10 @@
 
 <!-- ═══ PRODUCT MODAL ═══ -->
 <div class="k-modal-overlay" id="k-modal-overlay">
-  <div class="k-modal" id="k-modal">
+  <div class="k-modal" id="k-modal" role="dialog" aria-modal="true" aria-labelledby="k-modal-name" tabindex="-1">
     <div class="k-modal-topbar">
       <div class="k-modal-brand" aria-label="Komerce"><img src="/images/panier_tresse_vert.webp" alt="" aria-hidden="true" width="32" height="32"><span>Komerce</span></div>
-      <button class="k-modal-back" id="k-modal-back">
+      <button class="k-modal-back" id="k-modal-back" aria-label="Retour au catalogue">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
         <span id="k-modal-back-label">Catalogue</span>
       </button>
@@ -299,7 +299,7 @@
           <img src="/images/panier_tresse_vert.webp" class="k-modal-cart-icon" width="24" height="24" alt="" aria-hidden="true">
           <span class="k-modal-cart-badge" id="k-modal-cart-badge"></span>
         </button>
-        <button class="k-modal-close" id="k-modal-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg></button>
+        <button class="k-modal-close" id="k-modal-close" aria-label="Fermer la fiche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg></button>
       </div>
     </div>
     <!-- k-modal-body : coque desktop — colonne principale (.k-modal-scroll,
@@ -351,6 +351,7 @@
             <div class="k-modal-price-row">
               <span class="k-modal-price" id="k-modal-price"></span>
               <span class="k-modal-old-price" id="k-modal-old-price"></span>
+              <span class="k-modal-eur-price" id="k-modal-eur-price"></span>
             </div>
             <!-- ── Zones desktop enrichies — peuplées par b-modal-desktop-enhancers.js ── -->
             <!-- Masquées mobile (display:none par défaut) · révélées ≥900px via modal.css -->
@@ -360,7 +361,6 @@
                  ID stable — le renderer JS (getElementById) est insensible à la position DOM.
                  Mobile : peuplé par b-modal-mobile-product.js, position neutre dans le flux. -->
             <div id="k-modal-delivery" class="k-modal-delivery"></div>
-            <button type="button" class="k-od-search-link" data-on-demand="product">Un besoin express ? Demander au conseiller</button>
             <p class="k-modal-desc" id="k-modal-desc"></p>
             <!-- Réassurance + partage — après la description (récit produit) -->
             <div id="k-modal-trust" class="k-modal-trust"></div>
@@ -376,9 +376,9 @@
           <div id="k-modal-variants" class="k-modal-variants"></div>
           <div class="k-modal-actions">
             <div class="k-qty">
-              <button class="k-qty-btn" id="k-qty-minus">−</button>
+              <button class="k-qty-btn" id="k-qty-minus" aria-label="Diminuer la quantité">−</button>
               <span class="k-qty-val" id="k-qty-val">1</span>
-              <button class="k-qty-btn" id="k-qty-plus">+</button>
+              <button class="k-qty-btn" id="k-qty-plus" aria-label="Augmenter la quantité">+</button>
             </div>
             <button class="k-add-cart-btn" id="k-add-cart-btn">
               <img src="/images/panier_tresse.webp" width="20" height="20" alt="" aria-hidden="true">
@@ -387,6 +387,7 @@
             <button class="k-buy-now-btn" id="k-buy-now-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Acheter maintenant</button>
           </div>
         </div>
+        <button type="button" class="k-od-search-link k-od-search-link--product" data-on-demand="product">Un besoin express ? Demander au conseiller</button>
         </div><!-- end .k-modal-buybox -->
         </div><!-- end .k-modal-right-rail -->
         <!-- PDP v3.1 — détails produit immédiatement sous Media | BuyBox.
@@ -426,7 +427,7 @@
 <div id="k-cart-drawer" class="k-cart-drawer">
   <div class="k-cart-header" id="k-cart-header">
     <span id="k-cart-header-title">Mon Panier</span>
-    <button id="k-cart-close" class="k-modal-close">✕</button>
+    <button id="k-cart-close" class="k-modal-close" aria-label="Fermer le panier">✕</button>
   </div>
   <div id="k-cart-body" class="k-cart-body"></div>
   <div id="k-cart-footer" class="k-cart-footer u-hidden">
@@ -446,7 +447,7 @@
     </div>
     <div id="k-cart-footer-btns" class="k-cart-footer-btns">
       <!-- Commander pierre claire — CTA principal, pleine largeur -->
-      <button id="k-cart-quote" class="k-quote-trigger kcf-btn" type="button">Fais-moi un devis</button>
+      <button id="k-cart-quote" class="k-quote-trigger kcf-btn" type="button">Demander un devis</button>
       <button id="k-cart-checkout" class="kcf-btn kcf-primary" type="button">Commander</button>
       <!-- Actions secondaires : 2 colonnes compactes -->
       <div class="k-cart-footer-actions">
@@ -466,7 +467,7 @@
   <div class="k-order-modal">
     <div class="k-order-header">
       <span id="k-order-title">Commande</span>
-      <button id="k-order-close" class="k-modal-close">✕</button>
+      <button id="k-order-close" class="k-modal-close" aria-label="Fermer la commande">✕</button>
     </div>
     <div id="k-order-body" class="k-order-body"></div>
   </div>

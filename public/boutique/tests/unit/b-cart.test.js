@@ -415,6 +415,26 @@ describe('b-cart', () => {
       setQty('1', 7);
       expect(state.cart[0].qty).toBe(7);
     });
+
+    it('plafonne au stock connu, prévient, et laisse toujours diminuer', () => {
+      state.cart = [{ product: { id: 1, stock: 3 }, id: 1, name: 'X', price: 100, image: '', qty: 2 }];
+      setQty(1, 9);
+      expect(state.cart[0].qty).toBe(3);
+      expect(setQty(1, 4)).toBe(false);
+      expect(state.cart[0].qty).toBe(3);
+      state.cart[0].qty = 8; // ancien panier au-delà du stock
+      setQty(1, 7);
+      expect(state.cart[0].qty).toBe(7);
+    });
+
+    it('sans plafond connu (déclinaisons, sur commande), ne bloque pas', () => {
+      state.cart = [{ product: { id: 1, stock: 3, has_variants: true }, id: 1, name: 'X', price: 100, image: '', qty: 2 }];
+      setQty(1, 9);
+      expect(state.cart[0].qty).toBe(9);
+      state.cart = [{ product: { id: 1, stock: 3, sku_id: 's', available_quantity: null }, id: 1, name: 'X', price: 100, image: '', qty: 2 }];
+      setQty(1, 9);
+      expect(state.cart[0].qty).toBe(9);
+    });
   });
 
   describe('removeFromCart', () => {

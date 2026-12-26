@@ -785,7 +785,7 @@ describe('PDP mobile — axes localisés sans mutation de variante SKU', () => {
     const labels = [...document.querySelectorAll('.k-vg-label-type')].map((x) => x.textContent);
     expect(labels).toEqual(['Couleur', 'Taille']);
     const color = document.querySelector('.k-vg[data-axis-key="Color"] [data-option-value="Navy Blue"]');
-    expect(color.getAttribute('aria-label')).toContain('Couleur Navy Blue');
+    expect(color.getAttribute('aria-label')).toContain('Couleur Bleu marine');
     expect(color.querySelector('.k-sku-color-dot').style.background).toBe('rgb(13, 47, 86)');
     const size = document.querySelector('.k-vg[data-axis-key="Size"] [data-option-value="2XL"]');
     expect(size.getAttribute('aria-pressed')).toBe('true');
