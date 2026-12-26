@@ -25,7 +25,7 @@ function extract(js,ast){
  shell=rep(shell,'global-dossier','cg.selected&&cgGet()?cgDossier(cgGet())','E.dossier()!=null?E.dossier()');
  shell=rep(shell,'global-registry-tab',`onclick="cg.tab='registry';cg.msg='';render()"`,'data-catalog-read="registry"');
  shell=rep(shell,'global-taxonomy-tab',`onclick="cg.tab='taxonomy';cg.msg='';render()"`,'data-catalog-read="taxonomy"');
- shell=rep(shell,'global-notice','Maquette · données fictives · périmètre global. Les droits réels seront contrôlés par les API.','Lecture serveur · périmètre global. Actions métier non raccordées.');
+ shell=rep(shell,'global-notice','Maquette · données fictives · périmètre global. Les droits réels seront contrôlés par les API.','Fiches produits de tous les pays.');
  shell=rep(shell,'global-tab-body',"cg.tab==='registry'?cgRegistry():cgTaxonomy()","cg.tab==='registry'?E.registry():E.taxonomy()");
  shell=rep(shell,'global-notice-output','${cg.msg?`<div class="cg-feedback" role="status">${esc(cg.msg)}</div>`:\'\'}','');
  const back=src(wrapper).match(/'<div class="cg-root cg-row" style="margin-bottom:12px">'\+cgBtn\('← Catalogue global',"cg.mode='global';render\(\)",true\)\+'<\/div>'/g);if(back?.length!==1)throw Error('back markup drift');

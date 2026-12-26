@@ -61,7 +61,7 @@
  }
  function productThumbnail(doc,value,origin){
   const host=doc.createElement('span');host.className='v44-product-thumbnail';
-  const fallback=()=>{host.replaceChildren();const text=doc.createElement('span');text.className='v44-product-placeholder';text.textContent='Photo non disponible';host.append(text);};
+  const fallback=()=>{host.replaceChildren();const text=doc.createElement('span');text.className='v44-product-placeholder';text.textContent='Sans photo';host.append(text);};
   const url=mediaUrl(value,origin);
   if(!url){fallback();return host;}
   const img=doc.createElement('img');img.className='thumb';img.alt='';img.width=48;img.height=48;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';

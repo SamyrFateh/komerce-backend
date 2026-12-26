@@ -28,7 +28,7 @@ test('Stock local : un seul marché après sélection et registre invendus born�
   const reads=[];
   await mount(page,central,reads);
   await expect(page.getByRole('button',{name:'Lampe',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Lampe',exact:true}).locator('.km-product-placeholder')).toHaveText('Photo non disponible');
+  await expect(page.getByRole('button',{name:'Lampe',exact:true}).locator('.km-product-placeholder')).toHaveText('Sans photo');
   await expect(page.getByRole('button',{name:'Lampe',exact:true}).locator('.km-product-thumbnail')).toHaveCSS('width','48px');
   await expect(page.locator('tr').filter({has:page.getByRole('button',{name:'Lampe',exact:true})}).locator('[data-label="Marché"]')).toHaveText('CG');
   await selectMarket(page,'KM');
@@ -75,7 +75,7 @@ test('Stock local : un média projeté en erreur garde une identité utilisable'
  await page.route(origin+'/api/markets/KM/local-stock',route=>route.fulfill({json:{market:{code:'KM'},stock:[{name:'Casque',commercial_exposure:'ENABLED',qty_physical:3,image_url:'https://media.example.test/stock-broken.jpg'}]}}));
  await selectMarket(page,'KM');
  const link=page.getByRole('button',{name:'Casque',exact:true});
- await expect(link.locator('.km-product-placeholder')).toHaveText('Photo non disponible');
+ await expect(link.locator('.km-product-placeholder')).toHaveText('Sans photo');
  await expect(link.locator('img')).toHaveCount(0);
  await link.click();
  await expect(page.getByRole('heading',{name:'Casque · KM'})).toBeVisible();

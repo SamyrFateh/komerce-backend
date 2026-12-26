@@ -8,9 +8,9 @@ const pages={ops:["Opérations","Flux physiques, ancienneté et jalons."]};
 const metrics={active:['Commandes actives',()=>E.metric('active'),'Stock · indépendant de la période','ops.active_orders','orders'],
 transit:['Colis en transit',()=>E.metric('transit'),'Colis entre le Hub et le relais','ops.parcel_transit','shipping'],
 available:['Colis disponibles',()=>E.metric('available'),'Stock au relais','ops.parcel_available','relay'],
-milestones:['Étapes suivies',()=> 'Inconnu','Étapes attendues par commande : pas encore calculées','ops.required_milestone_coverage','ops'],
+milestones:['Couverture jalons',()=> 'Inconnu','Attendus non certifiés ; absence ≠ zéro','ops.required_milestone_coverage','ops'],
 pendingCash:['Cash à confirmer',()=>E.metric('pendingCash'),'File actuelle','ops.pending_cash_queue','cash'],
-collection:['Taux retrait relais',()=> 'Non certifié','Calcul pas encore disponible','ops.relay_collection_ratio','relay']};
+collection:['Taux retrait relais',()=>E.collection(),'Colis retirés sur colis arrivés au relais','ops.relay_collection_ratio','relay']};
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function panel(title,body){return `<section class="panel"><h2>${title}</h2>${body}</section>`}
 function link(title,sub,to){return `<div class="line"><div class="grow"><div class="title">${title}</div><div class="muted">${sub}</div></div>${rights[role].includes(to)?`<button data-km-nav="${to}">Ouvrir →</button>`:'<span class="pill">Lecture seule</span>'}</div>`}
@@ -23,7 +23,7 @@ const oldCard=card;
 card=k=>oldCard(k).replace('class="card"','class="card v4-kpi"').replace('</button>',`<div class="muted" style="font-size:10px;margin-top:6px">${k==='result'?'Mois UTC':k==='paid'||k==='cash'||k==='orders'?'Flux · '+period:'Stock / état courant'}${E.kpiFreshness()}</div></button>`);
 const oldMetricCard=card;
 card=k=>oldMetricCard(k).replace('data-km-metric="',`data-kpi="${k}" aria-expanded="${drill?.key===k&&drill?.context===contextKey()}" data-km-metric="`).replace('</button>','<div class="kpi-hint">'+(drill?.key===k&&drill?.context===contextKey()?'Réduire ↑':'Afficher le détail ↓')+'</div></button>');
-function opsV4(){return band('Chaîne physique','Maintenant · stocks')+cards(['active','transit','available','milestones','pendingCash','collection'])+panel('Ancienneté par étape',simpleTable(['Poste','Dossiers','Plus ancien'],[['Réception Hub',E.NP,E.NP],['KOMBOX',E.NP,E.NP],['Douane',E.NP,E.NP],['Relais',E.NP,E.NP]]))+panel('Postes',link('Hub','Réception, contrôle, KOMBOX','hub')+link('Transport','Départs, douane, remise','shipping')+link('Relais','Réception et remise','relay'));}
+function opsV4(){return band('Chaîne physique','Maintenant · stocks')+cards(['active','transit','available','pendingCash','collection'])+panel('Ancienneté par étape',simpleTable(['Étape','Commandes','Sans mouvement depuis'],E.ages()))+panel('Postes',link('Hub','Réception, contrôle, KOMBOX','hub')+link('Transport','Départs, douane, remise','shipping')+link('Relais','Réception et remise','relay'));}
 const phase52=[['ORDER','Commande',[['ORDER','Commande']],'orders'],['PURCHASING','Achat fournisseur',[['PURCHASING','Achat'],['SUPPLIER','Fournisseur']],'purchase'],['HUB','Réception Hub',[['HUB_RECEIVING','Réception Hub'],['HUB_CONTROL','Contrôle Hub']],'hub'],['CUSTOMS','Transport / Douane',[['FORWARDER','Transitaire'],['TRANSPORT','Transport'],['CUSTOMS','Douane']],'shipping'],['RELAY','Relais',[['RELAY','Relais']],'relay'],['HANDOFF','Remise client',[],'orders']];
 const health52=[['GREEN','Normal','#16846d'],['ORANGE','À surveiller','#b7791f'],['RED','Action requise','#c74444'],['UNKNOWN','Non déterminé','#77879b']];
 function stageLabel52(s){return phase52.flatMap(p=>p[2]).find(a=>a[0]===s)?.[1]||s;}

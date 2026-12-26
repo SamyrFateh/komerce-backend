@@ -157,7 +157,7 @@ describe('dashboard order records', () => {
     const [[sql, parameters]] = db.query.mock.calls;
     expect(sql).toMatch(clause);
     expect(sql).toContain('o.simulation_scope IS NULL');
-    expect(parameters).toEqual([market.id, 'K2', 25, 25]);
+    expect(parameters).toEqual([market.id, 'K2', 25, 25, false]);
     expect(result).toMatchObject({ scope: { mode: 'market', market: { code: 'KM' } },
       pagination: { total: 26, total_pages: 2, page: 2 } });
   });
@@ -166,6 +166,15 @@ describe('dashboard order records', () => {
     db.query.mockReset().mockResolvedValue({ rows: [{ total: '0', orders: [] }] });
     await expect(listOrderRecords({ queue: 'constructor', page: ['1'], search: [] }))
       .resolves.toMatchObject({ scope: { mode: 'global' }, orders: [], pagination: { page: 1, total: 0 } });
-    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('AND (TRUE)'), [null, '', 25, 0]);
+    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('AND (TRUE)'), [null, '', 25, 0, false]);
+  });
+
+  it('ne joint le nom du client que si l’appelant y a droit ; montant dans la devise vue par le client', async () => {
+    db.query.mockReset().mockResolvedValue({ rows: [{ total: '0', orders: [] }] });
+    await listOrderRecords({}, null, { withClient: true });
+    const [[sql, parameters]] = db.query.mock.calls;
+    expect(parameters[4]).toBe(true);
+    expect(sql).toContain('CASE WHEN $5::boolean THEN');
+    expect(sql).toContain("'amount', display_total_amount::text, 'currency', display_currency");
   });
 });
