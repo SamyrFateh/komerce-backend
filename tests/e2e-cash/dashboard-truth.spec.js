@@ -47,14 +47,20 @@ async function visit(key, url, apiPart, accept = () => true) {
   const { page } = sessions[key];
   // Le corps est lu à l’instant de la réponse : une navigation cliente ultérieure le rendrait illisible.
   let captured = null;
+  // En échec, le message dit ce que la page affichait et appelait : un rouge de nuit doit s'expliquer seul.
+  const seen = [];
   const handler = async r => {
+    if (r.url().includes('/api/')) seen.push(`${r.status()} ${new URL(r.url()).pathname}`);
     if (!r.url().includes(apiPart) || r.request().method() !== 'GET') return;
-    try { const json = await r.json(); if (accept(json)) captured = { status: r.status(), json }; } catch (_) { /* corps déjà libéré : on attend la prochaine réponse */ }
+    try { const json = await r.json(); if (accept(json)) captured = { status: r.status(), json }; } catch (e) { seen.push(`illisible : ${e.message.split('\n')[0]}`); /* corps déjà libéré : on attend la prochaine réponse */ }
   };
   page.on('response', handler);
   try {
     await page.goto(url);
-    await expect.poll(() => captured !== null, { timeout: 20000, message: `${key} ${url} : aucune réponse ${apiPart}` }).toBe(true);
+    await expect.poll(() => captured !== null, { timeout: 20000 }).toBe(true).catch(async () => {
+      const shown = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 600);
+      throw new Error(`${key} ${url} : aucune réponse ${apiPart}. Page ${page.url()} — appels : ${seen.join(', ') || 'aucun'} — affiché : ${shown}`);
+    });
   } finally { page.off('response', handler); }
   expect(captured.status, `${key} ${url}`).toBe(200);
   await expect(page.locator('body')).not.toContainText('Chargement', { timeout: 15000 }).catch(() => {});
