@@ -2323,11 +2323,12 @@
         "tests": []
       },
       "tests": {
-        "declared": 23,
-        "proofs": 23,
+        "declared": 24,
+        "proofs": 24,
         "byCategory": {
           "unit": [
             "tests/unit/versioned-asset-cache.test.js",
+            "tests/unit/storefront-bundle.test.js",
             "tests/unit/internal-static-guard.test.js",
             "tests/unit/validators.test.js",
             "tests/unit/config-route.test.js",

@@ -22929,6 +22929,13 @@
       },
       {
         "feature": "platform-ops",
+        "category": "bootstrap",
+        "declared": "bootstrap/storefront-bundle.js",
+        "resolvedPath": "bootstrap/storefront-bundle.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "platform-ops",
         "category": "compositionRoots",
         "declared": "public/boutique/js/main.js",
         "resolvedPath": "public/boutique/js/main.js",
@@ -23072,6 +23079,13 @@
         "category": "tests",
         "declared": "tests/unit/versioned-asset-cache.test.js",
         "resolvedPath": "tests/unit/versioned-asset-cache.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "platform-ops",
+        "category": "tests",
+        "declared": "tests/unit/storefront-bundle.test.js",
+        "resolvedPath": "tests/unit/storefront-bundle.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -44343,6 +44357,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "bootstrap/storefront-pages.js",
+                "targetFile": "bootstrap/storefront-bundle.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-catalog.js",
                 "targetFile": "public/boutique/js/b-bus.js"
               },
@@ -50551,12 +50569,20 @@
                 "targetFile": "routes/simulator.js"
               },
               {
+                "sourceFileId": "bootstrap/html-routes.js",
+                "targetFile": "bootstrap/storefront-bundle.js"
+              },
+              {
                 "sourceFileId": "server.js",
                 "targetFile": "middleware/internal-static-guard.js"
               },
               {
                 "sourceFileId": "server.js",
                 "targetFile": "middleware/versioned-asset-cache.js"
+              },
+              {
+                "sourceFileId": "server.js",
+                "targetFile": "bootstrap/storefront-bundle.js"
               },
               {
                 "sourceFileId": "tests/unit/v44-front.test.js",
@@ -58124,6 +58150,10 @@
                 "targetFile": "bootstrap/v44-front.js"
               },
               {
+                "sourceFileId": "bootstrap/storefront-bundle.js",
+                "targetFile": "utils/logger.js"
+              },
+              {
                 "sourceFileId": "services/monitoring.js",
                 "targetFile": "utils/logger.js"
               },
@@ -62460,7 +62490,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2865
+        "filesObserved": 2867
       },
       "boutique": {
         "filesObserved": 228,
@@ -67211,8 +67241,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 794,
-        "technicalNodesOwned": 794,
+        "technicalNodesTotal": 795,
+        "technicalNodesOwned": 795,
         "technicalOrphans": 0
       },
       "dash": {

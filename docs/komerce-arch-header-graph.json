@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 908,
-    "filesWithFullHeaders": 825,
+    "scannedCodeFiles": 909,
+    "filesWithFullHeaders": 826,
     "filesWithLiteHeaders": 83,
-    "filesWithAnyHeaders": 908,
+    "filesWithAnyHeaders": 909,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2573,
-    "edges": 12440,
+    "graphNodes": 2575,
+    "edges": 12447,
     "dbTables": 291,
-    "doctrines": 926,
+    "doctrines": 927,
     "impactAreas": 219,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -32,11 +32,11 @@
   "byDomain": {
     "infrastructure": 26,
     "bootstrap": 2,
+    "platform-ops": 3,
     "catalog": 147,
     "notification": 22,
     "auth": 15,
     "market-delegation": 49,
-    "platform-ops": 2,
     "admin-dashboard": 39,
     "decision-signals": 14,
     "market": 10,
@@ -84,7 +84,7 @@
   },
   "byLayer": {
     "route-manifest": 1,
-    "bootstrap": 9,
+    "bootstrap": 10,
     "cron": 1,
     "composition-root": 1,
     "manual-test": 1,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 134,
     "medium": 165,
-    "high": 514,
+    "high": 515,
     "low": 93,
     "unknown": 2
   },
@@ -564,6 +564,45 @@
         "bootstrap"
       ],
       "version": "2026-06"
+    },
+    {
+      "id": "bootstrap/storefront-bundle.js",
+      "file": "bootstrap/storefront-bundle.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "storefront-bundle",
+      "domain": "platform-ops",
+      "layer": "bootstrap",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "public/boutique/index.html",
+        "public/boutique/build/manifest.json"
+      ],
+      "outputs": [
+        "page de la boutique pointant vers les fichiers regroupés"
+      ],
+      "depends": [
+        "utils/logger"
+      ],
+      "usedBy": [
+        "server.js",
+        "bootstrap/html-routes.js",
+        "bootstrap/storefront-pages.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "repli_automatique_sur_les_sources"
+      ],
+      "impactAreas": [
+        "boutique",
+        "performance"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "bootstrap/storefront-pages.js",
@@ -46549,6 +46588,11 @@
       "doctrine": "composition_root_only"
     },
     {
+      "id": "doctrine:repli_automatique_sur_les_sources",
+      "type": "doctrine",
+      "doctrine": "repli_automatique_sur_les_sources"
+    },
+    {
       "id": "doctrine:une page produit ne montre que ce que le catalogue public montre déjà",
       "type": "doctrine",
       "doctrine": "une page produit ne montre que ce que le catalogue public montre déjà"
@@ -51209,6 +51253,11 @@
       "area": "admin-dashboard"
     },
     {
+      "id": "impact:performance",
+      "type": "impact-area",
+      "area": "performance"
+    },
+    {
       "id": "impact:catalog",
       "type": "impact-area",
       "area": "catalog"
@@ -51312,11 +51361,6 @@
       "id": "impact:quality",
       "type": "impact-area",
       "area": "quality"
-    },
-    {
-      "id": "impact:performance",
-      "type": "impact-area",
-      "area": "performance"
     },
     {
       "id": "impact:hero",
@@ -54156,6 +54200,48 @@
       "to": "impact:bootstrap",
       "type": "impact",
       "label": "bootstrap"
+    },
+    {
+      "from": "bootstrap/storefront-bundle.js",
+      "to": "utils/logger.js",
+      "type": "depends",
+      "label": "utils/logger"
+    },
+    {
+      "from": "server.js",
+      "to": "bootstrap/storefront-bundle.js",
+      "type": "uses",
+      "label": "server.js"
+    },
+    {
+      "from": "bootstrap/html-routes.js",
+      "to": "bootstrap/storefront-bundle.js",
+      "type": "uses",
+      "label": "bootstrap/html-routes.js"
+    },
+    {
+      "from": "bootstrap/storefront-pages.js",
+      "to": "bootstrap/storefront-bundle.js",
+      "type": "uses",
+      "label": "bootstrap/storefront-pages.js"
+    },
+    {
+      "from": "bootstrap/storefront-bundle.js",
+      "to": "doctrine:repli_automatique_sur_les_sources",
+      "type": "doctrine",
+      "label": "repli_automatique_sur_les_sources"
+    },
+    {
+      "from": "bootstrap/storefront-bundle.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
+    },
+    {
+      "from": "bootstrap/storefront-bundle.js",
+      "to": "impact:performance",
+      "type": "impact",
+      "label": "performance"
     },
     {
       "from": "bootstrap/storefront-pages.js",
@@ -128892,6 +128978,7 @@
         "bootstrap"
       ],
       "mustCheck": [
+        "bootstrap/storefront-bundle.js",
         "bootstrap/storefront-pages.js",
         "bootstrap/v44-front.js",
         "doctrine:resolve_before_behavior_change",
@@ -129021,6 +129108,42 @@
         "utils/logger.js"
       ]
     },
+    "bootstrap/storefront-bundle.js": {
+      "role": "storefront-bundle",
+      "domain": "platform-ops",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "utils/logger.js"
+      ],
+      "directUsedBy": [
+        "server.js",
+        "bootstrap/html-routes.js",
+        "bootstrap/storefront-pages.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "repli_automatique_sur_les_sources"
+      ],
+      "impactAreas": [
+        "boutique",
+        "performance"
+      ],
+      "mustCheck": [
+        "bootstrap/html-routes.js",
+        "bootstrap/storefront-pages.js",
+        "doctrine:repli_automatique_sur_les_sources",
+        "impact:boutique",
+        "impact:performance",
+        "server.js",
+        "utils/logger.js"
+      ]
+    },
     "bootstrap/storefront-pages.js": {
       "role": "storefront-public-pages",
       "domain": "catalog",
@@ -129054,6 +129177,7 @@
       ],
       "mustCheck": [
         "bootstrap/html-routes.js",
+        "bootstrap/storefront-bundle.js",
         "db:markets",
         "db:products",
         "doctrine:une page produit ne montre que ce que le catalogue public montre déjà",
@@ -143696,6 +143820,7 @@
         "bootstrap/security.js",
         "bootstrap/server-lifecycle.js",
         "bootstrap/startup-migrations.js",
+        "bootstrap/storefront-bundle.js",
         "bootstrap/storefront-pages.js",
         "db:currency_parities",
         "doctrine:raw_body_webhook_intact",
@@ -175025,6 +175150,7 @@
         "bootstrap/html-routes.js",
         "bootstrap/server-lifecycle.js",
         "bootstrap/startup-migrations.js",
+        "bootstrap/storefront-bundle.js",
         "db.js",
         "doctrine:resolve_before_behavior_change",
         "impact:unknown",
