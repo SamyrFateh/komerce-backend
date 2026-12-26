@@ -20,12 +20,8 @@ const BY_FILE = {
     ["<td>${esc(r.date)}</td>", "<td>${esc(/^\\d{4}-/.test(r.date)?new Date(r.date.replace(' ','T')+'Z').toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):r.date)}</td>"],
   ],
   'ops/ops-reference.js': [
-    ["['COMBOX',E.NP", "['KOMBOX',E.NP"],
     ["Réception, contrôle, COMBOX", "Réception, contrôle, KOMBOX"],
-    ["Population et horizon à certifier", "Calcul pas encore disponible"],
-    ["'Couverture jalons'", "'Étapes suivies'"],
     ["'Colis DB, pas COMBOX'", "'Colis entre le Hub et le relais'"],
-    ["'Attendus non certifiés ; absence ≠ zéro'", "'Étapes attendues par commande : pas encore calculées'"],
     ["Population justificative à raccorder", "Calcul pas encore disponible"],
     ["Non projetée<br>Voir Commande 360", "Suivi dans<br>Commande 360"],
     ["commandes positionnées · 9 sous-étapes · 5 phases observées. Chaque commande a une seule position actuelle.", "commande(s) en cours. Chacune apparaît dans une seule étape, celle où elle se trouve maintenant."],

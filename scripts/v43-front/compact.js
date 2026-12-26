@@ -239,7 +239,7 @@
       slot.setAttribute('aria-hidden', 'true');
       identity.prepend(slot);
       const fallback = () => {
-        slot.replaceChildren(element('span', 'km-product-placeholder', 'Photo non disponible'));
+        slot.replaceChildren(element('span', 'km-product-placeholder', 'Sans photo'));
       };
       if (!image) { fallback(); continue; }
       // Retain the reader's existing URL policy, request and lazy loading.

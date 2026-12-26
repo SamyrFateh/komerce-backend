@@ -187,12 +187,12 @@
   }
   function env(s, tab, period) {
     const w = s.workspace, cur = s.customerCash && s.customerCash.native[0] && s.customerCash.native[0].currency;
-    const name = s.market === 'ALL' ? 'Finance centrale' : w && w.market ? plain(w.marketName || w.market) : s.market;
-    const value = () => { const c = s.customerCash; return c && c.native.length ? c.native.map(mon).join(' · ') : NP; };
+    const name = s.market === 'ALL' ? (s.role === 'admin' ? 'Tous les marchés' : 'Finance centrale') : w && w.market ? plain(w.marketName || w.market) : s.market;
+    const value = () => { const c = s.customerCash; return c && c.native.length ? c.native.map(mon).join(' · ') : c && c.empty ? 'Aucun' : NP; };
     return {
       role: s.role, market: s.market, tab, kpiVisible: s.rights.journal, period: '30 jours', rights: { [s.role]: s.caps ? (s.caps.destinations || []).concat(s.caps.contextual || []) : [] }, markets: { [s.market]: [name, cur || ''] }, visible: s.market === 'ALL' ? [] : [s.market],
       scopeLabel: () => esc(name) + (cur ? ' · ' + esc(cur) : ''),
-      metric: ['Encaissements nets attestés', value, 'Journal daté · sous-total documenté, non exhaustif'], kpiFreshness: () => '',
+      metric: ['Encaissements nets attestés', value, s.customerCash?.empty ? 'Le journal financier ne contient aucun encaissement sur la période' : 'Inscrits au journal financier, liste non exhaustive'], kpiFreshness: () => '',
       notProjected: np, refunds: null, supplierPayments: () => valider(s), pspBody: (simpleTable, cols) => pspBody(s, period, simpleTable, cols),
       reconciliationState: t => reconciliationState(s, t), tabExtras: t => tabExtras(s, t),
       billing: () => '', closing: () => closing(s), cashSnapshot: () => cashSnapshot(s), custodyExtras: () => '',
@@ -289,7 +289,17 @@
     // Fonctions hors maquette (données serveur sans équivalent dans la référence) : accessibles ici, jamais ajoutées au corps des onglets de la référence.
     const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => !shell || k !== 'Journal & pièces').filter(k => !(shell && s.role === 'agent_relais' && s.workspace?.relayScoped === true && s.market !== 'ALL' && k === 'Gérer les remises')).filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
     let heading = ref.heading();
-    if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
+    if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc(c === 'ALL' ? 'Tous les marchés' : 'Marché ' + c) + '</option>').join('') + '</select></label>');
+    if (s.market === 'ALL' && s.role === 'admin') {
+      const eur = s.customerCash?.eur, cash = c => (c?.native.length ? c.native.map(mon).join(' · ') : c?.empty ? 'Aucun' : NP);
+      const table = components.simpleTable || simpleTableLocal;
+      el.innerHTML = heading + ref.context() + ref.kpi()
+        + (eur == null ? '' : '<p class="muted">Équivalent groupe : ' + esc(mon({ amount: String(eur), currency: 'EUR' })) + (s.customerCash.partial ? ', partiel : certains taux manquent' : '') + '.</p>')
+        + panel('Par pays · 30 jours', table(['Pays', 'Encaissements nets', 'Remboursements terminés'], (s.byMarket || []).map(m => [m.code, cash(m.cash), m.refunds ? String(m.refunds.count) : NP])))
+        + '<p class="note">Garde des espèces, rapprochements, factures et clôtures se traitent pays par pays : choisissez un pays en haut de l’écran.</p>';
+      el.ownerDocument?.getElementById('other-actions')?.replaceChildren();
+      return;
+    }
     const relayScopedCash=shell&&s.role==='agent_relais'&&s.workspace?.relayScoped===true&&s.market!=='ALL';
     const body = relayScopedCash&&tab==='Garde cash' ? components.tabs(TABS,tab)+relayCustody(s) : DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
     const scopeNote=s.workspace?.relayScoped?'<p class="muted">Commandes et encaissements : votre relais. Garde des espèces et remises : votre session. Agrégats des autres détenteurs et clôture marché : non disponible.</p>':'';

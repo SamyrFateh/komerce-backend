@@ -1,7 +1,7 @@
 {
  "destination": "catalog",
  "status": "partial",
- "generatedSha256": "85021571bf60d33b0c99a0ff37cf86936e6a3ed74cc7c2242359eb033b1b4b04",
+ "generatedSha256": "69428d17a274fca2e34041a6096aa0b7a0b87f567b07dc9793088032cb627a5b",
  "modules": {
   "catalog-reference.generated": {
    "partial": true,
@@ -236,7 +236,7 @@
     "global-tab-body": 1,
     "global-notice-output": 1
    },
-   "generatedSha256": "0dae4b0d4ba140f71981fef5e8ec446b6f35760ff41ef657235df8d8489a8ac3"
+   "generatedSha256": "9925c6d52bab43d64c1be8e14df743b0f4f3c33084251ef03b981ff273b72918"
   }
  },
  "handwritten": {

@@ -8,22 +8,15 @@
     return r.json();
   };
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Supervision non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès à la supervision des opérations.</p></section>'; };
-  let state = null, filter = { phase: null, health: null }, busy = false, groupView = false;
+  let state = null, filter = { phase: null, health: null }, busy = false;
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43OpsViews.render(main, state, filter);
-    if (groupView && state.market !== 'ALL') {
-      const note = document.createElement('p');
-      note.className = 'note'; note.dataset.scopeNote = '';
-      note.textContent = 'Cet écran se lit pays par pays, sans total groupe. Pays affiché : ' + state.market + '. Changez de pays en haut de l’écran.';
-      main.prepend(note);
-    }
     if(window.parent!==window&&state.scopes?.includes(state.market))window.parent.postMessage({type:'km-v43-ops-market',market:state.market},location.origin);
   };
   try {
     const requested=window.parent!==window&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search||'').get('v44_scope'):null;
-    groupView = requested === 'ALL';
-    state = await window.V43OpsAdapter.load(fetchJson, /^[A-Z]{2}$/.test(requested||'')?{market:requested}:{});
+    state = await window.V43OpsAdapter.load(fetchJson, /^(?:[A-Z]{2}|ALL)$/.test(requested||'')?{market:requested}:{});
     if (state.denied) { denied(); return; }
     draw();
     document.addEventListener('click', async ev => {
@@ -59,7 +52,6 @@
       busy = true;
       try {
         filter = { phase: null, health: null };
-        groupView = false;
         state = await window.V43OpsAdapter.load(fetchJson, { market: ev.target.value });
         if (state.denied) { denied(); return; }
         draw();
