@@ -2068,20 +2068,17 @@ body:has(#k-page-scroll.k-pager-active) {
   inset: 0;
   background: url('/images/komerce-hero-trajet-mobile.webp') center / auto 100% no-repeat;
 }
-/* Desktop : la même scène que sur mobile (image, tracé et logo calés sur la hauteur).
-   De 900 à 1199 px elle est réduite pour laisser sa place à la colonne texte. */
+/* Desktop : la même scène que sur mobile (image, tracé et logo calés sur la hauteur),
+   au centre du bandeau, entre la promesse et les boutons. */
 @media (min-width: 900px) {
   .k-hero-figures,
   .k-hero-media .k-hero-trail {
-    inset: auto 0 0 auto;
+    inset: 0 auto auto 50%;
     width: auto;
-    height: 76%;
+    height: 100%;
     aspect-ratio: 3.4;
+    transform: translateX(-50%);
   }
-}
-@media (min-width: 1200px) {
-  .k-hero-figures,
-  .k-hero-media .k-hero-trail { right: 4%; height: 100%; }
 }
 
 .k-hero-cats-sticky {
@@ -2305,8 +2302,7 @@ body:has(#k-page-scroll.k-pager-active) {
      ou tout reload en cascade des scripts SW du <head> — repeint ce
      repli plein cadre avant que la mise en page réelle n'arrive.
 
-     Plafond scopé au SEUL cas de repli : la branche premium (hauteur
-     pilotée par le contenu, .k-hero { min-height:168px } plus bas) est
+     Plafond scopé au SEUL cas de repli : la branche premium (.k-hero { height:80px } plus bas) est
      laissée strictement intacte. object-fit:cover est déjà posé
      ci-dessus → on recadre, on ne déforme pas. */
   html:not(.k-home-premium-v1) .k-hero-img {
@@ -2541,10 +2537,11 @@ body:has(#k-page-scroll.k-pager-active) {
     height: auto;
     overflow: visible;
   }
-  /* ── Hero lui-même : hauteur compacte ── */
+  /* ── Bandeau de 80 px, filet compris : les produits d'abord ── */
   html.k-home-premium-v1 .k-hero {
+    box-sizing: border-box;
     overflow: clip;
-    padding-top: clamp(10px, 1vw, 14px);
+    padding-top: 0;
   }
 
   html.k-home-premium-v1 .k-hero-inner {
@@ -2560,7 +2557,7 @@ body:has(#k-page-scroll.k-pager-active) {
     display: grid;
     grid-template-columns: 1fr;
     grid-template-rows: 1fr;
-    height: clamp(190px, 14vw, 208px);
+    height: 76px;
     border: 0;
     position: relative;
     background: transparent;
@@ -2592,16 +2589,14 @@ body:has(#k-page-scroll.k-pager-active) {
 
   /* ── Texte superposé dans la réserve claire de l'asset ── */
   html.k-home-premium-v1 .k-hero-mini-slogan--premium {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-content: center;
     gap: 0;
     grid-column: 1;
     grid-row: 1;
     align-self: stretch;
-    width: 45%;
-    max-width: 620px;
-    padding: 0 clamp(22px, 2.6vw, 40px);
+    padding: 0 clamp(16px, 2.6vw, 40px);
     background: transparent;
     position: relative;
     z-index: 2;
@@ -2617,9 +2612,9 @@ body:has(#k-page-scroll.k-pager-active) {
   html.k-home-premium-v1 .k-hero-mini-slogan--premium .k-line-1 {
     display: block;
     font-family: var(--font-display);
-    font-size: clamp(28px, 2.2vw, 40px);
+    font-size: clamp(19px, 1.7vw, 24px);
     font-weight: 800;
-    line-height: 1.02;
+    line-height: 1.15;
     color: var(--text);
     letter-spacing: -.02em;
   }
@@ -2628,22 +2623,22 @@ body:has(#k-page-scroll.k-pager-active) {
   html.k-home-premium-v1 .k-hero-mini-slogan--premium .k-line-2 {
     display: block;
     font-family: var(--font-display);
-    font-size: clamp(28px, 2.2vw, 40px);
+    font-size: clamp(19px, 1.7vw, 24px);
     font-weight: 800;
     font-style: normal;
-    line-height: 1.02;
+    line-height: 1.15;
     color: var(--green-dark-text);
     letter-spacing: -.02em;
-    margin-bottom: 14px;
   }
 
   /* CTAs row */
   html.k-home-premium-v1 .k-hero-cta-row {
     display: flex;
+    grid-column: 2;
+    grid-row: 1 / span 2;
     gap: 8px;
     align-items: center;
     flex-wrap: nowrap;
-    margin-bottom: 8px;
   }
 
   html.k-home-premium-v1 .k-hero-cta-primary {
@@ -2706,21 +2701,21 @@ body:has(#k-page-scroll.k-pager-active) {
      #k-hero-fixed-wrap est overflow:visible → les chips ne sont plus clippées.
      top = header premium (72px) au lieu de 68px base. */
 }
-/* Le panneau latéral réserve sa largeur dans le body. On réduit seulement la
-   hauteur du panorama et la taille display maximale : les personnages restent
-   à leur échelle, l'image conserve son recadrage plein cadre. */
-@media (min-width: 1200px) {
-  html.k-home-premium-v1 body.sc-reserve .k-hero-media,
-  html.k-home-premium-v1 body:has(.k-side-cart.has-items) .k-hero-media {
-    height: clamp(184px, 12.5vw, 198px);
-  }
+/* La place manque : la scène rétrécit, ou s'efface si le panier latéral est ouvert. Les boutons restent. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .k-hero-figures,
+  .k-hero-media .k-hero-trail { inset: auto auto 0 44%; height: 66%; }
 
-  html.k-home-premium-v1 body.sc-reserve .k-hero-mini-slogan--premium .k-line-1,
-  html.k-home-premium-v1 body.sc-reserve .k-hero-mini-slogan--premium .k-line-2,
-  html.k-home-premium-v1 body:has(.k-side-cart.has-items) .k-hero-mini-slogan--premium .k-line-1,
-  html.k-home-premium-v1 body:has(.k-side-cart.has-items) .k-hero-mini-slogan--premium .k-line-2 {
-    font-size: clamp(28px, 2vw, 36px);
-  }
+  body.sc-reserve .k-hero-figures,
+  body.sc-reserve .k-hero-media .k-hero-trail,
+  body:has(.k-side-cart.has-items) .k-hero-figures,
+  body:has(.k-side-cart.has-items) .k-hero-media .k-hero-trail { display: none; }
+}
+@media (min-width: 1200px) {
+  body.sc-reserve .k-hero-figures,
+  body.sc-reserve .k-hero-media .k-hero-trail,
+  body:has(.k-side-cart.has-items) .k-hero-figures,
+  body:has(.k-side-cart.has-items) .k-hero-media .k-hero-trail { inset: auto auto 0 44%; height: 66%; }
 }
 
 /* 900–1199 px : les deux CTA et la ligne de confiance tiennent sur une ligne
@@ -2764,7 +2759,6 @@ body:has(#k-page-scroll.k-pager-active) {
   /* ── 3. Texte du hero aligné à gauche ── */
   html.k-home-premium-v1 .k-hero-mini-slogan--premium {
     text-align: left;
-    align-items: flex-start;
   }
   html.k-home-premium-v1 .k-hero-trust {
     text-align: left;
@@ -2836,16 +2830,13 @@ body:has(#k-page-scroll.k-pager-active) {
    overflow:clip → le bas (pastille « 450+ produits · Paiement cash ·
    Retrait relais » + le bas du CTA) était rogné → effet « texte coupé /
    pas fini » sous le slogan.
-   Fix : hauteur pilotée par le contenu (height:auto) avec un plancher
-   compact. L'image (colonne droite, object-fit:cover) suit la hauteur.
+   Depuis le bandeau de 80 px (26/12/2026), slogan et boutons sont côte à côte :
+   la hauteur est fixe et rien n'est rogné. L'image (colonne droite, object-fit:cover) suit la hauteur.
    Rien à masquer : la réassurance reste un argument utile (cf. brief).
    ══════════════════════════════════════════════════════════════════ */
 @media (min-width: 900px) {
   html.k-home-premium-v1 .k-hero {
-    height: auto;
-    min-height: 168px;
-    /* overflow:clip conservé (hérité) : ne rogne plus en vertical puisque
-       la hauteur suit le contenu ; borne juste le fondu ::after horizontal. */
+    height: 80px;
   }
 }
 /* ══ FIN correctif clip héro ═══════════════════════════════════════ */

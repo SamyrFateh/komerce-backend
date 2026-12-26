@@ -24,7 +24,7 @@
 | `critical-home.css` | 1585 | critical-home.css |
 | `discovery-desktop-v2.css` | 165 | discovery-desktop-v2.css |
 | `discovery-rail.css` | 280 | components.css |
-| `hero.css` | 912 | base.css |
+| `hero.css` | 903 | base.css |
 | `hero-cart-proxy.css` | 22 | components.css |
 | `hero-ultra-mobile.css` | 122 | base.css |
 | `identity.css` | 346 | components.css |
@@ -68,7 +68,7 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=290
+ 1. /boutique/css/dist/base.css?v=295
  2. /boutique/css/dist/critical-home.css?v=8
  3. /boutique/css/dist/components.css?v=712
  4. /boutique/css/dist/components.css?v=712
@@ -92,7 +92,7 @@ Cascade réelle des bundles livrés :
 | `.k-side-cart` ⚠️ | `boutique-desktop.css` (0/6)<br>`layout.css` (2/0)<br>`responsive-desktop-matrix.css` (0/2) |
 | `#k-desktop-catalog-wrap` | `layout.css` (1/6) |
 | `.k-header` ⚠️ | `layout.css` (9/7)<br>`mobile-shell-convergence.css` (27/0) |
-| `.k-hero-media` ⚠️ | `hero.css` (2/9)<br>`hero-ultra-mobile.css` (8/0)<br>`mobile-catalog-convergence.css` (1/0) |
+| `.k-hero-media` ⚠️ | `hero.css` (2/10)<br>`hero-ultra-mobile.css` (8/0)<br>`mobile-catalog-convergence.css` (1/0) |
 | `.k-modal` ⚠️ | `modal-product.css` (0/1)<br>`modal-shell.css` (9/3) |
 
 > ⚠️ = plusieurs fichiers touchent le sélecteur ; confronter au contrat d’ownership avant modification.

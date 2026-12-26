@@ -14,7 +14,7 @@ Ce fichier répond à une seule question : **quand je touche X, qu'est-ce que j'
 | Composant | Fichiers CSS (sélecteurs) | Owners | État |
 |-----------|---------------------------|:------:|:----:|
 | **Modal produit** `.k-modal*` | modal-shell.css (37), modal-product.css (4), interactions.css (2), boutique-desktop.css (1), discovery-rail.css (1), modal-mobile-canonical.css (1) | 6 | 🔴 |
-| **Side-cart desktop** `.k-side-cart*` | boutique-desktop.css (10), layout.css (7), shared-list-side-cart.css (4), hero.css (3), responsive-desktop-matrix.css (2) | 5 | 🔴 |
+| **Side-cart desktop** `.k-side-cart*` | boutique-desktop.css (10), layout.css (7), hero.css (4), shared-list-side-cart.css (4), responsive-desktop-matrix.css (2) | 5 | 🔴 |
 | **Carte produit** `.k-card*` | products.css (26), critical-home.css (15), categories.css (9), boutique-desktop.css (2), discovery-rail.css (1), layout.css (1) | 6 | 🔴 |
 | **Grille produits** `.k-grid*` | products.css (20), critical-home.css (7), layout.css (6), interactions.css (3), cart.css (2), responsive-desktop-matrix.css (2) | 6 | 🔴 |
 | **Header** `.k-header*` | mobile-shell-convergence.css (30), layout.css (23), hero.css (1), tokens.css (1) | 4 | 🔴 |
@@ -96,7 +96,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 
 | Fichier CSS | Breakpoints utilisés | Violations |
 |-------------|----------------------|:----------:|
-| hero.css | 900px, 1200px, 899px, 140px | 🔴 899px, 140px |
+| hero.css | 900px, 899px, 140px, 1200px | 🔴 899px, 140px |
 | cart.css | 900px, 899px | 🔴 899px |
 | categories.css | 900px, 1200px, 899px | 🔴 899px |
 | category-cutout-navigation.css | 899px | 🔴 899px |
