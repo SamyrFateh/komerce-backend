@@ -20,7 +20,7 @@
 | `category-cutout-navigation.css` | 512 | components.css |
 | `category-cutout-navigation-desktop.css` | 653 | desktop.css |
 | `checkout-desktop-v2.css` | 83 | checkout-desktop-v2.css |
-| `checkout-vertical-rail.css` | 1798 | components.css |
+| `checkout-vertical-rail.css` | 1804 | components.css |
 | `critical-home.css` | 1584 | critical-home.css |
 | `discovery-desktop-v2.css` | 165 | discovery-desktop-v2.css |
 | `discovery-rail.css` | 280 | components.css |
@@ -29,7 +29,7 @@
 | `hero-ultra-mobile.css` | 122 | base.css |
 | `identity.css` | 346 | components.css |
 | `interactions.css` | 445 | components.css |
-| `komerce.css` | 330 | components.css |
+| `komerce.css` | 355 | components.css |
 | `layout.css` | 1264 | base.css |
 | `mobile-cart-convergence.css` | 109 | components.css |
 | `mobile-catalog-convergence.css` | 85 | components.css |
@@ -39,9 +39,9 @@
 | `modal-desktop-density.css` | 50 | components.css |
 | `modal-enriched-content.css` | 223 | components.css |
 | `modal-media.css` | 465 | components.css |
-| `modal-mobile-canonical.css` | 897 | components.css |
+| `modal-mobile-canonical.css` | 915 | components.css |
 | `modal-mobile-suggestion-actions.css` | 68 | components.css |
-| `modal-product.css` | 1527 | components.css |
+| `modal-product.css` | 1529 | components.css |
 | `modal-product-lot4-hybrid.css` | 656 | components.css |
 | `modal-product-polish.css` | 454 | components.css |
 | `modal-shell.css` | 1626 | components.css |
@@ -70,9 +70,9 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=290
  2. /boutique/css/dist/critical-home.css?v=7
- 3. /boutique/css/dist/components.css?v=703
- 4. /boutique/css/dist/components.css?v=703
- 5. /boutique/css/dist/desktop.css?v=162
+ 3. /boutique/css/dist/components.css?v=706
+ 4. /boutique/css/dist/components.css?v=706
+ 5. /boutique/css/dist/desktop.css?v=163
 ```
 
 ## 3. Cartographie des sélecteurs critiques

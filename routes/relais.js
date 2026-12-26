@@ -58,7 +58,9 @@ function marketCodeFromPreviewReferrer(req) {
     const url = new URL(referrer);
     const host = String(req.get('host') || '').toLowerCase();
     if (host && url.host.toLowerCase() !== host) return null;
-    return normalizeMarketCode(url.searchParams.get('market'));
+    // Une fiche ouverte par son adresse (/KM/produit/…) porte déjà le pays dans son chemin.
+    const inPath = /^\/([A-Za-z]{2})(?:\/|$)/.exec(url.pathname);
+    return normalizeMarketCode(url.searchParams.get('market') || (inPath ? inPath[1] : null));
   } catch (_) {
     return null;
   }

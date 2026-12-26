@@ -200,10 +200,20 @@ window.K = (() => {
           }
         }
       }
-      throw lastErr || _timeoutError(path, timeoutMs);
+      throw _readableNetworkError(lastErr) || _timeoutError(path, timeoutMs);
     } finally {
       if (timer) clearTimeout(timer);
     }
+  }
+
+  /** « Failed to fetch » n'est pas une phrase pour un client. Le nom TypeError est gardé : les vues s'en servent pour reconnaître la coupure. */
+  function _readableNetworkError(err) {
+    if (!err || err.name !== 'TypeError') return err;
+    const readable = new Error('Connexion perdue. Vérifiez votre réseau, puis réessayez.');
+    readable.name = 'TypeError';
+    readable.code = 'network_error';
+    readable.cause = err;
+    return readable;
   }
 
   function _sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -242,7 +252,7 @@ window.K = (() => {
       };
     } catch (err) {
       if (err && err.name === 'AbortError') throw _timeoutError(path, timeoutMs);
-      throw err;
+      throw _readableNetworkError(err);
     } finally {
       if (timer) clearTimeout(timer);
     }

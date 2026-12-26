@@ -57,6 +57,15 @@ describe('K.request — timeout central', () => {
     });
   });
 
+  test('réseau coupé : une phrase pour le client, le type d’erreur gardé pour les vues', async () => {
+    global.fetch = jest.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+    for (const retries of [0, 1]) {
+      await expect(K.request('/api/relais', 'GET', null, retries, { timeoutMs: 5000 })).rejects.toMatchObject({
+        name: 'TypeError', code: 'network_error', message: 'Connexion perdue. Vérifiez votre réseau, puis réessayez.',
+      });
+    }
+  });
+
   test('la queue est libérée après timeout : une requête suivante aboutit', async () => {
     let call = 0;
     global.fetch = jest.fn(() => {

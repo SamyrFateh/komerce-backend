@@ -13,18 +13,18 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 904,
-    "filesWithFullHeaders": 824,
-    "filesWithLiteHeaders": 80,
-    "filesWithAnyHeaders": 904,
+    "scannedCodeFiles": 907,
+    "filesWithFullHeaders": 825,
+    "filesWithLiteHeaders": 82,
+    "filesWithAnyHeaders": 907,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2566,
-    "edges": 12418,
+    "graphNodes": 2572,
+    "edges": 12437,
     "dbTables": 291,
-    "doctrines": 925,
-    "impactAreas": 217,
+    "doctrines": 926,
+    "impactAreas": 219,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
     "multiWriterTables": 112
@@ -32,11 +32,11 @@
   "byDomain": {
     "infrastructure": 26,
     "bootstrap": 2,
+    "catalog": 146,
     "notification": 22,
     "auth": 15,
     "market-delegation": 49,
     "platform-ops": 2,
-    "catalog": 144,
     "admin-dashboard": 39,
     "decision-signals": 14,
     "market": 10,
@@ -46,7 +46,7 @@
     "boutique": 25,
     "checkout": 4,
     "shared-cart": 25,
-    "account": 2,
+    "account": 3,
     "payment": 32,
     "shared-cart-modal": 7,
     "recommendations": 6,
@@ -84,13 +84,13 @@
   },
   "byLayer": {
     "route-manifest": 1,
-    "bootstrap": 8,
+    "bootstrap": 9,
     "cron": 1,
     "composition-root": 1,
     "manual-test": 1,
     "middleware": 29,
     "ui-bootstrap": 4,
-    "ui-component": 42,
+    "ui-component": 43,
     "ui-enhancer": 3,
     "ui-renderer": 11,
     "ui-page": 5,
@@ -105,7 +105,7 @@
     "state": 1,
     "util": 32,
     "frontend": 1,
-    "domain-helper": 3,
+    "domain-helper": 4,
     "adapter": 6,
     "ui-runtime": 2,
     "controller": 1,
@@ -130,9 +130,9 @@
   },
   "byCriticality": {
     "critical": 134,
-    "medium": 164,
+    "medium": 165,
     "high": 514,
-    "low": 90,
+    "low": 92,
     "unknown": 2
   },
   "nodes": [
@@ -564,6 +564,53 @@
         "bootstrap"
       ],
       "version": "2026-06"
+    },
+    {
+      "id": "bootstrap/storefront-pages.js",
+      "file": "bootstrap/storefront-pages.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "storefront-public-pages",
+      "domain": "catalog",
+      "layer": "bootstrap",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "public product address",
+        "active markets"
+      ],
+      "outputs": [
+        "product page with share preview",
+        "robots.txt",
+        "sitemap.xml",
+        "not-found page"
+      ],
+      "depends": [
+        "services/public-market-storefront.js",
+        "services/catalog-public-view.js",
+        "services/market-local-price-resolution-service.js"
+      ],
+      "usedBy": [
+        "server.js",
+        "bootstrap/html-routes.js"
+      ],
+      "dbRead": [
+        "products",
+        "markets"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "une page produit ne montre que ce que le catalogue public montre déjà"
+      ],
+      "impactAreas": [
+        "catalog",
+        "sharing",
+        "search-engines"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "bootstrap/v44-front.js",
@@ -2747,6 +2794,33 @@
         "navigation"
       ],
       "version": "2026-07"
+    },
+    {
+      "id": "public/boutique/js/b-help.js",
+      "file": "public/boutique/js/b-help.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "boutique-help",
+      "domain": "account",
+      "layer": "ui-component",
+      "criticality": "low",
+      "owner": "public/boutique/js/boutique.js",
+      "purpose": "« Aide et informations » : comment ça marche, points de retrait du pays et questions fréquentes, sans quitter la boutique",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "account",
+        "customer-support",
+        "relay"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "public/boutique/js/b-home-premium-v1.js",
@@ -5795,6 +5869,33 @@
       "doctrine": [],
       "impactAreas": [],
       "version": "2026-09"
+    },
+    {
+      "id": "public/boutique/js/product-address.js",
+      "file": "public/boutique/js/product-address.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "product-address",
+      "domain": "catalog",
+      "layer": "domain-helper",
+      "criticality": "low",
+      "owner": "public/boutique/js/b-modal-core.js",
+      "purpose": "une adresse par produit (/KM/produit/KPR-000253), pour partager, revenir en arrière et retrouver la fiche",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "catalog",
+        "product-modal",
+        "sharing"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "public/boutique/js/product-image-loading-ux.js",
@@ -44987,6 +45088,16 @@
       "table": "users"
     },
     {
+      "id": "db:products",
+      "type": "db-table",
+      "table": "products"
+    },
+    {
+      "id": "db:markets",
+      "type": "db-table",
+      "table": "markets"
+    },
+    {
       "id": "db:purchase_orders",
       "type": "db-table",
       "table": "purchase_orders"
@@ -45000,11 +45111,6 @@
       "id": "db:pickup_client_sessions",
       "type": "db-table",
       "table": "pickup_client_sessions"
-    },
-    {
-      "id": "db:markets",
-      "type": "db-table",
-      "table": "markets"
     },
     {
       "id": "db:assignment_memberships",
@@ -45095,11 +45201,6 @@
       "id": "db:parcels",
       "type": "db-table",
       "table": "parcels"
-    },
-    {
-      "id": "db:products",
-      "type": "db-table",
-      "table": "products"
     },
     {
       "id": "db:refunds",
@@ -46420,6 +46521,11 @@
       "id": "doctrine:composition_root_only",
       "type": "doctrine",
       "doctrine": "composition_root_only"
+    },
+    {
+      "id": "doctrine:une page produit ne montre que ce que le catalogue public montre déjà",
+      "type": "doctrine",
+      "doctrine": "une page produit ne montre que ce que le catalogue public montre déjà"
     },
     {
       "id": "doctrine:back_office_authority_from_session_capabilities",
@@ -51077,6 +51183,21 @@
       "area": "admin-dashboard"
     },
     {
+      "id": "impact:catalog",
+      "type": "impact-area",
+      "area": "catalog"
+    },
+    {
+      "id": "impact:sharing",
+      "type": "impact-area",
+      "area": "sharing"
+    },
+    {
+      "id": "impact:search-engines",
+      "type": "impact-area",
+      "area": "search-engines"
+    },
+    {
       "id": "impact:whatsapp",
       "type": "impact-area",
       "area": "whatsapp"
@@ -51115,11 +51236,6 @@
       "id": "impact:authorization",
       "type": "impact-area",
       "area": "authorization"
-    },
-    {
-      "id": "impact:catalog",
-      "type": "impact-area",
-      "area": "catalog"
     },
     {
       "id": "impact:market-authorization",
@@ -51312,6 +51428,21 @@
       "area": "creator-flow"
     },
     {
+      "id": "impact:account",
+      "type": "impact-area",
+      "area": "account"
+    },
+    {
+      "id": "impact:customer-support",
+      "type": "impact-area",
+      "area": "customer-support"
+    },
+    {
+      "id": "impact:relay",
+      "type": "impact-area",
+      "area": "relay"
+    },
+    {
       "id": "impact:tracking",
       "type": "impact-area",
       "area": "tracking"
@@ -51330,11 +51461,6 @@
       "id": "impact:desktop-header",
       "type": "impact-area",
       "area": "desktop-header"
-    },
-    {
-      "id": "impact:account",
-      "type": "impact-area",
-      "area": "account"
     },
     {
       "id": "impact:wallet",
@@ -51520,11 +51646,6 @@
       "id": "impact:header-position",
       "type": "impact-area",
       "area": "header-position"
-    },
-    {
-      "id": "impact:customer-support",
-      "type": "impact-area",
-      "area": "customer-support"
     },
     {
       "id": "impact:mon-komerce",
@@ -51815,11 +51936,6 @@
       "id": "impact:shared-cart-lifecycle",
       "type": "impact-area",
       "area": "shared-cart-lifecycle"
-    },
-    {
-      "id": "impact:relay",
-      "type": "impact-area",
-      "area": "relay"
     },
     {
       "id": "impact:cash-custody",
@@ -54014,6 +54130,72 @@
       "to": "impact:bootstrap",
       "type": "impact",
       "label": "bootstrap"
+    },
+    {
+      "from": "bootstrap/storefront-pages.js",
+      "to": "services/public-market-storefront.js",
+      "type": "depends",
+      "label": "services/public-market-storefront.js"
+    },
+    {
+      "from": "bootstrap/storefront-pages.js",
+      "to": "services/catalog-public-view.js",
+      "type": "depends",
+      "label": "services/catalog-public-view.js"
+    },
+    {
+      "from": "bootstrap/storefront-pages.js",
+      "to": "services/market-local-price-resolution-service.js",
+      "type": "depends",
+      "label": "services/market-local-price-resolution-service.js"
+    },
+    {
+      "from": "server.js",
+      "to": "bootstrap/storefront-pages.js",
+      "type": "uses",
+      "label": "server.js"
+    },
+    {
+      "from": "bootstrap/html-routes.js",
+      "to": "bootstrap/storefront-pages.js",
+      "type": "uses",
+      "label": "bootstrap/html-routes.js"
+    },
+    {
+      "from": "bootstrap/storefront-pages.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "bootstrap/storefront-pages.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "bootstrap/storefront-pages.js",
+      "to": "doctrine:une page produit ne montre que ce que le catalogue public montre déjà",
+      "type": "doctrine",
+      "label": "une page produit ne montre que ce que le catalogue public montre déjà"
+    },
+    {
+      "from": "bootstrap/storefront-pages.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "bootstrap/storefront-pages.js",
+      "to": "impact:sharing",
+      "type": "impact",
+      "label": "sharing"
+    },
+    {
+      "from": "bootstrap/storefront-pages.js",
+      "to": "impact:search-engines",
+      "type": "impact",
+      "label": "search-engines"
     },
     {
       "from": "bootstrap/v44-front.js",
@@ -57549,6 +57731,30 @@
       "to": "impact:navigation",
       "type": "impact",
       "label": "navigation"
+    },
+    {
+      "from": "public/boutique/js/b-help.js",
+      "to": "public/boutique/js/boutique.js",
+      "type": "owned-by",
+      "label": "public/boutique/js/boutique.js"
+    },
+    {
+      "from": "public/boutique/js/b-help.js",
+      "to": "impact:account",
+      "type": "impact",
+      "label": "account"
+    },
+    {
+      "from": "public/boutique/js/b-help.js",
+      "to": "impact:customer-support",
+      "type": "impact",
+      "label": "customer-support"
+    },
+    {
+      "from": "public/boutique/js/b-help.js",
+      "to": "impact:relay",
+      "type": "impact",
+      "label": "relay"
     },
     {
       "from": "public/boutique/js/b-home-premium-v1.js",
@@ -62547,6 +62753,30 @@
       "to": "public/boutique/index.html",
       "type": "owned-by",
       "label": "public/boutique/index.html"
+    },
+    {
+      "from": "public/boutique/js/product-address.js",
+      "to": "public/boutique/js/b-modal-core.js",
+      "type": "owned-by",
+      "label": "public/boutique/js/b-modal-core.js"
+    },
+    {
+      "from": "public/boutique/js/product-address.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "public/boutique/js/product-address.js",
+      "to": "impact:product-modal",
+      "type": "impact",
+      "label": "product-modal"
+    },
+    {
+      "from": "public/boutique/js/product-address.js",
+      "to": "impact:sharing",
+      "type": "impact",
+      "label": "sharing"
     },
     {
       "from": "public/boutique/js/product-image-loading-ux.js",
@@ -128618,6 +128848,7 @@
         "bootstrap"
       ],
       "mustCheck": [
+        "bootstrap/storefront-pages.js",
         "bootstrap/v44-front.js",
         "doctrine:resolve_before_behavior_change",
         "impact:bootstrap",
@@ -128744,6 +128975,51 @@
         "scripts/run-migrations.js",
         "server.js",
         "utils/logger.js"
+      ]
+    },
+    "bootstrap/storefront-pages.js": {
+      "role": "storefront-public-pages",
+      "domain": "catalog",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "services/public-market-storefront.js",
+        "services/catalog-public-view.js",
+        "services/market-local-price-resolution-service.js"
+      ],
+      "directUsedBy": [
+        "server.js",
+        "bootstrap/html-routes.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "products",
+        "markets"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "une page produit ne montre que ce que le catalogue public montre déjà"
+      ],
+      "impactAreas": [
+        "catalog",
+        "sharing",
+        "search-engines"
+      ],
+      "mustCheck": [
+        "bootstrap/html-routes.js",
+        "db:markets",
+        "db:products",
+        "doctrine:une page produit ne montre que ce que le catalogue public montre déjà",
+        "impact:catalog",
+        "impact:search-engines",
+        "impact:sharing",
+        "server.js",
+        "services/catalog-public-view.js",
+        "services/market-local-price-resolution-service.js",
+        "services/public-market-storefront.js"
       ]
     },
     "bootstrap/v44-front.js": {
@@ -131138,6 +131414,32 @@
         "public/boutique/js/group/group-side-cart.js"
       ]
     },
+    "public/boutique/js/b-help.js": {
+      "role": "boutique-help",
+      "domain": "account",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "public/boutique/js/boutique.js",
+      "purpose": "« Aide et informations » : comment ça marche, points de retrait du pays et questions fréquentes, sans quitter la boutique",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "account",
+        "customer-support",
+        "relay"
+      ],
+      "mustCheck": [
+        "impact:account",
+        "impact:customer-support",
+        "impact:relay",
+        "public/boutique/js/boutique.js"
+      ]
+    },
     "public/boutique/js/b-home-premium-v1.js": {
       "role": "boutique-b-home-premium-v1",
       "domain": "catalog",
@@ -131529,7 +131831,8 @@
         "public/boutique/js/b-modal-nav.js",
         "public/boutique/js/b-modal-social-proof.js",
         "public/boutique/js/b-modal.js",
-        "public/boutique/js/b-product-open-contract.js"
+        "public/boutique/js/b-product-open-contract.js",
+        "public/boutique/js/product-address.js"
       ],
       "dbRead": [],
       "dbWrite": [],
@@ -131575,6 +131878,7 @@
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-subcat.js",
         "public/boutique/js/b-utils.js",
+        "public/boutique/js/product-address.js",
         "public/boutique/js/product-store.js",
         "public/boutique/js/shop-schema.js",
         "routes/products.js"
@@ -133462,6 +133766,7 @@
       ],
       "ownedFiles": [
         "public/boutique/js/b-boutique-wow-style.js",
+        "public/boutique/js/b-help.js",
         "public/boutique/js/main.js"
       ],
       "dbRead": [],
@@ -133502,6 +133807,7 @@
         "public/boutique/js/b-checkout.js",
         "public/boutique/js/b-favs.js",
         "public/boutique/js/b-group-banner.js",
+        "public/boutique/js/b-help.js",
         "public/boutique/js/b-komerce.js",
         "public/boutique/js/b-mini-cart.js",
         "public/boutique/js/b-modal.js",
@@ -134491,6 +134797,32 @@
       "impactAreas": [],
       "mustCheck": [
         "public/boutique/index.html"
+      ]
+    },
+    "public/boutique/js/product-address.js": {
+      "role": "product-address",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "public/boutique/js/b-modal-core.js",
+      "purpose": "une adresse par produit (/KM/produit/KPR-000253), pour partager, revenir en arrière et retrouver la fiche",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "catalog",
+        "product-modal",
+        "sharing"
+      ],
+      "mustCheck": [
+        "impact:catalog",
+        "impact:product-modal",
+        "impact:sharing",
+        "public/boutique/js/b-modal-core.js"
       ]
     },
     "public/boutique/js/product-image-loading-ux.js": {
@@ -143293,6 +143625,7 @@
         "bootstrap/security.js",
         "bootstrap/server-lifecycle.js",
         "bootstrap/startup-migrations.js",
+        "bootstrap/storefront-pages.js",
         "db:currency_parities",
         "doctrine:raw_body_webhook_intact",
         "doctrine:routes_canoniques",
@@ -145769,6 +146102,7 @@
         "checkout"
       ],
       "mustCheck": [
+        "bootstrap/storefront-pages.js",
         "db:catalog_media",
         "db:catalog_media_visual_fr_reviews",
         "db:catalog_product_sale_holds",
@@ -157257,6 +157591,7 @@
         "pricing"
       ],
       "mustCheck": [
+        "bootstrap/storefront-pages.js",
         "db.js",
         "db:markets",
         "db:product_market_exposure",
@@ -164508,6 +164843,7 @@
       ],
       "mustCheck": [
         "bootstrap/html-routes.js",
+        "bootstrap/storefront-pages.js",
         "db:markets",
         "doctrine:active_markets_only",
         "doctrine:public_projection_not_authority",

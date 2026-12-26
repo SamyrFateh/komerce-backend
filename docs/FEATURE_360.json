@@ -2621,8 +2621,18 @@
       ],
       "implementation": {
         "byCategory": {
+          "bootstrap": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "bootstrap/storefront-pages.js",
+                "resolvedPath": "bootstrap/storefront-pages.js",
+                "status": "resolved-in-technical-graph"
+              }
+            ]
+          },
           "boutique": {
-            "count": 42,
+            "count": 43,
             "files": [
               {
                 "declared": "css/categories.css",
@@ -2787,6 +2797,11 @@
               {
                 "declared": "js/modal-option-display.js",
                 "resolvedPath": "public/boutique/js/modal-option-display.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "js/product-address.js",
+                "resolvedPath": "public/boutique/js/product-address.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -4242,7 +4257,7 @@
             ]
           },
           "tests": {
-            "count": 219,
+            "count": 220,
             "files": [
               {
                 "declared": "tests/e2e-api/products.kmf-numeric.e2e.test.js",
@@ -5320,6 +5335,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/storefront-pages.test.js",
+                "resolvedPath": "tests/unit/storefront-pages.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/supplier-catalog-scanner-audio-category.test.js",
                 "resolvedPath": "tests/unit/supplier-catalog-scanner-audio-category.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -5341,6 +5361,16 @@
               }
             ]
           },
+          "ui": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "public/introuvable.html",
+                "resolvedPath": "public/introuvable.html",
+                "status": "resolved-on-disk-no-header"
+              }
+            ]
+          },
           "utils": {
             "count": 1,
             "files": [
@@ -5352,7 +5382,7 @@
             ]
           }
         },
-        "totalFiles": 533,
+        "totalFiles": 537,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 33,
@@ -6326,6 +6356,7 @@
           "provider": "market",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
+            "static-code",
             "data-read"
           ]
         },
@@ -25395,6 +25426,7 @@
           "consumer": "catalog",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
+            "static-code",
             "data-read"
           ]
         },

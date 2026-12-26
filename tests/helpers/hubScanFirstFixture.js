@@ -27,7 +27,8 @@ async function seedPurchaseOrder({ marketCode, clients, actor, variants = [['T-s
   const market = (await q('SELECT id FROM markets WHERE code=$1', [marketCode])).rows[0].id;
   const relays = [];
   for (let n = 0; n < 2; n++) {
-    const code = `${pick(L)}${pick(L)}${pick('0123456789')}${pick('123456789')}`;
+    let code; // jamais un code déjà pris dans ce marché, y compris par une autre suite
+    do { code = `${pick(L)}${pick(L)}${pick('0123456789')}${pick('123456789')}`; } while ((await q('SELECT 1 FROM relais WHERE market_id=$1 AND short_code=$2', [market, code])).rows.length);
     relays.push({ id: id(), code });
     await q('INSERT INTO relais(id,name,agent_name,phone,address,market_id,short_code) VALUES($1,$2,$3,$4,$5,$6,$7)', [relays[n].id, `Relais ${code}`, 'Agent', '+2693000009', 'Centre', market, code]);
   }

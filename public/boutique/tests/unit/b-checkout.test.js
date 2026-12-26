@@ -367,7 +367,7 @@ describe('b-checkout', () => {
       ).map(node => node.textContent);
       expect(titles).toEqual(['Disponible maintenant', 'À venir']);
       expect(dom.orderBody.querySelector('.ck-recap-toggle-sub').textContent)
-        .toBe('1 maintenant · 1 à venir');
+        .toBe('1 article disponible · 1 article à importer');
     });
   });
 
@@ -1603,12 +1603,11 @@ describe('b-checkout', () => {
       restoreIdentity.mockResolvedValue(null);
     });
 
-    it('charge et affiche le relais retenu par île (1 relais/île, tri Ndzouani avant Ngazidja)', async () => {
+    it('un seul relais : il est retenu et localisable', async () => {
       apiGet.mockImplementation((path) => {
         if (path === '/api/relais') {
           return Promise.resolve([
             { id: 1, name: 'Relais Anjouan', address: 'Mutsamudu' },
-            { id: 2, name: 'Relais Moroni', address: 'Moroni' },
           ]);
         }
         return Promise.resolve({});
@@ -1631,6 +1630,20 @@ describe('b-checkout', () => {
       mapLink.addEventListener('click', event => event.preventDefault(), { once: true });
       mapLink.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
       expect(document.querySelector('.ck-relais-overlay')).toBeNull();
+    });
+
+    it('plusieurs relais : aucun n’est présumé, le client choisit', async () => {
+      apiGet.mockImplementation((path) => Promise.resolve(path === '/api/relais'
+        ? [{ id: 1, name: 'Relais Anjouan', address: 'Mutsamudu' }, { id: 2, name: 'Relais Moroni', address: 'Moroni' }] : {}));
+
+      renderCheckout();
+      await flush();
+
+      const summary = dom.orderBody.querySelector('#ck-relais-summary');
+      expect(summary.textContent).toContain('Choisissez votre point de retrait');
+      expect(summary.textContent).toContain('2 points possibles');
+      expect(state.orderData.selectedRelaisId).toBeNull();
+      expect(dom.orderBody.querySelector('.ck-relais-map-link')).toBeNull();
     });
 
     it('aucun relais renvoyé par l\'API → message "Aucun relais disponible"', async () => {
