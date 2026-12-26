@@ -49,6 +49,7 @@ describe('b-greeting', () => {
   beforeEach(() => {
     jest.resetModules();
     sessionStorage.clear();
+    localStorage.clear();
     document.body.innerHTML = '';
     mockSyncRaf();
     // eslint-disable-next-line global-require
@@ -227,5 +228,19 @@ describe('b-greeting', () => {
 
       expect(document.getElementById(CHIP_ID)).toBeNull();
     });
+  });
+
+  test('sans compte : une seule question au serveur, puis plus rien aux visites suivantes', async () => {
+    const fetchMock = mockFetchOnce(async () => ({ ok: false, status: 401 }));
+    await greetIfKnown();
+    await greetIfKnown();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('panne du serveur : on redemande à la visite suivante', async () => {
+    const fetchMock = mockFetchOnce(async () => ({ ok: false, status: 503 }));
+    await greetIfKnown();
+    await greetIfKnown();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

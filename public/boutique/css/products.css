@@ -432,7 +432,7 @@
 .k-card-desc {
   font-family: var(--font);
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--text-muted-md);
   line-height: 1.28;
   margin-top: 4px;
   display: -webkit-box;
@@ -860,6 +860,22 @@
 
 /* Mode sections : la grille passe en display:block pour afficher les .k-cat-section */
 .k-grid.k-grid-has-sections { display:block; grid-template-columns:none; gap:0; padding:0; }
+
+/* Ordinateur large : les petits rayons vont par deux. */
+@media (min-width: 1200px) {
+  .k-grid.k-grid-has-sections:has(> .k-cat-section--half) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+
+  .k-grid > .k-cat-section { grid-column: 1 / -1; min-width: 0; }
+  .k-grid > .k-cat-section--half { grid-column: auto; }
+
+  .k-grid.k-grid-has-sections > .k-cat-section--half > .k-sec-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 /* En mode pager catégories, display:flex l'emporte sur display:block */
 #k-grid.k-grid-has-sections.k-grid-cat-pager:not(.k-grid-flat-subcat) {

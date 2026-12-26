@@ -33,6 +33,7 @@
  *   focus = 'wallet' → scroll jusqu'au bloc wallet après chargement.
  */
 
+import { forgetGuest } from './session-hint.js';
 import { apiGet, apiPut, apiDelete, apiDownload } from './b-utils.js';
 import { getCurrentIdentity, requireIdentity, restoreIdentity } from './b-identity.js';
 import { bus } from './b-bus.js';
@@ -636,6 +637,7 @@ async function _loadAndRender(seq) {
     return;
   }
 
+  forgetGuest();
   renderProfileBlock(profileBlock, me);
   renderSecurityBlock(secBlock, me);
   loadDocumentsBlock(documentsBlock);

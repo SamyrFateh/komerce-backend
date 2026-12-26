@@ -5,7 +5,7 @@
  * @test-requires none
  */
 'use strict';
-import { displayAxisLabel, displayOption, optionSwatch, orderedOptions, supplierColourRef } from '../../js/modal-option-display.js';
+import { displayAxisLabel, displayOption, optionSwatch, optionThumbnail, orderedOptions, supplierColourRef } from '../../js/modal-option-display.js';
 
 const axis = (key, ...values) => ({ key, display_name: key, values: values.map(value => ({ value })) });
 const colour = axis('Color');
@@ -41,4 +41,24 @@ test('tailles et lots rangés ; une valeur inconnue garde l’ordre du fournisse
   expect(displayAxisLabel(packs)).toBe('Quantité');
   expect(orderedOptions(packs).map(o => displayOption(packs, o.value))).toEqual(['10 pièces', '20 pièces', '50 pièces']);
   expect(displayOption(axis('Color'), '6 Yards')).toBe('5,5 m (6 yards)');
+});
+
+describe('photo d’une couleur numérotée', () => {
+  const axis = { key: 'p_14', display_name: 'Color', values: [{ value: '1' }, { value: '2' }] };
+  const unit = (colour, media) => ({ option_values: { p_14: colour }, media_ids: media ? [media] : undefined });
+  const media = [{ id: 'a', url: 'a.jpg' }, { id: 'b', url: 'b.jpg' }];
+  const photo = units => optionThumbnail({ media, sellable_units: units }, axis, axis.values[0]);
+
+  test('montrée seulement si chaque numéro mène à une photo à lui', () => {
+    expect(photo([unit('1', 'a'), unit('1', 'a'), unit('2', 'b')])).toBe('a.jpg');
+    expect(photo([unit('1', 'a'), unit('2', 'a')])).toBeNull();
+    expect(photo([unit('1', 'a'), unit('1', 'b'), unit('2', 'b')])).toBeNull();
+    expect(photo([unit('1', 'a'), unit('2')])).toBeNull();
+    expect(optionThumbnail(null, axis, axis.values[0])).toBeNull();
+  });
+
+  test('la photo du fournisseur passe d’abord ; une couleur nommée garde son nom', () => {
+    expect(optionThumbnail({}, axis, { value: '1', thumbnail_url: 't.jpg' })).toBe('t.jpg');
+    expect(optionThumbnail({}, axis, { value: 'Black' })).toBeNull();
+  });
 });

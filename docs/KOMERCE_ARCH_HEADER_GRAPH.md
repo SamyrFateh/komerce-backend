@@ -6,15 +6,15 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 907
+- Scanned code files: 908
 - Files with full headers: 825
-- Files with lite headers: 82
-- Files with any headers: 907
+- Files with lite headers: 83
+- Files with any headers: 908
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2572
-- Edges: 12437
+- Graph nodes: 2573
+- Edges: 12440
 - DB tables: 291
 - Doctrines: 926
 - Impact areas: 219
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 146
+- catalog: 147
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -119,7 +119,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - unknown: 1
 - util: 32
 - util-ui: 1
-- utility: 2
+- utility: 3
 - validators: 1
 - view-model: 8
 
@@ -823,6 +823,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/render/render-categories.js -> owner public/boutique/js/b-catalog.js (boutique-render-categories)
 - public/boutique/js/render/render-discovery-rail.js -> owner public/boutique/js/discovery-rail.js (catalog-render-discovery-rail)
 - public/boutique/js/render/render-product-card.js -> owner public/boutique/js/b-catalog.js (catalog-render-product-card)
+- public/boutique/js/session-hint.js -> owner public/boutique/js/b-greeting.js (session-hint)
 - public/boutique/js/taxonomy-no-hardcode.test.js -> owner public/boutique/js/b-catalog.js (catalog-taxonomy-no-hardcode-test)
 - public/boutique/js/view-models/product-card-model.js -> owner public/boutique/js/b-catalog.js (catalog-product-card-model)
 - public/boutique/js/view-models/product-card-view-model.js -> owner public/boutique/js/b-catalog.js (catalog-product-card-view-model)

@@ -13,15 +13,15 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 907,
+    "scannedCodeFiles": 908,
     "filesWithFullHeaders": 825,
-    "filesWithLiteHeaders": 82,
-    "filesWithAnyHeaders": 907,
+    "filesWithLiteHeaders": 83,
+    "filesWithAnyHeaders": 908,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2572,
-    "edges": 12437,
+    "graphNodes": 2573,
+    "edges": 12440,
     "dbTables": 291,
     "doctrines": 926,
     "impactAreas": 219,
@@ -32,7 +32,7 @@
   "byDomain": {
     "infrastructure": 26,
     "bootstrap": 2,
-    "catalog": 146,
+    "catalog": 147,
     "notification": 22,
     "auth": 15,
     "market-delegation": 49,
@@ -115,6 +115,7 @@
     "ui-adapter": 1,
     "ui-behavior": 1,
     "state-store": 1,
+    "utility": 3,
     "schema": 1,
     "route": 146,
     "entrypoint": 1,
@@ -123,7 +124,6 @@
     "infrastructure": 1,
     "unknown": 1,
     "machine": 1,
-    "utility": 2,
     "service-policy": 1,
     "data-service": 1,
     "validators": 1
@@ -132,7 +132,7 @@
     "critical": 134,
     "medium": 165,
     "high": 514,
-    "low": 92,
+    "low": 93,
     "unknown": 2
   },
   "nodes": [
@@ -6161,6 +6161,32 @@
         "product-discovery"
       ],
       "version": "2026-09"
+    },
+    {
+      "id": "public/boutique/js/session-hint.js",
+      "file": "public/boutique/js/session-hint.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "session-hint",
+      "domain": "catalog",
+      "layer": "utility",
+      "criticality": "low",
+      "owner": "public/boutique/js/b-greeting.js",
+      "purpose": "mémorise un jour que ce navigateur n'a pas de compte ouvert, pour ne pas interroger le serveur à chaque visite ; simple indice, jamais une autorisation",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "boutique",
+        "account"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "public/boutique/js/shop-schema.js",
@@ -63113,6 +63139,24 @@
       "to": "impact:product-discovery",
       "type": "impact",
       "label": "product-discovery"
+    },
+    {
+      "from": "public/boutique/js/session-hint.js",
+      "to": "public/boutique/js/b-greeting.js",
+      "type": "owned-by",
+      "label": "public/boutique/js/b-greeting.js"
+    },
+    {
+      "from": "public/boutique/js/session-hint.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
+    },
+    {
+      "from": "public/boutique/js/session-hint.js",
+      "to": "impact:account",
+      "type": "impact",
+      "label": "account"
     },
     {
       "from": "public/boutique/js/b-catalog.js",
@@ -131359,7 +131403,9 @@
       "purpose": "supports public/boutique/js/b-catalog.js",
       "directDependsOn": [],
       "directUsedBy": [],
-      "ownedFiles": [],
+      "ownedFiles": [
+        "public/boutique/js/session-hint.js"
+      ],
       "dbRead": [],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -131369,7 +131415,8 @@
       ],
       "mustCheck": [
         "impact:boutique",
-        "public/boutique/js/b-catalog.js"
+        "public/boutique/js/b-catalog.js",
+        "public/boutique/js/session-hint.js"
       ]
     },
     "public/boutique/js/b-group-banner.js": {
@@ -135107,6 +135154,30 @@
         "public/boutique/js/product-image-loading-ux.js",
         "public/boutique/js/render/render-home-sections.js",
         "public/boutique/js/shop-schema.js"
+      ]
+    },
+    "public/boutique/js/session-hint.js": {
+      "role": "session-hint",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "public/boutique/js/b-greeting.js",
+      "purpose": "mémorise un jour que ce navigateur n'a pas de compte ouvert, pour ne pas interroger le serveur à chaque visite ; simple indice, jamais une autorisation",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "boutique",
+        "account"
+      ],
+      "mustCheck": [
+        "impact:account",
+        "impact:boutique",
+        "public/boutique/js/b-greeting.js"
       ]
     },
     "public/boutique/js/shop-schema.js": {

@@ -1541,6 +1541,7 @@
           "provider": "catalog",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
+            "static-code",
             "data-read"
           ]
         },
@@ -2632,7 +2633,7 @@
             ]
           },
           "boutique": {
-            "count": 43,
+            "count": 44,
             "files": [
               {
                 "declared": "css/categories.css",
@@ -2822,6 +2823,11 @@
               {
                 "declared": "js/render/render-product-card.js",
                 "resolvedPath": "public/boutique/js/render/render-product-card.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "js/session-hint.js",
+                "resolvedPath": "public/boutique/js/session-hint.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -5382,7 +5388,7 @@
             ]
           }
         },
-        "totalFiles": 537,
+        "totalFiles": 538,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 33,
@@ -6434,6 +6440,7 @@
           "consumer": "auth-identity",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
+            "static-code",
             "data-read"
           ]
         },
