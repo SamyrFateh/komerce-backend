@@ -2622,7 +2622,7 @@
       "implementation": {
         "byCategory": {
           "boutique": {
-            "count": 41,
+            "count": 42,
             "files": [
               {
                 "declared": "css/categories.css",
@@ -2782,6 +2782,11 @@
               {
                 "declared": "js/market-hydration.js",
                 "resolvedPath": "public/boutique/js/market-hydration.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "js/modal-option-display.js",
+                "resolvedPath": "public/boutique/js/modal-option-display.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -5347,7 +5352,7 @@
             ]
           }
         },
-        "totalFiles": 532,
+        "totalFiles": 533,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 33,

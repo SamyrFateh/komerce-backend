@@ -22,6 +22,7 @@ import {
   buildModalCartProduct,
   isModalPurchaseReady,
 } from './view-models/modal-cart-product-model.js';
+import { displayAxisLabel } from './modal-option-display.js';
 
 const OPTION_AVAILABLE = 'AVAILABLE';
 const OPTION_OUT_OF_STOCK = 'OUT_OF_STOCK';
@@ -185,7 +186,7 @@ function signalMissingVariantSelection() {
 
   const selected = state.modalSelection?.selected_options || {};
   const actuallyMissing = !Object.prototype.hasOwnProperty.call(selected, axis.key);
-  const label = axis.display_name || axis.key || 'option';
+  const label = displayAxisLabel(axis) || 'option';
   const message = actuallyMissing
     ? `Choisissez « ${label} » pour continuer.`
     : 'Cette combinaison n’est pas disponible. Choisissez une autre option.';

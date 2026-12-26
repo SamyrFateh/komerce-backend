@@ -233,6 +233,11 @@ function _goTo(index, animate = true) {
   _fsTrack.style.transition = animate ? '' : 'none';
   _fsTrack.style.transform = 'translateX(' + (-physicalIndex * 100) + '%)';
   if (_fsCounter) _fsCounter.textContent = (_fsIdx + 1) + '\u202f/\u202f' + count;
+  const caption = _fsTrack.parentNode?.querySelector?.('.k-modal-fullscreen-caption');
+  if (caption) {
+    caption.textContent = state.carouselCaptionsFr?.[_fsIdx] || '';
+    caption.hidden = !caption.textContent;
+  }
   if (ghostStep) {
     _fsGhostPending = true;
     _fsResetTimer = setTimeout(_finishFsGhostStep, 380); // fallback transitionend
@@ -253,6 +258,7 @@ function _ensureFs() {
         '</svg>' +
       '</button>' +
       '<div class="k-modal-fullscreen-counter"></div>' +
+      '<p class="k-modal-fullscreen-caption" hidden></p>' +
       '<div class="k-modal-fullscreen-track"></div>';
     document.body.appendChild(fs);
   }

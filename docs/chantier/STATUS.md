@@ -28,7 +28,7 @@ Total output lines: 292
 - **Statut :** écrans #5904 fusionnée le 26/12 ; serveur #5905.
 - **Serveur (branche `claude/backend-cloisonnement-relais`) :** l'agent relais n'accède plus aux vues centrales `/api/v2/orders`, `/api/v2/ops`, au Kanban global ni aux factures d'un autre relais ; facture inconnue = 404 ; nom de l'agent retiré de la liste publique des relais ; « Paiements en attente » raccordé dans Commerce.
 - **Données manquantes (branche `claude/backoffice-donnees-manquantes`) :** vue Groupe réelle dans Opérations et Finance ; client, montant et date dans Commandes (nom du client seulement avec `client.read`) ; montant des factures ; ancienneté par étape ; taux de retrait. Carte « Étapes suivies » retirée : aucun parcours attendu n'est défini. Les refus CSP de la console restent : ils bloquent les boutons de la maquette d'origine.
-- **Prochaine action :** boutique, lots 4 à 9.
+- **Statut :** #5906 fusionnée le 26/12.
 - **À décider (propriétaire) :** droits `pricing.read` et `finance.read` accordés aux comptes relais et Hub ; retrait de l'ancien back-office `admin-legacy`.
 
 ## Boutique : trouver, charger vite, cartes (audit, lots 1 à 3) — 26/12/2026 (Claude)
@@ -39,7 +39,9 @@ Total output lines: 292
 - **Cartes :** boutons 44 px, nom sur deux lignes, trois colonnes dès 220 px par carte, libellés 12 px, rayons ordinateur centrés, bulle conseiller replacée à chaque rendu.
 - **Preuve locale (technique) :** Chromium, fichiers de la branche et API de staging en lecture seule, KM, CM et CG, de 320 à 1440 px. Pas d'essai sur téléphone réel.
 - **Hors lot :** regroupement des scripts et styles (18 à 20), pagination serveur (21), libellés « Bricol. » et « Perso. » (donnée d'administration).
-- **Statut :** #5902 fusionnée le 26/12, accord du propriétaire. Prochaine action : lots 4 à 9.
+- **Statut :** #5902 fusionnée le 26/12, accord du propriétaire.
+- **Lots 4 et 5 (branche `claude/boutique-lots-4-5`) :** couleurs, tailles et modèles en français et rangés (`js/modal-option-display.js`), liste au-delà de six choix, photo plus haute, fiche utilisable au clavier et annoncée aux lecteurs d'écran ; panier : cibles de 44 px, quantité plafonnée au stock connu, confirmation avant « Vider ».
+- **Prochaine action :** lots 6 à 9.
 
 ## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
 

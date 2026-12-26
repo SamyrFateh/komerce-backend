@@ -81,6 +81,7 @@ export function setupDrawer() {
   if (dom.cartClear && dom.cartClear.dataset.drawerBound !== '1') {
     dom.cartClear.addEventListener('click', () => {
       if (state.cart.length === 0) return;
+      if (!window.confirm('Vider le panier ? Cette action ne peut pas être annulée.')) return;
       clearCart();
       showToast('🗑 Panier vidé');
     });

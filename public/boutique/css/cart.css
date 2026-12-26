@@ -55,7 +55,7 @@ body.cart-open .k-hero { pointer-events: none; }
 
 /* Bouton fermeture compact */
 #k-cart-close {
-  width: 30px; height: 30px;
+  width: 44px; height: 44px;
   border-radius: 50%; border: 1px solid var(--border);
   background: var(--white); color: var(--text-muted);
   display: flex; align-items: center; justify-content: center;
@@ -213,10 +213,10 @@ body.cart-open .k-hero { pointer-events: none; }
 .k-cart-item-price { font-size: 12px; color: var(--text); font-weight: 850; }
 .k-cart-item-old-price { margin-left: 5px; color: var(--item-old-price); font-size: 9px; font-weight: 600; text-decoration: line-through; }
 
-/* Stepper compact pill — grid 26×26×26, hauteur 28px, fond blanc, bordure fine */
+/* Stepper pill — cibles de 44px, fond blanc, bordure fine */
 .k-cart-item-qty {
-  display: grid; grid-template-columns: 26px 26px 26px;
-  align-items: center; height: 28px;
+  display: grid; grid-template-columns: 44px 28px 44px;
+  align-items: center; height: 46px;
   border: 1px solid var(--stepper-border); border-radius: 999px;
   background: var(--white);
   width: fit-content;
@@ -224,13 +224,13 @@ body.cart-open .k-hero { pointer-events: none; }
 .k-qty-ctrl {
   display: grid; place-items: center; height: 100%;
   background: transparent; border: none;
-  font-size: 13px; font-weight: 760; color: var(--text);
+  font-size: 18px; font-weight: 700; color: var(--text);
   cursor: pointer; touch-action: manipulation;
   transition: background .12s;
   border-radius: 999px;
 }
 .k-qty-ctrl:hover { background: var(--sand); }
-.k-qty-ctrl-val { display: grid; place-items: center; height: 100%; font-size: 12px; font-weight: 760; color: var(--text); }
+.k-qty-ctrl-val { display: grid; place-items: center; height: 100%; font-size: 14px; font-weight: 760; color: var(--text); }
 
 /* Zone contrôle (stepper + remove) */
 .k-cart-item-control { display: flex; align-items: center; gap: 4px; }
@@ -240,7 +240,7 @@ body.cart-open .k-hero { pointer-events: none; }
   font-size: 18px; line-height: 1;
   cursor: pointer; border: none; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  width: 28px; height: 28px;
+  width: 44px; height: 44px;
   transition: color .15s;
 }
 .k-cart-item-remove:hover { color: var(--red); }
@@ -264,14 +264,14 @@ body.cart-open .k-hero { pointer-events: none; }
   display: flex; justify-content: space-between; align-items: baseline;
 }
 .k-cart-recap-label { color: var(--text-muted); font-size: 12px; font-weight: 500; }
-.k-cart-recap-val   { font-family: Georgia, serif; font-size: 22px; font-weight: 400; letter-spacing: -.02em; color: var(--text); }
+.k-cart-recap-val   { font-family: inherit; font-size: 22px; font-weight: 400; letter-spacing: -.02em; color: var(--text); }
 .k-cart-recap-free  { color: var(--cta-green); font-weight: 600; font-size: 12px; }
 .k-cart-recap-divider { display: none; }
 /* .k-cart-total-row masquée (doublon) */
 #k-cart-footer .k-cart-total-row { display: none; }
 .k-cart-total-row   { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0 0; }
 .k-cart-total-label { font-size: 15px; color: var(--text); }
-.k-cart-total-val   { font-family: Georgia, serif; font-size: 22px; color: var(--text); }
+.k-cart-total-val   { font-family: inherit; font-size: 22px; color: var(--text); }
 .k-cart-total-conv  { font-size: 12px; color: var(--text-muted); display: block; text-align: right; margin-top: 2px; }
 
 /* CTA transactionnel principal — accent commerce canonique. */
@@ -2424,3 +2424,6 @@ body.k-quote-open { overflow: hidden; }
   .k-quote-total > strong { font-size: 22px; }
   .k-quote-actions button { min-height: 50px; }
 }
+
+/* Actions du panier : 44px au minimum, sur toutes les surfaces du tiroir. */
+#k-cart-drawer .k-cart-footer .kcf-btn { min-height: 44px; }
