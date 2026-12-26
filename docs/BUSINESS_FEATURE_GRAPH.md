@@ -2976,12 +2976,12 @@ Meta Graph monté : oui.
 | local-stock | infrastructure | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | local-stock | logistics | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | local-stock | market | data-read | 1 | **DECLARED_AND_OBSERVED** |
-| logistics | auth | static-code | 16 | **DECLARED_AND_OBSERVED** |
+| logistics | auth | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | logistics | auth-identity | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | logistics | business-rules | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | logistics | catalog | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | logistics | customs | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| logistics | dashboard | static-code | 3 | **DECLARED_AND_OBSERVED** |
+| logistics | dashboard | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | logistics | documents | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | logistics | economic-engine | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | incident-management | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |

@@ -26,7 +26,7 @@ describe('session de remise : réponses serveur seulement, mémoire de page', ()
   test('relecture en échec : compteurs effacés, identifiant en mémoire pour GET seul, restauration depuis le serveur', () => {
     S.prepare('K1'); S.opened('sess-1', [{ reference:'K1', available:2, scanned:1 }]);
     S.suspend(); expect(S.authorized()).toBe(false); expect(S.scanned()).toBe(0);
-    expect(S.id()).toBe('sess-1'); expect(S.view()).toEqual({ref:'K1',authorized:false});
+    expect(S.id()).toBe('sess-1'); expect(S.view()).toEqual({ref:'K1',authorized:false,resume:true});
     S.restore([{reference:'K1',available:2,scanned:2}]); expect(S.authorized()).toBe(true); expect(S.scanned()).toBe(2);
     S.clear(); S.restore([{reference:'K1',available:2,scanned:2}]); expect(S.active()).toBe(false);
   });

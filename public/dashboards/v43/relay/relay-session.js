@@ -10,7 +10,7 @@
   const api = {
     prepare: ref => { S = { ref, authorized: false, id: null, orders: [] }; },
     opened: (id, orders) => { if (S) {
-      S.id = id; S.authorized = true; S.waiting = false; S.orders = Array.isArray(orders) ? orders : [];
+      S.id = id; S.authorized = true; S.waiting = false; S.note = ''; S.orders = Array.isArray(orders) ? orders : [];
       // Le code désigne le client : si l'agent avait ouvert un autre dossier, l'écran suit la commande reconnue par le serveur.
       const refs = S.orders.map(o => o.reference).filter(Boolean); if (refs.length && !refs.includes(S.ref)) S.ref = refs[0];
     } },
@@ -19,12 +19,14 @@
     // Serveur momentanément occupé : la remise reste affichée, aucun geste n'est permis avant la relecture.
     hold: () => { if (S && S.id && S.authorized) S.waiting = true; },
     waiting: () => !!(S && S.waiting),
-    restore: orders => { if (S && S.id && Array.isArray(orders)) { S.orders = orders; S.authorized = true; S.waiting = false; } },
+    // Message utile à l'agent, gardé à l'écran tant que la situation dure (le bandeau passager disparaît en 4 secondes).
+    note: text => { if (S) S.note = text || ''; },
+    restore: orders => { if (S && S.id && Array.isArray(orders)) { S.orders = orders; S.authorized = true; S.waiting = false; S.note = ''; } },
     clear: () => { S = null; },
     id: () => (S && S.id) || null,
     active: () => !!S,
     authorized: () => !!(S && S.authorized && !S.waiting),
-    view: () => (S ? { ref: S.ref, authorized: S.authorized, ...(S.waiting ? { waiting: true } : {}) } : null),
+    view: () => (S ? { ref: S.ref, authorized: S.authorized, ...(S.waiting ? { waiting: true } : {}), ...(S.note ? { note: S.note } : {}), ...(S.id && !S.authorized ? { resume: true } : {}) } : null),
     scanned: () => sum('scanned'),
     total: () => sum('available'),
     refs: () => (S ? (S.authorized ? S.orders.map(o => o.reference) : [S.ref]) : []),

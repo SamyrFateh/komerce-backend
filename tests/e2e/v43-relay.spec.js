@@ -269,7 +269,7 @@ test('22-23 remise V35 par les boutons de la maquette : préparer (sans écritur
   await expect(page.locator('#pickupCode')).toBeVisible(); expect(writes).toEqual([]);
   await page.locator('#pickupCode').fill('ABCD2345');
   await page.locator('[data-do="pickup-auth"]').click();
-  await expect(page.locator('#toast')).toHaveText('PICKUP_SESSION_UNKNOWN · Refusé par le serveur (404).');
+  await expect(page.locator('#toast')).toHaveText('Code inconnu dans ce relais. Vérifiez-le avec le client ; après 5 erreurs, la remise se bloque.');
   await expect(page.locator('#pickupCode')).toHaveValue('ABCD2345');
   await page.locator('[data-do="pickup-auth"]').dblclick();
   await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
