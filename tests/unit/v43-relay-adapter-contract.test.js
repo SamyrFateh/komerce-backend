@@ -128,10 +128,11 @@ describe('adaptateur relais : session = autorité, lectures seules, Non disponib
       if (u.includes('session/capabilities')) return caps('market_operator', { relay: null, markets: [{ market_code: 'KM', capabilities: ['operations.read', 'finance.read'] }] });
       if (u.startsWith('/api/relay/orders?')) return { orders: [order()] };
       if (u.includes('cash-custody')) { const e = new Error('403'); e.status = 403; throw e; }
-      if (u.startsWith('/api/relay/orders/')) return { items: [{ produit: 'Robe', quantity: 2 }] };
+      if (u.startsWith('/api/relay/orders/details?ids=')) return { details: { [order().id]: { items: [{ produit: 'Robe', quantity: 2 }] } } };
       return {};
     });
     expect(calls.every(u => u.startsWith('/api/'))).toBe(true);
+    expect(calls.filter(u => u.startsWith('/api/relay/orders/'))).toHaveLength(1);
     expect(calls).toContain('/api/market-delegation/markets/KM/cash-custody');
     expect(calls).not.toContain('/api/cash/collections');
     expect(calls).not.toContain('/api/cash/deposits');
