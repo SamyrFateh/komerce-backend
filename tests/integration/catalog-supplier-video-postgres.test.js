@@ -70,6 +70,28 @@ if (!process.env.DATABASE_URL) {
     expect(detail.media.map((m) => m.url)).toEqual(['https://ae01.alicdn.com/photo.jpg']);
   });
 
+  test('lien de démonstration : montré seulement sans vidéo validée, retirable, gardé par la fiche éditoriale', async () => {
+    const { getProductDetail } = require('../../services/catalog-product-detail');
+    const { setDemonstration } = require('../../services/catalog-demonstration');
+    const id = await product(); const url = 'https://www.youtube.com/watch?v=abc';
+    const set = (patch) => setDemonstration(db, { productId: id, url, confirmed: true, reviewerId, ...patch });
+    await q("INSERT INTO catalog_media(product_id, url, display_order) VALUES ($1, 'https://ae01.alicdn.com/photo.jpg', 0)", [id]);
+    expect(await getProductDetail(db, id)).not.toHaveProperty('demonstration_url');
+    expect((await set({ url: null })).status).toBe(200); // rien à retirer : sans effet
+    expect(await set()).toMatchObject({ code: 'DEMONSTRATION_RECORDED' });
+    await q("UPDATE product_content_profile SET short_description='Courte', source='MANUAL' WHERE product_id=$1", [id]);
+    await promoteVideo(db, id, clip());
+    expect((await getProductDetail(db, id)).demonstration_url).toBe(url); // vidéo à valider : le lien reste
+    await decide(id);
+    const detail = await getProductDetail(db, id);
+    expect(detail.video.url).toBe(clip().url); expect(detail).not.toHaveProperty('demonstration_url');
+    await set({ url: null });
+    expect((await q('SELECT short_description, demonstration_url, demonstration_confirmed_by FROM product_content_profile WHERE product_id=$1', [id])).rows[0])
+      .toEqual({ short_description: 'Courte', demonstration_url: null, demonstration_confirmed_by: null });
+    expect((await set({ productId: crypto.randomUUID() })).status).toBe(404);
+    await expect(q("UPDATE product_content_profile SET demonstration_url='https://x.test' WHERE product_id=$1", [id])).rejects.toThrow(/demonstration_check/);
+  });
+
   test('la base refuse une vidéo active comme image, ou validée sans personne', async () => {
     const id = await product(); await promoteVideo(db, id, clip());
     await expect(q('UPDATE catalog_media SET is_active=TRUE WHERE product_id=$1', [id])).rejects.toThrow(/catalog_media_video_check/);

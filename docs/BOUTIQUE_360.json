@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T19:07:24.704Z",
+  "generatedAt": "2026-12-26T19:32:59.264Z",
   "summary": {
     "modules": 114,
     "withHeader": 114,
@@ -1179,6 +1179,7 @@
         "modal-selection-model",
         "b-modal-product",
         "b-modal-image-ux",
+        "b-modal-video",
         "b-modal-buybox-shared",
         "delivery-mode-model",
         "b-cart-core",
@@ -1297,6 +1298,7 @@
         "modal-selection-model",
         "b-modal-product",
         "b-modal-image-ux",
+        "b-modal-video",
         "b-modal-buybox-shared",
         "delivery-mode-model",
         "b-modal-product-fields",
@@ -1577,7 +1579,9 @@
         "b-bus.js"
       ],
       "usedBy": [
-        "b-modal-product.js"
+        "b-modal-product.js",
+        "b-modal-mobile-product.js",
+        "b-modal-desktop-product.js"
       ],
       "emits": [],
       "listens": [

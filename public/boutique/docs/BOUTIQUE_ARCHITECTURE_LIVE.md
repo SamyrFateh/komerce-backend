@@ -38,7 +38,7 @@
 | `modal-cart-sku-guard.css` | 20 | components.css |
 | `modal-desktop-density.css` | 50 | components.css |
 | `modal-enriched-content.css` | 223 | components.css |
-| `modal-media.css` | 495 | components.css |
+| `modal-media.css` | 500 | components.css |
 | `modal-mobile-canonical.css` | 1008 | components.css |
 | `modal-mobile-suggestion-actions.css` | 68 | components.css |
 | `modal-product.css` | 1529 | components.css |
@@ -70,8 +70,8 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=302
  2. /boutique/css/dist/critical-home.css?v=10
- 3. /boutique/css/dist/components.css?v=734
- 4. /boutique/css/dist/components.css?v=734
+ 3. /boutique/css/dist/components.css?v=735
+ 4. /boutique/css/dist/components.css?v=735
  5. /boutique/css/dist/desktop.css?v=165
 ```
 

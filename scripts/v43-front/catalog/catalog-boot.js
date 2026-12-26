@@ -64,7 +64,7 @@
       // One explicit POST. Even on a lost response, verify the exact resulting
       // dossier and never repeat the write automatically.
       let acknowledgement=false,receipt=null;
-      try{const r=await fetch(endpoint+url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(multipart?{}:{'Content-Type':'application/json'})},body:multipart?body:JSON.stringify(body)});const result=await r.json();acknowledgement=r.ok&&(visual?['VISUAL_FR_REVIEW_RECORDED','VIDEO_REVIEW_RECORDED'].includes(result.code):result.ok===true);if(acknowledgement)receipt=visual?result:result.result;}
+      try{const r=await fetch(endpoint+url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(multipart?{}:{'Content-Type':'application/json'})},body:multipart?body:JSON.stringify(body)});const result=await r.json();acknowledgement=r.ok&&(visual?['VISUAL_FR_REVIEW_RECORDED','VIDEO_REVIEW_RECORDED','DEMONSTRATION_RECORDED','DEMONSTRATION_REMOVED'].includes(result.code):result.ok===true);if(acknowledgement)receipt=visual?result:result.result;}
       catch{/* readback below */}
       let after;
       try{after=await read();}catch{uncertain=true;throw Error('Résultat inconnu : aucun rejeu automatique');}
@@ -179,6 +179,19 @@
       });
       if(clip.state!=='APPROVED')btn(section,'Valider la vidéo',decide('APPROVED'));
       if(clip.state!=='REJECTED')btn(section,'Refuser la vidéo',decide('REJECTED'));
+    }
+    const link=product.editorial?.demonstration_url||'';
+    if(uuid.test(product.media?.product_id||'')&&(link||clip?.state!=='APPROVED')){
+      const section=add(slot,'details');add(section,'summary','Lien de démonstration · '+(link?'en place':'aucun'));
+      add(section,'p',clip?.state==='APPROVED'?'La vidéo du fournisseur est validée : le client voit la vidéo, pas ce lien.':'Seulement si le produit a besoin d’être expliqué. Le client voit « Voir la démonstration du produit ».');
+      const address=field(section,'Adresse de la démonstration (https)',link,2000);
+      const l=add(section,'label','J’ai ouvert ce lien : il montre ce type de produit, sans prix ni autre vendeur.');const check=add(l,'input');check.type='checkbox';
+      const save=url=>void run(async()=>{
+        if(url!==null&&(!/^https:\/\//i.test(url)||!check.checked))throw Error('Adresse https et confirmation requises');
+        await write('/'+encodeURIComponent(product.media.product_id)+'/demonstration',{url,confirmed:check.checked},(d,r)=>(r?.code==='DEMONSTRATION_RECORDED'||r?.code==='DEMONSTRATION_REMOVED')&&(d.editorial?.demonstration_url||null)===(r.demonstration_url||null),{endpoint:'/api/admin/catalog/approval-queue',visual:true});
+      });
+      btn(section,'Enregistrer le lien',()=>save(address.value.trim()));
+      if(link)btn(section,'Retirer le lien',()=>save(null));
     }
     if(uuid.test(product.media?.product_id||'')){
       const reviewable=media.filter(m=>uuid.test(m.media_id||'')&&m.source_media_id&&m.url&&m.option_values!==null);

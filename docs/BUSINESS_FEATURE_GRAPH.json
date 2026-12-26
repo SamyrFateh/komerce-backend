@@ -2490,6 +2490,13 @@
       {
         "feature": "catalog",
         "category": "services",
+        "declared": "services/catalog-demonstration.js",
+        "resolvedPath": "services/catalog-demonstration.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
         "declared": "services/catalog-visual-fr-human-review-write.js",
         "resolvedPath": "services/catalog-visual-fr-human-review-write.js",
         "status": "resolved-in-technical-graph"
@@ -4732,6 +4739,13 @@
         "category": "tests",
         "declared": "tests/unit/catalog-supplier-video-route.test.js",
         "resolvedPath": "tests/unit/catalog-supplier-video-route.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/catalog-demonstration-route.test.js",
+        "resolvedPath": "tests/unit/catalog-demonstration-route.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -44854,12 +44868,20 @@
                 "targetFile": "public/boutique/js/b-modal-image-ux.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-modal-mobile-product.js",
+                "targetFile": "public/boutique/js/b-modal-video.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-modal-desktop-product.js",
                 "targetFile": "public/boutique/js/b-modal-product.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-modal-desktop-product.js",
                 "targetFile": "public/boutique/js/b-modal-image-ux.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-modal-desktop-product.js",
+                "targetFile": "public/boutique/js/b-modal-video.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-subcat.js",
@@ -62602,7 +62624,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2873
+        "filesObserved": 2875
       },
       "boutique": {
         "filesObserved": 229,
@@ -67353,8 +67375,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 796,
-        "technicalNodesOwned": 796,
+        "technicalNodesTotal": 797,
+        "technicalNodesOwned": 797,
         "technicalOrphans": 0
       },
       "dash": {

@@ -10,6 +10,12 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Multimédia, étape 4 : lien de démonstration — 26/12/2026 (Opus)
+
+- **Étape 3 (#5946) :** fusionnée, rejouée sur staging avec une vidéo d'essai. Reste une vraie vidéo AliExpress, après validation par le propriétaire.
+- **Étape 4 :** lien https choisi et confirmé à la main dans le dossier Catalogue, retirable. Le client voit « Voir la démonstration du produit ↗ » dans les détails, seulement sans vidéo validée. Aucun import ne l'écrit. Migration 514, additive.
+- **Périmètre :** Catalogue et `public/boutique`. Responsable : Opus. Prochaine action : mesurer les médias CJ (nouvelle lecture seule à autoriser), puis vidéo manuelle des fournisseurs locaux.
+
 ## Multimédia, étape 3 : la vidéo dans la fiche — 26/12/2026 (Opus)
 
 - **Fait :** #5944 (fond unique) et #5943 (vidéos fournisseur, étape 2) fusionnées ; fond contrôlé sur staging, CSP vidéo active.

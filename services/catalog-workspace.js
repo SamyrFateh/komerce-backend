@@ -578,7 +578,7 @@ function publicProductDossier(facts, product, marketHandoff = null, details = {}
         : (Number(row.active_supplier_skus) > 0 &&
           Number(row.active_supplier_skus) === Number(row.complete_supplier_skus)),
     },
-    editorial: { short_description: details.shortDescription || null },
+    editorial: { short_description: details.shortDescription || null, demonstration_url: details.demonstrationUrl || null },
     media: {
       // UUIDs exposed only through the authenticated Catalogue + Sourcing dossier.
       product_id: row.has_sourcing_candidate === true ? product.id : null,
@@ -690,7 +690,7 @@ async function getProductDossier(productRef) {
                    ORDER BY display_order ASC, variant_type ASC, variant_value ASC LIMIT 51`, [product.id]),
     facts.row.has_sourcing_candidate === true
       ? inspectCatalogVisualFrEvidence(db, product.id) : Promise.resolve(null),
-    db.query('SELECT short_description FROM product_content_profile WHERE product_id=$1', [product.id]),
+    db.query('SELECT short_description, demonstration_url FROM product_content_profile WHERE product_id=$1', [product.id]),
     db.query(`SELECT id, is_active, stock FROM product_skus
                WHERE product_id=$1 AND variant_combo IS NULL LIMIT 1`, [product.id]),
     videoForReview(db, product.id),
@@ -701,6 +701,7 @@ async function getProductDossier(productRef) {
     variants: variantResult.rows,
     visual,
     shortDescription: profile.rows[0]?.short_description,
+    demonstrationUrl: profile.rows[0]?.demonstration_url,
     defaultSku: defaultSkuResult.rows[0]
       ? { state: defaultSkuResult.rows[0].is_active ? 'active' : 'inactive',
           stock: Number(defaultSkuResult.rows[0].stock) }

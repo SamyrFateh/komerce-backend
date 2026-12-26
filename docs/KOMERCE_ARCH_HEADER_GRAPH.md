@@ -6,15 +6,15 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 911
+- Scanned code files: 912
 - Files with full headers: 827
-- Files with lite headers: 84
-- Files with any headers: 911
+- Files with lite headers: 85
+- Files with any headers: 912
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2579
-- Edges: 12463
+- Graph nodes: 2580
+- Edges: 12470
 - DB tables: 291
 - Doctrines: 929
 - Impact areas: 219
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 148
+- catalog: 149
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 146
 - route-manifest: 1
 - schema: 1
-- service: 566
+- service: 567
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -828,6 +828,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/taxonomy-no-hardcode.test.js -> owner public/boutique/js/b-catalog.js (catalog-taxonomy-no-hardcode-test)
 - public/boutique/js/view-models/product-card-model.js -> owner public/boutique/js/b-catalog.js (catalog-product-card-model)
 - public/boutique/js/view-models/product-card-view-model.js -> owner public/boutique/js/b-catalog.js (catalog-product-card-view-model)
+- services/catalog-demonstration.js -> owner catalog (catalog-demonstration)
 - services/catalog-media-visual-fr-proof.js -> owner catalog (catalog-media-visual-fr-proof)
 - services/catalog-qualified-supplier-offer.js -> owner backend-core (catalog-qualified-supplier-offer)
 - services/catalog-refinery-combined-proof.js -> owner catalog (catalog-refinery-combined-proof)
@@ -1160,6 +1161,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - order_comments: 3 écrivains directs — routes/hub-dashboard.js, routes/relay-dashboard.js, services/operations-workspace.js
 - otp_codes: 3 écrivains directs — routes/auth-step-up-otp.js, routes/otp.js, services/g6-staging-buyer-identity-guard.js
 - price_history: 3 écrivains directs — services/economic-price-audit-service.js, services/pricing-apply.js, services/pricing-strategy-service.js
+- product_content_profile: 3 écrivains directs — services/catalog-demonstration.js, services/catalog-product-mutation-service.js, services/catalog-promotion.js
 - relais: 3 écrivains directs — routes/admin/system.js, services/relais-mutation-service.js, services/routing.js
 - revoked_tokens: 3 écrivains directs — bootstrap/crons.js, routes/auth.js, services/scanner-token-revocation-service.js
 - sms_log: 3 écrivains directs — routes/admin/delete-order-cascade.js, routes/admin/system.js, routes/admin/users.js
@@ -1169,7 +1171,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - supplier_execution_payment_proofs: 3 écrivains directs — services/supplier-payment-proof-persistence.js, services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-supplier-payment-runtime.js
 - suppliers: 3 écrivains directs — routes/purchasing.js, services/purchasing-admin-service.js, services/suppliers/central-hub-supplier.js
 - wallet_consumptions: 3 écrivains directs — routes/admin/system.js, routes/wallet.js, services/wallet-service.js
-- wallet_credit_lots: 3 écrivains directs — routes/admin/system.js, routes/wallet.js, services/wallet-service.js
 
 ## DB Write / Write-Via Overlap Warnings
 
