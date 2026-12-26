@@ -13,15 +13,15 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 911,
+    "scannedCodeFiles": 912,
     "filesWithFullHeaders": 827,
-    "filesWithLiteHeaders": 84,
-    "filesWithAnyHeaders": 911,
+    "filesWithLiteHeaders": 85,
+    "filesWithAnyHeaders": 912,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2579,
-    "edges": 12463,
+    "graphNodes": 2580,
+    "edges": 12470,
     "dbTables": 291,
     "doctrines": 929,
     "impactAreas": 219,
@@ -33,7 +33,7 @@
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 148,
+    "catalog": 149,
     "notification": 22,
     "auth": 15,
     "market-delegation": 49,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 146,
     "entrypoint": 1,
-    "service": 566,
+    "service": 567,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -132,7 +132,7 @@
     "critical": 134,
     "medium": 165,
     "high": 515,
-    "low": 95,
+    "low": 96,
     "unknown": 2
   },
   "nodes": [
@@ -3734,7 +3734,9 @@
         "b-bus.js"
       ],
       "usedBy": [
-        "b-modal-product.js"
+        "b-modal-product.js",
+        "b-modal-mobile-product.js",
+        "b-modal-desktop-product.js"
       ],
       "dbRead": [],
       "dbWrite": [],
@@ -15782,6 +15784,36 @@
         "admin-dashboard"
       ],
       "version": "2026-09"
+    },
+    {
+      "id": "services/catalog-demonstration.js",
+      "file": "services/catalog-demonstration.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "catalog-demonstration",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "catalog",
+      "purpose": "Lien externe de démonstration d'un produit : posé ou retiré par une personne, jamais par un import.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [
+        "products"
+      ],
+      "dbWrite": [
+        "product_content_profile"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "catalog",
+        "boutique"
+      ],
+      "version": null
     },
     {
       "id": "services/catalog-eligibility.js",
@@ -46002,6 +46034,11 @@
       "table": "import_runtime_runs"
     },
     {
+      "id": "db:product_content_profile",
+      "type": "db-table",
+      "table": "product_content_profile"
+    },
+    {
       "id": "db:catalog_exclusions",
       "type": "db-table",
       "table": "catalog_exclusions"
@@ -46055,11 +46092,6 @@
       "id": "db:product_attributes",
       "type": "db-table",
       "table": "product_attributes"
-    },
-    {
-      "id": "db:product_content_profile",
-      "type": "db-table",
-      "table": "product_content_profile"
     },
     {
       "id": "db:product_content_sections",
@@ -59175,6 +59207,18 @@
       "to": "public/boutique/js/b-modal-video.js",
       "type": "uses",
       "label": "b-modal-product.js"
+    },
+    {
+      "from": "public/boutique/js/b-modal-mobile-product.js",
+      "to": "public/boutique/js/b-modal-video.js",
+      "type": "uses",
+      "label": "b-modal-mobile-product.js"
+    },
+    {
+      "from": "public/boutique/js/b-modal-desktop-product.js",
+      "to": "public/boutique/js/b-modal-video.js",
+      "type": "uses",
+      "label": "b-modal-desktop-product.js"
     },
     {
       "from": "public/boutique/js/b-modal-video.js",
@@ -79032,6 +79076,36 @@
       "to": "impact:admin-dashboard",
       "type": "impact",
       "label": "admin-dashboard"
+    },
+    {
+      "from": "services/catalog-demonstration.js",
+      "to": "feature:catalog",
+      "type": "owned-by",
+      "label": "catalog"
+    },
+    {
+      "from": "services/catalog-demonstration.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/catalog-demonstration.js",
+      "to": "db:product_content_profile",
+      "type": "db-write",
+      "label": "product_content_profile"
+    },
+    {
+      "from": "services/catalog-demonstration.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/catalog-demonstration.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
     },
     {
       "from": "services/catalog-eligibility.js",
@@ -132323,6 +132397,7 @@
         "public/boutique/js/b-modal-product-detail-bootstrap.js",
         "public/boutique/js/b-modal-product-fields.js",
         "public/boutique/js/b-modal-product.js",
+        "public/boutique/js/b-modal-video.js",
         "public/boutique/js/b-scroll-owner.js",
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-utils.js",
@@ -132450,6 +132525,7 @@
         "public/boutique/js/b-modal-product-detail-bootstrap.js",
         "public/boutique/js/b-modal-product-fields.js",
         "public/boutique/js/b-modal-product.js",
+        "public/boutique/js/b-modal-video.js",
         "public/boutique/js/b-scroll-owner.js",
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-utils.js",
@@ -132718,7 +132794,9 @@
         "public/boutique/js/b-bus.js"
       ],
       "directUsedBy": [
-        "public/boutique/js/b-modal-product.js"
+        "public/boutique/js/b-modal-product.js",
+        "public/boutique/js/b-modal-mobile-product.js",
+        "public/boutique/js/b-modal-desktop-product.js"
       ],
       "ownedFiles": [],
       "dbRead": [],
@@ -132738,6 +132816,8 @@
         "impact:media-carousel",
         "impact:product-modal",
         "public/boutique/js/b-bus.js",
+        "public/boutique/js/b-modal-desktop-product.js",
+        "public/boutique/js/b-modal-mobile-product.js",
         "public/boutique/js/b-modal-product.js"
       ]
     },
@@ -145483,6 +145563,36 @@
         "impact:pricing",
         "impact:sourcing",
         "services/catalog-workspace.js"
+      ]
+    },
+    "services/catalog-demonstration.js": {
+      "role": "catalog-demonstration",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "feature:catalog",
+      "purpose": "Lien externe de démonstration d'un produit : posé ou retiré par une personne, jamais par un import.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [
+        "products"
+      ],
+      "dbWrite": [
+        "product_content_profile"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "catalog",
+        "boutique"
+      ],
+      "mustCheck": [
+        "db:product_content_profile",
+        "db:products",
+        "feature:catalog",
+        "impact:boutique",
+        "impact:catalog"
       ]
     },
     "services/catalog-eligibility.js": {
@@ -176906,6 +177016,15 @@
       ]
     },
     {
+      "table": "product_content_profile",
+      "writerCount": 3,
+      "writers": [
+        "services/catalog-demonstration.js",
+        "services/catalog-product-mutation-service.js",
+        "services/catalog-promotion.js"
+      ]
+    },
+    {
       "table": "relais",
       "writerCount": 3,
       "writers": [
@@ -177273,14 +177392,6 @@
       "writers": [
         "routes/parcels.js",
         "routes/tracking.js"
-      ]
-    },
-    {
-      "table": "product_content_profile",
-      "writerCount": 2,
-      "writers": [
-        "services/catalog-product-mutation-service.js",
-        "services/catalog-promotion.js"
       ]
     },
     {

@@ -3823,7 +3823,7 @@
             ]
           },
           "services": {
-            "count": 90,
+            "count": 91,
             "files": [
               {
                 "declared": "services/boutique-taxonomy-admin.js",
@@ -3858,6 +3858,11 @@
               {
                 "declared": "services/catalog-commercial-assortment.js",
                 "resolvedPath": "services/catalog-commercial-assortment.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/catalog-demonstration.js",
+                "resolvedPath": "services/catalog-demonstration.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -4278,7 +4283,7 @@
             ]
           },
           "tests": {
-            "count": 222,
+            "count": 223,
             "files": [
               {
                 "declared": "tests/e2e-api/products.kmf-numeric.e2e.test.js",
@@ -4603,6 +4608,11 @@
               {
                 "declared": "tests/unit/catalog-commercial-assortment.test.js",
                 "resolvedPath": "tests/unit/catalog-commercial-assortment.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/catalog-demonstration-route.test.js",
+                "resolvedPath": "tests/unit/catalog-demonstration-route.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -5413,7 +5423,7 @@
             ]
           }
         },
-        "totalFiles": 543,
+        "totalFiles": 545,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 33,
