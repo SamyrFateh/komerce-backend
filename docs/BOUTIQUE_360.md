@@ -1,12 +1,12 @@
 # Boutique 360 — carte d'architecture front (générée)
 
 > ⚠️ Généré par `scripts/gen-boutique-360.js`. Ne pas éditer à la main.
-> Régénéré le 2026-12-25T23:53:30.331Z.
+> Régénéré le 2026-12-26T02:08:16.312Z.
 > Couplage par **bus d'événements**. Couture backend par **endpoints → contrat OpenAPI**.
 
 ## Synthèse
 
-- Modules JS : **109** (109 headés) · Événements bus : **27** · Bundles CSS : **7**
+- Modules JS : **110** (110 headés) · Événements bus : **27** · Bundles CSS : **7**
 - Endpoints appelés : **72** — 🔴 0 hors contrat · ⚪ 49 non prouvés · 🔵 27 dynamiques
 - Santé bus : 0 émission(s) orpheline(s), 0 écouteur(s) orphelin(s), 0 non déclaré(s)
 

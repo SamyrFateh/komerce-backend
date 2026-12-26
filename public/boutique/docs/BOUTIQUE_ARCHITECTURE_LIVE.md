@@ -15,7 +15,7 @@
 | Fichier | Lignes | Bundle(s) |
 |---|---:|---|
 | `boutique-desktop.css` | 1320 | desktop.css |
-| `cart.css` | 2427 | components.css |
+| `cart.css` | 2430 | components.css |
 | `categories.css` | 989 | components.css |
 | `category-cutout-navigation.css` | 512 | components.css |
 | `category-cutout-navigation-desktop.css` | 653 | desktop.css |
@@ -38,17 +38,17 @@
 | `modal-cart-sku-guard.css` | 20 | components.css |
 | `modal-desktop-density.css` | 50 | components.css |
 | `modal-enriched-content.css` | 223 | components.css |
-| `modal-media.css` | 450 | components.css |
+| `modal-media.css` | 465 | components.css |
 | `modal-mobile-canonical.css` | 897 | components.css |
 | `modal-mobile-suggestion-actions.css` | 68 | components.css |
-| `modal-product.css` | 1510 | components.css |
+| `modal-product.css` | 1527 | components.css |
 | `modal-product-lot4-hybrid.css` | 656 | components.css |
 | `modal-product-polish.css` | 454 | components.css |
 | `modal-shell.css` | 1626 | components.css |
 | `modal-suggestion-card-polish.css` | 26 | components.css |
 | `modal-suggestion-filter.css` | 22 | components.css |
 | `notifications.css` | 71 | components.css |
-| `on-demand.css` | 65 | components.css |
+| `on-demand.css` | 67 | components.css |
 | `paypal.css` | 102 | components.css |
 | `product-image-loading.css` | 64 | components.css |
 | `products.css` | 1038 | components.css |
@@ -70,9 +70,9 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=290
  2. /boutique/css/dist/critical-home.css?v=7
- 3. /boutique/css/dist/components.css?v=699
- 4. /boutique/css/dist/components.css?v=699
- 5. /boutique/css/dist/desktop.css?v=161
+ 3. /boutique/css/dist/components.css?v=703
+ 4. /boutique/css/dist/components.css?v=703
+ 5. /boutique/css/dist/desktop.css?v=162
 ```
 
 ## 3. Cartographie des sélecteurs critiques
