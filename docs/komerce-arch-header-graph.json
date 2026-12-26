@@ -578,7 +578,7 @@
       "purpose": null,
       "inputs": [
         "public/boutique/index.html",
-        "public/boutique/build/manifest.json"
+        "public/boutique/build/dist/manifest.json"
       ],
       "outputs": [
         "page de la boutique pointant vers les fichiers regroupés"
