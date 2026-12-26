@@ -12458,7 +12458,11 @@ CREATE TABLE public.product_content_profile (
     reviewed boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    demonstration_url text,
+    demonstration_confirmed_by text,
+    demonstration_confirmed_at timestamp with time zone,
     CONSTRAINT product_content_profile_brand_len CHECK (((brand IS NULL) OR (char_length(brand) <= 200))),
+    CONSTRAINT product_content_profile_demonstration_check CHECK ((((demonstration_url IS NULL) AND (demonstration_confirmed_by IS NULL) AND (demonstration_confirmed_at IS NULL)) OR ((demonstration_url ~ '^https://'::text) AND (demonstration_confirmed_by IS NOT NULL) AND (demonstration_confirmed_at IS NOT NULL)))),
     CONSTRAINT product_content_profile_short_desc_len CHECK (((short_description IS NULL) OR (char_length(short_description) <= 500))),
     CONSTRAINT product_content_profile_source_check CHECK (((source)::text = ANY ((ARRAY['SUPPLIER'::character varying, 'AI_ENRICHED'::character varying, 'MANUAL'::character varying])::text[])))
 );
