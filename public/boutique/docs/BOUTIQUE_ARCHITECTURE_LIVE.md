@@ -50,7 +50,7 @@
 | `notifications.css` | 71 | components.css |
 | `on-demand.css` | 67 | components.css |
 | `paypal.css` | 102 | components.css |
-| `product-image-loading.css` | 64 | components.css |
+| `product-image-loading.css` | 97 | components.css |
 | `products.css` | 1079 | components.css |
 | `reset.css` | 85 | base.css |
 | `responsive-desktop-matrix.css` | 145 | desktop.css |
@@ -68,11 +68,11 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=299
- 2. /boutique/css/dist/critical-home.css?v=8
- 3. /boutique/css/dist/components.css?v=724
- 4. /boutique/css/dist/components.css?v=724
- 5. /boutique/css/dist/desktop.css?v=163
+ 1. /boutique/css/dist/base.css?v=302
+ 2. /boutique/css/dist/critical-home.css?v=9
+ 3. /boutique/css/dist/components.css?v=729
+ 4. /boutique/css/dist/components.css?v=729
+ 5. /boutique/css/dist/desktop.css?v=165
 ```
 
 ## 3. Cartographie des sélecteurs critiques
