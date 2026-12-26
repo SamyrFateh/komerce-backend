@@ -25,6 +25,7 @@ import { bus }           from './b-bus.js';
 import { state, dom, $, $$, scroll }  from './b-store.js';
 import { fmt, sanitize, genIdempotencyKey, apiGet, apiPost, optimizeImgUrl } from './b-utils.js';
 import { fmtMarketAmount, fmtLocalProductPrice, fmtLocalLinesTotal } from './b-market-price-format.js';
+import { displayCombo } from './modal-option-display.js';
 import { showToast, saveCart } from './b-cart-core.js';
 import { renderPayPalButton, ensurePayPalSDK } from './b-paypal.js'; // Migration 079
 import { getMobileMoneyAvailabilityForRelay, checkoutModeAvailable, initiateMobileMoneyPayment, waitForMobileMoneyPayment } from './b-mobile-money.js'; // Migration 169
@@ -1878,16 +1879,8 @@ function _buildRecapItemsBlock(
 
     const info = document.createElement('span');
     info.className = 'ck-recap-item-info';
-    const variantCombo = it.variant_combo
-      && typeof it.variant_combo === 'object'
-      && !Array.isArray(it.variant_combo)
-      ? Object.entries(it.variant_combo)
-      : [];
     // Traduction de présentation uniquement ; variant_combo reste canonique.
-    const axisLabels = { cj_color: 'Couleur', color: 'Couleur', couleur: 'Couleur', cj_size: 'Taille', size: 'Taille', taille: 'Taille' };
-    const variantText = variantCombo.length
-      ? variantCombo.map(([axis, value]) => (axisLabels[String(axis).toLowerCase()] || axis) + ' : ' + String(value)).join(' · ')
-      : (it.variant_label || product.variant_label || '');
+    const variantText = displayCombo(it.variant_combo) || (it.variant_label || product.variant_label || '');
     info.innerHTML =
       '<span class="ck-recap-item-name">' + sanitize(product.name || '') + '</span>'
       + (variantText

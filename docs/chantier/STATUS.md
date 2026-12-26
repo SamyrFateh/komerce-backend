@@ -436,7 +436,8 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 **Les 46 scénarios, marché KM seul (décision propriétaire du 26/12), soit 44 sans M04 et M05 :**
 - **Prouvés à l'écran, en local :** M01, M02, M03, M06, N01, N02, N03, N04, N06, N07, N08, N09, N11, N12, N17, N18, N19, N20, N21, N23, N24, N25, N26, N27, N28, N29, N32, N35, N37, N39. N30 partiel : Commande 360° et relais ; les tableaux de bord excluent les commandes de test.
 - **Prouvés à l'écran, sur staging :** N14, N15, N16 (recette Hub 48/48), N22 (ancien passage, deux relais KM).
-- **Restants :** N05 et N33 (produit à tailles, staging), N13 et N40 (la garde du mode recette local refuse tout écart), N34 et N36 (à confirmer), N10, N31, N38 (sans écran : preuves serveur).
+- **N05 et N33 :** vus sur la boutique staging (KPR-000165) : bouton bloqué sans taille, deux tailles sur deux lignes ; l'achat lui-même est prouvé côté serveur (`g6-checkout`).
+- **Prouvés côté serveur seulement :** N13 et N40 (la garde de recette refuse tout écart à l'écran), N10, N31, N34, N36, N38.
 - **Limites :** N21 joué avec un relais d'un autre pays ; N19 et N20 lus au relais, pas au transport ; en local, un achat de deux pièces ne peut pas être confirmé (garde : une pièce).
-- **Défauts trouvés et corrigés :** la marchandise d'une commande annulée et remboursée partait au client et bloquait la réception de toute la KomBox (désormais bac jaune au tri, refus à la fermeture) ; un article « disponible maintenant » passait en import sans prévenir (désormais `availability_changed`, seconde confirmation) ; un relais ne pouvait pas déclarer une KomBox vide.
+- **Défauts trouvés et corrigés :** la marchandise d'une commande annulée et remboursée partait au client et bloquait la réception de toute la KomBox (désormais bac jaune au tri, refus à la fermeture) ; un article « disponible maintenant » passait en import sans prévenir (désormais `availability_changed`, seconde confirmation) ; un relais ne pouvait pas déclarer une KomBox vide ; le panier affichait « cj_color : Green ».
 
