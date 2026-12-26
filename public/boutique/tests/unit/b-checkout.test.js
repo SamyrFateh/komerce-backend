@@ -139,6 +139,7 @@ jest.mock('../../js/b-utils.js', () => ({
   fmt: jest.fn((n) => String(n) + ' KMF'),
   sanitize: jest.fn((s) => s),
   genIdempotencyKey: jest.fn(() => 'idem-key-1'),
+  optimizeImgUrl: jest.fn((u) => u),
   apiGet: jest.fn(),
   apiPost: jest.fn(),
 }));
@@ -1343,7 +1344,7 @@ describe('b-checkout', () => {
   describe('checkout premium — projection sans modification métier', () => {
     it('montre un sous-total indicatif et des variantes lisibles', async () => {
       state.cart = [{
-        product: { id: 1, name: 'Chemise', price_kmf: 8990 },
+        product: { id: 1, name: 'Chemise', price_kmf: 8990, image_url: 'https://res.cloudinary.com/demo/chemise.jpg' },
         qty: 2,
         variant_combo: { cj_color: 'Red', cj_size: '3XL' },
       }];
@@ -1351,6 +1352,10 @@ describe('b-checkout', () => {
       expect(document.getElementById('ck-recap-subtotal-value').textContent).toContain('17980');
       const variant = dom.orderBody.querySelector('.ck-recap-item-variant').textContent;
       expect(variant).toContain('Couleur : Rouge');
+      const photo = dom.orderBody.querySelector('img.ck-recap-item-img');
+      photo.dispatchEvent(new Event('error'));
+      expect(photo.hasAttribute('src')).toBe(false);
+      expect(photo.classList.contains('ck-recap-item-img--empty')).toBe(true);
       expect(variant).toContain('Taille : 3XL');
       expect(variant).not.toContain('cj_');
     });
