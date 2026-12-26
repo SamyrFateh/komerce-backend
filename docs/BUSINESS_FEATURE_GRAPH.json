@@ -13564,6 +13564,13 @@
       {
         "feature": "infrastructure",
         "category": "scripts",
+        "declared": "scripts/recette/v44-commande-complete-staging-chromium.js",
+        "resolvedPath": "scripts/recette/v44-commande-complete-staging-chromium.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
         "declared": "scripts/v43-finance-terminal-pg-proof.js",
         "resolvedPath": "scripts/v43-finance-terminal-pg-proof.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -14978,6 +14985,13 @@
       {
         "feature": "infrastructure",
         "category": "ci",
+        "declared": ".github/workflows/v44-commande-complete-staging.yml",
+        "resolvedPath": ".github/workflows/v44-commande-complete-staging.yml",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "ci",
         "declared": ".github/workflows/staging-g6-cleanup-recette.yml",
         "resolvedPath": ".github/workflows/staging-g6-cleanup-recette.yml",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -15897,6 +15911,13 @@
         "category": "tests",
         "declared": "tests/unit/client-recette-provision.test.js",
         "resolvedPath": "tests/unit/client-recette-provision.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "tests",
+        "declared": "tests/unit/v44-commande-complete-staging.test.js",
+        "resolvedPath": "tests/unit/v44-commande-complete-staging.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -62490,7 +62511,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2867
+        "filesObserved": 2869
       },
       "boutique": {
         "filesObserved": 228,

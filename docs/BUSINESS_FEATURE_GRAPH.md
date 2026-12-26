@@ -327,14 +327,14 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - validators: 1
 - bootstrap: 10
 - migrations: 9
-- scripts: 133
+- scripts: 134
 - docs: 61
-- ci: 46
+- ci: 47
 - assets: 33
 - db: 16
 - routes: 1
 - config: 12
-- tests: 113
+- tests: 114
 - tables owned (lifecycle): 3 — `schema_migrations`, `outbox_events`, `physical_outcome_receipts`
 - tables written: 10
 - interfaces exposed: 6
@@ -2787,7 +2787,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2867 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2869 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 228 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_

@@ -2116,8 +2116,8 @@
         ]
       },
       "tests": {
-        "declared": 113,
-        "proofs": 113,
+        "declared": 114,
+        "proofs": 114,
         "byCategory": {
           "unit": [
             "tests/unit/lab-external-mocks.test.js",
@@ -2154,6 +2154,7 @@
             "tests/unit/staging-reset-entrypoint.test.js",
             "tests/unit/staging-e2e-provision.test.js",
             "tests/unit/client-recette-provision.test.js",
+            "tests/unit/v44-commande-complete-staging.test.js",
             "tests/unit/staging-chromium-credentials-preflight.test.js",
             "tests/unit/debt-zero-gate.test.js",
             "tests/unit/feature-360-internal-api-projection.test.js",
