@@ -25,8 +25,10 @@ describe('modal-shell.css — en-tête de fiche', () => {
     expect(nav).toMatch(/pointer-events:\s*none/);
   });
 
-  test('retour sans produit précédent masqué sur mobile seulement', () => {
-    expect(mobile).toMatch(/k-modal-back--exit\s*\{\s*display:\s*none/);
-    expect(outsideMedia).not.toMatch(/k-modal-back--exit/);
+  test('sur mobile, une seule sortie : la croix à gauche, le panier à droite', () => {
+    expect(mobile).toMatch(/#k-modal \.k-modal-back\s*\{\s*display:\s*none/);
+    expect(mobile).toMatch(/#k-modal \.k-modal-close\s*\{\s*order:\s*-1/);
+    expect(mobile).toMatch(/#k-modal \.k-modal-cart-btn\s*\{[^}]*margin-left:\s*auto/);
+    expect(outsideMedia).not.toMatch(/order:\s*-1/);
   });
 });

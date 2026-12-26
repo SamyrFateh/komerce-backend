@@ -21,7 +21,7 @@
 import { bus } from './b-bus.js';
 import { state, dom } from './b-store.js';
 import { optimizeImgUrl } from './b-utils.js';
-import { createModalSelection } from './view-models/modal-selection-model.js';
+import { OPTION_STATE, createModalSelection, selectModalOption } from './view-models/modal-selection-model.js';
 import { isDesktop } from './b-scroll-owner.js';
 import {
   clearMobileProductDetailState,
@@ -93,18 +93,21 @@ function renderDetailUnavailable() {
   container.appendChild(el);
 }
 
-// V4 : un seul bouton favori natif, déplacé (et non cloné) dans la galerie
-// mobile. Le listener de b-modal-core reste attaché au même noeud et le
-// breakpoint desktop le restitue à son emplacement initial dans le titre.
+// Favori et partage : un seul bouton natif chacun, déplacé (et non cloné) à côté du prix
+// sur mobile, sous le pouce et hors de la photo. Les listeners restent attachés au même
+// noeud et le breakpoint desktop restitue chacun à son emplacement initial.
 function syncFavoritePlacement(mode) {
   const root = dom.modal || document.getElementById('k-modal');
   const favorite = root?.querySelector('#k-modal-fav-btn');
   const target = root?.querySelector(
-    mode === 'mobile' ? '.k-modal-img-wrap' : '.k-modal-name-row'
+    mode === 'mobile' ? '.k-modal-price-row' : '.k-modal-name-row'
   );
   if (favorite && target && favorite.parentElement !== target) {
     target.appendChild(favorite);
   }
+  const share = root?.querySelector('#k-modal-share-fab');
+  const shareTarget = root?.querySelector(mode === 'mobile' ? '.k-modal-price-row' : '.k-modal-img-wrap');
+  if (share && shareTarget && share.parentElement !== shareTarget) shareTarget.appendChild(share);
 }
 
 function renderResponsiveProductDetail(detail, selection, forceMedia) {
@@ -172,6 +175,27 @@ function takePreparedDetail(productId) {
   return entry && Date.now() - entry.at < PREPARED_TTL_MS ? entry.detail : null;
 }
 
+// Choix du client par produit, le temps de la visite : revenir sur une fiche mobile retrouve
+// la couleur et la taille choisies. Rien n'est rejoué si le choix n'est plus disponible.
+const _choices = new Map();
+
+function rememberChoice() {
+  const id = currentProductId();
+  const chosen = state.modalSelection?.selected_options;
+  if (id && chosen && Object.keys(chosen).length) _choices.set(id, { ...chosen });
+}
+
+function restoreChoice(detail, selection, productId) {
+  const chosen = viewportMode() === 'mobile' && _choices.get(productId);
+  if (!chosen) return selection;
+  return Object.entries(chosen).reduce((current, [key, value]) => {
+    const known = current.option_states?.[key]?.some(
+      (option) => option.value === value && option.state === OPTION_STATE.AVAILABLE
+    );
+    return known ? selectModalOption(detail, current, key, value) : current;
+  }, selection);
+}
+
 async function loadProductDetail(product) {
   if (!product) return;
 
@@ -189,7 +213,7 @@ async function loadProductDetail(product) {
     if (!state.modalOpen) return;
     if (currentProductId() !== productId) return;
 
-    const selection = createModalSelection(detail);
+    const selection = restoreChoice(detail, createModalSelection(detail), productId);
     state.modalProductDetail = detail;
     state.modalSelection = selection;
     renderResponsiveProductDetail(detail, selection, true);
@@ -211,6 +235,8 @@ export function setupProductDetailModal() {
     syncFavoritePlacement(viewportMode());
     loadProductDetail(product);
   });
+
+  bus.on('modal:selection-rendered', rememberChoice);
 
   bus.on('modal:prepare', ({ id } = {}) => { if (id != null) prepareProductDetail(String(id)); });
 

@@ -22,7 +22,7 @@
  *   3. au repos, pas d'overlay-black, pas de backdrop-filter, pas de grosse
  *      box-shadow — seule une surface translucide légère est permise à
  *      l'état scrollé
- *   4. le bouton panier a un fond transparent, aucune bordure visible
+ *   4. le bouton panier est le même rond clair que la croix
  *   5. le bouton panier conserve une cible tactile correcte
  *   6. l'asset panier_tresse_vert.webp reste utilisé (HTML)
  *   7. le badge panier reste présent (CSS + HTML)
@@ -112,14 +112,14 @@ describe('topbar mobile canonique — oracle REF-2026-07e', () => {
     expect(scrolledRule).not.toMatch(/overlay-black|backdrop-filter|box-shadow\s*:\s*(?!none)/);
   });
 
-  test('le bouton panier possède un fond transparent sur mobile', () => {
+  test('le bouton panier est un rond clair, comme la croix, sur mobile', () => {
     const mobileBlock = mobileMediaBlock;
-    expect(mobileBlock).toMatch(/#k-modal \.k-modal-cart-btn\s*\{[^}]*background\s*:\s*transparent/);
+    expect(mobileBlock).toMatch(/#k-modal \.k-modal-cart-btn\s*\{[^}]*background\s*:\s*var\(--surface-white-96\)/);
   });
 
-  test('le bouton panier ne possède aucune bordure visible sur mobile', () => {
+  test('le bouton panier porte la même bordure fine que la croix sur mobile', () => {
     const mobileBlock = mobileMediaBlock;
-    expect(mobileBlock).toMatch(/#k-modal \.k-modal-cart-btn\s*\{[^}]*border\s*:\s*0/);
+    expect(mobileBlock).toMatch(/#k-modal \.k-modal-cart-btn\s*\{[^}]*border\s*:\s*1px solid var\(--border\)/);
   });
 
   test('le bouton panier conserve une cible tactile correcte sur mobile (>= 40px)', () => {
@@ -184,9 +184,8 @@ describe('topbar mobile canonique — oracle REF-2026-07e', () => {
     expect(rule).toMatch(/height\s*:\s*44px/);
   });
 
-  test('sans produit précédent, seule la croix reste sur mobile', () => {
-    expect(mobileMediaBlock).toMatch(/#k-modal \.k-modal-back--exit\s*\{\s*display\s*:\s*none/);
-    expect(desktopSection).not.toMatch(/k-modal-back--exit/);
+  test('une seule sortie sur mobile : la croix', () => {
+    expect(mobileMediaBlock).toMatch(/#k-modal \.k-modal-back\s*\{\s*display\s*:\s*none/);
   });
 
   test('desktop ≥900px conserve son propre override de topbar (non-régression)', () => {

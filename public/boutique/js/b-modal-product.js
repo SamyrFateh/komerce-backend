@@ -428,6 +428,8 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
 
     state.carouselIndex = 0;
     state.carouselCount = images.length;
+    state.carouselIllustrative = null;
+    imgWrap?.classList.remove('is-illustrative');
     _mountDesktopCarouselControls(imgWrap, images.length);
     _syncDesktopCarouselControls();
     track.style.transition = 'none';
@@ -466,6 +468,8 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
       caption.textContent = state.carouselCaptionsFr?.[index] || '';
       caption.hidden = !caption.textContent;
     }
+    // Mobile : la photo ne montre pas forcément la couleur choisie (b-modal-mobile-product.js).
+    dom.modal?.querySelector('.k-modal-img-wrap')?.classList.toggle('is-illustrative', Boolean(state.carouselIllustrative?.[index]));
     // PR-3 — notifier b-modal-image-ux du changement de slide
     bus.emit('carousel:changed', index);
   }
