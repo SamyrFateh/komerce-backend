@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2575,
-    "edges": 12447,
+    "edges": 12448,
     "dbTables": 291,
     "doctrines": 927,
     "impactAreas": 219,
@@ -3524,6 +3524,7 @@
       "depends": [
         "b-bus.js",
         "b-store.js",
+        "b-utils.js",
         "b-modal-mobile-product.js",
         "b-modal-desktop-product.js",
         "view-models/modal-selection-model.js",
@@ -58779,6 +58780,12 @@
       "to": "public/boutique/js/b-store.js",
       "type": "depends",
       "label": "b-store.js"
+    },
+    {
+      "from": "public/boutique/js/b-modal-product-detail-bootstrap.js",
+      "to": "public/boutique/js/b-utils.js",
+      "type": "depends",
+      "label": "b-utils.js"
     },
     {
       "from": "public/boutique/js/b-modal-product-detail-bootstrap.js",
@@ -132314,6 +132321,7 @@
       "directDependsOn": [
         "public/boutique/js/b-bus.js",
         "public/boutique/js/b-store.js",
+        "public/boutique/js/b-utils.js",
         "public/boutique/js/b-modal-mobile-product.js",
         "public/boutique/js/b-modal-desktop-product.js",
         "public/boutique/js/view-models/modal-selection-model.js",
@@ -132354,6 +132362,7 @@
         "public/boutique/js/b-modal-mobile-product.js",
         "public/boutique/js/b-scroll-owner.js",
         "public/boutique/js/b-store.js",
+        "public/boutique/js/b-utils.js",
         "public/boutique/js/main.js",
         "public/boutique/js/market-context.js",
         "public/boutique/js/product-store.js",
@@ -133804,6 +133813,7 @@
         "public/boutique/js/b-modal-desktop-product.js",
         "public/boutique/js/b-modal-discovery-detail.js",
         "public/boutique/js/b-modal-mobile-product.js",
+        "public/boutique/js/b-modal-product-detail-bootstrap.js",
         "public/boutique/js/b-modal-product-fields.js",
         "public/boutique/js/b-modal-product.js",
         "public/boutique/js/b-modal-suggestions.js",

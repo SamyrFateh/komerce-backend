@@ -1,12 +1,12 @@
 # Boutique 360 — carte d'architecture front (générée)
 
 > ⚠️ Généré par `scripts/gen-boutique-360.js`. Ne pas éditer à la main.
-> Régénéré le 2026-12-26T07:22:09.004Z.
+> Régénéré le 2026-12-26T10:03:08.051Z.
 > Couplage par **bus d'événements**. Couture backend par **endpoints → contrat OpenAPI**.
 
 ## Synthèse
 
-- Modules JS : **113** (113 headés) · Événements bus : **27** · Bundles CSS : **7**
+- Modules JS : **113** (113 headés) · Événements bus : **28** · Bundles CSS : **7**
 - Endpoints appelés : **72** — 🔴 0 hors contrat · ⚪ 49 non prouvés · 🔵 27 dynamiques
 - Santé bus : 0 émission(s) orpheline(s), 0 écouteur(s) orphelin(s), 0 non déclaré(s)
 
@@ -111,6 +111,7 @@
 | `modal:discovery-opened` | b-modal-core | b-modal-discovery-detail | 🟢 sain (propriétaire: catalog) |
 | `modal:open` | b-cart, b-checkout, b-modal-nav, b-modal-suggestions, boutique, group-side-cart | b-modal-core, b-product-open-contract | 🟢 sain |
 | `modal:opened` | b-modal-core | b-modal-desktop-enhancers, b-modal-product-detail-bootstrap, b-pdp-curation-suggestions, boutique | 🟢 sain (propriétaire: modal-product) |
+| `modal:prepare` | b-modal-nav | b-modal-product-detail-bootstrap | 🟢 sain |
 | `modal:selection-rendered` | b-modal-desktop-product, b-modal-mobile-product | b-modal-cart, b-modal-product | 🟢 sain |
 | `modal:suggestions-rendered` | b-modal-suggestions | b-pdp-curation-suggestions | 🟢 sain |
 | `nav:goto-komerce-wallet` | b-checkout | b-nav | 🟢 sain |
@@ -203,6 +204,7 @@ graph LR
   b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"] -->|modal:composition-synced| b_modal_suggestions["b-modal-suggestions"]
   b_modal_image_ux["b-modal-image-ux"] -->|carousel:fullscreen-return| b_modal_product["b-modal-product"]
   b_modal_product["b-modal-product"] -->|carousel:changed| b_modal_image_ux["b-modal-image-ux"]
+  b_modal_nav["b-modal-nav"] -->|modal:prepare| b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"]
   b_modal_suggestions["b-modal-suggestions"] -->|modal:suggestions-rendered| b_pdp_curation_suggestions["b-pdp-curation-suggestions"]
   b_notifications["b-notifications"] -->|on-demand:open| b_on_demand["b-on-demand"]
   discovery_actions["discovery-actions"] -->|discovery:request| discovery_inquiry["discovery-inquiry"]

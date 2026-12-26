@@ -10,6 +10,16 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Boutique mobile : feuilleter les fiches d'une main, fiche épurée — 26/12/2026 (Opus)
+
+**Responsable : Opus.** Branche `opus/boutique-feuilletage-mobile`. Mandat propriétaire du 26/12 (#5427, 8089898932), essai staging, tous marchés ; ordinateur inchangé. Zone réservée : `public/boutique/js/b-modal-*`, `css/modal-*`.
+- **Feuilletage :** flèches de part et d'autre de la photo, sous sa médiane, immobiles d'un produit à l'autre ; compteur seul en haut ; balayage sur la photo unique et le bloc titre, jamais sur une galerie, les options ou les bords de l'écran.
+- **Sans flash :** l'ancienne photo reste posée jusqu'à la suivante ; une seule fiche préparée d'avance, jamais en économie de données.
+- **Épuré :** options avant la réassurance ; choix unique sur une ligne ; stock local sur une ligne ; panier près de la croix ; « ← » seulement s'il ramène à un produit.
+- **Corrigé au passage :** « Déjà en stock aux Comores » s'affichait aussi au Cameroun et au Congo.
+- **Preuve locale (technique) :** Chromium, fichiers de la branche et API de staging en lecture, 320, 390 et 430 px, KM, CM et CG ; 7 à 12 images vides par changement avant, 0 après ; ordinateur identique au pixel à 900 et 1440 px. Pas d'essai sur téléphone réel.
+- **Prochaine action :** déploiement staging, puis essai du propriétaire sur son téléphone. Aucune promotion en production.
+
 ## Hub : postes agents Tri, Fermeture, Départ — 26/12/2026 (Claude)
 
 **Responsable : Claude (Opus).** Branche `sonnet/v44-hub-postes-agents`. Décisions propriétaire du 25/12 (#5427). Zone réservée : `services/hub-station-*`, `services/hub-dispatch-station.js`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 512.

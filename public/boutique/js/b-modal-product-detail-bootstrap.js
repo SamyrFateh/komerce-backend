@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        modal_lifecycle, product_id, product_detail_v1, responsive_breakpoint, market_context
  * @outputs       shared_modal_selection_state, responsive_product_modal_render
- * @depends       b-bus.js, b-store.js, b-modal-mobile-product.js, b-modal-desktop-product.js, view-models/modal-selection-model.js, market-context.js
+ * @depends       b-bus.js, b-store.js, b-utils.js, b-modal-mobile-product.js, b-modal-desktop-product.js, view-models/modal-selection-model.js, market-context.js
  * @used-by       main.js
  * @db-read       none
  * @db-write      none
@@ -20,6 +20,7 @@
 
 import { bus } from './b-bus.js';
 import { state, dom } from './b-store.js';
+import { optimizeImgUrl } from './b-utils.js';
 import { createModalSelection } from './view-models/modal-selection-model.js';
 import { isDesktop } from './b-scroll-owner.js';
 import {
@@ -135,6 +136,42 @@ function onViewportResize() {
   _resizeTimer = setTimeout(syncResponsiveComposition, 120);
 }
 
+// Fiche voisine préparée pendant le feuilletage mobile : elle s'affiche d'un seul tenant.
+// Durée courte : prix et stock restent ceux de la minute, et le serveur tranche à l'achat.
+const PREPARED_TTL_MS = 60_000;
+const _prepared = new Map();
+
+function detailUrl(productId) {
+  const marketCode = currentMarketCode();
+  const marketQuery = marketCode ? `?market=${encodeURIComponent(marketCode)}` : '';
+  return `/api/products/${productId}/detail${marketQuery}`;
+}
+
+async function fetchProductDetail(productId) {
+  const response = await fetch(detailUrl(productId), { credentials: 'include' });
+  if (!response.ok) throw new Error(`Product detail HTTP ${response.status}`);
+  return response.json();
+}
+
+async function prepareProductDetail(productId) {
+  const key = detailUrl(productId);
+  if (_prepared.has(key)) return;
+  try {
+    const detail = await fetchProductDetail(productId);
+    _prepared.clear(); // une seule fiche d'avance
+    _prepared.set(key, { detail, at: Date.now() });
+    const first = detail?.media?.[0]?.url;
+    if (first) new Image().src = optimizeImgUrl(first, 800);
+  } catch { /* préparation facultative : l'ouverture normale prendra le relais */ }
+}
+
+function takePreparedDetail(productId) {
+  const key = detailUrl(productId);
+  const entry = _prepared.get(key);
+  _prepared.delete(key);
+  return entry && Date.now() - entry.at < PREPARED_TTL_MS ? entry.detail : null;
+}
+
 async function loadProductDetail(product) {
   if (!product) return;
 
@@ -143,19 +180,11 @@ async function loadProductDetail(product) {
   clearProductDetailState();
   _viewportMode = null;
   lockTransactionalPath();
-  renderDetailSkeleton();
+  const prepared = takePreparedDetail(productId);
+  if (!prepared) renderDetailSkeleton();
 
   try {
-    const marketCode = currentMarketCode();
-    const marketQuery = marketCode ? `?market=${encodeURIComponent(marketCode)}` : '';
-    const response = await fetch(`/api/products/${productId}/detail${marketQuery}`, {
-      credentials: 'include',
-    });
-    if (!response.ok) {
-      throw new Error(`Product detail HTTP ${response.status}`);
-    }
-
-    const detail = await response.json();
+    const detail = prepared || await fetchProductDetail(productId);
     if (generation !== _generation) return;
     if (!state.modalOpen) return;
     if (currentProductId() !== productId) return;
@@ -182,6 +211,8 @@ export function setupProductDetailModal() {
     syncFavoritePlacement(viewportMode());
     loadProductDetail(product);
   });
+
+  bus.on('modal:prepare', ({ id } = {}) => { if (id != null) prepareProductDetail(String(id)); });
 
   if (state.modalOpen && state.modalProduct && !state.modalProductDetail) {
     loadProductDetail(state.modalProduct);

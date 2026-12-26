@@ -26,7 +26,7 @@
  *   5. le bouton panier conserve une cible tactile correcte
  *   6. l'asset panier_tresse_vert.webp reste utilisé (HTML)
  *   7. le badge panier reste présent (CSS + HTML)
- *   8. #k-modal-nav existe comme groupe cohérent (capsule unique)
+ *   8. #k-modal-nav ne garde que le compteur ; les flèches encadrent la photo (2026-12)
  *   9. l'override desktop ≥900px reste présent (non-régression)
  *   10. MIGRATION v3.0 (LOT 3) : plus de hack position:fixed sur les actions —
  *       une vraie ligne de grille .k-modal les réserve
@@ -170,11 +170,23 @@ describe('topbar mobile canonique — oracle REF-2026-07e', () => {
     expect(badgeRule).not.toMatch(/var\(--cta-green\)|var\(--coral\)/);
   });
 
-  test('#k-modal-nav existe comme groupe cohérent (capsule unique) sur mobile', () => {
-    const mobileBlock = mobileMediaBlock;
-    const navRule = mobileBlock.match(/#k-modal-nav\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(navRule).toMatch(/border-radius\s*:\s*999px/);
-    expect(navRule).toMatch(/border\s*:\s*1px solid/);
+  test('la topbar mobile ne garde que le compteur, centré ; ses flèches sont masquées', () => {
+    const navRule = mobileMediaBlock.match(/#k-modal-nav\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(navRule).toMatch(/left\s*:\s*50%/);
+    expect(mobileMediaBlock).toMatch(/#k-modal-nav \.k-modal-nav-btn\s*\{\s*display\s*:\s*none/);
+  });
+
+  test('les flèches latérales : mobile seulement, 44px, sous la médiane de la photo', () => {
+    expect(baseBlock).toMatch(/^\.k-modal-side-nav\s*\{\s*display\s*:\s*none/m);
+    const rule = mobile.match(/#k-modal \.k-modal-side-nav:not\(\[hidden\]\)\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/top\s*:\s*68%/);
+    expect(rule).toMatch(/width\s*:\s*44px/);
+    expect(rule).toMatch(/height\s*:\s*44px/);
+  });
+
+  test('sans produit précédent, seule la croix reste sur mobile', () => {
+    expect(mobileMediaBlock).toMatch(/#k-modal \.k-modal-back--exit\s*\{\s*display\s*:\s*none/);
+    expect(desktopSection).not.toMatch(/k-modal-back--exit/);
   });
 
   test('desktop ≥900px conserve son propre override de topbar (non-régression)', () => {
@@ -202,7 +214,7 @@ describe('topbar mobile canonique — oracle REF-2026-07e', () => {
     expect(shell).toMatch(/\.k-modal-actions\s*\{[^}]*env\(safe-area-inset-bottom/);
   });
 
-  test("le panier garde son ancrage optique mobile et le titre respecte sa zone de clearance", () => {
+  test("le panier est groupé avec la fermeture et le titre respecte sa zone de clearance", () => {
     const polish = fs.readFileSync(
       path.join(ROOT, 'css/modal-product-polish.css'),
       'utf8'
@@ -212,12 +224,7 @@ describe('topbar mobile canonique — oracle REF-2026-07e', () => {
       /#k-modal \.k-modal-cart-btn\s*\{([^}]*)\}/
     )?.[1] ?? '';
 
-    expect(cartRule).toMatch(/position\s*:\s*absolute/);
-    expect(cartRule).toMatch(/top\s*:\s*50%/);
-    expect(cartRule).toMatch(/left\s*:\s*calc\(50%\s*\+\s*18px\)/);
-    expect(cartRule).toMatch(
-      /transform\s*:\s*translate\(-50%,\s*-50%\)/
-    );
+    expect(cartRule).toMatch(/position\s*:\s*relative/);
 
     const iconRule = polish.match(
       /#k-modal \.k-modal-cart-icon\s*\{([^}]*)\}/
@@ -236,10 +243,6 @@ describe('topbar mobile canonique — oracle REF-2026-07e', () => {
 
     expect(productRule).toMatch(
       /max-width\s*:\s*none/
-    );
-
-    expect(polish).toMatch(
-      /#k-modal\.is-scrolled \.k-modal-cart-btn\s*\{[^}]*position\s*:\s*relative/
     );
   });
 

@@ -296,6 +296,13 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
     }
 
     // ── Slides principales ─────────────────────────────────────
+    // Mobile : le contrat détail reprend souvent la photo déjà affichée ; garder le nœud évite
+    // une image blanche entre deux peintures.
+    const painted = new Map(window.innerWidth < 900
+      ? [...track.querySelectorAll('.k-modal-slide')]
+        .filter(img => img.complete && img.naturalWidth > 0)
+        .map(img => [img.getAttribute('src'), img])
+      : []);
     track.innerHTML = '';
     // Reset skeleton state — ne redémarre le shimmer que si la première image change
     let imgWrapForSkeleton = dom.modal.querySelector('.k-modal-img-wrap');
@@ -318,9 +325,12 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
       imgWrapForSkeleton.style.removeProperty('--k-modal-subject-scale');
     }
     images.forEach(function(url, i) {
-      let img = document.createElement('img');
+      const src = optimizeImgUrl(url, 800);
+      const kept = painted.get(src);
+      painted.delete(src);
+      let img = kept || document.createElement('img');
       img.className = 'k-modal-slide';
-      img.src = optimizeImgUrl(url, 800);
+      if (!kept) img.src = src;
       img.alt = product.name || '';
       img.draggable = false;
       img.loading = i < 3 ? 'eager' : 'lazy';
