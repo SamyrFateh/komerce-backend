@@ -248,6 +248,7 @@ module.exports = {
       'services/pipeline-certification-gate-c.js',
       'services/catalog-media-visual-fr-proof.js',
       'services/catalog-visual-fr-evidence-read.js',
+      'services/catalog-supplier-video.js',
       'services/catalog-visual-fr-human-review-write.js',
       'services/catalog-refinery-combined-proof.js',
       'services/catalog-unified-registry.js',
@@ -339,6 +340,7 @@ module.exports = {
       'migrations/104_product_skus.sql',
       'migrations/105_catalog_source_contract_v2.sql',
       'migrations/106_catalog_media.sql',
+      'migrations/513_catalog_media_supplier_video.sql',
       'migrations/107_product_variants_axis_display_name.sql',
       'migrations/108_product_skus_supplier_identity.sql',
       'migrations/109_product_sku_media.sql',
@@ -359,6 +361,7 @@ module.exports = {
     ],
     config: [
       'config/import-profiles/komerce-test-dummyjson.v1.json',
+      'config/supplier-video-hosts.js',
     ],
     docs: [
       'docs/doctrine/DOCTRINE_CATALOGUE.md',
@@ -581,6 +584,8 @@ module.exports = {
       'tests/unit/catalog-media-visual-fr-proof.test.js',
       'tests/unit/catalog-visual-fr-evidence-read.test.js',
       'tests/unit/catalog-visual-fr-human-review-write.test.js',
+      'tests/integration/catalog-supplier-video-postgres.test.js',
+      'tests/unit/catalog-supplier-video-route.test.js',
       'tests/unit/catalog-refinery-combined-proof.test.js',
       'tests/unit/products.test.js',
       // E2E fonctionnel — chantier currency debt (audit 09-2026), LOT 2.

@@ -2483,6 +2483,13 @@
       {
         "feature": "catalog",
         "category": "services",
+        "declared": "services/catalog-supplier-video.js",
+        "resolvedPath": "services/catalog-supplier-video.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
         "declared": "services/catalog-visual-fr-human-review-write.js",
         "resolvedPath": "services/catalog-visual-fr-human-review-write.js",
         "status": "resolved-in-technical-graph"
@@ -3092,6 +3099,13 @@
       {
         "feature": "catalog",
         "category": "migrations",
+        "declared": "migrations/513_catalog_media_supplier_video.sql",
+        "resolvedPath": "migrations/513_catalog_media_supplier_video.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
         "declared": "migrations/107_product_variants_axis_display_name.sql",
         "resolvedPath": "migrations/107_product_variants_axis_display_name.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -3213,6 +3227,13 @@
         "category": "config",
         "declared": "config/import-profiles/komerce-test-dummyjson.v1.json",
         "resolvedPath": "config/import-profiles/komerce-test-dummyjson.v1.json",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "config",
+        "declared": "config/supplier-video-hosts.js",
+        "resolvedPath": "config/supplier-video-hosts.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -4697,6 +4718,20 @@
         "category": "tests",
         "declared": "tests/unit/catalog-visual-fr-human-review-write.test.js",
         "resolvedPath": "tests/unit/catalog-visual-fr-human-review-write.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/integration/catalog-supplier-video-postgres.test.js",
+        "resolvedPath": "tests/integration/catalog-supplier-video-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/catalog-supplier-video-route.test.js",
+        "resolvedPath": "tests/unit/catalog-supplier-video-route.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -44052,6 +44087,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/catalog-supplier-video-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/catalog-product-detail.test.js",
                 "targetFile": "db.js"
               },
@@ -49868,6 +49907,10 @@
               {
                 "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/admin-catalog-workspace.js"
+              },
+              {
+                "sourceFileId": "bootstrap/security.js",
+                "targetFile": "config/supplier-video-hosts.js"
               },
               {
                 "sourceFileId": "server.js",
@@ -62547,7 +62590,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2869
+        "filesObserved": 2873
       },
       "boutique": {
         "filesObserved": 228,
@@ -67298,8 +67341,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 795,
-        "technicalNodesOwned": 795,
+        "technicalNodesTotal": 796,
+        "technicalNodesOwned": 796,
         "technicalOrphans": 0
       },
       "dash": {

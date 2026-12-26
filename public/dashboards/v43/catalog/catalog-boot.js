@@ -168,6 +168,18 @@
       }catch{if(current())info.textContent='Autorisation média indisponible.';}
     }
     if(!current())return;
+    const clip=product.media?.video;
+    if(uuid.test(product.media?.product_id||'')&&uuid.test(clip?.media_id||'')&&/^https:\/\//i.test(clip.url||'')){
+      const section=add(slot,'details');add(section,'summary','Vidéo du fournisseur · '+({PENDING:'à valider',APPROVED:'validée',REJECTED:'refusée'}[clip.state]||clip.state));
+      const player=add(section,'video');player.controls=true;player.preload='none';player.playsInline=true;player.poster=clip.poster_url||'';player.src=clip.url;player.className='km-catalog-review-image';
+      const l=add(section,'label','J’ai regardé la vidéo en entier : c’est ce produit, sans prix, contact ni marque d’un autre vendeur.');const check=add(l,'input');check.type='checkbox';
+      const decide=decision=>()=>void run(async()=>{
+        if(decision==='APPROVED'&&!check.checked)throw Error('Confirmez avoir regardé la vidéo');
+        await write('/'+encodeURIComponent(product.media.product_id)+'/media/'+encodeURIComponent(clip.media_id)+'/video-review',{decision,video_url:clip.url,confirmed:check.checked},(d,r)=>r?.state===decision&&d.media?.video?.state===decision,{endpoint:'/api/admin/catalog/approval-queue',visual:true});
+      });
+      if(clip.state!=='APPROVED')btn(section,'Valider la vidéo',decide('APPROVED'));
+      if(clip.state!=='REJECTED')btn(section,'Refuser la vidéo',decide('REJECTED'));
+    }
     if(uuid.test(product.media?.product_id||'')){
       const reviewable=media.filter(m=>uuid.test(m.media_id||'')&&m.source_media_id&&m.url&&m.option_values!==null);
       if(reviewable.length){

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-26T11:21:56.144Z",
+  "generatedAt": "2026-12-26T17:26:20.585Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1040,
-    "protected": 983,
+    "total": 1041,
+    "protected": 984,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -455,6 +455,13 @@
     },
     {
       "key": "POST /api/admin/catalog/approval-queue/{id}/approve",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/catalog/approval-queue/{id}/media/{mediaId}/video-review",
       "level": "PROTECTED",
       "roles": [
         "admin"

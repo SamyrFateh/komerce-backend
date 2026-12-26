@@ -369,6 +369,15 @@
         }
       }
     },
+    "video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "poster_url"],
+      "properties": {
+        "url": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "poster_url": { "type": "string", "minLength": 1, "maxLength": 2000 }
+      }
+    },
     "content": {
       "type": "object",
       "additionalProperties": false,

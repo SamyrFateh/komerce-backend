@@ -3298,11 +3298,16 @@
             ]
           },
           "config": {
-            "count": 1,
+            "count": 2,
             "files": [
               {
                 "declared": "config/import-profiles/komerce-test-dummyjson.v1.json",
                 "resolvedPath": "config/import-profiles/komerce-test-dummyjson.v1.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "config/supplier-video-hosts.js",
+                "resolvedPath": "config/supplier-video-hosts.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
@@ -3428,7 +3433,7 @@
             ]
           },
           "migrations": {
-            "count": 26,
+            "count": 27,
             "files": [
               {
                 "declared": "migrations/098_catalog_refinery_foundation.sql",
@@ -3558,6 +3563,11 @@
               {
                 "declared": "migrations/403_central_hub_supplier_catalog_link.sql",
                 "resolvedPath": "migrations/403_central_hub_supplier_catalog_link.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/513_catalog_media_supplier_video.sql",
+                "resolvedPath": "migrations/513_catalog_media_supplier_video.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
@@ -3813,7 +3823,7 @@
             ]
           },
           "services": {
-            "count": 89,
+            "count": 90,
             "files": [
               {
                 "declared": "services/boutique-taxonomy-admin.js",
@@ -3993,6 +4003,11 @@
               {
                 "declared": "services/catalog-stock-sync-decision.js",
                 "resolvedPath": "services/catalog-stock-sync-decision.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/catalog-supplier-video.js",
+                "resolvedPath": "services/catalog-supplier-video.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -4263,7 +4278,7 @@
             ]
           },
           "tests": {
-            "count": 220,
+            "count": 222,
             "files": [
               {
                 "declared": "tests/e2e-api/products.kmf-numeric.e2e.test.js",
@@ -4303,6 +4318,11 @@
               {
                 "declared": "tests/integration/catalog-stock-sync-decision-real-db.test.js",
                 "resolvedPath": "tests/integration/catalog-stock-sync-decision-real-db.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/catalog-supplier-video-postgres.test.js",
+                "resolvedPath": "tests/integration/catalog-supplier-video-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -4833,6 +4853,11 @@
               {
                 "declared": "tests/unit/catalog-run-progress.test.js",
                 "resolvedPath": "tests/unit/catalog-run-progress.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/catalog-supplier-video-route.test.js",
+                "resolvedPath": "tests/unit/catalog-supplier-video-route.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -5388,7 +5413,7 @@
             ]
           }
         },
-        "totalFiles": 538,
+        "totalFiles": 543,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 33,
